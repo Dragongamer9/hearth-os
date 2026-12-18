@@ -4,7 +4,7 @@
 //! gets hot (board 5) and the screen's own settings (board 6). Off until you turn it on; opening it writes nothing.
 //! Every row works with a controller alone (Up/Down, A, Left/Right, B, LB/RB, X), the mouse, keys and touch.
 //!
-//!   --page faces|temps|picture|playing|warnings|screen|about   that page
+//!   --page faces|temps|picture|ithil|playing|warnings|screen|about   that page
 //!   --show                                                      the user service: the faces on the cooler's screen
 
 mod pad;
@@ -67,6 +67,10 @@ pub enum Msg {
     Power(bool),
     Powered(bool, Result<(), String>),
     LookAgain,
+    /// Try Hearth's gamescope again in Game Mode (the session's failure mark goes)
+    GamescopeAgain,
+    /// Hearth Store › Hearth parts (the Session part carries Hearth's gamescope)
+    OpenStoreParts,
     Looked(Vec<screen::Out>),
     ShowNow,
     OpenSettings,
@@ -95,6 +99,8 @@ pub struct App {
     pub status: Value,
     pub preview: Option<iced::widget::image::Handle>,
     pub minis: Vec<(String, iced::widget::image::Handle)>,
+    /// Faces › Ithil's "Both looks, both styles": her room in each look and style (made once)
+    pub looks: Vec<iced::widget::image::Handle>,
     minis_at: u64,
     pub outs: Vec<screen::Out>,
     pub chooser: Option<Chooser>,
@@ -125,6 +131,7 @@ impl App {
         let (page, detail) = match app::arg("--page").as_deref() {
             Some("temps") => (Page::Faces, Some("temps".to_string())),
             Some("picture") => (Page::Faces, Some("picture".to_string())),
+            Some("ithil") => (Page::Faces, Some("ithil".to_string())),
             Some("playing") => (Page::Playing, None),
             Some("warnings") => (Page::Warnings, None),
             Some("screen") => (Page::Screen, None),
@@ -144,6 +151,7 @@ impl App {
             status: Value::Null,
             preview: None,
             minis: Vec::new(),
+            looks: Vec::new(),
             minis_at: 0,
             outs: Vec::new(),
             chooser: None,
@@ -211,8 +219,17 @@ fn refresh(a: &mut App) {
     // drawn again only when something it shows changed (red flag 19: nothing redrawn at rest)
     let mut same = a.data.clone();
     same.now /= 60;
-    let key = format!("{:?}{:?}{:?}{:?}{:?}{}", same, preview_face(a), a.hot, a.page, a.conf, a.p.accent.r);
-    if key == a.drawn && !minis_due {
+    // (Ithil's bubble and what she's doing change within a minute)
+    let key = format!("{:?}{:?}{:?}{:?}{:?}{}{}{}", same, preview_face(a), a.hot, a.page, a.conf, a.p.accent.r, hearth_cooler_screen::room::says_now(&a.conf, &a.data), hearth_cooler_screen::room::art_name(&a.conf, &a.data));
+    // Faces › Ithil's four small pictures, made the first time it opens (nothing held for them until then)
+    if a.detail.as_deref() == Some("ithil") && a.looks.is_empty() {
+        a.looks = ["real-orange-say", "real-black-say", "anime-orange-evening", "anime-black-evening"].iter().filter_map(|n| hearth_cooler_screen::room::art(n)).map(|px| iced::widget::image::Handle::from_rgba(hearth_cooler_screen::W, hearth_cooler_screen::H, px.to_vec())).collect();
+    }
+    // nothing changed: nothing drawn again, the small pictures neither (red flag 19: no CPU at rest)
+    if key == a.drawn && !a.minis.is_empty() {
+        if minis_due {
+            a.minis_at = a.ticks;
+        }
         return;
     }
     a.drawn = key;
@@ -412,8 +429,29 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     a.said = format!("{} shows on the cooler now", conf::FACES.iter().find(|x| x.0 == f).map(|x| x.1).unwrap_or("It"));
                     // the service starts its turns again from the first face
                     let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn();
+                    return Task::none();
                 }
             }
+            // a page with no face of its own (While you play with no game running, Screen, About): the faces start
+            // again on the cooler from the first one (what While you play shows comes back by itself with a game)
+            if let Some(first) = a.conf.order.iter().find(|f| !a.conf.off.contains(f) && f.as_str() != "game") {
+                a.said = format!("{} shows on the cooler now", conf::FACES.iter().find(|x| x.0 == first.as_str()).map(|x| x.1).unwrap_or("Your first face"));
+                let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn();
+            } else {
+                a.said = "Every face is off: turn one on in Faces to show it on the cooler".into();
+            }
+        }
+        Msg::GamescopeAgain => {
+            a.said.clear();
+            if let Err(e) = show::gamescope_try_again() {
+                a.status["error"] = serde_json::json!(e);
+            } else if let Some(o) = a.status.as_object_mut() {
+                o.remove("gamescopeFailed");
+                o.insert("error".into(), serde_json::json!("Dark in Game Mode until it starts again: Hearth's gamescope is tried the next time Game Mode starts"));
+            }
+        }
+        Msg::OpenStoreParts => {
+            let _ = std::process::Command::new("sh").args(["-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-store-app --page parts"]).spawn();
         }
         Msg::OpenSettings => {
             let _ = std::process::Command::new("hearth-settings-app").args(["--page", "cooler-screen"]).spawn();
@@ -456,6 +494,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
 /// A controller button (or its key): move the focus, press, change, go back, change pages.
 fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
     use pad::Button as B;
+    // letting A go after a hold is A everywhere (it puts a face down, or acts on a row that isn't a face)
+    let b = if b == B::AUp { B::A } else { b };
     if let Some(c) = a.chooser.clone() {
         let i = c.opts.iter().position(|o| o.1 == c.now).unwrap_or(0);
         match b {
@@ -478,7 +518,8 @@ fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
         return Task::none();
     }
     let n = view::rows(a).len();
-    // ☰ picks a face up; Up and Down move it; ☰, A or B puts it down (the controller's way to drag)
+    // holding A (or ☰) picks a face up; Up and Down move it; letting A go, ☰, A or B puts it down (the controller's
+    // way to drag). A long press on a row that isn't a face is just A.
     if let Some(i) = a.drag {
         match b {
             B::Up | B::Down => {
@@ -495,7 +536,7 @@ fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
         }
         return Task::none();
     }
-    if b == B::Menu {
+    if b == B::Menu || b == B::AHold {
         if let Some(g) = view::rows(a).get(a.focus).and_then(|r| r.grip) {
             a.drag = Some(g);
         }
@@ -584,7 +625,7 @@ fn main() -> iced::Result {
         }
         std::process::exit(0);
     }
-    if app::handle_cli("hearth-cooler-screen-app", "Hearth Cooler Screen: temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen.\n  --page faces|temps|picture|playing|warnings|screen|about\n  --show   the faces on the cooler's screen (the user service hearth-cooler-screen.service)\n  --on / --off   turn it on or off (Settings › Hearth › Cooler screen)") {
+    if app::handle_cli("hearth-cooler-screen-app", "Hearth Cooler Screen: temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen.\n  --page faces|temps|picture|ithil|playing|warnings|screen|about\n  --show   the faces on the cooler's screen (the user service hearth-cooler-screen.service)\n  --on / --off   turn it on or off (Settings › Hearth › Cooler screen)") {
         return Ok(());
     }
     iced::application(App::new, update, shown)

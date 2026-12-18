@@ -4447,6 +4447,11 @@ def cmd(argv):
         if c in sd.COMMANDS:
             print(json.dumps(sd.run(sys.modules[__name__], c, rest)), flush=True)
             return
+    if c in ('home-blocks', 'pictures-seen'):
+        # Files' Home made of blocks (hearth_files_home.py, the Mantel overhaul's desk-10)
+        import hearth_files_home as hh
+        print(json.dumps(hh.run(sys.modules[__name__], c, rest)), flush=True)
+        return
     if c in EXTRA_COMMANDS:
         import hearth_files_extras as hx
         print(json.dumps(hx.run(sys.modules[__name__], c, rest)), flush=True)

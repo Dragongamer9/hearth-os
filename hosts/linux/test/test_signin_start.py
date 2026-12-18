@@ -175,3 +175,112 @@ class SignInTests(unittest.TestCase):
         self.assertNotIn('hearth-signin-setup.py enable', postinst)
         prerm = deb.split('DEBIAN/prerm', 1)[1].split("cat >", 1)[0]
         self.assertNotIn('deconfigure', prerm)
+
+
+# Dec 17, 2026: the package's postinst ran with `set -eu`, so a refused check (check_sddm) failed it. dpkg then left the
+# package half-configured, and hearth-unlock starts the PC without your packages while dpkg is half done (red flag 2).
+# Now its scripts always end well and the reason goes to status.json for the Store's Set up sign-in card.
+REPO = Path(__file__).resolve().parents[3]
+DEB = REPO / '.github/scripts/hearth-signin-deb.sh'
+SETUP_CMD = '/usr/bin/python3 -I /usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py'
+
+
+def package_script(name):
+    text = DEB.read_text()
+    return text.split(f'cat >"$root/DEBIAN/{name}" <<\'SCRIPT\'\n', 1)[1].split('\nSCRIPT\n', 1)[0] + '\n'
+
+
+class PackageNeverFails(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.t = Path(tmp.name)
+        self.root = self.t / 'root'
+
+    def sddm_root(self, later_drop_in=False):
+        """A system where installing is possible, or refused by check_sddm (a later SDDM drop-in takes priority)."""
+        builtin = self.root / setup.BUILTIN
+        builtin.parent.mkdir(parents=True)
+        script(builtin, 'exit 0')
+        entry = self.root / setup.BUILTIN_ENTRY
+        entry.parent.mkdir(parents=True)
+        entry.write_text('[Desktop Entry]\nName=Hearth\n')
+        (self.root / setup.DROP_IN.parent).mkdir(parents=True)
+        if later_drop_in:
+            (self.root / setup.DROP_IN.parent / 'zzzzzz-other.conf').write_text('[Autologin]\nSession=x.desktop\n')
+
+    def run_package_script(self, name, arg, action_root=None, starter=START):
+        """The package's script as dpkg runs it, with its setup call pointed at this made-up system."""
+        runner = self.t / 'runner.py'
+        runner.write_text(
+            'import importlib.util, sys\n'
+            f'spec = importlib.util.spec_from_file_location("s", {str(NIMBUS / "hearth-signin-setup.py")!r})\n'
+            's = importlib.util.module_from_spec(spec); spec.loader.exec_module(s)\n'
+            'from pathlib import Path\n'
+            'try:\n'
+            f'    s.act(Path({str(action_root or self.root)!r}), sys.argv[1], Path({str(starter)!r}))\n'
+            'except Exception as e:\n'
+            '    sys.exit(str(e))\n')
+        body = package_script(name)
+        self.assertIn(SETUP_CMD, body)
+        path = self.t / name
+        path.write_text(body.replace(SETUP_CMD, f'{shlex.quote(os.sys.executable)} {shlex.quote(str(runner))}'))
+        return subprocess.run(['sh', str(path), arg], capture_output=True, text=True, timeout=60)
+
+    def status(self):
+        import json
+        return json.loads((self.root / setup.STATUS).read_text())
+
+    def test_scripts_have_no_set_e_and_always_end_well(self):
+        for name in ('postinst', 'prerm'):
+            body = package_script(name)
+            self.assertNotIn('set -e', body, name)
+            self.assertIn('|| true', body, name)
+            self.assertTrue(body.rstrip().endswith('exit 0'), name)
+            path = self.t / (name + '-false')
+            path.write_text(body.replace(SETUP_CMD, 'false'))
+            for arg in ('configure', 'remove', 'upgrade', 'abort-upgrade'):
+                self.assertEqual(subprocess.run(['sh', str(path), arg]).returncode, 0, (name, arg))
+
+    def test_a_failing_check_sddm_leaves_dpkg_configured_and_tells_the_store(self):
+        self.sddm_root(later_drop_in=True)
+        r = self.run_package_script('postinst', 'configure')
+        self.assertEqual(r.returncode, 0, 'dpkg marks the package configured only when postinst ends with 0')
+        self.assertIn('later SDDM drop-in', r.stderr, 'the reason is still printed for the install log')
+        st = self.status()
+        self.assertEqual(st['state'], 'refused')
+        self.assertIn('A later SDDM drop-in takes priority', st['message'])
+        self.assertIn("wasn't changed", st['message'])
+        self.assertFalse((self.root / setup.DROP_IN).exists(), 'nothing was changed')
+        self.assertFalse((self.root / setup.STARTER).exists())
+
+    def test_a_failing_install_leaves_dpkg_configured_and_tells_the_store(self):
+        self.sddm_root()
+        r = self.run_package_script('postinst', 'configure', starter=self.t / 'no-such-starter')
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(self.status()['state'], 'refused')
+        self.assertFalse((self.root / setup.DROP_IN).exists())
+
+    def test_a_good_install_and_a_failing_undo_both_end_well(self):
+        self.sddm_root()
+        self.assertEqual(self.run_package_script('postinst', 'configure').returncode, 0)
+        self.assertEqual(self.status()['state'], 'on')
+        self.assertEqual((self.root / setup.DROP_IN).read_bytes(), setup.SELECTION)
+        self.assertEqual(self.run_package_script('prerm', 'remove').returncode, 0)
+        self.assertEqual(self.status()['state'], 'off')
+        self.assertFalse((self.root / setup.DROP_IN).exists())
+        # an undo that can't work (the root is a file) still lets the package go, and says why
+        bad = self.t / 'not-a-folder'
+        bad.write_text('')
+        r = self.run_package_script('prerm', 'remove', action_root=bad)
+        self.assertEqual(r.returncode, 0)
+
+    def test_the_store_card_shows_the_installers_reason(self):
+        main = (REPO / 'hosts/hearth-ui/apps/store/src/main.rs').read_text()
+        view = (REPO / 'hosts/hearth-ui/apps/store/src/view.rs').read_text()
+        self.assertIn('"/var/lib/hearth/signin/status.json"', main)
+        self.assertEqual(str(setup.STATUS), 'var/lib/hearth/signin/status.json', 'the Store reads where the installer writes')
+        self.assertIn('signin_reason(', main.split('fn signin_change', 1)[1].split('\n}\n', 1)[0])
+        card = view.split('fn signin_card', 1)[1].split('\nfn ', 1)[0]
+        self.assertIn('crate::signin_status()', card)
+        self.assertIn('"refused"', card)

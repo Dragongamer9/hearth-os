@@ -79,8 +79,9 @@ One JSON line on stdout: {"ok": true, ...} or {"ok": false, "error": "..."}.
 """
 # A newer copy from the Hearth Store (a root-owned system part, hearth-system-part; docs/STORE-SYSTEM-PARTS.md) is
 # used only when one is installed in /var/lib/hearth/system-parts and every check there passes; else this one runs.
+# Only when run as a program: a helper loaded as a module (for its checks) never hands its process over.
 import os as _hsp_os, sys as _hsp_sys  # noqa: E401
-if _hsp_os.environ.get("HEARTH_SYSTEM_PART") != "1" and _hsp_os.path.isfile("/var/lib/hearth/system-parts/hearth-home-server-helper/part.json") \
+if __name__ == "__main__" and _hsp_os.environ.get("HEARTH_SYSTEM_PART") != "1" and _hsp_os.path.isfile("/var/lib/hearth/system-parts/hearth-home-server-helper/part.json") \
         and _hsp_os.access("/usr/libexec/hearth/hearth-system-part", _hsp_os.X_OK):
     try:
         _hsp_os.execv("/usr/libexec/hearth/hearth-system-part", ["hearth-system-part", "run", "hearth-home-server-helper", _hsp_os.path.realpath(__file__)] + _hsp_sys.argv[1:])
@@ -110,7 +111,17 @@ def _load_storage_helper():
             loader = importlib.machinery.SourceFileLoader('hearth_storage_helper', p)
             spec = importlib.util.spec_from_loader('hearth_storage_helper', loader)
             m = importlib.util.module_from_spec(spec)
-            loader.exec_module(m)
+            # Only its checks: a 1.18.0 image's storage helper would otherwise hand this process over to its Hearth
+            # Store copy (a system part) when one is installed, with this helper's command.
+            before = os.environ.get('HEARTH_SYSTEM_PART')
+            os.environ['HEARTH_SYSTEM_PART'] = '1'
+            try:
+                loader.exec_module(m)
+            finally:
+                if before is None:
+                    os.environ.pop('HEARTH_SYSTEM_PART', None)
+                else:
+                    os.environ['HEARTH_SYSTEM_PART'] = before
             return m
     return None
 

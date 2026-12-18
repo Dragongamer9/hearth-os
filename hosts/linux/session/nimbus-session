@@ -371,6 +371,89 @@ drop_main_output() {
   pmo_added=""
   return 0
 }
+# >>> cooler in game mode
+# The cooler's screen in Steam's Game Mode (Hearth Cooler Screen; the owner approved it Dec 18, 2026). gamescope drives
+# one screen and turns the cooler's little screen (an AIO's LCD, a DisplayPort screen) off. Hearth's gamescope, which
+# comes with the Session part from the Hearth Store (next to this script, in gamescope/), is Debian's gamescope plus one
+# thing: it leases the cooler's screen to hearth-cooler-kms, which shows the pictures Hearth Cooler Screen writes
+# (hosts/gamescope-hearth). It's used only when ALL of this holds, else Game Mode starts exactly as before, with the
+# system's gamescope:
+#   - Hearth Cooler Screen is on and "Show the cooler screen in Game Mode" isn't off (cooler-screen.json "on", "gameMode");
+#   - a cooler's screen is connected (told from its EDID, the same list as main_output);
+#   - Hearth's gamescope, its reaper and the helper are there, and `gamescope --version` runs (no missing library);
+#   - it hasn't failed before (cooler-gamescope-failed names this very copy), no Safe graphics, no extra player.
+# If it ends within STEAM_MODE_MIN_SECS with an error, or crashes later, it's marked failed (that copy is never used
+# again; a newer Session part tries its own), and Steam Game Mode starts at once with the system's gamescope. Hearth
+# Cooler Screen shows the reason, with Try again (which removes the mark). Nothing here changes a setting.
+CGS_FAILED="${XDG_STATE_HOME:-$HOME/.local/state}/hearth/cooler-gamescope-failed"
+cooler_gs_dir() {
+  if [ -n "${HEARTH_COOLER_GS_DIR:-}" ]; then echo "$HEARTH_COOLER_GS_DIR"; return 0; fi
+  here=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+  echo "$here/gamescope"
+}
+# Prints the cooler's connector (like DP-3) when the app is on, the switch isn't off and its screen is connected.
+cooler_gs_output() {
+  have python3 || return 0
+  timeout 5 python3 - "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/cooler-screen.json" <<'PY' 2>/dev/null
+import glob, json, os, re, sys
+COOLER = re.compile(r'nautilus\s*lcd|elite\s*lcd|lcd\s*cap|capellix|kraken|titan.*lcd|icue.*lcd|lian\s*li.*lcd|hydroshift|galahad.*lcd|aio\s*lcd|turzx|sensor\s*panel', re.I)
+try:
+    c = json.load(open(sys.argv[1]))
+except (OSError, ValueError):
+    sys.exit(0)
+if not isinstance(c, dict) or c.get('on') is not True or c.get('gameMode') is False:
+    sys.exit(0)
+def desc(raw, tag):
+    for d in range(54, 126, 18):
+        b = raw[d:d + 18]
+        if len(b) == 18 and b[:3] == b'\0\0\0' and b[3] == tag:
+            return b[5:].split(b'\n')[0].decode('ascii', 'replace').strip(' \x00')
+    return ''
+for st in sorted(glob.glob(os.path.join(os.environ.get('HEARTH_SYS_DRM', '/sys/class/drm'), 'card*-*/status'))):
+    d = os.path.dirname(st)
+    try:
+        if open(st).read().strip() != 'connected':
+            continue
+        raw = open(os.path.join(d, 'edid'), 'rb').read()
+    except OSError:
+        continue
+    if COOLER.search(desc(raw, 0xFC)):
+        print(os.path.basename(d).split('-', 1)[1])
+        break
+PY
+}
+# Sets cgs_bin, cgs_dir, cgs_out when Hearth's gamescope is to be used (returns 0), else returns 1 (and says why in the log).
+cooler_gs_pick() {
+  cgs_bin=""; cgs_dir=""; cgs_out=""
+  [ -z "${HEARTH_SEAT:-}" ] || return 1
+  [ ! -e "${HEARTH_SAFE_GRAPHICS:-/run/hearth/safe-graphics}" ] || return 1
+  out="$(cooler_gs_output)"
+  case "$out" in ''|*[!A-Za-z0-9-]*) return 1 ;; esac
+  dir="$(cooler_gs_dir)"
+  if [ ! -x "$dir/gamescope" ] || [ ! -x "$dir/gamescopereaper" ] || [ ! -x "$dir/hearth-cooler-kms" ]; then
+    log "cooler screen: $out is connected, but Hearth's gamescope isn't here yet (it comes with the Session update); it stays dark in Game Mode"
+    return 1
+  fi
+  if [ "$(head -n 1 "$CGS_FAILED" 2>/dev/null)" = "$dir/gamescope" ]; then
+    log "cooler screen: Hearth's gamescope stopped Game Mode before ($(sed -n 2p "$CGS_FAILED" 2>/dev/null)); the system's gamescope (Try again is in Hearth Cooler Screen)"
+    return 1
+  fi
+  if ! timeout 5 "$dir/gamescope" --version >/dev/null 2>&1; then
+    log "cooler screen: Hearth's gamescope doesn't run on this PC (--version failed); the system's gamescope"
+    return 1
+  fi
+  cgs_bin="$dir/gamescope"; cgs_dir="$dir"; cgs_out="$out"
+  log "cooler screen: Hearth's gamescope, with $out leased to the cooler's screen"
+  return 0
+}
+# Hearth's gamescope stopped Game Mode (code $1, what happened $2): never used again (this copy), said for the app.
+cooler_gs_failed() {
+  mkdir -p "$(dirname "$CGS_FAILED")" 2>/dev/null
+  printf '%s\n%s\n' "$cgs_bin" "$(date '+%b %-d, %-I:%M %p'): $2 (code $1)" >"$CGS_FAILED.tmp" 2>/dev/null && mv -f "$CGS_FAILED.tmp" "$CGS_FAILED"
+  log "cooler screen: Hearth's gamescope $2 (code $1); Steam Game Mode with the system's gamescope from now on (until Try again or a newer copy)"
+  cgs_bin=""; cgs_dir=""; cgs_out=""
+}
+# <<< cooler in game mode
 run_game() {
   log "game mode"
   # Settings › Display writes gamescope's options (resolution, refresh rate) here: read again every time, so a new
@@ -1733,6 +1816,9 @@ SHIM
   GS_LOG="$(dirname "$LOG")/gamescope.log"
   [ -f "$GS_LOG" ] && [ "$(wc -c <"$GS_LOG" 2>/dev/null || echo 0)" -gt 1000000 ] && mv -f "$GS_LOG" "$GS_LOG.old" 2>/dev/null
   { echo "--- $(date '+%F %T') Steam Game Mode: gamescope -e -f --xwayland-count 2 $NIMBUS_GAMESCOPE_ARGS" >>"$GS_LOG"; } 2>/dev/null || GS_LOG=/dev/null
+  # The cooler's screen in Game Mode: Hearth's gamescope only when everything for it is here (else exactly as before).
+  cgs_bin=""
+  [ -z "$shost" ] && [ -z "$sseat" ] && command -v cooler_gs_pick >/dev/null 2>&1 && { cooler_gs_pick || cgs_bin=""; }
   s_retry=1
   while :; do
   started=$(date +%s)
@@ -1766,9 +1852,22 @@ SHIM
       [ "$hrc" -ne 3 ] && exit "$hrc"
       log "steam game mode: multi-seat host couldn't start; Steam Game Mode without it"
     fi
+    if [ -n "$cgs_bin" ]; then
+      # Hearth's gamescope: it leases $cgs_out to the helper; its reaper from the same folder (Steam's PATH is set above)
+      export HEARTH_GAMESCOPE_LEASE="$cgs_out" HEARTH_GAMESCOPE_LEASE_CMD="$cgs_dir/hearth-cooler-kms" PATH="$cgs_dir:$PATH"
+      exec "$cgs_bin" -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg 2>>"$GS_LOG"
+    fi
     exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg 2>>"$GS_LOG"
   )
   rc=$?
+  # Hearth's gamescope ended with an error right away, or crashed later (an abort or a fault): marked failed, and
+  # (when it was right away) Steam Game Mode again at once with the system's gamescope, before anything else is tried.
+  if [ -n "$cgs_bin" ] && [ ! -s "$NEXT" ]; then
+    if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
+      cooler_gs_failed "$rc" "ended right after starting"; continue
+    fi
+    case "$rc" in 132|134|135|136|139) cooler_gs_failed "$rc" "crashed" ;; esac
+  fi
   if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
     gsaid="$(tail -n 4 "$GS_LOG" 2>/dev/null | grep -v '^--- ' | tr '\n' ' ' | cut -c1-400)"
     [ -n "$gsaid" ] && log "steam game mode: gamescope's last words: $gsaid"
@@ -1920,6 +2019,25 @@ steam_auto_after() {
 SERVER_HELPER="${HEARTH_SERVER_HELPER:-$SHARE/desktop/shell/hearth-server-mode}"
 SERVER_QML="${HEARTH_SERVER_QML:-$SHARE/desktop/shell/server-mode.qml}"
 SERVER_LABWC="${HEARTH_SERVER_LABWC:-$SHARE/desktop/server/labwc}"
+# Red flag 13: Server mode runs the Hearth Store's Mantel copy (its server-mode.qml, dashboard and hearth-server-mode)
+# when hearth-part picks one, as Desktop Mode does; else the built-in one. Also the built-in one when HEARTH_SERVER_QML
+# or HEARTH_SERVER_HELPER is set, or when the Store's dashboard didn't come up earlier this sign-in
+# ($RUN/hearth-server-store-failed): red flag 2, Server mode always has the one that came with Hearth OS to fall back to.
+SERVER_QML_BUILTIN="$SERVER_QML"
+SERVER_HELPER_BUILTIN="$SERVER_HELPER"
+SV_STORE=""
+server_pick() {
+  SV_STORE=""; SERVER_QML="$SERVER_QML_BUILTIN"; SERVER_HELPER="$SERVER_HELPER_BUILTIN"
+  [ -z "${HEARTH_SERVER_QML:-}" ] && [ -z "${HEARTH_SERVER_HELPER:-}" ] || return 0
+  [ -e "$RUN/hearth-server-store-failed" ] && return 0
+  [ -n "${HEARTH_PART_TOOL:-}" ] && [ -x "$HEARTH_PART_TOOL" ] || return 0
+  sd="$SHARE/desktop/shell"
+  sp=$(timeout 5 "$HEARTH_PART_TOOL" path mantel "$sd" 2>/dev/null) || return 0
+  [ -n "$sp" ] && [ "$sp" != "$sd" ] || return 0
+  [ -f "$sp/server-mode.qml" ] && [ -f "$sp/ServerDash.qml" ] && [ -f "$sp/hearth-server-mode" ] || return 0
+  SV_STORE="$sp"; SERVER_QML="$sp/server-mode.qml"; SERVER_HELPER="$sp/hearth-server-mode"
+  log "server mode: the Store's Mantel dashboard ($sp)"
+}
 # The Fedora edition (1.16): no labwc or Quickshell there, so the dashboard is hearth-server-app (pure Rust, the same
 # helper and files) full screen in cage, a kiosk compositor, run through desktop/server/cage/run (the watcher, like
 # labwc's autostart). Debian's labwc path is used whenever labwc and Quickshell are there, exactly as before.
@@ -1989,6 +2107,7 @@ run_server() {
   leave_game_env
   log "server mode"
   rm -f "$RUN/hearth-server-mode-failed" "$RUN/hearth-server-dash-failed" "$RUN/hearth-server-dash-up"
+  server_pick
   why="$(server_cant_reason)"
   if [ -n "$why" ]; then server_failed "$why"; return 0; fi
   rm -f "$NEXT"     # only a switch asked for during this run counts
@@ -2043,6 +2162,10 @@ run_server() {
   kill "$wpid" 2>/dev/null
   [ -n "$ipid" ] && kill "$ipid" 2>/dev/null
   rm -f "$RUN/hearth-server-mode.pid" "$RUN/hearth-server-dash-up"
+  if [ -n "$SV_STORE" ] && [ -s "$RUN/hearth-server-dash-failed" ]; then
+    : >"$RUN/hearth-server-store-failed"
+    log "server mode: the Store's Mantel dashboard didn't work; the built-in one from now on this sign-in"
+  fi
   # (cage: its watcher ends by itself within 5 s once cage is gone, and the dashboard with its screen.)
   # Power limits back to how they were, the screen on (never waited on for long, never fatal).
   server_helper leaving >/dev/null

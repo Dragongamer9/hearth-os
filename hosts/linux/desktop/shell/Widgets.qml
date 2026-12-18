@@ -17,15 +17,21 @@ import "activities.js" as A
 Scope {
     id: root
     property string galleryOn: ""          // the screen the gallery is open on
+    // The Mantel overhaul: the desktop is the blocks' once the move is done (BlockStore.qml); read through SettingsNav so
+    // this file never depends on the blocks loading.
+    readonly property bool blocksOwn: !!SettingsNav.blocks && SettingsNav.blocks.owns === true
     readonly property string primaryName: MainScreen.name
     readonly property var screenNames: Quickshell.screens.map(s => s.name)
     function screenNamed(n) { return Quickshell.screens.find(s => s.name === n) || MainScreen.screen || null; }
     // The screen you're most likely looking at: the one with the window in front, else the main one.
     function hereName() { return primaryName; }
 
-    function openGallery(n) { galleryOn = n || hereName(); WidgetStore.arranging = ""; }
+    // Once the blocks own the desktop, the old gallery and Arrange would add or move widgets nothing draws (red flag
+    // 17): they open the one block editor (desk-03: its gallery beside the blocks) on that screen instead.
+    function blocksEdit(n) { if (!blocksOwn || !SettingsNav.blocks) return false; galleryOn = ""; WidgetStore.arranging = ""; SettingsNav.blocks.startEdit(n || "", ""); return true; }
+    function openGallery(n) { if (blocksEdit(n)) return; galleryOn = n || hereName(); WidgetStore.arranging = ""; }
     function closeGallery() { galleryOn = ""; }
-    function startArrange(n) { galleryOn = ""; WidgetStore.configuring = ""; WidgetStore.arranging = n || hereName(); }
+    function startArrange(n) { if (blocksEdit(n)) return; galleryOn = ""; WidgetStore.configuring = ""; WidgetStore.arranging = n || hereName(); }
     function stopArrange() { WidgetStore.arranging = ""; }
 
     // Add a widget of TYPE on screen N (desktop) or to the bar, on the activity you're on, at a free place.
@@ -59,17 +65,38 @@ Scope {
     }
     Component.onCompleted: {
         SettingsNav.roomAutoWalk = (why, detail) => Activities.autoWalk(why, detail);   // Rooms: walking in by itself
+        // each room's own look: a change made while you're in it is kept in the room (activities.js LOOK_GROUPS)
+        Settings.roomLookSave = (k, v) => {
+            const r = Activities.cur; if (!r) return;
+            const g = A.LOOK_GROUPS.find(x => x.keys.indexOf(k) >= 0); if (!g) return;
+            const look = Object.assign({}, r.look || {}); look[g.id] = Object.assign({}, look[g.id] || {}); look[g.id][k] = v;
+            Activities.put(r.id, { look: look });
+        };
         WidgetStore.ui = root;
         SettingsNav.widgets = root;
-        SettingsNav.activityShows = t => Activities.shows(t);
+        SettingsNav.activityShows = t => Activities.barShows(t);   // (the bar and dock; desk-09's Open windows from ▾)
         SettingsNav.activityMoveItems = t => root.moveItems(t);
     }
     Component.onDestruction: {
         if (SettingsNav.widgets === root) SettingsNav.widgets = null;
         SettingsNav.activityShows = null;
         SettingsNav.activityMoveItems = null;
+        Settings.roomLookSave = null;
+        Settings.applyRoom({});    // the room-wide look back, if this ever unloads
     }
     Binding { target: Theme; property: "activityWall"; value: Activities.wallpaper }
+    // each room's own look, applied when you walk in (and put back when you walk out), with the glass ripple
+    readonly property var roomLook: A.lookOver(Activities.cur)
+    property string lookRoom: ""
+    onRoomLookChanged: {
+        if (!Settings.loaded || JSON.stringify(roomLook) === JSON.stringify(Settings.roomOver)) return;
+        const walked = lookRoom !== "" && lookRoom !== Activities.current;   // a walk-in: the ripple; a change in the room: at once
+        lookRoom = Activities.current;
+        if (walked) ripple.run(() => Settings.applyRoom(root.roomLook)); else Settings.applyRoom(root.roomLook);
+    }
+    Connections { target: Activities; function onSwitched(id) { if (root.lookRoom === "") root.lookRoom = id; } }
+    Connections { target: Settings; function onLoadedChanged() { if (Settings.loaded) { root.lookRoom = Activities.current; Settings.applyRoom(root.roomLook); } } }
+    RoomRipple { id: ripple }
     Binding { target: SettingsNav; property: "activityName"; value: Activities.name }
     Binding { target: SettingsNav; property: "activityIcon"; value: Activities.cur ? Activities.cur.icon : "home" }
     Binding { target: SettingsNav; property: "activitiesMany"; value: Activities.many }
@@ -78,6 +105,7 @@ Scope {
     Binding { target: SettingsNav; property: "roomScreen"; value: Activities.roomScreen }
     Binding { target: SettingsNav; property: "roomNight"; value: Activities.roomNight }
     Binding { target: SettingsNav; property: "roomReach"; value: Activities.roomReach }
+    Binding { target: SettingsNav; property: "roomThrough"; value: Activities.roomThrough }
 
     Binding { target: SettingsNav; property: "widgetsShown"; value: root.galleryOn !== "" || WidgetStore.arranging !== "" || WidgetStore.configuring !== "" || actSwitcher.shown }
 
@@ -88,7 +116,8 @@ Scope {
             Scope {
                 id: per
                 required property ShellScreen modelData
-                readonly property var ids: { void WidgetStore.rev; return L.forScreen(WidgetStore.widgets, per.modelData.name, root.screenNames, root.primaryName, Activities.current).map(w => w.id); }
+                // (once the one-time move has put them into the blocks, Blocks.qml draws the desktop: nothing is drawn twice)
+                readonly property var ids: { void WidgetStore.rev; if (root.blocksOwn) return []; return L.forScreen(WidgetStore.widgets, per.modelData.name, root.screenNames, root.primaryName, Activities.current).map(w => w.id); }
                 Variants {
                     model: per.ids
                     delegate: Component { WidgetWindow { screen: per.modelData; screenName: per.modelData.name } }
@@ -112,6 +141,8 @@ Scope {
         }
     }
     ActivitySwitcher { id: actSwitcher }
+    RoomPeek {}  // the room chip's peek (desk-02)
+    RoomAsk {}   // the walk-in question (a rule you turned on matched; the room asks first)
 
     IpcHandler {
         target: "widgets"
@@ -130,7 +161,8 @@ Scope {
     IpcHandler {
         target: "activities"
         function switcher(): void { actSwitcher.open(); }
-        function close(): void { actSwitcher.close(); }
+        function peek(): void { Activities.openPeek(MainScreen.screen, (MainScreen.screen ? MainScreen.screen.width : 1920) / 2 - 300); }
+        function close(): void { actSwitcher.close(); if (Activities.peeker) Activities.peeker.close(); }
         function change(): void { actSwitcher.open(); if (actSwitcher.sel) actSwitcher.editing = true; }   // the Change panel (X) of the one you're on
         function next(): void { Activities.step(1); }
         function previous(): void { Activities.step(-1); }
@@ -157,5 +189,8 @@ Scope {
             return p.name;
         }
         function list(): string { return JSON.stringify(Activities.list.map(a => ({ id: a.id, name: a.name, windows: Activities.windowsOn(a.id) }))); }
+        // A walk-in rule's event, as the PC would send it (checks and pictures): "tv HDMI-A-2", "game", "game-end", "time"
+        function event(kind: string, detail: string): string { Activities.ruleEvent({ kind: kind, detail: detail, ssid: detail, plugged: detail === "plugged" }); return JSON.stringify({ asking: Activities.asking, current: Activities.current }); }
+        function answer(walkIn: bool): void { Activities.answer(walkIn, ""); }
     }
 }

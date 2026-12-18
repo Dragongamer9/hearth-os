@@ -25,7 +25,8 @@
       { "from": "../hearth-rs/src/js", "to": "js" },
       { "from": "../hearth-theater/electron", "to": "theater/electron", "filter": ["*.js", "package.json", "!*.test.js"] },
       { "from": "../hearth-theater/ui", "to": "theater/ui" },
-      { "from": "../hearth-theater/src", "to": "theater/src", "filter": ["reader.js"] }
+      { "from": "../hearth-theater/src", "to": "theater/src", "filter": ["reader.js"] },
+      { "from": "theater-store-copy", "to": "theater-store-copy" }
     ],
     "linux": {
       "target": ["dir"],

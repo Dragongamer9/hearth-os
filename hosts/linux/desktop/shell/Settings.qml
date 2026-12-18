@@ -73,6 +73,8 @@ Singleton {
     // itself) | "today" | "windows" (Windows 11 style) | "compact" (Compact list) | "tiles" (Tiles and groups). Theme.menuStyle.
     property string menuStyle: ""
     property var menuTiles: ({})
+    property var quickHidden: []         // Quick settings › Edit: the tiles you hid there (ids), only changed by you
+    property bool roomsOff: false        // the Mantel overhaul: rooms replace the 1 2 3 4 desktops; true = "Turn rooms off" (one desktop, the desktops back)
     // ---- Sub themes (Settings › Personalisation; palettes.json "subThemes"). Missing = the default, never written by
     // itself: "" is the look's own colours (today's), so nobody's desktop changes until they pick one.
     property string subTheme: ""         // "" (the look's first: Firelight, Steam blue, Cyber…) | a sub theme's id
@@ -116,7 +118,15 @@ Singleton {
     property string windowButtons: ""    // labwc's titlebar text (hearth-system window-buttons puts it on)
     property string clockAt: ""          // the main bar's clock: "" (the look's own) | "end" | "end-one" (one line)
     property string dockStyle: ""        // the dock: "" (the look's own) | "floating" | "attached"
+    // The overhaul's bar and dock editor (desk-09). Missing = the default, never written by itself.
+    property string barScreens: ""       // "" (a bar on every screen) | "main" (the main screen only)
+    property string barTv: ""            // the TV (a room's Picture goes to screen): "" its own bar | "big" bigger, for the couch | "none" no bar
+    property int dockIconSize: 0         // the dock's icons, 0 = the look's own size, else 28–64 pixels
+    property bool dockGrow: false        // icons grow under the pointer
     property string statusPill: ""       // the status icons in a pill in a full-width bar: "" | "on"
+    // a room's own look (desk-05): Font and text, Sounds. Missing = the look's own font, sounds.json's set
+    property string fontFamily: ""       // "" (the look's own) | a font family Mantel draws its text in
+    property string soundSet: ""         // "" (Sound's own choice) | "hearth" | "freedesktop" | "off"
     // A layout's keys go back to their default when the file doesn't have them (a layout put in place, or Undo), so the
     // desktop follows the file; every other key keeps what it had (the file is never written from this).
     readonly property var layoutKeys: ["barLayout", "barEdge", "dockFloat", "dockMode", "appMenu", "menuStyle", "barStyle", "layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"]
@@ -132,12 +142,14 @@ Singleton {
         .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
+        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow"])
         .concat(["subTheme", "wallMatch"])
         .concat(["nightTemp", "nightMode", "nightFrom", "nightTo"])
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
         .concat(["restoreApps"])
         .concat(["gameModeOff"])
-        .concat(["roomAccent"])
+        .concat(["roomAccent", "quickHidden", "roomsOff"])
+        .concat(["fontFamily", "soundSet"])
         .concat(["kbdLights", "confirmLogout", "leaveDefault"])
         .concat(["dockScrollVolume", "pttOn", "pttKey", "screenOffBattery", "sleepBattery", "wallScreens", "wallShow", "frameTint",
                  "signinSplash", "removable", "usbNotify", "firmwareNotify", "welcomeAfterUpdates", "oomNotice"])
@@ -171,6 +183,12 @@ Singleton {
     onCountMeChanged: save("countMe")
     onBarStyleChanged: save("barStyle")
     onDockModeChanged: save("dockMode")
+    onBarScreensChanged: save("barScreens")
+    onBarTvChanged: save("barTv")
+    onFontFamilyChanged: save("fontFamily")
+    onSoundSetChanged: save("soundSet")
+    onDockIconSizeChanged: save("dockIconSize")
+    onDockGrowChanged: save("dockGrow")
     onDeskClockChanged: save("deskClock")
     onPanelGlassChanged: save("panelGlass")
     onGlassClearChanged: save("glassClear")
@@ -192,6 +210,8 @@ Singleton {
     onDockFloatChanged: save("dockFloat")
     onAppMenuChanged: save("appMenu")
     onMenuTilesChanged: save("menuTiles")
+    onQuickHiddenChanged: save("quickHidden")
+    onRoomsOffChanged: save("roomsOff")
     onShareStatusChanged: save("shareStatus")
     onMenuStyleChanged: save("menuStyle")
     onSubThemeChanged: save("subTheme")
@@ -228,8 +248,31 @@ Singleton {
     // values read from the file are never written back. A file that can't be read is put back from its .bak; until
     // then nothing here writes the defaults over it.
     property bool applying: false
+    // ---- each room's own look (the Mantel overhaul, desk-05; activities.js LOOK_GROUPS). roomOver: the room you're
+    // in's own values ({key: value}); while it's set those keys show the room's value, and a change to one is saved into
+    // the room (roomLookSave, set by Widgets.qml), never into desktop.json. globals: the room-wide values they stand in
+    // for, put back when you walk out. Walking between rooms writes nothing.
+    property var roomOver: ({})
+    property var globals: ({})
+    property bool roomApplying: false
+    property var roomLookSave: null
+    function applyRoom(over) {
+        const o = over || {};
+        roomApplying = true;
+        const g = Object.assign({}, globals);
+        for (const k in g) if (o[k] === undefined) { if (root[k] !== undefined) root[k] = g[k]; delete g[k]; }
+        for (const k in o) {
+            if (root[k] === undefined || typeof o[k] !== typeof root[k]) continue;
+            if (g[k] === undefined) g[k] = root[k];
+            root[k] = o[k];
+        }
+        globals = g;
+        roomOver = o;
+        roomApplying = false;
+    }
     function save(k) {
-        if (!loaded || applying) return;
+        if (!loaded || applying || roomApplying) return;
+        if (roomOver[k] !== undefined && roomLookSave) { const r = Object.assign({}, roomOver); r[k] = root[k]; roomOver = r; roomLookSave(k, root[k]); return; }
         const o = {};
         o[k] = root[k];
         writer.merge(o);
@@ -280,7 +323,12 @@ Singleton {
             root.applying = true;
             root.defaultsGen = typeof o.defaults === "number" ? o.defaults : 1;
             if (root.loaded) for (const k of root.layoutKeys) if (o[k] === undefined && root[k] !== "" && !writer.owns(k)) root[k] = "";
-            for (const k of root.keys) if (o[k] !== undefined && typeof o[k] === typeof root[k] && Array.isArray(o[k]) === Array.isArray(root[k]) && !writer.owns(k)) root[k] = o[k];
+            // (a key the room you're in has its own value for keeps the room's; the file's is the room-wide one)
+            const g = Object.assign({}, root.globals);
+            for (const k of root.keys) if (o[k] !== undefined && typeof o[k] === typeof root[k] && Array.isArray(o[k]) === Array.isArray(root[k]) && !writer.owns(k)) {
+                if (root.roomOver[k] !== undefined) g[k] = o[k]; else root[k] = o[k];
+            }
+            root.globals = g;
             root.applying = false;
             root.loaded = true;
             root.splitGlass(o);

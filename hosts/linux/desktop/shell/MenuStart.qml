@@ -48,28 +48,24 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: st.side; rightMargin: st.side; topMargin: 40 * st.k }
         spacing: 16
         Text { text: st.searching ? "Search" : st.view === "all" ? "Apps" : "Start"; color: Theme.text; font.family: Theme.font; font.pixelSize: 54 * st.k; font.weight: Font.Light }
+        // desk-08 (every style): the search first, with Y; you, this PC's name, Lock, Sleep, Power ▾
+        Rectangle {
+            visible: !st.searching
+            Layout.fillWidth: true
+            Layout.maximumWidth: 640 * st.k
+            Layout.leftMargin: 24 * st.k
+            implicitHeight: 48 * st.k; radius: height / 2
+            color: sa.containsMouse ? Theme.tileOver : Theme.tile
+            border.width: 1; border.color: Theme.tileEdge
+            Accessible.role: Accessible.Button
+            Accessible.name: "Search apps, games, files, settings and the web"
+            Icon { x: 18 * st.k; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18 * st.k; color: Theme.muted }
+            Text { anchors { left: parent.left; right: parent.right; leftMargin: 48 * st.k; rightMargin: 48 * st.k; verticalCenter: parent.verticalCenter } text: "Search apps, games, files, settings and the web"; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 16 * st.k }
+            MenuHints { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } k: st.k; model: [{ b: "Y", t: "" }] }
+            MouseArea { id: sa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { field.forceActiveFocus(); if (SettingsNav.input === "pad") Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "keyboard", "open"]); } }
+        }
         Item { Layout.fillWidth: true }
-        ColumnLayout {
-            spacing: 0
-            Text { Layout.alignment: Qt.AlignRight; text: st.menu ? st.menu.userName : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 20 * st.k }
-        }
-        Rectangle {
-            implicitWidth: 52 * st.k; implicitHeight: implicitWidth; radius: width / 2; color: Theme.accent
-            Text { anchors.centerIn: parent; text: st.menu ? st.menu.userName.charAt(0).toUpperCase() : ""; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 22 * st.k; font.bold: true }
-        }
-        Rectangle {
-            implicitWidth: 46 * st.k; implicitHeight: implicitWidth; radius: width / 2
-            color: sa.containsMouse ? Theme.panel3 : Theme.panel2
-            Icon { anchors.centerIn: parent; name: "search"; size: 20 * st.k }
-            MouseArea { id: sa; anchors.fill: parent; hoverEnabled: true; onClicked: field.forceActiveFocus() }
-        }
-        Rectangle {
-            id: powerBtn
-            implicitWidth: 46 * st.k; implicitHeight: implicitWidth; radius: width / 2
-            color: pa.containsMouse ? Theme.panel3 : Theme.panel2
-            Icon { anchors.centerIn: parent; name: "power"; size: 20 * st.k }
-            MouseArea { id: pa; anchors.fill: parent; hoverEnabled: true; onClicked: st.menu.powerMenu(powerBtn, false) }
-        }
+        MenuYou { menu: st.menu; k: st.k; above: false }
     }
 
     // ---- the search field (shown once you type; typing anywhere lands here)
@@ -97,6 +93,7 @@ Item {
     }
     MenuSearch {
         id: results
+        webRow: true
         visible: st.searching
         menu: st.menu
         k: st.k
@@ -117,6 +114,13 @@ Item {
             id: groupsRow
             x: st.side
             spacing: 58 * st.k
+            // desk-08 (every style): Pinned in [room] with Edit (or the empty room's card), then Jump back in
+            Column {
+                width: 4 * st.unit + 3 * st.gap + 40 * st.k
+                spacing: 18 * st.k
+                MenuRoomPins { id: roomPins; width: parent.width; menu: st.menu; k: st.k; iconSize: 48 }
+                MenuJumpBack { width: parent.width; menu: st.menu; k: st.k; count: 3; visible: !!st.menu && st.menu.jumpBack.length > 0 }
+            }
             Repeater {
                 model: st.menu ? st.menu.tileGroups : []
                 delegate: Column {
@@ -153,7 +157,7 @@ Item {
     GridView {
         id: allGrid
         visible: !st.searching && st.view === "all"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: allBtn.top; leftMargin: st.side; rightMargin: st.side; topMargin: 40 * st.k; bottomMargin: 16 }
+        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: allBtn.top; leftMargin: st.side; rightMargin: st.side + 30 * st.k; topMargin: 40 * st.k; bottomMargin: 16 }
         flow: GridView.FlowTopToBottom
         clip: true
         cellWidth: 300 * st.k
@@ -175,17 +179,27 @@ Item {
                 spacing: 12
                 Rectangle {
                     implicitWidth: 34 * st.k; implicitHeight: implicitWidth; radius: Theme.r(4)
-                    color: (ai.index === 0 || st.menu.letterOf(st.menu.allApps[ai.index - 1]) !== st.menu.letterOf(ai.modelData)) ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.2) : "transparent"
+                    color: st.menu.letterHead(st.menu.allApps, ai.index) ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.2) : "transparent"
                     AppIcon { anchors.centerIn: parent; size: 28 * st.k; icon: ai.modelData.icon || ""; appId: ai.modelData.id || "" }
                 }
                 Text { Layout.fillWidth: true; text: ai.modelData.name; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 15 * st.k }
-                Text { visible: ai.index === 0 || st.menu.letterOf(st.menu.allApps[ai.index - 1]) !== st.menu.letterOf(ai.modelData); text: st.menu.letterOf(ai.modelData); color: Theme.accent; font.family: Theme.font; font.pixelSize: 15 * st.k; font.bold: true }
+                Text { visible: st.menu.letterHead(st.menu.allApps, ai.index); text: st.menu.letterOf(ai.modelData); color: Theme.accent; font.family: Theme.font; font.pixelSize: 15 * st.k; font.bold: true }
             }
             MouseArea {
                 id: aia; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: mouse => { st.allCur = ai.index; if (mouse.button === Qt.RightButton) st.options(); else st.menu.launch(ai.modelData); }
             }
         }
+    }
+
+    // the letter rail: press one to jump (desk-08)
+    MenuLetterRail {
+        visible: !st.searching && st.view === "all" && !!st.menu && st.menu.sortBy === "az"
+        anchors { right: parent.right; rightMargin: st.side - 6; top: allGrid.top }
+        menu: st.menu
+        k: st.k
+        railHeight: allGrid.height
+        onJump: l => { const i = st.menu.letterIndex(l); if (i >= 0) { st.allCur = i; allGrid.positionViewAtIndex(i, GridView.Beginning); } }
     }
 
     // ---- All apps / back, and how far along you are
@@ -201,6 +215,7 @@ Item {
             MouseArea { anchors.fill: parent; onClicked: st.view = st.view === "all" ? "tiles" : "all" }
         }
         Text { text: st.view === "all" ? "Start" : "All apps"; color: Theme.text; font.family: Theme.font; font.pixelSize: 17 * st.k }
+        MenuSortPill { visible: st.view === "all"; menu: st.menu; k: st.k }
     }
     Rectangle {   // the sideways scroll position
         visible: !st.searching && st.view === "tiles" && tilesView.contentWidth > tilesView.width
@@ -351,7 +366,7 @@ Item {
         case Qt.Key_Backtab: tilesView.contentX = Math.max(0, tilesView.contentX - tilesView.width * 0.6); break;
         case Qt.Key_Return: case Qt.Key_Enter: { const t = curTile(); if (t && t.tile.open) t.tile.open(); break; }
         case Qt.Key_Menu: options(); break;
-        case Qt.Key_Escape: menu.close(); break;
+        case Qt.Key_Escape: if (roomPins.editing) roomPins.editing = false; else menu.close(); break;
         default: return;
         }
         e.accepted = true;

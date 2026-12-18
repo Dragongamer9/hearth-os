@@ -42,6 +42,9 @@ Singleton {
     property var navTarget: null
     property string pageAnchor: ""    // a part of the page to open at ("appearance:bar": Settings › Appearance › Bar and dock)
     property real anchorAt: 0         // when it was asked for (a page loaded more than once in a moment still sees it)
+    // Scroll the page that's open to Y (CI's pictures: "settings scroll 1400" pictures what's below the fold; -1 = the end)
+    property real scrollTo: 0
+    property real scrollAt: 0
     property var settingsApp: null    // Hearth Settings (SettingsApp.qml): a page can open another (openPage)
     property var ruleFor: null        // {wmclass, title}: Window rules opened for a window (its menu's "Special window settings…")
     function openPage(p) { if (settingsApp) settingsApp.open(p); }
@@ -88,11 +91,16 @@ Singleton {
     // 1.14: desktop widgets and activities (Widgets.qml sets these; Quick Access and the desktop's menu use them, so
     // they never depend on Widgets.qml having loaded).
     property var widgets: null        // Widgets.qml: openGallery(screen), startArrange(screen), openActivities()
+    property var blocks: null            // Blocks.qml (the Mantel overhaul: a room's desktop of blocks), when it loaded
+    property var blockEditor: null       // BlockEditor.qml while it's open
+    property var notifyPadY: null        // the notification sheet's Y (hand-5: reply to the picked card); true = used
+    property var undoWalk: null         // a rule walked you into a room (Walk in and tell me): Undo in the bar walks you back
     // Rooms (docs/ROOMS.md), put here by Widgets.qml (Activities.qml) so nothing else depends on it loading: the room's
     // screen ("Picture goes to"), its night light, who can reach you, and walking in by itself (Pad.qml's controller).
     property string roomScreen: ""
     property bool roomNight: false
     property string roomReach: "all"
+    property var roomThrough: []           // the room's people and apps that come through with Family only (desk-05)
     property var roomAutoWalk: null
     property string roomsAt: ""            // Settings › Hearth › Rooms opens on this room ("Change this room" in Where are you?)
     property string activityName: ""

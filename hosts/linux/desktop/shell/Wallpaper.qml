@@ -417,7 +417,8 @@ PanelWindow {
     // The desktop clock and weather (Settings › Appearance; on by default in some looks), main screen only.
     Loader {
         anchors.fill: parent
-        active: root.primary && Theme.deskClock
+        // (the Mantel overhaul: a room whose desktop has blocks has its own clock block; the card stays away then)
+        active: root.primary && Theme.deskClock && !(SettingsNav.blocks && SettingsNav.blocks.owns && SettingsNav.blocks.hasBlocks)
         source: "DeskClock.qml"
     }
     }

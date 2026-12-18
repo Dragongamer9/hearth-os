@@ -7,7 +7,7 @@
 //! colour of where you are, icons on a soft glow, Get in the source's colour, titles in Bricolage Grotesque (bundled,
 //! SIL OFL: fonts/). The workings are the library's (hearth_store::flathub, hearth_store::appimagehub); this is the window.
 
-use crate::look::{self, click, tone, z, f, Chip, E, ORANGE, INK};
+use crate::look::{self, click, tone, z, f, Chip, E, accent, INK};
 use crate::view;
 use crate::{App, Msg, Page, State};
 use hearth_store::appimagehub::{self as hub, HubApp, Pick};
@@ -20,7 +20,7 @@ use iced::{Background, Border, Color, Font, Length, Shadow, Task, Theme, Vector}
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-pub const EMBER: Color = ORANGE; // #ff7a2f
+pub const EMBER: Color = look::STORE_ORANGE; // #ff7a2f (the Hearth source's own colour; its buttons take the room's: look::accent)
 pub const COBALT: Color = Color { r: 0.431, g: 0.545, b: 1.0, a: 1.0 }; // #6e8bff
 pub const JADE: Color = Color { r: 0.204, g: 0.839, b: 0.651, a: 1.0 }; // #34d6a6
 pub const OK_GREEN: Color = Color { r: 0.204, g: 0.839, b: 0.459, a: 1.0 };
@@ -912,7 +912,7 @@ fn tick<'a>() -> E<'a, Msg> {
 fn get_btn<'a>(p: Pal, col: Color, label: &str, big: bool, m: Option<Msg>) -> E<'a, Msg> {
     let (pv, ph, sz) = if big { (z(15.0), z(34.0), f(19.0)) } else { (z(9.0), z(20.0), f(15.0)) };
     let on = m.is_some();
-    let ink = if col == COBALT { Color::WHITE } else { INK };
+    let ink = if col == COBALT { Color::WHITE } else { look::ink_on(col) };
     let c = container(tb(label.to_string(), sz, ink).wrapping(text::Wrapping::None))
         .padding(look::pad(pv, ph, pv, ph))
         .style(glow_box(if on { col } else { Pal::a(col, 0.4) }, z(9.0), None, on.then_some((Pal::a(col, 0.4), z(18.0))), Some((p, ink))));
@@ -920,7 +920,7 @@ fn get_btn<'a>(p: Pal, col: Color, label: &str, big: bool, m: Option<Msg>) -> E<
 }
 
 fn upd_btn<'a>(p: Pal, m: Option<Msg>) -> E<'a, Msg> {
-    let c = container(tb("Update", f(14.0), INK).wrapping(text::Wrapping::None)).padding(look::pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(source_surface(p, EMBER, INK, z(14.0), None));
+    let c = container(tb("Update", f(14.0), look::ink()).wrapping(text::Wrapping::None)).padding(look::pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(source_surface(p, look::accent(), look::ink(), z(14.0), None));
     click(c, m)
 }
 
@@ -989,7 +989,7 @@ fn hearth_action<'a>(a: &App, e: &hearth_store::catalog::Entry) -> E<'a, Msg> {
         State::BuiltIn => look::chip(&p, view::built_word(e), Chip::Built),
         State::UpToDate(_) => installed_chip(&p),
         State::Coming => look::chip(&p, "Coming", Chip::Coming),
-        State::Get(_) => get_btn(a.p, EMBER, a.get_word(e, "Get"), false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
+        State::Get(_) => get_btn(a.p, look::accent(), a.get_word(e, "Get"), false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
     }
 }
 
@@ -1071,7 +1071,7 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
         .on_submit(Msg::One(M::FindGo))
         .size(f(17.0))
         .padding(0.0)
-        .style(search_style(a.p, ORANGE));
+        .style(search_style(a.p, accent()));
     let key = container(t("Ctrl K", f(13.0), tn.muted)).padding(look::pad(1.0, z(8.0), 1.0, z(8.0))).style(look::bx(Color::TRANSPARENT, 4.0, Some((Pal::mix(tn.line, tn.text, 0.12), 1.0))));
     let search = container(row![ui::glyph(G::Search, tn.muted, z(16.0), 1.6), field.width(Length::Fill), key].spacing(z(12.0)).align_y(iced::Center))
         .padding(look::pad(z(13.0), z(18.0), z(13.0), z(18.0)))
@@ -1080,7 +1080,7 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
     let n = updates_count(a);
     let mut lib = Row::new().spacing(z(10.0)).align_y(iced::Center).push(ui::glyph(G::List, tn.text, z(18.0), 1.6)).push(tm("Library", f(18.0), tn.text));
     if n > 0 {
-        lib = lib.push(container(tb(n.to_string(), f(13.0), INK)).center_x(Length::Fixed(z(26.0))).center_y(Length::Fixed(z(26.0))).style(look::bx(EMBER, z(13.0), None)));
+        lib = lib.push(container(tb(n.to_string(), f(13.0), look::ink())).center_x(Length::Fixed(z(26.0))).center_y(Length::Fixed(z(26.0))).style(look::bx(look::accent(), z(13.0), None)));
     }
     let lib = click(container(lib).padding(look::pad(z(8.0), z(10.0), z(8.0), z(10.0))), Some(Msg::One(M::Library)));
     let gear = click(container(ui::glyph(G::Gear, tn.text, z(18.0), 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(Msg::Go(Page::Settings)));
@@ -1130,8 +1130,8 @@ pub fn home(a: &App) -> E<'_, Msg> {
         .on_submit(Msg::One(M::FindGo))
         .size(f(24.0))
         .padding(0.0)
-        .style(search_style(a.p, ORANGE));
-    let big = fring(a, "big-search", z(24.0), container(row![ui::glyph(G::Search, tn.muted, z(22.0), 1.8), field.width(Length::Fill), get_btn(a.p, EMBER, "Search", true, Some(Msg::One(M::FindGo)))].spacing(z(18.0)).align_y(iced::Center))
+        .style(search_style(a.p, accent()));
+    let big = fring(a, "big-search", z(24.0), container(row![ui::glyph(G::Search, tn.muted, z(22.0), 1.8), field.width(Length::Fill), get_btn(a.p, look::accent(), "Search", true, Some(Msg::One(M::FindGo)))].spacing(z(18.0)).align_y(iced::Center))
         .padding(look::pad(z(12.0), z(12.0), z(12.0), z(32.0)))
         .width(Length::Fixed(z(1024.0)))
         .style(ui::surface(a.p, Pal::a(Color::WHITE, 0.05), z(24.0), Some((Pal::mix(tn.line, tn.text, 0.1), 1.0)))).into());
@@ -1574,7 +1574,7 @@ fn source_off<'a>(a: &App, title_: &'static str, why: &'static str, key: &'stati
     column![
         title(title_, f(80.0), tn.text),
         t(why, f(19.0), tn.muted),
-        row![get_btn(a.p, EMBER, "Turn it on", false, Some(Msg::One(M::SetSource(key, serde_json::Value::Bool(true))))), look::btn(&a.p, "Store settings", look::B::Normal, false, false, Some(Msg::Go(Page::Settings)))].spacing(z(12.0)),
+        row![get_btn(a.p, look::accent(), "Turn it on", false, Some(Msg::One(M::SetSource(key, serde_json::Value::Bool(true))))), look::btn(&a.p, "Store settings", look::B::Normal, false, false, Some(Msg::Go(Page::Settings)))].spacing(z(12.0)),
     ]
     .spacing(z(18.0))
     .into()
@@ -1756,7 +1756,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
         Space::new().width(Length::Fill),
         look::btn(&p, if a.checking { crate::w11::checking_word(a) } else { "Check now" }, look::B::Normal, false, false, (!a.checking).then_some(Msg::One(M::CheckNow))),
         gap(z(12.0), 1.0),
-        fring(a, "update-all", z(9.0), get_btn(a.p, EMBER, &format!("Update all {n_up}"), false, (n_up > 0).then_some(Msg::One(M::UpdateEverything)))),
+        fring(a, "update-all", z(9.0), get_btn(a.p, look::accent(), &format!("Update all {n_up}"), false, (n_up > 0).then_some(Msg::One(M::UpdateEverything)))),
     ]
     .align_y(iced::Center);
     let lf = a.one.lib_filter.as_str();
@@ -2159,7 +2159,7 @@ fn flatpak_pad(a: &App) -> E<'_, Msg> {
             let action: E<Msg> = if let Some(w) = a.one.work.iter().find(|(k, _)| k.ends_with(&format!(":{}", x.id))).map(|(_, w)| w) {
                 working(&p, w)
             } else if a.one.flat_ups.iter().any(|u| u.id == x.id) {
-                container(tb("Update ready", f(16.0), INK)).padding(look::pad(z(8.0), z(18.0), z(8.0), z(18.0))).style(look::bx(EMBER, z(8.0), None)).into()
+                container(tb("Update ready", f(16.0), look::ink())).padding(look::pad(z(8.0), z(18.0), z(8.0), z(18.0))).style(look::bx(look::accent(), z(8.0), None)).into()
             } else if a.one.flat_have.iter().any(|h| h.id == x.id) {
                 installed_chip(&p)
             } else if a.one.flat_unknown {

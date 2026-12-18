@@ -20,6 +20,8 @@ Item {
     Timer { interval: 900000; running: true; repeat: true; onTriggered: wx.running = true }
 
     readonly property string look: Theme.look
+    // the glass board's clock card (board 1) belongs to the Liquid Glass layout, on any look (the glass/layout split)
+    readonly property bool liquid: Theme.liquid
     readonly property real k: Math.max(0.6, Math.min(1.3, height / 1080))
     readonly property string timeText: Qt.formatTime(clock.date, Settings.clock24 || look === "gaming" ? "HH:mm" : "h:mm")
     readonly property string dateText: Qt.formatDate(clock.date, "dddd, d MMMM") + (weather.line ? "   ·   " + weather.line : "")
@@ -40,7 +42,7 @@ Item {
     property bool wxApp: true
     Process {
         id: wxHas
-        running: root.look === "glass"
+        running: root.liquid
         command: ["sh", "-c", "command -v hearth-time >/dev/null && echo yes || echo no"]
         stdout: StdioCollector { onStreamFinished: root.wxApp = text.indexOf("yes") >= 0 }
     }
@@ -55,7 +57,7 @@ Item {
     // Glass (board 1): a glass card at the top right: the time, the day and date, the weather and the temperature.
     Item {
         id: glassCard
-        visible: root.look === "glass"
+        visible: root.liquid
         readonly property real pad: 22 * root.k
         anchors { right: parent.right; top: parent.top; rightMargin: 28 * root.k; topMargin: 28 * root.k + DeskState.topInset }
         width: Math.min(parent.width - 56 * root.k, Math.max(300 * root.k, glassRow.implicitWidth + 2 * pad))
@@ -160,7 +162,7 @@ Item {
     }
     Column {
         id: col
-        visible: root.look !== "glass"
+        visible: !root.liquid
         x: 80 * root.k
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Math.max(110, DeskState.bottomInset + 60) * root.k
@@ -172,7 +174,7 @@ Item {
             styleColor: root.look === "gaming" ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.6) : Qt.rgba(Theme.flame.r, Theme.flame.g, Theme.flame.b, 0.7)
             font.family: root.look === "gaming" ? "DejaVu Sans Condensed" : Theme.font
             font.pixelSize: Math.round((root.look === "cabin" ? 72 : 150) * root.k)
-            font.weight: root.look === "glass" ? Font.Light : Font.Bold
+            font.weight: root.liquid ? Font.Light : Font.Bold
             font.italic: root.look === "synthwave"
         }
         Text {

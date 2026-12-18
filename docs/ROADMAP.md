@@ -8,6 +8,49 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Hearth Theater updates from the Hearth Store (red flag 13; Theater sync phase 1 needed a Store send): a part
+  `hearth-theater` in quick-update.yml (main and test) with Theater's program and its window app; it uses the image's
+  own Chromium (never shipped in the part). The image's /usr/bin/hearth-theater is the program itself, so the Store puts
+  a start in your home folder (~/.local/bin/hearth-theater and Theater's menu entry) and Mantel, both Settings apps,
+  the Store's Open and Game Mode open it through hearth-part: the Store's copy, the built-in one whenever it's missing
+  or fails. The window app from the Store loads once Hearth's Chromium has the new hook (theater-store-copy); with
+  today's Chromium the copy's core runs under the built-in window app. Ships as Store updates of Theater, the Hearth
+  Store, Mantel, Hearth Settings and the Game Mode host (needs testing on a device). Tests: test_theater_store_part.py,
+  test_store_parts.py, Rust (hearth-theater, hearth-core, the Store), hosts/electron/test/theater-pick.test.js.
+- [x] Restore points no longer eat the drive unseen (the owner's Legion Go, Dec 12: the hourly snapshots of his files
+  held ~440 GB and deleting files freed nothing). Settings › System › Storage › Restore points in both Settings apps:
+  each point's real size and the total, read again live while the page is open; delete any point (asks first) or all
+  old ones at once; Keep a point; "Free space for restore points automatically" (on by default, 5–25 %, 10 %) drops the
+  oldest when C: falls under the line and a notification names which went and how much came back; a heads-up
+  notification and note when C: is within 5 % of that line, before anything goes; the newest point and one in use are
+  never deleted, by hand or by the rule; System Restore says where they are (Manage in Settings); Task Manager › Disk
+  and Hearth Files show them. Ships as Store updates: Hearth Storage helper, Settings, Mantel, System Restore, Task
+  Manager, Files. Tests: hosts/linux/test/test_restore_points.py (needs testing on a device)
+- [x] Server mode's dashboard and Settings › Home server work again with the Store's Home server helper installed (the
+  owner's NVIDIA PC, Dec 16: the dashboard broke every 4 seconds): a root helper hands its process over to its Store
+  copy only when run as a program, never when loaded for its checks (an older image's helper is loaded with the same
+  mark), and the dashboard uses only its own status, saying "Status unavailable" when it can't read it. Server mode
+  runs the Store's Mantel dashboard when there is one (red flag 13), the built-in one when it's missing or didn't come
+  up this sign-in. Ships as Store updates of Mantel, the Session and the three root helpers (needs testing on a
+  device). Tests: test_hearth_system_part.py, test_hearth_server_mode.py.
+- [x] chris-hearth (Dec 17): AI voices (Kokoro) still stopped after the Dec 13 fix (log 2G2V, Dec 14: exit 127 three
+  times, then stopped; no loop any more). Podman's own last lines are kept, the image's files are looked at read only,
+  and both Settings apps say why in plain words (damaged or missing download, port 8880 taken, Podman not set up, out
+  of memory) with Try again (downloads the pinned image again when it's damaged; "running" only if it stays up) and
+  Show log. The cooler's screen (DP-3) no longer goes dark when Settings › Power or Server mode turns the screens off:
+  hearth-screen-power leaves a cooler's screen on unless "Turn off with the other screens when the PC is idle" is on
+  (Hearth Cooler Screen and Settings › Hearth › Cooler screen, off by default). Ships as Store updates of Mantel,
+  Hearth Settings, Hearth Cooler Screen and Hearth G15 (needs testing on a device). Tests: test_cooler_idle_screen.py,
+  test_hearth_home_ai.py.
+- [x] The Mantel overhaul (the owner, Dec 12, 6:55 am: "looks good, but needs the see-through option like real liquid
+  glass and animations as well, other than that approved"; 7:04: each room its own look, bar, wallpaper; 15 boards
+  `docs/mockups/mantel-overhaul`, checklist `docs/mockups/checklists/mantel-overhaul.md`; docs/BLOCKS.md, docs/ROOMS.md):
+  rooms replace the 1 2 3 4 desktops, each room its own desktop of blocks; ONE block system for the desktop, bar and
+  dock, lock screen, Game Mode, Today and apps (one format, gallery, grid, keys, undo/redo) with a one-time move of the
+  old files that keeps them; walk-in rules (ask first, or walk in and tell me with Undo); quick settings, notifications
+  and Today, the app menu, bar and dock redone. Built on `hearth/mantel-overhaul` (PR into bughunt),
+  checklist complete (136 of 136), pictured at 100 %, 150 % and 1280x800; a room's own text size for the apps opened in
+  it. Ships as Mantel and Settings app Store updates once merged (needs testing on a device).
 - [x] Home server: a service that's on but failing to start says so (the owner's chris-hearth, Dec 12: Jellyfin failed
   every start since boot while the helper said "started jellyfin again"): hearth-etc-guard's empty drop-in hiding
   Jellyfin's real one is found and lifted by the helper (one daemon-reload once its program is there), "started again"
@@ -16,6 +59,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   rules are fixed on disk at the helper's next run, and each service's .hearth address is shown with Copy and Open.
   Ships as Store updates of the Home server helper, Mantel and Hearth Settings; the generator's own fix
   (fix/etc-guard-generator) waits for the owner (needs testing on a device). Tests: test_home_server_failing.py.
+- [x] Boot checks from the Store (the owner chose the Store route on Dec 12 for the fix in fix/etc-guard-generator):
+  Store › Boot checks puts the fixed hearth-etc-guard (only programs in /usr, /bin, /sbin and /lib are judged; a drop-in
+  it leaves out is commented, not emptied) in front of the image's own one, from /etc, with the admin password once
+  (hearth-admin deb-install, as Set up sign-in does). A plain sh wrapper with a 10 s limit runs it and hands over to
+  the image's own check on any problem; the Store dry-runs it first (a made-up system, the fallback, this PC's /etc now
+  and without your packages) and refuses anything unexpected. Put back the built-in boot check undoes it; it takes
+  itself off, saying so, once an image ships the fix; hearth-unlock keeps it across updates. Used from the next
+  restart, nothing restarts by itself. hosts/boot-checks, tests test_boot_checks.py (needs testing on a device).
 - [x] Firebox is the default (the owner, Dec 12: "the goal is to move away from labwc and have the default our version
   Firebox"): Mantel runs on Firebox (`hosts/firebox`) unless "Use Firebox" is turned off; stock labwc stays installed
   only as the safe fallback. Nobody's setting is rewritten (no line means Firebox; only turning it off writes "off").
@@ -61,9 +112,17 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   look and layout; "Where are you?" (the bar, Super+Tab, the controller's View button) with a card per room, what's
   open in each, "You are here" and New room; Settings › Hearth › Rooms in both Settings apps (replaces Couch, Desk and
   Away): colour, what opens when you walk in, where picture and sound go, who can reach you, night light, what makes
-  Hearth walk in for you; the accent is the room's colour or your own (your pick). Boards 6 to 9 (menu, quick settings,
-  the handheld, an app) wait for the owner's word (`rooms-more.md`, Release: later). Ships as Mantel and Settings app
+  Hearth walk in for you; the accent is the room's colour or your own (your pick). Ships as Mantel and Settings app
   Store updates (needs testing on a device).
+- [ ] Mantel with rooms, boards 6 to 9 (the owner, Dec 12: "start working on everything"; checklist
+  `docs/mockups/checklists/rooms-more.md`; its menu and quick settings parts were built before Liquid Glass and move into
+  the Mantel overhaul's (desk-06, desk-08), so they're open again; docs/ROOMS.md): the menu's "In this room" row (the apps open in
+  the room, the ones it opens, its pins; Change ›), Pinned in two rows, Jump back in, Lock and Power; quick settings with
+  "Quick settings" and the PC's name, Edit (pick your tiles), On/Off on the tiles, the Rooms row, what's playing, the
+  battery and All settings; Game Mode's Quick Access (Hearth Link) with the rooms row, Remote Play, Saves, Helper and
+  Desktop tiles, volume, brightness and the room's fan and power (also in both Settings apps' Rooms, used when you walk
+  in); the Hearth Store's selected things and main buttons in the room's colour. Ships as Mantel, Settings app, Store
+  app and Hearth Link (Decky, test version) Store updates (needs testing on a device).
 - [x] KDE Plasma removed (the owner, Dec 10: "yes the KDE plasma needs to be removed"): the session never starts it
   (Desktop Mode is Mantel everywhere) and Settings › Your desktop lists it as retired; a PC whose saved choice was KDE
   Plasma (or Firehold on Plasma, or the Fedora edition's Plasma) opens Mantel by itself and Mantel says once "KDE Plasma
@@ -95,9 +154,17 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   Ithil), game stats while you play, warnings when something gets hot (the pump stopping always), brightness, dim at
   night, off when locked; its own section in both Settings apps (Hearth › Cooler screen). Shown in Desktop Mode by
   the user service `hearth-cooler-screen-app --show` (a layer-shell surface on the cooler's screen only, which is
-  kept apart from the desktop's screens). Still to do: Steam's Game Mode (gamescope drives one screen; the service
-  writes each picture to $XDG_RUNTIME_DIR/hearth/cooler-frame for a Hearth gamescope part to show), and Hearth AI
-  writing what Ithil says for it ($XDG_RUNTIME_DIR/hearth/ithil-says.json). Ships as a new Store app, plus Settings
+  kept apart from the desktop's screens). Ithil's face is her room (the owner, Dec 11 and 17; checklist
+  docs/mockups/checklists/cooler-screen-ithil.md): her cabin in her two looks (orange, black) and two styles (realistic,
+  anime) from the boards' renders, what she does through her day (tea, desk, easel, reading, sleeping), and her words
+  in a bubble: what Hearth AI leaves in $XDG_RUNTIME_DIR/hearth/ithil-says.json, else the last thing she said in her
+  own chat (~/HearthAI, read only); Faces › Ithil with both switches and Hearth AI's live state. Steam's Game Mode
+  too (the owner approved it Dec 18; hosts/gamescope-hearth): Hearth's gamescope (Debian's, plus a DRM lease of the
+  cooler's screen) hands the cooler's screen to hearth-cooler-kms, which shows the pictures the service writes; only
+  with a cooler connected and "Show the cooler screen in Game Mode" on (the app and both Settings apps, on unless you
+  turn it off, board 4), and the session goes back to the system's gamescope at once if it fails, with Try again in the
+  app. Comes with the Session part (needs testing on a device). Still to do: her room
+  drawn live in 3D with her walking between things (now the renders, cut from one to the next). Ships as a new Store app, plus Settings
   and Mantel Store updates (needs testing on a device).
 - [ ] Hearth Helper: ask an AI why something isn't working, and let it fix it (the owner, Dec 7: "the Helper is the
   way to go, since it can controll my entire PC"; approved boards `docs/mockups/hearth-helper`, checklist
@@ -220,7 +287,7 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 - [ ] Hearth Storage's game cache keeps itself in check and can be seen (to start after everything is off Tailscale: the owner, Dec 9, "After"; his PC, Dec 9, 2026: 160 GB of kept games and 29 GB of old Hearth OS images on a drive that was 90 % full, and nobody knew what they were). Settings › Home server shows Kept games with each game's size, when it was last used and Remove, the total, Clear all, a size limit, and where it's kept; a copy that was never finished (a folder with no game.json) is cleared; a game this PC has installed itself is served from that install and not kept twice; Updates/ is cleared of images no device needs (with everything going through the Hearth Store there are no new ones); the cache makes room before the drive is nearly full, not only when a new copy doesn't fit (today: it only keeps 20 GB free). Ships as Hearth Link, Settings and Mantel Store updates
 - [ ] Every built-in app updates from the Hearth Store (red flag 13; the owner's Store checks of Dec 8 and 9, 2026: 58 built-in entries in the Store's list have no update of their own). The list itself is complete now (serial 137: every menu app has an entry; `tools/store-builtin-apps.py`, `test_store_lists_every_app.py`). In three groups:
   - [ ] Already buildable as Store updates, never sent (each needs the owner's go-ahead): Controller Lab, Saves, Hearth Games, the Controller, the File chooser, Mantel in Rust, the three Decky plugins, the home server, storage and AI sharing helpers
-  - [ ] Programs to make into Store parts (start through hearth-part with the built-in copy as the fallback, added to quick-update.yml, main and test): hearth-time (Clock, Calendar, Notes, Weather), hearth-tools (Disk Usage, Benchmark, Logs, Network Tools, Passwords & Keys, Printers & Scanner, System Info, Welcome & Tips), hearth-office (Write, Sheets, Slides), and one each for Calculator, Camera, Contacts, Disks (with the USB maker), Documents, Emoji & Symbols, Fonts, Browser, Connect, Player, Maps, Nearby Share, Paint, Photos, Recorder, Share Screen, Terminal, Text Editor, Theater, Windows App, Beacon
+  - [ ] Programs to make into Store parts (start through hearth-part with the built-in copy as the fallback, added to quick-update.yml, main and test): hearth-time (Clock, Calendar, Notes, Weather), hearth-tools (Disk Usage, Benchmark, Logs, Network Tools, Passwords & Keys, Printers & Scanner, System Info, Welcome & Tips), hearth-office (Write, Sheets, Slides), and one each for Calculator, Camera, Contacts, Disks (with the USB maker), Documents, Emoji & Symbols, Fonts, Browser, Connect, Player, Maps, Nearby Share, Paint, Photos, Recorder, Share Screen, Terminal, Text Editor, Theater (done: hearth-theater), Windows App, Beacon
   - Update with something else, by design, and say so in the Store: Wallpapers and looks, Hearth sounds and the AI engines (with Mantel), Accessibility (with Settings), Hearth core (with the Game Mode host), Recovery and Safe start (only with a system update, so the PC can always start), Colour filter and the Steam engine (to be checked), Reader (KDE's Okular, not Hearth's program)
 - [x] The file index can't be stopped by one file, and says when it has stopped (the owner's PC, Dec 8, 2026: a name that wasn't UTF-8 crashed hearth-search three times, the system gave up, and search went stale with no word). Any error on one file or folder is logged with its path and stepped over; the service now runs the hearth-search in use (the Store's Mantel copy, falling back to the built-in one: the Dec 4 fix had never reached the service, which only ran the built-in copy); Mantel starts it again at sign-in even after the system gave up; Settings › Search says "stopped working" with Start again, in both Settings apps. Tests in `test_hearth_search.py`. Ships as Mantel and Settings Store updates (needs testing on a device)
 - [ ] Mod Manager: LoversLab files download by themselves when you're signed in to LoversLab, like Nexus Premium (the owner, Dec 10, 2026: "LOVERS LAB MODS download bythemself like Nexus mods ones does for premium users"; docs/MODS.md "LoversLab downloads by Hearth"; ships as a Hearth Store update of hearth-mods; branch `feature/mods-loverslab`)

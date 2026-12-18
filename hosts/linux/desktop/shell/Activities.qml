@@ -20,6 +20,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import "activities.js" as A
 
 Singleton {
@@ -29,6 +30,7 @@ Singleton {
     property var raw: ({})
     property var list: A.parse({}).list     // Desk alone until the file is read (and when there is none)
     property var apps: ({})
+    property var everyRoom: []                // app menu pins shown in every room ("menu:*")
     property string current: "default"
     property bool loaded: false
     readonly property var cur: A.find(list, current) || list[0]
@@ -38,7 +40,18 @@ Singleton {
     property var switcher: null            // ActivitySwitcher.qml, when Widgets.qml loaded it
     signal switched(string id)
 
-    function openSwitcher() { if (switcher) switcher.open(); }
+    function openSwitcher() { from = Qt.point(-1, -1); if (switcher) switcher.open(); }
+    // Where Where are you? grows out of (Liquid Glass's grow): the room chip or row that opened it, on the whole
+    // desktop (mapToGlobal); (-1, -1): from the bar's edge.
+    property point from: Qt.point(-1, -1)
+    function openSwitcherFrom(item) {
+        if (!item) { openSwitcher(); return; }
+        const p = item.mapToGlobal(item.width / 2, item.height / 2);
+        from = Qt.point(p.x, p.y);
+        if (switcher) switcher.open();
+    }
+    property var peeker: null              // RoomPeek.qml (the room chip's peek, desk-02)
+    function openPeek(scr, x) { if (peeker) peeker.openAt(scr, x); else openSwitcher(); }
 
     // ------------------------------------------------ the windows (the window bridge's WinList under KWin, else
     // labwc's foreign-toplevel list through Quickshell)
@@ -89,6 +102,12 @@ Singleton {
         const a = actOf(t);
         return a === "*" || a === current;
     }
+    // The bar and the dock (desk-09: Open windows from ▾): this room's windows, or every room's when the room says so.
+    // Alt+Tab and the window list keep shows().
+    function barShows(t) { return !!cur && cur.windows === "every" || shows(t); }
+    function setWindowsFrom(id, v) { put(id || current, { windows: v === "every" ? "every" : "" }); }
+    // The TV (desk-09: Screens › The TV ▾): a screen some room sends its picture to (Rooms › a room › Picture goes to)
+    readonly property var tvScreens: { const out = []; for (const r of list) if (r.screen && out.indexOf(r.screen) < 0) out.push(r.screen); return out; }
     function moveWindow(t, id) {
         const e = entryOf(t);
         if (!e || !A.find(list, id) && id !== "*") return;
@@ -109,7 +128,7 @@ Singleton {
     }
     Connections {
         target: WinList.toplevels
-        function onValuesChanged() { act.track(); }
+        function onValuesChanged() { act.track(); act.lookForGame(); }
     }
     // A missed change: looked at again every 30 s, and only while there's more than one activity (1.16: it ran every
     // 2 s all day, with only Main).
@@ -142,6 +161,7 @@ Singleton {
     // nothing of yours in Settings is changed. Here: its sound output, the volume you left it at, and its apps.
     readonly property bool roomNight: !!cur && cur.night === true
     readonly property string roomReach: cur && cur.reach ? cur.reach : "all"
+    readonly property var roomThrough: cur && cur.through ? cur.through : []   // desk-05: who else comes through with Family only
     readonly property string roomScreen: cur && cur.screen ? cur.screen : ""
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
     function sinkNamed(n) {
@@ -168,6 +188,8 @@ Singleton {
             const v = raw["act:" + r.id] ? raw["act:" + r.id].vol : undefined;
             if (typeof v === "number" && v >= 0 && v <= 1.5) volumeLater.want = v;
         }
+        // Its fan and power (board 8), when it has one of its own.
+        if (A.POWER.indexOf(r.power) >= 0) Quickshell.execDetached(["python3", powerHelper, "mode", r.power]);
         // The apps that open when you walk in, unless they're already open in this room.
         void AppEntries.rev;
         const here = seen.filter(e => e.act === r.id || e.act === "*").map(e => { const en = AppIcons.entryFor(e.t.appId); return en ? en.id : ""; });
@@ -177,29 +199,87 @@ Singleton {
             if (en) en.execute();
         }
     }
-    // ------------------------------------------------ "Hearth walks in for you when" (each a switch you turn on per room)
-    // why: "controller" (a controller connects: Pad.qml), "tv" (a screen comes on: below), "time" (the minute below).
-    function autoWalk(why, detail) {
-        const r = list.find(x => x.auto && (why === "controller" ? x.auto.controller
-            : why === "tv" ? x.auto.tv && (!x.screen || x.screen === detail)
-            : why === "time" ? x.auto.time !== "" && x.auto.time === detail : false));
-        if (!r || r.id === current) return;
-        console.log("rooms: walking into " + r.name + " (" + why + ")");
-        switchTo(r.id);
+    // ------------------------------------------------ "Walks you in when" (the Mantel overhaul, desk-05; activities.js
+    // rules): each rule is a switch that's off until you turn it on (red flag 9). When an ON rule matches: Ask first (the
+    // question, RoomAsk.qml: Walk in / Not now) or Walk in and tell me (with Undo in the bar). When the rule stops being
+    // true (the game ends, the TV turns off, the Wi-Fi is left, unplugged, the time is over) and its "out" is on, Hearth
+    // walks you back to the room you came from, if you're still in that room.
+    // why: "controller" (Pad.qml), "tv" / "tv-off" (screens), "time", "game" / "game-end" (a game's window), "wifi", "power".
+    property var walked: null              // { room, rule, back }: the last walk-in a rule made (for Undo and walking out)
+    property var asking: null              // { room, rule, why }: the question shown now (RoomAsk.qml)
+    signal askChanged()
+    function ruleEvent(ev) {
+        if (Settings.roomsOff) return;                         // "Turn rooms off": nothing walks you anywhere
+        if (ev.day === undefined) { const d = new Date(); ev.day = d.getDay(); ev.now = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+        if (A.ruleStopped(walked, current, ev)) {
+            const back = walked.back;
+            console.log("rooms: the rule stopped; walking back to " + back);
+            walked = null;
+            if (A.find(list, back)) switchTo(back);
+            return;
+        }
+        const m = A.matchRule(list, current, ev);
+        if (!m) return;
+        if (m.mode === "tell") { walkInByRule(m); return; }
+        asking = { room: m.room, rule: m.rule, why: ev.kind };
     }
+    function walkInByRule(m) {
+        const back = current;
+        switchTo(m.room);
+        walked = { room: m.room, rule: m.rule, back: back };
+        SettingsNav.undoWalk = () => { if (A.find(list, back)) switchTo(back); walked = null; SettingsNav.undoWalk = null; };
+        SettingsNav.toast("Walked into " + name + " (" + A.ruleWords(m.rule) + ") · Undo in the bar");
+        undoGone.restart();
+    }
+    Timer { id: undoGone; interval: 120000; onTriggered: SettingsNav.undoWalk = null }
+    function answer(walkIn, always) {
+        const q = asking;
+        asking = null;
+        if (!q) return;
+        if (always === "tell") put(q.room, { ask: "tell" });
+        if (always === "off") { const r = A.find(list, q.room); if (r) put(q.room, { rules: r.rules.map(x => x.id === q.rule.id ? Object.assign({}, x, { on: false }) : x) }); }
+        if (walkIn) walkInByRule({ room: q.room, rule: q.rule });
+    }
+    // the old entry point (Pad.qml's controller, the screens below, the time)
+    function autoWalk(why, detail) { ruleEvent({ kind: why, detail: detail || "" }); }
+    // a game starts or ends (a Steam game's window: steam_app_<id>), plugged in or not, the Wi-Fi network: only
+    // looked at while a rule of that kind is on (nothing runs otherwise; red flag 19)
+    readonly property bool wantsGame: list.some(x => (x.rules || []).some(r => r.on && r.when === "game"))
+    readonly property bool wantsWifi: list.some(x => (x.rules || []).some(r => r.on && r.when === "wifi"))
+    property bool gameNow: false
+    function lookForGame() {
+        if (!wantsGame && !walked) return;
+        const g = wins().some(t => t && /^steam_app_\d+/.test(t.appId || ""));
+        if (g === gameNow) return;
+        gameNow = g;
+        ruleEvent({ kind: g ? "game" : "game-end" });
+    }
+    Connections {
+        target: UPower
+        function onOnBatteryChanged() { act.ruleEvent({ kind: "power", plugged: !UPower.onBattery }); }
+    }
+    property string ssid: ""
+    Process {
+        id: wifiRead
+        command: ["sh", "-c", "nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null | grep -m1 '^yes:' | cut -d: -f2-"]
+        stdout: StdioCollector { onStreamFinished: { const n = text.trim(); if (n !== act.ssid) { act.ssid = n; act.ruleEvent({ kind: "wifi", ssid: n }); } } }
+    }
+    Timer { interval: 60000; repeat: true; triggeredOnStart: true; running: act.wantsWifi; onTriggered: wifiRead.running = true }
     property var screenNames: []
     Connections {
         target: Quickshell
         function onScreensChanged() {
             const now = Quickshell.screens.map(s => s.name);
             const added = now.filter(n => act.screenNames.indexOf(n) < 0);
+            const gone = act.screenNames.filter(n => now.indexOf(n) < 0);
             act.screenNames = now;
             for (const n of added) act.autoWalk("tv", n);
+            if (gone.length) act.ruleEvent({ kind: "tv-off", detail: gone[0] });
         }
     }
     Timer {
         interval: 20000; repeat: true
-        running: act.list.some(x => x.auto && x.auto.time !== "")
+        running: act.list.some(x => (x.rules || []).some(r => r.on && r.when === "time"))
         property string last: ""
         onTriggered: {
             const d = new Date(), hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
@@ -239,6 +319,22 @@ Singleton {
     function setWallpaper(id, w) { put(id, { wallpaper: w || "" }); }
     // Own pinned apps: on = start from what the taskbar shows now; off = back to the taskbar's own.
     function setOwnPins(id, on) { put(id, { pins: on ? (DeskState.pins || []).slice() : null }); }
+    // ---- the app menu's pins (desk-08): this room's own, and those in every room
+    function menuPins(id) { void list; void everyRoom; return A.menuPinsOf(A.find(list, id || current), DeskState.deskPins, everyRoom); }
+    function menuPinned(appId, id) { return menuPins(id).indexOf(appId) >= 0; }
+    function pinnedEverywhere(appId) { return everyRoom.indexOf(appId) >= 0; }
+    function setMenuPins(id, l) { put(id || current, { menuPins: (l || []).slice() }); }
+    function setMenuPin(appId, on, id) {
+        const rid = id || current;
+        if (!on && everyRoom.indexOf(appId) >= 0) pinEveryRoom(appId, false);
+        setMenuPins(rid, A.toggledPin(A.find(list, rid), DeskState.deskPins, everyRoom, appId, on));
+    }
+    function pinEveryRoom(appId, on) {
+        const l = everyRoom.filter(x => x !== appId).concat(on ? [appId] : []);
+        const r = Object.assign({}, raw); r["menu:*"] = l; raw = r;
+        writer.merge({ "menu:*": l });
+        everyRoom = l;
+    }
     function remove(id) {
         if (id === "default") return;
         if (current === id) switchTo("default");
@@ -255,6 +351,7 @@ Singleton {
     function windowsOn(id) { return seen.filter(e => e.act === id).length; }
 
     // ------------------------------------------------ recent files per activity (hearth-files activity-mark / -tidy)
+    readonly property string powerHelper: decodeURIComponent(Qt.resolvedUrl("hearth-power").toString().replace(/^file:\/\//, ""))
     readonly property string filesHelper: decodeURIComponent(Qt.resolvedUrl("hearth-files").toString().replace(/^file:\/\//, ""))
     function markActivity() { if (many) Quickshell.execDetached(["python3", filesHelper, "activity-mark", current]); }   // only Main: nothing to note
     // "own" | "all" | "off" (A.RECENT_WORDS): a choice you make in the switcher or Settings › Recent files.
@@ -270,6 +367,7 @@ Singleton {
         const p = A.parse(raw);
         list = p.list;
         apps = p.apps;
+        everyRoom = p.everyRoom;
         if (!A.find(list, current)) current = "default";
         applyPins();
     }

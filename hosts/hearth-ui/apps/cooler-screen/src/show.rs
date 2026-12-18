@@ -4,9 +4,10 @@
 //! the PC sleeps or locks is on. It never takes the keyboard or the pointer.
 //!
 //! In Desktop Mode (labwc) the picture is a layer-shell surface on the cooler's screen only. Steam's Game Mode
-//! (gamescope) drives one screen and turns the others off, so there the same picture is handed to Hearth's gamescope
-//! part through $XDG_RUNTIME_DIR/hearth/cooler-frame (gamescope-cooler.md); without it the cooler's screen is dark in
-//! Game Mode and the app says so. What it shows now goes in $XDG_RUNTIME_DIR/hearth/cooler-screen.json for the app.
+//! (gamescope) drives one screen and turns the others off, so there the same picture goes to
+//! $XDG_RUNTIME_DIR/hearth/cooler-frame, and Hearth's gamescope (hosts/gamescope-hearth, with the Session part) leases
+//! the cooler's screen to hearth-cooler-kms, which shows it; without it the cooler's screen is dark in Game Mode and
+//! the app says why.
 
 use crate::conf::Conf;
 use crate::data::{Data, Reader};
@@ -17,7 +18,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// Which face shows: a warning's Temperatures first, then While you play while a game runs, else the faces taking
-/// turns (Now playing only while music plays, Ithil only when she's said something), `stay` seconds each.
+/// turns (Now playing only while music plays, Ithil's room always or only when she's said something), `stay` seconds
+/// each; Ithil's new words take over while her bubble shows.
 /// Returns the face and the next one's (and in how many seconds it comes).
 pub fn pick(c: &Conf, d: &Data, hot: bool, secs: u64) -> (String, Option<(String, u64)>) {
     if hot {
@@ -26,13 +28,18 @@ pub fn pick(c: &Conf, d: &Data, hot: bool, secs: u64) -> (String, Option<(String
     if c.game && c.face_on("game") && d.game.is_some() {
         return ("game".into(), None);
     }
+    // Ithil has news: she turns and tells you, for as long as her bubble shows
+    if c.face_on("ithil") && crate::room::says_now(c, d) {
+        return ("ithil".into(), None);
+    }
     let list: Vec<&String> = c
         .order
         .iter()
         .filter(|f| c.face_on(f))
         .filter(|f| match f.as_str() {
             "music" => d.song.is_some(),
-            "ithil" => d.ithil.is_some(),
+            // Show her room: she's always there, else only when she has something to say
+            "ithil" => c.ithil_room || d.ithil.is_some(),
             _ => true,
         })
         .collect();
@@ -457,31 +464,82 @@ fn desktop_frames(p: &mut Painter, w: &mut wl::Wl) {
     }
 }
 
-/// Game Mode: the picture written for Hearth's gamescope, a picture a second, until Game Mode ends.
+/// Where the session marks Hearth's gamescope as failed (nimbus-session's cooler block): its path, then when and why.
+pub fn gamescope_failed_file() -> PathBuf {
+    std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).unwrap_or_else(|| hearth_ui::paths::home().join(".local/state")).join("hearth/cooler-gamescope-failed")
+}
+/// "Dec 18, 3:12 AM: ended right after starting (code 1)", when Hearth's gamescope stopped Game Mode before.
+pub fn gamescope_failed() -> Option<String> {
+    let t = std::fs::read_to_string(gamescope_failed_file()).ok()?;
+    let mut l = t.lines();
+    l.next()?;
+    Some(l.next().unwrap_or("it stopped Game Mode").trim().to_string())
+}
+/// Try again: the mark goes, so the next time Game Mode starts it uses Hearth's gamescope again (with the same guard).
+pub fn gamescope_try_again() -> Result<(), String> {
+    match std::fs::remove_file(gamescope_failed_file()) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("Couldn't clear it: {e}")),
+    }
+}
+
+/// Why the cooler's screen isn't showing in Game Mode, in plain words (the app's Screen page shows it, with Try again
+/// when Hearth's gamescope was stopped). `taken`: hearth-cooler-kms showed a picture in the last 10 seconds.
+pub fn game_mode_words(c: &Conf, taken: bool, failed: Option<&str>) -> Option<String> {
+    if !c.game_mode {
+        return Some("Off in Game Mode: you turned off Show the cooler screen in Game Mode".into());
+    }
+    if taken {
+        return None;
+    }
+    Some(match failed {
+        Some(w) => format!("Dark in Game Mode: Hearth's gamescope stopped Game Mode ({w}), so Game Mode uses the regular one"),
+        None => "Dark in Game Mode: Hearth's gamescope comes with the Session update from the Hearth Store, and shows it from the next time Game Mode starts".into(),
+    })
+}
+
+/// Game Mode: the picture written for Hearth's gamescope (its helper, hearth-cooler-kms, shows it), a picture a second,
+/// until Game Mode ends. With Show the cooler screen in Game Mode off, one black picture (so a helper already showing
+/// goes dark) and nothing more.
 fn game_mode_frames(p: &mut Painter) {
     let f = frame_file();
     if let Some(d) = f.parent() {
         let _ = std::fs::create_dir_all(d);
     }
     let mut buf = vec![0u8; (crate::W * crate::H * 4) as usize];
+    let mut dark = false;
     while game_mode() {
         let (pm, wait, mut st) = p.paint();
         if !p.conf.on {
             let _ = std::fs::remove_file(&f);
             return;
         }
-        to_bgra(pm.data(), crate::W, crate::H, &mut buf);
         let tmp = f.with_extension("tmp");
-        if std::fs::write(&tmp, &buf).is_ok() {
-            let _ = std::fs::rename(&tmp, &f);
+        if p.conf.game_mode {
+            dark = false;
+            to_bgra(pm.data(), crate::W, crate::H, &mut buf);
+            if std::fs::write(&tmp, &buf).is_ok() {
+                let _ = std::fs::rename(&tmp, &f);
+            }
+        } else if !dark {
+            dark = true;
+            buf.iter_mut().for_each(|b| *b = 0);
+            if std::fs::write(&tmp, &buf).is_ok() {
+                let _ = std::fs::rename(&tmp, &f);
+            }
         }
         let taken = std::fs::read_to_string(f.with_extension("taken")).ok().and_then(|t| t.trim().parse::<i64>().ok()).map(|t| crate::data::now_secs() - t < 10).unwrap_or(false);
         st["gameMode"] = json!(true);
-        if !taken {
-            st["error"] = json!("Steam's Game Mode is showing only your main screen: the cooler's screen is dark until you go back to the desktop (Hearth's gamescope update shows it in Game Mode too)");
+        let failed = gamescope_failed();
+        if failed.is_some() {
+            st["gamescopeFailed"] = json!(true);
+        }
+        if let Some(w) = game_mode_words(&p.conf, taken, failed.as_deref()) {
+            st["error"] = json!(w);
         }
         write_status(st);
-        std::thread::sleep(wait);
+        std::thread::sleep(if p.conf.game_mode { wait } else { Duration::from_secs(2) });
     }
     let _ = std::fs::remove_file(&f);
 }
@@ -541,7 +599,15 @@ mod tests {
         assert_eq!(pick(&c, &d, false, 10).0, "clock");
         assert_eq!(pick(&c, &d, false, 12), ("clock".to_string(), Some(("picture".to_string(), 8))), "board 2: next: Clock in 8 s");
         assert_eq!(pick(&c, &d, false, 20).0, "picture");
-        assert_eq!(pick(&c, &d, false, 30).0, "temps", "Now playing and Ithil wait for music and words");
+        assert_eq!(pick(&c, &d, false, 30).0, "ithil", "her room is always there (Show her room)");
+        let mut quiet = c.clone();
+        quiet.ithil_room = false;
+        assert_eq!(pick(&quiet, &d, false, 30).0, "temps", "Now playing and Ithil wait for music and words");
+        d.now = 1000;
+        d.ithil = Some("Tea's on.".into());
+        d.ithil_at = 995_000;
+        assert_eq!(pick(&quiet, &d, false, 0).0, "ithil", "her news takes over while the bubble shows");
+        d.ithil = None;
         d.song = Some(Song { title: "Embers".into(), playing: true, ..Song::default() });
         assert_eq!(pick(&c, &d, false, 30).0, "music");
         d.game = Some(Game { name: "Iron Horizon".into(), since: 0 });
@@ -550,6 +616,31 @@ mod tests {
         let mut off = c.clone();
         off.game = false;
         assert_eq!(pick(&off, &d, false, 30).0, "music");
+    }
+
+    #[test]
+    fn game_mode_says_why_its_dark() {
+        let mut c = Conf::default();
+        assert_eq!(game_mode_words(&c, true, None), None, "showing: nothing to say");
+        assert!(game_mode_words(&c, false, None).unwrap().contains("Session update"));
+        let w = game_mode_words(&c, false, Some("Dec 18, 3:12 AM: ended right after starting (code 1)")).unwrap();
+        assert!(w.contains("stopped Game Mode (Dec 18") && w.contains("regular one"), "{w}");
+        c.game_mode = false;
+        assert!(game_mode_words(&c, true, None).unwrap().contains("you turned off"));
+    }
+
+    #[test]
+    fn the_sessions_failure_mark_reads_and_try_again_clears_it() {
+        let d = std::env::temp_dir().join(format!("cooler-gs-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("hearth")).unwrap();
+        std::env::set_var("XDG_STATE_HOME", &d);
+        assert_eq!(gamescope_failed(), None);
+        std::fs::write(d.join("hearth/cooler-gamescope-failed"), "/home/c/.local/share/hearth/parts/hearth-session/1.18.7/gamescope/gamescope\nDec 18, 3:12 AM: crashed (code 139)\n").unwrap();
+        assert_eq!(gamescope_failed().as_deref(), Some("Dec 18, 3:12 AM: crashed (code 139)"));
+        gamescope_try_again().unwrap();
+        assert_eq!(gamescope_failed(), None);
+        gamescope_try_again().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

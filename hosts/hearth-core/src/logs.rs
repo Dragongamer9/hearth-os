@@ -473,13 +473,17 @@ pub fn report(version: &str) -> String {
     // failed, the controller pointer), when it has been opened on this device.
     {
         let f = crate::theater::log_file();
-        if crate::theater::find().is_some() || f.exists() {
+        if crate::theater::command().is_some() || f.exists() {
             let body = match std::fs::read_to_string(&f) {
                 Ok(t) => tail(&t, 400),
                 Err(_) => "(no theater.log: Theater hasn't been opened since it started keeping one)".into(),
             };
             let chromium = if crate::theater::electron_in(Path::new("/")).is_some() { "there" } else { "missing (Theater can't open)" };
-            section("Hearth Theater", format!("Hearth's Chromium (draws Theater): {chromium}\n\n{body}"));
+            let copy = std::fs::read_to_string(crate::paths::home().join(".local/share/hearth/parts/hearth-theater/part.json")).ok()
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(|x| format!("the Hearth Store's {x} (the built-in one if it fails)")))
+                .unwrap_or_else(|| "the built-in one".into());
+            section("Hearth Theater", format!("Hearth's Chromium (draws Theater): {chromium}\nTheater that opens: {copy}\n\n{body}"));
         }
     }
     // Which engine draws Hearth's screens (docs/RENDERERS.md), and the Qt renderer's own log (Experimental).

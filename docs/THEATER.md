@@ -140,6 +140,26 @@ says "Through <server> (your home server) over Tailscale".
 - Search uses the site's own search page; sites whose search only works with scripts may show no results there (what
   they list is still searched).
 
+## Updates from the Hearth Store
+
+Theater is a Hearth Store part (`hearth-theater`, Actions › Quick update for an app, main and test). The part holds
+Theater's program (`hearth-theater`, launcher and core) and its window app laid out as Hearth's Electron carries it
+(`theater/electron`, `theater/ui`, `theater/src/reader.js`), plus its menu entry and icon. Hearth's Chromium
+(/usr/lib/hearth-electron, about 250 MB) stays the image's and is never in the part.
+
+- The image installs /usr/bin/hearth-theater as the program itself, so after installing a copy the Store writes
+  `~/.local/bin/hearth-theater` and `~/.local/share/applications/hearth-theater.desktop` (the Store's `APP_PARTS`),
+  both running `hearth-part run hearth-theater /usr/bin/hearth-theater`; Remove takes them away again. Mantel
+  (SetGames.qml), Settings (games.rs), the Store's Open and Game Mode (hearth-core theater.rs) start it the same way.
+- hearth-part runs the Store's copy only when it's made for this Hearth OS and hasn't failed; otherwise, or when it
+  closes with an error within 15 seconds, the built-in Theater runs.
+- Window app: the copy sets `HEARTH_THEATER_MAIN` to its own main.js only when the Chromium has
+  `resources/theater-store-copy` (hosts/electron, `src/theater-pick.js`); start.js loads it and falls back to its own
+  if it fails. With an older Chromium the built-in window app runs with the copy's core. A packaged Chromium without
+  Theater (`resources/theater`) is never started with --hearth-theater.
+- Theater's data (~/.local/share/hearth-theater) is the same for both copies, so Hearth Link's Theater sync works
+  with whichever runs.
+
 ## Tests
 
 - `tests/jellyfin.mjs` (apps-create.yml): a pretend Jellyfin and the real core: finding it, Quick Connect, its rows

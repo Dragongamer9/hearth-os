@@ -17,7 +17,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 SHELL = ROOT / 'hosts' / 'linux' / 'desktop' / 'shell'
-STYLES = {'centred': 'MenuCentred.qml', 'tiles': 'MenuTiles.qml', 'start': 'MenuStart.qml', 'classic': 'MenuClassic.qml'}
+STYLES = {'hearth': 'MenuSheet.qml', 'centred': 'MenuCentred.qml', 'tiles': 'MenuTiles.qml', 'start': 'MenuStart.qml', 'classic': 'MenuClassic.qml'}
 NEW = {'barLayout': ('string', '""'), 'barEdge': ('string', '""'), 'dockFloat': ('string', '""'), 'appMenu': ('string', '""'),
        'menuTiles': ('var', '({})')}
 NEW_FILES = ['TaskStrip.qml', 'BarLayoutPicker.qml', 'AppMenuPicker.qml', 'MenuSearch.qml', 'MenuTile.qml', 'MenuHints.qml',
@@ -60,7 +60,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
             self.assertRegex(s, r'property %s %s: %s(?=\s)' % (typ, k, re.escape(default)), k)
             self.assertIn('"%s"' % k, keys, k)
             self.assertIn('on%sChanged: save("%s")' % (k[0].upper() + k[1:], k), s, k)
-        self.assertIn('if (!loaded || applying) return;', s)
+        self.assertIn('if (!loaded || applying || roomApplying) return;', s)   # (a room's own look: walking between rooms writes nothing)
 
     def test_only_the_settings_controls_write_them(self):
         allowed = {'BarLayoutPicker.qml': {'barLayout', 'barEdge', 'dockFloat', 'dockMode'},
@@ -153,7 +153,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('readonly property string lookMenu: appMenus.indexOf(lookBar.menu) >= 0 ? lookBar.menu : "hearth"', t)
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
-        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'_liquid': 'centred', 'mantel': 'centred'})   # _liquid: the Liquid Glass layout
+        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'_liquid': 'hearth', 'mantel': 'centred'})   # _liquid: the Liquid Glass layout, whose menu is the overhaul's one sheet (desk-08)
         self.assertIn('appMenus.indexOf(Settings.appMenu) >= 0 ? Settings.appMenu : appMenuDefault', t)
         self.assertIn('path: "/etc/nimbus/installed.json"', t)
         self.assertNotRegex(code(t), r'Settings\.\w+\s*=(?!=)')
@@ -220,21 +220,20 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # board 12's menu is the Centred menu with the board's words and two rows of six
         c = read('MenuCentred.qml')
         self.assertIn('readonly property int perPage: refreshed ? 12 : 18', c)
-        self.assertIn('st.refreshed ? "Jump back in" : "Recommended"', c)
-        # the board says "…and the web": only where the menu really searches the web (red flag 17: no words for
-        # something that isn't there); Glass has the web row (MenuSearch's webRow), the refreshed look not yet
-        self.assertIn('st.refreshed ? "Search apps, files and settings" :', c)
+        # the overhaul's desk-08 (every style gets its parts): Jump back in, and the board's search words with the web
+        # row really there (red flag 17: no words for something that isn't there)
+        self.assertIn('Text { text: "Jump back in";', c)
         self.assertEqual(c.count('and the web'), 1)
-        self.assertIn('text: st.glass ? "Search apps, files, settings and the web"', c)
-        self.assertIn('webRow: st.glass', c)
-        # quick settings in this look: the battery (only with one) and All settings along the bottom; All settings
-        # really opens Settings and can be reached with a controller
+        self.assertIn('text: "Search apps, games, files, settings and the web"', c)
+        self.assertIn('webRow: true', c)
+        # quick settings: the battery (only with one) and All settings (the overhaul's desk-06); All settings really
+        # opens Settings and can be reached with a controller
         q = read('QuickAccess.qml')
-        self.assertIn('if (refreshed) rows.push(["allsettings"]);', q)
-        self.assertIn('case "settings": case "allsettings": shown = false; root.settingsRequested(); break;', q)
-        self.assertIn('Text { visible: root.hasBatt; text: root.hasBatt ? Math.round(root.battDev.percentage * 100) + " %" : ""', q)
+        self.assertIn('["perf", "allsettings"] : ["allsettings"]', q)
+        self.assertIn('case "settings": case "allsettings": close(); root.settingsRequested(); break;', q)
+        self.assertIn('Text { visible: root.hasBatt; text: root.battLine', q)
         # the person with lock and power (Settings stays too); the lock button really locks
-        self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }', c)
+        self.assertIn('MenuPill { visible: !st.glass; icon: "lock"; label: "Lock"; onPicked: st.menu.power("lock") }', c)
         self.assertIn('lock: ["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "lock", "lock"]', read('Launcher.qml'))
         self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
@@ -308,12 +307,12 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # real web search row behind them), the icons as their own tiles, an ember All apps, four glass cards, and you
         # with this PC's name, lock and power as round glass buttons.
         m = read('MenuCentred.qml')
-        self.assertIn('readonly property bool glass: Theme.liquid && Theme.clearTiles', m)   # the Liquid Glass layout's menu
-        self.assertIn('"Search apps, files, settings and the web"', m)
-        self.assertIn('webRow: st.glass', m)
-        self.assertIn('EmberButton { visible: st.glass; label: "All apps ›"', m)
-        self.assertIn('glass ? menu.jumpBack : menu.recommended', m)
-        self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"', m)  # (Glass is a refreshed look too)
+        self.assertIn('readonly property bool glass: Theme.liquid && Theme.clearTiles', m)
+        self.assertIn('"Search apps, games, files, settings and the web"', m)
+        self.assertIn('webRow: true', m)
+        self.assertIn('allApps: true', m)   # All apps › in the Pinned in [room] header (MenuRoomPins.qml)
+        self.assertIn('menu.jumpBack', m)
+        self.assertIn('RoundButton { visible: st.glass; icon: "lock"', m)
         self.assertIn('cat /etc/hostname', m)
         # fits a 720-tall screen (150 % on a 1920x1080 handheld): smaller cells and the content held inside the sheet
         self.assertIn('readonly property bool roomy: panel.height >= 760', m)
@@ -355,7 +354,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('"Played " + agoText(g.lastPlayed)', l)
         self.assertIn('"Pictures · " + newPics.count + " new"', l)
         m = read('MenuCentred.qml')
-        self.assertIn('glass ? menu.jumpBack : menu.recommended', m)
+        self.assertIn('readonly property var recList: !menu ? [] : menu.jumpBack', m)
         # controller hints only while the controller was used last; the bar and desktop stay bright behind
         self.assertIn('(!st.glass || SettingsNav.input === "pad")', m)
         self.assertIn('Theme.liquid ? Qt.rgba(0.02, 0.02, 0.03, 0.06)', m)
@@ -366,19 +365,15 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('x: -fr.at.x - fr.windowAt.x', read('Frost.qml'))
 
     def test_glass_board_three_quick(self):
-        # Board 3: six round glass switches (live states), thick sliders, what's playing, battery and All settings,
-        # notifications as glass cards above; the rest of the panel stays, folded under More (the main session's
-        # call, Dec 12), and is still reachable by controller (navRows) once opened.
+        # Board 3's quick settings, grown into the overhaul's desk-06 (test_quick_controls.py has the rest): round glass
+        # switches with live states (Hearth Link counts the PCs that are on), thick sliders, what's playing.
         q = read('QuickAccess.qml')
+        js = (SHELL / 'quick.js').read_text()
         for label in ('"Wi-Fi"', '"Bluetooth"', '"Hearth Link"', '"Game Mode"', '"Night light"', '"Quiet"'):
-            self.assertIn('label: ' + label, q)
-        self.assertIn('case "link": shown = false; root.pageRequested("link"); break;', q)
+            self.assertIn('name: ' + label, js)
         self.assertIn('(r.peers || []).filter(p => p && p.online).length', q)
-        self.assertIn('source: "MediaCard.qml"', q)
-        self.assertIn('DeskState.history.slice(0, 2).reverse()', q)
-        self.assertIn('readonly property bool moreShown: !glass || moreOpen', q)
-        self.assertIn('if (!moreOpen) return g;', q)
-        self.assertIn('case "more": moreOpen = !moreOpen; break;', q)
+        self.assertIn('source: "QuickMedia.qml"', q)
+        self.assertIn('id: sliderC', q)
 
     def test_liquid_glass_shader(self):
         # Liquid Glass's shader (shaders/glass.frag) is built for every graphics API into glass.frag.qsb (qsb, by
@@ -554,7 +549,9 @@ class FiveAppMenus(unittest.TestCase):
         for style, f in STYLES.items():
             self.assertIn('%s: "%s"' % (style, f), la)
             self.assertTrue((SHELL / f).exists(), f)
-        self.assertIn('readonly property bool styled: style !== "hearth" && styleLoader.status === Loader.Ready', la)
+        # (the overhaul, desk-08: the Hearth menu is MenuSheet.qml; Launcher's own grid shows if a style can't load)
+        self.assertIn('hearth: "MenuSheet.qml"', la)
+        self.assertIn('readonly property bool styled: styleFiles[style] !== undefined && styleLoader.status === Loader.Ready', la)
         self.assertIn('visible: !root.styled', la)
         self.assertIn('readonly property string style: Theme.appMenu', la)
         self.assertNotRegex(la, r'(?<![\w.])(MenuCentred|MenuTiles|MenuStart|MenuClassic)\s*\{')
@@ -773,8 +770,9 @@ class GlassBlurSetting(unittest.TestCase):
         # see-through only for glass whose window asks Firebox for the blur behind it (else the windows behind would
         # show unblurred); the clock card sits on the wallpaper itself and keeps its own wallpaper glass
         self.assertIn('readonly property bool through: DeskState.firebox && firebox && source === null', gp)
-        # (Dec 13, 2026: every glass panel follows Firebox like Files: the frame's firebox is bound to DeskState.firebox)
-        for f, mark in (('QuickAccess.qml', 'item.firebox = Qt.binding(() => DeskState.firebox)'),
+        # (Dec 13, 2026: every glass panel follows Firebox like Files: the frame's firebox is bound to DeskState.firebox;
+        # the overhaul's quick settings sheet is a GlassMorph whose glass follows it too)
+        for f, mark in (('QuickAccess.qml', 'glass.firebox: DeskState.firebox'),
                         ('PowerMenu.qml', 'item.firebox = Qt.binding(() => DeskState.firebox)'),
                         ('MenuCentred.qml', 'item.firebox = Qt.binding(() => DeskState.firebox)'), ('Islands.qml', 'firebox: true')):
             self.assertIn(mark, read(f), f)
@@ -849,7 +847,9 @@ class LiquidGlassMotion(unittest.TestCase):
 
     def test_morph_press_merge_and_light_live_in_the_shared_material(self):
         gm = read('GlassMorph.qml')
-        self.assertIn('GlassPane {', gm)
+        # (after the glass/layout split the morph's glass is Frame, whose frost is GlassPane when Glass is on)
+        self.assertIn('Frame {', gm)
+        self.assertIn('source: "GlassPane.qml"', read('Frame.qml'))
         self.assertIn('Theme.springAt(lin)', gm)
         self.assertIn('if (Theme.still) { progress = 1; fadeIn = 0; fade.restart(); return; }', gm)   # Reduce motion: fade only
         gel = read('GelPress.qml')

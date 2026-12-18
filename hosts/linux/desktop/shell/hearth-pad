@@ -102,6 +102,7 @@ POINTER_SPEED = 1500.0      # px/s at full tilt
 PRECISE = 0.3
 SCROLL_SPEED = 16.0         # wheel notches/s at full tilt
 ALT_HOLD = 0.9              # s the window switcher stays open after the last LB/RB
+MENU_HOLD = 0.8             # s ☰ held on its own: Build anything's editor (desk-03)
 HELP_TAP = 0.45             # View shorter than this (and not used with the D-pad) shows the controls
 CLICK_SETTLE = 0.2          # s the pointer holds still after a click goes down (a tap is a clean click; holding and
                             # moving after that drags): a thumb still on the right stick (RT) used to move the pointer
@@ -858,8 +859,9 @@ class Pad:
         return self.desk_button(name, down, now)
 
     def fh_keys(self):
-        """Firehold's Couch is in front and has the keys: its buttons are its own (fhpad)."""
-        return self.keys_ctx and self.keys_why == 'Firehold'
+        """Firehold's Couch is in front and has the keys: its buttons are its own (fhpad). The block editor (the Mantel
+        overhaul: A pick up, LB/RB size, X options, Y blocks, View undo, hold View redo, B done) gets them the same way."""
+        return self.keys_ctx and self.keys_why in ('Firehold', 'block editor')
 
     def fh_stick_tick(self, now):
         """The left stick moves Firehold's focus like the D-pad: a push, then again every 0.28 s while held."""
@@ -1099,6 +1101,11 @@ class Pad:
 
     def tick(self, now, dt):
         self.recheck_game(now)
+        # desk-03: ☰ held on its own for MENU_HOLD s: Mantel opens Build anything's editor (Pad.qml menuhold), once a press
+        t0 = self.held.get('menu')
+        if t0 and len(self.held) == 1 and not self.game and not self.locked and now - t0 >= MENU_HOLD and getattr(self, 'menu_hold_sent', None) != t0:
+            self.menu_hold_sent = t0
+            self.out.send({'t': 'menuhold'})
         up = getattr(self, 'overlay_up', None)
         if up and now >= up[0]:
             for k in reversed(up[1]):

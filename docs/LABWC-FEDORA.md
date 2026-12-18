@@ -172,7 +172,7 @@ They're Firehold on Plasma's own files, one copy:
 - The modes for each screen are hearth-firehold-plasma's live modes (never a setting); on labwc it reads the screens
   from wlr-randr, never calls KWin or plasmashell, and tells Mantel through Quickshell's IPC. FhModes.qml makes Mantel's
   Firehold follow them; the Modes card is the shared ModesCard.qml.
-- The Desk bar (FhpDeskBar.qml): the app's own menus come from Hearth's own menu source (shell/hearth-globalmenu: the
+- The Desk bar (FhpDeskBar.qml; kept in desktop/labwc-fedora and copied into the shell by install-couch.sh with fhcouch/, which it imports): the app's own menus come from Hearth's own menu source (shell/hearth-globalmenu: the
   com.canonical.AppMenu.Registrar apps put their menus in, and a reader of their com.canonical.dbusmenu menus; it also
   finds menus an app exported without registering). Apps with none get Hearth's standard menus (deskmenus.js). The menu
   card, tray buttons and first-run tip are shared (MenuCard, TrayButton, BarTipCard).

@@ -142,9 +142,57 @@ pub fn kept_file(app: &str) -> std::path::PathBuf {
 }
 
 /// What this app kept: {"layout": {...}, "features": [...]} (empty when nothing, or the file can't be read; never written here).
+/// Its pages come from the one block format (~/.config/nimbus/blocks.json, the Mantel overhaul's item 22) where that
+/// holds them: Mantel's editor (its An app tab) writes there, hearth-layout app-keep writes both.
 pub fn read_kept(app: &str) -> Value {
     let j = crate::settings_file::read_json(&kept_file(app));
-    json!({"layout": j.get("layout").cloned().unwrap_or(json!({})), "features": j.get("features").cloned().unwrap_or(json!([]))})
+    let mut layout = j.get("layout").cloned().filter(Value::is_object).unwrap_or(json!({}));
+    let bf = kept_file(app).parent().and_then(|d| d.parent()).map(|d| d.join("blocks.json"));
+    if let Some(crate::settings_file::Read::Ok(blocks)) = bf.map(|p| crate::settings_file::read(&p)) {
+        overlay_pages(&mut layout, &blocks, app);
+    }
+    json!({"layout": layout, "features": j.get("features").cloned().unwrap_or(json!([]))})
+}
+
+/// LAYOUT's "blocks" pages taken from blocks.json's "b:*|app.<app>.<page>|<id>" where there are any (blocks.js
+/// appLayout(), the same rules): each block its own record with its cells and hidden from blocks.json.
+pub fn overlay_pages(layout: &mut Value, blocks: &serde_json::Map<String, Value>, app: &str) {
+    let pre = format!("b:*|app.{app}.");
+    let mut pages: serde_json::Map<String, Value> = serde_json::Map::new();
+    for (k, rec) in blocks {
+        let Some(rest) = k.strip_prefix(&pre) else { continue };
+        let Some((pg, bid)) = rest.split_once('|') else { continue };
+        if pg.is_empty() || !rec.is_object() {
+            continue;
+        }
+        let cfg = rec.get("cfg").cloned().unwrap_or(json!({}));
+        let id = cfg.get("part").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(bid).to_string();
+        let mut b = rec.get("from").and_then(|f| f.get("rec")).and_then(Value::as_object).cloned().unwrap_or_default();
+        let n = |k: &str, d: f64| rec.get(k).and_then(Value::as_f64).unwrap_or(d).round();
+        b.insert("x".into(), json!(n("x", 0.0).max(0.0) as i64));
+        b.insert("y".into(), json!(n("y", 0.0).max(0.0) as i64));
+        b.insert("w".into(), json!(n("w", 1.0).max(1.0) as i64));
+        b.insert("h".into(), json!(n("h", 1.0).max(1.0) as i64));
+        if cfg.get("hidden") == Some(&json!(true)) {
+            b.insert("hidden".into(), json!(true));
+        } else {
+            b.remove("hidden");
+        }
+        if let Some(m) = pages.entry(pg.to_string()).or_insert_with(|| json!({})).as_object_mut() {
+            m.insert(id, Value::Object(b));
+        }
+    }
+    if pages.is_empty() {
+        return;
+    }
+    if !layout.is_object() {
+        *layout = json!({});
+    }
+    let mut bl = layout.get("blocks").and_then(Value::as_object).cloned().unwrap_or_default();
+    for (pg, v) in pages {
+        bl.insert(pg, v);
+    }
+    layout["blocks"] = Value::Object(bl);
 }
 
 impl Describe {
@@ -731,6 +779,22 @@ pub fn bar<'a, M: Clone + 'a>(p: &Pal, d: &'a Describe, map: impl Fn(DMsg) -> M 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_apps_pages_come_from_blocks_json_where_it_has_them() {
+        let blocks: serde_json::Map<String, Value> = serde_json::from_value(json!({
+            "b:*|app.files.window|preview": {"kind": "kept", "x": 7, "y": 0, "w": 5, "h": 12, "cfg": {"part": "preview", "hidden": false},
+                                             "from": {"rec": {"x": 6, "y": 0, "w": 6, "h": 12, "hidden": true, "style": {"r": 4}}}},
+            "b:*|app.notes.window|x": {"kind": "kept", "x": 1}})).unwrap();
+        let mut layout = json!({"sidebar": "icons", "blocks": {"window": {"old": {"x": 0}}, "home": {"a": {"x": 1}}}});
+        overlay_pages(&mut layout, &blocks, "files");
+        assert_eq!(layout["blocks"]["window"], json!({"preview": {"x": 7, "y": 0, "w": 5, "h": 12, "style": {"r": 4}}}), "moved and shown again in Mantel's editor");
+        assert_eq!(layout["blocks"]["home"], json!({"a": {"x": 1}}), "a page blocks.json hasn't got stays as kept");
+        assert_eq!(layout["sidebar"], "icons");
+        let mut none = json!({});
+        overlay_pages(&mut none, &serde_json::Map::new(), "files");
+        assert_eq!(none, json!({}), "nothing in blocks.json: the app's own file, unchanged");
+    }
 
     fn d() -> Describe {
         let mut d = Describe::new("files", "Hearth Files");

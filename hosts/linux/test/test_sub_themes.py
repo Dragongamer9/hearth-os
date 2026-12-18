@@ -196,7 +196,7 @@ class NothingChangesAfterUpdating(unittest.TestCase):
         for k in ('subTheme', 'wallMatch'):
             self.assertIn('"%s"' % k, keys)
             self.assertIn('on%sChanged: save("%s")' % (k[0].upper() + k[1:], k), s)
-        self.assertIn('if (!loaded || applying) return;', s)
+        self.assertIn('if (!loaded || applying || roomApplying) return;', s)   # (a room's own look: walking between rooms writes nothing)
         # Only Personalisation writes them; Theme.qml and the drawing code only read.
         for f in SHELL.glob('*.qml'):
             t = code(f.read_text())

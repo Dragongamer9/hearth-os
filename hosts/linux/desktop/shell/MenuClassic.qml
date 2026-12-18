@@ -9,6 +9,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 
 Item {
     id: st
@@ -39,6 +40,12 @@ Item {
     ]
     readonly property var placeIdx: places.map((p, i) => p.sep ? -1 : i).filter(i => i >= 0)
     readonly property var jump: menu && jumpFor ? menu.jumpList(jumpFor) : []
+    property string pcName: ""
+    Process {
+        running: true
+        command: ["sh", "-c", "cat /etc/hostname 2>/dev/null || hostname"]
+        stdout: StdioCollector { onStreamFinished: st.pcName = text.trim() }
+    }
     function opened() { zone = "left"; allOpen = false; cur = 0; rightCur = 0; jumpFor = null; field.text = ""; field.forceActiveFocus(); }
 
     MouseArea { anchors.fill: parent; onClicked: st.menu.close() }
@@ -80,9 +87,58 @@ Item {
             ColumnLayout {
                 anchors { fill: parent; margins: 8 }
                 spacing: 6
+                Rectangle {   // the search field
+                    Layout.fillWidth: true
+                    implicitHeight: 36
+                    radius: Theme.r(4)
+                    color: Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.9)
+                    border.width: 1.5; border.color: st.searching ? Theme.accent : Theme.line
+                    Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 15; color: Theme.muted }
+                    TextInput {
+                        id: field
+                        anchors { fill: parent; leftMargin: 34; rightMargin: 34 }
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.text; selectionColor: Theme.accent
+                        font.family: Theme.font; font.pixelSize: 13
+                        focus: true
+                        onTextChanged: results.query = text
+                        Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: "Search apps, games, files, settings and the web"; color: Theme.muted; font: field.font; elide: Text.ElideRight; width: field.width }
+                        Keys.onPressed: e => st.key(e)
+                    }
+                    MenuHints { anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } k: 0.85; model: [{ b: st.searching ? "B" : "Y", t: "" }] }
+                }
+                // desk-08 (every style): Pinned in [room] with Edit (or the empty room's card), Jump back in
+                MenuRoomPins {
+                    id: roomPins
+                    visible: !st.searching && !st.allOpen
+                    Layout.fillWidth: true
+                    menu: st.menu
+                    k: 0.8
+                    iconSize: 30
+                }
+                MenuJumpBack {
+                    visible: !st.searching && !st.allOpen && !!st.menu && st.menu.jumpBack.length > 0 && panel.height >= 600
+                    Layout.fillWidth: true
+                    menu: st.menu
+                    k: 0.8
+                    count: 2
+                }
+                RowLayout {
+                    visible: !st.searching
+                    Layout.fillWidth: true
+                    Text { Layout.leftMargin: 6; text: st.allOpen ? "All apps" : "Most used"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    Item { Layout.fillWidth: true }
+                    MenuSortPill { visible: st.allOpen; menu: st.menu; k: 0.75 }
+                }
+                RowLayout {
+                    visible: !st.searching
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    Layout.preferredHeight: 0
+                    spacing: 0
                 ListView {
                     id: leftList
-                    visible: !st.searching
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
@@ -124,8 +180,18 @@ Item {
                     }
                     header: Item { width: 1; height: st.allOpen ? 0 : 2 }
                 }
+                MenuLetterRail {
+                    visible: st.allOpen && !!st.menu && st.menu.sortBy === "az"
+                    Layout.alignment: Qt.AlignTop
+                    menu: st.menu
+                    k: 0.85
+                    railHeight: leftList.height
+                    onJump: l => { const i = st.menu.letterIndex(l); if (i >= 0) { st.zone = "left"; st.cur = i; leftList.positionViewAtIndex(i, ListView.Beginning); } }
+                }
+                }
                 MenuSearch {
                     id: results
+                    webRow: true
                     visible: st.searching
                     menu: st.menu
                     preview: false
@@ -147,25 +213,6 @@ Item {
                     }
                     MouseArea { id: aaa; anchors.fill: parent; hoverEnabled: true; onClicked: { st.allOpen = !st.allOpen; st.cur = 0; st.zone = "left"; } }
                 }
-                Rectangle {   // the search field
-                    Layout.fillWidth: true
-                    implicitHeight: 36
-                    radius: Theme.r(4)
-                    color: Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.9)
-                    border.width: 1.5; border.color: st.searching ? Theme.accent : Theme.line
-                    Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 15; color: Theme.muted }
-                    TextInput {
-                        id: field
-                        anchors { fill: parent; leftMargin: 34; rightMargin: 8 }
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.text; selectionColor: Theme.accent
-                        font.family: Theme.font; font.pixelSize: 13
-                        focus: true
-                        onTextChanged: results.query = text
-                        Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: "Search apps, games, Settings and files"; color: Theme.muted; font: field.font; elide: Text.ElideRight; width: field.width }
-                        Keys.onPressed: e => st.key(e)
-                    }
-                }
             }
         }
 
@@ -182,8 +229,16 @@ Item {
                 border.width: 3; border.color: Qt.rgba(1, 1, 1, 0.55)
                 Text { anchors.centerIn: parent; text: st.menu ? st.menu.userName.charAt(0).toUpperCase() : ""; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 28; font.bold: true }
             }
+            Text {
+                id: pcLine
+                anchors { horizontalCenter: parent.horizontalCenter; top: pic.bottom; topMargin: 6 }
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: st.pcName; visible: st.pcName !== ""; elide: Text.ElideRight
+                color: Theme.muted; font.family: Theme.font; font.pixelSize: 12
+            }
             ColumnLayout {
-                anchors { left: parent.left; right: parent.right; top: pic.bottom; bottom: powerRow.top; topMargin: 16; bottomMargin: 10 }
+                anchors { left: parent.left; right: parent.right; top: pcLine.visible ? pcLine.bottom : pic.bottom; bottom: lockRow.top; topMargin: 10; bottomMargin: 8 }
                 spacing: 2
                 // the places
                 Repeater {
@@ -242,7 +297,15 @@ Item {
                 }
                 Item { Layout.fillHeight: true }
             }
-            // Shut down, with an arrow for the rest
+            // desk-08 (every style): Lock and Sleep
+            RowLayout {
+                id: lockRow
+                anchors { left: parent.left; right: parent.right; bottom: powerRow.top; bottomMargin: 6 }
+                spacing: 6
+                MenuPill { Layout.fillWidth: true; k: 0.85; icon: "lock"; label: "Lock"; onPicked: st.menu.power("lock") }
+                MenuPill { Layout.fillWidth: true; k: 0.85; icon: "sleep"; label: "Sleep"; onPicked: st.menu.power("sleep") }
+            }
+            // Shut down, with Power ▾ for the rest
             RowLayout {
                 id: powerRow
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -269,7 +332,9 @@ Item {
                     readonly property bool lit: st.zone === "right" && st.rightCur === st.placeIdx.length + 1
                     color: ma.containsMouse || lit ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
                     border.width: lit ? 1.5 : 1; border.color: Qt.rgba(1, 1, 1, lit ? 0.7 : 0.3)
-                    Text { anchors.centerIn: parent; text: "›"; color: Theme.text; font.pixelSize: 18 }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Power ▾"
+                    Text { anchors.centerIn: parent; text: "▾"; color: Theme.text; font.pixelSize: 16 }
                     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onClicked: st.menu.powerMenu(moreBtn, true) }
                 }
             }
@@ -349,7 +414,7 @@ Item {
         case Qt.Key_Tab: case Qt.Key_Backtab: zone = "right"; break;
         case Qt.Key_Return: case Qt.Key_Enter: { const a = leftRows[cur]; if (a) menu.launch(a); break; }
         case Qt.Key_Menu: options(); break;
-        case Qt.Key_Escape: if (allOpen) { allOpen = false; cur = 0; } else menu.close(); break;
+        case Qt.Key_Escape: if (roomPins.editing) roomPins.editing = false; else if (allOpen) { allOpen = false; cur = 0; } else menu.close(); break;
         default: return;
         }
         e.accepted = true;

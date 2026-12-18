@@ -61,7 +61,7 @@ helper's labwc paths are in hearth-firehold-plasma (LABWC). A part is ticked her
 
 - [x] In the Settings look, its own page (pictured on labwc in the image: lw-05-settings-modes-1/2/3 on ci/anatase-looks run-44770672255) (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "pub const PAGES: &[&str] = &[\"rooms\", \"couch-desk-away\"];"
 - [x] For each screen: the mode it starts in, what's on its Couch home, sound in Couch (pictured on labwc in the image: lw-05-settings-modes-1/2/3 on ci/anatase-looks run-44770672255) (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "\"Sound goes to\""
-- [x] Switching by itself: a controller puts the TV in Couch, the mouse puts its own screen in Desk, Away after a time, what keeps running while Away, games follow the mode (pictured on labwc in the image: lw-05-settings-modes-1/2/3 on ci/anatase-looks run-44770672255) (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "\"Hearth walks in for you when\""
+- [x] Switching by itself: a controller puts the TV in Couch, the mouse puts its own screen in Desk, Away after a time, what keeps running while Away, games follow the mode (pictured on labwc in the image: lw-05-settings-modes-1/2/3 on ci/anatase-looks run-44770672255) (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "head(&p, \"Walks you in when\")"
 - [x] The line "Switching modes is never a settings change" (switching is live state, never saved by itself: red flag 9) (pictured on labwc in the image: lw-05-settings-modes-1/2/3 on ci/anatase-looks run-44770672255) (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "never a settings change"
 
 ## 6. Away (06-away.png)
@@ -112,14 +112,14 @@ helper's labwc paths are in hearth-firehold-plasma (LABWC). A part is ticked her
 ## 11. The Desk bar with the app's own menus (11-desk-bar-app-menus.png)
 
 - [x] The app in front with its own menus (KDE's global menu), File open — hosts/linux/desktop/shell/hearth-globalmenu: "BUS_NAME = 'com.canonical.AppMenu.Registrar'"
-- [x] Left to right: app, menus, clock, mode pill, downloads, Hearth Link, controllers, Quick Settings, notifications — hosts/linux/desktop/shell/FhpDeskBar.qml: "TrayButton { anchors.verticalCenter: parent.verticalCenter; glyph: \"bell\""
+- [x] Left to right: app, menus, clock, mode pill, downloads, Hearth Link, controllers, Quick Settings, notifications — hosts/linux/desktop/labwc-fedora/FhpDeskBar.qml: "TrayButton { anchors.verticalCenter: parent.verticalCenter; glyph: \"bell\""
 - [x] The first-run tip naming each part of the bar — hosts/linux/desktop/firehold-plasma/couch/contents/ui/BarTipCard.qml: "\"THE BAR, LEFT TO RIGHT\""
 
 ## 12. The Desk bar's standard menus (12-desk-bar-standard-menus.png)
 
-- [x] Standard menus for an app with none of its own (the app menu, Window, Help) — hosts/linux/desktop/shell/FhpDeskBar.qml: "[[\"app\", bar.appName], [\"window\", \"Window\"], [\"help\", \"Help\"]]"
+- [x] Standard menus for an app with none of its own (the app menu, Window, Help) — hosts/linux/desktop/labwc-fedora/FhpDeskBar.qml: "[[\"app\", bar.appName], [\"window\", \"Window\"], [\"help\", \"Help\"]]"
 - [x] Window › Move to screen (each screen with its mode) — hosts/linux/desktop/firehold-plasma/couch/contents/ui/deskmenus.js: "here ? \"here now\" : s.mode === \"couch\" ? \"goes full screen\""
-- [x] Help: search every command (Alt+Space) — hosts/linux/desktop/shell/FhpDeskBar.qml: "else if (a === \"search\") ipc([\"searchbar\", \"key\"]);"
+- [x] Help: search every command (Alt+Space) — hosts/linux/desktop/labwc-fedora/FhpDeskBar.qml: "else if (a === \"search\") ipc([\"searchbar\", \"key\"]);"
 - [x] The "controller in your hand" hint — hosts/linux/desktop/shell/Firehold.qml: "\"A controller is in your hand\""
 
 ## Build status

@@ -342,7 +342,7 @@ class MantelAndImage(unittest.TestCase):
             self.assertIn(word, body)
 
     def test_bar_button_is_discord(self):
-        for f in ('Bar.qml', 'Islands.qml', 'QuickAccess.qml'):
+        for f in ('Bar.qml', 'Islands.qml'):   # (quick settings follow the overhaul's desk-06 board since Dec 12, 2026)
             t = self.read('hosts/linux/desktop/shell/' + f)
             self.assertNotIn('SettingsNav.friends.toggle', t, f)
             self.assertIn('SettingsNav.discord', t, f)

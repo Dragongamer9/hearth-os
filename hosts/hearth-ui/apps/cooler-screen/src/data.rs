@@ -9,7 +9,9 @@
 //! * the drive's heat: the NVMe drive's sensor;
 //! * the game running: Steam's RunningAppID, Hearth's Game Mode, or a MangoHud log being written (its frames a second);
 //! * the song: playerctl (MPRIS), only while Now playing is one of the faces;
-//! * Ithil: what Hearth AI last left for the cooler's screen ($XDG_RUNTIME_DIR/hearth/ithil-says.json), for 2 minutes.
+//! * Ithil: what Hearth AI last left for the cooler's screen ($XDG_RUNTIME_DIR/hearth/ithil-says.json), else the last
+//!   thing she said in her own chat (~/HearthAI/chat.jsonl), for 2 minutes; whether her app runs, sleeps, and what
+//!   she's busy with (~/HearthAI/state.json, read only, the same files Server mode's Ithil tile reads: hearth_ithil.py).
 //!
 //! HEARTH_COOLER_FIXTURE=FILE.json: pretend readings (CI's pictures and the tests), as they are.
 
@@ -59,6 +61,12 @@ pub struct Data {
     /// °C
     pub weather: Option<f64>,
     pub ithil: Option<String>,
+    /// when she said it (ms since 1970)
+    pub ithil_at: i64,
+    /// Hearth AI: None when it isn't on this PC, else "off" (not running), "asleep" or "awake"
+    pub ithil_state: Option<String>,
+    /// what she's busy with, as her app says ("Fix the Store list")
+    pub ithil_doing: Option<String>,
     /// seconds since 1970, and the local offset in minutes
     pub now: i64,
     pub offset_min: i64,
@@ -135,6 +143,10 @@ pub fn from_fixture(v: &Value) -> Data {
         song: s("songTitle").map(|title| Song { title, artist: s("songArtist").unwrap_or_default(), pos: f("songPos").unwrap_or(0.0), len: f("songLen").unwrap_or(0.0), playing: true }),
         weather: f("weather"),
         ithil: s("ithil"),
+        // pretend words were said just now unless the fixture says when
+        ithil_at: v.get("ithilAt").and_then(|x| x.as_i64()).unwrap_or(now * 1000),
+        ithil_state: s("ithilState"),
+        ithil_doing: s("ithilDoing"),
         now,
         offset_min: v.get("offsetMin").and_then(|x| x.as_i64()).unwrap_or(0),
     }
@@ -247,6 +259,47 @@ pub fn ithil_says(run: &Path, now_ms: i64) -> Option<String> {
     (now_ms - at <= 120_000 && now_ms >= at - 5_000 && !text.is_empty()).then_some(text)
 }
 
+/// The last thing Ithil said in her own chat (her app's chat.jsonl: {"role": "ithil", "text", "at"}), when it's 2
+/// minutes old or newer: (words, ms).
+pub fn ithil_chat(hearth_ai: &Path, now_ms: i64) -> Option<(String, i64)> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(hearth_ai.join("chat.jsonl")).ok()?;
+    // only the end: her whole life's chat can be long
+    let len = f.metadata().ok()?.len();
+    f.seek(SeekFrom::Start(len.saturating_sub(64 * 1024))).ok()?;
+    let mut tail = String::new();
+    f.read_to_string(&mut tail).ok()?;
+    let m = tail.lines().rev().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|m| m.get("role").and_then(|r| r.as_str()) == Some("ithil") && m.get("error").map(|e| e.is_null() || e == false || e.as_str() == Some("")).unwrap_or(true))?;
+    let at = m.get("at").and_then(|x| x.as_i64())?;
+    let text = ["text", "content", "message"].iter().find_map(|k| m.get(*k).and_then(|x| x.as_str()))?.trim().to_string();
+    (now_ms - at <= 120_000 && now_ms >= at - 5_000 && !text.is_empty()).then_some((text, at))
+}
+
+/// Hearth AI on this PC: its state ("off", "asleep", "awake") and what she's busy with, or None when it isn't here.
+pub fn ithil_state(hearth_ai: &Path, running: bool) -> (Option<String>, Option<String>) {
+    let st: Option<Value> = std::fs::read_to_string(hearth_ai.join("state.json")).ok().and_then(|t| serde_json::from_str(&t).ok());
+    let installed = st.is_some() || ["/opt/Hearth AI/hearth-ai", "/usr/bin/hearth-ai", "/usr/local/bin/hearth-ai"].iter().any(|p| Path::new(p).is_file());
+    if !installed {
+        return (None, None);
+    }
+    let st = st.unwrap_or(Value::Null);
+    let asleep = st.get("status").and_then(|x| x.as_str()) == Some("sleeping");
+    let state = if !running { "off" } else if asleep { "asleep" } else { "awake" };
+    let doing = st.get("spotlight").and_then(|x| x.get("label")).and_then(|x| x.as_str()).or_else(|| st.get("current").and_then(|x| x.get("wants")).and_then(|x| x.as_str())).map(|t| t.trim().to_string()).filter(|t| !t.is_empty() && running);
+    (Some(state.to_string()), doing)
+}
+
+/// Is Hearth AI's app running (a program called hearth-ai, never the AI Command Center)?
+fn hearth_ai_running() -> bool {
+    let Ok(rd) = std::fs::read_dir("/proc") else { return false };
+    rd.filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit())).any(|e| {
+        std::fs::read(e.path().join("cmdline")).ok().map(|c| {
+            let argv0 = c.split(|b| *b == 0).next().map(|a| String::from_utf8_lossy(a).to_string()).unwrap_or_default();
+            argv0.rsplit('/').next() == Some("hearth-ai")
+        }).unwrap_or(false)
+    })
+}
+
 /// One playerctl line: status, position (µs), length (µs), artist, title.
 pub fn parse_song(line: &str) -> Option<Song> {
     let f: Vec<&str> = line.trim_end_matches('\n').split('\t').collect();
@@ -335,7 +388,20 @@ impl Reader {
             d.song = hearth_g15::run_out(&["playerctl", "metadata", "--format", "{{status}}\t{{position}}\t{{mpris:length}}\t{{artist}}\t{{title}}"], 1).and_then(|o| o.lines().next().and_then(parse_song)).filter(|s| s.playing);
         }
         if want("ithil") {
-            d.ithil = ithil_says(&self.run, now * 1000);
+            let ai = std::env::var_os("HEARTH_AI_HOME").map(PathBuf::from).unwrap_or_else(|| self.home.join("HearthAI"));
+            match ithil_says(&self.run, now * 1000) {
+                Some(t) => {
+                    d.ithil = Some(t);
+                    d.ithil_at = std::fs::read_to_string(self.run.join("hearth/ithil-says.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v.get("at").and_then(|x| x.as_i64())).unwrap_or(now * 1000);
+                }
+                None => {
+                    if let Some((t, at)) = ithil_chat(&ai, now * 1000) {
+                        d.ithil = Some(t);
+                        d.ithil_at = at;
+                    }
+                }
+            }
+            (d.ithil_state, d.ithil_doing) = ithil_state(&ai, hearth_ai_running());
         }
         d
     }
@@ -402,6 +468,23 @@ mod tests {
         assert_eq!(mangohud_last("fps,frametime\n"), None);
         assert_eq!(mangohud_name("Iron Horizon_2026-12-06_11-02-03.csv"), "Iron Horizon");
         assert_eq!(mangohud_name("factorio_2026-12-06_11-02-03.csv"), "factorio");
+    }
+
+    #[test]
+    fn ithil_from_her_own_chat_and_state() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("chat.jsonl"), concat!(
+            r#"{"role": "owner", "text": "hi", "at": 1000000}"#, "\n",
+            r#"{"role": "ithil", "text": "Morning! Tea's on.", "at": 1001000}"#, "\n",
+            r#"{"role": "ithil", "text": "oops", "at": 1002000, "error": "timed out"}"#, "\n")).unwrap();
+        assert_eq!(ithil_chat(d.path(), 1_060_000), Some(("Morning! Tea's on.".to_string(), 1_001_000)), "her last reply, never an error");
+        assert_eq!(ithil_chat(d.path(), 1_200_000), None, "2 minutes, then she's quiet again");
+        assert_eq!(ithil_state(d.path(), true), (None, None), "no state.json and no app: Hearth AI isn't on this PC");
+        std::fs::write(d.path().join("state.json"), r#"{"status": "awake", "spotlight": {"label": "Fix the Store list"}}"#).unwrap();
+        assert_eq!(ithil_state(d.path(), true), (Some("awake".into()), Some("Fix the Store list".into())));
+        assert_eq!(ithil_state(d.path(), false), (Some("off".into()), None), "not running: no made-up job");
+        std::fs::write(d.path().join("state.json"), r#"{"status": "sleeping", "current": {"wants": "rest"}}"#).unwrap();
+        assert_eq!(ithil_state(d.path(), true).0.as_deref(), Some("asleep"));
     }
 
     #[test]

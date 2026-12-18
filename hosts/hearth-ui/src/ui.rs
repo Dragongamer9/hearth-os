@@ -43,18 +43,27 @@ fn scaled(size: f32) -> f32 {
 }
 
 /// Settings › Accessibility › Text size (accessibility.json `textScale`: 1, 1.15, 1.3 or 1.5), read once when the app
-/// starts, as that setting says ("Apps open now use it after you sign out and in again"). Only ever read: never
-/// written here. HEARTH_TEXT_SCALE for tests.
+/// starts, as that setting says ("Apps open now use it after you sign out and in again"). The room you're in can have
+/// its own (Settings › Hearth › Rooms › a room › Its own look › Text size: activities.json's
+/// `act:<room>.look.text.textScale`), and an app opened in that room uses it instead. Only ever read: never written
+/// here. HEARTH_TEXT_SCALE for tests.
 pub fn text_size() -> f32 {
     static K: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *K.get_or_init(|| {
         let v = std::env::var("HEARTH_TEXT_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).or_else(|| {
             let dir = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
-            let b = std::fs::read(dir.join("nimbus/accessibility.json")).ok()?;
-            serde_json::from_slice::<serde_json::Value>(&b).ok()?["textScale"].as_f64().map(|f| f as f32)
+            let read = |f: &str| std::fs::read(dir.join(f)).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+            read("nimbus/activities.json").as_ref().and_then(room_text_size).or_else(|| read("nimbus/accessibility.json")?["textScale"].as_f64().map(|f| f as f32))
         });
         v.filter(|k| k.is_finite()).unwrap_or(1.0).clamp(1.0, 1.5)
     })
+}
+
+/// The room you're in's own text size (activities.json: "current", then `act:<id>.look.text.textScale`), if it has one.
+/// A file that can't be read, a room that's gone or a value that isn't a number: none (the Accessibility one is used).
+pub fn room_text_size(acts: &serde_json::Value) -> Option<f32> {
+    let cur = acts.get("current").and_then(serde_json::Value::as_str).filter(|c| !c.is_empty()).unwrap_or("default");
+    acts.get(format!("act:{cur}"))?.get("look")?.get("text")?.get("textScale")?.as_f64().map(|f| f as f32).filter(|k| k.is_finite())
 }
 
 pub fn weight(w: font::Weight) -> Font {
@@ -624,6 +633,17 @@ pub enum G {
     Help,
     // hearth-ideas-app (apps/ideas): its mark.
     Bell,
+    // hearth-cooler-screen-app (apps/cooler-screen): its mark (❄) and its boards' icons (⚠ ☀ 🔥 💧 🌡 💤 ◔ ◕ 🖼).
+    Snow,
+    Warn,
+    Sun,
+    Flame,
+    Drop,
+    Thermo,
+    Sleep,
+    RingLeft,
+    RingRight,
+    Picture,
 }
 
 struct Glyph {
@@ -731,6 +751,49 @@ fn lines(g: G) -> (Vec<Vec<(f32, f32)>>, Vec<(f32, f32, f32)>) {
             q.push((12.0, 15.0));
             (vec![q], vec![(12.0, 19.5, 1.2)])
         }
+        G::Snow => {
+            // Three strokes through the middle, each end with a little V pointing out (❄).
+            let mut ls = Vec::new();
+            for k in 0..3 {
+                let a = std::f32::consts::PI * (0.5 + k as f32 / 3.0);
+                ls.push(v(&[(12.0 - 9.5 * a.cos(), 12.0 - 9.5 * a.sin()), (12.0 + 9.5 * a.cos(), 12.0 + 9.5 * a.sin())]));
+                for d in [a, a + std::f32::consts::PI] {
+                    let (ex, ey) = (12.0 + 5.5 * d.cos(), 12.0 + 5.5 * d.sin());
+                    let arm = |t: f32| (ex + 3.5 * (d + t).cos(), ey + 3.5 * (d + t).sin());
+                    ls.push(vec![arm(0.85), (ex, ey), arm(-0.85)]);
+                }
+            }
+            (ls, vec![])
+        }
+        G::Warn => (vec![v(&[(12.0, 3.0), (22.0, 20.5), (2.0, 20.5), (12.0, 3.0)]), v(&[(12.0, 9.0), (12.0, 14.5)])], vec![(12.0, 17.5, 1.1)]),
+        G::Sun => {
+            let mut ls = Vec::new();
+            for k in 0..8 {
+                let a = std::f32::consts::TAU * k as f32 / 8.0;
+                ls.push(v(&[(12.0 + 7.0 * a.cos(), 12.0 + 7.0 * a.sin()), (12.0 + 10.0 * a.cos(), 12.0 + 10.0 * a.sin())]));
+            }
+            (ls, vec![(12.0, 12.0, 4.0)])
+        }
+        G::Flame => (vec![v(&[(12.0, 2.5), (16.0, 8.0), (18.5, 13.0), (17.5, 17.5), (14.5, 20.5), (12.0, 21.0), (9.5, 20.5), (6.5, 17.5), (5.5, 13.0), (7.5, 9.5), (9.5, 12.0), (10.5, 7.0), (12.0, 2.5)]),
+                         v(&[(12.0, 12.5), (14.5, 16.0), (14.0, 18.5), (12.0, 19.5), (10.0, 18.5), (9.5, 16.0), (12.0, 12.5)])], vec![]),
+        G::Drop => {
+            // A point at the top, round at the bottom (💧).
+            let mut d = vec![(12.0, 2.5)];
+            d.extend((0..=20).map(|i| { let a = std::f32::consts::PI * (-0.17 + 1.34 * i as f32 / 20.0); (12.0 + 6.5 * a.cos(), 14.5 + 6.5 * a.sin()) }));
+            d.push((12.0, 2.5));
+            (vec![d], vec![])
+        }
+        G::Thermo => (vec![v(&[(10.0, 15.2), (10.0, 4.5), (11.0, 3.0), (13.0, 3.0), (14.0, 4.5), (14.0, 15.2)]), v(&[(12.0, 8.0), (12.0, 15.5)])], vec![(12.0, 18.0, 3.6)]),
+        G::Sleep => (vec![v(&[(3.0, 10.0), (10.0, 10.0), (3.0, 19.0), (10.0, 19.0)]), v(&[(13.0, 4.0), (20.0, 4.0), (13.0, 12.0), (20.0, 12.0)])], vec![]),
+        G::RingLeft | G::RingRight => {
+            // A ring with a filled-in slice (◔ a quarter, ◕ three quarters).
+            let part = if g == G::RingLeft { 0.25f32 } else { 0.75 };
+            let mut w = vec![(12.0, 12.0)];
+            w.extend((0..=24).map(|i| { let a = std::f32::consts::TAU * (-0.25 + part * i as f32 / 24.0); (12.0 + 9.0 * a.cos(), 12.0 + 9.0 * a.sin()) }));
+            w.push((12.0, 12.0));
+            (vec![w], vec![(12.0, 12.0, 9.0)])
+        }
+        G::Picture => (vec![v(&[(3.0, 5.0), (21.0, 5.0), (21.0, 19.0), (3.0, 19.0), (3.0, 5.0)]), v(&[(3.0, 17.0), (9.0, 11.0), (13.5, 15.5), (16.0, 13.0), (21.0, 18.0)])], vec![(16.0, 9.0, 1.6)]),
     }
 }
 
@@ -942,5 +1005,24 @@ mod glass_tests {
         let done = now + std::time::Duration::from_millis(motion::QUICK);
         assert_eq!(press.amount(done), 1.0);
         assert!(!press.moving(done));
+    }
+}
+
+#[cfg(test)]
+mod room_text_tests {
+    use super::room_text_size;
+    use serde_json::json;
+
+    // The Mantel overhaul's desk-05: a room's own "Font and text" (Inter · 150 %) — apps opened in that room use its text
+    // size; every other room, a room without one, or a broken value keeps Accessibility › Text size.
+    #[test]
+    fn the_room_youre_in_gives_its_own_text_size_and_nothing_else_does() {
+        let a = json!({ "current": "couch", "act:couch": { "look": { "text": { "fontFamily": "Inter", "textScale": 1.5 } } }, "act:default": { "look": {} } });
+        assert_eq!(room_text_size(&a), Some(1.5));
+        assert_eq!(room_text_size(&json!({ "current": "default", "act:couch": a["act:couch"].clone() })), None);
+        assert_eq!(room_text_size(&json!({ "act:default": { "look": { "text": { "textScale": 1.3 } } } })), Some(1.3), "no current: Desk");
+        assert_eq!(room_text_size(&json!({ "current": "couch", "act:couch": { "look": { "text": { "textScale": "big" } } } })), None);
+        assert_eq!(room_text_size(&json!({ "current": "gone" })), None);
+        assert_eq!(room_text_size(&json!([])), None);
     }
 }

@@ -36,6 +36,8 @@ jobs:
           test -f dist/linux-unpacked/resources/theater/electron/main.js && test -f dist/linux-unpacked/resources/theater/electron/rules.js
           test -f dist/linux-unpacked/resources/theater/ui/index.html && test -f dist/linux-unpacked/resources/theater/ui/viewer-pad.js
           test -f dist/linux-unpacked/resources/theater/src/reader.js && ! test -e dist/linux-unpacked/resources/theater/electron/rules.test.js
+          # The mark that lets Theater from the Hearth Store bring its own window app (src/theater-pick.js).
+          test -f dist/linux-unpacked/resources/theater-store-copy
           echo "::notice title=Electron window::$(du -sh dist/linux-unpacked | cut -f1) unpacked"
       - uses: actions/upload-artifact@v4
         with:

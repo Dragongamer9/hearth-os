@@ -1099,10 +1099,19 @@ impl Bridge {
             "display.keep" => { crate::display::keep(); Ok(self.display_get()) }
             // Game Mode's own appearance and button swaps, kept in a file as well as in WebKit's localStorage (ui/index.html
             // uiPrefsLoad; docs/SETTINGS-PERSISTENCE.md). Only short string values; merged, so other keys stay.
-            "uiprefs.get" => Ok(crate::settings_file::read_json(&paths::config_dir().join("game-mode-ui.json"))),
+            // Its blocks (nimbus.gmblocks) are the one block format's once they've moved there (blocks.json, the Mantel
+            // overhaul's item 22): read from it, and a change written to it as well (gm_blocks_file.rs).
+            "uiprefs.get" => {
+                let mut v = crate::settings_file::read_json(&paths::config_dir().join("game-mode-ui.json"));
+                crate::gm_blocks_file::overlay(&mut v, &crate::gm_blocks_file::blocks_path());
+                Ok(v)
+            }
             "uiprefs.set" => {
                 let ch: serde_json::Map<String, Value> = a["values"].as_object().cloned().unwrap_or_default().into_iter()
                     .filter(|(k, v)| k.starts_with("nimbus.") && k.len() < 60 && v.as_str().map(|s| s.len() < 64 << 10).unwrap_or(false)).collect();
+                if let Some(gm) = ch.get("nimbus.gmblocks").and_then(Value::as_str) {
+                    crate::gm_blocks_file::write_through(&crate::gm_blocks_file::blocks_path(), gm);
+                }
                 crate::settings_file::merge_json(&paths::config_dir().join("game-mode-ui.json"), &ch).map(Value::Object).map_err(|e| e.to_string())
             }
             "display.revertedDismiss" => { crate::display::dismiss_reverted(); Ok(self.display_get()) }

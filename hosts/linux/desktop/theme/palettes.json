@@ -4,7 +4,7 @@
     "_comment": "The Liquid Glass layout (Settings.barLayout \"liquid\", Theme.liquid; the owner, Dec 12, 2026: \"the apple look should be a layout\"): the glass boards' Apple-style bar, menus and quick settings (docs/mockups/mantel-glass), on any look. Glass itself, the see-through material, is its own switch (Settings.glassMaterial) on every layout.",
     "label": "Liquid Glass",
     "islandStyle": "bar",
-    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "tiles": true, "mark": "dot", "menu": "centred", "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 18, "own": {"len": "fit", "corners": 99, "thick": 80}}
+    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "tiles": true, "mark": "dot", "menu": "hearth", "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 18, "own": {"len": "fit", "corners": 99, "thick": 80}}
   },
   "hearth": {
     "label": "Hearth",

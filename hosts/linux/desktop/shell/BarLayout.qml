@@ -50,6 +50,26 @@ Singleton {
     function indexIn(id) { const z = zoneOf(id); return z === "hidden" ? 999 : layout[z].indexOf(id); }
 
     function move(id, dir, zone) { setItems(T.barMove(items, id, dir, zone)); }
+    // ---- the overhaul's bar and dock editor (desk-09, BarDockEdit.qml): − on the real bar, Undo
+    property bool editing: false
+    property var undoStack: []
+    function remember() { undoStack = undoStack.concat([{ items: raw.items === undefined ? null : JSON.parse(JSON.stringify(raw.items)) }]).slice(-30); }
+    function editRemove(id) { const it = T.barItem(id); if (!it || it.keep) return; remember(); move(id, 0, "hidden"); }
+    function editAdd(id, zone, at) {
+        remember();
+        const l = T.barLayout(items);
+        for (const z of ["start", "centre", "end", "hidden"]) l[z] = l[z].filter(x => x !== id);
+        const into = l[zone] || l.end;
+        into.splice(at === undefined || at < 0 ? into.length : Math.min(at, into.length), 0, id);
+        setItems(l);
+    }
+    function undo() {
+        if (!undoStack.length) return false;
+        const last = undoStack[undoStack.length - 1];
+        undoStack = undoStack.slice(0, -1);
+        if (last.items === null) resetItems(); else put({ items: last.items });
+        return true;
+    }
     function setItems(l) {
         if (JSON.stringify(T.barLayout(l)) === JSON.stringify(layout)) return;
         put({ items: T.barLayout(l) });

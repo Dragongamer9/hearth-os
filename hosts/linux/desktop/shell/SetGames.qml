@@ -16,6 +16,9 @@ SetPage {
         SettingsNav.toast("Opening " + name + "'s sign-in…");
     }
     function app(cmd, name) { Quickshell.execDetached(cmd); SettingsNav.toast("Opening " + name + "…"); }
+    // Theater's start (red flag 13): the Hearth Store's copy through hearth-part when one is installed, else the built-in
+    // /usr/bin/hearth-theater, the program itself (the Store's parts.rs APP_PARTS writes the same line).
+    readonly property var theaterStart: ["/bin/sh", "-c", "[ -n \"$HOME\" ] && [ -e \"$HOME/.local/share/hearth/parts/hearth-theater/part.json\" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run hearth-theater /usr/bin/hearth-theater \"$@\"; exec /usr/bin/hearth-theater \"$@\"", "hearth-theater"]
 
     SetHeader { text: "Hearth Games" }
     SetRow { chevron: true; icon: "store"; title: "Hearth Games"; sub: "Your GOG, Epic Games and Battle.net games: sign in, install, play and uninstall (docs/HEARTH-GAMES.md)"; onActivated: page.app(["hearth-gamestore"], "Hearth Games") }
@@ -44,6 +47,6 @@ SetPage {
     SetRow { icon: "folder"; title: "Saves"; sub: "Back up and restore your games' saves, and move them to another PC"; onActivated: page.app(["hearth-saves"], "Saves") }
     SetRow { icon: "pad"; title: "Controller Lab"; sub: "Test every button, stick and trigger; measure stick drift and calibrate"; onActivated: page.app(["hearth-controller-lab"], "Controller Lab") }
     SetRow { icon: "chat"; title: "Discord"; sub: "Friends, chats and invites in Discord; what you're playing on Discord"; onActivated: SettingsNav.openPage("discord") }
-    SetRow { icon: "display"; title: "Theater"; sub: "Videos from the web as tiles, full screen with a controller"; onActivated: page.app(["hearth-theater"], "Theater") }
+    SetRow { icon: "display"; title: "Theater"; sub: "Videos from the web as tiles, full screen with a controller"; onActivated: page.app(page.theaterStart, "Theater") }
     SetRow { icon: "gear"; title: "Benchmark"; sub: "How fast this device is, with scores and history"; onActivated: page.app(["hearth-tools", "--app", "benchmark"], "Benchmark") }
 }
