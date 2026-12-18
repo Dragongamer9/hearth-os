@@ -765,7 +765,8 @@ class GlassBlurSetting(unittest.TestCase):
         self.assertIn('kill -HUP "$HEARTH_DESKTOP_PID"', fl)
         self.assertNotIn('firebox --reconfigure', fl)
         self.assertIn('Loader { source: "FireboxLink.qml" }', read('shell.qml'))
-        self.assertIn('readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox"', read('DeskState.qml'))
+        self.assertIn('readonly property bool fireboxAny: Quickshell.env("HEARTH_WM") === "firebox"', read('DeskState.qml'))
+        self.assertIn('readonly property bool firebox: fireboxAny && !fireboxSafe', read('DeskState.qml'))
         gp = read('GlassPane.qml')
         # see-through only for glass whose window asks Firebox for the blur behind it (else the windows behind would
         # show unblurred); the clock card sits on the wallpaper itself and keeps its own wallpaper glass

@@ -16,7 +16,7 @@ Singleton {
     property string conf: ""        // the folder, once found
     property bool ruled: false
     property string why: ""
-    readonly property bool on: DeskState.firebox || ruled
+    readonly property bool on: DeskState.fireboxAny || ruled
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("hearth-your-desktop").toString().replace(/^file:\/\//, ""))
     function check() { run.running = false; run.running = true; }
     Component.onCompleted: check()

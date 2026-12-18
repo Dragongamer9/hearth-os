@@ -520,6 +520,8 @@ impl App {
                 a.menu_at = 0;
             }
             Some(x) if x.starts_with("uninstall:") => tasks.push(update(&mut a, Msg::AskUninstall(x[10..].to_string()))),
+            // Mantel's Firebox notice on a Store without --signin-setup's answer: the Session page with Set up sign-in asked
+            Some("signin") => tasks.push(update(&mut a, Msg::SigninAsk)),
             _ => {}
         }
         // CI's picture of a download under way (only with the pretend world).
@@ -964,7 +966,11 @@ pub fn done_line(e: &Entry, secs: Option<u64>) -> String {
     if pid == "hearth-session" {
         // Red flag 14: an update that needs signing out says so, before (its page, "Updating…") and after; nothing
         // signs you out by itself.
-        "Installed · check Session updates at sign-in on its Store page".into()
+        if signin_needed_for_updates() {
+            "Downloaded · set up sign-in on its Store page: it takes effect (with Firebox) only then".into()
+        } else {
+            "Installed · used (with Firebox) from your next sign-in".into()
+        }
     } else if pid == boot_checks::PART {
         // Red flag 14: used from the next restart, after it's turned on (or updated) on its page; nothing restarts.
         "Downloaded · turn it on (or update it) on its Store page; used from your next restart".into()
@@ -1123,6 +1129,43 @@ fn signin_change(enable: bool) -> Result<bool, String> {
     Ok(enable)
 }
 
+/// Set up sign-in, as Session › Set up sign-in does it: (done, words for the person).
+fn signin_setup_headless() -> (bool, String) {
+    if signin_enabled() && signin_installed() {
+        return (true, SIGNIN_DONE.into());
+    }
+    if !signin_available() {
+        return (false, "Get the Session update in the Hearth Store first; sign-in is set up from its page.".into());
+    }
+    match signin_change(true) {
+        Ok(_) => (true, SIGNIN_DONE.into()),
+        Err(why) => (false, why),
+    }
+}
+
+/// The JSON line --signin-setup prints (FireboxWatch.qml reads ok and message).
+pub fn signin_setup_line(ok: bool, message: &str) -> String {
+    serde_json::json!({ "ok": ok, "message": message }).to_string()
+}
+
+/// Said after sign-in is set up (the page, the Session update and Mantel's notice say the same).
+pub const SIGNIN_DONE: &str =
+    "Sign-in is set up. Sign out and back in once: the Store's Session, with Firebox, is used from then on.";
+
+/// After a Session update, when sign-in isn't set up for it: the update (and Firebox) only takes effect once it is.
+pub const SIGNIN_NEEDED: &str =
+    "This PC still signs in with the Session built into Hearth OS. Session updates and Firebox only take effect once sign-in is set up for them: press Set up sign-in… (it asks for your password once).";
+
+/// Is sign-in set up so a Session update takes effect (red flag 18: read live)?
+pub fn signin_needed_for_updates() -> bool {
+    !(signin_enabled() && signin_installed()) && !builtin_session_uses_store()
+}
+
+/// The image's own session already hands over to the Store's (newer images): no sign-in setup needed.
+fn builtin_session_uses_store() -> bool {
+    std::fs::read("/usr/bin/nimbus-session").map(|b| b.windows(25).any(|w| w == b"HEARTH_SESSION_FROM_STORE")).unwrap_or(false)
+}
+
 pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
     match m {
         Msg::Describe(dm) => {
@@ -1237,7 +1280,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.focus = if signin_locked() { "signin-unlock" } else { "signin-action" }.into();
             }
             match result {
-                Ok(true) => a.say("Store Session updates are set for your next sign-in. Sign out when you're ready.", false),
+                Ok(true) => a.say(SIGNIN_DONE, false),
                 Ok(false) => a.say("Your previous sign-in setup will be used the next time you sign in.", false),
                 Err(why) => a.say(why, true),
             }
@@ -1285,8 +1328,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             } else {
                 a.say(format!("Updating {} to {}…", e.name, pt.version), false);
             }
-            let done = if pt.id == "hearth-session" {
-                format!("{} {} was downloaded. On this PC, check Session updates at sign-in before signing out.", e.name, pt.version)
+            let done = if pt.id == "hearth-session" && signin_needed_for_updates() {
+                format!("{} {} was downloaded. {}", e.name, pt.version, SIGNIN_NEEDED)
+            } else if pt.id == "hearth-session" {
+                format!("{} {} was downloaded. Sign out and back in once to use it (with Firebox).", e.name, pt.version)
             } else if pt.id == boot_checks::PART {
                 format!("{} {} was downloaded. Turn it on (or update it) below; it's used from your next restart.", e.name, pt.version)
             } else if pt.id == "mantel" {
@@ -1309,6 +1354,13 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         system::add_history(&format!("{} {v}", e.short), files::now());
                         a.done_now.retain(|d| d.id != id);
                         a.done_now.push(DoneNow { id: id.clone(), title: format!("{} {v}", e.short), line: done_line(&e, secs) });
+                        // A Session update while sign-in isn't set up for it: Set up sign-in is offered right away on
+                        // its page (asked, never done by itself), since the update and Firebox take effect only then.
+                        if e.part.as_ref().is_some_and(|p| p.id == "hearth-session") && signin_needed_for_updates()
+                            && signin_available() && !signin_locked() && !a.signin_busy {
+                            a.signin_confirm = Some(true);
+                            a.focus = "signin-confirm".into();
+                        }
                     }
                     return update(a, Msg::PartDone(id, Ok(said)));
                 }
@@ -2283,9 +2335,17 @@ fn subscription(_a: &App) -> Subscription<Msg> {
 fn main() -> iced::Result {
     if app::handle_cli(
         "hearth-store-app",
-        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
+        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID|signin   open with the ⋯ menu, the uninstall dialog, or (with --app part-hearth-session) Set up sign-in asked\n  --signin-setup          Session › Set up sign-in, no window (Mantel's Firebox notice): a JSON line {ok, message}\n  --controller / --mouse  the controller look, or the other, whatever is used",
     ) {
         return Ok(());
+    }
+    // Mantel's "Set up sign-in to start Firebox" notice (FireboxWatch.qml): the same Set up sign-in as the Session page
+    // (signin_change: hearth-admin through Hearth's password prompt, the installer's own reason when it refuses),
+    // without a window, and nothing else the Store does when it opens.
+    if app::flag("--signin-setup") {
+        let (ok, message) = signin_setup_headless();
+        println!("{}", signin_setup_line(ok, &message));
+        std::process::exit(if ok { 0 } else { 1 });
     }
     // Archived apps' copies (Mantel in Rust) out of the way, whatever started the Store (its window, the daily check,
     // Hearth Link's Update all): Desktop Mode then never starts them again.
@@ -2325,6 +2385,18 @@ fn main() -> iced::Result {
 #[cfg(test)]
 mod store_app_tests {
     use super::*;
+
+    #[test]
+    fn signin_setup_answers_mantels_notice_in_one_json_line() {
+        // chris-hearth, Dec 18, 2026: Mantel's Firebox notice runs Set up sign-in through --signin-setup and reads this
+        let v: serde_json::Value = serde_json::from_str(&signin_setup_line(false, "A later SDDM drop-in takes priority: x.conf")).unwrap();
+        assert_eq!(v["ok"], false);
+        assert_eq!(v["message"], "A later SDDM drop-in takes priority: x.conf");
+        let v: serde_json::Value = serde_json::from_str(&signin_setup_line(true, SIGNIN_DONE)).unwrap();
+        assert_eq!(v["ok"], true);
+        assert!(SIGNIN_DONE.contains("Sign out and back in once"));
+        assert!(SIGNIN_NEEDED.contains("Set up sign-in…") && SIGNIN_NEEDED.contains("Firebox"));
+    }
 
     #[test]
     fn signin_buttons_use_the_admin_command_for_setup_and_undo() {

@@ -143,6 +143,7 @@ handle_sigterm(int signal, void *data)
 {
 	struct wl_display *display = data;
 
+	firebox_stopping("it was asked to stop (SIGTERM: a sign-out, a switch to Game Mode, or `labwc --exit`)");
 	wl_display_terminate(display);
 	return 0;
 }
@@ -223,6 +224,7 @@ handle_sigchld(int signal, void *data)
 
 		if (info.si_pid == server.primary_client_pid) {
 			wlr_log(WLR_INFO, "primary client %ld exited", (long)info.si_pid);
+			firebox_stopping("its session program (-S) ended");
 			wl_display_terminate(server.wl_display);
 		}
 check_next:

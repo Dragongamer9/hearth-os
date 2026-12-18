@@ -28,6 +28,6 @@ Item {
             + '[ "$(cat "$f" 2>/dev/null)" = "$want" ] && exit 0; '
             + 'mkdir -p "$d" && printf "%s\\n" "$want" > "$f.tmp" && mv -f "$f.tmp" "$f" || exit 1; '
             + 'if [ "$3" = 1 ] && [ -n "$HEARTH_DESKTOP_PID" ]; then kill -HUP "$HEARTH_DESKTOP_PID"; fi',
-            "sh", String(fl.blur), fl.quality, DeskState.firebox ? "1" : "0"]
+            "sh", String(fl.blur), fl.quality, DeskState.fireboxAny ? "1" : "0"]
     }
 }

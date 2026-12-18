@@ -31,7 +31,7 @@ PROTECTED = {
     'systemd': 'System services (systemd)', '(sd-pam)': 'System services (systemd)',
     'gamescope': 'Game Mode screen (gamescope)', 'gamescope-wl': 'Game Mode screen (gamescope)',
     'gamescopereaper': 'Game Mode screen (gamescope)',
-    'labwc': 'Desktop windows (labwc)', 'quickshell': 'Mantel taskbar and menus', 'qs': 'Mantel taskbar and menus',
+    'firebox': 'Desktop windows (Firebox)', 'labwc': 'Desktop windows (emergency fallback)', 'quickshell': 'Mantel taskbar and menus', 'qs': 'Mantel taskbar and menus',
     'nimbus': 'Hearth', 'hearth': 'Hearth', 'nimbus-session': 'Hearth session', 'nimbus-mode': 'Hearth session',
     'nimbus-watchdog': 'Hearth session', 'autostart': 'Hearth session',
     'Xwayland': 'Older-app support (Xwayland)',

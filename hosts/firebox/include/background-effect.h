@@ -26,5 +26,14 @@ void background_effect_auto(struct wlr_surface *surface, const char *app_id);
  * draws no title bar or border for them (view_wants_decorations).
  */
 bool background_effect_own_frame(const char *app_id);
+/*
+ * Firebox's safe mode (FIREBOX_SAFE=1, set by Hearth's session): the same compositor with SceneFX's effects off (no
+ * blur, no shadows, no rounded corners). Hearth's session uses it when the full effects didn't start or this PC's
+ * graphics can't run them well; Mantel's glass then shows the wallpaper style. Stock labwc is only the last resort.
+ */
+bool firebox_safe_mode(void);
+/* Why Firebox is stopping, logged when it ends (red flag 18: "ended (code 0)" alone never said why). */
+void firebox_stopping(const char *why);
+const char *firebox_stop_reason(void);
 
 #endif /* FIREBOX_BACKGROUND_EFFECT_H */
