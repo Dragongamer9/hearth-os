@@ -202,13 +202,15 @@ fun KeysBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
     val t = nowMillis()
     Box(Modifier.fillMaxWidth().height(250.dp).background(Brush.verticalGradient(listOf(Color(0xFF2A2C30), Color(0xFF141517))))) {
         Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF45484E)))
-        HardKey(20, 20, 140, ctl.here == "home", "home", "Home", "Hearth Truck's main screen", ask, hold = ctl.stock, onClick = ctl.home)
-        HardKey(170, 20, 140, false, "back", "Back", "Back one step", ask, onClick = ctl.back)
-        HardKey(320, 20, 140, ctl.here == "apps", "recents", "Open apps", "Every app that's open; switch or close one", ask, onClick = ctl.recents)
-        // Stock stereo right before Maps (the owner, Dec 12)
-        HardKey(730, 20, 140, false, "radio", "Stock", "The truck's own Chevy screen", ask, onClick = ctl.stock)
-        HardKey(880, 20, 140, false, "map", "Maps", "Your maps app, full screen", ask, onClick = ctl.maps)
-        HardKey(1030, 20, 140, false, "music", "Music", "The player that's playing", ask, onClick = ctl.music)
+        // Stock stereo right before Maps (the owner, Dec 12); as before while the quick switch's A and C are off
+        if (!ctl.quick.bar && !ctl.quick.swap) {
+            HardKey(20, 20, 140, ctl.here == "home", "home", "Home", "Hearth Truck's main screen", ask, hold = ctl.stock, onClick = ctl.home)
+            HardKey(170, 20, 140, false, "back", "Back", "Back one step", ask, onClick = ctl.back)
+            HardKey(320, 20, 140, ctl.here == "apps", "recents", "Open apps", "Every app that's open; switch or close one", ask, onClick = ctl.recents)
+            HardKey(730, 20, 140, false, "radio", "Stock", "The truck's own Chevy screen", ask, onClick = ctl.stock)
+            HardKey(880, 20, 140, false, "map", "Maps", "Your maps app, full screen", ask, onClick = ctl.maps)
+            HardKey(1030, 20, 140, false, "music", "Music", "The player that's playing", ask, onClick = ctl.music)
+        } else QuickHardKeys(ctl, ask)
         WideKey(20, 132, 250, ctl.driver, null, "Driver", { ctl.press(ClimateKey.DriverDown) }, { ctl.press(ClimateKey.DriverUp) }) { ask("climate") }
         WideKey(280, 132, 180, ctl.fan, "fan", "Fan", { ctl.press(ClimateKey.FanDown) }, { ctl.press(ClimateKey.FanUp) }) { ask("climate") }
         HardKey(740, 132, 86, false, ctl.airMode?.icon ?: "facefeet", "Mode", "Where the air goes, next one round", ask) { ctl.nextAir() }
@@ -251,6 +253,36 @@ fun KeysBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
     }
 }
 
+/** Hard keys with the quick switch: A's Stereo, Maps and Music as the first three keys, C's Swap beside them. */
+@Composable
+private fun QuickHardKeys(ctl: BarCtl, ask: (String?) -> Unit) {
+    val l = LocalLook.current
+    // The quick switch: with A on, Stereo, Maps and Music are the
+    // first three keys (a light under the one showing; the board), Home, Back and Open apps after the knob; C's Swap
+    // joins the switch's side (four narrower keys there).
+    val sw = ctl.quick.bar
+    val swapSide = if (ctl.quick.swap) (if (sw) 0 else 1) else -1
+    fun x(side: Int, i: Int) = if (side == swapSide) (if (side == 0) 20 else 734) + i * 111 else (if (side == 0) 20 else 730) + i * 150
+    fun w(side: Int) = if (side == swapSide) 103 else 140
+    val navSide = if (sw) 1 else 0
+    val appSide = 1 - navSide
+    HardKey(x(navSide, 0), 20, w(navSide), ctl.here == "home", "home", "Home", "Hearth Truck's main screen", ask, hold = ctl.stock, onClick = ctl.home)
+    HardKey(x(navSide, 1), 20, w(navSide), false, "back", "Back", "Back one step", ask, onClick = ctl.back)
+    HardKey(x(navSide, 2), 20, w(navSide), ctl.here == "apps", "recents", "Open apps", "Every app that's open; switch or close one", ask, onClick = ctl.recents)
+    val three = listOf(
+        Triple(dev.hearthos.truck.data.QApp.Stereo, "The truck's own Chevy screen", ctl.stock),
+        Triple(dev.hearthos.truck.data.QApp.Maps, "Your maps app, full screen", ctl.maps),
+        Triple(dev.hearthos.truck.data.QApp.Music, "The player that's playing", ctl.music),
+    )
+    three.forEachIndexed { i, (a, hint, old) ->
+        val on = sw && ctl.showing == a
+        HardKey(x(appSide, i), 20, w(appSide), on, a.icon, if (a == dev.hearthos.truck.data.QApp.Stereo) stereoName(ctl) else a.label, hint + if (a in ctl.marks) " (opens full screen)" else "", ask, onClick = quickTap(ctl, a, old))
+        if (sw) Box(Modifier.offset((x(appSide, i) + w(appSide) / 2 - 22).dp, 118.dp).size(44.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(if (on) l.accent else Color(0xFF3A3D42)))
+        if (sw && a in ctl.marks) FullMark(KEY_DIM, 18.dp, Modifier.offset((x(appSide, i) + w(appSide) - 26).dp, 26.dp))
+    }
+    if (swapSide >= 0) SwapKey(ctl, w(swapSide).dp, 94.dp, KEY_TEXT, radius = 12.dp, icon = 30.dp, size = 14.sp, modifier = Modifier.offset(x(swapSide, 3).dp, 20.dp).background(Brush.verticalGradient(listOf(KEY_TOP, KEY_BOTTOM)), RoundedCornerShape(12.dp)))
+}
+
 // ================================================================= bar 2: Tab bar (180)
 
 /** Bar 2: a thin status line (clock, outside, the air, volume − / +) over seven tabs. */
@@ -288,9 +320,14 @@ fun TabsBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
             tab(false, "Back", ctl.back) { ic("back", false) }
             tab(ctl.here == "home", "Home", ctl.home, ctl.stock) { ic("home", ctl.here == "home") }
             // Stock stereo right before Maps (the owner, Dec 12)
-            tab(false, "Stock", ctl.stock) { ic("radio", false) }
-            tab(false, "Maps", ctl.maps) { ic("map", false) }
-            tab(false, "Music", ctl.music) { ic("music", false) }
+            // the quick switch: A lights the one showing (Stock named Stereo, the mark without Shizuku); C's Swap tab
+            listOf(dev.hearthos.truck.data.QApp.Stereo to ctl.stock, dev.hearthos.truck.data.QApp.Maps to ctl.maps, dev.hearthos.truck.data.QApp.Music to ctl.music).forEach { (a, old) ->
+                val on = ctl.quick.bar && ctl.showing == a
+                tab(on, if (a == dev.hearthos.truck.data.QApp.Stereo) stereoName(ctl) else a.label, quickTap(ctl, a, old)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { ic(a.icon, on); if (ctl.quick.bar && a in ctl.marks) FullMark(mut, 16.dp) }
+                }
+            }
+            if (ctl.quick.swap) Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { SwapKey(ctl, 120.dp, 120.dp, mut, radius = 29.dp, icon = 34.dp, size = 15.sp) }
             val cl = panel == "climate" || ctl.here == "climate"
             tab(cl, "Climate", { ask(if (panel == "climate") null else "climate") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -324,12 +361,13 @@ fun CornersBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
     val tx = Color(0xFFE8ECF4)
     Box(Modifier.fillMaxWidth().height(150.dp)) {
         Row(
-            Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 18.dp).size(620.dp, 116.dp).clip(RoundedCornerShape(58.dp)).background(piece)
+            Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 18.dp).size(if (ctl.quick.swap) 676.dp else 620.dp, 116.dp).clip(RoundedCornerShape(58.dp)).background(piece)
                 .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(58.dp)).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            val cw = if (ctl.quick.swap) 72.dp else 84.dp
             @Composable fun cb(icon: String, label: String, on: Boolean, click: () -> Unit) =
-                Column(Modifier.size(84.dp, 92.dp).clip(RoundedCornerShape(46.dp)).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Column(Modifier.size(cw, 92.dp).clip(RoundedCornerShape(46.dp)).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Icon(icon, if (on) l.accent else dim, 38.dp); Text(label, color = if (on) l.accent else dim, fontSize = 15.sp)
                 }
             cb("back", "Back", false, ctl.back)
@@ -341,12 +379,17 @@ fun CornersBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
             cb("recents", "Apps", panel == "apps" || ctl.here == "apps") { ask(if (panel == "apps") null else "apps") }
             Box(Modifier.padding(horizontal = 6.dp).size(1.dp, 60.dp).background(Color.White.copy(alpha = 0.15f)))
             // Stock stereo right before Maps (the owner, Dec 12)
-            cb("radio", "Stock", false, ctl.stock)
-            cb("map", "Maps", false, ctl.maps)
-            cb("music", "Music", false, ctl.music)
+            // the quick switch: A lights the one showing (Stock named Stereo); C's Swap after them
+            listOf(dev.hearthos.truck.data.QApp.Stereo to ctl.stock, dev.hearthos.truck.data.QApp.Maps to ctl.maps, dev.hearthos.truck.data.QApp.Music to ctl.music).forEach { (a, old) ->
+                Box {
+                    cb(a.icon, if (a == dev.hearthos.truck.data.QApp.Stereo) stereoName(ctl) else a.label, ctl.quick.bar && ctl.showing == a, quickTap(ctl, a, old))
+                    if (ctl.quick.bar && a in ctl.marks) FullMark(dim, 16.dp, Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 6.dp))
+                }
+            }
+            if (ctl.quick.swap) SwapKey(ctl, cw, 92.dp, dim, radius = 46.dp, icon = 30.dp, size = 13.sp)
         }
         Row(
-            Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp).size(506.dp, 116.dp).clip(RoundedCornerShape(58.dp)).background(piece)
+            Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp).size(if (ctl.quick.swap) 476.dp else 506.dp, 116.dp).clip(RoundedCornerShape(58.dp)).background(piece)
                 .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(58.dp)).padding(start = 10.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -416,12 +459,21 @@ fun DockBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                 }
             plain("back", "back", "Back", click = ctl.back)
             plain("home", "home", "Home", ctl.stock, ctl.home)
-            plain("apps", "recents", "Open apps", click = ctl.recents)
+            if (!ctl.quick.bar) plain("apps", "recents", "Open apps", click = ctl.recents)
             Box(Modifier.size(2.dp, 70.dp).background(fg.copy(alpha = 0.2f)))
-            // Stock stereo right before Maps (the owner, Dec 12)
-            tile("stock", "Stock stereo", listOf(Color(0xFF8E8E93), Color(0xFF3A3A3C)), tasks?.any { t -> FACTORY_SCREEN.any { it.substringBefore("/") == t.pkg } } == true, ctl.stock) { Icon("radio", Color.White, 54.dp, 2f) }
-            tile("maps", "Google Maps", listOf(Color(0xFF34C759), Color(0xFF0A84FF)), isOpen(tasks, mapsPkg), ctl.maps) { Icon("map", Color.White, 54.dp, 2f) }
-            tile("music", "Music", listOf(Color(0xFFFF9F0A), Color(0xFFFF375F)), isOpen(tasks, musicPkg?.pkg), ctl.music, hold = { ask("player") }) { Icon("music", Color.White, 54.dp, 2f) }
+            // Stock stereo right before Maps (the owner, Dec 12). The quick switch's A: the three right after Home, the one
+            // showing lit, Open apps after them (the board); dots still mark the open ones
+            val qa = ctl.quick.bar
+            fun lit(a: dev.hearthos.truck.data.QApp, own: List<Color>): List<Color> = if (!qa) own else if (ctl.showing == a) listOf(l.accent, l.accent) else listOf(Color(0xFF2C3040), Color(0xFF1C1F2A))
+            @Composable fun qi(a: dev.hearthos.truck.data.QApp) = Box(contentAlignment = Alignment.Center) {
+                Icon(a.icon, if (qa && ctl.showing == a) Color(0xFF0A1530) else Color.White, 54.dp, 2f)
+                if (qa && a in ctl.marks) FullMark(Color.White, 18.dp, Modifier.align(Alignment.TopEnd).offset(18.dp, (-18).dp))
+            }
+            tile("stock", "Stock stereo", lit(dev.hearthos.truck.data.QApp.Stereo, listOf(Color(0xFF8E8E93), Color(0xFF3A3A3C))), tasks?.any { t -> FACTORY_SCREEN.any { it.substringBefore("/") == t.pkg } } == true, quickTap(ctl, dev.hearthos.truck.data.QApp.Stereo, ctl.stock)) { qi(dev.hearthos.truck.data.QApp.Stereo) }
+            tile("maps", "Google Maps", lit(dev.hearthos.truck.data.QApp.Maps, listOf(Color(0xFF34C759), Color(0xFF0A84FF))), isOpen(tasks, mapsPkg), quickTap(ctl, dev.hearthos.truck.data.QApp.Maps, ctl.maps)) { qi(dev.hearthos.truck.data.QApp.Maps) }
+            tile("music", "Music", lit(dev.hearthos.truck.data.QApp.Music, listOf(Color(0xFFFF9F0A), Color(0xFFFF375F))), isOpen(tasks, musicPkg?.pkg), quickTap(ctl, dev.hearthos.truck.data.QApp.Music, ctl.music), hold = { ask("player") }) { qi(dev.hearthos.truck.data.QApp.Music) }
+            if (qa) plain("apps", "recents", "Open apps", click = ctl.recents)
+            if (ctl.quick.swap) Box(Modifier.size(84.dp, 96.dp), contentAlignment = Alignment.Center) { SwapKey(ctl, 84.dp, 96.dp, fg, radius = 26.dp, icon = 32.dp, size = 13.sp) }
             tile("climate", "Climate", listOf(Color(0xFF64D2FF), Color(0xFF5E5CE6)), false, ctl.openClimate) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(ctl.driver, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
@@ -437,7 +489,8 @@ fun DockBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
         }
         // the pressed app's name over it
         pressed?.takeIf { it in listOf("stock", "maps", "music", "climate") }?.let { id ->
-            val x = when (id) { "stock" -> 358; "maps" -> 472; "music" -> 586; else -> 700 }
+            val shift = if (ctl.quick.bar) -86 else 0
+            val x = when (id) { "stock" -> 358; "maps" -> 472; "music" -> 586; else -> 700 + 86 } + shift
             Text(
                 when (id) { "stock" -> "Stock stereo"; "maps" -> "Google Maps"; "music" -> "Music"; else -> "Climate" }, color = Color.White, fontSize = 17.sp,
                 modifier = Modifier.offset(x.dp, (-30).dp).clip(RoundedCornerShape(12.dp)).background(Color(0xE01D1D2B)).padding(horizontal = 14.dp, vertical = 6.dp),
@@ -468,9 +521,21 @@ fun GlassBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
             gb("back", false, click = ctl.back)
             gb("home", ctl.here == "home", ctl.stock, ctl.home)
             gb("recents", ctl.here == "apps", click = ctl.recents)
-            // what's playing, in the bar
+            // the quick switch's A: Stereo | Maps | Music beside what's playing (the board); C's Swap after it
+            if (ctl.quick.bar) Row(Modifier.height(96.dp).clip(RoundedCornerShape(48.dp)).background(Color.Black.copy(alpha = 0.18f)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                dev.hearthos.truck.data.QApp.entries.forEach { a ->
+                    val on = ctl.showing == a
+                    Column(Modifier.size(80.dp, 86.dp).clip(RoundedCornerShape(43.dp)).background(if (on) l.accent else Color.Transparent).clickable { ctl.pick(a) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        val c = if (on) Color(0xFF0A1530) else fg
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(a.icon, c, 30.dp); if (a in ctl.marks) FullMark(c, 14.dp) }
+                        Text(a.label, color = c, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                    }
+                }
+            }
+            if (ctl.quick.swap) SwapKey(ctl, 74.dp, 96.dp, fg, radius = 48.dp, icon = 30.dp, size = 12.sp)
+            // what's playing, in the bar (it gives up room to the switch and Swap)
             Row(
-                Modifier.width(270.dp).height(96.dp).clip(RoundedCornerShape(48.dp)).background(if (panel == "player") Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f))
+                (if (ctl.quick.bar || ctl.quick.swap) Modifier.weight(1f) else Modifier.width(270.dp)).height(96.dp).clip(RoundedCornerShape(48.dp)).background(if (panel == "player") Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f))
                     .clickable { ask(if (panel == "player") null else "player") }.padding(start = 12.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -483,9 +548,8 @@ fun GlassBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                     dev.hearthos.truck.ui.boards.MediaIcon(if (n?.playing == true) "pause" else "play", if (n != null) fg else fg.copy(alpha = 0.35f), 30.dp)
                 }
             }
-            // Stock stereo right before Maps (the owner, Dec 12)
-            gb("radio", false, click = ctl.stock)
-            gb("map", false, click = ctl.maps)
+            // Stock stereo right before Maps (the owner, Dec 12); with A on they're in the switch
+            if (!ctl.quick.bar) { gb("radio", false, click = ctl.stock); gb("map", false, click = ctl.maps) }
             val on = ctl.here == "climate"
             Row(
                 Modifier.height(96.dp).clip(RoundedCornerShape(48.dp)).background(if (on) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f)).clickable(onClick = ctl.openClimate).padding(horizontal = 16.dp),
@@ -498,7 +562,7 @@ fun GlassBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
             Column(Modifier.size(74.dp, 96.dp).clickable { ask(if (panel == "vol") null else "vol") }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon("vol", fg, 40.dp); Text(ctl.volume, color = fg.copy(alpha = 0.8f), fontSize = 15.sp)
             }
-            Spacer(Modifier.weight(1f))
+            if (!(ctl.quick.bar || ctl.quick.swap)) Spacer(Modifier.weight(1f))
             Text(clock(t), color = fg, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { ask("date") }.padding(end = 10.dp))
         }
     }
@@ -547,9 +611,19 @@ fun HvacBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                 hn("recents", "Apps", ctl.here == "apps", click = ctl.recents)
                 Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 56.dp).background(line))
                 // Stock stereo right before Maps (the owner, Dec 12)
-                hn("radio", "Stock", false, click = ctl.stock)
-                hn("map", "Maps", false, click = ctl.maps)
-                hn("music", "Music", false, click = ctl.music)
+                if (!ctl.quick.bar && !ctl.quick.swap) {
+                    hn("radio", "Stock", false, click = ctl.stock)
+                    hn("map", "Maps", false, click = ctl.maps)
+                    hn("music", "Music", false, click = ctl.music)
+                }
+                // the quick switch: A lights the one showing (Stock named Stereo); C's Swap after them
+                else listOf(dev.hearthos.truck.data.QApp.Stereo to ctl.stock, dev.hearthos.truck.data.QApp.Maps to ctl.maps, dev.hearthos.truck.data.QApp.Music to ctl.music).forEach { (a, old) ->
+                    Box {
+                        hn(a.icon, if (a == dev.hearthos.truck.data.QApp.Stereo) stereoName(ctl) else a.label, ctl.quick.bar && ctl.showing == a, click = quickTap(ctl, a, old))
+                        if (ctl.quick.bar && a in ctl.marks) FullMark(dim, 16.dp, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
+                    }
+                }
+                if (ctl.quick.swap) SwapKey(ctl, 86.dp, 92.dp, dim, radius = 14.dp, icon = 30.dp, size = 13.sp)
                 Spacer(Modifier.weight(1f))
                 Column(Modifier.clickable { ask("date") }, horizontalAlignment = Alignment.End) {
                     Text(clock(t), color = tx, fontSize = 38.sp, fontWeight = FontWeight.Bold)

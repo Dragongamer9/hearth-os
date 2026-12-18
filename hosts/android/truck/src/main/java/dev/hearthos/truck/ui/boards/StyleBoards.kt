@@ -575,7 +575,9 @@ fun RuggedBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1824) {
         // the live map in a bezel (swipe it for Stock stereo and Music)
         Box(Modifier.at(24, 874, 700, 420).clip(RoundedCornerShape(18.dp)).background(Color(0xFF111111)).padding(16.dp)) {
             // Stock stereo right before Maps, then Music (TOP_CARDS); it opens on Maps
-            val pager = rememberPagerState(initialPage = MAP_PAGE) { TOP_CARDS.size }
+            val pager = rememberPagerState(initialPage = cardStart(dev.hearthos.truck.data.QuickSwitch.cardAsk.value?.first, null, MAP_PAGE)) { TOP_CARDS.size }
+            // the quick switch (QuickSwitch.kt): the bar's Stereo | Maps | Music and Swap turn this slider too; B's peeks
+            if (!dev.hearthos.truck.ui.bar.LocalPreview.current) QuickCardSync(app, pager)
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))) {
                 HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = TOP_CARDS[pager.currentPage] == "music") { p ->
                     when (TOP_CARDS[p]) {
@@ -590,6 +592,7 @@ fun RuggedBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1824) {
                     val scope = androidx.compose.runtime.rememberCoroutineScope()
                     repeat(TOP_CARDS.size) { i -> Box(Modifier.size(if (pager.currentPage == i) 26.dp else 8.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(if (pager.currentPage == i) orange else Color(0xFF888888)).clickable { scope.launchPage(pager, i) }) }
                 }
+                if (dev.hearthos.truck.data.QuickSwitch.opts(b.s).pages) CardPeeks(pager, 46.dp)
             }
         }
         // the toggle switches

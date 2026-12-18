@@ -194,6 +194,15 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                     else { set { copy(overlayBar = v) }; if (v) dev.hearthos.truck.ui.bar.BarService.start(context) else { dev.hearthos.truck.ui.bar.BarService.stop(context); dev.hearthos.truck.ui.bar.OverlayBar.hide(context) } }
                 }
             }
+            // the quick switch between Stereo, Maps and Music (Settings › Look has its three switches and pictures)
+            // each of A, B and C has its own switch here too (the owner: a switch for each in Look and in Other apps and our
+            // bar); the same saved settings as Look's, so they always agree and never change by themselves
+            Row2("Switch between Stereo, Maps and Music", spot = "quick-switch", about = quickWords(s) + " · on our bar and over other apps · pictures in Look") { Pill("See them in Look", ember = true) { dev.hearthos.truck.data.QuickSwitch.lookAt.value = true; go(Page.Style) } }
+            QUICK_CHOICES.forEach { c ->
+                Row2("${c.letter} · ${c.name}", spot = "quick-switch-${c.letter.lowercase()}", about = c.about) {
+                    Toggle(quickOn(s, c.letter)) { v -> set(quickChange(c.letter, v)) }
+                }
+            }
             // other apps and our bar (the owner, Dec 12): above it (a cutout where our bar is), or full screen with our bar hiding
             val barShz by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
             var cutoutOn by remember { mutableStateOf<Boolean?>(null) }

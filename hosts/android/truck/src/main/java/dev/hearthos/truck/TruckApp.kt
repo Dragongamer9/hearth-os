@@ -64,6 +64,8 @@ class TruckApp : Application() {
     lateinit var recorder: Recorder
     lateinit var laptop: dev.hearthos.truck.stream.Laptop
     val meter = TripMeter()
+    /** The quick switch's showing and last one (Swap flips back to it; QuickSwitch.kt). */
+    val quick: dev.hearthos.truck.data.QuickMemory by lazy { dev.hearthos.truck.data.QuickMemory(filesDir) }
     /** Theater's sites, catalogs and kept titles (TheaterStore). */
     lateinit var theater: dev.hearthos.truck.data.TheaterStore
     /** Spots a fill-up from the fuel level (see FillUpDetector). */

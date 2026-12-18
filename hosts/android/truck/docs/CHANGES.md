@@ -2,6 +2,18 @@
 
 ## 1.18.2
 
+Switch between Stock stereo, Maps and Music in one tap (test builds; the owner, Dec 12: "A, B, and C i like make a
+switch for them in setting"): three ways, each with its own switch and picture in Settings › Look, on together if you
+like. A (on when it comes): Stereo | Maps | Music on every bar, the one showing lit (a raised tab on the One bar, three
+tall keys on the side rail, the first three Hard keys, three icons after Home in the Icon dock, beside what's playing
+in Glass); on the main screen a tap changes the top card, over another app it brings that one up full screen. B: the
+next and last one peek in at the card's edges, the dots become three named tabs, swipe in from an edge (the map's
+middle still pans), Expand makes full pages with a slim gauge strip, and over a full-screen app pull tabs on the edges
+lead to the others. C: one Swap key; a tap flips back to the last one (remembered after a restart), holding it brings
+up three big wedges to slide onto. Without Shizuku, Stereo and Maps say "opens full screen" and open that way with our
+bar on top, Music still plays in the card, and Settings › Look has the Start Shizuku button. Settings › Other apps and our bar has its own switch for each of A, B and C too (the same setting as Look's). The steering wheel's star
+or Source key doing what Swap does is only an idea for now (nothing on the stereo is changed).
+
 The stereo's own two bottom bars stay off (the owner, Dec 15: "the factory 2 bottom bars reappeared"). With "Turn off
 the stereo's bars" on, a safety check turned the stereo's bars back on for its next start whenever Hearth Truck was
 closed for 20 s, and that also happened when the truck was turned off (the stereo closes its apps) or Hearth Truck

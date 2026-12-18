@@ -88,6 +88,15 @@ class BarCtl(
     val outsideF: Double? = null,
     /** Where Hearth Truck is now ("home", "apps", "climate"; "" in another app), so a bar lights that key. */
     val here: String = "",
+    /** The quick switch (data/QuickSwitch.kt): which ways are on (A, B, C), the one showing (lit on A), a pick, Swap
+     *  (tap: `swap` to `swapTo`; held: `swapHold`), and the ones that open full screen only (no Shizuku: the mark). */
+    val quick: dev.hearthos.truck.data.QuickOpts = dev.hearthos.truck.data.QuickOpts.OFF,
+    val showing: dev.hearthos.truck.data.QApp? = null,
+    val pick: (dev.hearthos.truck.data.QApp) -> Unit = {},
+    val swapTo: dev.hearthos.truck.data.QApp = dev.hearthos.truck.data.QApp.Maps,
+    val swap: () -> Unit = {},
+    val swapHold: () -> Unit = {},
+    val marks: Set<dev.hearthos.truck.data.QApp> = emptySet(),
 ) {
     val airMode: dev.hearthos.truck.data.AirMode? get() = dev.hearthos.truck.data.AirMode.of(climate)
     /** The bar's Air button: the next direction round. */
@@ -214,11 +223,15 @@ fun OneBar(ctl: BarCtl) {
         Modifier.padding(16.dp).fillMaxWidth().height(150.dp).clip(shape).background(barBrush(l)).border(1.dp, l.fx?.edge ?: l.line, shape).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        // a long press on Home opens the stock Chevy screen; Stock opens it in one tap (the owner, Dec 12)
+        // a long press on Home opens the stock Chevy screen; Stock opens it in one tap (the owner, Dec 12); with the
+        // quick switch's A on, Stock moves into the raised tab, and C's Swap key sits right after Home
+        // (with Swap, Back and Apps give it room: the board's wider Swap key)
+        val nk = if (ctl.quick.swap) 57.dp else 68.dp
         BarKey("home", "Home", false, width = 68.dp, onLong = ctl.stock, onClick = ctl.home)
-        BarKey("radio", "Stock", false, width = 68.dp, onClick = ctl.stock)
-        BarKey("back", "Back", false, width = 68.dp, onClick = ctl.back)
-        BarKey("apps", "Apps", false, width = 68.dp, onClick = ctl.apps)
+        if (ctl.quick.swap) SwapKey(ctl, 90.dp, 118.dp, LocalLook.current.accent, radius = 22.dp, icon = 32.dp, size = 15.sp)
+        else if (!ctl.quick.bar) BarKey("radio", "Stock", false, width = 68.dp, onClick = ctl.stock)
+        BarKey("back", "Back", false, width = nk, onClick = ctl.back)
+        BarKey("apps", "Apps", false, width = nk, onClick = ctl.apps)
         BarKey("recents", "Recents", false, width = 68.dp, onClick = ctl.recents)
         BarSep()
         BarTemp(ctl.driver, "Driver", ctl, ClimateKey.DriverUp, ClimateKey.DriverDown)
@@ -240,6 +253,15 @@ fun OneBar(ctl: BarCtl) {
  */
 @Composable
 fun BarFrame(style: BarStyle, ctl: BarCtl, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        BarFrameIn(style, ctl, content)
+        // the quick switch's C held: the wedges over the page and the bar
+        if (ctl.quick.swap && !LocalPreview.current) WedgesLayer(ctl)
+    }
+}
+
+@Composable
+private fun BarFrameIn(style: BarStyle, ctl: BarCtl, content: @Composable () -> Unit) {
     var open by androidx.compose.runtime.remember(style) { mutableStateOf(false) }
     var knob by androidx.compose.runtime.remember { mutableStateOf<Pair<String, Int>?>(null) }
     val night = dev.hearthos.truck.ui.LocalStyle.current.layout == dev.hearthos.truck.data.Layout.Night
@@ -247,8 +269,8 @@ fun BarFrame(style: BarStyle, ctl: BarCtl, content: @Composable () -> Unit) {
     when (style) {
         BarStyle.One -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            // Night keeps the bar, dimmed
-            Box(dim) { OneBar(ctl) }
+            // Night keeps the bar, dimmed; the quick switch's A rides on it as a raised tab
+            Box(dim) { WithRaisedSwitch(ctl) { OneBar(ctl) } }
         }
         BarStyle.Curved -> Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().padding(bottom = 140.dp)) { content() }
@@ -268,7 +290,7 @@ fun BarFrame(style: BarStyle, ctl: BarCtl, content: @Composable () -> Unit) {
         BarStyle.Knobs -> Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-                Box(dim) { KnobsBar(ctl) { which, steps -> knob = steps?.let { which to it } } }
+                Box(dim) { WithRaisedSwitch(ctl, lift = 70.dp) { KnobsBar(ctl) { which, steps -> knob = steps?.let { which to it } } } }
             }
             knob?.let { (which, steps) -> KnobPopup(which, steps, if (which == "Driver") ctl.driver else ctl.passenger, which == "Driver") }
         }
@@ -282,7 +304,7 @@ fun BarFrame(style: BarStyle, ctl: BarCtl, content: @Composable () -> Unit) {
         }
         BarStyle.Slim -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            Box(dim) { SlimBar(ctl) }
+            Box(dim) { WithRaisedSwitch(ctl, lift = 70.dp) { SlimBar(ctl) } }
         }
         // the six more (docs/mockups/hearth-truck-more-layouts): the bar along the bottom, its panel over the page
         BarStyle.Keys, BarStyle.Tabs, BarStyle.Corners, BarStyle.Dock, BarStyle.Glass, BarStyle.Hvac -> Box(Modifier.fillMaxSize()) {
@@ -334,12 +356,12 @@ fun NoteBanner(n: Note, close: () -> Unit) {
 @Composable
 fun BarOnly(style: BarStyle, ctl: BarCtl) {
     when (style) {
-        BarStyle.One -> OneBar(ctl)
+        BarStyle.One -> WithRaisedSwitch(ctl) { OneBar(ctl) }
         BarStyle.Curved -> CurvedBar(ctl, false) {}
         BarStyle.Side -> Box(Modifier.fillMaxHeight()) { SideBar(ctl, true, false) {} }
-        BarStyle.Knobs -> KnobsBar(ctl) { _, _ -> }
+        BarStyle.Knobs -> WithRaisedSwitch(ctl, lift = 70.dp) { KnobsBar(ctl) { _, _ -> } }
         BarStyle.Pill -> PillBar(ctl, false) {}
-        BarStyle.Slim -> SlimBar(ctl)
+        BarStyle.Slim -> WithRaisedSwitch(ctl, lift = 70.dp) { SlimBar(ctl) }
         // over other apps a panel can't open above the bar: its key opens Hearth Truck's page for it instead
         BarStyle.Keys, BarStyle.Tabs, BarStyle.Corners, BarStyle.Dock, BarStyle.Glass, BarStyle.Hvac -> NewBar(style, ctl, null) {}
     }

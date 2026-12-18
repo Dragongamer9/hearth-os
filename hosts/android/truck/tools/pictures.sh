@@ -101,6 +101,52 @@ WAIT=8 nl theater-note TheaterSettings --ez demo true --ez theaterdemo true --es
 WAIT=8 nl theater-empty Theater --ez demo true
 WAIT=8 nl theater-quick Quick --ez demo true --ez theaterdemo true
 WAIT=8 nl theater-home-light Theater --ez demo true --ez theaterdemo true --es drive parked --es colors preset:daylight
+# The quick switch between Stereo, Maps and Music (docs/mockups/hearth-truck-quick-switch: A, B and C), each beside its
+# board. The emulator has no Shizuku, so Stereo and Maps show "opens full screen" (the boards' Without Shizuku); the
+# -shizuku pictures say Shizuku is running (looks only).
+WAIT=8 nl quick-a-drive Main --ez demo true --es layout drive --es quick a
+WAIT=8 nl quick-a-drive-shizuku Main --ez demo true --es layout drive --es quick a --ez quickshizuku true
+WAIT=8 nl quick-a-side Main --ez demo true --es layout drive --es bar side --es quick a --es card stock --ez quickshizuku true
+for bar in one curved side knobs pill slim keys tabs corners dock glass hvac; do WAIT=7 nl quick-a-bar-$bar Main --ez demo true --es layout drive --es bar $bar --es quick a --ez quickshizuku true; done
+WAIT=8 nl quick-b-drive Main --ez demo true --es layout drive --es quick b --es card stock --ez quickshizuku true
+WAIT=8 nl quick-b-expand Main --ez demo true --es layout drive --es quick b --ez quickexpand true --ez quickshizuku true
+WAIT=8 nl quick-b-side Main --ez demo true --es layout drive --es bar side --es quick b --es card music --ez quickshizuku true
+WAIT=8 nl quick-b-no-shizuku Main --ez demo true --es layout drive --es quick b
+WAIT=8 nl quick-b-rugged Main --ez demo true --es layout rugged --es quick b --ez quickshizuku true
+WAIT=8 nl quick-c-held Main --ez demo true --es layout drive --es quick c --es quickwedges stock --ez quickshizuku true
+WAIT=8 nl quick-c-side Main --ez demo true --es layout drive --es bar side --es quick c --es card music --ez quickshizuku true
+WAIT=8 nl quick-c-no-shizuku Main --ez demo true --es layout drive --es quick c --es quickwedges maps
+for bar in one curved side knobs pill slim keys tabs corners dock glass hvac; do WAIT=7 nl quick-c-bar-$bar Main --ez demo true --es layout drive --es bar $bar --es quick c --ez quickshizuku true; done
+WAIT=8 nl quick-abc Main --ez demo true --es layout drive --es quick a,b,c --ez quickshizuku true
+WAIT=8 nl quick-settings-look Style --ez demo true --ez quicklook true
+WAIT=8 nl quick-settings-bar Settings --ez demo true --es settings quick-switch
+# a real hold on Swap (the One bar's key after Home): the wedges come up under the finger
+adb shell am force-stop $pkg
+adb shell am start -W -n $pkg/dev.hearthos.truck.MainActivity --es screen Main --ez nodim true --ez demo true --es layout drive --es quick c >/dev/null
+sleep 6; adb shell input swipe 128 1829 128 1829 1400; sleep 1
+adb exec-out screencap -p > "$out/new-quick-c-held-real.png"; echo "new-quick-c-held-real: $(stat -c %s "$out/new-quick-c-held-real.png") bytes"
+# over another app (Android's Settings full screen): our bar with the switch, B's pull tabs, Swap held
+adb shell appops set $pkg SYSTEM_ALERT_WINDOW allow || true
+over() { # name [extra am args...]; HOLD="x y" holds the bar there
+  local name="$1"; shift
+  adb shell am force-stop $pkg
+  adb shell am start -W -n $pkg/dev.hearthos.truck.MainActivity --es screen Main --ez nodim true --ez demo true --es layout drive "$@" >/dev/null
+  sleep 5
+  adb shell am start -W -a android.settings.SETTINGS >/dev/null
+  sleep 4
+  if [ -n "${HOLD:-}" ]; then adb shell input swipe $HOLD $HOLD 1400; sleep 2; fi
+  adb exec-out screencap -p > "$out/new-$name.png"
+  echo "new-$name: $(stat -c %s "$out/new-$name.png") bytes"
+}
+over quick-over-app-a --es quick a --es quickfront maps
+over quick-over-app-b --es quick b --es quickfront maps
+over quick-over-app-c --es quick c --es quickfront maps
+HOLD="128 1829" over quick-over-app-c-held --es quick c --es quickfront maps
+over quick-over-app-side --es quick a,b,c --es bar side --es quickfront stock
+# what Android says about our bar's window over other apps (beside the pictures)
+{ echo "== appops"; adb shell appops get $pkg SYSTEM_ALERT_WINDOW; echo "== windows"; adb shell dumpsys window windows | grep -iE "hearth|mCurrentFocus" | head -40
+  echo "== log"; adb logcat -d -s HearthTruck:I | grep -iE "bar over|quick switch|overlay" | tail -30; } > "$out/new-quick-overlay-debug.txt" 2>&1
+adb shell am force-stop com.android.settings || true
 adb shell wm size reset
 adb logcat -d -s AndroidRuntime:E | tail -40 > "$out/crashes.txt"
 if grep -q "FATAL EXCEPTION" "$out/crashes.txt"; then

@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -80,8 +81,8 @@ import dev.hearthos.truck.ui.styleLook
 import dev.hearthos.truck.ui.withColors
 
 /** A bar controller that does nothing (the previews in Settings › Style aren't touchable). */
-fun previewCtl(climate: dev.hearthos.truck.data.Climate?, vol: dev.hearthos.truck.data.Vol?) =
-    BarCtl(climate, null, vol, false, {}, {}, {}, {}, {}, {}, {}, {})
+fun previewCtl(climate: dev.hearthos.truck.data.Climate?, vol: dev.hearthos.truck.data.Vol?, quick: dev.hearthos.truck.data.QuickOpts = dev.hearthos.truck.data.QuickOpts.OFF) =
+    BarCtl(climate, null, vol, false, {}, {}, {}, {}, {}, {}, {}, {}, quick = quick, showing = dev.hearthos.truck.data.QApp.Maps)
 
 /**
  * A small live picture of a whole screen: the real board drawn at the head unit's size (1200 × 1920 units), shrunk to
@@ -97,7 +98,8 @@ fun Mini(width: Dp, look: Look, style: StyleNow, app: TruckApp, onPick: () -> Un
     Box(Modifier.size(width, width * 1.6f).clip(RoundedCornerShape(16.dp)).clipToBounds()) {
         CompositionLocalProvider(LocalDensity provides Density(d.density * k, 1f), LocalPreview provides true, LocalLook provides look, LocalStyle provides style) {
             Box(Modifier.requiredSize(1200.dp, 1920.dp).then(if (look.fx != null) Modifier.futureBackground(look.fx) else Modifier.background(look.bg))) {
-                BarFrame(style.bar, previewCtl(r.climate, vol)) { MainBoard(app, {}, previewCtl(r.climate, vol)) }
+                val q = dev.hearthos.truck.data.QuickSwitch.opts(app.settings.value.value)
+                BarFrame(style.bar, previewCtl(r.climate, vol, q)) { MainBoard(app, {}, previewCtl(r.climate, vol, q)) }
             }
         }
         Box(Modifier.matchParentSize().then(if (onHold != null) Modifier.combinedClickable(onClick = onPick, onLongClick = onHold) else Modifier.clickable(onClick = onPick)))
@@ -106,7 +108,7 @@ fun Mini(width: Dp, look: Look, style: StyleNow, app: TruckApp, onPick: () -> Un
 
 /** A small live picture of a bar on its own. */
 @Composable
-fun MiniBar(width: Dp, bar: BarStyle, look: Look, onPick: () -> Unit) {
+fun MiniBar(width: Dp, bar: BarStyle, look: Look, quick: dev.hearthos.truck.data.QuickOpts = dev.hearthos.truck.data.QuickOpts.OFF, onPick: () -> Unit) {
     val d = LocalDensity.current
     val r by TruckData.readings.collectAsState()
     val vol by dev.hearthos.truck.data.StereoVolume.now.collectAsState()
@@ -117,7 +119,7 @@ fun MiniBar(width: Dp, bar: BarStyle, look: Look, onPick: () -> Unit) {
     Box(Modifier.size(width, width * (dh.toFloat() / dw)).clip(RoundedCornerShape(12.dp)).clipToBounds()) {
         CompositionLocalProvider(LocalDensity provides Density(d.density * k, 1f), LocalPreview provides true, LocalLook provides look) {
             Box(Modifier.requiredSize(dw.dp, dh.dp).then(if (look.fx != null) Modifier.futureBackground(look.fx) else Modifier.background(look.bg)), contentAlignment = Alignment.BottomCenter) {
-                BarOnly(bar, previewCtl(r.climate, vol))
+                BarOnly(bar, previewCtl(r.climate, vol, quick))
             }
         }
         Box(Modifier.matchParentSize().clickable(onClick = onPick))
@@ -221,7 +223,7 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
                         ) {
                             Box(Modifier.size(352.dp, 74.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2244)), contentAlignment = Alignment.BottomCenter) {
                                 if (bar == BarStyle.Side) Box(Modifier.size(352.dp, 563.dp)) { Mini(352.dp, styleLook(s.colors, Layout.Rail), StyleNow(Layout.Rail, bar, s.sideBarLeft), app, pick) }
-                                else MiniBar(352.dp, bar, styleLook(s.colors, style.layout), pick)
+                                else MiniBar(352.dp, bar, styleLook(s.colors, style.layout), dev.hearthos.truck.data.QuickSwitch.opts(s), pick)
                             }
                             Text(bar.pick + if (on) " ✓" else "", color = if (on) l.accent else l.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
                             Text(bar.tag, color = dim, fontSize = 14.sp)
@@ -237,6 +239,14 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
                 chip("Right" + if (!s.sideBarLeft) " ✓" else "", !s.sideBarLeft) { set { copy(sideBarLeft = false) } }
                 Text(sideEdgeWords(s.appsUnderBar == "above"), color = dim, fontSize = 15.sp, modifier = Modifier.weight(1f))
             }
+
+            // ---- Switch between Stereo, Maps and Music: A, B and C, each its own switch (the owner, Dec 12)
+            Spacer(Modifier.height(28.dp))
+            // Settings' "Switch between Stereo, Maps and Music" › Change opens Look right here
+            val qReq = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+            val qAt by dev.hearthos.truck.data.QuickSwitch.lookAt.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(qAt) { if (qAt) { kotlinx.coroutines.delay(400); qReq.bringIntoView(); dev.hearthos.truck.data.QuickSwitch.lookAt.value = false } }
+            Box(Modifier.bringIntoViewRequester(qReq)) { QuickSwitchSection(s) { set(it) } }
 
             // ---- Colors: eight accents and your own; the background; the text size
             Spacer(Modifier.height(28.dp))
