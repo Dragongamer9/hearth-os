@@ -1,0 +1,11 @@
+card0: DRIVER=simple-framebuffer connectors: 1
+card1: DRIVER=faux_driver connectors: 2
+card2: DRIVER=faux_driver connectors: 0
+total 0
+drwxr-xr-x  3 root root                 140 Dec 18 13:25 .
+drwxr-xr-x 16 root root                3520 Dec 18 13:25 ..
+drwxr-xr-x  2 root root                  60 Dec 18 13:24 by-path
+crw-rw----  1 root video           226,   0 Dec 18 13:24 card0
+crw-rw----  1 root video           226,   1 Dec 18 13:25 card1
+crw-rw----  1 root video           226,   2 Dec 18 13:25 card2
+crw-rw----  1 root systemd-resolve 226, 128 Dec 18 13:25 renderD128

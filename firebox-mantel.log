@@ -1,0 +1,5 @@
+00:00:00.036 [ERROR] [EGL] command: eglQueryDevicesEXT, error: EGL_BAD_ALLOC (0x3003), message: "EGL_BAD_ALLOC error: In eglQueryDevicesEXT: Failed to allocate device list.
+"
+00:00:00.036 [ERROR] [EGL] command: eglQueryDevicesEXT, error: EGL_BAD_ALLOC (0x3003), message: "EGL_BAD_ALLOC error: In eglQueryDevicesEXT: Failed to allocate device list.
+"
+00:02:12.562 [ERROR] [../src/main.c:343] firebox: stopping: it was asked to stop (SIGTERM: a sign-out, a switch to Game Mode, or `labwc --exit`)

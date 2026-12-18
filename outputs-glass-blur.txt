@@ -1,0 +1,12 @@
+Unknown-1 "(null) (null) (Unknown-1)"
+  Make: (null)
+  Model: (null)
+  Serial: (null)
+  Physical size: 211x158 mm
+  Enabled: yes
+  Modes:
+    800x600 px, 60.000000 Hz (preferred, current)
+  Position: 0,0
+  Transform: normal
+  Scale: 1.000000
+  Adaptive Sync: disabled

@@ -1,0 +1,30 @@
+[
+ {
+  "name": "labwc",
+  "rest_cpu": 0.0,
+  "mem_mb": 160,
+  "ms_per_frame": "6.21",
+  "fps": 60.0
+ },
+ {
+  "name": "firebox-blur-off",
+  "rest_cpu": 0.0,
+  "mem_mb": 167,
+  "ms_per_frame": "8.08",
+  "fps": 60.0
+ },
+ {
+  "name": "firebox-full",
+  "rest_cpu": 0.0,
+  "mem_mb": 168,
+  "ms_per_frame": "30.51",
+  "fps": 60.0
+ },
+ {
+  "name": "firebox-light",
+  "rest_cpu": 0.0,
+  "mem_mb": 168,
+  "ms_per_frame": "25.01",
+  "fps": 60.0
+ }
+]
