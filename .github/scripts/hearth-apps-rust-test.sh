@@ -128,16 +128,20 @@ bench() {
 # The workflow's "only" input (in /tmp/shots-only; the one filter, family-moonlight's and Hearth Notes' merged): only these shots.d files (comma list, no
 # .sh), without the other apps' runs, so one app's pictures cost one short run. Empty: everything, as always.
 ONLY=$(cat /tmp/shots-only 2>/dev/null | tr -d ' \n')
+# The workflow's shard (HEARTH_SHARD "K/N", in /tmp/shots-shard): shard 1 measures the apps and does the checks at the end;
+# every shard takes every Nth pictures file (in name order, so a z- file still comes last in its shard).
+shard_kn=$(cat /tmp/shots-shard 2>/dev/null | tr -d ' \n'); shard_kn=${shard_kn:-1/1}
+shard_k=${shard_kn%/*}; shard_n=${shard_kn#*/}
 # Every app's pages named as their real parts, and Edit layout's own rules (hosts/linux/test/test_app_blocks_b.py): read
 # from the sources, so it runs here once with the pictures of the blocks.
-if [ -z "$ONLY" ] || echo ",$ONLY," | grep -q ",app-blocks-b,"; then
+if [ "$shard_k" = 1 ] && { [ -z "$ONLY" ] || echo ",$ONLY," | grep -q ",app-blocks-b,"; }; then
   if ! python3 -m unittest discover -s "$ROOT/hosts/linux/test" -p test_app_blocks_b.py >/tmp/app-blocks-b.log 2>&1; then
     grep -E "^(FAIL|ERROR|AssertionError)" /tmp/app-blocks-b.log | head -8 | while read -r l; do echo "::error title=app blocks::$l"; done
   else
     echo "::notice title=app blocks::$(tail -3 /tmp/app-blocks-b.log | tr '\n' ' ')"
   fi
 fi
-if [ -z "$ONLY" ]; then
+if [ -z "$ONLY" ] && [ "$shard_k" = 1 ]; then
 look steam dark
 # Measured runs (the first of each app), then the pictures of their other pages and dialogs.
 run restore-1-points hearth-restore 20 "$BIN/hearth-system-restore"
@@ -192,20 +196,31 @@ fi
 ( sleep 3900 >/dev/null 2>&1 </dev/null; echo "::error title=pictures files::still on $(cat /tmp/shots-now 2>/dev/null) after 65 minutes; done: $(tr '\n' ' ' < /tmp/shots-times 2>/dev/null)" ) &
 dog=$!
 # Each app's own pictures (one file per app or Settings category, so they're worked on apart): .d/NAME.sh uses run().
-for f in "$ROOT"/.github/scripts/hearth-apps-rust-shots.d/*.sh; do
-  [ -f "$f" ] || continue
-  if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",$(basename "$f" .sh),"; then continue; fi
-  echo "$(basename "$f" .sh)" > /tmp/shots-now; t0=$SECONDS
+# (shot_f and shot_t0: a file's own f and run()'s t0 must not change which file this is or when it started; the times
+# were run()'s milliseconds before, "-1797467774964s")
+# A file that reads what another left in /tmp goes in that one's shard: settings-zgame-mode and settings-zlabwc use
+# settings-system's answers, zz-scale pictures Helper in helper's pretend home.
+declare -A shot_at=()
+shot_i=0
+for shot_f in "$ROOT"/.github/scripts/hearth-apps-rust-shots.d/*.sh; do shot_at[$(basename "$shot_f" .sh)]=$shot_i; shot_i=$((shot_i + 1)); done
+for shot_f in "$ROOT"/.github/scripts/hearth-apps-rust-shots.d/*.sh; do
+  [ -f "$shot_f" ] || continue
+  shot_name=$(basename "$shot_f" .sh)
+  case "$shot_name" in settings-zgame-mode|settings-zlabwc) shot_anchor=settings-system ;; zz-scale) shot_anchor=helper ;; *) shot_anchor=$shot_name ;; esac
+  [ $(( ${shot_at[$shot_anchor]:-0} % shard_n )) = $((shard_k - 1)) ] || continue
+  if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",$shot_name,"; then continue; fi
+  echo "$shot_name" > /tmp/shots-now; shot_t0=$SECONDS
   ls "$ROOT"/shots/*.png 2>/dev/null | sort > /tmp/shots-before
-  . "$f"
+  . "$shot_f"
   # an "only" run posts exactly the pictures these files took (their names needn't start with the file's name)
   [ -n "$ONLY" ] && { ls "$ROOT"/shots/*.png 2>/dev/null | sort | comm -13 /tmp/shots-before - | xargs -r -n1 basename | sed 's/\.png$//' >> "$ROOT/shots/only-list.txt"; }
-  echo "$(basename "$f" .sh) $((SECONDS - t0))s" >> /tmp/shots-times
+  echo "$shot_name $((SECONDS - shot_t0))s" >> /tmp/shots-times
 done
 # How long each pictures file took, in one note (the step has a time limit; a file that hangs shows below).
 echo "::notice title=pictures files::$(sort -k2 -t' ' -rn /tmp/shots-times 2>/dev/null | head -12 | tr '\n' ' ')"
 kill $dog 2>/dev/null
 [ -n "$ONLY" ] && { kill %1 2>/dev/null; exit 0; }
+[ "$shard_k" = 1 ] || { kill %1 2>/dev/null; exit 0; }
 look steam dark
 look hearth light
 run look-hearth-light-restore hearth-restore 0 "$BIN/hearth-system-restore"
@@ -218,6 +233,7 @@ exit 0
 INNER
 chmod 755 /tmp/inner.sh
 inner=0
+printf '%s' "${HEARTH_SHARD:-1/1}" > /tmp/shots-shard
 if [ "$REPORT_ONLY" = 0 ]; then
   : > "$ROOT/results.txt"; chmod 666 "$ROOT/results.txt"
   runuser -u ci -- /tmp/inner.sh "$ROOT"
@@ -231,7 +247,8 @@ fail=$inner
 # Nothing measured is a failure, except in an "only" run whose files take pictures without measuring (a notice then)
 ONLY_RUN=$(cat /tmp/shots-only 2>/dev/null | tr -d ' \n')
 if ! grep -q '^RESULT' "$ROOT/results.txt" 2>/dev/null; then
-  if [ -n "$ONLY_RUN" ]; then echo "::notice title=apps::nothing measured: this run took only the pictures of $ONLY_RUN"; else echo "::error title=apps::nothing was measured"; fail=1; fi
+  if [ -n "$ONLY_RUN" ]; then echo "::notice title=apps::nothing measured: this run took only the pictures of $ONLY_RUN"
+  elif [ "${HEARTH_SHARD:-1/1}" != 1/1 ] && [ "${HEARTH_SHARD%/*}" != 1 ]; then echo "::notice title=apps::shard $HEARTH_SHARD takes pictures only (shard 1 measures)"; else echo "::error title=apps::nothing was measured"; fail=1; fi
 fi
 while read -r kind name rest; do
   [ "$kind" = RESULT ] || continue
