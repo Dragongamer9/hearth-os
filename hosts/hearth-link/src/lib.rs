@@ -87,6 +87,7 @@ pub mod tv;
 pub mod bench;
 pub mod cache;
 pub mod sync;
+mod theater;
 pub mod wire;
 pub mod xfer;
 

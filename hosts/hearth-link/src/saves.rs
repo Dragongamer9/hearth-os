@@ -213,6 +213,18 @@ pub fn prepare_push(dir: &Path, pending: &Value) -> Result<PathBuf, String> {
     Ok(inc)
 }
 
+// Two changes from the same device can land during the same second.
+// Never rename over a previous backup, even if that directory is empty.
+fn replacement_path(rep: &Path, when: &str, from: &str) -> Result<PathBuf, String> {
+    let mut n = 0u64;
+    loop {
+        let suffix = if n == 0 { String::new() } else { format!(".{n:08}") };
+        let path = rep.join(format!("{when}{suffix} {from}").trim());
+        if !path.try_exists().map_err(|e| e.to_string())? { return Ok(path); }
+        n += 1;
+    }
+}
+
 /// A push arrived complete (in `place`, the incoming folder): files the device doesn't have anymore removed, the old
 /// version kept in replaced/, the new one made current.
 pub fn finalize_push(place: &Path, manifest: &Value) -> Result<String, String> {
@@ -228,7 +240,7 @@ pub fn finalize_push(place: &Path, manifest: &Value) -> Result<String, String> {
         let from = info(dir)["fromName"].as_str().unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '-').take(30).collect::<String>();
         let rep = dir.join("replaced");
         std::fs::create_dir_all(&rep).map_err(|e| e.to_string())?;
-        std::fs::rename(dir.join("current"), rep.join(format!("{} {}", stamp(), from).trim())).map_err(|e| e.to_string())?;
+        std::fs::rename(dir.join("current"), replacement_path(&rep, &stamp(), &from)?).map_err(|e| e.to_string())?;
         prune(&rep, KEEP_REPLACED);
     }
     std::fs::rename(place, dir.join("current")).map_err(|e| e.to_string())?;
@@ -385,6 +397,18 @@ mod tests {
         std::fs::write(d.path().join("AppData/Roaming/Game/save1"), b"one more").unwrap();
         assert_ne!(digest(d.path()).unwrap().0, a.0);
         assert_eq!(digest(&d.path().join("nothing")).unwrap().0, "");
+    }
+
+    #[test]
+    fn same_second_replacements_keep_both_backups() {
+        let d = tempfile::tempdir().unwrap();
+        for data in ["first", "second", "third"] {
+            let path = replacement_path(d.path(), "2026-12-16 18.54.25", "A").unwrap();
+            std::fs::create_dir(&path).unwrap();
+            std::fs::write(path.join("save"), data).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(d.path().join("2026-12-16 18.54.25 A/save")).unwrap(), "first");
+        assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 3);
     }
 
     #[test]

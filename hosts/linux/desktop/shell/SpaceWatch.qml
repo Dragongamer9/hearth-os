@@ -34,7 +34,12 @@ Scope {
     Timer { interval: 600000; repeat: true; running: true; triggeredOnStart: true; onTriggered: { if (!probe.running) probe.running = true; rpw.load(); } }
 
     // Restore points: what they hold and Hearth's own removals (read as you, every 10 minutes like the drive).
-    RestorePoints { id: rpw; autoMeasure: false; onVChanged: sw.restorePoints(v) }
+    RestorePoints { id: rpw; autoMeasure: false; live: false; onVChanged: sw.restorePoints(v) }
+    property double soonAt: 0                 // the heads-up, at most every 6 hours
+    Process {
+        id: soonTold
+        stdout: StdioCollector { onStreamFinished: if (text.trim() === "open" && sw.openRestorePoints) sw.openRestorePoints() }
+    }
     property double autoAskedAt: 0
     property double seenAt: -1                // the newest removal already told (kept in ~/.local/state/nimbus)
     readonly property string seenFile: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/nimbus/restore-points-seen"
@@ -48,6 +53,14 @@ Scope {
         if (!v || !v.available || seenAt < 0) return;
         // C: low and the rule says some can go: start it (at most every 30 minutes; the helper itself waits for games)
         if (v.autoDue && Date.now() - autoAskedAt > 30 * 60 * 1000) { autoAskedAt = Date.now(); rpw.autoStart(); }
+        // The heads-up before space runs low (Dec 17, the owner's list): C: within 5 points of the line, before any
+        // restore point goes, so there's time to delete old ones by choice
+        if (v.soon && Date.now() - soonAt > again && !soonTold.running) {
+            soonAt = Date.now();
+            soonTold.command = ["notify-send", "-a", "Hearth", "-i", "drive-harddisk", "-A", "open=Restore points", "--wait",
+                "C: is getting low on space", rpw.soonText()];
+            soonTold.running = true;
+        }
         const e = v.lastAuto;
         if (e && e.at > seenAt) {
             seenAt = e.at;
@@ -55,7 +68,8 @@ Scope {
             const n = (e.removed || []).length;
             told.command = ["notify-send", "-a", "Hearth", "-i", "drive-harddisk", "-A", "open=Restore point settings", "--wait",
                 "Removed " + n + " old restore point" + (n === 1 ? "" : "s") + " to free " + gb(e.freed),
-                (e.why === "cap" ? "They held more than the limit you set." : "C: was low on space.")
+                "The ones from " + rpw.rangeText(e.removed) + ". "
+                + (e.why === "cap" ? "They held more than the limit you set." : "C: was low on space.")
                 + " Removed restore points can't be brought back. Settings › System › Storage › Restore points changes this."];
             told.running = true;
         }

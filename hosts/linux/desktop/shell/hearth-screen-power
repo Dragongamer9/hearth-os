@@ -1,9 +1,14 @@
 #!/bin/sh
-# Every screen off or back on (Settings › Power's "Turn the screen off after", Server mode's dashboard), on both of
+# The screens off or back on (Settings › Power's "Turn the screen off after", Server mode's dashboard), on both of
 # Mantel's compositors (docs/SCREENS.md): wlopm under labwc, KWin's own DPMS (kscreen-doctor --dpms, KWin's
 # org_kde_kwin_dpms; KWin turns the screens back on at the next key, click or touch by itself) under KWin.
+# A cooler's little screen stays on when the others go off (chris-hearth, Dec 17, 2026: DP-3, his Nautilus LCD, went
+# dark with them), unless you chose "Turn off with the other screens when the PC is idle" in Hearth Cooler Screen
+# (hearth_main_screen.py idle-exempt). If that can't be told, every screen goes off as before.
 #   hearth-screen-power off | on
 #   hearth-screen-power check      exit 0 when this desktop can turn its screens off
+here=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+exempt() { [ "$1" = off ] && python3 "$here/hearth_main_screen.py" idle-exempt 2>/dev/null; }
 kwin=0
 if [ "${HEARTH_WM:-}" = kwin ]; then kwin=1
 elif [ -z "${HEARTH_WM:-}" ]; then case "${XDG_CURRENT_DESKTOP:-}" in *KDE*) command -v kscreen-doctor >/dev/null 2>&1 && kwin=1 ;; esac
@@ -12,14 +17,31 @@ if [ "$kwin" = 1 ]; then
   command -v kscreen-doctor >/dev/null 2>&1 || exit 1
   case "$1" in
     check) exit 0 ;;
-    on|off) KSCREEN_BACKEND=${KSCREEN_BACKEND:-KWayland} exec timeout 10 kscreen-doctor --dpms "$1" >/dev/null 2>&1 ;;
+    on|off)
+      set -- "$1" $(exempt "$1")
+      what=$1; shift
+      skip=""
+      if [ $# -gt 0 ] && kscreen-doctor --help 2>&1 | grep -q -- '--dpms-excluded'; then
+        for n in "$@"; do skip="$skip --dpms-excluded $n"; done
+      fi
+      # shellcheck disable=SC2086
+      KSCREEN_BACKEND=${KSCREEN_BACKEND:-KWayland} exec timeout 10 kscreen-doctor --dpms "$what" $skip >/dev/null 2>&1 ;;
   esac
 else
   command -v wlopm >/dev/null 2>&1 || exit 1
   case "$1" in
     check) exit 0 ;;
     on) exec wlopm --on '*' ;;
-    off) exec wlopm --off '*' ;;
+    off)
+      ex=" $(exempt off) "
+      [ "$ex" = "  " ] && exec wlopm --off '*'
+      args=""
+      for n in $(wlopm 2>/dev/null | awk '{print $1}'); do
+        case "$ex" in *" $n "*) ;; *) args="$args --off $n" ;; esac
+      done
+      [ -n "$args" ] || exit 0
+      # shellcheck disable=SC2086
+      exec wlopm $args ;;
   esac
 fi
 echo "usage: hearth-screen-power on | off | check" >&2

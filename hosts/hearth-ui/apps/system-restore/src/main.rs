@@ -19,6 +19,7 @@ use iced::{mouse, Color, Element, Length, Padding, Subscription, Task};
 use serde_json::Value;
 
 const SHORT: usize = 6;
+const RP_HELPER: &str = "/usr/libexec/nimbus/hearth-storage-helper";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Phase {
@@ -35,6 +36,7 @@ enum Zone {
     List,
     Older,
     Aside,
+    Files,
     Footer,
 }
 
@@ -47,6 +49,9 @@ enum Msg {
     Snapped(run::Output),
     ChangesRead(run::Output),
     Applied(run::Output),
+    /// The snapshots of your files (hearth-storage-helper restore-points list): shown under the list
+    Rp(run::Output),
+    OpenRp,
     Pick(usize),
     ToggleOlder,
     MakePoint,
@@ -78,6 +83,7 @@ struct App {
     dlg: usize,
     change_list: Vec<Value>,
     added_list: Vec<String>,
+    rp: Option<Value>,
 }
 
 fn s(v: &Value, k: &str) -> String {
@@ -110,6 +116,7 @@ impl App {
             dlg: 0,
             change_list: Vec::new(),
             added_list: Vec::new(),
+            rp: None,
         };
         // --show confirm|changes (CI's pictures): the dialog opens once the points are read.
         if app::flag("--older") {
@@ -120,7 +127,29 @@ impl App {
     }
 
     fn load(&self) -> Task<Msg> {
-        Task::perform(run::spawn(run::args(&["python3", &self.helper, "overview"])), Msg::Overview)
+        // The snapshots of your files are restore points too (Dec 17, 2026: the owner's Legion Go had ~440 GB in them):
+        // what they hold, read as you, so this app says where they are. An older helper simply says nothing here.
+        let rp = std::env::var("HEARTH_RP_LIST").map(|f| run::args(&["cat", f.as_str()])).unwrap_or_else(|_| run::args(&["python3", RP_HELPER, "restore-points", "list"]));
+        Task::batch([Task::perform(run::spawn(run::args(&["python3", &self.helper, "overview"])), Msg::Overview), Task::perform(run::spawn(rp), Msg::Rp)])
+    }
+    /// The snapshots-of-your-files line has something to show (and its Manage button can be reached)
+    fn has_rp(&self) -> bool {
+        self.rp.as_ref().map(|v| v.get("available").and_then(Value::as_bool) == Some(true) && n(v, "count") > 0).unwrap_or(false)
+    }
+    fn rp_text(&self) -> String {
+        let Some(v) = self.rp.as_ref() else { return String::new() };
+        let gb = |b: f64| if b >= 1e12 { format!("{:.1} TB", b / 1e12) } else if b > 0.0 && b < 1e9 { format!("{} MB", (b / 1e6).round().max(1.0)) } else { format!("{} GB", (b / 1e9).round()) };
+        let f = |k: &str| v.pointer(k).and_then(Value::as_f64);
+        let count = n(v, "count");
+        let held = match (s(v, "sizeState").as_str(), f("/total")) {
+            ("ready", Some(t)) => format!("holding about {}", gb(t)),
+            _ => "how much they hold is worked out in Settings".into(),
+        };
+        let free = f("/drive/free").map(|x| format!(" · C: has {} free", gb(x))).unwrap_or_default();
+        format!("Snapshots of your files (Previous versions) are kept apart from these: {count} of them, {held}{free}.")
+    }
+    fn rp_alert(&self) -> bool {
+        self.rp.as_ref().map(|v| v.get("warn").and_then(Value::as_bool) == Some(true) || v.get("soon").and_then(Value::as_bool) == Some(true)).unwrap_or(false)
     }
 
     fn points(&self) -> Vec<Value> {
@@ -313,6 +342,8 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             return Task::batch(tasks);
         }
+        Msg::Rp(o) => a.rp = o.json().filter(|d| d.get("ok").and_then(Value::as_bool) != Some(false)),
+        Msg::OpenRp => run::detached(&["hearth-settings-app", "--page", "restore-points"]),
         Msg::Reboot => run::detached(&["systemctl", "reboot"]),
         Msg::Pick(i) => a.pick(i),
         Msg::ToggleOlder => a.show_older = !a.show_older,
@@ -366,6 +397,8 @@ fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
                     a.pick(a.sel + 1)
                 } else if a.has_older() {
                     a.zone = Zone::Older
+                } else if a.has_rp() {
+                    a.zone = Zone::Files
                 } else {
                     a.zone = Zone::Footer
                 }
@@ -379,8 +412,14 @@ fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
         },
         Zone::Older => match k {
             Named::ArrowUp => a.zone = Zone::List,
-            Named::ArrowDown | Named::Tab => a.zone = Zone::Footer,
+            Named::ArrowDown | Named::Tab => a.zone = if a.has_rp() { Zone::Files } else { Zone::Footer },
             _ if enter => a.show_older = !a.show_older,
+            _ => {}
+        },
+        Zone::Files => match k {
+            Named::ArrowUp => a.zone = if a.has_older() { Zone::Older } else { Zone::List },
+            Named::ArrowDown | Named::Tab => a.zone = Zone::Footer,
+            _ if enter => return update(a, Msg::OpenRp),
             _ => {}
         },
         Zone::Aside => match k {
@@ -616,6 +655,17 @@ fn view(a: &App) -> Element<'_, Msg> {
     if a.has_older() {
         older = older.push(gap(1.0, 10.0));
         older = older.push(check(&p, a.show_older, "Show older restore points", a.zone == Zone::Older, Msg::ToggleOlder));
+    }
+    if a.has_rp() {
+        older = older.push(gap(1.0, 10.0));
+        older = older.push(
+            row![
+                t(a.rp_text(), 12.0, if a.rp_alert() { p.danger } else { p.muted }).width(Length::Fill),
+                btn(&p, "Manage in Settings", Kind::Normal, a.zone == Zone::Files, Some(Msg::OpenRp)),
+            ]
+            .spacing(10.0)
+            .align_y(iced::Center),
+        );
     }
 
     // ---- What will change

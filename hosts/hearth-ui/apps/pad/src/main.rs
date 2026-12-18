@@ -24,6 +24,7 @@ mod im;
 mod link;
 mod looks;
 mod osk;
+mod preferences;
 mod view;
 
 use hearth_ui::app;
@@ -100,6 +101,8 @@ pub enum Msg {
     RadialDismiss,
     HelpClose,
     OpenWelcome,
+    KeyboardOptions,
+    Preference(preferences::Choice),
     KeyTap(usize, usize),
     SuggTap(usize),
     AltTap(usize),
@@ -132,6 +135,8 @@ pub struct App {
     owner: String,
     help: bool,
     pub toast: String,
+    options: bool,
+    manual: bool,
     hints_until: Option<Instant>,
     /// the newest wait of each kind (an older one that ends does nothing)
     gens: [u64; 5],
@@ -253,10 +258,7 @@ impl App {
         let w = width.max(320.0);
         // Only the full-screen overlays say how tall the screen is: until one has, a 16:9 screen this wide.
         let h = if (self.scr.width - w).abs() < 1.0 { self.scr.height } else { w * 9.0 / 16.0 };
-        let share: f32 = if size == "l" { 0.5 } else { 0.44 };
-        let least: f32 = if size == "s" { 250.0 } else { 290.0 };
-        let wide = w * if size == "s" { 0.2 } else if size == "l" { 0.29 } else { 0.24 };
-        (h * share).min(least.max(wide)).round().max(160.0) as u32
+        preferences::height(&size, w, h)
     }
 
     // ------------------------------------------------------------------ hearth-pad
@@ -306,7 +308,17 @@ impl App {
             }
             "osk" => {
                 let mode = if m.get("mode").and_then(Value::as_str) == Some("password") { "password" } else { "text" };
-                tasks.push(if m.get("open").and_then(Value::as_bool).unwrap_or(false) { self.open_kb_as(mode) } else { self.close_kb() })
+                if m["open"] != true {
+                    tasks.push(self.close_kb());
+                } else {
+                    let manual_only = preferences::read(&osk::config_file()).1;
+                    if preferences::accept_open(manual_only, m["manual"] == true, self.kb) {
+                        if !self.kb || self.kb_mode != mode { tasks.push(self.open_kb_as(mode)); }
+                    } else {
+                        // Remember a suppressed password prompt for the explicit menu button.
+                        self.kb_mode = mode.to_owned();
+                    }
+                }
             }
             "oskpad" => {
                 self.pad_at = self.clock.now;
@@ -338,7 +350,13 @@ impl App {
     fn run(&mut self, action: &str) -> Task<Msg> {
         match action {
             "apps" => open_launcher(),
-            "keyboard" => return self.open_kb(),
+            "keyboard" => return if self.kb {
+                self.close_kb()
+            } else if self.kb_mode == "password" && preferences::read(&osk::config_file()).1 {
+                self.open_kb_as("password")
+            } else {
+                self.open_kb()
+            },
             // Hearth's Quick Access widget (Meta+Alt+A) where Plasma has it; the Fedora edition's Plasma doesn't
             // carry it yet, so there the Hearth menu opens Hearth Settings (its home has the quick tiles).
             // Hearth's Quick settings (Mantel's QuickSettings, the Fedora edition's org.hearthos.quicksettings: on Hearth's
@@ -583,7 +601,9 @@ impl App {
                 }
             }
         }
-        let cfg = osk::read_obj(&osk::config_file()).unwrap_or_default();
+        let cfg = hearth_ui::settings_file::read_json(&osk::config_file()).as_object().cloned().unwrap_or_default();
+        self.manual = cfg.get("autoOpen") == Some(&Value::Bool(false));
+        self.options = false;
         self.desk_theme = cfg.get("deskTheme").and_then(Value::as_str).unwrap_or("").to_string();
         let mut tasks = Vec::new();
         if let Some(o) = self.osk.as_mut() {
@@ -711,6 +731,8 @@ fn new() -> (App, Task<Msg>) {
         owner: String::new(),
         help: false,
         toast: String::new(),
+        options: false,
+        manual: preferences::read(&osk::config_file()).1,
         hints_until: None,
         gens: [0; 5],
         clock: anim::Clock::new(app::arg("--at").and_then(|v| v.parse::<f32>().ok())),
@@ -881,6 +903,20 @@ fn update_inner(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::OpenWelcome => {
             bg(vec!["hearth-tools".into(), "--app".into(), "welcome".into(), "--page".into(), "help".into()]);
             return a.hide_help();
+        }
+        Msg::KeyboardOptions => a.options = !a.options,
+        Msg::Preference(choice) => {
+            use preferences::Choice;
+            if let Err(e) = preferences::save(&osk::config_file(), choice) {
+                return a.show_toast(&format!("Couldn't save keyboard options: {e}"));
+            }
+            let size = match choice {
+                Choice::Manual(on) => { a.manual = on; return Task::none(); }
+                Choice::Small => "s",
+                Choice::Medium => "m",
+                Choice::Large => "l",
+            };
+            return a.engine(&format!("HearthOSK.setSetting('size', '{}'); __d = true;", size));
         }
         Msg::KeyTap(r, c) => return a.engine(&format!("__e.setHints(false); __e.tap({r}, {c});")),
         // OskKey.qml: a tap types when the finger (or the mouse button) lets go on the key; held 480 ms it opens the

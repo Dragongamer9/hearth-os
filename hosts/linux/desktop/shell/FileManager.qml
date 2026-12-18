@@ -3040,7 +3040,7 @@ Scope {
     }
     // Restore points (Dec 12, 2026): deleting for good or emptying the Trash while restore points hold a lot (or C: is
     // low) says that deleting won't free that space, with Free space now (Settings › Storage › Restore points).
-    RestorePoints { id: rpState; autoMeasure: false; onVChanged: if (app.overlay === "confirm" && app.dlgDel) app.rpWarn(true) }
+    RestorePoints { id: rpState; autoMeasure: false; live: false; onVChanged: if (app.overlay === "confirm" && app.dlgDel) app.rpWarn(true) }
     property bool dlgDel: false
     function rpWarn(fresh) {          // fresh: the answer just came (else it's read again, and shown when it comes)
         dlgDel = true;

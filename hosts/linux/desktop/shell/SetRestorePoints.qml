@@ -42,6 +42,11 @@ SetPage {
         sub: rp.subText() + " · about: sizes before compression"; value: rp.totalText()
     }
     Text {
+        visible: rp.soonText() !== ""
+        Layout.fillWidth: true
+        text: rp.soonText(); color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    Text {
         visible: rp.warn
         Layout.fillWidth: true
         text: rp.warnText(); color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
@@ -49,6 +54,15 @@ SetPage {
     SetRow {
         visible: rp.warn && rp.count > 1
         icon: "drive"; title: "Free space now"; sub: "Deletes every restore point but the newest (kept ones stay). You confirm first."
+        onActivated: page.asking = page.asking === "newest" ? "" : "newest"
+    }
+    // Delete all old ones, any time (not only when it warns): every point but the newest; kept ones stay; asks first
+    SetRow {
+        visible: rp.available && !rp.warn && rp.count > 1
+        interactive: rp.olderThanNewest().length > 0
+        icon: "trash"; title: "Delete all old restore points"
+        sub: rp.olderThanNewest().length === 0 ? "Nothing to delete: only the newest and kept ones are left"
+            : rp.olderThanNewest().length + " of them: every one but the newest; kept ones stay. You confirm first."
         onActivated: page.asking = page.asking === "newest" ? "" : "newest"
     }
     SetRow {
@@ -115,7 +129,9 @@ SetPage {
             id: pt
             required property var modelData
             readonly property string name: modelData.name
-            readonly property int older: rp.points.filter(o => o.name < pt.name && !o.kept).length
+            // the newest (your latest copy) or one in use: never deleted; the newest even when an older helper doesn't say
+            readonly property string guard: modelData.protected || (page.v && modelData.name === page.v.newest ? "newest" : "")
+            readonly property int older: rp.points.filter(o => o.name < pt.name && !o.kept && !o.protected).length
             Layout.fillWidth: true
             spacing: 6
             SetRow {
@@ -131,14 +147,22 @@ SetPage {
                 checked: !!pt.modelData.kept
                 onToggled: on => rp.keep(pt.name, on)
             }
+            // The newest (your latest copy) and one in use are never deleted (red flag 2): it says why instead
             SetRow {
-                visible: page.open === pt.name
+                visible: page.open === pt.name && !!pt.guard
+                inset: true; interactive: false; icon: "info"
+                title: pt.guard === "newest" ? "The newest stays" : "In use right now"
+                sub: pt.guard === "newest" ? "It's your latest copy of your files, so it can't be deleted (a newer one replaces it within the hour). Delete all old ones keeps it too."
+                    : "Something is using this restore point now, so it can't be deleted."
+            }
+            SetRow {
+                visible: page.open === pt.name && !pt.guard
                 inset: true; icon: "trash"; danger: true; title: "Delete just this one"
                 sub: rp.freedWords(pt.modelData.alone) + ". Its versions of your files go for good."
                 onActivated: page.asking = page.asking === "one:" + pt.name ? "" : "one:" + pt.name
             }
             SetRow {
-                visible: page.open === pt.name && pt.older > 0
+                visible: page.open === pt.name && pt.older > 0 && !pt.guard
                 inset: true; icon: "trash"; danger: true; title: "Delete this and the " + pt.older + " older one" + (pt.older === 1 ? "" : "s")
                 sub: "Kept ones stay. " + rp.freedWords(pt.modelData.upto) + "."
                 onActivated: page.asking = page.asking === "older:" + pt.name ? "" : "older:" + pt.name

@@ -2213,7 +2213,8 @@ def run_rig(d):
         out = R.finish(d, best[0], verts, tris, opts=ask, rigger=best[2], secs=int(time.time() - t0), tried=tried)
         prog('making its moves', 94)
         try:
-            R.animate(d)
+            with _anim_lock:
+                R.animate(d)
         except Exception as e:  # noqa: BLE001 - the rig is kept; Animate it says why
             write_json(os.path.join(d, 'moves-error.json'), {'error': str(e)[:300]})
         write_json(os.path.join(d, 'rig-done.json'), {'ok': True, 'at': int(time.time()), 'secs': int(time.time() - t0), 'rigger': out['rigger']})
@@ -2359,7 +2360,8 @@ def run_move(d, kind):
         if spawn(d, pm['runner'], ['move-fit', d, s], cat, log='move-log.txt') != 0 or not os.path.isfile(os.path.join(d, 'move-%s.json' % s)):
             raise Fail('Puppeteer couldn\'t fit it: ' + log_tail(d, 'move-log.txt'))
         move_set(d, name, state='made', pct=100, why='')
-        R.animate(d)
+        with _anim_lock:
+            R.animate(d)
     except Exception as e:  # noqa: BLE001
         move_set(d, name, state='failed', why=str(e)[:300])
     try:
@@ -2630,9 +2632,10 @@ def rig_post(handler, d, parts, v):
             mname = ' '.join(re.split(r'[,.;]', words)[0].split()[:5]) or 'A move'
             mname = mname[:1].upper() + mname[1:]
             p = os.path.join(d, 'moves-ask.json')
-            ma = read_json(p, {})
-            ma['moves'] = [x for x in ma.get('moves') or [] if x['name'] != mname] + [{'name': mname, 'kind': 'words', 'words': words, 'state': 'waiting', 'pct': 0}]
-            write_json(p, ma)
+            with _anim_lock:
+                ma = read_json(p, {})
+                ma['moves'] = [x for x in ma.get('moves') or [] if x['name'] != mname] + [{'name': mname, 'kind': 'words', 'words': words, 'state': 'waiting', 'pct': 0}]
+                write_json(p, ma)
             queue_add('%s@move-%s' % (name, R.slug(mname)))
         return {'ok': True, 'queued': True}
     if parts[2] == 'rig-edit':
@@ -2642,18 +2645,19 @@ def rig_post(handler, d, parts, v):
     if parts[2] == 'animate':
         opts = v.get('opts') or {}
         p = os.path.join(d, 'moves-ask.json')
-        ask = read_json(p, {})
-        if v.get('add'):
-            mv = dict(v['add'])
-            mv['name'] = str(mv.get('name') or '').strip()[:60]
-            if not mv['name']:
-                raise Fail('a move needs a name')
-            ask.setdefault('moves', [])
-            ask['moves'] = [x for x in ask['moves'] if x['name'] != mv['name']] + [mv]
-            write_json(p, ask)
-        if v.get('remove'):
-            ask['moves'] = [x for x in ask.get('moves') or [] if x['name'] != v['remove']]
-            write_json(p, ask)
+        with _anim_lock:
+            ask = read_json(p, {})
+            if v.get('add'):
+                mv = dict(v['add'])
+                mv['name'] = str(mv.get('name') or '').strip()[:60]
+                if not mv['name']:
+                    raise Fail('a move needs a name')
+                ask.setdefault('moves', [])
+                ask['moves'] = [x for x in ask['moves'] if x['name'] != mv['name']] + [mv]
+                write_json(p, ask)
+            if v.get('remove'):
+                ask['moves'] = [x for x in ask.get('moves') or [] if x['name'] != v['remove']]
+                write_json(p, ask)
         animate_bg(d, opts)
         return {'ok': True}
     if parts[2] == 'move':
@@ -2668,13 +2672,17 @@ def rig_post(handler, d, parts, v):
             with open(os.path.join(d, 'move-%s.mp4' % s), 'wb') as f:
                 f.write(b)
         p = os.path.join(d, 'moves-ask.json')
-        ask = read_json(p, {})
-        ask['moves'] = [x for x in ask.get('moves') or [] if x['name'] != mname] + [{'name': mname, 'kind': kind, 'words': v.get('words', ''), 'state': 'waiting', 'pct': 0}]
-        write_json(p, ask)
-        try:
-            R.animate(d)
-        except Fail:
-            pass
+        # One writer of moves-ask.json and moves.json at a time: a background Animate it pass that started before this
+        # move was added wrote moves.json without it afterwards (CI, Dec 16, 2026: "Crawl up a wall" lost in
+        # test_rig_job_then_its_moves). Under the same lock, whichever pass comes last reads the newest list.
+        with _anim_lock:
+            ask = read_json(p, {})
+            ask['moves'] = [x for x in ask.get('moves') or [] if x['name'] != mname] + [{'name': mname, 'kind': kind, 'words': v.get('words', ''), 'state': 'waiting', 'pct': 0}]
+            write_json(p, ask)
+            try:
+                R.animate(d)
+            except Fail:
+                pass
         queue_add('%s@move-%s' % (name, s))
         return {'ok': True, 'name': mname}
     if parts[2] == 'rig-stop':

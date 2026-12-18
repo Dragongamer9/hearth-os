@@ -60,8 +60,11 @@ SetPage {
     readonly property bool board3: page.answered && page.step === 0 && page.on && page.running
     readonly property bool exKnown: ex !== null && ex.offer !== undefined
     readonly property bool offerOn: exKnown && ex.offer.on === true
-    readonly property string usePeer: exKnown && ex.use.peer ? ex.use.peer : ""
-    readonly property string useName: exKnown ? (ex.use.host || ex.use.name || "that PC") : ""
+    // What exit-status says about using another PC's internet; {} until it has said (the rows below read it even while
+    // hidden: "Cannot read property 'use' of null" in the desktop test while Hearth Link hadn't answered).
+    readonly property var exUse: exKnown && ex.use ? ex.use : ({})
+    readonly property string usePeer: exUse.peer ? exUse.peer : ""
+    readonly property string useName: exKnown ? (exUse.host || exUse.name || "that PC") : ""
     readonly property var sharing: found && found.devices ? found.devices.filter(d => d.offering === true && d.id !== page.usePeer) : []
 
     SetJob { id: job; helper: "hearth-link-settings" }
@@ -436,18 +439,18 @@ SetPage {
     }
     // Using one of your PCs' internet: on, waiting for it, or back to normal by itself (the fail-safe), with why.
     SetRow {
-        visible: page.board3 && page.usePeer !== "" && page.ex.use.state === "on"
+        visible: page.board3 && page.usePeer !== "" && page.exUse.state === "on"
         icon: "globe"; boxed: true
         title: "Your internet goes through " + page.useName
         sub: "Everything this " + page.pc + " sends to the internet goes, encrypted, through " + page.useName
-             + (page.ex.use.dns === true ? ", and so do the names it looks up" : ". Names are still looked up on the network you're on")
-             + ". If it stops answering, your own internet comes back by itself within " + page.ex.use.failsafeSeconds + " seconds"
+             + (page.exUse.dns === true ? ", and so do the names it looks up" : ". Names are still looked up on the network you're on")
+             + ". If it stops answering, your own internet comes back by itself within " + page.exUse.failsafeSeconds + " seconds"
         chip: "On"; chipKind: "ok"
         value: page.exBusy ? "Stopping…" : "Stop"
         onActivated: page.exDo(["exit-use", "off"], "Your internet goes the normal way again")
     }
     SetRow {
-        visible: page.board3 && page.usePeer !== "" && page.ex.use.state === "waiting"
+        visible: page.board3 && page.usePeer !== "" && page.exUse.state === "waiting"
         icon: "globe"; boxed: true
         title: "Waiting for " + page.useName
         sub: "Your internet stays as it is until " + page.useName + " answers"
@@ -456,11 +459,11 @@ SetPage {
         onActivated: page.exDo(["exit-use", "off"], "")
     }
     SetBanner {
-        visible: page.board3 && page.usePeer !== "" && page.ex.use.state === "fallback"
+        visible: page.board3 && page.usePeer !== "" && page.exUse.state === "fallback"
         kind: "warn"; icon: "warn"
         title: "Your internet went back to normal by itself"
-        sub: (page.ex.use.reason ? page.ex.use.reason.charAt(0).toUpperCase() + page.ex.use.reason.slice(1) + ". " : "")
-             + "Hearth goes back to " + page.useName + " when it answers again." + (page.ex.use.error ? " " + page.ex.use.error : "")
+        sub: (page.exUse.reason ? page.exUse.reason.charAt(0).toUpperCase() + page.exUse.reason.slice(1) + ". " : "")
+             + "Hearth goes back to " + page.useName + " when it answers again." + (page.exUse.error ? " " + page.exUse.error : "")
         action: "Stop using it"
         onActivated: page.exDo(["exit-use", "off"], "Your internet goes the normal way again")
     }
