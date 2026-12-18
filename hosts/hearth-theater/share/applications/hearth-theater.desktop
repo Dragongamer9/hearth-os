@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Theater
+GenericName=Video Sites
+Comment=Your own wall of video sites, full screen and controller-ready
+Exec=/usr/bin/hearth-theater
+Icon=hearth-theater
+Type=Application
+Categories=AudioVideo;Video;
+Keywords=video;tv;movies;anime;shows;watch;streaming;theater;
+StartupWMClass=hearth-theater

@@ -11,6 +11,10 @@ use crate::widgets::*;
 use hearth_ui::ui::G;
 use iced::Task;
 
+/// Theater's start (red flag 13): the Hearth Store's copy through hearth-part when one is installed, else the built-in
+/// /usr/bin/hearth-theater, the program itself (the Store's parts.rs APP_PARTS writes the same line; Mantel's SetGames.qml).
+pub const THEATER_START: [&str; 4] = ["/bin/sh", "-c", "[ -n \"$HOME\" ] && [ -e \"$HOME/.local/share/hearth/parts/hearth-theater/part.json\" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run hearth-theater /usr/bin/hearth-theater \"$@\"; exec /usr/bin/hearth-theater \"$@\"", "hearth-theater"];
+
 #[derive(Default)]
 pub struct St {
     pub say: Say,
@@ -74,7 +78,7 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     v.push(r(G::Folder, "Saves", "Back up and restore your games' saves, and move them to another PC").on(app(vec!["hearth-saves"], "Saves")).view(&p));
     v.push(r(G::Pad, "Controller Lab", "Test every button, stick and trigger; measure stick drift and calibrate").on(app(vec!["hearth-controller-lab"], "Controller Lab")).view(&p));
     v.push(r(G::Users, "Discord", "Friends, chats and invites in Discord; what you're playing on Discord").chev().on(M::Go("discord")).view(&p));
-    v.push(r(G::Display, "Theater", "Videos from the web as tiles, full screen with a controller").on(app(vec!["hearth-theater"], "Theater")).view(&p));
+    v.push(r(G::Display, "Theater", "Videos from the web as tiles, full screen with a controller").on(app(THEATER_START.to_vec(), "Theater")).view(&p));
     v.push(r(G::Gear, "Benchmark", "How fast this device is, with scores and history").on(app(vec!["hearth-tools", "--app", "benchmark"], "Benchmark")).view(&p));
     page(v)
 }

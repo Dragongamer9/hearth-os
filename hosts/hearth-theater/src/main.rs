@@ -550,10 +550,28 @@ fn launch(args: &[String]) -> i32 {
         log("can't start: Hearth's Chromium (/usr/lib/hearth-electron/hearth-electron) isn't on this system, and Theater's windows need it");
         return 1;
     };
-    let me = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "hearth-theater".into());
+    let dev_app = std::env::var("HEARTH_THEATER_APP").ok().filter(|a| !a.is_empty());
+    if dev_app.is_none() && !th::electron_has_theater(&electron) {
+        log(&format!("can't start: {} doesn't carry Theater's window app (an older Hearth Chromium)", electron.display()));
+        return 1;
+    }
+    let exe = std::env::current_exe().ok();
+    let me = exe.as_ref().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "hearth-theater".into());
     let mut cmd = std::process::Command::new(&electron);
     // A development Electron (tests) is given Theater's window app folder; Hearth's own build carries it.
-    if let Ok(app) = std::env::var("HEARTH_THEATER_APP") { if !app.is_empty() { cmd.arg(app); } }
+    if let Some(app) = &dev_app { cmd.arg(app); }
+    // Theater from the Hearth Store brings its own window app (lib.rs window_app); always set or cleared here, never
+    // inherited. Hearth's Chromium falls back to its own when that one fails to load (hosts/electron/src/start.js).
+    match exe.as_deref().map(|e| th::window_app(e, &electron)) {
+        Some(th::WindowApp::Own(m)) if dev_app.is_none() => {
+            log(&format!("window app: this copy's own ({})", m.display()));
+            cmd.env("HEARTH_THEATER_MAIN", m);
+        }
+        _ => {
+            log("window app: the one Hearth's Chromium carries");
+            cmd.env_remove("HEARTH_THEATER_MAIN");
+        }
+    }
     cmd.arg("--hearth-theater");
     for f in std::env::var("HEARTH_THEATER_ELECTRON_FLAGS").unwrap_or_default().split_whitespace() { cmd.arg(f); }
     cmd.args(args).env("HEARTH_THEATER_CORE", &me);

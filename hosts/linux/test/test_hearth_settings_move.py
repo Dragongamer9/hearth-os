@@ -80,8 +80,10 @@ class Pages(unittest.TestCase):
         for store in ('epic', 'gog', 'battlenet'):
             self.assertIn('["hearth-gamestore", "--store", "%s"]' % store, g)
         self.assertIn('"open", store]', g)
-        for app in ('hearth-mods', 'hearth-saves', 'hearth-controller-lab', 'hearth-theater', 'hearth-gamestore'):
+        for app in ('hearth-mods', 'hearth-saves', 'hearth-controller-lab', 'hearth-gamestore'):
             self.assertIn('["%s"]' % app, g)
+        # Theater opens through its start (the Store's copy, else the built-in one: test_theater_store_part.py)
+        self.assertIn('page.app(page.theaterStart, "Theater")', g)
 
     def test_going_back_a_version_is_in_updates(self):
         u = (SHELL / 'SetUpdates.qml').read_text()

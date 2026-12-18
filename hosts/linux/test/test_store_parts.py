@@ -35,6 +35,24 @@ class StoreParts(unittest.TestCase):
             if prog in opts and not wrapped:
                 self.assertIn(prog, listed, f"{prog}'s user service starts the built-in program, so its Store copy never runs: add it to SERVICE_PARTS in the Store's parts.rs")
 
+    def test_raw_programs_in_the_image_have_a_store_start(self):
+        """Any Store part whose /usr/bin program the image installs as the program itself needs a start that runs the
+        Store's copy: APP_PARTS (an app) or SERVICE_PARTS (a service), else its copy never runs (Hearth Link, Dec 5)."""
+        build = (ROOT / "os-bases/peppermint/build.sh").read_text()
+        parts = (ROOT / "hosts/hearth-ui/apps/store/src/parts.rs").read_text()
+        listed = set(re.findall(r'\("([a-z0-9-]+)", "[a-z0-9.-]+", "/usr/bin/', parts))
+        self.assertIn("hearth-theater", listed)
+        q = (ROOT / ".github/workflows/quick-update.yml").read_text()
+        opts = {x.strip() for x in re.search(r"options: \[([^\]]*)\]", q, re.S).group(1).replace("\n", " ").split(",")}
+        raw = set()
+        for m in re.finditer(r"^for app in ([^;\n]+); do\n((?:(?!^done).*\n)*?)done", build, re.M):
+            if 'install -Dm755 "/ctx/nimbus-app/$app" "/usr/bin/$app"' in m.group(2):
+                raw |= set(m.group(1).split())
+        self.assertIn("hearth-theater", raw, "the test reads build.sh's loop")
+        for prog in sorted(raw & opts):
+            wrapped = re.search(r"hearth_part_start %s\b" % re.escape(prog), build)
+            self.assertTrue(wrapped or prog in listed, f"/usr/bin/{prog} is the program itself: its Store copy never runs (add it to APP_PARTS in the Store's parts.rs)")
+
     def test_shortcuts_find_the_mantel_thats_running(self):
         rc = (ROOT / "hosts/linux/desktop/labwc/rc.xml").read_text()
         self.assertNotIn("quickshell ipc -p $NIMBUS_SHARE/desktop/shell", rc)

@@ -150,6 +150,7 @@ pub fn install_channel(p: &Part, test: bool) -> Result<Option<u64>, String> {
     }
     helper_run(&["install", &p.id, &p.version, &p.url, &p.sha256, &p.os, &p.path])?;
     restart_service_part(&p.id);
+    place_app_start(&p.id);
     if p.id == "mantel" || p.id == "mantel-rust" {
         let t0 = std::time::Instant::now();
         restart_mantel();
@@ -170,6 +171,7 @@ pub fn install_quiet(p: &Part, test: bool) -> Result<(), String> {
     // copy sat unused until the Store was next opened (the Dec 5 Hearth Link 1.18.4 that never ran).
     if crate::paths::fixture().is_none() {
         place_dropin_quiet(&p.id);
+        place_app_start(&p.id);
     }
     Ok(())
 }
@@ -191,6 +193,7 @@ pub fn use_store_copies_quiet() {
             place_dropin_quiet(id);
         }
     }
+    use_app_copies();
 }
 
 /// Whether your desktop's shell is running again (polled for up to 15 s after the restart), and after how long.
@@ -263,6 +266,7 @@ pub fn retire_in(parts: &std::path::Path, ids: &[&str]) -> Vec<String> {
 pub fn remove(id: &str) -> Result<(), String> {
     helper_run(&["remove", id])?;
     restart_service_part(id);
+    remove_app_start(id);
     if id == "mantel" || id == "mantel-rust" {
         restart_mantel();
     }
@@ -589,6 +593,7 @@ pub fn write_dropin(id: &str, unit: &str, builtin: &str) -> std::io::Result<bool
 /// daily check), so a copy installed before this fix is used too. Gives the parts it restarted.
 pub fn use_store_copies() -> Vec<&'static str> {
     let mut done = Vec::new();
+    use_app_copies();
     for (id, unit, builtin) in SERVICE_PARTS {
         if have(id).is_none() {
             continue;
@@ -609,6 +614,133 @@ fn restart_service_part(id: &str) {
             systemctl(&["daemon-reload"]);
         }
         systemctl(&["try-restart", unit]);
+    }
+}
+
+// ------------------------------------------------------------------ built-in apps whose program is in /usr/bin itself
+/// Built-in apps whose Hearth OS program is the program itself, not a two-line start (Hearth Theater: the image installs
+/// /usr/bin/hearth-theater directly): (id, program, the built-in program). Without this the Store's copy would be
+/// installed and never run. After it's installed (and whenever the Store starts) the Store puts, in your home folder
+/// only, a start that runs the copy through hearth-part (the built-in one whenever the copy is missing, wasn't made for
+/// this Hearth OS or fails) as ~/.local/bin/<program>, and the app's menu entry pointing at it
+/// (~/.local/share/applications/<program>.desktop, which stands in for the image's). Mantel, Settings and Game Mode
+/// start these through hearth-part themselves. hosts/linux/test/test_store_parts.py fails one missing here.
+pub const APP_PARTS: &[(&str, &str, &str)] = &[("hearth-theater", "hearth-theater", "/usr/bin/hearth-theater")];
+const START_MARK: &str = "# Hearth Store: the start of a built-in app's Store copy";
+
+/// The start's shell line: the Store's copy through hearth-part when one is installed and the helper is there, else
+/// the built-in program, exactly as before (red flag 2).
+pub fn app_start_line(id: &str, builtin: &str) -> String {
+    format!("[ -n \"$HOME\" ] && [ -e \"$HOME/.local/share/hearth/parts/{id}/part.json\" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run {id} {builtin} \"$@\"; exec {builtin} \"$@\"")
+}
+
+pub fn app_start_text(id: &str, builtin: &str) -> String {
+    format!("#!/bin/sh\n{START_MARK} ({id}); the Store removes it with the copy.\n{}\n", app_start_line(id, builtin))
+}
+
+/// What opens it: its start through /bin/sh (also when ~/.local/bin isn't on the PATH).
+pub fn app_start_command(id: &str) -> Option<Vec<String>> {
+    let (id, prog, builtin) = APP_PARTS.iter().find(|(p, _, _)| *p == id)?;
+    Some(vec!["/bin/sh".into(), "-c".into(), app_start_line(id, builtin), (*prog).into()])
+}
+
+fn app_start_path(prog: &str) -> PathBuf {
+    bin_dir().join(prog)
+}
+
+fn app_entry_path(prog: &str) -> PathBuf {
+    crate::paths::data().join("applications").join(format!("{prog}.desktop"))
+}
+
+/// The menu entry: the image's (or the copy's) own, its Exec the start, its arguments kept, marked as the Store's.
+pub fn app_entry_text(id: &str, shipped: &str, start: &str) -> String {
+    let mut out = String::new();
+    let mut in_main = false;
+    for l in shipped.lines() {
+        let t = l.trim();
+        if t.starts_with('[') {
+            in_main = t == "[Desktop Entry]";
+            if !in_main {
+                break;
+            }
+        } else if t.starts_with("TryExec=") || t.starts_with("X-Hearth-Store") || t.starts_with("DBusActivatable=") || t.starts_with("Actions=") {
+            continue;
+        } else if let Some(x) = t.strip_prefix("Exec=") {
+            let rest: Vec<&str> = x.split_whitespace().skip(1).collect();
+            out.push_str(&format!("Exec={start}{}{}\n", if rest.is_empty() { "" } else { " " }, rest.join(" ")));
+            continue;
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    if !out.contains("[Desktop Entry]") {
+        out = format!("[Desktop Entry]\nType=Application\nName={id}\nExec={start}\n");
+    }
+    out.push_str(&format!("X-Hearth-Store-Start={id}\n"));
+    out
+}
+
+fn ours(path: &std::path::Path, mark: &str) -> bool {
+    std::fs::read_to_string(path).map(|t| t.contains(mark)).unwrap_or(false)
+}
+
+/// Puts an app part's start and menu entry in place (only when there's a copy; never over a file of someone else's).
+/// True when something changed.
+pub fn place_app_start(id: &str) -> bool {
+    let Some((id, prog, _)) = APP_PARTS.iter().find(|(p, _, _)| *p == id) else { return false };
+    if have(id).is_none() {
+        return false;
+    }
+    let shipped = std::fs::read_to_string(format!("/usr/share/applications/{prog}.desktop"))
+        .ok()
+        .or_else(|| copy_dir(id).and_then(|c| std::fs::read_to_string(c.join(format!("share/applications/{prog}.desktop"))).ok()))
+        .unwrap_or_default();
+    place_app_start_at(id, &bin_dir(), &crate::paths::data().join("applications"), &shipped)
+}
+
+/// The same, into these folders (~/.local/bin, ~/.local/share/applications), from this menu entry.
+pub fn place_app_start_at(id: &str, bin: &std::path::Path, apps: &std::path::Path, shipped: &str) -> bool {
+    let Some((id, prog, builtin)) = APP_PARTS.iter().find(|(p, _, _)| *p == id) else { return false };
+    let mut changed = false;
+    let b = bin.join(prog);
+    let text = app_start_text(id, builtin);
+    let free = |p: &std::path::Path, mark: &str| !p.exists() || ours(p, mark);
+    if free(&b, START_MARK) && std::fs::read_to_string(&b).map(|t| t != text).unwrap_or(true) && crate::files::write_atomic(&b, text.as_bytes()).is_ok() {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&b, std::fs::Permissions::from_mode(0o755));
+        changed = true;
+    }
+    let d = apps.join(format!("{prog}.desktop"));
+    let mark = format!("X-Hearth-Store-Start={id}");
+    let entry = app_entry_text(id, shipped, &b.to_string_lossy());
+    if free(&d, &mark) && std::fs::read_to_string(&d).map(|t| t != entry).unwrap_or(true) && crate::files::write_atomic(&d, entry.as_bytes()).is_ok() {
+        changed = true;
+    }
+    changed
+}
+
+/// Every app part with a Store copy has its start and menu entry (runs whenever the Store starts).
+pub fn use_app_copies() {
+    for (id, _, _) in APP_PARTS {
+        place_app_start(id);
+    }
+}
+
+/// After the copy is removed: its start and menu entry go too (only the Store's own), so the image's are used.
+fn remove_app_start(id: &str) {
+    remove_app_start_at(id, &bin_dir(), &crate::paths::data().join("applications"));
+}
+
+pub fn remove_app_start_at(id: &str, bin: &std::path::Path, apps: &std::path::Path) {
+    if let Some((id, prog, _)) = APP_PARTS.iter().find(|(p, _, _)| *p == id) {
+        let b = bin.join(prog);
+        if ours(&b, START_MARK) {
+            let _ = std::fs::remove_file(&b);
+        }
+        let d = apps.join(format!("{prog}.desktop"));
+        if ours(&d, &format!("X-Hearth-Store-Start={id}")) {
+            let _ = std::fs::remove_file(&d);
+        }
     }
 }
 
@@ -674,6 +806,53 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("hearth-link.service.d/hearth-store-copy.conf")).unwrap(), t);
         std::env::remove_var("HEARTH_SYSTEMD_USER");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Theater: the image's /usr/bin/hearth-theater is the program itself, so its Store copy needs a start of its own.
+    #[test]
+    fn theaters_start_runs_the_stores_copy_and_falls_back_to_the_built_in_one() {
+        assert!(APP_PARTS.iter().any(|(id, prog, b)| *id == "hearth-theater" && *prog == "hearth-theater" && *b == "/usr/bin/hearth-theater"));
+        let t = app_start_text("hearth-theater", "/usr/bin/hearth-theater");
+        assert!(t.starts_with("#!/bin/sh\n"));
+        assert!(t.contains("exec /usr/libexec/hearth/hearth-part run hearth-theater /usr/bin/hearth-theater \"$@\";"), "{t}");
+        assert!(t.trim_end().ends_with("exec /usr/bin/hearth-theater \"$@\""), "the built-in one when there's no copy or helper: {t}");
+        let c = app_start_command("hearth-theater").unwrap();
+        assert_eq!(&c[..2], &["/bin/sh".to_string(), "-c".to_string()]);
+        assert_eq!(c[3], "hearth-theater");
+        assert!(app_start_command("hearth-files-app").is_none());
+        let shipped = "[Desktop Entry]\nName=Theater\nExec=/usr/bin/hearth-theater %u\nTryExec=/usr/bin/hearth-theater\nIcon=hearth-theater\nStartupWMClass=hearth-theater\n\n[Desktop Action x]\nExec=/usr/bin/other\n";
+        let e = app_entry_text("hearth-theater", shipped, "/home/x/.local/bin/hearth-theater");
+        assert!(e.contains("\nExec=/home/x/.local/bin/hearth-theater %u\n"), "{e}");
+        assert!(!e.contains("TryExec") && !e.contains("/usr/bin/other"), "{e}");
+        assert!(e.contains("Icon=hearth-theater") && e.contains("StartupWMClass=hearth-theater"));
+        assert!(e.ends_with("X-Hearth-Store-Start=hearth-theater\n"));
+        let none = app_entry_text("hearth-theater", "", "/s");
+        assert!(none.starts_with("[Desktop Entry]") && none.contains("Exec=/s\n"));
+    }
+
+    /// The start and menu entry are never written over someone else's file, and go with the copy.
+    #[test]
+    fn theaters_start_is_placed_with_its_copy_and_removed_with_it() {
+        let d = tempfile::tempdir().unwrap();
+        let (bin, apps) = (d.path().join("bin"), d.path().join("applications"));
+        let shipped = "[Desktop Entry]\nName=Theater\nExec=/usr/bin/hearth-theater\nIcon=hearth-theater\n";
+        assert!(place_app_start_at("hearth-theater", &bin, &apps, shipped));
+        let b = bin.join("hearth-theater");
+        assert!(std::fs::read_to_string(&b).unwrap().contains("hearth-part run hearth-theater /usr/bin/hearth-theater"));
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&b).unwrap().permissions().mode() & 0o111, 0o111, "runnable");
+        let entry = apps.join("hearth-theater.desktop");
+        assert!(std::fs::read_to_string(&entry).unwrap().contains(&format!("Exec={}", b.display())));
+        assert!(!place_app_start_at("hearth-theater", &bin, &apps, shipped), "the same: left alone");
+        remove_app_start_at("hearth-theater", &bin, &apps);
+        assert!(!b.exists() && !entry.exists(), "gone with the copy");
+        // someone's own ~/.local/bin/hearth-theater is never replaced or removed
+        std::fs::write(&b, "#!/bin/sh\necho mine\n").unwrap();
+        place_app_start_at("hearth-theater", &bin, &apps, shipped);
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), "#!/bin/sh\necho mine\n");
+        remove_app_start_at("hearth-theater", &bin, &apps);
+        assert!(b.exists());
+        assert!(!place_app_start_at("hearth-files-app", &bin, &apps, shipped), "only the parts listed");
     }
 
     /// A part.json whose program isn't there is not an installed app (the owner, Dec 10, 2026: "IF AN APP ISNT
