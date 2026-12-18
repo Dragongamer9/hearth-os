@@ -64,6 +64,7 @@ on the branch ci/truck-shots-<branch>.
 - [x] Hold: three big wedges come up (Stock stereo, Maps, Music) around a hub that says let go — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/QuickParts.kt: "Text(\"let go\", color = l.soft, fontSize = 20.sp)"
 - [x] Slide onto one and let go, or tap one — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/QuickParts.kt: "lastHover?.let { a -> QuickSwitch.wedges.value = false; ctl.pick(a) }"
 - [x] One bar: Swap right after Home — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "if (ctl.quick.swap) SwapKey(ctl, 90.dp, 118.dp"
+- [x] Slim: Swap stays on the slim strip while driving (and among the keys when it opens up) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "if (ctl.quick.swap) SwapKey(ctl, 140.dp, 76.dp, orange"
 - [x] Side bar: Swap is the top key of the rail; the wedges open from the middle of the screen — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "if (ctl.quick.swap) SwapKey(ctl, 118.dp, 96.dp, l.accent"
 - [x] Over full-screen Maps, Swap brings the Chevy screen up full screen and the next tap brings Maps back — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/OverlayBar.kt: "swap = { QuickGo.overApps(app, qSwapTo) }"
 - [x] Over a full-screen app, holding Swap brings up the wedges over the whole screen — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/OverlayBar.kt: "fun showWedges(app: TruckApp)"

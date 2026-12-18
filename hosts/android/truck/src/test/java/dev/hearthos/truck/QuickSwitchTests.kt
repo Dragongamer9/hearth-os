@@ -87,10 +87,18 @@ class QuickSwitchTests {
         assertEquals(QuickOpts(true, true, true), QuickOpts.parse("a,b,c"))
     }
 
+    @Test fun slimBarKeepsSwapWhileDriving() {
+        // CI's picture (Dec 17): the Slim bar folds to a strip while moving and Swap was only on the unfolded bar
+        val slim = body(src("ui/bar/Bars.kt"), "SlimBar")
+        val strip = slim.substring(slim.indexOf("if (!big) Row("), slim.indexOf("} else Column("))
+        assertTrue(strip.contains("if (ctl.quick.swap) SwapKey(ctl,"))
+    }
+
     @Test fun otherAppsAndOurBarHasItsOwnSwitchForEach() {
         // the owner: a switch for each in Settings › Look and in Other apps and our bar; both write the same saved setting
         val set = src("ui/pages/Settings.kt")
         assertTrue(set.contains("QUICK_CHOICES.forEach { c ->") && set.contains("Toggle(quickOn(s, c.letter)) { v -> set(quickChange(c.letter, v)) }"))
+        assertTrue("Settings can open right at them", "quick-switch" in dev.hearthos.truck.ui.pages.SettingsSpot.KEYS)
         assertTrue("each row can be found and linked to", set.contains("spot = \"quick-switch-${'$'}{c.letter.lowercase()}\""))
         val base = TruckSettings()
         for (l in listOf("A", "B", "C")) {

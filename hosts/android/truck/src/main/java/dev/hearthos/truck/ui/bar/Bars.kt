@@ -486,6 +486,8 @@ fun SlimBar(ctl: BarCtl) {
     }) {
         if (!big) Row(Modifier.fillMaxSize().padding(horizontal = 26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
             Box(Modifier.size(80.dp, 10.dp).clip(RoundedCornerShape(5.dp)).background(orange))
+            // C's Swap key stays on the slim strip while driving too (every bar has it; tap flips back, hold for the wedges)
+            if (ctl.quick.swap) SwapKey(ctl, 140.dp, 76.dp, orange, radius = 12.dp, icon = 26.dp, size = 13.sp)
             Text(ctl.driver, color = cream, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text("A/C", color = if (ctl.lit(ClimateKey.Ac)) orange else cream.copy(alpha = 0.5f), fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text("DEFROST", color = if (ctl.lit(ClimateKey.FrontDefrost)) orange else cream.copy(alpha = 0.5f), fontSize = 30.sp, fontWeight = FontWeight.Bold)
