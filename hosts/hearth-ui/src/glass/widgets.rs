@@ -456,10 +456,12 @@ impl<M> Widget<M, Theme, Renderer> for Tabs<'_, M> {
             };
             let l = look();
             let (c, k) = body(&self.p, &l);
-            let mid = b.height * 0.5;
             let lift = f.lift.clamp(0.0, 1.0);
+            let mid = b.height * 0.5;
             let blob = centered(Point::new(x, mid), f.size);
-            let mut g = base(&self.p, vec![Shape { rect: blob, corner: Corner::Capsule, tint: Color::TRANSPARENT }], Material::BLOB, self.q);
+            // a light milky body while lifted, so the blob reads on dark looks too (rust-glass's veil)
+            let milk = if self.p.dark { Pal::a(Color::from_rgb(0.30, 0.30, 0.30), 0.30 * lift) } else { Pal::a(Color::WHITE, 0.35 * lift) };
+            let mut g = base(&self.p, vec![Shape { rect: blob, corner: Corner::Capsule, tint: milk }], Material::BLOB, self.q);
             g.opacity = lift;
             g.light_bend = f.bend;
             g.paint_backdrop = true;
@@ -617,7 +619,11 @@ impl<M> Widget<M, Theme, Renderer> for Slider<'_, M> {
         g.light_bend = f.bend;
         g.paint_backdrop = true;
         g.ambient = None;
-        g.bg = (Color::TRANSPARENT, Color::TRANSPARENT);
+        // what the lens bends where there's no track: the glass row it usually sits on (only the track and fill are
+        // painted beside it)
+        let (rc, rk) = body(&p, &look());
+        let row_c = Pal::mix(p.bg, rc, rk);
+        g.bg = (row_c, row_c);
         g.backs = vec![
             Back { rect: Rectangle::new(Point::new(0.0, mid - 3.0), Size::new(b.width, 6.0)), corner: Corner::Capsule, color: track, lower: false },
             Back { rect: Rectangle::new(Point::new(0.0, mid - 3.0), Size::new(x.max(6.0), 6.0)), corner: Corner::Capsule, color: p.accent, lower: false },

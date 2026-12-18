@@ -116,8 +116,17 @@ fn back_d(i: i32, q: vec2f) -> f32 {
 // What lies under the glass at q, blurred by about r pixels: the window's background and its light, the widget's own
 // shapes on the lower glass (glass over glass). Straight (not premultiplied) rgba.
 fn scene(q: vec2f, r: f32) -> vec4f {
+    return scene_k(q, r, true);
+}
+
+// `keep_bg` false: the shapes only (alpha 0 where there are none), for painting a widget's own parts beside its glass
+// without covering what the app drew around it.
+fn scene_k(q: vec2f, r: f32, keep_bg: bool) -> vec4f {
     let t = clamp(q.y / max(u.frame.y, 1.0), 0.0, 1.0);
     var c = mix(u.bg0, u.bg1, t);
+    if (!keep_bg) {
+        c.a = 0.0;
+    }
     if (u.amb.w > 0.0) {
         let dq = (q - u.amb.xy) / max(u.amb.z, 1.0);
         c = vec4f(mix(c.rgb, u.ambc.rgb, u.amb.w * exp(-dot(dq, dq))), c.a);
@@ -222,10 +231,12 @@ fn lens(depth: f32, side: f32, w: f32) -> f32 {
 }
 
 fn to_target(c: vec4f) -> vec4f {
-    // c is premultiplied sRGB; an sRGB target wants it linear.
+    // c is premultiplied sRGB; an sRGB target wants it linear (the exact sRGB curve: a plain 2.2 power darkens the
+    // dark looks' colours, as CI's first pictures showed).
     if (u.frame.w > 0.5 && c.a > 0.0) {
-        let s = c.rgb / c.a;
-        return vec4f(pow(max(s, vec3f(0.0)), vec3f(2.2)) * c.a, c.a);
+        let s = clamp(c.rgb / c.a, vec3f(0.0), vec3f(1.0));
+        let lin = select(pow((s + 0.055) / 1.055, vec3f(2.4)), s / 12.92, s <= vec3f(0.04045));
+        return vec4f(lin * c.a, c.a);
     }
     return c;
 }
@@ -241,10 +252,11 @@ fn fs(in: VOut) -> @location(0) vec4f {
     let cov = edge_aa(d);
     let op = u.o1.w;
 
-    // The widget's own backdrop where it shows (a slider's track beside the thumb).
+    // The widget's own backdrop where it shows (a slider's track beside the thumb): 1 with the background, 2 its
+    // shapes only.
     var base = vec4f(0.0);
     if (u.cnt.w > 0.5 && cov < 1.0) {
-        let s = scene(p, 0.0);
+        let s = scene_k(p, 0.0, u.cnt.w < 1.5);
         base = vec4f(s.rgb * s.a, s.a);
     }
 

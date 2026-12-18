@@ -298,6 +298,8 @@ pub struct Glass {
     pub backs: Vec<Back>,
     /// Paint the backdrop shapes outside the glass too (the widget draws its own track, preview or bar).
     pub paint_backdrop: bool,
+    /// With paint_backdrop: paint the window background too (a picture), not only the shapes (a slider on a row).
+    pub paint_background: bool,
     /// The lower glass: tint strength, rim, blur (points).
     pub lower: (f32, f32, f32),
     /// The window's background (top, bottom) and a soft light in it: center (points), radius, strength, colour.
@@ -326,6 +328,7 @@ impl Glass {
             fuse: 0.0,
             backs: Vec::new(),
             paint_backdrop: false,
+            paint_background: false,
             lower: (0.0, 0.0, 0.0),
             bg,
             ambient: None,
@@ -386,7 +389,11 @@ impl Glass {
         row([m.sideways, m.corner_dispersion, if self.dark { 1.0 } else { 0.0 }, m.tint_follow]);
         let n = self.shapes.len().clamp(1, MAX_SHAPES);
         let nb = self.backs.len().min(MAX_BACKS);
-        row([n as f32, nb as f32, self.fuse * s, if self.paint_backdrop { 1.0 } else { 0.0 }]);
+        row([n as f32, nb as f32, self.fuse * s, match (self.paint_backdrop, self.paint_background) {
+            (false, _) => 0.0,
+            (true, true) => 1.0,
+            (true, false) => 2.0,
+        }]);
         row([self.lower.0, self.lower.1, self.lower.2 * s, 0.0]);
         for i in 0..MAX_SHAPES {
             match self.shapes.get(i) {
