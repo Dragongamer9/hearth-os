@@ -17,7 +17,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// Which face shows: a warning's Temperatures first, then While you play while a game runs, else the faces taking
-/// turns (Now playing only while music plays, Ithil only when she's said something), `stay` seconds each.
+/// turns (Now playing only while music plays, Ithil's room always or only when she's said something), `stay` seconds
+/// each; Ithil's new words take over while her bubble shows.
 /// Returns the face and the next one's (and in how many seconds it comes).
 pub fn pick(c: &Conf, d: &Data, hot: bool, secs: u64) -> (String, Option<(String, u64)>) {
     if hot {
@@ -26,13 +27,18 @@ pub fn pick(c: &Conf, d: &Data, hot: bool, secs: u64) -> (String, Option<(String
     if c.game && c.face_on("game") && d.game.is_some() {
         return ("game".into(), None);
     }
+    // Ithil has news: she turns and tells you, for as long as her bubble shows
+    if c.face_on("ithil") && crate::room::says_now(c, d) {
+        return ("ithil".into(), None);
+    }
     let list: Vec<&String> = c
         .order
         .iter()
         .filter(|f| c.face_on(f))
         .filter(|f| match f.as_str() {
             "music" => d.song.is_some(),
-            "ithil" => d.ithil.is_some(),
+            // Show her room: she's always there, else only when she has something to say
+            "ithil" => c.ithil_room || d.ithil.is_some(),
             _ => true,
         })
         .collect();
@@ -541,7 +547,15 @@ mod tests {
         assert_eq!(pick(&c, &d, false, 10).0, "clock");
         assert_eq!(pick(&c, &d, false, 12), ("clock".to_string(), Some(("picture".to_string(), 8))), "board 2: next: Clock in 8 s");
         assert_eq!(pick(&c, &d, false, 20).0, "picture");
-        assert_eq!(pick(&c, &d, false, 30).0, "temps", "Now playing and Ithil wait for music and words");
+        assert_eq!(pick(&c, &d, false, 30).0, "ithil", "her room is always there (Show her room)");
+        let mut quiet = c.clone();
+        quiet.ithil_room = false;
+        assert_eq!(pick(&quiet, &d, false, 30).0, "temps", "Now playing and Ithil wait for music and words");
+        d.now = 1000;
+        d.ithil = Some("Tea's on.".into());
+        d.ithil_at = 995_000;
+        assert_eq!(pick(&quiet, &d, false, 0).0, "ithil", "her news takes over while the bubble shows");
+        d.ithil = None;
         d.song = Some(Song { title: "Embers".into(), playing: true, ..Song::default() });
         assert_eq!(pick(&c, &d, false, 30).0, "music");
         d.game = Some(Game { name: "Iron Horizon".into(), since: 0 });

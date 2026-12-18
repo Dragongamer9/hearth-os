@@ -62,6 +62,17 @@ for f in temps clock game picture music ithil; do
   fx=/tmp/cooler-fix.json; [ "$f" = game ] && fx=/tmp/cooler-game.json
   env $CE HEARTH_COOLER_FIXTURE=$fx "$CB" --face-png "$f" --out "$ROOT/shots/cooler-1-face-$f.png" || echo "::error title=cooler face $f::it didn't draw"
 done
+# Ithil's room (the Ithil room boards, docs/mockups/cooler-screen-ithil): both looks in both styles, her words in the
+# bubble (board 1), evening (board 3's anime) and Faces › Ithil's preview at her desk with a job from Hearth AI (board 4)
+sed 's/"now": [0-9]*/"now": 1796583600/' /tmp/cooler-fix.json > /tmp/cooler-evening.json
+sed 's/"ithil": "[^"]*",/"ithilState": "awake", "ithilDoing": "Fix the Store list",/' /tmp/cooler-fix.json > /tmp/cooler-desk.json
+for lk in orange black; do for st in real anime; do
+  mkdir -p "/tmp/cooler-ith-$lk-$st/nimbus"
+  printf '{"on": true, "ithilLook": "%s", "ithilStyle": "%s"}\n' "$lk" "$st" > "/tmp/cooler-ith-$lk-$st/nimbus/cooler-screen.json"
+  env $CE XDG_CONFIG_HOME="/tmp/cooler-ith-$lk-$st" HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB" --face-png ithil --out "$ROOT/shots/cooler-8-ithil-$lk-$st-says.png" || echo "::error title=cooler ithil $lk $st::it didn't draw"
+  env $CE XDG_CONFIG_HOME="/tmp/cooler-ith-$lk-$st" HEARTH_COOLER_FIXTURE=/tmp/cooler-evening.json "$CB" --face-png ithil --out "$ROOT/shots/cooler-8-ithil-$lk-$st-evening.png" || echo "::error title=cooler ithil $lk $st evening::it didn't draw"
+done; done
+env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-desk.json "$CB" --face-png ithil --out "$ROOT/shots/cooler-8-ithil-desk.png" || echo "::error title=cooler ithil desk::it didn't draw"
 sed 's/"cpu": 42.2/"cpu": 90.0/; s/"coolant": 30.0/"coolant": 40.0/; s/"fans": 1150/"fans": 1850/' /tmp/cooler-fix.json > /tmp/cooler-hot.json
 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-hot.json "$CB" --face-png temps --hot --out "$ROOT/shots/cooler-1-face-hot.png" || echo "::error title=cooler hot face::it didn't draw"
 for f in "$ROOT"/shots/cooler-1-face-*.png; do
@@ -74,6 +85,8 @@ cooler_pages() {
   SHOT_WAIT=3 run "cooler-2-faces$sfx" hearth-cooler-screen 2 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB"
   run "cooler-3-temps$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB" --page temps
   run "cooler-3-picture$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB" --page picture
+  run "cooler-8-ithil-page$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-desk.json "$CB" --page ithil
+  run "cooler-6-about$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB" --page about
   run "cooler-4-playing$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-game.json "$CB" --page playing
   run "cooler-5-warnings$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB" --page warnings
   run "cooler-6-screen$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json HEARTH_COOLER_SCREENS=/tmp/cooler-no-lcd.json HEARTH_COOLER_STATUS=/tmp/cooler-status-err.json "$CB" --page screen

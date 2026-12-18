@@ -95,9 +95,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   Ithil), game stats while you play, warnings when something gets hot (the pump stopping always), brightness, dim at
   night, off when locked; its own section in both Settings apps (Hearth › Cooler screen). Shown in Desktop Mode by
   the user service `hearth-cooler-screen-app --show` (a layer-shell surface on the cooler's screen only, which is
-  kept apart from the desktop's screens). Still to do: Steam's Game Mode (gamescope drives one screen; the service
-  writes each picture to $XDG_RUNTIME_DIR/hearth/cooler-frame for a Hearth gamescope part to show), and Hearth AI
-  writing what Ithil says for it ($XDG_RUNTIME_DIR/hearth/ithil-says.json). Ships as a new Store app, plus Settings
+  kept apart from the desktop's screens). Ithil's face is her room (the owner, Dec 11 and 17; checklist
+  docs/mockups/checklists/cooler-screen-ithil.md): her cabin in her two looks (orange, black) and two styles (realistic,
+  anime) from the boards' renders, what she does through her day (tea, desk, easel, reading, sleeping), and her words
+  in a bubble: what Hearth AI leaves in $XDG_RUNTIME_DIR/hearth/ithil-says.json, else the last thing she said in her
+  own chat (~/HearthAI, read only); Faces › Ithil with both switches and Hearth AI's live state. Still to do: Steam's
+  Game Mode (gamescope drives one screen and turns the cooler's off; the service writes each picture to
+  $XDG_RUNTIME_DIR/hearth/cooler-frame for a Hearth gamescope part to show, which needs the owner's choice), her room
+  drawn live in 3D with her walking between things (now the renders, cut from one to the next). Ships as a new Store app, plus Settings
   and Mantel Store updates (needs testing on a device).
 - [ ] Hearth Helper: ask an AI why something isn't working, and let it fix it (the owner, Dec 7: "the Helper is the
   way to go, since it can controll my entire PC"; approved boards `docs/mockups/hearth-helper`, checklist

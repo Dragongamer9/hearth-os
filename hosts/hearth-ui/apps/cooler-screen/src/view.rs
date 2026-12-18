@@ -27,6 +27,10 @@ pub enum Right {
     Button(String),
     /// key, the value shown, low, high, unit
     Slider(&'static str, f32, f32, f32, &'static str),
+    /// side-by-side choices (Orange | Black), each with its own click, and which one is on
+    Seg(Vec<(String, Msg)>, usize),
+    /// a live state's dot: green when on
+    Dot(bool),
 }
 
 #[derive(Clone)]
@@ -160,6 +164,39 @@ pub fn rows(a: &App) -> Vec<R> {
             }
             v.push(r(Some(G::Play), "Taking turns", "", Right::Switch(c.face_on("picture")), Some(Msg::FaceOn("picture".into()))));
         }
+        (Page::Faces, Some("ithil")) => {
+            // the Ithil room boards' Faces › Ithil (board 4)
+            let seg = |key: &'static str, opts: &[(&str, &str)], now: &str| -> (Right, Option<Msg>, Option<Msg>, Option<Msg>) {
+                let i = opts.iter().position(|o| o.0 == now).unwrap_or(0);
+                let msg = |j: usize| Msg::Set(key, json!(opts[j].0));
+                let pills = opts.iter().enumerate().map(|(j, o)| (o.1.to_string(), msg(j))).collect();
+                (Right::Seg(pills, i), Some(msg((i + 1) % opts.len())), i.checked_sub(1).map(msg), (i + 1 < opts.len()).then(|| msg(i + 1)))
+            };
+            let (rt, act, l, rm) = seg("ithilLook", &[("orange", "Orange"), ("black", "Black")], &c.ithil_look);
+            v.push(r(None, "Her look", "Long orange hair and red eyes, or long black hair", rt, act).lr(l, rm).big());
+            let (rt, act, l, rm) = seg("ithilStyle", &[("real", "Realistic"), ("anime", "Anime")], &c.ithil_style);
+            v.push(r(None, "Style", "Drawn like real life, or like an anime show", rt, act).lr(l, rm).big());
+            v.push(r(None, "Show her room", "She's always there, not just when she has news", Right::Switch(c.ithil_room), Some(Msg::Set("ithilRoom", json!(!c.ithil_room)))));
+            let doing_sub = match conf::DOINGS.iter().find(|d| d.0 == c.ithil_doing && d.0 != "auto") {
+                Some(d) => format!("Always: {}", d.1.to_lowercase()),
+                None => "Desk, easel, reading, tea, sleeping at night".into(),
+            };
+            let doings: Vec<(String, Value)> = conf::DOINGS.iter().map(|d| (d.1.to_string(), json!(d.0))).collect();
+            v.push(r(None, "What she does there", doing_sub, Right::Chev, Some(Msg::Choose(Chooser { title: "What she does there".into(), key: "ithilDoing", opts: doings, now: json!(c.ithil_doing) }))));
+            let secs = |s: u64| if s == 0 { "Never".to_string() } else if s < 60 { format!("For {s} seconds") } else { "For 1 minute".into() };
+            let bubble_sub = if c.ithil_bubble == 0 { "Never: her words stay in Hearth AI".to_string() } else { format!("In a bubble over her room for {}", secs(c.ithil_bubble).trim_start_matches("For ")) };
+            let bubbles: Vec<(String, Value)> = conf::BUBBLES.iter().map(|s| (secs(*s), json!(s))).collect();
+            v.push(r(None, "Show what she says", bubble_sub, Right::Chev, Some(Msg::Choose(Chooser { title: "Show what she says".into(), key: "ithilBubble", opts: bubbles, now: json!(c.ithil_bubble) }))));
+            // checked live (red flag 18): her app running, asleep, and what it says she's doing
+            let (ai, up) = match (a.data.ithil_state.as_deref(), &a.data.ithil_doing) {
+                (None, _) => ("Not on this PC: she goes by the time of day".to_string(), false),
+                (Some("off"), _) => ("Not running: she goes by the time of day".to_string(), false),
+                (Some("asleep"), _) => ("Running: she's asleep".to_string(), true),
+                (_, Some(job)) => (format!("Running: she's doing \"{job}\""), true),
+                _ => ("Running".to_string(), true),
+            };
+            v.push(r(None, "Hearth AI", ai, Right::Dot(up), None));
+        }
         (Page::Faces, Some(f)) => {
             let what = match f {
                 "clock" => ("The weather outside", if a.data.weather.is_some() { "From your Weather widget's last look" } else { "Add the Weather widget to your desktop to see it here" }),
@@ -195,7 +232,6 @@ pub fn rows(a: &App) -> Vec<R> {
                 row.error = true;
                 v.push(row);
             }
-            v.push(r(Some(G::Power), "Show faces on the cooler's screen", if c.on { "On, and from every sign-in" } else { "Off: the cooler's screen stays dark" }, Right::Switch(c.on), (!a.busy).then_some(Msg::Power(!c.on))).big());
             let b = a.slide.filter(|s| s.0 == "brightness").map(|s| s.1).unwrap_or(c.brightness as f32);
             let step = |d: i32| Msg::Set("brightness", json!((c.brightness as i32 + d).clamp(10, 100)));
             v.push(r(Some(G::Sun), "Brightness", "", Right::Slider("brightness", b, 10.0, 100.0, "%"), None).lr(Some(step(-10)), Some(step(10))).big());
@@ -210,6 +246,8 @@ pub fn rows(a: &App) -> Vec<R> {
             v.push(r(Some(G::Gear), "Settings › Hearth › Cooler screen", "The same choices, findable by searching \"cooler\"", Right::Chev, Some(Msg::OpenSettings)).group("In Settings"));
         }
         (Page::About, _) => {
+            // on or off (board 6's Screen page has no switch of its own; Faces offers it while it's off)
+            v.push(r(Some(G::Power), "Show faces on the cooler's screen", if c.on { "On, and from every sign-in" } else { "Off: the cooler's screen stays dark" }, Right::Switch(c.on), (!a.busy).then_some(Msg::Power(!c.on))).big());
             let cooler = hearth_cooler_screen::screen::cooler(&a.outs);
             v.push(r(Some(G::Display), "The cooler's screen", cooler.as_ref().map(|o| format!("{} on {}{}", o.model, o.name, if o.enabled { "" } else { " (off)" })).unwrap_or_else(|| "Not found: is its cable in the graphics card?".into()), Right::Button("Look again".into()), Some(Msg::LookAgain)));
             v.push(r(Some(G::Pulse), "What it reads", "The CPU's and graphics card's sensors, the cooler's when the PC reports them, Steam and MangoHud for games, the song from your player. Nothing leaves this PC.", Right::None, None));
@@ -235,6 +273,7 @@ fn caption(a: &App) -> String {
     let name = |id: &str| conf::FACES.iter().find(|f| f.0 == id).map(|f| f.1.to_string()).unwrap_or_default();
     match (a.page, a.detail.as_deref()) {
         (Page::Faces, Some("temps")) => "How it looks with these choices".into(),
+        (Page::Faces, Some("ithil")) => String::new(),
         (Page::Faces, Some(f)) => format!("{} on the cooler's screen", name(f)),
         (Page::Playing, _) => match &a.data.game {
             Some(g) => format!("{} is running: this face takes over", g.name),
@@ -268,6 +307,17 @@ fn right<'a>(a: &App, row: &R) -> E<'a> {
         Right::SwitchChev(on) => row![k::switch(&p, *on, row.flip.clone()), ui::glyph(G::Chevron, p.muted, 16.0, 2.0)].spacing(12.0).align_y(iced::Center).into(),
         Right::Select(s) => k::click(container(row![t(s.clone(), 13.0, p.text), Space::new().width(Length::Fill), ui::glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center)).padding(k::pad(7.0, 12.0, 7.0, 12.0)).width(Length::Fixed(190.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))), row.act.clone()),
         Right::Check(_) => Space::new().width(Length::Fixed(1.0)).into(),
+        Right::Seg(opts, on) => {
+            let mut pills = Row::new().spacing(0.0);
+            for (j, (w, m)) in opts.iter().enumerate() {
+                let sel = j == *on;
+                let pill = container(t(w.clone(), 13.5, if sel { Color::from_rgb8(0x1c, 0x10, 0x06) } else { p.text })).padding(k::pad(5.0, 0.0, 5.0, 0.0)).width(Length::Fixed(96.0)).center_x(Length::Fixed(96.0));
+                let pill = if sel { pill.style(ui::boxed(p.accent, 7.0, None)) } else { pill };
+                pills = pills.push(k::click(pill, Some(m.clone())));
+            }
+            container(pills).padding(4.0).style(ui::boxed(Pal::mix(p.panel, Color::BLACK, 0.3), 9.0, None)).into()
+        }
+        Right::Dot(up) => container(Space::new().width(Length::Fixed(10.0)).height(Length::Fixed(10.0))).style(ui::boxed(if *up { Color::from_rgb8(0x5c, 0xd0, 0x8a) } else { p.muted }, 5.0, None)).into(),
         Right::Words(w) => row![t(w.clone(), 13.0, p.muted), if row.act.is_some() { ui::glyph(G::Chevron, p.muted, 16.0, 2.0) } else { Space::new().width(Length::Fixed(1.0)).into() }].spacing(10.0).align_y(iced::Center).into(),
         Right::Chev => ui::glyph(G::Chevron, p.muted, 16.0, 2.0),
         Right::Button(b) => ui::btn(&p, b.clone(), if row.error { ui::Kind::Primary } else { ui::Kind::Normal }, false, row.act.clone()),
@@ -313,7 +363,7 @@ fn row_el<'a>(a: &'a App, i: usize, row: &R) -> E<'a> {
     };
     let mut m = mouse_area(card).on_enter(enter);
     if let Some(act) = row.act.clone() {
-        if !matches!(row.right, Right::Slider(..)) {
+        if !matches!(row.right, Right::Slider(..) | Right::Seg(..)) {
             m = m.on_press(act);
         }
     }
@@ -332,6 +382,7 @@ fn list<'a>(a: &'a App) -> E<'a> {
     let note = match (a.page, a.detail.as_deref()) {
         (Page::Faces, None) => "Drag to change the order (or hold A on a controller). Open one to change what it shows.",
         (Page::Playing, _) => "Frames a second come from the game's own counter (MangoHud); a game without one shows the rest.",
+        (Page::Faces, Some("ithil")) => "Her cabin is drawn from its 3D scene at the cooler's 640 x 480, and pauses while a game runs full screen (the Warnings and While you play faces take over then). Without Hearth AI she goes by the time of day.",
         _ => "",
     };
     if !note.is_empty() {
@@ -379,6 +430,17 @@ pub fn view(a: &App) -> E<'_> {
         _ => row![tm(PAGES.iter().find(|x| x.0 == a.page).map(|x| x.1).unwrap_or(""), 26.0, p.text)],
     };
     let body: E<'_> = match preview_face(a) {
+        Some(_) if a.detail.as_deref() == Some("ithil") => {
+            // board 4: her room now, and under it both looks in both styles
+            let mini = |i: usize| -> E<'_> {
+                match a.looks.get(i) {
+                    Some(h) => container(image(h.clone()).width(Length::Fixed(176.0)).height(Length::Fixed(132.0))).clip(true).style(ui::boxed(Color::BLACK, 6.0, None)).into(),
+                    None => Space::new().width(Length::Fixed(176.0)).height(Length::Fixed(132.0)).into(),
+                }
+            };
+            let looks = column![tb("Both looks, both styles", 15.0, p.text), row![mini(0), mini(1)].spacing(14.0), row![mini(2), mini(3)].spacing(14.0)].spacing(10.0);
+            row![column![lcd(a, 0.6, caption(a)), looks].spacing(12.0).width(Length::Shrink), container(list(a)).width(Length::Fill)].spacing(22.0).into()
+        }
         Some(_) => row![container(lcd(a, 0.62, caption(a))).width(Length::Shrink), container(list(a)).width(Length::Fill)].spacing(22.0).into(),
         None => list(a),
     };

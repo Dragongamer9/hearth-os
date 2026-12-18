@@ -4,7 +4,7 @@
 //! gets hot (board 5) and the screen's own settings (board 6). Off until you turn it on; opening it writes nothing.
 //! Every row works with a controller alone (Up/Down, A, Left/Right, B, LB/RB, X), the mouse, keys and touch.
 //!
-//!   --page faces|temps|picture|playing|warnings|screen|about   that page
+//!   --page faces|temps|picture|ithil|playing|warnings|screen|about   that page
 //!   --show                                                      the user service: the faces on the cooler's screen
 
 mod pad;
@@ -95,6 +95,8 @@ pub struct App {
     pub status: Value,
     pub preview: Option<iced::widget::image::Handle>,
     pub minis: Vec<(String, iced::widget::image::Handle)>,
+    /// Faces › Ithil's "Both looks, both styles": her room in each look and style (made once)
+    pub looks: Vec<iced::widget::image::Handle>,
     minis_at: u64,
     pub outs: Vec<screen::Out>,
     pub chooser: Option<Chooser>,
@@ -125,6 +127,7 @@ impl App {
         let (page, detail) = match app::arg("--page").as_deref() {
             Some("temps") => (Page::Faces, Some("temps".to_string())),
             Some("picture") => (Page::Faces, Some("picture".to_string())),
+            Some("ithil") => (Page::Faces, Some("ithil".to_string())),
             Some("playing") => (Page::Playing, None),
             Some("warnings") => (Page::Warnings, None),
             Some("screen") => (Page::Screen, None),
@@ -144,6 +147,7 @@ impl App {
             status: Value::Null,
             preview: None,
             minis: Vec::new(),
+            looks: ["real-orange-say", "real-black-say", "anime-orange-evening", "anime-black-evening"].iter().filter_map(|n| hearth_cooler_screen::room::art(n)).map(|px| iced::widget::image::Handle::from_rgba(hearth_cooler_screen::W, hearth_cooler_screen::H, px.to_vec())).collect(),
             minis_at: 0,
             outs: Vec::new(),
             chooser: None,
@@ -596,7 +600,7 @@ fn main() -> iced::Result {
         }
         std::process::exit(0);
     }
-    if app::handle_cli("hearth-cooler-screen-app", "Hearth Cooler Screen: temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen.\n  --page faces|temps|picture|playing|warnings|screen|about\n  --show   the faces on the cooler's screen (the user service hearth-cooler-screen.service)\n  --on / --off   turn it on or off (Settings › Hearth › Cooler screen)") {
+    if app::handle_cli("hearth-cooler-screen-app", "Hearth Cooler Screen: temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen.\n  --page faces|temps|picture|ithil|playing|warnings|screen|about\n  --show   the faces on the cooler's screen (the user service hearth-cooler-screen.service)\n  --on / --off   turn it on or off (Settings › Hearth › Cooler screen)") {
         return Ok(());
     }
     iced::application(App::new, update, shown)

@@ -16,7 +16,7 @@ Release: next
 - [x] While you play: the game's name · playing, frames a second big, GPU / GPU load / CPU / VRAM bars, Played … · on the TV — hosts/hearth-ui/apps/cooler-screen/src/face.rs: "frames a second"
 - [x] Your picture or GIF, filling the screen, with its name · plays on its own — hosts/hearth-ui/apps/cooler-screen/src/face.rs: "plays on its own"
 - [x] Now playing: the art, Now playing, the song, the artist in the accent, its bar and times — hosts/hearth-ui/apps/cooler-screen/src/face.rs: "Now playing"
-- [x] Ithil: her orb with eyes, what she says, Ithil · listening — hosts/hearth-ui/apps/cooler-screen/src/face.rs: "Ithil · listening"
+- [x] Ithil: her orb with eyes, what she says, Ithil · listening (since the owner's Dec 11 "her Room": the fallback when her room can't be drawn; her room: checklists/cooler-screen-ithil.md) — hosts/hearth-ui/apps/cooler-screen/src/face.rs: "Ithil · listening"
 - [x] They take turns, or one stays on (the service draws them on the cooler's screen) — hosts/hearth-ui/apps/cooler-screen/src/show.rs: "create_layer_surface"
 
 ## Board 2: Faces
@@ -57,6 +57,7 @@ Release: next
 - [x] Turn the picture ▾ (to match how the pump is mounted) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "To match how the pump is mounted"
 - [x] Dim at night, 10 PM to 7 AM, down to 20%, a switch and › — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "\"Dim at night\""
 - [x] Turn off when the PC sleeps or locks — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Turn off when the PC sleeps or locks"
+- [x] Only the board's rows on Screen (its on/off switch is on About, and on Faces while it's off) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "board 6's Screen page has no switch of its own"
 - [x] Never use it as a desktop screen: Always — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Never use it as a desktop screen"
 - [x] In Settings: Settings › Hearth › Cooler screen, findable by searching "cooler" — hosts/hearth-ui/apps/settings/src/pages_list.rs: "id: \"cooler-screen\", cat: \"cooler\""
 - [x] The ⚠ beside "The cooler's screen isn't connected"; the rows' icons: ☀ Brightness, ↻ Turn the picture, 🌙 Dim at night, 💤 Turn off when the PC sleeps, 🖥 Never a desktop screen, ⚙ In Settings — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "r(Some(G::Warn), e, \"Its DisplayPort"
