@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 254,
+  "serial": 255,
   "apps": [
     {
       "id": "command-center",
@@ -1672,14 +1672,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-cleanup-app",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-cleanup-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cleanup-app-1.18.1/hearth-cleanup-app-1.18.1.tar.gz",
-        "sha256": "d25ce5b5dd8d590eb3e3024b48fcb6e5007cce843c1be0941d0c3aef49dad9b2",
-        "size": 7517213,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cleanup-app-1.18.2/hearth-cleanup-app-1.18.2.tar.gz",
+        "sha256": "18239d8d747a1fad5ca981a144af4c1161ad75d804d1ce4661fafdb699f06dce",
+        "size": 7763148,
         "notes": [
-          "New: Hearth Cleanup, see what fills your drives and free space safely; your things go to the Trash first; a controller view"
+          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
         ]
       },
       "group": "apps",
