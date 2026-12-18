@@ -24,7 +24,7 @@ on:
                   hearth-g15-app, hearth-family-app, hearth-server-app, hearth-resmon-app, hearth-system-restore,
                   hearth-reliability-history, hearth-file-chooser, hearth-pad-host, hearth-store-app, hearth-ideas-app, hearth-retro-app, hearth-retro-to-steam-app, hearth-studio-app, hearth-beat-maker-app, hearth-game-fixer, hearth-helper, hearth-proton-manager, hearth-overlay, hearth-bottles, hearth-3d, hearth-lights-app, hearth-remap-app, hearth-mouse-app, hearth-shield-app, hearth-listen-app, hearth-imagine-app, hearth-passwords-app, hearth-cloud-app, hearth-home-app, hearth-forge-app, hearth-cleanup-app, hearth-memory-app, hearth-cooler-screen-app, hearth-pc-remote-play, hearth-trivet, hearth-theater, hearth-link,
                   hearth-layout, hearth-game-mode, hearth-home-server-helper, hearth-storage-helper, hearth-ai-share-helper,
-                  hearth-controller-lab, hearth-saves, hearth-mods, hearth-gamestore, hearth-gamma, hearth-steam, hearth-session,
+                  hearth-controller-lab, hearth-saves, hearth-mods, hearth-gamestore, hearth-gamma, hearth-steam, hearth-session, hearth-boot-checks,
                   decky-hearth-sync, decky-hearth-link, decky-hearth-music]
       version:
         description: "Its version (the owner's number, like 1.17.1)"
@@ -212,6 +212,26 @@ jobs:
               echo "::error title=Session::Firebox didn't build: this session isn't sent"; exit 1
             fi
             echo "INNER=nimbus-session" >> "$GITHUB_ENV"
+          elif [ "$APP" = hearth-boot-checks ]; then
+            # Boot checks (hosts/boot-checks; the owner chose the Store route, Dec 12): the fixed hearth-etc-guard put in
+            # front of the image's own one, in /etc, with the admin password once (Store › Boot checks). Nothing here
+            # runs at boot but a POSIX sh wrapper that hands over to the image's own check on any problem (red flag 2).
+            # Checked here as the device checks it: the wrapper's fallbacks, the dry runs, install and undo.
+            gen=os-bases/peppermint/system_files/usr/lib/systemd/system-generators/hearth-etc-guard
+            sudo apt-get install -y -qq dash >/dev/null 2>&1 || true
+            for f in hosts/boot-checks/hearth-boot-checks-guard "$gen"; do head -n 1 "$f" | grep -qx '#!/bin/sh'; sh -n "$f"; dash -n "$f"; done
+            grep -q '^# hearth-etc-guard-version: [0-9][0-9]*$' "$gen"
+            python3 -m py_compile hosts/boot-checks/hearth-boot-checks-setup.py
+            python3 -m unittest discover -s hosts/linux/test -p test_boot_checks.py -v
+            mkdir -p /tmp/part
+            install -m644 hosts/boot-checks/hearth-boot-checks-setup.py /tmp/part/hearth-boot-checks-setup.py
+            install -m644 hosts/boot-checks/hearth-boot-checks-guard /tmp/part/hearth-boot-checks-guard
+            install -m644 "$gen" /tmp/part/hearth-etc-guard
+            sh .github/scripts/hearth-boot-checks-deb.sh "$VER" /tmp/part/hearth-boot-checks.deb
+            dpkg-deb -I /tmp/part/hearth-boot-checks.deb | grep -q 'Package: hearth-boot-checks'
+            # The Store's own dry run, from the part as it's sent, must pass on a made-up image with the old check.
+            python3 -I /tmp/part/hearth-boot-checks-setup.py check --root "$(python3 hosts/linux/test/test_boot_checks.py --make-root)" --payload /tmp/part
+            echo "INNER=hearth-boot-checks-setup.py" >> "$GITHUB_ENV"
           elif [ "$APP" = hearth-gamma ]; then
             # Desktop Mode's colour filter (hosts/hearth-gamma): /usr/bin/hearth-gamma starts the Store's copy.
             base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/peppermint/Containerfile | head -1)
@@ -307,11 +327,11 @@ jobs:
               "hearth-layout": "Desktop layouts", "hearth-game-mode": "Game Mode host", "hearth-home-server-helper": "Home server helper",
               "hearth-storage-helper": "Hearth Storage helper", "hearth-ai-share-helper": "AI sharing helper",
               "hearth-controller-lab": "Controller Lab", "hearth-saves": "Saves", "hearth-mods": "Mods", "hearth-gamestore": "Hearth Games",
-              "hearth-gamma": "Colour filter", "hearth-steam": "Lightweight Steam engine", "hearth-session": "Session (Game Mode and Desktop Mode)",
+              "hearth-gamma": "Colour filter", "hearth-steam": "Lightweight Steam engine", "hearth-session": "Session (Game Mode and Desktop Mode)", "hearth-boot-checks": "Boot checks",
               "decky-hearth-sync": "Hearth Sync (Decky)", "decky-hearth-link": "Hearth Link (Decky)", "decky-hearth-music": "Hearth Music (Decky)"}
           system_parts = ("hearth-home-server-helper", "hearth-storage-helper", "hearth-ai-share-helper", "decky-hearth-sync", "decky-hearth-link", "decky-hearth-music")
           groups = {"mantel": "desktop", "mantel-rust": "desktop", "hearth-layout": "desktop", "hearth-game-mode": "gamemode", "hearth-link": "services",
-                    "hearth-gamma": "desktop", "hearth-steam": "gamemode", "hearth-session": "gamemode", "decky-hearth-sync": "gamemode", "decky-hearth-link": "gamemode", "decky-hearth-music": "gamemode"}
+                    "hearth-gamma": "desktop", "hearth-steam": "gamemode", "hearth-session": "gamemode", "hearth-boot-checks": "services", "decky-hearth-sync": "gamemode", "decky-hearth-link": "gamemode", "decky-hearth-music": "gamemode"}
           part = {"id": app, "version": os.environ["VER"], "os": os.environ["OS"], "path": os.environ["INNER"],
                   "url": os.environ["URL"], "sha256": os.environ["SHA"], "size": int(os.environ["SIZE"]),
                   "notes": [l.strip() for l in os.environ.get("NOTES", "").split("|") if l.strip()]}
@@ -373,13 +393,13 @@ jobs:
           if test:
               d.setdefault("tests", [])
           for e in d["tests"] if test else d["apps"]:
-              if (e.get("part") or {}).get("id") == app or e.get("partId") == app or (app not in ("mantel", "mantel-rust", "hearth-link") + system_parts and e.get("open") == app):
+              if (e.get("part") or {}).get("id") == app or e.get("partId") == app or (app not in ("mantel", "mantel-rust", "hearth-link", "hearth-boot-checks") + system_parts and e.get("open") == app):
                   e["part"] = part
                   break
           else:
               e = {"id": ("test-" if test else "part-") + app, "name": names.get(app, app) + (" (test)" if test else ""), "kind": "builtin", "part": part,
                    "group": groups.get(app, "services" if app in system_parts else "apps")}
-              if app not in ("mantel", "mantel-rust", "hearth-link", "hearth-layout", "hearth-game-mode", "hearth-gamma", "hearth-steam") + system_parts:
+              if app not in ("mantel", "mantel-rust", "hearth-link", "hearth-layout", "hearth-game-mode", "hearth-gamma", "hearth-steam", "hearth-boot-checks") + system_parts:
                   e["open"] = app
               (d["tests"] if test else d["apps"]).append(e)
           # A built-in app's first Store update: its page no longer says its own updates are on the way.

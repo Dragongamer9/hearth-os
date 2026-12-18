@@ -117,6 +117,11 @@ SetPage {
         onActivated: SettingsNav.openPage("restore-points")
     }
     Text {
+        visible: rp.soonText() !== ""
+        Layout.fillWidth: true
+        text: rp.soonText(); color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    Text {
         visible: rp.warn
         Layout.fillWidth: true
         text: rp.warnText(); color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap

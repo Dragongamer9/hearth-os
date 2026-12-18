@@ -11,6 +11,7 @@
 //! searches (on an app or update: what's new), X updates all, Ctrl+Page Up / Down and LB / RB change pages, ☰ opens
 //! an app's ⋯ menu.
 
+mod boot_checks;
 mod look;
 mod one;
 mod pad;
@@ -195,6 +196,11 @@ pub enum Msg {
     SigninCancel,
     SigninConfirm,
     SigninDone(Result<bool, String>),
+    /// Store › Boot checks (boot_checks.rs): turn the fixed boot check on, or put the built-in one back.
+    BootAsk(bool),
+    BootCancel,
+    BootConfirm,
+    BootDone(Result<bool, String>),
     /// Get a test version (Mantel in Rust): it isn't an update to anything built in.
     PartGet(String),
     PartRemove(String),
@@ -270,6 +276,8 @@ pub struct App {
     pub dlg: Option<Uninst>,
     pub signin_confirm: Option<bool>,
     pub signin_busy: bool,
+    pub boot_confirm: Option<bool>,
+    pub boot_busy: bool,
     pub shown_new: BTreeSet<String>,
     pub hidden_new: BTreeSet<String>,
     pub job: Option<Job>,
@@ -411,6 +419,8 @@ impl App {
             dlg: None,
             signin_confirm: None,
             signin_busy: false,
+            boot_confirm: None,
+            boot_busy: false,
             shown_new: BTreeSet::new(),
             hidden_new: BTreeSet::new(),
             job: None,
@@ -762,6 +772,7 @@ impl App {
     pub fn go(&mut self, pg: Page) -> Task<Msg> {
         if pg != self.page {
             self.signin_confirm = None;
+            self.boot_confirm = None;
         }
         self.menu = false;
         // Library's "done" rows are for the visit they happened in.
@@ -820,6 +831,10 @@ impl App {
     fn back(&mut self) -> Task<Msg> {
         if self.signin_confirm.take().is_some() {
             self.focus = "signin-action".into();
+            return Task::none();
+        }
+        if self.boot_confirm.take().is_some() {
+            self.focus = boot_checks::focus_after().into();
             return Task::none();
         }
         if self.menu {
@@ -950,6 +965,9 @@ pub fn done_line(e: &Entry, secs: Option<u64>) -> String {
         // Red flag 14: an update that needs signing out says so, before (its page, "Updating…") and after; nothing
         // signs you out by itself.
         "Installed · check Session updates at sign-in on its Store page".into()
+    } else if pid == boot_checks::PART {
+        // Red flag 14: used from the next restart, after it's turned on (or updated) on its page; nothing restarts.
+        "Downloaded · turn it on (or update it) on its Store page; used from your next restart".into()
     } else if pid == "mantel" || pid == "mantel-rust" {
         match secs {
             Some(s) => format!("Installed · your desktop came back in {s} s with the new one"),
@@ -986,6 +1004,33 @@ fn detached(cmd: &str) {
 const SIGNIN_SELECTION: &str = "/etc/sddm.conf.d/zzzzz-hearth-signin.conf";
 const SIGNIN_PACKAGE: &str = "hearth-signin-bootstrap";
 const SIGNIN_NATIVE: &str = "/usr/libexec/nimbus/hearth-signin-setup.py";
+
+const SIGNIN_STATUS: &str = "/var/lib/hearth/signin/status.json";
+
+/// What the sign-in installer last said (hearth-signin-setup.py's status.json): its state and words. The package's
+/// scripts never fail (a half-configured package makes hearth-unlock start without your packages), so a refusal during
+/// the package install is only told here.
+pub fn signin_status_from(text: &str) -> Option<(String, String)> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    let state = v.get("state")?.as_str()?.to_string();
+    let message = v.get("message").and_then(|m| m.as_str()).unwrap_or("").trim().to_string();
+    if message.is_empty() {
+        return None;
+    }
+    Some((state, message))
+}
+
+pub fn signin_status() -> Option<(String, String)> {
+    signin_status_from(&std::fs::read_to_string(SIGNIN_STATUS).ok()?)
+}
+
+/// The installer's own reason when it refused, else the plain fallback line.
+fn signin_reason(fallback: &str) -> String {
+    match signin_status() {
+        Some((state, message)) if state == "refused" => message,
+        _ => fallback.to_string(),
+    }
+}
 
 pub fn signin_enabled() -> bool {
     std::fs::read_to_string(SIGNIN_SELECTION).is_ok_and(|s| s == "[Autologin]\nSession=hearth-signin.desktop\n")
@@ -1073,7 +1118,7 @@ fn signin_change(enable: bool) -> Result<bool, String> {
         run_signin_command(cmd)?;
     }
     if (enable && !signin_enabled()) || (!enable && signin_installed()) {
-        return Err("The sign-in selection couldn't be verified. Check it here before signing out.".into());
+        return Err(signin_reason("The sign-in selection couldn't be verified. Check it here before signing out."));
     }
     Ok(enable)
 }
@@ -1197,6 +1242,36 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Err(why) => a.say(why, true),
             }
         }
+        Msg::BootAsk(enable) => {
+            let can = if enable { boot_checks::copy().is_some() && !boot_checks::built_in() && !boot_checks::foreign() } else { boot_checks::on() };
+            if !a.boot_busy && !signin_locked() && can {
+                a.boot_confirm = Some(enable);
+                a.focus = "boot-cancel".into();
+            }
+        }
+        Msg::BootCancel => {
+            a.boot_confirm = None;
+            a.focus = boot_checks::focus_after().into();
+        }
+        Msg::BootConfirm => {
+            let Some(enable) = a.boot_confirm.take() else { return Task::none() };
+            if a.boot_busy {
+                return Task::none();
+            }
+            a.boot_busy = true;
+            return Task::perform(net::off(move || boot_checks::change(enable)), |r| {
+                Msg::BootDone(r.unwrap_or_else(|| Err("The boot check change stopped. Check this page before restarting.".into())))
+            });
+        }
+        Msg::BootDone(result) => {
+            a.boot_busy = false;
+            a.focus = if signin_locked() { "boot-unlock" } else { boot_checks::focus_after() }.into();
+            match result {
+                Ok(true) => a.say("The fixed boot check is set up. It's used from your next restart; nothing restarts by itself.", false),
+                Ok(false) => a.say("The built-in boot check is used from your next restart; nothing restarts by itself.", false),
+                Err(why) => a.say(why, true),
+            }
+        }
         Msg::PartUpdate(id) => {
             let Some(e) = a.entry(&id).cloned() else { return Task::none() };
             let Some(pt) = a.part_offer(&e) else { return Task::none() };
@@ -1205,11 +1280,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             if pt.id == "hearth-session" {
                 a.say(format!("Updating {} to {}… It's used from your next sign-in; nothing signs you out.", e.name, pt.version), false);
+            } else if pt.id == boot_checks::PART {
+                a.say(format!("Downloading {} {}… It changes nothing until you turn it on below, and then from your next restart.", e.name, pt.version), false);
             } else {
                 a.say(format!("Updating {} to {}…", e.name, pt.version), false);
             }
             let done = if pt.id == "hearth-session" {
                 format!("{} {} was downloaded. On this PC, check Session updates at sign-in before signing out.", e.name, pt.version)
+            } else if pt.id == boot_checks::PART {
+                format!("{} {} was downloaded. Turn it on (or update it) below; it's used from your next restart.", e.name, pt.version)
             } else if pt.id == "mantel" {
                 format!("{} is on {}: your desktop restarts with it in a moment.", e.name, pt.version)
             } else if pt.id == "hearth-store-app" {
@@ -2268,6 +2347,16 @@ mod store_app_tests {
         let cmd = signin_command(false, true, true, None).unwrap();
         let args: Vec<_> = cmd.get_args().map(|arg| arg.to_str().unwrap()).collect();
         assert_eq!(args, ["/usr/libexec/nimbus/hearth-admin", "deb-remove", "hearth-signin-bootstrap"]);
+    }
+
+    #[test]
+    fn signin_shows_the_installers_reason() {
+        let refused = r#"{"state": "refused", "message": "Sign-in wasn't set up: A later SDDM drop-in takes priority: zzzzzz.conf Your sign-in setup wasn't changed.", "when": "2026-12-17T22:00:00-06:00"}"#;
+        let (state, message) = signin_status_from(refused).unwrap();
+        assert_eq!(state, "refused");
+        assert!(message.contains("A later SDDM drop-in takes priority"));
+        assert!(signin_status_from("not json").is_none(), "a broken file is no reason to show");
+        assert!(signin_status_from(r#"{"state": "refused", "message": ""}"#).is_none());
     }
 
     #[test]
