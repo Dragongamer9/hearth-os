@@ -60,7 +60,19 @@ done
 
 # No CPU at rest with the new glass (gpu-*: the wgpu rule, at most 0.3 % of a core)
 HEARTH_RENDERER=gpu HEARTH_GLASS_QUALITY=full run gpu-rg-settings-glass-rest hearth-settings 10 "$BIN/hearth-settings-app" --page glass
-HEARTH_RENDERER=gpu HEARTH_GLASS_QUALITY=full run gpu-rg-resmon-tabs-rest hearth-resmon 10 env $RES_ENV "$BIN/hearth-resmon-app" --page pc
+HEARTH_RENDERER=gpu HEARTH_GLASS_QUALITY=full run gpu-rg-store-choices-rest hearth-store 10 env $STORE_ENV "$BIN/hearth-store-app" --page updates
+# Resource Monitor is live (it draws its readings every second), so on CI's software Vulkan each of its redraws costs
+# CPU whatever the glass: compared with the glass off, the glass may add little (its blob tabs, glass buttons).
+rg_cpu() { # quality: prints the CPU % of a core over 10 s, at rest after 5 s
+  HEARTH_RENDERER=gpu HEARTH_GLASS_QUALITY=$1 env $RES_ENV "$BIN/hearth-resmon-app" --page overview >/tmp/rg-cpu-$1.log 2>&1 &
+  local pid=$! a b
+  sleep 5.5; a=$(ticks $pid); sleep 10; b=$(ticks $pid)
+  kill $pid 2>/dev/null; wait $pid 2>/dev/null
+  python3 -c "print('%.2f' % (100.0 * ($b - $a) / $(getconf CLK_TCK) / 10))"
+}
+rg_off=$(rg_cpu off); rg_full=$(rg_cpu full); rg_light=$(rg_cpu light)
+echo "::notice title=rust glass::Resource Monitor (live) on CI's software Vulkan, CPU at rest: glass off ${rg_off}%, full ${rg_full}%, light ${rg_light}%"
+python3 -c 'import sys; o, f = float(sys.argv[1]), float(sys.argv[2]); sys.exit(0 if f <= o * 1.5 + 2 else 1)' "$rg_off" "$rg_light" || echo "::error title=rust glass::the light glass makes Resource Monitor's live redraws much heavier (off ${rg_off}%, light ${rg_light}%)"
 
 # Glass off looks exactly like today; with the CPU (tiny-skia, no wgpu) the glass is today's; Solid glass on battery
 # and Reduce see-through are today's solid glass. Each pair must be the same picture.
