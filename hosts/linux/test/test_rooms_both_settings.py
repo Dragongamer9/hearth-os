@@ -30,7 +30,8 @@ class RustRoomsPage(unittest.TestCase):
     def test_same_keys_as_mantels_page(self):
         # the room's keys SetRooms.qml writes (activities.json), written the same way here
         qml = (SHELL / 'SetRooms.qml').read_text()
-        for key in ('pins', 'through', 'rules', 'ask', 'look', 'quick', 'screen', 'sink', 'night', 'power', 'line', 'color'):
+        # (rules and Ask first are one list for every room since Rooms, fully customizable: activities.json "rules")
+        for key in ('pins', 'through', 'look', 'quick', 'screen', 'sink', 'night', 'power', 'line', 'color'):
             self.assertRegex(qml, r'set\(\{ ' + key + r':|' + key + r': ', key)
             self.assertIn('"' + key + '"', self.rs, key)
 
@@ -101,16 +102,18 @@ class RoomTextSize(unittest.TestCase):
 
     def test_kept_in_the_room_and_taken_back_out(self):
         now = '{ fontFamily: "Inter", look: "glass" }'
-        self.assertEqual(self.node('setRoomText({}, 1.5, ' + now + ')'), {'text': {'fontFamily': 'Inter', 'textScale': 1.5}})
+        self.assertEqual(self.node('setRoomText({}, 1.5, ' + now + ')'), {'text': {'textScale': 1.5}})
         self.assertEqual(self.node('setRoomText({ text: { fontFamily: "Inter", textScale: 1.5 }, bar: { barEdge: "left" } }, 0, ' + now + ')'),
                          {'text': {'fontFamily': 'Inter'}, 'bar': {'barEdge': 'left'}})
         self.assertEqual(self.node('setRoomText({}, 0, ' + now + ')'), {}, 'nothing written for a room without its own')
 
     def test_both_apps_and_hearth_ui(self):
         js = (SHELL / 'activities.js').read_text()
-        self.assertIn('{ id: "text", name: "Font and text", keys: ["fontFamily", "textScale"] }', js)
-        rs = COUCH.read_text()
-        self.assertIn('("text", "Font and text", &["fontFamily", "textScale"])', rs)
+        # (board 1 of rooms-fully-custom: Font and Text size are two rows, so two groups)
+        self.assertIn('{ id: "text", name: "Text size", keys: ["textScale"] }', js)
+        self.assertIn('{ id: "font", name: "Font", keys: ["fontFamily"] }', js)
+        rs = COUCH.read_text() + (COUCH.parent / 'couch_custom.rs').read_text()
+        self.assertIn('("text", "Text size", &["textScale"])', rs)
         self.assertIn('pub fn set_room_text(', rs)
         qml = (SHELL / 'SetRooms.qml').read_text()
         self.assertIn('title: "Text size"', qml)

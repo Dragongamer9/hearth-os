@@ -100,8 +100,14 @@ Singleton {
     property string roomScreen: ""
     property bool roomNight: false
     property string roomReach: "all"
+    // the room you're in's own notification sounds and what waited (Rooms, fully customizable; set by Widgets.qml)
+    property string roomNotify: "on"        // "on" | "soft" | "off"
+    property bool roomGamesQuiet: false
+    property string roomWaited: "leave"     // "leave": what waited is shown when you leave | "centre": only in the centre
+    property string roomWaitedLeft: "leave" // the room you just left's (NotifyHub reads it when the quiet ends)
     property var roomThrough: []           // the room's people and apps that come through with Family only (desk-05)
     property var roomAutoWalk: null
+    property string roomsView: ""          // and on this view: overview | room | editor | rules | details (Rooms, fully customizable)
     property string roomsAt: ""            // Settings › Hearth › Rooms opens on this room ("Change this room" in Where are you?)
     property string activityName: ""
     property string activityIcon: ""

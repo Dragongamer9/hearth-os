@@ -1,0 +1,345 @@
+#!/usr/bin/python3
+"""hearth-room-pc: a room's own PC settings while you're in it (Rooms, fully customizable, Dec 18, 2026; board 1 of
+docs/mockups/rooms-fully-custom; docs/ROOMS.md). Mantel runs it when you walk into a room (Activities.qml) and again,
+with nothing, when you walk into a room without any. Nothing of yours is ever written: the room's values live in the
+room (activities.json) and here only for this session, in $XDG_RUNTIME_DIR, so signing out or a crash leaves the PC as
+it was (red flag 9: settings never change by themselves).
+
+  hearth-room-pc apply     stdin {"room": id, "name": "Couch", "pc": {kbd, shortcuts, cursor, icons, mic, defaults, vpn,
+                           windowButtons, frameColor}}: keyboard layout, its own shortcuts and window buttons (labwc's folder made
+                           again from the overlay, then reloaded), pointer and icon theme (hearth-lookset room), the
+                           microphone (pactl), default apps (~/.config/nimbus-mimeapps.list while it's Hearth's room
+                           list), a VPN up or every VPN off (nmcli). What was there before is remembered and put back.
+  hearth-room-pc clear     put everything back as the PC has it (walking into a room with nothing of its own, Mantel's
+                           start before it walks into the room you were in)
+  hearth-room-pc status    JSON: the overlay and what was put back last
+  hearth-room-pc overlay   JSON: the overlay only ({} when no room has anything), read by hearth-system labwc-config
+Output: one JSON line {ok, did: [...], problems: [...]} (a problem says in plain words what couldn't be done; the rest
+still is). Display (resolution, refresh, scale) isn't here: Mantel applies it with hearth-screens apply and the
+15-second Keep or go back question, so a screen can never be left black.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from importlib.machinery import SourceFileLoader
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or '/tmp'
+OVERLAY = os.path.join(RUNTIME, 'hearth-room-pc.json')
+STATE = os.path.join(RUNTIME, 'hearth-room-pc-state.json')
+CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')
+MIME_LIST = os.path.join(CONFIG, 'nimbus-mimeapps.list')
+MIME_MARK = "# Hearth room's own default apps (hearth-room-pc): made when you walk into a room, removed when you leave."
+LABWC_KEYS = ('kbd', 'shortcuts', 'cursor', 'windowButtons', 'frameColor')
+
+
+def run(cmd, timeout=20, input=None):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=input, env=dict(os.environ, LC_ALL='C'))
+        return r.returncode, (r.stdout + r.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return 127, ''
+
+
+def read_json(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            v = json.load(f)
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_json(path, obj):
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(obj, f)
+    os.replace(tmp, path)
+
+
+def keys_ok(k):
+    return isinstance(k, str) and re.fullmatch(r'([WCAS]-){1,4}[A-Za-z0-9_]+', k) is not None
+
+
+def clean(pc):
+    """Only what each part understands; anything else is dropped (a damaged room never reaches labwc or pactl)."""
+    out = {}
+    if not isinstance(pc, dict):
+        return out
+    k = pc.get('kbd')
+    if isinstance(k, dict):
+        lays = [x for x in k.get('layouts') or [] if isinstance(x, dict) and re.fullmatch(r'[a-z]{2,8}', str(x.get('layout', '')))]
+        lays = [{'layout': x['layout'], 'variant': re.sub(r'[^A-Za-z0-9_-]', '', str(x.get('variant') or ''))} for x in lays]
+        if lays:
+            out['kbd'] = {'layouts': lays[:4]}
+    s = pc.get('shortcuts')
+    if isinstance(s, list):
+        sc = [{'keys': x['keys'], 'app': x['app']} for x in s
+              if isinstance(x, dict) and keys_ok(x.get('keys')) and re.fullmatch(r'[A-Za-z0-9_.+-]{1,200}\.desktop', str(x.get('app', '')))]
+        if sc:
+            out['shortcuts'] = sc[:20]
+    c = pc.get('cursor')
+    if isinstance(c, dict):
+        cur = {}
+        if isinstance(c.get('theme'), str) and re.fullmatch(r'[A-Za-z0-9_. +-]{1,80}', c['theme']):
+            cur['theme'] = c['theme']
+        if isinstance(c.get('size'), (int, float)) and not isinstance(c.get('size'), bool) and 12 <= c['size'] <= 128:
+            cur['size'] = int(c['size'])
+        if cur:
+            out['cursor'] = cur
+    if isinstance(pc.get('icons'), str) and re.fullmatch(r'[A-Za-z0-9_. +-]{1,80}', pc['icons']):
+        out['icons'] = pc['icons']
+    if isinstance(pc.get('mic'), str) and re.fullmatch(r'[A-Za-z0-9_.:@-]{1,200}', pc['mic']):
+        out['mic'] = pc['mic']
+    d = pc.get('defaults')
+    if isinstance(d, dict):
+        df = {k2: v for k2, v in d.items() if re.fullmatch(r'[a-z]{2,20}', str(k2)) and isinstance(v, str)
+              and re.fullmatch(r'[A-Za-z0-9_.+-]{1,200}\.desktop', v)}
+        if df:
+            out['defaults'] = df
+    v = pc.get('vpn')
+    if isinstance(v, dict):
+        name = v.get('name') if isinstance(v.get('name'), str) else ''
+        out['vpn'] = {'on': v.get('on') is True, 'name': name[:120]}
+    fc = pc.get('frameColor')
+    if isinstance(fc, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', fc):
+        out['frameColor'] = fc.lower()
+    wb = pc.get('windowButtons')
+    if isinstance(wb, str) and re.fullmatch(r'[a-z:,]{0,80}', wb):
+        out['windowButtons'] = wb
+    return out
+
+
+# ---- labwc: hearth-system labwc-config reads the overlay (overlay()) and makes labwc's folder again
+def labwc_reload():
+    if os.environ.get('HEARTH_WM') == 'kwin' or not shutil.which('labwc'):
+        return 'labwc'
+    code, out = run([sys.executable, os.path.join(HERE, 'hearth-system'), 'labwc-config'])
+    if code != 0:
+        return "the keyboard and window settings couldn't be made (%s)" % (out.splitlines()[-1] if out else code)
+    if os.environ.get('LABWC_PID'):
+        run(['labwc', '--reconfigure'], timeout=10)
+    return ''
+
+
+# ---- pointer and icon theme: hearth-lookset room (writes none of your choices)
+def lookset(room):
+    cmd = [sys.executable, os.path.join(HERE, 'hearth-lookset')]
+    if room:
+        code, out = run(cmd + ['room'], input=json.dumps(room))
+    else:
+        code, out = run(cmd + ['room-clear'])
+    return '' if code == 0 else "the pointer and icons couldn't be handed on (%s)" % (out.splitlines()[-1] if out else code)
+
+
+# ---- the microphone
+def default_source():
+    code, out = run(['pactl', 'get-default-source'], timeout=5)
+    return out.strip() if code == 0 else ''
+
+
+def set_source(name):
+    code, _ = run(['pactl', 'set-default-source', name], timeout=5)
+    return code == 0
+
+
+# ---- default apps
+def system_helper():
+    return SourceFileLoader('hearth_system_rooms', os.path.join(HERE, 'hearth-system')).load_module()
+
+
+def ours(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return f.readline().rstrip('\n') == MIME_MARK
+    except OSError:
+        return False
+
+
+def mime_text(defaults, hs=None):
+    hs = hs or system_helper()
+    hf = hs.load_files_helper()
+    entries = hf.desktop_entries()
+    text = MIME_MARK + '\n'
+    skipped = []
+    for kind, app in sorted(defaults.items()):
+        try:
+            c = hs.category(kind)
+        except Exception:  # noqa: BLE001
+            skipped.append(kind)
+            continue
+        if app not in entries:
+            skipped.append(kind)
+            continue
+        text = hs.mimeapps_with(text, hs.types_for(c, entries[app][1]), app)
+    return text, skipped
+
+
+def set_defaults(defaults):
+    if os.path.exists(MIME_LIST) and not ours(MIME_LIST):
+        return "default apps: your own %s is there, so the room's aren't used" % os.path.basename(MIME_LIST)
+    if not defaults:
+        if ours(MIME_LIST):
+            os.remove(MIME_LIST)
+        return ''
+    try:
+        text, skipped = mime_text(defaults)
+    except Exception as e:  # noqa: BLE001
+        return "default apps couldn't be read (%s)" % e
+    tmp = MIME_LIST + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        f.write(text)
+    os.replace(tmp, MIME_LIST)
+    return ('default apps: %s isn\'t installed here' % ', '.join(skipped)) if skipped else ''
+
+
+# ---- VPN (NetworkManager)
+def vpns():
+    """[(name, active)] of the VPN and WireGuard connections."""
+    code, out = run(['nmcli', '-t', '-f', 'NAME,TYPE,ACTIVE', 'connection', 'show'], timeout=10)
+    if code != 0:
+        return None
+    res = []
+    for line in out.splitlines():
+        parts = re.split(r'(?<!\\):', line)
+        if len(parts) >= 3 and parts[1] in ('vpn', 'wireguard'):
+            res.append((parts[0].replace('\\:', ':'), parts[2] == 'yes'))
+    return res
+
+
+def vpn_apply(want, state):
+    have = vpns()
+    if have is None:
+        return "VPN: NetworkManager isn't answering, so it's left as it was"
+    names = [n for n, _ in have]
+    if want.get('on'):
+        name = want.get('name') or ''
+        if name not in names:
+            return 'VPN: "%s" isn\'t one of your connections' % name
+        if not dict(have)[name]:
+            code, out = run(['nmcli', 'connection', 'up', 'id', name], timeout=60)
+            if code != 0:
+                return 'VPN: "%s" didn\'t connect (%s)' % (name, out.splitlines()[-1] if out else code)
+            state['vpnUp'] = name
+        return ''
+    downs = []
+    for n, active in have:
+        if active:
+            if run(['nmcli', 'connection', 'down', 'id', n], timeout=30)[0] == 0:
+                downs.append(n)
+    state['vpnDown'] = sorted(set(state.get('vpnDown', []) + downs))
+    return ''
+
+
+def vpn_back(state):
+    probs = []
+    if state.get('vpnUp'):
+        run(['nmcli', 'connection', 'down', 'id', state['vpnUp']], timeout=30)
+    for n in state.get('vpnDown', []):
+        if run(['nmcli', 'connection', 'up', 'id', n], timeout=60)[0] != 0:
+            probs.append('VPN: "%s" didn\'t reconnect; turn it on in Settings › Network & internet › VPN' % n)
+    state.pop('vpnUp', None)
+    state.pop('vpnDown', None)
+    return probs
+
+
+# ---- apply / clear
+def apply(req):
+    room = req.get('room') if isinstance(req.get('room'), str) else ''
+    pc = clean(req.get('pc'))
+    old = read_json(OVERLAY)
+    state = read_json(STATE)
+    did, probs = [], []
+    # what this room doesn't have goes back first (the room you came from may have had it)
+    if old.get('vpn') != pc.get('vpn') and (state.get('vpnUp') or state.get('vpnDown')):
+        probs += vpn_back(state)
+    if 'mic' not in pc and state.get('micBefore'):
+        if set_source(state['micBefore']):
+            did.append('microphone back')
+        state.pop('micBefore', None)
+    write_json(OVERLAY, dict(pc, room=room))
+    if any(old.get(k) != pc.get(k) for k in LABWC_KEYS):
+        p = labwc_reload()
+        if p and p != 'labwc':
+            probs.append(p)
+        elif not p:
+            did.append('keyboard, shortcuts and window buttons')
+    if old.get('cursor') != pc.get('cursor') or old.get('icons') != pc.get('icons'):
+        lk = {}
+        if pc.get('cursor', {}).get('theme'):
+            lk['cursor'] = pc['cursor']['theme']
+        if pc.get('cursor', {}).get('size'):
+            lk['cursorSize'] = pc['cursor']['size']
+        if pc.get('icons'):
+            lk['icons'] = pc['icons']
+        p = lookset(lk)
+        (probs.append(p) if p else did.append('pointer and icons'))
+    if 'mic' in pc:
+        if 'micBefore' not in state:
+            state['micBefore'] = default_source()
+        if set_source(pc['mic']):
+            did.append('microphone')
+        else:
+            probs.append("the microphone %s isn't connected; sound in stays where it was" % pc['mic'])
+    if old.get('defaults') != pc.get('defaults'):
+        p = set_defaults(pc.get('defaults') or {})
+        (probs.append(p) if p else did.append('default apps'))
+    if 'vpn' in pc and old.get('vpn') != pc.get('vpn'):
+        p = vpn_apply(pc['vpn'], state)
+        (probs.append(p) if p else did.append('VPN'))
+    write_json(STATE, state)
+    return {'ok': not probs, 'room': room, 'did': did, 'problems': probs}
+
+
+def clear():
+    r = apply({'room': '', 'pc': {}})
+    try:
+        os.remove(OVERLAY)
+    except OSError:
+        pass
+    # a list left by a session that ended inside a room (the runtime folder is new, so the overlay said nothing)
+    if ours(MIME_LIST):
+        os.remove(MIME_LIST)
+    return r
+
+
+def overlay():
+    return read_json(OVERLAY)
+
+
+def main(argv):
+    cmd = argv[0] if argv else ''
+    try:
+        if cmd == 'apply':
+            raw = os.environ.get('HEARTH_INPUT')
+            if raw is None:
+                raw = sys.stdin.read()
+            try:
+                req = json.loads(raw or '{}')
+            except ValueError:
+                req = None
+            if not isinstance(req, dict):
+                print(json.dumps({'ok': False, 'did': [], 'problems': ["the room's settings couldn't be read"]}))
+                return 1
+            r = apply(req)
+        elif cmd == 'clear':
+            r = clear()
+        elif cmd == 'overlay':
+            r = overlay()
+        elif cmd == 'status':
+            r = {'overlay': overlay(), 'state': read_json(STATE)}
+        else:
+            print(__doc__)
+            return 2
+    except OSError as e:
+        print(json.dumps({'ok': False, 'did': [], 'problems': ["the room's settings couldn't be kept for this session (%s)" % e]}))
+        return 1
+    print(json.dumps(r))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

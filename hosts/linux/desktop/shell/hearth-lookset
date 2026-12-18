@@ -12,6 +12,10 @@ Hearth's in ~/.config/fontconfig/conf.d) and programs started later (~/.config/e
                            "cursor": "breeze_cursors", "cursorSize": 24, "icons": "breeze-dark", "smallFont": "Noto Sans",
                            "smallSize": 8, "titleFont": "Noto Sans", "titleSize": 10,
                            "subpixel": "rgb|bgr|vrgb|vbgr"}; null = Hearth's default
+  hearth-lookset room      stdin {"cursor", "cursorSize", "icons"}: the room you're in's own pointer and icon theme
+                           handed on with the rest of your choices (Rooms; hearth-room-pc). Your file isn't written:
+                           apply puts your own back
+  hearth-lookset room-clear  walking out of that room: Hearth's own pointer and icons again where you chose none, then yours
   hearth-lookset apply     hand the saved choices on again (theme/apply.sh runs it at each sign-in; writes nothing
                            of yours, and nothing at all when you chose nothing)
 Output: one JSON line; failures print "error: ..." and exit 1.
@@ -434,6 +438,27 @@ def set_(req):
     return {'saved': s, 'effective': effective(s)}
 
 
+def apply_room(req):
+    """Your choices with the room's pointer and icons on top, handed on; nothing saved (red flag 9)."""
+    room = clean({k: v for k, v in req.items() if k in ('cursor', 'cursorSize', 'icons')})
+    s, ok = load_saved()
+    if not ok:
+        raise Fail("your fonts, pointer and icons file couldn't be read, so the room's aren't handed on")
+    room = {k: v for k, v in room.items() if v is not None}
+    return apply(dict(s, **room))
+
+
+def room_clear():
+    """Walking out of a room with its own pointer or icons: Hearth's defaults handed on again for what you never chose,
+    then your own choices (the room's leftovers are gone; nothing saved)."""
+    s, ok = load_saved()
+    back = {k: DEFAULTS[k] for k in ('cursor', 'cursorSize', 'icons') if k not in s}
+    changed = apply(dict(back, **s)) + apply(s) if ok else apply(s)
+    if 'icons' not in s and shutil.which('gsettings'):
+        run(['gsettings', 'reset', 'org.gnome.desktop.interface', 'icon-theme'], timeout=10)
+    return sorted(set(changed))
+
+
 def stdin_json():
     raw = os.environ.get('HEARTH_INPUT')
     if raw is None:
@@ -454,6 +479,10 @@ def main(argv):
             r = status()
         elif cmd == 'set':
             r = set_(stdin_json())
+        elif cmd == 'room':
+            r = {'changed': apply_room(stdin_json())}
+        elif cmd == 'room-clear':
+            r = {'changed': room_clear()}
         elif cmd == 'apply':
             r = {'changed': apply()}
         else:

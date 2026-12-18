@@ -14,6 +14,7 @@
 //   taskbar activate <1-9>|showDesktop   brightness up|down   media playPause|next|previous|stop
 //   record open|close|toggle|start|stop|startStop|state (Recorder.qml)
 import QtQuick
+import "activities.js" as A
 import Quickshell
 import Quickshell.Io
 import "blocks.js" as Blk
@@ -216,7 +217,7 @@ ShellRoot {
             const blk = Blk.blockForApp(entry.id, entry.name, entry.categories ? Array.from(entry.categories).join(";") : "");
             list.push({ label: "Add it as a block", icon: "plus", hint: blk.name, quick: true, short: "Block", run: () => {
                 launcher.shown = false;
-                if (BlockStore.addBlock(Activities.current, "desktop", blk.kind, blk.cfg)) SettingsNav.toast(entry.name + " is on " + roomName + "'s desktop as " + blk.name);
+                if (BlockStore.addBlock(Activities.blocksRoom, "desktop", blk.kind, blk.cfg)) SettingsNav.toast(entry.name + " is on " + roomName + "'s desktop as " + blk.name);
             } });
             const others = Activities.list.filter(r => r.id !== Activities.current);
             list.push(others.length
@@ -752,7 +753,13 @@ ShellRoot {
     }
     IpcHandler {
         target: "taskbar"
-        function activate(n: int): void { if (DeskState.mainBar) DeskState.mainBar.activateNth(n); }
+        // Super+1–9 (rooms-fully-custom board 2): with more than one room it walks into the Nth room ("Super+2 walks into
+        // Couch"), and Super+Ctrl+Alt+1–9 opens the bar's Nth app; with one room (or rooms off) it's the bar's Nth app as before.
+        function activate(n: int): void {
+            if (Activities.many && !Settings.roomsOff && Activities.switching.superKeys !== false) { const id = A.nth(Activities.list, n); if (id) Activities.switchTo(id); return; }
+            if (DeskState.mainBar) DeskState.mainBar.activateNth(n);
+        }
+        function app(n: int): void { if (DeskState.mainBar) DeskState.mainBar.activateNth(n); }
         function showDesktop(): void { if (DeskState.mainBar) DeskState.mainBar.toggleShowDesktop(); }
     }
     IpcHandler {

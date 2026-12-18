@@ -14,7 +14,21 @@ SetPage {
     id: page
     title: "Rooms"
     property string pick: SettingsNav.roomsAt !== "" ? SettingsNav.roomsAt : Activities.current
-    Component.onCompleted: SettingsNav.roomsAt = ""
+    // Rooms, fully customizable (docs/mockups/rooms-fully-custom): the overview (board 4), a room's settings (board 1; "" =
+    // Every room), the room editor (board 2), switching by itself (board 3), and the room's older details page below
+    // (its bar apps, who comes through, picture and sound, its desktop, its look), reached from its rows.
+    property string view: SettingsNav.roomsView !== "" ? SettingsNav.roomsView : SettingsNav.roomsAt !== "" ? "room" : "overview"
+    property bool everyRoom: false
+    Component.onCompleted: { SettingsNav.roomsAt = ""; SettingsNav.roomsView = ""; }
+    function show(v) { view = v; contentY = 0; }
+    function openRoom(id) { everyRoom = id === ""; if (id) pick = id; show("room"); }
+    function newFrom(name) {
+        const st = A.start(name);
+        if (!st) return;
+        const id = Activities.create(A.freeName(Activities.list, st.name), st.icon);
+        Activities.put(id, { line: st.line, color: st.color, reach: st.reach });
+        pick = id; everyRoom = false; show("editor");
+    }
     readonly property var r: A.find(Activities.list, pick) || Activities.cur
     readonly property color tint: r && A.color(r.color) ? r.color : Theme.ownAccent
     property bool naming: false
@@ -118,9 +132,44 @@ SetPage {
         const id = Activities.create(p.name, p.icon);
         Activities.put(id, { line: p.line, color: p.color });
         page.pick = id;
+        page.everyRoom = false;
+        if (page.view !== "details") page.show("editor");
     }
 
+    Loader {
+        Layout.fillWidth: true
+        active: page.view === "overview"
+        visible: active
+        sourceComponent: RoomsOverview { host: page }
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: page.view === "room"
+        visible: active
+        sourceComponent: RoomSettings { host: page; room: page.everyRoom ? null : page.r }
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: page.view === "editor"
+        visible: active
+        sourceComponent: RoomEditor { host: page; room: page.r }
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: page.view === "rules"
+        visible: active
+        sourceComponent: RoomRules { host: page }
+    }
     RowLayout {
+        visible: page.view !== "overview"
+        Layout.fillWidth: true
+        RoomPill { small: true; text: "‹ Rooms"; onActivated: page.show("overview") }
+        RoomPill { visible: page.view === "room" && !page.everyRoom; small: true; text: "More for " + (page.r ? page.r.name : "") + ": who comes through, its look, its desktop ›"; onActivated: page.show("details") }
+        RoomPill { visible: page.view === "details"; small: true; text: (page.r ? page.r.name : "") + "'s settings ›"; onActivated: page.show("room") }
+        Item { Layout.fillWidth: true }
+    }
+    RowLayout {
+        visible: page.view === "details"
         Layout.fillWidth: true
         spacing: 26
 
@@ -448,67 +497,13 @@ SetPage {
                 }
             }
 
-            // ---- Walks you in when (the Mantel overhaul, desk-05; activities.js rules): each rule a switch, off until
-            // you turn it on; what's true right now said beside it; Ask first or Walk in and tell me.
+            // ---- Walks you in when: now one ordered list for every room (Rooms, fully customizable, board 3)
             SetCardGroup {
                 title: "Walks you in when"
-                Repeater {
-                    model: page.r ? page.r.rules : []
-                    delegate: ColumnLayout {
-                        id: ruleItem
-                        required property var modelData
-                        required property int index
-                        Layout.fillWidth: true
-                        spacing: 0
-                        SetSwitch {
-                            Layout.fillWidth: true
-                            icon: ({ controller: "pad", tv: "tv", game: "play", time: "clock", wifi: "wifi", power: "bolt" })[modelData.when] || "dot"
-                            title: A.ruleWords(modelData)
-                            sub: modelData.when === "controller" ? "Any controller" : modelData.when === "tv" ? (page.r.screen ? page.r.screen + (page.r.line ? " · " + page.r.line : "") : "Any screen that comes on (pick one in Picture goes to)")
-                                : modelData.when === "game" ? "walks out when you're done" : modelData.when === "wifi" ? "where you are, with no GPS"
-                                : modelData.when === "power" ? "walks out when it's unplugged" : modelData.until ? "walks out at " + modelData.until : ""
-                            chip: modelData.when === "tv" && page.r.screen && Quickshell.screens.some(x => x.name === page.r.screen) ? "TV is on" : ""
-                            checked: modelData.on
-                            onToggled: on => page.setRule(index, { on: on })
-                        }
-                        // a time rule's times and days; a Wi-Fi rule's network
-                        RowLayout {
-                            visible: modelData.when === "time" || modelData.when === "wifi"
-                            Layout.leftMargin: 56
-                            spacing: 8
-                            SetField { visible: modelData.when === "time"; Layout.preferredWidth: 110; placeholder: "19:00"; text: modelData.from; onSubmitted: t => page.setTime(index, "from", t) }
-                            Text { visible: modelData.when === "time"; text: "until"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
-                            SetField { visible: modelData.when === "time"; Layout.preferredWidth: 110; placeholder: "(stay)"; text: modelData.until; onSubmitted: t => page.setTime(index, "until", t) }
-                            Repeater {
-                                model: modelData.when === "time" ? ["S", "M", "T", "W", "T", "F", "S"] : []
-                                delegate: Rectangle {
-                                    required property string modelData
-                                    required property int index
-                                    readonly property bool on: ruleItem.modelData.days.indexOf(index) >= 0
-                                    implicitWidth: 30; implicitHeight: 30; radius: 15
-                                    color: on ? Theme.accent : SetStyle.card2
-                                    Text { anchors.centerIn: parent; text: modelData; color: parent.on ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 13 }
-                                    MouseArea { anchors.fill: parent; onClicked: page.toggleDay(ruleItem.index, parent.index) }
-                                }
-                            }
-                            SetField { visible: modelData.when === "wifi"; Layout.preferredWidth: 240; placeholder: "The Wi-Fi's name"; text: modelData.ssid; onSubmitted: t => page.setRule(ruleItem.index, { ssid: t.trim() }) }
-                            SetButton { text: "Take this rule out"; ghost: true; onActivated: page.dropRule(ruleItem.index) }
-                        }
-                    }
-                }
-                SetChoice {
-                    icon: "plus"; title: "+ Add a rule"
-                    sub: "Each one is off until you turn it on"
-                    options: [{ value: "", label: "Pick one" }].concat(A.RULE_KINDS.map(k => ({ value: k, label: A.RULE_WORDS[k] })))
-                    current: ""
-                    onChosen: v => { if (v) page.addRule(v); }
-                }
-                SetChoice {
-                    icon: "bell"; title: "When one matches"
-                    sub: "Ask first, or Walk in and tell me (with Undo in the bar). It walks you out to the room you came from when the rule stops."
-                    options: [{ value: "ask", label: "Ask first" }, { value: "tell", label: "Walk in and tell me" }]
-                    current: page.r ? page.r.ask : "ask"
-                    onChosen: v => page.set({ ask: v })
+                SetRow {
+                    icon: "clock"; title: "Switching by itself"; chevron: true
+                    sub: { const l = Activities.rules.filter(x => page.r && x.room === page.r.id); return l.length ? l.map(x => A.condWords(x) + (x.on ? "" : " (off)")).join(" · ") : "No rule walks you into " + (page.r ? page.r.name : "this room") + " yet"; }
+                    onActivated: page.show("rules")
                 }
             }
 
@@ -573,8 +568,8 @@ SetPage {
                     icon: "file"; title: "Font"
                     sub: "Mantel's own text in " + (page.r ? page.r.name : "this room")
                     options: [{ value: "", label: "The look's own" }, { value: "Inter", label: "Inter" }, { value: "Noto Sans", label: "Noto Sans" }, { value: "Cantarell", label: "Cantarell" }, { value: "DejaVu Sans", label: "DejaVu Sans" }]
-                    current: page.lookValue("text", "fontFamily")
-                    onChosen: v => page.setLookValue("text", "fontFamily", v)
+                    current: page.lookValue("font", "fontFamily")
+                    onChosen: v => page.setLookValue("font", "fontFamily", v)
                 }
                 SetDropdown {
                     icon: "file"; title: "Text size"
@@ -650,6 +645,7 @@ SetPage {
     }
 
     SetCardGroup {
+        visible: page.view === "overview"
         title: "Rooms"
         SetSwitch {
             icon: "desktops"; title: "Turn rooms off"
@@ -659,6 +655,7 @@ SetPage {
         }
     }
     SetCardGroup {
+        visible: page.view === "overview"
         title: "The desktop's accent"
         SetChoice {
             icon: "palette"; title: "Accent"

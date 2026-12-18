@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Services.UPower
 import "activities.js" as A
 
 PanelWindow {
@@ -27,12 +28,13 @@ PanelWindow {
     onVisibleChanged: { menuOpen = false; if (visible) { body.forceActiveFocus(); gone.restart(); } }
     Timer { id: gone; interval: 60000; onTriggered: Activities.answer(false, "") }
 
-    readonly property string title: !ask ? "" : ask.why === "tv" ? "The TV just turned on" : ask.why === "controller" ? "A controller woke up"
-        : ask.why === "game" ? "A game started" : ask.why === "wifi" ? "You're on " + (Activities.ssid || "the Wi-Fi") : ask.why === "power" ? "Plugged in" : "It's " + (ask.rule ? A.ruleWords(ask.rule).replace(/^After /, "after ") : "time")
+    readonly property string title: !ask ? "" : ask.why === "screen" || ask.why === "tv" ? "A screen just turned on" : ask.why === "controller" ? "A controller woke up"
+        : ask.why === "app" || ask.why === "game" ? "A game started" : ask.why === "wifi" ? "You're on " + (RoomSwitch.ssid || "the Wi-Fi") : ask.why === "power" ? (UPower.onBattery ? "On battery" : "Plugged in")
+        : ask.why === "device" ? "A device connected" : ask.why === "dock" ? "Docked" : ask.rule ? A.condWords(ask.rule) : "It's time"
     readonly property string does: {
         if (!room) return "";
         const parts = [];
-        if (room.screen || room.sink) parts.push((room.screen && room.sink ? "Sound and picture go" : room.screen ? "The picture goes" : "Sound goes") + " to " + (ask.why === "tv" ? "the TV" : room.screen || "its speakers"));
+        if (room.screen || room.sink) parts.push((room.screen && room.sink ? "Sound and picture go" : room.screen ? "The picture goes" : "Sound goes") + " to " + (ask.why === "tv" || ask.why === "screen" ? "the TV" : room.screen || "its speakers"));
         const opens = (room.opens || []).map(id => { const e = AppEntries.byId(id); return e ? e.name : ""; }).filter(x => !!x);
         if (opens.length) parts.push(opens.join(" and ") + " open");
         if (room.reach === "family") parts.push("only family can reach you");
@@ -55,7 +57,7 @@ PanelWindow {
             spacing: 6
             RowLayout {
                 spacing: 16
-                Icon { name: q.ask && q.ask.why === "tv" ? "tv" : q.ask && q.ask.why === "controller" ? "pad" : q.ask && q.ask.why === "wifi" ? "wifi" : "clock"; size: 34; color: Theme.text; Layout.alignment: Qt.AlignTop }
+                Icon { name: q.ask && q.ask.rule ? A.G_ICONS[q.ask.rule.when] || "clock" : q.ask && q.ask.why === "tv" ? "tv" : q.ask && q.ask.why === "controller" ? "pad" : q.ask && q.ask.why === "wifi" ? "wifi" : "clock"; size: 34; color: Theme.text; Layout.alignment: Qt.AlignTop }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4

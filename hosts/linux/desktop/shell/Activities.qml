@@ -31,6 +31,9 @@ Singleton {
     property var list: A.parse({}).list     // Desk alone until the file is read (and when there is none)
     property var apps: ({})
     property var everyRoom: []                // app menu pins shown in every room ("menu:*")
+    property var rules: []                    // switching by itself: the one ordered list (activities.js gRule)
+    property var switching: A.switching(null) // { on, pausedUntil, superKeys, places, never }
+    readonly property string blocksRoom: A.blocksRoomOf(cur)   // whose desktop blocks show (board 1's Desktop blocks)
     property string current: "default"
     property bool loaded: false
     readonly property var cur: A.find(list, current) || list[0]
@@ -147,11 +150,17 @@ Singleton {
         hidden = plan.hidden;
         saveRun();
         keepVolume(current);
+        const fromRoom = cur;
+        SettingsNav.roomWaitedLeft = fromRoom && fromRoom.pc && fromRoom.pc.waited ? fromRoom.pc.waited : "leave";
         current = id;
+        // today's switches, for board 3's timeline (this session only)
+        const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+        today = today.filter(e => e.at >= d0.getTime()).concat([{ at: Date.now(), room: id, why: nextWhy }]);
+        nextWhy = "";
         writer.merge({ current: id });
         markActivity();
         applyPins();
-        walkIn();
+        walkIn(fromRoom);
         switched(id);
         SettingsNav.toast(name);
     }
@@ -178,9 +187,14 @@ Singleton {
         if (raw["act:" + id] && raw["act:" + id].vol === v) return;
         put(id, { vol: v });
     }
-    function walkIn() {
+    function walkIn(fromRoom) {
         const r = cur;
         if (!r) return;
+        // its own PC settings (board 1): keyboard, pointer, icons, shortcuts, microphone, default apps, VPN, the screen's
+        // resolution and scale (with Keep or go back), the controller; and what the room you left had goes back
+        RoomPc.walkIn(r, fromRoom || null);
+        if (r.pc && r.pc.gameMode === "open" && !Settings.gameModeOff) Quickshell.execDetached(["nimbus-mode", "game"]);
+        else if (r.pc && r.pc.gameMode === "ask" && !Settings.gameModeOff) gameAsk = r.name;
         const n = sinkNamed(r.sink);
         if (r.sink && !n) SettingsNav.toast(r.name + ": its sound output isn't connected; sound stays where it was");
         if (n) {
@@ -210,25 +224,29 @@ Singleton {
     signal askChanged()
     function ruleEvent(ev) {
         if (Settings.roomsOff) return;                         // "Turn rooms off": nothing walks you anywhere
-        if (ev.day === undefined) { const d = new Date(); ev.day = d.getDay(); ev.now = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
-        if (A.ruleStopped(walked, current, ev)) {
-            const back = walked.back;
-            console.log("rooms: the rule stopped; walking back to " + back);
-            walked = null;
-            if (A.find(list, back)) switchTo(back);
-            return;
-        }
-        const m = A.matchRule(list, current, ev);
-        if (!m) return;
-        if (m.mode === "tell") { walkInByRule(m); return; }
-        asking = { room: m.room, rule: m.rule, why: ev.kind };
+        RoomSwitch.event(ev);
     }
+    // RoomSwitch found a rule that matches (board 3's Then: Ask first, Walk in and tell me, Just walk in)
+    function ruleMatched(d, why) {
+        if (d.then === "ask") { asking = { room: d.room, rule: d.rule, why: why }; return; }
+        walkInByRule({ room: d.room, rule: d.rule, quiet: d.then === "just" });
+    }
+    function walkBack() {
+        const back = walked ? walked.back : "";
+        console.log("rooms: the rule stopped; walking back to " + back);
+        walked = null;
+        if (A.find(list, back)) switchTo(back);
+    }
+    property var today: []                 // [{ at, room, why }]: where you walked today (board 3's timeline)
+    property string nextWhy: ""            // why the next switch happens (a rule's words), for that list
+    property string gameAsk: ""            // "Open Game Mode?" for a room that asks (its own Game Mode: ask)
     function walkInByRule(m) {
         const back = current;
+        nextWhy = m.rule ? A.condWords(m.rule).toLowerCase() + (m.quiet ? "" : m.rule.then === "ask" ? ", it asked" : ", it told you") : "";
         switchTo(m.room);
-        walked = { room: m.room, rule: m.rule, back: back };
+        walked = { room: m.room, rule: m.rule, back: m.rule && m.rule.out === false ? "" : back };
         SettingsNav.undoWalk = () => { if (A.find(list, back)) switchTo(back); walked = null; SettingsNav.undoWalk = null; };
-        SettingsNav.toast("Walked into " + name + " (" + A.ruleWords(m.rule) + ") · Undo in the bar");
+        SettingsNav.toast("Walked into " + name + " (" + A.condWords(m.rule) + ") · Undo in the bar");
         undoGone.restart();
     }
     Timer { id: undoGone; interval: 120000; onTriggered: SettingsNav.undoWalk = null }
@@ -236,58 +254,23 @@ Singleton {
         const q = asking;
         asking = null;
         if (!q) return;
-        if (always === "tell") put(q.room, { ask: "tell" });
-        if (always === "off") { const r = A.find(list, q.room); if (r) put(q.room, { rules: r.rules.map(x => x.id === q.rule.id ? Object.assign({}, x, { on: false }) : x) }); }
+        if (always === "tell") setRules(rules.map(x => x.id === q.rule.id ? Object.assign({}, x, { then: "tell" }) : x));
+        if (always === "off") setRules(rules.map(x => x.id === q.rule.id ? Object.assign({}, x, { on: false }) : x));
         if (walkIn) walkInByRule({ room: q.room, rule: q.rule });
     }
     // the old entry point (Pad.qml's controller, the screens below, the time)
     function autoWalk(why, detail) { ruleEvent({ kind: why, detail: detail || "" }); }
     // a game starts or ends (a Steam game's window: steam_app_<id>), plugged in or not, the Wi-Fi network: only
     // looked at while a rule of that kind is on (nothing runs otherwise; red flag 19)
-    readonly property bool wantsGame: list.some(x => (x.rules || []).some(r => r.on && r.when === "game"))
-    readonly property bool wantsWifi: list.some(x => (x.rules || []).some(r => r.on && r.when === "wifi"))
+    readonly property bool wantsGame: rules.some(r => r.on && (r.when === "app" || r.also.some(c => c.when === "app")))
     property bool gameNow: false
     function lookForGame() {
         if (!wantsGame && !walked) return;
         const g = wins().some(t => t && /^steam_app_\d+/.test(t.appId || ""));
-        if (g === gameNow) return;
-        gameNow = g;
-        ruleEvent({ kind: g ? "game" : "game-end" });
+        if (g !== gameNow) gameNow = g;
+        ruleEvent({ kind: "app" });
     }
-    Connections {
-        target: UPower
-        function onOnBatteryChanged() { act.ruleEvent({ kind: "power", plugged: !UPower.onBattery }); }
-    }
-    property string ssid: ""
-    Process {
-        id: wifiRead
-        command: ["sh", "-c", "nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null | grep -m1 '^yes:' | cut -d: -f2-"]
-        stdout: StdioCollector { onStreamFinished: { const n = text.trim(); if (n !== act.ssid) { act.ssid = n; act.ruleEvent({ kind: "wifi", ssid: n }); } } }
-    }
-    Timer { interval: 60000; repeat: true; triggeredOnStart: true; running: act.wantsWifi; onTriggered: wifiRead.running = true }
     property var screenNames: []
-    Connections {
-        target: Quickshell
-        function onScreensChanged() {
-            const now = Quickshell.screens.map(s => s.name);
-            const added = now.filter(n => act.screenNames.indexOf(n) < 0);
-            const gone = act.screenNames.filter(n => now.indexOf(n) < 0);
-            act.screenNames = now;
-            for (const n of added) act.autoWalk("tv", n);
-            if (gone.length) act.ruleEvent({ kind: "tv-off", detail: gone[0] });
-        }
-    }
-    Timer {
-        interval: 20000; repeat: true
-        running: act.list.some(x => (x.rules || []).some(r => r.on && r.when === "time"))
-        property string last: ""
-        onTriggered: {
-            const d = new Date(), hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
-            if (hm === last) return;
-            last = hm;
-            act.autoWalk("time", hm);
-        }
-    }
     // The new output's volume once PipeWire has made it the default.
     Timer {
         id: volumeLater
@@ -309,6 +292,61 @@ Singleton {
         writer.merge(o);
         reparse();
     }
+    // ---- Rooms, fully customizable (boards 2–4): the one rule list, switching, the order, duplicate, import, export
+    function setRules(l) {
+        const v = (l || []).map(A.ruleJson);
+        raw = Object.assign({}, raw, { rules: v });
+        writer.merge({ rules: v });
+        reparse();
+    }
+    function setSwitching(ch) {
+        const v = Object.assign({}, raw.switching && typeof raw.switching === "object" ? raw.switching : {}, ch);
+        raw = Object.assign({}, raw, { switching: v });
+        writer.merge({ switching: v });
+        reparse();
+    }
+    function pauseHour() { setSwitching({ pausedUntil: Date.now() + 3600000 }); SettingsNav.toast("Switching by itself is paused for 1 hour"); }
+    function resume() { setSwitching({ pausedUntil: 0 }); }
+    // a new order (drag, Earlier/Later, Place in the list): only the rooms whose place changed are written
+    function reorder(ids) {
+        const o = A.orderOf(ids), w = {};
+        const r = Object.assign({}, raw);
+        for (const id in o) {
+            const a = A.find(list, id); if (!a || a.order === o[id]) continue;
+            const k = "act:" + id;
+            r[k] = Object.assign({}, raw[k] && typeof raw[k] === "object" ? raw[k] : { name: a.name, icon: a.icon }, { order: o[id] });
+            w[k] = r[k];
+        }
+        if (!Object.keys(w).length) return;
+        raw = r; writer.merge(w); reparse();
+    }
+    function moveRoom(id, dir, at) { reorder(A.moved(list, id, dir, at)); }
+    // Duplicate (board 2): everything, only its settings, or an empty room; its desktop blocks too with everything
+    function duplicate(id, mode) {
+        const src = raw["act:" + id] || {};
+        const e = A.duplicate(src, list, mode);
+        const nid = A.newId(Date.now(), Math.random());
+        e.order = list.length + 1;
+        put(nid, e, true);
+        if (mode === "all" || mode === "settings") for (const sf of ["desktop", "bar", "dock", "lock", "today", "quick"]) BlockStore.copyRoom(id, nid, sf);
+        if (mode === "all") setRules(rules.concat(rules.filter(r => r.room === id).map((r, i) => Object.assign({}, r, { id: nid + "-r" + i, room: nid, on: false }))));
+        SettingsNav.toast(e.name + " made" + (mode === "all" ? ", its rules off until you turn them on" : ""));
+        return nid;
+    }
+    // Import (board 2): a .hearthroom's object → the new room (its rules come in off); { error } in plain words
+    function importRoom(obj) {
+        const apps = AppEntries.values && AppEntries.values.length ? AppEntries.values.map(e => e.id) : null;
+        const r = A.importRoom(obj, list, apps);
+        if (r.error) return r;
+        const nid = A.newId(Date.now(), Math.random());
+        const e = Object.assign({}, r.room, { order: list.length + 1 });
+        put(nid, e, true);
+        const b = A.importBlocks(r.blocks, nid);
+        if (Object.keys(b).length) BlockStore.applyChanges(b);
+        if (r.rules.length) setRules(rules.concat(r.rules.map((x, i) => Object.assign({}, x, { id: nid + "-r" + i, room: nid, on: false }))));
+        return { id: nid, name: e.name, missing: r.missing };
+    }
+    function exportOf(id, ticks) { return A.exportRoom(raw["act:" + id], BlockStore.raw, id, ticks, rules.filter(r => r.room === id)); }
     function create(nm, icon) {
         const id = A.newId(Date.now(), Math.random());
         put(id, { name: nm || A.newName(list), icon: icon || "desktops", wallpaper: "", order: list.reduce((m, a) => Math.max(m, a.order), 0) + 1 }, true);
@@ -320,7 +358,8 @@ Singleton {
     // Own pinned apps: on = start from what the taskbar shows now; off = back to the taskbar's own.
     function setOwnPins(id, on) { put(id, { pins: on ? (DeskState.pins || []).slice() : null }); }
     // ---- the app menu's pins (desk-08): this room's own, and those in every room
-    function menuPins(id) { void list; void everyRoom; return A.menuPinsOf(A.find(list, id || current), DeskState.deskPins, everyRoom); }
+    // (a room with "In the app menu's In this room" off: the menu shows Desk's pins there; Rooms, fully customizable)
+    function menuPins(id) { void list; void everyRoom; let r = A.find(list, id || current); if (r && r.inMenu === false) r = A.find(list, A.DEFAULT); return A.menuPinsOf(r, DeskState.deskPins, everyRoom); }
     function menuPinned(appId, id) { return menuPins(id).indexOf(appId) >= 0; }
     function pinnedEverywhere(appId) { return everyRoom.indexOf(appId) >= 0; }
     function setMenuPins(id, l) { put(id || current, { menuPins: (l || []).slice() }); }
@@ -368,6 +407,8 @@ Singleton {
         list = p.list;
         apps = p.apps;
         everyRoom = p.everyRoom;
+        rules = p.rules;
+        switching = p.switching;
         if (!A.find(list, current)) current = "default";
         applyPins();
     }
