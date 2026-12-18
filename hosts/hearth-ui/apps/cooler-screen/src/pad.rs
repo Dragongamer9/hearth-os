@@ -469,7 +469,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod tests {
+mod hold_tests {
     use super::*;
 
     #[test]

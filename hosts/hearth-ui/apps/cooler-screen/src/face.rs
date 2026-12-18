@@ -461,10 +461,12 @@ fn bubble(pm: &mut Pixmap, words: &str) {
     let (bw, px, lh) = (300.0, 15.0, 22.0);
     let mut lines: Vec<String> = Vec::new();
     for w in words.split_whitespace() {
-        match lines.last_mut() {
-            Some(l) if width(&format!("{l} {w}"), px, true) <= bw - 28.0 => {
-                l.push(' ');
-                l.push_str(w);
+        let joined = lines.last().map(|l| format!("{l} {w}"));
+        match joined {
+            Some(j) if width(&j, px, true) <= bw - 28.0 => {
+                if let Some(l) = lines.last_mut() {
+                    *l = j;
+                }
             }
             _ => lines.push(w.to_string()),
         }

@@ -55,7 +55,7 @@ pub fn doing(c: &Conf, d: &Data) -> &'static str {
         return "say";
     }
     if let Some((id, _)) = crate::conf::DOINGS.iter().find(|x| x.0 == c.ithil_doing && x.0 != "auto") {
-        return id;
+        return *id;
     }
     if d.ithil_state.as_deref() == Some("asleep") {
         return "sleep";
@@ -97,7 +97,7 @@ pub fn art(name: &str) -> Option<&'static [u8]> {
     let (key, bytes) = ART.iter().find(|a| a.0 == name)?;
     let cache = CACHE.get_or_init(Default::default);
     let mut m = cache.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some(px) = m.get(key) {
+    if let Some(px) = m.get(*key).copied() {
         return Some(px);
     }
     let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg).ok()?.to_rgba8();
@@ -106,7 +106,7 @@ pub fn art(name: &str) -> Option<&'static [u8]> {
     }
     // 20 pictures at most, 1.2 MB each: kept for the life of the service like the fonts
     let px: &'static [u8] = Box::leak(img.into_raw().into_boxed_slice());
-    m.insert(key, px);
+    m.insert(*key, px);
     Some(px)
 }
 

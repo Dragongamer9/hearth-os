@@ -172,9 +172,9 @@ pub fn rows(a: &App) -> Vec<R> {
                 let pills = opts.iter().enumerate().map(|(j, o)| (o.1.to_string(), msg(j))).collect();
                 (Right::Seg(pills, i), Some(msg((i + 1) % opts.len())), i.checked_sub(1).map(msg), (i + 1 < opts.len()).then(|| msg(i + 1)))
             };
-            let (rt, act, l, rm) = seg("ithilLook", &[("orange", "Orange"), ("black", "Black")], &c.ithil_look);
+            let (rt, act, l, rm) = seg("ithilLook", &[("orange", "Orange"), ("black", "Black")], c.ithil_look.as_str());
             v.push(r(None, "Her look", "Long orange hair and red eyes, or long black hair", rt, act).lr(l, rm).big());
-            let (rt, act, l, rm) = seg("ithilStyle", &[("real", "Realistic"), ("anime", "Anime")], &c.ithil_style);
+            let (rt, act, l, rm) = seg("ithilStyle", &[("real", "Realistic"), ("anime", "Anime")], c.ithil_style.as_str());
             v.push(r(None, "Style", "Drawn like real life, or like an anime show", rt, act).lr(l, rm).big());
             v.push(r(None, "Show her room", "She's always there, not just when she has news", Right::Switch(c.ithil_room), Some(Msg::Set("ithilRoom", json!(!c.ithil_room)))));
             let doing_sub = match conf::DOINGS.iter().find(|d| d.0 == c.ithil_doing && d.0 != "auto") {
@@ -423,7 +423,7 @@ fn hints<'a>(a: &App) -> E<'a> {
     container(r).padding(k::pad(9.0, 20.0, 9.0, 20.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None)).into()
 }
 
-pub fn view(a: &App) -> E<'_> {
+pub fn view<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
     let title = match (a.page, a.detail.as_deref()) {
         (Page::Faces, Some(f)) => row![k::click(t("Faces ›", 26.0, p.muted), Some(Msg::Back)), tm(conf::FACES.iter().find(|x| x.0 == f).map(|x| x.1).unwrap_or(""), 26.0, p.text)].spacing(12.0).align_y(iced::Center),
@@ -432,7 +432,7 @@ pub fn view(a: &App) -> E<'_> {
     let body: E<'_> = match preview_face(a) {
         Some(_) if a.detail.as_deref() == Some("ithil") => {
             // board 4: her room now, and under it both looks in both styles
-            let mini = |i: usize| -> E<'_> {
+            let mini = |i: usize| -> E<'a> {
                 match a.looks.get(i) {
                     Some(h) => container(image(h.clone()).width(Length::Fixed(176.0)).height(Length::Fixed(132.0))).clip(true).style(ui::boxed(Color::BLACK, 6.0, None)).into(),
                     None => Space::new().width(Length::Fixed(176.0)).height(Length::Fixed(132.0)).into(),
