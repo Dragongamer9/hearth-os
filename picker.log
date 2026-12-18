@@ -1,0 +1,47 @@
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/5bi7jg8qt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[258:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[186:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7fce66076f00 but 0x0 is focused
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/oci9jg8qt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[258:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[186:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/2eicjg8qt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[186:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[258:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/pfifjg8qt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[258:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[186:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7fc2d448af60 but 0x0 is focused
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/3hiijg8qt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[258:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[186:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f9dbf078ea0 but 0x0 is focused
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/7kikjg8qt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[258:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[186:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f5db6083ea0 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f5db6083ea0 but 0x0 is focused

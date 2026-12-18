@@ -1,0 +1,11 @@
+{
+  "mode": "dark",
+  "look": "steam",
+  "accent": "",
+  "wallpaper": "builtin:slate-dusk",
+  "reduceMotion": false,
+  "glassMaterial": "on",
+  "glassSplit": 1,
+  "subTheme": "",
+  "wallMatch": true
+}

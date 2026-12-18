@@ -1,0 +1,4 @@
+total 1336
+drwxr-xr-x 2 root root    4096 Dec 18 08:45 .
+drwxr-xr-x 3 root root    4096 Dec 18 08:45 ..
+-rw-r--r-- 1 root root 1356314 Dec 18 08:45 Screenshot 2026-12-18 08-45-47.png

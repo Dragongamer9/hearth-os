@@ -1,0 +1,121 @@
+{
+ "idle": {
+  "hearth-notifyd": {
+   "cpu": 0.27,
+   "mb": 35.3,
+   "n": 1
+  },
+  "quickshell shell": {
+   "cpu": 0.17,
+   "mb": 455.2,
+   "n": 3
+  },
+  "perf-measure.py": {
+   "cpu": 0.07,
+   "mb": 17.1,
+   "n": 1
+  },
+  "labwc": {
+   "cpu": 0.0,
+   "mb": 96.7,
+   "n": 1
+  },
+  "python3": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 179
+  },
+  "hearth-buttons": {
+   "cpu": 0.0,
+   "mb": 22.9,
+   "n": 1
+  },
+  "hearth-disks": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-text": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-portal": {
+   "cpu": 0.0,
+   "mb": 77.6,
+   "n": 2
+  }
+ },
+ "Settings (cold)": {
+  "first": 0.58,
+  "ready": 0.9,
+  "mbBefore": 455.2,
+  "mbAfter": 474.2
+ },
+ "Settings \u203a Display (cold)": {
+  "first": 0.64,
+  "ready": 0.8,
+  "mbBefore": 461.8,
+  "mbAfter": 484.2
+ },
+ "Hearth Files (cold)": {
+  "first": 0.55,
+  "ready": 0.74,
+  "mbBefore": 465.6,
+  "mbAfter": 464.8
+ },
+ "Task Manager (cold)": {
+  "first": 0.29,
+  "ready": 0.6,
+  "mbBefore": 464.4,
+  "mbAfter": 491.1
+ },
+ "App menu (cold)": {
+  "first": 0.35,
+  "ready": null,
+  "mbBefore": 484.0,
+  "mbAfter": 500.9
+ },
+ "Quick Access (cold)": {
+  "first": 0.31,
+  "ready": 0.48,
+  "mbBefore": 483.7,
+  "mbAfter": 506.5
+ },
+ "Settings (warm)": {
+  "first": 0.59,
+  "ready": 0.92,
+  "mbBefore": 490.0,
+  "mbAfter": 505.3
+ },
+ "Settings \u203a Display (warm)": {
+  "first": 0.62,
+  "ready": 0.62,
+  "mbBefore": 492.0,
+  "mbAfter": 502.5
+ },
+ "Hearth Files (warm)": {
+  "first": 0.58,
+  "ready": 0.58,
+  "mbBefore": 490.3,
+  "mbAfter": 488.4
+ },
+ "Task Manager (warm)": {
+  "first": 0.29,
+  "ready": 0.6,
+  "mbBefore": 470.9,
+  "mbAfter": 492.9
+ },
+ "App menu (warm)": {
+  "first": 0.29,
+  "ready": null,
+  "mbBefore": 485.2,
+  "mbAfter": 505.3
+ },
+ "Quick Access (warm)": {
+  "first": 0.33,
+  "ready": 0.49,
+  "mbBefore": 488.2,
+  "mbAfter": 510.8
+ }
+}

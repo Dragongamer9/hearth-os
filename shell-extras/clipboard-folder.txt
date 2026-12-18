@@ -1,0 +1,7 @@
+total 20
+drwx------ 2 root root 4096 Dec 18 09:26 .
+drwxr-xr-x 4 root root 4096 Dec 18 09:25 ..
+-rw------- 1 root root    0 Dec 18 09:25 .index.json.lock
+-rw------- 1 root root   43 Dec 18 09:25 1797585952063191.txt
+-rw-r--r-- 1 root root  424 Dec 18 09:26 index.json
+-rw------- 1 root root 1544 Dec 18 09:26 index.json.bak
