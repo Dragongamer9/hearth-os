@@ -49,6 +49,7 @@ jobs:
           card=""
           # vkms is a platform device on older kernels and a "faux" device (no driver link) on newer ones: by its path
           for c in /sys/class/drm/card[0-9]*; do
+            case "$(basename "$c")" in *-*) continue ;; esac
             case "$(readlink -f "$c/device" 2>/dev/null) $(readlink -f "$c/device/driver" 2>/dev/null) $(cat "$c/device/uevent" 2>/dev/null)" in
               *vkms*) card="/dev/dri/$(basename "$c")" ;;
             esac
@@ -76,7 +77,7 @@ jobs:
         run: |
           set -u
           export XDG_RUNTIME_DIR=/tmp/rt
-          sudo -E /tmp/lessor "$CARD" Virtual-1 /tmp/hearth-cooler-kms 30 > /tmp/lessor.out 2> /tmp/helper.err &
+          sudo env XDG_RUNTIME_DIR=/tmp/rt /tmp/lessor "$CARD" Virtual-1 /tmp/hearth-cooler-kms 30 > /tmp/lessor.out 2> /tmp/helper.err &
           sleep 2
           cat /tmp/lessor.out
           grep -q '^leased Virtual-1' /tmp/lessor.out || { echo "::error title=lease::not leased: $(cat /tmp/lessor.out /tmp/helper.err | tr '\n' ' ')"; exit 1; }
