@@ -54,7 +54,7 @@ SetPage {
     function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ""; }
     // Try again / Show log for a service that's on but failing to start (hearth-home-server svc-fix / svc-log).
     property var svcLog: ({})
-    function fixSvc(id, label) { act.run(["svc-fix", id], () => { page.say(label + " is running again ✓"); page.refresh(); }, e => { page.say(e, true); page.refresh(); }); }
+    function fixSvc(id, label) { act.run(["svc-fix", id], r => { page.say((r && r.note) || (label + " is running again ✓")); page.refresh(); }, e => { page.say(e, true); page.refresh(); }); }
     function showLog(id) { act.run(["svc-log", id], r => { const l = Object.assign({}, page.svcLog); l[id] = (r.lines || []).slice(-8).join("\n") || "Nothing in the log yet"; page.svcLog = l; }, e => { const l = Object.assign({}, page.svcLog); l[id] = e; page.svcLog = l; }); }
     Component.onCompleted: refresh()
     onVisibleChanged: if (!visible) { modelsRm = 0; studioRm = 0; }
