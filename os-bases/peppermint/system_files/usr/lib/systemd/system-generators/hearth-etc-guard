@@ -19,6 +19,9 @@
 # /var/lib/hearth/apps looked missing here, Hearth's own drop-in for it was hidden at every start, and the unit's
 # ExecStart=/bin/false ran.
 # Never fails (a generator's failure is only logged); writes nothing when everything is there.
+# The Store's Boot checks part (hearth-boot-checks) runs this same file from /etc on images whose built-in one is older;
+# it stands aside by itself once the image's own line below is this number or higher. Raise it with every change here.
+# hearth-etc-guard-version: 2
 normal=${1:-/tmp} early=${2:-/tmp}
 ROOT=${HEARTH_GUARD_ROOT:-}   # tests: where the image's /usr is (empty: this system)
 ETC=${HEARTH_ETC_UNITS:-/etc/systemd/system}
@@ -26,6 +29,7 @@ USRU=${HEARTH_USR_UNITS:-/usr/lib/systemd/system}
 X11DM=${HEARTH_X11_DM:-/etc/X11/default-display-manager}
 DM=sddm.service
 DMBIN=/usr/bin/sddm
+KMSG=${HEARTH_GUARD_KMSG:-/dev/kmsg}   # tests and the Store's dry run: where its lines go
 
 missing_exec() {   # a unit file or drop-in: is one of its Exec…= programs in the image's places missing? ($miss: which)
   miss=
@@ -44,7 +48,7 @@ missing_exec() {   # a unit file or drop-in: is one of its Exec…= programs in 
   return 1
 }
 
-say() { { echo "hearth-etc-guard: $*" >/dev/kmsg; } 2>/dev/null || echo "hearth-etc-guard: $*" >&2; }
+say() { { echo "hearth-etc-guard: $*" >"$KMSG"; } 2>/dev/null || echo "hearth-etc-guard: $*" >&2; }
 
 dm_fallback=0
 # The display manager and the default target.

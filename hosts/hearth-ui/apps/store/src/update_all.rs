@@ -73,6 +73,7 @@ pub fn run() -> i32 {
                 let note = match e.id.as_str() {
                     "mantel" | "mantel-rust" => "Used from your next sign-in",
                     "hearth-link" | "hearth-session" => "Used after the next restart",
+                    "hearth-boot-checks" => "Downloaded: turn it on on its Store page (then used from the next restart)",
                     _ => "Used from its next start",
                 };
                 say(json!({"app": e.id, "name": e.name, "to": p.version, "state": "done", "pct": 100, "note": note}));
