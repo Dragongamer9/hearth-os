@@ -8,7 +8,7 @@ use hearth_cooler_screen::temp_in;
 use hearth_oss_kit_a as k;
 use hearth_ui::ui::{self, t, tb, tm, TitleMsgs, G};
 use hearth_ui::Pal;
-use iced::widget::{column, container, image, mouse_area, row, scrollable, Column, Row, Space};
+use iced::widget::{column, container, image, mouse_area, responsive, row, scrollable, Column, Row, Space};
 use iced::{Color, Element, Length};
 use serde_json::{json, Value};
 
@@ -429,19 +429,8 @@ pub fn view<'a>(a: &'a App) -> E<'a> {
         (Page::Faces, Some(f)) => row![k::click(t("Faces ›", 26.0, p.muted), Some(Msg::Back)), tm(conf::FACES.iter().find(|x| x.0 == f).map(|x| x.1).unwrap_or(""), 26.0, p.text)].spacing(12.0).align_y(iced::Center),
         _ => row![tm(PAGES.iter().find(|x| x.0 == a.page).map(|x| x.1).unwrap_or(""), 26.0, p.text)],
     };
-    let body: E<'_> = match preview_face(a) {
-        Some(_) if a.detail.as_deref() == Some("ithil") => {
-            // board 4: her room now, and under it both looks in both styles
-            let mini = |i: usize| -> E<'a> {
-                match a.looks.get(i) {
-                    Some(h) => container(image(h.clone()).width(Length::Fixed(176.0)).height(Length::Fixed(132.0))).clip(true).style(ui::boxed(Color::BLACK, 6.0, None)).into(),
-                    None => Space::new().width(Length::Fixed(176.0)).height(Length::Fixed(132.0)).into(),
-                }
-            };
-            let looks = column![tb("Both looks, both styles", 15.0, p.text), row![mini(0), mini(1)].spacing(14.0), row![mini(2), mini(3)].spacing(14.0)].spacing(10.0);
-            row![column![lcd(a, 0.6, caption(a)), looks].spacing(12.0).width(Length::Shrink), container(list(a)).width(Length::Fill)].spacing(22.0).into()
-        }
-        Some(_) => row![container(lcd(a, 0.62, caption(a))).width(Length::Shrink), container(list(a)).width(Length::Fill)].spacing(22.0).into(),
+    let body: E<'a> = match preview_face(a) {
+        Some(_) => responsive(move |size: iced::Size| body_at(a, size.width, size.height)).into(),
         None => list(a),
     };
     let main = column![container(title).padding(k::pad(0.0, 0.0, 14.0, 0.0)), body].padding(k::pad(20.0, 28.0, 10.0, 28.0)).width(Length::Fill).height(Length::Fill);
@@ -463,6 +452,34 @@ pub fn view<'a>(a: &'a App) -> E<'a> {
         open: Msg::Describe(hearth_ui::describe::DMsg::Open),
     };
     k::window(&p, &a.describe, bar, base, ("", ""), Msg::Resize, Msg::Describe)
+}
+
+/// A page with the cooler's picture, fitted to the room there is (red flag 16: nothing cut off at any scale): the
+/// picture beside the rows when there's room for both, else a smaller one above them. Faces › Ithil's four small
+/// pictures go under hers (scrolling with it when the window is short), and only beside the rows.
+fn body_at<'a>(a: &'a App, w: f32, h: f32) -> E<'a> {
+    const ROWS_MIN: f32 = 380.0;
+    let ithil = a.detail.as_deref() == Some("ithil");
+    let side = ((w - 22.0 - ROWS_MIN - 24.0) / 640.0).min((h - 40.0) / 480.0).min(if ithil { 0.6 } else { 0.62 });
+    if side >= 0.3 {
+        let left: E<'a> = if ithil {
+            let mw = ((640.0 * side + 24.0 - 14.0) / 2.0).floor();
+            let mini = |i: usize| -> E<'a> {
+                match a.looks.get(i) {
+                    Some(hd) => container(image(hd.clone()).width(Length::Fixed(mw)).height(Length::Fixed(mw * 0.75))).clip(true).style(ui::boxed(Color::BLACK, 6.0, None)).into(),
+                    None => Space::new().width(Length::Fixed(mw)).height(Length::Fixed(mw * 0.75)).into(),
+                }
+            };
+            let looks = column![tb("Both looks, both styles", 15.0, a.p.text), row![mini(0), mini(1)].spacing(14.0), row![mini(2), mini(3)].spacing(14.0)].spacing(10.0);
+            scrollable(column![lcd(a, side, caption(a)), looks].spacing(12.0).padding(k::pad(0.0, 10.0, 8.0, 0.0))).width(Length::Shrink).height(Length::Fill).into()
+        } else {
+            lcd(a, side, caption(a))
+        };
+        return row![container(left).width(Length::Shrink), container(list(a)).width(Length::Fill)].spacing(22.0).into();
+    }
+    // narrow or short: the picture above the rows, at most 40 % of the height
+    let s = ((w - 24.0) / 640.0).min((h * 0.4 - 34.0) / 480.0).clamp(0.12, 0.62);
+    column![container(lcd(a, s, caption(a))).width(Length::Fill).center_x(Length::Fill), container(list(a)).height(Length::Fill)].spacing(12.0).into()
 }
 
 /// A choice in a list: most set their key; Dim at night's sets its three.
