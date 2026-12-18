@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 243,
+  "serial": 244,
   "apps": [
     {
       "id": "command-center",
@@ -2466,6 +2466,26 @@
       "partId": "hearth-pilot",
       "tagline": "Tell your PC what to do, and watch it do it",
       "about": "Hold Super+Space (or View + Guide on a controller), say what you want, let go. It presses buttons straight through the apps, so most jobs need no pictures, and it always asks before it sends, deletes for good, buys, changes passwords or system settings, or installs. It plays single-player games too, turn by turn with Claude, and replays moves you teach it. What you say is heard on this PC. Claude's API is paid per use, separate from a Claude plan."
+    },
+    {
+      "id": "part-hearth-boot-checks",
+      "name": "Boot checks",
+      "kind": "builtin",
+      "part": {
+        "id": "hearth-boot-checks",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-boot-checks-setup.py",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-boot-checks-1.18.1/hearth-boot-checks-1.18.1.tar.gz",
+        "sha256": "c21fc6ec032a41d528fd2a3ac44fe2a29f9a85711dc5fbc94f484a62322fae6a",
+        "size": 20474,
+        "notes": [
+          "The fixed boot check: it only judges programs under /usr, /bin, /sbin and /lib, so it no longer hides Jellyfin's settings",
+          "Turn it on from its card in the Store (asks for your admin password once); used from the next restart",
+          "If anything goes wrong at start-up, the built-in check from Hearth OS runs instead"
+        ]
+      },
+      "group": "services"
     }
   ],
   "tests": [
