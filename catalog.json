@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 247,
+  "serial": 248,
   "apps": [
     {
       "id": "command-center",
@@ -218,15 +218,14 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.31",
+        "version": "1.18.32",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.31/mantel-1.18.31.tar.gz",
-        "sha256": "601058a0155403b79fd565c201c8fa37d5d4d939b0f56faeabd081eff8563dfc",
-        "size": 10959840,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.32/mantel-1.18.32.tar.gz",
+        "sha256": "c6b3d019d5dec67a469f11aea6505f7966fdc9e1da4dc40d8015667846bf447e",
+        "size": 11094280,
         "notes": [
-          "The cooler's screen stays on when the PC goes idle (new switch: Turn off with the other screens when the PC is idle)",
-          "AI voices: Settings says in plain words why they can't start, and Try again downloads the voice program again if it's damaged"
+          "Restore points and Storage: sizes update live, a low-space warning, and the notification says which dates were removed"
         ]
       },
       "group": "desktop"
