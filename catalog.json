@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 256,
+  "serial": 257,
   "apps": [
     {
       "id": "command-center",
@@ -354,14 +354,14 @@
       "open": "hearth-family-app",
       "part": {
         "id": "hearth-family-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-family-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-family-app-1.18.3/hearth-family-app-1.18.3.tar.gz",
-        "sha256": "65dfc94ff7180fc7318e031fff228e2279cba6e589071dde0d6b67802a81df71",
-        "size": 7203887,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-family-app-1.18.4/hearth-family-app-1.18.4.tar.gz",
+        "sha256": "8ddbb63ac9dc710d3cae312574546f5d8357548a87f932d18bdfdee9b0bd6622",
+        "size": 7464980,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
         ]
       },
       "group": "apps"
