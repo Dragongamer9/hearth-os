@@ -178,7 +178,7 @@ fn failing_rows<'a>(p: &Pal, st: &St, a: &Value, id: &str, label: &str) -> Vec<E
         return out;
     }
     out.push(r("warn", format!("{label} is on, but failing to start")).sub(format!("{}. Try again loads its settings again and starts it; Show log says what it printed", cap(&s(a, "failReason"))))
-        .value("Try again").on(act(H::Hs, &["svc-fix", id]).ok(format!("{label} is running again ✓")).secs(120).msg()).el(p));
+        .value("Try again").on(act(H::Hs, &["svc-fix", id]).ok(format!("{{note|{label} is running again ✓}}")).secs(120).msg()).el(p));
     let slot = format!("svclog:{id}");
     let logs = st.get(&slot);
     let lines: Vec<String> = arr(logs, "lines").iter().map(vs).collect();
@@ -196,6 +196,8 @@ fn run_chip(a: &Value, healthy: bool) -> (String, Ck) {
     }
     if b(a, "active") && healthy {
         ("Running".into(), Ck::Ok)
+    } else if b(a, "failing") {
+        ("Not running".into(), Ck::Warn)
     } else {
         ("Starting".into(), Ck::Off)
     }
@@ -454,6 +456,9 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             format!("Off · Kokoro-FastAPI {} is installed", if s(voi, "version").is_empty() { s(voi, "tag") } else { s(voi, "version") })
         } else if b(voi, "paused") {
             "Stopped while you play (Light mode); it starts again after".into()
+        } else if b(voi, "failing") {
+            // chris-hearth (Dec 14): stopped after a few quick failures; never "Starting…" forever (red flags 18, 20)
+            format!("On, but failing to start: {}", s(voi, "failReason"))
         } else if b(voi, "active") {
             if b(voi, "healthy") { format!("Running · {}", if n(voi, "voices") > 0.0 { format!("{} voices", s(voi, "voices")) } else { "ready".into() }) } else { "Starting… (loading the voice model)".into() }
         } else {
@@ -461,6 +466,9 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         };
         let (c, k) = run_chip(voi, b(voi, "healthy"));
         rs.add(r("wave", "AI voices").sub(sub).chip(c, k).value(if on { "Your devices only" } else { "" }).switch(p, on, Some(hs_set("voicesOn", onoff(!on), if on { "AI voices off" } else { "AI voices on: only your devices (the Hearth network), and this PC" }))).el(p));
+        for e in failing_rows(p, st, voi, "kokoro", "AI voices") {
+            rs.add(e);
+        }
         let mut inner = Vec::new();
         let url = s(voi, "url");
         inner.push(r("clipboard", "Paste this into the Command Center").sub(if url.is_empty() { format!("Turn on the Hearth network (Settings › Hearth network) to get the address for your other devices. On this PC: {}", s(voi, "local")) } else { format!("{url} · in Settings › Voice › Speech servers › Kokoro-FastAPI") }).value(if url.is_empty() { "" } else { "Copy" }).on_maybe((!url.is_empty()).then(|| Msg::Copy(url.clone()))).el(p));
@@ -1225,6 +1233,14 @@ pub fn gaming<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_service_that_gave_up_is_not_running_never_starting() {
+        // chris-hearth (Dec 14): AI voices stopped after a few quick failures while Settings said "Starting…"
+        let a = serde_json::json!({"on": true, "failing": true, "failReason": "its download on this PC is damaged"});
+        assert_eq!(super::run_chip(&a, false).0, "Not running");
+        assert_eq!(super::run_chip(&serde_json::json!({"on": true, "active": true}), true).0, "Running");
+    }
+
     #[test]
     fn model_names() {
         for ok in ["qwen3:8b", "huihui_ai/qwen3-abliterated:14b", "hf.co/unsloth/Qwen3-30B-A3B-GGUF:Q4_K_M", "llama3"] {

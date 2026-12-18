@@ -206,6 +206,7 @@ pub fn rows(a: &App) -> Vec<R> {
             night = night.lr(Some(Msg::Set("night", json!(false))), Some(Msg::Set("night", json!(true))));
             v.push(night);
             v.push(r(Some(G::Power), "Turn off when the PC sleeps or locks", "", Right::Switch(c.off_locked), Some(Msg::Set("offLocked", json!(!c.off_locked)))));
+            v.push(r(Some(G::Power), "Turn off with the other screens when the PC is idle", if c.off_idle { "On: it goes dark with them" } else { "Off: it keeps showing while the others are off" }, Right::Switch(c.off_idle), Some(Msg::Set("offIdle", json!(!c.off_idle)))));
             v.push(r(Some(G::Display), "Never use it as a desktop screen", "Hearth keeps windows, Game Mode and the main screen off it", Right::Words("Always".into()), None));
             v.push(r(Some(G::Gear), "Settings › Hearth › Cooler screen", "The same choices, findable by searching \"cooler\"", Right::Chev, Some(Msg::OpenSettings)).group("In Settings"));
         }
