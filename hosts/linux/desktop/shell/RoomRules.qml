@@ -78,13 +78,14 @@ ColumnLayout {
 
     GridLayout {
         Layout.fillWidth: true
-        columns: rr.width >= 1150 ? 2 : 1
+        columns: rr.width >= 1100 ? 2 : 1
         columnSpacing: 20; rowSpacing: 16
         // ================= the rule list
         ColumnLayout {
             id: listCol
             Layout.fillWidth: true
-            Layout.preferredWidth: rr.width >= 1150 ? rr.width * 0.42 : -1
+            Layout.preferredWidth: 42     // (shares with the rule's card 42 : 58; never sized from its own text)
+            Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
             spacing: 8
             RowLayout { RoomCaption { text: "Rules · the higher one wins" } Text { text: "drag a rule by its grip to change the order"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 } }
@@ -150,6 +151,8 @@ ColumnLayout {
         // ================= the rule picked
         Rectangle {
             Layout.fillWidth: true
+            Layout.preferredWidth: 58
+            Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
             visible: !!rr.r
             implicitHeight: det.implicitHeight + 32
