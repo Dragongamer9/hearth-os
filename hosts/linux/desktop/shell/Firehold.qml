@@ -361,11 +361,13 @@ Scope {
     FhPanel { id: fhQuick; name: "hearth-firehold-quick"; source: "FireholdQuick.qml"; screen: fhs.panelScreen }
     FhPanel { id: fhList; name: "hearth-firehold-notifications"; source: "FireholdHistory.qml"; screen: fhs.panelScreen }
     Connections { target: fhQuick.content; ignoreUnknownSignals: true; function onOpenNotifications() { fhQuick.close(); fhList.toggle(); } }
-    // (by file name: the cards are copied in when the image is built; without them Mantel's own pop-ups stay)
+    // (by file name: the cards are copied in when the image is built; without them Mantel's own pop-ups stay). Looked
+    // for only once they're wanted: a LazyLoader's source is read as soon as it's set, and since Plasma's package left
+    // (Dec 12) no image has the file, so every start logged "FireholdCards.qml: File not found".
     LazyLoader {
         id: fhCards
         active: fhs.unlocked && fhs.sharedCouch
-        source: "FireholdCards.qml"
+        component: fhs.unlocked && fhs.sharedCouch ? Qt.createComponent("FireholdCards.qml") : null
         onItemChanged: if (item) { item.screen = Qt.binding(() => fhs.panelScreen); item.openList.connect(() => fhList.toggle()); }
     }
     function toggleQuick() { if (sharedCouch) { fhList.close(); fhQuick.toggle(); } else if (quick) quick.toggle(); }
