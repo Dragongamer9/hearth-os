@@ -459,7 +459,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         mouse_area(
             container(if on { ts(label, 13.0, p.text) } else { t(label, 13.0, p.muted) })
                 .padding(Padding { top: 5.0, right: 12.0, bottom: 5.0, left: 12.0 })
-                .style(ui::boxed(if on { p.panel } else { Color::TRANSPARENT }, p.r(6.0), None)),
+                .style(event_surface(p, if on { p.panel } else { Color::TRANSPARENT }, p.r(6.0), None)),
         )
         .on_press(Msg::Weeks(w))
         .interaction(mouse::Interaction::Pointer)
@@ -500,7 +500,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         let bg = if picked { Pal::mix(p.panel, p.accent, 0.18) } else { Color::TRANSPARENT };
         // The picked column, ringed in the accent while the chart has the keyboard (as Mantel's).
         let line = if picked && a.zone == Zone::Chart { Some((p.accent, 1.0)) } else { None };
-        mouse_area(container(inner).center_x(Length::FillPortion(1)).center_y(Length::Fixed(h)).style(ui::boxed(bg, 0.0, line)))
+        mouse_area(container(inner).center_x(Length::FillPortion(1)).center_y(Length::Fixed(h)).style(event_surface(p, bg, 0.0, line)))
             .on_press(Msg::PickDay(i))
             .interaction(mouse::Interaction::Pointer)
             .into()
@@ -553,7 +553,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         .align_y(iced::Center)
         .padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 });
         let bg = if here { p.sel() } else { Color::TRANSPARENT };
-        list = list.push(mouse_area(container(line).center_y(Length::Fixed(52.0)).width(Length::Fill).style(ui::boxed(bg, 0.0, None))).on_press(Msg::PickEvent(i)));
+        list = list.push(mouse_area(container(line).center_y(Length::Fixed(52.0)).width(Length::Fill).style(event_surface(p, bg, 0.0, None))).on_press(Msg::PickEvent(i)));
         list = list.push(hline(grid));
     }
     if !a.loading && a.cur().is_some() && evs.is_empty() {
@@ -569,7 +569,7 @@ fn view(a: &App) -> Element<'_, Msg> {
     .padding(1.0)
     .width(Length::Fill)
     .height(Length::Fill)
-    .style(ui::boxed(p.panel, p.r(10.0), Some((p.line, 1.0))));
+    .style(event_surface(p, p.panel, p.r(10.0), Some((p.line, 1.0))));
 
     // its blocks (hearth_ui::blocks): moved, sized, hidden or restyled; as it was when nothing is
     let blocks = hearth_ui::arrange::parts(
@@ -591,7 +591,7 @@ fn view(a: &App) -> Element<'_, Msg> {
                 .padding(Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 20.0 })
                 .center_y(Length::Fixed(64.0))
                 .width(Length::Fill)
-                .style(ui::boxed(p.bg2, 0.0, None));
+                .style(event_surface(p, p.bg2, 0.0, None));
             let chart = container(column![ps.take("stability"), gap(1.0, 10.0), ps.take("marks"), ps.take("days")]).padding(Padding { top: 12.0, right: 0.0, bottom: 12.0, left: 0.0 });
             column![header, hline(p.line), chart, container(ps.take("events")).padding(Padding { top: 0.0, right: 20.0, bottom: 16.0, left: 20.0 }).height(Length::Fill)].into()
         },
@@ -622,7 +622,7 @@ fn details<'a>(a: &'a App, d: &'a Value) -> Element<'a, Msg> {
             container(text(detail).size(12.0).color(Pal::mix(p.text, p.muted, 0.3)).font(iced::Font::MONOSPACE).wrapping(text::Wrapping::Glyph))
                 .padding(10.0)
                 .width(Length::Fill)
-                .style(ui::boxed(p.bg2, 6.0, None)),
+                .style(event_surface(p, p.bg2, 6.0, None)),
         );
     }
     if a.sending || !a.send_msg.is_empty() {
@@ -660,4 +660,27 @@ fn main() -> iced::Result {
         .window(app::window("hearth-reliability", (1000.0, 680.0), (760.0, 520.0)))
         .default_font(app::INTER)
         .run()
+}
+
+fn event_surface(p: Pal, bg: iced::Color, r: f32, line: Option<(iced::Color, f32)>)
+    -> impl Fn(&iced::Theme) -> iced::widget::container::Style
+{
+    let glass = p.glass_alpha().is_some() && bg.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && c == p.line => Some((p.glass_rim(), w)),
+        None if glass && r > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    ui::boxed(if glass { p.glass_surface(bg, p.text) } else { bg }, r, edge)
+}
+
+#[test]
+fn reliability_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = event_surface(p, p.panel, 12.0, Some((p.line, 1.0)))(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

@@ -1072,7 +1072,7 @@ fn programs(a: &App, b: &Bottle) -> E<'static, Msg> {
         )
         .padding(11.0)
         .width(Length::FillPortion(1))
-        .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+        .style(panel_box_style(p));
         r = r.push(card);
         if i % 3 == 2 || i + 1 == n {
             for _ in 0..(2 - i % 3) {
@@ -1207,7 +1207,7 @@ fn settings(a: &App, b: &Bottle) -> E<'static, Msg> {
         row![k::chip(&p, "Back up the bottle", Ch::Plain, Sz::Sm, (!a.busy).then_some(Msg::Backup)), k::chip(&p, "Copy it", Ch::Plain, Sz::Sm, (!a.busy).then_some(Msg::Copy)), k::chip(&p, "Delete…", Ch::Bad, Sz::Sm, Some(Msg::Pop(Pop::Delete)))].spacing(6.0),
     ]
     .spacing(2.0);
-    container(scrollable(c).height(Length::Fill)).width(Length::Fixed(262.0)).height(Length::Fill).padding(k::pad(12.0, 14.0, 12.0, 14.0)).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.15), 0.0, None)).into()
+    container(scrollable(c).height(Length::Fill)).width(Length::Fixed(262.0)).height(Length::Fill).padding(k::pad(12.0, 14.0, 12.0, 14.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.15), 0.0, None)).into()
 }
 
 fn page(a: &App) -> E<'_, Msg> {
@@ -1488,4 +1488,20 @@ mod tests {
         assert_eq!(pretty_runner("sys-wine-9.20"), "Wine 9.20");
         assert_eq!(pretty_runner("proton-hearth-9-4"), "Proton Hearth 9-4");
     }
+}
+
+fn panel_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))
+}
+
+#[test]
+fn bottles_panel_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = panel_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

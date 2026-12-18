@@ -9,6 +9,7 @@ use iced::{mouse, Color, Element, Length, Padding};
 use serde_json::Value;
 
 use crate::sample::{Group, Sample};
+use crate::widgets::{glass_ink, glass_tint, pane, rim};
 use crate::{App, Msg, Page, SheetKind};
 
 // ------------------------------------------------------------------ numbers in words
@@ -199,7 +200,7 @@ pub fn view(a: &App) -> Element<'_, Msg> {
         .padding(Padding { top: 0.0, right: 6.0, bottom: 0.0, left: 10.0 }),
     )
     .width(Length::Fixed(440.0))
-    .style(ui::boxed(p.panel2, p.r(6.0), Some((p.line, 1.0))))
+    .style(pane(p, p.panel2, p.r(6.0), Some((p.line, 1.0))))
     .into();
     let title = hearth_ui::describe::title_bar(&p, &a.describe, G::Tasks, "Task Manager", Some(search), TitleMsgs { drag: Msg::Drag, maximize: Msg::Maximize, minimize: Some(Msg::Minimize), close: Msg::Close }, Pal::mix(p.bg, Color::BLACK, 0.25), Msg::Describe(hearth_ui::describe::DMsg::Open));
 
@@ -269,7 +270,7 @@ fn rail(a: &App) -> Element<'_, Msg> {
             container(row![mark, gap(9.0, 1.0), inner].align_y(iced::Center))
                 .center_y(Length::Fixed(38.0))
                 .width(Length::Fill)
-                .style(ui::boxed(if on { p.panel2 } else { Color::TRANSPARENT }, p.r(6.0), None)),
+                .style(ui::boxed(glass_tint(&p, if on { p.panel2 } else { Color::TRANSPARENT }), p.r(6.0), None)),
         )
         .on_press(Msg::Page(pg))
         .interaction(mouse::Interaction::Pointer)
@@ -297,7 +298,7 @@ fn rail(a: &App) -> Element<'_, Msg> {
     for e in hearth_ui::describe::arrange(&a.describe, "rail", pieces) {
         col = col.push(e);
     }
-    container(col).width(Length::Fixed(if folded { 64.0 } else { 210.0 })).height(Length::Fill).style(ui::boxed(Pal::mix(p.bg, p.panel, 0.4), 0.0, None)).into()
+    container(col).width(Length::Fixed(if folded { 64.0 } else { 210.0 })).height(Length::Fill).style(pane(p, Pal::mix(p.bg, p.panel, 0.4), 0.0, None)).into()
 }
 
 /// Edit layout in the rail, over Settings (the owner, Nov 24: always findable): the page in front, edited in place.
@@ -397,13 +398,13 @@ fn tabs<'a>(a: &App, list: &[(&'static str, &'static str)], cur: &str, on: fn(&'
             mouse_area(
                 container(if sel { ts(*label, 13.0, p.text) } else { t(*label, 13.0, p.muted) })
                     .padding(Padding { top: 6.0, right: 12.0, bottom: 6.0, left: 12.0 })
-                    .style(ui::boxed(if sel { p.panel2 } else { Color::TRANSPARENT }, p.r(6.0), None)),
+                    .style(ui::boxed(glass_tint(&p, if sel { p.panel2 } else { Color::TRANSPARENT }), p.r(6.0), None)),
             )
             .on_press(on(*id))
             .interaction(mouse::Interaction::Pointer),
         );
     }
-    container(r).padding(2.0).style(ui::boxed(p.bg2, p.r(8.0), Some((p.line, 1.0)))).into()
+    container(r).padding(2.0).style(pane(p, p.bg2, p.r(8.0), Some((p.line, 1.0)))).into()
 }
 
 fn page(a: &App) -> Element<'_, Msg> {
@@ -520,7 +521,7 @@ fn row_view<'a>(a: &'a App, key: String, cols: &[Col], cells: Vec<Cell>, lead: O
         }
         r = r.push(container(content).width(width_of(c)).height(Length::Fixed(h)).center_y(Length::Fixed(h)).padding(Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 8.0 }).clip(true).style(ui::boxed(heat_bg(&p, v.heat), 0.0, None)));
     }
-    let bg = if selected { p.sel() } else { Color::TRANSPARENT };
+    let bg = glass_tint(&p, if selected { p.sel() } else { Color::TRANSPARENT });
     mouse_area(container(r).width(Length::Fill).style(ui::boxed(bg, 0.0, if selected { Some((p.accent, 1.0)) } else { None })))
         .on_press(Msg::Select(key.clone()))
         .on_right_press(Msg::RowMenu(key.clone()))
@@ -1135,7 +1136,7 @@ fn performance(a: &App) -> Element<'_, Msg> {
         .spacing(10.0)
         .align_y(iced::Center);
         tiles = tiles.push(
-            mouse_area(container(tile).padding(Padding { top: 8.0, right: 8.0, bottom: 8.0, left: 10.0 }).width(Length::Fill).style(ui::boxed(if lit { p.panel2 } else { Color::TRANSPARENT }, p.r(6.0), None)))
+            mouse_area(container(tile).padding(Padding { top: 8.0, right: 8.0, bottom: 8.0, left: 10.0 }).width(Length::Fill).style(ui::boxed(glass_tint(&p, if lit { p.panel2 } else { Color::TRANSPARENT }), p.r(6.0), None)))
                 .on_press(Msg::PerfDevice(d.key.clone()))
                 .interaction(mouse::Interaction::Pointer),
         );
@@ -1159,7 +1160,7 @@ fn performance(a: &App) -> Element<'_, Msg> {
         if fresh {
             r = r.push(crate::widgets::new_tag(&p));
         }
-        mouse_area(container(r).padding(Padding { top: 7.0, right: 18.0, bottom: 7.0, left: 18.0 }).style(ui::boxed(if on { p.panel2 } else { Color::TRANSPARENT }, p.r(8.0), if on { Some((p.line, 1.0)) } else { None })))
+        mouse_area(container(r).padding(Padding { top: 7.0, right: 18.0, bottom: 7.0, left: 18.0 }).style(ui::boxed(glass_tint(&p, if on { p.panel2 } else { Color::TRANSPARENT }), p.r(8.0), if on { rim(&p, Some((p.line, 1.0))) } else { None })))
             .on_press(Msg::PerfTab(id))
             .interaction(mouse::Interaction::Pointer)
             .into()
@@ -1303,7 +1304,7 @@ fn settings(a: &App) -> Element<'_, Msg> {
                 mouse_area(
                     container(if on { ts(*label, 12.0, p.ink) } else { t(*label, 12.0, p.text) })
                         .padding(Padding { top: 5.0, right: 10.0, bottom: 5.0, left: 10.0 })
-                        .style(ui::boxed(if on { p.accent } else { p.panel2 }, p.r(6.0), None)),
+                        .style(ui::boxed(if on { glass_ink(&p, p.accent) } else { glass_tint(&p, p.panel2) }, p.r(6.0), None)),
                 )
                 .on_press(Msg::Pref(key, Value::String(id.to_string())))
                 .interaction(mouse::Interaction::Pointer),
@@ -1314,7 +1315,7 @@ fn settings(a: &App) -> Element<'_, Msg> {
     let switch = |key: &'static str, on: bool| -> Element<'static, Msg> {
         let knob = container(Space::new()).width(Length::Fixed(16.0)).height(Length::Fixed(16.0)).style(ui::boxed(if on { p.ink } else { p.muted }, 8.0, None));
         let inner = if on { row![Space::new().width(Length::Fill), knob] } else { row![knob, Space::new().width(Length::Fill)] };
-        mouse_area(container(inner).padding(3.0).width(Length::Fixed(42.0)).style(ui::boxed(if on { p.accent } else { p.panel2 }, 11.0, Some((p.line, 1.0)))))
+        mouse_area(container(inner).padding(3.0).width(Length::Fixed(42.0)).style(ui::boxed(if on { glass_ink(&p, p.accent) } else { glass_tint(&p, p.panel2) }, 11.0, rim(&p, Some((p.line, 1.0))))))
             .on_press(Msg::Pref(key, Value::Bool(!on)))
             .interaction(mouse::Interaction::Pointer)
             .into()
@@ -1369,15 +1370,15 @@ fn menu<'a>(a: &'a App, m: &'a crate::Menu) -> Element<'a, Msg> {
             r = r.push(t1(it.key.clone(), 12.0, p.muted));
         }
         let lit = i == m.sel;
-        let bx = container(r).padding(Padding { top: 6.0, right: 12.0, bottom: 6.0, left: 8.0 }).width(Length::Fill).style(ui::boxed(if lit { p.sel() } else { Color::TRANSPARENT }, p.r(4.0), None));
+        let bx = container(r).padding(Padding { top: 6.0, right: 12.0, bottom: 6.0, left: 8.0 }).width(Length::Fill).style(ui::boxed(glass_tint(&p, if lit { p.sel() } else { Color::TRANSPARENT }), p.r(4.0), None));
         col = col.push(if it.enabled { mouse_area(bx).on_press(Msg::MenuPick(i)).interaction(mouse::Interaction::Pointer) } else { mouse_area(bx) });
     }
     container(col)
         .padding(4.0)
         .width(Length::Fixed(330.0))
         .style(move |_t: &iced::Theme| container::Style {
-            background: Some(iced::Background::Color(p.panel)),
-            border: iced::Border { color: p.line, width: 1.0, radius: p.r(8.0).into() },
+            background: Some(iced::Background::Color(glass_tint(&p, p.panel))),
+            border: iced::Border { color: if p.glass_alpha().is_some() { p.glass_rim() } else { p.line }, width: 1.0, radius: p.r(8.0).into() },
             shadow: iced::Shadow { color: Color { a: 0.45, ..Color::BLACK }, offset: iced::Vector::new(0.0, 6.0), blur_radius: 18.0 },
             ..container::Style::default()
         })
@@ -1392,7 +1393,7 @@ fn sheet(a: &App) -> Element<'_, Msg> {
     if ask {
         col = col.push(
             text_input(if sh.kind == SheetKind::Run { "Program" } else { "" }, &sh.input)
-                .on_input(Msg::SheetInput)
+                .style(ui::field_style(p)).on_input(Msg::SheetInput)
                 .on_submit(Msg::SheetOk)
                 .size(14.0)
                 .padding(8.0),

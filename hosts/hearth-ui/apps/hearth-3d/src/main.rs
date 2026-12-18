@@ -1048,10 +1048,10 @@ fn rail(a: &App) -> E<'_, Msg> {
             c = c.push(container(ui::hline(p.line)).width(Length::Fixed(28.0)).padding(k::pad(3.0, 0.0, 6.0, 0.0)));
         }
         let on = a.tool == i;
-        let tile = container(ui::glyph(*g, if on { p.accent } else { p.muted }, 15.0, 1.8)).center_x(Length::Fixed(32.0)).center_y(Length::Fixed(32.0)).style(ui::boxed(if on { Pal::mix(p.panel2, p.accent, 0.2) } else { Color::TRANSPARENT }, 8.0, Some((if on { p.accent } else { Color::TRANSPARENT }, 1.0))));
-        c = c.push(iced::widget::tooltip(k::click(tile, Some(Msg::Tool(i))), container(t(names[i], 11.0, p.text)).padding(5.0).style(ui::boxed(p.panel2, 6.0, Some((p.line, 1.0)))), iced::widget::tooltip::Position::Right));
+        let tile = container(ui::glyph(*g, if on { p.accent } else { p.muted }, 15.0, 1.8)).center_x(Length::Fixed(32.0)).center_y(Length::Fixed(32.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.panel2, p.accent, 0.2) } else { Color::TRANSPARENT }, 8.0, Some((if on { p.accent } else { Color::TRANSPARENT }, 1.0))));
+        c = c.push(iced::widget::tooltip(k::click(tile, Some(Msg::Tool(i))), container(t(names[i], 11.0, p.text)).padding(5.0).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, 6.0, Some((p.line, 1.0)))), iced::widget::tooltip::Position::Right));
     }
-    container(c).width(Length::Fixed(44.0)).height(Length::Fill).padding(k::pad(10.0, 6.0, 10.0, 6.0)).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None)).into()
+    container(c).width(Length::Fixed(44.0)).height(Length::Fill).padding(k::pad(10.0, 6.0, 10.0, 6.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None)).into()
 }
 
 /// The path of collections down to an object ("Mech › Body").
@@ -1141,7 +1141,7 @@ fn viewport(a: &App) -> E<'_, Msg> {
         stats = stats.push(k::mu1::<Msg>(&p, format!("{} · {} faces · {} points", o.name, k::commas(o.faces), k::commas(o.points)), 11.0));
     }
     stats = stats.push(k::mu1::<Msg>(&p, format!("Scene: {} faces · {} objects picked of {}", k::commas(faces), a.picked.len(), a.scene.objects.len()), 11.0));
-    let hint = container(t("G move · R turn · S size · Tab edit · numbers 1–9 views", 11.0, p.text).wrapping(Wrapping::None)).padding(k::pad(5.0, 10.0, 5.0, 10.0)).style(ui::boxed(Pal::a(k::rgb("#173040"), 0.9), 6.0, Some((k::BLUE, 1.0))));
+    let hint = container(t("G move · R turn · S size · Tab edit · numbers 1–9 views", 11.0, p.text).wrapping(Wrapping::None)).padding(k::pad(5.0, 10.0, 5.0, 10.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::a(k::rgb("#173040"), 0.9), 6.0, Some((k::BLUE, 1.0))));
     let mut layers = stack![canvas];
     if a.loading || a.busy {
         layers = layers.push(container(k::mu::<Msg>(&p, if a.loading { "Blender is opening the file…" } else { "Blender is at work…" }, 12.0)).center_x(Length::Fill).padding(k::pad(52.0, 0.0, 0.0, 0.0)));
@@ -1167,7 +1167,7 @@ fn tree_rows<'a>(a: &'a App, c: &Coll, depth: usize, out: &mut Column<'a, Msg>) 
         } else {
             r = r.push(t("◉ ▣", 11.0, p.muted));
         }
-        k::click(container(r).padding(k::pad(4.0, 6.0, 4.0, 4.0)).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel2, p.accent, 0.18) } else { Color::TRANSPARENT }, 6.0, None)), Some(msg))
+        k::click(container(r).padding(k::pad(4.0, 6.0, 4.0, 4.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.panel2, p.accent, 0.18) } else { Color::TRANSPARENT }, 6.0, None)), Some(msg))
     };
     let folded = a.folded.contains(&c.name);
     let n_inside = c.objects.len() + c.children.len();
@@ -1203,7 +1203,7 @@ fn xyz<'a>(a: &'a App, r: usize, label: &str) -> E<'a, Msg> {
     let mut row_ = Row::new().spacing(5.0).align_y(iced::Center).push(container(t(label.to_string(), 12.0, p.text)).width(Length::Fixed(52.0)));
     for c in 0..3 {
         let inp = k::input(&p, "", &a.fields[r][c], move |s| Msg::Field(r, c, s)).on_submit(Msg::Commit(r, c)).width(Length::Fill);
-        row_ = row_.push(container(row![tb(["X", "Y", "Z"][c], 11.0, cols[c]), inp].spacing(4.0).align_y(iced::Center)).padding(k::pad(0.0, 0.0, 0.0, 8.0)).width(Length::FillPortion(1)).style(ui::boxed(p.bg, p.r(7.0), Some((p.line, 1.0)))));
+        row_ = row_.push(container(row![tb(["X", "Y", "Z"][c], 11.0, cols[c]), inp].spacing(4.0).align_y(iced::Center)).padding(k::pad(0.0, 0.0, 0.0, 8.0)).width(Length::FillPortion(1)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(7.0), Some((p.line, 1.0)))));
     }
     row_.into()
 }
@@ -1224,7 +1224,7 @@ fn mods_col<'a>(a: &'a App, c: Column<'a, Msg>) -> Column<'a, Msg> {
         ]
         .spacing(9.0)
         .align_y(iced::Center);
-        c = c.push(container(r).padding(k::pad(7.0, 10.0, 7.0, 10.0)).width(Length::Fill).style(ui::boxed(p.panel, p.r(8.0), Some((p.line, 1.0)))));
+        c = c.push(container(r).padding(k::pad(7.0, 10.0, 7.0, 10.0)).width(Length::Fill).style(panel_box_style(p)));
     }
     c.push(row![k::chip(&p, "+ Add a change", Ch::Plain, Sz::Sm, Some(Msg::Pop(Pop::AddChange)))])
 }
@@ -1355,7 +1355,7 @@ fn timeline(a: &App) -> E<'_, Msg> {
     .spacing(7.0)
     .align_y(iced::Center);
     let track = canvas::Canvas::new(Track { a }).width(Length::Fill).height(Length::Fixed(58.0));
-    container(column![head, track].spacing(8.0)).padding(k::pad(8.0, 14.0, 8.0, 14.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None)).into()
+    container(column![head, track].spacing(8.0)).padding(k::pad(8.0, 14.0, 8.0, 14.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None)).into()
 }
 
 fn body(a: &App) -> E<'_, Msg> {
@@ -1545,4 +1545,20 @@ mod tests {
         let v = view3d::apply(&m, [1.0, 0.0, 0.0]);
         assert!((v[0] - 1.0).abs() < 1e-4 && (v[1] - 3.0).abs() < 1e-4 && (v[2] - 3.0).abs() < 1e-4, "{v:?}");
     }
+}
+
+fn panel_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(8.0), Some((p.line, 1.0)))
+}
+
+#[test]
+fn hearth_3d_panel_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = panel_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

@@ -1337,7 +1337,7 @@ fn step_row<'a>(p: &Pal, n: usize, words: E<'a, Msg>, state: u8) -> E<'a, Msg> {
         1 => (p.accent, Color::from_rgb8(0x1a, 0x12, 0x0c), n.to_string()),
         _ => (p.panel2, p.text, n.to_string()),
     };
-    let dot = container(t(label, 11.0, fg)).width(Length::Fixed(20.0)).height(Length::Fixed(20.0)).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(ui::boxed(bg, 10.0, Some((Pal::mix(p.line, fg, 0.3), 1.0))));
+    let dot = container(t(label, 11.0, fg)).width(Length::Fixed(20.0)).height(Length::Fixed(20.0)).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(hearth_oss_kit_a::glass_box(&p, fg, bg, 10.0, Some((Pal::mix(p.line, fg, 0.3), 1.0))));
     row![dot, container(words).width(Length::Fill)].spacing(10.0).align_y(iced::alignment::Vertical::Top).into()
 }
 
@@ -1429,7 +1429,7 @@ fn f34_card(a: &App) -> E<'_, Msg> {
     let mut chips = Row::new().spacing(5.0);
     for (name, got, url) in &w.reqs {
         let c = if *got { k::GREEN } else { p.muted };
-        let chip = container(t(name.to_string(), 11.0, if *got { Pal::mix(p.text, k::GREEN, 0.6) } else { p.text })).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(ui::boxed(p.panel2, 6.0, Some((Pal::mix(p.line, c, if *got { 0.5 } else { 0.0 }), 1.0))));
+        let chip = container(t(name.to_string(), 11.0, if *got { Pal::mix(p.text, k::GREEN, 0.6) } else { p.text })).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, 6.0, Some((Pal::mix(p.line, c, if *got { 0.5 } else { 0.0 }), 1.0))));
         chips = chips.push(crate::nav::click(chip, (!*got).then(|| Msg::Conv(Act::Open(url.to_string())))));
     }
     let cur = st["step"].as_u64().unwrap_or(0) as usize;
@@ -1478,7 +1478,7 @@ fn f34_card(a: &App) -> E<'_, Msg> {
 }
 
 fn card<'a>(p: &Pal, inner: E<'a, Msg>, picked: bool) -> E<'a, Msg> {
-    container(inner).width(Length::FillPortion(1)).height(Length::Fill).clip(true).style(ui::boxed(p.panel, p.r(14.0), Some((if picked { p.accent } else { p.line }, if picked { 2.0 } else { 1.0 })))).into()
+    container(inner).width(Length::FillPortion(1)).height(Length::Fill).clip(true).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(14.0), Some((if picked { p.accent } else { p.line }, if picked { 2.0 } else { 1.0 })))).into()
 }
 
 fn yours(a: &App) -> E<'_, Msg> {
@@ -1530,7 +1530,7 @@ fn note<'a>(p: &Pal, bold: &str, words: String, c: Color, send: Option<Msg>) -> 
     if let Some(m) = send {
         r = r.push(crate::nav::click(t("Send it to a device", 12.0, p.accent), Some(m)));
     }
-    container(r).padding(10.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, c, 0.14), p.r(10.0), Some((Pal::mix(p.line, c, 0.55), 1.0)))).into()
+    container(r).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, c, 0.14), p.r(10.0), Some((Pal::mix(p.line, c, 0.55), 1.0)))).into()
 }
 
 pub fn page(a: &App) -> E<'_, Msg> {

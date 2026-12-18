@@ -37,6 +37,46 @@ fn row_bg(p: &Pal) -> Color {
     Pal::mix(p.bg, p.panel, 0.55)
 }
 
+/// See-through fill; transparent stays clear. Glass off returns the same tint.
+fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+
+fn glass_ink(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.ink) }
+}
+
+/// Swap the line colour for the shared rim when Glass is on. Width stays the same; no rim is added.
+fn rim(p: &Pal, line: Option<(Color, f32)>) -> Option<(Color, f32)> {
+    match line {
+        Some((_, w)) if p.glass_alpha().is_some() => Some((p.glass_rim(), w)),
+        other => other,
+    }
+}
+
+fn pane(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    ui::boxed(glass_tint(&p, tint), radius, rim(&p, line))
+}
+
+fn list_row_style(p: Pal, sel: bool, ring: bool) -> impl Fn(&Theme) -> container::Style {
+    let bg = glass_tint(&p, if sel { p.sel() } else { row_bg(&p) });
+    let accent = p.accent;
+    let rr = p.r(4.0);
+    move |_| container::Style {
+        background: Some(Background::Color(bg)),
+        border: Border {
+            color: if ring { Pal::a(accent, 0.6) } else { Color::TRANSPARENT },
+            width: if ring { 1.0 } else { 0.0 },
+            radius: rr.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+fn path_bar_style(p: Pal) -> impl Fn(&Theme) -> container::Style {
+    pane(p, field_bg(&p), p.r(6.0), Some((p.line, 1.0)))
+}
+
 /// A flat button: transparent, a hover tint, the controller's ring when it's on it.
 fn flat<'a>(p: &Pal, inner: El<'a>, msg: Option<Msg>, padding: Padding) -> El<'a> {
     let p = *p;
@@ -45,7 +85,7 @@ fn flat<'a>(p: &Pal, inner: El<'a>, msg: Option<Msg>, padding: Padding) -> El<'a
         .on_press_maybe(msg)
         .style(move |_: &Theme, st: button::Status| button::Style {
             background: Some(Background::Color(match st {
-                button::Status::Hovered | button::Status::Pressed => p.hover(),
+                button::Status::Hovered | button::Status::Pressed => glass_tint(&p, p.hover()),
                 _ => Color::TRANSPARENT,
             })),
             text_color: p.text,
@@ -57,15 +97,30 @@ fn flat<'a>(p: &Pal, inner: El<'a>, msg: Option<Msg>, padding: Padding) -> El<'a
 }
 
 fn input_style(p: Pal, focus_ring: bool) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
-    move |_t, st| {
+    move |theme, st| {
         let focused = matches!(st, text_input::Status::Focused { .. });
-        text_input::Style {
-            background: Background::Color(field_bg(&p)),
-            border: Border { color: if focused && focus_ring { p.accent } else { p.line }, width: if focused && focus_ring { 1.5 } else { 1.0 }, radius: p.r(6.0).into() },
-            icon: p.muted,
-            placeholder: p.muted,
-            value: p.text,
-            selection: Pal::a(p.accent, 0.35),
+        if p.glass_alpha().is_some() {
+            let mut s = ui::field_style(p)(theme, st);
+            s.background = Background::Color(p.glass_surface(field_bg(&p), p.text));
+            s.icon = p.muted;
+            s.placeholder = p.muted;
+            s.value = p.text;
+            s.selection = Pal::a(p.accent, 0.35);
+            s.border = Border {
+                color: if focused && focus_ring { p.accent } else { p.glass_rim() },
+                width: if focused && focus_ring { 1.5 } else { 1.0 },
+                radius: p.r(6.0).into(),
+            };
+            s
+        } else {
+            text_input::Style {
+                background: Background::Color(field_bg(&p)),
+                border: Border { color: if focused && focus_ring { p.accent } else { p.line }, width: if focused && focus_ring { 1.5 } else { 1.0 }, radius: p.r(6.0).into() },
+                icon: p.muted,
+                placeholder: p.muted,
+                value: p.text,
+                selection: Pal::a(p.accent, 0.35),
+            }
         }
     }
 }
@@ -199,7 +254,7 @@ fn preview_pane(a: &App) -> El<'_> {
     let th = a.thumbs.get(&e.path);
     let pic: El = match th.and_then(|t| t.1.as_ref()) {
         Some(h) => img(h).width(Length::Fill).height(Length::Fill).content_fit(ContentFit::Cover).border_radius(p.r(8.0)).into(),
-        None => container(entry_icon(a, e, 96.0)).center_x(Length::Fill).center_y(Length::Fill).style(ui::boxed(row_bg(&p), p.r(8.0), None)).into(),
+        None => container(entry_icon(a, e, 96.0)).center_x(Length::Fill).center_y(Length::Fill).style(pane(p, row_bg(&p), p.r(8.0), None)).into(),
     };
     let meta = match th.filter(|t| t.2 > 0) {
         Some(t) => format!("{} · {}×{}", model::fmt_size(e.size), t.2, t.3),
@@ -442,6 +497,28 @@ mod menu_place_tests {
     }
 }
 
+#[cfg(test)]
+mod glass_tests {
+    use super::*;
+
+    #[test]
+    fn file_list_row_and_path_bar_stay_solid_when_see_through_is_off() {
+        let mut p = hearth_ui::theme::load();
+        p.bg.a = 1.0;
+        p.panel.a = 1.0;
+
+        let row = list_row_style(p, false, false)(&Theme::Dark);
+        assert_eq!(row.background, Some(Background::Color(row_bg(&p))));
+        assert_eq!(row.border.width, 0.0);
+
+        let path = path_bar_style(p)(&Theme::Dark);
+        assert_eq!(path.background, Some(Background::Color(field_bg(&p))));
+        assert_eq!(path.border.color, p.line);
+        assert_eq!(path.border.width, 1.0);
+        assert_ne!(path.border.color, p.glass_rim());
+    }
+}
+
 // ------------------------------------------------------------------ the tabs (the window's title bar)
 fn tab_strip(a: &App) -> El<'_> {
     zone_titlebar(a)
@@ -460,7 +537,7 @@ fn tabs_row(a: &App) -> El<'_> {
         let inner = row![t1(ui::fit(&label, 26), 13.0, if on { p.text } else { p.muted }).font(if on { ui::weight(iced::font::Weight::Medium) } else { hearth_ui::app::INTER }), Space::new().width(Length::Fill), x]
             .align_y(iced::Center)
             .padding(pad(0.0, 8.0, 0.0, 16.0));
-        let bg = if on { p.bg } else { Color::TRANSPARENT };
+        let bg = if on { glass_tint(&p, p.bg) } else { Color::TRANSPARENT };
         let rr = p.r(8.0);
         let tab = container(inner).width(Length::Fixed(w)).height(Length::Fixed(32.0)).center_y(Length::Fixed(32.0)).style(move |_: &Theme| container::Style {
             background: Some(Background::Color(bg)),
@@ -561,8 +638,9 @@ fn zone_titlebar(a: &App) -> El<'_> {
             r = r.push(win_button(a, b));
         }
     }
-    let bar = container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, if p.dark { 0.3 } else { 0.06 }), 0.0, None));
-    hearth_ui::describe::outline(&p, a.describe.zone_changing("titlebar") || a.describe.changing("winbuttons") || a.describe.changing("tabs"), bar.into())
+    let bar = container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(pane(p, Pal::mix(p.bg, Color::BLACK, if p.dark { 0.3 } else { 0.06 }), 0.0, None));
+    // every empty part of the tab row moves the window (ui::drag_band), not only the space after the tabs
+    hearth_ui::describe::outline(&p, a.describe.zone_changing("titlebar") || a.describe.changing("winbuttons") || a.describe.changing("tabs"), ui::drag_band(bar, Msg::Drag, Msg::Maximize))
 }
 
 // ------------------------------------------------------------------ back, forward, up, refresh, the address, search
@@ -593,7 +671,7 @@ fn address<'a>(a: &'a App, height: f32) -> El<'a> {
     }
     let rest = mouse_area(Space::new().width(Length::Fill).height(Length::Fixed(height))).on_press(Msg::EditPath).interaction(mouse::Interaction::Text);
     r = r.push(rest);
-    container(r).width(Length::Fill).height(Length::Fixed(height)).clip(true).style(ui::boxed(field_bg(&p), p.r(6.0), Some((p.line, 1.0)))).into()
+    container(r).width(Length::Fill).height(Length::Fixed(height)).clip(true).style(path_bar_style(p)).into()
 }
 
 /// Act as administrator: a red bar while it's on, with Stop (FileManager.qml).
@@ -602,12 +680,16 @@ fn admin_bar(a: &App) -> El<'_> {
     let stop = button(container(t1("Stop", 13.0, p.text)).center_y(Length::Fixed(20.0)))
         .padding(pad(4.0, 14.0, 4.0, 14.0))
         .on_press(Msg::Fx(crate::extras::XMsg::AdminOff))
-        .style(move |_: &Theme, st: button::Status| button::Style {
-            background: Some(Background::Color(if matches!(st, button::Status::Hovered | button::Status::Pressed) { p.panel3 } else { p.panel2 })),
-            text_color: p.text,
-            border: Border { color: p.line, width: 1.0, radius: p.r(14.0).into() },
-            shadow: Shadow::default(),
-            snap: true,
+        .style(move |_: &Theme, st: button::Status| {
+            let hover = matches!(st, button::Status::Hovered | button::Status::Pressed);
+            let bg = glass_tint(&p, if hover { p.panel3 } else { p.panel2 });
+            button::Style {
+                background: Some(Background::Color(bg)),
+                text_color: p.text,
+                border: Border { color: rim(&p, Some((p.line, 1.0))).map(|x| x.0).unwrap_or(p.line), width: 1.0, radius: p.r(14.0).into() },
+                shadow: Shadow::default(),
+                snap: true,
+            }
         });
     let r = row![
         ico::<Msg>(Ic::Shield, p.danger, 18.0),
@@ -619,7 +701,7 @@ fn admin_bar(a: &App) -> El<'_> {
     .padding(pad(0.0, 12.0, 0.0, 16.0));
     container(column![container(r).height(Length::Fixed(43.0)).center_y(Length::Fixed(43.0)), hline::<Msg>(p.danger)])
         .width(Length::Fill)
-        .style(ui::boxed(Pal::a(p.danger, 0.16), 0.0, None))
+        .style(pane(p, Pal::a(p.danger, 0.16), 0.0, None))
         .into()
 }
 
@@ -647,7 +729,8 @@ fn sort_button(a: &App) -> El<'_> {
     let lit = crate::sortdl::loose(a) > 0;
     let c = if lit { Color::from_rgb8(0x1d, 0x12, 0x0c) } else { p.text };
     let inner = row![t1("✦", 14.0, c), t1("Sort my Downloads", 14.0, c).font(ui::weight(if lit { iced::font::Weight::Bold } else { iced::font::Weight::Normal }))].spacing(7.0).align_y(iced::Center);
-    let bx = container(inner).padding(pad(6.0, 14.0, 6.0, 14.0)).style(ui::boxed(if lit { p.accent } else { Color::TRANSPARENT }, 8.0, if lit { None } else { Some((p.line, 1.0)) }));
+    let fill = if lit { p.glass_surface(p.accent, c) } else { Color::TRANSPARENT };
+    let bx = container(inner).padding(pad(6.0, 14.0, 6.0, 14.0)).style(ui::boxed(fill, 8.0, if lit { None } else { rim(&p, Some((p.line, 1.0))) }));
     container(mouse_area(bx).on_press(Msg::Sort(crate::sortdl::SMsg::Open)).interaction(mouse::Interaction::Pointer)).padding(pad(0.0, 8.0, 0.0, 4.0)).into()
 }
 
@@ -780,7 +863,11 @@ fn zone_row<'a>(a: &'a App, zone: &str) -> Option<El<'a>> {
             None => its.into_iter().map(|x| x.2).collect(),
         };
         let r = Row::with_children(els).align_y(iced::Center).spacing(spacing);
-        container(r).padding(pad(t, 12.0, b, 12.0)).width(Length::Fill).into()
+        let mut bar = container(r).padding(pad(t, 12.0, b, 12.0)).width(Length::Fill);
+        if a.p.glass_alpha().is_some() && (zone == "top" || zone == "bar") {
+            bar = bar.style(pane(a.p, Pal::mix(a.p.bg, a.p.panel, 0.4), 0.0, None));
+        }
+        bar.into()
     };
     let el = match part {
         Some(pt) => hearth_ui::studio::made(&a.describe, "bars", pt, build),
@@ -869,7 +956,7 @@ fn nav_pane(a: &App) -> El<'_> {
                 continue;
             }
             let here = !q.path.is_empty() && a.path == q.path;
-            let bg = if here { p.sel() } else { Color::TRANSPARENT };
+            let bg = glass_tint(&p, if here { p.sel() } else { Color::TRANSPARENT });
             let cell = container(lead).center_x(Length::Fixed(40.0)).center_y(Length::Fixed(36.0)).style(ui::boxed(bg, p.r(6.0), None));
             col = col.push(container(mouse_area(cell).on_press(Msg::Place(i)).on_right_press(Msg::PlaceRight(i)).interaction(mouse::Interaction::Pointer)).center_x(Length::Fill));
             continue;
@@ -900,7 +987,7 @@ fn nav_pane(a: &App) -> El<'_> {
             }
         }
         let over = drop_lit(a, &q.path);
-        let bg = if lit { p.accent } else if here || over { p.sel() } else { Color::TRANSPARENT };
+        let bg = if lit { glass_ink(&p, p.accent) } else if here || over { glass_tint(&p, p.sel()) } else { Color::TRANSPARENT };
         let accent = p.accent;
         let rr = p.r(6.0);
         let ring = here || over;
@@ -919,7 +1006,11 @@ fn nav_pane(a: &App) -> El<'_> {
         let tgt = if q.kind == "trash" { a.trash_path() } else { q.path.clone() };
         col = col.push(drop_on(a, &tgt, mouse_area(cell).on_press(Msg::Place(i)).on_right_press(Msg::PlaceRight(i)).on_middle_press(Msg::PlaceMiddle(i)).interaction(mouse::Interaction::Pointer).into()));
     }
-    container(scrollable(col).height(Length::Fill)).width(Length::Fixed(if icons_only { 64.0 } else { a.nav_w })).height(Length::Fill).into()
+    let mut side = container(scrollable(col).height(Length::Fill)).width(Length::Fixed(if icons_only { 64.0 } else { a.nav_w })).height(Length::Fill);
+    if p.glass_alpha().is_some() {
+        side = side.style(pane(p, Pal::mix(p.bg, p.panel, 0.35), 0.0, None));
+    }
+    side.into()
 }
 
 // ------------------------------------------------------------------ the folder
@@ -1081,19 +1172,12 @@ fn details_header<'a>(a: &'a App, cols: &[(&'static str, &'static str, f32)]) ->
 
 fn row_box<'a>(a: &'a App, inner: El<'a>, sel: bool, lit: bool, h: f32) -> El<'a> {
     let p = a.p;
-    let bg = if sel { p.sel() } else { row_bg(&p) };
-    let ring = lit && a.zone == Zone::Main && a.touched;
-    let accent = p.accent;
-    let rr = p.r(4.0);
+    let ring = lit && a.zone == Zone::Main && a.touched && !sel;
     container(inner)
         .width(Length::Fill)
         .height(Length::Fixed(h))
         .center_y(Length::Fixed(h))
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(bg)),
-            border: Border { color: if ring && !sel { Pal::a(accent, 0.6) } else { Color::TRANSPARENT }, width: if ring && !sel { 1.0 } else { 0.0 }, radius: rr.into() },
-            ..container::Style::default()
-        })
+        .style(list_row_style(p, sel, ring))
         .into()
 }
 
@@ -1253,13 +1337,13 @@ fn cell<'a>(a: &'a App, e: &Entry, i: usize, v: View) -> El<'a> {
     let lit = i == a.cur && a.zone == Zone::Main && a.has_focus_sel();
     let accent = p.accent;
     let rr = p.r(8.0);
-    let panel = row_bg(&p);
-    let selbg = p.sel();
-    let line = p.line;
+    let panel = glass_tint(&p, row_bg(&p));
+    let selbg = glass_tint(&p, p.sel());
+    let line = if p.glass_alpha().is_some() { p.glass_rim() } else { Pal::a(p.line, 0.6) };
     let frame = move |sel: bool, lit: bool| {
         move |_: &Theme| container::Style {
             background: Some(Background::Color(if sel { selbg } else { panel })),
-            border: Border { color: if sel || lit { accent } else { Pal::a(line, 0.6) }, width: if sel || lit { 2.0 } else { 1.0 }, radius: rr.into() },
+            border: Border { color: if sel || lit { accent } else { line }, width: if sel || lit { 2.0 } else { 1.0 }, radius: rr.into() },
             ..container::Style::default()
         }
     };
@@ -1327,7 +1411,7 @@ fn home_page(a: &App) -> El<'_> {
                     .spacing(14.0)
                     .align_y(iced::Center)
                     .padding(pad(0.0, 12.0, 0.0, 16.0));
-                let tile = container(inner).width(Length::Fixed(tw)).height(Length::Fixed(54.0)).center_y(Length::Fixed(54.0)).style(ui::boxed(row_bg(&p), p.r(8.0), Some((p.line, 1.0))));
+                let tile = container(inner).width(Length::Fixed(tw)).height(Length::Fixed(54.0)).center_y(Length::Fixed(54.0)).style(pane(p, row_bg(&p), p.r(8.0), Some((p.line, 1.0))));
                 r = r.push(mouse_area(tile).on_press(Msg::Quick(q.path.clone())).on_middle_press(Msg::QuickMiddle(q.path.clone())).interaction(mouse::Interaction::Pointer));
             }
             col = col.push(r).push(gap(1.0, 8.0));
@@ -1347,7 +1431,7 @@ fn home_page(a: &App) -> El<'_> {
             ]
             .align_y(iced::Center)
             .padding(pad(4.0, 2.0, 4.0, 12.0));
-            let bg = if sel { p.sel() } else { row_bg(&p) };
+            let bg = glass_tint(&p, if sel { p.sel() } else { row_bg(&p) });
             let bx = container(r).width(Length::Fill).style(ui::boxed(bg, p.r(4.0), None));
             col = col.push(clickable(bx.into(), i)).push(gap(1.0, 2.0));
         }
@@ -1447,8 +1531,9 @@ fn pc_tile<'a>(a: &'a App, e: &Entry, i: usize, w: f32) -> El<'a> {
     info = info.push(t1(line, 13.0, p.muted));
     let sel = i == a.cur && a.has_focus_sel();
     let inner = row![ico(pc_icon(e), p.text, 40.0), info].spacing(16.0).align_y(iced::Center).padding(pad(0.0, 14.0, 0.0, 18.0));
-    let bg = if sel { p.sel() } else { row_bg(&p) };
-    let bx = container(inner).width(Length::Fixed(w)).height(Length::Fixed(72.0)).center_y(Length::Fixed(72.0)).style(ui::boxed(bg, p.r(8.0), Some((if sel { p.accent } else { p.line }, 1.0))));
+    let bg = glass_tint(&p, if sel { p.sel() } else { row_bg(&p) });
+    let line = if sel { Some((p.accent, 1.0)) } else { rim(&p, Some((p.line, 1.0))) };
+    let bx = container(inner).width(Length::Fixed(w)).height(Length::Fixed(72.0)).center_y(Length::Fixed(72.0)).style(ui::boxed(bg, p.r(8.0), line));
     clickable(bx.into(), i)
 }
 
@@ -1467,7 +1552,7 @@ fn c_page(a: &App) -> El<'_> {
     if pg == "root" {
         br = br.push(ui::check(&p, a.c_linux(), "Show the Linux folders too", false, Msg::Cmd("clinux")));
     }
-    top = top.push(container(br).padding(10.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.12), p.r(8.0), Some((Pal::a(p.accent, 0.4), 1.0)))));
+    top = top.push(container(br).padding(10.0).width(Length::Fill).style(ui::boxed(glass_tint(&p, Pal::mix(p.panel, p.accent, 0.12)), p.r(8.0), Some((Pal::a(p.accent, 0.4), 1.0)))));
     let header = details_header(a, &[("name", "Name", 0.0), ("", "Type", 210.0), ("", "Size", 90.0), ("", "On Linux", 260.0)]);
     let rows = responsive(move |size: Size| {
         a.area.set((size.width, size.height));
@@ -1569,7 +1654,7 @@ fn details_pane(a: &App) -> El<'_> {
     let th = a.thumbs.get(&e.path);
     let pic: El = match th.and_then(|t| t.1.as_ref()) {
         Some(h) => img(h).width(Length::Fill).height(Length::Fixed(150.0)).content_fit(ContentFit::Cover).border_radius(p.r(8.0)).into(),
-        None => container(entry_icon(a, e, 72.0)).center_x(Length::Fill).height(Length::Fixed(150.0)).center_y(Length::Fixed(150.0)).style(ui::boxed(row_bg(&p), p.r(8.0), None)).into(),
+        None => container(entry_icon(a, e, 72.0)).center_x(Length::Fill).height(Length::Fixed(150.0)).center_y(Length::Fixed(150.0)).style(pane(p, row_bg(&p), p.r(8.0), None)).into(),
     };
     col = col.push(pic);
     col = col.push(column![tb(ui::fit(&e.name, 30), 15.0, p.text), t1(format!("{}{}", model::kind_name(e), if e.dir { String::new() } else { format!(" · {}", model::fmt_size(e.size)) }), 13.0, p.muted)].spacing(3.0));
@@ -1683,7 +1768,7 @@ fn status_bar(a: &App) -> El<'_> {
         .height(Length::Fixed(26.0))
         .center_y(Length::Fixed(26.0))
         .width(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.bg, Color::BLACK, if p.dark { 0.15 } else { 0.03 }), 0.0, None))
+        .style(pane(p, Pal::mix(p.bg, Color::BLACK, if p.dark { 0.15 } else { 0.03 }), 0.0, None))
         .into()
 }
 
@@ -1726,7 +1811,7 @@ fn pick_head(a: &App) -> El<'_> {
         .height(Length::Fixed(60.0))
         .center_y(Length::Fixed(60.0))
         .width(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.bg, p.panel, 0.5), 0.0, None))
+        .style(pane(p, Pal::mix(p.bg, p.panel, 0.5), 0.0, None))
         .into()
 }
 
@@ -1743,7 +1828,7 @@ fn pick_bar(a: &App) -> El<'_> {
         let t_ = a.pick_targets();
         let shown = t_.iter().map(|x| base(x)).collect::<Vec<_>>().join(", ");
         r = r.push(t1("File name", 15.0, p.text));
-        r = r.push(container(t1(ui::fit(&shown, 80), 15.0, p.text)).padding(pad(8.0, 12.0, 8.0, 12.0)).width(Length::Fill).style(ui::boxed(field_bg(&p), p.r(6.0), Some((p.line, 1.0)))));
+        r = r.push(container(t1(ui::fit(&shown, 80), 15.0, p.text)).padding(pad(8.0, 12.0, 8.0, 12.0)).width(Length::Fill).style(path_bar_style(p)));
     }
     if !pk.filters.is_empty() {
         let name = pk.filters.get(a.pick_filter.max(0) as usize).map(|f| f.0.clone()).unwrap_or_default();
@@ -1757,7 +1842,7 @@ fn pick_bar(a: &App) -> El<'_> {
     r = r.push(big_btn(&p, "Cancel", false, Some(Msg::PickCancel)));
     let ok_on = pk.kind != "open" || !a.pick_targets().is_empty();
     r = r.push(big_btn(&p, &a.pick_accept_label(), true, if ok_on { Some(Msg::PickAccept) } else { None }));
-    container(r).padding(pad(12.0, 22.0, 12.0, 22.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, p.panel, 0.5), 0.0, None)).into()
+    container(r).padding(pad(12.0, 22.0, 12.0, 22.0)).width(Length::Fill).style(pane(p, Pal::mix(p.bg, p.panel, 0.5), 0.0, None)).into()
 }
 
 fn big_btn<'a>(p: &Pal, label: &str, primary: bool, msg: Option<Msg>) -> El<'a> {
@@ -1769,8 +1854,10 @@ fn big_btn<'a>(p: &Pal, label: &str, primary: bool, msg: Option<Msg>) -> El<'a> 
         .on_press_maybe(msg)
         .style(move |_: &Theme, st: button::Status| {
             let hover = matches!(st, button::Status::Hovered | button::Status::Pressed);
-            let bg = if primary { if on { if hover { Pal::mix(p.accent, Color::WHITE, 0.12) } else { p.accent } } else { p.line } } else if hover { p.hover() } else { Pal::mix(p.bg, p.panel, 0.7) };
-            button::Style { background: Some(Background::Color(bg)), text_color: fg, border: Border { color: if primary { Color::TRANSPARENT } else { p.line }, width: if primary { 0.0 } else { 1.0 }, radius: p.r(8.0).into() }, shadow: Shadow::default(), snap: true }
+            let tint = if primary { if on { if hover { Pal::mix(p.accent, Color::WHITE, 0.12) } else { p.accent } } else { p.line } } else if hover { p.hover() } else { Pal::mix(p.bg, p.panel, 0.7) };
+            let bg = if primary { glass_ink(&p, tint) } else { glass_tint(&p, tint) };
+            let line = if primary { Color::TRANSPARENT } else if p.glass_alpha().is_some() { p.glass_rim() } else { p.line };
+            button::Style { background: Some(Background::Color(bg)), text_color: fg, border: Border { color: line, width: if primary { 0.0 } else { 1.0 }, radius: p.r(8.0).into() }, shadow: Shadow::default(), snap: true }
         })
         .into()
 }
@@ -1823,15 +1910,15 @@ fn menu<'a>(a: &'a App, m: &'a Menu) -> El<'a> {
             r = r.push(t1(it.key.clone(), 12.5, p.muted));
         }
         let lit = i == m.sel;
-        let bx = container(r).padding(pad(6.0, 12.0, 6.0, 10.0)).width(Length::Fill).style(ui::boxed(if lit { p.sel() } else { Color::TRANSPARENT }, p.r(6.0), None));
+        let bx = container(r).padding(pad(6.0, 12.0, 6.0, 10.0)).width(Length::Fill).style(ui::boxed(glass_tint(&p, if lit { p.sel() } else { Color::TRANSPARENT }), p.r(6.0), None));
         col = col.push(mouse_area(bx).on_press(Msg::MenuPick(i)).interaction(mouse::Interaction::Pointer));
     }
     container(col)
         .padding(5.0)
         .width(Length::Fixed(m.width))
         .style(move |_t: &Theme| container::Style {
-            background: Some(Background::Color(p.panel)),
-            border: Border { color: p.line, width: 1.0, radius: p.r(10.0).into() },
+            background: Some(Background::Color(glass_tint(&p, p.panel))),
+            border: Border { color: rim(&p, Some((p.line, 1.0))).map(|x| x.0).unwrap_or(p.line), width: 1.0, radius: p.r(10.0).into() },
             shadow: Shadow { color: Color { a: 0.45, ..Color::BLACK }, offset: iced::Vector::new(0.0, 6.0), blur_radius: 18.0 },
             ..container::Style::default()
         })
@@ -1888,13 +1975,13 @@ fn dialog<'a>(a: &'a App, ov: &'a Overlay) -> El<'a> {
                 if ap.get("default").and_then(Value::as_bool) == Some(true) {
                     r = r.push(ui::chip("Default", Pal::mix(p.panel, p.accent, 0.3), p.accent));
                 }
-                let bx = container(r).padding(pad(7.0, 10.0, 7.0, 10.0)).width(Length::Fill).style(ui::boxed(if i == d.sel { p.sel() } else { Color::TRANSPARENT }, p.r(6.0), None));
+                let bx = container(r).padding(pad(7.0, 10.0, 7.0, 10.0)).width(Length::Fill).style(ui::boxed(glass_tint(&p, if i == d.sel { p.sel() } else { Color::TRANSPARENT }), p.r(6.0), None));
                 list = list.push(mouse_area(bx).on_press(Msg::OpenWith(i)).interaction(mouse::Interaction::Pointer));
             }
             let other = container(row![ico(Ic::Dots, p.text, 16.0), t1(if d.all { "Only the suggested apps" } else { "Other app…" }, 14.0, p.text)].spacing(10.0).align_y(iced::Center))
                 .padding(pad(7.0, 10.0, 7.0, 10.0))
                 .width(Length::Fill)
-                .style(ui::boxed(if d.sel >= d.apps.len() { p.sel() } else { Color::TRANSPARENT }, p.r(6.0), None));
+                .style(ui::boxed(glass_tint(&p, if d.sel >= d.apps.len() { p.sel() } else { Color::TRANSPARENT }), p.r(6.0), None));
             list = list.push(mouse_area(other).on_press(Msg::OtherApps).interaction(mouse::Interaction::Pointer));
             col = col.push(container(scrollable(list)).max_height(360.0));
             col = col.push(buttons(vec![btn(&p, "Close", Kind::Normal, false, Some(Msg::DlgCancel))]));
@@ -1930,7 +2017,7 @@ fn dialog<'a>(a: &'a App, ov: &'a Overlay) -> El<'a> {
             let body: El = if let Some(h) = a.thumbs.get(&e.path).and_then(|t| t.1.as_ref()) {
                 img(h).width(Length::Fill).height(Length::Fixed(360.0)).content_fit(ContentFit::Contain).into()
             } else if !pv.text.is_empty() {
-                container(scrollable(text(pv.text.clone()).size(12.5).color(p.text).font(iced::Font::MONOSPACE))).height(Length::Fixed(360.0)).padding(10.0).style(ui::boxed(field_bg(&p), p.r(6.0), None)).into()
+                container(scrollable(text(pv.text.clone()).size(12.5).color(p.text).font(iced::Font::MONOSPACE))).height(Length::Fixed(360.0)).padding(10.0).style(pane(p, field_bg(&p), p.r(6.0), None)).into()
             } else {
                 container(entry_icon(a, e, 96.0)).center_x(Length::Fill).height(Length::Fixed(220.0)).center_y(Length::Fixed(220.0)).into()
             };
@@ -1977,7 +2064,7 @@ fn props_dialog<'a>(a: &'a App, pr: &'a Props) -> El<'a> {
         }
         body = body.push(copy_btn(&p, win.clone(), Msg::PropsCopy(false)));
         body = body.push(buttons(vec![btn(&p, "OK", Kind::Primary, false, Some(Msg::DlgCancel))]));
-        return container(column![head, hline::<Msg>(p.line), body]).width(Length::Fixed(620.0)).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0)))).into();
+        return container(column![head, hline::<Msg>(p.line), body]).width(Length::Fixed(620.0)).style(pane(p, p.panel, p.r(12.0), Some((p.line, 1.0)))).into();
     }
     if !pr.loaded {
         body = body.push(t("Looking…", 13.5, p.muted));
@@ -2038,7 +2125,7 @@ fn props_dialog<'a>(a: &'a App, pr: &'a Props) -> El<'a> {
                     let label = if pr.share_busy { "Working…" } else if shared { "Stop sharing" } else { "Share this folder" };
                     body = body.push(prow(&p, "Shared", row![t1(value, 14.0, p.text), Space::new().width(Length::Fill), btn(&p, label, Kind::Normal, false, Some(Msg::Fx(crate::extras::XMsg::Share(if shared { "off".into() } else { "on".into() }))))].align_y(iced::Center).into()));
                     if shared {
-                        body = body.push(container(ui::check(&p, write, "Others can change and add files", false, Msg::Fx(crate::extras::XMsg::Share(if write { "write-off".into() } else { "write-on".into() })))).padding(pad(14.0, 14.0, 14.0, 14.0)).width(Length::Fill).style(ui::boxed(p.panel2, p.r(10.0), None)));
+                        body = body.push(container(ui::check(&p, write, "Others can change and add files", false, Msg::Fx(crate::extras::XMsg::Share(if write { "write-off".into() } else { "write-on".into() })))).padding(pad(14.0, 14.0, 14.0, 14.0)).width(Length::Fill).style(pane(p, p.panel2, p.r(10.0), None)));
                         let how = s2.get("how").cloned().unwrap_or(Value::Null);
                         if how.is_object() {
                             body = body.push(prow(&p, "On Windows", ptext(&p, sv(&how, "windows"))));
@@ -2095,7 +2182,7 @@ fn props_dialog<'a>(a: &'a App, pr: &'a Props) -> El<'a> {
                 if single {
                     let bt = info.get("btime").and_then(Value::as_i64).unwrap_or(0);
                     body = body.push(prow(&p, "Created", ptext(&p, model::fmt_full(if bt > 0 { bt } else { info.get("ctime").and_then(Value::as_i64).unwrap_or(0) }))));
-                    let lp = row![t1(path.clone(), 14.0, p.muted), container(t1("only with Show system folders", 12.5, p.muted)).padding(pad(4.0, 12.0, 4.0, 12.0)).style(ui::boxed(Color::TRANSPARENT, 14.0, Some((p.muted, 1.0))))].spacing(14.0).align_y(iced::Center);
+                    let lp = row![t1(path.clone(), 14.0, p.muted), container(t1("only with Show system folders", 12.5, p.muted)).padding(pad(4.0, 12.0, 4.0, 12.0)).style(ui::boxed(Color::TRANSPARENT, 14.0, rim(&p, Some((p.muted, 1.0)))))].spacing(14.0).align_y(iced::Center);
                     body = body.push(prow(&p, "Linux path", lp.into()));
                     body = body.push(prow(&p, "Modified", ptext(&p, model::fmt_full(info.get("mtime").and_then(Value::as_i64).unwrap_or(0)))));
                     if let (Some(w), Some(h)) = (info.get("width").and_then(Value::as_u64), info.get("height").and_then(Value::as_u64)) {
@@ -2115,7 +2202,7 @@ fn props_dialog<'a>(a: &'a App, pr: &'a Props) -> El<'a> {
         btn(&p, "Apply", Kind::Normal, false, if pr.mode != pr.mode0 { Some(Msg::PropsApply(false)) } else { None }),
         btn(&p, "OK", Kind::Primary, false, Some(Msg::PropsApply(true))),
     ]));
-    container(column![head, hline::<Msg>(p.line), body]).width(Length::Fixed(700.0)).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0)))).into()
+    container(column![head, hline::<Msg>(p.line), body]).width(Length::Fixed(700.0)).style(pane(p, p.panel, p.r(12.0), Some((p.line, 1.0)))).into()
 }
 
 /// Properties' tabs (FileProperties.qml): General, Permissions, Checksums for a file, Sharing for a folder.
@@ -2141,12 +2228,15 @@ fn copy_btn<'a>(p: &Pal, path: String, msg: Msg) -> El<'a> {
     button(container(t1(format!("Copy path → {}", ui::fit(&path, 60)), 14.0, p.text)).center_y(Length::Fixed(24.0)))
         .padding(pad(10.0, 26.0, 10.0, 26.0))
         .on_press(msg)
-        .style(move |_: &Theme, st: button::Status| button::Style {
-            background: Some(Background::Color(if matches!(st, button::Status::Hovered | button::Status::Pressed) { p.hover() } else { Pal::mix(p.panel, p.bg2, 0.5) })),
-            text_color: p.text,
-            border: Border { color: p.line, width: 1.0, radius: p.r(8.0).into() },
-            shadow: Shadow::default(),
-            snap: true,
+        .style(move |_: &Theme, st: button::Status| {
+            let hover = matches!(st, button::Status::Hovered | button::Status::Pressed);
+            button::Style {
+                background: Some(Background::Color(glass_tint(&p, if hover { p.hover() } else { Pal::mix(p.panel, p.bg2, 0.5) }))),
+                text_color: p.text,
+                border: Border { color: rim(&p, Some((p.line, 1.0))).map(|x| x.0).unwrap_or(p.line), width: 1.0, radius: p.r(8.0).into() },
+                shadow: Shadow::default(),
+                snap: true,
+            }
         })
         .into()
 }

@@ -804,7 +804,7 @@ fn sidebar<'a>(a: &'a App) -> Element<'a, Msg> {
         let on = a.by_app.is_empty() && a.list == s && a.page == Page::List || (a.page != Page::List && a.idea(a.open).map(|i| a.state_of(i) == s).unwrap_or(false) && a.page == Page::Built && s != State::New);
         let n = a.count(s);
         let badge: Element<'a, Msg> = if s == State::New && n > 0 {
-            container(tb(n.to_string(), 11.0, p.ink)).padding(Padding { top: 1.0, right: 7.0, bottom: 1.0, left: 7.0 }).style(ui::boxed(p.accent, 9.0, None)).into()
+            container(tb(n.to_string(), 11.0, p.ink)).padding(Padding { top: 1.0, right: 7.0, bottom: 1.0, left: 7.0 }).style(glass_box(&p, p.ink, p.accent, 9.0, None)).into()
         } else {
             t(n.to_string(), 13.0, p.muted).into()
         };
@@ -812,7 +812,7 @@ fn sidebar<'a>(a: &'a App) -> Element<'a, Msg> {
             container(row![tm(s.name(), 14.0, p.text), Space::new().width(Length::Fill), badge].align_y(iced::Center))
                 .padding(Padding { top: 9.0, right: 12.0, bottom: 9.0, left: 12.0 })
                 .width(Length::Fill)
-                .style(ui::boxed(if on { p.hover() } else { Color::TRANSPARENT }, p.r(6.0), None)),
+                .style(glass_box(&p, p.text, if on { p.hover() } else { Color::TRANSPARENT }, p.r(6.0), None)),
         )
         .on_press(Msg::Pick(s))
         .interaction(mouse::Interaction::Pointer)
@@ -836,7 +836,7 @@ fn sidebar<'a>(a: &'a App) -> Element<'a, Msg> {
         for (x, n) in apps {
             let on = a.by_app == x && a.page == Page::List;
             c = c.push(
-                mouse_area(container(tm(format!("{x} · {n}"), 14.0, p.text)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(ui::boxed(if on { p.hover() } else { Color::TRANSPARENT }, p.r(6.0), None)))
+                mouse_area(container(tm(format!("{x} · {n}"), 14.0, p.text)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(glass_box(&p, p.text, if on { p.hover() } else { Color::TRANSPARENT }, p.r(6.0), None)))
                     .on_press(Msg::ByApp(x))
                     .interaction(mouse::Interaction::Pointer),
             );
@@ -857,7 +857,7 @@ fn sidebar<'a>(a: &'a App) -> Element<'a, Msg> {
         .width(Length::Fixed(258.0))
         .height(Length::Fill)
         .padding(Padding { top: 16.0, right: 12.0, bottom: 14.0, left: 12.0 })
-        .style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.18), 0.0, None))
+        .style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.18), 0.0, None))
         .into()
 }
 
@@ -867,7 +867,7 @@ fn kind_chip<'a>(p: &Pal, kind: &'static str) -> Element<'a, Msg> {
         "Has a sketch" => (p.text, p.line),
         _ => (p.good, p.good),
     };
-    container(t(kind, 12.0, fg).wrapping(iced::widget::text::Wrapping::None)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(ui::boxed(Pal::a(line, 0.08), 11.0, Some((Pal::a(line, 0.7), 1.0)))).into()
+    container(t(kind, 12.0, fg).wrapping(iced::widget::text::Wrapping::None)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(glass_box(&p, p.text, Pal::a(line, 0.08), 11.0, Some((Pal::a(line, 0.7), 1.0)))).into()
 }
 
 fn list_page(a: &App) -> Element<'_, Msg> {
@@ -940,7 +940,7 @@ fn list_page(a: &App) -> Element<'_, Msg> {
             container(row![count, info.width(Length::Fill), btns].spacing(18.0).align_y(iced::Center))
                 .padding(Padding { top: 18.0, right: 20.0, bottom: 18.0, left: 14.0 })
                 .width(Length::Fill)
-                .style(ui::boxed(p.panel, p.r(10.0), Some((if first { Pal::a(p.accent, 0.8) } else { p.line }, 1.0)))),
+                .style(glass_box(&p, p.text, p.panel, p.r(10.0), Some((if first { Pal::a(p.accent, 0.8) } else { p.line }, 1.0)))),
         );
     }
     let mut note = Column::new().spacing(14.0);
@@ -975,7 +975,7 @@ fn app_of_long(i: &Idea) -> String {
 }
 
 fn quote<'a>(p: &Pal, words: &str) -> Element<'a, Msg> {
-    container(t(format!("\"{words}\""), 15.0, p.text)).padding(Padding { top: 13.0, right: 16.0, bottom: 13.0, left: 16.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(8.0), Some((p.line, 1.0)))).into()
+    container(t(format!("\"{words}\""), 15.0, p.text)).padding(Padding { top: 13.0, right: 16.0, bottom: 13.0, left: 16.0 }).width(Length::Fill).style(glass_box(&p, p.text, p.panel, p.r(8.0), Some((p.line, 1.0)))).into()
 }
 
 fn pill<'a>(p: &Pal, s: impl Into<String>) -> Element<'a, Msg> {
@@ -1031,12 +1031,12 @@ fn idea_page(a: &App) -> Element<'_, Msg> {
     if !i.closest.is_empty() {
         let kept = all.iter().filter(|x| x.kept).count();
         left = left.push(gap(1.0, 8.0)).push(section(&p, "What Describe it made instead"));
-        let mark = container(container(Space::new()).width(Length::Fixed(10.0)).height(Length::Fixed(10.0)).style(ui::boxed(Color::BLACK, 5.0, None))).center_x(Length::Fixed(38.0)).center_y(Length::Fixed(38.0)).style(ui::boxed(p.accent, p.r(8.0), None));
+        let mark = container(container(Space::new()).width(Length::Fixed(10.0)).height(Length::Fixed(10.0)).style(ui::boxed(Color::BLACK, 5.0, None))).center_x(Length::Fixed(38.0)).center_y(Length::Fixed(38.0)).style(glass_box(&p, p.ink, p.accent, p.r(8.0), None));
         left = left.push(
             container(row![mark, column![tm(i.closest.clone(), 14.0, p.text), t(format!("Kept by {kept} of them"), 12.0, p.muted)].spacing(1.0)].spacing(12.0).align_y(iced::Center))
                 .padding(14.0)
                 .width(Length::Fill)
-                .style(ui::boxed(p.panel, p.r(8.0), Some((p.line, 1.0)))),
+                .style(glass_box(&p, p.text, p.panel, p.r(8.0), Some((p.line, 1.0)))),
         );
     }
 
@@ -1068,7 +1068,7 @@ fn idea_page(a: &App) -> Element<'_, Msg> {
         ]
         .align_y(iced::Center),
     );
-    let build_card = container(card).padding(22.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), Some((p.accent, 1.0))));
+    let build_card = container(card).padding(22.0).width(Length::Fill).style(glass_box(&p, p.text, p.panel, p.r(10.0), Some((p.accent, 1.0))));
     let on_map = a.roadmap.as_ref().map(|r| r.0 == n).unwrap_or(false);
     let road = container(
         column![
@@ -1080,7 +1080,7 @@ fn idea_page(a: &App) -> Element<'_, Msg> {
     )
     .padding(22.0)
     .width(Length::Fill)
-    .style(ui::boxed(p.panel, p.r(10.0), Some((p.line, 1.0))));
+    .style(glass_box(&p, p.text, p.panel, p.r(10.0), Some((p.line, 1.0))));
     let right = column![section(&p, "Build it"), build_card, road].spacing(12.0);
 
     let said = !a.said.is_empty();
@@ -1158,7 +1158,7 @@ fn built_page(a: &App) -> Element<'_, Msg> {
     for (s, title, sub) in steps {
         sc = sc.push(row![step_icon(&p, s), column![tm(title, 15.0, p.text), t(sub, 12.0, p.muted)].spacing(1.0)].spacing(14.0).align_y(iced::Center));
     }
-    let left = container(sc).padding(22.0).width(Length::FillPortion(36)).height(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), Some((p.line, 1.0))));
+    let left = container(sc).padding(22.0).width(Length::FillPortion(36)).height(Length::Fill).style(glass_box(&p, p.text, p.panel, p.r(10.0), Some((p.line, 1.0))));
 
     let pic: Element<'_, Msg> = match a.shot.get(&n) {
         Some((name, when, h)) => column![
@@ -1169,7 +1169,7 @@ fn built_page(a: &App) -> Element<'_, Msg> {
         .into(),
         None => container(t(if b.sha.is_empty() { "Its pictures show here once CI has taken them." } else { "No pictures yet: CI takes them once it's built." }, 13.0, p.muted)).center_x(Length::Fill).center_y(Length::Fill).into(),
     };
-    let pics = container(pic).padding(18.0).width(Length::Fill).height(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.25), p.r(10.0), Some((p.line, 1.0))));
+    let pics = container(pic).padding(18.0).width(Length::Fill).height(Length::Fill).style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.25), p.r(10.0), Some((p.line, 1.0))));
     let says = b.says();
     let mut right = column![section(&p, "Its pictures so far"), pics].spacing(10.0).width(Length::FillPortion(64));
     if !says.is_empty() {
@@ -1198,7 +1198,7 @@ fn ship_box<'a>(a: &'a App) -> Option<Element<'a, Msg>> {
     let i = a.idea(s.number)?;
     let b = a.builds.get(&s.number).cloned().unwrap_or_default();
     let (apps, other) = data::updates(&b.pr.as_ref().map(|x| x.files.clone()).unwrap_or_default());
-    let good = |txt: String| -> Element<'a, Msg> { container(t(format!("✓ {txt}"), 12.0, p.good)).padding(Padding { top: 3.0, right: 10.0, bottom: 3.0, left: 10.0 }).style(ui::boxed(Pal::a(p.good, 0.06), 12.0, Some((Pal::a(p.good, 0.7), 1.0)))).into() };
+    let good = |txt: String| -> Element<'a, Msg> { container(t(format!("✓ {txt}"), 12.0, p.good)).padding(Padding { top: 3.0, right: 10.0, bottom: 3.0, left: 10.0 }).style(glass_box(&p, p.text, Pal::a(p.good, 0.06), 12.0, Some((Pal::a(p.good, 0.7), 1.0)))).into() };
     let plain = |txt: String| -> Element<'a, Msg> { container(t(txt, 12.0, p.text)).padding(Padding { top: 3.0, right: 10.0, bottom: 3.0, left: 10.0 }).style(ui::boxed(Color::TRANSPARENT, 12.0, Some((p.line, 1.0)))).into() };
     let cpu = b.pr.as_ref().and_then(|x| x.body.split("At rest: ").nth(1)).and_then(|r| r.split('%').next()).map(|v| v.trim().to_string()).filter(|v| v.parse::<f32>().is_ok());
     let matches: Element<'a, Msg> = mouse_area(if s.matches { good("Pictures match the mockup".into()) } else { plain("Pictures match the mockup? Look, then tick".into()) }).on_press(Msg::Matches).interaction(mouse::Interaction::Pointer).into();
@@ -1225,7 +1225,7 @@ fn ship_box<'a>(a: &'a App) -> Option<Element<'a, Msg>> {
         button(tm(label, 15.0, fg))
             .padding(Padding { top: 8.0, right: 14.0, bottom: 8.0, left: 14.0 })
             .on_press_maybe(enabled.then_some(m))
-            .style(move |_: &Theme, _| button::Style { background: Some(Background::Color(if on { p.accent } else { Color::TRANSPARENT })), text_color: fg, border: Border { radius: p.r(4.0).into(), ..Border::default() }, shadow: Shadow::default(), snap: true })
+            .style(move |_: &Theme, _| button::Style { background: Some(Background::Color(if on { p.glass_surface(p.accent, fg) } else { Color::TRANSPARENT })), text_color: fg, border: Border { radius: p.r(4.0).into(), ..Border::default() }, shadow: Shadow::default(), snap: true })
             .into()
     };
     let quick_ok = !apps.is_empty() && !other;
@@ -1233,9 +1233,18 @@ fn ship_box<'a>(a: &'a App) -> Option<Element<'a, Msg>> {
     let os = if a.os.is_empty() { "1.17".to_string() } else { a.os.clone() };
     let what = if apps.is_empty() { "Nothing a quick update can carry: it goes in the next Hearth OS update".to_string() } else if other { format!("{} and Hearth OS's own files (the next Hearth OS update)", data::app_words(&apps)) } else { data::app_words(&apps) };
     let version_ok = data::version_ok(&s.version);
-    let vin = container(text_input("yours, like 1.17.2", &s.version).on_input(Msg::Version).size(15.0).padding(Padding { top: 9.0, right: 12.0, bottom: 9.0, left: 12.0 }).width(Length::Fixed(160.0)))
+    let vin = container(text_input("yours, like 1.17.2", &s.version).style(hearth_ui::ui::field_style(p)).on_input(Msg::Version).size(15.0).padding(Padding { top: 9.0, right: 12.0, bottom: 9.0, left: 12.0 }).width(Length::Fixed(160.0)))
         .style(ui::boxed(Color::TRANSPARENT, p.r(6.0), Some((p.accent, 1.5))));
-    let notes = text_editor(&s.notes).on_action(Msg::Notes).height(Length::Fixed(62.0)).size(14.0).padding(12.0);
+    let notes = text_editor(&s.notes).style(move |theme, status| {
+            let mut style = text_editor::default(theme, status);
+            if p.glass_alpha().is_some() {
+                style.background = p.glass_surface(p.panel, p.text).into();
+                style.value = p.text;
+                style.placeholder = p.muted;
+                style.border.color = p.glass_rim();
+            }
+            style
+        }).on_action(Msg::Notes).height(Length::Fixed(62.0)).size(14.0).padding(12.0);
     let people = i.count;
     let can_ship = s.stage == 0 && version_ok && s.matches && b.pr.is_some();
     let ship_label = match s.stage {
@@ -1248,7 +1257,7 @@ fn ship_box<'a>(a: &'a App) -> Option<Element<'a, Msg>> {
         buttons = buttons.push(btn(&p, if s.stage == 3 { "Published" } else { "Publish" }, ui::Kind::Primary, (s.stage == 2).then_some(Msg::Publish)));
     }
     let hint = if !version_ok { "Ship it lights up once the version number is filled in" } else if !s.matches { "Tick Pictures match the mockup once you've looked at them" } else { "" };
-    let ready_chip = container(t("Ready to ship", 12.0, p.good)).padding(Padding { top: 3.0, right: 10.0, bottom: 3.0, left: 10.0 }).style(ui::boxed(Pal::a(p.good, 0.06), 12.0, Some((Pal::a(p.good, 0.7), 1.0))));
+    let ready_chip = container(t("Ready to ship", 12.0, p.good)).padding(Padding { top: 3.0, right: 10.0, bottom: 3.0, left: 10.0 }).style(glass_box(&p, p.text, Pal::a(p.good, 0.06), 12.0, Some((Pal::a(p.good, 0.7), 1.0))));
     let body = column![
         row![ready_chip, tb(format!("Ship {}", a.sent.get(&s.number).map(|x| x.2.trim_start_matches("idea/").replace('-', " ")).filter(|x| !x.is_empty()).unwrap_or_else(|| data::title_of(i).to_lowercase())), 26.0, p.text)].spacing(12.0).align_y(iced::Center),
         chips,
@@ -1264,12 +1273,12 @@ fn ship_box<'a>(a: &'a App) -> Option<Element<'a, Msg>> {
         ].spacing(6.0))
         .padding(16.0)
         .width(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.panel, Color::BLACK, 0.12), p.r(8.0), Some((p.line, 1.0)))),
+        .style(glass_box(&p, p.text, Pal::mix(p.panel, Color::BLACK, 0.12), p.r(8.0), Some((p.line, 1.0)))),
         buttons,
         row![Space::new().width(Length::Fill), t(if a.said.is_empty() || s.stage == 0 { hint.to_string() } else { a.said.clone() }, 12.0, p.muted)],
     ]
     .spacing(16.0);
-    Some(container(body).padding(32.0).width(Length::Fixed(900.0)).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0)))).into())
+    Some(container(body).padding(32.0).width(Length::Fixed(900.0)).style(glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))).into())
 }
 
 /// Hearth Ideas' blocks (hearth_ui::blocks).
@@ -1476,4 +1485,28 @@ mod tests {
         assert_eq!(labels_with(&i, State::Building), ["idea", "idea:bar", "state:building"]);
         assert_eq!(labels_with(&i, State::New), ["idea", "idea:bar"]);
     }
+}
+
+// The rim is painted within the widget. Keep existing focus and status lines.
+fn glass_box(
+    p: &hearth_ui::Pal, ink: iced::Color, tint: iced::Color, radius: f32,
+    line: Option<(iced::Color, f32)>,
+) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    let glass = p.glass_alpha().is_some() && tint.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && c == p.line => Some((p.glass_rim(), w)),
+        None if glass && radius > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    hearth_ui::ui::boxed(if glass { p.glass_surface(tint, ink) } else { tint }, radius, edge)
+}
+
+#[test]
+fn ideas_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

@@ -45,6 +45,19 @@ pub struct Pal {
 }
 
 impl Pal {
+    /// Widget glass is available only in a window opened with see-through support.
+    pub fn glass_alpha(&self) -> Option<f32> {
+        (self.bg.a < 1.0).then_some(self.bg.a)
+    }
+
+    pub fn glass_surface(&self, tint: Color, ink: Color) -> Color {
+        self.glass_alpha().map_or(tint, |alpha| readable_glass(tint, ink, alpha))
+    }
+
+    pub fn glass_rim(&self) -> Color {
+        Self::a(Color::WHITE, if self.dark { 0.28 } else { 0.72 })
+    }
+
     /// A corner of `r` px, capped by the look (Steam-style is square-ish).
     pub fn r(&self, r: f32) -> f32 {
         if self.corner > 0.0 { r.min(self.corner.max(2.0)) } else { r }
@@ -64,6 +77,44 @@ impl Pal {
     pub fn hover(&self) -> Color {
         Pal::mix(self.bg2, self.text, 0.05)
     }
+}
+
+fn luminance(color: Color) -> f32 {
+    let linear = |channel: f32| {
+        if channel <= 0.04045 { channel / 12.92 } else { ((channel + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+}
+
+pub(crate) fn contrast(a: Color, b: Color) -> f32 {
+    let a = luminance(a);
+    let b = luminance(b);
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// Keep the requested tint and use the requested alpha where the text can support it.
+/// Test the whole range of possible blurred backdrops, including their intermediate luminances.
+pub(crate) fn readable_glass(mut tint: Color, ink: Color, alpha: f32) -> Color {
+    let extreme = if contrast(ink, Color::BLACK) >= contrast(ink, Color::WHITE) {
+        Color::BLACK
+    } else {
+        Color::WHITE
+    };
+    while contrast(tint, ink) < 4.5 {
+        tint = Pal::mix(tint, extreme, 0.15);
+    }
+    let worst = if luminance(ink) > luminance(tint) { Color::WHITE } else { Color::BLACK };
+    let mut alpha = alpha;
+    let readable = |alpha| {
+        let back = luminance(Pal::mix(worst, tint, alpha));
+        let ink = luminance(ink);
+        if worst == Color::WHITE { ink + 0.05 >= 4.5 * (back + 0.05) }
+        else { back + 0.05 >= 4.5 * (ink + 0.05) }
+    };
+    while !readable(alpha) && alpha < 1.0 {
+        alpha = (alpha + 0.02).min(1.0);
+    }
+    Pal::a(tint, alpha)
 }
 
 pub fn hex(s: &str) -> Option<Color> {
@@ -241,8 +292,114 @@ fn from_plasma() -> Option<Pal> {
     })
 }
 
+// ------------------------------------------------------------------ Liquid Glass on Firebox
+// The owner, Dec 12, 2026: "need the full see-through like liquid glass lol, so one app can see the other app behind
+// it". With the Glass look, on Firebox (Hearth's compositor, hosts/firebox), an app's window is see-through: its
+// background is the look's colour at the alpha Settings › Personalization › Glass › See through gives (desktop.json
+// glassClear: 0 frosted .. 100 clear, Mantel's Theme.seeAlpha), and Firebox blurs the windows behind it by itself (its
+// automatic glass for app ids starting "hearth-", as strong as Glass › Blur). Never while the glass is solid (Panel
+// transparency Solid, Reduce see-through, Solid glass on battery while on battery) nor on stock labwc or any other
+// desktop: then everything is as before. Only a window made see-through when it opened ([`crate::app::window`]) is
+// drawn so: an opaque window never gets colours with alpha.
+
+static SEE_THROUGH_WINDOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The window was opened see-through (app::window): the look may use alpha from now on.
+pub fn mark_see_through_window() {
+    SEE_THROUGH_WINDOW.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// On battery right now: a laptop's or handheld's own battery discharging (HEARTH_POWER_SUPPLY for tests).
+pub fn on_battery() -> bool {
+    let root = std::env::var_os("HEARTH_POWER_SUPPLY").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/sys/class/power_supply"));
+    let Ok(rd) = std::fs::read_dir(&root) else { return false };
+    rd.flatten().any(|e| {
+        let read = |f: &str| std::fs::read_to_string(e.path().join(f)).unwrap_or_default().trim().to_string();
+        read("type") == "Battery" && read("scope") != "Device" && read("status") == "Discharging"
+    })
+}
+
+/// Firebox is the compositor running now: its process from nimbus-session's $XDG_RUNTIME_DIR/firebox.pid (red flag 18:
+/// checked, never assumed), or HEARTH_FIREBOX_RUNNING=1 (tests and CI's pictures).
+pub fn firebox_running() -> bool {
+    if let Some(v) = std::env::var_os("HEARTH_FIREBOX_RUNNING") {
+        return v == "1";
+    }
+    // the compositor that started this app's desktop (labwc's LABWC_PID, which Firebox sets too): its own process name
+    for v in ["HEARTH_DESKTOP_PID", "LABWC_PID"] {
+        if let Some(pid) = std::env::var(v).ok().and_then(|p| p.trim().parse::<u32>().ok()) {
+            if std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|c| c.trim() == "firebox").unwrap_or(false) {
+                return true;
+            }
+        }
+    }
+    let Some(run) = std::env::var_os("XDG_RUNTIME_DIR") else { return false };
+    std::fs::read_to_string(PathBuf::from(run).join("firebox.pid"))
+        .ok()
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .map(|pid| PathBuf::from(format!("/proc/{pid}")).exists())
+        .unwrap_or(false)
+}
+
+/// Glass, the material, is on (Mantel 1.18.24's split, the same rule as Theme.glassOn): your own choice
+/// (glassMaterial "on" / "off"), else the Glass look's own or the Liquid Glass layout's (barLayout "liquid").
+pub fn glass_on(material: &str, look: &str, bar_layout: &str) -> bool {
+    match material {
+        "on" => true,
+        "off" => false,
+        _ => look == "glass" || bar_layout == "liquid",
+    }
+}
+
+/// The see-through alpha for the look's background now (Some: see-through, as Mantel's Theme.seeThrough), or None.
+pub fn see_through_alpha(d: &Map<String, Value>) -> Option<f32> {
+    if !glass_on(s(d, "glassMaterial"), s(d, "look"), s(d, "barLayout")) || s(d, "panelGlass") == "solid" || d.get("reduceSeeThrough").and_then(Value::as_bool) == Some(true) {
+        return None;
+    }
+    if d.get("glassBattery").and_then(Value::as_bool) == Some(true) && on_battery() {
+        return None;
+    }
+    if !firebox_running() {
+        return None;
+    }
+    let clear = d.get("glassClear").and_then(Value::as_f64).unwrap_or(50.0).clamp(0.0, 100.0) as f32;
+    Some(see_alpha(clear))
+}
+
+/// Mantel's Theme.seeAlpha: 0.9 at frosted (0) down to 0.4 at clear (100), never under 0.35 or over 0.92.
+pub fn see_alpha(clear: f32) -> f32 {
+    (0.9 - clear / 100.0 * 0.5).clamp(0.35, 0.92)
+}
+
+/// Whether a window opening now should be see-through (app::window asks once, before it opens).
+pub fn see_through_now() -> bool {
+    if from_plasma().is_some() {
+        return false;
+    }
+    see_through_alpha(&read_obj(&desktop_json()).unwrap_or_default()).is_some()
+}
+
+/// The look's colours with the see-through alpha on the window's own background colours.
+fn with_see_through(mut p: Pal, a: f32) -> Pal {
+    p.bg.a = a;
+    p.bg2.a = a;
+    // panels a little more solid than the window, so cards stay readable
+    p.panel.a = (a + 0.08).min(1.0);
+    p
+}
+
 /// The look as it is now.
 pub fn load() -> Pal {
+    let p = load_solid();
+    if SEE_THROUGH_WINDOW.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Some(a) = see_through_alpha(&read_obj(&desktop_json()).unwrap_or_default()) {
+            return with_see_through(p, a);
+        }
+    }
+    p
+}
+
+fn load_solid() -> Pal {
     if let Some(p) = from_plasma() {
         return p;
     }
@@ -392,6 +549,97 @@ fn watch_loop(tx: futures::channel::mpsc::UnboundedSender<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn solid_widget_styles_match_the_previous_styles() {
+        use iced::widget::{pick_list, text_input};
+
+        let p = load_solid();
+        let theme = iced::Theme::Dark;
+        let surface = crate::ui::surface(p, p.panel, 10.0, Some((p.line, 1.0)))(&theme);
+        let solid = crate::ui::boxed(p.panel, 10.0, Some((p.line, 1.0)))(&theme);
+        assert_eq!(surface.background, solid.background);
+        assert_eq!(surface.border, solid.border);
+        assert_eq!(crate::ui::field_style(p)(&theme, text_input::Status::Active),
+                   text_input::default(&theme, text_input::Status::Active));
+        assert_eq!(crate::ui::dropdown_style(p)(&theme, pick_list::Status::Active),
+                   pick_list::default(&theme, pick_list::Status::Active));
+        assert_eq!(crate::ui::menu_style(p)(&theme), iced::overlay::menu::default(&theme));
+    }
+
+    #[test]
+    fn see_through_widgets_use_translucent_tints_and_light_rims() {
+        use iced::widget::{pick_list, text_input};
+
+        let mut p = with_see_through(load_solid(), 0.9);
+        p.dark = true;
+        p.panel = Color::BLACK;
+        p.text = Color::WHITE;
+        p.muted = Color::WHITE;
+        let theme = iced::Theme::Dark;
+        let expected = iced::Background::Color(Pal::a(Color::BLACK, 0.9));
+        let card = crate::ui::surface(p, p.panel, 10.0, Some((p.line, 1.0)))(&theme);
+        let field = crate::ui::field_style(p)(&theme, text_input::Status::Active);
+        let dropdown = crate::ui::dropdown_style(p)(&theme, pick_list::Status::Active);
+        let menu = crate::ui::menu_style(p)(&theme);
+        assert_eq!(card.background, Some(expected));
+        for (background, border) in [
+            (card.background.unwrap(), card.border),
+            (field.background, field.border),
+            (dropdown.background, dropdown.border),
+            (menu.background, menu.border),
+        ] {
+            assert_eq!(background, expected);
+            assert_eq!(border.color, p.glass_rim());
+            assert_eq!(border.width, 1.0);
+        }
+    }
+
+    #[test]
+    fn widget_glass_retains_alpha_when_readable_and_strengthens_it_when_needed() {
+        let p = load_solid();
+        assert_eq!(p.glass_alpha(), None);
+        assert_eq!(p.glass_surface(p.panel, p.text), p.panel);
+        let p = with_see_through(p, 0.4);
+        assert_eq!(p.glass_alpha(), Some(0.4));
+        let tint = readable_glass(Color::BLACK, Color::WHITE, 0.4);
+        assert!(tint.a > 0.4 && tint.a < 1.0);
+        assert!(contrast(Pal::mix(Color::WHITE, tint, tint.a), Color::WHITE) >= 4.5);
+        assert_eq!(readable_glass(Color::BLACK, Color::WHITE, 0.9).a, 0.9);
+    }
+
+    #[test]
+    fn see_through_only_with_glass_on_firebox_and_never_when_solid() {
+        let m = |j: &str| match serde_json::from_str::<Value>(j).unwrap() { Value::Object(m) => m, _ => Map::new() };
+        std::env::set_var("HEARTH_POWER_SUPPLY", "/nonexistent-power");
+        std::env::set_var("HEARTH_FIREBOX_RUNNING", "1");
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass"}"#)), Some(see_alpha(50.0)));
+        assert!((see_through_alpha(&m(r#"{"look": "glass", "glassClear": 100}"#)).unwrap() - 0.4).abs() < 1e-4);
+        assert!((see_through_alpha(&m(r#"{"look": "glass", "glassClear": 0}"#)).unwrap() - 0.9).abs() < 1e-4);
+        assert_eq!(see_through_alpha(&m(r#"{"look": "hearth"}"#)), None, "glass off");
+        // the split (Mantel 1.18.24): Glass on the classic bar of any look sees through; Glass off never does
+        assert!(see_through_alpha(&m(r#"{"look": "hearth", "glassMaterial": "on"}"#)).is_some());
+        assert!(see_through_alpha(&m(r#"{"look": "hearth", "barLayout": "liquid"}"#)).is_some());
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "glassMaterial": "off"}"#)), None);
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "panelGlass": "solid"}"#)), None);
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "reduceSeeThrough": true}"#)), None);
+        // Solid glass on battery: solid only while on battery
+        let d = tempfile::tempdir().unwrap();
+        let bat = d.path().join("BAT0");
+        std::fs::create_dir_all(&bat).unwrap();
+        std::fs::write(bat.join("type"), "Battery\n").unwrap();
+        std::fs::write(bat.join("scope"), "System\n").unwrap();
+        std::fs::write(bat.join("status"), "Discharging\n").unwrap();
+        std::env::set_var("HEARTH_POWER_SUPPLY", d.path());
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "glassBattery": true}"#)), None);
+        std::fs::write(bat.join("status"), "Charging\n").unwrap();
+        assert!(see_through_alpha(&m(r#"{"look": "glass", "glassBattery": true}"#)).is_some());
+        // stock labwc (the fallback): the wallpaper-only glass, nothing see-through
+        std::env::set_var("HEARTH_FIREBOX_RUNNING", "0");
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass"}"#)), None);
+        std::env::remove_var("HEARTH_FIREBOX_RUNNING");
+        std::env::remove_var("HEARTH_POWER_SUPPLY");
+    }
 
     #[test]
     fn steam_is_the_default_and_hearth_reads_its_own() {

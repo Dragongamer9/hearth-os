@@ -307,3 +307,14 @@ pub fn run() -> iced::Result {
     let w = app::window("hearth-helper", (900.0, 760.0), (640.0, 480.0));
     iced::application(App::new, update, view).title(|_: &App| "Hearth Helper".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
 }
+
+#[test]
+fn helper_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = k::card_style(&p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 1.0);
+    assert_eq!(style.border.color, p.line);
+}

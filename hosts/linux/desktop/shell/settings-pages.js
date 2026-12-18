@@ -39,7 +39,8 @@ var CATEGORIES = [
     { id: "cooler", icon: "display", label: "Cooler screen", landing: "cooler-screen", group: "hearth" },
     { id: "helper", icon: "help", label: "Hearth Helper", landing: "hearth-helper", group: "hearth" },
     { id: "help", icon: "info", label: "Help & logs", landing: "help", group: "hearth" },
-    { id: "trivet", icon: "chat", label: "Trivet", landing: "trivet", group: "hearth" }
+    { id: "trivet", icon: "chat", label: "Trivet", landing: "trivet", group: "hearth" },
+    { id: "firebox", icon: "desktops", label: "Firebox", landing: "firebox", group: "hearth" }
 ];
 
 var PAGES = [
@@ -137,6 +138,8 @@ var PAGES = [
     { id: "cooler-screen", file: "SetCoolerScreen.qml", cat: "cooler", label: "Cooler screen", icon: "display", desc: "Your cooler's own screen: what it shows, brightness, warnings", words: "cooler aio lcd screen nautilus kraken pump fan coolant temperature liquid cpu cooler screen", landing: true },
     // Hearth Helper (a Hearth Store app, docs/mockups/hearth-helper board 1): its own section; what the helper itself says.
     { id: "hearth-helper", file: "SetHearthHelper.qml", cat: "helper", label: "Hearth Helper", icon: "help", desc: "Ask why something isn't working: your AI, what it may do, what it changed", words: "hearth helper ai fix it claude chatgpt ithil assistant not working game won't start admin password ask first undo changes connector", landing: true },
+    // Firebox (Hearth's compositor based on labwc, the one Mantel runs on: hosts/firebox): its own section, live state.
+    { id: "firebox", file: "SetFirebox.qml", cat: "firebox", label: "Firebox", icon: "desktops", desc: "The compositor Mantel runs on: what it's on right now and why, Use Firebox, blur quality", words: "firebox compositor window manager labwc stock labwc fallback safe start scenefx blur behind windows liquid glass light blur quality try again crashed graphics gpu wayland", landing: true },
     // Trivet (a Hearth Store app, docs/mockups/trivet board 5): Claude, ChatGPT and Grok together; its own section.
     { id: "trivet", file: "SetTrivet.qml", cat: "trivet", label: "Trivet", icon: "chat", desc: "Claude, ChatGPT and Grok working together: spots, hand-offs, house rules, page readers", words: "trivet claude chatgpt grok ai team three chats hand off handoff house rules claude.md page reader sign in spots layout side by side stacked jobs", landing: true },
     { id: "usb-devices", file: "SetUsbDevices.qml", cat: "bt", label: "USB devices & drives", icon: "drive", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block" },
@@ -144,6 +147,8 @@ var PAGES = [
 
     // ---- Hearth Link (its own category; the page is the landing)
     { id: "link", file: "SetLink.qml", cat: "link", label: "Hearth Link", icon: "desktops", words: "phone devices sync pair storage backups saves", old: "Hearth Link", landing: true },
+    // Saves between your devices (hosts/hearth-link savesync.rs; the Rust Settings' cats/savesync.rs is the same page).
+    { id: "saves-sync", file: "SetSaveSync.qml", cat: "link", label: "Saves", icon: "sync", desc: "Your game saves on all your devices: the PC that keeps them, every device's last sync, saves to pick from", words: "saves save sync game saves savegame cloud saves steam cloud other devices conflict keep both handheld laptop desktop emulator" },
     { id: "devices", file: "SetDevices.qml", cat: "link", label: "Your devices", icon: "cpu", desc: "Your other devices' battery, use, temperatures, drives and what's playing", words: "devices status battery ram memory cpu gpu temperature vram storage uptime other pc handheld laptop monitor" },
 
     // ---- Personalization
@@ -252,7 +257,7 @@ var TABS = [
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
     // Hearth's own sections (red flag 24), and the home server
-    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "rooms", "memory", "store", "g15", "cooler", "helper", "help", "trivet"] },
+    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "rooms", "memory", "store", "g15", "cooler", "helper", "help", "trivet", "firebox"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {

@@ -420,7 +420,7 @@ PanelWindow {
                 required property var modelData
                 width: notes.width
                 height: cardRow.implicitHeight + 32
-                Frame { anchors.fill: parent; rad: 28; solid: true; firebox: true }
+                Frame { anchors.fill: parent; rad: 28; solid: true; firebox: DeskState.firebox }
                 RowLayout {
                     id: cardRow
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 20; rightMargin: 20 }
@@ -457,8 +457,7 @@ PanelWindow {
         y: root.compact ? panel.y + panel.height - height : panel.y
         z: 2
         MouseArea { anchors.fill: parent }
-        Frame { anchors.fill: parent; rad: 32; solid: true; firebox: true }   // Glass when Glass is on, the look's panel otherwise
-        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = gallery; item.radius = 32; item.on = Qt.binding(() => gallery.visible); } }
+        Frame { anchors.fill: parent; rad: 32; solid: true; firebox: DeskState.firebox }   // Glass when Glass is on, the look's panel otherwise
         Flickable {
             anchors { fill: parent; margins: 22 }
             contentHeight: gcol.implicitHeight
@@ -570,8 +569,21 @@ PanelWindow {
         y: root.compact ? 16 : fromBottom ? root.height - DeskState.bottomInset - height - 12 : topY
         x: fromLeft ? DeskState.leftInset + 16 : root.width - width - 20 - DeskState.rightInset
         MouseArea { anchors.fill: parent; onClicked: root.menu = "" }   // clicks inside don't close
-        // Liquid Glass on Firebox: the real windows behind the sheet show through, blurred by Firebox
-        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = panel; item.radius = 36; item.on = Qt.binding(() => root.visible); } }
+        // Liquid Glass on Firebox: the sheet, the notification cards above it and the gallery beside it, one blur list
+        // for the window (a second FireboxBlur on the same window would replace the first). Glass on any layout.
+        readonly property var glassShapes: {
+            void cardsRep.count; void notes.visible; void gallery.visible; void gallery.width; void gallery.height;
+            const a = [];
+            if (panel.width > 0 && panel.height > 0) a.push({ item: panel, radius: 36 });
+            if (notes.visible)
+                for (let i = 0; i < cardsRep.count; i++) {
+                    const c = cardsRep.itemAt(i);
+                    if (c && c.visible && c.width > 0) a.push({ item: c, radius: 28 });
+                }
+            if (gallery.visible && gallery.width > 0) a.push({ item: gallery, radius: 32 });
+            return a;
+        }
+        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.items = Qt.binding(() => panel.glassShapes); item.on = Qt.binding(() => Theme.seeThrough && root.visible); } }
 
         GlassMorph {
             id: morph
@@ -579,7 +591,7 @@ PanelWindow {
             // it grows out of the bar's status corner and shrinks back into it
             from: panel.fromBottom ? Qt.rect(panel.width - 120, panel.height + 8, 100, 44) : Qt.rect(panel.width - 120, -52, 100, 44)
             fromRad: 22; rad: 36; solid: true
-            glass.firebox: true
+            glass.firebox: DeskState.firebox
             onClosed: { root.shown = false; root.closingNow = false; }
             Rectangle {   // editing: the sheet is outlined, like a block being edited
                 anchors.fill: parent; radius: 36; color: "transparent"

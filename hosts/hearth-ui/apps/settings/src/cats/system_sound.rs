@@ -289,7 +289,7 @@ fn speakers(a: &App) -> El<'_> {
                 }
                 if let Some(ch) = chans.iter().find(|x| vs(x, "id") == *id) {
                     r = r.push(
-                        mouse_area(container(column![glyph(G::Play, p.text, sz(16.0), 1.8), t1(vs(ch, "label"), sz(12.0), p.text)].spacing(3.0).align_x(iced::Center)).center_x(Length::Fixed(132.0)).center_y(Length::Fixed(60.0)).style(ui::boxed(p.panel2, 14.0, Some((p.line, 1.0)))))
+                        mouse_area(container(column![glyph(G::Play, p.text, sz(16.0), 1.8), t1(vs(ch, "label"), sz(12.0), p.text)].spacing(3.0).align_x(iced::Center)).center_x(Length::Fixed(132.0)).center_y(Length::Fixed(60.0)).style(crate::widgets::surface(p.to_owned(), p.panel2, 14.0, Some((p.line, 1.0)))))
                             .on_press(tone(id))
                             .interaction(iced::mouse::Interaction::Pointer),
                     );
@@ -400,7 +400,7 @@ fn ptt(a: &App) -> El<'_> {
         ].spacing(14.0).align_y(iced::Center))
         .padding(18.0)
         .width(Length::Fill)
-        .style(ui::boxed(if lit { Pal::a(p.accent, 0.13) } else { p.panel }, p.r(10.0), Some((if lit { Pal::a(p.accent, 0.45) } else { p.line }, 1.0))))
+        .style(crate::widgets::surface(p.to_owned(), if lit { Pal::a(p.accent, 0.13) } else { p.panel }, p.r(10.0), Some((if lit { Pal::a(p.accent, 0.45) } else { p.line }, 1.0))))
         .into()
     };
     c = c.push(row![state(G::Sound, "Key held", "The microphone hears you", true), state(G::Stop, "Key let go", "The microphone is muted", false)].spacing(10.0));

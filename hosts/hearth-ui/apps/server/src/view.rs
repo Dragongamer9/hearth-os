@@ -87,7 +87,7 @@ fn clock(t: f64, ap: bool) -> String {
 }
 
 /// A panel with its title and the gold corner marks (GPanel).
-fn panel<'a>(k: f32, title: &str, inner: E<'a>, h: Length) -> E<'a> {
+fn panel<'a>(a: &App, k: f32, title: &str, inner: E<'a>, h: Length) -> E<'a> {
     let body = container(
         column![
             txs(format!("◢ {}", title.to_uppercase()), 12.5 * k, G::muted()),
@@ -99,7 +99,7 @@ fn panel<'a>(k: f32, title: &str, inner: E<'a>, h: Length) -> E<'a> {
     .padding(Padding { top: 14.0 * k, right: 18.0 * k, bottom: 14.0 * k, left: 18.0 * k })
     .width(Length::Fill)
     .height(h)
-    .style(boxed(G::panel(), 16.0 * k, Some((G::line(), 1.0))));
+    .style(crate::view::glass_box(a.pal, G::text(), G::panel(), 16.0 * k, Some((G::line(), 1.0))));
     stack![body, draw::canvas(draw::Corners { color: G::acc(), len: 16.0 * k, w: 2.0 * k }, Length::Fill, Length::Fill)]
         .width(Length::Fill)
         .height(h)
@@ -272,7 +272,7 @@ pub fn view(a: &App) -> E<'_> {
         .padding(Padding { top: 0.0, right: 36.0 * k, bottom: 0.0, left: 36.0 * k })
         .center_y(Length::Fixed(48.0 * k - 1.0))
         .width(Length::Fill)
-        .style(boxed(Color::from_rgba(0.008, 0.004, 0.0, 0.92), 0.0, None))
+        .style(crate::view::glass_box(a.pal, G::text(), Color::from_rgba(0.008, 0.004, 0.0, 0.92), 0.0, None))
     ];
 
     // its blocks (hearth_ui::blocks): the top line, each panel and the buttons along the bottom, moved, sized, hidden
@@ -315,7 +315,7 @@ pub fn view(a: &App) -> E<'_> {
         page = page.push(m);
     }
     let base: E = stack![
-        container(Space::new()).width(Length::Fill).height(Length::Fill).style(boxed(G::bg(), 0.0, None)),
+        container(Space::new()).width(Length::Fill).height(Length::Fill).style(crate::view::glass_box(a.pal, G::text(), G::bg(), 0.0, None)),
         draw::canvas(draw::Dots { step: 24.0 * k, color: Color::from_rgba(1.0, 0.70, 0.28, 0.07) }, Length::Fill, Length::Fill),
         page
     ]
@@ -347,7 +347,7 @@ pub fn view(a: &App) -> E<'_> {
                 if matches!(id.as_str(), "cache" | "ads" | "rules") && !a.toast.is_empty() {
                     boxc = boxc.push(container(tx(a.toast.clone(), 15.0 * k, G::acc())).padding(Padding { top: 0.0, right: 32.0 * k, bottom: 16.0 * k, left: 32.0 * k }));
                 }
-                let card = container(boxc).width(Length::Fixed(1620.0 * k)).height(Length::Fixed(860.0 * k)).clip(true).style(boxed(G::panel(), 22.0 * k, Some((G::line(), 1.0))));
+                let card = container(boxc).width(Length::Fixed(1620.0 * k)).height(Length::Fixed(860.0 * k)).clip(true).style(crate::view::glass_box(a.pal, G::text(), G::panel(), 22.0 * k, Some((G::line(), 1.0))));
                 stack![base, click(scrim(), Msg::Close), centred(card.into())].into()
             }
             None => base,
@@ -403,14 +403,14 @@ fn left_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)> 
     let (l1, v1) = fact_of(1, "Storage");
     let (l2, v2) = fact_of(2, "Power");
     let fact_row = row![
-        fact(k, l0, v0, gpu_sub, a.hist[0].clone(), rgb(0xe8d66e)),
-        fact(k, l1, v1, st_sub, a.hist[1].clone(), G::acc()),
-        fact(k, l2, v2, cpu_sub, a.hist[2].clone(), G::warn()),
-        fact(k, "Network".into(), net_v, net_sub, a.hist[3].clone(), rgb(0x7fb2ff)),
+        fact(a, k, l0, v0, gpu_sub, a.hist[0].clone(), rgb(0xe8d66e)),
+        fact(a, k, l1, v1, st_sub, a.hist[1].clone(), G::acc()),
+        fact(a, k, l2, v2, cpu_sub, a.hist[2].clone(), G::warn()),
+        fact(a, k, "Network".into(), net_v, net_sub, a.hist[3].clone(), rgb(0x7fb2ff)),
     ]
     .spacing(12.0 * k)
     .height(Length::Fill);
-    let this_pc = panel(
+    let this_pc = panel(a,
         k,
         &format!("This PC · {}", s(d, "host")),
         column![
@@ -471,14 +471,14 @@ fn left_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)> 
                 container(txs("Try smooth again", 13.0 * k, G::text()))
                     .padding(Padding { top: 0.0, right: 12.0 * k, bottom: 0.0, left: 12.0 * k })
                     .center_y(Length::Fixed(28.0 * k))
-                    .style(boxed(G::panel2(), 8.0 * k, Some((G::line2(), 1.0))))
+                    .style(crate::view::glass_box(a.pal, G::text(), G::panel2(), 8.0 * k, Some((G::line2(), 1.0))))
                     .into(),
                 Msg::SmoothAgain,
             ));
         }
         col.push((
             "ais",
-            panel(k, "The AIs on this PC · the same as in your Command Center", column![crow, hline(G::line()), trow].spacing(6.0 * k).into(), Length::Fixed(214.0 * k)),
+            panel(a, k, "The AIs on this PC · the same as in your Command Center", column![crow, hline(G::line()), trow].spacing(6.0 * k).into(), Length::Fixed(214.0 * k)),
         ));
         used += 214.0 * k + 12.0 * k;
     }
@@ -486,7 +486,7 @@ fn left_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)> 
     col
 }
 
-fn fact<'a>(k: f32, label: String, value: String, sub: String, pts: Vec<f32>, line: Color) -> E<'a> {
+fn fact<'a>(a: &App, k: f32, label: String, value: String, sub: String, pts: Vec<f32>, line: Color) -> E<'a> {
     container(
         row![
             column![tx(label, 14.0 * k, G::muted()), txs(value, 23.0 * k, G::hi()), tx(sub, 13.0 * k, G::muted())].spacing(2.0 * k).width(Length::Fill).clip(true),
@@ -498,7 +498,7 @@ fn fact<'a>(k: f32, label: String, value: String, sub: String, pts: Vec<f32>, li
     .width(Length::FillPortion(1))
     .height(Length::Fill)
     .clip(true)
-    .style(boxed(G::panel2(), 12.0 * k, Some((G::line(), 1.0))))
+    .style(crate::view::glass_box(a.pal, G::text(), G::panel2(), 12.0 * k, Some((G::line(), 1.0))))
     .into()
 }
 
@@ -538,7 +538,7 @@ fn services<'a>(a: &'a App, k: f32, used_above: f32) -> E<'a> {
     if tiles.is_empty() {
         grid = grid.push(tx(if a.d.is_some() { "No services yet" } else { "Reading what the server is doing…" }, 15.0 * k, G::muted()));
     }
-    panel(k, "Services", container(grid).height(Length::Fill).clip(true).into(), Length::Fill)
+    panel(a, k, "Services", container(grid).height(Length::Fill).clip(true).into(), Length::Fill)
 }
 
 /// One service's tile (ServerTile.qml, gold).
@@ -561,13 +561,13 @@ fn tile<'a>(t: &Value, k: f32, focused: bool, a: &'a App) -> E<'a> {
         .push(column![title_row, tx(s(t, "engine"), 13.0 * k, fade(muted))].width(Length::Fill).clip(true));
     let chip = s(t, "chip");
     if !chip.is_empty() {
-        head = head.push(container(txs(chip, 12.5 * k, chip_c)).padding(Padding { top: 0.0, right: 9.0 * k, bottom: 0.0, left: 9.0 * k }).center_y(Length::Fixed(26.0 * k)).style(boxed(alpha(chip_c, 0.16), 8.0 * k, None)));
+        head = head.push(container(txs(chip, 12.5 * k, chip_c)).padding(Padding { top: 0.0, right: 9.0 * k, bottom: 0.0, left: 9.0 * k }).center_y(Length::Fixed(26.0 * k)).style(crate::view::glass_box(a.pal, chip_c, alpha(chip_c, 0.16), 8.0 * k, None)));
     }
     let mut col = Column::new().spacing(8.0 * k).width(Length::Fill).height(Length::Fill).push(head);
     let boxes = arr(t, "boxes");
     // The AI team: its live mesh, small (AiMesh.qml compact).
     if truthy(t, "mesh") {
-        col = col.push(container(crate::pages::mesh(a, k, true)).padding(4.0 * k).width(Length::Fill).height(Length::Fill).clip(true).style(boxed(sunk, 10.0 * k, None)));
+        col = col.push(container(crate::pages::mesh(a, k, true)).padding(4.0 * k).width(Length::Fill).height(Length::Fill).clip(true).style(crate::view::glass_box(a.pal, G::text(), sunk, 10.0 * k, None)));
     }
     // Ithil, two tiles wide: her state, then her mood, what she's focused on, her four needs.
     if let Some(it) = t.get("ithil").filter(|v| v.is_object()) {
@@ -621,7 +621,7 @@ fn tile<'a>(t: &Value, k: f32, focused: bool, a: &'a App) -> E<'a> {
                 if !g(2).is_empty() {
                     c = c.push(tx(g(2), 12.5 * k, muted));
                 }
-                r = r.push(container(c).padding(Padding { top: 0.0, right: 8.0 * k, bottom: 0.0, left: 14.0 * k }).center_y(Length::Fill).width(Length::FillPortion(1)).clip(true).style(boxed(sunk, 10.0 * k, None)));
+                r = r.push(container(c).padding(Padding { top: 0.0, right: 8.0 * k, bottom: 0.0, left: 14.0 * k }).center_y(Length::Fill).width(Length::FillPortion(1)).clip(true).style(crate::view::glass_box(a.pal, G::text(), sunk, 10.0 * k, None)));
             }
             grid = grid.push(r);
         }
@@ -642,7 +642,7 @@ fn tile<'a>(t: &Value, k: f32, focused: bool, a: &'a App) -> E<'a> {
         .width(Length::Fill)
         .height(Length::Fill)
         .clip(true)
-        .style(boxed(card, 14.0 * k, Some(if focused { (acc, 3.0 * k) } else { (line, 1.0) })))
+        .style(crate::view::glass_box(a.pal, G::text(), card, 14.0 * k, Some(if focused { (acc, 3.0 * k) } else { (line, 1.0) })))
         .into()
 }
 
@@ -666,7 +666,7 @@ fn right_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)>
     )
     .width(Length::Fill)
     .height(Length::Fixed(108.0 * k))
-    .style(boxed(G::acc(), 18.0 * k, if a.sel == 0 { Some((rgb(0xffe2b0), 4.0 * k)) } else { None }));
+    .style(crate::view::glass_box(a.pal, G::ink(), G::acc(), 18.0 * k, if a.sel == 0 { Some((rgb(0xffe2b0), 4.0 * k)) } else { None }));
     let mut col: Vec<(&'static str, E<'a>)> = vec![("play", click(play.into(), Msg::Play))];
 
     // Next: the schedule's next switch.
@@ -678,7 +678,7 @@ fn right_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)>
         Some(n) => (s(n, "text"), format!("Your {} schedule{}", if wd % 6 == 0 { "weekend" } else { "weekday" }, if dim > 0.0 { format!(" · the screen dims after {dim} min") } else { String::new() })),
         None => ("No schedule".into(), if dim > 0.0 { format!("The screen dims after {dim} min with nothing pressed") } else { "Make one in Settings › System › Startup".into() }),
     };
-    col.push(("next", panel(k, "Next", column![txs(n1, 19.0 * k, G::hi()), tx(n2, 14.0 * k, G::muted())].spacing(4.0 * k).into(), Length::Fixed(104.0 * k))));
+    col.push(("next", panel(a, k, "Next", column![txs(n1, 19.0 * k, G::hi()), tx(n2, 14.0 * k, G::muted())].spacing(4.0 * k).into(), Length::Fixed(104.0 * k))));
 
     // Graphics memory by app.
     let vt = f(d, "vramTotal").unwrap_or(0.0);
@@ -702,7 +702,7 @@ fn right_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)>
             legend = legend.push(rich(vec![sp("● ", 14.0 * k, p.1, false), sp(format!("{} {} GB", p.0, p.2), 14.0 * k, G::muted(), false)]));
         }
         legend = legend.push(tx(format!("free {:.1} GB", (vt - f(d, "vramUsed").unwrap_or(0.0)).max(0.0)), 14.0 * k, G::muted()));
-        col.push(("vram", panel(k, "Graphics memory by app", column![bar, legend.wrap().vertical_spacing(4.0 * k)].spacing(8.0 * k).into(), Length::Fixed(116.0 * k))));
+        col.push(("vram", panel(a, k, "Graphics memory by app", column![bar, legend.wrap().vertical_spacing(4.0 * k)].spacing(8.0 * k).into(), Length::Fixed(116.0 * k))));
     }
 
     // Running: every service in a word.
@@ -719,7 +719,7 @@ fn right_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)>
         pf = pf.push(container(r).padding(Padding { top: 0.0, right: 12.0 * k, bottom: 0.0, left: 12.0 * k }).center_y(Length::Fixed(32.0 * k)).style(boxed(Color::TRANSPARENT, 16.0 * k, Some((alpha(dc, 0.4), 1.0)))));
     }
     let lines = ((pills.len() as f32) / 3.0).ceil().max(1.0);
-    col.push(("running", panel(k, "Running", pf.wrap().vertical_spacing(8.0 * k).into(), Length::Fixed((lines * 40.0 + 52.0) * k))));
+    col.push(("running", panel(a, k, "Running", pf.wrap().vertical_spacing(8.0 * k).into(), Length::Fixed((lines * 40.0 + 52.0) * k))));
 
     // Alerts.
     let mut alerts = arr(d, "alerts");
@@ -747,7 +747,7 @@ fn right_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)>
         ].spacing(10.0 * k));
     }
     let n = alerts.len().min(3) as f32;
-    col.push(("alerts", panel(k, "Alerts", ac.into(), Length::Fixed((n * 48.0 + 50.0) * k))));
+    col.push(("alerts", panel(a, k, "Alerts", ac.into(), Length::Fixed((n * 48.0 + 50.0) * k))));
 
     // Your phone: the web page's address and its QR code.
     if d.get("web").map(|w| truthy(w, "on")).unwrap_or(false) {
@@ -757,13 +757,13 @@ fn right_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)>
             r = r.push(draw::canvas(draw::QrCode { qr: q.clone(), fg: rgb(0xffe9c7), bg: rgb(0x0c0702) }, Length::Fixed(72.0 * k), Length::Fixed(72.0 * k)));
         }
         r = r.push(column![txs(url, 16.0 * k, G::hi()), txw(format!("{}Your devices only · your PIN", if a.qr.is_some() { "Scan to open this dashboard on your phone · " } else { "Open it on your phone · " }), 13.5 * k, G::muted())].spacing(3.0 * k).width(Length::Fill));
-        col.push(("phone", panel(k, "Your phone", r.into(), Length::Fixed(128.0 * k))));
+        col.push(("phone", panel(a, k, "Your phone", r.into(), Length::Fixed(128.0 * k))));
     }
     col
 }
 
 // ---------------------------------------------------------------- the countdown (Play / Guide, or the web page's)
-fn sline<'a>(k: f32, ic: &str, title: String, sub: String, tone: Color) -> E<'a> {
+fn sline<'a>(a: &App, k: f32, ic: &str, title: String, sub: String, tone: Color) -> E<'a> {
     container(
         row![
             icon_box(ic, 40.0 * k, 10.0 * k, alpha(tone, 0.15), tone, 22.0 * k),
@@ -775,11 +775,11 @@ fn sline<'a>(k: f32, ic: &str, title: String, sub: String, tone: Color) -> E<'a>
     .padding(Padding { top: 0.0, right: 14.0 * k, bottom: 0.0, left: 14.0 * k })
     .center_y(Length::Fixed(64.0 * k))
     .width(Length::Fill)
-    .style(boxed(G::panel2(), 12.0 * k, None))
+    .style(crate::view::glass_box(a.pal, G::text(), G::panel2(), 12.0 * k, None))
     .into()
 }
 
-pub fn sbutton<'a>(k: f32, label: &str, key: &str, primary: bool, m: Msg) -> E<'a> {
+pub fn sbutton<'a>(a: &App, k: f32, label: &str, key: &str, primary: bool, m: Msg) -> E<'a> {
     let fg = if primary { G::ink() } else { G::text() };
     let b = container(
         row![
@@ -791,7 +791,7 @@ pub fn sbutton<'a>(k: f32, label: &str, key: &str, primary: bool, m: Msg) -> E<'
     )
     .padding(Padding { top: 0.0, right: 20.0 * k, bottom: 0.0, left: 20.0 * k })
     .center_y(Length::Fixed(50.0 * k))
-    .style(boxed(if primary { G::acc() } else { G::panel2() }, 12.0 * k, Some(if primary { (rgb(0xffd9a0), 3.0 * k) } else { (G::line2(), 1.0) })));
+    .style(crate::view::glass_box(a.pal, if primary { G::ink() } else { G::text() }, if primary { G::acc() } else { G::panel2() }, 12.0 * k, Some(if primary { (rgb(0xffd9a0), 3.0 * k) } else { (G::line2(), 1.0) })));
     click(b.into(), m)
 }
 
@@ -839,9 +839,9 @@ fn switch<'a>(a: &App, d: &Value, k: f32) -> E<'a> {
     if pause.is_empty() {
         pc = pc.push(tx("Nothing: Light mode is off or nothing big is on", 15.0 * k, G::muted()));
     }
-    for (i, t, sub) in pause { pc = pc.push(sline(k, i, t, sub, G::warn())); }
+    for (i, t, sub) in pause { pc = pc.push(sline(a, k, i, t, sub, G::warn())); }
     let mut kc = Column::new().spacing(10.0 * k).width(Length::FillPortion(1)).push(txs("Keeps working", 16.0 * k, G::text()));
-    for (i, t, sub) in keep { kc = kc.push(sline(k, i, t, sub, G::ok())); }
+    for (i, t, sub) in keep { kc = kc.push(sline(a, k, i, t, sub, G::ok())); }
     let (cancel, now) = if is_remote { (Msg::RemoteCancel, Msg::RemoteNow) } else { (Msg::CancelSwitch, Msg::SwitchNow) };
     container(
         column![
@@ -849,21 +849,21 @@ fn switch<'a>(a: &App, d: &Value, k: f32) -> E<'a> {
             row![pc, kc].spacing(28.0 * k),
             row![
                 container(tx("The same rules as Light mode · change them in Settings › Home server › Server mode", 14.0 * k, G::muted())).width(Length::Fill).clip(true),
-                sbutton(k, "Cancel", "B", false, cancel),
-                sbutton(k, if power { "Now" } else { "Switch now" }, "A", true, now)
+                sbutton(a, k, "Cancel", "B", false, cancel),
+                sbutton(a, k, if power { "Now" } else { "Switch now" }, "A", true, now)
             ].spacing(14.0 * k).align_y(iced::Center)
         ]
         .spacing(26.0 * k),
     )
     .padding(40.0 * k)
     .width(Length::Fixed(1240.0 * k))
-    .style(boxed(G::panel(), 22.0 * k, Some((G::line(), 1.0))))
+    .style(crate::view::glass_box(a.pal, G::text(), G::panel(), 22.0 * k, Some((G::line(), 1.0))))
     .into()
 }
 
 // ---------------------------------------------------------------- a tile opened (ServerDetail.qml)
-fn card<'a>(k: f32, inner: Column<'a, Msg>) -> E<'a> {
-    container(inner.spacing(12.0 * k)).padding(20.0 * k).width(Length::FillPortion(1)).height(Length::Fill).clip(true).style(boxed(G::panel2(), 14.0 * k, None)).into()
+fn card<'a>(a: &App, k: f32, inner: Column<'a, Msg>) -> E<'a> {
+    container(inner.spacing(12.0 * k)).padding(20.0 * k).width(Length::FillPortion(1)).height(Length::Fill).clip(true).style(crate::view::glass_box(a.pal, G::text(), G::panel2(), 14.0 * k, None)).into()
 }
 fn kv<'a>(k: f32, l: String, v: String) -> E<'a> {
     row![container(tx(l, 15.0 * k, G::muted())).width(Length::Fill).clip(true), txs(v, 15.0 * k, G::text())].spacing(8.0 * k).into()
@@ -974,26 +974,26 @@ fn detail<'a>(a: &App, d: &Value, t: &Value, k: f32) -> E<'a> {
     let mut btns = Row::new().spacing(12.0 * k).align_y(iced::Center);
     match id.as_str() {
         "ithil" => {
-            btns = btns.push(sbutton(k, "Talk to her", "A", true, Msg::DetailAct("talk".into())));
-            btns = btns.push(sbutton(k, "Restart her app", "X", false, Msg::DetailAct("ithil-restart".into())));
-            btns = btns.push(sbutton(k, if a.sleep_armed { "Press again: sleep" } else { "Sleep" }, "Y", false, Msg::DetailAct("ithil-sleep".into())));
+            btns = btns.push(sbutton(a, k, "Talk to her", "A", true, Msg::DetailAct("talk".into())));
+            btns = btns.push(sbutton(a, k, "Restart her app", "X", false, Msg::DetailAct("ithil-restart".into())));
+            btns = btns.push(sbutton(a, k, if a.sleep_armed { "Press again: sleep" } else { "Sleep" }, "Y", false, Msg::DetailAct("ithil-sleep".into())));
         }
         "team" => {
-            btns = btns.push(sbutton(k, if s(t, "state") == "paused-you" { "Resume" } else { "Pause" }, "A", true, Msg::DetailAct("pause".into())));
-            btns = btns.push(sbutton(k, "Restart", "X", false, Msg::DetailAct("restart".into())));
-            btns = btns.push(sbutton(k, "AI devices settings", "Y", false, Msg::DetailAct("settings-team".into())));
+            btns = btns.push(sbutton(a, k, if s(t, "state") == "paused-you" { "Resume" } else { "Pause" }, "A", true, Msg::DetailAct("pause".into())));
+            btns = btns.push(sbutton(a, k, "Restart", "X", false, Msg::DetailAct("restart".into())));
+            btns = btns.push(sbutton(a, k, "AI devices settings", "Y", false, Msg::DetailAct("settings-team".into())));
         }
-        "cache" | "ads" | "rules" => btns = btns.push(sbutton(k, "Settings › Home server", "Y", true, Msg::DetailAct("settings".into()))),
+        "cache" | "ads" | "rules" => btns = btns.push(sbutton(a, k, "Settings › Home server", "Y", true, Msg::DetailAct("settings".into()))),
         _ => {
             if ai {
-                btns = btns.push(sbutton(k, "Unload model", "A", true, Msg::DetailAct("unload".into())));
+                btns = btns.push(sbutton(a, k, "Unload model", "A", true, Msg::DetailAct("unload".into())));
             }
             if acts.iter().any(|x| x == "restart") {
-                btns = btns.push(sbutton(k, "Restart", "X", false, Msg::DetailAct("restart".into())));
+                btns = btns.push(sbutton(a, k, "Restart", "X", false, Msg::DetailAct("restart".into())));
             }
             if acts.iter().any(|x| x == "pause") {
                 let armed = a.pause_armed == id;
-                btns = btns.push(sbutton(k, if s(t, "state") == "paused-you" { "Resume" } else if armed { "Press again to pause" } else { "Pause" }, "Y", false, Msg::DetailAct("pause".into())));
+                btns = btns.push(sbutton(a, k, if s(t, "state") == "paused-you" { "Resume" } else if armed { "Press again to pause" } else { "Pause" }, "Y", false, Msg::DetailAct("pause".into())));
             }
         }
     }
@@ -1002,11 +1002,11 @@ fn detail<'a>(a: &App, d: &Value, t: &Value, k: f32) -> E<'a> {
     if !a.toast.is_empty() {
         foot = foot.push(tx(a.toast.clone(), 15.0 * k, G::acc()));
     }
-    container(column![head, row![card(k, left), card(k, mid), card(k, right)].spacing(16.0 * k).height(Length::Fill), foot].spacing(18.0 * k))
+    container(column![head, row![card(a, k, left), card(a, k, mid), card(a, k, right)].spacing(16.0 * k).height(Length::Fill), foot].spacing(18.0 * k))
         .padding(32.0 * k)
         .width(Length::Fixed(1620.0 * k))
         .height(Length::Fixed(860.0 * k))
-        .style(boxed(G::panel(), 22.0 * k, Some((G::line(), 1.0))))
+        .style(crate::view::glass_box(a.pal, G::text(), G::panel(), 22.0 * k, Some((G::line(), 1.0))))
         .into()
 }
 
@@ -1019,10 +1019,10 @@ fn menu<'a>(a: &App, k: f32) -> E<'a> {
             .padding(Padding { top: 0.0, right: 12.0 * k, bottom: 0.0, left: 18.0 * k })
             .center_y(Length::Fixed(66.0 * k))
             .width(Length::Fill)
-            .style(boxed(if on { alpha(G::acc(), 0.18) } else { Color::TRANSPARENT }, 12.0 * k, if on { Some((G::acc(), 2.0)) } else { None }));
+            .style(crate::view::glass_box(a.pal, G::text(), if on { alpha(G::acc(), 0.18) } else { Color::TRANSPARENT }, 12.0 * k, if on { Some((G::acc(), 2.0)) } else { None }));
         c = c.push(click(r.into(), Msg::MenuItem(i)));
     }
-    container(c).padding(20.0 * k).width(Length::Fixed(640.0 * k)).style(boxed(G::panel(), 22.0 * k, Some((G::line(), 1.0)))).into()
+    container(c).padding(20.0 * k).width(Length::Fixed(640.0 * k)).style(crate::view::glass_box(a.pal, G::text(), G::panel(), 22.0 * k, Some((G::line(), 1.0)))).into()
 }
 
 // ---------------------------------------------------------------- Back in Server mode (ServerBack.qml)
@@ -1066,7 +1066,7 @@ fn back_panel<'a>(a: &App, d: &Value, k: f32) -> E<'a> {
         c = c.push(row![mark, column![txs(t, 15.5 * k, G::text()), tx(sub, 13.0 * k, G::muted())].width(Length::Fill).clip(true)].spacing(12.0 * k).align_y(iced::Center));
     }
     c = c.push(container(tx("B  Hide", 13.5 * k, G::muted())).align_right(Length::Fill));
-    container(c).padding(22.0 * k).width(Length::Fixed(436.0 * k)).style(boxed(G::panel(), 18.0 * k, Some((G::line(), 1.0)))).into()
+    container(c).padding(22.0 * k).width(Length::Fixed(436.0 * k)).style(crate::view::glass_box(a.pal, G::text(), G::panel(), 18.0 * k, Some((G::line(), 1.0)))).into()
 }
 
 // ---------------------------------------------------------------- the idle screen (dim), then black
@@ -1109,4 +1109,26 @@ fn idle<'a>(a: &App, d: &Value, k: f32) -> E<'a> {
         .width(Length::Fill)
         .into(),
     )
+}
+
+pub(crate) fn glass_box(
+    p: hearth_ui::Pal, ink: Color, bg: Color, radius: f32, line: Option<(Color, f32)>,
+) -> impl Fn(&iced::Theme) -> container::Style {
+    let glass = p.glass_alpha().is_some() && bg.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && w == 1.0 && (c == G::line() || c == G::line2() || c == rgb(0x3a2f22)) => Some((p.glass_rim(), w)),
+        None if glass && radius > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    boxed(if glass { p.glass_surface(bg, ink) } else { bg }, radius, edge)
+}
+
+#[test]
+fn server_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    let style = glass_box(p, G::text(), G::panel(), 16.0, Some((G::line(), 1.0)))(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(G::panel())));
+    assert_eq!(style.border.color, G::line());
+    assert_eq!(style.border.width, 1.0);
 }

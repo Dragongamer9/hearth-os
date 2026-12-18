@@ -31,6 +31,10 @@ class Retired(unittest.TestCase):
         self.state = os.path.join(self.home, '.local', 'state', 'hearth')
         os.makedirs(self.state, exist_ok=True)   # the lock guard's notice already told (no lock screen here)
         open(os.path.join(self.state, 'kwin-lock-off-told'), 'w').close()
+        # No Firebox in these tests (Firebox is the default compositor since Dec 12, 2026; test_firebox_session.py
+        # has its own): its "isn't on this PC yet" was already told, so the notices are each test's own.
+        with open(os.path.join(self.state, 'firebox-told'), 'w') as f:
+            f.write('missing\n')
         # Mantel's compositor stand-ins: each notes that it started and ends (no next mode: the session ends).
         # (KWin is the default from 1.14; labwc its fallback. Either one means "Mantel opened".)
         self.write_bin('labwc', '#!/bin/sh\necho labwc >> "$HOME/mantel-ran"\nexit 0\n')

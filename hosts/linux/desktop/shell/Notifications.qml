@@ -102,6 +102,9 @@ Scope {
         implicitWidth: DeskState.classicBar ? 380 : 420
         implicitHeight: Math.max(1, list.implicitHeight)
         color: "transparent"
+        // Liquid Glass on Firebox: each pop-up's own rounded shape shows the real windows behind it, blurred
+        readonly property var glassShapes: { void cardsRep.count; void popups.keys; const a = []; for (let i = 0; i < cardsRep.count; i++) { const c = cardsRep.itemAt(i); if (c && c.visible) a.push({ item: c, radius: c.radius }); } return a; }
+        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = popups; item.items = Qt.binding(() => popups.glassShapes); item.on = Qt.binding(() => Theme.seeThrough && popups.visible); } }
 
         Column {
             id: list
@@ -109,6 +112,7 @@ Scope {
             spacing: 8
 
             Repeater {
+                id: cardsRep
                 model: popups.keys
                 delegate: Rectangle {
                     id: card
@@ -135,6 +139,9 @@ Scope {
                         z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"
                         onLoaded: {
                             item.solid = true;
+                            // Files' window (FileManager.qml): a binding, so Firebox stays the real windows behind
+                            // and stock labwc keeps the lined-up wallpaper (GlassPane draws that only while not through)
+                            item.firebox = Qt.binding(() => DeskState.firebox);
                             item.rad = Qt.binding(() => card.radius);
                             item.windowAt = Qt.binding(() => !popups.screen ? Qt.point(0, 0) : Qt.point(popups.anchors.right ? popups.screen.width - popups.width - popups.margins.right : Math.round((popups.screen.width - popups.width) / 2), popups.margins.top));
                             item.screenSize = Qt.binding(() => popups.screen ? Qt.size(popups.screen.width, popups.screen.height) : Qt.size(0, 0));

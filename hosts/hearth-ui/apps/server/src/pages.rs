@@ -61,11 +61,11 @@ const ORANGE: u32 = 0xff8c42;
 const ACC: u32 = 0xffb347;
 
 /// ServerViewHead: the icon, the title, the line under it, the chip; ringed when the feature itself is picked.
-fn head<'a>(k: f32, ic: &str, title: &str, sub: &str, chip: &str, chip_c: Color, picked: bool) -> E<'a> {
+fn head<'a>(a: &App, k: f32, ic: &str, title: &str, sub: &str, chip: &str, chip_c: Color, picked: bool) -> E<'a> {
     let r = row![
-        container(icon(ic, rgb(ORANGE), 30.0 * k)).center_x(Length::Fixed(58.0 * k)).center_y(Length::Fixed(58.0 * k)).style(boxed(rgb(0x3a2614), 12.0 * k, None)),
+        container(icon(ic, rgb(ORANGE), 30.0 * k)).center_x(Length::Fixed(58.0 * k)).center_y(Length::Fixed(58.0 * k)).style(crate::view::glass_box(a.pal, rgb(TEXT), rgb(0x3a2614), 12.0 * k, None)),
         column![txs(title.to_string(), 38.0 * k, rgb(TEXT)), container(tx(sub.to_string(), 18.0 * k, rgb(MUTED))).width(Length::Fill).clip(true)].spacing(2.0).width(Length::Fill),
-        container(tx(chip.to_string(), 19.0 * k, chip_c)).padding(Padding { top: 0.0, right: 14.0 * k, bottom: 0.0, left: 14.0 * k }).center_y(Length::Fixed(38.0 * k)).style(boxed(alpha(chip_c, 0.16), 8.0 * k, None)),
+        container(tx(chip.to_string(), 19.0 * k, chip_c)).padding(Padding { top: 0.0, right: 14.0 * k, bottom: 0.0, left: 14.0 * k }).center_y(Length::Fixed(38.0 * k)).style(crate::view::glass_box(a.pal, chip_c, alpha(chip_c, 0.16), 8.0 * k, None)),
     ]
     .spacing(18.0 * k)
     .align_y(iced::Center);
@@ -73,16 +73,16 @@ fn head<'a>(k: f32, ic: &str, title: &str, sub: &str, chip: &str, chip_c: Color,
 }
 
 /// ServerPanel: its title in small capitals and its rows.
-fn panel<'a>(k: f32, title: &str, body: Vec<E<'a>>) -> E<'a> {
+fn panel<'a>(a: &App, k: f32, title: &str, body: Vec<E<'a>>) -> E<'a> {
     let mut c = Column::new().spacing(10.0 * k).push(txs(title.to_uppercase(), 16.0 * k, rgb(MUTED)));
     for b in body {
         c = c.push(b);
     }
-    container(c).padding(22.0 * k).width(Length::Fill).style(boxed(rgb(0x211b14), 14.0 * k, Some((rgb(0x3a2f22), 1.0)))).into()
+    container(c).padding(22.0 * k).width(Length::Fill).style(crate::view::glass_box(a.pal, rgb(TEXT), rgb(0x211b14), 14.0 * k, Some((rgb(0x3a2f22), 1.0)))).into()
 }
 
 /// ServerSwitch: a row's name, its chip, the switch, the ring when picked.
-fn switch<'a>(k: f32, label: E<'a>, sub: &str, chip: &str, chip_kind: &str, on: bool, picked: bool, m: Msg) -> E<'a> {
+fn switch<'a>(a: &App, k: f32, label: E<'a>, sub: &str, chip: &str, chip_kind: &str, on: bool, picked: bool, m: Msg) -> E<'a> {
     let cc = match chip_kind { "warn" => rgb(WARN), "muted" => rgb(MUTED), _ => rgb(OK) };
     let mut left = Column::new().spacing(2.0).width(Length::Fill).push(container(label).width(Length::Fill).clip(true));
     if !sub.is_empty() {
@@ -90,7 +90,7 @@ fn switch<'a>(k: f32, label: E<'a>, sub: &str, chip: &str, chip_kind: &str, on: 
     }
     let mut r = Row::new().spacing(14.0 * k).align_y(iced::Center).push(left);
     if !chip.is_empty() {
-        r = r.push(container(tx(chip.to_string(), 13.0 * k, cc)).padding(Padding { top: 0.0, right: 9.0 * k, bottom: 0.0, left: 9.0 * k }).center_y(Length::Fixed(26.0 * k)).style(boxed(alpha(cc, 0.14), 6.0 * k, None)));
+        r = r.push(container(tx(chip.to_string(), 13.0 * k, cc)).padding(Padding { top: 0.0, right: 9.0 * k, bottom: 0.0, left: 9.0 * k }).center_y(Length::Fixed(26.0 * k)).style(crate::view::glass_box(a.pal, cc, alpha(cc, 0.14), 6.0 * k, None)));
     }
     let knob = container(Space::new()).width(Length::Fixed(22.0 * k)).height(Length::Fixed(22.0 * k)).style(boxed(if on { rgb(0x1a120a) } else { rgb(0x9a9088) }, 11.0 * k, None));
     let sw = container(knob)
@@ -99,7 +99,7 @@ fn switch<'a>(k: f32, label: E<'a>, sub: &str, chip: &str, chip_kind: &str, on: 
         .height(Length::Fixed(30.0 * k))
         .align_y(iced::alignment::Vertical::Center)
         .align_x(if on { iced::alignment::Horizontal::Right } else { iced::alignment::Horizontal::Left })
-        .style(boxed(if on { rgb(ORANGE) } else { rgb(0x3a3330) }, 15.0 * k, None));
+        .style(crate::view::glass_box(a.pal, rgb(TEXT), if on { rgb(ORANGE) } else { rgb(0x3a3330) }, 15.0 * k, None));
     r = r.push(sw);
     let body = container(r)
         .padding(Padding { top: 8.0 * k, right: if picked { 12.0 * k } else { 0.0 }, bottom: 8.0 * k, left: if picked { 12.0 * k } else { 0.0 } })
@@ -180,7 +180,7 @@ pub fn cache_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
             .height(Length::Fill),
         );
     }
-    let saved = panel(k, "Saved this week", vec![
+    let saved = panel(a, k, "Saved this week", vec![
         row![txb(gbs(fv("savedWeek")), 54.0 * k, rgb(TEXT)), tx("not downloaded again", 21.0 * k, rgb(TEXT))].spacing(12.0 * k).align_y(iced::alignment::Vertical::Bottom).into(),
         txw(format!("Your internet only gave each game once: {} came from the internet, {} went to your devices from here.", gbs(fv("internetWeek")), gbs(fv("devicesWeek"))), 15.0 * k, rgb(MUTED)).into(),
         days.into(),
@@ -192,28 +192,28 @@ pub fn cache_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
     if now_rows.is_empty() {
         now_rows.push(tx(if on { "Nobody is downloading right now." } else { "Off: your devices download from the internet as usual." }, 16.0 * k, rgb(MUTED)).into());
     }
-    let right_now = panel(k, "Right now", now_rows);
+    let right_now = panel(a, k, "Right now", now_rows);
     let mut stores: Vec<E> = vec![];
     for (i, id) in STORES.iter().enumerate() {
         let name = c.get("storeNames").map(|n| s(n, id)).filter(|x| !x.is_empty()).unwrap_or_else(|| id.to_string());
         let son = c.get("stores").map(|x| truthy(x, id)).unwrap_or(false);
-        stores.push(switch(k, tx(name, 18.0 * k, rgb(TEXT)).into(), "", "", "ok", son, a.fsel == i + 1, Msg::FeatRow(i + 1)));
+        stores.push(switch(a, k, tx(name, 18.0 * k, rgb(TEXT)).into(), "", "", "ok", son, a.fsel == i + 1, Msg::FeatRow(i + 1)));
     }
     let size = f(&c, "sizeGB").unwrap_or(0.0) * 1e9;
     let used = fv("used");
     let drive = { let d = s(&v, "drive"); if d.is_empty() { "This PC".into() } else { d } };
-    let space = panel(k, "Space", vec![
+    let space = panel(a, k, "Space", vec![
         rich(vec![sp(format!("{drive} · "), 18.0 * k, rgb(TEXT), false), sp(gbs(used), 18.0 * k, rgb(TEXT), true), sp(format!(" of {} for the cache", gbs(size)), 18.0 * k, rgb(TEXT), false)]),
         hearth_ui::ui::bar(vec![((used / size.max(1.0)).min(1.0) as f32, rgb(0xf2994a))], rgb(0x14100c), 10.0 * k, 5.0 * k),
         tx("The oldest games leave the cache first when it's full.", 15.0 * k, rgb(MUTED)).into(),
     ]);
-    let away = panel(k, "If this PC isn't there", vec![txw("Your devices download from the internet as normal. Nothing waits for the server, and nothing breaks.", 16.0 * k, rgb(MUTED)).into()]);
-    let mut rightc = Column::new().spacing(20.0 * k).width(Length::FillPortion(10)).push(panel(k, "Stores", stores)).push(space).push(away);
+    let away = panel(a, k, "If this PC isn't there", vec![txw("Your devices download from the internet as normal. Nothing waits for the server, and nothing breaks.", 16.0 * k, rgb(MUTED)).into()]);
+    let mut rightc = Column::new().spacing(20.0 * k).width(Length::FillPortion(10)).push(panel(a, k, "Stores", stores)).push(space).push(away);
     if a.ask_empty {
         rightc = rightc.push(txw("Press X again to empty the cache (your devices download each game from the internet once more).", 16.0 * k, rgb(WARN)));
     }
     column![
-        head(k, "update", "Game download cache", "LANCache on this PC · on your home network (and Tailscale) · off until you turn it on", chip, if on { rgb(OK) } else { rgb(MUTED) }, a.fsel == 0),
+        head(a, k, "update", "Game download cache", "LANCache on this PC · on your home network (and Tailscale) · off until you turn it on", chip, if on { rgb(OK) } else { rgb(MUTED) }, a.fsel == 0),
         row![column![saved, right_now].spacing(20.0 * k).width(Length::FillPortion(12)), rightc].spacing(20.0 * k),
         vfill(),
         keys(k, &[("A", "Turn on or off".into(), Msg::FeatKey("enter".into())), ("X", "Empty the cache (asks twice)".into(), Msg::FeatKey("x".into())), ("Y", "Settings".into(), Msg::FeatKey("y".into()))], "Back to the dashboard"),
@@ -256,32 +256,33 @@ pub fn ads_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
     for (i, d) in ads_devices(t).iter().enumerate() {
         let st = s(d, "state");
         let kind = if st.starts_with("Paused") || st.starts_with("Set your") { "warn" } else { "ok" };
-        devs.push(switch(k, tx(s(d, "name"), 18.0 * k, rgb(TEXT)).into(), "", &st, kind, truthy(d, "on"), a.fsel == i + 1 && !a.typing, Msg::FeatRow(i + 1)));
+        devs.push(switch(a, k, tx(s(d, "name"), 18.0 * k, rgb(TEXT)).into(), "", &st, kind, truthy(d, "on"), a.fsel == i + 1 && !a.typing, Msg::FeatRow(i + 1)));
     }
-    let mut rightc = Column::new().spacing(20.0 * k).width(Length::FillPortion(10)).push(panel(k, "Your devices", devs)).push(panel(k, "Never stops the internet", vec![
+    let mut rightc = Column::new().spacing(20.0 * k).width(Length::FillPortion(10)).push(panel(a, k, "Your devices", devs)).push(panel(a, k, "Never stops the internet", vec![
         txw("If this PC can't be reached, each device goes back to normal lookups by itself within seconds. A site that breaks: allow it from here or your phone.", 16.0 * k, rgb(MUTED)).into(),
     ]));
     if a.typing {
+        let field_bg = a.pal.glass_surface(rgb(0x14100c), rgb(TEXT));
         let input = text_input("example.com", &a.site)
             .id(crate::SITE_ID)
             .on_input(Msg::Site)
             .on_submit(Msg::FeatKey("enter".into()))
             .size(19.0 * k)
             .padding(Padding { top: 12.0 * k, right: 14.0 * k, bottom: 12.0 * k, left: 14.0 * k })
-            .style(|_t: &Theme, _s| text_input::Style {
-                background: iced::Background::Color(rgb(0x14100c)),
+            .style(move |_t: &Theme, _s| text_input::Style {
+                background: iced::Background::Color(field_bg),
                 border: iced::Border { color: rgb(ACC), width: 2.0, radius: 10.0.into() },
                 icon: rgb(MUTED),
                 placeholder: rgb(0x7a6a58),
                 value: rgb(TEXT),
                 selection: alpha(rgb(ACC), 0.4),
             });
-        rightc = rightc.push(panel(k, "Allow a site", vec![input.into(), tx("A or Enter allows it · B cancels", 14.0 * k, rgb(MUTED)).into()]));
+        rightc = rightc.push(panel(a, k, "Allow a site", vec![input.into(), tx("A or Enter allows it · B cancels", 14.0 * k, rgb(MUTED)).into()]));
     }
     let ylabel = if a.fsel == 0 { if paused { "Block again" } else { "Pause for 1 hour" } } else { "Pause this device for 1 hour" };
     column![
-        head(k, "shield", "Ad blocker", "AdGuard Home · your home Wi-Fi and your Hearth devices over Tailscale · off until you turn it on", chip, if on && !paused { rgb(OK) } else { rgb(MUTED) }, a.fsel == 0 && !a.typing),
-        row![column![panel(k, "Today", vec![nums.into()]), panel(k, "Most blocked", top)].spacing(20.0 * k).width(Length::FillPortion(12)), rightc].spacing(20.0 * k),
+        head(a, k, "shield", "Ad blocker", "AdGuard Home · your home Wi-Fi and your Hearth devices over Tailscale · off until you turn it on", chip, if on && !paused { rgb(OK) } else { rgb(MUTED) }, a.fsel == 0 && !a.typing),
+        row![column![panel(a, k, "Today", vec![nums.into()]), panel(a, k, "Most blocked", top)].spacing(20.0 * k).width(Length::FillPortion(12)), rightc].spacing(20.0 * k),
         vfill(),
         keys(k, &[("A", "Turn on or off".into(), Msg::FeatKey("enter".into())), ("X", "Allow a site…".into(), Msg::FeatKey("x".into())), ("Y", ylabel.into(), Msg::FeatKey("y".into())), ("☰", "Settings".into(), Msg::FeatKey("menu".into()))], "Back to the dashboard"),
     ]
@@ -336,7 +337,7 @@ pub fn rules_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
     let mut qb: Vec<E> = vec![];
     for (i, q) in quiet.iter().enumerate() {
         let label = rich(vec![sp(s(q, "name"), 18.0 * k, rgb(TEXT), true), sp(format!("    {} – {} · {}", s(q, "from"), s(q, "to"), s(q, "daysText")), 18.0 * k, rgb(TEXT), false)]);
-        qb.push(switch(k, label, "", "", "ok", truthy(q, "on"), a.fsel == i && a.step == 0, Msg::FeatRow(i)));
+        qb.push(switch(a, k, label, "", "", "ok", truthy(q, "on"), a.fsel == i && a.step == 0, Msg::FeatRow(i)));
     }
     if quiet.is_empty() {
         qb.push(tx("None yet: ☰ New rule › Quiet hours makes one.", 16.0 * k, rgb(MUTED)).into());
@@ -350,7 +351,7 @@ pub fn rules_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
         cl.push("Downloads at half speed".into());
     }
     for c in cl {
-        chips = chips.push(container(tx(c, 14.0 * k, rgb(OK))).padding(Padding { top: 0.0, right: 9.0 * k, bottom: 0.0, left: 9.0 * k }).center_y(Length::Fixed(28.0 * k)).style(boxed(Color::from_rgba(0.43, 0.89, 0.6, 0.14), 6.0 * k, None)));
+        chips = chips.push(container(tx(c, 14.0 * k, rgb(OK))).padding(Padding { top: 0.0, right: 9.0 * k, bottom: 0.0, left: 9.0 * k }).center_y(Length::Fixed(28.0 * k)).style(crate::view::glass_box(a.pal, rgb(TEXT), Color::from_rgba(0.43, 0.89, 0.6, 0.14), 6.0 * k, None)));
     }
     qb.push(chips.wrap().vertical_spacing(8.0 * k).into());
     qb.push(tx("Games you play and things you start yourself always run at full speed.", 15.0 * k, rgb(MUTED)).into());
@@ -379,7 +380,7 @@ pub fn rules_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
     if a.step == 0 {
         for (i, r) in rules.iter().enumerate() {
             let label = rich(vec![sp("When  ", 18.0 * k, rgb(TEXT), false), sp(s(r, "whenText"), 18.0 * k, rgb(TEXT), true), sp("  →  ", 18.0 * k, rgb(TEXT), false), sp(s(r, "doText"), 18.0 * k, rgb(TEXT), true)]);
-            rb.push(switch(k, label, "", if truthy(r, "paused") { "Paused" } else { "" }, "warn", truthy(r, "on"), a.fsel == quiet.len() + i, Msg::FeatRow(quiet.len() + i)));
+            rb.push(switch(a, k, label, "", if truthy(r, "paused") { "Paused" } else { "" }, "warn", truthy(r, "on"), a.fsel == quiet.len() + i, Msg::FeatRow(quiet.len() + i)));
         }
         rb.push(click(
             container(tx("+  New rule: pick a When, then a Do", 18.0 * k, rgb(ORANGE)))
@@ -402,7 +403,7 @@ pub fn rules_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
                     .padding(Padding { top: 0.0, right: 12.0 * k, bottom: 0.0, left: 12.0 * k })
                     .center_y(Length::Fixed(44.0 * k))
                     .width(Length::Fill)
-                    .style(boxed(if on { Color::from_rgba(1.0, 0.55, 0.26, 0.14) } else { Color::TRANSPARENT }, 10.0 * k, if on { Some((rgb(ACC), 2.0 * k)) } else { None }))
+                    .style(crate::view::glass_box(a.pal, rgb(TEXT), if on { Color::from_rgba(1.0, 0.55, 0.26, 0.14) } else { Color::TRANSPARENT }, 10.0 * k, if on { Some((rgb(ACC), 2.0 * k)) } else { None }))
                     .into(),
                 Msg::PickChoice(i),
             ));
@@ -410,12 +411,12 @@ pub fn rules_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
         rb.push(tx("A picks · Left / Right change its number · B goes back", 14.0 * k, rgb(MUTED)).into());
     }
     column![
-        head(k, "moon", "Quiet hours & rules", "Your times and your rules for this server · nothing here is on until you make it", chip, if quiet_now || any_on { rgb(OK) } else { rgb(MUTED) }, false),
+        head(a, k, "moon", "Quiet hours & rules", "Your times and your rules for this server · nothing here is on until you make it", chip, if quiet_now || any_on { rgb(OK) } else { rgb(MUTED) }, false),
         row![
-            column![panel(k, "Quiet hours", qb), panel(k, "Now", vec![rich(nowl)])].spacing(20.0 * k).width(Length::FillPortion(1)),
+            column![panel(a, k, "Quiet hours", qb), panel(a, k, "Now", vec![rich(nowl)])].spacing(20.0 * k).width(Length::FillPortion(1)),
             column![
-                panel(k, title, rb),
-                panel(k, "What a rule can watch and do", vec![txw("When: Jellyfin watching · a game running · a device connected · a time · a drive's heat · power use.\nDo: AI pictures wait · voices wait · downloads slower · backups wait · fans capped · tell my phone.", 15.0 * k, rgb(MUTED)).into()])
+                panel(a, k, title, rb),
+                panel(a, k, "What a rule can watch and do", vec![txw("When: Jellyfin watching · a game running · a device connected · a time · a drive's heat · power use.\nDo: AI pictures wait · voices wait · downloads slower · backups wait · fans capped · tell my phone.", 15.0 * k, rgb(MUTED)).into()])
             ]
             .spacing(20.0 * k)
             .width(Length::FillPortion(1))
@@ -611,7 +612,7 @@ pub fn team_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
         for r in rows {
             c = c.push(r);
         }
-        container(c).padding(20.0 * k).width(Length::Fill).style(boxed(rgb(0x140c03), 14.0 * k, Some((rgb(0x4a3212), 1.0)))).into()
+        container(c).padding(20.0 * k).width(Length::Fill).style(crate::view::glass_box(a.pal, rgb(TEXT), rgb(0x140c03), 14.0 * k, Some((rgb(0x4a3212), 1.0)))).into()
     };
     let sent = arr(&today, "sent");
     let sent_t = if sent.is_empty() { "none".to_string() } else { sent.iter().map(|r| { let v = rowsv(r); format!("{} · {} ({})", v.get(1).cloned().unwrap_or_default(), v.first().cloned().unwrap_or_default(), v.get(2).cloned().unwrap_or_default()) }).collect::<Vec<_>>().join("\n") };
@@ -633,9 +634,9 @@ pub fn team_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
     }
     let play: Vec<E<'static>> = arr(&team, "play").iter().map(|r| { let v = rowsv(r); line(v.first().cloned().unwrap_or_default(), v.get(1).cloned().unwrap_or_default(), c_muted) }).collect();
     let btns = row![
-        crate::view::sbutton(k, if paused { "Resume the team" } else { "Pause the team" }, "A", true, Msg::DetailAct("pause".into())),
-        crate::view::sbutton(k, "Restart", "X", false, Msg::DetailAct("restart".into())),
-        crate::view::sbutton(k, "Settings", "Y", false, Msg::DetailAct("settings-team".into())),
+        crate::view::sbutton(a, k, if paused { "Resume the team" } else { "Pause the team" }, "A", true, Msg::DetailAct("pause".into())),
+        crate::view::sbutton(a, k, "Restart", "X", false, Msg::DetailAct("restart".into())),
+        crate::view::sbutton(a, k, "Settings", "Y", false, Msg::DetailAct("settings-team".into())),
         fill(),
         click(tx("B  Back to the dashboard", 15.0 * k, c_muted).into(), Msg::Close)
     ]
@@ -647,15 +648,15 @@ pub fn team_page<'a>(a: &'a App, t: &Value, k: f32) -> E<'a> {
     }
     column![
         row![
-            container(icon("sparkle", rgb(ACC), 28.0 * k)).center_x(Length::Fixed(54.0 * k)).center_y(Length::Fixed(54.0 * k)).style(boxed(Color::from_rgba(1.0, 0.7, 0.28, 0.16), 12.0 * k, None)),
+            container(icon("sparkle", rgb(ACC), 28.0 * k)).center_x(Length::Fixed(54.0 * k)).center_y(Length::Fixed(54.0 * k)).style(crate::view::glass_box(a.pal, rgb(TEXT), Color::from_rgba(1.0, 0.7, 0.28, 0.16), 12.0 * k, None)),
             column![txs("AI team", 34.0 * k, c_text), tx(format!("This PC's AI, for all your devices · One AI address: {}", s(&team, "address")), 15.0 * k, c_muted)].spacing(2.0),
-            container(txs(if paused { "Paused".to_string() } else { s(&team, "chip") }, 15.0 * k, chip_c)).padding(Padding { top: 0.0, right: 10.0 * k, bottom: 0.0, left: 10.0 * k }).center_y(Length::Fixed(30.0 * k)).style(boxed(alpha(chip_c, 0.16), 8.0 * k, None)),
+            container(txs(if paused { "Paused".to_string() } else { s(&team, "chip") }, 15.0 * k, chip_c)).padding(Padding { top: 0.0, right: 10.0 * k, bottom: 0.0, left: 10.0 * k }).center_y(Length::Fixed(30.0 * k)).style(crate::view::glass_box(a.pal, chip_c, alpha(chip_c, 0.16), 8.0 * k, None)),
             fill()
         ]
         .spacing(18.0 * k)
         .align_y(iced::alignment::Vertical::Top),
         row![
-            container(mesh(a, k, false)).padding(10.0 * k).width(Length::Fill).height(Length::Fill).clip(true).style(boxed(rgb(0x0c0702), 14.0 * k, Some((rgb(0x4a3212), 1.0)))),
+            container(mesh(a, k, false)).padding(10.0 * k).width(Length::Fill).height(Length::Fill).clip(true).style(crate::view::glass_box(a.pal, rgb(TEXT), rgb(0x0c0702), 14.0 * k, Some((rgb(0x4a3212), 1.0)))),
             column![today_p, tpanel("Engines", eng), tpanel("While you play", play), vfill()].spacing(22.0 * k).width(Length::Fixed(300.0 * k)).height(Length::Fill)
         ]
         .spacing(22.0 * k)
@@ -710,17 +711,17 @@ pub fn ithil_page<'a>(a: &'a App, k: f32) -> E<'a> {
     let it = a.d.as_ref().and_then(|d| d.get("ithil")).cloned().unwrap_or(Value::Null);
     let today = it.get("today").cloned().unwrap_or(Value::Null);
     let (c_text, c_muted, c_ok, c_acc, c_bad) = (rgb(0xfff4df), rgb(0xc9a372), rgb(0x6fe39a), rgb(ACC), rgb(0xf0a8a8));
-    let chip = |t: String, c: Color| -> E<'static> { container(txs(t, 13.0 * k, c)).padding(Padding { top: 0.0, right: 9.0 * k, bottom: 0.0, left: 9.0 * k }).center_y(Length::Fixed(26.0 * k)).style(boxed(alpha(c, 0.16), 7.0 * k, None)).into() };
+    let chip = |t: String, c: Color| -> E<'static> { container(txs(t, 13.0 * k, c)).padding(Padding { top: 0.0, right: 9.0 * k, bottom: 0.0, left: 9.0 * k }).center_y(Length::Fixed(26.0 * k)).style(crate::view::glass_box(a.pal, c, alpha(c, 0.16), 7.0 * k, None)).into() };
     let pill = |t: &str, on: bool| -> E<'static> {
         container(tx(t.to_string(), 14.0 * k, c_text)).padding(Padding { top: 0.0, right: 13.0 * k, bottom: 0.0, left: 13.0 * k }).center_y(Length::Fixed(32.0 * k))
-            .style(boxed(if on { Color::from_rgba(1.0, 0.7, 0.28, 0.2) } else { rgb(0x1c140a) }, 16.0 * k, Some((if on { c_acc } else { rgb(0x4a3212) }, 1.0)))).into()
+            .style(crate::view::glass_box(a.pal, rgb(TEXT), if on { Color::from_rgba(1.0, 0.7, 0.28, 0.2) } else { rgb(0x1c140a) }, 16.0 * k, Some((if on { c_acc } else { rgb(0x4a3212) }, 1.0)))).into()
     };
     let ipanel = |title: &str, rows: Vec<E<'static>>| -> E<'static> {
         let mut c = Column::new().spacing(8.0 * k).push(txs(title.to_uppercase(), 15.0 * k, c_muted));
         for r in rows {
             c = c.push(r);
         }
-        container(c).padding(20.0 * k).width(Length::Fill).style(boxed(rgb(0x140c03), 14.0 * k, Some((rgb(0x4a3212), 1.0)))).into()
+        container(c).padding(20.0 * k).width(Length::Fill).style(crate::view::glass_box(a.pal, rgb(TEXT), rgb(0x140c03), 14.0 * k, Some((rgb(0x4a3212), 1.0)))).into()
     };
     let gauge = |l: &str, v: f32| -> E<'static> {
         row![
@@ -765,7 +766,7 @@ pub fn ithil_page<'a>(a: &'a App, k: f32) -> E<'a> {
     };
     let progress = if live { 1.0 } else { a.tpos / 120.0 };
     let brain_box = stack![
-        container(Space::new()).width(Length::Fill).height(Length::Fill).style(boxed(rgb(0x1e1820), 14.0 * k, Some((rgb(0x4a3212), 1.0)))),
+        container(Space::new()).width(Length::Fill).height(Length::Fill).style(crate::view::glass_box(a.pal, rgb(TEXT), rgb(0x1e1820), 14.0 * k, Some((rgb(0x4a3212), 1.0)))),
         container(brain_widget(a, false)).padding(Padding { top: 0.0, right: 0.0, bottom: 70.0 * k, left: 0.0 }).width(Length::Fill).height(Length::Fill),
         container(row![pills, fill(), pill(&format!("{}{}", if sleepy { "☾ Asleep" } else { "Awake" }, if live { " · live" } else { "" }), false)]).padding(16.0 * k).width(Length::Fill),
         container(column![
@@ -792,7 +793,7 @@ pub fn ithil_page<'a>(a: &'a App, k: f32) -> E<'a> {
     let name = s(&it, "name").pipe_or("Ithil");
     let ver = s(&it, "version");
     let head = row![
-        container(icon("moon", rgb(0xc4b5fd), 30.0 * k)).center_x(Length::Fixed(56.0 * k)).center_y(Length::Fixed(56.0 * k)).style(boxed(rgb(0x22193a), 12.0 * k, None)),
+        container(icon("moon", rgb(0xc4b5fd), 30.0 * k)).center_x(Length::Fixed(56.0 * k)).center_y(Length::Fixed(56.0 * k)).style(crate::view::glass_box(a.pal, rgb(TEXT), rgb(0x22193a), 12.0 * k, None)),
         column![
             txs(name, 34.0 * k, c_text),
             rich(vec![sp(format!("Her own mind on this PC{} · reach her at ", if ver.is_empty() { String::new() } else { format!(" · Hearth AI {ver}") }), 16.0 * k, c_muted, false), sp(s(&it, "address"), 16.0 * k, c_text, true), sp(" (Tailscale)", 16.0 * k, c_muted, false)])
@@ -821,7 +822,7 @@ pub fn ithil_page<'a>(a: &'a App, k: f32) -> E<'a> {
 /// Ithil's tile, two wide: her small live brain (ServerTile.qml's IthilBrain, compact).
 pub fn tile_brain<'a>(a: &App, k: f32) -> E<'a> {
     stack![
-        container(Space::new()).width(Length::Fill).height(Length::Fill).style(boxed(rgb(0x1e1820), 10.0 * k, None)),
+        container(Space::new()).width(Length::Fill).height(Length::Fill).style(crate::view::glass_box(a.pal, rgb(TEXT), rgb(0x1e1820), 10.0 * k, None)),
         brain_widget(a, true)
     ]
     .width(Length::FillPortion(1))

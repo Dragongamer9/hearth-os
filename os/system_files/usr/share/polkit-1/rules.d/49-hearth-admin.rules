@@ -79,7 +79,7 @@ polkit.addRule(function (action, subject) {
     // root: always an administrator's password, like sudo apt.
     if (action.id == "org.freedesktop.policykit.exec" &&
         action.lookup("program") == "/usr/libexec/nimbus/hearth-admin" &&
-        /^\S+\s+deb-(install|remove)(\s|$)/.test(action.lookup("command_line") || "")) {
+        /^\S+\s+(deb-(install|remove)|signin-session)(\s|$)/.test(action.lookup("command_line") || "")) {
         return polkit.Result.AUTH_ADMIN;
     }
     // A driver from Debian (Settings › App store › Drivers: the firmware packages it offers) goes on the system itself

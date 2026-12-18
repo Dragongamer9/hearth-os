@@ -39,7 +39,7 @@ Item {
             : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 1 - (np.p ? np.p.see : 0) / 100)
         border.width: np.p && !np.p.islands ? 1 : 0
         border.color: Theme.line
-        Loader { z: -1; anchors.fill: parent; active: !!np.p && np.p.blur && !np.p.islands; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => box.radius) }
+        Loader { z: -1; anchors.fill: parent; active: !!np.p && np.p.blur && !np.p.islands && !DeskState.firebox; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => box.radius) }
     }
     GridLayout {
         id: row

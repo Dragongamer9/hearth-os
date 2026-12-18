@@ -50,7 +50,27 @@ PanelWindow {
         Keys.onEscapePressed: { win.configuring = false; win.asking = false; }
         HoverHandler { id: hov }
 
-        Frame { anchors.fill: parent; rad: Theme.r(16); solid: win.configuring; visible: !(content.item && content.item.paintsOwn) || win.configuring }
+        // This window is only the widget, so the wallpaper copy (stock labwc) is lined up from its margins.
+        // A widget that paints its own background keeps that; the glass shows while its settings are open.
+        Frame {
+            anchors.fill: parent
+            rad: Theme.r(16)
+            solid: win.configuring
+            visible: !(content.item && content.item.paintsOwn) || win.configuring
+            firebox: DeskState.firebox
+            windowAt: Qt.point(win.margins.left, win.margins.top)
+            screenSize: win.screen ? Qt.size(win.screen.width, win.screen.height) : Qt.size(0, 0)
+        }
+        Loader {
+            active: DeskState.firebox
+            source: "FireboxBlur.qml"
+            onLoaded: {
+                item.window = win;
+                item.glass = body;
+                item.radius = Qt.binding(() => Theme.r(16));
+                item.on = Qt.binding(() => Theme.seeThrough && win.visible && (!(content.item && content.item.paintsOwn) || win.configuring));
+            }
+        }
         Loader {
             id: content
             anchors.fill: parent

@@ -8,6 +8,7 @@
 #include <wlr/types/wlr_xdg_dialog_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
+#include "background-effect.h"
 #include "buffer.h"
 #include "common/array.h"
 #include "common/box.h"
@@ -260,6 +261,9 @@ handle_commit(struct wl_listener *listener, void *data)
 		}
 		return;
 	}
+
+	/* Firebox: Hearth's own app windows that are see-through get the blur behind them (background-effect.c) */
+	background_effect_auto(view->surface, view->app_id);
 
 	struct wlr_box size = xdg_surface->geometry;
 	bool update_required = false;

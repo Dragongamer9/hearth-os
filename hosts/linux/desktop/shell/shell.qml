@@ -616,6 +616,8 @@ ShellRoot {
     // Why Desktop Mode started the way it did (1.14: KDE Plasma / GNOME retired), once; loaded by file name, so a
     // problem in it never costs the shell.
     Loader { source: "DesktopNotice.qml"; onLoaded: item.settingsApp = settings }
+    // Not on Firebox though Use Firebox is on: a notification saying why; and Hearth's own window frames (OwnFrames.qml)
+    Loader { source: "FireboxWatch.qml"; onLoaded: item.settingsApp = settings }
     Pad {
         id: pad
         settings: settings
@@ -720,7 +722,7 @@ ShellRoot {
     // How long Mantel took (the Ally's Firehold start was slower than KWin's: the log says where the time went):
     // when this file started being read, when it was all loaded, and when "up" was written.
     readonly property double loadStartedAt: Date.now()
-    Timer { interval: 3000; running: true; onTriggered: { console.info("Mantel: up " + (Date.now() - loadStartedAt) + " ms after it started loading"); Quickshell.execDetached(["sh", "-c", ': > "${XDG_RUNTIME_DIR:-/tmp}/hearth-shell-up"']); Quickshell.execDetached(["sh", Quickshell.shellDir + "/hearth-mantel-answer", Quickshell.shellDir]); Quickshell.execDetached(["sh", "-c", 'python3 "$1/hearth-store-units" >/dev/null 2>&1 || true', "sh", Quickshell.shellDir]); } }
+    Timer { interval: 3000; running: true; onTriggered: { console.info("Mantel: up " + (Date.now() - loadStartedAt) + " ms after it started loading"); Quickshell.execDetached(["sh", "-c", ': > "${XDG_RUNTIME_DIR:-/tmp}/hearth-shell-up"']); Quickshell.execDetached(["sh", Quickshell.shellDir + "/hearth-mantel-answer", Quickshell.shellDir]); Quickshell.execDetached(["sh", "-c", 'python3 "$1/hearth-store-units" >/dev/null 2>&1 || true', "sh", Quickshell.shellDir]); Quickshell.execDetached(["sh", "-c", 'sh "$1/hearth-link-desktop-env" >/dev/null 2>&1 || true', "sh", Quickshell.shellDir]); } }
     // labwc's key bindings for the volume and power keys (a backup for what hearth-buttons can't read).
     IpcHandler {
         target: "buttons"

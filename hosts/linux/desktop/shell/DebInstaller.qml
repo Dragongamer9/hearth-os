@@ -65,11 +65,23 @@ Scope {
     LazyLoader {
         active: inst.shown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
             id: win
             title: "Install Package"
             implicitWidth: 760
             implicitHeight: 700
-            color: Theme.bg
+            color: Theme.clearTiles ? "transparent" : Theme.bg
+            Loader {
+                anchors.fill: parent
+                z: -1
+                id: winGlass
+                active: Theme.frame === "frost" && !Theme.glassOff
+                source: "Frame.qml"
+                onLoaded: { item.rad = Qt.binding(() => Theme.r(22)); item.body = true; item.firebox = Qt.binding(() => DeskState.firebox); }
+            }
+            Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = win; item.glass = winGlass; item.radius = Qt.binding(() => Theme.r(22)); item.on = Qt.binding(() => Theme.seeThrough); } }
             visible: true
             onVisibleChanged: if (!visible) inst.shown = false
             Component.onCompleted: { SettingsNav.debNav = page; Qt.callLater(() => page.focusFirst()); }

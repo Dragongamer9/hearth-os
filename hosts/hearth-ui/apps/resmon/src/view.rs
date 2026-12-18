@@ -16,6 +16,27 @@ use crate::{arr, f, fo, gid_of, s, App, Msg, Tab};
 
 pub type E<'a> = Element<'a, Msg>;
 
+/// See-through fill; transparent stays clear. Glass off returns the same tint.
+fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+
+fn glass_ink(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.ink) }
+}
+
+/// Swap the line colour for the shared rim when Glass is on. Width stays the same; no rim is added.
+fn rim(p: &Pal, line: Option<(Color, f32)>) -> Option<(Color, f32)> {
+    match line {
+        Some((c, w)) if c == p.line && p.glass_alpha().is_some() => Some((p.glass_rim(), w)),
+        other => other,
+    }
+}
+
+fn pane(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    ui::boxed(glass_tint(&p, tint), radius, rim(&p, line))
+}
+
 // ------------------------------------------------------------------ the mockups' colours for each kind of number
 pub fn col(hex: u32) -> Color {
     Color::from_rgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
@@ -537,9 +558,9 @@ fn tabs(a: &App) -> E<'_> {
             .on_press(Msg::Tab(tb))
             .style(move |_: &Theme, st: button::Status| button::Style {
                 background: Some(Background::Color(if on {
-                    p.panel
+                    glass_tint(&p, p.panel)
                 } else if matches!(st, button::Status::Hovered) {
-                    p.hover()
+                    glass_tint(&p, p.hover())
                 } else {
                     Color::TRANSPARENT
                 })),
@@ -731,7 +752,7 @@ fn menu<'a>(a: &'a App, m: &'a crate::Menu) -> E<'a> {
             .padding(0.0)
             .on_press_maybe(if on { Some(Msg::MenuPick(i)) } else { None })
             .style(move |_: &Theme, st: button::Status| button::Style {
-                background: Some(Background::Color(if sel { p.sel() } else if on && matches!(st, button::Status::Hovered) { p.hover() } else { Color::TRANSPARENT })),
+                background: Some(Background::Color(glass_tint(&p, if sel { p.sel() } else if on && matches!(st, button::Status::Hovered) { p.hover() } else { Color::TRANSPARENT }))),
                 text_color: p.text,
                 border: iced::border::rounded(5.0),
                 shadow: Shadow::default(),
@@ -739,7 +760,7 @@ fn menu<'a>(a: &'a App, m: &'a crate::Menu) -> E<'a> {
             });
         col0 = col0.push(b);
     }
-    container(col0).padding(6.0).width(Length::Fixed(260.0)).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))).into()
+    container(col0).padding(6.0).width(Length::Fixed(260.0)).style(pane(p, p.panel2, p.r(8.0), Some((p.line, 1.0)))).into()
 }
 
 fn end_dialog<'a>(a: &'a App, g: &'a crate::Prog) -> E<'a> {
@@ -772,7 +793,7 @@ pub fn chips<'a>(p: &Pal, items: Vec<(String, &'static str)>) -> E<'a> {
             "warn" => (col(0xf2a54e), col(0xf2a54e), Color::TRANSPARENT),
             _ => (p.line, p.text, Color::TRANSPARENT),
         };
-        r = r.push(container(t1(label, 13.0, fg)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(ui::boxed(bg, 11.0, Some((bd, 1.0)))));
+        r = r.push(container(t1(label, 13.0, fg)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(ui::boxed(p.glass_surface(bg, fg), 11.0, Some((bd, 1.0)))));
     }
     r.into()
 }
@@ -786,7 +807,7 @@ fn section<'a>(a: &'a App, key: &str, title: String, chip_row: E<'a>, body: Opti
             .padding(Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 12.0 })
             .center_y(Length::Fixed(34.0))
             .width(Length::Fill)
-            .style(ui::boxed(p.panel, 0.0, None)),
+            .style(ui::boxed(glass_tint(&p, p.panel), 0.0, None)),
     )
     .on_press(Msg::Fold(key.to_string()))
     .interaction(mouse::Interaction::Pointer);
@@ -796,7 +817,7 @@ fn section<'a>(a: &'a App, key: &str, title: String, chip_row: E<'a>, body: Opti
             c0 = c0.push(hline(Pal::a(p.line, 0.6))).push(b);
         }
     }
-    container(c0).width(Length::Fill).clip(true).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))).into()
+    container(c0).width(Length::Fill).clip(true).style(pane(p, p.bg, p.r(8.0), Some((p.line, 1.0)))).into()
 }
 
 fn tb_arrow<'a>(p: &Pal, open: bool) -> E<'a> {
@@ -846,7 +867,7 @@ fn table_view<'a>(a: &'a App, tb: Table) -> E<'a> {
             };
             line = line.push(if cl.right { container(words).align_right(portion(cl.w)).clip(true) } else { container(words).width(portion(cl.w)).clip(true) });
         }
-        let bg = if picked { Pal::mix(p.bg, p.accent, 0.20) } else { Color::TRANSPARENT };
+        let bg = glass_tint(&p, if picked { Pal::mix(p.bg, p.accent, 0.20) } else { Color::TRANSPARENT });
         let rowc: E = container(line).center_y(Length::Fixed(24.0)).width(Length::Fill).style(ui::boxed(bg, 0.0, None)).into();
         let rowc: E = if tb.prog && !gid.is_empty() {
             mouse_area(rowc).on_press(Msg::Pick(tb.key.clone(), ri, gid.clone())).on_right_press(Msg::RowMenu(tb.key.clone(), ri, gid.clone())).into()
@@ -955,7 +976,7 @@ fn left(a: &App) -> Vec<(&'static str, E<'_>)> {
                     t1(" · showing its services, open files and libraries", 14.0, Pal::mix(p.text, p.muted, 0.25)),
                 ]
                 .align_y(iced::Center);
-                out = out.add("filter", container(banner).padding(Padding { top: 0.0, right: 16.0, bottom: 0.0, left: 16.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(ui::boxed(Pal::a(col(PURPLE), 0.12), p.r(6.0), None)));
+                out = out.add("filter", container(banner).padding(Padding { top: 0.0, right: 16.0, bottom: 0.0, left: 16.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(ui::boxed(glass_tint(&p, Pal::a(col(PURPLE), 0.12)), p.r(6.0), None)));
                 let running = a.services.iter().filter(|x| s(x, "status") == "Running").count();
                 let groups = a.groups();
                 let svc_rows: Vec<Vec<Cell>> = a
@@ -1348,7 +1369,7 @@ fn graph_card<'a>(a: &'a App, g: GSpec) -> E<'a> {
         .padding(Padding { top: 10.0, right: 12.0, bottom: 10.0, left: 12.0 })
         .width(Length::Fill)
         .height(Length::Fixed(106.0))
-        .style(ui::boxed(Pal::mix(p.bg, p.panel, 0.45), p.r(8.0), Some((p.line, 1.0))))
+        .style(pane(p, Pal::mix(p.bg, p.panel, 0.45), p.r(8.0), Some((p.line, 1.0))))
         .into()
 }
 
@@ -1379,4 +1400,15 @@ fn graphs(a: &App) -> E<'_> {
         c0 = c0.push(graph_card(a, g));
     }
     c0.into()
+}
+
+#[test]
+fn resmon_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = pane(p, p.panel, 12.0, Some((p.line, 1.0)))(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

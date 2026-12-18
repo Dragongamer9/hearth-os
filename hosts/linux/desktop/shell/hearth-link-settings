@@ -36,6 +36,12 @@ through `hearth-link call` (its socket, only this user's).
   hearth-link-settings exit-offer on|off      "Let my devices use this PC's internet"
   hearth-link-settings exit-use ID|off        "Use <PC>'s internet" (your own device ID), or back to your own
                                               (turning either on the first time asks for the admin password once)
+  hearth-link-settings saves-status | saves-now   saves between your devices: this device, the PC that keeps them,
+                                              every game and device (asked now); sync now
+  hearth-link-settings saves-set on|off       this device's save sync switch (in Changed lately, with Undo)
+  hearth-link-settings saves-holder ID|me     the PC that keeps your saves (me: this desktop)
+  hearth-link-settings saves-keep GAME local|server|both   two different saves of GAME: keep this device's, the
+                                              other one, or both (the other one goes into Saved Games)
   hearth-link-settings cert-status         HTTPS on the Hearth network: your certificate authority, whether this PC
                                               trusts it, this PC's own certificate (all looked up now)
   hearth-link-settings cert-issue [make]      this PC's certificate made or renewed now (make: a new certificate
@@ -196,6 +202,19 @@ def request(argv, stdin=''):
         if not re.fullmatch(r'[0-9a-f]{16,64}', rest[0]) or any(x not in ('backups', 'archive') for x in rest[1:]):
             raise Fail("That isn't a Hearth device")
         return 'storage.device.remove', {'id': rest[0], 'backups': 'backups' in rest[1:], 'archive': 'archive' in rest[1:]}
+    # Saves between your devices (hosts/hearth-link savesync.rs; Settings › Your devices › Saves).
+    if cmd == 'saves-status' and not rest:
+        return 'storage.saves.status', {}
+    if cmd == 'saves-now' and not rest:
+        return 'storage.saves.now', {}
+    if cmd == 'saves-set' and rest in (['on'], ['off']):
+        return 'storage.saves.set', {'on': rest[0] == 'on'}
+    if cmd == 'saves-holder' and len(rest) == 1:
+        return 'storage.saves.set', {'holder': 'me' if rest[0] == 'me' else device(rest[0])}
+    if cmd == 'saves-keep' and len(rest) == 2 and rest[1] in ('local', 'server', 'both'):
+        if not re.fullmatch(r'[a-z]+:[^/]{1,190}', rest[0]):
+            raise Fail("That isn't a game")
+        return 'storage.saves.resolve', {'game': rest[0], 'keep': rest[1]}
     if cmd == 'set' and len(rest) == 2 and rest[0] in KEYS:
         k, v = rest
         if KEYS[k] is bool:
@@ -321,7 +340,9 @@ def main(argv):
         # who this PC is on Tailscale as (Your devices' first line), asked before Hearth Link
         account = tailscale_account() if cmd == 'status' else ''
         # Pairing from a short code looks it up, connects and checks the code: up to about 70 seconds.
-        r = subprocess.run([BIN, 'call', cmd, json.dumps(args)], capture_output=True, text=True, timeout=120)
+        # Syncing saves now (or a pick) may wake the PC that keeps them first: up to about five minutes.
+        long = cmd in ('storage.saves.now', 'storage.saves.resolve')
+        r = subprocess.run([BIN, 'call', cmd, json.dumps(args)], capture_output=True, text=True, timeout=330 if long else 120)
         lines = (r.stdout or '').strip().splitlines()
         v = json.loads(lines[-1]) if lines else {'error': 'Hearth Link didn\'t answer'}
         if r.returncode != 0 or (isinstance(v, dict) and set(v) == {'error'}):

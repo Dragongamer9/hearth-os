@@ -13,10 +13,18 @@
                                   `mantel rust` is refused). session.conf's HEARTH_MANTEL, only that line.
   hearth-your-desktop wm labwc    (1.18: Desktop Mode is Mantel on labwc; kwin and firehold are refused)
   hearth-your-desktop firebox on | off
-                                  "Use Firebox (Liquid Glass behind windows)": Desktop Mode on Firebox, Hearth's
-                                  compositor based on labwc (hosts/firebox), from its next start, with stock labwc as
-                                  the safe start's fallback. session.conf's HEARTH_FIREBOX, only that line; off by
-                                  default. Turning it on starts its failure count over.
+                                  "Use Firebox": Mantel on Firebox, Hearth's compositor based on labwc (hosts/firebox),
+                                  from the next start of Desktop Mode; stock labwc is only the safe start's fallback.
+                                  On by default (Dec 12, 2026): no HEARTH_FIREBOX line means Firebox, and only "off"
+                                  turns it off. session.conf's HEARTH_FIREBOX, only that line, only when you change it.
+                                  Turning it on starts its failure count over.
+  hearth-your-desktop own-frames [folder]
+                                  Mantel's windows draw their own frame: labwc's folder for this sign-in
+                                  (HEARTH_LABWC_CONF) gets one rule, no title bar or border for org.quickshell.
+  hearth-your-desktop firebox retry
+                                  "Try Firebox again": the safe start's count and this sign-in's "didn't start" are
+                                  forgotten, so the next start of Desktop Mode tries Firebox. Your setting isn't
+                                  written (red flag 9).
   hearth-your-desktop unlock | relock
                                   Mantel's window manager from the next start of Desktop Mode (session.conf's
                                   HEARTH_DESKTOP_WM, only that line, through hearth_settings_io). Picking KWin also
@@ -28,7 +36,7 @@
 The notices come from nimbus-session (desk_notice): ~/.local/state/hearth/desktop-notice, a line
 "<what> <why> <when>" each (one per what). Shown once, oldest first: a line then moves to desktop-notice.shown (Settings
 still shows the last ones), and for
-1.13's retired KDE Plasma / GNOME choice desktop-retired-told keeps it from coming back. Only `wm`, `mantel` and `firebox` change a setting,
+1.13's retired KDE Plasma / GNOME choice desktop-retired-told keeps it from coming back. Only `wm`, `mantel` and `firebox on|off` change a setting,
 when the person picks one.
 """
 import json
@@ -94,6 +102,10 @@ class Fail(Exception):
 
 def texts(what, why):
     """(title, sub) for a notice."""
+    if what == 'signin' and why == 'twice':
+        return ('Hearth started the built-in session',
+                'The Store session closed in under a minute twice within five minutes. '
+                'Hearth uses the built-in session until you try the Store one again.')
     if why == 'retired':
         name = NAMES.get(what, 'KDE Plasma or GNOME')
         return ('KDE Plasma and GNOME were retired',
@@ -133,12 +145,26 @@ def texts(what, why):
             detail = ''
         detail = ' Details: ' + detail if detail else ''
         return {
-            'missing': ('Firebox isn\'t on this PC yet', 'You turned on "Use Firebox", but it isn\'t installed here, '
-                        'so Mantel opened on labwc as usual. It comes with the Session update in the Hearth Store; your choice stays saved.'),
-            'failed': ('Firebox couldn\'t start', 'So Mantel opened on labwc as usual for this sign-in, without the blur '
-                       'behind windows. Next time Hearth tries Firebox again.' + detail),
-            'twice': ('Firebox couldn\'t start twice in a row', 'So Mantel opens on labwc as usual until you turn '
-                      '"Use Firebox" on again in Settings › Personalization › Glass.' + detail),
+            'missing': ('Firebox isn\'t on this PC yet', 'Firebox is the compositor Mantel runs on, but it isn\'t '
+                        'installed here, so Mantel opened on stock labwc, the safe fallback. It comes with the Session '
+                        'update in the Hearth Store. Your settings weren\'t changed.'),
+            'gpu': ('Mantel is on labwc on this PC', 'This PC\'s graphics can\'t run Firebox\'s effects, so Mantel '
+                    'opened on stock labwc, the safe fallback, without the blur behind windows. Everything else works '
+                    'the same. Your settings weren\'t changed.' + detail),
+            'software': ('Mantel is on labwc on this PC', 'No graphics driver is running for this PC\'s graphics card, '
+                         'so Firebox\'s blur would be slow. Mantel opened on stock labwc, the safe fallback. Your '
+                         'settings weren\'t changed.' + detail),
+            'failed': ('Firebox couldn\'t start', 'So Mantel opened on stock labwc, the safe fallback, for this '
+                       'sign-in, without the blur behind windows. Next time Hearth tries Firebox again. Your settings '
+                       'weren\'t changed.' + detail),
+            'twice': ('Firebox couldn\'t start twice in a row', 'So Mantel opens on stock labwc, the safe fallback, '
+                      'until you try Firebox again. Your settings weren\'t changed.' + detail),
+            'crashed': ('Firebox stopped twice', 'Firebox stopped twice within a few minutes, so Mantel is on stock '
+                        'labwc, the safe fallback, for the rest of this sign-in. Next time Hearth tries Firebox again. '
+                        'Your settings weren\'t changed.' + detail),
+            'restarted': ('Firebox stopped and started again', 'Firebox, the compositor Mantel runs on, stopped '
+                          'unexpectedly, so the desktop started again and windows that were open closed. If it stops '
+                          'again within a few minutes, Mantel uses stock labwc for the rest of this sign-in.'),
         }.get(why, ('', ''))
     if what == 'kwin':
         return {
@@ -313,30 +339,82 @@ def firebox_here():
         return False
 
 
+def firebox_pref():
+    """on (turned on), off (turned off) or default (never set: Firebox, since Dec 12, 2026). Nothing is written."""
+    v = conf_value('HEARTH_FIREBOX')
+    return v if v in ('on', 'off') else 'default'
+
+
 def firebox_on():
-    return conf_value('HEARTH_FIREBOX') == 'on'
+    return firebox_pref() != 'off'
+
+
+# Why this sign-in's Desktop Mode is on stock labwc (nimbus-session's firebox_fallback: "<kind> <why>"), and whether it
+# picked the light blur (firebox-light: "1 battery", "1 intel" or "0"). Both are this sign-in's, never a saved guess.
+FIREBOX_FALLBACK_KINDS = ('off', 'safe', 'missing', 'gpu', 'software', 'failed', 'twice', 'crashed')
+
+
+def firebox_fallback():
+    try:
+        with open(os.path.join(RUN, 'firebox-fallback'), encoding='utf-8') as f:
+            kind, _, why = f.read().strip().partition(' ')
+    except OSError:
+        return None
+    return {'kind': kind, 'why': why} if kind in FIREBOX_FALLBACK_KINDS else None
+
+
+def firebox_light():
+    try:
+        with open(os.path.join(RUN, 'firebox-light'), encoding='utf-8') as f:
+            p = f.read().split()
+    except OSError:
+        return None
+    return {'light': bool(p) and p[0] == '1', 'why': p[1] if len(p) > 1 else ''}
 
 
 def cmd_firebox(v):
-    """Settings › Personalization › Glass › "Use Firebox": session.conf's HEARTH_FIREBOX, only that line (atomic, .bak,
-    merged: hearth_settings_io). Turning it on starts the safe start's count over."""
-    if v not in ('on', 'off'):
-        raise Fail('on or off')
-    sio.update_text(SESSION_CONF, lambda t: sio.conf_set_text(t, 'HEARTH_FIREBOX', v))
-    if v == 'on':
+    """Settings › Hearth › Firebox and Personalization › Glass › "Use Firebox": session.conf's HEARTH_FIREBOX, only that
+    line (atomic, .bak, merged: hearth_settings_io), only when you change it. Turning it on starts the safe start's
+    count over. `retry` (Try Firebox again) writes no setting at all."""
+    if v not in ('on', 'off', 'retry'):
+        raise Fail('on, off or retry')
+    if v != 'retry':
+        sio.update_text(SESSION_CONF, lambda t: sio.conf_set_text(t, 'HEARTH_FIREBOX', v))
+    if v in ('on', 'retry'):
         forget_fails('firebox')
+        for f in ('firebox-failed', 'firebox-crashes'):
+            try:
+                os.remove(os.path.join(RUN, f))
+            except OSError:
+                pass
         try:
-            os.remove(os.path.join(RUN, 'firebox-failed'))
+            os.remove(os.path.join(DESK_STATE, 'firebox-told'))
         except OSError:
             pass
-    sio.log_event('desktop: Firebox %s from the next start of Desktop Mode' % ('on' if v == 'on' else 'off'))
+    if v == 'retry':
+        sio.log_event('desktop: Try Firebox again: the next start of Desktop Mode tries Firebox')
+    else:
+        sio.log_event('desktop: Firebox %s from the next start of Desktop Mode' % ('on' if v == 'on' else 'off'))
     return status()
+
+
+def proc_name(pid):
+    """A process's name (/proc/<pid>/comm), '' if it can't be read."""
+    try:
+        with open(os.path.join(E('HEARTH_PROC', '/proc'), str(int(pid)), 'comm'), encoding='utf-8') as f:
+            return f.read().strip()
+    except (OSError, ValueError):
+        return ''
 
 
 def wm_now():
     """The window manager Desktop Mode is on right now ('' outside Desktop Mode)."""
     w = E('HEARTH_WM', '')
-    if w in WMS and (E('HEARTH_DESKTOP_PID') or E('LABWC_PID')):
+    pid = E('HEARTH_DESKTOP_PID') or E('LABWC_PID')
+    if w in WMS and pid:
+        # 1.18.0's labwc autostart says labwc for Firebox too: the compositor's own process says which (red flag 18)
+        if w == 'labwc' and proc_name(pid) == 'firebox':
+            return 'firebox'
         return w
     try:
         with open(os.path.join(RUN, 'nimbus-mode-now'), encoding='utf-8') as f:
@@ -418,8 +496,9 @@ def status():
             'mantel': mantel_picked(), 'mantelRustHere': rust_here(), 'mantels': MANTELS,
             'kwinHere': bool(shutil.which('kwin_wayland')),
             'labwcHere': bool(shutil.which('labwc')),
-            'firebox': firebox_on(), 'fireboxHere': firebox_here(), 'fireboxFails': kwin_fails('firebox'),
-            'fireboxPaused': firebox_on() and kwin_fails('firebox') >= 2,
+            'firebox': firebox_on(), 'fireboxPref': firebox_pref(), 'fireboxHere': firebox_here(),
+            'fireboxFails': kwin_fails('firebox'), 'fireboxPaused': firebox_on() and kwin_fails('firebox') >= 2,
+            'fireboxFallback': firebox_fallback(), 'fireboxLight': firebox_light(),
             'safeGraphics': os.path.exists(E('HEARTH_SAFE_FLAG') or '/run/hearth/safe-graphics')}
 
 
@@ -574,6 +653,96 @@ def migrate_old_name():
             write_lines(p, ns)
 
 
+# Hearth's own window frames (the owner, Dec 12, 2026: "need to remove the ugly border and have the maximise, minimise
+# and exit the same height as the file tab"; 4:11 pm: on stock labwc too): Mantel's windows (org.quickshell) bring their
+# own Minimize, Maximize and Close (WindowChrome.qml), so labwc and Firebox are asked for no title bar or border on them
+# with one window rule in the labwc folder the session gave this sign-in (HEARTH_LABWC_CONF: always a writable one,
+# nimbus-session). Only Mantel adds it (an older Mantel never does and keeps its title bars), only that one rule, and
+# it's added again if the folder's rc.xml is written anew (Settings › Keyboard). Nothing else in rc.xml changes.
+OWN_FRAMES_RULE = '<windowRule identifier="org.quickshell" serverDecoration="no" />'
+
+
+def own_frames_rc(text):
+    """rc.xml with Mantel's own-frames rule in it (the same text if it's there already; None if it isn't labwc's)."""
+    if OWN_FRAMES_RULE in text:
+        return text
+    if '</labwc_config>' not in text:
+        return None
+    if re.search(r'<windowRules\s*/>', text):
+        return re.sub(r'<windowRules\s*/>', '<windowRules>\n    %s\n  </windowRules>' % OWN_FRAMES_RULE, text, count=1)
+    if '</windowRules>' in text:
+        # first among the rules: a rule of yours that asks for a title bar for these windows still wins (labwc: last wins)
+        return re.sub(r'(<windowRules[^>]*>)', r'\1\n    %s' % OWN_FRAMES_RULE, text, count=1)
+    i = text.rindex('</labwc_config>')
+    return text[:i] + '  <windowRules>\n    %s\n  </windowRules>\n' % OWN_FRAMES_RULE + text[i:]
+
+
+def labwc_folder():
+    """This sign-in's labwc folder, if it can be written: HEARTH_LABWC_CONF (nimbus-session), else the -C folder of the
+    running labwc or Firebox (HEARTH_DESKTOP_PID, else this user's labwc or firebox process). (folder, pid) or ('', 0)."""
+    env = os.environ.get('HEARTH_LABWC_CONF', '')
+    pids = []
+    try:
+        pids.append(int(os.environ.get('HEARTH_DESKTOP_PID', '')))
+    except ValueError:
+        pass
+    proc = os.environ.get('HEARTH_PROC', '/proc')
+    try:
+        for d in os.listdir(proc):
+            if d.isdigit() and int(d) not in pids:
+                pids.append(int(d))
+    except OSError:
+        pass
+    for pid in pids:
+        try:
+            with open(os.path.join(proc, str(pid), 'cmdline'), 'rb') as f:
+                args = [a.decode('utf-8', 'replace') for a in f.read().split(b'\0') if a]
+            if os.stat(os.path.join(proc, str(pid))).st_uid != os.getuid():
+                continue
+        except (OSError, ValueError):
+            continue
+        if not args or os.path.basename(args[0]) not in ('labwc', 'firebox'):
+            continue
+        conf = args[args.index('-C') + 1] if '-C' in args[:-1] else ''
+        if env and conf and os.path.realpath(conf) != os.path.realpath(env):
+            continue
+        return (conf or env, pid)
+    return ('', 0)
+
+
+def cmd_own_frames(folder):
+    """{"on": true, "changed": bool, "pid": n} when the folder's rc.xml has the rule (written now or already), else why
+    not. With no folder: this sign-in's (labwc_folder), only while labwc or Firebox is the desktop."""
+    pid = 0
+    if not folder:
+        folder, pid = labwc_folder()
+        if not pid:
+            return {'on': False, 'why': "labwc or Firebox isn't the desktop now"}
+    rc = os.path.join(folder or '', 'rc.xml')
+    if not folder or not os.path.isfile(rc):
+        return {'on': False, 'why': 'no labwc folder for this sign-in'}
+    if not os.access(folder, os.W_OK):
+        return {'on': False, 'why': "this sign-in's labwc folder can't be written (%s)" % folder}
+    try:
+        with open(rc, encoding='utf-8') as f:
+            text = f.read()
+    except OSError as e:
+        return {'on': False, 'why': 'rc.xml unreadable: %s' % e}
+    new = own_frames_rc(text)
+    if new is None:
+        return {'on': False, 'why': "rc.xml isn't labwc's"}
+    if new == text:
+        return {'on': True, 'changed': False, 'pid': pid, 'folder': folder}
+    try:
+        tmp = rc + '.own-frames.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(new)
+        os.replace(tmp, rc)   # (a link to the image's file is replaced by this copy; the image's isn't touched)
+    except OSError as e:
+        return {'on': False, 'why': "rc.xml can't be written: %s" % e}
+    return {'on': True, 'changed': True, 'pid': pid, 'folder': folder}
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else ''
     try:
@@ -590,6 +759,8 @@ def main(argv):
         out = cmd_kwin_overrides()
     elif cmd in ('unlock', 'relock'):
         out = cmd_unlock(cmd == 'unlock')
+    elif cmd == 'own-frames':
+        out = cmd_own_frames(argv[2] if len(argv) > 2 else '')
     elif cmd == 'firebox' and len(argv) == 3:
         try:
             out = cmd_firebox(argv[2])

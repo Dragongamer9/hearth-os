@@ -517,7 +517,7 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
                 ].spacing(6.0))
                 .padding(10.0)
                 .width(Length::FillPortion(1))
-                .style(ui::boxed(p.panel, p.r(10.0), Some((if in_use { Pal::a(p.accent, 0.7) } else { Color::TRANSPARENT }, 2.0))));
+                .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), Some((if in_use { Pal::a(p.accent, 0.7) } else { Color::TRANSPARENT }, 2.0))));
                 r = r.push(mouse_area(tile).on_press(M::Osk("deskTheme", json!(id))).interaction(mouse::Interaction::Pointer));
             }
             grid = grid.push(r);

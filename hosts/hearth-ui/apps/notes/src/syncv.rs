@@ -58,7 +58,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
         };
         let code = container(t(c.code.to_string(), f(12.0), lc)).center_x(Length::Fixed(z(30.0))).center_y(Length::Fixed(z(24.0))).style(bx(Color::TRANSPARENT, z(12.0), Some((lbg, 1.0))));
         let counts = row![t1(if c.added > 0 { format!("+{}", c.added) } else { String::new() }, f(15.0), look::GOOD), gap(z(10.0), 1.0), t1(if c.removed > 0 || c.code == 'M' { format!("−{}", c.removed) } else { String::new() }, f(15.0), look::BAD)];
-        let r = container(row![code, gap(z(18.0), 1.0), text(c.path.clone()).size(f(15.5)).font(MONO).color(tn.text).wrapping(text::Wrapping::None), Space::new().width(Length::Fill), counts].align_y(iced::Center)).padding(pad(z(10.0), z(18.0), z(10.0), z(18.0))).width(Length::Fill).style(bx(if on { Pal::mix(tn.card, tn.text, 0.04) } else { Pal::mix(tn.card, tn.page, 0.3) }, 8.0, if on { Some((p.accent, 2.0)) } else { None }));
+        let r = container(row![code, gap(z(18.0), 1.0), text(c.path.clone()).size(f(15.5)).font(MONO).color(tn.text).wrapping(text::Wrapping::None), Space::new().width(Length::Fill), counts].align_y(iced::Center)).padding(pad(z(10.0), z(18.0), z(10.0), z(18.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, if on { Pal::mix(tn.card, tn.text, 0.04) } else { Pal::mix(tn.card, tn.page, 0.3) }, 8.0, if on { Some((p.accent, 2.0)) } else { None }));
         ch = ch.push(click(r, Some(Msg::SyncSel(i))));
     }
     if s.changes.is_empty() {
@@ -110,10 +110,10 @@ fn check_card(a: &App) -> E<'_, Msg> {
                     Some(Fix::Index(_)) => look::btn(&p, "Add the INDEX line", if i == 0 { look::B::Primary } else { look::B::Normal }, false, false, Some(Msg::Fix(i))),
                     None => t("Fix it in the workspace", f(13.0), tn.muted).into(),
                 };
-                c = c.push(container(row![text(label).size(f(14.5)).font(MONO).color(Color::from_rgb8(0xff, 0xb0, 0xa8)).width(Length::Fill), fix].align_y(iced::Center)).padding(pad(z(10.0), z(14.0), z(10.0), z(16.0))).width(Length::Fill).style(bx(Color::from_rgb8(0x2a, 0x1c, 0x1c), 7.0, Some((Color::from_rgb8(0x5a, 0x2e, 0x2e), 1.0)))));
+                c = c.push(container(row![text(label).size(f(14.5)).font(MONO).color(Color::from_rgb8(0xff, 0xb0, 0xa8)).width(Length::Fill), fix].align_y(iced::Center)).padding(pad(z(10.0), z(14.0), z(10.0), z(16.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Color::from_rgb8(0x2a, 0x1c, 0x1c), 7.0, Some((Color::from_rgb8(0x5a, 0x2e, 0x2e), 1.0)))));
             }
             c = c.push(again);
-            container(c).padding(pad(z(18.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(bx(Color::from_rgb8(0x24, 0x18, 0x19), 10.0, Some((Color::from_rgb8(0x6a, 0x33, 0x33), 1.0)))).into()
+            container(c).padding(pad(z(18.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Color::from_rgb8(0x24, 0x18, 0x19), 10.0, Some((Color::from_rgb8(0x6a, 0x33, 0x33), 1.0)))).into()
         }
         Some(Check::Failed(e)) => look::card(&p, column![row![look::dot(look::BAD, z(10.0)), gap(z(14.0), 1.0), tb("Workspace check couldn't run", f(19.0), tn.text), Space::new().width(Length::Fill), pill].align_y(iced::Center), t(format!("Nothing is pushed until it runs: {e}"), f(15.0), tn.muted), again].spacing(z(10.0)), false),
         Some(Check::Tidy(sum)) => look::card(&p, column![row![look::dot(look::GOOD, z(10.0)), gap(z(14.0), 1.0), tb("Workspace check: tidy", f(19.0), tn.text), Space::new().width(Length::Fill), pill].align_y(iced::Center), t(sum.clone(), f(15.0), tn.muted), again].spacing(z(10.0)), false),
@@ -166,13 +166,13 @@ fn diff_card(a: &App) -> E<'_, Msg> {
             '-' => (Color::from_rgba8(0x7a, 0x2a, 0x2a, 0.45), "−", Color::from_rgb8(0xff, 0xd0, 0xd0)),
             _ => (Color::TRANSPARENT, " ", Pal::mix(tn.text, tn.muted, 0.25)),
         };
-        let r = container(row![container(text(l.no.to_string()).size(f(13.5)).font(MONO).color(tn.faint)).width(Length::Fixed(z(40.0))).align_right(Length::Fixed(z(40.0))), gap(z(12.0), 1.0), text(mark).size(f(13.5)).font(MONO).color(col), gap(z(10.0), 1.0), container(text(hearth_ui::ui::fit(&l.text, 74)).size(f(13.5)).font(MONO).color(col).wrapping(text::Wrapping::None)).clip(true)].align_y(iced::Center)).padding(pad(z(4.0), z(14.0), z(4.0), z(10.0))).width(Length::Fill).style(bx(bg, 0.0, None));
+        let r = container(row![container(text(l.no.to_string()).size(f(13.5)).font(MONO).color(tn.faint)).width(Length::Fixed(z(40.0))).align_right(Length::Fixed(z(40.0))), gap(z(12.0), 1.0), text(mark).size(f(13.5)).font(MONO).color(col), gap(z(10.0), 1.0), container(text(hearth_ui::ui::fit(&l.text, 74)).size(f(13.5)).font(MONO).color(col).wrapping(text::Wrapping::None)).clip(true)].align_y(iced::Center)).padding(pad(z(4.0), z(14.0), z(4.0), z(10.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, bg, 0.0, None));
         c = c.push(r);
     }
     if s.diff.is_empty() {
         c = c.push(container(t("Pick a change to see it", f(14.0), tn.muted)).padding(z(16.0)));
     }
-    container(column![head, look::divider(&p), container(c).padding(pad(z(6.0), 0.0, z(8.0), 0.0))]).width(Length::Fill).style(bx(Pal::mix(tn.page, tn.card, 0.6), 10.0, Some((tn.line, 1.0)))).clip(true).into()
+    container(column![head, look::divider(&p), container(c).padding(pad(z(6.0), 0.0, z(8.0), 0.0))]).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.6), 10.0, Some((tn.line, 1.0)))).clip(true).into()
 }
 
 fn auto_card(a: &App) -> E<'_, Msg> {
@@ -191,13 +191,13 @@ fn tidy_card(a: &App) -> E<'_, Msg> {
     let tn = tone(&p);
     let when = if a.sync.last_sync > 0 { clock_of(a.sync.last_sync) } else { "—".into() };
     let r = row![
-        container(glyph(G::Check, look::GOOD_TX, z(18.0), 2.2)).center_x(Length::Fixed(z(42.0))).center_y(Length::Fixed(z(42.0))).style(bx(Pal::a(look::GOOD, 0.1), 7.0, None)),
+        container(glyph(G::Check, look::GOOD_TX, z(18.0), 2.2)).center_x(Length::Fixed(z(42.0))).center_y(Length::Fixed(z(42.0))).style(crate::look::glass_box(&p, p.text, Pal::a(look::GOOD, 0.1), 7.0, None)),
         gap(z(16.0), 1.0),
         column![t("When it's tidy and pushed", f(19.0), tn.text), t("The bar says \"Up to date\" with the time, like on every other page", f(14.0), tn.muted)].spacing(z(4.0)).width(Length::Fill),
         look::chip(&p, format!("Up to date · {when}"), look::Chip::Ok),
     ]
     .align_y(iced::Center);
-    container(r).padding(pad(z(18.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(bx(Color::from_rgb8(0x17, 0x26, 0x1d), 10.0, Some((look::GOOD_LINE, 1.0)))).into()
+    container(r).padding(pad(z(18.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Color::from_rgb8(0x17, 0x26, 0x1d), 10.0, Some((look::GOOD_LINE, 1.0)))).into()
 }
 
 fn secrets_card(a: &App) -> E<'_, Msg> {
@@ -206,10 +206,10 @@ fn secrets_card(a: &App) -> E<'_, Msg> {
     let mut c = Column::new().spacing(z(8.0)).push(row![look::dot(look::WARN, z(10.0)), gap(z(14.0), 1.0), tb("Something looks like a secret: nothing was committed", f(19.0), tn.text)].align_y(iced::Center));
     c = c.push(t("Look at each line. If it really is a token, password or key, take it out of the note (and change it where it's used). If it isn't, you can go on.", f(15.0), Pal::mix(tn.text, tn.muted, 0.2)));
     for (path, h) in a.sync.secrets.iter().take(8) {
-        c = c.push(container(column![text(format!("{path}:{}", h.line)).size(f(13.5)).font(MONO).color(look::WARN), text(format!("{} · {}", h.what, h.shown)).size(f(13.5)).font(MONO).color(tn.text)].spacing(2.0)).padding(z(10.0)).width(Length::Fill).style(bx(Color::from_rgb8(0x2a, 0x24, 0x16), 7.0, Some((Color::from_rgb8(0x6a, 0x55, 0x22), 1.0)))));
+        c = c.push(container(column![text(format!("{path}:{}", h.line)).size(f(13.5)).font(MONO).color(look::WARN), text(format!("{} · {}", h.what, h.shown)).size(f(13.5)).font(MONO).color(tn.text)].spacing(2.0)).padding(z(10.0)).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Color::from_rgb8(0x2a, 0x24, 0x16), 7.0, Some((Color::from_rgb8(0x6a, 0x55, 0x22), 1.0)))));
     }
     c = c.push(row![look::btn(&p, "It isn't a secret: sync it", look::B::Normal, false, false, Some(Msg::SecretsGo)), look::btn(&p, "Cancel", look::B::Primary, false, false, Some(Msg::SecretsCancel))].spacing(z(10.0)));
-    container(c).padding(pad(z(18.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(bx(Color::from_rgb8(0x22, 0x1f, 0x16), 10.0, Some((Color::from_rgb8(0x8a, 0x6a, 0x1f), 1.0)))).into()
+    container(c).padding(pad(z(18.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Color::from_rgb8(0x22, 0x1f, 0x16), 10.0, Some((Color::from_rgb8(0x8a, 0x6a, 0x1f), 1.0)))).into()
 }
 
 // ------------------------------------------------------------------ Conflict (6)
@@ -232,14 +232,14 @@ pub fn conflict(a: &App) -> E<'_, Msg> {
     let side = |head: String, sub_: String, lines: Vec<(String, bool)>, hl: Color, tx: Color| -> E<'static, Msg> {
         let mut col = Column::new();
         for (k, (l, ch)) in lines.iter().enumerate().take(16) {
-            col = col.push(container(row![container(text((k + 1).to_string()).size(f(13.5)).font(MONO).color(tn.faint)).width(Length::Fixed(z(36.0))), gap(z(16.0), 1.0), container(text(hearth_ui::ui::fit(l, 70)).size(f(14.0)).font(MONO).color(if *ch { tx } else { Pal::mix(tn.text, tn.muted, 0.25) }).wrapping(text::Wrapping::None)).clip(true)].align_y(iced::Center)).padding(pad(z(4.0), z(14.0), z(4.0), z(14.0))).width(Length::Fill).style(bx(if *ch { hl } else { Color::TRANSPARENT }, 0.0, None)));
+            col = col.push(container(row![container(text((k + 1).to_string()).size(f(13.5)).font(MONO).color(tn.faint)).width(Length::Fixed(z(36.0))), gap(z(16.0), 1.0), container(text(hearth_ui::ui::fit(l, 70)).size(f(14.0)).font(MONO).color(if *ch { tx } else { Pal::mix(tn.text, tn.muted, 0.25) }).wrapping(text::Wrapping::None)).clip(true)].align_y(iced::Center)).padding(pad(z(4.0), z(14.0), z(4.0), z(14.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, if *ch { hl } else { Color::TRANSPARENT }, 0.0, None)));
         }
         let pad_lines = 9usize.saturating_sub(lines.len());
         for k in 0..pad_lines {
             col = col.push(container(text((lines.len() + k + 1).to_string()).size(f(13.5)).font(MONO).color(tn.faint)).padding(pad(z(4.0), z(14.0), z(4.0), z(14.0))));
         }
         let hd = container(row![tb(head, f(18.0), tn.text), gap(z(14.0), 1.0), t(sub_, f(14.0), tn.muted)].align_y(iced::Center)).padding(pad(z(14.0), z(18.0), z(12.0), z(18.0)));
-        container(column![hd, look::divider(&p), container(col).padding(pad(z(8.0), 0.0, z(10.0), 0.0))]).width(Length::FillPortion(1)).style(bx(Pal::mix(tn.page, tn.card, 0.6), 10.0, Some((tn.line, 1.0)))).clip(true).into()
+        container(column![hd, look::divider(&p), container(col).padding(pad(z(8.0), 0.0, z(10.0), 0.0))]).width(Length::FillPortion(1)).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.6), 10.0, Some((tn.line, 1.0)))).clip(true).into()
     };
     let here = format!("{} · {} · not pushed", host(), if mtime > 0 { clock_of(mtime) } else { String::new() });
     let there = format!("from another PC · {} · commit {}", if c.theirs_at > 0 { clock_of(c.theirs_at) } else { String::new() }, c.commit);
@@ -261,7 +261,7 @@ pub fn conflict(a: &App) -> E<'_, Msg> {
     let kept = hearth_notes::paths::tilde(&hearth_notes::paths::kept());
     let safe = container(
         row![
-            container(glyph(G::Shield, look::GOOD_TX, z(20.0), 2.0)).center_x(Length::Fixed(z(46.0))).center_y(Length::Fixed(z(46.0))).style(bx(Pal::a(look::GOOD, 0.12), 8.0, None)),
+            container(glyph(G::Shield, look::GOOD_TX, z(20.0), 2.0)).center_x(Length::Fixed(z(46.0))).center_y(Length::Fixed(z(46.0))).style(crate::look::glass_box(&p, p.text, Pal::a(look::GOOD, 0.12), 8.0, None)),
             gap(z(18.0), 1.0),
             column![t("Nothing is lost", f(20.0), tn.text), t(format!("Whichever you pick, both versions are kept as copies in {kept}/ (outside the workspace, so the check stays tidy), and GitHub keeps every earlier version too."), f(15.0), Pal::mix(tn.text, tn.muted, 0.2))].spacing(z(4.0)).width(Length::Fill),
             look::btn(&p, "Open kept copies", look::B::Normal, false, false, Some(Msg::OpenKept)),
@@ -270,7 +270,7 @@ pub fn conflict(a: &App) -> E<'_, Msg> {
     )
     .padding(pad(z(18.0), z(22.0), z(18.0), z(22.0)))
     .width(Length::Fill)
-    .style(bx(Color::from_rgb8(0x17, 0x26, 0x1d), 10.0, Some((look::GOOD_LINE, 1.0))));
+    .style(crate::look::glass_box(&p, p.text, Color::from_rgb8(0x17, 0x26, 0x1d), 10.0, Some((look::GOOD_LINE, 1.0))));
     hearth_ui::arrange::parts(
         &a.describe,
         &p,

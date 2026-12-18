@@ -75,7 +75,7 @@ pub fn sw<'a, M: Clone + 'a>(p: &Pal, on: bool, msg: Option<M>) -> E<'a, M> {
 pub fn sw_k<'a, M: Clone + 'a>(p: &Pal, on: bool, msg: Option<M>, k: f32) -> E<'a, M> {
     let knob = container(Space::new()).width(Length::Fixed(14.0 * k)).height(Length::Fixed(14.0 * k)).style(ui::boxed(Color::WHITE, 7.0 * k, None));
     let inner: E<'a, M> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    let track = container(inner).padding(3.0 * k).width(Length::Fixed(34.0 * k)).height(Length::Fixed(20.0 * k)).style(ui::boxed(if on { p.accent } else { p.line }, 10.0 * k, None));
+    let track = container(inner).padding(3.0 * k).width(Length::Fixed(34.0 * k)).height(Length::Fixed(20.0 * k)).style(glass_box(&p, p.ink, if on { p.accent } else { p.line }, 10.0 * k, None));
     press(track.into(), msg)
 }
 
@@ -88,7 +88,7 @@ pub fn seg_k<'a, M: Clone + 'a>(p: &Pal, items: Vec<(String, bool, Option<M>)>, 
     let pad = size * 0.75;
     for (label, on, msg) in items {
         let txt = if on { tb(label, size, p.ink) } else { t(label, size, p.muted) };
-        let cell = container(txt.wrapping(Wrapping::None)).padding(Padding { top: size * 0.42, right: pad, bottom: size * 0.42, left: pad }).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 0.0, None));
+        let cell = container(txt.wrapping(Wrapping::None)).padding(Padding { top: size * 0.42, right: pad, bottom: size * 0.42, left: pad }).style(glass_box(&p, p.ink, if on { p.accent } else { Color::TRANSPARENT }, 0.0, None));
         r = r.push(press(cell.into(), if on { None } else { msg }));
     }
     container(r).clip(true).style(ui::boxed(Color::TRANSPARENT, p.r(8.0), Some((p.line, 1.0)))).into()
@@ -101,7 +101,7 @@ pub fn tabs<'a, M: Clone + 'a>(p: &Pal, items: Vec<(String, bool, Option<M>)>) -
         let txt = if on { tb(label, 12.0, p.ink) } else { t(label, 12.0, p.muted) };
         let cell = container(txt.wrapping(Wrapping::None))
             .padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 })
-            .style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, p.r(8.0), Some((if on { p.accent } else { p.line }, 1.0))));
+            .style(glass_box(&p, p.ink, if on { p.accent } else { Color::TRANSPARENT }, p.r(8.0), Some((if on { p.accent } else { p.line }, 1.0))));
         r = r.push(press(cell.into(), msg));
     }
     r.into()
@@ -113,7 +113,7 @@ pub fn field<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, w: f32, msg: 
         .padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 })
         .center_y(Length::Fixed(30.0))
         .width(if w > 0.0 { Length::Fixed(w) } else { Length::Shrink })
-        .style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0))));
+        .style(glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0))));
     press(c.into(), msg)
 }
 
@@ -124,10 +124,10 @@ pub fn menu<'a, M: Clone + 'a>(p: &Pal, items: Vec<(String, bool, M)>, w: f32) -
         let r = container(t(label, 12.0, if on { p.ink } else { p.text }).wrapping(Wrapping::None))
             .padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 })
             .width(Length::Fill)
-            .style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, p.r(6.0), None));
+            .style(glass_box(&p, p.ink, if on { p.accent } else { Color::TRANSPARENT }, p.r(6.0), None));
         c = c.push(mouse_area(r).on_press(m).interaction(mouse::Interaction::Pointer));
     }
-    container(c).padding(4.0).width(if w > 0.0 { Length::Fixed(w) } else { Length::Shrink }).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))).into()
+    container(c).padding(4.0).width(if w > 0.0 { Length::Fixed(w) } else { Length::Shrink }).style(glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))).into()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -155,7 +155,7 @@ pub fn chip_x<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, acc: bool, g
     let fg = if acc { p.ink } else if off { p.muted } else { p.text };
     let txt = if acc { tb(label.into(), f, fg) } else { t(label.into(), f, fg) };
     let bg = if acc { p.accent } else if ghost { Color::TRANSPARENT } else { p.panel2 };
-    let c = container(txt.wrapping(Wrapping::None)).padding(Padding { top: 0.0, right: pad, bottom: 0.0, left: pad }).center_y(Length::Fixed(h)).style(ui::boxed(bg, p.r(r), Some((if acc { p.accent } else { p.line }, 1.0))));
+    let c = container(txt.wrapping(Wrapping::None)).padding(Padding { top: 0.0, right: pad, bottom: 0.0, left: pad }).center_y(Length::Fixed(h)).style(glass_box(&p, fg, bg, p.r(r), Some((if acc { p.accent } else { p.line }, 1.0))));
     press(c.into(), msg)
 }
 /// A chip of the full width (Make 4 pictures).
@@ -164,7 +164,7 @@ pub fn wide<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, msg: Option<M>
     let c = container(tb(label.into(), 15.0, if on { p.ink } else { p.muted }).wrapping(Wrapping::None))
         .center_x(Length::Fill)
         .center_y(Length::Fixed(44.0))
-        .style(ui::boxed(if on { p.accent } else { p.line }, p.r(12.0), None));
+        .style(glass_box(&p, p.ink, if on { p.accent } else { p.line }, p.r(12.0), None));
     press(c.into(), msg)
 }
 
@@ -192,7 +192,7 @@ pub fn tag<'a, M: 'a>(p: &Pal, label: impl Into<String>, k: Tg) -> E<'a, M> {
     };
     container(tb(label.into().to_uppercase(), 11.0, fg).wrapping(Wrapping::None))
         .padding(Padding { top: 3.0, right: 8.0, bottom: 3.0, left: 8.0 })
-        .style(ui::boxed(bg, 6.0, Some((line, 1.0))))
+        .style(glass_box(&p, fg, bg, 6.0, Some((line, 1.0))))
         .into()
 }
 
@@ -262,7 +262,7 @@ pub fn nav<'a, M: Clone + 'a>(p: &Pal, ic: Option<Color>, label: impl Into<Strin
 pub fn lit_row<'a, M: 'a>(p: &Pal, inner: E<'a, M>, on: bool, r: f32, h: f32) -> E<'a, M> {
     let bg = if on { Pal::mix(p.panel, p.accent, 0.16) } else { Color::TRANSPARENT };
     let bar = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(h)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 0.0, None));
-    container(row![bar, inner].align_y(iced::Center)).clip(true).width(Length::Fill).style(ui::boxed(bg, p.r(r), None)).into()
+    container(row![bar, inner].align_y(iced::Center)).clip(true).width(Length::Fill).style(glass_box(&p, p.text, bg, p.r(r), None)).into()
 }
 
 /// .search: a box to type in, ⌕ before it.
@@ -271,13 +271,13 @@ pub fn search<'a, M: Clone + 'a>(p: &Pal, placeholder: &str, value: &str, on: im
     let inp = text_input(placeholder, value).on_input(on).size(13.0).padding(Padding { top: 9.0, right: 12.0, bottom: 9.0, left: 4.0 }).style(input_style(p, false));
     container(row![t("⌕", 13.0, p.muted), inp].spacing(4.0).align_y(iced::Center))
         .padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 12.0 })
-        .style(ui::boxed(p.bg, p.r(10.0), Some((p.line, 1.0))))
+        .style(glass_box(&p, p.text, p.bg, p.r(10.0), Some((p.line, 1.0))))
         .into()
 }
 /// A text box's look: borderless inside a .search, or the boards' field.
 pub fn input_style(p: Pal, framed: bool) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
     move |_t, s| text_input::Style {
-        background: Background::Color(if framed { p.bg } else { Color::TRANSPARENT }),
+        background: Background::Color(if framed { p.glass_surface(p.bg, p.text) } else { Color::TRANSPARENT }),
         border: Border { color: if framed { if matches!(s, text_input::Status::Focused { .. }) { p.accent } else { p.line } } else { Color::TRANSPARENT }, width: if framed { 1.0 } else { 0.0 }, radius: p.r(8.0).into() },
         icon: p.muted,
         placeholder: p.muted,
@@ -296,15 +296,15 @@ pub fn secret_input<'a, M: Clone + 'a>(p: &Pal, placeholder: &str, value: &str, 
 
 /// .card: the panel, its line, rounded 12.
 pub fn card<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>) -> container::Container<'a, M> {
-    container(inner).padding(16.0).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))))
+    container(inner).padding(16.0).style(glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))))
 }
 /// A card inside a card (panel2).
 pub fn card2<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>) -> container::Container<'a, M> {
-    container(inner).padding(Padding { top: 12.0, right: 14.0, bottom: 12.0, left: 14.0 }).style(ui::boxed(p.panel2, p.r(12.0), Some((p.line, 1.0))))
+    container(inner).padding(Padding { top: 12.0, right: 14.0, bottom: 12.0, left: 14.0 }).style(glass_box(&p, p.text, p.panel2, p.r(12.0), Some((p.line, 1.0))))
 }
 /// The side column's tint (.side).
 pub fn side_bg(p: &Pal) -> impl Fn(&Theme) -> container::Style {
-    ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.18), 0.0, None)
+    glass_box(p, p.text, Pal::mix(p.bg, Color::BLACK, 0.18), 0.0, None)
 }
 
 /// .bar: how much of something (0..1), in the accent or a colour of its own.
@@ -333,11 +333,11 @@ pub fn credit<'a, M: 'a>(p: &Pal, app: &str, built_on: &str) -> E<'a, M> {
 
 /// A small square button with one glyph or sign (.icb: ⧉ copy, ◉ show, ↗ open).
 pub fn icb<'a, M: Clone + 'a>(p: &Pal, s: &str, msg: Option<M>) -> E<'a, M> {
-    let c = container(t(s.to_string(), 13.0, p.muted)).center_x(Length::Fixed(30.0)).center_y(Length::Fixed(30.0)).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0))));
+    let c = container(t(s.to_string(), 13.0, p.muted)).center_x(Length::Fixed(30.0)).center_y(Length::Fixed(30.0)).style(glass_box(&p, p.muted, p.panel2, p.r(8.0), Some((p.line, 1.0))));
     press(c.into(), msg)
 }
 pub fn icb_g<'a, M: Clone + 'a>(p: &Pal, g: G, msg: Option<M>) -> E<'a, M> {
-    let c = container(glyph(g, p.muted, 13.0, 1.8)).center_x(Length::Fixed(30.0)).center_y(Length::Fixed(30.0)).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0))));
+    let c = container(glyph(g, p.muted, 13.0, 1.8)).center_x(Length::Fixed(30.0)).center_y(Length::Fixed(30.0)).style(glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0))));
     press(c.into(), msg)
 }
 
@@ -413,9 +413,33 @@ impl<M> canvas::Program<M> for Ring {
 pub fn floating(p: &Pal, border: Color) -> impl Fn(&Theme) -> container::Style {
     let p = *p;
     move |_| container::Style {
-        background: Some(Background::Color(Pal::mix(p.bg, p.panel, 0.6))),
+        background: Some(Background::Color(p.glass_surface(Pal::mix(p.bg, p.panel, 0.6), p.text))),
         border: Border { color: border, width: 1.0, radius: p.r(14.0).into() },
         shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.6), offset: iced::Vector::new(0.0, 18.0), blur_radius: 50.0 },
         ..container::Style::default()
     }
+}
+
+// The rim is painted within the widget. Keep existing focus and status lines.
+pub fn glass_box(
+    p: &hearth_ui::Pal, ink: iced::Color, tint: iced::Color, radius: f32,
+    line: Option<(iced::Color, f32)>,
+) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    let glass = p.glass_alpha().is_some() && tint.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && c == p.line => Some((p.glass_rim(), w)),
+        None if glass && radius > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    hearth_ui::ui::boxed(if glass { p.glass_surface(tint, ink) } else { tint }, radius, edge)
+}
+
+#[test]
+fn oss_kit_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

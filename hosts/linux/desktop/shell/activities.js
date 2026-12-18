@@ -389,7 +389,7 @@ var LOOK_GROUPS = [
     { id: "appMenu", name: "App menu", keys: ["appMenu"] },
     { id: "rightClick", name: "Right-click menu", keys: ["menuStyle"] },
     { id: "glass", name: "Glass", keys: ["glassMaterial", "panelGlass", "glassClear", "glassTint"] },
-    { id: "text", name: "Font and text", keys: ["fontFamily"] },
+    { id: "text", name: "Font and text", keys: ["fontFamily", "textScale"] },
     { id: "sounds", name: "Sounds", keys: ["soundSet"] }
 ];
 function lookGroup(id) { for (var i = 0; i < LOOK_GROUPS.length; i++) if (LOOK_GROUPS[i].id === id) return LOOK_GROUPS[i]; return null; }
@@ -406,6 +406,27 @@ function lookOver(room) {
             if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") o[grp.keys[i]] = v;
         }
     }
+    return o;
+}
+// The room's own text size (desk-05's "Font and text: Inter · 150 %"; couch.rs set_room_text()): K > 0 makes Font and
+// text Just this room (its font starts as NOW's) with that size; 0 takes the size out (Accessibility › Text size, every
+// room). Apps opened in the room use it (hearth_ui::ui::text_size reads activities.json); Mantel's own text keeps its size.
+// Only the room changes, never desktop.json or accessibility.json.
+var TEXT_SIZES = [{ value: 0, label: "Accessibility's (every room)" }, { value: 1, label: "Default" }, { value: 1.15, label: "Larger" },
+                  { value: 1.3, label: "Large" }, { value: 1.5, label: "Largest" }];
+function setRoomText(look, k, now) {
+    var l = look && typeof look === "object" && !Array.isArray(look) ? look : {};
+    var o = {};
+    for (var g in l) o[g] = l[g];
+    var t = l.text && typeof l.text === "object" ? l.text : null;
+    if (!t) {
+        if (!(k > 0)) return o;
+        t = setLookGroup(l, "text", true, now).text;
+    }
+    var v = {};
+    for (var key in t) if (key !== "textScale") v[key] = t[key];
+    if (k > 0) v.textScale = k;
+    o.text = v;
     return o;
 }
 // "Just this room" for GROUP: the room's look with that group copied from NOW (the values you have), or taken out.

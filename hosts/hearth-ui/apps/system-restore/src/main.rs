@@ -568,7 +568,7 @@ fn view(a: &App) -> Element<'_, Msg> {
     )
     .padding(Padding { top: 16.0, right: 22.0, bottom: 16.0, left: 22.0 })
     .width(Length::Fill)
-    .style(ui::boxed(p.bg2, 0.0, None));
+    .style(ui::surface(p, p.bg2, 0.0, None));
 
     // ---- the list
     let heads = container(
@@ -602,7 +602,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         let bg = if selected { p.sel() } else { Color::TRANSPARENT };
         let border = if selected { Some((if a.zone == Zone::List { p.accent } else { p.line }, 1.0)) } else { None };
         list = list.push(
-            mouse_area(container(line).center_y(Length::Fixed(36.0)).width(Length::Fill).style(ui::boxed(bg, p.r(6.0), border)))
+            mouse_area(container(line).center_y(Length::Fixed(36.0)).width(Length::Fill).style(ui::boxed(if selected { p.glass_surface(bg, p.text) } else { bg }, p.r(6.0), border)))
                 .on_press(Msg::Pick(i))
                 .interaction(mouse::Interaction::Pointer),
         );
@@ -669,13 +669,13 @@ fn view(a: &App) -> Element<'_, Msg> {
                 .padding(16.0)
                 .width(Length::Fixed(300.0))
                 .height(Length::Fill)
-                .style(ui::boxed(p.panel, p.r(10.0), Some((p.line, 1.0))));
+                .style(panel_box_style(p));
             let footer = container(
                 row![ps.take("make"), ps.take("status"), ps.take("go")].spacing(8.0).align_y(iced::Center).padding(Padding { top: 0.0, right: 16.0, bottom: 0.0, left: 16.0 }),
             )
             .center_y(Length::Fixed(58.0))
             .width(Length::Fill)
-            .style(ui::boxed(p.bg2, 0.0, None));
+            .style(ui::surface(p, p.bg2, 0.0, None));
             let body = row![left, aside].spacing(16.0).padding(Padding { top: 16.0, right: 22.0, bottom: 16.0, left: 22.0 }).height(Length::Fill);
             let mut page = column![ps.take("header"), hline(p.line), body];
             if !a.error.is_empty() {
@@ -775,4 +775,20 @@ fn main() -> iced::Result {
         .window(app::window("hearth-restore", (960.0, 640.0), (720.0, 480.0)))
         .default_font(app::INTER)
         .run()
+}
+
+fn panel_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    ui::surface(p, p.panel, p.r(10.0), Some((p.line, 1.0)))
+}
+
+#[test]
+fn system_restore_panel_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = panel_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

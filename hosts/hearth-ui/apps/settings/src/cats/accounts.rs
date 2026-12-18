@@ -693,7 +693,7 @@ fn avatar<'a>(p: &Pal, name: &str, pic: &str, s: f32) -> E<'a> {
         return crate::pics::round(h, s);
     }
     let letter = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "·".into());
-    container(tb(letter, s * 0.4, p.text)).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(ui::boxed(p.panel3, s / 2.0, None)).into()
+    container(tb(letter, s * 0.4, p.text)).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(crate::widgets::surface(p.to_owned(), p.panel3, s / 2.0, None)).into()
 }
 
 fn users(a: &App) -> E<'_> {
@@ -710,7 +710,7 @@ fn users(a: &App) -> E<'_> {
     let oem = kit::b_of(u, "oemSetup");
     if let Some(m) = &me {
         let full = { let f = kit::s_of(m, "fullname"); if f.is_empty() { kit::s_of(m, "name") } else { f } };
-        c = c.push(container(row![avatar(&p, &full, &kit::s_of(m, "picture"), 56.0), column![ts(full.clone(), sz(17.0), p.text), t(format!("{} · {}", kit::s_of(m, "name"), if kit::b_of(m, "admin") { "Administrator" } else { "Standard account" }), sz(12.0), p.muted)].spacing(3.0)].spacing(14.0).align_y(iced::Center)).padding(16.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None)));
+        c = c.push(container(row![avatar(&p, &full, &kit::s_of(m, "picture"), 56.0), column![ts(full.clone(), sz(17.0), p.text), t(format!("{} · {}", kit::s_of(m, "name"), if kit::b_of(m, "admin") { "Administrator" } else { "Standard account" }), sz(12.0), p.muted)].spacing(3.0)].spacing(14.0).align_y(iced::Center)).padding(16.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)));
         c = c.push(ilink(&p, Ic::Camera, if st.picking { "Choose a picture below" } else { "Change my picture" }, "Shown here and on the login screen", "", Msg::TogglePictures));
         if st.picking {
             let mut g = Column::new().spacing(6.0);
@@ -755,7 +755,7 @@ fn users(a: &App) -> E<'_> {
         let player = kit::b_of(x, "player");
         let removable = can_manage && !me_ && !player;
         let kind = if player { "Multi-seat player" } else if kit::b_of(x, "admin") { "Administrator" } else { "Standard account" };
-        let row_ = container(row![avatar(&p, &full, &kit::s_of(x, "picture"), 38.0), column![ts(format!("{full}{}", if me_ { "  (you)" } else { "" }), sz(15.0), p.text), t(format!("{name} · {kind}"), sz(12.0), p.muted)].spacing(3.0).width(Length::Fill), if removable { E::from(ui::glyph(G::Chevron, p.muted, 14.0, 2.0)) } else { Space::new().into() }].spacing(14.0).align_y(iced::Center)).padding(14.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None));
+        let row_ = container(row![avatar(&p, &full, &kit::s_of(x, "picture"), 38.0), column![ts(format!("{full}{}", if me_ { "  (you)" } else { "" }), sz(15.0), p.text), t(format!("{name} · {kind}"), sz(12.0), p.muted)].spacing(3.0).width(Length::Fill), if removable { E::from(ui::glyph(G::Chevron, p.muted, 14.0, 2.0)) } else { Space::new().into() }].spacing(14.0).align_y(iced::Center)).padding(14.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None));
         c = c.push(if removable { E::from(iced::widget::mouse_area(row_).on_press(Msg::Pick(name.clone())).interaction(iced::mouse::Interaction::Pointer)) } else { row_.into() });
         if st.picked == name && st.confirm.is_empty() {
             let adm = kit::b_of(x, "admin");

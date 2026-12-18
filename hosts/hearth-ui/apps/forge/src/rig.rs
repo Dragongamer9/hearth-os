@@ -810,16 +810,16 @@ fn segp<'a>(a: &App, k: &'static str, d: &str, items: &[(&'static str, String)])
     segm(&a.p, items.iter().map(|(v, l)| (l.clone(), cur == *v, Msg::Rig(RMsg::Pick(k, json!(v))))).collect())
 }
 fn note<'a>(p: &Pal, s: String) -> E<'a> {
-    container(t(s, 13.0, p.text)).padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 }).style(ui::boxed(Pal::mix(p.bg, w::blue(), 0.08), p.r(8.0), Some((Pal::mix(p.line, w::blue(), 0.6), 1.0)))).into()
+    container(t(s, 13.0, p.text)).padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 }).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, w::blue(), 0.08), p.r(8.0), Some((Pal::mix(p.line, w::blue(), 0.6), 1.0)))).into()
 }
 fn target<'a>(p: &Pal, label: String, m: Msg) -> E<'a> {
-    mouse_area(container(row![t(label, 14.0, p.text), Space::new().width(Length::Fill), t("›", 14.0, p.muted)].align_y(iced::Center)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))))
+    mouse_area(container(row![t(label, 14.0, p.text), Space::new().width(Length::Fill), t("›", 14.0, p.muted)].align_y(iced::Center)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))))
         .on_press(m)
         .interaction(mouse::Interaction::Pointer)
         .into()
 }
 fn card<'a>(p: &Pal, inner: impl Into<E<'a>>) -> E<'a> {
-    container(inner).padding(16.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0)))).into()
+    container(inner).padding(16.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))).into()
 }
 fn cap<'a>(p: &Pal, s: &str) -> E<'a> {
     container(tb(s.to_uppercase(), 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 6.0, left: 0.0 }).into()
@@ -912,7 +912,7 @@ fn model_picker<'a>(a: &'a App) -> E<'a> {
     let label = cur.as_ref().map(|c| format!("{} · {}", s(c, "title"), ago(c.get("at").and_then(Value::as_i64).unwrap_or(0)))).unwrap_or_else(|| "Make a model first".into());
     let mut c = column![
         cap(&p, "Model"),
-        mouse_area(container(t(format!("{label} ▾"), 12.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))))
+        mouse_area(container(t(format!("{label} ▾"), 12.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))))
             .on_press(Msg::Menu("rigmodel"))
             .interaction(mouse::Interaction::Pointer),
     ];
@@ -1016,7 +1016,7 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
             format!("Feet: {} found, {}", n(rj, "feetFound"), if n(rj, "feetOnFloor") == n(rj, "feetFound") { "on the floor".to_string() } else { format!("{} on the floor", n(rj, "feetOnFloor")) }),
             format!("Rigged in {} s · {}", n(rj, "secs"), s(rj, "rigger")),
         ];
-        top = top.push(container(column![tb(format!("{title} · rigged"), 12.0, p.text), ui::gap(1.0, 6.0), t(lines.join("\n"), 12.0, p.muted).line_height(1.7)]).padding(16.0).width(Length::Fixed(236.0)).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0)))));
+        top = top.push(container(column![tb(format!("{title} · rigged"), 12.0, p.text), ui::gap(1.0, 6.0), t(lines.join("\n"), 12.0, p.muted).line_height(1.7)]).padding(16.0).width(Length::Fixed(236.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))));
     }
     let dot = |c: Color, l: &str| -> E<'a> { row![container(Space::new()).width(Length::Fixed(8.0)).height(Length::Fixed(8.0)).style(ui::boxed(c, 4.0, None)), t(l.to_string(), 12.0, p.muted)].spacing(5.0).align_y(iced::Center).into() };
     let bottom = row![
@@ -1045,7 +1045,7 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
             let i = legs.iter().position(|x| std::ptr::eq(*x, *l)).unwrap_or(0);
             let on = i == a.rg.leg;
             r = r.push(
-                mouse_area(container(t(s(l, "name"), 12.0, if on { p.accent } else { p.text })).center_x(Length::Fill).center_y(Length::Fixed(28.0)).style(ui::boxed(if on { Pal::mix(p.bg, p.accent, 0.08) } else { p.bg }, p.r(6.0), Some((if on { p.accent } else { p.line }, 1.0)))))
+                mouse_area(container(t(s(l, "name"), 12.0, if on { p.accent } else { p.text })).center_x(Length::Fill).center_y(Length::Fixed(28.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.bg, p.accent, 0.08) } else { p.bg }, p.r(6.0), Some((if on { p.accent } else { p.line }, 1.0)))))
                     .on_press(Msg::Rig(RMsg::Leg(i)))
                     .interaction(mouse::Interaction::Pointer),
             );
@@ -1055,7 +1055,7 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
     if legs.is_empty() {
         grid = grid.push(t(if rj.is_null() { "Its legs show here once it's rigged." } else { "It has no legs: pick a joint on it to check its skin." }, 12.0, p.muted));
     }
-    let legs_card = container(column![cap(&p, "Legs · pick one to check its skin"), grid]).padding(16.0).width(Length::FillPortion(11)).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+    let legs_card = container(column![cap(&p, "Legs · pick one to check its skin"), grid]).padding(16.0).width(Length::FillPortion(11)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
     let sj_name = a.rg.shown_joint().and_then(|j| arr(rj, "joints").get(j).map(|x| (s(x, "limb"), s(x, "part"), s(x, "name")))).map(|(limb, part, nm)| if limb.is_empty() { nm } else { format!("{limb}'s {part}") }).unwrap_or_else(|| "the picked joint".into());
     let rampbar = canvas_w(Ramp).width(Length::Fill).height(Length::Fixed(10.0));
     let weights = container(column![
@@ -1067,7 +1067,7 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
     ])
     .padding(16.0)
     .width(Length::FillPortion(9))
-    .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+    .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
     column![tools, ui::gap(1.0, 10.0), vp, ui::gap(1.0, 12.0), row![legs_card, weights].spacing(12.0).height(Length::Fixed(118.0))].into()
 }
 
@@ -1155,7 +1155,7 @@ fn rig_right<'a>(a: &'a App) -> E<'a> {
     for (depth, l, on) in lines {
         let ring = if depth == 0 { p.accent } else { w::blue() };
         let line = row![ui::gap(depth as f32 * 14.0, 1.0), container(Space::new()).width(Length::Fixed(9.0)).height(Length::Fixed(9.0)).style(ui::boxed(Color::TRANSPARENT, 5.0, Some((ring, 1.5)))), t(l, 13.0, p.text)].spacing(8.0).align_y(iced::Center);
-        tree = tree.push(container(line).padding(Padding { top: 4.0, right: 6.0, bottom: 4.0, left: 6.0 }).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.bg, p.accent, 0.14) } else { Color::TRANSPARENT }, p.r(6.0), None)));
+        tree = tree.push(container(line).padding(Padding { top: 4.0, right: 6.0, bottom: 4.0, left: 6.0 }).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.bg, p.accent, 0.14) } else { Color::TRANSPARENT }, p.r(6.0), None)));
     }
     let names = column![cap(&p, "Names"), w::kv(&p, "Bone names", segp(a, "rigNames", "plain", &[("plain", "Plain".into()), ("mixamo", "Mixamo".into()), ("unreal", "Unreal".into())]))];
     let send = column![
@@ -1239,7 +1239,7 @@ fn anim_side<'a>(a: &'a App) -> E<'a> {
             .padding(Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 12.0 })
             .center_y(Length::Fixed(34.0))
             .width(Length::Fill)
-            .style(ui::boxed(if on { Pal::mix(p.bg, p.accent, 0.06) } else { p.bg }, p.r(8.0), Some((if on { p.accent } else { p.line }, 1.0))));
+            .style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.bg, p.accent, 0.06) } else { p.bg }, p.r(8.0), Some((if on { p.accent } else { p.line }, 1.0))));
         list = list.push(match msg { Some(m) => Element::from(mouse_area(r).on_press(m).interaction(mouse::Interaction::Pointer)), None => r.into() });
     }
     if arr(&a.rg.moves, "moves").is_empty() {
@@ -1447,7 +1447,7 @@ fn anim_middle<'a>(a: &'a App) -> E<'a> {
     ])
     .padding(16.0)
     .width(Length::Fill)
-    .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+    .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
     // its keys: where any foot goes down or comes up
     let mut keys: Vec<f32> = Vec::new();
     let fl = feet.len().max(1);
@@ -1468,7 +1468,7 @@ fn anim_middle<'a>(a: &'a App) -> E<'a> {
     let tl = container(column![cap(&p, &format!("Timeline · {}", if name.is_empty() { "—".to_string() } else { name.to_lowercase() })), container(canvas_w(Timeline { keys, now }).width(Length::Fill).height(Length::Fixed(32.0))).style(ui::boxed(Color::TRANSPARENT, p.r(6.0), Some((p.line, 1.0))))])
         .padding(16.0)
         .width(Length::Fill)
-        .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+        .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
     column![tools, ui::gap(1.0, 10.0), vp, ui::gap(1.0, 12.0), feet_card, ui::gap(1.0, 12.0), tl].into()
 }
 
@@ -1565,7 +1565,7 @@ fn rigged_page<'a>(a: &'a App) -> E<'a> {
         }
         let mut cr = Row::new().spacing(6.0);
         for c in chips.iter().take(6) {
-            cr = cr.push(container(t(c.clone(), 11.0, p.text)).padding(Padding { top: 2.0, right: 8.0, bottom: 2.0, left: 8.0 }).style(ui::boxed(Pal::mix(p.bg, w::blue(), 0.15), p.r(10.0), None)));
+            cr = cr.push(container(t(c.clone(), 11.0, p.text)).padding(Padding { top: 2.0, right: 8.0, bottom: 2.0, left: 8.0 }).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, w::blue(), 0.15), p.r(10.0), None)));
         }
         let info = column![
             row![tb(s(it, "title"), 14.0, p.text), Space::new().width(Length::Fill), w::tag(&p, "Rigged", Tg::Ok)].align_y(iced::Center),
@@ -1576,7 +1576,7 @@ fn rigged_page<'a>(a: &'a App) -> E<'a> {
         .spacing(5.0);
         let c = container(column![container(pic).height(Length::Fixed(240.0)).width(Length::Fill).clip(true), container(info).padding(12.0)])
             .width(Length::FillPortion(1))
-            .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+            .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
         cards.push(mouse_area(c).on_press(Msg::Open(id)).interaction(mouse::Interaction::Pointer).into());
     }
     let mut grid = Column::new().spacing(14.0);
@@ -1603,7 +1603,7 @@ fn rigged_page<'a>(a: &'a App) -> E<'a> {
     .align_y(iced::Center))
     .padding(16.0)
     .width(Length::Fill)
-    .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+    .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
     let mut body = column![head, ui::gap(1.0, 14.0), grid, ui::gap(1.0, 14.0), new];
     if !a.rg.said.is_empty() && a.page == "rigged" {
         body = body.push(t(a.rg.said.clone(), 12.0, p.text));
@@ -1637,4 +1637,14 @@ pub fn credit(page: &str) -> (&'static str, &'static str) {
 
 pub fn ticking(a: &App) -> bool {
     (a.page == "animate" && a.rg.playing) || (a.page == "rig" && a.rg.bend)
+}
+
+#[test]
+fn forge_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = hearth_oss_kit_a::glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

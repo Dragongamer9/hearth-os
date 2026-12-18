@@ -79,6 +79,8 @@ PanelWindow {
         Loader {
             z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"
             onLoaded: {
+                // Files' window: a binding, so Firebox stays the real windows behind and stock labwc keeps the lined-up wallpaper
+                item.firebox = Qt.binding(() => DeskState.firebox);
                 item.rad = Qt.binding(() => card.radius);
                 item.windowAt = Qt.binding(() => root.screen ? Qt.point(Math.round((root.screen.width - root.width) / 2), root.margins.top) : Qt.point(0, 0));
                 item.screenSize = Qt.binding(() => root.screen ? Qt.size(root.screen.width, root.screen.height) : Qt.size(0, 0));
@@ -107,6 +109,8 @@ PanelWindow {
             }
         }
     }
+    // This window is only the message at the top. On Firebox the real desktop behind it shows through, blurred.
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = card; item.radius = Qt.binding(() => card.radius); item.on = Qt.binding(() => Theme.seeThrough && root.visible); } }
 
     IpcHandler {
         target: "osd"

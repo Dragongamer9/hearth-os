@@ -184,7 +184,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
 fn action_btn<'a>(a: &'a App, label: &str, on: bool, w: &'static str) -> E<'a, Msg> {
     let p = a.p;
     let tn = tone(&p);
-    let c = container(t1(label.to_string(), f(16.0), if on { accent2(&p) } else { Pal::mix(tn.text, tn.muted, 0.1) })).padding(pad(z(10.0), z(22.0), z(10.0), z(22.0))).style(bx(if on { Pal::a(p.accent, 0.08) } else { tn.card }, 7.0, Some((if on { p.accent } else { tn.line }, 1.0))));
+    let c = container(t1(label.to_string(), f(16.0), if on { accent2(&p) } else { Pal::mix(tn.text, tn.muted, 0.1) })).padding(pad(z(10.0), z(22.0), z(10.0), z(22.0))).style(crate::look::glass_box(&p, p.text, if on { Pal::a(p.accent, 0.08) } else { tn.card }, 7.0, Some((if on { p.accent } else { tn.line }, 1.0))));
     click(c, Some(Msg::TodayAction(w)))
 }
 
@@ -227,7 +227,7 @@ fn dashboard(a: &App) -> E<'_, Msg> {
     };
     let mut tasks = Column::new().spacing(z(8.0)).push(row![tb("New tasks", f(24.0), accent2(&p)), gap(z(10.0), 1.0), t("show up on the Board", f(13.0), tn.muted)].align_y(iced::Center));
     for (li, done, txt) in s.tasks.iter().filter(|x| !x.2.starts_with("Waiting:")).take(6) {
-        let b = container(if *done { hearth_ui::ui::glyph(hearth_ui::ui::G::Check, p.ink, z(14.0), 3.0) } else { gap(1.0, 1.0) }).center_x(Length::Fixed(z(22.0))).center_y(Length::Fixed(z(22.0))).style(bx(if *done { p.accent } else { Color::TRANSPARENT }, 4.0, if *done { None } else { Some((tn.muted, 1.2)) }));
+        let b = container(if *done { hearth_ui::ui::glyph(hearth_ui::ui::G::Check, p.ink, z(14.0), 3.0) } else { gap(1.0, 1.0) }).center_x(Length::Fixed(z(22.0))).center_y(Length::Fixed(z(22.0))).style(crate::look::glass_box(&p, p.text, if *done { p.accent } else { Color::TRANSPARENT }, 4.0, if *done { None } else { Some((tn.muted, 1.2)) }));
         tasks = tasks.push(row![click(b, Some(Msg::TaskToggle(*li))), gap(z(14.0), 1.0), t(md::plain(txt), f(16.0), Pal::mix(tn.text, tn.muted, 0.08))].align_y(iced::Center));
     }
     if s.tasks.is_empty() {
@@ -247,26 +247,26 @@ fn productivity(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
     let v = a.track.productivity.unwrap_or(0);
-    let head = container(row![ts("Productivity", f(15.0), tn.text), Space::new().width(Length::Fill), t(format!("{v} / 10"), f(15.0), tn.text)]).padding(pad(z(8.0), z(14.0), z(8.0), z(14.0))).style(bx(Color::from_rgb8(0x1d, 0x3b, 0x2a), 0.0, None));
+    let head = container(row![ts("Productivity", f(15.0), tn.text), Space::new().width(Length::Fill), t(format!("{v} / 10"), f(15.0), tn.text)]).padding(pad(z(8.0), z(14.0), z(8.0), z(14.0))).style(crate::look::glass_box(&p, p.text, Color::from_rgb8(0x1d, 0x3b, 0x2a), 0.0, None));
     let mut steps = Row::new();
     for i in 1..=10u8 {
         steps = steps.push(click(container(Space::new()).width(Length::Fill).height(Length::Fixed(z(16.0))), Some(Msg::Productivity(i))));
     }
     let bar = iced::widget::stack![look::progress(&p, v as f32 / 10.0, z(16.0), Length::Fill), steps];
     let scale = row![t("0", f(11.0), tn.faint), Space::new().width(Length::Fill), t("5", f(11.0), tn.faint), Space::new().width(Length::Fill), t("10", f(11.0), tn.faint)];
-    container(column![head, container(column![bar, scale].spacing(z(4.0))).padding(pad(z(10.0), z(14.0), z(8.0), z(14.0)))]).width(Length::Fixed(z(260.0))).style(bx(tn.card, 8.0, Some((tn.line, 1.0)))).clip(true).into()
+    container(column![head, container(column![bar, scale].spacing(z(4.0))).padding(pad(z(10.0), z(14.0), z(8.0), z(14.0)))]).width(Length::Fixed(z(260.0))).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0)))).clip(true).into()
 }
 
 fn habits(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
-    let head = container(row![ts("⚡ Habits", f(15.0), tn.text), Space::new().width(Length::Fill), t("optional", f(12.0), tn.muted)].align_y(iced::Center)).padding(pad(z(8.0), z(14.0), z(8.0), z(14.0))).style(bx(Color::from_rgb8(0x4a, 0x1f, 0x22), 0.0, None));
+    let head = container(row![ts("⚡ Habits", f(15.0), tn.text), Space::new().width(Length::Fill), t("optional", f(12.0), tn.muted)].align_y(iced::Center)).padding(pad(z(8.0), z(14.0), z(8.0), z(14.0))).style(crate::look::glass_box(&p, p.text, Color::from_rgb8(0x4a, 0x1f, 0x22), 0.0, None));
     let mut r = Row::new().spacing(z(6.0)).align_y(iced::Center);
     for h in hearth_notes::trackers::HABITS {
         let on = a.track.habits.get(h).copied().unwrap_or(false);
         r = r.push(t1(h, f(13.5), tn.text)).push(look::switch(&p, on, false, Some(Msg::Habit(h.to_string()))));
     }
-    container(column![head, container(r).padding(pad(z(12.0), z(10.0), z(12.0), z(10.0)))]).width(Length::Fill).style(bx(tn.card, 8.0, Some((tn.line, 1.0)))).clip(true).into()
+    container(column![head, container(r).padding(pad(z(12.0), z(10.0), z(12.0), z(10.0)))]).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0)))).clip(true).into()
 }
 
 fn quick(a: &App) -> E<'_, Msg> {
@@ -285,7 +285,7 @@ fn quick(a: &App) -> E<'_, Msg> {
     if !preview.is_empty() {
         c = c.push(iced::widget::text(preview).size(f(13.0)).font(MONO).color(tn.muted));
     }
-    container(c).padding(pad(z(14.0), z(18.0), z(14.0), z(18.0))).width(Length::Fill).style(bx(tn.card, 10.0, Some((p.accent, 2.0)))).into()
+    container(c).padding(pad(z(14.0), z(18.0), z(14.0), z(18.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 10.0, Some((p.accent, 2.0)))).into()
 }
 
 /// Today's right column below the calendar: the page's sections, what's still waiting, modified today.
@@ -322,7 +322,7 @@ pub fn right(a: &App) -> E<'_, Msg> {
     let total = cards.len();
     c = c.push(crate::editor::rh(&p, "Still waiting", Some("last 5 logs".into())));
     for (txt, what, d) in waiting.iter().take(3) {
-        let card = container(column![t1(hearth_ui::ui::fit(txt, 34), f(15.0), tn.text), row![t1(hearth_ui::ui::fit(what, 26), f(13.0), tn.muted), t1(format!(" · {d}"), f(13.0), accent2(&p))]].spacing(z(3.0))).padding(pad(z(9.0), z(12.0), z(9.0), z(12.0))).width(Length::Fill).style(bx(tn.card, 8.0, Some((tn.line, 1.0))));
+        let card = container(column![t1(hearth_ui::ui::fit(txt, 34), f(15.0), tn.text), row![t1(hearth_ui::ui::fit(what, 26), f(13.0), tn.muted), t1(format!(" · {d}"), f(13.0), accent2(&p))]].spacing(z(3.0))).padding(pad(z(9.0), z(12.0), z(9.0), z(12.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0))));
         c = c.push(card);
     }
     if waiting.is_empty() {

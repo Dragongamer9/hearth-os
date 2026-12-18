@@ -1172,15 +1172,15 @@ pub fn pane(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
     let tabs = row![
-        click(container(t1("✳ Graph view", f(15.0), if a.g.local { tn.muted } else { tn.text })).padding(pad(z(9.0), z(18.0), z(9.0), z(18.0))).style(bx(if a.g.local { Color::TRANSPARENT } else { tn.page }, 6.0, if a.g.local { None } else { Some((Pal::a(p.accent, 0.75), 1.0)) })), Some(Msg::GLocal(false))),
-        click(container(t1("✳ Local graph", f(15.0), if a.g.local { tn.text } else { tn.muted })).padding(pad(z(9.0), z(18.0), z(9.0), z(18.0))).style(bx(if a.g.local { tn.page } else { Color::TRANSPARENT }, 6.0, if a.g.local { Some((Pal::a(p.accent, 0.75), 1.0)) } else { None })), Some(Msg::GLocal(true))),
+        click(container(t1("✳ Graph view", f(15.0), if a.g.local { tn.muted } else { tn.text })).padding(pad(z(9.0), z(18.0), z(9.0), z(18.0))).style(crate::look::glass_box(&p, p.text, if a.g.local { Color::TRANSPARENT } else { tn.page }, 6.0, if a.g.local { None } else { Some((Pal::a(p.accent, 0.75), 1.0)) })), Some(Msg::GLocal(false))),
+        click(container(t1("✳ Local graph", f(15.0), if a.g.local { tn.text } else { tn.muted })).padding(pad(z(9.0), z(18.0), z(9.0), z(18.0))).style(crate::look::glass_box(&p, p.text, if a.g.local { tn.page } else { Color::TRANSPARENT }, 6.0, if a.g.local { Some((Pal::a(p.accent, 0.75), 1.0)) } else { None })), Some(Msg::GLocal(true))),
         click(container(t("+", f(17.0), tn.muted)).padding(pad(z(6.0), z(14.0), z(8.0), z(14.0))), Some(Msg::Rail(Page::Modes))),
     ]
     .spacing(z(6.0))
     .align_y(iced::Bottom);
     let crumb = row![t1(format!("{} · {}", if a.g.local { "Local graph" } else { "Graph view" }, "Classic"), f(15.0), tn.muted), Space::new().width(Length::Fill), click(t("⚙", f(15.0), tn.muted), Some(Msg::GCustomise(true))), gap(z(18.0), 1.0), click(t("✦", f(15.0), tn.muted), Some(Msg::Rail(Page::Modes)))].align_y(iced::Center);
     let n = a.vault.notes.len();
-    let foot = container(t1(format!("Follows the open note · {n} note{}", crate::plural(n)), f(14.0), Pal::mix(tn.text, tn.muted, 0.2))).padding(pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(bx(Pal::mix(tn.page, tn.card, 0.5), 6.0, Some((tn.line, 1.0))));
+    let foot = container(t1(format!("Follows the open note · {n} note{}", crate::plural(n)), f(14.0), Pal::mix(tn.text, tn.muted, 0.2))).padding(pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.5), 6.0, Some((tn.line, 1.0))));
     let canvas = stack![sky(a, "classic", true, a.g.local), container(foot).align_bottom(Length::Fill).padding(pad(0.0, 0.0, z(18.0), z(18.0)))];
     column![
         container(tabs).padding(pad(z(8.0), z(12.0), 0.0, z(12.0))).height(Length::Fixed(z(56.0))).align_bottom(Length::Fixed(z(56.0))),
@@ -1234,7 +1234,7 @@ pub fn page(a: &App) -> E<'_, Msg> {
             "blackhole" => {
                 layers.push(container(controls(a)).center_x(Length::Fill).align_bottom(Length::Fill).padding(pad(0.0, 0.0, z(24.0), 0.0)).into());
                 let back = a.open_index().map(|i| a.vault.backlinks(i).len()).unwrap_or(0);
-                layers.push(container(container(t(format!("↩ {back} backlinks"), f(14.0), tn.text)).padding(pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(bx(Color::from_rgba8(0x1a, 0x1c, 0x22, 0.9), 6.0, Some((tn.line, 1.0))))).align_right(Length::Fill).align_bottom(Length::Fill).padding(pad(0.0, z(28.0), z(28.0), 0.0)).into());
+                layers.push(container(container(t(format!("↩ {back} backlinks"), f(14.0), tn.text)).padding(pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x1a, 0x1c, 0x22, 0.9), 6.0, Some((tn.line, 1.0))))).align_right(Length::Fill).align_bottom(Length::Fill).padding(pad(0.0, z(28.0), z(28.0), 0.0)).into());
             }
             _ => {}
         }
@@ -1271,12 +1271,12 @@ fn top_bar(a: &App) -> E<'_, Msg> {
     let names: Vec<(&str, &str)> = if a.g.customise { vec![("classic", "Classic"), ("galaxy", "Galaxy"), ("solar", "Solar")] } else { BAR.to_vec() };
     for (id, nm) in names {
         let on = a.g.mode == id;
-        bar = bar.push(click(container(if on { tb(nm, f(15.0), p.ink) } else { t(nm, f(15.0), Pal::mix(tn.text, tn.muted, 0.2)) }.wrapping(text::Wrapping::None)).padding(pad(z(7.0), z(15.0), z(7.0), z(15.0))).style(bx(if on { p.accent } else { Color::TRANSPARENT }, 5.0, None)), Some(Msg::GMode(id.to_string()))));
+        bar = bar.push(click(container(if on { tb(nm, f(15.0), p.ink) } else { t(nm, f(15.0), Pal::mix(tn.text, tn.muted, 0.2)) }.wrapping(text::Wrapping::None)).padding(pad(z(7.0), z(15.0), z(7.0), z(15.0))).style(crate::look::glass_box(&p, p.ink, if on { p.accent } else { Color::TRANSPARENT }, 5.0, None)), Some(Msg::GMode(id.to_string()))));
     }
     let more_on = !BAR.iter().any(|b| b.0 == a.g.mode) && !a.g.customise;
     let more = if more_on { format!("{} ▾", name_of(&a.g.mode)) } else { "More ▾".to_string() };
-    bar = bar.push(click(container(if more_on { tb(more, f(15.0), p.ink) } else { t(more, f(15.0), Pal::mix(tn.text, tn.muted, 0.2)) }).padding(pad(z(7.0), z(15.0), z(7.0), z(15.0))).style(bx(if more_on { p.accent } else { Color::TRANSPARENT }, 5.0, None)), Some(Msg::Rail(Page::Modes))));
-    let modes = container(bar).padding(z(4.0)).style(bx(Color::from_rgba8(0x1a, 0x1c, 0x22, 0.92), 8.0, Some((tn.line, 1.0))));
+    bar = bar.push(click(container(if more_on { tb(more, f(15.0), p.ink) } else { t(more, f(15.0), Pal::mix(tn.text, tn.muted, 0.2)) }).padding(pad(z(7.0), z(15.0), z(7.0), z(15.0))).style(crate::look::glass_box(&p, p.ink, if more_on { p.accent } else { Color::TRANSPARENT }, 5.0, None)), Some(Msg::Rail(Page::Modes))));
+    let modes = container(bar).padding(z(4.0)).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x1a, 0x1c, 0x22, 0.92), 8.0, Some((tn.line, 1.0))));
     let mut r = row![field, gap(z(16.0), 1.0), modes, Space::new().width(Length::Fill)].align_y(iced::Center);
     if a.g.mode == "classic" && !a.g.customise {
         let links = a.graph.edges.len();
@@ -1284,7 +1284,7 @@ fn top_bar(a: &App) -> E<'_, Msg> {
         r = r.push(t1(format!("{n} notes · {links} links"), f(15.0), tn.muted));
     }
     if a.g.mode == "blackhole" {
-        r = r.push(click(container(t1("⚲ Filters · projects, tags", f(15.0), tn.text)).padding(pad(z(9.0), z(16.0), z(9.0), z(16.0))).style(bx(Color::from_rgba8(0x1a, 0x1c, 0x22, 0.92), 6.0, Some((tn.line, 1.0)))), Some(Msg::GOpt("panel".into(), json!(!a.gb("panel", false))))));
+        r = r.push(click(container(t1("⚲ Filters · projects, tags", f(15.0), tn.text)).padding(pad(z(9.0), z(16.0), z(9.0), z(16.0))).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x1a, 0x1c, 0x22, 0.92), 6.0, Some((tn.line, 1.0)))), Some(Msg::GOpt("panel".into(), json!(!a.gb("panel", false))))));
     }
     container(r).padding(pad(z(22.0), z(28.0), 0.0, z(26.0))).width(Length::Fill).into()
 }
@@ -1298,10 +1298,10 @@ fn fly_list(a: &App) -> E<'_, Msg> {
         let n = &a.vault.notes[i];
         let name = if n.rel.ends_with("/README.md") { n.rel.trim_end_matches("/README.md").to_string() } else { n.rel.clone() };
         let right = if by_name && k == 0 { "fly there" } else if by_name { "" } else { "mentions it" };
-        let r = container(row![t1(if on { format!("✦ {name}") } else { name }, f(15.0), tn.text), Space::new().width(Length::Fill), t1(right, f(12.0), tn.muted)].align_y(iced::Center)).padding(pad(z(7.0), z(14.0), z(7.0), z(14.0))).width(Length::Fill).style(bx(if on { Pal::mix(tn.card, tn.text, 0.04) } else { Color::TRANSPARENT }, 6.0, if on { Some((p.accent, 2.0)) } else { None }));
+        let r = container(row![t1(if on { format!("✦ {name}") } else { name }, f(15.0), tn.text), Space::new().width(Length::Fill), t1(right, f(12.0), tn.muted)].align_y(iced::Center)).padding(pad(z(7.0), z(14.0), z(7.0), z(14.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, if on { Pal::mix(tn.card, tn.text, 0.04) } else { Color::TRANSPARENT }, 6.0, if on { Some((p.accent, 2.0)) } else { None }));
         c = c.push(click(r, Some(Msg::FlyGo(i))));
     }
-    container(c).padding(z(6.0)).width(Length::Fixed(z(410.0))).style(bx(Color::from_rgba8(0x1a, 0x1c, 0x22, 0.96), 8.0, Some((tn.line, 1.0)))).into()
+    container(c).padding(z(6.0)).width(Length::Fixed(z(410.0))).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x1a, 0x1c, 0x22, 0.96), 8.0, Some((tn.line, 1.0)))).into()
 }
 
 /// The hover card: the note, a line about it in this mode, Open note and the mode's second button.
@@ -1338,7 +1338,7 @@ fn hover_card(a: &App, i: usize) -> E<'_, Msg> {
     if let Some((l, m)) = second {
         btns = btns.push(look::btn(&p, l, look::B::Normal, false, false, Some(m)));
     }
-    container(column![tb(title, f(16.0), tn.text), t(line, f(14.0), tn.muted), btns].spacing(z(8.0))).padding(pad(z(14.0), z(18.0), z(14.0), z(18.0))).width(Length::Fixed(z(420.0))).style(bx(Color::from_rgba8(0x1b, 0x1d, 0x23, 0.97), 8.0, Some((tn.line, 1.0)))).into()
+    container(column![tb(title, f(16.0), tn.text), t(line, f(14.0), tn.muted), btns].spacing(z(8.0))).padding(pad(z(14.0), z(18.0), z(14.0), z(18.0))).width(Length::Fixed(z(420.0))).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x1b, 0x1d, 0x23, 0.97), 8.0, Some((tn.line, 1.0)))).into()
 }
 
 fn next_station(a: &App, i: usize) -> Option<usize> {
@@ -1360,7 +1360,7 @@ fn filters(a: &App) -> Option<E<'_, Msg>> {
     if a.g.mode == "railway" {
         c = c.push(look::caps(&p, "Lines"));
         for (name, col, _, st) in lines(a) {
-            c = c.push(row![container(Space::new()).width(Length::Fixed(z(26.0))).height(Length::Fixed(z(8.0))).style(bx(col, 3.0, None)), gap(z(12.0), 1.0), t1(name, f(15.0), tn.text), Space::new().width(Length::Fill), t1(st.len().to_string(), f(13.0), tn.muted)].align_y(iced::Center));
+            c = c.push(row![container(Space::new()).width(Length::Fixed(z(26.0))).height(Length::Fixed(z(8.0))).style(crate::look::glass_box(&p, p.text, col, 3.0, None)), gap(z(12.0), 1.0), t1(name, f(15.0), tn.text), Space::new().width(Length::Fill), t1(st.len().to_string(), f(13.0), tn.muted)].align_y(iced::Center));
         }
         c = c.push(gap(1.0, z(6.0))).push(look::caps(&p, "Filter"));
         c = c.push(row![look::chip(&p, "All projects ▾", look::Chip::Tag), gap(z(8.0), 1.0), tag_add(a)].align_y(iced::Center));
@@ -1378,7 +1378,7 @@ fn filters(a: &App) -> Option<E<'_, Msg>> {
         c = c.push(gap(1.0, z(4.0))).push(look::caps(&p, "Tags"));
         let mut tr = Row::new().spacing(z(8.0)).align_y(iced::Center);
         for tg in &a.g.tags {
-            tr = tr.push(container(row![t1(format!("#{tg}"), f(13.0), accent2(&p)), gap(z(6.0), 1.0), click(t("✕", f(11.0), accent2(&p)), Some(Msg::GTagDrop(tg.clone())))].align_y(iced::Center)).padding(pad(z(3.0), z(10.0), z(3.0), z(10.0))).style(bx(Pal::a(p.accent, 0.16), 4.0, None)));
+            tr = tr.push(container(row![t1(format!("#{tg}"), f(13.0), accent2(&p)), gap(z(6.0), 1.0), click(t("✕", f(11.0), accent2(&p)), Some(Msg::GTagDrop(tg.clone())))].align_y(iced::Center)).padding(pad(z(3.0), z(10.0), z(3.0), z(10.0))).style(crate::look::glass_box(&p, p.text, Pal::a(p.accent, 0.16), 4.0, None)));
         }
         tr = tr.push(tag_add(a));
         c = c.push(tr);
@@ -1413,7 +1413,7 @@ fn filters(a: &App) -> Option<E<'_, Msg>> {
             _ => {}
         }
     }
-    Some(container(c).padding(pad(z(16.0), z(20.0), z(16.0), z(20.0))).width(Length::Fixed(z(400.0))).style(bx(Color::from_rgba8(0x17, 0x19, 0x1e, 0.94), 10.0, Some((tn.line, 1.0)))).into())
+    Some(container(c).padding(pad(z(16.0), z(20.0), z(16.0), z(20.0))).width(Length::Fixed(z(400.0))).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x17, 0x19, 0x1e, 0.94), 10.0, Some((tn.line, 1.0)))).into())
 }
 
 fn tag_add(a: &App) -> E<'_, Msg> {
@@ -1458,7 +1458,7 @@ fn legend(a: &App) -> E<'_, Msg> {
             r = r.push(t1(MODES.iter().find(|x| x.0 == m).map(|x| x.2).unwrap_or(""), f(14.0), tn.text));
         }
     }
-    container(r).padding(pad(z(8.0), z(16.0), z(8.0), z(16.0))).style(bx(Color::from_rgba8(0x17, 0x19, 0x1e, 0.92), 6.0, Some((tn.line, 1.0)))).into()
+    container(r).padding(pad(z(8.0), z(16.0), z(8.0), z(16.0))).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x17, 0x19, 0x1e, 0.92), 6.0, Some((tn.line, 1.0)))).into()
 }
 
 /// Galaxy's and Solar system's camera control: the turn dial, the zoom, Reset view.
@@ -1485,7 +1485,7 @@ fn orbit(a: &App) -> E<'_, Msg> {
         r = r.push(gap(z(16.0), 1.0)).push(zoom);
     }
     r = r.push(gap(z(16.0), 1.0)).push(look::btn(&p, "Reset view", look::B::Normal, false, false, Some(Msg::GReset)));
-    container(r).padding(pad(z(12.0), z(16.0), z(12.0), z(16.0))).style(bx(Color::from_rgba8(0x17, 0x19, 0x1e, 0.94), 10.0, Some((tn.line, 1.0)))).into()
+    container(r).padding(pad(z(12.0), z(16.0), z(12.0), z(16.0))).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x17, 0x19, 0x1e, 0.94), 10.0, Some((tn.line, 1.0)))).into()
 }
 
 /// Black hole's floating pill: zoom out, zoom in, reset, pause, fullscreen.
@@ -1494,7 +1494,7 @@ fn controls(a: &App) -> E<'_, Msg> {
     let tn = tone(&p);
     let b = |s: &'static str, m: Msg| -> E<'static, Msg> { click(container(t(s, f(16.0), tn.text)).center_x(Length::Fixed(z(50.0))).center_y(Length::Fixed(z(40.0))), Some(m)) };
     let r = row![b("−", Msg::GZoom(1.0 / 1.2)), b("+", Msg::GZoom(1.2)), b("⟲", Msg::GReset), b(if a.g.paused { "▶" } else { "⏸" }, Msg::GPause), b("⛶", Msg::GFull)].align_y(iced::Center);
-    container(r).padding(pad(z(4.0), z(12.0), z(4.0), z(12.0))).style(bx(Color::from_rgba8(0x1a, 0x1c, 0x22, 0.95), z(24.0), Some((tn.line, 1.0)))).into()
+    container(r).padding(pad(z(4.0), z(12.0), z(4.0), z(12.0))).style(crate::look::glass_box(&p, tn.text, Color::from_rgba8(0x1a, 0x1c, 0x22, 0.95), z(24.0), Some((tn.line, 1.0)))).into()
 }
 
 pub fn hints(a: &App) -> (Vec<E<'_, Msg>>, Vec<E<'_, Msg>>) {
@@ -1536,7 +1536,7 @@ pub fn modes(a: &App) -> E<'_, Msg> {
                 title = title.push(look::chip(&p, "In use", look::Chip::Plain));
             }
             let card = column![container(tile(a, id)).height(Length::Fixed(z(190.0))).width(Length::Fill).clip(true), container(column![title, t(desc, f(14.0), tn.muted)].spacing(z(6.0))).padding(pad(z(12.0), z(16.0), z(14.0), z(16.0)))];
-            let boxed = container(card).width(Length::Fill).style(bx(tn.card, 10.0, None)).clip(true);
+            let boxed = container(card).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 10.0, None)).clip(true);
             let el = mouse_area(look::ring(&p, focused, 10.0, boxed)).on_enter(Msg::GPickFocus(idx)).on_press(Msg::GMode(id.to_string())).interaction(mouse::Interaction::Pointer);
             r = r.push(container(el).width(Length::FillPortion(1)));
         }
@@ -1544,7 +1544,7 @@ pub fn modes(a: &App) -> E<'_, Msg> {
     }
     let rm = if a.reduce_motion { "On · from Hearth" } else { "Off · from Hearth" };
     let info = |icon: &'static str, title: &'static str, line: &'static str, end: E<'static, Msg>| -> E<'static, Msg> {
-        container(row![look::sym(&p, icon), gap(z(16.0), 1.0), column![t(title, f(19.0), tn.text), t(line, f(14.0), tn.muted)].spacing(z(4.0)).width(Length::Fill), end].align_y(iced::Center)).padding(pad(z(16.0), z(22.0), z(16.0), z(22.0))).width(Length::Fill).style(bx(tn.card, 10.0, None)).into()
+        container(row![look::sym(&p, icon), gap(z(16.0), 1.0), column![t(title, f(19.0), tn.text), t(line, f(14.0), tn.muted)].spacing(z(4.0)).width(Length::Fill), end].align_y(iced::Center)).padding(pad(z(16.0), z(22.0), z(16.0), z(22.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 10.0, None)).into()
     };
     let bottom = row![
         info("◎", "Reduce motion", "Follows Hearth's setting: every mode is drawn still", look::chip(&p, rm, look::Chip::Plain)),
@@ -1653,11 +1653,11 @@ fn customise(a: &App) -> E<'_, Msg> {
         let (mode, _) = look_def(nm);
         let on = current == nm || (current.is_empty() && nm == "Ember" && a.g.mode == "ember");
         let prev = container(tile(a, mode)).width(Length::Fill).height(Length::Fixed(z(54.0))).clip(true);
-        let tile = container(column![prev, container(t(nm, f(12.0), tn.text)).center_x(Length::Fill)].spacing(z(4.0))).padding(z(4.0)).width(Length::FillPortion(1)).style(bx(tn.card2, 6.0, Some((if on { p.accent } else { tn.line }, if on { 2.0 } else { 1.0 }))));
+        let tile = container(column![prev, container(t(nm, f(12.0), tn.text)).center_x(Length::Fill)].spacing(z(4.0))).padding(z(4.0)).width(Length::FillPortion(1)).style(crate::look::glass_box(&p, p.text, tn.card2, 6.0, Some((if on { p.accent } else { tn.line }, if on { 2.0 } else { 1.0 }))));
         looks = looks.push(click(tile, Some(Msg::LookApply(nm.to_string()))));
     }
     for (nm, _) in a.prefs.looks.iter().take(2) {
-        looks = looks.push(click(container(t(nm.clone(), f(12.0), tn.text)).padding(z(8.0)).style(bx(tn.card2, 6.0, Some((tn.line, 1.0)))), Some(Msg::LookApply(nm.clone()))));
+        looks = looks.push(click(container(t(nm.clone(), f(12.0), tn.text)).padding(z(8.0)).style(crate::look::glass_box(&p, p.text, tn.card2, 6.0, Some((tn.line, 1.0)))), Some(Msg::LookApply(nm.clone()))));
     }
     let look_btns = row![look::btn(&p, "+ Save this look", look::B::Normal, false, false, Some(Msg::LookSave)), look::btn(&p, "Share as a file…", look::B::Normal, false, false, Some(Msg::LookShare)), look::btn(&p, "Open…", look::B::Normal, false, false, Some(Msg::LookOpen))].spacing(z(8.0));
     let open = a.g.sel.or_else(|| a.open_index());
@@ -1695,7 +1695,7 @@ fn customise(a: &App) -> E<'_, Msg> {
     .spacing(z(10.0))
     .width(Length::FillPortion(1));
     let body = column![head, row![left, gap(z(24.0), 1.0), right]].spacing(z(14.0));
-    container(scrollable(container(body).padding(pad(z(20.0), z(26.0), z(20.0), z(26.0))))).width(Length::Fixed(z(860.0))).height(Length::Fill).style(bx(tn.side, 0.0, None)).into()
+    container(scrollable(container(body).padding(pad(z(20.0), z(26.0), z(20.0), z(26.0))))).width(Length::Fixed(z(860.0))).height(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.side, 0.0, None)).into()
 }
 
 /// The open note's neighbourhood as a small mind map: parents left, children right, siblings below.
@@ -1743,7 +1743,7 @@ fn neighbourhood(a: &App, i: usize) -> E<'_, Msg> {
             vec![fr.into_geometry()]
         }
     }
-    container(canvas::Canvas::new(Map { a, i }).width(Length::Fill).height(Length::Fixed(z(200.0)))).style(bx(tn.card, 8.0, Some((tn.line, 1.0)))).into()
+    container(canvas::Canvas::new(Map { a, i }).width(Length::Fill).height(Length::Fixed(z(200.0)))).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0)))).into()
 }
 
 pub fn look_apply(a: &mut App, name: &str) -> Task<Msg> {

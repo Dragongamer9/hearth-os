@@ -73,7 +73,7 @@ class SettingsScroll(unittest.TestCase):
         self.assertIn('property real scrollAt: 0', n)
 
     def test_desk_05_scrolled_pictures(self):
-        lst = (ROOT / '.github/mantel-shots-feature-mantel-overhaul.txt').read_text()
+        lst = (ROOT / '.github/mantel-shots-hearth-mantel-overhaul.txt').read_text()
         self.assertIn('ov-05-look=settings scroll -1', lst)
         self.assertIn('hd-ov-05-look=settings scroll -1', lst)
         # the list is split on ";": a comment with one makes a bogus picture (run 26's "hand-2 on one screen")
@@ -83,3 +83,38 @@ class SettingsScroll(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RoomTextSize(unittest.TestCase):
+    """desk-05's "Font and text: Inter · 150 %": a room's own text size, kept in the room (activities.json), read by
+    hearth-ui when an app opens in that room; Accessibility › Text size everywhere else. Same in both Settings apps."""
+
+    def node(self, src):
+        import json
+        import shutil
+        import subprocess
+        if not shutil.which('node'):
+            self.skipTest('node not installed')
+        js = (SHELL / 'activities.js').read_text().replace('.pragma library', '')
+        out = subprocess.run(['node', '-e', js + '\nconsole.log(JSON.stringify(' + src + '));'], capture_output=True, text=True, check=True)
+        return json.loads(out.stdout)
+
+    def test_kept_in_the_room_and_taken_back_out(self):
+        now = '{ fontFamily: "Inter", look: "glass" }'
+        self.assertEqual(self.node('setRoomText({}, 1.5, ' + now + ')'), {'text': {'fontFamily': 'Inter', 'textScale': 1.5}})
+        self.assertEqual(self.node('setRoomText({ text: { fontFamily: "Inter", textScale: 1.5 }, bar: { barEdge: "left" } }, 0, ' + now + ')'),
+                         {'text': {'fontFamily': 'Inter'}, 'bar': {'barEdge': 'left'}})
+        self.assertEqual(self.node('setRoomText({}, 0, ' + now + ')'), {}, 'nothing written for a room without its own')
+
+    def test_both_apps_and_hearth_ui(self):
+        js = (SHELL / 'activities.js').read_text()
+        self.assertIn('{ id: "text", name: "Font and text", keys: ["fontFamily", "textScale"] }', js)
+        rs = COUCH.read_text()
+        self.assertIn('("text", "Font and text", &["fontFamily", "textScale"])', rs)
+        self.assertIn('pub fn set_room_text(', rs)
+        qml = (SHELL / 'SetRooms.qml').read_text()
+        self.assertIn('title: "Text size"', qml)
+        self.assertIn('onChosen: v => page.setRoomText(v)', qml)
+        self.assertIn('"Text size", format!("Apps you open in {} use it', rs)
+        ui = (ROOT / 'hosts/hearth-ui/src/ui.rs').read_text()
+        self.assertIn('read("nimbus/activities.json").as_ref().and_then(room_text_size)', ui)

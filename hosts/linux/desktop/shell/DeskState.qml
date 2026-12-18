@@ -31,7 +31,17 @@ Singleton {
     property bool onBattery: false
     // Mantel on Firebox (Hearth's compositor, hosts/firebox; the session says so with HEARTH_WM=firebox, only when it
     // really started Firebox): the glass shows the real windows behind it, blurred by Firebox (GlassPane.qml).
-    readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox"
+    // Checked from the compositor's own process too (red flag 18): Hearth OS 1.18.0's labwc autostart says
+    // HEARTH_WM=labwc for whatever compositor started it, Firebox included (the owner's laptop, Dec 12: no buttons and
+    // no see-through on Firebox), so /proc/<its pid>/comm says "firebox".
+    readonly property string desktopPid: Quickshell.env("HEARTH_DESKTOP_PID") || Quickshell.env("LABWC_PID") || ""
+    property bool fireboxProc: false
+    FileView {
+        path: /^[0-9]+$/.test(root.desktopPid) ? "/proc/" + root.desktopPid + "/comm" : ""
+        blockLoading: true
+        onLoaded: root.fireboxProc = text().trim() === "firebox"
+    }
+    readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox" || fireboxProc
     property var mainBar: null             // the main screen's taskbar (Super+1-9): the dock (Dock.qml), or the classic Bar.qml
     // ---- Mantel 2026: where the main bar and the dock are, so panels open next to them (Islands.qml, Dock.qml).
     // The main bar can be on any edge (Settings › Appearance › Bar layout); the classic bar (Bar.qml, the safe

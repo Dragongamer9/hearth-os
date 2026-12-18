@@ -854,7 +854,7 @@ fn recording_page(a: &App) -> Element<'_, Msg> {
         ]
         .spacing(12.0);
         let bg = if now { Pal::mix(p.panel, p.accent, 0.13) } else { Color::TRANSPARENT };
-        let cell = container(ln).padding(Padding { top: 10.0, right: 0.0, bottom: 10.0, left: 0.0 }).width(Length::Fill).style(ui::boxed(bg, if now { p.r(8.0) } else { 0.0 }, None));
+        let cell = container(ln).padding(Padding { top: 10.0, right: 0.0, bottom: 10.0, left: 0.0 }).width(Length::Fill).style(hearth_oss::w::glass_box(&p, p.text, bg, if now { p.r(8.0) } else { 0.0 }, None));
         lines = lines.push(mouse_area(cell).on_press(Msg::Seek(s.t0)).interaction(mouse::Interaction::Pointer)).push(ui::hline(Pal::mix(p.line, p.bg, 0.4)));
     }
     let mut note = Column::new();
@@ -966,7 +966,7 @@ fn how_panel(a: &App) -> Element<'_, Msg> {
     )
     .padding(Padding { top: 12.0, right: 14.0, bottom: 12.0, left: 14.0 })
     .width(Length::Fill)
-    .style(ui::boxed(Pal::mix(p.panel, p.accent, 0.07), p.r(12.0), Some((Pal::mix(p.line, p.accent, 0.35), 1.0))));
+    .style(hearth_oss::w::glass_box(&p, p.text, Pal::mix(p.panel, p.accent, 0.07), p.r(12.0), Some((Pal::mix(p.line, p.accent, 0.35), 1.0))));
     let where_ = t(format!("Nothing is sent anywhere. Models: {} in ~/.local/share/hearth/listen", hearth_oss::size_words(a.models_size)), 12.0, p.muted);
 
     let body = hearth_ui::arrange::parts(
@@ -981,7 +981,7 @@ fn how_panel(a: &App) -> Element<'_, Msg> {
         .width(Length::Fixed(380.0))
         .height(Length::Fill)
         .padding(Padding { top: 18.0, right: 20.0, bottom: 18.0, left: 20.0 })
-        .style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None))
+        .style(hearth_oss::w::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None))
         .into()
 }
 
@@ -1026,7 +1026,7 @@ fn view(a: &App) -> Element<'_, Msg> {
     let bar = hearth_ui::describe::title_bar(&p, &a.describe, G::Sound, "Hearth Listen", Some(middle), TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close }, Pal::mix(p.bg, Color::BLACK, 0.3), Msg::Describe(hearth_ui::describe::DMsg::Open));
     // the board's LI letter mark over the title bar's own mark (only while its title bar is as it was made)
     let bar: Element<'_, Msg> = if a.describe.zone("titlebar").is_none() { iced::widget::stack![bar, container(w::mark("LI", "bl", 22.0)).padding(Padding { top: 9.0, right: 0.0, bottom: 0.0, left: 11.0 })].into() } else { bar };
-    let all = container(column![bar, ui::hline(p.line), base]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
+    let all = container(column![bar, ui::hline(p.line), base]).width(Length::Fill).height(Length::Fill).style(window_style(p));
     ui::edges(all.into(), Msg::Resize)
 }
 
@@ -1137,4 +1137,20 @@ fn main() -> iced::Result {
     }
     let w = app::window("hearth-listen", (1840.0, 840.0), (1100.0, 600.0));
     iced::application(App::new, update, shown).title(|_: &App| "Hearth Listen".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+}
+
+fn window_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    hearth_oss::w::glass_box(&p, p.text, p.bg, p.window_corner, Some((p.line, 1.0)))
+}
+
+#[test]
+fn listen_window_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = window_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.bg)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

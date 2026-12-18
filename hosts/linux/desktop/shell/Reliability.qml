@@ -26,19 +26,44 @@ Scope {
     LazyLoader {
         active: rl.shown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
+            id: win
             title: "Reliability history"
             implicitWidth: 1200
             implicitHeight: 720
-            color: "#171d25"
+            readonly property color glassTint: "#171d25"
+            color: Theme.seeThrough ? Qt.rgba(glassTint.r, glassTint.g, glassTint.b, Theme.seeAlpha) : "#171d25"
+            Loader {
+                active: DeskState.firebox
+                source: "FireboxBlur.qml"
+                onLoaded: {
+                    item.window = win
+                    item.glass = view
+                    item.radius = 0
+                    item.on = Qt.binding(() => Theme.seeThrough)
+                }
+            }
             visible: true
             onVisibleChanged: if (!visible) rl.shown = false
             Loader {
                 id: view
+                // The view has its own full-page backing rectangle. Keep its cards and text opaque.
+                readonly property Item pageBackground: item
+                    ? item.children.find(child => child.color !== undefined && child.anchors.fill === item) || null
+                    : null
                 anchors.fill: parent
                 focus: true
                 source: "ReliabilityView.qml"
                 onStatusChanged: if (status === Loader.Error) console.warn("Reliability history: its page (ReliabilityView.qml) couldn't load")
                 onLoaded: { item.helper = rl.helper; item.closeWindow = () => rl.close(); item.start(); }
+            }
+            Binding {
+                target: view.pageBackground
+                property: "visible"
+                value: false
+                when: view.pageBackground !== null && Theme.seeThrough
             }
             Text {
                 anchors.centerIn: parent

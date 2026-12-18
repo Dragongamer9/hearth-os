@@ -5,7 +5,7 @@
 //! once, when pressed. On Plasma, hearth-plasma-looks puts them on as the look's Global Theme, and what is Plasma's own
 //! (the wallpaper on the desktop, the accent from the wallpaper, the splash) goes through KDE's tools too.
 
-use super::kit::{self, dropdown, iact, ilink, irow, irow_if, irow_off, small, Ic};
+use super::kit::{self, dropdown, iact, ilink, irow, irow_off, small, Ic};
 use super::{kde, save, For, Msg, State};
 use crate::shared::Shared;
 use crate::widgets::*;
@@ -484,7 +484,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.desk_err.clear();
             return Task::perform(kit::run_in(kit::job("hearth-your-desktop", &["status"]), String::new()), Msg::DeskSt);
         }
-        // "Use Firebox": session.conf's HEARTH_FIREBOX through hearth-your-desktop (off by default)
+        // "Use Firebox": session.conf's HEARTH_FIREBOX through hearth-your-desktop (on unless you turned it off)
         Msg::Firebox(on) => {
             return Task::perform(kit::run_in(kit::job("hearth-your-desktop", &["firebox", if on { "on" } else { "off" }]), String::new()), Msg::DeskSt);
         }
@@ -794,7 +794,7 @@ pub fn my_looks_page(a: &App) -> E<'_> {
         ].spacing(6.0))
         .padding(12.0)
         .width(Length::Fixed(sz(280.0)))
-        .style(ui::boxed(p.panel, p.r(10.0), None));
+        .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None));
         r = r.push(tile);
         if i % 3 == 2 {
             g = g.push(r);
@@ -827,11 +827,7 @@ pub fn glass_blur_text(b: f32) -> String {
 /// Glass, the material, is on: your own choice (glassMaterial "on" / "off"), else the look's own (the Glass look) or the
 /// Liquid Glass layout's (barLayout "liquid"). The same rule as Mantel's Theme.glassOn.
 pub fn glass_on(material: &str, look: &str, bar_layout: &str) -> bool {
-    match material {
-        "on" => true,
-        "off" => false,
-        _ => look == "glass" || bar_layout == "liquid",
-    }
+    hearth_ui::theme::glass_on(material, look, bar_layout)
 }
 
 pub fn glass(a: &App) -> E<'_> {
@@ -858,7 +854,7 @@ pub fn glass(a: &App) -> E<'_> {
             .padding(14.0)
             .width(Length::Fixed(260.0))
             .height(Length::Fixed(170.0))
-            .style(ui::boxed(p.panel, 10.0, Some((p.line, 1.0))))
+            .style(crate::widgets::surface(p.to_owned(), p.panel, 10.0, Some((p.line, 1.0))))
             .into()
     };
     // the glass: what's behind shows softer the more blur, and takes more of the look's colour the less clear
@@ -880,33 +876,38 @@ pub fn glass(a: &App) -> E<'_> {
     ]
     .height(Length::Fixed(230.0));
     c = c.push(container(scene).width(Length::Fill).style(ui::boxed(p.bg, p.r(10.0), None)));
-    c = c.push(irow(&p, Ic::G(G::Palette), "Blur", "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it", kit::slide(&p, blur / 100.0, 0.0..=1.0, 0.05, glass_blur_text(blur), Msg::GlassBlur)));
-    c = c.push(irow(&p, Ic::G(G::Palette), "How clear the glass is", "Less clear puts a little more of the look's colour in the glass, so words on it stand out more", kit::slide(&p, clear / 100.0, 0.0..=1.0, 0.05, format!("{}%", clear as i64), Msg::GlassClear)));
+    c = c.push(irow(&p, Ic::G(G::Palette), "Blur", "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it. On Firebox it's the real windows behind, changed at once", kit::slide(&p, blur / 100.0, 0.0..=1.0, 0.05, glass_blur_text(blur), Msg::GlassBlur)));
+    c = c.push(irow(&p, Ic::G(G::Palette), "See through", "How clear or frosted the glass is: clearer shows more of what's behind it, frosted puts more of the look's colour in it so words stand out", kit::slide(&p, clear / 100.0, 0.0..=1.0, 0.05, format!("{}%", clear as i64), Msg::GlassClear)));
     let tint = sh.d_bool("glassTint", false);
     c = c.push(irow(&p, Ic::G(G::Palette), "Tint the glass with your accent", "", switch(&p, tint, Some(Msg::Set(json!({"glassTint": !tint}))))));
     let batt = sh.d_bool("glassBattery", false);
     c = c.push(irow(&p, Ic::G(G::Palette), "Solid glass on battery", "Uses a little less power while the PC runs on its battery", switch(&p, batt, Some(Msg::Set(json!({"glassBattery": !batt}))))));
-    // Firebox (Hearth's compositor, based on labwc): the real windows behind the glass, blurred. Off unless you turn it
-    // on; from the next start of Desktop Mode; stock labwc whenever it can't start (and Mantel says why).
-    let fb_title = "Use Firebox (Liquid Glass behind windows)";
+    // Firebox (Hearth's compositor, based on labwc; the one Mantel runs on since Dec 12, 2026): the real windows behind
+    // the glass, blurred. On unless you turned it off; stock labwc is the safe fallback whenever it can't run (and
+    // Mantel says why). Everything else about it, live: Settings › Hearth › Firebox (cats/firebox.rs).
+    let fb_title = "Use Firebox";
     match &st.desk {
         Some(d) => {
             let on = d["firebox"] == true;
             let here = d["fireboxHere"] == true;
             let paused = d["fireboxPaused"] == true;
             let running = d["wmNow"] == "firebox";
-            let sub = if !here {
-                "Firebox isn't on this PC yet: it comes with the Session update in the Hearth Store (Hearth parts). Get that, then turn this on."
-            } else if paused {
-                "It couldn't start twice in a row, so Mantel is on labwc. Turn it off and on to try again."
-            } else if on && running {
-                "On: you can see the windows behind the glass, blurred."
-            } else if on {
-                "On from the next time Desktop Mode starts. If it can't start, Mantel opens on labwc as usual and says why."
+            let on_labwc = d["wmNow"] == "labwc";
+            let sub = if !on {
+                "Off: Mantel runs on stock labwc, and the glass blurs only your wallpaper. Turn it on to see the windows behind the glass, blurred."
+            } else if !here {
+                "On, but Firebox isn't on this PC yet, so Mantel is on stock labwc, the safe fallback. It comes with the Session update in the Hearth Store."
+            } else if running {
+                "On: Mantel runs on Firebox, Hearth's own compositor, so you see the windows behind the glass, blurred."
+            } else if paused || on_labwc {
+                "On, but Mantel is on stock labwc, the safe fallback, right now. Settings › Hearth › Firebox says why and can try it again."
             } else {
-                "Hearth's own compositor shows the windows behind the glass, blurred. Takes effect the next time Desktop Mode starts."
+                "On: Hearth's own compositor shows the windows behind the glass, blurred. If it can't start, Mantel opens on stock labwc, the safe fallback, and says why."
             };
-            c = c.push(irow_if(&p, here || on, Ic::Desktops, fb_title, sub, switch(&p, on, if here || on { Some(Msg::Firebox(!on)) } else { None })));
+            c = c.push(irow(&p, Ic::Desktops, fb_title, sub, switch(&p, on, Some(Msg::Firebox(!on)))));
+            if on && !running {
+                c = c.push(ilink(&p, Ic::Desktops, "Firebox", "What Mantel is on right now, why, and Try Firebox again", "", Msg::Go("firebox")));
+            }
         }
         None if !st.desk_err.is_empty() => {
             c = c.push(iact(&p, Ic::G(G::Sync), "Couldn't check Firebox", format!("{} · Try again", st.desk_err), false, Some(Msg::DeskAgain)));
@@ -914,7 +915,16 @@ pub fn glass(a: &App) -> E<'_> {
         None => c = c.push(irow_off(&p, Ic::Desktops, fb_title, "Checking…", Space::new().into())),
     }
     let firebox = st.desk.as_ref().map(|d| d["wmNow"] == "firebox").unwrap_or(false);
-    c = c.push(small(&p, if !gon { "Glass is off: these apply when you turn it on (above)." } else if firebox { "On Firebox the glass blurs the windows behind it too." } else { "The glass blurs your wallpaper behind it. With Firebox (Hearth's compositor) it blurs the windows behind it too." }));
+    let solid = sh.d_str("panelGlass") == "solid" || sh.d_bool("reduceSeeThrough", false) || (sh.d_bool("glassBattery", false) && hearth_ui::theme::on_battery());
+    c = c.push(small(&p, if !gon {
+        "Glass is off: these apply when you turn it on (above)."
+    } else if solid {
+        "The glass is solid right now (Solid glass on battery, Reduce see-through or Panel transparency), so nothing is see-through."
+    } else if firebox {
+        "On Firebox: Mantel and Hearth's apps show the real windows behind them, blurred as much as Blur says. Changes show at once."
+    } else {
+        "Mantel isn't on Firebox right now (it's on stock labwc, the safe fallback), so the glass shows only your wallpaper, blurred. On Firebox it shows the windows behind it."
+    }));
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.msg_bad));
     }
@@ -950,7 +960,7 @@ pub fn look_more(a: &App) -> E<'_> {
         container(row![Space::new().width(Length::FillPortion(3)), win(true, "Text editor"), Space::new().width(Length::FillPortion(2))]).padding(Padding { top: 34.0, right: 0.0, bottom: 0.0, left: 0.0 }),
     ]
     .height(Length::Fixed(190.0));
-    c = c.push(container(wins).padding(Padding { top: 20.0, right: 10.0, bottom: 20.0, left: 10.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None)));
+    c = c.push(container(wins).padding(Padding { top: 20.0, right: 10.0, bottom: 20.0, left: 10.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)));
     let shown = if tint == 0.0 { "Off".to_string() } else { format!("{}%", tint as i64) };
     c = c.push(irow(&p, Ic::G(G::Palette), "Accent colour in the frames", if plasma { "0% keeps the look's own frames. More tints Hearth's window frames with your accent (KDE's frames take the look's colour scheme)" } else { "0% keeps the look's own frames. More tints the title bars and edges with your accent" }, kit::slide(&p, tint / 100.0, 0.0..=1.0, 0.05, shown, Msg::Tint)));
     c = c.push(head(&p, "Apps"));
@@ -974,7 +984,7 @@ pub fn look_more(a: &App) -> E<'_> {
         let card_ = container(column![pic, ts(title, sz(14.0), p.text), t1(sub, sz(12.0), p.muted)].spacing(6.0))
             .padding(10.0)
             .width(Length::FillPortion(1))
-            .style(ui::boxed(p.panel, p.r(12.0), Some((if lit { p.accent } else { Pal::a(p.text, 0.07) }, if lit { 2.0 } else { 1.0 }))));
+            .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), Some((if lit { p.accent } else { Pal::a(p.text, 0.07) }, if lit { 2.0 } else { 1.0 }))));
         grid = grid.push(mouse_area(card_).on_press(Msg::Splash(v.into())).interaction(mouse::Interaction::Pointer));
     }
     c = c.push(grid);

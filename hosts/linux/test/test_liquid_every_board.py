@@ -75,7 +75,7 @@ class GlassOnEveryBoard(unittest.TestCase):
             self.assertNotRegex(read(f), r'look [!=]== "glass"', f)
 
     def test_pictured_in_both_layouts_and_with_glass_off(self):
-        lst = (SHELL.parents[3] / '.github/mantel-shots-feature-mantel-overhaul.txt').read_text()
+        lst = (SHELL.parents[3] / '.github/mantel-shots-hearth-mantel-overhaul.txt').read_text()
         for line in ('gc-set=set {"barLayout": ""}', 'go-set=set {"glassMaterial": "off"}', 'gl-back=set {"barLayout": "liquid", "glassMaterial": "on"}'):
             self.assertIn(line, lst)
 

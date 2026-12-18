@@ -151,7 +151,7 @@ fn pill<'a>(p: &Pal, rec: bool, words: String, act: &'static str, blink: bool, o
         .style(move |_: &Theme, st: button::Status| {
             let hov = matches!(st, button::Status::Hovered | button::Status::Pressed);
             button::Style {
-                background: Some(Background::Color(if hov { hot } else { p.panel3 })),
+                background: Some(Background::Color(if hov { p.glass_surface(hot, Color::WHITE) } else { p.glass_surface(p.panel3, p.text) })),
                 text_color: if hov { Color::WHITE } else { p.text },
                 border: Border { color: Color::TRANSPARENT, width: 0.0, radius: 12.0.into() },
                 shadow: Shadow::default(),
@@ -162,7 +162,7 @@ fn pill<'a>(p: &Pal, rec: bool, words: String, act: &'static str, blink: bool, o
     container(row![lead, words, act_b].spacing(8.0).align_y(iced::Center))
         .padding(Padding { top: 0.0, right: 6.0, bottom: 0.0, left: 12.0 })
         .center_y(Length::Fixed(34.0))
-        .style(boxed(Pal::a(p.panel, 0.92), 17.0, Some((hot, 1.5))))
+        .style(crate::pages::glass_box(&p, p.text, Pal::a(p.panel, 0.92), 17.0, Some((hot, 1.5))))
         .into()
 }
 

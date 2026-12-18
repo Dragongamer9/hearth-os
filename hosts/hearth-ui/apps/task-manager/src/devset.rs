@@ -655,7 +655,7 @@ pub fn cores_strip<'a>(a: &'a App, s: &Sample) -> E<'a> {
             .padding(1.0)
             .width(Length::Fill)
             .height(Length::Fixed(h))
-            .style(ui::boxed(Color::TRANSPARENT, 0.0, Some((p.line, 1.0))));
+            .style(w::pane(p, Color::TRANSPARENT, 0.0, Some((p.line, 1.0))));
         let label = container(t1(label, 11.0, p.muted)).padding(Padding { top: 4.0, right: 0.0, bottom: 0.0, left: 6.0 });
         strip = strip.push(stack![bar, label].width(Length::FillPortion(1)));
     }

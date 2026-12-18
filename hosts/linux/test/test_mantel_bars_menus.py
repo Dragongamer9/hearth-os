@@ -723,7 +723,7 @@ class GlassBlurSetting(unittest.TestCase):
         g = read('SetGlass.qml')
         self.assertIn('title: "Blur"', g)
         self.assertIn('page.blur === 0 ? "Clear" : page.blur === 100 ? "Frosted"', g)
-        self.assertIn('title: "How clear the glass is"', g)
+        self.assertIn('title: "See through"', g)   # the owner, Dec 12: "See through" (how clear vs frosted)
         # the preview is the glass itself, over the page's own picture, with the slider's value while it moves
         self.assertIn('GlassPane {', g)
         self.assertIn('source: behind', g)
@@ -760,15 +760,21 @@ class GlassBlurSetting(unittest.TestCase):
         fl = read('FireboxLink.qml')
         self.assertIn('hearth/firebox.conf', fl)
         self.assertIn('mv -f "$f.tmp" "$f"', fl)                      # atomic
-        self.assertIn('firebox --reconfigure', fl)
+        # reloaded through Firebox's own process (the Session part's firebox isn't on PATH, so `firebox --reconfigure`
+        # never reached it): SIGHUP is labwc's --reconfigure
+        self.assertIn('kill -HUP "$HEARTH_DESKTOP_PID"', fl)
+        self.assertNotIn('firebox --reconfigure', fl)
         self.assertIn('Loader { source: "FireboxLink.qml" }', read('shell.qml'))
         self.assertIn('readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox"', read('DeskState.qml'))
         gp = read('GlassPane.qml')
         # see-through only for glass whose window asks Firebox for the blur behind it (else the windows behind would
         # show unblurred); the clock card sits on the wallpaper itself and keeps its own wallpaper glass
         self.assertIn('readonly property bool through: DeskState.firebox && firebox && source === null', gp)
-        for f, mark in (('QuickAccess.qml', 'glass.firebox: true'), ('PowerMenu.qml', 'item.firebox = true'),
-                        ('MenuCentred.qml', 'item.firebox = true'), ('Islands.qml', 'firebox: true')):
+        # (Dec 13, 2026: every glass panel follows Firebox like Files: the frame's firebox is bound to DeskState.firebox;
+        # the overhaul's quick settings sheet is a GlassMorph whose glass follows it too)
+        for f, mark in (('QuickAccess.qml', 'glass.firebox: DeskState.firebox'),
+                        ('PowerMenu.qml', 'item.firebox = Qt.binding(() => DeskState.firebox)'),
+                        ('MenuCentred.qml', 'item.firebox = Qt.binding(() => DeskState.firebox)'), ('Islands.qml', 'firebox: true')):
             self.assertIn(mark, read(f), f)
         self.assertNotIn('firebox', read('DeskClock.qml'))
         # the bar: each island (and the strip) its own rounded blur

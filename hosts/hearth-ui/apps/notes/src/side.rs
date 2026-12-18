@@ -154,9 +154,9 @@ pub fn window(a: &App) -> E<'_, Msg> {
     );
     let mut col = column![title(a), ui::hline(tn.line), main, hints_for(a)];
     if !a.note.is_empty() {
-        col = col.push(container(t(a.note.clone(), f(15.0), if a.note_bad { look::BAD } else { tn.muted })).padding(pad(4.0, z(30.0), 6.0, z(30.0))).width(Length::Fill).style(bx(tn.page, 0.0, None)));
+        col = col.push(container(t(a.note.clone(), f(15.0), if a.note_bad { look::BAD } else { tn.muted })).padding(pad(4.0, z(30.0), 6.0, z(30.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.page, 0.0, None)));
     }
-    let base: E<Msg> = container(col).width(Length::Fill).height(Length::Fill).style(bx(tn.page, 0.0, None)).into();
+    let base: E<Msg> = container(col).width(Length::Fill).height(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.page, 0.0, None)).into();
     let mut out = ui::edges(base, Msg::Resize);
     if a.qs.is_some() {
         out = stack![out, crate::searchv::switcher(a)].into();
@@ -191,8 +191,8 @@ fn title(a: &App) -> E<'_, Msg> {
             .on_press(m)
             .style(move |_: &Theme, st: iced::widget::button::Status| iced::widget::button::Style {
                 background: Some(iced::Background::Color(match st {
-                    iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed if red => Color::from_rgb8(0xc4, 0x2b, 0x1c),
-                    iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed => p.hover(),
+                    iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed if red => p.glass_surface(Color::from_rgb8(0xc4, 0x2b, 0x1c), p.text),
+                    iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed => p.glass_surface(p.hover(), p.text),
                     _ => Color::TRANSPARENT,
                 })),
                 text_color: tn.text,
@@ -212,7 +212,7 @@ fn title(a: &App) -> E<'_, Msg> {
     if let Some(fm) = ui::frame_meter() {
         r = r.push(fm);
     }
-    container(r).width(Length::Fill).height(Length::Fixed(z(60.0))).style(bx(tn.side, 0.0, None)).into()
+    container(r).width(Length::Fill).height(Length::Fixed(z(60.0))).style(crate::look::glass_box(&p, p.text, tn.side, 0.0, None)).into()
 }
 
 /// The icon rail: files, search, today, board, graph, sync, new item; settings and help at the bottom.
@@ -228,10 +228,10 @@ fn rail(a: &App) -> E<'_, Msg> {
     };
     let icon = |g: G, on: bool, badge: Option<String>, m: Msg| -> E<'static, Msg> {
         let c = if on { p.accent } else { tn.muted };
-        let b = container(glyph(g, c, z(24.0), 2.0)).center_x(Length::Fixed(z(42.0))).center_y(Length::Fixed(z(42.0))).style(bx(if on { Pal::a(p.accent, 0.14) } else { Color::TRANSPARENT }, 7.0, if on { Some((Pal::a(p.accent, 0.7), 1.0)) } else { None }));
+        let b = container(glyph(g, c, z(24.0), 2.0)).center_x(Length::Fixed(z(42.0))).center_y(Length::Fixed(z(42.0))).style(crate::look::glass_box(&p, p.text, if on { Pal::a(p.accent, 0.14) } else { Color::TRANSPARENT }, 7.0, if on { Some((Pal::a(p.accent, 0.7), 1.0)) } else { None }));
         let mut s = stack![b];
         if let Some(n) = badge {
-            s = s.push(container(container(tb(n, f(10.0), p.ink)).center_x(Length::Fixed(z(20.0))).center_y(Length::Fixed(z(20.0))).style(bx(p.accent, z(10.0), None))).align_right(Length::Fixed(z(46.0))).padding(pad(0.0, 0.0, 0.0, 0.0)));
+            s = s.push(container(container(tb(n, f(10.0), p.ink)).center_x(Length::Fixed(z(20.0))).center_y(Length::Fixed(z(20.0))).style(crate::look::glass_box(&p, p.ink, p.accent, z(10.0), None))).align_right(Length::Fixed(z(46.0))).padding(pad(0.0, 0.0, 0.0, 0.0)));
         }
         click(container(s).padding(pad(z(6.0), 0.0, z(6.0), 0.0)), Some(m))
     };
@@ -257,14 +257,14 @@ fn rail(a: &App) -> E<'_, Msg> {
     ]
     .align_x(iced::Center)
     .width(Length::Fixed(z(56.0)));
-    row![container(col).height(Length::Fill).style(bx(tn.rail, 0.0, None)), ui::vline(tn.line)].into()
+    row![container(col).height(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.rail, 0.0, None)), ui::vline(tn.line)].into()
 }
 
 /// The vault's header: its icon, name, "GitHub · main".
 fn vault_head(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
-    let icon = container(glyph(G::Pencil, p.accent, z(20.0), 2.0)).center_x(Length::Fixed(z(40.0))).center_y(Length::Fixed(z(40.0))).style(bx(Pal::mix(tn.card2, p.accent, 0.10), 8.0, Some((Pal::a(p.accent, 0.35), 1.0))));
+    let icon = container(glyph(G::Pencil, p.accent, z(20.0), 2.0)).center_x(Length::Fixed(z(40.0))).center_y(Length::Fixed(z(40.0))).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.card2, p.accent, 0.10), 8.0, Some((Pal::a(p.accent, 0.35), 1.0))));
     let sub = if a.sync.is_repo {
         let host = if a.sync.repo.remote.contains('/') && !a.sync.repo.remote.contains(':') { "GitHub" } else { "Git" };
         format!("{host} · {}", if a.sync.repo.branch.is_empty() { "main" } else { &a.sync.repo.branch })
@@ -286,7 +286,7 @@ pub fn sidebar(a: &App) -> E<'_, Msg> {
     };
     c = c.push(container(body).height(Length::Fill));
     c = c.push(footer(a));
-    row![container(c).width(Length::Fixed(z(324.0))).height(Length::Fill).style(bx(tn.side, 0.0, None)), ui::vline(tn.line)].into()
+    row![container(c).width(Length::Fixed(z(324.0))).height(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.side, 0.0, None)), ui::vline(tn.line)].into()
 }
 
 fn footer(a: &App) -> E<'_, Msg> {
@@ -443,7 +443,7 @@ fn trow<'a>(a: &'a App, depth: usize, open: bool, dir: bool, num: Option<&str>, 
     }
     let bg = if on { Pal::mix(tn.side, p.text, 0.07) } else { Color::TRANSPARENT };
     let line = container(Space::new()).width(Length::Fixed(2.0)).height(Length::Fixed(z(30.0))).style(bx(if on { p.accent } else { Color::TRANSPARENT }, 1.0, None));
-    click(container(row![line, r].align_y(iced::Center)).height(Length::Fixed(z(30.0))).width(Length::Fill).style(bx(bg, 5.0, None)), Some(m))
+    click(container(row![line, r].align_y(iced::Center)).height(Length::Fixed(z(30.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, bg, 5.0, None)), Some(m))
 }
 
 fn moc_row<'a>(a: &'a App, depth: usize, name: String, extra: Option<&'static str>, on: bool, m: Msg) -> E<'a, Msg> {
@@ -454,7 +454,7 @@ fn moc_row<'a>(a: &'a App, depth: usize, name: String, extra: Option<&'static st
         r = r.push(t1(x, f(16.0), tn.faint));
     }
     let bg = if on { Pal::mix(tn.side, p.text, 0.07) } else { Color::TRANSPARENT };
-    click(container(r).height(Length::Fixed(z(30.0))).width(Length::Fill).center_y(Length::Fixed(z(30.0))).style(bx(bg, 5.0, None)), Some(m))
+    click(container(r).height(Length::Fixed(z(30.0))).width(Length::Fill).center_y(Length::Fixed(z(30.0))).style(crate::look::glass_box(&p, p.text, bg, 5.0, None)), Some(m))
 }
 
 // ------------------------------------------------------------------ first run
@@ -481,7 +481,7 @@ fn first_run(a: &App) -> E<'_, Msg> {
     for b in buttons {
         br = br.push(b);
     }
-    let card = container(column![tm(head, f(26.0), tn.text), t(body, f(17.0), tn.muted).width(Length::Fixed(z(760.0))), br].spacing(z(18.0))).padding(z(40.0)).style(bx(tn.card, 12.0, Some((tn.line, 1.0))));
+    let card = container(column![tm(head, f(26.0), tn.text), t(body, f(17.0), tn.muted).width(Length::Fixed(z(760.0))), br].spacing(z(18.0))).padding(z(40.0)).style(crate::look::glass_box(&p, p.text, tn.card, 12.0, Some((tn.line, 1.0))));
     container(card).center_x(Length::Fill).center_y(Length::Fill).into()
 }
 

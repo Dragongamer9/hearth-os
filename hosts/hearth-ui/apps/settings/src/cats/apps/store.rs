@@ -466,7 +466,7 @@ fn icon_pic<'a>(p: &hearth_ui::Pal, st: &St, a: &Value, size: f32) -> E<'a, M> {
     iced::widget::container(inner)
         .center_x(Length::Fixed(size))
         .center_y(Length::Fixed(size))
-        .style(hearth_ui::ui::boxed(p.panel3, p.r(if size > 60.0 { 20.0 } else { 12.0 }), None))
+        .style(crate::widgets::surface(p.to_owned(), p.panel3, p.r(if size > 60.0 { 20.0 } else { 12.0 }), None))
         .into()
 }
 
@@ -603,7 +603,7 @@ fn app_page<'a>(p: &hearth_ui::Pal, st: &'a St, v: &mut crate::secs::SecVec<'a, 
                 Some(hd) => crate::pics::fit(hd, w, h),
                 None => t(if gs(s, "caption").is_empty() { "Screenshot".to_string() } else { gs(s, "caption") }, sz(13.0), p.muted).into(),
             };
-            strip = strip.push(iced::widget::container(inner).center_x(Length::Fixed(w)).center_y(Length::Fixed(h)).style(hearth_ui::ui::boxed(p.panel3, p.r(10.0), None)));
+            strip = strip.push(iced::widget::container(inner).center_x(Length::Fixed(w)).center_y(Length::Fixed(h)).style(crate::widgets::surface(p.to_owned(), p.panel3, p.r(10.0), None)));
         }
         let (prev, next) = (if at > 0 { Some(M::Shot(-1)) } else { None }, if at + 1 < n { Some(M::Shot(1)) } else { None });
         crate::nav::control(crate::nav::Kind::Choice, next.iter().cloned().map(|m| Box::new(m) as crate::nav::Act).collect(), prev.iter().cloned().map(|m| Box::new(m) as crate::nav::Act).collect(), next.iter().cloned().map(|m| Box::new(m) as crate::nav::Act).collect(), String::new(), format!("{} of {n}", at + 1));

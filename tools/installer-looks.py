@@ -15,11 +15,16 @@ PAL = os.path.join(ROOT, 'hosts/linux/desktop/theme/palettes.json')
 OUT = os.path.join(ROOT, 'ui/installer-looks.js')
 COLOURS = ('bg', 'bg2', 'panel', 'panel2', 'panel3', 'line', 'text', 'muted', 'danger', 'ember', 'flame', 'ink')
 STYLE = ('label', 'desc', 'order', 'font', 'frame', 'islandStyle', 'scanlines', 'hints')
+# Matches the installer backend's LOOK_NAMES. This look is available after installation.
+AFTER_INSTALL = {'mantel'}
 
 
 def looks(pal):
     out = {}
-    items = [(k, v) for k, v in pal.items() if not k.startswith('_') and isinstance(v, dict) and v.get('dark')]
+    items = [
+        (k, v) for k, v in pal.items()
+        if k not in AFTER_INSTALL and not k.startswith('_') and isinstance(v, dict) and v.get('dark')
+    ]
     for k, v in sorted(items, key=lambda kv: kv[1].get('order', 99)):
         o = {s: v[s] for s in STYLE if s in v}
         for mode in ('dark', 'light'):

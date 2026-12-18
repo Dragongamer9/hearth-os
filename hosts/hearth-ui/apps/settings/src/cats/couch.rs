@@ -58,12 +58,15 @@ pub const LOOK_GROUPS: &[(&str, &str, &[&str])] = &[
     ("appMenu", "App menu", &["appMenu"]),
     ("rightClick", "Right-click menu", &["menuStyle"]),
     ("glass", "Glass", &["glassMaterial", "panelGlass", "glassClear", "glassTint"]),
-    ("text", "Font and text", &["fontFamily"]),
+    ("text", "Font and text", &["fontFamily", "textScale"]),
     ("sounds", "Sounds", &["soundSet"]),
 ];
 
 const ICONS: &[(&str, &str)] = &[("display", "Desk"), ("couch", "Couch"), ("car", "Away"), ("pad", "Game"), ("moon", "Moon"), ("tv", "TV"), ("home", "Home"), ("film", "Film")];
 const FONTS: &[(&str, &str)] = &[("", "The look's own"), ("Inter", "Inter"), ("Noto Sans", "Noto Sans"), ("Cantarell", "Cantarell"), ("DejaVu Sans", "DejaVu Sans")];
+/// A room's own text size (board 5's "Font and text: Inter · 150 %"): apps opened in the room use it (hearth_ui::ui::
+/// text_size reads it); 0 = Accessibility › Text size, the same in every room.
+const TEXT_SIZES: &[(f64, &str)] = &[(0.0, "Accessibility's (every room)"), (1.0, "Default"), (1.15, "Larger"), (1.3, "Large"), (1.5, "Largest")];
 const SOUNDS: &[(&str, &str)] = &[("", "Sound's own choice"), ("hearth", "Hearth's"), ("freedesktop", "The system's"), ("off", "None")];
 const READY: &[(&str, &str)] = &[("desk", "Desk: clock, calendar, PCs, this PC"), ("couch", "Couch: games, music, Remote Play")];
 
@@ -198,6 +201,26 @@ pub fn set_look_group(look: &Map<String, Value>, group: &str, own: bool, now: &M
         }
     }
     o
+}
+
+/// The room's own text size (Msg::TextSize; activities.js setRoomText()): K > 0 makes "Font and text" Just this room
+/// (its font starts as what you have now) with that size; 0 takes the size out (Accessibility's, every room), and the
+/// group too when nothing else is left in it. Only the room changes, never desktop.json or accessibility.json.
+pub fn set_room_text(look: &Map<String, Value>, k: f64, now: &Map<String, Value>) -> Map<String, Value> {
+    let mut l = look.clone();
+    let mut g = match look.get("text").and_then(Value::as_object) {
+        Some(g) => g.clone(),
+        None if k > 0.0 => set_look_group(look, "text", true, now).get("text").and_then(Value::as_object).cloned().unwrap_or_default(),
+        None => return l,
+    };
+    if k > 0.0 {
+        g.insert("textScale".into(), json!(k));
+        l.insert("text".into(), Value::Object(g));
+    } else {
+        g.remove("textScale");
+        l.insert("text".into(), Value::Object(g));
+    }
+    l
 }
 
 /// A room's desktop of blocks, read from blocks.json (the one block format: "b:<room>|desktop|<id>" and
@@ -420,7 +443,10 @@ fn swatch<'a>(p: &hearth_ui::Pal, group: &str, v: &Map<String, Value>) -> E<'a, 
         }
         "appMenu" => label(short(s("appMenu"), "menu")),
         "rightClick" => label(short(s("menuStyle"), "menu")),
-        "text" => label(short(s("fontFamily"), "Aa")),
+        "text" => {
+            let pct = v.get("textScale").and_then(Value::as_f64).map(|k| format!(" {}%", (k * 100.0).round())).unwrap_or_default();
+            label(format!("{}{pct}", short(s("fontFamily"), "Aa")))
+        }
         "sounds" => label(short(s("soundSet"), "♪")),
         _ => Space::new().into(),
     };
@@ -486,6 +512,7 @@ pub enum Msg {
     DropRule(usize),
     LookGroup(&'static str, bool),
     LookValue(&'static str, &'static str, String),
+    TextSize(f64),
     /// its own desktop: "edit" (Mantel's editor on this room), "copy" (start from Desk's)
     Desk(&'static str),
     Ready(&'static str),
@@ -680,6 +707,11 @@ fn look_vals(sh: &Shared, r: &Room, group: &str) -> (bool, Map<String, Value>) {
 
 fn look_words(sh: &Shared, r: &Room, group: &str) -> String {
     let (own, v) = look_vals(sh, r, group);
+    if group == "text" {
+        let font = v.get("fontFamily").and_then(Value::as_str).filter(|f| !f.is_empty()).unwrap_or("the look's font").to_string();
+        let size = v.get("textScale").and_then(Value::as_f64).map(|k| format!("{} %", (k * 100.0).round())).unwrap_or_else(|| "Accessibility's text size".into());
+        return format!("{}{font} · {size}", if own { "Just this room: " } else { "Every room: " });
+    }
     let keys = LOOK_GROUPS.iter().find(|g| g.0 == group).map(|g| g.2).unwrap_or(&[]);
     let first = keys.iter().filter_map(|k| v.get(*k)).find(|x| !matches!(x, Value::Null | Value::Bool(false)) && x.as_str() != Some("")).map(|x| match x {
         Value::String(s) => s.clone(),
@@ -942,6 +974,15 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
                 return Task::perform(run::spawn(sh.desktop_cmd(Value::Object(ch))), Msg::Did);
             }
         }
+        Msg::TextSize(k) => {
+            st.open_dd = "";
+            if let Some(r) = picked(st) {
+                let l = set_room_text(&r.look, k, &sh.desktop);
+                if l != r.look {
+                    return set1(sh, st, "look", Value::Object(l));
+                }
+            }
+        }
         Msg::Desk(what) => {
             if let Some(r) = picked(st) {
                 let cmd: Vec<String> = match what {
@@ -1053,11 +1094,11 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
 
     let mut right = Column::new().spacing(8.0).width(Length::Fill);
     let name: E<'a, Msg> = match &st.naming {
-        Some(n) => text_input("Room name", n).on_input(Msg::Name).on_submit(Msg::NameDone).size(sz(28.0)).width(Length::Fixed(sz(360.0))).into(),
+        Some(n) => text_input("Room name", n).on_input(Msg::Name).on_submit(Msg::NameDone).style(hearth_ui::ui::field_style(p)).size(sz(28.0)).width(Length::Fixed(sz(360.0))).into(),
         None => mouse_area(tb(r.name.clone(), sz(44.0), p.text)).on_press(Msg::Name(r.name.clone())).interaction(mouse::Interaction::Text).into(),
     };
     let line_el: E<'a, Msg> = match &st.lining {
-        Some(n) => text_input("TV · controller", n).on_input(Msg::Line).on_submit(Msg::LineDone).size(sz(17.0)).width(Length::Fixed(sz(360.0))).into(),
+        Some(n) => text_input("TV · controller", n).on_input(Msg::Line).on_submit(Msg::LineDone).style(hearth_ui::ui::field_style(p)).size(sz(17.0)).width(Length::Fixed(sz(360.0))).into(),
         None => mouse_area(t(if r.line.is_empty() { "Add a line under its name".to_string() } else { r.line.clone() }, sz(17.0), p.muted)).on_press(Msg::Line(r.line.clone())).interaction(mouse::Interaction::Text).into(),
     };
     let mut dots = Row::new().spacing(10.0).align_y(iced::Center);
@@ -1261,7 +1302,9 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     }
     let lv = |group: &str, key: &str| look_vals(&a.sh, &r, group).1.get(key).and_then(Value::as_str).unwrap_or("").to_string();
     let font = lv("text", "fontFamily");
-    lk = lk.push(dropdown(&p, G::Doc, "Font", format!("Mantel's own text in {}; apps keep the system's text size (Accessibility › Text size)", r.name), FONTS.iter().find(|x| x.0 == font).map(|x| x.1).unwrap_or(font.as_str()).to_string(), st.open_dd == "font", Msg::Toggle("font"), FONTS.iter().map(|(v, l)| (l.to_string(), *v == font, Msg::LookValue("text", "fontFamily", v.to_string()))).collect()));
+    lk = lk.push(dropdown(&p, G::Doc, "Font", format!("Mantel's own text in {}", r.name), FONTS.iter().find(|x| x.0 == font).map(|x| x.1).unwrap_or(font.as_str()).to_string(), st.open_dd == "font", Msg::Toggle("font"), FONTS.iter().map(|(v, l)| (l.to_string(), *v == font, Msg::LookValue("text", "fontFamily", v.to_string()))).collect()));
+    let tk = look_vals(&a.sh, &r, "text").1.get("textScale").and_then(Value::as_f64).unwrap_or(0.0);
+    lk = lk.push(dropdown(&p, G::Doc, "Text size", format!("Apps you open in {} use it; Mantel's own text keeps its size", r.name), TEXT_SIZES.iter().find(|x| (x.0 - tk).abs() < 0.01).map(|x| x.1).unwrap_or("Default").to_string(), st.open_dd == "textsize", Msg::Toggle("textsize"), TEXT_SIZES.iter().map(|(v, l)| (l.to_string(), (v - tk).abs() < 0.01, Msg::TextSize(*v))).collect()));
     let snd = lv("sounds", "soundSet");
     lk = lk.push(dropdown(&p, G::Sound, "Sounds", format!("Hearth's, the system's (freedesktop) or none, {}", if r.look.contains_key("sounds") { "just in this room" } else { "in every room" }), SOUNDS.iter().find(|x| x.0 == snd).map(|x| x.1).unwrap_or(snd.as_str()).to_string(), st.open_dd == "sounds", Msg::Toggle("sounds"), SOUNDS.iter().map(|(v, l)| (l.to_string(), *v == snd, Msg::LookValue("sounds", "soundSet", v.to_string()))).collect()));
     lk = lk.push(link_row(&p, G::Palette, "All of Personalization", "The rest of the look, while you're in this room", Msg::Personalization));
@@ -1376,6 +1419,16 @@ mod tests {
         assert_eq!(res_words(&s[0]), "4K · text 150 %");
         assert_eq!(k, vec![("alsa_output.hdmi".to_string(), "TV (HDMI)".to_string())]);
         assert_eq!(parse_probe("").0.len(), 0, "nothing to read: nothing connected, no panic");
+    }
+
+    #[test]
+    fn a_rooms_own_text_size_lives_in_the_room_and_comes_back_out() {
+        let now: Map<String, Value> = serde_json::from_value(json!({ "fontFamily": "Inter", "look": "glass" })).unwrap();
+        let l = set_room_text(&Map::new(), 1.5, &now);
+        assert_eq!(l["text"], json!({ "fontFamily": "Inter", "textScale": 1.5 }), "Just this room, the font as it is now");
+        let back = set_room_text(&l, 0.0, &now);
+        assert_eq!(back["text"], json!({ "fontFamily": "Inter" }), "the size out, the room's font kept");
+        assert!(set_room_text(&Map::new(), 0.0, &now).is_empty(), "Accessibility's on a room without its own: nothing written");
     }
 
     #[test]

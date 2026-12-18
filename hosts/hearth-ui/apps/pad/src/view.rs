@@ -20,11 +20,49 @@ fn at<'a>(x: f32, y: f32, e: Element<'a, Msg>) -> Element<'a, Msg> {
 fn sized<'a>(w: f32, h: f32, e: Element<'a, Msg>) -> Element<'a, Msg> {
     container(e).center_x(Length::Fixed(w)).center_y(Length::Fixed(h)).into()
 }
-/// Mantel's Theme.glass: the panel, all but opaque (0.97); drawn opaque here, as the overlays' alpha adds up
-/// over the dimmed screen and let the window behind read through.
+/// Overlay panel fill: see-through when Glass is on, otherwise the solid panel.
 fn glass(p: &Pal) -> Color {
-    p.panel
+    p.glass_surface(p.panel, p.text)
 }
+
+/// See-through fill; transparent stays clear. Glass off returns the same tint.
+fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+
+#[allow(dead_code)]
+fn glass_ink(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.ink) }
+}
+
+/// Swap the line colour for the shared rim when Glass is on. Width stays the same; no rim is added.
+fn rim(p: &Pal, line: Option<(Color, f32)>) -> Option<(Color, f32)> {
+    match line {
+        Some((c, w)) if c == p.line && p.glass_alpha().is_some() => Some((p.glass_rim(), w)),
+        other => other,
+    }
+}
+
+fn pane(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    ui::boxed(glass_tint(&p, tint), radius, rim(&p, line))
+}
+
+#[cfg(test)]
+mod glass_tests {
+    use super::*;
+    #[test]
+    fn pad_card_stays_solid_when_glass_is_off() {
+        let mut p = hearth_ui::theme::load();
+        p.bg.a = 1.0;
+        p.panel.a = 1.0;
+        let s = pane(p, p.panel, 10.0, Some((p.line, 1.0)))(&Theme::Dark);
+        assert_eq!(s.background, Some(Background::Color(p.panel)));
+        assert_eq!(s.border.color, p.line);
+        assert_eq!(s.border.width, 1.0);
+        assert_ne!(s.border.color, p.glass_rim());
+    }
+}
+
 fn wt(w: font::Weight) -> iced::Font {
     ui::weight(w)
 }
@@ -244,7 +282,7 @@ pub fn help(a: &App, size: Size) -> Element<'_, Msg> {
         )
         .padding(Padding { top: 10.0, bottom: 10.0, left: 12.0, right: 12.0 })
         .width(Length::Fill)
-        .style(ui::boxed(Color::TRANSPARENT, p.r(8.0), Some((p.line, 1.0)))),
+        .style(ui::boxed(Color::TRANSPARENT, p.r(8.0), rim(&p, Some((p.line, 1.0))))),
     )
     .on_press(Msg::OpenWelcome)
     .interaction(mouse::Interaction::Pointer);
@@ -259,7 +297,7 @@ pub fn help(a: &App, size: Size) -> Element<'_, Msg> {
     )
     .padding(24.0)
     .width(Length::Fixed(width))
-    .style(ui::boxed(glass(&p), p.r(10.0) + 6.0, Some((p.line, 1.0))));
+    .style(ui::boxed(glass(&p), p.r(10.0) + 6.0, rim(&p, Some((p.line, 1.0)))));
     let base = mouse_area(container(Space::new()).width(Length::Fill).height(Length::Fill)).on_press(Msg::HelpClose);
     let front = container(mouse_area(card).on_press(Msg::HelpClose)).center_x(Length::Fill).center_y(Length::Fill);
     stack![base, front].into()
@@ -270,7 +308,7 @@ pub fn toast(a: &App) -> Element<'_, Msg> {
     let pill = container(t(a.toast.clone(), 14.0, p.text))
         .padding(Padding { top: 0.0, bottom: 0.0, left: 18.0, right: 18.0 })
         .center_y(Length::Fixed(44.0))
-        .style(ui::boxed(glass(&p), 22.0, Some((p.line, 1.0))));
+        .style(ui::boxed(glass(&p), 22.0, rim(&p, Some((p.line, 1.0)))));
     container(pill).center_x(Length::Fill).padding(Padding { top: 24.0, ..Padding::ZERO }).into()
 }
 
@@ -293,7 +331,7 @@ pub fn hints(a: &App) -> Element<'_, Msg> {
         let dot = container(text(b).size(12.0).color(Color::WHITE).font(f)).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(c, 12.0, None));
         r = r.push(row![dot, t(l, 15.0, p.text)].spacing(8.0).align_y(iced::Center));
     }
-    let pill = container(r).padding(Padding { top: 0.0, bottom: 0.0, left: 16.0, right: 16.0 }).center_y(Length::Fixed(38.0)).style(ui::boxed(glass(&p), p.r(19.0), Some((p.line, 1.0))));
+    let pill = container(r).padding(Padding { top: 0.0, bottom: 0.0, left: 16.0, right: 16.0 }).center_y(Length::Fixed(38.0)).style(ui::boxed(glass(&p), p.r(19.0), rim(&p, Some((p.line, 1.0)))));
     container(pill).center_x(Length::Fill).center_y(Length::Fill).into()
 }
 
@@ -364,7 +402,7 @@ pub fn key_spans(vm: &Vm, iw: f32, gap: f32) -> Vec<Vec<(f32, f32)>> {
         .collect()
 }
 
-fn key_view<'a>(vm: &Vm, look: &Look, k: &Key, r: usize, c: usize, m: &Metrics) -> Element<'a, Msg> {
+fn key_view<'a>(p: Pal, vm: &Vm, look: &Look, k: &Key, r: usize, c: usize, m: &Metrics) -> Element<'a, Msg> {
     let th = *look;
     let modk = MOD_KEYS.contains(&k.t.as_str());
     let sel = vm.active && vm.sel == (r as i64, c as i64);
@@ -433,7 +471,7 @@ fn key_view<'a>(vm: &Vm, look: &Look, k: &Key, r: usize, c: usize, m: &Metrics) 
         .height(Length::Fixed(m.key_h))
         .style(move |_: &Theme| container::Style {
             text_color: None,
-            background: Some(Background::Color(bg)),
+            background: Some(Background::Color(if bg.a > 0.0 { p.glass_surface(bg, fg) } else { bg })),
             border: Border { color: bc, width: bw, radius: radius.into() },
             shadow: Shadow::default(),
             snap: true,
@@ -590,8 +628,9 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
     let Some(vm) = a.vm.as_ref() else {
         let p = a.p;
         let why = if a.osk_err.is_empty() { "Opening the keyboard…".to_string() } else { format!("The keyboard couldn't start: {}", a.osk_err) };
-        return container(t(why, 14.0, p.text)).center_x(Length::Fill).center_y(Length::Fill).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0)))).into();
+        return container(t(why, 14.0, p.text)).center_x(Length::Fill).center_y(Length::Fill).style(pane(p, p.panel, 12.0, Some((p.line, 1.0)))).into();
     };
+    let p = a.p;
     let th = a.look;
     let top_pos = vm.position == "top";
     let board_w = (size.width - 16.0).max(100.0);
@@ -623,7 +662,7 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
                 .center_y(Length::Fixed(h))
                 .clip(true)
                 .style(move |_: &Theme| container::Style {
-                    background: Some(Background::Color(bg)),
+                    background: Some(Background::Color(if bg.a > 0.0 { p.glass_surface(bg, fg) } else { bg })),
                     border: Border { color: acc, width: if sel { 3.0 } else { 0.0 }, radius: (h / 2.0).into() },
                     ..container::Style::default()
                 });
@@ -635,7 +674,7 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
         "clip" => "Clipboard".to_string(),
         _ => vm.layout_short.clone(),
     };
-    strip = strip.push(container(tb(badge, 12.0, th.muted)).padding(Padding { top: 0.0, bottom: 0.0, left: 8.0, right: 8.0 }).center_y(Length::Fixed(22.0)).style(ui::boxed(th.bg2, 6.0, None)));
+    strip = strip.push(container(tb(badge, 12.0, th.muted)).padding(Padding { top: 0.0, bottom: 0.0, left: 8.0, right: 8.0 }).center_y(Length::Fixed(22.0)).style(ui::boxed(p.glass_surface(th.bg2, th.text), 6.0, None)));
 
     // the keys
     let mut keys = column![].spacing(m.gap);
@@ -646,7 +685,7 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
                 let mut rw = row![].spacing(m.gap);
                 for k in line.iter().filter(|k| k.half == side) {
                     let c = k.col.max(0) as usize;
-                    rw = rw.push(container(key_view(vm, &th, k, r, c, &m)).width(portion(k)));
+                    rw = rw.push(container(key_view(a.p, vm, &th, k, r, c, &m)).width(portion(k)));
                 }
                 rw.width(Length::FillPortion(38)).into()
             };
@@ -654,7 +693,7 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
         } else {
             let mut rw = row![].spacing(m.gap).height(Length::Fixed(m.key_h));
             for (c, k) in line.iter().enumerate() {
-                rw = rw.push(container(key_view(vm, &th, k, r, c, &m)).width(portion(k)));
+                rw = rw.push(container(key_view(a.p, vm, &th, k, r, c, &m)).width(portion(k)));
             }
             keys = keys.push(rw);
         }
@@ -691,14 +730,14 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
                 .center_x(Length::Fixed(m.key_h))
                 .center_y(Length::Fixed(m.key_h))
                 .style(move |_: &Theme| container::Style {
-                    background: Some(Background::Color(bg)),
+                    background: Some(Background::Color(if bg.a > 0.0 { p.glass_surface(bg, fg) } else { bg })),
                     border: Border { color: acc, width: if sel { 3.0 } else { 0.0 }, radius: 10.0.into() },
                     ..container::Style::default()
                 });
             // A tap picks it; after a long touch, sliding onto it lights it and lifting there types it.
             r = r.push(mouse_area(cell).on_press(Msg::AltTap(i)).on_enter(Msg::AltHover(i)).on_release(Msg::AltLift(i)).interaction(mouse::Interaction::Pointer));
         }
-        let pop = container(r).padding(6.0).width(Length::Fixed(pw)).height(Length::Fixed(ph)).style(ui::boxed(th.bg2, 14.0, Some((Pal::a(Color::WHITE, 0.08), 1.0))));
+        let pop = container(r).padding(6.0).width(Length::Fixed(pw)).height(Length::Fixed(ph)).style(ui::boxed(p.glass_surface(th.bg2, th.text), 14.0, Some((Pal::a(Color::WHITE, 0.08), 1.0))));
         layers.push(at(kx + x, ky + y, pop.into()));
     }
     // the Ember Wheel: eight coals around the hearth; the tilted one glows with its letters on Y X B A
@@ -726,6 +765,7 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
             }
         }
     }
+    let fg = th.text;
     let (bg, br, bbc) = (th.bg, th.br, th.bbc);
     let board = container(Stack::with_children(layers).width(Length::Fill).height(Length::Fill))
         .width(Length::Fixed(board_w))
@@ -733,7 +773,7 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
         .clip(true)
         .style(move |_: &Theme| container::Style {
             text_color: None,
-            background: Some(Background::Color(bg)),
+            background: Some(Background::Color(if bg.a > 0.0 { p.glass_surface(bg, fg) } else { bg })),
             border: Border { color: bbc, width: 1.0, radius: br.into() },
             shadow: Shadow::default(),
             snap: true,

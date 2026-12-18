@@ -849,7 +849,7 @@ fn top<'a>(p: &Pal, st: &'a State, sec: &str) -> Option<Element<'a, Msg>> {
 fn link_card<'a>(p: &Pal, d: &Value) -> Element<'a, Msg> {
     let g = |k: &str| d.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let online = d.get("online").and_then(Value::as_bool) == Some(true);
-    let letter = container(tb(or(g("letter"), "·"), 18.0, p.text)).center_x(Length::Fixed(46.0)).center_y(Length::Fixed(46.0)).style(hearth_ui::ui::boxed(Pal::mix(p.panel, p.text, 0.06), 10.0, None));
+    let letter = container(tb(or(g("letter"), "·"), 18.0, p.text)).center_x(Length::Fixed(46.0)).center_y(Length::Fixed(46.0)).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.text, 0.06), 10.0, None));
     let head = row![
         letter,
         column![tb(g("name"), 17.0, p.text), t(g("line"), 13.0, p.muted)].spacing(2.0).width(Length::Fill),
@@ -859,7 +859,7 @@ fn link_card<'a>(p: &Pal, d: &Value) -> Element<'a, Msg> {
     .align_y(iced::Center);
     let b = |label: &'static str, go: &'static str| btn(p, label, BtnKind::Normal, false, Some(Msg::Go(go)));
     let body = column![head, t(g("uses"), 14.0, p.muted), row![b("Send files", "link"), b("Help them", "remote"), b("More", "devices")].spacing(10.0)].spacing(14.0);
-    container(body).padding(Padding { top: 22.0, right: 20.0, bottom: 18.0, left: 20.0 }).width(Length::Fill).style(hearth_ui::ui::boxed(p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
+    container(body).padding(Padding { top: 22.0, right: 20.0, bottom: 18.0, left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
 }
 
 fn start_word(m: &str) -> &'static str {
@@ -960,7 +960,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                     }
                     r = r.push(t(format!("{what} ›"), 13.5, p.muted)).push(link(label, go));
                 }
-                l.push(container(r.wrap()).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(hearth_ui::ui::boxed(p.panel, 8.0, None)).into());
+                l.push(container(r.wrap()).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, 8.0, None)).into());
             }
             ("gamemode", "Starting") => {
                 // board 4: "Start this PC in" as a drop-down with the three modes

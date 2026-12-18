@@ -23,6 +23,8 @@ libc = "0.2"
 # sign), and the bundle is a tar (zstd decompresses it; every Hearth OS image has zstd).
 ed25519-dalek = "2"
 tar = { version = "0.4", default-features = false }
+# Ludusavi's save-location list is YAML (save_manifest.rs, shared by Hearth Games and Hearth Link's save sync).
+serde_yaml = "0.9"
 
 [dev-dependencies]
 tempfile = "3"

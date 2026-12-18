@@ -160,7 +160,7 @@ Item {
         ]
 
         // its own island, in the look's style (a bar or panel set to Islands)
-        Frame { anchors.fill: parent; anchors.margins: -3; visible: bk.island; rad: Math.max(bk.rad, Theme.r(10)) }
+        Frame { anchors.fill: parent; anchors.margins: -3; visible: bk.island; rad: Math.max(bk.rad, Theme.r(10)); firebox: DeskState.firebox }
         // shadow (None, Soft, Deep)
         Repeater {
             model: bk.look.shadow === "deep" ? 3 : bk.look.shadow === "soft" ? 2 : 0
@@ -176,7 +176,7 @@ Item {
         // blur behind it (the wallpaper behind it, blurred: Frost.qml, the same as Glass's islands)
         Loader {
             anchors.fill: parent
-            active: bk.look.blur
+            active: bk.look.blur && !DeskState.firebox
             source: "Frost.qml"
             onLoaded: item.rad = Qt.binding(() => bk.rad)
             onStatusChanged: if (status === Loader.Error) console.warn("Mantel: a block's blur couldn't load (Frost.qml)")

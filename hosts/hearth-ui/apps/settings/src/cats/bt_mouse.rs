@@ -529,7 +529,7 @@ fn buttons<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
         ]
         .spacing(8.0)
         .align_x(iced::Center);
-        let boxed = container(inner).center_x(Length::Fill).center_y(Length::Fixed(180.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.accent, 2.0))));
+        let boxed = container(inner).center_x(Length::Fill).center_y(Length::Fixed(180.0)).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), Some((p.accent, 2.0))));
         c = c.push(iced::widget::stack![boxed, canvas::Canvas::new(Catch).width(Length::Fill).height(Length::Fixed(180.0))]);
     }
     // ---- the key box: the next key or key combination pressed is what the button sends
@@ -543,7 +543,7 @@ fn buttons<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
         ]
         .spacing(8.0)
         .align_x(iced::Center);
-        c = c.push(container(inner).center_x(Length::Fill).center_y(Length::Fixed(150.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.accent, 2.0)))));
+        c = c.push(container(inner).center_x(Length::Fill).center_y(Length::Fixed(150.0)).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), Some((p.accent, 2.0)))));
     }
     c = c.push(said(&p, &s.note));
     c = c.push(said(&p, &s.kw.say));

@@ -173,6 +173,6 @@ pub fn ghost(a: &App) -> Option<(Point, Element<'_, Msg>)> {
             .align_y(iced::Center),
     )
     .padding(iced::Padding { top: 7.0, right: 12.0, bottom: 7.0, left: 10.0 })
-    .style(ui::boxed(p.panel, p.r(8.0), Some((p.accent, 1.0))));
+    .style(ui::boxed(if p.glass_alpha().is_some() { p.glass_surface(p.panel, p.text) } else { p.panel }, p.r(8.0), Some((p.accent, 1.0))));
     Some((Point::new(d.at.x + 16.0, d.at.y + 14.0), card.into()))
 }

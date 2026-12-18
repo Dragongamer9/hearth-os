@@ -814,7 +814,7 @@ pub fn tiling<'a>(p: &Pal, kw: &'a Kw) -> E<'a> {
                 drawn = drawn.push(small(p, "Made in KWin's own editor (Super+T): changing it here starts from KWin's three columns"));
             }
         }
-        c = c.push(container(drawn.spacing(6.0)).padding(8.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, p.panel, 0.5), p.r(10.0), Some((p.line, 1.0)))));
+        c = c.push(container(drawn.spacing(6.0)).padding(8.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.bg, p.panel, 0.5), p.r(10.0), Some((p.line, 1.0)))));
         let items = presets().iter().enumerate().map(|(i, (l, _))| (l.to_string(), false, if ok { Some(KMsg::Preset(i)) } else { None })).collect();
         c = c.push(irow_if(p, ok, Ic::G(G::Grid), "Start from", "", seg(p, items)));
         let cols_v = lay["columns"].as_array().cloned().unwrap_or_default();
@@ -945,7 +945,7 @@ pub fn edges<'a>(p: &Pal, kw: &'a Kw) -> E<'a> {
         Space::new().height(Length::Fill),
         row![cell(5, "BottomLeft", H::Left), cell(4, "Bottom", H::Center), cell(3, "BottomRight", H::Right)],
     ];
-    c = c.push(container(scr).padding(Padding { top: 12.0, right: 14.0, bottom: 12.0, left: 14.0 }).width(Length::Fill).height(Length::Fixed(sz(220.0))).style(ui::boxed(Pal::mix(p.bg, p.panel, 0.5), p.r(10.0), Some((p.line, 1.0)))));
+    c = c.push(container(scr).padding(Padding { top: 12.0, right: 14.0, bottom: 12.0, left: 14.0 }).width(Length::Fill).height(Length::Fixed(sz(220.0))).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.bg, p.panel, 0.5), p.r(10.0), Some((p.line, 1.0)))));
     for (n, key, label) in EDGES {
         c = c.push(dd(p, kw, Ic::G(G::Display), *label, "", act_label(kw, action_at(kw, *n, key, false)), &format!("edge:{n}")));
     }

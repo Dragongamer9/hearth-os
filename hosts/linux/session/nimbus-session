@@ -779,39 +779,64 @@ run_classic() {
     settle_kwin
     have labwc || return 1
   fi
-  # Firebox (Hearth's compositor based on labwc, hosts/firebox: Liquid Glass behind windows): only when it's turned on,
-  # with the safe start; anything wrong → stock labwc right after, and Mantel says why once.
-  if firebox_ok; then
+  # Firebox (Hearth's compositor based on labwc, hosts/firebox: Liquid Glass behind windows) is the compositor Mantel
+  # runs on unless you turned "Use Firebox" off; stock labwc is only the safety net. Anything wrong → labwc right after,
+  # and Mantel says why once, with a button to try Firebox again. One crash after it was up: Firebox again; two within
+  # FIREBOX_CRASH_WINDOW (a crash loop): labwc for the rest of this sign-in. Your setting is never changed here.
+  while firebox_ok; do
     FIREBOX_WHY=""
     run_firebox; frc=$?
+    if [ "$frc" = 202 ]; then settle_firebox; continue; fi
     [ "$frc" -ne 200 ] && return "$frc"
     mkdir -p "$DESK_STATE"; printf '%s\n' "${FIREBOX_WHY:-it ended before Mantel came up}" >"$DESK_STATE/firebox-why.tmp" \
       && mv -f "$DESK_STATE/firebox-why.tmp" "$DESK_STATE/firebox-why"
     : >"$RUN/firebox-failed"; desk_fails_add firebox
-    if [ "$(desk_fails firebox)" -ge 2 ]; then
-      log "desktop: Firebox didn't start twice in a row; labwc until it's turned on again in Settings"; desk_notice firebox twice
+    if [ "${FIREBOX_KIND:-failed}" = crashed ]; then
+      log "desktop: Firebox crashed twice within $((FIREBOX_CRASH_WINDOW / 60)) minutes; labwc for the rest of this sign-in"
+      firebox_fallback crashed "Firebox stopped twice within a few minutes"; desk_notice firebox crashed
+    elif [ "$(desk_fails firebox)" -ge 2 ]; then
+      log "desktop: Firebox didn't start twice in a row; labwc until you choose Try Firebox again"
+      firebox_fallback twice "Firebox didn't start twice in a row"; desk_notice firebox twice
     else
-      log "desktop: Firebox didn't start; labwc for this sign-in"; desk_notice firebox failed
+      log "desktop: Firebox didn't start; labwc for this sign-in"
+      firebox_fallback failed "Firebox didn't start"; desk_notice firebox failed
     fi
     settle_firebox
-  fi
+    break
+  done
   run_labwc
 }
 
 # ---- Firebox (hosts/firebox; the owner, Dec 12, 2026: "it actually needs to be like liquid glass, should be able to
-# see stuff behind it like other apps"): labwc with SceneFX and the blur behind glass, started instead of labwc only
-# when "Use Firebox" is on (session.conf HEARTH_FIREBOX=on, written only by hearth-your-desktop; off by default for
-# everyone). It reads labwc's own config folder, so Mantel and your labwc settings work the same. The same safe start
-# as KWin had: not there, ends within FIREBOX_EARLY_SECS (15 s), Mantel not up within FIREBOX_UP_SECS (45 s), or a
-# crash → stock labwc for this sign-in, counted and told once (desk_notice firebox missing|failed|twice); twice in a
-# row → labwc until it's turned on again. Safe graphics and a second player's seat never use it. Its program comes with
-# the Session part from the Hearth Store (next to this script), else one built into the image; FIREBOX_BIN for tests.
+# see stuff behind it like other apps", and the same day: "the goal is to move away from labwc and have the default our
+# version Firebox"): labwc with SceneFX and the blur behind glass. Mantel runs on it unless "Use Firebox" is off
+# (session.conf HEARTH_FIREBOX: "off" is the only thing that turns it off; no line, or "on", is Firebox. Only
+# hearth-your-desktop writes that line, and only when you change it, so the default never rewrites your file). It reads
+# labwc's own config folder, so Mantel and your labwc settings work the same.
+# The safe start (red flag 2), stock labwc whenever:
+#   - it isn't there (missing), or the graphics can't run it: `firebox --check-gpu` (SceneFX's renderer with its
+#     shaders, on a render node, in a few hundred ms) fails, gives only a software renderer (no graphics driver), or an
+#     Nvidia driver older than FIREBOX_NVIDIA_MIN (gpu / software);
+#   - it ends within FIREBOX_EARLY_SECS (15 s), Mantel isn't up within FIREBOX_UP_SECS (45 s) (failed: labwc for this
+#     sign-in, counted; twice in a row → labwc until you choose Try Firebox again);
+#   - it crashes twice within FIREBOX_CRASH_WINDOW (5 min) (crashed: labwc for this sign-in, counted). One crash on
+#     its own starts Firebox again.
+# Each is told once (desk_notice firebox missing|gpu|software|failed|twice|crashed; DesktopNotice.qml has Try Firebox
+# again), and $RUN/firebox-fallback says why this sign-in is on labwc (Settings › Hearth › Firebox shows it live).
+# Safe graphics and a second player's seat never use it. Its program comes with the Session part from the Hearth Store
+# (next to this script), else one built into the image; FIREBOX_BIN for tests.
+# Weaker graphics (a battery: laptops and handhelds; or Intel graphics that isn't Arc) get the light blur
+# (FIREBOX_LIGHT_AUTO=1 → one pass; Settings › Hearth › Firebox › Blur quality can pick Full or Light instead).
 FIREBOX_UP_SECS="${FIREBOX_UP_SECS:-45}"
 FIREBOX_EARLY_SECS="${FIREBOX_EARLY_SECS:-15}"
-firebox_on() {
+FIREBOX_CRASH_WINDOW="${FIREBOX_CRASH_WINDOW:-300}"
+FIREBOX_NVIDIA_MIN="${FIREBOX_NVIDIA_MIN:-535}"
+FIREBOX_SYS="${FIREBOX_SYS:-/sys}"
+firebox_pref() {   # on (you turned it on), off (you turned it off) or default (never set: Firebox)
   v=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_FIREBOX=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
-  [ "$v" = on ]
+  case "$v" in on|off) echo "$v" ;; *) echo default ;; esac
 }
+firebox_on() { [ "$(firebox_pref)" != off ]; }
 firebox_bin() {
   if [ -n "$FIREBOX_BIN" ]; then
     if [ -x "$FIREBOX_BIN" ]; then echo "$FIREBOX_BIN"; return 0; fi
@@ -826,21 +851,95 @@ firebox_bin() {
   done
   return 1
 }
+# Why this sign-in is on labwc, for Settings (red flag 18: it's what happened this time, removed when Firebox starts).
+firebox_fallback() { printf '%s %s\n' "$1" "$2" >"$RUN/firebox-fallback.tmp" 2>/dev/null && mv -f "$RUN/firebox-fallback.tmp" "$RUN/firebox-fallback"; }
+# Told once per reason (a new reason, or one that came back after Firebox worked, is told again).
+firebox_tell_once() {
+  mkdir -p "$DESK_STATE"
+  [ "$(cat "$DESK_STATE/firebox-told" 2>/dev/null)" = "$1" ] && return 0
+  printf '%s\n' "$1" >"$DESK_STATE/firebox-told"
+  desk_notice firebox "$1"
+}
+# Can this PC's graphics run it? Prints why not (and returns 1), else nothing.
+firebox_gpu() {
+  bin="$1"
+  if ! ls "$FIREBOX_SYS"/class/drm/renderD* >/dev/null 2>&1 && ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+    echo "software no graphics driver is running (no render node)"; return 1
+  fi
+  nv=$(cut -d. -f1 "$FIREBOX_SYS/module/nvidia/version" 2>/dev/null)
+  if [ -n "$nv" ] && [ "$nv" -lt "$FIREBOX_NVIDIA_MIN" ] 2>/dev/null; then
+    echo "gpu the Nvidia driver ($(cat "$FIREBOX_SYS/module/nvidia/version" 2>/dev/null)) is older than $FIREBOX_NVIDIA_MIN, which Firebox needs"; return 1
+  fi
+  if have timeout; then fg_out=$(timeout 10 "$bin" --check-gpu 2>&1); fg_rc=$?; else fg_out=$("$bin" --check-gpu 2>&1); fg_rc=$?; fi
+  case "$fg_out" in
+    *"firebox-check: ok"*) ;;
+    *Usage:*) return 0 ;;                                   # a Firebox from before the check: its own start decides
+    *)
+      why=$(printf '%s\n' "$fg_out" | sed -n 's/.*firebox-check: no: //p' | tail -n 1)
+      [ -n "$why" ] || why=$(printf '%s\n' "$fg_out" | grep -E 'ERROR|error' | tail -n 1 | cut -c1-160)
+      [ "$fg_rc" = 124 ] && why="the graphics check didn't answer in 10 seconds"
+      echo "gpu ${why:-the graphics check failed (code $fg_rc)}"; return 1 ;;
+  esac
+  r=$(printf '%s\n' "$fg_out" | sed -n 's/.*GL renderer: //p' | tail -n 1)
+  case "$r" in
+    *llvmpipe*|*softpipe*|*swrast*|*"Software Rasterizer"*)
+      [ "${FIREBOX_ALLOW_SOFTWARE:-0}" = 1 ] || { echo "software only software drawing ($r): no graphics driver for this card"; return 1; } ;;
+  esac
+  return 0
+}
+# The light blur for weaker graphics: a battery (laptops, the Legion Go, the ROG Ally), or Intel graphics that isn't Arc.
+firebox_light_auto() {
+  for s in "$FIREBOX_SYS"/class/power_supply/*; do
+    [ "$(cat "$s/type" 2>/dev/null)" = Battery ] && [ "$(cat "$s/scope" 2>/dev/null)" != Device ] && { echo "1 battery"; return 0; }
+  done
+  intel=0; other=0
+  for c in "$FIREBOX_SYS"/class/drm/card[0-9]*; do
+    case "${c##*/}" in *-*) continue ;; esac      # card0-DP-1 is a screen, not a card
+    v=$(cat "$c/device/vendor" 2>/dev/null); d=$(cat "$c/device/device" 2>/dev/null)
+    [ -n "$v" ] || continue
+    if [ "$v" = 0x8086 ]; then
+      case "$d" in 0x56*|0xe2*) other=1 ;; *) intel=1 ;; esac
+    else other=1; fi
+  done
+  if [ "$intel" = 1 ] && [ "$other" = 0 ]; then echo "1 intel"; else echo "0"; fi
+}
 firebox_ok() {
   [ -z "$HEARTH_SEAT" ] || return 1
-  firebox_on || return 1
-  if [ -f "${HEARTH_SAFE_FLAG:-/run/hearth/safe-graphics}" ]; then log "desktop: safe graphics this time, labwc instead of Firebox"; return 1; fi
+  if ! firebox_on; then log "desktop: Firebox is off (you turned it off); labwc"; firebox_fallback off "you turned Use Firebox off"; return 1; fi
+  if [ -f "${HEARTH_SAFE_FLAG:-/run/hearth/safe-graphics}" ]; then log "desktop: safe graphics this time, labwc instead of Firebox"; firebox_fallback safe "safe graphics this time"; return 1; fi
   if [ -e "$RUN/firebox-failed" ]; then log "desktop: Firebox didn't start earlier this sign-in, labwc instead"; return 1; fi
-  if [ "$(desk_fails firebox)" -ge 2 ]; then log "desktop: Firebox didn't start twice in a row; labwc until it's turned on again in Settings"; return 1; fi
-  if ! firebox_bin >/dev/null; then
+  if [ "$(desk_fails firebox)" -ge 2 ]; then
+    log "desktop: Firebox didn't start twice in a row; labwc until you choose Try Firebox again"
+    firebox_fallback twice "Firebox didn't start twice in a row"; return 1
+  fi
+  if ! bin=$(firebox_bin); then
     log "desktop: Firebox isn't installed; labwc instead"
-    [ -e "$RUN/firebox-missing-told" ] || { : >"$RUN/firebox-missing-told"; desk_notice firebox missing; }
+    firebox_fallback missing "Firebox isn't on this PC yet"
+    [ -e "$RUN/firebox-missing-told" ] || { : >"$RUN/firebox-missing-told"; firebox_tell_once missing; }
+    return 1
+  fi
+  if ! g=$(firebox_gpu "$bin"); then
+    kind=${g%% *}; why=${g#* }
+    log "desktop: Firebox can't run on this graphics ($why); labwc instead"
+    mkdir -p "$DESK_STATE"; printf '%s\n' "$why" >"$DESK_STATE/firebox-why.tmp" && mv -f "$DESK_STATE/firebox-why.tmp" "$DESK_STATE/firebox-why"
+    firebox_fallback "$kind" "$why"
+    firebox_tell_once "$kind"
     return 1
   fi
   return 0
 }
+# Firebox's own last lines (this start only, up to 40) copied into the session log when it fails: Send logs on a 1.18.0
+# image has session.log but not firebox.log (the owner's NVIDIA PC, Dec 12, 2026: "firebox ended right after starting
+# (code 0)" and nothing said why).
+firebox_log_tail() {
+  [ -f "$FIREBOX_LOGF" ] || return 0
+  log "firebox: its own last lines ($FIREBOX_LOGF):"
+  awk '/^--- /{n=0; next} {b[n++]=$0} END{s=(n>40?n-40:0); for(i=s;i<n;i++) print "firebox| " substr(b[i],1,300)}' "$FIREBOX_LOGF" >>"$LOG" 2>/dev/null
+  return 0
+}
 run_firebox() {
-  log "desktop mode: Mantel on Firebox (Liquid Glass behind windows)"
+  pref=$(firebox_pref)
+  log "desktop mode: Mantel on Firebox (Liquid Glass behind windows$([ "$pref" = default ] && echo '; the default'))"
   FIREBOX_LOGF="$(dirname "$LOG")/firebox.log"
   [ -f "$FIREBOX_LOGF" ] && [ "$(wc -c <"$FIREBOX_LOGF")" -gt 1000000 ] && mv -f "$FIREBOX_LOGF" "$FIREBOX_LOGF.old"
   echo "--- $(date '+%F %T') Desktop Mode (Firebox)" >>"$FIREBOX_LOGF"
@@ -849,8 +948,13 @@ run_firebox() {
     export WLR_NO_HARDWARE_CURSORS=1
     log "nvidia: software cursor"
   fi
+  la=$(firebox_light_auto)
+  FIREBOX_LIGHT_AUTO=${la%% *}; export FIREBOX_LIGHT_AUTO
+  printf '%s\n' "$la" >"$RUN/firebox-light" 2>/dev/null
+  [ "$FIREBOX_LIGHT_AUTO" = 1 ] && log "firebox: weaker graphics (${la#* }): the light blur unless Blur quality says Full"
   mantel_rust_archived
-  rm -f "$RUN/hearth-shell-up"
+  rm -f "$RUN/hearth-shell-up" "$RUN/firebox-fallback"
+  FIREBOX_KIND=failed
   HEARTH_WM=firebox sh -c 'HEARTH_DESKTOP_PID=$$; export HEARTH_DESKTOP_PID HEARTH_WM; exec "$1" -C "$2"' sh "$bin" "$CONF" >>"$FIREBOX_LOGF" 2>&1 &
   fpid=$!
   echo "$fpid" >"$RUN/firebox.pid"
@@ -865,33 +969,51 @@ run_firebox() {
     FIREBOX_WHY="the desktop (Mantel) wasn't up after ${FIREBOX_UP_SECS} seconds"
     kill -TERM "$fpid" 2>/dev/null; sleep 3; kill -KILL "$fpid" 2>/dev/null
   fi
-  [ "$up" = 1 ] && log "firebox: Mantel up after $(( $(date +%s) - started ))s"
+  if [ "$up" = 1 ]; then
+    log "firebox: Mantel up after $(( $(date +%s) - started ))s"
+    rm -f "$DESK_STATE/firebox-told"   # it works here: a reason that comes back later is told again
+  fi
   wait "$fpid"; rc=$?
   rm -f "$RUN/firebox.pid"
   if [ -s "$NEXT" ]; then [ "$up" = 1 ] && desk_fails_reset firebox; log "firebox ended (code $rc)"; return "$rc"; fi
   last=$(grep -E "ERROR|error" "$FIREBOX_LOGF" 2>/dev/null | tail -n 1 | cut -c1-200)
   if [ "$up" = 0 ]; then
     log "firebox ended before Mantel came up (code $rc)"
+    firebox_log_tail
     [ -n "$FIREBOX_WHY" ] || FIREBOX_WHY="firebox ended before the desktop came up (code $rc)${last:+: $last}"
     return 200
   fi
   if [ $(( $(date +%s) - started )) -lt "$FIREBOX_EARLY_SECS" ]; then
     log "firebox ended right after starting (code $rc)"
+    firebox_log_tail
     FIREBOX_WHY="firebox ended right after starting (code $rc)${last:+: $last}"
     return 200
   fi
-  # Ended by itself with no switch asked for: a crash is a failure like not starting (red flag 2: returning its code
-  # would end the session, and one that keeps crashing would loop the sign-in); labwc for the rest of this sign-in.
+  # Ended by itself with no switch asked for: a crash (red flag 2: returning its code would end the session, and one
+  # that keeps crashing would loop the sign-in). It was up, so it works on this PC: one crash starts Firebox again
+  # (202); a second within FIREBOX_CRASH_WINDOW is a crash loop: labwc for the rest of this sign-in (200).
   if [ "$rc" -ne 0 ]; then
-    log "firebox crashed after $(( $(date +%s) - started ))s (code $rc); labwc for the rest of this sign-in"
-    FIREBOX_WHY="firebox stopped (code $rc)${last:+: $last}"
-    return 200
+    now=$(date +%s)
+    prev=$(tail -n 1 "$RUN/firebox-crashes" 2>/dev/null)
+    echo "$now" >>"$RUN/firebox-crashes"
+    desk_fails_reset firebox   # it did start: a crash isn't "didn't start"
+    if [ -n "$prev" ] && [ $(( now - prev )) -lt "$FIREBOX_CRASH_WINDOW" ]; then
+      log "firebox crashed again after $(( now - started ))s (code $rc), $(( now - prev ))s after the last crash"
+      firebox_log_tail
+      FIREBOX_WHY="firebox stopped twice within a few minutes (code $rc)${last:+: $last}"
+      FIREBOX_KIND=crashed
+      return 200
+    fi
+    log "firebox crashed after $(( now - started ))s (code $rc); starting it again"
+    firebox_log_tail
+    desk_notice firebox restarted
+    return 202
   fi
   desk_fails_reset firebox
   log "firebox ended (code $rc)"
   return "$rc"
 }
-# What a Firebox that didn't come up leaves behind, before labwc starts.
+# What a Firebox that didn't come up leaves behind, before labwc (or Firebox again) starts.
 settle_firebox() {
   pkill -TERM -u "$(id -u)" -x quickshell 2>/dev/null
   [ -n "$fpid" ] && kill -KILL "$fpid" 2>/dev/null
@@ -1628,6 +1750,8 @@ SHIM
     # Xwayland waits for each frame's buffers to go idle before handing them to gamescope, which can hang a game's
     # first frames: vk_xwayland_wait_ready=false, as SteamOS. vkd3d-proton's swap chain latency (older vkd3d set it
     # too low: a game stuck or stuttering at its first frames). Each is only a default: one you set yourself stays.
+    # dash (Debian's sh) has ulimit -n and -H
+    # shellcheck disable=SC3045
     ulimit -n 524288 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || :
     export vk_xwayland_wait_ready="${vk_xwayland_wait_ready:-false}" VKD3D_SWAPCHAIN_LATENCY_FRAMES="${VKD3D_SWAPCHAIN_LATENCY_FRAMES:-3}"
     # The rest of what SteamOS tells Steam (its Settings' tearing, scaling and drive options, its keyboard in Qt

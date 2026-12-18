@@ -1,5 +1,5 @@
 {
- "branch": "feature/mantel-overhaul",
+ "branch": "hearth/mantel-overhaul",
  "settings": {
   "look": "glass",
   "glassMaterial": "on",
@@ -81,58 +81,58 @@
  ],
  "weather": {
   "place": "Springfield",
-  "temp": "38°",
-  "unit": "°F",
+  "temp": "38\u00b0",
+  "unit": "\u00b0F",
   "text": "Clear tonight",
   "day": false,
-  "line": "38° Clear tonight",
+  "line": "38\u00b0 Clear tonight",
   "hours": [
    {
     "time": "8 PM",
-    "temp": "36°"
+    "temp": "36\u00b0"
    },
    {
     "time": "9 PM",
-    "temp": "35°"
+    "temp": "35\u00b0"
    },
    {
     "time": "10 PM",
-    "temp": "33°"
+    "temp": "33\u00b0"
    },
    {
     "time": "11 PM",
-    "temp": "31°"
+    "temp": "31\u00b0"
    },
    {
     "time": "12 AM",
-    "temp": "30°"
+    "temp": "30\u00b0"
    }
   ],
   "days": [
    {
     "day": "Sun",
-    "hi": "47°",
-    "lo": "30°"
+    "hi": "47\u00b0",
+    "lo": "30\u00b0"
    },
    {
     "day": "Mon",
-    "hi": "45°",
-    "lo": "32°"
+    "hi": "45\u00b0",
+    "lo": "32\u00b0"
    },
    {
     "day": "Tue",
-    "hi": "41°",
-    "lo": "35°"
+    "hi": "41\u00b0",
+    "lo": "35\u00b0"
    },
    {
     "day": "Wed",
-    "hi": "33°",
-    "lo": "24°"
+    "hi": "33\u00b0",
+    "lo": "24\u00b0"
    },
    {
     "day": "Thu",
-    "hi": "39°",
-    "lo": "27°"
+    "hi": "39\u00b0",
+    "lo": "27\u00b0"
    }
   ]
  },
@@ -222,7 +222,7 @@
     "name": "Couch",
     "icon": "couch",
     "color": "#f2b01e",
-    "line": "TV · controller",
+    "line": "TV \u00b7 controller",
     "order": 1,
     "screen": "HDMI-A-2",
     "ask": "ask",
@@ -241,7 +241,22 @@
       "when": "controller",
       "on": true
      }
-    ]
+    ],
+    "look": {
+     "look": {
+      "look": "glass"
+     },
+     "accent": {
+      "accent": "#f2b01e"
+     },
+     "appMenu": {
+      "appMenu": "tiles"
+     },
+     "text": {
+      "fontFamily": "Inter",
+      "textScale": 1.5
+     }
+    }
    },
    "act:game": {
     "name": "Game",

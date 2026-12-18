@@ -215,6 +215,22 @@ pub fn targets(a: &App) -> Vec<Target> {
                 if e.part.is_some() {
                     v.push(tg("builtin-one", 1, Some(Msg::PartRemove(id.clone()))));
                     v.push(tg("whats-new", 1, Some(Msg::ToggleNew(id.clone()))));
+                    if !e.test && e.part.as_ref().is_some_and(|p| p.id == "hearth-session") {
+                        let locked = !a.signin_busy && crate::signin_locked();
+                        if locked {
+                            v.push(tg("signin-unlock", 2, Some(Msg::OpenSettings("updates".into()))));
+                        } else if a.signin_confirm.is_some() {
+                            v.push(tg("signin-cancel", 2, Some(Msg::SigninCancel)));
+                            v.push(tg("signin-confirm", 2, Some(Msg::SigninConfirm)));
+                        } else if !a.signin_busy && crate::signin_available() {
+                            v.push(tg("signin-action", 2, Some(Msg::SigninAsk)));
+                        }
+                        if (a.signin_confirm.is_none() || locked) && !a.offline()
+                            && !a.part_busy.contains(id) && a.part_offer(e).is_some()
+                        {
+                            v.push(tg("signin-update", 2, Some(Msg::PartUpdate(id.clone()))));
+                        }
+                    }
                 }
             }
         }
@@ -544,7 +560,7 @@ fn title_bar(a: &App) -> E<'_, Msg> {
     };
     container(row![drag, wbtn(ui::G::Minimize, Msg::Minimize), wbtn(ui::G::Maximize, Msg::Maximize), wbtn(ui::G::Close, Msg::Close), gap(z(10.0), 1.0)].align_y(iced::Center))
         .width(Length::Fill)
-        .style(look::bx(tn.side, 0.0, None))
+        .style(ui::surface(p, tn.side, 0.0, None))
         .into()
 }
 
@@ -556,18 +572,29 @@ fn search_box(a: &App) -> E<'_, Msg> {
         .on_input(Msg::Search)
         .size(f(17.0))
         .padding(0.0)
-        .style(move |_t: &Theme, _s| text_input::Style {
-            background: iced::Background::Color(Color::TRANSPARENT),
-            border: iced::Border::default(),
-            icon: tn.muted,
-            placeholder: tn.muted,
-            value: tn.text,
-            selection: Pal::a(accent(), 0.35),
+        .style(move |theme: &Theme, status| {
+            if p.glass_alpha().is_some() {
+                let mut st = ui::field_style(p)(theme, status);
+                // the chrome around the field is the glass; the input itself stays clear
+                st.background = iced::Background::Color(Color::TRANSPARENT);
+                st.border = iced::Border::default();
+                st.selection = Pal::a(accent(), 0.35);
+                st
+            } else {
+                text_input::Style {
+                    background: iced::Background::Color(Color::TRANSPARENT),
+                    border: iced::Border::default(),
+                    icon: tn.muted,
+                    placeholder: tn.muted,
+                    value: tn.text,
+                    selection: Pal::a(accent(), 0.35),
+                }
+            }
         });
     let cap = container(tm("Y", f(15.0), tn.muted)).padding(look::pad(1.0, z(7.0), 1.0, z(7.0))).style(look::bx(Color::TRANSPARENT, 4.0, Some((Pal::mix(tn.line, tn.text, 0.12), 1.0))));
     container(row![t("⌕", f(14.0), tn.muted), field.width(Length::Fill), cap].spacing(z(10.0)).align_y(iced::Center))
         .padding(look::pad(z(12.0), z(14.0), z(12.0), z(14.0)))
-        .style(look::bx(tn.page, 7.0, Some((tn.line, 1.0))))
+        .style(ui::surface(p, tn.page, 7.0, Some((tn.line, 1.0))))
         .into()
 }
 
@@ -581,10 +608,22 @@ fn sidebar(a: &App) -> E<'_, Msg> {
             || (pg == Page::Yours && matches!(&a.page, Page::App(id) | Page::Repair(id) if a.inst.contains_key(id)))
             || (pg == Page::Home && matches!(&a.page, Page::App(id) if !a.inst.contains_key(id)))
             || (pg == Page::Updates && a.page == Page::Work);
-        let bar = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(z(22.0))).style(look::bx(if here { accent() } else { Color::TRANSPARENT }, 2.0, None));
+        let bar_bg = if !here {
+            Color::TRANSPARENT
+        } else if p.glass_alpha().is_some() {
+            p.glass_surface(accent(), look::ink())
+        } else {
+            accent()
+        };
+        let bar = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(z(22.0))).style(look::bx(bar_bg, 2.0, None));
         let mut r = row![container(t(icon, f(16.0), tn.muted)).center_x(Length::Fixed(z(22.0))), gap(z(14.0), 1.0), t(label, f(18.0), Pal::mix(tn.text, tn.muted, 0.12))].align_y(iced::Center);
         if pg == Page::Updates && n_up > 0 {
-            r = r.push(Space::new().width(Length::Fill)).push(container(tb(n_up.to_string(), f(13.0), look::ink())).padding(look::pad(1.0, z(9.0), 1.0, z(9.0))).style(look::bx(accent(), 8.0, None)));
+            let (badge_bg, badge_line) = if p.glass_alpha().is_some() {
+                (p.glass_surface(accent(), look::ink()), Some((p.glass_rim(), 1.0)))
+            } else {
+                (accent(), None)
+            };
+            r = r.push(Space::new().width(Length::Fill)).push(container(tb(n_up.to_string(), f(13.0), look::ink())).padding(look::pad(1.0, z(9.0), 1.0, z(9.0))).style(look::bx(badge_bg, 8.0, badge_line)));
         }
         let item = container(r).padding(look::pad(z(13.0), z(16.0), z(13.0), z(16.0))).width(Length::Fill).style(look::bx(if here { tn.card2 } else { Color::TRANSPARENT }, 7.0, None));
         nav = nav.push(row![bar, click(item, Some(Msg::Go(pg)))].align_y(iced::Center).spacing(0.0));
@@ -757,7 +796,17 @@ fn home(a: &App) -> E<'_, Msg> {
         )
         .padding(look::pad(z(16.0), z(20.0), z(16.0), z(20.0)))
         .width(Length::Fill)
-        .style(look::bx(Color::from_rgb8(0x2a, 0x25, 0x16), 9.0, Some((Color::from_rgb8(0x5d, 0x4c, 0x1c), 1.0))));
+        .style({
+            let banner_bg = Color::from_rgb8(0x2a, 0x25, 0x16);
+            let banner_line = Color::from_rgb8(0x5d, 0x4c, 0x1c);
+            let banner_fg = Color::from_rgb8(0xf5, 0xdc, 0x9a);
+            let (bg, line) = if p.glass_alpha().is_some() {
+                (p.glass_surface(banner_bg, banner_fg), Some((p.glass_rim(), 1.0)))
+            } else {
+                (banner_bg, Some((banner_line, 1.0)))
+            };
+            look::bx(bg, 9.0, line)
+        });
         c = c.push(banner);
     } else {
         let checked = if a.checking && a.seen.checked == 0 { "Looking for updates…".to_string() } else { format!("Checked for updates {}", ago(a, a.seen.checked)) };
@@ -1039,6 +1088,47 @@ fn test_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     Column::new().push(app_head(a, e)).push(lower).into()
 }
 
+fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
+    let p = a.p;
+    let tn = tone(&p);
+    let on = crate::signin_installed();
+    let locked = !a.signin_busy && crate::signin_locked();
+    let confirmation = a.signin_confirm.filter(|_| !locked);
+    let change = match confirmation {
+        None if locked => crate::SIGNIN_LOCKED,
+        Some(false) => "Restore the sign-in setup you had before? It applies the next time you sign in.",
+        Some(true) => "Use the Store Session the next time you sign in? You can still choose Hearth (built-in) and undo this here.",
+        None if on && crate::signin_enabled() => "Sign-in is set up to use Session updates. The built-in Session is still available.",
+        None if on => "The sign-in helper is installed, but Hearth couldn't verify the current selection. You can undo the setup here.",
+        None if !crate::signin_available() => "Get the Session update to set up Store Session updates on this PC.",
+        None => "Set up this PC to use Session updates when you sign in.",
+    };
+    let mut body = column![ts("Session updates at sign-in", f(21.0), tn.text), t(change, f(16.0), tn.muted)].spacing(z(10.0));
+    if let Some(enable) = confirmation {
+        body = body.push(t("Administrator approval is required. You can sign out when you're ready.", f(15.0), tn.muted));
+        body = body.push(row![
+            btn(&p, "Cancel", B::Normal, false, lit(a, "signin-cancel"), Some(Msg::SigninCancel)),
+            btn(&p, if enable { "Set up sign-in" } else { "Restore previous setup" }, B::Primary, false, lit(a, "signin-confirm"), Some(Msg::SigninConfirm)),
+        ].spacing(z(10.0)));
+    } else {
+        let msg = if !a.signin_busy && crate::signin_available() { Some(Msg::SigninAsk) } else { None };
+        let label = if a.signin_busy { "Changing sign-in…" } else if on { "Undo sign-in change" } else { "Set up sign-in…" };
+        let mut actions = Row::new().spacing(z(10.0));
+        if locked {
+            actions = actions.push(btn(&p, "Open Updates & Recovery", B::Primary, false, lit(a, "signin-unlock"), Some(Msg::OpenSettings("updates".into()))));
+        } else if crate::signin_available() || a.signin_busy {
+            actions = actions.push(btn(&p, label, if on { B::Normal } else { B::Primary }, false, lit(a, "signin-action"), msg));
+        }
+        if a.part_offer(e).is_some() {
+            let updating = a.part_busy.contains(&e.id);
+            let get = if !a.offline() && !updating { Some(Msg::PartUpdate(e.id.clone())) } else { None };
+            actions = actions.push(btn(&p, if updating { "Getting Session update…" } else { "Get Session update" }, B::Normal, false, lit(a, "signin-update"), get));
+        }
+        body = body.push(actions);
+    }
+    card(&p, body, false)
+}
+
 fn part_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let p = a.p;
     let tn = tone(&p);
@@ -1077,7 +1167,11 @@ fn part_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     .spacing(z(10.0));
     facts = facts.push(container(buttons).padding(look::pad(z(16.0), 0.0, 0.0, 0.0)));
     let lower = row![card(&p, left, false).into_width(140), card(&p, facts, false).into_width(100)].spacing(z(18.0));
-    Column::new().push(app_head(a, e)).push(lower).into()
+    let mut page = Column::new().push(app_head(a, e));
+    if e.part.as_ref().is_some_and(|p| p.id == "hearth-session") {
+        page = page.push(container(signin_card(a, e)).padding(look::pad(0.0, 0.0, z(18.0), 0.0)));
+    }
+    page.push(lower).into()
 }
 
 fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
@@ -1175,13 +1269,22 @@ fn menu(a: &App) -> E<'_, Msg> {
         } else {
             container(t(sym, f(15.0), tn.muted)).center_x(Length::Fixed(z(20.0))).into()
         };
+        let on_bg = Pal::mix(tn.card2, tn.text, 0.06);
+        let (row_bg, row_line) = if on {
+            let bg = if p.glass_alpha().is_some() { p.glass_surface(on_bg, tn.text) } else { on_bg };
+            (bg, Some((accent(), 2.0)))
+        } else {
+            (Color::TRANSPARENT, None)
+        };
         let r = container(row![icon, t(label, f(17.0), fg)].spacing(z(12.0)).align_y(iced::Center))
             .padding(look::pad(z(13.0), z(16.0), z(13.0), z(16.0)))
             .width(Length::Fill)
-            .style(look::bx(if on { Pal::mix(tn.card2, tn.text, 0.06) } else { Color::TRANSPARENT }, 6.0, if on { Some((accent(), 2.0)) } else { None }));
+            .style(look::bx(row_bg, 6.0, row_line));
         c = c.push(click(r, Some(m)));
     }
-    let m = container(c).padding(z(8.0)).width(Length::Fixed(z(360.0))).style(look::bx(Pal::mix(tn.card, tn.text, 0.03), 9.0, Some((Pal::mix(tn.line, tn.text, 0.08), 1.0))));
+    let menu_tint = Pal::mix(tn.card, tn.text, 0.03);
+    let menu_line = Pal::mix(tn.line, tn.text, 0.08);
+    let m = container(c).padding(z(8.0)).width(Length::Fixed(z(360.0))).style(ui::surface(p, menu_tint, 9.0, Some((menu_line, 1.0))));
     container(iced::widget::opaque(m)).width(Length::Fill).align_x(iced::Right).padding(look::pad(z(200.0), z(50.0), 0.0, 0.0)).into()
 }
 
@@ -1537,7 +1640,7 @@ fn uninstall_dialog(a: &App) -> E<'_, Msg> {
     let keep_row = container(row![column![t("Keep my settings and data", f(19.0), tn.text), t(note, f(15.0), tn.muted)].spacing(z(4.0)).width(Length::Fill), switch(&p, d.keep, false, Some(Msg::DlgKeep))].spacing(z(18.0)).align_y(iced::Center))
         .padding(look::pad(z(18.0), z(22.0), z(18.0), z(22.0)))
         .width(Length::Fill)
-        .style(look::bx(Pal::mix(tn.card, tn.text, 0.02), 9.0, None));
+        .style(ui::surface(p, Pal::mix(tn.card, tn.text, 0.02), 9.0, None));
     let keep_row = ring(d.focus == 0, 9.0, click(keep_row, Some(Msg::DlgKeep)));
     let facts = column![
         kv(&p, "The app", if e.kind == Kind::Store { format!("{} {} · {}", e.name, a.parts.get(&e.id).map(|h| h.version.clone()).unwrap_or_default(), installs_as(e)) } else { format!("{} {} · AppImage in your home folder · {}", e.name, i.version, mb(i.size, false)) }, None, false),
@@ -1553,7 +1656,7 @@ fn uninstall_dialog(a: &App) -> E<'_, Msg> {
         gap(1.0, z(26.0)),
         row![Space::new().width(Length::Fill), btn(&p, "Cancel", B::Normal, true, d.focus == 1, Some(Msg::DlgCancel)), btn(&p, "Uninstall", B::Danger, true, d.focus == 2, Some(Msg::DlgUninstall))].spacing(z(12.0)),
     ];
-    container(body).padding(look::pad(z(34.0), z(38.0), z(34.0), z(38.0))).width(Length::Fixed(z(860.0))).style(look::bx(Pal::mix(tn.page, tn.card, 0.6), 12.0, Some((Pal::mix(tn.line, tn.text, 0.08), 1.0)))).into()
+    container(body).padding(look::pad(z(34.0), z(38.0), z(34.0), z(38.0))).width(Length::Fixed(z(860.0))).style(ui::surface(p, Pal::mix(tn.page, tn.card, 0.6), 12.0, Some((Pal::mix(tn.line, tn.text, 0.08), 1.0)))).into()
 }
 
 // ------------------------------------------------------------------ 9. Store settings (store-9)

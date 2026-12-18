@@ -169,11 +169,23 @@ Scope {
     LazyLoader {
         active: wt.runShown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
             id: runWin
             title: "Run"
             implicitWidth: 600
             implicitHeight: 420
-            color: Theme.bg
+            color: Theme.clearTiles ? "transparent" : Theme.bg
+            Loader {
+                anchors.fill: parent
+                z: -1
+                id: runGlass
+                active: Theme.frame === "frost" && !Theme.glassOff
+                source: "Frame.qml"
+                onLoaded: { item.rad = Qt.binding(() => Theme.r(22)); item.body = true; item.firebox = Qt.binding(() => DeskState.firebox); }
+            }
+            Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = runWin; item.glass = runGlass; item.radius = Qt.binding(() => Theme.r(22)); item.on = Qt.binding(() => Theme.seeThrough); } }
             visible: true
             onVisibleChanged: if (!visible) wt.runShown = false
             Component.onCompleted: wt.runView = runLoader
@@ -211,11 +223,23 @@ Scope {
     LazyLoader {
         active: wt.devShown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
             id: devWin
             title: "Device Manager"
             implicitWidth: 1100
             implicitHeight: 720
-            color: Theme.bg
+            color: Theme.clearTiles ? "transparent" : Theme.bg
+            Loader {
+                anchors.fill: parent
+                z: -1
+                id: devGlass
+                active: Theme.frame === "frost" && !Theme.glassOff
+                source: "Frame.qml"
+                onLoaded: { item.rad = Qt.binding(() => Theme.r(22)); item.body = true; item.firebox = Qt.binding(() => DeskState.firebox); }
+            }
+            Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = devWin; item.glass = devGlass; item.radius = Qt.binding(() => Theme.r(22)); item.on = Qt.binding(() => Theme.seeThrough); } }
             visible: true
             onVisibleChanged: if (!visible) wt.devShown = false
             Component.onCompleted: wt.devView = devLoader

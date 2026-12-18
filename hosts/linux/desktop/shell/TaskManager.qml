@@ -102,11 +102,25 @@ Scope {
     LazyLoader {
         active: tm.shown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
             id: win
             title: tm.onTop ? "Task Manager (always on top)" : "Task Manager"
             implicitWidth: 1180
             implicitHeight: 760
-            color: Theme.bg
+            readonly property color glassTint: Theme.panel
+            color: Theme.seeThrough ? Qt.rgba(glassTint.r, glassTint.g, glassTint.b, Theme.seeAlpha) : Theme.bg
+            Loader {
+                active: DeskState.firebox
+                source: "FireboxBlur.qml"
+                onLoaded: {
+                    item.window = win
+                    item.glass = view
+                    item.radius = 0
+                    item.on = Qt.binding(() => Theme.seeThrough)
+                }
+            }
             visible: true
             onVisibleChanged: if (!visible) tm.shown = false
             Component.onCompleted: tm.view = view
@@ -114,11 +128,21 @@ Scope {
 
             Loader {
                 id: view
+                // The view has its own full-page backing rectangle. Keep its cards and text opaque.
+                readonly property Item pageBackground: item
+                    ? item.children.find(child => child.color !== undefined && child.anchors.fill === item) || null
+                    : null
                 anchors.fill: parent
                 focus: true
                 source: "TaskManagerView.qml"
                 onStatusChanged: if (status === Loader.Error) console.warn("Task Manager: its page (TaskManagerView.qml) couldn't load")
                 onLoaded: if (item && item.start) item.start()
+            }
+            Binding {
+                target: view.pageBackground
+                property: "visible"
+                value: false
+                when: view.pageBackground !== null && Theme.seeThrough
             }
             Text {
                 anchors.centerIn: parent

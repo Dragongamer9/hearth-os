@@ -142,7 +142,7 @@ fn tile<'a>(p: &Pal, label: &str, big: String, of: String, sub: String, frac: Op
     if !sub.is_empty() {
         c = c.push(t(sub, sz(13.0), p.muted));
     }
-    container(c).padding(Padding { top: 14.0, right: 16.0, bottom: 14.0, left: 16.0 }).width(Length::FillPortion(1)).height(Length::Fixed(sz(104.0))).style(ui::boxed(p.panel, p.r(12.0), None)).into()
+    container(c).padding(Padding { top: 14.0, right: 16.0, bottom: 14.0, left: 16.0 }).width(Length::FillPortion(1)).height(Length::Fixed(sz(104.0))).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), None)).into()
 }
 
 pub fn overview<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {

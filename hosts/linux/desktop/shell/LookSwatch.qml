@@ -80,7 +80,7 @@ Rectangle {
         visible: sw.group === "text"
         anchors.centerIn: parent
         text: "Aa"; color: Theme.text
-        font.family: String(sw.v.fontFamily || "") || Theme.font; font.pixelSize: 18; font.weight: Font.DemiBold
+        font.family: String(sw.v.fontFamily || "") || Theme.font; font.pixelSize: Math.round(18 * (typeof sw.v.textScale === "number" && sw.v.textScale > 0 ? Math.min(1.5, sw.v.textScale) : 1)); font.weight: Font.DemiBold
     }
     // Sounds: on or off
     Icon {

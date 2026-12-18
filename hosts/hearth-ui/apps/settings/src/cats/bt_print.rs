@@ -638,7 +638,7 @@ fn scanners_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     c = c.push(press(&p, G::Update, "Look again", "", Some(M::Look)));
     c = c.push(go_row(&p, G::Folder, "Scan to PDF", "Several pages into one PDF", M::Go("scan-pdf")));
     if let Some(h) = &s.picture {
-        c = c.push(container(image(h.clone()).width(Length::Fill).height(Length::Fixed(312.0))).padding(14.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(12.0), None)));
+        c = c.push(container(image(h.clone()).width(Length::Fill).height(Length::Fixed(312.0))).padding(14.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), None)));
     }
     c.push(said(&p, &s.say)).into()
 }
@@ -702,7 +702,7 @@ fn pdf_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
                     container(image(h.clone()).width(Length::Fixed(130.0)).height(Length::Fixed(172.0))).center_x(Length::Fill),
                     tm(format!("Page {}", i + 1), sz(13.0), p.text),
                     acts,
-                ].spacing(6.0)).padding(10.0).width(Length::Fixed(170.0)).style(ui::boxed(p.panel2, 10.0, None)));
+                ].spacing(6.0)).padding(10.0).width(Length::Fixed(170.0)).style(crate::widgets::surface(p.to_owned(), p.panel2, 10.0, None)));
             }
             grid = grid.push(r);
         }

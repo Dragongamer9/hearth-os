@@ -202,7 +202,7 @@ impl App {
                     ui::Kind::Normal => if hover && enabled { p.hover() } else { Color::TRANSPARENT },
                 };
                 button::Style {
-                    background: Some(Background::Color(bg)),
+                    background: Some(Background::Color(if bg.a > 0.0 { p.glass_surface(bg, fg) } else { bg })),
                     text_color: fg,
                     border: Border { color: if kind == ui::Kind::Normal { p.line } else { Color::TRANSPARENT }, width: if kind == ui::Kind::Normal { 1.0 } else { 0.0 }, radius: r.into() },
                     shadow: Shadow::default(),
@@ -222,14 +222,14 @@ impl App {
         for (k, what) in items {
             r = r.push(
                 row![
-                    container(tb(*k, self.s(11.0), p.ink)).center_x(Length::Fixed(self.s(22.0))).center_y(Length::Fixed(self.s(22.0))).style(ui::boxed(p.muted, self.s(11.0), None)),
+                    container(tb(*k, self.s(11.0), p.ink)).center_x(Length::Fixed(self.s(22.0))).center_y(Length::Fixed(self.s(22.0))).style(glass_box(&p, p.ink, p.muted, self.s(11.0), None)),
                     t(*what, self.s(12.0), p.muted)
                 ]
                 .spacing(8.0)
                 .align_y(iced::Center),
             );
         }
-        container(r).padding(Padding { top: 10.0, right: 18.0, bottom: 12.0, left: 18.0 }).width(Length::Fill).style(ui::boxed(Pal::mix(self.p.bg, Color::BLACK, 0.25), 0.0, None)).into()
+        container(r).padding(Padding { top: 10.0, right: 18.0, bottom: 12.0, left: 18.0 }).width(Length::Fill).style(glass_box(&p, p.text, Pal::mix(self.p.bg, Color::BLACK, 0.25), 0.0, None)).into()
     }
 }
 
@@ -405,7 +405,7 @@ fn frame<'a>(a: &'a App, title: &'static str, mark: G, body: Element<'a, Msg>, h
             container(row![gap(14.0, 1.0), glyph(mark, p.accent, 16.0, 2.0), gap(10.0, 1.0), tm(title, 13.0, p.text)].align_y(iced::Center))
                 .width(Length::Fill)
                 .center_y(Length::Fixed(40.0))
-                .style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.3), 0.0, None)),
+                .style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.3), 0.0, None)),
         )
         .on_press(Msg::Drag)
         .into()
@@ -520,7 +520,7 @@ fn view(a: &App) -> Element<'_, Msg> {
             let secs = 60u64.saturating_sub(now_ms().saturating_sub(a.started) / 1000);
             let sees = if a.what == "games" { "your games (Steam's Big Picture) on this screen" } else { "this PC's whole screen" };
             let who: Element<Msg> = row![
-                container(glyph(G::Users, p.ink, a.s(22.0), 2.0)).center_x(Length::Fixed(a.s(46.0))).center_y(Length::Fixed(a.s(46.0))).style(ui::boxed(p.accent, a.s(23.0), None)),
+                container(glyph(G::Users, p.ink, a.s(22.0), 2.0)).center_x(Length::Fixed(a.s(46.0))).center_y(Length::Fixed(a.s(46.0))).style(glass_box(&p, p.ink, p.accent, a.s(23.0), None)),
                 column![tb(format!("{} wants to connect", a.name), a.s(20.0), p.text), t("Family and friends · Moonlight", a.s(13.0), p.muted)].spacing(2.0)
             ]
             .spacing(14.0)
@@ -598,7 +598,7 @@ fn view(a: &App) -> Element<'_, Msg> {
             let focused = a.big && a.fr == ri;
             let mut d = Column::new().spacing(a.s(10.0));
             let input = text_input("Add with a code: the code their PC shows (like 482 913 or K7M-4QX-92HC)", &a.code)
-                .on_input(Msg::Code)
+                .style(hearth_ui::ui::field_style(p)).on_input(Msg::Code)
                 .on_submit(Msg::Join)
                 .size(a.s(14.0))
                 .padding(a.s(10.0));
@@ -634,7 +634,7 @@ fn view(a: &App) -> Element<'_, Msg> {
 fn card<'a>(a: &'a App, g: G, dot: Color, title: String, sub: String, buttons: Vec<Element<'a, Msg>>, focused: bool) -> Element<'a, Msg> {
     let p = a.p;
     let mut r = iced::widget::Row::new().spacing(12.0).align_y(iced::Center);
-    r = r.push(container(glyph(g, p.muted, a.s(20.0), 1.8)).center_x(Length::Fixed(a.s(40.0))).center_y(Length::Fixed(a.s(40.0))).style(ui::boxed(p.panel2, p.r(8.0), None)));
+    r = r.push(container(glyph(g, p.muted, a.s(20.0), 1.8)).center_x(Length::Fixed(a.s(40.0))).center_y(Length::Fixed(a.s(40.0))).style(glass_box(&p, p.text, p.panel2, p.r(8.0), None)));
     r = r.push(
         column![
             row![tm(title, a.s(15.0), p.text), container(Space::new()).width(Length::Fixed(a.s(8.0))).height(Length::Fixed(a.s(8.0))).style(ui::boxed(dot, a.s(4.0), None))].spacing(8.0).align_y(iced::Center),
@@ -646,7 +646,7 @@ fn card<'a>(a: &'a App, g: G, dot: Color, title: String, sub: String, buttons: V
     for b in buttons {
         r = r.push(b);
     }
-    let inner = container(r).padding(Padding { top: a.s(12.0), right: 14.0, bottom: a.s(12.0), left: 14.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), Some((if focused { p.accent } else { p.line }, if focused { 2.0 } else { 1.0 }))));
+    let inner = container(r).padding(Padding { top: a.s(12.0), right: 14.0, bottom: a.s(12.0), left: 14.0 }).width(Length::Fill).style(glass_box(&p, p.text, p.panel, p.r(10.0), Some((if focused { p.accent } else { p.line }, if focused { 2.0 } else { 1.0 }))));
     mouse_area(inner).interaction(mouse::Interaction::Idle).into()
 }
 
@@ -698,4 +698,28 @@ fn main() -> iced::Result {
         .window(w)
         .default_font(app::INTER)
         .run()
+}
+
+// The rim is painted within the widget. Keep existing focus and status lines.
+fn glass_box(
+    p: &hearth_ui::Pal, ink: iced::Color, tint: iced::Color, radius: f32,
+    line: Option<(iced::Color, f32)>,
+) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    let glass = p.glass_alpha().is_some() && tint.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && c == p.line => Some((p.glass_rim(), w)),
+        None if glass && radius > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    hearth_ui::ui::boxed(if glass { p.glass_surface(tint, ink) } else { tint }, radius, edge)
+}
+
+#[test]
+fn family_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

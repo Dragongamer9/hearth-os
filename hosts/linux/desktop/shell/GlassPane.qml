@@ -77,11 +77,18 @@ Item {
     readonly property real ox: -at.x - windowAt.x   // the wallpaper's top-left, in this surface's coordinates
     readonly property real oy: -at.y - windowAt.y
 
-    readonly property string wall: Theme.wall
+    // The same picture the desktop shows on this screen (Wallpaper.qml: the screen's own, the slideshow, the picture of
+    // the day, the light/dark pair, the activity's, then yours), live; never another stored one (the owner, Dec 12: the
+    // glass showed a picture that wasn't his wallpaper)
+    readonly property string screenName: gp.Window.window && gp.Window.window.screen ? gp.Window.window.screen.name : ""
+    readonly property string wall: WallShow.forScreen(screenName)
     readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
     // The wallpaper as a picture: a file, a built-in one, or a moving one's still picture (the moving ones drawn in
     // QML, Scene.qml, are drawn into the backdrop once).
-    readonly property string picture: wall.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + wall.slice(8) + ".jpg")
+    // An app window's body (Files) never draws a copy of the wallpaper: it can't know where on the screen the window
+    // is, so the copy never lined up (the owner, Dec 12: "the moon inside the window doesn't line up with the real
+    // one"). On Firebox it's the real windows behind (through); on stock labwc a mostly solid veil.
+    readonly property string picture: body && !through ? "" : wall.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + wall.slice(8) + ".jpg")
         : wall.startsWith("/") ? "file://" + wall.split("/").map(encodeURIComponent).join("/")
         : ["lava", "aurora", "tide", "ridges", "motes"].indexOf(scene) >= 0 ? Qt.resolvedUrl("images/wall-" + scene + ".jpg") : ""
 

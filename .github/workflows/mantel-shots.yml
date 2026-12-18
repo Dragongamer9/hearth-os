@@ -7,7 +7,7 @@ on:
   # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
   # needs the workflow on main first).
   push:
-    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass', 'feature/mantel-overhaul']
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass', 'feature/mantel-overhaul', 'hearth/mantel-overhaul']
     # (a branch can keep its own list and start: .github/mantel-shots-<branch with / as ->.txt and
     # .github/mantel-shots-start-<branch>.json, so two branches that merge each other keep their own pictures)
     paths: ['.github/mantel-shots*']
@@ -44,7 +44,7 @@ jobs:
       - name: Install labwc and Quickshell
         run: |
           dnf -y install dnf5-plugins git labwc xorg-x11-server-Xwayland qt6-qtsvg procps-ng grim wlr-randr python3 python3-evdev qt6ct \
-            google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme breeze-icon-theme dbus-daemon wl-clipboard wtype foot >/dev/null
+            google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme breeze-icon-theme dbus-daemon wl-clipboard wtype foot libnotify >/dev/null
           dnf -y install rsms-inter-fonts >/dev/null || true
           # Mesa's software OpenGL (llvmpipe), for pictures drawn the graphics card's way (shaders; mantel-shots-start.json "gl")
           dnf -y install mesa-dri-drivers mesa-libEGL mesa-libGL >/dev/null || true
@@ -67,6 +67,15 @@ jobs:
           START=.github/mantel-shots-start.json; [ -f ".github/mantel-shots-start-$own.json" ] && START=".github/mantel-shots-start-$own.json"
           export START
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < "$LIST" | sed 's/;*$//')
+          # Panels the list never opens: a notification popup, the notification centre, the system message and the
+          # widget gallery. Firebox is not started here. This job is Fedora with stock labwc and WLR_RENDERER=pixman,
+          # and it is not a privileged container, so it has no GLES device for the blur. Firebox's build
+          # (firebox-build.sh) is Debian-only, and the pictures that do run Firebox are firebox.yml's, inside Hearth's
+          # own image. A pixman labwc picture cannot show the see-through fix.
+          case "$SHOTS" in
+            *glass-05-notify*) ;;
+            *) SHOTS="${SHOTS};glass-05-notify=notify test Mantel Glass;glass-05-centre=calendar open;glass-05-osd=osd show caps on;glass-05-widgets=widgets gallery" ;;
+          esac
           # A push has no dispatch inputs. .github/mantel-shots-start.json is the look, the pins, the stand-in apps and
           # the stand-in weather for that push, and only on the branch it names ("branch"), so a branch that merges it
           # in keeps its own pictures. A dispatch keeps whatever it was given, including an empty look (a new PC).
@@ -235,10 +244,30 @@ jobs:
             if [ "${cmd%% *}" = "set" ]; then
               python3 "$NIMBUS_SHARE/desktop/shell/hearth_settings_io.py" merge "$HOME/.local/share/nimbus/desktop.json" "${cmd#set }" > "shots/$name.cmd.txt" 2>&1; sleep 5
             else
-            # shellcheck disable=SC2086
-            ipc $cmd > "shots/$name.cmd.txt"; sleep 2
+            # The system message hides after 1.5s, so its picture is taken before that. The others stay open.
+            pause=2; case "$cmd" in "osd show"*) pause=0.6 ;; esac
+            # Notifications.qml's header names `notify test`, and no function by that name is there. Do not call
+            # it: a missing function must not stop the picture run. The popup is notify-send, and only that.
+            case "$cmd" in
+              "notify test"*)
+                echo "no notify test function; notify-send only" > "shots/$name.cmd.txt"
+                notify-send -a Hearth -t 6000 -i dialog-information "Mantel" "A notification on the glass" || true
+                ;;
+              *)
+                # shellcheck disable=SC2086
+                ipc $cmd > "shots/$name.cmd.txt"
+                ;;
+            esac
+            sleep "$pause"
             fi
             grim "shots/$name.png" || echo "no picture for $name"
+            # Put that panel away so the next picture is only the next one. The system message hides on its own.
+            case "$cmd" in
+              "notify test"*) ipc notify unpopAll >/dev/null || true ;;
+              "calendar open"*) ipc calendar close >/dev/null || true ;;
+              "widgets gallery"*) ipc widgets close >/dev/null || true ;;
+              "osd show"*) sleep 1.2 ;;
+            esac
             ipc ring state > "shots/$name.txt" 2>&1 || true
             echo "::notice title=STATE $name::$( (grep -v -E 'locale|UTF-8|reconfigure|for more information' "shots/$name.txt" || true) | head -c 700)"
             ipc ring close; sleep 1

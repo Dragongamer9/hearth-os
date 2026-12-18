@@ -98,7 +98,7 @@ fn ocard<'a>(p: &Pal, title: &str, fresh: bool, body: Vec<E<'a>>) -> E<'a> {
     for b in body {
         col = col.push(b);
     }
-    container(col).padding(Padding { top: 12.0, right: 14.0, bottom: 14.0, left: 14.0 }).width(Length::Fill).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((p.line, 1.0)))).into()
+    container(col).padding(Padding { top: 12.0, right: 14.0, bottom: 14.0, left: 14.0 }).width(Length::Fill).style(w::pane(p, Color::TRANSPARENT, p.r(10.0), Some((p.line, 1.0)))).into()
 }
 
 // ------------------------------------------------------------------ Overview (mockup task-manager-memory)
@@ -201,7 +201,7 @@ pub fn overview<'a>(a: &'a App, s: &Sample) -> E<'a> {
         .into(),
     );
     let pc = press_color(&p, m.pressure);
-    let now_chip: E<'a> = container(t1(press_word(m.pressure), 13.0, pc).font(ui::weight(iced::font::Weight::Semibold))).padding(Padding { top: 3.0, right: 8.0, bottom: 3.0, left: 8.0 }).style(ui::boxed(Pal::a(pc, 0.18), p.r(6.0), None)).into();
+    let now_chip: E<'a> = container(t1(press_word(m.pressure), 13.0, pc).font(ui::weight(iced::font::Weight::Semibold))).padding(Padding { top: 3.0, right: 8.0, bottom: 3.0, left: 8.0 }).style(ui::boxed(p.glass_surface(Pal::a(pc, 0.18), pc), p.r(6.0), None)).into();
     let mut bars = Row::new().spacing(2.0).align_y(iced::Bottom).height(Length::Fixed(34.0));
     for v in a.pressure_hist.iter() {
         bars = bars.push(container(Space::new()).width(Length::FillPortion(1)).height(Length::Fixed((3.0 + v * 1.5).clamp(2.0, 30.0))).style(ui::boxed(press_color(&p, *v), 0.0, None)));
@@ -386,7 +386,7 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
                 mbtn(a, "Use Hearth's settings", Kind::Normal, "mem.adopt")
             ].spacing(12.0).align_y(iced::Center))
             .padding(14.0)
-            .style(ui::boxed(p.panel2, p.r(8.0), Some((p.flame, 1.0)))),
+            .style(ui::boxed(w::glass_tint(&p, p.panel2), p.r(8.0), Some((p.flame, 1.0)))),
         );
     }
     let total = f_of(at(st, "memory.total")).unwrap_or(0.0);
@@ -401,7 +401,7 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
     let rec = f_of(at(st, "recommended.zram.gb"));
     let mut zt = Row::new().spacing(4.0).align_y(iced::Center).push(t1("When full, holds ", 12.0, p.text)).push(tm(format!("{zgb} GB"), 12.0, p.text)).push(t1(" in about ", 12.0, p.text)).push(tm(format!("{} GB", (zgb / r).round().max(1.0)), 12.0, p.text)).push(t1(format!(" of real memory ({}{r}:1).", if ratio.is_some() { "your usual " } else { "about " }), 12.0, p.text));
     if rec == Some(zgb) {
-        zt = zt.push(container(t1(format!("recommended for {} GB", (total / GIB).round()), 12.0, w::green())).padding(Padding { top: 1.0, right: 4.0, bottom: 1.0, left: 4.0 }).style(ui::boxed(Pal::a(w::green(), 0.15), 3.0, None)));
+        zt = zt.push(container(t1(format!("recommended for {} GB", (total / GIB).round()), 12.0, w::green())).padding(Padding { top: 1.0, right: 4.0, bottom: 1.0, left: 4.0 }).style(ui::boxed(p.glass_surface(Pal::a(w::green(), 0.15), w::green()), 3.0, None)));
     }
     let zram = w::card(
         &p,
@@ -412,7 +412,7 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
             w::line(&p, "On", "", w::toggle(&p, zon, Some(Msg::Pick("mem.zram.on".into(), if zon { "off".into() } else { "on".into() })))),
             w::line(&p, "Size", "how much overflow it can hold (up to twice your memory; the green mark is recommended)", w::slide("mem.zram.gb", 1.0, zmax.max(2.0), 1.0, zgb as f32, format!("{zgb} GB"), &p)),
             w::line(&p, "Compression", "zstd squeezes most · lz4 is quickest (only what this kernel offers)", w::chips(&p, "mem.zram.algo", &algos, &s_of(&val(a, "zram", "algo", json!("zstd"))))),
-            container(zt.wrap()).padding(Padding { top: 9.0, right: 12.0, bottom: 9.0, left: 12.0 }).width(Length::Fill).style(ui::boxed(p.panel2, p.r(6.0), None)).into(),
+            container(zt.wrap()).padding(Padding { top: 9.0, right: 12.0, bottom: 9.0, left: 12.0 }).width(Length::Fill).style(w::pane(p, p.panel2, p.r(6.0), None)).into(),
         ],
     );
 
@@ -446,7 +446,7 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
         kf.push(
             container(row![container(t(format!("Recommended: Auto. It keeps a small share of memory free (about {mb} MB here) instead of a fixed amount, so the PC isn't busy freeing memory all the time. Your choice stays until you change it."), 12.0, p.muted)).width(Length::Fill), mbtn(a, "Use Auto", Kind::Normal, "mem.useAuto")].spacing(12.0).align_y(iced::Center))
                 .padding(12.0)
-                .style(ui::boxed(Color::TRANSPARENT, p.r(6.0), Some((p.line, 1.0))))
+                .style(w::pane(p, Color::TRANSPARENT, p.r(6.0), Some((p.line, 1.0))))
                 .into(),
         );
     }
@@ -455,7 +455,7 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
             container(t(format!("{km} works your memory harder: more compressing, a little more battery. Fine for browsing and AI work; if a game stutters, try Auto."), 12.0, p.warn))
                 .padding(12.0)
                 .width(Length::Fill)
-                .style(ui::boxed(Pal::a(p.warn, 0.08), p.r(6.0), Some((p.warn, 1.0))))
+                .style(ui::boxed(p.glass_surface(Pal::a(p.warn, 0.08), p.warn), p.r(6.0), Some((p.warn, 1.0))))
                 .into(),
         );
     }
@@ -493,7 +493,7 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
         None if at(st, "swapfile.hibernate") == &Value::Bool(true) => "set up, not tested on this PC yet".into(),
         None => "not set up".into(),
     };
-    df.push(w::line(&p, "Hibernation", hib_sub, if checked.is_some() { container(t1("ready", 12.0, w::green())).padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 }).style(ui::boxed(Pal::a(w::green(), 0.15), 3.0, None)).into() } else { Space::new().into() }));
+    df.push(w::line(&p, "Hibernation", hib_sub, if checked.is_some() { container(t1("ready", 12.0, w::green())).padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 }).style(ui::boxed(p.glass_surface(Pal::a(w::green(), 0.15), w::green()), 3.0, None)).into() } else { Space::new().into() }));
     let drive = w::card(&p, "Drive swap file", "The slow overflow on your drive (C:, /var/swap). Used only when zram is full, and for hibernation.", false, df);
 
     // When memory runs out
@@ -511,8 +511,8 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
     let never_box: E<'a> = {
         let chips = chip_list(&p, chips_n);
         let add: E<'a> = match &a.never_typing {
-            Some(txt) => text_input("program name, Enter", txt).on_input(Msg::NeverInput).on_submit(Msg::NeverAdd).size(12.0).padding(5.0).width(Length::Fixed(170.0)).into(),
-            None => mouse_area(container(t1("+ Add", 12.0, p.muted)).padding(Padding { top: 5.0, right: 10.0, bottom: 5.0, left: 10.0 }).style(ui::boxed(Color::TRANSPARENT, p.r(6.0), Some((p.line, 1.0))))).on_press(Msg::NeverInput(String::new())).interaction(mouse::Interaction::Pointer).into(),
+            Some(txt) => text_input("program name, Enter", txt).style(ui::field_style(p)).on_input(Msg::NeverInput).on_submit(Msg::NeverAdd).size(12.0).padding(5.0).width(Length::Fixed(170.0)).into(),
+            None => mouse_area(container(t1("+ Add", 12.0, p.muted)).padding(Padding { top: 5.0, right: 10.0, bottom: 5.0, left: 10.0 }).style(w::pane(p, Color::TRANSPARENT, p.r(6.0), Some((p.line, 1.0))))).on_press(Msg::NeverInput(String::new())).interaction(mouse::Interaction::Pointer).into(),
         };
         column![chips, add].spacing(6.0).into()
     };
@@ -524,7 +524,7 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
     if !cps.is_empty() {
         gd.push(w::line(&p, "Pause instead of closing", "frozen, its memory moved to the drive; Resume in Task Manager", chip_list(&p, cps.iter().map(|n| (format!("{n}  ✕"), p.accent, Msg::Pick(format!("mem.checkpoint:{n}"), String::new()))).collect())));
     }
-    gd.push(w::line(&p, "Close first", "the program using the most memory and swap", container(t1("automatic", 12.0, w::green())).padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 }).style(ui::boxed(Pal::a(w::green(), 0.15), 3.0, None)).into()));
+    gd.push(w::line(&p, "Close first", "the program using the most memory and swap", container(t1("automatic", 12.0, w::green())).padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 }).style(ui::boxed(p.glass_surface(Pal::a(w::green(), 0.15), w::green()), 3.0, None)).into()));
     if let Some(lc) = at(st, "lastClosed").as_array().filter(|l| !l.is_empty()) {
         let list = lc
             .iter()

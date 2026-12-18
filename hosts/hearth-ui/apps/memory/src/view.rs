@@ -15,6 +15,25 @@ const ORANGE: Color = Color { r: 1.0, g: 0.553, b: 0.243, a: 1.0 };
 const SAND: Color = Color { r: 0.48, g: 0.42, b: 0.38, a: 1.0 };
 const INK: Color = Color { r: 0.106, g: 0.059, b: 0.024, a: 1.0 };
 
+fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+
+fn glass_ink(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.ink) }
+}
+
+fn rim(p: &Pal, line: Option<(Color, f32)>) -> Option<(Color, f32)> {
+    match line {
+        Some((c, w)) if c == p.line && p.glass_alpha().is_some() => Some((p.glass_rim(), w)),
+        other => other,
+    }
+}
+
+fn pane(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    ui::boxed(glass_tint(&p, tint), radius, rim(&p, line))
+}
+
 fn g1(b: u64) -> String {
     let v = b as f64 / GB as f64;
     if v >= 100.0 { format!("{v:.0}") } else { format!("{v:.1}") }
@@ -41,7 +60,7 @@ fn safe_line<'a>(p: &Pal, s: &str) -> E<'a, Msg> {
 }
 
 fn panel<'a>(p: &Pal, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
-    container(inner).padding(k::pad(16.0, 18.0, 16.0, 18.0)).width(Length::Fill).style(ui::boxed(p.panel2, p.r(12.0), Some((p.line, 1.0)))).into()
+    container(inner).padding(k::pad(16.0, 18.0, 16.0, 18.0)).width(Length::Fill).style(pane(*p, p.panel2, p.r(12.0), Some((p.line, 1.0)))).into()
 }
 
 /// A labelled bar of parts: each part as wide as its size, its words on it when it fits.
@@ -60,7 +79,7 @@ fn stack_bar<'a>(p: &Pal, parts: Vec<(String, u64, Color)>, total: u64, h: f32) 
     if total > used {
         r = r.push(Space::new().width(Length::FillPortion(portion(total - used, total))).height(Length::Fixed(h)));
     }
-    container(r).width(Length::Fill).height(Length::Fixed(h)).clip(true).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.25), p.r(8.0), Some((p.line, 1.0)))).into()
+    container(r).width(Length::Fill).height(Length::Fixed(h)).clip(true).style(pane(*p, Pal::mix(p.bg, Color::BLACK, 0.25), p.r(8.0), Some((p.line, 1.0)))).into()
 }
 
 fn on_tag<'a>(a: &App) -> E<'a, Msg> {
@@ -144,7 +163,7 @@ fn card_box(a: &App, l: &Look) -> E<'static, Msg> {
 }
 
 fn flow_pill<'a>(p: &Pal, s: String, c: Color) -> E<'a, Msg> {
-    container(tb(s, 12.5, c).wrapping(Wrapping::None)).padding(k::pad(8.0, 12.0, 8.0, 12.0)).style(ui::boxed(Pal::mix(p.panel, c, 0.1), p.r(8.0), Some((Pal::mix(p.line, c, 0.6), 1.0)))).into()
+    container(tb(s, 12.5, c).wrapping(Wrapping::None)).padding(k::pad(8.0, 12.0, 8.0, 12.0)).style(ui::boxed(glass_tint(p, Pal::mix(p.panel, c, 0.1)), p.r(8.0), Some((Pal::mix(p.line, c, 0.6), 1.0)))).into()
 }
 
 fn middle(a: &App, l: &Look) -> E<'static, Msg> {
@@ -324,7 +343,7 @@ fn restart_card(a: &App, l: &Look) -> E<'static, Msg> {
     )
     .padding(k::pad(16.0, 18.0, 16.0, 18.0))
     .width(Length::Fill)
-    .style(ui::boxed(Pal::mix(p.panel2, p.accent, 0.06), p.r(12.0), Some((Pal::mix(p.line, p.accent, 0.45), 1.0))))
+    .style(ui::boxed(glass_tint(&p, Pal::mix(p.panel2, p.accent, 0.06)), p.r(12.0), Some((Pal::mix(p.line, p.accent, 0.45), 1.0))))
     .into()
 }
 
@@ -443,7 +462,7 @@ fn device_card(a: &App, d: &look::Device) -> E<'static, Msg> {
     )
     .padding(k::pad(16.0, 16.0, 16.0, 16.0))
     .width(Length::FillPortion(1))
-    .style(ui::boxed(if lit { Pal::mix(p.panel2, p.accent, 0.05) } else { p.panel2 }, p.r(12.0), Some((if lit { Pal::mix(p.line, p.accent, 0.55) } else { p.line }, 1.0))))
+    .style(ui::boxed(glass_tint(&p, if lit { Pal::mix(p.panel2, p.accent, 0.05) } else { p.panel2 }), p.r(12.0), if lit { Some((Pal::mix(p.line, p.accent, 0.55), 1.0)) } else { rim(&p, Some((p.line, 1.0))) }))
     .into()
 }
 
@@ -465,7 +484,7 @@ fn network_card(a: &App, l: &Look) -> E<'static, Msg> {
             container(row![k::dot::<Msg>(if n.ok { k::GREEN } else { k::RED }, 8.0), t(n.name, 13.0, p.text), k::fill(), t(n.size, 12.0, p.muted).wrapping(Wrapping::None)].spacing(12.0).align_y(iced::Center))
                 .padding(k::pad(10.0, 14.0, 10.0, 14.0))
                 .width(Length::Fill)
-                .style(ui::boxed(Pal::mix(p.panel2, Color::BLACK, 0.12), p.r(8.0), Some((p.line, 1.0)))),
+                .style(pane(p, Pal::mix(p.panel2, Color::BLACK, 0.12), p.r(8.0), Some((p.line, 1.0)))),
         );
     }
     let mut right = Column::new();
@@ -660,7 +679,8 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
 
 fn tile<'a>(p: &Pal, lit: bool, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
     let bg = if lit { Pal::mix(p.panel, p.accent, 0.14) } else { p.panel };
-    container(inner).padding(22.0).width(Length::Fill).style(ui::boxed(bg, p.r(18.0), Some((if lit { p.accent } else { p.line }, if lit { 2.0 } else { 1.0 })))).into()
+    let fill = if lit { glass_ink(p, bg) } else { glass_tint(p, bg) };
+    container(inner).padding(22.0).width(Length::Fill).style(ui::boxed(fill, p.r(18.0), if lit { Some((p.accent, 2.0)) } else { rim(p, Some((p.line, 1.0))) })).into()
 }
 
 /// A tile the controller is on (the page scrolls to it).
@@ -675,13 +695,14 @@ fn lbl<'a>(p: &Pal, s: &str) -> E<'a, Msg> {
 
 fn btn_hint<'a>(p: &Pal, b: &str, w: &str, acc: bool) -> E<'a, Msg> {
     let bg = if acc { p.accent } else { k::rgb("#f1e9e2") };
-    let d = if b.chars().count() > 1 { container(tb(b.to_string(), 12.0, p.ink)).padding(k::pad(4.0, 8.0, 4.0, 8.0)).style(ui::boxed(bg, 7.0, None)) } else { container(tb(b.to_string(), 13.0, p.ink)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::boxed(bg, 14.0, None)) };
+    let d = if b.chars().count() > 1 { container(tb(b.to_string(), 12.0, p.ink)).padding(k::pad(4.0, 8.0, 4.0, 8.0)).style(ui::boxed(glass_ink(p, bg), 7.0, None)) } else { container(tb(b.to_string(), 13.0, p.ink)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::boxed(glass_ink(p, bg), 14.0, None)) };
     row![d, t(w.to_string(), 15.0, p.text)].spacing(8.0).align_y(iced::Center).into()
 }
 
 fn big_row<'a>(p: &Pal, sel: bool, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
     let bg = if sel { Pal::mix(p.panel, p.accent, 0.16) } else { Pal::mix(p.panel, Color::BLACK, 0.12) };
-    let r: E<'a, Msg> = container(inner).padding(k::pad(0.0, 20.0, 0.0, 20.0)).center_y(Length::Fixed(58.0)).width(Length::Fill).style(ui::boxed(bg, p.r(12.0), if sel { Some((p.accent, 2.5)) } else { None })).into();
+    let fill = if sel { glass_ink(p, bg) } else { glass_tint(p, bg) };
+    let r: E<'a, Msg> = container(inner).padding(k::pad(0.0, 20.0, 0.0, 20.0)).center_y(Length::Fixed(58.0)).width(Length::Fill).style(ui::boxed(fill, p.r(12.0), if sel { Some((p.accent, 2.5)) } else { None })).into();
     // the page scrolls to the item the controller is on (hearth_ui::follow)
     if sel { hearth_ui::follow::focused(r) } else { r }
 }
@@ -697,13 +718,13 @@ fn pad_view(a: &App) -> E<'static, Msg> {
     for (pg, name) in PAGES {
         let name = if pg == Page::This { "This device" } else { name };
         let on = pg == a.page;
-        tabs = tabs.push(container(if on { tb(name, 17.0, p.ink) } else { t(name, 17.0, p.muted) }).padding(k::pad(9.0, 18.0, 9.0, 18.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, p.r(12.0), None)));
+        tabs = tabs.push(container(if on { tb(name, 17.0, p.ink) } else { t(name, 17.0, p.muted) }).padding(k::pad(9.0, 18.0, 9.0, 18.0)).style(ui::boxed(if on { glass_ink(&p, p.accent) } else { Color::TRANSPARENT }, p.r(12.0), None)));
     }
     tabs = tabs.push(btn_hint(&p, "RB", "", false));
     let what = if shared { format!("{} · {} shared by the processor and the graphics", l.device, gbw(l.ram.total)) } else { format!("{} · {} of RAM and {} on the card", l.device, gbw(l.ram.total), l.card.as_ref().map(|c| gbw(c.total)).unwrap_or_default()) };
     let head = row![k::mark::<Msg>("HM", k::rgb("#9b8cff"), k::rgb("#5b4bd6"), 44.0), column![tb("Hearth Memory", 30.0, p.text), t(what, 15.0, p.muted)].spacing(2.0), k::fill(), tabs].spacing(16.0).align_y(iced::Center);
     let toast: E<'static, Msg> = if a.toast {
-        container(row![btn_hint(&p, "A", "", true), t("A controller was found: Hearth Memory switched to its controller view · the mouse or touch switches back", 15.0, p.text)].spacing(4.0).align_y(iced::Center)).padding(k::pad(12.0, 18.0, 12.0, 18.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.12), p.r(14.0), Some((Pal::mix(p.line, p.accent, 0.4), 1.0)))).into()
+        container(row![btn_hint(&p, "A", "", true), t("A controller was found: Hearth Memory switched to its controller view · the mouse or touch switches back", 15.0, p.text)].spacing(4.0).align_y(iced::Center)).padding(k::pad(12.0, 18.0, 12.0, 18.0)).style(ui::boxed(glass_tint(&p, Pal::mix(p.panel, p.accent, 0.12)), p.r(14.0), Some((Pal::mix(p.line, p.accent, 0.4), 1.0)))).into()
     } else {
         Space::new().height(Length::Fixed(1.0)).into()
     };
@@ -755,9 +776,11 @@ fn pad_view(a: &App) -> E<'static, Msg> {
     let mut yd = Column::new().spacing(10.0).push(lbl(&p, "Your devices"));
     let kept = l.devices.iter().find(|d| d.this).map(|d| d.note.clone()).unwrap_or_default();
     let kept_size = kept.rsplit(": ").next().unwrap_or("").to_string();
-    yd = yd.push(container(row![t(format!("Caches kept on {other}"), 19.0, p.text), k::fill(), t(if kept_size.is_empty() { "none yet".into() } else { kept_size }, 16.0, p.muted)].align_y(iced::Center)).padding(k::pad(16.0, 20.0, 16.0, 20.0)).style(ui::boxed(Pal::mix(p.panel, Color::BLACK, 0.12), p.r(12.0), None)));
+    yd = yd.push(container(row![t(format!("Caches kept on {other}"), 19.0, p.text), k::fill(), t(if kept_size.is_empty() { "none yet".into() } else { kept_size }, 16.0, p.muted)].align_y(iced::Center)).padding(k::pad(16.0, 20.0, 16.0, 20.0)).style(pane(p, Pal::mix(p.panel, Color::BLACK, 0.12), p.r(12.0), None)));
     let hs = a.b("heavySent", true);
-    yd = yd.push(container(row![t(format!("Heavy work sent to {other}"), 19.0, p.text), k::fill(), k::switch::<Msg>(&p, hs, None)].align_y(iced::Center)).padding(k::pad(16.0, 20.0, 16.0, 20.0)).style(ui::boxed(if sel(&Target::Set("heavySent", !hs)) { Pal::mix(p.panel, p.accent, 0.16) } else { Pal::mix(p.panel, Color::BLACK, 0.12) }, p.r(12.0), if sel(&Target::Set("heavySent", !hs)) { Some((p.accent, 2.5)) } else { None })));
+    let heavy_sel = sel(&Target::Set("heavySent", !hs));
+    let heavy_bg = if heavy_sel { Pal::mix(p.panel, p.accent, 0.16) } else { Pal::mix(p.panel, Color::BLACK, 0.12) };
+    yd = yd.push(container(row![t(format!("Heavy work sent to {other}"), 19.0, p.text), k::fill(), k::switch::<Msg>(&p, hs, None)].align_y(iced::Center)).padding(k::pad(16.0, 20.0, 16.0, 20.0)).style(ui::boxed(if heavy_sel { glass_ink(&p, heavy_bg) } else { glass_tint(&p, heavy_bg) }, p.r(12.0), if heavy_sel { Some((p.accent, 2.5)) } else { None })));
     right = right.push(tile(&p, false, yd));
     let mut safe = Column::new().spacing(10.0).push(lbl(&p, "Keeping it safe"));
     for s in ["The desktop always keeps 4 GB", "Turns itself off if anything looks wrong", "Running programs never go over Wi-Fi"] {
@@ -769,7 +792,7 @@ fn pad_view(a: &App) -> E<'static, Msg> {
     for (b, w, acc) in hints {
         hint_row = hint_row.push(btn_hint(&p, b, w, acc));
     }
-    let foot = container(hint_row).padding(k::pad(0.0, 40.0, 0.0, 40.0)).center_y(Length::Fixed(64.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.5), 0.0, None));
+    let foot = container(hint_row).padding(k::pad(0.0, 40.0, 0.0, 40.0)).center_y(Length::Fixed(64.0)).width(Length::Fill).style(pane(p, Pal::mix(p.bg, Color::BLACK, 0.5), 0.0, None));
     let credit = container(row![k::fill(), t("Hearth Memory · ", 10.0, p.muted), tb("the controller view, on a handheld or a TV: switches by itself when a controller is used", 10.0, p.muted), t(" · in Game Mode too", 10.0, p.muted)]).padding(k::pad(0.0, 24.0, 4.0, 24.0));
     let said: E<'static, Msg> = if a.said.is_empty() { Space::new().height(Length::Fixed(0.0)).into() } else { container(k::said(&p, &a.said)).padding(k::pad(0.0, 48.0, 8.0, 48.0)).into() };
     let body = column![
@@ -784,7 +807,7 @@ fn pad_view(a: &App) -> E<'static, Msg> {
 }
 
 fn big_button<'a>(p: &Pal, label: &str) -> E<'a, Msg> {
-    container(row![btn_hint(p, "Y", "", false), tb(label.to_string(), 18.0, p.ink)].spacing(4.0).align_y(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(54.0)).style(ui::boxed(p.accent, p.r(12.0), None)).into()
+    container(row![btn_hint(p, "Y", "", false), tb(label.to_string(), 18.0, p.ink)].spacing(4.0).align_y(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(54.0)).style(ui::boxed(glass_ink(p, p.accent), p.r(12.0), None)).into()
 }
 
 // ------------------------------------------------------------------ the window
@@ -901,4 +924,15 @@ pub fn block_action(id: &str) -> Option<Msg> {
 fn studio_values(a: &App) {
     let free = a.look.as_ref().map(|l| gbw(l.ram.free)).unwrap_or_default();
     a.describe.values(vec![("free", free), ("graphics", format!("{} GB", a.limit_gb()))]);
+}
+
+#[test]
+fn memory_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = pane(p, p.panel, 12.0, Some((p.line, 1.0)))(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

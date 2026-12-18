@@ -29,6 +29,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = sw; item.glass = backdrop; item.radius = 0; item.on = Qt.binding(() => Theme.seeThrough && sw.visible); } }
 
     readonly property var rooms: Activities.list
     readonly property int count: rooms.length + 1          // + New room
@@ -156,8 +157,11 @@ PanelWindow {
         transform: GlassGrow { shown: sw.shown; ox: stage.grow.x; oy: stage.grow.y; from: 0.3 }
 
         Rectangle {
+            id: backdrop
             anchors.fill: parent
-            color: Qt.rgba(0.04, 0.03, 0.06, 0.55)
+            // On Firebox the room picker is Liquid Glass over everything: your windows behind it, blurred (lighter shade)
+            // (the overhaul's board 1: the desktop shows dimmed behind the rooms; on Firebox the real windows, blurred)
+            color: Qt.rgba(0.04, 0.03, 0.06, Theme.seeThrough ? 0.45 : 0.55)
             MouseArea { anchors.fill: parent; onClicked: sw.close() }
         }
 

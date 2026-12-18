@@ -1,11 +1,17 @@
 //! The pieces every Hearth app draws with, in the person's look (theme::Pal).
 
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::widget::operation::Operation;
+use iced::advanced::widget::{tree, Tree};
+use iced::advanced::{overlay, renderer, Clipboard, Shell, Widget};
 use iced::widget::canvas::{self, Frame, Geometry, LineCap, LineJoin, Path, Stroke};
-use iced::widget::{button, column, container, mouse_area, opaque, row, stack, text, Space, Text};
-use iced::{border, font, mouse, Background, Border, Color, Element, Font, Length, Padding, Point, Rectangle, Renderer, Shadow, Theme};
+use iced::widget::{button, column, container, mouse_area, opaque, pick_list, row, stack, text, text_input, Space, Text};
+use iced::{border, font, mouse, Background, Border, Color, Element, Event, Font, Length, Padding, Point, Rectangle, Renderer, Shadow, Size, Theme, Vector};
+use std::{cell::Cell, rc::Rc, time::Instant};
 
 use crate::app::INTER;
-use crate::theme::Pal;
+use crate::motion;
+use crate::theme::{self, Pal};
 
 // A block's own font (blocks.rs Look: Font and Text size): set only while that block's view is being made, so the
 // text it makes takes it; everywhere else it's Inter at the size asked (no change).
@@ -37,18 +43,27 @@ fn scaled(size: f32) -> f32 {
 }
 
 /// Settings › Accessibility › Text size (accessibility.json `textScale`: 1, 1.15, 1.3 or 1.5), read once when the app
-/// starts, as that setting says ("Apps open now use it after you sign out and in again"). Only ever read: never
-/// written here. HEARTH_TEXT_SCALE for tests.
+/// starts, as that setting says ("Apps open now use it after you sign out and in again"). The room you're in can have
+/// its own (Settings › Hearth › Rooms › a room › Its own look › Text size: activities.json's
+/// `act:<room>.look.text.textScale`), and an app opened in that room uses it instead. Only ever read: never written
+/// here. HEARTH_TEXT_SCALE for tests.
 pub fn text_size() -> f32 {
     static K: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *K.get_or_init(|| {
         let v = std::env::var("HEARTH_TEXT_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).or_else(|| {
             let dir = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
-            let b = std::fs::read(dir.join("nimbus/accessibility.json")).ok()?;
-            serde_json::from_slice::<serde_json::Value>(&b).ok()?["textScale"].as_f64().map(|f| f as f32)
+            let read = |f: &str| std::fs::read(dir.join(f)).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+            read("nimbus/activities.json").as_ref().and_then(room_text_size).or_else(|| read("nimbus/accessibility.json")?["textScale"].as_f64().map(|f| f as f32))
         });
         v.filter(|k| k.is_finite()).unwrap_or(1.0).clamp(1.0, 1.5)
     })
+}
+
+/// The room you're in's own text size (activities.json: "current", then `act:<id>.look.text.textScale`), if it has one.
+/// A file that can't be read, a room that's gone or a value that isn't a number: none (the Accessibility one is used).
+pub fn room_text_size(acts: &serde_json::Value) -> Option<f32> {
+    let cur = acts.get("current").and_then(serde_json::Value::as_str).filter(|c| !c.is_empty()).unwrap_or("default");
+    acts.get(format!("act:{cur}"))?.get("look")?.get("text")?.get("textScale")?.as_f64().map(|f| f as f32).filter(|k| k.is_finite())
 }
 
 pub fn weight(w: font::Weight) -> Font {
@@ -57,6 +72,11 @@ pub fn weight(w: font::Weight) -> Font {
         Some(n) => Font { weight: w, ..Font::with_name(n) },
         None => Font { weight: w, ..INTER },
     }
+}
+
+/// Text with the shared typography, inheriting ink from its containing widget.
+pub fn label<'a>(s: impl text::IntoFragment<'a>, size: f32, w: font::Weight) -> Text<'a> {
+    text(s).size(scaled(size)).font(weight(w))
 }
 
 /// Text in Inter at this size and colour.
@@ -102,6 +122,73 @@ pub fn boxed(bg: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&The
     }
 }
 
+/// A glass-ready surface for cards, tiles, menu panels and list rows. The solid style
+/// remains exactly the caller's current background, border and radius.
+pub fn surface(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    let glass = p.glass_alpha().is_some() && tint.a > 0.0;
+    let bg = if glass { p.glass_surface(tint, p.muted) } else { tint };
+    let rim = if glass { Some((p.glass_rim(), 1.0)) } else { line };
+    boxed(bg, radius, rim)
+}
+
+fn readable_ink(tint: Color, preferred: Color) -> Color {
+    if theme::contrast(tint, preferred) >= 4.5 {
+        preferred
+    } else if theme::contrast(tint, Color::BLACK) > theme::contrast(tint, Color::WHITE) {
+        Color::BLACK
+    } else {
+        Color::WHITE
+    }
+}
+
+/// Native Iced field styling for apps that use a text input directly.
+pub fn field_style(p: Pal) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
+    move |theme, status| {
+        let mut style = text_input::default(theme, status);
+        if p.glass_alpha().is_some() {
+            let ink = readable_ink(p.panel, p.text);
+            style.background = p.glass_surface(p.panel, ink).into();
+            style.value = ink;
+            style.placeholder = ink;
+            style.icon = ink;
+            style.border.color = if matches!(status, text_input::Status::Focused { .. }) { p.accent } else { p.glass_rim() };
+        }
+        style
+    }
+}
+
+/// Native Iced dropdown styling. Pair it with `menu_style` for the open list.
+pub fn dropdown_style(p: Pal) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style {
+    move |theme, status| {
+        let mut style = pick_list::default(theme, status);
+        if p.glass_alpha().is_some() {
+            let ink = readable_ink(p.panel, p.text);
+            style.background = p.glass_surface(p.panel, ink).into();
+            style.text_color = ink;
+            style.placeholder_color = ink;
+            style.handle_color = ink;
+            style.border.color = if matches!(status, pick_list::Status::Active) { p.glass_rim() } else { p.accent };
+        }
+        style
+    }
+}
+
+/// The open list of a native Iced dropdown or context menu.
+pub fn menu_style(p: Pal) -> impl Fn(&Theme) -> iced::overlay::menu::Style {
+    move |theme| {
+        let mut style = iced::overlay::menu::default(theme);
+        if p.glass_alpha().is_some() {
+            let ink = readable_ink(p.panel, p.text);
+            style.background = p.glass_surface(p.panel, ink).into();
+            style.text_color = ink;
+            style.border.color = p.glass_rim();
+            style.selected_background = p.accent.into();
+            style.selected_text_color = readable_ink(p.accent, p.ink);
+        }
+        style
+    }
+}
+
 pub fn clear() -> impl Fn(&Theme) -> container::Style {
     |_| container::Style::default()
 }
@@ -127,6 +214,156 @@ pub enum Kind {
     Danger,
 }
 
+#[derive(Default)]
+struct GlassPress {
+    pressed: bool,
+    from: f32,
+    target: f32,
+    started: Option<Instant>,
+}
+
+impl GlassPress {
+    fn amount(&self, now: Instant) -> f32 {
+        self.started.map_or(self.target, |started| {
+            let t = now.saturating_duration_since(started).as_secs_f32() * 1000.0 / motion::QUICK as f32;
+            self.from + (self.target - self.from) * motion::ease(t)
+        })
+    }
+
+    fn retarget(&mut self, target: f32, now: Instant, reduced: bool) {
+        self.from = self.amount(now);
+        self.target = target;
+        self.started = (!reduced && (self.from - target).abs() > 0.001).then_some(now);
+    }
+
+    fn moving(&self, now: Instant) -> bool {
+        self.started.is_some_and(|started| now.saturating_duration_since(started).as_millis() < u128::from(motion::QUICK))
+    }
+}
+
+/// Keep Iced's button handling and interpolate only its glass paint.
+struct GlassButton<'a, M> {
+    inner: Element<'a, M>,
+    amount: Rc<Cell<f32>>,
+}
+
+impl<M> Widget<M, Theme, Renderer> for GlassButton<'_, M> {
+    fn size(&self) -> Size<Length> {
+        self.inner.as_widget().size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<GlassPress>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(GlassPress::default())
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.inner)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.inner));
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.inner.as_widget().size_hint()
+    }
+
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        self.inner.as_widget_mut().layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, op: &mut dyn Operation) {
+        self.inner.as_widget_mut().operate(&mut tree.children[0], layout, renderer, op);
+    }
+
+    fn draw(&self, tree: &Tree, renderer: &mut Renderer, theme: &Theme, style: &renderer::Style, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle) {
+        self.amount.set(tree.state.downcast_ref::<GlassPress>().amount(Instant::now()));
+        self.inner.as_widget().draw(&tree.children[0], renderer, theme, style, layout, cursor, viewport);
+    }
+
+    fn update(&mut self, tree: &mut Tree, event: &Event, layout: Layout<'_>, cursor: mouse::Cursor, renderer: &Renderer, clipboard: &mut dyn Clipboard, shell: &mut Shell<'_, M>, viewport: &Rectangle) {
+        self.inner.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
+        let state = tree.state.downcast_mut::<GlassPress>();
+        let over = cursor.is_over(layout.bounds()) && cursor.is_over(*viewport);
+        let now = Instant::now();
+        let target = match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if over && shell.is_event_captured() => {
+                state.pressed = true;
+                -1.0
+            }
+            Event::Touch(iced::touch::Event::FingerPressed { position, .. })
+                if layout.bounds().contains(*position) && viewport.contains(*position) && shell.is_event_captured() =>
+            {
+                state.pressed = true;
+                -1.0
+            }
+            Event::Touch(iced::touch::Event::FingerLifted { .. } | iced::touch::Event::FingerLost { .. }) => {
+                state.pressed = false;
+                0.0
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                state.pressed = false;
+                if over { 1.0 } else { 0.0 }
+            }
+            Event::Mouse(mouse::Event::CursorMoved { .. }) if over => if state.pressed { -1.0 } else { 1.0 },
+            Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft) => 0.0,
+            Event::Window(iced::window::Event::Unfocused) => {
+                state.pressed = false;
+                0.0
+            }
+            Event::Window(iced::window::Event::RedrawRequested(_)) => {
+                if state.moving(now) { shell.request_redraw(); }
+                return;
+            }
+            _ => return,
+        };
+        if target != state.target {
+            state.retarget(target, now, motion::reduced());
+            shell.request_redraw();
+        }
+    }
+
+    fn mouse_interaction(&self, tree: &Tree, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle, renderer: &Renderer) -> mouse::Interaction {
+        self.inner.as_widget().mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
+    }
+
+    fn overlay<'b>(&'b mut self, tree: &'b mut Tree, layout: Layout<'b>, renderer: &Renderer, viewport: &Rectangle, translation: Vector) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
+        self.inner.as_widget_mut().overlay(&mut tree.children[0], layout, renderer, viewport, translation)
+    }
+}
+
+/// Glass button paint and motion with caller-supplied content and padding.
+pub fn glass_button<'a, M: Clone + 'a>(
+    p: Pal, inner: impl Into<Element<'a, M>>, tint: Color, fg: Color,
+    padding: Padding, radius: f32, on: Option<M>,
+) -> Element<'a, M> {
+    let amount = on.is_some().then(|| Rc::new(Cell::new(0.0)));
+    let paint = amount.clone();
+    let b = button(inner).padding(padding).on_press_maybe(on).style(move |_, _| {
+        let motion = paint.as_ref().map_or(0.0, |amount| amount.get());
+        let tint = if motion >= 0.0 {
+            motion::mix(tint, Color::WHITE, motion * 0.12)
+        } else {
+            motion::mix(tint, Color::BLACK, -motion * 0.14)
+        };
+        let ink = readable_ink(tint, fg);
+        button::Style {
+            background: Some(p.glass_surface(tint, ink).into()),
+            text_color: ink,
+            border: Border { color: p.glass_rim(), width: 1.0, radius: radius.into() },
+            ..button::Style::default()
+        }
+    });
+    match amount {
+        Some(amount) => Element::new(GlassButton { inner: b.into(), amount }),
+        None => b.into(),
+    }
+}
+
 /// A button as Hearth's mockups draw them: accent (primary), outlined, or red; a ring when the controller is on it.
 pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind: Kind, focused: bool, on: Option<M>) -> Element<'a, M> {
     let p = *p;
@@ -138,10 +375,20 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind:
         Kind::Normal => if enabled { p.text } else { p.muted },
     };
     let semi = kind != Kind::Normal;
-    let lbl = text(label).size(scaled(13.0)).color(fg).font(weight(if semi { font::Weight::Semibold } else { font::Weight::Normal })).wrapping(text::Wrapping::None);
+    let lbl = text(label).size(scaled(13.0)).font(weight(if semi { font::Weight::Semibold } else { font::Weight::Normal })).wrapping(text::Wrapping::None);
     let r = p.r(6.0);
-    let b = button(container(lbl).center_y(Length::Fixed(20.0)))
-        .padding(Padding { top: 7.0, right: if semi { 18.0 } else { 14.0 }, bottom: 7.0, left: if semi { 18.0 } else { 14.0 } })
+    let padding = Padding { top: 7.0, right: if semi { 18.0 } else { 14.0 }, bottom: 7.0, left: if semi { 18.0 } else { 14.0 } };
+    if p.glass_alpha().is_some() {
+        let tint = match kind {
+            Kind::Primary if enabled => p.accent,
+            Kind::Danger if enabled => p.danger,
+            _ => p.panel,
+        };
+        let b = glass_button(p, container(lbl).center_y(Length::Fixed(20.0)), tint, fg, padding, r, on);
+        return ring(p, focused, r, b);
+    }
+    let b = button(container(lbl.color(fg)).center_y(Length::Fixed(20.0)))
+        .padding(padding)
         .on_press_maybe(on)
         .style(move |_: &Theme, st: button::Status| {
             let hover = matches!(st, button::Status::Hovered);
@@ -179,7 +426,14 @@ pub fn ring<'a, M: 'a>(p: Pal, on: bool, r: f32, inner: Element<'a, M>) -> Eleme
 pub fn chip<'a, M: 'a>(label: impl text::IntoFragment<'a>, bg: Color, fg: Color) -> Element<'a, M> {
     container(text(label).size(11.0).color(fg).font(weight(font::Weight::Semibold)).wrapping(text::Wrapping::None))
         .padding(Padding { top: 1.0, right: 7.0, bottom: 1.0, left: 7.0 })
-        .style(boxed(bg, 9.0, None))
+        .style(move |theme: &Theme| {
+            let alpha = theme.palette().background.a;
+            if alpha < 1.0 && bg.a > 0.0 {
+                boxed(theme::readable_glass(bg, fg, alpha), 9.0, Some((Pal::a(Color::WHITE, 0.35), 1.0)))(theme)
+            } else {
+                boxed(bg, 9.0, None)(theme)
+            }
+        })
         .into()
 }
 
@@ -190,8 +444,14 @@ pub fn check<'a, M: Clone + 'a>(p: &Pal, on: bool, label: impl text::IntoFragmen
         .center_x(Length::Fixed(18.0))
         .center_y(Length::Fixed(18.0))
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(if on { p.accent } else { Color::TRANSPARENT })),
-            border: Border { color: if on { p.accent } else { p.muted }, width: if on { 0.0 } else { 1.0 }, radius: 4.0.into() },
+            background: Some(Background::Color(if p.glass_alpha().is_some() {
+                p.glass_surface(if on { p.accent } else { p.panel }, p.ink)
+            } else if on { p.accent } else { Color::TRANSPARENT })),
+            border: Border {
+                color: if p.glass_alpha().is_some() { p.glass_rim() } else if on { p.accent } else { p.muted },
+                width: if on && p.glass_alpha().is_none() { 0.0 } else { 1.0 },
+                radius: 4.0.into(),
+            },
             ..container::Style::default()
         })
         .into();
@@ -201,7 +461,7 @@ pub fn check<'a, M: Clone + 'a>(p: &Pal, on: bool, label: impl text::IntoFragmen
 
 /// A card: the panel colour, a border, rounded.
 pub fn card<'a, M: 'a>(p: &Pal, inner: impl Into<Element<'a, M>>) -> container::Container<'a, M> {
-    container(inner).style(boxed(p.panel, p.r(10.0), Some((p.line, 1.0))))
+    container(inner).style(surface(*p, p.panel, p.r(10.0), Some((p.line, 1.0))))
 }
 
 /// What the window's own title bar can ask for.
@@ -256,7 +516,14 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Op
     if let Some(fm) = frame_meter() {
         r = r.push(fm);
     }
-    container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(boxed(bg, 0.0, None)).into()
+    drag_band(container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(boxed(bg, 0.0, None)), m.drag.clone(), m.maximize.clone())
+}
+
+/// A window's top row (its header: the app's name, tabs, search, buttons) as the window's own title bar (the owner,
+/// Dec 12, 2026: the Store moved only by its name): every empty part of the band moves the window and a double click
+/// maximizes or restores; the controls in it still get their own clicks (each takes its press first).
+pub fn drag_band<'a, M: Clone + 'a>(band: impl Into<Element<'a, M>>, drag: M, maximize: M) -> Element<'a, M> {
+    mouse_area(band).on_press(drag).on_double_click(maximize).into()
 }
 
 /// `base` with a dimmed layer over it and `dialog` in the middle. A click outside sends `outside` (if any).
@@ -274,7 +541,7 @@ pub fn dialog<'a, M: Clone + 'a>(base: Element<'a, M>, dlg: Element<'a, M>, outs
 
 /// A dialog's box: the panel, a border, padding 20.
 pub fn dialog_box<'a, M: 'a>(p: &Pal, width: f32, inner: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    container(inner).padding(20.0).max_width(width).width(Length::Fixed(width)).style(boxed(p.panel, p.r(10.0), Some((p.line, 1.0)))).into()
+    container(inner).padding(20.0).max_width(width).width(Length::Fixed(width)).style(surface(*p, p.panel, p.r(10.0), Some((p.line, 1.0)))).into()
 }
 
 /// The window's edges: a 6 px strip on each side that resizes it (the window has no frame of its own).
@@ -657,3 +924,51 @@ pub fn bytes(b: f64) -> String {
     }
 }
 
+
+#[cfg(test)]
+mod glass_tests {
+    use super::*;
+
+    #[test]
+    fn reduced_motion_changes_button_paint_without_requesting_another_frame() {
+        let now = Instant::now();
+        let mut press = GlassPress::default();
+        press.retarget(1.0, now, true);
+        assert_eq!(press.amount(now), 1.0);
+        assert!(!press.moving(now));
+        press.retarget(-1.0, now, true);
+        assert_eq!(press.amount(now), -1.0);
+        assert!(!press.moving(now));
+    }
+
+    #[test]
+    fn glass_button_only_moves_during_a_transition() {
+        let now = Instant::now();
+        let mut press = GlassPress::default();
+        assert!(!press.moving(now));
+        press.retarget(1.0, now, false);
+        assert!(press.moving(now));
+        let done = now + std::time::Duration::from_millis(motion::QUICK);
+        assert_eq!(press.amount(done), 1.0);
+        assert!(!press.moving(done));
+    }
+}
+
+#[cfg(test)]
+mod room_text_tests {
+    use super::room_text_size;
+    use serde_json::json;
+
+    // The Mantel overhaul's desk-05: a room's own "Font and text" (Inter · 150 %) — apps opened in that room use its text
+    // size; every other room, a room without one, or a broken value keeps Accessibility › Text size.
+    #[test]
+    fn the_room_youre_in_gives_its_own_text_size_and_nothing_else_does() {
+        let a = json!({ "current": "couch", "act:couch": { "look": { "text": { "fontFamily": "Inter", "textScale": 1.5 } } }, "act:default": { "look": {} } });
+        assert_eq!(room_text_size(&a), Some(1.5));
+        assert_eq!(room_text_size(&json!({ "current": "default", "act:couch": a["act:couch"].clone() })), None);
+        assert_eq!(room_text_size(&json!({ "act:default": { "look": { "text": { "textScale": 1.3 } } } })), Some(1.3), "no current: Desk");
+        assert_eq!(room_text_size(&json!({ "current": "couch", "act:couch": { "look": { "text": { "textScale": "big" } } } })), None);
+        assert_eq!(room_text_size(&json!({ "current": "gone" })), None);
+        assert_eq!(room_text_size(&json!([])), None);
+    }
+}

@@ -327,8 +327,9 @@ pub fn dialog(a: &App) -> Element<'_, Msg> {
         }
         let danger = g == 4;
         let r = row![swatch(COLOURS[g], 30.0), body.width(Length::Fill), t1(crate::model::plural(c, "item", "items"), 13.0, p.muted)].spacing(14.0).align_y(iced::Center);
-        let bg = if danger { hearth_ui::Pal::a(p.danger, 0.06) } else { iced::Color::TRANSPARENT };
-        let line = if danger { hearth_ui::Pal::a(p.danger, 0.45) } else { p.line };
+        let tint = if danger { hearth_ui::Pal::a(p.danger, 0.06) } else { iced::Color::TRANSPARENT };
+        let bg = if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) };
+        let line = if danger { hearth_ui::Pal::a(p.danger, 0.45) } else if p.glass_alpha().is_some() { p.glass_rim() } else { p.line };
         col = col.push(container(r).padding(12.0).width(Length::Fill).style(ui::boxed(bg, 10.0, Some((line, 1.0)))));
     }
     let buttons = row![
@@ -352,7 +353,7 @@ pub fn note(a: &App) -> Option<Element<'_, Msg>> {
         msg = format!("{msg} {skipped} stayed (a name was already there).");
     }
     let r = row![t1(msg, 14.0, p.text), btn(&p, "Undo", Kind::Normal, false, Some(Msg::Sort(SMsg::Undo))), t1("Ctrl+Z also puts them back", 13.0, p.muted)].spacing(18.0).align_y(iced::Center);
-    Some(container(r).padding(iced::Padding { top: 12.0, right: 18.0, bottom: 12.0, left: 18.0 }).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0)))).into())
+    Some(container(r).padding(iced::Padding { top: 12.0, right: 18.0, bottom: 12.0, left: 18.0 }).style(ui::boxed(if p.glass_alpha().is_some() { p.glass_surface(p.panel, p.text) } else { p.panel }, 12.0, Some((if p.glass_alpha().is_some() { p.glass_rim() } else { p.line }, 1.0)))).into())
 }
 
 #[cfg(test)]

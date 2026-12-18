@@ -1237,6 +1237,38 @@ var ENTRIES = [
 "i": "grid"
 },
 {
+"t": "Couldn't check Firebox",
+"p": "firebox",
+"i": "restart"
+},
+{
+"t": "Use Firebox",
+"p": "firebox",
+"i": "desktops"
+},
+{
+"t": "Blur quality",
+"p": "firebox",
+"i": "sparkle"
+},
+{
+"t": "Blur and glass",
+"p": "firebox",
+"d": "How blurred the glass is, and Solid glass on battery (Firebox blurs nothing while the glass is solid)"
+},
+{
+"t": "Based on labwc",
+"p": "firebox",
+"d": "Firebox is labwc 0.20.3 with SceneFX (the blur) and Hearth's changes, under labwc's license (GPL-2.0). Thanks to the labwc authors. Its source is in the Hearth OS repository (hosts/firebox), and a copy of the license comes with the Session update.",
+"i": "info"
+},
+{
+"t": "Stock labwc stays installed",
+"p": "firebox",
+"d": "It's the safe fallback: if Firebox is missing, can't run on this PC's graphics, doesn't start or keeps stopping, Mantel opens on labwc and tells you. Game Mode and the sign-in screen don't use either.",
+"i": "desktops"
+},
+{
 "t": "There's no firewall on this system",
 "p": "firewall",
 "d": "Hearth OS doesn't ship one: your router already keeps the internet out. With firewalld or ufw installed (Peppermint unlocked), it's set here",
@@ -1550,13 +1582,13 @@ var ENTRIES = [
 {
 "t": "Blur",
 "p": "glass",
-"d": "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it",
+"d": "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it. On Firebox it's the real windows behind, changed at once",
 "i": "sparkle"
 },
 {
-"t": "How clear the glass is",
+"t": "See through",
 "p": "glass",
-"d": "Less clear puts a little more of the look's colour in the glass, so words on it stand out more",
+"d": "How clear or frosted the glass is: clearer shows more of what's behind it, frosted puts more of the look's colour in it so words stand out",
 "i": "palette"
 },
 {
@@ -1571,7 +1603,7 @@ var ENTRIES = [
 "i": "batt"
 },
 {
-"t": "Use Firebox (Liquid Glass behind windows)",
+"t": "Use Firebox",
 "p": "glass",
 "i": "desktops"
 },
@@ -2638,6 +2670,11 @@ var ENTRIES = [
 "t": "AI voices",
 "p": "hs-services",
 "i": "wave"
+},
+{
+"t": "AI voices are on, but failing to start",
+"p": "hs-services",
+"i": "warn"
 },
 {
 "t": "AI voices: address, while you play",
@@ -4934,6 +4971,50 @@ var ENTRIES = [
 "i": "palette"
 },
 {
+"t": "Couldn't check your saves",
+"p": "saves-sync",
+"i": "restart"
+},
+{
+"t": "Checking…",
+"p": "saves-sync",
+"i": "sync"
+},
+{
+"t": "Sync my game saves",
+"p": "saves-sync",
+"i": "sync"
+},
+{
+"t": "The PC that keeps your saves",
+"p": "saves-sync",
+"i": "desktops"
+},
+{
+"t": "Your other devices can't be shown right now",
+"p": "saves-sync",
+"d": "The PC that keeps your saves isn't answering: they show here once it does",
+"i": "warn"
+},
+{
+"t": "No saves synced yet",
+"p": "saves-sync",
+"d": "Games with saves on this device show here after the first sync",
+"i": "info"
+},
+{
+"t": "What's synced",
+"p": "saves-sync",
+"d": "Every game Hearth finds saves for: Steam, Epic and GOG (with or without their own cloud saves), native Linux games and emulators. Only saves at rest: never while a game runs, while Steam syncs its cloud, or while a save is being written. When Steam asks which save to keep, Steam's answer wins.",
+"i": "info"
+},
+{
+"t": "Nothing is overwritten",
+"p": "saves-sync",
+"d": "When a save changed on two devices, both are kept and you pick. What's replaced is kept too: the last 5 versions on the PC that keeps your saves, the last 3 here.",
+"i": "info"
+},
+{
 "t": "Restore all saves",
 "p": "savedgames",
 "d": "Puts every backed-up save back where its game looks for it (after a reinstall, or on another PC). What it replaces is kept by Ludusavi.",
@@ -6062,7 +6143,7 @@ var ENTRIES = [
 {
 "t": "KWin, Firehold, KDE Plasma and GNOME",
 "p": "your-desktop",
-"d": "Not used since Hearth 1.18: Desktop Mode is Mantel on labwc. A pick from before opens Mantel, and Hearth tells you once."
+"d": "Not used since Hearth 1.18: Desktop Mode is Mantel on Firebox (stock labwc is the safe fallback). A pick from before opens Mantel, and Hearth tells you once."
 },
 {
 "t": "Hearth OS Mantel",

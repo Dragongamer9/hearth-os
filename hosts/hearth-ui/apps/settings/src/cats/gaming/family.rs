@@ -230,7 +230,7 @@ fn code_card<'a>(p: &hearth_ui::Pal, st: &'a St) -> E<'a, M> {
             .padding(12.0)
             .style(ui::boxed(iced::Color::WHITE, p.r(10.0), None)));
     }
-    container(r).padding(20.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), Some((p.flame, 1.0)))).into()
+    container(r).padding(20.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), Some((p.flame, 1.0)))).into()
 }
 
 pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {

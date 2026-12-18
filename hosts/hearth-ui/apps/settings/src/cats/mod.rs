@@ -23,6 +23,7 @@ pub mod bt;
 pub mod couch;
 pub mod cooler;
 pub mod helper;
+pub mod firebox;
 pub mod g15;
 pub mod hnet;
 pub mod gaming;
@@ -33,13 +34,14 @@ pub mod link;
 pub mod net;
 pub mod pers;
 pub mod privacy;
+pub mod savesync;
 pub mod sections;
 pub mod system;
 pub mod trivet;
 pub mod updates;
 
 pub fn built(id: &str) -> bool {
-    [home::PAGES, sections::PAGES, ai::PAGES, system::PAGES, couch::PAGES, net::PAGES, bt::PAGES, g15::PAGES, cooler::PAGES, helper::PAGES, trivet::PAGES, hnet::PAGES, link::PAGES, pers::PAGES, apps::PAGES, gaming::PAGES, accounts::PAGES, hs::PAGES, privacy::PAGES, a11y::PAGES, updates::PAGES, kde::PAGES]
+    [home::PAGES, sections::PAGES, ai::PAGES, system::PAGES, couch::PAGES, net::PAGES, bt::PAGES, g15::PAGES, cooler::PAGES, helper::PAGES, trivet::PAGES, firebox::PAGES, savesync::PAGES, hnet::PAGES, link::PAGES, pers::PAGES, apps::PAGES, gaming::PAGES, accounts::PAGES, hs::PAGES, privacy::PAGES, a11y::PAGES, updates::PAGES, kde::PAGES]
         .iter()
         .any(|l| l.contains(&id))
 }

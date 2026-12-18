@@ -15,7 +15,7 @@ Item {
     function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
     Timer { interval: 1000; running: card.visible && card.player && card.player.isPlaying; repeat: true; onTriggered: if (card.player && card.player.positionSupported) card.player.positionChanged() }
 
-    Frame { anchors.fill: parent; rad: Theme.r(16); solid: true }
+    Frame { anchors.fill: parent; rad: Theme.r(16); solid: true; firebox: DeskState.firebox }
     RowLayout {
         anchors { fill: parent; margins: 16 }
         spacing: 14

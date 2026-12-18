@@ -338,12 +338,7 @@ class MantelAI(unittest.TestCase):
         hs.ts_ip4 = lambda: ''
         self.assertEqual(hs.ai_listen(), ['127.0.0.1', '10.77.4.9'])
         self.assertEqual(hs.ts_name_ip(), ('nvidia-pc.hearth', '10.77.4.9'))
-        got = {}
-        saved = hs.os.execvp
-        self.addCleanup(setattr, hs.os, 'execvp', saved)
-        hs.os.execvp = lambda p, argv: got.update(argv=argv)
-        hs.ai_run('kokoro')
-        a = got['argv']
+        a = hs.kokoro_argv(hs.ai_listen())
         self.assertEqual([a[i + 1] for i, x in enumerate(a) if x == '-p'], ['127.0.0.1:8880:8880', '10.77.4.9:8880:8880'])
         hs.hearth_me = lambda: ('', '')
         self.assertEqual(hs.ai_listen(), ['127.0.0.1'], 'neither: this PC only')
@@ -365,15 +360,14 @@ class MantelAI(unittest.TestCase):
             hs.peer_ips('someone-else')
 
     def test_kokoro_runs_only_by_its_pinned_digest_on_this_pc_and_tailscale(self):
-        got = {}
-        saved = hs.os.execvp
-        self.addCleanup(setattr, hs.os, 'execvp', saved)
-        hs.os.execvp = lambda p, argv: got.update(argv=argv)
-        hs.ai_run('kokoro')
-        a = got['argv']
-        self.assertEqual(a[-1], 'ghcr.io/remsky/kokoro-fastapi-cpu@' + DIGEST)
+        a = hs.kokoro_argv(hs.ai_listen())
+        self.assertEqual(a[a.index('/usr/bin/bash') - 1], 'ghcr.io/remsky/kokoro-fastapi-cpu@' + DIGEST)
+        self.assertEqual(a[-2:], ['/usr/bin/bash', '/app/entrypoint.sh'])
+        self.assertNotIn('./entrypoint.sh', a)
+        self.assertEqual(a[a.index('-e') + 1], 'DOWNLOAD_MODEL=false')
         self.assertIn('--pull=never', a, 'never downloads at start')
         self.assertIn('--cap-drop=all', a)
+        self.assertIn('no-new-privileges', a)
         ports = [a[i + 1] for i, x in enumerate(a) if x == '-p']
         self.assertEqual(ports, ['127.0.0.1:8880:8880', '100.72.99.97:8880:8880'])
         self.assertNotIn('0.0.0.0', ' '.join(a))
@@ -382,6 +376,66 @@ class MantelAI(unittest.TestCase):
             hs.ai_run('kokoro')
         with self.assertRaises(hs.Fail):
             hs.ai_run('anything')
+
+    def test_kokoro_stops_after_a_few_quick_failures_and_settings_says_why(self):
+        # chris-hearth: the container is created and removed at once, exit 127, and systemd starts it again every 30s.
+        ran = []
+        saved_exec, saved_show = hs.kokoro_exec, hs.unit_show
+        self.addCleanup(setattr, hs, 'kokoro_exec', saved_exec)
+        self.addCleanup(setattr, hs, 'unit_show', saved_show)
+        hs.kokoro_exec = lambda argv: ran.append(list(argv)) or 127
+        hs.unit_show = lambda unit, user=False: {}
+        for _ in range(hs.KOKORO_GIVE_UP - 1):
+            with self.assertRaises(SystemExit) as cm:
+                hs.ai_run('kokoro')
+            self.assertEqual(cm.exception.code, 127)
+        stopped = hs.ai_run('kokoro')
+        self.assertEqual(stopped['reason'], "the voice program couldn't be started")
+        self.assertEqual(len(ran), hs.KOKORO_GIVE_UP)
+        self.assertEqual(ran[0][-2:], ['/usr/bin/bash', '/app/entrypoint.sh'])
+        again = hs.ai_run('kokoro')
+        self.assertTrue(again['stopped'])
+        self.assertEqual(len(ran), hs.KOKORO_GIVE_UP, 'once it has given up it does not start the container again')
+        self.assertEqual(hs.main(['x', 'ai-run', 'kokoro']), 0)
+        st = hs.ai_state()['kokoro']
+        self.assertTrue(st['stopped'])
+        self.assertNotIn('stopReason', json.dumps(self.settings()), 'the stop is state, never a setting')
+        # A failure from a while ago does not count toward the next few.
+        hs.kokoro_clear_stop()
+        hs.ai_state_set('kokoro', quickFails=2, quickAt=int(time.time()) - hs.KOKORO_FAIL_WINDOW - 5)
+        with self.assertRaises(SystemExit):
+            hs.ai_run('kokoro')
+        self.assertFalse(hs.kokoro_gave_up())
+        self.assertEqual(hs.ai_state()['kokoro']['quickFails'], 1)
+        # One that stayed up resets the count, so a later crash may be tried again.
+        self.assertEqual(hs.kokoro_finish(1, hs.KOKORO_QUICK_SEC)[0], 'retry')
+        self.assertEqual(hs.ai_state()['kokoro']['quickFails'], 0)
+        # Settings says so on the service and on Home server's overview. Try again starts it once more.
+        hs.kokoro_clear_stop()
+        for _ in range(hs.KOKORO_GIVE_UP):
+            try:
+                hs.ai_run('kokoro')
+            except SystemExit:
+                pass
+        data = hs.load()
+        data['voices'] = dict(data['voices'], on=True)
+        self.c.images.add(hs.kokoro_ref())
+        view = hs.home_ai_view(data)['voices']
+        self.assertTrue(view['installed'])
+        self.assertTrue(view['failing'])
+        self.assertEqual(view['failReason'], "the voice program couldn't be started")
+        row = hs.voices_row(True, False)
+        self.assertTrue(row['failing'])
+        self.assertEqual(row['failReason'], view['failReason'])
+        self.assertFalse(hs.voices_row(True, True)['failing'], 'paused while you play is not a failure')
+        self.assertEqual(hs.kokoro_try_again()['restarted'], True)
+        self.assertFalse(hs.kokoro_gave_up())
+        self.assertTrue(self.c.ran('systemctl', '--user', 'reset-failed', 'hearth-kokoro.service'))
+        self.assertTrue(self.c.ran('systemctl', '--user', 'restart', 'hearth-kokoro.service'))
+        svc = (SHELL / 'SetHomeServices.qml').read_text()
+        self.assertIn('fixSvc("kokoro"', svc)
+        self.assertIn('AI voices are on, but failing to start', svc)
+        self.assertIn('The AI voices', (SHELL / 'SetHomeServer.qml').read_text())
 
     # ---- ComfyUI: install, adopt, update, remove
 
@@ -608,6 +662,11 @@ class OffByDefaultAI(unittest.TestCase):
             self.assertNotIn('[Install]', svc, n)
             self.assertIn('WantedBy=timers.target', timer)
             self.assertIn('hearth-home-server ai-run', svc)
+            if n == 'hearth-kokoro':
+                unit, _, service = svc.partition('[Service]')
+                self.assertIn('StartLimitIntervalSec=300', unit)
+                self.assertIn('StartLimitBurst=5', unit)
+                self.assertNotIn('StartLimitIntervalSec', service)
             for text in (svc, timer):
                 self.assertNotIn('Requires=', text)
                 self.assertNotIn('network-online', text)
@@ -634,7 +693,8 @@ class OffByDefaultAI(unittest.TestCase):
         svc = (SHELL / 'SetHomeServices.qml').read_text()
         for want in ('"pictures-install"', '"pictures-update"', '"pictures-takeover"', '"pictures-giveback"', '"picturesOn"', '"picturesPause"',
                      '"pictures-remove", "models", "sure", "really-sure"', '"voices-install"', '"voices-remove"', '"voicesOn"', '"voicesPause"',
-                     '"voices-takeover"', 'Models folder', 'Paste this into the Command Center', 'Speech servers › Kokoro-FastAPI', 'wl-copy'):
+                     '"voices-takeover"', 'fixSvc("kokoro"', 'AI voices are on, but failing to start',
+                     'Models folder', 'Paste this into the Command Center', 'Speech servers › Kokoro-FastAPI', 'wl-copy'):
             self.assertIn(want, svc)
         # Always shown, in the redesign's "AI on this PC" group: no hide-until-seen on Services.
         self.assertIn('SetHeader { text: "AI on this PC" }', svc)

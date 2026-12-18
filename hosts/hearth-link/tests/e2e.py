@@ -9,7 +9,9 @@ home folder, driven over their sockets the way Hearth's UI does (`hearth-link ca
                     game copied (speed posted), a copy killed halfway and resumed, an update copied as only its
                     changed chunks, every file's hash compared, Hearth data synced both ways, quiet while playing,
                     unpairing, Hearth Storage (shared folder, media link, game archive there and back, backups),
-                    Continue on this device, updating every device at once, local AI over Hearth Link
+                    Continue on this device, updating every device at once, local AI over Hearth Link, saves between
+                    the devices (one keeps them: a save on one appears on the other, a conflict keeps both, a missing
+                    link breaks nothing)
   e2e.py family     pair once for all your devices, friends' devices, Send to TV (a PC to a Hearth TV), a family
                     member's device (shared among your devices, nothing personal until its own switches say so), and
                     Family and friends with Moonlight (moonlight.rs): off until turned on, a person added with a code,
@@ -843,12 +845,158 @@ def extras(a, b):
         fake.terminate()
 
 
+SAVES_MANIFEST = """
+Test Native Game:
+  files:
+    "<xdgData>/TestNative/*.sav":
+      tags: [save]
+      when:
+        - os: linux
+  steam:
+    id: 1000005
+"""
+
+
+def native_game(steam, appid, name):
+    """A native Linux Steam game (no Proton prefix): its saves are where Ludusavi's list says."""
+    root = os.path.join(steam, 'steamapps/common', name)
+    os.makedirs(root, exist_ok=True)
+    with open(os.path.join(root, 'game.x86_64'), 'w') as f:
+        f.write('#!/bin/sh\n')
+    with open(os.path.join(steam, 'steamapps/appmanifest_%d.acf' % appid), 'w') as f:
+        f.write('"AppState"\n{\n\t"appid"\t\t"%d"\n\t"name"\t\t"%s"\n\t"StateFlags"\t\t"4"\n\t"installdir"\t\t"%s"\n'
+                '\t"SizeOnDisk"\t\t"100"\n\t"BytesToDownload"\t\t"0"\n}\n' % (appid, name, name))
+
+
+def put_save(dev, text, ago=600):
+    """The native game's save on DEV, written ago seconds ago (Hearth only syncs saves at rest)."""
+    d = os.path.join(dev.home, '.local/share/TestNative')
+    os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, 'slot1.sav')
+    with open(p, 'w') as f:
+        f.write(text)
+    t = time.time() - ago
+    os.utime(p, (t, t))
+    return p
+
+
+def read_text(p):
+    try:
+        with open(p) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def kept_save(a):
+    """What A (the PC that keeps the saves) has for the native game."""
+    return read_text(os.path.join(a.home, 'Hearth Storage/Saves/steam-1000005/current/xdg-data/TestNative/slot1.sav'))
+
+
+def game_of(dev, gid):
+    st = dev.call('storage.saves.status')
+    return st, next((g for g in st.get('games', []) if g.get('id') == gid), None)
+
+
+def saves(a, b):
+    """Saves between your devices (savesync.rs), the owner's bug of Dec 12, 2026 ("my game saves aren't syncing from
+    other devices"): A (a desktop) keeps the saves, B (a handheld) syncs with it. A save on A reaches B; B's newer save
+    reaches A; both changed: both kept and asked, Keep both; A switched off (the link missing): B keeps its save, says
+    so in plain words and sends it once A is back. Steam games copied between them (same save, other file times) are
+    the same save, not a conflict."""
+    log('saves: one-time defaults')
+    for dev in (a, b):
+        native_game(dev.steam, 1000005, 'Test Native Game')
+    # A desktop that isn't the main PC of the others (names don't match) stays off by itself; it's marked decided.
+    wait_for('A to decide its one-time default', lambda: 'defaulted' in (read_json(os.path.join(a.link, 'saves-sync.json')) or {}), 60)
+    if (read_json(os.path.join(a.link, 'saves-sync.json')) or {}).get('savesSync'):
+        fail('A turned save sync on by itself although it is not the main PC of B')
+    a.call('storage.saves.set', {'on': True, 'holder': 'me'})
+    b.call('storage.saves.set', {'on': True, 'holder': a.id})
+    hist = read_json(os.path.join(a.home, '.local/state/nimbus/settings-history.json')) or {}
+    if not any(c.get('key') == 'savesSync' and c.get('to') is True and c.get('who') == 'you' for c in hist.get('changes', [])):
+        fail('turning save sync on is not in Changed lately: %s' % hist)
+
+    # 1. A save made on A appears on B.
+    put_save(a, 'from A v1')
+    st = a.call('storage.saves.now', timeout=200)
+    if kept_save(a) != 'from A v1':
+        fail('A did not keep its own save: %s' % json.dumps(st)[:1500])
+    st = b.call('storage.saves.now', timeout=200)
+    pb = os.path.join(b.home, '.local/share/TestNative/slot1.sav')
+    if read_text(pb) != 'from A v1':
+        fail('the save made on A did not reach B: %s' % json.dumps(st)[:1500])
+    # The Steam game copied from A to B earlier has the same save on both (other file times): no question.
+    _, g = game_of(b, 'steam:1000001')
+    if not g or g.get('state') != 'synced':
+        fail('a copied Steam game with the same save on both is not "synced" on B: %s' % g)
+    notice('saves: A to B', 'a native Linux game\'s save (found through the save-location list) made on A appeared on B; a Steam game\'s identical Proton save on both counted as the same save')
+
+    # 2. B's newer save reaches A (A's own is backed up first).
+    put_save(b, 'from B v2')
+    b.call('storage.saves.now', timeout=200)
+    try:
+        wait_for('A to keep B\'s save', lambda: kept_save(a) == 'from B v2', 90)
+    except SystemExit:
+        fail('B\'s save did not reach A; B says %s' % json.dumps(b.call('storage.saves.status'))[:2500])
+    a.call('storage.saves.now', timeout=200)
+    pa = os.path.join(a.home, '.local/share/TestNative/slot1.sav')
+    if read_text(pa) != 'from B v2':
+        fail('B\'s newer save did not reach A\'s game')
+    backups = [os.path.join(r, f) for r, _, fs in os.walk(os.path.join(a.link, 'save-backups')) for f in fs if f == 'slot1.sav']
+    if not any(read_text(p) == 'from A v1' for p in backups):
+        fail('A\'s replaced save was not backed up: %s' % backups)
+    notice('saves: B to A', 'B\'s newer save reached A; A\'s older one was backed up first')
+
+    # 3. Both changed: both kept, asked; Keep both.
+    put_save(a, 'A v3')
+    put_save(b, 'B v3')
+    a.call('storage.saves.now', timeout=200)
+    b.call('storage.saves.now', timeout=200)
+    _, g = game_of(b, 'steam:1000005')
+    if not g or g.get('state') != 'conflict' or not (g.get('conflict') or {}).get('server'):
+        fail('both changed but B did not ask: %s' % g)
+    if read_text(pb) != 'B v3' or kept_save(a) != 'A v3':
+        fail('a save was overwritten without asking: B has %r, A keeps %r' % (read_text(pb), kept_save(a)))
+    b.call('storage.saves.resolve', {'game': 'steam:1000005', 'keep': 'both'}, timeout=200)
+    copies = [os.path.join(r, f) for r, _, fs in os.walk(os.path.join(b.home, 'Saved Games/Hearth save copies')) for f in fs]
+    if not any(read_text(p) == 'A v3' for p in copies):
+        fail('Keep both: A\'s save was not copied into Saved Games: %s' % copies)
+    wait_for('A to keep B\'s save after Keep both', lambda: kept_save(a) == 'B v3', 90)
+    replaced = [os.path.join(r, f) for r, _, fs in os.walk(os.path.join(a.home, 'Hearth Storage/Saves/steam-1000005/replaced')) for f in fs]
+    if not any(read_text(p) == 'A v3' for p in replaced):
+        fail('A\'s save was not kept among the replaced versions: %s' % replaced)
+    notice('saves: conflict', 'both changed: nothing overwritten, B asked; Keep both put A\'s save in Saved Games › Hearth save copies and kept B\'s (A keeps the one it replaced)')
+
+    # 4. The link missing: A off. B keeps its save, says why, sends it later.
+    a.kill(signal.SIGTERM)
+    put_save(b, 'B v4')
+    t0 = time.time()
+    st = b.call('storage.saves.now', timeout=240)
+    _, g = game_of(b, 'steam:1000005')
+    if read_text(pb) != 'B v4':
+        fail('B\'s save changed while A was off')
+    err = (st.get('last') or {}).get('error') or st.get('liveError') or ''
+    if not g or g.get('state') != 'pending' or not err or not isinstance(err, str) or 'Unknown' in err:
+        fail('with A off, B did not say the save is waiting in plain words: %s / %s' % (g, json.dumps(st)[:1200]))
+    notice('saves: A off', 'B kept its save, showed it waiting and said: %s (%.0f s)' % (err[:300], time.time() - t0))
+    a.start()
+    wait_for('B to reach A again', lambda: b.call('storage.saves.status').get('holder', {}).get('online') is True, 60)
+    b.call('storage.saves.now', timeout=200)
+    wait_for('A to get the save that waited', lambda: kept_save(a) == 'B v4', 90)
+    notice('saves: back', 'A came back: the save that waited on B was sent')
+
+
 def lan():
     shutil.rmtree(ROOT, ignore_errors=True)
     os.makedirs(ROOT)
     lan_network()
     pk, pk_url = pkarr_relay('hlA', '10.77.0.1')
     env = {'HEARTH_LINK_RELAY': 'off', 'HEARTH_LINK_NO_DNS': '1', 'HEARTH_LINK_PKARR': pk_url}
+    # Ludusavi's list of where games keep their saves: a small local one (savesync.rs reads it as the real one).
+    with open(os.path.join(ROOT, 'saves-manifest.yaml'), 'w') as f:
+        f.write(SAVES_MANIFEST)
+    env['HEARTH_SAVES_MANIFEST'] = os.path.join(ROOT, 'saves-manifest.yaml')
     a = Dev('A', 'hlA', dict(env, HEARTH_LINK_KIND='desktop', HEARTH_LINK_EDITION='Anatase'))
     # B's "Update now" is a stand-in that only prints what hearth-admin update would (extras()).
     b = Dev('B', 'hlB', dict(env, HEARTH_LINK_KIND='handheld', HEARTH_LINK_EDITION='Peppermint',
@@ -990,6 +1138,7 @@ def lan():
     # Hearth Storage: A as a home server for B.
     storage(a, b)
     extras(a, b)
+    saves(a, b)
 
     # 5. Unpairing on one side reaches the other.
     a.call('unpair', {'id': b.id})

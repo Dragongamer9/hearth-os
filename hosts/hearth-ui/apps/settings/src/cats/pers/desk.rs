@@ -508,14 +508,14 @@ fn bar_preview(p: &Pal, h: i64, k: f32, liquid: bool) -> E<'static> {
     r = r.push(container(Space::new()).width(Length::Fixed(26.0 * k)).height(Length::Fixed(26.0 * k)).style(ui::boxed(p.accent, 13.0 * k, None)));
     for _ in 0..3 {
         let s = ((h - 10.0).max(30.0) * 0.68).round();
-        r = r.push(container(Space::new()).width(Length::Fixed(s)).height(Length::Fixed(s)).style(ui::boxed(p.panel3, s / 4.0, None)));
+        r = r.push(container(Space::new()).width(Length::Fixed(s)).height(Length::Fixed(s)).style(crate::widgets::surface(p.to_owned(), p.panel3, s / 4.0, None)));
     }
     for _ in 0..3 {
         r = r.push(container(Space::new()).width(Length::Fixed(19.0 * k)).height(Length::Fixed(19.0 * k)).style(ui::boxed(p.muted, 4.0, None)));
     }
     r = r.push(t1("2:05 PM", 14.0 * k, p.text));
     let bar = container(r).padding(Padding { top: 0.0, right: h / 2.0, bottom: 0.0, left: h / 2.0 }).height(Length::Fixed(h)).align_y(iced::Center)
-        .style(ui::boxed(p.panel2, if liquid { h / 2.0 } else { h / 2.4 }, Some((p.line, 1.0))));
+        .style(crate::widgets::surface(p.to_owned(), p.panel2, if liquid { h / 2.0 } else { h / 2.4 }, Some((p.line, 1.0))));
     container(bar).width(Length::Fill).height(Length::Fixed(BAR_MAX as f32 + 28.0)).align_x(iced::Center).align_y(iced::Center).style(ui::boxed(p.bg, p.r(10.0), None)).into()
 }
 
@@ -558,7 +558,7 @@ pub fn wallpaper_more(a: &App) -> E<'_> {
         if !mine.is_empty() {
             btns = btns.push(btn(&p, "Same as others", ui::Kind::Normal, false, Some(Msg::ScreenSame(i))));
         }
-        r = r.push(container(column![thumb, ts(format!("{}{} · {}×{}", if i == 0 { "Main · " } else { "" }, s.name, s.w, s.h), sz(14.0), p.text), t1(ui::fit(&shows, 40), sz(12.0), p.muted), btns].spacing(8.0)).padding(14.0).width(Length::Fixed(tw + 28.0)).style(ui::boxed(p.panel, p.r(12.0), None)));
+        r = r.push(container(column![thumb, ts(format!("{}{} · {}×{}", if i == 0 { "Main · " } else { "" }, s.name, s.w, s.h), sz(14.0), p.text), t1(ui::fit(&shows, 40), sz(12.0), p.muted), btns].spacing(8.0)).padding(14.0).width(Length::Fixed(tw + 28.0)).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), None)));
         if i % 2 == 1 {
             c = c.push(r);
             r = Row::new().spacing(14.0);
@@ -610,7 +610,7 @@ pub fn wallpaper_more(a: &App) -> E<'_> {
         if !f.is_empty() {
             btns = btns.push(btn(&p, "Clear", ui::Kind::Normal, false, Some(Msg::Pair(k, json!("")))));
         }
-        pr = pr.push(container(column![pic, ts(if f.is_empty() { title.to_string() } else { format!("{title} · {}", ui::fit(&kit::base(&f), 30)) }, sz(14.0), p.text), btns].spacing(8.0)).padding(14.0).width(Length::Fixed(sz(300.0))).style(ui::boxed(p.panel, p.r(12.0), Some((if paon && now { p.accent } else { Pal::a(p.text, 0.07) }, if paon && now { 2.0 } else { 1.0 })))));
+        pr = pr.push(container(column![pic, ts(if f.is_empty() { title.to_string() } else { format!("{title} · {}", ui::fit(&kit::base(&f), 30)) }, sz(14.0), p.text), btns].spacing(8.0)).padding(14.0).width(Length::Fixed(sz(300.0))).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), Some((if paon && now { p.accent } else { Pal::a(p.text, 0.07) }, if paon && now { 2.0 } else { 1.0 })))));
     }
     c = c.push(pr);
     c.into()

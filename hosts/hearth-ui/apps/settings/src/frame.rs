@@ -45,6 +45,7 @@ pub fn cat_glyph(id: &str) -> G {
         "cooler" => G::Display,
         "helper" => G::Help,
         "trivet" => G::Users,
+        "firebox" => G::Display,
         "hnet" => G::Globe,
         "help" => G::Help,
         _ => G::Update,
@@ -252,7 +253,7 @@ fn with_dialogs<'a>(a: &'a App, base: Element<'a, Msg>) -> Element<'a, Msg> {
         if !a.query.is_empty() {
             c = c.push(search_page(a));
         }
-        let d = container(c).padding(18.0).width(Length::Fixed(760.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.accent, 2.0))));
+        let d = container(c).padding(18.0).width(Length::Fixed(760.0)).style(surface(p.to_owned(), p.panel, p.r(14.0), Some((p.accent, 2.0))));
         let d = container(d).padding(Padding { top: 80.0, right: 0.0, bottom: 0.0, left: 0.0 }).center_x(Length::Fill).height(Length::Fill);
         return ui::dialog(base, d.into(), Some(Msg::Find(false)));
     }
@@ -294,7 +295,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         row![glyph(G::Search, p.muted, 16.0, 2.0), field, ycap].spacing(8.0).align_y(iced::Center).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 12.0 }),
         container(Space::new()).width(Length::Fill).height(Length::Fixed(2.0)).style(ui::boxed(p.accent, 1.0, None)),
     ];
-    let search = container(search).style(ui::boxed(Pal::mix(rail_bg, p.text, 0.06), p.r(10.0), None));
+    let search = container(search).style(surface(p, Pal::mix(rail_bg, p.text, 0.06), p.r(10.0), None));
     let ring = nav::shown() && !nav::in_page();
     let mut cats = Column::new().spacing(2.0);
     for (i, (id, label, _)) in CATEGORIES.iter().enumerate() {
@@ -350,7 +351,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
                 .padding(Padding { top: 20.0, right: 18.0, bottom: 12.0, left: 18.0 })
                 .width(Length::Fixed(320.0))
                 .height(Length::Fill)
-                .style(ui::boxed(rail_bg, 0.0, None));
+                .style(surface(p, rail_bg, 0.0, None));
             let main = Column::new().push(ps.take("title")).push(Space::new().height(Length::Fixed(18.0))).push(ps.take("page"));
             let main = container(main).padding(Padding { top: 18.0, right: 36.0, bottom: 0.0, left: 44.0 }).width(Length::Fill).height(Length::Fill);
             row![rail, main].height(Length::Fill).into()
@@ -358,7 +359,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         Msg::Describe,
     );
 
-    let titlebar = hearth_ui::describe::title_bar(&p, &a.describe, G::Gear, "Hearth Settings", None, TitleMsgs { drag: Msg::Drag, maximize: Msg::Maximize, minimize: Some(Msg::Minimize), close: Msg::Close }, rail_bg, Msg::Describe(hearth_ui::describe::DMsg::Open));
+    let titlebar = hearth_ui::describe::title_bar(&p, &a.describe, G::Gear, "Hearth Settings", None, TitleMsgs { drag: Msg::Drag, maximize: Msg::Maximize, minimize: Some(Msg::Minimize), close: Msg::Close }, p.glass_surface(rail_bg, p.text), Msg::Describe(hearth_ui::describe::DMsg::Open));
     // The controller's buttons along the bottom again (settings-windows-11: A Select, B Back, Y Find a setting, LB / RB
     // between sections, ☰ Close).
     let page = column![titlebar, body, hints(a)];
@@ -467,7 +468,7 @@ fn hints(a: &App) -> Element<'_, Msg> {
         r = r.push(hint(&p, "X", x, false, Some(Msg::X)));
     }
     r = r.push(Space::new().width(Length::Fill)).push(row![hint(&p, "LB", "", true, None), hint(&p, "RB", "Previous / next section", true, None)].spacing(6.0)).push(hint(&p, "≡", "Close", true, Some(Msg::Close)));
-    container(r).padding(Padding { top: 0.0, right: 26.0, bottom: 0.0, left: 26.0 }).center_y(Length::Fixed(if a.sh.big { 50.0 } else { 52.0 })).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, p.panel, 0.55), 0.0, None)).into()
+    container(r).padding(Padding { top: 0.0, right: 26.0, bottom: 0.0, left: 26.0 }).center_y(Length::Fixed(if a.sh.big { 50.0 } else { 52.0 })).width(Length::Fill).style(surface(p.to_owned(), Pal::mix(p.bg, p.panel, 0.55), 0.0, None)).into()
 }
 
 fn search_page(a: &App) -> Element<'_, Msg> {
@@ -517,7 +518,7 @@ fn result_row<'a>(p: &Pal, g: G, title: &str, sub: String, place: String, word: 
     let icon = container(glyph(g, p.text, 18.0, 1.8)).center_x(Length::Fixed(40.0)).center_y(Length::Fixed(40.0));
     let text = column![marked(p, title, word, 16.0, p.text), marked(p, &sub, word, 13.0, p.muted)].spacing(3.0).width(Length::Fill);
     let r = row![icon, text, t(place, 13.5, p.accent), glyph(G::Chevron, p.muted, 14.0, 2.0)].spacing(16.0).align_y(iced::Center);
-    let card = container(r).padding(Padding { top: 14.0, right: 18.0, bottom: 14.0, left: 14.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(8.0), None));
+    let card = container(r).padding(Padding { top: 14.0, right: 18.0, bottom: 14.0, left: 14.0 }).width(Length::Fill).style(surface(p.to_owned(), p.panel, p.r(8.0), None));
     mouse_area(card).on_press(msg).interaction(mouse::Interaction::Pointer).into()
 }
 
@@ -635,9 +636,12 @@ fn frame_b(a: &App) -> Element<'_, Msg> {
     for (i, (_, label, _)) in TABS.iter().enumerate() {
         let lit = i == tab;
         let l = t1(*label, 14.0, if lit { p.ink } else { p.muted }).font(if lit { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER });
-        tabs = tabs.push(mouse_area(container(l).padding(Padding { top: 7.0, right: 16.0, bottom: 7.0, left: 16.0 }).style(ui::boxed(if lit { p.accent } else { Color::TRANSPARENT }, p.r(10.0), None))).on_press(Msg::Tab(i)).interaction(mouse::Interaction::Pointer));
+        tabs = tabs.push(mouse_area(container(l).padding(Padding { top: 7.0, right: 16.0, bottom: 7.0, left: 16.0 }).style({
+            move |theme| if lit { accent_surface(p, p.accent, p.ink, p.r(10.0), None)(theme) }
+            else { ui::boxed(Color::TRANSPARENT, p.r(10.0), None)(theme) }
+        })).on_press(Msg::Tab(i)).interaction(mouse::Interaction::Pointer));
     }
-    let tabs = container(tabs.push(Space::new().width(Length::Fixed(4.0))).push(keycap(&p, "RB"))).padding(Padding { top: 5.0, right: 8.0, bottom: 5.0, left: 8.0 }).style(ui::boxed(p.panel, p.r(12.0), Some((Pal::a(p.text, 0.06), 1.0))));
+    let tabs = container(tabs.push(Space::new().width(Length::Fixed(4.0))).push(keycap(&p, "RB"))).padding(Padding { top: 5.0, right: 8.0, bottom: 5.0, left: 8.0 }).style(surface(p.to_owned(), p.panel, p.r(12.0), Some((Pal::a(p.text, 0.06), 1.0))));
     let header = mouse_area(container(row![glyph(G::Gear, p.text, 24.0, 2.6), tb("Settings", 28.0, p.text), Space::new().width(Length::Fill), tabs].spacing(12.0).align_y(iced::Center)).padding(Padding { top: 14.0, right: 32.0, bottom: 14.0, left: 32.0 })).on_press(Msg::Drag);
 
     // Middle: the page (built first: its rows are the places the help panel talks about).
@@ -697,5 +701,5 @@ fn help(a: &App) -> Element<'_, Msg> {
         let who = if ch.who.is_empty() { "you".to_string() } else { ch.who.clone() };
         c = c.push(container(t1(if when.is_empty() { format!("Changed by {who}") } else { format!("Changed by {who} · {when}") }, 12.0, p.muted)).padding(Padding { top: 3.0, right: 12.0, bottom: 3.0, left: 12.0 }).style(ui::boxed(Color::TRANSPARENT, 12.0, Some((p.line, 1.0)))));
     }
-    container(c).padding(22.0).width(Length::Fixed(286.0)).height(Length::Fill).style(ui::boxed(p.panel, p.r(14.0), Some((Pal::a(p.text, 0.05), 1.0)))).into()
+    container(c).padding(22.0).width(Length::Fixed(286.0)).height(Length::Fill).style(surface(p.to_owned(), p.panel, p.r(14.0), Some((Pal::a(p.text, 0.05), 1.0)))).into()
 }

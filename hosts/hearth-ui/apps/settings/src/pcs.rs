@@ -407,7 +407,7 @@ fn chip<'a>(p: &Pal, label: &'a str, kind: u8) -> Element<'a, Msg> {
         1 => (Pal::mix(p.panel2, p.text, 0.1), p.muted),
         _ => (Color::from_rgb8(0x3a, 0x30, 0x48), Color::from_rgb8(0xc9, 0xb2, 0xff)),
     };
-    container(t1(label, 12.0, fg)).padding(Padding { top: 3.0, right: 10.0, bottom: 3.0, left: 10.0 }).style(ui::boxed(bg, 11.0, None)).into()
+    container(t1(label, 12.0, fg)).padding(Padding { top: 3.0, right: 10.0, bottom: 3.0, left: 10.0 }).style(crate::widgets::accent_surface(*p, bg, fg, 11.0, None)).into()
 }
 
 /// The PC picker under your name: this laptop, or the PC being changed (orange).
@@ -426,7 +426,7 @@ pub fn picker(a: &App) -> Element<'_, Msg> {
     .align_y(iced::Center);
     let bg = if there { Color { a: 1.0, ..Pal::mix(p.panel, p.accent, 0.18) } } else { Pal::mix(p.panel, p.bg, 0.2) };
     let border = if there || a.pcs.open { Some((p.accent, 1.5)) } else { None };
-    mouse_area(container(r).padding(Padding { top: 9.0, right: 12.0, bottom: 9.0, left: 12.0 }).width(Length::Fill).style(ui::boxed(bg, p.r(10.0), border)))
+    mouse_area(container(r).padding(Padding { top: 9.0, right: 12.0, bottom: 9.0, left: 12.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), bg, p.r(10.0), border)))
         .on_press(Msg::Pcs(M::Open(!a.pcs.open)))
         .interaction(mouse::Interaction::Pointer)
         .into()
@@ -446,7 +446,7 @@ pub fn popup(a: &App) -> Option<Element<'_, Msg>> {
             r = r.push(ui::glyph(G::Check, p.text, 14.0, 2.4));
         }
         let bg = if on { Pal::mix(p.panel, p.text, 0.08) } else { Color::TRANSPARENT };
-        mouse_area(container(r).padding(Padding { top: 10.0, right: 12.0, bottom: 10.0, left: 12.0 }).width(Length::Fill).style(ui::boxed(bg, 8.0, if focused { Some((p.accent, 2.0)) } else { None })))
+        mouse_area(container(r).padding(Padding { top: 10.0, right: 12.0, bottom: 10.0, left: 12.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), bg, 8.0, if focused { Some((p.accent, 2.0)) } else { None })))
             .on_press(m)
             .interaction(mouse::Interaction::Pointer)
             .into()
@@ -466,7 +466,7 @@ pub fn popup(a: &App) -> Option<Element<'_, Msg>> {
     if a.pcs.read && a.pcs.list.is_empty() {
         c = c.push(container(t(if a.pcs.link_ok { "None of your other PCs are paired yet: pair them in Your devices" } else { "Hearth Link isn't running, so your other PCs can't be reached" }, 13.0, p.muted)).padding(12.0));
     }
-    Some(container(c).padding(8.0).width(Length::Fixed(380.0)).style(ui::boxed(p.panel, 12.0, Some((Pal::a(p.text, 0.12), 1.0)))).into())
+    Some(container(c).padding(8.0).width(Length::Fixed(380.0)).style(crate::widgets::surface(p.to_owned(), p.panel, 12.0, Some((Pal::a(p.text, 0.12), 1.0)))).into())
 }
 
 /// The line over every page while another PC is picked (orange), asleep (grey, Wake it) or a family member's.
@@ -485,7 +485,7 @@ pub fn banner(a: &App) -> Option<Element<'_, Msg>> {
         .width(Length::Fill);
         let wake = btn(&p, "Wake it", true, if pc.can_wake && !a.pcs.waking { Some(Msg::Pcs(M::Wake)) } else { None });
         let mut c = Column::new().spacing(8.0).push(
-            container(row![ui::glyph(G::Moon, p.muted, 18.0, 1.8), words, wake, back].spacing(14.0).align_y(iced::Center)).padding(Padding { top: 12.0, right: 18.0, bottom: 12.0, left: 18.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None)),
+            container(row![ui::glyph(G::Moon, p.muted, 18.0, 1.8), words, wake, back].spacing(14.0).align_y(iced::Center)).padding(Padding { top: 12.0, right: 18.0, bottom: 12.0, left: 18.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)),
         );
         if a.pcs.waking {
             c = c.push(crate::widgets::srow(&p, G::Wifi, "Waking it over your home network", "It wakes in about 10 seconds when it's plugged in; then its settings open here by themselves", working(&p)));
@@ -505,7 +505,7 @@ pub fn banner(a: &App) -> Option<Element<'_, Msg>> {
         container(row![ui::glyph(if family { G::Home } else { G::Display }, p.accent, 18.0, 1.8), container(t(line, 13.5, Pal::mix(p.text, p.accent, 0.25))).width(Length::Fill), back].spacing(14.0).align_y(iced::Center))
             .padding(Padding { top: 12.0, right: 18.0, bottom: 12.0, left: 18.0 })
             .width(Length::Fill)
-            .style(ui::boxed(tone, p.r(10.0), None)),
+            .style(crate::widgets::surface(p.to_owned(), tone, p.r(10.0), None)),
     );
     // HEARTH_PCS_PENDING: a change waiting, for CI's pictures (as if one were running)
     if let Some(w) = run::pending().or_else(|| std::env::var("HEARTH_PCS_PENDING").ok().filter(|x| !x.is_empty())) {
@@ -548,7 +548,7 @@ pub fn toast(a: &App) -> Option<Element<'_, Msg>> {
         r = r.push(btn(&p, "Undo", false, Some(Msg::Pcs(M::Undo))));
     }
     let bg = if d.ok { Color::from_rgb8(0x2f, 0x4a, 0x3a) } else { p.panel };
-    Some(container(container(r).padding(Padding { top: 12.0, right: 18.0, bottom: 12.0, left: 18.0 }).style(ui::boxed(bg, 10.0, None))).align_right(Length::Fill).align_bottom(Length::Fill).padding(Padding { top: 0.0, right: 40.0, bottom: 66.0, left: 0.0 }).into())
+    Some(container(container(r).padding(Padding { top: 12.0, right: 18.0, bottom: 12.0, left: 18.0 }).style(crate::widgets::surface(p, bg, 10.0, None))).align_right(Length::Fill).align_bottom(Length::Fill).padding(Padding { top: 0.0, right: 40.0, bottom: 66.0, left: 0.0 }).into())
 }
 
 /// The crumb's " · <PC>" while another PC is picked.

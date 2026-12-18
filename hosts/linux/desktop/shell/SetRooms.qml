@@ -60,6 +60,11 @@ SetPage {
     // its own look: the words under each group (what it is now in this room, or everywhere)
     function lookWords(g, own) {
         const v = own ? r.look[g.id] : null;
+        if (g.id === "text") {
+            const f = (v && v.fontFamily !== undefined ? v.fontFamily : Settings.fontFamily) || "the look's font";
+            const k = v && typeof v.textScale === "number" ? v.textScale : 0;
+            return (own ? "Just this room: " : "Every room: ") + f + " · " + (k > 0 ? Math.round(k * 100) + " %" : "Accessibility's text size");
+        }
         const val = k => v && v[k] !== undefined ? v[k] : Settings[k];
         const first = g.keys.map(k => val(k)).filter(x => x !== "" && x !== undefined && x !== null && x !== false)[0];
         return (own ? "Just this room: " : "Every room: ") + (first === undefined ? "the look's own" : String(first));
@@ -78,6 +83,12 @@ SetPage {
             const l = Object.assign({}, r.look); const g = Object.assign({}, l[group]); g[key] = v; l[group] = g; set({ look: l });
             if (r.id === Activities.current) Settings[key] = v;
         } else Settings[key] = v;
+    }
+    function setRoomText(k) {
+        if (!r) return;
+        const now = { fontFamily: Settings.globals.fontFamily !== undefined && r.id !== Activities.current ? Settings.globals.fontFamily : Settings.fontFamily };
+        const l = A.setRoomText(r.look, k, now);
+        if (JSON.stringify(l) !== JSON.stringify(r.look)) set({ look: l });
     }
     function setLookGroup(group, own) {
         if (!r) return;
@@ -559,10 +570,17 @@ SetPage {
                 // Font and text, Sounds: picked here (the rest in Personalization while you're in the room)
                 SetDropdown {
                     icon: "file"; title: "Font"
-                    sub: "Mantel's own text in " + (page.r ? page.r.name : "this room") + "; apps keep the system's text size (Accessibility › Text size)"
+                    sub: "Mantel's own text in " + (page.r ? page.r.name : "this room")
                     options: [{ value: "", label: "The look's own" }, { value: "Inter", label: "Inter" }, { value: "Noto Sans", label: "Noto Sans" }, { value: "Cantarell", label: "Cantarell" }, { value: "DejaVu Sans", label: "DejaVu Sans" }]
                     current: page.lookValue("text", "fontFamily")
                     onChosen: v => page.setLookValue("text", "fontFamily", v)
+                }
+                SetDropdown {
+                    icon: "file"; title: "Text size"
+                    sub: "Apps you open in " + (page.r ? page.r.name : "this room") + " use it; Mantel's own text keeps its size"
+                    options: A.TEXT_SIZES
+                    current: page.r && page.r.look && page.r.look.text && typeof page.r.look.text.textScale === "number" ? page.r.look.text.textScale : 0
+                    onChosen: v => page.setRoomText(v)
                 }
                 SetDropdown {
                     icon: "vol"; title: "Sounds"
