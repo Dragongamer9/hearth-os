@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 242,
+  "serial": 243,
   "apps": [
     {
       "id": "command-center",
@@ -482,14 +482,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.11",
+        "version": "1.18.12",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.11/hearth-store-app-1.18.11.tar.gz",
-        "sha256": "d4281669401dfd6c000b99ec56cf15ae311c7486ab10bf121a87517ac5cac7e5",
-        "size": 8199490,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.12/hearth-store-app-1.18.12.tar.gz",
+        "sha256": "a68f3f942689ca226423319e0350b535a06e561bc36ee1a943af919e3928923b",
+        "size": 8436466,
         "notes": [
-          "Liquid Glass inside the Store: buttons, cards, chips, switches, rows, search, menus and dialogs are glass with Glass on (Firebox); nothing changes size, and Glass off looks the same as before"
+          "New Boot checks card: turn on the fixed boot check (stops it hiding services like Jellyfin), update it, or put back the built-in one"
         ]
       },
       "open": "hearth-store-app",
