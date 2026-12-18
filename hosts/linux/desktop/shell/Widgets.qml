@@ -26,9 +26,12 @@ Scope {
     // The screen you're most likely looking at: the one with the window in front, else the main one.
     function hereName() { return primaryName; }
 
-    function openGallery(n) { galleryOn = n || hereName(); WidgetStore.arranging = ""; }
+    // Once the blocks own the desktop, the old gallery and Arrange would add or move widgets nothing draws (red flag
+    // 17): they open the one block editor (desk-03: its gallery beside the blocks) on that screen instead.
+    function blocksEdit(n) { if (!blocksOwn || !SettingsNav.blocks) return false; galleryOn = ""; WidgetStore.arranging = ""; SettingsNav.blocks.startEdit(n || "", ""); return true; }
+    function openGallery(n) { if (blocksEdit(n)) return; galleryOn = n || hereName(); WidgetStore.arranging = ""; }
     function closeGallery() { galleryOn = ""; }
-    function startArrange(n) { galleryOn = ""; WidgetStore.configuring = ""; WidgetStore.arranging = n || hereName(); }
+    function startArrange(n) { if (blocksEdit(n)) return; galleryOn = ""; WidgetStore.configuring = ""; WidgetStore.arranging = n || hereName(); }
     function stopArrange() { WidgetStore.arranging = ""; }
 
     // Add a widget of TYPE on screen N (desktop) or to the bar, on the activity you're on, at a free place.

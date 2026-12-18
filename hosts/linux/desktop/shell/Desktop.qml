@@ -394,7 +394,11 @@ PanelWindow {
         list.push({ label: "Edit desktop…", short: "Edit", icon: "edit", group: "Widgets", run: () => Quickshell.execDetached(["hearth-mantel-ipc", "call", "deskedit", "open", screen ? screen.name : ""]) });
         // ---- 1.14: desktop widgets and activities (Widgets.qml, Activities.qml)
         const wg = SettingsNav.widgets;
-        if (wg) {
+        if (wg && wg.blocksOwn) {
+            // the Mantel overhaul: the room's desktop of blocks, one editor (desk-03) and Where are you? (desk-01)
+            list.push({ label: "Edit this room's desktop…", short: "Blocks", icon: "plus", group: "Widgets", run: () => wg.openGallery(screen ? screen.name : "") });
+            list.push({ label: "Rooms…", icon: "desktops", group: "Widgets", run: () => wg.openActivities() });
+        } else if (wg) {
             list.push({ label: "Add widgets…", short: "Widgets", icon: "plus", group: "Widgets", run: () => wg.openGallery(screen ? screen.name : "") });
             list.push({ label: "Arrange widgets", icon: "grid", group: "Widgets", run: () => wg.startArrange(screen ? screen.name : "") });
             list.push({ label: "Activities…", icon: "desktops", group: "Widgets", run: () => wg.openActivities() });

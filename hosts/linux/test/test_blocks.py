@@ -378,5 +378,19 @@ class OneTimeMove(unittest.TestCase):
         self.assertFalse((empty / '.config/nimbus/blocks.json').exists())
 
 
+class NoDeadWidgetMenus(unittest.TestCase):
+    """Red flag 17: once the blocks own the desktop, the old "Add widgets…" gallery and "Arrange widgets" added or moved
+    widgets nothing draws. They open the one block editor instead, and the desktop's menu names it."""
+
+    def test_old_gallery_opens_the_block_editor(self):
+        w = (SHELL / 'Widgets.qml').read_text()
+        self.assertIn('function openGallery(n) { if (blocksEdit(n)) return;', w)
+        self.assertIn('function startArrange(n) { if (blocksEdit(n)) return;', w)
+        self.assertIn('SettingsNav.blocks.startEdit(n || "", "")', w)
+        d = (SHELL / 'Desktop.qml').read_text()
+        self.assertIn('if (wg && wg.blocksOwn) {', d)
+        self.assertIn('"Edit this room\'s desktop…"', d)
+
+
 if __name__ == '__main__':
     unittest.main()
