@@ -869,7 +869,7 @@ run_classic() {
   #   1. Firebox with its effects (full);
   #   2. Firebox in safe mode (FIREBOX_SAFE=1: no blur, shadows or rounded corners; Mantel's glass is the wallpaper
   #      style) when the effects didn't start, crashed, or this PC's graphics can't run them well;
-  #   3. stock labwc, the hidden last resort, only when Firebox isn't there at all, SceneFX can't run on this graphics
+  #   3. stock labwc, the hidden emergency fallback, only when Firebox isn't there at all, SceneFX can't run on this graphics
   #      at all (firebox --check-gpu), or Firebox didn't start even in safe mode.
   # Each step down is told once, in plain words, with Try Firebox again. One crash after it was up: the same again.
   while plan=$(firebox_plan); do
@@ -893,9 +893,9 @@ run_classic() {
       fi
       continue
     fi
-    # Not even in safe mode: stock labwc, the last resort, for this sign-in (twice in a row: until Try Firebox again).
+    # Not even in safe mode: stock labwc, the emergency fallback, for this sign-in (twice in a row: until Try Firebox again).
     : >"$RUN/firebox-safe-failed"; desk_fails_add firebox-safe
-    log "desktop: Firebox didn't start even in safe mode; stock labwc (the last resort) for this sign-in"
+    log "desktop: Firebox didn't start even in safe mode; stock labwc (the emergency fallback) for this sign-in"
     firebox_fallback lastresort "Firebox didn't start, even in safe mode"; desk_notice firebox lastresort
     break
   done
@@ -913,7 +913,7 @@ run_classic() {
 #     FIREBOX_NVIDIA_MIN, a graphics check that hangs: gpu / software); the effects didn't start this sign-in (ended
 #     within FIREBOX_EARLY_SECS, or Mantel not up within FIREBOX_UP_SECS: failed; twice in a row → safe mode until Try
 #     Firebox again: twice); they crashed twice within FIREBOX_CRASH_WINDOW (crashed). One crash alone: Firebox again;
-#   - stock labwc, the hidden last resort, only when Firebox isn't there (missing), SceneFX can't run on this graphics
+#   - stock labwc, the hidden emergency fallback, only when Firebox isn't there (missing), SceneFX can't run on this graphics
 #     at all (`firebox --check-gpu` says no: nogl), or Firebox didn't start even in safe mode (lastresort).
 # Each is told once (desk_notice firebox <kind>; DesktopNotice.qml / FireboxWatch.qml say what happened, with Try
 # Firebox again), $RUN/firebox-fallback says why this sign-in isn't on full Firebox and $RUN/firebox-mode which one
@@ -1011,18 +1011,18 @@ firebox_setting_retired() {
   return 0
 }
 # This start's plan: "full" (Firebox with its effects) or "safe" (Firebox, effects off), and why not full in
-# $RUN/firebox-fallback; nothing (1) means stock labwc, the last resort.
+# $RUN/firebox-fallback; nothing (1) means stock labwc, the emergency fallback.
 firebox_plan() {
   [ -z "$HEARTH_SEAT" ] || return 1
   firebox_setting_retired
   if ! bin=$(firebox_bin); then
-    log "desktop: Firebox isn't installed; stock labwc (the last resort)"
+    log "desktop: Firebox isn't installed; stock labwc (the emergency fallback)"
     firebox_fallback missing "Firebox isn't on this PC yet"
     [ -e "$RUN/firebox-missing-told" ] || { : >"$RUN/firebox-missing-told"; firebox_tell_once missing; }
     return 1
   fi
   if [ -e "$RUN/firebox-safe-failed" ]; then
-    log "desktop: Firebox didn't start even in safe mode earlier this sign-in; stock labwc (the last resort)"; return 1
+    log "desktop: Firebox didn't start even in safe mode earlier this sign-in; stock labwc (the emergency fallback)"; return 1
   fi
   if [ "$(desk_fails firebox-safe)" -ge 2 ]; then
     log "desktop: Firebox didn't start even in safe mode twice in a row; stock labwc until you choose Try Firebox again"
@@ -1056,7 +1056,7 @@ firebox_plan() {
     firebox_fallback "$kind" "$why"
     firebox_tell_once "$kind"
     if [ "$kind" = nogl ]; then
-      log "desktop: Firebox can't run on this graphics at all ($why); stock labwc (the last resort)"; return 1
+      log "desktop: Firebox can't run on this graphics at all ($why); stock labwc (the emergency fallback)"; return 1
     fi
     log "desktop: Firebox's effects can't run well on this graphics ($why): Firebox in safe mode"
     echo safe; return 0

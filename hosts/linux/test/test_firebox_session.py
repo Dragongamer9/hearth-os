@@ -168,7 +168,7 @@ class Firebox(Base):
 
     def test_missing_opens_the_last_resort_says_why_once_and_writes_nothing(self):
         r, log = self.session(DEFAULT, FIREBOX_BIN=os.path.join(self.bin, 'no-firebox-here'))
-        self.assertIn("Firebox isn't installed; stock labwc (the last resort)", log)
+        self.assertIn("Firebox isn't installed; stock labwc (the emergency fallback)", log)
         self.assertIn('desktop mode: Mantel on labwc', log)
         self.assertTrue(self.lines('labwc-ran'))
         self.assertEqual(self.notice(), ['firebox', 'missing'])
@@ -207,7 +207,7 @@ class Firebox(Base):
         self.write_bin('firebox', BROKEN)
         r, log = self.session(DEFAULT)
         self.assertIn('firebox ended before Mantel came up (code 1)', log)
-        self.assertIn("Firebox didn't start even in safe mode; stock labwc (the last resort) for this sign-in", log)
+        self.assertIn("Firebox didn't start even in safe mode; stock labwc (the emergency fallback) for this sign-in", log)
         self.assertIn('desktop mode: Mantel on labwc', log)
         self.assertEqual(len(self.lines('fb-ran')), 2, log)
         self.assertEqual(len(self.safe_runs()), 1)
@@ -320,7 +320,7 @@ class Firebox(Base):
     def test_graphics_that_cant_run_scenefx_at_all_open_the_last_resort_told_once_never_counted(self):
         self.write_bin('firebox', fb('echo ran >> "$HOME/fb-ran"\n', check=CANT))
         r, log = self.session(DEFAULT)
-        self.assertIn("Firebox can't run on this graphics at all (this graphics driver can't run SceneFX (GLES2 with effects)); stock labwc (the last resort)", log)
+        self.assertIn("Firebox can't run on this graphics at all (this graphics driver can't run SceneFX (GLES2 with effects)); stock labwc (the emergency fallback)", log)
         self.assertEqual(self.lines('fb-ran'), [], 'only its check ran')
         self.assertTrue(self.lines('labwc-ran'))
         self.assertEqual(self.notice(), ['firebox', 'nogl'])
@@ -437,7 +437,7 @@ class Firebox(Base):
         self.assertTrue(self.lines('fb-ran'), log)
         # the built-in session (no Firebox next to it, none in the image): the last resort, and "not on this PC yet"
         r, log = self.session(DEFAULT, FIREBOX_BIN='')
-        self.assertIn("Firebox isn't installed; stock labwc (the last resort)", log)
+        self.assertIn("Firebox isn't installed; stock labwc (the emergency fallback)", log)
         # the next image keeps it at /usr/bin/firebox (docs/FIREBOX-IMAGE.md)
         self.assertIn('"$here/firebox" /usr/bin/firebox /usr/libexec/hearth/firebox', SESSION.read_text())
 
