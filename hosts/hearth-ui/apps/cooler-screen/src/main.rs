@@ -147,7 +147,7 @@ impl App {
             status: Value::Null,
             preview: None,
             minis: Vec::new(),
-            looks: ["real-orange-say", "real-black-say", "anime-orange-evening", "anime-black-evening"].iter().filter_map(|n| hearth_cooler_screen::room::art(n)).map(|px| iced::widget::image::Handle::from_rgba(hearth_cooler_screen::W, hearth_cooler_screen::H, px.to_vec())).collect(),
+            looks: Vec::new(),
             minis_at: 0,
             outs: Vec::new(),
             chooser: None,
@@ -215,8 +215,17 @@ fn refresh(a: &mut App) {
     // drawn again only when something it shows changed (red flag 19: nothing redrawn at rest)
     let mut same = a.data.clone();
     same.now /= 60;
-    let key = format!("{:?}{:?}{:?}{:?}{:?}{}", same, preview_face(a), a.hot, a.page, a.conf, a.p.accent.r);
-    if key == a.drawn && !minis_due {
+    // (Ithil's bubble and what she's doing change within a minute)
+    let key = format!("{:?}{:?}{:?}{:?}{:?}{}{}{}", same, preview_face(a), a.hot, a.page, a.conf, a.p.accent.r, hearth_cooler_screen::room::says_now(&a.conf, &a.data), hearth_cooler_screen::room::art_name(&a.conf, &a.data));
+    // Faces › Ithil's four small pictures, made the first time it opens (nothing held for them until then)
+    if a.detail.as_deref() == Some("ithil") && a.looks.is_empty() {
+        a.looks = ["real-orange-say", "real-black-say", "anime-orange-evening", "anime-black-evening"].iter().filter_map(|n| hearth_cooler_screen::room::art(n)).map(|px| iced::widget::image::Handle::from_rgba(hearth_cooler_screen::W, hearth_cooler_screen::H, px.to_vec())).collect();
+    }
+    // nothing changed: nothing drawn again, the small pictures neither (red flag 19: no CPU at rest)
+    if key == a.drawn && !a.minis.is_empty() {
+        if minis_due {
+            a.minis_at = a.ticks;
+        }
         return;
     }
     a.drawn = key;
