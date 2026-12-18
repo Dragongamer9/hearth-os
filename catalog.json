@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 259,
+  "serial": 260,
   "apps": [
     {
       "id": "command-center",
@@ -436,14 +436,14 @@
       "open": "hearth-reliability-history",
       "part": {
         "id": "hearth-reliability-history",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-reliability-history",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-reliability-history-1.18.3/hearth-reliability-history-1.18.3.tar.gz",
-        "sha256": "cfddc470ac64c37489719eae7acecb5a6ee0a0c8a9ef6b5b3380a3dd9e855cbb",
-        "size": 7205347,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-reliability-history-1.18.4/hearth-reliability-history-1.18.4.tar.gz",
+        "sha256": "d35bb267a2ad17435a9aca6121f14d2d9e56bb0e880f1ca61d7f444b9b127aa7",
+        "size": 7468709,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
         ]
       },
       "group": "apps"
