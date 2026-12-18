@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 253,
+  "serial": 254,
   "apps": [
     {
       "id": "command-center",
@@ -2499,6 +2499,38 @@
         ]
       },
       "group": "services"
+    },
+    {
+      "id": "part-hearth-cooler-screen-app",
+      "name": "Hearth Cooler Screen",
+      "kind": "app",
+      "part": {
+        "id": "hearth-cooler-screen-app",
+        "version": "1.18.2",
+        "os": "1.18",
+        "path": "hearth-cooler-screen-app",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cooler-screen-app-1.18.2/hearth-cooler-screen-app-1.18.2.tar.gz",
+        "sha256": "878e4475c21826388acfc242d91b5c79dbac71ae08f1c69605667fe6e5afd780",
+        "size": 10409695,
+        "notes": [
+          "New in the Hearth Store: Hearth Cooler Screen for your cooler's LCD",
+          "Ithil's room on her face (orange or black, realistic or anime), following her day, with what she said last in a bubble",
+          "Faces › Ithil page; the cooler's screen stays on when the PC is idle unless you choose otherwise"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-cooler-screen-app",
+      "inImage": false,
+      "short": "Cooler Screen",
+      "card": "Your cooler's own screen, made useful",
+      "icon": "CS",
+      "from": "#ff9a52",
+      "to": "#d9531e",
+      "partId": "hearth-cooler-screen-app",
+      "builtOn": "Hearth's own",
+      "licence": "GPL-3.0",
+      "tagline": "Temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen",
+      "about": "For a cooler with its own little screen (like Corsair's Nautilus II RS LCD): the CPU's and graphics card's temperatures, the coolant, fans and pump when your PC reports them, the clock and the weather, your own picture or GIF, the song playing, and Ithil when she has something to say, taking turns. While you play, it shows your frames a second and how hot the card runs, and when something gets too hot it switches to temperatures and tells you. It never becomes a desktop screen. Off until you turn it on. Get it from the Hearth Store, which keeps it up to date."
     }
   ],
   "tests": [
