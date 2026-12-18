@@ -44,8 +44,8 @@ Singleton {
             applied = key;
             job.room = r.id;
             job.name = r.name;
-            job.command = ["python3", shell + "/hearth-room-pc", Object.keys(p).length ? "apply" : "clear"];
-            job.environment = { HEARTH_INPUT: JSON.stringify({ room: r.id, name: r.name, pc: p }) };
+            job.command = Object.keys(p).length ? ["python3", shell + "/hearth-room-pc", "apply", JSON.stringify({ room: r.id, name: r.name, pc: p })]
+                                                : ["python3", shell + "/hearth-room-pc", "clear"];
             job.running = true;
         }
         controller(r);
@@ -91,7 +91,7 @@ Singleton {
     // ---- the screen
     function screenOf(r) {
         if (r && r.screen && Quickshell.screens.some(s => s.name === r.screen)) return r.screen;
-        return Quickshell.screens.length ? Quickshell.screens[0].name : "";
+        return MainScreen.screen ? MainScreen.screen.name : "";
     }
     function display(r, again) {
         const d = r && r.pc ? r.pc.display : null, sc = r && r.pc ? r.pc.scale : null;

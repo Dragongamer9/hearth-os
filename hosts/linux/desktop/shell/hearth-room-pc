@@ -5,7 +5,7 @@ with nothing, when you walk into a room without any. Nothing of yours is ever wr
 room (activities.json) and here only for this session, in $XDG_RUNTIME_DIR, so signing out or a crash leaves the PC as
 it was (red flag 9: settings never change by themselves).
 
-  hearth-room-pc apply     stdin {"room": id, "name": "Couch", "pc": {kbd, shortcuts, cursor, icons, mic, defaults, vpn,
+  hearth-room-pc apply [JSON]  JSON (or HEARTH_INPUT, or stdin) {"room": id, "name": "Couch", "pc": {kbd, shortcuts, cursor, icons, mic, defaults, vpn,
                            windowButtons, frameColor}}: keyboard layout, its own shortcuts and window buttons (labwc's folder made
                            again from the overlay, then reloaded), pointer and icon theme (hearth-lookset room), the
                            microphone (pactl), default apps (~/.config/nimbus-mimeapps.list while it's Hearth's room
@@ -314,7 +314,7 @@ def main(argv):
     cmd = argv[0] if argv else ''
     try:
         if cmd == 'apply':
-            raw = os.environ.get('HEARTH_INPUT')
+            raw = argv[1] if len(argv) > 1 else os.environ.get('HEARTH_INPUT')
             if raw is None:
                 raw = sys.stdin.read()
             try:

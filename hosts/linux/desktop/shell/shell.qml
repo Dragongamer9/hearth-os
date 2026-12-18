@@ -777,6 +777,17 @@ ShellRoot {
         target: "settings"
         function open(): void { settings.open(""); }
         function page(name: string): void { settings.open(name); }
+        // Settings › Hearth › Rooms on one of its views (Rooms, fully customizable): overview | room | every | editor | rules |
+        // details, on ROOM (an id or name; "" the one you're in); ROW: a board 1 row opened ("settings rooms room couch display")
+        function rooms(view: string, room: string, row: string): void {
+            if (row === "-") row = "";
+            const r = Activities.list.find(a => a.id === room || a.name === room);
+            SettingsNav.roomsAt = r ? r.id : "";
+            SettingsNav.roomsView = view === "every" ? "every" : view;
+            SettingsNav.roomsRow = row;
+            settings.close();
+            settings.open("rooms");
+        }
         // Scroll the open page to Y px (-1: its end), so CI's pictures show what's below the fold (desk-05's Its own look)
         function scroll(y: int): string { SettingsNav.scrollTo = y; SettingsNav.scrollAt = Date.now(); return "ok"; }
         // Window rules for a window's app, as its menu's "Special window settings…" opens them (checks).

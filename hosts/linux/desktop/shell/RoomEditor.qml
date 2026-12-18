@@ -50,9 +50,9 @@ ColumnLayout {
             let path = out.trim();
             if (c === 3) path = home + "/Documents/Hearth rooms/" + A.fileName(rn);
             else if (c !== 0 || !path) return;
-            job.go(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$HEARTH_INPUT\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"", "sh", path], (c2) => {
+            job.go(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"", "sh", path, JSON.stringify(obj, null, 1)], (c2) => {
                 re.say(c2 === 0 ? rn + " is saved as " + path : "Couldn't save " + path + ": check the folder is yours and has room, then Save again");
-            }, { HEARTH_INPUT: JSON.stringify(obj, null, 1) });
+            });
         });
     }
     function copyCode() {

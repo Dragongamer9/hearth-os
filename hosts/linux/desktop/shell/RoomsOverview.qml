@@ -27,7 +27,7 @@ ColumnLayout {
         job.go(["sh", "-c", "if command -v kdialog >/dev/null; then kdialog --title 'Export every room' --getsavefilename \"$1\" '*.hearthroom'; elif command -v zenity >/dev/null; then zenity --file-selection --save --confirm-overwrite --title='Export every room' --filename=\"$1\"; else exit 3; fi", "sh", home + "/Documents/my-rooms.hearthroom"], (c, out) => {
             let path = out.trim();
             if (c === 3) path = home + "/Documents/Hearth rooms/my-rooms.hearthroom"; else if (c !== 0 || !path) return;
-            job.go(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$HEARTH_INPUT\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"", "sh", path], c2 => SettingsNav.toast(c2 === 0 ? "Every room is saved as " + path : "Couldn't save " + path), { HEARTH_INPUT: JSON.stringify(obj, null, 1) });
+            job.go(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"", "sh", path, JSON.stringify(obj, null, 1)], c2 => SettingsNav.toast(c2 === 0 ? "Every room is saved as " + path : "Couldn't save " + path));
         });
     }
     function importAny() {

@@ -196,6 +196,19 @@ Scope {
         function exportRoom(id: string): string { const r = Activities.list.find(a => a.id === id || a.name === id); return r ? JSON.stringify(Activities.exportOf(r.id, {})) : ""; }
         function importRoom(json: string): string { let o = null; try { o = JSON.parse(json); } catch (e) { o = null; } const r = Activities.importRoom(o); if (!r.error) SettingsNav.toast(r.name + " came in from another of your devices · its rules are off until you turn them on"); return JSON.stringify(r); }
         function rules(): string { return JSON.stringify(Activities.rules); }
+        // (the Rust Settings app's rooms pages ask these: couch_custom.rs)
+        function exportRoomWith(id: string, ticks: string): string { const r = Activities.list.find(a => a.id === id || a.name === id); let t = null; try { t = JSON.parse(ticks); } catch (e) { t = null; } return r ? JSON.stringify(Activities.exportOf(r.id, t)) : ""; }
+        function exportAll(): string { return JSON.stringify({ hearthrooms: 1, rooms: Activities.list.map(r => Activities.exportOf(r.id, {})) }); }
+        function duplicate(id: string, mode: string): string { return A.find(Activities.list, id) ? Activities.duplicate(id, ["all", "settings", "empty"].indexOf(mode) >= 0 ? mode : "all") : ""; }
+        function tryRule(id: string): string {
+            const r = Activities.rules.find(x => x.id === id);
+            if (!r) return "That rule isn't there any more";
+            const s = RoomSwitch.state({});
+            const w = A.tryWords(r, s, Activities.list, Activities.current);
+            if (A.ruleTrue(r, s) && r.room !== Activities.current) Activities.ruleMatched({ rule: r, room: r.room, then: r.then }, r.when);
+            return w;
+        }
+        function remove(id: string): string { if (id === "default" || !A.find(Activities.list, id)) return "no"; Activities.remove(id); return "ok"; }
         function wallpaper(id: string, w: string): void { Activities.setWallpaper(id, w); }
         // Rooms: change a room ({"color": "#f2b01e", "line": "TV · controller", "reach": "family", …}; activities.js)
         // (key value: "set Couch color #f2b01e", "set Couch night true"; a value that reads as JSON is taken as it)

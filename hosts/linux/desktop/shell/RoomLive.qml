@@ -49,7 +49,7 @@ Singleton {
         }
     }
     // the screen a room's display row is about (its Picture goes to, else the main screen) and its modes, largest first
-    function screenFor(r) { return r && r.screen && Quickshell.screens.some(s => s.name === r.screen) ? r.screen : (Quickshell.screens.length ? Quickshell.screens[0].name : ""); }
+    function screenFor(r) { return r && r.screen && Quickshell.screens.some(s => s.name === r.screen) ? r.screen : (MainScreen.screen ? MainScreen.screen.name : ""); }
     function outputOf(name) { return outputs.find(o => o.name === name) || null; }
     function modes(name) {
         const o = outputOf(name), seen = {}, out = [];

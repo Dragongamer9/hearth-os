@@ -133,7 +133,7 @@ class TheAppsMenu(unittest.TestCase):
         at = [h.index(t) for t in order]
         self.assertEqual(at, sorted(at))
         self.assertIn('hint: blk.name', h, 'which block it becomes')
-        self.assertIn('BlockStore.addBlock(Activities.current, "desktop", blk.kind, blk.cfg)', h)
+        self.assertIn('BlockStore.addBlock(Activities.blocksRoom, "desktop", blk.kind, blk.cfg)', h)
 
     def test_where_its_from_and_no_dead_items(self):
         h = menu_handler()

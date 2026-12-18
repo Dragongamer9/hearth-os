@@ -17,9 +17,10 @@ SetPage {
     // Rooms, fully customizable (docs/mockups/rooms-fully-custom): the overview (board 4), a room's settings (board 1; "" =
     // Every room), the room editor (board 2), switching by itself (board 3), and the room's older details page below
     // (its bar apps, who comes through, picture and sound, its desktop, its look), reached from its rows.
-    property string view: SettingsNav.roomsView !== "" ? SettingsNav.roomsView : SettingsNav.roomsAt !== "" ? "room" : "overview"
-    property bool everyRoom: false
-    Component.onCompleted: { SettingsNav.roomsAt = ""; SettingsNav.roomsView = ""; }
+    property string view: SettingsNav.roomsView === "every" ? "room" : SettingsNav.roomsView !== "" ? SettingsNav.roomsView : SettingsNav.roomsAt !== "" ? "room" : "overview"
+    property bool everyRoom: SettingsNav.roomsView === "every"
+    property string firstRow: SettingsNav.roomsRow
+    Component.onCompleted: { SettingsNav.roomsAt = ""; SettingsNav.roomsView = ""; SettingsNav.roomsRow = ""; }
     function show(v) { view = v; contentY = 0; }
     function openRoom(id) { everyRoom = id === ""; if (id) pick = id; show("room"); }
     function newFrom(name) {
@@ -146,7 +147,7 @@ SetPage {
         Layout.fillWidth: true
         active: page.view === "room"
         visible: active
-        sourceComponent: RoomSettings { host: page; room: page.everyRoom ? null : page.r }
+        sourceComponent: RoomSettings { host: page; room: page.everyRoom ? null : page.r; openRow: page.firstRow }
     }
     Loader {
         Layout.fillWidth: true

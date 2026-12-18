@@ -7,7 +7,7 @@ on:
   # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
   # needs the workflow on main first).
   push:
-    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass', 'feature/mantel-overhaul', 'hearth/mantel-overhaul']
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass', 'feature/mantel-overhaul', 'hearth/mantel-overhaul', 'hearth/rooms-fully-custom']
     # (a branch can keep its own list and start: .github/mantel-shots-<branch with / as ->.txt and
     # .github/mantel-shots-start-<branch>.json, so two branches that merge each other keep their own pictures)
     paths: ['.github/mantel-shots*']

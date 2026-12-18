@@ -42,6 +42,15 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   (Hearth Cooler Screen and Settings › Hearth › Cooler screen, off by default). Ships as Store updates of Mantel,
   Hearth Settings, Hearth Cooler Screen and Hearth G15 (needs testing on a device). Tests: test_cooler_idle_screen.py,
   test_hearth_home_ai.py.
+- [x] Rooms, fully customizable (needs testing on a device) (the owner, Dec 18, 2:59 am: "Rooms needs to be fully
+  customizable"; four boards approved 3:12 am, `docs/mockups/rooms-fully-custom`, checklist
+  `docs/mockups/checklists/rooms-fully-custom.md`; docs/ROOMS.md): every one of 44 settings is Every room or the room's
+  own (resolution, refresh and scale with Keep or go back in 15 s, default apps, shortcuts, keyboard layout, VPN, sleep,
+  pointer and icons, microphone, notification sounds, Game Mode…), the one-time "Just in Couch or every room?" ask, the
+  room editor (28 icons, own picture or letters, any colour, Super+N order, duplicate, .hearthroom export, send to a
+  device, share code, import), one ordered rule list for switching by itself (place, device, app, dock, And also, never
+  while gaming, in a call or typing, Try now, Pause, today's timeline), and the Rooms overview. In both Settings apps;
+  ships as Store updates of Mantel and Settings.
 - [x] The Mantel overhaul (the owner, Dec 12, 6:55 am: "looks good, but needs the see-through option like real liquid
   glass and animations as well, other than that approved"; 7:04: each room its own look, bar, wallpaper; 15 boards
   `docs/mockups/mantel-overhaul`, checklist `docs/mockups/checklists/mantel-overhaul.md`; docs/BLOCKS.md, docs/ROOMS.md):

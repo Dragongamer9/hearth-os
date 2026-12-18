@@ -21,6 +21,7 @@ pub mod accounts;
 pub mod apps;
 pub mod bt;
 pub mod couch;
+pub mod couch_custom;
 pub mod cooler;
 pub mod helper;
 pub mod firebox;

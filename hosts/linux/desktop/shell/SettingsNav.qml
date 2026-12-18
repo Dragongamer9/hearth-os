@@ -108,6 +108,7 @@ Singleton {
     property var roomThrough: []           // the room's people and apps that come through with Family only (desk-05)
     property var roomAutoWalk: null
     property string roomsView: ""          // and on this view: overview | room | editor | rules | details (Rooms, fully customizable)
+    property string roomsRow: ""           // and this row of a room's settings opened (CI's pictures)
     property string roomsAt: ""            // Settings › Hearth › Rooms opens on this room ("Change this room" in Where are you?)
     property string activityName: ""
     property string activityIcon: ""

@@ -4923,16 +4923,9 @@ var ENTRIES = [
 "i": "moon"
 },
 {
-"t": "+ Add a rule",
+"t": "Switching by itself",
 "p": "rooms",
-"d": "Each one is off until you turn it on",
-"i": "plus"
-},
-{
-"t": "When one matches",
-"p": "rooms",
-"d": "Ask first, or Walk in and tell me (with Undo in the bar). It walks you out to the room you came from when the rule stops.",
-"i": "bell"
+"i": "clock"
 },
 {
 "t": "Ready-made ›",
