@@ -243,6 +243,56 @@ class SystemPart(unittest.TestCase):
             self.assertIn(f'_hsp_os.path.isfile("/var/lib/hearth/system-parts/{h}/part.json")', src)
             self.assertIn('_hsp_os.environ.get("HEARTH_SYSTEM_PART") != "1"', src)
 
+    # ---- a helper loaded as a module (for its checks) never hands its process over (the owner's NVIDIA PC, Dec 16,
+    # 2026: with the Home server helper's Store copy installed, Server mode's dashboard and Settings › Home server got the
+    # root helper's usage message instead of their own answer)
+    def _staged(self, h, guarded=True):
+        """HELPER h with its handover pointed at a temporary part.json and a stand-in hearth-system-part that leaves a
+        mark and prints what a root helper prints; guarded=False is a 1.18.0 image's copy (no __name__ check)."""
+        t = pathlib.Path(tempfile.mkdtemp(prefix="hsp-load-"))
+        self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(t)]))
+        (t / "parts" / h).mkdir(parents=True)
+        (t / "parts" / h / "part.json").write_text("{}")
+        runner = t / "hearth-system-part"
+        runner.write_text('#!/bin/sh\n: > "%s"\necho \'{"ok": false, "error": "usage"}\'\n' % (t / "handed-over"))
+        runner.chmod(0o755)
+        src = (REPO / "os/system_files/usr/libexec/nimbus" / h).read_text()
+        src = src.replace('"/var/lib/hearth/system-parts/', '"%s/parts/' % t).replace('"/usr/libexec/hearth/hearth-system-part"', '"%s"' % runner)
+        if not guarded:
+            src = src.replace('if __name__ == "__main__" and _hsp_os.environ', 'if _hsp_os.environ')
+        (t / h).write_text(src)
+        (t / h).chmod(0o755)
+        for other in HELPERS:      # the Home server helper loads the storage one from next to itself
+            if other != h:
+                (t / other).write_text((REPO / "os/system_files/usr/libexec/nimbus" / other).read_text())
+        return t
+
+    def test_a_helper_loaded_as_a_module_never_hands_over(self):
+        for h in HELPERS:
+            t = self._staged(h)
+            code = ("import importlib.machinery as m, importlib.util as u\n"
+                    "l = m.SourceFileLoader('x', %r); mod = u.module_from_spec(u.spec_from_loader('x', l)); l.exec_module(mod)\n"
+                    "print('still here')\n" % str(t / h))
+            env = {k: v for k, v in os.environ.items() if k != "HEARTH_SYSTEM_PART"}
+            r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60)
+            self.assertIn("still here", r.stdout, (h, r.stdout, r.stderr))
+            self.assertFalse((t / "handed-over").exists(), h)
+            # Run as a program, it still goes to its Store copy.
+            r = subprocess.run([sys.executable, str(t / h), "nothing"], capture_output=True, text=True, env=env, timeout=60)
+            self.assertTrue((t / "handed-over").exists(), (h, r.stdout, r.stderr))
+
+    def test_the_home_server_loads_an_older_images_helper_without_a_handover(self):
+        t = self._staged("hearth-home-server-helper", guarded=False)
+        shell = REPO / "hosts/linux/desktop/shell"
+        code = ("import importlib.machinery as m, importlib.util as u, os\n"
+                "l = m.SourceFileLoader('hhs', %r); mod = u.module_from_spec(u.spec_from_loader('hhs', l)); l.exec_module(mod)\n"
+                "mod.root_mod(); print('still here', os.environ.get('HEARTH_SYSTEM_PART'))\n" % str(shell / "hearth-home-server"))
+        env = {k: v for k, v in os.environ.items() if k != "HEARTH_SYSTEM_PART"}
+        env.update(HEARTH_HOME_SERVER_ROOT=str(t / "hearth-home-server-helper"), HOME=str(t))
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60)
+        self.assertIn("still here None", r.stdout, (r.stdout, r.stderr))
+        self.assertFalse((t / "handed-over").exists())
+
     def test_the_game_mode_host_starts_through_hearth_part_only_with_a_copy(self):
         build = (REPO / "os-bases/peppermint/build.sh").read_text()
         self.assertIn('[ -e "$HOME/.local/share/hearth/parts/hearth-game-mode/part.json" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run hearth-game-mode /usr/lib/nimbus/nimbus', build)

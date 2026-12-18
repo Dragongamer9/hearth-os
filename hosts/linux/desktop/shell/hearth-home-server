@@ -116,6 +116,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 sys.dont_write_bytecode = True
@@ -211,9 +212,33 @@ def _root_module():
             loader = importlib.machinery.SourceFileLoader('hearth_home_server_helper', p)
             spec = importlib.util.spec_from_loader('hearth_home_server_helper', loader)
             m = importlib.util.module_from_spec(spec)
-            loader.exec_module(m)
+            with _as_module():
+                loader.exec_module(m)
             return m
     raise Fail('Home server comes with the next Hearth OS update')
+
+
+_AS_MODULE = threading.Lock()
+
+
+class _as_module:
+    """Loading a root helper only for its checks: HEARTH_SYSTEM_PART=1 while it loads, so a helper with a Hearth Store
+    copy (a system part) doesn't hand this whole process over to that copy. A 1.18.0 image's helpers do that on any
+    load; it turned Server mode's dashboard data and Settings › Home server into the root helper's usage message on the
+    owner's NVIDIA PC (Dec 16, 2026). Children started meanwhile only get a mark no root helper run through pkexec sees."""
+
+    def __enter__(self):
+        _AS_MODULE.acquire()
+        self.before = os.environ.get('HEARTH_SYSTEM_PART')
+        os.environ['HEARTH_SYSTEM_PART'] = '1'
+
+    def __exit__(self, *_exc):
+        if self.before is None:
+            os.environ.pop('HEARTH_SYSTEM_PART', None)
+        else:
+            os.environ['HEARTH_SYSTEM_PART'] = self.before
+        _AS_MODULE.release()
+        return False
 
 
 hh = None

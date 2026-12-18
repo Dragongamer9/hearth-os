@@ -8,6 +8,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Server mode's dashboard and Settings › Home server work again with the Store's Home server helper installed (the
+  owner's NVIDIA PC, Dec 16: the dashboard broke every 4 seconds): a root helper hands its process over to its Store
+  copy only when run as a program, never when loaded for its checks (an older image's helper is loaded with the same
+  mark), and the dashboard uses only its own status, saying "Status unavailable" when it can't read it. Server mode
+  runs the Store's Mantel dashboard when there is one (red flag 13), the built-in one when it's missing or didn't come
+  up this sign-in. Ships as Store updates of Mantel, the Session and the three root helpers (needs testing on a
+  device). Tests: test_hearth_system_part.py, test_hearth_server_mode.py.
 - [x] chris-hearth (Dec 17): AI voices (Kokoro) still stopped after the Dec 13 fix (log 2G2V, Dec 14: exit 127 three
   times, then stopped; no loop any more). Podman's own last lines are kept, the image's files are looked at read only,
   and both Settings apps say why in plain words (damaged or missing download, port 8880 taken, Podman not set up, out
