@@ -1,0 +1,971 @@
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/shell.qml"
+[32m  INFO[0m: Shell ID: "46d0510b7d07c529e429b39faef616e5" Path ID "46d0510b7d07c529e429b39faef616e5"
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/3f4np8qt/log.qslog"
+[34m DEBUG[97m qt.scenegraph.general[0m: threaded render loop
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[31m ERROR[97m quickshell.service.pipewire.loop[0m: Failed to connect pipewire context. Errno: 112
+[33m  WARN[97m quickshell.service.upower[0m: Could not connect to DBus. UPower service will not work.
+[32m  INFO[97m qml[0m: Mantel: loaded in 411 ms (labwc)
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m qt.dbus.integration[0m: QDBusConnection: name 'org.freedesktop.portal.Desktop' had owner '' but we thought it was ':1.7'
+[33m  WARN[97m scene[0m: QML FileView at @shell.qml[693:9]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @shell.qml[674:9]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 500x500 size -33.6x85.4
+[33m  WARN[97m scene[0m: QML FileView at @Buttons.qml[45:5]: Read of /tmp/home/.config/nimbus/buttons.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Keyboard.qml[154:5]: Read of /tmp/home/.local/share/nimbus/osk-places.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[466:5]: Read of /tmp/xdg/hearth-activities-windows.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[465:5]: Read of /tmp/xdg/hearth-activities-windows.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 500x500 size -33.6x85.4
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[204:5]: Read of /tmp/home/.config/nimbus/notify.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[183:5]: Read of /tmp/xdg/hearth-vnc/clients.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[176:5]: Read of /tmp/xdg/hearth-record/state.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @BarLayout.qml[99:5]: Read of /tmp/home/.config/nimbus/bar.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ScreenLayout.qml[93:5]: Read of /tmp/home/.local/share/nimbus/screen.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ScreenEditor.qml[124:5]: Read of /tmp/home/.local/share/nimbus/lock-screen.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Launcher.qml[334:5]: Read of /tmp/home/.cache/hearth/search/rates.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Launcher.qml[333:5]: Read of /tmp/home/.config/hearth/search.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @MainScreen.qml[44:5]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Dwell.qml[28:5]: Read of /tmp/home/.config/nimbus/accessibility.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Firehold.qml[38:5]: Read of /tmp/home/.config/nimbus/firehold.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @WidgetStore.qml[92:5]: Read of /tmp/home/.config/nimbus/widgets.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @InkWatch.qml[19:5]: Read of /tmp/home/.local/state/nimbus/ink-told.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @BtReceive.qml[22:5]: Read of /tmp/home/.local/state/nimbus/bt-received.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Welcome.qml[27:5]: Read of /tmp/home/.local/state/nimbus/welcome.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DeviceWatch.qml[27:5]: Read of /tmp/home/.local/state/nimbus/usb-seen.json failed: File does not exist.
+[32m  INFO[97m qml[0m: Mantel: the memory watch reads /proc directly
+[33m  WARN[97m scene[0m: QML FileView at @FirmwareWatch.qml[18:5]: Read of /tmp/home/.local/state/nimbus/firmware-told.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Mixer.qml[66:5]: Read of /tmp/home/.config/nimbus/app-volumes.json failed: File does not exist.
+[32m  INFO[97m qml[0m: hearth-labwc-im: started /__w/hearth-os/hearth-os/hosts/linux/desktop/shell/../bin/hearth-labwc-im
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09ffc40490 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f09ec80c008 for window 0x7f09ffc40490
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09ffc408e0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a27436f90 for window 0x7f09ffc408e0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09ffc40bb0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a25e0c328 for window 0x7f09ffc40bb0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09ffc40e80 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a21e11328 for window 0x7f09ffc40e80
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09ffd0d150 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a21811328 for window 0x7f09ffd0d150
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[33m  WARN[97m qt.qpa.services[0m: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+[33m  WARN[97m scene[0m: QML Image at @Wallpaper.qml[355:5]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[0m: qs:@/qs/RoomMini.qml:32:9: QML Image: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[0m: qs:@/qs/RoomMini.qml:32:9: QML Image: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -960,-1086 screen 1920x1080 size 0x-24
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -13,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -13,-9 screen 1920x1080 size 306x72
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -89,-27 screen 1920x1080 size 108x38
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -13,-9 screen 1920x1080 size 34x26
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 6x6
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 98.9375x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("hearth-layout", "features")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device")
+[32m  INFO[97m qml[0m: notifyd: python3-gi is missing (module 'gi' has no attribute 'require_version')
+[32m  INFO[97m qml[0m: Mantel's password prompt: no logind session for this desktop, so it doesn't register; the classic agent asks
+[32m  INFO[97m qml[0m: hearth-labwc-im isn't here (/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/../bin/hearth-labwc-im) or labwc has no input method: the keyboard docks at the bottom
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe5758d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a2020c0d8 for window 0x7f09fe5758d0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[33m  WARN[97m qt.qpa.services[0m: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-48 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1472,-48 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-272 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1472,-272 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-496 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1472,-496 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-608 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -960,-962 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a001d3cc0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a11c0da60 for window 0x7f0a001d3cc0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a001d4110 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0d411328 for window 0x7f0a001d4110
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a001d4b90 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0be11328 for window 0x7f0a001d4b90
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a001d5400 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0a807328 for window 0x7f0a001d5400
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a001d5ca0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a08e0c248 for window 0x7f0a001d5ca0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a002d1600 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a05811328 for window 0x7f0a002d1600
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a002d2140 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a04211328 for window 0x7f0a002d2140
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a002d2ad0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03c11328 for window 0x7f0a002d2ad0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe6f9370 (wflags 0x80001)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03a11328 for window 0x7f09fe6f9370
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03a11328 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (23462 bytes) for QRhi 0x7f0a03a11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: Mantel: up 5450 ms after it started loading
+[32m  INFO[97m qml[0m: Mantel's password prompt isn't registered (another agent has this session, or polkit isn't reachable); the classic agent asks
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1908,-12 screen 1920x1080 size 0x140
+[33m  WARN[97m scene[0m: QML FileView at @NotifyRules.qml[35:5]: Read of /tmp/home/.config/nimbus/notify-apps.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Sounds.qml[68:5]: Read of /tmp/home/.config/nimbus/sounds.json failed: File does not exist.
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe7d4ab0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03a11328 for window 0x7f09fe7d4ab0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a03a11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03a11328 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61821 bytes) for QRhi 0x7f0a03a11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Loader (parent or ancestor of Image) at @SettingsApp.qml[109:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09dbf2d160 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03a11328 for window 0x7f09dbf2d160
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a03a11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("nmcli", "monitor")
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f09dac30660 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[33m  WARN[97m scene[0m: @RoomSettingRow.qml[44:-1]: TypeError: Value is null and could not be converted to an object
+[33m  WARN[97m scene[0m: @RoomSettingRow.qml[44:-1]: TypeError: Value is null and could not be converted to an object
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f09dac30660 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03a11328 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (71894 bytes) for QRhi 0x7f0a03a11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-48 screen 1920x1080 size 432x208
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-272 screen 1920x1080 size 432x208
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-496 screen 1920x1080 size 432x96
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-608 screen 1920x1080 size 432x208
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -299,-982 screen 1920x1080 size 1322x80
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -13,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -13,-9 screen 1322x104 size 306x72
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -89,-27 screen 1322x104 size 108x38
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -13,-9 screen 1322x104 size 34x26
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 6x6
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 98.9375x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 1322x104 size 74x74
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -929.5,-936 screen 1920x1080 size 61x26
+[33m  WARN[97m scene[0m: QML Image at @Wallpaper.qml[355:5]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -486,-74 screen 1280x720 size 432x208
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -486,-290 screen 1280x720 size 432x208
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a05811328 was 10 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (80246 bytes) for QRhi 0x7f0a05811328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a04211328 was 3 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a04211328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Loader (parent or ancestor of Image) at @SettingsApp.qml[109:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09e1fe2f30 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a05811328 for window 0x7f09e1fe2f30
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a05811328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f0a02a1df80 but 0x0 is focused
+[33m  WARN[97m scene[0m: @RoomSettingRow.qml[44:-1]: TypeError: Value is null and could not be converted to an object
+[33m  WARN[97m scene[0m: @RoomSettingRow.qml[44:-1]: TypeError: Value is null and could not be converted to an object
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f0a02a1df80 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a05811328 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a05811328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Loader (parent or ancestor of Image) at @SettingsApp.qml[109:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09dbde5ae0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a05811328 for window 0x7f09dbde5ae0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a05811328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f09f0cefc40 but 0x0 is focused
+[33m  WARN[97m scene[0m: @RoomSettingRow.qml[44:-1]: TypeError: Value is null and could not be converted to an object
+[33m  WARN[97m scene[0m: @RoomSettingRow.qml[44:-1]: TypeError: Value is null and could not be converted to an object
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f09f0cefc40 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a05811328 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a05811328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1472,-496 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-608 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a002d11b0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a04211008 for window 0x7f0a002d11b0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a04211008 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fffd84a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03bff328 for window 0x7f09fffd84a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a03bff328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[33m  WARN[97m scene[0m: QML Loader (parent or ancestor of Image) at @SettingsApp.qml[109:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09dc5df8c0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f09f1210008 for window 0x7f09dc5df8c0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f09f1210008 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f0a029d8b20 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f0a029d8b20 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f09f1210008 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f09f1210008 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-48 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1024,-48 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1024,-272 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -688,-496 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03c11328 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (41759 bytes) for QRhi 0x7f0a03c11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0d411328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (65209 bytes) for QRhi 0x7f0a0d411328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0be11328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a0be11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0a807328 was 9 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (65209 bytes) for QRhi 0x7f0a0a807328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a04211008 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (94704 bytes) for QRhi 0x7f0a04211008 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03bff328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a03bff328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe4269d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0d4110e0 for window 0x7f09fe4269d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a0d4110e0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a00179300 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0be11328 for window 0x7f0a00179300
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a0be11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a003d5510 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0a807328 for window 0x7f0a003d5510
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a0a807328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe61c7d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a04211008 for window 0x7f09fe61c7d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a04211008 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09f077c250 (wflags 0x80001)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03c11328 for window 0x7f09f077c250
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a03c11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09f07debd0 (wflags 0x80001)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03bff328 for window 0x7f09f07debd0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a03bff328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 98.9375x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -13,-9 screen 804x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -13,-9 screen 804x104 size 306x72
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -89,-27 screen 804x104 size 117x38
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -13,-9 screen 804x104 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -558,-982 screen 1920x1080 size 804x80
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -576,-48 screen 1920x1080 size 432x432
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -16,-496 screen 1920x1080 size 656x208
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -929.5,-936 screen 1920x1080 size 61x26
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -26.322944000000007,-56.197632 screen 1920x1080 size 544x432
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -1030.07232,-51.947008 screen 1920x1080 size 320x208
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -1030.07232,-275.947008 screen 1920x1080 size 320x208
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -700.448256,-499.947008 screen 1920x1080 size 656x208
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -587,-18 screen 1920x1080 size 432x432
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -42,-454 screen 1920x1080 size 656x208
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -52.32294400000001,-26.197632 screen 1920x1080 size 544x432
+[32m  INFO[97m qml[0m: glass: backdrop 0  at -708.448256,-457.947008 screen 1920x1080 size 656x208
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a2020c0d8 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61821 bytes) for QRhi 0x7f0a2020c0d8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09f07dea20 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a2020c048 for window 0x7f09f07dea20
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a2020c048 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09d46788f0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0961ff3008 for window 0x7f09d46788f0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0961ff3008 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a11c0da60 was 3 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a11c0da60 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a08e0c248 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a08e0c248 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0a807328 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a0a807328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a04211008 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a04211008 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09796bf360 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a11c0da58 for window 0x7f09796bf360
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a11c0da58 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03c11328 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a03c11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03bff328 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a03bff328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a00456c50 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0a807328 for window 0x7f0a00456c50
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a0a807328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a001d3330 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a08e0c330 for window 0x7f0a001d3330
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a08e0c330 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a002d2980 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a04211008 for window 0x7f0a002d2980
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a04211008 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a0039f8a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03c11328 for window 0x7f0a0039f8a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a03c11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0961ff3008 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61821 bytes) for QRhi 0x7f0961ff3008 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a11c0da58 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a11c0da58 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0a00539930 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a11c0da58 for window 0x7f0a00539930
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a11c0da58 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1320,-28 screen 1920x1080 size 560x164
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -587,-9 screen 684x80 size 6x6
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -334,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -358,-21 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -264,-9 screen 684x80 size 74.9375x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -474,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -13,-9 screen 684x80 size 50x50
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -65,-10 screen 684x80 size 306x48
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -89,-27 screen 684x80 size 117x38
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -13,-9 screen 684x80 size 34x26
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -618,-1090 screen 1920x1080 size 684x56
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -960,-1066 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 10x10
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 10x10
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-44 screen 1920x1080 size 432x432
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 10x10
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-492 screen 1920x1080 size 656x208
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 10x10
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1472,-44 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-268 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1472,-268 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1472,-492 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -16,-604 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0d4110e0 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a0d4110e0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0be11328 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a0be11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a08e0c330 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a08e0c330 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03c11328 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a03c11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Image at @Wallpaper.qml[355:5]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[33m  WARN[97m scene[0m: QML Image at @RoomMini.qml[32:9]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fffec270 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0d4110e0 for window 0x7f09fffec270
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a0d4110e0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe4bb390 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0be11328 for window 0x7f09fe4bb390
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a0be11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe5773a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a08e0c178 for window 0x7f09fe5773a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a08e0c178 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe5ef790 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03c11328 for window 0x7f09fe5ef790
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a03c11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe680be0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a03bff328 for window 0x7f09fe680be0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a03bff328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fe6e1730 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0961ff3008 for window 0x7f09fe6e1730
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0961ff3008 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fb57ab90 (wflags 0x80001)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f09e93c90c0 for window 0x7f09fb57ab90
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f09e93c90c0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fb6a32a0 (wflags 0x80001)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0a6f50e8 for window 0x7f09fb6a32a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a0a6f50e8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f09e93c90c0 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f09e93c90c0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0a6f50e8 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a0a6f50e8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -1908,-12 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fc342980 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f09e93c90c0 for window 0x7f09fc342980
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f09e93c90c0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f09e93c90c0 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f09e93c90c0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at -20,-20 screen 1920x1080 size 1x1
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f09fb6a4d10 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f09e93c90c0 for window 0x7f09fb6a4d10
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f09e93c90c0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f09e93c90c0 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (93088 bytes) for QRhi 0x7f09e93c90c0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 140x26.599999999999998
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size -56x64
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size -56x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 110x110
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 168x110
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 110x168
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 717.4375x52
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0a807328 was 9 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a0a807328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a04211008 was 7 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a04211008 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0be11328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a0be11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a08e0c178 was 4 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a08e0c178 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03c11328 was 4 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a03c11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a03bff328 was 5 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (94704 bytes) for QRhi 0x7f0a03bff328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0961ff3008 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0961ff3008 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7f0a0d4110e0 was 1 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79667 bytes) for QRhi 0x7f0a0d4110e0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 4
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[33m  WARN[97m scene[0m: QML Image at @GlassPane.qml[114:13]: Cannot open: file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg
+[32m  INFO[97m qml[0m: glass: backdrop 3 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/blue-hour.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7f0985d22e40 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7f0a0d4110e0 for window 0x7f0985d22e40
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7f0a0d4110e0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
