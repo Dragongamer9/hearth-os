@@ -192,6 +192,7 @@ static inline int hearth_lease_start( int fd, const char *want, const char *cmd,
 		return 0;
 	}
 	drmModeConnector *conn = NULL;
+	char seen[ 96 ] = "";
 	for ( int i = 0; i < res->count_connectors && !conn; i++ )
 	{
 		drmModeConnector *c = drmModeGetConnector( fd, res->connectors[ i ] );
@@ -202,11 +203,16 @@ static inline int hearth_lease_start( int fd, const char *want, const char *cmd,
 		if ( strcmp( n, want ) == 0 )
 			conn = c;
 		else
+		{
+			size_t l = strlen( seen );
+			if ( l + strlen( n ) + 3 < sizeof( seen ) )
+				snprintf( seen + l, sizeof( seen ) - l, "%s%s", l ? ", " : "", n );
 			drmModeFreeConnector( c );
+		}
 	}
 	if ( !conn )
 	{
-		snprintf( out->why, sizeof( out->why ), "%s isn't on this graphics card", want );
+		snprintf( out->why, sizeof( out->why ), "%s isn't on this graphics card (it has %.90s)", want, seen[ 0 ] ? seen : "none" );
 		drmModeFreeResources( res );
 		return 0;
 	}

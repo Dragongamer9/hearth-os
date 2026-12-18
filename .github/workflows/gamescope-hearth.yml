@@ -55,8 +55,11 @@ jobs:
             esac
           done
           if [ -z "$card" ]; then echo "::warning title=vkms::no virtual graphics card on this runner ($(uname -r)): ${why:-loaded} | $(lsmod | grep -c vkms) | $(ls /sys/class/drm | tr '\n' ' ') | $(for c in /sys/class/drm/card[0-9]*; do readlink -f "$c/device"; done | tr '\n' ' '); the screen tests are skipped"; exit 0; fi
+          # its screen (not the writeback connector), by the kernel's name: the same name gamescope and the session use
+          conn=$(ls /sys/class/drm | sed -n "s/^$(basename "$card")-//p" | grep -v '^Writeback' | head -1)
           echo "card=$card" >> "$GITHUB_OUTPUT"
-          echo "::notice title=vkms::$card on $(uname -r)"
+          echo "conn=$conn" >> "$GITHUB_OUTPUT"
+          echo "::notice title=vkms::$card, screen $conn, on $(uname -r)"
       - name: The board's game face as the app writes it (640 x 480, B G R X)
         run: |
           mkdir -p /tmp/rt/hearth
@@ -74,13 +77,14 @@ jobs:
         if: steps.vkms.outputs.card != ''
         env:
           CARD: ${{ steps.vkms.outputs.card }}
+          CONN: ${{ steps.vkms.outputs.conn }}
         run: |
           set -u
           export XDG_RUNTIME_DIR=/tmp/rt
-          sudo env XDG_RUNTIME_DIR=/tmp/rt /tmp/lessor "$CARD" Virtual-1 /tmp/hearth-cooler-kms 30 > /tmp/lessor.out 2> /tmp/helper.err &
+          sudo env XDG_RUNTIME_DIR=/tmp/rt /tmp/lessor "$CARD" "$CONN" /tmp/hearth-cooler-kms 30 > /tmp/lessor.out 2> /tmp/helper.err &
           sleep 2
           cat /tmp/lessor.out
-          grep -q '^leased Virtual-1' /tmp/lessor.out || { echo "::error title=lease::not leased: $(cat /tmp/lessor.out /tmp/helper.err | tr '\n' ' ')"; exit 1; }
+          grep -q "^leased $CONN" /tmp/lessor.out || { echo "::error title=lease::not leased: $(cat /tmp/lessor.out /tmp/helper.err | tr '\n' ' ')"; exit 1; }
           helper=$(sed -n 's/.* helper \([0-9]*\)$/\1/p' /tmp/lessor.out)
           sudo kill -0 "$helper" || { echo "::error title=lease::the helper isn't running: $(cat /tmp/helper.err)"; exit 1; }
           # a picture, written the way the app writes it (aside, then renamed)
@@ -108,19 +112,21 @@ jobs:
         if: steps.vkms.outputs.card != ''
         env:
           CARD: ${{ steps.vkms.outputs.card }}
+          CONN: ${{ steps.vkms.outputs.conn }}
         run: |
           printf '#!/bin/sh\nkill -SEGV $$\n' > /tmp/crasher && chmod +x /tmp/crasher
-          rc=0; sudo timeout 20 /tmp/lessor "$CARD" Virtual-1 /tmp/crasher 4 > /tmp/l2.out || rc=$?
+          rc=0; sudo timeout 20 /tmp/lessor "$CARD" "$CONN" /tmp/crasher 4 > /tmp/l2.out || rc=$?
           [ "$rc" = 0 ] || { echo "::error title=helper crash::the stand-in gamescope ended with $rc when its helper crashed"; exit 1; }
-          sudo timeout 20 /tmp/lessor "$CARD" Virtual-1 /tmp/nowhere/hearth-cooler-kms 1 > /tmp/l3.out || true
+          sudo timeout 20 /tmp/lessor "$CARD" "$CONN" /tmp/nowhere/hearth-cooler-kms 1 > /tmp/l3.out || true
           grep -q "helper isn't there" /tmp/l3.out || { echo "::error title=helper missing::$(cat /tmp/l3.out)"; exit 1; }
           echo "::notice title=helper::a crashing helper left the lessor running (exit 0); a missing one leases nothing: $(grep -o "helper isn't there.*" /tmp/l3.out | head -1)"
       - name: What's on the cooler's screen (picture)
         if: steps.vkms.outputs.card != ''
         env:
           CARD: ${{ steps.vkms.outputs.card }}
+          CONN: ${{ steps.vkms.outputs.conn }}
         run: |
-          sudo /tmp/hearth-cooler-kms --card "$CARD" --connector Virtual-1 --frame /tmp/face.bgrx --once --dump /tmp/onscreen.ppm
+          sudo /tmp/hearth-cooler-kms --card "$CARD" --connector "$CONN" --frame /tmp/face.bgrx --once --dump /tmp/onscreen.ppm
           sudo chmod 644 /tmp/onscreen.ppm
           python3 -c "from PIL import Image; Image.open('/tmp/onscreen.ppm').save('/tmp/onscreen.jpg', quality=70)"
           base64 -w0 /tmp/onscreen.jpg | fold -w 3800 | nl -ba -w2 -s' ' | head -12 | while read -r i part; do echo "::notice title=SHOT lease-on-screen $i::$part"; done
