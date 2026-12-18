@@ -1185,6 +1185,12 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 // What it really is on this PC (catalog::act): its program, its own Settings page (a service with no
                 // window, like Hearth Link), or Hearth OS updates when it isn't here. Never "Open" that fails.
                 match catalog::act(&e) {
+                    // A built-in app whose program is in /usr/bin itself (Theater): its start, so its Store copy runs.
+                    catalog::Act::Open if e.part.as_ref().and_then(|p| parts::app_start_command(&p.id)).is_some() => {
+                        let c = e.part.as_ref().and_then(|p| parts::app_start_command(&p.id)).unwrap_or_default();
+                        let args: Vec<&str> = c.iter().map(String::as_str).collect();
+                        run::detached(&args);
+                    }
                     catalog::Act::Open if which(&e.open) => detached(&e.open),
                     catalog::Act::Open => {
                         // gone since the Store looked: look again, and say so

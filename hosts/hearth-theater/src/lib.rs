@@ -591,6 +591,39 @@ pub fn find_electron_in(root: &Path, env: Option<&str>) -> Option<PathBuf> {
     ["usr/lib/hearth-electron/hearth-electron", "usr/local/lib/hearth-electron/hearth-electron"].iter().map(|d| root.join(d)).find(|p| p.is_file())
 }
 
+/// Which window app Hearth's Chromium runs, given where this program is (`exe`) and the Chromium (`electron`).
+///
+/// Theater from the Hearth Store (~/.local/share/hearth/parts/hearth-theater/<version>/) carries its own window app
+/// next to its program (theater/electron/main.js, theater/ui, theater/src/reader.js, as Hearth's Electron carries
+/// them). It is used only when the Chromium says it can run an outside Theater window app (its resources hold
+/// `theater-store-copy`, from hosts/electron's start.js, which falls back to its own if that one fails); with an older
+/// Chromium, its built-in window app runs with this program as the core, as before. The built-in program (in /usr/bin)
+/// has nothing next to it, so it always gets the built-in window app.
+pub enum WindowApp {
+    /// The Chromium's own copy (resources/theater).
+    BuiltIn,
+    /// This copy's own, at this main.js.
+    Own(PathBuf),
+}
+
+pub fn window_app(exe: &Path, electron: &Path) -> WindowApp {
+    let own = exe.parent().map(|d| d.join("theater").join("electron").join("main.js"));
+    let can = electron.parent().map(|d| d.join("resources").join("theater-store-copy").is_file()).unwrap_or(false);
+    match own {
+        Some(m) if can && m.is_file() && m.parent().and_then(|d| d.parent()).map(|t| t.join("ui").join("index.html").is_file()).unwrap_or(false) => WindowApp::Own(m),
+        _ => WindowApp::BuiltIn,
+    }
+}
+
+/// Whether this Chromium can draw Theater at all. A packaged Hearth Electron (it has resources/) without
+/// resources/theater would open Hearth's own window instead (an Electron from before Theater moved to Chromium), so it
+/// is never started with --hearth-theater. A development Electron (no resources/ next to it, tests) is trusted.
+pub fn electron_has_theater(electron: &Path) -> bool {
+    let Some(dir) = electron.parent() else { return false };
+    let res = dir.join("resources");
+    !res.is_dir() || res.join("theater").join("electron").join("main.js").is_file()
+}
+
 /// Theater's own log (Send logs has a section for it): what started, which renderer draws, pages that loaded or
 /// failed, and the pointer.
 pub fn log_file(dir: &Path) -> PathBuf { dir.join("theater.log") }
@@ -849,6 +882,38 @@ mod tests {
         assert_eq!(art_name("s1", "art", "image/png", "https://a/x"), "s1-art.png");
         assert_eq!(art_name("s1", "icon", "", "https://a/favicon.ico"), "s1-icon.ico");
         assert_eq!(mime_for("s1-art.webp"), "image/webp");
+    }
+
+    #[test]
+    fn the_stores_copy_brings_its_own_window_app_only_to_a_chromium_that_takes_it() {
+        let root = std::env::temp_dir().join(format!("hearth-theater-store-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ex = root.join("usr/lib/hearth-electron/hearth-electron");
+        std::fs::create_dir_all(ex.parent().unwrap().join("resources/theater/electron")).unwrap();
+        std::fs::write(&ex, "").unwrap();
+        std::fs::write(ex.parent().unwrap().join("resources/theater/electron/main.js"), "").unwrap();
+        let copy = root.join("home/.local/share/hearth/parts/hearth-theater/1.18.1");
+        let exe = copy.join("hearth-theater");
+        std::fs::create_dir_all(copy.join("theater/electron")).unwrap();
+        std::fs::create_dir_all(copy.join("theater/ui")).unwrap();
+        std::fs::write(&exe, "").unwrap();
+        std::fs::write(copy.join("theater/electron/main.js"), "").unwrap();
+        std::fs::write(copy.join("theater/ui/index.html"), "").unwrap();
+        // an older Chromium (no theater-store-copy): its own window app, with the Store's core
+        assert!(matches!(window_app(&exe, &ex), WindowApp::BuiltIn));
+        std::fs::write(ex.parent().unwrap().join("resources/theater-store-copy"), "1\n").unwrap();
+        match window_app(&exe, &ex) { WindowApp::Own(m) => assert_eq!(m, copy.join("theater/electron/main.js")), _ => panic!("the copy's own") }
+        // a copy missing its page: the Chromium's own
+        std::fs::remove_file(copy.join("theater/ui/index.html")).unwrap();
+        assert!(matches!(window_app(&exe, &ex), WindowApp::BuiltIn));
+        // the built-in program (/usr/bin) has nothing next to it
+        assert!(matches!(window_app(&root.join("usr/bin/hearth-theater"), &ex), WindowApp::BuiltIn));
+        // a packaged Chromium without Theater is never started with --hearth-theater
+        assert!(electron_has_theater(&ex));
+        std::fs::remove_file(ex.parent().unwrap().join("resources/theater/electron/main.js")).unwrap();
+        assert!(!electron_has_theater(&ex));
+        assert!(electron_has_theater(&root.join("dev/electron")), "a development Electron (no resources/)");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
