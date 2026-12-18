@@ -36,9 +36,9 @@ per device.
 
 ## Sync with your devices (theater-4)
 - [x] "Sync your sites, favorites and Continue" switch — hosts/hearth-theater/ui/index.html: "<span>Sync your sites, favorites and Continue</span>"
-- [x] "Through <server> (your home server) over Tailscale · last synced …" — hosts/hearth-theater/ui/index.html: "(your home server) over Tailscale${s.last ? ` · last synced ${esc(ago(s.last))}` : ''}"
+- [x] "Through <server> (your home server) over Tailscale · last synced …" (Hearth Link where the board says Tailscale: the owner, Dec 9, 2026, "EVERYTHING that used the Tailscale need to use the New hearth link"; Theater sync goes through Hearth Link to the PC that keeps your saves) — hosts/hearth-theater/ui/index.html: "(your home server) over Hearth Link${s.last ? ` · last synced ${esc(ago(s.last))}` : ''}"
 - [x] your devices, each with when it last synced — hosts/hearth-theater/src/jf.rs: "format!(\"synced {}\", ago(now, at))"
 - [x] what follows you, and that sign-ins stay on each device — hosts/hearth-theater/ui/index.html: "Sign-ins to sites stay on each device."
-- [x] Sync now and Done — hosts/hearth-theater/src/remote.rs: "args([\"call\", \"sync.now\", \"{}\"])"
-- [x] sites, favorites, Continue and hidden rows really go between devices (Hearth Link) — hosts/hearth-link/src/sync.rs: "g/theater/site/{id}"
-- [x] turning it off on one device keeps that device's sites out of it, removing nothing elsewhere — hosts/hearth-link/src/sync.rs: "&& (theater || !k.starts_with(\"g/theater/\"))"
+- [x] Sync now and Done — hosts/hearth-theater/src/remote.rs: "args([\"call\", \"theater.now\", \"{}\"])"
+- [x] sites, favorites, Continue and hidden rows really go between devices (Hearth Link, kept on the PC that keeps your saves) — hosts/hearth-link/src/node.rs: "\"theater.exchange\" => self.theater_exchange(peer, req),"
+- [x] turning it off on one device keeps that device's sites out of it, removing nothing elsewhere — hosts/hearth-link/src/theater.rs: "return Err(\"Theater sync is off\".into());"

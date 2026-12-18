@@ -55,8 +55,9 @@ async function main() {
   mkdirSync(dir, { recursive: true });
   // Another device's site and favorite title, waiting for Theater when it starts (what Hearth Link leaves).
   writeFileSync(path.join(dir, 'sites.json'), '[]');
-  writeFileSync(path.join(dir, 'link-inbox.json'), JSON.stringify({ sites: { s9: { id: 's9', name: 'From the Ally', url: 'http://127.0.0.1:9/', category: 'TV', favorite: true, hidden: [], added: 1, kind: '' } },
-    titles: { abc: { site: 's9', title: 'A show', url: 'http://127.0.0.1:9/show', favorite: true, opened: 5 } } }));
+  writeFileSync(path.join(dir, 'theater-queue.json'), JSON.stringify({ stream: 'test', seq: 0, changes: [] }));
+  writeFileSync(path.join(dir, 'theater-pull.json'), JSON.stringify({ stream: 'test', ack: 0, sites: { s9: { id: 's9', name: 'From the Ally', url: 'http://127.0.0.1:9/', category: 'TV', favorite: true, hidden: [], added: 1, kind: '' } },
+    titles: { abc: { parent: 'http://127.0.0.1:9/', site: 's9', title: 'A show', url: 'http://127.0.0.1:9/show', favorite: true, opened: 5 } } }));
   const core = spawn(bin, ['--core-stdio'], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, PATH: '/usr/bin:/bin' } });
   const waiting = new Map(), events = [];
   let buf = '', n = 0;
@@ -77,7 +78,7 @@ async function main() {
     await new Promise(r => setTimeout(r, 1500));
     let init = await call('init');
     check(init.sites.some(s => s.id === 's9' && s.favorite) && init.titles.some(t => t.title === 'A show' && t.favorite), 'sync: a site and a favorite from another device are put in place at start');
-    check(!existsSync(path.join(dir, 'link-inbox.json')), 'sync: the inbox is emptied once applied');
+    check(!existsSync(path.join(dir, 'theater-pull.json')), 'sync: the inbox is emptied once applied');
     const found = await call('jellyfin_find');
     const srv = (found.servers || []).find(s => s.url === `http://127.0.0.1:${PORT}/`);
     check(srv && srv.name === 'Den' && srv.version === '10.10' && srv.where === 'on this device', `finds the Jellyfin on this device (${JSON.stringify(found.servers)})`);

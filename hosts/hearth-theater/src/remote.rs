@@ -1,6 +1,6 @@
 // Jellyfin servers and sync with your other devices: the talking (jf.rs in the library has the rest, with tests).
 
-use super::{agent, emit, lock, log, st};
+use super::{changes, agent, emit, lock, log, st};
 use hearth_theater as th;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -249,21 +249,32 @@ pub fn search(site: &th::Site, q: &str) -> Result<Vec<th::Item>, String> {
 
 // ------------------------------------------------------------------ sync (Hearth Link)
 
-pub fn sync_status() -> Value { th::jf::sync_status(th::jf::sync_on(&st().dir), hearth_link_status().as_ref(), th::now_ms()) }
+pub fn sync_status() -> Value {
+    let link = hearth_link_status();
+    let _edit = lock(&changes::EDIT);
+    let on = th::jf::sync_on(&st().dir);
+    let mut status = th::jf::sync_status(on, link.as_ref(), th::now_ms());
+    let q = if on { changes::queue().unwrap_or(Value::Null) } else { Value::Null };
+    for k in ["server","last","note"] { status[k] = q[k].clone(); }
+    status["pending"] = json!(q["changes"].as_array().is_some_and(|v| !v.is_empty()));
+    status
+}
 
 /// Turns sync on or off on this device (a file, so Hearth Link sees it too; nothing else of yours changes).
 pub fn sync_set(on: bool) -> Result<Value, String> {
+    let edit = lock(&changes::EDIT);
     let f = th::jf::sync_off_file(&st().dir);
     if on { match std::fs::remove_file(&f) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()), _ => {} } }
     else { std::fs::write(&f, "Theater's sites aren't synced from this device (Theater › Sync)\n").map_err(|e| e.to_string())?; }
     log(&format!("sync: turned {}", if on { "on" } else { "off" }));
+    drop(edit);
     if on { apply_inbox(); }
     Ok(sync_status())
 }
 
 pub fn sync_now() -> Result<Value, String> {
     if !th::jf::sync_on(&st().dir) { return Err("Sync is off on this device".into()); }
-    let out = std::process::Command::new("hearth-link").args(["call", "sync.now", "{}"]).env("HEARTH_LINK_CALL_TIMEOUT", "60")
+    let out = std::process::Command::new("hearth-link").args(["call", "theater.now", "{}"]).env("HEARTH_LINK_CALL_TIMEOUT", "135")
         .stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().map_err(|_| "Hearth Link isn't on this device".to_string())?;
     if !out.status.success() {
         let v: Value = serde_json::from_slice(&out.stdout).unwrap_or(Value::Null);
@@ -277,12 +288,26 @@ pub fn sync_now() -> Result<Value, String> {
 /// too). Sites added elsewhere get their picture and titles read here.
 pub fn apply_inbox() {
     let s = st();
+    let edit = lock(&changes::EDIT);
     if !th::jf::sync_on(&s.dir) { return; }
     let file = th::jf::inbox_file(&s.dir);
-    if !file.exists() { return; }
-    let lockf = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(s.dir.join("link-inbox.lock"));
-    if let Ok(l) = &lockf { let _ = l.lock(); }
-    let inbox: Value = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+    if !file.exists() && s.dir.join("theater-queue.json").exists() { return; }
+    let Ok(mut q) = changes::queue() else { return };
+    let Ok(lockf) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(s.dir.join("theater-sync.lock")) else { return };
+    if lockf.lock().is_err() { return; }
+    let Some(inbox) = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return };
+    // A local edit while the request was in flight wins until the next round.
+    if inbox["stream"] != q["stream"] || inbox["ack"] != q["seq"] ||
+        !inbox["sites"].is_object() || !inbox["titles"].is_object() { return; }
+    let mut note = q["note"].clone();
+    for c in q["changes"].as_array().into_iter().flatten() {
+        if c["op"] != "remove" || c["data"]["site"].is_string() { continue; }
+        let url = c["site"].as_str().unwrap_or("");
+        if let Some((_,v)) = inbox["sites"].as_object().into_iter().flatten().find(|(_,v)|
+            v["removed"] != true && th::same_site(url,v["url"].as_str().unwrap_or(""))) {
+            note = json!({"url":url,"from":v["source"]});
+        }
+    }
     let (added, removed, changed) = {
         let mut sites = lock(&s.sites);
         let mut titles = lock(&s.titles);
@@ -290,13 +315,22 @@ pub fn apply_inbox() {
         let (added, removed) = th::jf::apply_inbox(&mut sites, &mut titles, &inbox);
         for id in &removed { let _ = th::remove(&s.dir, &mut sites, id); th::jf::forget_login(&s.dir, id); titles.retain(|t| &t.site != id); }
         let changed = before != (sites.clone(), titles.clone());
+        if let Some(x) = sites.iter().find(|x| th::same_site(&x.url,note["url"].as_str().unwrap_or(""))) {
+            note["id"] = json!(x.id);
+        } else { note = Value::Null; }
         let saved = !changed || (th::save(&s.dir, &sites).is_ok() && th::save_titles(&s.dir, &titles).is_ok());
-        if !saved { log("sync: couldn't save what came from your other devices; it stays in the inbox for next time"); if let Ok(l) = &lockf { let _ = l.unlock(); } return; }
+        if !saved { log("sync: couldn't save what came from your other devices; it stays in the inbox for next time"); *sites = before.0; *titles = before.1; return; }
         (added, removed, changed)
     };
+    let notify = changed || q["note"] != note || q["last"] != inbox["last"];
+    q["changes"] = json!([]);
+    q["note"] = note;
+    for k in ["server","last"] { q[k] = inbox[k].clone(); }
+    if changes::save(&q).is_err() { return; }
     let _ = std::fs::remove_file(&file);
-    if let Ok(l) = &lockf { let _ = l.unlock(); }
-    if !changed { return; }
+    drop(lockf);
+    drop(edit);
+    if !notify { return; }
     log(&format!("sync: from your other devices: {} new site(s), {} removed", added.len(), removed.len()));
     let r = super::call("init", &Value::Null).unwrap_or(Value::Null);
     emit("synced", r);
@@ -310,8 +344,13 @@ pub fn apply_inbox() {
 
 /// Looks for what Hearth Link brought every 20 seconds.
 pub fn watch_inbox() {
-    std::thread::spawn(|| loop {
+    std::thread::spawn(|| {
+        let first = !st().dir.join("theater-queue.json").exists();
         apply_inbox();
-        std::thread::sleep(Duration::from_secs(20));
+        if first && th::jf::sync_on(&st().dir) { let _ = sync_now(); }
+        loop {
+            std::thread::sleep(Duration::from_secs(20));
+            apply_inbox();
+        }
     });
 }

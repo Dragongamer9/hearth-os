@@ -765,6 +765,11 @@ var ENTRIES = [
 "i": "power"
 },
 {
+"t": "Turn off with the other screens when the PC is idle",
+"p": "cooler-screen",
+"i": "power"
+},
+{
 "t": "Turn the picture",
 "p": "cooler-screen",
 "d": "To match how the pump is mounted",

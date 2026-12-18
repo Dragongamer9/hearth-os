@@ -112,14 +112,14 @@ helper's labwc paths are in hearth-firehold-plasma (LABWC). A part is ticked her
 ## 11. The Desk bar with the app's own menus (11-desk-bar-app-menus.png)
 
 - [x] The app in front with its own menus (KDE's global menu), File open — hosts/linux/desktop/shell/hearth-globalmenu: "BUS_NAME = 'com.canonical.AppMenu.Registrar'"
-- [x] Left to right: app, menus, clock, mode pill, downloads, Hearth Link, controllers, Quick Settings, notifications — hosts/linux/desktop/shell/FhpDeskBar.qml: "TrayButton { anchors.verticalCenter: parent.verticalCenter; glyph: \"bell\""
+- [x] Left to right: app, menus, clock, mode pill, downloads, Hearth Link, controllers, Quick Settings, notifications — hosts/linux/desktop/labwc-fedora/FhpDeskBar.qml: "TrayButton { anchors.verticalCenter: parent.verticalCenter; glyph: \"bell\""
 - [x] The first-run tip naming each part of the bar — hosts/linux/desktop/firehold-plasma/couch/contents/ui/BarTipCard.qml: "\"THE BAR, LEFT TO RIGHT\""
 
 ## 12. The Desk bar's standard menus (12-desk-bar-standard-menus.png)
 
-- [x] Standard menus for an app with none of its own (the app menu, Window, Help) — hosts/linux/desktop/shell/FhpDeskBar.qml: "[[\"app\", bar.appName], [\"window\", \"Window\"], [\"help\", \"Help\"]]"
+- [x] Standard menus for an app with none of its own (the app menu, Window, Help) — hosts/linux/desktop/labwc-fedora/FhpDeskBar.qml: "[[\"app\", bar.appName], [\"window\", \"Window\"], [\"help\", \"Help\"]]"
 - [x] Window › Move to screen (each screen with its mode) — hosts/linux/desktop/firehold-plasma/couch/contents/ui/deskmenus.js: "here ? \"here now\" : s.mode === \"couch\" ? \"goes full screen\""
-- [x] Help: search every command (Alt+Space) — hosts/linux/desktop/shell/FhpDeskBar.qml: "else if (a === \"search\") ipc([\"searchbar\", \"key\"]);"
+- [x] Help: search every command (Alt+Space) — hosts/linux/desktop/labwc-fedora/FhpDeskBar.qml: "else if (a === \"search\") ipc([\"searchbar\", \"key\"]);"
 - [x] The "controller in your hand" hint — hosts/linux/desktop/shell/Firehold.qml: "\"A controller is in your hand\""
 
 ## Build status

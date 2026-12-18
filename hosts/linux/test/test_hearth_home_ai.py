@@ -164,6 +164,7 @@ class Cmd:
         self.owner_active = False
         self.kokoro_ps = ''
         self.torch = False
+        self.image_check = 0          # podman unshare … image mount: 0 the files are there, 1 missing, 3 can't tell
 
     def __call__(self, args, timeout=60, cwd=None, env=None):
         self.calls.append(list(args))
@@ -205,8 +206,10 @@ class Cmd:
             return (0 if a[3] in self.images else 1), ''
         if a[:2] == ['podman', 'ps']:
             return 0, self.kokoro_ps
+        if a[:2] == ['podman', 'unshare']:
+            return self.image_check, ''
         if a[:2] == ['podman', 'rmi']:
-            self.images.discard(a[2])
+            self.images.discard(a[-1])
             return 0, ''
         if a[:3] == ['systemctl', '--user', 'is-enabled']:
             return (0 if self.owner_enabled else 1), ''
@@ -428,6 +431,10 @@ class MantelAI(unittest.TestCase):
         self.assertTrue(row['failing'])
         self.assertEqual(row['failReason'], view['failReason'])
         self.assertFalse(hs.voices_row(True, True)['failing'], 'paused while you play is not a failure')
+        saved_wait = hs.KOKORO_TRY_WAIT
+        self.addCleanup(setattr, hs, 'KOKORO_TRY_WAIT', saved_wait)
+        hs.KOKORO_TRY_WAIT = 0
+        self.active.add('hearth-kokoro.service')
         self.assertEqual(hs.kokoro_try_again()['restarted'], True)
         self.assertFalse(hs.kokoro_gave_up())
         self.assertTrue(self.c.ran('systemctl', '--user', 'reset-failed', 'hearth-kokoro.service'))
@@ -436,6 +443,114 @@ class MantelAI(unittest.TestCase):
         self.assertIn('fixSvc("kokoro"', svc)
         self.assertIn('AI voices are on, but failing to start', svc)
         self.assertIn('The AI voices', (SHELL / 'SetHomeServer.qml').read_text())
+
+    def _kokoro_fails(self, code, err):
+        saved_exec, saved_show, saved_wait, saved_job = hs.kokoro_exec, hs.unit_show, hs.KOKORO_TRY_WAIT, hs.start_job
+        self.addCleanup(setattr, hs, 'kokoro_exec', saved_exec)
+        self.addCleanup(setattr, hs, 'unit_show', saved_show)
+        self.addCleanup(setattr, hs, 'KOKORO_TRY_WAIT', saved_wait)
+        self.addCleanup(setattr, hs, 'start_job', saved_job)
+        hs.KOKORO_TRY_WAIT = 0
+        self.jobs = []
+        hs.start_job = lambda name, args: self.jobs.append((name, list(args))) or {'started': True}
+        ran = []
+        hs.kokoro_exec = lambda argv: ran.append(list(argv)) or (code, err)
+        hs.unit_show = lambda unit, user=False: {}
+        self.c.images.add(hs.kokoro_ref())
+        out = None
+        for _ in range(hs.KOKORO_GIVE_UP + 2):
+            try:
+                out = hs.ai_run('kokoro')
+            except SystemExit as e:
+                self.assertEqual(e.code, code if 0 < code < 256 else 1)
+        self.assertEqual(len(ran), hs.KOKORO_GIVE_UP, 'never more than a few tries: no loop eating the CPU')
+        self.assertTrue(out['stopped'])
+        return out
+
+    def test_kokoro_damaged_image_is_named_and_try_again_downloads_it_again(self):
+        # chris-hearth, Dec 14 (log 2G2V): with the full paths it still exited 127 three times and stopped. crun says
+        # files the image has aren't there: the copy on this PC is damaged. Settings says so; Try again pulls it again.
+        self.c.image_check = 1
+        out = self._kokoro_fails(127, 'Error: crun: executable file `/usr/bin/bash` not found: No such file or directory: '
+                                      'OCI runtime attempted to invoke a command that was not found')
+        self.assertEqual(out['reason'], hs.KOKORO_DAMAGED)
+        self.assertTrue(self.c.ran('podman', 'unshare', 'sh', '-c'), 'the image is looked at, read only')
+        st = hs.ai_state()['kokoro']
+        self.assertIn('executable file', st['lastDetail'])
+        data = hs.load()
+        data['voices'] = dict(data['voices'], on=True)
+        view = hs.home_ai_view(data)['voices']
+        self.assertTrue(view['failing'])
+        self.assertIn('Try again downloads it again', view['failReason'])
+        r = hs.kokoro_try_again()
+        self.assertTrue(r['reinstalling'])
+        self.assertEqual(self.jobs, [('kokoro', ['voices-job'])])
+        self.assertTrue(self.c.ran('podman', 'rmi', '--force', hs.kokoro_ref()))
+        self.assertFalse(hs.kokoro_gave_up(), 'a new try after the download')
+        self.assertFalse(self.c.ran('podman', 'pull', 'latest'))
+        # Both Settings apps show the reason with Try again and Show log (red flags 18, 20).
+        rs = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/hs/services.rs').read_text()
+        self.assertIn('failing_rows(p, st, voi, "kokoro", "AI voices")', rs)
+        self.assertIn('On, but failing to start: {}", s(voi, "failReason")', rs)
+        self.assertIn('{{note|{label} is running again', rs, 'Try again says what it did (downloading again)')
+        self.assertIn('(r && r.note) ||', (SHELL / 'SetHomeServices.qml').read_text())
+
+    def test_kokoro_reasons_are_plain_words_for_each_cause(self):
+        self.c.images.add(hs.kokoro_ref())
+        self.assertIn('port 8880 is already used', hs.kokoro_reason(125, 'Error: rootlessport listen tcp 127.0.0.1:8880: bind: address already in use'))
+        self.assertEqual(hs.kokoro_reason(125, 'Error: ghcr.io/remsky/kokoro-fastapi-cpu@sha256:x: image not known'), hs.KOKORO_MISSING)
+        self.assertIn('/etc/subuid', hs.kokoro_reason(125, 'cannot set up namespace using "/usr/bin/newuidmap"'))
+        self.assertEqual(hs.kokoro_reason(137, ''), 'it was stopped from outside (out of memory, or something ended it)')
+        self.c.image_check = 0
+        self.assertEqual(hs.kokoro_reason(127, ''), "the voice program couldn't be started")
+        self.c.image_check = 3
+        self.assertEqual(hs.kokoro_reason(127, ''), "the voice program couldn't be started", "can't tell: no guess")
+        for code in (1, 125, 126, 127, 137):
+            self.assertNotIn(str(code), hs.kokoro_reason(code, ''), 'no raw codes (red flag 20)')
+
+    def test_kokoro_try_again_says_running_only_when_it_stays_up(self):
+        self.c.images.add(hs.kokoro_ref())
+        saved_wait = hs.KOKORO_TRY_WAIT
+        self.addCleanup(setattr, hs, 'KOKORO_TRY_WAIT', saved_wait)
+        hs.KOKORO_TRY_WAIT = 0
+        with self.assertRaises(hs.Fail):
+            hs.kokoro_try_again()
+        hs.ai_state_set('kokoro', quickFails=1, lastReason='port 8880 is already used by another program')
+        self.active.add('hearth-kokoro.service')
+        hs.kokoro_clear_stop()
+        # The restart itself clears the count; a quick failure right after is reported with its reason.
+        saved_cmd = hs.cmd
+        def restart_fails(args, timeout=60, cwd=None, env=None):
+            r = saved_cmd(args, timeout, cwd, env)
+            if args[:3] == ['systemctl', '--user', 'restart']:
+                hs.ai_state_set('kokoro', quickFails=1, lastReason='port 8880 is already used by another program')
+            return r
+        hs.cmd = restart_fails
+        with self.assertRaises(hs.Fail) as cm:
+            hs.kokoro_try_again()
+        self.assertIn('port 8880', str(cm.exception))
+        hs.cmd = saved_cmd
+        self.assertEqual(hs.kokoro_try_again()['note'], 'AI voices are running again ✓')
+
+    def test_kokoro_exec_keeps_podmans_last_lines(self):
+        import sys as _s
+        saved = _s.stderr
+        _s.stderr = open(os.devnull, 'w')
+        self.addCleanup(setattr, _s, 'stderr', saved)
+        self.addCleanup(_s.stderr.close)
+        code, err = hs.kokoro_exec(['sh', '-c', 'echo one >&2; echo "Error: crun: executable file not found" >&2; exit 127'])
+        self.assertEqual(code, 127)
+        self.assertTrue(err.endswith('executable file not found'))
+        self.assertEqual(hs.kokoro_exec(['/nonexistent/podman'])[0], 127)
+
+    def test_kokoro_unit_cannot_loop_forever(self):
+        u = (ROOT / 'os/system_files/usr/lib/systemd/user/hearth-kokoro.service').read_text()
+        unit = u.split('[Service]')[0]
+        self.assertIn('StartLimitBurst=', unit, 'systemd only honours start limits in [Unit]')
+        self.assertIn('StartLimitIntervalSec=', unit)
+        self.assertIn('Restart=on-failure', u)
+        self.assertNotIn('Restart=always', u, 'given up = exit 0, so on-failure never starts it again')
+        self.assertGreaterEqual(int(u.split('RestartSec=')[1].split()[0]), 10)
 
     # ---- ComfyUI: install, adopt, update, remove
 
