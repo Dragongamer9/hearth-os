@@ -31,6 +31,8 @@ const STATES = {
     storage: { server: false, savesFollow: true, servers: [{ ...servers[0], seen: min(1) }],
       jobs: [job({ id: "4444444444444444", title: "Baldur's Gate 3", game: "steam:1086940", from: "Tower", total: 150e9, done: 102e9 })] } }),
   "storage-asleep": () => base(),
+  rooms: () => base(),
+  "rooms-desk": () => ({ ...base(), storage: { ...base().storage, savesFollow: false } }),
   pairing: () => ({ ...base(), pairing: { code: "482913", until: now + 272000, netCode: "HRTH-7QK2", netUntil: now + 590000 } }),
   "pairing-join": () => ({ ...base(), nearby: [{ id: LAPTOP, name: "Kitchen laptop", pairing: true }], joining: null }),
   paired: () => ({ ...base(), pairEvent: { name: "Kitchen laptop", ok: true, error: "" } }),
@@ -85,7 +87,22 @@ const storageInfo = () => {
 };
 // The sync switches (main.py sync_info / set_sync / fetch_plugin): off unless the state turns them on.
 const sw = { plugins: st() === "sync-on", settings: st() === "sync-on" };
+// Rooms (main.py rooms*): the mockup's rooms on the ROG Ally, in the Game room; walking in and fan and power change them.
+const rooms = { current: st() === "rooms-desk" ? "default" : "game", power: { "power-saver": "power-saver" }, mode: "power-saver" };
+const roomList = () => [
+  { id: "game", name: "Game", icon: "pad", color: "#e8344e", line: "Game Mode", power: rooms.power.game || "" },
+  { id: "couch", name: "Couch", icon: "couch", color: "#f2b01e", line: "TV · controller", power: "" },
+  { id: "default", name: "Desk", icon: "display", color: "", line: "Mouse and keyboard", power: "" },
+  { id: "away", name: "Away", icon: "car", color: "#16b97a", line: "Phone and laptop", power: "" }];
+const roomsState = () => ({ current: rooms.current, rooms: roomList(),
+  power: { supported: true, mode: rooms.mode, watts: rooms.mode === "power-saver" ? 15 : rooms.mode === "balanced" ? 20 : 30, error: "" },
+  volume: 62, brightness: 80, fixer: { running: false, path: "/usr/bin/hearth-game-fixer" }, remotePlay: "/usr/bin/hearth-pc-remote-play", desktop: false });
 const handlers = {
+  rooms: () => roomsState(),
+  rooms_walk: (rid) => { rooms.current = rid; return { ok: true, note: "" }; },
+  rooms_power: () => { const n = { "power-saver": "balanced", balanced: "performance", performance: "power-saver" }[rooms.mode]; rooms.mode = n; rooms.power[rooms.current] = n; return { ok: true, mode: n }; },
+  rooms_level: () => true,
+  rooms_desktop: () => true,
   sync_info: () => ({ switches: { ...sw, plugins: sw.plugins || st() === "sync-on", settings: sw.settings || st() === "sync-on" },
     available: st() === "sync-on" || sw.plugins ? [
       { folder: "SDH-CssLoader", name: "CSS Loader", version: "2.1.2", from: DESK, fromName: "Living room PC", online: true },

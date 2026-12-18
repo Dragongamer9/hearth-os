@@ -532,7 +532,7 @@ class MantelHandheldPage(unittest.TestCase):
         qml = (SHELL / 'SetHandheld.qml').read_text()
         for w in ('helper: "hearth-hhd"', 'job.run(["page"]', '"apply", key, JSON.stringify(value)', "Handheld Daemon isn't running", 'steamNote'):
             self.assertIn(w, qml)
-        self.assertIn('"handheld"', (SHELL / 'QuickAccess.qml').read_text())
+        self.assertIn('list: "handheld"', (SHELL / 'quick.js').read_text())   # quick settings' Power and Fan open it (the overhaul, hand-4)
 
 
 def re_list(path):

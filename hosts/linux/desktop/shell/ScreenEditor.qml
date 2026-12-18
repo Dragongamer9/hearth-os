@@ -16,6 +16,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import "blocks.js" as BS
 
 PanelWindow {
     id: ed
@@ -124,6 +125,8 @@ PanelWindow {
     function openLock() {
         let o = null;
         try { lockView.reload(); const t = lockView.text(); o = t && t.trim() ? JSON.parse(t) : null; } catch (e) { o = null; }
+        // the one block format first (item 22): what Mantel's editor's Lock screen tab made shows here too
+        try { if (BlockStore.loaded && !BlockStore.unreadable) o = BS.screenOf(BlockStore.raw, BlockStore.parsed, "default", "lock") || o; } catch (e) {}
         lockMatch = !!o && o.match === true;
         if (o && o.on === true && o.match !== true && o.screen && Array.isArray(o.screen.blocks)) { lockOpenWith(o.screen, o.screen.name || "Your own", o.from || ""); return; }
         lockReady(ScreenLayout.on && ScreenLayout.from ? ScreenLayout.from : "hearth");

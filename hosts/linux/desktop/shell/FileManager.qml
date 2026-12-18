@@ -106,7 +106,11 @@ Scope {
     property var cdata: ({})                   // hearth-files cdrive (read only)
     readonly property string cPageNow: DrivePaths.cPage(path, pathCtx)
     readonly property bool onCView: cPageNow !== ""
-    readonly property bool onSpecial: onThisPc || onApps || onCView
+    // Home made of blocks (FilesHome.qml, the Mantel overhaul's desk-10); the file chooser keeps the plain Home, and so
+    // does Files when FilesHome.qml can't load
+    readonly property bool homeBlocks: atHome && !picking && homeBlocksOk
+    property bool homeBlocksOk: false
+    readonly property bool onSpecial: onThisPc || onApps || onCView || homeBlocks
     // Where Files opens (View › Open Files to): Home unless you picked This PC (files.json "startPage").
     readonly property string startPage: prefs.startPage === "thispc" && !picking ? thisPcPage : homePage
     property var pc: ({ folders: [], drives: [], network: [] })   // hearth-files this-pc
@@ -238,6 +242,14 @@ Scope {
     readonly property alias bc: briefcase
 
     // ================================================ open / close
+    // Files' Home in its editor (desk-10; pictures, and Edit Home from elsewhere): the gallery open when GALLERY
+    function editHome(gallery) {
+        open("");
+        navigate(homePage, "");
+        Qt.callLater(() => { if (homeItem) { homeItem.startEdit(); homeItem.gallery = !!gallery; } });
+    }
+    property var homeItem: null                // FilesHome.qml once loaded (its Loader sits deep in the window)
+    function homeState() { return homeItem ? JSON.stringify({ home: atHome, blocks: homeBlocks, editing: homeItem.editing, gallery: homeItem.gallery, kinds: homeItem.blocks.map(b => b.kind) }) : "{}"; }
     function open(p) {
         let target = (p || "").trim();
         if (target.startsWith("file://")) target = decodeURIComponent(target.slice(7));
@@ -3473,6 +3485,8 @@ Scope {
                 }
                 Keys.onPressed: e => {
                     if (app.overlay !== "") return win.overlayKey(e);
+                    // Home made of blocks: its editing keys (and Y to add a block) first
+                    if (app.homeBlocks && app.homeItem && app.homeItem.key(e)) { e.accepted = true; return; }
                     const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
                     const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
                     const alt = (e.modifiers & Qt.AltModifier) !== 0;
@@ -4455,7 +4469,7 @@ Scope {
                             // Click opens, middle-click opens in a new tab, drop files on one to put them there.
                             Column {
                                 id: quick
-                                visible: app.atHome
+                                visible: app.atHome && !app.homeBlocks
                                 anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14 }
                                 height: visible ? implicitHeight : 0
                                 spacing: 10
@@ -4885,6 +4899,14 @@ Scope {
                                 radius: 4
                             }
 
+                            // Home made of blocks (desk-10): behind a Loader, so if it can't load the plain Home shows
+                            Loader {
+                                id: homeLoader
+                                anchors.fill: parent
+                                visible: app.homeBlocks
+                                Component.onCompleted: setSource("FilesHome.qml", { fm: app, keysItem: keys })
+                                onStatusChanged: { app.homeBlocksOk = status === Loader.Ready; app.homeItem = status === Loader.Ready ? item : null; if (status === Loader.Error) console.warn("Files: Home's blocks couldn't load (FilesHome.qml); the plain Home shows"); }
+                            }
                             // This PC and Installed apps, each in its own file behind a Loader: if one can't load, Files
                             // (and Desktop Mode) still open, and only that page stays empty.
                             Loader {

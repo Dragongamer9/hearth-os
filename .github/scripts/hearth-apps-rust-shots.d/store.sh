@@ -33,6 +33,14 @@ run store-13-controller-updates hearth-store 0 "$BIN/hearth-store-app" --control
 # Looking for updates (the bar sliding) and Update all's bars, on the page you're on (the owner, Dec 5).
 run store-14-updating-home hearth-store 0 "$BIN/hearth-store-app" --demo-updating
 run store-15-updating-library hearth-store 0 "$BIN/hearth-store-app" --demo-updating --page updates
+# Rooms board 9 (docs/mockups/rooms/rooms-9-app.png): the Updates page with the room's colour for what's selected and
+# the main buttons (Game's red, Away's green); the Store's own orange whenever the room gives none (store-3 above).
+ROOM9=$(mktemp -d)
+printf '%s' '{"current": "game", "act:default": {"name": "Desk", "icon": "display", "order": -1}, "act:game": {"name": "Game", "icon": "pad", "color": "#e8344e", "order": 1}, "act:away": {"name": "Away", "icon": "car", "color": "#16b97a", "order": 2}}' > "$ROOM9/game.json"
+printf '%s' '{"current": "away", "act:default": {"name": "Desk", "icon": "display", "order": -1}, "act:away": {"name": "Away", "icon": "car", "color": "#16b97a", "order": 2}}' > "$ROOM9/away.json"
+run store-rooms-9-game hearth-store 0 env HEARTH_ACTIVITIES_JSON="$ROOM9/game.json" "$BIN/hearth-store-app" --page updates
+run store-rooms-9-away hearth-store 0 env HEARTH_ACTIVITIES_JSON="$ROOM9/away.json" "$BIN/hearth-store-app" --page apps
+rm -rf "$ROOM9"
 # Opening it wrote none of your settings (red flag 9), and the daily check runs without a window.
 [ -e "$XDG_CONFIG_HOME/nimbus/hearth-store.json" ] && echo "::error title=store::opening the Store wrote hearth-store.json: $(cat "$XDG_CONFIG_HOME/nimbus/hearth-store.json")"
 "$BIN/hearth-store-app" --check > /tmp/store-check.log 2>&1 || echo "::error title=store --check::$(tail -c 800 /tmp/store-check.log | tr '\n' '|')"

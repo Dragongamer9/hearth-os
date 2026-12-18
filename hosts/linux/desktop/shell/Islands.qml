@@ -58,6 +58,7 @@ PanelWindow {
     onScreenAlongChanged: Qt.callLater(fitSearch)
     property var menu: null                // PopMenu
     property bool primary: false
+    property bool tvBig: false             // the TV's bar, bigger for the couch (desk-09: Screens › The TV ▾ › Bigger)
     property bool quickOpen: false         // Quick settings is open: the status island is ringed
     property bool menuOpen: false         // the app menu is open (board 12: the Hearth button is ringed in ember then)
     property bool calendarOpen: false      // the dashboard is open: the pill is ringed
@@ -75,7 +76,7 @@ PanelWindow {
     readonly property real fitLength: (vertical ? mainRow.implicitHeight : mainRow.implicitWidth) + (pillCentred ? pill.width + 24 : 0) + (centred ? centreIsland.width + 24 : 0) + inner.along * 2 + 16
     readonly property real alongLen: T.lengthOf(mb.len === "full" && free ? "fit" : mb.len, mb.lenV, screenAlong, fitLength)
     readonly property string style: mb.islands === "islands" ? "floating" : mb.islands === "strip" ? "bar"
-        : vertical && Theme.mainStyle === "shelf" ? "bar" : Theme.mainStyle   // floating | bar | shelf
+        : vertical && Theme.mainStyle === "shelf" ? "bar" : tvBig && !vertical ? "shelf" : Theme.mainStyle   // floating | bar | shelf
     readonly property bool floating: style === "floating"
     // Liquid Glass on Firebox: the bar's pieces of glass (its islands, and the strip in a full-width bar), each asking
     // Firebox to blur the windows behind it in its own rounded shape (FireboxBlur.qml, loaded only on Firebox)
@@ -290,6 +291,7 @@ PanelWindow {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
                 onClicked: mouse => isl.statusMenu(inner, "The bar", [
+                    { label: "Edit the bar and dock…", icon: "edit", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "open"]) },
                     { label: "Arrange the bar…", icon: "grid", run: () => BarLayout.arranging = true },
                     { label: "Add a panel…", icon: "plus", run: () => { BarLayout.arranging = true; BarLayout.arrangeTab = "panels"; } },
                     { label: "Describe it…", icon: "sparkle", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "describe", "open", "bar"]) },
@@ -337,7 +339,7 @@ PanelWindow {
                 Item { Layout.fillWidth: !isl.vertical && (isl.mb.lineup === "end" || isl.mb.lineup === "centre"); Layout.fillHeight: isl.vertical && (isl.mb.lineup === "end" || isl.mb.lineup === "centre") }
 
                 // ---- Game Mode first (a layout's choice)
-                Loader { active: Settings.gameModeAt === "start"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt === "start"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
 
                 // ---- start island: the flame, the desktops, the window in front
                 Island {
@@ -413,7 +415,7 @@ PanelWindow {
                 Loader { active: !isl.pillCentred && !isl.shelf && !isl.clockLast; visible: active; sourceComponent: cClock; Layout.fillHeight: !isl.vertical; Layout.fillWidth: isl.vertical; Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : (item ? item.along : 0); Layout.preferredHeight: isl.vertical ? (item ? item.along : 0) : (isl.islandH || 52) }
 
                 // ---- Game Mode before the status island (a layout's choice). Glass board 1's pill has no Game Mode button.
-                Loader { active: Settings.gameModeAt === "before-status"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt === "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
 
                 // Glass (board 1): a hairline between the apps and the tray.
                 Rectangle {
@@ -453,7 +455,7 @@ PanelWindow {
                 // ---- a layout's clock at the end
                 Loader { active: !isl.pillCentred && !isl.shelf && isl.clockLast; visible: active; sourceComponent: cClock; Layout.fillHeight: !isl.vertical; Layout.fillWidth: isl.vertical; Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : (item ? item.along : 0); Layout.preferredHeight: isl.vertical ? (item ? item.along : 0) : (isl.islandH || 52) }
 
-                Loader { active: Settings.gameModeAt !== "start" && Settings.gameModeAt !== "before-status"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt !== "start" && Settings.gameModeAt !== "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
                 // ---- a layout's Show desktop strip, last
                 Loader { active: isl.showLast; visible: active; sourceComponent: cBlock; Layout.alignment: Qt.AlignCenter; onLoaded: item.kind = "showdesktop" }
                 Item { Layout.fillWidth: !isl.vertical && (isl.mb.lineup === "start" || isl.mb.lineup === "centre"); Layout.fillHeight: isl.vertical && (isl.mb.lineup === "start" || isl.mb.lineup === "centre") }
@@ -619,6 +621,10 @@ PanelWindow {
         case "quickaccess": return cBlock;
         case "showdesktop": return cBlock;
         case "power": return cBlock;
+        case "weather": return cBlock;   // (the overhaul's things for the bar, desk-09: LayoutBlock.qml)
+        case "playing": return cBlock;
+        case "cpugpu": return cBlock;
+        case "space": return cBlock;
         }
         if (id.indexOf("own:") === 0) return cOwn;   // a block you made (OwnBarBlock.qml)
         return null;
@@ -644,6 +650,19 @@ PanelWindow {
                 if (item && item.objectName === "nestedPanel") item.kind = slot.modelData;
             }
             onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the bar's " + slot.modelData + " couldn't load")
+        }
+        // Editing the bar and dock (desk-09, BarDockEdit.qml): a − on each item takes it out of the bar (the Hearth
+        // button can't be taken out; Game Mode isn't one of these and always stays)
+        Rectangle {
+            readonly property bool can: BarLayout.editing && isl.primary && !(T.barItem(slot.modelData) || {}).keep && T.baseId(slot.modelData) !== "activity"   // (Rooms: the room chip always stays)
+            visible: can
+            z: 20
+            width: 22; height: 22; radius: 11
+            x: slot.width - width + 4; y: -4   // (inside the bar's window)
+            color: Qt.rgba(1, 1, 1, 0.92)
+            Accessible.name: "Take " + ((T.barItem(slot.modelData) || {}).name || slot.modelData) + " out of the bar"
+            Rectangle { anchors.centerIn: parent; width: 10; height: 2; radius: 1; color: "#1b1b1b" }
+            MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: BarLayout.editRemove(slot.modelData) }
         }
     }
     // a panel inside the main bar (NestedPanel.qml, by file name: a problem there only loses the panel inside)
@@ -1135,7 +1154,7 @@ PanelWindow {
         objectName: "gameModeButton"
         implicitWidth: isl.vertical ? isl.islandH - 6 : gmRow.implicitWidth + (isl.shelf ? 56 : 36)
         Layout.alignment: Qt.AlignCenter
-        readonly property bool white: Theme.look === "glass"
+        readonly property bool white: Theme.liquid   // the glass board's white Game Mode button: the Liquid Glass layout's
         Repeater {   // Cabin: an ember glow around it
             model: Theme.look === "cabin" ? 3 : 0
             delegate: Rectangle {
@@ -1148,9 +1167,13 @@ PanelWindow {
         }
         Rectangle {
             anchors.fill: parent
+            // Glass (the overhaul's boards: desk-02, desk-09, hand-2): a round pill of glass inset in the bar, white words
+            anchors.margins: gmb.white ? 6 : 0
             visible: !isl.gaming
-            radius: isl.style === "bar" ? Theme.r(6) : Theme.r(height / 2)
-            color: gmb.white ? (gmArea.containsMouse ? "#ffffff" : "#f2f6ff") : gmArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
+            radius: gmb.white ? height / 2 : isl.style === "bar" ? Theme.r(6) : Theme.r(height / 2)
+            color: gmb.white ? Qt.rgba(1, 1, 1, gmArea.containsMouse ? 0.32 : 0.2) : gmArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
+            border.width: gmb.white ? 1 : 0
+            border.color: Qt.rgba(1, 1, 1, 0.45)
         }
         Rectangle {   // Synthwave: pink chrome
             anchors.fill: parent
@@ -1181,11 +1204,11 @@ PanelWindow {
             id: gmRow
             anchors.centerIn: parent
             spacing: 8
-            Icon { name: "pad"; size: 20 * isl.k; color: gmb.white ? "#17203a" : Theme.accentInk }
+            Icon { name: "pad"; size: 20 * isl.k; color: gmb.white ? "white" : Theme.accentInk }
             Text {
                 visible: !isl.vertical   // down a side: just the controller icon, in the accent
                 text: isl.gaming ? "GAME MODE" : "Game Mode"
-                color: gmb.white ? "#17203a" : Theme.accentInk
+                color: gmb.white ? "white" : Theme.accentInk
                 font.family: Theme.font; font.bold: true; font.pixelSize: Math.round((Theme.thin ? 12 : 14) * isl.k)
                 font.letterSpacing: isl.gaming ? 2 : 0
             }

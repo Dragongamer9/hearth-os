@@ -13,6 +13,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
 import Quickshell.Services.Mpris
+import "blocks.js" as B
 
 Item {
     id: lb
@@ -33,16 +34,29 @@ Item {
     FileView { id: tryFile; path: lb.preview ? "" : (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hearth-lock-try.json"; blockLoading: true; onLoaded: lb.tried = lb.readJson(tryFile) }
     FileView { id: lockFile; path: lb.preview ? "" : Quickshell.env("HOME") + "/.local/share/nimbus/lock-screen.json"; blockLoading: true; onLoaded: lb.mine = lb.readJson(lockFile) }
     FileView { id: deskFile; path: lb.preview ? "" : Quickshell.env("HOME") + "/.local/share/nimbus/screen.json"; blockLoading: true; onLoaded: lb.desk = lb.readJson(deskFile) }
+    // The one block format (the Mantel overhaul, item 22): once the lock screen moved into blocks.json, it's read from
+    // there (the room you're in, else Desk's), so Mantel's editor's Lock screen tab shows here; lock-screen.json
+    // otherwise, and whenever blocks.json can't be read (never a lock that can't be drawn: the plain one then).
+    readonly property var fromBlocks: {
+        if (preview || tried) return null;
+        void BlockStore.rev;
+        if (!BlockStore.loaded || BlockStore.unreadable) return null;
+        try {
+            const room = Activities.current || "default";
+            return B.screenOf(BlockStore.raw, BlockStore.parsed, room, "lock") || (room !== "default" ? B.screenOf(BlockStore.raw, BlockStore.parsed, "default", "lock") : null);
+        } catch (e) { return null; }
+    }
+    readonly property var own: fromBlocks || mine
     readonly property var readyIds: ["hearth", "console", "iconrow", "cockpit", "cabin", "notebook", "retro"]
     readonly property string readyId: {
         if (preview || tried) return "";
-        if (mine && mine.on === true && mine.match === true) return desk && desk.on === true && readyIds.indexOf(desk.from) >= 0 ? desk.from : "hearth";
-        if (!mine && desk && desk.on === true) return readyIds.indexOf(desk.from) >= 0 ? desk.from : "hearth";
+        if (own && own.on === true && own.match === true) return desk && desk.on === true && readyIds.indexOf(desk.from) >= 0 ? desk.from : "hearth";
+        if (!own && desk && desk.on === true) return readyIds.indexOf(desk.from) >= 0 ? desk.from : "hearth";
         return "";
     }
     FileView { id: readyFile; path: lb.readyId ? lb.shellDir + "/lock-screens/" + lb.readyId + ".json" : ""; blockLoading: true; onLoaded: lb.readyLay = lb.readJson(readyFile) }
     readonly property var lay: {
-        const l = preview ? preview : tried ? tried : readyId ? readyLay : (mine && mine.on === true ? mine.screen : null);
+        const l = preview ? preview : tried ? tried : readyId ? readyLay : (own && own.on === true ? own.screen : null);
         return l && typeof l === "object" && Array.isArray(l.blocks) ? l : null;
     }
     readonly property bool ready: !!lay

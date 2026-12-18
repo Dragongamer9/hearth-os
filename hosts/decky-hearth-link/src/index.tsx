@@ -12,6 +12,7 @@ import {
   HOME_POLL, HomeQuick, aiAppsLine, aiLine, backupLine, homeLine, homeShown, pausedLine, remoteLine,
 } from "./model";
 import { HearthOnly, hearthOs } from "./hearth-only";
+import { RoomsSection } from "./rooms";   // Rooms in Game Mode (board 8)
 import { StorageInfo, deckyInstall, fetchPlugin, games, getStatus, getStorage, linkCall, restartSteam, setSync, startLink, steamCanRestart, syncInfo,
   homeServer, homeServerLight, homeServerResume } from "./link";
 import { DiscordQuick, Toast, discordOpen, discordSet, discordSetup, discordStatus, discordToasts, notificationAction } from "./link";
@@ -595,7 +596,7 @@ export default definePlugin(() => {
   return {
     name: "Hearth Link",
     titleView: <div className={staticClasses.Title}>Hearth Link</div>,
-    content: <HearthOnly name="Hearth Link" what="Your saves, plugins and settings on every Hearth device."><NoticeButtons /><Guard><HomeServer /></Guard><Guard><YourServers /></Guard><Panel /><Guard><FamilySection /></Guard><Guard><DiscordSection /></Guard></HearthOnly>,
+    content: <HearthOnly name="Hearth Link" what="Your saves, plugins and settings on every Hearth device."><Guard><RoomsSection /></Guard><NoticeButtons /><Guard><HomeServer /></Guard><Guard><YourServers /></Guard><Panel /><Guard><FamilySection /></Guard><Guard><DiscordSection /></Guard></HearthOnly>,
     icon: <FaNetworkWired />,
     onDismount() { gone = true; if (stop) stop(); },
   };

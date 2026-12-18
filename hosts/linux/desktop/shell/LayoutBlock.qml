@@ -6,10 +6,16 @@
 //   appmenus     the app in front's own menus (File, Edit, View…; FhGlobalMenu.qml), or Hearth's Window and Help
 //   quickaccess  Quick Access (the panel with Wi-Fi, sound, brightness…)
 //   showdesktop  Show desktop: a thin strip at the end (Plasma- and Windows-style); click again brings them back
+//   weather      the sky and the temperature (hearth-time --weather-summary, every 10 minutes); click for Today
+//   playing      what's playing (any player, MPRIS): its title; click plays or pauses
+//   cpugpu       CPU and GPU in use, read every 5 seconds only while it's in the bar; click for Task Manager
+//   space        an empty gap you can put anywhere (the overhaul's desk-09 "Things for the bar")
 // Nothing here runs anything by itself: menus are read only while an app is in front with appmenus shown.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Mpris
 
 Item {
     id: blk
@@ -100,7 +106,8 @@ Item {
         anchors.centerIn: parent
         sourceComponent: blk.kind === "overview" ? cOverview : blk.kind === "taskview" ? cTask : blk.kind === "appname" ? cName
             : blk.kind === "appmenus" ? cMenus : blk.kind === "quickaccess" ? cQuick : blk.kind === "showdesktop" ? cShow
-            : blk.kind === "power" ? cPower : null
+            : blk.kind === "power" ? cPower : blk.kind === "weather" ? cWeather : blk.kind === "playing" ? cPlaying
+            : blk.kind === "cpugpu" ? cCpu : blk.kind === "space" ? cSpace : null
     }
 
     component Btn: Item {
@@ -222,5 +229,84 @@ Item {
             MouseArea { id: sa; anchors.fill: parent; anchors.margins: -2; hoverEnabled: true; onClicked: blk.showDesktop() }
             ToolTipLite { text: "Show desktop"; shown: sa.containsMouse }
         }
+    }
+
+    // ---- the overhaul's things for the bar (desk-09)
+    property var weather: ({})
+    Process {
+        id: weatherRead
+        command: ["hearth-time", "--weather-summary"]
+        stdout: StdioCollector { onStreamFinished: { try { blk.weather = JSON.parse(text.trim().split("\n").pop() || "{}"); } catch (e) { blk.weather = {}; } } }
+    }
+    Timer { interval: 600000; repeat: true; triggeredOnStart: true; running: blk.kind === "weather"; onTriggered: weatherRead.running = true }
+    Component {
+        id: cWeather
+        Btn {
+            tip: blk.weather.text || "Weather"
+            implicitWidth: blk.vertical ? blk.side : wRow.implicitWidth + 16
+            onClicked: blk.ipc("calendar", "open")
+            Row {
+                id: wRow
+                anchors.centerIn: parent
+                spacing: 5
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: blk.weather.day === false ? "moon" : "cloud"; size: blk.side * 0.45 }
+                Text { anchors.verticalCenter: parent.verticalCenter; visible: !blk.vertical; text: blk.weather.temp ? String(blk.weather.temp) : "—"; color: Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold }
+            }
+        }
+    }
+    readonly property var player: { const l = Mpris.players.values; return l.find(p => p.isPlaying) || l[0] || null; }
+    Component {
+        id: cPlaying
+        Btn {
+            tip: blk.player ? (blk.player.trackTitle || blk.player.identity || "Playing") : "Nothing playing"
+            implicitWidth: blk.vertical ? blk.side : pRow.implicitWidth + 16
+            onClicked: { if (blk.player && blk.player.canTogglePlaying) blk.player.togglePlaying(); }
+            Row {
+                id: pRow
+                anchors.centerIn: parent
+                spacing: 6
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: blk.player && blk.player.isPlaying ? "pause" : "play"; size: blk.side * 0.42 }
+                Text { anchors.verticalCenter: parent.verticalCenter; visible: !blk.vertical; width: Math.min(implicitWidth, 160); elide: Text.ElideRight; text: blk.player ? (blk.player.trackTitle || blk.player.identity || "Playing") : "Nothing playing"; color: blk.player ? Theme.text : Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+            }
+        }
+    }
+    property int cpuPct: -1
+    property int gpuPct: -1
+    property var cpuLast: null
+    Process {
+        id: cpuRead
+        // /proc/stat's first line, and the GPU's busy percent where the driver gives one (AMD, Intel's newer ones)
+        command: ["sh", "-c", "head -1 /proc/stat; cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.trim().split("\n"), n = (l[0] || "").trim().split(/\s+/).slice(1).map(Number);
+                if (n.length >= 4) {
+                    const idle = n[3] + (n[4] || 0), tot = n.reduce((a, b) => a + b, 0);
+                    if (blk.cpuLast) { const dt = tot - blk.cpuLast.tot; blk.cpuPct = dt > 0 ? Math.round(100 * (1 - (idle - blk.cpuLast.idle) / dt)) : blk.cpuPct; }
+                    blk.cpuLast = { idle: idle, tot: tot };
+                }
+                blk.gpuPct = l.length > 1 && /^\d+$/.test(l[1].trim()) ? Number(l[1].trim()) : -1;
+            }
+        }
+    }
+    Timer { interval: 5000; repeat: true; triggeredOnStart: true; running: blk.kind === "cpugpu"; onTriggered: cpuRead.running = true }
+    Component {
+        id: cCpu
+        Btn {
+            tip: "CPU and GPU in use (Task Manager)"
+            implicitWidth: blk.vertical ? blk.side : cRow.implicitWidth + 16
+            onClicked: blk.ipc("tasks", "open")
+            Row {
+                id: cRow
+                anchors.centerIn: parent
+                spacing: 5
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "cpu"; size: blk.side * 0.42 }
+                Text { anchors.verticalCenter: parent.verticalCenter; visible: !blk.vertical; text: (blk.cpuPct >= 0 ? blk.cpuPct + "%" : "…") + (blk.gpuPct >= 0 ? " · GPU " + blk.gpuPct + "%" : ""); color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+            }
+        }
+    }
+    Component {
+        id: cSpace
+        Item { implicitWidth: blk.vertical ? blk.side : 24; implicitHeight: blk.vertical ? 24 : blk.side }
     }
 }

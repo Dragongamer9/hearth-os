@@ -44,14 +44,17 @@ Scope {
         || SettingsNav.widgetsShown   // desktop widgets and activities (Widgets.qml)
         || SettingsNav.fireholdShown  // Firehold's Couch (a hidden preview): its buttons go to it as they are (fhpad)
         || SettingsNav.searchBarShown   // the search bar (SearchBar.qml, Alt+Space)
+        || SettingsNav.blockEditor !== null   // the block editor (the Mantel overhaul): its buttons come as they are (fhpad)
     readonly property bool fullscreenApp: active !== null && active.fullscreen === true
     // The window in front (WinList: labwc's foreign-toplevel list, or KWin's through hearth-kwin-bridge): hearth-pad decides from its app id whether the app reads
     // the controller itself (controller-apps.json, X-Hearth-Controller=true in its .desktop file, or a claim).
     property double usedAt: 0            // the controller's last press (hearth-pad's "used", at most once a second)
     readonly property string frontApp: active !== null ? (active.appId || "") : ""
     // What has the keys (hearth-pad's pad.log says it, so a controller that "only does D-pad and A" shows why).
+    function handheldish() { const s = MainScreen.screen; return Theme.handheld || (!!s && s.width <= 1300 && s.height <= 820); }
     function keysWhy() {
         if (!keysContext) return "";
+        if (SettingsNav.blockEditor !== null) return "block editor";   // hearth-pad sends its buttons as they are (fhpad)
         if (SettingsNav.fireholdShown) return "Firehold";   // hearth-pad sends this one's buttons as they are
         if (launcher.shown) return "launcher";
         if (quick.shown) return "Quick Access";
@@ -179,10 +182,14 @@ Scope {
         case "radial": radial.update(m); break;
         // Y: the Tiles / Start screen menus take it to move a tile when one has the focus ring (launcher.padY).
         // Y with the desktop in front (no window, no menu): the search bar with the keyboard to type in it (SearchBar.qml).
-        case "osk": if (m.open) { if (!(typeof launcher.padY === "function" && launcher.padY()) && !pad.deskY()) openKeyboard(); } else closeKeyboard(); break;
+        // Y on the notification sheet (hand-5): reply to the picked card (SettingsNav.notifyPadY)
+        case "osk": if (m.open) { if (typeof SettingsNav.notifyPadY === "function" && SettingsNav.notifyPadY()) break; if (!(typeof launcher.padY === "function" && launcher.padY()) && !pad.deskY()) openKeyboard(); } else closeKeyboard(); break;
         case "oskpad": keyboard.padButton(m.b, !!m.down); break;
         case "oskaxes": keyboard.padAxes(m.lx || 0, m.ly || 0, m.rx || 0, m.ry || 0); break;
-        case "launcher": launcher.toggle(); break;
+        // ☰: the Hearth menu; on a handheld (by name or a handheld-sized screen) quick settings, as hand-2 and hand-4 show
+        case "launcher": if (pad.handheldish()) quick.shown = !quick.shown; else launcher.toggle(); break;
+        // holding ☰ (hearth-pad: menuhold) where its press opened a menu: Build anything's editor instead (desk-03)
+        case "menuhold": if (launcher.shown || quick.shown) { launcher.shown = false; quick.shown = false; if (SettingsNav.blocks) SettingsNav.blocks.startEdit("", ""); } break;
         // View + Y: KWin's Overview (Mantel on KWin; labwc has none, so it says so).
         case "overview": if (WinList.kwin) WinList.effect("overview"); else help.toast("The overview needs Mantel on KWin"); break;
         case "help": help.toggle(); break;
@@ -191,7 +198,7 @@ Scope {
         case "toast": help.toast(m.text); break;
         case "mouse": mouseOn = m.on; break;
         case "used": usedAt = Date.now(); SettingsNav.padUsed(); break;
-        case "fhpad": DeskState.padSeen = Date.now(); if (SettingsNav.fireholdPad) SettingsNav.fireholdPad(m.b || "", m.down !== false); break;
+        case "fhpad": DeskState.padSeen = Date.now(); if (SettingsNav.blockEditor) SettingsNav.blockEditor.pad(m.b || "", m.down !== false); else if (SettingsNav.fireholdPad) SettingsNav.fireholdPad(m.b || "", m.down !== false); break;
         case "owner": owner = m.app || ""; ownerMouse = m.mouse === true; break;
         // A game is in front (hearth-pad's one rule, game_reason): the bar and the dock step aside for it.
         case "game": DeskState.gameFront = m.on === true; DeskState.gameApp = m.app || ""; DeskState.gameWhy = m.why || ""; break;

@@ -4908,39 +4908,55 @@ var ENTRIES = [
 "p": "rooms"
 },
 {
+"t": "Fan and power",
+"p": "rooms",
+"i": "fan"
+},
+{
 "t": "Picture goes to",
 "p": "rooms",
 "i": "tv"
 },
 {
-"t": "Sound goes to",
-"p": "rooms",
-"i": "vol"
-},
-{
-"t": "Who can reach you",
-"p": "rooms",
-"i": "bell-off"
-},
-{
-"t": "Night light in this room",
+"t": "Night light here",
 "p": "rooms",
 "i": "moon"
 },
 {
-"t": "A controller wakes up",
+"t": "+ Add a rule",
 "p": "rooms",
-"i": "pad"
+"d": "Each one is off until you turn it on",
+"i": "plus"
 },
 {
-"t": "The TV turns on",
+"t": "When one matches",
 "p": "rooms",
-"i": "tv"
+"d": "Ask first, or Walk in and tell me (with Undo in the bar). It walks you out to the room you came from when the rule stops.",
+"i": "bell"
 },
 {
-"t": "After a time of day",
+"t": "Ready-made ›",
+"p": "rooms"
+},
+{
+"t": "Font",
 "p": "rooms",
-"i": "clock"
+"i": "file"
+},
+{
+"t": "Text size",
+"p": "rooms",
+"i": "file"
+},
+{
+"t": "Sounds",
+"p": "rooms",
+"i": "vol"
+},
+{
+"t": "All of Personalization",
+"p": "rooms",
+"i": "palette"
 },
 {
 "t": "Icon",
@@ -4957,6 +4973,12 @@ var ENTRIES = [
 "t": "Recent files",
 "p": "rooms",
 "i": "clock"
+},
+{
+"t": "Turn rooms off",
+"p": "rooms",
+"d": "One desktop for everything, as before (the 1 2 3 4 desktops come back in the bar; nothing walks you anywhere)",
+"i": "desktops"
 },
 {
 "t": "Accent",

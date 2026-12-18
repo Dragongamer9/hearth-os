@@ -43,7 +43,7 @@ Item {
         let last = "";
         for (const e of menu.allApps) {
             const l = menu.letterOf(e);
-            if (l !== last) { out.push({ kind: "letter", text: l }); last = l; }
+            if (l !== last && menu.sortBy === "az") { out.push({ kind: "letter", text: l }); last = l; }
             out.push({ kind: "app", item: e });
         }
         return out;
@@ -119,23 +119,58 @@ Item {
                         font.family: Theme.font; font.pixelSize: 14
                         focus: true
                         onTextChanged: results.query = text
-                        Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: "Type to search"; color: Theme.muted; font: field.font }
+                        Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; width: parent.width - 30; elide: Text.ElideRight; text: "Search apps, games, files, settings and the web"; color: Theme.muted; font: field.font }
                         Keys.onPressed: e => st.key(e)
                     }
+                    MenuHints { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
                 }
                 MenuSearch {
                     id: results
+                    webRow: true
                     visible: st.searching
                     menu: st.menu
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.rightMargin: 12
                 }
-                ListView {
-                    id: list
+                // desk-08 (every style): Pinned in [room] with Edit, a room with nothing pinned, Jump back in
+                MenuRoomPins {
+                    id: roomPins
+                    visible: !st.searching
+                    Layout.fillWidth: true
+                    Layout.rightMargin: 12
+                    menu: st.menu
+                    k: 0.85
+                    iconSize: 32
+                }
+                MenuJumpBack {
+                    visible: !st.searching && !!st.menu && st.menu.jumpBack.length > 0 && panel.height >= 640
+                    Layout.fillWidth: true
+                    Layout.rightMargin: 12
+                    menu: st.menu
+                    k: 0.85
+                    count: 2
+                }
+                RowLayout {
+                    visible: !st.searching
+                    Layout.fillWidth: true
+                    Layout.rightMargin: 12
+                    Text { text: "All apps"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Item { Layout.fillWidth: true }
+                    MenuSortPill { menu: st.menu; k: 0.85 }
+                }
+                RowLayout {
                     visible: !st.searching
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    Layout.preferredHeight: 0          // (only the room that's left: the panel never overflows, red flag 16)
+                    spacing: 0
+                ListView {
+                    id: list
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 0
                     clip: true
                     model: st.rows
                     currentIndex: st.cur
@@ -170,6 +205,13 @@ Item {
                             onClicked: mouse => { st.zone = "list"; st.cur = lr.index; if (mouse.button === Qt.RightButton) st.options(); else st.activate(); }
                         }
                     }
+                }
+                MenuLetterRail {
+                    Layout.alignment: Qt.AlignTop
+                    menu: st.menu
+                    railHeight: list.height
+                    onJump: l => st.jumpTo(l)
+                }
                 }
             }
 
@@ -257,10 +299,11 @@ Item {
         RowLayout {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 16; rightMargin: 16 }
             height: 44
-            MenuHints { model: st.moving !== "" ? [{ b: "D-pad", t: "Move" }, { b: "A", t: "Drop it here" }, { b: "B", t: "Put it back" }]
+            MenuHints { visible: st.moving !== "" || (SettingsNav.input === "pad" && panel.width > 1100); model: st.moving !== "" ? [{ b: "D-pad", t: "Move" }, { b: "A", t: "Drop it here" }, { b: "B", t: "Put it back" }]
                 : st.zone === "tiles" ? [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Resize or move" }, { b: "Y", t: "Move" }]
                 : [{ b: "A", t: st.rowIsLetter() ? "Jump to letter" : "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Jump list" }, { b: "Y", t: "Search" }] }
-            Item { Layout.fillWidth: true }
+            // desk-08 (every style): you, this PC's name, Lock, Sleep, Power ▾
+            MenuYou { visible: st.moving === ""; Layout.fillWidth: true; menu: st.menu; k: 0.8 }
             MenuHints { visible: st.moving === ""; model: [{ b: "LB", t: "" }, { b: "RB", t: st.zone === "tiles" ? "App list" : "Tiles" }] }
         }
     }
@@ -410,7 +453,7 @@ Item {
         case Qt.Key_PageUp: stepList(-8); break;
         case Qt.Key_Return: case Qt.Key_Enter: activate(); break;
         case Qt.Key_Menu: options(); break;
-        case Qt.Key_Escape: menu.close(); break;
+        case Qt.Key_Escape: if (roomPins.editing) roomPins.editing = false; else menu.close(); break;
         default: return;
         }
         e.accepted = true;

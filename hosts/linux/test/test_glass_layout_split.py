@@ -79,13 +79,15 @@ class LayoutAndGlassAreIndependent(unittest.TestCase):
         self.assertEqual(g['frame'], 'frost')            # its glass, now only the material's default
         lq = p['_liquid']
         self.assertNotIn('dark', lq)                     # not a look: no look list shows it
-        self.assertEqual((lq['bar']['layout'], lq['bar']['edge'], lq['bar']['dock'], lq['bar']['mark'], lq['bar']['menu']), ('one', 'bottom', 'off', 'dot', 'centred'))
+        self.assertEqual((lq['bar']['layout'], lq['bar']['edge'], lq['bar']['dock'], lq['bar']['mark'], lq['bar']['menu']), ('one', 'bottom', 'off', 'dot', 'hearth'))   # the overhaul's one sheet (desk-08)
         self.assertEqual(lq['islandStyle'], 'bar')
 
     def test_liquid_only_pieces_follow_the_layout(self):
         # board 1-3's Apple-style pieces: the orb, dividers, glass icons, the menu's and quick settings' glass layout
         self.assertIn('if (Theme.liquid && GlassIcons.names[i])', read('AppIcons.qml'))
-        self.assertIn('readonly property bool glass: Theme.liquid && Theme.clearTiles', read('QuickAccess.qml'))
+        # (the Mantel overhaul's quick settings, desk-06, have no glass-board panel of their own any more: only the glass
+        # board's notification cards above it are the Liquid Glass layout's)
+        self.assertIn('visible: !root.editing && !root.compact && Theme.liquid && panel.fromBottom', read('QuickAccess.qml'))
         self.assertIn('readonly property bool glass: Theme.liquid && Theme.clearTiles', read('MenuCentred.qml'))
         # the material asks Firebox for its blur on any layout
         for f in ['Islands.qml', 'Launcher.qml', 'PowerMenu.qml']:

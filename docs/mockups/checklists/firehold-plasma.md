@@ -59,7 +59,7 @@ Hearth never reads Steam account data: downloads come from Steam's files on the 
 
 - [x] In the Settings look, its own page (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "pub const PAGES: &[&str] = &[\"rooms\", \"couch-desk-away\"];"
 - [x] For each screen: the mode it starts in, what's on its Couch home, sound in Couch (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "\"Sound goes to\""
-- [x] Switching by itself: a controller puts the TV in Couch, the mouse puts its own screen in Desk, Away after a time, what keeps running while Away, games follow the mode (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "\"Hearth walks in for you when\""
+- [x] Switching by itself: a controller puts the TV in Couch, the mouse puts its own screen in Desk, Away after a time, what keeps running while Away, games follow the mode (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "head(&p, \"Walks you in when\")"
 - [x] The line "Switching modes is never a settings change" (switching is live state, never saved by itself: red flag 9) (now Settings › Hearth › Rooms, which replaced Couch, Desk and Away on Dec 10, 2026) — hosts/hearth-ui/apps/settings/src/cats/couch.rs: "never a settings change"
 
 ## 6. Away (06-away.png)

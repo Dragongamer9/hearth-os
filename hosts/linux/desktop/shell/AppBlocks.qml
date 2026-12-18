@@ -44,6 +44,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import "app-blocks.js" as L
+import "blocks.js" as BJ
 
 Item {
     id: ab
@@ -133,7 +134,9 @@ Item {
         for (const k in looksKept) if (looksWriter.owns(k)) n[k] = looksKept[k];
         looksKept = n; looksUnreadable = false;
     }
-    readonly property var layoutKept: kept && kept.layout && typeof kept.layout === "object" ? kept.layout : ({})
+    // the one block format (item 22): the app's pages from blocks.json where it has them (Mantel's editor's An app tab
+    // writes there; hearth-layout app-keep writes both), else as kept in the app's own file
+    readonly property var layoutKept: { void BlockStore.rev; const own = kept && kept.layout && typeof kept.layout === "object" ? kept.layout : ({}); try { return BlockStore.unreadable ? own : BJ.appLayout(own, BlockStore.raw, app); } catch (e) { return own; } }
     readonly property var savedPage: layoutKept.blocks && typeof layoutKept.blocks === "object" ? layoutKept.blocks[pageId] : undefined
     readonly property var res: L.resolve(defs, savedPage, layoutKept, cols, rows)
     readonly property var pageExtras: L.readExtras(looksKept[pageId], defs.map(d => d.id))

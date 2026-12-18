@@ -29,7 +29,8 @@ Singleton {
         { id: "audio-volume-change", label: "Volume keys", sub: "A click as the volume changes", on: false, icon: "vol" },
         { id: "bell", label: "Caps Lock", sub: "As Caps Lock goes on or off", on: false, icon: "kbd" }
     ]
-    readonly property string set: raw.set === "freedesktop" || raw.set === "off" ? raw.set : "hearth"
+    // a room's own sounds (Settings.soundSet, desk-05) first, then Sound's own choice (sounds.json)
+    readonly property string set: ["hearth", "freedesktop", "off"].indexOf(Settings.soundSet) >= 0 ? Settings.soundSet : raw.set === "freedesktop" || raw.set === "off" ? raw.set : "hearth"
     property bool fdoInstalled: false
     function isOn(id) {
         const e = events.find(x => x.id === id);

@@ -34,16 +34,22 @@ PanelWindow {
     readonly property bool shelf: Theme.islandStyle === "shelf"
     readonly property bool attached: Settings.dockStyle === "attached" || (Settings.dockStyle === "" && Theme.islandStyle === "bar")
     readonly property bool compact: screen && screen.width <= 1440
-    readonly property int tile: shelf ? Math.round(Math.min(212, (screen ? screen.height : 1080) * 0.17)) : compact ? 68 : 56
-    readonly property int iconSize: shelf ? 64 : compact ? 46 : 38
+    // Size and feel (desk-09): your icon size when you've set one (28–64), else the look's own
+    readonly property int ownIcon: Settings.dockIconSize >= 28 ? Math.min(64, Settings.dockIconSize) : 0
+    readonly property int tile: shelf ? Math.round(Math.min(212, (screen ? screen.height : 1080) * 0.17)) : ownIcon ? ownIcon + 18 : compact ? 68 : 56
+    readonly property int iconSize: shelf ? 64 : ownIcon ? ownIcon : compact ? 46 : 38
     readonly property int bodyH: shelf ? tile * 1.18 + 76 : attached ? tile + 8 : tile + 16
     readonly property int hintH: Theme.hints ? 48 : 0       // Console: the controller hints along the very bottom
     readonly property int gap: (shelf ? 24 : attached ? 0 : 10) + hintH
-    readonly property bool autoHide: (Theme.dockAutoHide && !shelf) || DeskState.gameFront   // a game in front: out of its way
+    readonly property bool autoHide: (Theme.dockAutoHide && !shelf) || DeskState.gameFront || dodging   // a game in front: out of its way
+    // "When a window touches it": a window maximized or full screen on this screen (in this room) puts it away; it
+    // keeps no space, so windows never resize as it comes and goes. A push to the edge brings it back (hover).
+    readonly property bool dodging: Theme.dockDodge && !shelf && WinList.toplevels.values.some(t => !t.minimized && (t.maximized || t.fullscreen)
+        && (!t.screens || t.screens.length === 0 || t.screens.indexOf(dock.screen) >= 0) && (!SettingsNav.activityShows || SettingsNav.activityShows(t)))
     readonly property bool hiddenNow: keyboardOpen || (autoHide && !hov.hovered && !DeskState.dockPeek && !holdOpen.running && !menuOpen)
     readonly property bool menuOpen: DeskState.overlayShown && menuFromDock
     property bool menuFromDock: false
-    readonly property int reserved: autoHide || keyboardOpen ? 0 : bodyH + gap + (attached ? 0 : 2)
+    readonly property int reserved: autoHide || Theme.dockDodge || keyboardOpen ? 0 : bodyH + gap + (attached ? 0 : 2)
 
     anchors { bottom: true; left: true; right: true }
     implicitHeight: bodyH + gap + 2
@@ -304,6 +310,10 @@ PanelWindow {
                     model: dock.taskItems
                     delegate: DockButton {
                         id: task
+                        // Grow under the pointer (desk-09): a little bigger while the pointer is on it (Reduce motion: no growing)
+                        scale: Settings.dockGrow && !Theme.still && grows ? 1.22 : 1
+                        transformOrigin: Item.Bottom
+                        Behavior on scale { NumberAnimation { duration: Theme.still ? 0 : 140; easing.type: Easing.OutCubic } }
                         required property var modelData
                         required property int index
                         readonly property var wins: modelData.windows
@@ -465,6 +475,7 @@ PanelWindow {
     }
     component DockButton: Item {
         id: btn
+        readonly property bool grows: area.containsMouse && !btn.dragging
         property string tip: ""
         property string label: ""          // Console: the name under the icon
         property string status: ""         // Console: "2 windows", "Running"

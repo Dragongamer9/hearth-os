@@ -232,6 +232,17 @@ Item {
                 onDragStarted: { strip.dragFrom = index; strip.dragTo = index; }
                 onDragMoved: pos => strip.dragTo = strip.dropIndexAt(pos)
                 onDragEnded: strip.finishDrag()
+                // Editing the bar and dock (desk-09): a − on each pinned app takes it out of the bar
+                Rectangle {
+                    visible: BarLayout.editing && strip.primary && task.modelData.pinned === true
+                    z: 20
+                    width: 22; height: 22; radius: 11
+                    x: task.width - width + 4; y: -4   // (inside the bar's window: a badge above it would be cut off)
+                    color: Qt.rgba(1, 1, 1, 0.92)
+                    Accessible.name: "Take " + strip.appName(task.modelData) + " out of the bar"
+                    Rectangle { anchors.centerIn: parent; width: 10; height: 2; radius: 1; color: "#1b1b1b" }
+                    MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: DeskState.unpin(task.modelData.id) }
+                }
                 AppIcon {
                     anchors.centerIn: parent
                     size: strip.iconSize

@@ -43,18 +43,27 @@ fn scaled(size: f32) -> f32 {
 }
 
 /// Settings › Accessibility › Text size (accessibility.json `textScale`: 1, 1.15, 1.3 or 1.5), read once when the app
-/// starts, as that setting says ("Apps open now use it after you sign out and in again"). Only ever read: never
-/// written here. HEARTH_TEXT_SCALE for tests.
+/// starts, as that setting says ("Apps open now use it after you sign out and in again"). The room you're in can have
+/// its own (Settings › Hearth › Rooms › a room › Its own look › Text size: activities.json's
+/// `act:<room>.look.text.textScale`), and an app opened in that room uses it instead. Only ever read: never written
+/// here. HEARTH_TEXT_SCALE for tests.
 pub fn text_size() -> f32 {
     static K: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *K.get_or_init(|| {
         let v = std::env::var("HEARTH_TEXT_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).or_else(|| {
             let dir = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
-            let b = std::fs::read(dir.join("nimbus/accessibility.json")).ok()?;
-            serde_json::from_slice::<serde_json::Value>(&b).ok()?["textScale"].as_f64().map(|f| f as f32)
+            let read = |f: &str| std::fs::read(dir.join(f)).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+            read("nimbus/activities.json").as_ref().and_then(room_text_size).or_else(|| read("nimbus/accessibility.json")?["textScale"].as_f64().map(|f| f as f32))
         });
         v.filter(|k| k.is_finite()).unwrap_or(1.0).clamp(1.0, 1.5)
     })
+}
+
+/// The room you're in's own text size (activities.json: "current", then `act:<id>.look.text.textScale`), if it has one.
+/// A file that can't be read, a room that's gone or a value that isn't a number: none (the Accessibility one is used).
+pub fn room_text_size(acts: &serde_json::Value) -> Option<f32> {
+    let cur = acts.get("current").and_then(serde_json::Value::as_str).filter(|c| !c.is_empty()).unwrap_or("default");
+    acts.get(format!("act:{cur}"))?.get("look")?.get("text")?.get("textScale")?.as_f64().map(|f| f as f32).filter(|k| k.is_finite())
 }
 
 pub fn weight(w: font::Weight) -> Font {
@@ -942,5 +951,24 @@ mod glass_tests {
         let done = now + std::time::Duration::from_millis(motion::QUICK);
         assert_eq!(press.amount(done), 1.0);
         assert!(!press.moving(done));
+    }
+}
+
+#[cfg(test)]
+mod room_text_tests {
+    use super::room_text_size;
+    use serde_json::json;
+
+    // The Mantel overhaul's desk-05: a room's own "Font and text" (Inter · 150 %) — apps opened in that room use its text
+    // size; every other room, a room without one, or a broken value keeps Accessibility › Text size.
+    #[test]
+    fn the_room_youre_in_gives_its_own_text_size_and_nothing_else_does() {
+        let a = json!({ "current": "couch", "act:couch": { "look": { "text": { "fontFamily": "Inter", "textScale": 1.5 } } }, "act:default": { "look": {} } });
+        assert_eq!(room_text_size(&a), Some(1.5));
+        assert_eq!(room_text_size(&json!({ "current": "default", "act:couch": a["act:couch"].clone() })), None);
+        assert_eq!(room_text_size(&json!({ "act:default": { "look": { "text": { "textScale": 1.3 } } } })), Some(1.3), "no current: Desk");
+        assert_eq!(room_text_size(&json!({ "current": "couch", "act:couch": { "look": { "text": { "textScale": "big" } } } })), None);
+        assert_eq!(room_text_size(&json!({ "current": "gone" })), None);
+        assert_eq!(room_text_size(&json!([])), None);
     }
 }

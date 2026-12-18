@@ -123,7 +123,7 @@ class Looks(unittest.TestCase):
             self.assertIn('lookDef.' + tok, t, tok)
         # Your own Bar and dock choice wins over the look's.
         self.assertIn('Settings.barStyle === "floating" || Settings.barStyle === "bar" ? Settings.barStyle : lookIslands', t)
-        self.assertIn('Settings.dockMode === "autohide" || (Settings.dockMode !== "shown" && lookDef.dockAutoHide === true)', t)
+        self.assertIn('Settings.dockMode === "autohide" || (Settings.dockMode !== "shown" && Settings.dockMode !== "dodge" && lookDef.dockAutoHide === true)', t)
 
 
 class SettingsNeverChangeByThemselves(unittest.TestCase):
@@ -136,7 +136,7 @@ class SettingsNeverChangeByThemselves(unittest.TestCase):
             self.assertIn('"%s"' % k, keys, k)
             self.assertIn('on%sChanged: save("%s")' % (k[0].upper() + k[1:], k), s, k)
         # Saving is a merge of the one key you changed, never while the file is being read in, never before it was.
-        self.assertIn('if (!loaded || applying) return;', s)
+        self.assertIn('if (!loaded || applying || roomApplying) return;', s)   # (a room's own look: walking between rooms writes nothing)
         self.assertIn('writer.merge(o);', s)
         self.assertNotIn('setText(', code(s))
 
@@ -228,10 +228,12 @@ class GameModeEverywhere(unittest.TestCase):
         self.assertEqual(len(re.findall(r'\bGameModeButton \{', isl)), 1)
         self.assertIn('component GameModeButton:', isl)
         band = isl[isl.index('id: bandItem'):isl.index('component Island:')]
-        # The button is in the bar for every look except Glass, whose approved board (board 1) has no Game Mode
-        # button on the pill. It stays in the app menu and in Quick settings. Game Mode off still hides it.
+        # The button is in the bar for every look, Glass too: the Mantel overhaul's boards (desk-02, desk-09, hand-2;
+        # approved Dec 12) put Game Mode at the bar's end, replacing glass board 1's pill without it. Game Mode off
+        # still hides it.
         self.assertEqual(band.count('sourceComponent: cGameMode'), 3)
-        self.assertEqual(band.count('gameModeOff && Theme.lookBar.mark !== "dot"'), 3)
+        self.assertEqual(band.count('visible: active && !Settings.gameModeOff;'), 3)
+        self.assertNotIn('gameModeOff && Theme.lookBar.mark !== "dot"', band)
         self.assertIn('visible: !Settings.gameModeOff', comp)
         # Every style a look can have is drawn by Islands.qml (floating, bar, shelf), with the button.
         for look in LOOKS:
@@ -242,9 +244,11 @@ class GameModeEverywhere(unittest.TestCase):
         bar = (SHELL / 'Bar.qml').read_text()
         self.assertIn('onClicked: Quickshell.execDetached(["nimbus-mode", "game"])', bar)
         qa = (SHELL / 'QuickAccess.qml').read_text()
-        self.assertIn('text: "Return to Game Mode"', qa)
-        self.assertIn('case "game": run(["nimbus-mode", "game"]); break;', qa)
-        self.assertIn('rows = [["settings", "lock", "power"], ["game"]', qa)
+        # the Mantel overhaul (desk-06, hand-4): Game Mode is a control in Hearth's set (one press), and a handheld's
+        # sheet has the big Game Mode button along the bottom
+        self.assertIn('case "gamemode": run(["nimbus-mode", "game"]); break;', qa)
+        self.assertIn('case "gmbig": if (!Settings.gameModeOff) run(["nimbus-mode", "game"])', qa)
+        self.assertIn('["gamemode", "round"]', (SHELL / 'quick.js').read_text())
         la = (SHELL / 'Launcher.qml').read_text()
         self.assertIn('ActionButton { visible: !Settings.gameModeOff; label: "Game Mode"; icon: "pad"; primary: true; command: ["nimbus-mode", "game"] }', la)
 
@@ -330,5 +334,5 @@ class DockAfterGameMode(unittest.TestCase):
         self.assertIn('visible: settingsReady && !remapping', d)
         self.assertIn('onReservedChanged: { claim(); refit(); }', d)
         self.assertEqual(d.count('onReservedChanged'), 1, 'one handler only (QML refuses two)')
-        self.assertRegex(d, r'readonly property int reserved: autoHide \|\| keyboardOpen \? 0 :', 'auto-hide reserves nothing')
+        self.assertRegex(d, r'readonly property int reserved: autoHide \|\| Theme.dockDodge \|\| keyboardOpen \? 0 :', 'auto-hide (and hiding when a window touches it, desk-09) reserves nothing')
         self.assertIn('id: remapTimer; interval: 150', d)

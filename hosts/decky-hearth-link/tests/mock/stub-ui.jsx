@@ -30,3 +30,10 @@ export const ToggleField = (p) => h("div", { className: "qam-field qam-kv" },
     h("button", { className: "DialogButton qam-toggle" + (p.checked ? " on" : ""), role: "switch", "aria-checked": !!p.checked, disabled: !!p.disabled,
       onClick: () => p.onChange?.(!p.checked) }, p.checked ? "On" : "Off")),
   p.description ? h("div", { className: "qam-desc" }, p.description) : null);
+// Rooms (src/rooms.tsx): Steam's focus groups, its plain button and its slider.
+export const Focusable = (p) => h("div", { className: p.className, style: p.style }, p.children);
+export const DialogButton = (p) => h("button", { className: "DialogButton " + (p.className || ""), style: p.style, onClick: p.onClick, disabled: !!p.disabled,
+  "aria-label": p["aria-label"] }, p.children);
+export const SliderField = (p) => h("div", { className: "qam-field qam-kv" },
+  h("div", { className: "qam-line" }, h("span", { className: "qam-label" }, p.label), p.showValue ? h("span", { className: "qam-desc" }, `${p.value}`) : null),
+  h("input", { type: "range", className: "qam-slider", min: p.min, max: p.max, step: p.step, value: p.value, onChange: (e) => p.onChange?.(Number(e.target.value)) }));

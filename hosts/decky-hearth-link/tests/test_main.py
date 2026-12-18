@@ -368,5 +368,117 @@ class DiscordQuickAccess(unittest.TestCase):
         self.assertEqual(self.m.TOASTS[-1]['actions'], [])
 
 
+
+class Rooms(unittest.TestCase):
+    """Rooms in Game Mode (board 8): the same rooms Mantel keeps, walked into from Quick Access; only what you press is
+    written, merged into activities.json alone (red flag 9)."""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.m = load(self.tmp)
+        self.path = os.path.join(self.tmp, 'activities.json')
+        os.environ['HEARTH_ACTIVITIES_JSON'] = self.path
+        self.ran = []
+
+    def tearDown(self):
+        os.environ.pop('HEARTH_ACTIVITIES_JSON', None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write(self, obj):
+        with open(self.path, 'w') as f:
+            json.dump(obj, f)
+
+    def run_(self, answers=None):
+        answers = answers or {}
+
+        def run(cmd, **kw):
+            self.ran.append(cmd)
+            key = cmd[2] if cmd[0] == 'python3' else cmd[0]
+            out, code = answers.get(key, ('', 0))
+            return subprocess.CompletedProcess(cmd, code, stdout=out, stderr='')
+        return run
+
+    def test_no_file_is_desk_alone_and_nothing_is_written(self):
+        st = self.m.read_rooms()
+        self.assertEqual(st['current'], 'default')
+        self.assertEqual([r['name'] for r in st['rooms']], ['Desk'])
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_walking_in_writes_only_current_and_keeps_everything_else(self):
+        helper = os.path.join(self.tmp, 'home', '.local/share/hearth/parts/mantel/shell/hearth-power')
+        os.makedirs(os.path.dirname(helper))
+        open(helper, 'w').close()
+        self.write({'current': 'default', 'act:couch': {'name': 'Couch', 'icon': 'couch', 'color': '#F2B01E', 'order': 1, 'sink': 'hdmi', 'power': 'power-saver', 'mine': 1},
+                    'app:steam.desktop': 'couch', 'other': [1, 2]})
+        self.assertEqual(self.m.read_rooms()['rooms'][1]['color'], '#f2b01e')
+        r = self.m.rooms_walk('couch', run=self.run_({'mode': ('{}', 0)}))
+        self.assertTrue(r['ok'], r)
+        d = json.load(open(self.path))
+        self.assertEqual(d['current'], 'couch')
+        self.assertEqual(d['act:couch']['mine'], 1)
+        self.assertEqual(d['other'], [1, 2])
+        self.assertIn(['pactl', 'set-default-sink', 'hdmi'], self.ran)
+        self.assertTrue(any(c[0] == 'python3' and c[2:] == ['mode', 'power-saver'] for c in self.ran), self.ran)
+
+    def test_a_room_that_is_gone_or_a_broken_file_changes_nothing(self):
+        self.assertFalse(self.m.rooms_walk('nope', run=self.run_())['ok'])
+        with open(self.path, 'w') as f:
+            f.write('{not json')
+        r = self.m.rooms_walk('default', run=self.run_())
+        self.assertFalse(r['ok'])
+        self.assertEqual(open(self.path).read(), '{not json', 'a file that failed to read is never saved over')
+
+    def test_a_sound_output_that_is_not_connected_is_said(self):
+        self.write({'act:couch': {'name': 'Couch', 'sink': 'gone'}})
+        r = self.m.rooms_walk('couch', run=self.run_({'pactl': ('', 1)}))
+        self.assertTrue(r['ok'])
+        self.assertIn("isn't connected", r['note'])
+
+    def test_fan_and_power_steps_and_is_kept_with_the_room(self):
+        helper = os.path.join(self.tmp, 'home', '.local/share/hearth/parts/mantel/shell/hearth-power')
+        os.makedirs(os.path.dirname(helper))
+        open(helper, 'w').close()
+        self.write({'current': 'game', 'act:game': {'name': 'Game', 'color': '#e8344e'}})
+        status = json.dumps({'mode': {'supported': True, 'active': 'power-saver'}, 'tdp': {'supported': True, 'watts': 15}})
+        r = self.m.rooms_power(run=self.run_({'status': (status, 0), 'mode': ('{}', 0)}))
+        self.assertEqual(r, {'ok': True, 'mode': 'balanced'})
+        d = json.load(open(self.path))
+        self.assertEqual(d['act:game'], {'name': 'Game', 'color': '#e8344e', 'power': 'balanced'})
+        st = self.m.rooms_state(run=self.run_({'status': (status, 0)}))
+        self.assertEqual(st['power'], {'supported': True, 'mode': 'power-saver', 'watts': 15, 'error': ''})
+
+    def test_no_power_modes_says_so_and_writes_nothing(self):
+        self.write({'current': 'default'})
+        r = self.m.rooms_power(run=self.run_())
+        self.assertFalse(r['ok'])
+        self.assertTrue(r['error'])
+        self.assertEqual(json.load(open(self.path)), {'current': 'default'})
+
+    def test_volume_and_brightness_are_kept_in_range(self):
+        run = self.run_()
+        self.assertTrue(self.m.rooms_level('volume', 140, run=run))
+        self.assertEqual(self.ran[-1], ['wpctl', 'set-volume', '@DEFAULT_AUDIO_SINK@', '100%'])
+        self.assertTrue(self.m.rooms_level('brightness', 0, run=run))
+        self.assertEqual(self.ran[-1][-1], '1%')
+        self.assertFalse(self.m.rooms_level('fan', 5, run=run))
+        self.assertFalse(self.m.rooms_level('volume', 'loud', run=run))
+
+    def test_desktop_mode_goes_through_the_session(self):
+        got = []
+        os.environ['PATH'] = self.tmp + os.pathsep + os.environ.get('PATH', '')
+        prog = os.path.join(self.tmp, 'nimbus-mode')
+        with open(prog, 'w') as f:
+            f.write('#!/bin/sh\n')
+        os.chmod(prog, 0o755)
+        self.assertTrue(self.m.rooms_desktop(popen=lambda cmd, **kw: got.append(cmd)))
+        self.assertEqual(got[0][1:], ['desktop'])
+
+    def test_apps_are_found_in_the_store_copy_first(self):
+        store = os.path.join(self.tmp, 'home', '.local', 'bin', 'hearth-game-fixer')
+        os.makedirs(os.path.dirname(store))
+        open(store, 'w').close()
+        self.assertEqual(self.m.app_path('hearth-game-fixer', '/usr/bin/hearth-game-fixer', run=self.run_()), store)
+        self.assertEqual(self.m.app_path('hearth-none', '/nonexistent/hearth-none', run=self.run_()), '')
+
+
 if __name__ == '__main__':
     unittest.main()

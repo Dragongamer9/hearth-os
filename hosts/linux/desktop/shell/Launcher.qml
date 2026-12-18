@@ -153,8 +153,11 @@ PanelWindow {
     // ==================================================================== the other app menus (Theme.appMenu)
     // Everything below is shared by the four styles: they draw it their own way.
     readonly property string style: Theme.appMenu
-    readonly property var styleFiles: ({ centred: "MenuCentred.qml", tiles: "MenuTiles.qml", start: "MenuStart.qml", classic: "MenuClassic.qml" })
-    readonly property bool styled: style !== "hearth" && styleLoader.status === Loader.Ready && styleLoader.item !== null
+    // The Hearth menu itself is the overhaul's one sheet (MenuSheet.qml, desk-08); this window's own grid below is what
+    // shows if a style can't load.
+    readonly property var styleFiles: ({ hearth: "MenuSheet.qml", centred: "MenuCentred.qml", tiles: "MenuTiles.qml", start: "MenuStart.qml", classic: "MenuClassic.qml" })
+    readonly property bool styled: styleFiles[style] !== undefined && styleLoader.status === Loader.Ready && styleLoader.item !== null
+    readonly property var styleItem: styled ? styleLoader.item : null
     readonly property string menuHelper: decodeURIComponent(Qt.resolvedUrl("hearth-appmenu").toString().replace(/^file:\/\//, ""))
     readonly property string userName: Quickshell.env("USER") || "You"
     function close() { shown = false; }
@@ -190,13 +193,40 @@ PanelWindow {
     }
 
     // Every app A–Z, yours and the system's together (All apps in the styles), and grouped by first letter.
-    readonly property var allApps: apps
+    // A–Z ▾ / Most used ▾ (desk-08, every style: MenuSortPill.qml); A–Z by default, kept while Mantel runs.
+    property string sortBy: "az"
+    readonly property var allApps: {
+        if (sortBy !== "used") return apps;
+        const rank = {}; DeskState.recent.forEach((id, i) => rank[id] = i);
+        return apps.slice().sort((a, b) => (rank[a.id] !== undefined ? rank[a.id] : 9999) - (rank[b.id] !== undefined ? rank[b.id] : 9999) || (a.name < b.name ? -1 : 1));
+    }
+    // a letter header goes above the first app of each letter, only while sorted A–Z
+    function letterHead(list, i) { return sortBy === "az" && (i === 0 || letterOf(list[i - 1]) !== letterOf(list[i])); }
     function letterOf(a) { const c = (a.name || "?").charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; }
-    readonly property var letters: { const seen = []; for (const a of allApps) { const l = letterOf(a); if (seen.indexOf(l) < 0) seen.push(l); } return seen; }
+    readonly property var letters: { const seen = []; for (const a of apps) { const l = letterOf(a); if (seen.indexOf(l) < 0) seen.push(l); } return seen; }
+    // where a letter starts in All apps (the letter rail, every style), -1 if no app starts with it
+    function letterIndex(l) { return allApps.findIndex(a => letterOf(a) === l); }
+    // Pinned in [room] (desk-08, every style: MenuRoomPins.qml): this room's own pins only
+    readonly property var roomPins: {
+        void Activities.list; void Activities.everyRoom; void AppEntries.rev; void DeskState.deskPins;
+        return Activities.menuPins().map(id => apps.find(a => a.id === id)).filter(Boolean);
+    }
+    // a room with nothing pinned: its most used (what opens there, what you opened lately), at most three
+    readonly property var roomMostUsed: {
+        const out = [], seen = {};
+        const add = id => { const e = apps.find(a => a.id === id); if (e && !seen[e.id] && out.length < 3) { seen[e.id] = true; out.push(e); } };
+        const room = Activities.cur;
+        for (const id of (room && room.opens) || []) add(id);
+        for (const id of DeskState.recent) if (id.indexOf(":") < 0) add(id);
+        for (const e of pinnedFirst) add(e.id);
+        return out;
+    }
     // Pinned (Centred's grid): the apps pinned to the dock or bar first, then your other apps (Hearth's own first).
     readonly property var pinnedFirst: {
         const out = [], seen = {};
-        for (const id of DeskState.pins) { const e = apps.find(a => a.id === id); if (e && !seen[e.id]) { seen[e.id] = true; out.push(e); } }
+        // this room's pins first (Pinned in [room], desk-08: Activities.menuPins), then your other apps
+        void Activities.list; void Activities.everyRoom; void DeskState.deskPins;
+        for (const id of Activities.menuPins()) { const e = apps.find(a => a.id === id); if (e && !seen[e.id]) { seen[e.id] = true; out.push(e); } }
         for (const e of mainApps.filter(a => ours(a)).concat(mainApps.filter(a => !ours(a)))) if (!seen[e.id]) { seen[e.id] = true; out.push(e); }
         return out;
     }
@@ -589,7 +619,7 @@ PanelWindow {
         // Loaded only while the menu is open (1.17 fix, the owner's dad's PC): a loaded menu left in the window when
         // the window went away was resized later on its own (Loader → setSize) and crashed Quickshell on Fedora's Qt.
         // It's put away as the menu closes, while the window is still up (see linger), so nothing of it is left.
-        active: root.shown && root.style !== "hearth" && root.styleFiles[root.style] !== undefined
+        active: root.shown && root.styleFiles[root.style] !== undefined
         source: active ? root.styleFiles[root.style] : ""
         onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (Theme.liquid) root.readJump(); if (item.wantsLive) root.readLive(); } }
         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the " + root.style + " app menu couldn't load; showing the Hearth menu")

@@ -39,7 +39,8 @@ PanelWindow {
         if (scr) screen = scr;
         px = x; py = y;
         above = !!(opts && opts.above);
-        stack = [{ title: (opts && opts.title) || "", items: list || [] }];
+        // opts.icon / opts.sub: an app's icon and where it's from under its name (the app menu's right-click, desk-08)
+        stack = [{ title: (opts && opts.title) || "", items: list || [], icon: (opts && opts.icon) || "", sub: (opts && opts.sub) || "" }];
         sel = -1;
         padHint = !!(opts && opts.pad) || (DeskState.padSeen > 0 && Date.now() - DeskState.padSeen < 12000);
         if (styled) styledView.item.open((opts && opts.title) || "", list || []);
@@ -133,10 +134,9 @@ PanelWindow {
         x: Math.max(8, Math.min(root.width - width - 8, root.px))
         y: Math.max(8, Math.min(root.height - height - 8, root.above ? root.py - height - 8 : root.py))
         opacity: root.shown ? 1 : 0
-        scale: root.shown ? 1 : 0.96
-        transformOrigin: root.above ? Item.Bottom : Item.Top
+        // Liquid Glass: it grows out of where you clicked, on the spring (Reduce motion: the fade alone)
+        transform: GlassGrow { shown: root.shown; ox: Math.max(0, Math.min(styledView.width, root.px - styledView.x)); oy: root.above ? styledView.height : 0 }
         Behavior on opacity { NumberAnimation { duration: Theme.quick } }
-        Behavior on scale { NumberAnimation { duration: Theme.quick; easing.type: Easing.OutCubic } }
         onStatusChanged: if (status === Loader.Error) console.warn("PopMenu: the right-click menu's look (MenuStyles.qml) couldn't load; using today's menu")
         onLoaded: if (root.shown) item.open(root.stack.length ? root.stack[0].title : "", root.stack.length ? root.stack[0].items : [])
     }
@@ -164,10 +164,8 @@ PanelWindow {
         color: Theme.glass
         border.color: Theme.line
         opacity: root.shown ? 1 : 0
-        scale: root.shown ? 1 : 0.96
-        transformOrigin: root.above ? Item.Bottom : Item.Top
+        transform: GlassGrow { shown: root.shown; ox: Math.max(0, Math.min(card.width, root.px - card.x)); oy: root.above ? card.height : 0 }
         Behavior on opacity { NumberAnimation { duration: Theme.quick } }
-        Behavior on scale { NumberAnimation { duration: Theme.quick; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }   // clicks inside don't close
 
         Flickable {
@@ -198,13 +196,33 @@ PanelWindow {
                     name: "back"; size: 14; color: Theme.muted
                     MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.back() }
                 }
-                Text {
+                AppIcon {
+                    visible: root.stack.length === 1 && (root.level.icon || "") !== ""
+                    Layout.preferredWidth: 30; Layout.preferredHeight: 30
+                    size: 30
+                    icon: root.level.icon || ""
+                }
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: root.level.title
-                    color: Theme.muted
-                    font.family: Theme.font
-                    font.pixelSize: 12
-                    elide: Text.ElideRight
+                    spacing: 0
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.level.title
+                        color: (root.level.sub || "") !== "" && root.stack.length === 1 ? Theme.text : Theme.muted
+                        font.family: Theme.font
+                        font.pixelSize: (root.level.sub || "") !== "" && root.stack.length === 1 ? 14 : 12
+                        font.weight: (root.level.sub || "") !== "" && root.stack.length === 1 ? Font.DemiBold : Font.Normal
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: (root.level.sub || "") !== "" && root.stack.length === 1
+                        text: root.level.sub || ""
+                        color: Theme.muted
+                        font.family: Theme.font
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
                 }
             }
 

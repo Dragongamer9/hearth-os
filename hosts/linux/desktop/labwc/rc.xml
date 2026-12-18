@@ -107,6 +107,11 @@
     <keybind key="W-9"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar activate 9'" /></keybind>
     <!-- Super+Tab: "Where are you?" (Rooms, docs/ROOMS.md); Alt+Tab switches windows (labwc's own). -->
     <keybind key="W-Tab"><action name="Execute" command="sh -c 'hearth-mantel-ipc call activities switcher'" /></keybind>
+    <!-- The Mantel overhaul: edit this room's desktop of blocks (Super+E stays Hearth Files, as on Windows, until the
+         owner says), and its pages (Super+Page Down / Page Up). -->
+    <keybind key="W-S-e"><action name="Execute" command="sh -c 'hearth-mantel-ipc call blocks edit'" /></keybind>
+    <keybind key="W-Next"><action name="Execute" command="sh -c 'hearth-mantel-ipc call blocks nextPage'" /></keybind>
+    <keybind key="W-Prior"><action name="Execute" command="sh -c 'hearth-mantel-ipc call blocks previousPage'" /></keybind>
     <!-- Full screen for any window: a borderless game covers the taskbar (the owner, Dec 11, 2026) -->
     <keybind key="W-f"><action name="ToggleFullscreen" /></keybind>
     <keybind key="W-F11"><action name="ToggleFullscreen" /></keybind>

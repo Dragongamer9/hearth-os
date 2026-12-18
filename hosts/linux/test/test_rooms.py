@@ -51,7 +51,7 @@ class Wiring(unittest.TestCase):
     def test_the_room_is_always_in_the_bar_after_the_hearth_button(self):
         chip = self.read('ActivityChip.qml')
         self.assertIn('readonly property bool wanted: true', chip)
-        self.assertIn('name: "chevu"', chip)
+        self.assertIn('name: "chevd"', chip)
         isl = self.read('Islands.qml')
         self.assertIn('if (room && !roomDone && T.baseId(id) === "menu") { out.push("activity"); roomDone = true; }', isl)
         self.assertNotIn('active: !isl.shelf\n            source: "ActivityChip.qml"', isl)
@@ -75,10 +75,14 @@ class Wiring(unittest.TestCase):
         pages = self.read('settings-pages.js')
         self.assertIn('{ id: "rooms", icon: "couch", label: "Rooms", landing: "rooms", group: "hearth" }', pages)
         page = self.read('SetRooms.qml')
-        for part in ('Opens when you walk in', 'Picture goes to', 'Sound goes to', 'Who can reach you', 'Night light in this room',
-                     'Hearth walks in for you when', 'A controller wakes up', 'The TV turns on', 'After a time of day',
+        for part in ('Opens when you walk in', 'Picture goes to', 'Sound goes to', 'Who can reach you', 'Night light here',
+                     'Walks you in when', 'A.RULE_WORDS[k]', 'A.ruleWords(modelData)', 'Its own look', 'Its own desktop',
                      'Walk in now', 'Copy this room', 'Each room\'s colour', 'My own accent', 'New room'):
             self.assertIn(part, page, part)
+        # the rules' words (the overhaul's desk-05) live in activities.js, shared with "Where are you?"
+        js = self.read('activities.js')
+        for part in ('A controller wakes up', 'The TV turns on', 'You start a game in Game Mode', 'After a time of day', 'On a Wi-Fi network'):
+            self.assertIn(part, js, part)
         rust = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/couch.rs').read_text()
         self.assertIn('pub const PAGES: &[&str] = &["rooms", "couch-desk-away"];', rust)
         self.assertIn('"My own accent"', rust)

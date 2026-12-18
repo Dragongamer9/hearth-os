@@ -16,6 +16,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "blocks.js" as Blk
 
 ShellRoot {
     // Wallpaper, the top islands, the dock and edge gestures on every screen (Mantel 2026).
@@ -51,12 +52,18 @@ ShellRoot {
                 property bool newFailed: false
                 property string builtKey: ""
                 // the bar's look and, from the desktop editor (drag and drop board 2), the main bar's own edge
-                function wantKey() { return Theme.barKey + "|" + BarLayout.mainKey; }
+                // the TV (desk-09: Screens › The TV ▾): a screen that isn't the main one and that a room sends its picture to
+                readonly property bool isTv: !primary && Activities.tvScreens.indexOf(modelData.name) >= 0
+                function wantKey() { return Theme.barKey + "|" + BarLayout.mainKey + "|" + (perScreen.primary ? "" : Settings.barScreens) + "|" + (perScreen.isTv ? Settings.barTv : ""); }
                 function makeNew() {
                     dropNew();
                     // Build anything: a whole-screen desktop that does what the bar and dock do (its guide, menu and
                     // Game Mode) has them away while it's drawn; they come back the moment it isn't.
                     if (perScreen.primary && ScreenLayout.hidesBars && perScreen.screenWin) { builtKey = perScreen.wantKey(); newFailed = false; return; }
+                    // Bar and dock › Screens › Main only (desk-09): no bar or dock on the other screens
+                    if (!perScreen.primary && Settings.barScreens === "main") { builtKey = perScreen.wantKey(); newFailed = false; return; }
+                    // …and The TV › No bar: none on the TV (the picture alone, for watching)
+                    if (perScreen.isTv && Settings.barTv === "none") { builtKey = perScreen.wantKey(); newFailed = false; return; }
                     const wantDock = Theme.dockFloats;
                     const ci = Qt.createComponent("Islands.qml"), cd = wantDock ? Qt.createComponent("Dock.qml") : null;
                     if (ci.status !== Component.Ready || cd && cd.status !== Component.Ready) {
@@ -65,7 +72,7 @@ ShellRoot {
                         return;
                     }
                     builtKey = perScreen.wantKey();
-                    islandsWin = ci.createObject(perScreen, { screen: perScreen.modelData, primary: perScreen.primary, menu: popMenu, edge: BarLayout.mainSide(Theme.barEdge), holdsApps: !wantDock && !Theme.appsNowhere });
+                    islandsWin = ci.createObject(perScreen, { screen: perScreen.modelData, primary: perScreen.primary, tvBig: perScreen.isTv && Settings.barTv === "big", menu: popMenu, edge: BarLayout.mainSide(Theme.barEdge), holdsApps: !wantDock && !Theme.appsNowhere });
                     dockWin = wantDock ? cd.createObject(perScreen, { screen: perScreen.modelData, primary: perScreen.primary, menu: popMenu }) : null;
                     if (!islandsWin || wantDock && !dockWin) {
                         console.warn("Mantel: the top islands or the dock couldn't start; using the classic taskbar");
@@ -110,6 +117,13 @@ ShellRoot {
                     target: BarLayout
                     function onMainKeyChanged() { if (perScreen.settingsReady && !perScreen.portrait && !perScreen.newFailed && perScreen.wantKey() !== perScreen.builtKey) rebuild.restart(); }
                 }
+                Connections {
+                    target: Settings
+                    function onBarScreensChanged() { if (perScreen.settingsReady && !perScreen.portrait && !perScreen.newFailed && perScreen.wantKey() !== perScreen.builtKey) rebuild.restart(); }
+                    function onBarTvChanged() { if (perScreen.settingsReady && !perScreen.portrait && !perScreen.newFailed && perScreen.wantKey() !== perScreen.builtKey) rebuild.restart(); }
+                }
+                // a room's Picture goes to changed (this screen became, or stopped being, the TV)
+                onIsTvChanged: if (settingsReady && !portrait && !newFailed && wantKey() !== builtKey) rebuild.restart()
                 Timer { id: rebuild; interval: 300; onTriggered: if (!perScreen.portrait && perScreen.wantKey() !== perScreen.builtKey) perScreen.makeNew() }
                 onPortraitChanged: { if (portrait) dropNew(); else if (settingsReady) makeNew(); }
                 Component.onCompleted: { makeHints(); if (ScreenLayout.loaded) makeScreen(); if (!portrait && settingsReady) makeNew(); }   // the hints first: Console's strip sits at the very bottom, the dock above it
@@ -176,33 +190,49 @@ ShellRoot {
         dialog: deskDialog
         onSettingsRequested: settings.open("")
         onPageRequested: p => settings.open(p)
+        // An app's menu (right-click, press and hold, X on the controller; the Mantel overhaul, desk-08): its name and
+        // where it's from; Open, New window, the app's own actions; Pinned in [this room] ✓, Pin in every room, In the
+        // dock, Add it as a block (which block), Show it in another room ›; App settings, Uninstall… (dimmed with why
+        // when it came with Hearth OS). Every item does something (red flag 17).
         onMenuRequested: (entry, x, y) => {
-            const pinned = DeskState.isPinned(entry.id);
+            const ex = entry.execString || "";
+            const flat = /\bflatpak\b/.test(ex), deb = /\bdistrobox\b/.test(ex) && /hearth-debian/.test(ex);
+            const from = flat ? "Flathub · installed" : deb ? "Debian app · installed" : launcher.ours(entry) ? "Hearth · installed" : "Came with Hearth OS";
+            const room = Activities.cur, roomName = Activities.name;
             const list = [{ label: "Open", icon: "open", quick: true, run: () => launcher.launch(entry) }];
-            // The app's own actions (New private window...), from its .desktop file.
             const acts = entry.actions ? Array.from(entry.actions).slice(0, 6) : [];
-            for (const a of acts) list.push({ label: a.name, icon: "open", group: "Jump to", run: () => { a.execute(); launcher.shown = false; } });
+            const newWin = acts.find(a => /^new (window|empty window)$/i.test(a.name || ""));
+            list.push({ label: "New window", icon: "window", run: () => { if (newWin) { newWin.execute(); launcher.shown = false; } else launcher.launch(entry); } });
+            // The app's own: its .desktop actions, and a photo app's new pictures (hearth-appmenu new-pictures)
+            if (/photo|image|picture|gallery/i.test((entry.id || "") + " " + (entry.name || "")) && launcher.newPics.count > 0)
+                list.push({ label: "Pictures: " + launcher.newPics.count + " new", icon: "image", hint: "app's own", run: () => launcher.openFolder(launcher.newPics.path) });
+            for (const a of acts) if (a !== newWin) list.push({ label: a.name, icon: "open", group: "Jump to", hint: "app's own", run: () => { a.execute(); launcher.shown = false; } });
             list.push({ separator: true });
-            list.push({ label: pinned ? "Unpin from taskbar" : "Pin to taskbar", short: pinned ? "Unpin" : "Pin", icon: pinned ? "unpin" : "pin", quick: true, run: () => DeskState.togglePin(entry.id) });
-            list.push({ label: "Add to desktop", short: "To desktop", icon: "plus", quick: true, run: () => DeskState.call(["desktop-shortcut", entry.id], (r, err) => SettingsNav.toast(err || entry.name + " is on the desktop")) });
-            // 1.14: the menu editor (Settings › Apps › App menu editor) opened at this app.
-            list.push({ label: "Edit app…", icon: "edit", run: () => { launcher.shown = false; SettingsNav.menuEdit = entry.id; settings.open("menu-editor"); } });
-            // Apps installed from Flathub: Uninstall… asks, then hearth-flatpak removes it (Bazaar can too).
-            if (/\bdistrobox\b/.test(entry.execString || "") && /hearth-debian/.test(entry.execString || "")) {
-                // An app from Hearth's Debian box (a .deb): removed in Settings › Apps.
-                list.push({ separator: true });
-                list.push({ label: "Uninstall…", icon: "trash", danger: true, run: () => { launcher.shown = false; settings.open("apps"); } });
-            }
-            if (/\bflatpak\b/.test(entry.execString || "")) {
-                list.push({ separator: true });
-                list.push({ label: "Uninstall…", icon: "trash", danger: true, run: () => {
-                    const scr = launcher.screen;
-                    launcher.shown = false;
-                    deskDialog.confirm(scr, "Uninstall " + entry.name + "?", "Your files stay. An app installed for everyone on this PC is removed for everyone (it may ask for your password).",
-                        "Uninstall", () => bazaar.uninstall(entry));
-                } });
-            }
-            popMenu.popup(launcher.screen, x, y, { title: entry.name }, list);
+            const inRoom = Activities.menuPinned(entry.id), every = Activities.pinnedEverywhere(entry.id);
+            list.push({ label: "Pinned in " + roomName, checked: inRoom, icon: "pin", short: inRoom ? "Unpin" : "Pin", quick: true, run: () => Activities.setMenuPin(entry.id, !inRoom) });
+            list.push({ label: "Pin in every room", checked: every, icon: "pin", run: () => Activities.pinEveryRoom(entry.id, !every) });
+            const docked = DeskState.isPinned(entry.id);
+            list.push({ label: "In the dock", checked: docked, icon: "grid", run: () => DeskState.togglePin(entry.id) });
+            const blk = Blk.blockForApp(entry.id, entry.name, entry.categories ? Array.from(entry.categories).join(";") : "");
+            list.push({ label: "Add it as a block", icon: "plus", hint: blk.name, quick: true, short: "Block", run: () => {
+                launcher.shown = false;
+                if (BlockStore.addBlock(Activities.current, "desktop", blk.kind, blk.cfg)) SettingsNav.toast(entry.name + " is on " + roomName + "'s desktop as " + blk.name);
+            } });
+            const others = Activities.list.filter(r => r.id !== Activities.current);
+            list.push(others.length
+                ? { label: "Show it in another room", icon: "desktops", sub: others.map(r => ({ label: r.name, checked: Activities.menuPinned(entry.id, r.id), run: () => Activities.setMenuPin(entry.id, !Activities.menuPinned(entry.id, r.id), r.id) })) }
+                : { label: "Show it in another room", icon: "desktops", enabled: false, hint: "make a room first", run: () => {} });
+            list.push({ separator: true });
+            list.push({ label: "App settings", icon: "gear", run: () => { launcher.shown = false; SettingsNav.menuEdit = entry.id; settings.open("menu-editor"); } });
+            if (deb) list.push({ label: "Uninstall…", icon: "trash", danger: true, run: () => { launcher.shown = false; settings.open("apps"); } });
+            else if (flat) list.push({ label: "Uninstall…", icon: "trash", danger: true, run: () => {
+                const scr = launcher.screen;
+                launcher.shown = false;
+                deskDialog.confirm(scr, "Uninstall " + entry.name + "?", "Your files stay. An app installed for everyone on this PC is removed for everyone (it may ask for your password).",
+                    "Uninstall", () => bazaar.uninstall(entry));
+            } });
+            else list.push({ label: "Uninstall…", icon: "trash", enabled: false, hint: "came with Hearth OS", run: () => {} });
+            popMenu.popup(launcher.screen, x, y, { title: entry.name, icon: entry.icon || "", sub: from }, list);
         }
     }
     // ---- Taskbar & desktop: right-click menus, the desktop's small dialogs, the clock's calendar and notifications.
@@ -394,7 +424,7 @@ ShellRoot {
         function shown(): bool { return !!overview.item && overview.item.shown; }
     }
     DeskDialog { id: deskDialog }
-    ClockPanel { id: calendar }
+    NotifySheet { id: calendar }   // the Mantel overhaul (desk-07, hand-5): notifications and Today in one sheet (ClockPanel.qml before it)
     Binding { target: DeskState; property: "overlayShown"; value: popMenu.shown || deskDialog.shown || calendar.shown }
     // ---- end taskbar & desktop
     Notifications {}
@@ -550,6 +580,8 @@ ShellRoot {
     // Desktop widgets and Activities (1.14, docs/WIDGETS.md): loaded by file name, so a problem in them only loses
     // widgets and activities, never the shell. IPC targets "widgets" and "activities".
     Loader { source: "Widgets.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: desktop widgets (Widgets.qml) couldn't load") }
+    // the Mantel overhaul: each room's own desktop of blocks (the one block system); a problem here only loses the blocks
+    Loader { source: "Blocks.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: a room's blocks (Blocks.qml) couldn't load; the 1.14 widgets draw the desktop") }
     // Firehold (a hidden preview of the 2.0 desktop: Couch and Desk, Firehold.qml): nothing of it shows or runs until it's
     // unlocked. Loaded by file name, so a problem in it only loses Firehold, never Desktop Mode or Game Mode.
     Loader {
@@ -565,6 +597,8 @@ ShellRoot {
     Loader { source: "SystemOsd.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the keyboard and microphone messages (SystemOsd.qml) couldn't load") }
     // Dwell click's ring (Settings › Accessibility, hearth-dwell): only does anything on KWin while it's turned on.
     Loader { source: "Dwell.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: dwell click (Dwell.qml) couldn't load") }
+    // The overhaul's bar and dock editor (desk-09), by file name: a problem there only loses the editor
+    Loader { id: barDockEdit; source: "BarDockEdit.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the bar and dock editor (BarDockEdit.qml) couldn't load") }
     Loader { source: "BarArrange.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: Arrange the bar (BarArrange.qml) couldn't load") }
     Loader { source: "ExtraPanels.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: extra panels (ExtraPanels.qml) couldn't load") }
     // The media keys (MPRIS) and turning the screen off / sleeping when idle: loaded separately, so a Quickshell
@@ -736,6 +770,8 @@ ShellRoot {
         target: "settings"
         function open(): void { settings.open(""); }
         function page(name: string): void { settings.open(name); }
+        // Scroll the open page to Y px (-1: its end), so CI's pictures show what's below the fold (desk-05's Its own look)
+        function scroll(y: int): string { SettingsNav.scrollTo = y; SettingsNav.scrollAt = Date.now(); return "ok"; }
         // Window rules for a window's app, as its menu's "Special window settings…" opens them (checks).
         function windowRules(wmclass: string, title: string): void { settings.openWindowRules({ wmclass: wmclass, title: title }); }
         function state(): string { return JSON.stringify({ shown: settings.shown, page: settings.page, ruleFor: SettingsNav.ruleFor }); }
@@ -768,6 +804,9 @@ ShellRoot {
         target: "files"
         function open(path: string): void { files.open(path); }
         function home(): void { files.open(Quickshell.env("HOME")); }
+        // Files' Home made of blocks (desk-10): its editor, with the gallery ("true") or without; what it shows
+        function editHome(gallery: string): void { files.editHome(gallery === "true"); }
+        function homeState(): string { return files.homeState(); }
         function toggle(): void { files.toggle(); }
         function close(): void { files.close(); }
     }
@@ -780,6 +819,18 @@ ShellRoot {
         function close(): void { launcher.shown = false; }
         // The launcher open at a section: apps or games.
         function section(name: string): void { launcher.openTab(name === "games" ? "games" : "apps"); }
+        // An app's right-click menu, as from the menu (desk-08 pictures and tests): over its pinned icon when it has one.
+        function appMenu(id: string): void {
+            const e = launcher.apps.find(a => a.id === id);
+            if (!e) return;
+            const it = launcher.styled && typeof launcher.styleItem.cellFor === "function" ? launcher.styleItem.cellFor(id) : null;
+            const p = it ? it.mapToItem(null, it.width / 2, it.height / 2) : Qt.point(launcher.width / 2, launcher.height / 2);
+            launcher.menuRequested(e, p.x, p.y);
+        }
+        function closeMenus(): void { popMenu.close(); }
+        // The Hearth sheet's state: the room, its pins, what Edit shows (tests)
+        function sheet(): string { return JSON.stringify({ room: Activities.current, pins: Activities.menuPins(), every: Activities.everyRoom, style: launcher.style, styled: launcher.styled }); }
+        function sheetEdit(on: bool): void { if (launcher.styled && launcher.styleItem.editing !== undefined) launcher.styleItem.editing = on; }
         // For checks (CI's Desktop Mode test): the ids of the apps it lists, one per line.
         function listed(): string { return launcher.apps.map(a => a.id).join("\n"); }
         // The search with this text typed (the Hearth menu; the other menus get their search field focused), and,
