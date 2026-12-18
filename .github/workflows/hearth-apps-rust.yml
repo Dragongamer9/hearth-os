@@ -147,30 +147,38 @@ jobs:
           n=$(curl -fs -u "$U:$P" -X PROPFIND -H 'Depth: 0' --data "$body" "$B/remote.php/dav/files/$U/story.txt" | grep -o 'Pixel 7' | wc -l)
           [ "$n" -eq 1 ] && echo "::notice title=FROM::written again: still one device" || echo "::error title=FROM::$n values after a second write"
 
-  # The same build as base-anatase.yml's "hearth-ui" job, inside the Fedora edition's own base image (what the image
-  # links), so a problem there shows here first.
+  # The same build quick-update.yml makes the apps' Store parts with, inside Hearth OS on Debian's own base image (what
+  # the parts link), so a problem there shows here first. (It was the abandoned Fedora edition's base until Dec 17; a
+  # cold build of all 40-odd apps there took 53 to over 60 minutes, and the run was cancelled at its hour.) No cache
+  # here: every run is a full build of every app, so it gets 90 minutes.
   inside-base:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Build inside the Fedora edition's base
+      - name: Build inside Hearth OS on Debian's base
         run: |
           mkdir -p /tmp/out
-          base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/anatase/Containerfile | head -1)
+          base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/peppermint/Containerfile | head -1)
           docker pull -q "$base"
           docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/hearth-ui-build.sh 2>&1 | tail -60
           test -s /tmp/out/hearth-ui.tar
 
+  # Three shards side by side (the pictures files took over 70 minutes in one job from Dec 9: the step ran out of time
+  # on settings-pers-acc, the last file it reached, with ~25 minutes of files still to go). Shard 1 also measures the
+  # apps (first frame, memory, CPU at rest, scrolling); every shard takes every third pictures file
+  # (hearth-apps-rust-test.sh, HEARTH_SHARD). An "only" run is one shard.
   run:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 80
     container: registry.fedoraproject.org/fedora:45
-    outputs:
-      shots: ${{ steps.list.outputs.shots }}
-      shots2: ${{ steps.list.outputs.shots2 }}
-      shots3: ${{ steps.list.outputs.shots3 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.only == '' && '[1, 2, 3]' || '[1]') }}
+    env:
+      HEARTH_SHARD: ${{ matrix.shard }}/${{ inputs.only == '' && 3 || 1 }}
     steps:
       - name: A screen in memory (sway), grim, fonts, Python
         run: |
@@ -198,12 +206,46 @@ jobs:
       - name: Resource Monitor at rest, and the Fedora menu's dialogs
         if: always()
         run: |
-          [ -f shots/resmon-results.txt ] || { echo "::warning title=resmon::no measurements (resmon.sh didn't run)"; exit 0; }
+          if [ ! -f shots/resmon-results.txt ]; then
+            # resmon.sh runs in one shard (every Nth file in name order, as hearth-apps-rust-test.sh deals them out)
+            n=${HEARTH_SHARD#*/}; i=$(ls .github/scripts/hearth-apps-rust-shots.d/*.sh | xargs -n1 basename | grep -nx 'resmon.sh' | cut -d: -f1)
+            if [ -n "$i" ] && [ $(( (i - 1) % n + 1 )) != "${HEARTH_SHARD%/*}" ]; then echo "resmon.sh is in shard $(( (i - 1) % n + 1 ))"; exit 0; fi
+            [ -n "$(cat /tmp/shots-only 2>/dev/null)" ] && exit 0
+            echo "::warning title=resmon::no measurements (resmon.sh didn't run)"; exit 0
+          fi
           head -n 8 shots/resmon-results.txt | while read -r l; do echo "::notice title=resmon::$l"; done
           rm -f shots/resmon-results.txt
+      - name: This shard's measurements next to its pictures
+        if: always()
+        run: cp results.txt "shots/results-${{ matrix.shard }}.txt" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hearth-apps-rust-shots-${{ matrix.shard }}
+          path: shots
+          retention-days: 14
+
+  # The shards' pictures as one artifact (what the pictures jobs download), and the lists of them.
+  gather:
+    needs: run
+    if: always() && needs.run.result != 'skipped'
+    runs-on: ubuntu-latest
+    outputs:
+      shots: ${{ steps.list.outputs.shots }}
+      shots2: ${{ steps.list.outputs.shots2 }}
+      shots3: ${{ steps.list.outputs.shots3 }}
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: hearth-apps-rust-shots
+          pattern: hearth-apps-rust-shots-*
+          retention-days: 14
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-apps-rust-shots
+          path: shots
       - name: The pictures taken (each posted by its own job)
         id: list
-        if: always()
         run: |
           # A matrix holds at most 256 jobs, so the pictures go out in three of them (250 each; any beyond 750 are said).
           ls shots/*.png 2>/dev/null | xargs -r -n1 basename | sed 's/\.png$//' > /tmp/shots.txt || true
@@ -214,23 +256,15 @@ jobs:
           echo "shots2=$(python3 -c 'import json,sys; print(json.dumps([l.strip() for l in open(sys.argv[1]) if l.strip()][250:500]))' /tmp/shots.txt)" >> "$GITHUB_OUTPUT"
           echo "shots3=$(python3 -c 'import json,sys; print(json.dumps([l.strip() for l in open(sys.argv[1]) if l.strip()][500:750]))' /tmp/shots.txt)" >> "$GITHUB_OUTPUT"
           n=$(grep -c . /tmp/shots.txt || true); [ "${n:-0}" -le 750 ] || echo "::warning title=pictures::$n pictures taken; only the first 750 are posted"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: hearth-apps-rust-shots
-          path: |
-            shots
-            results.txt
-          retention-days: 14
 
   pictures:
-    needs: run
-    if: always() && needs.run.result != 'skipped' && needs.run.outputs.shots != '[]' && needs.run.outputs.shots != ''
+    needs: gather
+    if: always() && needs.gather.result == 'success' && needs.gather.outputs.shots != '[]' && needs.gather.outputs.shots != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shot: ${{ fromJSON(needs.run.outputs.shots || '[]') }}
+        shot: ${{ fromJSON(needs.gather.outputs.shots || '[]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -239,20 +273,20 @@ jobs:
         continue-on-error: true
         with:
           name: hearth-apps-rust-shots
-          path: .
+          path: shots
       - name: Picture ${{ matrix.shot }}
         run: |
           python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
           python3 .github/scripts/firehold-shot.py ${{ matrix.shot }}
 
   pictures-2:
-    needs: run
-    if: always() && needs.run.result != 'skipped' && needs.run.outputs.shots2 != '[]' && needs.run.outputs.shots2 != ''
+    needs: gather
+    if: always() && needs.gather.result == 'success' && needs.gather.outputs.shots2 != '[]' && needs.gather.outputs.shots2 != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shot: ${{ fromJSON(needs.run.outputs.shots2 || '[]') }}
+        shot: ${{ fromJSON(needs.gather.outputs.shots2 || '[]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -261,20 +295,20 @@ jobs:
         continue-on-error: true
         with:
           name: hearth-apps-rust-shots
-          path: .
+          path: shots
       - name: Picture ${{ matrix.shot }}
         run: |
           python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
           python3 .github/scripts/firehold-shot.py ${{ matrix.shot }}
 
   pictures-3:
-    needs: run
-    if: always() && needs.run.result != 'skipped' && needs.run.outputs.shots3 != '[]' && needs.run.outputs.shots3 != ''
+    needs: gather
+    if: always() && needs.gather.result == 'success' && needs.gather.outputs.shots3 != '[]' && needs.gather.outputs.shots3 != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shot: ${{ fromJSON(needs.run.outputs.shots3 || '[]') }}
+        shot: ${{ fromJSON(needs.gather.outputs.shots3 || '[]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -283,7 +317,7 @@ jobs:
         continue-on-error: true
         with:
           name: hearth-apps-rust-shots
-          path: .
+          path: shots
       - name: Picture ${{ matrix.shot }}
         run: |
           python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null

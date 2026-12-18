@@ -171,7 +171,16 @@ class Copying(unittest.TestCase):
         seen = []
         self.hi.rsync(src, os.path.join(self.root, 'dst'), lambda d, b: seen.append(d))
         self.assertTrue(os.path.exists(os.path.join(self.root, 'dst', 'sub', 'a.txt')))
-        self.assertTrue(seen and seen[-1] >= 300000)
+        self.assertTrue(seen and seen[-1] >= 300000, seen)
+
+    def test_progress_lines(self):
+        # rsync's --info=progress2 lines as they come, the odd ones included (it missed them before: flaky on Dec 16)
+        pl = self.hi.progress_line
+        self.assertEqual(pl('        300,005 100%  286.10MB/s    0:00:00 (xfr#2, to-chk=0/3)'), (300005, 286.10e6))
+        self.assertEqual(pl('300005 100% 1.20TB/s 0:00:00'), (300005, 1.2e12))
+        self.assertEqual(pl('    150000  50%    inf    0:00:00'), (150000, 0.0))
+        self.assertEqual(pl('0   0%    0.00kB/s    0:00:00'), (0, 0.0))
+        self.assertIsNone(pl('sending incremental file list'))
 
     def test_under(self):
         self.assertTrue(self.hi.under('/home/a/Games', '/home/a'))
