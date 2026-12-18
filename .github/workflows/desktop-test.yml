@@ -1693,9 +1693,13 @@ jobs:
           # Expected here and not on a real device: no D-Bus, PipeWire, NetworkManager, controllers or saved files, and no
           # logind session: Quickshell's polkit service still logs "No session for pid" here (quickshell.service.polkit),
           # although PolkitPrompt.qml doesn't register its agent without a session. One filter, that category only.
+          # Qt's own text-input-v3 bookkeeping (qt.qpa.wayland.textinput, new with Fedora's Qt 6.10: "Trying to disable
+          # <surface> but 0x0 is focused", ~1000 a run as focus moves between layers and windows) is Qt's, not Mantel's, and
+          # typing works through it (the typing checks above): that one category only, like polkit's. (Turning it off in
+          # Mantel with a pragma Env didn't take: Quickshell reads its log rules before the pragma's environment.)
           # (each different problem once, with how many times: one repeated warning can't hide the others)
           bad=$(grep -iE "ERROR|WARN|TypeError|ReferenceError|Cannot assign|non-existent|is not a type|Failed to load" "$LOG" 2>/dev/null \
-            | grep -viE "uinput|evdev|DBus|pipewire|locale|Process failed to start|Read of .* failed|from dropped operation|Cannot open: file://|hearth-pad|upower|statusnotifier|sni\\.|bluez|quickshell\\.service\\.polkit" \
+            | grep -viE "uinput|evdev|DBus|pipewire|locale|Process failed to start|Read of .* failed|from dropped operation|Cannot open: file://|hearth-pad|upower|statusnotifier|sni\\.|bluez|quickshell\\.service\\.polkit|qt\\.qpa\\.wayland\\.textinput" \
             | sed 's/\x1b\[[0-9;]*m//g; s/0x[0-9a-f]\{6,\}/0x…/g' | awk '!($0 in n) { o[++k] = $0 } { n[$0]++ } END { for (i = 1; i <= k; i++) print n[o[i]] "x " o[i] }' | head -25 || true)
           if [ -n "$bad" ] || grep -q "not running" shots/quickshell-running.txt; then
             msg=$( { cat shots/quickshell-running.txt; echo "$bad"; tail -15 "$LOG" 2>/dev/null; } | cut -c1-250 | sed -e "s/%/%25/g" | sed -e ":a;N;\$!ba;s/\n/%0A/g")
