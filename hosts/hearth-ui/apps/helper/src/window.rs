@@ -1,10 +1,10 @@
 //! The helper's own window: what you get from Open in the Hearth Store or the app menu (`hearth-helper` with nothing
 //! after it). A first window, ahead of the approved boards' own pages (docs/mockups/hearth-helper; none of their
-//! checklist is ticked by this): may the helper change this PC, is Claude connected, and What the helper changed with
+//! checklist is ticked by this): may the helper change this PC, are Claude, ChatGPT and Grok Build connected, and What the helper changed with
 //! Undo. Everything shown is read from the files now, and again whenever one of them changes (red flag 18); opening it writes
 //! nothing; only what you press is saved.
 
-use hearth_helper::{claude_setup, journal, tools};
+use hearth_helper::{ai_setup, claude_setup, journal, tools};
 use hearth_oss_kit_a::{self as k, Ch, Sz, Tag, E};
 use hearth_ui::app::{self, win};
 use hearth_ui::ui::TitleMsgs;
@@ -21,6 +21,8 @@ pub enum Msg {
     Allow(bool),
     AdminQuiet(bool),
     Claude(bool),
+    /// ChatGPT or Grok Build (ai_setup's id): connect (or put right) or disconnect
+    Ai(&'static str, bool),
     Undo(String),
     Drag,
     Max,
@@ -37,6 +39,19 @@ pub struct ClaudeApp {
     pub state: String,
 }
 
+/// ChatGPT or Grok Build as it stands now, read from its own settings file by what it means (ai_setup).
+pub struct OtherAi {
+    pub id: &'static str,
+    pub app: &'static str,
+    pub installed: bool,
+    pub connected: bool,
+    /// Hearth may write its file (it can be read, and Hearth's entry is where Hearth puts it).
+    pub writable: bool,
+    /// Connected, but something to put right (the wrong AI's name, too short a wait).
+    pub fix: Option<String>,
+    pub words: String,
+}
+
 pub struct App {
     pub describe: hearth_ui::describe::Describe,
     pub p: hearth_ui::Pal,
@@ -44,6 +59,7 @@ pub struct App {
     /// Admin commands with no window on the PC: as the two root files stand now.
     pub admin_quiet: bool,
     pub claude: Vec<ClaudeApp>,
+    pub others: Vec<OtherAi>,
     /// None: the list couldn't be read (said, never shown as empty).
     pub changes: Option<Vec<journal::Change>>,
     pub said: String,
@@ -68,6 +84,21 @@ fn read(a: &mut App) {
             ClaudeApp { name: capital(p.name), installed: p.installed, connected: s == claude_setup::Standing::Connected, state: capital(claude_setup::words(&s)) }
         })
         .collect();
+    a.others = ai_setup::ALL
+        .iter()
+        .map(|ai| {
+            let l = ai_setup::look(ai);
+            OtherAi {
+                id: ai.id,
+                app: ai.app,
+                installed: l.state != "not on this PC",
+                connected: l.connected(),
+                writable: l.state != "unreadable" && !l.by_hand,
+                fix: l.fix.clone(),
+                words: ai_setup::words(ai, &l),
+            }
+        })
+        .collect();
     a.changes = match journal::list(&journal::file()) {
         journal::Listed::Changes(v) => Some(v),
         journal::Listed::Unreadable => None,
@@ -76,7 +107,7 @@ fn read(a: &mut App) {
 
 impl App {
     fn new() -> (App, Task<Msg>) {
-        let mut a = App { describe: hearth_ui::describe::Describe::new(APP, "Hearth Helper"), p: hearth_ui::theme::load(), allowed: false, admin_quiet: false, claude: Vec::new(), changes: Some(Vec::new()), said: String::new() };
+        let mut a = App { describe: hearth_ui::describe::Describe::new(APP, "Hearth Helper"), p: hearth_ui::theme::load(), allowed: false, admin_quiet: false, claude: Vec::new(), others: Vec::new(), changes: Some(Vec::new()), said: String::new() };
         read(&mut a);
         (a, Task::none())
     }
@@ -106,6 +137,13 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Claude(on) => {
             let r = claude_setup::set(on);
             a.said = r["next"].as_str().unwrap_or("").to_string();
+            read(a);
+        }
+        Msg::Ai(id, on) => {
+            if let Some(ai) = ai_setup::ALL.iter().find(|x| x.id == id) {
+                let r = ai_setup::set(ai, on);
+                a.said = r["next"].as_str().unwrap_or("").to_string();
+            }
             read(a);
         }
         Msg::Undo(id) => {
@@ -174,6 +212,51 @@ fn claude_card(a: &App) -> E<'_, Msg> {
     };
     buttons = buttons.push(k::mu(&p, why, 11.0));
     c = c.push(buttons);
+    k::card_fit(&p, c)
+}
+
+/// ChatGPT (the ChatGPT app and Codex) and Grok Build: the same tools, the same asking first, the same list of changes
+/// as Claude (the owner, Dec 18, 2026: "ANYthing that you can do with the helper GPT can do it as well").
+fn others_card(a: &App) -> E<'_, Msg> {
+    let p = a.p;
+    let mut c: Column<'_, Msg> = Column::new().spacing(8.0);
+    c = c.push(k::h2(&p, "ChatGPT and Grok Build"));
+    c = c.push(k::mu(&p, "Through the ChatGPT app or Codex, or Grok Build, on this PC, with the plan you already have. They get every tool Claude gets, ask you the same way, and what they change is written down below with their own name.", 12.0));
+    for x in &a.others {
+        let tag: E<'_, Msg> = if x.connected && x.fix.is_some() {
+            k::tag(&p, "Connected, needs a fix", Tag::Warn)
+        } else if x.connected {
+            k::tag(&p, "Connected", Tag::Ok)
+        } else if x.installed {
+            k::tag(&p, "Not connected", Tag::Warn)
+        } else {
+            k::tag(&p, "Not on this PC", Tag::Dk)
+        };
+        let line: Row<'_, Msg> = row![k::tx(&p, x.app, 13.0), tag, k::fill()].spacing(8.0).align_y(iced::Center);
+        c = c.push(line);
+        let can = x.installed && x.writable;
+        let (label, go, accent) = if x.connected && x.fix.is_some() {
+            ("Put it right", Msg::Ai(x.id, true), true)
+        } else if x.connected {
+            ("Connected", Msg::Ai(x.id, true), false)
+        } else {
+            ("Connect", Msg::Ai(x.id, true), true)
+        };
+        let first = if x.connected && x.fix.is_none() { None } else { can.then_some(go) };
+        let label = if label == "Connect" { format!("Connect {}", x.app) } else { label.to_string() };
+        let mut buttons: Row<'_, Msg> = Row::new().spacing(8.0).align_y(iced::Center);
+        buttons = buttons.push(k::chip(&p, label, if accent && first.is_some() { Ch::Acc } else { Ch::Plain }, Sz::Md, first));
+        buttons = buttons.push(k::chip(&p, "Disconnect", Ch::Plain, Sz::Md, (x.connected && x.writable).then_some(Msg::Ai(x.id, false))));
+        let why = if !x.installed {
+            format!("Install {} and open it once, then come back.", x.app)
+        } else if x.connected && x.fix.is_none() {
+            format!("Connected. If {} was open, close and reopen it so it sees Hearth's tools.", x.app)
+        } else {
+            x.words.clone()
+        };
+        buttons = buttons.push(k::mu(&p, why, 11.0));
+        c = c.push(buttons);
+    }
     k::card_fit(&p, c)
 }
 
@@ -247,6 +330,7 @@ fn view(a: &App) -> Element<'_, Msg> {
     c = c.push(k::mu(&p, "Ask an AI why something isn't working, and let it fix it. Everything it changes is written down here, and most of it can be undone.", 12.0));
     c = c.push(allow_card(a));
     c = c.push(claude_card(a));
+    c = c.push(others_card(a));
     c = c.push(changes_card(a));
     c = c.push(never_card(a));
     let mut body: Column<'_, Msg> = Column::new();
@@ -280,6 +364,7 @@ fn subscription(_a: &App) -> Subscription<Msg> {
 fn stamp() -> Vec<Option<(std::time::SystemTime, u64)>> {
     let mut files = vec![journal::file(), tools::gate::file()];
     files.extend(claude_setup::places().into_iter().map(|p| p.file));
+    files.extend(ai_setup::ALL.iter().map(|ai| ai_setup::file(ai)));
     files.iter().map(|f| std::fs::metadata(f).ok().and_then(|m| Some((m.modified().ok()?, m.len())))).collect()
 }
 

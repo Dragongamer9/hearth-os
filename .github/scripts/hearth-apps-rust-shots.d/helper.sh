@@ -12,6 +12,51 @@ printf '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"S
 printf '"AppState"\n{\n\t"appid"\t\t"1245620"\n\t"name"\t\t"ELDEN RING"\n}\n' > "$HH/.local/share/Steam/steamapps/appmanifest_1245620.acf"
 hsay() { echo "::notice title=helper::$1"; }
 hbad() { echo "::error title=helper::$1"; }
+# ChatGPT and Grok Build (ai_setup.rs; the owner, Dec 18, 2026: "ANYthing that you can do with the helper GPT can do it
+# as well"). ChatGPT's file as the ChatGPT app rewrote it on the owner's PC that day: it works, but says Claude. The
+# helper must call it connected, say what to put right, and Connect must fix only Hearth's lines.
+mkdir -p "$HH/.codex" "$HH/.grok" "$HH/.local/bin"
+ln -sf "$HB" "$HH/.local/bin/hearth-helper"
+cat > "$HH/.codex/config.toml" <<'TOML'
+model = "gpt-5.2-codex"
+
+[mcp_servers.hearth-helper]
+command = "/bin/sh"
+args = [
+    "-c",
+    'exec "$(/usr/libexec/hearth/hearth-part path hearth-helper /usr/libexec/hearth/apps/hearth-helper)" connector',
+]
+
+[mcp_servers.hearth-helper.env]
+HEARTH_HELPER_AI = "Claude"
+
+[projects."/home/chris/hearth-os"]
+trust_level = "trusted"
+TOML
+st=$(env $HENV "$HB" setup-chatgpt status 2>&1)
+echo "$st" | python3 -c 'import json,sys; a=json.load(sys.stdin)["apps"][0]; sys.exit(0 if a["connected"] and a["named"] == "Claude" and "Claude" in (a["fix"] or "") else 1)' \
+  && hsay "ChatGPT's reformatted file reads as connected, naming Claude, with a fix offered: $(echo "$st" | tr '\n' ' ' | cut -c1-500)" \
+  || hbad "ChatGPT's reformatted file: $(echo "$st" | tr '\n' ' ' | cut -c1-700)"
+run helper-5-chatgpt-needs-fix hearth-helper 0 env $HENV "$HB"
+run helper-6-settings-chatgpt-needs-fix hearth-settings 0 env $HENV "$BIN/hearth-settings-app" --page hearth-helper
+env $HENV "$HB" setup-chatgpt >/tmp/helper-gpt.json 2>&1
+env $HENV "$HB" setup-grok >/tmp/helper-grok.json 2>&1
+head -1 "$HH/.codex/config.toml" | grep -qx 'model = "gpt-5.2-codex"' && grep -q 'trust_level = "trusted"' "$HH/.codex/config.toml" && grep -q 'HEARTH_HELPER_AI = "ChatGPT"' "$HH/.codex/config.toml" && ! grep -q '"Claude"' "$HH/.codex/config.toml" && [ -f "$HH/.codex/config.toml.bak" ] \
+  && hsay "Connect put ChatGPT's entry right and kept the rest (and a .bak): $(cat /tmp/helper-gpt.json | tr '\n' ' ' | cut -c1-300)" \
+  || hbad "setup-chatgpt: $(cat /tmp/helper-gpt.json | tr '\n' ' ' | cut -c1-400) file: $(tr '\n' '|' < "$HH/.codex/config.toml" | cut -c1-600)"
+grep -q 'HEARTH_HELPER_AI = "Grok"' "$HH/.grok/config.toml" && hsay "Grok Build connected" || hbad "setup-grok: $(cat /tmp/helper-grok.json | tr '\n' ' ' | cut -c1-400)"
+# the connector itself, as ChatGPT's app starts it: tools/list and a call, with ChatGPT's own name for itself
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"codex-mcp-client","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"pc_facts","arguments":{}}}' \
+  | env $HENV HEARTH_HELPER_AI=ChatGPT timeout 20 "$HB" connector > /tmp/helper-mcp.txt 2>/tmp/helper-mcp.err
+python3 - /tmp/helper-mcp.txt <<'PY' && hsay "ChatGPT's connector: $(cat /tmp/helper-mcp.sum)" || hbad "ChatGPT's connector: $(head -c 600 /tmp/helper-mcp.txt) $(head -c 300 /tmp/helper-mcp.err)"
+import json, sys
+lines = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+assert len(lines) == 3, lines
+tools = lines[1]["result"]["tools"]
+assert len(tools) > 20 and all(t["inputSchema"]["type"] == "object" for t in tools)
+assert lines[2]["result"]["isError"] is False
+open("/tmp/helper-mcp.sum", "w").write("%d tools listed, pc_facts answered" % len(tools))
+PY
 # its own commands, on the made-up home
 env $HENV "$HB" allow on >/tmp/helper-allow.json 2>&1 || hbad "allow on failed: $(cat /tmp/helper-allow.json | tr '\n' ' ')"
 env $HENV "$HB" setup-claude >/tmp/helper-claude.json 2>&1 || hbad "setup-claude failed"
@@ -41,3 +86,10 @@ printf '%s' '{"what": "This changes how the PC starts.", "detail": "grub-install
 run helper-4-ask hearth-helper 0 env $HENV "$HB" ask /tmp/helper-ask.json
 # what has its own tool says which, and runs nothing
 env $HENV "$HB" run run_command '{"command": "systemctl reboot", "why": "x"}' >/tmp/helper-pw.json 2>&1 && hbad "run_command ran a restart" || hsay "run_command pointed a restart at the power tool: $(cat /tmp/helper-pw.json | tr '\n' ' ' | cut -c1-160)"
+# Settings › Hearth › Hearth Helper with all three AIs connected, and both at 150 % (red flag 16)
+run helper-7-settings hearth-settings 0 env $HENV "$BIN/hearth-settings-app" --page hearth-helper
+was=$(swaymsg -t get_outputs | python3 -c 'import json,sys; o=json.load(sys.stdin)[0]; m=o.get("current_mode") or {}; print("%sx%s %s" % (m.get("width", 1280), m.get("height", 800), o.get("scale", 1)))')
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 0.6
+run helper-8-window-150 hearth-helper 0 env $HENV "$HB"
+run helper-9-settings-150 hearth-settings 0 env $HENV "$BIN/hearth-settings-app" --page hearth-helper
+set -- $was; swaymsg output HEADLESS-1 resolution "$1" scale "$2" >/dev/null 2>&1; sleep 0.5
