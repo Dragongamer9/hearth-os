@@ -50,6 +50,6 @@ install -m644 LICENSE "$out/LICENSE" 2>/dev/null || install -m644 debian/copyrig
 printf "Hearth's gamescope: Debian's gamescope %s (BSD-2-Clause; Valve and the gamescope authors) with Hearth's lease\npatch, and hearth-cooler-kms. Source and patch:\nhttps://github.com/%s/tree/%s/hosts/gamescope-hearth\n" \
   "$ver" "${GITHUB_REPOSITORY:-Dragongamer9/hearth-os}" "${GITHUB_SHA:-bughunt}" > "$out/SOURCE.txt"
 echo "$ver" > "$out/VERSION"
-strings "$out/gamescope" | grep -q 'hearth: the cooler' || { echo "::error title=Hearth gamescope::the patch isn't in the program"; exit 1; }
+grep -qa 'hearth: the cooler' "$out/gamescope" || { echo "::error title=Hearth gamescope::the patch isn't in the program"; exit 1; }
 "$out/gamescope" --version 2>&1 | head -2 || { echo "::error title=Hearth gamescope::it doesn't run"; exit 1; }
 echo "::notice title=Hearth gamescope::built from Debian's gamescope $ver with the lease patch; $(du -sh "$out" | cut -f1)"

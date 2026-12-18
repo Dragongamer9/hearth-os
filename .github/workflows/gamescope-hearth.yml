@@ -44,13 +44,16 @@ jobs:
       - name: A virtual graphics card (vkms)
         id: vkms
         run: |
-          sudo modprobe vkms 2>/dev/null || { sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 && sudo modprobe vkms; } || true
+          why=$(sudo modprobe vkms 2>&1) || { sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1; why=$(sudo modprobe vkms 2>&1); } || true
+          sleep 1
           card=""
+          # vkms is a platform device on older kernels and a "faux" device (no driver link) on newer ones: by its path
           for c in /sys/class/drm/card[0-9]*; do
-            [ -e "$c/device/driver" ] || continue
-            case "$(basename "$(readlink -f "$c/device/driver")")" in vkms) card="/dev/dri/$(basename "$c")" ;; esac
+            case "$(readlink -f "$c/device" 2>/dev/null) $(readlink -f "$c/device/driver" 2>/dev/null) $(cat "$c/device/uevent" 2>/dev/null)" in
+              *vkms*) card="/dev/dri/$(basename "$c")" ;;
+            esac
           done
-          if [ -z "$card" ]; then echo "::warning title=vkms::no virtual graphics card on this runner ($(uname -r)); the screen tests are skipped"; exit 0; fi
+          if [ -z "$card" ]; then echo "::warning title=vkms::no virtual graphics card on this runner ($(uname -r)): ${why:-loaded} | $(lsmod | grep -c vkms) | $(ls /sys/class/drm | tr '\n' ' ') | $(for c in /sys/class/drm/card[0-9]*; do readlink -f "$c/device"; done | tr '\n' ' '); the screen tests are skipped"; exit 0; fi
           echo "card=$card" >> "$GITHUB_OUTPUT"
           echo "::notice title=vkms::$card on $(uname -r)"
       - name: The board's game face as the app writes it (640 x 480, B G R X)
