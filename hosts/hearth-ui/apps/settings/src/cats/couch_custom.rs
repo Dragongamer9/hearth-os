@@ -647,6 +647,8 @@ pub enum Msg {
     Send(String),
     Importing,
     ImportFile,
+    /// Your own picture…: the file chooser, then the room's "pic"
+    Pic,
     Code(String),
     CodeDone,
     From(&'static str),
@@ -881,6 +883,10 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<CM> {
             return Task::perform(run::spawn(vec!["sh".into(), "-c".into(), cmd, "sh".into(), id, ticks, peer]), |o| cm(Msg::Said("send", o)));
         }
         Msg::Importing => st.cu.importing = !st.cu.importing,
+        Msg::Pic => {
+            let cmd = "if command -v kdialog >/dev/null; then kdialog --title 'A picture for the room' --getopenfilename \"$HOME/Pictures\" 'image/jpeg image/png image/webp'; elif command -v zenity >/dev/null; then zenity --file-selection --title='A picture for the room' --filename=\"$HOME/Pictures/\"; else exit 3; fi".to_string();
+            return Task::perform(run::spawn(vec!["sh".into(), "-c".into(), cmd]), |o| cm(Msg::Said("pic", o)));
+        }
         Msg::ImportFile => {
             let cmd = "if command -v kdialog >/dev/null; then f=$(kdialog --title 'Import a room' --getopenfilename \"$HOME/Documents\" '*.hearthroom'); elif command -v zenity >/dev/null; then f=$(zenity --file-selection --title='Import a room' --filename=\"$HOME/Documents/\"); else exit 3; fi; [ -n \"$f\" ] || exit 4; hearth-mantel-ipc call activities importRoom \"$(cat \"$f\")\"".to_string();
             return Task::perform(run::spawn(vec!["sh".into(), "-c".into(), cmd]), |o| cm(Msg::Said("import", o)));
@@ -1061,6 +1067,19 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<CM> {
                 "import" => match serde_json::from_str::<Value>(&out) { Ok(v) if v.get("error").is_none() && o.ok => { st.cu.importing = false; format!("{} came in · its rules are off until you turn them on", v.get("name").and_then(Value::as_str).unwrap_or("The room")) } Ok(v) => v.get("error").and_then(Value::as_str).unwrap_or("That isn't a Hearth room").to_string(), Err(_) => if o.code == 3 { "There's no file chooser on this PC: paste a share code instead".into() } else if o.code == 4 { String::new() } else { format!("Couldn't bring the room in: {off}") } },
                 "try" => if o.ok { out.trim_matches('"').to_string() } else { format!("Couldn't try it now: {off}") },
                 "remove" => if o.ok { "Removed".into() } else { "Couldn't remove it: try again".into() },
+                "pic" => {
+                    if o.code == 3 { "There's no file chooser on this PC to pick a picture with".into() }
+                    else if o.ok && !out.is_empty() {
+                        let id = picked_id(st);
+                        let mut e = raw_of(st, &id);
+                        e.insert("pic".into(), json!(out));
+                        e.remove("letters");
+                        st.file.get_or_insert_with(Map::new).insert(format!("act:{id}"), Value::Object(e.clone()));
+                        let mut ch = Map::new();
+                        ch.insert(format!("act:{id}"), Value::Object(e));
+                        return Task::perform(run::spawn(sh.json_cmd(&path(), Value::Object(ch))), |o| cm(Msg::Done(o)));
+                    } else { String::new() }
+                }
                 _ => String::new(),
             };
             if what == "try" { st.cu.tried = st.cu.note.clone(); }
@@ -1104,7 +1123,10 @@ fn tint(p: &Pal, r: &Room) -> Color {
 fn mark<'a>(p: &Pal, r: &Room, size: f32) -> E<'a, CM> {
     let c = tint(p, r);
     let letters = r.raw.get("letters").and_then(Value::as_str).unwrap_or("").to_string();
-    let inner: E<'a, CM> = if !letters.is_empty() { tb(letters, sz(size * 0.4), p.text).into() } else { ui::glyph(glyph_of(&r.icon), p.text, size * 0.6, 1.8) };
+    let pic = r.raw.get("pic").and_then(Value::as_str).unwrap_or("").to_string();
+    let inner: E<'a, CM> = if !pic.is_empty() && std::path::Path::new(&pic).is_file() {
+        iced::widget::image(iced::widget::image::Handle::from_path(pic)).width(Length::Fixed(sz(size - 4.0))).height(Length::Fixed(sz(size - 4.0))).into()
+    } else if !letters.is_empty() { tb(letters, sz(size * 0.4), p.text).into() } else { ui::glyph(glyph_of(&r.icon), p.text, size * 0.6, 1.8) };
     container(inner).center_x(Length::Fixed(sz(size))).center_y(Length::Fixed(sz(size))).style(ui::boxed(Pal::mix(p.panel, c, 0.3), sz(size * 0.28), None)).into()
 }
 fn caption<'a>(p: &Pal, s: &str) -> E<'a, CM> {
@@ -1501,7 +1523,7 @@ fn editor<'a>(a: &'a App) -> Element<'a, CM> {
     let right = column![
         row![column![caption(&p, "Name"), name_el].spacing(4.0).width(Length::Fill), column![caption(&p, "Its line"), line_el].spacing(4.0).width(Length::Fill)].spacing(14.0),
         caption(&p, "Icon"), icons.wrap(),
-        row![pill(&p, "Your own picture…", false, Some(cm(Msg::Set("pic", Value::Null)))), chip_on(&p, format!("Letters: {}", if letters.is_empty() { letters_for(&rn) } else { letters.clone() }), !letters.is_empty(), Some(cm(Msg::Set("letters", if letters.is_empty() { json!(letters_for(&rn)) } else { Value::Null }))))].spacing(8.0),
+        row![pill(&p, if r.raw.get("pic").and_then(Value::as_str).map(|x| !x.is_empty()).unwrap_or(false) { "Your own picture ✓" } else { "Your own picture…" }, false, Some(cm(Msg::Pic))), chip_on(&p, format!("Letters: {}", if letters.is_empty() { letters_for(&rn) } else { letters.clone() }), !letters.is_empty(), Some(cm(Msg::Set("letters", if letters.is_empty() { json!(letters_for(&rn)) } else { Value::Null }))))].spacing(8.0),
         caption(&p, "Colour"), swatches.wrap(),
         row![t(format!("{rn}'s colour shows on:"), sz(13.0), p.text),
              chip_on(&p, format!("{} the accent while you're in it", if on_k("accent") { "☑" } else { "☐" }), on_k("accent"), Some(cm(Msg::ColorOn("accent")))),
