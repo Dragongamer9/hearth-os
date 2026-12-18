@@ -47,6 +47,16 @@ val QUICK_CHOICES = listOf(
     QuickChoice("C", "One Swap key", "Tap Swap to flip back to the last one (like a channel flip); hold it for three big wedges, slide onto one and let go."),
 )
 
+/** Whether A, B or C is on, and the one change that flips it: the one place that writes them (Look and Other apps and our bar both use it). */
+fun quickOn(s: TruckSettings, letter: String): Boolean = when (letter) { "A" -> s.quickBar; "B" -> s.quickPages; else -> s.quickSwap }
+fun quickChange(letter: String, v: Boolean): TruckSettings.() -> TruckSettings = {
+    when (letter) {
+        "A" -> copy(quickBar = v)
+        "B" -> copy(quickPages = v)
+        else -> copy(quickSwap = v)
+    }
+}
+
 /** What Settings says about them in one line ("A on · B off · C off"). */
 fun quickWords(s: TruckSettings): String = "A " + (if (s.quickBar) "on" else "off") + " · B " + (if (s.quickPages) "on" else "off") + " · C " + (if (s.quickSwap) "on" else "off")
 

@@ -11,7 +11,7 @@ next and last one peek in at the card's edges, the dots become three named tabs,
 middle still pans), Expand makes full pages with a slim gauge strip, and over a full-screen app pull tabs on the edges
 lead to the others. C: one Swap key; a tap flips back to the last one (remembered after a restart), holding it brings
 up three big wedges to slide onto. Without Shizuku, Stereo and Maps say "opens full screen" and open that way with our
-bar on top, Music still plays in the card, and Settings › Look has the Start Shizuku button. The steering wheel's star
+bar on top, Music still plays in the card, and Settings › Look has the Start Shizuku button. Settings › Other apps and our bar has its own switch for each of A, B and C too (the same setting as Look's). The steering wheel's star
 or Source key doing what Swap does is only an idea for now (nothing on the stereo is changed).
 
 The stereo's own two bottom bars stay off (the owner, Dec 15: "the factory 2 bottom bars reappeared"). With "Turn off

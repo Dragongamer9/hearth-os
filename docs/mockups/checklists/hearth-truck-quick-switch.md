@@ -18,6 +18,7 @@ on the branch ci/truck-shots-<branch>.
 - [x] Each switch with its own small picture — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickSwitchSettings.kt: "QuickPreview(c.letter, l)"
 - [x] Each remembered (saved the safe way) and never changed by itself; A on, B and C off when it comes — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Settings.kt: "val quickBar: Boolean = true,"
 - [x] Settings › Other apps and our bar names them and opens Look at the section — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Settings.kt: "Row2(\"Switch between Stereo, Maps and Music\", spot = \"quick-switch\""
+- [x] Settings › Other apps and our bar: its own on/off switch for each of A, B and C (the same saved setting as Look's) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Settings.kt: "Toggle(quickOn(s, c.letter)) { v -> set(quickChange(c.letter, v)) }"
 - [x] Without Shizuku: plain words and a Start Shizuku button — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickSwitchSettings.kt: "else -> ChipButton(\"Start Shizuku\", prime = true)"
 
 ## Board A · a three-way switch on our bar

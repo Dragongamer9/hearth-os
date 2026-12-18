@@ -54,7 +54,7 @@ Everything here still needs testing on the stereo.
 - [x] Pause sound and Back to Theater — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/theater/TheaterViewer.kt: "ActButton(\"Back to Theater\", Modifier.weight(1f), icon = \"chl\", onClick = back)"
 - [x] Settings › Theater › Pause video while driving: On — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/theater/TheaterViewer.kt: "\"Settings › Theater › Pause video while driving: On\""
 - [x] When the speed can't be read: hidden until the truck says it's parked — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/theater/TheaterViewer.kt: "so the picture stays hidden until it says you're parked."
-- [x] Parked rules: fresh speed, P, or 3 s still with no gear; unknown counts as moving — hosts/android/truck/src/main/java/dev/hearthos/truck/data/DriveGate.kt: "if (sp == null) return State(false, Why.NoSpeed, null, gear, null) to null"
+- [x] Parked rules: fresh speed, P, or 3 s still with no gear; unknown counts as moving — hosts/android/truck/src/main/java/dev/hearthos/truck/data/DriveGate.kt: "if (sp == null) return State(false, if (openedAt != null && now - openedAt < CHECK_MS) Why.Checking else Why.NoSpeed, null, gear, null) to null"
 
 ## Board 3b · Settings › Theater and the note
 - [x] Settings › Theater, its own section (Settings row and page) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Settings.kt: "Pill(\"Open\", ember = true) { go(Page.TheaterSettings) }"

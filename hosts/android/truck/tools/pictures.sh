@@ -119,6 +119,7 @@ WAIT=8 nl quick-c-no-shizuku Main --ez demo true --es layout drive --es quick c 
 for bar in one curved side knobs pill slim keys tabs corners dock glass hvac; do WAIT=7 nl quick-c-bar-$bar Main --ez demo true --es layout drive --es bar $bar --es quick c --ez quickshizuku true; done
 WAIT=8 nl quick-abc Main --ez demo true --es layout drive --es quick a,b,c --ez quickshizuku true
 WAIT=8 nl quick-settings-look Style --ez demo true --ez quicklook true
+WAIT=8 nl quick-settings-bar Settings --ez demo true --es settings quick-switch
 # a real hold on Swap (the One bar's key after Home): the wedges come up under the finger
 adb shell am force-stop $pkg
 adb shell am start -W -n $pkg/dev.hearthos.truck.MainActivity --es screen Main --ez nodim true --ez demo true --es layout drive --es quick c >/dev/null

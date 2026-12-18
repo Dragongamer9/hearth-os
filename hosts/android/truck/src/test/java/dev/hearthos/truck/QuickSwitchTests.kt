@@ -16,6 +16,8 @@ import dev.hearthos.truck.data.frontOf
 import dev.hearthos.truck.ui.boards.TOP_CARDS
 import dev.hearthos.truck.ui.boards.cardStart
 import dev.hearthos.truck.ui.pages.QUICK_CHOICES
+import dev.hearthos.truck.ui.pages.quickChange
+import dev.hearthos.truck.ui.pages.quickOn
 import dev.hearthos.truck.ui.pages.quickWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,6 +85,25 @@ class QuickSwitchTests {
         // CI's pictures can show them without saving anything
         assertEquals(QuickOpts(true, false, true), QuickOpts.parse("a,c"))
         assertEquals(QuickOpts(true, true, true), QuickOpts.parse("a,b,c"))
+    }
+
+    @Test fun otherAppsAndOurBarHasItsOwnSwitchForEach() {
+        // the owner: a switch for each in Settings › Look and in Other apps and our bar; both write the same saved setting
+        val set = src("ui/pages/Settings.kt")
+        assertTrue(set.contains("QUICK_CHOICES.forEach { c ->") && set.contains("Toggle(quickOn(s, c.letter)) { v -> set(quickChange(c.letter, v)) }"))
+        assertTrue("each row can be found and linked to", set.contains("spot = \"quick-switch-${'$'}{c.letter.lowercase()}\""))
+        val base = TruckSettings()
+        for (l in listOf("A", "B", "C")) {
+            val on = quickChange(l, true)(base); val off = quickChange(l, false)(on)
+            assertTrue(l, quickOn(on, l)); assertFalse(l, quickOn(off, l))
+            // flipping one never touches the others
+            for (o in listOf("A", "B", "C").filter { it != l }) assertEquals("$l moved $o", quickOn(base, o), quickOn(on, o))
+        }
+        // saved the safe way and read back after a restart
+        val dir = Files.createTempDirectory("quickrow").toFile()
+        assertTrue(SettingsStore(dir).change(quickChange("B", true)))
+        val back = SettingsStore(dir).value.value
+        assertTrue(back.quickPages); assertTrue(back.quickBar); assertFalse(back.quickSwap)
     }
 
     // ---- where a pick goes
