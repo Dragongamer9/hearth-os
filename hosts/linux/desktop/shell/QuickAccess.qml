@@ -420,7 +420,7 @@ PanelWindow {
                 required property var modelData
                 width: notes.width
                 height: cardRow.implicitHeight + 32
-                Frame { anchors.fill: parent; rad: 28; solid: true; firebox: DeskState.firebox }
+                Loader { anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = 28; } }   // by file name: a broken Frame can't stop quick settings
                 RowLayout {
                     id: cardRow
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 20; rightMargin: 20 }
@@ -457,7 +457,7 @@ PanelWindow {
         y: root.compact ? panel.y + panel.height - height : panel.y
         z: 2
         MouseArea { anchors.fill: parent }
-        Frame { anchors.fill: parent; rad: 32; solid: true; firebox: DeskState.firebox }   // Glass when Glass is on, the look's panel otherwise
+        Loader { anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = 32; } }   // Glass when Glass is on, the look's panel otherwise
         Flickable {
             anchors { fill: parent; margins: 22 }
             contentHeight: gcol.implicitHeight

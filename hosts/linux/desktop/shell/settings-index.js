@@ -4934,6 +4934,11 @@ var ENTRIES = [
 "i": "file"
 },
 {
+"t": "Text size",
+"p": "rooms",
+"i": "file"
+},
+{
 "t": "Sounds",
 "p": "rooms",
 "i": "vol"

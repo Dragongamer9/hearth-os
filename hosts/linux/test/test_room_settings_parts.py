@@ -70,7 +70,9 @@ class ThePage(unittest.TestCase):
 
     def test_font_and_sounds_per_room(self):
         o = node('out.g = A.LOOK_GROUPS.filter(g => g.id === "text" || g.id === "sounds").map(g => g.keys);')
-        self.assertEqual(o['g'], [['fontFamily'], ['soundSet']])
+        # (the room's own text size, textScale, is kept in the room only: Settings.qml has no such key, apps read it)
+        self.assertEqual(o['g'], [['fontFamily', 'textScale'], ['soundSet']])
+        self.assertNotIn('property real textScale', read('Settings.qml'))
         s = read('Settings.qml')
         self.assertIn('.concat(["fontFamily", "soundSet"])', s)
         self.assertIn('readonly property string font: Settings.fontFamily || lookDef.font || "sans-serif"', read('Theme.qml'))

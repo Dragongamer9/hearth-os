@@ -847,7 +847,9 @@ class LiquidGlassMotion(unittest.TestCase):
 
     def test_morph_press_merge_and_light_live_in_the_shared_material(self):
         gm = read('GlassMorph.qml')
-        self.assertIn('GlassPane {', gm)
+        # (after the glass/layout split the morph's glass is Frame, whose frost is GlassPane when Glass is on)
+        self.assertIn('Frame {', gm)
+        self.assertIn('source: "GlassPane.qml"', read('Frame.qml'))
         self.assertIn('Theme.springAt(lin)', gm)
         self.assertIn('if (Theme.still) { progress = 1; fadeIn = 0; fade.restart(); return; }', gm)   # Reduce motion: fade only
         gel = read('GelPress.qml')
