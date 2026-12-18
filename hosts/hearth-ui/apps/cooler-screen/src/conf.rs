@@ -10,7 +10,7 @@ pub const FACES: &[(&str, &str, &str)] = &[
     ("clock", "Clock", "The time, the date, the weather outside"),
     ("picture", "Your picture or GIF", "Pick a picture"),
     ("music", "Now playing", "Only while music plays"),
-    ("ithil", "Ithil", "When she has something to say"),
+    ("ithil", "Ithil", "Her room, and what she says"),
     ("game", "While you play", "Takes over while a game runs"),
 ];
 
@@ -28,6 +28,10 @@ pub const BOTTOM: &[(&str, &str, &str)] = &[
 pub const GAME: &[(&str, &str)] = &[("fps", "Frames a second"), ("gpu.temp", "GPU temperature"), ("gpu.use", "GPU load"), ("cpu.use", "CPU load"), ("vram", "Graphics memory"), ("played", "How long you've played")];
 /// How long each face stays (board 2).
 pub const STAYS: &[u64] = &[5, 10, 15, 30, 60];
+/// What Ithil does in her room (the Ithil room boards, docs/mockups/cooler-screen-ithil): "auto" goes by her day.
+pub const DOINGS: &[(&str, &str)] = &[("auto", "Her day (what Hearth AI says, else the time of day)"), ("tea", "Tea by the window"), ("desk", "At her desk"), ("paint", "At the easel"), ("read", "Reading by the fire"), ("sleep", "Asleep in her chair")];
+/// How long her words stay in the bubble over her room (0: never).
+pub const BUBBLES: &[u64] = &[10, 15, 30, 60, 0];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Conf {
@@ -64,6 +68,13 @@ pub struct Conf {
     pub picture: String,
     /// On: the service is made and runs (the app's first switch).
     pub on: bool,
+    /// Ithil: her look (orange | black), the style (real | anime), her room shown always, what she does there
+    /// (auto or one of DOINGS), and how long her words stay in the bubble (seconds, 0: never).
+    pub ithil_look: String,
+    pub ithil_style: String,
+    pub ithil_room: bool,
+    pub ithil_doing: String,
+    pub ithil_bubble: u64,
 }
 
 impl Default for Conf {
@@ -86,6 +97,16 @@ fn yes(v: &Value, k: &str, d: bool) -> bool {
 }
 fn word(v: &Value, k: &str, d: &str) -> String {
     v.get(k).and_then(|x| x.as_str()).unwrap_or(d).to_string()
+}
+
+/// One of `opts` (the first when the file says something else).
+fn pick_word(v: &Value, k: &str, opts: &[&str]) -> String {
+    let w = word(v, k, opts[0]);
+    if opts.contains(&w.as_str()) {
+        w
+    } else {
+        opts[0].to_string()
+    }
 }
 
 impl Conf {
@@ -123,6 +144,11 @@ impl Conf {
             off_idle: yes(v, "offIdle", false),
             picture: word(v, "picture", ""),
             on: yes(v, "on", false),
+            ithil_look: pick_word(v, "ithilLook", &["orange", "black"]),
+            ithil_style: pick_word(v, "ithilStyle", &["real", "anime"]),
+            ithil_room: yes(v, "ithilRoom", true),
+            ithil_doing: pick_word(v, "ithilDoing", &DOINGS.iter().map(|d| d.0).collect::<Vec<_>>()),
+            ithil_bubble: num(v, "ithilBubble", 15.0).clamp(0.0, 600.0) as u64,
         }
     }
 
@@ -201,6 +227,16 @@ mod tests {
         assert!(!c.on, "off until you turn it on");
         assert!(!c.off_idle, "stays on while the other screens sleep, unless you choose");
         assert!(Conf::from(&json!({"offIdle": true})).off_idle);
+        // the Ithil room boards: orange, realistic, her room on, her day, words for 15 seconds
+        assert_eq!((c.ithil_look.as_str(), c.ithil_style.as_str(), c.ithil_room, c.ithil_doing.as_str(), c.ithil_bubble), ("orange", "real", true, "auto", 15));
+    }
+
+    #[test]
+    fn ithil_choices_read_back_and_unknown_words_fall_back() {
+        let c = Conf::from(&json!({"ithilLook": "black", "ithilStyle": "anime", "ithilRoom": false, "ithilDoing": "read", "ithilBubble": 0}));
+        assert_eq!((c.ithil_look.as_str(), c.ithil_style.as_str(), c.ithil_room, c.ithil_doing.as_str(), c.ithil_bubble), ("black", "anime", false, "read", 0));
+        let c = Conf::from(&json!({"ithilLook": "green", "ithilStyle": 3, "ithilDoing": "dance"}));
+        assert_eq!((c.ithil_look.as_str(), c.ithil_style.as_str(), c.ithil_doing.as_str()), ("orange", "real", "auto"));
     }
 
     #[test]

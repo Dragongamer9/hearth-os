@@ -633,6 +633,17 @@ pub enum G {
     Help,
     // hearth-ideas-app (apps/ideas): its mark.
     Bell,
+    // hearth-cooler-screen-app (apps/cooler-screen): its mark (❄) and its boards' icons (⚠ ☀ 🔥 💧 🌡 💤 ◔ ◕ 🖼).
+    Snow,
+    Warn,
+    Sun,
+    Flame,
+    Drop,
+    Thermo,
+    Sleep,
+    RingLeft,
+    RingRight,
+    Picture,
 }
 
 struct Glyph {
@@ -740,6 +751,49 @@ fn lines(g: G) -> (Vec<Vec<(f32, f32)>>, Vec<(f32, f32, f32)>) {
             q.push((12.0, 15.0));
             (vec![q], vec![(12.0, 19.5, 1.2)])
         }
+        G::Snow => {
+            // Three strokes through the middle, each end with a little V pointing out (❄).
+            let mut ls = Vec::new();
+            for k in 0..3 {
+                let a = std::f32::consts::PI * (0.5 + k as f32 / 3.0);
+                ls.push(v(&[(12.0 - 9.5 * a.cos(), 12.0 - 9.5 * a.sin()), (12.0 + 9.5 * a.cos(), 12.0 + 9.5 * a.sin())]));
+                for d in [a, a + std::f32::consts::PI] {
+                    let (ex, ey) = (12.0 + 5.5 * d.cos(), 12.0 + 5.5 * d.sin());
+                    let arm = |t: f32| (ex + 3.5 * (d + t).cos(), ey + 3.5 * (d + t).sin());
+                    ls.push(vec![arm(0.85), (ex, ey), arm(-0.85)]);
+                }
+            }
+            (ls, vec![])
+        }
+        G::Warn => (vec![v(&[(12.0, 3.0), (22.0, 20.5), (2.0, 20.5), (12.0, 3.0)]), v(&[(12.0, 9.0), (12.0, 14.5)])], vec![(12.0, 17.5, 1.1)]),
+        G::Sun => {
+            let mut ls = Vec::new();
+            for k in 0..8 {
+                let a = std::f32::consts::TAU * k as f32 / 8.0;
+                ls.push(v(&[(12.0 + 7.0 * a.cos(), 12.0 + 7.0 * a.sin()), (12.0 + 10.0 * a.cos(), 12.0 + 10.0 * a.sin())]));
+            }
+            (ls, vec![(12.0, 12.0, 4.0)])
+        }
+        G::Flame => (vec![v(&[(12.0, 2.5), (16.0, 8.0), (18.5, 13.0), (17.5, 17.5), (14.5, 20.5), (12.0, 21.0), (9.5, 20.5), (6.5, 17.5), (5.5, 13.0), (7.5, 9.5), (9.5, 12.0), (10.5, 7.0), (12.0, 2.5)]),
+                         v(&[(12.0, 12.5), (14.5, 16.0), (14.0, 18.5), (12.0, 19.5), (10.0, 18.5), (9.5, 16.0), (12.0, 12.5)])], vec![]),
+        G::Drop => {
+            // A point at the top, round at the bottom (💧).
+            let mut d = vec![(12.0, 2.5)];
+            d.extend((0..=20).map(|i| { let a = std::f32::consts::PI * (-0.17 + 1.34 * i as f32 / 20.0); (12.0 + 6.5 * a.cos(), 14.5 + 6.5 * a.sin()) }));
+            d.push((12.0, 2.5));
+            (vec![d], vec![])
+        }
+        G::Thermo => (vec![v(&[(10.0, 15.2), (10.0, 4.5), (11.0, 3.0), (13.0, 3.0), (14.0, 4.5), (14.0, 15.2)]), v(&[(12.0, 8.0), (12.0, 15.5)])], vec![(12.0, 18.0, 3.6)]),
+        G::Sleep => (vec![v(&[(3.0, 10.0), (10.0, 10.0), (3.0, 19.0), (10.0, 19.0)]), v(&[(13.0, 4.0), (20.0, 4.0), (13.0, 12.0), (20.0, 12.0)])], vec![]),
+        G::RingLeft | G::RingRight => {
+            // A ring with a filled-in slice (◔ a quarter, ◕ three quarters).
+            let part = if g == G::RingLeft { 0.25f32 } else { 0.75 };
+            let mut w = vec![(12.0, 12.0)];
+            w.extend((0..=24).map(|i| { let a = std::f32::consts::TAU * (-0.25 + part * i as f32 / 24.0); (12.0 + 9.0 * a.cos(), 12.0 + 9.0 * a.sin()) }));
+            w.push((12.0, 12.0));
+            (vec![w], vec![(12.0, 12.0, 9.0)])
+        }
+        G::Picture => (vec![v(&[(3.0, 5.0), (21.0, 5.0), (21.0, 19.0), (3.0, 19.0), (3.0, 5.0)]), v(&[(3.0, 17.0), (9.0, 11.0), (13.5, 15.5), (16.0, 13.0), (21.0, 18.0)])], vec![(16.0, 9.0, 1.6)]),
     }
 }
 

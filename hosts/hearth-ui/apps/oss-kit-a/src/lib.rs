@@ -263,15 +263,20 @@ pub fn dot<'a, M: 'a>(c: Color, d: f32) -> E<'a, M> {
 pub fn mark<'a, M: 'a>(letters: &str, from: Color, to: Color, size: f32) -> E<'a, M> {
     let g = iced::gradient::Linear::new(iced::Degrees(135.0)).add_stop(0.0, from).add_stop(1.0, to);
     let fs = (size * 0.42).round().max(7.0);
-    // the gear (Settings' own mark) is drawn, not a letter
-    let inner: E<'a, M> = if letters == "⚙" { ui::glyph(ui::G::Gear, Color::WHITE, (size * 0.62).round(), 2.0) } else { tb(letters.to_string(), fs, Color::WHITE).wrapping(Wrapping::None).into() };
+    // the gear (Settings' own mark) and the snowflake (Cooler Screen's round mark, its boards' ❄) are drawn, not letters
+    let inner: E<'a, M> = match letters {
+        "⚙" => ui::glyph(ui::G::Gear, Color::WHITE, (size * 0.62).round(), 2.0),
+        "❄" => ui::glyph(ui::G::Snow, Color::WHITE, (size * 0.58).round(), (size / 20.0).clamp(1.2, 2.2)),
+        _ => tb(letters.to_string(), fs, Color::WHITE).wrapping(Wrapping::None).into(),
+    };
+    let radius = if letters == "❄" { size / 2.0 } else { size * 0.3 };
     container(inner)
         .center_x(Length::Fixed(size))
         .center_y(Length::Fixed(size))
         .style(move |_: &Theme| container::Style {
             text_color: None,
             background: Some(Background::Gradient(iced::Gradient::Linear(g))),
-            border: Border { color: Color::TRANSPARENT, width: 0.0, radius: (size * 0.3).into() },
+            border: Border { color: Color::TRANSPARENT, width: 0.0, radius: radius.into() },
             shadow: Shadow::default(),
             snap: true,
         })

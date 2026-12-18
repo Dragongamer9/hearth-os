@@ -4,6 +4,7 @@
 //! * [`data`]: what the faces show, read live (CPU and graphics card heat and use, the cooler's coolant, fans and pump
 //!   when the PC reports them, the game running and its frames a second, the song, the weather, Ithil);
 //! * [`face`]: the six faces drawn into one 640 x 480 picture (the cooler's screen, the app's preview, CI's pictures);
+//! * [`room`]: Ithil's room on her face, in her two looks and two styles, and what she's doing there;
 //! * [`warn`]: when something is too hot or the pump stopped;
 //! * [`screen`]: finding the cooler's screen and keeping it on, apart from the desktop's screens;
 //! * [`show`]: `--show`, the user service that puts the picture on the cooler's screen once a second.
@@ -11,6 +12,7 @@
 pub mod conf;
 pub mod data;
 pub mod face;
+pub mod room;
 pub mod screen;
 pub mod show;
 pub mod warn;

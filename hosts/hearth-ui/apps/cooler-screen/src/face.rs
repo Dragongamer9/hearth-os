@@ -439,7 +439,63 @@ pub fn music(pm: &mut Pixmap, x: &Ctx) {
     }
 }
 
+/// Ithil's face: her room (room.rs) in the look and style she has, with her words in a bubble over it while they're
+/// new (the Ithil room boards). If her room's picture can't be read, her orb from board 1 instead.
 pub fn ithil(pm: &mut Pixmap, x: &Ctx) {
+    let c = x.conf;
+    let name = crate::room::art_name(c, x.data);
+    match crate::room::art(&name) {
+        Some(px) if px.len() == pm.data().len() => pm.data_mut().copy_from_slice(px),
+        _ => return ithil_orb(pm, x),
+    }
+    if crate::room::says_now(c, x.data) {
+        if let Some(t) = &x.data.ithil {
+            bubble(pm, t);
+        }
+    }
+}
+
+/// Her words in a white bubble at the top right, its tail toward her (the boards': 300 wide, 15 px words).
+fn bubble(pm: &mut Pixmap, words: &str) {
+    const INK: [u8; 3] = [0x1d, 0x1a, 0x22];
+    let (bw, px, lh) = (300.0, 15.0, 22.0);
+    let mut lines: Vec<String> = Vec::new();
+    for w in words.split_whitespace() {
+        let joined = lines.last().map(|l| format!("{l} {w}"));
+        match joined {
+            Some(j) if width(&j, px, true) <= bw - 28.0 => {
+                if let Some(l) = lines.last_mut() {
+                    *l = j;
+                }
+            }
+            _ => lines.push(w.to_string()),
+        }
+    }
+    if lines.len() > 4 {
+        lines.truncate(4);
+        let last = lines[3].clone();
+        lines[3] = fit(&format!("{last}…"), px, true, bw - 28.0);
+    }
+    let bh = 20.0 + lines.len() as f32 * lh;
+    let (bx, by) = (W - bw - 14.0, 14.0);
+    let mut p = paint(hex("fbf7f1"));
+    p.set_color(Color::from_rgba8(0xfb, 0xf7, 0xf1, 245));
+    fill_rrect(pm, bx, by, bw, bh, 12.0, &p);
+    let mut tail = PathBuilder::new();
+    tail.move_to(bx + 60.0, by + bh);
+    tail.line_to(bx + 42.0, by + bh + 22.0);
+    tail.line_to(bx + 76.0, by + bh);
+    tail.close();
+    if let Some(t) = tail.finish() {
+        pm.fill_path(&t, &p, FillRule::Winding, Transform::identity(), None);
+    }
+    for (i, l) in lines.iter().enumerate() {
+        text(pm, l, bx + 14.0, by + 25.0 + i as f32 * lh, px, true, INK, Align::Left);
+    }
+}
+
+/// Board 1's Ithil: her orb with eyes, what she says, Ithil · listening.
+fn ithil_orb(pm: &mut Pixmap, x: &Ctx) {
     pm.fill(rgb(BG));
     radial(pm, W / 2.0, H * 0.4, W * 0.7, &[(0.0, hex("2c2340")), (1.0, BG)]);
     radial_circle(pm, 320.0, 156.0, 100.0, &[(0.0, hex("bfb3ff")), (0.6, hex("6b5bd6")), (1.0, hex("2c2340"))]);
@@ -591,6 +647,22 @@ mod tests {
             assert_eq!((pm.width(), pm.height()), (640, 480));
             assert!(pm.data().chunks_exact(4).all(|p| p[3] == 255), "{f}: the screen has no see-through parts");
         }
+    }
+
+    #[test]
+    fn ithils_room_with_her_words_in_a_bubble() {
+        let c = Conf::default();
+        let mut d = Data { now: 1_796_515_200 + 12 * 3600, ..Data::default() };
+        let quiet = draw("ithil", &ctx(&c, &d, None), 100, false);
+        let room = crate::room::art(&crate::room::art_name(&c, &d)).unwrap();
+        assert_eq!(quiet.data(), room, "no words: just her room, as rendered");
+        d.ithil = Some("The coolant's a calm 86°F. Want me to start your Iron Horizon save?".into());
+        d.ithil_at = d.now * 1000;
+        let says = draw("ithil", &ctx(&c, &d, None), 100, false);
+        let at = |pm: &Pixmap, x: usize, y: usize| pm.data()[(y * 640 + x) * 4..(y * 640 + x) * 4 + 3].to_vec();
+        let paper = at(&says, 640 - 14 - 290, 20);
+        assert!(paper.iter().all(|v| *v > 230), "the bubble's white at the top right: {paper:?}");
+        assert_ne!(says.data(), quiet.data());
     }
 
     #[test]
