@@ -8,6 +8,15 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] chris-hearth (Dec 17): AI voices (Kokoro) still stopped after the Dec 13 fix (log 2G2V, Dec 14: exit 127 three
+  times, then stopped; no loop any more). Podman's own last lines are kept, the image's files are looked at read only,
+  and both Settings apps say why in plain words (damaged or missing download, port 8880 taken, Podman not set up, out
+  of memory) with Try again (downloads the pinned image again when it's damaged; "running" only if it stays up) and
+  Show log. The cooler's screen (DP-3) no longer goes dark when Settings › Power or Server mode turns the screens off:
+  hearth-screen-power leaves a cooler's screen on unless "Turn off with the other screens when the PC is idle" is on
+  (Hearth Cooler Screen and Settings › Hearth › Cooler screen, off by default). Ships as Store updates of Mantel,
+  Hearth Settings, Hearth Cooler Screen and Hearth G15 (needs testing on a device). Tests: test_cooler_idle_screen.py,
+  test_hearth_home_ai.py.
 - [x] Home server: a service that's on but failing to start says so (the owner's chris-hearth, Dec 12: Jellyfin failed
   every start since boot while the helper said "started jellyfin again"): hearth-etc-guard's empty drop-in hiding
   Jellyfin's real one is found and lifted by the helper (one daemon-reload once its program is there), "started again"
