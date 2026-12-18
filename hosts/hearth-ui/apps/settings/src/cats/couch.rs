@@ -1426,7 +1426,8 @@ mod tests {
     fn just_this_room_copies_what_you_have_now_and_every_room_takes_it_out() {
         let now: Map<String, Value> = serde_json::from_str(r##"{"barLayout": "one", "barEdge": "left", "accent": "#ff0000"}"##).unwrap();
         let look = set_look_group(&Map::new(), "bar", true, &now);
-        assert_eq!(Value::Object(look.clone()), json!({"bar": {"barLayout": "one", "barEdge": "left"}}));
+        // (Rooms, fully customizable: the layout is its own row, so Bar is its edge, style and size)
+        assert_eq!(Value::Object(look.clone()), json!({"bar": {"barEdge": "left"}}));
         let back = set_look_group(&look, "bar", false, &now);
         assert!(back.is_empty(), "Every room: the group is taken out, nothing else changes");
     }

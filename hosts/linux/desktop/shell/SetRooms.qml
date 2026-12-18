@@ -21,6 +21,21 @@ SetPage {
     property bool everyRoom: SettingsNav.roomsView === "every"
     property string firstRow: SettingsNav.roomsRow
     Component.onCompleted: { SettingsNav.roomsAt = ""; SettingsNav.roomsView = ""; SettingsNav.roomsRow = ""; }
+    // asked again while the page is open ("settings rooms …", Where are you?'s Change this room)
+    Connections {
+        target: SettingsNav
+        function onRoomsViewChanged() {
+            const v = SettingsNav.roomsView;
+            if (v === "") return;
+            if (SettingsNav.roomsAt !== "") page.pick = SettingsNav.roomsAt;
+            page.everyRoom = v === "every";
+            page.firstRow = SettingsNav.roomsRow;
+            page.view = "";
+            page.view = v === "every" ? "room" : v;
+            page.contentY = 0;
+            SettingsNav.roomsAt = ""; SettingsNav.roomsRow = ""; SettingsNav.roomsView = "";
+        }
+    }
     function show(v) { view = v; contentY = 0; }
     function openRoom(id) { everyRoom = id === ""; if (id) pick = id; show("room"); }
     function newFrom(name) {

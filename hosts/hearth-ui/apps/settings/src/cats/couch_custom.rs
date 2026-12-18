@@ -569,9 +569,10 @@ pub fn timeline(rules: &[Map<String, Value>], base: &str, day: i64, on: bool) ->
                 if inn { who = r.get("room").and_then(Value::as_str).unwrap_or(base).to_string(); break; }
             }
         }
-        match segs.last_mut() {
-            Some(l) if l.0 == who => l.2 = (m + 15) as u32,
-            _ => segs.push((who, m as u32, (m + 15) as u32)),
+        if segs.last().map(|l| l.0 == who).unwrap_or(false) {
+            if let Some(l) = segs.last_mut() { l.2 = (m + 15) as u32; }
+        } else {
+            segs.push((who, m as u32, (m + 15) as u32));
         }
         m += 15;
     }
@@ -1068,7 +1069,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<CM> {
         Msg::Probed(o) => {
             let parts: Vec<&str> = o.out.split("#@").collect();
             if let Some(v) = parts.first().and_then(|x| serde_json::from_str::<Value>(x.trim()).ok()) {
-                let ids = |k: &str| v.get(k).and_then(Value::as_array).map(|l| l.iter().filter_map(|x| x.get("id").and_then(Value::as_str).map(str::to_string)).collect()).unwrap_or_default();
+                let ids = |k: &str| -> Vec<String> { v.get(k).and_then(Value::as_array).map(|l| l.iter().filter_map(|x| x.get("id").and_then(Value::as_str).map(str::to_string)).collect::<Vec<String>>()).unwrap_or_default() };
                 st.cu.themes = (ids("cursors"), ids("icons"));
                 if let Some(e) = v.get("effective").and_then(Value::as_object) {
                     st.cu.live.insert("cursor".into(), json!({"theme": e.get("cursor").cloned().unwrap_or(json!("")), "size": e.get("cursorSize").cloned().unwrap_or(json!(24))}));
@@ -1371,7 +1372,7 @@ fn row_editor<'a>(a: &'a App, r: &Room, s: &(&'static str, &'static str, &'stati
                 l.extend(k.get("options").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|o| Some((o.get("id").and_then(Value::as_str)?.to_string(), o.get("name").and_then(Value::as_str).unwrap_or("").to_string()))));
                 let d2 = d.clone();
                 let kind2 = kind.clone();
-                let ddk: &'static str = Box::leak(format!("def-{kind}").into_boxed_str());
+                let ddk: &'static str = match kind.as_str() { "browser" => "def-browser", "video" => "def-video", "music" => "def-music", "image" => "def-image", "files" => "def-files", "text" => "def-text", "email" => "def-email", _ => "def-terminal" };
                 col = col.push(dropdown(&p, G::Store, label, "", names_of(st).get(&cur).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| if cur.is_empty() { "Every room's".into() } else { cur.clone() }), st.cu.dd == ddk, cm(Msg::Dd(ddk)), opts(l, &cur, move |v| {
                     let mut n = d2.clone();
                     if v.is_empty() { n.remove(&kind2); } else { n.insert(kind2.clone(), json!(v)); }
@@ -1576,7 +1577,7 @@ fn rules_page<'a>(a: &'a App) -> Element<'a, CM> {
         det = det.push(kinds.wrap());
         // its details
         let s = |k: &str| r.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-        det = det.push(match when.as_str() {
+        let detail: E<'a, CM> = match when.as_str() {
             "screen" => row![dropdown(&p, G::Display, "Which screen", "", s("screen").if_empty("Any new screen"), st.cu.dd == "rscreen", cm(Msg::Dd("rscreen")),
                     opts(std::iter::once((String::new(), "Any new screen".to_string())).chain(st.screens.iter().map(|x| (x.name.clone(), format!("{} on {}", if x.model.is_empty() { &x.name } else { &x.model }, x.name)))).collect(), &s("screen"), |v| cm(Msg::RuleSet("screen", json!(v))))),
                 seg_flat(&p, vec![("turns on".to_string(), s("how") != "plugged", Some(cm(Msg::RuleSet("how", json!("on"))))), ("is plugged in".to_string(), s("how") == "plugged", Some(cm(Msg::RuleSet("how", json!("plugged")))))])].spacing(10.0).into(),
@@ -1604,7 +1605,8 @@ fn rules_page<'a>(a: &'a App) -> Element<'a, CM> {
             "power" => seg_flat(&p, vec![("Plugged in".to_string(), r.get("plugged").and_then(Value::as_bool) != Some(false), Some(cm(Msg::RuleSet("plugged", json!(true))))), ("On battery".to_string(), r.get("plugged").and_then(Value::as_bool) == Some(false), Some(cm(Msg::RuleSet("plugged", json!(false)))))]),
             "dock" => seg_flat(&p, vec![("Docked".to_string(), s("how") != "lid", Some(cm(Msg::RuleSet("how", json!("docked"))))), ("Lid closed".to_string(), s("how") == "lid", Some(cm(Msg::RuleSet("how", json!("lid")))))]),
             _ => Space::new().into(),
-        });
+        };
+        det = det.push(detail);
         det = det.push(caption(&p, "And also (all must be true)"));
         let mut also = Row::new().spacing(6.0);
         for (j, x) in r.get("also").and_then(Value::as_array).cloned().unwrap_or_default().iter().enumerate() {

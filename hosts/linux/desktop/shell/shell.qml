@@ -783,10 +783,9 @@ ShellRoot {
             if (row === "-") row = "";
             const r = Activities.list.find(a => a.id === room || a.name === room);
             SettingsNav.roomsAt = r ? r.id : "";
-            SettingsNav.roomsView = view === "every" ? "every" : view;
             SettingsNav.roomsRow = row;
-            settings.close();
-            settings.open("rooms");
+            if (!settings.shown || settings.page !== "rooms") settings.open("rooms");
+            SettingsNav.roomsView = view;
         }
         // Scroll the open page to Y px (-1: its end), so CI's pictures show what's below the fold (desk-05's Its own look)
         function scroll(y: int): string { SettingsNav.scrollTo = y; SettingsNav.scrollAt = Date.now(); return "ok"; }
