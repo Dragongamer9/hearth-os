@@ -8,6 +8,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Liquid Glass inside every Hearth Rust app, ported from rust-glass (the owner, Dec 18, 2026: "do it"; rust-glass by
+  Mohammad Amara, MIT, credits in `hosts/hearth-ui/src/glass/THIRD-PARTY.md`). `hearth_ui::glass`: rust-glass's shader
+  (refraction from the shape's outline, colour dispersion, blur, tint, rim light, the light-tinted shadow, shapes that
+  fuse like drops, glass over glass) on iced's wgpu, and its springs (`motion::Spring`). Every app's buttons
+  (`ui::btn`, the Store's), Settings' rows and Glass preview, the Store's cards, rows and choices, Resource Monitor's
+  tabs (a liquid blob), Settings' sliders (the knob lifts into a lens and stretches) and Files' New (a + that splits
+  into drops). Follows Glass on/off, Blur, See through, Tint, Reduce motion, Reduce see-through and Solid glass on
+  battery; Glass off, the CPU renderer and a refused shader look exactly like today; weak graphics cards get the light
+  path. Pictures: `rust-glass.sh` (before/after pairs, close-ups). Waiting on the owner's look at the pictures before
+  anything ships (as Store updates of the apps) (needs testing on a device).
 - [x] Hearth Theater updates from the Hearth Store (red flag 13; Theater sync phase 1 needed a Store send): a part
   `hearth-theater` in quick-update.yml (main and test) with Theater's program and its window app; it uses the image's
   own Chromium (never shipped in the part). The image's /usr/bin/hearth-theater is the program itself, so the Store puts

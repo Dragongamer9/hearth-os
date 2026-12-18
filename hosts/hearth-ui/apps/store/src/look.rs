@@ -206,7 +206,8 @@ fn btn_raw<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool
     let r = if big { 8.0 } else { 6.0 };
     let font = if k == B::Normal { iced::font::Weight::Normal } else { iced::font::Weight::Bold };
     let tx = ui::label(label, size, font).wrapping(text::Wrapping::None);
-    if p.glass_alpha().is_some() {
+    // see-through glass on Firebox, or Liquid Glass on the graphics card (hearth_ui::glass): the shared glass button
+    if p.glass_alpha().is_some() || hearth_ui::glass::active().is_some() {
         let tint = if bg.a == 0.0 || !enabled { tn.card } else { bg };
         let ink = if enabled { fg } else { tn.muted };
         let content = ui::glass_button(*p, tx, tint, ink, padding, r, on);
@@ -250,6 +251,16 @@ pub fn switch<'a, M: Clone + 'a>(p: &Pal, on: bool, focused: bool, m: Option<M>)
 /// Two or more choices side by side (`.seg`): the picked one orange.
 pub fn seg<'a, M: Clone + 'a>(p: &Pal, items: Vec<(String, bool, M)>, focused: bool) -> E<'a, M> {
     let tn = tone(p);
+    // Liquid Glass on the graphics card: the choices sit on glass and the picked one is a liquid blob that travels
+    if let Some(q) = hearth_ui::glass::active() {
+        let sel = items.iter().position(|i| i.1).unwrap_or(0);
+        let msgs: Vec<M> = items.iter().map(|i| i.2.clone()).collect();
+        let cells: Vec<E<'a, M>> = items
+            .into_iter()
+            .map(|(l, on, _)| container(if on { tb(l, f(15.0), accent()) } else { t(l, f(15.0), Pal::mix(tn.text, tn.muted, 0.3)) }.wrapping(text::Wrapping::None)).padding(pad(0.0, z(16.0), 0.0, z(16.0))).into())
+            .collect();
+        return ring(focused, 20.0, hearth_ui::glass::tabs(p, q, cells, sel, z(40.0), move |i| msgs[i.min(msgs.len().saturating_sub(1))].clone()));
+    }
     let mut r = Row::new().spacing(2.0);
     for (l, on, m) in items {
         let c = container(if on { tb(l, f(15.0), ink()) } else { t(l, f(15.0), Pal::mix(tn.text, tn.muted, 0.3)) }.wrapping(text::Wrapping::None))
@@ -281,7 +292,8 @@ fn card_style(p: Pal) -> impl Fn(&Theme) -> container::Style {
 
 /// A card (`.card`).
 pub fn card<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>, focused: bool) -> E<'a, M> {
-    ring(focused, 10.0, container(inner).padding(pad(z(22.0), z(24.0), z(22.0), z(24.0))).width(Length::Fill).style(card_style(*p)))
+    // a glass card while Liquid Glass is drawn on the graphics card; today's card otherwise
+    ring(focused, 10.0, hearth_ui::glass::panel(p, container(inner).padding(pad(z(22.0), z(24.0), z(22.0), z(24.0))).width(Length::Fill).style(card_style(*p)), 10.0))
 }
 
 /// A row (`.row`): its icon, title and line, and what's on its right.
@@ -298,7 +310,7 @@ fn srow_raw<'a, M: Clone + 'a>(p: &Pal, icon: E<'a, M>, title: impl Into<String>
         txt = txt.push(t(sub, f(15.0), tn.muted));
     }
     let r = row![icon, txt.width(Length::Fill), end].spacing(z(18.0)).align_y(iced::Center);
-    ring(focused, 9.0, click(container(r).padding(pad(z(18.0), z(22.0), z(18.0), z(22.0))).width(Length::Fill).style(ui::surface(*p, tn.card, 9.0, None)), m))
+    ring(focused, 9.0, click(hearth_ui::glass::panel(p, container(r).padding(pad(z(18.0), z(22.0), z(18.0), z(22.0))).width(Length::Fill).style(ui::surface(*p, tn.card, 9.0, None)), 9.0), m))
 }
 
 /// One line of a facts table (`.kv`): the name muted on the left, the value on the right (and a second, smaller line).

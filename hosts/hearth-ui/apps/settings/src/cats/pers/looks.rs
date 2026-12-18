@@ -875,6 +875,40 @@ pub fn glass(a: &App) -> E<'_> {
         container(row![Space::new().width(Length::Fixed(200.0)), pane]).padding(Padding { top: 46.0, right: 0.0, bottom: 0.0, left: 0.0 }),
     ]
     .height(Length::Fixed(230.0));
+    // Liquid Glass on the graphics card: the preview is real glass (hearth_ui::glass), bending and blurring the
+    // stripes as Blur and See through say, with the rim, colour at its edges and the shadow tinted by the light.
+    let scene: E<'_> = match hearth_ui::glass::active() {
+        Some(q) => {
+            use hearth_ui::glass::{Back, Corner, Material, Shape};
+            let r = |x: f32, y: f32, w: f32, h: f32| iced::Rectangle::new(iced::Point::new(x, y), iced::Size::new(w, h));
+            // the window behind runs under the glass, so its stripes are what the glass bends
+            let mut backs = vec![Back { rect: r(40.0, 26.0, 400.0, 170.0), corner: Corner::Radius(10.0), color: p.panel, lower: false }];
+            for i in 0..11 {
+                let h = stripes[i % stripes.len()];
+                backs.push(Back { rect: r(56.0 + i as f32 * 34.0, 70.0, 16.0, 110.0), corner: Corner::Radius(3.0), color: hearth_ui::theme::hex(h).unwrap(), lower: false });
+            }
+            let veil_k = (0.05 + (100.0 - clear) / 100.0 * 0.45).min(0.9);
+            let mut m = Material::CLEAR;
+            m.blur = 0.5 + blur / 100.0 * 16.0;
+            let mut g = hearth_ui::glass::Glass::new(vec![Shape { rect: r(220.0, 46.0, 240.0, 150.0), corner: Corner::Radius(30.0), tint: Pal::a(veil_col, veil_k) }], m, (p.bg, p.bg), p.dark);
+            g.light_path = q == hearth_ui::glass::Quality::Light;
+            g.backs = backs;
+            g.paint_backdrop = true;
+            g.paint_background = true;
+            // no room outside its own box: it paints its background, which must not cover the row above
+            g.margin = 0.0;
+            let label = container(ts(if blur <= 0.0 { "Clear" } else if blur >= 100.0 { "Frosted" } else { "Glass" }, sz(26.0), p.text)).width(Length::Fixed(240.0)).center_x(Length::Fixed(240.0)).padding(Padding { top: 58.0, right: 0.0, bottom: 0.0, left: 0.0 });
+            let title = container(t1("Files", sz(15.0), p.text).font(ui::weight(iced::font::Weight::Semibold))).padding(Padding { top: 40.0, right: 0.0, bottom: 0.0, left: 54.0 });
+            iced::widget::stack![
+                hearth_ui::glass::picture(g, 480.0, 230.0),
+                title,
+                container(row![Space::new().width(Length::Fixed(220.0)), label]),
+            ]
+            .height(Length::Fixed(230.0))
+            .into()
+        }
+        None => scene.into(),
+    };
     c = c.push(container(scene).width(Length::Fill).style(ui::boxed(p.bg, p.r(10.0), None)));
     c = c.push(irow(&p, Ic::G(G::Palette), "Blur", "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it. On Firebox it's the real windows behind, changed at once", kit::slide(&p, blur / 100.0, 0.0..=1.0, 0.05, glass_blur_text(blur), Msg::GlassBlur)));
     c = c.push(irow(&p, Ic::G(G::Palette), "See through", "How clear or frosted the glass is: clearer shows more of what's behind it, frosted puts more of the look's colour in it so words stand out", kit::slide(&p, clear / 100.0, 0.0..=1.0, 0.05, format!("{}%", clear as i64), Msg::GlassClear)));
