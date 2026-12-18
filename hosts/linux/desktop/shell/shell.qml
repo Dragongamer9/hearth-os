@@ -1,5 +1,9 @@
 //@ pragma UseQApplication
 //@ pragma IconTheme Adwaita
+//@ pragma Env QT_LOGGING_RULES=qt.qpa.wayland.textinput.warning=false
+// (Qt's own text-input-v3 bookkeeping, since Qt 6.10: "Trying to disable <surface> but 0x0 is focused" about a thousand
+// times a session as focus moves between layers and windows; typing is unaffected (the desktop test types through it).
+// Only that one category's warnings are off, so Mantel's log keeps its real problems readable.)
 
 // Hearth Desktop Mode: taskbar, wallpaper, app launcher, notifications, Quick Access, the Hearth menu and
 // on-screen keyboard, controller support and touch gestures, on top of labwc.

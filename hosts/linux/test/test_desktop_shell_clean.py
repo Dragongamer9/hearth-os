@@ -51,6 +51,10 @@ class ShellLogClean(unittest.TestCase):
         self.assertNotIn('ex.use.', t)
         self.assertIn('readonly property var exUse: exKnown && ex.use ? ex.use : ({})', t)
 
+    def test_only_qts_text_input_chatter_is_quiet(self):
+        head = (SHELL / 'shell.qml').read_text().split('\n')[:4]
+        self.assertIn('//@ pragma Env QT_LOGGING_RULES=qt.qpa.wayland.textinput.warning=false', head)
+
 
 class DesktopTestRun(unittest.TestCase):
     def setUp(self):
@@ -67,6 +71,11 @@ class DesktopTestRun(unittest.TestCase):
 
     def test_typing_check_starts_with_nothing_open(self):
         self.assertIn('grep -q \'"menuOpen":false\' shots/pad-state-0.json', self.wf)
+
+    def test_game_mode_choice_on_its_page(self):
+        # the chooser is on Hearth › Game Mode since Dec 9 (oneGm: category "gamemode"); the test opened Gaming
+        self.assertIn('gm() { ipc settings close; ipc settings page game-mode;', self.wf)
+        self.assertIn('readonly property bool oneGm: category === "gamemode"', (SHELL / 'SetCategory.qml').read_text())
 
     def test_shell_report_lists_each_problem_once(self):
         self.assertIn("awk '!($0 in n)", self.wf)

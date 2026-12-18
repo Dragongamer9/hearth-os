@@ -732,10 +732,12 @@ jobs:
           echo /tmp/hearth-app > "$HOME/.config/nimbus/app-path"
           SC="$HOME/.config/nimbus/session.conf"
           if [ -f "$SC" ]; then cp -p "$SC" /tmp/session.conf.before; else rm -f /tmp/session.conf.before; fi
-          gm() { ipc settings close; ipc settings page gaming; sleep 3; grim "shots/hearth-game-mode/$1.png" || true; }
+          # (The chooser moved from Gaming to Hearth › Game Mode on Dec 9 (SetCategory.qml, oneGm); this still opened Gaming,
+          # where there's no chooser any more, so nothing was picked.)
+          gm() { ipc settings close; ipc settings page game-mode; sleep 3; grim "shots/hearth-game-mode/$1.png" || true; }
           gm 01-gaming-steam-game-mode-default
-          # Into the page (the Game Mode card at the top), down to the Steam Game Mode card, Right to Hearth Game Mode, A.
-          wtype -k Right; sleep 1; wtype -k Down; sleep 1; wtype -k Right; sleep 1; grim shots/hearth-game-mode/02-controller-on-hearth-card.png || true
+          # Into the page (its first card is Steam Game Mode's), Right to Hearth Game Mode, A.
+          wtype -k Right; sleep 1; wtype -k Right; sleep 1; grim shots/hearth-game-mode/02-controller-on-hearth-card.png || true
           wtype -k Return; sleep 4; grim shots/hearth-game-mode/03-picked-hearth-switch-now.png || true
           if grep -qx 'HEARTH_GAME_MODE_CHOICE=hearth' "$SC" 2>/dev/null; then
             echo "::notice title=Game Mode choice::picking Hearth Game Mode with the controller saved it ($(grep -c . "$SC") line(s) in session.conf)"
@@ -2566,7 +2568,7 @@ jobs:
           for i in $(seq 1 8); do timeout 10 wtype -k Down; done; sleep 1; timeout 15 grim shots/server-mode/06c-settings-web-page.png || true
           ipc settings close; ipc settings page startup; sleep 3; timeout 15 grim shots/server-mode/07-settings-startup.png || true
           timeout 10 wtype -k Right; sleep 1; for i in $(seq 1 6); do timeout 10 wtype -k Down; done; sleep 1; timeout 15 grim shots/server-mode/07b-settings-schedule.png || true
-          ipc settings close; ipc settings page gaming; sleep 3; timeout 15 grim shots/server-mode/08-gaming-start-in.png || true
+          ipc settings close; ipc settings page game-mode; sleep 3; timeout 15 grim shots/server-mode/08-gaming-start-in.png || true
           ipc settings close
           cp "$HOME/.local/share/nimbus/server-dash.log" shots/server-mode/dashboard.log 2>/dev/null || true
           sbad=$(grep -E "TypeError|ReferenceError|is not a type|Cannot assign|non-existent|is not defined|Failed to load|Unable to assign" shots/server-mode/dashboard.log 2>/dev/null | grep -viE "uinput|evdev|DBus|hearth-pad" | head -10 | cut -c1-220 | tr '\n' '|' || true)
