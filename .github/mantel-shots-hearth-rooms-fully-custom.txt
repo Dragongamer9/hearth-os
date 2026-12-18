@@ -1,4 +1,4 @@
-# Rooms, fully customizable (docs/mockups/rooms-fully-custom, checklist docs/mockups/checklists/rooms-fully-custom.md). rf- at 1920x1080 100 %, then the hh- 150 % and hd- 1280x800 runs the overhaul list used. No semicolons in comments.
+# Rooms, fully customizable (docs/mockups/rooms-fully-custom, checklist docs/mockups/checklists/rooms-fully-custom.md). rf- at 1920x1080 100 %, then the hh- 150 % and hd- 1280x800 runs the overhaul list used. No semicolons in comments. Second run: the rooms views open while Settings is open.
 pop-clear=notify unpopAll
 rf-4-overview=settings rooms overview default -
 rf-1-settings=settings rooms room couch -
