@@ -13,7 +13,7 @@ cat > "$ROOMS_CFG/nimbus/activities.json" <<'JSON'
                "through": [{"kind": "person", "name": "Mom"}, {"kind": "person", "name": "Dad"}, {"kind": "app", "id": "Discord", "name": "Discord", "mentions": true}, {"kind": "app", "id": "Hearth Helper", "name": "Hearth Helper"}],
                "rules": [{"when": "controller", "on": true}, {"when": "tv", "on": true}, {"when": "game", "on": false},
                          {"when": "time", "on": false, "from": "19:00", "days": [5, 6]}, {"when": "wifi", "on": false, "ssid": "Home 5G"}],
-               "look": {"look": {"look": "glass"}, "accent": {"accent": "#f2b01e"}, "appMenu": {"appMenu": "tiles"}, "text": {"fontFamily": "Inter"}}},
+               "look": {"look": {"look": "glass"}, "accent": {"accent": "#f2b01e"}, "appMenu": {"appMenu": "tiles"}, "text": {"fontFamily": "Inter", "textScale": 1.5}}},
  "act:away": {"name": "Away", "icon": "car", "line": "Phone and laptop", "color": "#16b97a", "order": 2},
  "act:game": {"name": "Game", "icon": "pad", "line": "Game Mode", "color": "#e8344e", "order": 3},
  "act:night": {"name": "Night", "icon": "moon", "line": "Quiet and warm", "color": "#8b5cf6", "order": 4}}
@@ -28,6 +28,7 @@ run settings-rooms-1 hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_A
 SHOT_WAIT=8 run settings-rooms-2-walks-in hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right down down down down down down down down down"
 # below the fold: Who can reach you, Picture and sound, Walks you in when; then Its own look (desk-05)
 SHOT_WAIT=8 run settings-rooms-3-reach hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right $(printf 'down %.0s' $(seq 1 18))"
-SHOT_WAIT=8 run settings-rooms-4-look hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right $(printf 'down %.0s' $(seq 1 34))"
-SHOT_WAIT=8 run settings-rooms-5-look-all hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right $(printf 'down %.0s' $(seq 1 46))"
+# (one press every 250 ms after 0.9 s: 34 presses need about 10 s, 52 about 14 s; at 8 s both stopped on the Wi-Fi rule)
+SHOT_WAIT=13 run settings-rooms-4-look hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right $(printf 'down %.0s' $(seq 1 38))"
+SHOT_WAIT=18 run settings-rooms-5-look-all hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right $(printf 'down %.0s' $(seq 1 56))"
 rm -rf "$ROOMS_CFG"
