@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 240,
+  "serial": 241,
   "apps": [
     {
       "id": "command-center",
@@ -832,15 +832,15 @@
       "group": "desktop",
       "part": {
         "id": "hearth-pad-host",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-pad-host",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pad-host-1.18.1/hearth-pad-host-1.18.1.tar.gz",
-        "sha256": "0ab65552e4cecfc5735b691fc6bd406106ba8213cc6b51f7b2e417167cc40723",
-        "size": 6945428,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pad-host-1.18.2/hearth-pad-host-1.18.2.tar.gz",
+        "sha256": "a4bbb8e49b6afff1c9aaa332795b05d64242133508bf46562f2abd96347fdd91",
+        "size": 7131826,
         "notes": [
-          "First update of its own in the Hearth Store",
-          "The same app as in Hearth OS 1.18, with the fixes made since"
+          "The on-screen keyboard has a Size: Small, Medium or Large",
+          "New: Open only when I ask (it still opens by itself unless you turn this on)"
         ]
       }
     },
