@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 241,
+  "serial": 242,
   "apps": [
     {
       "id": "command-center",
@@ -1498,14 +1498,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.5/hearth-forge-app-1.18.5.tar.gz",
-        "sha256": "9bde11408b4ba9162bd7b4c99bfcdfba8b767ce6e8c484948e6b0034bc24ec10",
-        "size": 8041560,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.6/hearth-forge-app-1.18.6.tar.gz",
+        "sha256": "c5b661457362eb0e113ad4b163b04958cbcb37d335033c55329d2c1239fa3d31",
+        "size": 8041449,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "A move you add while Animate it is running is no longer lost"
         ]
       },
       "group": "apps",
