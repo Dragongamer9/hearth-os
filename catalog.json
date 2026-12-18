@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 246,
+  "serial": 247,
   "apps": [
     {
       "id": "command-center",
@@ -273,15 +273,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.27",
+        "version": "1.18.28",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.27/hearth-settings-app-1.18.27.tar.gz",
-        "sha256": "13c995de91cec65cb79e5a2592b05da73587c5c615bffba3df28d6150f941617",
-        "size": 12672162,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.28/hearth-settings-app-1.18.28.tar.gz",
+        "sha256": "bae090b0b187c3b8886e34533ff771deca8cc260dd95e88d13ef89ff6a3e3348",
+        "size": 12677958,
         "notes": [
-          "The cooler's screen switch: Turn off with the other screens when the PC is idle",
-          "AI voices that fail show On, but failing to start, with the reason, Try again and Show log"
+          "Restore points: sizes update while you look, Delete all old restore points, a warning before space runs low, and which dates were removed"
         ]
       },
       "group": "apps"
