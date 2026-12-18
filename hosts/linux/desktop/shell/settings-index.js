@@ -4861,6 +4861,11 @@ var ENTRIES = [
 "i": "drive"
 },
 {
+"t": "Delete all old restore points",
+"p": "restore-points",
+"i": "trash"
+},
+{
 "t": "Free space for restore points automatically",
 "p": "restore-points",
 "d": "When C: runs low, the oldest restore points go first, never kept ones or the newest. You get a notification each time; removed points can't be brought back. Never while a game runs."

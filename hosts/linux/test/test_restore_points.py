@@ -255,6 +255,54 @@ class Box(unittest.TestCase):
             with self.assertRaises(h.Fail):
                 h.rp_delete([bad])
 
+    def test_the_newest_is_never_deleted_by_hand(self):
+        # Red flag 2 (Dec 17): the newest restore point is your latest copy; Settings can't delete it, nor can the helper
+        with self.assertRaises(h.Fail) as e:
+            h.rp_delete([self.ns[-1]])
+        self.assertIn('newest', str(e.exception))
+        self.assertTrue(os.path.isdir(os.path.join(self.home, h.SNAPDIR, self.ns[-1])))
+        self.assertFalse([c for c in self.calls if c[:3] == ['btrfs', 'subvolume', 'delete']])
+        self.assertEqual(h.rp_list()['points'][-1]['protected'], 'newest')
+        self.assertEqual(h.rp_list()['points'][0]['protected'], '')
+
+    def test_delete_all_old_ones_keeps_the_newest(self):
+        r = h.rp_delete_older(self.ns[-1])
+        self.assertEqual(r['deleted'], self.ns[:-1])
+        self.assertEqual(os.listdir(os.path.join(self.home, h.SNAPDIR)), [self.ns[-1]])
+
+    def test_a_point_in_use_is_never_deleted(self):
+        # The system started from a snapshot, or one is mounted: it stays, by hand and by the rule
+        mi = os.path.join(self.d, 'mountinfo')
+        used = os.path.join(self.home, h.SNAPDIR, self.ns[0])
+        open(mi, 'w').write('22 1 0:30 /home/.hearth-snapshots/%s / rw - btrfs /dev/x rw\n'
+                            '40 22 0:30 /x %s rw - btrfs /dev/x rw\n' % (self.ns[1], used))
+        with mock.patch.object(h, 'MOUNTINFO', mi):
+            self.assertEqual(h.in_use(h.rp_points(self.home)), {self.ns[0], self.ns[1]})
+            for n in self.ns[:2]:
+                with self.assertRaises(h.Fail):
+                    h.rp_delete([n])
+            self.assertEqual(h.older_than(h.rp_points(self.home), self.ns[5]), self.ns[2:5])
+            h.rp_auto()
+            self.assertEqual(h.rp_list()['points'][0]['protected'], 'in use')
+        deleted = [os.path.basename(c[3]) for c in self.calls if c[:3] == ['btrfs', 'subvolume', 'delete']]
+        self.assertNotIn(self.ns[0], deleted)
+        self.assertNotIn(self.ns[1], deleted)
+        self.assertEqual(deleted[0], self.ns[2])
+
+    def test_the_heads_up_comes_before_the_line(self):
+        # Free between 10% and 15%: a heads-up, before anything is removed; under 10%: low (the rule's turn)
+        self.free = 70 * GB
+        r = h.rp_list()
+        self.assertEqual((r['soon'], r['drive']['low'], r['autoDue'], r['linePct'], r['lineFree']), (True, False, False, 10, 50 * GB))
+        self.free = 80 * GB
+        self.assertFalse(h.rp_list()['soon'])
+        self.free = 40 * GB
+        self.assertEqual((h.rp_list()['soon'], h.rp_list()['drive']['low']), (False, True))
+        os.makedirs(os.path.dirname(h.RP_SETTINGS))
+        json.dump({'minFreePct': 20}, open(h.RP_SETTINGS, 'w'))
+        self.free = 110 * GB                               # 22%: under 20 + 5
+        self.assertEqual((h.rp_list()['soon'], h.rp_list()['linePct']), (True, 20))
+
     def test_keep_moves_it_out_of_the_tidy_up_and_back(self):
         h.rp_keep(self.ns[0], 'on')
         self.assertTrue(os.path.isdir(os.path.join(self.home, h.KEPTDIR, self.ns[0])))
@@ -304,9 +352,6 @@ class Settings(unittest.TestCase):
         self.assertEqual(len(re.findall(r'merge_json\(RP_SETTINGS', src)), 1)
         self.assertNotIn('write_json(RP_SETTINGS', src)
 
-
-if __name__ == '__main__':
-    unittest.main()
 
 
 def src(rel):
@@ -369,3 +414,41 @@ class Wiring(unittest.TestCase):
         self.assertEqual((h.HOURLY, h.DAILY), (24, 14))
         hw = src('os/system_files/usr/libexec/nimbus/hearth-hwset')
         self.assertIn('def snapshots_to_keep(names, hourly=24, daily=14)', hw)    # the retention the pages say
+
+
+class LiveAndSafe(unittest.TestCase):
+    """Dec 17 (the owner's list): sizes shown live, delete with a confirm and delete all old ones, the newest never
+    offered for deleting, the heads-up before space runs low, the notification naming what was removed, and System
+    Restore pointing at them."""
+    def test_rust_settings(self):
+        more = src('hosts/hearth-ui/apps/settings/src/cats/system_more.rs')
+        self.assertIn('Delete all old restore points', more)
+        self.assertIn('vs(x, "protected")', more)
+        self.assertIn('rp_soon(', more)
+        sysrs = src('hosts/hearth-ui/apps/settings/src/cats/system.rs')
+        self.assertIn('"storage" | "restore-points" => 30', sysrs)     # live while the page is open, also at rest
+        self.assertIn('"rpaskedfor"', more)
+
+    def test_mantel_settings(self):
+        page = src('hosts/linux/desktop/shell/SetRestorePoints.qml')
+        self.assertIn('Delete all old restore points', page)
+        self.assertIn('modelData.protected', page)
+        rp = src('hosts/linux/desktop/shell/RestorePoints.qml')
+        self.assertIn('soonText()', rp)
+        self.assertIn('interval: rp.working ? 4000 : 30000', rp)
+
+    def test_heads_up_and_named_removals(self):
+        s = src('hosts/linux/desktop/shell/SpaceWatch.qml')
+        self.assertIn('v.soon', s)
+        self.assertIn('C: is getting low on space', s)
+        self.assertIn('rangeText(e.removed)', s)
+
+    def test_system_restore_shows_them(self):
+        s = src('hosts/hearth-ui/apps/system-restore/src/main.rs')
+        self.assertIn('"restore-points", "list"', s)
+        self.assertIn('Snapshots of your files', s)
+        self.assertIn('"--page", "restore-points"', s)
+
+
+if __name__ == '__main__':
+    unittest.main()

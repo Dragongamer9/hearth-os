@@ -25,7 +25,11 @@ Item {
 
     SetJob { id: readJob; helper: rp.helper }
     SetJob { id: admJob; helper: rp.helper; admin: true }
-    Timer { interval: 4000; repeat: true; running: rp.working || rp.measureAsked && !!rp.v && rp.v.sizeState === "unknown"; onTriggered: rp.load() }
+    // Live: every 4 s while sizes are worked out or space comes back; otherwise every 30 s while a page shows them
+    // (free space and new points as they are now). SpaceWatch's copy (live: false) reads on its own 10-minute timer.
+    property bool live: true
+    property string askedFor: ""       // the points sizes were last asked for: a new one gets them worked out again
+    Timer { interval: rp.working ? 4000 : 30000; repeat: true; running: rp.live || rp.working; onTriggered: rp.load() }
     Component.onCompleted: load()
 
     function load() {
@@ -34,8 +38,9 @@ Item {
             rp.loaded = true;
             if (r.ok === false) { rp.err = r.error || "it didn't answer"; rp.v = null; return; }
             rp.err = ""; rp.v = r;
+            const these = (r.newest || "") + ":" + (r.count || 0);
             if (r.sizeState !== "unknown") rp.measureAsked = false;
-            else if (rp.autoMeasure && r.available && !rp.measureAsked) { rp.measureAsked = true; admJob.run(["restore-points", "measure-start"], () => rp.load(), () => {}); }
+            else if (rp.autoMeasure && r.available && rp.askedFor !== these) { rp.askedFor = these; rp.measureAsked = true; admJob.run(["restore-points", "measure-start"], () => rp.load(), () => {}); }
         }, e => { rp.loaded = true; rp.err = e; rp.v = null; });
     }
     function act(args, said, then) {
@@ -80,6 +85,21 @@ Item {
         if (typeof v.held === "number") return "Deleting files won't free space while restore points still hold them — " + gb(v.held) + " is held.";
         return "C: is low on space (" + gb(v.drive.free) + " free). Deleting files won't free space while restore points still hold them; how much they hold is being worked out.";
     }
+    // The heads-up before C: gets to the line where old restore points start to go
+    function soonText() {
+        if (!v || !v.soon) return "";
+        const head = "C: is getting low on space: " + gb(v.drive.free) + " free (" + Math.round(v.drive.freePct) + "%)."
+            + (typeof v.held === "number" ? " Restore points hold about " + gb(v.held) + "." : "");
+        return v.settings && v.settings.autoFree
+            ? head + " Below " + v.linePct + "% free (" + gb(v.lineFree) + "), Hearth removes the oldest restore points by itself and tells you which. Delete old ones now to stay ahead of it."
+            : head + " Free space for restore points automatically is off, so nothing is removed by itself: delete old ones, or turn it on below.";
+    }
+    // "Dec 1, 9:00 AM" or "Dec 1, 9:00 AM to Dec 3, 2:00 PM": which points went
+    function rangeText(names) {
+        const n = (names || []).slice().sort();
+        if (!n.length) return "";
+        return n.length === 1 ? date(n[0]) : date(n[0]) + " to " + date(n[n.length - 1]);
+    }
     function freeingText() {
         const f = v ? v.freeing : null;
         if (!f) return "";
@@ -96,6 +116,6 @@ Item {
     }
     function freedWords(b) { return typeof b === "number" ? "Frees about " + gb(b) : "How much it frees is still being worked out"; }
     // Free space now: every point older than the newest that isn't kept, and what that frees.
-    function olderThanNewest() { return points.filter(p => p.name < (v ? v.newest : "") && !p.kept); }
+    function olderThanNewest() { return points.filter(p => p.name < (v ? v.newest : "") && !p.kept && !p.protected); }
     function freeNowBytes() { const o = points.filter(p => p.name < (v ? v.newest : "")); return o.length ? o[o.length - 1].upto : null; }
 }
