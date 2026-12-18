@@ -39,7 +39,7 @@ jobs:
   shots:
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:44
-    timeout-minutes: 30
+    timeout-minutes: 55   # (the 75 pictures of the Mantel overhaul plus a slow package install went past 30)
     steps:
       - name: Install labwc and Quickshell
         run: |

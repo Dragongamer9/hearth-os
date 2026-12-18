@@ -127,6 +127,7 @@ SetPage {
         // ---- your rooms
         ColumnLayout {
             Layout.preferredWidth: 230
+            Layout.minimumWidth: 200   // (150 % and the 1280x800 handheld squeezed it until "Desk" was only "…" beside "here")
             Layout.alignment: Qt.AlignTop
             spacing: 4
             Text { text: "HEARTH › ROOMS"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; font.letterSpacing: 1.5; Layout.bottomMargin: 6 }

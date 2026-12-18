@@ -1,5 +1,6 @@
 # The Mantel overhaul, final check of every board (docs/mockups/checklists/mantel-overhaul.md) after merging bughunt (Firebox default, Liquid Glass in the apps, the glass/layout split).
 # ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-hearth-mantel-overhaul.json (Liquid Glass layout, Glass on, Couch with its own look and text size). gc- the classic layout with Glass, go- Glass off. No semicolons in these comments: the list is split on them.
+pop-clear=notify unpopAll
 ov-02-desk=blocks state
 ov-01-rooms=activities switcher
 ov-01-close=activities close
@@ -23,6 +24,7 @@ ov-05-mid=settings scroll 1100
 ov-05-look=settings scroll -1
 ov-05-close=settings close
 ov-05-back=activities switchTo default
+hh-pop-clear=notify unpopAll
 hh-ov-02-desk=blocks state
 hh-ov-01-rooms=activities switcher
 hh-ov-01-close=activities close
@@ -41,6 +43,7 @@ hh-ov-10-close=files close
 hh-ov-05-roomset=settings page rooms
 hh-ov-05-look=settings scroll -1
 hh-ov-05-close=settings close
+hd-pop-clear=notify unpopAll
 hd-ov-02-desk=blocks state
 hd-ov-h1-rooms=activities switcher
 hd-ov-h1-close=activities close
@@ -63,6 +66,7 @@ hd-ov-05-close=settings close
 hd-ov-h2-couch=activities switchTo couch
 hd-ov-h2-desk=blocks state
 hd-ov-h2-back=activities switchTo default
+gc-pop-clear=notify unpopAll
 gc-set=set {"barLayout": ""}
 gc-desk=blocks state
 gc-quick=quick toggle
