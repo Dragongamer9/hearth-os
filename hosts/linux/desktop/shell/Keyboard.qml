@@ -69,7 +69,9 @@ PanelWindow {
         stderr: SplitParser { onRead: line => console.info(line) }
         // 2: not here (an older Hearth OS or a failed build), 3: another input method has the seat: don't retry
         // 3 once: maybe one an earlier Mantel left running, which hearth-buttons ends as Mantel starts; one more try
-        onExited: code => { console.warn("hearth-labwc-im ended (" + code + ")"); if (code !== 2 && (code !== 3 || !root.imSeatRetried)) { if (code === 3) root.imSeatRetried = true; imRestart.start(); } }
+        // (2 is a known state, not a problem: the keyboard docks at the bottom as it always did; logged as info so the
+        // shell's log only warns about real ones)
+        onExited: code => { if (code === 2) console.info("hearth-labwc-im isn't here (" + root.imBin + ") or labwc has no input method: the keyboard docks at the bottom"); else console.warn("hearth-labwc-im ended (" + code + ")"); if (code !== 2 && (code !== 3 || !root.imSeatRetried)) { if (code === 3) root.imSeatRetried = true; imRestart.start(); } }
         onStarted: console.info("hearth-labwc-im: started " + root.imBin)
     }
     property bool imSeatRetried: false

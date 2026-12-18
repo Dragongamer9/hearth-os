@@ -239,20 +239,22 @@ Item {
     }
 
     // ---------------------------------------------------------------- right-click on the page
-    Component {
-        id: catcherComp
-        MouseArea {
-            z: -1
-            acceptedButtons: Qt.RightButton
-            onClicked: m => { fl.ensureOrig(); fl.menuFor = fl.secAt(m.y + y); fl.menuAt = Qt.point(m.x + x, m.y + y); fl.menuShown = fl.menuFor !== ""; }
-        }
+    // Declared here, not made later with createObject from a Qt.callLater: a page that was opened and replaced at once
+    // (Settings opens on Home, then on the page asked for) ran that call after its context was gone: "QQmlComponent:
+    // Cannot create a component in an invalid context" in the desktop test, once for every page closed that way.
+    // It sits on the page's content (its visual parent), and goes with this item.
+    MouseArea {
+        id: catcherArea
+        parent: fl.page && fl.col ? fl.page.contentItem : fl
+        visible: !!fl.page && !!fl.col
+        z: -1
+        x: fl.col ? fl.col.x : 0; y: fl.col ? fl.col.y : 0
+        width: fl.col ? fl.col.width : 0; height: fl.col ? fl.col.height : 0
+        acceptedButtons: Qt.RightButton
+        onClicked: m => { fl.ensureOrig(); fl.menuFor = fl.secAt(m.y + y); fl.menuAt = Qt.point(m.x + x, m.y + y); fl.menuShown = fl.menuFor !== ""; }
     }
-    property Item catcher: null
-    Component.onCompleted: Qt.callLater(() => {
-        AppBlocksHub.flow = fl;
-        if (!fl.page || !fl.col || fl.catcher) return;
-        fl.catcher = catcherComp.createObject(fl.page.contentItem, { x: Qt.binding(() => fl.col.x), y: Qt.binding(() => fl.col.y), width: Qt.binding(() => fl.col.width), height: Qt.binding(() => fl.col.height) });
-    })
+    readonly property Item catcher: fl.page && fl.col ? catcherArea : null
+    Component.onCompleted: AppBlocksHub.flow = fl
     property bool menuShown: false
     property string menuFor: ""
     property point menuAt: Qt.point(0, 0)
