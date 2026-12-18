@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 248,
+  "serial": 249,
   "apps": [
     {
       "id": "command-center",
@@ -408,14 +408,14 @@
       "open": "hearth-system-restore",
       "part": {
         "id": "hearth-system-restore",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-system-restore",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-system-restore-1.18.3/hearth-system-restore-1.18.3.tar.gz",
-        "sha256": "40f2ce566f5a837b23af0ade1efd32cefea0fb81535c60746b832e786955b594",
-        "size": 7202432,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-system-restore-1.18.4/hearth-system-restore-1.18.4.tar.gz",
+        "sha256": "08b8daacf1e278d322639dffafcfaaf715d9128f48db104ce7ea5e6c88c78e21",
+        "size": 7452470,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "Shows how much space your restore points use and how much is free, with Manage in Settings"
         ]
       },
       "group": "apps"
