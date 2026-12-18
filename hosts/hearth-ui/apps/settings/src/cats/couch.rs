@@ -203,6 +203,11 @@ pub fn set_look_group(look: &Map<String, Value>, group: &str, own: bool, now: &M
     o
 }
 
+/// The rooms list goes above the room's page instead of beside it from this text size up (130 %).
+pub fn stack_rooms(text: f32) -> bool {
+    text >= 1.29
+}
+
 /// The room's own text size (Msg::TextSize; activities.js setRoomText()): K > 0 makes "Font and text" Just this room
 /// (its font starts as what you have now) with that size; 0 takes the size out (Accessibility's, every room), and the
 /// group too when nothing else is left in it. Only the room changes, never desktop.json or accessibility.json.
@@ -1327,7 +1332,13 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         .spacing(12.0)
         .align_y(iced::Center),
     );
-    col = col.push(row![list, right].spacing(26.0).align_y(iced::alignment::Vertical::Top));
+    // Large text (Accessibility › Text size, or the room's own, 130 % and up): the rooms above the room's page, so the
+    // page keeps the whole width (beside the list its rows broke into one word a line at 150 %; red flag 16)
+    if stack_rooms(hearth_ui::ui::text_size()) {
+        col = col.push(column![list, right].spacing(18.0));
+    } else {
+        col = col.push(row![list, right].spacing(26.0).align_y(iced::alignment::Vertical::Top));
+    }
 
     col = col.push(head(&p, "The desktop's accent"));
     let acc = if a.sh.d_str("roomAccent") == "own" { "own" } else { "" };
@@ -1419,6 +1430,12 @@ mod tests {
         assert_eq!(res_words(&s[0]), "4K · text 150 %");
         assert_eq!(k, vec![("alsa_output.hdmi".to_string(), "TV (HDMI)".to_string())]);
         assert_eq!(parse_probe("").0.len(), 0, "nothing to read: nothing connected, no panic");
+    }
+
+    #[test]
+    fn large_text_puts_the_rooms_above_the_page() {
+        assert!(!stack_rooms(1.0) && !stack_rooms(1.15));
+        assert!(stack_rooms(1.3) && stack_rooms(1.5));
     }
 
     #[test]
