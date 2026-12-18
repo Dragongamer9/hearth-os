@@ -206,7 +206,13 @@ jobs:
       - name: Resource Monitor at rest, and the Fedora menu's dialogs
         if: always()
         run: |
-          [ -f shots/resmon-results.txt ] || { echo "::warning title=resmon::no measurements (resmon.sh didn't run)"; exit 0; }
+          if [ ! -f shots/resmon-results.txt ]; then
+            # resmon.sh runs in one shard (every Nth file in name order, as hearth-apps-rust-test.sh deals them out)
+            n=${HEARTH_SHARD#*/}; i=$(ls .github/scripts/hearth-apps-rust-shots.d/*.sh | xargs -n1 basename | grep -nx 'resmon.sh' | cut -d: -f1)
+            if [ -n "$i" ] && [ $(( (i - 1) % n + 1 )) != "${HEARTH_SHARD%/*}" ]; then echo "resmon.sh is in shard $(( (i - 1) % n + 1 ))"; exit 0; fi
+            [ -n "$(cat /tmp/shots-only 2>/dev/null)" ] && exit 0
+            echo "::warning title=resmon::no measurements (resmon.sh didn't run)"; exit 0
+          fi
           head -n 8 shots/resmon-results.txt | while read -r l; do echo "::notice title=resmon::$l"; done
           rm -f shots/resmon-results.txt
       - name: This shard's measurements next to its pictures
