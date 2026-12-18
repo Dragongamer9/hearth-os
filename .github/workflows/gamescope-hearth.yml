@@ -12,7 +12,7 @@ name: Hearth gamescope
 
 on:
   pull_request:
-    paths: ['hosts/gamescope-hearth/**', '.github/workflows/gamescope-hearth.yml', '.github/scripts/gamescope-hearth-build.sh',
+    paths: ['hosts/gamescope-hearth/**', '.github/workflows/gamescope-hearth.yml', '.github/scripts/gamescope-hearth-*',
             'hosts/linux/test/test_cooler_gamemode.py']
   workflow_dispatch:
 
@@ -131,26 +131,7 @@ jobs:
           base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/peppermint/Containerfile | head -1)
           docker pull -q "$base"
           mkdir -p /tmp/out
-          docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash -c '
-            bash /src/.github/scripts/gamescope-hearth-build.sh /src /out/gs || exit 1
-            # run it headless with software Vulkan next to Debian's own (no DRM here: the headless backend never leases;
-            # this proves the patched program starts and runs its app wherever Debian's does)
-            apt-get install -y -qq mesa-vulkan-drivers xwayland >/dev/null 2>&1
-            apt-get install -y -qq -t trixie-backports gamescope >/dev/null 2>&1
-            useradd -m t; mkdir -p /tmp/r && chown t /tmp/r && chmod 700 /tmp/r
-            gs_run() { runuser -u t -- env XDG_RUNTIME_DIR=/tmp/r HEARTH_GAMESCOPE_LEASE="$2" HEARTH_GAMESCOPE_LEASE_CMD=/out/gs/hearth-cooler-kms \
-                timeout 40 "$1" --backend headless -W 640 -H 480 -- sh -c "echo inner-ran" > /tmp/run.log 2>&1; grep -q inner-ran /tmp/run.log; }
-            stock=$(command -v gamescope || ls /usr/games/gamescope 2>/dev/null)
-            if [ -z "$stock" ] || ! gs_run "$stock" ""; then
-              echo "::warning title=headless::Debian'"'"'s own gamescope doesn'"'"'t run headless here either: $(tail -4 /tmp/run.log | tr "\n" " " | cut -c1-500)"
-            else
-              for lease in "" "DP-3"; do
-                if gs_run /out/gs/gamescope "$lease"; then echo "::notice title=headless (lease=${lease:-none})::Hearth'"'"'s gamescope ran its app, like Debian'"'"'s"
-                else echo "::error title=headless (lease=${lease:-none})::$(tail -8 /tmp/run.log | tr "\n" " " | cut -c1-900)"; exit 1; fi
-              done
-            fi
-            ls -la /out/gs
-          '
+          docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/gamescope-hearth-headless.sh /src /out/gs
           echo "::notice title=Hearth gamescope::$(cat /tmp/out/gs/VERSION 2>/dev/null); $(du -sh /tmp/out/gs | cut -f1) in all"
 
   session:

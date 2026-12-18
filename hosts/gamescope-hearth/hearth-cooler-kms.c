@@ -285,15 +285,23 @@ static uint8_t *read_frame( const char *path )
 
 static void mark_taken( const char *frame )
 {
-	char path[ 4096 ], tmp[ 4200 ];
-	snprintf( path, sizeof( path ), "%s.taken", frame );
-	snprintf( tmp, sizeof( tmp ), "%s.taken.tmp", frame );
-	FILE *f = fopen( tmp, "we" );
-	if ( !f )
+	char *path = NULL, *tmp = NULL;
+	if ( asprintf( &path, "%s.taken", frame ) < 0 )
 		return;
-	fprintf( f, "%lld\n", (long long)time( NULL ) );
-	if ( fclose( f ) == 0 )
-		rename( tmp, path );
+	if ( asprintf( &tmp, "%s.taken.tmp", frame ) < 0 )
+	{
+		free( path );
+		return;
+	}
+	FILE *f = fopen( tmp, "we" );
+	if ( f )
+	{
+		fprintf( f, "%lld\n", (long long)time( NULL ) );
+		if ( fclose( f ) == 0 )
+			rename( tmp, path );
+	}
+	free( path );
+	free( tmp );
 }
 
 static int dump( const struct kms *k, const char *out )
