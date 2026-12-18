@@ -215,7 +215,9 @@ class Firebox(Base):
         os.remove(os.path.join(self.run_dir, 'firebox-failed'))
         self.write_bin('firebox', UP_THEN_QUITS)
         r, log = self.session(DEFAULT)
-        self.assertIn('firebox ended right after starting (code 0)', log)
+        # On a busy machine the quit can land before the session saw Mantel up; both are failed starts and both copy
+        # Firebox's own lines (what this test is about).
+        self.assertTrue('firebox ended right after starting (code 0)' in log or 'firebox ended before Mantel came up (code 0)' in log, log)
         self.assertIn('firebox| wlr: the GPU went away', log)
         self.assertNotIn('firebox| ERROR: no GLES2 here', log.split('Mantel on Firebox')[-1], 'only this start')
         self.same_conf(DEFAULT)
