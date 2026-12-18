@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 245,
+  "serial": 246,
   "apps": [
     {
       "id": "command-center",
@@ -1737,15 +1737,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.8",
+        "version": "1.18.9",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.8/hearth-session-1.18.8.tar.gz",
-        "sha256": "f264a96c3263a16440c2cf833bca9cd96835e93d5ab07aca34cdd3a156edef01",
-        "size": 1566807,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.9/hearth-session-1.18.9.tar.gz",
+        "sha256": "e749334f9eee4e1f78de4bfe2ff94371ca5aed6693e2a0c72626d89b26ecdfee",
+        "size": 1567889,
         "notes": [
-          "Server mode runs the Store's Mantel dashboard, so its fixes reach Server mode too",
-          "Falls back to the built-in dashboard if the Store's one doesn't come up"
+          "Set up sign-in can never leave your packages half-installed; if it can't go ahead, the Store says why and nothing changes"
         ]
       },
       "group": "gamemode",
