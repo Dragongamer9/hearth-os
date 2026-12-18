@@ -27,7 +27,7 @@ Item {
         const m = Math.max(0, Math.round((Date.now() / 1000 - s) / 60));
         return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 24 * 60 ? Math.round(m / 60) + " h ago" : m < 48 * 60 ? "yesterday" : Math.round(m / 1440) + " days ago";
     }
-    function short(p) { const h = Quickshell.env("HOME") || ""; return p && h && p.indexOf(h) === 0 ? "~" + p.slice(h.length) : (p || ""); }
+    function homePath(p) { const h = Quickshell.env("HOME") || ""; return p && h && p.indexOf(h) === 0 ? "~" + p.slice(h.length) : (p || ""); }
     function folderOf(p) { return p ? p.substring(0, p.lastIndexOf("/")) : ""; }
     Component.onCompleted: FilesHomeData.watch(true)
     Component.onDestruction: FilesHomeData.watch(false)
@@ -144,7 +144,7 @@ Item {
                             spacing: ff.t(8)
                             Icon { name: "file"; size: ff.t(14) }
                             Line { text: rr.modelData.name || rr.p.split("/").pop(); font.pixelSize: ff.t(13); font.weight: Font.DemiBold; Layout.maximumWidth: rr.width * 0.4 }
-                            Muted { visible: ff.width > ff.t(360); text: ff.short(ff.folderOf(rr.p)); font.pixelSize: ff.t(12); Layout.fillWidth: true }
+                            Muted { visible: ff.width > ff.t(360); text: ff.homePath(ff.folderOf(rr.p)); font.pixelSize: ff.t(12); Layout.fillWidth: true }
                             Item { visible: ff.width <= ff.t(360); Layout.fillWidth: true }
                             Muted { text: ff.ago(rr.modelData.when || rr.modelData.time || rr.modelData.mtime || 0); font.pixelSize: ff.t(12) }
                         }

@@ -392,5 +392,17 @@ class NoDeadWidgetMenus(unittest.TestCase):
         self.assertIn('"Edit this room\'s desktop…"', d)
 
 
+class NoReservedNames(unittest.TestCase):
+    """CI's QML check (Build and release, Dec 18): BlockFaceFiles.qml's `function short(p)` didn't parse, because
+    `short` is a reserved word in QML. No Mantel function may be named with one."""
+
+    def test_no_function_named_with_a_reserved_word(self):
+        import re
+        bad = re.compile(r'\bfunction (short|int|long|byte|char|float|double|boolean|native|final|abstract|synchronized|'
+                         r'transient|volatile|goto|package|private|protected|public|static|enum|interface|implements)\s*\(')
+        hits = [f.name for f in SHELL.glob('*.qml') if bad.search(f.read_text())]
+        self.assertEqual(hits, [])
+
+
 if __name__ == '__main__':
     unittest.main()
