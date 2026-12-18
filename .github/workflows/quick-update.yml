@@ -211,6 +211,19 @@ jobs:
               # everyone on the fallback, so it isn't sent; the one people have keeps working.
               echo "::error title=Session::Firebox didn't build: this session isn't sent"; exit 1
             fi
+            # Hearth's gamescope (hosts/gamescope-hearth: Debian's gamescope with the cooler's screen leased out, and
+            # hearth-cooler-kms that shows the cooler's pictures in Steam's Game Mode) comes with the session, in
+            # gamescope/. The session uses it only with a cooler's screen connected and "Show the cooler screen in Game
+            # Mode" on, and goes back to the system's gamescope at once if it fails. If it doesn't build, the session
+            # ships without it (the cooler's screen stays dark in Game Mode, as before).
+            if docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/gamescope-hearth-build.sh /src /out/gs 2>&1 | tail -15 \
+               && [ -x /tmp/out/gs/gamescope ] && [ -x /tmp/out/gs/gamescopereaper ] && [ -x /tmp/out/gs/hearth-cooler-kms ]; then
+              mkdir -p /tmp/part/gamescope/
+              install -m755 /tmp/out/gs/gamescope /tmp/out/gs/gamescopereaper /tmp/out/gs/hearth-cooler-kms /tmp/part/gamescope/
+              install -m644 /tmp/out/gs/LICENSE /tmp/out/gs/SOURCE.txt /tmp/out/gs/VERSION /tmp/part/gamescope/
+            else
+              echo "::warning title=Session::Hearth's gamescope didn't build: this session ships without it (the cooler's screen stays dark in Game Mode)"
+            fi
             echo "INNER=nimbus-session" >> "$GITHUB_ENV"
           elif [ "$APP" = hearth-boot-checks ]; then
             # Boot checks (hosts/boot-checks; the owner chose the Store route, Dec 12): the fixed hearth-etc-guard put in

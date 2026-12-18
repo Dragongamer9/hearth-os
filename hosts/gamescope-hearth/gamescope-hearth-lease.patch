@@ -1,0 +1,57 @@
+diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
+index 1d34eba..57c2d7a 100644
+--- a/src/Backends/DRMBackend.cpp
++++ b/src/Backends/DRMBackend.cpp
+@@ -54,6 +54,10 @@
+ 
+ #include "gamescope-control-protocol.h"
+ 
++// Hearth: the cooler's screen leased out (hosts/gamescope-hearth in hearth-os)
++#include "hearth_lease.h"
++static struct hearth_lease g_HearthLease = {};
++
+ static constexpr bool k_bUseCursorPlane = false;
+ 
+ extern int g_nPreferredOutputWidth;
+@@ -836,6 +840,13 @@ static bool refresh_state( drm_t *drm )
+ 			}
+ 		}
+ 
++		// Hearth: the leased cooler's screen is never one of gamescope's screens
++		if ( g_HearthLease.connector && uConnectorId == g_HearthLease.connector )
++		{
++			drmModeFreeConnector( pConnector );
++			continue;
++		}
++
+ 		if ( !drm->connectors.contains( uConnectorId ) )
+ 		{
+ 			drm->connectors.emplace(
+@@ -923,6 +934,27 @@ static bool get_resources(struct drm_t *drm)
+ 		}
+ 	}
+ 
++	// Hearth: lease the cooler's screen out before the main screen is set up, and leave its CRTC and the planes only
++	// that CRTC can use out of everything gamescope does (so no commit of gamescope's ever touches them). Nothing
++	// asked for, or anything that doesn't fit: nothing leased, gamescope as before.
++	{
++		const char *pszLease = getenv( "HEARTH_GAMESCOPE_LEASE" );
++		if ( pszLease && *pszLease )
++		{
++			if ( hearth_lease_start( drm->fd, pszLease, getenv( "HEARTH_GAMESCOPE_LEASE_CMD" ), 2, &g_HearthLease ) )
++			{
++				const uint32_t uMask = 1u << g_HearthLease.crtc_index;
++				std::erase_if( drm->crtcs, []( const std::unique_ptr< gamescope::CDRMCRTC > &pCRTC ) { return pCRTC->GetObjectId() == g_HearthLease.crtc; } );
++				std::erase_if( drm->planes, [uMask]( const std::unique_ptr< gamescope::CDRMPlane > &pPlane ) { return pPlane->GetObjectId() == g_HearthLease.plane || pPlane->GetModePlane()->possible_crtcs == uMask; } );
++				drm_log.infof( "hearth: %s leased to the cooler's screen helper (CRTC %u, plane %u, helper pid %d)%s%s", g_HearthLease.name, g_HearthLease.crtc, g_HearthLease.plane, (int)g_HearthLease.helper, g_HearthLease.why[0] ? ": " : "", g_HearthLease.why );
++			}
++			else
++			{
++				drm_log.infof( "hearth: the cooler's screen isn't leased (%s); gamescope as usual", g_HearthLease.why );
++			}
++		}
++	}
++
+ 	return refresh_state( drm );
+ }
+ 

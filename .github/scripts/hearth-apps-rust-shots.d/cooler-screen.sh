@@ -90,7 +90,12 @@ cooler_pages() {
   run "cooler-4-playing$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-game.json "$CB" --page playing
   run "cooler-5-warnings$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB" --page warnings
   run "cooler-6-screen$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json HEARTH_COOLER_SCREENS=/tmp/cooler-no-lcd.json HEARTH_COOLER_STATUS=/tmp/cooler-status-err.json "$CB" --page screen
+  # Steam's Game Mode with Hearth's gamescope stopped (the session went back to the regular one): why, and Try again;
+  # "Show the cooler screen in Game Mode" below it
+  run "cooler-6-screen-gamemode$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json HEARTH_COOLER_STATUS=/tmp/cooler-status-gm.json "$CB" --page screen
 }
+printf '{"face": "temps", "gameMode": true, "gamescopeFailed": true, "error": "Dark in Game Mode: Hearth\x27s gamescope stopped Game Mode (Dec 18, 3:12 AM: ended right after starting (code 1)), so Game Mode uses the regular one", "at": %s000}\n' "$(date +%s)" > /tmp/cooler-status-gm.json
+python3 -c 'import json; json.load(open("/tmp/cooler-status-gm.json"))'
 cooler_pages ""
 run cooler-7-settings hearth-settings 0 env $CE PATH="$CH/.local/bin:$PATH" "$BIN/hearth-settings-app" --page cooler-screen
 swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5

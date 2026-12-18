@@ -93,6 +93,16 @@ game mode. Also need to add a option that turns off the game modes".
   `HEARTH_GM_RECOVERY=1`), so there's always a working screen. First-time setup runs as before, then goes to Desktop
   Mode. Never off on the live USB or for an extra multi-seat player. Tests: `hosts/linux/test/test_game_modes_off.py`.
 
+## A cooler's screen in Game Mode
+
+gamescope drives one screen and turns the graphics card's other screens off, an AIO cooler's little LCD too. With
+Hearth Cooler Screen on, a cooler's screen connected and **Show the cooler screen in Game Mode** on (Hearth Cooler
+Screen › Screen, Settings › Hearth › Cooler screen; on unless you turn it off), Steam Game Mode starts with **Hearth's
+gamescope** (Debian's gamescope plus a DRM lease of the cooler's screen; it comes with the Session part from the Hearth
+Store), which hands that one screen to `hearth-cooler-kms` to show the faces. Anything missing, or Hearth's gamescope
+failing within 20 seconds or crashing: Steam Game Mode with the system's gamescope, at once, as before (that copy isn't
+tried again; Try again in Hearth Cooler Screen). Details: [hosts/gamescope-hearth](../hosts/gamescope-hearth/README.md).
+
 ## What you get
 
 - **Steam's own Game Mode**: Steam's home, library, store, Quick Access menu, overlay and keyboard, full screen in

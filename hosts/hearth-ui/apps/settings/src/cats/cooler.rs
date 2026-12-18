@@ -175,6 +175,10 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     // Settings › Power's screen-off leaves the cooler's screen on unless you choose (hearth-screen-power; chris-hearth, Dec 17)
     let idle = b(cf, "offIdle", false);
     c = c.push(srow(&p, G::Power, "Turn off with the other screens when the PC is idle", if idle { "On: it goes dark with them" } else { "Off: it keeps showing while the others are off" }, switch(&p, idle, Some(Msg::Set("offIdle", json!(!idle))))));
+    // Steam's Game Mode (the owner, Dec 18): Hearth's gamescope leases the cooler's screen; the session reads this as
+    // Game Mode starts (nimbus-session's cooler block), so it takes effect from the next start
+    let gm = b(cf, "gameMode", true);
+    c = c.push(srow(&p, G::Pad, "Show the cooler screen in Game Mode", if gm { "On: from the next time Steam's Game Mode starts (with the Session update from the Hearth Store)" } else { "Off: it's dark while Steam's Game Mode runs" }, switch(&p, gm, Some(Msg::Set("gameMode", json!(!gm))))));
     let up = cf.get("rotate").and_then(|r| r.as_str()).unwrap_or("upright") != "upside-down";
     c = c.push(srow(&p, G::Restore, "Turn the picture", "To match how the pump is mounted", seg(&p, vec![("Upright".into(), up, Some(Msg::Set("rotate", json!("upright")))), ("Upside down".into(), !up, Some(Msg::Set("rotate", json!("upside-down"))))])));
     c = c.push(head(&p, "Warnings"));
