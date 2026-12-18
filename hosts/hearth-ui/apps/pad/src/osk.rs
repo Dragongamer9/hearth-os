@@ -1,6 +1,6 @@
 //! Hearth's on-screen keyboard engine (ui/osk/hearth-osk.js, copied to desktop/shell/osk by tools/osk-sync.py) run
 //! as it is in QuickJS, as Mantel's Keyboard.qml runs it in QML: the same layouts, word lists, suggestions, accents,
-//! Ember Wheel and split sticks, the same settings (~/.config/nimbus/osk.json, read only) and learned words
+//! Ember Wheel and split sticks, the same settings (~/.config/nimbus/osk.json, changed only from Options) and learned words
 //! (~/.local/share/nimbus/osk-words.json, shared with Game Mode's keyboard and written the safe way). The engine says
 //! what to type (emit / key, sent on to hearth-pad, which types through its uinput keyboard: KWin has no wtype) and
 //! what to draw (engine.view(), parsed into [`Vm`]).

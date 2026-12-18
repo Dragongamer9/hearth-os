@@ -57,6 +57,9 @@ pub struct Conf {
     pub night_to: u32,
     pub night_pct: u32,
     pub off_locked: bool,
+    /// Turn off with the other screens when the PC is idle ("offIdle"): off unless you turn it on, so the screen keeps
+    /// showing while Settings › Power turns the others off (hearth-screen-power; chris-hearth, Dec 17).
+    pub off_idle: bool,
     /// Your picture or GIF (a path), if one was picked.
     pub picture: String,
     /// On: the service is made and runs (the app's first switch).
@@ -117,6 +120,7 @@ impl Conf {
             night_to: num(v, "nightTo", 7.0).clamp(0.0, 23.0) as u32,
             night_pct: num(v, "nightPct", 20.0).clamp(5.0, 100.0) as u32,
             off_locked: yes(v, "offLocked", true),
+            off_idle: yes(v, "offIdle", false),
             picture: word(v, "picture", ""),
             on: yes(v, "on", false),
         }
@@ -195,6 +199,8 @@ mod tests {
         assert_eq!(crate::temp_in(c.gpu_hot, true).round(), 176.0);
         assert_eq!(crate::temp_in(c.coolant_hot, true).round(), 104.0);
         assert!(!c.on, "off until you turn it on");
+        assert!(!c.off_idle, "stays on while the other screens sleep, unless you choose");
+        assert!(Conf::from(&json!({"offIdle": true})).off_idle);
     }
 
     #[test]

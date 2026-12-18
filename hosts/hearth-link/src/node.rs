@@ -650,6 +650,7 @@ impl Node {
             "family.sync" => self.clone().family_answer(peer, req).await,
             o if o.starts_with("moonlight.") => self.clone().moon_answer(peer, op, req).await,
             o if o.starts_with("family.") => self.clone().family_request(peer, op, req).await,
+            "theater.exchange" => self.theater_exchange(peer, req),
             o if o.starts_with("saves.") => self.clone().saves_answer(peer, op, req).await,
             o if o.starts_with("device.") || o.starts_with("devices.") => self.clone().health_answer(peer, op, req).await,
             o if o.starts_with("bench.") => self.clone().bench_answer(peer, op, req).await,
@@ -1232,6 +1233,7 @@ impl Node {
                 Ok(Value::Null)
             }
             "transfer.clear" => { crate::lock(&self.jobs).retain(|j| !matches!(j.state().as_str(), "done" | "cancelled")); Ok(Value::Null) }
+            "theater.now" => self.theater_pass().await,
             "sync.now" => {
                 let ids: Vec<String> = match a["peer"].as_str() { Some(p) => vec![p.to_string()], None => crate::lock(&self.peers).mine().map(|p| p.id.clone()).collect() };
                 let mut out = serde_json::Map::new();

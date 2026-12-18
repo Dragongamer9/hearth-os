@@ -2422,11 +2422,48 @@ def kokoro_argv(addrs):
     return argv
 
 
-def kokoro_reason(code):
-    """Why a voice start failed, in plain words. 127 is crun saying the program inside the image could not be started."""
-    if int(code) == 127:
-        return "the voice program couldn't be started"
+def kokoro_reason(code, err=''):
+    """Why a voice start failed, in plain words, from Podman's own last lines (err) and its exit code.
+    127: the runtime couldn't find the program inside the image (chris-hearth, Dec 12 and again Dec 14 with the full
+    paths: crun said "executable file ... not found" for files the image has, so its copy on this PC is damaged).
+    125: Podman itself refused (the image gone, the port taken, the user namespace not set up)."""
+    e = (err or '').lower()
+    code = int(code)
+    if 'address already in use' in e or ('bind' in e and 'in use' in e):
+        return 'port %d is already used by another program (your own Kokoro, or another app)' % KOKORO_PORT
+    if 'image not known' in e or 'no such image' in e or 'image not found' in e:
+        return KOKORO_MISSING
+    if 'newuidmap' in e or 'subuid' in e or 'insufficient uids' in e:
+        return 'Podman isn\'t set up for your account (no user ID range in /etc/subuid)'
+    if 'no space left' in e:
+        return 'the disk is full'
+    if code == 127 or ('executable file' in e and 'not found' in e):
+        return KOKORO_DAMAGED if kokoro_image_ok() is False else "the voice program couldn't be started"
+    if code == 126:
+        return "the voice program inside the image couldn't be run"
+    if code == 125:
+        return 'Podman couldn\'t start it'
+    if code in (137, 143):
+        return 'it was stopped from outside (out of memory, or something ended it)'
     return 'it stopped with an error'
+
+
+# What the reason says when Try again should download the image again rather than only start it once more.
+KOKORO_DAMAGED = 'its download on this PC is damaged (files are missing from the image): Try again downloads it again'
+KOKORO_MISSING = 'its download is missing from this PC: Try again downloads it again'
+
+
+def kokoro_image_ok():
+    """Are the files the voice program needs really in the pinned image on this PC? True, False, or None when it
+    can't tell. Looked at through `podman image mount` inside `podman unshare` (rootless), read only, unmounted after."""
+    ref = kokoro_ref()
+    if not ref or not podman_ok():
+        return None
+    script = ('m=$(podman image mount "$1" 2>/dev/null) || exit 3; [ -n "$m" ] || exit 3; r=0; '
+              'for f in /app/entrypoint.sh /usr/bin/bash /app/.venv/bin/python /app/api/src/main.py; do '
+              '[ -e "$m$f" ] || [ -L "$m$f" ] || r=1; done; podman image unmount "$1" >/dev/null 2>&1; exit $r')
+    code, _ = cmd(['podman', 'unshare', 'sh', '-c', script, 'sh', ref], 60)
+    return True if code == 0 else False if code == 1 else None
 
 
 def kokoro_gave_up():
@@ -2446,10 +2483,11 @@ def kokoro_clear_stop():
     sio.update_json(HOME_AI_STATE, change)
 
 
-def kokoro_note_fail(code):
+def kokoro_note_fail(code, err=''):
     """Count a start that died at once. After a few inside a few minutes, stop and remember why. (stop, reason)."""
     now = int(time.time())
-    reason = kokoro_reason(code)
+    reason = kokoro_reason(code, err)
+    detail = (err or '').strip().splitlines()[-1][:200] if (err or '').strip() else ''
     box = {}
 
     def change(d):
@@ -2460,29 +2498,37 @@ def kokoro_note_fail(code):
             n = 0
         n += 1
         stop = n >= KOKORO_GIVE_UP
-        cur.update(quickFails=n, quickAt=now, stopped=stop, stopReason=reason if stop else '')
+        cur.update(quickFails=n, quickAt=now, stopped=stop, stopReason=reason if stop else '', lastReason=reason,
+                   lastDetail=detail, lastCode=int(code))
         d['kokoro'] = cur
         box['stop'] = stop
     sio.update_json(HOME_AI_STATE, change)
     return bool(box.get('stop')), reason
 
 
-def kokoro_finish(code, ran_sec):
+def kokoro_finish(code, ran_sec, err=''):
     """Once the container has exited: ('ok',), ('retry', code) or ('stop', reason).
     A start that dies within KOKORO_QUICK_SEC counts. One that stayed up resets the count."""
     if code == 0 or ran_sec >= KOKORO_QUICK_SEC:
         ai_state_set('kokoro', quickFails=0, quickAt=0, stopped=False, stopReason='')
         return ('ok',) if code == 0 else ('retry', int(code))
-    stop, why = kokoro_note_fail(code)
+    stop, why = kokoro_note_fail(code, err)
     return ('stop', why) if stop else ('retry', int(code))
 
 
 def kokoro_exec(argv):
-    """Run the container until it exits. Its own output stays on this process, so the log keeps it. Tests replace this."""
+    """Run the container until it exits: (exit code, Podman's last lines). Its output still goes to this process's own
+    output line by line, so the log keeps it; the last lines are kept for the reason. Tests replace this."""
     try:
-        return subprocess.call(argv, stdin=subprocess.DEVNULL)
-    except OSError:
-        return 127
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors='replace')
+    except OSError as e:
+        return 127, str(e)
+    tail = []
+    for line in p.stderr:
+        sys.stderr.write(line)
+        sys.stderr.flush()
+        tail = (tail + [line.rstrip()])[-8:]
+    return p.wait(), '\n'.join(tail)
 
 
 def voices_health(k):
@@ -2495,7 +2541,7 @@ def voices_health(k):
     props = unit_show(AI_UNITS['kokoro'], user=True)
     if str(props.get('ExecMainStatus') or '') == '127' and props.get('ActiveState') not in ('active', 'reloading'):
         if props.get('Result') in ('exit-code', 'start-limit-hit') or props.get('SubState') == 'auto-restart' or props.get('ActiveState') == 'failed':
-            return True, kokoro_reason(127)
+            return True, (ai_state().get('kokoro') or {}).get('lastReason') or "the voice program couldn't be started"
     why = fail_reason(props)
     return bool(why), why
 
@@ -2507,14 +2553,41 @@ def voices_row(on, paused):
     return {'on': on, 'active': active, 'failing': failing, 'failReason': reason}
 
 
+KOKORO_TRY_WAIT = 25       # Try again: seconds it must stay up before Settings says it's running
+
+
 def kokoro_try_again():
-    """Settings › Try again: forget the stop and start the user service once more."""
+    """Settings › Try again: forget the stop and start the user service once more, and say so only if it stays up.
+    When its download is damaged or missing, it's downloaded again (by the pinned digest) and started after."""
+    st = ai_state().get('kokoro') or {}
+    why = st.get('stopReason') or st.get('lastReason') or ''
+    if why in (KOKORO_DAMAGED, KOKORO_MISSING) or not kokoro_installed():
+        ref = kokoro_ref()
+        if not ref:
+            raise Fail('Kokoro\'s image isn\'t pinned in this Hearth version')
+        cmd(['systemctl', '--user', 'stop', AI_UNITS['kokoro']], 60)
+        cmd(['podman', 'rmi', '--force', ref], 120)
+        kokoro_clear_stop()
+        ai_state_set('kokoro', lastReason='', lastDetail='')
+        start_job('kokoro', ['voices-job'])
+        return {'restarted': False, 'reinstalling': True,
+                'note': 'Downloading AI voices again (a few GB); they start by themselves when it\'s done'}
     kokoro_clear_stop()
     cmd(['systemctl', '--user', 'reset-failed', AI_UNITS['kokoro']], 20)
     code, out = cmd(['systemctl', '--user', 'restart', AI_UNITS['kokoro']], 40)
     if code != 0:
         raise Fail((out or 'AI voices didn\'t start').strip()[-200:])
-    return {'restarted': True}
+    until = time.monotonic() + KOKORO_TRY_WAIT
+    while True:
+        st = ai_state().get('kokoro') or {}
+        if st.get('quickFails') or st.get('stopped'):
+            raise Fail('AI voices still didn\'t start: %s. Show log says what they printed' % (st.get('lastReason') or 'it stopped'))
+        if time.monotonic() >= until:
+            break
+        time.sleep(1)
+    if not unit_active(AI_UNITS['kokoro'], user=True):
+        raise Fail('AI voices didn\'t stay running. Show log says what they printed')
+    return {'restarted': True, 'note': 'AI voices are running again ✓'}
 
 
 def ai_run(kind):
@@ -2555,8 +2628,9 @@ def ai_run(kind):
         return {'stopped': True, 'reason': why}
     argv = kokoro_argv(addrs)
     started = time.monotonic()
-    code = kokoro_exec(argv)
-    done = kokoro_finish(code, time.monotonic() - started)
+    got = kokoro_exec(argv)
+    code, err = got if isinstance(got, tuple) else (got, '')
+    done = kokoro_finish(code, time.monotonic() - started, err)
     if done[0] == 'stop':
         return {'stopped': True, 'reason': done[1]}
     if done[0] == 'retry':
