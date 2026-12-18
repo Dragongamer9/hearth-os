@@ -313,6 +313,8 @@ RP_CAP_PCTS = (5, 10, 15, 20, 25, 30, 40, 50)
 RP_MARGIN = 2            # auto-drop stops this many points above the line (10% → until 12% free)
 HOURLY, DAILY = 24, 14   # hearth-hwset snapshot's own retention (snapshots_to_keep)
 HELD_WARN_PCT = 10       # the warning shows when restore points hold more than this much of C:
+SOON_PCT = 5             # the heads-up: C: is within this many points of the line where old points start to go
+MOUNTINFO = '/proc/self/mountinfo'
 GB = 1000 ** 3
 GAME_ENV = (b'SteamGameId=', b'STEAM_COMPAT_APP_ID=', b'HEARTH_PROTON_KEY=', b'HEARTH_GAME=1')
 NOT_GAMES = {'steam', 'steamwebhelper', 'steam-runtime-launcher-service', 'srt-bwrap', 'pressure-vessel-wrap', 'reaper',
@@ -372,6 +374,35 @@ def snap_time(name):
         return int(time.mktime(time.strptime(name, '%Y-%m-%d_%H%M')))
     except (ValueError, OverflowError):
         return None
+
+
+def in_use(points, mountinfo=None):
+    """Names of points something runs from or has open as a mount: the system started from one (its root is that
+    snapshot), or it's mounted somewhere. They're never deleted (red flag 2)."""
+    try:
+        with open(mountinfo or MOUNTINFO) as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return set()
+    out = set()
+    for ln in lines:
+        f = ln.split(' ')
+        if len(f) < 5:
+            continue
+        root, where = f[3].replace('\\040', ' '), f[4].replace('\\040', ' ')
+        for p in points:
+            tail = '/%s/%s' % (SNAPDIR if not p['kept'] else KEPTDIR, p['name'])
+            if root.rstrip('/').endswith(tail) or where == p.get('path') or where.startswith((p.get('path') or '\0') + '/'):
+                out.add(p['name'])
+    return out
+
+
+def protected(points, mountinfo=None):
+    """{name: why} for the points that can't be deleted: the newest (your latest copy) and any in use."""
+    out = {n: 'in use' for n in in_use(points, mountinfo)}
+    if points:
+        out.setdefault(max(p['name'] for p in points), 'newest')
+    return out
 
 
 def with_kinds(points, hourly=HOURLY):
@@ -655,8 +686,8 @@ def drop_candidates(points):
     """What auto-drop may remove, oldest first: never a kept (pinned) point, never the newest restore point."""
     if not points:
         return []
-    newest = max(p['name'] for p in points)
-    return [p for p in sorted(points, key=lambda p: p['name']) if not p['kept'] and p['name'] != newest]
+    keep = protected(points)
+    return [p for p in sorted(points, key=lambda p: p['name']) if not p['kept'] and p['name'] not in keep]
 
 
 def low(size, free, pct):
@@ -826,6 +857,12 @@ def rp_delete(names):
     pts = [_point(home, n) for n in names]
     if not pts:
         raise Fail('which restore point?')
+    keep = protected(rp_points(home))
+    for p in pts:
+        if keep.get(p['name']) == 'newest':
+            raise Fail("the newest restore point stays: it's your latest copy of your files (a newer one replaces it within the hour)")
+        if p['name'] in keep:
+            raise Fail("that restore point is in use right now, so it can't be deleted")
     free = drive(home)[1]
     done = []
     try:
@@ -841,7 +878,8 @@ def rp_delete(names):
 
 def older_than(points, name):
     """Every point older than NAME that isn't kept (pinned)."""
-    return [p['name'] for p in points if p['name'] < name and not p['kept']]
+    keep = protected(points)
+    return [p['name'] for p in points if p['name'] < name and not p['kept'] and p['name'] not in keep]
 
 
 def rp_delete_older(name):
@@ -929,7 +967,9 @@ def rp_list():
     exact = sorted(sz.get('names') or []) == sorted(p['name'] for p in points)
     per = sz.get('points') if exact and isinstance(sz.get('points'), dict) else {}
     working = sz.get('state') == 'working' and _alive(sz.get('pid'))
+    keep = protected(points)
     for p in points:
+        p['protected'] = keep.get(p['name'], '')
         m = per.get(p['name']) or {}
         p['alone'] = m.get('alone')
         p['upto'] = m.get('upto')
@@ -954,6 +994,10 @@ def rp_list():
     events = _load('auto.json').get('events') or []
     held_now = total if isinstance(total, (int, float)) else None
     is_low = low(size, free, s['minFreePct'])
+    # The heads-up before it gets there: C: within SOON_PCT points of the line (the line is minFreePct with the rule
+    # on, else the same 10% the desktop's low-space warning uses), and restore points are there to hold space.
+    line_pct = s['minFreePct'] if s['autoFree'] else RP_DEFAULTS['minFreePct']
+    soon = bool(points) and not is_low and low(size, free, line_pct + SOON_PCT)
     warn = bool(points) and ((held_now is not None and size and held_now > size * HELD_WARN_PCT / 100.0) or is_low)
     due = []
     if points and not game_running():
@@ -968,6 +1012,7 @@ def rp_list():
         'drive': {'size': size, 'free': free, 'freePct': round(100.0 * free / size, 1) if size else 0, 'low': is_low},
         'settings': s, 'timer': timer, 'retention': retention_text(timer),
         'warn': warn, 'held': held_now,
+        'soon': soon, 'linePct': line_pct, 'lineFree': int(size * line_pct / 100.0) if size else 0,
         'freeing': freeing, 'lastAuto': events[-1] if events else None,
         'autoDue': bool(due),
     }

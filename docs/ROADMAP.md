@@ -8,6 +8,15 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Restore points no longer eat the drive unseen (the owner's Legion Go, Dec 12: the hourly snapshots of his files
+  held ~440 GB and deleting files freed nothing). Settings › System › Storage › Restore points in both Settings apps:
+  each point's real size and the total, read again live while the page is open; delete any point (asks first) or all
+  old ones at once; Keep a point; "Free space for restore points automatically" (on by default, 5–25 %, 10 %) drops the
+  oldest when C: falls under the line and a notification names which went and how much came back; a heads-up
+  notification and note when C: is within 5 % of that line, before anything goes; the newest point and one in use are
+  never deleted, by hand or by the rule; System Restore says where they are (Manage in Settings); Task Manager › Disk
+  and Hearth Files show them. Ships as Store updates: Hearth Storage helper, Settings, Mantel, System Restore, Task
+  Manager, Files. Tests: hosts/linux/test/test_restore_points.py (needs testing on a device)
 - [x] Server mode's dashboard and Settings › Home server work again with the Store's Home server helper installed (the
   owner's NVIDIA PC, Dec 16: the dashboard broke every 4 seconds): a root helper hands its process over to its Store
   copy only when run as a program, never when loaded for its checks (an older image's helper is loaded with the same
