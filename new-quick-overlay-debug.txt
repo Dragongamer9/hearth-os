@@ -1,0 +1,28 @@
+== appops
+SYSTEM_ALERT_WINDOW: allow; time=+4s241ms ago (running)
+== windows
+  Window #7 Window{7eb9211 u0 Hearth Truck quick switch}:
+    mOwnerUid=10192 showForAllUsers=false package=dev.hearthos.truck.debug appop=SYSTEM_ALERT_WINDOW
+    WindowStateAnimator{2d100d6 Hearth Truck quick switch}:
+      mSurface=Surface(name=Hearth Truck quick switch)/@0xcc2bf57
+  Window #8 Window{1944e16 u0 Hearth Truck quick switch}:
+    mOwnerUid=10192 showForAllUsers=false package=dev.hearthos.truck.debug appop=SYSTEM_ALERT_WINDOW
+    WindowStateAnimator{9822a44 Hearth Truck quick switch}:
+      mSurface=Surface(name=Hearth Truck quick switch)/@0x9e4e72d
+  Window #9 Window{bf7ebf2 u0 HearthTruckBar}:
+    mOwnerUid=10192 showForAllUsers=false package=dev.hearthos.truck.debug appop=SYSTEM_ALERT_WINDOW
+    WindowStateAnimator{eb45462 HearthTruckBar}:
+      mSurface=Surface(name=HearthTruckBar)/@0xa49f9f3
+  Window #14 Window{c2bb2ba u0 dev.hearthos.truck.debug/dev.hearthos.truck.MainActivity}:
+    mOwnerUid=10192 showForAllUsers=false package=dev.hearthos.truck.debug appop=NONE
+    mBaseLayer=21000 mSubLayer=0    mToken=ActivityRecord{4bccf9b u0 dev.hearthos.truck.debug/dev.hearthos.truck.MainActivity t163}
+    mActivityRecord=ActivityRecord{4bccf9b u0 dev.hearthos.truck.debug/dev.hearthos.truck.MainActivity t163}
+    WindowStateAnimator{dd8cee5 dev.hearthos.truck.debug/dev.hearthos.truck.MainActivity}:
+     topApp=ActivityRecord{4bccf9b u0 dev.hearthos.truck.debug/dev.hearthos.truck.MainActivity t163}
+     snapshot=TaskSnapshot{ mId=1797568734177 mCaptureTime=1875488189043 mTopActivityComponent=dev.hearthos.truck.debug/dev.hearthos.truck.MainActivity mSnapshot=android.hardware.HardwareBuffer@e780dba (960x1536) mColorSpace=sRGB IEC61966-2.1 (id=0, model=RGB) mOrientation=1 mRotation=0 mTaskSize=Point(1200, 1920) mContentInsets=[0,0][0,0] mLetterboxInsets=[0,0][0,0] mIsLowResolution=false mIsRealSnapshot=true mWindowingMode=1 mAppearance=0 mIsTranslucent=false mHasImeSurface=false
+== log
+12-18 04:37:51.676 22100 22100 I HearthTruck: bar over other apps: shown
+12-18 04:38:07.987 22332 22332 I HearthTruck: bar over other apps: shown
+12-18 04:38:22.123 22486 22486 I HearthTruck: bar over other apps: shown
+12-18 04:38:36.104 22623 22623 I HearthTruck: bar over other apps: shown
+12-18 04:38:52.745 22796 22796 I HearthTruck: bar over other apps: shown
