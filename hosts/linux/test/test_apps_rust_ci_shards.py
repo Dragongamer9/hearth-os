@@ -37,6 +37,9 @@ class Shards(unittest.TestCase):
                 self.assertNotRegex(t, r'(^|[\s;(])%s=' % v, '%s sets %s, the pictures loop\'s own' % (f.name, v))
         self.assertIn('echo "$shot_name $((SECONDS - shot_t0))s" >> /tmp/shots-times', SH)
 
+    def test_inside_base_is_debian(self):
+        self.assertIn("os-bases/peppermint/Containerfile", WF.split("  inside-base:")[1].split("\n\n")[0])
+
     def test_files_that_need_another_stay_with_it(self):
         self.assertIn('settings-zgame-mode|settings-zlabwc) shot_anchor=settings-system', SH)
         self.assertIn('zz-scale) shot_anchor=helper', SH)
