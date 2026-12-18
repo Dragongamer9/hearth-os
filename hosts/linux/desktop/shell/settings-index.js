@@ -770,6 +770,11 @@ var ENTRIES = [
 "i": "power"
 },
 {
+"t": "Show the cooler screen in Game Mode",
+"p": "cooler-screen",
+"i": "pad"
+},
+{
 "t": "Turn the picture",
 "p": "cooler-screen",
 "d": "To match how the pump is mounted",

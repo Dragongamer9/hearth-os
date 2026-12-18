@@ -64,6 +64,10 @@ pub struct Conf {
     /// Turn off with the other screens when the PC is idle ("offIdle"): off unless you turn it on, so the screen keeps
     /// showing while Settings › Power turns the others off (hearth-screen-power; chris-hearth, Dec 17).
     pub off_idle: bool,
+    /// Show the cooler screen in Game Mode ("gameMode"): on unless you turn it off (board 4: Game Mode's games on the
+    /// cooler's screen). Steam's Game Mode then starts with Hearth's gamescope, which leases the cooler's screen to its
+    /// helper (nimbus-session's cooler block, hosts/gamescope-hearth); read by the session when Game Mode starts.
+    pub game_mode: bool,
     /// Your picture or GIF (a path), if one was picked.
     pub picture: String,
     /// On: the service is made and runs (the app's first switch).
@@ -142,6 +146,7 @@ impl Conf {
             night_pct: num(v, "nightPct", 20.0).clamp(5.0, 100.0) as u32,
             off_locked: yes(v, "offLocked", true),
             off_idle: yes(v, "offIdle", false),
+            game_mode: yes(v, "gameMode", true),
             picture: word(v, "picture", ""),
             on: yes(v, "on", false),
             ithil_look: pick_word(v, "ithilLook", &["orange", "black"]),
@@ -227,6 +232,8 @@ mod tests {
         assert!(!c.on, "off until you turn it on");
         assert!(!c.off_idle, "stays on while the other screens sleep, unless you choose");
         assert!(Conf::from(&json!({"offIdle": true})).off_idle);
+        assert!(c.game_mode, "board 4: Game Mode's games show on the cooler's screen unless you turn it off");
+        assert!(!Conf::from(&json!({"gameMode": false})).game_mode);
         // the Ithil room boards: orange, realistic, her room on, her day, words for 15 seconds
         assert_eq!((c.ithil_look.as_str(), c.ithil_style.as_str(), c.ithil_room, c.ithil_doing.as_str(), c.ithil_bubble), ("orange", "real", true, "auto", 15));
     }

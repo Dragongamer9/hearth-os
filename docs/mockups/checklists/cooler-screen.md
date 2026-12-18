@@ -41,6 +41,7 @@ Release: next
 - [x] The game face, with Iron Horizon is running: this face takes over — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "is running: this face takes over"
 - [x] Show game stats while a game runs (Steam, Game Mode, Beacon and Hearth games…) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Show game stats while a game runs"
 - [x] What it shows: frames a second, GPU temperature, GPU load, CPU load, graphics memory, how long you've played — hosts/hearth-ui/apps/cooler-screen/src/conf.rs: "How long you've played"
+- [x] Game Mode's games on the cooler's screen too: Hearth's gamescope leases it to hearth-cooler-kms in Steam's Game Mode, "Show the cooler screen in Game Mode" (needs testing on a device) — hosts/linux/session/nimbus-session: "HEARTH_GAMESCOPE_LEASE=\"$cgs_out\""
 - [x] Frames a second come from the game's own counter (MangoHud) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Frames a second come from the game's own counter (MangoHud)"
 
 ## Board 5: Warnings

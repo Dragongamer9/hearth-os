@@ -117,6 +117,14 @@ SetPage {
             checked: page.v("offIdle", false)
             onToggled: on => page.change({ offIdle: on })
         }
+        // Steam's Game Mode (Dec 18): Hearth's gamescope leases the cooler's screen; read as Game Mode starts
+        SetSwitch {
+            Layout.fillWidth: true
+            icon: "pad"; title: "Show the cooler screen in Game Mode"
+            sub: page.v("gameMode", true) ? "On: from the next time Steam's Game Mode starts (with the Session update from the Hearth Store)" : "Off: it's dark while Steam's Game Mode runs"
+            checked: page.v("gameMode", true)
+            onToggled: on => page.change({ gameMode: on })
+        }
         SetChoice {
             Layout.fillWidth: true
             icon: "display"; title: "Turn the picture"; sub: "To match how the pump is mounted"

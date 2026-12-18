@@ -1,0 +1,172 @@
+# Hearth's gamescope (hosts/gamescope-hearth): the cooler's screen in Steam's Game Mode. Nothing here ships anything
+# (the Session part carries it: quick-update.yml).
+#   lease    the lease code and the helper on a real (virtual) graphics card, vkms: which display engine and plane it
+#            takes (unit tests), a stand-in gamescope leasing the screen with the very same code and starting
+#            hearth-cooler-kms, the board's game face shown on it, no CPU at rest, a helper that crashes leaving the
+#            "gamescope" running, the helper ending when the lease does, and a picture of what's on the screen
+#            (SHOT notices: lease-on-screen)
+#   build    Debian's gamescope from trixie-backports with the lease patch, built the way Debian builds it (the same
+#            script the Session part uses), then run headless with software Vulkan, with and without a lease asked for
+#   session  the session's guard (Game Mode always comes up: test_cooler_gamemode) and the Steam Game Mode tests
+name: Hearth gamescope
+
+on:
+  pull_request:
+    paths: ['hosts/gamescope-hearth/**', '.github/workflows/gamescope-hearth.yml', '.github/scripts/gamescope-hearth-build.sh',
+            'hosts/linux/test/test_cooler_gamemode.py']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lease:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq >/dev/null
+          sudo apt-get install -y -qq libdrm-dev pkg-config gcc >/dev/null
+          python3 -m pip install -q pillow 2>/dev/null || pip install -q --break-system-packages pillow
+      - name: Which display engine and plane (unit tests)
+        run: |
+          cd hosts/gamescope-hearth
+          gcc -Wall -Wextra -Werror -o /tmp/test_pick tests/test_pick.c $(pkg-config --cflags --libs libdrm)
+          /tmp/test_pick
+          gcc -O2 -Wall -Wextra -Werror -o /tmp/hearth-cooler-kms hearth-cooler-kms.c $(pkg-config --cflags --libs libdrm)
+          gcc -Wall -Wextra -Werror -o /tmp/lessor tests/lessor.c $(pkg-config --cflags --libs libdrm)
+          # the gamescope part of it compiles as C++20 too (the patched DRMBackend.cpp includes it)
+          echo '#include "hearth_lease.h"
+          int main() { struct hearth_lease l; return hearth_lease_start( -1, "", "", 2, &l ); }' > /tmp/cxx.cpp
+          g++ -std=c++20 -Wall -Wextra -Werror -I. -o /tmp/cxx /tmp/cxx.cpp $(pkg-config --cflags --libs libdrm) && /tmp/cxx
+      - name: A virtual graphics card (vkms)
+        id: vkms
+        run: |
+          sudo modprobe vkms 2>/dev/null || { sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 && sudo modprobe vkms; } || true
+          card=""
+          for c in /sys/class/drm/card[0-9]*; do
+            [ -e "$c/device/driver" ] || continue
+            case "$(basename "$(readlink -f "$c/device/driver")")" in vkms) card="/dev/dri/$(basename "$c")" ;; esac
+          done
+          if [ -z "$card" ]; then echo "::warning title=vkms::no virtual graphics card on this runner ($(uname -r)); the screen tests are skipped"; exit 0; fi
+          echo "card=$card" >> "$GITHUB_OUTPUT"
+          echo "::notice title=vkms::$card on $(uname -r)"
+      - name: The board's game face as the app writes it (640 x 480, B G R X)
+        run: |
+          mkdir -p /tmp/rt/hearth
+          python3 - <<'PY'
+          from PIL import Image
+          im = Image.open('docs/mockups/cooler-screen/cooler-4-playing.png').convert('RGB')
+          # the game face on board 4 (Iron Horizon · playing, 144 frames a second), at the cooler's own size
+          face = im.crop((592, 169, 592 + 794, 169 + 595)).resize((640, 480), Image.LANCZOS)
+          r, g, b = face.split()
+          x = Image.new('L', face.size, 255)
+          open('/tmp/face.bgrx', 'wb').write(Image.merge('RGBA', (b, g, r, x)).tobytes())
+          PY
+          test "$(stat -c %s /tmp/face.bgrx)" = 1228800
+      - name: Leased like gamescope leases it, shown, no CPU at rest, stops with gamescope
+        if: steps.vkms.outputs.card != ''
+        env:
+          CARD: ${{ steps.vkms.outputs.card }}
+        run: |
+          set -u
+          export XDG_RUNTIME_DIR=/tmp/rt
+          sudo -E /tmp/lessor "$CARD" Virtual-1 /tmp/hearth-cooler-kms 30 > /tmp/lessor.out 2> /tmp/helper.err &
+          sleep 2
+          cat /tmp/lessor.out
+          grep -q '^leased Virtual-1' /tmp/lessor.out || { echo "::error title=lease::not leased: $(cat /tmp/lessor.out /tmp/helper.err | tr '\n' ' ')"; exit 1; }
+          helper=$(sed -n 's/.* helper \([0-9]*\)$/\1/p' /tmp/lessor.out)
+          sudo kill -0 "$helper" || { echo "::error title=lease::the helper isn't running: $(cat /tmp/helper.err)"; exit 1; }
+          # a picture, written the way the app writes it (aside, then renamed)
+          sudo cp /tmp/face.bgrx /tmp/rt/hearth/cooler-frame.tmp && sudo mv /tmp/rt/hearth/cooler-frame.tmp /tmp/rt/hearth/cooler-frame
+          sleep 2
+          test -s /tmp/rt/hearth/cooler-frame.taken || { echo "::error title=lease::the helper didn't show the picture: $(cat /tmp/helper.err | tr '\n' ' ')"; exit 1; }
+          # what the card says is on: the leased CRTC active with the helper's framebuffer
+          state=$(sudo sh -c 'cat /sys/kernel/debug/dri/*/state 2>/dev/null' | grep -E 'crtc\[|enable=|active=|fb=|plane\[' | head -20 | tr '\n' '|')
+          echo "::notice title=On the virtual card::$state"
+          # no CPU at rest: 10 seconds with no new picture, not one tick
+          t0=$(sudo awk '{print $14+$15}' /proc/$helper/stat)
+          sleep 10
+          t1=$(sudo awk '{print $14+$15}' /proc/$helper/stat)
+          echo "::notice title=CPU at rest::hearth-cooler-kms used $((t1 - t0)) ticks in 10 s with no new picture"
+          [ $((t1 - t0)) -le 1 ] || { echo "::error title=CPU at rest::$((t1 - t0)) ticks in 10 s at rest"; exit 1; }
+          # it takes no input: no input device open
+          if sudo ls -l /proc/$helper/fd | grep -q '/dev/input'; then echo "::error title=input::the helper opened an input device"; exit 1; fi
+          # gamescope ending: the lease ends and the helper with it
+          sudo pkill -TERM -f '/tmp/lessor ' || true
+          for i in $(seq 1 30); do sudo kill -0 "$helper" 2>/dev/null || break; sleep 0.1; done
+          if sudo kill -0 "$helper" 2>/dev/null; then echo "::error title=clean stop::the helper is still running after gamescope ended"; exit 1; fi
+          echo "::notice title=clean stop::the helper ended with the stand-in gamescope"
+          cat /tmp/helper.err
+      - name: A helper that crashes or is missing leaves gamescope running
+        if: steps.vkms.outputs.card != ''
+        env:
+          CARD: ${{ steps.vkms.outputs.card }}
+        run: |
+          printf '#!/bin/sh\nkill -SEGV $$\n' > /tmp/crasher && chmod +x /tmp/crasher
+          rc=0; sudo timeout 20 /tmp/lessor "$CARD" Virtual-1 /tmp/crasher 4 > /tmp/l2.out || rc=$?
+          [ "$rc" = 0 ] || { echo "::error title=helper crash::the stand-in gamescope ended with $rc when its helper crashed"; exit 1; }
+          sudo timeout 20 /tmp/lessor "$CARD" Virtual-1 /tmp/nowhere/hearth-cooler-kms 1 > /tmp/l3.out || true
+          grep -q "helper isn't there" /tmp/l3.out || { echo "::error title=helper missing::$(cat /tmp/l3.out)"; exit 1; }
+          echo "::notice title=helper::a crashing helper left the lessor running (exit 0); a missing one leases nothing: $(grep -o "helper isn't there.*" /tmp/l3.out | head -1)"
+      - name: What's on the cooler's screen (picture)
+        if: steps.vkms.outputs.card != ''
+        env:
+          CARD: ${{ steps.vkms.outputs.card }}
+        run: |
+          sudo /tmp/hearth-cooler-kms --card "$CARD" --connector Virtual-1 --frame /tmp/face.bgrx --once --dump /tmp/onscreen.ppm
+          sudo chmod 644 /tmp/onscreen.ppm
+          python3 -c "from PIL import Image; Image.open('/tmp/onscreen.ppm').save('/tmp/onscreen.jpg', quality=70)"
+          base64 -w0 /tmp/onscreen.jpg | fold -w 3800 | nl -ba -w2 -s' ' | head -12 | while read -r i part; do echo "::notice title=SHOT lease-on-screen $i::$part"; done
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Debian's gamescope with the lease patch, in Debian trixie
+        run: |
+          base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/peppermint/Containerfile | head -1)
+          docker pull -q "$base"
+          mkdir -p /tmp/out
+          docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash -c '
+            bash /src/.github/scripts/gamescope-hearth-build.sh /src /out/gs || exit 1
+            # run it headless with software Vulkan next to Debian's own (no DRM here: the headless backend never leases;
+            # this proves the patched program starts and runs its app wherever Debian's does)
+            apt-get install -y -qq mesa-vulkan-drivers xwayland >/dev/null 2>&1
+            apt-get install -y -qq -t trixie-backports gamescope >/dev/null 2>&1
+            useradd -m t; mkdir -p /tmp/r && chown t /tmp/r && chmod 700 /tmp/r
+            gs_run() { runuser -u t -- env XDG_RUNTIME_DIR=/tmp/r HEARTH_GAMESCOPE_LEASE="$2" HEARTH_GAMESCOPE_LEASE_CMD=/out/gs/hearth-cooler-kms \
+                timeout 40 "$1" --backend headless -W 640 -H 480 -- sh -c "echo inner-ran" > /tmp/run.log 2>&1; grep -q inner-ran /tmp/run.log; }
+            stock=$(command -v gamescope || ls /usr/games/gamescope 2>/dev/null)
+            if [ -z "$stock" ] || ! gs_run "$stock" ""; then
+              echo "::warning title=headless::Debian'"'"'s own gamescope doesn'"'"'t run headless here either: $(tail -4 /tmp/run.log | tr "\n" " " | cut -c1-500)"
+            else
+              for lease in "" "DP-3"; do
+                if gs_run /out/gs/gamescope "$lease"; then echo "::notice title=headless (lease=${lease:-none})::Hearth'"'"'s gamescope ran its app, like Debian'"'"'s"
+                else echo "::error title=headless (lease=${lease:-none})::$(tail -8 /tmp/run.log | tr "\n" " " | cut -c1-900)"; exit 1; fi
+              done
+            fi
+            ls -la /out/gs
+          '
+          echo "::notice title=Hearth gamescope::$(cat /tmp/out/gs/VERSION 2>/dev/null); $(du -sh /tmp/out/gs | cut -f1) in all"
+
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The session's guard (Game Mode always comes up)
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          sh -n hosts/linux/session/nimbus-session && bash -n hosts/linux/session/nimbus-session
+          fail=0
+          cd hosts/linux/test
+          for t in test_cooler_gamemode test_hearth_steam_mode test_main_screen test_session_part; do
+            if python3 -m unittest -q "$t" > "/tmp/$t.out" 2>&1; then echo "::notice title=$t::$(tail -1 /tmp/$t.out)"
+            else fail=1; echo "::error title=$t::$(grep -E '^(FAIL|ERROR)|Error:' /tmp/$t.out | head -8 | tr '\n' '|' | cut -c1-1500)"; fi
+          done
+          exit $fail

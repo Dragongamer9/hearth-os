@@ -227,7 +227,20 @@ pub fn rows(a: &App) -> Vec<R> {
             if let Some(e) = status_error(a) {
                 let mut row = r(Some(G::Warn), e, "Its DisplayPort cable may be loose, or it's plugged into the motherboard (a PC without built-in graphics). Plug it into the graphics card.", Right::Button("Look again".into()), Some(Msg::LookAgain));
                 if a.status.get("gameMode").and_then(|g| g.as_bool()).unwrap_or(false) {
-                    row.sub = "It comes back when you go back to the desktop.".into();
+                    // Steam's Game Mode: why it's dark, and the way out (red flag 20)
+                    if a.status.get("gamescopeFailed").and_then(|g| g.as_bool()).unwrap_or(false) {
+                        row.sub = "Try again uses Hearth's gamescope the next time Game Mode starts; if it stops Game Mode again, Game Mode goes on with the regular one at once.".into();
+                        row.right = Right::Button("Try again".into());
+                        row.act = Some(Msg::GamescopeAgain);
+                    } else if !c.game_mode {
+                        row.sub = "Turn it on below; it shows from the next time Game Mode starts.".into();
+                        row.right = Right::Button("Turn on".into());
+                        row.act = Some(Msg::Set("gameMode", json!(true)));
+                    } else {
+                        row.sub = "Get the newest Session (Game Mode and Desktop Mode) in Hearth Store › Hearth parts.".into();
+                        row.right = Right::Button("Hearth Store".into());
+                        row.act = Some(Msg::OpenStoreParts);
+                    }
                 }
                 row.error = true;
                 v.push(row);
@@ -243,6 +256,16 @@ pub fn rows(a: &App) -> Vec<R> {
             v.push(night);
             v.push(r(Some(G::Sleep), "Turn off when the PC sleeps or locks", "", Right::Switch(c.off_locked), Some(Msg::Set("offLocked", json!(!c.off_locked)))));
             v.push(r(Some(G::Power), "Turn off with the other screens when the PC is idle", if c.off_idle { "On: it goes dark with them" } else { "Off: it keeps showing while the others are off" }, Right::Switch(c.off_idle), Some(Msg::Set("offIdle", json!(!c.off_idle)))));
+            // Steam's Game Mode (the owner, Dec 18): Hearth's gamescope leases the cooler's screen to its helper. Read by the
+            // session when Game Mode starts, so the words say when it takes effect, and what's true now (red flag 18).
+            let in_gm = a.status.get("gameMode").and_then(|g| g.as_bool()).unwrap_or(false);
+            let gm_sub = match (c.game_mode, in_gm, a.status.get("error").is_none()) {
+                (false, _, _) => "Off: it's dark while Steam's Game Mode runs",
+                (true, true, true) => "On: showing in Game Mode now",
+                (true, true, false) => "On: from the next time Game Mode starts",
+                (true, false, _) => "On: the faces stay on it in Steam's Game Mode too",
+            };
+            v.push(r(Some(G::Pad), "Show the cooler screen in Game Mode", gm_sub, Right::Switch(c.game_mode), Some(Msg::Set("gameMode", json!(!c.game_mode)))));
             v.push(r(Some(G::Display), "Never use it as a desktop screen", "Hearth keeps windows, Game Mode and the main screen off it", Right::Words("Always".into()), None));
             v.push(r(Some(G::Gear), "Settings › Hearth › Cooler screen", "The same choices, findable by searching \"cooler\"", Right::Chev, Some(Msg::OpenSettings)).group("In Settings"));
         }

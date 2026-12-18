@@ -67,6 +67,10 @@ pub enum Msg {
     Power(bool),
     Powered(bool, Result<(), String>),
     LookAgain,
+    /// Try Hearth's gamescope again in Game Mode (the session's failure mark goes)
+    GamescopeAgain,
+    /// Hearth Store › Hearth parts (the Session part carries Hearth's gamescope)
+    OpenStoreParts,
     Looked(Vec<screen::Out>),
     ShowNow,
     OpenSettings,
@@ -436,6 +440,18 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             } else {
                 a.said = "Every face is off: turn one on in Faces to show it on the cooler".into();
             }
+        }
+        Msg::GamescopeAgain => {
+            a.said.clear();
+            if let Err(e) = show::gamescope_try_again() {
+                a.status["error"] = serde_json::json!(e);
+            } else if let Some(o) = a.status.as_object_mut() {
+                o.remove("gamescopeFailed");
+                o.insert("error".into(), serde_json::json!("Dark in Game Mode until it starts again: Hearth's gamescope is tried the next time Game Mode starts"));
+            }
+        }
+        Msg::OpenStoreParts => {
+            let _ = std::process::Command::new("sh").args(["-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-store-app --page parts"]).spawn();
         }
         Msg::OpenSettings => {
             let _ = std::process::Command::new("hearth-settings-app").args(["--page", "cooler-screen"]).spawn();

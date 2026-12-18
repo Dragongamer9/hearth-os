@@ -158,9 +158,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   docs/mockups/checklists/cooler-screen-ithil.md): her cabin in her two looks (orange, black) and two styles (realistic,
   anime) from the boards' renders, what she does through her day (tea, desk, easel, reading, sleeping), and her words
   in a bubble: what Hearth AI leaves in $XDG_RUNTIME_DIR/hearth/ithil-says.json, else the last thing she said in her
-  own chat (~/HearthAI, read only); Faces › Ithil with both switches and Hearth AI's live state. Still to do: Steam's
-  Game Mode (gamescope drives one screen and turns the cooler's off; the service writes each picture to
-  $XDG_RUNTIME_DIR/hearth/cooler-frame for a Hearth gamescope part to show, which needs the owner's choice), her room
+  own chat (~/HearthAI, read only); Faces › Ithil with both switches and Hearth AI's live state. Steam's Game Mode
+  too (the owner approved it Dec 18; hosts/gamescope-hearth): Hearth's gamescope (Debian's, plus a DRM lease of the
+  cooler's screen) hands the cooler's screen to hearth-cooler-kms, which shows the pictures the service writes; only
+  with a cooler connected and "Show the cooler screen in Game Mode" on (the app and both Settings apps, on unless you
+  turn it off, board 4), and the session goes back to the system's gamescope at once if it fails, with Try again in the
+  app. Comes with the Session part (needs testing on a device). Still to do: her room
   drawn live in 3D with her walking between things (now the renders, cut from one to the next). Ships as a new Store app, plus Settings
   and Mantel Store updates (needs testing on a device).
 - [ ] Hearth Helper: ask an AI why something isn't working, and let it fix it (the owner, Dec 7: "the Helper is the
