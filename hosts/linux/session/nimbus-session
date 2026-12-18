@@ -1860,17 +1860,17 @@ SHIM
     exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg 2>>"$GS_LOG"
   )
   rc=$?
-  # Hearth's gamescope ended with an error right away, or crashed later (an abort or a fault): marked failed, and
+  if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
+    gsaid="$(tail -n 4 "$GS_LOG" 2>/dev/null | grep -v '^--- ' | tr '\n' ' ' | cut -c1-400)"
+    [ -n "$gsaid" ] && log "steam game mode: gamescope's last words: $gsaid"
+  fi
+  # Hearth's gamescope ended with an error right away (its last words are logged just above), or crashed later (an abort or a fault): marked failed, and
   # (when it was right away) Steam Game Mode again at once with the system's gamescope, before anything else is tried.
   if [ -n "$cgs_bin" ] && [ ! -s "$NEXT" ]; then
     if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
       cooler_gs_failed "$rc" "ended right after starting"; continue
     fi
     case "$rc" in 132|134|135|136|139) cooler_gs_failed "$rc" "crashed" ;; esac
-  fi
-  if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
-    gsaid="$(tail -n 4 "$GS_LOG" 2>/dev/null | grep -v '^--- ' | tr '\n' ' ' | cut -c1-400)"
-    [ -n "$gsaid" ] && log "steam game mode: gamescope's last words: $gsaid"
   fi
   if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
      && command -v drop_main_output >/dev/null 2>&1 && drop_main_output; then continue; fi
