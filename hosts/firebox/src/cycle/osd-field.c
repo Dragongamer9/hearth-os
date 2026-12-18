@@ -295,7 +295,7 @@ cycle_osd_field_arg_from_xml_node(struct cycle_osd_field *field,
 		} else if (!strcmp(content, "type_short")) {
 			field->content = LAB_FIELD_TYPE_SHORT;
 		} else if (!strcmp(content, "app_id")) {
-			wlr_log(WLR_ERROR, "window-switcher field 'app_id' is deprecated");
+			wlr_log(WLR_INFO, "firebox: warning, still read: window-switcher field 'app_id' is deprecated");
 			field->content = LAB_FIELD_IDENTIFIER;
 		} else if (!strcmp(content, "identifier")) {
 			field->content = LAB_FIELD_IDENTIFIER;

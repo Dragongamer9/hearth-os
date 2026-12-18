@@ -41,7 +41,12 @@ Singleton {
         blockLoading: true
         onLoaded: root.fireboxProc = text().trim() === "firebox"
     }
-    readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox" || fireboxProc
+    // fireboxAny: the compositor is Firebox (full or safe mode). firebox: Firebox with its effects, so the glass can show
+    // the windows behind it; in Firebox's safe mode (FIREBOX_SAFE=1 from the session: effects off) and on the emergency
+    // fallback the glass is the wallpaper style (the owner, Dec 18, 2026).
+    readonly property bool fireboxAny: Quickshell.env("HEARTH_WM") === "firebox" || fireboxProc
+    readonly property bool fireboxSafe: fireboxAny && Quickshell.env("FIREBOX_SAFE") === "1"
+    readonly property bool firebox: fireboxAny && !fireboxSafe
     property var mainBar: null             // the main screen's taskbar (Super+1-9): the dock (Dock.qml), or the classic Bar.qml
     // ---- Mantel 2026: where the main bar and the dock are, so panels open next to them (Islands.qml, Dock.qml).
     // The main bar can be on any edge (Settings › Appearance › Bar layout); the classic bar (Bar.qml, the safe

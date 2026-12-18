@@ -341,6 +341,18 @@ pub fn firebox_running() -> bool {
         .unwrap_or(false)
 }
 
+/// Firebox in safe mode (its effects off: no blur behind windows, Dec 18, 2026): the session's FIREBOX_SAFE=1, or
+/// this sign-in's $XDG_RUNTIME_DIR/firebox-mode saying "safe". Apps aren't see-through then (nothing would blur).
+pub fn firebox_safe() -> bool {
+    if std::env::var("FIREBOX_SAFE").map(|v| v == "1").unwrap_or(false) {
+        return true;
+    }
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .and_then(|run| std::fs::read_to_string(PathBuf::from(run).join("firebox-mode")).ok())
+        .map(|m| m.trim() == "safe")
+        .unwrap_or(false)
+}
+
 /// Glass, the material, is on (Mantel 1.18.24's split, the same rule as Theme.glassOn): your own choice
 /// (glassMaterial "on" / "off"), else the Glass look's own or the Liquid Glass layout's (barLayout "liquid").
 pub fn glass_on(material: &str, look: &str, bar_layout: &str) -> bool {
@@ -359,7 +371,7 @@ pub fn see_through_alpha(d: &Map<String, Value>) -> Option<f32> {
     if d.get("glassBattery").and_then(Value::as_bool) == Some(true) && on_battery() {
         return None;
     }
-    if !firebox_running() {
+    if !firebox_running() || firebox_safe() {
         return None;
     }
     let clear = d.get("glassClear").and_then(Value::as_f64).unwrap_or(50.0).clamp(0.0, 100.0) as f32;
@@ -617,6 +629,10 @@ mod tests {
         assert!((see_through_alpha(&m(r#"{"look": "glass", "glassClear": 100}"#)).unwrap() - 0.4).abs() < 1e-4);
         assert!((see_through_alpha(&m(r#"{"look": "glass", "glassClear": 0}"#)).unwrap() - 0.9).abs() < 1e-4);
         assert_eq!(see_through_alpha(&m(r#"{"look": "hearth"}"#)), None, "glass off");
+        // Firebox in safe mode (effects off, Dec 18, 2026): nothing blurs behind, so never see-through
+        std::env::set_var("FIREBOX_SAFE", "1");
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass"}"#)), None, "Firebox in safe mode");
+        std::env::remove_var("FIREBOX_SAFE");
         // the split (Mantel 1.18.24): Glass on the classic bar of any look sees through; Glass off never does
         assert!(see_through_alpha(&m(r#"{"look": "hearth", "glassMaterial": "on"}"#)).is_some());
         assert!(see_through_alpha(&m(r#"{"look": "hearth", "barLayout": "liquid"}"#)).is_some());

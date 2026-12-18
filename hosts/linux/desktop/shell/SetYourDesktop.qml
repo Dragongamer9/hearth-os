@@ -18,8 +18,8 @@ SetPage {
     function say(t, b) { msg = t; bad = !!b; }
     function refresh() { job.run(["status"], r => page.st = r, e => page.say(e, true)); }
     function run(args, done) { act.run(args, r => { page.st = r; if (done) page.say(done); }, e => { page.say(e, true); page.refresh(); }); }
-    readonly property string wmName: "labwc"
-    readonly property string nowName: !st || !st.wmNow ? "" : st.wmNow === "firebox" ? "Firebox" : st.wmNow === "labwc" ? "stock labwc" : st.wmNow === "firehold" ? "Firehold" : "KWin"
+    readonly property string wmName: "Firebox"
+    readonly property string nowName: !st || !st.wmNow ? "" : st.wmNow === "firebox" ? (st.fireboxMode === "safe" ? "Firebox (safe mode)" : "Firebox") : st.wmNow === "labwc" ? "the emergency fallback" : st.wmNow === "firehold" ? "Firehold" : "KWin"
     Component.onCompleted: { refresh(); blocksRefresh(); }
     SetJob { id: job; helper: "hearth-your-desktop" }
     SetJob { id: act; helper: "hearth-your-desktop" }
@@ -89,8 +89,8 @@ SetPage {
     SetRow {
         title: "Running now"
         sub: !page.st ? "" : page.nowName === "" ? "Desktop Mode isn't open" : "Mantel on " + page.nowName
-            + (page.nowName === "stock labwc" ? " (the safe fallback: Settings › Hearth › Firebox says why)" : "")
-        chip: page.nowName; chipKind: page.nowName === "stock labwc" ? "warn" : "ok"
+            + (page.nowName === "the emergency fallback" || page.nowName === "Firebox (safe mode)" ? " (Settings › Hearth › Firebox says why)" : "")
+        chip: page.nowName; chipKind: page.nowName === "Firebox" ? "ok" : "warn"
         interactive: false
     }
     SetRow {
@@ -101,7 +101,7 @@ SetPage {
     }
     SetRow {
         title: "KWin, Firehold, KDE Plasma and GNOME"
-        sub: "Not used since Hearth 1.18: Desktop Mode is Mantel on Firebox (stock labwc is the safe fallback). A pick from before opens Mantel, and Hearth tells you once."
+        sub: "Not used since Hearth 1.18: Desktop Mode is Mantel on Firebox. A pick from before opens Mantel, and Hearth tells you once."
         chip: "retired"; chipKind: "warn"
         interactive: false
     }

@@ -4,9 +4,10 @@
 // Firehold (Hearth's own compositor) didn't start and Mantel opened on KWin (twice: "Turn Firehold back on"), or the
 // first time on Firehold, how to get out (Ctrl+Alt+Backspace), or that you left it with that key, or the lock screen is
 // off (kwin-lock), or some of your own KDE settings aren't used under KWin (kwin-mine: Hearth's fixed keys,
-// hearth-your-desktop's LOCKED), or Firebox (the compositor Mantel runs on) couldn't run and Mantel opened on stock
-// labwc, the safe fallback (Try Firebox again: `hearth-your-desktop firebox retry`, which writes no setting; missing:
-// Get the Session update), or it stopped once and started again (restarted). Earlier:
+// hearth-your-desktop's LOCKED), or Firebox (THE compositor Mantel runs on) started in safe mode (its effects off) or
+// Hearth used its emergency fallback (Try Firebox again: `hearth-your-desktop firebox retry`, which writes no setting;
+// missing: Get the Session update), or it stopped once and started again (restarted), or the old "Use Firebox" switch
+// no longer applies (setting). Earlier:
 // hearth-your-desktop's LOCKED). The session leaves the
 // notice (nimbus-session's desk_notice); `hearth-your-desktop notice` hands it over once and marks it as shown, and
 // Settings › System › Your desktop keeps showing the last one. Controller: Up/Down and A; B closes it.
@@ -25,23 +26,23 @@ PanelWindow {
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("hearth-your-desktop").toString().replace(/^file:\/\//, ""))
     readonly property var items: (notice.what === "kwin" && notice.kind === "twice"
             ? [{ icon: "check", label: "Use KWin again", sub: "From the next time Desktop Mode starts", cmd: "kwin" },
-               { icon: "close", label: "Stay on labwc", sub: "Settings › System › Your desktop changes it any time", cmd: "" }]
+               { icon: "close", label: "Stay on Firebox", sub: "Settings › System › Your desktop changes it any time", cmd: "" }]
             : notice.what === "firehold" && notice.kind === "twice"
             ? [{ icon: "check", label: "Turn Firehold back on", sub: "Always, from the next time Desktop Mode starts", cmd: "firehold" },
                { icon: "close", label: "Stay on the normal desktop", sub: "Settings › System › Your desktop changes it any time", cmd: "" }]
-            : notice.what === "firebox" && ["failed", "twice", "crashed", "gpu", "software"].indexOf(notice.kind) >= 0
-            ? [{ icon: "restart", label: "Try Firebox again", sub: "The next time Desktop Mode starts. Your settings aren't changed", cmd: "firebox-retry" },
-               { icon: "close", label: "Stay on labwc for now", sub: "Settings › Hearth › Firebox tries it again any time", cmd: "" }]
+            : notice.what === "firebox" && ["failed", "twice", "crashed", "gpu", "software", "nogl", "lastresort"].indexOf(notice.kind) >= 0
+            ? [{ icon: "restart", label: "Try Firebox again", sub: "With its effects, the next time Desktop Mode starts. Your settings aren't changed", cmd: "firebox-retry" },
+               { icon: "close", label: "Not now", sub: "Settings › Hearth › Firebox tries it again any time", cmd: "" }]
             : notice.what === "firebox" && notice.kind === "missing"
             ? [{ icon: "store", label: "Get the Session update", sub: "Firebox comes with it, in the Hearth Store", cmd: "firebox-get" },
-               { icon: "close", label: "Stay on labwc for now", sub: "Mantel works the same, without the blur behind windows", cmd: "" }]
+               { icon: "close", label: "Not now", sub: "Mantel works the same, without the blur behind windows", cmd: "" }]
             : notice.what === "signin"
             ? [{ icon: "store", label: "Try the Store session again", sub: "From the next sign-in; Hearth falls back to the built-in one again if it closes twice", cmd: "signin-retry" },
                { icon: "check", label: "Keep the built-in session", sub: "Desktop Mode and Game Mode work the same", cmd: "" }]
             : notice.what === "firehold" && notice.kind === "intro"
             ? [{ icon: "check", label: "Got it", sub: "Ctrl+Alt+Backspace: back to the normal desktop", cmd: "" }]
-            : [{ icon: "check", label: "Got it", sub: notice.what === "kwin" ? "Mantel works the same on labwc"
-                   : notice.what === "firebox" ? "Mantel is back on Firebox"
+            : [{ icon: "check", label: "Got it", sub: notice.what === "kwin" ? "Mantel works the same on Firebox"
+                   : notice.what === "firebox" ? "Mantel is on Firebox"
                    : notice.what === "firehold" ? "Mantel works the same on KWin"
                    : notice.what === "kwin-lock" ? "The screen won't lock until it's fixed"
                    : notice.what === "kwin-mine" ? "Your own KDE files aren't changed" : "Mantel is your desktop", cmd: "" }])

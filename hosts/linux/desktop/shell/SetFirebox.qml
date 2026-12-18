@@ -1,10 +1,9 @@
 // Hearth Settings › Hearth › Firebox (red flag 24: its own section; the Rust Settings' cats/firebox.rs is the same page).
-// Firebox is Hearth's compositor based on labwc, the one Mantel runs on since Dec 12, 2026 (the owner: "the goal is to
-// move away from labwc and have the default our version Firebox"); stock labwc is only the safe fallback. The page
-// shows live what Desktop Mode is on and why (FireboxStatus.qml), Use Firebox (on unless you turned it off: only
-// changing it writes session.conf's HEARTH_FIREBOX, through hearth-your-desktop), Blur quality (desktop.json's
-// fireboxQuality: Automatic picks the light blur on laptops, handhelds and Intel graphics), and Firebox's credits
-// (labwc's authors, GPL-2.0). Opening it writes nothing.
+// Firebox is Hearth's compositor, Hearth's own labwc with SceneFX (the owner, Dec 18, 2026: "firebox needs to replace
+// Labwc", "all firebox is is just labwc"): there's no switch. The page shows live what Desktop Mode is on and why
+// (FireboxStatus.qml: Try Firebox again, Set up sign-in…), Blur quality (desktop.json's fireboxQuality: Automatic picks
+// the light blur on laptops, handhelds and Intel graphics), and Firebox's credits (labwc's authors, GPL-2.0). Opening it
+// writes nothing.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -34,21 +33,6 @@ SetPage {
 
     SetCardGroup {
         title: "Firebox"
-        SetSwitch {
-            icon: "desktops"; title: "Use Firebox"
-            readonly property bool here: !!page.desk && !!page.desk.fireboxHere
-            interactive: !!page.desk
-            // Live (red flag 18; the Rust Settings' use_switch): on when Firebox runs now or the setting is on (no
-            // HEARTH_FIREBOX line means on). Running with the setting off: on, and pressing it writes "on".
-            readonly property bool runningSetOff: !!page.desk && page.desk.wmNow === "firebox" && !page.desk.firebox
-            checked: !page.desk || !!page.desk.firebox || runningSetOff
-            sub: !page.desk ? "Checking…"
-                : runningSetOff ? "Running now, but your setting says off, so the next start uses stock labwc. Press to keep Firebox on."
-                : page.desk.firebox ? "Mantel runs on Firebox, Hearth's own compositor, with the blur behind windows. If it can't start, Mantel opens on stock labwc, the safe fallback, and says why."
-                : "Off: Mantel runs on stock labwc. Turn it on to use Firebox from the next time Desktop Mode starts."
-            onToggled: v => { if (runningSetOff) v = true; deskJob.run(["firebox", v ? "on" : "off"], r => { page.desk = r; page.msg = v ? "Firebox is on from the next time Desktop Mode starts ✓" : "Stock labwc from the next time Desktop Mode starts ✓"; page.bad = false; },
-                                        e => { page.msg = e; page.bad = true; }) }
-        }
         SetChoice {
             icon: "sparkle"; title: "Blur quality"
             sub: Settings.fireboxQuality === "light" ? "Light: one blur pass, the least work for the graphics"
@@ -81,8 +65,8 @@ SetPage {
         }
         SetRow {
             icon: "desktops"; interactive: false
-            title: "Stock labwc stays installed"
-            sub: "It's the safe fallback: if Firebox is missing, can't run on this PC's graphics, doesn't start or keeps stopping, Mantel opens on labwc and tells you. Game Mode and the sign-in screen don't use either."
+            title: "If Firebox can't start"
+            sub: "Firebox starts in safe mode (no blur, shadows or rounded corners) when its effects can't run, and only if even that fails does Hearth use an emergency fallback, so you always get a desktop. Each time it tells you why, with Try Firebox again."
         }
     }
 }

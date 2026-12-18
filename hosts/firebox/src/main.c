@@ -8,6 +8,7 @@
 #include <wlr/backend/headless.h>
 #include <wlr/render/wlr_renderer.h>
 #include <scenefx/render/fx_renderer/fx_renderer.h>
+#include "background-effect.h"
 #include "common/fd-util.h"
 #include "common/font.h"
 #include "common/macros.h"
@@ -194,6 +195,7 @@ idle_callback(void *data)
 		if (server.primary_client_pid < 0) {
 			wlr_log(WLR_ERROR, "fatal error starting primary client: %s",
 				ctx->primary_client);
+			firebox_stopping("its session program (-S) couldn't start");
 			wl_display_terminate(server.wl_display);
 			return;
 		}
@@ -333,7 +335,12 @@ main(int argc, char *argv[])
 	};
 	wl_event_loop_add_idle(server.wl_event_loop, idle_callback, &idle_ctx);
 
+	if (firebox_safe_mode()) {
+		wlr_log(WLR_ERROR, "firebox: safe mode: effects off (no blur, shadows or rounded corners)");
+	}
 	wl_display_run(server.wl_display);
+	/* Logged at the error level on purpose: Hearth's session copies the last such line into "why it ended" */
+	wlr_log(WLR_ERROR, "firebox: stopping: %s", firebox_stop_reason());
 
 	session_shutdown();
 

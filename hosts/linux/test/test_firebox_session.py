@@ -1,13 +1,13 @@
-"""Mantel on Firebox (hosts/firebox, Hearth's compositor based on labwc: Liquid Glass behind windows). The owner, Dec 12,
-2026: "the goal is to move away from labwc and have the default our version Firebox". Firebox by default: no
-HEARTH_FIREBOX line (or "on") is Firebox, and only "off" (written only by hearth-your-desktop, when the person turns it
-off) is stock labwc; the session never writes the setting. Safe start, stock labwc whenever: it's missing, the
-graphics can't run it (firebox --check-gpu fails, only a software renderer, no render node, an Nvidia driver that's
-too old), it ends right away or Mantel never comes up (counted; twice in a row → labwc until Try Firebox again), or
-it crashes twice within a few minutes (one crash on its own: Firebox again). Each told with a plain notice; "Try
-Firebox again" (hearth-your-desktop firebox retry) forgets the count without writing the setting. Weaker graphics (a
-battery, or Intel graphics that isn't Arc) get the light blur. The session runs for real with stand-ins
-(test_kwin_session.py's), and broken Fireboxes."""
+"""Mantel on Firebox (hosts/firebox: Hearth's own labwc with SceneFX's Liquid Glass), THE compositor (the owner, Dec 18,
+2026: "firebox needs to replace Labwc", "all firebox is is just labwc"). No "Use Firebox" switch: an old HEARTH_FIREBOX
+line is left as it is, no longer applies and is told once (red flag 9: the session never writes the setting). The safe
+start, in steps: Firebox with its effects; Firebox in safe mode (FIREBOX_SAFE=1, effects off) when the effects didn't
+start (counted; twice in a row → safe mode until Try Firebox again), crashed twice within a few minutes, or the graphics
+run them badly (only a software renderer, no render node, an old Nvidia driver, a check that hangs) or it's safe
+graphics; stock labwc, the hidden last resort, only when Firebox is missing, SceneFX can't run at all (firebox
+--check-gpu says no), or Firebox didn't start even in safe mode. Each told with a plain notice; "Try Firebox again"
+(hearth-your-desktop firebox retry) forgets the counts without writing a setting. Weaker graphics get the light blur.
+The session runs for real with stand-ins (test_kwin_session.py's), and broken Fireboxes."""
 import sys
 sys.dont_write_bytecode = True
 import os
@@ -32,12 +32,28 @@ def fb(body, check=CHECK_OK):
     return '#!/bin/sh\n' + check + body
 
 
-WORKS = fb('''{ echo "args=$*"; echo "pid=$$ desktop_pid=$HEARTH_DESKTOP_PID wm=$HEARTH_WM light=$FIREBOX_LIGHT_AUTO"; } >> "$HOME/fb-ran"
+WORKS = fb('''{ echo "args=$*"; echo "pid=$$ desktop_pid=$HEARTH_DESKTOP_PID wm=$HEARTH_WM light=$FIREBOX_LIGHT_AUTO safe=$FIREBOX_SAFE"; } >> "$HOME/fb-ran"
 : > "$XDG_RUNTIME_DIR/hearth-shell-up"
 sleep 3
 exit 0
 ''')
-BROKEN = fb('echo "args=$*" >> "$HOME/fb-ran"\necho "ERROR: no GLES2 here" >&2\nexit 1\n')
+BROKEN = fb('echo "args=$* safe=$FIREBOX_SAFE" >> "$HOME/fb-ran"\necho "ERROR: no GLES2 here" >&2\nexit 1\n')
+# its effects can't start, but it runs in safe mode (FIREBOX_SAFE=1)
+EFFECTS_BROKEN = fb('''echo "safe=$FIREBOX_SAFE" >> "$HOME/fb-ran"
+[ "$FIREBOX_SAFE" = 1 ] || { echo "ERROR: blur shaders failed" >&2; exit 1; }
+: > "$XDG_RUNTIME_DIR/hearth-shell-up"
+sleep 3
+exit 0
+''')
+# the owner's NVIDIA PC, Dec 12, 2026: up, then ended cleanly three seconds later; its log's last error line was a
+# deprecation. Now Firebox says why it stops, and a deprecation is a warning, never "why".
+DEPRECATION_THEN_STOP = fb('''echo x >> "$HOME/fb-ran"
+echo "00:00:00.010 [ERROR] [src/config/rcxml.c:1400] <windowSwitcher allWorkspaces=\\"\\" /> is deprecated. Use <action name=\\"NextWindow\\" workspace=\\"\\"> instead." >&2
+: > "$XDG_RUNTIME_DIR/hearth-shell-up"
+sleep 1
+echo "00:00:03.000 [ERROR] [src/main.c:340] firebox: stopping: it was asked to stop (SIGTERM: a sign-out, a switch to Game Mode, or \\`labwc --exit\\`)" >&2
+exit 0
+''')
 # up, then quits cleanly at once (the owner's NVIDIA PC, Dec 12, 2026: code 0 three seconds after Mantel was up)
 UP_THEN_QUITS = fb('echo x >> "$HOME/fb-ran"\n: > "$XDG_RUNTIME_DIR/hearth-shell-up"\nsleep 1\necho "wlr: the GPU went away" >&2\nexit 0\n')
 NO_SHELL = fb('echo "args=$*" >> "$HOME/fb-ran"\nexec sleep 60\n')
@@ -104,123 +120,151 @@ class Firebox(Base):
     def same_conf(self, conf):
         self.assertEqual(pathlib.Path(self.conf).read_text(), conf, 'the session never writes the setting (red flag 9)')
 
+    def safe_runs(self):
+        return [l for l in self.lines('fb-ran') if 'safe=1' in l]
+
     # ---- the default
 
     def test_firebox_by_default_and_the_file_is_never_written(self):
         self.write_bin('firebox', WORKS)
         r, log = self.session(DEFAULT)
-        self.assertIn('desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)', log)
+        self.assertIn('desktop mode: Mantel on Firebox (Liquid Glass behind windows)', log)
         self.assertIn('firebox: Mantel up after', log)
         self.assertEqual(self.lines('labwc-ran'), [], log)
         ran = '\n'.join(self.lines('fb-ran'))
         self.assertIn('args=-C %s/desktop/labwc' % self.share, ran)
         self.assertIn('wm=firebox', ran)
+        self.assertIn('safe=0', ran, 'its effects on')
         pid = [l for l in self.lines('fb-ran') if l.startswith('pid=')][0].split()
         self.assertEqual(pid[0][4:], pid[1][len('desktop_pid='):], 'HEARTH_DESKTOP_PID is Firebox itself')
         self.assertEqual(self.fails(), '')
         self.assertEqual(self.notice(), [])
         self.assertEqual(self.fallback(), '')
+        self.assertEqual(open(os.path.join(self.run_dir, 'firebox-mode')).read().strip(), 'full')
         self.same_conf(DEFAULT)
         st = self.helper('status')
         self.assertEqual((st['firebox'], st['fireboxPref'], st['fireboxHere'], st['fireboxPaused']), (True, 'default', True, False))
         self.assertEqual(pathlib.Path(self.conf).read_text(), DEFAULT, 'reading the status writes nothing')
 
-    def test_turned_on_is_firebox_too(self):
+    def test_the_old_off_setting_no_longer_applies_is_told_once_and_never_rewritten(self):
+        # The owner, Dec 18, 2026: no "labwc vs Firebox" choice; the old saved value just becomes irrelevant, with
+        # nothing flipped silently (red flag 9): left in the file, and the person told once.
         self.write_bin('firebox', WORKS)
-        r, log = self.session(ON)
+        r, log = self.session(OFF)
+        self.assertIn('the old "Use Firebox: off" setting no longer applies', log)
         self.assertIn('desktop mode: Mantel on Firebox (Liquid Glass behind windows)', log)
-        self.assertNotIn('the default', log)
-        self.same_conf(ON)
-
-    def test_turned_off_is_respected_and_never_flipped(self):
-        self.write_bin('firebox', WORKS)
-        for _ in range(2):
-            r, log = self.session(OFF)
-            self.assertIn('desktop: Firebox is off (you turned it off); labwc', log)
-            self.assertIn('desktop mode: Mantel on labwc', log)
-            self.assertEqual(self.lines('fb-ran'), [], 'not even its graphics check')
-            self.assertEqual(self.notice(), [])
-            self.same_conf(OFF)
-        self.assertEqual(self.fallback(), 'off')
+        self.assertEqual(self.lines('labwc-ran'), [])
+        self.assertEqual(self.notice(), ['firebox', 'setting'])
+        n = self.helper('notice')
+        self.assertIn("Firebox is now Hearth's compositor", n['title'])
+        self.same_conf(OFF)
+        r, log = self.session(OFF)
+        self.assertNotIn('no longer applies', log, 'told once')
+        self.same_conf(OFF)
         st = self.helper('status')
-        self.assertEqual((st['firebox'], st['fireboxPref']), (False, 'off'))
-        self.assertEqual(st['fireboxFallback']['kind'], 'off')
-        # an "off" written with quotes or export is still off
-        r, log = self.session('NIMBUS_START_MODE=desktop\nexport HEARTH_FIREBOX="off"\n')
-        self.assertIn('you turned it off', log)
+        self.assertEqual((st['firebox'], st['fireboxPref']), (True, 'off'))
 
-    # ---- the safety net
+    # ---- the safe start
 
-    def test_missing_opens_labwc_says_why_once_and_writes_nothing(self):
+    def test_missing_opens_the_last_resort_says_why_once_and_writes_nothing(self):
         r, log = self.session(DEFAULT, FIREBOX_BIN=os.path.join(self.bin, 'no-firebox-here'))
-        self.assertIn("Firebox isn't installed; labwc instead", log)
+        self.assertIn("Firebox isn't installed; stock labwc (the last resort)", log)
         self.assertIn('desktop mode: Mantel on labwc', log)
         self.assertTrue(self.lines('labwc-ran'))
         self.assertEqual(self.notice(), ['firebox', 'missing'])
         self.assertEqual(self.helper('status')['fireboxFallback']['kind'], 'missing')
         n = self.helper('notice')
         self.assertIn("isn't on this PC yet", n['title'])
-        self.assertNotIn('You turned on', n['sub'])                         # the person never did: it's the default
-        self.assertIn('stock labwc, the safe fallback', n['sub'])
-        # another sign-in: not told again
+        self.assertIn('emergency fallback', n['sub'])
+        self.assertNotIn('labwc', n['title'] + n['sub'], 'the person reads Firebox, never labwc (Dec 18, 2026)')
         os.remove(os.path.join(self.run_dir, 'firebox-missing-told'))
         r, log = self.session(DEFAULT, FIREBOX_BIN=os.path.join(self.bin, 'no-firebox-here'))
         self.assertEqual(self.helper('notice'), {})
         self.same_conf(DEFAULT)
 
-    def test_a_broken_firebox_opens_labwc_counts_and_twice_stays_on_labwc_until_try_again(self):
+    def test_effects_that_dont_start_give_firebox_in_safe_mode(self):
+        self.write_bin('firebox', EFFECTS_BROKEN)
+        r, log = self.session(DEFAULT)
+        self.assertIn("desktop: Firebox's effects didn't start; Firebox in safe mode", log)
+        self.assertIn('desktop mode: Mantel on Firebox in safe mode (effects off', log)
+        self.assertEqual(self.lines('labwc-ran'), [], 'never the last resort when safe mode works')
+        self.assertEqual(self.lines('fb-ran'), ['safe=0', 'safe=1'])
+        self.assertEqual(self.fallback(), 'failed')
+        self.assertEqual(open(os.path.join(self.run_dir, 'firebox-mode')).read().strip(), 'safe')
+        self.assertEqual(self.notice(), ['firebox', 'failed'])
+        n = self.helper('notice')
+        self.assertEqual(n['title'], 'Firebox is in safe mode')
+        self.assertIn('blur shaders failed', n['sub'])                    # why, from its own log
+        self.assertIn('wallpaper', n['sub'])
+        self.assertNotIn('labwc', n['title'] + n['sub'])
+        # the same sign-in: safe mode straight away
+        r, log = self.session(DEFAULT)
+        self.assertIn("Firebox's effects didn't start earlier this sign-in: Firebox in safe mode", log)
+        self.assertEqual(self.lines('fb-ran')[-1], 'safe=1')
+        self.same_conf(DEFAULT)
+
+    def test_not_even_safe_mode_opens_the_last_resort_counts_and_twice_stays_until_try_again(self):
         self.write_bin('firebox', BROKEN)
         r, log = self.session(DEFAULT)
         self.assertIn('firebox ended before Mantel came up (code 1)', log)
-        self.assertIn("desktop: Firebox didn't start; labwc for this sign-in", log)
+        self.assertIn("Firebox didn't start even in safe mode; stock labwc (the last resort) for this sign-in", log)
         self.assertIn('desktop mode: Mantel on labwc', log)
-        self.assertEqual(len(self.lines('labwc-ran')), 1, log)
-        self.assertEqual(self.notice(), ['firebox', 'failed'])
-        self.assertEqual(self.fails(), 'firebox 1\n')
-        self.assertEqual(self.helper('status')['fireboxFallback']['kind'], 'failed')
-        n = self.helper('notice')
-        self.assertIn("Firebox couldn't start", n['title'])
-        self.assertIn('no GLES2 here', n['sub'])                           # why, from its own log
-        self.assertIn("settings weren't changed", n['sub'])
-        # The same sign-in: labwc straight away, and still says why.
-        r, log = self.session(DEFAULT)
-        self.assertIn("Firebox didn't start earlier this sign-in, labwc instead", log)
-        self.assertEqual(len(self.lines('fb-ran')), 1)
-        self.assertEqual(self.fallback(), 'failed')
-        # A new sign-in: tried again, fails again → twice → labwc until Try Firebox again.
-        os.remove(os.path.join(self.run_dir, 'firebox-failed'))
-        r, log = self.session(DEFAULT)
-        self.assertIn("Firebox didn't start twice in a row", log)
-        self.assertEqual(self.notice(), ['firebox', 'twice'])
-        self.assertTrue(self.helper('status')['fireboxPaused'])
-        os.remove(os.path.join(self.run_dir, 'firebox-failed'))
-        r, log = self.session(DEFAULT)
         self.assertEqual(len(self.lines('fb-ran')), 2, log)
-        self.assertIn('desktop mode: Mantel on labwc', log)
-        self.assertEqual(self.fallback(), 'twice')
+        self.assertEqual(len(self.safe_runs()), 1)
+        self.assertEqual(len(self.lines('labwc-ran')), 1, log)
+        self.assertEqual(self.notice(), ['firebox', 'lastresort'])
+        st = self.helper('status')
+        self.assertEqual((st['fireboxFails'], st['fireboxSafeFails']), (1, 1))
+        self.assertEqual(st['fireboxFallback']['kind'], 'lastresort')
+        n = self.helper('notice')
+        self.assertIn('emergency fallback', n['title'])
+        self.assertIn('no GLES2 here', n['sub'])
+        self.assertNotIn('labwc', n['title'] + n['sub'])
+        # the same sign-in: the last resort straight away
+        r, log = self.session(DEFAULT)
+        self.assertIn("Firebox didn't start even in safe mode earlier this sign-in", log)
+        self.assertEqual(len(self.lines('fb-ran')), 2)
+        # a new sign-in: fails again (both) → twice → the last resort until Try Firebox again
+        for f in ('firebox-failed', 'firebox-safe-failed'):
+            os.remove(os.path.join(self.run_dir, f))
+        r, log = self.session(DEFAULT)
+        self.assertEqual(len(self.lines('fb-ran')), 4, log)
+        for f in ('firebox-failed', 'firebox-safe-failed'):
+            os.remove(os.path.join(self.run_dir, f))
+        r, log = self.session(DEFAULT)
+        self.assertIn("Firebox didn't start even in safe mode twice in a row; stock labwc until you choose Try Firebox again", log)
+        self.assertEqual(len(self.lines('fb-ran')), 4, log)
+        self.assertTrue(self.helper('status')['fireboxPaused'])
         self.same_conf(DEFAULT)
-        # Try Firebox again: the count starts over, and the setting is still not written.
+        # Try Firebox again: the counts start over, and no setting is written.
         st = self.helper('firebox', 'retry')
-        self.assertEqual((st['firebox'], st['fireboxPref'], st['fireboxFails'], st['fireboxPaused']), (True, 'default', 0, False))
+        self.assertEqual((st['fireboxFails'], st['fireboxSafeFails'], st['fireboxPaused']), (0, 0, False))
         self.same_conf(DEFAULT)
         self.write_bin('firebox', WORKS)
         r, log = self.session(DEFAULT)
-        self.assertIn('desktop mode: Mantel on Firebox', log)
+        self.assertIn('desktop mode: Mantel on Firebox (Liquid Glass behind windows)', log)
 
     def test_firebox_own_lines_reach_the_session_log(self):
         # Send logs on a 1.18.0 image has session.log, not firebox.log: a failed start copies Firebox's own lines in.
         self.write_bin('firebox', BROKEN)
         r, log = self.session(DEFAULT)
         self.assertIn('firebox| ERROR: no GLES2 here', log)
-        os.remove(os.path.join(self.run_dir, 'firebox-failed'))
+        for f in ('firebox-failed', 'firebox-safe-failed'):
+            os.remove(os.path.join(self.run_dir, f))
         self.write_bin('firebox', UP_THEN_QUITS)
         r, log = self.session(DEFAULT)
-        # On a busy machine the quit can land before the session saw Mantel up; both are failed starts and both copy
-        # Firebox's own lines (what this test is about).
         self.assertTrue('firebox ended right after starting (code 0)' in log or 'firebox ended before Mantel came up (code 0)' in log, log)
         self.assertIn('firebox| wlr: the GPU went away', log)
         self.assertNotIn('firebox| ERROR: no GLES2 here', log.split('Mantel on Firebox')[-1], 'only this start')
         self.same_conf(DEFAULT)
+
+    def test_why_it_stopped_is_its_own_word_never_a_deprecation(self):
+        # The owner's NVIDIA PC, Dec 12, 2026: firebox-why said the allWorkspaces deprecation, which was only a warning.
+        self.write_bin('firebox', DEPRECATION_THEN_STOP)
+        r, log = self.session(DEFAULT)
+        why = open(os.path.join(self.state, 'firebox-why')).read()
+        self.assertIn('firebox: stopping: it was asked to stop (SIGTERM', why)
+        self.assertNotIn('deprecated', why)
 
     def test_try_again_in_the_same_sign_in(self):
         self.write_bin('firebox', BROKEN)
@@ -228,15 +272,15 @@ class Firebox(Base):
         self.helper('firebox', 'retry')
         self.write_bin('firebox', WORKS)
         r, log = self.session(DEFAULT)                                     # Desktop Mode started again
-        self.assertIn('desktop mode: Mantel on Firebox', log)
+        self.assertIn('desktop mode: Mantel on Firebox (Liquid Glass behind windows)', log)
         self.assertEqual(self.fallback(), '', 'on Firebox now: no reason left behind')
 
-    def test_mantel_never_up_ends_it_and_opens_labwc(self):
+    def test_mantel_never_up_ends_it_tries_safe_mode_then_the_last_resort(self):
         self.write_bin('firebox', NO_SHELL)
         r, log = self.session(DEFAULT)
-        self.assertIn("firebox: Mantel didn't say it's up after 3s; ending it", log)
+        self.assertEqual(log.count("firebox: Mantel didn't say it's up after 3s; ending it"), 2, log)
         self.assertIn('desktop mode: Mantel on labwc', log)
-        self.assertEqual(self.notice(), ['firebox', 'failed'])
+        self.assertEqual(self.notice(), ['firebox', 'lastresort'])
 
     def test_one_crash_starts_firebox_again(self):
         self.write_bin('firebox', CRASHES_ONCE)
@@ -250,20 +294,17 @@ class Firebox(Base):
         self.assertEqual(self.fails(), '')
         self.same_conf(DEFAULT)
 
-    def test_a_crash_loop_opens_labwc_and_never_ends_the_sign_in(self):
+    def test_a_crash_loop_goes_to_safe_mode_then_the_last_resort_and_never_ends_the_sign_in(self):
         self.write_bin('firebox', CRASHES)
         r, log = self.session(DEFAULT)
-        self.assertIn('firebox crashed after', log)
-        self.assertIn('firebox crashed again after', log)
-        self.assertIn('Firebox crashed twice within 5 minutes; labwc for the rest of this sign-in', log)
-        self.assertEqual(len(self.lines('fb-ran')), 2, log)
+        self.assertIn('Firebox crashed twice within 5 minutes; Firebox in safe mode for the rest of this sign-in', log)
+        self.assertIn('desktop mode: Mantel on Firebox in safe mode', log)
+        self.assertEqual(len(self.lines('fb-ran')), 4, log)                 # twice with its effects, twice without
         self.assertIn('desktop mode: Mantel on labwc', log)
         self.assertTrue(self.lines('labwc-ran'), log)
-        self.assertEqual(self.fallback(), 'crashed')
-        notes = open(os.path.join(self.state, 'desktop-notice')).read()
-        self.assertIn('firebox crashed', notes)
+        self.assertEqual(self.fallback(), 'lastresort')
         titles = [n['title'] for n in self.helper('status')['notices']]
-        self.assertIn('Firebox stopped twice', titles)
+        self.assertIn('Desktop Mode is on its emergency fallback', titles)
         self.same_conf(DEFAULT)
 
     def test_crashes_far_apart_each_start_it_again(self):
@@ -274,43 +315,44 @@ class Firebox(Base):
         self.assertIn('starting it again', log)
         self.assertEqual(self.lines('labwc-ran'), [], log)
 
-    # ---- graphics that can't run it
+    # ---- graphics
 
-    def test_graphics_that_cant_run_scenefx_opens_labwc_told_once_never_counted(self):
+    def test_graphics_that_cant_run_scenefx_at_all_open_the_last_resort_told_once_never_counted(self):
         self.write_bin('firebox', fb('echo ran >> "$HOME/fb-ran"\n', check=CANT))
         r, log = self.session(DEFAULT)
-        self.assertIn("Firebox can't run on this graphics (this graphics driver can't run SceneFX (GLES2 with effects)); labwc instead", log)
+        self.assertIn("Firebox can't run on this graphics at all (this graphics driver can't run SceneFX (GLES2 with effects)); stock labwc (the last resort)", log)
         self.assertEqual(self.lines('fb-ran'), [], 'only its check ran')
         self.assertTrue(self.lines('labwc-ran'))
-        self.assertEqual(self.notice(), ['firebox', 'gpu'])
-        self.assertEqual(self.helper('status')['fireboxFallback']['kind'], 'gpu')
+        self.assertEqual(self.notice(), ['firebox', 'nogl'])
+        self.assertEqual(self.helper('status')['fireboxFallback']['kind'], 'nogl')
         n = self.helper('notice')
-        self.assertIn("graphics can't run Firebox", n['sub'])
+        self.assertIn("can't run Firebox at all", n['sub'])
         self.assertIn("can't run SceneFX", n['sub'])
         self.assertEqual(self.fails(), '')
         r, log = self.session(DEFAULT)                                     # told once
         self.assertEqual(self.helper('notice'), {})
         self.same_conf(DEFAULT)
 
-    def test_a_check_that_hangs_is_cut_off(self):
-        # timeout's own answer when the check runs out of time: 124
+    def test_a_check_that_hangs_gives_safe_mode(self):
         self.write_bin('timeout', '#!/bin/sh\nexit 124\n')
         self.write_bin('firebox', WORKS)
         r, log = self.session(DEFAULT)
         self.assertIn("the graphics check didn't answer in 10 seconds", log)
-        self.assertIn('desktop mode: Mantel on labwc', log)
+        self.assertIn('desktop mode: Mantel on Firebox in safe mode', log)
+        self.assertEqual(self.lines('labwc-ran'), [])
 
-    def test_only_software_drawing_opens_labwc(self):
-        self.write_bin('firebox', fb('echo ran >> "$HOME/fb-ran"\n: > "$XDG_RUNTIME_DIR/hearth-shell-up"\nsleep 3\n', check=SOFTWARE))
+    def test_only_software_drawing_gives_safe_mode(self):
+        self.write_bin('firebox', WORKS.replace(CHECK_OK, SOFTWARE))
         r, log = self.session(DEFAULT)
         self.assertIn('only software drawing (llvmpipe', log)
         self.assertEqual(self.notice(), ['firebox', 'software'])
-        self.assertEqual(self.lines('fb-ran'), [])
+        self.assertEqual(len(self.safe_runs()), 1, self.lines('fb-ran'))
+        self.assertEqual(self.lines('labwc-ran'), [])
         # CI's pictures run it on purpose with Mesa's software drawing
         r, log = self.session(DEFAULT, FIREBOX_ALLOW_SOFTWARE='1')
-        self.assertIn('desktop mode: Mantel on Firebox', log)
+        self.assertIn('desktop mode: Mantel on Firebox (Liquid Glass behind windows)', log)
 
-    def test_an_old_nvidia_driver_opens_labwc(self):
+    def test_an_old_nvidia_driver_gives_safe_mode(self):
         os.makedirs(os.path.join(self.sys, 'module/nvidia'))
         with open(os.path.join(self.sys, 'module/nvidia/version'), 'w') as f:
             f.write('470.256.02\n')
@@ -318,13 +360,14 @@ class Firebox(Base):
         r, log = self.session(DEFAULT)
         self.assertIn('the Nvidia driver (470.256.02) is older than 535', log)
         self.assertEqual(self.notice(), ['firebox', 'gpu'])
-        self.assertEqual(self.lines('fb-ran'), [])
+        self.assertEqual(len(self.safe_runs()), 1)
+        self.assertEqual(self.helper('notice')['title'], 'Firebox is in safe mode')
         with open(os.path.join(self.sys, 'module/nvidia/version'), 'w') as f:
             f.write('580.95.05\n')
         r, log = self.session(DEFAULT)
-        self.assertIn('desktop mode: Mantel on Firebox', log)
+        self.assertIn('desktop mode: Mantel on Firebox (Liquid Glass behind windows)', log)
 
-    def test_no_render_node_opens_labwc(self):
+    def test_no_render_node_gives_safe_mode(self):
         if os.path.isdir('/dev/dri') and any(n.startswith('renderD') for n in os.listdir('/dev/dri')):
             self.skipTest('this machine has a real render node')
         os.rmdir(os.path.join(self.sys, 'class/drm/renderD128'))
@@ -332,6 +375,7 @@ class Firebox(Base):
         r, log = self.session(DEFAULT)
         self.assertIn('no graphics driver is running (no render node)', log)
         self.assertEqual(self.notice(), ['firebox', 'software'])
+        self.assertEqual(len(self.safe_runs()), 1)
 
     def test_a_firebox_from_before_the_check_still_starts(self):
         old = 'case "$1" in --check-gpu) echo "Usage: labwc [options...]"; exit 0;; esac\n'
@@ -365,14 +409,14 @@ class Firebox(Base):
         self.session(DEFAULT)
         self.assertIn('light=0', self.lines('fb-ran')[-1])
 
-    # ---- never
+    # ---- safe graphics
 
-    def test_safe_graphics_and_a_second_seat_never_use_it(self):
+    def test_safe_graphics_gives_firebox_in_safe_mode(self):
         self.write_bin('firebox', WORKS)
         open(os.path.join(self.tmp, 'safe'), 'w').close()
         r, log = self.session(DEFAULT)
-        self.assertIn('safe graphics this time, labwc instead of Firebox', log)
-        self.assertEqual(self.lines('fb-ran'), [])
+        self.assertIn('safe graphics this time: Firebox in safe mode', log)
+        self.assertEqual(len(self.safe_runs()), 1, self.lines('fb-ran'))
         self.assertEqual(self.fallback(), 'safe')
 
     def test_it_comes_with_the_session_part_next_to_it(self):
@@ -391,63 +435,68 @@ class Firebox(Base):
         log = pathlib.Path(self.home, '.local/share/nimbus/session.log').read_text()
         self.assertIn('desktop mode: Mantel on Firebox', log)
         self.assertTrue(self.lines('fb-ran'), log)
-        # the built-in session (no Firebox next to it, none in the image): labwc, and "not on this PC yet" once
+        # the built-in session (no Firebox next to it, none in the image): the last resort, and "not on this PC yet"
         r, log = self.session(DEFAULT, FIREBOX_BIN='')
-        self.assertIn("Firebox isn't installed; labwc instead", log)
+        self.assertIn("Firebox isn't installed; stock labwc (the last resort)", log)
+        # the next image keeps it at /usr/bin/firebox (docs/FIREBOX-IMAGE.md)
+        self.assertIn('"$here/firebox" /usr/bin/firebox /usr/libexec/hearth/firebox', SESSION.read_text())
 
-    # ---- the switch
+    # ---- no switch
 
-    def test_the_switch_writes_only_its_line_and_retry_writes_nothing(self):
+    def test_there_is_no_switch_and_retry_writes_nothing(self):
         text = 'NIMBUS_START_MODE=desktop\nHEARTH_MANTEL=mantel\n'
         with open(self.conf, 'w') as f:
             f.write(text)
         st = self.helper('status')
         self.assertEqual((st['firebox'], st['fireboxPref']), (True, 'default'))
-        self.assertEqual(pathlib.Path(self.conf).read_text(), text, 'reading it writes nothing')
         self.helper('firebox', 'retry')
         self.assertEqual(pathlib.Path(self.conf).read_text(), text, 'Try Firebox again writes no setting')
-        st = self.helper('firebox', 'off')
-        self.assertFalse(st['firebox'])
-        t = pathlib.Path(self.conf).read_text()
-        self.assertIn('HEARTH_FIREBOX=off', t)
-        self.assertIn('NIMBUS_START_MODE=desktop', t)
-        self.assertIn('HEARTH_MANTEL=mantel', t)
-        st = self.helper('firebox', 'on')
-        self.assertEqual((st['firebox'], st['fireboxPref']), (True, 'on'))
-        self.assertIn('HEARTH_FIREBOX=on', pathlib.Path(self.conf).read_text())
+        for v in ('off', 'on'):
+            r = subprocess.run([sys.executable, str(SHELL / 'hearth-your-desktop'), 'firebox', v], env=self.env(), capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("no \"Use Firebox\" switch", r.stdout)
+            self.assertEqual(pathlib.Path(self.conf).read_text(), text, 'nothing written')
 
 
 class FireboxSettings(unittest.TestCase):
-    """Both Settings apps: Use Firebox on by default (shown from the helper's live status), stock labwc named as the
-    safe fallback, Try Firebox again wherever it fell back (no dead end), and Firebox's own section under Hearth (red
-    flag 24) with its live state."""
+    """Both Settings apps: no "Use Firebox" switch (Firebox is THE compositor, Dec 18, 2026), Firebox's live state
+    (full, safe mode or the emergency fallback, and why), Try Firebox again and Set up sign-in… wherever it fell back
+    (no dead end), Firebox's own section under Hearth (red flag 24), and "labwc" only in its credits."""
 
     def test_mantels_settings(self):
         glass = (SHELL / 'SetGlass.qml').read_text()
-        self.assertIn('title: "Use Firebox"', glass)
-        self.assertIn('stock labwc', glass)
+        self.assertNotIn('title: "Use Firebox"', glass)
+        self.assertNotIn('"firebox", v ? "on" : "off"', glass)
         status = (SHELL / 'FireboxStatus.qml').read_text()
-        self.assertIn('"firebox", "retry"', status)
-        self.assertIn('wmNow', status)                                     # live: what Desktop Mode is on right now
+        for want in ('"firebox", "retry"', 'wmNow', 'fireboxMode', 'Set up sign-in…', '"--show", "signin"', 'safe mode'):
+            self.assertIn(want, status)
         page = (SHELL / 'SetFirebox.qml').read_text()
-        for want in ('FireboxStatus', 'Blur quality', 'fireboxQuality', 'GPL', 'labwc'):
+        for want in ('FireboxStatus', 'Blur quality', 'fireboxQuality', 'GPL', 'Based on labwc'):
             self.assertIn(want, page)
+        self.assertNotIn('title: "Use Firebox"', page)
         pages = (SHELL / 'settings-pages.js').read_text()
         self.assertIn('{ id: "firebox", icon: "desktops", label: "Firebox", landing: "firebox", group: "hearth" }', pages)
         self.assertIn('file: "SetFirebox.qml", cat: "firebox"', pages)
         notice = (SHELL / 'DesktopNotice.qml').read_text()
         self.assertIn('Try Firebox again', notice)
         self.assertIn('"firebox", "retry"', notice)
+        self.assertNotIn('Stay on labwc', notice)
+        # the words people read: Firebox, never labwc (the credits row aside)
+        import re
+        for f in ('SetGlass.qml', 'FireboxStatus.qml', 'FireboxWatch.qml', 'DesktopNotice.qml', 'SetYourDesktop.qml'):
+            for s in re.findall(r'(?:sub|title|label|body): *"([^"]*)"', (SHELL / f).read_text()):
+                self.assertNotIn('labwc', s, '%s: %s' % (f, s))
 
     def test_rust_settings(self):
         src = ROOT / 'hosts/hearth-ui/apps/settings/src'
         self.assertIn('("firebox", "Firebox", "firebox")', (src / 'pages_list.rs').read_text())
         fbr = (src / 'cats/firebox.rs').read_text()
-        for want in ('"retry"', 'Blur quality', 'fireboxQuality', 'stock labwc', 'GPL', 'wmNow'):
+        for want in ('"retry"', 'Blur quality', 'fireboxQuality', 'GPL', 'wmNow', 'fireboxMode', 'Set up sign-in…'):
             self.assertIn(want, fbr)
+        self.assertNotIn('"Use Firebox",', fbr)
         looks = (src / 'cats/pers/looks.rs').read_text()
-        self.assertIn('"Use Firebox"', looks)
-        self.assertIn('stock labwc', looks)
+        self.assertNotIn('"Use Firebox"', looks.replace('no "Use Firebox" switch', ''))
+        self.assertNotIn('stock labwc', looks)
 
     def test_mantel_hands_the_blur_and_quality_to_firebox_and_solid_glass_turns_it_off(self):
         link = (SHELL / 'FireboxLink.qml').read_text()
@@ -455,6 +504,13 @@ class FireboxSettings(unittest.TestCase):
         self.assertIn('quality=', link)
         self.assertIn('HEARTH_DESKTOP_PID', link)                          # reloaded through Firebox's own process
         self.assertIn('fireboxQuality', (SHELL / 'Settings.qml').read_text())
+
+    def test_safe_mode_glass_is_the_wallpaper_style(self):
+        # The owner, Dec 18, 2026: in Firebox's safe mode the glass falls back to the wallpaper style.
+        ds = (SHELL / 'DeskState.qml').read_text()
+        self.assertIn('readonly property bool fireboxSafe: fireboxAny && Quickshell.env("FIREBOX_SAFE") === "1"', ds)
+        self.assertIn('readonly property bool firebox: fireboxAny && !fireboxSafe', ds)
+        self.assertIn('fn firebox_safe()', (ROOT / 'hosts/hearth-ui/src/theme.rs').read_text())
 
 
 class SeeThrough(unittest.TestCase):
@@ -490,14 +546,14 @@ class SeeThrough(unittest.TestCase):
         self.assertIn('es->auto_alpha = st == 1;', fx)   # kept while wlroots has let go of the committed buffer
         self.assertIn('background_effect_auto(view->surface, view->app_id);', (ROOT / 'hosts/firebox/src/xdg.c').read_text())
 
-    def test_blur_and_see_through_on_the_glass_page_and_the_labwc_fallback_said(self):
+    def test_blur_and_see_through_on_the_glass_page_and_the_fallback_said(self):
         glass = (SHELL / 'SetGlass.qml').read_text()
         self.assertIn('title: "Blur"', glass)
         self.assertIn('title: "See through"', glass)
-        self.assertIn("Mantel isn't on Firebox right now", glass)
+        self.assertIn("Firebox's effects are off right now", glass)
         looks = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/pers/looks.rs').read_text()
         self.assertIn('"See through"', looks)
-        self.assertIn("Mantel isn't on Firebox right now", looks)
+        self.assertIn("Firebox's effects are off right now", looks)
         # the Blur reaches Firebox at once (no sign-out): written to firebox.conf and Firebox told to read it again
         link = (SHELL / 'FireboxLink.qml').read_text()
         self.assertIn('Settings.glassBlur', link)

@@ -67,7 +67,7 @@ class OwnFrames(unittest.TestCase):
         for f in ('WindowButtons.qml', 'WindowMove.qml', 'WindowEdges.qml'):
             self.assertIn('OwnFrames.on', read(SHELL / f), f + ': only once the desktop draws no title bar')
         of = read(SHELL / 'OwnFrames.qml')
-        self.assertIn('readonly property bool on: DeskState.firebox || ruled', of)
+        self.assertIn('readonly property bool on: DeskState.fireboxAny || ruled', of)   # Firebox's safe mode too
         self.assertIn('of.ruled = r.on === true;', of)
         mv = read(SHELL / 'WindowMove.qml')
         self.assertIn('startSystemMove()', mv)
@@ -151,8 +151,8 @@ class OwnFramesOnLabwc(unittest.TestCase):
         fw = read(SHELL / 'FireboxWatch.qml')
         self.assertIn('Loader { source: "FireboxWatch.qml"', read(SHELL / 'shell.qml'))
         self.assertIn('"notify-send"', fw)
-        self.assertIn('d.wmNow !== "labwc" || !d.firebox', fw)
-        self.assertIn('if (kind === "safe" || kind === "off") return;', fw)
+        self.assertIn('if (d.wmNow === "firebox" && d.fireboxMode !== "safe") return null;', fw)   # full Firebox: nothing
+        self.assertIn('if (d.wmNow !== "labwc") return null;', fw)
         self.assertIn('"firebox", "retry"', fw)
         self.assertIn("Your settings weren't changed.", fw)
 
@@ -164,7 +164,7 @@ class OnFireboxWhateverTheAutostartSays(unittest.TestCase):
     def test_mantel_asks_the_compositors_process(self):
         ds = read(SHELL / 'DeskState.qml')
         self.assertIn('"/proc/" + root.desktopPid + "/comm"', ds)
-        self.assertIn('readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox" || fireboxProc', ds)
+        self.assertIn('readonly property bool fireboxAny: Quickshell.env("HEARTH_WM") === "firebox" || fireboxProc', ds)
         self.assertIn('"LABWC_PID"', read(ROOT / 'hosts/hearth-ui/src/theme.rs'))
 
     def test_status_says_firebox(self):

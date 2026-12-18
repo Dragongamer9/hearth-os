@@ -169,7 +169,6 @@ pub enum Msg {
     BarSize(f32),
     BarSizeFlush,
     DeskSt(run::Output),
-    Firebox(bool),
     DeskAgain,
     // Window frames & splash
     Tint(f32),

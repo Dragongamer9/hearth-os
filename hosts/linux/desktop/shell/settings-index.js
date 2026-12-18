@@ -1252,11 +1252,6 @@ var ENTRIES = [
 "i": "restart"
 },
 {
-"t": "Use Firebox",
-"p": "firebox",
-"i": "desktops"
-},
-{
 "t": "Blur quality",
 "p": "firebox",
 "i": "sparkle"
@@ -1273,9 +1268,9 @@ var ENTRIES = [
 "i": "info"
 },
 {
-"t": "Stock labwc stays installed",
+"t": "If Firebox can't start",
 "p": "firebox",
-"d": "It's the safe fallback: if Firebox is missing, can't run on this PC's graphics, doesn't start or keeps stopping, Mantel opens on labwc and tells you. Game Mode and the sign-in screen don't use either.",
+"d": "Firebox starts in safe mode (no blur, shadows or rounded corners) when its effects can't run, and only if even that fails does Hearth use an emergency fallback, so you always get a desktop. Each time it tells you why, with Try Firebox again.",
 "i": "desktops"
 },
 {
@@ -1613,7 +1608,7 @@ var ENTRIES = [
 "i": "batt"
 },
 {
-"t": "Use Firebox",
+"t": "Firebox",
 "p": "glass",
 "i": "desktops"
 },
@@ -6163,7 +6158,7 @@ var ENTRIES = [
 {
 "t": "KWin, Firehold, KDE Plasma and GNOME",
 "p": "your-desktop",
-"d": "Not used since Hearth 1.18: Desktop Mode is Mantel on Firebox (stock labwc is the safe fallback). A pick from before opens Mantel, and Hearth tells you once."
+"d": "Not used since Hearth 1.18: Desktop Mode is Mantel on Firebox. A pick from before opens Mantel, and Hearth tells you once."
 },
 {
 "t": "Hearth OS Mantel",

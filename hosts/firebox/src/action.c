@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #define _POSIX_C_SOURCE 200809L
+#include "background-effect.h"
 #include "action.h"
 #include <assert.h>
 #include <signal.h>
@@ -1098,6 +1099,7 @@ run_action(struct view *view, struct action *action,
 		break;
 	}
 	case ACTION_TYPE_EXIT:
+		firebox_stopping("the Exit action ran (a key or menu item in rc.xml/menu.xml)");
 		wl_display_terminate(server.wl_display);
 		break;
 	case ACTION_TYPE_MOVE_TO_EDGE:

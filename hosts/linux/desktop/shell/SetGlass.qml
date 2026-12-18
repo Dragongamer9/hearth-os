@@ -16,7 +16,7 @@ SetPage {
     Connections { target: Settings; function onGlassBlurChanged() { page.blur = Settings.glassBlur; } function onGlassClearChanged() { page.clear = Settings.glassClear; } }
     Timer { id: saveBlur; interval: 300; onTriggered: Settings.glassBlur = page.blur }
     Timer { id: saveClear; interval: 300; onTriggered: Settings.glassClear = page.clear }
-    // "Use Firebox": hearth-your-desktop (session.conf HEARTH_FIREBOX, on unless you turned it off), read live when the page opens
+    // Firebox's state: hearth-your-desktop status, read live when the page opens
     property var desk: null
     property string fbMsg: ""
     property bool fbBad: false
@@ -112,28 +112,20 @@ SetPage {
             checked: Settings.glassBattery
             onToggled: v => Settings.glassBattery = v
         }
-        // Firebox (Hearth's compositor, based on labwc; the one Mantel runs on since Dec 12, 2026): the real windows
-        // behind the glass, blurred. On unless you turned it off; stock labwc is the safe fallback whenever it can't run
-        // (and Mantel says why). Everything else about it, live: Settings › Hearth › Firebox.
-        SetSwitch {
-            icon: "desktops"; title: "Use Firebox"
-            readonly property bool here: !!page.desk && !!page.desk.fireboxHere
-            interactive: !!page.desk
-            checked: !page.desk || !!page.desk.firebox
-            chip: !page.desk ? "" : page.desk.wmNow === "firebox" ? "running"
-                : page.desk.firebox && (page.desk.fireboxPaused || page.desk.wmNow === "labwc") ? "on labwc" : ""
-            chipKind: !page.desk || page.desk.wmNow === "firebox" ? "ok" : "warn"
+        // Firebox is Hearth's compositor (Dec 18, 2026: no "Use Firebox" switch any more): what it's doing right now,
+        // live, and the way to Settings › Hearth › Firebox (why, Try Firebox again, Set up sign-in).
+        SetRow {
+            icon: "desktops"; title: "Firebox"; interactive: false
+            chip: !page.desk ? "" : page.desk.fireboxMode === "full" ? "effects on" : page.desk.wmNow ? "effects off" : ""
+            chipKind: !page.desk || page.desk.fireboxMode === "full" ? "ok" : "warn"
             sub: !page.desk ? "Checking…"
-                : !page.desk.firebox ? "Off: Mantel runs on stock labwc, and the glass blurs only your wallpaper. Turn it on to see the windows behind the glass, blurred."
-                : !here ? "On, but Firebox isn't on this PC yet, so Mantel is on stock labwc, the safe fallback. It comes with the Session update in the Hearth Store."
-                : page.desk.wmNow === "firebox" ? "On: Mantel runs on Firebox, Hearth's own compositor, so you see the windows behind the glass, blurred."
-                : page.desk.fireboxPaused || page.desk.wmNow === "labwc" ? "On, but Mantel is on stock labwc, the safe fallback, right now. Settings › Hearth › Firebox says why and can try it again."
-                : "On: Hearth's own compositor shows the windows behind the glass, blurred. If it can't start, Mantel opens on stock labwc, the safe fallback, and says why."
-            onToggled: v => deskJob.run(["firebox", v ? "on" : "off"], r => { page.desk = r; page.fbMsg = v ? "Firebox is on from the next time Desktop Mode starts ✓" : "Stock labwc from the next time Desktop Mode starts ✓"; page.fbBad = false; },
-                                        e => { page.fbMsg = e; page.fbBad = true; })
+                : page.desk.fireboxMode === "full" ? "Mantel runs on Firebox, Hearth's compositor, so you see the windows behind the glass, blurred."
+                : page.desk.fireboxMode === "safe" ? "Firebox is in safe mode right now (its effects off), so the glass shows your wallpaper. Settings › Hearth › Firebox says why."
+                : page.desk.wmNow ? "Firebox isn't running right now, so the glass shows your wallpaper. Settings › Hearth › Firebox says why and how to fix it."
+                : "Mantel runs on Firebox, Hearth's compositor: the glass shows the windows behind it, blurred."
         }
-        SetLinkCard {   // why it's on labwc, and Try Firebox again
-            visible: !!page.desk && page.desk.firebox && page.desk.wmNow !== "firebox"
+        SetLinkCard {   // why it isn't on Firebox with its effects, and Try Firebox again
+            visible: !!page.desk && !!page.desk.wmNow && page.desk.fireboxMode !== "full"
             target: "firebox"
         }
         SetRow {   // (red flag 20: never a dead end) the state couldn't be read: say so, and try again
@@ -153,7 +145,7 @@ SetPage {
             text: !Theme.glassOn ? "Glass is off: these apply when you turn it on (above)."
                 : Theme.glassOff ? "The glass is solid right now (Solid glass on battery, Reduce see-through or Panel transparency), so nothing is see-through."
                 : DeskState.firebox ? "On Firebox: Mantel and Hearth's apps show the real windows behind them, blurred as much as Blur says. Changes show at once."
-                : "Mantel isn't on Firebox right now (it's on stock labwc, the safe fallback), so the glass shows only your wallpaper, blurred. On Firebox it shows the windows behind it."
+                : "Firebox's effects are off right now (safe mode or its emergency fallback), so the glass shows only your wallpaper, blurred. With its effects it shows the windows behind it."
             color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap
         }
     }
