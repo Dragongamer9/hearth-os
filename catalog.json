@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 270,
+  "serial": 271,
   "apps": [
     {
       "id": "command-center",
@@ -1736,14 +1736,16 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.9",
+        "version": "1.18.10",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.9/hearth-session-1.18.9.tar.gz",
-        "sha256": "e749334f9eee4e1f78de4bfe2ff94371ca5aed6693e2a0c72626d89b26ecdfee",
-        "size": 1567889,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.10/hearth-session-1.18.10.tar.gz",
+        "sha256": "69b406738fdea10f61487f7495eaa637c1ec8217f8aedaeb90563ccc306cef71",
+        "size": 1634863,
         "notes": [
-          "Set up sign-in can never leave your packages half-installed; if it can't go ahead, the Store says why and nothing changes"
+          "The cooler's screen shows in Game Mode (Hearth's own copy of Game Mode's gamescope hands it the cooler's screen)",
+          "Only used when the Cooler Screen app and its switch are on and a cooler screen is connected; otherwise Game Mode starts exactly as before",
+          "If it ever fails, Game Mode restarts at once the normal way and the Cooler Screen app says why"
         ]
       },
       "group": "gamemode",
