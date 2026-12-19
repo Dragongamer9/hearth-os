@@ -207,6 +207,16 @@ fn load_for(a: &mut App, g: &'static str) -> Task<Msg> {
                     t.push(Task::perform(forge::bg(move || std::fs::read(&p).ok()), move |b| Msg::Gen(GMsg::Pic(key.clone(), b.flatten()))));
                 }
             }
+            // the outfit's own material maps (the helper takes them out of its pieces when it draws it)
+            if let Some(m) = a.gn.items.get(&d).and_then(|v| v.get("maps")).and_then(Value::as_object) {
+                for x in m.values() {
+                    let f = s(x, "file");
+                    if !f.is_empty() && Path::new(&f).is_file() && a.gn.asked.insert(f.clone()) {
+                        let key = f.clone();
+                        t.push(Task::perform(forge::bg(move || std::fs::read(&f).ok()), move |b| Msg::Gen(GMsg::Pic(key.clone(), b.flatten()))));
+                    }
+                }
+            }
             if !path.join("picture.png").is_file() && !a.gn.drawing.contains(&d) && a.gn.asked.insert(format!("{d}/draw")) {
                 a.gn.drawing.push(d.clone());
             }
@@ -1348,10 +1358,18 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
         }
         "clothing" => {
             let st = it.get("settings").cloned().unwrap_or(Value::Null);
-            let cols = strs(&st, "colours");
+            // its colour, roughness and normal maps, as they are in its files; one it hasn't is said so
+            let m = it.get("maps").cloned().unwrap_or(Value::Null);
             let mut maps = Row::new().spacing(8.0);
-            for c in cols.iter() {
-                maps = maps.push(w::swatch(w::hex(c), 120.0, 56.0, 8.0));
+            for (k, label) in [("colour", "Colour"), ("rough", "Roughness"), ("normal", "Normal")] {
+                let x = m.get(k).cloned().unwrap_or(Value::Null);
+                let f = s(&x, "file");
+                let tile: E<'a> = match a.gn.pics.get(&f) {
+                    Some(h) if !f.is_empty() => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(64.0).into(),
+                    _ => container(t(if m.is_null() { "Shown once it's drawn" } else { "None" }, 11.0, p.muted)).center_x(Length::Fill).center_y(64.0).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))).into(),
+                };
+                let why = if f.is_empty() { s(&x, "from") } else { label.to_string() };
+                maps = maps.push(column![tile, t(why, 11.0, p.muted)].spacing(4.0).width(Length::Fill));
             }
             let fit = it.get("fit").cloned().unwrap_or(Value::Null);
             let fit_line = if fit.is_null() { "Turn on Try it on everyone to check it on each character".to_string() } else { arr(&fit, "who").iter().map(|x| format!("{} {}", s(x, "name"), if x.get("ok").and_then(Value::as_bool) == Some(true) { "✓".to_string() } else { format!("✗ ({})", s(x, "worst")) })).collect::<Vec<_>>().join(" · ") };

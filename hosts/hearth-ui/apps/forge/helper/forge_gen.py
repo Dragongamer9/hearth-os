@@ -1360,12 +1360,72 @@ def picture(d, size='600x900'):
         for f, name in zip(shots, ('picture.png', 'face.png')):
             os.replace(os.path.join(out, f), os.path.join(d, name))
             made.append(name)
+        if g.get('kind') == 'clothing':
+            maps(d)
         if not made and r.returncode != 0:
             raise Fail('the character creator stopped: ' + (r.stderr or b'').decode(errors='replace').strip()[-200:])
         return made
     finally:
         import shutil
         shutil.rmtree(out, ignore_errors=True)
+
+
+SKIN_WORDS = ('body', 'skin', 'face', 'hair', 'eye', 'brow', 'lash', 'mouth', 'teeth', 'tongue')
+
+
+def glb_parts(path):
+    """A .glb/.vrm file's JSON and its binary chunk."""
+    with open(path, 'rb') as f:
+        b = f.read()
+    if b[:4] != b'glTF':
+        raise Fail('not a glTF file')
+    n = struct.unpack_from('<I', b, 12)[0]
+    j = json.loads(b[20:20 + n])
+    rest = 20 + n
+    bin_ = b[rest + 8:rest + 8 + struct.unpack_from('<I', b, rest)[0]] if rest + 8 <= len(b) else b''
+    return j, bin_
+
+
+def maps(d):
+    """The outfit's own material maps (colour, roughness, normal) taken out of its pieces' files into
+    map-colour/-rough/-normal, and what each is, in gen.json 'maps'. A map a piece doesn't have is said so (an
+    anime outfit is often colour alone), never made up."""
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    st = g.get('settings') or {}
+    found, where = {}, ''
+    for piece, f in (st.get('pieces') or {}).items():
+        if not f or not os.path.isfile(f) or len(found) == 3:
+            continue
+        try:
+            j, bin_ = glb_parts(f)
+        except (OSError, ValueError, Fail, struct.error):
+            continue
+        for m in j.get('materials', []):
+            name = (m.get('name') or '').lower()
+            if any(w in name for w in SKIN_WORDS) or (f.endswith('.worn.vrm') and not name.startswith('forge_')):
+                continue
+            pbr = m.get('pbrMetallicRoughness') or {}
+            for key, ref in (('colour', pbr.get('baseColorTexture')), ('rough', pbr.get('metallicRoughnessTexture')), ('normal', m.get('normalTexture'))):
+                if key in found or not ref:
+                    continue
+                try:
+                    img = j['images'][j['textures'][ref['index']]['source']]
+                    bv = j['bufferViews'][img['bufferView']]
+                except (KeyError, IndexError, TypeError):
+                    continue
+                data = bin_[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']]
+                if data[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack_from('>I', data, 16)[0] <= 16:
+                    continue  # a tiny placeholder (VRoid's flat 8×8 normal), not a real map
+                ext = 'jpg' if img.get('mimeType') == 'image/jpeg' else 'png'
+                out = os.path.join(d, 'map-%s.%s' % (key, ext))
+                with open(out, 'wb') as fh:
+                    fh.write(data)
+                found[key] = {'file': out, 'from': '%s · %s' % (piece, m.get('name') or 'material')}
+                where = where or piece
+    g['maps'] = {k: found.get(k) or {'file': '', 'from': {'colour': 'No colour map: plain colours', 'rough': 'No roughness map: one shine all over', 'normal': 'No normal map: smooth cloth'}[k]}
+                 for k in ('colour', 'rough', 'normal')}
+    write_json(os.path.join(d, 'gen.json'), g)
+    return g['maps']
 
 
 def outfit_spec(c, base_rec=None):

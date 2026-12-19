@@ -8,6 +8,8 @@ The last one made of each kind is the one each board shows (a legendary ice swor
   forge-gen-fixture.py FORGEDIR CREATORDIR
 """
 import json
+import struct
+import math
 import os
 import subprocess
 import sys
@@ -43,12 +45,43 @@ def run(args, env):
     return json.loads(r.stdout or '{}') if r.stdout.strip().startswith('{') else {}
 
 
+def png(w, h, px):
+    """A small PNG from a pixel function (x, y) -> (r, g, b)."""
+    import zlib
+    raw = b''.join(b'\0' + bytes(c for x in range(w) for c in px(x, y)) for y in range(h))
+    def chunk(k, d):
+        return struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+
+
+def outfit_file(path):
+    """A stand-in outfit .vrm holding one cloth material with real colour, roughness and normal maps (satin stripes,
+    a lace dot pattern, a woven bump), so the materials panel shows what it takes out of an outfit."""
+    imgs = [png(64, 64, lambda x, y: (17, 17, 17) if (x // 8) % 2 else (232, 228, 240)),
+            png(64, 64, lambda x, y: (0, 40, 40) if (x % 10 - 5) ** 2 + (y % 10 - 5) ** 2 < 5 else (0, 90, 90)),
+            png(64, 64, lambda x, y: (128 + int(40 * math.sin(x / 3.0)), 128 + int(30 * math.cos(y / 4.0)), 255))]
+    bin_, views = b'', []
+    for b in imgs:
+        views.append({'buffer': 0, 'byteOffset': len(bin_), 'byteLength': len(b)})
+        bin_ += b + b'\0' * (-len(b) % 4)
+    j = {'asset': {'version': '2.0'}, 'buffers': [{'byteLength': len(bin_)}], 'bufferViews': views,
+         'images': [{'bufferView': i, 'mimeType': 'image/png'} for i in range(3)], 'textures': [{'source': i} for i in range(3)],
+         'materials': [{'name': 'Body_SKIN'}, {'name': 'Dress_CLOTH', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicRoughnessTexture': {'index': 1}}, 'normalTexture': {'index': 2}}]}
+    js = json.dumps(j).encode()
+    js += b' ' * (-len(js) % 4)
+    with open(path, 'wb') as f:
+        f.write(b'glTF' + struct.pack('<II', 2, 12 + 8 + len(js) + 8 + len(bin_)) + struct.pack('<I', len(js)) + b'JSON' + js + struct.pack('<I', len(bin_)) + b'BIN\0' + bin_)
+
+
 def main(forge, creator):
     for kind, names in (('hair', 'ABCDEFGH'), ('outfits', 'ABCDEFGH')):
         d = os.path.join(creator, 'mods', 'vroid-samples', 'creator', kind)
         os.makedirs(d, exist_ok=True)
         for n in names:
-            open(os.path.join(d, 'AvatarSample_%s.vrm' % n), 'wb').close()
+            if kind == 'outfits':
+                outfit_file(os.path.join(d, 'AvatarSample_%s.vrm' % n))
+            else:
+                open(os.path.join(d, 'AvatarSample_%s.vrm' % n), 'wb').close()
     open(os.path.join(creator, 'molly.vrm'), 'wb').close()
     prog = os.path.join(creator, 'creator')
     with open(prog, 'w') as f:
