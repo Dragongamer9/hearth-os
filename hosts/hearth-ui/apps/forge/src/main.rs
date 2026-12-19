@@ -403,6 +403,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 t.push(rig::load(a));
                 t.push(rig::load_cards(a));
             }
+            t.push(gen::after_made(a));
             return Task::batch(t);
         }
         Msg::Image(k, b) => {

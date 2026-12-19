@@ -356,6 +356,26 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             return load_for(a, gg);
         }
         GMsg::Pick(d) => {
+            // the picked one's choices come into the left side (lock what you like, roll the rest); the words,
+            // locks and how you make things stay yours
+            if let Some(st) = a.gn.items.get(&d).and_then(|x| x.get("settings")).cloned().filter(Value::is_object) {
+                let mut v = settings(a, g);
+                for (k, x) in st.as_object().cloned().unwrap_or_default() {
+                    if !matches!(k.as_str(), "locks" | "words" | "mode" | "view" | "light" | "roll" | "seed" | "name" | "_rolled" | "story" | "on" | "hand" | "everyone" | "glow" | "physics") {
+                        v[k] = x;
+                    }
+                }
+                if g == "characters" {
+                    if let Some(kr) = st.get("kind_rolled") {
+                        v["kind"] = kr.clone();
+                    }
+                }
+                if g == "weapons" {
+                    let items = arr(&a.gn.kinds, "items").iter().any(|i| i.as_str() == st.get("kind").and_then(Value::as_str));
+                    v["group"] = json!(if items { "items" } else { "weapons" });
+                }
+                save(a, g, v);
+            }
             a.gn.picked.insert(g, d);
             a.gn.play = None;
             a.gn.t = 0.0;
@@ -605,7 +625,12 @@ fn ai_make(a: &mut App, g: &'static str) -> Task<Msg> {
 
 fn tripo(a: &mut App, g: &'static str) -> Task<Msg> {
     let ask = ai_ask(a, g);
-    crate::tripo_make_with(a, ask)
+    let t = crate::tripo_make_with(a, ask);
+    // its folder (named by tripo_make_with): brought into the generator's own when it's made
+    if !a.open.is_empty() {
+        a.gn.making.insert(g, a.open.clone());
+    }
+    t
 }
 
 pub fn tripo_cost(a: &App, g: &str) -> u64 {
@@ -739,7 +764,7 @@ fn strs(v: &Value, k: &str) -> Vec<String> {
 }
 fn lock<'a>(p: &Pal, v: &Value, k: &'static str) -> E<'a> {
     let on = locks(v).iter().any(|x| x == k);
-    mouse_area(container(t(if on { "🔒" } else { "🔓" }, 12.0, if on { p.accent } else { p.muted })).width(Length::Fixed(22.0)))
+    mouse_area(container(ui::glyph(if on { ui::G::Lock } else { ui::G::Unlock }, if on { p.accent } else { p.muted }, 14.0, 1.6)).width(Length::Fixed(22.0)))
         .on_press(Msg::Gen(GMsg::Lock(k)))
         .interaction(mouse::Interaction::Pointer)
         .into()
@@ -817,7 +842,12 @@ fn go<'a>(a: &'a App, what: &str) -> E<'a> {
     let p = a.p;
     let g: &'static str = GENS.iter().map(|(k, _)| *k).find(|k| *k == a.page).unwrap_or("weapons");
     let busy = a.gn.busy.is_some();
-    let roll = w::chip_x(&p, if a.gn.busy == Some(g) { "🎲 Rolling…" } else { "🎲 Roll 6" }, false, false, Sz::Lg, (!busy).then_some(Msg::Gen(GMsg::Roll)));
+    let roll_label = if a.gn.busy == Some(g) { "Rolling…" } else { "Roll 6" };
+    let roll_inner = container(row![ui::glyph(ui::G::Dice, p.text, 16.0, 1.6), tb(roll_label, 15.0, p.text)].spacing(8.0).align_y(iced::Center))
+        .center_x(Length::Fill)
+        .center_y(Length::Fixed(44.0))
+        .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0))));
+    let roll: E<'a> = if busy { roll_inner.into() } else { mouse_area(roll_inner).on_press(Msg::Gen(GMsg::Roll)).interaction(mouse::Interaction::Pointer).into() };
     let make = w::chip_x(&p, format!("✦ Make {what}"), true, false, Sz::Lg, (!busy).then_some(Msg::Gen(GMsg::Make)));
     let mut c = column![
         row![container(roll).width(Length::FillPortion(2)), container(make).width(Length::FillPortion(3))].spacing(8.0),
@@ -847,15 +877,19 @@ fn side<'a>(a: &'a App) -> E<'a> {
     let g = a.page;
     let v = settings(a, g);
     let md = mode(a, &v);
-    let ai = md != "roll";
-    let sliders = md != "ai";
+    // the boards show the words and the parts on every page: the mode puts what you'll use first (Random + sliders:
+    // the words last, "Or just say it")
+    let words_first = md != "roll";
+    let sliders = true;
     let k = &a.gn.kinds;
     let mut c = Column::new();
     match g {
         "characters" => {
             c = c.push(w::h2(&p, "Make a character")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
-            if ai {
-                c = c.push(words(a, &v, "A calm adult elf swordswoman with long silver hair…", "AI picks the hair, outfit, body and colours from your words, and makes any piece the parts don't have"));
+            let say = words(a, &v, "A calm adult elf swordswoman with long silver hair…", "AI picks the hair, outfit, body and colours from your words, and makes any piece the parts don't have");
+            let mut say = Some(say);
+            if words_first {
+                c = c.push(say.take().unwrap());
             }
             c = c.push(cap(&p, "Kind")).push(seg_of(&p, &strs(k, "characterKinds"), &s(&v, "kind"), "kind"));
             if sliders {
@@ -877,13 +911,17 @@ fn side<'a>(a: &'a App) -> E<'a> {
                     .push(cap(&p, "How wild"))
                     .push(slider(&p, &v, "variety", "Variety", ["tame", "a little", "some", "wild", "anything"][((f(&v, "variety", 0.7) * 4.0).round() as usize).min(4)].to_string()));
             }
+            if let Some(x) = say.take() {
+                c = c.push(x);
+            }
             c = c.push(container(t("Always an adult · always clothed", 12.0, p.muted)).padding(Padding { top: 8.0, right: 0.0, bottom: 4.0, left: 0.0 }));
             c = c.push(go(a, "the character"));
         }
         "clothing" => {
             c = c.push(w::h2(&p, "Make clothing")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
-            if ai {
-                c = c.push(words(a, &v, "Gothic striped corset dress with black lace trim…", "AI makes each piece as a real 3D garment and fits it to our body; the parts fill in what it skips"));
+            let mut say = Some(words(a, &v, "Gothic striped corset dress with black lace trim…", "AI makes each piece as a real 3D garment and fits it to our body; the parts fill in what it skips"));
+            if words_first {
+                c = c.push(say.take().unwrap());
             }
             if sliders {
                 c = c.push(cap(&p, "An outfit is made and worn whole"));
@@ -916,10 +954,17 @@ fn side<'a>(a: &'a App) -> E<'a> {
                     .push(slider(&p, &v, "skirt", "Skirt length", ["mini", "short", "knee", "long", "floor"][((f(&v, "skirt", 0.3) * 4.0).round() as usize).min(4)].to_string()))
                     .push(slider(&p, &v, "wear", "Wear", ["new", "worn", "old", "ragged", "ragged"][((f(&v, "wear", 0.1) * 4.0).round() as usize).min(4)].to_string()));
             }
+            if let Some(x) = say.take() {
+                c = c.push(x);
+            }
             c = c.push(ui::gap(1.0, 10.0)).push(go(a, "the outfit"));
         }
         "weapons" => {
             c = c.push(w::h2(&p, "Make weapons and items")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
+            let mut say = Some(words(a, &v, "Or just say it: a cursed black axe with a screaming skull", ""));
+            if words_first {
+                c = c.push(say.take().unwrap());
+            }
             let kind = s(&v, "kind");
             let main_w = ["Sword", "Greatsword", "Dagger", "Spear", "Axe", "Bow", "Staff"];
             let weapons = strs(k, "weapons");
@@ -927,7 +972,7 @@ fn side<'a>(a: &'a App) -> E<'a> {
             let mut items: Vec<(String, bool, Option<Msg>)> = main_w.iter().map(|x| (x.to_string(), kind == *x, Some(Msg::Gen(GMsg::Set("kind", json!(x)))))).collect();
             let more_on = more.contains(&kind);
             items.push((if more_on { format!("{kind} ▾") } else { "More ▾".into() }, more_on, Some(Msg::Gen(GMsg::Menu("more".into())))));
-            let mut wc = Column::new().push(w::seg(&p, items));
+            let mut wc = Column::new().push(w::seg_k(&p, items, 11.0));
             if a.gn.menu.as_deref() == Some("more") {
                 wc = wc.push(w::menu(&p, more.iter().map(|x| (x.clone(), *x == kind, Msg::Gen(GMsg::Set("kind", json!(x))))).collect(), 160.0));
             }
@@ -959,15 +1004,16 @@ fn side<'a>(a: &'a App) -> E<'a> {
                     .push(slider(&p, &v, "engraving", "Engraving", ["none", "a line", "runes", "runes", "covered"][((f(&v, "engraving", 0.5) * 4.0).round() as usize).min(4)].to_string()))
                     .push(slider(&p, &v, "gems", "Gems", format!("{}", (f(&v, "gems", 0.3) * (f(&v, "rarity", 3.0) + 1.0).min(4.0)).round() as i64)));
             }
-            if ai {
-                c = c.push(words(a, &v, "Or just say it: a cursed black axe with a screaming skull", ""));
+            if let Some(x) = say.take() {
+                c = c.push(x);
             }
             c = c.push(ui::gap(1.0, 10.0)).push(go(a, "the weapon"));
         }
         _ => {
             c = c.push(w::h2(&p, "Make monsters")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
-            if ai {
-                c = c.push(words(a, &v, "A labyrinth spider monster, black chitin with red markings…", "AI makes the body; the generator gives it legs, a rig, its moves and its numbers"));
+            let mut say = Some(words(a, &v, "A labyrinth spider monster, black chitin with red markings…", "AI makes the body; the generator gives it legs, a rig, its moves and its numbers"));
+            if words_first {
+                c = c.push(say.take().unwrap());
             }
             c = c.push(cap(&p, "Body")).push(seg_of(&p, &strs(k, "plans"), &s(&v, "plan"), "plan"));
             if sliders {
@@ -998,6 +1044,9 @@ fn side<'a>(a: &'a App) -> E<'a> {
                     .push(slider(&p, &v, "size", "Size", format!("{ft:.0} ft {}", if matches!(s(&v, "plan").as_str(), "2 legs" | "Flying") { "tall" } else { "across" })))
                     .push(slider(&p, &v, "scary", "Scary", ["cute", "odd", "mean", "nasty", "horrifying"][((f(&v, "scary", 0.75) * 4.0).round() as usize).min(4)].to_string()))
                     .push(cap(&p, "Rank")).push(w::seg(&p, ranks.iter().enumerate().map(|(i, x)| (x.clone(), *x == cur_rank, Some(Msg::Gen(GMsg::Set("rank", json!(i)))))).collect()));
+            }
+            if let Some(x) = say.take() {
+                c = c.push(x);
             }
             c = c.push(ui::gap(1.0, 10.0)).push(go(a, "the monster"));
         }
@@ -1173,7 +1222,7 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
             let rec = it.get("recipe").cloned().unwrap_or(Value::Null);
             let made_from = column![
                 cap(&p, "Made from"),
-                t(format!("Base: {} · Hair: {} · Outfit: {}", s(&a.gn.kinds, "base").rsplit('/').next().unwrap_or("the creator's").trim_end_matches(".vrm"), s(&rec, "hair").rsplit('/').next().unwrap_or("its own").trim_end_matches(".vrm"), s(&rec, "outfit").rsplit('/').next().unwrap_or("").trim_end_matches(".vrm")), 13.0, p.text),
+                row![t("Base: ", 13.0, p.text), tb(s(&a.gn.kinds, "baseName"), 13.0, p.text), t(" · Hair: ", 13.0, p.text), tb(part_of(a, "hair", &s(&rec, "hair")), 13.0, p.text), t(" · Outfit: ", 13.0, p.text), tb(part_of(a, "outfits", &s(&rec, "outfit")), 13.0, p.text)],
                 t(format!("Extras: {} · Colours: {}", if s(&rec, "extras").is_empty() { "none".into() } else { s(&rec, "extras") }, s(&rec, "colors")), 13.0, p.text),
             ]
             .spacing(4.0);
@@ -1233,6 +1282,19 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
             row![card(&p, game), card(&p, dr)].spacing(12.0).into()
         }
     }
+}
+
+/// A part as the board names it: its pack and its letter ("VRoid samples J").
+fn part_of(a: &App, list: &str, file: &str) -> String {
+    let path = file.strip_prefix("file:").unwrap_or(file);
+    if path.is_empty() {
+        return "its own".into();
+    }
+    arr(&a.gn.kinds, list)
+        .into_iter()
+        .find(|h| s(h, "path") == path)
+        .map(|h| format!("{} {}", s(h, "pack").replace('-', " ").split(' ').map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join(" ").replace("Vroid", "VRoid"), s(h, "label")))
+        .unwrap_or_else(|| Path::new(path).file_stem().map(|x| x.to_string_lossy().replace("AvatarSample_", "")).unwrap_or_default())
 }
 
 fn right<'a>(a: &'a App) -> E<'a> {
@@ -1308,4 +1370,75 @@ pub fn credit() -> (&'static str, &'static str) {
 /// Frames are asked for only while a monster's move plays or the model turns.
 pub fn ticking(a: &App) -> bool {
     is_gen(a.page) && (a.gn.play.is_some() || a.gn.turning)
+}
+
+/// After the made list comes back: a model the Nvidia PC made for a generator (Make), once done, is rigged and given
+/// its moves (a monster: UniRig, then Attack, Hit and Die added to its body's own moves), then brought into the
+/// generator's own folder with its card and game numbers (forge_gen.py adopt), where its page shows it.
+pub fn after_made(a: &mut App) -> Task<Msg> {
+    let mut t = Vec::new();
+    let making: Vec<(&'static str, String)> = a.gn.making.iter().map(|(g, id)| (*g, id.clone())).collect();
+    for (g, id) in making {
+        let Some(it) = a.item(&id).cloned() else { continue };
+        if it.pointer("/done/ok").and_then(Value::as_bool) != Some(true) {
+            continue;
+        }
+        let files: Vec<String> = arr(&it, "files").iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+        let has = |f: &str| files.iter().any(|x| x == f);
+        // rigging needs the Nvidia PC (a monster Tripo3D made while it's off comes in as it is, to Rig it later)
+        if g == "monsters" && a.up == Some(true) {
+            if !has("rig.json") {
+                if a.gn.asked.insert(format!("rig:{id}")) {
+                    let plan = s(&settings(a, g), "plan");
+                    let says = match plan.as_str() { "Snake" => "it has no legs, it's a snake".to_string(), "Slime" => "it has no legs".to_string(), "Flying" => "it has two legs and two wings".to_string(), p => format!("it has {p}") };
+                    let (b, id2) = (a.base.clone(), id.clone());
+                    a.gn.said = "Made: rigging it on the Nvidia PC…".into();
+                    t.push(Task::perform(forge::bg(move || forge::post_json(&b, &format!("/made/{id2}/rig"), &json!({"rigger": "unirig", "bones": "usual", "skin": "natural", "mirror": "mirror", "names": "plain", "says": says}))), move |r| Msg::Gen(GMsg::Queued(g, r.unwrap_or_else(|| Err("it stopped".into())).map(|_| json!({}))))));
+                }
+                continue;
+            }
+            if a.gn.asked.insert(format!("moves:{id}")) {
+                let (b, id2) = (a.base.clone(), id.clone());
+                t.push(Task::perform(
+                    forge::bg(move || {
+                        for mv in ["Attack", "Hit", "Die"] {
+                            forge::post_json(&b, &format!("/made/{id2}/animate"), &json!({"add": {"name": mv, "kind": "auto"}}))?;
+                        }
+                        Ok(json!({}))
+                    }),
+                    move |r| Msg::Gen(GMsg::Queued(g, r.unwrap_or_else(|| Err("it stopped".into())))),
+                ));
+                continue;
+            }
+            let moves_done = has("moves.json") && forge::made_file(&a.base, &id, "moves.json").and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|m| ["Attack", "Hit", "Die"].iter().all(|n| arr(&m, "moves").iter().any(|x| s(x, "name") == *n && s(x, "state") == "made"))).unwrap_or(false);
+            if !moves_done {
+                continue;
+            }
+        }
+        if !a.gn.asked.insert(format!("adopt:{id}")) {
+            continue;
+        }
+        a.gn.making.remove(g);
+        let file = forge::data().join(format!("gen-{g}-adopt.json"));
+        let _ = hearth_ui::settings_file::write_json(&file, &settings(a, g));
+        let (b, id2, grp, creator) = (a.base.clone(), id.clone(), group(a, g), a.pref("creatorDir", ""));
+        t.push(Task::perform(
+            forge::bg(move || -> run::Output {
+                let d = match forge::ensure_local(&b, &id2) {
+                    Ok(d) => d,
+                    Err(e) => return run::Output { ok: false, code: 1, out: json!({"ok": false, "error": e}).to_string(), err: String::new() },
+                };
+                for f in ["preview.json", "rig.json", "preview-rig.json", "rigged.glb", "animated.glb", "moves.json"] {
+                    if !d.join(f).is_file() {
+                        if let Some(x) = forge::made_file(&b, &id2, f) {
+                            let _ = std::fs::write(d.join(f), x);
+                        }
+                    }
+                }
+                run::blocking(&helper(&["adopt", &grp, &file.to_string_lossy(), &d.to_string_lossy()], &creator))
+            }),
+            move |o| Msg::Gen(GMsg::MadeOne(g, o.unwrap_or(run::Output { ok: false, code: -1, out: String::new(), err: "it stopped".into() }))),
+        ));
+    }
+    Task::batch(t)
 }

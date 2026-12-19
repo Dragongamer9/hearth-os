@@ -155,6 +155,26 @@ class Gen(unittest.TestCase):
             self.assertEqual(set(s['pieces']), set(G.PIECES))
             self.assertTrue(all(s['pieces'].values()))
 
+    def test_an_ai_made_model_comes_in_with_its_numbers(self):
+        import shutil as sh
+        made = os.path.join(self.tmp, 'made', 'a-cursed-black-axe')
+        os.makedirs(made)
+        src = G.make_one('weapons', {'kind': 'Axe', 'seed': 2}, os.path.join(self.tmp, 'src'))
+        sh.copyfile(os.path.join(src, 'model.glb'), os.path.join(made, 'model.glb'))
+        json.dump({'title': 'A cursed black axe', 'words': 'a cursed black axe', 'model': 'hunyuan3d-2'}, open(os.path.join(made, 'ask.json'), 'w'))
+        json.dump({'faces': 48210}, open(os.path.join(made, 'stats.json'), 'w'))
+        os.environ['HEARTH_FORGE_DIR'] = self.tmp
+        try:
+            d = G.adopt('weapons', {'kind': 'Axe', 'element': 'Dark', 'rarity': 2}, made)
+        finally:
+            os.environ.pop('HEARTH_FORGE_DIR', None)
+        g = json.load(open(os.path.join(d, 'gen.json')))
+        self.assertEqual(g['name'], 'A cursed black axe')
+        self.assertEqual(g['made'], 'ai')
+        self.assertGreater(g['numbers']['attack'], 0)
+        self.assertIn('48 210 faces', g['card']['line2'])
+        self.assertTrue(os.path.isfile(os.path.join(d, 'model.glb')))
+
     def test_command_line(self):
         out = os.path.join(self.tmp, 'cli')
         import subprocess

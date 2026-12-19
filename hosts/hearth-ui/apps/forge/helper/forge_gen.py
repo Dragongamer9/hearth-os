@@ -1270,12 +1270,15 @@ def creator_recipe(c):
         extras.append('tail')
     if 'wings' in ex:
         extras.append('wings')
+    if 'horns' in ex:
+        extras.append('horns')
     if len(hc) > 1 and hc[1] != hc[0]:
         extras.append('hair2=%s' % hc[1])
     b = c.get('build', 0.5)
     body = 'height=%.3f,weight=%.3f,muscle=%.3f,bust=%.3f,hips=%.3f' % (0.85 + 0.3 * c.get('height', 0.5), 0.85 + 0.3 * b, 0.9 + 0.3 * max(0.0, b - 0.5),
                                                                        0.6 + 1.4 * c.get('bust', 0.45) ** 1.1, 0.8 + 0.4 * c.get('hips', 0.5))
-    return {'name': c.get('name', ''), 'hair': 'file:' + c['hair'] if c.get('hair') else '', 'outfit': 'file:' + c['outfit'] if c.get('outfit') else '',
+    face = 'ear_point=1.000' if 'elf ears' in ex else ''
+    return {'name': c.get('name', ''), 'face': face, 'hair': 'file:' + c['hair'] if c.get('hair') else '', 'outfit': 'file:' + c['outfit'] if c.get('outfit') else '',
             'colors': 'hair=%s,eyes=%s' % (hc[0], c.get('eyes', '#6a4a30')), 'body': body, 'extras': ','.join(extras), 'adult': True, 'clothed': True}
 
 
@@ -1377,6 +1380,55 @@ def outfit_spec(c, base_rec=None):
     return '+'.join(spec)
 
 
+def adopt(kind, s, made):
+    """A model the AI made (Make: on the Nvidia PC or Tripo3D) brought into the generator's own folder: its files,
+    its name, card and game numbers from the generator's settings (a weapon's weight from the parts' shape of the
+    same settings; a monster's numbers from its kind, rank and parts)."""
+    import shutil
+    root = kind_dir(kind)
+    os.makedirs(root, exist_ok=True)
+    ask = read_json(os.path.join(made, 'ask.json'), {})
+    st = read_json(os.path.join(made, 'stats.json'), {})
+    s = dict(s)
+    s.setdefault('seed', int(time.time()))
+    r = random.Random(s['seed'])
+    if kind in ('weapons', 'items'):
+        for k, v in dict(weapon_defaults(), **SLIDERS).items():
+            s.setdefault(k, v)
+        m, hand = build_weapon(s)
+        nums = weapon_numbers(s, m)
+        name = (ask.get('title') or '').strip() or item_name(s['kind'], s.get('element', 'None'), r)
+    elif kind == 'monsters':
+        for k, v in monster_defaults().items():
+            s.setdefault(k, v)
+        name = (ask.get('title') or '').strip() or '%s %s' % (r.choice(NAME_FIRST[RANKS[int(s.get('rank', 3))]]), KINDS.get(s['kind'], KINDS['Wolf'])[6])
+        s['name'] = name
+        nums = monster_numbers(s, None)
+        hand = None
+    else:
+        name = (ask.get('title') or '').strip() or 'Outfit'
+        nums, hand = {}, None
+    name = name[:1].upper() + name[1:]
+    d = new_dir(root, name)
+    for f in ('model.glb', 'preview.json', 'rig.json', 'preview-rig.json', 'rigged.glb', 'animated.glb', 'moves.json', 'photo.png'):
+        if os.path.isfile(os.path.join(made, f)):
+            shutil.copyfile(os.path.join(made, f), os.path.join(d, f))
+    faces = st.get('faces') or 0
+    moves = [m['name'] for m in read_json(os.path.join(d, 'moves.json'), {}).get('moves', []) if m.get('state') == 'made']
+    maker = (ask.get('model') or 'Hunyuan3D').replace('hunyuan3d-2', 'Hunyuan3D 2.0').replace('tripo3d', 'Tripo3D')
+    card = {'name': name, 'line1': ask.get('words', '')[:80], 'line2': '%s faces · made from your words' % spaced(faces), 'line3': 'Made by %s' % maker}
+    if kind == 'monsters':
+        card['line1'] = 'Rank %s · %s · %s' % (RANKS[int(s.get('rank', 3))], s.get('plan', ''), 'rigged with its moves' if moves else 'Rig it on the Nvidia PC')
+    g = {'kind': kind, 'settings': s, 'name': name, 'card': card, 'numbers': nums, 'faces': faces, 'made': 'ai', 'from': os.path.basename(made),
+         'movesMade': moves, 'at': int(time.time())}
+    if hand:
+        g['hand'] = list(hand)
+    if kind in ('weapons', 'items'):
+        g['description'] = describe_item(s, name, nums)
+    write_json(os.path.join(d, 'gen.json'), g)
+    return d
+
+
 def reroll(d, what):
     """A new name, story, skill or description for the one in d (the rest kept)."""
     g = read_json(os.path.join(d, 'gen.json'), {})
@@ -1459,7 +1511,10 @@ def creator_spec(rec):
     for k in ('hair', 'outfit'):
         if rec.get(k):
             parts.append('%s:%s' % (k, rec[k]))
-    parts += ['colors:' + rec['colors'], 'body:' + rec['body'], 'extras:' + rec.get('extras', ''), 'noui']
+    parts += ['colors:' + rec['colors'], 'body:' + rec['body'], 'extras:' + rec.get('extras', '')]
+    if rec.get('face'):
+        parts.append('face:' + rec['face'])
+    parts.append('noui')
     return '+'.join(parts)
 
 
@@ -1650,7 +1705,7 @@ def read_json(p, default):
 
 
 def kind_dir(kind):
-    return os.path.join(FORGE, kind)
+    return os.path.join(os.environ.get('HEARTH_FORGE_DIR') or FORGE, kind)
 
 
 def roll_settings(kind, s, r):
@@ -1820,6 +1875,7 @@ def kinds():
             'ranks': list(RANKS), 'monsters': {k: {'plan': v[0], 'skin': v[1], 'parts': list(v[2]), 'feet': v[5]} for k, v in KINDS.items()},
             'characterKinds': list(CHAR_KINDS), 'classes': CLASSES, 'voices': VOICES, 'styles': list(OUTFIT_STYLES), 'cloth': list(CLOTH),
             'patterns': list(PATTERNS), 'pieces': list(PIECES), 'creator': creator_dir(),
+            'baseName': (os.path.splitext(os.path.basename(creator_base()))[0].capitalize() if creator_base() else ''),
             'hair': [{'pack': p, 'name': n, 'label': part_label(n), 'path': f, 'picture': pic} for p, n, f, pic in packs('hair')],
             'outfits': [{'pack': p, 'name': n, 'label': part_label(n), 'path': f, 'picture': pic} for p, n, f, pic in packs('outfits')]}
 
@@ -1861,6 +1917,8 @@ def main(argv):
             for k in ('name', '_rolled', 'kind_rolled'):
                 s.pop(k, None)
             print(json.dumps({'ok': True, 'made': make_one(rest[0], s, opts.get('into'))}))
+        elif c == 'adopt':
+            print(json.dumps({'ok': True, 'made': adopt(rest[0], read_json(rest[1], {}), rest[2])}))
         elif c == 'reroll':
             print(json.dumps({'ok': True, 'made': reroll(rest[0], rest[1])}))
         elif c == 'send-outfit':

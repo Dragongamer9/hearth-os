@@ -901,6 +901,8 @@ pub fn tabs<'a>(a: &App) -> E<'a> {
         "rig" | "rigged" => k == "rig",
         "animate" => k == "animate",
         "make" => k == "make",
+        // the generators have their own tabs under the title bar
+        "characters" | "clothing" | "weapons" | "monsters" => false,
         _ => k == "models",
     };
     w::seg(&a.p, vec![("Make".into(), on("make"), Some(Msg::Page("make"))), ("Rig".into(), on("rig"), Some(Msg::Page("rig"))), ("Animate".into(), on("animate"), Some(Msg::Page("animate"))), ("Models".into(), on("models"), Some(Msg::Page("models")))])
