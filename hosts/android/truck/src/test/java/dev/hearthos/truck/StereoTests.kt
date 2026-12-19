@@ -281,10 +281,11 @@ class StockBarsAtRestartTest {
         assertTrue(B.OFF_WORDS.contains("never restarts it"))
         // no step needs a terminal (the owner, Dec 12: the command was shown under the switch): a button instead
         assertFalse(B.OFF_WORDS.contains("setprop") || B.OFF_WORDS.contains("pkill"))
-        assertTrue(B.OFF_WORDS.contains("Put them back"))
+        assertTrue(B.OFF_WORDS.contains("Bring the stock bars back"))
         val settings = File("src/main/java/dev/hearthos/truck/ui/pages/Settings.kt").readText()
         assertFalse(settings.contains("StockBars.BY_HAND"))
-        assertTrue(settings.contains("if (s.stockBarsOffAtRestart) Pill(\"Put them back\")"))
+        // Dec 19: one choice (Showing / Off while our bar is up / Off for good) with Bring the stock bars back beside it
+        assertTrue(settings.contains("Pill(\"Bring the stock bars back\", ember = true)"))
         assertTrue(B.ON_WORDS.contains("restart the stereo"))
         // never restarts the stereo itself
         val src = File("src/main/java/dev/hearthos/truck/data/StockBars.kt").readText()

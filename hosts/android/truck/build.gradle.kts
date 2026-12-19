@@ -151,6 +151,8 @@ dependencies {
     // The bridge's ADB layer: Shizuku (Apache-2.0), started once from the stereo's Wireless debugging.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Shizuku with no Wi-Fi (ShizukuStart): talks to the stereo's own adb on 127.0.0.1 (dadb by mobile.dev, Apache-2.0).
+    implementation("dev.mobile:dadb:1.2.9")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }

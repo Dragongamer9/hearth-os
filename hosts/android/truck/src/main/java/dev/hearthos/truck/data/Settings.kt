@@ -102,6 +102,12 @@ data class TruckSettings(
     val quickBar: Boolean = true,
     val quickPages: Boolean = false,
     val quickSwap: Boolean = false,
+    /** The stereo's own two bars off for good (the owner, Dec 19: "disable the stock bottom bars completely because they
+     *  just keep coming back"): nothing brings them back by itself (no watchdog, no restore); only his tap does
+     *  (StockBars.forGood). Goes with stockBarsOffAtRestart. */
+    val stockBarsForGood: Boolean = false,
+    /** Shizuku starts by itself with no Wi-Fi (ShizukuStart): the stereo's own adb on 127.0.0.1:5555, set up once by his tap. */
+    val shizukuNoWifi: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -117,6 +123,7 @@ data class TruckSettings(
         put("background", background); put("textSize", textSize); put("tiles", tiles)
         put("theaterPauseWhileDriving", theaterPauseWhileDriving); put("theaterDrivingNoteShown", theaterDrivingNoteShown); put("theaterAdBlock", theaterAdBlock)
         put("quickBar", quickBar); put("quickPages", quickPages); put("quickSwap", quickSwap)
+        put("stockBarsForGood", stockBarsForGood); put("shizukuNoWifi", shizukuNoWifi)
     }
 
     companion object {
@@ -154,6 +161,7 @@ data class TruckSettings(
                 theaterPauseWhileDriving = j.optBoolean("theaterPauseWhileDriving", d.theaterPauseWhileDriving), theaterDrivingNoteShown = j.optBoolean("theaterDrivingNoteShown", d.theaterDrivingNoteShown),
                 theaterAdBlock = j.optBoolean("theaterAdBlock", d.theaterAdBlock),
                 quickBar = j.optBoolean("quickBar", d.quickBar), quickPages = j.optBoolean("quickPages", d.quickPages), quickSwap = j.optBoolean("quickSwap", d.quickSwap),
+                stockBarsForGood = j.optBoolean("stockBarsForGood", d.stockBarsForGood), shizukuNoWifi = j.optBoolean("shizukuNoWifi", d.shizukuNoWifi),
             )
         }
     }

@@ -1,5 +1,29 @@
 # Changes
 
+## 1.18.3
+
+The stereo's two bottom bars off for good (test builds; the owner, Dec 19: "we need to disable the stock bottom bars
+completely because they just keep coming back"). Settings › Other apps and our bar › The stereo's bottom bars now has
+three choices: Showing, Off while our bar is up (the older way, with its safety check that brings them back when
+Hearth Truck is gone for 2 minutes), and Off for good. Off for good has no safety check at all: nothing brings the
+bars back by itself, not Hearth Truck closing, not an update, not a restart. The stereo turns its own setting back on
+while it starts, so Hearth Truck turns it off again as soon as it can, and again whenever the screen goes off or the
+stereo shuts down, so it's off at every power-on. It's offered once Hearth Truck is the home screen and its own bar is
+over every app, so Home and our bar (Home, Back, Open apps) are always there. Only you bring them back: Settings ›
+Bring the stock bars back, or the "Stock bars: off for good" switch in Quick settings. If Hearth Truck ever won't
+open, the help line under the choice has the one adb command that brings them back.
+
+Shizuku starts by itself with no Wi-Fi (test builds; the owner, Dec 19: "it can't start because there's no Wi-Fi").
+Settings › Starting › Shizuku: starts by itself. Tap Set it up once while Shizuku is running: the stereo's own adb
+then also listens on a port only the stereo itself can reach (127.0.0.1:5555), and Hearth Truck's own adb key is
+allowed. Every time the stereo starts, Hearth Truck connects to it and runs Shizuku's own starter, so Shizuku is up a
+few seconds later with no network at all, and the Maps card, the stereo's bars and the rest carry on. The row shows
+the real state live, says in plain words what went wrong, and has Try again; Turn off undoes the setup. It tries a few
+times after a start (now, then after 15 s, 45 s, 2 min and 5 min), each written once in Hearth Truck's log, then
+stops. If the stereo doesn't keep its adb port, the older way still helps: Wireless debugging turned on as soon as
+any Wi-Fi is joined (the OBD adapter's Wi-Fi counts), then Start in Shizuku is one tap. How it works and the one-time
+taps: docs/SHIZUKU-BOOT.md. Uses dadb (mobile.dev, Apache-2.0) to talk to the stereo's adb.
+
 ## 1.18.2
 
 Switch between Stock stereo, Maps and Music in one tap (test builds; the owner, Dec 12: "A, B, and C i like make a

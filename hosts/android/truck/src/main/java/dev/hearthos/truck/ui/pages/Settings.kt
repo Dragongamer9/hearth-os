@@ -244,43 +244,71 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             // the stereo's own bars hidden in every app too (root stereos; his tap, since the bottom flashes)
             val barsWords by app.stockBars.collectAsState()
             val canHide = overlayOk && s.overlayBar
-            Row2("Hide the stereo's bars in every app", spot = "stock-bars", about = barsWords ?: if (!canHide) "Needs \"Our bar over every app\" on first" else if (s.hideStockBarsEverywhere) "On: they come back by themselves if our bar goes away" else "Turning it on makes the bottom of the screen flash once. They come back by themselves if our bar goes away, and when you turn this off.") {
-                Toggle(s.hideStockBarsEverywhere && canHide) { v ->
-                    if (!canHide) app.stockBars.value = "Turn on \"Our bar over every app\" first (and allow Display over other apps)."
+            Row2("Hide the stereo's bars in every app", spot = "stock-bars", about = barsWords ?: if (s.stockBarsForGood) "Not needed: the stereo's bars are off for good (below)." else if (!canHide) "Needs \"Our bar over every app\" on first" else if (s.hideStockBarsEverywhere) "On: they come back by themselves if our bar goes away" else "Turning it on makes the bottom of the screen flash once. They come back by themselves if our bar goes away, and when you turn this off.") {
+                Toggle(s.hideStockBarsEverywhere && canHide && !s.stockBarsForGood) { v ->
+                    if (s.stockBarsForGood) app.stockBars.value = "The stereo's bars are off for good, so this isn't needed. Bring the stock bars back first to use it."
+                    else if (!canHide) app.stockBars.value = "Turn on \"Our bar over every app\" first (and allow Display over other apps)."
                     else {
                         set { copy(hideStockBarsEverywhere = v) }
                         app.stockBars.value = if (v) "Hiding them… the bottom of the screen will flash once." else "Bringing them back…"
                         app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            app.stockBars.value = if (v) dev.hearthos.truck.data.StockBars.hide(app.filesDir) else dev.hearthos.truck.data.StockBars.restore(app.filesDir, "switched off")
+                            app.stockBars.value = if (v) dev.hearthos.truck.data.StockBars.hide(app.filesDir) else dev.hearthos.truck.data.StockBars.restore(app.filesDir, "switched off", byPerson = true)
                             // it couldn't hide them: the switch shows the real state (off), and the words above say why
                             if (v && !dev.hearthos.truck.data.StockBars.load(app.filesDir).hidden) app.settings.change { copy(hideStockBarsEverywhere = false) }
                         }
                     }
                 }
             }
-            // this stereo reads its bar setting only at power-on: off from the next restart (he restarts it himself)
-            Row2("Turn off the stereo's bars (takes effect after you restart the stereo)", spot = "stock-bars-restart", about = if (s.stockBarsOffAtRestart) dev.hearthos.truck.data.StockBars.OFF_WORDS else if (!canHide) "Needs \"Our bar over every app\" on first" else "Hearth Truck never restarts the stereo: you restart it once.") {
-                // no step needs a terminal (red flag 20): the stereo's bars back with one tap
-                if (s.stockBarsOffAtRestart) Pill("Put them back") {
-                    app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        val words = dev.hearthos.truck.data.StockBars.onAtRestart(app.filesDir)
-                        if (words == dev.hearthos.truck.data.StockBars.ON_WORDS) app.settings.change { copy(stockBarsOffAtRestart = false) }
-                        app.stockBars.value = words
-                    }
-                }
-                Toggle(s.stockBarsOffAtRestart) { v ->
-                    if (!canHide && v) app.stockBars.value = "Turn on \"Our bar over every app\" first (and allow Display over other apps)."
-                    else {
-                        set { copy(stockBarsOffAtRestart = v) }
-                        app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            val words = if (v) dev.hearthos.truck.data.StockBars.offAtRestart(app.filesDir) else dev.hearthos.truck.data.StockBars.onAtRestart(app.filesDir)
+            // the stereo's own bars (the owner, Dec 19: "disable the stock bottom bars completely because they just keep
+            // coming back"): Showing, off while our bar is up (the older way, with its safety check), or off for good
+            // (nothing brings them back by itself; only his tap). The stereo reads the setting only at power-on.
+            var homeIsOurs by remember { mutableStateOf(dev.hearthos.truck.data.StereoNav.currentHome(context)?.startsWith(context.packageName + "/") == true) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); homeIsOurs = dev.hearthos.truck.data.StereoNav.currentHome(context)?.startsWith(context.packageName + "/") == true } }
+            val forGoodWhyNot = dev.hearthos.truck.data.StockBars.forGoodWhyNot(homeIsOurs, s.overlayBar, overlayOk)
+            val barsMode = dev.hearthos.truck.data.StockBars.mode(s.stockBarsOffAtRestart, s.stockBarsForGood)
+            fun pickBars(m: dev.hearthos.truck.data.StockBars.Mode) {
+                if (m == barsMode) return
+                app.stockBars.value = when (m) { dev.hearthos.truck.data.StockBars.Mode.Showing -> "Bringing them back…"; else -> "Changing the stereo's setting…" }
+                app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    when (m) {
+                        dev.hearthos.truck.data.StockBars.Mode.Showing -> {
+                            val words = dev.hearthos.truck.data.StockBars.bringBack(app.filesDir)
+                            if (words == dev.hearthos.truck.data.StockBars.ON_WORDS) app.settings.change { copy(stockBarsOffAtRestart = false, stockBarsForGood = false) }
                             app.stockBars.value = words
-                            // it didn't take: the switch shows the real state, the words say why
-                            if (v && words != dev.hearthos.truck.data.StockBars.OFF_WORDS) app.settings.change { copy(stockBarsOffAtRestart = false) }
+                        }
+                        dev.hearthos.truck.data.StockBars.Mode.WhileOurBar -> {
+                            dev.hearthos.truck.data.StockBars.forGood = false
+                            val words = dev.hearthos.truck.data.StockBars.offAtRestart(app.filesDir)
+                            // it didn't take: the choice shows the real state, the words say why
+                            if (words == dev.hearthos.truck.data.StockBars.OFF_WORDS) app.settings.change { copy(stockBarsOffAtRestart = true, stockBarsForGood = false) }
+                            else dev.hearthos.truck.data.StockBars.forGood = s.stockBarsForGood
+                            app.stockBars.value = words
+                        }
+                        dev.hearthos.truck.data.StockBars.Mode.ForGood -> {
+                            val words = dev.hearthos.truck.data.StockBars.chooseForGood(app.filesDir)
+                            if (words == dev.hearthos.truck.data.StockBars.FOR_GOOD_WORDS) app.settings.change { copy(stockBarsOffAtRestart = true, stockBarsForGood = true, hideStockBarsEverywhere = false) }
+                            else dev.hearthos.truck.data.StockBars.forGood = s.stockBarsForGood
+                            app.stockBars.value = words
                         }
                     }
                 }
             }
+            Row2("The stereo's bottom bars", spot = "stock-bars-restart", about = when (barsMode) {
+                dev.hearthos.truck.data.StockBars.Mode.ForGood -> dev.hearthos.truck.data.StockBars.FOR_GOOD_WORDS + (forGoodWhyNot?.let { " Careful, without the stereo's bars: $it" } ?: "")
+                dev.hearthos.truck.data.StockBars.Mode.WhileOurBar -> dev.hearthos.truck.data.StockBars.OFF_WORDS
+                dev.hearthos.truck.data.StockBars.Mode.Showing -> if (!canHide) "Needs \"Our bar over every app\" on first" else "Showing. Hearth Truck never restarts the stereo: after a change you restart it once."
+            }) {
+                Pill(dev.hearthos.truck.data.StockBars.Mode.Showing.label, ember = barsMode == dev.hearthos.truck.data.StockBars.Mode.Showing) { pickBars(dev.hearthos.truck.data.StockBars.Mode.Showing) }
+                Pill(dev.hearthos.truck.data.StockBars.Mode.WhileOurBar.label, ember = barsMode == dev.hearthos.truck.data.StockBars.Mode.WhileOurBar, enabled = canHide) { pickBars(dev.hearthos.truck.data.StockBars.Mode.WhileOurBar) }
+                Pill(dev.hearthos.truck.data.StockBars.Mode.ForGood.label, ember = barsMode == dev.hearthos.truck.data.StockBars.Mode.ForGood, enabled = forGoodWhyNot == null || barsMode == dev.hearthos.truck.data.StockBars.Mode.ForGood) { pickBars(dev.hearthos.truck.data.StockBars.Mode.ForGood) }
+            }
+            // why Off for good can't be picked yet (a disabled control says why: red flag 17)
+            if (forGoodWhyNot != null && barsMode != dev.hearthos.truck.data.StockBars.Mode.ForGood) Label("Off for good: $forGoodWhyNot", l.soft, 13.sp)
+            // always a way back without a terminal (red flag 20)
+            if (barsMode != dev.hearthos.truck.data.StockBars.Mode.Showing) Row2("Bring the stock bars back", spot = "stock-bars-back", about = "Ways back: " + dev.hearthos.truck.data.StockBars.waysBack(barsMode).joinToString("; ") + ".") {
+                Pill("Bring the stock bars back", ember = true) { pickBars(dev.hearthos.truck.data.StockBars.Mode.Showing) }
+            }
+            Label(dev.hearthos.truck.data.StockBars.WONT_OPEN_HELP, l.soft, 13.sp)
         }
 
         Card(Modifier.fillMaxWidth().spot("warnings")) {
@@ -300,8 +328,47 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             var shzNow by remember { mutableStateOf(dev.hearthos.truck.data.ShizukuBoot.now(context)) }
             var shzSaid by remember { mutableStateOf<String?>(null) }
             androidx.compose.runtime.LaunchedEffect(shz) { while (true) { shzNow = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.now(context) }; kotlinx.coroutines.delay(3000) } }
+            // Shizuku: starts by itself with no Wi-Fi (the owner, Dec 19), its real state read live every 3 s while this
+            // page is open (red flag 18); plain words and a button for every failure (red flag 20)
+            val noWifiLast by dev.hearthos.truck.data.ShizukuStart.last.collectAsState()
+            val noWifiTrying by dev.hearthos.truck.data.ShizukuStart.trying.collectAsState()
+            var noWifiFacts by remember { mutableStateOf<dev.hearthos.truck.data.ShizukuStart.Facts?>(null) }
+            var noWifiSaid by remember { mutableStateOf<String?>(null) }
+            var noWifiBusy by remember { mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(shz, s.shizukuNoWifi, s.wirelessDebugAtStart) { while (true) { noWifiFacts = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuStart.facts(context, app.settings.value.value) }; kotlinx.coroutines.delay(3000) } }
+            val nf = noWifiFacts
+            val st = nf?.let { dev.hearthos.truck.data.ShizukuStart.status(it, noWifiLast, noWifiTrying || noWifiBusy) }
+            Row2("Shizuku: starts by itself", spot = "shizuku-no-wifi", about = (noWifiSaid?.let { "$it " } ?: "") + (st?.words ?: "Checking…")) {
+                st?.button?.let { b ->
+                    Pill(b.label, ember = true, enabled = !noWifiBusy) {
+                        when (b) {
+                            dev.hearthos.truck.data.ShizukuStart.Button.GetShizuku, dev.hearthos.truck.data.ShizukuStart.Button.OpenShizuku -> dev.hearthos.truck.ui.boards.openShizuku(context)
+                            dev.hearthos.truck.data.ShizukuStart.Button.AllowShizuku -> { dev.hearthos.truck.bridge.Bridge.askShizuku(); dev.hearthos.truck.bridge.ShizukuWatch.check("allow tapped") }
+                            dev.hearthos.truck.data.ShizukuStart.Button.SetUp -> scope.launch {
+                                noWifiBusy = true
+                                val (words, ok) = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuStart.setUp(context) }
+                                if (ok) set { copy(shizukuNoWifi = true) }
+                                noWifiSaid = words; noWifiBusy = false
+                            }
+                            dev.hearthos.truck.data.ShizukuStart.Button.TryAgain -> scope.launch {
+                                noWifiBusy = true
+                                withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuStart.tryOnce(context, app.settings.value.value, 0, "Try again") }
+                                noWifiSaid = null; noWifiBusy = false
+                            }
+                        }
+                    }
+                }
+                if (st?.canTurnOff == true) Pill("Turn off", enabled = !noWifiBusy) {
+                    scope.launch {
+                        noWifiBusy = true
+                        noWifiSaid = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuStart.turnOff(context) }
+                        set { copy(shizukuNoWifi = false) }
+                        noWifiBusy = false
+                    }
+                }
+            }
             val plan = dev.hearthos.truck.data.ShizukuBoot.plan(shzNow, shz, s.wirelessDebugAtStart)
-            Row2("Start Shizuku when the truck starts", spot = "shizuku-boot", about = (shzSaid?.let { "$it " } ?: "") + plan.words) {
+            Row2("Or: Wireless debugging when a Wi-Fi is joined", spot = "shizuku-boot", about = (shzSaid?.let { "$it " } ?: "") + plan.words) {
                 val b = plan.button
                 if (b == null) Toggle(s.wirelessDebugAtStart) { v -> set { copy(wirelessDebugAtStart = v) } }
                 else Pill(b, ember = plan is dev.hearthos.truck.data.ShizukuBoot.Plan.Allow, enabled = plan.enabled) {
