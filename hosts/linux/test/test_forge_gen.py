@@ -189,5 +189,14 @@ class Gen(unittest.TestCase):
         self.assertEqual(len(k['hair']), 3)
 
 
+    def test_words_say_which_piece(self):
+        self.assertEqual(G.piece_from_words('a long red skirt'), 'Bottom')
+        self.assertEqual(G.piece_from_words('black leather boots'), 'Feet')
+        self.assertEqual(G.piece_from_words('a silver crown'), 'Head')
+        self.assertEqual(G.piece_from_words('something shiny'), '')
+        self.assertEqual(G.extra_piece('an elf mage with a glowing staff'), ('staff', 'hold'))
+        self.assertEqual(G.extra_piece('a knight in a red cape'), ('cape', 'Top'))
+        self.assertIsNone(G.extra_piece('a tall elf in a blue dress'))
+
 if __name__ == '__main__':
     unittest.main()

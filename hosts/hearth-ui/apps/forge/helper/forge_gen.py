@@ -341,6 +341,14 @@ def normals(pts, tris):
     return [norm(tuple(n)) if any(n) else (0.0, 1.0, 0.0) for n in acc]
 
 
+def preview_plain(model):
+    """The same preview without the glow (Show the glow off)."""
+    plain = Model()
+    for (m, pts, tris), b in zip(model.parts, model.bones):
+        plain.add(dict(m, glow=None), pts, tris, b)
+    return preview(plain)
+
+
 def preview(model, max_faces=14000):
     """The app's preview.json, as hearth-forge.py's make_preview writes it (flat lists: points, faces, a colour per
     face; at most 14 000 faces, the same ones and in the same order forge_rig.py's preview_points keeps, so a rigged
@@ -1301,7 +1309,13 @@ def creator_program():
     return ''
 
 
-def send_character(d, hero=False):
+def physics_off(body):
+    """A body spec with its chest and hips held still (Physics off)."""
+    parts = [x for x in (body or '').split(',') if x and not x.startswith(('bust_soft=', 'butt_soft='))]
+    return ','.join(parts + ['bust_soft=0.000', 'butt_soft=0.000'])
+
+
+def send_character(d, hero=False, physics=True):
     """The character into the creator's own folder (characters/<Name>.json, the creator's Character), to keep
     editing there or play as; returns that file."""
     g = read_json(os.path.join(d, 'gen.json'), {})
@@ -1312,7 +1326,7 @@ def send_character(d, hero=False):
     folder = os.path.join(cd, 'characters')
     os.makedirs(folder, exist_ok=True)
     name = re.sub(r'[^A-Za-z0-9 _-]+', '', rec.get('name') or g.get('name') or 'Character').strip() or 'Character'
-    ch = {'name': name, 'base': creator_base(), 'body': rec.get('body', ''), 'face': rec.get('face', ''), 'hair': rec.get('hair', ''),
+    ch = {'name': name, 'base': creator_base(), 'body': rec.get('body', '') if physics else physics_off(rec.get('body', '')), 'face': rec.get('face', ''), 'hair': rec.get('hair', ''),
           'colors': rec.get('colors', ''), 'outfit': rec.get('outfit', ''), 'makeup': rec.get('makeup', ''), 'extras': rec.get('extras', ''), 'hidden': []}
     if not ch['outfit']:
         raise Fail('a character is always clothed: pick an outfit')
@@ -1358,7 +1372,8 @@ def outfit_spec(c, base_rec=None):
     """The creator's spec for an outfit on a character: each piece from its outfit (outfit:file:A|top=file:B|…), its
     pattern and colours as the creator's extras and cloth colours."""
     pieces = c.get('pieces') or {}
-    first = next((v for v in pieces.values() if v), '')
+    # a garment the AI made (.worn.vrm) is only ever its own piece; the outfit around it comes from a pack outfit
+    first = next((v for v in pieces.values() if v and not v.endswith('.worn.vrm')), '') or next((v for v in pieces.values() if v), '')
     parts = ['file:' + first] + ['%s=file:%s' % ('feet' if k == 'Feet' else k.lower(), v) for k, v in pieces.items() if v and v != first]
     rec = base_rec or {}
     spec = ['reset']
@@ -1405,6 +1420,8 @@ def adopt(kind, s, made):
         s['name'] = name
         nums = monster_numbers(s, None)
         hand = None
+    elif kind == 'characters':
+        return adopt_piece(s, made)
     else:
         name = (ask.get('title') or '').strip() or 'Outfit'
         nums, hand = {}, None
@@ -1425,6 +1442,130 @@ def adopt(kind, s, made):
         g['hand'] = list(hand)
     if kind in ('weapons', 'items'):
         g['description'] = describe_item(s, name, nums)
+    if kind == 'clothing':
+        # the garment fitted on the creator's base as its piece; the rest of the outfit from the packs
+        piece = s.get('aiPiece') or 'Top'
+        worn = wear_garment(os.path.join(d, 'model.glb'), piece, os.path.join(d, 'garment.worn.vrm'))
+        st = build_clothing(dict(clothing_defaults(), **s), random.Random(s['seed']))
+        st['pieces'] = dict(st.get('pieces') or {}, **{piece: worn})
+        st['name'] = name
+        g['settings'] = st
+        g['card'] = {'name': name, 'line1': '%s made by AI · the rest from your packs · worn whole' % piece, 'line2': 'Fitted to our body: follows the height, bust and hips sliders',
+                     'line3': 'Made by %s' % maker}
+    write_json(os.path.join(d, 'gen.json'), g)
+    return d
+
+
+def wear_garment(glb, piece, out):
+    """A garment the AI made fitted on the creator's base as a piece of her outfit (the creator's --wear)."""
+    import subprocess
+    prog, base = creator_program(), creator_base()
+    if not (prog and base):
+        raise Fail("the character creator wasn't found, so it can't be fitted")
+    r = subprocess.run([prog, base, '--wear', out, glb, piece.lower()], cwd=creator_dir(), capture_output=True, timeout=600)
+    if r.returncode != 0 or not os.path.isfile(out):
+        raise Fail('it could not be fitted on her: ' + (r.stderr or b'').decode(errors='replace').strip()[-200:])
+    return out
+
+
+def adopt_piece(s, made):
+    """A character's piece the parts didn't have (its words: a crown, a cape, a sword), made by the AI, put on the
+    character it was made for: worn as its piece, or held in her hand; its picture drawn again."""
+    import shutil
+    target = s.get('for') or ''
+    g = read_json(os.path.join(target, 'gen.json'), {})
+    if not g:
+        raise Fail('the character it was made for is gone')
+    ex = (g.get('settings') or {}).get('extraPiece') or s.get('extraPiece') or {}
+    glb = os.path.join(target, 'piece.glb')
+    shutil.copyfile(os.path.join(made, 'model.glb'), glb)
+    rec = g.get('recipe') or {}
+    if ex.get('as') == 'hold':
+        rec['hold'] = 'file:%s@0,0,0' % glb
+        g['spec'] = creator_spec(rec) + '+hold:' + rec['hold']
+    else:
+        piece = ex.get('as') or 'Head'
+        worn = wear_garment(glb, piece, os.path.join(target, 'piece.worn.vrm'))
+        rec['outfit'] = (rec.get('outfit') or '') + '|%s=file:%s' % ('feet' if piece == 'Feet' else piece.lower(), worn)
+        g['spec'] = creator_spec(rec)
+    g['recipe'] = rec
+    g['card']['line3'] = '%s made by AI and %s' % ((ex.get('what') or 'a piece').capitalize(), 'held' if ex.get('as') == 'hold' else 'worn')
+    write_json(os.path.join(target, 'gen.json'), g)
+    for f in ('picture.png', 'face.png'):
+        try:
+            os.remove(os.path.join(target, f))
+        except OSError:
+            pass
+    picture(target)
+    return target
+
+
+def set_field(d, key, value):
+    """A character's class or voice picked from its menu (Name and story)."""
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    if not g or key not in ('class', 'voice'):
+        raise Fail('only a class or a voice can be picked here')
+    choices = CLASSES if key == 'class' else VOICES
+    if value not in choices:
+        raise Fail('%s is not a %s' % (value, key))
+    g.setdefault('settings', {})[key] = value
+    write_json(os.path.join(d, 'gen.json'), g)
+    return d
+
+
+def held_picture(item, char):
+    """The weapon or item in the character's right hand, drawn by the creator: held-<character>.png beside the item."""
+    import subprocess
+    import tempfile
+    import shutil
+    gi = read_json(os.path.join(item, 'gen.json'), {})
+    gc = read_json(os.path.join(char, 'gen.json'), {})
+    prog, base = creator_program(), creator_base()
+    model = os.path.join(item, 'model.glb')
+    if not (prog and base and gc.get('spec') and os.path.isfile(model)):
+        return item
+    grip = ','.join('%.4f' % x for x in (gi.get('hand') or [0, 0, 0]))
+    spec = gc['spec'] + '+hold:file:%s@%s+portrait' % (model, grip)
+    out = tempfile.mkdtemp(prefix='forge-held-')
+    try:
+        subprocess.run([prog, base, '--shot', out, spec], cwd=creator_dir(), env=dict(os.environ, CREATOR_SHOT_SIZE='600x900'), capture_output=True, timeout=600)
+        shots = sorted(f for f in os.listdir(out) if f.endswith('.png'))
+        if shots:
+            shutil.move(os.path.join(out, shots[0]), os.path.join(item, 'held-%s.png' % os.path.basename(char)))
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+    return item
+
+
+def fitcheck(d, chars):
+    """Try it on everyone: the outfit on each character (the newest four when none are given), each checked by the
+    creator for cloth inside the body; written into gen.json as its fit check."""
+    import subprocess
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    prog, base = creator_program(), creator_base()
+    if not (prog and base):
+        raise Fail("the character creator wasn't found")
+    if not chars:
+        root = kind_dir('characters')
+        found = [os.path.join(root, x) for x in os.listdir(root)] if os.path.isdir(root) else []
+        found = [x for x in found if os.path.isfile(os.path.join(x, 'gen.json'))]
+        chars = sorted(found, key=lambda x: -os.path.getmtime(os.path.join(x, 'gen.json')))[:4]
+    who = []
+    for c in chars:
+        gc = read_json(os.path.join(c, 'gen.json'), {})
+        spec = outfit_spec(g.get('settings') or {}, gc.get('recipe'))
+        r = subprocess.run([prog, base, '--fit', spec], cwd=creator_dir(), capture_output=True, text=True, timeout=600)
+        try:
+            v = json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            who.append({'name': gc.get('name', '?'), 'ok': False, 'worst': 'it could not be checked'})
+            continue
+        share = v['inside'] / max(1, v['cloth'])
+        worst = v['where'][0][0] if v.get('where') else ''
+        who.append({'name': gc.get('name', '?'), 'ok': share < 0.05, 'worst': worst, 'share': round(share, 3)})
+    bad = [w for w in who if not w['ok']]
+    note = 'Nothing clips: the cloth stays outside the body on everyone' if not bad else '; '.join('%s: clips at the %s' % (w['name'], w['worst']) for w in bad)
+    g['fit'] = {'who': who, 'note': note, 'at': int(time.time())}
     write_json(os.path.join(d, 'gen.json'), g)
     return d
 
@@ -1468,7 +1609,7 @@ def send_outfit(d, pack=False):
         raise Fail("the character creator wasn't found")
     st = g.get('settings') or {}
     pieces = st.get('pieces') or {}
-    first = next((v for v in pieces.values() if v), '')
+    first = next((v for v in pieces.values() if v and not v.endswith('.worn.vrm')), '') or next((v for v in pieces.values() if v), '')
     if not first:
         raise Fail('an outfit is worn whole: it needs its pieces')
     name = re.sub(r'[^A-Za-z0-9 _-]+', '', g.get('name') or 'Outfit').strip() or 'Outfit'
@@ -1553,6 +1694,35 @@ def build_clothing(s, r):
 
 
 # ---------------------------------------------------------------- words (what Type it sets before the AI makes it)
+
+PIECE_WORDS = (('Feet', ('boots', 'boot', 'shoes', 'shoe', 'heels', 'sandals', 'greaves')), ('Legs', ('stockings', 'thigh', 'tights', 'socks', 'leggings')),
+               ('Bottom', ('skirt', 'pants', 'trousers', 'shorts', 'kilt')), ('Neck', ('choker', 'necklace', 'scarf', 'collar', 'amulet')),
+               ('Head', ('crown', 'hat', 'helmet', 'hood', 'tiara', 'headband', 'mask', 'glasses', 'circlet', 'horns')),
+               ('Top', ('dress', 'corset', 'shirt', 'blouse', 'jacket', 'coat', 'robe', 'armour', 'armor', 'cape', 'cloak', 'top', 'kimono', 'tunic')))
+HELD_WORDS = ('sword', 'staff', 'spear', 'axe', 'bow', 'dagger', 'wand', 'shield', 'hammer', 'scythe', 'katana', 'lantern', 'book', 'orb')
+
+
+def piece_from_words(text):
+    """Which piece of an outfit the words make (a skirt: Bottom), or '' when none says."""
+    ws = set(words_of(text))
+    for piece, keys in PIECE_WORDS:
+        if ws & set(keys):
+            return piece
+    return ''
+
+
+def extra_piece(text):
+    """What a character's words ask for that the parts don't have: (what, 'Head'/'Top'/… or 'hold'), or None."""
+    w = words_of(text)
+    for x in w:
+        if x in HELD_WORDS:
+            return (x, 'hold')
+    for piece, keys in PIECE_WORDS:
+        for x in w:
+            if x in keys and x not in ('dress', 'top', 'shirt', 'blouse', 'horns'):
+                return (x, piece)
+    return None
+
 
 def from_words(kind, text, base=None):
     """The sliders the words set (anything the words don't say is kept): used by Make before the AI makes the
@@ -1645,6 +1815,8 @@ def from_words(kind, text, base=None):
         for c in CLASSES:
             if c.lower().split()[-1] in ws:
                 s['class'] = c
+        ex = extra_piece(text)
+        s['extraPiece'] = {'what': ex[0], 'as': ex[1], 'words': text} if ex else None
         return s
     if kind == 'clothing':
         s = dict(base or clothing_defaults())
@@ -1668,6 +1840,7 @@ def from_words(kind, text, base=None):
             s['skirt'] = 0.2
         if ws & {'worn', 'old', 'torn', 'ragged'}:
             s['wear'] = 0.8
+        s['aiPiece'] = piece_from_words(text) or 'Top'
         return s
     raise Fail('no such generator: %s' % kind)
 
@@ -1766,6 +1939,7 @@ def make_one(kind, s, into=None, rig=True):
         d = new_dir(root, name)
         write_glb(os.path.join(d, 'model.glb'), m, name)
         write_json(os.path.join(d, 'preview.json'), preview(m))
+        write_json(os.path.join(d, 'preview-plain.json'), preview_plain(m))
         lo, hi = m.bounds()
         card = {'name': name, 'line1': '%s · %s · %s' % (RARITIES[int(s.get('rarity', 0))], s.get('element', 'None').lower() if s.get('element') != 'None' else 'no element',
                                                         nums.get('hands', s['kind'].lower())),
@@ -1928,7 +2102,13 @@ def main(argv):
         elif c == 'picture':
             print(json.dumps({'ok': True, 'made': picture(rest[0], opts.get('size', '600x900'))}))
         elif c == 'send-character':
-            print(json.dumps({'ok': True, 'file': send_character(rest[0], opts.get('as') == 'hero')}))
+            print(json.dumps({'ok': True, 'file': send_character(rest[0], opts.get('as') == 'hero', opts.get('physics', 'on') != 'off')}))
+        elif c == 'set':
+            print(json.dumps({'ok': True, 'made': set_field(rest[0], rest[1], ' '.join(rest[2:]))}))
+        elif c == 'held':
+            print(json.dumps({'ok': True, 'made': held_picture(rest[0], rest[1])}))
+        elif c == 'fitcheck':
+            print(json.dumps({'ok': True, 'made': fitcheck(rest[0], [x for x in opts.get('on', '').split('|') if x])}))
         else:
             print(__doc__)
             return 2

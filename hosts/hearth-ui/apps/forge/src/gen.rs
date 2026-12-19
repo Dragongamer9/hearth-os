@@ -67,6 +67,7 @@ pub enum GMsg {
     Reroll(&'static str),
     CreatorFolder,
     CreatorPicked(Option<String>),
+    SetField(&'static str, String),
 }
 
 #[derive(Default)]
@@ -223,13 +224,47 @@ fn load_for(a: &mut App, g: &'static str) -> Task<Msg> {
                     None => Msg::Gen(GMsg::Kinds(None)),
                 },
             ));
+            // Show the glow off: the same model without it
+            if path.join("preview-plain.json").is_file() {
+                let p = path.join("preview-plain.json");
+                let key = format!("{d}#plain");
+                t.push(Task::perform(forge::bg(move || std::fs::read(&p).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|j| Mesh::from_preview(&j))), move |m| Msg::Gen(GMsg::Mesh(key.clone(), m.flatten(), None, None, Vec::new()))));
+            }
         }
     }
     t.push(draw_next(a));
+    if g == "weapons" {
+        t.push(held_for(a));
+    }
     Task::batch(t)
 }
 
 /// One character or outfit drawn by the creator at a time (each is the creator's own render).
+/// The picked weapon in a character's hand (In a hand): its picture, drawn by the creator once and kept beside it.
+fn held_for(a: &mut App) -> Task<Msg> {
+    let v = settings(a, "weapons");
+    let hand = s(&v, "hand");
+    let Some((d, _)) = picked(a, "weapons").map(|(d, x)| (d.clone(), x.clone())) else { return Task::none() };
+    if hand.is_empty() {
+        return Task::none();
+    }
+    let who = Path::new(&hand).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+    let file = Path::new(&d).join(format!("held-{who}.png"));
+    let key = file.to_string_lossy().to_string();
+    if file.is_file() {
+        if a.gn.asked.insert(key.clone()) {
+            return Task::perform(forge::bg(move || std::fs::read(&file).ok()), move |b| Msg::Gen(GMsg::Pic(key.clone(), b.flatten())));
+        }
+        return Task::none();
+    }
+    if !a.gn.asked.insert(format!("{key}#draw")) {
+        return Task::none();
+    }
+    a.gn.said = "The character creator is putting it in her hand…".into();
+    let argv = helper(&["held", &d, &hand], &a.pref("creatorDir", ""));
+    Task::perform(run::spawn(argv), |o| Msg::Gen(GMsg::MadeOne("weapons", o)))
+}
+
 fn draw_next(a: &mut App) -> Task<Msg> {
     if a.gn.drawing.first().map(|d| a.gn.asked.contains(&format!("{d}/drawing"))).unwrap_or(true) {
         return Task::none();
@@ -291,8 +326,20 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
                     v["parts"] = km.get("parts").cloned().unwrap_or(json!([]));
                 }
             }
-            v[k] = x;
+            v[k] = x.clone();
             save(a, g, v);
+            if g == "weapons" && k == "hand" {
+                return held_for(a);
+            }
+            if g == "clothing" && k == "everyone" && x.as_bool() == Some(true) {
+                return fit_now(a);
+            }
+        }
+        GMsg::SetField(k, x) => {
+            a.gn.menu = None;
+            let Some((d, _)) = picked(a, g).map(|(d, v)| (d.clone(), v.clone())) else { return Task::none() };
+            let argv = helper(&["set", &d, k, &x], &a.pref("creatorDir", ""));
+            return Task::perform(run::spawn(argv), move |o| Msg::Gen(GMsg::MadeOne(g, o)));
         }
         GMsg::Toggle(k, item) => {
             let mut v = settings(a, g);
@@ -377,6 +424,13 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
                 save(a, g, v);
             }
             a.gn.picked.insert(g, d);
+            if g == "clothing" && settings(a, g).get("everyone").and_then(Value::as_bool) == Some(true) && a.gn.items.get(a.gn.picked.get(g).map(String::as_str).unwrap_or("")).map(|x| x.get("fit").is_none()).unwrap_or(false) {
+                return fit_now(a);
+            }
+            if g == "weapons" {
+                a.gn.cache.clear();
+                return held_for(a);
+            }
             a.gn.play = None;
             a.gn.t = 0.0;
             a.gn.cache.clear();
@@ -439,7 +493,17 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
                 a.gn.said = format!("It couldn't be made: {}", j.get("error").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| o.why()));
                 return Task::none();
             };
+            let mut extra = Task::none();
             if let Some(v) = std::fs::read(Path::new(&d).join("gen.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) {
+                // a character's words asked for a piece the parts don't have (a crown, a cape, a sword): made by the
+                // AI now, then worn or held (after_made brings it to her)
+                if gg == "characters" {
+                    if let Some(ex) = v.pointer("/settings/extraPiece").filter(|x| x.is_object()).cloned() {
+                        if a.gn.asked.insert(format!("piece:{d}")) {
+                            extra = piece_make(a, &d, &ex);
+                        }
+                    }
+                }
                 a.gn.items.insert(d.clone(), v);
             }
             let list = a.gn.rolled.entry(gg).or_default();
@@ -447,13 +511,18 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             list.insert(0, d.clone());
             list.truncate(6);
             a.gn.picked.insert(gg, d);
-            a.gn.said = "Done.".into();
+            if a.gn.said.is_empty() || a.gn.said.ends_with('…') {
+                a.gn.said = "Done.".into();
+            }
             // its pictures or model again (a name rolled again keeps them; a new one is drawn)
             let dd = a.gn.picked.get(gg).cloned().unwrap_or_default();
             for f in ["picture.png", "face.png", "preview", "draw", "drawing"] {
                 a.gn.asked.remove(&format!("{dd}/{f}"));
             }
-            return load_for(a, gg);
+            // a picture of it in someone's hand, just drawn
+            let held = format!("{dd}/held-");
+            a.gn.asked.retain(|k| !(k.starts_with(&held) && !k.ends_with("#draw")));
+            return Task::batch([load_for(a, gg), extra]);
         }
         GMsg::TripoYes => {
             a.gn.tripo_ask = None;
@@ -577,6 +646,15 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
     Task::none()
 }
 
+/// Try it on everyone: the picked outfit checked on the newest characters (the creator's fit check).
+fn fit_now(a: &mut App) -> Task<Msg> {
+    let Some((d, _)) = picked(a, "clothing").map(|(d, v)| (d.clone(), v.clone())) else { return Task::none() };
+    a.gn.said = "Trying it on everyone…".into();
+    a.gn.busy = Some("clothing");
+    let argv = helper(&["fitcheck", &d], &a.pref("creatorDir", ""));
+    Task::perform(run::spawn(argv), |o| Msg::Gen(GMsg::MadeOne("clothing", o)))
+}
+
 /// Make: the words read into the sliders by the helper first (so what it used is shown), then the AI.
 fn make(a: &mut App, g: &'static str) -> Task<Msg> {
     let words = s(&settings(a, g), "words");
@@ -603,6 +681,23 @@ fn ai_ask(a: &App, g: &str) -> Value {
     let title = words.split([',', '.']).next().unwrap_or("").trim().to_string();
     json!({"title": ui::fit(if title.is_empty() { "Made from words" } else { &title }, 60), "mode": "picture", "words": format!("{lead}{words}"), "model": a.model().id,
            "detail": "high", "textures": "pbr", "textureSize": "2k", "realSize": "", "seed": hearth_oss::now() % 99_991, "gen": g, "genSettings": v})
+}
+
+/// A character's extra piece: the words for it alone, made on the Nvidia PC, kept with whom it's for.
+fn piece_make(a: &mut App, d: &str, ex: &Value) -> Task<Msg> {
+    let what = s(ex, "what");
+    if a.up != Some(true) {
+        a.gn.said = format!("Her {what} is made on the Nvidia PC, which isn't reachable: Make again when it's on.");
+        return Task::none();
+    }
+    let mut ask = ai_ask(a, "characters");
+    let held = s(ex, "as") == "hold";
+    ask["title"] = json!(format!("{} for {}", what[..1.min(what.len())].to_uppercase() + what.get(1..).unwrap_or(""), Path::new(d).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()));
+    ask["words"] = json!(format!("{} {} on its own, game-ready, matching: {}", if held { "A single" } else { "A single wearable" }, what, s(ex, "words")));
+    ask["genSettings"] = json!({"for": d, "extraPiece": ex});
+    let b = a.base.clone();
+    a.gn.said = format!("Making her {what} on the Nvidia PC…");
+    Task::perform(forge::bg(move || forge::post_json(&b, "/make", &ask)), |r| Msg::Gen(GMsg::Queued("characters", r.unwrap_or_else(|| Err("it stopped".into())))))
 }
 
 fn ai_make(a: &mut App, g: &'static str) -> Task<Msg> {
@@ -654,6 +749,7 @@ fn send(a: &mut App, g: &'static str, target: &'static str) -> Task<Msg> {
     };
     let creator = a.pref("creatorDir", "");
     let o3de = a.pref("o3deProject", "");
+    let physics: &'static str = if settings(a, "characters").get("physics").and_then(Value::as_bool).unwrap_or(true) { "on" } else { "off" };
     a.gn.said = "Getting it ready…".into();
     Task::perform(
         forge::bg(move || -> Result<String, String> {
@@ -686,8 +782,8 @@ fn send(a: &mut App, g: &'static str, target: &'static str) -> Task<Msg> {
                 if o.ok && j.get("ok").and_then(Value::as_bool) == Some(true) { Ok(s(&j, "file")) } else { Err(j.get("error").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| o.why())) }
             };
             match target {
-                "creator" => Ok(format!("In the character creator: {} (open it there to keep editing).", creator_cmd(&["send-character", &d])?)),
-                "hero" => Ok(format!("Your hero in Neverdeep: {}", creator_cmd(&["send-character", &d, "--as", "hero"])?)),
+                "creator" => Ok(format!("In the character creator: {} (open it there to keep editing).", creator_cmd(&["send-character", &d, "--physics", physics])?)),
+                "hero" => Ok(format!("Your hero in Neverdeep: {}", creator_cmd(&["send-character", &d, "--as", "hero", "--physics", physics])?)),
                 "npcs" => game("people"),
                 "outfits" => Ok(format!("In the creator's Outfit list: {}", creator_cmd(&["send-outfit", &d])?)),
                 "pack" => Ok(format!("In your clothing pack (a mod others can use): {}", creator_cmd(&["send-outfit", &d, "--as", "pack"])?)),
@@ -1137,8 +1233,16 @@ fn middle<'a>(a: &'a App) -> E<'a> {
                 None => container(t(if a.gn.drawing.contains(d) { "The character creator is drawing it…" } else { "No picture yet" }, 13.0, p.muted)).center(Length::Fill).into(),
             }
         }
+        Some((d, _)) if g == "weapons" && !s(&v, "hand").is_empty() => {
+            let who = Path::new(&s(&v, "hand")).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+            match a.gn.pics.get(&Path::new(d).join(format!("held-{who}.png")).to_string_lossy().to_string()) {
+                Some(h) => image(h.clone()).content_fit(iced::ContentFit::Contain).width(Length::Fill).height(Length::Fill).into(),
+                None => container(t("The character creator is putting it in her hand…", 13.0, p.muted)).center(Length::Fill).into(),
+            }
+        }
         Some((d, _)) => {
-            let mesh = a.gn.meshes.get(d);
+            let glow = v.get("glow").and_then(Value::as_bool).unwrap_or(true);
+            let mesh = if g == "weapons" && !glow { a.gn.meshes.get(&format!("{d}#plain")).or_else(|| a.gn.meshes.get(d)) } else { a.gn.meshes.get(d) };
             let ov = match (mesh, a.gn.rigs.get(d), a.gn.play.as_deref()) {
                 (Some(m), Some((rj, mj, wts)), Some(mv)) => arr(mj, "moves").into_iter().find(|x| s(x, "name") == mv).and_then(|x| rig::posed(m, rj, wts, x, a.gn.t)),
                 _ => None,
@@ -1228,7 +1332,15 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
             .spacing(4.0);
             let story = column![
                 cap(&p, "Name and story (optional)"),
-                row![t(format!("Name: {}", s(&st, "name")), 13.0, p.text), reroll("name"), t(format!(" · Kind: {} · Class: {} · Voice: {}", s(&st, "kind_rolled").to_lowercase(), s(&st, "class"), s(&st, "voice")), 13.0, p.text)].align_y(iced::Center),
+                row![
+                    t(format!("Name: {}", s(&st, "name")), 13.0, p.text),
+                    reroll("name"),
+                    t(format!(" · Kind: {} · Class: ", s(&st, "kind_rolled").to_lowercase()), 13.0, p.text),
+                    pick_menu(a, "class", s(&st, "class"), strs(&a.gn.kinds, "classes")),
+                    t(" · Voice: ", 13.0, p.text),
+                    pick_menu(a, "voice", s(&st, "voice"), strs(&a.gn.kinds, "voices")),
+                ]
+                .align_y(iced::Center),
                 row![t(s(&st, "story"), 12.0, p.muted).width(Length::Fill), reroll("story")],
             ]
             .spacing(4.0);
@@ -1242,7 +1354,7 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
                 maps = maps.push(w::swatch(w::hex(c), 120.0, 56.0, 8.0));
             }
             let fit = it.get("fit").cloned().unwrap_or(Value::Null);
-            let fit_line = if fit.is_null() { "Turn on Try it on everyone to check it on each character".to_string() } else { arr(&fit, "who").iter().map(|x| format!("{} {}", s(x, "name"), if x.get("ok").and_then(Value::as_bool) == Some(true) { "✓" } else { "✗" })).collect::<Vec<_>>().join(" · ") };
+            let fit_line = if fit.is_null() { "Turn on Try it on everyone to check it on each character".to_string() } else { arr(&fit, "who").iter().map(|x| format!("{} {}", s(x, "name"), if x.get("ok").and_then(Value::as_bool) == Some(true) { "✓".to_string() } else { format!("✗ ({})", s(x, "worst")) })).collect::<Vec<_>>().join(" · ") };
             row![card(&p, column![cap(&p, "Its materials (PBR)"), maps]), card(&p, column![cap(&p, "Fit check"), t(fit_line, 13.0, p.text), t(s(&fit, "note"), 12.0, p.muted)].spacing(4.0))].spacing(12.0).into()
         }
         "weapons" => {
@@ -1282,6 +1394,17 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
             row![card(&p, game), card(&p, dr)].spacing(12.0).into()
         }
     }
+}
+
+/// A choice shown as its value with ▾, opening its list (a character's class, voice).
+fn pick_menu<'a>(a: &'a App, k: &'static str, cur: String, items: Vec<String>) -> E<'a> {
+    let p = a.p;
+    let key = format!("field:{k}");
+    let mut c = Column::new().push(mouse_area(t(format!("{cur} ▾"), 13.0, p.accent)).on_press(Msg::Gen(GMsg::Menu(key.clone()))).interaction(mouse::Interaction::Pointer));
+    if a.gn.menu.as_deref() == Some(key.as_str()) {
+        c = c.push(w::menu(&p, items.into_iter().map(|x| (x.clone(), x == cur, Msg::Gen(GMsg::SetField(k, x)))).collect(), 150.0));
+    }
+    c.into()
 }
 
 /// A part as the board names it: its pack and its letter ("VRoid samples J").
@@ -1420,7 +1543,8 @@ pub fn after_made(a: &mut App) -> Task<Msg> {
         }
         a.gn.making.remove(g);
         let file = forge::data().join(format!("gen-{g}-adopt.json"));
-        let _ = hearth_ui::settings_file::write_json(&file, &settings(a, g));
+        let st = it.pointer("/ask/genSettings").cloned().filter(Value::is_object).unwrap_or_else(|| settings(a, g));
+        let _ = hearth_ui::settings_file::write_json(&file, &st);
         let (b, id2, grp, creator) = (a.base.clone(), id.clone(), group(a, g), a.pref("creatorDir", ""));
         t.push(Task::perform(
             forge::bg(move || -> run::Output {
