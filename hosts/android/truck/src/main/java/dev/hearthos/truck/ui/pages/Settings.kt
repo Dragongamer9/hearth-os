@@ -297,7 +297,9 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                 dev.hearthos.truck.data.StockBars.Mode.ForGood -> dev.hearthos.truck.data.StockBars.FOR_GOOD_WORDS + (forGoodWhyNot?.let { " Careful, without the stereo's bars: $it" } ?: "")
                 dev.hearthos.truck.data.StockBars.Mode.WhileOurBar -> dev.hearthos.truck.data.StockBars.OFF_WORDS
                 dev.hearthos.truck.data.StockBars.Mode.Showing -> if (!canHide) "Needs \"Our bar over every app\" on first" else "Showing. Hearth Truck never restarts the stereo: after a change you restart it once."
-            }) {
+            }) {}
+            // the three choices on their own line under the words (beside them they squeezed the words into a sliver)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
                 Pill(dev.hearthos.truck.data.StockBars.Mode.Showing.label, ember = barsMode == dev.hearthos.truck.data.StockBars.Mode.Showing) { pickBars(dev.hearthos.truck.data.StockBars.Mode.Showing) }
                 Pill(dev.hearthos.truck.data.StockBars.Mode.WhileOurBar.label, ember = barsMode == dev.hearthos.truck.data.StockBars.Mode.WhileOurBar, enabled = canHide) { pickBars(dev.hearthos.truck.data.StockBars.Mode.WhileOurBar) }
                 Pill(dev.hearthos.truck.data.StockBars.Mode.ForGood.label, ember = barsMode == dev.hearthos.truck.data.StockBars.Mode.ForGood, enabled = forGoodWhyNot == null || barsMode == dev.hearthos.truck.data.StockBars.Mode.ForGood) { pickBars(dev.hearthos.truck.data.StockBars.Mode.ForGood) }
