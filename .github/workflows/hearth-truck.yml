@@ -195,7 +195,7 @@ jobs:
           ls pictures/new-theater-*.png pictures/new-quick-* >/dev/null 2>&1 || exit 0
           to="ci/truck-shots-$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
           # Theater's and the quick switch's (docs/mockups/hearth-truck-quick-switch) pictures
-          mkdir shots && cp pictures/new-theater-*.png pictures/new-quick-* shots/ 2>/dev/null; cd shots && git init -q -b "$to" && git add -A
+          mkdir shots && cp pictures/new-theater-*.png pictures/new-quick-* pictures/new-settings-at-stock-bars.png pictures/new-settings-at-shizuku-no-wifi.png pictures/new-quick.png shots/ 2>/dev/null || true; cd shots && git init -q -b "$to" && git add -A
           git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Hearth Truck Theater pictures ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$to"
           echo "::notice title=Pictures::branch $to ($(ls | wc -l) files)"

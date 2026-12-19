@@ -9,6 +9,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 ## Planned next
 
 - [x] Hearth Truck, the head unit app for the owner's 2020 Silverado 2500 HD (the owner, Dec 4: "Can we make a head unit app? That shows my truck ect like the built in stuff does?", then "Add it under the android app we did"): its own app beside Hearth for Android (`hosts/android/truck`, Actions › Hearth Truck): gauges, the 3D truck with doors that open, trouble codes, trip and fuel, towing, upkeep, map, recordings, Find truck data (the CAN box report, the OBD-II adapter), 11 Hearth OS looks, a home screen, updates from this repo's `truck-` releases (Main and Test, never marked latest). Laptop, Xbox and Remote start greyed with the reason. Mockups in hearth-workspace `hearth-truck/mockups/2026-12-04-head-unit`, checklist `hosts/android/truck/docs/MOCKUPS.md` (needs testing in the truck)
+  - [x] Hearth Truck 1.18.3: the stereo's bottom bars off for good (the owner, Dec 19: "disable the stock bottom bars
+    completely because they just keep coming back"; no safety check, nothing brings them back but his tap, kept off at
+    every start, after updates, at screen off and shutdown; offered once Hearth Truck is home with its bar over every
+    app; Bring the stock bars back, Quick settings, the adb line if it won't open) and Shizuku starting by itself with
+    no Wi-Fi (the stereo's own adb on 127.0.0.1:5555 with Hearth Truck's key, set up once; Wireless debugging on any
+    Wi-Fi as the fallback). hosts/android/truck/docs/SHIZUKU-BOOT.md. Tests: StockBarsForGoodTests, ShizukuStartTests
+    (needs testing on a device: the stereo)
 - [ ] Hearth Cooler Screen, a Hearth Store app for a cooler's own screen (the owner's Corsair Nautilus II 360 RS LCD, a
   640 x 480 DisplayPort screen; Dec 6: mockups "looks good", "Finish it"; checklist docs/mockups/checklists/
   cooler-screen.md, complete): six faces taking turns (temperatures, clock, game stats, a picture or GIF, now playing,

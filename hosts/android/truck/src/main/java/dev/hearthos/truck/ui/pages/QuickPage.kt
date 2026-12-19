@@ -187,6 +187,36 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
                 SwitchCard("moon", "Darker at night", "Dims after sunset", s.darkerAtNight, Modifier.weight(1f), settings = { openSettings(go, "night") }) { v -> set { copy(darkerAtNight = v) } }
             }
             Spacer(Modifier.height(20.dp))
+            // the stereo's bars off for good (the owner, Dec 19); offered once Hearth Truck is home and its bar is over every
+            // app; turning it off brings them back (his tap is the only way they come back)
+            val barsSaid by app.stockBars.collectAsState()
+            val homeOurs = remember { dev.hearthos.truck.data.StereoNav.currentHome(ctx)?.startsWith(ctx.packageName + "/") == true }
+            val forGoodWhyNot = dev.hearthos.truck.data.StockBars.forGoodWhyNot(homeOurs, s.overlayBar, dev.hearthos.truck.ui.bar.OverlayBar.allowed(ctx))
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                SwitchCard("hide", "Stock bars: off for good", when {
+                    s.stockBarsForGood -> "On: only you bring them back"
+                    forGoodWhyNot != null -> forGoodWhyNot.substringBefore(" (")
+                    else -> barsSaid?.takeIf { it.startsWith("Couldn") } ?: "Off"
+                }, s.stockBarsForGood, Modifier.weight(1f), if (!s.stockBarsForGood && forGoodWhyNot != null) l.warn else null, { openSettings(go, "stock-bars-restart") }) { v ->
+                    if (v && forGoodWhyNot != null) { openSettings(go, "stock-bars-restart"); return@SwitchCard }
+                    app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        if (v) {
+                            val words = dev.hearthos.truck.data.StockBars.chooseForGood(app.filesDir)
+                            if (words == dev.hearthos.truck.data.StockBars.FOR_GOOD_WORDS) app.settings.change { copy(stockBarsOffAtRestart = true, stockBarsForGood = true, hideStockBarsEverywhere = false) }
+                            else dev.hearthos.truck.data.StockBars.forGood = false
+                            app.stockBars.value = words
+                        } else {
+                            val words = dev.hearthos.truck.data.StockBars.bringBack(app.filesDir)
+                            if (words == dev.hearthos.truck.data.StockBars.ON_WORDS) app.settings.change { copy(stockBarsOffAtRestart = false, stockBarsForGood = false) }
+                            else dev.hearthos.truck.data.StockBars.forGood = true
+                            app.stockBars.value = words
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+            }
+            barsSaid?.let { if (it.startsWith("Couldn") || it.startsWith("The stereo didn")) Lab(it, 21.sp, l.warn) }
+            Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 SwitchCard("speak", "Say warnings out loud", if (s.speakWarnings) "On" else "Off", s.speakWarnings, Modifier.weight(1f), settings = { openSettings(go, "warnings") }) { v -> set { copy(speakWarnings = v) } }
                 SwitchCard("power", "Open when the truck starts", if (s.openOnStart) "On" else "Off", s.openOnStart, Modifier.weight(1f), settings = { openSettings(go, "open-on-start") }) { v -> set { copy(openOnStart = v) } }

@@ -103,7 +103,8 @@ class OemMapsTests {
         val callers = sources().filter { it.readText().contains("ShizukuBoot.allow(") }.map { it.name }.toSet()
         assertEquals(setOf("Settings.kt"), callers)
         assertFalse(dev.hearthos.truck.data.TruckSettings().wirelessDebugAtStart)
-        assertTrue(src("TruckApp.kt").contains("ShizukuBoot.atStart("))
+        // Dec 19: started from ShizukuStart's tries at start (the Wi-Fi fallback), which TruckApp runs
+        assertTrue(src("data/ShizukuStart.kt").contains("ShizukuBoot.atStart(") && src("TruckApp.kt").contains("ShizukuStart.atBoot("))
     }
 
     // ---- 4. links open Settings at their row (the owner, Dec 12, 5:39 am)
