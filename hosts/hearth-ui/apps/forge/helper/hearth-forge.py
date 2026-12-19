@@ -1409,9 +1409,33 @@ def hy3d2_shape(torch, Pipe, run, img, steps, res, seed):
     raise Fail('The graphics card ran out of memory every way (%s)' % str(last)[:120])
 
 
+def trust_own_pipelines(cls):
+    """Newer diffusers (0.36 on) won't load a pipeline's own code (`custom_pipeline=`) without trust_remote_code, so
+    Hunyuan3D 2's painter, which loads its multiview pipeline from its own pinned source folder, stopped with "contains
+    custom code ... which must be executed" and every model came out unpainted (the owner's Eris, Dec 19). That code is
+    the maker's, installed by Forge at a pinned commit, so it's trusted here; a pipeline from anywhere else isn't."""
+    if getattr(cls.from_pretrained, '_hearth_trusts', False):
+        return
+    plain = cls.from_pretrained.__func__
+
+    def from_pretrained(klass, *args, **kw):
+        custom = kw.get('custom_pipeline')
+        if custom and os.path.isdir(str(custom)) and os.path.realpath(str(custom)).startswith(os.path.realpath(RUNTIMES) + os.sep):
+            kw.setdefault('trust_remote_code', True)
+        return plain(klass, *args, **kw)
+
+    from_pretrained._hearth_trusts = True
+    cls.from_pretrained = classmethod(from_pretrained)
+
+
 def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0'):
     """Hunyuan3D 2.0's painter (hy3dgen.texgen): the shape's textures from the photo; on a card under 20 GB its parts
     moved to memory while the others work (its own enable_model_cpu_offload)."""
+    try:
+        import diffusers
+        trust_own_pipelines(diffusers.DiffusionPipeline)
+    except ImportError:
+        pass
     from hy3dgen.texgen import Hunyuan3DPaintPipeline
     paint = Hunyuan3DPaintPipeline.from_pretrained('tencent/Hunyuan3D-2', subfolder=sub)
     if tsize != paint.config.texture_size:

@@ -1012,6 +1012,30 @@ class OwnersFixes(unittest.TestCase):
     """The owner's fixes from the Nvidia PC (Nov 28): Hunyuan3D 2's transformers held below 4.50, a changed install
     list installs again, no "people" in the negative words when a character is asked for, out of memory said plainly."""
 
+    def test_painter_trusts_only_its_own_pinned_pipeline(self):
+        # Dec 19: every model came out unpainted: newer diffusers wants trust_remote_code for Hunyuan3D 2's own
+        # multiview pipeline (custom_pipeline= a folder in its runtime). Trusted there, nowhere else.
+        with tempfile.TemporaryDirectory() as tmp:
+            m = helper(tmp)
+            seen = []
+
+            class Pipe:
+                @classmethod
+                def from_pretrained(cls, *a, **kw):
+                    seen.append(kw.get('trust_remote_code'))
+                    return cls
+
+            own = os.path.join(m.RUNTIMES, 'hunyuan3d2', 'src', 'hy3dgen', 'texgen', 'hunyuanpaint')
+            os.makedirs(own)
+            other = os.path.join(tmp, 'elsewhere')
+            os.makedirs(other)
+            m.trust_own_pipelines(Pipe)
+            m.trust_own_pipelines(Pipe)  # twice is the same as once
+            self.assertIs(Pipe.from_pretrained('x', custom_pipeline=os.path.join(own, '..', 'hunyuanpaint')), Pipe)
+            Pipe.from_pretrained('x', custom_pipeline=other)
+            Pipe.from_pretrained('x')
+            self.assertEqual(seen, [True, None, None])
+
     def test_hunyuan3d2_transformers_below_4_50(self):
         self.assertIn('transformers>=4.48.0,<4.50', MODELS['runners']['hunyuan3d2']['pip'])
 
