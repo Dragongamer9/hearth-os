@@ -176,6 +176,7 @@ fn want_turn(a: &mut App, g: &'static str) -> Task<Msg> {
     a.gn.said = "The character creator is turning it…".into();
     let argv = helper(&["turn", &d, "--look", &look, "--light", &light, "--physics", if still { "off" } else { "on" }], &a.pref("creatorDir", ""));
     Task::perform(run::spawn(argv), move |o| Msg::Gen(GMsg::TurnMade(dir.clone(), o)))
+}
 
 // ------------------------------------------------------------------ settings
 
@@ -917,16 +918,31 @@ fn outfit_next(a: &mut App) -> Task<Msg> {
     }
     let dir = job.dir.clone();
     let mut pick = None;
+    let mut failed = None;
     for (i, p) in job.pieces.iter().enumerate() {
         let Some(id) = p.id.as_ref().filter(|_| !p.done) else { continue };
         let Some(it) = a.item(id) else { continue };
         if let Some(e) = it.pointer("/done/error").and_then(Value::as_str) {
-            a.gn.said = format!("The {} couldn't be made: {e}", p.piece.to_lowercase());
+            if failed.is_none() {
+                failed = Some((i, format!("The {} couldn't be made: {e}", p.piece.to_lowercase())));
+            }
             continue;
         }
         if it.pointer("/done/ok").and_then(Value::as_bool) == Some(true) {
             pick = Some((i, id.clone(), it.clone()));
             break;
+        }
+    }
+    if let Some((i, f)) = failed {
+        // a piece that didn't work is left out (the pack's piece stays); the rest carry on
+        a.gn.said = f;
+        if let Some(job) = a.gn.outfit.as_mut() {
+            if let Some(p) = job.pieces.get_mut(i) {
+                p.done = true;
+            }
+            if job.pieces.iter().all(|p| p.done) {
+                a.gn.outfit = None;
+            }
         }
     }
     let Some((i, id, it)) = pick else { return Task::none() };
