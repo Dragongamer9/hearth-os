@@ -41,6 +41,14 @@ for f in ("ask.json","done.json"):
 SHOT_WAIT=6 run forge-8-rig hearth-forge 0 env $FENV "$FA" --page rig --open backrooms-crawler
 SHOT_WAIT=6 run forge-9-animate hearth-forge 0 env $FENV "$FA" --page animate --open backrooms-crawler
 SHOT_WAIT=7 run forge-10-rigged hearth-forge 0 env $FENV "$FA" --page rigged --open backrooms-crawler
+# the generators (boards forge-generators/01-characters … 04-monsters): six of each rolled by the helper itself into the
+# Forge folder, characters and outfits drawn by a stand-in creator that hands back pictures the real one drew
+python3 "$FDIR/forge-gen-fixture.py" "$FFX/Forge" "$FFX/creator" || echo "::error title=forge generators fixture::it couldn't be made"
+GENV="$FENV HEARTH_CREATOR_DIR=$FFX/creator"
+SHOT_WAIT=6 run forge-11-characters hearth-forge 0 env $GENV "$FA" --page characters
+SHOT_WAIT=6 run forge-12-clothing hearth-forge 0 env $GENV "$FA" --page clothing
+SHOT_WAIT=6 run forge-13-weapons hearth-forge 0 env $GENV "$FA" --page weapons
+SHOT_WAIT=6 run forge-14-monsters hearth-forge 0 env $GENV "$FA" --page monsters
 kill $fs $fg 2>/dev/null; wait $fs $fg 2>/dev/null
 # the Nvidia PC not reachable: what to do about it
 SHOT_WAIT=4 run forge-7-no-service hearth-forge 0 env $FENV "$FA"
