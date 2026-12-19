@@ -20,6 +20,8 @@ by the creator itself. Every character is an adult and always clothed: no slider
   forge_gen.py make KIND SETTINGS.json --into DIR                 one, exactly as asked (the picked one again)
   forge_gen.py words KIND "a cursed black axe"                    what the words set (the sliders, as JSON)
   forge_gen.py kinds                                              every kind and its choices (the app's lists)
+  forge_gen.py picture DIR                                        a character's or outfit's pictures, by the creator
+  forge_gen.py send-character DIR [--as hero]                     into the creator's own characters folder
 """
 import json
 import math
@@ -339,20 +341,26 @@ def normals(pts, tris):
     return [norm(tuple(n)) if any(n) else (0.0, 1.0, 0.0) for n in acc]
 
 
-def preview(model):
-    """The app's preview.json: points, faces and a colour per face (the part's colour, lit a little by its glow)."""
+def preview(model, max_faces=14000):
+    """The app's preview.json, as hearth-forge.py's make_preview writes it (flat lists: points, faces, a colour per
+    face; at most 14 000 faces, the same ones and in the same order forge_rig.py's preview_points keeps, so a rigged
+    monster's preview-rig.json lines up): each face the part's colour, lit a little by its glow."""
     verts, faces, cols = [], [], []
     for m, pts, tris in model.parts:
         base = len(verts)
-        verts += [[round(x, 5) for x in p] for p in pts]
+        verts += list(pts)
         c = m['color']
         if m.get('glow'):
             c = [min(1.0, c[i] * 0.5 + m['glow'][i] * 0.6) for i in range(3)]
-        rgb = [int(max(0, min(255, round(x * 255)))) for x in c]
         for t in tris:
-            faces.append([t[0] + base, t[1] + base, t[2] + base])
-            cols.append(rgb)
-    return {'v': verts, 'f': faces, 'c': cols}
+            faces.append((t[0] + base, t[1] + base, t[2] + base))
+            cols.append(c)
+    keep = faces if len(faces) <= max_faces else [faces[int(i * len(faces) / max_faces)] for i in range(max_faces)]
+    kcol = cols if len(faces) <= max_faces else [cols[int(i * len(faces) / max_faces)] for i in range(max_faces)]
+    used = sorted({i for f in keep for i in f})
+    remap = {o: n for n, o in enumerate(used)}
+    return {'v': [round(c, 5) for i in used for c in verts[i]], 'f': [remap[i] for f in keep for i in f],
+            'c': [int(max(0.0, min(1.0, c)) * 255) for col in kcol for c in col], 'up': 'y'}
 
 
 # ---------------------------------------------------------------- names and words
@@ -1264,10 +1272,185 @@ def creator_recipe(c):
         extras.append('wings')
     if len(hc) > 1 and hc[1] != hc[0]:
         extras.append('hair2=%s' % hc[1])
-    body = 'height=%.3f,build=%.3f,bust=%.3f,hips=%.3f' % (0.85 + 0.3 * c.get('height', 0.5), 0.8 + 0.4 * c.get('build', 0.5),
-                                                           0.6 + 1.4 * c.get('bust', 0.45) ** 1.1, 0.8 + 0.4 * c.get('hips', 0.5))
+    b = c.get('build', 0.5)
+    body = 'height=%.3f,weight=%.3f,muscle=%.3f,bust=%.3f,hips=%.3f' % (0.85 + 0.3 * c.get('height', 0.5), 0.85 + 0.3 * b, 0.9 + 0.3 * max(0.0, b - 0.5),
+                                                                       0.6 + 1.4 * c.get('bust', 0.45) ** 1.1, 0.8 + 0.4 * c.get('hips', 0.5))
     return {'name': c.get('name', ''), 'hair': 'file:' + c['hair'] if c.get('hair') else '', 'outfit': 'file:' + c['outfit'] if c.get('outfit') else '',
             'colors': 'hair=%s,eyes=%s' % (hc[0], c.get('eyes', '#6a4a30')), 'body': body, 'extras': ','.join(extras), 'adult': True, 'clothed': True}
+
+
+def creator_base():
+    """The creator's base character (the first .vrm beside it: Molly on the owner's PC), or ''."""
+    d = creator_dir()
+    if not d:
+        return ''
+    vrms = sorted(f for f in os.listdir(d) if f.lower().endswith('.vrm'))
+    return os.path.join(d, vrms[0]) if vrms else ''
+
+
+def creator_program():
+    """The creator itself: $HEARTH_CREATOR, then creator or hearth-creator beside its mods folder, then on the PATH."""
+    import shutil
+    d = creator_dir()
+    for p in [os.environ.get('HEARTH_CREATOR')] + ([os.path.join(d, n) for n in ('creator', 'hearth-creator')] if d else []) + [shutil.which('hearth-creator')]:
+        if p and os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return ''
+
+
+def send_character(d, hero=False):
+    """The character into the creator's own folder (characters/<Name>.json, the creator's Character), to keep
+    editing there or play as; returns that file."""
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    rec = g.get('recipe') or {}
+    cd = creator_dir()
+    if not cd:
+        raise Fail("the character creator wasn't found")
+    folder = os.path.join(cd, 'characters')
+    os.makedirs(folder, exist_ok=True)
+    name = re.sub(r'[^A-Za-z0-9 _-]+', '', rec.get('name') or g.get('name') or 'Character').strip() or 'Character'
+    ch = {'name': name, 'base': creator_base(), 'body': rec.get('body', ''), 'face': rec.get('face', ''), 'hair': rec.get('hair', ''),
+          'colors': rec.get('colors', ''), 'outfit': rec.get('outfit', ''), 'makeup': rec.get('makeup', ''), 'extras': rec.get('extras', ''), 'hidden': []}
+    if not ch['outfit']:
+        raise Fail('a character is always clothed: pick an outfit')
+    p = os.path.join(folder, name + '.json')
+    write_json(p, ch)
+    if hero:
+        write_json(os.path.join(cd, 'hero.json'), {'character': p, 'at': int(time.time())})
+    return p
+
+
+def picture(d, size='600x900'):
+    """picture.png (the whole character) and face.png, drawn by the creator itself (its --shot, without its panels).
+    Returns the pictures made; none when the creator isn't there (the app says so, with where to find it)."""
+    import subprocess
+    import tempfile
+    prog, base = creator_program(), creator_base()
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    spec = g.get('spec')
+    if g.get('kind') == 'clothing':
+        st = g.get('settings') or {}
+        on = read_json(os.path.join(st['on'], 'gen.json'), {}).get('recipe') if st.get('on') else None
+        spec = outfit_spec(st, on)
+    if not (prog and base and spec):
+        return []
+    out = tempfile.mkdtemp(prefix='forge-shot-')
+    try:
+        env = dict(os.environ, CREATOR_SHOT_SIZE=size)
+        r = subprocess.run([prog, base, '--shot', out, spec + '+portrait', spec + '+portrait+close'], cwd=creator_dir(), env=env, capture_output=True, timeout=600)
+        shots = sorted(f for f in os.listdir(out) if f.endswith('.png'))
+        made = []
+        for f, name in zip(shots, ('picture.png', 'face.png')):
+            os.replace(os.path.join(out, f), os.path.join(d, name))
+            made.append(name)
+        if not made and r.returncode != 0:
+            raise Fail('the character creator stopped: ' + (r.stderr or b'').decode(errors='replace').strip()[-200:])
+        return made
+    finally:
+        import shutil
+        shutil.rmtree(out, ignore_errors=True)
+
+
+def outfit_spec(c, base_rec=None):
+    """The creator's spec for an outfit on a character: each piece from its outfit (outfit:file:A|top=file:B|…), its
+    pattern and colours as the creator's extras and cloth colours."""
+    pieces = c.get('pieces') or {}
+    first = next((v for v in pieces.values() if v), '')
+    parts = ['file:' + first] + ['%s=file:%s' % ('feet' if k == 'Feet' else k.lower(), v) for k, v in pieces.items() if v and v != first]
+    rec = base_rec or {}
+    spec = ['reset']
+    if rec.get('hair'):
+        spec.append('hair:' + rec['hair'])
+    spec.append('outfit:' + '|'.join(parts))
+    cols = c.get('colours') or []
+    cloth = ','.join('%s=%s' % (slot, x) for slot, x in zip(('top', 'bottom', 'shoes'), cols[:3]))
+    spec.append('colors:' + ','.join(x for x in (rec.get('colors', ''), cloth) if x))
+    if rec.get('body'):
+        spec.append('body:' + rec['body'])
+    ex = []
+    if c.get('pattern') == 'Stripes':
+        ex.append('stripes')
+    if (c.get('pieces') or {}).get('Legs') and 'fishnet' in str(c.get('words', '')).lower():
+        ex.append('fishnets')
+    spec.append('extras:' + ','.join(ex))
+    spec.append('noui')
+    return '+'.join(spec)
+
+
+def reroll(d, what):
+    """A new name, story, skill or description for the one in d (the rest kept)."""
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    if not g:
+        raise Fail('nothing there')
+    r = random.Random(int(time.time() * 1000))
+    st = g.setdefault('settings', {})
+    if what == 'name':
+        if g.get('kind') == 'characters':
+            st['name'] = r.choice([n for n in FIRST_NAMES if n != st.get('name')])
+            st['story'] = story(st, r)
+            g['recipe'] = creator_recipe(st)
+            g['name'] = st['name']
+            g['card']['name'] = '%s · %s' % (st['name'], (st.get('kind_rolled') or st.get('kind', '')).lower())
+        else:
+            g['name'] = item_name(st.get('kind', 'Sword'), st.get('element', 'None'), r)
+            g['card']['name'] = g['name']
+    elif what == 'story':
+        st['story'] = story(st, r)
+    elif what == 'skill':
+        g.setdefault('numbers', {})['skill'] = r.choice(SKILLS.get(st.get('element', 'None'), SKILLS['None']))
+    elif what == 'description':
+        bits = ['found in a sealed vault', 'carried by a fallen knight', 'traded once for a kingdom', 'said to hum before a storm', 'older than the labyrinth itself']
+        g['description'] = '%s: %s %s, %s.' % (g.get('name', ''), 'a', RARITIES[int(st.get('rarity', 0))].lower() + ' ' + st.get('kind', 'blade').lower(), r.choice(bits))
+    else:
+        raise Fail('nothing to roll again: ' + what)
+    write_json(os.path.join(d, 'gen.json'), g)
+    return d
+
+
+def send_outfit(d, pack=False):
+    """The outfit into the creator's own Outfit list: a recipe (<name>.json: its creator spec) and its picture, in a
+    mods pack of its own (forge, or my-clothing: a pack others can use, with its mod.json)."""
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    cd = creator_dir()
+    if not cd:
+        raise Fail("the character creator wasn't found")
+    st = g.get('settings') or {}
+    pieces = st.get('pieces') or {}
+    first = next((v for v in pieces.values() if v), '')
+    if not first:
+        raise Fail('an outfit is worn whole: it needs its pieces')
+    name = re.sub(r'[^A-Za-z0-9 _-]+', '', g.get('name') or 'Outfit').strip() or 'Outfit'
+    packname = 'my-clothing' if pack else 'forge'
+    folder = os.path.join(cd, 'mods', packname, 'creator', 'outfits')
+    os.makedirs(folder, exist_ok=True)
+    outfit = '|'.join(['file:' + first] + ['%s=file:%s' % ('feet' if k == 'Feet' else k.lower(), v) for k, v in pieces.items() if v and v != first])
+    cols = st.get('colours') or []
+    write_json(os.path.join(folder, name + '.json'), {'name': name, 'outfit': outfit, 'colors': ','.join('%s=%s' % (k, v) for k, v in zip(('top', 'bottom', 'shoes'), cols)),
+                                                       'extras': 'stripes' if st.get('pattern') == 'Stripes' else '', 'style': st.get('style', ''), 'material': st.get('material', '')})
+    if os.path.isfile(os.path.join(d, 'picture.png')):
+        import shutil
+        shutil.copyfile(os.path.join(d, 'picture.png'), os.path.join(folder, name + '.png'))
+    if pack:
+        write_json(os.path.join(cd, 'mods', packname, 'mod.json'), {'name': 'My clothing', 'by': 'Made in Hearth Forge', 'kind': 'creator-pack',
+                                                                     'about': 'Outfits made in Hearth Forge from the packs they name; share this folder with the packs it uses.'})
+    return os.path.join(folder, name + '.json')
+
+
+def export_vrm(d, out=None):
+    """The character (or an outfit on the base) as a .vrm, written by the creator itself (its --export)."""
+    import subprocess
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    prog, base = creator_program(), creator_base()
+    if not (prog and base):
+        raise Fail("the character creator wasn't found")
+    spec = g.get('spec') or outfit_spec(g.get('settings') or {})
+    name = re.sub(r'[^A-Za-z0-9_-]+', '-', g.get('name') or 'character').strip('-') or 'character'
+    out = out or os.path.join(HOME, 'Downloads', name + '.vrm')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    r = subprocess.run([prog, base, '--export', out, spec], cwd=creator_dir(), capture_output=True, timeout=600)
+    if r.returncode != 0 or not os.path.isfile(out):
+        raise Fail('the character creator couldn\'t write it: ' + (r.stderr or b'').decode(errors='replace').strip()[-200:])
+    return out
 
 
 def creator_spec(rec):
@@ -1657,6 +1840,8 @@ def main(argv):
             else:
                 rest.append(argv[i])
                 i += 1
+        if opts.get('creator'):
+            os.environ['HEARTH_CREATOR_DIR'] = opts['creator']
         if c == 'kinds':
             print(json.dumps(kinds()))
         elif c == 'words':
@@ -1670,6 +1855,22 @@ def main(argv):
         elif c == 'rig':
             rig_and_move(rest[0])
             print(json.dumps({'ok': True}))
+        elif c == 'change':
+            s = read_json(rest[1], {})
+            s = from_words(rest[0], ' '.join(rest[2:]), s)
+            for k in ('name', '_rolled', 'kind_rolled'):
+                s.pop(k, None)
+            print(json.dumps({'ok': True, 'made': make_one(rest[0], s, opts.get('into'))}))
+        elif c == 'reroll':
+            print(json.dumps({'ok': True, 'made': reroll(rest[0], rest[1])}))
+        elif c == 'send-outfit':
+            print(json.dumps({'ok': True, 'file': send_outfit(rest[0], opts.get('as') == 'pack')}))
+        elif c == 'export-vrm':
+            print(json.dumps({'ok': True, 'file': export_vrm(rest[0], opts.get('out'))}))
+        elif c == 'picture':
+            print(json.dumps({'ok': True, 'made': picture(rest[0], opts.get('size', '600x900'))}))
+        elif c == 'send-character':
+            print(json.dumps({'ok': True, 'file': send_character(rest[0], opts.get('as') == 'hero')}))
         else:
             print(__doc__)
             return 2

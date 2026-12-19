@@ -63,7 +63,7 @@ class Gen(unittest.TestCase):
             self.assertTrue(g['name'], kind)
             p = json.load(open(os.path.join(d, 'preview.json')))
             self.assertEqual(len(p['f']), len(p['c']))
-            self.assertLess(max(max(f) for f in p['f']), len(p['v']))
+            self.assertLess(max(p['f']), len(p['v']) // 3)
             if kind in G.WEAPONS:
                 self.assertGreater(g['numbers']['attack'], 0)
                 self.assertIn('ice', g['card']['line1'])
@@ -97,6 +97,10 @@ class Gen(unittest.TestCase):
             self.assertEqual(len(js['skins']), 1, kind)
             self.assertEqual({a['name'] for a in js['animations']}, set(made), kind)
             self.assertTrue(os.path.isfile(os.path.join(d, 'rig.json')), kind)
+            # the preview's points line up with the rig's (preview-rig.json: 4 bones a point)
+            pv = json.load(open(os.path.join(d, 'preview.json')))
+            pr = json.load(open(os.path.join(d, 'preview-rig.json')))
+            self.assertEqual(pr['n'], len(pv['v']) // 3, kind)
             self.assertTrue(g['numbers']['attacks'] and g['numbers']['drops'], kind)
             lo, hi = g['size'], None
             self.assertAlmostEqual(max(g['size']) / G.FT, G.size_ft(g['settings']), delta=0.2, msg=kind)

@@ -1648,3 +1648,45 @@ fn forge_card_stays_solid_when_glass_is_off() {
     assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
     assert_eq!(style.border.width, 0.0);
 }
+
+/// A model's preview-rig.json (each preview point's 4 bones and weights).
+pub fn weights_of(w: &Value) -> Vec<([u16; 4], [f32; 4])> {
+    let js: Vec<u16> = arr(w, "j").iter().filter_map(|x| x.as_u64().map(|v| v as u16)).collect();
+    let ws: Vec<f32> = arr(w, "w").iter().filter_map(|x| x.as_f64().map(|v| v as f32 / 255.0)).collect();
+    js.chunks(4).zip(ws.chunks(4)).filter(|(x, y)| x.len() == 4 && y.len() == 4).map(|(x, y)| ([x[0], x[1], x[2], x[3]], [y[0], y[1], y[2], y[3]])).collect()
+}
+
+/// A rigged model posed by one of its moves (moves.json's) `t` seconds in, as the viewport draws it: the skinned
+/// points and the joints (Hearth Forge's generators play a monster's Idle, Walk, Attack… with this, as Animate it
+/// does). None when it has no rig or the weights don't match its preview.
+pub fn posed(m: &Mesh, rj: &Value, w: &[([u16; 4], [f32; 4])], mv: &Value, t: f32) -> Option<Overlay> {
+    let j = joints(rj, m);
+    if j.rest.is_empty() || w.len() != m.v.len() {
+        return None;
+    }
+    let n = j.rest.len();
+    let fr = |f: usize| -> (Vec<[f32; 4]>, Vec<[f32; 3]>) {
+        let qv: Vec<f32> = mv.pointer(&format!("/q/{f}")).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_f64).map(|x| x as f32).collect()).unwrap_or_default();
+        let pv: Vec<f32> = mv.pointer(&format!("/p/{f}")).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_f64).map(|x| x as f32).collect()).unwrap_or_default();
+        ((0..n).map(|k| [qv.get(k * 4).copied().unwrap_or(0.0), qv.get(k * 4 + 1).copied().unwrap_or(0.0), qv.get(k * 4 + 2).copied().unwrap_or(0.0), qv.get(k * 4 + 3).copied().unwrap_or(1.0)]).collect(),
+         (0..n).map(|k| m.to_view([pv.get(k * 3).copied().unwrap_or(0.0), pv.get(k * 3 + 1).copied().unwrap_or(0.0), pv.get(k * 3 + 2).copied().unwrap_or(0.0)])).collect())
+    };
+    let frames = arr(mv, "q").len();
+    if frames == 0 {
+        return None;
+    }
+    let fps = mv.get("fps").and_then(Value::as_f64).unwrap_or(15.0) as f32;
+    let looping = mv.get("loop").and_then(Value::as_bool).unwrap_or(true);
+    let at = t * fps;
+    // a move that doesn't loop (Hit, Die) holds its last frame
+    let at = if looping { at } else { at.min((frames - 1) as f32) };
+    let f0 = (at.floor() as usize) % frames;
+    let f1 = if looping { (f0 + 1) % frames } else { (f0 + 1).min(frames - 1) };
+    let k = at - at.floor();
+    let (q0, p0) = fr(f0);
+    let (q1, p1) = fr(f1);
+    let q: Vec<[f32; 4]> = q0.iter().zip(q1.iter()).map(|(a, b)| nlerp(*a, *b, k)).collect();
+    let p: Vec<[f32; 3]> = p0.iter().zip(p1.iter()).map(|(a, b)| lerp(*a, *b, k)).collect();
+    let v = skin(m, w, &j.rest, &q, &p);
+    Some(Overlay { joints: p, parent: j.parent.clone(), root: j.kind.iter().map(|k| k == "root").collect(), foot: j.foot.clone(), show_mesh: true, show_bones: false, verts: Some(v), ..Default::default() })
+}
