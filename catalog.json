@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 271,
+  "serial": 272,
   "apps": [
     {
       "id": "command-center",
@@ -1498,14 +1498,18 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.6/hearth-forge-app-1.18.6.tar.gz",
-        "sha256": "c5b661457362eb0e113ad4b163b04958cbcb37d335033c55329d2c1239fa3d31",
-        "size": 8041449,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.7/hearth-forge-app-1.18.7.tar.gz",
+        "sha256": "4c1dae98e26a55f9288c9197fd9aff5364fa4b58abe4824e440ab7877bd2f61e",
+        "size": 8302549,
         "notes": [
-          "A move you add while Animate it is running is no longer lost"
+          "New Characters, Clothing, Weapons & items and Monsters tabs: roll from parts instantly, or describe it and the AI makes it on your Nvidia PC",
+          "AI clothing is fitted onto the body and worn, one garment per piece your words name",
+          "Characters and outfits turn: drag, zoom, Real/Clay/Wire, lights, physics on or off",
+          "Monsters come rigged with Idle, Walk, Run, Attack, Hit and Die",
+          "Send to the character creator, the anime game, Noclip Protocol, Hearth 3D or a file"
         ]
       },
       "group": "apps",
