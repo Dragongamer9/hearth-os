@@ -13,126 +13,126 @@ Every character is an adult and always clothed.
 
 ## On every board
 
-- [ ] The tabs under the title bar: Make a model · Characters · Clothing · Weapons & items · Monsters · All models (the open one lit)
-- [ ] NVIDIA PC · RTX 5070 · 12 GB (the service's card) and TRIPO3D BACKUP · 2,275 CREDITS (Tripo3D's own balance)
-- [ ] Type it (AI) / Random + sliders / Both (what the left side shows; kept per generator)
-- [ ] Describe it: the words, kept as a draft per generator
-- [ ] The lock beside each piece and slider (🔒 kept on Roll, 🔓 rolled)
-- [ ] 🎲 Roll 6: six new ones from parts at once, on this device, free; locked parts kept
-- [ ] ✦ Make …: made by AI on the Nvidia PC's service (words → picture → Hunyuan3D 2.0), free
-- [ ] "Roll: from parts, instant and free · Make: AI on the Nvidia PC first, free"
-- [ ] If the PC is off: Tripo3D (your key) · this one N credits, asked first (its cost asked before it's spent)
-- [ ] Viewport views: Real / Clay / Wire / Textures
-- [ ] ↻ Turn it · Light: stage ▾ · Make again · Change it with words…
-- [ ] Drag to turn it · scroll to zoom (the model drawn in Forge's own viewport)
-- [ ] The card at the top right: its name, what it is, its numbers (faces, textures) and how it was made
-- [ ] The state at the bottom left: READY / MAKING with each step / DONE with each step's time
-- [ ] Send it to: each target writes the made thing where that target reads it
-- [ ] Rolled · pick one, lock what you like, roll again: the six as pictures, the picked one lit
-- [ ] Every made thing kept in ~/Hearth/Forge/<kind> with its words, locks and settings
-- [ ] The credit line: generators: AI from your words (Hunyuan3D on the Nvidia PC first, Tripo3D if it's off) and Random + sliders from parts (instant, free)
+- [x] The tabs under the title bar: Make a model · Characters · Clothing · Weapons & items · Monsters · All models (the open one lit) — hosts/hearth-ui/apps/forge/src/gen.rs: "pub fn tabs_row"
+- [x] NVIDIA PC · RTX 5070 · 12 GB (the service's card) and TRIPO3D BACKUP · 2,275 CREDITS (Tripo3D's own balance) — hosts/hearth-ui/apps/forge/src/main.rs: "Nvidia PC · {} · {} GB"
+- [x] Type it (AI) / Random + sliders / Both (what the left side shows; kept per generator) — hosts/hearth-ui/apps/forge/src/gen.rs: "Type it (AI)"
+- [x] Describe it: the words, kept as a draft per generator — hosts/hearth-ui/apps/forge/src/gen.rs: "Describe it"
+- [x] The lock beside each piece and slider (🔒 kept on Roll, 🔓 rolled) — hosts/hearth-ui/apps/forge/src/gen.rs: "ui::G::Lock"
+- [x] 🎲 Roll 6: six new ones from parts at once, on this device, free; locked parts kept — hosts/hearth-ui/apps/forge/src/gen.rs: "Roll 6"
+- [x] ✦ Make …: made by AI on the Nvidia PC's service (words → picture → Hunyuan3D 2.0), free (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "On the Nvidia PC: words → picture → model…"
+- [x] "Roll: from parts, instant and free · Make: AI on the Nvidia PC first, free" — hosts/hearth-ui/apps/forge/src/gen.rs: "Roll: from parts, instant and free · Make: AI on the Nvidia PC first, free"
+- [x] If the PC is off: Tripo3D (your key) · this one N credits, asked first (its cost asked before it's spent) (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "The Nvidia PC isn't reachable. Make it with Tripo3D for {cost} credits?"
+- [x] Viewport views: Real / Clay / Wire / Textures (the creator's own turn for drawn ones; needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Some((d, it)) if drawn && view == \"textures\""
+- [x] ↻ Turn it · Light: stage ▾ · Make again · Change it with words… (the creator's own turn for drawn ones; needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "fn want_turn(a: &mut App, g: &'static str)"
+- [x] Drag to turn it · scroll to zoom (the model drawn in Forge's own viewport) (the creator's own turn for drawn ones; needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "GMsg::DragTo(x) =>"
+- [x] The card at the top right: its name, what it is, its numbers (faces, textures) and how it was made — hosts/hearth-ui/apps/forge/src/gen.rs: "s(&cd, "
+- [x] The state at the bottom left: READY / MAKING with each step / DONE with each step's time — hosts/hearth-ui/apps/forge/src/gen.rs: "Shape {:.1} s · rig {:.1} s · moves {:.1} s"
+- [x] Send it to: each target writes the made thing where that target reads it (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Saved: {out}"
+- [x] Rolled · pick one, lock what you like, roll again: the six as pictures, the picked one lit — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] Every made thing kept in ~/Hearth/Forge/<kind> with its words, locks and settings — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def kind_dir(kind):"
+- [x] The credit line: generators: AI from your words (Hunyuan3D on the Nvidia PC first, Tripo3D if it's off) and Random + sliders from parts (instant, free) — hosts/hearth-ui/apps/forge/src/gen.rs: "generators: AI from your words (Hunyuan3D on the Nvidia PC first"
 
 ## Board 1 (01-characters): Characters
 
-- [ ] Make a character
-- [ ] Describe it, and "AI picks the hair, outfit, body and colours from your words, and makes any piece the parts don't have"
-- [ ] The words read into the creator's choices (hair length and style, colours, eyes, outfit kind, ears, tail, wings, horns, body)
-- [ ] A piece the parts don't have made by Forge from the words and worn by the character
-- [ ] Kind: Human / Elf / Beastkin / Demon / Dragonkin / Any (each its own ears, horns, tail, wings and colours)
-- [ ] Lock what you like · roll the rest: Hair (style and its two colours), Outfit ▾, Face (and eye colour), Extras ▾
-- [ ] Body: Height (5 ft 6 in), Build (slim), Bust (1.30), Hips (1.00), each with its lock
-- [ ] How wild: Variety (how far a roll strays)
-- [ ] Always an adult · always clothed (no roll or word can make it otherwise)
-- [ ] Make the character
-- [ ] Whole body / Face
-- [ ] The character in the viewport, rendered by the character creator
-- [ ] Card: name · kind; hair, outfit, extras; Rigged (VRoid bones) · face shapes · hair, skirt, tail and chest swing; VRM · faces · textures; Rolled in N s · nothing paid
-- [ ] READY · All parts from your packs · no AI needed this time
-- [ ] Physics (a switch: the swing shown on the turning character)
-- [ ] Made from: Base · Hair (its pack) · Outfit (its pack) · extras · colours
-- [ ] Name and story (optional): Name ↻ · Kind · Class ▾ · Voice ▾ · Story ↻ (a few lines written for them)
-- [ ] Send it to: Character creator · keep editing
-- [ ] Send it to: Anime game · people (NPCs)
-- [ ] Send it to: Anime game · your hero
-- [ ] Send it to: Hearth 3D · open and keep working
-- [ ] Send it to: Save as… .vrm .glb
-- [ ] The six rolled characters as pictures with their names
+- [x] Make a character — hosts/hearth-ui/apps/forge/src/gen.rs: "Make a character"
+- [x] Describe it, and "AI picks the hair, outfit, body and colours from your words, and makes any piece the parts don't have" — hosts/hearth-ui/apps/forge/src/gen.rs: "AI picks the hair"
+- [x] The words read into the creator's choices (hair length and style, colours, eyes, outfit kind, ears, tail, wings, horns, body) — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def from_words(kind, text, base=None):"
+- [x] A piece the parts don't have made by Forge from the words and worn by the character (needs testing on a device) — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def adopt_piece(s, made):"
+- [x] Kind: Human / Elf / Beastkin / Demon / Dragonkin / Any (each its own ears, horns, tail, wings and colours) — hosts/hearth-ui/apps/forge/src/gen.rs: "characterKinds"
+- [x] Lock what you like · roll the rest: Hair (style and its two colours), Outfit ▾, Face (and eye colour), Extras ▾ — hosts/hearth-ui/apps/forge/src/gen.rs: "Lock what you like · roll the rest"
+- [x] Body: Height (5 ft 6 in), Build (slim), Bust (1.30), Hips (1.00), each with its lock — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, "
+- [x] How wild: Variety (how far a roll strays) — hosts/hearth-ui/apps/forge/src/gen.rs: "How wild"
+- [x] Always an adult · always clothed (no roll or word can make it otherwise) — hosts/hearth-ui/apps/forge/src/gen.rs: "Always an adult · always clothed"
+- [x] Make the character — hosts/hearth-ui/apps/forge/src/gen.rs: "the character"
+- [x] Whole body / Face — hosts/hearth-ui/apps/forge/src/gen.rs: "Whole body / Face"
+- [x] The character in the viewport, rendered by the character creator — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "'--shot', out, spec + '+portrait'"
+- [x] Card: name · kind; hair, outfit, extras; Rigged (VRoid bones) · face shapes · hair, skirt, tail and chest swing; VRM · faces · textures; Rolled in N s · nothing paid — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled {} · nothing paid"
+- [x] READY · All parts from your packs · no AI needed this time — hosts/hearth-ui/apps/forge/src/gen.rs: "All parts from your packs · no AI needed this time"
+- [x] Physics (a switch: the swing shown on the turning character) (the creator's own turn for drawn ones; needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Physics shown on the turning character"
+- [x] Made from: Base · Hair (its pack) · Outfit (its pack) · extras · colours — hosts/hearth-ui/apps/forge/src/gen.rs: ", 13.0, p.text)"
+- [x] Name and story (optional): Name ↻ · Kind · Class ▾ · Voice ▾ · Story ↻ (a few lines written for them) — hosts/hearth-ui/apps/forge/src/gen.rs: "Name and story (optional)"
+- [x] Send it to: Character creator · keep editing (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Character creator · keep editing"
+- [x] Send it to: Anime game · people (NPCs) (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · people (NPCs)"
+- [x] Send it to: Anime game · your hero (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · your hero"
+- [x] Send it to: Hearth 3D · open and keep working (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Hearth 3D · open and keep working"
+- [x] Send it to: Save as… .vrm .glb — hosts/hearth-ui/apps/forge/src/gen.rs: "Save as… .vrm .glb"
+- [x] The six rolled characters as pictures with their names — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
 
 ## Board 2 (02-clothing): Clothing
 
-- [ ] Make clothing
-- [ ] Describe it, and "AI makes each piece as a real 3D garment and fits it to our body; the parts fill in what it skips"
-- [ ] An AI-made garment fitted to the creator's body (skinned to its bones, follows its sliders)
-- [ ] An outfit is made and worn whole: Top, Bottom, Legs, Feet, Neck, Head, each with its lock and ▾ (the piece from any outfit pack)
-- [ ] Pieces from different outfits worn together as one outfit
-- [ ] Style: Goth / Fantasy / Armour / School / Casual / Kimono
-- [ ] Material: Cotton / Satin / Leather / Lace / Metal (how the cloth looks)
-- [ ] Pattern and colours: Plain / Stripes / Plaid / Floral and three colours
-- [ ] Frills, Skirt length, Wear (each with its lock)
-- [ ] Make the outfit
-- [ ] On: (a character) ▾ (who it's shown on)
-- [ ] The outfit on the character in the viewport
-- [ ] Card: name · N pieces · worn whole; fitted to our body (height, bust, hips); skirt, ribbons and lace swing; materials
-- [ ] MAKING: each piece ✓ as it's done · N of 6 · time left
-- [ ] Try it on everyone (a switch)
-- [ ] Its materials (PBR): the outfit's own maps
-- [ ] Fit check: each saved character ✓ or what's wrong; no skin through the cloth; nothing clips at the knees
-- [ ] Send it to: Character creator · Outfit list
-- [ ] Send it to: Anime game · shop and loot
-- [ ] Send it to: Pack: my clothing (a mod others can use)
-- [ ] Send it to: Save as… .vrm .glb
-- [ ] The six rolled outfits as pictures with their names
-- [ ] "Every outfit kept in ~/Hearth/Forge/clothing and shows up in the creator's Outfit tab"
+- [x] Make clothing — hosts/hearth-ui/apps/forge/src/gen.rs: "Make clothing"
+- [x] Describe it, and "AI makes each piece as a real 3D garment and fits it to our body; the parts fill in what it skips" — hosts/hearth-ui/apps/forge/src/gen.rs: "AI makes each piece as a real 3D garment and fits it t"
+- [x] An AI-made garment fitted to the creator's body (skinned to its bones, follows its sliders) (needs testing on a device) — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def wear_garment(glb, piece, out):"
+- [x] An outfit is made and worn whole: Top, Bottom, Legs, Feet, Neck, Head, each with its lock and ▾ (the piece from any outfit pack) — hosts/hearth-ui/apps/forge/src/gen.rs: "An outfit is made and worn whole"
+- [x] Pieces from different outfits worn together as one outfit — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def outfit_spec(c, base_rec=None):"
+- [x] Style: Goth / Fantasy / Armour / School / Casual / Kimono — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, "
+- [x] Material: Cotton / Satin / Leather / Lace / Metal (how the cloth looks) — hosts/hearth-ui/apps/forge/src/gen.rs: "Material"
+- [x] Pattern and colours: Plain / Stripes / Plaid / Floral and three colours — hosts/hearth-ui/apps/forge/src/gen.rs: "Pattern and colours"
+- [x] Frills, Skirt length, Wear (each with its lock) — hosts/hearth-ui/apps/forge/src/gen.rs: "Skirt length"
+- [x] Make the outfit — hosts/hearth-ui/apps/forge/src/gen.rs: "the outfit"
+- [x] On: (a character) ▾ (who it's shown on) — hosts/hearth-ui/apps/forge/src/gen.rs: "On: {} ▾"
+- [x] The outfit on the character in the viewport — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "spec = outfit_spec(st, on)"
+- [x] Card: name · N pieces · worn whole; fitted to our body (height, bust, hips); skirt, ribbons and lace swing; materials — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "'line4': 'Real materials: %s · %s · %s'"
+- [x] MAKING: each piece ✓ as it's done · N of 6 · time left (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "{} \u00b7 {} of 6 \u00b7 about {left:.0} min left"
+- [x] Try it on everyone (a switch) — hosts/hearth-ui/apps/forge/src/gen.rs: "Try it on everyone"
+- [x] Its materials (PBR): the outfit's own maps — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def maps(d):"
+- [x] Fit check: each saved character ✓ or what's wrong; no skin through the cloth; nothing clips at the knees (needs testing on a device) — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def fitcheck(d, chars):"
+- [x] Send it to: Character creator · Outfit list (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Character creator · Outfit list"
+- [x] Send it to: Anime game · shop and loot (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · shop and loot"
+- [x] Send it to: Pack: my clothing (a mod others can use) (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Pack: my clothing (a mod others can use)"
+- [x] Send it to: Save as… .vrm .glb — hosts/hearth-ui/apps/forge/src/gen.rs: "Save as… .vrm .glb"
+- [x] The six rolled outfits as pictures with their names — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] "Every outfit kept in ~/Hearth/Forge/clothing and shows up in the creator's Outfit tab" — hosts/hearth-ui/apps/forge/src/gen.rs: "Every outfit kept in ~/Hearth/Forge/clothing and shows up in the creator's Outfit tab"
 
 ## Board 3 (03-weapons-items): Weapons & items
 
-- [ ] Make weapons and items
-- [ ] Weapon: Sword / Greatsword / Dagger / Spear / Axe / Bow / Staff / More ▾ (shield, hammer, scythe, wand, gun)
-- [ ] Item: Potion / Ring / Amulet / Key / Chest / Scroll / Food
-- [ ] Shape: Length (3 ft 2 in), Blade width (2 in), Curve, Guard, Grip, each with its lock (the kind's own sliders for the others)
-- [ ] Made of: (blade · guard · grip) ▾
-- [ ] Rarity: Common / Rare / Epic / Legendary / Mythic (finer detail, gems, glow)
-- [ ] Element: None / Fire / Ice / Lightning / Dark / Holy (its colour and glow)
-- [ ] Engraving, Gems (each with its lock)
-- [ ] Describe it ("Or just say it: …")
-- [ ] Make the weapon
-- [ ] In a hand: (a character) ▾
-- [ ] The weapon in the viewport, made from parts by the helper
-- [ ] Card: name; rarity · element · hands; length · weight (lb) · faces; glow; Rolled in N s · nothing paid
-- [ ] READY · Grip point and swing arc set for the fighting
-- [ ] Show the glow (a switch)
-- [ ] In the game: Attack, Speed (swings a second), element damage, Skill ↻
-- [ ] Where it shows up: Drops from (rank, floors), Shop, Price if sold, Description ↻
-- [ ] Send it to: Anime game · loot and shops
-- [ ] Send it to: Anime game · your hero's hand
-- [ ] Send it to: Hearth 3D · open and keep working
-- [ ] Send it to: Save as… .glb .fbx
-- [ ] The six rolled weapons as pictures with their names
-- [ ] "Rolling makes the shape from parts at once; AI adds the fine detail (Make) when you want it"
+- [x] Make weapons and items — hosts/hearth-ui/apps/forge/src/gen.rs: "Make weapons and items"
+- [x] Weapon: Sword / Greatsword / Dagger / Spear / Axe / Bow / Staff / More ▾ (shield, hammer, scythe, wand, gun) — hosts/hearth-ui/apps/forge/src/gen.rs: "Greatsword"
+- [x] Item: Potion / Ring / Amulet / Key / Chest / Scroll / Food — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "'Potion'"
+- [x] Shape: Length (3 ft 2 in), Blade width (2 in), Curve, Guard, Grip, each with its lock (the kind's own sliders for the others) — hosts/hearth-ui/apps/forge/src/gen.rs: "Blade width"
+- [x] Made of: (blade · guard · grip) ▾ — hosts/hearth-ui/apps/forge/src/gen.rs: "Made of"
+- [x] Rarity: Common / Rare / Epic / Legendary / Mythic (finer detail, gems, glow) — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, "
+- [x] Element: None / Fire / Ice / Lightning / Dark / Holy (its colour and glow) — hosts/hearth-ui/apps/forge/src/gen.rs: "Element"
+- [x] Engraving, Gems (each with its lock) — hosts/hearth-ui/apps/forge/src/gen.rs: "Engraving"
+- [x] Describe it ("Or just say it: …") — hosts/hearth-ui/apps/forge/src/gen.rs: "Or just say it"
+- [x] Make the weapon — hosts/hearth-ui/apps/forge/src/gen.rs: "the weapon"
+- [x] In a hand: (a character) ▾ — hosts/hearth-ui/apps/forge/src/gen.rs: "In a hand: {} ▾"
+- [x] The weapon in the viewport, made from parts by the helper — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def build_weapon(s):"
+- [x] Card: name; rarity · element · hands; length · weight (lb) · faces; glow; Rolled in N s · nothing paid — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def weapon_numbers(s, m):"
+- [x] READY · Grip point and swing arc set for the fighting — hosts/hearth-ui/apps/forge/src/gen.rs: "Grip point and swing arc set for the fighting"
+- [x] Show the glow (a switch) — hosts/hearth-ui/apps/forge/src/gen.rs: "Show the glow"
+- [x] In the game: Attack, Speed (swings a second), element damage, Skill ↻ — hosts/hearth-ui/apps/forge/src/gen.rs: "swings a second"
+- [x] Where it shows up: Drops from (rank, floors), Shop, Price if sold, Description ↻ — hosts/hearth-ui/apps/forge/src/gen.rs: "Where it shows up"
+- [x] Send it to: Anime game · loot and shops (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · loot and shops"
+- [x] Send it to: Anime game · your hero's hand (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · your hero"
+- [x] Send it to: Hearth 3D · open and keep working (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Hearth 3D · open and keep working"
+- [x] Send it to: Save as… .glb .fbx — hosts/hearth-ui/apps/forge/src/gen.rs: "Save as… .glb .fbx"
+- [x] The six rolled weapons as pictures with their names — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] "Rolling makes the shape from parts at once; AI adds the fine detail (Make) when you want it" — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolling makes the shape from parts at once; AI adds the fine detail (Make) when you want i"
 
 ## Board 4 (04-monsters): Monsters
 
-- [ ] Make monsters
-- [ ] Describe it, and "AI makes the body; the generator gives it legs, a rig, its moves and its numbers"
-- [ ] Body: 2 legs / 4 legs / 6 / 8 legs / 10 / Snake / Slime / Flying
-- [ ] Kind: (24 kinds) ▾
-- [ ] Parts: Horns, Wings, Tail, Extra eyes, Fangs, Armour plates, Spikes, Pincers
-- [ ] Skin: Scales / Fur / Chitin / Bone / Stone / Slime
-- [ ] Size (6 ft across), Scary, each with its lock
-- [ ] Rank: F / E / D / C / B / A / S / SS
-- [ ] Make the monster
-- [ ] ▶ Walk
-- [ ] The monster in the viewport, made from parts by the helper (a made one by Hunyuan3D)
-- [ ] Card: name; rank · body · size; rigged · moves; skin with real materials; how it was made
-- [ ] DONE · Shape · textures · rig · moves, each with its time
-- [ ] Idle / Walk / Run / Attack / Hit / Die (each move played in the viewport)
-- [ ] Every monster rigged and given its moves (Forge's own Rig it and Animate it)
-- [ ] In the game: Level and health, Attacks, Weak to, Lives on
-- [ ] Drops: its drops, a weapon made in Weapons & items ›, XP and gold
-- [ ] Send it to: Anime game · labyrinth monsters
-- [ ] Send it to: Anime game · reborn as (play as it)
-- [ ] Send it to: Noclip Protocol (O3DE) · .fbx
-- [ ] Send it to: Hearth 3D · open and keep working
-- [ ] Send it to: Save as… .glb .fbx
-- [ ] The six rolled monsters as pictures with their names
-- [ ] "Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers"
+- [x] Make monsters — hosts/hearth-ui/apps/forge/src/gen.rs: "Make monsters"
+- [x] Describe it, and "AI makes the body; the generator gives it legs, a rig, its moves and its numbers" — hosts/hearth-ui/apps/forge/src/gen.rs: "AI makes the body; the generator gives it legs, a rig, its moves and its numbers"
+- [x] Body: 2 legs / 4 legs / 6 / 8 legs / 10 / Snake / Slime / Flying — hosts/hearth-ui/apps/forge/src/gen.rs: "strs(k, "
+- [x] Kind: (24 kinds) ▾ — hosts/hearth-ui/apps/forge/src/gen.rs: "kinds ▾"
+- [x] Parts: Horns, Wings, Tail, Extra eyes, Fangs, Armour plates, Spikes, Pincers — hosts/hearth-ui/apps/forge/src/gen.rs: "Armour plates"
+- [x] Skin: Scales / Fur / Chitin / Bone / Stone / Slime — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "'Chitin'"
+- [x] Size (6 ft across), Scary, each with its lock — hosts/hearth-ui/apps/forge/src/gen.rs: "\"scary\", \"Scary\""
+- [x] Rank: F / E / D / C / B / A / S / SS — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, "
+- [x] Make the monster — hosts/hearth-ui/apps/forge/src/gen.rs: "the monster"
+- [x] ▶ Walk — hosts/hearth-ui/apps/forge/src/gen.rs: "▶ Walk"
+- [x] The monster in the viewport, made from parts by the helper (a made one by Hunyuan3D) — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def build_monster(s):"
+- [x] Card: name; rank · body · size; rigged · moves; skin with real materials; how it was made — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def monster_numbers(s, m):"
+- [x] DONE · Shape · textures · rig · moves, each with its time — hosts/hearth-ui/apps/forge/src/gen.rs: "Shape {:.1} s · rig {:.1} s · moves {:.1} s"
+- [x] Idle / Walk / Run / Attack / Hit / Die (each move played in the viewport) — hosts/hearth-ui/apps/forge/src/gen.rs: "Attack"
+- [x] Every monster rigged and given its moves (Forge's own Rig it and Animate it) — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def rig_and_move(d):"
+- [x] In the game: Level and health, Attacks, Weak to, Lives on — hosts/hearth-ui/apps/forge/src/gen.rs: "Level and health"
+- [x] Drops: its drops, a weapon made in Weapons & items ›, XP and gold — hosts/hearth-ui/apps/forge/src/gen.rs: "made in Weapons & items ›"
+- [x] Send it to: Anime game · labyrinth monsters (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · labyrinth monsters"
+- [x] Send it to: Anime game · reborn as (play as it) (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · reborn as (play as it)"
+- [x] Send it to: Noclip Protocol (O3DE) · .fbx (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Noclip Protocol (O3DE) · .fbx"
+- [x] Send it to: Hearth 3D · open and keep working (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Hearth 3D · open and keep working"
+- [x] Send it to: Save as… .glb .fbx — hosts/hearth-ui/apps/forge/src/gen.rs: "Save as… .glb .fbx"
+- [x] The six rolled monsters as pictures with their names — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] "Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers" — hosts/hearth-ui/apps/forge/src/gen.rs: "Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers"

@@ -189,6 +189,12 @@ class Gen(unittest.TestCase):
         self.assertEqual(len(k['hair']), 3)
 
 
+    def test_an_outfit_from_words_has_a_garment_per_piece(self):
+        self.assertEqual([x['piece'] for x in G.pieces_from_words('a gothic corset dress with lace boots and a silver crown')], ['Top', 'Feet', 'Head'])
+        s = G.from_words('clothing', 'a red skirt and black boots')
+        self.assertEqual([x['piece'] for x in s['aiPieces']], ['Bottom', 'Feet'])
+        self.assertEqual(s['aiPiece'], 'Bottom')
+
     def test_words_say_which_piece(self):
         self.assertEqual(G.piece_from_words('a long red skirt'), 'Bottom')
         self.assertEqual(G.piece_from_words('black leather boots'), 'Feet')

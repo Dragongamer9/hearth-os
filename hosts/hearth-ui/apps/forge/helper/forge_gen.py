@@ -1360,7 +1360,7 @@ def picture(d, size='600x900'):
         for f, name in zip(shots, ('picture.png', 'face.png')):
             os.replace(os.path.join(out, f), os.path.join(d, name))
             made.append(name)
-        if g.get('kind') == 'clothing':
+        if g.get('kind') in ('clothing', 'characters'):
             maps(d)
         if not made and r.returncode != 0:
             raise Fail('the character creator stopped: ' + (r.stderr or b'').decode(errors='replace').strip()[-200:])
@@ -1392,8 +1392,13 @@ def maps(d):
     anime outfit is often colour alone), never made up."""
     g = read_json(os.path.join(d, 'gen.json'), {})
     st = g.get('settings') or {}
+    pieces = st.get('pieces') or {}
+    if g.get('kind') == 'characters':
+        # a character's outfit: its pieces' files from the creator recipe (file:A|top=file:B|…)
+        outfit = (g.get('recipe') or {}).get('outfit') or ''
+        pieces = {('Top' if i == 0 else part.split('=', 1)[0].capitalize()): part.split('file:', 1)[1] for i, part in enumerate(outfit.split('|')) if 'file:' in part}
     found, where = {}, ''
-    for piece, f in (st.get('pieces') or {}).items():
+    for piece, f in pieces.items():
         if not f or not os.path.isfile(f) or len(found) == 3:
             continue
         try:
@@ -1426,6 +1431,42 @@ def maps(d):
                  for k in ('colour', 'rough', 'normal')}
     write_json(os.path.join(d, 'gen.json'), g)
     return g['maps']
+
+
+TURN_FRAMES = 24
+LOOKS = ('real', 'clay', 'wire')
+LIGHT_NAMES = ('workshop', 'daylight', 'studio', 'candle', 'stage')
+
+
+def drawn_spec(d):
+    """The creator's spec for a drawn character or outfit (an outfit on whom it's shown on)."""
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    if g.get('kind') == 'clothing':
+        st = g.get('settings') or {}
+        on = read_json(os.path.join(st['on'], 'gen.json'), {}).get('recipe') if st.get('on') else None
+        return outfit_spec(st, on)
+    return g.get('spec')
+
+
+def turn(d, look='real', light='stage', still=False, size='480x720'):
+    """A full turn of a drawn character or outfit by the creator (its --turn): TURN_FRAMES pictures in
+    turn/<look>-<light>[-still]/, turning all the while so hair, clothes and body swing (still: Physics off, held).
+    Returns the folder; kept, so it's drawn once."""
+    import subprocess
+    look = look if look in LOOKS else 'real'
+    light = light if light in LIGHT_NAMES else 'stage'
+    out = os.path.join(d, 'turn', '%s-%s%s' % (look, light, '-still' if still else ''))
+    if os.path.isfile(os.path.join(out, 'turn-%02d.png' % (TURN_FRAMES - 1))):
+        return out
+    prog, base, spec = creator_program(), creator_base(), drawn_spec(d)
+    if not (prog and base and spec):
+        raise Fail("the character creator wasn't found, so it can't be turned")
+    extra = {'clay': '+clay', 'wire': '+wire'}.get(look, '') + '+light:' + light + ('+still' if still else '')
+    env = dict(os.environ, CREATOR_SHOT_SIZE=size)
+    r = subprocess.run([prog, base, '--turn', out, str(TURN_FRAMES), spec + extra], cwd=creator_dir(), env=env, capture_output=True, timeout=900)
+    if not os.path.isfile(os.path.join(out, 'turn-%02d.png' % (TURN_FRAMES - 1))):
+        raise Fail('the character creator stopped: ' + (r.stderr or b'').decode(errors='replace').strip()[-200:])
+    return out
 
 
 def outfit_spec(c, base_rec=None):
@@ -1482,6 +1523,8 @@ def adopt(kind, s, made):
         hand = None
     elif kind == 'characters':
         return adopt_piece(s, made)
+    elif kind == 'clothing' and s.get('into') and os.path.isfile(os.path.join(s['into'], 'gen.json')):
+        return adopt_into(s, made)
     else:
         name = (ask.get('title') or '').strip() or 'Outfit'
         nums, hand = {}, None
@@ -1513,6 +1556,30 @@ def adopt(kind, s, made):
         g['card'] = {'name': name, 'line1': '%s made by AI · the rest from your packs · worn whole' % piece, 'line2': 'Fitted to our body: follows the height, bust and hips sliders',
                      'line3': 'Made by %s' % maker}
     write_json(os.path.join(d, 'gen.json'), g)
+    return d
+
+
+def adopt_into(s, made):
+    """Another AI-made piece of an outfit being made (the words named several): fitted and worn in that outfit."""
+    import shutil
+    d = s['into']
+    g = read_json(os.path.join(d, 'gen.json'), {})
+    piece = s.get('aiPiece') or 'Top'
+    glb = os.path.join(d, 'model-%s.glb' % piece.lower())
+    shutil.copyfile(os.path.join(made, 'model.glb'), glb)
+    worn = wear_garment(glb, piece, os.path.join(d, 'garment-%s.worn.vrm' % piece.lower()))
+    st = g.get('settings') or {}
+    st['pieces'] = dict(st.get('pieces') or {}, **{piece: worn})
+    g['settings'] = st
+    ai = [p for p, f in st['pieces'].items() if f and f.endswith('.worn.vrm')]
+    g['card']['line1'] = '%s made by AI · the rest from your packs · worn whole' % ' and '.join(ai)
+    write_json(os.path.join(d, 'gen.json'), g)
+    for f in ('picture.png', 'face.png'):
+        try:
+            os.remove(os.path.join(d, f))
+        except OSError:
+            pass
+    shutil.rmtree(os.path.join(d, 'turn'), ignore_errors=True)
     return d
 
 
@@ -1771,6 +1838,19 @@ def piece_from_words(text):
     return ''
 
 
+def pieces_from_words(text):
+    """Every piece of an outfit the words name, in the outfit's order, each with its word (a corset dress with lace
+    boots: Top 'dress', Feet 'boots')."""
+    ws = words_of(text)
+    out = []
+    for piece in ('Top', 'Bottom', 'Legs', 'Feet', 'Neck', 'Head'):
+        keys = dict(PIECE_WORDS)[piece]
+        w = next((x for x in ws if x in keys), None)
+        if w:
+            out.append({'piece': piece, 'word': w})
+    return out
+
+
 def extra_piece(text):
     """What a character's words ask for that the parts don't have: (what, 'Head'/'Top'/… or 'hold'), or None."""
     w = words_of(text)
@@ -1900,7 +1980,8 @@ def from_words(kind, text, base=None):
             s['skirt'] = 0.2
         if ws & {'worn', 'old', 'torn', 'ragged'}:
             s['wear'] = 0.8
-        s['aiPiece'] = piece_from_words(text) or 'Top'
+        s['aiPieces'] = pieces_from_words(text) or [{'piece': 'Top', 'word': ''}]
+        s['aiPiece'] = s['aiPieces'][0]['piece']
         return s
     raise Fail('no such generator: %s' % kind)
 
@@ -2056,8 +2137,10 @@ def make_one(kind, s, into=None, rig=True):
         r = random.Random(s['seed'])
         c = build_clothing(dict(clothing_defaults(), **s), r) if not s.get('_rolled') else s
         d = new_dir(root, c['name'])
+        swing = [x for x, on in (('Skirt', c.get('skirt', 0.5) > 0.05), ('ribbons', c.get('frills', 0) > 0.3), ('lace', c.get('material') == 'Lace' or c.get('frills', 0) > 0.6)) if on]
         card = {'name': c['name'], 'line1': '6 pieces · worn whole', 'line2': 'Fitted to our body: follows the height, bust and hips sliders',
-                'line3': '%s · %s · %s' % (c['material'], c['pattern'].lower(), c['style'].lower())}
+                'line3': (', '.join(swing[:-1]) + ' and ' + swing[-1] if len(swing) > 1 else (swing or ['Cloth'])[0]) + (' swing' if len(swing) > 1 else ' swings'),
+                'line4': 'Real materials: %s · %s · %s' % (c['material'].lower(), c['pattern'].lower(), c['style'].lower())}
         write_json(os.path.join(d, 'gen.json'), {'kind': kind, 'settings': c, 'name': c['name'], 'card': card, 'made': 'parts', 'at': int(time.time())})
         return d
     raise Fail('no such generator: %s' % kind)
@@ -2159,6 +2242,8 @@ def main(argv):
             print(json.dumps({'ok': True, 'file': send_outfit(rest[0], opts.get('as') == 'pack')}))
         elif c == 'export-vrm':
             print(json.dumps({'ok': True, 'file': export_vrm(rest[0], opts.get('out'))}))
+        elif c == 'turn':
+            print(json.dumps({'ok': True, 'dir': turn(rest[0], opts.get('look', 'real'), opts.get('light', 'stage'), opts.get('physics', 'on') == 'off'), 'frames': TURN_FRAMES}))
         elif c == 'picture':
             print(json.dumps({'ok': True, 'made': picture(rest[0], opts.get('size', '600x900'))}))
         elif c == 'send-character':

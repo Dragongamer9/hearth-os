@@ -17,7 +17,7 @@ use hearth_ui::run;
 use hearth_ui::ui::{self, t, tb};
 use hearth_ui::Pal;
 use iced::widget::canvas::Cache;
-use iced::widget::{canvas as canvas_w, column, container, image, mouse_area, row, scrollable, Column, Row, Space};
+use iced::widget::{canvas as canvas_w, column, container, image, mouse_area, responsive, row, scrollable, Column, Row, Space};
 use iced::{mouse, Color, Element, Length, Padding, Task};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -68,6 +68,14 @@ pub enum GMsg {
     CreatorFolder,
     CreatorPicked(Option<String>),
     SetField(&'static str, String),
+    TurnMade(String, run::Output),
+    PieceQueued(usize, Result<Value, String>),
+    PieceAdopted(usize, run::Output),
+    TurnLoaded(String, Vec<Vec<u8>>),
+    DragStart,
+    DragEnd,
+    DragTo(f32),
+    Zoom(f32),
 }
 
 #[derive(Default)]
@@ -94,7 +102,80 @@ pub struct GenState {
     pub change: Option<String>,
     pub cache: Cache,
     pub face: bool,
+    /// A drawn character's turn: its frames per look and light (turn/<look>-<light>[-still]), where it's at
+    /// (in frames), the drag under way and how close (1: whole).
+    pub turns: HashMap<String, Vec<iced::widget::image::Handle>>,
+    pub turn_at: f32,
+    pub drag: bool,
+    pub last_x: Option<f32>,
+    pub zoom: f32,
+    /// An outfit being made by the AI, one garment per piece its words name, each worn into the same outfit.
+    pub outfit: Option<OutfitJob>,
 }
+
+pub struct OutfitJob {
+    pub pieces: Vec<PieceJob>,
+    pub dir: Option<String>,
+    pub adopting: bool,
+}
+
+pub struct PieceJob {
+    pub piece: String,
+    pub word: String,
+    pub id: Option<String>,
+    pub done: bool,
+    pub took: Option<f32>,
+    pub at: std::time::Instant,
+}
+
+const TURN_FRAMES: usize = 24;
+
+/// The picked drawn one's turn folder for the look, light and physics in use (None: not a drawn page, Textures or
+/// the face).
+fn turn_dir(a: &App, g: &str) -> Option<String> {
+    if !matches!(g, "characters" | "clothing") || a.gn.face {
+        return None;
+    }
+    let v = settings(a, g);
+    let look = { let x = s(&v, "view"); if x.is_empty() { "real".to_string() } else { x } };
+    if look == "textures" {
+        return None;
+    }
+    let light = { let x = s(&v, "light"); if x.is_empty() { "stage".to_string() } else { x } };
+    let still = settings(a, "characters").get("physics").and_then(Value::as_bool) == Some(false);
+    let (d, _) = picked(a, g)?;
+    Some(Path::new(d).join("turn").join(format!("{look}-{light}{}", if still { "-still" } else { "" })).to_string_lossy().to_string())
+}
+
+/// The turn for what's shown: loaded if it's drawn, else drawn by the creator (once) and then loaded.
+fn want_turn(a: &mut App, g: &'static str) -> Task<Msg> {
+    let Some(dir) = turn_dir(a, g) else { return Task::none() };
+    if a.gn.turns.contains_key(&dir) {
+        return Task::none();
+    }
+    let last = Path::new(&dir).join(format!("turn-{:02}.png", TURN_FRAMES - 1));
+    if last.is_file() {
+        if !a.gn.asked.insert(format!("{dir}#load")) {
+            return Task::none();
+        }
+        let d2 = dir.clone();
+        return Task::perform(
+            forge::bg(move || (0..TURN_FRAMES).filter_map(|i| std::fs::read(Path::new(&d2).join(format!("turn-{i:02}.png"))).ok()).collect::<Vec<_>>()),
+            move |b| Msg::Gen(GMsg::TurnLoaded(dir.clone(), b.unwrap_or_default())),
+        );
+    }
+    if !a.gn.asked.insert(format!("{dir}#turn")) {
+        return Task::none();
+    }
+    let Some((d, _)) = picked(a, g) else { return Task::none() };
+    let d = d.clone();
+    let name = Path::new(&dir).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+    let mut bits = name.split('-');
+    let (look, light) = (bits.next().unwrap_or("real").to_string(), bits.next().unwrap_or("stage").to_string());
+    let still = name.ends_with("-still");
+    a.gn.said = "The character creator is turning it…".into();
+    let argv = helper(&["turn", &d, "--look", &look, "--light", &light, "--physics", if still { "off" } else { "on" }], &a.pref("creatorDir", ""));
+    Task::perform(run::spawn(argv), move |o| Msg::Gen(GMsg::TurnMade(dir.clone(), o)))
 
 // ------------------------------------------------------------------ settings
 
@@ -344,6 +425,10 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             if g == "clothing" && k == "everyone" && x.as_bool() == Some(true) {
                 return fit_now(a);
             }
+            // Physics shown on the turning character: the turn with the swing, or held still
+            if k == "physics" && (a.gn.turning || !a.gn.turns.is_empty()) {
+                return want_turn(a, g);
+            }
         }
         GMsg::SetField(k, x) => {
             a.gn.menu = None;
@@ -529,6 +614,11 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             for f in ["picture.png", "face.png", "preview", "draw", "drawing"] {
                 a.gn.asked.remove(&format!("{dd}/{f}"));
             }
+            if !dd.is_empty() {
+                a.gn.pics.retain(|k, _| !k.starts_with(&format!("{dd}/")));
+                a.gn.turns.retain(|k, _| !k.starts_with(&format!("{dd}/")));
+                a.gn.asked.retain(|k| !(k.starts_with(&format!("{dd}/turn")) || k.starts_with(&format!("{dd}/map-"))));
+            }
             // a picture of it in someone's hand, just drawn
             let held = format!("{dd}/held-");
             a.gn.asked.retain(|k| !(k.starts_with(&held) && !k.ends_with("#draw")));
@@ -578,6 +668,7 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             a.gn.t += 0.066;
             if a.gn.turning {
                 a.cam.yaw += 0.04;
+                a.gn.turn_at = (a.gn.turn_at + 0.35) % TURN_FRAMES as f32;
             }
             a.gn.cache.clear();
         }
@@ -589,6 +680,7 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
                 v["view"] = json!(k);
                 save(a, g, v);
                 a.gn.cache.clear();
+                return want_turn(a, g);
             }
         }
         GMsg::Light(l) => {
@@ -597,8 +689,89 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             v["light"] = json!(l);
             save(a, g, v);
             a.gn.cache.clear();
+            return want_turn(a, g);
         }
-        GMsg::Turn => a.gn.turning = !a.gn.turning,
+        GMsg::Turn => {
+            a.gn.turning = !a.gn.turning;
+            return want_turn(a, g);
+        }
+        GMsg::PieceQueued(i, r) => match r {
+            Ok(j) => {
+                if let (Some(id), Some(job)) = (j.get("id").and_then(Value::as_str), a.gn.outfit.as_mut()) {
+                    if let Some(p) = job.pieces.get_mut(i) {
+                        p.id = Some(id.to_string());
+                        p.at = std::time::Instant::now();
+                    }
+                }
+                a.gn.said = "On the Nvidia PC: each piece in the queue.".into();
+                return Task::batch([crate::ping(&a.base), crate::load_made(&a.base)]);
+            }
+            Err(e) => {
+                a.gn.said = format!("It couldn't be started: {e}");
+                if let Some(job) = a.gn.outfit.as_mut() {
+                    if i < job.pieces.len() {
+                        job.pieces.remove(i);
+                    }
+                    if job.pieces.is_empty() {
+                        a.gn.outfit = None;
+                    }
+                }
+            }
+        },
+        GMsg::PieceAdopted(i, o) => {
+            let made = o.json().and_then(|j| j.get("made").and_then(Value::as_str).map(str::to_string));
+            let mut all = false;
+            if let Some(job) = a.gn.outfit.as_mut() {
+                job.adopting = false;
+                if let Some(p) = job.pieces.get_mut(i) {
+                    p.done = true;
+                    p.took = Some(p.at.elapsed().as_secs_f32());
+                }
+                if made.is_some() && job.dir.is_none() {
+                    job.dir = made.clone();
+                }
+                all = job.pieces.iter().all(|p| p.done);
+            }
+            if all {
+                a.gn.outfit = None;
+            }
+            let next = outfit_next(a);
+            return Task::batch([Task::done(Msg::Gen(GMsg::MadeOne("clothing", o))), next]);
+        }
+        GMsg::TurnMade(dir, o) => {
+            if !o.ok {
+                let j = o.json().unwrap_or(Value::Null);
+                a.gn.said = format!("The character creator couldn't turn it: {}", j.get("error").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| o.why()));
+                a.gn.asked.remove(&format!("{dir}#turn"));
+                a.gn.turning = false;
+                return Task::none();
+            }
+            a.gn.said.clear();
+            return want_turn(a, g);
+        }
+        GMsg::TurnLoaded(dir, frames) => {
+            if frames.len() == TURN_FRAMES {
+                a.gn.turns.insert(dir, frames.into_iter().map(iced::widget::image::Handle::from_bytes).collect());
+            } else {
+                a.gn.asked.remove(&format!("{dir}#load"));
+                a.gn.said = "Its turn couldn't be read: Turn it to draw it again.".into();
+            }
+        }
+        GMsg::DragStart => {
+            a.gn.drag = true;
+            a.gn.turning = false;
+            return want_turn(a, g);
+        }
+        GMsg::DragEnd => a.gn.drag = false,
+        GMsg::DragTo(x) => {
+            if a.gn.drag {
+                if let Some(l) = a.gn.last_x {
+                    a.gn.turn_at -= (x - l) / 14.0;
+                }
+            }
+            a.gn.last_x = Some(x);
+        }
+        GMsg::Zoom(dy) => a.gn.zoom = (a.gn.zoom.max(1.0) + dy * 0.15).clamp(1.0, 3.0),
         GMsg::Again => {
             // the picked one again with a new seed, every choice the same
             let Some((_, v)) = picked(a, g) else { return Task::none() };
@@ -710,6 +883,74 @@ fn piece_make(a: &mut App, d: &str, ex: &Value) -> Task<Msg> {
     Task::perform(forge::bg(move || forge::post_json(&b, "/make", &ask)), |r| Msg::Gen(GMsg::Queued("characters", r.unwrap_or_else(|| Err("it stopped".into())))))
 }
 
+/// An outfit from words: each piece the words name made by the AI on its own, then worn into one outfit.
+fn outfit_make(a: &mut App) -> Task<Msg> {
+    let v = settings(a, "clothing");
+    let mut list: Vec<(String, String)> = arr(&v, "aiPieces").iter().map(|x| (s(x, "piece"), s(x, "word"))).filter(|(p, _)| !p.is_empty()).collect();
+    if list.is_empty() {
+        list.push(("Top".into(), String::new()));
+    }
+    let words = s(&v, "words");
+    let mut t = Vec::new();
+    let mut job = OutfitJob { pieces: Vec::new(), dir: None, adopting: false };
+    for (i, (piece, word)) in list.into_iter().enumerate() {
+        let mut ask = ai_ask(a, "clothing");
+        let what = if word.is_empty() { piece.to_lowercase() } else { word.clone() };
+        ask["words"] = json!(format!("A single {what} on its own, laid out flat, no body, game-ready, matching: {words}"));
+        let mut st = v.clone();
+        st["aiPiece"] = json!(piece);
+        ask["genSettings"] = st;
+        let b = a.base.clone();
+        t.push(Task::perform(forge::bg(move || forge::post_json(&b, "/make", &ask)), move |r| Msg::Gen(GMsg::PieceQueued(i, r.unwrap_or_else(|| Err("it stopped".into()))))));
+        job.pieces.push(PieceJob { piece, word, id: None, done: false, took: None, at: std::time::Instant::now() });
+    }
+    a.gn.outfit = Some(job);
+    a.gn.said = "Asking the Nvidia PC…".into();
+    Task::batch(t)
+}
+
+/// The next made piece of the outfit worn into it (one at a time, so they all land in the same outfit).
+fn outfit_next(a: &mut App) -> Task<Msg> {
+    let Some(job) = a.gn.outfit.as_ref() else { return Task::none() };
+    if job.adopting {
+        return Task::none();
+    }
+    let dir = job.dir.clone();
+    let mut pick = None;
+    for (i, p) in job.pieces.iter().enumerate() {
+        let Some(id) = p.id.as_ref().filter(|_| !p.done) else { continue };
+        let Some(it) = a.item(id) else { continue };
+        if let Some(e) = it.pointer("/done/error").and_then(Value::as_str) {
+            a.gn.said = format!("The {} couldn't be made: {e}", p.piece.to_lowercase());
+            continue;
+        }
+        if it.pointer("/done/ok").and_then(Value::as_bool) == Some(true) {
+            pick = Some((i, id.clone(), it.clone()));
+            break;
+        }
+    }
+    let Some((i, id, it)) = pick else { return Task::none() };
+    let mut st = it.pointer("/ask/genSettings").cloned().filter(Value::is_object).unwrap_or_else(|| settings(a, "clothing"));
+    if let Some(d) = dir {
+        st["into"] = json!(d);
+    }
+    let file = forge::data().join("gen-clothing-adopt.json");
+    let _ = hearth_ui::settings_file::write_json(&file, &st);
+    if let Some(job) = a.gn.outfit.as_mut() {
+        job.adopting = true;
+    }
+    let (b, creator) = (a.base.clone(), a.pref("creatorDir", ""));
+    Task::perform(
+        forge::bg(move || -> run::Output {
+            match forge::ensure_local(&b, &id) {
+                Ok(d) => run::blocking(&helper(&["adopt", "clothing", &file.to_string_lossy(), &d.to_string_lossy()], &creator)),
+                Err(e) => run::Output { ok: false, code: 1, out: json!({"ok": false, "error": e}).to_string(), err: String::new() },
+            }
+        }),
+        move |o| Msg::Gen(GMsg::PieceAdopted(i, o.unwrap_or(run::Output { ok: false, code: -1, out: String::new(), err: "it stopped".into() }))),
+    )
+}
+
 fn ai_make(a: &mut App, g: &'static str) -> Task<Msg> {
     if a.up != Some(true) {
         // the PC is off: Tripo3D with your key, its cost asked first
@@ -721,6 +962,9 @@ fn ai_make(a: &mut App, g: &'static str) -> Task<Msg> {
     if !a.installed(&m.id) {
         a.gn.said = format!("Get {} on the Nvidia PC first (All models ›).", m.name);
         return Task::none();
+    }
+    if g == "clothing" {
+        return outfit_make(a);
     }
     let ask = ai_ask(a, g);
     let b = a.base.clone();
@@ -1183,8 +1427,8 @@ fn middle<'a>(a: &'a App) -> E<'a> {
     let view = { let x = s(&v, "view"); if x.is_empty() { "real".to_string() } else { x } };
     let light = { let x = s(&v, "light"); if x.is_empty() { "stage".to_string() } else { x } };
     let why = "a character is drawn by the character creator, in its own anime look";
-    let views = w::seg(&p, [("real", "Real"), ("clay", "Clay"), ("wire", "Wire"), ("textures", "Textures")].iter().map(|(k, l)| (l.to_string(), view == *k, (!drawn).then_some(Msg::Gen(GMsg::View(k))))).collect());
-    let mut light_c = Column::new().push(w::chip(&p, format!("Light: {light} ▾"), false, Sz::Sm, (!drawn).then_some(Msg::Gen(GMsg::Menu("light".into())))));
+    let views = w::seg(&p, [("real", "Real"), ("clay", "Clay"), ("wire", "Wire"), ("textures", "Textures")].iter().map(|(k, l)| (l.to_string(), view == *k, Some(Msg::Gen(GMsg::View(k))))).collect());
+    let mut light_c = Column::new().push(w::chip(&p, format!("Light: {light} ▾"), false, Sz::Sm, Some(Msg::Gen(GMsg::Menu("light".into())))));
     if a.gn.menu.as_deref() == Some("light") {
         light_c = light_c.push(w::menu(&p, view3d::LIGHTS.iter().map(|l| (l.0.to_string(), l.0 == light, Msg::Gen(GMsg::Light(l.0.to_string())))).collect(), 140.0));
     }
@@ -1227,21 +1471,69 @@ fn middle<'a>(a: &'a App) -> E<'a> {
         views,
         Space::new().width(Length::Fill),
         extra,
-        w::chip(&p, "↻ Turn it", a.gn.turning, Sz::Sm, (!drawn).then_some(Msg::Gen(GMsg::Turn))),
+        w::chip(&p, "↻ Turn it", a.gn.turning, Sz::Sm, Some(Msg::Gen(GMsg::Turn))),
         light_c,
         w::chip(&p, "Make again", false, Sz::Sm, pick.is_some().then_some(Msg::Gen(GMsg::Again))),
         change_c,
     ]
     .spacing(8.0);
-    let drawn_note = if drawn { t(format!("Real, Clay, Wire, Turn it and Light: {why}"), 11.0, p.muted) } else { t("", 1.0, p.muted) };
+    let _ = why;
+    let drawn_note = t("", 1.0, p.muted);
     // the viewport: the model (with its move playing), or the creator's picture of the character
     let stage: E<'a> = match pick {
-        Some((d, _)) if drawn => {
-            let key = format!("{d}/{}", if a.gn.face { "face.png" } else { "picture.png" });
-            match a.gn.pics.get(&key) {
-                Some(h) => image(h.clone()).content_fit(iced::ContentFit::Contain).width(Length::Fill).height(Length::Fill).into(),
-                None => container(t(if a.gn.drawing.contains(d) { "The character creator is drawing it…" } else { "No picture yet" }, 13.0, p.muted)).center(Length::Fill).into(),
+        Some((d, it)) if drawn && view == "textures" => {
+            // its material maps, as they are in its files
+            let m = it.get("maps").cloned().unwrap_or(Value::Null);
+            let mut row_m = Row::new().spacing(12.0);
+            let mut any = false;
+            for (k, label) in [("colour", "Colour"), ("rough", "Roughness"), ("normal", "Normal")] {
+                let x = m.get(k).cloned().unwrap_or(Value::Null);
+                let f = s(&x, "file");
+                if let Some(h) = a.gn.pics.get(&f).filter(|_| !f.is_empty()) {
+                    any = true;
+                    row_m = row_m.push(column![image(h.clone()).content_fit(iced::ContentFit::Contain).width(Length::Fill).height(Length::Fill), t(format!("{label} · {}", s(&x, "from")), 12.0, p.muted)].spacing(6.0).width(Length::Fill));
+                }
             }
+            if any {
+                container(row_m).padding(16.0).width(Length::Fill).height(Length::Fill).into()
+            } else {
+                let _ = d;
+                container(t(if m.is_null() { "Its textures are shown once the creator has drawn it" } else { "No texture maps in its files: it's plain colours" }, 13.0, p.muted)).center(Length::Fill).into()
+            }
+        }
+        Some((d, _)) if drawn => {
+            // the creator's turn of it (Turn it, dragging, Real/Clay/Wire, Light), or its picture before that
+            let frames = turn_dir(a, g).and_then(|dir| a.gn.turns.get(&dir));
+            let h = match frames {
+                Some(f) if !f.is_empty() => Some(f[(a.gn.turn_at.round() as i64).rem_euclid(f.len() as i64) as usize].clone()),
+                _ if view == "real" && light == "stage" => a.gn.pics.get(&format!("{d}/{}", if a.gn.face { "face.png" } else { "picture.png" })).cloned(),
+                _ => None,
+            };
+            let busy = turn_dir(a, g).is_some_and(|dir| a.gn.asked.contains(&format!("{dir}#turn")) && !a.gn.turns.contains_key(&dir));
+            let body: E<'a> = match h {
+                Some(h) => {
+                    let z = a.gn.zoom.max(1.0);
+                    responsive(move |size: iced::Size| {
+                        container(image(h.clone()).content_fit(iced::ContentFit::Contain).width(Length::Fixed(size.width * z)).height(Length::Fixed(size.height * z)))
+                            .center(Length::Fill)
+                            .clip(true)
+                            .into()
+                    })
+                    .into()
+                }
+                None => container(t(if busy { "The character creator is turning it…" } else if a.gn.drawing.contains(d) { "The character creator is drawing it…" } else { "No picture yet" }, 13.0, p.muted)).center(Length::Fill).into(),
+            };
+            mouse_area(body)
+                .on_press(Msg::Gen(GMsg::DragStart))
+                .on_release(Msg::Gen(GMsg::DragEnd))
+                .on_exit(Msg::Gen(GMsg::DragEnd))
+                .on_move(|pt| Msg::Gen(GMsg::DragTo(pt.x)))
+                .on_scroll(|d| Msg::Gen(GMsg::Zoom(match d {
+                    mouse::ScrollDelta::Lines { y, .. } => y,
+                    mouse::ScrollDelta::Pixels { y, .. } => y / 40.0,
+                })))
+                .interaction(mouse::Interaction::Grab)
+                .into()
         }
         Some((d, _)) if g == "weapons" && !s(&v, "hand").is_empty() => {
             let who = Path::new(&s(&v, "hand")).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
@@ -1268,13 +1560,13 @@ fn middle<'a>(a: &'a App) -> E<'a> {
     let card_el: E<'a> = if cd.is_null() {
         Space::new().into()
     } else {
-        container(column![tb(s(&cd, "name"), 13.0, p.text), t([s(&cd, "line1"), s(&cd, "line2"), s(&cd, "line3")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n"), 12.0, p.muted)].spacing(6.0))
+        container(column![tb(s(&cd, "name"), 13.0, p.text), t([s(&cd, "line1"), s(&cd, "line2"), s(&cd, "line3"), s(&cd, "line4")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n"), 12.0, p.muted)].spacing(6.0))
             .padding(14.0)
             .width(Length::Fixed(260.0))
             .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(10.0), Some((p.line, 1.0))))
             .into()
     };
-    let note: E<'a> = container(t(if drawn { "The creator's own picture" } else { "Drag to turn it · scroll to zoom" }, 13.0, p.text))
+    let note: E<'a> = container(t("Drag to turn it · scroll to zoom", 13.0, p.text))
         .padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 })
         .style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, w::blue(), 0.08), p.r(8.0), Some((Pal::mix(p.line, w::blue(), 0.6), 1.0))))
         .into();
@@ -1304,6 +1596,20 @@ fn middle<'a>(a: &'a App) -> E<'a> {
 fn state_line(a: &App, g: &str, it: &Value) -> (String, String) {
     if a.gn.busy == Some(GENS.iter().map(|(k, _)| *k).find(|k| *k == g).unwrap_or("weapons")) {
         return ("MAKING".into(), "Rolling from parts…".into());
+    }
+    if let (true, Some(job)) = (g == "clothing", a.gn.outfit.as_ref()) {
+        // each piece the AI makes, ✓ as it's worn; the outfit's other pieces come from the packs (6 in all)
+        let n = job.pieces.len();
+        let done = job.pieces.iter().filter(|p| p.done).count();
+        let names: Vec<String> = job.pieces.iter().map(|p| {
+            let w = if p.word.is_empty() { p.piece.to_lowercase() } else { p.word.clone() };
+            let w = w[..1].to_uppercase() + &w[1..];
+            format!("{w} {}", if p.done { "✓" } else { "…" })
+        }).collect();
+        let took: Vec<f32> = job.pieces.iter().filter_map(|p| p.took).collect();
+        let each = if took.is_empty() { 180.0 } else { took.iter().sum::<f32>() / took.len() as f32 };
+        let left = ((n - done) as f32 * each / 60.0).ceil().max(1.0);
+        return ("MAKING".into(), format!("{} · {} of 6 · about {left:.0} min left", names.join(" · "), 6usize.saturating_sub(n) + done));
     }
     if let Some(id) = a.gn.making.get(GENS.iter().map(|(k, _)| *k).find(|k| *k == g).unwrap_or("weapons")) {
         if let Some(m) = a.item(id) {
@@ -1517,7 +1823,7 @@ pub fn ticking(a: &App) -> bool {
 /// its moves (a monster: UniRig, then Attack, Hit and Die added to its body's own moves), then brought into the
 /// generator's own folder with its card and game numbers (forge_gen.py adopt), where its page shows it.
 pub fn after_made(a: &mut App) -> Task<Msg> {
-    let mut t = Vec::new();
+    let mut t = vec![outfit_next(a)];
     let making: Vec<(&'static str, String)> = a.gn.making.iter().map(|(g, id)| (*g, id.clone())).collect();
     for (g, id) in making {
         let Some(it) = a.item(&id).cloned() else { continue };

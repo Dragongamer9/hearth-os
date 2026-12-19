@@ -24,6 +24,15 @@ CREATOR = r'''#!/usr/bin/env python3
 import hashlib, os, shutil, sys
 pics = %r
 a = sys.argv[1:]
+all_ = sorted(f for f in os.listdir(pics) if f.endswith('.jpg') and '-face' not in f)
+if '--turn' in a:
+    # --turn OUT N SPEC: N frames of the one picture (CI has no graphics card for the creator's own turn)
+    out, n, spec = a[a.index('--turn') + 1], int(a[a.index('--turn') + 2]), a[a.index('--turn') + 3]
+    os.makedirs(out, exist_ok=True)
+    k = int(hashlib.sha1(spec.split('+clay')[0].split('+wire')[0].split('+light:')[0].encode()).hexdigest(), 16) %% len(all_)
+    for i in range(n):
+        shutil.copyfile(os.path.join(pics, all_[k]), os.path.join(out, 'turn-%%02d.png' %% i))
+    sys.exit(0)
 if '--shot' not in a:
     sys.exit(2)
 out = a[a.index('--shot') + 1]
