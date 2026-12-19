@@ -28,11 +28,12 @@ pub struct Now {
     /// (app, installed, connected, its state in words)
     pub claude: Vec<(String, bool, bool, String)>,
     /// ChatGPT and Grok Build (`hearth-helper setup-chatgpt | setup-grok status`): (the command's AI, app, installed,
-    /// connected, its state in words); an AI the helper on this PC is too old to know is left out
-    pub others: Vec<(&'static str, String, bool, bool, String)>,
+    /// connected, its state in words, what to put right while connected); an AI the helper on this PC is too old to
+    /// know is left out
+    pub others: Vec<(&'static str, String, bool, bool, String, Option<String>)>,
     /// how many changes it has made; None: the list couldn't be read
     pub changes: Option<usize>,
-    /// "pc": it asks in a window on this PC; anything else: in the Claude app
+    /// "pc": it asks in a window on this PC; anything else: in the chat of whichever AI is helping
     pub ask_pc: bool,
 }
 
@@ -80,6 +81,21 @@ fn asked(args: &[&str]) -> Option<Value> {
     serde_json::from_str(o.out.trim()).ok()
 }
 
+/// What `hearth-helper setup-chatgpt | setup-grok status` printed: (app, installed, connected, its state in words,
+/// what to put right). A newer helper says it in words ("words") and says what to put right ("fix": an entry that
+/// works but names another AI, or lets the app give up on a tool too soon); an older one only a state.
+pub fn other_row(v: &Value) -> Option<(String, bool, bool, String, Option<String>)> {
+    let x = v.get("apps")?.as_array()?.first()?;
+    let state = x.get("words").or_else(|| x.get("state")).and_then(|s| s.as_str()).unwrap_or("").to_string();
+    Some((
+        x.get("app").and_then(|s| s.as_str()).unwrap_or("This AI").to_string(),
+        x.get("installed").and_then(|b| b.as_bool()).unwrap_or(false),
+        x.get("connected").and_then(|b| b.as_bool()).unwrap_or(false),
+        state,
+        x.get("fix").and_then(|s| s.as_str()).filter(|s| !s.is_empty()).map(String::from),
+    ))
+}
+
 /// What `hearth-helper setup-claude status` printed, as rows.
 pub fn claude_rows(v: &Value) -> Vec<(String, bool, bool, String)> {
     v.get("apps")
@@ -120,7 +136,7 @@ fn read() -> Now {
         claude: asked(&["setup-claude", "status"]).map(|v| claude_rows(&v)).unwrap_or_default(),
         others: [("chatgpt", "setup-chatgpt"), ("grok", "setup-grok")]
             .into_iter()
-            .filter_map(|(ai, cmd)| asked(&[cmd, "status"]).and_then(|v| claude_rows(&v).into_iter().next()).map(|(app, inst, conn, state)| (ai, app, inst, conn, state)))
+            .filter_map(|(ai, cmd)| asked(&[cmd, "status"]).and_then(|v| other_row(&v)).map(|(app, inst, conn, state, fix)| (ai, app, inst, conn, state, fix)))
             .collect(),
         changes: asked(&["changes"]).and_then(|v| change_count(&v)),
         ask_pc: conf.get("ask").and_then(|a| a.as_str()) == Some("pc"),
@@ -248,18 +264,27 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     }
     // ChatGPT and Grok Build connect the way Claude does (the owner, Dec 9, 2026): each says where it stands, read
     // from its own settings file by the helper; Connect is off, with why, when the app isn't on this PC.
-    for (ai, app, inst, conn, state) in &now.others {
+    for (ai, app, inst, conn, state, fix) in &now.others {
         let (title, sub) = if !*inst {
             (format!("{app} isn't on this PC"), format!("Install {app} and open it once, then come back here"))
+        } else if let (true, Some(f)) = (*conn, fix) {
+            (format!("{app} can use the helper, with one thing to put right"), f.clone())
         } else if *conn {
-            (format!("{app} can use the helper"), format!("Restart {app} if it was open, so it sees the helper's tools"))
+            (format!("{app} can use the helper"), format!("Every tool Claude has, asked the same way. Restart {app} if it was open, so it sees the helper's tools"))
         } else {
-            (format!("Connect {app}"), format!("Lets {app} on this PC use the helper's tools ({state})"))
+            (format!("Connect {app}"), format!("Lets {app} on this PC use every one of the helper's tools, the same as Claude ({state})"))
         };
-        let control = if *inst {
-            button(&p, if *conn { "Disconnect" } else { "Connect" }, if *conn { hearth_ui::ui::Kind::Normal } else { hearth_ui::ui::Kind::Primary }, free.then_some(Msg::Ai(*ai, !*conn)))
-        } else {
+        let control: Element<'a, Msg> = if !*inst {
             Space::new().into()
+        } else if *conn && fix.is_some() {
+            row![
+                button(&p, "Put it right", hearth_ui::ui::Kind::Primary, free.then_some(Msg::Ai(*ai, true))),
+                button(&p, "Disconnect", hearth_ui::ui::Kind::Normal, free.then_some(Msg::Ai(*ai, false)))
+            ]
+            .spacing(8.0)
+            .into()
+        } else {
+            button(&p, if *conn { "Disconnect" } else { "Connect" }, if *conn { hearth_ui::ui::Kind::Normal } else { hearth_ui::ui::Kind::Primary }, free.then_some(Msg::Ai(*ai, !*conn)))
         };
         c = c.push(srow(&p, G::Link, title, sub, control));
     }
@@ -276,8 +301,8 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         &p,
         G::Shield,
         "Before it changes anything",
-        if now.ask_pc { "It asks in a window on this PC and waits for your yes" } else { "It asks you in the Claude app, in the chat you're in, and waits for your yes. Nothing pops up on this PC" },
-        seg(&p, vec![("In the Claude app".into(), !now.ask_pc, free.then_some(Msg::AskPc(false))), ("On this PC".into(), now.ask_pc, free.then_some(Msg::AskPc(true)))]),
+        if now.ask_pc { "It asks in a window on this PC and waits for your yes" } else { "It asks you in the chat you're in, in Claude, ChatGPT or Grok, and waits for your yes. Nothing pops up on this PC" },
+        seg(&p, vec![("In the AI's chat".into(), !now.ask_pc, free.then_some(Msg::AskPc(false))), ("On this PC".into(), now.ask_pc, free.then_some(Msg::AskPc(true)))]),
     ));
     c = c.push(srow(&p, G::Display, "How much of this PC it may use", "The whole PC: every app, setting, file and the terminal, with the screen, mouse and keyboard", Space::new().into()));
     match now.admin_quiet {
@@ -287,7 +312,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                 G::Power,
                 "Admin changes without the password",
                 if on {
-                    "On: after your yes in the Claude app, the helper runs admin commands with no password. Anything else running as you on this PC can do the same"
+                    "On: after your yes in the AI's chat, the helper runs admin commands with no password. Anything else running as you on this PC can do the same"
                 } else {
                     "Off: this PC asks for the admin password each time. On would let anything running as you on this PC run admin commands too"
                 },
@@ -332,6 +357,17 @@ mod tests {
         assert_eq!(r.len(), 2);
         assert_eq!(r[0], ("The Claude app".to_string(), true, false, "Not connected".to_string()));
         assert!(claude_rows(&json!({})).is_empty());
+        // ChatGPT reformatted its file and still worked, but named Claude (the owner's PC, Dec 18, 2026): connected, with
+        // what to put right said plainly (red flags 18, 23)
+        let v = json!({"apps": [{"app": "ChatGPT", "ai": "ChatGPT", "installed": true, "connected": true, "state": "connected", "words": "Connected. It works, but it tells Hearth it's Claude", "named": "Claude", "fix": "It works, but it tells Hearth it's Claude. Connect again to put it right."}]});
+        let (app, inst, conn, words, fix) = other_row(&v).unwrap();
+        assert_eq!((app.as_str(), inst, conn), ("ChatGPT", true, true));
+        assert!(words.starts_with("Connected."));
+        assert!(fix.unwrap().contains("it's Claude"));
+        // an older helper: only a state, nothing to put right
+        let old = other_row(&json!({"apps": [{"app": "Grok", "installed": true, "connected": false, "state": "not connected"}]})).unwrap();
+        assert_eq!(old, ("Grok".to_string(), true, false, "not connected".to_string(), None));
+        assert!(other_row(&json!({})).is_none());
         // a list that couldn't be read is never shown as "nothing" (red flag 18)
         assert_eq!(change_count(&json!({"readable": false})), None);
         assert_eq!(change_count(&json!({"readable": true, "changes": [1, 2, 3]})), Some(3));

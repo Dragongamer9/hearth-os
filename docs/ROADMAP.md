@@ -187,6 +187,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   changed with Undo. Still to come: the boards' own pages and its Settings section, "Fix it" on a game, admin changes
   through Hearth's password window, seeing the screen and using the mouse and keyboard, keys and other AIs, fix
   notes (the first version needs testing on a device)
+  - [x] ChatGPT and Grok Build can do everything Claude can with the helper (the owner, Dec 18: "ANYthing that you can
+    do with the helper GPT can do it as well"). The same tools, the same yes asked in the AI's own chat with its code,
+    the same pictures from screenshot, each change written down with that AI's own name (the app's own name for itself
+    wins over a wrong setting). ChatGPT's settings file is read by what it means, so the ChatGPT app reformatting it
+    no longer shows "different"; an entry that works but says it's Claude, or that lets ChatGPT give up on a tool after
+    60 seconds, is said plainly and Put it right fixes only Hearth's lines (the rest byte for byte, a .bak kept, a
+    file that can't be read never written over). Connect ChatGPT and Connect Grok Build in the helper's window and
+    in both Settings apps; "Before it changes anything" now says the AI's chat, not the Claude app. Tests:
+    ai_setup.rs (the owner's reformatted file), connector.rs (every tool and yes under each AI), helper.sh.
+    Ships as Store updates of Hearth Helper and Settings (needs testing on a device)
 - [x] PC Remote Play reaches a PC again after Mantel updates (the owner, Dec 7, log AW43-ANUP-G8: "couldn't reach
   chris-hearth"). Sunshine's start rule and prep command named the Store copy of Mantel that turned them on
   (`parts/mantel/1.18.8/...`); a later Mantel update removed that folder, so Sunshine failed to start. They now call a

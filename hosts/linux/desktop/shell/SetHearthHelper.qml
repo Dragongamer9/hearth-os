@@ -140,19 +140,37 @@ SetPage {
         // the helper from the app's own settings file; a helper too old to know them shows no row.
         Repeater {
             model: [{ key: "chatgpt", cmd: "setup-chatgpt" }, { key: "grok", cmd: "setup-grok" }]
-            delegate: SetRow {
+            delegate: ColumnLayout {
                 id: aiRow
                 required property var modelData
                 readonly property var app: page.now && page.now[modelData.key] && Array.isArray(page.now[modelData.key].apps) ? page.now[modelData.key].apps[0] : null
+                // connected, but naming another AI or giving up on a tool too soon (read by meaning, Dec 18, 2026)
+                readonly property string fix: app && app.connected === true && typeof app.fix === "string" ? app.fix : ""
                 Layout.fillWidth: true
+                spacing: 6
                 visible: !!app
-                enabled: !page.busy && !!app && app.installed === true
-                icon: "link"; chevron: !!app && app.installed === true
-                title: !app ? "" : app.installed !== true ? app.app + " isn't on this PC" : app.connected === true ? "Disconnect " + app.app : "Connect " + app.app
-                sub: !app ? "" : app.installed !== true ? "Install " + app.app + " and open it once, then come back here"
-                   : app.connected === true ? app.app + " can use the helper now. Restart it if it was open, so it sees the helper's tools"
-                   : "Lets " + app.app + " on this PC use the helper's tools (" + app.state + ")"
-                onActivated: page.run(app.connected === true ? [modelData.cmd, "off"] : [modelData.cmd])
+                SetRow {
+                    Layout.fillWidth: true
+                    enabled: !page.busy && !!aiRow.app && aiRow.app.installed === true
+                    icon: "link"; chevron: !!aiRow.app && aiRow.app.installed === true
+                    title: !aiRow.app ? "" : aiRow.app.installed !== true ? aiRow.app.app + " isn't on this PC"
+                         : aiRow.fix !== "" ? "Put " + aiRow.app.app + " right"
+                         : aiRow.app.connected === true ? "Disconnect " + aiRow.app.app : "Connect " + aiRow.app.app
+                    sub: !aiRow.app ? "" : aiRow.app.installed !== true ? "Install " + aiRow.app.app + " and open it once, then come back here"
+                       : aiRow.fix !== "" ? aiRow.fix
+                       : aiRow.app.connected === true ? aiRow.app.app + " can use the helper now: every tool Claude has, asked the same way. Restart it if it was open, so it sees the helper's tools"
+                       : "Lets " + aiRow.app.app + " on this PC use every one of the helper's tools, the same as Claude (" + (aiRow.app.words || aiRow.app.state) + ")"
+                    onActivated: page.run(aiRow.fix !== "" ? [aiRow.modelData.cmd] : aiRow.app.connected === true ? [aiRow.modelData.cmd, "off"] : [aiRow.modelData.cmd])
+                }
+                SetRow {
+                    Layout.fillWidth: true
+                    visible: aiRow.fix !== ""
+                    enabled: !page.busy
+                    icon: "link"; chevron: true
+                    title: aiRow.app ? "Disconnect " + aiRow.app.app : ""
+                    sub: "Stops it using the helper's tools"
+                    onActivated: page.run([aiRow.modelData.cmd, "off"])
+                }
             }
         }
         // The AIs that can't think for it yet: shown, not pressable, each with why (red flag 17).
@@ -175,8 +193,8 @@ SetPage {
             enabled: !page.busy
             icon: "shield"; title: "Before it changes anything"
             sub: page.askPc ? "It asks in a window on this PC and waits for your yes"
-                            : "It asks you in the Claude app, in the chat you're in, and waits for your yes. Nothing pops up on this PC"
-            options: [{ value: "chat", label: "In the Claude app" }, { value: "pc", label: "On this PC" }]
+                            : "It asks you in the chat you're in, in Claude, ChatGPT or Grok, and waits for your yes. Nothing pops up on this PC"
+            options: [{ value: "chat", label: "In the AI's chat" }, { value: "pc", label: "On this PC" }]
             current: page.askPc ? "pc" : "chat"
             onChosen: x => { const n = Object.assign({}, page.c); n.ask = x; page.c = n; writer.merge({ ask: x }); }
         }
@@ -190,7 +208,7 @@ SetPage {
             visible: page.adminQuiet !== null
             enabled: !page.busy
             icon: "power"; title: "Admin changes without the password"
-            sub: page.adminQuiet ? "On: after your yes in the Claude app, the helper runs admin commands with no password. Anything else running as you on this PC can do the same"
+            sub: page.adminQuiet ? "On: after your yes in the AI's chat, the helper runs admin commands with no password. Anything else running as you on this PC can do the same"
                                  : "Off: this PC asks for the admin password each time. On would let anything running as you on this PC run admin commands too"
             checked: page.adminQuiet === true
             onToggled: on => page.run(["admin-without-asking", on ? "on" : "off"])

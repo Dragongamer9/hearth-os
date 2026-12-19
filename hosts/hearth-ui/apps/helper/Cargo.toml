@@ -26,3 +26,6 @@ serde_json = { workspace = true }
 libc = { workspace = true }
 iced = { workspace = true }
 futures = { workspace = true }
+# ChatGPT's and Grok Build's settings files (ai_setup.rs): read by what they mean, so an app that reformats its file
+# (the ChatGPT app does) still reads as connected. Only read; Hearth's own lines are written as text.
+toml = "0.8"

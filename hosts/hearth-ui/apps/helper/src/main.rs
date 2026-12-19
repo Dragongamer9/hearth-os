@@ -9,6 +9,7 @@
 //!   hearth-helper admin-without-asking on|off   admin commands with no window on the PC (turned on at the PC, once)
 //!   hearth-helper undo ID               takes one change back (the id is in `changes`)
 //!   hearth-helper setup-claude [off|status]   lets the Claude app and Claude Code here use these tools (or stops)
+//!   hearth-helper setup-chatgpt | setup-grok [off|status]   the same for ChatGPT (its app and Codex) and Grok Build
 //!
 //! A changing tool only runs when changes are allowed, is written in the journal first, and can be undone.
 

@@ -15,8 +15,8 @@ use std::path::PathBuf;
 
 /// The entry's name in an app's list of connectors.
 pub const NAME: &str = "hearth-helper";
-const STARTER: &str = "/usr/libexec/hearth/hearth-part";
-const BUILT_IN: &str = "/usr/libexec/hearth/apps/hearth-helper";
+pub const STARTER: &str = "/usr/libexec/hearth/hearth-part";
+pub const BUILT_IN: &str = "/usr/libexec/hearth/apps/hearth-helper";
 
 /// An app of Claude's that can use connectors on this PC.
 pub struct Place {

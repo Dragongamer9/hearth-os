@@ -65,6 +65,20 @@ through hearth-admin with the admin password, once per job.
      note or a repo.
    - **Another PC of yours** (Ithil or any model with an OpenAI-style address) over Hearth Link.
    - ChatGPT sign-in is drawn disabled with why until OpenAI accepts Hearth as a participating app.
+   - **ChatGPT and Grok Build through their own apps, exactly like Claude** (`ai_setup.rs`; the owner, Dec 9 and
+     Dec 18, 2026: "ANYthing that you can do with the helper GPT can do it as well"): `hearth-helper setup-chatgpt |
+     setup-grok [off|status]` adds `[mcp_servers.hearth-helper]` to `~/.codex/config.toml` (the ChatGPT app and
+     Codex share it) or `~/.grok/config.toml`, with `tool_timeout_sec = 300` (ChatGPT otherwise gives a tool 60
+     seconds; the helper's own waits go to 180) and `HEARTH_HELPER_AI`. The file is read by what it means (the
+     `toml` crate), not how it's written: the ChatGPT app rewrites it in its own style and it stays connected.
+     Status says `connected`, `named` (who the entry says it is) and `fix` (it works, but names another AI or waits
+     too little: Connect puts it right). Writing changes only Hearth's two tables, keeps every other byte, refuses a
+     file that can't be read or isn't valid TOML or has Hearth's entry inside another table, checks the new file
+     means the same apart from Hearth's entry, and saves atomically with a .bak. The connector takes who is asking
+     from the app's own name for itself (initialize's clientInfo: claude…, codex/chatgpt, grok) before the setting.
+     Every tool, the yes in the chat with its code, screenshots as pictures and What the helper changed work the
+     same for each (connector.rs's parity test runs tools/list and calls under each name). The helper's window and
+     both Settings apps show Connect ChatGPT and Connect Grok Build beside Connect Claude, each read live.
 5. **Using the PC** (`screen.rs`): seeing the screen and using the mouse and keyboard for what has no setting. On
    labwc: screen pictures through the portal Mantel already answers, input through a uinput device Hearth makes (the
    module is already loaded for the on-screen keyboard). The orange frame and the panel are a Mantel layer; Esc, B on a

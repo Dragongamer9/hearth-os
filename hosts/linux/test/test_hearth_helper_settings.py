@@ -36,7 +36,7 @@ class OwnSection(unittest.TestCase):
         self.assertIn("The list couldn't be read. Nothing in it was changed", RUST)
 
     def test_the_two_apps_say_the_same_words(self):
-        for words in ('Let the helper change this PC', 'Before it changes anything', 'In the Claude app', 'On this PC',
+        for words in ('Let the helper change this PC', 'Before it changes anything', "In the AI's chat", 'On this PC',
                       'How much of this PC it may use', 'Admin changes without the password', 'What the helper changed',
                       "Anything else running as you on this PC can do the same",
                       "Nothing pops up on this PC"):
@@ -54,6 +54,20 @@ class OwnSection(unittest.TestCase):
         self.assertIn('setup-chatgpt', RUST); self.assertIn('setup-grok', RUST)
         self.assertIn('enabled: false', QML)
         self.assertIn('None::<Msg>', RUST)
+
+    def test_chatgpt_and_grok_get_the_same_as_claude(self):
+        # the owner, Dec 18, 2026: "ANYthing that you can do with the helper GPT can do it as well". Asking first
+        # happens in whichever AI's chat, never "the Claude app" only, and an entry that works but names the wrong AI
+        # (or lets the app give up on a tool too soon) is said plainly with a way to put it right (red flags 17, 18, 20)
+        for text in (QML, RUST):
+            self.assertNotIn('In the Claude app', text)
+            self.assertNotIn('yes in the Claude app', text)
+            self.assertIn('in Claude, ChatGPT or Grok', text)
+            self.assertIn('every one of the helper', text)
+            self.assertIn('.fix', text) if text is QML else self.assertIn('"fix"', text)
+        self.assertIn('Put it right', RUST)
+        self.assertIn('"Put " + aiRow.app.app + " right"', QML)
+        self.assertIn('page.run(aiRow.fix !== "" ? [aiRow.modelData.cmd]', QML)
 
     def test_ask_is_saved_through_the_settings_helpers(self):
         # red flag 9: merged, atomic, a .bak; a file that can't be read is repaired, never saved over

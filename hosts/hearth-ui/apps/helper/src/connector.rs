@@ -1,4 +1,6 @@
-//! The connector: how an AI app on this PC (the Claude app, Claude Code) uses Hearth's tools. It speaks the Model
+//! The connector: how an AI app on this PC (the Claude app, Claude Code, the ChatGPT app, Codex, Grok Build) uses
+//! Hearth's tools, every one of them the same way whichever AI it is (the owner, Dec 18, 2026: "ANYthing that you can
+//! do with the helper GPT can do it as well"). It speaks the Model
 //! Context Protocol over the standard input and output, one JSON message a line: the app starts
 //! `hearth-helper connector`, asks which tools there are, and calls them. Anthropic doesn't let other apps offer
 //! claude.ai sign-in, so this is how Claude helps on the plan the person already has: Claude thinks in its own app,
@@ -54,10 +56,37 @@ fn found_answer(v: &Value) -> Value {
     json!({"content": content, "isError": false})
 }
 
-/// Which AI is on the other end, for What the helper changed (the app that starts the connector can say:
-/// HEARTH_HELPER_AI=Claude).
+/// The AI app's own name for itself, from its first message (initialize's clientInfo).
+static CLIENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Which of the AIs an app's own name for itself is: the Claude app and Claude Code ("claude-ai", "claude-code"),
+/// the ChatGPT app and Codex ("codex-mcp-client", "chatgpt"), Grok Build ("grok"). None for any other.
+pub fn ai_of_client(name: &str) -> Option<&'static str> {
+    let n = name.to_lowercase();
+    if n.contains("claude") {
+        Some("Claude")
+    } else if n.contains("codex") || n.contains("chatgpt") || n.contains("openai") {
+        Some("ChatGPT")
+    } else if n.contains("grok") {
+        Some("Grok")
+    } else {
+        None
+    }
+}
+
+/// Who is asking, for What the helper changed and Hearth's yes/no on the PC: the app's own name for itself when it
+/// is one of the AIs (it can't be wrong: the owner's ChatGPT once had HEARTH_HELPER_AI = "Claude" in its settings,
+/// Dec 18, 2026), else what its settings say (HEARTH_HELPER_AI), else plainly "an AI app on this PC".
+pub fn who(setting: Option<&str>, client: Option<&str>) -> String {
+    if let Some(a) = client.and_then(ai_of_client) {
+        return a.to_string();
+    }
+    setting.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| "an AI app on this PC".into())
+}
+
 fn ai() -> String {
-    std::env::var("HEARTH_HELPER_AI").ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "an AI app on this PC".into())
+    let client = CLIENT.lock().ok().and_then(|c| c.clone());
+    who(std::env::var("HEARTH_HELPER_AI").ok().as_deref(), client.as_deref())
 }
 
 /// The answer to one line from the app (None: it was a notice that wants no answer).
@@ -72,6 +101,11 @@ pub fn answer(line: &str) -> Option<String> {
     let params = msg.get("params").cloned().unwrap_or_else(|| json!({}));
     Some(match method {
         "initialize" => {
+            if let Some(n) = params.pointer("/clientInfo/name").and_then(Value::as_str) {
+                if let Ok(mut c) = CLIENT.lock() {
+                    *c = Some(n.to_string());
+                }
+            }
             let version = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(PROTOCOL);
             result(
                 id,
@@ -79,7 +113,7 @@ pub fn answer(line: &str) -> Option<String> {
                     "protocolVersion": version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": "hearth-helper", "title": "Hearth", "version": "0"},
-                    "instructions": "Hearth's tools for this PC. The looking tools change nothing. Say what you found in plain words. Before calling a tool that changes this PC, tell the person exactly what it will change and what it leaves alone, and pass what they asked for as \"why\". Every change is written in Hearth's What the helper changed and can be undone there.",
+                    "instructions": "Hearth's tools for this PC, the same for Claude, ChatGPT and Grok. The looking tools change nothing. Say what you found in plain words. Before calling a tool that changes this PC, tell the person exactly what it will change and what it leaves alone, and pass what they asked for as \"why\". Every change is written in Hearth's What the helper changed and can be undone there.",
                 }),
             )
         }
@@ -240,5 +274,88 @@ mod tests {
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2, "two questions, two answers");
         assert_eq!(serde_json::from_str::<Value>(lines[1]).unwrap()["id"], 2);
+    }
+
+    #[test]
+    fn the_app_says_who_it_is_and_that_wins_over_a_wrong_setting() {
+        assert_eq!(ai_of_client("codex-mcp-client"), Some("ChatGPT"));
+        assert_eq!(ai_of_client("ChatGPT"), Some("ChatGPT"));
+        assert_eq!(ai_of_client("claude-ai"), Some("Claude"));
+        assert_eq!(ai_of_client("claude-code"), Some("Claude"));
+        assert_eq!(ai_of_client("grok-build"), Some("Grok"));
+        assert_eq!(ai_of_client("some-editor"), None);
+        // the owner's ChatGPT said HEARTH_HELPER_AI = "Claude" (Dec 18, 2026): the app's own name wins
+        assert_eq!(who(Some("Claude"), Some("codex-mcp-client")), "ChatGPT");
+        assert_eq!(who(Some("Ithil"), Some("some-editor")), "Ithil");
+        assert_eq!(who(Some("  "), None), "an AI app on this PC");
+        assert_eq!(who(None, None), "an AI app on this PC");
+    }
+
+    /// Every tool, and every step of asking first, works the same whichever AI is on the other end, and each change is
+    /// written down with that AI's own name (the owner, Dec 18, 2026: "ANYthing that you can do with the helper GPT can
+    /// do it as well").
+    #[test]
+    fn every_tool_and_every_yes_works_the_same_for_claude_chatgpt_and_grok() {
+        let home = std::env::temp_dir().join(format!("hearth-helper-parity-{}", std::process::id()));
+        let mut lists = Vec::new();
+        for (client, setting, name) in [("claude-ai", "Claude", "Claude"), ("codex-mcp-client", "Claude", "ChatGPT"), ("grok-build", "Grok", "Grok"), ("chatgpt", "", "ChatGPT")] {
+            let _ = std::fs::remove_dir_all(&home);
+            std::fs::create_dir_all(&home).unwrap();
+            std::env::set_var("HOME", &home);
+            std::env::set_var("HEARTH_HELPER_AI", setting);
+            let r = ask(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": client, "version": "1"}}}));
+            let said = r["result"]["instructions"].as_str().unwrap();
+            assert!(said.contains("Claude, ChatGPT and Grok"), "{said}");
+            // the same tools, described the same, for each
+            let l = ask(json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
+            let list = l["result"]["tools"].clone();
+            assert_eq!(list.as_array().unwrap().len(), tools::all().len(), "{name}");
+            for t in list.as_array().unwrap() {
+                let n = t["name"].as_str().unwrap();
+                // names every app takes (letters, digits, _ and -, 64 at most) and a type for every field
+                assert!(n.len() <= 64 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'), "{n}");
+                assert!(t["description"].as_str().unwrap().len() <= 1024, "{n}: too long for some apps");
+                for (_, f) in t["inputSchema"]["properties"].as_object().unwrap() {
+                    assert!(f["type"].is_string() && f["description"].is_string(), "{n}");
+                }
+                // nothing a tool says assumes one AI
+                let d = t["description"].as_str().unwrap();
+                assert!(!d.contains("Claude") && !d.contains("ChatGPT") && !d.contains("Grok"), "{n}: {d}");
+            }
+            lists.push(list);
+            // a looking tool
+            let r = ask(json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "pc_facts", "arguments": {}}}));
+            assert_eq!(r["result"]["isError"], false, "{name}");
+            // a change while changes are off: said the same way to each
+            let w = json!({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "write_file", "arguments": {"path": "~/note.txt", "content": "hi", "why": "a note"}}});
+            let r = ask(w.clone());
+            assert_eq!(r["result"]["isError"], true);
+            assert_eq!(r["result"]["content"][0]["text"], tools::gate::HOW_TO_ALLOW);
+            tools::gate::allow_changes(true).unwrap();
+            let r = ask(w);
+            assert_eq!(r["result"]["isError"], false, "{name}: {r}");
+            assert_eq!(std::fs::read_to_string(home.join("note.txt")).unwrap(), "hi");
+            // the yes asked in the AI's own chat: the code comes back, once
+            let risky = "echo gone > chat.txt; : rm -rf ~";
+            let r = ask(json!({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "run_command", "arguments": {"command": risky, "why": "x"}}}));
+            let text = r["result"]["content"][0]["text"].as_str().unwrap().to_string();
+            assert!(text.contains("Ask the person in this chat first"), "{name}: {text}");
+            assert!(!text.contains("Claude") && !text.contains("ChatGPT") && !text.contains("Grok"), "{name}: {text}");
+            assert!(!home.join("chat.txt").exists());
+            let code = text.split("confirm = \"").nth(1).unwrap()[..6].to_string();
+            let r = ask(json!({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "run_command", "arguments": {"command": risky, "confirm": code, "why": "x"}}}));
+            assert_eq!(r["result"]["isError"], false, "{name}: {r}");
+            assert!(home.join("chat.txt").exists(), "{name}: ran after the yes");
+            // each change is written down with this AI's own name
+            let crate::journal::Listed::Changes(done) = crate::journal::list(&crate::journal::file()) else { panic!("unreadable") };
+            assert_eq!(done.len(), 2, "{name}");
+            assert!(done.iter().all(|c| c.ai == name), "{name}: {:?}", done.iter().map(|c| c.ai.clone()).collect::<Vec<_>>());
+        }
+        assert!(lists.windows(2).all(|w| w[0] == w[1]), "every AI gets the very same tools");
+        std::env::remove_var("HEARTH_HELPER_AI");
+        if let Ok(mut c) = CLIENT.lock() {
+            *c = None;
+        }
+        let _ = std::fs::remove_dir_all(&home);
     }
 }
