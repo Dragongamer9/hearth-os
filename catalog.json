@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 279,
+  "serial": 280,
   "apps": [
     {
       "id": "command-center",
@@ -277,15 +277,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.30",
+        "version": "1.18.31",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.30/hearth-settings-app-1.18.30.tar.gz",
-        "sha256": "4b39320640aa12c9b8fbf5dca89abd0696d50d628f0ea2b7f15a098ad45ba36d",
-        "size": 13037988,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.31/hearth-settings-app-1.18.31.tar.gz",
+        "sha256": "5053d49a0fb0886fe696f08cb23069fad0fd95f94191d02f1cc883a18c15a29d",
+        "size": 13075473,
         "notes": [
-          "Rooms: every setting per room, the room editor, switching rules and the Rooms overview, in the Settings app too",
-          "Hearth Helper: ChatGPT and Grok Build show their real state, with Put it right and Disconnect"
+          "Settings › Hearth network: Send a file to your devices, Receive files switch, Turn on by itself, a Wake button for asleep devices, and the ad blocker's switch per device"
         ]
       },
       "group": "apps"
