@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 281,
+  "serial": 282,
   "apps": [
     {
       "id": "command-center",
@@ -246,14 +246,14 @@
       "open": "hearth-files-app",
       "part": {
         "id": "hearth-files-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-files-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.5/hearth-files-app-1.18.5.tar.gz",
-        "sha256": "6982add7c3756f669690a8cbc3372dcbbd1bf4743f971691b020dc01606c9f67",
-        "size": 8884274,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.6/hearth-files-app-1.18.6.tar.gz",
+        "sha256": "e434d3171209cf6c1c09deb0db457802480cd1a29adebf8ea5cd90d3f9340eb8",
+        "size": 9179882,
         "notes": [
-          "Liquid Glass inside Files: tabs, path bar, toolbar, sidebar, file rows and tiles, menus and dialogs are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Network lists and opens your PCs by their .hearth names"
         ]
       },
       "group": "apps"
