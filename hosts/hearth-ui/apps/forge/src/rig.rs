@@ -987,7 +987,7 @@ fn rig_side<'a>(a: &'a App) -> E<'a> {
     crate::glass::side(a, "forge-left", 370.0, body.into(), Some(column![go, ui::gap(1.0, 10.0), then].into()))
 }
 
-fn rig_middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
+fn rig_middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
     let p = a.p;
     hearth_ui::keynav::group("forge-middle");
     crate::glass::part(a, 1);
@@ -1071,7 +1071,8 @@ fn rig_middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     ]))
     .width(Length::FillPortion(9));
     let below: E<'a> = row![legs_card, weights].spacing(10.0).height(Length::Fixed(140.0)).into();
-    (stage, crate::glass::middle(a, tools.into(), over, Some(below)))
+    let (bg, mid) = crate::glass::split_stage(stage);
+    (bg, crate::glass::middle(a, tools.into(), over, Some(below), mid))
 }
 
 struct Ramp;
@@ -1389,7 +1390,7 @@ impl canvas::Program<Msg> for Timeline {
     }
 }
 
-fn anim_middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
+fn anim_middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
     let p = a.p;
     hearth_ui::keynav::group("forge-middle");
     crate::glass::part(a, 1);
@@ -1487,7 +1488,8 @@ fn anim_middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     ]
     .spacing(6.0));
     let below: E<'a> = row![container(feet_card).width(Length::FillPortion(1)), container(tl).width(Length::FillPortion(1))].spacing(10.0).height(Length::Fixed((feet_h + 80.0).max(140.0))).into();
-    (stage, crate::glass::middle(a, tools.into(), over, Some(below)))
+    let (bg, mid) = crate::glass::split_stage(stage);
+    (bg, crate::glass::middle(a, tools.into(), over, Some(below), mid))
 }
 
 /// A speed in miles an hour (the owner's US measurements; the moves keep metres a second).
@@ -1661,7 +1663,7 @@ pub fn page<'a>(a: &'a App) -> crate::glass::Page<'a> {
             crate::glass::only(a, 2, 3);
             let right = anim_right(a);
             crate::glass::only(a, 0, 0);
-            crate::glass::Page { stage: Some(stage), body: crate::glass::Body::Three { left, middle, right, names: ["Its moves", "The model", "How it walks"] }, credit: (bold, after) }
+            crate::glass::Page { stage, body: crate::glass::Body::Three { left, middle, right, names: ["Its moves", "The model", "How it walks"] }, credit: (bold, after) }
         }
         "rigged" => crate::glass::Page { stage: None, body: crate::glass::Body::One(rigged_page(a)), credit: (bold, after) },
         _ => {
@@ -1672,7 +1674,7 @@ pub fn page<'a>(a: &'a App) -> crate::glass::Page<'a> {
             crate::glass::only(a, 2, 3);
             let right = rig_right(a);
             crate::glass::only(a, 0, 0);
-            crate::glass::Page { stage: Some(stage), body: crate::glass::Body::Three { left, middle, right, names: ["Rig a model", "The model", "Skeleton"] }, credit: (bold, after) }
+            crate::glass::Page { stage, body: crate::glass::Body::Three { left, middle, right, names: ["Rig a model", "The model", "Skeleton"] }, credit: (bold, after) }
         }
     }
 }

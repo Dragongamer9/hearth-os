@@ -76,6 +76,16 @@ pub fn three_names(left: &'static str, right: &'static str) -> Vec<&'static str>
     vec![left, "The model", "Details", right]
 }
 
+/// How a picture fills its tile: Cover on the graphics card; drawn by the CPU (tiny-skia doesn't clip a covering
+/// picture to its tile, so it spilled over the text round it) `cpu` instead (Contain for photos, Fill for texture maps).
+pub fn cover(cpu: iced::ContentFit) -> iced::ContentFit {
+    if hearth_ui::app::gpu_started() {
+        iced::ContentFit::Cover
+    } else {
+        cpu
+    }
+}
+
 /// A panel's glass (or solid, with Glass off or Reduce see-through), taking the clicks on its empty parts.
 pub fn panel<'a>(a: &App, inner: impl Into<E<'a>>, pad: f32, radius: f32) -> container::Container<'a, Msg> {
     container(inner).padding(pad).style(ui::float_panel(a.p, a.glass, radius))
@@ -109,8 +119,13 @@ pub fn side_raw<'a>(a: &App, width: f32, inner: E<'a>) -> E<'a> {
 
 /// The middle over the model: the view bar, `over` (the note, the model's card and its state, laid over the model
 /// itself: see [`over`]) and the cards under it (each part glass; the model shows and turns everywhere between them).
-pub fn middle<'a>(a: &App, tools: E<'a>, over: E<'a>, below: Option<E<'a>>) -> E<'a> {
+pub fn middle<'a>(a: &App, tools: E<'a>, over: E<'a>, below: Option<E<'a>>, stage: Option<E<'a>>) -> E<'a> {
     keynav::hidden(false);
+    // drawn by the CPU, the model sits between the view bar and the cards (see split_stage)
+    let over: E<'a> = match stage {
+        Some(st) => container(iced::widget::stack![container(st).width(Length::Fill).height(Length::Fill), over]).clip(true).width(Length::Fill).height(Length::Fill).into(),
+        None => over,
+    };
     if compact(a) && a.pane == 2 {
         // a narrow window's Details tab: the cards under the model, the model still behind them
         let b: E<'a> = below.unwrap_or_else(|| Space::new().into());
@@ -158,6 +173,17 @@ pub fn side_w(a: &App, w: f32) -> f32 {
         (w * 0.84).round()
     } else {
         w
+    }
+}
+
+/// Where the model is drawn: behind the whole window on the graphics card (the boards), or, drawn by the CPU, in the
+/// middle between the view bar and the cards (tiny-skia draws a picture or the model's lines over glass laid on top of
+/// them, so there the glass never lies over the model). Returns (behind the window, in the middle).
+pub fn split_stage<'a>(stage: E<'a>) -> (Option<E<'a>>, Option<E<'a>>) {
+    if hearth_ui::app::gpu_started() {
+        (Some(stage), None)
+    } else {
+        (None, Some(stage))
     }
 }
 

@@ -55,7 +55,9 @@ SHOT_WAIT=6 run forge-14-monsters hearth-forge 0 env $GENV "$FA" --page monsters
 # ring, and the finished model itself on the graphics card (lavapipe: HEARTH_RENDERER=gpu), its texture on it.
 GLJ=/tmp/forge-glass-desktop.json
 GENV2="$GENV HEARTH_DESKTOP_JSON=$GLJ"
-fg_page() { n=$1; shift; SHOT_WAIT=6 run "forge-glass-$n" hearth-forge 0 env $GENV2 "$FA" "$@"; }
+# drawn as on the owner's PCs: with the graphics card (lavapipe here: HEARTH_RENDERER=gpu); fg_cpu: with the CPU (tiny-skia)
+fg_page() { n=$1; shift; SHOT_WAIT=7 run "forge-glass-$n" hearth-forge 0 env $GENV2 HEARTH_RENDERER=gpu "$FA" "$@"; }
+fg_cpu() { n=$1; shift; SHOT_WAIT=6 run "forge-glass-cpu-$n" hearth-forge 0 env $GENV2 HEARTH_RENDERER=cpu "$FA" "$@"; }
 printf '{"look": "hearth", "mode": "dark", "glassMaterial": "on"}\n' > "$GLJ"
 for sc in 1 1.5; do
   swaymsg output HEADLESS-1 resolution 1920x1080 scale $sc >/dev/null 2>&1; sleep 0.6
@@ -75,8 +77,9 @@ fg_page "100-10-made" --page made
 fg_page "100-11-waiting" --page waiting
 fg_page "100-12-rigged" --page rigged --open backrooms-crawler
 SHOT_WAIT=6 run forge-glass-100-13-focus hearth-forge 0 env $GENV2 HEARTH_FORGE_FOCUS=9 "$FA"
-SHOT_WAIT=8 run forge-glass-100-14-gpu-textured hearth-forge 0 env $GENV2 HEARTH_RENDERER=gpu "$FA"
-grep -h "hearth-ui: renderer\|hearth-forge:" /tmp/forge-glass-100-14-gpu-textured.log 2>/dev/null | head -3 | while read -r l; do echo "::notice title=forge glass gpu::$l"; done
+fg_cpu "100-14-make"
+fg_cpu "100-14-characters" --page characters
+grep -h "hearth-ui: renderer\|hearth-forge:" /tmp/forge-glass-100-01-make.log 2>/dev/null | head -3 | while read -r l; do echo "::notice title=forge glass gpu::$l"; done
 printf '{"look": "hearth", "mode": "dark", "glassMaterial": "off"}\n' > "$GLJ"
 fg_page "100-15-glass-off"
 printf '{"look": "hearth", "mode": "dark", "glassMaterial": "on", "reduceSeeThrough": true}\n' > "$GLJ"
@@ -95,7 +98,7 @@ import os, sys
 from PIL import Image
 d = sys.argv[1]
 for n in sorted(os.listdir(d)):
-    if not (n.startswith('forge-glass-100-') or n.startswith('forge-glass-200-')) or not n.endswith('.png') or '-t' in n[-12:]:
+    if not (n.startswith('forge-glass-100-0') or n.startswith('forge-glass-200-18')) or not n.endswith('.png') or '-t' in n[-12:]:
         continue
     im = Image.open(os.path.join(d, n)).convert('RGB')
     w, h = im.size

@@ -1435,7 +1435,7 @@ fn look_of(v: &Value) -> Look {
 
 /// Board: the model behind (its 3D model, or the character creator's own turn of a drawn one), and the middle over
 /// it: the view bar, the note, its card, its state and the cards under it.
-fn middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
+fn middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
     let p = a.p;
     hearth_ui::keynav::group("forge-middle");
     crate::glass::part(a, 1);
@@ -1605,7 +1605,8 @@ fn middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     crate::glass::part(a, 2);
     let below: E<'a> = container(cards_below(a, g, &it)).height(Length::Fixed(176.0)).into();
     let stage: E<'a> = container(stage).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x1e, 0x1b, 0x22), 0.0, None)).into();
-    (stage, crate::glass::middle(a, tools.into(), over, Some(below)))
+    let (bg, mid) = crate::glass::split_stage(stage);
+    (bg, crate::glass::middle(a, tools.into(), over, Some(below), mid))
 }
 
 fn state_line(a: &App, g: &str, it: &Value) -> (String, String) {
@@ -1686,7 +1687,7 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
                 let x = m.get(k).cloned().unwrap_or(Value::Null);
                 let f = s(&x, "file");
                 let tile: E<'a> = match a.gn.pics.get(&f) {
-                    Some(h) if !f.is_empty() => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(64.0).into(),
+                    Some(h) if !f.is_empty() => image(h.clone()).content_fit(crate::glass::cover(iced::ContentFit::Fill)).width(Length::Fill).height(64.0).into(),
                     _ => container(t(if m.is_null() { "Shown once it's drawn" } else { "None" }, 11.0, p.muted)).center_x(Length::Fill).center_y(64.0).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))).into(),
                 };
                 let why = if f.is_empty() { s(&x, "from") } else { label.to_string() };
@@ -1783,7 +1784,7 @@ fn right<'a>(a: &'a App) -> E<'a> {
         let name = a.gn.items.get(d).map(|x| s(x, "name")).unwrap_or_default();
         let pic: E<'a> = if matches!(g, "characters" | "clothing") {
             match a.gn.pics.get(&format!("{d}/picture.png")) {
-                Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fill).into(),
+                Some(h) => image(h.clone()).content_fit(crate::glass::cover(iced::ContentFit::Contain)).width(Length::Fill).height(Length::Fill).into(),
                 None => container(t("drawing…", 11.0, p.muted)).center(Length::Fill).into(),
             }
         } else {
@@ -1842,7 +1843,7 @@ pub fn page<'a>(a: &'a App) -> crate::glass::Page<'a> {
         "weapons" => "Make weapons",
         _ => "Make monsters",
     };
-    crate::glass::Page { stage: Some(stage), body: crate::glass::Body::Three { left, middle, right, names: [names, "The model", "Send it to"] }, credit: (bold, after) }
+    crate::glass::Page { stage, body: crate::glass::Body::Three { left, middle, right, names: [names, "The model", "Send it to"] }, credit: (bold, after) }
 }
 
 pub fn credit() -> (&'static str, &'static str) {

@@ -1163,7 +1163,7 @@ fn make_side(a: &App) -> Element<'_, Msg> {
         column![cap(&p, "Words"), container(t(words, 12.0, p.muted)).padding(14.0).width(Length::Fill).style(glass::drop_box(&p))].into()
     } else {
         let thumb: Element<'_, Msg> = match a.photos.first() {
-            Some((_, b)) => image(iced::widget::image::Handle::from_bytes(b.clone())).content_fit(iced::ContentFit::Cover).width(Length::Fixed(64.0)).height(Length::Fixed(64.0)).into(),
+            Some((_, b)) => image(iced::widget::image::Handle::from_bytes(b.clone())).content_fit(glass::cover(iced::ContentFit::Contain)).width(Length::Fixed(64.0)).height(Length::Fixed(64.0)).into(),
             None => container(ui::glyph(G::Camera, p.muted, 24.0, 1.6)).center_x(Length::Fixed(64.0)).center_y(Length::Fixed(64.0)).into(),
         };
         let thumb = container(thumb).clip(true).style(hearth_oss_kit_a::glass_box(&p, p.text, Color::from_rgb8(0x2e, 0x24, 0x1a), p.r(10.0), None));
@@ -1325,7 +1325,7 @@ pub fn full_shows(a: &App, id: &str, view: &str) -> full::Shows {
 
 /// Board: the middle over the model: the view bar, the note and the model's card, Done and its times with Compare
 /// with your photo, and Its materials and Ready it for under it.
-fn view_middle(a: &App) -> Element<'_, Msg> {
+fn view_middle<'a>(a: &'a App, cpu_stage: Option<Element<'a, Msg>>) -> Element<'a, Msg> {
     let p = a.p;
     hearth_ui::keynav::group("forge-middle");
     glass::part(a, 1);
@@ -1442,7 +1442,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
     let mut tiles: Vec<Element<'_, Msg>> = Vec::new();
     for (f, l, g) in [("map-colour.png", "Colour", ("#6b4a2a", "#2a1e14")), ("map-roughness.png", "Roughness", ("#888888", "#333333")), ("map-metal.png", "Metal", ("#222222", "#bbbbbb")), ("map-bumps.png", "Bumps", ("#8080ff", "#6070f0"))] {
         let inner: Element<'_, Msg> = match a.img(&id, f) {
-            Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(tile_h)).into(),
+            Some(h) => image(h.clone()).content_fit(glass::cover(iced::ContentFit::Fill)).width(Length::Fill).height(Length::Fixed(tile_h)).into(),
             None => {
                 let lin = iced::gradient::Linear::new(iced::Radians(2.356)).add_stop(0.0, w::hex(g.0)).add_stop(1.0, w::hex(g.1));
                 container(Space::new()).width(Length::Fill).height(Length::Fixed(tile_h)).style(move |_: &iced::Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(lin))), ..Default::default() }).into()
@@ -1481,9 +1481,9 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
         &p,
         "view",
         vec![("tools", tools), ("viewport", glass::over(a, top.into(), bottom.into())), ("materials", materials), ("ready", ready)],
-        |ps| {
+        move |ps| {
             let below: Element<'_, Msg> = row![container(ps.take("materials")).width(Length::FillPortion(5)), container(ps.take("ready")).width(Length::FillPortion(6))].spacing(10.0).height(Length::Fixed(176.0)).into();
-            glass::middle(a, ps.take("tools"), ps.take("viewport"), Some(below))
+            glass::middle(a, ps.take("tools"), ps.take("viewport"), Some(below), cpu_stage)
         },
         Msg::Describe,
     )
@@ -1578,7 +1578,7 @@ pub fn lately_tile<'a>(a: &'a App, it: &Value) -> Element<'a, Msg> {
     let id = it.get("id").and_then(Value::as_str).unwrap_or("").to_string();
     let title = it.get("title").and_then(Value::as_str).unwrap_or("").to_string();
     let inner: Element<'_, Msg> = match a.thumb(&id) {
-        Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(64.0)).into(),
+        Some(h) => image(h.clone()).content_fit(glass::cover(iced::ContentFit::Contain)).width(Length::Fill).height(Length::Fixed(64.0)).into(),
         None => container(Space::new()).width(Length::Fill).height(Length::Fixed(64.0)).style(ui::boxed(Color::from_rgb8(0x1a, 0x15, 0x12), 0.0, None)).into(),
     };
     let lab = container(t(ui::fit(&title, 24), 11.0, Color::WHITE)).width(Length::Fill).height(Length::Fixed(64.0)).align_y(iced::alignment::Vertical::Bottom).padding(Padding { top: 0.0, right: 6.0, bottom: 5.0, left: 7.0 });
@@ -1622,10 +1622,11 @@ fn view(a: &App) -> Element<'_, Msg> {
     } else if gen::is_gen(a.page) {
         gen::page(a)
     } else if a.page == "make" {
+        let (stage_bg, stage_mid) = glass::split_stage(make_stage(a));
         glass::only(a, 0, 3);
         let left = hearth_ui::studio::made(&a.describe, "window", "make", || make_side(a));
         glass::only(a, 1, 3);
-        let middle = hearth_ui::studio::made(&a.describe, "window", "view", || view_middle(a));
+        let middle = hearth_ui::studio::made(&a.describe, "window", "view", || view_middle(a, stage_mid));
         glass::only(a, 2, 3);
         let right = hearth_ui::studio::made(&a.describe, "window", "send", || send_side(a));
         glass::only(a, 0, 0);
@@ -1658,7 +1659,7 @@ fn view(a: &App) -> Element<'_, Msg> {
             Msg::Describe,
         );
         glass::Page {
-            stage: Some(make_stage(a)),
+            stage: stage_bg,
             body: if narrow { glass::Body::Tabbed(body, glass::three_names("Make it", "Send it to")) } else { glass::Body::One(body) },
             credit: ("built on Hunyuan3D, TRELLIS, TripoSR and the other open models (each model's own licence)", " · in the Hearth Store"),
         }
