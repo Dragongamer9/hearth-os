@@ -274,9 +274,24 @@ def file_ok(path, f):
     return h.hexdigest() == (f['sha256'] or f['blob'])
 
 
+def model_store():
+    """Your own copy of every model in your Cloudflare R2 bucket (hearth_model_store.py, written beside this file by the
+    app; Settings › Hearth › AI › Model storage), or None: then everything comes from its source as before."""
+    try:
+        import hearth_model_store
+        return hearth_model_store
+    except Exception:  # noqa: BLE001  (a missing or broken copy never stops a Get: red flag 22)
+        return None
+
+
 def download(repo, commit, f, dest, token, progress):
-    """One file, to a .part beside it, its hash worked out as it comes; kept only when it matches."""
+    """One file: from your R2 bucket when it's there, else from Hugging Face to a .part beside it; either way its hash
+    is worked out as it comes and it's kept only when it matches what Hugging Face lists."""
     os.makedirs(os.path.dirname(dest), exist_ok=True)
+    ms = model_store()
+    key = 'hf/%s/%s/%s' % (repo, commit, f['path'])
+    if ms and ms.from_r2(key, dest, f, progress):
+        return
     part = dest + '.part'
     url = '%s/%s/resolve/%s/%s' % (HF, repo, commit, urllib.parse.quote(f['path']))
     h = hashlib.sha256() if f['sha256'] else hashlib.sha1(b'blob %d\0' % f['size'])
@@ -291,6 +306,8 @@ def download(repo, commit, f, dest, token, progress):
         os.unlink(part)
         raise Fail('%s from %s didn\'t match its SHA-256: not kept' % (f['path'], repo))
     os.replace(part, dest)
+    if ms:
+        ms.got(key, dest)
 
 
 def lock():
@@ -384,6 +401,10 @@ def get_model(mid, cat=None):
         dest = os.path.join(MODELS, 'direct', u['name'])
         if not re.fullmatch(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/\S+', u.get('url', '')) or '/' in u['name']:
             raise Fail('Hearth only gets files from a maker\'s own GitHub release')
+        ms = model_store()
+        gkey = ms.github_key(u['url']) if ms else ''
+        if not os.path.isfile(dest) and gkey and ms.from_r2(gkey, dest, {'sha256': u.get('sha256') or '', 'sha256Prefix': u.get('sha256Prefix') or ''}):
+            set_job(mid, step='%s from your R2 bucket' % u['name'])
         if not os.path.isfile(dest):
             set_job(mid, step='downloading %s' % u['name'])
             os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -394,6 +415,8 @@ def get_model(mid, cat=None):
                 os.unlink(dest + '.part')
                 raise Fail('%s isn\'t the file its maker made (its SHA-256 doesn\'t match): not kept' % u['name'])
             os.replace(dest + '.part', dest)
+            if gkey:
+                ms.got(gkey, dest)
     extra = []
     # the other Hugging Face repos the model's own config files name (TRELLIS.2's DINOv3 and BiRefNet, …): got too,
     # each checked the same way; one Hugging Face doesn't have is skipped, one that asks for a licence stops the Get

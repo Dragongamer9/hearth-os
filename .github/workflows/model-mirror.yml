@@ -1,0 +1,94 @@
+# The model mirror (docs/MODEL-STORAGE.md): every model file Hearth's AI parts know about, copied straight from its
+# original source (Hugging Face, a maker's GitHub release, ollama.com) into the owner's private R2 bucket
+# `hearth-models`, under the keys Hearth's model storage asks for. Each file is streamed (multipart, nothing kept on
+# the runner's disk), checked against the hash its source published before the upload completes (a wrong one is
+# aborted), and skipped when it's already there. Cut into shards (at most `shard_gb` each) so every job stays well
+# under 6 hours. By hand only: Actions › Model mirror › Run workflow. GitHub's own machines only (never hearth-32/96).
+# Secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (the hearth-os-github token, as r2-check.yml), and
+# HF_TOKEN (optional: without it gated models are skipped and listed). It only ever writes to hearth-models.
+name: Model mirror
+
+on:
+  # a push to this branch is always a dry run (the plan and what each job would copy), to test it
+  push:
+    branches: ['hearth/model-store-r2']
+    paths: ['.github/workflows/model-mirror.yml', '.github/scripts/model-mirror.py', 'hosts/linux/desktop/shell/hearth_model_store.py']
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'Which models: all, or a comma list (forge, forge:hunyuan3d-2, listen, colibri, video, voices, ollama, ollama:qwen3:14b …)'
+        required: false
+        default: 'all'
+      dry_run:
+        description: 'Dry run: list what would be copied, copy nothing'
+        type: boolean
+        default: true
+      shard_gb:
+        description: 'GB per job (each job must finish in 6 hours)'
+        required: false
+        default: '400'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-mirror
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tests (signing, streaming, hash checks, only hearth-models)
+        run: python3 -m unittest -v hosts/linux/test/test_model_store.py hosts/linux/test/test_model_mirror.py
+      - name: Every model file, and what the bucket already has
+        id: plan
+        env:
+          MODELS: ${{ inputs.models || 'all' }}
+          SHARD_GB: ${{ inputs.shard_gb || '400' }}
+        run: |
+          set -euo pipefail
+          [ -n "$HF_TOKEN" ] || echo "::notice title=model mirror::no HF_TOKEN secret: gated models are skipped and listed"
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ] \
+            || echo "::warning title=model mirror::the R2 secrets are missing: the plan can't see what's already in hearth-models"
+          python3 .github/scripts/model-mirror.py plan --only "$MODELS" --shard-gb "${SHARD_GB:-400}" --plan plan.json > shards.txt
+          echo "shards=$(tail -n1 shards.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-mirror-plan
+          path: plan.json
+          retention-days: 7
+
+  copy:
+    needs: plan
+    if: needs.plan.outputs.shards != '[]' && needs.plan.outputs.shards != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: model-mirror-plan
+      - name: Copy shard ${{ matrix.shard }}${{ (github.event_name != 'workflow_dispatch' || inputs.dry_run) && ' (dry run)' || '' }}
+        env:
+          DRY: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
+        run: python3 .github/scripts/model-mirror.py copy --plan plan.json --shard ${{ matrix.shard }} $([ "$DRY" = true ] && echo --dry-run)

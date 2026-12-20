@@ -2229,6 +2229,17 @@ def ai_pull_run(model):
     import urllib.request
     if model not in MODEL_IDS and not model_name_ok(model):
         return {'error': 'not a model name'}
+    ms = model_store()
+    if ms:
+        # Model storage (Settings › Hearth › AI › Model storage): each layer your R2 bucket has goes to Ollama first
+        # (checked against its digest, by Hearth and by Ollama), so Ollama's pull downloads only the rest. Anything
+        # wrong there: Ollama gets it all from ollama.com, as before.
+        try:
+            n = ms.ollama_prefill(model, OLLAMA, lambda s: sio.write_json(pull_file(), {'model': model, 'pct': 0, 'status': s[:80], 'done': False}))
+            if n:
+                sio.write_json(pull_file(), {'model': model, 'pct': 0, 'status': '%d parts from your R2 bucket' % n, 'done': False})
+        except Exception as e:  # noqa: BLE001
+            ms.note_fallback('ollama/' + model, str(e)[:200])
     req = urllib.request.Request(OLLAMA + '/api/pull', method='POST', data=json.dumps({'model': model, 'stream': True}).encode(),
                                  headers={'Content-Type': 'application/json'})
     last = 0
@@ -2250,6 +2261,11 @@ def ai_pull_run(model):
         sio.write_json(pull_file(), {'model': model, 'done': True, 'error': str(e)[:200]})
         return {'error': str(e)}
     sio.write_json(pull_file(), {'model': model, 'pct': 100, 'status': 'success', 'done': True})
+    if ms:
+        try:
+            ms.ollama_after_pull(model)        # sent to your bucket when Keep uploading is on
+        except Exception:  # noqa: BLE001
+            pass
     return {'pulled': model}
 
 
@@ -2905,6 +2921,15 @@ VIDEO_SHARED = (('Comfy-Org/Wan_2.1_ComfyUI_repackaged', 'split_files/text_encod
                 ('Comfy-Org/Wan_2.1_ComfyUI_repackaged', 'split_files/vae/wan_2.1_vae.safetensors', 'vae'))
 
 
+def model_store():
+    """hearth_model_store (beside this file), or None: a missing or broken one never stops a download."""
+    try:
+        import hearth_model_store
+        return hearth_model_store
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def video_quant(vram_gb):
     """The Wan 2.2 14B size for this graphics card, or None when it won't fit."""
     if vram_gb >= 11.5:
@@ -3059,7 +3084,20 @@ def video_job(i2v_only=False, listing=hf_list, fetch=fetch_file):
                     last[0] = time.time()
                     step(label, 8 + int(90 * (base[0] + done) / total))
             step(label, 8 + int(90 * base[0] / total))
-            fetch(f, os.path.join(folder, f['name']), prog)
+            dest = os.path.join(folder, f['name'])
+            ms = model_store()
+            if ms:
+                # your own copy in your R2 bucket first (Settings › Hearth › AI › Model storage), checked against the
+                # same SHA-256 Hugging Face publishes; else Hugging Face as before
+                done = [0]
+
+                def r2prog(n, prog=prog):
+                    done[0] += n
+                    prog(done[0])
+                ms.get('hf/%s/main/%s' % (f['repo'], f['path']), dest, {'sha256': f['sha256'], 'size': f['size']},
+                       lambda f=f, dest=dest, prog=prog: fetch(f, dest, prog), r2prog)
+            else:
+                fetch(f, dest, prog)
             base[0] += f['size']
             placed.append(os.path.join('models', f['folder'], f['name']))
             ai_state_set(name, files=sorted(set(placed)))

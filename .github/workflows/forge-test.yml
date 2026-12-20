@@ -3,7 +3,7 @@ name: Hearth Forge tests
 
 on:
   push:
-    paths: [hosts/hearth-ui/apps/forge/**, hosts/linux/test/test_hearth_forge.py, hosts/linux/test/test_forge_gait.py, hosts/linux/test/test_forge_rig.py, hosts/linux/test/test_forge_gen.py, hosts/linux/test/forge_creatures.py, hosts/linux/test/test_forge_texture.py, .github/workflows/forge-test.yml]
+    paths: [hosts/hearth-ui/apps/forge/**, hosts/linux/desktop/shell/hearth_model_store.py, hosts/linux/test/test_hearth_forge.py, hosts/linux/test/test_forge_gait.py, hosts/linux/test/test_forge_rig.py, hosts/linux/test/test_forge_gen.py, hosts/linux/test/forge_creatures.py, hosts/linux/test/test_forge_texture.py, .github/workflows/forge-test.yml]
   workflow_dispatch:
 
 permissions:

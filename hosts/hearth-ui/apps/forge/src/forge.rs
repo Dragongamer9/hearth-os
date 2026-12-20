@@ -24,6 +24,9 @@ pub const ANIME_PY: &str = include_str!("../helper/forge_anime.py");
 /// The texture step on every core (forge_texture.py: the unwrap in parts, the gap fill in tiles, its sub-steps in
 /// progress.json), with the full-detail mesh kept.
 pub const TEXTURE_PY: &str = include_str!("../helper/forge_texture.py");
+/// Model storage (your own copy of every model in your Cloudflare R2 bucket): Mantel's one copy, written beside the
+/// helper so a Get asks your bucket first (docs/MODEL-STORAGE.md).
+pub const MODEL_STORE_PY: &str = include_str!("../../../../linux/desktop/shell/hearth_model_store.py");
 pub const PORT: u16 = 8191;
 
 #[derive(Debug, Clone, Default)]
@@ -117,7 +120,7 @@ pub fn forge_dir() -> PathBuf {
 pub fn helper() -> PathBuf {
     let d = data();
     let _ = std::fs::create_dir_all(&d);
-    for (name, text) in [("hearth-forge.py", HELPER), ("models.json", MODELS_JSON), ("forge_runners.py", RUNNERS_PY), ("forge_gait.py", GAIT_PY), ("forge_rig.py", RIG_PY), ("forge_mocap.json", MOCAP_JSON), ("forge_gen.py", GEN_PY), ("forge_anime.py", ANIME_PY), ("forge_texture.py", TEXTURE_PY)] {
+    for (name, text) in [("hearth-forge.py", HELPER), ("models.json", MODELS_JSON), ("forge_runners.py", RUNNERS_PY), ("forge_gait.py", GAIT_PY), ("forge_rig.py", RIG_PY), ("forge_mocap.json", MOCAP_JSON), ("forge_gen.py", GEN_PY), ("forge_anime.py", ANIME_PY), ("forge_texture.py", TEXTURE_PY), ("hearth_model_store.py", MODEL_STORE_PY)] {
         let p = d.join(name);
         if std::fs::read_to_string(&p).ok().as_deref() != Some(text) {
             let tmp = d.join(format!(".{name}.tmp"));

@@ -82,6 +82,7 @@ PIP_LABELS = ['speechbrain==1.0.3']
 INSTALL_REV = 1
 OMNI_MODEL = 'k2-fsa/OmniVoice'
 WHISPER_MODEL = 'large-v3-turbo'
+WHISPER_REPO = 'mobiuslabsgmbh/faster-whisper-large-v3-turbo'   # faster-whisper's own repo for it (download_model)
 LABEL_MODEL = 'speechbrain/spkrec-ecapa-voxceleb'
 SESSION_DAYS = 30
 PIN_RE = re.compile(r'^[0-9]{4,12}$')
@@ -2312,6 +2313,15 @@ def free_gb(path):
         return 0
 
 
+def model_store():
+    """hearth_model_store (beside this file), or None: a missing or broken one never stops an install."""
+    try:
+        import hearth_model_store
+        return hearth_model_store
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def install(step=lambda text, pct: None, runner=run):
     """The engines into ~/.local/share/nimbus/voice-studio/venv (only when you ask; a few GB). PyTorch from its own CUDA
     index, the rest from PyPI; then the main models downloaded so the first use doesn't wait. A part that fails to install
@@ -2344,6 +2354,18 @@ def install(step=lambda text, pct: None, runner=run):
     step('installing speaker labels (SpeechBrain)', 62)
     if runner(pip + PIP_LABELS, 1800, env=env)[0] != 0:
         notes.append('Speaker labels (SpeechBrain) didn\'t install: transcripts come without "Speaker 1, Speaker 2"')
+    ms = model_store()
+    seeds = ((OMNI_MODEL, os.path.join(MODELS, 'hf', 'hub')), (WHISPER_REPO, os.path.join(MODELS, 'whisper')))
+    if ms and ms.config():
+        # Model storage (Settings › Hearth › AI › Model storage): what your R2 bucket has goes into the models' own
+        # caches first (each file checked against the hash Hugging Face lists), so only the rest is downloaded
+        step('getting the voice models from your R2 bucket', 68)
+        for repo, hub in seeds:
+            try:
+                commit, files = ms.hf_list(repo, 'main')
+                ms.hf_seed(repo, files, commit, hub)
+            except Exception as e:  # noqa: BLE001  (anything wrong: Hugging Face as before)
+                ms.note_fallback('hf/' + repo, str(e)[:200])
     step('downloading the voice model (OmniVoice, about 3 GB)', 70)
     code, _, err = runner([py, '-c', 'from huggingface_hub import snapshot_download; snapshot_download(%r)' % OMNI_MODEL], 3 * 3600, env=env)
     if code != 0:
@@ -2353,6 +2375,9 @@ def install(step=lambda text, pct: None, runner=run):
                            % (WHISPER_MODEL, os.path.join(MODELS, 'whisper'))], 3 * 3600, env=env)
     if code != 0:
         notes.append('The transcription model will download the first time you use it')
+    if ms:
+        for _repo, hub in seeds:
+            ms.got_hub(hub)                    # sent to your bucket when Keep uploading is on
     step('checking PyTorch sees the graphics card', 95)
     code, out, _ = runner([py, '-c', 'import json, torch; c = torch.cuda.is_available(); print(json.dumps({"torch": torch.__version__, '
                            '"cuda": c, "gpu": torch.cuda.get_device_name(0) if c else ""}))'], 300, env=env)
