@@ -304,10 +304,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return look_task();
         }
         Msg::Applied(r) => {
-            a.said = match r {
-                Ok(s) => s,
-                Err(e) => format!("Nothing changed: {e}"),
-            };
+            match r {
+                Ok(s) if s.is_empty() => {}
+                Ok(s) => a.said = s,
+                Err(e) => a.said = format!("Nothing changed: {e}"),
+            }
             a.looking = true;
             return look_task();
         }
@@ -424,7 +425,34 @@ fn apply(a: &mut App, k: &str) -> Task<Msg> {
     for (args, ok) in plan(&a.set, &l.sys, k) {
         ts.push(root(a, args, ok));
     }
+    if matches!(k, "on" | "ithilThere" | "sendTo") && !fixture() {
+        let dev = ithil_to(&a.set);
+        ts.push(Task::perform(work(move || set_heavy_work(&dev)), Msg::Applied));
+    }
     Task::batch(ts)
+}
+
+/// Where Ithil's model work goes (Hearth's AI engines list, which her app reads): the picked device while Hearth
+/// Memory is on and "Ithil's model too" is, else "" (her own device again).
+pub fn ithil_to(set: &Value) -> String {
+    let on = set.get("on").and_then(Value::as_bool).unwrap_or(false) && set.get("ithilThere").and_then(Value::as_bool).unwrap_or(false);
+    if on { set.get("sendTo").and_then(Value::as_str).unwrap_or("").to_string() } else { String::new() }
+}
+
+fn set_heavy_work(dev: &str) -> Result<String, String> {
+    // only a change is written (red flag 9: nothing saved for nothing, and no file made just to say "off")
+    let base = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| hearth_ui::paths::home().join(".config"));
+    let f = base.join("nimbus/ai-engines.json");
+    let now = if f.exists() { hearth_ui::settings_file::read_json(&f)["heavyWork"]["device"].as_str().unwrap_or("").to_string() } else { String::new() };
+    if now == dev {
+        return Ok(String::new());
+    }
+    let o = hearth_ui::run::blocking_here(&["python3".into(), "-I".into(), hearth_ui::run::shell_helper("hearth_ai_engines.py"), "set".into(), "heavyWork".into(), dev.to_string()]);
+    if o.ok && !o.out.starts_with("error") {
+        Ok(if dev.is_empty() { "Ithil's model runs on her own device again.".into() } else { format!("Ithil's model work goes to {dev} now.") })
+    } else {
+        Err(format!("Hearth's AI engines list couldn't be changed ({}); it needs Mantel's update from the Hearth Store", o.why().trim_start_matches("error: ")))
+    }
 }
 
 /// The helper's commands that put the settings `set` in place, given its live status `sys` (after `k` changed; "*" for
@@ -490,6 +518,7 @@ fn apply_cli() {
             }
         }
     }
+    let _ = set_heavy_work(&ithil_to(&set));
     println!("{}", json!({"ok": true, "said": said.join(" ")}));
 }
 
@@ -583,6 +612,13 @@ mod tests {
         // a device that can't: nothing asked of the helper
         let cant = json!({"card": {"supported": false}, "limit": {"supported": false}});
         assert!(plan(&json!({"on": true, "ramFromCard": true, "gamesBorrow": true}), &cant, "*").is_empty());
+    }
+
+    #[test]
+    fn ithil_goes_only_where_you_said() {
+        assert_eq!(ithil_to(&json!({"on": true, "ithilThere": true, "sendTo": "chris-hearth"})), "chris-hearth");
+        assert_eq!(ithil_to(&json!({"on": false, "ithilThere": true, "sendTo": "chris-hearth"})), "");
+        assert_eq!(ithil_to(&json!({"on": true, "ithilThere": false, "sendTo": "chris-hearth"})), "");
     }
 
     #[test]

@@ -753,5 +753,12 @@ from Hearth Memory's own file (`~/.config/nimbus/memory.json`: `on`, `cachesOnOt
 - Between devices: `memory.info`, `memory.offer {what, size, gpu, paths}`, `memory.held`, `memory.shared {gpu}`. From
   the app: `memory.status` (what this device lends and keeps, the link's round trip and speed, what happened),
   `memory.send.now`, `memory.back`. Copies: `memcache:<what>`, `memlent:<what>:<i>`, `memlent:shared:<dev>:<i>`.
-- Tests: `cargo test` (memlend.rs: places, rules, destinations), `tests/e2e.py lan` (A's shader caches kept in B's
+- **Ithil's model sent there** ("Ithil's model too", `ithilThere`): Hearth Link keeps its local AI address
+  (127.0.0.1:11435, ai.rs) passing to the picked device, and Hearth's AI engines list (`hearth_ai_engines.py set
+  heavyWork DEVICE`, which her app reads) points her Ollama there; this device keeps the conversation. An answer that
+  can't get there is answered by this device's own model server when it has one, else a plain 503 that says she can't
+  be reached (Hearth Memory shows it with Try again: `memory.ai.retry`). `memory.ai.compare` times one short answer
+  there and here; `ai.status` and `memory.status` carry the routes (answers there and here, their times, why not
+  there).
+- Tests: `cargo test` (memlend.rs: places, rules, destinations; ai.rs: when it falls back here), `tests/e2e.py lan` (A's shader caches kept in B's
   memory, a lost cache back from B, a game on B taking its memory back first).

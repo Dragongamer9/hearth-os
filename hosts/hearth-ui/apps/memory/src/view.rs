@@ -593,7 +593,12 @@ fn heavy_card(a: &App, l: &Look) -> E<'static, Msg> {
     let mut heavy = l.heavy.clone();
     let to = a.s("sendTo", "");
     if heavy.is_empty() && a.on() && !to.is_empty() {
-        heavy.push(look::Heavy { letters: "FO".into(), name: "Hearth Forge".into(), line: format!("its models are made on {to} whenever it answers; this device if not"), tag: "FIRST".into() });
+        heavy.insert(0, look::Heavy { letters: "FO".into(), name: "Hearth Forge".into(), line: format!("its models are made on {to} whenever it answers; this device if not"), tag: "FIRST".into() });
+    }
+    // Ithil: her model work sent through Hearth Link (live from its memory.status), with Compare and Try again
+    let mut ithil: Option<(String, String, bool)> = None;
+    if a.on() && !to.is_empty() && a.b("ithilThere", false) && l.hl["ai"].is_object() {
+        ithil = Some(crate::link::ithil_row(&l.hl["ai"], &to));
     }
     if heavy.is_empty() {
         let why = if !a.on() { "Hearth Memory is off." } else { "Nothing is sent yet." };
@@ -607,6 +612,11 @@ fn heavy_card(a: &App, l: &Look) -> E<'static, Msg> {
         };
         let tag = if h.tag == "TONIGHT" { k::tag::<Msg>(&p, "TONIGHT", Tag::Dk) } else { k::tag::<Msg>(&p, &h.tag, Tag::Ok) };
         c = c.push(line_row(&p, row![k::mark::<Msg>(&h.letters, fa, fb, 30.0), t(h.name.clone(), 13.5, p.text), k::fill(), t(h.line.clone(), 12.5, p.muted), tag].spacing(12.0).align_y(iced::Center)));
+    }
+    if let Some((line, tg, down)) = ithil {
+        let tag = match tg.as_str() { "SENT" => k::tag::<Msg>(&p, "SENT", Tag::Ok), "HERE" => k::tag::<Msg>(&p, "HERE", Tag::Warn), _ => k::tag::<Msg>(&p, &tg, Tag::Dk) };
+        let act: E<'static, Msg> = if down { k::chip(&p, "Try again", Ch::Acc, Sz::Sm, Some(Msg::LinkCall("memory.ai.retry"))) } else { k::chip(&p, "Compare", Ch::Plain, Sz::Sm, Some(Msg::LinkCall("memory.ai.compare"))) };
+        c = c.push(line_row(&p, row![k::mark::<Msg>("IT", k::rgb("#ff9be3"), k::rgb("#c94aa8"), 30.0), t("Ithil · answering you", 13.5, p.text), k::fill(), t(line, 12.5, p.muted), act, tag].spacing(12.0).align_y(iced::Center)));
     }
     panel(&p, c.spacing(6.0))
 }
@@ -629,6 +639,8 @@ fn lending(a: &App, l: &Look) -> Column<'static, Msg> {
     }
     c = c.push(k::gap(1.0, 6.0));
     c = c.push(ring(a, "sendTo", k::kv(&p, "Send heavy work to", k::field(&p, format!("{send_name} ▾"), 120.0, Some(Msg::Pick("sendTo"))))));
+    c = c.push(ring(a, "ithilThere", k::kv(&p, "Ithil's model too", if link { sw(a, "ithilThere", false) } else { sw_off(a) })));
+    c = c.push(k::para(p.muted, "Her model runs on that device over the Hearth network (it shares its AI: Settings › Hearth Link › Local AI); this device keeps the conversation, and answers itself when it can't be reached.", 12.0));
     if link {
         let mobile = a.s("mobile", "never");
         c = c.push(k::kv(&p, "Over mobile data or hotspot", k::seg(&p, vec![("Never".into(), mobile == "never", Msg::Set("mobile", json!("never"))), ("Ask".into(), mobile == "ask", Msg::Set("mobile", json!("ask")))])));
@@ -727,7 +739,7 @@ fn targets(a: &App) -> Vec<Target> {
             v
         }
         Page::This => vec![Target::Set("ramFromCard", !a.b("ramFromCard", false)), Target::Set("gamesBorrow", !a.b("gamesBorrow", false)), Target::Set("aiBoth", !a.b("aiBoth", true))],
-        Page::Devices => vec![Target::Set("cachesOnOthers", !a.b("cachesOnOthers", false)), Target::Set("lend", !a.b("lend", false)), Target::Set("sendTo", false)],
+        Page::Devices => vec![Target::Set("cachesOnOthers", !a.b("cachesOnOthers", false)), Target::Set("lend", !a.b("lend", false)), Target::Set("sendTo", false), Target::Set("ithilThere", !a.b("ithilThere", false))],
         Page::Settings => {
             let mut v = vec![Target::Set("on", !a.on())];
             if l.kind == Kind::Shared {
@@ -787,7 +799,7 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
             Some(Target::Game(exe, on)) => crate::update(a, Msg::Game(exe, on)),
             Some(Target::Set("sendTo", _)) => crate::update(a, Msg::Pick("sendTo")),
             // greyed without Hearth Link's answer: a press does nothing there either
-            Some(Target::Set("cachesOnOthers" | "lend", _)) if !(a.look.as_ref().map(|l| l.hl.is_object()).unwrap_or(false) || crate::fixture()) => Task::none(),
+            Some(Target::Set("cachesOnOthers" | "lend" | "ithilThere", _)) if !(a.look.as_ref().map(|l| l.hl.is_object()).unwrap_or(false) || crate::fixture()) => Task::none(),
             Some(Target::Set(k, v)) => crate::update(a, Msg::Set(k, json!(v))),
             _ => Task::none(),
         },

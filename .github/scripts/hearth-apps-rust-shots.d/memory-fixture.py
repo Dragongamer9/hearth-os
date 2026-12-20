@@ -101,6 +101,9 @@ def ally():
                   {"letters": "ST", "name": "Shader caches for new games", "line": "built on your devices with the same graphics, kept on chris-hearth, copied here overnight", "tag": "TONIGHT"}],
         "lan": speeds(LAN), "limit_support": True,
         "sys_installed": True,
+        # Hearth Link's memory.status "ai" (Ithil's model sent to chris-hearth, with a Compare done)
+        "hl": {"ai": {"wanted": True, "using": True, "model": "qwen3:32b", "routes": {"last": "there", "why": ""},
+                      "compare": {"model": "qwen3:32b", "to": "chris-hearth", "thereS": 41.0, "hereS": 540.0}}},
         "sys": {"ok": True, "rev": 1,
                 "card": {"supported": False, "why": "This device has no graphics card of its own: its graphics already share the RAM."},
                 "limit": {"supported": True, "kind": "apu", "lo": 2, "hi": 11, "bios": g(1), "gb": 9, "nowGb": 7, "gttNow": g(7), "trial": ""}},
@@ -108,7 +111,7 @@ def ally():
 
 
 SETTINGS_PC = {"on": True, "ramFromCard": True, "ramFromCardGb": 4, "gamesBorrow": True, "gamesBorrowGb": 8, "aiBoth": True}
-SETTINGS_ALLY = {"on": True, "limitGb": 10, "cachesOnOthers": True, "lend": False, "lendGb": 4, "sendTo": "chris-hearth", "mobile": "never", "heavySent": True}
+SETTINGS_ALLY = {"on": True, "limitGb": 10, "cachesOnOthers": True, "lend": False, "lendGb": 4, "sendTo": "chris-hearth", "mobile": "never", "heavySent": True, "ithilThere": True}
 
 
 def settings_file(home):

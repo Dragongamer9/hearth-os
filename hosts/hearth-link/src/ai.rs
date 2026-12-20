@@ -139,7 +139,7 @@ pub fn http_answer(status: u16, ctype: &str, body: &[u8]) -> Vec<u8> {
 }
 
 /// One request to the model server on this device, its whole answer.
-async fn backend_call(backend: &str, method: &str, path: &str, ctype: &str, body: &[u8]) -> Result<(u16, String, Vec<u8>), String> {
+pub(crate) async fn backend_call(backend: &str, method: &str, path: &str, ctype: &str, body: &[u8]) -> Result<(u16, String, Vec<u8>), String> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let (host, port) = backend_addr(backend).ok_or("The AI server's address must be on this device (http://127.0.0.1:port)")?;
     let mut s = tokio::time::timeout(Duration::from_secs(5), tokio::net::TcpStream::connect((host.as_str(), port))).await
@@ -189,6 +189,41 @@ fn vram() -> Option<u64> {
 }
 
 struct Using { server: String, name: String, port: u16, task: tokio::task::JoinHandle<()> }
+
+/// Where each answer through this device's local address came from (Hearth Memory's "Send the heavy work instead":
+/// Ithil's model there, or here when the link is down): (answers, total ms, last ms), the last route and why it
+/// wasn't there. Kept in memory only.
+#[derive(Default, Clone)]
+pub struct Routes { pub there: (u64, u64, u64), pub here: (u64, u64, u64), pub last: &'static str, pub why: String, pub at: u64 }
+pub fn routes() -> &'static Mutex<Routes> { static R: OnceLock<Mutex<Routes>> = OnceLock::new(); R.get_or_init(|| Mutex::new(Routes::default())) }
+fn note_route(there: bool, ms: u64, why: &str) {
+    let mut r = crate::lock(routes());
+    let slot = if there { &mut r.there } else { &mut r.here };
+    slot.0 += 1;
+    slot.1 += ms;
+    slot.2 = ms;
+    r.last = if there { "there" } else { "here" };
+    r.why = why.to_string();
+    r.at = now_secs();
+}
+pub fn routes_json() -> Value {
+    let r = crate::lock(routes()).clone();
+    let avg = |x: (u64, u64, u64)| if x.0 > 0 { json!(x.1 / x.0) } else { Value::Null };
+    json!({"there": {"answers": r.there.0, "avgMs": avg(r.there), "lastMs": r.there.2}, "here": {"answers": r.here.0, "avgMs": avg(r.here), "lastMs": r.here.2}, "last": r.last, "why": r.why, "at": r.at})
+}
+
+/// A model answer from the device it was sent to failed to arrive (it's off, asleep, the link dropped, or it doesn't
+/// share its AI): the answer this device gives instead.
+pub fn unreachable_answer(name: &str, why: &str) -> Vec<u8> {
+    http_answer(503, "text/plain", format!("Ithil's model couldn't be reached on {name} ({why}), and this device has no model of its own to answer with. Try again in Hearth Memory once {name} is on.").as_bytes())
+}
+
+/// The work went to `server` and came back badly: worth answering here instead (only when it didn't get there).
+pub fn should_fall_back(status: u16, body: &str) -> bool {
+    status == 502 || status == 503 || status == 504 || body.contains("doesn't share its AI")
+}
+/// The device this one's local AI address passes to now (None: not passing anywhere).
+pub fn using_server() -> Option<String> { crate::lock(using()).as_ref().map(|u| u.server.clone()) }
 fn using() -> &'static Mutex<Option<Using>> { static U: OnceLock<Mutex<Option<Using>>> = OnceLock::new(); U.get_or_init(|| Mutex::new(None)) }
 
 impl Node {
@@ -230,7 +265,7 @@ impl Node {
     }
 
     /// The local address for apps: each request passed to `server` over Hearth Link.
-    async fn ai_listen(self: &Arc<Self>, server: &str) -> Result<u16, String> {
+    pub(crate) async fn ai_listen(self: &Arc<Self>, server: &str) -> Result<u16, String> {
         let want = std::env::var("HEARTH_AI_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(LOCAL_PORT);
         let l = match tokio::net::TcpListener::bind(("127.0.0.1", want)).await { Ok(l) => l, Err(_) => tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.map_err(|e| e.to_string())? };
         let port = l.local_addr().map_err(|e| e.to_string())?.port();
@@ -271,11 +306,27 @@ impl Node {
             body.extend_from_slice(&tmp[..n]);
         }
         body.truncate(len);
-        let req = json!({"op": "ai.http", "method": method, "path": path, "ctype": header(&headers, "content-type").unwrap_or("application/json"), "body": String::from_utf8_lossy(&body)});
-        let out = match tokio::time::timeout(ANSWER_WAIT, self.request(server, &req)).await {
-            Ok(Ok(v)) => http_answer(v["status"].as_u64().unwrap_or(502) as u16, v["ctype"].as_str().filter(|t| !t.contains('\r') && !t.contains('\n')).unwrap_or("application/json"), v["body"].as_str().unwrap_or("").as_bytes()),
-            Ok(Err(e)) => http_answer(502, "text/plain", e.trim_start_matches("connection: ").as_bytes()),
-            Err(_) => http_answer(504, "text/plain", b"The shared AI took too long"),
+        let ctype = header(&headers, "content-type").unwrap_or("application/json").to_string();
+        let req = json!({"op": "ai.http", "method": method, "path": path, "ctype": ctype, "body": String::from_utf8_lossy(&body)});
+        let t0 = std::time::Instant::now();
+        let there = match tokio::time::timeout(ANSWER_WAIT, self.request(server, &req)).await {
+            Ok(Ok(v)) => Ok((v["status"].as_u64().unwrap_or(502) as u16, v["ctype"].as_str().filter(|t| !t.contains('\r') && !t.contains('\n')).unwrap_or("application/json").to_string(), v["body"].as_str().unwrap_or("").to_string())),
+            Ok(Err(e)) => Err(e.trim_start_matches("connection: ").to_string()),
+            Err(_) => Err("it took too long".to_string()),
+        };
+        let out = match there {
+            Ok((st, ct, b)) if !should_fall_back(st, &b) => { note_route(true, t0.elapsed().as_millis() as u64, ""); http_answer(st, &ct, b.as_bytes()) }
+            other => {
+                // Not there: answered here when this device has a model server of its own (the conversation never
+                // stopped), else said plainly.
+                let why = match &other { Ok((_, _, b)) => b.chars().take(160).collect::<String>(), Err(e) => e.clone() };
+                let name = crate::lock(&self.peers).get(server).map(|p| p.name.clone()).unwrap_or_else(|| "the other device".into());
+                let t1 = std::time::Instant::now();
+                match backend_call(DEFAULT_BACKEND, &method, &path, &ctype, &body).await {
+                    Ok((st, ct, b)) => { note_route(false, t1.elapsed().as_millis() as u64, &why); http_answer(st, &ct, &b) }
+                    Err(_) => { crate::lock(routes()).why = why.clone(); unreachable_answer(&name, &why) }
+                }
+            }
         };
         sock.write_all(&out).await.map_err(|e| e.to_string())?;
         let _ = sock.shutdown().await;
@@ -310,7 +361,7 @@ impl Node {
                 let names: std::collections::HashMap<String, String> = crate::lock(&self.peers).mine().map(|p| (p.id.clone(), p.name.clone())).collect();
                 let mut clients: Vec<Value> = crate::lock(uses()).iter().map(|(id, x)| json!({"id": id, "name": names.get(id).cloned().unwrap_or_else(|| id.clone()), "last": x.last, "model": x.model, "asks": x.asks, "stopped": c.stopped.contains(id)})).collect();
                 clients.sort_by(|a, b| b["last"].as_u64().cmp(&a["last"].as_u64()));
-                Ok(json!({"serve": c.serve, "backend": c.backend, "here": here, "servers": servers, "unreached": unreached, "using": u, "clients": clients, "stopped": c.stopped, "now": now_secs()}))
+                Ok(json!({"serve": c.serve, "backend": c.backend, "here": here, "servers": servers, "unreached": unreached, "using": u, "clients": clients, "stopped": c.stopped, "now": now_secs(), "routes": routes_json()}))
             }
             "ai.set" => {
                 let mut c = self.ai_cfg();
@@ -393,6 +444,21 @@ mod tests {
         let a = http_answer(200, "application/json", b"{}");
         assert!(a.starts_with(b"HTTP/1.1 200 OK\r\n") && a.ends_with(b"\r\n\r\n{}"));
         assert!(String::from_utf8_lossy(&a).contains("Content-Length: 2\r\n"));
+    }
+
+    #[test]
+    fn heavy_work_falls_back_here_only_when_it_didnt_get_there() {
+        assert!(should_fall_back(502, "Can't reach chris-hearth"));
+        assert!(should_fall_back(200, "chris-hearth doesn't share its AI (Settings › Hearth Link › Local AI)"));
+        assert!(!should_fall_back(200, "{\"response\":\"hi\"}"));
+        assert!(!should_fall_back(404, "model not found"), "an answer from there stays there's");
+        let a = String::from_utf8(unreachable_answer("chris-hearth", "it's off")).unwrap();
+        assert!(a.starts_with("HTTP/1.1 503") && a.contains("Try again in Hearth Memory"));
+        note_route(true, 1200, "");
+        note_route(false, 9000, "it's off");
+        let r = routes_json();
+        assert_eq!(r["last"], "here");
+        assert!(r["there"]["answers"].as_u64().unwrap() >= 1 && r["here"]["avgMs"].as_u64().is_some());
     }
 
     #[test]

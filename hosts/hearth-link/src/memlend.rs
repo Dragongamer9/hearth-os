@@ -46,6 +46,10 @@ struct Mem {
     last_back: Option<Instant>,
     last_shared: Option<Instant>,
     took_back: bool,
+    /// this module started the local AI address (Ithil's model sent to the keeper), so it stops it too
+    ai_ours: bool,
+    /// the last "time here vs there" for Ithil's model
+    compare: Value,
 }
 
 fn mem() -> &'static Mutex<Mem> {
@@ -377,6 +381,15 @@ impl Node {
                 tokio::spawn(async move { n.memory_offer_all(true).await });
                 Ok(json!({"ok": true}))
             }
+            "memory.ai.retry" => {
+                let s = settings(&self.home);
+                self.memory_ai(&s, true).await?;
+                Ok(json!({"ok": true}))
+            }
+            "memory.ai.compare" => {
+                let v = self.memory_ai_compare().await?;
+                Ok(json!({"ok": true, "compare": v}))
+            }
             "memory.back" => {
                 crate::lock(mem()).last_back = None;
                 let n = self.clone();
@@ -427,6 +440,8 @@ impl Node {
             "link": link,
             "gpu": gpu_key(&sys),
             "events": m.events.clone(),
+            "ai": {"wanted": on(&s, "ithilThere") && keeper.is_some(), "using": keeper.as_ref().map(|k| crate::ai::using_server() == Some(k.0.clone())).unwrap_or(false),
+                   "routes": crate::ai::routes_json(), "compare": m.compare.clone(), "model": ithil_model(&self.home)},
             "lastOffer": m.last_offer,
         })
     }
@@ -551,6 +566,62 @@ impl Node {
         }
     }
 
+    /// Ithil's model work sent to the keeper (Send heavy work to, "Ithil's model too"): this device's local AI address
+    /// (Hearth Link's ai.rs, 127.0.0.1:11435, which Hearth's AI engines list points Ithil at) passes her requests
+    /// there; this device keeps the conversation. When it can't get there, ai.rs answers here if this device has a
+    /// model server, else says she can't be reached. Kept up by memory_loop; only stopped when this started it.
+    pub(crate) async fn memory_ai(self: &Arc<Self>, s: &Value, force: bool) -> Result<(), String> {
+        let want = if on(s, "ithilThere") { self.keeper(s) } else { None };
+        let now = crate::ai::using_server();
+        match want {
+            Some((id, name)) => {
+                if force || now.as_deref() != Some(id.as_str()) {
+                    let port = self.ai_listen(&id).await?;
+                    crate::lock(mem()).ai_ours = true;
+                    eprintln!("hearth-link: memory: Ithil's model work goes to {name} (127.0.0.1:{port})");
+                }
+            }
+            None => {
+                let ours = crate::lock(mem()).ai_ours;
+                if ours && now.is_some() {
+                    let _ = self.ai_command("ai.stop", &json!({})).await;
+                    crate::lock(mem()).ai_ours = false;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Time here vs there for Ithil's model: one short answer from the keeper (through its shared AI) and one from
+    /// this device's own model server, when it has her model. Only when you press Compare.
+    async fn memory_ai_compare(self: &Arc<Self>) -> Result<Value, String> {
+        let s = settings(&self.home);
+        let (id, name) = self.keeper(&s).ok_or("Pick a device in Send heavy work to first")?;
+        let model = ithil_model(&self.home);
+        if model.is_empty() {
+            return Err("Ithil hasn't picked her model on this device (her app's settings)".into());
+        }
+        let body = json!({"model": model, "prompt": "Say hello in one short sentence.", "stream": false, "options": {"num_predict": 24}}).to_string();
+        let secs = |b: &str, wall: f64| serde_json::from_str::<Value>(b).ok().and_then(|v| v["total_duration"].as_f64()).map(|ns| ns / 1e9).unwrap_or(wall);
+        let t = Instant::now();
+        let req = json!({"op": "ai.http", "method": "POST", "path": "/api/generate", "ctype": "application/json", "body": body});
+        let (there, there_why) = match tokio::time::timeout(Duration::from_secs(600), self.request(&id, &req)).await {
+            Ok(Ok(v)) if v["status"] == 200 => (Some(secs(v["body"].as_str().unwrap_or(""), t.elapsed().as_secs_f64())), String::new()),
+            Ok(Ok(v)) => (None, v["body"].as_str().unwrap_or("it didn't answer").chars().take(160).collect()),
+            Ok(Err(e)) => (None, e),
+            Err(_) => (None, "it took too long".into()),
+        };
+        let t = Instant::now();
+        let (here, here_why) = match crate::ai::backend_call(crate::ai::DEFAULT_BACKEND, "POST", "/api/generate", "application/json", body.as_bytes()).await {
+            Ok((200, _, b)) => (Some(secs(&String::from_utf8_lossy(&b), t.elapsed().as_secs_f64())), String::new()),
+            Ok((_, _, b)) => (None, String::from_utf8_lossy(&b).chars().take(160).collect()),
+            Err(_) => (None, "no model server on this device".into()),
+        };
+        let v = json!({"model": model, "to": name, "thereS": there, "hereS": here, "thereWhy": there_why, "hereWhy": here_why, "at": crate::now_ms()});
+        crate::lock(mem()).compare = v.clone();
+        Ok(v)
+    }
+
     /// The lender: a game starting takes its memory back first (everything lent is let go); lending stops on battery.
     /// The keeper side: caches offered every few hours, lost ones brought back.
     pub async fn memory_loop(self: Arc<Self>) {
@@ -579,6 +650,9 @@ impl Node {
             } else if why.is_empty() {
                 crate::lock(mem()).took_back = false;
             }
+            if let Err(e) = self.memory_ai(&s, false).await {
+                eprintln!("hearth-link: memory: Ithil's model work: {e}");
+            }
             if playing || !on(&s, "cachesOnOthers") {
                 continue;
             }
@@ -591,6 +665,12 @@ impl Node {
             }
         }
     }
+}
+
+/// Ithil's model, from her own settings (her app's ~/HearthAI/settings.json, `chatModel`; only read).
+pub fn ithil_model(home: &Path) -> String {
+    let dir = std::env::var_os("HEARTH_AI_HOME").map(PathBuf::from).unwrap_or_else(|| home.join("HearthAI"));
+    std::fs::read(dir.join("settings.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v["chatModel"].as_str().map(str::to_string)).unwrap_or_default()
 }
 
 /// Where a copy of Hearth Memory's goes: the lender keeps each folder as r<i>; a cache coming back goes to its own

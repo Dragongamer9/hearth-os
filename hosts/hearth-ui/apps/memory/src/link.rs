@@ -10,7 +10,9 @@ static LAST: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
 static ASKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn ask(cmd: &str) -> Value {
-    let mut c = vec!["timeout".to_string(), "60".into()];
+    // comparing Ithil's model loads it on both devices: that can take minutes
+    let secs = if cmd == "memory.ai.compare" { "900" } else { "60" };
+    let mut c = vec!["timeout".to_string(), secs.into()];
     c.extend(hearth_ui::run::link_call(cmd, &json!({})));
     let o = hearth_ui::run::blocking_here(&c);
     o.json().filter(Value::is_object).unwrap_or(Value::Null)
@@ -46,6 +48,29 @@ pub fn call(cmd: &str) -> Result<(), String> {
     }
 }
 
+/// Ithil's line in "Send the heavy work instead", from Hearth Link's memory.status "ai": (line, tag, can't be reached).
+pub fn ithil_row(ai: &Value, to: &str) -> (String, String, bool) {
+    let r = &ai["routes"];
+    let c = &ai["compare"];
+    let secs = |v: &Value| v.as_f64().map(|s| if s >= 60.0 { format!("{:.0} min", s / 60.0) } else { format!("{s:.0} s") });
+    let times = match (secs(&c["hereS"]), secs(&c["thereS"])) {
+        (Some(h), Some(t)) => format!(" · {t} there, it would take {h} here"),
+        (None, Some(t)) => format!(" · {t} there (no model of hers here)"),
+        _ => String::new(),
+    };
+    let why = r["why"].as_str().unwrap_or("");
+    if r["last"] == "here" {
+        return (format!("{to} couldn't be reached ({why}): her answers come from this device until it's back"), "HERE".into(), true);
+    }
+    if !why.is_empty() && r["last"] != "there" {
+        return (format!("she can't be reached on {to} ({why})"), "OFF".into(), true);
+    }
+    if ai["using"] != true {
+        return (format!("her model goes to {to} once Hearth Link is running here"), "WAITING".into(), true);
+    }
+    (format!("her model runs on {to}; this device keeps the conversation{times}"), "SENT".into(), false)
+}
+
 /// MB/s from Hearth Link's megabits.
 pub fn mbs(mbit: f64) -> f64 {
     mbit / 8.0
@@ -62,6 +87,19 @@ pub fn compare(mb_s: f64) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ithils_line() {
+        let ai = json!({"using": true, "routes": {"last": "there", "why": ""}, "compare": {"hereS": 540.0, "thereS": 41.0}});
+        let (l, t, down) = ithil_row(&ai, "chris-hearth");
+        assert_eq!(t, "SENT");
+        assert!(!down && l.contains("41 s there, it would take 9 min here"));
+        let ai = json!({"using": true, "routes": {"last": "here", "why": "it's off"}, "compare": {}});
+        assert_eq!(ithil_row(&ai, "chris-hearth").1, "HERE");
+        let ai = json!({"using": true, "routes": {"last": "", "why": "it's off"}, "compare": {}});
+        let (l, t, down) = ithil_row(&ai, "chris-hearth");
+        assert!(down && t == "OFF" && l.contains("can't be reached"));
+    }
+
     #[test]
     fn link_compared() {
         let (f, s) = compare(142.0);

@@ -11,6 +11,7 @@ import shutil
 import socket
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -387,6 +388,32 @@ class Forge(unittest.TestCase):
             with open(p, 'w') as f:
                 f.write('{broken')
             self.assertTrue(m.split_allowed(p))
+        finally:
+            shutil.rmtree(d)
+
+
+class IthilHeavyWork(unittest.TestCase):
+    """Send the heavy work instead › Ithil: Hearth's AI engines list (which her app reads) points her Ollama at Hearth
+    Link's local address only while it's on, and puts it back after; nothing is written for nothing."""
+
+    def run_engines(self, cfg, *args):
+        env = dict(os.environ, XDG_CONFIG_HOME=cfg)
+        return subprocess.run([sys.executable, '-I', str(ROOT / 'hosts/linux/desktop/shell/hearth_ai_engines.py')] + list(args), env=env, capture_output=True, text=True)
+
+    def test_on_and_back(self):
+        d = tempfile.mkdtemp()
+        try:
+            self.run_engines(d, 'set', 'heavyWork', 'chris-hearth')
+            f = os.path.join(d, 'nimbus', 'ai-engines.json')
+            j = json.load(open(f))
+            o = j['engines'][0]
+            self.assertEqual((o['baseUrl'], o['via'], o['localBaseUrl']), ('http://127.0.0.1:11435/v1', 'chris-hearth', 'http://127.0.0.1:11434/v1'))
+            self.assertEqual(j['default'] if 'default' in j else 'ollama', 'ollama')
+            self.run_engines(d, 'set', 'heavyWork', '')
+            j = json.load(open(f))
+            self.assertNotIn('heavyWork', j)
+            self.assertEqual(j['engines'][0]['baseUrl'], 'http://127.0.0.1:11434/v1')
+            self.assertIn('error', self.run_engines(d, 'set', 'heavyWork', '../x').stdout)
         finally:
             shutil.rmtree(d)
 

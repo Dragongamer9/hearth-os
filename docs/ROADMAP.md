@@ -299,18 +299,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   style of Memory, Cleanup and Mod Manager's (LB/RB pages, big tiles, the lit ring, the hints, ⧉ Close), switching on by
   itself when a controller is used, only the app in front reacting, the page following the selection. Each ships in
   that app's own Hearth Store update.
-- [ ] Hearth Memory, a Store app for unified memory on every device (the owner, Dec 1: the graphics card and the RAM
+- [x] Hearth Memory, a Store app for unified memory on every device (the owner, Dec 1: the graphics card and the RAM
   borrowing each other's memory, on any of his devices, and devices helping each other over the network; boards
   approved; checklist docs/mockups/checklists/hearth-memory.md): on a PC with a graphics card the RAM keeps overflow in
   the card's free memory and games spill to RAM instead of stuttering; on handhelds and built-in graphics the
   graphics may use more of the shared memory (a start-up setting: restart asked for, the old one kept in the boot
   menu) and games are told the real amount; over Hearth Link only caches that can be remade, and heavy work sent to
-  the strong PC; a controller view. Off until turned on. A Store app people Get. Built so far (Dec 20, PR
-  hearth/memory-finish; needs testing on a device): boards 1 and 2 for real (the card tier through its own root
-  helper, the graphics limit with "Hearth OS (memory as before)" and the one-start fallback, games told the real
-  amount, AI splits, What happened), Settings › Hearth › Memory › Hearth Memory in both Settings apps, Quick settings ›
-  Performance · Hearth Memory, the controller on the normal look (the controller look was retired Dec 5). Board 3's caches and memory lent between your
-  devices over Hearth Link (memlend.rs) built too. Waiting: Ithil's heavy work (her app's code isn't reachable).
+  the strong PC; a controller view. Off until turned on. A Store app people Get. Built Dec 20, 2026 (PR #36; needs testing on a device): the card tier and the graphics limit through Hearth Memory's own root helper, Hearth Link carrying caches and lent memory between your devices and Ithil's model work, Settings › Hearth › Memory › Hearth Memory in both Settings apps, Quick settings › Performance · Hearth Memory; the controller look retired Dec 5 (the controller works the normal look).
 - [ ] Hearth Storage's game cache keeps itself in check and can be seen (to start after everything is off Tailscale: the owner, Dec 9, "After"; his PC, Dec 9, 2026: 160 GB of kept games and 29 GB of old Hearth OS images on a drive that was 90 % full, and nobody knew what they were). Settings › Home server shows Kept games with each game's size, when it was last used and Remove, the total, Clear all, a size limit, and where it's kept; a copy that was never finished (a folder with no game.json) is cleared; a game this PC has installed itself is served from that install and not kept twice; Updates/ is cleared of images no device needs (with everything going through the Hearth Store there are no new ones); the cache makes room before the drive is nearly full, not only when a new copy doesn't fit (today: it only keeps 20 GB free). Ships as Hearth Link, Settings and Mantel Store updates
 - [ ] Every built-in app updates from the Hearth Store (red flag 13; the owner's Store checks of Dec 8 and 9, 2026: 58 built-in entries in the Store's list have no update of their own). The list itself is complete now (serial 137: every menu app has an entry; `tools/store-builtin-apps.py`, `test_store_lists_every_app.py`). In three groups:
   - [ ] Already buildable as Store updates, never sent (each needs the owner's go-ahead): Controller Lab, Saves, Hearth Games, the Controller, the File chooser, Mantel in Rust, the three Decky plugins, the home server, storage and AI sharing helpers
