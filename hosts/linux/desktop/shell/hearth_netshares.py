@@ -124,10 +124,13 @@ def with_hearth_network(ts, hn=None):
            'ip': str(p.get('address') or ''), 'via': 'hearth'} for p in hn['peers'] if isinstance(p, dict)]
     names = {short(p['name']) for p in hp}
     ts['hearth'] = {short(p['name']): p['ip'] for p in hp if p['ip']}
+    # Each device's .hearth name (Hearth Files › Network shows and opens your PCs by it).
+    ts['hearthHosts'] = {short(p['name']): p['dns'] for p in hp if p['dns'].endswith('.hearth')}
     ts['tsNames'] = [p.get('dns') for p in ts['peers'] if p.get('dns')]
     ts['peers'] = hp + [p for p in ts['peers'] if short(p.get('name')) not in names]
     ts['running'] = True
-    ts['self'] = ts.get('self') or str(hn.get('host') or '')
+    # This device's .hearth name first (what your other devices open its shares by), Tailscale's only without it.
+    ts['self'] = str(hn.get('host') or '') or ts.get('self') or ''
     return ts
 
 
@@ -210,10 +213,29 @@ def hearth_devices(helper):
     return [d for d in out if d['shares']]
 
 
+def with_hearth_names(devs, ts):
+    """Each paired device that's on the Hearth network gets its .hearth name (`hearth`), and that name is how it's
+    reached away from home (`away`): Hearth Files › Network shows and opens your PCs by it, no Tailscale needed."""
+    hosts = (ts or {}).get('hearthHosts') or {}
+    if not hosts:
+        return devs
+    out = []
+    for d in devs:
+        d = dict(d)
+        for k in (d.get('name'), (d.get('away') or '').split('.')[0], (d.get('home') or '').split('.')[0]):
+            h = hosts.get(str(k or '').strip().lower())
+            if h:
+                d['hearth'] = h
+                d['away'] = h
+                break
+        out.append(d)
+    return out
+
+
 def discover(helper, avahi=avahi_servers, ts_state=tailscale_state, probe=answers_smb, now=None):
     """Everything found, ready for the sidebar: {at, devices, servers, tailscale}."""
     ts = ts_state()
-    devs = hearth_devices(helper)
+    devs = with_hearth_names(hearth_devices(helper), ts)
     known = set()
     for d in devs:
         for h in (d['home'], d['away']):
@@ -376,8 +398,11 @@ def sidebar(state, show=True, auto=()):
     out = []
     ts_on = bool((state.get('tailscale') or {}).get('running'))
     for d in sorted(state.get('devices') or [], key=lambda x: (not x.get('online'), (x.get('name') or '').lower())):
-        out.append({'id': 'dev:%s' % d.get('id'), 'label': d.get('name') or 'Hearth device', 'kind': 'device', 'section': 'devices',
-                    'sub': 'Online' if d.get('online') else 'Offline or asleep', 'offline': not d.get('online'),
+        # By its .hearth name when it's on the Hearth network (board 3 of docs/mockups/hearth-network: "Hearth Files ›
+        # Network shows each of your PCs by its .hearth name"), else by its name.
+        out.append({'id': 'dev:%s' % d.get('id'), 'label': d.get('hearth') or d.get('name') or 'Hearth device', 'kind': 'device', 'section': 'devices',
+                    'sub': ' · '.join(x for x in ((d.get('name') or '') if d.get('hearth') else '', 'Online' if d.get('online') else 'Offline or asleep') if x),
+                    'offline': not d.get('online'), 'hearth': d.get('hearth') or '',
                     'device': d.get('id'), 'wake': bool(d.get('wake'))})
         for s in d.get('shares') or []:
             badge = {'home': 'Home', 'drive': 'Whole drive', 'system': 'System drive'}.get(s.get('badge'), '')
@@ -385,14 +410,14 @@ def sidebar(state, show=True, auto=()):
             out.append({'id': 'share:%s:%s' % (d.get('id'), s['name']), 'label': s['name'], 'kind': 'network', 'section': 'devices',
                         'child': True, 'offline': not d.get('online'), 'auto': on,
                         'sub': ' · '.join(x for x in (badge, 'Read & write' if s.get('write') else 'Read only',
-                                                      'Through Tailscale' if s.get('reach') == 'tailscale' else '',
+                                                      'Your devices only' if s.get('reach') == 'tailscale' else '',
                                                       'Connects by itself' if on else '') if x),
                         'net': {'device': d.get('id'), 'name': d.get('name'), 'share': s['name'], 'home': d.get('home') or '',
                                 'away': d.get('away') or '', 'wake': bool(d.get('wake')),
                                 'reach': 'tailscale' if s.get('reach') == 'tailscale' else 'home', 'user': d.get('user') or ''}})
     for s in state.get('servers') or []:
         out.append({'id': 'smb:%s' % s['host'], 'label': s.get('name') or s['host'], 'kind': 'network', 'section': 'devices',
-                    'sub': 'Through Tailscale' if s.get('away') else 'On this network',
+                    'sub': ('On the Hearth network' if s['host'].endswith('.hearth') else 'Through Tailscale') if s.get('away') else 'On this network',
                     'net': {'name': s.get('name') or s['host'], 'share': '', 'home': '' if s.get('away') else s['host'],
                             'away': s['host'] if s.get('away') else ''}})
     if out:

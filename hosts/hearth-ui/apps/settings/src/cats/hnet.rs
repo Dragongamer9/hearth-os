@@ -86,6 +86,12 @@ pub struct State {
     /// What's being done about https right now ("trust", "make", "renew", "save"), or "".
     pub cert_busy: &'static str,
     pub cert_error: String,
+    /// Hearth Link's files.status: "Receive files from my devices" and what was sent and received lately.
+    pub files: Option<Value>,
+    /// A device being woken from here (its id), or "".
+    pub waking: String,
+    /// `--page hearth-network:files`: scrolls down to "Send files to your devices" (CI's pictures of it).
+    pub want_files: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -133,6 +139,19 @@ pub enum Msg {
     /// The certificate authority into Downloads, for a phone.
     Save,
     Saved(run::Output),
+    /// "Turn on by itself" (net.auto).
+    Auto(bool),
+    AutoDone(run::Output),
+    /// Send a file to that device of yours (picked in Hearth Files' Open window), its answer.
+    Send(String),
+    SendDone(run::Output),
+    /// "Receive files from my devices" (files.receive), files.status.
+    Receive(bool),
+    Files2(run::Output),
+    /// Wake that device of yours from here (net.wake: your devices at home send the wake-up).
+    Wake(String),
+    Woke(run::Output),
+    FilesShow,
 }
 
 fn call(cmd: &str, a: Value) -> Vec<String> {
@@ -147,6 +166,7 @@ fn ask() -> Task<Msg> {
         Task::perform(run::spawn(call("status", json!({}))), Msg::Link),
         Task::perform(run::spawn(call("net.exit.status", json!({}))), Msg::ExStatus),
         Task::perform(run::spawn(call("net.cert.status", json!({}))), Msg::Cert),
+        Task::perform(run::spawn(call("files.status", json!({}))), Msg::Files2),
     ])
 }
 
@@ -197,6 +217,7 @@ fn why(o: &run::Output, fallback: &str) -> String {
 
 pub fn open(sh: &mut Shared, st: &mut State, _page: &'static str) -> Task<Msg> {
     st.want_end = sh.part == "end";
+    st.want_files = sh.part == "files";
     st.found = None;
     st.ex_error.clear();
     st.error.clear();
@@ -523,6 +544,60 @@ pub fn update(_sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.cert_busy = "save";
             return Task::perform(run::spawn(call("net.cert.ca.save", json!({}))), Msg::Saved);
         }
+        Msg::Auto(on) => {
+            st.error.clear();
+            return Task::perform(run::spawn(call("net.auto", json!({"on": on}))), Msg::AutoDone);
+        }
+        Msg::AutoDone(o) => {
+            if o.ok {
+                st.status = Some(o.json().unwrap_or(Value::Null));
+            } else {
+                st.error = format!("That didn't change: {}", why(&o, "Hearth Link didn't answer"));
+            }
+        }
+        Msg::Send(id) => {
+            st.said = "Pick the file to send…".into();
+            let helper = run::shell_helper("hearth-link-settings");
+            return Task::perform(run::spawn_here(vec!["python3".into(), helper, "files-send".into(), id]), Msg::SendDone);
+        }
+        Msg::SendDone(o) => {
+            let v = o.json().unwrap_or(Value::Null);
+            st.said = if v.get("cancelled").and_then(Value::as_bool) == Some(true) {
+                String::new()
+            } else if o.ok && v.get("error").is_none() {
+                format!("Sending it to {}: it lands in Downloads › Hearth Link there", text_of(&v, "to"))
+            } else {
+                st.error = format!("It couldn't be sent: {}", why(&o, "Hearth Link didn't answer"));
+                String::new()
+            };
+            return Task::perform(run::spawn(call("files.status", json!({}))), Msg::Files2);
+        }
+        Msg::Receive(on) => return Task::perform(run::spawn(call("files.receive", json!({"on": on}))), |_| Msg::Tick),
+        Msg::Files2(o) => {
+            st.files = if o.ok { o.json() } else { None };
+            if std::mem::take(&mut st.want_files) {
+                return Task::perform(run::after(900), |_| Msg::FilesShow);
+            }
+        }
+        Msg::FilesShow => {
+            return iced::widget::operation::scroll_to(iced::widget::Id::new(crate::nav::PAGE), iced::widget::operation::AbsoluteOffset { x: None, y: Some(sz(430.0)) });
+        }
+        Msg::Wake(id) => {
+            st.waking = id.clone();
+            st.error.clear();
+            return Task::perform(run::spawn(call("net.wake", json!({"peer": id}))), Msg::Woke);
+        }
+        Msg::Woke(o) => {
+            st.waking.clear();
+            let v = o.json().unwrap_or(Value::Null);
+            if o.ok && v.get("error").is_none() {
+                let helpers: Vec<String> = v.get("helpers").and_then(Value::as_array).map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                st.said = if helpers.is_empty() { format!("Wake-up sent to {} from here", text_of(&v, "name")) } else { format!("Wake-up sent to {} (also by {}, at home). It takes a minute", text_of(&v, "name"), helpers.join(", ")) };
+                st.settle = 6;
+            } else {
+                st.error = format!("It couldn't be woken: {}", why(&o, "Hearth Link didn't answer"));
+            }
+        }
         Msg::Saved(o) => {
             st.cert_busy = "";
             match o.json().filter(|_| o.ok).and_then(|v| v.get("file").and_then(Value::as_str).map(str::to_string)) {
@@ -738,6 +813,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         col = col.push(t("A private address for each of your own Hearth devices, so file shares, remote desktop and any other program work between them at home and away. It runs over Hearth Link: no Tailscale, no router settings.", sz(15.0), p.muted));
         let sub = if text_of(v, "setup") == "ready" { "Off. This PC is already set up for it: turning it on asks for nothing".to_string() } else { format!("Off. Turning it on asks for your admin password once, to add the network to this {pc}") };
         col = col.push(srow(&p, G::Globe, "Hearth network", sub, switch(&p, false, if busy { None } else { Some(Msg::Toggle(true)) })));
+        col = col.push(auto_row(&p, v, pc, busy));
         col = col.push(head(&p, "What turning it on does"));
         col = col.push(srow(&p, G::Info, "Every PC of yours gets a name and an address", format!("Like {}: the same from any of your devices, and it never changes", if host.is_empty() { "chris-hearth.hearth".to_string() } else { host.clone() }), Space::new().into()));
         col = col.push(srow(&p, G::Shield, "Only your own devices are on it", "Devices paired as Mine in Your devices. Family and friends are not, and nothing is passed on to anyone else", Space::new().into()));
@@ -748,6 +824,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
 
     // ---- board 3: on
     col = col.push(srow(&p, G::Globe, "Hearth network", format!("On · this {pc} is {host} · {addr}"), switch(&p, true, if busy { None } else { Some(Msg::Toggle(false)) })));
+    col = col.push(auto_row(&p, v, pc, busy));
     col = col.push(head(&p, "Your devices on it"));
     let checked: Vec<Value> = st.check.as_ref().and_then(|c| c.get("devices")).and_then(Value::as_array).cloned().unwrap_or_default();
     let online = |id: &str| -> Option<bool> { st.link.as_ref()?.get("peers")?.as_array()?.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id))?.get("online")?.as_bool() };
@@ -783,13 +860,22 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         let kind = st.link.as_ref().and_then(|l| l.get("peers")).and_then(Value::as_array).and_then(|l| l.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id.as_str()))).map(|x| text_of(x, "kind")).unwrap_or_default();
         let g = if matches!(kind.as_str(), "handheld" | "deck" | "tablet") { G::Pad } else { G::Display };
         let copy = btn(&p, "Copy name", BtnKind::Normal, false, Some(Msg::Copy(name.clone())));
+        // Send a file (Hearth Link file sending), or Wake one that's asleep (from anywhere: your devices at home send
+        // the wake-up). Wake can't work until this PC has seen that one on: it says why instead (red flag 17).
+        let asleep = label == "Asleep";
+        let can_wake = d.get("canWake").and_then(Value::as_bool).unwrap_or(false);
+        let act = if asleep {
+            if st.waking == id { btn(&p, "Waking…", BtnKind::Normal, false, None) } else { btn(&p, if can_wake { "Wake" } else { "Wake (learns how once it's on)" }, BtnKind::Normal, false, if can_wake && st.waking.is_empty() { Some(Msg::Wake(id.clone())) } else { None }) }
+        } else {
+            btn(&p, "Send a file", BtnKind::Normal, false, Some(Msg::Send(id.clone())))
+        };
         if st.narrow {
             // Its state and Copy name under its name and address: nothing is squeezed or cut at 150 % and up.
             let words = column![tm(name, sz(15.0), p.text), t(sub, sz(13.0), p.muted)].spacing(3.0).width(Length::Fill);
-            let card = column![row![icon_box(&p, g), words].spacing(16.0).align_y(iced::Center), row![Space::new().width(Length::Fill), chip(&p, label, good), copy].spacing(10.0).align_y(iced::Center)].spacing(10.0);
+            let card = column![row![icon_box(&p, g), words].spacing(16.0).align_y(iced::Center), row![Space::new().width(Length::Fill), chip(&p, label, good), act, copy].spacing(10.0).align_y(iced::Center)].spacing(10.0);
             col = col.push(container(card).padding(Padding { top: 14.0, right: 20.0, bottom: 14.0, left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)));
         } else {
-            let right: E<'a, Msg> = row![chip(&p, label, good), copy].spacing(10.0).align_y(iced::Center).into();
+            let right: E<'a, Msg> = row![chip(&p, label, good), act, copy].spacing(10.0).align_y(iced::Center).into();
             col = col.push(srow(&p, g, name, sub, right));
         }
     }
@@ -800,6 +886,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             col = col.push(srow(&p, G::Home, text_of(d, "name"), if fam { "A family member's PC: not on your network" } else { "A friend's device: not on your network" }, chip(&p, "Not on it".into(), false)));
         }
     }
+    col = files_rows(&p, st, col);
     col = cert_rows(&p, st, pc, col);
     col = col.push(head(&p, "Use it"));
     col = col.push(srow(&p, G::Folder, "Open another PC's files", "Hearth Files › Network shows each of your PCs by its .hearth name", btn(&p, "Open Hearth Files", BtnKind::Normal, false, Some(Msg::Files))));
@@ -814,6 +901,44 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     col = col.push(srow(&p, G::Pulse, "Check the network", checked_line, btn(&p, if st.checking { "Checking…" } else { "Check now" }, BtnKind::Normal, false, if st.checking { None } else { Some(Msg::Check) })));
     col = exit_view(a, col, pc);
     Some(col.into())
+}
+
+/// "Turn on by itself": the network starts by itself on this device once it's set up here (net.status `auto`).
+fn auto_row<'a>(p: &Pal, v: &Value, pc: &str, busy: bool) -> E<'a, Msg> {
+    let auto = v.get("auto").and_then(Value::as_bool).unwrap_or(false);
+    let sub = if v.get("auto").is_none() {
+        "Needs a newer Hearth Link (Hearth Store › Updates)".to_string()
+    } else if !auto {
+        format!("Off: it only runs on this {pc} when you turn it on above")
+    } else if text_of(v, "setup") == "ready" {
+        format!("On: it starts by itself every time this {pc} starts, and your devices find each other by name")
+    } else {
+        format!("On: as soon as it's set up on this {pc} (turn it on once above; your admin password once) it starts by itself from then on")
+    };
+    srow(p, G::Power, "Turn on by itself", sub, switch(p, auto, if busy || v.get("auto").is_none() { None } else { Some(Msg::Auto(!auto)) }))
+}
+
+/// Send files between your devices (Hearth Link file sending, Taildrop's replacement): receiving, and the last few.
+fn files_rows<'a>(p: &Pal, st: &'a State, mut col: Column<'a, Msg>) -> Column<'a, Msg> {
+    col = col.push(head(p, "Send files to your devices"));
+    let Some(f) = st.files.as_ref() else {
+        return col.push(note(p, "Sending files between your devices needs a newer Hearth Link (Hearth Store › Updates).", false));
+    };
+    let on = f.get("receive").and_then(Value::as_bool).unwrap_or(true);
+    let sub = if on { "Files your devices send land in Downloads › Hearth Link. Only your own devices can send; a name that's taken gets a number" } else { "Off: your devices can't send files to this one" };
+    col = col.push(srow(p, G::Folder, "Receive files from my devices", sub, switch(p, on, Some(Msg::Receive(!on)))));
+    let mut last: Vec<String> = Vec::new();
+    for g in f.get("got").and_then(Value::as_array).into_iter().flatten().take(2) {
+        last.push(format!("{} from {}", text_of(g, "name"), text_of(g, "from")));
+    }
+    for x in f.get("sent").and_then(Value::as_array).into_iter().flatten().take(2) {
+        let state = match x.get("state").and_then(Value::as_str) { Some("sent") => "sent", Some("failed") => "didn't go", _ => "sending" };
+        last.push(format!("{} to {}: {state}", text_of(x, "name"), text_of(x, "to")));
+    }
+    if !last.is_empty() {
+        col = col.push(note(p, format!("Lately: {}", last.join(" · ")), false));
+    }
+    col
 }
 
 /// "Your home internet, anywhere" (exit.rs), under the network's own rows while it's on.

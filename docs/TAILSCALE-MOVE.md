@@ -48,8 +48,8 @@ setting never changes by itself); new choices are saved as "mine".
 ### 3. Tailscale's own features
 | Feature | Where | Moves to |
 |---|---|---|
-| Receive files (Taildrop) | hearth-taildrop.service, SetHomeTailscale.qml, net_ts.rs | Hearth Link's file sending. **Not there yet**: xfer.rs copies games only; a general "send a file to my device" in Hearth Link is still to build. Home server alerts' notes already go over Hearth Link (peer.note) |
-| Wake from away | hearth-home-server (wakeFromAway) | Hearth Link's wake (apps.rs WAKE_TRIES: a PC on the home network wakes the one asleep) |
+| Receive files (Taildrop) | hearth-taildrop.service, SetHomeTailscale.qml, net_ts.rs | Hearth Link's file sending (**built Dec 19**: files.rs, Downloads › Hearth Link; see "Where it stands"). Taildrop stays only for a device that's on Tailscale alone. Home server alerts' notes already go over Hearth Link (peer.note) |
+| Wake from away | hearth-home-server (wakeFromAway) | Hearth Link's `net.wake` (**built Dec 19**: your other devices at home send the wake-up on their own network); wakeFromAway still turns on the PC's own wake-on-LAN |
 | Exit node | hearth-home-server (exitNode) | **the owner, Dec 10: "Build our own"**: the Hearth network's own "use my home internet" (a PC of yours carries another device's internet): built, see "Exit node on the Hearth network" below |
 | HTTPS address (Bitwarden server app) | hearth-server-apps | **the owner, Dec 10: "Hearth makes the certificate"**: your own Hearth certificate authority, trusted by your devices, signs each PC's `<pc>.hearth` name (built: see "HTTPS on the Hearth network" below) |
 | Sign in, accounts | SetHomeTailscale.qml, hearth-home-server ts-signin, sections.rs "hs-tailscale" page | the page goes when the list is empty; Settings › Your devices › Hearth network is the one place |
@@ -221,6 +221,52 @@ finds it there first) and "everything else on your Wi-Fi" never includes your He
 
 Still to do: Hearth Link file sending (Taildrop's replacement), the ad blocker's per-device switches for Hearth
 network devices (they're named by Tailscale today), the Hearth network switched on by itself (it's off until turned on, and its one-time setup needs the admin password once), then step 7.
+
+## Where it stands (Dec 19, 2026)
+
+The owner, Dec 19: "Get everything working on hearth network even hearth forge finish up it." Done on
+hearth/hearth-network-finish (each with tests; Tailscale stays installed as a fallback the person can still turn on,
+and nothing needs it):
+- **Hearth Link file sending** (`hosts/hearth-link/src/files.rs`, Taildrop's replacement): `files.send {peer, path}`
+  to one of your own devices by its id, name or `.hearth` name, over Hearth Link's own connection; it lands in
+  Downloads › Hearth Link there (a taken name gets " (2)"; a hidden `.part` file until every byte arrived and its BLAKE3
+  hash matched; nothing left behind when it stops). "Receive files from my devices" (`files.receive`, on unless turned
+  off) and the last few in `files.status`. Family and friends can't send or be sent to. Settings › Hearth network ›
+  Send files to your devices (both apps): Send a file… per device, Receive files. Home server's "send it a file"
+  (hearth-home-server ts-send) uses it for Hearth network devices, Taildrop only for Tailscale-only ones. e2e: a
+  3 MB file A→B by `.hearth` name, the same name again, a friend refused both ways, receiving off.
+- **On by itself** (`Config::network_auto`, net.rs): once the network is set up on a device it starts there by itself
+  at every start; where it isn't set up and your own devices are paired, a notification asks once (a week later at the
+  earliest) to set it up with the admin password one time. A PC that had it set up and turned off keeps it off; Off
+  always wins. "Turn on by itself" in Settings › Hearth network (both apps). Status says `auto` and `onByItself`;
+  `on` stays the real state (red flag 18).
+- **Wake from away** (`net.wake`): the wake-up goes out from this device and from every other device of yours that
+  answers (`net.wake.help`, on its own network), so one at home wakes the PC asleep there. Each device's network cards
+  are learned while it's on (`net.info` now says them; kept in wake.json). Wake per asleep device in Settings › Hearth
+  network.
+- **The ad blocker's per-device switches**: each of your Hearth network devices gets its own row and switch, by its 10.77
+  address (what AdGuard sees it ask from), through the root helper's existing by-address switch, so no Hearth OS
+  release is needed (hearth-server-mode `with_hearth_devices`); a Tailscale row for the same device goes.
+- **Hearth Files › Network by `.hearth` name** (hearth_netshares.py; both Hearth Files apps use it): each PC shows
+  its `.hearth` name and is opened by it away from home; this PC tells your others its `.hearth` name for its shares
+  (hearth-device-status). "Through Tailscale" became "Your devices only".
+- **Hearth Forge** finds its service by itself: this PC first, then each of your devices on the Hearth network by its
+  `.hearth` name and then its address (`forge::find_server`, all asked at once, 3 seconds each), shown as "Hearth
+  Forge on chris-hearth.hearth"; never saved over an address the person typed (red flag 9). None answers: a plain
+  message and Try again (and the address box as before). Looked for again at most once a minute.
+- **Remote desktop** says "Over the Hearth network" for a 10.77 client (both Settings apps).
+- `hearth_net.py`: `send_file`, `is_hearth_peer`, `urls(port)` (where a service of your devices answers, by `.hearth`
+  name first) for the helpers.
+
+Already on the Hearth network before (Dec 11, above): AI sharing and the AI engines, Jellyfin (Theater tries the
+Hearth network's devices first), the home server's services and server apps, backups and folder sync, alerts,
+Send logs, PC Remote Play (Hearth Link's PCs first; Tailscale-only PCs still listed while Tailscale is there).
+
+Still open: **the phone** (Hearth for Android, `hosts/android`) has no Hearth Link yet. Hearth Link already runs on
+Android (Hearth TV ships it as libhearthlink.so), so the phone's step is to ship that binary with the phone app and
+pair it as Mine; reaching a PC's services from it then needs either Android's VPN service for hearth0 or Hearth Link's
+own forwarding of a port. That's its own job (it needs the phone app's build and pairing pages). Then the owner tries
+everything with Tailscale off on his PCs (needs testing on a device), and only then do Tailscale's pages and package go.
 
 ## Order (the owner's: PC Remote Play first, then the AI servers connecting by themselves)
 

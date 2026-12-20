@@ -1,0 +1,11 @@
+# Mantel's Settings › Hearth network (docs/mockups/checklists/hearth-network.md: Mantel's page pictured) with a stand-in Hearth Link (the start file's "link"): on, Turn on by itself, your devices, Send files and Wake. 100 % then hh- at 150 %. No semicolons in comments.
+pop-clear=notify unpopAll
+hn-1-on=settings page hearth-network
+hn-2-devices=settings scroll 500
+hn-3-files=settings scroll 1000
+hn-4-end=settings scroll 1600
+hn-5-close=settings close
+hh-hn-1-on=settings page hearth-network
+hh-hn-2-devices=settings scroll 600
+hh-hn-3-files=settings scroll 1300
+hh-hn-5-close=settings close

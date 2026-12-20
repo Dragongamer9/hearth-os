@@ -1922,6 +1922,7 @@ def hearth_net(a, b, c):
     # Only your own devices: C is a friend's here, so it isn't on A's network at all.
     if any(x['id'] == c.id for x in st['peers']):
         fail('a friend\'s device is on the Hearth network: %s' % st)
+    hearth_files(a, b, c)
     # Off on B: nothing gets through any more, and it stays off.
     if b.call('net.set', {'on': False}).get('running'):
         fail('the network still runs on B after turning it off')
@@ -1932,6 +1933,45 @@ def hearth_net(a, b, c):
     for ns in ('hfA', 'hfB'):
         subprocess.run(['ip', 'netns', 'exec', ns, 'bash', NET_SETUP, 'down'], capture_output=True)
     notice('the Hearth network', 'A and B (both yours) reached each other at %s and %s through Hearth Link alone: 200,000 bytes over TCP in %.1f s (the first connection included)%s; %s answered with B\'s address by both; off until turned on, a friend\'s device not on it, nothing through once off' % (addr_a, addr_b, took, pinged, host_b))
+
+
+def hearth_files(a, b, c):
+    """Hearth Link file sending (files.rs, Taildrop's replacement): A sends a file to B by B's .hearth name; it lands
+    in B's Downloads/Hearth Link with the same bytes; the same name again gets " (2)"; a friend's device (C) is refused
+    both ways; with "Receive files" off on B it's refused in plain words and nothing is left behind."""
+    src = os.path.join(ROOT, 'send me.bin')
+    data = os.urandom(3 * 1024 * 1024 + 123)
+    with open(src, 'wb') as f:
+        f.write(data)
+    host_b = b.call('net.status')['host']
+    t0 = time.time()
+    r = a.call('files.send', {'peer': host_b, 'path': src, 'wait': True})
+    took = time.time() - t0
+    inbox = os.path.join(b.home, 'Downloads', 'Hearth Link')
+    got = os.path.join(inbox, 'send me.bin')
+    if r.get('state') != 'sent' or not os.path.exists(got) or open(got, 'rb').read() != data:
+        fail('a file from A to B: %s; B has %s' % (r, os.listdir(inbox) if os.path.isdir(inbox) else 'no folder'))
+    r2 = a.call('files.send', {'peer': b.id, 'path': src, 'wait': True})
+    if r2.get('saved') != 'send me (2).bin' or not os.path.exists(os.path.join(inbox, 'send me (2).bin')):
+        fail('the same name again: %s; B has %s' % (r2, os.listdir(inbox)))
+    if open(got, 'rb').read() != data:
+        fail('the first file was written over')
+    st = b.call('files.status')
+    if not st.get('got') or st['got'][0].get('from') != a.name:
+        fail('B\'s files.status: %s' % st)
+    bad = a.call('files.send', {'peer': c.id, 'path': src, 'wait': True}, ok=False)
+    if 'only to your own devices' not in json.dumps(bad):
+        fail('a file to a friend\'s device: %s' % bad)
+    bad = c.call('files.send', {'peer': a.id, 'path': src, 'wait': True}, ok=False)
+    if 'error' not in bad:
+        fail('a friend\'s device sent a file: %s' % bad)
+    b.call('files.receive', {'on': False})
+    bad = a.call('files.send', {'peer': b.id, 'path': src, 'wait': True}, ok=False)
+    b.call('files.receive', {'on': True})
+    left = [n for n in os.listdir(inbox) if n.startswith('.')]
+    if 'Receive files' not in json.dumps(bad) or left or len(os.listdir(inbox)) != 2:
+        fail('with receiving off on B: %s; B has %s' % (bad, os.listdir(inbox)))
+    notice('Hearth Link file sending', 'A sent %.1f MB to %s in %.1f s (hash checked), the same name again became "send me (2).bin", a friend\'s device refused both ways, receiving off refused in plain words with nothing left behind' % (len(data) / 1e6, host_b, took))
 
 
 NET_EXIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'system', 'hearth-net-exit')

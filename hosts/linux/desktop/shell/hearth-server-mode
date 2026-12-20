@@ -760,13 +760,54 @@ DNS_ACTIONS = {'cache': 2, 'store': 3, 'cache-empty': 2, 'ads': 2, 'ads-pause': 
 
 def dns_status():
     st = rjson(DNS_STATUS, None)
-    if isinstance(st, dict) and time.time() - (st.get('at') or 0) < 120:
+    if not (isinstance(st, dict) and time.time() - (st.get('at') or 0) < 120):
+        rc, o, _ = run([sys.executable, DNS_HELPER, "status"], 20)
+        try:
+            st = json.loads(o.strip().splitlines()[-1]) if rc == 0 and o.strip() else {}
+        except (ValueError, IndexError):
+            st = {}
+    return with_hearth_devices(st)
+
+
+def with_hearth_devices(st, plist=None, now=None):
+    """The ad blocker's per-device switches for your Hearth network devices (docs/TAILSCALE-MOVE.md): root's helper only
+    knows Tailscale's names, so each of your devices on the Hearth network is added here by its 10.77 address (what
+    AdGuard sees it ask from), named "<name> · over the Hearth network", with its own switch: `device <address>
+    on|off|pause` is the helper's by-address switch, kept under that address. A Tailscale row for the same device
+    goes (one row each). Nothing changes when the Hearth network isn't running here."""
+    if not isinstance(st, dict) or not isinstance(st.get('ads'), dict):
         return st
-    rc, o, _ = run([sys.executable, DNS_HELPER, "status"], 20)
-    try:
-        return json.loads(o.strip().splitlines()[-1]) if rc == 0 and o.strip() else {}
-    except (ValueError, IndexError):
-        return {}
+    if plist is None:
+        try:
+            import hearth_net
+            plist = [p for p in hearth_net.peers() if p.get('via') == 'hearth']
+        except Exception:  # noqa: BLE001 - the ad blocker's page never fails over this
+            plist = []
+    plist = [p for p in plist if p.get('via', 'hearth') == 'hearth' and re.fullmatch(r'10\.77\.\d{1,3}\.\d{1,3}', str(p.get('address') or ''))]
+    if not plist:
+        return st
+    now = now or time.time()
+    ads = st['ads']
+    view = ads.get('view') if isinstance(ads.get('view'), dict) else {}
+    rows = [r for r in view.get('devices') or [] if isinstance(r, dict)]
+    short = lambda n: str(n or '').strip().rstrip('.').split('.')[0].lower()  # noqa: E731
+    names = {short(p.get('name')) for p in plist} | {short(p.get('host')) for p in plist}
+    keep = [r for r in rows if r.get('id') == 'lan' or '(this PC)' in str(r.get('name')) or short(r.get('id')) not in names]
+    devs = ads.get('devices') if isinstance(ads.get('devices'), dict) else {}
+    added = []
+    for p in plist:
+        addr = p['address']
+        dv = devs.get(addr) or {}
+        paused = (dv.get('pausedUntil') or 0) > now
+        added.append({'id': addr, 'name': '%s · over the Hearth network' % (p.get('name') or short(p.get('host'))), 'where': p.get('host') or '',
+                      'hearth': True, 'on': dv.get('on', True) is not False and not paused,
+                      'state': 'Paused for %d min' % max(1, round(((dv.get('pausedUntil') or 0) - now) / 60)) if paused
+                      else 'Off' if dv.get('on') is False else 'Using it'})
+    lan = [r for r in keep if r.get('id') == 'lan']
+    rest = [r for r in keep if r.get('id') != 'lan']
+    out = dict(st)
+    out['ads'] = dict(ads, view=dict(view, devices=rest[:1] + added + rest[1:] + lan))
+    return out
 
 
 def gb(b):
@@ -797,7 +838,7 @@ def dns_tiles(st=None):
            'chip': ('Paused' if av.get('pausedUntil') else 'On' if a.get('running') else 'Starting') if aon else 'Off',
            'big': ('%d %%' % today.get('percent', 0)) if aon and today else '—',
            'unit': 'of lookups blocked today' if aon else 'off until you turn it on',
-           'sub': ('{:,} ads and trackers stopped'.format(today.get('blocked', 0))) if aon and today else 'Your home Wi-Fi, and your Hearth devices anywhere over Tailscale',
+           'sub': ('{:,} ads and trackers stopped'.format(today.get('blocked', 0))) if aon and today else 'Your home Wi-Fi, and your Hearth devices anywhere over the Hearth network',
            'rows': [[t['name'], '{:,}'.format(t['count'])] for t in (av.get('top') or [])[:3]], 'actions': [], 'ads': dict(a, view=av)}
     return [cache, ads]
 

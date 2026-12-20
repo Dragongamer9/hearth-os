@@ -796,7 +796,7 @@ fn remote(a: &App) -> El<'_> {
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
             let mins = ((now - since) / 60.0).round().max(0.0) as i64;
             let dur = if mins < 1 { "just now".to_string() } else if mins < 60 { format!("{mins} min") } else { format!("{} h {} min", mins / 60, mins % 60) };
-            let via = match vs(cl, "via").as_str() { "tailscale" => "Through Tailscale", "home" => "On your home network", _ => "On this PC" };
+            let via = match vs(cl, "via").as_str() { "tailscale" if vs(cl, "ip").starts_with("10.77.") => "Over the Hearth network", "tailscale" => "Through Tailscale", "home" => "On your home network", _ => "On this PC" };
             let who = if vs(cl, "name").is_empty() { vs(cl, "ip") } else { vs(cl, "name") };
             c = c.push(act_row(&p, G::Users, format!("{who}{}", if vb(cl, "viewOnly") { " (view only)" } else { "" }), format!("{via} · for {dur}"), "Disconnect", Some(Msg::Exec(Ex::new(py_s("hearth-vnc", vec!["disconnect".into(), vs(cl, "id")])).re("vnc").ok("Disconnected.")))));
         }

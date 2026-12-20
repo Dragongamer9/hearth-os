@@ -19,10 +19,10 @@ Release: later
   signed list (Hearth OS 1.18 only lets its built-in list of helpers be system parts). Board 2's step 1 was redrawn
   to say what happens instead.
 - [x] The .hearth names (chris-hearth.hearth) answered on each of your devices — hosts/hearth-link/src/net.rs: "pub fn dns_answer(q: &[u8], find: &dyn Fn(&str) -> Option<Ipv4Addr>) -> Option<Vec<u8>>"
-- [ ] Tried on the owner's own PCs, with its speed next to Tailscale's
+- [ ] Tried on the owner's own PCs, with its speed next to Tailscale's (needs testing on a device)
 
 ## Every board
-- [ ] Hearth network as its own section under Hearth, in both Settings apps, found by search
+- [x] Hearth network as its own section under Hearth, in both Settings apps, found by search (Mantel's page pictured by mantel-shots.yml with a stand-in Hearth Link, .github/mantel-shots-hearth-hearth-network-finish.txt) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"hnet\", icon: \"globe\", label: \"Hearth network\", landing: \"hearth-network\", group: \"hearth\" }"
 - [x] The line under the title: what it is, over Hearth Link, no Tailscale, no router settings — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "It runs over Hearth Link: no Tailscale, no router settings."
 
 ## 1. Off
@@ -44,7 +44,7 @@ Release: later
 - [x] Your devices on it: each with its .hearth name, its address, Connected (direct or relay, how fast) or Asleep, Copy name — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "format!(\"Connected · {h}, {} ms\", m.round() as i64)"
 - [x] What each PC offers over it (Files, Remote desktop, Home server) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "[(\"files\", \"Files\"), (\"remote\", \"Remote desktop\"), (\"homeServer\", \"Home server\")]"
 - [x] A family member's PC: "not on your network", Not on it — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "A family member's PC: not on your network"
-- [ ] Open another PC's files (Hearth Files › Network shows each of your PCs by its .hearth name)
+- [x] Open another PC's files (Hearth Files › Network shows each of your PCs by its .hearth name; CI picture files-19-network-hearth-names) — hosts/linux/desktop/shell/hearth_netshares.py: "'label': d.get('hearth') or d.get('name') or 'Hearth device'"
 - [x] Check the network: asks each device, says which answer, how fast, direct or through a relay — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "run::spawn(call(\"net.check\", json!({})))"
 
 ## 4. It couldn't start

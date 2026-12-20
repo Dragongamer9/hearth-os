@@ -186,6 +186,7 @@ impl Node {
         self.family_start();
         self.tailnet_start();
         self.net_boot();
+        self.net_learn_boot();
         self.exit_boot();
         self.cert_boot();
         // The firewall (Anatase has firewalld): our two UDP ports, to the local network only (hearth-link-firewall;
@@ -526,6 +527,10 @@ impl Node {
             }
             let _ = s.finish();
             let _ = tokio::time::timeout(Duration::from_secs(30), s.stopped()).await;
+            return;
+        }
+        if op == "files.put" {
+            self.files_receive(&peer, &req, &mut s, &mut r).await;
             return;
         }
         if op == "tv.read" {
@@ -1253,6 +1258,7 @@ impl Node {
             c if c.starts_with("fleet.") => self.fleet_command(c, a).await,
             c if c.starts_with("apps.") => self.apps_command(c, a).await,
             c if c.starts_with("net.") => self.net_command(c, a).await,
+            c if c.starts_with("files.") => self.files_command(c, a).await,
             c if c.starts_with("ai.") => self.ai_command(c, a).await,
             c if c.starts_with("tv.") => self.tv_command(c, a).await,
             c if c.starts_with("status.") => self.status_command(c, a).await,
