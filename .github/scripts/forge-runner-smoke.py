@@ -85,18 +85,26 @@ def main():
     asked = []
     real = h.cmd
 
+    last = {}
+
     def watch(args, *a, **k):
         a0 = list(args)
         if a0 and a0[0].endswith('nvcc'):
             asked.append(a0)
         if '--no-build-isolation' in a0 and not tools:
             asked.append(a0)
-        return real(args, *a, **k)
+        code, out = real(args, *a, **k)
+        if code != 0 and 'install' in a0:
+            last['out'] = out
+        return code, out
     h.cmd = watch
     try:
         h.install_runner(rid, cat, lambda s: print('step:', s, flush=True))
     except h.Fail as e:
         note('error', rid, 'Get stopped: %s (fix %s)' % (e, e.fix))
+        out = last.get('out', '')
+        why = [l for l in out.splitlines() if any(w in l for w in ('ERROR', 'error:', 'conflict', 'requires', 'depends on', 'Cannot install', 'because'))]
+        note('error', rid + ' pip', ' | '.join(why[-14:])[-2500:] or out[-2500:])
         return 1
     if not tools:
         nv = [a for a in asked if a and a[0].endswith('nvcc')]
@@ -120,7 +128,7 @@ def main():
             note('notice', '%s %s' % (rid, mod), 'loads: ' + p.stdout.strip()[-200:])
             continue
         why = (p.stderr.strip().splitlines() or ['?'])[-1]
-        if 'libcuda.so' in p.stderr or 'no NVIDIA driver' in p.stderr or 'Found no NVIDIA driver' in p.stderr:
+        if any(x in p.stderr for x in ('libcuda.so', 'no NVIDIA driver', 'Found no NVIDIA driver', 'active drivers', 'CUDA driver')):
             note('notice', '%s %s' % (rid, mod), 'loads up to NVIDIA\'s driver, which this runner hasn\'t: ' + why)
         elif mod in parts:
             note('error', '%s %s' % (rid, mod), why + ' || ' + p.stderr[-700:])

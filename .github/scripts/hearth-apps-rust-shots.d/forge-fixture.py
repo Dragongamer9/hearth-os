@@ -311,7 +311,7 @@ def make(root):
         lock[mid] = {'done': True, 'at': now - 86400, 'bytes': 7e9, 'sources': [{'repo': repo, 'commit': commit, 'files': 3}]}
     lock['hunyuan3d-2-mini']['sources'].append({'repo': 'tencent/Hunyuan3D-2', 'commit': 'a' * 40, 'files': 2})
     # Rig it's riggers got too (UniRig, Puppeteer, Wan 2.2), so Rig it and Make this move are ready, as the boards show
-    for k, (mid, repo) in enumerate((('unirig', 'VAST-AI/UniRig'), ('puppeteer', 'Seed3D/Puppeteer'), ('wan-2-2', 'Comfy-Org/Wan_2.2_ComfyUI_Repackaged'))):
+    for k, (mid, repo) in enumerate((('unirig', 'VAST-AI/UniRig'), ('puppeteer', 'Seed3D/Puppeteer'), ('wan-2-2', 'Comfy-Org/Wan-2.2'))):
         commit = ('%x' % (k + 3)) * 40
         os.makedirs(os.path.join(hub, 'models--' + repo.replace('/', '--'), 'snapshots', commit), exist_ok=True)
         lock[mid] = {'done': True, 'at': now - 86400, 'bytes': 4e9, 'sources': [{'repo': repo, 'commit': commit, 'files': 2}]}

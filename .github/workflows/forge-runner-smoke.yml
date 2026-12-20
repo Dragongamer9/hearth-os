@@ -43,27 +43,32 @@ jobs:
           only = {x.strip() for x in os.environ.get('ONLY', '').split(',') if x.strip()}
           print('runners=' + json.dumps([r for r in d['runners'] if not only or r in only]))
           PY
-      - name: Hugging Face's answer for each model's repos (a moved repo answers 307 with where it went)
+      - name: Hugging Face's answer for each model's repos (a moved repo answers 307 with where it went), and its files
         run: |
           python3 - <<'PY'
-          import json, urllib.request, urllib.error
+          import fnmatch, json, urllib.request, urllib.error
           d = json.load(open('hosts/hearth-ui/apps/forge/helper/models.json'))
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *a, **k):
                   return None
           op = urllib.request.build_opener(NoRedirect)
+          lines = []
           for m in d['models']:
               for f in m.get('files') or []:
                   u = 'https://huggingface.co/api/models/%s' % f['repo']
                   try:
                       r = op.open(urllib.request.Request(u, headers={'User-Agent': 'Hearth-Forge'}), timeout=30)
                       code, loc = r.status, ''
+                      files = [s['rfilename'] for s in json.load(r).get('siblings') or []]
                   except urllib.error.HTTPError as e:
-                      code, loc = e.code, e.headers.get('Location', '')
+                      code, loc, files = e.code, e.headers.get('Location', ''), []
                   except Exception as e:  # noqa: BLE001
-                      code, loc = 0, str(e)
-                  kind = 'notice' if code == 200 else 'warning'
-                  print('::%s title=HF %s::%s %s %s' % (kind, m['id'], f['repo'], code, loc))
+                      code, loc, files = 0, str(e), []
+                  miss = [p for p in f.get('include') or [] if files and not any(fnmatch.fnmatch(x, p) for x in files)]
+                  if code != 200 or miss:
+                      print('::warning title=HF %s::%s answers %s %s; patterns with no file: %s' % (m['id'], f['repo'], code, loc, miss))
+                  lines.append('%s %s' % (f['repo'], code))
+          print('::notice title=HF::' + ' · '.join(lines))
           PY
 
   runner:
@@ -100,5 +105,5 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
           ! command -v nvcc
-      - name: Get the build tools, then TripoSR with torchmcubes compiled by them (no prebuilt wheel)
-        run: python3 .github/scripts/forge-runner-smoke.py triposr --tools
+      - name: Get the build tools, then Stable Fast 3D with its two parts compiled by them (no prebuilt wheels)
+        run: python3 .github/scripts/forge-runner-smoke.py sf3d --tools

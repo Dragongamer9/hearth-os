@@ -753,12 +753,18 @@ def covered_by(r, item):
     return None
 
 
+def is_pure(r, item):
+    """A part installed after PyTorch only because its setup imports it (SPAR3D's CLIP and AlphaCLIP): plain Python,
+    nothing compiled ("pure" in models.json names it)."""
+    return any(p in item for p in r.get('pure') or [])
+
+
 def must_compile(r, extra=()):
     """What this runner would still have to compile on the PC: its parts with no prebuilt wheel (Hunyuan3D 2's
-    prebuilt painter parts count as prebuilt)."""
+    prebuilt painter parts count as prebuilt; plain-Python ones need no compiler)."""
     pre = {norm_item(x['part']) for x in r.get('prebuilt') or []}
     items = list(r.get('late') or []) + list(r.get('build') or []) + list(extra)
-    return [x for x in items if norm_item(x) not in pre and not covered_by(r, x)]
+    return [x for x in items if norm_item(x) not in pre and not covered_by(r, x) and not is_pure(r, x)]
 
 
 def part_label(item):
@@ -939,7 +945,7 @@ def install_runner(rid, cat, step):
     for item in deferred + [x for x in r.get('late') or [] if x.startswith(('git+', 'http')) or req_name(x) not in names]:
         if covered_by(r, item):
             continue
-        if not cc:
+        if not cc and not is_pure(r, item):
             raise tools_fail(r, [item])
         pip((['--no-deps'] if r.get('lateNoDeps') else []) + [item], 3 * 3600, 'building %s' % part_label(item), isolated=False)
     for h in r.get('hub') or []:
@@ -2560,7 +2566,7 @@ WAN_FILES = {'diffusion_models': 'split_files/diffusion_models/wan2.2_ti2v_5B_fp
 def wan_video(first, words, out, seed=1, frames=49):
     """Wan 2.2 (5B, Apache 2.0) films the model doing it, in Hearth Imagine's ComfyUI (its own graph for Wan 2.2's
     image to video): Get put Wan 2.2's files in Hearth's folder, and they're linked into ComfyUI's model folders."""
-    snap = snapshot('Comfy-Org/Wan_2.2_ComfyUI_Repackaged')
+    snap = snapshot('Comfy-Org/Wan-2.2')
     root = comfy_dir()
     if not root:
         raise Fail('Moves from words need Hearth Imagine\'s ComfyUI on this PC (turn it on in Hearth Imagine)')

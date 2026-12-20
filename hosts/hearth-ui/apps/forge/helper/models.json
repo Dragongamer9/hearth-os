@@ -28,7 +28,7 @@
    "pip": ["omegaconf==2.3.0", "Pillow", "einops==0.7.0", "transformers==4.35.0", "trimesh", "rembg", "onnxruntime", "huggingface_hub", "xatlas==0.0.9", "fast-simplification"],
    "late": ["git+https://github.com/tatsy/torchmcubes.git@cb81cddece46a8a126b08f7fbb9742f8605eefab"],
    "licence": "MIT",
-   "wheels": [{"name": "torchmcubes", "part": "torchmcubes", "for": ["git+https://github.com/tatsy/torchmcubes.git@cb81cddece46a8a126b08f7fbb9742f8605eefab"], "url": "", "sha256": ""}]
+   "wheels": [{"name": "torchmcubes", "part": "torchmcubes", "for": ["git+https://github.com/tatsy/torchmcubes.git@cb81cddece46a8a126b08f7fbb9742f8605eefab"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/torchmcubes-0.1.0-1h-cp310-cp310-linux_x86_64.whl", "sha256": "f1a5b25aa85cc49fa30d7c6dcb3ee8b9271e4d1641f559ad4f4f95c1fbfb3d34"}]
   },
   "sf3d": {
    "name": "Stable Fast 3D (sf3d)",
@@ -85,7 +85,9 @@
    "requirements": ["requirements.txt"],
    "replace": {"git+https://github.com/openai/CLIP.git": "git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6", "git+https://github.com/SunzeY/AlphaCLIP.git": "git+https://github.com/SunzeY/AlphaCLIP.git@ef9262bc539728bf8ef2dfe9c402ae12bbfcd9ff"},
    "licence": "Stability AI community licence",
-   "wheels": [{"name": "texture_baker", "part": "spar3d-texture-baker", "for": ["./texture_baker/"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/texture_baker-0.0.1-1spar3d-cp310-cp310-linux_x86_64.whl", "sha256": "d928c812e6a72cc8dd7e95b2466a029f101418cf76fd4c1548fbeaec6639c713"}, {"name": "uv_unwrapper", "part": "spar3d-uv-unwrapper", "for": ["./uv_unwrapper/"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/uv_unwrapper-0.0.1-1spar3d-cp310-cp310-linux_x86_64.whl", "sha256": "19dc277e18920cbe1f93bcec5cb992a0e361c2bb8ad9db324f81d823333cedc4"}]
+   "wheels": [{"name": "texture_baker", "part": "spar3d-texture-baker", "for": ["./texture_baker/"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/texture_baker-0.0.1-1spar3d-cp310-cp310-linux_x86_64.whl", "sha256": "d928c812e6a72cc8dd7e95b2466a029f101418cf76fd4c1548fbeaec6639c713"}, {"name": "uv_unwrapper", "part": "spar3d-uv-unwrapper", "for": ["./uv_unwrapper/"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/uv_unwrapper-0.0.1-1spar3d-cp310-cp310-linux_x86_64.whl", "sha256": "19dc277e18920cbe1f93bcec5cb992a0e361c2bb8ad9db324f81d823333cedc4"}],
+   "lateGit": true,
+   "pure": ["openai/CLIP.git", "SunzeY/AlphaCLIP.git"]
   },
   "pixal3d": {
    "name": "Pixal3D (pixal3d, on TRELLIS.2's parts)",
@@ -113,7 +115,7 @@
    "build": ["step1x3d_texture/custom_rasterizer", "step1x3d_texture/differentiable_renderer"],
    "licence": "Apache-2.0",
    "replace": {"git+https://github.com/NVlabs/nvdiffrast.git": "git+https://github.com/NVlabs/nvdiffrast.git@253ac4fcea7de5f396371124af597e6cc957bfae", "git+https://github.com/facebookresearch/pytorch3d.git@stable": "git+https://github.com/facebookresearch/pytorch3d.git@75ebeeaea0908c5527e7b1e305fbc7681382db47"},
-   "pip": ["torch-cluster==1.6.3"],
+   "pip": ["torch-cluster==1.6.3", "setuptools<81"],
    "findLinks": ["https://data.pyg.org/whl/torch-2.7.0+cu128.html"],
    "wheels": [{"name": "nvdiffrast", "part": "nvdiffrast", "for": ["git+https://github.com/NVlabs/nvdiffrast.git@253ac4fcea7de5f396371124af597e6cc957bfae"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/nvdiffrast-0.4.0-cp310-cp310-linux_x86_64.whl", "sha256": "58f759b6c205a82fa290e985b05039a6ced5eb650bbad34464b3b97142835c01"}, {"name": "pytorch3d", "part": "pytorch3d-cp310", "for": ["git+https://github.com/facebookresearch/pytorch3d.git@75ebeeaea0908c5527e7b1e305fbc7681382db47"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/pytorch3d-0.7.8-1full-cp310-cp310-linux_x86_64.whl", "sha256": "2640137b62270115165d8dbb894dd7ab100f1333abd4a6be9eb6bd0929f9b40a"}, {"name": "custom_rasterizer", "part": "step1x3d-custom-rasterizer", "for": ["step1x3d_texture/custom_rasterizer"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/custom_rasterizer-0.1-1step1x3d-cp310-cp310-linux_x86_64.whl", "sha256": "5340d81e3966c4e6c7100bf7b4ccd43f5d1ccfa89dd11fde7a3546b947dc0a4a"}, {"name": "mesh_processor", "part": "step1x3d-differentiable-renderer", "for": ["step1x3d_texture/differentiable_renderer"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/mesh_processor-0.0.0-1step1x3d-cp310-cp310-linux_x86_64.whl", "sha256": "4a80baf77881b9b1f35ac3a11dd1737c812845f28c5276475254cf00ea9e422e", "into": "step1x3d_texture/differentiable_renderer"}]
   },
@@ -136,7 +138,7 @@
    "requirements": ["requirements.txt"],
    "skip": ["triton", "flash-attn"],
    "replace": {"git+https://github.com/EasternJournalist/utils3d.git#egg=utils3d": "git+https://github.com/EasternJournalist/utils3d.git@eeafc2786ec603b2e4f491538c8f2583637905f5"},
-   "pip": ["rembg", "onnxruntime", "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp310-cp310-linux_x86_64.whl"],
+   "pip": ["rembg", "onnxruntime", "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp310-cp310-linux_x86_64.whl", "rootpath", "backports.cached_property", "tqdm"],
    "late": ["git+https://github.com/mit-han-lab/torchsparse.git@385f5ce8718fcae93540511b7f5832f4e71fd835"],
    "build": ["third_party/voxelize"],
    "editable": ".",
@@ -161,8 +163,8 @@
    "git": "https://github.com/hi3d-official/Hi3Dv1.0.git",
    "commit": "13657ad09afaa92e350b461a1cd66399e44a59c4",
    "python": "3.10",
-   "pip": ["packaging", "ninja", "psutil", "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp310-cp310-linux_x86_64.whl"],
-   "editable": ".[inference,demo]",
+   "pip": ["packaging", "ninja", "psutil", "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp310-cp310-linux_x86_64.whl", "spconv-cu120==2.3.6", "accelerate>=0.31.0,<2"],
+   "editable": ".[demo]",
    "editableDeps": true,
    "constraints": "docker/constraints.txt",
    "licence": "Hi3D Open License Agreement 1.0"
@@ -175,7 +177,7 @@
    "requirements": ["requirements.txt"],
    "skip": ["deepspeed", "wandb", "sageattention", "ipywidgets", "pythreejs", "tensorboard", "flash_attn"],
    "late": ["diso"],
-   "pip": ["flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp310-cp310-linux_x86_64.whl"],
+   "pip": ["flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp310-cp310-linux_x86_64.whl", "setuptools<81"],
    "licence": "Apache-2.0",
    "wheels": [{"name": "diso", "part": "diso", "for": ["diso"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/diso-0.1.4-cp310-cp310-linux_x86_64.whl", "sha256": "38b1b1c8eca51cc1198a9f5aef670a9f42cf49d589a40e8121e5885b7efb8a51"}, {"name": "cubvh", "part": "cubvh", "for": ["git+https://github.com/ashawkey/cubvh@de1badf89b54975d407c42a02a47d41fa149e486"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/cubvh-0.1.2-cp310-cp310-linux_x86_64.whl", "sha256": "5983ff28b9134860de126a49109056c3a5264dbaab8738663cb1b3c2f73158ac"}]
   },
@@ -186,7 +188,7 @@
    "python": "3.11",
    "requirements": ["requirements.txt", "requirements.inference.txt", "requirements.p3d.txt"],
    "skip": ["bpy", "gradio", "jupyter", "auto_gptq", "bitsandbytes", "nvidia-pyindex", "nvidia-cuda-nvcc-cu12", "cuda-python", "kaolin", "flash_attn", "pytorch3d", "polyscope", "pdoc3", "black", "flake8", "autoflake"],
-   "pip": ["rembg", "onnxruntime", "kaolin==0.18.0", "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp311-cp311-linux_x86_64.whl", "jaxtyping", "rich"],
+   "pip": ["rembg", "onnxruntime", "kaolin==0.18.0", "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp311-cp311-linux_x86_64.whl", "jaxtyping", "rich", "hatchling", "hatch-requirements-txt", "editables"],
    "findLinks": ["https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.7.1_cu128.html"],
    "late": ["git+https://github.com/facebookresearch/pytorch3d.git@75ebeeaea0908c5527e7b1e305fbc7681382db47"],
    "editable": ".",
@@ -273,7 +275,8 @@
    "pip": ["xformers==0.0.31.post1", "torch-scatter", "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp310-cp310-linux_x86_64.whl"],
    "findLinks": ["https://data.pyg.org/whl/torch-2.7.0+cu128.html"],
    "wheels": [{"name": "pytorch3d", "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/pytorch3d-0.7.8-cp310-cp310-linux_x86_64.whl", "sha256": "9849140c8af342e5174ba86d2f1dccbb8f04308eef6ac8c5aba1b0d54a8a713a"}],
-   "licence": "Apache 2.0"
+   "licence": "Apache 2.0",
+   "replace": {"tetgen==0.5.2": "tetgen==0.6.4"}
   }
  },
  "models": [
@@ -375,7 +378,7 @@
    "page": "https://huggingface.co/apple/Sharp"},
   {"id": "unirig", "name": "UniRig", "maker": "VAST", "group": "rig", "makes": "A skeleton and skin for any shape", "memory": "8 GB", "fit": "ok", "fitWords": "Fits", "licence": "MIT", "freeForPaid": true, "inputs": ["model"], "runner": "unirig", "vramAll": 8, "files": [{"repo": "VAST-AI/UniRig", "revision": "", "include": ["skeleton/articulation-xl_quantization_256/model.ckpt", "skin/articulation-xl/model.ckpt", "README.md"]}, {"repo": "facebook/opt-350m", "revision": "", "include": ["config.json"]}], "page": "https://huggingface.co/VAST-AI/UniRig"},
   {"id": "puppeteer", "name": "Puppeteer", "maker": "Seed3D (ByteDance)", "group": "rig", "makes": "A skeleton and skin, and moves fitted to a film", "memory": "12 GB", "fit": "warn", "fitWords": "Fits · tight for its film fit", "licence": "Apache 2.0 (its helpers' weights: PartField and Video Depth Anything Large are non-commercial)", "freeForPaid": false, "inputs": ["model", "video"], "runner": "puppeteer", "vramAll": 12, "files": [{"repo": "Seed3D/Puppeteer", "revision": "", "include": ["skeleton_ckpts/puppeteer_skeleton_w_diverse_pose.pth", "skinning_ckpts/puppeteer_skin_w_diverse_pose_depth1.pth", "README.md"]}, {"repo": "Maikou/Michelangelo", "revision": "", "include": ["checkpoints/aligned_shape_latents/shapevae-256.ckpt"]}, {"repo": "mikaelaangel/partfield-ckpt", "revision": "", "include": ["model_objaverse.ckpt"]}, {"repo": "facebook/opt-350m", "revision": "", "include": ["config.json"]}, {"repo": "openai/clip-vit-large-patch14", "revision": "", "include": ["config.json", "model.safetensors", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt", "special_tokens_map.json"]}, {"repo": "facebook/cotracker3", "revision": "", "include": ["scaled_offline.pth"]}, {"repo": "depth-anything/Video-Depth-Anything-Large", "revision": "", "include": ["video_depth_anything_vitl.pth"]}], "urls": [{"name": "dpflow-sintel-b44b072c.ckpt", "url": "https://github.com/hmorimitsu/ptlflow/releases/download/weights1/dpflow-sintel-b44b072c.ckpt", "sha256Prefix": "b44b072c"}], "page": "https://huggingface.co/Seed3D/Puppeteer"},
-  {"id": "wan-2-2", "name": "Wan 2.2 (5B)", "maker": "Wan (Alibaba)", "group": "rig", "makes": "Films your model doing a move, from words", "memory": "8 GB with ComfyUI's offload", "fit": "ok", "fitWords": "Fits · through Hearth Imagine's ComfyUI", "licence": "Apache 2.0", "freeForPaid": true, "inputs": ["words"], "vramAll": 8, "files": [{"repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged", "revision": "", "include": ["split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors", "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", "split_files/vae/wan2.2_vae.safetensors"]}], "page": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B"}
+  {"id": "wan-2-2", "name": "Wan 2.2 (5B)", "maker": "Wan (Alibaba)", "group": "rig", "makes": "Films your model doing a move, from words", "memory": "8 GB with ComfyUI's offload", "fit": "ok", "fitWords": "Fits · through Hearth Imagine's ComfyUI", "licence": "Apache 2.0", "freeForPaid": true, "inputs": ["words"], "vramAll": 8, "files": [{"repo": "Comfy-Org/Wan-2.2", "revision": "", "include": ["split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors", "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", "split_files/vae/wan2.2_vae.safetensors"]}], "page": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B"}
  ],
  "tripo": {
   "about": "Tripo3D online (tripo3d.ai's own API, https://api.tripo3d.ai/v2/openapi) with your own key, kept in the system's password store (secret-tool). The balance is Tripo's own answer; the cost of each model is Tripo's price list as Hearth knows it (Nov 2026), shown before anything is made, and Tripo's own figure wins when it says otherwise.",
