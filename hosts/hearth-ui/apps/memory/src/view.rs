@@ -108,7 +108,7 @@ fn ring<'a>(a: &App, key: &str, e: E<'a, Msg>) -> E<'a, Msg> {
         return e;
     }
     let p = a.p;
-    hearth_ui::follow::focused(container(e).padding(k::pad(2.0, 8.0, 2.0, 8.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel2, p.accent, 0.10), p.r(8.0), Some((p.accent, 2.0)))).into())
+    hearth_ui::follow::focused(container(e).padding(k::pad(2.0, 8.0, 2.0, 8.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel2, p.accent, 0.10), p.r(8.0), Some((p.accent, 2.0)))))
 }
 
 /// The key of the item the controller is on.
