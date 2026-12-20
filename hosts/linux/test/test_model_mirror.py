@@ -17,16 +17,21 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import fake_s3  # noqa: E402
 
-os.environ.update({'R2_ACCOUNT_ID': 'test', 'R2_ACCESS_KEY_ID': fake_s3.ACCESS, 'R2_SECRET_ACCESS_KEY': fake_s3.SECRET})
-os.environ.pop('HF_TOKEN', None)
 loader = importlib.machinery.SourceFileLoader('model_mirror', os.path.join(ROOT, '.github', 'scripts', 'model-mirror.py'))
 spec = importlib.util.spec_from_loader('model_mirror', loader)
 mm = importlib.util.module_from_spec(spec)
 loader.exec_module(mm)
 
 
+MIRROR_ENV = {'R2_ACCOUNT_ID': 'test', 'R2_ACCESS_KEY_ID': fake_s3.ACCESS, 'R2_SECRET_ACCESS_KEY': fake_s3.SECRET}
+
+
 class Mirror(unittest.TestCase):
     def setUp(self):
+        saved = {k: os.environ.get(k) for k in list(MIRROR_ENV) + ['HF_TOKEN', 'MODEL_MIRROR_ENDPOINT']}
+        self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v) for k, v in saved.items()])
+        os.environ.update(MIRROR_ENV)
+        os.environ.pop('HF_TOKEN', None)
         self.s3 = fake_s3.FakeS3()
         self.addCleanup(self.s3.close)
         os.environ['MODEL_MIRROR_ENDPOINT'] = self.s3.endpoint

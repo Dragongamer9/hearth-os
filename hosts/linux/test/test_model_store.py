@@ -29,14 +29,30 @@ ENV = {'HOME': TMP, 'XDG_CONFIG_HOME': os.path.join(TMP, 'config'), 'XDG_STATE_H
        'HEARTH_COMFY_DIR': os.path.join(TMP, 'comfy'), 'HEARTH_AI_MODELS': os.path.join(TMP, 'none.json'),
        'HEARTH_MODEL_STORE_PLAYING': os.path.join(TMP, 'playing'), 'HEARTH_MODEL_STORE_WAIT': '0.05',
        'HEARTH_MODEL_STORE_INLINE': '1', 'XDG_RUNTIME_DIR': os.path.join(TMP, 'run')}
-os.environ.update(ENV)
-os.environ.pop('HEARTH_MODEL_STORE_OFF', None)
-
 import fake_s3  # noqa: E402
-import hearth_settings_io  # noqa: E402,F401
 import hearth_model_store as ms  # noqa: E402
 
-ms = importlib.reload(ms)
+SAVED = dict(os.environ)
+
+
+def setUpModule():
+    # this file's own pretend home, only while its tests run (the whole suite shares one process)
+    global ms
+    for k in ('HF_HOME', 'HEARTH_MODEL_STORE_OFF', 'HEARTH_FORGE_MODELS', 'HEARTH_MODEL_STORE_NO_UNIT'):
+        os.environ.pop(k, None)
+    os.environ.update(ENV)
+    ms = importlib.reload(ms)
+    for mod in list(sys.modules.values()):
+        if getattr(mod, '__name__', '') in ('test_model_store', __name__):
+            mod.ms = ms
+    fake_s3.ms = ms
+
+
+def tearDownModule():
+    os.environ.clear()
+    os.environ.update(SAVED)
+    importlib.reload(ms)
+    shutil.rmtree(TMP, ignore_errors=True)
 
 
 def sha(b):
