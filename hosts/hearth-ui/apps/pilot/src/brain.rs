@@ -375,13 +375,124 @@ pub fn ithil(ask: &str, context: &str) -> Result<Turn, String> {
     Ok(Turn { say: t.get("say").and_then(Value::as_str).unwrap_or("").chars().take(140).collect(), steps: steps(&t), done: t.get("done").and_then(Value::as_bool).unwrap_or(false), cost: 0.0 })
 }
 
+/// Plain base64 back to bytes (a screen picture for Codex, which takes it as a file).
+pub fn unbase64(s: &str) -> Option<Vec<u8>> {
+    fn val(c: u8) -> Option<u32> {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        Some(v as u32)
+    }
+    let b: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
+    let mut out = Vec::with_capacity(b.len() / 4 * 3);
+    for chunk in b.chunks(4) {
+        let pads = chunk.iter().filter(|c| **c == b'=').count();
+        let mut n = 0u32;
+        for (i, c) in chunk.iter().enumerate() {
+            let v = if *c == b'=' { 0 } else { val(*c)? };
+            n |= v << (18 - 6 * i as u32);
+        }
+        let bytes = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
+        let keep = 3usize.saturating_sub(pads).min(chunk.len().saturating_sub(1));
+        out.extend_from_slice(&bytes[..keep]);
+    }
+    Some(out)
+}
+
+/// The Codex CLI on this PC (ChatGPT's own agent; it uses the person's ChatGPT plan, signed in once in the ChatGPT app
+/// or with Codex, so there's no key for Hearth to keep).
+pub fn codex() -> Option<std::path::PathBuf> {
+    let home = hearth_ui::paths::home();
+    let mut dirs: Vec<std::path::PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    dirs.extend([home.join(".local/bin"), home.join(".npm-global/bin"), home.join(".bun/bin"), "/usr/local/bin".into(), "/usr/bin".into()]);
+    dirs.into_iter().map(|d| d.join("codex")).find(|p| p.is_file())
+}
+
+/// How Codex is asked for one turn: only to answer (a read-only sandbox, no git folder needed), held to Pilot's answer
+/// shape, with the screen picture when there is one; quick steps think briefly, plans think more.
+pub fn codex_args(who: Who, schema: &str, out: &str, picture: Option<&str>) -> Vec<String> {
+    let effort = if who == Who::Plan { "medium" } else { "low" };
+    let mut a: Vec<String> = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--output-schema", schema, "-o", out, "-c"].iter().map(|s| s.to_string()).collect();
+    a.push(format!("model_reasoning_effort=\"{effort}\""));
+    if let Some(p) = picture {
+        a.push("-i".into());
+        a.push(p.into());
+    }
+    a.push("-".into());
+    a
+}
+
+/// ChatGPT as Pilot's brain (the owner, Dec 20, 2026: GPT does everything Claude does): the same instructions, the same
+/// answer shape and the same steps as Claude, through Codex on this PC. Nothing is run by Codex itself: Pilot does the
+/// steps, and risky ones still stop for the person's yes (engine.rs).
+pub fn chatgpt(who: Who, ask: &str, context: &str, picture: Option<(&str, &str)>) -> Result<Turn, String> {
+    let codex = codex().ok_or("ChatGPT (Codex) isn't on this PC. Get the ChatGPT app or Codex and sign in once, or pick Claude in Settings › Hearth Pilot.")?;
+    let dir = hearth_ui::paths::home().join(".cache/hearth/pilot");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("couldn't make room for the request: {e}"))?;
+    let id = format!("{}-{}", std::process::id(), hearth_ui::time::now());
+    let private = |name: String, bytes: &[u8]| -> Result<std::path::PathBuf, String> {
+        use std::os::unix::fs::OpenOptionsExt;
+        let f = dir.join(name);
+        let mut h = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&f).map_err(|e| e.to_string())?;
+        h.write_all(bytes).map_err(|e| e.to_string())?;
+        Ok(f)
+    };
+    let schema = private(format!("gpt-schema-{id}.json"), schema().to_string().as_bytes())?;
+    let out = dir.join(format!("gpt-answer-{id}.json"));
+    let pic = match picture {
+        Some((data, kind)) => Some(private(format!("gpt-screen-{id}.{}", if kind.contains("png") { "png" } else { "jpg" }), &unbase64(data).ok_or("the screen picture couldn't be read")?)?),
+        None => None,
+    };
+    let args = codex_args(who, &schema.to_string_lossy(), &out.to_string_lossy(), pic.as_ref().map(|p| p.to_string_lossy().to_string()).as_deref());
+    let prompt = format!("{SYSTEM}\n\nWhat they asked: \u{201c}{ask}\u{201d}\n\n{context}\n\nAnswer with the JSON only. Don't run any commands or change any files: Hearth Pilot does the steps.");
+    let run = Command::new("timeout")
+        .arg("120")
+        .arg(&codex)
+        .args(&args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .and_then(|mut c| {
+            if let Some(mut i) = c.stdin.take() {
+                let _ = i.write_all(prompt.as_bytes());
+            }
+            c.wait_with_output()
+        });
+    let answer = std::fs::read_to_string(&out);
+    for f in [Some(schema), Some(out), pic].into_iter().flatten() {
+        let _ = std::fs::remove_file(f);
+    }
+    let o = run.map_err(|_| "ChatGPT (Codex) couldn't be started.".to_string())?;
+    let text = answer.map_err(|_| {
+        let err = String::from_utf8_lossy(&o.stderr).to_lowercase();
+        if err.contains("login") || err.contains("sign in") || err.contains("unauthorized") || err.contains("401") {
+            "ChatGPT isn't signed in on this PC. Open the ChatGPT app or Codex and sign in once.".to_string()
+        } else if o.status.code() == Some(124) {
+            "ChatGPT took too long to answer.".to_string()
+        } else {
+            "ChatGPT didn't answer. Is the internet on?".to_string()
+        }
+    })?;
+    let t: Value = serde_json::from_str(text.trim()).map_err(|_| "ChatGPT's answer couldn't be read.".to_string())?;
+    Ok(Turn { say: t.get("say").and_then(Value::as_str).unwrap_or("").chars().take(140).collect(), steps: steps(&t), done: t.get("done").and_then(Value::as_bool).unwrap_or(false), cost: 0.0 })
+}
+
 /// One turn with the brain these settings pick.
 pub fn turn(who: Who, prefs: &crate::prefs::Prefs, ask: &str, context: &str, picture: Option<(&str, &str)>) -> Result<Turn, String> {
-    let local = match who {
-        Who::Quick => prefs.quick_model == "ithil",
-        Who::Plan => prefs.plan_model == "ithil",
+    let pick = match who {
+        Who::Quick => prefs.quick_model.as_str(),
+        Who::Plan => prefs.plan_model.as_str(),
     };
-    if local && picture.is_none() {
+    if pick == "chatgpt" {
+        return chatgpt(who, ask, context, picture);
+    }
+    if pick == "ithil" && picture.is_none() {
         return ithil(ask, context);
     }
     let answer = send(&body(who, ask, context, picture))?;
@@ -530,5 +641,25 @@ mod tests {
     fn several_parts_need_a_plan() {
         assert!(needs_plan("make a folder called clips and then move today's recordings in"));
         assert!(!needs_plan("install discord"));
+    }
+
+    #[test]
+    fn chatgpt_is_asked_only_to_answer_in_pilots_own_shape() {
+        let a = codex_args(Who::Quick, "/c/s.json", "/c/o.json", None);
+        assert_eq!(&a[..4], ["exec", "--skip-git-repo-check", "--sandbox", "read-only"]);
+        assert!(a.windows(2).any(|w| w[0] == "--output-schema" && w[1] == "/c/s.json"));
+        assert!(a.windows(2).any(|w| w[0] == "-o" && w[1] == "/c/o.json"));
+        assert!(a.contains(&"model_reasoning_effort=\"low\"".to_string()));
+        assert_eq!(a.last().unwrap(), "-", "the prompt goes on its standard input, never the command line");
+        assert!(!a.iter().any(|x| x.contains("danger") || x.contains("bypass")));
+        let p = codex_args(Who::Plan, "s", "o", Some("/c/screen.png"));
+        assert!(p.contains(&"model_reasoning_effort=\"medium\"".to_string()));
+        assert!(p.windows(2).any(|w| w[0] == "-i" && w[1] == "/c/screen.png"));
+        // the picture goes to Codex exactly as it was taken
+        let cases: [&[u8]; 5] = [b"", b"a", b"ab", b"abc", b"\x89PNG\r\n\x1a\n\x00\xff"];
+        for bytes in cases {
+            assert_eq!(unbase64(&hearth_helper::connector::base64(bytes)).unwrap(), bytes.to_vec());
+        }
+        assert_eq!(unbase64("!!!!"), None);
     }
 }
