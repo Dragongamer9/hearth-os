@@ -23,6 +23,7 @@
 #include "common/parse-double.h"
 #include "common/string-helpers.h"
 #include "common/xml.h"
+#include "background-effect.h"
 #include "config/default-bindings.h"
 #include "config/keybind.h"
 #include "config/libinput.h"
@@ -1292,7 +1293,7 @@ entry(xmlNode *node, char *nodename, char *content)
 	} else if (!strcasecmp(nodename, "range.snapping")) {
 		rc.snap_edge_range_inner = atoi(content);
 		rc.snap_edge_range_outer = atoi(content);
-		wlr_log(WLR_ERROR, "<snapping><range> is deprecated. "
+		wlr_log(WLR_INFO, "firebox: warning, still read: " "<snapping><range> is deprecated. "
 			"Use <snapping><range inner=\"\" outer=\"\"> instead.");
 	} else if (!strcasecmp(nodename, "inner.range.snapping")) {
 		rc.snap_edge_range_inner = atoi(content);
@@ -1372,7 +1373,7 @@ entry(xmlNode *node, char *nodename, char *content)
 	/* The following two are for backward compatibility only. */
 	} else if (!strcasecmp(nodename, "show.windowSwitcher")) {
 		set_bool(content, &rc.window_switcher.osd.show);
-		wlr_log(WLR_ERROR, "<windowSwitcher show=\"\" /> is deprecated."
+		wlr_log(WLR_INFO, "firebox: warning, still read: " "<windowSwitcher show=\"\" /> is deprecated."
 			" Use <windowSwitcher><osd show=\"\" />");
 	} else if (!strcasecmp(nodename, "style.windowSwitcher")) {
 		if (!strcasecmp(content, "classic")) {
@@ -1380,7 +1381,7 @@ entry(xmlNode *node, char *nodename, char *content)
 		} else if (!strcasecmp(content, "thumbnail")) {
 			rc.window_switcher.osd.style = CYCLE_OSD_STYLE_THUMBNAIL;
 		}
-		wlr_log(WLR_ERROR, "<windowSwitcher style=\"\" /> is deprecated."
+		wlr_log(WLR_INFO, "firebox: warning, still read: " "<windowSwitcher style=\"\" /> is deprecated."
 			" Use <windowSwitcher><osd style=\"\" />");
 
 	} else if (!strcasecmp(nodename, "preview.windowSwitcher")) {
@@ -1396,7 +1397,7 @@ entry(xmlNode *node, char *nodename, char *content)
 			rc.window_switcher.workspace_filter = ret ?
 				CYCLE_WORKSPACE_ALL : CYCLE_WORKSPACE_CURRENT;
 		}
-		wlr_log(WLR_ERROR, "<windowSwitcher allWorkspaces=\"\" /> is deprecated."
+		wlr_log(WLR_INFO, "firebox: warning, still read: " "<windowSwitcher allWorkspaces=\"\" /> is deprecated."
 			" Use <action name=\"NextWindow\" workspace=\"\"> instead.");
 	} else if (!strcasecmp(nodename, "unshade.windowSwitcher")) {
 		set_bool(content, &rc.window_switcher.unshade);
@@ -1416,15 +1417,15 @@ entry(xmlNode *node, char *nodename, char *content)
 	/* The following three are for backward compatibility only */
 	} else if (!strcasecmp(nodename, "cycleViewOSD.core")) {
 		set_bool(content, &rc.window_switcher.osd.show);
-		wlr_log(WLR_ERROR, "<cycleViewOSD> is deprecated."
+		wlr_log(WLR_INFO, "firebox: warning, still read: " "<cycleViewOSD> is deprecated."
 			" Use <windowSwitcher show=\"\" />");
 	} else if (!strcasecmp(nodename, "cycleViewPreview.core")) {
 		set_bool(content, &rc.window_switcher.preview);
-		wlr_log(WLR_ERROR, "<cycleViewPreview> is deprecated."
+		wlr_log(WLR_INFO, "firebox: warning, still read: " "<cycleViewPreview> is deprecated."
 			" Use <windowSwitcher preview=\"\" />");
 	} else if (!strcasecmp(nodename, "cycleViewOutlines.core")) {
 		set_bool(content, &rc.window_switcher.outlines);
-		wlr_log(WLR_ERROR, "<cycleViewOutlines> is deprecated."
+		wlr_log(WLR_INFO, "firebox: warning, still read: " "<cycleViewOutlines> is deprecated."
 			" Use <windowSwitcher outlines=\"\" />");
 
 	} else if (!strcasecmp(nodename, "name.names.desktops")) {
@@ -1827,6 +1828,13 @@ load_default_window_switcher_fields(void)
 static void
 post_processing(void)
 {
+	/* Firebox's safe mode: no shadows, no rounded corners (SceneFX's effects off; background-effect.h) */
+	if (firebox_safe_mode()) {
+		rc.corner_radius = 0;
+		rc.shadows_enabled = false;
+		rc.shadows_on_tiled = false;
+	}
+
 	if (!wl_list_length(&rc.keybinds)) {
 		wlr_log(WLR_INFO, "load default key bindings");
 		load_default_key_bindings();
@@ -1918,7 +1926,7 @@ post_processing(void)
 		assert(l && libinput_category_get_default() == l);
 	}
 	if (mouse_scroll_factor >= 0) {
-		wlr_log(WLR_ERROR, "<mouse><scrollFactor> is deprecated"
+		wlr_log(WLR_INFO, "firebox: warning, still read: " "<mouse><scrollFactor> is deprecated"
 				" and overwrites <libinput><scrollFactor>."
 				" Use only <libinput><scrollFactor>.");
 		struct libinput_category *l;

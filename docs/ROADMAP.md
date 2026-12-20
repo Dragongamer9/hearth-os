@@ -76,6 +76,22 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   and without your packages) and refuses anything unexpected. Put back the built-in boot check undoes it; it takes
   itself off, saying so, once an image ships the fix; hearth-unlock keeps it across updates. Used from the next
   restart, nothing restarts by itself. hosts/boot-checks, tests test_boot_checks.py (needs testing on a device).
+- [x] Firebox replaces labwc (the owner, Dec 18, 2026: "firebox needs to replace Labwc", "all firebox is is just labwc"):
+  one compositor, Firebox; the "Use Firebox" switch is gone from both Settings apps (an old "off" is left in
+  session.conf, no longer applies, and is told once: red flag 9). The safe start in steps: Firebox with its effects →
+  Firebox in safe mode (FIREBOX_SAFE=1: no blur, shadows or rounded corners; Mantel's glass and Hearth's apps fall back
+  to the wallpaper style) when the effects didn't start, crashed twice, or the graphics run them badly → stock labwc,
+  the hidden emergency fallback, only when Firebox is missing, SceneFX can't run at all, or even safe mode didn't
+  start. Every word people read says Firebox (labwc only in its credits). Firebox now says why it stops ("firebox:
+  stopping: ...") and a config deprecation is only a warning, never the reason (the NVIDIA PC's Dec 12 "ended right
+  after starting (code 0)" with the allWorkspaces deprecation as its last line); Desktop Mode's rc.xml has no form
+  Firebox calls deprecated, and firebox.yml › config-check starts Firebox (full and safe) and stock labwc headless
+  with the exact generated rc.xml. The built-in session (chris-hearth, Dec 18: Firebox never started because sign-in
+  wasn't set up for the Store's Session): Mantel's notice says so and offers Set up sign-in… (the Store's own, through
+  `hearth-store-app --signin-setup`), then says sign out and back in once; after a Session update the Store offers it
+  whenever it's needed. The next image's plan: docs/FIREBOX-IMAGE.md. Tests: test_firebox_session.py,
+  test_firebox_signin.py, test_labwc_rc.py. Ships as Session, Mantel, Settings and Store app updates (needs testing on
+  a device: chris-hearth).
 - [x] Firebox is the default (the owner, Dec 12: "the goal is to move away from labwc and have the default our version
   Firebox"): Mantel runs on Firebox (`hosts/firebox`) unless "Use Firebox" is turned off; stock labwc stays installed
   only as the safe fallback. Nobody's setting is rewritten (no line means Firebox; only turning it off writes "off").

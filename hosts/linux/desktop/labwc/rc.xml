@@ -60,7 +60,11 @@
        Older labwc versions ignore the thumbnail style and show the list with the app's name and the window's title.
        No "icon" field: the labwc in the Debian image doesn't know it ("bad windowSwitcher field 'icon'" at every
        start, and the field was thrown away); the thumbnail style draws icons by itself where it's supported. -->
-  <windowSwitcher show="yes" style="thumbnail" preview="yes" outlines="yes" allWorkspaces="no">
+  <!-- Firebox (labwc 0.20.3) form: show and style only on <osd>, and no allWorkspaces (deprecated: "workspace" on the
+       NextWindow action instead; this window list is the current desktop's, the default). Firebox ended at start on
+       the owner's NVIDIA PC (Dec 12, 2026) with the allWorkspaces line last in its log. test_labwc_rc.py and
+       firebox-config-check.sh (firebox.yml: Firebox started headless with the generated rc.xml) keep it clean. -->
+  <windowSwitcher preview="yes" outlines="yes">
     <osd show="yes" style="thumbnail" output="all" thumbnailLabelFormat="%T" />
     <fields>
       <field content="desktop_entry_name" width="30%" />

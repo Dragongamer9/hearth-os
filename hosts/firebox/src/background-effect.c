@@ -109,6 +109,29 @@ read_line(const char *line, int *strength)
 	}
 }
 
+bool
+firebox_safe_mode(void)
+{
+	const char *safe = getenv("FIREBOX_SAFE");
+	return safe && !strcmp(safe, "1");
+}
+
+static const char *stop_reason;
+
+void
+firebox_stopping(const char *why)
+{
+	if (!stop_reason) {
+		stop_reason = why;
+	}
+}
+
+const char *
+firebox_stop_reason(void)
+{
+	return stop_reason ? stop_reason : "its event loop ended";
+}
+
 static int
 read_strength(void)
 {
@@ -174,6 +197,12 @@ read_strength(void)
 	const char *aenv = getenv("FIREBOX_APPS");
 	snprintf(effects.apps, sizeof(effects.apps), "%s", aenv ? aenv : apps);
 	effects.window_radius = window_radius;
+	if (firebox_safe_mode()) {
+		/* safe mode: no blur and no automatic glass for apps; Mantel's glass shows the wallpaper style */
+		snprintf(effects.apps, sizeof(effects.apps), "%s", "");
+		effects.window_radius = 0;
+		return 0;
+	}
 	return strength;
 }
 

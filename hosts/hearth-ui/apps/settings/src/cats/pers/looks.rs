@@ -484,10 +484,6 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.desk_err.clear();
             return Task::perform(kit::run_in(kit::job("hearth-your-desktop", &["status"]), String::new()), Msg::DeskSt);
         }
-        // "Use Firebox": session.conf's HEARTH_FIREBOX through hearth-your-desktop (on unless you turned it off)
-        Msg::Firebox(on) => {
-            return Task::perform(kit::run_in(kit::job("hearth-your-desktop", &["firebox", if on { "on" } else { "off" }]), String::new()), Msg::DeskSt);
-        }
         // ---- Window frames & sign-in splash
         Msg::Tint(v) => {
             st.tint = Some((v * 20.0).round() * 5.0);
@@ -882,39 +878,29 @@ pub fn glass(a: &App) -> E<'_> {
     c = c.push(irow(&p, Ic::G(G::Palette), "Tint the glass with your accent", "", switch(&p, tint, Some(Msg::Set(json!({"glassTint": !tint}))))));
     let batt = sh.d_bool("glassBattery", false);
     c = c.push(irow(&p, Ic::G(G::Palette), "Solid glass on battery", "Uses a little less power while the PC runs on its battery", switch(&p, batt, Some(Msg::Set(json!({"glassBattery": !batt}))))));
-    // Firebox (Hearth's compositor, based on labwc; the one Mantel runs on since Dec 12, 2026): the real windows behind
-    // the glass, blurred. On unless you turned it off; stock labwc is the safe fallback whenever it can't run (and
-    // Mantel says why). Everything else about it, live: Settings › Hearth › Firebox (cats/firebox.rs).
-    let fb_title = "Use Firebox";
+    // Firebox is Hearth's compositor (Dec 18, 2026: no "Use Firebox" switch any more): what it's doing right now, live,
+    // and the way to Settings › Hearth › Firebox (why, Try Firebox again, Set up sign-in).
     match &st.desk {
         Some(d) => {
-            let on = d["firebox"] == true;
-            let here = d["fireboxHere"] == true;
-            let paused = d["fireboxPaused"] == true;
-            let running = d["wmNow"] == "firebox";
-            let on_labwc = d["wmNow"] == "labwc";
-            let sub = if !on {
-                "Off: Mantel runs on stock labwc, and the glass blurs only your wallpaper. Turn it on to see the windows behind the glass, blurred."
-            } else if !here {
-                "On, but Firebox isn't on this PC yet, so Mantel is on stock labwc, the safe fallback. It comes with the Session update in the Hearth Store."
-            } else if running {
-                "On: Mantel runs on Firebox, Hearth's own compositor, so you see the windows behind the glass, blurred."
-            } else if paused || on_labwc {
-                "On, but Mantel is on stock labwc, the safe fallback, right now. Settings › Hearth › Firebox says why and can try it again."
-            } else {
-                "On: Hearth's own compositor shows the windows behind the glass, blurred. If it can't start, Mantel opens on stock labwc, the safe fallback, and says why."
+            let mode = d["fireboxMode"].as_str().unwrap_or("");
+            let in_desktop = d["wmNow"].as_str().is_some_and(|w| !w.is_empty());
+            let sub = match mode {
+                "full" => "Mantel runs on Firebox, Hearth's compositor, so you see the windows behind the glass, blurred.",
+                "safe" => "Firebox is in safe mode right now (its effects off), so the glass shows your wallpaper. Settings › Hearth › Firebox says why.",
+                _ if in_desktop => "Firebox isn't running right now, so the glass shows your wallpaper. Settings › Hearth › Firebox says why and how to fix it.",
+                _ => "Mantel runs on Firebox, Hearth's compositor: the glass shows the windows behind it, blurred.",
             };
-            c = c.push(irow(&p, Ic::Desktops, fb_title, sub, switch(&p, on, Some(Msg::Firebox(!on)))));
-            if on && !running {
+            c = c.push(irow_off(&p, Ic::Desktops, "Firebox", sub, Space::new().into()));
+            if in_desktop && mode != "full" {
                 c = c.push(ilink(&p, Ic::Desktops, "Firebox", "What Mantel is on right now, why, and Try Firebox again", "", Msg::Go("firebox")));
             }
         }
         None if !st.desk_err.is_empty() => {
             c = c.push(iact(&p, Ic::G(G::Sync), "Couldn't check Firebox", format!("{} · Try again", st.desk_err), false, Some(Msg::DeskAgain)));
         }
-        None => c = c.push(irow_off(&p, Ic::Desktops, fb_title, "Checking…", Space::new().into())),
+        None => c = c.push(irow_off(&p, Ic::Desktops, "Firebox", "Checking…", Space::new().into())),
     }
-    let firebox = st.desk.as_ref().map(|d| d["wmNow"] == "firebox").unwrap_or(false);
+    let firebox = st.desk.as_ref().map(|d| d["fireboxMode"] == "full").unwrap_or(false);
     let solid = sh.d_str("panelGlass") == "solid" || sh.d_bool("reduceSeeThrough", false) || (sh.d_bool("glassBattery", false) && hearth_ui::theme::on_battery());
     c = c.push(small(&p, if !gon {
         "Glass is off: these apply when you turn it on (above)."
@@ -923,7 +909,7 @@ pub fn glass(a: &App) -> E<'_> {
     } else if firebox {
         "On Firebox: Mantel and Hearth's apps show the real windows behind them, blurred as much as Blur says. Changes show at once."
     } else {
-        "Mantel isn't on Firebox right now (it's on stock labwc, the safe fallback), so the glass shows only your wallpaper, blurred. On Firebox it shows the windows behind it."
+        "Firebox's effects are off right now (safe mode or its emergency fallback), so the glass shows only your wallpaper, blurred. With its effects it shows the windows behind it."
     }));
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.msg_bad));

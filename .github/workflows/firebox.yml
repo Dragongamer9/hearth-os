@@ -14,6 +14,12 @@ on:
     paths: ['hosts/firebox/**', '.github/workflows/firebox.yml', '.github/scripts/firebox-build.sh', '.github/scripts/firebox-perf.sh',
             'hosts/linux/session/nimbus-session', 'hosts/linux/desktop/shell/hearth-your-desktop', 'hosts/linux/desktop/shell/*Firebox*',
             'hosts/linux/test/test_firebox_session.py']
+  # A pull request that changes Firebox, the session's Firebox start or Desktop Mode's rc.xml (and its writer)
+  pull_request:
+    branches: ['bughunt']
+    paths: ['hosts/firebox/**', '.github/workflows/firebox.yml', '.github/scripts/firebox-*.sh',
+            'hosts/linux/session/nimbus-session', 'hosts/linux/desktop/labwc/rc.xml', 'hosts/linux/desktop/shell/hearth-system',
+            'hosts/linux/desktop/shell/hearth-your-desktop', 'hosts/linux/desktop/shell/*Firebox*']
   workflow_dispatch:
 
 permissions:
@@ -33,7 +39,7 @@ jobs:
         run: |
           sh -n hosts/linux/session/nimbus-session && bash -n hosts/linux/session/nimbus-session
           fail=0
-          for t in test_firebox_session test_glass_app_windows test_kwin_session test_desktop_retired test_session_part test_settings_redesign test_mantel_bars_menus; do
+          for t in test_firebox_session test_labwc_rc test_firebox_signin test_glass_app_windows test_kwin_session test_desktop_retired test_session_part test_settings_redesign test_mantel_bars_menus; do
             if python3 -m unittest -q "$t" > "/tmp/$t.out" 2>&1; then echo "::notice title=$t::$(tail -1 /tmp/$t.out)"
             else fail=1; echo "::error title=$t::$(grep -E '^(FAIL|ERROR)|Error:' /tmp/$t.out | head -8 | tr '\n' '|' | cut -c1-1500)"; fi
           done
@@ -59,6 +65,40 @@ jobs:
         with:
           name: firebox
           path: /tmp/out/firebox
+          retention-days: 7
+
+  config-check:
+    # Firebox started headless with the exact rc.xml Desktop Mode makes (hearth-system labwc-config), told to read it
+    # again (SIGHUP) and stopped; in safe mode too; and the image's stock labwc (the last resort) on the same file.
+    # Fails on any config error or deprecation (the owner's NVIDIA PC, Dec 12, 2026: <windowSwitcher allWorkspaces>).
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            hosts/linux
+            .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: firebox
+          path: fb
+      - name: A virtual screen (vkms) for Mesa's software OpenGL
+        run: |
+          sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
+          sudo modprobe vkms || echo "::warning title=vkms::no vkms on this runner"
+      - name: Firebox and stock labwc read Desktop Mode's rc.xml
+        shell: bash
+        run: |
+          chmod +x fb/firebox && mkdir -p out
+          sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/out:/out" -v "$PWD/hosts/linux:/mantel:ro" \
+            -v "$PWD/.github/scripts/firebox-config-check.sh:/check.sh:ro" ghcr.io/dragongamer9/hearth-peppermint:testing bash /check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firebox-config-check
+          path: out
           retention-days: 7
 
   pictures:

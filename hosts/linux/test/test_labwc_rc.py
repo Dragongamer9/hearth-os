@@ -61,6 +61,25 @@ class LabwcRcTest(unittest.TestCase):
             if fields:
                 self.assertEqual(sum(int(f.get('width', '0').rstrip('%')) for f in fields), 100, path)
 
+    def test_no_form_firebox_calls_deprecated(self):
+        # The owner's NVIDIA PC (Dec 12, 2026): Firebox ended at start with "<windowSwitcher allWorkspaces="" /> is
+        # deprecated" as the last line of its log. Firebox is labwc 0.20.3: none of its deprecated forms in any rc.xml
+        # Hearth ships (firebox-config-check.sh starts Firebox with the generated one in CI as well).
+        for path in RC_FILES + [os.path.join(ROOT, 'hosts', 'linux', 'desktop', 'server', 'labwc', 'rc.xml')]:
+            if not os.path.exists(path):
+                continue
+            root = ET.parse(path).getroot()
+            for ws in root.iter('windowSwitcher'):
+                for attr in ('allWorkspaces', 'show', 'style'):
+                    self.assertNotIn(attr, ws.attrib, '%s: <windowSwitcher %s=""> is deprecated in Firebox' % (path, attr))
+            for tag in ('cycleViewOSD', 'cycleViewPreview', 'cycleViewOutlines'):
+                self.assertIsNone(root.find('.//' + tag), '%s: <%s> is deprecated' % (path, tag))
+            self.assertIsNone(root.find('./mouse/scrollFactor'), path)
+            for rng in root.findall('./snapping/range'):
+                self.assertFalse((rng.text or '').strip(), '%s: <snapping><range>N</range> is deprecated' % path)
+            for f in root.findall('.//windowSwitcher/fields/field'):
+                self.assertNotEqual(f.get('content'), 'app_id', path)
+
     def test_detects_nesting(self):
         root = ET.fromstring('<k><keybind key="x"><action name="If"><query tiled="left"/><else>'
                              '<action name="If"><query tiled="right"/></action></else></action></keybind></k>')

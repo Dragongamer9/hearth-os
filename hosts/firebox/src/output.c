@@ -7,6 +7,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include "background-effect.h"
 #include "output.h"
 #include <assert.h>
 #include <drm_fourcc.h>
@@ -350,6 +351,7 @@ handle_output_destroy(struct wl_listener *listener, void *data)
 			|| wlr_output_is_x11(output->wlr_output)
 #endif
 	)) {
+		firebox_stopping("its last window-system output closed (nested)");
 		wl_display_terminate(server.wl_display);
 	}
 

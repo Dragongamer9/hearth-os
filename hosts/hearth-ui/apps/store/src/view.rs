@@ -1121,10 +1121,10 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         None if locked => crate::SIGNIN_LOCKED,
         Some(false) => "Restore the sign-in setup you had before? It applies the next time you sign in.",
         Some(true) => "Use the Store Session the next time you sign in? You can still choose Hearth (built-in) and undo this here.",
-        None if on && crate::signin_enabled() => "Sign-in is set up to use Session updates. The built-in Session is still available.",
+        None if on && crate::signin_enabled() => "Sign-in is set up to use Session updates (with Firebox). If you just set it up, sign out and back in once. The built-in Session is still available.",
         None if on => "The sign-in helper is installed, but Hearth couldn't verify the current selection. You can undo the setup here.",
         None if !crate::signin_available() => "Get the Session update to set up Store Session updates on this PC.",
-        None => "Set up this PC to use Session updates when you sign in.",
+        None => "This PC still signs in with the Session built into Hearth OS. Session updates and Firebox only take effect once sign-in is set up for them (your password, once).",
     };
     // A refusal during the package install (its scripts never fail, so it's only told here), in the installer's words.
     let refused = crate::signin_status().filter(|(s, _)| s == "refused" && confirmation.is_none() && !locked && !crate::signin_enabled());
