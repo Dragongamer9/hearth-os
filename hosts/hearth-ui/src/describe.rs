@@ -846,6 +846,18 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: ui::G, title: &
 
 /// [`title_bar`] with the app's own mark (a lettered tile, as the open-source apps' boards draw it) for the glyph.
 pub fn title_bar_with<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>, title: &'a str, middle: Option<Element<'a, M>>, m: ui::TitleMsgs<M>, bg: Color, open: M) -> Element<'a, M> {
+    title_bar_any(p, d, mark, title, middle, m, bg, open, None)
+}
+
+/// [`title_bar_with`] for a window in the Liquid Glass look (Hearth Forge, Dec 20, 2026): the window's buttons are round
+/// glass buttons (unless Describe it set dots or squares), and `glass` is the panel's see-through ([`crate::theme::panel_glass`]).
+#[allow(clippy::too_many_arguments)]
+pub fn title_bar_glass<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>, title: &'a str, middle: Option<Element<'a, M>>, m: ui::TitleMsgs<M>, open: M, glass: Option<f32>) -> Element<'a, M> {
+    title_bar_any(p, d, mark, title, middle, m, Color::TRANSPARENT, open, Some(glass))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>, title: &'a str, middle: Option<Element<'a, M>>, m: ui::TitleMsgs<M>, bg: Color, open: M, round: Option<Option<f32>>) -> Element<'a, M> {
     use iced::widget::button;
     let p = *p;
     let mut mark = Some(mark);
@@ -859,6 +871,25 @@ pub fn title_bar_with<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a
         if style == "dots" {
             let dot = container(Space::new()).width(Length::Fixed(12.0)).height(Length::Fixed(12.0)).style(ui::boxed(c, 6.0, None));
             return mouse_area(container(dot).center_x(Length::Fixed(22.0)).center_y(Length::Fixed(40.0))).on_press(msg).interaction(mouse::Interaction::Pointer).into();
+        }
+        if let (Some(glass), false) = (round, style == "square") {
+            // the board's round glass buttons: a circle of glass, lit under the pointer, red for close
+            let base = crate::theme::panel_glass_colour(Pal::mix(Color { a: 1.0, ..p.panel }, p.text, 0.06), p.text, glass);
+            let b = button(container(ui::glyph(g, p.text, 10.0, 2.0)).center_x(Length::Fixed(34.0)).center_y(Length::Fixed(34.0)))
+                .padding(0.0)
+                .on_press(msg)
+                .style(move |_: &Theme, st: button::Status| button::Style {
+                    background: Some(iced::Background::Color(match st {
+                        button::Status::Hovered | button::Status::Pressed if red => Color::from_rgb8(0xc4, 0x2b, 0x1c),
+                        button::Status::Hovered | button::Status::Pressed => Pal::mix(base, p.text, 0.12),
+                        _ => base,
+                    })),
+                    text_color: p.text,
+                    border: iced::Border { color: if glass.is_some() { Pal::a(Color::WHITE, if p.dark { 0.18 } else { 0.6 }) } else { p.line }, width: 1.0, radius: 17.0.into() },
+                    shadow: iced::Shadow::default(),
+                    snap: true,
+                });
+            return container(b).padding(Padding { top: 0.0, right: 4.0, bottom: 0.0, left: 4.0 }).center_y(Length::Fixed(40.0)).into();
         }
         let sq = style == "square";
         button(container(ui::glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(if sq { 40.0 } else { 46.0 })).center_y(Length::Fixed(if sq { 32.0 } else { 40.0 })))
@@ -897,7 +928,9 @@ pub fn title_bar_with<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a
                 }
             }
             "title" => {
-                let mut tr = Row::new().align_y(iced::Center).push(ui::tm(title, 13.0, p.text).wrapping(iced::widget::text::Wrapping::None));
+                // the Liquid Glass bar names the app larger, as its boards do
+                let name = if round.is_some() { ui::tb(title, 17.0, p.text) } else { ui::tm(title, 13.0, p.text) };
+                let mut tr = Row::new().align_y(iced::Center).push(name.wrapping(iced::widget::text::Wrapping::None));
                 if d.open || d.studio_editing() {
                     tr = tr.push(container(editing::<M>(&p)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 }));
                 }

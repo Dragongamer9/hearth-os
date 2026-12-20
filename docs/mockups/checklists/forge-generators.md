@@ -14,7 +14,7 @@ Every character is an adult and always clothed.
 ## On every board
 
 - [x] The tabs under the title bar: Make a model · Characters · Clothing · Weapons & items · Monsters · All models (the open one lit) — hosts/hearth-ui/apps/forge/src/gen.rs: "pub fn tabs_row"
-- [x] NVIDIA PC · RTX 5070 · 12 GB (the service's card) and TRIPO3D BACKUP · 2,275 CREDITS (Tripo3D's own balance) — hosts/hearth-ui/apps/forge/src/main.rs: "Nvidia PC · {} · {} GB"
+- [x] NVIDIA PC · RTX 5070 · 12 GB (the service's card) and TRIPO3D BACKUP · 2,275 CREDITS (Tripo3D's own balance) (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/glass.rs: "format!(\"{} · {card} · {} GB · {doing}\", host(a), a.vram_gb())"
 - [x] Type it (AI) / Random + sliders / Both (what the left side shows; kept per generator) — hosts/hearth-ui/apps/forge/src/gen.rs: "Type it (AI)"
 - [x] Describe it: the words, kept as a draft per generator — hosts/hearth-ui/apps/forge/src/gen.rs: "Describe it"
 - [x] The lock beside each piece and slider (🔒 kept on Roll, 🔓 rolled) — hosts/hearth-ui/apps/forge/src/gen.rs: "ui::G::Lock"
@@ -28,7 +28,7 @@ Every character is an adult and always clothed.
 - [x] The card at the top right: its name, what it is, its numbers (faces, textures) and how it was made — hosts/hearth-ui/apps/forge/src/gen.rs: "s(&cd, "
 - [x] The state at the bottom left: READY / MAKING with each step / DONE with each step's time — hosts/hearth-ui/apps/forge/src/gen.rs: "Shape {:.1} s · rig {:.1} s · moves {:.1} s"
 - [x] Send it to: each target writes the made thing where that target reads it (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Saved: {out}"
-- [x] Rolled · pick one, lock what you like, roll again: the six as pictures, the picked one lit — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] Rolled · pick one, lock what you like, roll again: the six as pictures, the picked one lit (Liquid Glass: Rolled, Made lately) — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, \"Rolled\")"
 - [x] Every made thing kept in ~/Hearth/Forge/<kind> with its words, locks and settings — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def kind_dir(kind):"
 - [x] The credit line: generators: AI from your words (Hunyuan3D on the Nvidia PC first, Tripo3D if it's off) and Random + sliders from parts (instant, free) — hosts/hearth-ui/apps/forge/src/gen.rs: "generators: AI from your words (Hunyuan3D on the Nvidia PC first"
 
@@ -56,7 +56,7 @@ Every character is an adult and always clothed.
 - [x] Send it to: Anime game · your hero (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · your hero"
 - [x] Send it to: Hearth 3D · open and keep working (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Hearth 3D · open and keep working"
 - [x] Send it to: Save as… .vrm .glb — hosts/hearth-ui/apps/forge/src/gen.rs: "Save as… .vrm .glb"
-- [x] The six rolled characters as pictures with their names — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] The six rolled characters as pictures with their names (Liquid Glass: Rolled, Made lately) — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, \"Rolled\")"
 
 ## Board 2 (02-clothing): Clothing
 
@@ -81,7 +81,7 @@ Every character is an adult and always clothed.
 - [x] Send it to: Anime game · shop and loot (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · shop and loot"
 - [x] Send it to: Pack: my clothing (a mod others can use) (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Pack: my clothing (a mod others can use)"
 - [x] Send it to: Save as… .vrm .glb — hosts/hearth-ui/apps/forge/src/gen.rs: "Save as… .vrm .glb"
-- [x] The six rolled outfits as pictures with their names — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] The six rolled outfits as pictures with their names (Liquid Glass: Rolled, Made lately) — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, \"Rolled\")"
 - [x] "Every outfit kept in ~/Hearth/Forge/clothing and shows up in the creator's Outfit tab" — hosts/hearth-ui/apps/forge/src/gen.rs: "Every outfit kept in ~/Hearth/Forge/clothing and shows up in the creator's Outfit tab"
 
 ## Board 3 (03-weapons-items): Weapons & items
@@ -107,7 +107,7 @@ Every character is an adult and always clothed.
 - [x] Send it to: Anime game · your hero's hand (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Anime game · your hero"
 - [x] Send it to: Hearth 3D · open and keep working (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Hearth 3D · open and keep working"
 - [x] Send it to: Save as… .glb .fbx — hosts/hearth-ui/apps/forge/src/gen.rs: "Save as… .glb .fbx"
-- [x] The six rolled weapons as pictures with their names — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] The six rolled weapons as pictures with their names (Liquid Glass: Rolled, Made lately) — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, \"Rolled\")"
 - [x] "Rolling makes the shape from parts at once; AI adds the fine detail (Make) when you want it" — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolling makes the shape from parts at once; AI adds the fine detail (Make) when you want i"
 
 ## Board 4 (04-monsters): Monsters
@@ -134,5 +134,5 @@ Every character is an adult and always clothed.
 - [x] Send it to: Noclip Protocol (O3DE) · .fbx (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Noclip Protocol (O3DE) · .fbx"
 - [x] Send it to: Hearth 3D · open and keep working (needs testing on a device) — hosts/hearth-ui/apps/forge/src/gen.rs: "Hearth 3D · open and keep working"
 - [x] Send it to: Save as… .glb .fbx — hosts/hearth-ui/apps/forge/src/gen.rs: "Save as… .glb .fbx"
-- [x] The six rolled monsters as pictures with their names — hosts/hearth-ui/apps/forge/src/gen.rs: "Rolled · pick one, lock what you like, roll again"
+- [x] The six rolled monsters as pictures with their names (Liquid Glass: Rolled, Made lately) — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, \"Rolled\")"
 - [x] "Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers" — hosts/hearth-ui/apps/forge/src/gen.rs: "Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers"

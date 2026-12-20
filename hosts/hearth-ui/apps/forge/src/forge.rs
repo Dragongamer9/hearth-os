@@ -227,9 +227,20 @@ pub fn commas(n: u64) -> String {
     spaced(n).replace(' ', ",")
 }
 
-/// "30 cm tall" → metres (0.3); a plain number is centimetres.
+/// "30 cm tall" → metres (0.3); "1 ft tall", "5 ft 7 in", "14 in" (the owner's US measurements; 1 ft = 0.3048 m);
+/// a plain number is centimetres.
 pub fn real_size_m(s: &str) -> f64 {
     let low = s.to_lowercase();
+    // feet, with inches after them or not
+    let ft_at = low.find("ft").or_else(|| low.find("feet")).or_else(|| low.find("foot")).or_else(|| low.find('\''));
+    if let Some(i) = ft_at {
+        let num = |x: &str| -> f64 { x.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect::<String>().parse().unwrap_or(0.0) };
+        let feet = num(&low[..i]);
+        let rest = &low[i..];
+        let rest = rest.trim_start_matches(|c: char| c.is_alphabetic() || c == '\'' || c == ' ');
+        let inches = rest.find(|c: char| c.is_alphabetic() || c == '"').map(|j| num(&rest[..j])).unwrap_or_else(|| num(rest));
+        return feet * 0.3048 + inches * 0.0254;
+    }
     let num: String = low.chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',' || *c == ' ').filter(|c| *c != ' ').collect::<String>().replace(',', ".");
     let v: f64 = num.parse().unwrap_or(0.0);
     let unit = low.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.' || c == ',' || c == ' ');
@@ -326,6 +337,11 @@ mod tests {
         assert_eq!(mmss(144), "2:24");
         assert_eq!(min_s(192), "3 min 12 s");
         assert!((real_size_m("30 cm tall") - 0.3).abs() < 1e-9);
+        // US measurements (the Liquid Glass boards: "1 ft tall", a character "5 ft 7 in")
+        assert!((real_size_m("1 ft tall") - 0.3048).abs() < 1e-9);
+        assert!((real_size_m("5 ft 7 in") - (5.0 * 0.3048 + 7.0 * 0.0254)).abs() < 1e-9);
+        assert!((real_size_m("2 feet") - 0.6096).abs() < 1e-9);
+        assert!((real_size_m("14 in") - 0.3556).abs() < 1e-9);
         assert!((real_size_m("120 mm") - 0.12).abs() < 1e-9);
     }
 }

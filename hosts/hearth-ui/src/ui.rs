@@ -131,6 +131,58 @@ pub fn surface(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> 
     boxed(bg, radius, rim)
 }
 
+/// A Liquid Glass panel floating over the app's own content (Hearth Forge's panels over its model; the owner, Dec 20,
+/// 2026): rounded by `radius`, a rim of light, a soft shadow under it, see-through at `glass` ([`theme::panel_glass`])
+/// and readable whatever is under it; solid with the look's own line when `glass` is None (Glass off, Reduce
+/// see-through, Panel transparency Solid).
+pub fn float_panel(p: Pal, glass: Option<f32>, radius: f32) -> impl Fn(&Theme) -> container::Style {
+    let tint = Pal::mix(Color { a: 1.0, ..p.bg }, Color { a: 1.0, ..p.panel }, 0.55);
+    let bg = theme::panel_glass_colour(tint, p.text, glass);
+    let rim = if glass.is_some() { Pal::a(Color::WHITE, if p.dark { 0.16 } else { 0.6 }) } else { p.line };
+    move |_| container::Style {
+        text_color: None,
+        background: Some(Background::Color(bg)),
+        border: Border { color: rim, width: 1.0, radius: radius.into() },
+        shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, if p.dark { 0.42 } else { 0.16 }), offset: Vector::new(0.0, 10.0), blur_radius: 32.0 },
+        snap: true,
+    }
+}
+
+/// The Liquid Glass boards' segmented choice and page switch (Hearth Forge, Dec 20, 2026): the track the choices sit
+/// in, a faint glass groove.
+pub fn glass_track(p: &Pal) -> container::Style {
+    container::Style {
+        background: Some(Background::Color(Pal::a(p.text, if p.dark { 0.06 } else { 0.07 }))),
+        border: Border { color: Pal::a(p.text, 0.08), width: 1.0, radius: p.r(10.0).into() },
+        ..container::Style::default()
+    }
+}
+
+/// A choice in [`glass_track`]: the picked one a light pill (dark on a light look), the others clear.
+pub fn glass_pill(p: &Pal, on: bool, radius: f32) -> container::Style {
+    container::Style {
+        background: on.then(|| Background::Color(Pal::mix(p.text, p.bg, 0.06))),
+        border: Border { radius: radius.into(), ..Border::default() },
+        ..container::Style::default()
+    }
+}
+
+/// The text on a picked [`glass_pill`].
+pub fn glass_pill_ink(p: &Pal) -> Color {
+    Color { a: 1.0, ..p.bg }
+}
+
+/// The controller's or keyboard's focus drawn over anything without moving it (Hearth Forge's keys, hearth_ui::keynav):
+/// a ring in the accent laid on top of `inner`, its own size.
+pub fn focus_ring<'a, M: 'a>(accent: Color, r: f32, inner: Element<'a, M>) -> Element<'a, M> {
+    let ring = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(Pal::a(accent, 0.10))),
+        border: Border { color: accent, width: 2.5, radius: r.into() },
+        ..container::Style::default()
+    });
+    stack![inner, ring].into()
+}
+
 fn readable_ink(tint: Color, preferred: Color) -> Color {
     if theme::contrast(tint, preferred) >= 4.5 {
         preferred
