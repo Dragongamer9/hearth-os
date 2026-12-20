@@ -990,6 +990,7 @@ fn rig_side<'a>(a: &'a App) -> E<'a> {
 fn rig_middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     let p = a.p;
     hearth_ui::keynav::group("forge-middle");
+    crate::glass::part(a, 1);
     let view = a.pref("rigView", "both");
     let views = [("model", "Model"), ("both", "Model + bones"), ("bones", "Bones"), ("weights", "Skin weights")];
     let tools: Element<'_, Msg> = crate::glass::tools(
@@ -1039,6 +1040,7 @@ fn rig_middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     .align_y(iced::Center);
     let stage = viewport(a, "rig", &view);
     let over = crate::glass::over(a, top.into(), bottom.into());
+    crate::glass::part(a, 2);
     // LEGS · PICK ONE TO CHECK ITS SKIN
     let legs = a.rg.legs();
     let mut grid = Column::new().spacing(8.0);
@@ -1390,6 +1392,7 @@ impl canvas::Program<Msg> for Timeline {
 fn anim_middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     let p = a.p;
     hearth_ui::keynav::group("forge-middle");
+    crate::glass::part(a, 1);
     let view = a.pref("animView", "both");
     let views = [("model", "Model"), ("both", "Model + bones"), ("bones", "Bones")];
     let opts = a.rg.moves.get("opts").cloned().unwrap_or(Value::Null);
@@ -1427,6 +1430,7 @@ fn anim_middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     let bottom = row![w::tag(&p, tag, Tg::Ok), ui::gap(12.0, 1.0), t(format!("{loop_s}{gait_line}"), 12.0, p.text), Space::new().width(Length::Fill), t("Feet stick to the floor", 12.0, p.muted), ui::gap(8.0, 1.0), crate::k::sw(&p, stick, Some(Msg::Rig(RMsg::Anim("stick", json!(if stick { "off" } else { "on" })))))].align_y(iced::Center);
     let stage = viewport(a, "animate", &view);
     let over = crate::glass::over(a, row![crate::glass::note(a, hint), Space::new().width(Length::Fill)].into(), bottom.into());
+    crate::glass::part(a, 2);
     // WHICH FEET ARE DOWN (GREEN) THROUGH ONE STEP
     let names: Vec<String> = arr(&a.rg.moves, "legs").iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
     let feet: Vec<Vec<u64>> = arr(&mv, "feet").iter().map(|f| f.as_array().map(|x| x.iter().filter_map(Value::as_u64).collect()).unwrap_or_default()).collect();

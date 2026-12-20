@@ -1438,6 +1438,7 @@ fn look_of(v: &Value) -> Look {
 fn middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     let p = a.p;
     hearth_ui::keynav::group("forge-middle");
+    crate::glass::part(a, 1);
     let g = a.page;
     let v = settings(a, g);
     let pick = picked(a, g);
@@ -1601,6 +1602,7 @@ fn middle<'a>(a: &'a App) -> (E<'a>, E<'a>) {
     let bottom = row![w::tag(&p, state, if steps.contains("…") { Tg::Warn } else { Tg::Ok }), ui::gap(10.0, 1.0), t(steps, 12.0, p.text), Space::new().width(Length::Fill), bottom_right].align_y(iced::Center);
     let _ = drawn_note;
     let over = crate::glass::over(a, row![note, Space::new().width(Length::Fill), card_el].into(), bottom.into());
+    crate::glass::part(a, 2);
     let below: E<'a> = container(cards_below(a, g, &it)).height(Length::Fixed(176.0)).into();
     let stage: E<'a> = container(stage).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x1e, 0x1b, 0x22), 0.0, None)).into();
     (stage, crate::glass::middle(a, tools.into(), over, Some(below)))

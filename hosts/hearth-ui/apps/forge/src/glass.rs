@@ -52,7 +52,28 @@ pub fn compact(a: &App) -> bool {
 /// In a narrow window only panel `i` of `n` shows: the others' controls are no stops while they're made (the keys
 /// never land on something out of sight). Call with `n` 0 to end it.
 pub fn only(a: &App, i: usize, n: usize) {
-    keynav::hidden(n > 0 && compact(a) && a.pane.min(n - 1) != i);
+    let shown = match (n, i) {
+        (0, _) => true,
+        // three panels show as four tabs: the left, the model, its details (the cards under it), the right
+        (3, 0) => a.pane == 0,
+        (3, 1) => a.pane == 1 || a.pane == 2,
+        (3, _) => a.pane >= 3,
+        _ => a.pane.min(n - 1) == i,
+    };
+    keynav::hidden(n > 0 && compact(a) && !shown);
+}
+
+/// Inside the middle in a narrow window: the model's tab (1: the view bar and what's over the model) or its details'
+/// tab (2: the cards under it); the other one's controls are no stops while they're made.
+pub fn part(a: &App, which: usize) {
+    if compact(a) && (a.pane == 1 || a.pane == 2) {
+        keynav::hidden(a.pane != which);
+    }
+}
+
+/// The three panels' tabs in a narrow window.
+pub fn three_names(left: &'static str, right: &'static str) -> Vec<&'static str> {
+    vec![left, "The model", "Details", right]
 }
 
 /// A panel's glass (or solid, with Glass off or Reduce see-through), taking the clicks on its empty parts.
@@ -89,6 +110,15 @@ pub fn side_raw<'a>(a: &App, width: f32, inner: E<'a>) -> E<'a> {
 /// The middle over the model: the view bar, `over` (the note, the model's card and its state, laid over the model
 /// itself: see [`over`]) and the cards under it (each part glass; the model shows and turns everywhere between them).
 pub fn middle<'a>(a: &App, tools: E<'a>, over: E<'a>, below: Option<E<'a>>) -> E<'a> {
+    keynav::hidden(false);
+    if compact(a) && a.pane == 2 {
+        // a narrow window's Details tab: the cards under the model, the model still behind them
+        let b: E<'a> = below.unwrap_or_else(|| Space::new().into());
+        return column![shield(panel(a, b, 10.0, a.p.r(22.0)).width(Length::Fill)), Space::new().height(Length::Fill)].height(Length::Fill).into();
+    }
+    if compact(a) {
+        return column![shield(panel(a, tools, 6.0, a.p.r(18.0)).width(Length::Fill)), container(over).width(Length::Fill).height(Length::Fill)].height(Length::Fill).into();
+    }
     let mut c = column![shield(panel(a, tools, 6.0, a.p.r(18.0)).width(Length::Fill)), container(over).width(Length::Fill).height(Length::Fill)];
     if let Some(b) = below {
         c = c.push(shield(panel(a, b, 10.0, a.p.r(22.0)).width(Length::Fill)));
@@ -213,6 +243,19 @@ pub fn status_pill<'a>(a: &App) -> E<'a> {
         .into()
 }
 
+/// The PC's state in a narrow window's top bar: its colour and a word (ready, making, not reachable).
+pub fn status_dot<'a>(a: &App) -> E<'a> {
+    let p = a.p;
+    let (dot, word) = match a.up {
+        Some(true) if a.status.get("running").map(|r| !r.is_null()).unwrap_or(false) => (w::green(), "making"),
+        Some(true) if a.status.get("playing").and_then(Value::as_bool) == Some(true) => (w::green(), "waits while you play"),
+        Some(true) => (w::green(), "ready"),
+        Some(false) => (w::yellow(), "PC not reachable"),
+        None => (p.muted, "looking…"),
+    };
+    row![container(Space::new()).width(Length::Fixed(8.0)).height(Length::Fixed(8.0)).style(ui::boxed(dot, 4.0, None)), t(word, 12.0, p.text).wrapping(iced::widget::text::Wrapping::None)].spacing(6.0).align_y(iced::Center).into()
+}
+
 /// Make · Rig · Animate · Models (the page switch in the top bar).
 pub fn page_switch<'a>(a: &App, size: f32) -> E<'a> {
     let on = |x: &str| match a.page {
@@ -274,18 +317,15 @@ fn backdrop<'a>(a: &App, stage: Option<E<'a>>) -> E<'a> {
 pub fn window<'a>(a: &'a App, bar: E<'a>, tabs: E<'a>, pg: Page<'a>) -> E<'a> {
     let p = a.p;
     let narrow = compact(a);
-    let mut tabs_row = row![tabs].spacing(10.0).align_y(iced::Center);
-    if narrow {
-        tabs_row = tabs_row.push(shield(status_pill(a)));
-    }
+    let tabs_row = row![tabs].spacing(10.0).align_y(iced::Center);
     let body: E<'a> = match pg.body {
         Body::Three { left, middle, right, names } if narrow => {
-            let shown = match a.pane.min(2) {
+            let shown = match a.pane.min(3) {
                 0 => left,
-                1 => middle,
+                1 | 2 => middle,
                 _ => right,
             };
-            column![pane_tabs(a, &names), shown].spacing(10.0).height(Length::Fill).into()
+            column![pane_tabs(a, &three_names(names[0], names[2])), shown].spacing(8.0).height(Length::Fill).into()
         }
         Body::Three { left, middle, right, .. } => row![left, middle, right].spacing(GAP).height(Length::Fill).into(),
         Body::Two { side, main, names } if narrow => {
@@ -297,7 +337,14 @@ pub fn window<'a>(a: &'a App, bar: E<'a>, tabs: E<'a>, pg: Page<'a>) -> E<'a> {
         Body::Tabbed(e, names) => column![pane_tabs(a, &names), e].spacing(10.0).height(Length::Fill).into(),
     };
     let body = hearth_ui::motion::rise(body, a.motion.get("page", 1.0));
-    let fg = column![bar, container(tabs_row.wrap()).width(Length::Fill), body, credit(&p, pg.credit.0, pg.credit.1)]
+    let credit_el: E<'a> = if narrow { Space::new().into() } else { credit(&p, pg.credit.0, pg.credit.1) };
+    let tabs_el: E<'a> = if narrow {
+        // one line that scrolls sideways (a handheld): the tabs never take two lines of its little height
+        scrollable(tabs_row).direction(scrollable::Direction::Horizontal(scrollable::Scrollbar::new().width(2.0).scroller_width(2.0))).width(Length::Fill).into()
+    } else {
+        container(tabs_row.wrap()).width(Length::Fill).into()
+    };
+    let fg = column![bar, tabs_el, body, credit_el]
         .spacing(if narrow { 8.0 } else { 12.0 })
         .padding(Padding { top: GAP, right: GAP + 2.0, bottom: 6.0, left: GAP + 2.0 });
     let all = container(iced::widget::stack![backdrop(a, pg.stage), fg]).clip(true).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::TRANSPARENT, p.window_corner, Some((p.line, 1.0))));
@@ -310,7 +357,7 @@ pub fn top_bar<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
     let narrow = compact(a);
     let middle: E<'a> = if narrow {
-        container(page_switch(a, 12.0)).width(Length::FillPortion(30)).into()
+        container(row![page_switch(a, 12.0), Space::new().width(Length::Fill), status_dot(a)].spacing(8.0).align_y(iced::Center)).width(Length::FillPortion(30)).into()
     } else {
         container(row![page_switch(a, 14.0), Space::new().width(Length::Fill), status_pill(a)].spacing(10.0).align_y(iced::Center)).width(Length::FillPortion(30)).into()
     };

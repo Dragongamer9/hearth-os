@@ -1328,6 +1328,7 @@ pub fn full_shows(a: &App, id: &str, view: &str) -> full::Shows {
 fn view_middle(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     hearth_ui::keynav::group("forge-middle");
+    glass::part(a, 1);
     let view = a.pref("view", "real");
     let mut looks = vec![("shape", "Shape"), ("clay", "Clay"), ("real", "Real"), ("wire", "Wire"), ("textures", "Textures")];
     let light = a.pref("light", "workshop");
@@ -1433,6 +1434,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
     }
     let compare = a.prefs.b("compare", true);
     bottom = bottom.push(Space::new().width(Length::Fill)).push(t("Compare with your photo", 12.0, p.text)).push(ui::gap(8.0, 1.0)).push(k::sw(&p, compare, Some(Msg::Set("compare", json!(!compare)))));
+    glass::part(a, 2);
     // ITS MATERIALS (PBR)
     // the four maps side by side; two by two where the middle is narrow (a laptop at 150 %), so none spills out
     let two_rows = a.size.width < 1500.0;
@@ -1644,9 +1646,9 @@ fn view(a: &App) -> Element<'_, Msg> {
                 let (l, m, r) = (ps.take("make"), ps.take("view"), ps.take("send"));
                 let _ = ps.take("credit");
                 if narrow {
-                    match pane.min(2) {
+                    match pane.min(3) {
                         0 => l,
-                        1 => m,
+                        1 | 2 => m,
                         _ => r,
                     }
                 } else {
@@ -1657,7 +1659,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         );
         glass::Page {
             stage: Some(make_stage(a)),
-            body: if narrow { glass::Body::Tabbed(body, vec!["Make it", "The model", "Send it to"]) } else { glass::Body::One(body) },
+            body: if narrow { glass::Body::Tabbed(body, glass::three_names("Make it", "Send it to")) } else { glass::Body::One(body) },
             credit: ("built on Hunyuan3D, TRELLIS, TripoSR and the other open models (each model's own licence)", " · in the Hearth Store"),
         }
     } else {
