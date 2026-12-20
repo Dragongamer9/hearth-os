@@ -125,26 +125,38 @@ def lighter(vertices, faces, target):
 
 
 def drop_stand(m, log):
-    """The flat slab the AI often stands a figure on (a loose, thin, wide piece at its feet) taken away."""
-    parts = m.split(only_watertight=False)
-    if len(parts) < 2:
+    """The flat slab the AI often stands a figure on (loose, thin, wide pieces at its feet) taken away. Pieces are
+    found by which points their triangles share (a sparse graph: light even on a million triangles)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    f = np.asarray(m.faces)
+    v = np.asarray(m.vertices)
+    n = len(v)
+    a = np.concatenate([f[:, 0], f[:, 1]])
+    b = np.concatenate([f[:, 1], f[:, 2]])
+    count, comp = connected_components(coo_matrix((np.ones(len(a), np.uint8), (a, b)), shape=(n, n)), directed=False)
+    if count < 2:
         return m
-    lo, hi = m.bounds
+    lo, hi = v.min(0), v.max(0)
     height = hi[1] - lo[1]
-    keep = []
-    for p in parts:
-        plo, phi = p.bounds
-        thin = (phi[1] - plo[1]) < 0.04 * height
-        at_feet = plo[1] - lo[1] < 0.03 * height
-        wide = max(phi[0] - plo[0], phi[2] - plo[2]) > 0.3 * height
-        if thin and at_feet and wide:
-            log('the stand under it taken away')
-            continue
-        keep.append(p)
-    if len(keep) == len(parts) or not keep:
+    plo = np.full((count, 3), np.inf)
+    phi = np.full((count, 3), -np.inf)
+    np.minimum.at(plo, comp, v)
+    np.maximum.at(phi, comp, v)
+    thin = (phi[:, 1] - plo[:, 1]) < 0.04 * height
+    at_feet = (plo[:, 1] - lo[1]) < 0.03 * height
+    wide = np.maximum(phi[:, 0] - plo[:, 0], phi[:, 2] - plo[:, 2]) > 0.3 * height
+    gone = thin & at_feet & wide
+    if not gone.any():
         return m
-    import trimesh
-    return trimesh.util.concatenate(keep)
+    keep = ~gone[comp[f[:, 0]]]
+    if not keep.any():
+        return m
+    log('the stand under it taken away')
+    out = m.copy()
+    out.update_faces(keep)
+    out.remove_unreferenced_vertices()
+    return out
 
 
 def finish(src, dst, faces=60000, colours=20, width=2, log=print):
