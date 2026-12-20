@@ -279,7 +279,7 @@ pub fn status_dot<'a>(a: &App) -> E<'a> {
     let p = a.p;
     let (dot, word) = match a.up {
         Some(true) if a.status.get("running").map(|r| !r.is_null()).unwrap_or(false) => (w::green(), "making"),
-        Some(true) if a.status.get("playing").and_then(Value::as_bool) == Some(true) => (w::green(), "waits while you play"),
+        Some(true) if a.status.get("playing").and_then(Value::as_bool) == Some(true) => (w::green(), "waiting"),
         Some(true) => (w::green(), "ready"),
         Some(false) if a.finding => (p.muted, "looking…"),
         Some(false) => (w::yellow(), "PC not reachable"),
