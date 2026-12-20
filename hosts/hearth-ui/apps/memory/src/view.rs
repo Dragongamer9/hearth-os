@@ -621,8 +621,8 @@ fn lending(a: &App, l: &Look) -> Column<'static, Msg> {
     c = c.push(k::para(p.muted, NET_LATER, 12.0));
     c = c.push(k::gap(1.0, 6.0));
     c = c.push(ring(a, "sendTo", k::kv(&p, "Send heavy work to", k::field(&p, format!("{send_name} ▾"), 120.0, Some(Msg::Pick("sendTo"))))));
-    let mobile = a.s("mobile", "never");
-    c = c.push(k::kv(&p, "Over mobile data or hotspot", k::seg(&p, vec![("Never".into(), mobile == "never", Msg::Set("mobile", json!("never"))), ("Ask".into(), mobile == "ask", Msg::Set("mobile", json!("ask")))])));
+    // nothing of Hearth Memory's goes over mobile data until caches and lending come (red flag 17: no dead control)
+    c = c.push(k::kv(&p, "Over mobile data or hotspot", k::mu::<Msg>(&p, "Never (nothing is carried yet)", 12.0)));
     c = c.push(cap(&p, "How fast each way is"));
     for s in &l.lan {
         c = c.push(line_row(&p, row![t(s.what.clone(), 13.0, p.text), k::fill(), tb(s.how.clone(), 13.0, p.text)].align_y(iced::Center)));
