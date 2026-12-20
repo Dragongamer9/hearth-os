@@ -103,10 +103,164 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 
 
+# ------------------------------------------------------------------ an older image's hand-over, passed on
+# A 1.18.0 image's copy of this helper hands its whole process over to this Store copy (through the image's
+# hearth-system-part) whenever it is merely *loaded* for its checks, by the image's hearth-home-server or by
+# hearth-server-mode through it, with THAT program's command: Server mode's `dash` every 4 s, `ithil-brain`, Settings ›
+# Home server's `status`... This copy then answered with its usage message, and Server mode said "Starting…" and showed
+# no services (the owner's NVIDIA PC, Dec 16 and Dec 20, 2026). The image can't change, so a call like that is passed
+# on here to the program it was meant for: the newest one there is (the Hearth Store's Mantel copy, else the image's),
+# run with HEARTH_SYSTEM_PART=1 so the image's helper it loads doesn't hand over again. Only hearth-system-part's own
+# runs are passed on (it sets HEARTH_SYSTEM_PART=1), never twice (HEARTH_HELPER_PASSED_ON), and as root only to the
+# image's own copy (a file in someone's home folder is never run as root).
+PASS_ON_MARK = 'HEARTH_HELPER_PASSED_ON'
+IMAGE_SHELL = os.environ.get('HEARTH_IMAGE_SHELL_DIR', '/usr/share/nimbus/desktop/shell')
+PART_TOOL = os.environ.get('HEARTH_PART_TOOL', '/usr/libexec/hearth/hearth-part')
+# hearth-server-mode's own commands (1.18.0's and newer ones); everything else was hearth-home-server's. `status` is
+# both: hearth-server-mode's in Server mode (only its dashboard runs there), hearth-home-server's anywhere else.
+SERVER_MODE_COMMANDS = frozenset((
+    'agent', 'back', 'cancel', 'countdown', 'dash', 'dns', 'go', 'idle-power', 'ithil-brain', 'ithil-restart',
+    'ithil-sleep', 'ithil-start', 'leaving', 'nudge', 'pin-clear', 'pin-set', 'power', 'request', 'rules',
+    'schedule-set', 'serve', 'service', 'session-check', 'sleep-idle', 'start-in', 'start-mode', 'summary', 'web-apply',
+    'web-html'))
+# What can't start the program the call was for (a launch failure is a code like these, which hearth-system-part
+# would count against this copy).
+_NOT_STARTED = (126, 127)
+# hearth-system-part counts a copy as broken when one of its error lines starts like this; the passed-on program's own
+# lines are labelled so they never do.
+_BROKEN_LINES = ('Traceback (most recent call last):', 'SyntaxError:', 'ImportError:', 'ModuleNotFoundError:')
+
+
+def handed_over():
+    """Started by hearth-system-part (an older helper's hand-over), not yet passed on."""
+    return os.environ.get('HEARTH_SYSTEM_PART') == '1' and not os.environ.get(PASS_ON_MARK)
+
+
+def pass_on_program(a):
+    """Which program the call was for: hearth-server-mode or hearth-home-server."""
+    if a and (a[0] in SERVER_MODE_COMMANDS or (a == ['status'] and os.environ.get('HEARTH_SERVER_MODE') == '1')):
+        return 'hearth-server-mode'
+    return 'hearth-home-server'
+
+
+def store_shell():
+    """The Hearth Store's Mantel copy (its shell folder), as hearth-part picks it for you; None when there's none."""
+    if os.geteuid() == 0 or not os.access(PART_TOOL, os.X_OK):
+        return None
+    try:
+        p = subprocess.run([PART_TOOL, 'path', 'mantel', IMAGE_SHELL], capture_output=True, text=True, timeout=5,
+                           stdin=subprocess.DEVNULL)
+        d = (p.stdout or '').strip().splitlines()[-1] if p.returncode == 0 and (p.stdout or '').strip() else ''
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if d and os.path.isabs(d) and os.path.isdir(d) and os.path.realpath(d) != os.path.realpath(IMAGE_SHELL):
+        return d
+    return None
+
+
+def pass_on_targets(name):
+    """The copies of NAME to try, newest first: the Store's Mantel copy (not as root), then the image's."""
+    dirs = [d for d in (store_shell(), IMAGE_SHELL) if d]
+    return [os.path.join(d, name) for d in dirs if os.path.isfile(os.path.join(d, name))]
+
+
+def dash_ok(v):
+    """The dashboard's own status (what ServerDash.qml needs), not something else."""
+    return (isinstance(v, dict) and isinstance(v.get('host'), str) and isinstance(v.get('status'), dict)
+            and isinstance(v.get('facts'), list) and len(v['facts']) >= 3 and isinstance(v.get('alerts'), list))
+
+
+def dash_unavailable(why):
+    """Server mode's dashboard when its status couldn't be read: says so (red flags 18 and 20), never "Starting…" for
+    ever and never made-up numbers. Shaped so a 1.18.0 image's dashboard shows it."""
+    import socket
+    try:
+        host = socket.gethostname() or 'Hearth'
+    except OSError:
+        host = 'Hearth'
+    said = "Hearth couldn't read the server's status"
+    return {'host': host, 'unavailable': True, 'why': why,
+            'status': {'level': 'warn', 'title': 'Status unavailable', 'sub': said + ' (trying again)'},
+            'facts': [['Graphics memory', '—'], ['Storage', '—'], ['Power', '—']],
+            'alerts': [{'level': 'warn', 'text': said, 'sub': why, 'at': ''}],
+            'tiles': [], 'pills': [], 'cores': [], 'devices': 0, 'uptime': 0, 'sinceText': '—', 'live': None,
+            'web': {'on': False, 'url': ''}, 'next': None, 'idle': {'dim': 0}, 'vramTotal': 0, 'vramUsed': 0}
+
+
+def _last_json(text):
+    for line in reversed((text or '').strip().splitlines()):
+        line = line.strip()
+        if line.startswith('{'):
+            try:
+                return json.loads(line)
+            except ValueError:
+                return None
+    return None
+
+
+def _labelled(name, line):
+    s = line.rstrip('\n')
+    return (name + ': ' + s) if s.strip() else s
+
+
+def pass_on(a):
+    """Runs the call for the program it was meant for; its answer and exit code are this run's."""
+    import signal
+    name = pass_on_program(a)
+    targets = pass_on_targets(name)
+    env = dict(os.environ, HEARTH_SYSTEM_PART='1')
+    env[PASS_ON_MARK] = '1'
+    if a == ['dash']:
+        # The dashboard's status: the newest copy whose answer really is its status, else what went wrong, shown.
+        why = '%s isn\'t on this PC' % name
+        for t in targets:
+            try:
+                p = subprocess.run([sys.executable, t] + a, capture_output=True, text=True, timeout=60, env=env,
+                                   stdin=subprocess.DEVNULL)
+            except (OSError, subprocess.SubprocessError) as e:
+                why = '%s didn\'t answer (%s)' % (name, e)
+                continue
+            v = _last_json(p.stdout)
+            if dash_ok(v):
+                print(json.dumps(v))
+                return 0
+            err = [l for l in (p.stderr or '').strip().splitlines() if l.strip()]
+            got = (v.get('error') if isinstance(v, dict) and isinstance(v.get('error'), str) else None) \
+                or (err[-1] if err else (p.stdout or '').strip()[-200:]) or 'nothing'
+            why = '%s answered something else: %s' % (name, got[:200])
+            for line in err[-20:]:
+                sys.stderr.write(_labelled(name, line) + '\n')
+        sys.stderr.write('hearth-home-server-helper: %s\n' % why)
+        print(json.dumps(dash_unavailable(why)))
+        return 0
+    if not targets:
+        print(json.dumps({'ok': False, 'error': '%s isn\'t on this PC, so this couldn\'t be done' % name}))
+        return 1
+    try:
+        child = subprocess.Popen([sys.executable, targets[0]] + a, stderr=subprocess.PIPE, env=env)
+    except OSError as e:
+        print(json.dumps({'ok': False, 'error': '%s couldn\'t start (%s)' % (name, e)}))
+        return 1
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, lambda n, _f: child.send_signal(n))
+    for raw in child.stderr:
+        try:
+            sys.stderr.write(_labelled(name, raw.decode(errors='replace')) + '\n')
+            sys.stderr.flush()
+        except OSError:
+            pass
+    code = child.wait()
+    if code < 0 or code in _NOT_STARTED:
+        return 1
+    return code
+
+
 def _load_storage_helper():
     """Hearth Storage's helper (next to this file, or in the repository for the tests), as a module."""
+    # (A Store copy of this helper lives alone in /var/lib/hearth/system-parts: the image's storage helper then.)
     for p in (os.path.join(HERE, 'hearth-storage-helper'),
-              os.path.join(HERE, '..', '..', '..', '..', 'os', 'system_files', 'usr', 'libexec', 'nimbus', 'hearth-storage-helper')):
+              os.path.join(HERE, '..', '..', '..', '..', 'os', 'system_files', 'usr', 'libexec', 'nimbus', 'hearth-storage-helper'),
+              '/usr/libexec/nimbus/hearth-storage-helper'):
         if os.path.exists(p):
             loader = importlib.machinery.SourceFileLoader('hearth_storage_helper', p)
             spec = importlib.util.spec_from_loader('hearth_storage_helper', loader)
@@ -3892,8 +4046,12 @@ def stdin_json():
 
 
 def main(argv):
+    a = argv[1:]
+    # An older image's helper handed a program's call over to this copy (see pass_on): as you, it can only be that (this
+    # helper's own work needs root); as root, only when the call isn't one of this helper's own (the usage line below).
+    if handed_over() and os.geteuid() != 0:
+        return pass_on(a)
     try:
-        a = argv[1:]
         if a == ['apply']:
             res = apply(stdin_json())
         elif a == ['smb-password']:
@@ -3990,6 +4148,8 @@ def main(argv):
             if a[1] == 'load' and os.environ.get('PKEXEC_UID'):
                 raise Fail('remote-fw load is for the boot unit only')
             res = remote_fw(a[1], a[2] if len(a) == 3 and a[1] in ('tailscale', 'local') else None)
+        elif handed_over():
+            return pass_on(a)
         else:
             raise Fail('usage: hearth-home-server-helper apply | smb-password | drives | format-plan DEV | format | '
                        'snapshot run | tailscale start|stop | exit-node on|off | wol IFACE | person-add | person-password | '

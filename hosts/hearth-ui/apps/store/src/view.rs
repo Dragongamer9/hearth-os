@@ -225,6 +225,12 @@ pub fn targets(a: &App) -> Vec<Target> {
                         } else if !a.signin_busy && crate::signin_available() {
                             v.push(tg("signin-action", 2, Some(Msg::SigninAsk)));
                         }
+                        if !locked && a.signin_confirm.is_none() && !a.signin_busy && crate::signin_outdated() {
+                            v.push(tg("signin-refresh", 2, Some(Msg::SigninUpdate)));
+                        }
+                        if a.signin_confirm.is_none() && crate::signin_blocked() {
+                            v.push(tg("signin-retry", 2, Some(Msg::SigninRetry)));
+                        }
                         if (a.signin_confirm.is_none() || locked) && !a.offline()
                             && !a.part_busy.contains(id) && a.part_offer(e).is_some()
                         {
@@ -1132,6 +1138,14 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     if let Some((_, why)) = refused {
         body = body.push(t(why, f(15.0), Color::from_rgb8(0xf0, 0x8a, 0x7a)));
     }
+    // What really runs, read live (red flag 18): this sign-in's session and the next one's (signin_live.rs).
+    if confirmation.is_none() {
+        let (good, line) = crate::signin_live_line();
+        body = body.push(t(line, f(15.0), if good { tn.muted } else { Color::from_rgb8(0xf0, 0x8a, 0x7a) }));
+        if on && crate::signin_outdated() {
+            body = body.push(t("The sign-in helper on this PC is older than this Session update's: Update sign-in… puts the new one in (your password once).", f(15.0), tn.muted));
+        }
+    }
     if let Some(enable) = confirmation {
         body = body.push(t("Administrator approval is required. You can sign out when you're ready.", f(15.0), tn.muted));
         body = body.push(row![
@@ -1146,6 +1160,13 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             actions = actions.push(btn(&p, "Open Updates & Recovery", B::Primary, false, lit(a, "signin-unlock"), Some(Msg::OpenSettings("updates".into()))));
         } else if crate::signin_available() || a.signin_busy {
             actions = actions.push(btn(&p, label, if on { B::Normal } else { B::Primary }, false, lit(a, "signin-action"), msg));
+            if on && crate::signin_outdated() {
+                let up = if a.signin_busy { None } else { Some(Msg::SigninUpdate) };
+                actions = actions.push(btn(&p, "Update sign-in…", B::Primary, false, lit(a, "signin-refresh"), up));
+            }
+        }
+        if crate::signin_blocked() {
+            actions = actions.push(btn(&p, "Try the Store's Session again", B::Normal, false, lit(a, "signin-retry"), Some(Msg::SigninRetry)));
         }
         if a.part_offer(e).is_some() {
             let updating = a.part_busy.contains(&e.id);
