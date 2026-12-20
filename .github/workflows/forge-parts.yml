@@ -279,7 +279,7 @@ jobs:
           python3 -m pip install -q 'uv==0.9.5'
       - name: Python ${{ matrix.part.python }} with PyTorch 2.7.1 (CUDA 12.8), as Forge's runner has
         run: |
-          uv venv --seed --python ${{ matrix.part.python }} /venv
+          uv venv --seed --python-preference only-managed --python ${{ matrix.part.python }} /venv
           /venv/bin/pip install -q --upgrade pip wheel setuptools
           /venv/bin/pip install -q --index-url https://download.pytorch.org/whl/cu128 torch==2.7.1 torchvision==0.22.1
           /venv/bin/pip install -q ninja numpy pybind11 ${{ join(matrix.part.pip, ' ') }}
@@ -313,12 +313,18 @@ jobs:
           mkdir -p dist
           iso="--no-build-isolation"; [ "${{ matrix.part.isolated }}" = "true" ] && iso=""
           if [ -n "${{ matrix.part.pypi }}" ]; then
-            pip wheel $iso --no-deps --no-binary :all: -w dist "${{ matrix.part.pypi }}" 2>&1 | tail -30
+            pip wheel $iso --no-deps --no-binary :all: -w dist "${{ matrix.part.pypi }}" > /tmp/build.log 2>&1 || true
           else
-            pip wheel $iso --no-deps -w dist "./src/${{ matrix.part.sub }}" 2>&1 | tail -30
+            pip wheel $iso --no-deps -w dist "./src/${{ matrix.part.sub }}" > /tmp/build.log 2>&1 || true
           fi
+          tail -40 /tmp/build.log
           ls -la dist
-          test -n "$(ls dist/*.whl 2>/dev/null)"
+          if [ -z "$(ls dist/*.whl 2>/dev/null)" ]; then
+            # the logs can't be read from outside: the lines that say why, as annotations
+            grep -E -i "error|fatal|not found|no such|undefined" /tmp/build.log | grep -v -i "warning" | head -12 | while IFS= read -r l; do echo "::error title=${{ matrix.part.id }}::$(printf '%s' "$l" | cut -c1-400)"; done
+            echo "::error title=${{ matrix.part.id }}::$(tail -c 1500 /tmp/build.log | tr '\n' '|')"
+            exit 1
+          fi
       - name: Name, check and list it
         run: |
           export PATH=/venv/bin:$PATH
@@ -402,6 +408,16 @@ jobs:
             sha256sum "$w" >> /tmp/old-sums
           done
           sort -u -k2 /tmp/old-sums > SHA256SUMS-runners
-          python3 -c "import glob,json; print(json.dumps([json.load(open(f)) for f in sorted(glob.glob('*.json'))]))" > parts-runners.json
+          gh release download forge-parts --repo "$GITHUB_REPOSITORY" --pattern parts-runners.json --dir /tmp/oldp 2>/dev/null || true
+          # every part built so far: this run's, then the ones on the release already (a part's file there is kept)
+          python3 - <<'PY'
+          import glob, json, os
+          new = [json.load(open(f)) for f in sorted(glob.glob('*.json')) if f != 'parts-runners.json']
+          old = json.load(open('/tmp/oldp/parts-runners.json')) if os.path.isfile('/tmp/oldp/parts-runners.json') else []
+          have = {x['file'] for x in old}
+          ids = {x['id'] for x in old}
+          out = old + [x for x in new if x['id'] not in ids and x['file'] not in have]
+          json.dump(sorted(out, key=lambda x: x['id']), open('parts-runners.json', 'w'), indent=1)
+          PY
           gh release upload forge-parts SHA256SUMS-runners parts-runners.json --clobber --repo "$GITHUB_REPOSITORY"
           for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) https://github.com/$GITHUB_REPOSITORY/releases/download/forge-parts/$w"; done

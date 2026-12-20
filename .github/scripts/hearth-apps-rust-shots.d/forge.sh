@@ -22,7 +22,7 @@ FENV="XDG_DATA_HOME=$FFX/data XDG_CONFIG_HOME=$FFX/config HEARTH_FORGE_DIR=$FFX/
 fg=$!
 python3 "$FDIR/forge-fixture.py" tripo 8199 >/tmp/forge-tripo.log 2>&1 &
 ft=$!
-env PATH="$FFX/bin:$PATH" HEARTH_FORGE_DIR="$FFX/Forge" XDG_STATE_HOME="$FFX/state" HEARTH_FORGE_DATA="$FFX/data/hearth/forge" python3 "$FH" serve >/tmp/forge-serve.log 2>&1 &
+env PATH="$FFX/bin:$PATH" HEARTH_FORGE_HF=http://127.0.0.1:8199 HEARTH_FORGE_DIR="$FFX/Forge" XDG_STATE_HOME="$FFX/state" HEARTH_FORGE_DATA="$FFX/data/hearth/forge" python3 "$FH" serve >/tmp/forge-serve.log 2>&1 &
 fs=$!
 sleep 2
 python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8191/status', timeout=5).read()[:200])" >/tmp/forge-status.json 2>&1 || echo "::error title=forge service::it doesn't answer: $(tail -c 800 /tmp/forge-serve.log | tr '\n' '|')"
@@ -32,6 +32,17 @@ SHOT_WAIT=4 run forge-2-models hearth-forge 0 env $FENV "$FA" --page models
 SHOT_WAIT=4 run forge-3-made hearth-forge 0 env $FENV "$FA" --page made
 SHOT_WAIT=4 run forge-4-waiting hearth-forge 0 env $FENV "$FA" --page waiting
 SHOT_WAIT=4 run forge-5-settings hearth-forge 0 env $FENV "$FA" --page settings
+# a Get that stops, with what fixes it under the model (red flag 20): Stable Fast 3D asks for its licence and your key
+# (the pretend Hugging Face says 401), Lyra 2.0 needs parts Hearth hasn't prebuilt and this runner has no CUDA compiler
+for m in stable-fast-3d lyra-2; do
+  python3 -c "import sys, urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8191/models/%s/get' % sys.argv[1], data=b'{}', method='POST'), timeout=5)" "$m" || echo "::warning title=forge get::$m: no answer"
+done
+sleep 3
+python3 -c "import json, urllib.request; s = json.load(urllib.request.urlopen('http://127.0.0.1:8191/status', timeout=5)); [print('::notice title=forge get %s::%s' % (k, json.dumps(s['models'][k]['getting'])[:400])) for k in ('stable-fast-3d', 'lyra-2')]" || true
+SHOT_WAIT=4 run forge-23-get-problems hearth-forge 0 env $FENV "$FA" --page models
+swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+SHOT_WAIT=4 run forge-23-get-problems-150 hearth-forge 0 env $FENV "$FA" --page models
+swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
 SHOT_WAIT=5 run forge-6-edit-window hearth-forge 0 env $FENV HEARTH_ARRANGE_OPEN=forge:window HEARTH_ARRANGE_PICK=view "$FA"
 # Rig it, Animate it, Your rigged models (boards forge-rig-animate/01-rig, 02-animate, 03-any-body): the Backrooms
 # crawler made 2 minutes ago, as board 1's picker says
