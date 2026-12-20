@@ -40,6 +40,7 @@ pub fn cat_glyph(id: &str) -> G {
         "ai" => G::Asterisk,
         "rooms" => G::Display,
         "memory" => G::Drive,
+        "hearth-memory" => G::Pulse,
         "store" => G::Store,
         "g15" => G::Keyboard,
         "cooler" => G::Display,

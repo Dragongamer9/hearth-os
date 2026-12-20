@@ -18,6 +18,7 @@ Nothing is sent anywhere: web pictures are fetched (when Hearth's art cache hasn
 The log gets counts and reasons, never paths or addresses.
 """
 import base64
+import glob
 import hashlib
 import json
 import os
@@ -1158,6 +1159,79 @@ def mods_open(page, popen=subprocess.Popen, prog=None):
         return False
 
 
+# ------------------------------------------------------------------ Quick Access › Performance: Hearth Memory
+def _rint(path):
+    try:
+        with open(path) as f:
+            return int(f.read().strip() or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def memory_brief(sysfs='/sys', proc='/proc', conf='/etc/hearth/memory-system.json', settings=None, run_dir='/run/hearth-memory'):
+    """Hearth Memory in Game Mode's Quick settings › Performance (board 02: "shows the limit and how much graphics is
+    using"): read live from the graphics driver (/sys), this start's options (/proc/cmdline) and Hearth Memory's own
+    saved limit; None when Hearth Memory isn't on this device. Only reads."""
+    settings = settings or os.path.join(home(), '.config', 'nimbus', 'memory.json')
+    if not (os.path.exists(settings) or os.path.exists(conf)):
+        return None
+    try:
+        with open(settings) as f:
+            mine = json.load(f)
+    except (OSError, ValueError):
+        mine = {}
+    try:
+        with open(conf) as f:
+            sysc = json.load(f)
+    except (OSError, ValueError):
+        sysc = {}
+    out = {'on': mine.get('on') is True, 'kind': '', 'limit': None, 'using': None, 'next': None, 'card': None}
+    for card in sorted(glob.glob(os.path.join(sysfs, 'class/drm/card[0-9]*'))):
+        if '-' in os.path.basename(card):
+            continue
+        dev = os.path.join(card, 'device')
+        try:
+            vendor = open(os.path.join(dev, 'vendor')).read().strip()
+        except OSError:
+            continue
+        if vendor != '0x1002' or not os.path.exists(os.path.join(dev, 'mem_info_gtt_total')):
+            continue
+        vram, gtt = _rint(os.path.join(dev, 'mem_info_vram_total')), _rint(os.path.join(dev, 'mem_info_gtt_total'))
+        apu = not os.path.exists(os.path.join(dev, 'mem_info_vram_vendor')) or vram <= 2 * 1024 ** 3
+        out['kind'] = 'apu' if apu else 'card'
+        out['limit'] = (vram + gtt) if apu else gtt
+        out['using'] = (_rint(os.path.join(dev, 'mem_info_vram_used')) + _rint(os.path.join(dev, 'mem_info_gtt_used'))) if apu else _rint(os.path.join(dev, 'mem_info_gtt_used'))
+        break
+    try:
+        cmd = open(os.path.join(proc, 'cmdline')).read().split()
+    except OSError:
+        cmd = []
+    now_gb = next((int(a.split('=', 1)[1]) // 1024 for a in cmd if a.startswith('amdgpu.gttsize=') and a.split('=', 1)[1].isdigit()), 0)
+    set_gb = ((sysc.get('limit') or {}).get('gb') or 0) if isinstance(sysc, dict) else 0
+    if set_gb != now_gb:
+        out['next'] = set_gb
+    try:
+        with open(os.path.join(run_dir, 'card.json')) as f:
+            c = json.load(f)
+        if c.get('on'):
+            out['card'] = c.get('used', 0)
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def memory_open(popen=subprocess.Popen):
+    """Hearth Memory over Game Mode (the Store puts it in ~/.local/bin)."""
+    prog = shutil.which('hearth-memory-app', path=os.path.join(home(), '.local/bin') + ':' + os.environ.get('PATH', '/usr/bin'))
+    if not prog:
+        return False
+    try:
+        popen([prog], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=clean_env(), start_new_session=True)
+        return True
+    except OSError:
+        return False
+
+
 GAME_MODE_HELPERS = ('/usr/share/nimbus/desktop/shell/hearth-game-mode', '/usr/local/share/nimbus/desktop/shell/hearth-game-mode')
 
 
@@ -1301,6 +1375,13 @@ class Plugin:
     async def mods_status(self):
         """Quick Access › Mods, once (the panel asks every few seconds while it's open)."""
         return mods_status()
+
+    async def memory_brief(self):
+        """Quick Access › Performance: Hearth Memory's limit and what graphics uses now (asked while it's open)."""
+        return memory_brief()
+
+    async def memory_open(self):
+        return memory_open()
 
     async def mods_open(self, page):
         return mods_open(str(page))

@@ -14,6 +14,7 @@
 mod games;
 mod look;
 mod pad;
+mod system;
 mod view;
 
 use hearth_ui::app::{self, win};
@@ -52,6 +53,13 @@ pub enum Msg {
     Gamed(Result<(), String>),
     Pick(&'static str),
     Close,
+    /// Hearth Memory's helper put on the system (once, with the administrator's password), or its newer copy
+    Install,
+    Installed(Result<(), String>),
+    /// one of the helper's commands finished: what to say
+    Applied(Result<String, String>),
+    /// the card tier turned itself off; on again
+    Resume,
     Pad(pad::Button),
     Key(KEvent),
     Pointer,
@@ -81,6 +89,8 @@ pub struct App {
     pub pad_fixed: bool,
     pub focus: usize,
     pub toast: bool,
+    /// a controller was used: the item it's on is ringed (red flag 21); the mouse or touch hides the ring
+    pub ring: bool,
 }
 
 pub fn fixture() -> bool {
@@ -111,10 +121,12 @@ impl App {
             later: false,
             history: VecDeque::new(),
             pick: None,
-            pad: forced.unwrap_or(false),
+            // the controller look was retired (the owner, Dec 5): --controller only rings the first item
+            pad: false,
             pad_fixed: forced.is_some(),
             focus: 0,
             toast: false,
+            ring: app::flag("--controller"),
         };
         // the last 10 minutes, kept in Hearth Memory's own notes (not a setting)
         if !fixture() {
@@ -124,9 +136,6 @@ impl App {
             }
         }
         pad::PAD_LOOK.store(a.pad, std::sync::atomic::Ordering::Relaxed);
-        if app::flag("--controller") && std::env::var_os("HEARTH_MEMORY_TOAST").is_some() {
-            a.toast = true;
-        }
         (a, look_task())
     }
 
@@ -145,24 +154,38 @@ impl App {
 
     /// The most graphics may use on shared memory: everything but the processor's 4 GB (more kept on 8 GB devices).
     pub fn limit_max(&self) -> u64 {
+        if let Some(hi) = self.look.as_ref().and_then(|l| l.sys["limit"]["hi"].as_u64()) {
+            return hi + self.bios_gb();
+        }
         let total = self.look.as_ref().map(|l| l.ram.total).unwrap_or(16 * GB);
         let keep = if total <= 8 * GB { 5 * GB } else { KEEP };
         (total.saturating_sub(keep) / GB).max(2)
     }
-    /// The limit picked (GB): the slider, else the saved one, else what's in use now.
+    /// The BIOS's slice (GB), which counts towards what graphics may use on shared memory.
+    pub fn bios_gb(&self) -> u64 {
+        self.look.as_ref().and_then(|l| l.shared.as_ref()).map(|s| (s.bios as f64 / GB as f64).round() as u64).unwrap_or(0)
+    }
+    /// The limit picked (GB, the BIOS's slice included): the slider, else what you picked, else what's in use now.
     pub fn limit_gb(&self) -> u64 {
         if let Some(d) = self.limit_drag {
             return d.round() as u64;
         }
-        let now = self.look.as_ref().and_then(|l| l.shared.as_ref()).map(|s| (s.limit as f64 / GB as f64).round() as u64).unwrap_or(8);
-        self.n("limitGb", now).min(self.limit_max())
+        self.n("limitGb", self.limit_now()).min(self.limit_max())
     }
+    /// What graphics may use in this start (GB, the BIOS's slice included), read live.
     pub fn limit_now(&self) -> u64 {
         self.look.as_ref().and_then(|l| l.shared.as_ref()).map(|s| (s.limit as f64 / GB as f64).round() as u64).unwrap_or(0)
     }
-    /// A new limit is waiting for a restart.
+    /// A new limit (or the old one back) is set for the next start: the helper's saved limit isn't this start's.
     pub fn restart_due(&self) -> bool {
-        self.look.as_ref().map(|l| l.kind == look::Kind::Shared).unwrap_or(false) && self.set.get("limitGb").is_some() && self.limit_gb() != self.limit_now()
+        let Some(l) = self.look.as_ref() else { return false };
+        let set = l.sys["limit"]["gb"].as_u64().unwrap_or(0);
+        let now = l.sys["limit"]["nowGb"].as_u64().unwrap_or(0);
+        l.sys["limit"]["supported"] == true && set != now
+    }
+    /// The card is a Radeon card whose overflow in RAM Hearth can limit (Games may borrow RAM).
+    pub fn games_limit_here(&self) -> bool {
+        self.look.as_ref().map(|l| l.sys["limit"]["kind"] == "card" && l.sys["limit"]["supported"] == true).unwrap_or(false)
     }
 }
 
@@ -257,9 +280,35 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.pick = None;
             save(a, k, v);
             if k == "on" && !a.on() {
-                a.said = "Hearth Memory is off: everything is as it was (a new graphics limit goes back after a restart).".into();
+                a.said = "Hearth Memory is off: everything goes back as it was (a graphics limit after a restart).".into();
             }
+            return apply(a, k);
         }
+        Msg::Install => {
+            if fixture() {
+                a.said = "(A picture: nothing is installed here.)".into();
+                return Task::none();
+            }
+            a.said = "Putting Hearth Memory's helper on this device (the administrator's password, once)…".into();
+            return Task::perform(work(system::install), Msg::Installed);
+        }
+        Msg::Installed(r) => {
+            a.said = match r {
+                Ok(()) => "Hearth Memory's helper is installed. Nothing is on until you turn it on.".into(),
+                Err(e) => format!("The helper wasn't installed: {e}. Press Set up to try again."),
+            };
+            a.looking = true;
+            return look_task();
+        }
+        Msg::Applied(r) => {
+            a.said = match r {
+                Ok(s) => s,
+                Err(e) => format!("Nothing changed: {e}"),
+            };
+            a.looking = true;
+            return look_task();
+        }
+        Msg::Resume => return root(a, vec!["card".into(), "resume".into()], "RAM may borrow from the card again."),
         Msg::Limit(v) => {
             a.limit_drag = Some(v);
             a.later = false;
@@ -268,29 +317,24 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if let Some(v) = a.limit_drag.take() {
                 save(a, "limitGb", json!(v.round() as u64));
                 a.later = false;
+                return apply(a, "limitGb");
             }
         }
         Msg::Later => a.later = true,
         Msg::Restart => {
-            let Some(l) = a.look.as_ref() else { return Task::none() };
             if fixture() {
                 a.said = "(A picture: nothing restarts here.)".into();
                 return Task::none();
             }
-            if !l.limit_support {
-                a.said = "This Hearth OS can't set the graphics limit yet: it comes with the next Hearth OS update (the boot menu is Hearth OS's own). Your choice is saved for then.".into();
+            if !a.restart_due() {
+                a.said = "Nothing waits for a restart.".into();
                 return Task::none();
             }
-            let gb = a.limit_gb();
-            a.said = "Setting it for the next start (the old one stays in the boot menu)…".into();
+            a.said = "Restarting (you pressed Restart now)…".into();
+            // pressed by you: only now does the PC restart (red flag 14: never by itself)
             return Task::perform(
-                work(move || {
-                    let o = hearth_ui::run::blocking(&["pkexec".into(), "/usr/libexec/nimbus/hearth-admin".into(), "memory-limit".into(), gb.to_string()]);
-                    if !o.ok {
-                        return Err(o.why());
-                    }
-                    // pressed by you: only now does the PC restart
-                    let r = hearth_ui::run::blocking(&["systemctl".into(), "reboot".into()]);
+                work(|| {
+                    let r = hearth_ui::run::blocking_here(&["systemctl".into(), "reboot".into()]);
                     if r.ok {
                         Ok(())
                     } else {
@@ -328,6 +372,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Pad(b) => return view::pad_press(a, b),
         Msg::Key(ev) => return key(a, ev),
         Msg::Pointer => {
+            a.ring = false;
             if a.pad && !a.pad_fixed && pad::desk_in_use() {
                 return set_look(a, false);
             }
@@ -343,6 +388,100 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Resize(d) => return win::resize(d),
     }
     Task::none()
+}
+
+/// One of the helper's commands as root, then the page read again.
+fn root(a: &mut App, args: Vec<String>, ok: &'static str) -> Task<Msg> {
+    if fixture() {
+        return Task::none();
+    }
+    if !system::installed() {
+        a.said = "That needs Hearth Memory's helper: press Set up (the administrator's password, once).".into();
+        return Task::none();
+    }
+    Task::perform(
+        work(move || {
+            let r: Vec<&str> = args.iter().map(String::as_str).collect();
+            system::run(&r).map(|_| ok.to_string())
+        }),
+        Msg::Applied,
+    )
+}
+
+/// What a setting changes on the system (only while Hearth Memory is on, only what the device can do).
+fn apply(a: &mut App, k: &str) -> Task<Msg> {
+    let Some(l) = a.look.clone() else { return Task::none() };
+    let mut ts: Vec<Task<Msg>> = Vec::new();
+    for (args, ok) in plan(&a.set, &l.sys, k) {
+        ts.push(root(a, args, ok));
+    }
+    Task::batch(ts)
+}
+
+/// The helper's commands that put the settings `set` in place, given its live status `sys` (after `k` changed; "*" for
+/// everything). Pure, so it's tested.
+pub fn plan(set: &Value, sys: &Value, k: &str) -> Vec<(Vec<String>, &'static str)> {
+    let b = |key: &str, d: bool| set.get(key).and_then(Value::as_bool).unwrap_or(d);
+    let n = |key: &str, d: u64| set.get(key).and_then(Value::as_u64).unwrap_or(d);
+    let on = b("on", false);
+    let all = k == "*";
+    let mut out = Vec::new();
+    if (all || matches!(k, "on" | "ramFromCard" | "ramFromCardGb")) && sys["card"]["supported"] == true {
+        let running_gb = sys["card"]["gb"].as_u64().unwrap_or(0);
+        if on && b("ramFromCard", false) {
+            let gb = n("ramFromCardGb", 4).clamp(2, 8);
+            if !(all && sys["card"]["on"] == true && running_gb == gb) {
+                out.push((vec!["card".to_string(), "on".into(), gb.to_string()], "RAM may borrow from the card now: only memory the card isn't using."));
+            }
+        } else if sys["card"]["on"] == true {
+            out.push((vec!["card".to_string(), "off".into()], "RAM no longer borrows from the card: its memory was given back first."));
+        }
+    }
+    if (all || matches!(k, "on" | "limitGb" | "gamesBorrow" | "gamesBorrowGb")) && sys["limit"]["supported"] == true {
+        let cur = sys["limit"]["gb"].as_u64().unwrap_or(0);
+        let bios = (sys["limit"]["bios"].as_u64().unwrap_or(0) as f64 / GB as f64).round() as u64;
+        let want = if !on {
+            0
+        } else if sys["limit"]["kind"] == "apu" {
+            match set.get("limitGb").and_then(Value::as_u64) {
+                Some(total) => total.saturating_sub(bios),
+                None => cur,
+            }
+        } else if b("gamesBorrow", false) {
+            n("gamesBorrowGb", 8)
+        } else {
+            0
+        };
+        // the same as Linux's own (nothing set, and the picked limit is what this start has): nothing to change
+        let live = (sys["limit"]["gttNow"].as_u64().unwrap_or(0) as f64 / GB as f64).round() as u64;
+        if want != cur && !(cur == 0 && want == live) {
+            if want == 0 {
+                out.push((vec!["limit".to_string(), "off".into()], "The graphics limit goes back to Linux's own after a restart."));
+            } else {
+                out.push((vec!["limit".to_string(), want.to_string()], "Set for the next start: the old setting stays in the boot menu."));
+            }
+        }
+    }
+    out
+}
+
+/// `hearth-memory-app --apply` (Settings' pages, after they save): the saved settings put in place through the helper;
+/// one JSON line.
+fn apply_cli() {
+    let set = settings();
+    let sys = system::status();
+    let mut said = Vec::new();
+    for (args, ok) in plan(&set, &sys, "*") {
+        let r: Vec<&str> = args.iter().map(String::as_str).collect();
+        match system::run(&r) {
+            Ok(_) => said.push(ok.to_string()),
+            Err(e) => {
+                println!("{}", json!({"ok": false, "error": e}));
+                std::process::exit(1);
+            }
+        }
+    }
+    println!("{}", json!({"ok": true, "said": said.join(" ")}));
 }
 
 pub fn set_look(a: &mut App, pad_on: bool) -> Task<Msg> {
@@ -400,7 +539,11 @@ fn shown(a: &App) -> Element<'_, Msg> {
 }
 
 fn main() -> iced::Result {
-    if app::handle_cli("hearth-memory-app", "Hearth Memory: the RAM and the graphics memory lending each other what they aren't using.\n  --page this|devices|settings\n  --controller / --mouse   the controller view, or the other, whatever is used") {
+    if app::flag("--apply") {
+        apply_cli();
+        return Ok(());
+    }
+    if app::handle_cli("hearth-memory-app", "Hearth Memory: the RAM and the graphics memory lending each other what they aren't using.\n  --page this|devices|settings\n  --controller / --mouse   the item a controller is on ringed, or not\n  --apply                  the saved settings put in place (Settings' pages); one JSON line") {
         return Ok(());
     }
     iced::application(App::new, update, shown)
@@ -410,4 +553,41 @@ fn main() -> iced::Result {
         .window(app::window("hearth-memory", (1400.0, 900.0), (980.0, 640.0)))
         .default_font(app::INTER)
         .run()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plan_puts_only_what_changed_in_place() {
+        let card = json!({"card": {"supported": true, "on": false}, "limit": {"supported": false}});
+        // off: nothing turns on
+        assert!(plan(&json!({"ramFromCard": true}), &card, "*").is_empty());
+        let p = plan(&json!({"on": true, "ramFromCard": true, "ramFromCardGb": 6}), &card, "*");
+        assert_eq!(p[0].0, vec!["card", "on", "6"]);
+        // running as set already: nothing again
+        let running = json!({"card": {"supported": true, "on": true, "gb": 6}, "limit": {"supported": false}});
+        assert!(plan(&json!({"on": true, "ramFromCard": true, "ramFromCardGb": 6}), &running, "*").is_empty());
+        // Hearth Memory turned off: the card gives its memory back
+        assert_eq!(plan(&json!({"on": false, "ramFromCard": true}), &running, "on")[0].0, vec!["card", "off"]);
+        // a device that can't: nothing asked of the helper
+        let cant = json!({"card": {"supported": false}, "limit": {"supported": false}});
+        assert!(plan(&json!({"on": true, "ramFromCard": true, "gamesBorrow": true}), &cant, "*").is_empty());
+    }
+
+    #[test]
+    fn plan_for_the_graphics_limit() {
+        let apu = json!({"card": {"supported": false}, "limit": {"supported": true, "kind": "apu", "gb": 0, "bios": 1073741824u64, "gttNow": 7516192768u64}});
+        // 10 GB picked with a 1 GB BIOS slice: 9 GB of RAM for the graphics
+        assert_eq!(plan(&json!({"on": true, "limitGb": 10}), &apu, "limitGb")[0].0, vec!["limit", "9"]);
+        // the same as this start already has: nothing
+        assert!(plan(&json!({"on": true, "limitGb": 8}), &apu, "limitGb").is_empty());
+        // off puts it back
+        let set = json!({"card": {"supported": false}, "limit": {"supported": true, "kind": "apu", "gb": 9, "bios": 1073741824u64}});
+        assert_eq!(plan(&json!({"on": false, "limitGb": 10}), &set, "on")[0].0, vec!["limit", "off"]);
+        // a Radeon card: games may borrow up to the picked amount
+        let card = json!({"card": {"supported": false}, "limit": {"supported": true, "kind": "card", "gb": 0, "gttNow": 17179869184u64}});
+        assert_eq!(plan(&json!({"on": true, "gamesBorrow": true, "gamesBorrowGb": 8}), &card, "gamesBorrow")[0].0, vec!["limit", "8"]);
+    }
 }

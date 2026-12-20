@@ -1698,6 +1698,66 @@ var ENTRIES = [
 "i": "info"
 },
 {
+"t": "Looking for Hearth Memory…",
+"p": "hearth-memory",
+"i": "cpu"
+},
+{
+"t": "Hearth Memory isn't on this PC",
+"p": "hearth-memory",
+"d": "The RAM and the graphics memory lending each other what they aren't using, the graphics limit on handhelds, and your devices helping each other. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Hearth Memory",
+"p": "hearth-memory",
+"i": "cpu"
+},
+{
+"t": "Set up Hearth Memory's helper",
+"p": "hearth-memory",
+"d": "Borrowing between the card and the RAM and the graphics limit run as the system: installed once with the administrator's password, in Hearth Memory",
+"i": "shield"
+},
+{
+"t": "RAM may borrow from the card",
+"p": "hearth-memory",
+"i": "drive"
+},
+{
+"t": "Up to",
+"p": "hearth-memory",
+"d": "Only memory the card isn't using",
+"i": "drive"
+},
+{
+"t": "Graphics may use up to",
+"p": "hearth-memory",
+"i": "pad"
+},
+{
+"t": "Games may borrow RAM",
+"p": "hearth-memory",
+"i": "pad"
+},
+{
+"t": "AI models may use both",
+"p": "hearth-memory",
+"d": "Ithil, Forge and Colibri split models too big for the card; off keeps Forge's whole on the card",
+"i": "ai"
+},
+{
+"t": "Send heavy work to",
+"p": "hearth-memory",
+"i": "link"
+},
+{
+"t": "Everything else",
+"p": "hearth-memory",
+"d": "The last 10 minutes, what happened, games told the real amount: in Hearth Memory",
+"i": "grid"
+},
+{
 "t": "Turning on the Hearth network",
 "p": "hearth-network",
 "d": "Three steps, about ten seconds. Nothing restarts",

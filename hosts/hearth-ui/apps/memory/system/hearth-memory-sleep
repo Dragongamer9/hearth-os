@@ -1,0 +1,10 @@
+#!/bin/sh
+# Hearth Memory (systemd-sleep): a graphics card's memory may not survive sleep, so the RAM's overflow on the card is
+# handed back (to RAM, zram or the drive) before sleeping, and the card tier comes back after.
+H=/usr/libexec/hearth-memory/hearth-memory-root
+[ -x "$H" ] || exit 0
+case "$1" in
+  pre) /usr/bin/python3 -I "$H" giveback >/dev/null 2>&1 || true ;;
+  post) /usr/bin/python3 -I "$H" comeback >/dev/null 2>&1 || true ;;
+esac
+exit 0

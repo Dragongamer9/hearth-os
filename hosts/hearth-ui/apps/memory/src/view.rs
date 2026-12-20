@@ -93,6 +93,54 @@ fn sw<'a>(a: &App, key: &'static str, d: bool) -> E<'a, Msg> {
     k::switch(&a.p, v, Some(Msg::Set(key, json!(!v))))
 }
 
+/// A switch that can't work on this device: greyed, off, pressing it does nothing (red flag 17; its why is said
+/// under it).
+fn sw_off<'a>(a: &App) -> E<'a, Msg> {
+    let mut q = a.p;
+    q.accent = Pal::mix(q.line, q.panel, 0.3);
+    q.line = Pal::mix(q.line, q.panel, 0.5);
+    k::switch::<Msg>(&q, false, None)
+}
+
+/// The item the controller is on, ringed (red flag 21: focus always visible), only after a controller was used.
+fn ring<'a>(a: &App, key: &str, e: E<'a, Msg>) -> E<'a, Msg> {
+    if !a.ring || focus_key(a).as_deref() != Some(key) {
+        return e;
+    }
+    let p = a.p;
+    hearth_ui::follow::focused(container(e).padding(k::pad(2.0, 8.0, 2.0, 8.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel2, p.accent, 0.10), p.r(8.0), Some((p.accent, 2.0)))).into())
+}
+
+/// The key of the item the controller is on.
+pub fn focus_key(a: &App) -> Option<String> {
+    targets(a).get(a.focus).map(|t| match t {
+        Target::Limit => "limit".to_string(),
+        Target::Game(exe, _) => format!("game:{exe}"),
+        Target::Set(k, _) => k.to_string(),
+    })
+}
+
+/// The helper isn't on this device yet, or an older one is: the card to set it up (the administrator's password,
+/// once). Nothing turns on by itself.
+fn setup_card(a: &App, l: &Look) -> E<'static, Msg> {
+    let p = a.p;
+    if l.sys_installed && !l.sys_outdated && l.card_paused().is_empty() {
+        return Space::new().height(Length::Fixed(0.0)).into();
+    }
+    let (title, line, btn, m) = if !l.card_paused().is_empty() {
+        ("RAM stopped borrowing from the card".to_string(), format!("It turned itself off: {} What was on the card went to the drive first. Your setting is as you left it.", l.card_paused()), "Turn back on", Msg::Resume)
+    } else if l.sys_outdated {
+        ("Hearth Memory's helper has an update".to_string(), "This version of Hearth Memory comes with a newer helper. Put it in place with the administrator's password.".to_string(), "Update helper", Msg::Install)
+    } else {
+        ("Set up Hearth Memory on this device".to_string(), "Borrowing between the card and the RAM, and the graphics limit, need Hearth Memory's helper on the system: installed once with the administrator's password. Nothing turns on until you turn it on.".to_string(), "Set up", Msg::Install)
+    };
+    container(row![column![tb(title, 14.0, p.text), k::para(p.muted, line, 12.0)].spacing(6.0).width(Length::Fill), k::chip(&p, btn, Ch::Acc, Sz::Md, Some(m))].spacing(16.0).align_y(iced::Center))
+        .padding(k::pad(14.0, 18.0, 14.0, 18.0))
+        .width(Length::Fill)
+        .style(ui::boxed(glass_tint(&p, Pal::mix(p.panel2, p.accent, 0.06)), p.r(12.0), Some((Pal::mix(p.line, p.accent, 0.45), 1.0))))
+        .into()
+}
+
 fn gb_seg<'a>(a: &App, key: &'static str, d: u64, opts: &[u64]) -> E<'a, Msg> {
     let v = a.n(key, d);
     k::seg(&a.p, opts.iter().map(|x| (format!("{x} GB"), v == *x, Msg::Set(key, json!(x)))).collect())
@@ -213,18 +261,37 @@ fn events(a: &App, l: &Look) -> E<'static, Msg> {
 
 fn borrowing(a: &App) -> Column<'static, Msg> {
     let p = a.p;
-    let helper = a.look.as_ref().map(|l| l.helper.installed).unwrap_or(false);
+    let l = a.look.clone().unwrap_or_default();
     let mut c = Column::new().spacing(4.0).push(k::h2::<Msg>(&p, "Borrowing"));
-    c = c.push(k::kv(&p, "RAM may borrow from the card", sw(a, "ramFromCard", false)));
-    c = c.push(k::kv(&p, "Up to", gb_seg(a, "ramFromCardGb", 4, &[2, 4, 6, 8])));
-    c = c.push(k::para(p.muted, if helper || crate::fixture() { "Only memory the card isn't using. Faster than swapping to the SSD.".to_string() } else { "Only memory the card isn't using. Faster than swapping to the SSD. Needs Hearth Memory's helper, put on the system once with your admin password.".to_string() }, 12.0));
+    // RAM may borrow from the card: the helper's card tier
+    let card_why = l.card_why();
+    if card_why.is_empty() {
+        c = c.push(ring(a, "ramFromCard", k::kv(&p, "RAM may borrow from the card", sw(a, "ramFromCard", false))));
+        c = c.push(k::kv(&p, "Up to", gb_seg(a, "ramFromCardGb", 4, &[2, 4, 6, 8])));
+        let now = if l.helper.on { format!(" Now: {} of the RAM's overflow is on the card.", gbw(l.ram_to_card)) } else if !l.helper.note.is_empty() { format!(" {}.", l.helper.note) } else { String::new() };
+        c = c.push(k::para(p.muted, format!("Only memory the card isn't using, never more than half of it. Faster than swapping to the SSD; compressed memory still comes first.{now}"), 12.0));
+    } else {
+        c = c.push(ring(a, "ramFromCard", k::kv(&p, "RAM may borrow from the card", sw_off(a))));
+        c = c.push(k::para(p.muted, card_why, 12.0));
+    }
     c = c.push(k::gap(1.0, 6.0));
-    c = c.push(k::kv(&p, "Games may borrow RAM", sw(a, "gamesBorrow", true)));
-    c = c.push(k::kv(&p, "Up to", gb_seg(a, "gamesBorrowGb", 8, &[4, 8, 12])));
-    c = c.push(k::para(p.muted, "When a game runs out of graphics memory, the textures it uses least go to RAM instead of it stuttering or closing.", 12.0));
+    // Games may borrow RAM: a Radeon card's overflow limit (a start-up setting); Nvidia's and Intel's drivers decide
+    if a.games_limit_here() {
+        c = c.push(ring(a, "gamesBorrow", k::kv(&p, "Games may borrow RAM", sw(a, "gamesBorrow", false))));
+        c = c.push(k::kv(&p, "Up to", gb_seg(a, "gamesBorrowGb", 8, &[4, 8, 12])));
+        c = c.push(k::para(p.muted, "When a game runs out of graphics memory, the textures it uses least go to RAM instead of it stuttering or closing. Used from the next start; off is Linux's own amount.", 12.0));
+    } else {
+        let why = match l.nvidia_driver.split('.').next().and_then(|x| x.parse::<u32>().ok()) {
+            Some(v) if v >= 595 => format!("Nvidia's driver ({}) lends RAM to games by itself when the card is full; Hearth can't set how much.", l.nvidia_driver),
+            Some(_) => format!("Nvidia's driver {} doesn't lend RAM to games: 595 or newer does it by itself (Settings › Apps › Drivers).", l.nvidia_driver),
+            None => l.limit_why(),
+        };
+        c = c.push(ring(a, "gamesBorrow", k::kv(&p, "Games may borrow RAM", sw_off(a))));
+        c = c.push(k::para(p.muted, why, 12.0));
+    }
     c = c.push(k::gap(1.0, 6.0));
-    c = c.push(k::kv(&p, "AI models may use both", sw(a, "aiBoth", true)));
-    c = c.push(k::para(p.muted, "Ithil, Forge and Colibri split models too big for the card.", 12.0));
+    c = c.push(ring(a, "aiBoth", k::kv(&p, "AI models may use both", sw(a, "aiBoth", true))));
+    c = c.push(k::para(p.muted, "Ithil, Forge and Colibri split models too big for the card: part on the card, the rest in RAM. Off: Forge keeps each model whole on the card (faster when it fits); Ollama and Colibri always split by themselves.", 12.0));
     c
 }
 
@@ -259,6 +326,8 @@ fn card_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
         vec![
             ("devices", devices_side(a, l)),
             ("head", head.into()),
+            ("setup", setup_card(a, l)),
+            ("restart", if a.restart_due() && !a.later { restart_card(a, l) } else { Space::new().height(Length::Fixed(0.0)).into() }),
             ("pool", three.into()),
             ("graph", history_graph(a)),
             ("events", events(a, l)),
@@ -266,7 +335,7 @@ fn card_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
             ("said", k::said(&p, &a.said)),
         ],
         |ps| {
-            let mid = scrollable(column![ps.take("head"), ps.take("pool"), ps.take("graph"), ps.take("events"), ps.take("said")].spacing(18.0).padding(k::pad(20.0, 26.0, 16.0, 26.0)));
+            let mid = scrollable(column![ps.take("head"), ps.take("setup"), ps.take("pool"), ps.take("graph"), ps.take("events"), ps.take("restart"), ps.take("said")].spacing(18.0).padding(k::pad(20.0, 26.0, 16.0, 26.0)));
             row![ps.take("devices"), container(mid).width(Length::Fill).height(Length::Fill), ui::vline(p.line), ps.take("right")].height(Length::Fill).into()
         },
         Msg::Describe,
@@ -329,14 +398,12 @@ fn linux_gb(l: &Look) -> u64 {
 
 fn restart_card(a: &App, l: &Look) -> E<'static, Msg> {
     let p = a.p;
-    let why = if l.limit_support || crate::fixture() {
-        "The limit is a start-up setting. The old setting stays in the boot menu as \"Hearth OS (memory as before)\", and if the new one doesn't start, the next start goes back to it by itself. Hearth never restarts on its own."
-    } else {
-        "The limit is a start-up setting, and this Hearth OS can't set it yet: it comes with the next Hearth OS update, which keeps the old setting in the boot menu as \"Hearth OS (memory as before)\". Your choice is saved for then. Hearth never restarts on its own."
-    };
+    let set = l.sys["limit"]["gb"].as_u64().unwrap_or(0);
+    let head = if set == 0 { "Linux's own limit is used again after a restart".to_string() } else if l.kind == Kind::Shared { format!("A new limit ({} GB) is used after a restart", set + a.bios_gb()) } else { format!("Games may borrow up to {set} GB after a restart") };
+    let why = "The limit is a start-up setting. The old setting stays in the boot menu as \"Hearth OS (memory as before)\", and if the new one doesn't start, the next start goes back to it by itself. Hearth never restarts on its own.";
     container(
         column![
-            row![k::tag::<Msg>(&p, "RESTART", Tag::Warn), tb(format!("A new limit ({} GB) is used after a restart", a.limit_gb()), 15.0, p.text), k::fill(), k::chip(&p, "Later", Ch::Plain, Sz::Md, Some(Msg::Later)), k::chip(&p, "Restart now", Ch::Acc, Sz::Md, Some(Msg::Restart))].spacing(14.0).align_y(iced::Center),
+            row![k::tag::<Msg>(&p, "RESTART", Tag::Warn), tb(head, 15.0, p.text), k::fill(), k::chip(&p, "Later", Ch::Plain, Sz::Md, Some(Msg::Later)), k::chip(&p, "Restart now", Ch::Acc, Sz::Md, Some(Msg::Restart))].spacing(14.0).align_y(iced::Center),
             k::para(p.muted, why, 12.5),
         ]
         .spacing(10.0),
@@ -364,7 +431,7 @@ fn games_list(a: &App, l: &Look) -> E<'static, Msg> {
             _ => (k::rgb("#5ec8ff"), k::rgb("#2f7fd6")),
         };
         let what = if g.fine && !g.fixed { "already fine".to_string() } else { format!("{} · {}", g.before, g.now) };
-        c = c.push(line_row(&p, row![k::mark::<Msg>(&g.letters, fa, fb, 30.0), t(g.name.clone(), 13.5, p.text), k::fill(), t(what, 12.5, p.muted), game_tag(&p, g)].spacing(12.0).align_y(iced::Center)));
+        c = c.push(ring(a, &format!("game:{}", g.exe), line_row(&p, row![k::mark::<Msg>(&g.letters, fa, fb, 30.0), t(g.name.clone(), 13.5, p.text), k::fill(), t(what, 12.5, p.muted), game_tag(&p, g)].spacing(12.0).align_y(iced::Center))));
     }
     if l.games.is_empty() {
         c = c.push(k::mu::<Msg>(&p, "No Steam games found on this device yet.", 12.0));
@@ -406,7 +473,11 @@ fn shared_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
     );
     let (lo, hi) = (limit_lo(a), a.limit_max());
     // no built-in AMD graphics found (it reports its limit; others don't): nothing to set, said plainly
-    let limit = if s.limit == 0 { panel(&p, column![tb("Graphics may use up to", 16.0, p.text), k::para(p.muted, "This device's graphics don't say how much of the shared memory they may use (Hearth Memory reads it from built-in AMD graphics), so there's nothing to set here. Everything else on this page still works.", 12.5)].spacing(8.0)) } else { panel(
+    let why = l.limit_why();
+    let limit = if s.limit == 0 || !why.is_empty() {
+        let why = if why.is_empty() { "This device's graphics don't say how much of the shared memory they may use, so there's nothing to set here.".to_string() } else { why };
+        panel(&p, column![row![tb("Graphics may use up to", 16.0, p.text), k::fill(), tb(format!("{} GB now", a.limit_now()), 18.0, p.muted)].align_y(iced::Center), k::para(p.muted, format!("{why} Everything else on this page still works."), 12.5)].spacing(8.0))
+    } else { panel(
         &p,
         column![
             row![tb("Graphics may use up to", 16.0, p.text), k::fill(), tb(format!("{} GB", a.limit_gb()), 26.0, p.accent)].align_y(iced::Center),
@@ -424,15 +495,16 @@ fn shared_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
         vec![
             ("devices", devices_side(a, l)),
             ("head", head.into()),
+            ("setup", setup_card(a, l)),
             ("now", now),
-            ("limit", limit),
+            ("limit", ring(a, "limit", limit)),
             ("restart", restart),
             ("games", games_list(a, l)),
             ("right", container(scrollable(every_device(a, l))).padding(k::pad(18.0, 20.0, 16.0, 20.0)).width(Length::Fixed(380.0)).height(Length::Fill).into()),
             ("said", k::said(&p, &a.said)),
         ],
         |ps| {
-            let mid = scrollable(column![ps.take("head"), ps.take("now"), ps.take("limit"), ps.take("restart"), ps.take("games"), ps.take("said")].spacing(16.0).padding(k::pad(20.0, 26.0, 16.0, 26.0)));
+            let mid = scrollable(column![ps.take("head"), ps.take("setup"), ps.take("now"), ps.take("limit"), ps.take("restart"), ps.take("games"), ps.take("said")].spacing(16.0).padding(k::pad(20.0, 26.0, 16.0, 26.0)));
             row![ps.take("devices"), container(mid).width(Length::Fill).height(Length::Fill), ui::vline(p.line), ps.take("right")].height(Length::Fill).into()
         },
         Msg::Describe,
@@ -514,10 +586,16 @@ fn network_card(a: &App, l: &Look) -> E<'static, Msg> {
 fn heavy_card(a: &App, l: &Look) -> E<'static, Msg> {
     let p = a.p;
     let mut c = Column::new().push(row![k::h2::<Msg>(&p, "Send the heavy work instead"), k::fill(), k::mu::<Msg>(&p, "usually faster than sending memory: the work goes to the strong PC, only the result comes back", 12.0)].align_y(iced::Center));
-    if l.heavy.is_empty() {
-        c = c.push(container(k::para(p.muted, "Nothing sent yet. Pick a device in \"Send heavy work to\": Forge's models, Ithil's answers and new games' shader caches are then made there.", 12.0)).padding(k::pad(8.0, 0.0, 0.0, 0.0)));
+    let mut heavy = l.heavy.clone();
+    let to = a.s("sendTo", "");
+    if heavy.is_empty() && a.on() && !to.is_empty() {
+        heavy.push(look::Heavy { letters: "FO".into(), name: "Hearth Forge".into(), line: format!("its models are made on {to} whenever it answers; this device if not"), tag: "FIRST".into() });
     }
-    for h in &l.heavy {
+    if heavy.is_empty() {
+        let why = if !a.on() { "Hearth Memory is off." } else { "Nothing is sent yet." };
+        c = c.push(container(k::para(p.muted, format!("{why} Pick a device in \"Send heavy work to\": Hearth Forge then makes its models there, and only the model comes back."), 12.0)).padding(k::pad(8.0, 0.0, 0.0, 0.0)));
+    }
+    for h in &heavy {
         let (fa, fb) = match h.letters.as_str() {
             "FO" => (k::rgb("#ffb36b"), k::rgb("#ff7a3c")),
             "IT" => (k::rgb("#ff9be3"), k::rgb("#c94aa8")),
@@ -532,14 +610,13 @@ fn heavy_card(a: &App, l: &Look) -> E<'static, Msg> {
 fn lending(a: &App, l: &Look) -> Column<'static, Msg> {
     let p = a.p;
     let send = a.s("sendTo", "");
-    let send_name = l.devices.iter().find(|d| d.id == send).map(|d| d.name.clone()).unwrap_or_else(|| "Nowhere".into());
+    let send_name = l.devices.iter().find(|d| d.id == send || d.name == send).map(|d| d.name.clone()).unwrap_or_else(|| if send.is_empty() { "Nowhere".into() } else { send.clone() });
     let mut c = Column::new().spacing(4.0).push(k::h2::<Msg>(&p, "Lending and borrowing"));
-    c = c.push(k::kv(&p, "This device keeps caches on others", sw(a, "cachesOnOthers", false)));
-    c = c.push(k::kv(&p, "This device lends memory", sw(a, "lend", false)));
-    c = c.push(k::kv(&p, "Lend up to", gb_seg(a, "lendGb", 4, &[2, 4, 8])));
-    c = c.push(k::para(p.muted, "A device lends only while it's plugged in and not playing a game.", 12.0));
+    c = c.push(ring(a, "cachesOnOthers", k::kv(&p, "This device keeps caches on others", sw_off(a))));
+    c = c.push(ring(a, "lend", k::kv(&p, "This device lends memory", sw_off(a))));
+    c = c.push(k::para(p.muted, NET_LATER, 12.0));
     c = c.push(k::gap(1.0, 6.0));
-    c = c.push(k::kv(&p, "Send heavy work to", k::field(&p, format!("{send_name} ▾"), 120.0, Some(Msg::Pick("sendTo")))));
+    c = c.push(ring(a, "sendTo", k::kv(&p, "Send heavy work to", k::field(&p, format!("{send_name} ▾"), 120.0, Some(Msg::Pick("sendTo"))))));
     let mobile = a.s("mobile", "never");
     c = c.push(k::kv(&p, "Over mobile data or hotspot", k::seg(&p, vec![("Never".into(), mobile == "never", Msg::Set("mobile", json!("never"))), ("Ask".into(), mobile == "ask", Msg::Set("mobile", json!("ask")))])));
     c = c.push(cap(&p, "How fast each way is"));
@@ -552,6 +629,9 @@ fn lending(a: &App, l: &Look) -> Column<'static, Msg> {
     }
     c
 }
+
+/// Said where the network parts would be (red flag 17: greyed, with why).
+pub const NET_LATER: &str = "Keeping caches on your other devices and lending memory to them come with Hearth Link's next update: Hearth Link can't carry them yet, so these stay off. Sending the heavy work already works for Hearth Forge.";
 
 fn devices_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
     let p = a.p;
@@ -590,13 +670,13 @@ fn devices_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
 
 fn settings_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
     let p = a.p;
-    let mut c = Column::new().spacing(4.0).push(k::h2::<Msg>(&p, "Hearth Memory")).push(k::kv(&p, "On", k::switch(&p, a.on(), Some(Msg::Set("on", json!(!a.on())))))).push(k::para(p.muted, "Off until you turn it on. Off puts everything back (a new graphics limit after a restart).", 12.0));
+    let mut c = Column::new().spacing(4.0).push(setup_card(a, l)).push(k::h2::<Msg>(&p, "Hearth Memory")).push(ring(a, "on", k::kv(&p, "On", k::switch(&p, a.on(), Some(Msg::Set("on", json!(!a.on()))))))).push(k::para(p.muted, "Off until you turn it on. Off puts everything back (a new graphics limit after a restart).", 12.0));
     c = c.push(k::gap(1.0, 12.0));
     if l.kind == Kind::Card {
         c = c.push(borrowing(a));
     } else {
         c = c.push(k::h2::<Msg>(&p, "Graphics may use up to"));
-        c = c.push(row![limit_slider(a, limit_lo(a), a.limit_max()), tb(format!("{} GB", a.limit_gb()), 18.0, p.accent)].spacing(14.0).align_y(iced::Center));
+        c = c.push(ring(a, "limit", row![limit_slider(a, limit_lo(a), a.limit_max()), tb(format!("{} GB", a.limit_gb()), 18.0, p.accent)].spacing(14.0).align_y(iced::Center).into()));
         c = c.push(ticks_row(&p, limit_lo(a), a.limit_max(), linux_gb(l), 11.0));
     }
     c = c.push(k::gap(1.0, 12.0));
@@ -620,26 +700,30 @@ fn targets(a: &App) -> Vec<Target> {
     match a.page {
         Page::This if l.kind == Kind::Shared => {
             let mut v = vec![Target::Limit];
-            v.extend(l.games.iter().take(6).map(|g| Target::Game(g.exe.clone(), !g.fixed)));
-            v.push(Target::Set("heavySent", !a.b("heavySent", true)));
+            v.extend(l.games.iter().take(12).map(|g| Target::Game(g.exe.clone(), !g.fixed)));
             v
         }
-        Page::This => vec![Target::Set("ramFromCard", !a.b("ramFromCard", false)), Target::Set("gamesBorrow", !a.b("gamesBorrow", true)), Target::Set("aiBoth", !a.b("aiBoth", true))],
-        Page::Devices => vec![Target::Set("cachesOnOthers", !a.b("cachesOnOthers", false)), Target::Set("lend", !a.b("lend", false)), Target::Set("heavySent", !a.b("heavySent", true))],
-        Page::Settings => vec![Target::Set("on", !a.on())],
+        Page::This => vec![Target::Set("ramFromCard", !a.b("ramFromCard", false)), Target::Set("gamesBorrow", !a.b("gamesBorrow", false)), Target::Set("aiBoth", !a.b("aiBoth", true))],
+        Page::Devices => vec![Target::Set("sendTo", false)],
+        Page::Settings => {
+            let mut v = vec![Target::Set("on", !a.on())];
+            if l.kind == Kind::Shared {
+                v.push(Target::Limit);
+            } else {
+                v.extend([Target::Set("ramFromCard", !a.b("ramFromCard", false)), Target::Set("gamesBorrow", !a.b("gamesBorrow", false)), Target::Set("aiBoth", !a.b("aiBoth", true))]);
+            }
+            v.push(Target::Set("sendTo", false));
+            v
+        }
     }
 }
 
 pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
     use crate::pad::Button as P;
     crate::pad::ctrl_used();
-    let mut t = Task::none();
-    if !a.pad && !a.pad_fixed {
-        t = crate::set_look(a, true);
-    }
-    if !a.pad {
-        return t;
-    }
+    // The owner, Dec 5: no separate controller look; the controller works the normal look (red flag 21), its item ringed.
+    let t = Task::none();
+    a.ring = true;
     let tg = targets(a);
     let n = tg.len();
     let r = match b {
@@ -657,14 +741,28 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
             let i = PAGES.iter().position(|x| x.0 == a.page).unwrap_or(0) as i32 + if b == P::Rb { 1 } else { -1 };
             crate::update(a, Msg::Go(PAGES[i.rem_euclid(PAGES.len() as i32) as usize].0))
         }
+        P::B if a.pick.is_some() => crate::update(a, Msg::Close),
         P::B => crate::update(a, Msg::Go(Page::This)),
         P::Left | P::Right if tg.get(a.focus) == Some(&Target::Limit) => {
             let v = (a.limit_gb() as i64 + if b == P::Right { 1 } else { -1 }).clamp(limit_lo(a) as i64, a.limit_max() as i64);
             a.later = false;
-            crate::update(a, Msg::Set("limitGb", json!(v)))
+            a.limit_drag = Some(v as f32);
+            crate::update(a, Msg::LimitDone)
         }
+        // ◀ ▶ on a switch with sizes: its "Up to"
+        P::Left | P::Right if matches!(tg.get(a.focus), Some(Target::Set("ramFromCard" | "gamesBorrow" | "lend", _))) => {
+            let (key, opts, d): (&'static str, &[u64], u64) = match tg.get(a.focus) {
+                Some(Target::Set("ramFromCard", _)) => ("ramFromCardGb", &[2, 4, 6, 8], 4),
+                Some(Target::Set("gamesBorrow", _)) => ("gamesBorrowGb", &[4, 8, 12], 8),
+                _ => ("lendGb", &[2, 4, 8], 4),
+            };
+            let i = opts.iter().position(|x| *x == a.n(key, d)).unwrap_or(0) as i64 + if b == P::Right { 1 } else { -1 };
+            crate::update(a, Msg::Set(key, json!(opts[i.clamp(0, opts.len() as i64 - 1) as usize])))
+        }
+        P::Left | P::Right if matches!(tg.get(a.focus), Some(Target::Set("sendTo", _))) => crate::update(a, Msg::Pick("sendTo")),
         P::A => match tg.get(a.focus).cloned() {
             Some(Target::Game(exe, on)) => crate::update(a, Msg::Game(exe, on)),
+            Some(Target::Set("sendTo", _)) => crate::update(a, Msg::Pick("sendTo")),
             Some(Target::Set(k, v)) => crate::update(a, Msg::Set(k, json!(v))),
             _ => Task::none(),
         },
@@ -819,7 +917,8 @@ fn pick_box(a: &App) -> Option<E<'static, Msg>> {
         "sendTo" => {
             let cur = a.s("sendTo", "");
             let mut opts: Vec<(String, bool, Msg)> = vec![("Nowhere (do it here)".into(), cur.is_empty(), Msg::Set("sendTo", json!("")))];
-            opts.extend(l.devices.iter().filter(|d| !d.this).map(|d| (d.name.clone(), d.id == cur, Msg::Set("sendTo", json!(d.id.clone())))));
+            // by its name: Hearth Forge finds it by name on the Hearth network
+            opts.extend(l.devices.iter().filter(|d| !d.this).map(|d| (d.name.clone(), d.id == cur || d.name == cur, Msg::Set("sendTo", json!(d.name.clone())))));
             Some(k::chooser(&p, "Send heavy work to", opts, Msg::Close))
         }
         _ => None,
@@ -889,12 +988,12 @@ pub const BLOCKS: &[PageDef] = &[
     PageDef {
         id: "card",
         title: "This PC (a graphics card)",
-        blocks: &[bl("devices", "Your devices, what this PC has, how fast", 0, 0, 3, 12), bl("head", "One pool", 3, 0, 6, 1), bl("pool", "The RAM, what moves, the card", 3, 1, 6, 3), bl("graph", "The last 10 minutes", 3, 4, 6, 4), bl("events", "What happened", 3, 8, 6, 2), bl("right", "Borrowing, keeping it safe", 9, 0, 3, 12), bl("said", "What happened just now", 3, 11, 6, 1)],
+        blocks: &[bl("devices", "Your devices, what this PC has, how fast", 0, 0, 3, 12), bl("head", "One pool", 3, 0, 6, 1), bl("pool", "The RAM, what moves, the card", 3, 1, 6, 3), bl("graph", "The last 10 minutes", 3, 4, 6, 4), bl("events", "What happened", 3, 8, 6, 2), bl("right", "Borrowing, keeping it safe", 9, 0, 3, 12), bl("said", "What happened just now", 3, 11, 6, 1), bl("setup", "Set up", 3, 1, 6, 1), bl("restart", "Restart", 3, 10, 6, 1)],
     },
     PageDef {
         id: "shared",
         title: "This device (shared memory)",
-        blocks: &[bl("devices", "Your devices, what this device has", 0, 0, 3, 12), bl("head", "Shared memory", 3, 0, 6, 1), bl("now", "Right now", 3, 1, 6, 2), bl("limit", "Graphics may use up to", 3, 3, 6, 2), bl("restart", "Restart", 3, 5, 6, 2), bl("games", "Games told the real amount", 3, 7, 6, 4), bl("right", "Every device, Game Mode, keeping it safe", 9, 0, 3, 12), bl("said", "What happened just now", 3, 11, 6, 1)],
+        blocks: &[bl("devices", "Your devices, what this device has", 0, 0, 3, 12), bl("head", "Shared memory", 3, 0, 6, 1), bl("now", "Right now", 3, 1, 6, 2), bl("limit", "Graphics may use up to", 3, 3, 6, 2), bl("restart", "Restart", 3, 5, 6, 2), bl("games", "Games told the real amount", 3, 7, 6, 4), bl("right", "Every device, Game Mode, keeping it safe", 9, 0, 3, 12), bl("said", "What happened just now", 3, 11, 6, 1), bl("setup", "Set up", 3, 1, 6, 1)],
     },
     PageDef { id: "devices", title: "Your devices", blocks: &[bl("head", "With the help of your devices", 0, 0, 8, 1), bl("cards", "Each device", 0, 1, 8, 3), bl("network", "What goes over the network", 0, 4, 8, 4), bl("heavy", "Send the heavy work instead", 0, 8, 8, 3), bl("right", "Lending and borrowing", 8, 0, 4, 12), bl("said", "What happened just now", 0, 11, 8, 1)] },
     PageDef { id: "settings", title: "Settings", blocks: &[bl("settings", "Settings", 0, 0, 12, 11), bl("said", "What happened just now", 0, 11, 12, 1)] },

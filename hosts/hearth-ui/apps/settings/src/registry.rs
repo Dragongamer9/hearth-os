@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn hearth_features_are_in_their_own_sections() {
         // Red flag 24 (the owner, Dec 3, 2026): nothing Hearth adds sits inside a standard Windows 11 section.
-        for id in ["memory", "rooms", "couch-desk-away", "remote-desktop", "remote", "hs-tailscale", "hearth-network", "g15", "cooler-screen", "hearth-helper", "trivet", "firebox", "store", "claude", "steam", "startup-animation", "gameperf", "handheld", "controller", "player-count", "install"] {
+        for id in ["memory", "hearth-memory", "rooms", "couch-desk-away", "remote-desktop", "remote", "hs-tailscale", "hearth-network", "g15", "cooler-screen", "hearth-helper", "trivet", "firebox", "store", "claude", "steam", "startup-animation", "gameperf", "handheld", "controller", "player-count", "install"] {
             let p = page(id).unwrap_or_else(|| panic!("{id} isn't a page"));
             assert!(HEARTH_CATS.contains(&p.cat), "{id} is in {} (a standard section): it needs its own Hearth section", p.cat);
         }

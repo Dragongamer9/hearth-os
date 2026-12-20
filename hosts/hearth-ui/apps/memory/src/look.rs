@@ -180,6 +180,35 @@ pub struct Look {
     pub limit_support: bool,
     /// the last 10 minutes, when a fixture gives them (RAM → card, card → RAM, in GB)
     pub history: Vec<(f32, f32)>,
+    /// Hearth Memory's root helper's own status (system.rs; hearth-memory-root status), read live
+    pub sys: serde_json::Value,
+    /// the helper is on the system / older than this app's copy
+    pub sys_installed: bool,
+    pub sys_outdated: bool,
+    /// Nvidia's driver version ("595.58"), when it's Nvidia's
+    pub nvidia_driver: String,
+}
+
+impl Look {
+    /// Why a part can't work on this device, in words ("" when it can): from the helper's live checks.
+    pub fn card_why(&self) -> String {
+        if self.sys["card"]["supported"] == true {
+            String::new()
+        } else {
+            self.sys["card"]["why"].as_str().unwrap_or("Hearth Memory couldn't check this device's graphics card.").to_string()
+        }
+    }
+    pub fn limit_why(&self) -> String {
+        if self.sys["limit"]["supported"] == true {
+            String::new()
+        } else {
+            self.sys["limit"]["why"].as_str().unwrap_or("Hearth Memory couldn't check how much the graphics may use here.").to_string()
+        }
+    }
+    /// The card tier turned itself off: why (one tap turns it back on).
+    pub fn card_paused(&self) -> String {
+        self.sys["card"]["paused"].as_str().unwrap_or("").to_string()
+    }
 }
 
 pub fn now() -> u64 {
@@ -482,21 +511,18 @@ pub fn running_game() -> String {
     String::new()
 }
 
-/// Hearth Memory's helper (the card as the RAM's overflow), when it's on the system: its status JSON.
-fn helper() -> (Helper, u64) {
-    let bin = std::env::var("HEARTH_MEMORY_HELPER").unwrap_or_else(|_| "/usr/libexec/hearth/hearth-memory-card".into());
-    if !Path::new(&bin).exists() {
-        return (Helper { installed: false, on: false, note: String::new() }, 0);
-    }
-    let o = std::process::Command::new(&bin).arg("status").output();
-    let v: serde_json::Value = o.ok().and_then(|o| serde_json::from_slice(&o.stdout).ok()).unwrap_or_default();
-    (Helper { installed: true, on: v["on"].as_bool().unwrap_or(false), note: v["note"].as_str().unwrap_or("").into() }, v["onCard"].as_u64().unwrap_or(0))
-}
-
-/// The graphics limit can be set on this Hearth OS (hearth-admin memory-limit, which keeps the old setting in the
-/// boot menu): only when the system says so.
-fn limit_support() -> bool {
-    Path::new("/usr/share/hearth/features/memory-limit").exists()
+/// Hearth Memory's helper (system.rs): is it there, is the card tier on, and how much of the RAM's overflow is on the
+/// card now (its swap device in /proc/swaps, as the helper reads it).
+fn helper(sys: &serde_json::Value) -> (Helper, u64) {
+    let c = &sys["card"];
+    let note = if let Some(p) = c["paused"].as_str().filter(|p| !p.is_empty()) {
+        format!("Turned itself off: {p}")
+    } else if let Some(w) = c["waiting"].as_str().filter(|w| !w.is_empty()) {
+        format!("Waiting: {w}")
+    } else {
+        String::new()
+    };
+    (Helper { installed: crate::system::installed(), on: c["running"] == true, note }, c["used"].as_u64().unwrap_or(0))
 }
 
 /// Your other devices, as Settings › Hearth Link › Your devices knows them (hearth-device-status devices).
@@ -559,8 +585,19 @@ pub fn look() -> Look {
     let gpus = gpus();
     let card = gpus.iter().find(|x| !x.integrated && x.vram_total > 0).cloned();
     let igpu = gpus.iter().find(|x| x.integrated).cloned();
-    let (helper, on_card) = helper();
-    let mut l = Look { when: now(), device: device_name(), helper, limit_support: limit_support(), running: running_game(), ..Default::default() };
+    let sys = crate::system::status();
+    let (helper, on_card) = helper(&sys);
+    let mut l = Look {
+        when: now(),
+        device: device_name(),
+        helper,
+        limit_support: sys["limit"]["supported"] == true,
+        running: running_game(),
+        sys_installed: crate::system::installed(),
+        sys_outdated: crate::system::outdated(),
+        nvidia_driver: sys["nvidiaDriver"].as_str().unwrap_or("").to_string(),
+        ..Default::default()
+    };
     let mut speeds = Vec::new();
     if let Some(c) = card {
         l.kind = Kind::Card;
@@ -625,6 +662,8 @@ pub fn look() -> Look {
     if l.kind == Kind::Shared {
         l.games = crate::games::list(l.shared.as_ref().map(|s| (s.bios, s.limit)).unwrap_or((0, 0)));
     }
+    l.events = what_happened(&l, &sys);
+    l.sys = sys;
     l.lan = vec![
         Speed { what: "RAM in the device".into(), how: "60,000+ MB/s".into() },
         Speed { what: "The device's own SSD".into(), how: "3,000–7,000 MB/s".into() },
@@ -633,6 +672,82 @@ pub fn look() -> Look {
         Speed { what: "A microSD card".into(), how: "~100 MB/s".into() },
     ];
     l
+}
+
+/// "What happened": a game that wanted more than the card has (AMD's driver says how much went to RAM; its frames a
+/// second from MangoHud's log when one is being written), each AI model split across the card and the RAM (Ollama's own
+/// /api/ps), and what Hearth Memory's helper did (the card given back first, a limit that didn't start...). Newest first.
+pub fn what_happened(l: &Look, sys: &serde_json::Value) -> Vec<Event> {
+    let mut out = Vec::new();
+    if let (Some(c), false) = (&l.card, l.running.is_empty()) {
+        if c.knows_overflow && l.card_to_ram > GB / 4 {
+            let fps = mangohud_now(&mangohud_folder(&home())).map(|x| format!(" It's running at {:.0} fps.", x.1)).unwrap_or_else(|| " (Its frames a second show here while Hearth Overlay keeps a log.)".to_string());
+            out.push(Event {
+                title: format!("{} wanted more than the card has", l.running),
+                line: format!("{} of its graphics memory went to RAM instead of it stuttering or closing.{fps} When a game starts, the card gets its own memory back first.", gbw(l.card_to_ram)),
+            });
+        }
+    }
+    for (name, size, vram) in ai_splits() {
+        if vram < size && vram > 0 {
+            out.push(Event { title: format!("An AI model split across both: {name}"), line: format!("{} on the card and {} in RAM, so it runs although it's bigger than the card.", gbw(vram), gbw(size - vram)) });
+        }
+    }
+    for e in sys["events"].as_array().cloned().unwrap_or_default().iter().take(4) {
+        out.push(Event { title: e["title"].as_str().unwrap_or("").to_string(), line: e["line"].as_str().unwrap_or("").to_string() });
+    }
+    out
+}
+
+/// Ollama's models in memory now: (name, size, on the card), from its own /api/ps on this device (1 second at most).
+pub fn ai_splits() -> Vec<(String, u64, u64)> {
+    if std::env::var_os("HEARTH_MEMORY_FIXTURE").is_some() {
+        return Vec::new();
+    }
+    let o = hearth_ui::run::blocking_here(&["curl".into(), "-s".into(), "-m".into(), "1".into(), "http://127.0.0.1:11434/api/ps".into()]);
+    let v: serde_json::Value = serde_json::from_str(o.out.trim()).unwrap_or_default();
+    v["models"].as_array().cloned().unwrap_or_default().iter().map(|m| (m["name"].as_str().unwrap_or("a model").to_string(), m["size"].as_u64().unwrap_or(0), m["size_vram"].as_u64().unwrap_or(0))).collect()
+}
+
+/// MangoHud's log folder (its output_folder; Hearth Overlay's ~/Hearth/Benchmarks when it doesn't say). The same as
+/// Hearth Cooler Screen's (apps/cooler-screen/src/data.rs).
+pub fn mangohud_folder(home: &Path) -> PathBuf {
+    let conf = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config")).join("MangoHud/MangoHud.conf");
+    let said = std::fs::read_to_string(conf).ok().and_then(|t| t.lines().find_map(|l| l.trim().strip_prefix("output_folder").map(|r| r.trim_start_matches([' ', '=']).trim().to_string())));
+    match said {
+        Some(f) if f.starts_with("~/") => home.join(&f[2..]),
+        Some(f) if !f.is_empty() => PathBuf::from(f),
+        _ => home.join("Hearth/Benchmarks"),
+    }
+}
+
+/// The frames a second on a MangoHud log's last line.
+pub fn mangohud_last(text: &str) -> Option<f64> {
+    let line = text.lines().rev().find(|l| !l.trim().is_empty())?;
+    line.split(',').next()?.trim().parse::<f64>().ok().filter(|f| *f > 0.0 && *f < 2000.0)
+}
+
+/// The newest MangoHud log written in the last 5 seconds: (file, fps).
+pub fn mangohud_now(folder: &Path) -> Option<(String, f64)> {
+    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    for e in std::fs::read_dir(folder).ok()?.filter_map(|e| e.ok()) {
+        let p = e.path();
+        if p.extension().and_then(|x| x.to_str()) != Some("csv") {
+            continue;
+        }
+        let Ok(m) = e.metadata().and_then(|m| m.modified()) else { continue };
+        if m.elapsed().map(|d| d.as_secs() <= 5).unwrap_or(false) && best.as_ref().map(|b| m > b.0).unwrap_or(true) {
+            best = Some((m, p));
+        }
+    }
+    let (_, p) = best?;
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(&p).ok()?;
+    let len = f.metadata().ok()?.len();
+    let _ = f.seek(SeekFrom::Start(len.saturating_sub(600)));
+    let mut tail = String::new();
+    let _ = f.read_to_string(&mut tail);
+    Some((p.file_name()?.to_string_lossy().to_string(), mangohud_last(&tail)?))
 }
 
 fn nvidia_link() -> Option<f64> {
@@ -682,6 +797,17 @@ mod tests {
         assert_eq!(letters("chris-hearth"), "CH");
         assert_eq!(letters("ROG Xbox Ally"), "RX");
         assert_eq!(letters("Forge"), "FO");
+    }
+
+    #[test]
+    fn what_happened_from_the_helper_and_frames() {
+        assert_eq!(mangohud_last("fps,frametime\n61.5,16.2\n"), Some(61.5));
+        let sys = serde_json::json!({"events": [{"title": "A game started: the card got its memory back first", "line": "x"}]});
+        let l = Look::default();
+        let ev = what_happened(&l, &sys);
+        assert!(ev.iter().any(|e| e.title.starts_with("A game started")));
+        // why a part can't work, said in words when the helper doesn't know
+        assert!(!l.card_why().is_empty() && !l.limit_why().is_empty());
     }
 
     #[test]

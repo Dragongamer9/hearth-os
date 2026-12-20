@@ -1093,7 +1093,7 @@
       "builtOn": "Hearth's own",
       "licence": "GPL-3.0",
       "tagline": "The RAM and the graphics memory, lending each other what they aren't using",
-      "about": "See the RAM and the graphics memory as one pool. On a PC with a graphics card, each side borrows what the other isn't using, the card always getting its memory back first. On a handheld or built-in graphics, choose how much of the shared memory the graphics may use, and games are told the real amount instead of picking Low. Your devices can keep caches on each other and send the heavy work to the strong PC over Hearth Link. Off until you turn it on, and it never restarts by itself. On a handheld or with a controller it switches to its controller view. Get it from the Hearth Store, which keeps it up to date."
+      "about": "See the RAM and the graphics memory as one pool. On a PC with a graphics card, each side borrows what the other isn't using, the card always getting its memory back first. On a handheld or built-in graphics, choose how much of the shared memory the graphics may use, and games are told the real amount instead of picking Low. Your devices can keep caches on each other and send the heavy work to the strong PC over Hearth Link. Off until you turn it on, and it never restarts by itself: a new graphics limit keeps the old one in the boot menu and goes back to it by itself if it doesn't start. Its helper is put on the system once with your administrator's password. Works with a controller, a mouse or touch. Get it from the Hearth Store, which keeps it up to date."
     },
     {
       "id": "cooler-screen",
