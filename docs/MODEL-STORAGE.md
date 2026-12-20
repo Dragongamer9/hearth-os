@@ -74,7 +74,8 @@ its own registry for the model's list).
 ## Files
 
 - `hosts/linux/desktop/shell/hearth_model_store.py`: the shared helper (S3 signing with Python's standard library,
-  R2 first then the source, uploads, Settings' commands). Hearth Forge carries a copy beside its own helper.
+  R2 first then the source, uploads, Settings' commands). Hearth Forge uses Mantel's copy (the Mantel this sign-in
+  runs), so Forge asks your bucket once Mantel has this update.
 - Settings: `hosts/linux/desktop/shell/SetAIModels.qml` (Mantel) and
   `hosts/hearth-ui/apps/settings/src/cats/models.rs` (Hearth Settings).
 - Settings file: `~/.config/nimbus/model-storage.json` (endpoint, bucket, keepUploading). State and progress:

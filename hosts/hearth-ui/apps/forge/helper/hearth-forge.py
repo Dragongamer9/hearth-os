@@ -274,13 +274,30 @@ def file_ok(path, f):
     return h.hexdigest() == (f['sha256'] or f['blob'])
 
 
-def model_store():
-    """Your own copy of every model in your Cloudflare R2 bucket (hearth_model_store.py, written beside this file by the
-    app; Settings › Hearth › AI › Model storage), or None: then everything comes from its source as before."""
+def shell_dir():
+    """Mantel's helpers: the Mantel this sign-in runs (the Store's copy when there is one: $XDG_RUNTIME_DIR/
+    hearth-mantel-shell, as Hearth's apps find it), else the image's."""
+    rt = os.environ.get('XDG_RUNTIME_DIR') or '/run/user/%d' % os.getuid()
     try:
+        with open(os.path.join(rt, 'hearth-mantel-shell')) as f:
+            d = f.read().strip()
+        if os.path.isabs(d) and os.path.isfile(os.path.join(d, 'hearth_model_store.py')):
+            return d
+    except OSError:
+        pass
+    return os.environ.get('HEARTH_SHELL_DIR') or '/usr/share/nimbus/desktop/shell'
+
+
+def model_store():
+    """Your own copy of every model in your Cloudflare R2 bucket (Mantel's hearth_model_store.py; Settings › Hearth ›
+    AI › Model storage), or None: then everything comes from its source as before."""
+    try:
+        d = shell_dir()
+        if d not in sys.path:
+            sys.path.append(d)                 # after Hearth Forge's own files
         import hearth_model_store
         return hearth_model_store
-    except Exception:  # noqa: BLE001  (a missing or broken copy never stops a Get: red flag 22)
+    except Exception:  # noqa: BLE001  (missing (an older Mantel) or broken never stops a Get: red flag 22)
         return None
 
 
