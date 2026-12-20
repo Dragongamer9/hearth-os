@@ -25,7 +25,7 @@ export function memoryLines(b: MemoryBrief): [string, string][] {
   if (b.limit !== null) out.push([b.kind === "apu" ? "Graphics may use up to" : "Games may borrow up to", gb(b.limit)]);
   if (b.using !== null) out.push([b.kind === "apu" ? "Graphics is using" : "Borrowed now", gb(b.using)]);
   if (b.card !== null) out.push(["RAM's overflow on the card", gb(b.card)]);
-  if (b.next !== null) out.push(["After a restart", b.next ? `up to ${b.next} GB more RAM` : "Linux's own limit"]);
+  if (b.next !== null) out.push(["After a restart", b.next ? `up to ${b.next} GB of RAM` : "Linux's own limit"]);
   return out;
 }
 

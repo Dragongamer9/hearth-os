@@ -124,7 +124,9 @@ pub fn focus_key(a: &App) -> Option<String> {
 /// once). Nothing turns on by itself.
 fn setup_card(a: &App, l: &Look) -> E<'static, Msg> {
     let p = a.p;
-    if l.sys_installed && !l.sys_outdated && l.card_paused().is_empty() {
+    let useful = l.sys["card"]["supported"] == true || l.sys["limit"]["supported"] == true;
+    if (l.sys_installed && !l.sys_outdated && l.card_paused().is_empty()) || (!useful && l.card_paused().is_empty()) {
+        // installed and current, or nothing on this device needs it
         return Space::new().height(Length::Fixed(0.0)).into();
     }
     let (title, line, btn, m) = if !l.card_paused().is_empty() {
