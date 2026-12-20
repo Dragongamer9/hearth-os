@@ -182,11 +182,13 @@ SetPage {
         job.run(["net-check"], r => { page.checking = false; page.check = r; if (r.me) page.st = r.me; },
                 e => { page.checking = false; page.error = "The check couldn't run: " + e; });
     }
-    function found(id) { return page.checked.find(c => c.id === id) || null; }
+    // (Not "found": that name is exit-find's answer above, and a function by the same name was never called: every
+    // device showed no state and no address on Mantel's page, CI picture hn-1-on, Dec 19.)
+    function checkedOf(id) { return page.checked.find(c => c.id === id) || null; }
     function online(id) { const d = page.link && page.link.peers ? page.link.peers.find(x => x.id === id) : null; return d ? d.online : undefined; }
     // Connected (how, how fast once checked); answering but its network off; asleep; or not connected yet.
     function state(d) {
-        const c = page.found(d.id);
+        const c = page.checkedOf(d.id);
         const relay = c && typeof c.relay === "boolean" ? c.relay : (typeof d.relay === "boolean" ? d.relay : null);
         const how = relay === null ? "" : relay ? "relay" : "direct";
         if (d.connected) return "Connected" + (how ? " · " + how + (c && typeof c.ms === "number" ? ", " + Math.round(c.ms) + " ms" : "") : "");
@@ -195,7 +197,7 @@ SetPage {
         return "Not connected yet";
     }
     function offers(d) {
-        const c = page.found(d.id);
+        const c = page.checkedOf(d.id);
         if (!c || !c.offers) return "";
         const v = [];
         if (c.offers.files === true) v.push("Files");

@@ -165,6 +165,17 @@ class HomeServerSend(unittest.TestCase):
         self.assertIn("'via': 'hearth'", body)
 
 
+class MantelPage(unittest.TestCase):
+    def test_no_function_is_hidden_by_a_property_of_the_same_name(self):
+        """SetHearthNet.qml had `property var found` (exit-find) and `function found(id)`: the property won, every
+        call threw, and every device showed no state and no address (CI picture hn-1-on, Dec 19)."""
+        q = (SHELL / 'SetHearthNet.qml').read_text()
+        props = set(re.findall(r'^\s*(?:readonly\s+)?property\s+\w+\s+(\w+)', q, re.M))
+        funcs = set(re.findall(r'^\s*function\s+(\w+)\s*\(', q, re.M))
+        self.assertEqual(props & funcs, set())
+        self.assertIn('page.checkedOf(d.id)', q)
+
+
 class LinkConfigNames(unittest.TestCase):
     def test_settings_names_match_hearth_links(self):
         st = (ROOT / 'hosts/hearth-link/src/state.rs').read_text()
