@@ -216,7 +216,8 @@ impl Node {
     fn keeper(&self, s: &Value) -> Option<(String, String)> {
         let want = s["sendTo"].as_str().unwrap_or("").to_lowercase();
         let ps = crate::lock(&self.peers);
-        ps.mine().find(|p| !want.is_empty() && (p.name.to_lowercase() == want || p.id == want)).map(|p| (p.id.clone(), p.name.clone()))
+        let found = ps.mine().find(|p| !want.is_empty() && (p.name.to_lowercase() == want || p.id == want)).map(|p| (p.id.clone(), p.name.clone()));
+        found
     }
 
     /// Requests from paired devices (only your own).
