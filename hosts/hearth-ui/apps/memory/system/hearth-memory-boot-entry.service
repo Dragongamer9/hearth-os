@@ -1,0 +1,6 @@
+[Unit]
+Description=Hearth Memory: the old memory setting in the boot menu, written again
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/python3 -I /usr/libexec/hearth-memory/hearth-memory-root boot-entry

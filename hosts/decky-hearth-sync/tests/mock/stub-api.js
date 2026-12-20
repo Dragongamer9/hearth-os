@@ -50,6 +50,9 @@ const handlers = {
   mods_status: () => (String(state()) === "mods" ? { downloads: [{ name: "Community Shaders · Main file 1.2", done: 412 * 1048576, size: 640 * 1048576, state: "downloading" }],
     fetch: [{ list: "Lorerim", files: 3 }], updates: 2, firstUpdate: "SkyUI 5.2.1", crash: { game: "Skyrim Special Edition", fixReady: true, ago: 1800 } } : null),
   mods_open: () => true,
+  // Quick Access › Performance · Hearth Memory (memory.tsx): the handheld's numbers, only in the "memory" picture
+  memory_brief: () => (String(state()) === "memory" ? { on: true, kind: "apu", limit: 8 * 1073741824, using: 6.4 * 1073741824, next: 9, card: null } : null),
+  memory_open: () => true,
   resources_pause: (a) => (String(state()).startsWith("resources") ? pauseFor(a) : null),
   get_games: (force) => (force && state() === "syncing" ? new Promise(() => {}) : { ok: true, error: null, games, signature: "s" }),
   get_status: () => statusFor(), set_status: (s) => s, get_settings: () => settingsFor(), set_settings: (s) => s,

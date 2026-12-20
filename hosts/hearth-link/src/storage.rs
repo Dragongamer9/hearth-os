@@ -267,7 +267,7 @@ pub fn list_dir(dir: &Path) -> Result<Vec<Value>, String> {
 /// Ids that aren't a store's game but something of Hearth Storage.
 pub fn is_special(id: &str) -> bool {
     id.starts_with("archive:") || id.starts_with("share:") || id.starts_with("backup:") || id.starts_with("savedev:") || id.starts_with("savesrv:")
-        || id.starts_with("cache:")
+        || id.starts_with("cache:") || id.starts_with("memcache:") || id.starts_with("memlent:")
 }
 
 fn static_store(s: &str) -> Option<&'static str> {
@@ -397,6 +397,7 @@ pub fn backup_game(home: &Path, what: &str) -> Result<LocalGame, String> {
 
 /// Where each root of a Hearth Storage copy goes (None: it's a store's game; games.rs decides).
 pub fn destinations(kind: &str, game: &Value, roots: &[Value], place: &Path) -> Option<Result<Vec<Option<PathBuf>>, String>> {
+    if let Some(d) = crate::memlend::destinations(kind, game, roots, place) { return Some(d); }
     match kind {
         "archive" | "cache" => Some(Ok((0..roots.len()).map(|i| Some(place.join(format!("root{i}")))).collect())),
         "backup" => Some((|| -> Result<Vec<Option<PathBuf>>, String> {
@@ -424,6 +425,7 @@ pub fn destinations(kind: &str, game: &Value, roots: &[Value], place: &Path) -> 
 pub fn finalize(kind: &str, peer: &str, manifest: &Value, place: &Path) -> Option<Result<String, String>> {
     let files = manifest["files"].as_array().map(|f| f.iter().filter(|e| e["k"] == "f").count()).unwrap_or(0);
     let size = manifest["size"].as_u64().unwrap_or(0);
+    if let Some(r) = crate::memlend::finalize(kind, manifest, place) { return Some(r); }
     match kind {
         // Written last: an archive without game.json (a copy that didn't finish) is never offered back.
         "archive" | "cache" => Some(crate::write_atomic(&place.join("game.json"), json!({"game": manifest["game"], "roots": manifest["roots"], "size": size,
@@ -711,6 +713,8 @@ impl Node {
     /// Something of Hearth Storage that a copy asks for (archive:, share:, backup:), checked for `peer`.
     pub(crate) fn storage_find(&self, peer: &str, id: &str) -> Result<LocalGame, String> {
         if id.starts_with("savedev:") || id.starts_with("savesrv:") { return self.saves_find(peer, id); }
+        // Hearth Memory's caches (memlend.rs): only your own devices, checked there
+        if id.starts_with("memcache:") || id.starts_with("memlent:") { return self.memory_find(peer, id); }
         if let Some(key) = id.strip_prefix("archive:") {
             let c = self.storage_allowed(peer)?;
             if !c.archive { return Err("The game archive is off on that device".into()); }
@@ -1073,6 +1077,9 @@ impl Node {
         // Saves between your devices (savesync.rs): after games, at sign-in, after sleep, every 15 minutes.
         let n2 = self.clone();
         tokio::spawn(async move { n2.saves_loop().await });
+        // Hearth Memory: caches kept on your other devices, memory lent for them (memlend.rs)
+        let n3 = self.clone();
+        tokio::spawn(async move { n3.memory_loop().await });
     }
 
     fn storage_setup_wake(self: &Arc<Self>) {

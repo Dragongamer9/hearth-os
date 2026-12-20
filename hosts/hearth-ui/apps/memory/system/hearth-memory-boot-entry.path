@@ -1,0 +1,11 @@
+# Whenever ostree's boot entries change (an update, a rollback, start-up options): the boot menu's
+# "Hearth OS (memory as before)" written again from the newest entry.
+[Unit]
+Description=Hearth Memory: watch the boot entries
+
+[Path]
+PathChanged=/boot/loader/entries
+Unit=hearth-memory-boot-entry.service
+
+[Install]
+WantedBy=multi-user.target
