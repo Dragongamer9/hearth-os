@@ -17,6 +17,7 @@ pub mod focus;
 pub mod follow;
 pub mod motion;
 pub mod net;
+pub mod printers;
 pub mod describe;
 pub mod run;
 pub mod studio;

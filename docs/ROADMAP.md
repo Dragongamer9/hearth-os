@@ -8,6 +8,18 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] 3D printers (the owner, Dec 20: a new Flashforge Adventurer 5M, to print to over Wi-Fi; docs/PRINTERS.md). One
+  shared helper (hearth_printers.py) finds the 5M on the network, pairs with its serial number and check code (kept in
+  the system's password store, never a file), reads it live (idle or printing, progress, layer, time left, nozzle and
+  bed temps, the file, the camera when one is fitted) over its local HTTP API and, when that port is closed, its older
+  TCP channel, and pauses, resumes, cancels (asks first) and turns the light on and off. Settings › Hearth › 3D printers
+  in both Settings apps (add, live state, rename, remove, default, filament and layers, OrcaSlicer). Hearth Forge's
+  Send it to has "Adventurer 5M · print it" next to the Anycubic Chiron (which stays as it was): the STL is sliced by
+  OrcaSlicer's own command line with its Adventurer 5M profiles, and a summary (time, filament, size in inches, which
+  printer) waits for Print. Hearth Layout's Live block shows the printer's camera and progress. OrcaSlicer is the
+  Flathub app the person Gets from the Hearth Store. Ships as Store updates of Mantel, Hearth Settings, Hearth Forge
+  and Desktop layouts. Tests: test_hearth_printers.py against a pretend 5M (fake_flashforge_5m.py), Rust tests in
+  printers.rs, made.rs, printers3d.rs; pictures printers3d.sh (needs testing on a device: the owner's 5M)
 - [x] Hearth Theater updates from the Hearth Store (red flag 13; Theater sync phase 1 needed a Store send): a part
   `hearth-theater` in quick-update.yml (main and test) with Theater's program and its window app; it uses the image's
   own Chromium (never shipped in the part). The image's /usr/bin/hearth-theater is the program itself, so the Store puts

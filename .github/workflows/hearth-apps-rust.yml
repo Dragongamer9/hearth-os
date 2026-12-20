@@ -257,6 +257,36 @@ jobs:
           echo "shots3=$(python3 -c 'import json,sys; print(json.dumps([l.strip() for l in open(sys.argv[1]) if l.strip()][500:750]))' /tmp/shots.txt)" >> "$GITHUB_OUTPUT"
           n=$(grep -c . /tmp/shots.txt || true); [ "${n:-0}" -le 750 ] || echo "::warning title=pictures::$n pictures taken; only the first 750 are posted"
 
+  # A picked run (Only these apps' pictures) also keeps its full-size pictures on a throwaway branch,
+  # shots/hearth-<only> (one commit, force-pushed, never merged), so they can be looked at full size where the
+  # artifact can't be downloaded. The PNGs exactly as taken; nothing else goes there.
+  keep-pictures:
+    needs: gather
+    if: always() && needs.gather.result == 'success' && inputs.only != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-apps-rust-shots
+          path: shots
+      - name: Full-size pictures to shots/hearth-<only>
+        env:
+          ONLY: ${{ inputs.only }}
+          TOKEN: ${{ github.token }}
+        run: |
+          name=$(printf '%s' "$ONLY" | tr -c 'a-z0-9,\n-' '-' | tr ',' '-' | cut -c1-40)
+          pat=$(printf '%s' "$ONLY" | tr -d ' ' | tr ',' '|')
+          mkdir -p /tmp/keep && cd /tmp/keep && git init -q
+          ls "$GITHUB_WORKSPACE/shots"/*.png 2>/dev/null | grep -E "/($pat)[^/]*\.png$" | xargs -r -I{} cp {} . || true
+          n=$(ls *.png 2>/dev/null | wc -l)
+          [ "$n" -gt 0 ] || { echo "::warning title=keep pictures::no pictures matched $ONLY"; exit 0; }
+          printf 'Full-size pictures of run %s (%s), kept for looking at; never merged.\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > README.md
+          git add -A && git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Pictures of run $GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/shots/hearth-$name"
+          echo "::notice title=keep pictures::$n full-size pictures on shots/hearth-$name"
+
   pictures:
     needs: gather
     if: always() && needs.gather.result == 'success' && needs.gather.outputs.shots != '[]' && needs.gather.outputs.shots != ''

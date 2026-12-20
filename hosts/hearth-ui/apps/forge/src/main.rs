@@ -15,6 +15,7 @@
 mod forge;
 mod gen;
 mod models;
+mod print;
 mod rig;
 mod view3d;
 
@@ -35,6 +36,8 @@ use view3d::{Cam, Look, Mesh};
 #[derive(Debug, Clone)]
 pub enum Msg {
     Rig(rig::RMsg),
+    /// Send it to › your 3D printers (print.rs)
+    Print(print::PMsg),
     Gen(gen::GMsg),
     Describe(hearth_ui::describe::DMsg),
     Theme,
@@ -144,6 +147,7 @@ pub struct App {
     pub exported: Option<std::path::PathBuf>,
     pub rg: rig::RigState,
     pub gn: gen::GenState,
+    pub pr: print::PState,
 }
 
 fn read(p: &std::path::Path) -> Value {
@@ -211,8 +215,14 @@ impl App {
             exported: None,
             rg: rig::RigState { speed: 1.0, follow: true, ..Default::default() },
             gn: gen::GenState::default(),
+            pr: print::PState::default(),
         };
         a.made = forge::local_made();
+        // CI's picture of the summary before Print (a slice's summary.json, as the helper wrote it)
+        if let Some(f) = app::arg("--demo-print-summary") {
+            a.pr.job = std::fs::read(f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+            a.pr.printer = a.pr.job.as_ref().and_then(|j| j.get("printer")).and_then(Value::as_str).unwrap_or("").to_string();
+        }
         let _ = forge::helper();
         let rigt = if matches!(a.page, "rig" | "animate" | "rigged") {
             Task::batch([rig::load(&mut a), rig::load_cards(&mut a)])
@@ -221,7 +231,7 @@ impl App {
         } else {
             Task::none()
         };
-        let t = Task::batch([ping(&a.base), local_status(), a.balance(), rigt]);
+        let t = Task::batch([ping(&a.base), local_status(), a.balance(), rigt, print::load()]);
         (a, t)
     }
 
@@ -484,6 +494,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Gen(m) => return gen::update(a, m),
+        Msg::Print(m) => return print::update(a, m),
         Msg::Mode(md) => a.set("mode", json!(md)),
         Msg::PickPhoto => return Task::perform(hearth_oss_kit_a::pick_file("A photo of it", &["*.png", "*.jpg", "*.jpeg", "*.webp"]), Msg::Picked),
         Msg::Picked(p) => {
@@ -1311,10 +1322,16 @@ fn send_side(a: &App) -> Element<'_, Msg> {
         target(&p, "Godot · glTF (.glb) · Gravesleep", Msg::Send("godot")),
         target(&p, "Noclip Protocol (O3DE) · .fbx", Msg::Send("o3de")),
         target(&p, "Hearth CAD · STL · Anycubic Chiron", Msg::Send("cad")),
-        target(&p, "Anime finish · flat colours and ink lines", Msg::Send("anime")),
-        target(&p, "Save as… .glb .obj .fbx .stl .usdz", Msg::Menu("saveas")),
     ]
     .spacing(8.0);
+    // your network printers (Settings › Hearth › 3D printers), next to the Chiron, each with its live state
+    for l in print::targets(a) {
+        targets = targets.push(l);
+    }
+    if let Some(panel) = print::panel(a) {
+        targets = targets.push(panel);
+    }
+    targets = targets.push(target(&p, "Anime finish · flat colours and ink lines", Msg::Send("anime"))).push(target(&p, "Save as… .glb .obj .fbx .stl .usdz", Msg::Menu("saveas")));
     if a.menu == Some("saveas") {
         targets = targets.push(w::menu(&p, ["glb", "obj", "fbx", "stl", "usdz"].iter().map(|f| (format!(".{f}"), false, Msg::SaveAs(f))).collect(), 0.0));
     }
@@ -1532,6 +1549,10 @@ fn subscription(a: &App) -> Subscription<Msg> {
     // asked again only while something is being made or got (nothing at rest)
     if a.busy() {
         s.push(iced::time::every(std::time::Duration::from_secs(2)).map(|_| Msg::Tick));
+    }
+    // your network printers' live state, every 15 s only while one is on your list
+    if print::ticking(a) {
+        s.push(iced::time::every(std::time::Duration::from_secs(15)).map(|_| Msg::Print(print::PMsg::Poll)));
     }
     if a.turning {
         s.push(iced::time::every(std::time::Duration::from_millis(40)).map(|_| Msg::Spin));
