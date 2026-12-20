@@ -1053,6 +1053,9 @@ def run_one(d):
                 comfy_free()
                 if spawn(d, m['paint'], ['paint', d], cat) == 0 and os.path.isfile(glb):
                     timing['textures'] = int(time.time() - t)
+                    steps = read_json(os.path.join(d, 'texture-steps.json'), {})
+                    if isinstance(steps, dict) and steps:
+                        timing['textureSteps'] = steps
                 else:
                     shutil.copyfile(os.path.join(d, 'model-shape.glb'), glb)
                     timing['texturesFailed'] = ('Its textures couldn\'t be painted (%s): the shape is kept' % log_tail(d))[:300]
@@ -1314,12 +1317,18 @@ def job_run(d, as_model=None, out='model.glb', textures=None):
         if tex != 'none':
             t = time.time()
             stage('painting its textures', 55)
+            prog = texture_progress(d, 55, 97, timing, ctx.prefix)
             try:
-                mesh = paint_mesh(mesh, img, tsize, vram, run.get('paint', 'hunyuan3d-paint-v2-0'))
+                mesh = paint_mesh(mesh, img, tsize, vram, run.get('paint', 'hunyuan3d-paint-v2-0'), progress=prog)
                 timing['textures'] = int(time.time() - t)
             except Exception as e:  # noqa: BLE001 - the shape is kept, and why it has no textures is said
                 timing['texturesFailed'] = ('Its textures couldn\'t be painted (%s): the shape is kept' % e)[:300]
+            if prog:
+                prog.begin('write')
         mesh.export(out)
+        if tex != 'none' and prog:
+            timing['textureSteps'] = prog.finish()
+            timing['textures'] = int(time.time() - t)
     elif m['runner'] == 'triposr':
         import numpy as np
         import rembg
@@ -1447,9 +1456,30 @@ def onto_card(pipe):
     pipe._hearth_onto_card = True
 
 
-def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0'):
+def load_texture():
+    """forge_texture.py, next to this file (written by the app with it): the texture step on every core; None if it
+    isn't there (an older app's helper), and the painter runs as it always did."""
+    try:
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import forge_texture
+        return forge_texture
+    except Exception as e:  # noqa: BLE001 - red flag 22: painting still works without it
+        print('hearth-forge: the texture step runs on one core (%s)' % e, flush=True)
+        return None
+
+
+def texture_progress(d, start, end, timing=None, prefix=''):
+    """The texture stage's sub-steps in the job's progress.json (forge_texture.Progress), or None without it."""
+    ft = load_texture()
+    return ft.Progress(d, start, end, timing=timing, prefix=prefix) if ft else None
+
+
+def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0', progress=None):
     """Hunyuan3D 2.0's painter (hy3dgen.texgen): the shape's textures from the photo; on a card under 20 GB its parts
-    moved to memory while the others work (its own enable_model_cpu_offload)."""
+    moved to memory while the others work (its own enable_model_cpu_offload). Its unwrap runs on every core (less two)
+    with the full mesh kept, its gap fill in tiles, and each sub-step is timed into progress.json (forge_texture.py;
+    the owner, Dec 20: 589 s of textures on one core of 28)."""
     try:
         import diffusers
         trust_own_pipelines(diffusers.DiffusionPipeline)
@@ -1464,8 +1494,14 @@ def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0'):
     if vram < 20:
         paint.enable_model_cpu_offload()
         onto_card(paint.models['multiview_model'].pipeline)
+    ft = load_texture()
+    if ft:
+        info = ft.instrument(paint, progress or ft.Progress(None), playing=game_running, log=lambda m: print(m, flush=True))
     try:
-        return paint(mesh, image=img)
+        out = paint(mesh, image=img)
+        if ft and info:
+            print('hearth-forge: unwrap %s' % json.dumps(info), flush=True)
+        return out
     except Exception as e:  # noqa: BLE001 - only the card running out of memory is tried again
         import torch
         if not isinstance(e, torch.cuda.OutOfMemoryError):
@@ -1498,8 +1534,15 @@ def paint_run(d):
         img = BackgroundRemover()(img.convert('RGB')) if img.getextrema()[3][0] == 255 else img
         img.save(cut)
     mesh = trimesh.load(os.path.join(d, 'model.glb'), force='mesh')
-    mesh = paint_mesh(mesh, img, TEXSIZE.get(str(ask.get('textureSize', '2k')).lower(), 2048), vram)
+    prog = texture_progress(d, 60, 97, prefix='')
+    if prog:
+        prog.label = 'painting its textures (Hunyuan3D 2.0)'
+    mesh = paint_mesh(mesh, img, TEXSIZE.get(str(ask.get('textureSize', '2k')).lower(), 2048), vram, progress=prog)
+    if prog:
+        prog.begin('write')
     mesh.export(os.path.join(d, 'model.glb'))
+    if prog:
+        write_json(os.path.join(d, 'texture-steps.json'), prog.finish())
 
 
 class _nothing:
@@ -2164,6 +2207,8 @@ def status():
         # waiting while you play is waiting, not being made
         if pr and pr.get('stage') != 'waiting while you play':
             running = {'id': q[0], 'stage': pr.get('stage', 'starting'), 'progress': pr.get('progress', 0), 'timing': pr.get('timing', {})}
+            if isinstance(pr.get('sub'), dict):
+                running['sub'] = pr['sub']  # the texture step's part: its name, done of total, seconds left
     with _jobs_lock:
         getting = dict(JOBS)
     models = {}
