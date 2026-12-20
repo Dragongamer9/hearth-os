@@ -1,7 +1,7 @@
 //! What Hearth Forge knows and how it reaches its service: the list of every model (helper/models.json, built in),
 //! hearth-forge.py (built in too, written next to it so a Hearth Store update of the app updates both), the service on
-//! the Nvidia PC (http://127.0.0.1:8191, or that PC's Tailscale name from another device) and the models made, kept
-//! in ~/Hearth/Forge with their photo, words and settings.
+//! the Nvidia PC (http://127.0.0.1:8191, or found by itself on your devices over the Hearth network by its `.hearth`
+//! name: `find_server`) and the models made, kept in ~/Hearth/Forge with their photo, words and settings.
 
 use hearth_oss::http::{self, Req};
 use serde_json::{json, Value};
@@ -308,9 +308,88 @@ pub fn copy_into(src: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> 
     Ok(to)
 }
 
+/// This PC's own service ($HEARTH_FORGE_LOCAL for CI's pictures of finding it on another PC).
+pub fn local_base() -> String {
+    std::env::var("HEARTH_FORGE_LOCAL").ok().filter(|u| u.starts_with("http://")).unwrap_or_else(|| format!("http://127.0.0.1:{PORT}"))
+}
+
+/// Where Hearth Forge's service is looked for by itself, in order: this PC, then each of your devices on the Hearth
+/// network by its `.hearth` name and then its 10.77 address (a PC whose names aren't looked up here still answers by
+/// address), then Tailscale's while it's there. (what to call it, its base address.) No address, code or key typed.
+pub fn candidates(local: &str, peers: &[hearth_ui::net::Peer]) -> Vec<(String, String)> {
+    let mut v = vec![("this PC".to_string(), local.trim_end_matches('/').to_string())];
+    for p in peers {
+        let shown = if p.host.ends_with(".hearth") { p.host.clone() } else if p.name.is_empty() { p.host.clone() } else { p.name.clone() };
+        for h in [&p.host, &p.address] {
+            if h.is_empty() || h.contains('/') || h.contains(' ') {
+                continue;
+            }
+            let h = if h.contains(':') && !h.starts_with('[') { format!("[{h}]") } else { h.clone() };
+            let b = format!("http://{h}:{PORT}");
+            if !v.iter().any(|(_, x)| *x == b) {
+                v.push((shown.clone(), b));
+            }
+        }
+    }
+    v
+}
+
+/// Asks every candidate at once (3 seconds each at most) and takes the first in `candidates`' order that answers as
+/// Hearth Forge (its /status has "models"): (what to call it, its base address). None when none of yours answers.
+pub fn find_server(local: &str) -> Option<(String, String)> {
+    let c = candidates(local, &hearth_ui::net::peers());
+    let (tx, rx) = std::sync::mpsc::channel::<(usize, bool)>();
+    for (i, (_, b)) in c.iter().enumerate() {
+        let (tx, b) = (tx.clone(), b.clone());
+        let _ = std::thread::Builder::new().name("hearth-forge-find".into()).spawn(move || {
+            let ok = http::send(&Req::get(&format!("{b}/status")).timeout(3)).ok().filter(|r| r.ok()).and_then(|r| r.json()).map(|j| is_forge(&j)).unwrap_or(false);
+            let _ = tx.send((i, ok));
+        });
+    }
+    drop(tx);
+    let mut answered = vec![None; c.len()];
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while let Ok((i, ok)) = rx.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now())) {
+        answered[i] = Some(ok);
+        // The first in order that answered, once everything before it has said no.
+        if let Some(first) = answered.iter().position(|a| *a != Some(false)) {
+            if answered[first] == Some(true) {
+                return Some(c[first].clone());
+            }
+        }
+    }
+    answered.iter().position(|a| *a == Some(true)).map(|i| c[i].clone())
+}
+
+/// A /status answer is Hearth Forge's own (not some other program on that port).
+pub fn is_forge(j: &Value) -> bool {
+    j.is_object() && (j.get("models").is_some() || j.get("card").is_some() || j.get("forge").is_some())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn found_by_itself_this_pc_first_then_your_devices_by_hearth_name_then_address() {
+        use hearth_ui::net::Peer;
+        let peers = vec![
+            Peer { name: "chris-hearth".into(), host: "chris-hearth.hearth".into(), address: "10.77.203.88".into(), online: true, relay: Some(false), via: "hearth" },
+            Peer { name: "dad-hearth".into(), host: "dad-hearth.tail0e2082.ts.net".into(), address: "100.1.2.3".into(), online: true, relay: None, via: "tailscale" },
+        ];
+        let c = candidates("http://127.0.0.1:8191/", &peers);
+        let urls: Vec<&str> = c.iter().map(|(_, u)| u.as_str()).collect();
+        assert_eq!(urls, ["http://127.0.0.1:8191", "http://chris-hearth.hearth:8191", "http://10.77.203.88:8191", "http://dad-hearth.tail0e2082.ts.net:8191", "http://100.1.2.3:8191"]);
+        // shown by its .hearth name (the port is Hearth Forge's own, 8191, never another)
+        assert_eq!(c[1].0, "chris-hearth.hearth");
+        assert_eq!(c[2].0, "chris-hearth.hearth");
+        assert_eq!(PORT, 8191);
+        // nothing odd ends up in an address
+        let bad = vec![Peer { name: "x".into(), host: "a/b".into(), address: "fd7a::1".into(), online: true, relay: None, via: "tailscale" }];
+        assert_eq!(candidates("http://127.0.0.1:8191", &bad).last().unwrap().1, "http://[fd7a::1]:8191");
+        assert!(is_forge(&serde_json::json!({"protocol": 1, "models": {}})));
+        assert!(!is_forge(&serde_json::json!({"ok": true})));
+    }
     #[test]
     fn the_list_is_the_boards() {
         let c = catalog();

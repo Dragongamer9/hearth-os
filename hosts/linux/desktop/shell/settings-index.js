@@ -1727,6 +1727,11 @@ var ENTRIES = [
 "i": "share"
 },
 {
+"t": "Turn on by itself",
+"p": "hearth-network",
+"i": "power"
+},
+{
 "t": "Every PC of yours gets a name and an address",
 "p": "hearth-network",
 "i": "info"
@@ -1742,6 +1747,11 @@ var ENTRIES = [
 "p": "hearth-network",
 "d": "Only traffic between your own PCs goes through it. Websites, downloads and your home network are untouched",
 "i": "wifi"
+},
+{
+"t": "Receive files from my devices",
+"p": "hearth-network",
+"i": "folder"
 },
 {
 "t": "Your phone",

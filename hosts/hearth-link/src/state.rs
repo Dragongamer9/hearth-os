@@ -113,6 +113,13 @@ pub struct Config {
     /// The Hearth network (net.rs): a private address for each of your own devices, carried over Hearth Link. Off
     /// until you turn it on.
     pub network: bool,
+    /// The Hearth network turns on by itself on this device once it's set up here (the owner, Dec 11, 2026: "all need
+    /// to just auto connect"). None until decided once (net.rs `net_auto_decide`: a PC that had it set up and turned
+    /// off keeps it off); turning the network off (net.set) makes it Some(false), turning it on Some(true). Only the
+    /// person changes it after that.
+    pub network_auto: Option<bool>,
+    /// "Receive files from my devices" (files.rs): on unless turned off. Only your own devices can send.
+    pub files_receive: bool,
     /// "Let my devices use this PC's internet" (exit.rs): off until you turn it on.
     pub exit_offer: bool,
     /// "Use <PC>'s internet" (exit.rs): the id of your own PC this device sends its internet through, "" for none.
@@ -127,7 +134,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, network: false, exit_offer: false, exit_use: String::new(), unreadable: false }
+        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, network: false, network_auto: None, files_receive: true, exit_offer: false, exit_use: String::new(), unreadable: false }
     }
 }
 
@@ -163,6 +170,10 @@ impl Config {
             return Ok(());
         }
         hearth_core::settings_file::merge_json(&dir.join("config.json"), &changed).map(|_| ()).map_err(|e| format!("Couldn't save Hearth Link's settings: {e}"))
+    }
+    /// The Hearth network should run here: turned on, or on by itself (network_auto) and not turned off.
+    pub fn network_wanted(&self) -> bool {
+        self.network || self.network_auto == Some(true)
     }
     pub fn display_name(&self) -> String {
         let n = self.name.trim();
@@ -206,7 +217,7 @@ impl Config {
     }
     pub fn to_json(&self) -> Value {
         json!({"name": self.display_name(), "customName": self.name, "relay": self.relay, "relayUrl": self.relay_url, "alwaysAccept": self.always_accept,
-               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds, "remoteSettings": self.remote_settings, "network": self.network})
+               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds, "remoteSettings": self.remote_settings, "network": self.network, "networkAuto": self.network_auto != Some(false), "filesReceive": self.files_receive})
     }
 }
 

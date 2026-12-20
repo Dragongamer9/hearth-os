@@ -5,7 +5,8 @@
 //! never its public one).
 //!
 //! The making happens in Hearth Forge's own service on the Nvidia PC (helper/hearth-forge.py, built in, run as you by
-//! hearth-forge.service only once you set it up; 127.0.0.1 and the PC's Tailscale address only, port 8191). Every model
+//! hearth-forge.service only once you set it up; 127.0.0.1 and the PC's Hearth network address only, port 8191; found by
+//! itself from your other devices by its .hearth name, with Try again when none of yours answers). Every model
 //! made is kept in ~/Hearth/Forge with its photo, words and settings. Your choices: ~/.config/nimbus/forge.json (only
 //! what you change, through settings_file). Keys (Tripo3D, Hugging Face): the system's password store, never a file.
 //!
@@ -93,6 +94,10 @@ pub enum Msg {
     ServerDone,
     /// Settings › Use another PC…: the address field ready for typing.
     EditServer,
+    /// Look for Hearth Forge on your devices (the Hearth network, by .hearth name): by itself when this PC has none,
+    /// and Try again. Found: (what to call it, its base address).
+    Find,
+    Found(Option<(String, String)>),
     SetUp,
     TurnOff,
     Local(Value),
@@ -145,6 +150,13 @@ pub struct App {
     pub base: String,
     pub server_edit: Option<String>,
     pub up: Option<bool>,
+    /// The PC of yours Hearth Forge was found on by itself (its .hearth name), for this run only: never saved over
+    /// the person's own choice (red flag 9).
+    pub found: Option<String>,
+    pub finding: bool,
+    /// The person typed an address (Settings' "server"): it's used as it is, and only looked past when they ask.
+    pub chosen: bool,
+    pub last_find: Option<std::time::Instant>,
     pub status: Value,
     pub local: Value,
     pub made: Vec<Value>,
@@ -216,7 +228,11 @@ impl App {
         let mut a = App {
             describe: hearth_ui::describe::Describe::new("forge", "Hearth Forge").with_pages(BLOCKS).with_kit(&KIT),
             p: hearth_ui::theme::load(),
-            base: prefs.s("server", &format!("http://127.0.0.1:{}", forge::PORT)).trim_end_matches('/').to_string(),
+            base: { let b = prefs.s("server", ""); if b.trim().is_empty() { forge::local_base() } else { b.trim_end_matches('/').to_string() } },
+            chosen: !prefs.s("server", "").trim().is_empty(),
+            found: None,
+            finding: false,
+            last_find: None,
             prefs,
             cat: forge::catalog(),
             server_edit: None,
@@ -409,6 +425,9 @@ fn ping(base: &str) -> Task<Msg> {
     let b = base.to_string();
     Task::perform(forge::bg(move || forge::get_json(&b, "/status")), |r| Msg::Status(r.unwrap_or_else(|| Err("it stopped".into()))))
 }
+fn find() -> Task<Msg> {
+    Task::perform(forge::bg(|| forge::find_server(&forge::local_base())), |r| Msg::Found(r.flatten()))
+}
 fn load_made(base: &str) -> Task<Msg> {
     let b = base.to_string();
     Task::perform(
@@ -470,9 +489,39 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             Err(_) => {
                 a.up = Some(false);
+                // Not answering here and not an address the person typed: look on your devices by itself (at most
+                // once a minute, so nothing keeps asking at rest).
+                if !a.chosen && !a.finding && a.last_find.map(|t| t.elapsed().as_secs() >= 60).unwrap_or(true) {
+                    a.found = None;
+                    a.base = forge::local_base();
+                    a.finding = true;
+                    return Task::batch([load_made(&a.base), find()]);
+                }
                 return load_made(&a.base);
             }
         },
+        Msg::Find => {
+            if !a.finding {
+                a.finding = true;
+                return find();
+            }
+        }
+        Msg::Found(r) => {
+            a.finding = false;
+            a.last_find = Some(std::time::Instant::now());
+            match r {
+                Some((name, base)) => {
+                    a.found = if name == "this PC" { None } else { Some(name) };
+                    a.base = base;
+                    a.up = None;
+                    return ping(&a.base);
+                }
+                None => {
+                    a.found = None;
+                    a.up = Some(false);
+                }
+            }
+        }
         Msg::Local(v) => a.local = v,
         Msg::Made(v) => {
             a.made = v;
@@ -747,6 +796,8 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 let s = if s.rsplit(':').next().map(|x| x.parse::<u16>().is_ok()).unwrap_or(false) { s } else { format!("{s}:{}", forge::PORT) };
                 a.set("server", json!(s));
                 a.base = s;
+                a.chosen = true;
+                a.found = None;
                 a.up = None;
                 return ping(&a.base);
             }
@@ -1262,11 +1313,25 @@ fn setup_card(a: &App) -> Element<'_, Msg> {
     if here && !l.get("on").and_then(Value::as_bool).unwrap_or(false) {
         c = c.push(t("Hearth Forge makes models on this PC's graphics card with its own service, off until you set it up. Nothing is downloaded until you press Get.", 12.0, p.text));
         c = c.push(k::chip(&p, "Set up Hearth Forge on this PC", true, Sz::Sm, Some(Msg::SetUp)));
+        // Or one of your other PCs that has it: found by itself over the Hearth network.
+        if a.finding {
+            c = c.push(t("Looking for Hearth Forge on your other devices (the Hearth network, by their .hearth names)…", 12.0, p.muted));
+        } else {
+            c = c.push(t("Or use it on another PC of yours: none of them answers with Hearth Forge right now. Wake it, then Try again.", 12.0, p.muted));
+            c = c.push(k::chip(&p, "Try again", false, Sz::Sm, Some(Msg::Find)));
+        }
     } else if here {
         c = c.push(t("Hearth Forge's service is starting on this PC…", 12.0, p.text));
+    } else if a.finding {
+        c = c.push(t("Looking for Hearth Forge on your devices (the Hearth network, by their .hearth names)…", 12.0, p.text));
+    } else if a.chosen {
+        c = c.push(t(format!("Hearth Forge doesn't answer at {}. That PC may be asleep or off: wake it, then Try again. Or look on all your devices.", a.base), 12.0, p.text));
+        c = c.push(row![k::chip(&p, "Try again", true, Sz::Sm, Some(Msg::Tick)), k::chip(&p, "Look on my devices", false, Sz::Sm, Some(Msg::Find))].spacing(6.0));
     } else {
-        c = c.push(t(format!("Hearth Forge doesn't answer at {}. On this device, type the Nvidia PC's address.", a.base), 12.0, p.text));
+        c = c.push(t("None of your PCs answers with Hearth Forge right now. Wake your Nvidia PC (or set Hearth Forge up on it), then Try again: it's found by itself over the Hearth network.", 12.0, p.text));
+        c = c.push(k::chip(&p, "Try again", true, Sz::Sm, Some(Msg::Find)));
     }
+    c = c.push(t("Or type its address yourself:", 12.0, p.muted));
     let srv = a.server_edit.clone().unwrap_or_else(|| a.base.clone());
     c = c.push(row![k::input(w::input(&p, "http://nvidia-pc:8191", &srv, 12.0, Msg::Server).on_submit(Msg::ServerDone), "forge-server"), k::chip(&p, "Use it", false, Sz::Sm, Some(Msg::ServerDone))].spacing(6.0).align_y(iced::Center));
     w::card2(&p, c).into()

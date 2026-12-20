@@ -228,6 +228,10 @@ pub fn inner_card_fit<'a>(p: &Pal, inner: impl Into<E<'a>>) -> E<'a> {
 
 /// The PC that makes the models, live from the service (red flag 18: what it says now, never a saved guess).
 pub fn host(a: &App) -> String {
+    // found by itself on the Hearth network: that PC's .hearth name
+    if let Some(f) = a.found.as_ref().filter(|f| !f.is_empty()) {
+        return f.clone();
+    }
     if let Some(h) = a.status.get("host").and_then(Value::as_str).filter(|h| !h.is_empty()) {
         return h.to_string();
     }
@@ -255,6 +259,7 @@ pub fn status_pill<'a>(a: &App) -> E<'a> {
             let what = if card.is_empty() { format!("{} · Hearth Forge is on · {doing}", host(a)) } else { format!("{} · {card} · {} GB · {doing}", host(a), a.vram_gb()) };
             (w::green(), what)
         }
+        Some(false) if a.finding => (p.muted, "Looking on your devices…".to_string()),
         Some(false) => (w::yellow(), "Nvidia PC not reachable".to_string()),
         None => (p.muted, "Looking for the Nvidia PC…".to_string()),
     };
@@ -276,6 +281,7 @@ pub fn status_dot<'a>(a: &App) -> E<'a> {
         Some(true) if a.status.get("running").map(|r| !r.is_null()).unwrap_or(false) => (w::green(), "making"),
         Some(true) if a.status.get("playing").and_then(Value::as_bool) == Some(true) => (w::green(), "waits while you play"),
         Some(true) => (w::green(), "ready"),
+        Some(false) if a.finding => (p.muted, "looking…"),
         Some(false) => (w::yellow(), "PC not reachable"),
         None => (p.muted, "looking…"),
     };

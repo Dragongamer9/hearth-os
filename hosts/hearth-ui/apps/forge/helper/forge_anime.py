@@ -77,10 +77,13 @@ def flatten(img, mask, colours, seed=7):
     order = np.argsort(centres[:, 0])
     rank = np.empty_like(order)
     rank[order] = np.arange(len(order))
-    ranked = cv2.medianBlur(cv2.medianBlur(rank[labels].astype(np.uint8), 5), 7)
+    # (sizes grow with the texture: a 4K painting's specks are four times the texels of a 1K one's)
+    k = max(5, int(max(img.shape[:2]) / 400) | 1)
+    ranked = cv2.medianBlur(cv2.medianBlur(rank[labels].astype(np.uint8), k), k + 2)
     labels = order[ranked].astype(np.uint8)
     # a group's colour: its texels' median in the painting, lit tone (its brighter half), so shade isn't kept
     out = np.zeros_like(img)
+    table = np.zeros((colours, 3), np.float32)
     for g in range(colours):
         sel = (labels == g) & inside
         if not sel.any():
@@ -92,16 +95,27 @@ def flatten(img, mask, colours, seed=7):
         c[1:] = 128 + (c[1:] - 128) * 1.2
         c = np.clip(c, 0, 255)
         out[labels == g] = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_LAB2RGB)[0, 0]
-    return out, labels
+        table[g] = c
+    return out, labels, table
 
 
-def ink(img, labels, mask, width, tone=0.28):
-    """Ink where one colour meets another (not along an island's own edge, which is a seam, not a line)."""
+def ink(img, labels, mask, width, table=None, tone=0.28, apart=22.0):
+    """Ink where one colour meets a clearly different one (two shades of the same red get no line between them, so
+    hair isn't striped), and not along an island's own edge, which is a seam, not a line."""
     if width <= 0:
         return img
+    if table is None:
+        far = np.ones((256, 256), bool)
+    else:
+        lab = table.copy()
+        lab[:, 0] *= 100.0 / 255.0  # OpenCV's 8-bit L to 0..100, so the gap reads as a colour difference
+        lab[:, 1:] -= 128.0
+        far = np.zeros((256, 256), bool)
+        n = len(table)
+        far[:n, :n] = np.sqrt(((lab[:, None] - lab[None]) ** 2).sum(-1)) > apart
     edge = np.zeros(labels.shape, bool)
-    edge[:, 1:] |= labels[:, 1:] != labels[:, :-1]
-    edge[1:, :] |= labels[1:, :] != labels[:-1, :]
+    edge[:, 1:] |= far[labels[:, 1:], labels[:, :-1]]
+    edge[1:, :] |= far[labels[1:, :], labels[:-1, :]]
     inner = cv2.erode(mask, np.ones((2 * width + 3, 2 * width + 3), np.uint8)) > 0
     lines = cv2.dilate((edge & inner).astype(np.uint8), np.ones((width, width), np.uint8)) > 0
     out = img.copy()
@@ -177,10 +191,10 @@ def finish(src, dst, faces=60000, colours=20, width=2, log=print):
     mask = coverage(uv, np.asarray(m.faces), img.shape[:2])
     img = fill_outside(img, mask)
     log('flat colours (%d)' % colours)
-    flat, labels = flatten(img, mask, colours)
+    flat, labels, table = flatten(img, mask, colours)
     flat = fill_outside(flat, mask)
     log('ink lines')
-    flat = ink(flat, labels, mask, width)
+    flat = ink(flat, labels, mask, max(width, int(width * max(flat.shape[:2]) / 2048)), table)
     flat = fill_outside(flat, cv2.erode(mask, np.ones((3, 3), np.uint8)))
     log('lighter (%d → about %d triangles)' % (len(m.faces), faces))
     f = lighter(np.asarray(m.vertices), np.asarray(m.faces), faces)

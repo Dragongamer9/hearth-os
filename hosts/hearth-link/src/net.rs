@@ -36,7 +36,15 @@
 //!   network runs, and what it offers over it (its Hearth Storage, Remote play & desktop, its home server's
 //!   folders). `net.status` also says, for each device the network is connected to, direct or relay.
 //!
-//! From the UI: net.status, net.set {on}, net.setup, net.setup.script, net.setup.remove, net.check.
+//! - **On by itself** (Config::network_auto; the owner, Dec 11: "all need to just auto connect"): once it's set up on
+//!   a device it starts there by itself at every start (no switch to find); where it isn't set up yet and your own
+//!   devices are paired, a notification asks once (a week later at the earliest) to set it up with the admin password
+//!   one time. A device that had it set up and turned off keeps it off; turning it off always wins.
+//! - **Wake from away** (`net.wake {peer, wait?}`): the wake-up goes out here and through every other device of yours
+//!   that answers (`net.wake.help`, on its own network), so one at home wakes the PC asleep there. Each device's
+//!   network cards are learned while it's on (net.info, kept in wake.json).
+//!
+//! From the UI: net.status, net.set {on}, net.auto {on}, net.wake, net.setup, net.setup.script, net.setup.remove, net.check.
 //! Settings runs the one-time setup itself (it is in your session, so the password box can show): `net.setup.script`
 //! gives it the script and the command to give it to.
 
@@ -316,6 +324,20 @@ pub fn may_come_in(p: &[u8], theirs: Ipv4Addr, me: Ipv4Addr) -> bool {
     p.len() <= MTU + 100 && ends(p) == Some((theirs, me))
 }
 
+/// net_boot's loop runs once at a time.
+static NET_BOOTING: AtomicBool = AtomicBool::new(false);
+
+/// What "on by itself" starts as on a device that never chose (Config::network_auto None): off only where the network
+/// was set up and is off (the person turned it off), on everywhere else.
+pub fn auto_default(network_on: bool, setup: &str) -> bool {
+    network_on || setup != "ready"
+}
+
+/// The setup question again after a week at the earliest (`last` and `now` in milliseconds).
+pub fn ask_due(last_ms: u64, now_ms: u64) -> bool {
+    now_ms.saturating_sub(last_ms) >= 7 * 24 * 3600 * 1000
+}
+
 struct Net {
     stop: AtomicBool,
     to_tun: std::sync::mpsc::Sender<Vec<u8>>,
@@ -530,14 +552,33 @@ impl Node {
         self.net_device_up()
     }
 
-    /// At Hearth Link's start, when the network is on: its device is made (when set up) and it starts now, or as soon
-    /// as the device is there. Stops trying when it's turned off.
+    /// Once, the first time this Hearth Link runs with "on by itself" (Config::network_auto None): a PC that already
+    /// had the network set up and turned off keeps it off (that was the person's choice, red flag 9); every other
+    /// device gets it on by itself. Written once so it never flips later.
+    fn net_auto_decide(&self) {
+        let mut c = crate::lock(&self.cfg).clone();
+        if c.network_auto.is_some() || c.unreadable {
+            return;
+        }
+        c.network_auto = Some(auto_default(c.network, setup_state(HELPER, 0)));
+        if c.save(&self.dir).is_ok() {
+            *crate::lock(&self.cfg) = c;
+        }
+    }
+
+    /// At Hearth Link's start, and whenever it's turned on (or on by itself): its device is made (when set up) and it
+    /// starts now, or as soon as the device is there. Stops trying when it's turned off. "On by itself" never asks for
+    /// a password here: until the network is set up on this PC, it only waits (and asks the person once, below).
     pub fn net_boot(self: &Arc<Self>) {
+        self.net_auto_decide();
         let n = self.clone();
+        if NET_BOOTING.swap(true, Ordering::SeqCst) {
+            return;
+        }
         tokio::spawn(async move {
             let mut said = false;
             let mut round = 0u32;
-            while crate::lock(&n.cfg).network && running().is_none() {
+            while crate::lock(&n.cfg).network_wanted() && running().is_none() {
                 // The device: asked for now and then every 5 minutes (never a password box: without the rule, the
                 // helper isn't there and nothing is run).
                 if round % 20 == 0 && std::env::var_os("HEARTH_NET_NO_SETUP").is_none() {
@@ -545,15 +586,172 @@ impl Node {
                     let _ = tokio::task::spawn_blocking(move || n2.net_device_up()).await;
                 }
                 round += 1;
-                if let Err(e) = n.net_start() {
-                    if !said {
-                        eprintln!("hearth-link: network: {e}; trying again every 15 seconds");
-                        said = true;
+                match n.net_start() {
+                    Ok(()) => {
+                        let c = crate::lock(&n.cfg).clone();
+                        if !c.network {
+                            eprintln!("hearth-link: network: on by itself (it's set up on this device)");
+                        }
+                    }
+                    Err(e) => {
+                        if !said {
+                            eprintln!("hearth-link: network: {e}; trying again by itself");
+                            said = true;
+                        }
+                        // Not set up yet and on by itself: the person is asked once (a notification), never a password
+                        // box out of nowhere.
+                        // (Not waited for: the question stays on screen until it's answered.)
+                        if round % 4 == 1 {
+                            let n2 = n.clone();
+                            drop(tokio::task::spawn_blocking(move || n2.net_ask_setup()));
+                        }
                     }
                 }
-                tokio::time::sleep(Duration::from_secs(15)).await;
+                // Set up: every 15 seconds; not set up yet: every minute (nothing to wait for but the person).
+                let ready = setup_state(HELPER, 0) == "ready" || device_mine(&device());
+                tokio::time::sleep(Duration::from_secs(if ready { 15 } else { 60 })).await;
+            }
+            NET_BOOTING.store(false, Ordering::SeqCst);
+        });
+    }
+
+    /// "On by itself" on a device where it isn't set up yet, with your own devices paired: a notification asks once
+    /// (again after a week at the earliest) with "Set it up" (the admin password once, then it's on) and "Not now".
+    /// Nothing is asked without a screen to ask on, in tests, or when it was turned off.
+    fn net_ask_setup(self: &Arc<Self>) {
+        let c = crate::lock(&self.cfg).clone();
+        if c.network || c.network_auto != Some(true) || setup_state(HELPER, 0) != "needed" || std::env::var_os("HEARTH_NET_NO_SETUP").is_some() {
+            return;
+        }
+        if crate::lock(&self.peers).mine().next().is_none() {
+            return;
+        }
+        let f = self.dir.join("net-asked.json");
+        let last = std::fs::read(&f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v["at"].as_u64()).unwrap_or(0);
+        if !ask_due(last, crate::now_ms()) {
+            return;
+        }
+        let Some(ns) = crate::moonlight::which("notify-send") else { return };
+        if std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_none() {
+            return;
+        }
+        let _ = crate::write_atomic(&f, json!({"at": crate::now_ms()}).to_string().as_bytes());
+        let out = std::process::Command::new(ns)
+            .args(["--wait", "-a", "Hearth", "-A", "setup=Set it up", "-A", "later=Not now", "Your devices can connect by themselves",
+                   "Set up the Hearth network on this PC once (it asks for your admin password one time) and your devices, server and AI find each other by name from then on."])
+            .stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
+        if out.map(|o| String::from_utf8_lossy(&o.stdout).trim() == "setup").unwrap_or(false) {
+            match self.net_setup().and_then(|_| self.net_start()) {
+                Ok(()) => eprintln!("hearth-link: network: set up and on (asked once)"),
+                Err(e) => eprintln!("hearth-link: network: setting it up from the question didn't work: {e}"),
+            }
+        }
+    }
+
+    /// Your devices' network cards, learned while they're on (net.info), so one asleep can be woken from away.
+    fn net_wake_file(&self) -> std::path::PathBuf {
+        self.dir.join("wake.json")
+    }
+
+    pub(crate) fn net_learn_macs(&self, id: &str, info: &Value) {
+        let macs: Vec<String> = info["macs"].as_array().into_iter().flatten().filter_map(|m| m.as_str().filter(|m| crate::storage::valid_mac(m)).map(str::to_string)).take(4).collect();
+        if macs.is_empty() {
+            return;
+        }
+        let f = self.net_wake_file();
+        let mut all: Value = std::fs::read(&f).ok().and_then(|b| serde_json::from_slice(&b).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
+        if all[id] == json!(macs) {
+            return;
+        }
+        all[id] = json!(macs);
+        let _ = crate::write_atomic(&f, all.to_string().as_bytes());
+    }
+
+    /// What this device knows of `id`'s network cards: learned on the Hearth network, said by a family member's
+    /// device, or Hearth Storage's.
+    pub(crate) fn net_macs_of(&self, id: &str) -> Vec<String> {
+        let all: Value = std::fs::read(self.net_wake_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+        let mut macs: Vec<String> = all[id].as_array().into_iter().flatten().filter_map(|m| m.as_str().map(str::to_string)).collect();
+        if let Some(p) = crate::lock(&self.peers).get(id) {
+            for m in &p.macs {
+                if !macs.contains(m) {
+                    macs.push(m.clone());
+                }
+            }
+        }
+        if macs.is_empty() {
+            macs = self.st().servers.get(id).and_then(|v| v["macs"].as_array().cloned()).unwrap_or_default().iter().filter_map(|m| m.as_str().map(str::to_string)).collect();
+        }
+        macs.retain(|m| crate::storage::valid_mac(m));
+        macs.truncate(4);
+        macs
+    }
+
+    /// Every few minutes, the cards of your devices that are connected (so waking from away works later).
+    pub fn net_learn_boot(self: &Arc<Self>) {
+        let n = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(90)).await;
+            loop {
+                let ids: Vec<String> = {
+                    let conns = n.conns.lock().await;
+                    let ps = crate::lock(&n.peers);
+                    ps.mine().filter(|p| conns.get(&p.id).map(|c| c.close_reason().is_none()).unwrap_or(false)).map(|p| p.id.clone()).collect()
+                };
+                for id in ids {
+                    if let Ok(Ok(v)) = tokio::time::timeout(Duration::from_secs(6), n.request(&id, &json!({"op": "net.info"}))).await {
+                        n.net_learn_macs(&id, &v);
+                    }
+                }
+                tokio::time::sleep(Duration::from_secs(600)).await;
             }
         });
+    }
+
+    /// Wake from away (`net.wake {peer, wait?}`): the wake-up is sent here and, by every other device of yours that
+    /// answers, on its own network, so a device at home wakes the PC asleep there while you're away. No Tailscale.
+    pub(crate) async fn net_wake(self: &Arc<Self>, a: &Value) -> Result<Value, String> {
+        let (id, name) = self.mine_by(a["peer"].as_str().unwrap_or("")).ok_or("Only your own devices can be woken from here")?;
+        let macs = self.net_macs_of(&id);
+        if macs.is_empty() {
+            return Err(format!("This device doesn't know how to wake {name} yet: it learns that the next time both are on"));
+        }
+        let mut sent = crate::storage::wake(&macs);
+        let others: Vec<(String, String)> = crate::lock(&self.peers).mine().filter(|p| p.id != id).map(|p| (p.id.clone(), p.name.clone())).collect();
+        let asks: Vec<_> = others
+            .into_iter()
+            .map(|(oid, oname)| {
+                let (n, m) = (self.clone(), macs.clone());
+                tokio::spawn(async move {
+                    match tokio::time::timeout(Duration::from_secs(8), n.request(&oid, &json!({"op": "net.wake.help", "macs": m}))).await {
+                        Ok(Ok(v)) => Some((oname, v["sent"].as_u64().unwrap_or(0) as usize)),
+                        _ => None,
+                    }
+                })
+            })
+            .collect();
+        let mut helpers = Vec::new();
+        for h in asks {
+            if let Ok(Some((who, n))) = h.await {
+                sent += n;
+                helpers.push(who);
+            }
+        }
+        let mut out = json!({"peer": id, "name": name, "sent": sent, "helpers": helpers, "awake": false});
+        if a["wait"] == true {
+            let t = std::time::Instant::now();
+            while t.elapsed() < Duration::from_secs(90) {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                if let Ok(Ok(_)) = tokio::time::timeout(Duration::from_secs(6), self.request(&id, &json!({"op": "ping"}))).await {
+                    out["awake"] = json!(true);
+                    break;
+                }
+            }
+            if out["awake"] != true {
+                return Err(format!("{name} didn't wake up. If it's set to wake from the network (Settings › Home server › Wake from away), try again in a minute"));
+            }
+        }
+        Ok(out)
     }
 
     /// A packet leaving this device: to the one of your own devices whose address it's for; while this device uses
@@ -668,10 +866,19 @@ impl Node {
         }
         match op {
             "net.exit.hello" => Ok(self.exit_answer(peer, req)),
+            // Wake from away: one of your devices at home sends the wake-up on its own network for the PC asleep there.
+            "net.wake.help" => {
+                let macs: Vec<String> = req["macs"].as_array().into_iter().flatten().filter_map(|m| m.as_str().filter(|m| crate::storage::valid_mac(m)).map(str::to_string)).take(4).collect();
+                if macs.is_empty() {
+                    return Err("No network card to wake".into());
+                }
+                Ok(json!({"sent": crate::storage::wake(&macs)}))
+            }
             "net.info" => {
                 let storage_on = self.st().server;
                 let off = tokio::task::spawn_blocking(move || offers(storage_on)).await.map_err(|e| e.to_string())?;
-                Ok(json!({"on": crate::lock(&self.cfg).network, "running": running().is_some(), "address": self.net_addr().to_string(), "offers": off}))
+                let macs: Vec<String> = crate::storage::nics().into_iter().map(|n| n.1).take(4).collect();
+                Ok(json!({"on": crate::lock(&self.cfg).network || running().is_some(), "running": running().is_some(), "address": self.net_addr().to_string(), "offers": off, "macs": macs}))
             }
             _ => Err(format!("Unknown request: {op}")),
         }
@@ -702,6 +909,7 @@ impl Node {
                         }
                         ms.sort_by(|a, b| a.total_cmp(b));
                         let relay = me.connect(&id).await.map(|c| relayed(&c))?;
+                        if let Ok(i) = &info { me.net_learn_macs(&id, i); }
                         Ok::<_, String>((info.ok(), ms[1], relay))
                     })
                     .await;
@@ -733,8 +941,11 @@ impl Node {
     /// For Settings: on or not, really running or not, whether the device is there, this device's address, and your
     /// devices with theirs.
     pub fn net_status(&self) -> Value {
-        let on = crate::lock(&self.cfg).network;
+        let cfg = crate::lock(&self.cfg).clone();
         let net = running();
+        // On: turned on, or running by itself (the real state, red flag 18: "on by itself" that can't start yet is
+        // shown as that, not as on).
+        let on = cfg.network || (cfg.network_wanted() && net.is_some());
         let list: Vec<(String, String)> = crate::lock(&self.peers).mine().map(|p| (p.id.clone(), p.name.clone())).collect();
         let hosts = self.net_hosts();
         let host = |id: &str| hosts.iter().find(|(i, _)| i == id).map(|(_, h)| format!("{h}.hearth")).unwrap_or_default();
@@ -744,12 +955,12 @@ impl Node {
                 let conn = net.as_ref().and_then(|n| crate::lock(&n.conns).get(&id).filter(|c| c.close_reason().is_none()).cloned());
                 // Direct or through a relay: only known while it's connected (null otherwise, never a guess).
                 let relay = conn.as_ref().map(|c| json!(relayed(c))).unwrap_or(Value::Null);
-                json!({"id": id, "name": name, "host": host(&id), "address": addr_of_id(&id).to_string(), "connected": conn.is_some(), "relay": relay})
+                json!({"id": id, "name": name, "host": host(&id), "address": addr_of_id(&id).to_string(), "connected": conn.is_some(), "relay": relay, "canWake": !self.net_macs_of(&id).is_empty()})
             })
             .collect();
         // Only looked for while it's on but not running (the page's "What Hearth checked").
         let other = if on && net.is_none() { clash(&device()) } else { None };
-        json!({"on": on, "running": net.is_some(), "clash": other, "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(), "kind": self.kind,
+        json!({"on": on, "auto": cfg.network_auto != Some(false), "onByItself": !cfg.network && on, "running": net.is_some(), "clash": other, "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(), "kind": self.kind,
                "address": self.net_addr().to_string(), "host": host(&self.me), "names": net.as_ref().map(|n| n.names.load(Ordering::Relaxed)).unwrap_or(false),
                "namesPort": DNS_PORT, "range": "10.77.0.0/16", "mtu": MTU, "peers": peers,
                "sent": net.as_ref().map(|n| n.sent.load(Ordering::Relaxed)).unwrap_or(0), "got": net.as_ref().map(|n| n.got.load(Ordering::Relaxed)).unwrap_or(0)})
@@ -782,17 +993,35 @@ impl Node {
                     self.exit_down("the Hearth network was turned off").await;
                     self.net_stop();
                 }
+                // The person's choice is "on by itself" too from now on: off stays off, on comes back by itself.
                 let mut c = crate::lock(&self.cfg).clone();
-                if c.network != on {
+                if c.network != on || c.network_auto != Some(on) {
                     c.network = on;
+                    c.network_auto = Some(on);
                     c.save(&self.dir)?;
                     *crate::lock(&self.cfg) = c;
                 }
                 Ok(self.net_status())
             }
+            // "Turn on by itself" (Settings › Hearth network): on, it starts as soon as it's set up here.
+            "net.auto" => {
+                let on = a["on"].as_bool().ok_or("on: true or false")?;
+                let mut c = crate::lock(&self.cfg).clone();
+                if c.network_auto != Some(on) {
+                    c.network_auto = Some(on);
+                    c.save(&self.dir)?;
+                    *crate::lock(&self.cfg) = c;
+                }
+                if on {
+                    self.net_boot();
+                }
+                Ok(self.net_status())
+            }
+            "net.wake" => self.net_wake(a).await,
             "net.setup" => {
                 let n = self.clone();
                 tokio::task::spawn_blocking(move || n.net_setup()).await.map_err(|e| e.to_string())??;
+                self.net_boot();
                 Ok(self.net_status())
             }
             "net.setup.remove" => {
@@ -800,8 +1029,9 @@ impl Node {
                 self.exit_down("the Hearth network was taken off this device").await;
                 self.net_stop();
                 let mut c = crate::lock(&self.cfg).clone();
-                if c.network {
+                if c.network || c.network_auto != Some(false) {
                     c.network = false;
+                    c.network_auto = Some(false);
                     c.save(&self.dir)?;
                     *crate::lock(&self.cfg) = c;
                 }
@@ -1013,5 +1243,31 @@ mod tests {
         two[5] = 2;
         assert!(dns_answer(&two, &find).is_none());
         assert!(dns_answer(&[], &find).is_none());
+    }
+
+    #[test]
+    fn on_by_itself_starts_on_except_where_it_was_set_up_and_turned_off() {
+        assert!(auto_default(false, "needed"));
+        assert!(auto_default(false, "old"));
+        assert!(auto_default(true, "ready"));
+        assert!(!auto_default(false, "ready"));
+        let mut c = crate::state::Config::default();
+        assert!(!c.network_wanted());
+        c.network_auto = Some(true);
+        assert!(c.network_wanted());
+        c.network_auto = Some(false);
+        assert!(!c.network_wanted());
+        c.network = true;
+        assert!(c.network_wanted());
+    }
+
+    #[test]
+    fn the_setup_question_comes_again_after_a_week_in_milliseconds() {
+        let day = 24 * 3600 * 1000u64;
+        assert!(ask_due(0, 1_796_500_000_000));
+        assert!(!ask_due(1_796_500_000_000, 1_796_500_000_000 + 6 * day));
+        assert!(ask_due(1_796_500_000_000, 1_796_500_000_000 + 7 * day));
+        // (seconds read as milliseconds would ask again every 10 minutes: never)
+        assert!(!ask_due(1_796_500_000_000, 1_796_500_000_000 + 604_800));
     }
 }
