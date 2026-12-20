@@ -572,7 +572,8 @@ def req_name(line):
 def filter_requirements(text, r):
     """The maker's own requirements, as Hearth installs them: (now, built after, dropped). Index and option lines go
     (only PyPI and PyTorch's own index are used), PyTorch's own packages go (the CUDA 12.8 build is installed first and
-    kept by a constraint), "skip" drops the maker's demo-only parts, "replace" pins a line the maker left unpinned, and
+    kept by a constraint), "skip" drops the maker's demo-only parts, "replace" pins a line the maker left unpinned (or raises a pin
+    that no longer works on this Linux: Hunyuan3D 2.1's onnxruntime 1.16.3), and
     a git requirement that doesn't name a commit is refused: nothing installs that could change under it."""
     skip = {s.lower().replace('_', '-') for s in list(SKIP_ALWAYS) + list(r.get('skip') or [])}
     skip -= {req_name(x) for x in r.get('torch') or []}

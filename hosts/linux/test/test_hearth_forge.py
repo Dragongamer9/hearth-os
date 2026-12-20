@@ -277,7 +277,10 @@ class Requirements(unittest.TestCase):
         repos = pathlib.Path(os.environ.get('HEARTH_FORGE_REPOS', '/nonexistent'))
         for rid, r in MODELS['runners'].items():
             for k, v in (r.get('replace') or {}).items():
-                self.assertTrue(k.split('@')[0].split('#')[0] in v, '%s: %s → %s' % (rid, k, v))
+                # a loose line pinned, or a pin that no longer works raised: the same package, a higher version
+                raised = '==' in k and '==' in v and k.split('==')[0] == v.split('==')[0] and \
+                    tuple(int(x) for x in v.split('==')[1].split('.')) > tuple(int(x) for x in k.split('==')[1].split('.'))
+                self.assertTrue(k.split('@')[0].split('#')[0] in v or raised, '%s: %s → %s' % (rid, k, v))
 
     def test_what_it_builds_for(self):
         self.assertEqual(self.h.cuda_arch('12.8'), '12.0', "the RTX 5070's own sm_120")
@@ -1035,6 +1038,15 @@ class OwnersFixes(unittest.TestCase):
             Pipe.from_pretrained('x', custom_pipeline=other)
             Pipe.from_pretrained('x')
             self.assertEqual(seen, [True, None, None])
+
+    def test_hunyuan3d21_onnxruntime_new_enough_for_this_linux(self):
+        # Dec 19: Hunyuan3D 2.1's own list pins onnxruntime 1.16.3, whose library asks for an executable stack that
+        # newer Linux refuses ("cannot enable executable stack"), so 2.1 stopped before making anything
+        with tempfile.TemporaryDirectory() as tmp:
+            m = helper(tmp)
+            now, _, _ = m.filter_requirements('torch==2.0.0\nonnxruntime==1.16.3\ntrimesh\n', MODELS['runners']['hunyuan3d21'])
+            self.assertIn('onnxruntime==1.23.2', now)
+            self.assertNotIn('onnxruntime==1.16.3', now)
 
     def test_hunyuan3d2_transformers_below_4_50(self):
         self.assertIn('transformers>=4.48.0,<4.50', MODELS['runners']['hunyuan3d2']['pip'])
