@@ -1,0 +1,104 @@
+# Hearth Forge: every model's runner installed for real, the way Get installs it (hearth-forge.py's install_runner), on
+# a PC with no CUDA toolkit (GitHub's own runner has none), from Hearth's prebuilt parts (Actions › Hearth Forge parts),
+# then its compiled parts and its own code imported. Plus the other way once: Get the build tools (NVIDIA's CUDA
+# compiler and GCC in Forge's own folder) compiling TripoSR's torchmcubes with no prebuilt wheel.
+# .github/scripts/forge-runner-smoke.py does the work and says what it found as annotations.
+name: Hearth Forge runners
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: [hosts/hearth-ui/apps/forge/helper/models.json, .github/workflows/forge-runner-smoke.yml, .github/scripts/forge-runner-smoke.py]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these runners (comma-separated; empty means every one)"
+        required: false
+        default: ''
+      tools:
+        description: "Also Get the build tools and compile a part with them"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      runners: ${{ steps.l.outputs.runners }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: hosts/hearth-ui/apps/forge/helper/models.json
+          sparse-checkout-cone-mode: false
+      - id: l
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          d = json.load(open('hosts/hearth-ui/apps/forge/helper/models.json'))
+          only = {x.strip() for x in os.environ.get('ONLY', '').split(',') if x.strip()}
+          print('runners=' + json.dumps([r for r in d['runners'] if not only or r in only]))
+          PY
+      - name: Hugging Face's answer for each model's repos (a moved repo answers 307 with where it went)
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          d = json.load(open('hosts/hearth-ui/apps/forge/helper/models.json'))
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *a, **k):
+                  return None
+          op = urllib.request.build_opener(NoRedirect)
+          for m in d['models']:
+              for f in m.get('files') or []:
+                  u = 'https://huggingface.co/api/models/%s' % f['repo']
+                  try:
+                      r = op.open(urllib.request.Request(u, headers={'User-Agent': 'Hearth-Forge'}), timeout=30)
+                      code, loc = r.status, ''
+                  except urllib.error.HTTPError as e:
+                      code, loc = e.code, e.headers.get('Location', '')
+                  except Exception as e:  # noqa: BLE001
+                      code, loc = 0, str(e)
+                  kind = 'notice' if code == 200 else 'warning'
+                  print('::%s title=HF %s::%s %s %s' % (kind, m['id'], f['repo'], code, loc))
+          PY
+
+  runner:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        runner: ${{ fromJSON(needs.list.outputs.runners) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room (PyTorch for CUDA is a few GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: NVIDIA's driver library only (libcuda, no card and no CUDA toolkit), so a CUDA part loads all the way
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libnvidia-compute-570 >/dev/null 2>&1 || echo "::notice title=libcuda::not installed: a CUDA part is checked up to NVIDIA's driver"
+          ! command -v nvcc
+      - name: Install ${{ matrix.runner }} as Get does, and import it
+        run: python3 .github/scripts/forge-runner-smoke.py ${{ matrix.runner }}
+
+  build-tools:
+    needs: list
+    if: ${{ github.event_name == 'push' || inputs.tools }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          ! command -v nvcc
+      - name: Get the build tools, then TripoSR with torchmcubes compiled by them (no prebuilt wheel)
+        run: python3 .github/scripts/forge-runner-smoke.py triposr --tools

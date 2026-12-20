@@ -28,7 +28,7 @@ on:
       part:
         description: "Which parts: Hunyuan3D 2's painter, PyTorch3D for Puppeteer (Rig it, moves from words), or every other runner's GPU parts (.github/forge-parts.json)"
         type: choice
-        options: [hunyuan3d2, pytorch3d, runners]
+        options: [hunyuan3d2, pytorch3d, runners, archs]
         default: hunyuan3d2
 
 permissions:
@@ -415,9 +415,36 @@ jobs:
           new = [json.load(open(f)) for f in sorted(glob.glob('*.json')) if f != 'parts-runners.json']
           old = json.load(open('/tmp/oldp/parts-runners.json')) if os.path.isfile('/tmp/oldp/parts-runners.json') else []
           have = {x['file'] for x in old}
-          ids = {x['id'] for x in old}
-          out = old + [x for x in new if x['id'] not in ids and x['file'] not in have]
-          json.dump(sorted(out, key=lambda x: x['id']), open('parts-runners.json', 'w'), indent=1)
+          out = {x['id']: x for x in old}
+          for x in new:
+              if x['file'] not in have:
+                  out[x['id']] = x   # a part built again (a new file name) takes the place of the one before
+          json.dump(sorted(out.values(), key=lambda x: x['id']), open('parts-runners.json', 'w'), indent=1)
           PY
           gh release upload forge-parts SHA256SUMS-runners parts-runners.json --clobber --repo "$GITHUB_REPOSITORY"
           for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) https://github.com/$GITHUB_REPOSITORY/releases/download/forge-parts/$w"; done
+
+  # Which cards each prebuilt part on the release was built for (cuobjdump: the GPU code in each .so), so a part that
+  # quietly built for the CPU only, or without the RTX 50s' sm_120, is found: part archs.
+  archs:
+    if: ${{ inputs.part == 'archs' }}
+    runs-on: ubuntu-latest
+    container: nvidia/cuda:12.8.1-devel-ubuntu22.04
+    steps:
+      - name: Each wheel's GPU code
+        run: |
+          apt-get update -q && apt-get install -yq --no-install-recommends curl unzip ca-certificates python3 >/dev/null
+          base=https://github.com/$GITHUB_REPOSITORY/releases/download/forge-parts
+          curl -sfL -o parts.json "$base/parts-runners.json"
+          python3 -c "import json; [print(x['id'], x['file']) for x in json.load(open('parts.json'))]" | while read -r id f; do
+            curl -sfL -o "$f" "$base/$f" || { echo "::error title=$id::couldn't download $f"; continue; }
+            rm -rf x && mkdir x && unzip -q "$f" -d x
+            elf=""; ptx=""
+            for so in $(find x -name '*.so'); do
+              elf="$elf $(/usr/local/cuda/bin/cuobjdump --list-elf "$so" 2>/dev/null | grep -o 'sm_[0-9]*' | sort -u | tr '\n' ' ')"
+              ptx="$ptx $(/usr/local/cuda/bin/cuobjdump --list-ptx "$so" 2>/dev/null | grep -o 'sm_[0-9]*' | sort -u | tr '\n' ' ')"
+            done
+            elf=$(echo $elf | tr ' ' '\n' | sort -u | tr '\n' ' '); ptx=$(echo $ptx | tr ' ' '\n' | sort -u | tr '\n' ' ')
+            echo "::notice title=$id::$f · cards: ${elf:-none} · PTX: ${ptx:-none}"
+            rm -f "$f"
+          done
