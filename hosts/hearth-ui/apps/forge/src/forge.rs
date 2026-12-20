@@ -19,6 +19,8 @@ pub const RIG_PY: &str = include_str!("../helper/forge_rig.py");
 pub const MOCAP_JSON: &str = include_str!("../helper/forge_mocap.json");
 /// The generators (forge_gen.py: weapons, items and monsters from parts, characters and clothing as creator recipes).
 pub const GEN_PY: &str = include_str!("../helper/forge_gen.py");
+/// The Anime finish: flat anime colours, drawn ink lines and a lighter mesh for a painted model.
+pub const ANIME_PY: &str = include_str!("../helper/forge_anime.py");
 pub const PORT: u16 = 8191;
 
 #[derive(Debug, Clone, Default)]
@@ -112,7 +114,7 @@ pub fn forge_dir() -> PathBuf {
 pub fn helper() -> PathBuf {
     let d = data();
     let _ = std::fs::create_dir_all(&d);
-    for (name, text) in [("hearth-forge.py", HELPER), ("models.json", MODELS_JSON), ("forge_runners.py", RUNNERS_PY), ("forge_gait.py", GAIT_PY), ("forge_rig.py", RIG_PY), ("forge_mocap.json", MOCAP_JSON), ("forge_gen.py", GEN_PY)] {
+    for (name, text) in [("hearth-forge.py", HELPER), ("models.json", MODELS_JSON), ("forge_runners.py", RUNNERS_PY), ("forge_gait.py", GAIT_PY), ("forge_rig.py", RIG_PY), ("forge_mocap.json", MOCAP_JSON), ("forge_gen.py", GEN_PY), ("forge_anime.py", ANIME_PY)] {
         let p = d.join(name);
         if std::fs::read_to_string(&p).ok().as_deref() != Some(text) {
             let tmp = d.join(format!(".{name}.tmp"));

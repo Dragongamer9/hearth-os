@@ -1239,5 +1239,60 @@ class PrebuiltParts(unittest.TestCase):
         self.assertIn("torch.cuda.OutOfMemoryError", src.split('def paint_mesh', 1)[1].split('def paint_run', 1)[0])
 
 
+class AnimeFinish(unittest.TestCase):
+    """The Anime finish (forge_anime.py, Send to › Anime finish): a painted model comes back with a few flat colours,
+    ink lines where they meet, its stand gone and fewer triangles; Forge ships it and has a button for it."""
+
+    def test_forge_ships_it_and_has_its_button(self):
+        rs = (APP / 'src/forge.rs').read_text()
+        main = (APP / 'src/main.rs').read_text()
+        self.assertIn('include_str!("../helper/forge_anime.py")', rs)
+        self.assertIn('("forge_anime.py", ANIME_PY)', rs)
+        self.assertIn('Msg::Send("anime")', main)
+        self.assertIn('"anime" =>', main)
+        self.assertIn("elif c == 'anime':", HELPER.read_text())
+
+    def test_it_flattens_inks_and_lightens_a_painted_model(self):
+        try:
+            import cv2  # noqa: F401
+            import numpy as np
+            import trimesh
+        except ImportError:
+            self.skipTest('needs OpenCV and trimesh')
+        from PIL import Image
+        spec = importlib.util.spec_from_file_location('forge_anime', APP / 'helper/forge_anime.py')
+        fa = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fa)
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        body = trimesh.creation.icosphere(subdivisions=5, radius=1.0)
+        body.apply_translation([0, 1.2, 0])
+        stand = trimesh.creation.box(extents=[2.4, 0.04, 2.4])
+        mesh = trimesh.util.concatenate([body, stand])
+        uv = np.stack([(mesh.vertices[:, 0] + 1.3) / 2.6, (mesh.vertices[:, 1] + 0.1) / 2.4], 1).clip(0, 1)
+        # a noisy two-colour paint, as an AI painter leaves it: red top, blue bottom, speckles everywhere
+        rng = np.random.default_rng(1)
+        tex = np.zeros((256, 256, 3), np.uint8)
+        tex[:128] = (200, 40, 40)
+        tex[128:] = (40, 60, 200)
+        tex = np.clip(tex.astype(int) + rng.integers(-40, 40, tex.shape), 0, 255).astype(np.uint8)
+        mesh.visual = trimesh.visual.TextureVisuals(uv=uv, material=trimesh.visual.material.PBRMaterial(baseColorTexture=Image.fromarray(tex)))
+        src, dst = os.path.join(tmp, 'model.glb'), os.path.join(tmp, 'anime.glb')
+        mesh.export(src)
+        info = fa.finish(src, dst, faces=2000, colours=6, width=2, log=lambda *a: None)
+        self.assertTrue(os.path.isfile(dst))
+        out = trimesh.load(dst, force='mesh')
+        self.assertLess(len(out.faces), len(mesh.faces))
+        self.assertLess(out.bounds[0][1], 0.3, 'the body is kept')
+        self.assertGreater(out.bounds[0][1], 0.05, 'the flat stand under it is taken away')
+        img = np.asarray(out.visual.material.baseColorTexture.convert('RGB'))
+        _, counts = np.unique(img.reshape(-1, 3), axis=0, return_counts=True)
+        top = np.sort(counts)[::-1][:8].sum() / counts.sum()
+        _, before = np.unique(tex.reshape(-1, 3), axis=0, return_counts=True)
+        self.assertLess(np.sort(before)[::-1][:8].sum() / before.sum(), 0.05)
+        self.assertGreater(top, 0.4, 'its colours are flat now, not speckled (the painted noise had thousands)')
+        self.assertLessEqual(info['colours'], 6)
+
+
 if __name__ == '__main__':
     unittest.main()

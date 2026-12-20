@@ -1988,6 +1988,39 @@ def blender():
     return []
 
 
+def anime_finish(d, out='', faces=60000, colours=20, ink=2):
+    """The Anime finish (forge_anime.py): the painted model turned into flat anime colours with drawn ink lines and a
+    lighter mesh, saved next to it as model-anime.glb. It runs in a runtime that already has OpenCV and trimesh (the
+    Hunyuan3D ones do); meshoptimizer is added to it once, and without it the model just keeps its triangles."""
+    src = os.path.join(d, 'model.glb')
+    if not os.path.isfile(src):
+        raise Fail('This model has no painted .glb yet: make it with textures first')
+    out = out or os.path.join(d, 'model-anime.glb')
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'forge_anime.py')
+    py = None
+    for name in sorted(os.listdir(RUNTIMES)) if os.path.isdir(RUNTIMES) else []:
+        cand = os.path.join(RUNTIMES, name, 'venv', 'bin', 'python')
+        if os.path.isfile(cand) and subprocess.run([cand, '-c', 'import cv2, trimesh'], capture_output=True).returncode == 0:
+            py = cand
+            break
+    if not py:
+        raise Fail('The Anime finish needs a model runtime with OpenCV (Hunyuan3D has one): get Hunyuan3D in Models first')
+    if subprocess.run([py, '-c', 'import meshoptimizer'], capture_output=True).returncode != 0:
+        subprocess.run([py, '-m', 'pip', 'install', '--quiet', 'meshoptimizer==0.2.30a0'], capture_output=True, timeout=600)
+    tmp = out + '.part.glb'
+    r = subprocess.run([py, '-I', tool, src, tmp, '--faces', str(int(faces)), '--colours', str(int(colours)), '--ink', str(int(ink))],
+                       capture_output=True, text=True, timeout=1800)
+    if r.returncode != 0 or not os.path.isfile(tmp):
+        raise Fail('The Anime finish stopped: %s' % ((r.stderr or r.stdout).strip().splitlines() or ['no reason given'])[-1][:200])
+    os.replace(tmp, out)
+    info = {}
+    try:
+        info = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        pass
+    return {'file': out, **info}
+
+
 def export(d, fmt, out, faces=0, texture=0, solid=False, flat=False, hollow=0.0, height=0.0):
     if fmt not in FORMATS:
         raise Fail('Hearth Forge saves .glb .obj .fbx .stl .usdz')
@@ -2982,6 +3015,10 @@ def main(argv):
         elif c == 'preview':
             make_preview(argv[1])
             print(json.dumps({'ok': True}))
+        elif c == 'anime':
+            opts = dict(zip(argv[3::2], argv[4::2]))
+            print(json.dumps({'ok': True, **anime_finish(argv[1], argv[2] if len(argv) > 2 else '', faces=int(opts.get('--faces', 60000)),
+                                                         colours=int(opts.get('--colours', 20)), ink=int(opts.get('--ink', 2)))}))
         elif c == 'export':
             opts = {'faces': 0, 'texture': 0, 'solid': False, 'flat': False, 'hollow': 0.0, 'height': 0.0}
             rest = argv[4:]

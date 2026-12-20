@@ -869,6 +869,15 @@ fn send(a: &mut App, target: &'static str, fmt: Option<&'static str>) -> Task<Ms
                         None => Ok((format!("Saved {} (Noclip Protocol's O3DE project wasn't found: set it in Settings).", out.display()), ex)),
                     }
                 }
+                "anime" => {
+                    let out = d.join("model-anime.glb");
+                    let o = run::blocking(&forge::helper_argv(&["anime", &d.to_string_lossy(), &out.to_string_lossy()]));
+                    if !o.ok {
+                        return Err(o.json().and_then(|j| j.get("error").and_then(Value::as_str).map(str::to_string)).unwrap_or_else(|| o.why()));
+                    }
+                    let tris = o.json().and_then(|j| j.get("triangles").and_then(Value::as_u64)).unwrap_or(0);
+                    Ok((format!("Anime finish done: flat anime colours and ink lines, {tris} triangles ({}).", out.display()), d.clone()))
+                }
                 "cad" => {
                     let out = ex.join(format!("{id}.stl"));
                     run_export("stl", &out, false, true)?;
@@ -1237,6 +1246,7 @@ fn send_side(a: &App) -> Element<'_, Msg> {
         target(&p, "Godot · glTF (.glb) · Gravesleep", Msg::Send("godot")),
         target(&p, "Noclip Protocol (O3DE) · .fbx", Msg::Send("o3de")),
         target(&p, "Hearth CAD · STL · Anycubic Chiron", Msg::Send("cad")),
+        target(&p, "Anime finish · flat colours and ink lines", Msg::Send("anime")),
         target(&p, "Save as… .glb .obj .fbx .stl .usdz", Msg::Menu("saveas")),
     ]
     .spacing(8.0);
@@ -1389,6 +1399,7 @@ const KIT: Kit = Kit {
         ktile("send-3d", "Send to Hearth 3D", G::Play),
         ktile("send-godot", "Send to Godot", G::Play),
         ktile("send-cad", "Send to Hearth CAD", G::Play),
+        ktile("send-anime", "Anime finish", G::Play),
         ktile("models", "Every model", G::List),
         ktile("make-page", "Make a model", G::Pencil),
         ktile("get-best", "Get the best 4 for my PC", G::Down),
@@ -1410,6 +1421,7 @@ fn block_action(_a: &App, id: &str) -> Option<Msg> {
         "send-3d" => Msg::Send("hearth3d"),
         "send-godot" => Msg::Send("godot"),
         "send-cad" => Msg::Send("cad"),
+        "send-anime" => Msg::Send("anime"),
         "models" => Msg::Page("models"),
         "make-page" => Msg::Page("make"),
         "get-best" => Msg::GetBest,
