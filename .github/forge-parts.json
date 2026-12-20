@@ -1,0 +1,31 @@
+{
+  "about": "Hearth Forge's prebuilt GPU parts: what each model's runner would otherwise compile on the PC with NVIDIA's CUDA toolkit. forge-parts.yml (part: runners) builds each one here as a wheel for its runner's exact Python and PyTorch 2.7.1 (CUDA 12.8), for the RTX 30s, 40s and 50s and the 9.0 cards (TORCH_CUDA_ARCH_LIST below, plus PTX), and uploads it to the forge-parts release; models.json names each file and its SHA-256 in that runner's \"wheels\". git: the maker's repo at a pinned commit (sub: the folder in it); pypi: a pinned sdist. tag: a wheel build tag, where two runners' parts would have the same file name. patch: [file, python regex, replacement] for a part that ignores TORCH_CUDA_ARCH_LIST. isolated: built in its own build environment (no PyTorch in it). apt: what the build needs from Ubuntu.",
+  "arch": "8.6;8.9;9.0;12.0+PTX",
+  "parts": [
+    {"id": "torchmcubes", "python": "3.10", "git": "https://github.com/tatsy/torchmcubes.git", "commit": "cb81cddece46a8a126b08f7fbb9742f8605eefab"},
+    {"id": "sf3d-texture-baker", "python": "3.10", "git": "https://github.com/Stability-AI/stable-fast-3d.git", "commit": "ff21fc491b4dc5314bf6734c7c0dabd86b5f5bb2", "sub": "texture_baker", "tag": "1sf3d"},
+    {"id": "sf3d-uv-unwrapper", "python": "3.10", "git": "https://github.com/Stability-AI/stable-fast-3d.git", "commit": "ff21fc491b4dc5314bf6734c7c0dabd86b5f5bb2", "sub": "uv_unwrapper", "tag": "1sf3d"},
+    {"id": "spar3d-texture-baker", "python": "3.10", "git": "https://github.com/Stability-AI/stable-point-aware-3d.git", "commit": "fdc311b16809e6a8adc2f5a3407ebb3db1a95bd1", "sub": "texture_baker", "tag": "1spar3d"},
+    {"id": "spar3d-uv-unwrapper", "python": "3.10", "git": "https://github.com/Stability-AI/stable-point-aware-3d.git", "commit": "fdc311b16809e6a8adc2f5a3407ebb3db1a95bd1", "sub": "uv_unwrapper", "tag": "1spar3d"},
+    {"id": "nvdiffrast", "python": "3.10", "git": "https://github.com/NVlabs/nvdiffrast.git", "commit": "253ac4fcea7de5f396371124af597e6cc957bfae"},
+    {"id": "nvdiffrec", "python": "3.10", "git": "https://github.com/JeffreyXiang/nvdiffrec.git", "commit": "b296927cc7fd01c2ac1087c8065c4d7248f72da4"},
+    {"id": "cumesh", "python": "3.10", "git": "https://github.com/JeffreyXiang/CuMesh.git", "commit": "12289e1062f0603f2f0d0771b02e1395d247f26f", "submodules": true},
+    {"id": "flexgemm", "python": "3.10", "git": "https://github.com/JeffreyXiang/FlexGEMM.git", "commit": "6dd94a859c26ee8246888502eada3dd8ad85532e", "submodules": true},
+    {"id": "o-voxel", "python": "3.10", "git": "https://github.com/microsoft/TRELLIS.2.git", "commit": "75fbf0183001ed9876c8dbb35de6b68552ee08bd", "sub": "o-voxel", "submodules": true},
+    {"id": "diff-gaussian-rasterization", "python": "3.10", "git": "https://github.com/autonomousvision/mip-splatting.git", "commit": "dda02ab5ecf45d6edb8c540d9bb65c7e451345a9", "sub": "submodules/diff-gaussian-rasterization", "submodules": true},
+    {"id": "step1x3d-custom-rasterizer", "python": "3.10", "git": "https://github.com/stepfun-ai/Step1X-3D.git", "commit": "cb5ac944709c6c913109070c7b90c3447f57f3d4", "sub": "step1x3d_texture/custom_rasterizer", "tag": "1step1x3d"},
+    {"id": "step1x3d-differentiable-renderer", "python": "3.10", "git": "https://github.com/stepfun-ai/Step1X-3D.git", "commit": "cb5ac944709c6c913109070c7b90c3447f57f3d4", "sub": "step1x3d_texture/differentiable_renderer", "tag": "1step1x3d", "pip": ["pybind11"]},
+    {"id": "pytorch3d-cp310", "python": "3.10", "git": "https://github.com/facebookresearch/pytorch3d.git", "commit": "75ebeeaea0908c5527e7b1e305fbc7681382db47", "tag": "1full", "pip": ["iopath", "fvcore"]},
+    {"id": "diso", "python": "3.10", "pypi": "diso==0.1.4"},
+    {"id": "torchsparse", "python": "3.10", "git": "https://github.com/mit-han-lab/torchsparse.git", "commit": "385f5ce8718fcae93540511b7f5832f4e71fd835", "apt": "libsparsehash-dev"},
+    {"id": "direct3ds2-voxelize", "python": "3.10", "git": "https://github.com/DreamTechAI/Direct3D-S2.git", "commit": "a1cf235b2881cff04a91900060a9546b40e7ee5d", "sub": "third_party/voxelize"},
+    {"id": "cubvh", "python": "3.10", "git": "https://github.com/ashawkey/cubvh.git", "commit": "de1badf89b54975d407c42a02a47d41fa149e486", "submodules": true},
+    {"id": "natten", "python": "3.10", "pypi": "natten==0.21.0", "env": {"NATTEN_CUDA_ARCH": "8.6;8.9;9.0;12.0", "NATTEN_N_WORKERS": "4"}, "pip": ["cmake"], "timeout": 340},
+    {"id": "pytorch3d-cp311", "python": "3.11", "git": "https://github.com/facebookresearch/pytorch3d.git", "commit": "75ebeeaea0908c5527e7b1e305fbc7681382db47", "tag": "1full", "pip": ["iopath", "fvcore"]},
+    {"id": "gsplat-cp311", "python": "3.11", "git": "https://github.com/nerfstudio-project/gsplat.git", "commit": "2323de5905d5e90e035f792fe65bad0fedd413e7", "submodules": true},
+    {"id": "detectron2", "python": "3.11", "git": "https://github.com/facebookresearch/detectron2.git", "commit": "a1ce2f956a1d2212ad672e3c47d53405c2fe4312"},
+    {"id": "fused-ssim", "python": "3.11", "git": "https://github.com/rahul-goel/fused-ssim.git", "commit": "328dc9836f513d00c4b5bc38fe30478b4435cbb5", "patch": ["setup.py", "\"-gencode=arch=compute_89,code=sm_89\",", "\"-gencode=arch=compute_86,code=sm_86\", \"-gencode=arch=compute_89,code=sm_89\", \"-gencode=arch=compute_90,code=sm_90\", \"-gencode=arch=compute_120,code=sm_120\", \"-gencode=arch=compute_120,code=compute_120\","]},
+    {"id": "spz", "python": "3.11", "git": "https://github.com/nianticlabs/spz.git", "commit": "5bf2945de1a003cee07133b1e495fe9c6ffdc7e7", "isolated": true, "apt": "cmake zlib1g-dev"},
+    {"id": "gsplat-cp313", "python": "3.13", "git": "https://github.com/nerfstudio-project/gsplat.git", "commit": "937e29912570c372bed6747a5c9bf85fed877bae", "submodules": true}
+  ]
+}

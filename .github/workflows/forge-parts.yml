@@ -21,10 +21,14 @@ on:
         description: "Upload the parts a finished run built (its run id) instead of building them again"
         required: false
         default: ''
+      only:
+        description: "runners: only these part ids (comma-separated; empty means every one)"
+        required: false
+        default: ''
       part:
-        description: "Which parts: Hunyuan3D 2's painter, or PyTorch3D for Puppeteer (Rig it, moves from words)"
+        description: "Which parts: Hunyuan3D 2's painter, PyTorch3D for Puppeteer (Rig it, moves from words), or every other runner's GPU parts (.github/forge-parts.json)"
         type: choice
-        options: [hunyuan3d2, pytorch3d]
+        options: [hunyuan3d2, pytorch3d, runners]
         default: hunyuan3d2
 
 permissions:
@@ -223,3 +227,181 @@ jobs:
           cd dist && sha256sum -c SHA256SUMS-pytorch3d
           for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) https://github.com/$GITHUB_REPOSITORY/releases/download/forge-parts/$w"; done
           gh release upload forge-parts *.whl SHA256SUMS-pytorch3d --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Every other runner's GPU parts (.github/forge-parts.json): what each model would otherwise compile on the PC with
+  # NVIDIA's CUDA toolkit (TripoSR's torchmcubes, TRELLIS's nvdiffrast, CuMesh, o-voxel and the rest). One job per part,
+  # each a wheel for its runner's exact Python and PyTorch 2.7.1 (CUDA 12.8), built for the cards in "arch". Each file
+  # gets its own name on the release (a build tag where two runners' parts would clash), so nothing already there,
+  # and nothing models.json already pins, is ever replaced.
+  runners-list:
+    if: ${{ !inputs.from_run && inputs.part == 'runners' }}
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.l.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/forge-parts.json
+          sparse-checkout-cone-mode: false
+      - id: l
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          d = json.load(open('.github/forge-parts.json'))
+          only = {x.strip() for x in os.environ.get('ONLY', '').split(',') if x.strip()}
+          parts = [dict(p, arch=d['arch']) for p in d['parts'] if not only or p['id'] in only]
+          print('parts=' + json.dumps(parts))
+          PY
+
+  runners:
+    needs: runners-list
+    runs-on: ubuntu-latest
+    container: nvidia/cuda:12.8.1-devel-ubuntu22.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.runners-list.outputs.parts) }}
+    env:
+      TORCH_CUDA_ARCH_LIST: ${{ matrix.part.arch }}
+      FORCE_CUDA: "1"
+      MAX_JOBS: "4"
+      CUDA_HOME: /usr/local/cuda
+      PART: ${{ toJSON(matrix.part) }}
+    steps:
+      - name: Tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -q
+          apt-get install -yq --no-install-recommends git ca-certificates curl build-essential python3 python3-venv python3-pip ${{ matrix.part.apt }}
+          python3 -m pip install -q 'uv==0.9.5'
+      - name: Python ${{ matrix.part.python }} with PyTorch 2.7.1 (CUDA 12.8), as Forge's runner has
+        run: |
+          uv venv --seed --python ${{ matrix.part.python }} /venv
+          /venv/bin/pip install -q --upgrade pip wheel setuptools
+          /venv/bin/pip install -q --index-url https://download.pytorch.org/whl/cu128 torch==2.7.1 torchvision==0.22.1
+          /venv/bin/pip install -q ninja numpy pybind11 ${{ join(matrix.part.pip, ' ') }}
+          /venv/bin/python -c "import torch; print(torch.__version__, torch.version.cuda)"
+      - name: The source, at the pinned commit
+        if: ${{ matrix.part.git }}
+        run: |
+          git init -q src
+          git -C src fetch -q --depth 1 "${{ matrix.part.git }}" "${{ matrix.part.commit }}"
+          git -C src checkout -q --detach FETCH_HEAD
+          if [ "${{ matrix.part.submodules }}" = "true" ]; then git -C src submodule update -q --init --recursive --depth 1; fi
+          echo "::notice title=${{ matrix.part.id }}::source $(git -C src rev-parse HEAD)"
+          /venv/bin/python - <<'PY'
+          import json, os, re
+          p = json.loads(os.environ['PART'])
+          if p.get('patch'):
+              f, old, new = p['patch']
+              path = os.path.join('src', p.get('sub') or '', f)
+              s = open(path).read()
+              assert old in s, 'patch target not found in ' + path
+              open(path, 'w').write(s.replace(old, new))
+              print('patched', path)
+          PY
+      - name: Build the wheel
+        timeout-minutes: ${{ matrix.part.timeout || 240 }}
+        run: |
+          export PATH=/venv/bin:$PATH
+          for k in $(python -c "import json,os; print(' '.join(json.loads(os.environ['PART']).get('env', {})))"); do
+            export "$k=$(python -c "import json,os,sys; print(json.loads(os.environ['PART'])['env'][sys.argv[1]])" "$k")"
+          done
+          mkdir -p dist
+          iso="--no-build-isolation"; [ "${{ matrix.part.isolated }}" = "true" ] && iso=""
+          if [ -n "${{ matrix.part.pypi }}" ]; then
+            pip wheel $iso --no-deps --no-binary :all: -w dist "${{ matrix.part.pypi }}" 2>&1 | tail -30
+          else
+            pip wheel $iso --no-deps -w dist "./src/${{ matrix.part.sub }}" 2>&1 | tail -30
+          fi
+          ls -la dist
+          test -n "$(ls dist/*.whl 2>/dev/null)"
+      - name: Name, check and list it
+        run: |
+          export PATH=/venv/bin:$PATH
+          python - <<'PY'
+          import glob, hashlib, json, os, subprocess, sys, zipfile
+          p = json.loads(os.environ['PART'])
+          w = glob.glob('dist/*.whl')
+          assert len(w) == 1, w
+          w = w[0]
+          name = os.path.basename(w)[:-4].split('-')
+          if p.get('tag') and len(name) == 5:
+              name.insert(2, p['tag'])
+              nw = os.path.join('dist', '-'.join(name) + '.whl')
+              os.rename(w, nw)
+              w = nw
+          subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', w], check=True)
+          # what it brings: its top-level modules, each imported (a CUDA part loads everywhere but where NVIDIA's
+          # driver, libcuda.so.1, is missing: this runner has no graphics card, so only that one may be missing)
+          import torch
+          lib = os.path.join(os.path.dirname(torch.__file__), 'lib')
+          env = dict(os.environ, LD_LIBRARY_PATH=lib + ':' + os.environ.get('LD_LIBRARY_PATH', ''))
+          tops = set()
+          with zipfile.ZipFile(w) as z:
+              names = z.namelist()
+          for n in names:
+              t = n.split('/')[0]
+              if '.dist-info' in t or '.data' in t:
+                  continue
+              tops.add(t.split('.')[0] if t.endswith(('.so', '.py')) else t)
+          sos = [n for n in names if n.endswith('.so')]
+          bad = []
+          site = subprocess.run([sys.executable, '-c', 'import sysconfig; print(sysconfig.get_paths()["platlib"])'], capture_output=True, text=True).stdout.strip()
+          for so in sos:
+              out = subprocess.run(['ldd', os.path.join(site, so)], capture_output=True, text=True, env=env).stdout
+              bad += [l.split()[0] for l in out.splitlines() if 'not found' in l and 'libcuda.so' not in l]
+          for t in sorted(tops):
+              r = subprocess.run([sys.executable, '-c', 'import ' + t], capture_output=True, text=True, env=env, cwd='/')
+              if r.returncode != 0 and 'libcuda.so' not in r.stderr:
+                  print('::warning title=%s::import %s: %s' % (p['id'], t, r.stderr.strip().splitlines()[-1][:300] if r.stderr.strip() else r.returncode))
+          if bad:
+              print('::error title=%s::libraries not found: %s' % (p['id'], sorted(set(bad))))
+              sys.exit(1)
+          h = hashlib.sha256(open(w, 'rb').read()).hexdigest()
+          f = os.path.basename(w)
+          json.dump({'id': p['id'], 'file': f, 'sha256': h, 'bytes': os.path.getsize(w), 'modules': sorted(tops)}, open('dist/%s.json' % p['id'], 'w'))
+          print('::notice title=%s::%s %s %d bytes, modules %s' % (p['id'], f, h, os.path.getsize(w), sorted(tops)))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forge-part-${{ matrix.part.id }}
+          path: dist/
+
+  # The release, from GitHub's own runner: only new file names are added (a name already on the release is left as it
+  # is and reported), with SHA256SUMS-runners listing every one, so models.json can pin them.
+  upload-runners:
+    needs: runners
+    if: ${{ always() && inputs.part == 'runners' && inputs.upload && (needs.runners.result == 'success' || needs.runners.result == 'failure' || (inputs.from_run && needs.runners.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: forge-part-*
+          merge-multiple: true
+          path: dist
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Upload the new files to the forge-parts release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && ls -la
+          have=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/forge-parts" --jq '.assets[].name')
+          gh release download forge-parts --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS-runners --dir /tmp/old 2>/dev/null || true
+          touch /tmp/old-sums; [ -f /tmp/old/SHA256SUMS-runners ] && cp /tmp/old/SHA256SUMS-runners /tmp/old-sums
+          for w in *.whl; do
+            if printf '%s\n' $have | grep -qx "$w"; then
+              echo "::warning title=$w::already on the release: left as it is"
+              continue
+            fi
+            gh release upload forge-parts "$w" --repo "$GITHUB_REPOSITORY"
+            sha256sum "$w" >> /tmp/old-sums
+          done
+          sort -u -k2 /tmp/old-sums > SHA256SUMS-runners
+          python3 -c "import glob,json; print(json.dumps([json.load(open(f)) for f in sorted(glob.glob('*.json'))]))" > parts-runners.json
+          gh release upload forge-parts SHA256SUMS-runners parts-runners.json --clobber --repo "$GITHUB_REPOSITORY"
+          for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) https://github.com/$GITHUB_REPOSITORY/releases/download/forge-parts/$w"; done
