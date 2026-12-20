@@ -181,6 +181,9 @@ var PAGES = [
     { id: "kwin-rules", file: "SetKwinRules.qml", cat: "apps", label: "Window rules", icon: "window", desc: "Make an app's windows open where, how big and how you want", words: "kwin window rules position size desktop keep above no border opacity tearing app class" },
     { id: "browser", file: "SetBrowser.qml", cat: "apps", label: "Web browser", icon: "globe", desc: "Hearth's browser and its settings", words: "web firefox", old: "Web browser" },
     { id: "claude", file: "SetClaude.qml", cat: "ai", label: "Claude", icon: "chat", desc: "Claude on this PC", words: "ai assistant", old: "Claude" },
+    // Let ChatGPT control this PC (the owner, Dec 20, 2026: "get Hearth OS setup to were GPT can Control and do everything
+    // you can do as well"): Hearth Helper's tools, Claude's other connectors and internet for Codex, in one switch
+    { id: "chatgpt", file: "SetChatGPT.qml", cat: "ai", label: "ChatGPT", icon: "chat", desc: "Let ChatGPT control this PC: everything Claude can do here", words: "chatgpt gpt openai codex control this pc connector mcp hearth helper o3de bridge engine tools agents.md" },
 
     // ---- Gaming
     { id: "gaming", file: "SetGaming.qml", cat: "gaming", label: "Gaming", icon: "pad", words: "games stores saves discord", landing: true, ownList: true },

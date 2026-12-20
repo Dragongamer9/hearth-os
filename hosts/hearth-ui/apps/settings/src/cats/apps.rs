@@ -10,6 +10,7 @@ use iced::{Element, Subscription, Task};
 pub mod kit;
 mod autostart;
 mod browser;
+mod chatgpt;
 mod claude;
 mod defaults;
 mod filetypes;
@@ -72,6 +73,7 @@ pages! {
     ("kwin-rules", rules, Rules, rules),
     ("browser", browser, Browser, browser),
     ("claude", claude, Claude, claude),
+    ("chatgpt", chatgpt, Chatgpt, chatgpt),
 }
 
 /// The page of this category on screen (set while its dialog is asked for, which the frame does every time it draws).

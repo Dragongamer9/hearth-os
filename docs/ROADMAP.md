@@ -210,6 +210,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     in both Settings apps; "Before it changes anything" now says the AI's chat, not the Claude app. Tests:
     ai_setup.rs (the owner's reformatted file), connector.rs (every tool and yes under each AI), helper.sh.
     Ships as Store updates of Hearth Helper and Settings (needs testing on a device)
+  - [x] Let ChatGPT control this PC (the owner, Dec 20: "get Hearth OS setup to were GPT can Control and do everything
+    you can do as well"): one switch in Settings › Hearth › AI › ChatGPT (both Settings apps) gives the ChatGPT app and
+    Codex Hearth Helper, Claude's other connectors on this PC (o3de-bridge, Hearth Engine; never one with a key),
+    internet for Codex's own commands (its sandbox kept, so admin work still asks) and Let the helper change this PC;
+    each part read live, Test starts the connector as ChatGPT does and asks pc_facts, Remove takes out only what Hearth
+    added. AGENTS.md made from CLAUDE.md (`tools/agents-md.py`, `test_agents_md.py`). Tests: chatgpt_control.rs,
+    cats/apps/chatgpt.rs, test_chatgpt_control.py. Ships as Store updates of Hearth Helper, Settings and Mantel (needs
+    testing on a device)
 - [x] PC Remote Play reaches a PC again after Mantel updates (the owner, Dec 7, log AW43-ANUP-G8: "couldn't reach
   chris-hearth"). Sunshine's start rule and prep command named the Store copy of Mantel that turned them on
   (`parts/mantel/1.18.8/...`); a later Mantel update removed that folder, so Sunshine failed to start. They now call a

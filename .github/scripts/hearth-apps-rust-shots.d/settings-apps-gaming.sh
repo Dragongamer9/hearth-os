@@ -27,6 +27,7 @@ sag apps-12-services 0 services
 sag apps-13-window-rules 0 kwin-rules
 sag apps-14-browser 0 browser
 sag apps-15-claude 0 claude
+sag apps-16-chatgpt 0 chatgpt
 sag gaming-01-gaming 20 gaming
 sag gaming-02-saved-games 0 savedgames
 sag gaming-03-performance 0 gameperf
@@ -119,6 +120,17 @@ cat > "$FX/hearth-kwin-settings-desktops.json" <<'JSON'
 {"desktops": [{"id": "d1", "name": "Desktop 1"}, {"id": "d2", "name": "Desktop 2"}]}
 JSON
 sag apps-23-window-rules-open 0 kwin-rules:steam HEARTH_SETTINGS_FIXTURES="$FX"
+# Hearth › AI › ChatGPT (Let ChatGPT control this PC), as Hearth Helper answers on the owner's PC once it's on
+cat > "$FX/chatgpt-control.json" <<'JSON'
+{"installed": true, "codex": true, "on": true, "words": "On: ChatGPT can use every one of Hearth Helper's tools, the same as Claude",
+ "helper": {"state": "connected", "words": "Connected", "fix": null}, "changes_allowed": true, "admin_without_asking": false,
+ "network": {"state": "on", "words": "On: Codex's own commands can reach the internet, like Claude Code's. They still can't become admin"},
+ "others": [{"name": "o3de-bridge", "from": "Claude Code", "state": "copied", "words": "ChatGPT has it too, copied from Claude Code"},
+  {"name": "hearth-engine", "from": "Claude Code", "state": "copied", "words": "ChatGPT has it too, copied from Claude Code"},
+  {"name": "github", "from": "the Claude app", "state": "can't copy", "words": "It uses a key or a sign-in (GITHUB_TOKEN), and Hearth never copies those: add it in ChatGPT's own settings"}],
+ "file": "/home/chris/.codex/config.toml"}
+JSON
+sag apps-24-chatgpt-on 0 chatgpt HEARTH_SETTINGS_FIXTURES="$FX"
 # Opening these pages wrote nothing of Hearth's own settings (red flag 9).
 grep -q '"look": "steam"' "$HOME/.local/share/nimbus/desktop.json" || echo "::error title=settings-apps-gaming::desktop.json changed: $(cat "$HOME/.local/share/nimbus/desktop.json")"
 [ "$(sag_sum)" = "$SAG_BEFORE" ] || echo "::error title=settings-apps-gaming::opening a page changed session.conf, store.json or mimeapps.list"
