@@ -3,7 +3,7 @@ name: Hearth Forge tests
 
 on:
   push:
-    paths: [hosts/hearth-ui/apps/forge/**, hosts/linux/test/test_hearth_forge.py, hosts/linux/test/test_forge_gait.py, hosts/linux/test/test_forge_rig.py, hosts/linux/test/test_forge_gen.py, hosts/linux/test/forge_creatures.py, .github/workflows/forge-test.yml]
+    paths: [hosts/hearth-ui/apps/forge/**, hosts/linux/test/test_hearth_forge.py, hosts/linux/test/test_forge_gait.py, hosts/linux/test/test_forge_rig.py, hosts/linux/test/test_forge_gen.py, hosts/linux/test/forge_creatures.py, hosts/linux/test/test_forge_texture.py, .github/workflows/forge-test.yml]
   workflow_dispatch:
 
 permissions:
@@ -15,10 +15,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: The texture step's own tools (numpy, xatlas, trimesh, OpenCV, as in Hunyuan3D 2's runtime)
+        run: python3 -m pip install --quiet --disable-pip-version-check numpy xatlas trimesh opencv-python-headless
       - name: Tests
         run: |
-          python3 -m py_compile hosts/hearth-ui/apps/forge/helper/hearth-forge.py hosts/hearth-ui/apps/forge/helper/forge_gait.py hosts/hearth-ui/apps/forge/helper/forge_rig.py hosts/hearth-ui/apps/forge/helper/forge_gen.py
-          if python3 -m unittest -v hosts/linux/test/test_hearth_forge.py hosts/linux/test/test_forge_gait.py hosts/linux/test/test_forge_rig.py hosts/linux/test/test_forge_gen.py > /tmp/forge.log 2>&1; then
+          python3 -m py_compile hosts/hearth-ui/apps/forge/helper/hearth-forge.py hosts/hearth-ui/apps/forge/helper/forge_texture.py hosts/hearth-ui/apps/forge/helper/forge_gait.py hosts/hearth-ui/apps/forge/helper/forge_rig.py hosts/hearth-ui/apps/forge/helper/forge_gen.py
+          if python3 -m unittest -v hosts/linux/test/test_hearth_forge.py hosts/linux/test/test_forge_gait.py hosts/linux/test/test_forge_rig.py hosts/linux/test/test_forge_gen.py hosts/linux/test/test_forge_texture.py > /tmp/forge.log 2>&1; then
             echo "::notice title=Hearth Forge::$(tail -3 /tmp/forge.log | tr '\n' ' ')"
           else
             grep -E '^(FAIL|ERROR):|Error:' /tmp/forge.log | head -20 | while IFS= read -r l; do echo "::error title=Hearth Forge::$l"; done
