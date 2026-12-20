@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 284,
+  "serial": 285,
   "apps": [
     {
       "id": "command-center",
@@ -1009,16 +1009,15 @@
       "about": "Ollama, Jellyfin, AI photos, shares. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-home-server-helper",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-home-server-helper",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-home-server-helper-1.18.3/hearth-home-server-helper-1.18.3.tar.gz",
-        "sha256": "0a58f15c405516dd4ce3036f92721fe505a281acf32cf3f450b5cc68b36b624b",
-        "size": 55562,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-home-server-helper-1.18.4/hearth-home-server-helper-1.18.4.tar.gz",
+        "sha256": "b250303cfc60186fa27081057b860953af42b03bd51c670c7c89e4cfa6d4a922",
+        "size": 58484,
         "notes": [
-          "A service that's on but failing to start is found and said, never \"started again\"",
-          "Jellyfin's settings left out at start-up are loaded again, so it starts",
-          "Only reachable through Hearth Link: your paired devices reach Jellyfin, ComfyUI and the AI service (older firewall rules fixed by themselves)"
+          "Server mode shows its services and real status again (it was stuck on Starting…)",
+          "Settings › Home server works with the older sign-in too"
         ],
         "system": true
       }
