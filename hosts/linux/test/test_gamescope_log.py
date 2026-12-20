@@ -30,6 +30,11 @@ class GamescopeLog(unittest.TestCase):
         self.assertIn("gamescope's last words: [gamescope] drm: no connectors Segmentation fault", r.stdout)
         self.assertNotIn('--- 2026', r.stdout)
 
+    def test_hearths_own_gamescope_says_its_last_words_too(self):
+        # Hearth's gamescope (the cooler in Game Mode) falls back with `continue`: its last words are logged first
+        tail = SESSION[SESSION.index("gamescope's last words"):]
+        self.assertIn('cooler_gs_failed "$rc" "ended right after starting"; continue', tail)
+
     def test_send_logs_has_the_messages_and_the_store_parts(self):
         self.assertIn('data.join("gamescope.log")', LOGS)
         self.assertIn('nimbus/gamescope.log', LOGS, "the screen section reads the kept messages too")
