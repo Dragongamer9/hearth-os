@@ -60,7 +60,9 @@ def hf_listing(repo, rev):
             raise ms.Fail('gated')
         if e.code == 404:
             raise ms.Fail('missing')
-        raise
+        raise ms.Fail('Hugging Face answered %s' % e.code)
+    except (OSError, ValueError) as e:
+        raise ms.Fail('Hugging Face couldn\'t be reached (%s)' % e)
 
 
 def hf_small(repo, commit, path):
@@ -147,24 +149,28 @@ def listen_items(want, skipped):
 
 
 def colibri_items(want, skipped):
-    with open(os.path.join(ROOT, 'os/system_files/usr/share/hearth/ai-models.json')) as f:
-        lst = json.load(f)
-    for e in lst.get('models') or []:
-        src = e.get('source') or {}
-        g = 'colibri:' + e.get('id', '')
-        if not src.get('repo') or not want(g):
+    os.environ.setdefault('HEARTH_AI_MODELS', os.path.join(ROOT, 'os/system_files/usr/share/hearth/ai-models.json'))
+    trees = {}
+    for b in ms.colibri_builds():
+        g = 'colibri:' + b['id']
+        if not want(g):
             continue
-        rev = src.get('revision') or 'main'
-        try:
-            tree = hf_tree(src['repo'], rev)
-        except ms.Fail as x:
-            skipped.append({'group': g, 'repo': src['repo'], 'why': str(x)})
+        if b['repo'] not in trees:
+            try:
+                trees[b['repo']] = hf_tree(b['repo'], 'main')
+            except ms.Fail as x:
+                trees[b['repo']] = None
+                skipped.append({'group': g, 'repo': b['repo'], 'why': str(x)})
+        tree = trees[b['repo']]
+        if tree is None:
             continue
-        for path in src.get('files') or []:
+        for path in b['files']:
             t = tree.get(path)
-            if t:
-                yield {'group': g, 'key': ms.colibri_key(src['repo'], rev, path), 'size': t['size'], 'sha256': t['sha256'], 'auth': 'hf',
-                       'url': 'https://huggingface.co/%s/resolve/%s/%s' % (src['repo'], rev, urllib.parse.quote(path))}
+            if t and re.fullmatch(r'[0-9a-f]{64}', t['sha256']):
+                yield {'group': g, 'key': ms.colibri_key(b['repo'], 'main', path), 'size': t['size'], 'sha256': t['sha256'], 'auth': 'hf',
+                       'url': 'https://huggingface.co/%s/resolve/main/%s' % (b['repo'], urllib.parse.quote(path))}
+            else:
+                skipped.append({'group': g, 'repo': b['repo'], 'why': '%s isn\'t listed with a SHA-256 on Hugging Face' % path})
 
 
 def hf_tree(repo, rev):
@@ -175,6 +181,8 @@ def hf_tree(repo, rev):
             items = json.loads(r.read(16 << 20))
     except urllib.error.HTTPError as e:
         raise ms.Fail('gated' if e.code in (401, 403) else 'missing')
+    except (OSError, ValueError) as e:
+        raise ms.Fail('Hugging Face couldn\'t be reached (%s)' % e)
     return {i['path']: {'size': int((i.get('lfs') or {}).get('size') or i.get('size') or 0), 'sha256': str((i.get('lfs') or {}).get('oid') or '')}
             for i in items if isinstance(i, dict) and i.get('type') == 'file'}
 

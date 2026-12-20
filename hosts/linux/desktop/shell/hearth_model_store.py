@@ -745,22 +745,34 @@ def _wan_shared(name):
             'wan_2.1_vae.safetensors': 'hf/Comfy-Org/Wan_2.1_ComfyUI_repackaged/main/split_files/vae/wan_2.1_vae.safetensors'}.get(name, '')
 
 
+def colibri_builds():
+    """Every uncensored GGUF build Colibri can download (Hearth's list, /usr/share/hearth/ai-models.json): one per
+    model and size (quant), as hearth-colibri's extra_models names them: [{id, repo, files, bytes}]."""
+    lst = _read(os.environ.get('HEARTH_AI_MODELS') or '/usr/share/hearth/ai-models.json', {})
+    out = []
+    for m in lst.get('models') or []:
+        if not isinstance(m, dict) or m.get('group', 'uncensored') != 'uncensored' or not isinstance(m.get('repo'), str):
+            continue
+        for q in m.get('quants') or []:
+            if not isinstance(q, dict) or not q.get('files'):
+                continue
+            qid = '%s-%s' % (m.get('id', ''), re.sub(r'[^a-z0-9._-]+', '-', str(q.get('quant', '')).lower()).strip('-'))
+            out.append({'id': qid, 'repo': m['repo'], 'files': list(q['files']), 'bytes': [int(b) for b in q.get('bytes') or []]})
+    return out
+
+
 def colibri_local():
     out = []
-    lst = _read(os.environ.get('HEARTH_AI_MODELS') or '/usr/share/hearth/ai-models.json', {})
     try:
         import hearth_ai_engines as eng
         models = eng.models_dir()
     except Exception:  # noqa: BLE001  (Hearth Forge's copy has no engines file: no Colibri there)
         return out
-    for e in lst.get('models') or []:
-        src = e.get('source') if isinstance(e, dict) else None
-        if not isinstance(src, dict) or not src.get('repo'):
-            continue
-        for f in src.get('files') or []:
-            p = os.path.join(models, 'gguf', e.get('id', ''), os.path.basename(f))
+    for b in colibri_builds():
+        for f in b['files']:
+            p = os.path.join(models, 'gguf', b['id'], os.path.basename(f))
             if os.path.isfile(p):
-                out.append({'key': colibri_key(src['repo'], src.get('revision') or 'main', f), 'path': p, 'size': os.path.getsize(p), 'part': 'Colibri'})
+                out.append({'key': colibri_key(b['repo'], 'main', f), 'path': p, 'size': os.path.getsize(p), 'part': 'Colibri'})
     return out
 
 
