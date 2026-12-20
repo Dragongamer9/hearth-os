@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 273,
+  "serial": 274,
   "apps": [
     {
       "id": "command-center",
@@ -218,14 +218,19 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.32",
+        "version": "1.18.33",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.32/mantel-1.18.32.tar.gz",
-        "sha256": "c6b3d019d5dec67a469f11aea6505f7966fdc9e1da4dc40d8015667846bf447e",
-        "size": 11094280,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.33/mantel-1.18.33.tar.gz",
+        "sha256": "8d00adac3abd76af1583c2a9a7df6e297cae52eb95aa8fa81fc1ec12d42f9255",
+        "size": 11160568,
         "notes": [
-          "Restore points and Storage: sizes update live, a low-space warning, and the notification says which dates were removed"
+          "Rooms are fully customizable: all 44 settings can be every room's or the room's own, and really change when you walk in (display with a 15-second Keep or go back, keyboard, cursor, mic, default apps, VPN, sleep and more)",
+          "Room editor: 28 icons, any colour, duplicate, export, share code, import",
+          "Switching rules for every room in one list; never switches during a game, a call, screen sharing or typing",
+          "With more than one room, Super+1-9 walk into rooms; bar apps by number moved to Super+Ctrl+Alt+1-9",
+          "Settings › Cooler screen: Show the cooler screen in Game Mode",
+          "Settings › Hearth Helper: ChatGPT and Grok Build get Put it right and Disconnect, and yes is asked in the AI's own chat"
         ]
       },
       "group": "desktop"
