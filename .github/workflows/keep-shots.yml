@@ -1,0 +1,54 @@
+# Full-size pictures from a "Hearth apps (pure Rust)" run, for the owner (Dec 19, 2026: "Remember hi quality screenshots
+# please"): the SHOT notices are small JPEGs, and a run's own files can't be downloaded from the sessions that build
+# Hearth. A push that changes .github/keep-shots-<branch with / as ->.json ({"run": RUN_ID, "names": ["prefix", ...]})
+# copies that run's PNGs whose names start with one of the prefixes, as they were taken, onto the branch
+# ci/keep-shots-<branch>. Nothing is built.
+name: Keep full-size pictures
+
+on:
+  push:
+    branches-ignore: ['ci/**']
+    paths: ['.github/keep-shots-*.json']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which run and which pictures
+        id: what
+        run: |
+          own=$(printf '%s' "$GITHUB_REF_NAME" | tr '/' '-')
+          f=".github/keep-shots-$own.json"
+          [ -f "$f" ] || { echo "::notice title=keep-shots::no $f on this branch"; echo "run=" >> "$GITHUB_OUTPUT"; exit 0; }
+          echo "run=$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["run"]))' "$f")" >> "$GITHUB_OUTPUT"
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.what.outputs.run != ''
+        with:
+          name: hearth-apps-rust-shots
+          path: all
+          run-id: ${{ steps.what.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Put them on a branch
+        if: steps.what.outputs.run != ''
+        run: |
+          mkdir -p keep
+          python3 - "${{ steps.what.outputs.file }}" <<'PY'
+          import json, os, shutil, sys
+          names = json.load(open(sys.argv[1])).get("names") or []
+          n = 0
+          for root, _, files in os.walk("all"):
+              for f in sorted(files):
+                  if f.endswith(".png") and any(f.startswith(p) for p in names):
+                      shutil.copy(os.path.join(root, f), os.path.join("keep", f)); n += 1
+          print("::notice title=keep-shots::%d pictures kept" % n)
+          PY
+          to="ci/keep-shots-$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
+          cd keep && git init -q -b "$to" && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Full-size pictures of run ${{ steps.what.outputs.run }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" "$to"
