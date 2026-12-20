@@ -143,7 +143,9 @@ pub fn float_panel(p: Pal, glass: Option<f32>, radius: f32) -> impl Fn(&Theme) -
         text_color: None,
         background: Some(Background::Color(bg)),
         border: Border { color: rim, width: 1.0, radius: radius.into() },
-        shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, if p.dark { 0.42 } else { 0.16 }), offset: Vector::new(0.0, 10.0), blur_radius: 32.0 },
+        // the shadow only on the graphics card: tiny-skia (the CPU) draws a quad's shadow without the redraw's clip, so
+        // each partial redraw darkened the glass and the text on it a little more (Hearth Forge, Dec 20 pictures)
+        shadow: if crate::app::gpu_started() { Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, if p.dark { 0.42 } else { 0.16 }), offset: Vector::new(0.0, 10.0), blur_radius: 32.0 } } else { Shadow::default() },
         snap: true,
     }
 }

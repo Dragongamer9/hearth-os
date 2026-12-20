@@ -1353,7 +1353,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
         vec![
             Element::from(k::chip(&p, "↻ Turn it", a.turning, Sz::Sm, Some(Msg::Turn))),
             Element::from(light_c),
-            Element::from(k::chip(&p, "Floor", floor, Sz::Sm, Some(Msg::Set("floor", json!(!floor))))),
+            Element::from(k::chip(&p, "Floor", false, Sz::Sm, Some(Msg::Set("floor", json!(!floor))))),
             Element::from(k::chip(&p, "Make again", false, Sz::Sm, has.then_some(Msg::MakeAgain))),
             Element::from(change_c),
             Element::from(k::chip(&p, "Open in viewer", false, Sz::Sm, has.then_some(Msg::OpenViewer))),
@@ -1434,18 +1434,37 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
     let compare = a.prefs.b("compare", true);
     bottom = bottom.push(Space::new().width(Length::Fill)).push(t("Compare with your photo", 12.0, p.text)).push(ui::gap(8.0, 1.0)).push(k::sw(&p, compare, Some(Msg::Set("compare", json!(!compare)))));
     // ITS MATERIALS (PBR)
-    let mut maps = Row::new().spacing(8.0);
+    // the four maps side by side; two by two where the middle is narrow (a laptop at 150 %), so none spills out
+    let two_rows = a.size.width < 1500.0;
+    let tile_h = if two_rows { 34.0 } else { 78.0 };
+    let mut tiles: Vec<Element<'_, Msg>> = Vec::new();
     for (f, l, g) in [("map-colour.png", "Colour", ("#6b4a2a", "#2a1e14")), ("map-roughness.png", "Roughness", ("#888888", "#333333")), ("map-metal.png", "Metal", ("#222222", "#bbbbbb")), ("map-bumps.png", "Bumps", ("#8080ff", "#6070f0"))] {
         let inner: Element<'_, Msg> = match a.img(&id, f) {
-            Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(78.0)).into(),
+            Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(tile_h)).into(),
             None => {
                 let lin = iced::gradient::Linear::new(iced::Radians(2.356)).add_stop(0.0, w::hex(g.0)).add_stop(1.0, w::hex(g.1));
-                container(Space::new()).width(Length::Fill).height(Length::Fixed(78.0)).style(move |_: &iced::Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(lin))), ..Default::default() }).into()
+                container(Space::new()).width(Length::Fill).height(Length::Fixed(tile_h)).style(move |_: &iced::Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(lin))), ..Default::default() }).into()
             }
         };
-        let lab = container(container(t(l, 10.0, Color::WHITE)).padding(Padding { top: 1.0, right: 5.0, bottom: 1.0, left: 5.0 }).style(ui::boxed(Color::from_rgba(0.0, 0.0, 0.0, 0.66), 4.0, None))).width(Length::Fill).height(Length::Fixed(78.0)).align_y(iced::alignment::Vertical::Bottom).padding(Padding { top: 0.0, right: 0.0, bottom: 5.0, left: 6.0 });
-        maps = maps.push(container(iced::widget::stack![inner, lab]).clip(true).width(Length::FillPortion(1)).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((p.line, 1.0)))));
+        let lab = container(container(t(l, 10.0, Color::WHITE).wrapping(iced::widget::text::Wrapping::None)).padding(Padding { top: 1.0, right: 5.0, bottom: 1.0, left: 5.0 }).style(ui::boxed(Color::from_rgba(0.0, 0.0, 0.0, 0.66), 4.0, None))).width(Length::Fill).height(Length::Fixed(tile_h)).align_y(iced::alignment::Vertical::Bottom).padding(Padding { top: 0.0, right: 0.0, bottom: 4.0, left: 5.0 }).clip(true);
+        tiles.push(container(iced::widget::stack![inner, lab]).clip(true).width(Length::FillPortion(1)).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((p.line, 1.0)))).into());
     }
+    let maps: Element<'_, Msg> = if two_rows {
+        let mut it = tiles.into_iter();
+        let mut c = Column::new().spacing(6.0);
+        for _ in 0..2 {
+            let mut r = Row::new().spacing(6.0);
+            for _ in 0..2 {
+                if let Some(x) = it.next() {
+                    r = r.push(x);
+                }
+            }
+            c = c.push(r);
+        }
+        c.into()
+    } else {
+        Row::with_children(tiles).spacing(8.0).into()
+    };
     let materials = glass::inner_card(&p, column![container(tb("ITS MATERIALS (PBR)", 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 10.0, left: 0.0 }), maps]);
     // READY IT FOR
     let ready = glass::inner_card(&p, column![
