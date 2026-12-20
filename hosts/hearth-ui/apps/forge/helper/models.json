@@ -87,7 +87,8 @@
    "licence": "Stability AI community licence",
    "wheels": [{"name": "texture_baker", "part": "spar3d-texture-baker", "for": ["./texture_baker/"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/texture_baker-0.0.1-1spar3d-cp310-cp310-linux_x86_64.whl", "sha256": "d928c812e6a72cc8dd7e95b2466a029f101418cf76fd4c1548fbeaec6639c713"}, {"name": "uv_unwrapper", "part": "spar3d-uv-unwrapper", "for": ["./uv_unwrapper/"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/uv_unwrapper-0.0.1-1spar3d-cp310-cp310-linux_x86_64.whl", "sha256": "19dc277e18920cbe1f93bcec5cb992a0e361c2bb8ad9db324f81d823333cedc4"}],
    "lateGit": true,
-   "pure": ["openai/CLIP.git", "SunzeY/AlphaCLIP.git"]
+   "pure": ["openai/CLIP.git", "SunzeY/AlphaCLIP.git"],
+   "pip": ["setuptools<81"]
   },
   "pixal3d": {
    "name": "Pixal3D (pixal3d, on TRELLIS.2's parts)",
@@ -97,7 +98,7 @@
    "torch": ["torch==2.7.1", "torchvision==0.22.1", "xformers==0.0.31.post1"],
    "requirements": ["requirements.txt"],
    "skip": ["gradio"],
-   "replace": {"git+https://github.com/microsoft/MoGe.git": "git+https://github.com/microsoft/MoGe.git@74fbce054ebed49800de42d0ad0e83495065719a"},
+   "replace": {"git+https://github.com/microsoft/MoGe.git": "git+https://github.com/microsoft/MoGe.git@74fbce054ebed49800de42d0ad0e83495065719a", "trimesh==4.10.1": "trimesh==4.11.5"},
    "pip": ["ninja", "pandas", "lpips", "https://github.com/LDYang694/Storages/releases/download/20260430/utils3d-0.0.2-py3-none-any.whl#sha256=ff63440827d6933807dd06c8a5a2db7e51fd5f33c7f3dddcc766a80e0f419252"],
    "late": ["git+https://github.com/NVlabs/nvdiffrast.git@253ac4fcea7de5f396371124af597e6cc957bfae", "git+https://github.com/JeffreyXiang/nvdiffrec.git@b296927cc7fd01c2ac1087c8065c4d7248f72da4", "git+https://github.com/JeffreyXiang/CuMesh.git@12289e1062f0603f2f0d0771b02e1395d247f26f", "git+https://github.com/JeffreyXiang/FlexGEMM.git@6dd94a859c26ee8246888502eada3dd8ad85532e", "git+https://github.com/microsoft/TRELLIS.2.git@75fbf0183001ed9876c8dbb35de6b68552ee08bd#subdirectory=o-voxel", "natten==0.21.0"],
    "env": {"ATTN_BACKEND": "xformers", "SPARSE_ATTN_BACKEND": "xformers", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True", "OPENCV_IO_ENABLE_OPENEXR": "1"},
@@ -192,7 +193,7 @@
    "findLinks": ["https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.7.1_cu128.html"],
    "late": ["git+https://github.com/facebookresearch/pytorch3d.git@75ebeeaea0908c5527e7b1e305fbc7681382db47"],
    "editable": ".",
-   "sh": [["bash", "patching/hydra"]],
+   "sh": [["python", "patching/hydra"]],
    "licence": "SAM licence",
    "wheels": [{"name": "pytorch3d", "part": "pytorch3d-cp311", "for": ["git+https://github.com/facebookresearch/pytorch3d.git@75ebeeaea0908c5527e7b1e305fbc7681382db47"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/pytorch3d-0.7.8-1full-cp311-cp311-linux_x86_64.whl", "sha256": "202aa98826769799cf9cdadf5f3cfb88dad8674bc9de37187c87ede36c422a2a"}, {"name": "gsplat", "part": "gsplat-cp311", "for": ["gsplat"], "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/gsplat-1.5.3-cp311-cp311-linux_x86_64.whl", "sha256": "73e811f63517b7e1e8291d06f4a15a4513e9c8233222af8b959a9c15f0e11df0"}]
   },

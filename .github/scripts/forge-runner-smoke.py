@@ -128,7 +128,7 @@ def main():
             note('notice', '%s %s' % (rid, mod), 'loads: ' + p.stdout.strip()[-200:])
             continue
         why = (p.stderr.strip().splitlines() or ['?'])[-1]
-        if any(x in p.stderr for x in ('libcuda.so', 'no NVIDIA driver', 'Found no NVIDIA driver', 'active drivers', 'CUDA driver')):
+        if any(x in p.stderr for x in ('libcuda.so', 'no NVIDIA driver', 'Found no NVIDIA driver', 'active drivers', 'CUDA driver', 'No CUDA GPUs')):
             note('notice', '%s %s' % (rid, mod), 'loads up to NVIDIA\'s driver, which this runner hasn\'t: ' + why)
         elif mod in parts:
             note('error', '%s %s' % (rid, mod), why + ' || ' + p.stderr[-700:])
