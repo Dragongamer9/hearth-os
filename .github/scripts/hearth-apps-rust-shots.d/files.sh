@@ -184,3 +184,24 @@ run files-31-sorted hearth-files 0 "$BIN/hearth-files-app" "$SH/Downloads" --vie
 [ -e "$SH/Downloads/_to_delete/Old copies/AppImage(2).zip" ] || echo "::error title=Sort my Downloads::the second copy wasn't put in _to_delete"
 export HOME="$HOME_KEEP"
 
+
+# Network › your PCs by their .hearth names (docs/mockups/checklists/hearth-network.md, board 3's "Open another PC's
+# files"): what hearth_netshares.py found last (its state file), as on a PC with the Hearth network on: chris-hearth
+# and the Legion Go shown and opened by chris-hearth.hearth / chris-hearth-legiongo.hearth, a NAS on the home network.
+NS=/tmp/files-net-state
+mkdir -p "$NS/nimbus"
+python3 - "$NS/nimbus/files-devices.json" <<'PY'
+import json, sys, time
+st = {"at": int(time.time()), "devices": [
+  {"id": "a1" * 16, "name": "chris-hearth", "online": True, "kind": "pc", "home": "chris-hearth.local", "away": "chris-hearth.hearth", "hearth": "chris-hearth.hearth",
+   "user": "chris", "shares": [{"name": "Media", "write": False, "badge": "drive", "reach": "home"}, {"name": "chris", "write": True, "badge": "home", "reach": "tailscale"}], "wake": True},
+  {"id": "b2" * 16, "name": "chris-hearth-legiongo", "online": False, "kind": "handheld", "home": "", "away": "chris-hearth-legiongo.hearth", "hearth": "chris-hearth-legiongo.hearth",
+   "shares": [{"name": "Screenshots", "write": False, "badge": "", "reach": "home"}], "wake": False}],
+  "servers": [{"name": "Living-room NAS", "host": "nas.local", "away": False}],
+  "tailscale": {"running": True, "self": "chris-hearth-laptop.hearth", "ips": {}}}
+json.dump(st, open(sys.argv[1], "w"))
+PY
+run files-19-network-hearth-names hearth-files 0 env XDG_STATE_HOME="$NS" "$BIN/hearth-files-app" "$H" --view details --show widenav,netopen
+swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+run files-19-network-hearth-names-150 hearth-files 0 env XDG_STATE_HOME="$NS" "$BIN/hearth-files-app" "$H" --view details --show widenav,netopen
+swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5

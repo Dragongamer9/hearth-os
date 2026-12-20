@@ -29,6 +29,13 @@ through `hearth-link call` (its socket, only this user's).
                                               by themselves, on by default)
   hearth-link-settings net-status | net-check the Hearth network: its state now; each of your devices asked
   hearth-link-settings net-set on|off         the Hearth network's switch (kept by Hearth Link once it really started)
+  hearth-link-settings net-auto on|off        "Turn on by itself" (once it's set up on this PC; on unless turned off)
+  hearth-link-settings net-wake ID            wake that device of yours from anywhere (your other devices at home
+                                              send the wake-up on their own network)
+  hearth-link-settings files-status           files sent and received lately, and "Receive files from my devices"
+  hearth-link-settings files-receive on|off   "Receive files from my devices" (into Downloads › Hearth Link)
+  hearth-link-settings files-send ID [PATH]   send a file to that device of yours (picked in Hearth Files when no
+                                              PATH; ID may be its .hearth name)
   hearth-link-settings net-setup              its one-time setup (asks for the admin password here, once), then on
   hearth-link-settings net-remove             its part taken off this PC again (the password once more), then off
   hearth-link-settings exit-status | exit-find "Use my home internet" (hosts/hearth-link/src/exit.rs): both halves
@@ -126,6 +133,19 @@ def request(argv, stdin=''):
         return 'net.check', {}
     if cmd == 'net-set' and rest in (['on'], ['off']):
         return 'net.set', {'on': rest[0] == 'on'}
+    if cmd == 'net-auto' and rest in (['on'], ['off']):
+        return 'net.auto', {'on': rest[0] == 'on'}
+    if cmd == 'net-wake' and len(rest) == 1:
+        return 'net.wake', {'peer': peer_word(rest[0])}
+    # Hearth Link file sending (hosts/hearth-link/src/files.rs; Taildrop's replacement).
+    if cmd == 'files-status' and not rest:
+        return 'files.status', {}
+    if cmd == 'files-receive' and rest in (['on'], ['off']):
+        return 'files.receive', {'on': rest[0] == 'on'}
+    if cmd == 'files-send' and len(rest) == 2:
+        if not rest[1].startswith('/'):
+            raise Fail('Pick a file to send')
+        return 'files.send', {'peer': peer_word(rest[0]), 'path': rest[1]}
     # Use my home internet (Settings › Hearth network; hosts/hearth-link/src/exit.rs).
     if cmd in ('exit-status', 'exit-find') and not rest:
         return 'net.exit.' + cmd[5:], {}
@@ -316,8 +336,38 @@ def cert_trust():
     return st
 
 
+def peer_word(x):
+    """One of your devices as Hearth Link takes it: its id, or its name / .hearth name (letters, digits, dots, dashes)."""
+    x = (x or '').strip()
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,99}', x):
+        raise Fail("That isn't one of your devices")
+    return x
+
+
+def pick_file(title):
+    """A file picked in Hearth Files' Open window (hearth-portal), or '' when nothing was picked."""
+    portal = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hearth-portal')
+    import tempfile
+    with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as f:
+        json.dump({'kind': 'open', 'title': title, 'multiple': False}, f)
+    try:
+        p = subprocess.run([sys.executable, portal, 'pick', f.name], capture_output=True, text=True, timeout=1800)
+        paths = json.loads((p.stdout or '').strip().splitlines()[-1]).get('paths') or []
+    except (OSError, ValueError, IndexError, AttributeError, subprocess.SubprocessError):
+        paths = []
+    finally:
+        os.unlink(f.name)
+    return re.sub(r'^file://', '', paths[0]) if paths else ''
+
+
 def main(argv):
     try:
+        if argv[1:2] == ['files-send'] and len(argv) == 3:
+            path = pick_file('Send to %s' % peer_word(argv[2]))
+            if not path:
+                print(json.dumps({'cancelled': True}))
+                return 0
+            argv = argv + [path]
         if argv[1:2] in (['exit-offer'], ['exit-use']) and argv[2:] != ['off']:
             cmd, args = request(argv[1:])
             if not os.path.exists(BIN):

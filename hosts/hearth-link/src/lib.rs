@@ -51,6 +51,7 @@
 //! - apps.rs: Update all Hearth apps, here and on all your PCs (the Store's own Update all on each)
 //! - remote_settings.rs: another PC's settings from this one's Settings app (your devices; a family member's asks first)
 //! - cert.rs: HTTPS on the Hearth network (your own certificate authority signs each PC's .hearth name)
+//! - files.rs: send a file to one of your own devices (Taildrop's replacement; Downloads › Hearth Link)
 //! - net.rs: the Hearth network (a private address for each of your own devices, carried over Hearth Link; off until turned on)
 //! - exit.rs: "Use my home internet" on it (one of your PCs carries another device's internet; off until turned on)
 //! - ipc.rs: the UI's (and `hearth-link call`'s) way in: a Unix socket only this user can open
@@ -65,6 +66,7 @@ pub mod exit;
 pub mod decky;
 pub mod discovery;
 pub mod family;
+pub mod files;
 pub mod fleet;
 pub mod handoff;
 pub mod games;

@@ -782,6 +782,11 @@ impl App {
         if s.show.split(',').any(|x| x == "widenav") {
             s.nav_w = 240.0;
         }
+        // CI's pictures of Network with your PCs by their .hearth names: opened, never saved.
+        if s.show.split(',').any(|x| x == "netopen") {
+            s.nav_open.insert("network".into(), true);
+            s.nav_open.insert("cdrive".into(), false);
+        }
         if let Some(v) = happ::arg("--view").and_then(|v| View::from(&v)) {
             s.view = v;
         }
@@ -2264,7 +2269,7 @@ impl App {
     /// each opens what it names once the folder is listed, the way a click would. Shown, never saved.
     fn show_more(&mut self) -> Task<Msg> {
         let list: Vec<String> = self.show.split(',').map(String::from).collect();
-        if list.iter().all(|x| x.is_empty() || x == "widenav" || x == "pane" || x == "tabs") {
+        if list.iter().all(|x| x.is_empty() || x == "widenav" || x == "netopen" || x == "pane" || x == "tabs") {
             return Task::none();
         }
         let has = |k: &str| list.iter().any(|x| x == k);

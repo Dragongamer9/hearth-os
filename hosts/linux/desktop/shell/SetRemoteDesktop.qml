@@ -78,7 +78,7 @@ SetPage {
         delegate: SetRow {
             required property var modelData
             icon: "eye"; title: (modelData.name || modelData.ip) + (modelData.viewOnly ? " (view only)" : "")
-            sub: (modelData.via === "tailscale" ? "Through Tailscale" : modelData.via === "home" ? "On your home network" : "On this PC") + " · for " + page.since(modelData.since)
+            sub: (modelData.via === "tailscale" ? (String(modelData.ip || "").indexOf("10.77.") === 0 ? "Over the Hearth network" : "Through Tailscale") : modelData.via === "home" ? "On your home network" : "On this PC") + " · for " + page.since(modelData.since)
             value: "Disconnect"
             onActivated: page.runIt(["disconnect", String(modelData.id)], "Disconnected.", "kick")
         }
