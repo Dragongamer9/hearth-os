@@ -143,9 +143,11 @@ impl Node {
         }
         let hosts = self.net_hosts();
         let ps = crate::lock(&self.peers);
-        ps.mine()
+        let found = ps
+            .mine()
             .find(|p| p.id == who.trim() || p.name.to_lowercase() == w || hosts.iter().any(|(i, h)| *i == p.id && (format!("{h}.hearth") == w || *h == w)))
-            .map(|p| (p.id.clone(), p.name.clone()))
+            .map(|p| (p.id.clone(), p.name.clone()));
+        found
     }
 
     pub(crate) async fn files_command(self: &Arc<Self>, cmd: &str, a: &Value) -> Result<Value, String> {
