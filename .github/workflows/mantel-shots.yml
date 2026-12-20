@@ -112,7 +112,7 @@ jobs:
               if d.get("gl"):
                   print("PICTURES_GL=1")
               emit("DEMO_FILES", d.get("files"))   # {path under the home folder: text or JSON}: settings files to start with
-              emit("DEMO_LINK", d.get("link"))     # {Hearth Link call: its answer}: a stand-in hearth-link for Settings' pages
+              emit("DEMO_LINK", d.get("link"))     # {Hearth Link call: its answer}: a stand-in hearth-link for the Settings pages
           ')"
           fi
           [ "$DISPATCH_GL" = "1" ] && export PICTURES_GL=1
