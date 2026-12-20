@@ -549,6 +549,21 @@ fn title_row(a: &App) -> E<'_> {
 
 fn tabs(a: &App) -> E<'_> {
     let p = a.p;
+    // Liquid Glass on the graphics card: the tabs sit on a glass bar and the picked one is a liquid blob that travels
+    // (hearth_ui::glass::tabs); today's tabs otherwise
+    if let Some(q) = hearth_ui::glass::active() {
+        let sel = Tab::ALL.iter().position(|t| *t == a.tab).unwrap_or(0);
+        let cells: Vec<E<'_>> = Tab::ALL
+            .iter()
+            .map(|tb| {
+                let on = a.tab == *tb;
+                let label = if on { ts(tb.label(), 14.0, p.accent) } else { t(tb.label(), 14.0, p.text) };
+                container(label.wrapping(text::Wrapping::None)).padding(Padding { top: 0.0, right: 18.0, bottom: 0.0, left: 18.0 }).into()
+            })
+            .collect();
+        let bar = hearth_ui::glass::tabs(&p, q, cells, sel, 40.0, |i| Msg::Tab(Tab::ALL[i]));
+        return container(bar).padding(Padding { top: 6.0, right: 12.0, bottom: 4.0, left: 12.0 }).width(Length::Fill).into();
+    }
     let mut r = Row::new().spacing(2.0).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 12.0 }).align_y(iced::Bottom);
     for tb in Tab::ALL {
         let on = a.tab == tb;

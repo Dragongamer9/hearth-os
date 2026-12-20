@@ -391,8 +391,11 @@ fn with_see_through(mut p: Pal, a: f32) -> Pal {
 /// The look as it is now.
 pub fn load() -> Pal {
     let p = load_solid();
+    let d = read_obj(&desktop_json()).unwrap_or_default();
+    // Liquid Glass (crate::glass) follows the Glass settings read here, with the look
+    crate::glass::refresh(&d);
     if SEE_THROUGH_WINDOW.load(std::sync::atomic::Ordering::Relaxed) {
-        if let Some(a) = see_through_alpha(&read_obj(&desktop_json()).unwrap_or_default()) {
+        if let Some(a) = see_through_alpha(&d) {
             return with_see_through(p, a);
         }
     }

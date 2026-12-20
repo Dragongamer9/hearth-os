@@ -341,6 +341,20 @@ pub fn glass_button<'a, M: Clone + 'a>(
     p: Pal, inner: impl Into<Element<'a, M>>, tint: Color, fg: Color,
     padding: Padding, radius: f32, on: Option<M>,
 ) -> Element<'a, M> {
+    // Liquid Glass drawn on the graphics card (crate::glass): the button's glass is the shader's, with its own press
+    // (it swells, lights where it's touched and springs back); the button itself draws only its label.
+    if let Some(q) = crate::glass::active() {
+        let enabled = on.is_some();
+        let ink = readable_ink(tint, fg);
+        let b = button(inner).padding(padding).on_press_maybe(on).style(move |_, _| button::Style {
+            background: None,
+            text_color: if enabled { ink } else { Pal::a(ink, 0.55) },
+            border: Border { color: Color::TRANSPARENT, width: 0.0, radius: radius.into() },
+            ..button::Style::default()
+        });
+        let strength = if tint == p.panel { crate::glass::body(&p, &crate::glass::look()).1 } else { 0.86 };
+        return crate::glass::widgets::button_glass(&p, q, b.into(), tint, if enabled { strength } else { strength * 0.5 }, radius);
+    }
     let amount = on.is_some().then(|| Rc::new(Cell::new(0.0)));
     let paint = amount.clone();
     let b = button(inner).padding(padding).on_press_maybe(on).style(move |_, _| {
@@ -378,7 +392,7 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind:
     let lbl = text(label).size(scaled(13.0)).font(weight(if semi { font::Weight::Semibold } else { font::Weight::Normal })).wrapping(text::Wrapping::None);
     let r = p.r(6.0);
     let padding = Padding { top: 7.0, right: if semi { 18.0 } else { 14.0 }, bottom: 7.0, left: if semi { 18.0 } else { 14.0 } };
-    if p.glass_alpha().is_some() {
+    if p.glass_alpha().is_some() || crate::glass::active().is_some() {
         let tint = match kind {
             Kind::Primary if enabled => p.accent,
             Kind::Danger if enabled => p.danger,

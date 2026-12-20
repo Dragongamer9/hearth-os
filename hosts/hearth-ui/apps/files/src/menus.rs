@@ -661,6 +661,14 @@ pub fn command(a: &mut App, c: &str) -> Task<Msg> {
             a.menu_on_folder = true;
             a.new_menu();
         }
+        // the glass New's drops (view.rs): what its menu would have run, straight away
+        c if c.starts_with("new:") => {
+            if !a.writable() {
+                return a.say("You can't make anything here", false);
+            }
+            a.menu_on_folder = true;
+            return run_menu(a, &c["new:".len()..]);
+        }
         "cut" => {
             let t = a.targets();
             return a.set_clip("cut", t);
