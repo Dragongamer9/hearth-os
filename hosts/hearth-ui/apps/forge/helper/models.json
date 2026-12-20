@@ -34,6 +34,7 @@
   "hunyuan3d21": {
    "name": "Hunyuan3D 2.1 (hy3dshape)", "git": "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1.git", "commit": "82920d643c0dc2f7bfd7255f45f62d386edfe60c", "python": "3.10",
    "requirements": ["requirements.txt"], "skip": ["gradio", "fastapi", "uvicorn", "bpy", "deepspeed", "tb_nightly", "pythreejs", "cupy-cuda12x", "realesrgan", "basicsr", "open3d"],
+   "replace": {"onnxruntime==1.16.3": "onnxruntime==1.23.2"},
    "path": ["hy3dshape"],
    "licence": "Tencent Hunyuan community licence"
   },

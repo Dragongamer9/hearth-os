@@ -99,11 +99,13 @@ pub enum Look {
 }
 
 /// The lights to pick from: (name, the light's colour, the glow behind, the background, how strong).
-pub const LIGHTS: [(&str, [u8; 3], [u8; 3], [u8; 3], f32); 4] = [
+pub const LIGHTS: [(&str, [u8; 3], [u8; 3], [u8; 3], f32); 5] = [
     ("workshop", [255, 214, 160], [255, 160, 70], [43, 35, 32], 1.0),
     ("daylight", [255, 255, 250], [200, 215, 235], [40, 42, 46], 1.0),
     ("studio", [235, 240, 255], [120, 130, 160], [26, 27, 32], 1.1),
     ("candle", [255, 170, 90], [255, 120, 40], [24, 16, 12], 0.85),
+    // the generators' stage: a cool key light and a warm rim, on a dark floor (boards forge-generators/*)
+    ("stage", [235, 238, 255], [255, 170, 120], [30, 27, 34], 1.05),
 ];
 
 /// Rig it and Animate it: the skeleton over the model (view space), the model bent by it, its skin's weights as

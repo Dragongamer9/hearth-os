@@ -80,7 +80,9 @@ def hunyuan3d21(ctx):
     img = ctx.cutout(remover=lambda im: BackgroundRemover()(im.convert('RGB')))
     ctx.stage('making the shape', 10)
     pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained('tencent/Hunyuan3D-2.1', subfolder='hunyuan3d-dit-v2-1')
-    if _low(ctx, 16):
+    # its enable_model_cpu_offload reads self.components, which 2.1's pipeline never sets (it stopped with
+    # "no attribute 'components'", the owner's Eris in armour, Dec 19); its shape (about 10 GB) fits 12 GB without
+    if _low(ctx, 16) and hasattr(pipe, 'components'):
         pipe.enable_model_cpu_offload()
     mesh = pipe(image=img, num_inference_steps=ctx.steps, octree_resolution=ctx.res, guidance_scale=5.0, generator=_gen(ctx), output_type='trimesh')[0]
     return {'mesh': mesh, 'shapeOnly': True}

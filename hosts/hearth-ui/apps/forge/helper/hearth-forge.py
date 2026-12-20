@@ -572,7 +572,8 @@ def req_name(line):
 def filter_requirements(text, r):
     """The maker's own requirements, as Hearth installs them: (now, built after, dropped). Index and option lines go
     (only PyPI and PyTorch's own index are used), PyTorch's own packages go (the CUDA 12.8 build is installed first and
-    kept by a constraint), "skip" drops the maker's demo-only parts, "replace" pins a line the maker left unpinned, and
+    kept by a constraint), "skip" drops the maker's demo-only parts, "replace" pins a line the maker left unpinned (or raises a pin
+    that no longer works on this Linux: Hunyuan3D 2.1's onnxruntime 1.16.3), and
     a git requirement that doesn't name a commit is refused: nothing installs that could change under it."""
     skip = {s.lower().replace('_', '-') for s in list(SKIP_ALWAYS) + list(r.get('skip') or [])}
     skip -= {req_name(x) for x in r.get('torch') or []}
@@ -1409,9 +1410,51 @@ def hy3d2_shape(torch, Pipe, run, img, steps, res, seed):
     raise Fail('The graphics card ran out of memory every way (%s)' % str(last)[:120])
 
 
+def trust_own_pipelines(cls):
+    """Newer diffusers (0.36 on) won't load a pipeline's own code (`custom_pipeline=`) without trust_remote_code, so
+    Hunyuan3D 2's painter, which loads its multiview pipeline from its own pinned source folder, stopped with "contains
+    custom code ... which must be executed" and every model came out unpainted (the owner's Eris, Dec 19). That code is
+    the maker's, installed by Forge at a pinned commit, so it's trusted here; a pipeline from anywhere else isn't."""
+    if getattr(cls.from_pretrained, '_hearth_trusts', False):
+        return
+    plain = cls.from_pretrained.__func__
+
+    def from_pretrained(klass, *args, **kw):
+        custom = kw.get('custom_pipeline')
+        if custom and os.path.isdir(str(custom)) and os.path.realpath(str(custom)).startswith(os.path.realpath(RUNTIMES) + os.sep):
+            kw.setdefault('trust_remote_code', True)
+        return plain(klass, *args, **kw)
+
+    from_pretrained._hearth_trusts = True
+    cls.from_pretrained = classmethod(from_pretrained)
+
+
+def onto_card(pipe):
+    """With model offload on, Hunyuan3D 2's multiview painter builds its prompt from its network's stored embeddings,
+    which sit in memory while that network waits its turn, and its denoise step then mixed them with the card's
+    tensors ("Expected all tensors to be on the same device", the owner's Eris in armour, Dec 19). Every tensor
+    handed to denoise is moved to the device the pipeline runs on first."""
+    if getattr(pipe, '_hearth_onto_card', False):
+        return
+    plain = pipe.denoise
+
+    def denoise(*args, **kw):
+        dev = pipe._execution_device
+        kw = {k: (v.to(dev) if hasattr(v, 'to') and hasattr(v, 'device') else v) for k, v in kw.items()}
+        return plain(*args, **kw)
+
+    pipe.denoise = denoise
+    pipe._hearth_onto_card = True
+
+
 def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0'):
     """Hunyuan3D 2.0's painter (hy3dgen.texgen): the shape's textures from the photo; on a card under 20 GB its parts
     moved to memory while the others work (its own enable_model_cpu_offload)."""
+    try:
+        import diffusers
+        trust_own_pipelines(diffusers.DiffusionPipeline)
+    except ImportError:
+        pass
     from hy3dgen.texgen import Hunyuan3DPaintPipeline
     paint = Hunyuan3DPaintPipeline.from_pretrained('tencent/Hunyuan3D-2', subfolder=sub)
     if tsize != paint.config.texture_size:
@@ -1420,6 +1463,7 @@ def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0'):
         paint.render = MeshRender(default_resolution=paint.config.render_size, texture_size=tsize)
     if vram < 20:
         paint.enable_model_cpu_offload()
+        onto_card(paint.models['multiview_model'].pipeline)
     try:
         return paint(mesh, image=img)
     except Exception as e:  # noqa: BLE001 - only the card running out of memory is tried again
@@ -1942,6 +1986,39 @@ def blender():
     if shutil.which('flatpak') and cmd(['flatpak', 'info', 'org.blender.Blender'], 20)[0] == 0:
         return ['flatpak', 'run', '--filesystem=home', 'org.blender.Blender']
     return []
+
+
+def anime_finish(d, out='', faces=60000, colours=20, ink=2):
+    """The Anime finish (forge_anime.py): the painted model turned into flat anime colours with drawn ink lines and a
+    lighter mesh, saved next to it as model-anime.glb. It runs in a runtime that already has OpenCV and trimesh (the
+    Hunyuan3D ones do); meshoptimizer is added to it once, and without it the model just keeps its triangles."""
+    src = os.path.join(d, 'model.glb')
+    if not os.path.isfile(src):
+        raise Fail('This model has no painted .glb yet: make it with textures first')
+    out = out or os.path.join(d, 'model-anime.glb')
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'forge_anime.py')
+    py = None
+    for name in sorted(os.listdir(RUNTIMES)) if os.path.isdir(RUNTIMES) else []:
+        cand = os.path.join(RUNTIMES, name, 'venv', 'bin', 'python')
+        if os.path.isfile(cand) and subprocess.run([cand, '-c', 'import cv2, trimesh'], capture_output=True).returncode == 0:
+            py = cand
+            break
+    if not py:
+        raise Fail('The Anime finish needs a model runtime with OpenCV (Hunyuan3D has one): get Hunyuan3D in Models first')
+    if subprocess.run([py, '-c', 'import meshoptimizer'], capture_output=True).returncode != 0:
+        subprocess.run([py, '-m', 'pip', 'install', '--quiet', 'meshoptimizer==0.2.30a0'], capture_output=True, timeout=600)
+    tmp = out + '.part.glb'
+    r = subprocess.run([py, '-I', tool, src, tmp, '--faces', str(int(faces)), '--colours', str(int(colours)), '--ink', str(int(ink))],
+                       capture_output=True, text=True, timeout=1800)
+    if r.returncode != 0 or not os.path.isfile(tmp):
+        raise Fail('The Anime finish stopped: %s' % ((r.stderr or r.stdout).strip().splitlines() or ['no reason given'])[-1][:200])
+    os.replace(tmp, out)
+    info = {}
+    try:
+        info = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        pass
+    return {'file': out, **info}
 
 
 def export(d, fmt, out, faces=0, texture=0, solid=False, flat=False, hollow=0.0, height=0.0):
@@ -2938,6 +3015,10 @@ def main(argv):
         elif c == 'preview':
             make_preview(argv[1])
             print(json.dumps({'ok': True}))
+        elif c == 'anime':
+            opts = dict(zip(argv[3::2], argv[4::2]))
+            print(json.dumps({'ok': True, **anime_finish(argv[1], argv[2] if len(argv) > 2 else '', faces=int(opts.get('--faces', 60000)),
+                                                         colours=int(opts.get('--colours', 20)), ink=int(opts.get('--ink', 2)))}))
         elif c == 'export':
             opts = {'faces': 0, 'texture': 0, 'solid': False, 'flat': False, 'hollow': 0.0, 'height': 0.0}
             rest = argv[4:]

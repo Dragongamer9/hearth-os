@@ -277,7 +277,10 @@ class Requirements(unittest.TestCase):
         repos = pathlib.Path(os.environ.get('HEARTH_FORGE_REPOS', '/nonexistent'))
         for rid, r in MODELS['runners'].items():
             for k, v in (r.get('replace') or {}).items():
-                self.assertTrue(k.split('@')[0].split('#')[0] in v, '%s: %s → %s' % (rid, k, v))
+                # a loose line pinned, or a pin that no longer works raised: the same package, a higher version
+                raised = '==' in k and '==' in v and k.split('==')[0] == v.split('==')[0] and \
+                    tuple(int(x) for x in v.split('==')[1].split('.')) > tuple(int(x) for x in k.split('==')[1].split('.'))
+                self.assertTrue(k.split('@')[0].split('#')[0] in v or raised, '%s: %s → %s' % (rid, k, v))
 
     def test_what_it_builds_for(self):
         self.assertEqual(self.h.cuda_arch('12.8'), '12.0', "the RTX 5070's own sm_120")
@@ -1012,6 +1015,70 @@ class OwnersFixes(unittest.TestCase):
     """The owner's fixes from the Nvidia PC (Nov 28): Hunyuan3D 2's transformers held below 4.50, a changed install
     list installs again, no "people" in the negative words when a character is asked for, out of memory said plainly."""
 
+    def test_painter_trusts_only_its_own_pinned_pipeline(self):
+        # Dec 19: every model came out unpainted: newer diffusers wants trust_remote_code for Hunyuan3D 2's own
+        # multiview pipeline (custom_pipeline= a folder in its runtime). Trusted there, nowhere else.
+        with tempfile.TemporaryDirectory() as tmp:
+            m = helper(tmp)
+            seen = []
+
+            class Pipe:
+                @classmethod
+                def from_pretrained(cls, *a, **kw):
+                    seen.append(kw.get('trust_remote_code'))
+                    return cls
+
+            own = os.path.join(m.RUNTIMES, 'hunyuan3d2', 'src', 'hy3dgen', 'texgen', 'hunyuanpaint')
+            os.makedirs(own)
+            other = os.path.join(tmp, 'elsewhere')
+            os.makedirs(other)
+            m.trust_own_pipelines(Pipe)
+            m.trust_own_pipelines(Pipe)  # twice is the same as once
+            self.assertIs(Pipe.from_pretrained('x', custom_pipeline=os.path.join(own, '..', 'hunyuanpaint')), Pipe)
+            Pipe.from_pretrained('x', custom_pipeline=other)
+            Pipe.from_pretrained('x')
+            self.assertEqual(seen, [True, None, None])
+
+    def test_hunyuan3d21_onnxruntime_new_enough_for_this_linux(self):
+        # Dec 19: Hunyuan3D 2.1's own list pins onnxruntime 1.16.3, whose library asks for an executable stack that
+        # newer Linux refuses ("cannot enable executable stack"), so 2.1 stopped before making anything
+        with tempfile.TemporaryDirectory() as tmp:
+            m = helper(tmp)
+            now, _, _ = m.filter_requirements('torch==2.0.0\nonnxruntime==1.16.3\ntrimesh\n', MODELS['runners']['hunyuan3d21'])
+            self.assertIn('onnxruntime==1.23.2', now)
+            self.assertNotIn('onnxruntime==1.16.3', now)
+
+    def test_hunyuan3d21_offloads_only_when_its_pipeline_can(self):
+        # Dec 19: 2.1's enable_model_cpu_offload reads self.components, which its pipeline never sets, so every 2.1
+        # model stopped on a 12 GB card; it's used only when the pipeline has components
+        import inspect
+        src = inspect.getsource(runners_module().hunyuan3d21)
+        self.assertIn("hasattr(pipe, 'components')", src.split('enable_model_cpu_offload()')[0])
+
+    def test_painter_gets_its_prompt_on_the_card(self):
+        # Dec 19: with offload on, the multiview painter's prompt stayed in memory and denoise mixed devices
+        with tempfile.TemporaryDirectory() as tmp:
+            m = helper(tmp)
+
+            class T:
+                def __init__(self, dev):
+                    self.device = dev
+
+                def to(self, dev):
+                    return T(dev)
+
+            class Pipe:
+                _execution_device = 'cuda:0'
+
+                def denoise(self, *a, **kw):
+                    return {k: getattr(v, 'device', v) for k, v in kw.items()}
+
+            p = Pipe()
+            m.onto_card(p)
+            m.onto_card(p)  # twice is once
+            got = p.denoise(None, prompt_embeds=T('cpu'), negative_prompt_embeds=T('cuda:0'), width=512)
+            self.assertEqual(got, {'prompt_embeds': 'cuda:0', 'negative_prompt_embeds': 'cuda:0', 'width': 512})
+
     def test_hunyuan3d2_transformers_below_4_50(self):
         self.assertIn('transformers>=4.48.0,<4.50', MODELS['runners']['hunyuan3d2']['pip'])
 
@@ -1170,6 +1237,61 @@ class PrebuiltParts(unittest.TestCase):
         src = HELPER.read_text()
         self.assertIn("enable_sequential_cpu_offload()", src)
         self.assertIn("torch.cuda.OutOfMemoryError", src.split('def paint_mesh', 1)[1].split('def paint_run', 1)[0])
+
+
+class AnimeFinish(unittest.TestCase):
+    """The Anime finish (forge_anime.py, Send to › Anime finish): a painted model comes back with a few flat colours,
+    ink lines where they meet, its stand gone and fewer triangles; Forge ships it and has a button for it."""
+
+    def test_forge_ships_it_and_has_its_button(self):
+        rs = (APP / 'src/forge.rs').read_text()
+        main = (APP / 'src/main.rs').read_text()
+        self.assertIn('include_str!("../helper/forge_anime.py")', rs)
+        self.assertIn('("forge_anime.py", ANIME_PY)', rs)
+        self.assertIn('Msg::Send("anime")', main)
+        self.assertIn('"anime" =>', main)
+        self.assertIn("elif c == 'anime':", HELPER.read_text())
+
+    def test_it_flattens_inks_and_lightens_a_painted_model(self):
+        try:
+            import cv2  # noqa: F401
+            import numpy as np
+            import trimesh
+        except ImportError:
+            self.skipTest('needs OpenCV and trimesh')
+        from PIL import Image
+        spec = importlib.util.spec_from_file_location('forge_anime', APP / 'helper/forge_anime.py')
+        fa = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fa)
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        body = trimesh.creation.icosphere(subdivisions=5, radius=1.0)
+        body.apply_translation([0, 1.2, 0])
+        stand = trimesh.creation.box(extents=[2.4, 0.04, 2.4])
+        mesh = trimesh.util.concatenate([body, stand])
+        uv = np.stack([(mesh.vertices[:, 0] + 1.3) / 2.6, (mesh.vertices[:, 1] + 0.1) / 2.4], 1).clip(0, 1)
+        # a noisy two-colour paint, as an AI painter leaves it: red top, blue bottom, speckles everywhere
+        rng = np.random.default_rng(1)
+        tex = np.zeros((256, 256, 3), np.uint8)
+        tex[:128] = (200, 40, 40)
+        tex[128:] = (40, 60, 200)
+        tex = np.clip(tex.astype(int) + rng.integers(-40, 40, tex.shape), 0, 255).astype(np.uint8)
+        mesh.visual = trimesh.visual.TextureVisuals(uv=uv, material=trimesh.visual.material.PBRMaterial(baseColorTexture=Image.fromarray(tex)))
+        src, dst = os.path.join(tmp, 'model.glb'), os.path.join(tmp, 'anime.glb')
+        mesh.export(src)
+        info = fa.finish(src, dst, faces=2000, colours=6, width=2, log=lambda *a: None)
+        self.assertTrue(os.path.isfile(dst))
+        out = trimesh.load(dst, force='mesh')
+        self.assertLess(len(out.faces), len(mesh.faces))
+        self.assertLess(out.bounds[0][1], 0.3, 'the body is kept')
+        self.assertGreater(out.bounds[0][1], 0.05, 'the flat stand under it is taken away')
+        img = np.asarray(out.visual.material.baseColorTexture.convert('RGB'))
+        _, counts = np.unique(img.reshape(-1, 3), axis=0, return_counts=True)
+        top = np.sort(counts)[::-1][:8].sum() / counts.sum()
+        _, before = np.unique(tex.reshape(-1, 3), axis=0, return_counts=True)
+        self.assertLess(np.sort(before)[::-1][:8].sum() / before.sum(), 0.05)
+        self.assertGreater(top, 0.4, 'its colours are flat now, not speckled (the painted noise had thousands)')
+        self.assertLessEqual(info['colours'], 6)
 
 
 if __name__ == '__main__':

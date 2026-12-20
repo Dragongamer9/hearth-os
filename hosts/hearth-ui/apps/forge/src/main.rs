@@ -13,6 +13,7 @@
 //!   --page make|models|made|waiting|settings|rig|animate|rigged      which page opens          $HEARTH_FORGE_DIR: the models made
 
 mod forge;
+mod gen;
 mod models;
 mod rig;
 mod view3d;
@@ -34,6 +35,7 @@ use view3d::{Cam, Look, Mesh};
 #[derive(Debug, Clone)]
 pub enum Msg {
     Rig(rig::RMsg),
+    Gen(gen::GMsg),
     Describe(hearth_ui::describe::DMsg),
     Theme,
     Tick,
@@ -141,6 +143,7 @@ pub struct App {
     pub turning: bool,
     pub exported: Option<std::path::PathBuf>,
     pub rg: rig::RigState,
+    pub gn: gen::GenState,
 }
 
 fn read(p: &std::path::Path) -> Value {
@@ -165,6 +168,10 @@ impl App {
             Some("rig") => "rig",
             Some("animate") => "animate",
             Some("rigged") => "rigged",
+            Some("characters") => "characters",
+            Some("clothing") => "clothing",
+            Some("weapons") => "weapons",
+            Some("monsters") => "monsters",
             _ => "make",
         };
         let mut a = App {
@@ -203,10 +210,17 @@ impl App {
             turning: false,
             exported: None,
             rg: rig::RigState { speed: 1.0, follow: true, ..Default::default() },
+            gn: gen::GenState::default(),
         };
         a.made = forge::local_made();
         let _ = forge::helper();
-        let rigt = if matches!(a.page, "rig" | "animate" | "rigged") { Task::batch([rig::load(&mut a), rig::load_cards(&mut a)]) } else { Task::none() };
+        let rigt = if matches!(a.page, "rig" | "animate" | "rigged") {
+            Task::batch([rig::load(&mut a), rig::load_cards(&mut a)])
+        } else if let Some((g, _)) = gen::GENS.iter().find(|(k, _)| *k == a.page) {
+            gen::open(&mut a, g)
+        } else {
+            Task::none()
+        };
         let t = Task::batch([ping(&a.base), local_status(), a.balance(), rigt]);
         (a, t)
     }
@@ -438,6 +452,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 t.push(rig::load(a));
                 t.push(rig::load_cards(a));
             }
+            t.push(gen::after_made(a));
             return Task::batch(t);
         }
         Msg::Image(k, b) => {
@@ -463,7 +478,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.cache.clear();
                 return Task::batch([rig::load(a), rig::load_cards(a)]);
             }
+            if let Some((g, _)) = gen::GENS.iter().find(|(k, _)| *k == p) {
+                a.gn.cache.clear();
+                return gen::open(a, g);
+            }
         }
+        Msg::Gen(m) => return gen::update(a, m),
         Msg::Mode(md) => a.set("mode", json!(md)),
         Msg::PickPhoto => return Task::perform(hearth_oss_kit_a::pick_file("A photo of it", &["*.png", "*.jpg", "*.jpeg", "*.webp"]), Msg::Picked),
         Msg::Picked(p) => {
@@ -582,6 +602,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Cam(c) => {
             a.cam = c;
             a.cache.clear();
+            a.gn.cache.clear();
         }
         Msg::Turn => a.turning = !a.turning,
         Msg::Send(target) => return send(a, target, None),
@@ -772,7 +793,12 @@ fn make(a: &mut App, change: Option<String>, seed: u64) -> Task<Msg> {
 /// Tripo3D online with your own key: its folder in ~/Hearth/Forge first (the photo, words and settings), then
 /// hearth-forge.py asks Tripo3D (it reads the key from the password store itself) and keeps the model there.
 fn tripo_make(a: &mut App) -> Task<Msg> {
-    let mut ask = a.ask(a.seed());
+    let ask = a.ask(a.seed());
+    tripo_make_with(a, ask)
+}
+
+/// Tripo3D with your key for any ask (the Make page's, or a generator's words: Hearth Forge's generators).
+pub fn tripo_make_with(a: &mut App, mut ask: Value) -> Task<Msg> {
     ask["model"] = json!("tripo3d");
     ask["at"] = json!(hearth_oss::now());
     let title = ask.get("title").and_then(Value::as_str).unwrap_or("model").to_string();
@@ -893,6 +919,15 @@ fn send(a: &mut App, target: &'static str, fmt: Option<&'static str>) -> Task<Ms
                         }
                         None => Ok((format!("Saved {} (Noclip Protocol's O3DE project wasn't found: set it in Settings).", out.display()), ex)),
                     }
+                }
+                "anime" => {
+                    let out = d.join("model-anime.glb");
+                    let o = run::blocking(&forge::helper_argv(&["anime", &d.to_string_lossy(), &out.to_string_lossy()]));
+                    if !o.ok {
+                        return Err(o.json().and_then(|j| j.get("error").and_then(Value::as_str).map(str::to_string)).unwrap_or_else(|| o.why()));
+                    }
+                    let tris = o.json().and_then(|j| j.get("triangles").and_then(Value::as_u64)).unwrap_or(0);
+                    Ok((format!("Anime finish done: flat anime colours and ink lines, {tris} triangles ({}).", out.display()), d.clone()))
                 }
                 "cad" => {
                     let out = ex.join(format!("{id}.stl"));
@@ -1276,6 +1311,7 @@ fn send_side(a: &App) -> Element<'_, Msg> {
         target(&p, "Godot · glTF (.glb) · Gravesleep", Msg::Send("godot")),
         target(&p, "Noclip Protocol (O3DE) · .fbx", Msg::Send("o3de")),
         target(&p, "Hearth CAD · STL · Anycubic Chiron", Msg::Send("cad")),
+        target(&p, "Anime finish · flat colours and ink lines", Msg::Send("anime")),
         target(&p, "Save as… .glb .obj .fbx .stl .usdz", Msg::Menu("saveas")),
     ]
     .spacing(8.0);
@@ -1370,6 +1406,9 @@ fn view(a: &App) -> Element<'_, Msg> {
     let base: Element<'_, Msg> = if matches!(a.page, "rig" | "animate" | "rigged") {
         let (bold, after) = rig::credit(a.page);
         column![rig::page(a), credit_line(&p, bold, after)].into()
+    } else if gen::is_gen(a.page) {
+        let (bold, after) = gen::credit();
+        column![gen::page(a), credit_line(&p, bold, after)].into()
     } else if a.page == "make" {
         let mut items: Vec<(&'static str, Element<'_, Msg>)> = vec![
             ("make", hearth_ui::studio::made(&a.describe, "window", "make", || make_side(a))),
@@ -1395,7 +1434,7 @@ fn view(a: &App) -> Element<'_, Msg> {
     };
     let sub = match a.page {
         "rig" | "animate" | "rigged" => rig::subtitle(a.page),
-        "make" => "· real 3D models from a photo or a few words",
+        "make" | "characters" | "clothing" | "weapons" | "monsters" => "· real 3D models from a photo or a few words",
         "models" => "· models",
         "made" => "· made",
         "waiting" => "· waiting",
@@ -1411,7 +1450,7 @@ fn view(a: &App) -> Element<'_, Msg> {
     };
     let middle: Element<'_, Msg> = container(row![t(sub, 14.0, p.muted), Space::new().width(Length::Fill), rig::tabs(a), ui::gap(12.0, 1.0), gpu_tag].spacing(8.0).align_y(iced::Center)).width(Length::FillPortion(30)).into();
     let bar = hearth_ui::describe::title_bar_with(&p, &a.describe, w::mark("HF", "or", 22.0), "Hearth Forge", Some(middle), TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close }, Pal::mix(p.bg, Color::BLACK, 0.3), Msg::Describe(hearth_ui::describe::DMsg::Open));
-    let all = container(column![bar, ui::hline(p.line), base]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
+    let all = container(column![bar, ui::hline(p.line), gen::tabs_row(a), base]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
     ui::edges(all.into(), Msg::Resize)
 }
 
@@ -1427,6 +1466,7 @@ const KIT: Kit = Kit {
         ktile("send-3d", "Send to Hearth 3D", G::Play),
         ktile("send-godot", "Send to Godot", G::Play),
         ktile("send-cad", "Send to Hearth CAD", G::Play),
+        ktile("send-anime", "Anime finish", G::Play),
         ktile("models", "Every model", G::List),
         ktile("make-page", "Make a model", G::Pencil),
         ktile("get-best", "Get the best 4 for my PC", G::Down),
@@ -1448,6 +1488,7 @@ fn block_action(_a: &App, id: &str) -> Option<Msg> {
         "send-3d" => Msg::Send("hearth3d"),
         "send-godot" => Msg::Send("godot"),
         "send-cad" => Msg::Send("cad"),
+        "send-anime" => Msg::Send("anime"),
         "models" => Msg::Page("models"),
         "make-page" => Msg::Page("make"),
         "get-best" => Msg::GetBest,
@@ -1496,6 +1537,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
         s.push(iced::time::every(std::time::Duration::from_millis(40)).map(|_| Msg::Spin));
     }
     // a move playing, the bend test: 15 frames a second, only then
+    if gen::ticking(a) {
+        s.push(iced::time::every(std::time::Duration::from_millis(66)).map(|_| Msg::Gen(gen::GMsg::Frame)));
+    }
     if rig::ticking(a) {
         s.push(iced::time::every(std::time::Duration::from_millis(66)).map(|_| Msg::Rig(rig::RMsg::Frame)));
     }
@@ -1507,7 +1551,7 @@ fn shown(a: &App) -> Element<'_, Msg> {
 }
 
 fn main() -> iced::Result {
-    if app::handle_cli("hearth-forge-app", "Hearth Forge: real 3D models from a photo or a few words, on your Nvidia PC.\n  --page make|models|made|waiting|settings|rig|animate|rigged") {
+    if app::handle_cli("hearth-forge-app", "Hearth Forge: real 3D models from a photo or a few words, on your Nvidia PC.\n  --page make|models|made|waiting|settings|rig|animate|rigged|characters|clothing|weapons|monsters") {
         return Ok(());
     }
     let w = app::window("hearth-forge", (1840.0, 970.0), (1200.0, 680.0));

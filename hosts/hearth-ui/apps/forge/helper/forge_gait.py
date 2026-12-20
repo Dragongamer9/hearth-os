@@ -684,7 +684,7 @@ def reach(pose, chain, target, pole):
 # moves the gait engine makes itself (any other name is made from words or a video, or from motion capture for
 # two-legged bodies: forge_rig.py)
 GAIT_MOVES = ('idle', 'walk', 'run', 'turn left', 'turn right', 'slither', 'fly', 'scuttle', 'crawl', 'hop', 'glide',
-              'lunge', 'strike', 'coil', 'rear up', 'reach', 'pull itself', 'trot', 'turn')
+              'lunge', 'strike', 'coil', 'rear up', 'reach', 'pull itself', 'trot', 'turn', 'attack', 'hit', 'die')
 FLOORS = ('flat', 'stairs', 'slope', 'rough')
 
 
@@ -720,14 +720,14 @@ def make_move(sk, bd, move, opts):
     bob = {'steady': 0.0, 'sways': 0.35, 'bobs': 1.0}.get(opts.get('body', 'sways'), 0.35)
     stick = str(opts.get('stick', 'on')).lower() not in ('off', 'false', '0', 'no')
     m = move.lower().strip()
-    m = {'trot': 'walk', 'turn': 'turn left', 'strike': 'lunge', 'pull itself': 'reach'}.get(m, m)
+    m = {'trot': 'walk', 'turn': 'turn left', 'strike': 'lunge', 'attack': 'lunge', 'pull itself': 'reach'}.get(m, m)
     if m not in GAIT_MOVES:
         raise Fail('%s is made from words or a video (Make a move from words)' % move)
     run = m in ('run', 'scuttle')
     turn = 1 if m == 'turn left' else -1 if m == 'turn right' else 0
     idle = m == 'idle'
-    still = m in ('idle', 'glide', 'lunge', 'coil', 'rear up', 'reach')  # the feet stay where they are
-    loop = m not in ('lunge', 'rear up')
+    still = m in ('idle', 'glide', 'lunge', 'coil', 'rear up', 'reach', 'hit', 'die')  # the feet stay where they are
+    loop = m not in ('lunge', 'rear up', 'hit', 'die')
     if m == 'scuttle':
         stride *= 0.7
         lift *= 0.6
@@ -739,7 +739,7 @@ def make_move(sk, bd, move, opts):
         stride *= 1.5
         lift *= 1.4
     cycle = {'idle': 3.0, 'run': 0.7, 'scuttle': 0.5, 'turn left': 1.2, 'turn right': 1.2, 'crawl': 1.8, 'hop': 0.8, 'glide': 2.0,
-             'lunge': 1.4, 'coil': 3.0, 'rear up': 2.2, 'reach': 2.0}.get(m, 1.2)
+             'lunge': 1.4, 'coil': 3.0, 'rear up': 2.2, 'reach': 2.0, 'hit': 0.6, 'die': 1.8}.get(m, 1.2)
     # "Speed" asked (m/s): the step's length kept, its time changed to match (walk-type moves only)
     want = opts.get('speed')
     ph, duty = phases(bd, gait) if bd['legs'] else ({}, 0.6)
@@ -822,6 +822,16 @@ def make_move(sk, bd, move, opts):
             pose.root_move = add(pose.root_move, mul(fwd, 0.12 * size * k))
             for i, j in enumerate(bd['spine'][len(bd['spine']) // 2:]):
                 pose.turn_subtree(j, qaxis(left, -0.12 * k))
+        if m == 'hit':
+            # knocked back: a quick jolt away from the blow, then back (the generators' monsters)
+            k = math.sin(math.pi * min(1.0, t * 2.5)) if t < 0.4 else math.sin(math.pi * 0.4 * 2.5) * (1 - (t - 0.4) / 0.6)
+            pose.root_move = add(pose.root_move, add(mul(fwd, -0.07 * size * k), mul(UP, -0.03 * height * k)))
+            pose.turn_subtree(bd['root'], qaxis(left, 0.14 * k))
+        if m == 'die':
+            # it sinks onto the floor and rolls onto its side, and stays there (feet planted, so the legs fold)
+            k = 0.5 - 0.5 * math.cos(math.pi * min(1.0, t * 1.25))
+            pose.root_move = add(pose.root_move, mul(UP, -0.55 * height * k))
+            pose.turn_subtree(bd['root'], qaxis(fwd, 0.9 * k))
         if m == 'coil':
             n = len(bd['spine'])
             k = 0.5 - 0.5 * math.cos(2 * math.pi * t)
@@ -955,7 +965,7 @@ def add_moves(js, bn, sk, bd, moves, opts):
 
 MOVE_NAMES = {'idle': 'Idle', 'walk': 'Walk', 'run': 'Run', 'turn-left': 'Turn left', 'turn-right': 'Turn right',
               'slither': 'Slither', 'fly': 'Fly', 'scuttle': 'Scuttle', 'crawl': 'Crawl', 'hop': 'Hop', 'glide': 'Glide',
-              'lunge': 'Lunge', 'strike': 'Strike', 'coil': 'Coil', 'rear-up': 'Rear up', 'reach': 'Reach', 'pull-itself': 'Pull itself'}
+              'lunge': 'Lunge', 'strike': 'Strike', 'coil': 'Coil', 'rear-up': 'Rear up', 'reach': 'Reach', 'pull-itself': 'Pull itself', 'attack': 'Attack', 'hit': 'Hit', 'die': 'Die'}
 
 
 def animate(src, dst, moves=None, **opts):
