@@ -1055,6 +1055,30 @@ class OwnersFixes(unittest.TestCase):
         src = inspect.getsource(runners_module().hunyuan3d21)
         self.assertIn("hasattr(pipe, 'components')", src.split('enable_model_cpu_offload()')[0])
 
+    def test_painter_gets_its_prompt_on_the_card(self):
+        # Dec 19: with offload on, the multiview painter's prompt stayed in memory and denoise mixed devices
+        with tempfile.TemporaryDirectory() as tmp:
+            m = helper(tmp)
+
+            class T:
+                def __init__(self, dev):
+                    self.device = dev
+
+                def to(self, dev):
+                    return T(dev)
+
+            class Pipe:
+                _execution_device = 'cuda:0'
+
+                def denoise(self, *a, **kw):
+                    return {k: getattr(v, 'device', v) for k, v in kw.items()}
+
+            p = Pipe()
+            m.onto_card(p)
+            m.onto_card(p)  # twice is once
+            got = p.denoise(None, prompt_embeds=T('cpu'), negative_prompt_embeds=T('cuda:0'), width=512)
+            self.assertEqual(got, {'prompt_embeds': 'cuda:0', 'negative_prompt_embeds': 'cuda:0', 'width': 512})
+
     def test_hunyuan3d2_transformers_below_4_50(self):
         self.assertIn('transformers>=4.48.0,<4.50', MODELS['runners']['hunyuan3d2']['pip'])
 

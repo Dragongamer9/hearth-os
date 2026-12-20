@@ -1429,6 +1429,24 @@ def trust_own_pipelines(cls):
     cls.from_pretrained = classmethod(from_pretrained)
 
 
+def onto_card(pipe):
+    """With model offload on, Hunyuan3D 2's multiview painter builds its prompt from its network's stored embeddings,
+    which sit in memory while that network waits its turn, and its denoise step then mixed them with the card's
+    tensors ("Expected all tensors to be on the same device", the owner's Eris in armour, Dec 19). Every tensor
+    handed to denoise is moved to the device the pipeline runs on first."""
+    if getattr(pipe, '_hearth_onto_card', False):
+        return
+    plain = pipe.denoise
+
+    def denoise(*args, **kw):
+        dev = pipe._execution_device
+        kw = {k: (v.to(dev) if hasattr(v, 'to') and hasattr(v, 'device') else v) for k, v in kw.items()}
+        return plain(*args, **kw)
+
+    pipe.denoise = denoise
+    pipe._hearth_onto_card = True
+
+
 def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0'):
     """Hunyuan3D 2.0's painter (hy3dgen.texgen): the shape's textures from the photo; on a card under 20 GB its parts
     moved to memory while the others work (its own enable_model_cpu_offload)."""
@@ -1445,6 +1463,7 @@ def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0'):
         paint.render = MeshRender(default_resolution=paint.config.render_size, texture_size=tsize)
     if vram < 20:
         paint.enable_model_cpu_offload()
+        onto_card(paint.models['multiview_model'].pipeline)
     try:
         return paint(mesh, image=img)
     except Exception as e:  # noqa: BLE001 - only the card running out of memory is tried again
