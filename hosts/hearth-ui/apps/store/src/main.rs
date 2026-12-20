@@ -15,6 +15,7 @@ mod boot_checks;
 mod look;
 mod one;
 mod pad;
+mod signin_live;
 mod update_all;
 mod view;
 mod w11;
@@ -196,6 +197,10 @@ pub enum Msg {
     SigninCancel,
     SigninConfirm,
     SigninDone(Result<bool, String>),
+    /// The sign-in helper is older than the Session update's: put the new one in (the same admin step as Set up).
+    SigninUpdate,
+    /// The Store's Session stopped twice at sign-in: let the next sign-in try it again (the crash guard goes).
+    SigninRetry,
     /// Store › Boot checks (boot_checks.rs): turn the fixed boot check on, or put the built-in one back.
     BootAsk(bool),
     BootCancel,
@@ -1046,6 +1051,41 @@ pub fn signin_installed() -> bool {
     std::path::Path::new("/usr/local/libexec/hearth/hearth-signin-setup.py").is_file()
 }
 
+/// The live sign-in facts the Session page shows, read again at most every 2 s (a page draws far more often than
+/// that; red flag 19's no CPU at rest): (outdated helper, crash guard on, (all good, the card's line)).
+fn signin_facts() -> (bool, bool, (bool, String)) {
+    static CACHE: Mutex<Option<(std::time::Instant, (bool, bool, (bool, String)))>> = Mutex::new(None);
+    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, v)) = c.as_ref() {
+        if at.elapsed() < std::time::Duration::from_secs(2) {
+            return v.clone();
+        }
+    }
+    let blocked = signin_live::blocked();
+    let v = (
+        signin_installed() && signin_live::outdated(parts::copy_dir("hearth-session").as_deref()),
+        blocked,
+        signin_live::summary(&signin_live::now(), signin_live::helper_note().as_deref(), &signin_live::next(), blocked),
+    );
+    *c = Some((std::time::Instant::now(), v.clone()));
+    v
+}
+
+/// The installed sign-in helper is older than the Session update's (red flag 18: compared live, file to file).
+pub fn signin_outdated() -> bool {
+    signin_facts().0
+}
+
+/// The Store's Session stopped twice at sign-in, so the sign-in helper uses the built-in one (its crash guard).
+pub fn signin_blocked() -> bool {
+    signin_facts().1
+}
+
+/// This sign-in and the next, read live (signin_live.rs): (all good, the plain line for the card).
+pub fn signin_live_line() -> (bool, String) {
+    signin_facts().2
+}
+
 pub fn signin_available() -> bool {
     signin_installed() || signin_package().is_some()
 }
@@ -1231,6 +1271,19 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Msg::SigninDone(r.unwrap_or_else(|| Err("The sign-in change stopped. Check this page before signing out.".into())))
             });
         }
+        Msg::SigninUpdate => {
+            if a.signin_busy || signin_locked() || !signin_installed() || !signin_outdated() {
+                return Task::none();
+            }
+            a.signin_busy = true;
+            return Task::perform(net::off(move || signin_change(true)), |r| {
+                Msg::SigninDone(r.unwrap_or_else(|| Err("The sign-in change stopped. Check this page before signing out.".into())))
+            });
+        }
+        Msg::SigninRetry => match signin_live::retry() {
+            Ok(()) => a.say("The next sign-in tries the Store's Session again (the built-in one if it can't start). Sign out and back in when you're ready.", false),
+            Err(why) => a.say(why, true),
+        },
         Msg::SigninDone(result) => {
             a.signin_busy = false;
             if matches!(&a.page, Page::App(id) if a.entry(id).and_then(|e| e.part.as_ref()).is_some_and(|p| p.id == "hearth-session")) {

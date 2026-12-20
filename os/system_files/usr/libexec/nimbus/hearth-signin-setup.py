@@ -15,8 +15,16 @@ STARTER = Path('usr/local/libexec/hearth/hearth-signin-start')
 UNDO_TOOL = STARTER.with_name('hearth-signin-setup.py')
 SESSIONS = Path('usr/local/share/wayland-sessions')
 BUILTIN_ENTRY = Path('usr/share/wayland-sessions/nimbus.desktop')
+# The built-in session as a choice of its own on the login screen ("Hearth (built-in)").
+BUILTIN_CHOICE = SESSIONS / 'hearth-builtin.desktop'
 DROP_IN = Path('etc/sddm.conf.d/zzzzz-hearth-signin.conf')
-FILES = (STARTER, UNDO_TOOL, SESSIONS / 'hearth-signin.desktop', BUILTIN_ENTRY, DROP_IN)
+# Set up sign-in makes EVERY "Hearth" sign-in go through the starter (hearth-signin.desktop, picked by DROP_IN, and the
+# image's own nimbus.desktop, which zzz-nimbus-autologin.conf, Hearth's login screen and a person picking "Hearth"
+# use), so the Store's Session is used whichever entry the login screen ends up starting (the owner's NVIDIA PC, Dec 20,
+# 2026: sign-ins kept the built-in session after Set up sign-in). The starter falls back to the built-in session by
+# itself, and "Hearth (built-in)" is still there to pick (red flag 2). Order: the selection is written last and taken
+# away first.
+FILES = (STARTER, UNDO_TOOL, SESSIONS / 'hearth-signin.desktop', BUILTIN_CHOICE, BUILTIN_ENTRY, DROP_IN)
 OWNER_OFF = Path('etc/hearth/signin-owner-off')
 BACKUP = Path('etc/hearth/signin.bak')
 BUILTIN = Path('usr/bin/nimbus-session')
@@ -115,11 +123,22 @@ def install(root, starter, *, explicit=False):
     if not data.startswith(b'#!/bin/sh\n'):
         raise ValueError('The Hearth starter is missing its shell header.')
     backup = root / BACKUP
+    payloads = dict(zip(FILES, (
+        data,
+        undo_tool,
+        desktop('Hearth', STARTER.as_posix()),
+        desktop('Hearth (built-in)', 'usr/bin/env HEARTH_SESSION_BUILTIN_FLAG=/dev/null /' + BUILTIN.as_posix()),
+        desktop('Hearth', STARTER.as_posix()),
+        SELECTION,
+    )))
     if (backup / 'ready').exists():
+        # Already set up: the newest starter and entries (an older setup made only some of them; the backup already
+        # holds what was there before the first one, and a file it doesn't hold is simply removed by Undo).
         if ((root / DROP_IN).is_file() and (root / DROP_IN).read_bytes() == SELECTION
-                and all((root / path).is_file() for path in FILES)):
-            atomic_write(root / STARTER, data, 0o755)
-            atomic_write(root / UNDO_TOOL, undo_tool, 0o644)
+                and (root / STARTER).is_file() and (root / BUILTIN_ENTRY).is_file()):
+            for path in FILES:
+                if path != DROP_IN:
+                    atomic_write(root / path, payloads[path], 0o755 if path == STARTER else 0o644)
             if explicit:
                 (root / OWNER_OFF).unlink(missing_ok=True)
             return
@@ -143,15 +162,9 @@ def install(root, starter, *, explicit=False):
     except Exception:
         shutil.rmtree(backup)
         raise
-    payloads = (
-        data,
-        undo_tool,
-        desktop('Hearth', STARTER.as_posix()),
-        desktop('Hearth (built-in)', 'usr/bin/env HEARTH_SESSION_BUILTIN_FLAG=/dev/null /' + BUILTIN.as_posix()),
-        SELECTION,
-    )
     try:
-        for path, content in zip(FILES, payloads):
+        for path in FILES:
+            content = payloads[path]
             atomic_write(root / path, content, 0o755 if path == STARTER else 0o644)
         if explicit:
             (root / OWNER_OFF).unlink(missing_ok=True)

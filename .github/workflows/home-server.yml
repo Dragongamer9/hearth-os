@@ -8,7 +8,7 @@ on:
     branches: [main, bughunt, 'feature/**']
     paths: ['hosts/linux/desktop/shell/hearth-home-server', 'hosts/linux/desktop/shell/hearth-home-server-web', 'hosts/linux/desktop/shell/hearth-voice-studio', 'hosts/linux/desktop/shell/voice-studio-web.html', 'hosts/linux/test/test_hearth_voice_studio.py', 'hosts/linux/desktop/shell/SetHome*.qml', 'hosts/linux/desktop/shell/SettingsApp.qml',
             'os/system_files/usr/libexec/nimbus/hearth-home-server-helper', 'os/system_files/usr/libexec/nimbus/hearth-storage-helper',
-            'os/system_files/usr/lib/systemd/**', 'os-bases/peppermint/build.sh', 'hosts/linux/test/test_hearth_home_server*.py', 'hosts/linux/test/test_hearth_system_part.py', 'hosts/linux/desktop/shell/ServerDash.qml',
+            'os/system_files/usr/lib/systemd/**', 'os-bases/peppermint/build.sh', 'hosts/linux/test/test_hearth_home_server*.py', 'hosts/linux/test/test_hearth_system_part.py', 'hosts/linux/test/test_helper_pass_on.py', 'hosts/linux/test/test_signin_start.py', 'os/system_files/usr/libexec/nimbus/hearth-signin-*', 'hosts/linux/desktop/shell/ServerDash.qml',
             'hosts/decky-hearth-link/**', '.github/workflows/home-server.yml',
             'hosts/linux/desktop/shell/hearth-remote-desktop', 'hosts/linux/desktop/shell/SetRemote.qml', 'hosts/linux/test/test_hearth_remote_desktop.py',
             'hosts/linux/desktop/shell/hearth-ai-share', 'os/system_files/usr/libexec/nimbus/hearth-ai-share-helper', 'hosts/linux/test/test_hearth_ai_share.py', 'docs/AI-SHARE.md',
@@ -38,7 +38,7 @@ jobs:
       - name: Tests
         run: |
           fail=0
-          for t in test_home_server_failing.py test_hearth_home_server.py test_hearth_home_server_2.py test_hearth_home_server_3.py test_hearth_home_ai.py test_hearth_voice_studio.py test_hearth_remote_desktop.py test_settings_persistence.py test_hearth_storage_helper.py test_hearth_storage.py test_hearth_settings_move.py test_hearth_ai_share.py test_hearth_server_mode.py test_hearth_server_apps.py test_device_status.py test_settings_redesign.py test_hearth_steam_mode.py test_hearth_game_mode_choice.py test_session_part.py test_desktop_retired.py test_kwin_session.py test_netshares.py test_netshares_mount.py test_hearth_link_desktop_env.py test_signin_start.py test_hearth_system_part.py; do
+          for t in test_home_server_failing.py test_hearth_home_server.py test_hearth_home_server_2.py test_hearth_home_server_3.py test_hearth_home_ai.py test_hearth_voice_studio.py test_hearth_remote_desktop.py test_settings_persistence.py test_hearth_storage_helper.py test_hearth_storage.py test_hearth_settings_move.py test_hearth_ai_share.py test_hearth_server_mode.py test_hearth_server_apps.py test_device_status.py test_settings_redesign.py test_hearth_steam_mode.py test_hearth_game_mode_choice.py test_session_part.py test_desktop_retired.py test_kwin_session.py test_netshares.py test_netshares_mount.py test_hearth_link_desktop_env.py test_signin_start.py test_hearth_system_part.py test_helper_pass_on.py; do
             if python3 -m unittest discover -s hosts/linux/test -p "$t" -v > "/tmp/$t.log" 2>&1; then
               echo "::notice title=$t::$(tail -3 "/tmp/$t.log" | tr '\n' ' ')"
             else

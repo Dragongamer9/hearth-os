@@ -8,6 +8,19 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Server mode on a PC that still signs in with Hearth OS 1.18.0's own files shows its services and real status
+  (the owner's NVIDIA PC, Dec 20: "opens but dosnt show anything on services and just says starting"): the 1.18.0
+  image's Home server helper hands the dashboard's calls (`dash`, `ithil-brain`, Settings' `status`…) to the Store's
+  helper copy whenever it's merely loaded; the Store copy now passes such a call on to the program it was for (the
+  Store's Mantel copy, else the image's), and when nothing answers the dashboard says "Status unavailable" with why
+  instead of "Starting…" for ever. Ships in the Store's Home server helper; test_helper_pass_on.py runs the real 1.18.0
+  files against it. (needs testing on a device)
+- [x] Set up sign-in really makes the Store's Session the sign-in: every "Hearth" login entry (the image's nimbus.desktop
+  too) goes through the sign-in helper, "Hearth (built-in)" stays as its own choice, each sign-in writes which session
+  it started and why to the session log, the crash guard ends when the Store has another Session version, and Store ›
+  Session shows live which session this sign-in runs and what the next one starts, with Update sign-in… and Try the
+  Store's Session again. Ships in the Session part and the Store app; test_signin_start.py, signin_live.rs tests.
+  (needs testing on a device)
 - [x] Hearth Theater updates from the Hearth Store (red flag 13; Theater sync phase 1 needed a Store send): a part
   `hearth-theater` in quick-update.yml (main and test) with Theater's program and its window app; it uses the image's
   own Chromium (never shipped in the part). The image's /usr/bin/hearth-theater is the program itself, so the Store puts
