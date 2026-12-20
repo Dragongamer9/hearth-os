@@ -403,6 +403,7 @@ def main(argv):
     a.add_argument('--plan', default='plan.json')
     a.add_argument('--shard', type=int, default=0)
     a.add_argument('--dry-run', action='store_true')
+    a.add_argument('--shards-out', default='shards.json')
     o = a.parse_args(argv)
     if o.what == 'plan':
         p = plan(o.only, o.shard_gb)
@@ -410,9 +411,16 @@ def main(argv):
             json.dump(p, f)
         note('notice', 'model mirror plan', '%d files (%.1f GB) in %d groups; %d already in %s; %.1f GB to copy in %d shards' % (
             p['items'], p['bytes'] / 1e9, len(p['groups']), p['there'], BUCKET, p['todoBytes'] / 1e9, len(p['shards'])))
+        by = {}
+        for sh in p['shards']:
+            for it in sh:
+                k = it['group'].split(':')[0]
+                by[k] = by.get(k, 0) + it['size']
+        note('notice', 'model mirror by part', ' · '.join('%s %.1f GB' % (k, v / 1e9) for k, v in sorted(by.items())) or 'nothing to copy')
         for s in p['skipped']:
             note('warning', 'model mirror skipped', '%s %s: %s' % (s['group'], s['repo'], 'gated: add the HF_TOKEN secret (and accept its licence on huggingface.co)' if s['why'] == 'gated' else s['why']))
-        print(json.dumps(list(range(len(p['shards'])))))
+        with open(o.shards_out, 'w') as f:
+            f.write(json.dumps(list(range(len(p['shards'])))))
         return 0
     return copy(o.plan, o.shard, o.dry_run)
 

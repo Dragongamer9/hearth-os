@@ -60,8 +60,8 @@ jobs:
           [ -n "$HF_TOKEN" ] || echo "::notice title=model mirror::no HF_TOKEN secret: gated models are skipped and listed"
           [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ] \
             || echo "::warning title=model mirror::the R2 secrets are missing: the plan can't see what's already in hearth-models"
-          python3 .github/scripts/model-mirror.py plan --only "$MODELS" --shard-gb "${SHARD_GB:-400}" --plan plan.json > shards.txt
-          echo "shards=$(tail -n1 shards.txt)" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/model-mirror.py plan --only "$MODELS" --shard-gb "${SHARD_GB:-400}" --plan plan.json --shards-out shards.json
+          echo "shards=$(cat shards.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: model-mirror-plan
