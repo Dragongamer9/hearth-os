@@ -1,0 +1,5 @@
+HEARTH_THEME_DIR='/tmp/home/.config/nimbus/theme'
+HEARTH_SCHEME='dark'
+HEARTH_GNOME_ACCENT='orange'
+HEARTH_APPS_FOLLOW='1'
+/tmp/xdg/hearth-labwc
