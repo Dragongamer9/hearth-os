@@ -405,8 +405,10 @@ fn restart_card(a: &App, l: &Look) -> E<'static, Msg> {
     let why = "The limit is a start-up setting. The old setting stays in the boot menu as \"Hearth OS (memory as before)\", and if the new one doesn't start, the next start goes back to it by itself. Hearth never restarts on its own.";
     container(
         column![
-            row![k::tag::<Msg>(&p, "RESTART", Tag::Warn), tb(head, 15.0, p.text), k::fill(), k::chip(&p, "Later", Ch::Plain, Sz::Md, Some(Msg::Later)), k::chip(&p, "Restart now", Ch::Acc, Sz::Md, Some(Msg::Restart))].spacing(14.0).align_y(iced::Center),
+            row![k::tag::<Msg>(&p, "RESTART", Tag::Warn), tb(head, 15.0, p.text)].spacing(14.0).align_y(iced::Center),
             k::para(p.muted, why, 12.5),
+            // on their own line, so they're never cut off at 150 % or on a narrow window (red flag 16)
+            row![k::fill(), k::chip(&p, "Later", Ch::Plain, Sz::Md, Some(Msg::Later)), k::chip(&p, "Restart now", Ch::Acc, Sz::Md, Some(Msg::Restart))].spacing(10.0).align_y(iced::Center),
         ]
         .spacing(10.0),
     )
