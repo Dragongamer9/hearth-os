@@ -10,13 +10,14 @@
 //!   hearth-helper undo ID               takes one change back (the id is in `changes`)
 //!   hearth-helper setup-claude [off|status]   lets the Claude app and Claude Code here use these tools (or stops)
 //!   hearth-helper setup-chatgpt | setup-grok [off|status]   the same for ChatGPT (its app and Codex) and Grok Build
+//!   hearth-helper chatgpt-control [on|off|status|test]   Let ChatGPT control this PC: everything Claude has here, in one
 //!
 //! A changing tool only runs when changes are allowed, is written in the journal first, and can be undone.
 
 mod ask;
 mod window;
 
-use hearth_helper::{ai_setup, claude_setup, connector, journal, tools};
+use hearth_helper::{ai_setup, chatgpt_control, claude_setup, connector, journal, tools};
 use serde_json::{json, Value};
 
 fn main() {
@@ -106,11 +107,18 @@ fn main() {
                 _ => fail("hearth-helper setup-chatgpt | setup-grok [off|status]"),
             }
         }
+        Some("chatgpt-control") => match args.get(1).map(String::as_str) {
+            None | Some("status") => chatgpt_control::status(),
+            Some("on") => chatgpt_control::on(),
+            Some("off") => chatgpt_control::off(),
+            Some("test") => chatgpt_control::test(),
+            _ => fail("hearth-helper chatgpt-control [status|on|off|test]"),
+        },
         Some("changes") => match journal::list(&journal::file()) {
             journal::Listed::Changes(v) => json!({"readable": true, "changes": v}),
             journal::Listed::Unreadable => json!({"readable": false, "why": "the list of what the helper changed couldn't be read; nothing in it was changed"}),
         },
-        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | admin-without-asking on|off | setup-claude [off|status] | setup-chatgpt [off|status] | setup-grok [off|status] | connector"),
+        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | admin-without-asking on|off | setup-claude [off|status] | setup-chatgpt [off|status] | setup-grok [off|status] | chatgpt-control [status|on|off|test] | connector"),
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
 }

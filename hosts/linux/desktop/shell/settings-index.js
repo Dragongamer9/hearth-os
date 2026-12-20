@@ -585,6 +585,68 @@ var ENTRIES = [
 "i": "check"
 },
 {
+"t": "Asking Hearth Helper…",
+"p": "chatgpt",
+"i": "chat"
+},
+{
+"t": "Hearth Helper",
+"p": "chatgpt",
+"i": "store"
+},
+{
+"t": "Let ChatGPT control this PC",
+"p": "chatgpt",
+"i": "link"
+},
+{
+"t": "Get ChatGPT first",
+"p": "chatgpt",
+"d": "Install the ChatGPT app or Codex and open it once (signing in is yours to do), then come back here",
+"i": "info"
+},
+{
+"t": "Hearth Helper's tools",
+"p": "chatgpt",
+"i": "gear"
+},
+{
+"t": "Changing this PC",
+"p": "chatgpt",
+"i": "shield"
+},
+{
+"t": "Admin commands",
+"p": "chatgpt",
+"i": "power"
+},
+{
+"t": "Internet for Codex's own commands",
+"p": "chatgpt",
+"i": "wifi"
+},
+{
+"t": "Claude's other connectors",
+"p": "chatgpt",
+"d": "Claude has none on this PC besides Hearth Helper",
+"i": "apps"
+},
+{
+"t": "Test it",
+"p": "chatgpt",
+"i": "check"
+},
+{
+"t": "Remove it from ChatGPT",
+"p": "chatgpt",
+"i": "close"
+},
+{
+"t": "Check again",
+"p": "chatgpt",
+"i": "update"
+},
+{
 "t": "Claude Desktop",
 "p": "claude",
 "i": "info"
