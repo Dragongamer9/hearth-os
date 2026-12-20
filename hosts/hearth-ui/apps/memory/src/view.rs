@@ -616,13 +616,32 @@ fn lending(a: &App, l: &Look) -> Column<'static, Msg> {
     let send = a.s("sendTo", "");
     let send_name = l.devices.iter().find(|d| d.id == send || d.name == send).map(|d| d.name.clone()).unwrap_or_else(|| if send.is_empty() { "Nowhere".into() } else { send.clone() });
     let mut c = Column::new().spacing(4.0).push(k::h2::<Msg>(&p, "Lending and borrowing"));
-    c = c.push(ring(a, "cachesOnOthers", k::kv(&p, "This device keeps caches on others", sw_off(a))));
-    c = c.push(ring(a, "lend", k::kv(&p, "This device lends memory", sw_off(a))));
-    c = c.push(k::para(p.muted, NET_LATER, 12.0));
+    // Hearth Link carries them (its memlend.rs); without its answer they're greyed and say why (red flag 17)
+    let link = l.hl.is_object() || crate::fixture();
+    c = c.push(ring(a, "cachesOnOthers", k::kv(&p, "This device keeps caches on others", if link { sw(a, "cachesOnOthers", false) } else { sw_off(a) })));
+    c = c.push(ring(a, "lend", k::kv(&p, "This device lends memory", if link { sw(a, "lend", false) } else { sw_off(a) })));
+    if link {
+        c = c.push(k::kv(&p, "Lend up to", gb_seg(a, "lendGb", 4, &[2, 4, 8])));
+        let why = l.hl["lend"]["why"].as_str().unwrap_or("");
+        c = c.push(k::para(p.muted, if why.is_empty() || why == "off" { "A device lends only while it's plugged in and not playing a game, and keeps what it lends in its RAM.".to_string() } else { format!("Not lending right now: {why}. A device lends only while it's plugged in and not playing a game.") }, 12.0));
+    } else {
+        c = c.push(k::para(p.muted, NET_LATER, 12.0));
+    }
     c = c.push(k::gap(1.0, 6.0));
     c = c.push(ring(a, "sendTo", k::kv(&p, "Send heavy work to", k::field(&p, format!("{send_name} ▾"), 120.0, Some(Msg::Pick("sendTo"))))));
-    // nothing of Hearth Memory's goes over mobile data until caches and lending come (red flag 17: no dead control)
-    c = c.push(k::kv(&p, "Over mobile data or hotspot", k::mu::<Msg>(&p, "Never (nothing is carried yet)", 12.0)));
+    if link {
+        let mobile = a.s("mobile", "never");
+        c = c.push(k::kv(&p, "Over mobile data or hotspot", k::seg(&p, vec![("Never".into(), mobile == "never", Msg::Set("mobile", json!("never"))), ("Ask".into(), mobile == "ask", Msg::Set("mobile", json!("ask")))])));
+        if l.hl["keep"]["metered"] == true && a.b("cachesOnOthers", false) {
+            c = c.push(if mobile == "ask" {
+                k::kv(&p, "On mobile data now: caches wait", k::chip(&p, "Send now", Ch::Acc, Sz::Sm, Some(Msg::LinkCall("memory.send.now"))))
+            } else {
+                k::para(p.muted, "On mobile data now: caches wait until you're on Wi-Fi or wired (Never).", 12.0)
+            });
+        }
+    } else {
+        c = c.push(k::kv(&p, "Over mobile data or hotspot", k::mu::<Msg>(&p, "Never (nothing is carried without Hearth Link)", 12.0)));
+    }
     c = c.push(cap(&p, "How fast each way is"));
     for s in &l.lan {
         c = c.push(line_row(&p, row![t(s.what.clone(), 13.0, p.text), k::fill(), tb(s.how.clone(), 13.0, p.text)].align_y(iced::Center)));
@@ -635,7 +654,7 @@ fn lending(a: &App, l: &Look) -> Column<'static, Msg> {
 }
 
 /// Said where the network parts would be (red flag 17: greyed, with why).
-pub const NET_LATER: &str = "Keeping caches on your other devices and lending memory to them come with Hearth Link's next update: Hearth Link can't carry them yet, so these stay off. Sending the heavy work already works for Hearth Forge.";
+pub const NET_LATER: &str = "Hearth Link isn't answering on this device (it isn't running, or it needs its update from the Hearth Store), so keeping caches on your other devices and lending memory to them are off. Sending the heavy work to Hearth Forge still works.";
 
 fn devices_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
     let p = a.p;
@@ -708,7 +727,7 @@ fn targets(a: &App) -> Vec<Target> {
             v
         }
         Page::This => vec![Target::Set("ramFromCard", !a.b("ramFromCard", false)), Target::Set("gamesBorrow", !a.b("gamesBorrow", false)), Target::Set("aiBoth", !a.b("aiBoth", true))],
-        Page::Devices => vec![Target::Set("sendTo", false)],
+        Page::Devices => vec![Target::Set("cachesOnOthers", !a.b("cachesOnOthers", false)), Target::Set("lend", !a.b("lend", false)), Target::Set("sendTo", false)],
         Page::Settings => {
             let mut v = vec![Target::Set("on", !a.on())];
             if l.kind == Kind::Shared {
@@ -716,7 +735,7 @@ fn targets(a: &App) -> Vec<Target> {
             } else {
                 v.extend([Target::Set("ramFromCard", !a.b("ramFromCard", false)), Target::Set("gamesBorrow", !a.b("gamesBorrow", false)), Target::Set("aiBoth", !a.b("aiBoth", true))]);
             }
-            v.push(Target::Set("sendTo", false));
+            v.extend([Target::Set("cachesOnOthers", !a.b("cachesOnOthers", false)), Target::Set("lend", !a.b("lend", false)), Target::Set("sendTo", false)]);
             v
         }
     }
@@ -767,6 +786,8 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
         P::A => match tg.get(a.focus).cloned() {
             Some(Target::Game(exe, on)) => crate::update(a, Msg::Game(exe, on)),
             Some(Target::Set("sendTo", _)) => crate::update(a, Msg::Pick("sendTo")),
+            // greyed without Hearth Link's answer: a press does nothing there either
+            Some(Target::Set("cachesOnOthers" | "lend", _)) if !(a.look.as_ref().map(|l| l.hl.is_object()).unwrap_or(false) || crate::fixture()) => Task::none(),
             Some(Target::Set(k, v)) => crate::update(a, Msg::Set(k, json!(v))),
             _ => Task::none(),
         },

@@ -16,7 +16,8 @@ when to send it, its number by his MAJOR.SMALL.N scheme). Its root half (the car
 menu's "Hearth OS (memory as before)") is a small package the app makes and installs once with the administrator's
 password (`hearth-admin deb-install`, kept across updates by hearth-unlock); nothing needs a Hearth OS release. The Quick
 settings line ships with the Hearth Sync (Decky) update, the Settings pages with the Settings app and Mantel updates,
-"AI models may use both" and "Send heavy work to" for Forge with Hearth Forge's update.
+"AI models may use both" and "Send heavy work to" for Forge with Hearth Forge's update; board 3's caches and lent memory
+with Hearth Link's Store update (hosts/hearth-link/src/memlend.rs).
 
 ## Every board
 
@@ -53,13 +54,13 @@ settings line ships with the Hearth Sync (Decky) update, the Settings pages with
 ## Board 3 (03-your-devices): your devices helping each other
 
 - [x] "<device>, with the help of your other devices"; only your own devices (Hearth Link, your Tailscale account) (needs testing on a device) — hosts/hearth-ui/apps/memory/src/view.rs: "format!(\"{}, with the help of your other devices\", l.device)"
-- [ ] A card per device: its link (Wi-Fi, Ethernet, Tailscale), its memory bar, LENDING / BORROWING, caches kept on another device or how much it lends (the cards and memory bars are live; lending and caches need Hearth Link's next update)
-- [ ] WHAT GOES OVER THE NETWORK: shader caches, texture and download caches, AI model files with sizes; running programs' memory never (Wi-Fi drops would freeze the device) (the list is drawn; nothing is carried yet)
-- [ ] THE LINK NOW: speed, round trip, faster than, slower than; caches made again if the link drops
-- [ ] SEND THE HEAVY WORK INSTEAD: Forge (done on the strong PC, time here vs there), Ithil (her model runs there), shader caches built there overnight; SENT / TONIGHT (Forge asks the picked device first; Ithil's and the shader caches' aren't built)
-- [ ] LENDING AND BORROWING: keeps caches on others (switch), lends memory (switch), Lend up to 2/4/8 GB, lends only while plugged in and not playing, Send heavy work to (a device), Over mobile data or hotspot (Never / Ask) (the two switches are greyed and say why; Send heavy work to works for Forge)
+- [x] A card per device: its link (Wi-Fi, Ethernet, Tailscale), its memory bar, LENDING / BORROWING, caches kept on another device or how much it lends (from Hearth Link's memory.status) (needs testing on a device) — hosts/hearth-ui/apps/memory/src/look.rs: "format!(\"Its caches kept on {to}: {}\", gbw(held))"
+- [x] WHAT GOES OVER THE NETWORK: shader caches, texture and download caches, AI model files with this device's sizes; running programs' memory never (Wi-Fi drops would freeze the device) (needs testing on a device) — hosts/hearth-ui/apps/memory/src/look.rs: "name: \"Running programs' memory\".into(), size: \"never: Wi-Fi drops would freeze the device\".into()"
+- [x] THE LINK NOW: speed and round trip (Hearth Link's own pings and home-network test), faster than, slower than; caches made again if the link drops (needs testing on a device) — hosts/hearth-ui/apps/memory/src/look.rs: "let (faster, slower) = crate::link::compare(mb);"
+- [ ] SEND THE HEAVY WORK INSTEAD: Forge (done on the strong PC: Forge asks the picked device first), Ithil (her model runs there), shader caches built there overnight (built on your devices with the same graphics, kept on the lender, copied overnight: TONIGHT / SENT). Ithil's part isn't built: her app's code isn't in a repository this work can reach (Hearth-Organization/Hearth-AI holds only a README)
+- [x] LENDING AND BORROWING: keeps caches on others (switch), lends memory (switch, kept in the lender's RAM), Lend up to 2/4/8 GB, lends only while plugged in and not playing, Send heavy work to (a device), Over mobile data or hotspot (Never / Ask, with Send now) (needs testing on a device) — hosts/hearth-ui/apps/memory/src/view.rs: "k::kv(&p, \"This device lends memory\", if link { sw(a, \"lend\", false) } else { sw_off(a) })"
 - [x] HOW FAST EACH WAY IS: RAM, the SSD, 2.5 Gb Ethernet, Wi-Fi, a microSD card (needs testing on a device) — hosts/hearth-ui/apps/memory/src/view.rs: "c = c.push(cap(&p, \"How fast each way is\"));"
-- [ ] KEEPING IT SAFE: only your own devices, end to end encrypted; a device that leaves takes nothing that can't be remade; a game starting on the lender takes its memory back first
+- [x] KEEPING IT SAFE: only your own devices, end to end encrypted (Hearth Link, Rel::Mine checked on both sides); a device that leaves takes nothing that can't be remade (caches only); a game starting on the lender takes its memory back first (needs testing on a device) — hosts/hearth-link/src/memlend.rs: "\"A game started: this device took its memory back first\""
 
 ## Board 4 (04-controller): the controller
 

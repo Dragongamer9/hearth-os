@@ -187,6 +187,8 @@ pub struct Look {
     pub sys_outdated: bool,
     /// Nvidia's driver version ("595.58"), when it's Nvidia's
     pub nvidia_driver: String,
+    /// Hearth Link's memory.status (link.rs): Null when it hasn't answered
+    pub hl: serde_json::Value,
 }
 
 impl Look {
@@ -659,6 +661,9 @@ pub fn look() -> Look {
         ..Default::default()
     };
     l.devices = devices(&me);
+    let hl = crate::link::status();
+    apply_link(&mut l, &hl);
+    l.hl = hl;
     if l.kind == Kind::Shared {
         l.games = crate::games::list(l.shared.as_ref().map(|s| (s.bios, s.limit)).unwrap_or((0, 0)));
     }
@@ -760,6 +765,67 @@ fn nvidia_link() -> Option<f64> {
     Some(link_gbs(pcie_gen_gt(gen), *f.get(1)?))
 }
 
+/// Hearth Link's answer on the page: what each device lends or keeps elsewhere, what goes over the network (with this
+/// device's own sizes), the link now, overnight shader caches, and what happened.
+pub fn apply_link(l: &mut Look, hl: &serde_json::Value) {
+    if !hl.is_object() {
+        return;
+    }
+    let me_name = l.devices.iter().find(|d| d.this).map(|d| d.name.clone()).unwrap_or_default();
+    let keep = &hl["keep"];
+    let to = keep["toName"].as_str().unwrap_or("").to_string();
+    // what goes over the network: this device's own caches and their sizes
+    let mut net: Vec<NetItem> = keep["mine"].as_array().cloned().unwrap_or_default().iter().map(|m| NetItem { name: m["name"].as_str().unwrap_or("").to_string(), size: gbw(m["size"].as_u64().unwrap_or(0)), ok: true }).collect();
+    net.push(NetItem { name: "Running programs' memory".into(), size: "never: Wi-Fi drops would freeze the device".into(), ok: false });
+    l.net = net;
+    // kept on the keeper
+    let held: u64 = keep["held"].as_array().map(|h| h.iter().map(|x| x["size"].as_u64().unwrap_or(0)).sum()).unwrap_or(0);
+    if keep["on"] == true && !to.is_empty() {
+        if let Some(d) = l.devices.iter_mut().find(|d| d.this) {
+            d.doing = "BORROWING".into();
+            d.note = if held > 0 { format!("Its caches kept on {to}: {}", gbw(held)) } else { format!("Its caches go to {to} when it's plugged in and not playing") };
+        }
+        if let Some(d) = l.devices.iter_mut().find(|d| !d.this && d.name == to) {
+            let lends = keep["lender"]["lends"] == true;
+            d.doing = if lends { "LENDING".into() } else { String::new() };
+            d.note = if lends { format!("Lends up to {} GB to your devices", keep["lender"]["gb"].as_u64().unwrap_or(4)) } else { format!("Not lending now: {}", keep["lender"]["why"].as_str().unwrap_or("it didn't answer")) };
+            d.lent = keep["lender"]["used"].as_u64().unwrap_or(0);
+        }
+    }
+    // this device lending to others
+    let lend = &hl["lend"];
+    if lend["on"] == true {
+        let used = lend["used"].as_u64().unwrap_or(0);
+        if let Some(d) = l.devices.iter_mut().find(|d| d.this) {
+            d.doing = "LENDING".into();
+            d.lent = used;
+            d.note = if lend["why"].as_str().unwrap_or("").is_empty() { format!("Lends up to {} GB of its {} to your devices", lend["gb"].as_u64().unwrap_or(4), gbw(d.ram)) } else { format!("Not lending now: {}", lend["why"].as_str().unwrap_or("")) };
+        }
+        for h in lend["held"].as_array().cloned().unwrap_or_default() {
+            let name = h["name"].as_str().unwrap_or("").to_string();
+            if let Some(d) = l.devices.iter_mut().find(|d| !d.this && d.name == name) {
+                d.doing = "BORROWING".into();
+                d.note = format!("Its caches kept on {me_name}: {}", gbw(h["size"].as_u64().unwrap_or(0)));
+            }
+        }
+    }
+    // the link now
+    let lk = &hl["link"];
+    if lk["online"] == true {
+        let mb = crate::link::mbs(lk["downMbit"].as_f64().unwrap_or(0.0));
+        let (faster, slower) = crate::link::compare(mb);
+        l.link_now = Some(LinkNow { to: to.clone(), speed: if mb > 0.0 { format!("{mb:.0} MB/s") } else { "being measured".into() }, rtt: format!("{} ms", lk["rttMs"].as_f64().unwrap_or(0.0)), faster, slower });
+    }
+    // overnight shader caches from your devices with the same graphics
+    if keep["on"] == true && !to.is_empty() {
+        let sent = hl["events"].as_array().map(|e| e.iter().any(|x| x["title"] == "Shader caches for new games")).unwrap_or(false);
+        l.heavy.push(Heavy { letters: "ST".into(), name: "Shader caches for new games".into(), line: format!("built on your devices with the same graphics, kept on {to}, copied here overnight"), tag: if sent { "SENT".into() } else { "TONIGHT".into() } });
+    }
+    for e in hl["events"].as_array().cloned().unwrap_or_default().iter().take(3) {
+        l.events.push(Event { title: e["title"].as_str().unwrap_or("").to_string(), line: e["line"].as_str().unwrap_or("").to_string() });
+    }
+}
+
 /// Points for the last 10 minutes: what moved each way, in GB.
 pub fn point(l: &Look) -> (f32, f32) {
     ((l.ram_to_card as f64 / GB as f64) as f32, (l.card_to_ram as f64 / GB as f64) as f32)
@@ -808,6 +874,22 @@ mod tests {
         assert!(ev.iter().any(|e| e.title.starts_with("A game started")));
         // why a part can't work, said in words when the helper doesn't know
         assert!(!l.card_why().is_empty() && !l.limit_why().is_empty());
+    }
+
+    #[test]
+    fn hearth_links_answer_on_the_page() {
+        let mut l = Look::default();
+        l.devices = vec![Device { name: "ROG Xbox Ally".into(), this: true, ram: 16 * GB, ..Default::default() }, Device { name: "chris-hearth".into(), ..Default::default() }];
+        let hl = serde_json::json!({"keep": {"on": true, "toName": "chris-hearth", "mine": [{"name": "Shader caches", "size": 1288490188u64}], "held": [{"size": 2040109465u64}], "lender": {"lends": true, "gb": 8, "used": 2040109465u64}},
+                                    "lend": {"on": false}, "link": {"online": true, "rttMs": 3.0, "downMbit": 1136.0}, "events": []});
+        apply_link(&mut l, &hl);
+        assert_eq!(l.devices[0].doing, "BORROWING");
+        assert_eq!(l.devices[0].note, "Its caches kept on chris-hearth: 1.9 GB");
+        assert_eq!(l.devices[1].doing, "LENDING");
+        assert_eq!(l.net.len(), 2);
+        assert!(!l.net[1].ok, "running programs' memory never goes over the network");
+        assert_eq!(l.link_now.as_ref().map(|x| x.speed.as_str()), Some("142 MB/s"));
+        assert_eq!(l.heavy[0].tag, "TONIGHT");
     }
 
     #[test]

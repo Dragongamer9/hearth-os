@@ -12,6 +12,7 @@
 //!   --controller / --mouse         the controller view, or the other, whatever is used (pictures)
 
 mod games;
+mod link;
 mod look;
 mod pad;
 mod system;
@@ -60,6 +61,8 @@ pub enum Msg {
     Applied(Result<String, String>),
     /// the card tier turned itself off; on again
     Resume,
+    /// one of Hearth Link's memory commands (memory.send.now)
+    LinkCall(&'static str),
     Pad(pad::Button),
     Key(KEvent),
     Pointer,
@@ -309,6 +312,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return look_task();
         }
         Msg::Resume => return root(a, vec!["card".into(), "resume".into()], "RAM may borrow from the card again."),
+        Msg::LinkCall(cmd) => {
+            if fixture() {
+                return Task::none();
+            }
+            return Task::perform(work(move || link::call(cmd).map(|_| "Sending this device's caches now.".to_string())), Msg::Applied);
+        }
         Msg::Limit(v) => {
             a.limit_drag = Some(v);
             a.later = false;

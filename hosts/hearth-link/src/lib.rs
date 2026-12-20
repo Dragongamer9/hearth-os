@@ -75,6 +75,7 @@ pub mod inputs;
 pub mod ipc;
 pub mod lookup;
 pub mod manifest;
+pub mod memlend;
 pub mod moonlight;
 pub mod node;
 pub mod pair;

@@ -731,3 +731,27 @@ share above stays as it is: it's for apps on your paired devices, over Hearth Li
   A left out stays as it was; A sharing a fake Ollama (streamed, chunked) used from B through 127.0.0.1 on B, model
   management refused, nothing shared before it's on or after it's off.
 - `hosts/linux/test/test_hearth_storage.py` (`test_link_extras`): the Game Mode wiring and the bridge's calls.
+
+## Hearth Memory: caches kept on your other devices, memory lent for them
+
+`hosts/hearth-link/src/memlend.rs` (Hearth Memory's board 3; docs/mockups/checklists/hearth-memory.md). Settings come
+from Hearth Memory's own file (`~/.config/nimbus/memory.json`: `on`, `cachesOnOthers`, `sendTo`, `lend`, `lendGb`,
+`mobile`), only read here.
+
+- **Only your own devices** (`Rel::Mine`, checked on both sides; a friend's or family member's device is refused), over
+  Hearth Link's encrypted connection and its copy engine (only changed files sent).
+- **Only caches that can be remade**: Steam's per-game shader caches, Mesa's and Nvidia's, Hearth's download cache,
+  Ollama's model files. Never a running program's memory: a Wi-Fi drop would freeze the device.
+- **The lender** keeps them in RAM (`/dev/shm/hearth-lent-<uid>`, `HEARTH_LINK_LENT_DIR` for tests), up to Lend up to,
+  only while plugged in and no game runs. A game starting on it lets everything lent go at once (its memory back
+  first) and says so; so does unplugging or turning lending off.
+- **The device keeping caches there** (the device picked in Send heavy work to) offers them every 6 hours when no
+  game runs, never on mobile data or a hotspot unless Over mobile data is Ask and you press Send now. A cache it lost
+  (cleared, a game reinstalled) comes back from the lender (checked every 10 minutes, only into the cache places
+  `ALLOWED` names, only where the game's folder still is). Overnight (1 to 5 AM), devices with the same graphics get
+  each other's shader caches for games they have.
+- Between devices: `memory.info`, `memory.offer {what, size, gpu, paths}`, `memory.held`, `memory.shared {gpu}`. From
+  the app: `memory.status` (what this device lends and keeps, the link's round trip and speed, what happened),
+  `memory.send.now`, `memory.back`. Copies: `memcache:<what>`, `memlent:<what>:<i>`, `memlent:shared:<dev>:<i>`.
+- Tests: `cargo test` (memlend.rs: places, rules, destinations), `tests/e2e.py lan` (A's shader caches kept in B's
+  memory, a lost cache back from B, a game on B taking its memory back first).
