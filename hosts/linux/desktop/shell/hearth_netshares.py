@@ -398,8 +398,10 @@ def sidebar(state, show=True, auto=()):
     out = []
     ts_on = bool((state.get('tailscale') or {}).get('running'))
     for d in sorted(state.get('devices') or [], key=lambda x: (not x.get('online'), (x.get('name') or '').lower())):
-        out.append({'id': 'dev:%s' % d.get('id'), 'label': d.get('name') or 'Hearth device', 'kind': 'device', 'section': 'devices',
-                    'sub': ' · '.join(x for x in (d.get('hearth') or '', 'Online' if d.get('online') else 'Offline or asleep') if x),
+        # By its .hearth name when it's on the Hearth network (board 3 of docs/mockups/hearth-network: "Hearth Files ›
+        # Network shows each of your PCs by its .hearth name"), else by its name.
+        out.append({'id': 'dev:%s' % d.get('id'), 'label': d.get('hearth') or d.get('name') or 'Hearth device', 'kind': 'device', 'section': 'devices',
+                    'sub': ' · '.join(x for x in ((d.get('name') or '') if d.get('hearth') else '', 'Online' if d.get('online') else 'Offline or asleep') if x),
                     'offline': not d.get('online'), 'hearth': d.get('hearth') or '',
                     'device': d.get('id'), 'wake': bool(d.get('wake'))})
         for s in d.get('shares') or []:

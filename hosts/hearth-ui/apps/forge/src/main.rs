@@ -1051,6 +1051,13 @@ fn setup_card(a: &App) -> Element<'_, Msg> {
     if here && !l.get("on").and_then(Value::as_bool).unwrap_or(false) {
         c = c.push(t("Hearth Forge makes models on this PC's graphics card with its own service, off until you set it up. Nothing is downloaded until you press Get.", 12.0, p.text));
         c = c.push(w::chip(&p, "Set up Hearth Forge on this PC", true, Sz::Sm, Some(Msg::SetUp)));
+        // Or one of your other PCs that has it: found by itself over the Hearth network.
+        if a.finding {
+            c = c.push(t("Looking for Hearth Forge on your other devices (the Hearth network, by their .hearth names)…", 12.0, p.muted));
+        } else {
+            c = c.push(t("Or use it on another PC of yours: none of them answers with Hearth Forge right now. Wake it, then Try again.", 12.0, p.muted));
+            c = c.push(w::chip(&p, "Try again", false, Sz::Sm, Some(Msg::Find)));
+        }
     } else if here {
         c = c.push(t("Hearth Forge's service is starting on this PC…", 12.0, p.text));
     } else if a.finding {

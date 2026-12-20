@@ -44,7 +44,7 @@ Release: later
 - [x] Your devices on it: each with its .hearth name, its address, Connected (direct or relay, how fast) or Asleep, Copy name — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "format!(\"Connected · {h}, {} ms\", m.round() as i64)"
 - [x] What each PC offers over it (Files, Remote desktop, Home server) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "[(\"files\", \"Files\"), (\"remote\", \"Remote desktop\"), (\"homeServer\", \"Home server\")]"
 - [x] A family member's PC: "not on your network", Not on it — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "A family member's PC: not on your network"
-- [x] Open another PC's files (Hearth Files › Network shows each of your PCs by its .hearth name; CI picture files-19-network-hearth-names) — hosts/linux/desktop/shell/hearth_netshares.py: "'sub': ' · '.join(x for x in (d.get('hearth') or '', 'Online' if d.get('online') else 'Offline or asleep') if x),"
+- [x] Open another PC's files (Hearth Files › Network shows each of your PCs by its .hearth name; CI picture files-19-network-hearth-names) — hosts/linux/desktop/shell/hearth_netshares.py: "'label': d.get('hearth') or d.get('name') or 'Hearth device'"
 - [x] Check the network: asks each device, says which answer, how fast, direct or through a relay — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "run::spawn(call(\"net.check\", json!({})))"
 
 ## 4. It couldn't start

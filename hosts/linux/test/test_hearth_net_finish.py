@@ -146,7 +146,8 @@ class FilesNetwork(unittest.TestCase):
                                       'shares': [{'name': 'Media', 'reach': 'tailscale'}]}], ts)
         self.assertEqual(devs[0]['away'], 'chris-hearth.hearth')
         side = NS.sidebar({'devices': devs, 'tailscale': {'running': True}})
-        self.assertEqual(side[0]['sub'], 'chris-hearth.hearth · Online')
+        self.assertEqual(side[0]['label'], 'chris-hearth.hearth')
+        self.assertEqual(side[0]['sub'], 'chris-hearth · Online')
         self.assertEqual(side[1]['net']['away'], 'chris-hearth.hearth')
         self.assertIn('Your devices only', side[1]['sub'])
         # away from home it's opened by its .hearth name
