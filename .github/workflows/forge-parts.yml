@@ -315,7 +315,7 @@ jobs:
           if [ -n "${{ matrix.part.pypi }}" ]; then
             pip wheel $iso --no-deps --no-binary :all: -w dist "${{ matrix.part.pypi }}" > /tmp/build.log 2>&1 || true
           else
-            pip wheel $iso --no-deps -w dist "./src/${{ matrix.part.sub }}" > /tmp/build.log 2>&1 || true
+            pip wheel -v $iso --no-deps -w dist "./src/${{ matrix.part.sub }}" > /tmp/build.log 2>&1 || true
           fi
           tail -40 /tmp/build.log
           grep -E "CUDA|nvcc" /tmp/build.log | grep -v -E "^\s*$" | head -6 | while IFS= read -r l; do echo "::notice title=${{ matrix.part.id }} build::$(printf '%s' "$l" | cut -c1-300)"; done
@@ -446,6 +446,10 @@ jobs:
               ptx="$ptx $(/usr/local/cuda/bin/cuobjdump --list-ptx "$so" 2>/dev/null | grep -o 'sm_[0-9]*' | sort -u | tr '\n' ' ')"
             done
             elf=$(echo $elf | tr ' ' '\n' | sort -u | tr '\n' ' '); ptx=$(echo $ptx | tr ' ' '\n' | sort -u | tr '\n' ' ')
-            echo "::notice title=$id::$f · cards: ${elf:-none} · PTX: ${ptx:-none}"
+            echo "$id: ${elf:-no GPU code} / PTX ${ptx:-none}" >> /tmp/archs.txt
+            case " $elf " in *" sm_120 "*) ;; *) echo "$id" >> /tmp/no120.txt ;; esac
             rm -f "$f"
           done
+          # a step shows only 10 notices: four parts a line
+          paste -d';' - - - - < /tmp/archs.txt | while IFS= read -r l; do echo "::notice title=cards::$l"; done
+          [ -s /tmp/no120.txt ] && echo "::warning title=no RTX 50 code::$(tr '\n' ' ' < /tmp/no120.txt)" || true
