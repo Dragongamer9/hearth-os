@@ -30,6 +30,38 @@ var ENTRIES = [
 "i": "drive"
 },
 {
+"t": "Checking your bucket…",
+"p": "ai-models",
+"i": "sync"
+},
+{
+"t": "Endpoint, bucket and key",
+"p": "ai-models",
+"i": "key"
+},
+{
+"t": "Test",
+"p": "ai-models",
+"d": "Checks your bucket can be reached with your key, right now",
+"i": "sync"
+},
+{
+"t": "Remove",
+"p": "ai-models",
+"d": "Forgets the endpoint and your key on this PC. Your bucket and everything in it stay as they are",
+"i": "trash"
+},
+{
+"t": "Keep uploading new ones",
+"p": "ai-models",
+"i": "sync"
+},
+{
+"t": "When your bucket couldn't help",
+"p": "ai-models",
+"i": "info"
+},
+{
 "t": "Resource Monitor",
 "p": "about",
 "d": "See inside this PC: its board, every part and port, and what each program uses, live",

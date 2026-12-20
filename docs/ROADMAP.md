@@ -8,6 +8,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Model storage: your own copy of every AI model in your private Cloudflare R2 bucket (the owner, Dec 20: "self host
+  all the AI models"). Settings › Hearth › AI › Model storage in both Settings apps (Use my Cloudflare R2 with Test and
+  Remove, Connected checked live, what's stored and the monthly cost, Upload what this PC has, Keep uploading new ones);
+  Hearth Forge, Colibri, AI pictures' video, Ollama, Voice Studio and Hearth Listen ask your bucket first, every file
+  checked against its maker's hash, and fall back to the maker saying why. The model mirror (Actions › Model mirror)
+  copies everything into the bucket from GitHub. docs/MODEL-STORAGE.md. Ships in the Store's Mantel, Hearth Settings,
+  Hearth Forge and Hearth Listen. (needs testing on a device)
 - [x] Server mode on a PC that still signs in with Hearth OS 1.18.0's own files shows its services and real status
   (the owner's NVIDIA PC, Dec 20: "opens but dosnt show anything on services and just says starting"): the 1.18.0
   image's Home server helper hands the dashboard's calls (`dash`, `ithil-brain`, Settings' `status`…) to the Store's
