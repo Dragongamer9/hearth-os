@@ -97,8 +97,8 @@ def ally():
         "net": [{"name": "Shader caches", "size": "1.2 GB", "ok": True}, {"name": "Texture and download caches", "size": "0.7 GB", "ok": True}, {"name": "AI model files (Ithil, Forge)", "size": "4.1 GB", "ok": True},
                 {"name": "Running programs' memory", "size": "never: Wi-Fi drops would freeze the device", "ok": False}],
         "heavy": [{"letters": "FO", "name": "Forge · a 3D model from a picture", "line": "done on chris-hearth's RTX 5070 in 41 s · it would take 9 min here", "tag": "SENT"},
-                  {"letters": "IT", "name": "Ithil · answering you", "line": "her 32 B model runs on chris-hearth · the Ally only shows it", "tag": "SENT"},
-                  {"letters": "ST", "name": "Shader caches for new games", "line": "built on chris-hearth while you sleep, copied to the Ally", "tag": "TONIGHT"}],
+                  # Ithil's row only once her own app can be sent there (her code isn't reachable from hearth-os)
+                  {"letters": "ST", "name": "Shader caches for new games", "line": "built on your devices with the same graphics, kept on chris-hearth, copied here overnight", "tag": "TONIGHT"}],
         "lan": speeds(LAN), "limit_support": True,
         "sys_installed": True,
         "sys": {"ok": True, "rev": 1,
