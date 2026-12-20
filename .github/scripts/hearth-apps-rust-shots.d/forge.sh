@@ -91,24 +91,6 @@ swaymsg output HEADLESS-1 resolution 1280x800 scale 2 >/dev/null 2>&1; sleep 0.6
 fg_page "200-18-handheld"
 fg_page "200-19-handheld-models" --page models
 swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 0.6
-# full size and sharp (the owner: "hi quality screenshots"): each board's picture at 100 %, the graphics card's and the
-# handheld's cut into twelve tiles posted at their own size (-native), put back together from them
-python3 - "$ROOT/shots" <<'PY'
-import os, sys
-from PIL import Image
-d = sys.argv[1]
-for n in sorted(os.listdir(d)):
-    if not (n.startswith('forge-glass-100-0') or n.startswith('forge-glass-200-18')) or not n.endswith('.png') or '-t' in n[-12:]:
-        continue
-    im = Image.open(os.path.join(d, n)).convert('RGB')
-    w, h = im.size
-    k = 0
-    for row in range(3):
-        for col in range(4):
-            k += 1
-            box = (col * w // 4, row * h // 3, (col + 1) * w // 4, (row + 1) * h // 3)
-            im.crop(box).save(os.path.join(d, '%s-t%d-native.png' % (n[:-4], k)))
-PY
 # Found by itself over the Hearth network (docs/TAILSCALE-MOVE.md): nothing on this PC (HEARTH_FORGE_LOCAL is a closed
 # port), one of your devices, chris-hearth.hearth, answers (its address here is this runner's own service)
 mkdir -p "$FFX/net"

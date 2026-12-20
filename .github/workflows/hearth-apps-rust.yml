@@ -277,8 +277,7 @@ jobs:
       - name: Picture ${{ matrix.shot }}
         run: |
           python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
-          # a picture whose name ends in -native is a full-size tile, posted at its own size (sharp, not shrunk)
-          python3 .github/scripts/firehold-shot.py ${{ matrix.shot }} $(case "${{ matrix.shot }}" in *-native) echo --native;; esac)
+          python3 .github/scripts/firehold-shot.py ${{ matrix.shot }}
 
   pictures-2:
     needs: gather
@@ -300,8 +299,7 @@ jobs:
       - name: Picture ${{ matrix.shot }}
         run: |
           python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
-          # a picture whose name ends in -native is a full-size tile, posted at its own size (sharp, not shrunk)
-          python3 .github/scripts/firehold-shot.py ${{ matrix.shot }} $(case "${{ matrix.shot }}" in *-native) echo --native;; esac)
+          python3 .github/scripts/firehold-shot.py ${{ matrix.shot }}
 
   pictures-3:
     needs: gather
@@ -323,5 +321,4 @@ jobs:
       - name: Picture ${{ matrix.shot }}
         run: |
           python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
-          # a picture whose name ends in -native is a full-size tile, posted at its own size (sharp, not shrunk)
-          python3 .github/scripts/firehold-shot.py ${{ matrix.shot }} $(case "${{ matrix.shot }}" in *-native) echo --native;; esac)
+          python3 .github/scripts/firehold-shot.py ${{ matrix.shot }}
