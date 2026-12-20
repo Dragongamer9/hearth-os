@@ -4,10 +4,11 @@ to shrink the model to use all cpu cores"; a 740k-face model at "highest" took 5
 Where the time went (Hunyuan3D 2.0's painter, hy3dgen.texgen, at the pinned commit) and what's done here:
 
 * unwrap: `mesh_uv_wrap` is one xatlas.parametrize call over the whole mesh. A figure is one connected piece, so xatlas
-  works on it with one thread, and its time grows faster than the face count (about 16 s for 82k faces, minutes for
-  740k). Here the surface is cut into compact parts, each part is unwrapped in its own process (a pool of the PC's
+  works on it with one thread, and its time grows faster than the face count (measured: 82k faces 17-29 s, 327k
+  faces 108 s; about 6 minutes expected at 740k; a 25k-face part 6 s). Here the surface is cut into compact parts, each part is unwrapped in its own process (a pool of the PC's
   cores less 2), and xatlas then packs every part's charts into one atlas with its usual pack settings. The charts are
-  xatlas's own (same chart settings); the parts only add a short seam where two parts meet. Under 60k faces, or with
+  xatlas's own (same chart settings); the parts only add seams where two parts meet (on 327k faces in 6 parts: 13 %
+  more seam length, on 82k faces in 2-8 parts: less). Under 60k faces, or with
   one core, it's the single xatlas run as before. If the pool fails in any way, it's the single run as before.
 * bake: back-projecting the views onto the atlas already runs on the graphics card (custom_rasterizer and torch);
   it's timed and counted per view here.
@@ -28,7 +29,8 @@ import sys
 import time
 
 SINGLE_UNDER = 60000     # faces: under this, one xatlas run is quick and the parts' start-up isn't worth it
-PART_FACES = 25000       # faces: the smallest part worth its own process
+PART_FACES = 50000       # faces per part: smaller parts are quicker but add seams (measured on 327k faces: 13 parts of
+                         # 25k +30 % seam length, 6 parts of 55k +13 %, against the single run's own seams)
 KEEP_FREE = 2            # cores left for the PC itself (the owner's request)
 
 
@@ -53,10 +55,11 @@ def pool_size(cpus=None, playing=False):
 
 
 def part_count(n_faces, workers):
-    """Parts to cut the surface into: one per process, none smaller than PART_FACES; 1 means the single run."""
+    """Parts to cut the surface into: about PART_FACES each (at least 2), never more than the processes; 1 means the
+    single run."""
     if n_faces < SINGLE_UNDER or workers < 2:
         return 1
-    return max(1, min(int(workers), int(n_faces) // PART_FACES))
+    return max(2, min(int(workers), int(round(n_faces / float(PART_FACES)))))
 
 
 def split_faces(vertices, faces, parts):

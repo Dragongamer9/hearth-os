@@ -103,8 +103,10 @@ class PoolSize(unittest.TestCase):
         self.assertEqual(ft.pool_size(28, playing=True), 0)
 
     def test_parts_one_per_process_never_tiny(self):
-        self.assertEqual(ft.part_count(740000, 26), 26)
-        self.assertEqual(ft.part_count(100000, 26), 4)
+        self.assertEqual(ft.part_count(740000, 26), 15)  # the owner's model: about 50k faces a part
+        self.assertEqual(ft.part_count(740000, 6), 6)    # never more than the processes
+        self.assertEqual(ft.part_count(100000, 26), 2)
+        self.assertEqual(ft.part_count(60000, 26), 2)
         self.assertEqual(ft.part_count(50000, 26), 1)    # small: the single run
         self.assertEqual(ft.part_count(740000, 1), 1)    # one core: the single run
 
