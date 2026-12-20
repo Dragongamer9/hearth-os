@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 282,
+  "serial": 283,
   "apps": [
     {
       "id": "command-center",
@@ -1498,14 +1498,16 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.10",
+        "version": "1.18.11",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.10/hearth-forge-app-1.18.10.tar.gz",
-        "sha256": "551a5b6fd2ce417e67e784de121fc5c58a91cbceb85f7144ae29922c67e8e243",
-        "size": 8305140,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.11/hearth-forge-app-1.18.11.tar.gz",
+        "sha256": "0e6413b1a0df792c82fdcb2f95ef471a8e54b51bcdad1ae42918fadf53e87b46",
+        "size": 8322931,
         "notes": [
-          "Anime finish: Send to › Anime finish turns a painted model into flat anime colours with ink lines and a lighter mesh."
+          "Painting textures now uses every processor core and keeps the full-detail model (was one core)",
+          "The progress line says which step it's on, like unwrapping part 6 of 15, so it never looks stuck",
+          "Finds your graphics-card PC by itself over the Hearth network; if none answers it says so with Try again"
         ]
       },
       "group": "apps",
