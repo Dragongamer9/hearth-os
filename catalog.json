@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 275,
+  "serial": 276,
   "apps": [
     {
       "id": "command-center",
@@ -277,15 +277,15 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.29",
+        "version": "1.18.30",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.29/hearth-settings-app-1.18.29.tar.gz",
-        "sha256": "212ceefa706906c07b1df123a8feb4099444ac5fc34efb70f8c7b89248f2a260",
-        "size": 12727009,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.30/hearth-settings-app-1.18.30.tar.gz",
+        "sha256": "4b39320640aa12c9b8fbf5dca89abd0696d50d628f0ea2b7f15a098ad45ba36d",
+        "size": 13037988,
         "notes": [
-          "Rooms: every room's own page with all its settings (look, bar and dock, who can reach you, picture and sound, text size) in both Settings apps",
-          "The Rooms page fits at large text sizes"
+          "Rooms: every setting per room, the room editor, switching rules and the Rooms overview, in the Settings app too",
+          "Hearth Helper: ChatGPT and Grok Build show their real state, with Put it right and Disconnect"
         ]
       },
       "group": "apps"
