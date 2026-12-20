@@ -180,7 +180,7 @@ SetPage {
                     Row {
                         anchors { right: parent.right; rightMargin: SetStyle.pad; verticalCenter: parent.verticalCenter }
                         spacing: 6
-                        SetButton { visible: page.confirm !== card.modelData.id + ":remove"; ghost: true; text: "Make it the default"; enabled: !card.isDefault; onActivated: page.call(["default", card.modelData.id], page.after) }
+                        SetButton { visible: page.confirm !== card.modelData.id + ":remove" && !card.isDefault; ghost: true; text: "Make it the default"; onActivated: page.call(["default", card.modelData.id], page.after) }
                         SetButton { visible: page.confirm === card.modelData.id + ":remove"; ghost: true; text: "Keep it"; onActivated: page.confirm = "" }
                         SetButton { text: page.confirm === card.modelData.id + ":remove" ? "Remove it" : "Remove…"; onActivated: { if (page.confirm === card.modelData.id + ":remove") { page.confirm = ""; page.call(["remove", card.modelData.id], page.after); } else page.confirm = card.modelData.id + ":remove"; } }
                     }
