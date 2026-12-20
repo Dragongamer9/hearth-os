@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 276,
+  "serial": 277,
   "apps": [
     {
       "id": "command-center",
@@ -1503,15 +1503,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.9",
+        "version": "1.18.10",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.9/hearth-forge-app-1.18.9.tar.gz",
-        "sha256": "0a26e0feb9e9a1342e7ae8549dde652789e9a6255255e35f5eb450dc7d74c327",
-        "size": 8303197,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.10/hearth-forge-app-1.18.10.tar.gz",
+        "sha256": "551a5b6fd2ce417e67e784de121fc5c58a91cbceb85f7144ae29922c67e8e243",
+        "size": 8305140,
         "notes": [
-          "Hunyuan3D 2.1 makes models on a 12 GB card again",
-          "Models are painted on a 12 GB card (the painter no longer stops partway)"
+          "Anime finish: Send to › Anime finish turns a painted model into flat anime colours with ink lines and a lighter mesh."
         ]
       },
       "group": "apps",
