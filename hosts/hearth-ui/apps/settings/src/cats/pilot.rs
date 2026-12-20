@@ -58,8 +58,8 @@ pub fn from_json(v: &Value, have: bool) -> Now {
         hearing: s("hearing", "accurate", &["quick", "accurate"]),
         say_done: b("sayDone", false),
         show_numbers: b("showNumbers", false),
-        quick_model: s("quickModel", "haiku", &["haiku", "ithil"]),
-        plan_model: s("planModel", "opus", &["opus", "ithil"]),
+        quick_model: s("quickModel", "haiku", &["haiku", "ithil", "chatgpt"]),
+        plan_model: s("planModel", "opus", &["opus", "ithil", "chatgpt"]),
         games: b("games", true),
         wake_word: b("wakeWord", false),
     }
@@ -192,7 +192,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
     Task::none()
 }
 
-fn two(p: &hearth_ui::Pal, key: &'static str, cur: &str, free: bool, opts: [(&'static str, &'static str); 2]) -> Element<'static, Msg> {
+fn two(p: &hearth_ui::Pal, key: &'static str, cur: &str, free: bool, opts: &[(&'static str, &'static str)]) -> Element<'static, Msg> {
     seg(p, opts.iter().map(|(v, l)| (l.to_string(), cur == *v, free.then(|| Msg::Set(key, json!(v))))).collect())
 }
 
@@ -240,12 +240,12 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     l = l.push(srow(&p, G::Keyboard, "Talk with Super + Space", "Hold it while you talk. Off: Super + Space opens the launcher", sw(now.talk_key, "talkKey")));
     l = l.push(srow(&p, G::Pad, "On a controller", "Hold View + Guide to talk", sw(now.pad_chord, "padChord")));
     l = l.push(srow(&p, G::User, "Wake word", "Say \u{201c}Pilot\u{201d}, then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC", sw(now.wake_word, "wakeWord")));
-    l = l.push(srow(&p, G::Sound, "Hearing", "Heard on this PC. Most accurate is the default", two(&p, "hearing", &now.hearing, free, [("quick", "Quick"), ("accurate", "Most accurate")])));
+    l = l.push(srow(&p, G::Sound, "Hearing", "Heard on this PC. Most accurate is the default", two(&p, "hearing", &now.hearing, free, &[("quick", "Quick"), ("accurate", "Most accurate")])));
     l = l.push(srow(&p, G::Sound, "Say a short \u{201c}done\u{201d} out loud", "When a job is finished", sw(now.say_done, "sayDone")));
     l = l.push(srow(&p, G::Grid, "Show what it reads on screen", "Green numbers over what it can press. Say \u{201c}press 12\u{201d}", sw(now.show_numbers, "showNumbers")));
     r = r.push(head(&p, "Its brain"));
-    r = r.push(srow(&p, G::Cog, "Quick steps", "Ithil runs on this PC and can't look at pictures", two(&p, "quickModel", &now.quick_model, free, [("haiku", "Claude Haiku 5.5"), ("ithil", "Ithil (this PC)")])));
-    r = r.push(srow(&p, G::Cog, "Plans for bigger jobs", "Claude's fast mode costs more per plan and answers sooner", two(&p, "planModel", &now.plan_model, free, [("opus", "Claude Opus 5.5 (fast)"), ("ithil", "Ithil (this PC)")])));
+    r = r.push(srow(&p, G::Cog, "Quick steps", "Ithil runs on this PC and can't look at pictures; ChatGPT uses your ChatGPT plan through Codex", two(&p, "quickModel", &now.quick_model, free, &[("haiku", "Claude Haiku 5.5"), ("chatgpt", "ChatGPT"), ("ithil", "Ithil (this PC)")])));
+    r = r.push(srow(&p, G::Cog, "Plans for bigger jobs", "Claude's fast mode costs more per plan and answers sooner", two(&p, "planModel", &now.plan_model, free, &[("opus", "Claude Opus 5.5 (fast)"), ("chatgpt", "ChatGPT"), ("ithil", "Ithil (this PC)")])));
     r = r.push(link_row(&p, G::User, "Claude account and hearing downloads", "In Hearth Pilot's own Settings, where your key stays in your keyring", Msg::Open));
     r = r.push(head(&p, "Games"));
     r = r.push(srow(&p, G::Pad, "Play games", "Single-player only, turn by turn with Claude", sw(now.games, "games")));

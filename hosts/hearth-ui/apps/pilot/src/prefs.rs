@@ -110,8 +110,8 @@ pub fn from_json(v: &Value) -> Prefs {
         hearing: s(v, "hearing", "accurate", &["quick", "accurate"]),
         say_done: b(v, "sayDone", d.say_done),
         show_numbers: b(v, "showNumbers", d.show_numbers),
-        quick_model: s(v, "quickModel", "haiku", &["haiku", "ithil"]),
-        plan_model: s(v, "planModel", "opus", &["opus", "ithil"]),
+        quick_model: s(v, "quickModel", "haiku", &["haiku", "ithil", "chatgpt"]),
+        plan_model: s(v, "planModel", "opus", &["opus", "ithil", "chatgpt"]),
         games: b(v, "games", d.games),
         game_brain: b(v, "gameBrain", d.game_brain),
     }
@@ -153,6 +153,9 @@ mod tests {
         assert!(!p.wake_word, "a string isn't a yes");
         assert!(p.say_done);
         assert_eq!(from_json(&to_json(&p)), p, "what's written reads back the same");
+        // ChatGPT can be either brain, the same as Claude (the owner, Dec 20, 2026)
+        let g = from_json(&json!({"quickModel": "chatgpt", "planModel": "chatgpt"}));
+        assert_eq!((g.quick_model.as_str(), g.plan_model.as_str()), ("chatgpt", "chatgpt"));
     }
 
     #[test]

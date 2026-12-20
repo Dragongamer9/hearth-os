@@ -91,7 +91,11 @@ pub fn brain_label(p: &Prefs) -> String {
         prefs::Speed::Balanced => "Balanced speed",
         prefs::Speed::Fastest => "Fastest",
     };
-    let quick = if p.quick_model == "ithil" { "Ithil on this PC" } else { "Claude Haiku" };
+    let quick = match p.quick_model.as_str() {
+        "ithil" => "Ithil on this PC",
+        "chatgpt" => "ChatGPT",
+        _ => "Claude Haiku",
+    };
     format!("{speed} · {quick} for quick steps")
 }
 
@@ -421,7 +425,7 @@ impl Engine {
                 let s = see::read();
                 *lock(&me.warm) = Some((Instant::now(), s));
             });
-            if p.quick_model != "ithil" || p.plan_model != "ithil" {
+            if p.quick_model == "haiku" || p.plan_model == "opus" {
                 std::thread::spawn(brain::warm);
             }
         }

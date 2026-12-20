@@ -159,16 +159,16 @@ SetPage {
                 SetHeader { text: "Its brain" }
                 SetChoice {
                     Layout.fillWidth: true
-                    icon: "ai"; title: "Quick steps"; sub: "Ithil runs on this PC and can't look at pictures"
-                    options: [{ value: "haiku", label: "Claude Haiku 5.5" }, { value: "ithil", label: "Ithil (this PC)" }]
-                    current: page.pick("quickModel", ["haiku", "ithil"], "haiku")
+                    icon: "ai"; title: "Quick steps"; sub: "Ithil runs on this PC and can't look at pictures; ChatGPT uses your ChatGPT plan through Codex"
+                    options: [{ value: "haiku", label: "Claude Haiku 5.5" }, { value: "chatgpt", label: "ChatGPT" }, { value: "ithil", label: "Ithil (this PC)" }]
+                    current: page.pick("quickModel", ["haiku", "chatgpt", "ithil"], "haiku")
                     onChosen: x => page.set("quickModel", x)
                 }
                 SetChoice {
                     Layout.fillWidth: true
                     icon: "ai"; title: "Plans for bigger jobs"; sub: "Claude's fast mode costs more per plan and answers sooner"
-                    options: [{ value: "opus", label: "Claude Opus 5.5 (fast)" }, { value: "ithil", label: "Ithil (this PC)" }]
-                    current: page.pick("planModel", ["opus", "ithil"], "opus")
+                    options: [{ value: "opus", label: "Claude Opus 5.5 (fast)" }, { value: "chatgpt", label: "ChatGPT" }, { value: "ithil", label: "Ithil (this PC)" }]
+                    current: page.pick("planModel", ["opus", "chatgpt", "ithil"], "opus")
                     onChosen: x => page.set("planModel", x)
                 }
                 SetRow {

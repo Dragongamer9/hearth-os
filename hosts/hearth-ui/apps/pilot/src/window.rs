@@ -512,7 +512,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     let p = &a.p;
     let s = &a.prefs;
     let speed = |v: Speed, label: &str| (label.to_string(), s.speed == v, Msg::Set("speed", json!(v.key())));
-    let two = |key: &'static str, cur: &str, opts: [(&str, &str); 2]| k::seg(p, opts.iter().map(|(v, l)| (l.to_string(), cur == *v, Msg::Set(key, json!(v)))).collect());
+    let two = |key: &'static str, cur: &str, opts: &[(&str, &str)]| k::seg(p, opts.iter().map(|(v, l)| (l.to_string(), cur == *v, Msg::Set(key, json!(v)))).collect());
     let mut c = Column::new().spacing(10.0).push(k::h1(p, "Settings"));
     c = c.push(set_row(p, "Speed", "Balanced is the default. Careful waits longer between steps.", k::seg(p, vec![speed(Speed::Careful, "Careful"), speed(Speed::Balanced, "Balanced"), speed(Speed::Fastest, "Fastest")])));
     // each one on or off by itself; both can be on
@@ -525,7 +525,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     c = c.push(set_row(p, "Talk with", talk_sub, k::seg(p, vec![("Super + Space".into(), s.talk_key, Msg::Set("talkKey", json!(!s.talk_key))), ("Wake word".into(), s.wake_word, Msg::Set("wakeWord", json!(!s.wake_word)))])));
     c = c.push(set_row(p, "On a controller", "View + Guide, held, to talk.", k::switch(p, s.pad_chord, Some(Msg::Set("padChord", json!(!s.pad_chord))))));
     // hearing: the choice, and what it still needs
-    let mut hear = Column::new().spacing(6.0).push(row![column![k::tx(p, "Hearing", 14.0), k::mu(p, "Heard on this PC: nothing you say leaves it.", 11.0)].spacing(2.0).width(Length::Fill), two("hearing", &s.hearing, [("quick", "Quick"), ("accurate", "Most accurate")])].spacing(12.0).align_y(iced::Center));
+    let mut hear = Column::new().spacing(6.0).push(row![column![k::tx(p, "Hearing", 14.0), k::mu(p, "Heard on this PC: nothing you say leaves it.", 11.0)].spacing(2.0).width(Length::Fill), two("hearing", &s.hearing, &[("quick", "Quick"), ("accurate", "Most accurate")])].spacing(12.0).align_y(iced::Center));
     let engine_running = voice::engine_progress();
     if voice::engine().is_none() {
         let label = if engine_running.0 || a.getting.as_deref() == Some("engine") { format!("Building the speech engine\u{2026} {}", engine_running.1) } else { "The speech engine (whisper.cpp) is built on this PC once.".into() };
@@ -546,8 +546,8 @@ fn settings(a: &App) -> E<'_, Msg> {
     c = c.push(k::card_fit(p, hear));
     c = c.push(set_row(p, "Say a short \u{201c}done\u{201d} out loud", "When a job is finished.", k::switch(p, s.say_done, Some(Msg::Set("sayDone", json!(!s.say_done))))));
     c = c.push(set_row(p, "Show what it reads on screen (green numbers)", "Say \u{201c}press 12\u{201d} to press one.", k::switch(p, s.show_numbers, Some(Msg::Set("showNumbers", json!(!s.show_numbers))))));
-    c = c.push(set_row(p, "Quick steps", "Ithil runs on this PC (it can't look at pictures).", two("quickModel", &s.quick_model, [("haiku", "Claude Haiku 5.5"), ("ithil", "Ithil (this PC)")])));
-    c = c.push(set_row(p, "Plans for bigger jobs", "Fast mode costs more per plan, and answers sooner.", two("planModel", &s.plan_model, [("opus", "Claude Opus 5.5 (fast)"), ("ithil", "Ithil (this PC)")])));
+    c = c.push(set_row(p, "Quick steps", "Ithil runs on this PC (it can't look at pictures). ChatGPT uses your ChatGPT plan through Codex.", two("quickModel", &s.quick_model, &[("haiku", "Claude Haiku 5.5"), ("chatgpt", "ChatGPT"), ("ithil", "Ithil (this PC)")])));
+    c = c.push(set_row(p, "Plans for bigger jobs", "Fast mode costs more per plan, and answers sooner.", two("planModel", &s.plan_model, &[("opus", "Claude Opus 5.5 (fast)"), ("chatgpt", "ChatGPT"), ("ithil", "Ithil (this PC)")])));
     // the Claude account
     let who = match a.signed_in {
         Some("key") => "Signed in with your Claude Console key (kept in your keyring)",

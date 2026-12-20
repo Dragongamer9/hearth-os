@@ -23,6 +23,10 @@ Most steps never look at a picture and many never reach an AI:
    and nothing is guessed. Only what isn't in the tree is found in a picture (amber).
 3. **One plan, then steps** (`brain.rs`): a bigger job gets one plan from Claude Opus 5.5 in fast mode; each step after
    that goes to Claude Haiku 5.5 with the text list. Ithil on this PC can do either, without pictures.
+   ChatGPT can do either too (the owner, Dec 20, 2026: GPT does everything Claude does): `brain::chatgpt` asks Codex on
+   this PC (`codex exec`, read-only sandbox, `--output-schema` with Pilot's own answer shape, the screen picture with
+   `-i`), on the person's own ChatGPT plan, so there's no key; Pilot still does the steps and asks before risky ones.
+   Games' coach stays Claude.
 4. **Heard on this PC** (`voice.rs`): whisper.cpp, Quick (tiny.en) or Most accurate (base.en), downloaded and checked
    on first use; the speech engine is built once on the PC. Nothing you say leaves it.
 
