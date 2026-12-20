@@ -1048,6 +1048,13 @@ class OwnersFixes(unittest.TestCase):
             self.assertIn('onnxruntime==1.23.2', now)
             self.assertNotIn('onnxruntime==1.16.3', now)
 
+    def test_hunyuan3d21_offloads_only_when_its_pipeline_can(self):
+        # Dec 19: 2.1's enable_model_cpu_offload reads self.components, which its pipeline never sets, so every 2.1
+        # model stopped on a 12 GB card; it's used only when the pipeline has components
+        import inspect
+        src = inspect.getsource(runners_module().hunyuan3d21)
+        self.assertIn("hasattr(pipe, 'components')", src.split('enable_model_cpu_offload()')[0])
+
     def test_hunyuan3d2_transformers_below_4_50(self):
         self.assertIn('transformers>=4.48.0,<4.50', MODELS['runners']['hunyuan3d2']['pip'])
 
