@@ -1355,7 +1355,9 @@ class PrebuiltParts(unittest.TestCase):
 
     # Lyra 2.0: NVIDIA's Transformer Engine, FlashAttention 2.6.3 and its own ViPE are each hours of compiling for every
     # card; it keeps building them on the PC (with the build tools Forge gets for it).
-    STILL_BUILT_ON_THE_PC = {'lyra2'}
+    # Pixal3D: NATTEN 0.21 for every card takes most of a GitHub runner's six hours; until its wheel is on the release
+    # (forge-parts.json has it) Pixal3D builds that one part with the build tools.
+    STILL_BUILT_ON_THE_PC = {'lyra2', 'pixal3d'}
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

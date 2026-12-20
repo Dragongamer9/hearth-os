@@ -46,6 +46,11 @@ IMPORTS = {
 }
 
 
+# still compile a part on the PC (test_hearth_forge.py PrebuiltParts.STILL_BUILT_ON_THE_PC): their Get must offer the
+# build tools before anything downloads
+STILL_BUILT = {'lyra2', 'pixal3d'}
+
+
 def note(kind, title, msg):
     print('::%s title=%s::%s' % (kind, title, str(msg).replace('\n', ' | ')[:900]), flush=True)
 
@@ -73,10 +78,10 @@ def main():
         if h.nvcc()[0]:
             note('error', rid, 'this runner has nvcc (%s): the test is for a PC without one' % h.nvcc()[0])
             return 1
-        if rid == 'lyra2':
+        if rid in STILL_BUILT:
             try:
                 h.runner_preflight(rid, cat)
-                note('error', rid, 'Lyra 2.0 still compiles parts, but Get didn\'t offer the build tools')
+                note('error', rid, '%s still compiles parts, but Get didn\'t offer the build tools' % r['name'])
                 return 1
             except h.Fail as e:
                 ok = e.fix == {'kind': 'buildTools'}
