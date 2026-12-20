@@ -280,7 +280,10 @@ class Requirements(unittest.TestCase):
                 # a loose line pinned, or a pin that no longer works raised: the same package, a higher version
                 raised = '==' in k and '==' in v and k.split('==')[0] == v.split('==')[0] and \
                     tuple(int(x) for x in v.split('==')[1].split('.')) > tuple(int(x) for x in k.split('==')[1].split('.'))
-                self.assertTrue(k.split('@')[0].split('#')[0] in v or raised, '%s: %s → %s' % (rid, k, v))
+                # or a package that only comes as source swapped for its maker's own prebuilt build of the same version
+                # (HY-World 2.0's cupy, which needs the CUDA toolkit to build: cupy-cuda12x)
+                prebuilt = '==' in k and '==' in v and v.split('==')[0].startswith(k.split('==')[0] + '-cuda') and k.split('==')[1] == v.split('==')[1]
+                self.assertTrue(k.split('@')[0].split('#')[0] in v or raised or prebuilt, '%s: %s → %s' % (rid, k, v))
 
     def test_what_it_builds_for(self):
         self.assertEqual(self.h.cuda_arch('12.8'), '12.0', "the RTX 5070's own sm_120")
@@ -329,7 +332,7 @@ class Runtime(unittest.TestCase):
         self.have_nvcc = True
         from unittest import mock
         real_isfile = os.path.isfile
-        for target, fn in (('shutil.which', lambda n: '/usr/bin/' + n if n == 'git' or (n == 'nvcc' and self.have_nvcc) else None),
+        for target, fn in (('shutil.which', lambda n: '/usr/bin/' + n if n == 'git' or (n in ('nvcc', 'g++') and self.have_nvcc) else None),
                            ('os.path.isfile', lambda p: (self.have_nvcc if p.endswith('/nvcc') else real_isfile(p)))):
             pt = mock.patch(target, fn)
             pt.start()
@@ -369,12 +372,60 @@ class Runtime(unittest.TestCase):
         self.assertTrue(self.h.runner_ready('spar3d', self.cat('spar3d', r)))
         self.assertTrue(any('PyTorch' in s for s in steps) and any('building' in s for s in steps), 'how far it is, shown while it gets')
 
-    def test_a_model_that_builds_needs_the_cuda_compiler(self):
+    def test_a_part_with_no_prebuilt_wheel_offers_the_build_tools(self):
+        # TripoSR's Get on the owner's RTX 5070 (Dec 20, 2026): all 1.7 GB of weights, then "it needs NVIDIA's CUDA
+        # toolkit (nvcc) on this PC first", a dead end. Now a part with no prebuilt wheel says so with a fix.
         self.have_nvcc = False
         r = {'name': 'TRELLIS.2', 'git': 'https://github.com/microsoft/TRELLIS.2.git', 'commit': 'e' * 40, 'python': '3.10', 'late': ['git+https://x/y.git@' + 'a' * 40]}
         with self.assertRaises(self.h.Fail) as e:
             self.h.install_runner('trellis2', self.cat('trellis2', r), lambda s: None)
-        self.assertIn('nvcc', str(e.exception))
+        self.assertIn('build tools', str(e.exception))
+        self.assertEqual(e.exception.fix, {'kind': 'buildTools'}, 'a button that fixes it (red flag 20)')
+        self.assertIn('y', str(e.exception), 'names the part')
+        with self.assertRaises(self.h.Fail) as e:
+            self.h.runner_preflight('trellis2', self.cat('trellis2', r))
+        self.assertEqual(e.exception.fix, {'kind': 'buildTools'})
+
+    def wheel(self, rid, name):
+        data = ('a wheel: %s' % name).encode()
+        d = os.path.join(self.h.runner_dir(rid), 'prebuilt')
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, name), 'wb').write(data)
+        return {'url': 'https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/' + name, 'sha256': hashlib.sha256(data).hexdigest()}
+
+    def test_a_runner_with_prebuilt_wheels_never_asks_for_nvcc(self):
+        # the owner's PC has no CUDA toolkit and no C++ compiler: every part comes prebuilt, nothing is compiled
+        self.have_nvcc = False
+        late = 'git+https://github.com/tatsy/torchmcubes.git@' + 'b' * 40
+        r = {'name': 'TripoSR (tsr)', 'git': 'https://github.com/VAST-AI-Research/TripoSR.git', 'commit': 'a' * 40, 'python': '3.10',
+             'requirements': ['requirements.txt'], 'late': [late], 'build': ['uv_unwrapper'],
+             'wheels': [dict(self.wheel('triposr', 'torchmcubes-0.1.0-cp310-cp310-linux_x86_64.whl'), name='torchmcubes', **{'for': [late]}),
+                        dict(self.wheel('triposr', 'texture_baker-0.0.1-1t-cp310-cp310-linux_x86_64.whl'), name='texture_baker', **{'for': ['./texture_baker/']}),
+                        dict(self.wheel('triposr', 'uv_unwrapper-0.0.1-1t-cp310-cp310-linux_x86_64.whl'), name='uv_unwrapper', **{'for': ['uv_unwrapper']}),
+                        dict(self.wheel('triposr', 'diso-0.1.4-cp310-cp310-linux_x86_64.whl'), name='diso')]}
+        self.repo_files = {'requirements.txt': 'trimesh\ndiso==0.1.4\n./texture_baker/\n'}
+        self.h.runner_preflight('triposr', self.cat('triposr', r))
+        self.h.install_runner('triposr', self.cat('triposr', r), lambda s: None)
+        argv = [c[0] for c in self.calls]
+        self.assertFalse([a for a in argv if '--version' in a and a[0].endswith('nvcc')], 'nvcc never asked for')
+        self.assertFalse([a for a in argv if '--no-build-isolation' in a], 'nothing built on the PC')
+        got = [a[-1].rsplit('/', 1)[-1] for a in argv if 'install' in a and a[-1].endswith('.whl')]
+        self.assertEqual(sorted(got), sorted(x['url'].rsplit('/', 1)[-1] for x in r['wheels']), 'each prebuilt wheel installed')
+        req = open(os.path.join(self.h.runner_dir('triposr'), 'requirements-hearth.txt')).read()
+        self.assertEqual(req, 'trimesh\n', "what a wheel stands in for isn't installed from the maker's list")
+        self.assertTrue(self.h.runner_ready('triposr', self.cat('triposr', r)))
+
+    def test_a_wheel_that_isnt_the_file_hearth_built_is_refused(self):
+        self.have_nvcc = False
+        w = self.wheel('triposr', 'torchmcubes-0.1.0-cp310-cp310-linux_x86_64.whl')
+        r = {'name': 'TripoSR (tsr)', 'git': 'https://github.com/VAST-AI-Research/TripoSR.git', 'commit': 'a' * 40, 'python': '3.10',
+             'late': ['git+https://x/torchmcubes.git@' + 'b' * 40], 'wheels': [dict(w, name='torchmcubes', sha256='0' * 64, **{'for': ['git+https://x/torchmcubes.git@' + 'b' * 40]})]}
+        import urllib.request
+        from unittest import mock
+        with mock.patch.object(self.h.urllib.request, 'urlopen', side_effect=lambda *a, **k: __import__('io').BytesIO(b'something else')):
+            with self.assertRaises(self.h.Fail) as e:
+                self.h.install_runner('triposr', self.cat('triposr', r), lambda s: None)
+        self.assertIn('SHA-256', str(e.exception))
 
     def test_torch_hub_repos_pinned_in_the_runtime(self):
         r = {'name': 'Hi3DGen', 'git': 'https://github.com/Stable-X/Hi3DGen.git', 'commit': 'd' * 40, 'python': '3.10',
@@ -1296,3 +1347,82 @@ class AnimeFinish(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PrebuiltParts(unittest.TestCase):
+    """Every runner's GPU parts come prebuilt (Actions › Hearth Forge parts, part: runners): no model needs NVIDIA's CUDA
+    toolkit on the PC (the owner's TripoSR Get, Dec 20, 2026), except the ones named here, which offer the build tools."""
+
+    # Lyra 2.0: NVIDIA's Transformer Engine, FlashAttention 2.6.3 and its own ViPE are each hours of compiling for every
+    # card; it keeps building them on the PC (with the build tools Forge gets for it).
+    STILL_BUILT_ON_THE_PC = {'lyra2'}
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.h = helper(self.tmp)
+
+    def test_every_part_a_runner_compiles_has_a_prebuilt_wheel(self):
+        for rid, r in MODELS_ALL['runners'].items():
+            with self.subTest(r=rid):
+                need = self.h.must_compile(r)
+                if rid in self.STILL_BUILT_ON_THE_PC:
+                    self.assertTrue(need)
+                else:
+                    self.assertEqual(need, [], 'a part with no prebuilt wheel: %s' % need)
+
+    def test_each_wheel_is_hearths_own_checked_file(self):
+        for rid, r in MODELS_ALL['runners'].items():
+            for w in r.get('wheels') or []:
+                with self.subTest(r=rid, w=w['name']):
+                    self.assertRegex(w['url'], r'^https://github\.com/Dragongamer9/hearth-os/releases/download/forge-parts/[A-Za-z0-9_.+-]+\.whl$')
+                    self.assertRegex(w['sha256'], r'^[0-9a-f]{64}$')
+                    py = r.get('python', '3.10').replace('.', '')
+                    self.assertIn('-cp%s-cp%s-' % (py, py), w['url'], "built for this runner's own Python")
+
+    def test_the_parts_list_matches_the_wheels(self):
+        parts = {p['id']: p for p in json.load(open(ROOT / '.github/forge-parts.json'))['parts']}
+        for rid, r in MODELS_ALL['runners'].items():
+            for w in r.get('wheels') or []:
+                if 'part' in w:
+                    with self.subTest(r=rid, w=w['part']):
+                        self.assertIn(w['part'], parts)
+                        self.assertEqual(parts[w['part']]['python'], r.get('python'), 'the same Python')
+
+    def test_cards_it_is_built_for(self):
+        arch = json.load(open(ROOT / '.github/forge-parts.json'))['arch']
+        for a in ('8.6', '8.9', '9.0', '12.0'):
+            self.assertIn(a, arch.split(';')[-1].replace('+PTX', '') + ';' + arch)
+        self.assertTrue(arch.endswith('+PTX'))
+
+    def test_a_gated_model_names_its_page_and_your_key(self):
+        import urllib.error
+        from unittest import mock
+
+        def deny(*a, **k):
+            raise urllib.error.HTTPError('https://huggingface.co/api/models/x', 401, 'no', {}, None)
+        with mock.patch.object(self.h, 'hf_get', deny):
+            with self.assertRaises(self.h.Fail) as e:
+                self.h.hf_files('stabilityai/stable-fast-3d', '', '')
+            self.assertEqual(e.exception.fix, {'kind': 'gated', 'page': 'https://huggingface.co/stabilityai/stable-fast-3d', 'key': False})
+            self.assertIn('key', str(e.exception))
+            with self.assertRaises(self.h.Fail) as e:
+                self.h.hf_files('facebook/sam-3d-objects', '', 'a-key')
+            self.assertEqual(e.exception.fix['key'], True)
+            self.assertIn('licence', str(e.exception))
+
+    def test_the_build_tools_are_checked_before_the_weights_download(self):
+        from unittest import mock
+        cat = {'runners': {'lyra2': MODELS_ALL['runners']['lyra2']}, 'models': [dict(m) for m in MODELS_ALL['models'] if m['id'] == 'lyra-2']}
+        asked = []
+        with mock.patch.object(self.h, 'nvcc', lambda: ('', '')), mock.patch.object(self.h, 'hf_files', lambda *a: asked.append(a)):
+            with self.assertRaises(self.h.Fail) as e:
+                self.h.get_model('lyra-2', cat)
+        self.assertEqual(e.exception.fix, {'kind': 'buildTools'})
+        self.assertEqual(asked, [], 'nothing downloaded first')
+
+    def test_the_build_tools_are_hearths_pinned_ones_in_forges_folder(self):
+        url, sha = self.h.MICROMAMBA
+        self.assertTrue(url.startswith('https://github.com/mamba-org/micromamba-releases/releases/download/'))
+        self.assertRegex(sha, r'^[0-9a-f]{64}$')
+        self.assertTrue(self.h.build_tools_dir().startswith(self.h.RUNTIMES))
+        self.assertIn('cuda-version=12.8', self.h.BUILD_TOOLS_PKGS, 'the CUDA PyTorch is built with (the RTX 50s need 12.8)')
