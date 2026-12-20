@@ -15,23 +15,23 @@ The boards' top bar and wallpaper are the desktop's, not this app's. Pictures: h
 ## Every part of the boards
 
 ### Board 1 (01-make): the title bar
-- [x] The HF letter mark (orange) and the name Hearth Forge — hosts/hearth-ui/apps/forge/src/main.rs: "w::mark(\"HF\", \"or\", 22.0)"
+- [x] The HF letter mark (orange) and the name Hearth Forge (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/glass.rs: "w::mark(\"HF\", \"or\", 32.0)"
 - [x] · real 3D models from a photo or a few words — hosts/hearth-ui/apps/forge/src/main.rs: "\"· real 3D models from a photo or a few words\""
-- [x] ~~PRIVATE · ONLY YOUR DEVICES~~ taken off: the owner made it public (Nov 26, 23:45: "Ehh push it to the public") — hosts/hearth-ui/apps/forge/src/main.rs: "gpu_tag"
-- [x] NVIDIA PC · RTX 5070 · 12 GB (the service's own nvidia-smi: its card and memory) — hosts/hearth-ui/apps/forge/src/main.rs: "format!(\"Nvidia PC · {} · {} GB\", a.card(), a.vram_gb())"
-- [x] – ▢ ✕ — hosts/hearth-ui/apps/forge/src/main.rs: "TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close }"
+- [x] ~~PRIVATE · ONLY YOUR DEVICES~~ taken off: the owner made it public (Nov 26, 23:45: "Ehh push it to the public") — hosts/hearth-ui/apps/forge/src/glass.rs: "pub fn status_pill"
+- [x] NVIDIA PC · RTX 5070 · 12 GB (the service's own nvidia-smi: its card and memory) (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/glass.rs: "format!(\"{} · {card} · {} GB · {doing}\", host(a), a.vram_gb())"
+- [x] – ▢ ✕ (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/glass.rs: "ui::TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close }"
 
 ### Board 1: Make a model
 - [x] Make a model, and Photo / Words / Several photos / Words → picture (the picked one in the accent) — hosts/hearth-ui/apps/forge/src/main.rs: "(\"picture\", \"Words → picture\")"
-- [x] PHOTO: the drop area with the photo, its name (old-lantern.jpg), "Background taken out by itself" and "Drop a photo · or paste · or Take one" (a dropped file, Ctrl+V, the Open window, the camera) — hosts/hearth-ui/apps/forge/src/main.rs: "\"Drop a photo · or paste · or \""
+- [x] PHOTO: the drop area with the photo, its name (old-lantern.jpg), "Background taken out by itself" and "Drop a photo · or paste · or Take one" (a dropped file, Ctrl+V, the Open window, the camera) (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/main.rs: "Drop a photo · paste · "
 - [x] The background really taken out by itself before the model is made (each model's own cut-out: hy3dgen's BackgroundRemover, rembg) (needs testing on a device) — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "img = BackgroundRemover()(img.convert('RGB'))"
 - [x] TELL IT MORE (OPTIONAL): the words, in a box to write in (kept as a draft) — hosts/hearth-ui/apps/forge/src/main.rs: "\"Tell it more (optional)\""
 - [x] MODEL: "Hunyuan3D 2.0 · shape and real textures · low-memory ▾" (the installed models to pick from) — hosts/hearth-ui/apps/forge/helper/models.json: "\"pick\": \"Hunyuan3D 2.0 · shape and real textures · low-memory\""
 - [x] "Fits your 12 GB by moving parts to memory · All 22 models ›" (low-memory: its painting moved to memory on a card under 20 GB; the link opens board 2) — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "paint.enable_model_cpu_offload()"
 - [x] HOW REAL › Detail: Draft / Good / High / Highest (the shape's resolution and steps) — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "DETAIL = {'draft': (192, 20), 'good': (256, 30), 'high': (320, 40), 'highest': (384, 50)}"
-- [x] Textures: None / Colour / Real materials (PBR) — hosts/hearth-ui/apps/forge/src/main.rs: "(\"pbr\", \"Real materials (PBR)\")"
+- [x] Textures: None / Colour / Real materials (PBR) (the board now says Real (PBR)) — hosts/hearth-ui/apps/forge/src/main.rs: "(\"pbr\", \"Real (PBR)\")"
 - [x] Texture size: 1K / 2K / 4K — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "TEXSIZE = {'1k': 1024, '2k': 2048, '4k': 4096}"
-- [x] Real size: 30 cm tall (the exports are made that size) — hosts/hearth-ui/apps/forge/src/main.rs: "w::input(&p, \"30 cm tall\", &real_size, 12.0, Msg::RealSize)"
+- [x] Real size: 30 cm tall (the exports are made that size) (in US measurements now: 1 ft tall) — hosts/hearth-ui/apps/forge/src/main.rs: "w::input(&p, \"1 ft tall\", &real_size, 12.0, Msg::RealSize)"
 - [x] Same result again (seed): 71 204 ↻ — hosts/hearth-ui/apps/forge/src/main.rs: "format!(\"{} ↻\", forge::spaced(a.seed()))"
 - [x] ✦ Make the model (sent to the service on the Nvidia PC, made one at a time in a program of its own) (needs testing on a device) — hosts/hearth-ui/apps/forge/src/main.rs: "\"✦ Make the model\""
 - [x] On the Nvidia PC · nothing leaves your network · free — hosts/hearth-ui/apps/forge/src/main.rs: "\"On the Nvidia PC · nothing leaves your network · free\""
@@ -49,7 +49,7 @@ The boards' top bar and wallpaper are the desktop's, not this app's. Pictures: h
 - [x] DONE · Shape 0:48 · textures 2:24 (MAKING with how far, while it's being made) — hosts/hearth-ui/apps/forge/src/main.rs: "format!(\"Shape {}\", forge::mmss(x))"
 - [x] Compare with your photo (a switch) — hosts/hearth-ui/apps/forge/src/main.rs: "\"Compare with your photo\""
 - [x] ITS MATERIALS (PBR): Colour, Roughness, Metal, Bumps (the model's own maps; the three worked out from its colour when it has only that) — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "out['roughness'] = Image.merge('RGB', [ImageOps.invert(grey)] * 3)"
-- [x] READY IT FOR › For a game: Phone · 5K faces / Laptop · 15K / PC · 50K / Keep all (fewer faces when it's sent) (needs testing on a device: Blender) — hosts/hearth-ui/apps/forge/src/main.rs: "(\"phone\", \"Phone · 5K faces\")"
+- [x] READY IT FOR › For a game: Phone · 5K faces / Laptop · 15K / PC · 50K / Keep all (fewer faces when it's sent) (needs testing on a device: Blender) (the board now says Phone 5K / Laptop 15K / PC 50K) — hosts/hearth-ui/apps/forge/src/main.rs: "(\"phone\", \"Phone 5K\")"
 - [x] Textures for a small laptop: 1024 px / 2048 px / Keep (needs testing on a device: Blender) — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "img.scale(a[\"texture\"], a[\"texture\"])"
 - [x] For printing: Make it solid / Flat bottom / Hollow, 2 mm walls (needs testing on a device: Blender) — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "mod(\"SOLIDIFY\", thickness=a[\"hollow\"] / 1000.0"
 
@@ -57,23 +57,23 @@ The boards' top bar and wallpaper are the desktop's, not this app's. Pictures: h
 - [x] Hearth 3D · open and keep working (a .blend it opens) — hosts/hearth-ui/apps/forge/src/main.rs: "run::detached(&[\"hearth-3d\", &out.to_string_lossy()]);"
 - [x] Godot · glTF (.glb) · Gravesleep (into its project's assets/forge) — hosts/hearth-ui/apps/forge/src/main.rs: "forge::find_project(\"project.godot\", \"gravesleep\")"
 - [x] Noclip Protocol (O3DE) · .fbx (into its project's Assets/Forge) — hosts/hearth-ui/apps/forge/src/main.rs: "forge::find_project(\"project.json\", \"noclip\")"
-- [x] Hearth CAD · STL · Anycubic Chiron (ready for printing) — hosts/hearth-ui/apps/forge/src/main.rs: "target(&p, \"Hearth CAD · STL · Anycubic Chiron\""
+- [x] Hearth CAD · STL · Anycubic Chiron (ready for printing) (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/main.rs: "k::target(&p, \"Hearth CAD · Anycubic Chiron\", \".stl\""
 - [x] Save as… .glb .obj .fbx .stl .usdz — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "bpy.ops.wm.usd_export(filepath=out)"
 - [x] WAITING: Knight's helmet, dented · from words — next; Backrooms chair, 3 photos — 2nd (the service's queue) — hosts/hearth-ui/apps/forge/src/main.rs: "format!(\"{title} · from words\")"
 - [x] MADE LATELY: Old lantern, Plague doctor mask, Yellow wall lamp, Wooden cart, Mech foot, Truck console knob (open one to see it) — hosts/hearth-ui/apps/forge/src/main.rs: "\"Made lately\""
 - [x] Every model kept in ~/Hearth/Forge with its photo, words and settings · Edit layout — hosts/hearth-ui/apps/forge/src/main.rs: "\"Every model kept in ~/Hearth/Forge with its photo, words and settings · \""
-- [x] Hearth Forge · Built on Hunyuan3D, TRELLIS, TripoSR and the other open models (each model's own licence) (· in the Hearth Store: public now, the owner, Nov 26) — hosts/hearth-ui/apps/forge/src/main.rs: "Built on Hunyuan3D, TRELLIS, TripoSR and the other open models (each model's own licence)"
+- [x] Hearth Forge · Built on Hunyuan3D, TRELLIS, TripoSR and the other open models (each model's own licence) (· in the Hearth Store: public now, the owner, Nov 26) (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/main.rs: "built on Hunyuan3D, TRELLIS, TripoSR and the other open models (each model's own licence)"
 
 ### Board 2 (02-models): the side
 - [x] · models — hosts/hearth-ui/apps/forge/src/main.rs: "\"models\" => \"· models\""
 - [x] Make a model / Models 22 / Made 38 / Waiting 2 / Settings (each a page; the counts are the real ones) — hosts/hearth-ui/apps/forge/src/models.rs: "nav(&p, \"Waiting\", waiting(a).len().to_string()"
 - [x] SHOW: Every model 22 / Fit my 12 GB / Installed 4 / Real materials (PBR) 4 / Free for paid work 12 (counted from the list; the board's "14" for Fit my 12 GB is one more than its own rows, 13) — hosts/hearth-ui/apps/forge/src/models.rs: "format!(\"Fit my {} GB\", a.vram_gb())"
-- [x] ONLINE (YOUR KEY): Tripo3D · tripo3d.ai with your own key, kept in the system's password store · 2,275 credits left · each model shows its cost before it's made · Use it — hosts/hearth-ui/apps/forge/src/models.rs: "\"tripo3d.ai with your own key, kept in the system's password store\\n{credits}\""
-- [x] Models are kept in ~/Hearth/Forge/models (31 GB used · 412 GB free) (the service's own figures) — hosts/hearth-ui/apps/forge/src/models.rs: "format!(\"Models are kept in ~/Hearth/Forge/models ({} used · {} free)\""
+- [x] ONLINE (YOUR KEY): Tripo3D · tripo3d.ai with your own key, kept in the system's password store · 2,275 credits left · each model shows its cost before it's made · Use it (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/models.rs: "tripo3d.ai with your own key, kept in the system's password store. Each model shows its cost before it's made.{credits}"
+- [x] Models are kept in ~/Hearth/Forge/models (31 GB used · 412 GB free) (the service's own figures) (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/models.rs: "format!(\"Models are kept in ~/Hearth/Forge/models · {} used · {} free\""
 
 ### Board 2: every model
 - [x] Every model Hearth Forge can use — hosts/hearth-ui/apps/forge/src/models.rs: "\"Every model Hearth Forge can use\""
-- [x] Find a model — hosts/hearth-ui/apps/forge/src/models.rs: "w::search(&p, \"Find a model\", &a.search, Msg::Search)"
+- [x] Find a model (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/models.rs: "w::input(&p, \"⌕ Find a model\", &a.search, 13.0, Msg::Search)"
 - [x] Sort: Fits first ▾ (Fits first, By name, By maker, Installed first) — hosts/hearth-ui/apps/forge/src/models.rs: "format!(\"Sort: {sort_words} ▾\")"
 - [x] Get the best 4 for my PC — hosts/hearth-ui/apps/forge/src/main.rs: "Msg::GetBest => {"
 - [x] Each runs on your Nvidia PC. "Fits" is for your RTX 5070's 12 GB; a model too big here can run on a bigger PC of yours over Hearth Link. Each has its own licence, shown here. — hosts/hearth-ui/apps/forge/src/models.rs: "a model too big here can run on a bigger PC of yours over Hearth Link. Each has its own licence, shown here."
@@ -102,7 +102,7 @@ The boards' top bar and wallpaper are the desktop's, not this app's. Pictures: h
 - [x] HY-World 2.0 · Tencent: Words, photo, video → a world · not stated · Not tried on 12 GB yet · Tencent community licence · Get (tencent/HY-World-2.0) — hosts/hearth-ui/apps/forge/helper/models.json: "\"name\": \"HY-World 2.0\", \"maker\": \"Tencent\""
 - [x] Lyra 2.0 · NVIDIA: Photo → a world as splats · not stated · Not tried on 12 GB yet · NVIDIA research licence (no paid work) · Get (nvidia/Lyra-2.0) — hosts/hearth-ui/apps/forge/helper/models.json: "\"name\": \"Lyra 2.0\", \"maker\": \"NVIDIA\""
 - [x] SHARP · Apple: One photo → a scene as splats · runs on CPU or Nvidia · Fits · Research only (no commercial use) · Get (apple/Sharp) — hosts/hearth-ui/apps/forge/helper/models.json: "\"name\": \"SHARP\", \"maker\": \"Apple\""
-- [x] Hearth Forge · each model credited with its own licence · numbers are each maker's own — hosts/hearth-ui/apps/forge/src/main.rs: "\"each model credited with its own licence\", \" · numbers are each maker's own\""
+- [x] Hearth Forge · each model credited with its own licence · numbers are each maker's own (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/models.rs: "(\"each model credited with its own licence\", \" · numbers are each maker's own\")"
 
 ### Under the boards: what they promise
 - [x] Made on the Nvidia PC by Hearth Forge's own user service: off until set up, no [Install], started by its timer only while on, low priority, waits while you play, 127.0.0.1 and Tailscale only (it can never stop the PC or Game Mode from starting) — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "Description=Hearth Forge: 3D models on this PC"
