@@ -22,6 +22,8 @@ for SC in 1 1.5; do
   run memory-3-your-devices$sfx hearth-memory 0 env $AENV "$MB" --mouse --page devices
   SHOT_WAIT=3 run memory-4-controller$sfx hearth-memory 0 env $AENV "$MB" --controller
   run memory-5-settings$sfx hearth-memory 0 env $AENV "$MB" --mouse --page settings
+  # Settings › Hearth › Memory › Hearth Memory (red flag 24), with the app on PATH as the Store puts it
+  run memory-6-settings-app$sfx hearth-settings 0 env $AENV PATH="$BIN:$PATH" "$BIN/hearth-settings-app" --page hearth-memory
 done
 swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
 python3 "$ROOT/.github/scripts/hearth-apps-rust-shots.d/memory-fixture.py" --check "$MP" "$MA" && echo "::notice title=memory::opening it saved nothing"
