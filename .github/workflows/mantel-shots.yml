@@ -66,6 +66,7 @@ jobs:
           LIST=.github/mantel-shots.txt; [ -f ".github/mantel-shots-$own.txt" ] && LIST=".github/mantel-shots-$own.txt"
           START=.github/mantel-shots-start.json; [ -f ".github/mantel-shots-start-$own.json" ] && START=".github/mantel-shots-start-$own.json"
           export START
+          DISPATCH_SHOTS="$SHOTS"
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < "$LIST" | sed 's/;*$//')
           # Panels the list never opens: a notification popup, the notification centre, the system message and the
           # widget gallery. Firebox is not started here. This job is Fedora with stock labwc and WLR_RENDERER=pixman,
@@ -79,7 +80,8 @@ jobs:
           # A push has no dispatch inputs. .github/mantel-shots-start.json is the look, the pins, the stand-in apps and
           # the stand-in weather for that push, and only on the branch it names ("branch"), so a branch that merges it
           # in keeps its own pictures. A dispatch keeps whatever it was given, including an empty look (a new PC).
-          if [ "$EVENT_NAME" = "push" ] && [ -f "$START" ]; then
+          # (A dispatch with no pictures named takes the branch's own start file too, like a push.)
+          if { [ "$EVENT_NAME" = "push" ] || [ -z "$DISPATCH_SHOTS" ]; } && [ -f "$START" ]; then
             eval "$(python3 -c '
           import json, os, shlex
           d = json.load(open(os.environ["START"]))
@@ -110,6 +112,7 @@ jobs:
               if d.get("gl"):
                   print("PICTURES_GL=1")
               emit("DEMO_FILES", d.get("files"))   # {path under the home folder: text or JSON}: settings files to start with
+              emit("DEMO_LINK", d.get("link"))     # {Hearth Link call: its answer}: a stand-in hearth-link for Settings' pages
           ')"
           fi
           [ "$DISPATCH_GL" = "1" ] && export PICTURES_GL=1
@@ -171,6 +174,14 @@ jobs:
               os.makedirs(os.path.join(home, ".local", "share"), exist_ok=True)
               open(os.path.join(home, ".local", "share", "recently-used.xbel"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">' + "".join(marks) + "</xbel>\n")
           JUMP
+          fi
+          # A stand-in Hearth Link (the start file's "link": each call's answer), for Settings' Hearth network pages.
+          if [ -n "$DEMO_LINK" ]; then
+            mkdir -p "$HOME/.local/bin"
+            printf '%s' "$DEMO_LINK" > "$HOME/.local/bin/link.json"
+            printf '#!/usr/bin/python3\nimport json, sys\na = sys.argv[1:]\nd = json.load(open("%s/.local/bin/link.json"))\nprint(json.dumps(d.get(a[1], {}) if a[:1] == ["call"] and len(a) > 1 else {}))\n' "$HOME" > "$HOME/.local/bin/hearth-link"
+            chmod +x "$HOME/.local/bin/hearth-link"
+            export HEARTH_LINK_BIN="$HOME/.local/bin/hearth-link" PATH="$HOME/.local/bin:$PATH"
           fi
           # Hearth's icon set, where the image installs it (hicolor), so pinned Hearth apps show their own pictures.
           mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps" && cp branding/icons/apps/*.svg "$HOME/.local/share/icons/hicolor/scalable/apps/"

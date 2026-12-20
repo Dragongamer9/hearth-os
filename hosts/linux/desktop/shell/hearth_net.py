@@ -10,6 +10,10 @@ first; Tailscale's `status --json` only while the PC still has it. Each device s
     hearth_net.me()           -> {name, host, address, via} or {}
     hearth_net.reach_ok(ip)   -> True for an address on one of your own networks ("Your devices only")
     hearth_net.name_of(ip)    -> the device's name for an address, or ""
+    hearth_net.send_file(peer, path) -> {saved, ...}: a file to one of your devices over Hearth Link (Taildrop's
+                                replacement; raises RuntimeError with a plain reason)
+    hearth_net.urls(port)     -> [(device name, url)]: where one of your devices' services would answer, by its
+                                .hearth name first (then its address), for finding a server by itself
 
 Never raises: no Hearth Link, no Tailscale, a broken answer: fewer devices, never an error. Reads only.
 HEARTH_NET_FIXTURE (a folder with net.json and/or tailscale.json) answers instead, for tests and CI's pictures.
@@ -158,6 +162,46 @@ def name_of(addr):
     return ''
 
 
+def _call(cmd, args, timeout=3700):
+    """One Hearth Link call; RuntimeError with its own plain words when it says no."""
+    if not shutil.which('hearth-link'):
+        raise RuntimeError('Hearth Link isn\'t on this PC')
+    try:
+        r = subprocess.run(['hearth-link', 'call', cmd, json.dumps(args)], capture_output=True, text=True, timeout=timeout,
+                           stdin=subprocess.DEVNULL, env=dict(os.environ, HEARTH_LINK_CALL_TIMEOUT=str(timeout)))
+        v = json.loads((r.stdout or '').strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        raise RuntimeError('Hearth Link didn\'t answer')
+    if r.returncode != 0 or (isinstance(v, dict) and v.get('error') and len(v) == 1):
+        raise RuntimeError(str(v.get('error') if isinstance(v, dict) else 'That didn\'t work'))
+    return v if isinstance(v, dict) else {}
+
+
+def send_file(peer, path):
+    """A file to one of your own devices (its id, name or .hearth name) over Hearth Link; waits until it's there."""
+    return _call('files.send', {'peer': str(peer), 'path': os.path.abspath(path), 'wait': True})
+
+
+def is_hearth_peer(name):
+    """`name` (a device's name, .hearth or Tailscale name) is one of your devices on the Hearth network."""
+    n = short(name)
+    return bool(n) and any(p['via'] == 'hearth' and n in (short(p['name']), short(p['host'])) for p in peers())
+
+
+def urls(port, scheme='http', include_self=True, plist=None):
+    """Where a service on `port` of your devices would answer: this PC first (127.0.0.1), then each of your devices
+    on the Hearth network that's connected, by its .hearth name and then its address (a PC whose names aren't looked
+    up here still answers by address), then Tailscale's while it's there. [(device name, url)]."""
+    out = [('this PC', '%s://127.0.0.1:%d' % (scheme, port))] if include_self else []
+    for p in (plist if plist is not None else peers()):
+        if p.get('via') == 'hearth' and p.get('online') is False:
+            continue
+        for h in (p.get('host'), p.get('address')):
+            if h:
+                out.append((p.get('name') or short(h), '%s://%s:%d' % (scheme, h, port)))
+    return out
+
+
 if __name__ == '__main__':
     import sys
     what = sys.argv[1] if len(sys.argv) > 1 else 'peers'
@@ -165,8 +209,10 @@ if __name__ == '__main__':
         print(json.dumps(peers(), indent=1))
     elif what == 'me':
         print(json.dumps(me()))
+    elif what == 'send' and len(sys.argv) > 3:
+        print(json.dumps(send_file(sys.argv[2], sys.argv[3])))
     elif what == 'reach' and len(sys.argv) > 2:
         print('yes' if reach_ok(sys.argv[2]) else 'no')
     else:
-        print('hearth_net.py peers | me | reach ADDRESS', file=sys.stderr)
+        print('hearth_net.py peers | me | reach ADDRESS | send DEVICE FILE', file=sys.stderr)
         sys.exit(2)

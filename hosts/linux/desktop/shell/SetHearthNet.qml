@@ -38,6 +38,9 @@ SetPage {
     property var cert: null           // cert-status: trusted here, your certificate authority, this PC's certificate
     property string certBusy: ""      // "trust", "make", "renew" or "save" while that runs
     property string certError: ""
+    property var files: null          // files-status: "Receive files from my devices" and what went lately
+    property string waking: ""        // the device being woken from here
+    readonly property bool autoKnown: answered && st.auto !== undefined
     readonly property bool certAnswered: !!page.cert && page.cert.ca !== undefined
     readonly property bool caKnown: page.certAnswered && page.cert.ca.known === true
     readonly property var leaf: page.certAnswered && page.cert.cert ? page.cert.cert : null
@@ -74,12 +77,49 @@ SetPage {
     SetJob { id: exJob; helper: "hearth-link-settings" }
     SetJob { id: findJob; helper: "hearth-link-settings" }
     SetJob { id: exAct; helper: "hearth-link-settings" }
+    SetJob { id: filesJob; helper: "hearth-link-settings" }
+    SetJob { id: sendJob; helper: "hearth-link-settings" }
+    SetJob { id: wakeJob; helper: "hearth-link-settings" }
+    SetJob { id: autoJob; helper: "hearth-link-settings" }
 
     function load() {
         job.run(["net-status"], r => page.st = r, e => { page.st = ({}); if (!page.error) page.error = e; });
         linkJob.run(["status"], r => page.link = r, () => {});
         exJob.run(["exit-status"], r => page.ex = r, () => page.ex = ({}));
         if (!page.certBusy) certJob.run(["cert-status"], r => page.cert = r, e => { page.cert = ({}); page.certError = e; });
+        filesJob.run(["files-status"], r => page.files = r, () => page.files = ({}));
+    }
+    // "Turn on by itself" (net-auto), Send a file (files-send: picked in Hearth Files' Open window), Wake (net-wake:
+    // your devices at home send the wake-up), "Receive files from my devices" (files-receive).
+    function setAuto(on) {
+        autoJob.run(["net-auto", on ? "on" : "off"], r => page.st = r, e => { page.error = e; page.load(); });
+    }
+    function sendTo(d) {
+        sendJob.run(["files-send", d.id], r => { if (!r.cancelled) SettingsNav.toast("Sending it to " + (r.to || d.host) + ": it lands in Downloads › Hearth Link there"); page.load(); },
+                    e => { page.error = "It couldn't be sent: " + e; page.load(); });
+    }
+    function wake(d) {
+        if (page.waking !== "") return;
+        page.waking = d.id;
+        wakeJob.run(["net-wake", d.id], r => { page.waking = ""; page.settle = 6;
+                        SettingsNav.toast("Wake-up sent to " + d.host + (r.helpers && r.helpers.length ? " (also by " + r.helpers.join(", ") + ", at home)" : "")); },
+                    e => { page.waking = ""; page.error = "It couldn't be woken: " + e; });
+    }
+    function setReceive(on) {
+        filesJob.run(["files-receive", on ? "on" : "off"], () => page.load(), e => { page.error = e; page.load(); });
+    }
+    function lately() {
+        if (!page.files) return "";
+        const v = [];
+        (page.files.got || []).slice(0, 2).forEach(g => v.push(g.name + " from " + g.from));
+        (page.files.sent || []).slice(0, 2).forEach(x => v.push(x.name + " to " + x.to + ": " + (x.state === "sent" ? "sent" : x.state === "failed" ? "didn't go" : "sending")));
+        return v.length ? "Lately: " + v.join(" · ") : "";
+    }
+    function autoSub() {
+        if (!page.autoKnown) return "Needs a newer Hearth Link (Hearth Store › Updates)";
+        if (page.st.auto !== true) return "Off: it only runs on this " + page.pc + " when you turn it on above";
+        if (page.st.setup === "ready") return "On: it starts by itself every time this " + page.pc + " starts, and your devices find each other by name";
+        return "On: as soon as it's set up on this " + page.pc + " (turn it on once above; your admin password once) it starts by itself from then on";
     }
     function find() {
         if (page.finding) return;
@@ -285,6 +325,14 @@ SetPage {
         checked: false
         onToggled: page.turnOn()
     }
+    SetSwitch {
+        visible: page.answered && page.step === 0 && !page.on
+        icon: "power"; title: "Turn on by itself"
+        sub: page.autoSub()
+        checked: page.autoKnown && page.st.auto === true
+        enabled: page.autoKnown
+        onToggled: page.setAuto(!(page.st.auto === true))
+    }
     SetHeader { text: "What turning it on does"; visible: page.answered && page.step === 0 && !page.on }
     SetRow {
         visible: page.answered && page.step === 0 && !page.on
@@ -316,6 +364,14 @@ SetPage {
         checked: true
         onToggled: page.turnOff()
     }
+    SetSwitch {
+        visible: page.answered && page.step === 0 && page.on && page.running
+        icon: "power"; title: "Turn on by itself"
+        sub: page.autoSub()
+        checked: page.autoKnown && page.st.auto === true
+        enabled: page.autoKnown
+        onToggled: page.setAuto(!(page.st.auto === true))
+    }
     SetHeader { text: "Your devices on it"; visible: page.answered && page.step === 0 && page.on && page.running }
     Text {
         visible: page.answered && page.step === 0 && page.on && page.running && page.peers.length === 0
@@ -342,6 +398,41 @@ SetPage {
             sub: modelData.relation === "family" ? "A family member's PC: not on your network" : "A friend's device: not on your network"
             chip: "Not on it"; chipKind: "new"
         }
+    }
+    // ---- Send files to your devices (Hearth Link file sending, Taildrop's replacement) and waking one from away
+    SetHeader { text: "Send files to your devices"; visible: page.answered && page.step === 0 && page.on && page.running }
+    Text {
+        visible: page.answered && page.step === 0 && page.on && page.running && page.files !== null && page.files.receive === undefined
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: "Sending files between your devices needs a newer Hearth Link (Hearth Store › Updates)."
+        color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    SetSwitch {
+        visible: page.answered && page.step === 0 && page.on && page.running && page.files !== null && page.files.receive !== undefined
+        icon: "folder"; title: "Receive files from my devices"
+        sub: page.files && page.files.receive === false ? "Off: your devices can't send files to this one"
+             : "Files your devices send land in Downloads › Hearth Link. Only your own devices can send; a name that's taken gets a number"
+        checked: !!page.files && page.files.receive !== false
+        onToggled: page.setReceive(!(page.files && page.files.receive !== false))
+    }
+    Repeater {
+        model: page.answered && page.step === 0 && page.on && page.running && page.files !== null && page.files.receive !== undefined ? page.peers : []
+        delegate: SetRow {
+            required property var modelData
+            readonly property bool asleep: page.state(modelData) === "Asleep"
+            icon: asleep ? "power" : "share"
+            title: (asleep ? "Wake " : "Send a file to ") + modelData.host
+            sub: asleep ? (modelData.canWake ? "From anywhere: your devices at home send the wake-up" : "This " + page.pc + " learns how to wake it the next time both are on")
+                        : "Picked in Hearth Files; it lands in Downloads › Hearth Link there"
+            value: asleep ? (page.waking === modelData.id ? "Waking…" : modelData.canWake ? "Wake" : "") : "Send a file…"
+            enabled: !asleep || (modelData.canWake === true && page.waking === "")
+            onActivated: asleep ? page.wake(modelData) : page.sendTo(modelData)
+        }
+    }
+    Text {
+        visible: page.answered && page.step === 0 && page.on && page.running && page.lately() !== ""
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: page.lately(); color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
     // ---- Secure addresses (https): your own certificate authority, trusted here, and this PC's certificate
     SetHeader { text: "Secure addresses (https)"; visible: page.answered && page.step === 0 && page.on && page.running }

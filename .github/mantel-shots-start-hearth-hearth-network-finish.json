@@ -1,0 +1,234 @@
+{
+ "branch": "hearth/hearth-network-finish",
+ "settings": {
+  "look": "glass"
+ },
+ "link": {
+  "net.status": {
+   "on": true,
+   "auto": true,
+   "onByItself": true,
+   "running": true,
+   "clash": null,
+   "setup": "ready",
+   "device": true,
+   "name": "hearth0",
+   "kind": "laptop",
+   "address": "10.77.41.12",
+   "host": "chris-hearth-laptop.hearth",
+   "names": true,
+   "namesPort": 5354,
+   "range": "10.77.0.0/16",
+   "mtu": 1100,
+   "peers": [
+    {
+     "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "name": "chris-hearth",
+     "host": "chris-hearth.hearth",
+     "address": "10.77.203.88",
+     "connected": true,
+     "relay": false,
+     "canWake": true
+    },
+    {
+     "id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+     "name": "living-room-tv",
+     "host": "living-room-tv.hearth",
+     "address": "10.77.9.140",
+     "connected": true,
+     "relay": false,
+     "canWake": false
+    },
+    {
+     "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+     "name": "chris-hearth-legiongo",
+     "host": "chris-hearth-legiongo.hearth",
+     "address": "10.77.118.7",
+     "connected": false,
+     "relay": null,
+     "canWake": true
+    }
+   ],
+   "sent": 12,
+   "got": 9
+  },
+  "status": {
+   "me": {
+    "id": "me0",
+    "name": "chris-hearth-laptop"
+   },
+   "settings": {},
+   "peers": [
+    {
+     "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "name": "chris-hearth",
+     "relation": "mine",
+     "online": true
+    },
+    {
+     "id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+     "name": "living-room-tv",
+     "relation": "mine",
+     "online": true,
+     "kind": "tv"
+    },
+    {
+     "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+     "name": "chris-hearth-legiongo",
+     "relation": "mine",
+     "online": false,
+     "kind": "handheld"
+    },
+    {
+     "id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+     "name": "dad-hearth",
+     "relation": "family",
+     "online": true
+    }
+   ]
+  },
+  "net.check": {
+   "at": 1796500000000,
+   "me": {
+    "on": true,
+    "auto": true,
+    "onByItself": true,
+    "running": true,
+    "clash": null,
+    "setup": "ready",
+    "device": true,
+    "name": "hearth0",
+    "kind": "laptop",
+    "address": "10.77.41.12",
+    "host": "chris-hearth-laptop.hearth",
+    "names": true,
+    "namesPort": 5354,
+    "range": "10.77.0.0/16",
+    "mtu": 1100,
+    "peers": [
+     {
+      "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "name": "chris-hearth",
+      "host": "chris-hearth.hearth",
+      "address": "10.77.203.88",
+      "connected": true,
+      "relay": false,
+      "canWake": true
+     },
+     {
+      "id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "name": "living-room-tv",
+      "host": "living-room-tv.hearth",
+      "address": "10.77.9.140",
+      "connected": true,
+      "relay": false,
+      "canWake": false
+     },
+     {
+      "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "name": "chris-hearth-legiongo",
+      "host": "chris-hearth-legiongo.hearth",
+      "address": "10.77.118.7",
+      "connected": false,
+      "relay": null,
+      "canWake": true
+     }
+    ],
+    "sent": 12,
+    "got": 9
+   },
+   "devices": [
+    {
+     "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "name": "chris-hearth",
+     "host": "chris-hearth.hearth",
+     "address": "10.77.203.88",
+     "answers": true,
+     "ms": 4.2,
+     "relay": false,
+     "network": true,
+     "offers": {
+      "files": true,
+      "remote": true,
+      "homeServer": true
+     }
+    },
+    {
+     "id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+     "name": "living-room-tv",
+     "host": "living-room-tv.hearth",
+     "address": "10.77.9.140",
+     "answers": true,
+     "ms": 6.1,
+     "relay": false,
+     "network": true,
+     "offers": {}
+    },
+    {
+     "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+     "name": "chris-hearth-legiongo",
+     "host": "chris-hearth-legiongo.hearth",
+     "address": "10.77.118.7",
+     "answers": false
+    }
+   ]
+  },
+  "files.status": {
+   "receive": true,
+   "folder": "/home/chris/Downloads/Hearth Link",
+   "got": [
+    {
+     "id": "g1",
+     "from": "chris-hearth",
+     "name": "lantern.glb",
+     "bytes": 4200000,
+     "at": 1796500000000
+    }
+   ],
+   "sent": [
+    {
+     "id": "s1",
+     "to": "chris-hearth",
+     "name": "notes.txt",
+     "bytes": 2400,
+     "state": "sent",
+     "at": 1796500000000
+    }
+   ]
+  },
+  "net.exit.status": {
+   "setup": "ready",
+   "network": {
+    "on": true,
+    "running": true
+   },
+   "offer": {
+    "on": false,
+    "running": false,
+    "error": "",
+    "clients": []
+   },
+   "use": {
+    "peer": "",
+    "state": "off"
+   },
+   "choices": []
+  },
+  "net.exit.find": {
+   "devices": []
+  },
+  "net.cert.status": {
+   "host": "chris-hearth-laptop.hearth",
+   "address": "10.77.41.12",
+   "ca": {
+    "known": true,
+    "here": false,
+    "holder": "chris-hearth"
+   },
+   "trusted": true,
+   "cert": {
+    "there": false
+   }
+  }
+ }
+}

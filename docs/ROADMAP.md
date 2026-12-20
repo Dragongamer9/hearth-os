@@ -205,10 +205,9 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   `test_hearth_remote_desktop.py`. Ships as a Mantel Store update (needs testing on a device).
 - [ ] The Hearth network (the owner, Dec 5: "is there a way we can make our own version and intigrate it into Hearth
   Link?"): a private address (10.77) and a `.hearth` name for each of your own devices, over Hearth Link, with its
-  own section in Settings (docs/mockups/checklists/hearth-network.md: 20 parts built, 3 open: Hearth Files › Network
-  by .hearth name, Mantel's page pictured, tried on the owner's PCs). Ships as Hearth Link and Settings Store updates
-  (needs testing on a device). Tailscale stays until its other uses are moved over (file sending, wake from away,
-  shared folders, the phone).
+  own section in Settings (docs/mockups/checklists/hearth-network.md: 22 parts built, 1 open: tried on the owner's PCs,
+  needs testing on a device). Ships as Hearth Link and Settings Store updates (needs testing on a device). Tailscale
+  stays installed as a fallback until the phone is moved over and the owner has tried it with Tailscale off.
   - [ ] Everything that used Tailscale uses the Hearth network instead (the owner, Dec 9: "EVERYTHING that used the
     Tailscale need to use the New hearth link"; to start after the Helper, the Mod Manager fixes and the cooler screen
     are out): file sending, wake from away, shared folders, the phone, PC Remote Play and Remote desktop, AI sharing,
@@ -216,8 +215,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     something, so none is missed; Tailscale itself is only retired once that list is empty and he has tried it.
     Dec 11 (the owner: "all need to just auto connect"): AI sharing, the home server's AI, its services, server apps,
     folder sync, alerts, Remote desktop's check, Send logs and the firewall moved, "Your devices only" in Settings,
-    the services started from the Store's Mantel copy (docs/TAILSCALE-MOVE.md, "Where it stands"); still to do there:
-    Hearth Link file sending, the ad blocker's per-device switches, the network on by itself (needs testing on a device)
+    the services started from the Store's Mantel copy (docs/TAILSCALE-MOVE.md, "Where it stands"). Dec 19 (the owner:
+    "Get everything working on hearth network even hearth forge finish up it"): Hearth Link file sending (Downloads ›
+    Hearth Link), the network on by itself once set up (asked once otherwise), wake from away through your devices at
+    home, the ad blocker's per-device switches, Hearth Files › Network by .hearth name, Hearth Forge finding its PC by
+    itself with Try again (needs testing on a device). Still to do: the phone (Hearth for Android has no Hearth Link
+    yet), then Tailscale's own pages go once the owner has tried it with Tailscale off
   - [x] Your home internet, anywhere (the owner, Dec 10: "Build our own" exit node): one of your PCs lets your own
     devices use its internet, another of yours uses it while away; routes back by themselves when that PC stops
     answering; Settings › Hearth network in both Settings apps (docs/TAILSCALE-MOVE.md, "Exit node on the Hearth

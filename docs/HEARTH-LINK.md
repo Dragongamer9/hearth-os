@@ -679,6 +679,21 @@ hints, smbpasswd's reason, the firewall, the image's packages), home-server.yml'
 Hearth's own config and a real gvfs: `hosts/linux/test/e2e_netshares.py`), and desktop-test.yml's Hearth Files with
 stand-in devices.
 
+## Send a file to your devices
+
+Taildrop's replacement (the owner, Dec 19, 2026; hosts/hearth-link/src/files.rs): Settings › Hearth network › Send
+files to your devices › Send a file… picks a file in Hearth Files' Open window and sends it to that device of yours
+over Hearth Link (end to end encrypted, directly or through the relay; no Tailscale, no router setting). It lands in
+**Downloads › Hearth Link** there, with a notification saying who sent what; a name that's taken gets " (2)", nothing is
+ever written over, and a sending that stops halfway leaves nothing behind (its hash is checked before it's kept).
+Only your own devices (paired as Mine) can send or be sent to; "Receive files from my devices" turns receiving off.
+Calls: `files.send {peer, path, wait?}` (peer: id, name or `.hearth` name), `files.status`, `files.receive {on}`;
+between devices `files.put`. Mantel: `hearth-link-settings files-send ID [PATH] | files-status | files-receive on|off`.
+
+Waking a PC from anywhere: `net.wake {peer}` (Settings › Hearth network › Wake): the wake-up goes out from this
+device and from every other device of yours that answers, on its own network, so the one at home wakes the PC asleep
+there. A device learns each other's network cards while both are on.
+
 ## Local AI over Hearth Link
 
 `hosts/hearth-link/src/ai.rs`, a first version. A device with a strong graphics card shares a model server you

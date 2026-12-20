@@ -41,7 +41,21 @@ for f in ("ask.json","done.json"):
 SHOT_WAIT=6 run forge-8-rig hearth-forge 0 env $FENV "$FA" --page rig --open backrooms-crawler
 SHOT_WAIT=6 run forge-9-animate hearth-forge 0 env $FENV "$FA" --page animate --open backrooms-crawler
 SHOT_WAIT=7 run forge-10-rigged hearth-forge 0 env $FENV "$FA" --page rigged --open backrooms-crawler
+# Found by itself over the Hearth network (docs/TAILSCALE-MOVE.md): nothing on this PC (HEARTH_FORGE_LOCAL is a closed
+# port), one of your devices, chris-hearth.hearth, answers (its address here is this runner's own service)
+mkdir -p "$FFX/net"
+printf '%s' '{"on": true, "running": true, "address": "10.77.41.12", "host": "chris-hearth-laptop.hearth", "peers": [{"id": "pc1", "name": "chris-hearth", "host": "chris-hearth.hearth", "address": "127.0.0.1", "connected": true, "relay": false}]}' > "$FFX/net/net.json"
+NETFX="HEARTH_FORGE_LOCAL=http://127.0.0.1:9 HEARTH_NET_FIXTURE=$FFX/net"
+SHOT_WAIT=7 run forge-11-found-on-hearth-network hearth-forge 0 env $FENV $NETFX "$FA"
+swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+SHOT_WAIT=7 run forge-11-found-on-hearth-network-150 hearth-forge 0 env $FENV $NETFX "$FA"
+swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
 kill $fs $fg 2>/dev/null; wait $fs $fg 2>/dev/null
+# none of your PCs answers: a plain message and Try again
+SHOT_WAIT=8 run forge-12-none-answers hearth-forge 0 env $FENV $NETFX "$FA"
+swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+SHOT_WAIT=8 run forge-12-none-answers-150 hearth-forge 0 env $FENV $NETFX "$FA"
+swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
 # the Nvidia PC not reachable: what to do about it
 SHOT_WAIT=4 run forge-7-no-service hearth-forge 0 env $FENV "$FA"
 kill $ft 2>/dev/null; wait $ft 2>/dev/null

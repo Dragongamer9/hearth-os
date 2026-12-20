@@ -835,9 +835,16 @@ def ts_ping():
 
 
 def ts_send(peer, path=None):
-    st = ts_status()
+    """Send a file to one of your devices: over Hearth Link (the Hearth network's device, files.rs) first; Taildrop only
+    for a device that's only on Tailscale, while Tailscale is there (docs/TAILSCALE-MOVE.md)."""
+    try:
+        import hearth_net
+        hearth = hearth_net.is_hearth_peer(peer)
+    except Exception:  # noqa: BLE001 - no Hearth Link: Taildrop as before
+        hearth_net, hearth = None, False
+    st = ts_status() if not hearth else {}
     names = {p['name'] for p in st.get('peers', [])} | {p['dns'] for p in st.get('peers', [])}
-    if peer not in names or not re.fullmatch(r'[A-Za-z0-9.\-]{1,253}', peer):
+    if not re.fullmatch(r'[A-Za-z0-9.\-]{1,253}', peer or '') or not (hearth or peer in names):
         raise Fail('That isn\'t one of your devices')
     if not path:
         portal = os.path.join(HERE, 'hearth-portal')
@@ -856,10 +863,16 @@ def ts_send(peer, path=None):
         path = re.sub(r'^file://', '', paths[0])
     if not os.path.isfile(path):
         raise Fail('Pick a file to send')
+    if hearth:
+        try:
+            r = hearth_net.send_file(peer, path)
+        except RuntimeError as e:
+            raise Fail('Couldn\'t send it: %s' % str(e)[:200])
+        return {'sent': os.path.basename(path), 'to': peer, 'via': 'hearth', 'saved': r.get('saved', '')}
     code, out, err = ts(['file', 'cp', path, peer + ':'], 3600)
     if code != 0:
         raise Fail('Couldn\'t send it: %s' % (err.strip().splitlines() or ['Tailscale said no'])[-1][:200])
-    return {'sent': os.path.basename(path), 'to': peer}
+    return {'sent': os.path.basename(path), 'to': peer, 'via': 'tailscale'}
 
 
 def wired_cards():
