@@ -1036,7 +1036,7 @@ def status():
            'pricePerGbMonth': PRICE_GB_MONTH, 'pricePerGbMonth2027': PRICE_GB_MONTH_2027,
            'local': {'files': len(loc), 'bytes': sum(x['size'] for x in loc), 'missing': 0, 'missingBytes': 0}}
     if not d.get('endpoint'):
-        out['why'] = 'Not set up: every model comes from its own source, as before'
+        out['why'] = 'Every model comes from its own maker, as before. Connect your bucket below'
         return out
     ak, sk = keys()
     out['keyHint'] = ('…' + ak[-4:]) if ak else ''

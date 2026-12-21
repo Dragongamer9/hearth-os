@@ -141,7 +141,7 @@ class Connect(Base):
         self.assertEqual(ms.keys(), ('', ''))
         self.assertIsNone(ms.config())
         self.assertFalse(ms.load()['keepUploading'])
-        self.assertIn('Not set up', ms.status()['why'])
+        self.assertFalse(ms.status()['setUp'])
 
     def test_not_set_up_uses_the_source(self):
         dest = os.path.join(self.work, 'f.bin')

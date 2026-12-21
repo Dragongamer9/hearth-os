@@ -4,7 +4,7 @@
 MS=/tmp/model-storage-shots; rm -rf "$MS"; mkdir -p "$MS/new" "$MS/up" "$MS/done" "$MS/bad" "$MS/home/.config/nimbus"
 cat > "$MS/new/hearth_model_store.py-status.json" <<'JSON'
 {"setUp": false, "endpoint": "", "bucket": "hearth-models", "keepUploading": false, "keyHint": "", "connected": false,
- "why": "Not set up: every model comes from its own source, as before", "upload": {}, "fallbacks": [], "freeGb": 10.0,
+ "why": "Every model comes from its own maker, as before. Connect your bucket below", "upload": {}, "fallbacks": [], "freeGb": 10.0,
  "pricePerGbMonth": 0.015, "pricePerGbMonth2027": 0.0185, "local": {"files": 184, "bytes": 212400000000, "missing": 0, "missingBytes": 0}}
 JSON
 cat > "$MS/up/hearth_model_store.py-status.json" <<'JSON'
@@ -37,9 +37,12 @@ ME="HOME=$MS/home XDG_CONFIG_HOME=$MS/home/.config XDG_STATE_HOME=$MS/home/.loca
 run model-storage-1-not-set-up hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/new" "$BIN/hearth-settings-app" --page ai-models
 run model-storage-2-uploading hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/up" "$BIN/hearth-settings-app" --page ai-models
 run model-storage-3-all-stored hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/done" "$BIN/hearth-settings-app" --page ai-models
+run model-storage-2b-uploads hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/up" "$BIN/hearth-settings-app" --page ai-models --focus "Stop"
+run model-storage-3b-uploads hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/done" "$BIN/hearth-settings-app" --page ai-models --focus "Upload"
 run model-storage-4-wrong-key hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/bad" "$BIN/hearth-settings-app" --page ai-models
 swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
 run model-storage-5-uploading-150 hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/up" "$BIN/hearth-settings-app" --page ai-models
+run model-storage-5b-uploads-150 hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/up" "$BIN/hearth-settings-app" --page ai-models --focus "Stop"
 run model-storage-6-not-set-up-150 hearth-settings 0 env $ME HEARTH_JOB_FIXTURES="$MS/new" "$BIN/hearth-settings-app" --page ai-models
 swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.3
 [ -z "$(ls -A "$MS/home/.config/nimbus")" ] && echo "::notice title=model storage settings::opening it saved nothing" || echo "::error title=model storage settings::opening it wrote $(ls "$MS/home/.config/nimbus")"

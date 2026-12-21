@@ -25,6 +25,7 @@ SetPage {
     readonly property bool uploading: !!up && up.running === true
     function say(t, b) { msg = t; bad = !!b; }
     function gb(b) { const g = (b || 0) / 1e9; return g >= 100 ? Math.round(g) + " GB" : g >= 1 ? g.toFixed(1) + " GB" : Math.round((b || 0) / 1e6) + " MB"; }
+    function shortEp(e) { const h = (e || "").replace(/^https?:\/\//, ""); const i = h.indexOf("."); return i > 10 ? h.slice(0, 6) + "…" + h.slice(i) : h; }
     function usd(v) { return "$" + (v || 0).toFixed(2); }
     function refresh() { job.run(["status"], r => { page.st = r; page.loading = false; if (!r.setUp) page.editing = true; }, e => { page.loading = false; page.say(e, true); }); }
     function act(args, ok) { aj.run(args, r => { if (ok) page.say(ok); page.refresh(); }, e => { page.say(e, true); page.refresh(); }); }
@@ -63,7 +64,7 @@ SetPage {
         title: page.conn ? "Connected to " + page.st.bucket : page.setUp ? "Not connected" : "Not set up"
         chip: page.conn ? "Connected" : page.setUp ? "Using the original sources" : "Off"
         chipKind: page.conn ? "ok" : page.setUp ? "warn" : "off"
-        sub: !page.st ? "" : page.conn ? page.st.endpoint + " · key " + page.st.keyHint : page.st.why
+        sub: !page.st ? "" : page.conn ? page.shortEp(page.st.endpoint) + " · key " + page.st.keyHint : page.st.why
         value: page.setUp && !page.conn ? "Try again" : ""
         onActivated: if (page.setUp && !page.conn) page.refresh()
     }
@@ -80,7 +81,7 @@ SetPage {
     SetRow {
         visible: page.setUp && !page.editing
         icon: "key"; title: "Endpoint, bucket and key"
-        sub: page.st ? page.st.endpoint + " · " + page.st.bucket + (page.st.keyHint ? " · key " + page.st.keyHint : "") : ""
+        sub: page.st ? page.shortEp(page.st.endpoint) + " · " + page.st.bucket + (page.st.keyHint ? " · key " + page.st.keyHint : "") : ""
         value: "Change"
         onActivated: { page.editing = true; endpoint.text = page.st.endpoint; bucket.text = page.st.bucket; }
     }

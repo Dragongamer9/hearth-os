@@ -88,6 +88,16 @@ pub fn gb(bytes: f64) -> String {
     }
 }
 
+/// The endpoint short enough for a row at any scale: "d1a034….r2.cloudflarestorage.com" (the account id is 32
+/// characters with no place to wrap).
+pub fn short_endpoint(e: &str) -> String {
+    let host = e.trim_start_matches("https://").trim_start_matches("http://");
+    match host.split_once('.') {
+        Some((acct, rest)) if acct.len() > 10 && acct.is_ascii() => format!("{}….{rest}", &acct[..6]),
+        _ => host.to_string(),
+    }
+}
+
 pub fn usd(v: &Value) -> String {
     format!("${:.2}", v.as_f64().unwrap_or(0.0))
 }
@@ -243,7 +253,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     let conn = v["connected"] == true;
     let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
     if conn {
-        c = c.push(srow(&p, G::Check, format!("Connected to {}", s("bucket")), format!("{} · key {}", s("endpoint"), s("keyHint")), sec_chip(&p, "Connected", true)));
+        c = c.push(srow(&p, G::Check, format!("Connected to {}", s("bucket")), format!("{} · key {}", short_endpoint(&s("endpoint")), s("keyHint")), sec_chip(&p, "Connected", true)));
         let stored = &v["stored"];
         c = c.push(srow(&p, G::Drive, format!("{} stored · {} files", gb(stored["bytes"].as_f64().unwrap_or(0.0)), stored["objects"].as_u64().unwrap_or(0)), cost_words(v), Space::new().into()));
     } else if set_up {
@@ -254,7 +264,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
 
     c = c.push(head(&p, "Use my Cloudflare R2"));
     if set_up && !st.editing {
-        c = c.push(srow(&p, G::Lock, "Endpoint, bucket and key", format!("{} · {}{}", s("endpoint"), s("bucket"), if s("keyHint").is_empty() { String::new() } else { format!(" · key {}", s("keyHint")) }), button(&p, "Change", Kind::Normal, Some(Msg::Edit))));
+        c = c.push(srow(&p, G::Lock, "Endpoint, bucket and key", format!("{} · {}{}", short_endpoint(&s("endpoint")), s("bucket"), if s("keyHint").is_empty() { String::new() } else { format!(" · key {}", s("keyHint")) }), button(&p, "Change", Kind::Normal, Some(Msg::Edit))));
     } else {
         c = c.push(note(&p, "In Cloudflare: R2 › your bucket (private) › Settings › S3 API shows the endpoint. R2 › Manage API tokens › Create an Object Read & Write token for that bucket shows the Access Key ID and Secret once. They're kept in the system's password store, never in a file.", false));
         let w = Length::Fixed(sz(420.0));
@@ -349,6 +359,7 @@ mod tests {
         assert_eq!(gb(1.5e9), "1.5 GB");
         assert_eq!(gb(340e6), "340 MB");
         assert_eq!(gb(212.4e9), "212 GB");
+        assert_eq!(short_endpoint("https://d1a0347b6b65a678762f776709121b4c.r2.cloudflarestorage.com"), "d1a034….r2.cloudflarestorage.com");
         let st = json!({"stored": {"costMonth": 1.5, "costMonth2027": 1.85}, "pricePerGbMonth": 0.015, "pricePerGbMonth2027": 0.0185, "freeGb": 10.0});
         let w = cost_words(&st);
         assert!(w.contains("About $1.50 a month"), "{w}");
