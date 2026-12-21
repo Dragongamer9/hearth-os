@@ -584,9 +584,18 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let f = whisper::model_file(id.as_str());
             let url = whisper::model_url(&id);
             let id2 = id.clone();
+            let key = format!("hf/ggerganov/whisper.cpp/main/ggml-{id}.bin");
             return Task::perform(
                 bg(move || {
                     let _ = std::fs::create_dir_all(&dir);
+                    // Model storage (Settings › Hearth › AI › Model storage): your own copy in your R2 bucket first,
+                    // checked against the same SHA-1; when it isn't there (or isn't set up) Hugging Face as before.
+                    let store = run::shell_helper("hearth_model_store.py");
+                    let fl = f.to_string_lossy().to_string();
+                    let r2 = run::blocking(&run::args(&["python3", &store, "fetch", &key, &fl, "--sha1", sha]));
+                    if r2.ok && f.is_file() {
+                        return r2;
+                    }
                     let part = f.with_extension("bin.part");
                     let o = run::blocking(&run::args(&["curl", "-fL", "--retry", "3", "-C", "-", "-o", &part.to_string_lossy(), &url]));
                     if !o.ok {
@@ -598,6 +607,8 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         return run::Output { ok: false, code: 1, out: String::new(), err: "the file that came isn't whisper.cpp's (its SHA-1 doesn't match), so it was thrown away".into() };
                     }
                     let _ = std::fs::rename(&part, &f);
+                    // sent to your bucket when Keep uploading is on
+                    let _ = run::blocking(&run::args(&["python3", &store, "got", &key, &fl]));
                     s
                 }),
                 move |o| Msg::Got(format!("model:{id2}"), o.unwrap_or(run::Output { ok: false, code: -1, out: String::new(), err: "it stopped".into() })),
