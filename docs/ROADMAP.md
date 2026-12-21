@@ -8,6 +8,20 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Hearth Forge: monsters made by AI (the owner, Dec 21: "why are the monsters like super low quality and look fake
+  like toys", "Yes do it for the monsters"; checklist docs/mockups/checklists/forge-liquid-glass.md, 05 Monsters' added
+  rows). Make › Monsters makes each monster on the Nvidia PC by default, one job each in its queue: its settings and
+  words (kind, body, skin, parts, size in feet, scary, rank, element, colours) become a detailed concept picture in a
+  neutral A or T pose on a plain background (Hearth Imagine's picture model, never a toy, plastic or figurine), then
+  Hunyuan3D 2.1 (or TRELLIS.2, Forge › Settings › Monsters made by AI) at full detail with PBR textures (the texture
+  step on every core, no face reduction), then UniRig (or Puppeteer) rigs it and it gets its moves (Idle, Walk, Run,
+  Attack, Hit, Die); its game numbers from monster_numbers as before. Roll 6 queues six with the locks kept; each step
+  shows live ("Monster 2 of 6 · Concept picture ✓ · Shape ✓ · Textures (PBR) … · about 40 min left"); it waits while
+  you play; the finished one comes into ~/Hearth/Forge/monsters, shown as its real textured model with Open in viewer.
+  The parts generator stays as Quick sketch (a choice on the tab), and when the PC is off, busy or missing a model it
+  says why with Try again and Quick sketch. Tests: test_forge_gen.py (AIMonsters), test_forge_rig.py (MonsterJob),
+  test_hearth_forge.py (Monsters); pictures forge-glass-*-05/24/25-monsters. Ships as a Hearth Store update of Hearth
+  Forge (needs testing on a device: the owner's RTX 5070)
 - [x] Model storage: your own copy of every AI model in your private Cloudflare R2 bucket (the owner, Dec 20: "self host
   all the AI models"). Settings › Hearth › AI › Model storage in both Settings apps (Use my Cloudflare R2 with Test and
   Remove, Connected checked live, what's stored and the monthly cost, Upload what this PC has, Keep uploading new ones);

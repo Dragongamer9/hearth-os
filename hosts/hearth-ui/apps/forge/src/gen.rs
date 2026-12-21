@@ -8,6 +8,12 @@
 //! Tripo3D with your key when the PC is off, its cost asked first. Everything made is kept in
 //! ~/Hearth/Forge/<characters|clothing|weapons|items|monsters>/ with its words, locks and settings; each generator's
 //! choices are remembered (forge.json, "gen.<name>"). Every character is an adult and always clothed.
+//!
+//! Monsters are made by AI by default (the owner, Dec 21, 2026: the parts monsters looked "fake like toys"): Roll 6
+//! and Make send the settings to the Nvidia PC (POST /monsters), which makes each one start to end in its queue (a
+//! concept picture, Hunyuan3D 2.1 or TRELLIS.2 with PBR textures, UniRig or Puppeteer, its moves); each finished one
+//! is brought into ~/Hearth/Forge/monsters (forge_gen.py adopt) and shown as its real textured model. The parts
+//! generator stays as Quick sketch: picked on the tab, or offered with Try again when the PC is off or can't.
 
 use crate::rig;
 use crate::view3d::{self, Cam, Look, Mesh};
@@ -22,6 +28,7 @@ use iced::{mouse, Color, Element, Length, Padding, Task};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 type E<'a> = Element<'a, Msg>;
 
@@ -76,6 +83,25 @@ pub enum GMsg {
     DragEnd,
     DragTo(f32),
     Zoom(f32),
+    /// The Nvidia PC's answer to AI monsters (Roll: true), or why not.
+    MonstersQueued(bool, Result<Value, String>),
+    /// The fallback card's buttons: the same again, the parts generator now, or keep waiting (the PC's playing).
+    TryAgain,
+    QuickSketch,
+    KeepWaiting,
+    /// A made monster's model.glb read for the viewport (its real textures), or why it can't be.
+    Full(String, Result<Arc<crate::full::Full>, String>),
+    OpenViewer,
+}
+
+/// Why AI monsters can't be made right now, with what to do: Try again (when it could work again), Quick sketch (the
+/// parts generator, now, from these settings), or Keep waiting (they're queued; the PC's playing).
+#[derive(Debug, Clone)]
+pub struct Fallback {
+    pub why: String,
+    pub roll: bool,
+    pub retry: bool,
+    pub settings: Option<Value>,
 }
 
 #[derive(Default)]
@@ -111,6 +137,13 @@ pub struct GenState {
     pub zoom: f32,
     /// An outfit being made by the AI, one garment per piece its words name, each worn into the same outfit.
     pub outfit: Option<OutfitJob>,
+    /// AI monsters that can't be made right now: why, and Try again / Quick sketch.
+    pub fallback: Option<Fallback>,
+    /// The picked AI monster's model.glb itself (its real textures), by its folder, and why one couldn't be drawn.
+    pub full: Option<(String, Arc<crate::full::Full>)>,
+    pub full_why: HashMap<String, String>,
+    /// When this window opened (seconds): a monster that failed before it isn't brought up again.
+    pub since: i64,
 }
 
 pub struct OutfitJob {
@@ -197,7 +230,7 @@ pub fn settings(a: &App, g: &str) -> Value {
         "characters" => json!({"kind": "Any", "height": 0.55, "build": 0.4, "bust": 0.45, "hips": 0.5, "variety": 0.7, "eyes": "#7fd8ff", "hair_colours": ["#eeeef2", "#1a1a26"], "extras": [], "face": "Soft", "physics": true}),
         "clothing" => json!({"style": "Goth", "material": "Satin", "pattern": "Stripes", "colours": ["#111111", "#e8e4f0", "#6b1e2e"], "frills": 0.7, "skirt": 0.3, "wear": 0.1, "pieces": {}}),
         "weapons" => json!({"group": "weapons", "kind": "Sword", "blade": "Moon steel", "guard_mat": "Gold", "grip_mat": "Leather", "rarity": 3, "element": "Ice", "length": 0.5, "width": 0.4, "curve": 0.1, "guard": 0.6, "grip": 0.4, "engraving": 0.5, "gems": 0.3}),
-        _ => json!({"kind": "Spider (Taratect)", "plan": "8 legs", "skin": "Chitin", "parts": ["Extra eyes", "Fangs", "Armour plates"], "size": 0.35, "scary": 0.75, "rank": 3}),
+        _ => json!({"kind": "Spider (Taratect)", "plan": "8 legs", "skin": "Chitin", "parts": ["Extra eyes", "Fangs", "Armour plates"], "size": 0.35, "scary": 0.75, "rank": 3, "element": "None", "maker": "ai"}),
     };
     for (k, x) in d.as_object().cloned().unwrap_or_default() {
         if v.get(&k).is_none() {
@@ -265,6 +298,9 @@ fn newest(g: &'static str) -> Vec<(String, Value)> {
 
 pub fn open(a: &mut App, g: &'static str) -> Task<Msg> {
     let mut t = Vec::new();
+    if a.gn.since == 0 {
+        a.gn.since = hearth_oss::now();
+    }
     if a.gn.kinds.is_null() && a.gn.asked.insert("kinds".into()) {
         let argv = helper(&["kinds"], &a.pref("creatorDir", ""));
         t.push(Task::perform(run::spawn(argv), |o| Msg::Gen(GMsg::Kinds(o.json()))));
@@ -328,7 +364,78 @@ fn load_for(a: &mut App, g: &'static str) -> Task<Msg> {
     if g == "weapons" {
         t.push(held_for(a));
     }
+    t.push(want_full(a, g));
     Task::batch(t)
+}
+
+/// Monsters made by AI (made: "ai" with its model.glb): the picked one's model.glb itself read for the viewport, so
+/// it shows with its real textures (full.rs, as Make a model does), once; drawn by the processor it stays the preview.
+fn want_full(a: &mut App, g: &str) -> Task<Msg> {
+    if g != "monsters" || !hearth_ui::app::gpu_started() || crate::full::broken() {
+        return Task::none();
+    }
+    let Some((d, it)) = picked(a, g).map(|(d, v)| (d.clone(), v.clone())) else { return Task::none() };
+    if s(&it, "made") != "ai" || a.gn.full.as_ref().map(|f| f.0 == d).unwrap_or(false) || a.gn.full_why.contains_key(&d) {
+        return Task::none();
+    }
+    let glb = Path::new(&d).join("model.glb");
+    if !glb.is_file() || !a.gn.asked.insert(format!("{d}#full")) {
+        return Task::none();
+    }
+    let key = d.bytes().fold(1469598103934665603u64, |h, c| (h ^ c as u64).wrapping_mul(1099511628211));
+    let d2 = d.clone();
+    Task::perform(
+        forge::bg(move || -> Result<Arc<crate::full::Full>, String> {
+            let b = std::fs::read(&glb).map_err(|e| format!("its model.glb couldn't be read ({e})"))?;
+            crate::full::load(&b, key).map(Arc::new)
+        }),
+        move |r| Msg::Gen(GMsg::Full(d2.clone(), r.unwrap_or_else(|| Err("it stopped while reading".into())))),
+    )
+}
+
+/// The monster settings' maker: "ai" (the Nvidia PC, the default) or "sketch" (Quick sketch: from parts, here).
+fn maker(a: &App) -> String {
+    let m = s(&settings(a, "monsters"), "maker");
+    if m == "sketch" { m } else { "ai".into() }
+}
+
+/// AI monsters asked of the Nvidia PC's Forge service: six rolled (the locks kept) or the settings as they are, each
+/// made start to end in its queue; or why not, with Try again and Quick sketch.
+fn monster_ai(a: &mut App, roll: bool, from: Option<Value>) -> Task<Msg> {
+    a.gn.fallback = None;
+    let v = from.clone().unwrap_or_else(|| settings(a, "monsters"));
+    if a.up != Some(true) {
+        a.gn.said.clear();
+        a.gn.fallback = Some(Fallback { why: "The Nvidia PC isn't reachable (it's off, asleep or not set up), so AI monsters can't be made right now.".into(), roll, retry: true, settings: from });
+        return Task::none();
+    }
+    let mut v = v;
+    v["roll"] = json!(hearth_oss::now() % 1_000_000_007);
+    let body = json!({"settings": v, "n": if roll { 6 } else { 1 }, "roll": roll, "model": a.pref("monsterModel", "hunyuan3d-2.1"), "rigger": a.pref("monsterRigger", "unirig")});
+    let b = a.base.clone();
+    a.gn.said = if roll { "Asking the Nvidia PC for six monsters…".into() } else { "Asking the Nvidia PC…".into() };
+    Task::perform(forge::bg(move || forge::post_json(&b, "/monsters", &body)), move |r| Msg::Gen(GMsg::MonstersQueued(roll, r.unwrap_or_else(|| Err("it stopped".into())))))
+}
+
+/// Quick sketch: the monster from parts here and now (the generator before AI): six rolled, or the settings as they
+/// are.
+fn quick_sketch(a: &mut App, roll: bool, from: Option<Value>) -> Task<Msg> {
+    a.gn.fallback = None;
+    let mut v = from.unwrap_or_else(|| settings(a, "monsters"));
+    v["roll"] = json!(hearth_oss::now() % 1_000_000_007);
+    let file = forge::data().join(if roll { "gen-monsters.json" } else { "gen-monsters-sketch.json" });
+    if hearth_ui::settings_file::write_json(&file, &v).is_err() {
+        a.gn.said = "Hearth Forge's own folder can't be written (~/.local/share/hearth/forge).".into();
+        return Task::none();
+    }
+    a.gn.busy = Some("monsters");
+    a.gn.said = "Sketching from parts…".into();
+    if roll {
+        let argv = helper(&["roll", "monsters", &file.to_string_lossy(), "--n", "6"], &a.pref("creatorDir", ""));
+        return Task::perform(run::spawn(argv), |o| Msg::Gen(GMsg::Rolled("monsters", o)));
+    }
+    let argv = helper(&["make", "monsters", &file.to_string_lossy()], &a.pref("creatorDir", ""));
+    Task::perform(run::spawn(argv), |o| Msg::Gen(GMsg::MadeOne("monsters", o)))
 }
 
 /// One character or outfit drawn by the creator at a time (each is the creator's own render).
@@ -463,6 +570,10 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             if a.gn.busy.is_some() {
                 return Task::none();
             }
+            // monsters: six made by AI on the Nvidia PC unless Quick sketch is picked
+            if g == "monsters" {
+                return if maker(a) == "ai" { monster_ai(a, true, None) } else { quick_sketch(a, true, None) };
+            }
             let mut v = settings(a, g);
             v["roll"] = json!(hearth_oss::now() % 1_000_000_007);
             let file = forge::data().join(format!("gen-{g}.json"));
@@ -504,7 +615,7 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             if let Some(st) = a.gn.items.get(&d).and_then(|x| x.get("settings")).cloned().filter(Value::is_object) {
                 let mut v = settings(a, g);
                 for (k, x) in st.as_object().cloned().unwrap_or_default() {
-                    if !matches!(k.as_str(), "locks" | "words" | "mode" | "view" | "light" | "roll" | "seed" | "name" | "_rolled" | "story" | "on" | "hand" | "everyone" | "glow" | "physics") {
+                    if !matches!(k.as_str(), "locks" | "words" | "mode" | "view" | "light" | "roll" | "seed" | "name" | "_rolled" | "story" | "on" | "hand" | "everyone" | "glow" | "physics" | "maker") {
                         v[k] = x;
                     }
                 }
@@ -530,6 +641,9 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             a.gn.play = None;
             a.gn.t = 0.0;
             a.gn.cache.clear();
+            if g == "monsters" {
+                return want_full(a, g);
+            }
         }
         GMsg::Mesh(d, m, rj, mj, w) => {
             if let Some(m) = m {
@@ -572,6 +686,9 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
                     }
                 }
                 save(a, gg, cur);
+            }
+            if gg == "monsters" {
+                return if maker(a) == "ai" { monster_ai(a, false, None) } else { quick_sketch(a, false, None) };
             }
             if gg == "characters" {
                 let file = forge::data().join("gen-characters.json");
@@ -627,6 +744,7 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
         }
         GMsg::TripoYes => {
             a.gn.tripo_ask = None;
+            a.gn.fallback = None;
             return tripo(a, g);
         }
         GMsg::TripoNo => a.gn.tripo_ask = None,
@@ -773,6 +891,73 @@ pub fn update(a: &mut App, m: GMsg) -> Task<Msg> {
             a.gn.last_x = Some(x);
         }
         GMsg::Zoom(dy) => a.gn.zoom = (a.gn.zoom.max(1.0) + dy * 0.15).clamp(1.0, 3.0),
+        GMsg::MonstersQueued(roll, r) => match r {
+            Ok(j) if j.get("ok").and_then(Value::as_bool) == Some(true) => {
+                let n = arr(&j, "ids").len();
+                a.gn.said = if n == 1 { "On the Nvidia PC: your monster is in its queue (picture, shape, textures, rig, moves).".into() } else { format!("On the Nvidia PC: {n} monsters in its queue, made one after another (picture, shape, textures, rig, moves).") };
+                if j.get("playing").and_then(Value::as_bool) == Some(true) {
+                    a.gn.fallback = Some(Fallback { why: "The Nvidia PC is busy with a game: your monsters wait in its queue until you stop playing.".into(), roll, retry: false, settings: None });
+                }
+                return Task::batch([crate::ping(&a.base), crate::load_made(&a.base)]);
+            }
+            Ok(j) => {
+                a.gn.said.clear();
+                let why = j.get("error").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| "the Nvidia PC couldn't start it".into());
+                a.gn.fallback = Some(Fallback { why: format!("AI monsters can't be made yet: {why}."), roll, retry: true, settings: None });
+            }
+            Err(e) => {
+                a.gn.said.clear();
+                a.gn.fallback = Some(Fallback { why: format!("The Nvidia PC couldn't start it: {e}."), roll, retry: true, settings: None });
+            }
+        },
+        GMsg::TryAgain => {
+            let Some(fb) = a.gn.fallback.take() else { return Task::none() };
+            return Task::batch([crate::ping(&a.base), monster_ai(a, fb.roll, fb.settings)]);
+        }
+        GMsg::QuickSketch => {
+            let Some(fb) = a.gn.fallback.take() else { return quick_sketch(a, false, None) };
+            return quick_sketch(a, fb.roll, fb.settings);
+        }
+        GMsg::KeepWaiting => a.gn.fallback = None,
+        GMsg::Full(d, r) => match r {
+            Ok(f) => {
+                a.gn.full_why.remove(&d);
+                if picked(a, "monsters").map(|(x, _)| *x == d).unwrap_or(false) {
+                    a.gn.full = Some((d, f));
+                    a.gn.cache.clear();
+                } else {
+                    a.gn.asked.remove(&format!("{d}#full"));
+                }
+            }
+            Err(e) => {
+                a.gn.full_why.insert(d, e);
+            }
+        },
+        GMsg::OpenViewer => {
+            let Some((d, _)) = picked(a, g).map(|(d, v)| (d.clone(), v.clone())) else { return Task::none() };
+            a.gn.said = "Opening it in a viewer…".into();
+            return Task::perform(
+                forge::bg(move || -> Result<String, String> {
+                    let f = Path::new(&d).join("model.glb");
+                    if !f.is_file() {
+                        return Err("Its model.glb isn't here: Make again to make it anew.".into());
+                    }
+                    let o = run::blocking(&run::args(&["xdg-mime", "query", "default", "model/gltf-binary"]));
+                    if o.ok && !o.out.trim().is_empty() {
+                        run::detached(&["xdg-open", &f.to_string_lossy()]);
+                        return Ok(format!("Opened in your 3D viewer ({}).", o.out.trim()));
+                    }
+                    if hearth_oss::which(&["hearth-3d"], &[]).is_some() {
+                        return Ok("hearth3d".into());
+                    }
+                    Err("There's no viewer for .glb files on this device: get Hearth 3D from the Hearth Store (or a glTF viewer such as F3D), then Open in viewer again.".into())
+                }),
+                |r| match r.unwrap_or_else(|| Err("it stopped".into())) {
+                    Ok(s) if s == "hearth3d" => Msg::Gen(GMsg::Send("hearth3d")),
+                    other => Msg::Gen(GMsg::Sent(other)),
+                },
+            );
+        }
         GMsg::Again => {
             // the picked one again with a new seed, every choice the same
             let Some((_, v)) = picked(a, g) else { return Task::none() };
@@ -842,6 +1027,10 @@ fn fit_now(a: &mut App) -> Task<Msg> {
 /// Make: the words read into the sliders by the helper first (so what it used is shown), then the AI.
 fn make(a: &mut App, g: &'static str) -> Task<Msg> {
     let words = s(&settings(a, g), "words");
+    // a monster is made from its sliders alone too (the words add to them)
+    if g == "monsters" && words.trim().is_empty() {
+        return if maker(a) == "ai" { monster_ai(a, false, None) } else { quick_sketch(a, false, None) };
+    }
     if words.trim().is_empty() {
         a.gn.said = "Say what to make first (Describe it).".into();
         return Task::none();
@@ -1216,13 +1405,37 @@ fn go<'a>(a: &'a App, what: &str) -> E<'a> {
         .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0))));
     let roll: E<'a> = if busy { roll_inner.into() } else { crate::k::click(roll_inner, Msg::Gen(GMsg::Roll), p.r(10.0)) };
     let make = crate::k::chip_x(&p, format!("✦ Make {what}"), true, false, Sz::Lg, (!busy).then_some(Msg::Gen(GMsg::Make)));
+    let how_line = match (g, g == "monsters" && maker(a) == "ai") {
+        ("monsters", true) => "Roll: six made by AI on the Nvidia PC, one after another · Make: this one · free",
+        ("monsters", false) => "Quick sketch: Roll and Make from parts here, instant and free",
+        _ => "Roll: from parts, instant and free · Make: AI on the Nvidia PC first, free",
+    };
     let mut c = column![
         row![container(roll).width(Length::FillPortion(2)), container(make).width(Length::FillPortion(3))].spacing(8.0),
-        container(t("Roll: from parts, instant and free · Make: AI on the Nvidia PC first, free", 12.0, p.muted)).width(Length::Fill).center_x(Length::Fill).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }),
+        container(t(how_line, 12.0, p.muted)).width(Length::Fill).center_x(Length::Fill).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }),
     ];
     let cost = tripo_cost(a, g);
     let bal = a.tripo.map(|b| format!("{} credits · ", forge::commas(b))).unwrap_or_default();
     c = c.push(container(row![t("If the PC is off: Tripo3D (your key)", 13.0, p.text), Space::new().width(Length::Fill), t(format!("{bal}this one {cost} credits, asked first"), 12.0, p.muted)]).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+    if let Some(fb) = a.gn.fallback.as_ref().filter(|_| g == "monsters") {
+        // red flags 20 and 22: what went wrong in plain words, and what to do now
+        let mut btns = Row::new().spacing(8.0);
+        if fb.retry {
+            btns = btns.push(crate::k::chip(&p, "Try again", true, Sz::Md, Some(Msg::Gen(GMsg::TryAgain))));
+        }
+        btns = btns.push(crate::k::chip(&p, if fb.roll { "Quick sketch 6 now" } else { "Quick sketch now" }, !fb.retry, Sz::Md, Some(Msg::Gen(GMsg::QuickSketch))));
+        if fb.retry && !fb.roll && a.up != Some(true) {
+            btns = btns.push(crate::k::chip(&p, format!("Tripo3D ({cost})"), false, Sz::Md, Some(Msg::Gen(GMsg::TripoYes))));
+        }
+        if !fb.retry {
+            btns = btns.push(crate::k::chip(&p, "Keep waiting", false, Sz::Md, Some(Msg::Gen(GMsg::KeepWaiting))));
+        }
+        c = c.push(card(&p, column![
+            t(fb.why.clone(), 13.0, p.text),
+            t("Quick sketch makes it from parts on this device: instant and free, simpler to look at.", 12.0, p.muted),
+            btns.wrap().vertical_spacing(6.0),
+        ].spacing(8.0)));
+    }
     if a.gn.tripo_ask == Some(g) {
         c = c.push(card(&p, column![
             t(format!("The Nvidia PC isn't reachable. Make it with Tripo3D for {cost} credits?"), 13.0, p.text),
@@ -1380,7 +1593,15 @@ fn side<'a>(a: &'a App) -> E<'a> {
         }
         _ => {
             c = c.push(w::h2(&p, "Make monsters")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
-            let mut say = Some(words(a, &v, "A labyrinth spider monster, black chitin with red markings…", "AI makes the body; the generator gives it legs, a rig, its moves and its numbers"));
+            // made by AI on the Nvidia PC (the default since the owner's Dec 21, 2026), or Quick sketch from parts here
+            let mk = maker(a);
+            let mm = if a.pref("monsterModel", "hunyuan3d-2.1") == "trellis-2" { "TRELLIS.2" } else { "Hunyuan3D 2.1" };
+            c = c.push(cap(&p, "Made with")).push(crate::k::seg(&p, vec![
+                (format!("AI ({mm})"), mk == "ai", Some(Msg::Gen(GMsg::Set("maker", json!("ai"))))),
+                ("Quick sketch".to_string(), mk == "sketch", Some(Msg::Gen(GMsg::Set("maker", json!("sketch"))))),
+            ]));
+            let note = if mk == "ai" { "AI draws it, makes it in 3D with real textures, rigs it and gives it its moves; the numbers come from these settings" } else { "Made from parts on this device: instant and free, simpler to look at" };
+            let mut say = Some(words(a, &v, "A labyrinth spider monster, black chitin with red markings…", note));
             if words_first {
                 c = c.push(say.take().unwrap());
             }
@@ -1412,7 +1633,9 @@ fn side<'a>(a: &'a App) -> E<'a> {
                     .push(cap(&p, "Skin")).push(seg_of(&p, &strs(k, "skins"), &s(&v, "skin"), "skin"))
                     .push(slider(&p, &v, "size", "Size", format!("{ft:.0} ft {}", if matches!(s(&v, "plan").as_str(), "2 legs" | "Flying") { "tall" } else { "across" })))
                     .push(slider(&p, &v, "scary", "Scary", ["cute", "odd", "mean", "nasty", "horrifying"][((f(&v, "scary", 0.75) * 4.0).round() as usize).min(4)].to_string()))
-                    .push(cap(&p, "Rank")).push(crate::k::seg(&p, ranks.iter().enumerate().map(|(i, x)| (x.clone(), *x == cur_rank, Some(Msg::Gen(GMsg::Set("rank", json!(i)))))).collect()));
+                    .push(cap(&p, "Rank")).push(crate::k::seg(&p, ranks.iter().enumerate().map(|(i, x)| (x.clone(), *x == cur_rank, Some(Msg::Gen(GMsg::Set("rank", json!(i)))))).collect()))
+                    .push(row![cap(&p, "Element"), Space::new().width(Length::Fill), lock(&p, &v, "element")].align_y(iced::Center))
+                    .push(seg_of(&p, &strs(k, "elements"), &s(&v, "element"), "element"));
             }
             if let Some(x) = say.take() {
                 c = c.push(x);
@@ -1479,7 +1702,10 @@ fn middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
         }
         _ => {
             let walk = a.gn.play.as_deref() == Some("Walk");
-            crate::k::chip(&p, if walk { "❚❚ Walk" } else { "▶ Walk" }, walk, Sz::Sm, Some(Msg::Gen(GMsg::Play("Walk".into()))))
+            let walk_c = crate::k::chip(&p, if walk { "❚❚ Walk" } else { "▶ Walk" }, walk, Sz::Sm, Some(Msg::Gen(GMsg::Play("Walk".into()))));
+            // an AI monster's model.glb in the system's 3D viewer (or Hearth 3D), as Make a model's Open in viewer
+            let glb = pick.map(|(d, x)| s(x, "made") == "ai" && Path::new(d).join("model.glb").is_file()).unwrap_or(false);
+            row![walk_c, crate::k::chip(&p, "Open in viewer", false, Sz::Sm, glb.then_some(Msg::Gen(GMsg::OpenViewer)))].spacing(8.0).into()
         }
     };
     let mut change_c = Column::new().push(crate::k::chip(&p, "Change it with words…", false, Sz::Sm, pick.is_some().then_some(Msg::Gen(GMsg::Change(String::new())))));
@@ -1570,7 +1796,19 @@ fn middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
                 _ => None,
             };
             let li = view3d::LIGHTS.iter().position(|l| l.0 == light).unwrap_or(4);
-            canvas_w(view3d::Viewport { rig: ov, on_rig: None, mesh, cam: a.cam, look: look_of(&v), light: li, floor: true, cache: &a.gn.cache, on_cam: Msg::Cam }).width(Length::Fill).height(Length::Fill).into()
+            // an AI monster standing still: its model.glb itself with its real textures (full.rs) over the room; while
+            // a move plays, the posed preview (its rig moves the preview's points)
+            let fm = a.gn.full.as_ref().filter(|f| f.0 == *d && ov.is_none() && a.gn.play.is_none() && matches!(view.as_str(), "real" | "clay")).map(|f| f.1.clone());
+            let room = canvas_w(view3d::Viewport { rig: ov, on_rig: None, mesh: if fm.is_some() { None } else { mesh }, cam: a.cam, look: look_of(&v), light: li, floor: true, cache: &a.gn.cache, on_cam: Msg::Cam }).width(Length::Fill).height(Length::Fill);
+            match fm {
+                Some(f) => {
+                    let l = view3d::LIGHTS[li];
+                    let lin = |c: u8| (c as f32 / 255.0).powf(2.2);
+                    let prog = crate::full::Program { full: f, cam: a.cam, look: if view == "clay" { 1 } else { 0 }, light: [lin(l.1[0]), lin(l.1[1]), lin(l.1[2]), l.4] };
+                    iced::widget::Stack::with_children(vec![room.into(), iced::widget::Shader::new(prog).width(Length::Fill).height(Length::Fill).into()]).width(Length::Fill).height(Length::Fill).into()
+                }
+                None => room.into(),
+            }
         }
         None => container(t("Roll 6, or describe it and Make it", 13.0, p.muted)).center(Length::Fill).into(),
     };
@@ -1635,16 +1873,67 @@ fn state_line(a: &App, g: &str, it: &Value) -> (String, String) {
             }
         }
     }
+    if g == "monsters" {
+        if let Some(x) = monster_queue_line(a) {
+            return x;
+        }
+    }
     if it.is_null() {
         return ("READY".into(), "Nothing made yet".into());
     }
     let steps = it.get("steps").cloned().unwrap_or(Value::Null);
     match g {
+        "monsters" if !steps.is_null() && s(it, "made") == "ai" => {
+            let line = [("picture", "Picture"), ("shape", "shape"), ("textures", "textures"), ("rig", "rig"), ("moves", "moves")].iter().filter_map(|(k, l)| steps.get(*k).and_then(Value::as_f64).map(|x| format!("{l} {}", took(x)))).collect::<Vec<_>>().join(" · ");
+            let mut c = line.chars();
+            ("DONE".into(), c.next().map(|x| x.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default())
+        }
         "monsters" if !steps.is_null() => ("DONE".into(), format!("Shape {:.1} s · rig {:.1} s · moves {:.1} s", f(&steps, "shape", 0.0), f(&steps, "rig", 0.0), f(&steps, "moves", 0.0))),
         "characters" => ("READY".into(), "All parts from your packs · no AI needed this time".into()),
         "clothing" => ("READY".into(), format!("{} · made from your packs' pieces", s(it, "name"))),
         _ => ("READY".into(), "Grip point and swing arc set for the fighting".into()),
     }
+}
+
+/// AI monsters in the Nvidia PC's queue, live from its status (red flag 18): the one being made with each step
+/// (✓ done, … now), which of its batch it is, and about how long until the queue's monsters are all made.
+fn monster_queue_line(a: &App) -> Option<(String, String)> {
+    if a.up != Some(true) {
+        return None;
+    }
+    let q: Vec<&Value> = arr(&a.status, "queue").into_iter().filter(|x| x.get("monster").and_then(Value::as_bool) == Some(true)).collect();
+    if q.is_empty() {
+        return None;
+    }
+    let n = q.len();
+    let more = if n > 1 { format!(" · {} more after it", n - 1) } else { String::new() };
+    let run = a.status.get("running").filter(|r| !r.is_null() && q.iter().any(|x| x.get("id") == r.get("id")));
+    let Some(r) = run else {
+        let playing = a.status.get("playing").and_then(Value::as_bool) == Some(true);
+        let what = if n == 1 { "1 monster".to_string() } else { format!("{n} monsters") };
+        return Some(("WAITING".into(), if playing { format!("{what} in the Nvidia PC's queue · waiting while you play…") } else { format!("{what} in the Nvidia PC's queue · starting…") }));
+    };
+    let pl = r.get("pipeline").cloned().unwrap_or(Value::Null);
+    let mut parts: Vec<String> = Vec::new();
+    let mut each = 0.0;
+    for x in arr(&pl, "steps") {
+        each += f(x, "est", 60.0);
+        let label = s(x, "label");
+        match s(x, "state").as_str() {
+            "done" => parts.push(format!("{label} ✓")),
+            "running" => parts.push(format!("{label} …")),
+            "failed" => parts.push(format!("{label} ✗")),
+            "skipped" => {}
+            _ => parts.push(label),
+        }
+    }
+    let b = pl.get("batch").cloned().unwrap_or(Value::Null);
+    let which = match (b.get("i").and_then(Value::as_u64), b.get("n").and_then(Value::as_u64)) {
+        (Some(i), Some(nb)) if nb > 1 => format!("Monster {i} of {nb}"),
+        _ => s(r, "id"),
+    };
+    let left = (f(r, "left", 0.0) + each * (n as f64 - 1.0)) / 60.0;
+    Some(("MAKING".into(), format!("{which} · {} · about {:.0} min left{more}", parts.join(" · "), left.ceil().max(1.0))))
 }
 
 fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
@@ -1859,7 +2148,7 @@ pub fn ticking(a: &App) -> bool {
 /// its moves (a monster: UniRig, then Attack, Hit and Die added to its body's own moves), then brought into the
 /// generator's own folder with its card and game numbers (forge_gen.py adopt), where its page shows it.
 pub fn after_made(a: &mut App) -> Task<Msg> {
-    let mut t = vec![outfit_next(a)];
+    let mut t = vec![outfit_next(a), monsters_made(a)];
     let making: Vec<(&'static str, String)> = a.gn.making.iter().map(|(g, id)| (*g, id.clone())).collect();
     for (g, id) in making {
         let Some(it) = a.item(&id).cloned() else { continue };
@@ -1912,7 +2201,7 @@ pub fn after_made(a: &mut App) -> Task<Msg> {
                     Ok(d) => d,
                     Err(e) => return run::Output { ok: false, code: 1, out: json!({"ok": false, "error": e}).to_string(), err: String::new() },
                 };
-                for f in ["preview.json", "rig.json", "preview-rig.json", "rigged.glb", "animated.glb", "moves.json"] {
+                for f in ["preview.json", "rig.json", "preview-rig.json", "rigged.glb", "animated.glb", "moves.json", "moves-ask.json", "rig-raw.json"] {
                     if !d.join(f).is_file() {
                         if let Some(x) = forge::made_file(&b, &id2, f) {
                             let _ = std::fs::write(d.join(f), x);
@@ -1925,4 +2214,72 @@ pub fn after_made(a: &mut App) -> Task<Msg> {
         ));
     }
     Task::batch(t)
+}
+
+/// Monsters the Nvidia PC made by AI (its monster jobs: "pipeline": "monster"), each brought into
+/// ~/Hearth/Forge/monsters once it's done (forge_gen.py adopt; adopted.json beside what was made says it's in), with
+/// its rig and moves; one that couldn't be made says why, with Try again and Quick sketch. Found from the made list
+/// itself, so ones made while Hearth Forge was closed come in when it's opened.
+fn monsters_made(a: &mut App) -> Task<Msg> {
+    let mut t = Vec::new();
+    let mine: Vec<Value> = a.made.iter().filter(|m| m.pointer("/ask/pipeline").and_then(Value::as_str) == Some("monster")).cloned().collect();
+    for it in mine {
+        let id = s(&it, "id");
+        if id.is_empty() {
+            continue;
+        }
+        let ask = it.get("ask").cloned().unwrap_or(Value::Null);
+        match it.pointer("/done/ok").and_then(Value::as_bool) {
+            Some(true) => {
+                // brought in on this device already (each device keeps its own monsters folder)
+                if forge::forge_dir().join(&id).join("adopted.json").is_file() || !a.gn.asked.insert(format!("adopt:{id}")) {
+                    continue;
+                }
+                if let Some(why) = it.pointer("/done/rigFailed").and_then(Value::as_str) {
+                    a.gn.said = format!("{}: {why}", s(&ask, "title"));
+                }
+                let file = forge::data().join(format!("gen-monsters-adopt-{}.json", slug_of(&id)));
+                let st = ask.get("genSettings").cloned().filter(Value::is_object).unwrap_or_else(|| settings(a, "monsters"));
+                let _ = hearth_ui::settings_file::write_json(&file, &st);
+                let (b, id2, creator) = (a.base.clone(), id.clone(), a.pref("creatorDir", ""));
+                t.push(Task::perform(
+                    forge::bg(move || -> run::Output {
+                        let d = match forge::ensure_local(&b, &id2) {
+                            Ok(d) => d,
+                            Err(e) => return run::Output { ok: false, code: 1, out: json!({"ok": false, "error": e}).to_string(), err: String::new() },
+                        };
+                        for f in ["preview.json", "rig.json", "preview-rig.json", "rigged.glb", "animated.glb", "moves.json", "moves-ask.json", "rig-raw.json", "rig-ask.json"] {
+                            if !d.join(f).is_file() {
+                                if let Some(x) = forge::made_file(&b, &id2, f) {
+                                    let _ = std::fs::write(d.join(f), x);
+                                }
+                            }
+                        }
+                        let o = run::blocking(&helper(&["adopt", "monsters", &file.to_string_lossy(), &d.to_string_lossy()], &creator));
+                        let _ = std::fs::remove_file(&file);
+                        o
+                    }),
+                    move |o| Msg::Gen(GMsg::MadeOne("monsters", o.unwrap_or(run::Output { ok: false, code: -1, out: String::new(), err: "it stopped".into() }))),
+                ));
+            }
+            Some(false) => {
+                let at = it.pointer("/done/at").and_then(Value::as_i64).unwrap_or(0);
+                if at >= a.gn.since && a.gn.since > 0 && a.gn.asked.insert(format!("failed:{id}")) {
+                    let why = it.pointer("/done/error").and_then(Value::as_str).unwrap_or("it stopped");
+                    a.gn.fallback = Some(Fallback { why: format!("{} couldn't be made: {why}", s(&ask, "title")), roll: false, retry: true, settings: ask.get("genSettings").cloned().filter(Value::is_object) });
+                }
+            }
+            None => {}
+        }
+    }
+    Task::batch(t)
+}
+
+fn slug_of(id: &str) -> String {
+    id.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
+}
+
+/// A time in seconds as the state line says it ("41 s", "2.8 min").
+fn took(secs: f64) -> String {
+    if secs < 90.0 { format!("{secs:.0} s") } else { format!("{:.1} min", secs / 60.0) }
 }

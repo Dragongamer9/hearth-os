@@ -113,7 +113,7 @@ Every character is an adult and always clothed.
 ## Board 4 (04-monsters): Monsters
 
 - [x] Make monsters — hosts/hearth-ui/apps/forge/src/gen.rs: "Make monsters"
-- [x] Describe it, and "AI makes the body; the generator gives it legs, a rig, its moves and its numbers" — hosts/hearth-ui/apps/forge/src/gen.rs: "AI makes the body; the generator gives it legs, a rig, its moves and its numbers"
+- [x] Describe it, and under it what makes it (Dec 21, 2026, the owner: "Yes do it for the monsters"; the board's line "AI makes the body; the generator gives it legs, a rig, its moves and its numbers" became what the AI does now) — hosts/hearth-ui/apps/forge/src/gen.rs: "AI draws it, makes it in 3D with real textures, rigs it and gives it its moves; the numbers come from these settings"
 - [x] Body: 2 legs / 4 legs / 6 / 8 legs / 10 / Snake / Slime / Flying — hosts/hearth-ui/apps/forge/src/gen.rs: "strs(k, "
 - [x] Kind: (24 kinds) ▾ — hosts/hearth-ui/apps/forge/src/gen.rs: "kinds ▾"
 - [x] Parts: Horns, Wings, Tail, Extra eyes, Fangs, Armour plates, Spikes, Pincers — hosts/hearth-ui/apps/forge/src/gen.rs: "Armour plates"
@@ -122,7 +122,7 @@ Every character is an adult and always clothed.
 - [x] Rank: F / E / D / C / B / A / S / SS — hosts/hearth-ui/apps/forge/src/gen.rs: "cap(&p, "
 - [x] Make the monster — hosts/hearth-ui/apps/forge/src/gen.rs: "the monster"
 - [x] ▶ Walk — hosts/hearth-ui/apps/forge/src/gen.rs: "▶ Walk"
-- [x] The monster in the viewport, made from parts by the helper (a made one by Hunyuan3D) — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def build_monster(s):"
+- [x] The monster in the viewport, made by AI on the Nvidia PC by default (Dec 21, 2026) and shown as its real textured model; from parts by the helper as Quick sketch — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def build_monster(s):"
 - [x] Card: name; rank · body · size; rigged · moves; skin with real materials; how it was made — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "def monster_numbers(s, m):"
 - [x] DONE · Shape · textures · rig · moves, each with its time — hosts/hearth-ui/apps/forge/src/gen.rs: "Shape {:.1} s · rig {:.1} s · moves {:.1} s"
 - [x] Idle / Walk / Run / Attack / Hit / Die (each move played in the viewport) — hosts/hearth-ui/apps/forge/src/gen.rs: "Attack"

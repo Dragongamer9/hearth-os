@@ -1016,6 +1016,131 @@ class MakeFlow(unittest.TestCase):
         self.assertIn("start_new_session=True", HELPER.read_text(), 'Stop ends the model and everything it started')
 
 
+class Monsters(unittest.TestCase):
+    """Make › Monsters by AI (the owner, Dec 21, 2026): POST /monsters queues one job a monster (Roll: six), or says
+    in plain words why it can't now with Quick sketch offered; each job's steps and whole percent in its progress."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.h = helper(self.tmp)
+        self.h.COMFY = 'http://127.0.0.1:9'   # no picture maker here
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_not_ready_says_why_and_offers_quick_sketch(self):
+        r = self.h.monsters_post({'settings': {'kind': 'Wolf'}, 'n': 6, 'roll': True})
+        self.assertFalse(r['ok'])
+        self.assertEqual(r['fallback'], 'quick')
+        self.assertEqual(r['error'], 'Get Hunyuan3D 2.1 first (All models)')
+        self.assertIn('Get UniRig first, to rig it (Rig it › Rig with)', r['problems'])
+        self.assertIn("Hearth Imagine's picture maker (ComfyUI) isn't on: turn it on in Hearth Imagine", r['problems'])
+        self.assertEqual(self.h.queue(), [], 'nothing queued')
+        with self.assertRaises(self.h.Fail):
+            self.h.monsters_post({'model': 'sharp'})
+
+    def test_roll_queues_six_one_job_each(self):
+        self.h.monster_ready = lambda model, rigger, cat=None: []
+        self.h.game_running = lambda: True
+        r = self.h.monsters_post({'settings': {'kind': 'Orc', 'plan': '2 legs', 'locks': ['kind']}, 'n': 6, 'roll': True, 'model': 'trellis-2', 'rigger': 'puppeteer'})
+        self.assertTrue(r['ok'])
+        self.assertTrue(r['playing'], 'it says it waits while you play')
+        self.assertEqual(len(r['ids']), 6)
+        self.assertEqual(self.h.queue(), r['ids'])
+        asks = [json.load(open(os.path.join(self.h.FORGE, i, 'ask.json'))) for i in r['ids']]
+        self.assertEqual({(a['pipeline'], a['model'], a['rigger'], a['genSettings']['kind']) for a in asks}, {('monster', 'trellis-2', 'puppeteer', 'Orc')})
+        self.assertEqual([a['batch']['i'] for a in asks], [1, 2, 3, 4, 5, 6])
+        self.assertEqual({a['batch']['n'] for a in asks}, {6})
+        st = self.h.status()
+        self.assertTrue(all(q['monster'] for q in st['queue']))
+        one = self.h.monsters_post({'settings': {'kind': 'Orc'}, 'n': 1, 'roll': False})
+        self.assertEqual(len(one['ids']), 1)
+
+    def test_the_progress_shape(self):
+        d = os.path.join(self.h.FORGE, 'grey-wolf')
+        os.makedirs(d)
+        P = self.h.MonsterSteps(d, {'batch': {'id': 'b', 'n': 6, 'i': 2}})
+        P.start('picture')
+        P.end()
+        P.start('shape')
+        P.end()
+        P.start('textures')
+        # the painter's own writer (forge_texture.Progress) and the model's (Ctx.stage) keep the steps
+        self.h.set_progress(d, {'stage': 'painting its textures: unwrap, part 3 of 8', 'progress': 78.5, 'sub': {'name': 'unwrap', 'done': 3, 'total': 8}})
+        pr = json.load(open(os.path.join(d, 'progress.json')))
+        self.assertEqual(pr['pipeline']['now'], 'textures')
+        self.assertEqual([(x['name'], x['state']) for x in pr['pipeline']['steps']],
+                         [('picture', 'done'), ('shape', 'done'), ('textures', 'running'), ('rig', 'waiting'), ('moves', 'waiting')])
+        for x in pr['pipeline']['steps']:
+            self.assertTrue(x['label'] and x['est'] > 0)
+        self.assertEqual(pr['pipeline']['batch'], {'id': 'b', 'n': 6, 'i': 2})
+        pct, left = self.h.pipeline_overall(pr['pipeline'], 78.5)
+        # picture 40 + shape 180 done, textures 420 half done, rig 120 and moves 90 to go, of 850
+        self.assertAlmostEqual(pct, 100 * (40 + 180 + 210) / 850, delta=0.2)
+        self.assertEqual(left, 210 + 120 + 90)
+        self.h.state_set(lambda s: s.__setitem__('queue', ['grey-wolf']))
+        json.dump({'title': 'Grey Wolf', 'pipeline': 'monster'}, open(os.path.join(d, 'ask.json'), 'w'))
+        run = self.h.status()['running']
+        self.assertEqual((run['id'], run['stepProgress'], run['left']), ('grey-wolf', 78.5, 420))
+        self.assertEqual(run['pipeline']['now'], 'textures')
+        self.assertEqual(run['sub']['name'], 'unwrap')
+
+    def test_the_picture_model_in_either_answer(self):
+        self.assertEqual(self.h.checkpoints({'CheckpointLoaderSimple': {'input': {'required': {'ckpt_name': [['a.safetensors', 'hearth-xl-1.0.safetensors']]}}}}),
+                         ['a.safetensors', 'hearth-xl-1.0.safetensors'])
+        self.assertEqual(self.h.checkpoints({'CheckpointLoaderSimple': {'input': {'required': {'ckpt_name': ['COMBO', {'options': ['b.safetensors']}]}}}}), ['b.safetensors'])
+        self.assertEqual(self.h.checkpoints({}), [])
+        self.assertEqual(self.h.pick_checkpoint(['a.safetensors', 'sd_xl_refiner.safetensors', 'juggernautXL.safetensors']), 'juggernautXL.safetensors')
+        self.assertEqual(self.h.pick_checkpoint(['juggernautXL.safetensors', 'hearth-xl-1.0.safetensors']), 'hearth-xl-1.0.safetensors')
+        self.assertEqual(self.h.pick_checkpoint(['v1-5.ckpt']), 'v1-5.ckpt')
+
+    def test_a_monsters_picture_uses_its_own_prompt(self):
+        sent = []
+
+        class C(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def reply(self, v, ctype='application/json'):
+                b = v if isinstance(v, bytes) else json.dumps(v).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', ctype)
+                self.send_header('Content-Length', str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def do_GET(self):
+                if self.path.startswith('/object_info'):
+                    return self.reply({'CheckpointLoaderSimple': {'input': {'required': {'ckpt_name': ['COMBO', {'options': ['v1-5.ckpt', 'hearth-xl-1.0.safetensors']}]}}}})
+                if self.path.startswith('/history'):
+                    return self.reply({'p1': {'outputs': {'7': {'images': [{'filename': 'x.png', 'subfolder': '', 'type': 'output'}]}}}})
+                return self.reply(b'png', 'image/png')
+
+            def do_POST(self):
+                sent.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                return self.reply({'prompt_id': 'p1'})
+        srv = http.server.HTTPServer(('127.0.0.1', 0), C)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.h.COMFY = 'http://127.0.0.1:%d' % srv.server_address[1]
+        self.h.time.sleep = lambda s: None
+        try:
+            d = os.path.join(self.h.FORGE, 'm')
+            os.makedirs(d)
+            ask = {'pipeline': 'monster', 'words': 'Detailed fantasy creature concept art of a wolf', 'negative': 'toy, plastic', 'seed': 3}
+            json.dump(ask, open(os.path.join(d, 'ask.json'), 'w'))
+            self.h.picture_from_words(ask, d)
+        finally:
+            import time as _t
+            self.h.time.sleep = _t.sleep
+            srv.shutdown()
+        g = sent[0]['prompt']
+        self.assertEqual(g['1']['inputs']['ckpt_name'], 'hearth-xl-1.0.safetensors')
+        self.assertEqual(g['2']['inputs']['text'], 'Detailed fantasy creature concept art of a wolf')
+        self.assertEqual(g['3']['inputs']['text'], 'toy, plastic')
+        self.assertNotIn('product photo', g['2']['inputs']['text'])
+        self.assertTrue(os.path.isfile(os.path.join(d, 'photo.png')))
+
+
 class Public(unittest.TestCase):
     """It started private and went public (the owner, Nov 26: "push it to the public")."""
     def test_in_the_public_list(self):

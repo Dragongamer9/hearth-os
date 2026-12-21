@@ -345,5 +345,142 @@ class Service(unittest.TestCase):
         self.assertTrue(cat['runners']['puppeteer'].get('submodules'))
 
 
+
+class MonsterJob(unittest.TestCase):
+    """A monster made by AI on the Nvidia PC (hearth-forge.py run_monster; the owner, Dec 21, 2026: "Yes do it for the
+    monsters"): its concept picture, shape, textures, rig and moves as one job, on a small stand-in body (every model's
+    own program pretended: the shape and the rigger hand back the stand-in, as Hunyuan3D 2.1 and UniRig would)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        os.environ['HEARTH_FORGE_DIR'] = os.path.join(self.tmp, 'Forge')
+        os.environ['XDG_STATE_HOME'] = os.path.join(self.tmp, 'state')
+        loader = importlib.machinery.SourceFileLoader('hearth_forge_monster_t', str(HELPER / 'hearth-forge.py'))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        self.h = h = importlib.util.module_from_spec(spec)
+        loader.exec_module(h)
+        h.installed = lambda m, lk=None: True
+        h.runner_ready = lambda rid, cat=None: True
+        h.ready_to_make = lambda m, cat, lk=None: True
+        h.painter_ready = lambda cat, lk=None: True
+        h.ensure_prebuilt = lambda *a, **k: None
+        h.comfy_free = lambda: None
+        h.game_running = lambda: False
+        h.vram_gb = lambda: 12.0
+        self.pictured = []
+
+        def picture(ask, d, start=None):
+            self.pictured.append(ask)
+            open(os.path.join(d, 'photo.png'), 'wb').write(b'png')
+        h.picture_from_words = picture
+        sk = C.skeleton('crawler')
+        pts, tris, own = C.mesh(sk)
+        self.model, self.rigger = C.model_glb(pts, tris), C.rigger_glb(sk, pts, tris, own)
+        self.spawned = []
+        self.fail = {}
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        for k in ('HEARTH_FORGE_DIR', 'XDG_STATE_HOME'):
+            os.environ.pop(k, None)
+
+    def spawn(self, d, rid, args, cat, log='log.txt'):
+        self.spawned.append((rid, args[0]))
+        # each step sees its own step running in progress.json's pipeline
+        pl = json.load(open(os.path.join(d, 'progress.json'))).get('pipeline') or {}
+        self.seen.append(pl.get('now'))
+        if args[0] in self.fail:
+            open(os.path.join(d, log), 'a').write(self.fail[args[0]] + '\n')
+            return 1
+        if args[0] == 'run':
+            open(os.path.join(d, 'model.glb'), 'wb').write(self.model)
+            json.dump({'mesh': True, 'shapeOnly': True}, open(os.path.join(d, 'result.json'), 'w'))
+        elif args[0] == 'rig':
+            open(os.path.join(d, 'rig-unirig.glb'), 'wb').write(self.rigger)
+        return 0
+
+    def job(self, plan='6 legs', **kw):
+        G = self.h.gen_mod()
+        a = G.monster_ask(dict(G.monster_defaults(), kind='Beetle', plan=plan, skin='Chitin', parts=['Armour plates'], seed=4, **kw))
+        name = self.h.add_job(dict(a, batch={'id': 'b1', 'n': 6, 'i': 2}), [])
+        self.seen = []
+        self.h.spawn = self.spawn
+        return os.path.join(self.h.FORGE, name), a
+
+    def test_picture_shape_textures_rig_and_moves(self):
+        d, a = self.job()
+        self.h.run_one(d)
+        done = json.load(open(os.path.join(d, 'done.json')))
+        self.assertTrue(done['ok'], done)
+        self.assertNotIn('rigFailed', done)
+        self.assertEqual(self.pictured[0]['negative'], a['negative'], 'its own prompt and what it must never look like')
+        self.assertEqual(self.spawned, [('hunyuan3d21', 'run'), ('hunyuan3d2', 'paint'), ('unirig', 'rig')])
+        self.assertEqual(self.seen, ['shape', 'textures', 'rig'])
+        self.assertEqual([(x['name'], x['state']) for x in done['pipeline']], [('picture', 'done'), ('shape', 'done'), ('textures', 'done'), ('rig', 'done'), ('moves', 'done')])
+        self.assertEqual(done['moves'][:2], ['Idle', 'Walk'])
+        self.assertTrue({'Attack', 'Hit', 'Die'} <= set(done['moves']), done['moves'])
+        self.assertEqual(done['rigger'], 'UniRig')
+        for k in ('picture', 'shape', 'textures', 'rig', 'moves'):
+            self.assertIn(k, done['timing'])
+        for f in ('rigged.glb', 'animated.glb', 'rig.json', 'moves.json', 'preview.json', 'rig-done.json'):
+            self.assertTrue(os.path.isfile(os.path.join(d, f)), f)
+        self.assertFalse(os.path.exists(os.path.join(d, 'progress.json')))
+        rask = json.load(open(os.path.join(d, 'rig-ask.json')))
+        self.assertEqual((rask['rigger'], rask['says']), ('unirig', 'it has 6 legs'))
+
+    def test_trellis_makes_its_own_textures(self):
+        d, a = self.job()
+        ask = json.load(open(os.path.join(d, 'ask.json')))
+        ask['model'] = 'trellis-2'
+        json.dump(ask, open(os.path.join(d, 'ask.json'), 'w'))
+        orig = self.spawn
+
+        def spawn(dd, rid, args, cat, log='log.txt'):
+            r = orig(dd, rid, args, cat, log)
+            if args[0] == 'run':
+                json.dump({'mesh': True, 'shapeOnly': False}, open(os.path.join(dd, 'result.json'), 'w'))
+            return r
+        self.h.spawn = spawn
+        self.h.run_one(d)
+        done = json.load(open(os.path.join(d, 'done.json')))
+        self.assertTrue(done['ok'], done)
+        self.assertEqual([x[0] for x in self.spawned], ['trellis2', 'unirig'])
+        tex = [x for x in done['pipeline'] if x['name'] == 'textures'][0]
+        self.assertEqual((tex['state'], tex['why']), ('skipped', 'made with its shape (TRELLIS.2)'))
+
+    def test_a_shape_that_stops_says_why_and_offers_quick_sketch(self):
+        d, a = self.job()
+        self.fail = {'run': 'CUDA out of memory'}
+        self.h.gpu_users = lambda: []
+        self.h.run_one(d)
+        done = json.load(open(os.path.join(d, 'done.json')))
+        self.assertFalse(done['ok'])
+        self.assertEqual((done['step'], done['fallback']), ('shape', 'quick'))
+        self.assertIn('ran out of memory', done['error'])
+
+    def test_a_rig_that_stops_keeps_the_model(self):
+        d, a = self.job()
+        self.fail = {'rig': 'it broke'}
+        self.h.run_one(d)
+        done = json.load(open(os.path.join(d, 'done.json')))
+        self.assertTrue(done['ok'], 'the textured model is kept (the long part)')
+        self.assertIn('rig it again in Rig it', done['rigFailed'])
+        self.assertEqual([x['state'] for x in done['pipeline']][-2:], ['failed', 'waiting'])
+
+    def test_it_waits_while_you_play_between_steps(self):
+        d, a = self.job()
+        playing = [True, True, False]
+        self.h.game_running = lambda: playing.pop(0) if playing else False
+        slept = []
+        self.h.time.sleep = lambda s: slept.append(s)
+        try:
+            self.h.run_one(d)
+        finally:
+            import time as _t
+            self.h.time.sleep = _t.sleep
+        self.assertEqual(slept, [20, 20])
+        self.assertTrue(json.load(open(os.path.join(d, 'done.json')))['ok'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -137,6 +137,18 @@ def write_json(p, v):
         raise
 
 
+def set_progress(d, v):
+    """A job's progress.json (its stage, percent, timing, the texture step's sub-step), written whole: a monster job's
+    steps ("pipeline", run_monster's) are kept whoever writes it (the model's own program writes its stages here too)."""
+    p = os.path.join(d, 'progress.json')
+    v = dict(v)
+    if 'pipeline' not in v:
+        pl = read_json(p, {}).get('pipeline')
+        if pl:
+            v['pipeline'] = pl
+    write_json(p, v)
+
+
 _state_lock = threading.Lock()
 
 
@@ -1221,7 +1233,7 @@ def first_shape(d, ask, m, cat):
     for cid in m.get('coarse') or []:
         c = model_of(cid, cat)
         if ready_to_make(c, cat, lk):
-            write_json(os.path.join(d, 'progress.json'), {'stage': 'first shape with %s' % c['name'], 'progress': 3})
+            set_progress(d, {'stage': 'first shape with %s' % c['name'], 'progress': 3})
             code = spawn(d, c['runner'], ['run', d, '--as', cid, '--out', 'coarse.glb', '--textures', 'none'], cat)
             if code != 0 or not os.path.isfile(os.path.join(d, 'coarse.glb')):
                 raise Fail('Its first shape (%s) stopped: %s' % (c['name'], log_tail(d)))
@@ -1230,74 +1242,96 @@ def first_shape(d, ask, m, cat):
     raise Fail('%s makes another model\'s shape finer: Get %s first, for the shape it starts from' % (m['name'], names))
 
 
+def make_model(d, ask, step=None):
+    """One model made from the job's ask: its picture from the words (Hearth Imagine's ComfyUI), its shape by the
+    model's own program, its textures by Hunyuan3D 2.0's painter when the model makes a shape only, and its preview.
+    step(name) is told as each part starts ("picture", "shape", "textures"; a monster job's steps). Returns (the
+    model's catalog entry, its timing); raises Fail with what went wrong in plain words."""
+    step = step or (lambda name: None)
+    cat = catalog()
+    m = model_of(ask.get('model') or '', cat)
+    if not m.get('runner'):
+        raise Fail('Hearth Forge can\'t make with %s yet: its own code isn\'t in Hearth Forge (it can be got and kept)' % m['name'])
+    if not installed(m):
+        raise Fail('Get %s first (Models)' % m['name'])
+    if not ready_to_make(m, cat):
+        raise Fail('%s\'s own code isn\'t installed yet: press Get again (Models)' % m['name'])
+    for rid in {m['runner'], 'hunyuan3d2'}:  # the painter is Hunyuan3D 2's, whichever model makes the shape
+        try:
+            ensure_prebuilt(rid, cat, lambda st: set_progress(d, {'stage': st, 'progress': 1}))
+        except (Fail, OSError, KeyError):
+            pass
+    vram = vram_gb()
+    if m.get('vramMin') and vram < float(m['vramMin']):
+        raise Fail(too_big(m, vram))
+    native = (m.get('run') or {}).get('words') == 'native'
+    t = time.time()
+    pic_secs = None
+    if ask.get('mode') in ('words', 'picture') and not os.path.isfile(os.path.join(d, 'photo.png')) and not native:
+        step('picture')
+        set_progress(d, {'stage': 'drawing its concept picture' if ask.get('pipeline') == 'monster' else 'making a picture from your words', 'progress': 2})
+        picture_from_words(ask, d)
+        pic_secs = int(time.time() - t)
+    elif ask.get('change') and os.path.isfile(os.path.join(d, 'photo.png')):
+        step('picture')
+        set_progress(d, {'stage': 'changing the picture with your words', 'progress': 2})
+        picture_from_words(ask, d, start=os.path.join(d, 'photo.png'))
+        pic_secs = int(time.time() - t)
+    open(os.path.join(d, 'log.txt'), 'w').close()
+    step('shape')
+    # the picture model and the 3D model don't fit together on a 12 GB card (the owner's, Nov 28)
+    comfy_free()
+    if m.get('coarse'):
+        first_shape(d, ask, m, cat)
+        comfy_free()
+    code = spawn(d, m['runner'], ['run', d], cat)
+    glb, splat = os.path.join(d, 'model.glb'), os.path.join(d, 'splat.ply')
+    if code != 0 or not (os.path.isfile(glb) or os.path.isfile(splat)):
+        try:
+            with open(os.path.join(d, 'log.txt'), errors='replace') as f:
+                oom = out_of_memory_words(f.read()[-4000:])
+        except OSError:
+            oom = None
+        raise Fail(oom or ('It stopped: ' + log_tail(d)))
+    res = read_json(os.path.join(d, 'result.json'), {})
+    timing = read_json(os.path.join(d, 'progress.json'), {}).get('timing') or {}
+    if pic_secs is not None:
+        timing['picture'] = pic_secs
+    if not os.path.isfile(glb):
+        set_progress(d, {'stage': 'making a mesh from its splat', 'progress': 92, 'timing': timing})
+        splat_to_mesh(splat, glb, up=(m.get('run') or {}).get('up', 'y'), detail=ask.get('detail', 'high'))
+        res['meshFromSplat'] = True
+        write_json(os.path.join(d, 'result.json'), res)
+    if res.get('note'):
+        timing['note'] = res['note'][:200]
+    if res.get('shapeOnly') and ask.get('textures', 'pbr') != 'none' and m.get('paint'):
+        if painter_ready(cat):
+            step('textures')
+            t = time.time()
+            set_progress(d, {'stage': 'painting its textures (Hunyuan3D 2.0)', 'progress': 60, 'timing': timing})
+            shutil.copyfile(glb, os.path.join(d, 'model-shape.glb'))
+            comfy_free()
+            if spawn(d, m['paint'], ['paint', d], cat) == 0 and os.path.isfile(glb):
+                timing['textures'] = int(time.time() - t)
+                steps = read_json(os.path.join(d, 'texture-steps.json'), {})
+                if isinstance(steps, dict) and steps:
+                    timing['textureSteps'] = steps
+            else:
+                shutil.copyfile(os.path.join(d, 'model-shape.glb'), glb)
+                timing['texturesFailed'] = ('Its textures couldn\'t be painted (%s): the shape is kept' % log_tail(d))[:300]
+        else:
+            timing['note'] = ((timing.get('note', '') + ' · ') if timing.get('note') else '') + 'Shape only: Get Hunyuan3D 2.0 and its painter paints this one'
+    make_preview(d)
+    return m, timing
+
+
 def run_one(d):
     ask = read_json(os.path.join(d, 'ask.json'), {})
+    if ask.get('pipeline') == 'monster':
+        return run_monster(d)
     t0 = time.time()
     try:
-        cat = catalog()
-        m = model_of(ask.get('model') or '', cat)
-        if not m.get('runner'):
-            raise Fail('Hearth Forge can\'t make with %s yet: its own code isn\'t in Hearth Forge (it can be got and kept)' % m['name'])
-        if not installed(m):
-            raise Fail('Get %s first (Models)' % m['name'])
-        if not ready_to_make(m, cat):
-            raise Fail('%s\'s own code isn\'t installed yet: press Get again (Models)' % m['name'])
-        for rid in {m['runner'], 'hunyuan3d2'}:  # the painter is Hunyuan3D 2's, whichever model makes the shape
-            try:
-                ensure_prebuilt(rid, cat, lambda st: write_json(os.path.join(d, 'progress.json'), {'stage': st, 'progress': 1}))
-            except (Fail, OSError, KeyError):
-                pass
-        vram = vram_gb()
-        if m.get('vramMin') and vram < float(m['vramMin']):
-            raise Fail(too_big(m, vram))
-        native = (m.get('run') or {}).get('words') == 'native'
-        if ask.get('mode') in ('words', 'picture') and not os.path.isfile(os.path.join(d, 'photo.png')) and not native:
-            write_json(os.path.join(d, 'progress.json'), {'stage': 'making a picture from your words', 'progress': 2})
-            picture_from_words(ask, d)
-        elif ask.get('change') and os.path.isfile(os.path.join(d, 'photo.png')):
-            write_json(os.path.join(d, 'progress.json'), {'stage': 'changing the picture with your words', 'progress': 2})
-            picture_from_words(ask, d, start=os.path.join(d, 'photo.png'))
-        open(os.path.join(d, 'log.txt'), 'w').close()
-        # the picture model and the 3D model don't fit together on a 12 GB card (the owner's, Nov 28)
-        comfy_free()
-        if m.get('coarse'):
-            first_shape(d, ask, m, cat)
-            comfy_free()
-        code = spawn(d, m['runner'], ['run', d], cat)
-        glb, splat = os.path.join(d, 'model.glb'), os.path.join(d, 'splat.ply')
-        if code != 0 or not (os.path.isfile(glb) or os.path.isfile(splat)):
-            try:
-                with open(os.path.join(d, 'log.txt'), errors='replace') as f:
-                    oom = out_of_memory_words(f.read()[-4000:])
-            except OSError:
-                oom = None
-            raise Fail(oom or ('It stopped: ' + log_tail(d)))
-        res = read_json(os.path.join(d, 'result.json'), {})
-        timing = read_json(os.path.join(d, 'progress.json'), {}).get('timing') or {}
-        if not os.path.isfile(glb):
-            write_json(os.path.join(d, 'progress.json'), {'stage': 'making a mesh from its splat', 'progress': 92, 'timing': timing})
-            splat_to_mesh(splat, glb, up=(m.get('run') or {}).get('up', 'y'), detail=ask.get('detail', 'high'))
-            res['meshFromSplat'] = True
-            write_json(os.path.join(d, 'result.json'), res)
-        if res.get('note'):
-            timing['note'] = res['note'][:200]
-        if res.get('shapeOnly') and ask.get('textures', 'pbr') != 'none' and m.get('paint'):
-            if painter_ready(cat):
-                t = time.time()
-                write_json(os.path.join(d, 'progress.json'), {'stage': 'painting its textures (Hunyuan3D 2.0)', 'progress': 60, 'timing': timing})
-                shutil.copyfile(glb, os.path.join(d, 'model-shape.glb'))
-                comfy_free()
-                if spawn(d, m['paint'], ['paint', d], cat) == 0 and os.path.isfile(glb):
-                    timing['textures'] = int(time.time() - t)
-                    steps = read_json(os.path.join(d, 'texture-steps.json'), {})
-                    if isinstance(steps, dict) and steps:
-                        timing['textureSteps'] = steps
-                else:
-                    shutil.copyfile(os.path.join(d, 'model-shape.glb'), glb)
-                    timing['texturesFailed'] = ('Its textures couldn\'t be painted (%s): the shape is kept' % log_tail(d))[:300]
-            else:
-                timing['note'] = ((timing.get('note', '') + ' · ') if timing.get('note') else '') + 'Shape only: Get Hunyuan3D 2.0 and its painter paints this one'
-        make_preview(d)
+        m, timing = make_model(d, ask)
         write_json(os.path.join(d, 'done.json'), {'ok': True, 'at': int(time.time()), 'secs': int(time.time() - t0), 'timing': timing, 'model': m['name']})
         shutil.rmtree(os.path.join(d, '.work'), ignore_errors=True)
     except Exception as e:  # noqa: BLE001 - every reason is told to the person
@@ -1363,6 +1397,31 @@ def out_of_memory_words(text):
     return 'The graphics card ran out of memory: pick a smaller detail or a lighter model and make it again'
 
 
+def checkpoints(info):
+    """The picture models ComfyUI has (/object_info/CheckpointLoaderSimple), in its older answer ([[names]]) or its
+    newer one (["COMBO", {"options": [names]}])."""
+    try:
+        v = info['CheckpointLoaderSimple']['input']['required']['ckpt_name']
+    except (KeyError, TypeError):
+        return []
+    if v and isinstance(v[0], list):
+        return [x for x in v[0] if isinstance(x, str)]
+    if len(v) > 1 and isinstance(v[1], dict):
+        return [x for x in v[1].get('options') or [] if isinstance(x, str)]
+    return []
+
+
+def pick_checkpoint(names):
+    """The picture model Forge draws with: Hearth's own XL first, then any other SDXL model (not a refiner), else the
+    first (the pictures are 1024 across, what XL models are made for)."""
+    low = [(n, n.lower()) for n in names]
+    for want in (lambda x: 'hearth' in x and 'xl' in x, lambda x: 'xl' in x and 'refiner' not in x):
+        for n, x in low:
+            if want(x):
+                return n
+    return names[0]
+
+
 def picture_from_words(ask, d, start=None):
     """Words → picture with Hearth Imagine's ComfyUI on this PC (its own API): one object on a plain background,
     or (Change it with words…) your photo changed by the words."""
@@ -1373,16 +1432,24 @@ def picture_from_words(ask, d, start=None):
             return json.load(r)
     try:
         info = call('GET', '/object_info/CheckpointLoaderSimple')
-        ckpts = info['CheckpointLoaderSimple']['input']['required']['ckpt_name'][0]
     except Exception:
         raise Fail('Words need Hearth Imagine\'s ComfyUI on this PC (turn it on in Hearth Imagine)')
+    ckpts = checkpoints(info)
     if not ckpts:
-        raise Fail('ComfyUI has no picture model yet')
-    words = '%s, %s, a single object, centred, whole, plain light grey background, product photo, sharp, real materials' % (ask.get('words', ''), ask.get('change', ''))
-    g = {'1': {'class_type': 'CheckpointLoaderSimple', 'inputs': {'ckpt_name': ckpts[0]}},
+        raise Fail('ComfyUI has no picture model yet: get one in Hearth Imagine (Your picture models)')
+    monster = ask.get('pipeline') == 'monster'
+    if monster:
+        # a monster's concept picture: its own prompt (forge_gen.monster_prompt: full body, a neutral pose, a plain
+        # background) and what it must never look like (a toy, plastic, a figurine)
+        words = '%s, %s' % (ask.get('words', ''), ask.get('change', ''))
+        neg = ask.get('negative') or negative_words(ask)
+    else:
+        words = '%s, %s, a single object, centred, whole, plain light grey background, product photo, sharp, real materials' % (ask.get('words', ''), ask.get('change', ''))
+        neg = negative_words(ask)
+    g = {'1': {'class_type': 'CheckpointLoaderSimple', 'inputs': {'ckpt_name': pick_checkpoint(ckpts)}},
          '2': {'class_type': 'CLIPTextEncode', 'inputs': {'text': words.strip(', '), 'clip': ['1', 1]}},
-         '3': {'class_type': 'CLIPTextEncode', 'inputs': {'text': negative_words(ask), 'clip': ['1', 1]}},
-         '5': {'class_type': 'KSampler', 'inputs': {'seed': int(ask.get('seed') or 1), 'steps': 28, 'cfg': 6.5, 'sampler_name': 'dpmpp_2m', 'scheduler': 'karras',
+         '3': {'class_type': 'CLIPTextEncode', 'inputs': {'text': neg, 'clip': ['1', 1]}},
+         '5': {'class_type': 'KSampler', 'inputs': {'seed': int(ask.get('seed') or 1), 'steps': 32 if monster else 28, 'cfg': 6.0 if monster else 6.5, 'sampler_name': 'dpmpp_2m', 'scheduler': 'karras',
                                                     'denoise': 1.0, 'model': ['1', 0], 'positive': ['2', 0], 'negative': ['3', 0], 'latent_image': ['4', 0]}},
          '6': {'class_type': 'VAEDecode', 'inputs': {'samples': ['5', 0], 'vae': ['1', 2]}},
          '7': {'class_type': 'SaveImage', 'inputs': {'images': ['6', 0], 'filename_prefix': 'Forge/picture'}}}
@@ -1454,7 +1521,7 @@ class Ctx:
         self.prefix = 'first shape: ' if out == 'coarse.glb' else ''
 
     def stage(self, s, pct):
-        write_json(os.path.join(self.d, 'progress.json'), {'stage': self.prefix + s, 'progress': pct, 'timing': self.timing})
+        set_progress(self.d, {'stage': self.prefix + s, 'progress': pct, 'timing': self.timing})
 
     def snapshot(self, repo):
         return snapshot(repo)
@@ -2392,7 +2459,7 @@ def tripo_make(d):
     while time.time() - t0 < 1800:
         data = tripo_call('GET', '/task/' + tid, key)
         st = data.get('status')
-        write_json(os.path.join(d, 'progress.json'), {'stage': 'Tripo3D: %s' % st, 'progress': data.get('progress') or 0})
+        set_progress(d, {'stage': 'Tripo3D: %s' % st, 'progress': data.get('progress') or 0})
         if st == 'success':
             o = data.get('output') or {}
             url = o.get('pbr_model') or o.get('model') or o.get('base_model')
@@ -2445,6 +2512,11 @@ def status():
             running = {'id': q[0], 'stage': pr.get('stage', 'starting'), 'progress': pr.get('progress', 0), 'timing': pr.get('timing', {})}
             if isinstance(pr.get('sub'), dict):
                 running['sub'] = pr['sub']  # the texture step's part: its name, done of total, seconds left
+            if isinstance(pr.get('pipeline'), dict):
+                # a monster: each step's state, the whole job's percent and about how long is left
+                running['pipeline'] = pr['pipeline']
+                running['stepProgress'] = running['progress']
+                running['progress'], running['left'] = pipeline_overall(pr['pipeline'], pr.get('progress', 0))
     with _jobs_lock:
         getting = dict(JOBS)
     models = {}
@@ -2457,7 +2529,10 @@ def status():
         t = read_json(os.path.join(d1, 'ask.json'), {}).get('title', x)
         return t if k1 == 'make' else '%s · %s' % (t, 'rigging' if k1 == 'rig' else 'a move')
     # host: the PC's own name, shown in Hearth Forge's top bar (the Liquid Glass boards: "chris-hearth.hearth · RTX 5070")
-    return {'protocol': 1, 'host': os.uname().nodename, 'gpu': _gpu_cache['v'], 'queue': [{'id': x, 'title': qtitle(x)} for x in q],
+    def qmonster(x):
+        d1, k1 = job_dir(x)
+        return k1 == 'make' and read_json(os.path.join(d1, 'ask.json'), {}).get('pipeline') == 'monster'
+    return {'protocol': 1, 'host': os.uname().nodename, 'gpu': _gpu_cache['v'], 'queue': [{'id': x, 'title': qtitle(x), 'monster': qmonster(x)} for x in q],
             'running': running, 'models': models, 'playing': game_running(), 'buildTools': build_tools_state(), 'kept': {'used': folder_bytes(MODELS), 'free': free_gb(MODELS) * 1e9, 'dir': MODELS}}
 
 
@@ -2502,7 +2577,9 @@ def job_dir(name):
 
 
 def job_progress(d, kind, stage, pct, **kw):
-    write_json(os.path.join(d, 'progress.json' if kind == 'make' else 'progress-%s.json' % kind), dict({'stage': stage, 'progress': pct}, **kw))
+    if kind == 'make':
+        return set_progress(d, dict({'stage': stage, 'progress': pct}, **kw))
+    write_json(os.path.join(d, 'progress-%s.json' % kind), dict({'stage': stage, 'progress': pct}, **kw))
 
 
 def queue_add(entry):
@@ -2515,67 +2592,78 @@ def rigger_ready(rid, cat, lk=None):
     return installed(m, lk) and runner_ready(m['runner'], cat)
 
 
-def run_rig(d):
-    """Rig it: the rigger (or both, the better kept) on model.glb, then the skin put onto the model, then its moves."""
+def rig_with(d, ask, prog, moves=True):
+    """The rigger (or both, the better kept) on model.glb, then the skin put onto the model (forge_rig.finish), then
+    its walk-type moves when moves is on. prog(stage, percent). Returns finish's answer; raises Fail."""
     R = rig_mod()
-    ask = read_json(os.path.join(d, 'rig-ask.json'), {})
     t0 = time.time()
-    prog = lambda s, p: job_progress(d, 'rig', s, p)
-    try:
-        cat = catalog()
-        want = ask.get('rigger', 'unirig')
-        riggers = list(RIGGERS) if want == 'both' else [want]
-        for rid in riggers:
-            if rid not in RIGGERS:
-                raise Fail('Hearth Forge rigs with UniRig or Puppeteer')
-            m = model_of(rid, cat)
-            if not installed(m):
-                raise Fail('Get %s first (Rig it › Rig with)' % m['name'])
-            if not runner_ready(m['runner'], cat):
-                raise Fail('%s\'s own code isn\'t installed yet: press Get again' % m['name'])
-        if not os.path.isfile(os.path.join(d, 'model.glb')):
-            raise Fail('Its model isn\'t made yet')
-        hints = R.hints_from_words(ask.get('says', ''))
-        tried, best = [], None
-        js, bn = R.G.glb_read(os.path.join(d, 'model.glb'))
-        verts, tris, _ = R.model_points(js, bn)
-        for k, rid in enumerate(riggers):
-            m = model_of(rid, cat)
-            base = 5 + 80 * k // len(riggers)
-            prog('finding its skeleton (%s)' % m['name'], base)
-            comfy_free()
-            for f in ('rig-unirig.glb', 'rig-puppeteer.txt'):
-                if f.startswith('rig-' + rid):
-                    try:
-                        os.unlink(os.path.join(d, f))
-                    except OSError:
-                        pass
-            code = spawn(d, m['runner'], ['rig', d, '--with', rid], cat, log='rig-log.txt')
-            if rid == 'unirig' and code == 0 and os.path.isfile(os.path.join(d, 'rig-unirig.glb')):
-                rig, _, _ = R.rig_from_rigger(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-unirig.glb'))
-            elif rid == 'puppeteer' and code == 0 and os.path.isfile(os.path.join(d, 'rig-puppeteer.txt')):
-                rig, _, _ = R.rig_from_txt(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-puppeteer.txt'))
-            else:
+    cat = catalog()
+    want = ask.get('rigger', 'unirig')
+    riggers = list(RIGGERS) if want == 'both' else [want]
+    for rid in riggers:
+        if rid not in RIGGERS:
+            raise Fail('Hearth Forge rigs with UniRig or Puppeteer')
+        m = model_of(rid, cat)
+        if not installed(m):
+            raise Fail('Get %s first (Rig it › Rig with)' % m['name'])
+        if not runner_ready(m['runner'], cat):
+            raise Fail('%s\'s own code isn\'t installed yet: press Get again' % m['name'])
+    if not os.path.isfile(os.path.join(d, 'model.glb')):
+        raise Fail('Its model isn\'t made yet')
+    hints = R.hints_from_words(ask.get('says', ''))
+    tried, best = [], None
+    js, bn = R.G.glb_read(os.path.join(d, 'model.glb'))
+    verts, tris, _ = R.model_points(js, bn)
+    for k, rid in enumerate(riggers):
+        m = model_of(rid, cat)
+        base = 5 + 80 * k // len(riggers)
+        prog('finding its skeleton (%s)' % m['name'], base)
+        comfy_free()
+        for f in ('rig-unirig.glb', 'rig-puppeteer.txt'):
+            if f.startswith('rig-' + rid):
+                try:
+                    os.unlink(os.path.join(d, f))
+                except OSError:
+                    pass
+        code = spawn(d, m['runner'], ['rig', d, '--with', rid], cat, log='rig-log.txt')
+        if rid == 'unirig' and code == 0 and os.path.isfile(os.path.join(d, 'rig-unirig.glb')):
+            rig, _, _ = R.rig_from_rigger(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-unirig.glb'))
+        elif rid == 'puppeteer' and code == 0 and os.path.isfile(os.path.join(d, 'rig-puppeteer.txt')):
+            rig, _, _ = R.rig_from_txt(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-puppeteer.txt'))
+        else:
+            try:
                 with open(os.path.join(d, 'rig-log.txt'), errors='replace') as f:
                     oom = out_of_memory_words(f.read()[-4000:])
-                if len(riggers) > 1:
-                    tried.append({'rigger': m['name'], 'score': 0, 'why': (oom or log_tail(d, 'rig-log.txt'))[:200]})
-                    continue
-                raise Fail(oom or ('%s stopped: %s' % (m['name'], log_tail(d, 'rig-log.txt'))))
-            sc = R.score(rig, verts, hints)
-            tried.append({'rigger': m['name'], 'score': sc})
-            if best is None or sc > best[1]:
-                best = (rig, sc, m['name'])
-        if best is None:
-            raise Fail('Neither rigger made a skeleton: ' + '; '.join('%s: %s' % (x['rigger'], x.get('why', '')) for x in tried))
-        prog('putting the skin on the model', 88)
-        out = R.finish(d, best[0], verts, tris, opts=ask, rigger=best[2], secs=int(time.time() - t0), tried=tried)
+            except OSError:
+                oom = None
+            if len(riggers) > 1:
+                tried.append({'rigger': m['name'], 'score': 0, 'why': (oom or log_tail(d, 'rig-log.txt'))[:200]})
+                continue
+            raise Fail(oom or ('%s stopped: %s' % (m['name'], log_tail(d, 'rig-log.txt'))))
+        sc = R.score(rig, verts, hints)
+        tried.append({'rigger': m['name'], 'score': sc})
+        if best is None or sc > best[1]:
+            best = (rig, sc, m['name'])
+    if best is None:
+        raise Fail('Neither rigger made a skeleton: ' + '; '.join('%s: %s' % (x['rigger'], x.get('why', '')) for x in tried))
+    prog('putting the skin on the model', 88)
+    out = R.finish(d, best[0], verts, tris, opts=ask, rigger=best[2], secs=int(time.time() - t0), tried=tried)
+    if moves:
         prog('making its moves', 94)
         try:
             with _anim_lock:
                 R.animate(d)
         except Exception as e:  # noqa: BLE001 - the rig is kept; Animate it says why
             write_json(os.path.join(d, 'moves-error.json'), {'error': str(e)[:300]})
+    return out
+
+
+def run_rig(d):
+    """Rig it: the rigger (or both, the better kept) on model.glb, then the skin put onto the model, then its moves."""
+    ask = read_json(os.path.join(d, 'rig-ask.json'), {})
+    t0 = time.time()
+    try:
+        out = rig_with(d, ask, lambda s, p: job_progress(d, 'rig', s, p))
         write_json(os.path.join(d, 'rig-done.json'), {'ok': True, 'at': int(time.time()), 'secs': int(time.time() - t0), 'rigger': out['rigger']})
     except Exception as e:  # noqa: BLE001 - every reason is told to the person
         write_json(os.path.join(d, 'rig-done.json'), {'ok': False, 'at': int(time.time()), 'error': str(e)[:400]})
@@ -2584,6 +2672,194 @@ def run_rig(d):
             os.unlink(os.path.join(d, f))
         except OSError:
             pass
+
+
+# ------------------------------------------------------------------ monsters made by AI (the owner, Dec 21, 2026)
+#
+# "Why are the monsters like super low quality and look fake like toys", then "Yes do it for the monsters": a monster
+# from Make › Monsters is one job in the queue ("pipeline": "monster", asked by POST /monsters with forge_gen's
+# monster_asks), made start to end here so the app can be closed meanwhile: its concept picture (Hearth Imagine's
+# picture model), its shape at full detail (Hunyuan3D 2.1, or TRELLIS.2 when picked in Forge › Settings), its PBR
+# textures (Hunyuan3D 2.0's painter, the texture step on every core, no face reduction), its rig (UniRig, or
+# Puppeteer) and its moves (forge_rig: Idle, Walk, Run, Attack, Hit, Die where its body has them). Each step's state
+# is in progress.json's "pipeline"; the app brings the finished one into ~/Hearth/Forge/monsters (forge_gen adopt).
+
+# (name, words, seconds it's expected to take on the owner's RTX 5070 12 GB until it's been timed there)
+MONSTER_STEPS = (('picture', 'Concept picture', 40), ('shape', 'Shape', 180), ('textures', 'Textures (PBR)', 420), ('rig', 'Rig', 120), ('moves', 'Moves', 90))
+# the part of a step's own percent its writer uses (the painter's sub-steps run from 60 to 97)
+STEP_RANGE = {'textures': (60.0, 97.0)}
+
+
+def gen_mod():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('forge_gen', os.path.join(HERE, 'forge_gen.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def pipeline_overall(pl, pct):
+    """A monster job's whole percent and the seconds about left, from its steps and the running step's own percent."""
+    steps = (pl or {}).get('steps') or []
+    total = float(sum(x.get('est', 60) for x in steps)) or 1.0
+    done, left = 0.0, 0.0
+    for x in steps:
+        est = float(x.get('est', 60))
+        if x.get('state') in ('done', 'skipped', 'failed'):
+            done += est
+        elif x.get('state') == 'running':
+            lo, hi = STEP_RANGE.get(x['name'], (0.0, 100.0))
+            frac = min(1.0, max(0.0, (float(pct or 0) - lo) / (hi - lo)))
+            done += est * frac
+            left += est * (1 - frac)
+        else:
+            left += est
+    return round(100.0 * done / total, 1), int(left)
+
+
+class MonsterSteps:
+    """A monster job's steps in its progress.json ("pipeline": each step's name, words, state, seconds; the batch it's
+    part of: Roll's six), kept there by set_progress whoever else writes the file."""
+
+    def __init__(self, d, ask):
+        self.d = d
+        self.pl = {'steps': [{'name': n, 'label': w, 'state': 'waiting', 'est': e} for n, w, e in MONSTER_STEPS], 'now': '', 'batch': ask.get('batch') or {}}
+        self.t = time.time()
+        self.times = {}
+
+    def step(self, name):
+        return next(x for x in self.pl['steps'] if x['name'] == name)
+
+    def write(self, stage, pct):
+        set_progress(self.d, {'stage': stage, 'progress': pct, 'pipeline': self.pl})
+
+    def start(self, name):
+        if self.pl['now'] == name:
+            return
+        self.end()
+        x = self.step(name)
+        x['state'] = 'running'
+        self.pl['now'] = name
+        self.t = time.time()
+        self.write({'picture': 'drawing its concept picture', 'shape': 'making its shape', 'textures': 'painting its textures',
+                    'rig': 'finding its skeleton', 'moves': 'making its moves'}[name], 0)
+
+    def end(self, state='done', why=''):
+        if self.pl['now']:
+            x = self.step(self.pl['now'])
+            x['state'] = state
+            x['secs'] = int(time.time() - self.t)
+            self.times[x['name']] = x['secs']
+            if why:
+                x['why'] = why[:300]
+            self.pl['now'] = ''
+
+    def skip(self, name, why):
+        x = self.step(name)
+        if x['state'] == 'waiting':
+            x['state'] = 'skipped'
+            x['why'] = why
+
+    def wait_while_playing(self):
+        while game_running():
+            set_progress(self.d, {'stage': 'waiting while you play', 'progress': 0, 'pipeline': self.pl})
+            time.sleep(20)
+
+
+def monster_ready(model, rigger, cat=None):
+    """What stops a monster being made here now, in plain words (empty: nothing)."""
+    cat = cat or catalog()
+    out = []
+    m = model_of(model, cat)
+    if not installed(m):
+        out.append('Get %s first (All models)' % m['name'])
+    elif not ready_to_make(m, cat):
+        out.append('%s\'s own code isn\'t installed yet: press Get again (All models)' % m['name'])
+    elif m.get('paint') and not painter_ready(cat):
+        out.append('%s\'s textures are painted by Hunyuan3D 2.0: Get it too (All models)' % m['name'])
+    r = model_of(rigger, cat)
+    if not installed(r) or not runner_ready(r['runner'], cat):
+        out.append('Get %s first, to rig it (Rig it › Rig with)' % r['name'])
+    try:
+        with urllib.request.urlopen(COMFY + '/object_info/CheckpointLoaderSimple', timeout=10) as f:
+            if not checkpoints(json.load(f)):
+                out.append('Hearth Imagine has no picture model yet: get one in Hearth Imagine (Your picture models)')
+    except Exception:  # noqa: BLE001 - off, or not there
+        out.append('Hearth Imagine\'s picture maker (ComfyUI) isn\'t on: turn it on in Hearth Imagine')
+    return out
+
+
+def monsters_post(v):
+    """POST /monsters: n AI monsters (Roll: six with the locked choices kept; Make: the settings as they are) into the
+    queue, one job each; or why not (and Quick sketch offered)."""
+    model = v.get('model') or 'hunyuan3d-2.1'
+    rigger = v.get('rigger') or 'unirig'
+    G = gen_mod()
+    if model not in G.MONSTER_MODELS or rigger not in G.MONSTER_RIGGERS:
+        raise Fail('Monsters are made with Hunyuan3D 2.1 or TRELLIS.2 and rigged with UniRig or Puppeteer')
+    problems = monster_ready(model, rigger)
+    if problems:
+        return {'ok': False, 'error': problems[0], 'problems': problems, 'fallback': 'quick'}
+    asks = G.monster_asks(v.get('settings') or {}, int(v.get('n') or 1), model, rigger, bool(v.get('roll')))
+    bid = '%x' % int(time.time() * 1000)
+    ids = [add_job(dict(a, batch={'id': bid, 'n': len(asks), 'i': i + 1}), []) for i, a in enumerate(asks)]
+    return {'ok': True, 'ids': ids, 'playing': game_running(), 'queue': len(queue())}
+
+
+def run_monster(d):
+    """A monster from its settings to a rigged, moving, textured model (see above). A rig or its moves that don't work
+    leave the made model kept (it's the long part), with why, to rig again in Rig it."""
+    ask = read_json(os.path.join(d, 'ask.json'), {})
+    t0 = time.time()
+    P = MonsterSteps(d, ask)
+    try:
+        m, timing = make_model(d, ask, step=lambda name: (P.wait_while_playing(), P.start(name)))
+        P.end()
+        P.skip('picture', 'its picture was given')
+        P.skip('textures', 'made with its shape (%s)' % m['name'])
+        if timing.get('texturesFailed'):
+            P.step('textures')['state'] = 'failed'
+            P.step('textures')['why'] = timing['texturesFailed']
+        timing.update(P.times)
+        done = {'ok': True, 'model': m['name'], 'timing': timing, 'pipeline': P.pl['steps']}
+        try:
+            P.wait_while_playing()
+            P.start('rig')
+            rask = {'rigger': ask.get('rigger') or 'unirig', 'bones': 'usual', 'skin': 'natural', 'mirror': 'mirror', 'names': 'plain', 'says': ask.get('rigSays', '')}
+            write_json(os.path.join(d, 'rig-ask.json'), rask)
+            out = rig_with(d, rask, lambda st, pct: P.write(st, pct), moves=False)
+            write_json(os.path.join(d, 'rig-done.json'), {'ok': True, 'at': int(time.time()), 'secs': int(time.time() - P.t), 'rigger': out['rigger']})
+            done['rigger'] = out['rigger']
+            P.end()
+            P.wait_while_playing()
+            P.start('moves')
+            p = os.path.join(d, 'moves-ask.json')
+            with _anim_lock:
+                ma = read_json(p, {})
+                have = [x for x in ma.get('moves') or [] if x.get('name') not in (ask.get('moves') or [])]
+                ma['moves'] = [{'name': n, 'kind': 'auto'} for n in ask.get('moves') or ['Idle', 'Walk', 'Attack', 'Hit', 'Die']] + have
+                write_json(p, ma)
+                res = rig_mod().animate(d)
+            made = [x['name'] for x in res.get('moves') or [] if x.get('state') == 'made']
+            if not made:
+                raise Fail('its moves couldn\'t be made for its body')
+            done['moves'] = made
+            P.end()
+        except Exception as e:  # noqa: BLE001 - the model is kept; Rig it says why and rigs it again
+            P.end('failed', str(e))
+            done['rigFailed'] = ('Made, but its %s didn\'t work (%s): rig it again in Rig it' % ('moves' if P.step('rig')['state'] == 'done' else 'rig', e))[:400]
+        timing.update(P.times)
+        done.update(at=int(time.time()), secs=int(time.time() - t0), pipeline=P.pl['steps'])
+        write_json(os.path.join(d, 'done.json'), done)
+        shutil.rmtree(os.path.join(d, '.work'), ignore_errors=True)
+    except Exception as e:  # noqa: BLE001 - every reason is told to the person, with Try again and Quick sketch
+        P.end('failed', str(e))
+        write_json(os.path.join(d, 'done.json'), {'ok': False, 'at': int(time.time()), 'error': str(e)[:400], 'step': next((x['name'] for x in P.pl['steps'] if x['state'] == 'failed'), ''),
+                                                  'pipeline': P.pl['steps'], 'fallback': 'quick'})
+    try:
+        os.unlink(os.path.join(d, 'progress.json'))
+    except OSError:
+        pass
 
 
 def comfy_dir():
@@ -3130,6 +3406,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if parts == ['import']:
                 v = json.loads(self.body() or b'{}')
                 return self.send(200, {'id': import_model(v.get('title') or 'A model', v.get('ext') or 'glb', base64.b64decode(v.get('data') or ''))})
+            if parts == ['monsters']:
+                return self.send(200, monsters_post(json.loads(self.body() or b'{}')))
             if parts == ['make']:
                 v = json.loads(self.body() or b'{}')
                 photos = [base64.b64decode(p) for p in v.pop('photos', []) if isinstance(p, str)]
