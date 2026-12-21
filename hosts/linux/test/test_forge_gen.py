@@ -206,3 +206,42 @@ class Gen(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PictureAcrossDrives(unittest.TestCase):
+    """Dec 21: every character since Dec 20 had only gen.json. The creator's shots were made in /tmp (tmpfs, another
+    drive) and os.replace can't move a file across drives (Error 18, EXDEV). The shot folder must be on the
+    character's own drive, so a move never crosses drives."""
+
+    def test_shots_are_made_beside_the_character(self):
+        import errno
+        import subprocess
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        json.dump({'kind': 'characters', 'spec': 'x'}, open(os.path.join(d, 'gen.json'), 'w'))
+        real_replace, real_run = os.replace, subprocess.run
+        orig = (G.creator_program, G.creator_base, G.creator_dir, G.maps)
+
+        def replace(a, b):
+            # Any move that doesn't stay inside the character's folder is a move across drives on the owner's PC.
+            if os.path.commonpath([os.path.realpath(a), os.path.realpath(d)]) != os.path.realpath(d):
+                raise OSError(errno.EXDEV, 'Invalid cross-device link', a)
+            return real_replace(a, b)
+
+        def run(args, **kw):
+            out = args[args.index('--shot') + 1]
+            for n in ('0.png', '1.png'):
+                open(os.path.join(out, n), 'wb').write(b'\x89PNG\r\n\x1a\n')
+            return subprocess.CompletedProcess(args, 0, b'', b'')
+
+        os.replace, subprocess.run = replace, run
+        G.creator_program, G.creator_base, G.creator_dir, G.maps = (lambda: '/bin/true'), (lambda: 'base'), (lambda: d), (lambda _d: None)
+        try:
+            made = G.picture(d)
+        finally:
+            os.replace, subprocess.run = real_replace, real_run
+            G.creator_program, G.creator_base, G.creator_dir, G.maps = orig
+        self.assertEqual(made, ['picture.png', 'face.png'])
+        self.assertTrue(os.path.isfile(os.path.join(d, 'picture.png')))
+        self.assertTrue(os.path.isfile(os.path.join(d, 'face.png')))
+        self.assertEqual([f for f in os.listdir(d) if f.startswith('.forge-shot-')], [], 'the shot folder is cleaned up')
