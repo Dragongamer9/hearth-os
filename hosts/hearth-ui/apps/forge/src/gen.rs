@@ -1417,25 +1417,6 @@ fn go<'a>(a: &'a App, what: &str) -> E<'a> {
     let cost = tripo_cost(a, g);
     let bal = a.tripo.map(|b| format!("{} credits · ", forge::commas(b))).unwrap_or_default();
     c = c.push(container(row![t("If the PC is off: Tripo3D (your key)", 13.0, p.text), Space::new().width(Length::Fill), t(format!("{bal}this one {cost} credits, asked first"), 12.0, p.muted)]).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
-    if let Some(fb) = a.gn.fallback.as_ref().filter(|_| g == "monsters") {
-        // red flags 20 and 22: what went wrong in plain words, and what to do now
-        let mut btns = Row::new().spacing(8.0);
-        if fb.retry {
-            btns = btns.push(crate::k::chip(&p, "Try again", true, Sz::Md, Some(Msg::Gen(GMsg::TryAgain))));
-        }
-        btns = btns.push(crate::k::chip(&p, if fb.roll { "Quick sketch 6 now" } else { "Quick sketch now" }, !fb.retry, Sz::Md, Some(Msg::Gen(GMsg::QuickSketch))));
-        if fb.retry && !fb.roll && a.up != Some(true) {
-            btns = btns.push(crate::k::chip(&p, format!("Tripo3D ({cost})"), false, Sz::Md, Some(Msg::Gen(GMsg::TripoYes))));
-        }
-        if !fb.retry {
-            btns = btns.push(crate::k::chip(&p, "Keep waiting", false, Sz::Md, Some(Msg::Gen(GMsg::KeepWaiting))));
-        }
-        c = c.push(card(&p, column![
-            t(fb.why.clone(), 13.0, p.text),
-            t("Quick sketch makes it from parts on this device: instant and free, simpler to look at.", 12.0, p.muted),
-            btns.wrap().vertical_spacing(6.0),
-        ].spacing(8.0)));
-    }
     if a.gn.tripo_ask == Some(g) {
         c = c.push(card(&p, column![
             t(format!("The Nvidia PC isn't reachable. Make it with Tripo3D for {cost} credits?"), 13.0, p.text),
@@ -1450,6 +1431,30 @@ fn go<'a>(a: &'a App, what: &str) -> E<'a> {
         c = c.push(container(r).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     }
     c.into()
+}
+
+/// AI monsters that can't be made right now (red flags 20 and 22): what went wrong in plain words and what to do now,
+/// at the top of the Monsters panel (never cut off under its foot at 150 % and 200 %).
+fn fallback_card<'a>(a: &'a App) -> Option<E<'a>> {
+    let p = a.p;
+    let fb = a.gn.fallback.as_ref()?;
+    let cost = tripo_cost(a, "monsters");
+    let mut btns = Row::new().spacing(8.0);
+    if fb.retry {
+        btns = btns.push(crate::k::chip(&p, "Try again", true, Sz::Md, Some(Msg::Gen(GMsg::TryAgain))));
+    }
+    btns = btns.push(crate::k::chip(&p, if fb.roll { "Quick sketch 6 now" } else { "Quick sketch now" }, !fb.retry, Sz::Md, Some(Msg::Gen(GMsg::QuickSketch))));
+    if fb.retry && !fb.roll && a.up != Some(true) {
+        btns = btns.push(crate::k::chip(&p, format!("Tripo3D ({cost})"), false, Sz::Md, Some(Msg::Gen(GMsg::TripoYes))));
+    }
+    if !fb.retry {
+        btns = btns.push(crate::k::chip(&p, "Keep waiting", false, Sz::Md, Some(Msg::Gen(GMsg::KeepWaiting))));
+    }
+    Some(card(&p, column![
+        t(fb.why.clone(), 13.0, p.text),
+        t("Quick sketch makes it from parts on this device: instant and free, simpler to look at.", 12.0, p.muted),
+        btns.wrap().vertical_spacing(6.0),
+    ].spacing(8.0)))
 }
 
 fn side<'a>(a: &'a App) -> E<'a> {
@@ -1592,7 +1597,11 @@ fn side<'a>(a: &'a App) -> E<'a> {
             foot = Some(go(a, "the weapon"));
         }
         _ => {
-            c = c.push(w::h2(&p, "Make monsters")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
+            c = c.push(w::h2(&p, "Make monsters")).push(ui::gap(1.0, 10.0));
+            if let Some(fc) = fallback_card(a) {
+                c = c.push(fc).push(ui::gap(1.0, 10.0));
+            }
+            c = c.push(how(a, &v));
             // made by AI on the Nvidia PC (the default since the owner's Dec 21, 2026), or Quick sketch from parts here
             let mk = maker(a);
             let mm = if a.pref("monsterModel", "hunyuan3d-2.1") == "trellis-2" { "TRELLIS.2" } else { "Hunyuan3D 2.1" };
@@ -1837,7 +1846,13 @@ fn middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
             r.into()
         }
     };
-    let bottom = row![w::tag(&p, state, if steps.contains("…") { Tg::Warn } else { Tg::Ok }), ui::gap(10.0, 1.0), t(steps, 12.0, p.text), Space::new().width(Length::Fill), bottom_right].align_y(iced::Center);
+    let tg = if steps.contains("…") { Tg::Warn } else { Tg::Ok };
+    // a narrower window (a laptop at 150 %): the state on its own line and the moves under it, so neither is cut off
+    let bottom: E<'a> = if a.size.width >= 1500.0 {
+        row![w::tag(&p, state, tg), ui::gap(10.0, 1.0), t(steps, 12.0, p.text), Space::new().width(Length::Fill), bottom_right].align_y(iced::Center).into()
+    } else {
+        column![row![w::tag(&p, state, tg), ui::gap(10.0, 1.0), t(steps, 12.0, p.text)].align_y(iced::Center), bottom_right].spacing(6.0).into()
+    };
     let _ = drawn_note;
     let over = crate::glass::over(a, row![note, Space::new().width(Length::Fill), card_el].into(), bottom.into());
     crate::glass::part(a, 2);
