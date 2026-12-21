@@ -176,11 +176,16 @@ SetPage {
                 SetRow {
                     Layout.fillWidth: true
                     icon: "check"; title: card.isDefault ? "Your default printer" : "Default printer"; sub: card.isDefault ? "Hearth Forge offers it first" : "Hearth Forge offers the default first"
-                    trailing: page.confirm === card.modelData.id + ":remove" ? 260 : 330
+                    trailing: card.isDefault ? 0 : 200
+                    SetButton { visible: !card.isDefault; anchors { right: parent.right; rightMargin: SetStyle.pad; verticalCenter: parent.verticalCenter } ghost: true; text: "Make it the default"; onActivated: page.call(["default", card.modelData.id], page.after) }
+                }
+                SetRow {
+                    Layout.fillWidth: true
+                    icon: "trash"; title: "Remove this printer"; sub: card.net ? "Its check code is cleared from this PC too" : "Hearth Forge stops offering it"
+                    trailing: page.confirm === card.modelData.id + ":remove" ? 230 : 120
                     Row {
                         anchors { right: parent.right; rightMargin: SetStyle.pad; verticalCenter: parent.verticalCenter }
                         spacing: 6
-                        SetButton { visible: page.confirm !== card.modelData.id + ":remove" && !card.isDefault; ghost: true; text: "Make it the default"; onActivated: page.call(["default", card.modelData.id], page.after) }
                         SetButton { visible: page.confirm === card.modelData.id + ":remove"; ghost: true; text: "Keep it"; onActivated: page.confirm = "" }
                         SetButton { text: page.confirm === card.modelData.id + ":remove" ? "Remove it" : "Remove…"; onActivated: { if (page.confirm === card.modelData.id + ":remove") { page.confirm = ""; page.call(["remove", card.modelData.id], page.after); } else page.confirm = card.modelData.id + ":remove"; } }
                     }

@@ -4670,6 +4670,11 @@ var ENTRIES = [
 "i": "grid"
 },
 {
+"t": "Remove this printer",
+"p": "printers3d",
+"i": "trash"
+},
+{
 "t": "Not watching now",
 "p": "printers3d",
 "d": "It watched for 5 minutes. Look again to see what they're doing now",

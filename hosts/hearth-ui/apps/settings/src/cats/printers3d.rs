@@ -295,8 +295,10 @@ fn printer_card<'a>(a: &'a App, pr: &Value, default: &str) -> Element<'a, Msg> {
         Some((cid, "remove")) if *cid == id => row![button(&p, "Keep it", Kind::Normal, Some(Msg::NoAsk)), button(&p, "Remove it", Kind::Danger, Some(Msg::Do(id.clone(), "remove")))].spacing(6.0).into(),
         _ => button(&p, "Remove…", Kind::Danger, Some(Msg::Ask(id.clone(), "remove"))),
     };
-    c = c.push(srow(&p, G::Check, if is_default { "Your default printer" } else { "Default printer" }, if is_default { "Hearth Forge offers it first" } else { "Hearth Forge offers the default first" },
-        row![button(&p, "Make it the default", Kind::Normal, (!is_default).then(|| Msg::Do(id.clone(), "default"))), remove].spacing(6.0).into()));
+    // the default and Remove each on their own row, so neither is squeezed at 150 % (red flag 16)
+    let make: Element<'a, Msg> = if is_default { Column::<Msg>::new().into() } else { button(&p, "Make it the default", Kind::Normal, Some(Msg::Do(id.clone(), "default"))) };
+    c = c.push(srow(&p, G::Check, if is_default { "Your default printer" } else { "Default printer" }, if is_default { "Hearth Forge offers it first" } else { "Hearth Forge offers the default first" }, make));
+    c = c.push(srow(&p, G::Close, "Remove this printer", if net { "Its check code is cleared from this PC too" } else { "Hearth Forge stops offering it" }, remove));
     card(&p, c)
 }
 
