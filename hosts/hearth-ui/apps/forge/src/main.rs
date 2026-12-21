@@ -1298,7 +1298,7 @@ fn make_side(a: &App) -> Element<'_, Msg> {
         w::kv(&p, "Texture size", segp(a, "texsize", "2k", &[("1k", "1K"), ("2k", "2K"), ("4k", "4K")])),
         w::kv(&p, "Real size", k::input(w::input(&p, "1 ft tall", &real_size, 12.0, Msg::RealSize).on_submit(Msg::Set("realSize", json!(real_size.clone()))).width(Length::Fixed(110.0)), "forge-realsize")),
         // Off: every Make gets a new seed (the owner, Dec 21: "from words" made the same picture every run); On: this seed again
-        w::kv(&p, "Same result again", iced::widget::row![segp(a, "sameAgain", "off", &[("off", "Off"), ("on", "On")]), k::field(&p, format!("{} ↻", forge::spaced(a.seed())), 90.0, Some(Msg::NewSeed))].spacing(6.0)),
+        w::kv(&p, "Same result again", iced::widget::row![segp(a, "sameAgain", "off", &[("off", "Off"), ("on", "On")]), k::field(&p, format!("{} ↻", forge::spaced(a.seed())), 90.0, Some(Msg::NewSeed))].spacing(6.0).into()),
     ]
     .spacing(4.0);
     let can = a.up == Some(true);
