@@ -80,7 +80,12 @@ TS_IP_RE = re.compile(r'^100\.\d{1,3}\.\d{1,3}\.\d{1,3}$')
 
 
 class Fail(Exception):
-    pass
+    """What went wrong, in plain words, and what fixes it ("fix", shown as buttons beside the error: a gated model's
+    page and Forge › Settings for the key; Get the build tools for a part Hearth hasn't prebuilt)."""
+
+    def __init__(self, msg='', fix=None):
+        super().__init__(msg)
+        self.fix = dict(fix or {})
 
 
 # ------------------------------------------------------------------ small things
@@ -215,6 +220,17 @@ def hf_get(url, token='', timeout=60):
     return urllib.request.urlopen(req, timeout=timeout)
 
 
+def gated(repo, token):
+    """A model whose maker asks you to accept its licence on Hugging Face first: what's missing, in plain words, with
+    its page and Forge › Settings (your key) as buttons. Without a key it's the key; with one, the licence."""
+    page = '%s/%s' % (HF, repo)
+    if not token:
+        msg = '%s asks for your Hugging Face key: accept its licence on its page, then add your key in Settings' % repo
+    else:
+        msg = '%s hasn\'t let your Hugging Face key in yet: accept its licence on its page (some take a day to approve)' % repo
+    return Fail(msg, {'kind': 'gated', 'page': page, 'key': bool(token)})
+
+
 def hf_files(repo, rev, token=''):
     """The repo's files at this revision with their hashes: (commit, [{path, size, sha256 | blob}])."""
     if not REPO_RE.fullmatch(repo):
@@ -225,7 +241,7 @@ def hf_files(repo, rev, token=''):
             info = json.load(r)
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
-            raise Fail('%s asks you to accept its licence on huggingface.co first (and your Hugging Face key in Hearth Forge › Settings)' % repo)
+            raise gated(repo, token)
         if e.code == 404:
             raise Fail('%s isn\'t on Hugging Face (or isn\'t open to you)' % repo)
         raise Fail('Hugging Face said %s for %s' % (e.code, repo))
@@ -313,7 +329,13 @@ def download(repo, commit, f, dest, token, progress):
     url = '%s/%s/resolve/%s/%s' % (HF, repo, commit, urllib.parse.quote(f['path']))
     h = hashlib.sha256() if f['sha256'] else hashlib.sha1(b'blob %d\0' % f['size'])
     got = 0
-    with hf_get(url, token, timeout=120) as r, open(part, 'wb') as out:
+    try:
+        r = hf_get(url, token, timeout=120)
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise gated(repo, token)
+        raise Fail('Hugging Face said %s for %s' % (e.code, f['path']))
+    with r, open(part, 'wb') as out:
         for chunk in iter(lambda: r.read(1 << 20), b''):
             out.write(chunk)
             h.update(chunk)
@@ -372,6 +394,9 @@ def get_model(mid, cat=None):
     m = model_of(mid, cat)
     if m.get('noSource') or not m.get('files'):
         raise Fail(m.get('noSource') or 'Hearth doesn\'t know where its files are')
+    for rid in [m.get('runner')] + list(m.get('alsoRunners') or []):
+        if rid:
+            runner_preflight(rid, cat)
     token = secret('huggingface')
     lk = lock()
     prev = (lk.get(mid) or {}).get('sources') or []
@@ -647,14 +672,166 @@ def filter_requirements(text, r):
 
 
 def nvcc():
-    """NVIDIA's CUDA compiler for the parts a model builds: (path, version) or ('', '')."""
-    for c in (shutil.which('nvcc') or '', '/usr/local/cuda/bin/nvcc', '/usr/lib/nvidia-cuda-toolkit/bin/nvcc'):
+    """NVIDIA's CUDA compiler for the parts a model builds: (path, version) or ('', ''). The build tools Forge gets
+    for itself (Get the build tools) count too."""
+    for c in (shutil.which('nvcc') or '', '/usr/local/cuda/bin/nvcc', '/usr/lib/nvidia-cuda-toolkit/bin/nvcc', os.path.join(build_tools_dir(), 'bin', 'nvcc')):
         if c and os.path.isfile(c):
             code, out = cmd([c, '--version'], 30)
             m = re.search(r'release (\d+)\.(\d+)', out)
             if code == 0 and m:
                 return c, '%s.%s' % m.groups()
     return '', ''
+
+
+def build_tools_dir():
+    return os.path.join(RUNTIMES, '.buildtools')
+
+
+def cxx():
+    """A C++ compiler for nvcc and the parts' C++ (Hearth OS has none of its own): the build tools' one first."""
+    own = os.path.join(build_tools_dir(), 'bin', 'x86_64-conda-linux-gnu-g++')
+    return own if os.path.isfile(own) else (shutil.which('g++') or '')
+
+
+def tools_env(cc):
+    """What a build needs to find the compilers: CUDA_HOME, and for the build tools' own ones CC/CXX, nvcc's host
+    compiler and where their headers and libraries are (conda keeps CUDA's in targets/x86_64-linux)."""
+    env = {'CUDA_HOME': os.path.dirname(os.path.dirname(cc))}
+    bt = build_tools_dir()
+    if cc.startswith(bt + os.sep):
+        tg = os.path.join(bt, 'targets', 'x86_64-linux')
+        cpp = cxx()
+        env.update(CC=os.path.join(bt, 'bin', 'x86_64-conda-linux-gnu-gcc'), CXX=cpp, CUDAHOSTCXX=cpp, NVCC_CCBIN=cpp,
+                   CPATH=os.pathsep.join([os.path.join(tg, 'include'), os.path.join(bt, 'include')]),
+                   LIBRARY_PATH=os.pathsep.join([os.path.join(tg, 'lib'), os.path.join(tg, 'lib', 'stubs'), os.path.join(bt, 'lib')]),
+                   PATH=os.path.join(bt, 'bin') + os.pathsep + os.environ.get('PATH', ''))
+    return env
+
+
+# NVIDIA's CUDA 12.8 compiler and a C++ compiler for a part Hearth hasn't prebuilt, from conda-forge (NVIDIA's own
+# CUDA packages and GCC there), into ~/Hearth/Forge/runtimes/.buildtools: Forge's own folder, no admin password, the
+# system untouched (Hearth OS has no compilers, and Debian 13's CUDA toolkit is 12.4, too old for the RTX 50s).
+MICROMAMBA = ('https://github.com/mamba-org/micromamba-releases/releases/download/2.3.3-0/micromamba-linux-64',
+              '9496f94a8b78c536573c93d946ec9bba74bd9ff79ee55aaa4b546e30db8f511b')
+BUILD_TOOLS_PKGS = ['cuda-version=12.8', 'cuda-nvcc', 'cuda-cudart-dev', 'cuda-cccl', 'cuda-nvrtc-dev', 'cuda-nvtx-dev',
+                    'cuda-profiler-api', 'libcublas-dev', 'libcusparse-dev', 'libcusolver-dev', 'libcurand-dev',
+                    'libcufft-dev', 'gcc_linux-64=13', 'gxx_linux-64=13']
+TOOLS = {'busy': False, 'step': '', 'error': ''}
+
+
+def build_tools_state():
+    cc, ccv = nvcc()
+    return dict(TOOLS, ready=bool(cc and cxx()), nvcc=ccv, own=os.path.isfile(os.path.join(build_tools_dir(), 'bin', 'nvcc')))
+
+
+def get_build_tools(step=lambda s: None):
+    """micromamba (pinned, checked by its SHA-256) makes the build tools' folder; a new one is made beside it and
+    only swapped in when it works, so a stopped download never leaves half a toolchain."""
+    d = build_tools_dir()
+    os.makedirs(RUNTIMES, exist_ok=True)
+    if free_gb(RUNTIMES) < 8:
+        raise Fail('Not enough free space for the build tools: they need about 8 GB free')
+    mm = os.path.join(RUNTIMES, '.micromamba')
+    url, sha = MICROMAMBA
+    if not (os.path.isfile(mm) and hashlib.sha256(open(mm, 'rb').read()).hexdigest() == sha):
+        step('getting micromamba')
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Hearth-Forge'}), timeout=600) as r, open(mm + '.part', 'wb') as f:
+                shutil.copyfileobj(r, f)
+        except (OSError, urllib.error.URLError) as e:
+            raise Fail('Couldn\'t download micromamba (it gets the build tools): %s' % e)
+        if hashlib.sha256(open(mm + '.part', 'rb').read()).hexdigest() != sha:
+            os.unlink(mm + '.part')
+            raise Fail('micromamba isn\'t the file Hearth checked (its SHA-256 doesn\'t match): not used')
+        os.chmod(mm + '.part', 0o755)
+        os.replace(mm + '.part', mm)
+    new = d + '.new'
+    shutil.rmtree(new, ignore_errors=True)
+    step('getting NVIDIA\'s CUDA 12.8 compiler and GCC 13 (about 3 GB)')
+    code, out = cmd([mm, 'create', '-y', '-q', '-p', new, '-c', 'conda-forge', '--override-channels'] + BUILD_TOOLS_PKGS, 3 * 3600,
+                    env=dict(os.environ, MAMBA_ROOT_PREFIX=os.path.join(RUNTIMES, '.mamba')))
+    if code != 0 or not os.path.isfile(os.path.join(new, 'bin', 'nvcc')):
+        shutil.rmtree(new, ignore_errors=True)
+        raise Fail('The build tools didn\'t install: ' + out.strip()[-240:])
+    old = d + '.old'
+    shutil.rmtree(old, ignore_errors=True)
+    if os.path.isdir(d):
+        os.rename(d, old)
+    os.rename(new, d)
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def start_build_tools():
+    with _jobs_lock:
+        if TOOLS.get('busy'):
+            return
+        TOOLS.update(busy=True, step='starting', error='')
+
+    def go():
+        try:
+            get_build_tools(lambda st: TOOLS.update(step=st))
+            TOOLS.update(busy=False, step='')
+        except Exception as e:  # noqa: BLE001
+            TOOLS.update(busy=False, step='', error=str(e)[:300] or type(e).__name__)
+    threading.Thread(target=go, daemon=True, name='build-tools').start()
+
+
+def norm_item(x):
+    x = x.strip()
+    return (x[2:] if x.startswith('./') else x).rstrip('/')
+
+
+def covered_by(r, item):
+    """The prebuilt wheel (models.json "wheels", Actions › Hearth Forge parts) that stands in for a part this runner
+    would otherwise compile: one that names the item in "for", or, for a named requirement, has its name."""
+    it = norm_item(item)
+    for wh in r.get('wheels') or []:
+        if any(norm_item(k) == it for k in wh.get('for') or []):
+            return wh
+        if not item.strip().startswith(('git+', 'http', './', '../')) and req_name(item) == req_name(wh.get('name', '')):
+            return wh
+    return None
+
+
+def is_pure(r, item):
+    """A part installed after PyTorch only because its setup imports it (SPAR3D's CLIP and AlphaCLIP): plain Python,
+    nothing compiled ("pure" in models.json names it)."""
+    return any(p in item for p in r.get('pure') or [])
+
+
+def must_compile(r, extra=()):
+    """What this runner would still have to compile on the PC: its parts with no prebuilt wheel (Hunyuan3D 2's
+    prebuilt painter parts count as prebuilt; plain-Python ones need no compiler)."""
+    pre = {norm_item(x['part']) for x in r.get('prebuilt') or []}
+    items = list(r.get('late') or []) + list(r.get('build') or []) + list(extra)
+    return [x for x in items if norm_item(x) not in pre and not covered_by(r, x) and not is_pure(r, x)]
+
+
+def part_label(item):
+    item = norm_item(item)
+    if '#subdirectory=' in item:
+        return item.rsplit('=', 1)[-1].rsplit('/', 1)[-1]
+    return item.split('@')[0].rstrip('/').split('/')[-1].replace('.git', '') if '/' in item else item
+
+
+def tools_fail(r, parts):
+    """No dead end: a part Hearth hasn't prebuilt is compiled here, which needs the build tools; Forge gets them."""
+    names = ', '.join(sorted({part_label(x) for x in parts}))
+    return Fail('%s needs parts Hearth hasn\'t prebuilt yet (%s), so they\'re built on this PC, which needs NVIDIA\'s CUDA '
+                'compiler and a C++ compiler. Get the build tools (about 3 GB, in Forge\'s own folder, no password), then Get again'
+                % (r['name'], names[:160]), {'kind': 'buildTools'})
+
+
+def runner_preflight(rid, cat):
+    """Before the weights are downloaded: a runner that would need the build tools, on a PC without them, says so now
+    (not after 1.7 GB of weights)."""
+    r = cat['runners'].get(rid) or {}
+    if runner_ready(rid, cat) or r.get('optionalBuild'):
+        return
+    need = must_compile(r)
+    cc, _ = nvcc()
+    if need and not (cc and cxx()):
+        raise tools_fail(r, need)
 
 
 def cuda_arch(version):
@@ -701,10 +878,11 @@ def install_runner(rid, cat, step):
         return
     if not shutil.which('git'):
         raise Fail('git isn\'t on this PC')
-    builds = bool(r.get('late') or r.get('build'))
     cc, ccv = nvcc()
-    if builds and not cc and not r.get('optionalBuild'):
-        raise Fail('%s builds parts of its own for the graphics card: it needs NVIDIA\'s CUDA toolkit (nvcc) on this PC first' % r['name'])
+    if not cxx():
+        cc = ''
+    if must_compile(r) and not cc and not r.get('optionalBuild'):
+        raise tools_fail(r, must_compile(r))
     os.makedirs(d, exist_ok=True)
     src = os.path.join(d, 'src')
     if os.path.isdir(os.path.join(src, '.git')) and cmd(['git', '-C', src, 'rev-parse', 'HEAD'], 20)[1].strip() != r['commit']:
@@ -744,7 +922,7 @@ def install_runner(rid, cat, step):
     env = dict(os.environ, PATH=os.path.join(venv, 'bin') + os.pathsep + os.environ.get('PATH', ''), VIRTUAL_ENV=venv, MAX_JOBS='4', NATTEN_N_WORKERS='4', FORCE_CUDA='1')
     if cc:
         arch = cuda_arch(ccv)
-        env.update(CUDA_HOME=os.path.dirname(os.path.dirname(cc)), TORCH_CUDA_ARCH_LIST=arch, NATTEN_CUDA_ARCH=arch.split('+')[0])
+        env.update(tools_env(cc), TORCH_CUDA_ARCH_LIST=arch, NATTEN_CUDA_ARCH=arch.split('+')[0])
     env.update({k: str(v) for k, v in (r.get('env') or {}).items()})
     torch = r.get('torch') or ['torch==2.7.1', 'torchvision==0.22.1']
     cons = os.path.join(d, 'constraints.txt')
@@ -769,8 +947,12 @@ def install_runner(rid, cat, step):
             now += a
             late += b
             dropped += c
-    if any(x.startswith(('./', '../')) for x in late) and not cc:
-        raise Fail('%s builds parts of its own for the graphics card: it needs NVIDIA\'s CUDA toolkit (nvcc) on this PC first' % r['name'])
+    # the maker's own list: what a prebuilt wheel stands in for isn't installed from it (the wheel is, below)
+    now = [x for x in now if not covered_by(r, x)]
+    late = [x for x in late if not covered_by(r, x)]
+    local = [x for x in late if x.startswith(('./', '../'))]
+    if must_compile({k: v for k, v in r.items() if k not in ('late', 'build')}, local) and not cc and not r.get('optionalBuild'):
+        raise tools_fail(r, local)
     if now:
         req = os.path.join(d, 'requirements-hearth.txt')
         with open(req, 'w') as f:
@@ -778,7 +960,9 @@ def install_runner(rid, cat, step):
         pip(['--no-deps', '-r', req] if r.get('noDeps') else ['-r', req], 3 * 3600, 'installing what %s needs (its own list)' % r['name'])
     if r.get('pip'):
         pip(list(r['pip']), 3600, 'installing what %s needs' % r['name'])
-    # parts Hearth built for it (Actions › Hearth Forge parts: PyTorch3D for Puppeteer), each checked by its SHA-256
+    # parts Hearth built for it (Actions › Hearth Forge parts: PyTorch3D, nvdiffrast, CuMesh…), each checked by its
+    # SHA-256; installed without their own dependencies (what they need is in the runner's lists), so nothing can swap
+    # the PyTorch build
     for wh in r.get('wheels') or []:
         if not re.fullmatch(r'[0-9a-f]{64}', wh.get('sha256', '')) or not wh['url'].startswith('https://github.com/Dragongamer9/hearth-os/releases/download/'):
             raise Fail('%s for %s isn\'t ready in Hearth yet (Hearth Forge parts): try again after the next Hearth Forge update' % (wh['name'], r['name']))
@@ -793,11 +977,17 @@ def install_runner(rid, cat, step):
                 raise Fail('%s isn\'t the file Hearth built (its SHA-256 doesn\'t match): not installed' % wh['name'])
             os.replace(path + '.part', path)
         pip(['--no-deps', path], 1800, 'installing %s' % wh['name'])
+        if wh.get('into') and not place_from_wheel(path, os.path.join(runner_src(rid, r), *[p for p in wh['into'].split('/') if p and p != '..'])):
+            # a part the model loads from its own folder (Step1X-3D's mesh_processor, like Hunyuan3D 2's)
+            raise Fail('%s didn\'t go into %s\'s own folder' % (wh['name'], r['name']))
     deferred = [x for x in late if not x.startswith(('./', '../'))]
     names = {req_name(x) for x in deferred if not x.startswith(('git+', 'http'))}
     for item in deferred + [x for x in r.get('late') or [] if x.startswith(('git+', 'http')) or req_name(x) not in names]:
-        label = item.split('@')[0].rstrip('/').split('/')[-1].replace('.git', '') if '/' in item else item
-        pip((['--no-deps'] if r.get('lateNoDeps') else []) + [item], 3 * 3600, 'building %s' % label, isolated=False)
+        if covered_by(r, item):
+            continue
+        if not cc and not is_pure(r, item):
+            raise tools_fail(r, [item])
+        pip((['--no-deps'] if r.get('lateNoDeps') else []) + [item], 3 * 3600, 'building %s' % part_label(item), isolated=False)
     for h in r.get('hub') or []:
         owner, name = h['repo'].split('/')
         hd = os.path.join(d, 'torch', 'hub', '%s_%s_main' % (owner, name))
@@ -813,19 +1003,24 @@ def install_runner(rid, cat, step):
                 raise Fail('Couldn\'t get %s at the commit Hearth pinned' % h['repo'])
             os.rename(tmp, hd)
     built, missing = [], []
+    pre = {norm_item(x['part']) for x in r.get('prebuilt') or []}
     for part in [x for x in late if x.startswith(('./', '../'))] + list(r.get('build') or []):
-        part = part[2:].rstrip('/') if part.startswith('./') else part
+        part = norm_item(part)
+        if covered_by(r, part):
+            continue
+        # Hearth's prebuilt copy first (Hunyuan3D 2's painter parts); built here only when that doesn't install
+        if part in pre and install_prebuilt(rid, r, py, [p['part'] for p in r['prebuilt'] if norm_item(p['part']) == part], step):
+            built.append(part)
+            continue
         try:
+            if not cc:
+                raise tools_fail(r, [part])
             pip(['./' + part], 3600, 'building %s' % part, isolated=False)
             built.append(part)
         except Fail:
             if not r.get('optionalBuild'):
                 raise
             missing.append(part)
-    if missing and r.get('prebuilt'):
-        for part in install_prebuilt(rid, r, py, missing, step):
-            missing.remove(part)
-            built.append(part)
     if r.get('editable'):
         spec = r['editable']
         extra = []
@@ -834,7 +1029,8 @@ def install_runner(rid, cat, step):
             if os.path.isfile(cp):
                 keep = os.path.join(d, 'constraints-maker.txt')
                 with open(cp, encoding='utf-8', errors='replace') as f, open(keep, 'w') as o:
-                    o.write('\n'.join(x for x in f.read().splitlines() if req_name(x) not in SKIP_ALWAYS and not req_name(x).startswith('nvidia-') and not x.strip().startswith('-')) + '\n')
+                    given = {req_name(w.get('name', '')) for w in r.get('wheels') or []} | {req_name(x) for x in r.get('pip') or [] if ' @ ' in x}
+                    o.write('\n'.join(x for x in f.read().splitlines() if req_name(x) not in SKIP_ALWAYS and req_name(x) not in given and not req_name(x).startswith('nvidia-') and not x.strip().startswith('-')) + '\n')
                 extra = ['-c', keep]
         pip(extra + ([] if r.get('editableDeps') else ['--no-deps']) + ['-e', spec], 3 * 3600, 'installing %s itself' % r['name'], isolated=False)
     for argv in r.get('sh') or []:
@@ -2262,7 +2458,7 @@ def status():
         return t if k1 == 'make' else '%s · %s' % (t, 'rigging' if k1 == 'rig' else 'a move')
     # host: the PC's own name, shown in Hearth Forge's top bar (the Liquid Glass boards: "chris-hearth.hearth · RTX 5070")
     return {'protocol': 1, 'host': os.uname().nodename, 'gpu': _gpu_cache['v'], 'queue': [{'id': x, 'title': qtitle(x)} for x in q],
-            'running': running, 'models': models, 'playing': game_running(), 'kept': {'used': folder_bytes(MODELS), 'free': free_gb(MODELS) * 1e9, 'dir': MODELS}}
+            'running': running, 'models': models, 'playing': game_running(), 'buildTools': build_tools_state(), 'kept': {'used': folder_bytes(MODELS), 'free': free_gb(MODELS) * 1e9, 'dir': MODELS}}
 
 
 def start_get(mid):
@@ -2270,14 +2466,14 @@ def start_get(mid):
         j = JOBS.get(mid)
         if j and j.get('busy'):
             return
-        JOBS[mid] = {'busy': True, 'step': 'starting', 'progress': 0, 'error': ''}
+        JOBS[mid] = {'busy': True, 'step': 'starting', 'progress': 0, 'error': '', 'fix': {}}
 
     def go():
         try:
             get_model(mid)
             set_job(mid, busy=False, step='', progress=100)
         except Exception as e:  # noqa: BLE001
-            set_job(mid, busy=False, error=str(e)[:300])
+            set_job(mid, busy=False, error=str(e)[:300] or 'It stopped: %s' % type(e).__name__, fix=getattr(e, 'fix', {}) or {})
     threading.Thread(target=go, daemon=True, name='get-' + mid).start()
 
 
@@ -2411,7 +2607,7 @@ WAN_FILES = {'diffusion_models': 'split_files/diffusion_models/wan2.2_ti2v_5B_fp
 def wan_video(first, words, out, seed=1, frames=49):
     """Wan 2.2 (5B, Apache 2.0) films the model doing it, in Hearth Imagine's ComfyUI (its own graph for Wan 2.2's
     image to video): Get put Wan 2.2's files in Hearth's folder, and they're linked into ComfyUI's model folders."""
-    snap = snapshot('Comfy-Org/Wan_2.2_ComfyUI_Repackaged')
+    snap = snapshot('Comfy-Org/Wan-2.2')
     root = comfy_dir()
     if not root:
         raise Fail('Moves from words need Hearth Imagine\'s ComfyUI on this PC (turn it on in Hearth Imagine)')
@@ -2927,6 +3123,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     start_get(parts[1])
                 else:
                     remove_model(parts[1])
+                return self.send(200, {'ok': True})
+            if parts == ['buildtools']:
+                start_build_tools()
                 return self.send(200, {'ok': True})
             if parts == ['import']:
                 v = json.loads(self.body() or b'{}')

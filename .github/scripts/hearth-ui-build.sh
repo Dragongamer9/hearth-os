@@ -29,6 +29,9 @@ cp -a /src/hosts/linux/desktop/shell/screens /tmp/w/hosts/linux/desktop/shell/
 # Passwords, Cloud and Home carry the servers' helper and its user services (oss-kit server.rs), so they update with
 # the apps from the Store.
 cp /src/hosts/linux/desktop/shell/hearth-oss-server /tmp/w/hosts/linux/desktop/shell/
+# Every app that knows your 3D printers (hearth_ui::printers, hearth-layout made.rs) carries the printer helper and the
+# settings helper it uses (docs/PRINTERS.md).
+cp /src/hosts/linux/desktop/shell/hearth_printers.py /src/hosts/linux/desktop/shell/hearth_settings_io.py /tmp/w/hosts/linux/desktop/shell/
 mkdir -p /tmp/w/os/system_files/usr/lib/systemd/user
 cp /src/os/system_files/usr/lib/systemd/user/hearth-vaultwarden.* /src/os/system_files/usr/lib/systemd/user/hearth-nextcloud.* \
   /src/os/system_files/usr/lib/systemd/user/hearth-home-assistant.* /tmp/w/os/system_files/usr/lib/systemd/user/

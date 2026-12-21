@@ -1,0 +1,30 @@
+# Hearth's 3D printers (docs/PRINTERS.md): the printer helper's tests (hosts/linux/test/test_hearth_printers.py) against
+# a pretend Flashforge Adventurer 5M (fake_flashforge_5m.py), on every change to them, on GitHub's free runners.
+name: 3D printers tests
+
+on:
+  push:
+    paths: [hosts/linux/desktop/shell/hearth_printers.py, hosts/linux/desktop/shell/hearth_settings_io.py, hosts/linux/test/test_hearth_printers.py,
+            hosts/linux/test/fake_flashforge_5m.py, .github/workflows/printers-test.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: |
+          python3 -m pip install --quiet pillow 2>/dev/null || true
+          python3 -m py_compile hosts/linux/desktop/shell/hearth_printers.py hosts/linux/test/fake_flashforge_5m.py
+          if python3 -m unittest -v hosts/linux/test/test_hearth_printers.py > /tmp/printers.log 2>&1; then
+            echo "::notice title=3D printers::$(grep -c ' ... ok$' /tmp/printers.log) passed · $(tail -3 /tmp/printers.log | tr '\n' ' ')"
+          else
+            grep -E '^(FAIL|ERROR):|Error:' /tmp/printers.log | head -20 | while IFS= read -r l; do echo "::error title=3D printers::$l"; done
+            tail -40 /tmp/printers.log
+            exit 1
+          fi

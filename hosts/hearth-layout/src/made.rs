@@ -19,7 +19,9 @@ use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct Reach {
-    /// "address" (one address on your home network), "internet" (one https address), "file" (one file of yours), "" none
+    /// "address" (one address on your home network), "internet" (one https address), "file" (one file of yours),
+    /// "printer" (one of your 3D printers, by its id in Settings › Hearth › 3D printers: read by Hearth's printer helper,
+    /// its check code never in the block), "" none
     #[serde(default)]
     pub kind: String,
     #[serde(default)]
@@ -39,7 +41,8 @@ pub struct Shows {
     /// a value 0-100 (or 0-1) from what was read: a progress bar
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub progress: String,
-    /// a picture from the same address (a camera's snapshot): its path on it ("/webcam/?action=snapshot")
+    /// a picture from the same address (a camera's snapshot): its path on it ("/webcam/?action=snapshot"); for a
+    /// printer, "camera" (one picture from its own camera)
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub picture: String,
     /// "Live · Anycubic Chiron": the small chip on top
@@ -138,12 +141,24 @@ pub fn check(m: &Made) -> Vec<String> {
                 e.push("A file is one of yours in your home folder (not a hidden settings or key folder).".into());
             }
         }
-        k => e.push(format!("\"{k}\" isn't something a block can reach (an address at home, the internet, or a file).")),
+        "printer" => {
+            if !crate::is_slug(&m.reach.value) {
+                e.push("A printer is one of yours, by its id in Settings › Hearth › 3D printers.".into());
+            }
+            if !m.path.is_empty() {
+                e.push("A printer block reads the printer itself, with no path.".into());
+            }
+        }
+        k => e.push(format!("\"{k}\" isn't something a block can reach (an address at home, the internet, a file, or one of your 3D printers).")),
     }
     if !m.path.is_empty() && (!m.path.starts_with('/') || m.path.len() > 200 || m.path.contains(char::is_whitespace) || m.path.contains("..")) {
         e.push("The path at the address starts with / and has no spaces.".into());
     }
-    if !m.shows.picture.is_empty() && (m.reach.kind != "address" || !m.shows.picture.starts_with('/') || m.shows.picture.contains(char::is_whitespace)) {
+    if m.reach.kind == "printer" {
+        if !m.shows.picture.is_empty() && m.shows.picture != "camera" {
+            e.push("A printer block's picture is its camera (\"camera\").".into());
+        }
+    } else if !m.shows.picture.is_empty() && (m.reach.kind != "address" || !m.shows.picture.starts_with('/') || m.shows.picture.contains(char::is_whitespace)) {
         e.push("A picture comes from the same home address, by its path.".into());
     }
     if m.shows.lines.len() > 8 || m.shows.lines.iter().any(|l| l.chars().count() > 160) || m.shows.title.chars().count() > 80 {
@@ -157,7 +172,9 @@ pub fn rules() -> String {
     "A new block (when Hearth hasn't got one): {\"kind\": \"block\", \"block\": {\"format\": 1, \"id\": \"<lowercase-dashes>\", \"name\": \"...\", \"asked\": \"<their words>\", \
 \"reach\": {\"kind\": \"address\"|\"internet\"|\"file\"|\"\", \"value\": \"192.168.1.40\" | \"https://...\" | \"~/file\", \"what\": \"your printer\"}, \"path\": \"/api/...\", \
 \"shows\": {\"title\": \"{job.file} · {progress.completion}%\", \"lines\": [\"{progress.printTimeLeft} s left\"], \"progress\": \"progress.completion\", \"picture\": \"/webcam/?action=snapshot\", \"chip\": \"Live · ...\"}, \
-\"every\": 5-3600}, \"changes\": [...]}. It only reads; values from what it read go in {dotted.path}. Never code, commands or passwords."
+\"every\": 5-3600}, \"changes\": [...]}. It only reads; values from what it read go in {dotted.path}. Never code, commands or passwords. \
+For one of the owner's 3D printers: \"reach\": {\"kind\": \"printer\", \"value\": \"<its id>\", \"what\": \"your 3D printer\"}, no path, \"picture\": \"camera\", \
+and the values {stateText} {progress} {layer} {layers} {leftText} {file} {nozzleText} {bedText}."
         .into()
 }
 
@@ -211,6 +228,7 @@ pub fn asks(m: &Made) -> Value {
             let what = if m.reach.what.is_empty() { "something".to_string() } else { m.reach.what.clone() };
             let (title, sub) = match k {
                 "address" => (format!("It asks to reach {what} at {}", m.reach.value), "Only that address on your home network: nothing on the internet, none of your files.".to_string()),
+                "printer" => (format!("It asks to see {what} ({})", m.reach.value), "Only that printer's state and camera, through Hearth's printer helper: nothing else, and its check code never leaves the password store.".to_string()),
                 "internet" => (format!("It asks to reach {}", m.reach.value), "Only that address on the internet: nothing at home, none of your files.".to_string()),
                 _ => (format!("It asks to read {}", m.reach.value), "Only that file, to read: nothing else of yours, nothing on the network.".to_string()),
             };
@@ -354,6 +372,9 @@ pub fn run(id: &str, once: bool) -> Value {
     if !m.reach.kind.is_empty() && said != "always" && !once {
         return json!({ "ok": false, "no": said == "no", "asks": asks(&m) });
     }
+    if m.reach.kind == "printer" {
+        return printer_look(&m);
+    }
     let (mut data, mut text) = (Value::Null, String::new());
     let base = match m.reach.kind.as_str() {
         "address" => format!("http://{}", m.reach.value),
@@ -392,6 +413,86 @@ pub fn run(id: &str, once: bool) -> Value {
     })
 }
 
+// ------------------------------------------------------------------ a printer block (docs/PRINTERS.md)
+
+const PRINTERS_HELPER: &str = include_str!("../../linux/desktop/shell/hearth_printers.py");
+const SETTINGS_IO: &str = include_str!("../../linux/desktop/shell/hearth_settings_io.py");
+
+/// The printer helper, the same copy Hearth's apps write (~/.local/share/hearth/printers): written when it differs.
+fn printers_helper() -> PathBuf {
+    let d = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| crate::paths::home().join(".local/share")).join("hearth/printers");
+    let _ = std::fs::create_dir_all(&d);
+    for (name, text) in [("hearth_printers.py", PRINTERS_HELPER), ("hearth_settings_io.py", SETTINGS_IO)] {
+        let p = d.join(name);
+        if std::fs::read_to_string(&p).ok().as_deref() != Some(text) {
+            let tmp = d.join(format!(".{name}.tmp"));
+            if std::fs::write(&tmp, text).is_ok() {
+                let _ = std::fs::rename(&tmp, &p);
+            }
+        }
+    }
+    d.join("hearth_printers.py")
+}
+
+fn temp_text(c: Option<f64>) -> String {
+    c.map(|c| format!("{} °F ({} °C)", (c * 9.0 / 5.0 + 32.0).round() as i64, c.round() as i64)).unwrap_or_else(|| "—".into())
+}
+
+fn left_text(s: Option<i64>) -> String {
+    match s {
+        None => "—".into(),
+        Some(s) if s < 60 => "less than a minute".into(),
+        Some(s) => {
+            let (h, m) = (s / 3600, (s % 3600 + 30) / 60);
+            let (h, m) = if m == 60 { (h + 1, 0) } else { (h, m) };
+            if h == 0 { format!("{m} min") } else if m == 0 { format!("{h} h") } else { format!("{h} h {m} min") }
+        }
+    }
+}
+
+/// What the printer says now, in the block's words: the helper's live state, plus its words in US units.
+pub fn printer_values(mut v: Value) -> Value {
+    let left = left_text(v.get("left").and_then(Value::as_i64));
+    let nozzle = temp_text(v.get("nozzle").and_then(Value::as_f64));
+    let bed = temp_text(v.get("bed").and_then(Value::as_f64));
+    if let Some(o) = v.as_object_mut() {
+        o.insert("leftText".into(), json!(left));
+        o.insert("nozzleText".into(), json!(nozzle));
+        o.insert("bedText".into(), json!(bed));
+        if o.get("progress").map(Value::is_null).unwrap_or(true) {
+            o.insert("progress".into(), json!(0));
+        }
+    }
+    v
+}
+
+fn printer_look(m: &Made) -> Value {
+    let want_camera = m.shows.picture == "camera";
+    let mut c = Command::new("python3");
+    c.arg(printers_helper()).arg("state").arg(&m.reach.value);
+    if want_camera {
+        c.arg("--camera");
+    }
+    let out = match c.output() {
+        Ok(o) => o,
+        Err(e) => return json!({ "ok": false, "error": format!("{}: Hearth's printer helper couldn't start ({e}).", m.name) }),
+    };
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let v = text.lines().rev().find_map(|l| serde_json::from_str::<Value>(l.trim()).ok()).unwrap_or(Value::Null);
+    if v.get("ok").and_then(Value::as_bool) != Some(true) {
+        return json!({ "ok": false, "error": format!("{}: {}", m.name, v.get("error").and_then(Value::as_str).unwrap_or("the printer couldn't be read.")) });
+    }
+    let data = printer_values(v);
+    let progress = data.get("progress").and_then(Value::as_f64).map(|f| json!(f.clamp(0.0, 100.0))).unwrap_or(Value::Null);
+    let picture = data.get("cameraFile").and_then(Value::as_str).filter(|f| want_camera && !f.is_empty()).map(|f| json!(format!("file://{f}"))).unwrap_or(Value::Null);
+    json!({
+        "ok": true, "name": m.name,
+        "title": fill(&m.shows.title, &data, ""),
+        "lines": m.shows.lines.iter().map(|l| fill(l, &data, "")).collect::<Vec<_>>(),
+        "progress": progress, "picture": picture, "chip": m.shows.chip, "every": m.every,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -426,6 +527,33 @@ mod tests {
         v["reach"] = json!({"kind": "shell", "value": "rm -rf ~"});
         assert!(parse(&v).is_err());
         assert!(home_address("printer.local:8080") && home_address("10.0.0.5") && !home_address("172.40.1.1"));
+    }
+
+    fn five_m() -> Value {
+        json!({"format": 1, "id": "printer-ff5m-snmomc9900123", "name": "Adventurer 5M camera", "asked": "My 3D printer's camera and how far the print is",
+               "reach": {"kind": "printer", "value": "ff5m-snmomc9900123", "what": "your 3D printer"},
+               "shows": {"title": "{file} · {progress}%", "lines": ["{stateText} · layer {layer} of {layers}", "{leftText} left"], "progress": "progress",
+                         "picture": "camera", "chip": "Live · Adventurer 5M"}, "every": 10})
+    }
+
+    #[test]
+    fn a_printer_block_names_the_printer_never_its_code() {
+        let m = parse(&five_m()).unwrap();
+        assert_eq!(asks(&m)["title"], "It asks to see your 3D printer (ff5m-snmomc9900123)");
+        let mut v = five_m();
+        v["path"] = json!("/detail");
+        assert!(parse(&v).is_err(), "no path for a printer");
+        let mut v = five_m();
+        v["shows"]["picture"] = json!("/webcam");
+        assert!(parse(&v).is_err(), "its picture is its camera");
+        let mut v = five_m();
+        v["reach"]["value"] = json!("../../etc");
+        assert!(parse(&v).is_err());
+        // the helper's live state in the block's words (seconds and °C from the printer, shown the US way)
+        let d = printer_values(json!({"ok": true, "state": "printing", "stateText": "Printing", "progress": 62.0, "layer": 124, "layers": 200, "left": 6480, "file": "base.gcode", "nozzle": 220.0}));
+        assert_eq!(fill(&m.shows.title, &d, ""), "base.gcode · 62%");
+        assert_eq!(fill(&m.shows.lines[1], &d, ""), "1 h 48 min left");
+        assert_eq!(d["nozzleText"], "428 °F (220 °C)");
     }
 
     #[test]

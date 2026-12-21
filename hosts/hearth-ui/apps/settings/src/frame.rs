@@ -47,6 +47,7 @@ pub fn cat_glyph(id: &str) -> G {
         "helper" => G::Help,
         "trivet" => G::Users,
         "firebox" => G::Display,
+        "printers3d" => G::Grid,
         "hnet" => G::Globe,
         "help" => G::Help,
         _ => G::Update,

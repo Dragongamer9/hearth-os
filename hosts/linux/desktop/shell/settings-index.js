@@ -4793,6 +4793,111 @@ var ENTRIES = [
 "i": "gear"
 },
 {
+"t": "Looking at your printers…",
+"p": "printers3d",
+"i": "grid"
+},
+{
+"t": "File",
+"p": "printers3d",
+"i": "doc"
+},
+{
+"t": "Nozzle",
+"p": "printers3d",
+"i": "info"
+},
+{
+"t": "Bed",
+"p": "printers3d",
+"i": "info"
+},
+{
+"t": "Camera",
+"p": "printers3d",
+"i": "info"
+},
+{
+"t": "The print",
+"p": "printers3d",
+"i": "list"
+},
+{
+"t": "On your desktop",
+"p": "printers3d",
+"d": "A Live block with its camera and how far the print is",
+"i": "grid"
+},
+{
+"t": "Remove this printer",
+"p": "printers3d",
+"i": "trash"
+},
+{
+"t": "Not watching now",
+"p": "printers3d",
+"d": "It watched for 5 minutes. Look again to see what they're doing now",
+"i": "sync"
+},
+{
+"t": "On the printer's screen first",
+"p": "printers3d",
+"d": "Settings › Network › turn on LAN-only mode. Its address, serial number and check code are on that same page.",
+"i": "info"
+},
+{
+"t": "Find printers on this network",
+"p": "printers3d",
+"i": "grid"
+},
+{
+"t": "Address",
+"p": "printers3d",
+"d": "Settings › Network on the printer: four numbers like 192.168.1.50",
+"i": "globe"
+},
+{
+"t": "Serial number",
+"p": "printers3d",
+"d": "Settings › Network on the printer",
+"i": "info"
+},
+{
+"t": "Name",
+"p": "printers3d",
+"d": "What Hearth calls it (it can be changed)",
+"i": "grid"
+},
+{
+"t": "Check code",
+"p": "printers3d",
+"d": "Settings › Network on the printer. Kept in this PC's password store, never in a file",
+"i": "shield"
+},
+{
+"t": "Filament",
+"p": "printers3d",
+"d": "OrcaSlicer's own profile for it",
+"i": "list"
+},
+{
+"t": "Layers",
+"p": "printers3d",
+"d": "Finer looks smoother and takes longer",
+"i": "grid"
+},
+{
+"t": "Level the bed before each print",
+"p": "printers3d",
+"d": "Adds a few minutes at the start",
+"i": "check"
+},
+{
+"t": "Couldn't do that",
+"p": "printers3d",
+"i": "info"
+},
+{
 "t": "Use a proxy",
 "p": "proxy",
 "i": "globe"
