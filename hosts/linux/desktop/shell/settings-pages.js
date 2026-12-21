@@ -40,7 +40,8 @@ var CATEGORIES = [
     { id: "helper", icon: "help", label: "Hearth Helper", landing: "hearth-helper", group: "hearth" },
     { id: "help", icon: "info", label: "Help & logs", landing: "help", group: "hearth" },
     { id: "trivet", icon: "chat", label: "Trivet", landing: "trivet", group: "hearth" },
-    { id: "firebox", icon: "desktops", label: "Firebox", landing: "firebox", group: "hearth" }
+    { id: "firebox", icon: "desktops", label: "Firebox", landing: "firebox", group: "hearth" },
+    { id: "printers3d", icon: "grid", label: "3D printers", landing: "printers3d", group: "hearth" }
 ];
 
 var PAGES = [
@@ -142,6 +143,8 @@ var PAGES = [
     { id: "hearth-helper", file: "SetHearthHelper.qml", cat: "helper", label: "Hearth Helper", icon: "help", desc: "Ask why something isn't working: your AI, what it may do, what it changed", words: "hearth helper ai fix it claude chatgpt ithil assistant not working game won't start admin password ask first undo changes connector", landing: true },
     // Firebox (Hearth's compositor based on labwc, the one Mantel runs on: hosts/firebox): its own section, live state.
     { id: "firebox", file: "SetFirebox.qml", cat: "firebox", label: "Firebox", icon: "desktops", desc: "The compositor Mantel runs on: what it's on right now and why, Use Firebox, blur quality", words: "firebox compositor window manager labwc stock labwc fallback safe start scenefx blur behind windows liquid glass light blur quality try again crashed graphics gpu wayland", landing: true },
+    // 3D printers (docs/PRINTERS.md): the Flashforge Adventurer 5M over the network and the Anycubic Chiron; its own section.
+    { id: "printers3d", file: "SetPrinters3D.qml", cat: "printers3d", label: "3D printers", icon: "grid", desc: "Your 3D printers: add one, live state and camera, pause, resume, cancel, the light, the default, slicing with OrcaSlicer", words: "3d printer printers flashforge adventurer 5m pro anycubic chiron print printing lan only check code serial number camera nozzle bed filament orcaslicer orca slicer slice pla petg layers level bed forge", landing: true },
     // Trivet (a Hearth Store app, docs/mockups/trivet board 5): Claude, ChatGPT and Grok together; its own section.
     { id: "trivet", file: "SetTrivet.qml", cat: "trivet", label: "Trivet", icon: "chat", desc: "Claude, ChatGPT and Grok working together: spots, hand-offs, house rules, page readers", words: "trivet claude chatgpt grok ai team three chats hand off handoff house rules claude.md page reader sign in spots layout side by side stacked jobs", landing: true },
     { id: "usb-devices", file: "SetUsbDevices.qml", cat: "bt", label: "USB devices & drives", icon: "drive", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block" },
@@ -262,7 +265,7 @@ var TABS = [
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
     // Hearth's own sections (red flag 24), and the home server
-    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "rooms", "memory", "store", "g15", "cooler", "helper", "help", "trivet", "firebox"] },
+    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "rooms", "memory", "store", "g15", "cooler", "helper", "help", "trivet", "firebox", "printers3d"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {

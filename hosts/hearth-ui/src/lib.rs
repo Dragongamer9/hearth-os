@@ -21,6 +21,7 @@ pub mod keynav;
 pub mod motion;
 pub mod net;
 pub mod pad;
+pub mod printers;
 pub mod describe;
 pub mod run;
 pub mod studio;
