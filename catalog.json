@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 286,
+  "serial": 287,
   "apps": [
     {
       "id": "command-center",
@@ -481,14 +481,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.12",
+        "version": "1.18.13",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.12/hearth-store-app-1.18.12.tar.gz",
-        "sha256": "a68f3f942689ca226423319e0350b535a06e561bc36ee1a943af919e3928923b",
-        "size": 8436466,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.13/hearth-store-app-1.18.13.tar.gz",
+        "sha256": "ab22a07e073cf7e36c29a519f1adf2e3a65e30f186159722474a1fc37d8fb78f",
+        "size": 8464083,
         "notes": [
-          "New Boot checks card: turn on the fixed boot check (stops it hiding services like Jellyfin), update it, or put back the built-in one"
+          "Store › Session shows live which session you're signed in with and why, plus Update sign-in… and Try the Store's Session again"
         ]
       },
       "open": "hearth-store-app",
