@@ -3,6 +3,8 @@
 //! (how the Claude app on this PC uses those tools) and [`claude_setup`] (adds that connector to Claude's settings).
 
 pub mod ai_setup;
+/// Let ChatGPT control this PC: one switch for everything Claude has here (Settings › Hearth › AI › ChatGPT).
+pub mod chatgpt_control;
 pub mod claude_setup;
 pub mod connector;
 pub mod journal;

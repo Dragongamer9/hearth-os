@@ -1,0 +1,21 @@
+# Hearth Memory: RAM may borrow from the graphics card (hearth-memory-root serve). Enabled only while that's on
+# (hearth-memory-root card on); nothing waits for it, and a failure is ignored by everything else.
+[Unit]
+Description=Hearth Memory: the RAM's overflow in the graphics card's spare memory
+After=local-fs.target hearth-memory.service systemd-modules-load.service
+ConditionPathExists=/etc/hearth/memory-system.json
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /usr/libexec/hearth-memory/hearth-memory-root serve
+# Stopping gives the card's memory back first (its pages move to RAM, zram or the drive): that can take a while.
+TimeoutStopSec=600
+KillMode=mixed
+Restart=on-failure
+RestartSec=30
+StartLimitIntervalSec=600
+StartLimitBurst=3
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

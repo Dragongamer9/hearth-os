@@ -57,8 +57,26 @@ def pc():
             {"title": "Cyberpunk 2077 wanted 13.6 GB on a 12 GB card", "line": "3.1 GB of the textures it uses least went to RAM instead. It kept running at 71 fps instead of stuttering. Hearth gave the card back the 2.8 GB of RAM overflow first."},
             {"title": "Forge's model didn't fit on the card", "line": "At 4:12 AM, 22 GB model: 11 GB on the card, 11 GB in RAM. Slower than all on the card, but it ran instead of stopping."},
         ],
-        "devices": devs, "lan": speeds(LAN), "helper": {"installed": True, "on": True}, "limit_support": True, "history": history(),
+        "devices": devs, "lan": speeds(LAN), "helper": {"installed": True, "on": True}, "limit_support": False, "history": history(),
+        # Hearth Memory's helper's own status (hearth-memory-root status) on an Nvidia PC
+        "sys_installed": True, "nvidia_driver": "595.58",
+        "sys": {"ok": True, "rev": 1, "nvidiaDriver": "595.58",
+                "card": {"supported": True, "backend": "cuda", "on": True, "gb": 4, "running": True, "size": g(4), "used": g(2.8), "paused": ""},
+                "limit": {"supported": False, "kind": None, "why": "Nvidia's driver decides how much RAM a game may borrow (driver 595 or newer does it by itself); Hearth can't set it."}},
     }
+
+
+def pc_radeon():
+    """The same PC with a Radeon card: games may borrow RAM up to a limit (a start-up setting)."""
+    p = pc()
+    p["card"] = {"name": "RX 7800 XT", "vendor": "amd", "total": g(16), "used": g(13.1), "games": g(12.2), "desktop": g(0.9), "lent": g(2.1), "knows_overflow": True}
+    p["speeds"][0] = {"what": "Card's own memory", "how": "624 GB/s"}
+    p["nvidia_driver"] = ""
+    p["sys"] = {"ok": True, "rev": 1, "nvidiaDriver": "",
+                "card": {"supported": True, "backend": "opencl", "on": True, "gb": 4, "running": True, "size": g(4), "used": g(2.1), "paused": ""},
+                "limit": {"supported": True, "kind": "card", "lo": 2, "hi": 28, "gb": 8, "nowGb": 8, "gttNow": g(8)}}
+    p["limit_support"] = True
+    return p
 
 
 def ally():
@@ -79,14 +97,21 @@ def ally():
         "net": [{"name": "Shader caches", "size": "1.2 GB", "ok": True}, {"name": "Texture and download caches", "size": "0.7 GB", "ok": True}, {"name": "AI model files (Ithil, Forge)", "size": "4.1 GB", "ok": True},
                 {"name": "Running programs' memory", "size": "never: Wi-Fi drops would freeze the device", "ok": False}],
         "heavy": [{"letters": "FO", "name": "Forge · a 3D model from a picture", "line": "done on chris-hearth's RTX 5070 in 41 s · it would take 9 min here", "tag": "SENT"},
-                  {"letters": "IT", "name": "Ithil · answering you", "line": "her 32 B model runs on chris-hearth · the Ally only shows it", "tag": "SENT"},
-                  {"letters": "ST", "name": "Shader caches for new games", "line": "built on chris-hearth while you sleep, copied to the Ally", "tag": "TONIGHT"}],
+                  # Ithil's row only once her own app can be sent there (her code isn't reachable from hearth-os)
+                  {"letters": "ST", "name": "Shader caches for new games", "line": "built on your devices with the same graphics, kept on chris-hearth, copied here overnight", "tag": "TONIGHT"}],
         "lan": speeds(LAN), "limit_support": True,
+        "sys_installed": True,
+        # Hearth Link's memory.status "ai" (Ithil's model sent to chris-hearth, with a Compare done)
+        "hl": {"ai": {"wanted": True, "using": True, "model": "qwen3:32b", "routes": {"last": "there", "why": ""},
+                      "compare": {"model": "qwen3:32b", "to": "chris-hearth", "thereS": 41.0, "hereS": 540.0}}},
+        "sys": {"ok": True, "rev": 1,
+                "card": {"supported": False, "why": "This device has no graphics card of its own: its graphics already share the RAM."},
+                "limit": {"supported": True, "kind": "apu", "lo": 2, "hi": 11, "bios": g(1), "gb": 9, "nowGb": 7, "gttNow": g(7), "trial": ""}},
     }
 
 
 SETTINGS_PC = {"on": True, "ramFromCard": True, "ramFromCardGb": 4, "gamesBorrow": True, "gamesBorrowGb": 8, "aiBoth": True}
-SETTINGS_ALLY = {"on": True, "limitGb": 10, "cachesOnOthers": True, "lend": False, "lendGb": 4, "sendTo": "nv", "mobile": "never", "heavySent": True}
+SETTINGS_ALLY = {"on": True, "limitGb": 10, "cachesOnOthers": True, "lend": False, "lendGb": 4, "sendTo": "chris-hearth", "mobile": "never", "heavySent": True, "ithilThere": True}
 
 
 def settings_file(home):
@@ -117,6 +142,8 @@ def main(argv):
     write(ally_home, SETTINGS_ALLY)
     json.dump(pc(), open(pc_json, "w"))
     json.dump(ally(), open(ally_json, "w"))
+    if len(argv) > 4:
+        json.dump(pc_radeon(), open(argv[4], "w"))
     return 0
 
 

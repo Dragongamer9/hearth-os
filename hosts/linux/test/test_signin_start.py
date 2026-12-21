@@ -60,7 +60,7 @@ class SignInTests(unittest.TestCase):
         self.assertEqual(self.start_session(), ['store', 'builtin'])
         self.assertEqual(self.start_session(), ['store', 'builtin'])
         self.assertEqual(self.start_session(), ['builtin'])
-        self.assertEqual((self.state / 'signin-crash').read_text(), 'blocked\n')
+        self.assertEqual((self.state / 'signin-crash').read_text(), f'blocked {self.store}\n')
         self.assertIn('signin twice ', (self.state / 'desktop-notice').read_text())
 
     def test_quick_sign_out_is_not_a_crash(self):
@@ -75,7 +75,7 @@ class SignInTests(unittest.TestCase):
         self.assertEqual(self.start_session(), ['store', 'builtin'])
         self.assertTrue((self.state / 'signin-crash').read_text().strip().isdigit())
         self.assertEqual(self.start_session(), ['store', 'builtin'])
-        self.assertEqual((self.state / 'signin-crash').read_text(), 'blocked\n')
+        self.assertEqual((self.state / 'signin-crash').read_text(), f'blocked {self.store}\n')
         self.assertIn('signin twice ', (self.state / 'desktop-notice').read_text())
 
     def test_stale_shell_marker_cannot_hide_a_hung_session(self):
@@ -119,6 +119,89 @@ class SignInTests(unittest.TestCase):
         self.assertEqual(self.start_session(), ['store', 'builtin'])
         self.assertNotIn('blocked', (self.state / 'signin-crash').read_text())
 
+    # ---- the owner's NVIDIA PC, Dec 20, 2026: after Set up sign-in every sign-in was still the built-in session, and
+    # nothing said why. Now each sign-in says which session it starts and why, and nothing blocks for good.
+    def runtime_note(self):
+        return (self.root / 'runtime' / 'hearth-signin-now').read_text().strip()
+
+    def session_log(self):
+        p = self.state.parent.parent / 'share/nimbus/session.log'
+        return p.read_text() if p.exists() else ''
+
+    def start_logged(self, **kw):
+        runtime = self.root / 'runtime'
+        runtime.mkdir(exist_ok=True)
+        return subprocess.run(
+            ['sh', self.start], check=True, text=True, capture_output=True, timeout=10,
+            env={**os.environ, 'XDG_STATE_HOME': str(self.state.parent), 'XDG_DATA_HOME': str(self.state.parent.parent / 'share'),
+                 'XDG_RUNTIME_DIR': str(runtime), 'HEARTH_SIGNIN_UP_SECS': '2', **kw},
+        ).stdout.splitlines()
+
+    def test_every_sign_in_says_which_session_and_why(self):
+        self.assertEqual(self.start_logged(), ['builtin'])
+        self.assertTrue(self.runtime_note().startswith('builtin '), self.runtime_note())
+        self.assertIn("sign-in: the session built into Hearth OS (the Store's Session isn't installed", self.session_log())
+        script(self.store, 'echo store; touch "$XDG_RUNTIME_DIR/hearth-shell-up"; sleep 3')
+        self.assertEqual(self.start_logged(), ['store'])
+        self.assertEqual(self.runtime_note(), f'store {self.store}')
+        self.assertIn(f"sign-in: the Store's Session ({self.store})", self.session_log())
+
+    def test_the_block_says_why_and_ends_with_a_new_version(self):
+        script(self.store, 'echo store; exit 1')
+        self.start_logged(); self.start_logged()
+        self.assertEqual(self.start_logged(), ['builtin'])
+        self.assertIn('stopped right after starting twice', self.runtime_note())
+        self.assertIn('stopped right after starting twice', self.session_log())
+        # The Store installs another version (another folder): it's tried again.
+        newer = self.root / 'store-1.18.10'
+        script(newer, 'echo newer; touch "$XDG_RUNTIME_DIR/hearth-shell-up"; sleep 3')
+        script(self.part, 'printf "%s\\n" ' + shlex.quote(str(newer)))
+        self.assertEqual(self.start_logged(), ['newer'])
+
+    def test_an_older_helpers_block_gets_one_more_try(self):
+        # chris-hearth may have "blocked" from the helper before this one, which never let go.
+        self.state.mkdir(parents=True)
+        (self.state / 'signin-crash').write_text('blocked\n')
+        script(self.store, 'echo store; touch "$XDG_RUNTIME_DIR/hearth-shell-up"; sleep 3')
+        self.assertEqual(self.start_logged(), ['store'])
+        self.assertFalse((self.state / 'signin-crash').exists())
+
+    def test_an_older_setup_is_brought_up_to_date(self):
+        # A PC set up before this (no "Hearth (built-in)" entry of its own, nimbus.desktop the built-in session): the
+        # Session update's Update sign-in (the package's install again) makes nimbus.desktop the starter too.
+        builtin = self.root / setup.BUILTIN
+        builtin.parent.mkdir(parents=True)
+        script(builtin, 'exit 0')
+        entry = self.root / setup.BUILTIN_ENTRY
+        entry.parent.mkdir(parents=True)
+        original_entry = b'[Desktop Entry]\nName=Hearth\nExec=/usr/bin/nimbus-session\n'
+        entry.write_bytes(original_entry)
+        (self.root / setup.DROP_IN.parent).mkdir(parents=True)
+        setup.install(self.root, START)
+        (self.root / setup.BUILTIN_CHOICE).unlink()
+        entry.write_bytes(setup.desktop('Hearth (built-in)', 'usr/bin/env HEARTH_SESSION_BUILTIN_FLAG=/dev/null /usr/bin/nimbus-session'))
+        setup.install(self.root, START)
+        self.assertIn(b'hearth-signin-start', entry.read_bytes())
+        self.assertIn(b'Hearth (built-in)', (self.root / setup.BUILTIN_CHOICE).read_bytes())
+        setup.restore(self.root)
+        self.assertEqual(entry.read_bytes(), original_entry)
+        self.assertFalse((self.root / setup.BUILTIN_CHOICE).exists())
+
+    def test_the_store_page_checks_the_sign_in_live(self):
+        main = (Path(__file__).resolve().parents[3] / 'hosts/hearth-ui/apps/store/src/main.rs').read_text()
+        live = (Path(__file__).resolve().parents[3] / 'hosts/hearth-ui/apps/store/src/signin_live.rs').read_text()
+        view = (Path(__file__).resolve().parents[3] / 'hosts/hearth-ui/apps/store/src/view.rs').read_text()
+        self.assertIn('mod signin_live;', main)
+        self.assertIn('"hearth-signin-now"', live)
+        self.assertIn('/parts/hearth-session/', live)
+        self.assertIn(str(setup.STARTER), live, 'the Store reads the starter the setup installs')
+        card = view.split('fn signin_card', 1)[1].split('\nfn ', 1)[0]
+        self.assertIn('crate::signin_live_line()', card)
+        self.assertIn('Msg::SigninRetry', card)
+        self.assertIn('Msg::SigninUpdate', card)
+        start = START.read_text()
+        self.assertIn('$XDG_RUNTIME_DIR/hearth-signin-now', start)
+
     def test_install_and_undo_preserve_autologin_and_original_entry(self):
         builtin = self.root / setup.BUILTIN
         builtin.parent.mkdir(parents=True)
@@ -141,11 +224,14 @@ class SignInTests(unittest.TestCase):
         self.assertEqual(autologin.read_bytes(), original)
         self.assertEqual(workaround.read_bytes(), override)
         self.assertEqual(drop_in.read_bytes(), b'[Autologin]\nSession=hearth-signin.desktop\n')
-        self.assertIn(b'Hearth (built-in)', entry.read_bytes())
+        # Every "Hearth" entry goes through the starter; the built-in session is its own choice.
+        self.assertIn(str(setup.STARTER).encode(), entry.read_bytes())
+        self.assertIn(b'Hearth (built-in)', (self.root / setup.BUILTIN_CHOICE).read_bytes())
 
         setup.restore(self.root)
         self.assertFalse(drop_in.exists())
         self.assertFalse((self.root / setup.STARTER).exists())
+        self.assertFalse((self.root / setup.BUILTIN_CHOICE).exists())
         self.assertEqual(entry.read_bytes(), original_entry)
         self.assertEqual(autologin.read_bytes(), original)
         self.assertEqual(workaround.read_bytes(), override)

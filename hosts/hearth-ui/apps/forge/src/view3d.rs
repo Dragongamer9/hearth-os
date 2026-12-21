@@ -313,6 +313,28 @@ impl<'a, M: Clone> canvas::Program<M> for Viewport<'a, M> {
                 st.drag.take()?;
                 Some(canvas::Action::request_redraw())
             }
+            // touch: a finger turns it as the mouse's drag does (red flag 21)
+            canvas::Event::Touch(iced::touch::Event::FingerPressed { position, .. }) if b.contains(*position) => {
+                st.drag = Some((mouse::Button::Left, Point::new(position.x - b.x, position.y - b.y)));
+                Some(canvas::Action::request_redraw().and_capture())
+            }
+            canvas::Event::Touch(iced::touch::Event::FingerMoved { position, .. }) => {
+                let (btn, last) = st.drag?;
+                let pt = Point::new(position.x - b.x, position.y - b.y);
+                let (dx, dy) = (pt.x - last.x, pt.y - last.y);
+                if dx.abs() + dy.abs() < 0.5 {
+                    return None;
+                }
+                st.drag = Some((btn, pt));
+                let mut c = self.cam;
+                c.yaw += dx * 0.01;
+                c.pitch = (c.pitch + dy * 0.01).clamp(-1.2, 1.2);
+                Some(canvas::Action::publish((self.on_cam)(c)).and_capture())
+            }
+            canvas::Event::Touch(iced::touch::Event::FingerLifted { .. } | iced::touch::Event::FingerLost { .. }) => {
+                st.drag.take()?;
+                Some(canvas::Action::request_redraw())
+            }
             canvas::Event::Mouse(mouse::Event::WheelScrolled { delta }) if cursor.is_over(b) => {
                 let y = match delta {
                     mouse::ScrollDelta::Lines { y, .. } => *y,

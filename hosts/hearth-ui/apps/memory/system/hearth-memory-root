@@ -1,0 +1,1369 @@
+#!/usr/bin/python3 -I
+"""hearth-memory-root: the root half of Hearth Memory (a Hearth Store app; docs/mockups/checklists/hearth-memory.md).
+
+Hearth Memory installs this once, in its own small package (hearth-memory-system), with the administrator's password
+(`hearth-admin deb-install`, kept across Hearth OS updates by hearth-unlock). After that the person at the device may
+run it without a password (49-hearth-memory-system.rules: local, active, wheel), only for these commands:
+
+  status                     JSON: what this device can do, what's on, what's in use now, what happened (anyone)
+  card on GB | card off      RAM may borrow from the card: a swap tier in the graphics card's spare memory, between
+                             compressed memory (zram, first) and the drive's swap file (last). GB is the most it may
+                             hold (2..8); never more than half of what the card has free when it starts
+  card resume                after it turned itself off (it says why), on again
+  limit GB | limit off       how much RAM the graphics may use (AMD's GTT: shared memory on a handheld or built-in
+                             graphics, a card's overflow on a PC with a Radeon card). A start-up setting: used from the
+                             next start, the old setting kept in the boot menu as "Hearth OS (memory as before)", and
+                             a new setting that doesn't start goes back to the old one by itself. Never restarts.
+  serve                      hearth-memory-card.service: the card tier itself
+  giveback | comeback        system-sleep: the card's memory handed back before sleeping, the tier back after
+  boot | boot-entry          hearth-memory-boot.service at every start (did the new limit start? the boot entry) and
+                             hearth-memory-boot.path (the boot entry again whenever ostree's entries change)
+
+The rules it keeps (the owner's red flags 2 and 9, and the boards' "Keeping it safe"):
+  * the card always gets its memory back first: a game starting, or the card's own free memory running low, empties
+    the tier (its pages go back to RAM, zram or the drive) and frees the card's memory, before the game needs it;
+  * never more than half the card's spare memory; the processor always keeps 4 GB (5 on 8 GB devices);
+  * a graphics driver hiccup (a failed check of the card's memory) empties the tier to the drive at once, turns it
+    off and says why; the person turns it back on with one tap; the setting itself never changes by itself;
+  * running programs' memory never goes over the network (nothing here touches the network at all);
+  * the server never waits on memory: its memory is locked, it's marked as an I/O flusher (PR_SET_IO_FLUSHER, the
+    kernel's own rule for user-space block devices), and it's the last thing the out-of-memory killer would pick;
+  * booting: only Hearth's own boot menu on Hearth OS on Debian (hearth-bls.cfg), only where GRUB can count starts
+    (an ext or FAT /boot), never while an update waits for a restart, never when the previous version was started.
+    Nothing here restarts the PC.
+
+Settings: /etc/hearth/memory-system.json (atomic, .bak kept, never written over a file that failed to read).
+"""
+import ctypes
+import errno
+import fcntl
+import glob
+import json
+import os
+import re
+import select
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+REV = 1
+CONF = os.environ.get('HEARTH_MEMSYS_CONF', '/etc/hearth/memory-system.json')
+STATE = os.environ.get('HEARTH_MEMSYS_STATE', '/var/lib/hearth/memory-system')
+RUN = os.environ.get('HEARTH_MEMSYS_RUN', '/run/hearth-memory')
+PROC = os.environ.get('HEARTH_PROC', '/proc')
+SYS = os.environ.get('HEARTH_SYS', '/sys')
+BOOT = os.environ.get('HEARTH_BOOT', '/boot')
+SYSROOT = os.environ.get('HEARTH_SYSROOT', '/sysroot')
+GIB = 1024 ** 3
+MIB = 1024 ** 2
+KEEP = 4 * GIB            # the processor always keeps this much
+KEEP_SMALL = 5 * GIB      # ... and a little more on devices with 8 GB or less
+CARD_MIN_GB, CARD_MAX_GB = 2, 8
+CARD_RESERVE = 1536 * MIB  # the card always keeps this much free for itself; below it the tier gives its memory back
+CARD_PRIO = 50            # between zram (100) and the drive's swap file (10): hearth-memory's priorities
+CHUNK = 256 * MIB         # the card's memory is taken in pieces this big
+BUF = 32 * MIB            # the biggest request the kernel's nbd sends (65536 sectors)
+UP_PROCS = ('gamescope', 'gamescope-wl', 'labwc', 'sddm-greeter', 'sddm-greeter-qt6', 'plasmashell',
+            'kwin_wayland', 'cage')
+UP_SECONDS = 45
+SAVE_FS = {'ext2', 'ext3', 'ext4', 'vfat', 'msdos', 'fat'}
+SNIPPET = 'hearth-memory.cfg'
+BEGIN = '### Hearth Memory: the old memory setting in the boot menu (hearth-memory-root) ###'
+END = '### end Hearth Memory ###'
+GUARD_END = '### end Hearth fallback ###'
+BEFORE_ID = 'hearth-memory-before'
+BEFORE_TITLE = 'Hearth OS (memory as before)'
+MEM_KEYS = ('ttm.pages_limit', 'ttm.page_pool_size', 'amdgpu.gttsize')
+ENV_SIZE = 1024
+ENV_HEAD = b'# GRUB Environment Block\n'
+EVENTS_KEPT = 20
+
+# the kernel's nbd (include/uapi/linux/nbd.h)
+NBD_SET_SOCK, NBD_SET_BLKSIZE, NBD_DO_IT, NBD_CLEAR_SOCK, NBD_CLEAR_QUE = 0xab00, 0xab01, 0xab03, 0xab04, 0xab05
+NBD_SET_SIZE_BLOCKS, NBD_DISCONNECT, NBD_SET_TIMEOUT, NBD_SET_FLAGS = 0xab07, 0xab08, 0xab09, 0xab0a
+NBD_FLAG_HAS_FLAGS, NBD_FLAG_SEND_FLUSH, NBD_FLAG_SEND_TRIM = 1, 4, 0x20
+REQ_MAGIC, REPLY_MAGIC = 0x25609513, 0x67446698
+CMD_READ, CMD_WRITE, CMD_DISC, CMD_FLUSH, CMD_TRIM = 0, 1, 2, 3, 4
+REQ = struct.Struct('>IHHQQI')     # magic, flags, type, handle, offset, length (28 bytes)
+REPLY = struct.Struct('>IIQ')      # magic, error, handle
+PR_SET_IO_FLUSHER = 57
+MCL_CURRENT, MCL_FUTURE = 1, 2
+
+
+# ------------------------------------------------------------------ small things
+def out(obj):
+    print(json.dumps(obj), flush=True)
+
+
+def fail(msg, code=1):
+    out({'ok': False, 'error': msg})
+    sys.exit(code)
+
+
+def read(path, default=''):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+def read_int(path):
+    try:
+        return int(read(path).strip() or 0)
+    except ValueError:
+        return 0
+
+
+def atomic_write(path, text, mode=0o644):
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    tmp = path + '.hearth-tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def meminfo():
+    m = {}
+    for line in read(os.path.join(PROC, 'meminfo')).splitlines():
+        k, _, v = line.partition(':')
+        parts = v.split()
+        if parts and parts[0].isdigit():
+            m[k.strip()] = int(parts[0]) * 1024
+    return m
+
+
+def keep_for(total):
+    return KEEP_SMALL if total <= 8 * GIB else KEEP
+
+
+# ------------------------------------------------------------------ settings (red flag 9)
+class Broken(Exception):
+    pass
+
+
+def load_conf(path=None):
+    """The saved settings. A file that's there but can't be read raises Broken: nothing is ever saved over it."""
+    path = path or CONF
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding='utf-8') as f:
+            v = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Broken(f'{path} can\'t be read ({e}); it was left as it is') from e
+    if not isinstance(v, dict):
+        raise Broken(f'{path} isn\'t Hearth Memory\'s settings; it was left as it is')
+    return v
+
+
+def save_conf(changes, path=None):
+    """Merged into what's saved (only the keys given change), a .bak of the old file kept, written atomically."""
+    path = path or CONF
+    cur = load_conf(path)
+    old = json.dumps(cur, indent=2, sort_keys=True)
+    for k, v in changes.items():
+        if v is None:
+            cur.pop(k, None)
+        elif isinstance(v, dict) and isinstance(cur.get(k), dict):
+            merged = dict(cur[k])
+            merged.update(v)
+            cur[k] = merged
+        else:
+            cur[k] = v
+    if os.path.exists(path):
+        atomic_write(path + '.bak', old + '\n', 0o644)
+    atomic_write(path, json.dumps(cur, indent=2, sort_keys=True) + '\n', 0o644)
+    return cur
+
+
+def event(title, line, kind='info'):
+    """What happened, kept for Hearth Memory's "What happened" (the newest first, the last 20)."""
+    p = os.path.join(STATE, 'events.json')
+    try:
+        with open(p, encoding='utf-8') as f:
+            ev = json.load(f)
+        if not isinstance(ev, list):
+            ev = []
+    except (OSError, ValueError):
+        ev = []
+    ev.insert(0, {'at': int(time.time()), 'title': title, 'line': line, 'kind': kind})
+    try:
+        atomic_write(p, json.dumps(ev[:EVENTS_KEPT]) + '\n')
+    except OSError:
+        pass
+
+
+def events():
+    try:
+        with open(os.path.join(STATE, 'events.json'), encoding='utf-8') as f:
+            ev = json.load(f)
+        return ev if isinstance(ev, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+# ------------------------------------------------------------------ the graphics on this device
+def gpus():
+    """Each graphics device: vendor, integrated, the memory figures the driver gives (bytes)."""
+    found = []
+    for card in sorted(glob.glob(os.path.join(SYS, 'class/drm/card[0-9]*'))):
+        if '-' in os.path.basename(card):
+            continue
+        dev = os.path.join(card, 'device')
+        vendor = {'0x10de': 'nvidia', '0x1002': 'amd', '0x8086': 'intel'}.get(read(os.path.join(dev, 'vendor')).strip(), '')
+        if not vendor:
+            continue
+        g = {'vendor': vendor, 'card': os.path.basename(card), 'dev': dev,
+             'vram': read_int(os.path.join(dev, 'mem_info_vram_total')),
+             'gtt': read_int(os.path.join(dev, 'mem_info_gtt_total')),
+             'gttUsed': read_int(os.path.join(dev, 'mem_info_gtt_used'))}
+        if vendor == 'amd':
+            g['integrated'] = not os.path.exists(os.path.join(dev, 'mem_info_vram_vendor')) or g['vram'] <= 2 * GIB
+        elif vendor == 'intel':
+            g['integrated'] = not os.path.exists(os.path.join(dev, 'mem_info_vram_total'))
+        else:
+            g['integrated'] = False
+        found.append(g)
+    return found
+
+
+def nvidia_driver():
+    v = read(os.path.join(PROC, 'driver/nvidia/version'))
+    m = re.search(r'Kernel Module(?: for [^ ]+)?\s+([0-9]+)\.([0-9]+)', v) or re.search(r'\s([0-9]{3})\.([0-9]+)\.', v)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+# ------------------------------------------------------------------ the card's memory, from the card's own driver
+class CardMemory:
+    """A piece of the graphics card's memory and a pinned buffer in RAM to move data through. NVIDIA: the CUDA driver
+    (libcuda.so.1, which comes with Nvidia's driver). Other cards: OpenCL (libOpenCL.so.1 with a GPU driver for it).
+    Only ever its own pieces: nothing else on the card is touched."""
+
+    name = ''
+
+    def free_total(self):
+        raise NotImplementedError
+
+    def alloc(self, size):
+        raise NotImplementedError
+
+    def write(self, off, view):
+        raise NotImplementedError
+
+    def read(self, off, view):
+        raise NotImplementedError
+
+    def release(self):
+        pass
+
+
+def _err(r, what):
+    if r != 0:
+        raise OSError(f'{what} failed ({r})')
+
+
+class Cuda(CardMemory):
+    name = 'cuda'
+
+    def __init__(self, lib='libcuda.so.1'):
+        self.c = ctypes.CDLL(lib)
+        u64, p = ctypes.c_uint64, ctypes.c_void_p
+        self.ctx = p()
+        self.chunks = []
+        self.size = 0
+        _err(self.c.cuInit(0), 'cuInit')
+        dev = ctypes.c_int()
+        _err(self.c.cuDeviceGet(ctypes.byref(dev), 0), 'cuDeviceGet')
+        _err(self.c.cuCtxCreate_v2(ctypes.byref(self.ctx), 0, dev), 'cuCtxCreate')
+        self.host = p()
+        _err(self.c.cuMemAllocHost_v2(ctypes.byref(self.host), ctypes.c_size_t(BUF)), 'cuMemAllocHost')
+        self.buf = (ctypes.c_char * BUF).from_address(self.host.value)
+        self.u64 = u64
+
+    def free_total(self):
+        f, t = ctypes.c_size_t(), ctypes.c_size_t()
+        _err(self.c.cuMemGetInfo_v2(ctypes.byref(f), ctypes.byref(t)), 'cuMemGetInfo')
+        return f.value, t.value
+
+    def alloc(self, size):
+        while self.size < size:
+            d = self.u64()
+            _err(self.c.cuMemAlloc_v2(ctypes.byref(d), ctypes.c_size_t(CHUNK)), 'cuMemAlloc')
+            self.chunks.append(d.value)
+            self.size += CHUNK
+
+    def _pieces(self, off, n):
+        while n > 0:
+            i, at = divmod(off, CHUNK)
+            k = min(n, CHUNK - at)
+            yield self.chunks[i] + at, k
+            off += k
+            n -= k
+
+    def write(self, off, n):
+        done = 0
+        for dptr, k in self._pieces(off, n):
+            _err(self.c.cuMemcpyHtoD_v2(self.u64(dptr), ctypes.c_void_p(self.host.value + done), ctypes.c_size_t(k)), 'cuMemcpyHtoD')
+            done += k
+
+    def read(self, off, n):
+        done = 0
+        for dptr, k in self._pieces(off, n):
+            _err(self.c.cuMemcpyDtoH_v2(ctypes.c_void_p(self.host.value + done), self.u64(dptr), ctypes.c_size_t(k)), 'cuMemcpyDtoH')
+            done += k
+
+    def release(self):
+        for d in self.chunks:
+            self.c.cuMemFree_v2(self.u64(d))
+        self.chunks, self.size = [], 0
+        if self.host.value:
+            self.c.cuMemFreeHost(self.host)
+            self.host = ctypes.c_void_p()
+        if self.ctx.value:
+            self.c.cuCtxDestroy_v2(self.ctx)
+            self.ctx = ctypes.c_void_p()
+
+
+class OpenCL(CardMemory):
+    name = 'opencl'
+    CL_DEVICE_TYPE_GPU, CL_MEM_READ_WRITE, CL_DEVICE_GLOBAL_MEM_SIZE = 4, 1, 0x101F
+
+    def __init__(self, lib='libOpenCL.so.1'):
+        self.c = ctypes.CDLL(lib)
+        p, u32 = ctypes.c_void_p, ctypes.c_uint32
+        n = u32()
+        plats = (p * 8)()
+        _err(self.c.clGetPlatformIDs(8, plats, ctypes.byref(n)), 'clGetPlatformIDs')
+        self.dev = None
+        for i in range(n.value):
+            d, k = p(), u32()
+            if self.c.clGetDeviceIDs(plats[i], self.CL_DEVICE_TYPE_GPU, 1, ctypes.byref(d), ctypes.byref(k)) == 0 and k.value:
+                self.dev = d
+                break
+        if self.dev is None:
+            raise OSError('no graphics card in OpenCL')
+        err = ctypes.c_int()
+        self.c.clCreateContext.restype = p
+        self.c.clCreateCommandQueue.restype = p
+        self.c.clCreateBuffer.restype = p
+        self.ctx = p(self.c.clCreateContext(None, 1, ctypes.byref(self.dev), None, None, ctypes.byref(err)))
+        _err(err.value, 'clCreateContext')
+        self.q = p(self.c.clCreateCommandQueue(self.ctx, self.dev, ctypes.c_uint64(0), ctypes.byref(err)))
+        _err(err.value, 'clCreateCommandQueue')
+        self.buf = ctypes.create_string_buffer(BUF)
+        self.chunks, self.size = [], 0
+
+    def free_total(self):
+        t = ctypes.c_uint64()
+        _err(self.c.clGetDeviceInfo(self.dev, self.CL_DEVICE_GLOBAL_MEM_SIZE, 8, ctypes.byref(t), None), 'clGetDeviceInfo')
+        # OpenCL can't tell what's free: what the card's driver says (/sys, AMD), else what this tier would leave
+        return None, t.value
+
+    def alloc(self, size):
+        err = ctypes.c_int()
+        while self.size < size:
+            b = self.c.clCreateBuffer(self.ctx, ctypes.c_uint64(self.CL_MEM_READ_WRITE), ctypes.c_size_t(CHUNK), None, ctypes.byref(err))
+            _err(err.value, 'clCreateBuffer')
+            self.chunks.append(ctypes.c_void_p(b))
+            self.size += CHUNK
+
+    def _pieces(self, off, n):
+        while n > 0:
+            i, at = divmod(off, CHUNK)
+            k = min(n, CHUNK - at)
+            yield self.chunks[i], at, k
+            off += k
+            n -= k
+
+    def write(self, off, n):
+        done = 0
+        for b, at, k in self._pieces(off, n):
+            _err(self.c.clEnqueueWriteBuffer(self.q, b, 1, ctypes.c_size_t(at), ctypes.c_size_t(k), ctypes.byref(self.buf, done), 0, None, None), 'clEnqueueWriteBuffer')
+            done += k
+
+    def read(self, off, n):
+        done = 0
+        for b, at, k in self._pieces(off, n):
+            _err(self.c.clEnqueueReadBuffer(self.q, b, 1, ctypes.c_size_t(at), ctypes.c_size_t(k), ctypes.byref(self.buf, done), 0, None, None), 'clEnqueueReadBuffer')
+            done += k
+
+    def release(self):
+        for b in self.chunks:
+            self.c.clReleaseMemObject(b)
+        self.chunks, self.size = [], 0
+
+
+class Fake(CardMemory):
+    """The tests' card: plain memory, with a hiccup on demand."""
+    name = 'fake'
+
+    def __init__(self, free=8 * GIB, total=12 * GIB):
+        self.free, self.total = free, total
+        self.mem = bytearray()
+        self.buf = bytearray(BUF)
+        self.broken = False
+
+    def free_total(self):
+        if self.broken:
+            raise OSError('the card stopped answering')
+        return self.free, self.total
+
+    def alloc(self, size):
+        self.mem = bytearray(size)
+
+    def write(self, off, n):
+        if self.broken:
+            raise OSError('the card stopped answering')
+        self.mem[off:off + n] = self.buf[:n]
+
+    def read(self, off, n):
+        if self.broken:
+            raise OSError('the card stopped answering')
+        self.buf[:n] = self.mem[off:off + n]
+
+
+def card_support(gs=None, drv=None):
+    """(supported, backend, why): can this device's graphics card lend its memory to the RAM?"""
+    gs = gpus() if gs is None else gs
+    card = next((g for g in gs if not g['integrated']), None)
+    if not card:
+        return False, '', 'This device has no graphics card of its own: its graphics already share the RAM.'
+    if card['vendor'] == 'nvidia':
+        if not (os.path.exists('/usr/lib/x86_64-linux-gnu/libcuda.so.1') or os.path.exists('/usr/lib64/libcuda.so.1')
+                or os.environ.get('HEARTH_MEMSYS_CUDA')):
+            return False, '', "Nvidia's own driver isn't installed (Settings › Apps › Drivers): the open driver can't lend the card's memory."
+        return True, 'cuda', ''
+    if any(os.path.exists(p) for p in ('/usr/lib/x86_64-linux-gnu/libOpenCL.so.1', '/usr/lib64/libOpenCL.so.1')) and glob.glob('/etc/OpenCL/vendors/*.icd'):
+        return True, 'opencl', ''
+    return False, '', ('This card needs an OpenCL driver to lend its memory (Debian\'s mesa-opencl-icd or ROCm); '
+                       'none is installed, so Hearth leaves the card alone.')
+
+
+def open_card(backend):
+    if os.environ.get('HEARTH_MEMSYS_FAKE_CARD'):
+        return Fake()
+    return Cuda() if backend == 'cuda' else OpenCL()
+
+
+# ------------------------------------------------------------------ the kernel's nbd, served from the card
+def nbd_serve_one(sock, card, size):
+    """One request from the kernel, answered. Returns the request type, or None when the socket closed. Everything
+    goes through the card's own buffer (allocated once), so serving never asks for new memory."""
+    hdr = bytearray(REQ.size)
+    if not _recv_into(sock, hdr):
+        return None
+    magic, _flags, typ, handle, off, n = REQ.unpack(hdr)
+    if magic != REQ_MAGIC:
+        raise OSError('the kernel sent something that isn\'t an nbd request')
+    if typ == CMD_DISC:
+        return CMD_DISC
+    errv = 0
+    if typ in (CMD_READ, CMD_WRITE) and (off + n > size or n > BUF):
+        errv = errno.EINVAL
+        if typ == CMD_WRITE:
+            _drain(sock, n)
+    elif typ == CMD_WRITE:
+        if not _recv_into(sock, memoryview(card.buf)[:n]):
+            return None
+        card.write(off, n)
+    elif typ == CMD_READ:
+        card.read(off, n)
+    sock.sendall(REPLY.pack(REPLY_MAGIC, errv, handle))
+    if typ == CMD_READ and not errv:
+        sock.sendall(memoryview(card.buf)[:n])
+    return typ
+
+
+def _recv_into(sock, buf):
+    view = memoryview(buf)
+    got = 0
+    while got < len(view):
+        k = sock.recv_into(view[got:])
+        if k == 0:
+            return False
+        got += k
+    return True
+
+
+def _drain(sock, n):
+    scratch = bytearray(min(n, 65536))
+    while n > 0:
+        k = sock.recv_into(scratch, min(n, len(scratch)))
+        if k == 0:
+            return
+        n -= k
+
+
+def free_nbd():
+    """A /dev/nbdN nobody uses (the nbd module loaded first)."""
+    subprocess.run(['modprobe', 'nbd', 'nbds_max=16'], capture_output=True)
+    for p in sorted(glob.glob(os.path.join(SYS, 'block/nbd[0-9]*')), key=lambda x: int(re.sub(r'\D', '', os.path.basename(x)) or 0)):
+        name = os.path.basename(p)
+        if read_int(os.path.join(p, 'size')) == 0 and not os.path.exists(os.path.join(p, 'pid')):
+            return '/dev/' + name
+    return None
+
+
+def swaps():
+    """/proc/swaps: {device: (size, used)} in bytes."""
+    out_ = {}
+    for line in read(os.path.join(PROC, 'swaps')).splitlines()[1:]:
+        f = line.split()
+        if len(f) >= 4 and f[2].isdigit() and f[3].isdigit():
+            out_[f[0]] = (int(f[2]) * 1024, int(f[3]) * 1024)
+    return out_
+
+
+def game_running():
+    """A Steam game (Steam's reaper with SteamLaunch) or gamescope's game, by their command lines."""
+    for d in os.listdir(PROC):
+        if not d.isdigit():
+            continue
+        cmd = read(os.path.join(PROC, d, 'cmdline'))
+        if 'SteamLaunch' in cmd and 'reaper' in cmd:
+            return True
+    return os.path.exists('/run/user') and any(os.path.exists(p) for p in glob.glob('/run/user/*/hearth-playing'))
+
+
+def harden():
+    """The server never waits on memory (see the top)."""
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.prctl(PR_SET_IO_FLUSHER, 1, 0, 0, 0)
+        libc.mlockall(MCL_CURRENT | MCL_FUTURE)
+    except (OSError, AttributeError):
+        pass
+    try:
+        with open('/proc/self/oom_score_adj', 'w') as f:
+            f.write('-1000')
+    except OSError:
+        pass
+
+
+def write_run(obj):
+    try:
+        atomic_write(os.path.join(RUN, 'card.json'), json.dumps(obj) + '\n')
+    except OSError:
+        pass
+
+
+def tier_size(gb, free):
+    """The most the tier may hold: what was picked, never more than half the card's free memory (in whole chunks)."""
+    want = max(CARD_MIN_GB, min(CARD_MAX_GB, int(gb))) * GIB
+    half = (free // 2) // CHUNK * CHUNK if free is not None else want
+    return min(want, half)
+
+
+class Tier:
+    """One run of the card tier: the card's memory taken, a /dev/nbdN served from it and turned on as swap; then given
+    back (a game, the card running low, a hiccup, sleep or stop): swap off first (its pages move back to RAM, zram or
+    the drive while this keeps answering), then the device let go, then the card's memory freed."""
+
+    def __init__(self, card, size, dev):
+        self.card, self.size, self.dev = card, size, dev
+        self.child = None
+        self.sock = None
+        self.swapon = None
+        self.swapoff = None
+        self.why = ''
+
+    def start(self):
+        self.card.alloc(self.size)
+        a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+        pid = os.fork()
+        if pid == 0:     # the child: hands the socket to the kernel and waits in NBD_DO_IT until it's let go
+            try:
+                a.close()
+                fd = os.open(self.dev, os.O_RDWR)
+                fcntl.ioctl(fd, NBD_CLEAR_SOCK)
+                fcntl.ioctl(fd, NBD_SET_BLKSIZE, 4096)
+                fcntl.ioctl(fd, NBD_SET_SIZE_BLOCKS, self.size // 4096)
+                fcntl.ioctl(fd, NBD_SET_TIMEOUT, 30)
+                fcntl.ioctl(fd, NBD_SET_FLAGS, NBD_FLAG_HAS_FLAGS | NBD_FLAG_SEND_FLUSH | NBD_FLAG_SEND_TRIM)
+                fcntl.ioctl(fd, NBD_SET_SOCK, b.fileno())
+                fcntl.ioctl(fd, NBD_DO_IT)
+            except OSError:
+                pass
+            finally:
+                try:
+                    fcntl.ioctl(fd, NBD_CLEAR_QUE)
+                    fcntl.ioctl(fd, NBD_CLEAR_SOCK)
+                except (OSError, UnboundLocalError):
+                    pass
+                os._exit(0)
+        b.close()
+        self.child, self.sock = pid, a
+
+    def ready(self):
+        return read_int(os.path.join(SYS, 'block', os.path.basename(self.dev), 'size')) > 0
+
+    def used(self):
+        return swaps().get(self.dev, (0, 0))[1]
+
+    def on_swap(self):
+        return self.dev in swaps()
+
+    def give_back(self, why):
+        if not self.why:
+            self.why = why
+        if self.swapoff is None and self.on_swap():
+            self.swapoff = subprocess.Popen(['swapoff', self.dev], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    def finish(self):
+        """Once nothing is on it any more: the device let go and the card's memory freed."""
+        try:
+            fd = os.open(self.dev, os.O_RDWR)
+            try:
+                fcntl.ioctl(fd, NBD_DISCONNECT)
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
+        if self.sock:
+            self.sock.close()
+            self.sock = None
+        if self.child:
+            try:
+                os.waitpid(self.child, 0)
+            except ChildProcessError:
+                pass
+            self.child = None
+        self.card.release()
+
+
+def serve(conf_path=None):
+    """hearth-memory-card.service: while "RAM may borrow from the card" is on (and not paused), the tier runs whenever
+    no game is running and the card has room; it gives its memory back whenever it must, and comes back after."""
+    harden()
+    stop = {'now': False}
+    signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__('now', True))
+    signal.signal(signal.SIGINT, lambda *_: stop.__setitem__('now', True))
+    ok, backend, why = card_support()
+    if not ok:
+        write_run({'on': False, 'why': why})
+        return 0
+    while not stop['now']:
+        try:
+            conf = load_conf(conf_path)
+        except Broken as e:
+            write_run({'on': False, 'why': str(e)})
+            return 0
+        c = conf.get('card') or {}
+        if not c.get('on') or paused():
+            write_run({'on': False, 'why': 'off' if not c.get('on') else 'paused'})
+            return 0
+        if game_running():
+            write_run({'on': False, 'waiting': 'a game is running: the card has all its memory'})
+            _sleep(stop, 10)
+            continue
+        if os.path.exists(os.path.join(RUN, 'asleep')):
+            _sleep(stop, 5)
+            continue
+        r = run_tier(backend, int(c.get('gb', 4)), stop)
+        if r == 'problem':
+            return 0
+        _sleep(stop, 15)
+    write_run({'on': False})
+    return 0
+
+
+def _sleep(stop, secs):
+    end = time.monotonic() + secs
+    while not stop['now'] and time.monotonic() < end:
+        time.sleep(0.5)
+
+
+def paused():
+    p = os.path.join(STATE, 'card-paused.json')
+    return os.path.exists(p)
+
+
+def pause(why):
+    """Turned itself off (red flag 9: the setting stays as you set it; this says why and one tap clears it)."""
+    try:
+        atomic_write(os.path.join(STATE, 'card-paused.json'), json.dumps({'at': int(time.time()), 'why': why}) + '\n')
+    except OSError:
+        pass
+    event('RAM stopped borrowing from the card', why + ' What was on the card went to the drive first. Turn it back on in Hearth Memory when you like.', 'warn')
+
+
+def run_tier(backend, gb, stop):
+    try:
+        card = open_card(backend)
+    except OSError as e:
+        pause(f'The card\'s driver didn\'t open ({e}).')
+        write_run({'on': False, 'why': str(e)})
+        return 'problem'
+    try:
+        free, _total = card.free_total()
+    except OSError as e:
+        card.release()
+        pause(f'The card didn\'t answer ({e}).')
+        return 'problem'
+    if free is None:
+        free = amd_vram_free()
+    size = tier_size(gb, free)
+    if size < CARD_MIN_GB * GIB // 2:
+        card.release()
+        write_run({'on': False, 'waiting': 'the card has too little free memory right now'})
+        return 'wait'
+    dev = free_nbd()
+    if not dev:
+        card.release()
+        pause('The kernel had no free nbd device (the nbd module may be missing).')
+        return 'problem'
+    t = Tier(card, size, dev)
+    try:
+        t.start()
+    except OSError as e:
+        t.finish()
+        pause(f'The card\'s memory couldn\'t be taken ({e}).')
+        return 'problem'
+    poll = select.poll()
+    poll.register(t.sock, select.POLLIN)
+    watch = Watch()
+    started = time.monotonic()
+    last_check = 0.0
+    result = 'wait'
+    while True:
+        closed = False
+        for _fd, _ev in poll.poll(200):
+            try:
+                if nbd_serve_one(t.sock, card, size) in (None, CMD_DISC):
+                    t.why = t.why or 'stopped'
+                    closed = True
+            except OSError as e:
+                # the card failed while data was on it: whatever is on it can't come back, so off at once
+                t.why = 'problem'
+                pause(f'The card stopped answering ({e}).')
+                result = 'problem'
+                watch.done = True
+                t.finish()
+                write_run({'on': False, 'why': str(e)})
+                return result
+        if closed:
+            break
+        if t.child and t.ready() and t.swapon is None and not t.why:
+            t.swapon = subprocess.Popen(['sh', '-c', f'mkswap -L hearth-card {dev} >/dev/null && swapon -p {CARD_PRIO} {dev}'],
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        if t.swapon is not None and t.swapon.poll() is not None and t.swapon.returncode != 0 and not t.why:
+            err = (t.swapon.stderr.read() or b'').decode(errors='replace').strip()
+            t.why = 'problem'
+            pause(f'The card\'s memory couldn\'t be turned on as overflow ({err or "swapon failed"}).')
+            result = 'problem'
+        if time.monotonic() - started > 60 and t.swapon is None:
+            t.why = 'problem'
+            pause('The card\'s memory never became ready as a drive.')
+            result = 'problem'
+        now = time.monotonic()
+        if now - last_check >= 2 and not t.why:
+            last_check = now
+            why = check(card, t, watch)
+            if why:
+                t.give_back(why)
+                if why == 'problem':
+                    result = 'problem'
+        if stop['now'] and not t.why:
+            t.give_back('stop')
+        if os.path.exists(os.path.join(RUN, 'asleep')) and not t.why:
+            t.give_back('sleep')
+        if t.why and t.swapoff is None and not t.on_swap():
+            break
+        if t.swapoff is not None and t.swapoff.poll() is not None:
+            if t.swapoff.returncode == 0 or not t.on_swap():
+                break
+            # no room to bring it all back yet: try again in a moment, still answering the kernel
+            t.swapoff = None
+        write_run({'on': t.on_swap(), 'dev': dev, 'size': size, 'used': t.used(), 'backend': card.name,
+                   'givingBack': bool(t.why), 'why': t.why})
+    watch.done = True
+    gone = t.used()
+    t.finish()
+    if t.why == 'game':
+        event('A game started: the card got its memory back first',
+              f'Hearth Memory gave back the {size // GIB} GB it was lending to the RAM before the game needed it. It comes back when the game closes.')
+    elif t.why == 'card':
+        event('The card needed its memory', 'The card ran low, so the RAM\'s overflow moved off it first.')
+    write_run({'on': False, 'why': t.why, 'gone': gone})
+    return result
+
+
+class Watch:
+    """Looks for a game in its own thread: reading another program's command line waits on that program's memory, and
+    the server must never wait on a program that may be waiting on the server."""
+
+    def __init__(self):
+        import threading
+        self.game = False
+        self.done = False
+        self.t = threading.Thread(target=self.run, name='watch', daemon=True)
+        self.t.start()
+
+    def run(self):
+        while not self.done:
+            try:
+                self.game = game_running()
+            except OSError:
+                pass
+            time.sleep(2)
+
+
+def check(card, t, watch=None):
+    """'' while all is well; else why the tier must give its memory back now."""
+    if watch is not None and watch.game:
+        return 'game'
+    try:
+        free, _ = card.free_total()
+    except OSError as e:
+        pause(f'A graphics driver hiccup ({e}).')
+        return 'problem'
+    if free is None:
+        free = amd_vram_free()
+    if free is not None and free < CARD_RESERVE:
+        return 'card'
+    return ''
+
+
+def amd_vram_free():
+    for g in gpus():
+        if not g['integrated'] and g['vendor'] == 'amd' and g['vram']:
+            return g['vram'] - read_int(os.path.join(g['dev'], 'mem_info_vram_used'))
+    return None
+
+
+def card_cmd(args):
+    if not args:
+        fail('card on GB | card off | card resume')
+    if args[0] == 'on':
+        if len(args) != 2 or not args[1].isdigit() or not CARD_MIN_GB <= int(args[1]) <= CARD_MAX_GB:
+            fail(f'card on takes a size from {CARD_MIN_GB} to {CARD_MAX_GB} GB')
+        ok, _b, why = card_support()
+        if not ok:
+            fail(why)
+        try:
+            save_conf({'card': {'on': True, 'gb': int(args[1])}})
+        except Broken as e:
+            fail(str(e))
+        subprocess.run(['systemctl', 'enable', 'hearth-memory-card.service'], capture_output=True)
+        subprocess.run(['systemctl', 'restart', 'hearth-memory-card.service'], capture_output=True)
+        out({'ok': True})
+    elif args[0] == 'off':
+        try:
+            save_conf({'card': {'on': False}})
+        except Broken as e:
+            fail(str(e))
+        # the service gives the memory back (swap off first) before it ends
+        subprocess.run(['systemctl', 'stop', 'hearth-memory-card.service'], capture_output=True, timeout=600)
+        subprocess.run(['systemctl', 'disable', 'hearth-memory-card.service'], capture_output=True)
+        out({'ok': True})
+    elif args[0] == 'resume':
+        try:
+            os.remove(os.path.join(STATE, 'card-paused.json'))
+        except FileNotFoundError:
+            pass
+        subprocess.run(['systemctl', 'restart', 'hearth-memory-card.service'], capture_output=True)
+        out({'ok': True})
+    else:
+        fail('card on GB | card off | card resume')
+
+
+def giveback():
+    """Before sleeping: a card's memory may not survive sleep, so the tier hands everything back first."""
+    os.makedirs(RUN, exist_ok=True)
+    atomic_write(os.path.join(RUN, 'asleep'), str(int(time.time())))
+    for _ in range(600):
+        if not card_on_swap():
+            return 0
+        time.sleep(0.5)
+    # still not off after 5 minutes: swap it off here (the server still answers)
+    subprocess.run(['sh', '-c', 'for d in $(awk \'/^\\/dev\\/nbd/{print $1}\' /proc/swaps); do swapoff "$d"; done'], capture_output=True)
+    return 0
+
+
+def card_on_swap():
+    try:
+        r = json.loads(read(os.path.join(RUN, 'card.json')) or '{}')
+    except ValueError:
+        r = {}
+    return bool(r.get('dev')) and r.get('dev') in swaps()
+
+
+def comeback():
+    try:
+        os.remove(os.path.join(RUN, 'asleep'))
+    except FileNotFoundError:
+        pass
+    return 0
+
+
+# ------------------------------------------------------------------ the graphics limit (a start-up setting)
+def gtt_device(gs=None):
+    """(kind, gpu): 'apu' for AMD's built-in graphics (shared memory), 'card' for a Radeon card (its overflow in RAM),
+    or (None, why) where there's nothing to set."""
+    gs = gpus() if gs is None else gs
+    amd = [g for g in gs if g['vendor'] == 'amd']
+    if not amd:
+        if any(g['vendor'] == 'intel' and g['integrated'] for g in gs) and not any(not g['integrated'] for g in gs):
+            return None, 'Intel graphics may already use all of the shared memory: there\'s no limit to raise.'
+        if any(g['vendor'] == 'nvidia' for g in gs):
+            return None, "Nvidia's driver decides how much RAM a game may borrow (driver 595 or newer does it by itself); Hearth can't set it."
+        return None, 'No graphics here say how much RAM they may use.'
+    card = next((g for g in amd if not g['integrated']), None)
+    return ('card', card) if card else ('apu', amd[0])
+
+
+def limit_range(kind, gpu, total):
+    """(lowest, highest) GB of RAM the graphics may use (GTT): the processor always keeps 4 GB (5 on 8 GB devices),
+    and on shared memory the BIOS's slice counts too."""
+    keep = keep_for(total)
+    bios = gpu.get('vram', 0) if kind == 'apu' else 0
+    hi = max(0, (total - keep - bios) // GIB)
+    return 2, hi
+
+
+def mem_args(gb):
+    return [f'ttm.pages_limit={gb * GIB // 4096}', f'ttm.page_pool_size={gb * GIB // 4096}', f'amdgpu.gttsize={gb * 1024}']
+
+
+def ours(arg):
+    return arg.split('=', 1)[0] in MEM_KEYS
+
+
+def bls_entries(boot=None):
+    """ostree's boot entries: [{file, version, title, linux, initrd, options}], the default (newest) first."""
+    out_ = []
+    for f in glob.glob(os.path.join(boot or BOOT, 'loader/entries/*.conf')):
+        e = {'file': f, 'version': 0, 'title': '', 'linux': '', 'initrd': [], 'options': ''}
+        for line in read(f).splitlines():
+            k, _, v = line.strip().partition(' ')
+            v = v.strip()
+            if k == 'version' and v.isdigit():
+                e['version'] = int(v)
+            elif k in ('title', 'linux', 'options'):
+                e[k] = v
+            elif k == 'initrd':
+                e['initrd'].append(v)
+        if e['linux']:
+            out_.append(e)
+    out_.sort(key=lambda e: -e['version'])
+    return out_
+
+
+def ostree_path(opts):
+    m = re.search(r'ostree=(/ostree/boot\.[01]/\S+)', opts or '')
+    return m.group(1) if m else ''
+
+
+def same_deployment(a, b):
+    """Two ostree= paths name the same deployment (boot.0 and boot.1 swap; the rest is the deployment)."""
+    return bool(a) and bool(b) and re.sub(r'^/ostree/boot\.[01]/', '', a) == re.sub(r'^/ostree/boot\.[01]/', '', b)
+
+
+def fix_ostree(opts, sysroot=None):
+    """Point ostree= at the boot.N that really exists (the 0.6.53 lesson, as hearth-bls-grub does)."""
+    sysroot = SYSROOT if sysroot is None else sysroot
+    p = ostree_path(opts)
+    if not p or not os.path.isdir(sysroot) or os.path.exists(sysroot + p):
+        return opts
+    q = ('/ostree/boot.1/' + p[len('/ostree/boot.0/'):]) if p.startswith('/ostree/boot.0/') else ('/ostree/boot.0/' + p[len('/ostree/boot.1/'):])
+    return opts.replace('ostree=' + p, 'ostree=' + q) if os.path.exists(sysroot + q) else opts
+
+
+def before_options(opts, before):
+    """The default entry's options with Hearth Memory's arguments taken out and whatever was there before put back."""
+    keep = [a for a in opts.split() if not ours(a)]
+    return ' '.join(keep + [a for a in before if ours(a)])
+
+
+def gquote(s):
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def snippet(entry, before):
+    """The boot menu's part: "Hearth OS (memory as before)" while a limit is set (only when its kernel is really on
+    /boot), and the one-start trial: a start with a new limit that never reached Hearth makes the next start use the
+    old setting, unless Hearth's own fallback (hearth-boot-guard) is already going back a version."""
+    lines = ['# Written by hearth-memory-root (Hearth Memory): don\'t edit, it\'s rewritten whenever the boot entries change.']
+    if entry:
+        opts = before_options(fix_ostree(entry['options']), before)
+        lines += [
+            f'if [ -f {entry["linux"]} ]; then',
+            f'  menuentry {gquote(BEFORE_TITLE)} --class hearth --class gnu-linux --id {BEFORE_ID} {{',
+            '    load_video',
+            '    set gfxpayload=keep',
+            f'    linux {entry["linux"]} {opts}',
+        ]
+        if entry['initrd']:
+            lines.append('    initrd ' + ' '.join(entry['initrd']))
+        lines += ['  }', 'fi']
+    lines += [
+        'if [ "${hearth_mem}" = "trying" ]; then',
+        '  if [ "${hearth_mem_tries}" = "1" ]; then',
+        '    if [ "${hearth_go_back}" != "1" ]; then',
+        f'      set default={BEFORE_ID}',
+        '    fi',
+        '    set hearth_mem=failed',
+        '    set hearth_mem_tries=0',
+        '  else',
+        '    set hearth_mem_tries=1',
+        '  fi',
+        '  save_env hearth_mem hearth_mem_tries',
+        'fi',
+    ]
+    return '\n'.join(lines) + '\n'
+
+
+def custom_with_block(text):
+    """custom.cfg with the line that sources the snippet, right after the boot guard's block (or at the top)."""
+    text = re.sub(re.escape(BEGIN) + r'.*?' + re.escape(END) + r'\n?', '', text, flags=re.S)
+    block = f'{BEGIN}\nif [ -f $prefix/{SNIPPET} ]; then\n  source $prefix/{SNIPPET}\nfi\n{END}\n'
+    i = text.find(GUARD_END)
+    if i >= 0:
+        j = text.find('\n', i)
+        j = len(text) if j < 0 else j + 1
+        return text[:j] + block + text[j:]
+    return block + text
+
+
+def grub_dir(boot=None):
+    boot = boot or BOOT
+    d = os.path.join(boot, 'grub2')
+    return d if os.path.isfile(os.path.join(d, 'grub.cfg')) else None
+
+
+def fstype(path):
+    try:
+        r = subprocess.run(['findmnt', '-no', 'FSTYPE', '-T', path], capture_output=True, text=True)
+        return r.stdout.strip().splitlines()[0] if r.returncode == 0 and r.stdout.strip() else ''
+    except OSError:
+        return ''
+
+
+def parse_env(data):
+    env = {}
+    for line in data.decode('utf-8', 'replace').split('\n'):
+        if line and not line.startswith('#') and '=' in line:
+            k, v = line.split('=', 1)
+            env[k] = v
+    return env
+
+
+def read_env(path):
+    try:
+        with open(path, 'rb') as f:
+            data = f.read()
+    except OSError:
+        return {}
+    return parse_env(data) if data.startswith(ENV_HEAD) else {}
+
+
+def write_env(path, changes):
+    """GRUB's environment block: these set (or removed with None), everything else kept, the file's own blocks kept."""
+    env = read_env(path)
+    for k, v in changes.items():
+        if v is None:
+            env.pop(k, None)
+        else:
+            env[k] = str(v)
+    body = ENV_HEAD + b''.join(f'{k}={v}\n'.encode() for k, v in env.items())
+    if len(body) > ENV_SIZE:
+        raise OSError('GRUB\'s environment block is full')
+    data = body + b'#' * (ENV_SIZE - len(body))
+    if os.path.isfile(path) and os.path.getsize(path) == ENV_SIZE:
+        with open(path, 'r+b') as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+    else:
+        with open(path + '.hearth-tmp', 'wb') as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(path + '.hearth-tmp', path)
+
+
+class Writable:
+    """/boot read-only on some ostree systems: writable for the change, then back."""
+
+    def __init__(self, path):
+        self.path, self.mp = path, None
+
+    def __enter__(self):
+        if os.environ.get('HEARTH_MEMSYS_NO_REMOUNT'):
+            return self
+        r = subprocess.run(['findmnt', '-no', 'OPTIONS,TARGET', '-T', self.path], capture_output=True, text=True)
+        f = r.stdout.split()
+        if len(f) == 2 and f[0].split(',')[0] == 'ro' and subprocess.run(['mount', '-o', 'remount,rw', f[1]]).returncode == 0:
+            self.mp = f[1]
+        return self
+
+    def __exit__(self, *a):
+        os.sync()
+        if self.mp:
+            subprocess.run(['mount', '-o', 'remount,ro', self.mp])
+
+
+def limit_support(gs=None, total=None):
+    """Everything the limit needs, checked live: {supported, why, kind, lo, hi, bios, gttNow}."""
+    gs = gpus() if gs is None else gs
+    total = total if total is not None else meminfo().get('MemTotal', 0)
+    kind, g = gtt_device(gs)
+    if kind is None:
+        return {'supported': False, 'why': g, 'kind': None}
+    lo, hi = limit_range(kind, g, total)
+    info = {'kind': kind, 'lo': lo, 'hi': hi, 'bios': g.get('vram', 0) if kind == 'apu' else 0, 'gttNow': g.get('gtt', 0),
+            'supported': False, 'why': ''}
+    gd = grub_dir()
+    if not gd or not os.path.isfile(os.path.join(gd, 'hearth-bls.cfg')):
+        info['why'] = 'This Hearth OS doesn\'t use Hearth\'s own boot menu, so Hearth Memory can\'t keep the old setting in it; the limit is left as it is.'
+    elif fstype(gd) not in SAVE_FS and not os.environ.get('HEARTH_MEMSYS_CAN_SAVE'):
+        info['why'] = 'GRUB can\'t keep count of starts on this PC\'s /boot, so a new limit that didn\'t start couldn\'t go back by itself: Hearth leaves the limit as it is.'
+    elif hi < lo:
+        info['why'] = 'This device has too little memory to give the graphics more and still keep 4 GB for the processor.'
+    else:
+        info['supported'] = True
+    return info
+
+
+def staged_update():
+    try:
+        r = subprocess.run(['ostree', 'admin', 'status'], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return '(staged)' in r.stdout
+
+
+def kargs_edit(delete, append):
+    """The booted version's own start-up options, changed in place (no new version is made)."""
+    cmd = ['ostree', 'admin', 'kargs', 'edit-in-place'] + [f'--delete-if-present={a}' for a in delete] + [f'--append-if-missing={a}' for a in append]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise OSError(((r.stderr or r.stdout).strip().splitlines() or ['ostree kargs failed'])[-1])
+
+
+def write_entry(conf=None):
+    """The boot menu's part, as the settings and the boot entries are now."""
+    gd = grub_dir()
+    if not gd:
+        return False
+    conf = conf if conf is not None else load_conf()
+    lim = conf.get('limit') or {}
+    entries = bls_entries()
+    has = bool(lim.get('gb')) and entries and any(ours(a) for a in entries[0]['options'].split())
+    with Writable(gd):
+        atomic_write(os.path.join(gd, SNIPPET), snippet(entries[0] if has else None, lim.get('before') or []))
+        custom = os.path.join(gd, 'custom.cfg')
+        old = read(custom)
+        new = custom_with_block(old)
+        if new != old:
+            atomic_write(custom, new)
+    return True
+
+
+def limit_cmd(args):
+    if len(args) != 1 or not (args[0] == 'off' or args[0].isdigit()):
+        fail('limit GB | limit off')
+    st = limit_support()
+    if not st['supported']:
+        fail(st['why'])
+    try:
+        conf = load_conf()
+    except Broken as e:
+        fail(str(e))
+    entries = bls_entries()
+    if not entries:
+        fail('No boot entries were found in /boot/loader/entries.')
+    booted = ostree_path(read(os.path.join(PROC, 'cmdline')))
+    if not same_deployment(booted, ostree_path(entries[0]['options'])):
+        fail('This start is the previous version of Hearth OS: start the newest one, then set the limit.')
+    if staged_update():
+        fail('A Hearth OS update is waiting for a restart: restart first, then set the limit.')
+    cur = entries[0]['options'].split()
+    now_ours = [a for a in cur if ours(a)]
+    lim = conf.get('limit') or {}
+    before = lim['before'] if isinstance(lim.get('before'), list) else now_ours
+    if args[0] == 'off':
+        try:
+            kargs_edit(now_ours, [a for a in before if ours(a)])
+            conf = save_conf({'limit': {'gb': 0, 'before': before}})
+            gd = grub_dir()
+            with Writable(gd):
+                write_env(os.path.join(gd, 'grubenv'), {'hearth_mem': None, 'hearth_mem_tries': None})
+            write_entry(conf)
+        except (OSError, Broken) as e:
+            fail(f'Nothing changed: {e}')
+        event('The graphics limit goes back to how it was', 'From the next start; the boot menu\'s extra entry goes with it.')
+        out({'ok': True, 'restart': True})
+        return
+    gb = int(args[0])
+    if not st['lo'] <= gb <= st['hi']:
+        fail(f'The graphics may use {st["lo"]} to {st["hi"]} GB here (the processor always keeps 4 GB).')
+    want = mem_args(gb)
+    try:
+        kargs_edit([a for a in now_ours if a not in want], want)
+        conf = save_conf({'limit': {'gb': gb, 'before': before, 'at': int(time.time())}})
+        gd = grub_dir()
+        write_entry(conf)
+        with Writable(gd):
+            write_env(os.path.join(gd, 'grubenv'), {'hearth_mem': 'trying', 'hearth_mem_tries': '0'})
+    except (OSError, Broken) as e:
+        fail(f'Nothing changed: {e}')
+    event(f'A new graphics limit ({gb} GB) is used from the next start',
+          f'The old setting stays in the boot menu as "{BEFORE_TITLE}", and if the new one doesn\'t start, the next start uses the old one by itself.')
+    out({'ok': True, 'restart': True})
+
+
+def up_now():
+    return any(subprocess.run(['pgrep', '-x', p], capture_output=True).returncode == 0 for p in UP_PROCS)
+
+
+def boot(wait=True):
+    """At every start (hearth-memory-boot.service): the boot entry written again, and a trial start settled."""
+    try:
+        conf = load_conf()
+    except Broken:
+        return 0
+    gd = grub_dir()
+    if not gd:
+        return 0
+    env_path = os.path.join(gd, 'grubenv')
+    env = read_env(env_path)
+    state = env.get('hearth_mem', '')
+    lim = conf.get('limit') or {}
+    cmdline = read(os.path.join(PROC, 'cmdline')).split()
+    has_ours = any(ours(a) for a in cmdline) and any(a in cmdline for a in mem_args(int(lim.get('gb') or 0))) if lim.get('gb') else False
+    if state == 'failed':
+        # the start with the new limit never reached Hearth: this one used the old setting. The new one goes, said so.
+        gb = lim.get('gb')
+        try:
+            entries = bls_entries()
+            if entries:
+                now_ours = [a for a in entries[0]['options'].split() if ours(a)]
+                kargs_edit(now_ours, [a for a in (lim.get('before') or []) if ours(a)])
+            conf = save_conf({'limit': {'gb': 0, 'failed': {'gb': gb, 'at': int(time.time())}}})
+        except (OSError, Broken) as e:
+            event('The old memory setting started', f'The new graphics limit didn\'t start, and Hearth couldn\'t take it out ({e}). Pick "{BEFORE_TITLE}" in the boot menu if a start fails.', 'warn')
+        else:
+            event(f'The new graphics limit ({gb} GB) didn\'t start',
+                  'So this start used the old setting by itself, and Hearth put the old one back for good. Nothing else changed; you can try a smaller limit.', 'warn')
+        with Writable(gd):
+            write_env(env_path, {'hearth_mem': None, 'hearth_mem_tries': None})
+    elif state == 'trying':
+        if not has_ours:
+            # started some other way (the old entry picked by hand): the next start tries again
+            with Writable(gd):
+                write_env(env_path, {'hearth_mem_tries': '0'})
+        elif wait:
+            since, start = None, time.monotonic()
+            while time.monotonic() - start < 1200:
+                if up_now():
+                    since = since or time.monotonic()
+                    if time.monotonic() - since >= UP_SECONDS:
+                        with Writable(gd):
+                            write_env(env_path, {'hearth_mem': 'ok', 'hearth_mem_tries': None})
+                        event(f'The new graphics limit ({lim.get("gb")} GB) started fine', 'The old setting stays in the boot menu.')
+                        break
+                else:
+                    since = None
+                time.sleep(3)
+    try:
+        write_entry(conf)
+    except OSError:
+        pass
+    return 0
+
+
+# ------------------------------------------------------------------ status
+def cmdline_gb(cmdline=None):
+    """The limit this start is using (GB), from its own start-up options; 0 when Linux's own."""
+    for a in (cmdline if cmdline is not None else read(os.path.join(PROC, 'cmdline'))).split():
+        if a.startswith('amdgpu.gttsize='):
+            try:
+                return max(0, int(a.split('=', 1)[1]) // 1024)
+            except ValueError:
+                return 0
+    return 0
+
+
+def status():
+    gs = gpus()
+    mi = meminfo()
+    ok, backend, why = card_support(gs)
+    try:
+        conf = load_conf()
+        broken = ''
+    except Broken as e:
+        conf, broken = {}, str(e)
+    try:
+        run = json.loads(read(os.path.join(RUN, 'card.json')) or '{}')
+    except ValueError:
+        run = {}
+    paused_why = ''
+    if paused():
+        try:
+            paused_why = json.loads(read(os.path.join(STATE, 'card-paused.json')) or '{}').get('why', '')
+        except ValueError:
+            paused_why = 'it turned itself off'
+    c = conf.get('card') or {}
+    dev = run.get('dev', '')
+    used = swaps().get(dev, (0, 0))[1] if dev else 0
+    lim = limit_support(gs, mi.get('MemTotal', 0))
+    gd = grub_dir()
+    env = read_env(os.path.join(gd, 'grubenv')) if gd else {}
+    L = conf.get('limit') or {}
+    drv = nvidia_driver()
+    return {
+        'ok': True, 'rev': REV, 'broken': broken,
+        'card': {'supported': ok, 'why': why, 'backend': backend, 'on': bool(c.get('on')), 'gb': c.get('gb', 4),
+                 'paused': paused_why, 'running': bool(run.get('on')), 'size': run.get('size', 0), 'used': used,
+                 'waiting': run.get('waiting', ''), 'givingBack': bool(run.get('givingBack'))},
+        'limit': dict(lim, gb=L.get('gb', 0), nowGb=cmdline_gb(), trial=env.get('hearth_mem', ''), failed=L.get('failed'),
+                      before=bool(gd and BEGIN in read(os.path.join(gd, 'custom.cfg')) and BEFORE_ID in read(os.path.join(gd, SNIPPET)))),
+        'nvidiaDriver': '.'.join(map(str, drv)) if drv else '',
+        'events': events(),
+    }
+
+
+def main(argv):
+    if not argv:
+        fail(__doc__.strip().splitlines()[0])
+    cmd, args = argv[0], argv[1:]
+    if cmd == 'status':
+        out(status())
+        return 0
+    if os.geteuid() != 0 and not os.environ.get('HEARTH_MEMSYS_TEST'):
+        fail('Hearth Memory\'s helper needs to run as root (through pkexec)')
+    if cmd == 'card':
+        card_cmd(args)
+    elif cmd == 'limit':
+        limit_cmd(args)
+    elif cmd == 'serve':
+        return serve()
+    elif cmd == 'giveback':
+        return giveback()
+    elif cmd == 'comeback':
+        return comeback()
+    elif cmd == 'boot':
+        return boot()
+    elif cmd == 'boot-entry':
+        try:
+            write_entry()
+        except (OSError, Broken):
+            pass
+        return 0
+    else:
+        fail(f'unknown command {cmd}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

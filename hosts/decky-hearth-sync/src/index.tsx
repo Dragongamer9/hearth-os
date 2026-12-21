@@ -9,6 +9,7 @@ import { FaSyncAlt } from "react-icons/fa";
 import { CHECK_EVERY, Item, Status, ago, storeList, storeOn } from "./model";
 import { ImportSection } from "./import";
 import { ResourcesSection } from "./resources";
+import { MemorySection } from "./memory";
 import { ModsSection } from "./mods";
 import { HearthOnly, hearthOs } from "./hearth-only";
 import { GameModeSection, gameModeNotice } from "./gamemode";
@@ -51,6 +52,7 @@ function Panel() {
   return (
     <>
       <ResourcesSection />
+      <MemorySection />
       <ModsSection />
       <PanelSection title="Status">
         <PanelSectionRow>

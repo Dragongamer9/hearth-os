@@ -1,0 +1,14 @@
+# Hearth Memory: at every start, a new graphics limit that was tried is settled (kept once Hearth is up, or taken out
+# when the start used the old setting), and "Hearth OS (memory as before)" in the boot menu is written again. Nothing
+# waits for it; it never holds a start up and never fails one.
+[Unit]
+Description=Hearth Memory: the graphics limit's start settled, the old setting kept in the boot menu
+After=local-fs.target hearth-boot-guard.service
+
+[Service]
+Type=simple
+ExecStart=-/usr/bin/python3 -I /usr/libexec/hearth-memory/hearth-memory-root boot
+TimeoutStartSec=1500
+
+[Install]
+WantedBy=multi-user.target

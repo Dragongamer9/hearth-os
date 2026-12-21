@@ -371,6 +371,41 @@ pub fn see_alpha(clear: f32) -> f32 {
     (0.9 - clear / 100.0 * 0.5).clamp(0.35, 0.92)
 }
 
+/// Liquid Glass inside a window (Hearth Forge, the owner, Dec 20, 2026: "i like the liquid glass aproach", "lets do it"):
+/// panels floating over the app's own content (Forge's model fills its window and the controls float over it) are
+/// see-through glass at this opacity while Glass is on (glassMaterial, the Glass look or the Liquid Glass layout) and
+/// not made solid (Panel transparency Solid, Reduce see-through, Solid glass on battery while on battery); None: solid
+/// panels. Unlike [`see_through_alpha`] it needs no Firebox: what shows through is the app's own content, not the
+/// desktop. See through (glassClear 0 frosted .. 100 clear) gives 0.92 .. 0.62; the text stays readable whatever is
+/// under it ([`readable_glass`] raises it where needed).
+pub fn panel_glass_alpha(d: &Map<String, Value>) -> Option<f32> {
+    if !glass_on(s(d, "glassMaterial"), s(d, "look"), s(d, "barLayout")) || s(d, "panelGlass") == "solid" || d.get("reduceSeeThrough").and_then(Value::as_bool) == Some(true) {
+        return None;
+    }
+    if d.get("glassBattery").and_then(Value::as_bool) == Some(true) && on_battery() {
+        return None;
+    }
+    let clear = d.get("glassClear").and_then(Value::as_f64).unwrap_or(50.0).clamp(0.0, 100.0) as f32;
+    Some((0.92 - clear / 100.0 * 0.3).clamp(0.62, 0.92))
+}
+
+/// [`panel_glass_alpha`] for the person's settings now (KDE Plasma's colours: solid).
+pub fn panel_glass() -> Option<f32> {
+    if from_plasma().is_some() {
+        return None;
+    }
+    panel_glass_alpha(&read_obj(&desktop_json()).unwrap_or_default())
+}
+
+/// A glass panel's colour over the app's own content: `tint` at `alpha`, raised where `ink` would be hard to read.
+pub fn panel_glass_colour(tint: Color, ink: Color, alpha: Option<f32>) -> Color {
+    let solid = Color { a: 1.0, ..tint };
+    match alpha {
+        Some(a) => readable_glass(solid, ink, a),
+        None => solid,
+    }
+}
+
 /// Whether a window opening now should be see-through (app::window asks once, before it opens).
 pub fn see_through_now() -> bool {
     if from_plasma().is_some() {
@@ -637,6 +672,29 @@ mod tests {
         // stock labwc (the fallback): the wallpaper-only glass, nothing see-through
         std::env::set_var("HEARTH_FIREBOX_RUNNING", "0");
         assert_eq!(see_through_alpha(&m(r#"{"look": "glass"}"#)), None);
+        std::env::remove_var("HEARTH_FIREBOX_RUNNING");
+        std::env::remove_var("HEARTH_POWER_SUPPLY");
+    }
+
+    #[test]
+    fn panel_glass_follows_glass_and_reduce_see_through_without_firebox() {
+        let m = |j: &str| match serde_json::from_str::<Value>(j).unwrap() { Value::Object(m) => m, _ => Map::new() };
+        std::env::set_var("HEARTH_POWER_SUPPLY", "/nonexistent-power");
+        std::env::set_var("HEARTH_FIREBOX_RUNNING", "0");
+        // no Firebox needed: the glass shows the app's own content
+        assert!((panel_glass_alpha(&m(r#"{"look": "glass"}"#)).unwrap() - 0.77).abs() < 1e-4);
+        assert!((panel_glass_alpha(&m(r#"{"look": "glass", "glassClear": 100}"#)).unwrap() - 0.62).abs() < 1e-4);
+        assert!((panel_glass_alpha(&m(r#"{"look": "glass", "glassClear": 0}"#)).unwrap() - 0.92).abs() < 1e-4);
+        assert!(panel_glass_alpha(&m(r#"{"look": "hearth", "glassMaterial": "on"}"#)).is_some());
+        assert!(panel_glass_alpha(&m(r#"{"look": "hearth", "barLayout": "liquid"}"#)).is_some());
+        assert_eq!(panel_glass_alpha(&m(r#"{"look": "hearth"}"#)), None, "Glass off: solid panels");
+        assert_eq!(panel_glass_alpha(&m(r#"{"look": "glass", "glassMaterial": "off"}"#)), None);
+        assert_eq!(panel_glass_alpha(&m(r#"{"look": "glass", "panelGlass": "solid"}"#)), None);
+        assert_eq!(panel_glass_alpha(&m(r#"{"look": "glass", "reduceSeeThrough": true}"#)), None, "Reduce see-through: solid");
+        // readable over anything: white text never sits on glass too clear to read it
+        let c = panel_glass_colour(Color::from_rgb(0.1, 0.1, 0.12), Color::WHITE, Some(0.62));
+        assert!(c.a >= 0.62 && contrast(Pal::mix(Color::WHITE, Color { a: 1.0, ..c }, c.a), Color::WHITE) >= 4.5);
+        assert_eq!(panel_glass_colour(Color::from_rgba(0.1, 0.1, 0.12, 0.5), Color::WHITE, None).a, 1.0, "solid is solid");
         std::env::remove_var("HEARTH_FIREBOX_RUNNING");
         std::env::remove_var("HEARTH_POWER_SUPPLY");
     }

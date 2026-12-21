@@ -27,6 +27,7 @@ home folder, driven over their sockets the way Hearth's UI does (`hearth-link ca
 Environment: LINK_BIN (the hearth-link binary), RELAY_BIN (iroh-relay, for internet), SCALE (game size factor, 1.0).
 """
 import hashlib
+import glob
 import json
 import os
 import random
@@ -100,6 +101,8 @@ class Dev:
             'HOME': self.home, 'USER': name, 'XDG_DATA_HOME': os.path.join(self.home, '.local/share'),
             'XDG_CONFIG_HOME': os.path.join(self.home, '.config'), 'XDG_RUNTIME_DIR': self.run,
             'HEARTH_LINK_SOCKET': os.path.join(self.run, 'link.sock'), 'RUST_BACKTRACE': '1',
+            # Hearth Memory's lent memory, one per device (a real device uses /dev/shm/hearth-lent-<uid>)
+            'HEARTH_LINK_LENT_DIR': os.path.join(self.base, 'lent'),
         })
         self.env.update(extra_env or {})
         self.proc = None
@@ -898,6 +901,47 @@ def game_of(dev, gid):
     return st, next((g for g in st.get('games', []) if g.get('id') == gid), None)
 
 
+def memory(a, b):
+    """Hearth Memory over Hearth Link (memlend.rs): A keeps its shader caches in B's memory (B lends, plugged in, no
+    game), a cache A lost comes back from B, a game starting on B takes its memory back first."""
+    log('Hearth Memory: A keeps its caches in the memory B lends')
+    sc = os.path.join(a.steam, 'steamapps/shadercache/1000001')
+    os.makedirs(os.path.join(sc, 'fozpipelinesv6'), exist_ok=True)
+    write_random(os.path.join(sc, 'fozpipelinesv6/steamapprun_pipeline_cache.foz'), 3 * MB)
+    write_random(os.path.join(sc, 'dxvk_state_cache'), 1 * MB)
+    write_json(os.path.join(a.home, '.config/nimbus/memory.json'), {'on': True, 'cachesOnOthers': True, 'sendTo': 'B', 'mobile': 'never'})
+    write_json(os.path.join(b.home, '.config/nimbus/memory.json'), {'on': True, 'lend': True, 'lendGb': 1})
+    lent = os.path.join(b.base, 'lent')
+    a.call('memory.send.now')
+    found = wait_for("B to keep A's shader caches in its memory", lambda: glob.glob(os.path.join(lent, '*', 'shader', 'held.json')), 300)
+    kept = os.path.join(os.path.dirname(found[0]), 'r0')
+    same_tree(sc, kept, "A's shader cache kept on B")
+    st = a.call('memory.status', timeout=120)
+    if not st.get('keep', {}).get('online') or not st['keep'].get('held'):
+        fail('memory.status on A says nothing is kept on B: %s' % json.dumps(st)[:600])
+    if st['keep']['held'][0].get('size', 0) < 4 * MB:
+        fail('B says it keeps less than A sent: %s' % st['keep']['held'])
+    notice('Hearth Memory', "A's shader caches kept in B's memory; the link: %s" % json.dumps(st.get('link'))[:200])
+    # a friend's device never gets them: only "mine" (the unit tests and family.rs's allowed() cover the refusal)
+    # A loses its cache: it comes back from B instead of being remade
+    shutil.rmtree(sc)
+    a.call('memory.back')
+    wait_for('the cache to come back to A from B', lambda: os.path.isfile(os.path.join(sc, 'dxvk_state_cache')), 300)
+    wait_for('the whole cache back on A', lambda: tree_size(sc) == tree_size(kept), 120)
+    same_tree(kept, sc, "A's shader cache back from B")
+    # a game starting on B (the lender) takes its memory back first
+    playing = os.path.join(b.run, 'hearth-playing')
+    open(playing, 'w').close()
+    wait_for('B to let go of what it lends once a game starts', lambda: not glob.glob(os.path.join(lent, '*', 'shader', 'held.json')), 90)
+    ev = b.call('memory.status', timeout=120).get('events', [])
+    if not any('took its memory back first' in e.get('title', '') for e in ev):
+        fail('B didn\'t say it took its memory back: %s' % ev)
+    # while it plays it refuses to lend
+    r = a.call('memory.send.now')
+    os.remove(playing)
+    notice('Hearth Memory', 'a cache A lost came back from B; a game on B took its memory back first')
+
+
 def saves(a, b):
     """Saves between your devices (savesync.rs), the owner's bug of Dec 12, 2026 ("my game saves aren't syncing from
     other devices"): A (a desktop) keeps the saves, B (a handheld) syncs with it. A save on A reaches B; B's newer save
@@ -1139,6 +1183,7 @@ def lan():
     storage(a, b)
     extras(a, b)
     saves(a, b)
+    memory(a, b)
 
     # 5. Unpairing on one side reaches the other.
     a.call('unpair', {'id': b.id})

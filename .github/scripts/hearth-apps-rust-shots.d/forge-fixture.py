@@ -117,11 +117,43 @@ def lantern():
     return m
 
 
-def write_glb(path, m):
+def rust_png():
+    """A rusty iron texture (stripes of rust and dark iron with specks), as the AI's colour maps are: the viewport must
+    show it on the model (the owner's Dec 20 report: a finished model showed as one flat colour a face)."""
+    import io
+    import random
+    from PIL import Image, ImageDraw
+    rnd = random.Random(7)
+    im = Image.new('RGB', (256, 256), (70, 58, 50))
+    d = ImageDraw.Draw(im)
+    for y in range(0, 256, 32):
+        d.rectangle((0, y, 255, y + 11), fill=(150, 78, 34))
+    for _ in range(900):
+        x, y = rnd.randrange(256), rnd.randrange(256)
+        c = rnd.choice(((176, 96, 44), (52, 44, 40), (120, 66, 30)))
+        d.ellipse((x, y, x + rnd.randrange(2, 7), y + rnd.randrange(2, 7)), fill=c)
+    b = io.BytesIO()
+    im.save(b, 'PNG')
+    return b.getvalue()
+
+
+def write_glb(path, m, texture=False):
     pos = b''.join(struct.pack('<3f', *v) for v in m.v)
     col = b''.join(struct.pack('<3f', *c) for c in m.c)
     idx = b''.join(struct.pack('<3I', *f) for f in m.f)
     binb = pos + col + idx
+    extra = None
+    if texture:
+        # UVs wrapped round it (angle, height) and the texture itself after the faces
+        uv = b''.join(struct.pack('<2f', (math.atan2(v[2], v[0]) / (2 * math.pi)) % 1.0, 1.0 - v[1] / 0.3) for v in m.v)
+        png = rust_png()
+        pad = (4 - len(binb) % 4) % 4
+        binb += b'\0' * pad
+        uv_at = len(binb)
+        binb += uv
+        png_at = len(binb)
+        binb += png
+        extra = (uv_at, len(uv), png_at, len(png))
     lo = [min(v[i] for v in m.v) for i in range(3)]
     hi = [max(v[i] for v in m.v) for i in range(3)]
     js = {'asset': {'version': '2.0', 'generator': 'forge-fixture'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}],
@@ -132,6 +164,16 @@ def write_glb(path, m):
           'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': len(m.v), 'type': 'VEC3', 'min': lo, 'max': hi},
                         {'bufferView': 1, 'componentType': 5126, 'count': len(m.c), 'type': 'VEC3'},
                         {'bufferView': 2, 'componentType': 5125, 'count': len(m.f) * 3, 'type': 'SCALAR'}]}
+    if extra:
+        uv_at, uv_len, png_at, png_len = extra
+        js['bufferViews'] += [{'buffer': 0, 'byteOffset': uv_at, 'byteLength': uv_len}, {'buffer': 0, 'byteOffset': png_at, 'byteLength': png_len}]
+        js['accessors'].append({'bufferView': 3, 'componentType': 5126, 'count': len(m.v), 'type': 'VEC2'})
+        js['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_0'] = 3
+        js['meshes'][0]['primitives'][0]['material'] = 0
+        js['materials'] = [{'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0.6, 'roughnessFactor': 0.55}}]
+        js['textures'] = [{'source': 0}]
+        js['images'] = [{'bufferView': 4, 'mimeType': 'image/png'}]
+        js['buffers'][0]['byteLength'] = len(binb)
     j = json.dumps(js).encode()
     j += b' ' * ((4 - len(j) % 4) % 4)
     binb += b'\0' * ((4 - len(binb) % 4) % 4)
@@ -274,11 +316,11 @@ def make(root):
         wj(os.path.join(d, 'done.json'), {'ok': True, 'at': now - 600 * (i + 1) + 192, 'secs': 192, 'model': 'Hunyuan3D 2.0', 'timing': {'shape': 48, 'textures': 144}})
     d = os.path.join(forge, 'old-iron-lantern')
     a = json.load(open(os.path.join(d, 'ask.json')))
-    a['words'] = 'A worn iron lantern, rusty edges, old glass, a candle inside, real size about 30 cm tall'
+    a['words'] = 'A worn iron lantern, rusty edges, old glass, a candle inside, about 1 ft tall'
     a['photoName'] = 'old-lantern.jpg'
     wj(os.path.join(d, 'ask.json'), a)
     lantern_photo(os.path.join(d, 'photo.png'))
-    write_glb(os.path.join(d, 'model.glb'), lantern())
+    write_glb(os.path.join(d, 'model.glb'), lantern(), texture=True)
     # its preview and stats by hearth-forge.py's own code (what the service does after each model)
     r = subprocess.run([sys.executable, HELPER, 'preview', d], capture_output=True, text=True)
     if r.returncode != 0 or not os.path.isfile(os.path.join(d, 'preview.json')):

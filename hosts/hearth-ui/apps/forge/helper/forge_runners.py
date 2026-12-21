@@ -29,9 +29,23 @@ FACES = {'draft': 100000, 'good': 300000, 'high': 500000, 'highest': 1000000}
 WORLD = {'draft': 518, 'good': 700, 'high': 952, 'highest': 952}
 
 
+def split_allowed(path=None):
+    """Hearth Memory's "AI models may use both" (~/.config/nimbus/memory.json, aiBoth; on unless you turned it off, and
+    only while Hearth Memory itself is on): off keeps each model whole on the card. A file that can't be read: as before."""
+    import json
+    path = path or os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'nimbus', 'memory.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        return True
+    return not (isinstance(m, dict) and m.get('on') is True and m.get('aiBoth') is False)
+
+
 def _low(ctx, under):
-    """The maker's low-memory or offload setting is used when this card has less memory than `under` GB."""
-    return ctx.vram < float(ctx.run.get('lowMemoryUnder', under))
+    """The maker's low-memory or offload setting is used when this card has less memory than `under` GB (and Hearth
+    Memory lets models be split across the card and the RAM)."""
+    return ctx.vram < float(ctx.run.get('lowMemoryUnder', under)) and split_allowed()
 
 
 def _torch():

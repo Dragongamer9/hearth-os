@@ -585,6 +585,68 @@ var ENTRIES = [
 "i": "check"
 },
 {
+"t": "Asking Hearth Helper…",
+"p": "chatgpt",
+"i": "chat"
+},
+{
+"t": "Hearth Helper",
+"p": "chatgpt",
+"i": "store"
+},
+{
+"t": "Let ChatGPT control this PC",
+"p": "chatgpt",
+"i": "link"
+},
+{
+"t": "Get ChatGPT first",
+"p": "chatgpt",
+"d": "Install the ChatGPT app or Codex and open it once (signing in is yours to do), then come back here",
+"i": "info"
+},
+{
+"t": "Hearth Helper's tools",
+"p": "chatgpt",
+"i": "gear"
+},
+{
+"t": "Changing this PC",
+"p": "chatgpt",
+"i": "shield"
+},
+{
+"t": "Admin commands",
+"p": "chatgpt",
+"i": "power"
+},
+{
+"t": "Internet for Codex's own commands",
+"p": "chatgpt",
+"i": "wifi"
+},
+{
+"t": "Claude's other connectors",
+"p": "chatgpt",
+"d": "Claude has none on this PC besides Hearth Helper",
+"i": "apps"
+},
+{
+"t": "Test it",
+"p": "chatgpt",
+"i": "check"
+},
+{
+"t": "Remove it from ChatGPT",
+"p": "chatgpt",
+"i": "close"
+},
+{
+"t": "Check again",
+"p": "chatgpt",
+"i": "update"
+},
+{
 "t": "Claude Desktop",
 "p": "claude",
 "i": "info"
@@ -1696,6 +1758,66 @@ var ENTRIES = [
 "t": "That didn't happen",
 "p": "hearth-helper",
 "i": "info"
+},
+{
+"t": "Looking for Hearth Memory…",
+"p": "hearth-memory",
+"i": "cpu"
+},
+{
+"t": "Hearth Memory isn't on this PC",
+"p": "hearth-memory",
+"d": "The RAM and the graphics memory lending each other what they aren't using, the graphics limit on handhelds, and your devices helping each other. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Hearth Memory",
+"p": "hearth-memory",
+"i": "cpu"
+},
+{
+"t": "Set up Hearth Memory's helper",
+"p": "hearth-memory",
+"d": "Borrowing between the card and the RAM and the graphics limit run as the system: installed once with the administrator's password, in Hearth Memory",
+"i": "shield"
+},
+{
+"t": "RAM may borrow from the card",
+"p": "hearth-memory",
+"i": "drive"
+},
+{
+"t": "Up to",
+"p": "hearth-memory",
+"d": "Only memory the card isn't using",
+"i": "drive"
+},
+{
+"t": "Graphics may use up to",
+"p": "hearth-memory",
+"i": "pad"
+},
+{
+"t": "Games may borrow RAM",
+"p": "hearth-memory",
+"i": "pad"
+},
+{
+"t": "AI models may use both",
+"p": "hearth-memory",
+"d": "Ithil, Forge and Colibri split models too big for the card; off keeps Forge's whole on the card",
+"i": "ai"
+},
+{
+"t": "Send heavy work to",
+"p": "hearth-memory",
+"i": "link"
+},
+{
+"t": "Everything else",
+"p": "hearth-memory",
+"d": "The last 10 minutes, what happened, games told the real amount: in Hearth Memory",
+"i": "grid"
 },
 {
 "t": "Turning on the Hearth network",

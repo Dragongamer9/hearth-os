@@ -7,7 +7,21 @@ state=${XDG_STATE_HOME:-"$HOME/.local/state"}/hearth
 guard=$state/signin-crash
 child=
 
+# Every sign-in says which session it starts and why, in the session log (Send logs has it) and in
+# $XDG_RUNTIME_DIR/hearth-signin-now for the Store's Session page (red flag 18). On the owner's NVIDIA PC (Dec 20, 2026)
+# nothing said why sign-ins kept the built-in session after Set up sign-in.
+why=
+note() {
+    log=${XDG_DATA_HOME:-"$HOME/.local/share"}/nimbus/session.log
+    { mkdir -p "${log%/*}" && printf '%s sign-in: %s\n' "$(date '+%F %T')" "$1" >>"$log"; } 2>/dev/null || :
+    if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+        printf '%s\n' "$2" >"$XDG_RUNTIME_DIR/hearth-signin-now" 2>/dev/null || :
+    fi
+}
+
 use_builtin() {
+    why=${why:-"the Store's Session isn't installed"}
+    note "the session built into Hearth OS ($why)" "builtin $why"
     HEARTH_SESSION_BUILTIN_FLAG=/dev/null
     export HEARTH_SESSION_BUILTIN_FLAG
     exec "$builtin" "$@"
@@ -23,27 +37,38 @@ stop() {
 }
 
 # Recovery boot always bypasses the Store.
-if [ "$(id -u)" = 0 ] || [ -e /run/hearth/safe-graphics ] ||
-   [ -e /run/hearth/builtin-session ] || [ ! -x "$part" ]; then
-    use_builtin "$@"
-fi
+if [ "$(id -u)" = 0 ]; then why="signed in as root"; use_builtin "$@"; fi
+if [ -e /run/hearth/safe-graphics ]; then why="safe graphics this start"; use_builtin "$@"; fi
+if [ -e /run/hearth/builtin-session ]; then why="Recovery asked for it this start"; use_builtin "$@"; fi
+if [ ! -x "$part" ]; then why="Hearth's part tool is missing"; use_builtin "$@"; fi
 
 umask 077
-mkdir -p "$state" || use_builtin "$@"
+mkdir -p "$state" || { why="your state folder can't be written"; use_builtin "$@"; }
 previous=$(cat "$guard" 2>/dev/null)
-if [ "$previous" = blocked ]; then
-    use_builtin "$@"
-fi
 
-store=$(timeout 5 "$part" path hearth-session "$builtin" 2>/dev/null) || use_builtin "$@"
+store=$(timeout 5 "$part" path hearth-session "$builtin" 2>/dev/null) || { why="Hearth's part tool didn't answer"; use_builtin "$@"; }
 case "$store" in
     /*) ;;
-    *) use_builtin "$@" ;;
+    *) why="Hearth's part tool didn't answer"; use_builtin "$@" ;;
 esac
-if [ "$store" -ef "$builtin" ] || [ ! -f "$store" ] || [ ! -x "$store" ] ||
-   [ "$(head -n 1 "$store" 2>/dev/null)" != '#!/bin/sh' ] || ! sh -n "$store" 2>/dev/null; then
-    use_builtin "$@"
+if [ "$store" -ef "$builtin" ]; then
+    why="the Store's Session isn't installed, or didn't start twice (Hearth Store › Session)"; use_builtin "$@"
 fi
+if [ ! -e "$store" ]; then why="the Store's Session isn't installed ($store isn't there)"; use_builtin "$@"; fi
+if [ ! -f "$store" ] || [ ! -x "$store" ] ||
+   [ "$(head -n 1 "$store" 2>/dev/null)" != '#!/bin/sh' ] || ! sh -n "$store" 2>/dev/null; then
+    why="the Store's Session ($store) doesn't read as a session"; use_builtin "$@"
+fi
+# The crash guard: the Store's Session that stopped right after starting twice ("blocked <its path>") isn't started
+# again, until the Store has another version of it (another path) or you choose Try it again (the guard file goes).
+# A guard without a path (an older helper's, which never let go) gets one more try: this sign-in still falls back to
+# the built-in session by itself if it doesn't come up.
+case "$previous" in
+    "blocked $store")
+        why="the Store's Session stopped right after starting twice; Hearth Store › Session can try it again"
+        use_builtin "$@" ;;
+    blocked*) rm -f -- "$guard"; previous= ;;
+esac
 
 # A marker from a previous SDDM login does not prove this login came up.
 shell_up=
@@ -51,9 +76,9 @@ if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
     shell_up=$XDG_RUNTIME_DIR/hearth-shell-up
     rm -f -- "$shell_up" || shell_up=
 fi
-command -v setsid >/dev/null 2>&1 || use_builtin "$@"
-command -v ps >/dev/null 2>&1 || use_builtin "$@"
-command -v pkill >/dev/null 2>&1 || use_builtin "$@"
+for tool in setsid ps pkill; do
+    command -v "$tool" >/dev/null 2>&1 || { why="$tool is missing"; use_builtin "$@"; }
+done
 up_secs=${HEARTH_SIGNIN_UP_SECS:-90}
 case "$up_secs" in
     ''|*[!0-9]*) up_secs=90 ;;
@@ -74,7 +99,8 @@ mode_up() {
     '
 }
 
-started=$(date +%s) || use_builtin "$@"
+started=$(date +%s) || { why="the clock couldn't be read"; use_builtin "$@"; }
+note "the Store's Session ($store)" "store $store"
 trap 'stop HUP' HUP
 trap 'stop INT' INT
 trap 'stop TERM' TERM
@@ -109,11 +135,11 @@ record=$ended
 case "$previous" in
     ''|*[!0-9]*) ;;
     *) if [ "$previous" -le "$ended" ] && [ "$previous" -ge "$((ended - 300))" ]; then
-           record=blocked
+           record="blocked $store"
        fi ;;
 esac
 tmp=$(mktemp "$guard.XXXXXX") && {
-    if printf '%s\n' "$record" >"$tmp" && mv -f "$tmp" "$guard" && [ "$record" = blocked ]; then
+    if printf '%s\n' "$record" >"$tmp" && mv -f "$tmp" "$guard" && [ "$record" != "$ended" ]; then
         # Use the same lock and format as nimbus-session's desk_notice.
         (
             flock -w 5 9 || exit 1
@@ -127,4 +153,6 @@ tmp=$(mktemp "$guard.XXXXXX") && {
     fi
     rm -f "$tmp"
 }
+if [ "$timed_out" = 1 ]; then why="the Store's Session didn't come up within ${up_secs} s"
+else why="the Store's Session stopped right after starting (code $status)"; fi
 use_builtin "$@"

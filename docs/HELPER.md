@@ -79,6 +79,31 @@ through hearth-admin with the admin password, once per job.
      Every tool, the yes in the chat with its code, screenshots as pictures and What the helper changed work the
      same for each (connector.rs's parity test runs tools/list and calls under each name). The helper's window and
      both Settings apps show Connect ChatGPT and Connect Grok Build beside Connect Claude, each read live.
+   - **Let ChatGPT control this PC** (`chatgpt_control.rs`, `hearth-helper chatgpt-control [status|on|off|test]`;
+     Settings › Hearth › AI › ChatGPT in both Settings apps, `cats/apps/chatgpt.rs` and `SetChatGPT.qml`; the owner,
+     Dec 20, 2026: "get Hearth OS setup to were GPT can Control and do everything you can do as well"). One switch
+     gives the ChatGPT app and Codex everything Claude has on this PC:
+     1. Hearth Helper's connector (Connect ChatGPT above), so every tool and every yes works the same.
+     2. Claude's other connectors on this PC (the o3de-bridge, Hearth Engine's hearth-mcp, anything else in
+        `~/.claude.json` or the Claude app's settings), copied as `[mcp_servers.NAME]` programs. One that needs a key or
+        a sign-in, or lives on the web, is never copied (Hearth never handles keys): the page says to add it in
+        ChatGPT's own settings.
+     3. Internet for Codex's own commands (`[sandbox_workspace_write] network_access = true`), so `gh` (logs in
+        hearth-logs, the owner's repos, Store sends through quick-update.yml), `git push` and downloads work there the
+        way they do in Claude Code. Codex keeps its sandbox (Hearth never writes `danger-full-access`): nothing in it
+        can become admin, so admin work goes through `admin_command`, which asks exactly as it does for Claude. Commands
+        that must run outside the sandbox go through the helper's `run_command`, with the same guards.
+     4. Let the helper change this PC turned on (each change still asks first). Turning the switch off leaves it, since
+        Claude uses it too.
+     What Hearth added besides the helper's entry is written in `~/.config/nimbus/helper-chatgpt.json`, so Remove takes
+     out exactly that and never a table the person wrote or changed since; every save keeps every other byte, is
+     checked to mean the same apart from Hearth's part, and is atomic with a .bak (red flag 9). Test starts the
+     connector exactly as ChatGPT's settings say, introduces itself the way Codex does, and asks for the tools and
+     `pc_facts` (red flag 18).
+   - **The rules**: Codex reads `AGENTS.md`, Claude reads `CLAUDE.md`. `AGENTS.md` is made from `CLAUDE.md` by
+     `tools/agents-md.py` (a short note for the other AIs, then CLAUDE.md word for word) and `test_agents_md.py` fails
+     when they differ; hearth-workspace, hearth-engine and the AI Command Center do the same.
+
 5. **Using the PC** (`screen.rs`): seeing the screen and using the mouse and keyboard for what has no setting. On
    labwc: screen pictures through the portal Mantel already answers, input through a uinput device Hearth makes (the
    module is already loaded for the on-screen keyboard). The orange frame and the panel are a Mantel layer; Esc, B on a

@@ -56,7 +56,7 @@ pub fn command_line() -> String {
     format!("exec \"$({STARTER} path {NAME} {BUILT_IN})\" connector")
 }
 
-fn toml_str(s: &str) -> String {
+pub fn toml_str(s: &str) -> String {
     let mut o = String::from('"');
     for c in s.chars() {
         match c {
@@ -218,12 +218,18 @@ impl Scan {
 /// The text without Hearth's tables, and those tables' own lines (empty when there were none). Every line keeps its
 /// bytes; only which side it goes to is decided.
 pub fn split(text: &str) -> (String, String) {
+    split_by(text, ours)
+}
+
+/// The same for any tables: those whose header `mine` says are the ones taken apart (chatgpt_control.rs uses it for the
+/// connectors it copies from Claude and for Codex's own network setting).
+pub fn split_by(text: &str, mine_of: impl Fn(&[String]) -> bool) -> (String, String) {
     let (mut rest, mut mine, mut inside) = (String::new(), String::new(), false);
     let mut scan = Scan::default();
     for line in text.split_inclusive('\n') {
         let head = if scan.inside() { None } else { header(line) };
         match head {
-            Some(parts) => inside = ours(&parts),
+            Some(parts) => inside = mine_of(&parts),
             None => scan.read(line),
         }
         let to = if inside { &mut mine } else { &mut rest };
@@ -234,7 +240,7 @@ pub fn split(text: &str) -> (String, String) {
 
 // ------------------------------------------------------------------ what the file means
 
-fn parse(text: &str) -> Option<toml::Table> {
+pub fn parse(text: &str) -> Option<toml::Table> {
     text.parse::<toml::Table>().ok()
 }
 
