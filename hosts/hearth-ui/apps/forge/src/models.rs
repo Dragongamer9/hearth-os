@@ -152,8 +152,49 @@ fn state_cell<'a>(a: &'a App, m: &Model) -> Element<'a, Msg> {
     if err.is_empty() {
         chip
     } else {
-        row![t(ui::fit(err, 40), 10.5, w::red()), chip].spacing(6.0).align_y(iced::Center).into()
+        // what went wrong and what fixes it are on the line under the model (problem_row)
+        row![ftag(&p, "Didn't get", Tg::Bad), chip].spacing(6.0).align_y(iced::Center).into()
     }
+}
+
+/// Under a model whose Get stopped: what went wrong, in the helper's plain words, and the buttons that fix it (red
+/// flag 20): a gated model's page and Settings for your Hugging Face key; Get the build tools for a part Hearth hasn't
+/// prebuilt (with how far that is); Try again always.
+pub fn problem_row<'a>(a: &'a App, m: &Model) -> Option<Element<'a, Msg>> {
+    let p = a.p;
+    let getting = a.mstate(&m.id).get("getting").cloned().unwrap_or(Value::Null);
+    let err = getting.get("error").and_then(Value::as_str).unwrap_or("").to_string();
+    if err.is_empty() || getting.get("busy").and_then(Value::as_bool).unwrap_or(false) {
+        return None;
+    }
+    let fix = getting.get("fix").cloned().unwrap_or(Value::Null);
+    let mut buttons = Row::new().spacing(8.0).align_y(iced::Center);
+    match fix.get("kind").and_then(Value::as_str).unwrap_or("") {
+        "gated" => {
+            let page = fix.get("page").and_then(Value::as_str).unwrap_or("").to_string();
+            let can = page.starts_with("https://huggingface.co/");
+            buttons = buttons.push(w::chip(&p, "Open the page", false, Sz::Sm, can.then(|| Msg::OpenLink(page))));
+            buttons = buttons.push(w::chip(&p, if fix.get("key").and_then(Value::as_bool).unwrap_or(false) { "Change your key" } else { "Add your key" }, false, Sz::Sm, Some(Msg::Page("settings"))));
+        }
+        "buildTools" => {
+            let bt = a.status.get("buildTools").cloned().unwrap_or(Value::Null);
+            if bt.get("busy").and_then(Value::as_bool).unwrap_or(false) {
+                buttons = buttons.push(t(format!("Getting the build tools: {}", bt.get("step").and_then(Value::as_str).unwrap_or("starting")), 12.0, p.muted));
+            } else if bt.get("ready").and_then(Value::as_bool).unwrap_or(false) {
+                buttons = buttons.push(ftag(&p, "Build tools ready", Tg::Ok));
+            } else {
+                let e = bt.get("error").and_then(Value::as_str).unwrap_or("");
+                if !e.is_empty() {
+                    buttons = buttons.push(t(ui::fit(e, 90), 12.0, w::red()));
+                }
+                buttons = buttons.push(w::chip(&p, if e.is_empty() { "Get the build tools" } else { "Try the build tools again" }, false, Sz::Sm, (a.up == Some(true)).then_some(Msg::BuildTools)));
+            }
+        }
+        _ => {}
+    }
+    buttons = buttons.push(w::chip(&p, "Try again", false, Sz::Sm, (a.up == Some(true) && m.no_source.is_empty()).then(|| Msg::Get(m.id.clone()))));
+    let body = column![t(err, 12.0, w::red()), buttons].spacing(6.0);
+    Some(container(body).padding(Padding { top: 4.0, right: 10.0, bottom: 8.0, left: 20.0 }).width(Length::Fill).into())
 }
 
 const COLS: [f32; 5] = [225.0, 300.0, 226.0, 330.0, 0.0];
@@ -190,6 +231,9 @@ pub fn table(a: &App) -> Element<'_, Msg> {
             r = r.push(container(state_cell(a, m)).width(Length::Fixed(150.0)).align_x(iced::alignment::Horizontal::Right).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 0.0 }));
             let bg = if on { Pal::mix(p.panel, p.accent, 0.10) } else { Color::TRANSPARENT };
             c = c.push(container(r).style(hearth_oss_kit_a::glass_box(&p, p.text, bg, 0.0, None)).width(Length::Fill));
+            if let Some(pr) = problem_row(a, m) {
+                c = c.push(pr);
+            }
         }
     }
     if list.is_empty() {

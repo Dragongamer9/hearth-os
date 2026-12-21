@@ -75,6 +75,10 @@ pub enum Msg {
     SaveAs(&'static str),
     Sent(Result<String, String>),
     OpenFolder,
+    /// a gated model's page on huggingface.co (only there), in the browser
+    OpenLink(String),
+    /// Get the build tools (NVIDIA's CUDA compiler and GCC, into Forge's own folder) for a part Hearth hasn't prebuilt
+    BuildTools,
     Get(String),
     Remove(String),
     GetBest,
@@ -710,6 +714,16 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if let Some(d) = a.exported.clone() {
                 run::detached(&["xdg-open", &d.to_string_lossy()]);
             }
+        }
+        Msg::OpenLink(url) => {
+            if url.starts_with("https://huggingface.co/") && !url.chars().any(|c| c.is_whitespace()) {
+                run::detached(&["xdg-open", &url]);
+            }
+        }
+        Msg::BuildTools => {
+            let b = a.base.clone();
+            a.said = "Getting the build tools: NVIDIA's CUDA compiler and GCC, into Forge's own folder.".into();
+            return Task::perform(forge::bg(move || forge::post_json(&b, "/buildtools", &json!({}))), |r| Msg::Queued(r.unwrap_or_else(|| Err("it stopped".into())).map(|_| json!({}))));
         }
         Msg::Get(id) => {
             let b = a.base.clone();
