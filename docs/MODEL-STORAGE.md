@@ -49,7 +49,7 @@ machine), checked against its maker's hash before the upload completes (a wrong 
 it's already there. It runs only on GitHub's own machines, only writes to `hearth-models`, and never prints a secret.
 
 - **models**: `all`, or a comma list: `forge`, `forge:hunyuan3d-2`, `listen`, `colibri`, `video`, `voices`, `ollama`,
-  `ollama:qwen3:14b` …
+  `imagine`, `ollama:qwen3:14b` …
 - **dry_run** (on by default): lists what would be copied and copies nothing. Turn it off for the real copy.
 - **shard_gb**: how much each job copies (each must finish in 6 hours).
 - Secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (as the download site check uses), and `HF_TOKEN`
@@ -65,6 +65,13 @@ it's already there. It runs only on GitHub's own machines, only writes to `heart
 | Ollama (AI chat, Ithil) | every layer of the model, and its manifest | `ollama/<namespace>/<model>/<digest>`, `ollama/<namespace>/<model>/manifests/<tag>.json` |
 | Voice Studio | OmniVoice and faster-whisper's large-v3 turbo | `hf/<repo>/<commit>/<path>` |
 | Hearth Listen | whisper.cpp's models | `hf/ggerganov/whisper.cpp/main/ggml-<id>.bin` |
+| Your picture models (Hearth Imagine, Hearth Forge: ComfyUI's models folders) | every checkpoint, LoRA, VAE, upscaler, ControlNet, text encoder… you put there | `comfy/<folder>/<sha256>/<name>` |
+
+**Your picture models**: Hearth never downloads a picture model (you put them in `~/ComfyUI/models/…` yourself), so
+there's no maker to copy them from. **Upload what this PC has** sends each one under its own SHA-256 (worked out once
+per file), and on another PC **Your picture models › Put them on this PC** brings back the ones that aren't there, each
+checked against that SHA-256; a file already there under the same name is never replaced. The model mirror's `imagine`
+group is the ComfyUI models Hearth itself knows (AI pictures' Wan 2.2 video and Hearth Forge's Wan 2.2 5B).
 
 Not covered yet: Hearth Forge's runner parts (its code and prebuilt GPU wheels: another change is reworking how those
 install), Kokoro's voices (a container image Podman checks by digest), and hf.co/… names typed into Ollama (Ollama

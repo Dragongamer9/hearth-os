@@ -16,7 +16,8 @@ cat > "$MS/up/hearth_model_store.py-status.json" <<'JSON'
  "freeGb": 10.0, "pricePerGbMonth": 0.015, "pricePerGbMonth2027": 0.0185,
  "stored": {"objects": 412, "bytes": 80700000000, "gb": 80.7, "costMonth": 1.06, "costMonth2027": 1.31},
  "local": {"files": 508, "bytes": 212400000000, "missing": 65, "missingBytes": 83400000000},
- "afterUpload": {"gb": 164.1, "costMonth": 2.31, "costMonth2027": 2.85}, "ollama": 3}
+ "afterUpload": {"gb": 164.1, "costMonth": 2.31, "costMonth2027": 2.85}, "ollama": 3,
+ "pictures": {"inBucket": 9, "bytes": 38600000000, "notHere": 0, "notHereBytes": 0, "here": 14}, "restore": {}}
 JSON
 cat > "$MS/done/hearth_model_store.py-status.json" <<'JSON'
 {"setUp": true, "endpoint": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com", "bucket": "hearth-models",
@@ -24,7 +25,8 @@ cat > "$MS/done/hearth_model_store.py-status.json" <<'JSON'
  "fallbacks": [], "freeGb": 10.0, "pricePerGbMonth": 0.015, "pricePerGbMonth2027": 0.0185,
  "stored": {"objects": 508, "bytes": 212400000000, "gb": 212.4, "costMonth": 3.04, "costMonth2027": 3.74},
  "local": {"files": 508, "bytes": 212400000000, "missing": 0, "missingBytes": 0},
- "afterUpload": {"gb": 212.4, "costMonth": 3.04, "costMonth2027": 3.74}, "ollama": 0}
+ "afterUpload": {"gb": 212.4, "costMonth": 3.04, "costMonth2027": 3.74}, "ollama": 0,
+ "pictures": {"inBucket": 14, "bytes": 61200000000, "notHere": 5, "notHereBytes": 21400000000, "here": 9}, "restore": {}}
 JSON
 cat > "$MS/bad/hearth_model_store.py-status.json" <<'JSON'
 {"setUp": true, "endpoint": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com", "bucket": "hearth-models",

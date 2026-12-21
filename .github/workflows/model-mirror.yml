@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       models:
-        description: 'Which models: all, or a comma list (forge, forge:hunyuan3d-2, listen, colibri, video, voices, ollama, ollama:qwen3:14b …)'
+        description: 'Which models: all, or a comma list (forge, forge:hunyuan3d-2, listen, colibri, video, voices, ollama, imagine, ollama:qwen3:14b …)'
         required: false
         default: 'all'
       dry_run:

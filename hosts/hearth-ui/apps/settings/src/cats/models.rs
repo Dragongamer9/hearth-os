@@ -54,6 +54,8 @@ pub enum Msg {
     Keep(bool),
     Upload,
     Stop,
+    /// Your picture models from your bucket onto this PC (hearth_model_store.py pictures-restore)
+    Restore,
     Did(run::Output, &'static str),
 }
 
@@ -203,6 +205,10 @@ pub fn update(_sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.busy = true;
             return act(&["upload-all"], "Uploading in the background: you can close Settings");
         }
+        Msg::Restore => {
+            st.busy = true;
+            return act(&["pictures-restore"], "Putting your picture models on this PC in the background ✓");
+        }
         Msg::Stop => {
             st.busy = true;
             return act(&["upload-stop"], "Stopping: what was sent stays");
@@ -313,6 +319,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         }
         c = c.push(srow(&p, G::Update, "Upload what this PC has", sub, button(&p, "Upload", Kind::Primary, (!st.busy).then_some(Msg::Upload))));
     }
+    c = c.push(pictures_row(&p, v, conn, st.busy));
     let keep_on = v["keepUploading"] == true;
     c = c.push(srow(
         &p,
@@ -331,8 +338,31 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     Some(c.into())
 }
 
+/// Your picture models (what you put in ComfyUI's models folders yourself, for Hearth Imagine and Hearth Forge): how
+/// many are in your bucket, and Put them on this PC for the ones that aren't here.
+pub fn pictures_row<'a>(p: &hearth_ui::Pal, v: &Value, conn: bool, busy: bool) -> Element<'a, Msg> {
+    let pics = &v["pictures"];
+    let rs = &v["restore"];
+    let n = |k: &str| pics[k].as_u64().unwrap_or(0);
+    let (sub, btn) = if !conn {
+        ("Connect your bucket first".to_string(), None)
+    } else if rs["running"] == true {
+        (format!("Putting them on this PC… {} of {} · {}", gb(rs["done"].as_f64().unwrap_or(0.0)), gb(rs["total"].as_f64().unwrap_or(0.0)), rs["current"].as_str().unwrap_or("")), None)
+    } else if n("notHere") > 0 {
+        (format!("{} in your bucket ({}); {} aren't on this PC ({}). Each comes back checked against its own SHA-256", n("inBucket"), gb(pics["bytes"].as_f64().unwrap_or(0.0)), n("notHere"), gb(pics["notHereBytes"].as_f64().unwrap_or(0.0))), Some(Msg::Restore))
+    } else {
+        let mut w = format!("{} on this PC, {} in your bucket. What you put in ComfyUI's models folders (checkpoints, LoRAs, VAEs, upscalers, ControlNets…) goes up with Upload what this PC has", n("here"), n("inBucket"));
+        if let Some(e) = rs["error"].as_str().filter(|e| !e.is_empty()) {
+            w.push_str(&format!(" · Last time: {e}"));
+        }
+        (w, None)
+    };
+    let ready = btn.is_some() && !busy;
+    srow(p, G::Picture, "Your picture models", sub, button(p, "Put them on this PC", Kind::Normal, if ready { btn } else { None }))
+}
+
 pub fn subscription(st: &State) -> Subscription<Msg> {
-    if st.st.as_ref().is_some_and(uploading) {
+    if st.st.as_ref().is_some_and(|v| uploading(v) || v["restore"]["running"] == true) {
         return iced::time::every(std::time::Duration::from_secs(3)).map(|_| Msg::Tick);
     }
     Subscription::none()

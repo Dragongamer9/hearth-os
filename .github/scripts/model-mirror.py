@@ -236,6 +236,12 @@ def ollama_items(want, skipped):
         yield {'group': g, 'key': 'ollama/%s/%s/manifests/%s.json' % n, 'size': 0, 'manifest': man, 'auth': ''}
 
 
+# `imagine`: the picture and film models Hearth itself knows for ComfyUI (Hearth Imagine's engine): AI pictures' video
+# (Wan 2.2 14B) and Hearth Forge's Wan 2.2 5B. Hearth never downloads a picture model (checkpoints, LoRAs… are put in
+# ComfyUI's models folders by hand, docs/HOME-SERVER.md), so those have no maker to copy from: they go to the bucket
+# from the PC (Upload what this PC has, under their SHA-256) and come back with Put them on this PC.
+IMAGINE = {'imagine': ('video', 'forge:wan-2-2')}
+
 PARTS = (forge_items, listen_items, colibri_items, video_items, voices_items, ollama_items)
 
 
@@ -256,7 +262,7 @@ def plan(only, shard_gb):
     wanted = [w.strip() for w in (only or '').split(',') if w.strip() and w.strip() != 'all']
 
     def want(g):
-        return not wanted or any(g == w or g.startswith(w + ':') or g.split(':')[0] == w for w in wanted)
+        return not wanted or any(g == w or g.startswith(w + ':') or g.split(':')[0] == w or g in IMAGINE.get(w, ()) for w in wanted)
     items, skipped, keys = [], [], set()
     for part in PARTS:
         try:

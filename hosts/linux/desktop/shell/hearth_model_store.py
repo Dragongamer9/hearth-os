@@ -29,6 +29,8 @@ change, .bak kept; nothing changes by itself).
   hearth_model_store.py test | remove            test the connection | forget the keys (your bucket stays as it is)
   hearth_model_store.py set keepUploading on|off
   hearth_model_store.py upload-all | upload-stop the upload job (upload-run is the job itself)
+  hearth_model_store.py pictures-restore         your picture models (ComfyUI's models folders) from your bucket onto
+                                                 this PC, each checked against its SHA-256
   hearth_model_store.py local                    the model files on this PC and their keys
   hearth_model_store.py fetch KEY DEST (--sha256 H | --sha1 H | --blob H) [--size N]
                                                  one file from R2 only (exit 3: not there / not set up: get it from its
@@ -78,7 +80,7 @@ PRICE_GB_MONTH_2027 = 0.0185      # Cloudflare: standard storage for existing pa
 PART = 64 << 20                      # multipart above this; each part this big (R2: 5 MiB to 5 GiB, all but the last equal)
 MAX_PARTS = 10000
 EMPTY_SHA = hashlib.sha256(b'').hexdigest()
-KEY_RE = re.compile(r'^(hf|github|ollama|url)/[A-Za-z0-9._+@=:-]+(/[A-Za-z0-9._+@=:-]+)*$')
+KEY_RE = re.compile(r'^(hf|github|ollama|url|comfy)/[A-Za-z0-9._+@=:-]+(/[A-Za-z0-9._+@=:-]+)*$')
 BUCKET_RE = re.compile(r'^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$')
 ACCESS_RE = re.compile(r'^[A-Za-z0-9]{16,128}$')
 SECRET_RE = re.compile(r'^[A-Za-z0-9/+=._-]{16,256}$')
@@ -663,9 +665,10 @@ def _hub_files(hub, out, seen):
                         out.append({'key': key, 'path': real, 'size': os.path.getsize(real), 'part': 'Hugging Face'})
 
 
-def local_files():
+def local_files(hash_new=False):
     """Every model file Hearth knows how to key: [{key, path, size, part}]. Ollama's models are listed separately
-    (ollama_local): their files are Ollama's own."""
+    (ollama_local): their files are Ollama's own. Your own picture models (ComfyUI's models folders) are keyed by their
+    SHA-256, worked out once per file (HASH_NEW: now; else one not worked out yet gets a key that's never there)."""
     out, seen = [], set()
     forge = _forge_dir()
     _hub_files(os.path.join(forge, 'models', 'hub'), out, seen)
@@ -715,7 +718,100 @@ def local_files():
             if key and os.path.isfile(p) and key not in seen:
                 seen.add(key)
                 out.append({'key': key, 'path': p, 'size': os.path.getsize(p), 'part': 'AI pictures (ComfyUI)'})
+    out += picture_files(comfy, {x['path'] for x in out}, hash_new)
     return out
+
+
+# Your own picture models: what you put in ComfyUI's models folders yourself (Hearth Imagine and Hearth Forge use
+# them; Hearth never downloads one: docs/HOME-SERVER.md). They have no maker Hearth knows, so each is kept under its
+# own SHA-256: comfy/<folder>/<sha256>/<name>, and comes back from your bucket checked against it (comfy-restore).
+PICTURE_FOLDERS = ('checkpoints', 'loras', 'vae', 'upscale_models', 'controlnet', 'clip', 'clip_vision', 'unet',
+                   'diffusion_models', 'text_encoders', 'embeddings', 'hypernetworks', 'style_models', 'gligen', 'photomaker')
+PICTURE_EXT = ('.safetensors', '.ckpt', '.pt', '.pth', '.bin', '.gguf', '.sft', '.onnx')
+HASHES = os.path.join(STATE_DIR, 'hashes.json')
+
+
+def _hash_cached(p, work):
+    st = os.stat(p)
+    tag = '%d:%d' % (st.st_size, st.st_mtime_ns)
+    cache = _read(HASHES, {})
+    hit = cache.get(p)
+    if isinstance(hit, dict) and hit.get('tag') == tag:
+        return hit.get('sha256')
+    if not work:
+        return None
+    h = hashlib.sha256()
+    with open(p, 'rb') as f:
+        for chunk in iter(lambda: f.read(8 << 20), b''):
+            h.update(chunk)
+    cache = _read(HASHES, {})
+    cache[p] = {'tag': tag, 'sha256': h.hexdigest()}
+    _write(HASHES, cache)
+    return h.hexdigest()
+
+
+def picture_files(comfy, skip=(), hash_new=False):
+    out = []
+    for folder in PICTURE_FOLDERS:
+        base = os.path.join(comfy, 'models', folder)
+        for dirpath, _dirs, files in os.walk(base):
+            for f in sorted(files):
+                p = os.path.join(dirpath, f)
+                if p in skip or not f.lower().endswith(PICTURE_EXT) or os.path.islink(p) or not os.path.isfile(p):
+                    continue
+                rel = os.path.relpath(p, base).replace(os.sep, '/')
+                if not re.fullmatch(r'[A-Za-z0-9._+@=:-]+(/[A-Za-z0-9._+@=:-]+)*', rel):
+                    rel = re.sub(r'[^A-Za-z0-9._+@=:/-]', '_', rel)
+                sha = _hash_cached(p, hash_new)
+                key = 'comfy/%s/%s/%s' % (folder, sha or 'not-checked-yet', rel)
+                if key_ok(key):
+                    out.append({'key': key, 'path': p, 'size': os.path.getsize(p), 'part': 'Your picture models', 'sha256': sha or ''})
+    return out
+
+
+def pictures_in_bucket(have):
+    """[{key, folder, sha256, rel, size}] of every picture model in your bucket."""
+    out = []
+    for k, size in have.items():
+        m = re.fullmatch(r'comfy/([a-z_]+)/([0-9a-f]{64})/(.+)', k)
+        if m and m.group(1) in PICTURE_FOLDERS and '..' not in m.group(3).split('/'):
+            out.append({'key': k, 'folder': m.group(1), 'sha256': m.group(2), 'rel': m.group(3), 'size': size})
+    return out
+
+
+def restore_run():
+    """Your picture models from your bucket onto this PC (ComfyUI's models folders): each one that isn't here, checked
+    against its SHA-256; one already there under that name is never replaced. Waits while a game runs."""
+    c = config()
+    if not c:
+        state_set(restore={'running': False, 'error': 'Model storage isn\'t set up'})
+        return {'error': 'not set up'}
+    comfy = os.environ.get('HEARTH_COMFY_DIR') or os.path.join(HOME, 'ComfyUI')
+    st = {'running': True, 'done': 0, 'total': 0, 'files': 0, 'got': 0, 'error': '', 'current': ''}
+    try:
+        want = [x for x in pictures_in_bucket(listing(c, 'comfy/'))
+                if not os.path.exists(os.path.join(comfy, 'models', x['folder'], *x['rel'].split('/')))]
+        st.update(total=sum(x['size'] for x in want), files=len(want))
+        state_set(restore=dict(st))
+        wait = _waiter()
+        bad = []
+        for x in want:
+            wait()
+            st['current'] = x['rel']
+            state_set(restore=dict(st))
+            dest = os.path.join(comfy, 'models', x['folder'], *x['rel'].split('/'))
+
+            def prog(n):
+                st['done'] += n
+            if from_r2(x['key'], dest, {'sha256': x['sha256'], 'size': x['size']}, prog, c=c):
+                st['got'] += 1
+            else:
+                bad.append(x['rel'])
+        st.update(running=False, current='', error=('%d didn\'t come (see When your bucket couldn\'t help)' % len(bad)) if bad else '')
+    except (Fail, urllib.error.URLError, OSError, ET.ParseError) as e:
+        st.update(running=False, current='', error=why(e))
+    state_set(restore=dict(st))
+    return st
 
 
 def listen_key(model_id):
@@ -924,7 +1020,7 @@ def upload_run(mode='all'):
         while True:
             rounds += 1
             if mode == 'all' and rounds == 1:
-                items = [x for x in local_files() if have.get(x['key']) != x['size']]
+                items = [x for x in local_files(hash_new=True) if have.get(x['key']) != x['size']]
                 items += _ollama_items(c, ollama_local(), have)
             else:
                 with open(os.path.join(STATE_DIR, '.queue.lock'), 'w') as ql:
@@ -993,7 +1089,7 @@ def start_job(mode):
     """The upload job in its own low-priority unit (it carries on when Settings closes), or as its own process."""
     me = os.path.realpath(__file__)
     if os.environ.get('HEARTH_MODEL_STORE_INLINE'):          # tests: run it here
-        return upload_run(mode)
+        return restore_run() if mode == 'restore' else upload_run(mode)
     argv = [sys.executable or 'python3', me, 'upload-run', mode]
     if shutil.which('systemd-run') and not os.environ.get('HEARTH_MODEL_STORE_NO_UNIT'):
         p = subprocess.run(['systemd-run', '--user', '--collect', '--unit=hearth-model-upload-%d' % int(time.time()),
@@ -1059,6 +1155,12 @@ def status():
     allb = b + out['local']['missingBytes']
     out['afterUpload'] = {'gb': round(allb / 1e9, 2), 'costMonth': cost(allb / 1e9), 'costMonth2027': cost(allb / 1e9, PRICE_GB_MONTH_2027)}
     out['ollama'] = len(ollama_local())
+    comfy = os.environ.get('HEARTH_COMFY_DIR') or os.path.join(HOME, 'ComfyUI')
+    pics = pictures_in_bucket(have)
+    away = [x for x in pics if not os.path.exists(os.path.join(comfy, 'models', x['folder'], *x['rel'].split('/')))]
+    out['pictures'] = {'inBucket': len(pics), 'bytes': sum(x['size'] for x in pics), 'notHere': len(away),
+                       'notHereBytes': sum(x['size'] for x in away), 'here': len([x for x in loc if x['part'] == 'Your picture models'])}
+    out['restore'] = dict(state().get('restore') or {})
     return out
 
 
@@ -1167,6 +1269,12 @@ def main(argv):
             r = upload_all()
         elif cmd == 'upload-stop':
             r = upload_stop()
+        elif cmd == 'pictures-restore':
+            if not config():
+                raise Fail('Connect your R2 bucket first')
+            r = start_job('restore')
+        elif cmd == 'upload-run' and argv[1:2] == ['restore']:
+            r = restore_run()
         elif cmd == 'upload-run':
             r = upload_run(argv[1] if len(argv) > 1 and argv[1] in ('all', 'queue') else 'all')
         elif cmd == 'local':
@@ -1180,7 +1288,7 @@ def main(argv):
         elif cmd == 'got' and len(argv) == 3:
             r = {'queued': got(argv[1], argv[2])}
         else:
-            raise Fail('status | connect | test | remove | set keepUploading on|off | upload-all | upload-stop | local | fetch | got')
+            raise Fail('status | connect | test | remove | set keepUploading on|off | upload-all | upload-stop | pictures-restore | local | fetch | got')
     except (Fail, OSError, ValueError) as e:
         print('error: %s' % e)
         return 1

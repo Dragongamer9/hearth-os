@@ -291,6 +291,59 @@ class Upload(Base):
             ms.set_key('keepUploading', 'on')
 
 
+class Pictures(Base):
+    """His own picture models (ComfyUI's models folders, put there by hand): sent under their SHA-256 and brought
+    back onto another PC from the bucket, checked (the owner, Dec 20: "That include my picture models")."""
+    def setUp(self):
+        super().setUp()
+        self.connect()
+        self.comfy = os.path.join(TMP, 'comfy')
+        self.ckpt = os.urandom(9000)
+        self.lora = os.urandom(3000)
+        for folder, name, data in (('checkpoints', 'juggernaut-xl.safetensors', self.ckpt), ('loras', 'style/ink.safetensors', self.lora)):
+            p = os.path.join(self.comfy, 'models', folder, *name.split('/'))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, 'wb') as f:
+                f.write(data)
+        with open(os.path.join(self.comfy, 'models', 'checkpoints', 'put_checkpoints_here'), 'w') as f:
+            f.write('')
+
+    def test_sent_under_their_hash_and_brought_back(self):
+        st = ms.status()
+        self.assertEqual(st['pictures']['here'], 2)
+        self.assertEqual(st['local']['missing'], 2)
+        r = ms.upload_all()
+        self.assertEqual(r.get('sent'), 2, r)
+        ck = 'comfy/checkpoints/%s/juggernaut-xl.safetensors' % sha(self.ckpt)
+        self.assertEqual(self.s3.objects[ck], self.ckpt)
+        self.assertEqual(self.s3.objects['comfy/loras/%s/style/ink.safetensors' % sha(self.lora)], self.lora)
+        self.assertEqual(ms.status()['local']['missing'], 0)          # its hash is remembered, not worked out again
+        # another PC (nothing in its ComfyUI): Put them on this PC
+        shutil.rmtree(os.path.join(self.comfy, 'models'))
+        st = ms.status()
+        self.assertEqual(st['pictures']['notHere'], 2)
+        r = ms.main(['pictures-restore'])
+        self.assertEqual(r, 0)
+        self.assertEqual(open(os.path.join(self.comfy, 'models', 'checkpoints', 'juggernaut-xl.safetensors'), 'rb').read(), self.ckpt)
+        self.assertEqual(open(os.path.join(self.comfy, 'models', 'loras', 'style', 'ink.safetensors'), 'rb').read(), self.lora)
+        self.assertEqual(ms.status()['pictures']['notHere'], 0)
+
+    def test_a_bad_copy_isnt_put_in_place(self):
+        bad = 'comfy/checkpoints/%s/other.safetensors' % ('0' * 64)
+        self.s3.objects[bad] = b'not that file'
+        r = ms.restore_run()
+        self.assertFalse(os.path.exists(os.path.join(self.comfy, 'models', 'checkpoints', 'other.safetensors')))
+        self.assertIn('didn\'t come', r['error'])
+
+    def test_one_already_there_is_never_replaced(self):
+        ms.upload_all()
+        p = os.path.join(self.comfy, 'models', 'checkpoints', 'juggernaut-xl.safetensors')
+        with open(p, 'wb') as f:
+            f.write(b'his newer file')
+        ms.restore_run()
+        self.assertEqual(open(p, 'rb').read(), b'his newer file')
+
+
 class HfCache(Base):
     def test_seeds_hugging_faces_own_cache(self):
         self.connect()

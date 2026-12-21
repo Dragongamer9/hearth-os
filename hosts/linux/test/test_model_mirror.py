@@ -100,6 +100,10 @@ class Mirror(unittest.TestCase):
             self.assertEqual(mm.plan('listen', 1)['items'], 0)
             self.assertEqual(mm.plan('forge', 1)['items'], 5)
             self.assertEqual(mm.plan('forge:test', 1)['items'], 5)
+            self.assertEqual(mm.plan('imagine', 1)['items'], 0)
+            items[0]['group'] = 'video'
+            items[1]['group'] = 'forge:wan-2-2'
+            self.assertEqual(mm.plan('imagine', 1)['items'], 2)
         finally:
             mm.PARTS = old
 

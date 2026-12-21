@@ -39,7 +39,7 @@ SetPage {
         }, e => page.say(e, true), JSON.stringify(v), "Connecting…");
     }
     Component.onCompleted: refresh()
-    Timer { interval: 3000; running: page.visible && page.uploading; repeat: true; onTriggered: if (!job.busy) page.refresh() }
+    Timer { interval: 3000; running: page.visible && (page.uploading || (!!page.st && !!page.st.restore && page.st.restore.running === true)); repeat: true; onTriggered: if (!job.busy) page.refresh() }
     SetJob { id: job; helper: "hearth_model_store.py" }
     SetJob { id: aj; helper: "hearth_model_store.py" }
 
@@ -138,6 +138,21 @@ SetPage {
         visible: page.uploading && page.up.total > 0
         Layout.fillWidth: true; implicitHeight: 6; radius: 3; color: Theme.line
         Rectangle { width: parent.width * Math.min(1, page.up ? page.up.done / Math.max(1, page.up.total) : 0); height: parent.height; radius: 3; color: Theme.accent }
+    }
+    // Your picture models: what you put in ComfyUI's models folders yourself (Hearth Imagine, Hearth Forge), kept under
+    // their own SHA-256; Put them on this PC brings back the ones that aren't here, each checked
+    SetRow {
+        readonly property var pics: page.st && page.st.pictures ? page.st.pictures : null
+        readonly property var rs: page.st && page.st.restore ? page.st.restore : null
+        icon: "image"
+        interactive: page.conn && !!pics && pics.notHere > 0 && !(rs && rs.running)
+        title: "Your picture models"
+        sub: !page.conn || !pics ? "Connect your bucket first"
+             : rs && rs.running ? "Putting them on this PC… " + page.gb(rs.done) + " of " + page.gb(rs.total) + " · " + (rs.current || "")
+             : pics.notHere > 0 ? pics.inBucket + " in your bucket (" + page.gb(pics.bytes) + "); " + pics.notHere + " aren't on this PC (" + page.gb(pics.notHereBytes) + "). Each comes back checked against its own SHA-256"
+             : pics.here + " on this PC, " + pics.inBucket + " in your bucket. What you put in ComfyUI's models folders (checkpoints, LoRAs, VAEs, upscalers, ControlNets…) goes up with Upload what this PC has"
+        value: interactive ? "Put them on this PC" : ""
+        onActivated: if (interactive) page.act(["pictures-restore"], "Putting your picture models on this PC in the background ✓")
     }
     SetSwitch {
         icon: "sync"; title: "Keep uploading new ones"
