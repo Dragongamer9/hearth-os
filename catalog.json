@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 290,
+  "serial": 291,
   "apps": [
     {
       "id": "command-center",
@@ -1038,16 +1038,15 @@
       "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-link",
-        "version": "1.18.16",
+        "version": "1.18.17",
         "os": "1.18",
         "path": "hearth-link",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.16/hearth-link-1.18.16.tar.gz",
-        "sha256": "c0ea7963e029794e232fc058f1056ae8db1f2a91e5bffa2717c02bac454881bd",
-        "size": 11870252,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.17/hearth-link-1.18.17.tar.gz",
+        "sha256": "c1e918ab8ab78d21549b32eadcee4ba85e3ad8134dfb960375a9ce074fc438ff",
+        "size": 12097756,
         "notes": [
-          "Send a file to your devices over the Hearth network (replaces Taildrop): lands in Downloads › Hearth Link, never writes over a file, checked before it's kept, only your own devices",
-          "The Hearth network turns on by itself once set up; a PC you turned off stays off",
-          "Wake from away: your devices at home wake an asleep one"
+          "Your devices help each other: caches and model files kept in another device's spare RAM, only your own devices, encrypted",
+          "Ithil's model can run on your strong PC"
         ]
       }
     },
