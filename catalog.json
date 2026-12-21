@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 296,
+  "serial": 297,
   "apps": [
     {
       "id": "command-center",
@@ -1530,14 +1530,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-listen-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-listen-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-listen-app-1.18.4/hearth-listen-app-1.18.4.tar.gz",
-        "sha256": "4dfa8b52c2cb75bb39075a6533a910cefcf599d1c8682f4cf892166474c4f474",
-        "size": 7645080,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-listen-app-1.18.5/hearth-listen-app-1.18.5.tar.gz",
+        "sha256": "40172a583d2cd5f91948d61144b6e7b78692f44d9b1de99574525fbadcc228d8",
+        "size": 7662439,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Its speech model comes from your own R2 bucket first"
         ]
       },
       "group": "apps",
