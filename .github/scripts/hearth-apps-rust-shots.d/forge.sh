@@ -49,6 +49,48 @@ SHOT_WAIT=6 run forge-11-characters hearth-forge 0 env $GENV "$FA" --page charac
 SHOT_WAIT=6 run forge-12-clothing hearth-forge 0 env $GENV "$FA" --page clothing
 SHOT_WAIT=6 run forge-13-weapons hearth-forge 0 env $GENV "$FA" --page weapons
 SHOT_WAIT=6 run forge-14-monsters hearth-forge 0 env $GENV "$FA" --page monsters
+# The Liquid Glass look (the owner, Dec 20: "lets do it"; boards docs/mockups/forge-liquid-glass, checklist
+# forge-liquid-glass.md): every page with Glass on (the Hearth look, dark) at 100 % and at 150 % on a 1080p screen, beside
+# its board; then Glass off (solid panels), light, a handheld at 200 % (one panel at a time, its tabs), the keys' focus
+# ring, and the finished model itself on the graphics card (lavapipe: HEARTH_RENDERER=gpu), its texture on it.
+GLJ=/tmp/forge-glass-desktop.json
+GENV2="$GENV HEARTH_DESKTOP_JSON=$GLJ"
+# drawn as on the owner's PCs: with the graphics card (lavapipe here: HEARTH_RENDERER=gpu); fg_cpu: with the CPU (tiny-skia)
+fg_page() { n=$1; shift; SHOT_WAIT=7 run "forge-glass-$n" hearth-forge 0 env $GENV2 HEARTH_RENDERER=gpu "$FA" "$@"; }
+fg_cpu() { n=$1; shift; SHOT_WAIT=6 run "forge-glass-cpu-$n" hearth-forge 0 env $GENV2 HEARTH_RENDERER=cpu "$FA" "$@"; }
+printf '{"look": "hearth", "mode": "dark", "glassMaterial": "on"}\n' > "$GLJ"
+for sc in 1 1.5; do
+  swaymsg output HEADLESS-1 resolution 1920x1080 scale $sc >/dev/null 2>&1; sleep 0.6
+  tag=100; [ "$sc" = 1.5 ] && tag=150
+  fg_page "$tag-01-make"
+  fg_page "$tag-02-characters" --page characters
+  fg_page "$tag-03-clothing" --page clothing
+  fg_page "$tag-04-weapons" --page weapons
+  fg_page "$tag-05-monsters" --page monsters
+  fg_page "$tag-06-models" --page models
+  fg_page "$tag-07-rig" --page rig --open backrooms-crawler
+  fg_page "$tag-08-animate" --page animate --open backrooms-crawler
+  fg_page "$tag-09-settings" --page settings
+done
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 0.6
+fg_page "100-10-made" --page made
+fg_page "100-11-waiting" --page waiting
+fg_page "100-12-rigged" --page rigged --open backrooms-crawler
+SHOT_WAIT=6 run forge-glass-100-13-focus hearth-forge 0 env $GENV2 HEARTH_FORGE_FOCUS=9 "$FA"
+fg_cpu "100-14-make"
+fg_cpu "100-14-characters" --page characters
+grep -h "hearth-ui: renderer\|hearth-forge:" /tmp/forge-glass-100-01-make.log 2>/dev/null | head -3 | while read -r l; do echo "::notice title=forge glass gpu::$l"; done
+printf '{"look": "hearth", "mode": "dark", "glassMaterial": "off"}\n' > "$GLJ"
+fg_page "100-15-glass-off"
+printf '{"look": "hearth", "mode": "dark", "glassMaterial": "on", "reduceSeeThrough": true}\n' > "$GLJ"
+fg_page "100-16-reduce-see-through"
+printf '{"look": "hearth", "mode": "light", "glassMaterial": "on"}\n' > "$GLJ"
+fg_page "100-17-light"
+printf '{"look": "hearth", "mode": "dark", "glassMaterial": "on"}\n' > "$GLJ"
+swaymsg output HEADLESS-1 resolution 1280x800 scale 2 >/dev/null 2>&1; sleep 0.6
+fg_page "200-18-handheld"
+fg_page "200-19-handheld-models" --page models
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 0.6
 # Found by itself over the Hearth network (docs/TAILSCALE-MOVE.md): nothing on this PC (HEARTH_FORGE_LOCAL is a closed
 # port), one of your devices, chris-hearth.hearth, answers (its address here is this runner's own service)
 mkdir -p "$FFX/net"

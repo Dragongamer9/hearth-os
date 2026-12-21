@@ -37,9 +37,14 @@ fn fits(m: &Model) -> bool {
 
 /// The side's rows (the board's .nav: its name, its count, lit when it's the one open).
 fn nav<'a>(p: &Pal, label: &str, count: String, on: bool, m: Msg) -> Element<'a, Msg> {
-    let r = row![t(label.to_string(), 13.0, if on { p.text } else { p.muted }).wrapping(Wrapping::None), Space::new().width(Length::Fill), t(count, 11.0, p.muted)].align_y(iced::Center);
-    let inner = container(r).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill);
-    mouse_area(w::lit_row(p, inner.into(), on, 9.0, 36.0)).on_press(m).interaction(mouse::Interaction::Pointer).into()
+    let p = *p;
+    let r = row![t(label.to_string(), 13.0, p.text).wrapping(Wrapping::None), Space::new().width(Length::Fill), t(count, 12.0, p.muted)].align_y(iced::Center);
+    let inner = container(r).padding(Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 12.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(move |_: &iced::Theme| container::Style {
+        background: on.then(|| iced::Background::Color(Pal::a(p.text, if p.dark { 0.10 } else { 0.08 }))),
+        border: iced::Border { radius: p.r(10.0).into(), ..iced::Border::default() },
+        ..container::Style::default()
+    });
+    crate::k::click(inner, m, p.r(10.0))
 }
 
 pub fn shown_models(a: &App) -> Vec<&Model> {
@@ -69,6 +74,7 @@ pub fn shown_models(a: &App) -> Vec<&Model> {
 
 pub fn side(a: &App) -> Element<'_, Msg> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-left");
     let n = a.cat.models.len();
     let pg = a.page;
     let nav_c = column![
@@ -91,24 +97,24 @@ pub fn side(a: &App) -> Element<'_, Msg> {
     ]
     .spacing(2.0);
     let credits = match a.tripo {
-        Some(b) => format!("{} credits left · each model shows its cost before it's made", forge::commas(b)),
-        None => "No key yet (Settings) · each model shows its cost before it's made".into(),
+        Some(b) => format!(" {} credits left.", forge::commas(b)),
+        None => " No key yet (Settings).".into(),
     };
     let online = column![
         container(cap(&p, "Online (your key)")).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }),
         container(column![
             tb("Tripo3D", 12.0, p.text),
             ui::gap(1.0, 4.0),
-            t(format!("tripo3d.ai with your own key, kept in the system's password store\n{credits}"), 12.0, p.muted).line_height(1.6),
+            t(format!("tripo3d.ai with your own key, kept in the system's password store. Each model shows its cost before it's made.{credits}"), 12.0, p.text).line_height(1.5),
             ui::gap(1.0, 8.0),
-            row![t("Use it", 12.0, p.text), Space::new().width(Length::Fill), w::sw(&p, a.prefs.b("tripoOn", false), Some(Msg::TripoUse))].align_y(iced::Center),
+            row![t("Use it", 13.0, p.text), crate::k::sw(&p, a.prefs.b("tripoOn", false), Some(Msg::TripoUse))].spacing(10.0).align_y(iced::Center),
         ])
-        .padding(12.0)
-        .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))),
+        .padding(14.0)
+        .style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::a(p.text, 0.05), p.r(14.0), Some((Pal::a(p.text, 0.12), 1.0)))),
     ];
     let k = a.status.get("kept").cloned().unwrap_or(Value::Null);
     let kept_words = match (k.get("used").and_then(Value::as_u64), k.get("free").and_then(Value::as_f64)) {
-        (Some(u), Some(f)) => format!("Models are kept in ~/Hearth/Forge/models ({} used · {} free)", gb(u as f64), gb(f)),
+        (Some(u), Some(f)) => format!("Models are kept in ~/Hearth/Forge/models · {} used · {} free", gb(u as f64), gb(f)),
         _ => "Models are kept in ~/Hearth/Forge/models on the Nvidia PC".into(),
     };
     let kept = container(t(kept_words, 12.0, p.muted).line_height(1.6)).padding(Padding { top: 16.0, right: 0.0, bottom: 0.0, left: 0.0 });
@@ -117,10 +123,10 @@ pub fn side(a: &App) -> Element<'_, Msg> {
         &p,
         "mside",
         vec![("nav", nav_c.into()), ("show", show_c.into()), ("online", online.into()), ("kept", kept.into())],
-        |ps| column![ps.take("nav"), ps.take("show"), ps.take("online"), ps.take("kept")].into(),
+        |ps| crate::glass::scroll_foot("forge-left", column![ps.take("nav"), ps.take("show")].into(), Some(column![ps.take("online"), ps.take("kept")].into())),
         Msg::Describe,
     );
-    container(scrollable(body).height(Length::Fill)).width(Length::Fixed(250.0)).height(Length::Fill).padding(Padding { top: 18.0, right: 12.0, bottom: 18.0, left: 12.0 }).style(w::side_bg(&p)).into()
+    crate::glass::side_raw(a, 260.0, body)
 }
 
 fn gb(b: f64) -> String {
@@ -138,11 +144,11 @@ fn state_cell<'a>(a: &'a App, m: &Model) -> Element<'a, Msg> {
     if a.installed(&m.id) {
         let is_default = a.model().id == m.id;
         let tag = w::tag(&p, if is_default { "Installed · default" } else { "Installed" }, Tg::Ok);
-        return if is_default { tag } else { mouse_area(tag).on_press(Msg::PickModel(m.id.clone())).interaction(mouse::Interaction::Pointer).into() };
+        return if is_default { tag } else { crate::k::click(tag, Msg::PickModel(m.id.clone()), 6.0) };
     }
     let err = getting.get("error").and_then(Value::as_str).unwrap_or("");
     let chip = container(t("Get", 11.5, if a.up == Some(true) && m.no_source.is_empty() { p.text } else { p.muted })).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(22.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0))));
-    let chip: Element<'_, Msg> = if a.up == Some(true) && m.no_source.is_empty() { mouse_area(chip).on_press(Msg::Get(m.id.clone())).interaction(mouse::Interaction::Pointer).into() } else { chip.into() };
+    let chip: Element<'_, Msg> = if a.up == Some(true) && m.no_source.is_empty() { crate::k::click(chip, Msg::Get(m.id.clone()), p.r(8.0)) } else { chip.into() };
     if err.is_empty() {
         chip
     } else {
@@ -189,11 +195,12 @@ pub fn table(a: &App) -> Element<'_, Msg> {
     if list.is_empty() {
         c = c.push(container(t("No model is like that.", 12.0, p.muted)).padding(12.0));
     }
-    scrollable(c).height(Length::Fill).into()
+    scrollable(c).id("forge-main").height(Length::Fill).into()
 }
 
 pub fn main(a: &App) -> Element<'_, Msg> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-main");
     let body: Element<'_, Msg> = match a.page {
         "made" => made(a),
         "waiting" => waiting_page(a),
@@ -206,16 +213,16 @@ pub fn main(a: &App) -> Element<'_, Msg> {
                 "installed" => "Installed first",
                 _ => "Fits first",
             };
-            let mut sort_c = Column::new().push(w::chip(&p, format!("Sort: {sort_words} ▾"), false, Sz::Sm, Some(Msg::Menu("sort"))));
+            let mut sort_c = Column::new().push(crate::k::chip(&p, format!("Sort: {sort_words} ▾"), false, Sz::Sm, Some(Msg::Menu("sort"))));
             if a.menu == Some("sort") {
-                sort_c = sort_c.push(w::menu(&p, [("fits", "Fits first"), ("name", "By name"), ("maker", "By maker"), ("installed", "Installed first")].iter().map(|(k, l)| (l.to_string(), sort == *k, Msg::Sort(k))).collect(), 160.0));
+                sort_c = sort_c.push(crate::k::menu(&p, [("fits", "Fits first"), ("name", "By name"), ("maker", "By maker"), ("installed", "Installed first")].iter().map(|(k, l)| (l.to_string(), sort == *k, Msg::Sort(k))).collect(), 160.0));
             }
             let head = row![
                 w::h2(&p, "Every model Hearth Forge can use"),
                 Space::new().width(Length::Fill),
-                container(w::search(&p, "Find a model", &a.search, Msg::Search)).width(Length::Fixed(280.0)),
+                container(crate::k::input(w::input(&p, "⌕ Find a model", &a.search, 13.0, Msg::Search).padding(8.0), "forge-search")).width(Length::Fixed(280.0)),
                 sort_c,
-                w::chip(&p, "Get the best 4 for my PC", true, Sz::Sm, (a.up == Some(true)).then_some(Msg::GetBest)),
+                crate::k::chip(&p, "Get the best 4 for my PC", true, Sz::Sm, (a.up == Some(true)).then_some(Msg::GetBest)),
             ]
             .spacing(10.0)
             .align_y(iced::Center);
@@ -237,7 +244,37 @@ pub fn main(a: &App) -> Element<'_, Msg> {
             )
         }
     };
-    container(body).padding(Padding { top: 14.0, right: 20.0, bottom: 14.0, left: 20.0 }).width(Length::Fill).height(Length::Fill).into()
+    crate::glass::shield(crate::glass::panel(a, body, 0.0, p.r(24.0)).padding(Padding { top: 18.0, right: 18.0, bottom: 16.0, left: 18.0 }).width(Length::Fill).height(Length::Fill))
+}
+
+/// Board Models (and Made, Waiting, Settings) in the Liquid Glass look: the side list and one big glass panel.
+pub fn page(a: &App) -> crate::glass::Page<'_> {
+    let narrow = crate::glass::compact(a);
+    let pane = a.pane;
+    let body = hearth_ui::arrange::parts(
+        &a.describe,
+        &a.p,
+        "models",
+        vec![("side", { crate::glass::only(a, 0, 2); side(a) }), ("list", { crate::glass::only(a, 1, 2); let m = main(a); crate::glass::only(a, 0, 0); m }), ("credit", Space::new().into())],
+        move |ps| {
+            let (sd, ls) = (ps.take("side"), ps.take("list"));
+            let _ = ps.take("credit");
+            if narrow {
+                if pane == 0 { sd } else { ls }
+            } else {
+                row![sd, ls].spacing(crate::glass::GAP).height(Length::Fill).into()
+            }
+        },
+        Msg::Describe,
+    );
+    let title = match a.page {
+        "made" => "Made",
+        "waiting" => "Waiting",
+        "settings" => "Settings",
+        _ => "Models",
+    };
+    let credit = if a.page == "settings" { ("each model credited with its own licence", "") } else { ("each model credited with its own licence", " · numbers are each maker's own") };
+    crate::glass::Page { stage: None, body: if narrow { crate::glass::Body::Tabbed(body, vec!["Pages", title]) } else { crate::glass::Body::One(body) }, credit }
 }
 
 fn made(a: &App) -> Element<'_, Msg> {
@@ -263,7 +300,7 @@ fn made(a: &App) -> Element<'_, Msg> {
     if a.made.is_empty() {
         c = c.push(t("Nothing made yet.", 12.0, p.muted));
     }
-    scrollable(c).height(Length::Fill).into()
+    scrollable(c).id("forge-main").height(Length::Fill).into()
 }
 
 fn waiting_page(a: &App) -> Element<'_, Msg> {
@@ -272,25 +309,25 @@ fn waiting_page(a: &App) -> Element<'_, Msg> {
     if let Some(r) = a.status.get("running").filter(|r| !r.is_null()) {
         let id = r.get("id").and_then(Value::as_str).unwrap_or("").to_string();
         let title = a.item(&id).and_then(|i| i.get("title")).and_then(Value::as_str).unwrap_or(&id).to_string();
-        c = c.push(w::card2(&p, row![column![tb(title, 13.0, p.text), t(format!("{} · {} %", r.get("stage").and_then(Value::as_str).unwrap_or(""), r.get("progress").and_then(Value::as_f64).unwrap_or(0.0).round()), 12.0, p.muted)], Space::new().width(Length::Fill), w::chip(&p, "Stop", false, Sz::Sm, Some(Msg::Stop(id)))].align_y(iced::Center)));
+        c = c.push(w::card2(&p, row![column![tb(title, 13.0, p.text), t(format!("{} · {} %", r.get("stage").and_then(Value::as_str).unwrap_or(""), r.get("progress").and_then(Value::as_f64).unwrap_or(0.0).round()), 12.0, p.muted)], Space::new().width(Length::Fill), crate::k::chip(&p, "Stop", false, Sz::Sm, Some(Msg::Stop(id)))].align_y(iced::Center)));
     }
     let ws = waiting(a);
     for (i, (title, id)) in ws.iter().enumerate() {
-        c = c.push(w::card2(&p, row![t(title.clone(), 13.0, p.text), Space::new().width(Length::Fill), t(ordinal(i), 12.0, p.muted), w::chip(&p, "Take it out", false, Sz::Sm, Some(Msg::Stop(id.clone())))].spacing(10.0).align_y(iced::Center)));
+        c = c.push(w::card2(&p, row![t(title.clone(), 13.0, p.text), Space::new().width(Length::Fill), t(ordinal(i), 12.0, p.muted), crate::k::chip(&p, "Take it out", false, Sz::Sm, Some(Msg::Stop(id.clone())))].spacing(10.0).align_y(iced::Center)));
     }
     if ws.is_empty() && a.status.get("running").map(|r| r.is_null()).unwrap_or(true) {
         c = c.push(t("Nothing is being made.", 12.0, p.muted));
     }
-    scrollable(c).height(Length::Fill).into()
+    scrollable(c).id("forge-main").height(Length::Fill).into()
 }
 
 fn key_row<'a>(a: &'a App, k: &'static str, label: &str, hint: &str) -> Element<'a, Msg> {
     let p = a.p;
     let v = a.keys.get(k).cloned().unwrap_or_default();
     column![
-        t(label.to_string(), 13.0, p.text),
-        t(hint.to_string(), 12.0, p.muted),
-        row![w::secret_input(&p, "Paste it here", &v, move |s| Msg::KeyEdit(k, s), Msg::KeySave(k)).width(Length::Fixed(360.0)), w::chip(&p, "Keep it", !v.trim().is_empty(), Sz::Sm, (!v.trim().is_empty()).then_some(Msg::KeySave(k)))].spacing(8.0).align_y(iced::Center),
+        tb(label.to_string(), 14.0, p.text),
+        t(hint.to_string(), 12.0, p.text),
+        row![crate::k::input(w::secret_input(&p, "Paste it here", &v, move |s| Msg::KeyEdit(k, s), Msg::KeySave(k)).width(Length::Fill).padding(8.0), if k == "tripo3d" { "forge-key-tripo" } else { "forge-key-hf" }), crate::k::chip(&p, "Keep it", !v.trim().is_empty(), Sz::Sm, (!v.trim().is_empty()).then_some(Msg::KeySave(k)))].spacing(8.0).align_y(iced::Center),
     ]
     .spacing(4.0)
     .into()
@@ -301,42 +338,45 @@ fn settings(a: &App) -> Element<'_, Msg> {
     let l = &a.local;
     let on = l.get("on").and_then(Value::as_bool).unwrap_or(false);
     let here = l.get("nvidia").and_then(Value::as_bool).unwrap_or(false);
-    let srv = a.server_edit.clone().unwrap_or_else(|| a.base.clone());
     let mut c = Column::new().spacing(14.0).push(w::h2(&p, "Settings"));
+    // where models are made: the PC found by itself, or another one typed in (Use another PC…)
+    let editing = a.server_edit.is_some();
+    let srv = a.server_edit.clone().unwrap_or_else(|| if a.up == Some(true) { format!("{} · found by itself", crate::glass::host(a)) } else { a.base.clone() });
+    let field = crate::k::input(w::input(&p, "http://nvidia-pc:8191", &srv, 13.0, Msg::Server).on_submit(Msg::ServerDone).width(Length::Fixed(380.0)).padding(8.0), "forge-server-settings");
     let mut svc = column![
-        tb("Where models are made", 13.0, p.text),
-        t("Hearth Forge's own service on your Nvidia PC (port 8191, this PC and your Tailscale devices only). From another device, type that PC's name; a model too big for one PC is made on a bigger PC of yours the same way.", 12.0, p.muted),
-        row![w::input(&p, "http://nvidia-pc:8191", &srv, 12.0, Msg::Server).on_submit(Msg::ServerDone).width(Length::Fixed(360.0)), w::chip(&p, "Use it", false, Sz::Sm, Some(Msg::ServerDone))].spacing(8.0).align_y(iced::Center),
+        tb("Where models are made", 14.0, p.text),
+        t("Hearth Forge's own service on your Nvidia PC (port 8191, this PC and your Tailscale devices only), found by itself on the Hearth network. From another device, type that PC's name; a model too big for one PC is made on a bigger PC of yours the same way.", 12.0, p.text),
+        row![field, if editing { crate::k::chip(&p, "Use it", true, Sz::Sm, Some(Msg::ServerDone)) } else { crate::k::chip(&p, "Use another PC…", false, Sz::Sm, Some(Msg::EditServer)) }].spacing(8.0).align_y(iced::Center),
     ]
     .spacing(6.0);
     if here {
         svc = svc.push(if on {
-            row![t("On this PC: on (it starts a minute after you sign in, and waits while you play).", 12.0, p.text), w::chip(&p, "Turn it off", false, Sz::Sm, Some(Msg::TurnOff))].spacing(10.0).align_y(iced::Center)
+            row![t("On this PC: on (it starts a minute after you sign in, and waits while you play)", 12.0, p.text), crate::k::chip(&p, "Turn it off", false, Sz::Sm, Some(Msg::TurnOff))].spacing(10.0).align_y(iced::Center)
         } else {
-            row![t("On this PC: not set up.", 12.0, p.text), w::chip(&p, "Set up Hearth Forge on this PC", true, Sz::Sm, Some(Msg::SetUp))].spacing(10.0).align_y(iced::Center)
+            row![t("On this PC: not set up.", 12.0, p.text), crate::k::chip(&p, "Set up Hearth Forge on this PC", true, Sz::Sm, Some(Msg::SetUp))].spacing(10.0).align_y(iced::Center)
         });
     }
-    c = c.push(w::card(&p, svc));
-    c = c.push(w::card(&p, column![
-        key_row(a, "tripo3d", "Your Tripo3D key", "From tripo3d.ai. Kept in the system's password store; Hearth Forge reads it only to ask Tripo3D, and never writes it anywhere."),
-        ui::gap(1.0, 10.0),
-        key_row(a, "huggingface", "Your Hugging Face key (only for models that ask for it)", "Stable Fast 3D, SPAR3D and Meta's models ask you to accept their licence on huggingface.co first; then Get uses this key. Kept in the password store."),
-    ]));
-    c = c.push(w::card(&p, column![
-        folder(a, "godotProject", "Gravesleep's Godot project", "Its folder (with project.godot). Send to Godot puts the .glb in its assets/forge."),
-        ui::gap(1.0, 10.0),
-        folder(a, "o3deProject", "Noclip Protocol's O3DE project", "Its folder (with project.json). Send to O3DE puts the .fbx in its Assets/Forge."),
-        ui::gap(1.0, 10.0),
-        t(if l.get("blender").and_then(Value::as_bool).unwrap_or(false) { "Blender is here: saving .obj .fbx .stl .usdz, fewer faces and printing work." } else { "Saving .obj .fbx .stl .usdz, fewer faces and printing use Blender: Hearth 3D gets it for you." }, 12.0, p.muted),
-    ]));
+    c = c.push(crate::glass::inner_card_fit(&p, svc));
+    c = c.push(row![
+        crate::glass::inner_card_fit(&p, key_row(a, "tripo3d", "Your Tripo3D key", "From tripo3d.ai. Kept in the system's password store; Hearth Forge reads it only to ask Tripo3D, and never writes it anywhere.")),
+        crate::glass::inner_card_fit(&p, key_row(a, "huggingface", "Your Hugging Face key (only for models that ask for it)", "Stable Fast 3D, SPAR3D and Meta's models ask you to accept their licence on huggingface.co first; then Get uses this key. Kept in the password store.")),
+    ]
+    .spacing(14.0));
+    c = c.push(row![
+        crate::glass::inner_card_fit(&p, folder(a, "godotProject", "Gravesleep's Godot project", "Its folder (with project.godot). Send to Godot puts the .glb in its assets/forge.")),
+        crate::glass::inner_card_fit(&p, folder(a, "o3deProject", "Noclip Protocol's O3DE project", "Its folder (with project.json). Send to O3DE puts the .fbx in its Assets/Forge.")),
+    ]
+    .spacing(14.0));
+    c = c.push(t(if l.get("blender").and_then(Value::as_bool).unwrap_or(false) { "Blender is here: saving .obj .fbx .stl .usdz, fewer faces and printing work." } else { "Saving .obj .fbx .stl .usdz, fewer faces and printing use Blender: Hearth 3D gets it for you." }, 12.0, p.muted));
     if !a.said.is_empty() {
         c = c.push(t(a.said.split('\u{1}').next().unwrap_or("").to_string(), 12.0, p.text));
     }
-    scrollable(c).height(Length::Fill).into()
+    scrollable(container(c).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 0.0 })).id("forge-main").height(Length::Fill).into()
 }
 
 fn folder<'a>(a: &'a App, k: &'static str, label: &str, hint: &str) -> Element<'a, Msg> {
     let p = a.p;
     let v = a.pref(k, "");
-    column![t(label.to_string(), 13.0, p.text), t(hint.to_string(), 12.0, p.muted), w::input(&p, "found by itself", &v, 12.0, move |s| Msg::Folder(k, s)).width(Length::Fixed(480.0))].spacing(4.0).into()
+    let id = if k == "godotProject" { "forge-folder-godot" } else { "forge-folder-o3de" };
+    column![tb(label.to_string(), 14.0, p.text), t(hint.to_string(), 12.0, p.text), crate::k::input(w::input(&p, "found by itself", &v, 13.0, move |s| Msg::Folder(k, s)).width(Length::Fill).padding(8.0), id)].spacing(6.0).into()
 }

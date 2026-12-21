@@ -4,13 +4,13 @@
 //! printer's own OrcaSlicer profiles, and shows a summary (time, filament, size in inches, which printer). Only Print
 //! on that summary uploads it and starts it. The work is hearth_ui::printers' helper; nothing here keeps a state.
 
-use crate::{forge, App, Msg};
+use crate::{forge, k, App, Msg};
 use hearth_oss::w::{self, Sz};
 use hearth_ui::printers;
 use hearth_ui::run;
 use hearth_ui::ui::{self, t};
-use iced::widget::{column, container, mouse_area, row, Column, Space};
-use iced::{mouse, Element, Length, Padding, Task};
+use iced::widget::{column, container, row, Column, Space};
+use iced::{Element, Length, Padding, Task};
 use serde_json::Value;
 
 #[derive(Debug, Clone)]
@@ -158,16 +158,21 @@ fn line<'a>(a: &App, p: &Value) -> Element<'a, Msg> {
         None => ("Looking at it…".to_string(), false),
         Some(s) => (printers::line(s), s.get("ok").and_then(Value::as_bool) != Some(true)),
     };
-    let label = format!("{name} · print it");
-    let body = column![
-        row![t(label, 14.0, pal.text), Space::new().width(Length::Fill), t("›", 14.0, pal.muted)].align_y(iced::Center),
-        t(sub, 12.0, if bad { pal.danger } else { pal.muted }),
-    ]
-    .spacing(2.0);
-    mouse_area(container(body).padding(Padding { top: 7.0, right: 14.0, bottom: 7.0, left: 14.0 }).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&pal, pal.text, pal.panel2, pal.r(10.0), Some((pal.line, 1.0)))))
-        .on_press(Msg::Print(PMsg::Prepare(id)))
-        .interaction(mouse::Interaction::Pointer)
-        .into()
+    // as Send it to's other rows draw (k::target): its name in bold, "print it ›", and under it what it's doing now;
+    // a stop for the keys and the controller (red flag 21)
+    let head = iced::widget::Row::new()
+        .push(hearth_ui::ui::tb(name, 14.0, pal.text))
+        .push(Space::new().width(Length::Fill).height(Length::Fixed(1.0)))
+        .push(t("print it ›", 13.0, pal.muted))
+        .spacing(8.0)
+        .align_y(iced::Center);
+    let body = column![head, t(sub, 12.0, if bad { pal.danger } else { pal.muted })].spacing(3.0);
+    let c = container(body).padding(Padding { top: 10.0, right: 14.0, bottom: 10.0, left: 14.0 }).width(Length::Fill).style(move |_: &iced::Theme| container::Style {
+        background: Some(iced::Background::Color(hearth_ui::Pal::a(pal.text, if pal.dark { 0.05 } else { 0.06 }))),
+        border: iced::Border { color: hearth_ui::Pal::a(pal.text, 0.12), width: 1.0, radius: pal.r(12.0).into() },
+        ..container::Style::default()
+    });
+    k::click(c, Msg::Print(PMsg::Prepare(id)), pal.r(12.0))
 }
 
 /// The lines for "Send it to": every network printer, after the Chiron's line.
@@ -190,7 +195,7 @@ pub fn panel(a: &App) -> Option<Element<'_, Msg>> {
         }
         let fits = j.get("fits").and_then(Value::as_bool) != Some(false);
         let busy = a.pr.live.get(&a.pr.printer).map(printers::busy).unwrap_or(false);
-        let mut buttons = row![w::chip(&p, "Print", true, Sz::Md, (fits && !busy).then_some(Msg::Print(PMsg::Go))), w::ghost(&p, "Not now", Sz::Md, Some(Msg::Print(PMsg::Close)))].spacing(8.0);
+        let mut buttons = row![k::chip(&p, "Print", true, Sz::Md, (fits && !busy).then_some(Msg::Print(PMsg::Go))), k::chip_x(&p, "Not now", false, true, Sz::Md, Some(Msg::Print(PMsg::Close)))].spacing(8.0);
         if !fits {
             buttons = buttons.push(t("Too big for the bed: change Real size, then try again.", 12.0, p.danger));
         } else if busy {
@@ -202,13 +207,13 @@ pub fn panel(a: &App) -> Option<Element<'_, Msg>> {
         let why = j.get("why").and_then(Value::as_str).unwrap_or("");
         let mut buttons = iced::widget::Row::new().spacing(8.0);
         if why == "no-slicer" || why == "no-profile" {
-            buttons = buttons.push(w::chip(&p, "Get OrcaSlicer", true, Sz::Md, Some(Msg::Print(PMsg::GetOrca))));
+            buttons = buttons.push(k::chip(&p, "Get OrcaSlicer", true, Sz::Md, Some(Msg::Print(PMsg::GetOrca))));
         }
         if matches!(why, "no-code" | "wrong-code" | "wrong-serial" | "lan-mode") {
-            buttons = buttons.push(w::chip(&p, "Open 3D printers settings", true, Sz::Md, Some(Msg::Print(PMsg::Settings))));
+            buttons = buttons.push(k::chip(&p, "Open 3D printers settings", true, Sz::Md, Some(Msg::Print(PMsg::Settings))));
         }
-        buttons = buttons.push(w::ghost(&p, "Try again", Sz::Md, Some(Msg::Print(PMsg::Prepare(a.pr.printer.clone())))));
-        buttons = buttons.push(w::ghost(&p, "Not now", Sz::Md, Some(Msg::Print(PMsg::Close))));
+        buttons = buttons.push(k::chip_x(&p, "Try again", false, true, Sz::Md, Some(Msg::Print(PMsg::Prepare(a.pr.printer.clone())))));
+        buttons = buttons.push(k::chip_x(&p, "Not now", false, true, Sz::Md, Some(Msg::Print(PMsg::Close))));
         c = c.push(buttons);
     }
     Some(container(c).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(10.0), Some((p.line, 1.0)))).into())

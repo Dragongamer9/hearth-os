@@ -670,6 +670,7 @@ impl Node {
             o if o.starts_with("apps.") => self.clone().apps_answer(o).await,
             o if o.starts_with("status.") => self.clone().status_answer(peer, op, req).await,
             o if o.starts_with("decky.") => self.clone().decky_answer(peer, op, req).await,
+            o if o.starts_with("memory.") => self.clone().memory_answer(peer, op, req).await,
             o if o.starts_with("storage.") || o.starts_with("archive.") || o.starts_with("backup.") || o.starts_with("cache.") || o.starts_with("updates.") => self.clone().storage_answer(peer, op, req).await,
             _ => Err(format!("Unknown request: {op}")),
         }
@@ -878,7 +879,7 @@ impl Node {
             json!({"id": o.id, "peer": o.peer, "from": name, "game": o.game, "at": o.at})
         }).collect();
         // Backups and archives other devices put here are on Hearth Storage's page (storage_status), not here.
-        let jobs: Vec<Value> = crate::lock(&self.jobs).iter().filter(|j| j.store != "archive" && j.store != "backup" && j.store != "cache").map(|j| {
+        let jobs: Vec<Value> = crate::lock(&self.jobs).iter().filter(|j| j.store != "archive" && j.store != "backup" && j.store != "cache" && j.store != "memcache" && j.store != "memback").map(|j| {
             let mut v = j.to_json();
             v["from"] = json!(crate::lock(&self.peers).get(&j.peer).map(|p| p.name.clone()).unwrap_or_default());
             v
@@ -1263,6 +1264,7 @@ impl Node {
             c if c.starts_with("tv.") => self.tv_command(c, a).await,
             c if c.starts_with("status.") => self.status_command(c, a).await,
             c if c.starts_with("decky.") => self.decky_command(c, a).await,
+            c if c.starts_with("memory.") => self.memory_command(c, a).await,
             _ => Err(format!("Unknown command: {cmd}")),
         }
     }

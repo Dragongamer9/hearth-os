@@ -151,4 +151,7 @@ automatically from now on"): a push to the `store` branch that changes catalog.j
   shared system files: `os/system_files`; bug-report and counter service: `counter/`.
 - Hearth for Android: `hosts/android` (Kotlin WebView host for `ui/index.html`, plus `ui/android-settings.js`; test
   device a Samsung Galaxy Tab A9), workflow `android.yml`; docs `docs/ANDROID.md`, `docs/ANDROID-LINUX.md`.
+- `AGENTS.md` is this file for ChatGPT, Codex and Grok (the owner, Dec 20, 2026: GPT does everything Claude does): made
+  by `python3 tools/agents-md.py`; run it after changing this file (`hosts/linux/test/test_agents_md.py` fails when they
+  differ). On the owner's PCs ChatGPT gets the same tools: Settings › Hearth › AI › ChatGPT (`docs/HELPER.md`).
 - Write for the owner in plain language: what changed for him, not the plumbing.

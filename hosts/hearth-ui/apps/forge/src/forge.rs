@@ -230,9 +230,20 @@ pub fn commas(n: u64) -> String {
     spaced(n).replace(' ', ",")
 }
 
-/// "30 cm tall" → metres (0.3); a plain number is centimetres.
+/// "30 cm tall" → metres (0.3); "1 ft tall", "5 ft 7 in", "14 in" (the owner's US measurements; 1 ft = 0.3048 m);
+/// a plain number is centimetres.
 pub fn real_size_m(s: &str) -> f64 {
     let low = s.to_lowercase();
+    // feet, with inches after them or not
+    let ft_at = low.find("ft").or_else(|| low.find("feet")).or_else(|| low.find("foot")).or_else(|| low.find('\''));
+    if let Some(i) = ft_at {
+        let num = |x: &str| -> f64 { x.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect::<String>().parse().unwrap_or(0.0) };
+        let feet = num(&low[..i]);
+        let rest = &low[i..];
+        let rest = rest.trim_start_matches(|c: char| c.is_alphabetic() || c == '\'' || c == ' ');
+        let inches = rest.find(|c: char| c.is_alphabetic() || c == '"').map(|j| num(&rest[..j])).unwrap_or_else(|| num(rest));
+        return feet * 0.3048 + inches * 0.0254;
+    }
     let num: String = low.chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',' || *c == ' ').filter(|c| *c != ' ').collect::<String>().replace(',', ".");
     let v: f64 = num.parse().unwrap_or(0.0);
     let unit = low.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.' || c == ',' || c == ' ');
@@ -329,7 +340,38 @@ pub fn candidates(local: &str, peers: &[hearth_ui::net::Peer]) -> Vec<(String, S
 /// Asks every candidate at once (3 seconds each at most) and takes the first in `candidates`' order that answers as
 /// Hearth Forge (its /status has "models"): (what to call it, its base address). None when none of yours answers.
 pub fn find_server(local: &str) -> Option<(String, String)> {
-    let c = candidates(local, &hearth_ui::net::peers());
+    let c = prefer(candidates(local, &hearth_ui::net::peers()), &heavy_work_to());
+    find_in(c)
+}
+
+/// Hearth Memory's "Send heavy work to" (~/.config/nimbus/memory.json `sendTo`, a device's name, only while Hearth
+/// Memory is on): "" when it's this PC or not set.
+pub fn heavy_work_to() -> String {
+    let base = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| hearth_ui::paths::home().join(".config"));
+    let v: Value = hearth_ui::settings_file::read_json(&base.join("nimbus/memory.json"));
+    if v["on"] != true {
+        return String::new();
+    }
+    v["sendTo"].as_str().unwrap_or("").to_string()
+}
+
+/// The candidates with the picked device first (by its name or its .hearth name), the rest in their order.
+pub fn prefer(c: Vec<(String, String)>, name: &str) -> Vec<(String, String)> {
+    let n = name.trim().to_lowercase();
+    if n.is_empty() {
+        return c;
+    }
+    let slug: String = n.chars().map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' }).collect();
+    let hit = |x: &(String, String)| {
+        let w = x.0.to_lowercase();
+        w == n || w.trim_end_matches(".hearth") == slug || x.1.to_lowercase().contains(&format!("//{slug}."))
+    };
+    let (mut first, rest): (Vec<_>, Vec<_>) = c.into_iter().partition(|x| hit(x));
+    first.extend(rest);
+    first
+}
+
+fn find_in(c: Vec<(String, String)>) -> Option<(String, String)> {
     let (tx, rx) = std::sync::mpsc::channel::<(usize, bool)>();
     for (i, (_, b)) in c.iter().enumerate() {
         let (tx, b) = (tx.clone(), b.clone());
@@ -361,6 +403,16 @@ pub fn is_forge(j: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heavy_work_goes_to_the_picked_device_first() {
+        let c = vec![("this PC".to_string(), "http://127.0.0.1:8191".to_string()), ("chris-hearth.hearth".to_string(), "http://chris-hearth.hearth:8191".to_string()), ("ally".to_string(), "http://ally.hearth:8191".to_string())];
+        let p = prefer(c.clone(), "chris-hearth");
+        assert_eq!(p[0].0, "chris-hearth.hearth");
+        assert_eq!(p.len(), 3);
+        assert_eq!(prefer(c.clone(), ""), c);
+        assert_eq!(prefer(c.clone(), "nobody"), c);
+    }
 
     #[test]
     fn found_by_itself_this_pc_first_then_your_devices_by_hearth_name_then_address() {
@@ -408,6 +460,11 @@ mod tests {
         assert_eq!(mmss(144), "2:24");
         assert_eq!(min_s(192), "3 min 12 s");
         assert!((real_size_m("30 cm tall") - 0.3).abs() < 1e-9);
+        // US measurements (the Liquid Glass boards: "1 ft tall", a character "5 ft 7 in")
+        assert!((real_size_m("1 ft tall") - 0.3048).abs() < 1e-9);
+        assert!((real_size_m("5 ft 7 in") - (5.0 * 0.3048 + 7.0 * 0.0254)).abs() < 1e-9);
+        assert!((real_size_m("2 feet") - 0.6096).abs() < 1e-9);
+        assert!((real_size_m("14 in") - 0.3556).abs() < 1e-9);
         assert!((real_size_m("120 mm") - 0.12).abs() < 1e-9);
     }
 }

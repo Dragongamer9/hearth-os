@@ -18,6 +18,8 @@ path = "src/main.rs"
 hearth-ui = { path = "../.." }
 hearth-oss-kit = { path = "../oss-kit" }
 hearth-oss-kit-a = { path = "../oss-kit-a" }
-iced = { workspace = true, features = ["canvas", "image"] }
+iced = { workspace = true, features = ["canvas", "image", "wgpu"] }
 serde_json = { workspace = true }
 futures = { workspace = true }
+# The finished model itself in the viewport (full.rs: model.glb with its UVs and maps, drawn on the graphics card)
+gltf = { version = "1.4", default-features = false, features = ["import", "utils"] }

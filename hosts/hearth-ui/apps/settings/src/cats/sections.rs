@@ -396,7 +396,7 @@ const SECS: &[Sec] = &[
             ]),
             ("How games run", &[
                 r("gameperf", "Performance", "Frame limit, power, VRR, tearing", V::K("perf")),
-                r("memory", "Graphics memory", "Shared memory for games (Hearth Memory)", V::K("memory")),
+                r("hearth-memory", "Graphics memory", "Shared memory for games (Hearth Memory)", V::K("memory")),
                 r("controller", "Controller and handheld", "Layout, Steam Input, rumble, gyro, fan", V::K("controller")),
             ]),
         ],

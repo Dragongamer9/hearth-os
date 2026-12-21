@@ -11,9 +11,9 @@ anything from 2 legged things to 10 legged things and whatever else we create"; 
 ## Board 1 (01-rig): Rig it
 
 ### Title bar
-- [x] HF mark, Hearth Forge, "· Rig it: a skeleton for anything you made" — hosts/hearth-ui/apps/forge/src/main.rs: "w::mark(\"HF\""
+- [x] HF mark, Hearth Forge, "· Rig it: a skeleton for anything you made" (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/glass.rs: "w::mark(\"HF\""
 - [x] Make / Rig / Animate / Models tabs (the page's own picked) — hosts/hearth-ui/apps/forge/src/rig.rs: "(\"Animate\".into(), on(\"animate\")"
-- [x] NVIDIA PC · RTX 5070 · 12 GB tag, – ▢ ✕ — hosts/hearth-ui/apps/forge/src/main.rs: "format!(\"Nvidia PC · {} · {} GB\""
+- [x] NVIDIA PC · RTX 5070 · 12 GB tag, – ▢ ✕ (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/glass.rs: "format!(\"{} · {card} · {} GB · {doing}\", host(a), a.vram_gb())"
 
 ### Rig a model (left)
 - [x] MODEL: the model to rig (made lately, "made 2 min ago") ▾, and "Or drop a .glb .fbx .obj from anywhere" — hosts/hearth-ui/apps/forge/src/rig.rs: "\"Or drop a .glb .fbx .obj from anywhere\""

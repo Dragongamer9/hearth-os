@@ -705,8 +705,9 @@ pub fn update(a: &mut App, m: RMsg) -> Task<Msg> {
         RMsg::SpeedEdit(v) => a.rg.speed_edit = Some(v),
         RMsg::SpeedGo => {
             if let Some(v) = a.rg.speed_edit.take() {
-                if let Ok(x) = v.trim().trim_end_matches("m/s").trim().parse::<f64>() {
-                    return update(a, RMsg::Anim("speed", json!(x)));
+                // typed in mph (as it's shown), or in m/s: the moves keep metres a second
+                if let Some(x) = speed_ms(&v) {
+                    return update(a, RMsg::Anim("speed", json!((x * 100.0).round() / 100.0)));
                 }
             }
         }
@@ -803,29 +804,29 @@ fn send(a: &mut App, target: &'static str) -> Task<Msg> {
 // ------------------------------------------------------------------ drawing: shared
 
 fn segm<'a>(p: &Pal, items: Vec<(String, bool, Msg)>) -> E<'a> {
-    w::seg(p, items.into_iter().map(|(l, on, m)| (l, on, Some(m))).collect())
+    crate::k::seg(p, items.into_iter().map(|(l, on, m)| (l, on, Some(m))).collect())
 }
 fn segp<'a>(a: &App, k: &'static str, d: &str, items: &[(&'static str, String)]) -> E<'a> {
     let cur = a.pref(k, d);
     segm(&a.p, items.iter().map(|(v, l)| (l.clone(), cur == *v, Msg::Rig(RMsg::Pick(k, json!(v))))).collect())
 }
-fn note<'a>(p: &Pal, s: String) -> E<'a> {
-    container(t(s, 13.0, p.text)).padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 }).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, w::blue(), 0.08), p.r(8.0), Some((Pal::mix(p.line, w::blue(), 0.6), 1.0)))).into()
-}
+/// A "Send it to" row: "Name · what it makes" as the boards write it (the name bold, what it makes after it).
 fn target<'a>(p: &Pal, label: String, m: Msg) -> E<'a> {
-    mouse_area(container(row![t(label, 14.0, p.text), Space::new().width(Length::Fill), t("›", 14.0, p.muted)].align_y(iced::Center)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))))
-        .on_press(m)
-        .interaction(mouse::Interaction::Pointer)
-        .into()
+    let (name, what) = label.split_once(" · ").map(|(x, y)| (x.to_string(), y.to_string())).unwrap_or((label.clone(), String::new()));
+    crate::k::target(p, &name, &what, m)
 }
 fn card<'a>(p: &Pal, inner: impl Into<E<'a>>) -> E<'a> {
-    container(inner).padding(16.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))).into()
+    crate::glass::inner_card(p, inner)
+}
+/// A card in the left panel (What it is): a faint glass well.
+fn well<'a>(p: &Pal, inner: impl Into<E<'a>>) -> E<'a> {
+    container(inner).padding(14.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(p, p.text, Pal::a(p.text, 0.05), p.r(12.0), Some((Pal::a(p.text, 0.12), 1.0)))).into()
 }
 fn cap<'a>(p: &Pal, s: &str) -> E<'a> {
     container(tb(s.to_uppercase(), 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 6.0, left: 0.0 }).into()
 }
 fn link<'a>(p: &Pal, s: &str, m: Msg) -> E<'a> {
-    mouse_area(t(s.to_string(), 12.0, p.accent)).on_press(m).interaction(mouse::Interaction::Pointer).into()
+    crate::k::link(p, s.to_string(), 12.0, m)
 }
 fn ago(at: i64) -> String {
     let d = (hearth_oss::now() as i64 - at).max(0);
@@ -905,7 +906,7 @@ pub fn tabs<'a>(a: &App) -> E<'a> {
         "characters" | "clothing" | "weapons" | "monsters" => false,
         _ => k == "models",
     };
-    w::seg(&a.p, vec![("Make".into(), on("make"), Some(Msg::Page("make"))), ("Rig".into(), on("rig"), Some(Msg::Page("rig"))), ("Animate".into(), on("animate"), Some(Msg::Page("animate"))), ("Models".into(), on("models"), Some(Msg::Page("models")))])
+    crate::k::seg(&a.p, vec![("Make".into(), on("make"), Some(Msg::Page("make"))), ("Rig".into(), on("rig"), Some(Msg::Page("rig"))), ("Animate".into(), on("animate"), Some(Msg::Page("animate"))), ("Models".into(), on("models"), Some(Msg::Page("models")))])
 }
 
 fn model_picker<'a>(a: &'a App) -> E<'a> {
@@ -914,15 +915,13 @@ fn model_picker<'a>(a: &'a App) -> E<'a> {
     let label = cur.as_ref().map(|c| format!("{} · {}", s(c, "title"), ago(c.get("at").and_then(Value::as_i64).unwrap_or(0)))).unwrap_or_else(|| "Make a model first".into());
     let mut c = column![
         cap(&p, "Model"),
-        mouse_area(container(t(format!("{label} ▾"), 12.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))))
-            .on_press(Msg::Menu("rigmodel"))
-            .interaction(mouse::Interaction::Pointer),
+        crate::k::click(container(row![t(label, 13.0, p.text).width(Length::Fill), t("▾", 12.0, p.text)].align_y(iced::Center)).padding(Padding { top: 7.0, right: 10.0, bottom: 7.0, left: 10.0 }).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))), Msg::Menu("rigmodel"), p.r(8.0)),
     ];
     if a.menu == Some("rigmodel") {
         let items: Vec<(String, bool, Msg)> = a.made.iter().filter(|m| m.pointer("/done/ok").and_then(Value::as_bool) == Some(true)).take(14).map(|m| (s(m, "title"), s(m, "id") == a.rg.id, Msg::Open(s(m, "id")))).collect();
-        c = c.push(w::menu(&p, items, 0.0));
+        c = c.push(crate::k::menu(&p, items, 0.0));
     }
-    c = c.push(container(mouse_area(t("Or drop a .glb .fbx .obj from anywhere", 12.0, p.muted)).on_press(Msg::Rig(RMsg::Import(None))).interaction(mouse::Interaction::Pointer)).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+    c = c.push(container(crate::k::click(t("Or drop a .glb .fbx .obj from anywhere", 12.0, p.muted), Msg::Rig(RMsg::Import(None)), 4.0)).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     c.into()
 }
 
@@ -930,17 +929,18 @@ fn model_picker<'a>(a: &'a App) -> E<'a> {
 
 fn rig_side<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-left");
     let rj = &a.rg.rig;
     // WHAT IT IS (FORGE LOOKED FOR ITSELF)
     let what: E<'a> = if rj.is_null() {
-        card(&p, t("Rig it and Forge looks at the skeleton it gets: its legs, arms, wings, tail and head, and picks how it moves.", 12.0, p.muted))
+        well(&p, t("Rig it and Forge looks at the skeleton it gets: its legs, arms, wings, tail and head, and picks how it moves.", 12.0, p.muted))
     } else {
         let says_now = rj.pointer("/options/says").and_then(Value::as_str).unwrap_or("").to_string();
         let tell: E<'a> = match &a.rg.says {
-            Some(v) => row![w::input(&p, "it has 12 legs and a tail", v, 12.0, |x| Msg::Rig(RMsg::Says(x))).on_submit(Msg::Rig(RMsg::SaysGo)), w::chip(&p, "Tell it", true, Sz::Sm, Some(Msg::Rig(RMsg::SaysGo)))].spacing(6.0).align_y(iced::Center).into(),
+            Some(v) => row![w::input(&p, "it has 12 legs and a tail", v, 12.0, |x| Msg::Rig(RMsg::Says(x))).on_submit(Msg::Rig(RMsg::SaysGo)), crate::k::chip(&p, "Tell it", true, Sz::Sm, Some(Msg::Rig(RMsg::SaysGo)))].spacing(6.0).align_y(iced::Center).into(),
             None => row![t("Not right? ", 12.0, p.muted), link(&p, &if says_now.is_empty() { "Tell it: \"it has 12 legs and a tail\"".to_string() } else { format!("You told it: \"{says_now}\"") }, Msg::Rig(RMsg::Says(says_now.clone())))].into(),
         };
-        card(&p, column![tb(s(rj, "says"), 12.0, p.text), t(s(rj, "detail"), 12.0, p.muted), tell].spacing(4.0))
+        well(&p, column![tb(s(rj, "says"), 12.0, p.text), t(s(rj, "detail"), 12.0, p.muted), tell].spacing(4.0))
     };
     let installed = |id: &str| a.installed(id);
     let mut rigwith = column![
@@ -953,7 +953,7 @@ fn rig_side<'a>(a: &'a App) -> E<'a> {
         if (want == id || want == "both") && !installed(id) {
             let getting = a.mstate(id).pointer("/getting/busy").and_then(Value::as_bool).unwrap_or(false);
             let step = a.mstate(id).pointer("/getting/step").and_then(Value::as_str).unwrap_or("").to_string();
-            rigwith = rigwith.push(container(if getting { Element::from(t(format!("Getting {name}: {step}"), 12.0, p.muted)) } else { w::chip(&p, format!("Get {name} (its own files, checked)"), false, Sz::Sm, Some(Msg::Get(id.into()))) }).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+            rigwith = rigwith.push(container(if getting { Element::from(t(format!("Getting {name}: {step}"), 12.0, p.muted)) } else { crate::k::chip(&p, format!("Get {name} (its own files, checked)"), false, Sz::Sm, Some(Msg::Get(id.into()))) }).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
         }
     }
     let bf = rj.pointer("/bonesFor").cloned().unwrap_or(Value::Null);
@@ -975,7 +975,7 @@ fn rig_side<'a>(a: &'a App) -> E<'a> {
     } else {
         "About 40 s on the Nvidia PC · nothing leaves your network".into()
     };
-    let mut go = column![ui::gap(1.0, 10.0), w::wide(&p, "✦ Rig it", (a.up == Some(true) && !running && !waiting).then_some(Msg::Rig(RMsg::RigIt))), container(t(under, 12.0, p.muted)).width(Length::Fill).align_x(iced::alignment::Horizontal::Center).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 })];
+    let mut go = column![crate::k::wide(&p, "✦ Rig it", (a.up == Some(true) && !running && !waiting).then_some(Msg::Rig(RMsg::RigIt))), container(t(under, 12.0, p.muted)).width(Length::Fill).align_x(iced::alignment::Horizontal::Center).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 })];
     if !a.rg.said.is_empty() && a.page == "rig" {
         go = go.push(container(t(a.rg.said.clone(), 12.0, p.text)).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     }
@@ -983,25 +983,28 @@ fn rig_side<'a>(a: &'a App) -> E<'a> {
         go = go.push(container(t(format!("Rig it stopped: {e}"), 12.0, p.text)).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     }
     let then = column![cap(&p, "Then"), target(&p, "Animate it · walk, run, idle, turn".into(), Msg::Page("animate"))];
-    let body = column![w::h2(&p, "Rig a model"), ui::gap(1.0, 10.0), model_picker(a), ui::gap(1.0, 12.0), cap(&p, "What it is (Forge looked for itself)"), what, ui::gap(1.0, 12.0), rigwith, ui::gap(1.0, 12.0), bends, go, ui::gap(1.0, 14.0), then];
-    container(scrollable(body).height(Length::Fill)).width(Length::Fixed(400.0)).height(Length::Fill).padding(Padding { top: 18.0, right: 20.0, bottom: 18.0, left: 20.0 }).style(w::side_bg(&p)).into()
+    let body = column![w::h2(&p, "Rig a model"), ui::gap(1.0, 10.0), model_picker(a), ui::gap(1.0, 12.0), cap(&p, "What it is (Forge looked for itself)"), what, ui::gap(1.0, 12.0), rigwith, ui::gap(1.0, 12.0), bends];
+    crate::glass::side(a, "forge-left", 370.0, body.into(), Some(column![go, ui::gap(1.0, 10.0), then].into()))
 }
 
-fn rig_middle<'a>(a: &'a App) -> E<'a> {
+fn rig_middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
     let p = a.p;
+    hearth_ui::keynav::group("forge-middle");
+    crate::glass::part(a, 1);
     let view = a.pref("rigView", "both");
     let views = [("model", "Model"), ("both", "Model + bones"), ("bones", "Bones"), ("weights", "Skin weights")];
-    let tools = row![
-        w::seg(&p, views.iter().map(|(k, l)| (l.to_string(), view == *k, Some(Msg::Rig(RMsg::View(k))))).collect()),
-        Space::new().width(Length::Fill),
-        w::chip(&p, "↻ Turn it", a.turning, Sz::Sm, Some(Msg::Turn)),
-        w::chip(&p, "Try a pose", a.rg.pose, Sz::Sm, Some(Msg::Rig(RMsg::Pose))),
-        w::chip(&p, "Add a bone", a.rg.tool == Tool::Add, Sz::Sm, Some(Msg::Rig(RMsg::Tool(Tool::Add)))),
-        w::chip(&p, "Move a joint", a.rg.tool == Tool::Move, Sz::Sm, Some(Msg::Rig(RMsg::Tool(Tool::Move)))),
-        w::chip(&p, "Paint weights", a.rg.tool == Tool::Paint, Sz::Sm, Some(Msg::Rig(RMsg::Tool(Tool::Paint)))),
-        w::chip(&p, "Undo", false, Sz::Sm, (!a.rg.rig.is_null()).then_some(Msg::Rig(RMsg::Undo))),
-    ]
-    .spacing(8.0);
+    let tools: Element<'_, Msg> = crate::glass::tools(
+        a,
+        Element::from(crate::k::seg(&p, views.iter().map(|(k, l)| (l.to_string(), view == *k, Some(Msg::Rig(RMsg::View(k))))).collect())),
+        vec![
+            Element::from(crate::k::chip(&p, "↻ Turn it", a.turning, Sz::Sm, Some(Msg::Turn))),
+            Element::from(crate::k::chip(&p, "Try a pose", a.rg.pose, Sz::Sm, Some(Msg::Rig(RMsg::Pose)))),
+            Element::from(crate::k::chip(&p, "Add a bone", a.rg.tool == Tool::Add, Sz::Sm, Some(Msg::Rig(RMsg::Tool(Tool::Add))))),
+            Element::from(crate::k::chip(&p, "Move a joint", a.rg.tool == Tool::Move, Sz::Sm, Some(Msg::Rig(RMsg::Tool(Tool::Move))))),
+            Element::from(crate::k::chip(&p, "Paint weights", a.rg.tool == Tool::Paint, Sz::Sm, Some(Msg::Rig(RMsg::Tool(Tool::Paint))))),
+            Element::from(crate::k::chip(&p, "Undo", false, Sz::Sm, (!a.rg.rig.is_null()).then_some(Msg::Rig(RMsg::Undo)))),
+        ],
+    );
     let rj = &a.rg.rig;
     let hint = match a.rg.tool {
         Tool::Move => "Drag a joint to its place · Undo puts it back",
@@ -1009,7 +1012,7 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
         Tool::Paint => "Click the model to add the picked joint's pull there",
         Tool::None => "Drag to turn it · click a joint to move it · Try a pose bends it to check the skin",
     };
-    let mut top = Row::new().push(container(note(&p, hint.into())).align_y(iced::alignment::Vertical::Top)).push(Space::new().width(Length::Fill));
+    let mut top = Row::new().push(crate::glass::note(a, hint)).push(Space::new().width(Length::Fill));
     if !rj.is_null() {
         let title = a.item(&a.rg.id).map(|i| s(i, "title")).unwrap_or_default();
         let lines = vec![
@@ -1018,11 +1021,11 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
             format!("Feet: {} found, {}", n(rj, "feetFound"), if n(rj, "feetOnFloor") == n(rj, "feetFound") { "on the floor".to_string() } else { format!("{} on the floor", n(rj, "feetOnFloor")) }),
             format!("Rigged in {} s · {}", n(rj, "secs"), s(rj, "rigger")),
         ];
-        top = top.push(container(column![tb(format!("{title} · rigged"), 12.0, p.text), ui::gap(1.0, 6.0), t(lines.join("\n"), 12.0, p.muted).line_height(1.7)]).padding(16.0).width(Length::Fixed(236.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))));
+        top = top.push(crate::glass::card(a, column![tb(format!("{title} · rigged"), 12.0, p.text), ui::gap(1.0, 6.0), t(lines.join("\n"), 12.0, p.muted).line_height(1.6)], 250.0));
     }
     let dot = |c: Color, l: &str| -> E<'a> { row![container(Space::new()).width(Length::Fixed(8.0)).height(Length::Fixed(8.0)).style(ui::boxed(c, 4.0, None)), t(l.to_string(), 12.0, p.muted)].spacing(5.0).align_y(iced::Center).into() };
     let bottom = row![
-        if rj.is_null() { w::tag(&p, "Not rigged yet", Tg::Dk) } else { w::tag(&p, "Rigged", Tg::Ok) },
+        if rj.is_null() { w::tag(&p, "Not rigged yet", Tg::Dk) } else { w::tag(&p, format!("Rigged · {} bones", n(rj, "bones")), Tg::Ok) },
         ui::gap(10.0, 1.0),
         dot(Color::from_rgb8(0xff, 0x8a, 0x3d), "root"),
         ui::gap(10.0, 1.0),
@@ -1032,11 +1035,12 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
         Space::new().width(Length::Fill),
         t("Bend test", 12.0, p.muted),
         ui::gap(8.0, 1.0),
-        w::sw(&p, a.rg.bend, Some(Msg::Rig(RMsg::Bend))),
+        crate::k::sw(&p, a.rg.bend, Some(Msg::Rig(RMsg::Bend))),
     ]
     .align_y(iced::Center);
-    let layers: Vec<E<'a>> = vec![viewport(a, "rig", &view), container(column![top, Space::new().height(Length::Fill), bottom]).padding(Padding { top: 16.0, right: 16.0, bottom: 16.0, left: 20.0 }).width(Length::Fill).height(Length::Fill).into()];
-    let vp: E<'a> = container(iced::widget::Stack::with_children(layers)).clip(true).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x14, 0x11, 0x10), p.r(12.0), Some((p.line, 1.0)))).into();
+    let stage = viewport(a, "rig", &view);
+    let over = crate::glass::over(a, top.into(), bottom.into());
+    crate::glass::part(a, 2);
     // LEGS · PICK ONE TO CHECK ITS SKIN
     let legs = a.rg.legs();
     let mut grid = Column::new().spacing(8.0);
@@ -1047,9 +1051,7 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
             let i = legs.iter().position(|x| std::ptr::eq(*x, *l)).unwrap_or(0);
             let on = i == a.rg.leg;
             r = r.push(
-                mouse_area(container(t(s(l, "name"), 12.0, if on { p.accent } else { p.text })).center_x(Length::Fill).center_y(Length::Fixed(28.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.bg, p.accent, 0.08) } else { p.bg }, p.r(6.0), Some((if on { p.accent } else { p.line }, 1.0)))))
-                    .on_press(Msg::Rig(RMsg::Leg(i)))
-                    .interaction(mouse::Interaction::Pointer),
+                crate::k::click(container(t(s(l, "name"), 12.0, if on { p.accent } else { p.text })).padding(Padding { top: 6.0, right: 12.0, bottom: 6.0, left: 12.0 }).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.bg, p.accent, 0.12) } else { Pal::a(p.text, 0.05) }, p.r(8.0), Some((if on { p.accent } else { Pal::a(p.text, 0.14) }, 1.0)))), Msg::Rig(RMsg::Leg(i)), p.r(8.0)),
             );
         }
         grid = grid.push(r);
@@ -1057,20 +1059,20 @@ fn rig_middle<'a>(a: &'a App) -> E<'a> {
     if legs.is_empty() {
         grid = grid.push(t(if rj.is_null() { "Its legs show here once it's rigged." } else { "It has no legs: pick a joint on it to check its skin." }, 12.0, p.muted));
     }
-    let legs_card = container(column![cap(&p, "Legs · pick one to check its skin"), grid]).padding(16.0).width(Length::FillPortion(11)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
+    let legs_card = container(card(&p, column![cap(&p, "Legs · pick one to check its skin"), grid])).width(Length::FillPortion(11));
     let sj_name = a.rg.shown_joint().and_then(|j| arr(rj, "joints").get(j).map(|x| (s(x, "limb"), s(x, "part"), s(x, "name")))).map(|(limb, part, nm)| if limb.is_empty() { nm } else { format!("{limb}'s {part}") }).unwrap_or_else(|| "the picked joint".into());
     let rampbar = canvas_w(Ramp).width(Length::Fill).height(Length::Fixed(10.0));
-    let weights = container(column![
+    let weights = container(card(&p, column![
         cap(&p, &format!("Skin weights · {sj_name}")),
         rampbar,
         row![t("none", 12.0, p.muted), Space::new().width(Length::Fill), t("all of it", 12.0, p.muted)],
         ui::gap(1.0, 6.0),
-        row![t("A bad bend? ", 12.0, p.muted), link(&p, "Paint weights", Msg::Rig(RMsg::Tool(Tool::Paint))), t(" or ", 12.0, p.muted), link(&p, "Smooth this leg", Msg::Rig(RMsg::Smooth))],
-    ])
-    .padding(16.0)
-    .width(Length::FillPortion(9))
-    .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
-    column![tools, ui::gap(1.0, 10.0), vp, ui::gap(1.0, 12.0), row![legs_card, weights].spacing(12.0).height(Length::Fixed(118.0))].into()
+        row![t("A bad bend? ", 12.0, p.muted), link(&p, "Paint weights", Msg::Rig(RMsg::Tool(Tool::Paint))), t(" or ", 12.0, p.muted), link(&p, "Smooth this leg", Msg::Rig(RMsg::Smooth))].wrap(),
+    ]))
+    .width(Length::FillPortion(9));
+    let below: E<'a> = row![legs_card, weights].spacing(10.0).height(Length::Fixed(140.0)).into();
+    let (bg, mid) = crate::glass::split_stage(stage);
+    (bg, crate::glass::middle(a, tools.into(), over, Some(below), mid))
 }
 
 struct Ramp;
@@ -1148,6 +1150,7 @@ fn tree_lines(rj: &Value, picked: Option<usize>) -> Vec<(usize, String, bool)> {
 
 fn rig_right<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-right");
     let rj = &a.rg.rig;
     let mut tree = Column::new().spacing(2.0);
     let lines = tree_lines(rj, a.rg.shown_joint());
@@ -1170,33 +1173,39 @@ fn rig_right<'a>(a: &'a App) -> E<'a> {
     .spacing(8.0);
     let mut send = send;
     if a.menu == Some("rigsave") {
-        send = send.push(w::menu(&p, vec![(".glb (with its moves)".into(), false, Msg::Rig(RMsg::Send("glb"))), (".fbx (with its moves)".into(), false, Msg::Rig(RMsg::Send("fbx")))], 0.0));
+        send = send.push(crate::k::menu(&p, vec![(".glb (with its moves)".into(), false, Msg::Rig(RMsg::Send("glb"))), (".fbx (with its moves)".into(), false, Msg::Rig(RMsg::Send("fbx")))], 0.0));
     }
     if !a.rg.said.is_empty() && a.rg.said.contains(": /") {
         send = send.push(t(a.rg.said.clone(), 12.0, p.text));
     }
-    let mut lately = Column::new().spacing(6.0).push(cap(&p, "Rigged lately"));
+    // Rigged lately: the boards' tiles (each one's picture and name; its legs and bones are on Your rigged models)
+    let mut lately = Column::new().spacing(8.0).push(cap(&p, "Rigged lately"));
     let mut any = false;
-    for it in a.made.iter().filter(|m| arr(m, "files").iter().any(|f| f.as_str() == Some("rig.json")) && s(m, "id") != a.rg.id).take(3) {
-        let id = s(it, "id");
-        let Some((r, _, _)) = a.rg.cards.get(&id) else { continue };
-        let b = r.get("body").cloned().unwrap_or(Value::Null);
-        let legs = n(&b, "legs");
-        any = true;
-        lately = lately.push(mouse_area(t(format!("{} · {} · {} bones", s(it, "title"), if legs == 0 { "no legs".into() } else { format!("{legs} legs") }, n(r, "bones")), 13.0, p.text)).on_press(Msg::Open(id)).interaction(mouse::Interaction::Pointer));
+    let rigged: Vec<&Value> = a.made.iter().filter(|m| arr(m, "files").iter().any(|f| f.as_str() == Some("rig.json")) && s(m, "id") != a.rg.id).take(4).collect();
+    for pair in rigged.chunks(2) {
+        let mut r = Row::new().spacing(8.0);
+        for it in pair {
+            any = true;
+            r = r.push(container(crate::lately_tile(a, it)).width(Length::FillPortion(1)));
+        }
+        if pair.len() == 1 {
+            r = r.push(Space::new().width(Length::FillPortion(1)));
+        }
+        lately = lately.push(r);
     }
     if !any {
         lately = lately.push(t("Nothing rigged yet.", 12.0, p.muted));
     }
     lately = lately.push(container(link(&p, "Your rigged models ›", Msg::Page("rigged"))).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     let body = column![w::h2(&p, "Skeleton"), ui::gap(1.0, 8.0), tree, ui::gap(1.0, 14.0), names, ui::gap(1.0, 14.0), send, ui::gap(1.0, 14.0), lately];
-    container(scrollable(body).height(Length::Fill)).width(Length::Fixed(340.0)).height(Length::Fill).padding(18.0).style(w::side_bg(&p)).into()
+    crate::glass::side(a, "forge-right", 330.0, body.into(), None)
 }
 
 // ------------------------------------------------------------------ board 2: Animate it
 
 fn anim_side<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-left");
     let rj = &a.rg.rig;
     let title = a.item(&a.rg.id).map(|i| s(i, "title")).unwrap_or_else(|| "No model yet".into());
     let b = rj.get("body").cloned().unwrap_or(Value::Null);
@@ -1242,13 +1251,14 @@ fn anim_side<'a>(a: &'a App) -> E<'a> {
             .center_y(Length::Fixed(34.0))
             .width(Length::Fill)
             .style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.bg, p.accent, 0.06) } else { p.bg }, p.r(8.0), Some((if on { p.accent } else { p.line }, 1.0))));
-        list = list.push(match msg { Some(m) => Element::from(mouse_area(r).on_press(m).interaction(mouse::Interaction::Pointer)), None => r.into() });
+        list = list.push(match msg { Some(m) => crate::k::click(r, m, p.r(8.0)), None => r.into() });
     }
     if arr(&a.rg.moves, "moves").is_empty() {
         list = list.push(t(if rj.is_null() { "Rig it first: its moves are made for the body it has." } else { "Its moves are being made…" }, 12.0, p.muted));
     }
-    let adds = row![w::chip(&p, "+ Walk-type move", false, Sz::Sm, Some(Msg::Menu("addmove"))), w::chip(&p, "+ From words", false, Sz::Sm, Some(Msg::Rig(RMsg::Words(a.rg.words.clone())))), w::chip(&p, "+ From a video", false, Sz::Sm, Some(Msg::Rig(RMsg::Video)))].spacing(8.0);
-    let mut col = column![w::h2(&p, title), t(sub, 12.0, p.muted), ui::gap(1.0, 12.0), cap(&p, "Its moves"), list, ui::gap(1.0, 8.0), adds];
+    let adds = row![crate::k::chip(&p, "+ Walk-type move", false, Sz::Sm, Some(Msg::Menu("addmove"))), crate::k::chip(&p, "+ From words", false, Sz::Sm, Some(Msg::Rig(RMsg::Words(a.rg.words.clone())))), crate::k::chip(&p, "+ From a video", false, Sz::Sm, Some(Msg::Rig(RMsg::Video)))].spacing(8.0);
+    let head = if rj.is_null() { title.clone() } else { format!("{title} · rigged") };
+    let mut col = column![w::h2(&p, "Animate it"), t(head, 12.0, p.muted), t(sub, 11.0, p.muted), ui::gap(1.0, 12.0), cap(&p, "Its moves"), list, ui::gap(1.0, 8.0), adds.wrap()];
     if a.menu == Some("addmove") {
         let mut names: Vec<&str> = vec!["Idle", "Walk", "Run", "Turn left", "Turn right", "Scuttle", "Crawl", "Hop", "Lunge", "Rear up", "Coil", "Reach", "Pull itself"];
         if n(&b, "legs") == 0 {
@@ -1261,25 +1271,25 @@ fn anim_side<'a>(a: &'a App) -> E<'a> {
             names.extend(["Crouch", "Aim", "Die"]);
         }
         let have: Vec<String> = arr(&a.rg.moves, "moves").iter().map(|m| s(m, "name")).collect();
-        col = col.push(w::menu(&p, names.into_iter().filter(|x| !have.iter().any(|h| h == x)).map(|x| (x.to_string(), false, Msg::Rig(RMsg::AddMove(x.to_string())))).collect(), 0.0));
+        col = col.push(crate::k::menu(&p, names.into_iter().filter(|x| !have.iter().any(|h| h == x)).map(|x| (x.to_string(), false, Msg::Rig(RMsg::AddMove(x.to_string())))).collect(), 0.0));
     }
     let words = column![
         cap(&p, "Make a move from words (Puppeteer + Wan 2.2)"),
-        w::input(&p, "Rears up on its back six legs, front legs clawing the air, then drops and skitters off", &a.rg.words, 12.0, |x| Msg::Rig(RMsg::Words(x))).on_submit(Msg::Rig(RMsg::WordsGo)).padding(10.0),
+        crate::k::input(w::input(&p, "Rears up on its back six legs, front legs clawing the air, then drops and skitters off", &a.rg.words, 12.0, |x| Msg::Rig(RMsg::Words(x))).on_submit(Msg::Rig(RMsg::WordsGo)).padding(10.0), "forge-move-words"),
         container(t("Forge films your model doing it (Wan 2.2), then fits the rig to the film (Puppeteer). Or drop your own video.", 12.0, p.muted)).padding(Padding { top: 8.0, right: 0.0, bottom: 8.0, left: 0.0 }),
-        w::wide(&p, "✦ Make this move", (a.up == Some(true) && !rj.is_null()).then_some(Msg::Rig(RMsg::WordsGo))),
+        crate::k::wide(&p, "✦ Make this move", (a.up == Some(true) && !rj.is_null()).then_some(Msg::Rig(RMsg::WordsGo))),
         container(t("About 6 min on the Nvidia PC · nothing leaves your network", 12.0, p.muted)).width(Length::Fill).align_x(iced::alignment::Horizontal::Center).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }),
     ];
     col = col.push(ui::gap(1.0, 14.0)).push(words);
     for (id, name) in [("wan-2-2", "Wan 2.2"), ("puppeteer", "Puppeteer")] {
         if !a.installed(id) {
-            col = col.push(container(w::chip(&p, format!("Get {name} for moves from words"), false, Sz::Sm, Some(Msg::Get(id.into())))).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+            col = col.push(container(crate::k::chip(&p, format!("Get {name} for moves from words"), false, Sz::Sm, Some(Msg::Get(id.into())))).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
         }
     }
     if !a.rg.said.is_empty() && a.page == "animate" {
         col = col.push(container(t(a.rg.said.clone(), 12.0, p.text)).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     }
-    container(scrollable(col).height(Length::Fill)).width(Length::Fixed(400.0)).height(Length::Fill).padding(Padding { top: 18.0, right: 20.0, bottom: 18.0, left: 20.0 }).style(w::side_bg(&p)).into()
+    crate::glass::side(a, "forge-left", 370.0, col.into(), None)
 }
 
 /// Which feet are down through one step (a bar per leg, green where it's down, the now line); drag a bar sideways
@@ -1380,27 +1390,30 @@ impl canvas::Program<Msg> for Timeline {
     }
 }
 
-fn anim_middle<'a>(a: &'a App) -> E<'a> {
+fn anim_middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
     let p = a.p;
+    hearth_ui::keynav::group("forge-middle");
+    crate::glass::part(a, 1);
     let view = a.pref("animView", "both");
     let views = [("model", "Model"), ("both", "Model + bones"), ("bones", "Bones")];
     let opts = a.rg.moves.get("opts").cloned().unwrap_or(Value::Null);
     let floor = opts.get("floor").and_then(Value::as_str).unwrap_or("flat").to_string();
-    let mut floor_c = Column::new().push(w::chip(&p, format!("Floor: {floor} ▾"), false, Sz::Sm, Some(Msg::Menu("floor"))));
+    let mut floor_c = Column::new().push(crate::k::chip(&p, format!("Floor: {floor} ▾"), false, Sz::Sm, Some(Msg::Menu("floor"))));
     if a.menu == Some("floor") {
-        floor_c = floor_c.push(w::menu(&p, ["flat", "stairs", "slope", "rough"].iter().map(|f| (f.to_string(), *f == floor, Msg::Rig(RMsg::Anim("floor", json!(f))))).collect(), 120.0));
+        floor_c = floor_c.push(crate::k::menu(&p, ["flat", "stairs", "slope", "rough"].iter().map(|f| (f.to_string(), *f == floor, Msg::Rig(RMsg::Anim("floor", json!(f))))).collect(), 120.0));
     }
     let sp = if a.rg.speed == 0.0 { 1.0 } else { a.rg.speed };
-    let tools = row![
-        w::seg(&p, views.iter().map(|(k, l)| (l.to_string(), view == *k, Some(Msg::Rig(RMsg::View(k))))).collect()),
-        Space::new().width(Length::Fill),
-        w::chip(&p, if a.rg.playing { "❚❚ Pause" } else { "▶ Play" }, a.rg.playing, Sz::Sm, Some(Msg::Rig(RMsg::Play))),
-        w::chip(&p, format!("Speed {}×", if sp == 0.5 { "½".to_string() } else { format!("{sp:.0}") }), false, Sz::Sm, Some(Msg::Rig(RMsg::Speed))),
-        floor_c,
-        w::chip(&p, "Follow it", a.rg.follow, Sz::Sm, Some(Msg::Rig(RMsg::Follow))),
-        w::chip(&p, "Onion skin", a.rg.onion, Sz::Sm, Some(Msg::Rig(RMsg::Onion))),
-    ]
-    .spacing(8.0);
+    let tools: Element<'_, Msg> = crate::glass::tools(
+        a,
+        Element::from(crate::k::seg(&p, views.iter().map(|(k, l)| (l.to_string(), view == *k, Some(Msg::Rig(RMsg::View(k))))).collect())),
+        vec![
+            Element::from(crate::k::chip(&p, if a.rg.playing { "❚❚ Pause" } else { "▶ Play" }, a.rg.playing, Sz::Sm, Some(Msg::Rig(RMsg::Play)))),
+            Element::from(crate::k::chip(&p, format!("Speed {}×", if sp == 0.5 { "½".to_string() } else { format!("{sp:.0}") }), false, Sz::Sm, Some(Msg::Rig(RMsg::Speed)))),
+            Element::from(floor_c),
+            Element::from(crate::k::chip(&p, "Follow it", a.rg.follow, Sz::Sm, Some(Msg::Rig(RMsg::Follow)))),
+            Element::from(crate::k::chip(&p, "Onion skin", a.rg.onion, Sz::Sm, Some(Msg::Rig(RMsg::Onion)))),
+        ],
+    );
     let mv = a.rg.mv_cur().cloned().unwrap_or(Value::Null);
     let frames = arr(&mv, "q").len().max(1);
     let fps = mv.get("fps").and_then(Value::as_f64).unwrap_or(15.0) as f32;
@@ -1411,12 +1424,14 @@ fn anim_middle<'a>(a: &'a App) -> E<'a> {
     let gait = s(&mv, "gait");
     let legs_n = a.rg.moves.get("legsCount").and_then(Value::as_u64).unwrap_or(0);
     let up = arr(&mv, "feet").first().and_then(|f| f.as_array()).map(|f| f.iter().filter(|x| x.as_u64() == Some(0)).count()).unwrap_or(0);
-    let gait_line = if mv.is_null() { String::new() } else if legs_n == 0 { format!("{} · {:.1} m/s", if gait.is_empty() { "Slither".into() } else { gait[..1].to_uppercase() + &gait[1..] }, mv.get("speed").and_then(Value::as_f64).unwrap_or(0.0)) } else { format!("{} gait · {} leg{} up at a time · {:.1} m/s", gait[..1.min(gait.len())].to_uppercase() + gait.get(1..).unwrap_or(""), up.max(1), if up.max(1) == 1 { "" } else { "s" }, mv.get("speed").and_then(Value::as_f64).unwrap_or(0.0)) };
+    let gait_line = if mv.is_null() { String::new() } else if legs_n == 0 { format!("{} · {}", if gait.is_empty() { "Slither".into() } else { gait[..1].to_uppercase() + &gait[1..] }, mph(mv.get("speed").and_then(Value::as_f64).unwrap_or(0.0))) } else { format!("{} gait · {} leg{} up at a time · {}", gait[..1.min(gait.len())].to_uppercase() + gait.get(1..).unwrap_or(""), up.max(1), if up.max(1) == 1 { "" } else { "s" }, mph(mv.get("speed").and_then(Value::as_f64).unwrap_or(0.0))) };
     let tag = name.split_whitespace().next().unwrap_or("Move").to_uppercase();
     let stick = opts.get("stick").and_then(Value::as_str).unwrap_or("on") != "off";
-    let bottom = row![w::tag(&p, tag, Tg::Ok), ui::gap(12.0, 1.0), t(gait_line, 12.0, p.muted), Space::new().width(Length::Fill), t("Feet stick to the floor", 12.0, p.muted), ui::gap(8.0, 1.0), w::sw(&p, stick, Some(Msg::Rig(RMsg::Anim("stick", json!(if stick { "off" } else { "on" })))))].align_y(iced::Center);
-    let layers: Vec<E<'a>> = vec![viewport(a, "animate", &view), container(column![row![note(&p, hint), Space::new().width(Length::Fill)], Space::new().height(Length::Fill), bottom]).padding(Padding { top: 16.0, right: 16.0, bottom: 16.0, left: 20.0 }).width(Length::Fill).height(Length::Fill).into()];
-    let vp: E<'a> = container(iced::widget::Stack::with_children(layers)).clip(true).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x14, 0x11, 0x10), p.r(12.0), Some((p.line, 1.0)))).into();
+    let loop_s = if mv.is_null() { String::new() } else { format!("{secs:.1} s loop · ") };
+    let bottom = row![w::tag(&p, tag, Tg::Ok), ui::gap(12.0, 1.0), t(format!("{loop_s}{gait_line}"), 12.0, p.text), Space::new().width(Length::Fill), t("Feet stick to the floor", 12.0, p.muted), ui::gap(8.0, 1.0), crate::k::sw(&p, stick, Some(Msg::Rig(RMsg::Anim("stick", json!(if stick { "off" } else { "on" })))))].align_y(iced::Center);
+    let stage = viewport(a, "animate", &view);
+    let over = crate::glass::over(a, row![crate::glass::note(a, hint), Space::new().width(Length::Fill)].into(), bottom.into());
+    crate::glass::part(a, 2);
     // WHICH FEET ARE DOWN (GREEN) THROUGH ONE STEP
     let names: Vec<String> = arr(&a.rg.moves, "legs").iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
     let feet: Vec<Vec<u64>> = arr(&mv, "feet").iter().map(|f| f.as_array().map(|x| x.iter().filter_map(Value::as_u64).collect()).unwrap_or_default()).collect();
@@ -1443,13 +1458,12 @@ fn anim_middle<'a>(a: &'a App) -> E<'a> {
     }
     let now = if secs > 0.0 { a.rg.t / secs } else { 0.0 };
     let feet_h = (rows.len().max(1) as f32) * 18.0;
-    let feet_card = container(column![
-        row![cap(&p, "Which feet are down (green) through one step"), Space::new().width(Length::Fill), t("drag a bar to change when that leg steps", 12.0, p.muted)],
+    let feet_card = card(&p, column![
+        cap(&p, "Which feet are down (green) through one step"),
         if rows.is_empty() { Element::from(t("No legs: it moves along its spine.", 12.0, p.muted)) } else { canvas_w(Feet { rows, now, text: p.text }).width(Length::Fill).height(Length::Fixed(feet_h)).into() },
-    ])
-    .padding(16.0)
-    .width(Length::Fill)
-    .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
+        t("drag a bar to change when that leg steps", 12.0, p.muted),
+    ]
+    .spacing(6.0));
     // its keys: where any foot goes down or comes up
     let mut keys: Vec<f32> = Vec::new();
     let fl = feet.len().max(1);
@@ -1467,15 +1481,34 @@ fn anim_middle<'a>(a: &'a App) -> E<'a> {
         keys.insert(0, 0.0);
         keys.push(1.0);
     }
-    let tl = container(column![cap(&p, &format!("Timeline · {}", if name.is_empty() { "—".to_string() } else { name.to_lowercase() })), container(canvas_w(Timeline { keys, now }).width(Length::Fill).height(Length::Fixed(32.0))).style(ui::boxed(Color::TRANSPARENT, p.r(6.0), Some((p.line, 1.0))))])
-        .padding(16.0)
-        .width(Length::Fill)
-        .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
-    column![tools, ui::gap(1.0, 10.0), vp, ui::gap(1.0, 12.0), feet_card, ui::gap(1.0, 12.0), tl].into()
+    let tl = card(&p, column![
+        cap(&p, &format!("Timeline · {}", if name.is_empty() { "—".to_string() } else { name.to_lowercase() })),
+        container(canvas_w(Timeline { keys, now }).width(Length::Fill).height(Length::Fixed(32.0))).style(ui::boxed(Color::TRANSPARENT, p.r(6.0), Some((p.line, 1.0)))),
+        row![t("0 s", 12.0, p.muted), Space::new().width(Length::Fill), t(format!("{secs:.1} s"), 12.0, p.muted)],
+    ]
+    .spacing(6.0));
+    let below: E<'a> = row![container(feet_card).width(Length::FillPortion(1)), container(tl).width(Length::FillPortion(1))].spacing(10.0).height(Length::Fixed((feet_h + 80.0).max(140.0))).into();
+    let (bg, mid) = crate::glass::split_stage(stage);
+    (bg, crate::glass::middle(a, tools.into(), over, Some(below), mid))
+}
+
+/// A speed in miles an hour (the owner's US measurements; the moves keep metres a second).
+pub fn mph(ms: f64) -> String {
+    format!("{:.1} mph", ms * 2.236_936)
+}
+
+/// "3.1 mph" (or "1.4 m/s", or a bare number in mph) back to metres a second.
+pub fn speed_ms(s: &str) -> Option<f64> {
+    let low = s.trim().to_lowercase();
+    if let Some(x) = low.strip_suffix("m/s") {
+        return x.trim().parse::<f64>().ok();
+    }
+    low.trim_end_matches("mph").trim().parse::<f64>().ok().map(|x| x / 2.236_936)
 }
 
 fn anim_right<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-right");
     let opts = a.rg.moves.get("opts").cloned().unwrap_or(Value::Null);
     let o = |k: &str, d: &str| opts.get(k).and_then(Value::as_str).unwrap_or(d).to_string();
     let legs = a.rg.moves.get("legsCount").and_then(Value::as_u64).unwrap_or(0);
@@ -1491,15 +1524,18 @@ fn anim_right<'a>(a: &'a App) -> E<'a> {
     };
     let seg = |k: &'static str, cur: String, items: &[(&'static str, &str)]| -> E<'a> { segm(&p, items.iter().map(|(v, l)| (l.to_string(), cur == *v, Msg::Rig(RMsg::Anim(k, json!(v))))).collect()) };
     let mut c = column![w::h2(&p, "How it walks"), ui::gap(1.0, 8.0)];
-    if !gaits.is_empty() {
+    if gaits.len() == 1 {
+        // one way to walk for its body (two legs: steps): said in words, as the board does
+        c = c.push(t("Two legs: steps heel to toe; arms swing against the legs.", 12.0, p.muted));
+    } else if !gaits.is_empty() {
         c = c.push(w::kv(&p, "Gait", segm(&p, gaits.iter().map(|g| (g[..1].to_uppercase() + &g[1..], gait_on == *g, Msg::Rig(RMsg::Anim("gait", json!(g))))).collect())));
         c = c.push(t(format!("Picked for {legs} legs · 2 legs: steps · 4: trot · 6+: wave"), 12.0, p.muted));
     } else {
         c = c.push(t("No legs: it slithers (a wave down its spine), or flaps with wings.", 12.0, p.muted));
     }
     let speed_now = a.rg.mv_cur().and_then(|m| m.get("speed")).and_then(Value::as_f64).unwrap_or(0.0);
-    let speed_txt = a.rg.speed_edit.clone().unwrap_or_else(|| format!("{speed_now:.1} m/s"));
-    c = c.push(w::kv(&p, "Speed", w::input(&p, "0.9 m/s", &speed_txt, 12.0, |x| Msg::Rig(RMsg::SpeedEdit(x))).on_submit(Msg::Rig(RMsg::SpeedGo)).width(Length::Fixed(80.0)).into()));
+    let speed_txt = a.rg.speed_edit.clone().unwrap_or_else(|| mph(speed_now));
+    c = c.push(w::kv(&p, "Speed", crate::k::input(w::input(&p, "2.0 mph", &speed_txt, 12.0, |x| Msg::Rig(RMsg::SpeedEdit(x))).on_submit(Msg::Rig(RMsg::SpeedGo)).width(Length::Fixed(90.0)), "forge-speed")));
     c = c.push(w::kv(&p, "Stride", seg("stride", o("stride", "usual"), &[("short", "Short"), ("usual", "Usual"), ("long", "Long")])));
     c = c.push(w::kv(&p, "Lift feet", seg("lift", o("lift", "usual"), &[("low", "Low"), ("usual", "Usual"), ("high", "High")])));
     c = c.push(w::kv(&p, "Body", seg("body", o("body", "sways"), &[("steady", "Steady"), ("sways", "Sways"), ("bobs", "Bobs")])));
@@ -1514,10 +1550,10 @@ fn anim_right<'a>(a: &'a App) -> E<'a> {
     ]
     .spacing(8.0);
     if a.menu == Some("animsave") {
-        send = send.push(w::menu(&p, vec![(".glb".into(), false, Msg::Rig(RMsg::Send("glb"))), (".fbx".into(), false, Msg::Rig(RMsg::Send("fbx")))], 0.0));
+        send = send.push(crate::k::menu(&p, vec![(".glb".into(), false, Msg::Rig(RMsg::Send("glb"))), (".fbx".into(), false, Msg::Rig(RMsg::Send("fbx")))], 0.0));
     }
     c = c.push(ui::gap(1.0, 14.0)).push(send).push(container(t("Moves are named Idle, Walk, Run, Turn left… so games find them", 12.0, p.muted)).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
-    container(scrollable(c.spacing(4.0)).height(Length::Fill)).width(Length::Fixed(340.0)).height(Length::Fill).padding(18.0).style(w::side_bg(&p)).into()
+    crate::glass::side(a, "forge-right", 330.0, c.spacing(4.0).into(), None)
 }
 
 // ------------------------------------------------------------------ board 3: Your rigged models
@@ -1542,6 +1578,7 @@ fn card_size(mut m: Mesh) -> Mesh {
 
 fn rigged_page<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-main");
     let head = row![w::h2(&p, "Your rigged models"), Space::new().width(Length::Fill), t("Forge finds the body itself: legs, arms, wings, tails, heads, or none · then picks how it moves", 12.0, p.muted)].align_y(iced::Center);
     let mut cards: Vec<E<'a>> = Vec::new();
     for it in a.made.iter().filter(|m| arr(m, "files").iter().any(|f| f.as_str() == Some("rig.json"))).take(8) {
@@ -1579,7 +1616,7 @@ fn rigged_page<'a>(a: &'a App) -> E<'a> {
         let c = container(column![container(pic).height(Length::Fixed(240.0)).width(Length::Fill).clip(true), container(info).padding(12.0)])
             .width(Length::FillPortion(1))
             .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
-        cards.push(mouse_area(c).on_press(Msg::Open(id)).interaction(mouse::Interaction::Pointer).into());
+        cards.push(crate::k::click(c, Msg::Open(id), p.r(12.0)));
     }
     let mut grid = Column::new().spacing(14.0);
     if cards.is_empty() {
@@ -1598,8 +1635,8 @@ fn rigged_page<'a>(a: &'a App) -> E<'a> {
     }
     let new = container(row![
         column![tb("Something new? Tell Forge how it moves", 13.0, p.text), t("\"Walks on its 4 back legs and carries things with the front 2\" · \"flies, lands on its tail\" · \"rolls like a wheel when it runs\"", 12.0, p.muted)].spacing(4.0).width(Length::Fill),
-        w::input(&p, "It hops on one big leg and drags its arms", &a.rg.new_words, 13.0, |x| Msg::Rig(RMsg::NewWords(x))).on_submit(Msg::Rig(RMsg::NewGo)).width(Length::Fixed(520.0)).padding(8.0),
-        w::chip(&p, "✦ Rig and animate it", true, Sz::Md, (a.up == Some(true)).then_some(Msg::Rig(RMsg::NewGo))),
+        crate::k::input(w::input(&p, "It hops on one big leg and drags its arms", &a.rg.new_words, 13.0, |x| Msg::Rig(RMsg::NewWords(x))).on_submit(Msg::Rig(RMsg::NewGo)).width(Length::Fixed(520.0)).padding(8.0), "forge-new-words"),
+        crate::k::chip(&p, "✦ Rig and animate it", true, Sz::Md, (a.up == Some(true)).then_some(Msg::Rig(RMsg::NewGo))),
     ]
     .spacing(18.0)
     .align_y(iced::Center))
@@ -1610,14 +1647,35 @@ fn rigged_page<'a>(a: &'a App) -> E<'a> {
     if !a.rg.said.is_empty() && a.page == "rigged" {
         body = body.push(t(a.rg.said.clone(), 12.0, p.text));
     }
-    container(scrollable(body).height(Length::Fill)).padding(Padding { top: 18.0, right: 22.0, bottom: 18.0, left: 22.0 }).width(Length::Fill).height(Length::Fill).into()
+    crate::glass::shield(crate::glass::panel(a, scrollable(container(body).padding(Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 0.0 })).id("forge-main").height(Length::Fill), 22.0, p.r(24.0)).width(Length::Fill).height(Length::Fill))
 }
 
-pub fn page<'a>(a: &'a App) -> E<'a> {
+/// Boards Rig and Animate in the Liquid Glass look (the model behind, three panels over it); Your rigged models as
+/// one big glass panel.
+pub fn page<'a>(a: &'a App) -> crate::glass::Page<'a> {
+    let (bold, after) = credit(a.page);
     match a.page {
-        "animate" => row![anim_side(a), container(anim_middle(a)).padding(Padding { top: 16.0, right: 18.0, bottom: 16.0, left: 18.0 }).width(Length::Fill).height(Length::Fill), anim_right(a)].height(Length::Fill).into(),
-        "rigged" => rigged_page(a),
-        _ => row![rig_side(a), container(rig_middle(a)).padding(Padding { top: 16.0, right: 18.0, bottom: 16.0, left: 18.0 }).width(Length::Fill).height(Length::Fill), rig_right(a)].height(Length::Fill).into(),
+        "animate" => {
+            crate::glass::only(a, 0, 3);
+            let left = anim_side(a);
+            crate::glass::only(a, 1, 3);
+            let (stage, middle) = anim_middle(a);
+            crate::glass::only(a, 2, 3);
+            let right = anim_right(a);
+            crate::glass::only(a, 0, 0);
+            crate::glass::Page { stage, body: crate::glass::Body::Three { left, middle, right, names: ["Its moves", "The model", "How it walks"] }, credit: (bold, after) }
+        }
+        "rigged" => crate::glass::Page { stage: None, body: crate::glass::Body::One(rigged_page(a)), credit: (bold, after) },
+        _ => {
+            crate::glass::only(a, 0, 3);
+            let left = rig_side(a);
+            crate::glass::only(a, 1, 3);
+            let (stage, middle) = rig_middle(a);
+            crate::glass::only(a, 2, 3);
+            let right = rig_right(a);
+            crate::glass::only(a, 0, 0);
+            crate::glass::Page { stage, body: crate::glass::Body::Three { left, middle, right, names: ["Rig a model", "The model", "Skeleton"] }, credit: (bold, after) }
+        }
     }
 }
 

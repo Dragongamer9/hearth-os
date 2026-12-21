@@ -13,7 +13,10 @@
 //!   --page make|models|made|waiting|settings|rig|animate|rigged      which page opens          $HEARTH_FORGE_DIR: the models made
 
 mod forge;
+mod full;
 mod gen;
+mod glass;
+mod k;
 mod models;
 mod print;
 mod rig;
@@ -24,13 +27,14 @@ use hearth_oss::prefs::Prefs;
 use hearth_oss::w::{self, Sz, Tg};
 use hearth_ui::app::{self, win};
 use hearth_ui::run;
-use hearth_ui::ui::{self, t, tb, TitleMsgs, G};
+use hearth_ui::ui::{self, t, tb, G};
 use hearth_ui::Pal;
 use iced::widget::canvas::Cache;
 use iced::widget::{canvas, column, container, image, mouse_area, row, scrollable, text_editor, Column, Row, Space};
 use iced::{mouse, Color, Element, Length, Padding, Subscription, Task};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::sync::Arc;
 use view3d::{Cam, Look, Mesh};
 
 #[derive(Debug, Clone)]
@@ -91,6 +95,8 @@ pub enum Msg {
     KeySaved(&'static str, run::Output),
     Server(String),
     ServerDone,
+    /// Settings › Use another PC…: the address field ready for typing.
+    EditServer,
     /// Look for Hearth Forge on your devices (the Hearth network, by .hearth name): by itself when this PC has none,
     /// and Try again. Found: (what to call it, its base address).
     Find,
@@ -105,6 +111,38 @@ pub enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The finished model itself (model.glb) read for the viewport, or why it can't be drawn.
+    Full(String, Result<Arc<full::Full>, String>),
+    /// Open in viewer: the finished model in the system's glTF viewer (or Hearth 3D).
+    OpenViewer,
+    /// A click on a glass panel's empty part (it stays there: never reaches the model under it).
+    Nothing,
+    /// The narrow window's panel tabs.
+    Pane(usize),
+    /// A frame while something moves (hearth_ui::motion: the page coming into place).
+    Frame(std::time::Instant),
+    /// The window's size now (the narrow layout under 1180 points).
+    Size(iced::Size),
+    /// Keys and the controller (hearth_ui::keynav).
+    Key(Nav),
+    Pad(hearth_ui::pad::Button),
+    /// After the focus moved: its panel scrolled to keep it in sight.
+    FocusShow,
+    /// The mouse or touch was used: the focus ring goes until the keys are used again.
+    Pointer,
+}
+
+/// What a key (or the controller's button) asks of the focus.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Nav {
+    Next,
+    Prev,
+    Less,
+    More,
+    Go,
+    Back,
+    TabPrev,
+    TabNext,
 }
 
 pub struct App {
@@ -148,6 +186,19 @@ pub struct App {
     pub rg: rig::RigState,
     pub gn: gen::GenState,
     pub pr: print::PState,
+    /// Liquid Glass: the panels' see-through (None: solid, as Glass off or Reduce see-through ask).
+    pub glass: Option<f32>,
+    pub size: iced::Size,
+    /// The narrow window's panel on show (0 the left, 1 the model, 2 the right).
+    pub pane: usize,
+    /// The stop the keys or the controller are on (None: nobody's using them, no ring).
+    pub focus: Option<usize>,
+    pub motion: hearth_ui::motion::Motion,
+    /// The finished model on show, as model.glb itself (full.rs), and why one couldn't be drawn (by model id).
+    pub full: Option<(String, Arc<full::Full>)>,
+    pub full_why: HashMap<String, String>,
+    /// This device's own name (the top bar, when the service runs here and doesn't say its own).
+    pub here: String,
 }
 
 fn read(p: &std::path::Path) -> Value {
@@ -216,6 +267,16 @@ impl App {
             rg: rig::RigState { speed: 1.0, follow: true, ..Default::default() },
             gn: gen::GenState::default(),
             pr: print::PState::default(),
+            glass: hearth_ui::theme::panel_glass(),
+            // the size the window opens at (app::window fits it to the screen the same way); Resized says it after
+            size: { let (sz, _, _) = app::fit((1840.0, 970.0), (640.0, 400.0), app::screen_points()); iced::Size::new(sz.0, sz.1) },
+            pane: 1,
+            // HEARTH_FORGE_FOCUS=N: the keys' ring on the Nth control from the start (CI's picture of the focus)
+            focus: std::env::var("HEARTH_FORGE_FOCUS").ok().and_then(|v| v.parse().ok()),
+            motion: hearth_ui::motion::Motion::new(),
+            full: None,
+            full_why: HashMap::new(),
+            here: std::fs::read_to_string("/etc/hostname").map(|h| h.trim().to_string()).unwrap_or_default(),
         };
         a.made = forge::local_made();
         // CI's picture of the summary before Print (a slice's summary.json, as the helper wrote it)
@@ -308,7 +369,7 @@ impl App {
         let title = words.split([',', '.']).next().unwrap_or("").trim().to_string();
         let title = if title.is_empty() { self.photos.first().map(|p| p.0.rsplit_once('.').map(|x| x.0).unwrap_or(p.0.as_str()).replace(['-', '_'], " ")).unwrap_or_else(|| "A model".into()) } else { title };
         json!({"title": ui::fit(&title, 60), "mode": self.pref("mode", "photo"), "words": words, "model": self.model().id, "detail": self.pref("detail", "high"),
-               "textures": self.pref("textures", "pbr"), "textureSize": self.pref("texsize", "2k"), "realSize": self.pref("realSize", "30 cm tall"), "seed": seed,
+               "textures": self.pref("textures", "pbr"), "textureSize": self.pref("texsize", "2k"), "realSize": self.pref("realSize", "1 ft tall"), "seed": seed,
                "photoName": self.photos.first().map(|p| p.0.clone()).unwrap_or_default()})
     }
     pub fn fetch_for(&mut self, id: &str) -> Task<Msg> {
@@ -330,6 +391,26 @@ impl App {
                 {
                     let id3 = id.to_string();
                     move |m| Msg::Preview(id3.clone(), m.flatten())
+                },
+            ));
+        }
+        // the finished model itself (every face with its own textures), once it's made and on screen
+        let done = it.pointer("/done/ok").and_then(Value::as_bool) == Some(true);
+        if done && files.iter().any(|x| x == "model.glb") && self.view_id() == id && self.full.as_ref().map(|f| f.0 != id).unwrap_or(true) && self.asked.insert(format!("{id}/full")) {
+            let (b, id2) = (self.base.clone(), id.to_string());
+            let key = id.bytes().fold(1469598103934665603u64, |h, c| (h ^ c as u64).wrapping_mul(1099511628211));
+            t.push(Task::perform(
+                forge::bg(move || -> Result<Arc<full::Full>, String> {
+                    let local = forge::forge_dir().join(&id2).join("model.glb");
+                    let bytes = match std::fs::read(&local) {
+                        Ok(b) => b,
+                        Err(_) => forge::made_file(&b, &id2, "model.glb").ok_or_else(|| "its file couldn't be fetched from the Nvidia PC".to_string())?,
+                    };
+                    full::load(&bytes, key).map(Arc::new)
+                }),
+                {
+                    let id3 = id.to_string();
+                    move |r| Msg::Full(id3.clone(), r.unwrap_or_else(|| Err("it stopped while reading".into())))
                 },
             ));
         }
@@ -397,7 +478,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             return a.describe.update(dm).map(Msg::Describe);
         }
-        Msg::Theme => a.p = hearth_ui::theme::load(),
+        Msg::Theme => {
+            a.p = hearth_ui::theme::load();
+            a.glass = hearth_ui::theme::panel_glass();
+            a.motion = hearth_ui::motion::Motion::new();
+        }
         Msg::Tick => return Task::batch([ping(&a.base), load_made(&a.base)]),
         Msg::Spin => {
             a.cam.yaw += 0.02;
@@ -482,6 +567,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Page(p) => {
+            if a.page != p {
+                a.motion.restart("page", 0.0, 1.0, hearth_ui::motion::NORMAL);
+            }
             a.page = p;
             a.menu = None;
             if matches!(p, "rig" | "animate" | "rigged") {
@@ -596,6 +684,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return Task::batch([ping(&a.base), load_made(&a.base)]);
         }
         Msg::Open(id) => {
+            if a.full.as_ref().map(|f| f.0 != id).unwrap_or(false) {
+                a.full = None;
+            }
             a.open = id.clone();
             a.menu = None;
             a.page = match a.page { "rig" | "rigged" => "rig", "animate" => "animate", _ => "make" };
@@ -705,6 +796,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Server(s) => a.server_edit = Some(s),
+        Msg::EditServer => {
+            a.server_edit = Some(String::new());
+            return iced::widget::operation::focus("forge-server-settings");
+        }
         Msg::ServerDone => {
             if let Some(s) = a.server_edit.take() {
                 let s = s.trim().trim_end_matches('/').to_string();
@@ -750,8 +845,141 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return win::close();
         }
         Msg::Resize(d) => return win::resize(d),
+        Msg::Nothing => {}
+        Msg::Full(id, r) => match r {
+            Ok(f) => {
+                a.full_why.remove(&id);
+                if id == a.view_id() {
+                    a.full = Some((id, f));
+                } else {
+                    // another one is on screen by now: read again when it's opened
+                    a.asked.remove(&format!("{id}/full"));
+                }
+            }
+            Err(e) => {
+                a.full_why.insert(id, e);
+            }
+        },
+        Msg::OpenViewer => {
+            let Some(id) = a.shown().and_then(|s| s.get("id")).and_then(Value::as_str).map(str::to_string) else { return Task::none() };
+            let base = a.base.clone();
+            a.said = "Opening it in a viewer…".into();
+            return Task::perform(
+                forge::bg(move || -> Result<String, String> {
+                    let d = forge::ensure_local(&base, &id)?;
+                    let f = d.join("model.glb");
+                    if !f.is_file() {
+                        return Err("Its model.glb isn't here yet: try again once it's made.".into());
+                    }
+                    let o = run::blocking(&run::args(&["xdg-mime", "query", "default", "model/gltf-binary"]));
+                    if o.ok && !o.out.trim().is_empty() {
+                        run::detached(&["xdg-open", &f.to_string_lossy()]);
+                        return Ok(format!("Opened in your 3D viewer ({}).", o.out.trim()));
+                    }
+                    if hearth_oss::which(&["hearth-3d"], &[]).is_some() {
+                        return Ok("hearth3d".into());
+                    }
+                    Err("There's no viewer for .glb files on this device: get Hearth 3D from the Hearth Store (or a glTF viewer such as F3D), then Open in viewer again.".into())
+                }),
+                |r| match r.unwrap_or_else(|| Err("it stopped".into())) {
+                    Ok(s) if s == "hearth3d" => Msg::Send("hearth3d"),
+                    Ok(s) => Msg::Sent(Ok(s)),
+                    Err(e) => Msg::Sent(Err(e)),
+                },
+            );
+        }
+        Msg::Pane(i) => a.pane = i,
+        Msg::Frame(now) => a.motion.tick(now),
+        Msg::Size(sz) => a.size = sz,
+        Msg::Key(k) => return keys(a, k),
+        Msg::Pad(b) => {
+            use hearth_ui::pad::Button as B;
+            let k = match b {
+                B::Up => Nav::Prev,
+                B::Down => Nav::Next,
+                B::Left => Nav::Less,
+                B::Right => Nav::More,
+                B::A => Nav::Go,
+                B::B => Nav::Back,
+                B::Lb => Nav::TabPrev,
+                B::Rb => Nav::TabNext,
+                // X: turn the model; Y: the next page (Make, Rig, Animate, Models)
+                B::X => return update(a, if gen::is_gen(a.page) { Msg::Gen(gen::GMsg::Turn) } else { Msg::Turn }),
+                B::Y => {
+                    let order = ["make", "rig", "animate", "models"];
+                    let at = order.iter().position(|x| *x == a.page || (*x == "models" && matches!(a.page, "made" | "waiting" | "settings")) || (*x == "rig" && a.page == "rigged")).unwrap_or(0);
+                    return update(a, Msg::Page(order[(at + 1) % order.len()]));
+                }
+                B::Menu | B::View => return Task::none(),
+            };
+            return keys(a, k);
+        }
+        Msg::FocusShow => {
+            if let Some((g, f)) = hearth_ui::keynav::in_group() {
+                if !g.is_empty() && g != "forge-top" {
+                    return iced::widget::operation::snap_to(g, iced::widget::operation::RelativeOffset { x: None, y: Some(f) });
+                }
+            }
+        }
+        Msg::Pointer => a.focus = None,
     }
     Task::none()
+}
+
+/// Keys and the controller: Tab / Down and Shift+Tab / Up along the controls, Left and Right along a choice (or a
+/// slider down and up), Enter, Space or A to use the one with the ring, Esc or B to close what's open, Page Up / Page
+/// Down or LB / RB for the kind tabs.
+fn keys(a: &mut App, k: Nav) -> Task<Msg> {
+    use hearth_ui::keynav;
+    let step = |a: &mut App, by: i32| -> Task<Msg> {
+        a.focus = keynav::next(a.focus, by);
+        Task::batch([iced::widget::operation::focus("forge-no-field"), Task::done(Msg::FocusShow)])
+    };
+    match k {
+        Nav::Next => step(a, 1),
+        Nav::Prev => step(a, -1),
+        Nav::Less | Nav::More => {
+            if a.focus.is_some() {
+                if let Some(m) = keynav::adjust::<Msg>(k == Nav::More) {
+                    return update(a, m);
+                }
+            }
+            step(a, if k == Nav::More { 1 } else { -1 })
+        }
+        Nav::Go => {
+            if a.focus.is_none() {
+                return step(a, 1);
+            }
+            if let Some(id) = keynav::input() {
+                return iced::widget::operation::focus(id);
+            }
+            match keynav::press::<Msg>() {
+                Some(m) => update(a, m),
+                None => Task::none(),
+            }
+        }
+        Nav::Back => {
+            if a.menu.is_some() || a.gn.menu.is_some() || a.change.is_some() || a.gn.change.is_some() || a.tripo_confirm {
+                a.menu = None;
+                a.gn.menu = None;
+                a.change = None;
+                a.gn.change = None;
+                a.tripo_confirm = false;
+            } else {
+                a.focus = None;
+            }
+            Task::none()
+        }
+        Nav::TabPrev | Nav::TabNext => {
+            let mut order: Vec<&'static str> = vec!["make"];
+            order.extend(gen::GENS.iter().map(|(k, _)| *k));
+            order.push("models");
+            let at = order.iter().position(|x| *x == a.page).unwrap_or(0) as i64;
+            let by = if k == Nav::TabNext { 1 } else { -1 };
+            a.focus = None;
+            update(a, Msg::Page(order[(at + by).rem_euclid(order.len() as i64) as usize]))
+        }
+    }
 }
 
 /// A new model asked of the service on the Nvidia PC: the photos (or none, for words) and every choice.
@@ -971,37 +1199,34 @@ pub fn cap<'a>(p: &Pal, s: &str) -> Element<'a, Msg> {
     w::cap(p, s)
 }
 
-fn segp<'a>(a: &'a App, k: &'static str, d: &str, items: &[(&'static str, &str)]) -> Element<'a, Msg> {
-    let cur = a.pref(k, d);
-    w::seg(&a.p, items.iter().map(|(v, l)| (l.to_string(), cur == *v, Some(Msg::Set(k, json!(v))))).collect())
+fn segp<'a>(a: &'a App, key: &'static str, d: &str, items: &[(&'static str, &str)]) -> Element<'a, Msg> {
+    let cur = a.pref(key, d);
+    k::seg(&a.p, items.iter().map(|(v, l)| (l.to_string(), cur == *v, Some(Msg::Set(key, json!(v))))).collect())
 }
-fn togp<'a>(a: &'a App, k: &'static str, l: &str) -> Element<'a, Msg> {
-    let on = a.prefs.b(k, false);
-    w::chip(&a.p, l.to_string(), on, Sz::Sm, Some(Msg::Set(k, json!(!on))))
-}
-fn target<'a>(p: &Pal, label: &str, m: Msg) -> Element<'a, Msg> {
-    mouse_area(container(row![t(label.to_string(), 14.0, p.text), Space::new().width(Length::Fill), t("›", 14.0, p.muted)].align_y(iced::Center)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))))
-        .on_press(m)
-        .interaction(mouse::Interaction::Pointer)
-        .into()
+fn togp<'a>(a: &'a App, key: &'static str, l: &str) -> Element<'a, Msg> {
+    let on = a.prefs.b(key, false);
+    k::chip(&a.p, l.to_string(), on, Sz::Sm, Some(Msg::Set(key, json!(!on))))
 }
 
+/// Board: the left panel, how to make it (Photo · Words · Several photos · Words → picture, the photo, Tell it more,
+/// the model, How real), with Make the model and Tripo3D at its foot.
 fn make_side(a: &App) -> Element<'_, Msg> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-left");
     let mode = a.pref("mode", "photo");
     let modes = [("photo", "Photo"), ("words", "Words"), ("photos", "Several photos"), ("picture", "Words → picture")];
-    let mut head = column![w::h2(&p, "Make a model"), ui::gap(1.0, 12.0), w::seg(&p, modes.iter().map(|(k, l)| (l.to_string(), mode == *k, Some(Msg::Mode(k)))).collect())];
+    let mut head = column![w::h2(&p, "Make a model"), ui::gap(1.0, 12.0), k::seg(&p, modes.iter().map(|(key, l)| (l.to_string(), mode == *key, Some(Msg::Mode(key)))).collect())];
     if a.up == Some(false) {
         head = head.push(ui::gap(1.0, 10.0)).push(setup_card(a));
     }
     // PHOTO: the drop area, the photo, its name
     let photo: Element<'_, Msg> = if mode == "words" || mode == "picture" {
         let words = if mode == "words" { "Your words make it: the model takes words itself, or Hearth makes a picture from them first." } else { "Hearth makes a picture from your words first (Hearth Imagine's ComfyUI on the Nvidia PC), then the model from it." };
-        column![cap(&p, "Words"), container(t(words, 12.0, p.muted)).padding(14.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.muted, Color::from_rgb8(0x1a, 0x16, 0x14), p.r(12.0), Some((Color::from_rgb8(0x6a, 0x5a, 0x4e), 1.5))))].into()
+        column![cap(&p, "Words"), container(t(words, 12.0, p.muted)).padding(14.0).width(Length::Fill).style(glass::drop_box(&p))].into()
     } else {
         let thumb: Element<'_, Msg> = match a.photos.first() {
-            Some((_, b)) => image(iced::widget::image::Handle::from_bytes(b.clone())).content_fit(iced::ContentFit::Cover).width(Length::Fixed(110.0)).height(Length::Fixed(110.0)).into(),
-            None => container(ui::glyph(G::Camera, p.muted, 28.0, 1.6)).center_x(Length::Fixed(110.0)).center_y(Length::Fixed(110.0)).into(),
+            Some((_, b)) => image(iced::widget::image::Handle::from_bytes(b.clone())).content_fit(glass::cover(iced::ContentFit::Contain)).width(Length::Fixed(64.0)).height(Length::Fixed(64.0)).into(),
+            None => container(ui::glyph(G::Camera, p.muted, 24.0, 1.6)).center_x(Length::Fixed(64.0)).center_y(Length::Fixed(64.0)).into(),
         };
         let thumb = container(thumb).clip(true).style(hearth_oss_kit_a::glass_box(&p, p.text, Color::from_rgb8(0x2e, 0x24, 0x1a), p.r(10.0), None));
         let name = match a.photos.len() {
@@ -1009,69 +1234,71 @@ fn make_side(a: &App) -> Element<'_, Msg> {
             1 => a.photos[0].0.clone(),
             n => format!("{} and {} more", a.photos[0].0, n - 1),
         };
-        let take = mouse_area(t("Take one", 12.0, p.muted)).on_press(Msg::TakeOne).interaction(mouse::Interaction::Pointer);
         let words = column![
-            tb(name, 12.0, p.text),
-            ui::gap(1.0, 4.0),
+            tb(name, 13.0, p.text),
+            ui::gap(1.0, 3.0),
             t("Background taken out by itself", 12.0, p.muted),
-            row![mouse_area(t("Drop a photo · or paste · or ", 12.0, p.muted)).on_press(Msg::PickPhoto).interaction(mouse::Interaction::Pointer), take],
+            row![t("Drop a photo · paste · ", 12.0, p.muted), k::link(&p, "Take one", 12.0, Msg::TakeOne)].align_y(iced::Center),
         ];
-        let drop = container(row![thumb, words].spacing(14.0).align_y(iced::Center))
-            .center_x(Length::Fill)
-            .center_y(Length::Fixed(150.0))
-            .style(hearth_oss_kit_a::glass_box(&p, p.text, Color::from_rgb8(0x1a, 0x16, 0x14), p.r(12.0), Some((Color::from_rgb8(0x6a, 0x5a, 0x4e), 1.5))));
-        column![cap(&p, if mode == "photos" { "Photos" } else { "Photo" }), mouse_area(drop).on_press(Msg::PickPhoto).interaction(mouse::Interaction::Pointer)].into()
+        let drop = container(row![thumb, words].spacing(14.0).align_y(iced::Center)).padding(12.0).width(Length::Fill).style(glass::drop_box(&p));
+        column![k::click(drop, Msg::PickPhoto, p.r(12.0))].into()
     };
     let more = column![
         cap(&p, if mode == "words" || mode == "picture" { "What to make" } else { "Tell it more (optional)" }),
-        container(text_editor(&a.words).style(move |theme, status| {
-            let mut style = text_editor::default(theme, status);
-            if p.glass_alpha().is_some() {
-                style.background = p.glass_surface(p.panel, p.text).into();
-                style.value = p.text;
-                style.placeholder = p.muted;
-                style.border.color = p.glass_rim();
-            }
-            style
-        }).on_action(Msg::Words).height(Length::Fixed(58.0)).size(12.0).padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 10.0 })).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))),
+        hearth_ui::keynav::stop_input(
+            container(text_editor(&a.words).id("forge-words").style(move |theme, status| {
+                let mut style = text_editor::default(theme, status);
+                if p.glass_alpha().is_some() {
+                    style.background = p.glass_surface(p.panel, p.text).into();
+                    style.value = p.text;
+                    style.placeholder = p.muted;
+                    style.border.color = p.glass_rim();
+                }
+                style
+            }).on_action(Msg::Words).height(Length::Fixed(58.0)).size(12.0).padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 10.0 })).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))).into(),
+            "forge-words",
+            p.r(8.0),
+        ),
     ];
     let m = a.model();
     let pick = if m.pick.is_empty() { format!("{} · {}", m.name, m.makes) } else { m.pick.clone() };
-    let mut model = column![cap(&p, "Model"), mouse_area(container(t(format!("{pick} ▾"), 12.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0))))).on_press(Msg::Menu("model")).interaction(mouse::Interaction::Pointer)];
+    let mut model = column![cap(&p, "Model"), k::click(container(row![t(pick, 12.0, p.text).width(Length::Fill), t("▾", 12.0, p.text)].align_y(iced::Center)).padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 }).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))), Msg::Menu("model"), p.r(8.0))];
     if a.menu == Some("model") {
         let items: Vec<(String, bool, Msg)> = a.cat.models.iter().filter(|x| a.installed(&x.id) || x.id == m.id).map(|x| (format!("{} · {}", x.name, if x.runner { x.makes.clone() } else { "kept, can't make yet".into() }), x.id == m.id, Msg::PickModel(x.id.clone()))).collect();
-        model = model.push(w::menu(&p, items, 0.0));
+        model = model.push(k::menu(&p, items, 0.0));
     }
     let note = if m.fits_note.is_empty() { m.fit_words.clone() } else { m.fits_note.clone() };
-    model = model.push(container(row![t(format!("{note} · "), 12.0, p.muted), mouse_area(t(format!("All {} models ›", a.cat.models.len()), 12.0, p.accent)).on_press(Msg::Page("models")).interaction(mouse::Interaction::Pointer)]).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
-    let real_size = a.real_edit.clone().unwrap_or_else(|| a.pref("realSize", "30 cm tall"));
+    model = model.push(container(row![t(format!("{note} · "), 11.0, p.muted), k::link(&p, format!("All {} models ›", a.cat.models.len()), 11.0, Msg::Page("models"))].wrap()).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+    let real_size = a.real_edit.clone().unwrap_or_else(|| a.pref("realSize", "1 ft tall"));
     let real = column![
         cap(&p, "How real"),
         w::kv(&p, "Detail", segp(a, "detail", "high", &[("draft", "Draft"), ("good", "Good"), ("high", "High"), ("highest", "Highest")])),
-        w::kv(&p, "Textures", segp(a, "textures", "pbr", &[("none", "None"), ("colour", "Colour"), ("pbr", "Real materials (PBR)")])),
+        w::kv(&p, "Textures", segp(a, "textures", "pbr", &[("none", "None"), ("colour", "Colour"), ("pbr", "Real (PBR)")])),
         w::kv(&p, "Texture size", segp(a, "texsize", "2k", &[("1k", "1K"), ("2k", "2K"), ("4k", "4K")])),
-        w::kv(&p, "Real size", w::input(&p, "30 cm tall", &real_size, 12.0, Msg::RealSize).on_submit(Msg::Set("realSize", json!(real_size.clone()))).width(Length::Fixed(78.0)).into()),
-        w::kv(&p, "Same result again (seed)", w::field(&p, format!("{} ↻", forge::spaced(a.seed())), 0.0, Some(Msg::NewSeed))),
-    ];
+        w::kv(&p, "Real size", k::input(w::input(&p, "1 ft tall", &real_size, 12.0, Msg::RealSize).on_submit(Msg::Set("realSize", json!(real_size.clone()))).width(Length::Fixed(110.0)), "forge-realsize")),
+        w::kv(&p, "Same result again", k::field(&p, format!("{} ↻", forge::spaced(a.seed())), 110.0, Some(Msg::NewSeed))),
+    ]
+    .spacing(4.0);
     let can = a.up == Some(true);
     let go = column![
-        ui::gap(1.0, 14.0),
-        w::wide(&p, "✦ Make the model", can.then_some(Msg::Make)),
-        container(t("On the Nvidia PC · nothing leaves your network · free", 12.0, p.muted)).width(Length::Fill).align_x(iced::alignment::Horizontal::Center).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }),
+        k::wide(&p, "✦ Make the model", can.then_some(Msg::Make)),
+        container(t(if can { "On the Nvidia PC · nothing leaves your network · free" } else { "Make the model works once the Nvidia PC answers (see above)" }, 12.0, p.muted)).width(Length::Fill).align_x(iced::alignment::Horizontal::Center).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }),
     ];
     let credits = match a.tripo {
         Some(b) => format!("{} credits · this one {}", forge::commas(b), a.tripo_cost()),
         None => format!("your key · this one {}", a.tripo_cost()),
     };
-    let mut online = column![container(mouse_area(row![t("Or online with Tripo3D (your key)", 12.0, p.text), Space::new().width(Length::Fill), t(credits, 12.0, p.muted)].align_y(iced::Center)).on_press(Msg::TripoAsk).interaction(mouse::Interaction::Pointer)).padding(Padding { top: 12.0, right: 0.0, bottom: 0.0, left: 0.0 })];
+    let mut online = column![container(k::click(row![t("Or online with Tripo3D (your key)", 12.0, p.text).width(Length::Fill), t(credits, 12.0, p.muted)].spacing(8.0).align_y(iced::Center), Msg::TripoAsk, 6.0)).padding(Padding { top: 10.0, right: 0.0, bottom: 0.0, left: 0.0 })];
     if a.tripo_confirm {
         let left = a.tripo.unwrap_or(0);
+        let enough = left >= a.tripo_cost();
         online = online.push(ui::gap(1.0, 8.0)).push(w::card2(
             &p,
             column![
                 t(format!("This one costs {} of your {} Tripo3D credits. Make it?", a.tripo_cost(), forge::commas(left)), 12.0, p.text),
                 ui::gap(1.0, 8.0),
-                row![w::chip(&p, "Make it with Tripo3D", true, Sz::Sm, (left >= a.tripo_cost()).then_some(Msg::TripoGo)), w::chip(&p, "Not now", false, Sz::Sm, Some(Msg::TripoNo))].spacing(8.0),
+                row![k::chip(&p, "Make it with Tripo3D", true, Sz::Sm, enough.then_some(Msg::TripoGo)), k::chip(&p, "Not now", false, Sz::Sm, Some(Msg::TripoNo))].spacing(8.0),
+                if enough { Element::from(Space::new()) } else { t("Not enough credits left for this one (tripo3d.ai sells more).", 12.0, p.muted).into() },
             ],
         ));
     }
@@ -1083,10 +1310,10 @@ fn make_side(a: &App) -> Element<'_, Msg> {
         &p,
         "make",
         vec![("head", head.into()), ("photo", photo), ("more", more.into()), ("model", model.into()), ("real", real.into()), ("go", go.into()), ("online", online.into())],
-        |ps| column![ps.take("head"), ps.take("photo"), ps.take("more"), ps.take("model"), ps.take("real"), ps.take("go"), ps.take("online")].into(),
+        |ps| glass::scroll_foot("forge-left", column![ps.take("head"), ps.take("photo"), ps.take("more"), ps.take("model"), ps.take("real")].spacing(6.0).into(), Some(column![ps.take("go"), ps.take("online")].into())),
         Msg::Describe,
     );
-    container(scrollable(body).height(Length::Fill)).width(Length::Fixed(420.0)).height(Length::Fill).padding(Padding { top: 18.0, right: 20.0, bottom: 18.0, left: 20.0 }).style(w::side_bg(&p)).into()
+    glass::side_raw(a, 360.0, body)
 }
 
 fn setup_card(a: &App) -> Element<'_, Msg> {
@@ -1096,13 +1323,13 @@ fn setup_card(a: &App) -> Element<'_, Msg> {
     let mut c = Column::new().spacing(8.0);
     if here && !l.get("on").and_then(Value::as_bool).unwrap_or(false) {
         c = c.push(t("Hearth Forge makes models on this PC's graphics card with its own service, off until you set it up. Nothing is downloaded until you press Get.", 12.0, p.text));
-        c = c.push(w::chip(&p, "Set up Hearth Forge on this PC", true, Sz::Sm, Some(Msg::SetUp)));
+        c = c.push(k::chip(&p, "Set up Hearth Forge on this PC", true, Sz::Sm, Some(Msg::SetUp)));
         // Or one of your other PCs that has it: found by itself over the Hearth network.
         if a.finding {
             c = c.push(t("Looking for Hearth Forge on your other devices (the Hearth network, by their .hearth names)…", 12.0, p.muted));
         } else {
             c = c.push(t("Or use it on another PC of yours: none of them answers with Hearth Forge right now. Wake it, then Try again.", 12.0, p.muted));
-            c = c.push(w::chip(&p, "Try again", false, Sz::Sm, Some(Msg::Find)));
+            c = c.push(k::chip(&p, "Try again", false, Sz::Sm, Some(Msg::Find)));
         }
     } else if here {
         c = c.push(t("Hearth Forge's service is starting on this PC…", 12.0, p.text));
@@ -1110,53 +1337,24 @@ fn setup_card(a: &App) -> Element<'_, Msg> {
         c = c.push(t("Looking for Hearth Forge on your devices (the Hearth network, by their .hearth names)…", 12.0, p.text));
     } else if a.chosen {
         c = c.push(t(format!("Hearth Forge doesn't answer at {}. That PC may be asleep or off: wake it, then Try again. Or look on all your devices.", a.base), 12.0, p.text));
-        c = c.push(row![w::chip(&p, "Try again", true, Sz::Sm, Some(Msg::Tick)), w::chip(&p, "Look on my devices", false, Sz::Sm, Some(Msg::Find))].spacing(6.0));
+        c = c.push(row![k::chip(&p, "Try again", true, Sz::Sm, Some(Msg::Tick)), k::chip(&p, "Look on my devices", false, Sz::Sm, Some(Msg::Find))].spacing(6.0));
     } else {
         c = c.push(t("None of your PCs answers with Hearth Forge right now. Wake your Nvidia PC (or set Hearth Forge up on it), then Try again: it's found by itself over the Hearth network.", 12.0, p.text));
-        c = c.push(w::chip(&p, "Try again", true, Sz::Sm, Some(Msg::Find)));
+        c = c.push(k::chip(&p, "Try again", true, Sz::Sm, Some(Msg::Find)));
     }
     c = c.push(t("Or type its address yourself:", 12.0, p.muted));
     let srv = a.server_edit.clone().unwrap_or_else(|| a.base.clone());
-    c = c.push(row![w::input(&p, "http://nvidia-pc:8191", &srv, 12.0, Msg::Server).on_submit(Msg::ServerDone), w::chip(&p, "Use it", false, Sz::Sm, Some(Msg::ServerDone))].spacing(6.0).align_y(iced::Center));
+    c = c.push(row![k::input(w::input(&p, "http://nvidia-pc:8191", &srv, 12.0, Msg::Server).on_submit(Msg::ServerDone), "forge-server"), k::chip(&p, "Use it", false, Sz::Sm, Some(Msg::ServerDone))].spacing(6.0).align_y(iced::Center));
     w::card2(&p, c).into()
 }
 
-fn note_box<'a>(p: &Pal, s: &str) -> Element<'a, Msg> {
-    container(t(s.to_string(), 13.0, p.text)).padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 }).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, w::blue(), 0.08), p.r(8.0), Some((Pal::mix(p.line, w::blue(), 0.6), 1.0)))).into()
-}
-
-fn view_middle(a: &App) -> Element<'_, Msg> {
-    let p = a.p;
+/// The model on show, behind everything: the finished model itself on the graphics card (full.rs), else its preview
+/// (view3d.rs), its maps (Textures), and the photo faintly over it (Compare with your photo).
+fn make_stage(a: &App) -> Element<'_, Msg> {
     let view = a.pref("view", "real");
-    let mut looks = vec![("shape", "Shape"), ("clay", "Clay"), ("real", "Real"), ("wire", "Wire"), ("textures", "Textures")];
     let light = a.pref("light", "workshop");
-    let mut light_c = Column::new().push(w::chip(&p, format!("Light: {light} ▾"), false, Sz::Sm, Some(Msg::Menu("light"))));
-    if a.menu == Some("light") {
-        light_c = light_c.push(w::menu(&p, view3d::LIGHTS.iter().map(|l| (l.0.to_string(), l.0 == light, Msg::Set("light", json!(l.0)))).collect(), 140.0));
-    }
     let floor = a.prefs.b("floor", true);
     let shown = a.shown().cloned();
-    let has = shown.as_ref().map(|s| s.pointer("/done/ok").and_then(Value::as_bool) == Some(true)).unwrap_or(false);
-    let mut change_c = Column::new().push(w::chip(&p, "Change it with words…", false, Sz::Sm, has.then_some(Msg::ChangeWords(String::new()))));
-    if let Some(c) = &a.change {
-        change_c = change_c.push(container(row![w::input(&p, "rustier, a brass handle", c, 12.0, Msg::ChangeWords).on_submit(Msg::ChangeGo).width(Length::Fixed(220.0)), w::chip(&p, "Make", true, Sz::Sm, Some(Msg::ChangeGo))].spacing(6.0).align_y(iced::Center)).padding(6.0).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))));
-    }
-    // a splat model: its own points as a view of their own
-    let sid = shown.as_ref().and_then(|s| s.get("id")).and_then(Value::as_str).unwrap_or("");
-    if a.mesh.as_ref().map(|m| m.0 == sid && !m.1.s.is_empty()).unwrap_or(false) {
-        looks.push(("splat", "Splat"));
-    }
-    let tools = row![
-        w::seg(&p, looks.iter().map(|(k, l)| (l.to_string(), view == *k, Some(Msg::Set("view", json!(k))))).collect()),
-        Space::new().width(Length::Fill),
-        w::chip(&p, "↻ Turn it", a.turning, Sz::Sm, Some(Msg::Turn)),
-        light_c,
-        w::chip(&p, "Floor", false, Sz::Sm, Some(Msg::Set("floor", json!(!floor)))),
-        w::chip(&p, "Make again", false, Sz::Sm, has.then_some(Msg::MakeAgain)),
-        change_c,
-    ]
-    .spacing(8.0);
-    // the viewport: the model, the note, its card, how it was made
     let id = shown.as_ref().and_then(|s| s.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
     let mesh = a.mesh.as_ref().filter(|m| m.0 == id).map(|m| &m.1);
     let li = view3d::LIGHTS.iter().position(|l| l.0 == light).unwrap_or(0);
@@ -1171,19 +1369,81 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
     if view == "textures" {
         let im: Element<'_, Msg> = match a.img(&id, "map-colour.png") {
             Some(h) => image(h.clone()).content_fit(iced::ContentFit::Contain).width(Length::Fill).height(Length::Fill).into(),
-            None => container(t("This one has no textures.", 13.0, p.muted)).center(Length::Fill).into(),
+            None => container(t("This one has no textures.", 13.0, a.p.muted)).center(Length::Fill).into(),
         };
-        layers.push(container(im).padding(40.0).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x14, 0x11, 0x10), 0.0, None)).into());
+        layers.push(container(im).padding(Padding { top: 170.0, right: 420.0, bottom: 260.0, left: 440.0 }).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x14, 0x11, 0x10), 0.0, None)).into());
     } else {
-        layers.push(canvas(view3d::Viewport { rig: None, on_rig: None, mesh, cam: a.cam, look, light: li, floor, cache: &a.cache, on_cam: Msg::Cam }).width(Length::Fill).height(Length::Fill).into());
+        let real = full_shows(a, &id, &view) == full::Shows::Real;
+        let fm = a.full.as_ref().filter(|f| f.0 == id && real).map(|f| f.1.clone());
+        layers.push(canvas(view3d::Viewport { rig: None, on_rig: None, mesh: if fm.is_some() { None } else { mesh }, cam: a.cam, look, light: li, floor, cache: &a.cache, on_cam: Msg::Cam }).width(Length::Fill).height(Length::Fill).into());
+        if let Some(f) = fm {
+            let l = view3d::LIGHTS[li];
+            let lin = |c: u8| (c as f32 / 255.0).powf(2.2);
+            let prog = full::Program { full: f, cam: a.cam, look: match view.as_str() { "clay" => 1, "shape" => 2, _ => 0 }, light: [lin(l.1[0]), lin(l.1[1]), lin(l.1[2]), l.4] };
+            layers.push(iced::widget::Shader::new(prog).width(Length::Fill).height(Length::Fill).into());
+        }
     }
     if a.prefs.b("compare", true) {
         if let Some(h) = a.thumb(&id) {
             layers.push(container(image(h.clone()).opacity(0.10).content_fit(iced::ContentFit::Contain).height(Length::Fixed(420.0))).center(Length::Fill).into());
         }
     }
-    let mut top = Row::new().push(container(note_box(&p, "Drag to turn it · scroll to zoom · right-drag to move")).align_y(iced::alignment::Vertical::Top));
-    top = top.push(Space::new().width(Length::Fill));
+    iced::widget::Stack::with_children(layers).width(Length::Fill).height(Length::Fill).into()
+}
+
+/// What the viewport draws for the model on show (the finished model itself, or its preview and why).
+pub fn full_shows(a: &App, id: &str, view: &str) -> full::Shows {
+    let done = a.item(id).and_then(|s| s.pointer("/done/ok")).and_then(Value::as_bool) == Some(true);
+    let gpu = hearth_ui::app::gpu_started() && !full::broken();
+    let loaded = a.full.as_ref().map(|f| f.0 == id).unwrap_or(false);
+    full::shows(gpu, done, loaded, a.full_why.get(id).map(String::as_str), view)
+}
+
+/// Board: the middle over the model: the view bar, the note and the model's card, Done and its times with Compare
+/// with your photo, and Its materials and Ready it for under it.
+fn view_middle<'a>(a: &'a App, cpu_stage: Option<Element<'a, Msg>>) -> Element<'a, Msg> {
+    let p = a.p;
+    hearth_ui::keynav::group("forge-middle");
+    glass::part(a, 1);
+    let view = a.pref("view", "real");
+    let mut looks = vec![("shape", "Shape"), ("clay", "Clay"), ("real", "Real"), ("wire", "Wire"), ("textures", "Textures")];
+    let light = a.pref("light", "workshop");
+    let mut light_c = Column::new().push(k::chip(&p, format!("Light: {light} ▾"), false, Sz::Sm, Some(Msg::Menu("light"))));
+    if a.menu == Some("light") {
+        light_c = light_c.push(k::menu(&p, view3d::LIGHTS.iter().map(|l| (l.0.to_string(), l.0 == light, Msg::Set("light", json!(l.0)))).collect(), 140.0));
+    }
+    let floor = a.prefs.b("floor", true);
+    let shown = a.shown().cloned();
+    let has = shown.as_ref().map(|s| s.pointer("/done/ok").and_then(Value::as_bool) == Some(true)).unwrap_or(false);
+    let mut change_c = Column::new().push(k::chip(&p, "Change it with words…", false, Sz::Sm, has.then_some(Msg::ChangeWords(String::new()))));
+    if let Some(c) = &a.change {
+        change_c = change_c.push(container(row![k::input(w::input(&p, "rustier, a brass handle", c, 12.0, Msg::ChangeWords).on_submit(Msg::ChangeGo).width(Length::Fixed(220.0)), "forge-change"), k::chip(&p, "Make", true, Sz::Sm, Some(Msg::ChangeGo))].spacing(6.0).align_y(iced::Center)).padding(6.0).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))));
+    }
+    // a splat model: its own points as a view of their own
+    let sid = shown.as_ref().and_then(|s| s.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+    if a.mesh.as_ref().map(|m| m.0 == sid && !m.1.s.is_empty()).unwrap_or(false) {
+        looks.push(("splat", "Splat"));
+    }
+    let tools: Element<'_, Msg> = crate::glass::tools(
+        a,
+        Element::from(k::seg(&p, looks.iter().map(|(key, l)| (l.to_string(), view == *key, Some(Msg::Set("view", json!(key))))).collect())),
+        vec![
+            Element::from(k::chip(&p, "↻ Turn it", a.turning, Sz::Sm, Some(Msg::Turn))),
+            Element::from(light_c),
+            Element::from(k::chip(&p, "Floor", false, Sz::Sm, Some(Msg::Set("floor", json!(!floor))))),
+            Element::from(k::chip(&p, "Make again", false, Sz::Sm, has.then_some(Msg::MakeAgain))),
+            Element::from(change_c),
+            Element::from(k::chip(&p, "Open in viewer", false, Sz::Sm, has.then_some(Msg::OpenViewer))),
+        ],
+    );
+    // the note, and the model's card at the top right
+    let mut notes = Column::new().spacing(8.0).push(glass::note(a, "Drag to turn it · scroll to zoom · right-drag to move"));
+    match full_shows(a, &sid, &view) {
+        full::Shows::Preview(Some(why)) if has => notes = notes.push(glass::note(a, why)),
+        full::Shows::Preview(None) if has && view != "wire" && view != "textures" && view != "splat" && a.full_why.get(&sid).is_none() && a.full.as_ref().map(|f| f.0 != sid).unwrap_or(true) => notes = notes.push(glass::note(a, "Loading the finished model with its textures…")),
+        _ => {}
+    }
+    let mut top = Row::new().push(notes).push(Space::new().width(Length::Fill));
     let running = a.status.get("running").filter(|r| !r.is_null()).cloned();
     if let Some(s) = &shown {
         let st = s.get("stats").cloned().unwrap_or(Value::Null);
@@ -1191,7 +1451,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
         let done = s.get("done").cloned().unwrap_or(Value::Null);
         let mut lines: Vec<String> = Vec::new();
         if let (Some(f), Some(pt)) = (st.get("faces").and_then(Value::as_u64), st.get("points").and_then(Value::as_u64)) {
-            lines.push(format!("{} faces · {} points", forge::spaced(f), forge::spaced(pt)));
+            lines.push(format!("{} faces · {} points", forge::commas(f), forge::commas(pt)));
         }
         let maps: Vec<String> = st.get("maps").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
         if maps.len() >= 4 {
@@ -1208,23 +1468,24 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
             let v: Vec<f64> = sz.iter().filter_map(Value::as_f64).collect();
             if v.len() == 3 && v[1] > 0.0 {
                 let h = forge::real_size_m(ask.get("realSize").and_then(Value::as_str).unwrap_or(""));
-                let k = if h > 0.0 { h * 100.0 / v[1] } else { 100.0 };
+                // in inches (the owner's US measurements): its height from Real size, the rest in proportion
+                let k_in = if h > 0.0 { h / 0.0254 / v[1] } else { 100.0 / 2.54 };
                 let closed = st.get("closed").and_then(Value::as_bool).unwrap_or(false);
-                lines.push(format!("{:.1} × {:.1} × {:.1} cm · {}", v[1] * k, v[0] * k, v[2] * k, if closed { "closed (prints solid)" } else { "open (Make it solid to print)" }));
+                lines.push(format!("{:.1} × {:.1} × {:.1} in · {}", v[1] * k_in, v[0] * k_in, v[2] * k_in, if closed { "closed (prints solid)" } else { "open (Make it solid to print)" }));
             }
         }
         if let Some(secs) = done.get("secs").and_then(Value::as_u64) {
             lines.push(format!("Made in {} · {}", forge::min_s(secs), done.get("model").and_then(Value::as_str).unwrap_or("")));
         }
-        let card = container(column![tb(s.get("title").and_then(Value::as_str).unwrap_or("").to_string(), 12.0, p.text), ui::gap(1.0, 6.0), t(lines.join("\n"), 12.0, p.muted).line_height(1.7)]).padding(16.0).width(Length::Fixed(230.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
-        top = top.push(card);
+        top = top.push(glass::card(a, column![tb(s.get("title").and_then(Value::as_str).unwrap_or("").to_string(), 13.0, p.text), ui::gap(1.0, 6.0), t(lines.join("\n"), 12.0, p.muted).line_height(1.6)], 250.0));
     }
+    let id = sid.clone();
     let mut bottom = Row::new().align_y(iced::Center);
     let ok = shown.as_ref().and_then(|s| s.pointer("/done/ok")).and_then(Value::as_bool);
     let is_running = running.as_ref().and_then(|r| r.get("id")).and_then(Value::as_str) == Some(id.as_str()) && !id.is_empty();
     if is_running {
         let r = running.clone().unwrap_or(Value::Null);
-        bottom = bottom.push(w::tag(&p, "Making", Tg::Warn)).push(container(t(format!("{} · {} %", r.get("stage").and_then(Value::as_str).unwrap_or(""), r.get("progress").and_then(Value::as_f64).unwrap_or(0.0).round()), 12.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 }));
+        bottom = bottom.push(w::tag(&p, "Making", Tg::Warn)).push(container(t(format!("{} · {} %", r.get("stage").and_then(Value::as_str).unwrap_or(""), r.get("progress").and_then(Value::as_f64).unwrap_or(0.0).round()), 12.0, p.text)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 }));
     } else if ok == Some(true) {
         let tm = shown.as_ref().and_then(|s| s.pointer("/done/timing")).cloned().unwrap_or(Value::Null);
         let mut parts = Vec::new();
@@ -1240,46 +1501,66 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
         if let Some(x) = tm.get("note").and_then(Value::as_str) {
             parts.push(x.to_string());
         }
-        bottom = bottom.push(w::tag(&p, "Done", Tg::Ok)).push(container(t(parts.join(" · "), 12.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 }));
+        bottom = bottom.push(w::tag(&p, "Done", Tg::Ok)).push(container(t(parts.join(" · "), 12.0, p.text)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 }));
     } else if ok == Some(false) {
         let e = shown.as_ref().and_then(|s| s.pointer("/done/error")).and_then(Value::as_str).unwrap_or("").to_string();
-        bottom = bottom.push(w::tag(&p, "Stopped", Tg::Bad)).push(container(t(ui::fit(&e, 90), 12.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 }));
+        bottom = bottom.push(w::tag(&p, "Stopped", Tg::Bad)).push(container(t(ui::fit(&e, 90), 12.0, p.text)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 })).push(ui::gap(10.0, 1.0)).push(k::chip(&p, "Make again", false, Sz::Sm, (a.up == Some(true)).then_some(Msg::MakeAgain)));
     } else if shown.is_none() {
-        bottom = bottom.push(t("Your model turns here as soon as it's made.", 12.0, p.muted));
+        bottom = bottom.push(t("Your model turns here as soon as it's made.", 12.0, p.text));
     }
-    bottom = bottom.push(Space::new().width(Length::Fill)).push(t("Compare with your photo", 12.0, p.muted)).push(ui::gap(8.0, 1.0)).push(w::sw(&p, a.prefs.b("compare", true), Some(Msg::Set("compare", json!(!a.prefs.b("compare", true))))));
-    layers.push(container(column![top, Space::new().height(Length::Fill), bottom]).padding(Padding { top: 16.0, right: 16.0, bottom: 16.0, left: 20.0 }).width(Length::Fill).height(Length::Fill).into());
-    let vp: Element<'_, Msg> = container(iced::widget::Stack::with_children(layers)).clip(true).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x14, 0x11, 0x10), p.r(12.0), Some((p.line, 1.0)))).into();
+    let compare = a.prefs.b("compare", true);
+    bottom = bottom.push(Space::new().width(Length::Fill)).push(t("Compare with your photo", 12.0, p.text)).push(ui::gap(8.0, 1.0)).push(k::sw(&p, compare, Some(Msg::Set("compare", json!(!compare)))));
+    glass::part(a, 2);
     // ITS MATERIALS (PBR)
-    let mut maps = Row::new().spacing(8.0);
+    // the four maps side by side; two by two where the middle is narrow (a laptop at 150 %), so none spills out
+    let two_rows = a.size.width < 1500.0;
+    let tile_h = if two_rows { 34.0 } else { 78.0 };
+    let mut tiles: Vec<Element<'_, Msg>> = Vec::new();
     for (f, l, g) in [("map-colour.png", "Colour", ("#6b4a2a", "#2a1e14")), ("map-roughness.png", "Roughness", ("#888888", "#333333")), ("map-metal.png", "Metal", ("#222222", "#bbbbbb")), ("map-bumps.png", "Bumps", ("#8080ff", "#6070f0"))] {
         let inner: Element<'_, Msg> = match a.img(&id, f) {
-            Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(64.0)).into(),
+            Some(h) => image(h.clone()).content_fit(glass::cover(iced::ContentFit::Fill)).width(Length::Fill).height(Length::Fixed(tile_h)).into(),
             None => {
                 let lin = iced::gradient::Linear::new(iced::Radians(2.356)).add_stop(0.0, w::hex(g.0)).add_stop(1.0, w::hex(g.1));
-                container(Space::new()).width(Length::Fill).height(Length::Fixed(64.0)).style(move |_: &iced::Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(lin))), ..Default::default() }).into()
+                container(Space::new()).width(Length::Fill).height(Length::Fixed(tile_h)).style(move |_: &iced::Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(lin))), ..Default::default() }).into()
             }
         };
-        let lab = container(container(t(l, 10.0, Color::WHITE)).padding(Padding { top: 1.0, right: 5.0, bottom: 1.0, left: 5.0 }).style(ui::boxed(Color::from_rgba(0.0, 0.0, 0.0, 0.66), 4.0, None))).width(Length::Fill).height(Length::Fixed(64.0)).align_y(iced::alignment::Vertical::Bottom).padding(Padding { top: 0.0, right: 0.0, bottom: 5.0, left: 6.0 });
-        maps = maps.push(container(iced::widget::stack![inner, lab]).clip(true).width(Length::FillPortion(1)).style(ui::boxed(Color::TRANSPARENT, p.r(8.0), Some((p.line, 1.0)))));
+        let lab = container(container(t(l, 10.0, Color::WHITE).wrapping(iced::widget::text::Wrapping::None)).padding(Padding { top: 1.0, right: 5.0, bottom: 1.0, left: 5.0 }).style(ui::boxed(Color::from_rgba(0.0, 0.0, 0.0, 0.66), 4.0, None))).width(Length::Fill).height(Length::Fixed(tile_h)).align_y(iced::alignment::Vertical::Bottom).padding(Padding { top: 0.0, right: 0.0, bottom: 4.0, left: 5.0 }).clip(true);
+        tiles.push(container(iced::widget::stack![inner, lab]).clip(true).width(Length::FillPortion(1)).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((p.line, 1.0)))).into());
     }
-    let materials = container(column![container(tb("ITS MATERIALS (PBR)", 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 8.0, left: 0.0 }), maps]).padding(16.0).width(Length::Fixed(520.0)).style(hearth_oss_kit_a::glass_box(&p, p.muted, p.panel, p.r(12.0), Some((p.line, 1.0))));
+    let maps: Element<'_, Msg> = if two_rows {
+        let mut it = tiles.into_iter();
+        let mut c = Column::new().spacing(6.0);
+        for _ in 0..2 {
+            let mut r = Row::new().spacing(6.0);
+            for _ in 0..2 {
+                if let Some(x) = it.next() {
+                    r = r.push(x);
+                }
+            }
+            c = c.push(r);
+        }
+        c.into()
+    } else {
+        Row::with_children(tiles).spacing(8.0).into()
+    };
+    let materials = glass::inner_card(&p, column![container(tb("ITS MATERIALS (PBR)", 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 10.0, left: 0.0 }), maps]);
     // READY IT FOR
-    let ready = container(column![
+    let ready = glass::inner_card(&p, column![
         container(tb("READY IT FOR", 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 4.0, left: 0.0 }),
-        w::kv(&p, "For a game", segp(a, "game", "laptop", &[("phone", "Phone · 5K faces"), ("laptop", "Laptop · 15K"), ("pc", "PC · 50K"), ("all", "Keep all")])),
+        w::kv(&p, "For a game", segp(a, "game", "laptop", &[("phone", "Phone 5K"), ("laptop", "Laptop 15K"), ("pc", "PC 50K"), ("all", "Keep all")])),
         w::kv(&p, "Textures for a small laptop", segp(a, "texpx", "1024", &[("1024", "1024 px"), ("2048", "2048 px"), ("keep", "Keep")])),
-        w::kv(&p, "For printing", row![togp(a, "solid", "Make it solid"), togp(a, "flat", "Flat bottom"), togp(a, "hollow", "Hollow, 2 mm walls")].spacing(6.0).into()),
-    ])
-    .padding(16.0)
-    .width(Length::Fill)
-    .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
+        w::kv(&p, "For printing", row![togp(a, "solid", "Make it solid"), togp(a, "flat", "Flat bottom"), togp(a, "hollow", "Hollow, 0.08 in walls")].spacing(6.0).wrap().into()),
+    ]
+    .spacing(4.0));
     hearth_ui::arrange::parts(
         &a.describe,
         &p,
         "view",
-        vec![("tools", tools.into()), ("viewport", vp), ("materials", materials.into()), ("ready", ready.into())],
-        |ps| column![ps.take("tools"), ui::gap(1.0, 10.0), ps.take("viewport"), ui::gap(1.0, 12.0), row![ps.take("materials"), ps.take("ready")].spacing(12.0).height(Length::Fixed(150.0))].into(),
+        vec![("tools", tools), ("viewport", glass::over(a, top.into(), bottom.into())), ("materials", materials), ("ready", ready)],
+        move |ps| {
+            let below: Element<'_, Msg> = row![container(ps.take("materials")).width(Length::FillPortion(5)), container(ps.take("ready")).width(Length::FillPortion(6))].spacing(10.0).height(Length::Fixed(176.0)).into();
+            glass::middle(a, ps.take("tools"), ps.take("viewport"), Some(below), cpu_stage)
+        },
         Msg::Describe,
     )
 }
@@ -1315,13 +1596,15 @@ pub fn waiting(a: &App) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Board: the right panel: Send it to, Waiting, Made lately, where every model is kept and Edit layout.
 fn send_side(a: &App) -> Element<'_, Msg> {
     let p = a.p;
+    hearth_ui::keynav::group("forge-right");
     let mut targets = column![
-        target(&p, "Hearth 3D · open and keep working", Msg::Send("hearth3d")),
-        target(&p, "Godot · glTF (.glb) · Gravesleep", Msg::Send("godot")),
-        target(&p, "Noclip Protocol (O3DE) · .fbx", Msg::Send("o3de")),
-        target(&p, "Hearth CAD · STL · Anycubic Chiron", Msg::Send("cad")),
+        k::target(&p, "Hearth 3D", "open and keep working", Msg::Send("hearth3d")),
+        k::target(&p, "Godot · Gravesleep", ".glb", Msg::Send("godot")),
+        k::target(&p, "Noclip Protocol (O3DE)", ".fbx", Msg::Send("o3de")),
+        k::target(&p, "Hearth CAD · Anycubic Chiron", ".stl", Msg::Send("cad")),
     ]
     .spacing(8.0);
     // your network printers (Settings › Hearth › 3D printers), next to the Chiron, each with its live state
@@ -1331,23 +1614,23 @@ fn send_side(a: &App) -> Element<'_, Msg> {
     if let Some(panel) = print::panel(a) {
         targets = targets.push(panel);
     }
-    targets = targets.push(target(&p, "Anime finish · flat colours and ink lines", Msg::Send("anime"))).push(target(&p, "Save as… .glb .obj .fbx .stl .usdz", Msg::Menu("saveas")));
+    targets = targets.push(k::target(&p, "Anime finish", "flat colours, ink lines", Msg::Send("anime"))).push(k::target(&p, "Save as…", ".glb .obj .fbx .stl .usdz", Msg::Menu("saveas")));
     if a.menu == Some("saveas") {
-        targets = targets.push(w::menu(&p, ["glb", "obj", "fbx", "stl", "usdz"].iter().map(|f| (format!(".{f}"), false, Msg::SaveAs(f))).collect(), 0.0));
+        targets = targets.push(k::menu(&p, ["glb", "obj", "fbx", "stl", "usdz"].iter().map(|f| (format!(".{f}"), false, Msg::SaveAs(f))).collect(), 0.0));
     }
     if let Some((msg, _)) = a.said.split_once('\u{1}') {
-        targets = targets.push(column![t(msg.to_string(), 12.0, p.text), mouse_area(t("Open the folder ›", 12.0, p.accent)).on_press(Msg::OpenFolder).interaction(mouse::Interaction::Pointer)].spacing(4.0));
+        targets = targets.push(column![t(msg.to_string(), 12.0, p.text), k::link(&p, "Open the folder ›", 12.0, Msg::OpenFolder)].spacing(4.0));
     }
     let head = column![w::h2(&p, "Send it to"), ui::gap(1.0, 10.0)];
-    let mut wait = Column::new().spacing(6.0).push(container(cap(&p, "Waiting")).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+    let mut wait = Column::new().spacing(6.0).push(container(cap(&p, "Waiting")).padding(Padding { top: 10.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     let ws = waiting(a);
     if ws.is_empty() {
         wait = wait.push(t("Nothing else waiting.", 12.0, p.muted));
     }
     for (i, (title, _)) in ws.iter().enumerate() {
-        wait = wait.push(container(row![t(title.clone(), 12.0, p.text), Space::new().width(Length::Fill), t(ordinal(i), 12.0, p.muted)]).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))));
+        wait = wait.push(container(row![t(title.clone(), 12.0, p.text).width(Length::Fill), t(ordinal(i), 12.0, p.muted)].spacing(8.0).align_y(iced::Center)).padding(Padding { top: 7.0, right: 10.0, bottom: 7.0, left: 10.0 }).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::a(p.text, 0.05), p.r(10.0), Some((Pal::a(p.text, 0.10), 1.0)))));
     }
-    let mut lately = Column::new().spacing(8.0).push(container(cap(&p, "Made lately")).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+    let mut lately = Column::new().spacing(8.0).push(container(cap(&p, "Made lately")).padding(Padding { top: 10.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     let done: Vec<&Value> = a.made.iter().filter(|m| m.pointer("/done/ok").and_then(Value::as_bool) == Some(true)).take(6).collect();
     for pair in done.chunks(2) {
         let mut r = Row::new().spacing(8.0);
@@ -1359,17 +1642,17 @@ fn send_side(a: &App) -> Element<'_, Msg> {
         }
         lately = lately.push(r);
     }
-    let kept = container(row![t("Every model kept in ~/Hearth/Forge with its photo, words and settings · ", 12.0, p.muted), mouse_area(t("Edit layout", 12.0, p.accent)).on_press(Msg::Describe(hearth_ui::arrange::edit_layout())).interaction(mouse::Interaction::Pointer)].wrap())
+    let kept = container(row![t("Every model kept in ~/Hearth/Forge with its photo, words and settings · ", 12.0, p.muted), k::link(&p, "Edit layout", 12.0, Msg::Describe(hearth_ui::arrange::edit_layout()))].wrap())
         .padding(Padding { top: 14.0, right: 0.0, bottom: 0.0, left: 0.0 });
     let body = hearth_ui::arrange::parts(
         &a.describe,
         &p,
         "send",
         vec![("head", head.into()), ("targets", targets.into()), ("waiting", wait.into()), ("lately", lately.into()), ("kept", kept.into())],
-        |ps| column![ps.take("head"), ps.take("targets"), ps.take("waiting"), ps.take("lately"), ps.take("kept")].into(),
+        |ps| glass::scroll_foot("forge-right", column![ps.take("head"), ps.take("targets"), ps.take("waiting"), ps.take("lately"), ps.take("kept")].into(), None),
         Msg::Describe,
     );
-    container(scrollable(body).height(Length::Fill)).width(Length::Fixed(360.0)).height(Length::Fill).padding(18.0).style(w::side_bg(&p)).into()
+    glass::side_raw(a, 330.0, body)
 }
 
 pub fn lately_tile<'a>(a: &'a App, it: &Value) -> Element<'a, Msg> {
@@ -1377,13 +1660,13 @@ pub fn lately_tile<'a>(a: &'a App, it: &Value) -> Element<'a, Msg> {
     let id = it.get("id").and_then(Value::as_str).unwrap_or("").to_string();
     let title = it.get("title").and_then(Value::as_str).unwrap_or("").to_string();
     let inner: Element<'_, Msg> = match a.thumb(&id) {
-        Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(86.0)).into(),
-        None => container(Space::new()).width(Length::Fill).height(Length::Fixed(86.0)).style(ui::boxed(Color::from_rgb8(0x1a, 0x15, 0x12), 0.0, None)).into(),
+        Some(h) => image(h.clone()).content_fit(glass::cover(iced::ContentFit::Contain)).width(Length::Fill).height(Length::Fixed(64.0)).into(),
+        None => container(Space::new()).width(Length::Fill).height(Length::Fixed(64.0)).style(ui::boxed(Color::from_rgb8(0x1a, 0x15, 0x12), 0.0, None)).into(),
     };
-    let lab = container(t(ui::fit(&title, 26), 10.0, p.muted)).width(Length::Fill).height(Length::Fixed(86.0)).align_y(iced::alignment::Vertical::Bottom).padding(Padding { top: 0.0, right: 6.0, bottom: 5.0, left: 6.0 });
+    let lab = container(t(ui::fit(&title, 24), 11.0, Color::WHITE)).width(Length::Fill).height(Length::Fixed(64.0)).align_y(iced::alignment::Vertical::Bottom).padding(Padding { top: 0.0, right: 6.0, bottom: 5.0, left: 7.0 });
     let on = a.shown().and_then(|s| s.get("id")).and_then(Value::as_str) == Some(id.as_str());
-    let c = container(iced::widget::stack![inner, lab]).clip(true).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((if on { p.accent } else { p.line }, 1.0))));
-    mouse_area(c).on_press(Msg::Open(id)).interaction(mouse::Interaction::Pointer).into()
+    let c = container(iced::widget::stack![inner, lab]).clip(true).style(ui::boxed(Color::TRANSPARENT, p.r(12.0), Some((if on { p.accent } else { Pal::a(p.text, 0.12) }, 1.0))));
+    k::click(c, Msg::Open(id), p.r(12.0))
 }
 
 use hearth_ui::blocks::{bl, bls, PageDef};
@@ -1409,66 +1692,77 @@ const BLOCKS: &[PageDef] = &[
     PageDef { id: "mlist", title: "Every model", blocks: &[bl("head", "Find, Sort, Get the best 4", 0, 0, 12, 1), bl("about", "What Fits means", 0, 1, 12, 1), bl("table", "The models", 0, 2, 12, 10)] },
 ];
 
-fn credit_line<'a>(p: &Pal, bold: &str, after: &str) -> Element<'a, Msg> {
-    container(row![t("Hearth Forge · ", 11.0, p.muted), tb(bold.to_string(), 11.0, Pal::mix(p.muted, p.text, 0.4)), t(after.to_string(), 11.0, p.muted)].align_y(iced::Center))
-        .padding(Padding { top: 6.0, right: 18.0, bottom: 6.0, left: 18.0 })
-        .width(Length::Fill)
-        .align_x(iced::alignment::Horizontal::Right)
-        .into()
-}
-
 fn view(a: &App) -> Element<'_, Msg> {
-    let p = a.p;
     studio_values(a);
-    let base: Element<'_, Msg> = if matches!(a.page, "rig" | "animate" | "rigged") {
-        let (bold, after) = rig::credit(a.page);
-        column![rig::page(a), credit_line(&p, bold, after)].into()
+    glass::keys_begin(a);
+    // the top bar first: the keys go through the window as it reads, top to bottom, left to right
+    let bar = glass::top_bar(a);
+    hearth_ui::keynav::group("forge-tabs");
+    let tabs = glass::kind_tabs(a);
+    let pg: glass::Page<'_> = if matches!(a.page, "rig" | "animate" | "rigged") {
+        rig::page(a)
     } else if gen::is_gen(a.page) {
-        let (bold, after) = gen::credit();
-        column![gen::page(a), credit_line(&p, bold, after)].into()
+        gen::page(a)
     } else if a.page == "make" {
-        let mut items: Vec<(&'static str, Element<'_, Msg>)> = vec![
-            ("make", hearth_ui::studio::made(&a.describe, "window", "make", || make_side(a))),
-            ("view", hearth_ui::studio::made(&a.describe, "window", "view", || container(view_middle(a)).padding(Padding { top: 16.0, right: 18.0, bottom: 16.0, left: 18.0 }).width(Length::Fill).height(Length::Fill).into())),
-            ("send", hearth_ui::studio::made(&a.describe, "window", "send", || send_side(a))),
-            ("credit", credit_line(&p, "Built on Hunyuan3D, TRELLIS, TripoSR and the other open models (each model's own licence)", " · in the Hearth Store")),
-        ];
+        let (stage_bg, stage_mid) = glass::split_stage(make_stage(a));
+        glass::only(a, 0, 3);
+        let left = hearth_ui::studio::made(&a.describe, "window", "make", || make_side(a));
+        glass::only(a, 1, 3);
+        let middle = hearth_ui::studio::made(&a.describe, "window", "view", || view_middle(a, stage_mid));
+        glass::only(a, 2, 3);
+        let right = hearth_ui::studio::made(&a.describe, "window", "send", || send_side(a));
+        glass::only(a, 0, 0);
+        let mut items: Vec<(&'static str, Element<'_, Msg>)> = vec![("make", left), ("view", middle), ("send", right), ("credit", Space::new().into())];
         for (id, which) in [("pane:waiting", "waiting"), ("pane:lately", "lately")] {
             if a.describe.wants_pane(which) {
                 items.push((id, studio_pane(a, which)));
             }
         }
-        hearth_ui::arrange::parts(&a.describe, &p, "window", items, |ps| column![row![ps.take("make"), ps.take("view"), ps.take("send")].height(Length::Fill), ps.take("credit")].into(), Msg::Describe)
-    } else {
-        hearth_ui::arrange::parts(
+        let narrow = glass::compact(a);
+        let pane = a.pane;
+        let body = hearth_ui::arrange::parts(
             &a.describe,
-            &p,
-            "models",
-            vec![("side", models::side(a)), ("list", models::main(a)), ("credit", credit_line(&p, "each model credited with its own licence", " · numbers are each maker's own"))],
-            |ps| column![row![ps.take("side"), ps.take("list")].height(Length::Fill), ps.take("credit")].into(),
+            &a.p,
+            "window",
+            items,
+            move |ps| {
+                let (l, m, r) = (ps.take("make"), ps.take("view"), ps.take("send"));
+                let _ = ps.take("credit");
+                if narrow {
+                    match pane.min(3) {
+                        0 => l,
+                        1 | 2 => m,
+                        _ => r,
+                    }
+                } else {
+                    row![l, m, r].spacing(glass::GAP).height(Length::Fill).into()
+                }
+            },
             Msg::Describe,
-        )
+        );
+        glass::Page {
+            stage: stage_bg,
+            body: if narrow { glass::Body::Tabbed(body, glass::three_names("Make it", "Send it to")) } else { glass::Body::One(body) },
+            credit: ("built on Hunyuan3D, TRELLIS, TripoSR and the other open models (each model's own licence)", " · in the Hearth Store"),
+        }
+    } else {
+        models::page(a)
     };
-    let sub = match a.page {
-        "rig" | "animate" | "rigged" => rig::subtitle(a.page),
+    let out = glass::window(a, bar, tabs, pg);
+    hearth_ui::keynav::end();
+    out
+}
+
+/// The page's subtitle (the window's own title in the Liquid Glass look, whose top bar names only the app).
+fn subtitle(page: &str) -> &'static str {
+    match page {
+        "rig" | "animate" | "rigged" => rig::subtitle(page),
         "make" | "characters" | "clothing" | "weapons" | "monsters" => "· real 3D models from a photo or a few words",
         "models" => "· models",
         "made" => "· made",
         "waiting" => "· waiting",
         _ => "· settings",
-    };
-    let gpu_tag: Element<'_, Msg> = match a.up {
-        Some(true) if !a.card().is_empty() && a.found.is_some() => w::tag(&p, format!("{} · {} · {} GB", a.found.clone().unwrap_or_default(), a.card(), a.vram_gb()), Tg::Ok),
-        Some(true) if !a.card().is_empty() => w::tag(&p, format!("Nvidia PC · {} · {} GB", a.card(), a.vram_gb()), Tg::Ok),
-        Some(true) => w::tag(&p, a.found.as_ref().map(|f| format!("Hearth Forge on {f}")).unwrap_or_else(|| "Hearth Forge is on".into()), Tg::Ok),
-        Some(false) if a.finding => w::tag(&p, "Looking on your devices…", Tg::Dk),
-        Some(false) => w::tag(&p, "Nvidia PC not reachable", Tg::Warn),
-        None => w::tag(&p, "Looking for the Nvidia PC…", Tg::Dk),
-    };
-    let middle: Element<'_, Msg> = container(row![t(sub, 14.0, p.muted), Space::new().width(Length::Fill), rig::tabs(a), ui::gap(12.0, 1.0), gpu_tag].spacing(8.0).align_y(iced::Center)).width(Length::FillPortion(30)).into();
-    let bar = hearth_ui::describe::title_bar_with(&p, &a.describe, w::mark("HF", "or", 22.0), "Hearth Forge", Some(middle), TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close }, Pal::mix(p.bg, Color::BLACK, 0.3), Msg::Describe(hearth_ui::describe::DMsg::Open));
-    let all = container(column![bar, ui::hline(p.line), gen::tabs_row(a), base]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
-    ui::edges(all.into(), Msg::Resize)
+    }
 }
 
 use hearth_ui::studio::{tile as ktile, Kit};
@@ -1538,14 +1832,43 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> Element<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
+    use iced::keyboard::{key::Named, Event as Kb, Key};
     let mut s = vec![
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
         iced::event::listen_with(|e, status, _id| match e {
             iced::Event::Window(iced::window::Event::FileDropped(p)) => Some(Msg::Dropped(p)),
-            iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Character(c), modifiers, .. }) if status == iced::event::Status::Ignored && modifiers.control() && c.as_str() == "v" => Some(Msg::Paste),
+            // the window's size: one panel at a time when it's narrow (glass::COMPACT_W)
+            iced::Event::Window(iced::window::Event::Opened { size, .. }) | iced::Event::Window(iced::window::Event::Resized(size)) => Some(Msg::Size(size)),
+            iced::Event::Keyboard(Kb::KeyPressed { key: Key::Character(c), modifiers, .. }) if status == iced::event::Status::Ignored && modifiers.control() && c.as_str() == "v" => Some(Msg::Paste),
+            // keys through every control (a text field being typed in keeps its own keys)
+            iced::Event::Keyboard(Kb::KeyPressed { key: Key::Named(n), modifiers, .. }) if status == iced::event::Status::Ignored => match n {
+                Named::Tab if modifiers.shift() => Some(Msg::Key(Nav::Prev)),
+                Named::Tab => Some(Msg::Key(Nav::Next)),
+                Named::ArrowDown => Some(Msg::Key(Nav::Next)),
+                Named::ArrowUp => Some(Msg::Key(Nav::Prev)),
+                Named::ArrowLeft => Some(Msg::Key(Nav::Less)),
+                Named::ArrowRight => Some(Msg::Key(Nav::More)),
+                Named::Enter | Named::Space => Some(Msg::Key(Nav::Go)),
+                Named::Escape => Some(Msg::Key(Nav::Back)),
+                Named::PageUp => Some(Msg::Key(Nav::TabPrev)),
+                Named::PageDown => Some(Msg::Key(Nav::TabNext)),
+                _ => None,
+            },
             _ => None,
         }),
+        // the controller, read by Forge itself (Desktop Mode's helper stands aside: hearth_ui::pad::claim), only while
+        // Forge is the window in front
+        Subscription::run(hearth_ui::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        a.motion.subscription(Msg::Frame),
     ];
+    // the mouse or touch used while the ring shows: the ring goes (only listened for while it shows)
+    if a.focus.is_some() {
+        s.push(iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(iced::touch::Event::FingerPressed { .. }) => Some(Msg::Pointer),
+            _ => None,
+        }));
+    }
     // asked again only while something is being made or got (nothing at rest)
     if a.busy() {
         s.push(iced::time::every(std::time::Duration::from_secs(2)).map(|_| Msg::Tick));
@@ -1575,6 +1898,9 @@ fn main() -> iced::Result {
     if app::handle_cli("hearth-forge-app", "Hearth Forge: real 3D models from a photo or a few words, on your Nvidia PC.\n  --page make|models|made|waiting|settings|rig|animate|rigged|characters|clothing|weapons|monsters") {
         return Ok(());
     }
-    let w = app::window("hearth-forge", (1840.0, 970.0), (1200.0, 680.0));
-    iced::application(App::new, update, shown).title(|_: &App| "Hearth Forge".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    // the controller is Forge's own while it's in front (keys and the D-pad through every control, A to use one)
+    hearth_ui::pad::claim("hearth-forge");
+    // the smallest it goes: a handheld at 200 % (its panels one at a time, glass::COMPACT_W)
+    let w = app::window("hearth-forge", (1840.0, 970.0), (640.0, 400.0));
+    iced::application(App::new, update, shown).title(|a: &App| format!("Hearth Forge {}", subtitle(a.page))).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
 }

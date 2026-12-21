@@ -71,6 +71,8 @@ var PAGES = [
     { id: "power-profiles", file: "SetPowerProfiles.qml", cat: "system", parent: "power", label: "Plugged in, battery & lid", icon: "batt", desc: "Different times and power mode on battery, and what closing the lid does", words: "ac battery profile lid close laptop docked on battery plugged in power mode" },
     { id: "power-awake", file: "SetPowerAwake.qml", cat: "system", parent: "power", label: "Apps keeping it awake", icon: "sleep", desc: "What's holding the screen on or the PC awake right now", words: "inhibit inhibitors blocking sleep awake screen on caffeine" },
     { id: "battery", file: "SetBattery.qml", cat: "system", parent: "power", label: "Battery health & history", icon: "bolt", desc: "Charge cycles, how much it holds, graphs, your devices' batteries", words: "battery health cycles cycle count capacity wear history graph energy bluetooth mouse controller headphones battery" },
+    // Hearth Memory (a Hearth Store app, docs/mockups/hearth-memory): its own page in Hearth's Memory section
+    { id: "hearth-memory", file: "SetHearthMemory.qml", cat: "memory", label: "Hearth Memory", icon: "cpu", desc: "The RAM and the graphics card lending each other memory, how much RAM the graphics may use, heavy work sent to your strong PC", words: "hearth memory unified memory vram gpu memory graphics memory shared memory gtt borrow lend card ram overflow apu handheld igpu games told the real amount ai models split heavy work" },
     { id: "memory", file: "SetMemory.qml", cat: "memory", label: "Memory", icon: "cpu", desc: "Compressed memory (zram), keep memory free, the swap file, what closes when memory runs out", words: "ram memory swap zram swappiness swap file pagefile virtual memory oom out of memory freeze compress keep free", landing: true },
     { id: "storage", file: "SetStorage.qml", cat: "system", label: "Storage", icon: "drive", desc: "Space on your drives, games by size, clean up", words: "disk space clean games by size move games low space", old: "Storage" },
     { id: "restore-points", file: "SetRestorePoints.qml", cat: "system", parent: "storage", label: "Restore points", icon: "clock", desc: "Previous versions of your files: what they hold, delete old ones, free space by itself", words: "restore points snapshots previous versions btrfs space held free space delete old keep pin" },
@@ -184,6 +186,9 @@ var PAGES = [
     { id: "kwin-rules", file: "SetKwinRules.qml", cat: "apps", label: "Window rules", icon: "window", desc: "Make an app's windows open where, how big and how you want", words: "kwin window rules position size desktop keep above no border opacity tearing app class" },
     { id: "browser", file: "SetBrowser.qml", cat: "apps", label: "Web browser", icon: "globe", desc: "Hearth's browser and its settings", words: "web firefox", old: "Web browser" },
     { id: "claude", file: "SetClaude.qml", cat: "ai", label: "Claude", icon: "chat", desc: "Claude on this PC", words: "ai assistant", old: "Claude" },
+    // Let ChatGPT control this PC (the owner, Dec 20, 2026: "get Hearth OS setup to were GPT can Control and do everything
+    // you can do as well"): Hearth Helper's tools, Claude's other connectors and internet for Codex, in one switch
+    { id: "chatgpt", file: "SetChatGPT.qml", cat: "ai", label: "ChatGPT", icon: "chat", desc: "Let ChatGPT control this PC: everything Claude can do here", words: "chatgpt gpt openai codex control this pc connector mcp hearth helper o3de bridge engine tools agents.md" },
 
     // ---- Gaming
     { id: "gaming", file: "SetGaming.qml", cat: "gaming", label: "Gaming", icon: "pad", words: "games stores saves discord", landing: true, ownList: true },

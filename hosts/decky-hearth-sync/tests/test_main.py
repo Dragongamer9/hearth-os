@@ -550,5 +550,45 @@ class QuickAccessMods(unittest.TestCase):
         self.assertEqual(opened, [['/x/hearth-mods', '--page', 'crashes', '--fullscreen']])
 
 
+
+class QuickAccessMemory(unittest.TestCase):
+    """Quick Access › Performance · Hearth Memory: the limit and what graphics uses, read live (board 02)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='hearth-sync-memory-')
+        os.makedirs(os.path.join(self.tmp, 'home'))
+        self.m = load(self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def w(self, rel, text):
+        p = os.path.join(self.tmp, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'w') as f:
+            f.write(text)
+        return p
+
+    def test_nothing_without_hearth_memory(self):
+        self.assertIsNone(self.m.memory_brief(sysfs=self.tmp + '/sys', proc=self.tmp + '/proc', conf=self.tmp + '/none', settings=self.tmp + '/none2'))
+
+    def test_shared_memory_limit_and_use_and_a_restart_waiting(self):
+        G = 1024 ** 3
+        dev = 'sys/class/drm/card0/device/'
+        self.w(dev + 'vendor', '0x1002')
+        self.w(dev + 'mem_info_vram_total', str(G))
+        self.w(dev + 'mem_info_vram_used', str(G // 2))
+        self.w(dev + 'mem_info_gtt_total', str(7 * G))
+        self.w(dev + 'mem_info_gtt_used', str(3 * G))
+        self.w('proc/cmdline', 'root=x quiet')
+        conf = self.w('etc/memory-system.json', json.dumps({'limit': {'gb': 9}}))
+        mine = self.w('home/.config/nimbus/memory.json', json.dumps({'on': True}))
+        b = self.m.memory_brief(sysfs=self.tmp + '/sys', proc=self.tmp + '/proc', conf=conf, settings=mine, run_dir=self.tmp + '/run')
+        self.assertEqual((b['kind'], b['limit'], b['using'], b['next'], b['on']), ('apu', 8 * G, 3 * G + G // 2, 9, True))
+        # this start already has it: nothing waits
+        self.w('proc/cmdline', 'root=x amdgpu.gttsize=9216')
+        b = self.m.memory_brief(sysfs=self.tmp + '/sys', proc=self.tmp + '/proc', conf=conf, settings=mine, run_dir=self.tmp + '/run')
+        self.assertIsNone(b['next'])
+
 if __name__ == '__main__':
     unittest.main()

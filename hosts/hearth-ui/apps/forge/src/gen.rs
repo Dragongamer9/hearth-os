@@ -1114,26 +1114,23 @@ fn cap<'a>(p: &Pal, x: &str) -> E<'a> {
     container(tb(x.to_uppercase(), 11.0, p.muted)).padding(Padding { top: 12.0, right: 0.0, bottom: 6.0, left: 0.0 }).into()
 }
 fn card<'a>(p: &Pal, inner: impl Into<E<'a>>) -> E<'a> {
-    container(inner).padding(16.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))).into()
+    crate::glass::inner_card(p, inner)
 }
+/// A "Send it to" row: "Name · what it makes" as the boards write it (the name bold, what it makes after it).
 fn target<'a>(p: &Pal, label: &str, m: Msg) -> E<'a> {
-    mouse_area(container(row![t(label.to_string(), 14.0, p.text), Space::new().width(Length::Fill), t("›", 14.0, p.muted)].align_y(iced::Center)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))))
-        .on_press(m)
-        .interaction(mouse::Interaction::Pointer)
-        .into()
+    let (name, what) = label.split_once(" · ").unwrap_or((label, ""));
+    crate::k::target(p, name, what, m)
 }
 fn seg_of<'a>(p: &Pal, items: &[String], cur: &str, k: &'static str) -> E<'a> {
-    w::seg(p, items.iter().map(|x| (x.clone(), x == cur, Some(Msg::Gen(GMsg::Set(k, json!(x)))))).collect())
+    crate::k::seg(p, items.iter().map(|x| (x.clone(), x == cur, Some(Msg::Gen(GMsg::Set(k, json!(x)))))).collect())
 }
 fn strs(v: &Value, k: &str) -> Vec<String> {
     arr(v, k).iter().filter_map(|x| x.as_str().map(str::to_string)).collect()
 }
-fn lock<'a>(p: &Pal, v: &Value, k: &'static str) -> E<'a> {
+fn lock<'a>(p: &Pal, v: &Value, key: &'static str) -> E<'a> {
+    let k = key;
     let on = locks(v).iter().any(|x| x == k);
-    mouse_area(container(ui::glyph(if on { ui::G::Lock } else { ui::G::Unlock }, if on { p.accent } else { p.muted }, 14.0, 1.6)).width(Length::Fixed(22.0)))
-        .on_press(Msg::Gen(GMsg::Lock(k)))
-        .interaction(mouse::Interaction::Pointer)
-        .into()
+    crate::k::click(container(ui::glyph(if on { ui::G::Lock } else { ui::G::Unlock }, if on { p.accent } else { p.muted }, 14.0, 1.6)).width(Length::Fixed(22.0)), Msg::Gen(GMsg::Lock(k)), 6.0)
 }
 /// A slider with its lock, its name and what it means now (in US units where it's a size).
 fn slider<'a>(p: &Pal, v: &Value, k: &'static str, name: &str, shown: String) -> E<'a> {
@@ -1141,7 +1138,11 @@ fn slider<'a>(p: &Pal, v: &Value, k: &'static str, name: &str, shown: String) ->
     row![
         lock(p, v, k),
         container(t(name.to_string(), 13.0, p.text)).width(Length::Fixed(110.0)),
-        iced::widget::slider(0.0..=1.0f32, x, move |n| Msg::Gen(GMsg::Set(k, json!((n * 100.0).round() / 100.0)))).step(0.01).style(w::slider_style(p, 1.0)).width(Length::Fill),
+        crate::k::adjust(
+            iced::widget::slider(0.0..=1.0f32, x, move |n| Msg::Gen(GMsg::Set(k, json!((n * 100.0).round() / 100.0)))).step(0.01).style(w::slider_style(p, 1.0)).width(Length::Fill),
+            Msg::Gen(GMsg::Set(k, json!(((x - 0.05).max(0.0) * 100.0).round() / 100.0))),
+            Msg::Gen(GMsg::Set(k, json!(((x + 0.05).min(1.0) * 100.0).round() / 100.0))),
+        ),
         container(t(shown, 12.0, p.muted)).width(Length::Fixed(80.0)).align_x(iced::alignment::Horizontal::Right),
     ]
     .spacing(8.0)
@@ -1159,10 +1160,10 @@ fn piece<'a>(a: &'a App, v: &Value, lk: &'static str, label: &str, text: String,
         r = r.push(t("▾", 12.0, p.muted));
     }
     let boxed = container(r).padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 6.0 }).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0))));
-    let mut c = Column::new().push(mouse_area(boxed).on_press(Msg::Gen(GMsg::Menu(key.clone()))).interaction(mouse::Interaction::Pointer));
+    let mut c = Column::new().push(crate::k::click(boxed, Msg::Gen(GMsg::Menu(key.clone())), p.r(8.0)));
     if a.gn.menu.as_deref() == Some(key.as_str()) {
         if let Some(items) = menu {
-            c = c.push(w::menu(&p, items, 0.0));
+            c = c.push(crate::k::menu(&p, items, 0.0));
         }
     }
     container(c).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }).into()
@@ -1181,7 +1182,7 @@ pub fn tabs_row<'a>(a: &App) -> E<'a> {
 
 fn how<'a>(a: &App, v: &Value) -> E<'a> {
     let md = { let m = s(v, "mode"); if m.is_empty() { if a.page == "clothing" { "ai".to_string() } else if a.page == "weapons" { "roll".to_string() } else { "both".to_string() } } else { m } };
-    w::seg(&a.p, [("ai", "Type it (AI)"), ("roll", "Random + sliders"), ("both", "Both")].iter().map(|(k, l)| (l.to_string(), md == *k, Some(Msg::Gen(GMsg::Mode(k))))).collect())
+    crate::k::seg(&a.p, [("ai", "Type it (AI)"), ("roll", "Random + sliders"), ("both", "Both")].iter().map(|(k, l)| (l.to_string(), md == *k, Some(Msg::Gen(GMsg::Mode(k))))).collect())
 }
 fn mode(a: &App, v: &Value) -> String {
     let m = s(v, "mode");
@@ -1213,8 +1214,8 @@ fn go<'a>(a: &'a App, what: &str) -> E<'a> {
         .center_x(Length::Fill)
         .center_y(Length::Fixed(44.0))
         .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0))));
-    let roll: E<'a> = if busy { roll_inner.into() } else { mouse_area(roll_inner).on_press(Msg::Gen(GMsg::Roll)).interaction(mouse::Interaction::Pointer).into() };
-    let make = w::chip_x(&p, format!("✦ Make {what}"), true, false, Sz::Lg, (!busy).then_some(Msg::Gen(GMsg::Make)));
+    let roll: E<'a> = if busy { roll_inner.into() } else { crate::k::click(roll_inner, Msg::Gen(GMsg::Roll), p.r(10.0)) };
+    let make = crate::k::chip_x(&p, format!("✦ Make {what}"), true, false, Sz::Lg, (!busy).then_some(Msg::Gen(GMsg::Make)));
     let mut c = column![
         row![container(roll).width(Length::FillPortion(2)), container(make).width(Length::FillPortion(3))].spacing(8.0),
         container(t("Roll: from parts, instant and free · Make: AI on the Nvidia PC first, free", 12.0, p.muted)).width(Length::Fill).center_x(Length::Fill).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }),
@@ -1225,13 +1226,13 @@ fn go<'a>(a: &'a App, what: &str) -> E<'a> {
     if a.gn.tripo_ask == Some(g) {
         c = c.push(card(&p, column![
             t(format!("The Nvidia PC isn't reachable. Make it with Tripo3D for {cost} credits?"), 13.0, p.text),
-            row![w::chip(&p, format!("Make it with Tripo3D ({cost})"), true, Sz::Md, Some(Msg::Gen(GMsg::TripoYes))), w::chip(&p, "Not now", false, Sz::Md, Some(Msg::Gen(GMsg::TripoNo)))].spacing(8.0),
+            row![crate::k::chip(&p, format!("Make it with Tripo3D ({cost})"), true, Sz::Md, Some(Msg::Gen(GMsg::TripoYes))), crate::k::chip(&p, "Not now", false, Sz::Md, Some(Msg::Gen(GMsg::TripoNo)))].spacing(8.0),
         ].spacing(8.0)));
     }
     if !a.gn.said.is_empty() && is_gen(a.page) {
         let mut r = Row::new().push(t(a.gn.said.clone(), 12.0, p.text)).spacing(8.0).align_y(iced::Center);
         if a.gn.said.contains("Find the creator") {
-            r = r.push(w::chip(&p, "Find the creator…", false, Sz::Sm, Some(Msg::Gen(GMsg::CreatorFolder))));
+            r = r.push(crate::k::chip(&p, "Find the creator…", false, Sz::Sm, Some(Msg::Gen(GMsg::CreatorFolder))));
         }
         c = c.push(container(r).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     }
@@ -1248,7 +1249,9 @@ fn side<'a>(a: &'a App) -> E<'a> {
     let words_first = md != "roll";
     let sliders = true;
     let k = &a.gn.kinds;
+    hearth_ui::keynav::group("forge-left");
     let mut c = Column::new();
+    let mut foot: Option<E<'a>> = None;
     match g {
         "characters" => {
             c = c.push(w::h2(&p, "Make a character")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
@@ -1281,7 +1284,7 @@ fn side<'a>(a: &'a App) -> E<'a> {
                 c = c.push(x);
             }
             c = c.push(container(t("Always an adult · always clothed", 12.0, p.muted)).padding(Padding { top: 8.0, right: 0.0, bottom: 4.0, left: 0.0 }));
-            c = c.push(go(a, "the character"));
+            foot = Some(go(a, "the character"));
         }
         "clothing" => {
             c = c.push(w::h2(&p, "Make clothing")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
@@ -1313,7 +1316,7 @@ fn side<'a>(a: &'a App) -> E<'a> {
                     let at = next.iter().position(|x| x == col).map(|x| (x + 1) % next.len()).unwrap_or(0);
                     let mut nc = cols.clone();
                     nc[i] = next[at].to_string();
-                    sw = sw.push(mouse_area(w::swatch(w::hex(col), 22.0, 22.0, 6.0)).on_press(Msg::Gen(GMsg::Set("colours", json!(nc)))).interaction(mouse::Interaction::Pointer));
+                    sw = sw.push(crate::k::click(w::swatch(w::hex(col), 22.0, 22.0, 6.0), Msg::Gen(GMsg::Set("colours", json!(nc))), 8.0));
                 }
                 c = c.push(cap(&p, "Pattern and colours")).push(row![seg_of(&p, &strs(k, "patterns"), &s(&v, "pattern"), "pattern"), Space::new().width(Length::Fill), sw].align_y(iced::Center))
                     .push(slider(&p, &v, "frills", "Frills", ["none", "a few", "some", "lots", "lots"][((f(&v, "frills", 0.7) * 4.0).round() as usize).min(4)].to_string()))
@@ -1323,7 +1326,7 @@ fn side<'a>(a: &'a App) -> E<'a> {
             if let Some(x) = say.take() {
                 c = c.push(x);
             }
-            c = c.push(ui::gap(1.0, 10.0)).push(go(a, "the outfit"));
+            foot = Some(go(a, "the outfit"));
         }
         "weapons" => {
             c = c.push(w::h2(&p, "Make weapons and items")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
@@ -1338,9 +1341,9 @@ fn side<'a>(a: &'a App) -> E<'a> {
             let mut items: Vec<(String, bool, Option<Msg>)> = main_w.iter().map(|x| (x.to_string(), kind == *x, Some(Msg::Gen(GMsg::Set("kind", json!(x)))))).collect();
             let more_on = more.contains(&kind);
             items.push((if more_on { format!("{kind} ▾") } else { "More ▾".into() }, more_on, Some(Msg::Gen(GMsg::Menu("more".into())))));
-            let mut wc = Column::new().push(w::seg_k(&p, items, 11.0));
+            let mut wc = Column::new().push(crate::k::seg_k(&p, items, 11.0));
             if a.gn.menu.as_deref() == Some("more") {
-                wc = wc.push(w::menu(&p, more.iter().map(|x| (x.clone(), *x == kind, Msg::Gen(GMsg::Set("kind", json!(x))))).collect(), 160.0));
+                wc = wc.push(crate::k::menu(&p, more.iter().map(|x| (x.clone(), *x == kind, Msg::Gen(GMsg::Set("kind", json!(x))))).collect(), 160.0));
             }
             c = c.push(cap(&p, "Weapon")).push(wc).push(cap(&p, "Item")).push(seg_of(&p, &strs(k, "items"), &kind, "kind"));
             if sliders {
@@ -1358,14 +1361,14 @@ fn side<'a>(a: &'a App) -> E<'a> {
                     strs(k, list).into_iter().map(|x| (x.clone(), s(&v, key) == x, Msg::Gen(GMsg::Set(match key { "blade" => "blade", "guard_mat" => "guard_mat", _ => "grip_mat" }, json!(x))))).collect()
                 };
                 let made_of = format!("{} · {} guard · {} grip ▾", s(&v, "blade"), s(&v, "guard_mat").to_lowercase(), s(&v, "grip_mat").to_lowercase());
-                let mut mc = Column::new().push(mouse_area(container(t(made_of, 13.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(32.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0))))).on_press(Msg::Gen(GMsg::Menu("madeof".into()))).interaction(mouse::Interaction::Pointer));
+                let mut mc = Column::new().push(crate::k::click(container(t(made_of, 13.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(32.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))), Msg::Gen(GMsg::Menu("madeof".into())), 8.0));
                 if a.gn.menu.as_deref() == Some("madeof") {
-                    mc = mc.push(row![w::menu(&p, mats("blade", "metals"), 0.0), w::menu(&p, mats("guard_mat", "guards"), 0.0), w::menu(&p, mats("grip_mat", "grips"), 0.0)].spacing(6.0));
+                    mc = mc.push(row![crate::k::menu(&p, mats("blade", "metals"), 0.0), crate::k::menu(&p, mats("guard_mat", "guards"), 0.0), crate::k::menu(&p, mats("grip_mat", "grips"), 0.0)].spacing(6.0));
                 }
                 let rar = strs(k, "rarities");
                 let cur_r = rar.get(f(&v, "rarity", 3.0) as usize).cloned().unwrap_or_default();
                 c = c.push(cap(&p, "Made of")).push(mc)
-                    .push(cap(&p, "Rarity")).push(w::seg(&p, rar.iter().enumerate().map(|(i, x)| (x.clone(), *x == cur_r, Some(Msg::Gen(GMsg::Set("rarity", json!(i)))))).collect()))
+                    .push(cap(&p, "Rarity")).push(crate::k::seg(&p, rar.iter().enumerate().map(|(i, x)| (x.clone(), *x == cur_r, Some(Msg::Gen(GMsg::Set("rarity", json!(i)))))).collect()))
                     .push(cap(&p, "Element")).push(seg_of(&p, &strs(k, "elements"), &s(&v, "element"), "element"))
                     .push(slider(&p, &v, "engraving", "Engraving", ["none", "a line", "runes", "runes", "covered"][((f(&v, "engraving", 0.5) * 4.0).round() as usize).min(4)].to_string()))
                     .push(slider(&p, &v, "gems", "Gems", format!("{}", (f(&v, "gems", 0.3) * (f(&v, "rarity", 3.0) + 1.0).min(4.0)).round() as i64)));
@@ -1373,7 +1376,7 @@ fn side<'a>(a: &'a App) -> E<'a> {
             if let Some(x) = say.take() {
                 c = c.push(x);
             }
-            c = c.push(ui::gap(1.0, 10.0)).push(go(a, "the weapon"));
+            foot = Some(go(a, "the weapon"));
         }
         _ => {
             c = c.push(w::h2(&p, "Make monsters")).push(ui::gap(1.0, 10.0)).push(how(a, &v));
@@ -1386,9 +1389,9 @@ fn side<'a>(a: &'a App) -> E<'a> {
                 let kind = s(&v, "kind");
                 let kinds: Vec<String> = k.get("monsters").and_then(Value::as_object).map(|o| o.keys().cloned().collect()).unwrap_or_default();
                 let n = kinds.len();
-                let mut kc = Column::new().push(mouse_area(container(t(format!("{kind} · {n} kinds ▾"), 13.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(32.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0))))).on_press(Msg::Gen(GMsg::Menu("mkind".into()))).interaction(mouse::Interaction::Pointer));
+                let mut kc = Column::new().push(crate::k::click(container(t(format!("{kind} · {n} kinds ▾"), 13.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(32.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))), Msg::Gen(GMsg::Menu("mkind".into())), 8.0));
                 if a.gn.menu.as_deref() == Some("mkind") {
-                    kc = kc.push(scrollable(w::menu(&p, kinds.iter().map(|x| (x.clone(), *x == kind, Msg::Gen(GMsg::Set("kind", json!(x))))).collect(), 0.0)).height(Length::Fixed(260.0)));
+                    kc = kc.push(scrollable(crate::k::menu(&p, kinds.iter().map(|x| (x.clone(), *x == kind, Msg::Gen(GMsg::Set("kind", json!(x))))).collect(), 0.0)).height(Length::Fixed(260.0)));
                 }
                 let have = strs(&v, "parts");
                 let mut pr = Row::new().spacing(6.0);
@@ -1398,7 +1401,7 @@ fn side<'a>(a: &'a App) -> E<'a> {
                         prs = prs.push(pr);
                         pr = Row::new().spacing(6.0);
                     }
-                    pr = pr.push(w::chip(&p, part.clone(), have.contains(&part), Sz::Sm, Some(Msg::Gen(GMsg::Toggle("parts", part.clone())))));
+                    pr = pr.push(crate::k::chip(&p, part.clone(), have.contains(&part), Sz::Sm, Some(Msg::Gen(GMsg::Toggle("parts", part.clone())))));
                 }
                 prs = prs.push(pr);
                 let ranks = strs(k, "ranks");
@@ -1409,20 +1412,16 @@ fn side<'a>(a: &'a App) -> E<'a> {
                     .push(cap(&p, "Skin")).push(seg_of(&p, &strs(k, "skins"), &s(&v, "skin"), "skin"))
                     .push(slider(&p, &v, "size", "Size", format!("{ft:.0} ft {}", if matches!(s(&v, "plan").as_str(), "2 legs" | "Flying") { "tall" } else { "across" })))
                     .push(slider(&p, &v, "scary", "Scary", ["cute", "odd", "mean", "nasty", "horrifying"][((f(&v, "scary", 0.75) * 4.0).round() as usize).min(4)].to_string()))
-                    .push(cap(&p, "Rank")).push(w::seg(&p, ranks.iter().enumerate().map(|(i, x)| (x.clone(), *x == cur_rank, Some(Msg::Gen(GMsg::Set("rank", json!(i)))))).collect()));
+                    .push(cap(&p, "Rank")).push(crate::k::seg(&p, ranks.iter().enumerate().map(|(i, x)| (x.clone(), *x == cur_rank, Some(Msg::Gen(GMsg::Set("rank", json!(i)))))).collect()));
             }
             if let Some(x) = say.take() {
                 c = c.push(x);
             }
-            c = c.push(ui::gap(1.0, 10.0)).push(go(a, "the monster"));
+            foot = Some(go(a, "the monster"));
         }
     }
-    container(scrollable(c.padding(Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 0.0 })).height(Length::Fill))
-        .padding(Padding { top: 16.0, right: 8.0, bottom: 16.0, left: 20.0 })
-        .width(Length::Fixed(440.0))
-        .height(Length::Fill)
-        .style(w::side_bg(&p))
-        .into()
+    let _ = &p;
+    crate::glass::side(a, "forge-left", 370.0, c.into(), foot)
 }
 
 fn look_of(v: &Value) -> Look {
@@ -1434,8 +1433,12 @@ fn look_of(v: &Value) -> Look {
     }
 }
 
-fn middle<'a>(a: &'a App) -> E<'a> {
+/// Board: the model behind (its 3D model, or the character creator's own turn of a drawn one), and the middle over
+/// it: the view bar, the note, its card, its state and the cards under it.
+fn middle<'a>(a: &'a App) -> (Option<E<'a>>, E<'a>) {
     let p = a.p;
+    hearth_ui::keynav::group("forge-middle");
+    crate::glass::part(a, 1);
     let g = a.page;
     let v = settings(a, g);
     let pick = picked(a, g);
@@ -1443,22 +1446,22 @@ fn middle<'a>(a: &'a App) -> E<'a> {
     let view = { let x = s(&v, "view"); if x.is_empty() { "real".to_string() } else { x } };
     let light = { let x = s(&v, "light"); if x.is_empty() { "stage".to_string() } else { x } };
     let why = "a character is drawn by the character creator, in its own anime look";
-    let views = w::seg(&p, [("real", "Real"), ("clay", "Clay"), ("wire", "Wire"), ("textures", "Textures")].iter().map(|(k, l)| (l.to_string(), view == *k, Some(Msg::Gen(GMsg::View(k))))).collect());
-    let mut light_c = Column::new().push(w::chip(&p, format!("Light: {light} ▾"), false, Sz::Sm, Some(Msg::Gen(GMsg::Menu("light".into())))));
+    let views = crate::k::seg(&p, [("real", "Real"), ("clay", "Clay"), ("wire", "Wire"), ("textures", "Textures")].iter().map(|(k, l)| (l.to_string(), view == *k, Some(Msg::Gen(GMsg::View(k))))).collect());
+    let mut light_c = Column::new().push(crate::k::chip(&p, format!("Light: {light} ▾"), false, Sz::Sm, Some(Msg::Gen(GMsg::Menu("light".into())))));
     if a.gn.menu.as_deref() == Some("light") {
-        light_c = light_c.push(w::menu(&p, view3d::LIGHTS.iter().map(|l| (l.0.to_string(), l.0 == light, Msg::Gen(GMsg::Light(l.0.to_string())))).collect(), 140.0));
+        light_c = light_c.push(crate::k::menu(&p, view3d::LIGHTS.iter().map(|l| (l.0.to_string(), l.0 == light, Msg::Gen(GMsg::Light(l.0.to_string())))).collect(), 140.0));
     }
     let extra: E<'a> = match g {
-        "characters" => w::chip(&p, if a.gn.face { "Face · Whole body" } else { "Whole body / Face" }, a.gn.face, Sz::Sm, Some(Msg::Gen(GMsg::View("face")))),
+        "characters" => crate::k::chip(&p, if a.gn.face { "Face · Whole body" } else { "Whole body / Face" }, a.gn.face, Sz::Sm, Some(Msg::Gen(GMsg::View("face")))),
         "clothing" => {
             let chars = a.gn.rolled.get("characters").cloned().unwrap_or_default();
             let on = s(&v, "on");
             let name_of = |d: &str| a.gn.items.get(d).map(|x| s(x, "name")).unwrap_or_default();
-            let mut cc = Column::new().push(w::chip(&p, format!("On: {} ▾", if on.is_empty() { "the base".to_string() } else { name_of(&on) }), false, Sz::Sm, Some(Msg::Gen(GMsg::Menu("on".into())))));
+            let mut cc = Column::new().push(crate::k::chip(&p, format!("On: {} ▾", if on.is_empty() { "the base".to_string() } else { name_of(&on) }), false, Sz::Sm, Some(Msg::Gen(GMsg::Menu("on".into())))));
             if a.gn.menu.as_deref() == Some("on") {
                 let mut items = vec![("The base character".to_string(), on.is_empty(), Msg::Gen(GMsg::Set("on", json!(""))))];
                 items.extend(chars.iter().map(|d| (name_of(d), *d == on, Msg::Gen(GMsg::Set("on", json!(d))))));
-                cc = cc.push(w::menu(&p, items, 180.0));
+                cc = cc.push(crate::k::menu(&p, items, 180.0));
             }
             cc.into()
         }
@@ -1466,33 +1469,34 @@ fn middle<'a>(a: &'a App) -> E<'a> {
             let chars = a.gn.rolled.get("characters").cloned().unwrap_or_default();
             let on = s(&v, "hand");
             let name_of = |d: &str| a.gn.items.get(d).map(|x| s(x, "name")).unwrap_or_default();
-            let mut cc = Column::new().push(w::chip(&p, format!("In a hand: {} ▾", if on.is_empty() { "nobody".to_string() } else { name_of(&on) }), false, Sz::Sm, Some(Msg::Gen(GMsg::Menu("hand".into())))));
+            let mut cc = Column::new().push(crate::k::chip(&p, format!("In a hand: {} ▾", if on.is_empty() { "nobody".to_string() } else { name_of(&on) }), false, Sz::Sm, Some(Msg::Gen(GMsg::Menu("hand".into())))));
             if a.gn.menu.as_deref() == Some("hand") {
                 let mut items = vec![("On its own".to_string(), on.is_empty(), Msg::Gen(GMsg::Set("hand", json!(""))))];
                 items.extend(chars.iter().map(|d| (name_of(d), *d == on, Msg::Gen(GMsg::Set("hand", json!(d))))));
-                cc = cc.push(w::menu(&p, items, 180.0));
+                cc = cc.push(crate::k::menu(&p, items, 180.0));
             }
             cc.into()
         }
         _ => {
             let walk = a.gn.play.as_deref() == Some("Walk");
-            w::chip(&p, if walk { "❚❚ Walk" } else { "▶ Walk" }, walk, Sz::Sm, Some(Msg::Gen(GMsg::Play("Walk".into()))))
+            crate::k::chip(&p, if walk { "❚❚ Walk" } else { "▶ Walk" }, walk, Sz::Sm, Some(Msg::Gen(GMsg::Play("Walk".into()))))
         }
     };
-    let mut change_c = Column::new().push(w::chip(&p, "Change it with words…", false, Sz::Sm, pick.is_some().then_some(Msg::Gen(GMsg::Change(String::new())))));
+    let mut change_c = Column::new().push(crate::k::chip(&p, "Change it with words…", false, Sz::Sm, pick.is_some().then_some(Msg::Gen(GMsg::Change(String::new())))));
     if let Some(cw) = &a.gn.change {
         change_c = change_c.push(w::input(&p, "make it red and longer", cw, 13.0, |x| Msg::Gen(GMsg::Change(x))).on_submit(Msg::Gen(GMsg::ChangeGo)).width(Length::Fixed(260.0)).padding(8.0));
     }
-    let tools = row![
-        views,
-        Space::new().width(Length::Fill),
-        extra,
-        w::chip(&p, "↻ Turn it", a.gn.turning, Sz::Sm, Some(Msg::Gen(GMsg::Turn))),
-        light_c,
-        w::chip(&p, "Make again", false, Sz::Sm, pick.is_some().then_some(Msg::Gen(GMsg::Again))),
-        change_c,
-    ]
-    .spacing(8.0);
+    let tools: Element<'_, Msg> = crate::glass::tools(
+        a,
+        Element::from(views),
+        vec![
+            Element::from(extra),
+            Element::from(crate::k::chip(&p, "↻ Turn it", a.gn.turning, Sz::Sm, Some(Msg::Gen(GMsg::Turn)))),
+            Element::from(light_c),
+            Element::from(crate::k::chip(&p, "Make again", false, Sz::Sm, pick.is_some().then_some(Msg::Gen(GMsg::Again)))),
+            Element::from(change_c),
+        ],
+    );
     let _ = why;
     let drawn_note = t("", 1.0, p.muted);
     // the viewport: the model (with its move playing), or the creator's picture of the character
@@ -1576,37 +1580,33 @@ fn middle<'a>(a: &'a App) -> E<'a> {
     let card_el: E<'a> = if cd.is_null() {
         Space::new().into()
     } else {
-        container(column![tb(s(&cd, "name"), 13.0, p.text), t([s(&cd, "line1"), s(&cd, "line2"), s(&cd, "line3"), s(&cd, "line4")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n"), 12.0, p.muted)].spacing(6.0))
-            .padding(14.0)
-            .width(Length::Fixed(260.0))
-            .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(10.0), Some((p.line, 1.0))))
-            .into()
+        crate::glass::card(a, column![tb(s(&cd, "name"), 13.0, p.text), t([s(&cd, "line1"), s(&cd, "line2"), s(&cd, "line3"), s(&cd, "line4")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n"), 12.0, p.muted)].spacing(6.0), 260.0)
     };
-    let note: E<'a> = container(t("Drag to turn it · scroll to zoom", 13.0, p.text))
-        .padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 })
-        .style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, w::blue(), 0.08), p.r(8.0), Some((Pal::mix(p.line, w::blue(), 0.6), 1.0))))
-        .into();
+    let note: E<'a> = crate::glass::note(a, "Drag to turn it · scroll to zoom");
     let (state, steps) = state_line(a, g, &it);
     let bottom_right: E<'a> = match g {
-        "characters" => row![t("Physics", 12.0, p.muted), w::sw(&p, v.get("physics").and_then(Value::as_bool).unwrap_or(true), Some(Msg::Gen(GMsg::Set("physics", json!(!v.get("physics").and_then(Value::as_bool).unwrap_or(true))))))].spacing(8.0).align_y(iced::Center).into(),
-        "clothing" => row![t("Try it on everyone", 12.0, p.muted), w::sw(&p, v.get("everyone").and_then(Value::as_bool).unwrap_or(false), Some(Msg::Gen(GMsg::Set("everyone", json!(!v.get("everyone").and_then(Value::as_bool).unwrap_or(false))))))].spacing(8.0).align_y(iced::Center).into(),
-        "weapons" => row![t("Show the glow", 12.0, p.muted), w::sw(&p, v.get("glow").and_then(Value::as_bool).unwrap_or(true), Some(Msg::Gen(GMsg::Set("glow", json!(!v.get("glow").and_then(Value::as_bool).unwrap_or(true))))))].spacing(8.0).align_y(iced::Center).into(),
+        "characters" => row![t("Physics", 12.0, p.muted), crate::k::sw(&p, v.get("physics").and_then(Value::as_bool).unwrap_or(true), Some(Msg::Gen(GMsg::Set("physics", json!(!v.get("physics").and_then(Value::as_bool).unwrap_or(true))))))].spacing(8.0).align_y(iced::Center).into(),
+        "clothing" => row![t("Try it on everyone", 12.0, p.muted), crate::k::sw(&p, v.get("everyone").and_then(Value::as_bool).unwrap_or(false), Some(Msg::Gen(GMsg::Set("everyone", json!(!v.get("everyone").and_then(Value::as_bool).unwrap_or(false))))))].spacing(8.0).align_y(iced::Center).into(),
+        "weapons" => row![t("Show the glow", 12.0, p.muted), crate::k::sw(&p, v.get("glow").and_then(Value::as_bool).unwrap_or(true), Some(Msg::Gen(GMsg::Set("glow", json!(!v.get("glow").and_then(Value::as_bool).unwrap_or(true))))))].spacing(8.0).align_y(iced::Center).into(),
         _ => {
             let made: Vec<String> = it.get("movesMade").and_then(Value::as_array).map(|x| x.iter().filter_map(|y| y.as_str().map(str::to_string)).collect()).unwrap_or_default();
             let mut r = Row::new().spacing(6.0);
             for mv in ["Idle", "Walk", "Run", "Attack", "Hit", "Die"] {
                 let name = if mv == "Walk" && !made.iter().any(|x| x == "Walk") { made.iter().find(|x| matches!(x.as_str(), "Slither" | "Crawl" | "Fly")).cloned().unwrap_or(mv.to_string()) } else if mv == "Run" && !made.iter().any(|x| x == "Run") { continue } else { mv.to_string() };
                 let have = made.iter().any(|x| *x == name);
-                r = r.push(w::chip(&p, name.clone(), a.gn.play.as_deref() == Some(name.as_str()), Sz::Sm, have.then_some(Msg::Gen(GMsg::Play(name.clone())))));
+                r = r.push(crate::k::chip(&p, name.clone(), a.gn.play.as_deref() == Some(name.as_str()), Sz::Sm, have.then_some(Msg::Gen(GMsg::Play(name.clone())))));
             }
             r.into()
         }
     };
-    let bottom = row![w::tag(&p, state, if steps.contains("…") { Tg::Warn } else { Tg::Ok }), ui::gap(10.0, 1.0), t(steps, 12.0, p.muted), Space::new().width(Length::Fill), bottom_right].align_y(iced::Center);
-    let layers: Vec<E<'a>> = vec![stage, container(column![row![note, Space::new().width(Length::Fill), card_el], Space::new().height(Length::Fill), bottom]).padding(Padding { top: 16.0, right: 16.0, bottom: 16.0, left: 20.0 }).width(Length::Fill).height(Length::Fill).into()];
-    let vp: E<'a> = container(iced::widget::Stack::with_children(layers)).clip(true).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x1e, 0x1b, 0x22), p.r(12.0), Some((p.line, 1.0)))).into();
-    let below = cards_below(a, g, &it);
-    column![tools, drawn_note, ui::gap(1.0, 6.0), vp, ui::gap(1.0, 12.0), below].into()
+    let bottom = row![w::tag(&p, state, if steps.contains("…") { Tg::Warn } else { Tg::Ok }), ui::gap(10.0, 1.0), t(steps, 12.0, p.text), Space::new().width(Length::Fill), bottom_right].align_y(iced::Center);
+    let _ = drawn_note;
+    let over = crate::glass::over(a, row![note, Space::new().width(Length::Fill), card_el].into(), bottom.into());
+    crate::glass::part(a, 2);
+    let below: E<'a> = container(cards_below(a, g, &it)).height(Length::Fixed(176.0)).into();
+    let stage: E<'a> = container(stage).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x1e, 0x1b, 0x22), 0.0, None)).into();
+    let (bg, mid) = crate::glass::split_stage(stage);
+    (bg, crate::glass::middle(a, tools.into(), over, Some(below), mid))
 }
 
 fn state_line(a: &App, g: &str, it: &Value) -> (String, String) {
@@ -1651,7 +1651,7 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
     let p = a.p;
     let nums = it.get("numbers").cloned().unwrap_or(Value::Null);
     let stat = |l: &str, v: String| -> E<'a> { row![t(l.to_string(), 13.0, p.text), Space::new().width(Length::Fill), tb(v, 13.0, p.text)].into() };
-    let reroll = |what: &'static str| -> E<'a> { mouse_area(t(" ↻", 13.0, p.accent)).on_press(Msg::Gen(GMsg::Reroll(what))).interaction(mouse::Interaction::Pointer).into() };
+    let reroll = |what: &'static str| -> E<'a> { crate::k::click(t(" ↻", 13.0, p.accent), Msg::Gen(GMsg::Reroll(what)), 8.0).into() };
     match g {
         "characters" => {
             let st = it.get("settings").cloned().unwrap_or(Value::Null);
@@ -1676,7 +1676,7 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
                 row![t(s(&st, "story"), 12.0, p.muted).width(Length::Fill), reroll("story")],
             ]
             .spacing(4.0);
-            row![card(&p, made_from), card(&p, story)].spacing(12.0).into()
+            row![card(&p, made_from), card(&p, story)].spacing(10.0).height(Length::Fill).into()
         }
         "clothing" => {
             let st = it.get("settings").cloned().unwrap_or(Value::Null);
@@ -1687,7 +1687,7 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
                 let x = m.get(k).cloned().unwrap_or(Value::Null);
                 let f = s(&x, "file");
                 let tile: E<'a> = match a.gn.pics.get(&f) {
-                    Some(h) if !f.is_empty() => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(64.0).into(),
+                    Some(h) if !f.is_empty() => image(h.clone()).content_fit(crate::glass::cover(iced::ContentFit::Fill)).width(Length::Fill).height(64.0).into(),
                     _ => container(t(if m.is_null() { "Shown once it's drawn" } else { "None" }, 11.0, p.muted)).center_x(Length::Fill).center_y(64.0).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))).into(),
                 };
                 let why = if f.is_empty() { s(&x, "from") } else { label.to_string() };
@@ -1695,7 +1695,7 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
             }
             let fit = it.get("fit").cloned().unwrap_or(Value::Null);
             let fit_line = if fit.is_null() { "Turn on Try it on everyone to check it on each character".to_string() } else { arr(&fit, "who").iter().map(|x| format!("{} {}", s(x, "name"), if x.get("ok").and_then(Value::as_bool) == Some(true) { "✓".to_string() } else { format!("✗ ({})", s(x, "worst")) })).collect::<Vec<_>>().join(" · ") };
-            row![card(&p, column![cap(&p, "Its materials (PBR)"), maps]), card(&p, column![cap(&p, "Fit check"), t(fit_line, 13.0, p.text), t(s(&fit, "note"), 12.0, p.muted)].spacing(4.0))].spacing(12.0).into()
+            row![card(&p, column![cap(&p, "Its materials (PBR)"), maps]), card(&p, column![cap(&p, "Fit check"), t(fit_line, 13.0, p.text), t(s(&fit, "note"), 12.0, p.muted)].spacing(4.0))].spacing(10.0).height(Length::Fill).into()
         }
         "weapons" => {
             let game = column![
@@ -1713,7 +1713,7 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
                 row![t(format!("Description: {}", s(it, "description")), 12.0, p.muted).width(Length::Fill), reroll("description")],
             ]
             .spacing(4.0);
-            row![card(&p, game), card(&p, where_)].spacing(12.0).into()
+            row![card(&p, game), card(&p, where_)].spacing(10.0).height(Length::Fill).into()
         }
         _ => {
             let game = column![
@@ -1726,12 +1726,9 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
             .spacing(4.0);
             let wp = nums.get("weapon").cloned().unwrap_or(Value::Null);
             let drops = strs(&nums, "drops").join(" · ");
-            let weapon_link: E<'a> = mouse_area(t(format!("{} ({}) · made in Weapons & items ›", s(&wp, "name"), s(&wp, "rarity")), 13.0, p.accent))
-                .on_press(Msg::Gen(GMsg::Send("drop-weapon")))
-                .interaction(mouse::Interaction::Pointer)
-                .into();
+            let weapon_link: E<'a> = crate::k::click(t(format!("{} ({}) · made in Weapons & items ›", s(&wp, "name"), s(&wp, "rarity")), 13.0, p.accent), Msg::Gen(GMsg::Send("drop-weapon")), 4.0);
             let dr = column![cap(&p, "Drops"), t(drops, 13.0, p.text), weapon_link, t(format!("XP {} · gold {}", nums.get("xp").map(|x| x.to_string()).unwrap_or_default(), s(&nums, "gold")), 13.0, p.text)].spacing(4.0);
-            row![card(&p, game), card(&p, dr)].spacing(12.0).into()
+            row![card(&p, game), card(&p, dr)].spacing(10.0).height(Length::Fill).into()
         }
     }
 }
@@ -1740,9 +1737,9 @@ fn cards_below<'a>(a: &'a App, g: &str, it: &Value) -> E<'a> {
 fn pick_menu<'a>(a: &'a App, k: &'static str, cur: String, items: Vec<String>) -> E<'a> {
     let p = a.p;
     let key = format!("field:{k}");
-    let mut c = Column::new().push(mouse_area(t(format!("{cur} ▾"), 13.0, p.accent)).on_press(Msg::Gen(GMsg::Menu(key.clone()))).interaction(mouse::Interaction::Pointer));
+    let mut c = Column::new().push(crate::k::click(t(format!("{cur} ▾"), 13.0, p.accent), Msg::Gen(GMsg::Menu(key.clone())), 8.0));
     if a.gn.menu.as_deref() == Some(key.as_str()) {
-        c = c.push(w::menu(&p, items.into_iter().map(|x| (x.clone(), x == cur, Msg::Gen(GMsg::SetField(k, x)))).collect(), 150.0));
+        c = c.push(crate::k::menu(&p, items.into_iter().map(|x| (x.clone(), x == cur, Msg::Gen(GMsg::SetField(k, x)))).collect(), 150.0));
     }
     c.into()
 }
@@ -1763,6 +1760,7 @@ fn part_of(a: &App, list: &str, file: &str) -> String {
 fn right<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
     let g = a.page;
+    hearth_ui::keynav::group("forge-right");
     let targets: Vec<(&str, &'static str)> = match g {
         "characters" => vec![("Character creator · keep editing", "creator"), ("Anime game · people (NPCs)", "npcs"), ("Anime game · your hero", "hero"), ("Hearth 3D · open and keep working", "hearth3d"), ("Save as… .vrm .glb", "vrm")],
         "clothing" => vec![("Character creator · Outfit list", "outfits"), ("Anime game · shop and loot", "shop"), ("Pack: my clothing (a mod others can use)", "pack"), ("Save as… .vrm .glb", "vrm")],
@@ -1779,14 +1777,14 @@ fn right<'a>(a: &'a App) -> E<'a> {
     let mut grid = Column::new().spacing(8.0);
     let mut r = Row::new().spacing(8.0);
     for (i, d) in rolled.iter().enumerate() {
-        if i > 0 && i % 3 == 0 {
+        if i > 0 && i % 2 == 0 {
             grid = grid.push(r);
             r = Row::new().spacing(8.0);
         }
         let name = a.gn.items.get(d).map(|x| s(x, "name")).unwrap_or_default();
         let pic: E<'a> = if matches!(g, "characters" | "clothing") {
             match a.gn.pics.get(&format!("{d}/picture.png")) {
-                Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fill).into(),
+                Some(h) => image(h.clone()).content_fit(crate::glass::cover(iced::ContentFit::Contain)).width(Length::Fill).height(Length::Fill).into(),
                 None => container(t("drawing…", 11.0, p.muted)).center(Length::Fill).into(),
             }
         } else {
@@ -1801,29 +1799,51 @@ fn right<'a>(a: &'a App) -> E<'a> {
         ]))
         .clip(true)
         .width(Length::FillPortion(1))
-        .height(Length::Fixed(150.0))
+        .height(Length::Fixed(64.0))
         .style(ui::boxed(Color::from_rgb8(0x1a, 0x16, 0x14), p.r(10.0), Some(if *d == cur { (p.accent, 2.0) } else { (p.line, 1.0) })));
-        r = r.push(mouse_area(tile).on_press(Msg::Gen(GMsg::Pick(d.clone()))).interaction(mouse::Interaction::Pointer));
+        r = r.push(crate::k::click(tile, Msg::Gen(GMsg::Pick(d.clone())), 8.0));
     }
-    for _ in rolled.len() % 3..if rolled.len() % 3 == 0 { 0 } else { 3 } {
+    for _ in rolled.len() % 2..if rolled.len() % 2 == 0 { 0 } else { 2 } {
         r = r.push(Space::new().width(Length::FillPortion(1)));
     }
     grid = grid.push(r);
     let kept = match g {
-        "characters" => "Every character kept in ~/Hearth/Forge/characters with its words, locks and settings",
-        "clothing" => "Every outfit kept in ~/Hearth/Forge/clothing and shows up in the creator's Outfit tab",
-        "weapons" => "Rolling makes the shape from parts at once; AI adds the fine detail (Make) when you want it",
-        _ => "Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers",
+        "characters" => "Every character kept in ~/Hearth/Forge/characters with its words, locks and settings · ",
+        "clothing" => "Every outfit kept in ~/Hearth/Forge/clothing and shows up in the creator's Outfit tab · ",
+        "weapons" => "Every weapon and item kept in ~/Hearth/Forge/weapons and ~/Hearth/Forge/items · ",
+        _ => "Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers · ",
     };
-    container(scrollable(column![w::h2(&p, "Send it to"), ui::gap(1.0, 10.0), ts, cap(&p, "Rolled · pick one, lock what you like, roll again"), grid, container(t(kept, 12.0, p.muted)).padding(Padding { top: 12.0, right: 0.0, bottom: 0.0, left: 0.0 })]).height(Length::Fill))
-        .padding(Padding { top: 16.0, right: 18.0, bottom: 16.0, left: 18.0 })
-        .width(Length::Fixed(360.0))
-        .height(Length::Fill)
-        .into()
+    let hint = if g == "weapons" { "Rolling makes the shape from parts at once; AI adds the fine detail (Make) when you want it" } else { "Pick one, lock what you like, roll again." };
+    let body = column![
+        w::h2(&p, "Send it to"),
+        ui::gap(1.0, 10.0),
+        ts,
+        cap(&p, "Rolled"),
+        t(hint, 12.0, p.text),
+        cap(&p, "Made lately"),
+        grid,
+        container(row![t(kept, 12.0, p.muted), crate::k::link(&p, "Edit layout", 12.0, Msg::Describe(hearth_ui::arrange::edit_layout()))].wrap()).padding(Padding { top: 12.0, right: 0.0, bottom: 0.0, left: 0.0 }),
+    ];
+    crate::glass::side(a, "forge-right", 330.0, body.into(), None)
 }
 
-pub fn page<'a>(a: &'a App) -> E<'a> {
-    row![side(a), container(middle(a)).padding(Padding { top: 16.0, right: 18.0, bottom: 16.0, left: 18.0 }).width(Length::Fill).height(Length::Fill), container(right(a)).style(hearth_oss_kit_a::glass_box(&a.p, a.p.text, Color::TRANSPARENT, 0.0, Some((a.p.line, 1.0))))].height(Length::Fill).into()
+/// Boards Characters, Clothing, Weapons and Monsters in the Liquid Glass look: the model behind, the three panels over it.
+pub fn page<'a>(a: &'a App) -> crate::glass::Page<'a> {
+    crate::glass::only(a, 0, 3);
+    let left = side(a);
+    crate::glass::only(a, 1, 3);
+    let (stage, middle) = middle(a);
+    crate::glass::only(a, 2, 3);
+    let right = right(a);
+    crate::glass::only(a, 0, 0);
+    let (bold, after) = credit();
+    let names = match a.page {
+        "characters" => "Make a character",
+        "clothing" => "Make clothing",
+        "weapons" => "Make weapons",
+        _ => "Make monsters",
+    };
+    crate::glass::Page { stage, body: crate::glass::Body::Three { left, middle, right, names: [names, "The model", "Send it to"] }, credit: (bold, after) }
 }
 
 pub fn credit() -> (&'static str, &'static str) {
