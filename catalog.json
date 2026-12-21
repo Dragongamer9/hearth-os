@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 292,
+  "serial": 293,
   "apps": [
     {
       "id": "command-center",
@@ -2456,17 +2456,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-pilot",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-pilot",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pilot-1.18.1/hearth-pilot-1.18.1.tar.gz",
-        "sha256": "ae5cf3689576a41b4544caa0b7ff0d8d33a6a8654ab44a37e23fc29b011957d7",
-        "size": 7929174,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pilot-1.18.2/hearth-pilot-1.18.2.tar.gz",
+        "sha256": "7ba33d9b5ce0836be54d5195c87e256e5080dd244e20498a61d5eb0ffc961fc8",
+        "size": 7921979,
         "notes": [
-          "New: Hearth Pilot. Hold Super+Space (or View + Guide) and say what you want done",
-          "Presses buttons straight through your apps, about 900 clicks a minute",
-          "Always asks before it sends, deletes for good, buys or changes settings",
-          "Plays single-player games turn by turn, and in real time with the game brain on an NVIDIA card"
+          "ChatGPT can be Hearth Pilot's brain, through your ChatGPT plan"
         ]
       },
       "group": "apps",
