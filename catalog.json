@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 287,
+  "serial": 288,
   "apps": [
     {
       "id": "command-center",
@@ -1761,17 +1761,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-helper",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-helper",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.6/hearth-helper-1.18.6.tar.gz",
-        "sha256": "e7758b5d0080dec16fc88ab82ed81f6712e61b9c6c180b263524e75a480f7b1d",
-        "size": 7722789,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.7/hearth-helper-1.18.7.tar.gz",
+        "sha256": "5d55484551b404b63b72eb043ae625f478a41b77cb1ec8d559931877a9ac4337",
+        "size": 7781992,
         "notes": [
-          "ChatGPT and Grok Build get everything Claude does: the same 25 tools, the yes in their own chat, and their own name in What the helper changed",
-          "ChatGPT shows as connected even after its app reformats its settings; a wrong name is fixed with Put it right (only Hearth's lines change, a backup is kept)",
-          "Long commands get up to 5 minutes in ChatGPT instead of 1",
-          "New ChatGPT and Grok Build card in the Helper window"
+          "Let ChatGPT control this PC: sets up ChatGPT and Codex with the same Hearth Helper tools as Claude"
         ]
       },
       "group": "apps",
