@@ -374,6 +374,7 @@ impl App {
         let title = if title.is_empty() { self.photos.first().map(|p| p.0.rsplit_once('.').map(|x| x.0).unwrap_or(p.0.as_str()).replace(['-', '_'], " ")).unwrap_or_else(|| "A model".into()) } else { title };
         json!({"title": ui::fit(&title, 60), "mode": self.pref("mode", "photo"), "words": words, "model": self.model().id, "detail": self.pref("detail", "high"),
                "textures": self.pref("textures", "pbr"), "textureSize": self.pref("texsize", "2k"), "realSize": self.pref("realSize", "1 ft tall"), "seed": seed,
+               "sameAgain": self.pref("sameAgain", "off") == "on", "page": self.page,
                "photoName": self.photos.first().map(|p| p.0.clone()).unwrap_or_default()})
     }
     pub fn fetch_for(&mut self, id: &str) -> Task<Msg> {
@@ -660,7 +661,13 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let s = (hearth_oss::now() as u64).wrapping_mul(6364136223846793005).wrapping_add(std::process::id() as u64) % 99_999 + 1;
             a.set("seed", json!(s));
         }
-        Msg::Make => return make(a, None, a.seed()),
+        Msg::Make => {
+            if a.pref("sameAgain", "off") != "on" {
+                let s = (hearth_oss::now() as u64).wrapping_mul(6364136223846793005).wrapping_add(std::process::id() as u64) % 99_999 + 1;
+                a.set("seed", json!(s));
+            }
+            return make(a, None, a.seed());
+        }
         Msg::MakeAgain => {
             let s = a.seed() + 1;
             a.set("seed", json!(s));
@@ -1290,7 +1297,8 @@ fn make_side(a: &App) -> Element<'_, Msg> {
         w::kv(&p, "Textures", segp(a, "textures", "pbr", &[("none", "None"), ("colour", "Colour"), ("pbr", "Real (PBR)")])),
         w::kv(&p, "Texture size", segp(a, "texsize", "2k", &[("1k", "1K"), ("2k", "2K"), ("4k", "4K")])),
         w::kv(&p, "Real size", k::input(w::input(&p, "1 ft tall", &real_size, 12.0, Msg::RealSize).on_submit(Msg::Set("realSize", json!(real_size.clone()))).width(Length::Fixed(110.0)), "forge-realsize")),
-        w::kv(&p, "Same result again", k::field(&p, format!("{} ↻", forge::spaced(a.seed())), 110.0, Some(Msg::NewSeed))),
+        // Off: every Make gets a new seed (the owner, Dec 21: "from words" made the same picture every run); On: this seed again
+        w::kv(&p, "Same result again", iced::widget::row![segp(a, "sameAgain", "off", &[("off", "Off"), ("on", "On")]), k::field(&p, format!("{} ↻", forge::spaced(a.seed())), 90.0, Some(Msg::NewSeed))].spacing(6.0)),
     ]
     .spacing(4.0);
     let can = a.up == Some(true);

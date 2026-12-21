@@ -1428,3 +1428,75 @@ class PrebuiltParts(unittest.TestCase):
         self.assertRegex(sha, r'^[0-9a-f]{64}$')
         self.assertTrue(self.h.build_tools_dir().startswith(self.h.RUNTIMES))
         self.assertIn('cuda-version=12.8', self.h.BUILD_TOOLS_PKGS, 'the CUDA PyTorch is built with (the RTX 50s need 12.8)')
+
+
+class WordsMakeCharacters(unittest.TestCase):
+    """Dec 21: "from words" made coins for characters. Every run of "Eris Grey rat, Adult" got the same seed (71204) and a
+    square product-photo picture with a 315 px figure in a 1024 px frame, so the model came out coin-shaped."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.h = helper(self.tmp)
+
+    def graph_for(self, ask):
+        h, sent = self.h, {}
+        d = os.path.join(self.tmp, 'job')
+        os.makedirs(d, exist_ok=True)
+
+        class R:
+            def __init__(self, data): self.data = data
+            def read(self): return self.data
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def urlopen(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith('/object_info/CheckpointLoaderSimple'):
+                return R(json.dumps({'CheckpointLoaderSimple': {'input': {'required': {'ckpt_name': [['model.safetensors']]}}}}).encode())
+            if url.endswith('/prompt'):
+                sent['g'] = json.loads(req.data)['prompt']
+                return R(b'{"prompt_id": "p"}')
+            if '/history/' in url:
+                return R(json.dumps({'p': {'outputs': {'7': {'images': [{'filename': 'a.png'}]}}}}).encode())
+            return R(b'\x89PNG')
+
+        real, h.urllib.request.urlopen = h.urllib.request.urlopen, urlopen
+        real_sleep, h.time.sleep = h.time.sleep, lambda s: None
+        try:
+            h.picture_from_words(ask, d)
+        finally:
+            h.urllib.request.urlopen, h.time.sleep = real, real_sleep
+        return sent['g'], h.read_json(os.path.join(d, 'ask.json'), {})
+
+    def test_a_character_gets_a_tall_full_body_picture(self):
+        g, _ = self.graph_for({'words': 'Eris Grey rat, Adult', 'seed': 71204})
+        self.assertEqual((g['4']['inputs']['width'], g['4']['inputs']['height']), (832, 1216))
+        self.assertIn('full body from head to feet', g['2']['inputs']['text'])
+        self.assertNotIn('product photo', g['2']['inputs']['text'])
+
+    def test_an_object_keeps_the_square_product_photo(self):
+        g, _ = self.graph_for({'words': 'a rusty iron lantern', 'seed': 5})
+        self.assertEqual((g['4']['inputs']['width'], g['4']['inputs']['height']), (1024, 1024))
+        self.assertIn('product photo', g['2']['inputs']['text'])
+
+    def test_characters_page_counts_as_a_character(self):
+        self.assertTrue(self.h.is_person({'words': 'Eris', 'page': 'characters'}))
+
+    def test_a_new_picture_each_run_unless_same_again(self):
+        seeds = {self.graph_for({'words': 'Eris Grey rat, Adult', 'seed': 71204})[0]['5']['inputs']['seed'] for _ in range(4)}
+        self.assertGreater(len(seeds), 1, 'every run got the same picture')
+        g, ask = self.graph_for({'words': 'Eris Grey rat, Adult', 'seed': 71204, 'sameAgain': True, 'pictureSeed': 4242})
+        self.assertEqual(g['5']['inputs']['seed'], 4242)
+
+    def test_a_small_figure_in_a_big_frame_is_refused(self):
+        from PIL import Image
+        img = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+        img.paste((200, 100, 50, 255), (450, 360, 580, 675))  # 130 x 315 px, like the coin's picture
+        self.assertLess(self.h.figure_cover(img), self.h.MIN_COVER)
+        sword = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+        sword.paste((200, 200, 200, 255), (60, 480, 960, 540))  # long and thin, across the frame
+        self.assertGreaterEqual(self.h.figure_cover(sword), self.h.MIN_COVER)
+        tall = Image.new('RGBA', (832, 1216), (0, 0, 0, 0))
+        tall.paste((90, 90, 90, 255), (280, 60, 560, 1160))  # a full-body character
+        self.assertGreaterEqual(self.h.figure_cover(tall), self.h.MIN_COVER)
