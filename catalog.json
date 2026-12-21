@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 289,
+  "serial": 290,
   "apps": [
     {
       "id": "command-center",
@@ -218,15 +218,15 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.34",
+        "version": "1.18.35",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.34/mantel-1.18.34.tar.gz",
-        "sha256": "99879a7f05e9923fcdd61eff1b4ea65e24656581b5597f96f933db297194ad2d",
-        "size": 11175470,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.35/mantel-1.18.35.tar.gz",
+        "sha256": "3c078e705d6e7188abe23d6e67ab87b740033f3b1f31e6e73eac700f02d72fcb",
+        "size": 11171121,
         "notes": [
-          "Settings › Hearth network: your devices now show their state and address, plus Send a file, Wake and Turn on by itself",
-          "The home server's services and Remote desktop use the Hearth network first"
+          "Settings › Hearth › AI › ChatGPT and Settings › Hearth › Memory pages",
+          "Ithil can send her model work to your strong PC"
         ]
       },
       "group": "desktop"
