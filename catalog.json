@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 294,
+  "serial": 295,
   "apps": [
     {
       "id": "command-center",
@@ -1497,17 +1497,19 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.12",
+        "version": "1.18.13",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.12/hearth-forge-app-1.18.12.tar.gz",
-        "sha256": "f61c31f8f40a668a3e42d0b46f440807ec7a5e00646027d76c07d1a105d89e04",
-        "size": 8837757,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.13/hearth-forge-app-1.18.13.tar.gz",
+        "sha256": "85586b4a8c00fc1c09d003807ecde87dc5e8cc0ad24327722173269c00432e33",
+        "size": 8917285,
         "notes": [
-          "New Liquid Glass look on every page",
-          "A finished model shows with its real textures instead of dots, plus Open in viewer",
-          "Works with controller, keyboard, mouse and touch, and fits handhelds",
-          "Send heavy work to your strong PC (Hearth Memory)"
+          "Characters and clothing are drawn again (Error 18 fixed)",
+          "Send it to › Adventurer 5M · print it, with a summary before Print",
+          "20 of 22 models now Get without NVIDIA's CUDA toolkit; Lyra 2.0 and Pixal3D offer Get the build tools",
+          "Models that need a Hugging Face licence show Open the page, Add your key and Try again",
+          "Models come from your own R2 bucket first",
+          "From words: characters get a full-body picture and a new one each run, no more coins"
         ]
       },
       "group": "apps",
