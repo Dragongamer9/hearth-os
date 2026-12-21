@@ -52,6 +52,11 @@ var ENTRIES = [
 "i": "trash"
 },
 {
+"t": "Your picture models",
+"p": "ai-models",
+"i": "image"
+},
+{
 "t": "Keep uploading new ones",
 "p": "ai-models",
 "i": "sync"
