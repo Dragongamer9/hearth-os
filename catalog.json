@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 291,
+  "serial": 292,
   "apps": [
     {
       "id": "command-center",
@@ -2532,6 +2532,36 @@
       "licence": "GPL-3.0",
       "tagline": "Temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen",
       "about": "For a cooler with its own little screen (like Corsair's Nautilus II RS LCD): the CPU's and graphics card's temperatures, the coolant, fans and pump when your PC reports them, the clock and the weather, your own picture or GIF, the song playing, and Ithil when she has something to say, taking turns. While you play, it shows your frames a second and how hot the card runs, and when something gets too hot it switches to temperatures and tells you. It never becomes a desktop screen. Off until you turn it on. Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
+      "id": "part-hearth-memory-app",
+      "name": "Hearth Memory",
+      "kind": "app",
+      "part": {
+        "id": "hearth-memory-app",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-memory-app",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-memory-app-1.18.1/hearth-memory-app-1.18.1.tar.gz",
+        "sha256": "e54bc204736d18d6b720156159021d6c5db3076f8e13ba9d5912dfad5cbcd75d",
+        "size": 7734176,
+        "notes": [
+          "New: Hearth Memory, the graphics card and RAM lending each other spare memory, a graphics limit for handhelds, and your devices helping each other. Off until you turn it on"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-memory-app",
+      "inImage": false,
+      "short": "Memory",
+      "card": "The RAM and the graphics memory, lending each other",
+      "icon": "HM",
+      "from": "#9b8cff",
+      "to": "#5b4bd6",
+      "partId": "hearth-memory-app",
+      "builtOn": "Hearth's own",
+      "licence": "GPL-3.0",
+      "tagline": "The RAM and the graphics memory, lending each other what they aren't using",
+      "about": "See the RAM and the graphics memory as one pool. On a PC with a graphics card, each side borrows what the other isn't using, the card always getting its memory back first. On a handheld or built-in graphics, choose how much of the shared memory the graphics may use, and games are told the real amount instead of picking Low. Your devices can keep caches on each other and send the heavy work to the strong PC over Hearth Link. Off until you turn it on, and it never restarts by itself: a new graphics limit keeps the old one in the boot menu and goes back to it by itself if it doesn't start. Its helper is put on the system once with your administrator's password. Works with a controller, a mouse or touch. Get it from the Hearth Store, which keeps it up to date."
     }
   ],
   "tests": [
