@@ -1486,7 +1486,9 @@ def picture(d, size='600x900'):
         spec = outfit_spec(st, on)
     if not (prog and base and spec):
         return []
-    out = tempfile.mkdtemp(prefix='forge-shot-')
+    # Made inside the character's own folder: /tmp is another drive (tmpfs), and os.replace can't move across drives
+    # (Error 18, every character since Dec 20 had only gen.json).
+    out = tempfile.mkdtemp(prefix='.forge-shot-', dir=d)
     try:
         env = dict(os.environ, CREATOR_SHOT_SIZE=size)
         r = subprocess.run([prog, base, '--shot', out, spec + '+portrait', spec + '+portrait+close'], cwd=creator_dir(), env=env, capture_output=True, timeout=600)
