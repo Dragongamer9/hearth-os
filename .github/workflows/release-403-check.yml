@@ -1,0 +1,31 @@
+# A one-off check (Dec 22): why GitHub refuses Settings 1.18.33's release (403). Hidden drafts only, deleted at once.
+name: Release 403 check
+on:
+  push:
+    branches: [hearth/release-403-check]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: d279e339dac317e6695b75a0643cfecccd390871
+      SEND: "Settings › Hearth › 3D printers and Settings › Hearth › AI › Model storage"
+    steps:
+      - run: |
+          try() {
+            name=$1 tag=$2 target=$3 body=$4
+            jq -n --arg t "$tag" --arg s "$target" --arg b "$body" '{tag_name:$t,target_commitish:$s,name:$t,body:$b,draft:true}' > /tmp/in.json
+            code=$(curl -s -o /tmp/out.json -D /tmp/h -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" -d @/tmp/in.json)
+            id=$(jq -r '.id // empty' /tmp/out.json)
+            [ -n "$id" ] && curl -s -X DELETE -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/$id"
+            echo "::notice title=$name::$code $(jq -r '.message // "made and deleted"' /tmp/out.json) $(grep -i 'x-accepted-github-permissions' /tmp/h | tr -d '\r')"
+          }
+          try "settings 33, its notes" part-hearth-settings-app-1.18.33 "$SHA" "$SEND"
+          try "settings 33, plain notes" part-hearth-settings-app-1.18.33 "$SHA" "Settings update"
+          try "settings 34, plain notes" part-hearth-settings-app-1.18.34 "$SHA" "Settings update"
+          try "forge 14, plain notes" part-hearth-forge-app-1.18.14 "$SHA" "Forge update"
+          try "forge 14, older target" part-hearth-forge-app-1.18.14 f2bceb071e0c837b7e59d9f686928155963721b2 "Forge update"
+          try "settings 33, older target" part-hearth-settings-app-1.18.33 f2bceb071e0c837b7e59d9f686928155963721b2 "Settings update"
