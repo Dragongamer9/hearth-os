@@ -389,7 +389,7 @@ class NoDeadWidgetMenus(unittest.TestCase):
         self.assertIn('SettingsNav.blocks.startEdit(n || "", "")', w)
         d = (SHELL / 'Desktop.qml').read_text()
         self.assertIn('if (wg && wg.blocksOwn) {', d)
-        self.assertIn('"Edit this room\'s desktop…"', d)
+        self.assertIn('"Edit desktop…"', d)
 
 
 class NoReservedNames(unittest.TestCase):
