@@ -3798,7 +3798,8 @@ fn editor<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, body: Element<'a, M>, map
                 let l = Rectangle { width: l.width.max(3.0), height: l.height.max(3.0), ..l };
                 marks.push(Mark::Fill(l, p.accent));
                 marks.push(Mark::Fill(Rectangle { x: l.x - 2.0, y: l.y - 2.0, width: l.width + 4.0, height: l.height + 4.0 }, Pal::a(p.accent, 0.25)));
-                layer.push(at(note(&p, say.clone()), l.x + 14.0, l.y + l.height + 10.0));
+                let w = say.chars().count() as f32 * 7.2 + 24.0;   // (never under the blocks beside the stage)
+                layer.push(at(note(&p, say.clone()), (l.x + 14.0).clamp(ox + 4.0, (ox + root.w - w - 4.0).max(ox + 4.0)), l.y + l.height + 10.0));
             }
             Some(Target::Free { abs, .. }) => {
                 let a = stage.to(*abs);
