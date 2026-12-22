@@ -332,7 +332,7 @@ PanelWindow {
             visible: !!r && !mover.active
             x: r ? r.x * ed.k : 0; y: r ? r.y * ed.k : 0; width: r ? r.w * ed.k : 0; height: r ? r.h * ed.k : 0
             Rectangle { anchors.fill: parent; radius: 22; color: "transparent"; border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.35) }
-            Text { anchors.centerIn: parent; text: "+ empty: drop a block or press here"; color: Theme.text; opacity: 0.85; font.family: Theme.font; font.pixelSize: 16 }
+            Text { anchors.centerIn: parent; width: parent.width - 20; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: parent.width > 330 ? "+ empty: drop a block or press here" : "+ add a block"; color: Theme.text; opacity: 0.85; font.family: Theme.font; font.pixelSize: 16 }
             MouseArea { anchors.fill: parent; onClicked: { if (ed.narrow) ed.galleryFocus = true; else gsearch.forceActiveFocus(); } }
         }
         // where the dragged block will land (dashed)
@@ -475,7 +475,7 @@ PanelWindow {
                 // them (the picked one's; the corner grip always shows). Always here, only shown and pressed when they
                 // count, so picking a block never takes the grip out from under the press.
                 Repeater {
-                    model: [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]]
+                    model: [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1]]   // (the fourth corner is the −'s)
                     delegate: Item {
                         id: grip
                         required property var modelData
@@ -627,9 +627,11 @@ PanelWindow {
                     Row {
                         id: tabs; anchors.centerIn: parent; spacing: 4
                         Repeater {
+                            // (no Game Mode here since Dec 22: that page belongs to Hearth's older Game Mode, and Game
+                            // Mode is Steam's now, so what you made there never showed anywhere)
                             // hand-3: a narrow screen shows the board's four (Today and an app's page open the
                             // editor from their own ✎ Edit and Edit Home, so nothing is out of reach)
-                            model: [{ id: "desktop", t: "Desktop" }, { id: "bardock", t: ed.narrow ? "Bar" : "Bar & dock" }, { id: "lock", t: ed.narrow ? "Lock" : "Lock screen" }, { id: "gamemode.home", t: "Game Mode" }]
+                            model: [{ id: "desktop", t: "Desktop" }, { id: "bardock", t: ed.narrow ? "Bar" : "Bar & dock" }, { id: "lock", t: ed.narrow ? "Lock" : "Lock screen" }].concat(ed.surf.indexOf("gamemode.") === 0 ? [{ id: ed.surf, t: "Game Mode" }] : [])
                                 .concat(ed.narrow && ed.surf !== "today" && ed.surf.indexOf("app.") !== 0 ? [] : [{ id: "today", t: "Today" }, { id: "app", t: "An app ▾" }])
                             delegate: Chip {
                                 required property var modelData

@@ -21,6 +21,8 @@ Rectangle {
     property bool askHere: true
     // in a block of the one block system (BlockFace.qml): that block's own glass is behind it, so no card of its own
     property bool bare: false
+    // in a block, its words fill it: a short one ("3 days") as big as the clock's, a long one smaller
+    readonly property int big: !bare ? 20 : Math.round(Math.max(18, Math.min(64, height * 0.34, width * 1.5 / Math.max(4, String(out ? out.title || out.name || "" : "").length))))
     radius: st.corners !== undefined ? st.corners : 10
     color: bare ? "transparent" : st.colour || "#121212"
     border.width: bare ? 0 : 2; border.color: Qt.rgba(1, 0.48, 0.18, 0.55)
@@ -64,7 +66,7 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 18 }
         spacing: 6
         visible: !!ob.out && ob.out.ok === true
-        Text { width: parent.width; text: ob.out ? ob.out.title || ob.out.name || "" : ""; color: ob.ink; font.family: ob.fontName; font.pixelSize: ob.st.size || 20; font.weight: Font.DemiBold; elide: Text.ElideRight }
+        Text { width: parent.width; text: ob.out ? ob.out.title || ob.out.name || "" : ""; color: ob.ink; font.family: ob.fontName; font.pixelSize: ob.st.size || ob.big; font.weight: Font.DemiBold; elide: Text.ElideRight }
         Rectangle {
             visible: !!ob.out && ob.out.progress !== null && ob.out.progress !== undefined
             width: parent.width; height: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18)
@@ -72,7 +74,7 @@ Rectangle {
         }
         Repeater {
             model: ob.out && ob.out.lines ? ob.out.lines : []
-            delegate: Text { required property var modelData; text: modelData; color: ob.bare && !pic.visible ? ob.ink : Qt.rgba(1, 1, 1, 0.8); opacity: ob.bare ? 0.85 : 1; font.family: ob.fontName; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
+            delegate: Text { required property var modelData; text: modelData; color: ob.bare && !pic.visible ? ob.ink : Qt.rgba(1, 1, 1, 0.8); opacity: ob.bare ? 0.85 : 1; font.family: ob.fontName; font.pixelSize: ob.bare ? Math.max(13, Math.round(ob.big * 0.42)) : 13; width: parent.width; elide: Text.ElideRight }
         }
     }
 

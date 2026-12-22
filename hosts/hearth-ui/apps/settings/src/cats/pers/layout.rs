@@ -2,7 +2,7 @@
 //! well"): one page for how the whole desktop is laid out, on the one Blocks system. It had a drawing of the screen with
 //! bars to drag things into, an editor of its own that knew half of what a bar can hold; everything is now edited where
 //! it is, with Blocks: Edit with Blocks opens the editor on each place (your desktop, the bar and dock, Today, quick
-//! settings, the lock screen, Game Mode), and Describe it opens it ready to type in. Here stay the ready-made layouts
+//! settings, the lock screen), and Describe it opens it ready to type in. Here stay the ready-made layouts
 //! with their pictures (the one in use marked) and yours, the bars (the main one and extra panels: edge, style, height,
 //! hiding), The whole desktop (app menu, dock, window buttons), Share…, Open a layout file…, Back to (the layout), Save as
 //! my own….
@@ -392,8 +392,7 @@ const PLACES: &[(G, &str, &str, &[&str])] = &[
     (G::Menu, "Bar and dock", "What's in the bar, where it is, how big", &["bardock", "open"]),
     (G::Bell, "Today", "The sheet with your notifications", &["blocks", "editSurf", "today"]),
     (G::Gear, "Quick settings", "Its switches and sliders", &["quick", "edit"]),
-    (G::Shield, "Lock screen", "What shows before you sign in", &["blocks", "editSurf", "lock"]),
-    (G::Pad, "Game Mode", "Hearth's own Game Mode home", &["blocks", "editSurf", "gamemode.home"]),
+    (G::Shield, "Lock screen", "What shows while it's locked", &["blocks", "editSurf", "lock"]),
 ];
 
 fn places<'a>(p: &Pal) -> E<'a> {
@@ -605,7 +604,7 @@ mod tests {
     #[test]
     fn every_place_opens_the_one_editor() {
         // the owner, Dec 22: everything under the new Blocks system; this page has no editor of its own any more
-        assert_eq!(PLACES.len(), 6);
+        assert_eq!(PLACES.len(), 5);
         for (_, name, _, open) in PLACES {
             assert!(["blocks", "bardock", "quick"].contains(&open[0]), "{name}");
         }

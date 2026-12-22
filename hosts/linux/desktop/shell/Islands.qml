@@ -93,7 +93,7 @@ PanelWindow {
             .map(i => ({ item: i, radius: i.pill && !floating ? Theme.r(i.height / 2) : i.rad }));
     }
     property Item glassStrip: null
-    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = isl; item.items = Qt.binding(() => isl.glassShapes); item.on = Qt.binding(() => Theme.glassOn && isl.visible); } }
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = isl; item.items = Qt.binding(() => isl.glassShapes); item.on = Qt.binding(() => !SettingsNav.blockEditor && Theme.glassOn && isl.visible); } }
     readonly property bool shelf: style === "shelf"
     readonly property bool compact: screen && screen.width <= 1440 && !shelf
     // Bar size (Settings › Personalization › Bar and dock, Theme.barSize; 0 = Medium): the height you picked wins over
@@ -127,7 +127,7 @@ PanelWindow {
     readonly property bool showLast: { const e = BarLayout.layout.end || []; return e.length > 0 && e[e.length - 1] === "showdesktop"; }
     // Desktop layouts (hearth-layout): blocks in the middle of a bar across the top or bottom (centred, the
     // flame, Search, Task view and your apps, centred). Down a side they go at the start.
-    readonly property bool centred: !vertical && !shelf && (BarLayout.layout.centre || []).length > 0
+    readonly property bool centred: !vertical && !shelf && !glassPill && (BarLayout.layout.centre || []).length > 0
 
     // ---- auto-hide
     readonly property bool autoHide: ((mb.autoHide === "on" || (mb.autoHide === "" && Theme.barAutoHide)) && !shelf) || DeskState.gameFront   // a game in front: out of its way
@@ -284,6 +284,8 @@ PanelWindow {
 
         Item {
             id: inner
+            opacity: SettingsNav.blockEditor ? 0 : 1   // (the editor draws the bar in its own picture of the desktop; two of them were in each other's way)
+            Behavior on opacity { enabled: !Theme.still; NumberAnimation { duration: 180 } }
             readonly property int along: isl.floating ? 12 : isl.shelf ? 40 : isl.shadowRoom
             anchors {
                 fill: parent
@@ -399,6 +401,20 @@ PanelWindow {
                             item.primary = Qt.binding(() => isl.primary);
                         }
                         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: your apps couldn't load in the bar (TaskStrip.qml); the app menu still opens from the flame")
+                    }
+                }
+
+                // ---- the Liquid Glass pill: what a layout puts in the middle comes right after your apps, in the same
+                // row (in the middle of the bar it lay over the apps, and they ran over the status icons)
+                Island {
+                    id: pillMiddle
+                    visible: isl.glassPill && (BarLayout.layout.centre || []).length > 0
+                    along: midRow.implicitWidth + (isl.floating ? 16 : 4)
+                    RowLayout {
+                        id: midRow
+                        anchors.centerIn: parent
+                        spacing: isl.mb.gap >= 0 ? isl.mb.gap : 8 * isl.k
+                        Repeater { model: pillMiddle.visible ? isl.zoneItems("centre") : []; delegate: BarSlot {} }
                     }
                 }
 

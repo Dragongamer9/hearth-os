@@ -164,7 +164,7 @@ Scope {
         function ready(room: string, name: string): void { BlockStore.useReady(room, name); }
         // the Rust Settings app's Rooms page (couch.rs, desk-05's Its own desktop): edit ROOM's desktop, start it from Desk's
         function editRoom(room: string): string { root.startEdit("", "", room); return "editing " + room; }
-        // Settings › Desktop layout: the editor on one of its places (desktop, today, lock, gamemode.home)
+        // Settings › Desktop layout: the editor on one of its places (desktop, today, lock)
         function editSurf(surf: string): string { root.startEdit("", "", "", surf === "desktop" ? "" : surf); return "editing " + surf; }
         function copy(from: string, to: string): string { if (!from || !to || from === to) return "nothing to copy"; BlockStore.copyRoom(from, to, "desktop"); return "copied"; }
         // pictures and checks: a controller button pressed and let go in the editor (hand-3: Y slides up the sheet)

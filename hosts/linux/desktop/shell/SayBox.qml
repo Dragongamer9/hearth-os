@@ -85,10 +85,16 @@ Rectangle {
         id: col
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
         spacing: 9
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 10
-            Text { text: "✨ Describe it"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+            columns: sb.width < 620 ? 2 : 3   // (beside the blocks its name is above the box, so there's room to type)
+            columnSpacing: 10; rowSpacing: 9
+            Row {
+                spacing: 7
+                Layout.columnSpan: sb.width < 620 ? 2 : 1
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "sparkle"; size: 16; color: Theme.accent }
+                Text { text: "Describe it"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+            }
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 38; radius: 19

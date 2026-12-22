@@ -108,8 +108,7 @@ SetPage {
         { icon: "menu", t: "Bar and dock", s: "What's in the bar, where it is, how big", open: ["bardock", "open"] },
         { icon: "bell", t: "Today", s: "The sheet with your notifications", open: ["blocks", "editSurf", "today"] },
         { icon: "gear", t: "Quick settings", s: "Its switches and sliders", open: ["quick", "edit"] },
-        { icon: "lock", t: "Lock screen", s: "What shows before you sign in", open: ["blocks", "editSurf", "lock"] },
-        { icon: "pad", t: "Game Mode", s: "Hearth's own Game Mode home", open: ["blocks", "editSurf", "gamemode.home"] }
+        { icon: "lock", t: "Lock screen", s: "What shows while it's locked", open: ["blocks", "editSurf", "lock"] }
     ]
     function edit(what) { Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call"].concat(what)); }
 

@@ -173,17 +173,27 @@ PanelWindow {
     Item {
         id: sheet
         width: Math.min(root.width - 64, 1400)
-        height: col.implicitHeight + 52
+        // as tall as there's room for with the real bar in sight (it's what you drag onto); more than that scrolls
+        readonly property real most: root.height - DeskState.topInset - DeskState.bottomInset - (root.barAtTop ? 40 : 28)
+        readonly property bool tight: root.height < 900
+        height: Math.min(col.implicitHeight + 52, most)
         x: (root.width - width) / 2
-        y: root.barAtTop ? DeskState.topInset + 120 : Math.max(DeskState.topInset + 16, root.height - DeskState.bottomInset - height - 130)
+        y: root.barAtTop ? DeskState.topInset + Math.max(16, Math.min(120, most - height)) : root.height - DeskState.bottomInset - height - Math.max(12, Math.min(130, most - height))
         MouseArea { anchors.fill: parent }
         Frame { anchors.fill: parent; rad: 34; solid: true; firebox: true }   // Glass when Glass is on, the look's panel otherwise
         Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = sheet; item.radius = 34; item.on = Qt.binding(() => root.shown); } }
 
+        Flickable {
+            id: flick
+            anchors.fill: parent
+            contentHeight: col.implicitHeight + 52
+            interactive: contentHeight > height + 1
+            boundsBehavior: Flickable.StopAtBounds
+            clip: interactive
         ColumnLayout {
             id: col
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 26 }
-            spacing: 16
+            spacing: sheet.tight ? 12 : 16
 
             RowLayout {
                 Layout.fillWidth: true
@@ -214,7 +224,7 @@ PanelWindow {
                         required property var modelData
                         readonly property bool on: root.layoutNow === modelData.id
                         Layout.fillWidth: true
-                        implicitHeight: 176
+                        implicitHeight: sheet.tight ? 118 : 176
                         radius: 24
                         color: lcMa.containsMouse ? Theme.tileOver : Theme.tile
                         border.width: on ? 3 : 1; border.color: on ? "white" : Theme.tileEdge
@@ -222,13 +232,13 @@ PanelWindow {
                         Rectangle {   // the picture: a screen with its bar and dock
                             id: pic
                             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                            height: 104; radius: 14
+                            height: sheet.tight ? 46 : 104; radius: 14
                             gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.lighter(Theme.accent, 1.2) } GradientStop { position: 1; color: "#5b6cff" } }
                             Rectangle { visible: lc.modelData.id === "split"; x: 6; y: 6; width: parent.width - 12; height: 7; radius: 3.5; color: Qt.rgba(1, 1, 1, 0.75) }
                             Rectangle {
                                 visible: lc.modelData.id !== "side"
                                 width: lc.modelData.id === "one" ? parent.width * 0.64 : lc.modelData.id === "liquid" ? parent.width * 0.56 : lc.modelData.id === "dock" ? parent.width * 0.48 : parent.width * 0.4
-                                height: 14; radius: 7; x: (parent.width - width) / 2; y: parent.height - 24
+                                height: sheet.tight ? 8 : 14; radius: height / 2; x: (parent.width - width) / 2; y: parent.height - height - (sheet.tight ? 6 : 10)
                                 color: Qt.rgba(1, 1, 1, 0.7)
                             }
                             Rectangle { visible: lc.modelData.id === "side"; x: 8; y: 10; width: 14; height: parent.height - 20; radius: 7; color: Qt.rgba(1, 1, 1, 0.7) }
@@ -271,6 +281,7 @@ PanelWindow {
                         MouseArea {
                             id: tcMa
                             anchors.fill: parent
+                            preventStealing: true
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             property point start
@@ -373,6 +384,15 @@ PanelWindow {
                     Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Games and full screen always hide it; a push to the edge brings it back."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
                 }
             }
+        }
+        }
+        // more below: a thumb to drag, and the wheel or a finger anywhere
+        Rectangle {
+            visible: flick.interactive
+            anchors { right: parent.right; rightMargin: 8 }
+            y: 30 + (flick.height - 60 - height) * (flick.contentY / Math.max(1, flick.contentHeight - flick.height))
+            width: 5; height: Math.max(40, (flick.height - 60) * flick.height / Math.max(1, flick.contentHeight)); radius: 2.5
+            color: Qt.rgba(1, 1, 1, 0.45)
         }
     }
 

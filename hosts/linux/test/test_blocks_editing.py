@@ -64,7 +64,7 @@ out.mid = !!B.stackOn(l, 0, 1.5, 1.5, "z"); out.side = !!B.stackOn(l, 0, 2.6, 1.
         self.assertIn('ed.preview = r.blocks;', e, 'the others make room while it goes, not after')
         self.assertIn('onCanceled: sizer.cancel()', e, 'a press taken away puts it back')
         self.assertIn('model: ed.liveKey === "" ? [] : ed.liveKey.split("|")', e, 'a block is not made again under the pointer')
-        self.assertIn('model: [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]]', e)
+        self.assertIn('model: [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1]]', e)
 
 
 @unittest.skipUnless(shutil.which('node'), 'needs node')
@@ -121,7 +121,7 @@ out.spots = c.places.map(p => { const s = B.spotFor(p.id, 3, 2, 16, 9); return B
         q = read('SetDesktopLayout.qml')
         rs = (SHELL.parents[2] / 'hearth-ui/apps/settings/src/cats/pers/layout.rs').read_text()
         for x in ('"blocks", "editSurf", "desktop"', '"bardock", "open"', '"blocks", "editSurf", "today"', '"quick", "edit"',
-                  '"blocks", "editSurf", "lock"', '"blocks", "editSurf", "gamemode.home"'):
+                  '"blocks", "editSurf", "lock"'):
             self.assertIn(x, q)
             self.assertIn(x, rs)
         self.assertNotIn('DropArea', q)
