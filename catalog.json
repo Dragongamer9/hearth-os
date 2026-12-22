@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 298,
+  "serial": 299,
   "apps": [
     {
       "id": "command-center",
@@ -273,15 +273,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.32",
+        "version": "1.18.33",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.32/hearth-settings-app-1.18.32.tar.gz",
-        "sha256": "8de9b2c40b747279203f92fa4bb9c4030221a9c6bc0791c4cfd4d499a98030c0",
-        "size": 13132988,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.33/hearth-settings-app-1.18.33.tar.gz",
+        "sha256": "500c41b820bd23fc70636959d6b743f71c4de3058d25667144f05dcde2082723",
+        "size": 13264627,
         "notes": [
-          "Settings › Hearth › AI › ChatGPT: Let ChatGPT control this PC, with Test it and Remove",
-          "Settings › Hearth › Memory: Hearth Memory's own page"
+          "Settings › Hearth › 3D printers and Settings › Hearth › AI › Model storage"
         ]
       },
       "group": "apps"
