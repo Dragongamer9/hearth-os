@@ -390,13 +390,13 @@ PanelWindow {
         }
         list.push({ label: "Show desktop icons", group: "View", checked: DeskState.desktopIcons, run: () => DeskState.setDesktopIcons(!DeskState.desktopIcons) });
         list.push({ separator: true });
-        // ---- drag and drop (DesktopEditor.qml): every bar, panel and widget, anywhere
-        list.push({ label: "Edit desktop…", short: "Edit", icon: "edit", group: "Widgets", run: () => Quickshell.execDetached(["hearth-mantel-ipc", "call", "deskedit", "open", screen ? screen.name : ""]) });
         // ---- 1.14: desktop widgets and activities (Widgets.qml, Activities.qml)
         const wg = SettingsNav.widgets;
         if (wg && wg.blocksOwn) {
             // the Mantel overhaul: the room's desktop of blocks, one editor (desk-03) and Where are you? (desk-01)
-            list.push({ label: "Edit this room's desktop…", short: "Blocks", icon: "plus", group: "Widgets", run: () => wg.openGallery(screen ? screen.name : "") });
+            // One "Edit desktop…" (the owner, Dec 22: everything under the new one). There were two here, and the first
+            // opened the older editor (DesktopEditor.qml).
+            list.push({ label: "Edit desktop…", short: "Edit", icon: "edit", group: "Widgets", run: () => wg.openGallery(screen ? screen.name : "") });
             list.push({ label: "Rooms…", icon: "desktops", group: "Widgets", run: () => wg.openActivities() });
         } else if (wg) {
             list.push({ label: "Add widgets…", short: "Widgets", icon: "plus", group: "Widgets", run: () => wg.openGallery(screen ? screen.name : "") });

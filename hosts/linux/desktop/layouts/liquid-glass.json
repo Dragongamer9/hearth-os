@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "liquid-glass",
+  "name": "Liquid Glass",
+  "about": "One floating pill of glass at the bottom: the Hearth button, your room, your apps, the clock and Game Mode in one even row.",
+  "desktop": {
+    "barLayout": "liquid"
+  },
+  "panels": []
+}

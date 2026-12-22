@@ -2,7 +2,7 @@
 // block lifts with a − and a size grip, the gallery opens beside it (below it on a narrow screen). The same editor, the
 // same keys and the same undo/redo for a room's desktop, the lock screen, Game Mode's pages and an app's blocks.
 //   Mouse and touch: drag a block (it snaps; the others make room, with springs; dots and a line show while you drag),
-//   drag any side or corner (40 px for a finger: the size snaps to the block's own sizes, Alt: any size), drop one block
+//   drag any side or corner (40 px for a finger: any size, a square at a time, and the others make room), drop one block
 //   on another to make a stack, drag a block in from the gallery or press it.
 //   Controller: A pick up / put down · D-pad a square (or the next block) · LB/RB smaller / bigger · X its options ·
 //   Y the blocks · View undo, hold: redo · B done, twice: put back.

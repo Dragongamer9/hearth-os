@@ -230,7 +230,7 @@ pub fn from_titlebar(t: &str) -> Option<layout::WindowButtons> {
 /// left out and named in the second list with why.
 pub fn all() -> (Vec<(Layout, bool)>, Vec<(PathBuf, String)>) {
     // Hearth's own in this order (the editor's pictures), then yours by name
-    const ORDER: &[&str] = &["hearth", "steam", "plasma", "gnome", "windows11", "macos"];
+    const ORDER: &[&str] = &["hearth", "liquid-glass", "steam", "plasma", "gnome", "windows11", "macos"];
     let mut out: Vec<(Layout, bool)> = Vec::new();
     let mut bad = Vec::new();
     for (dir, mine) in [(paths::builtin_dir(), false), (paths::layouts_dir(), true)] {

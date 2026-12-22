@@ -67,18 +67,40 @@ pub const BLOCKS: &[Block] = &[
     b("widget:monitor", "System monitor", Panel, "", true, false),
     b("widget:battery", "Battery", Panel, "", true, false),
     b("widget:timer", "Timer", Panel, "", true, false),
-    // new with the approved layouts (desktop-layouts boards 1-6): named here, drawn once they're built
-    b("overview", "Desktops pill (opens the overview)", Both, "", false, false),
-    b("appname", "The app in front, by name", Both, "", false, false),
-    b("appmenus", "App menus (File, Edit…)", Both, "", false, false),
-    b("quickaccess", "Quick Access", Both, "", false, false),
-    b("showdesktop", "Show desktop", Both, "", false, false),
-    b("taskview", "Task view", Both, "", false, false),
-    b("power", "Power (shut down, restart, sign out)", Both, "", false, false),
+    // new with the approved layouts (desktop-layouts boards 1-6): drawn by LayoutBlock.qml
+    b("overview", "Desktops pill (opens the overview)", Both, "", true, false),
+    b("appname", "The app in front, by name", Both, "", true, false),
+    b("appmenus", "App menus (File, Edit…)", Both, "", true, false),
+    b("quickaccess", "Quick Access", Both, "", true, false),
+    b("showdesktop", "Show desktop", Both, "", true, false),
+    b("taskview", "Task view", Both, "", true, false),
+    b("power", "Power (shut down, restart, sign out)", Both, "", true, false),
+    // the overhaul's things for the bar (desk-09), only where you put them
+    b("weather", "Weather", Bar, "", true, false),
+    b("playing", "Playing", Bar, "", true, false),
+    b("cpugpu", "CPU, GPU", Bar, "", true, false),
+    b("space", "Space", Bar, "", true, false),
 ];
 
+/// One you made ("own:<id>"), and a panel inside the bar ("panel:<id>"): each its own, kept as it is.
+const OWN: Block = b("own", "One you made", Both, "", true, false);
+const INNER: Block = b("panel", "A panel inside", Bar, "", true, false);
+
+/// A block by its id; a copy of one ("space#a1", as widget-tools.js baseId reads it) is that block.
 pub fn find(id: &str) -> Option<&'static Block> {
-    BLOCKS.iter().find(|x| x.id == id)
+    let key = |s: &str, more: &str| !s.is_empty() && s.len() <= 48 && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || more.contains(c));
+    let base = match id.split_once('#') {
+        Some((x, k)) if key(k, "") && k.len() <= 24 => x,
+        Some(_) => return None,
+        None => id,
+    };
+    if let Some(k) = base.strip_prefix("own:") {
+        return key(k, "-_").then_some(&OWN);
+    }
+    if let Some(k) = base.strip_prefix("panel:") {
+        return key(k, "").then_some(&INNER);
+    }
+    BLOCKS.iter().find(|x| x.id == base)
 }
 
 /// May this block go in the main bar?

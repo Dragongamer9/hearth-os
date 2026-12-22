@@ -7,9 +7,10 @@ Rectangle {
     id: m
     property var lay: null
     readonly property var d: lay && lay.desktop ? lay.desktop : ({})
-    readonly property bool one: d.barLayout === "one"
+    readonly property bool one: d.barLayout === "one" || pill
+    readonly property bool pill: d.barLayout === "liquid"   // Liquid Glass: one floating pill in the middle
     readonly property string mainEdge: one ? (d.barEdge || "bottom") : "top"
-    readonly property bool dock: d.dockFloat !== "off" && d.dockFloat !== "none"
+    readonly property bool dock: !(pill && !d.dockFloat) && d.dockFloat !== "off" && d.dockFloat !== "none"
     readonly property bool barStyle: d.barStyle === "bar"
     readonly property var bar: lay && lay.bar ? lay.bar : ({ start: ["menu"], end: ["network", "volume", "battery"] })
     readonly property real t: Math.max(5, height * 0.065)
@@ -42,7 +43,18 @@ Rectangle {
             }
         }
     }
+    Rectangle {
+        visible: m.pill
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 5 }
+        width: m.width * 0.62; height: m.t * 1.4; radius: height / 2
+        color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.2)
+        Row {
+            anchors.centerIn: parent; spacing: 3
+            Repeater { model: 9; Rectangle { required property int index; width: m.t - 3; height: width; radius: width / 2; color: index === 0 || index === 8 ? Theme.accent : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.4) } }
+        }
+    }
     Strip {
+        visible: !m.pill
         edge: m.mainEdge
         floats: !m.barStyle && m.d.barStyle !== undefined && m.d.barStyle === "floating"
         dots: (m.bar.start || []).concat(["spacer"], m.bar.centre || [], ["spacer"], m.bar.end || [], ["gamemode"]).slice(0, 18)

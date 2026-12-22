@@ -299,7 +299,7 @@ PanelWindow {
                 acceptedButtons: Qt.RightButton
                 onClicked: mouse => isl.statusMenu(inner, "The bar", [
                     { label: "Edit the bar and dock…", icon: "edit", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "open"]) },
-                    { label: "Arrange the bar…", icon: "grid", run: () => BarLayout.arranging = true },
+                    { label: "How its items look…", icon: "palette", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "deskedit", "open", ""]) },
                     { label: "Add a panel…", icon: "plus", run: () => { BarLayout.arranging = true; BarLayout.arrangeTab = "panels"; } },
                     { label: "Describe it…", icon: "sparkle", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "describe", "open", "bar"]) },
                     { label: "Desktop layout…", icon: "desktops", run: () => isl.settingsRequested("desktop-layout") },

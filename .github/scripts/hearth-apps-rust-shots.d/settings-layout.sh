@@ -17,3 +17,13 @@ b = os.path.join(h, ".config/nimbus/bar.json")
 json.dump({"items": {"start": ["menu"], "end": ["tray", "network", "volume", "battery", "notifications", "showdesktop"], "hidden": []}}, open(b, "w"))
 PY
 run settings-layout-01-plasma hearth-settings 0 "$S" --page desktop-layout
+# the same page on the Liquid Glass bar, and small (a handheld at 150 %)
+python3 - "$HOME" <<'PY'
+import json, sys, os
+d = os.path.join(sys.argv[1], ".local/share/nimbus/desktop.json")
+o = json.load(open(d))
+for k in ("barEdge", "dockFloat", "barStyle"): o.pop(k, None)
+o.update({"layout": "liquid-glass", "barLayout": "liquid"})
+json.dump(o, open(d, "w"))
+PY
+run settings-layout-02-liquid hearth-settings 0 "$S" --page desktop-layout

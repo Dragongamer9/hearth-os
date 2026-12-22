@@ -111,6 +111,25 @@ out.spots = c.places.map(p => { const s = B.spotFor(p.id, 3, 2, 16, 9); return B
         self.assertIn('setSource("OwnBlock.qml"', f)
         self.assertIn('place("own", undefined, { id: b.id, name: b.name })', read('BlockEditor.qml'))
 
+    def test_one_way_in(self):
+        # the owner, Dec 22: "yeah everyhting needs to be inder the new one": one Edit desktop…, and Settings' Desktop
+        # layout page opens the same editors instead of having its own
+        d = read('Desktop.qml')
+        self.assertEqual(d.count('label: "Edit desktop…"'), 1)
+        self.assertNotIn('"deskedit"', d)
+        self.assertNotIn('label: "Arrange the bar…"', read('Islands.qml'))
+        q = read('SetDesktopLayout.qml')
+        rs = (SHELL.parents[2] / 'hearth-ui/apps/settings/src/cats/pers/layout.rs').read_text()
+        for x in ('"blocks", "editSurf", "desktop"', '"bardock", "open"', '"blocks", "editSurf", "today"', '"quick", "edit"',
+                  '"blocks", "editSurf", "lock"', '"blocks", "editSurf", "gamemode.home"'):
+            self.assertIn(x, q)
+            self.assertIn(x, rs)
+        self.assertNotIn('DropArea', q)
+        self.assertIn('function editSurf(', read('Blocks.qml'))
+        self.assertIn('quick.startEdit()', read('shell.qml'))
+        lay = json.loads((SHELL.parent / 'layouts/liquid-glass.json').read_text())
+        self.assertEqual(lay['desktop'], {'barLayout': 'liquid'})
+
 
 if __name__ == '__main__':
     unittest.main()
