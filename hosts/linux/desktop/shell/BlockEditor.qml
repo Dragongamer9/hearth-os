@@ -11,6 +11,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import "blocks.js" as B
 
@@ -60,6 +61,8 @@ PanelWindow {
         if (!draft.some(b => b.id === picked)) picked = (B.onPage(draft, page)[0] || { id: "" }).id;
         if (Quickshell.env("HEARTH_CHECKS")) console.info("block editor: " + room + " / " + surf + ": " + draft.length + " blocks, page " + (page + 1) + " of " + pages);
     }
+    property bool saying: false   // opened by Describe it: ready to type in
+    onSayingChanged: if (saying) Qt.callLater(sayBox.focusIt)
     Component.onCompleted: { picked = pick; load(); SettingsNav.blockEditor = ed; shownAnim.start(); keys.forceActiveFocus(); }
     Component.onDestruction: if (SettingsNav.blockEditor === ed) SettingsNav.blockEditor = null
     onRoomChanged: load()
@@ -98,7 +101,7 @@ PanelWindow {
     // the blocks shown, by id: a block keeps its place in the list (and the press on it) while it changes
     readonly property string liveKey: B.onPage(live, page).map(b => b.id).join("|")
     readonly property var cur: draft.find(b => b.id === picked) || null
-    function name(b) { const t = B.info(b.kind); return t ? t.name : "Block"; }
+    function name(b) { const t = B.info(b.kind); return b.kind === "own" && b.cfg && b.cfg.name ? b.cfg.name : t ? t.name : "Block"; }
     function place(kind, at, cfg) {
         const t = B.info(kind); if (!t) return;
         const s = t.sizes[0];
@@ -109,7 +112,30 @@ PanelWindow {
         change(next, note);
         if (spot.page >= pages) pages = spot.page + 1;
         page = spot.page; picked = b.id;
-        SettingsNav.toast(t.name + (spot.newPage ? " is on a new page" : " is on the desktop"));
+        SettingsNav.toast((cfg && cfg.name || t.name) + (spot.newPage ? " is on a new page" : " is on the desktop"));
+    }
+    readonly property string saidNow: sayBox.busy ? "…" : sayBox.error || sayBox.did
+    function sayText(t) { sayBox.say(t); }
+    // Describe it's changes, as one step (Undo takes them all back)
+    function applySay(list) {
+        let n = 0;
+        const r = B.applySay(draft, list, page, pages, grid.cols, grid.rows, () => B.newId(Date.now() + n++, Math.random()));
+        if (JSON.stringify(r.blocks) !== JSON.stringify(draft)) {
+            change(r.blocks, "");
+            pages = Math.max(pages, r.blocks.reduce((m, b) => Math.max(m, b.page + 1), 1));
+        }
+        if (r.picked && r.blocks.some(b => b.id === r.picked)) picked = r.picked;
+        sayBox.did = r.did.length ? r.did.join(" · ") + "." : "Nothing needed changing.";
+    }
+    // a block your AI made, kept with yours: put where there's room
+    function placeMade(b) { mineRead.running = true; place("own", undefined, { id: b.id, name: b.name }); sayBox.did = b.name + " is made and in place."; }
+    // the blocks you've made (hearth-layout blocks-mine), for the gallery's Your AI
+    property var mine: []
+    Process {
+        id: mineRead
+        command: ScreenLayout.layoutCmd(["blocks-mine"])
+        running: true
+        stdout: StdioCollector { onStreamFinished: { try { const v = JSON.parse(text.trim() || "[]"); if (Array.isArray(v)) ed.mine = v; } catch (e) {} } }
     }
     function moveBy(dx, dy) {
         if (!cur) return;
@@ -172,14 +198,21 @@ PanelWindow {
     // (an app's blocks only where that app lets them go: Files' "Where Files' blocks can go", desk-10)
     // hand-3: a narrow screen's sheet has the handheld's kinds and Suggested (B.handGallery)
     readonly property var kinds: narrow ? B.handKinds() : B.KINDS
-    readonly property var list: { void BlockStore.rev; return (narrow ? B.handGallery(kind, query) : B.gallery(kind, query)).filter(t => !t.app || B.canGo(t.id, ed.surf, B.goOf(BlockStore.raw, t.app)) !== "no"); }
+    readonly property var list: {
+        void BlockStore.rev;
+        const l = (narrow ? B.handGallery(kind, query) : B.gallery(kind, query)).filter(t => t.id !== "own" && (!t.app || B.canGo(t.id, ed.surf, B.goOf(BlockStore.raw, t.app)) !== "no"));
+        // the ones you've made, each by its own name
+        const q = query.toLowerCase().trim();
+        const own = q || kind === "ai" ? mine.filter(m => !q || (m.name + " " + (m.asked || "")).toLowerCase().indexOf(q) >= 0) : [];
+        return l.concat(own.map(m => ({ id: "own", name: m.name, line: m.on === false ? "off in Settings › Your desktop" : "made by " + (m.by || "your AI"), icon: "sparkle", kind: "ai", cfg: { id: m.id, name: m.name } })));
+    }
     property int galleryAt: 0
     function galleryPad(b) {
         const n = list.length;
         if (b === "left" || b === "up") galleryAt = Math.max(0, galleryAt - (b === "up" ? 2 : 1));
         else if (b === "right" || b === "down") galleryAt = Math.min(n - 1, galleryAt + (b === "down" ? 2 : 1));
         else if (b === "lb" || b === "rb") { const ks = kinds, i = ks.findIndex(k => k.id === kind); kind = ks[(i + (b === "rb" ? 1 : ks.length - 1)) % ks.length].id; galleryAt = 0; }
-        else if (b === "a" && list[galleryAt]) { place(list[galleryAt].id); galleryFocus = false; }
+        else if (b === "a" && list[galleryAt]) { place(list[galleryAt].id, undefined, list[galleryAt].cfg); galleryFocus = false; }
         else if (b === "b" || b === "y") galleryFocus = false;
         if (list[galleryAt]) sizesOf = list[galleryAt].id;
     }
@@ -677,6 +710,15 @@ PanelWindow {
                     Item { Layout.fillWidth: true }
                     Text { text: ed.narrow ? "LB/RB: kinds · stick: scroll · A: add" : "drag one in, or press it"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
                 }
+                // Describe it: a change to what's here, or "✨ Describe a block that isn't here" and your AI makes it, boxed in
+                SayBox {
+                    id: sayBox
+                    Layout.fillWidth: true
+                    hint: "“the weather top right and a bigger clock” · or a block that isn't here: “a countdown to Christmas”"
+                    context: () => B.sayContext(ed.surf === "today" ? "the Today sheet" : ed.surf === "desktop" ? "your desktop" : "this page", ed.draft, ed.page, ed.grid.cols, ed.grid.rows)
+                    onChanges: list => ed.applySay(list)
+                    onMade: b => ed.placeMade(b)
+                }
                 Rectangle {
                     visible: !ed.narrow
                     Layout.fillWidth: true; implicitHeight: 48; radius: 24
@@ -731,7 +773,7 @@ PanelWindow {
                     }
                 }
                 Text { visible: !ed.narrow; text: ed.query ? "FOUND" : "MORE FOR YOU"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
-                Text { visible: ed.list.length === 0; text: "No block like that yet. Describe it below and your AI makes it."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Text { visible: ed.list.length === 0; text: ed.kind === "ai" && !ed.query ? "Blocks you make show here. Say what one should show in Describe it, above." : "No block like that yet. Say what it should show in Describe it, above, and your AI makes it."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: ed.narrow ? 6 : 2
@@ -765,25 +807,13 @@ PanelWindow {
                                 onEntered: ed.sizesOf = modelData.id
                                 property bool hand: false
                                 preventStealing: !hand
-                                onPressed: m => { hand = m.source !== Qt.MouseEventNotSynthesized; ed.sizesOf = modelData.id; mover.take(modelData.id, {}, null, mapToItem(null, m.x, m.y)); }
+                                onPressed: m => { hand = m.source !== Qt.MouseEventNotSynthesized; ed.sizesOf = modelData.id; mover.take(modelData.id, modelData.cfg || {}, null, mapToItem(null, m.x, m.y)); }
                                 onCanceled: mover.cancel()
                                 onPositionChanged: m => mover.update(mapToItem(null, m.x, m.y))
-                                onReleased: { if (mover.active) mover.end(); else ed.place(modelData.id); }
+                                onReleased: { if (mover.active) mover.end(); else ed.place(modelData.id, undefined, modelData.cfg); }
                             }
                         }
                     }
-                }
-                // Describe a block that isn't here: your AI makes it, boxed in (DescribeIt.qml)
-                Rectangle {
-                    visible: !ed.narrow
-                    Layout.fillWidth: true; implicitHeight: 64; radius: 18
-                    color: Qt.rgba(1, 1, 1, 0.08); border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.3)
-                    Column {
-                        anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
-                        Text { text: "✨ Describe a block that isn't here"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
-                        Text { text: "“the camera on my 3D printer” · your AI makes it, boxed in"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
-                    }
-                    MouseArea { anchors.fill: parent; onClicked: Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "describe", "open", "block"]) }
                 }
                 RowLayout {
                     visible: !ed.narrow

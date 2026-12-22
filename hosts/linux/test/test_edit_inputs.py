@@ -37,9 +37,10 @@ class WaysIn(unittest.TestCase):
 class Inputs(unittest.TestCase):
     def test_size_chips_and_alt(self):
         e = read('BlockEditor.qml')
-        self.assertIn('model: B.sizesInOrder(bv.modelData.kind)', e)
-        self.assertIn('text: "Any size: hold Alt"', e)
-        self.assertIn('m.modifiers & Qt.AltModifier', e)
+        self.assertIn('model: B.sizesInOrder(bv.blk.kind)', e)
+        # (until Dec 22 a drag only jumped between its own sizes unless Alt was held: "They just dont work, when resizing")
+        self.assertIn('text: "Any size: drag an edge"', e)
+        self.assertNotIn('Qt.AltModifier', e)
         # pictures run 26: the chips were centred under the block and the first one was cut off at the screen's edge
         self.assertIn('x: bv.parent ? Math.max(-bv.x, Math.min(0, bv.parent.width - bv.x - width)) : 0', e)
         self.assertNotIn('anchors { top: parent.bottom; topMargin: 10; horizontalCenter: parent.horizontalCenter }\n                    spacing: 6\n                    z: 20', e)
@@ -67,7 +68,7 @@ console.log(JSON.stringify([B.keyAction("right", true, {}), B.keyAction("right",
     def test_pinch(self):
         e = read('BlockEditor.qml')
         self.assertIn('PinchHandler {', e)
-        self.assertIn('const s = B.snapSize(bv.modelData.kind, bv.modelData.w * f, bv.modelData.h * f, false, ed.grid);', e)
+        self.assertIn('const s = B.snapSize(bv.blk.kind, bv.blk.w * f, bv.blk.h * f, false, ed.grid);', e)
 
 
 if __name__ == '__main__':

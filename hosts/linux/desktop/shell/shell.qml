@@ -410,7 +410,13 @@ ShellRoot {
     }
     IpcHandler {
         target: "describe"
-        function open(part: string): void { describe.openAt(part); }
+        // Describe it is part of Blocks (the owner, Dec 22): each part opens its editor with the box ready to type in.
+        // (`ask` below still draws the older whole-screen one, for a feature in quick settings and the checks.)
+        function open(part: string): void {
+            if (["block", "blocks", "desktop", "screen", "calendar", "today"].indexOf(part) >= 0 && SettingsNav.blocks) SettingsNav.blocks.say("", part === "calendar" || part === "today" ? "today" : "");
+            else if (["bar", "dock", "panel", "menu"].indexOf(part) >= 0 && barDockEdit.item) barDockEdit.item.sayOpen("");
+            else describe.openAt(part);
+        }
         // For checks and for apps that open it with words already typed: opens at PART and asks your AI.
         function ask(part: string, text: string): void { if (describe.item) { describe.openAt(part); describe.item.text = text; describe.item.make(); } else { describe.ask = text; describe.openAt(part); } }
         function close(): void { if (describe.item) describe.item.close(); }

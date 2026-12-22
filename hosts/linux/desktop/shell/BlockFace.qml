@@ -48,11 +48,11 @@ Item {
 
     Loader {
         id: body
-        anchors { fill: parent; margins: face.t(18) }
+        anchors { fill: parent; margins: face.kind === "own" ? 0 : face.t(18) }
         sourceComponent: face.kind === "clock" ? clockFace : face.kind === "weather" ? weatherFace : face.kind === "calendar" ? calendarFace
             : face.kind === "media" ? mediaFace : face.kind === "downloads" || face.kind === "folder" ? filesFace : face.kind === "pcs" ? pcsFace
             : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "continue" || face.kind === "friends" || face.kind === "remote" ? playFace : face.kind === "jump" ? jumpFace
-            : face.kind === "stack" ? stackFace : face.kind === "timer" ? timerFace : face.kind === "kept" ? keptFace
+            : face.kind === "stack" ? stackFace : face.kind === "timer" ? timerFace : face.kind === "own" ? ownFace : face.kind === "kept" ? keptFace
             : face.meta && face.meta.app === "hearth-files" ? filesOwnFace : face.meta && face.meta.widget ? widgetFace : keptFace
     }
 
@@ -501,6 +501,26 @@ Item {
         }
     }
     // ---- a kept block: what it is, and that nothing of it is lost
+    // ---- one you made (Describe it): run boxed in by hearth-layout, its ask on it (OwnBlock.qml); its name in a preview
+    Component {
+        id: ownFace
+        Item {
+            readonly property string bid: face.cfg.id || ""
+            Loader {
+                anchors.fill: parent
+                active: face.live && parent.bid !== ""
+                Component.onCompleted: setSource("OwnBlock.qml", { blk: { block: "own:" + parent.bid }, st: { corners: 0, size: Math.max(16, face.t(26)) }, bare: true, ink: Theme.text })
+            }
+            Column {
+                visible: !face.live || parent.bid === ""
+                anchors { fill: parent; margins: face.t(18) }
+                spacing: face.t(4)
+                Icon { name: "sparkle"; size: face.t(24); color: Theme.accent }
+                Line { width: parent.width; text: face.cfg.name || "Your own"; font.pixelSize: face.t(17); font.weight: Font.DemiBold }
+                Muted { width: parent.width; wrapMode: Text.Wrap; text: parent.parent.bid ? "made by your AI" : "Say what it should show in Describe it, in the editor"; font.pixelSize: face.t(12) }
+            }
+        }
+    }
     Component {
         id: keptFace
         Column {

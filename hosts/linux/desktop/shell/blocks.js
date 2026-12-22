@@ -696,3 +696,81 @@ function blockForDrop(what) {
     if (what && what.dir) return { kind: "folder", cfg: { folder: p } };
     return null;
 }
+
+// ---- Describe it in the editor (SayBox.qml, `hearth-layout say`): what there is, and its small changes put in place
+var SAY_WORDS = { clock: ["clock", "time", "date"], weather: ["weather", "forecast"], calendar: ["calendar", "events", "schedule"], pcs: ["my pcs", "pcs", "devices"], thispc: ["this pc", "system monitor", "performance"],
+    media: ["music", "media", "what's playing", "now playing"], folder: ["folder"], downloads: ["downloads"], photos: ["photos", "pictures", "photo frame", "picture"], timer: ["timer"], "continue": ["games", "my games", "recent games", "continue"],
+    jump: ["jump back in", "recent"], fixlist: ["fix list", "to do list", "todo list", "to do", "list", "checklist"], note: ["note", "sticky note", "sticky", "notes"], friends: ["friends", "who's online"], remote: ["remote play"],
+    battery: ["battery"], apps: ["apps", "app tiles", "my apps"], stack: ["stack", "smart stack"], news: ["news", "headlines"], web: ["web page", "website"], calc: ["calculator"], colour: ["color picker", "colour picker"],
+    keys: ["caps lock", "keyboard indicator"], windowlist: ["window list", "open windows"], pager: ["rooms"], quick: ["quick access", "pinned folders"], drive: ["drive"], recent: ["recent files"], newpics: ["new pictures"], tagged: ["tagged files"], network: ["network places", "shares"], bin: ["bin", "trash", "recycle bin"] };
+var SAY_PLACES = [{ id: "top left", words: ["top left", "upper left", "left top"] }, { id: "top right", words: ["top right", "upper right", "right top"] }, { id: "bottom left", words: ["bottom left", "lower left", "left bottom"] },
+    { id: "bottom right", words: ["bottom right", "lower right", "right bottom"] }, { id: "top", words: ["top"] }, { id: "bottom", words: ["bottom"] }, { id: "left", words: ["left"] }, { id: "right", words: ["right"] }, { id: "middle", words: ["middle", "center", "centre"] }];
+// where a block is, in the same words
+function placeOf(b, cols, rows) {
+    var cx = (b.x + b.w / 2) / cols, cy = (b.y + b.h / 2) / rows;
+    var h = cx < 0.36 ? "left" : cx > 0.64 ? "right" : "", v = cy < 0.36 ? "top" : cy > 0.64 ? "bottom" : "";
+    return v && h ? v + " " + h : v || h || "middle";
+}
+function spotFor(where, w, h, cols, rows) {
+    var x = where.indexOf("left") >= 0 ? 0 : where.indexOf("right") >= 0 ? cols - w : Math.round((cols - w) / 2);
+    var y = where.indexOf("top") >= 0 ? 0 : where.indexOf("bottom") >= 0 ? rows - h : Math.round((rows - h) / 2);
+    return { x: Math.max(0, x), y: Math.max(0, y) };
+}
+function sayContext(what, blocks, page, cols, rows) {
+    return { what: what, sizes: true, makes: true, places: SAY_PLACES, choices: [],
+             kinds: CATALOG.filter(function (t) { return !t.hidden && t.id !== "own"; }).map(function (t) { return { id: t.id, name: t.name, words: SAY_WORDS[t.id] || [] }; }),
+             blocks: onPage(blocks, page).filter(function (b) { return !!info(b.kind) && b.kind !== "own" && !info(b.kind).hidden; }).map(function (b) { return { id: b.id, kind: b.kind, name: info(b.kind).name, at: placeOf(b, cols, rows) }; }) };
+}
+// The changes put in place, one after the other, the others making room: { blocks, did: [words], picked }. A block that
+// isn't there can't be moved or taken away, and says so; nothing else is touched.
+function applySay(blocks, ops, page, pages, cols, rows, newId) {
+    var l = clone(blocks), did = [], picked = "";
+    function named(kind) { var t = info(kind); return t ? t.name : "Block"; }
+    function here(kind) { var m = null; for (var i = 0; i < l.length; i++) if (l[i].kind === kind && l[i].page === page) m = l[i]; return m; }
+    function sized(kind, word, now) {
+        if (word === "bigger" || word === "smaller") {
+            var s = sizeStep(kind, now.w, now.h, word === "bigger" ? 1 : -1);
+            // already its biggest own size: a square more each way
+            if (word === "bigger" && s.w * s.h <= now.w * now.h) s = { w: now.w + 1, h: now.h + 1 };
+            return { w: Math.min(cols, s.w), h: Math.min(rows, s.h) };
+        }
+        var t = info(kind);
+        for (var i = 0; i < t.sizes.length; i++) if (t.sizes[i].name === word) return { w: t.sizes[i].w, h: t.sizes[i].h };
+        return null;
+    }
+    for (var n = 0; n < ops.length; n++) {
+        var o = ops[n], t = info(o.block);
+        if (!t || t.hidden) continue;
+        var b = here(o.block);
+        if (o.op === "remove") {
+            if (!b) { did.push(named(o.block) + " isn't on this page"); continue; }
+            l = l.filter(function (x) { return x.id !== b.id; });
+            did.push(named(o.block) + " taken away");
+            continue;
+        }
+        if (o.op === "add" && b && !o.where && !o.size) { did.push(named(o.block) + " is here already"); picked = b.id; continue; }
+        if (!b) {
+            var s = (o.size && sized(o.block, o.size, t.sizes[0])) || t.sizes[0];
+            s = { w: Math.min(cols, s.w), h: Math.min(rows, s.h) };
+            var at = findSpot(l, s.w, s.h, cols, rows, page, pages);
+            if (o.where) { var p = spotFor(o.where, s.w, s.h, cols, rows); at = { page: page, x: p.x, y: p.y }; }
+            b = { id: newId(), kind: o.block, page: at.page, x: at.x, y: at.y, w: s.w, h: s.h, float: false, items: [], cfg: {}, from: null };
+            l = makeRoom(l.concat([b]), b.id, cols, rows).blocks;
+            did.push(named(o.block) + " added");
+            picked = b.id;
+            continue;
+        }
+        picked = b.id;
+        if (o.size) {
+            var z = sized(o.block, o.size, b);
+            if (z && (z.w !== b.w || z.h !== b.h)) { l = resize(l, b.id, z.w, z.h, cols, rows).blocks; did.push(named(o.block) + " is " + z.w + "×" + z.h + " now"); b = here(o.block) || b; }
+            else did.push(named(o.block) + (o.size === "smaller" ? " is as small as it can be read at" : " is that size already"));
+        }
+        if (o.where) {
+            var q = spotFor(o.where, b.w, b.h, cols, rows);
+            l = moveTo(l, b.id, q.x, q.y, cols, rows, page).blocks;
+            did.push(named(o.block) + " moved to the " + o.where);
+        }
+    }
+    return { blocks: l, did: did, picked: picked };
+}

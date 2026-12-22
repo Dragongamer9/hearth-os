@@ -36,13 +36,21 @@ PanelWindow {
     property var undoList: []
     function setS(k, v) {
         if (Settings[k] === v) return;
-        undoList = undoList.concat([{ key: k, value: Settings[k] }]).slice(-30);
+        undoList = undoList.concat([{ key: k, value: Settings[k], g: together }]).slice(-30);
         Settings[k] = v;
     }
-    function setMany(o) { for (const k in o) setS(k, o[k]); }
-    function barChange(fn) { undoList = undoList.concat([{ bar: true }]).slice(-30); fn(); }
+    // changes made together (a layout, Describe it's answer) are one step of Undo
+    property int together: 0
+    property int lastTogether: 0
+    function asOne(fn) { const mine = together === 0; if (mine) together = ++lastTogether; fn(); if (mine) together = 0; }
+    function setMany(o) { asOne(() => { for (const k in o) setS(k, o[k]); }); }
+    function barChange(fn) { undoList = undoList.concat([{ bar: true, g: together }]).slice(-30); fn(); }
     function undo() {
         if (!undoList.length) return;
+        const g = undoList[undoList.length - 1].g || 0;
+        do undoOne(); while (g > 0 && undoList.length && undoList[undoList.length - 1].g === g);
+    }
+    function undoOne() {
         const last = undoList[undoList.length - 1];
         undoList = undoList.slice(0, -1);
         if (last.bar) BarLayout.undo(); else if (last.room !== undefined) Activities.setWindowsFrom(last.room, last.windows); else Settings[last.key] = last.value;
@@ -63,10 +71,11 @@ PanelWindow {
         { id: "one", t: "One bar", s: "the bar and your apps together", set: { barLayout: "one", barEdge: "bottom", barStyle: "bar", dockFloat: "off" } },
         { id: "split", t: "Bar on top, dock below", s: "like a Mac", set: { barLayout: "split", barEdge: "", barStyle: "", dockFloat: "on" } },
         { id: "dock", t: "Dock only", s: "status lives in the dock", set: { barLayout: "one", barEdge: "bottom", barStyle: "floating", dockFloat: "off" } },
+        { id: "liquid", t: "Liquid Glass", s: "one floating pill of glass", set: { barLayout: "liquid", barEdge: "", barStyle: "", dockFloat: "" } },
         { id: "side", t: "Down the side", s: "for wide screens", set: { barLayout: "one", barEdge: "left", barStyle: "", dockFloat: "off" } }
     ]
     // what's in use now, the look's own included (Theme: the bar's layout, edge and style as they're drawn)
-    readonly property string layoutNow: Theme.oneBar ? (Theme.barEdge === "left" || Theme.barEdge === "right" ? "side" : Theme.islandStyle === "floating" ? "dock" : "one") : "split"
+    readonly property string layoutNow: Theme.liquid ? "liquid" : Theme.oneBar ? (Theme.barEdge === "left" || Theme.barEdge === "right" ? "side" : Theme.islandStyle === "floating" ? "dock" : "one") : "split"
 
     // ---- Things for the bar: an item's id, or always there (fixed), or your own
     readonly property var things: [
@@ -85,10 +94,57 @@ PanelWindow {
         return BarLayout.shown(th.id);
     }
     function add(th, zone, at) {
-        if (th.own) { Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "describe", "open", "bar"]); return; }
+        if (th.own) { sayBox.focusIt(); return; }
         if (inBar(th)) { SettingsNav.toast(th.fixed || th.id === "activity" ? th.t + " is always in the bar" : th.t + " is in the bar already: press its − to take it out"); return; }
         const id = th.many ? th.id + "#" + Date.now().toString(36).slice(-6) : th.id;
         barChange(() => BarLayout.editAdd(id, zone || "end", at === undefined ? 0 : at));
+    }
+
+    // ---- Describe it, here (SayBox.qml): what the bar has, and its changes put in place with the same Undo
+    function sayOpen(t) { if (!shown) open(); if (t) say(t); else sayIt(); }
+    function sayIt() { Qt.callLater(sayBox.focusIt); }
+    function say(t) { sayBox.say(t); }
+    readonly property var sayWords: ({ menu: ["hearth button", "app menu button", "start button"], activity: ["room", "room chip"], search: ["search", "search box", "search bar"], taskview: ["task view", "windows button"], tray: ["tray", "tray icons"],
+        network: ["wi-fi", "wifi", "network"], volume: ["sound", "volume"], battery: ["battery"], notifications: ["notifications", "bell"], weather: ["weather"], playing: ["playing", "music", "what's playing", "now playing"],
+        cpugpu: ["cpu", "gpu", "processor", "cpu temperature", "gpu temperature", "temperatures", "temperature"], showdesktop: ["show desktop"], space: ["space", "spacer", "gap"] })
+    readonly property var sayChoices: [
+        { id: "edge", name: "bar", words: ["bar", "taskbar", "panel"], values: [{ id: "top", words: ["top", "to the top"] }, { id: "bottom", words: ["bottom"] }, { id: "left", words: ["left", "left side", "down the left"] }, { id: "right", words: ["right", "right side", "down the right"] }] },
+        { id: "size", name: "bar", words: ["bar", "taskbar"], values: [{ id: "small", words: ["smaller", "small", "thinner", "shorter", "thin"] }, { id: "medium", words: ["medium", "normal", "normal size"] }, { id: "large", words: ["bigger", "large", "larger", "taller", "thicker", "big"] }] },
+        { id: "dock", name: "dock", words: ["dock"], values: [{ id: "hide", words: ["hide", "auto hide", "autohide", "hide itself"] }, { id: "show", words: ["show", "always show", "never hide"] }, { id: "off", words: ["remove", "no", "get rid of", "off", "turn off", "take away"] }, { id: "on", words: ["add", "turn on", "floating", "bring back"] }] },
+        { id: "layout", name: "layout", words: ["layout", "bar"], values: [{ id: "liquid", words: ["liquid glass", "glass pill"] }, { id: "split", words: ["like a mac", "mac", "bar on top dock below"] }, { id: "one", words: ["one bar", "like windows", "windows"] }] },
+        { id: "menu", name: "app menu", words: ["app menu", "start menu", "menu"], values: [{ id: "hearth", words: ["hearth"] }, { id: "centred", words: ["centered", "centred"] }, { id: "tiles", words: ["tiles"] }, { id: "start", words: ["full screen", "fullscreen", "start screen"] }, { id: "classic", words: ["classic"] }] }
+    ]
+    function sayContext() {
+        const ids = things.filter(th => th.id && !th.fixed && th.id !== "activity");
+        const at = id => ["start", "centre", "end"].find(z => (BarLayout.layout[z] || []).some(x => T.baseId(x) === id));
+        return { what: "the bar and the dock", sizes: false, makes: false, choices: sayChoices,
+                 kinds: ids.map(th => ({ id: th.id, name: th.t, words: sayWords[th.id] || [] })),
+                 blocks: ids.filter(th => at(th.id)).map(th => ({ id: th.id, kind: th.id, name: th.t, at: at(th.id) === "centre" ? "middle" : at(th.id) })),
+                 places: [{ id: "start", words: ["start", "left", "left side", "beginning"] }, { id: "middle", words: ["middle", "center", "centre"] }, { id: "end", words: ["end", "right", "right side", "by the clock", "next to the clock"] }] };
+    }
+    function applySay(list) {
+        const did = [];
+        for (const o of list) {
+            if (o.op === "set") {
+                if (o.choice === "edge") { setMany(Theme.oneBar ? { barEdge: o.value } : { barLayout: "one", barEdge: o.value }); did.push("The bar is at the " + o.value); }
+                else if (o.choice === "size") { setS("barSize", { small: 40, medium: 0, large: 64 }[o.value]); did.push("The bar is " + o.value); }
+                else if (o.choice === "dock") {
+                    if (o.value === "hide") setS("dockMode", "autohide"); else if (o.value === "show") setS("dockMode", "shown"); else setS("dockFloat", o.value === "on" ? "on" : "off");
+                    did.push({ hide: "The dock hides until you point at the edge", show: "The dock stays shown", off: "The dock is gone: your apps are in the bar", on: "The dock is back" }[o.value]);
+                }
+                else if (o.choice === "layout") { const l = layouts.find(x => x.id === o.value); if (l) { setMany(l.set); did.push(l.t); } }
+                else if (o.choice === "menu") { setS("appMenu", o.value); did.push("The app menu is " + (o.value === "start" ? "full screen" : o.value)); }
+                continue;
+            }
+            const th = things.find(x => x.id === o.block);
+            if (!th) continue;
+            const there = inBar(th) && !th.many, zone = { start: "start", middle: "centre", end: "end" }[o.where] || "";
+            if (o.op === "remove") {
+                if (!there) did.push(th.t + " isn't in the bar"); else if ((T.barItem(th.id) || {}).keep) did.push(th.t + " always stays"); else { barChange(() => BarLayout.editRemove(th.id)); did.push(th.t + " taken out"); }
+            } else if (there && !zone) did.push(th.t + " is in the bar already");
+            else { barChange(() => BarLayout.editAdd(th.many ? th.id + "#" + Date.now().toString(36).slice(-6) : th.id, zone || "end", zone === "start" ? -1 : 0)); did.push(th.t + (there ? " moved" : " added")); }
+        }
+        sayBox.did = did.length ? did.join(" · ") + ". Undo takes it back." : "Nothing needed changing.";
     }
 
     // ---- dragging a chip onto the real bar
@@ -139,6 +195,14 @@ PanelWindow {
                 Pill { label: "Done"; primary: true; onPicked: root.close() }
             }
 
+            SayBox {
+                id: sayBox
+                Layout.fillWidth: true
+                hint: "“move the bar to the top” · “the weather in the middle” · “hide the dock”"
+                context: () => root.sayContext()
+                onChanges: list => root.asOne(() => root.applySay(list))
+            }
+
             Head { text: "LAYOUT" }
             RowLayout {
                 Layout.fillWidth: true
@@ -163,7 +227,7 @@ PanelWindow {
                             Rectangle { visible: lc.modelData.id === "split"; x: 6; y: 6; width: parent.width - 12; height: 7; radius: 3.5; color: Qt.rgba(1, 1, 1, 0.75) }
                             Rectangle {
                                 visible: lc.modelData.id !== "side"
-                                width: lc.modelData.id === "one" ? parent.width * 0.64 : lc.modelData.id === "dock" ? parent.width * 0.48 : parent.width * 0.4
+                                width: lc.modelData.id === "one" ? parent.width * 0.64 : lc.modelData.id === "liquid" ? parent.width * 0.56 : lc.modelData.id === "dock" ? parent.width * 0.48 : parent.width * 0.4
                                 height: 14; radius: 7; x: (parent.width - width) / 2; y: parent.height - 24
                                 color: Qt.rgba(1, 1, 1, 0.7)
                             }
@@ -346,6 +410,7 @@ PanelWindow {
 
     IpcHandler {
         target: "bardock"
+        function say(text: string): void { root.sayOpen(text); }   // Describe it, here
         function open(): void { root.open(); }
         function close(): void { root.close(); }
         function undo(): void { root.undo(); }

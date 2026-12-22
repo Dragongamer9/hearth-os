@@ -41,7 +41,11 @@ Scope {
         editSurf = surf || "";
         editOn = scrName || MainScreen.name;
     }
-    function stopEdit() { editOn = ""; }
+    // Describe it (the owner, Dec 22: part of Blocks): the editor, its box ready to type in; TEXT asked straight away
+    property bool editSay: false
+    property string editAsk: ""
+    function say(text, surf) { editSay = true; editAsk = text || ""; const e = SettingsNav.blockEditor; if (e) { e.saying = false; e.saying = true; if (editAsk) e.sayText(editAsk); editSay = false; return; } startEdit("", "", "", surf); }
+    function stopEdit() { editOn = ""; editSay = false; editAsk = ""; }
     // A room's desktop, small (the room cards in "Where are you?", the room chip's peek, Settings › Rooms): its blocks on
     // page 0 of the main screen, as fractions of the screen ({x, y, w, h, kind, name}).
     function mini(r) {
@@ -144,7 +148,7 @@ Scope {
     Loader {
         active: root.editOn !== ""
         source: "BlockEditor.qml"
-        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; if (root.editRoom) item.room = root.editRoom; if (root.editSurf) item.surf = root.editSurf; }
+        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; if (root.editRoom) item.room = root.editRoom; if (root.editSurf) item.surf = root.editSurf; if (root.editSay) { item.saying = true; if (root.editAsk) item.sayText(root.editAsk); root.editSay = false; } }
         onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: the block editor (BlockEditor.qml) couldn't load"); root.editOn = ""; SettingsNav.toast("The editor couldn't open; nothing was changed"); }
     }
 
@@ -152,6 +156,7 @@ Scope {
         target: "blocks"
         function list(): string { return JSON.stringify(BlockStore.shown(root.room, "desktop", BlockStore.page(root.room)).map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, page: b.page }))); }
         function edit(): string { root.startEdit("", ""); return "editing"; }
+        function say(text: string): string { root.say(text, ""); return "asked"; }   // Describe it, with these words ("": only ready to type in)
         function done(): void { if (SettingsNav.blockEditor) SettingsNav.blockEditor.finish(); else root.stopEdit(); }
         function page(n: int): void { BlockStore.setPage(root.room, n); }
         function nextPage(): void { BlockStore.setPage(root.room, BlockStore.page(root.room) + 1); }
@@ -165,7 +170,7 @@ Scope {
         function state(): string {
             const e = SettingsNav.blockEditor;
             return JSON.stringify({ owns: BlockStore.ownsDesktop, room: root.room, moved: BlockStore.moveResult, editing: root.editOn, pages: BlockStore.pages(root.room, "desktop"),
-                                    editor: e ? { room: e.room, surf: e.surf, draft: e.draft.length, here: e.here.length, page: e.page, picked: e.picked, k: e.k, cols: e.grid.cols, stage: e.probe() } : null });
+                                    editor: e ? { room: e.room, surf: e.surf, draft: e.draft.length, here: e.here.length, page: e.page, picked: e.picked, said: e.saidNow, k: e.k, cols: e.grid.cols, stage: e.probe() } : null });
         }
     }
 }

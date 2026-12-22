@@ -76,7 +76,7 @@ Release: later
 - [x] Grips on every corner and side, 40 px for a finger — hosts/linux/desktop/shell/BlockEditor.qml: "// grips on every side and corner, 40 px for a finger"
 - [x] The size snaps to the block's own sizes and the content redraws as you drag (38° → the next hours → five days) — hosts/linux/desktop/shell/blocks.js: "function snapSize(kind, w, h, anyAlt, g)"
 - [x] Too small to read: it says so and won't go smaller — hosts/linux/desktop/shell/BlockEditor.qml: "\"That's the smallest it can be read at\""
-- [x] Its sizes as chips (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3), "Any size: hold Alt" (pictures run 27: smallest first under the block, never off the screen) — hosts/linux/desktop/shell/BlockEditor.qml: "model: B.sizesInOrder(bv.modelData.kind)"
+- [x] Its sizes as chips (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3), "Any size: drag an edge" (Alt was needed until Dec 22; now every edge gives any size) (pictures run 27: smallest first under the block, never off the screen) — hosts/linux/desktop/shell/BlockEditor.qml: "model: B.sizesInOrder(bv.blk.kind)"
 - [x] Move it: dots show only while you drag; a line lines it up with its neighbour; it snaps — hosts/linux/desktop/shell/BlockEditor.qml: "// the line it lines up with (pink)"
 - [x] Others make room ("Calendar slid over ▶"); nothing overlaps unless a block is set to Float — hosts/linux/desktop/shell/BlockEditor.qml: "\" slid over\""
 - [x] Stack them: drop one block on another: Make a stack — hosts/linux/desktop/shell/BlockEditor.qml: "\"Made a stack: they take turns\""

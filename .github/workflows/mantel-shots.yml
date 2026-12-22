@@ -206,6 +206,13 @@ jobs:
             dnf -y install gcc pkgconf-pkg-config wayland-devel zenity >/dev/null 2>&1 || true
             bash hosts/linux/desktop/labwc-helpers/build.sh hosts/linux/desktop/bin > shots/im-build.txt 2>&1 || echo "::error title=IM::$(tail -5 shots/im-build.txt | tr '\n' ' ')"
           fi
+          # @layout: hearth-layout built and beside this Mantel (bin/), as the Store ships it, so Describe it answers for real
+          if grep -qx '@layout' "$LIST" 2>/dev/null; then
+            dnf -y install rust cargo gcc >/dev/null 2>&1 || true
+            if CARGO_TARGET_DIR=/tmp/hl cargo build --release --manifest-path hosts/hearth-layout/Cargo.toml > shots/layout-build.txt 2>&1; then
+              mkdir -p hosts/linux/desktop/bin && cp /tmp/hl/release/hearth-layout hosts/linux/desktop/bin/
+            else echo "::error title=hearth-layout::$(tail -4 shots/layout-build.txt | tr '\n' ' ')"; fi
+          fi
           dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
           # With starting settings, labwc gets the look's window frames as a real session does (theme/hearth-theme, then
           # hearth-system labwc-config); if that can't be made, Hearth's own folder as before.
@@ -264,6 +271,8 @@ jobs:
                 echo "no notify test function; notify-send only" > "shots/$name.cmd.txt"
                 notify-send -a Hearth -t 6000 -i dialog-information "Mantel" "A notification on the glass" || true
                 ;;
+              # Describe it in an editor: all its words are one argument
+              "blocks say "*|"bardock say "*) ipc "${cmd%% *}" say "${cmd#* say }" > "shots/$name.cmd.txt"; sleep 4 ;;
               *)
                 # shellcheck disable=SC2086
                 ipc $cmd > "shots/$name.cmd.txt"

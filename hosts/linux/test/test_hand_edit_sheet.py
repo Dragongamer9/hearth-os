@@ -61,7 +61,7 @@ class Sheet(unittest.TestCase):
         self.assertIn('.concat(ed.narrow && ed.surf !== "today" && ed.surf.indexOf("app.") !== 0 ? [] : [{ id: "today", t: "Today" }, { id: "app", t: "An app ▾" }])', e)
         self.assertIn('text: "↶ " + (ed.narrow ? "View" : "Undo")', e)
         self.assertIn('text: ed.narrow ? "Done · B" : "Done"', e)
-        self.assertIn('(ed.narrow ? bv.modelData.w + "×" + bv.modelData.h + " · LB/RB size"', e)
+        self.assertIn('(ed.narrow ? bv.blk.w + "×" + bv.blk.h + " · LB/RB size"', e)
         self.assertIn('["A", "#3fbf6a", "add / put down"], ["✥", "#ffffff", "move"], ["LB RB", "#ffffff", "size"], ["X", "#3b82f6", "options"], ["Y", "#f2c14e", "blocks"], ["B", "#e5484d", "done"]', e)
 
     def test_the_sheet_covers_the_lower_blocks_and_its_cards_fit(self):
