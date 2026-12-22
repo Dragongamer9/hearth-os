@@ -318,8 +318,19 @@ jobs:
         run: |
           printf '%s\n' "$NOTES" | tr '|' '\n' | sed '/^ *$/d; s/^ */- /' > /tmp/notes.md
           printf '\nA quick update through the Hearth Store, for Hearth OS %s. SHA-256: %s\n' "$OS" "$SHA" >> /tmp/notes.md
-          gh release create "part-$APP-$VER" "$FILE" --target "$GITHUB_SHA" --latest=false \
-            --title "$APP $VER (quick update for Hearth OS $OS)" --notes-file /tmp/notes.md
+          # GitHub now and then refuses this with a 403 and takes the same release a minute later (Settings 1.18.33, Dec 21
+          # and 22: a 40-minute build lost each time), so it's tried again before giving up. A half-made one is taken
+          # away first, only when it's still a draft: a published release is never touched.
+          for n in 1 2 3 4 5 6; do
+            if gh release create "part-$APP-$VER" "$FILE" --target "$GITHUB_SHA" --latest=false \
+              --title "$APP $VER (quick update for Hearth OS $OS)" --notes-file /tmp/notes.md; then break; fi
+            [ "$n" = 6 ] && { echo "::error title=Its release::GitHub refused it 6 times"; exit 1; }
+            echo "::warning title=Its release::GitHub refused it, try $n of 6"
+            sleep $((n * 30))
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq ".[]|select(.draft and .tag_name==\"part-$APP-$VER\")|.id"); do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
+            done
+          done
           echo "URL=https://github.com/$GITHUB_REPOSITORY/releases/download/part-$APP-$VER/$(basename "$FILE")" >> "$GITHUB_ENV"
       - name: Add it to the Store's live list (the store branch)
         run: |
