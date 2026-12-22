@@ -891,49 +891,26 @@ pub enum Side {
     Bottom,
 }
 
-/// A part's side dragged to `to` (snapped already): the part sized, and each other part whose facing side was against
-/// it sized with it (the folder next to the sidebar gets narrower as the sidebar gets wider). Nothing goes under [`MIN`]
-/// or off the page.
-pub fn size_side(rects: &mut [R], i: usize, side: Side, to: f32, page: R) -> f32 {
-    let r = rects[i];
-    let (lo, hi) = match side {
-        Side::Left => (page.x, r.right() - MIN),
-        Side::Right => (r.x + MIN, page.right()),
-        Side::Top => (page.y, r.bottom() - MIN),
-        Side::Bottom => (r.y + MIN, page.bottom()),
-    };
-    let mut to = to.clamp(lo.min(hi), hi.max(lo));
-    let was = match side {
+/// The place of one side of `r`.
+pub fn side_of(r: &R, side: Side) -> f32 {
+    match side {
         Side::Left => r.x,
         Side::Right => r.right(),
         Side::Top => r.y,
         Side::Bottom => r.bottom(),
-    };
-    // the neighbours against it, and how far they let it go
-    let near = |a: f32, b: f32| (a - b).abs() <= 1.5;
-    let overlap = |a0: f32, a1: f32, b0: f32, b1: f32| a0.max(b0) < a1.min(b1) - 0.5;
-    let mut with: Vec<usize> = Vec::new();
-    for (j, o) in rects.iter().enumerate() {
-        if j == i {
-            continue;
-        }
-        let against = match side {
-            Side::Right => near(o.x, was) && overlap(o.y, o.bottom(), r.y, r.bottom()),
-            Side::Left => near(o.right(), was) && overlap(o.y, o.bottom(), r.y, r.bottom()),
-            Side::Bottom => near(o.y, was) && overlap(o.x, o.right(), r.x, r.right()),
-            Side::Top => near(o.bottom(), was) && overlap(o.x, o.right(), r.x, r.right()),
-        };
-        if against {
-            with.push(j);
-            to = match side {
-                Side::Right => to.min(o.right() - MIN),
-                Side::Left => to.max(o.x + MIN),
-                Side::Bottom => to.min(o.bottom() - MIN),
-                Side::Top => to.max(o.y + MIN),
-            };
-        }
     }
-    let set = |q: &mut R, s: Side, v: f32| match s {
+}
+fn facing(side: Side) -> Side {
+    match side {
+        Side::Left => Side::Right,
+        Side::Right => Side::Left,
+        Side::Top => Side::Bottom,
+        Side::Bottom => Side::Top,
+    }
+}
+/// One side put at `v`, the side across from it staying where it is.
+fn set_side(q: &mut R, s: Side, v: f32) {
+    match s {
         Side::Left => {
             let right = q.right();
             q.x = v;
@@ -946,18 +923,221 @@ pub fn size_side(rects: &mut [R], i: usize, side: Side, to: f32, page: R) -> f32
             q.h = bottom - v;
         }
         Side::Bottom => q.h = v - q.y,
+    }
+}
+/// Do two parts lie beside each other along the line between them (a left/right side: do their heights meet)?
+fn beside(a: &R, b: &R, side: Side) -> bool {
+    let (a0, a1, b0, b1) = match side {
+        Side::Left | Side::Right => (a.y, a.bottom(), b.y, b.bottom()),
+        _ => (a.x, a.right(), b.x, b.right()),
     };
-    set(&mut rects[i], side, to);
-    let facing = match side {
-        Side::Left => Side::Right,
-        Side::Right => Side::Left,
-        Side::Top => Side::Bottom,
-        Side::Bottom => Side::Top,
+    a0.max(b0) < a1.min(b1) - 0.5
+}
+/// How near two sides are to be the same line (rounding when a window is laid out).
+const TOUCH: f32 = 1.5;
+
+/// A part's side dragged to `to` (snapped already): the line between the parts moves, so everything against it goes
+/// with it (the sidebar wider: the folder and the command bar beside it both give way; no gap, no overlap). The side
+/// across from it never moves. Nothing goes under [`MIN`] or off the page. Returns where the line ended up.
+pub fn size_side(rects: &mut [R], i: usize, side: Side, to: f32, page: R) -> f32 {
+    let was = side_of(&rects[i], side);
+    let mut on: Vec<(usize, Side)> = vec![(i, side)];
+    let mut k = 0;
+    while k < on.len() {
+        let (a, s) = on[k];
+        for j in 0..rects.len() {
+            if on.iter().any(|x| x.0 == j) {
+                continue;
+            }
+            if (side_of(&rects[j], facing(s)) - was).abs() <= TOUCH && beside(&rects[a], &rects[j], s) {
+                on.push((j, facing(s)));
+            }
+        }
+        k += 1;
+    }
+    let (mut lo, mut hi) = match side {
+        Side::Left | Side::Right => (page.x, page.right()),
+        _ => (page.y, page.bottom()),
     };
-    for j in with {
-        set(&mut rects[j], facing, to);
+    for (j, s) in &on {
+        let r = &rects[*j];
+        // a part already smaller than the least keeps its size as its least
+        match s {
+            Side::Left => hi = hi.min(r.right() - MIN.min(r.w)),
+            Side::Right => lo = lo.max(r.x + MIN.min(r.w)),
+            Side::Top => hi = hi.min(r.bottom() - MIN.min(r.h)),
+            Side::Bottom => lo = lo.max(r.y + MIN.min(r.h)),
+        }
+    }
+    let to = to.min(hi).max(lo);
+    for (j, s) in on {
+        set_side(&mut rects[j], s, to);
     }
     to
+}
+
+/// Can this side be dragged? The window's own edges can't.
+pub fn side_moves(r: &R, side: Side, page: R) -> bool {
+    match side {
+        Side::Left => r.x - page.x > TOUCH,
+        Side::Right => page.right() - r.right() > TOUCH,
+        Side::Top => r.y - page.y > TOUCH,
+        Side::Bottom => page.bottom() - r.bottom() > TOUCH,
+    }
+}
+
+/// Where a part being dragged goes: beside another part, or in its place (the two change places).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Dock {
+    Beside(usize, Side),
+    Swap(usize),
+}
+
+/// What dropping at (x, y) would do. `me`: the part being dragged (None: a new one). Near a side of another part: beside
+/// it there. Its middle: the two change places. A bar goes above or below, never beside, and nothing is squeezed into a
+/// bar. None: over itself, or over nothing.
+pub fn dock_at(rects: &[R], me: Option<usize>, bar: bool, x: f32, y: f32) -> Option<Dock> {
+    if let Some(m) = me {
+        let inner = rects.iter().enumerate().any(|(j, r)| j != m && r.contains(x, y) && r.area() < rects[m].area());
+        if rects[m].contains(x, y) && !inner {
+            return None;
+        }
+    }
+    let j = (0..rects.len()).filter(|j| Some(*j) != me && rects[*j].contains(x, y)).min_by(|a, b| rects[*a].area().total_cmp(&rects[*b].area()))?;
+    let t = rects[j];
+    if t.is_bar() && t.across() {
+        if bar && me.is_some() {
+            return Some(Dock::Swap(j));
+        }
+        // against a bar: into the part on the other side of its line, along the bar (never into the bar itself)
+        let near = |s: Side| (0..rects.len()).filter(|k| *k != j && Some(*k) != me && !(rects[*k].is_bar() && rects[*k].across()) && (side_of(&rects[*k], facing(s)) - side_of(&t, s)).abs() <= TOUCH + 0.5 && beside(&t, &rects[*k], s)).max_by(|a, b| rects[*a].area().total_cmp(&rects[*b].area()));
+        let (first, then) = if y > t.y + t.h / 2.0 { (Side::Bottom, Side::Top) } else { (Side::Top, Side::Bottom) };
+        return near(first).map(|k| Dock::Beside(k, facing(first))).or_else(|| near(then).map(|k| Dock::Beside(k, facing(then))));
+    }
+    let (fx, fy) = ((x - t.x) / t.w.max(1.0), (y - t.y) / t.h.max(1.0));
+    if bar {
+        return Some(Dock::Beside(j, if fy < 0.5 { Side::Top } else { Side::Bottom }));
+    }
+    let mut s = [(fx, Side::Left), (1.0 - fx, Side::Right), (fy, Side::Top), (1.0 - fy, Side::Bottom)];
+    s.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if me.is_some() && s[0].0 > 0.3 {
+        return Some(Dock::Swap(j));
+    }
+    Some(Dock::Beside(j, s[0].1))
+}
+
+/// Part `i` is leaving where it is: the parts against one of its sides grow into its place, when together they fill
+/// that side exactly (so nothing overlaps). `out`: parts not to be used (already gone).
+pub fn close_gap(rects: &mut [R], i: usize, out: &[usize]) -> bool {
+    let g = rects[i];
+    let order = if g.w <= g.h { [Side::Right, Side::Left, Side::Bottom, Side::Top] } else { [Side::Bottom, Side::Top, Side::Right, Side::Left] };
+    for s in order {
+        let line = side_of(&g, s);
+        let across = matches!(s, Side::Left | Side::Right);
+        let (g0, g1) = if across { (g.y, g.bottom()) } else { (g.x, g.right()) };
+        let mut len = 0.0;
+        let mut with = Vec::new();
+        let mut fits = true;
+        for (j, r) in rects.iter().enumerate() {
+            if j == i || out.contains(&j) || (side_of(r, facing(s)) - line).abs() > TOUCH || !beside(&g, r, s) {
+                continue;
+            }
+            let (r0, r1) = if across { (r.y, r.bottom()) } else { (r.x, r.right()) };
+            fits &= r0 >= g0 - TOUCH && r1 <= g1 + TOUCH;
+            // a bar gets longer, never thicker
+            fits &= !(r.is_bar() && r.across() != across);
+            len += r1 - r0;
+            with.push(j);
+        }
+        if fits && !with.is_empty() && (len - (g1 - g0)).abs() <= 2.0 * TOUCH {
+            let to = side_of(&g, facing(s));
+            for j in with {
+                set_side(&mut rects[j], facing(s), to);
+            }
+            return true;
+        }
+    }
+    false
+}
+
+/// Room made beside part `j` for something `w` × `h`: `j` gives it a strip on that side (never more than half of
+/// itself), and that strip is returned.
+pub fn make_room(rects: &mut [R], j: usize, side: Side, w: f32, h: f32) -> R {
+    let t = rects[j];
+    let across = matches!(side, Side::Left | Side::Right);
+    let (want, have) = if across { (w, t.w) } else { (h, t.h) };
+    let n = want.min((have / 2.0).round()).max(MIN.min(have / 2.0)).round();
+    let r = match side {
+        Side::Left => R { w: n, ..t },
+        Side::Right => R { x: t.right() - n, w: n, ..t },
+        Side::Top => R { h: n, ..t },
+        Side::Bottom => R { y: t.bottom() - n, h: n, ..t },
+    };
+    let to = side_of(&r, facing(side));
+    set_side(&mut rects[j], side, to);
+    r
+}
+
+/// Part `i` put where `d` says, the others making room: what it leaves is closed up, what it joins gives it a place.
+pub fn dock(rects: &mut [R], i: usize, d: Dock) {
+    match d {
+        Dock::Swap(j) => rects.swap(i, j),
+        Dock::Beside(j, side) => {
+            let me = rects[i];
+            close_gap(rects, i, &[]);
+            rects[i] = R::new(-10000.0, -10000.0, 0.0, 0.0);
+            rects[i] = make_room(rects, j, side, me.w, me.h);
+        }
+    }
+}
+
+/// Does anything lie over anything else?
+pub fn over(rects: &[R]) -> bool {
+    rects.iter().enumerate().any(|(i, a)| rects[i + 1..].iter().any(|b| a.right().min(b.right()) - a.x.max(b.x) > TOUCH && a.bottom().min(b.bottom()) - a.y.max(b.y) > TOUCH))
+}
+
+/// Part `i` put about where `want` is and about that big (what your AI answered, or a size typed in), the others making
+/// room, so an answer that would lay one part over another never does.
+pub fn toward(rects: &mut [R], i: usize, want: R, page: R) {
+    let bar = rects[i].is_bar() && rects[i].across();
+    if let Some(d) = dock_at(rects, Some(i), bar, want.x + want.w / 2.0, want.y + want.h / 2.0) {
+        dock(rects, i, d);
+    }
+    size_to(rects, i, want.w, want.h, page);
+}
+
+/// Part `i` made this big by the edges it has that can move, the others making room.
+pub fn size_to(rects: &mut [R], i: usize, w: f32, h: f32, page: R) {
+    for (a, b, len) in [(Side::Right, Side::Left, w), (Side::Bottom, Side::Top, h)] {
+        let r = rects[i];
+        let now = if a == Side::Right { r.w } else { r.h };
+        if (now - len).abs() < 1.0 {
+            continue;
+        }
+        if side_moves(&r, a, page) {
+            size_side(rects, i, a, side_of(&r, a) + len - now, page);
+        } else if side_moves(&r, b, page) {
+            size_side(rects, i, b, side_of(&r, b) - (len - now), page);
+        }
+    }
+}
+
+/// The part next to `i` that way (the arrow keys and the D-pad): the nearest one there, whichever faces it most.
+pub fn next_to(rects: &[R], i: usize, side: Side) -> Option<usize> {
+    let me = rects[i];
+    let (cx, cy) = (me.x + me.w / 2.0, me.y + me.h / 2.0);
+    (0..rects.len())
+        .filter(|j| *j != i && beside(&me, &rects[*j], side))
+        .filter(|j| match side {
+            Side::Left => rects[*j].right() <= me.x + TOUCH,
+            Side::Right => rects[*j].x >= me.right() - TOUCH,
+            Side::Top => rects[*j].bottom() <= me.y + TOUCH,
+            Side::Bottom => rects[*j].y >= me.bottom() - TOUCH,
+        })
+        .min_by(|a, b| {
+            let d = |r: &R| (r.x + r.w / 2.0 - cx).powi(2) + (r.y + r.h / 2.0 - cy).powi(2);
+            d(&rects[*a]).total_cmp(&d(&rects[*b]))
+        })
 }
 
 /// A part or block moved by (dx, dy), kept in the page, its top-left on the grid.
@@ -1031,6 +1211,11 @@ impl Session {
         self.undo.push(before);
         self.redo.clear();
         true
+    }
+
+    /// The last two steps made one.
+    pub fn join(&mut self) {
+        self.undo.pop();
     }
 
     pub fn undo(&mut self) -> bool {
@@ -1219,6 +1404,118 @@ mod tests {
         d.adds.push(add("b4", "gone"));
         let order: Vec<&str> = d.in_bar("toolbar", &["new", "sort", "view"]).iter().map(|a| a.uid.as_str()).collect();
         assert_eq!(order, vec!["b1", "b2", "b3", "b4"], "start, after Sort (then what's after it), and the lost one last");
+    }
+
+    /// Hearth Files: the sidebar, the command bar, the folder, the status bar.
+    fn files() -> Vec<R> {
+        vec![R::new(0.0, 0.0, 216.0, 800.0), R::new(216.0, 0.0, 984.0, 48.0), R::new(216.0, 48.0, 984.0, 712.0), R::new(216.0, 760.0, 984.0, 40.0)]
+    }
+    /// Nothing lies over anything else, and nothing is left empty.
+    fn tidy(rs: &[R], what: &str) {
+        for (i, a) in rs.iter().enumerate() {
+            assert!(a.w >= 1.0 && a.h >= 1.0 && a.x >= -0.5 && a.y >= -0.5 && a.right() <= 1200.5 && a.bottom() <= 800.5, "{what}: {i} is off the page: {a:?}");
+            for b in &rs[i + 1..] {
+                let over = (a.right().min(b.right()) - a.x.max(b.x)).max(0.0) * (a.bottom().min(b.bottom()) - a.y.max(b.y)).max(0.0);
+                assert!(over < 1.0, "{what}: {a:?} lies over {b:?}");
+            }
+        }
+        let all: f32 = rs.iter().map(|r| r.area()).sum();
+        assert!((all - 1200.0 * 800.0).abs() < 2.0, "{what}: a hole is left ({all})");
+    }
+
+    // The owner, Dec 22: "They just dont work, when resizing stff, the blocks are confusing ect, mainy when editing all
+    // the hearth apps". An edge follows the pointer, whichever side it is on, and the rest make room.
+    #[test]
+    fn an_edge_follows_the_pointer_and_the_rest_make_room() {
+        let mut rs = files();
+        assert_eq!(size_side(&mut rs, 0, Side::Right, 300.0, page()), 300.0);
+        assert_eq!((rs[1].x, rs[2].x, rs[3].x), (300.0, 300.0, 300.0), "everything against the line goes with it");
+        tidy(&rs, "the sidebar wider");
+        // the folder's left edge is the same line: the sidebar, the command bar and the status bar go too
+        let mut rs = files();
+        assert_eq!(size_side(&mut rs, 2, Side::Left, 120.0, page()), 120.0);
+        assert_eq!((rs[2].x, rs[2].right()), (120.0, 1200.0), "its left edge moved left, its right edge stayed");
+        assert_eq!((rs[0].w, rs[1].x), (120.0, 120.0));
+        tidy(&rs, "the folder's left edge");
+        let mut rs = files();
+        assert_eq!(size_side(&mut rs, 0, Side::Right, 5000.0, page()), 1200.0 - MIN);
+        tidy(&rs, "dragged off the window");
+        assert!(!side_moves(&rs[0], Side::Left, page()) && side_moves(&rs[0], Side::Right, page()));
+    }
+
+    #[test]
+    fn a_part_dropped_makes_the_others_make_room() {
+        // the sidebar to the folder's right: the bars grow into its place
+        let mut rs = files();
+        let d = dock_at(&rs, Some(0), false, 1150.0, 400.0);
+        assert_eq!(d, Some(Dock::Beside(2, Side::Right)));
+        dock(&mut rs, 0, d.unwrap());
+        assert_eq!((rs[0].x, rs[0].w), (984.0, 216.0), "on the right, its own width: {rs:?}");
+        assert_eq!((rs[1].x, rs[2].x, rs[2].w), (0.0, 0.0, 984.0));
+        tidy(&rs, "the sidebar on the right");
+        // the command bar to the bottom of the folder
+        let mut rs = files();
+        let d = dock_at(&rs, Some(1), true, 700.0, 600.0);
+        assert_eq!(d, Some(Dock::Beside(2, Side::Bottom)));
+        dock(&mut rs, 1, d.unwrap());
+        assert_eq!((rs[1].y, rs[1].h), (712.0, 48.0));
+        tidy(&rs, "the command bar under the folder");
+        // onto the middle: the two change places
+        let mut rs = files();
+        assert_eq!(dock_at(&rs, Some(0), false, 708.0, 404.0), Some(Dock::Swap(2)));
+        dock(&mut rs, 0, Dock::Swap(2));
+        tidy(&rs, "the sidebar and the folder changed places");
+        // over itself: nothing; dropped on a bar: along it, never squeezed into it
+        assert_eq!(dock_at(&files(), Some(0), false, 100.0, 400.0), None);
+        assert_eq!(dock_at(&files(), None, false, 700.0, 30.0), Some(Dock::Beside(2, Side::Top)));
+    }
+
+    #[test]
+    fn a_new_pane_never_lands_on_top_of_a_part() {
+        for (x, y) in [(230.0, 400.0), (1190.0, 400.0), (700.0, 60.0), (700.0, 750.0), (10.0, 10.0), (700.0, 400.0)] {
+            let mut rs = files();
+            let Some(Dock::Beside(j, s)) = dock_at(&rs, None, false, x, y) else { panic!("nowhere to go at {x}, {y}") };
+            let r = make_room(&mut rs, j, s, 514.0, 400.0);
+            rs.push(r);
+            tidy(&rs, "a pane dropped");
+        }
+    }
+
+    #[test]
+    fn what_the_ai_asks_for_never_covers_a_part() {
+        // the sidebar on the right, a third of the window; the folder half as tall
+        let mut rs = files();
+        toward(&mut rs, 0, R::new(800.0, 60.0, 400.0, 700.0), page());
+        assert!((rs[0].w - 400.0).abs() < 1.0 && rs[0].right() > 1199.0, "{rs:?}");
+        tidy(&rs, "the sidebar on the right, wider");
+        let mut rs = files();
+        toward(&mut rs, 1, R::new(0.0, 700.0, 1200.0, 60.0), page());
+        tidy(&rs, "the command bar at the bottom");
+        assert!(!over(&files()) && over(&[R::new(0.0, 0.0, 50.0, 50.0), R::new(40.0, 40.0, 50.0, 50.0)]));
+    }
+
+    #[test]
+    fn a_part_taken_away_leaves_no_hole() {
+        for i in 0..4 {
+            let mut rs = files();
+            // (the folder: the bars above and under it can't get thicker, so the sidebar takes its place or nothing does)
+            let closed = close_gap(&mut rs, i, &[]);
+            rs.remove(i);
+            if closed {
+                tidy(&rs, "taken away");
+            } else {
+                assert_eq!(i, 2, "only the folder has nothing that can fill it");
+            }
+        }
+    }
+
+    #[test]
+    fn the_arrows_find_the_part_that_way() {
+        let rs = files();
+        assert_eq!(next_to(&rs, 0, Side::Right), Some(2));
+        assert_eq!(next_to(&rs, 2, Side::Left), Some(0));
+        assert_eq!(next_to(&rs, 2, Side::Top), Some(1));
+        assert_eq!(next_to(&rs, 0, Side::Left), None);
     }
 
     #[test]

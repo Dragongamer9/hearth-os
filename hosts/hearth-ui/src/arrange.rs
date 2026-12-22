@@ -209,15 +209,6 @@ impl Describe {
             }
             EMsg::Describe => {
                 self.ed.menu = None;
-                if self.st.as_ref().map(|s| s.s.dirty()).unwrap_or(false) {
-                    if let Some(st) = self.st.as_mut() {
-                        st.note = "Keep this or Cancel first; then Describe it.".into();
-                    }
-                    return Task::none();
-                }
-                if self.st.is_some() {
-                    let _ = self.studio(SMsg::Cancel);
-                }
                 self.update(DMsg::Open)
             }
             EMsg::Undo => {

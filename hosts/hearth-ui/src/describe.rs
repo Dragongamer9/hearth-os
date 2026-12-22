@@ -293,7 +293,7 @@ impl Describe {
     fn env(&self, c: Vec<String>) -> Vec<String> {
         let mut e = vec!["env".to_string(), format!("HEARTH_DESCRIBE_APP={}", self.name)];
         if !self.pages.is_empty() {
-            e.push(format!("HEARTH_APP_BLOCKS={}", blocks::catalog(self.pages)));
+            e.push(format!("HEARTH_APP_BLOCKS={}", self.studio_catalog()));
         }
         e.extend(c);
         e
@@ -522,6 +522,14 @@ impl Describe {
             DMsg::Grab(..) | DMsg::Cell(..) | DMsg::Drop | DMsg::Look(_) => {
                 return self.arrange(m);
             }
+            // Describe it is part of Blocks (the owner, Dec 22): it opens there, ready to type in
+            DMsg::Open if !self.pages.is_empty() => {
+                if self.st.is_none() {
+                    self.result = None;
+                    self.text.clear();
+                }
+                return self.studio(SMsg::Say);
+            }
             DMsg::Open => {
                 self.open = true;
                 self.error.clear();
@@ -584,7 +592,11 @@ impl Describe {
                 let _ = std::fs::remove_file(statf);
                 self.busy = false;
                 match o.json() {
-                    Some(v) if v.get("ok") == Some(&json!(true)) => self.result = Some(v),
+                    Some(v) if v.get("ok") == Some(&json!(true)) => {
+                        self.result = Some(v);
+                        // in Blocks: what it moves goes into the draft, with the others making room
+                        self.studio_said();
+                    }
                     Some(v) => self.error = v.get("error").and_then(Value::as_str).unwrap_or("That didn't work.").to_string(),
                     None => self.error = if o.err.contains("No such file") { "Describe it needs hearth-layout, which comes with Hearth OS.".into() } else { o.why() },
                 }

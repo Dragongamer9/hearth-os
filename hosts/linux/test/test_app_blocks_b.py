@@ -145,7 +145,7 @@ class EditLayoutIsDirect(unittest.TestCase):
     S = (UI / 'src' / 'studio.rs').read_text()
 
     def test_board_3_keeps_nothing_until_keep_this(self):
-        for s in ('"Keep this"', '"Try it"', 'SMsg::Cancel =>', 'N::Escape'):
+        for s in ('"Done"', '"Try it"', 'SMsg::Cancel =>', 'N::Escape'):
             self.assertIn(s, self.S)
         self.assertIn('app-keep', self.S, 'kept through hearth-layout app-keep (the safe writer)')
 
