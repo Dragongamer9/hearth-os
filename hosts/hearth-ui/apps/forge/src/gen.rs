@@ -1334,6 +1334,8 @@ fn slider<'a>(p: &Pal, v: &Value, k: &'static str, name: &str, shown: String) ->
         ),
         container(t(shown, 12.0, p.muted)).width(Length::Fixed(80.0)).align_x(iced::alignment::Horizontal::Right),
     ]
+    // a row of its own height: the sliders under a row of chips sat against it
+    .height(Length::Fixed(24.0))
     .spacing(8.0)
     .align_y(iced::Center)
     .into()
@@ -1404,7 +1406,9 @@ fn go<'a>(a: &'a App, what: &str) -> E<'a> {
         .center_y(Length::Fixed(44.0))
         .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0))));
     let roll: E<'a> = if busy { roll_inner.into() } else { crate::k::click(roll_inner, Msg::Gen(GMsg::Roll), p.r(10.0)) };
-    let make = crate::k::chip_x(&p, format!("✦ Make {what}"), true, false, Sz::Lg, (!busy).then_some(Msg::Gen(GMsg::Make)));
+    // a laptop at 150 %: the panel is narrow and "Make the monster" was cut off
+    let make_label = if a.size.width < 1500.0 { "✦ Make it".to_string() } else { format!("✦ Make {what}") };
+    let make = crate::k::chip_x(&p, make_label, true, false, Sz::Lg, (!busy).then_some(Msg::Gen(GMsg::Make)));
     let how_line = match (g, g == "monsters" && maker(a) == "ai") {
         ("monsters", true) => "Roll: six made by AI on the Nvidia PC, one after another · Make: this one · free",
         ("monsters", false) => "Quick sketch: Roll and Make from parts here, instant and free",
@@ -1416,7 +1420,7 @@ fn go<'a>(a: &'a App, what: &str) -> E<'a> {
     ];
     let cost = tripo_cost(a, g);
     let bal = a.tripo.map(|b| format!("{} credits · ", forge::commas(b))).unwrap_or_default();
-    c = c.push(container(row![t("If the PC is off: Tripo3D (your key)", 13.0, p.text), Space::new().width(Length::Fill), t(format!("{bal}this one {cost} credits, asked first"), 12.0, p.muted)]).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+    c = c.push(container(column![t("If the PC is off: Tripo3D (your key)", 13.0, p.text), t(format!("{bal}this one {cost} credits, asked first"), 12.0, p.muted)]).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     if a.gn.tripo_ask == Some(g) {
         c = c.push(card(&p, column![
             t(format!("The Nvidia PC isn't reachable. Make it with Tripo3D for {cost} credits?"), 13.0, p.text),
