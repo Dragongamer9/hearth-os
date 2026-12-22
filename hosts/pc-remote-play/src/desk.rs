@@ -43,12 +43,33 @@ pub fn what_it_is(a: &App, d: &Device) -> String {
     s
 }
 
+// ------------------------------------------------------------------ Edit layout (Blocks)
+use hearth_ui::blocks::{bl, PageDef};
+use hearth_ui::studio::{tile as ktile, Kit};
+pub const BLOCKS: &[PageDef] = &[PageDef { id: "window", title: "PC Remote Play", blocks: &[bl("side", "My PCs, Games, Settings", 0, 0, 3, 11), bl("page", "The page you're on", 3, 0, 9, 11), bl("hints", "Controller hints", 0, 11, 12, 1)] }];
+pub const KIT: Kit = Kit {
+    name: "Remote Play",
+    buttons: &[ktile("play-last", "Play the last game", hearth_ui::ui::G::Pad), ktile("pcs", "My PCs", hearth_ui::ui::G::Display), ktile("games", "Games", hearth_ui::ui::G::Grid), ktile("settings", "Settings", hearth_ui::ui::G::Gear)],
+    panes: &[],
+    info: &[],
+    pane_page: "window",
+    bars: &[],
+    menus: &[],
+};
+/// The editor's own colours: this app's (it has one look, the boards').
+pub fn pal() -> hearth_ui::Pal {
+    let mut p = hearth_ui::theme::load();
+    (p.bg, p.text, p.muted, p.line, p.accent, p.panel, p.panel2) = (BG, TX, MUT, LINE, ACC, SIDE, CARD2);
+    p
+}
+
 // ------------------------------------------------------------------ the frame
 fn title_bar<'a>() -> E<'a, Msg> {
     let wb = |g: G, m: Msg| -> E<'a, Msg> { click(container(glyph(g, MUT, 14.0)).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(52.0)), Some(m)) };
     let name = row![app_icon(28.0, 18.0, 8.0), gap(12.0, 1.0), one(t6("Hearth PC Remote Play", 17.0, TX)), gap(8.0, 1.0), one(t("· Hearth", 15.0, MUT))].align_y(iced::Center);
     let drag = mouse_area(container(row![name, fill()].align_y(iced::Center)).center_y(Length::Fixed(51.0)).width(Length::Fill)).on_press(Msg::Drag).on_double_click(Msg::Max);
-    let r = row![gap(20.0, 1.0), drag, wb(G::Min, Msg::Min), gap(24.0, 1.0), wb(G::Max, Msg::Max), gap(24.0, 1.0), wb(G::X, Msg::Close), gap(20.0, 1.0)].align_y(iced::Center);
+    let edit = click(container(one(t("✎ Edit layout", 14.0, MUT))).center_y(Length::Fixed(52.0)), Some(Msg::Describe(hearth_ui::arrange::edit_layout())));
+    let r = row![gap(20.0, 1.0), drag, edit, gap(28.0, 1.0), wb(G::Min, Msg::Min), gap(24.0, 1.0), wb(G::Max, Msg::Max), gap(24.0, 1.0), wb(G::X, Msg::Close), gap(20.0, 1.0)].align_y(iced::Center);
     column![container(r).height(Length::Fixed(51.0)).width(Length::Fill).style(bx(SIDE, 0.0, None)), hline(LINE)].into()
 }
 
@@ -100,8 +121,14 @@ fn lbrb<'a>() -> E<'a, Msg> {
 fn frame<'a>(a: &'a App, nav: bool, page: E<'a, Msg>, left: Vec<E<'a, Msg>>, right: Vec<E<'a, Msg>>) -> E<'a, Msg> {
     // The page comes up into place each time it opens (motion: 180 ms, OutCubic; at once with Reduce motion).
     let page = hearth_ui::motion::rise(page, a.motion.get("page", 1.0));
-    let body: E<'a, Msg> = if nav { row![sidebar(a), page].height(Length::Fill).into() } else { container(page).width(Length::Fill).height(Length::Fill).into() };
-    let all: E<'a, Msg> = column![title_bar(), body, hints(left, right, 54.0, 28.0, 28.0, BG)].into();
+    // Edit layout works on the pages with the sidebar (while connecting or streaming there's nothing to arrange)
+    let under: E<'a, Msg> = if nav {
+        let items: Vec<(&'static str, E<'a, Msg>)> = vec![("side", sidebar(a)), ("page", page), ("hints", hints(left, right, 54.0, 28.0, 28.0, BG))];
+        hearth_ui::arrange::parts(&a.describe, &pal(), "window", items, |ps| column![row![ps.take("side"), ps.take("page")].height(Length::Fill), ps.take("hints")].into(), Msg::Describe)
+    } else {
+        column![container(page).width(Length::Fill).height(Length::Fill), hints(left, right, 54.0, 28.0, 28.0, BG)].into()
+    };
+    let all: E<'a, Msg> = column![title_bar(), container(under).width(Length::Fill).height(Length::Fill)].into();
     let all = container(all).style(bx(BG, 0.0, None)).width(Length::Fill).height(Length::Fill);
     hearth_ui::ui::edges(all.into(), Msg::Resize)
 }

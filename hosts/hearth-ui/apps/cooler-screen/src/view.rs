@@ -447,6 +447,30 @@ fn hints<'a>(a: &App) -> E<'a> {
     container(r).padding(k::pad(9.0, 20.0, 9.0, 20.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None)).into()
 }
 
+use hearth_ui::blocks::{bl, PageDef};
+use hearth_ui::studio::{tile, Kit};
+/// Edit layout: the window's three parts.
+pub const BLOCKS: &[PageDef] = &[PageDef { id: "window", title: "Hearth Cooler Screen", blocks: &[bl("side", "The pages", 0, 0, 3, 11), bl("page", "The page you're on", 3, 0, 9, 11), bl("hints", "Controller hints", 0, 11, 12, 1)] }];
+pub const KIT: Kit = Kit {
+    name: "Cooler Screen",
+    buttons: &[tile("show-now", "Show on the cooler now", G::Sun), tile("faces", "Faces", G::Picture), tile("warnings", "Warnings", G::Thermo), tile("screen", "Screen", G::Sun)],
+    panes: &[],
+    info: &[tile("cpu", "Processor", G::Thermo), tile("coolant", "Coolant", G::Thermo)],
+    pane_page: "window",
+    bars: &[],
+    menus: &[],
+};
+/// What a button dragged into the window does.
+pub fn block_action(id: &str) -> Option<Msg> {
+    Some(match id {
+        "show-now" => Msg::ShowNow,
+        "faces" => Msg::Go(Page::Faces),
+        "warnings" => Msg::Go(Page::Warnings),
+        "screen" => Msg::Go(Page::Screen),
+        _ => return None,
+    })
+}
+
 pub fn view<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
     let title = match (a.page, a.detail.as_deref()) {
@@ -458,7 +482,10 @@ pub fn view<'a>(a: &'a App) -> E<'a> {
         None => list(a),
     };
     let main = column![container(title).padding(k::pad(0.0, 0.0, 14.0, 0.0)), body].padding(k::pad(20.0, 28.0, 10.0, 28.0)).width(Length::Fill).height(Length::Fill);
-    let inner = column![row![side(a), main].height(Length::Fill), hints(a)];
+    let deg = |v: Option<f64>| v.map(|v| format!("{}°", v.round())).unwrap_or_else(|| "–".into());
+    a.describe.values(vec![("cpu", deg(a.data.cpu_t.map(f64::from))), ("coolant", deg(a.data.coolant_t.map(f64::from)))]);
+    let items: Vec<(&'static str, E<'a>)> = vec![("side", side(a)), ("page", main.into()), ("hints", hints(a))];
+    let inner = hearth_ui::arrange::parts(&a.describe, &p, "window", items, |ps| column![row![ps.take("side"), ps.take("page")].height(Length::Fill), ps.take("hints")].into(), Msg::Describe);
     let mut base: E<'_> = mouse_area(inner).on_release(Msg::Drop).into();
     if let Some(c) = &a.chooser {
         let opts: Vec<(String, bool, Msg)> = c.opts.iter().map(|(l, v)| (l.clone(), *v == c.now, set_msg(c.key, v.clone()))).collect();
@@ -471,7 +498,7 @@ pub fn view<'a>(a: &'a App) -> E<'a> {
         title: "Hearth Cooler Screen",
         line: "· your cooler's own screen".into(),
         middle: None,
-        right: vec![],
+        right: vec![k::edit_layout(&p, Msg::Describe(hearth_ui::arrange::edit_layout()))],
         msgs: TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::WClose },
         open: Msg::Describe(hearth_ui::describe::DMsg::Open),
     };

@@ -139,7 +139,7 @@ impl App {
             _ => (Page::Faces, None),
         };
         let mut a = App {
-            describe: hearth_ui::describe::Describe::new("cooler-screen", "Hearth Cooler Screen"),
+            describe: hearth_ui::describe::Describe::new("cooler-screen", "Hearth Cooler Screen").with_pages(view::BLOCKS).with_kit(&view::KIT),
             p: hearth_ui::theme::load(),
             page,
             detail,
@@ -280,7 +280,12 @@ fn pick_from(a: &mut App, dir: i32) {
 
 pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
     match m {
-        Msg::Describe(dm) => return a.describe.update(dm).map(Msg::Describe),
+        Msg::Describe(dm) => {
+            if let Some(m) = hearth_ui::studio::act(&dm).and_then(view::block_action) {
+                return update(a, m);
+            }
+            return a.describe.update(dm).map(Msg::Describe);
+        }
         Msg::Theme => {
             a.p = hearth_ui::theme::load();
             a.minis.clear();
@@ -494,6 +499,24 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
 /// A controller button (or its key): move the focus, press, change, go back, change pages.
 fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
     use pad::Button as B;
+    // while its layout is edited the controller (and the keys) are the editor's
+    let name = match b {
+        B::Up => "up",
+        B::Down => "down",
+        B::Left => "left",
+        B::Right => "right",
+        B::A => "a",
+        B::B => "b",
+        B::X => "x",
+        B::Y => "y",
+        B::Lb => "lb",
+        B::Rb => "rb",
+        B::Menu => "menu",
+        _ => "",
+    };
+    if let Some(t) = hearth_ui::arrange::pad(&mut a.describe, name) {
+        return t.map(Msg::Describe);
+    }
     // letting A go after a hold is A everywhere (it puts a face down, or acts on a row that isn't a face)
     let b = if b == B::AUp { B::A } else { b };
     if let Some(c) = a.chooser.clone() {

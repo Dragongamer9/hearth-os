@@ -81,6 +81,20 @@ def pages_of(app):
     return out
 
 
+class EveryAppHasIt(unittest.TestCase):
+    def test_no_app_is_without_the_editor(self):
+        """The owner, Dec 22, 2026: "The edit needs to work in all the hearth apps", "The new edit"."""
+        none = {'pad': 'the on-screen keyboard and controller helper: no window of its own (its keyboard has its own layouts)'}
+        for app in sorted(p.name for p in APPS.iterdir() if (p / 'src/main.rs').exists() or (p / 'src/app/main.rs').exists()):
+            if app in none:
+                continue
+            src = '\n'.join(sources(app).values())
+            self.assertIn('.with_pages(', src, app)
+            self.assertRegex(src, r'\.with_kit\(', app)
+            self.assertRegex(src, r'arrange::(edit_layout|edit_at|edit_page|edit_button)\(|DMsg::Open', app + ': a way in')
+        self.assertIn('.with_pages(desk::BLOCKS)', (UI.parent / 'pc-remote-play/src/main.rs').read_text())
+
+
 class EveryPageNamesItsBlocks(unittest.TestCase):
     def test_every_page_of_every_app(self):
         for app, want in PAGES.items():
