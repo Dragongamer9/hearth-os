@@ -146,6 +146,22 @@ the boards, at the owner's request the same day: the finished model itself in th
 - [x] Monsters: MADE LATELY: the rolled ones as pictures with their names, two across (pick one) — hosts/hearth-ui/apps/forge/src/gen.rs: "if i > 0 && i % 2 == 0 {"
 - [x] Monsters: Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers ·  · Edit layout — hosts/hearth-ui/apps/forge/src/gen.rs: "Every monster kept in ~/Hearth/Forge/monsters with its rig, moves and numbers · "
 
+### Added on 05 Monsters at the owner's request (Dec 21, 2026: the parts monsters look "super low quality and fake like toys"; "Yes do it for the monsters")
+
+Not on the board: these rows are added to it, nothing of the board is taken away. CI pictures: forge-glass-100-05-monsters, forge-glass-150-05-monsters, forge-glass-100/150-24-monsters-making, forge-glass-100/150-25-monsters-failed.
+
+- [x] Monsters: Made with: AI (Hunyuan3D 2.1 or TRELLIS.2) · Quick sketch (the parts generator), under how you make it — hosts/hearth-ui/apps/forge/src/gen.rs: "(\"Quick sketch\".to_string(), mk == \"sketch\""
+- [x] Monsters: Element (None, Fire, Ice, Lightning, Dark, Holy) with its lock, after Rank; it goes into the prompt — hosts/hearth-ui/apps/forge/src/gen.rs: "lock(&p, &v, \"element\")"
+- [x] Monsters: the line under Roll 6 and Make says how they're made (AI: six made on the Nvidia PC one after another; Quick sketch: from parts here) — hosts/hearth-ui/apps/forge/src/gen.rs: "Roll: six made by AI on the Nvidia PC, one after another · Make: this one · free"
+- [x] Monsters: Roll 6 asks the Nvidia PC for six (the locks kept), each made start to end in its queue: concept picture, shape, textures (PBR), rig, moves — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "def run_monster(d):"
+- [x] Monsters: MAKING · Monster 2 of 6 · Concept picture ✓ · Shape ✓ · Textures (PBR) … · Rig · Moves · about N min left · N more after it (live from the PC; WAITING while you play) — hosts/hearth-ui/apps/forge/src/gen.rs: "fn monster_queue_line(a: &App) -> Option<(String, String)> {"
+- [x] Monsters: when the Nvidia PC is off, busy or can't make it: why in plain words, Try again, Quick sketch now (and Tripo3D for one, Keep waiting while it plays) — hosts/hearth-ui/apps/forge/src/gen.rs: "if fb.roll { \"Quick sketch 6 now\" } else { \"Quick sketch now\" }"
+- [x] Monsters: an AI monster shown as its real textured model.glb in the viewport (PR #32's viewer), its moves played on its rig — hosts/hearth-ui/apps/forge/src/gen.rs: "let prog = crate::full::Program { full: f, cam: a.cam, look: if view == \"clay\" { 1 } else { 0 }"
+- [x] Monsters: Open in viewer beside ▶ Walk for an AI monster — hosts/hearth-ui/apps/forge/src/gen.rs: "crate::k::chip(&p, \"Open in viewer\", false, Sz::Sm, glb.then_some(Msg::Gen(GMsg::OpenViewer)))"
+- [x] Monsters: DONE · Picture · shape · textures · rig · moves, each with its time, for an AI one — hosts/hearth-ui/apps/forge/src/gen.rs: "[(\"picture\", \"Picture\"), (\"shape\", \"shape\")"
+- [x] Monsters: its card: rank · body · size; faces · real textures (PBR) · rigged with its moves; Made by AI: the model · rigged by the rigger — hosts/hearth-ui/apps/forge/helper/forge_gen.py: "card['line3'] = 'Made by AI: %s · rigged by %s'"
+- [x] Settings: Monsters made by AI: Made with Hunyuan3D 2.1 · TRELLIS.2; Rigged by UniRig · Puppeteer; whether the Nvidia PC has each (checked live) — hosts/hearth-ui/apps/forge/src/models.rs: "tb(\"Monsters made by AI\", 14.0, p.text)"
+
 ## 06 Models (All models)
 
 - [x] Side list: Make a model · Models 22 · Made 6 · Waiting 2 · Settings — hosts/hearth-ui/apps/forge/src/models.rs: "nav(&p, \"Settings\", String::new(), pg == \"settings\", Msg::Page(\"settings\")),"

@@ -19,6 +19,7 @@ by the creator itself. Every character is an adult and always clothed: no slider
   forge_gen.py roll KIND [SETTINGS.json] [--n 6] [--into DIR]   six (or n) new ones; prints their folders
   forge_gen.py make KIND SETTINGS.json --into DIR                 one, exactly as asked (the picked one again)
   forge_gen.py words KIND "a cursed black axe"                    what the words set (the sliders, as JSON)
+  forge_gen.py monster-asks SETTINGS.json [--n 6] [--roll off]    what the Nvidia PC is asked for AI monsters (prompts)
   forge_gen.py kinds                                              every kind and its choices (the app's lists)
   forge_gen.py picture DIR                                        a character's or outfit's pictures, by the creator
   forge_gen.py send-character DIR [--as hero]                     into the creator's own characters folder
@@ -741,7 +742,7 @@ NAME_FIRST = {'F': ['Small', 'Young', 'Lesser'], 'E': ['Cave', 'Wild', 'Lesser']
 
 def monster_defaults():
     return {'kind': 'Spider (Taratect)', 'plan': '8 legs', 'skin': 'Chitin', 'parts': ['Extra eyes', 'Fangs', 'Armour plates'], 'size': 0.35, 'scary': 0.75,
-            'rank': 3}
+            'rank': 3, 'element': 'None'}
 
 
 def size_ft(s):
@@ -1137,6 +1138,140 @@ def monster_moves(plan):
     return ['Idle', 'Walk', 'Run', 'Attack', 'Hit', 'Die']
 
 
+# ---------------------------------------------------------------- monsters made by AI (the owner, Dec 21, 2026)
+#
+# The owner: the monsters made from parts look "super low quality and fake like toys", and yes to making them with the
+# AI instead. By default a monster is now made on the Nvidia PC (hearth-forge.py's monster job, one queue entry each):
+#   1. its settings and words become a prompt (monster_prompt) and Hearth Imagine's picture model draws a detailed
+#      concept of it: full body, a neutral pose (A or T pose where the body allows), a plain background;
+#   2. Hunyuan3D 2.1 (or TRELLIS.2, Forge › Settings › Monsters) makes the model from that picture at full detail, with
+#      its PBR textures (Hunyuan3D 2.0's painter, the texture step on every core, no face reduction);
+#   3. UniRig (or Puppeteer) rigs it, and forge_rig gives it its moves (Idle, Walk, Run, Attack, Hit, Die where its body
+#      has them), the same files Rig it and Animate it make;
+#   4. adopt() brings it into ~/Hearth/Forge/monsters with its numbers (monster_numbers: level, health, attacks, drops).
+# The parts generator above stays as Quick sketch: picked on the Monsters tab, or offered when the Nvidia PC is off or
+# can't make it.
+
+MONSTER_MODELS = ('hunyuan3d-2.1', 'trellis-2')
+MONSTER_RIGGERS = ('unirig', 'puppeteer')
+# how each body stands for its concept picture: neutral, limbs apart, so the shape comes out whole and riggable
+POSES = {'2 legs': 'standing upright in a neutral A-pose, arms held out from the body, legs slightly apart, facing the viewer',
+         '4 legs': 'standing still on all four legs, legs straight and apart, head forward, tail out straight, seen from the front three-quarter side',
+         '6 legs': 'standing still on all six legs spread evenly apart, body level, seen from the front three-quarter side from slightly above',
+         '8 legs': 'standing still on all eight legs spread evenly apart, body level, seen from the front three-quarter side from slightly above',
+         '10 legs': 'standing still on all ten legs spread evenly apart, body level, seen from the front three-quarter side from slightly above',
+         'Snake': 'lying in a loose open S-curve with its head raised, the whole length of the body in view, seen from the front three-quarter side',
+         'Slime': 'resting on the ground in a rounded mound, its whole body in view, facing the viewer',
+         'Flying': 'standing in a neutral T-pose with both wings spread wide open, legs apart, facing the viewer'}
+MONSTER_SKIN = {'Scales': 'overlapping scales', 'Fur': 'thick matted fur', 'Chitin': 'glossy hard chitin plates', 'Bone': 'bare weathered bone',
+              'Stone': 'cracked rough stone', 'Slime': 'translucent wet slime'}
+PART_WORDS = {'Horns': 'curved horns', 'Wings': 'large membranous wings', 'Tail': 'a long tail', 'Extra eyes': 'many eyes', 'Fangs': 'sharp fangs',
+              'Armour plates': 'heavy armour plates', 'Spikes': 'rows of spikes', 'Pincers': 'big pincers'}
+ELEMENT_WORDS = {'Fire': 'glowing embers in the cracks of its body, fire element', 'Ice': 'frost and ice crystals on its body, ice element',
+                 'Lightning': 'crackling arcs of lightning over its body, lightning element', 'Dark': 'dark purple shadow wisps, dark element',
+                 'Holy': 'soft golden light from within, holy element'}
+SCARY_WORDS = ('cute and harmless looking', 'odd and unsettling', 'mean and aggressive', 'nasty, menacing and battle-scarred', 'horrifying, nightmarish and terrifying')
+# what the picture must never be (the owner: "fake like toys")
+MONSTER_NEGATIVE = ('toy, plastic, figurine, action figure, miniature, low poly, cartoon, chibi, cel shading, flat colours, blurry, out of focus, '
+                    'cropped, cut off, partial body, close-up, several creatures, duplicate, people, person, rider, text, words, watermark, logo, frame, '
+                    'busy background, scenery, landscape, ground clutter, motion blur, action pose, jumping, deformed, extra limbs, fused limbs')
+
+
+def colour_words(rgb):
+    """A colour as plain words for a prompt ((0.55, 0.12, 0.1) → "dark red")."""
+    import colorsys
+    r, g, b = [min(1.0, max(0.0, float(x))) for x in list(rgb)[:3]]
+    h, sat, v = colorsys.rgb_to_hsv(r, g, b)
+    if sat < 0.18:
+        return 'black' if v < 0.22 else 'white' if v > 0.85 else 'dark grey' if v < 0.4 else 'grey'
+    deg = h * 360
+    name = next(n for top, n in ((15, 'red'), (40, 'orange'), (65, 'yellow'), (90, 'yellow-green'), (160, 'green'), (200, 'teal'), (255, 'blue'),
+                                 (290, 'purple'), (335, 'magenta'), (361, 'red')) if deg < top)
+    if v < 0.35:
+        return 'black' if v < 0.18 else 'dark ' + name
+    if sat < 0.35 and v > 0.75:
+        return 'pale ' + name
+    return name
+
+
+def monster_prompt(s):
+    """The concept picture's prompt from the monster's settings and words: its kind, body, skin, parts, size, how
+    scary, rank and element, its colours, and what the person typed (kept as they wrote it). Returns {title, words,
+    negative, pose}."""
+    s = dict(monster_defaults(), **{k: v for k, v in (s or {}).items() if v is not None})
+    kind = KINDS.get(s.get('kind'), KINDS['Wolf'])
+    plan = s.get('plan') or kind[0]
+    skin = s.get('skin') or kind[1]
+    parts = [p for p in PARTS if p in set(s.get('parts') if s.get('parts') is not None else kind[2])]
+    rank = min(len(RANKS) - 1, max(0, int(s.get('rank', 3))))
+    scary = SCARY_WORDS[min(4, max(0, int(round(float(s.get('scary', 0.5)) * 4))))]
+    ft = size_ft(s)
+    kname = s['kind'].split('(')[0].strip().lower() if s.get('kind') in KINDS else kind[6].lower()
+    legs = {'2 legs': 'two-legged', '4 legs': 'four-legged', '6 legs': 'six-legged', '8 legs': 'eight-legged', '10 legs': 'ten-legged',
+            'Snake': 'legless serpentine', 'Slime': 'limbless', 'Flying': 'winged flying'}.get(plan, '')
+    rank_words = {'F': 'a weak young', 'E': 'a common', 'D': 'a seasoned', 'C': 'a dangerous', 'B': 'an elite', 'A': 'a fearsome boss',
+                  'S': 'an ancient legendary', 'SS': 'a calamity-class primordial'}[RANKS[rank]]
+    own = (s.get('words') or '').strip().rstrip('.')
+    # the most important first (the picture model weighs the start most): what it is, the pose and the plain background
+    bits = ['Detailed fantasy creature concept art of %s %s %s' % (rank_words, legs, kname)]
+    if own:
+        bits.append(own)
+    bits.append(POSES.get(plan, POSES['4 legs']))
+    bits.append('one creature alone, full body in frame from head to feet and tail, centred, plain light grey studio background')
+    bits.append('its body covered in %s' % MONSTER_SKIN.get(skin, skin.lower()))
+    if parts:
+        bits.append('with ' + ', '.join(PART_WORDS[p] for p in parts))
+    col = s.get('color') or kind[3]
+    acc = s.get('accent') or kind[4]
+    bits.append('mostly %s with %s markings' % (colour_words(col), colour_words(acc)))
+    if ELEMENT_WORDS.get(s.get('element')):
+        bits.append(ELEMENT_WORDS[s['element']])
+    bits.append(scary)
+    bits.append('about %s ft %s' % (('%g' % ft), 'tall' if plan in ('2 legs', 'Flying') else 'long' if plan == 'Snake' else 'across'))
+    bits.append('soft even lighting, realistic anatomy, photoreal skin and material textures, sharp fine detail, high resolution game asset reference')
+    title = (own.split(',')[0].split('.')[0].strip()[:60] if own else '') or s.get('name') or kind[6]
+    return {'title': title[:1].upper() + title[1:], 'words': ', '.join(bits), 'negative': MONSTER_NEGATIVE, 'pose': POSES.get(plan, POSES['4 legs'])}
+
+
+def rig_says(plan):
+    """What the rigger is told about the body (forge_rig.hints_from_words), as Rig it's "Tell Forge" says it."""
+    return {'Snake': "it has no legs, it's a snake", 'Slime': 'it has no legs', 'Flying': 'it has two legs and two wings'}.get(plan, 'it has %s' % plan)
+
+
+def monster_ask(s, model='hunyuan3d-2.1', rigger='unirig'):
+    """What the Nvidia PC's Forge service is asked for one AI monster (hearth-forge.py run_monster): the prompt, the
+    model at full detail with its PBR textures, the rigger, the moves its body gets, and the settings kept with it."""
+    s = dict(monster_defaults(), **{k: v for k, v in (s or {}).items() if v is not None})
+    s.setdefault('seed', int(time.time()))
+    kind = KINDS.get(s['kind'], KINDS['Wolf'])
+    plan = s.get('plan') or kind[0]
+    if not s.get('name'):
+        r = random.Random(s['seed'])
+        s['name'] = '%s %s' % (r.choice(NAME_FIRST[RANKS[min(len(RANKS) - 1, max(0, int(s.get('rank', 3))))]]), kind[6])
+    p = monster_prompt(s)
+    model = model if model in MONSTER_MODELS else MONSTER_MODELS[0]
+    rigger = rigger if rigger in MONSTER_RIGGERS else MONSTER_RIGGERS[0]
+    clean = {k: v for k, v in s.items() if k not in ('locks', 'roll', 'mode', 'view', 'light', 'maker', '_rolled')}
+    return {'title': s['name'], 'mode': 'words', 'words': p['words'], 'negative': p['negative'],
+            'model': model, 'detail': 'highest', 'textures': 'pbr', 'textureSize': '2k', 'seed': int(s['seed']) % 99991 or 1, 'gen': 'monsters',
+            'pipeline': 'monster', 'rigger': rigger, 'rigSays': rig_says(plan), 'moves': monster_moves(plan), 'genSettings': clean}
+
+
+def monster_asks(s, n=6, model='hunyuan3d-2.1', rigger='unirig', roll=True, seed=None):
+    """Roll: n monsters' asks, the locked choices kept and the rest rolled (roll_settings); Make: the settings as
+    they are (n = 1)."""
+    r = random.Random(seed if seed is not None else (s.get('roll') or int(time.time() * 1000)))
+    out = []
+    for _ in range(max(1, min(6, int(n)))):
+        rs = roll_settings('monsters', dict(monster_defaults(), **s), r) if roll else dict(s, seed=s.get('seed') or r.randint(1, 10 ** 9))
+        if roll:
+            rs.pop('name', None)
+            if 'element' not in set(s.get('locks') or []):
+                rs['element'] = r.choice(['None', 'None', 'None'] + [e for e in ELEMENTS if e != 'None'])
+        out.append(monster_ask(rs, model, rigger))
+    return out
+
+
 def skin_of(m):
     """Every point's bones in model order (as model.glb's points come out), at most 4, weights summing to 1."""
     vj, vw = [], []
@@ -1519,7 +1654,9 @@ def adopt(kind, s, made):
     elif kind == 'monsters':
         for k, v in monster_defaults().items():
             s.setdefault(k, v)
-        name = (ask.get('title') or '').strip() or '%s %s' % (r.choice(NAME_FIRST[RANKS[int(s.get('rank', 3))]]), KINDS.get(s['kind'], KINDS['Wolf'])[6])
+        # an AI monster keeps the name it was asked with (its words are its prompt, not its name)
+        name = ((s.get('name') or '') if ask.get('pipeline') == 'monster' else '').strip() or (ask.get('title') or '').strip() or \
+            '%s %s' % (r.choice(NAME_FIRST[RANKS[int(s.get('rank', 3))]]), KINDS.get(s['kind'], KINDS['Wolf'])[6])
         s['name'] = name
         nums = monster_numbers(s, None)
         hand = None
@@ -1532,17 +1669,28 @@ def adopt(kind, s, made):
         nums, hand = {}, None
     name = name[:1].upper() + name[1:]
     d = new_dir(root, name)
-    for f in ('model.glb', 'preview.json', 'rig.json', 'preview-rig.json', 'rigged.glb', 'animated.glb', 'moves.json', 'photo.png'):
+    for f in ('model.glb', 'preview.json', 'rig.json', 'preview-rig.json', 'rigged.glb', 'animated.glb', 'moves.json', 'moves-ask.json', 'rig-raw.json', 'photo.png'):
         if os.path.isfile(os.path.join(made, f)):
             shutil.copyfile(os.path.join(made, f), os.path.join(d, f))
     faces = st.get('faces') or 0
     moves = [m['name'] for m in read_json(os.path.join(d, 'moves.json'), {}).get('moves', []) if m.get('state') == 'made']
-    maker = (ask.get('model') or 'Hunyuan3D').replace('hunyuan3d-2', 'Hunyuan3D 2.0').replace('tripo3d', 'Tripo3D')
+    done = read_json(os.path.join(made, 'done.json'), {})
+    maker = done.get('model') or {'hunyuan3d-2': 'Hunyuan3D 2.0', 'hunyuan3d-2.1': 'Hunyuan3D 2.1', 'trellis-2': 'TRELLIS.2', 'tripo3d': 'Tripo3D'}.get(ask.get('model') or '', ask.get('model') or 'Hunyuan3D')
     card = {'name': name, 'line1': ask.get('words', '')[:80], 'line2': '%s faces · made from your words' % spaced(faces), 'line3': 'Made by %s' % maker}
     if kind == 'monsters':
-        card['line1'] = 'Rank %s · %s · %s' % (RANKS[int(s.get('rank', 3))], s.get('plan', ''), 'rigged with its moves' if moves else 'Rig it on the Nvidia PC')
+        plan = s.get('plan') or KINDS.get(s['kind'], KINDS['Wolf'])[0]
+        card['line1'] = 'Rank %s · %s · %s ft %s' % (RANKS[int(s.get('rank', 3))], plan, size_ft(s), 'tall' if plan in ('2 legs', 'Flying') else 'across')
+        card['line2'] = '%s faces · real textures (PBR) · %s' % (spaced(faces), 'rigged with its moves' if moves else 'Rig it on the Nvidia PC')
+        if ask.get('pipeline') == 'monster':
+            card['line3'] = 'Made by AI: %s · rigged by %s' % (maker, done.get('rigger') or {'puppeteer': 'Puppeteer'}.get(ask.get('rigger'), 'UniRig'))
     g = {'kind': kind, 'settings': s, 'name': name, 'card': card, 'numbers': nums, 'faces': faces, 'made': 'ai', 'from': os.path.basename(made),
          'movesMade': moves, 'at': int(time.time())}
+    if kind == 'monsters':
+        g['moves'] = monster_moves(s.get('plan') or KINDS.get(s['kind'], KINDS['Wolf'])[0])
+        t = done.get('timing') or {}
+        if ask.get('pipeline') == 'monster' and t:
+            g['steps'] = {k: t[k] for k in ('picture', 'shape', 'textures', 'rig', 'moves') if isinstance(t.get(k), (int, float))}
+            g['secs'] = done.get('secs')
     if hand:
         g['hand'] = list(hand)
     if kind in ('weapons', 'items'):
@@ -1558,6 +1706,9 @@ def adopt(kind, s, made):
         g['card'] = {'name': name, 'line1': '%s made by AI · the rest from your packs · worn whole' % piece, 'line2': 'Fitted to our body: follows the height, bust and hips sliders',
                      'line3': 'Made by %s' % maker}
     write_json(os.path.join(d, 'gen.json'), g)
+    if ask.get('pipeline') == 'monster':
+        # brought in once: the app looks for this beside what was made before bringing it in again
+        write_json(os.path.join(made, 'adopted.json'), {'into': d, 'at': int(time.time())})
     return d
 
 
@@ -1928,6 +2079,9 @@ def from_words(kind, text, base=None):
         for k, rank in (('boss', 6), ('ancient', 6), ('elite', 5), ('weak', 1)):
             if k in ws:
                 s['rank'] = rank
+        for x in w:
+            if x in WORDS_ELEMENT:
+                s['element'] = WORDS_ELEMENT[x]
         return s
     if kind == 'characters':
         s = dict(base or character_defaults())
@@ -2227,6 +2381,10 @@ def main(argv):
         elif c == 'make':
             s = read_json(rest[1], {})
             print(json.dumps({'ok': True, 'made': make_one(rest[0], s, opts.get('into'), opts.get('rig', 'on') != 'off')}))
+        elif c == 'monster-asks':
+            s = read_json(rest[0], {}) if rest else {}
+            print(json.dumps({'ok': True, 'asks': monster_asks(s, int(opts.get('n', 6)), opts.get('model', MONSTER_MODELS[0]), opts.get('rigger', MONSTER_RIGGERS[0]),
+                                                               opts.get('roll', 'on') != 'off')}))
         elif c == 'rig':
             rig_and_move(rest[0])
             print(json.dumps({'ok': True}))

@@ -83,6 +83,21 @@ for sc in 1 1.5; do
   fg_page "$tag-08-animate" --page animate --open backrooms-crawler
   fg_page "$tag-09-settings" --page settings
 done
+# Monsters made by AI (the owner, Dec 21, 2026: "Yes do it for the monsters"): a stand-in Nvidia PC (CI has no graphics
+# card) with Roll's six in its queue, the second one's textures being painted; then one that couldn't be made, with
+# Try again and Quick sketch (red flag 20). The newest monster in the folder is an AI one: its real textures shown.
+for sc in 1 1.5; do
+  swaymsg output HEADLESS-1 resolution 1920x1080 scale $sc >/dev/null 2>&1; sleep 0.6
+  tag=100; [ "$sc" = 1.5 ] && tag=150
+  for mode in making failed; do
+    python3 "$FDIR/forge-gen-fixture.py" busy 8196 "$mode" >/tmp/forge-busy.log 2>&1 &
+    fb=$!
+    sleep 1
+    n=24; [ "$mode" = failed ] && n=25
+    SHOT_WAIT=7 run "forge-glass-$tag-$n-monsters-$mode" hearth-forge 0 env $GENV2 HEARTH_RENDERER=gpu HEARTH_FORGE_LOCAL=http://127.0.0.1:8196 "$FA" --page monsters
+    kill $fb 2>/dev/null; wait $fb 2>/dev/null
+  done
+done
 swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 0.6
 fg_page "100-10-made" --page made
 fg_page "100-11-waiting" --page waiting

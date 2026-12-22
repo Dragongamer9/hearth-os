@@ -208,6 +208,111 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class AIMonsters(unittest.TestCase):
+    """Monsters made by AI by default (the owner, Dec 21, 2026: the parts monsters "look fake like toys"; "Yes do it for
+    the monsters"): the sliders, locks, kind, rank, element, skin and words become the concept picture's prompt and
+    the Nvidia PC's ask; Roll asks for six; the made one comes into the monsters folder with its numbers."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_the_prompt_from_every_setting(self):
+        s = dict(G.monster_defaults(), kind='Dragon', plan='4 legs', skin='Scales', parts=['Horns', 'Wings'], element='Fire', scary=1.0, rank=6,
+                 size=0.6, words='an obsidian dragon with molten veins')
+        p = G.monster_prompt(s)
+        w = p['words']
+        for want in ('dragon', 'an obsidian dragon with molten veins', 'overlapping scales', 'curved horns', 'membranous wings', 'fire element',
+                     'horrifying', 'ancient legendary', 'ft across', 'all four legs', 'plain light grey studio background', 'full body'):
+            self.assertIn(want, w)
+        self.assertIn('%g ft' % G.size_ft(s), w, 'its size in feet (US units)')
+        # the person's own words come straight after what it is, before the rest
+        self.assertLess(w.index('obsidian'), w.index('overlapping scales'))
+        for never in ('toy', 'plastic', 'figurine', 'cartoon', 'cropped', 'several creatures'):
+            self.assertIn(never, p['negative'], 'the owner: "fake like toys"')
+        self.assertEqual(p['title'], 'An obsidian dragon with molten veins')
+
+    def test_a_neutral_pose_for_each_body(self):
+        self.assertIn('A-pose', G.monster_prompt(dict(G.monster_defaults(), kind='Orc', plan='2 legs'))['words'])
+        self.assertIn('T-pose', G.monster_prompt(dict(G.monster_defaults(), kind='Wyvern', plan='Flying'))['words'])
+        self.assertIn('S-curve', G.monster_prompt(dict(G.monster_defaults(), kind='Serpent', plan='Snake'))['words'])
+        for plan in G.PLANS:
+            self.assertIn(G.POSES[plan], G.monster_prompt(dict(G.monster_defaults(), plan=plan))['words'], plan)
+
+    def test_the_ask_full_detail_pbr_rigged_with_its_moves(self):
+        a = G.monster_ask(dict(G.monster_defaults(), kind='Wolf', plan='4 legs', seed=7))
+        self.assertEqual((a['model'], a['detail'], a['textures'], a['rigger'], a['pipeline'], a['gen'], a['mode']),
+                         ('hunyuan3d-2.1', 'highest', 'pbr', 'unirig', 'monster', 'monsters', 'words'))
+        self.assertEqual(a['moves'], ['Idle', 'Walk', 'Run', 'Attack', 'Hit', 'Die'])
+        self.assertEqual(a['rigSays'], 'it has 4 legs')
+        self.assertTrue(a['genSettings']['name'].endswith('Wolf'))
+        self.assertNotIn('locks', a['genSettings'])
+        b = G.monster_ask(dict(G.monster_defaults(), plan='Snake', seed=7), 'trellis-2', 'puppeteer')
+        self.assertEqual((b['model'], b['rigger'], b['moves']), ('trellis-2', 'puppeteer', ['Idle', 'Slither', 'Attack', 'Hit', 'Die']))
+        c = G.monster_ask(G.monster_defaults(), 'not-a-model', 'nobody')
+        self.assertEqual((c['model'], c['rigger']), ('hunyuan3d-2.1', 'unirig'), 'anything else: the defaults')
+
+    def test_roll_asks_for_six_with_the_locks_kept(self):
+        s = dict(G.monster_defaults(), kind='Golem', plan='2 legs', skin='Stone', rank=5, element='Ice', locks=['kind', 'rank', 'element'])
+        asks = G.monster_asks(s, 6, seed=11)
+        self.assertEqual(len(asks), 6)
+        self.assertEqual({a['genSettings']['kind'] for a in asks}, {'Golem'})
+        self.assertEqual({a['genSettings']['rank'] for a in asks}, {5})
+        self.assertEqual({a['genSettings']['element'] for a in asks}, {'Ice'})
+        self.assertTrue(all('ice element' in a['words'] for a in asks))
+        self.assertEqual(len({a['genSettings']['seed'] for a in asks}), 6, 'each one its own')
+        self.assertGreater(len({a['genSettings']['size'] for a in asks}), 1, 'the unlocked sliders rolled')
+        one = G.monster_asks(dict(s, seed=5), 1, roll=False)
+        self.assertEqual(len(one), 1)
+        self.assertEqual(one[0]['genSettings']['seed'], 5, 'Make: the settings as they are')
+
+    def test_words_set_its_element(self):
+        self.assertEqual(G.from_words('monsters', 'a frost wolf')['element'], 'Ice')
+        self.assertEqual(G.monster_defaults()['element'], 'None')
+
+    def test_a_made_monster_comes_in_with_its_numbers_rig_and_moves(self):
+        src = G.make_one('monsters', {'kind': 'Wolf', 'plan': '4 legs', 'skin': 'Fur', 'parts': ['Fangs', 'Tail'], 'seed': 3}, os.path.join(self.tmp, 'src'))
+        made = os.path.join(self.tmp, 'Forge', 'grey-wolf')
+        os.makedirs(made)
+        for f in ('model.glb', 'preview.json', 'rig.json', 'preview-rig.json', 'rigged.glb', 'animated.glb', 'moves.json'):
+            shutil.copyfile(os.path.join(src, f), os.path.join(made, f))
+        a = G.monster_ask({'kind': 'Wolf', 'plan': '4 legs', 'skin': 'Fur', 'parts': ['Fangs', 'Tail'], 'rank': 4, 'seed': 9})
+        json.dump(a, open(os.path.join(made, 'ask.json'), 'w'))
+        json.dump({'faces': 612400}, open(os.path.join(made, 'stats.json'), 'w'))
+        json.dump({'ok': True, 'model': 'Hunyuan3D 2.1', 'rigger': 'UniRig', 'secs': 812, 'timing': {'picture': 41, 'shape': 170, 'textures': 430, 'rig': 110, 'moves': 61}},
+                  open(os.path.join(made, 'done.json'), 'w'))
+        os.environ['HEARTH_FORGE_DIR'] = os.path.join(self.tmp, 'Forge')
+        try:
+            d = G.adopt('monsters', a['genSettings'], made)
+        finally:
+            os.environ.pop('HEARTH_FORGE_DIR', None)
+        g = json.load(open(os.path.join(d, 'gen.json')))
+        self.assertEqual(os.path.dirname(d), os.path.join(self.tmp, 'Forge', 'monsters'))
+        self.assertEqual((g['made'], g['name']), ('ai', a['genSettings']['name']))
+        self.assertEqual(g['card']['line3'], 'Made by AI: Hunyuan3D 2.1 · rigged by UniRig')
+        self.assertIn('612 400 faces · real textures (PBR) · rigged with its moves', g['card']['line2'])
+        self.assertIn('ft across', g['card']['line1'])
+        self.assertEqual(g['movesMade'], ['Idle', 'Walk', 'Run', 'Attack', 'Hit', 'Die'])
+        self.assertEqual(g['steps'], {'picture': 41, 'shape': 170, 'textures': 430, 'rig': 110, 'moves': 61})
+        self.assertTrue(g['numbers']['level'] and g['numbers']['health'] and g['numbers']['drops'] and g['numbers']['attacks'])
+        for f in ('model.glb', 'rigged.glb', 'animated.glb', 'moves.json'):
+            self.assertTrue(os.path.isfile(os.path.join(d, f)), f)
+        self.assertTrue(os.path.isfile(os.path.join(made, 'adopted.json')), 'brought in once')
+
+    def test_command_line_asks(self):
+        import subprocess
+        import sys
+        f = os.path.join(self.tmp, 's.json')
+        json.dump(dict(G.monster_defaults(), locks=['kind']), open(f, 'w'))
+        r = subprocess.run([sys.executable, '-I', str(HELPER / 'forge_gen.py'), 'monster-asks', f, '--n', '6', '--model', 'trellis-2'], capture_output=True, text=True, timeout=60)
+        v = json.loads(r.stdout)
+        self.assertEqual(len(v['asks']), 6)
+        self.assertEqual({x['model'] for x in v['asks']}, {'trellis-2'})
+        self.assertEqual({x['genSettings']['kind'] for x in v['asks']}, {'Spider (Taratect)'})
+
+
 class PictureAcrossDrives(unittest.TestCase):
     """Dec 21: every character since Dec 20 had only gen.json. The creator's shots were made in /tmp (tmpfs, another
     drive) and os.replace can't move a file across drives (Error 18, EXDEV). The shot folder must be on the

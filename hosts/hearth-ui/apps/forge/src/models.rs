@@ -411,6 +411,29 @@ fn settings(a: &App) -> Element<'_, Msg> {
         crate::glass::inner_card_fit(&p, folder(a, "o3deProject", "Noclip Protocol's O3DE project", "Its folder (with project.json). Send to O3DE puts the .fbx in its Assets/Forge.")),
     ]
     .spacing(14.0));
+    // Make › Monsters by AI (the owner, Dec 21, 2026): which model makes them and which rigger rigs them, and whether
+    // the Nvidia PC has them (checked live from its status; said so when it can't be asked)
+    let have = |id: &str, name: &str| -> String {
+        if a.up != Some(true) {
+            format!("{name}: can't tell (the Nvidia PC isn't reachable)")
+        } else if a.installed(id) {
+            format!("{name} ✓")
+        } else {
+            format!("{name}: not got yet (All models › Get)")
+        }
+    };
+    let mm = a.pref("monsterModel", "hunyuan3d-2.1");
+    let mr = a.pref("monsterRigger", "unirig");
+    let mon = column![
+        tb("Monsters made by AI", 14.0, p.text),
+        t("Make › Monsters: its settings become a detailed concept picture (Hearth Imagine's picture model), then a full-detail model with real textures (PBR), rigged and given its moves on the Nvidia PC. Quick sketch on the Monsters tab makes them from parts instead.", 12.0, p.text),
+        row![t("Made with", 12.0, p.text).width(Length::Fixed(90.0)), crate::segp(a, "monsterModel", "hunyuan3d-2.1", &[("hunyuan3d-2.1", "Hunyuan3D 2.1"), ("trellis-2", "TRELLIS.2")])].spacing(8.0).align_y(iced::Center),
+        row![t("Rigged by", 12.0, p.text).width(Length::Fixed(90.0)), crate::segp(a, "monsterRigger", "unirig", &[("unirig", "UniRig"), ("puppeteer", "Puppeteer")])].spacing(8.0).align_y(iced::Center),
+        t(format!("{} · {}{}", have(mm.as_str(), if mm == "trellis-2" { "TRELLIS.2" } else { "Hunyuan3D 2.1" }), have(mr.as_str(), if mr == "puppeteer" { "Puppeteer" } else { "UniRig" }),
+                  if mm == "trellis-2" { String::new() } else { format!(" · {}", have("hunyuan3d-2", "Hunyuan3D 2.0 (paints its textures)")) }), 12.0, p.muted),
+    ]
+    .spacing(6.0);
+    c = c.push(crate::glass::inner_card_fit(&p, mon));
     c = c.push(t(if l.get("blender").and_then(Value::as_bool).unwrap_or(false) { "Blender is here: saving .obj .fbx .stl .usdz, fewer faces and printing work." } else { "Saving .obj .fbx .stl .usdz, fewer faces and printing use Blender: Hearth 3D gets it for you." }, 12.0, p.muted));
     if !a.said.is_empty() {
         c = c.push(t(a.said.split('\u{1}').next().unwrap_or("").to_string(), 12.0, p.text));
