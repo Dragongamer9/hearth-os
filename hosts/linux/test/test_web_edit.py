@@ -132,6 +132,26 @@ class InAWindow(unittest.TestCase):
         self.assertAlmostEqual(t.bx(pg, 'p-video')[3], s[3], delta=3, msg='the controls keep their height')
         self.assertTrue(was)
 
+    def test_an_app_that_draws_itself_again_keeps_its_layout(self):
+        t = self.t
+        pg = t.page(self.b, 'hearth-calculator/ui/index.html')
+        pg.keyboard.press('Control+Shift+L')
+        pg.wait_for_timeout(120)
+        s = t.bx(pg, '#side')
+        pg.mouse.click(s[0] + s[2] / 2, s[1] + s[3] / 2)
+        pg.keyboard.press('Delete')
+        new = '(() => { const s = document.getElementById("display"), n = s.cloneNode(true); n.removeAttribute("data-he"); s.replaceWith(n); })()'
+        pg.evaluate(new)
+        pg.wait_for_timeout(60)
+        self.assertIsNone(t.bx(pg, '#side'))
+        t.press(pg, 'Done')
+        w = t.boxes(pg)['#display'][2]
+        pg.evaluate(new)
+        self.assertEqual(pg.evaluate('new Promise(r => queueMicrotask(() => r(Math.round(document.getElementById("display").getBoundingClientRect().width))))'), w, 'before it is painted')
+        self.assertEqual(pg.errors, [])
+        a = (HOSTS / 'hearth-trivet/ui/app.js').read_text()
+        self.assertIn('window.__hearthEdit.editing()', a, "Trivet's chats step aside while its layout is edited")
+
     def test_size_move_take_away_undo_and_done(self):
         t = self.t
         pg = t.page(self.b, 'hearth-calculator/ui/index.html')

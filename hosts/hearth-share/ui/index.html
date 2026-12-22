@@ -67,7 +67,7 @@ const chip = (k, label, on, act, extra = '') => `<button class="chip f ${on ? 'o
 function webLeft() {
   const sh = sharing();
   if (sh) {
-    return `<div class="col scroll"><section class="panel hero">
+    return `<div class="col scroll" data-part="Share"><section class="panel hero">
       <div class="live"><span class="dot rec"></span><b>Sharing this screen</b><span class="muted small" id="since">${clock(Date.now() - sh.started)}</span></div>
       <p class="muted" style="margin:.7em 0 .3em">On the TV, phone or computer, open this in its web browser:</p>
       <div class="url">${esc(sh.urls[0])}</div>
@@ -79,7 +79,7 @@ function webLeft() {
     </section></div>`;
   }
   const o = S.opts;
-  return `<div class="col scroll"><section class="panel hero">
+  return `<div class="col scroll" data-part="Share"><section class="panel hero">
       <div class="way"><span class="ico">${I.globe}</span><h2>Show this screen in a web browser</h2>
       <div class="muted small">A TV's own browser, a phone, a tablet or another computer on the same Wi-Fi: nothing to install. Good for showing photos, videos and the desktop; for playing games on the TV, Moonlight is smoother.</div></div>
       <div class="field"><label>Picture</label><div class="chips">${[480, 720, 1080].map(h => chip('h-' + h, h + 'p' + (h === 480 ? '<small>Weak Wi-Fi</small>' : h === 720 ? '<small>Best for most</small>' : '<small>Sharp, needs good Wi-Fi</small>'), o.height === h, 'opt', `data-o="height" data-v="${h}"`)).join('')}</div></div>
@@ -90,8 +90,8 @@ function webLeft() {
 }
 function webRight() {
   const sh = sharing();
-  if (sh) return `<div class="col">${sh.qr ? `<section class="panel"><h3>Scan with a phone</h3><div class="qr">${sh.qr}</div></section>` : ''}</div>`;
-  return `<div class="col scroll"><section class="panel"><h3>Other ways</h3>
+  if (sh) return `<div class="col" data-part="Other ways">${sh.qr ? `<section class="panel"><h3>Scan with a phone</h3><div class="qr">${sh.qr}</div></section>` : ''}</div>`;
+  return `<div class="col scroll" data-part="Other ways"><section class="panel"><h3>Other ways</h3>
     <div class="way" style="margin-top:.4em"><span class="ico">${I.moon}</span><b>Moonlight</b><div class="muted small">Low delay, with sound and the controller: the way to play on a TV. Android TV, Google TV, Fire TV, Apple TV, phones, PCs.</div></div>
     <div class="way" style="margin-top:.8em"><span class="ico">${I.tv}</span><b>Miracast and Chromecast</b><div class="muted small">Not yet. A Chromecast with Google TV can run Moonlight, which works better for games anyway.</div></div>
     <div class="row" style="margin-top:.8em"><button class="btn f" data-k="go-ml" data-act="tab" data-tab="moonlight">Set up Moonlight</button></div></section></div>`;
@@ -99,10 +99,10 @@ function webRight() {
 
 function moonLeft() {
   const r = S.remote;
-  if (!r) return `<div class="col"><section class="panel">Looking at Remote play…</section></div>`;
-  if (!r.installed) return `<div class="col scroll"><section class="panel hero"><div class="way"><span class="ico">${I.moon}</span><h2>Moonlight</h2><div class="muted small">Moonlight sharing uses Sunshine, which comes with Hearth OS. It isn't on this system.</div></div></section></div>`;
+  if (!r) return `<div class="col" data-part="Moonlight"><section class="panel">Looking at Remote play…</section></div>`;
+  if (!r.installed) return `<div class="col scroll" data-part="Moonlight"><section class="panel hero"><div class="way"><span class="ico">${I.moon}</span><h2>Moonlight</h2><div class="muted small">Moonlight sharing uses Sunshine, which comes with Hearth OS. It isn't on this system.</div></div></section></div>`;
   const pinBoxes = [0, 1, 2, 3].map(i => `<span>${esc(S.pin[i] || '')}</span>`).join('');
-  return `<div class="col scroll"><section class="panel hero">
+  return `<div class="col scroll" data-part="Moonlight"><section class="panel hero">
     <div class="way"><span class="ico">${I.moon}</span><h2>Moonlight</h2>
     <div class="muted small">Hearth's Remote play (the same as Settings › Remote play). Moonlight shows this screen with its sound, smooth enough for games, and the other side can play.</div></div>
     <div class="row" style="margin-top:.9em"><span class="live"><span class="dot ${r.on ? 'good' : ''}"></span>${r.on ? 'On: Moonlight can find this PC' : 'Off'}</span>
@@ -119,7 +119,7 @@ function moonLeft() {
 function moonRight() {
   const r = S.remote;
   const devs = r && r.clients || [];
-  return `<div class="col scroll"><section class="panel"><h3>Paired devices</h3>${devs.length ? `<div class="devs">${devs.map((d, i) => `<div class="dev"><span>${esc(d.name || 'Device')}</span><button class="btn sm danger f" data-k="un-${i}" data-act="unpair" data-u="${esc(d.uuid)}" data-n="${esc(d.name)}">Remove</button></div>`).join('')}</div>` : '<div class="muted small">None yet.</div>'}</section>
+  return `<div class="col scroll" data-part="Paired devices"><section class="panel"><h3>Paired devices</h3>${devs.length ? `<div class="devs">${devs.map((d, i) => `<div class="dev"><span>${esc(d.name || 'Device')}</span><button class="btn sm danger f" data-k="un-${i}" data-act="unpair" data-u="${esc(d.uuid)}" data-n="${esc(d.name)}">Remove</button></div>`).join('')}</div>` : '<div class="muted small">None yet.</div>'}</section>
     <section class="panel"><h3>Get Moonlight</h3><ul class="tips"><li>Android TV, Google TV, Fire TV, phones: Moonlight Game Streaming in the app store</li><li>Apple TV, iPhone, iPad: the App Store</li><li>LG and Samsung TVs: Moonlight TV (webOS / Tizen)</li><li>PCs and Macs: moonlight-stream.org</li></ul></section></div>`;
 }
 

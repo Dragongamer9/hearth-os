@@ -300,6 +300,7 @@
     }
   }
   let sig = '', page = null, quiet = false;
+  const told = () => { try { root.dispatchEvent(new Event('hearth-edit')); } catch (e) { /* the app's own */ } };   // the editor opened or closed
   const tell = () => { quiet = true; try { root.dispatchEvent(new Event('resize')); } catch (e) { /* the app's own */ } quiet = false; };
   function apply() {
     if (ed) return;
@@ -320,9 +321,20 @@
   function watch() {
     if (seer) seer.disconnect();
     if (!root.MutationObserver) return;
-    seer = new root.MutationObserver(list => { if (list.some(m => m.type === 'childList' || m.oldValue !== m.target.getAttribute(m.attributeName))) later(); });
+    seer = new root.MutationObserver(list => { if (list.some(m => m.type === 'childList' || m.oldValue !== m.target.getAttribute(m.attributeName))) { if ((now || ed) && list.some(m => m.type === 'childList')) again(); else later(); } });
     const at = { attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'style'] };
     for (const e of new Set([host].concat(wraps))) { seer.observe(e, Object.assign({ childList: true }, at)); for (const k of e.children) if (e !== k && !SKIP.test(k.tagName.toUpperCase())) seer.observe(k, at); }
+  }
+  /** The app drew itself again (new boxes, the same parts): its layout goes on them at once, before anything is painted.
+   *  An app that places things over its own page by itself (Trivet's chats) calls this first. */
+  function again() {
+    if (!ed) { if (Object.keys(layouts).length) apply(); return; }
+    clear();
+    const was = parts, p = look();
+    if (parts.length !== was.length || parts.some(x => !ed.names[x.id])) { const have = parts; parts = was.map(x => have.find(y => y.id === x.id) || x); }
+    for (const x of parts) x.name = ed.names[x.id] || x.name;
+    if (p.full > 0 && !ed.stop) draw(); else { put(ed.lay, page); styleEl().textContent += fit(); }
+    watch();
   }
   function later() { if (soon || ed) return; soon = root.setTimeout(() => { soon = 0; if (Object.keys(layouts).length) apply(); else { clear(); page = look(); watch(); } pen(); }, 60); }
 
@@ -422,7 +434,7 @@
     parts.forEach(p => { ed.names[p.id] = p.name; });
     parts.forEach((p, i) => { const r = fromLines(start.parts[p.id].at, page); if (isBar(r)) ed.least[p.id] = across(r) ? { h: r.h } : { w: r.w }; });
     if (over(rects().map(x => x.r))) flatten();
-    build(); draw();
+    build(); draw(); told();
     root.addEventListener('resize', sized); root.addEventListener('keydown', keys, true); doc.addEventListener('focusin', keep, true);
     pen(); padLoop();
   }
@@ -713,11 +725,11 @@
       talk('keep', { page: PAGE, key, layout: plain ? null : e.lay }).then(r => { if (!r || r.ok !== true) throw new Error((r && r.error) || ''); })
         .catch(x => { layouts = pages[PAGE] = before; sig = ''; apply(); pen(); toast('The layout couldn\'t be saved' + (x && x.message ? ': ' + x.message : '') + '. Nothing was changed.'); });
     }
-    sig = ''; apply(); pen(); tell();
+    sig = ''; apply(); pen(); told(); tell();
   }
   function toast(t) { const m = doc.createElement('hearth-edit'), s = m.attachShadow({ mode: 'open' }); s.innerHTML = '<style>:host{all:initial}div{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483000;max-width:80vw;font:14px var(--font,sans-serif);color:var(--text,#fff);background:var(--panel,#222);border:1px solid var(--line,#444);border-radius:12px;padding:12px 18px;box-shadow:0 8px 28px #0008}</style><div></div>'; s.querySelector('div').textContent = t; doc.documentElement.appendChild(m); root.setTimeout(() => m.remove(), 6000); }
 
-  root.__hearthEdit = { open, close, state: () => ({ editing: !!ed, parts: parts.map(p => ({ id: p.id, name: p.name })), using: now, lay: ed ? ed.lay : now ? layouts[now] : null, note: ed ? ed.sayNote : '' }), model };
+  root.__hearthEdit = { open, close, again, editing: () => !!ed, state: () => ({ editing: !!ed, parts: parts.map(p => ({ id: p.id, name: p.name })), using: now, lay: ed ? ed.lay : now ? layouts[now] : null, note: ed ? ed.sayNote : '' }), model };
   const begin = () => {
     if (!APP.name) { const t = doc.title.split(/ [–—|-] /).pop().trim(); APP.name = t && t.length < 32 ? t : human(APP.id.replace(/^hearth-/, '')); }
     talk('get').then(k => { if (k && k.pages && !ed) { pages = k.pages; const n = pages[PAGE] || {}; if (!same(n, layouts)) { layouts = n; sig = ''; apply(); pen(); } } }).catch(() => {});
