@@ -10,6 +10,9 @@ on:
         description: 'Only these apps (their folders without "hearth-", a space between); empty: every one'
         required: false
         default: ''
+  push:
+    branches: ['hearth/**', bughunt]
+    paths: ['hosts/hearth-apptheme/edit.js', 'hosts/hearth-apptheme/editlayout.rs', '.github/workflows/web-edit.yml']
 
 permissions:
   contents: read
