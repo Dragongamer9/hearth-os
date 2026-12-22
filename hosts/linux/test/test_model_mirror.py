@@ -120,6 +120,39 @@ class Mirror(unittest.TestCase):
             self.assertNotIn(fake_s3.ACCESS, out.getvalue())
             self.assertIn('copied', out.getvalue())
 
+    def refuse(self, *codes):
+        """The source answers these codes first, then the real file."""
+        real, left = mm._opener, list(codes)
+
+        class Op:
+            def open(self, req, timeout=0):
+                if left:
+                    raise mm.urllib.error.HTTPError(req.full_url, left.pop(0), 'no', {}, None)
+                return real().open(req, timeout=timeout)
+        mm._opener = Op
+        self.addCleanup(setattr, mm, '_opener', real)
+
+    def test_a_gated_model_is_never_blamed_on_the_r2_key(self):
+        # Dec 21: 46 of Meta's and Stability's gated files said "R2 didn't take your key (401)"
+        self.refuse(401)
+        with self.assertRaises(mm.ms.Fail) as e:
+            mm.copy_retry(self.c, self.item(), False, sleep=lambda s: None)
+        self.assertIn('HF_TOKEN', str(e.exception))
+        self.assertNotIn('R2', str(e.exception))
+
+    def test_a_stumble_is_tried_again(self):
+        # Dec 21: one 502 lost Hunyuan3D 2 turbo's VAE
+        self.refuse(502, 503)
+        self.assertEqual(mm.copy_retry(self.c, self.item(), False, sleep=lambda s: None), len(self.big))
+        self.assertEqual(self.s3.objects[self.item()['key']], self.big)
+
+    def test_a_missing_file_is_not_tried_again(self):
+        self.refuse(404)
+        waits = []
+        with self.assertRaises(mm.ms.Fail):
+            mm.copy_retry(self.c, self.item(), False, sleep=waits.append)
+        self.assertEqual(waits, [])
+
 
 if __name__ == '__main__':
     unittest.main()

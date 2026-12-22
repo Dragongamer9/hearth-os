@@ -307,6 +307,37 @@ def _opener():
     return urllib.request.build_opener(Safe)
 
 
+def source(it, hd):
+    """The file at its maker's. A refusal there is said as the maker's, never as R2 not taking the key (Dec 21: 46 gated
+    files were blamed on the owner's R2 key)."""
+    try:
+        return _opener().open(urllib.request.Request(it['url'], headers=hd), timeout=120)
+    except urllib.error.HTTPError as e:
+        host = urllib.parse.urlparse(it['url']).hostname
+        if e.code in (401, 403) and it.get('auth') == 'hf':
+            raise ms.Fail('gated: %s' % ('the Hugging Face key\'s account hasn\'t been let in yet (accept its licence on huggingface.co)' if hf_token()
+                                         else 'add the HF_TOKEN secret (and accept its licence on huggingface.co)'))
+        if e.code in RETRY:
+            raise
+        raise ms.Fail('%s answered %d' % (host, e.code))
+
+
+RETRY = (408, 429, 500, 502, 503, 504)
+
+
+def copy_retry(c, it, dry, tries=4, sleep=time.sleep):
+    """copy_one, again from the start when either side only stumbled (one file was lost to a single 502, Dec 21)."""
+    for n in range(tries):
+        try:
+            return copy_one(c, it, dry)
+        except ms.Fail:
+            raise
+        except OSError as e:
+            if n == tries - 1 or (isinstance(e, urllib.error.HTTPError) and e.code not in RETRY):
+                raise
+            sleep(10 * 3 ** n)
+
+
 def copy_one(c, it, dry):
     if c is not None and c['bucket'] != BUCKET:
         raise SystemExit('this only writes to %s' % BUCKET)
@@ -329,7 +360,7 @@ def copy_one(c, it, dry):
         raise ms.Fail('no published hash: not copied')
     if dry:
         return it['size']
-    with _opener().open(urllib.request.Request(it['url'], headers=hd), timeout=120) as r:
+    with source(it, hd) as r:
         size = it['size'] or int(r.headers.get('Content-Length') or 0)
         part_size = max(ms.PART, -(-size // ms.MAX_PARTS)) if size else ms.PART
 
@@ -390,7 +421,7 @@ def copy(plan_path, shard, dry):
     t0 = time.time()
     for it in items:
         try:
-            n = copy_one(c, it, dry)
+            n = copy_retry(c, it, dry)
             done += n
             print('%s %s (%.1f GB)' % ('would copy' if dry else 'copied', it['key'], n / 1e9), flush=True)
         except (OSError, ms.Fail, AttributeError) as e:
