@@ -213,7 +213,7 @@ impl Describe {
             }
             EMsg::Undo => {
                 self.ed.note = None;
-                Task::perform(run::spawn(vec!["hearth-layout".into(), "app-undo".into(), self.app.into()]), DMsg::Kept)
+                Task::perform(run::spawn(vec![crate::describe::layout_program(), "app-undo".into(), self.app.into()]), DMsg::Kept)
             }
             EMsg::NoteGone(g) => {
                 if g == self.ed.note_gen {

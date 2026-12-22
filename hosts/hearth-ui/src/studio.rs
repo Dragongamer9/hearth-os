@@ -269,6 +269,28 @@ fn short(title: &str) -> String {
     }
 }
 
+thread_local! {
+    /// The pages that sit in something that scrolls with no height of their own (the G15 app's): their parts are kept
+    /// from the page's top only, so the page is as tall as what's in it (Dec 22: laid out in a scroll, a page like that
+    /// had no height at all, and everything in it was gone the moment a part was sized).
+    static LOOSE: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+}
+fn set_loose(page: &'static str, on: bool) {
+    LOOSE.with(|l| {
+        let mut l = l.borrow_mut();
+        match (l.iter().position(|p| *p == page), on) {
+            (None, true) => l.push(page),
+            (Some(i), false) => {
+                l.remove(i);
+            }
+            _ => {}
+        }
+    });
+}
+fn is_loose(page: &str) -> bool {
+    LOOSE.with(|l| l.borrow().iter().any(|p| *p == page))
+}
+
 /// Records where its content was drawn (while the window is being edited).
 struct Spot<'a, M> {
     content: Element<'a, M>,
@@ -295,6 +317,9 @@ impl<'a, M: 'a> Widget<M, Theme, Renderer> for Spot<'a, M> {
         self.content.as_widget().size_hint()
     }
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        if self.kind == 0 {
+            set_loose(self.page, !limits.max().height.is_finite());
+        }
         self.content.as_widget_mut().layout(&mut tree.children[0], renderer, limits)
     }
     fn draw(&self, tree: &Tree, renderer: &mut Renderer, theme: &Theme, style: &renderer::Style, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle) {
@@ -357,6 +382,26 @@ impl Place {
     }
 }
 
+/// How tall a page with no height of its own must be for these places.
+fn tall_enough(places: &[Place]) -> f32 {
+    let mut h: f32 = 0.0;
+    let mut open = false;
+    for p in places {
+        match p {
+            Place::At(a, _, fh) => {
+                h = h.max(match (a.t.end, a.b.end) {
+                    (_, false) => a.b.px as f32,
+                    (false, true) => a.t.px as f32 + fh.unwrap_or(sm::MIN) + a.b.px as f32,
+                    (true, true) => a.t.px as f32,
+                });
+                open |= a.b.end;
+            }
+            Place::Grid(..) => open = true,
+        }
+    }
+    if open { h.max(640.0) } else { h.max(sm::MIN) }
+}
+
 /// Children anywhere in it, each at its place (worked out when it's laid out, so a window resized keeps every part
 /// where its edges say), drawn in their order (later on top).
 struct Free<'a, M> {
@@ -370,8 +415,10 @@ impl<'a, M: 'a> Widget<M, Theme, Renderer> for Free<'a, M> {
         Size::new(Length::Fill, self.height)
     }
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        let limits = limits.width(Length::Fill).height(self.height);
-        let size = limits.resolve(Length::Fill, self.height, Size::ZERO);
+        // in a scroll, with no height given: as tall as its parts go
+        let height = if limits.max().height.is_finite() || matches!(self.height, Length::Fixed(_)) { self.height } else { Length::Fixed(tall_enough(&self.places)) };
+        let limits = limits.width(Length::Fill).height(height);
+        let size = limits.resolve(Length::Fill, height, Size::ZERO);
         let nodes = self
             .kids
             .iter_mut()
@@ -2653,7 +2700,7 @@ impl Describe {
             "env".into(),
             format!("HEARTH_DESCRIBE_APP={}", self.name),
             format!("HEARTH_APP_BLOCKS={}", blocks::catalog(self.pages)),
-            "hearth-layout".into(),
+            crate::describe::layout_program(),
             "app-keep".into(),
             self.app.into(),
             change.to_string(),
@@ -2874,8 +2921,9 @@ fn put_slots(d: &mut Draft, page: &str, rects: &[(Sel, R)], pr: R) {
         return;
     }
     let pd = d.page_mut(page);
+    let h = if is_loose(page) { f32::INFINITY } else { pr.h };
     for (sel, r) in rects {
-        let at = Some(Anchors::from_rect(*r, pr.w, pr.h));
+        let at = Some(Anchors::from_rect(*r, pr.w, h));
         match sel {
             Sel::Part(_, id) => {
                 let pt = pd.part_mut(id);
@@ -3496,6 +3544,9 @@ impl<'a, M: Clone + 'a> Widget<M, Theme, Renderer> for Board<'a, M> {
         vec![Tree::new(&self.content)]
     }
     fn diff(&self, tree: &mut Tree) {
+        // a new view (something was dragged): it's drawn, then measured once more, so the outlines never stay where the
+        // parts were (until Dec 22 they did, till the pointer moved again)
+        tree.state.downcast_mut::<BoardState>().primed = false;
         tree.diff_children(std::slice::from_ref(&self.content));
     }
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
@@ -3893,7 +3944,7 @@ fn trying_bar<'a, M: Clone + 'a>(p: &Pal, body: Element<'a, M>, map: Mp<'a, M>) 
 fn toolbar<'a, M: Clone + 'a>(st: &'a Studio, p: &Pal, width: f32, sm_: &Rc<dyn Fn(SMsg) -> M + 'a>) -> Element<'a, M> {
     let p = *p;
     let s = |x: SMsg| sm_(x);
-    let wide = width >= 1180.0;
+    let wide = width >= 1700.0; // (Dec 22, "the blocks are confusing": in most windows only what's needed is out, the rest under More)
     let mut r = Row::new().spacing(8.0).align_y(iced::Center);
     r = r.push(tbtn(&p, "↶ Undo".into(), false, false, if st.s.undo.is_empty() { None } else { Some(s(SMsg::Undo)) }));
     r = r.push(tbtn(&p, "↷ Redo".into(), false, false, if st.s.redo.is_empty() { None } else { Some(s(SMsg::Redo)) }));
@@ -4075,7 +4126,7 @@ const SAY_ID: &str = "hearth-blocks-say";
 fn say_box<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, sm_: &Rc<dyn Fn(SMsg) -> M + 'a>) -> Element<'a, M> {
     let p = *p;
     let s = |x: SMsg| sm_(x);
-    let input = text_input("Say what you'd like changed", &d.text)
+    let input = text_input("What should change?", &d.text)
         .id(SAY_ID)
         .on_input({
             let m = sm_.clone();
@@ -4085,7 +4136,7 @@ fn say_box<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, sm_: &Rc<dyn Fn(SMsg) ->
         .size(13.0)
         .padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 10.0 });
     let go = if d.busy { tbtn(&p, "Stop".into(), false, false, Some(s(SMsg::SayStop))) } else { tbtn(&p, "Make it".into(), false, true, if d.text.trim().is_empty() { None } else { Some(s(SMsg::SayMake)) }) };
-    let mut c = Column::new().spacing(8.0).push(tm("✨ Describe it", 13.0, p.text)).push(row![input, go].spacing(8.0).align_y(iced::Center));
+    let mut c = Column::new().spacing(8.0).push(row![ui::glyph(G::Asterisk, p.accent, 13.0, 2.0), tm("Describe it", 13.0, p.text)].spacing(7.0).align_y(iced::Center)).push(row![input, go].spacing(8.0).align_y(iced::Center));
     let small = |x: String, col: Color| -> Element<'a, M> { t(x, 12.0, col).into() };
     if d.busy {
         c = c.push(small(crate::describe::wait_line(d.secs, &d.wait), if d.secs >= 20 { p.warn } else { p.muted }));
@@ -4120,7 +4171,10 @@ fn blocks_window<'a, M: Clone + 'a>(d: &'a Describe, st: &'a Studio, p: &Pal, sm
     let q = st.find.to_lowercase();
     let hit = |title: &str| q.is_empty() || title.to_lowercase().contains(&q);
     let tile_el = |block: String, title: String, own: bool| -> Element<'a, M> {
-        let sq = container(Space::new()).width(Length::Fixed(18.0)).height(Length::Fixed(18.0)).style(ui::boxed(if own { p.accent } else { Pal::mix(p.text, p.bg, 0.12) }, 3.0, None));
+        let sq: Element<'a, M> = match kit.and_then(|k| k.tile_of(&block)) {
+            Some(tile) => ui::glyph(tile.icon, if own { p.accent } else { Pal::mix(p.text, p.bg, 0.12) }, 18.0, 1.7),
+            None => ui::glyph(if own { G::Pencil } else { G::Grid }, if own { p.accent } else { Pal::mix(p.text, p.bg, 0.12) }, 18.0, 1.7),
+        };
         let c = container(column![sq, t(title.clone(), 12.5, p.text).wrapping(Wrapping::None)].spacing(8.0).align_x(iced::Center))
             .center_x(Length::Fill)
             .padding(Padding { top: 12.0, right: 6.0, bottom: 11.0, left: 6.0 })
@@ -4201,7 +4255,6 @@ fn blocks_window<'a, M: Clone + 'a>(d: &'a Describe, st: &'a Studio, p: &Pal, sm
         container(Space::new()).width(Length::Fixed(12.0)).height(Length::Fixed(12.0)).style(ui::boxed(p.accent, 6.0, None)),
         ts(format!("{poss} blocks"), 14.0, p.text).wrapping(Wrapping::None),
         Space::new().width(Length::Fill),
-        t("drag or press", 12.5, p.muted).wrapping(Wrapping::None),
         mouse_area(t("  ✕", 13.0, p.muted)).on_press(s(SMsg::WinToggle)).interaction(mouse::Interaction::Pointer),
     ]
     .spacing(10.0)

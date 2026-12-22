@@ -35,8 +35,10 @@ fn kept() -> Value {
 pub fn script() -> String {
     let kept = kept().to_string().replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
     format!(
-        "(function(){{ if (!/^(tauri|file|theater):$/.test(location.protocol) && location.hostname !== 'tauri.localhost') return; window.__hearthEditKept = {kept}; window.__hearthEditApp = {{ id: '{}' }};\ntry {{\n{JS}\n}} catch (e) {{ console.error('Edit layout', e); }}\n}})();",
-        app_id()
+        "(function(){{ if (!/^(tauri|file|theater):$/.test(location.protocol) && location.hostname !== 'tauri.localhost') return; window.__hearthEditKept = {kept}; window.__hearthEditApp = {{ id: '{}' }}; window.__hearthEditTry = {};\ntry {{\n{JS}\n}} catch (e) {{ console.error('Edit layout', e); }}\n}})();",
+        app_id(),
+        // CI's pictures: open (the editor by itself), change (and one part sized, kept a few seconds later)
+        match std::env::var("HEARTH_EDIT_LAYOUT").as_deref() { Ok("open") => "'open'", Ok("change") => "'change'", _ => "''" }
     )
 }
 

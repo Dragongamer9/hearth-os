@@ -152,8 +152,10 @@
   if (root.__hearthEdit || root.top !== root) return;
   const doc = root.document, KEPT = root.__hearthEditKept || {}, APP = root.__hearthEditApp || { id: 'app' };
   delete root.__hearthEditKept;
-  const PAGE = (root.location.pathname.split('/').pop() || 'index.html').replace(/\.html?$/, '') || 'index';
-  let layouts = (KEPT.pages && KEPT.pages[PAGE]) || {};
+  const FILE = (root.location.pathname.split('/').pop() || 'index.html').replace(/\.html?$/, '') || 'index';
+  let pages = KEPT.pages || {}, PAGE = FILE, layouts = pages[PAGE] || {};
+  /** One page can be several apps (Write, Sheets and Slides): each has its own layouts. */
+  function which() { const a = doc.body && doc.body.dataset.app, k = a ? FILE + '-' + a : FILE; if (k !== PAGE) { PAGE = k; layouts = pages[k] || {}; } }
   const WIDE = 600, TALL = 340;
   const base = root.location.protocol === 'theater:' ? 'theater://app/__edit/' : /Windows/.test(root.navigator.userAgent) ? 'http://hearthedit.localhost/' : 'hearthedit://localhost/';
   const talk = (what, body) => root.fetch(base + what + (body === undefined ? '' : '?q=' + encodeURIComponent(JSON.stringify(body)))).then(r => r.json());
@@ -289,6 +291,7 @@
   const tell = () => { quiet = true; try { root.dispatchEvent(new Event('resize')); } catch (e) { /* the app's own */ } quiet = false; };
   function apply() {
     if (ed) return;
+    which();
     const was = sig;
     clear();
     page = look();
@@ -694,8 +697,9 @@
       const plain = same(e.lay.parts, e.original.parts) && !Object.keys(e.lay.own || {}).length, key = e.was || e.key, before = layouts;
       layouts = Object.assign({}, layouts);
       if (plain) delete layouts[key]; else layouts[key] = e.lay;
+      pages[PAGE] = layouts;
       talk('keep', { page: PAGE, key, layout: plain ? null : e.lay }).then(r => { if (!r || r.ok !== true) throw new Error((r && r.error) || ''); })
-        .catch(x => { layouts = before; sig = ''; apply(); pen(); toast('The layout couldn\'t be saved' + (x && x.message ? ': ' + x.message : '') + '. Nothing was changed.'); });
+        .catch(x => { layouts = pages[PAGE] = before; sig = ''; apply(); pen(); toast('The layout couldn\'t be saved' + (x && x.message ? ': ' + x.message : '') + '. Nothing was changed.'); });
     }
     sig = ''; apply(); pen(); tell();
   }
@@ -704,10 +708,18 @@
   root.__hearthEdit = { open, close, state: () => ({ editing: !!ed, parts: parts.map(p => ({ id: p.id, name: p.name })), using: now, lay: ed ? ed.lay : now ? layouts[now] : null, note: ed ? ed.sayNote : '' }), model };
   const begin = () => {
     if (!APP.name) { const t = doc.title.split(/ [–—|-] /).pop().trim(); APP.name = t && t.length < 32 ? t : human(APP.id.replace(/^hearth-/, '')); }
-    talk('get').then(k => { if (k && k.pages && !ed) { const n = k.pages[PAGE] || {}; if (!same(n, layouts)) { layouts = n; sig = ''; apply(); pen(); } } }).catch(() => {});
+    talk('get').then(k => { if (k && k.pages && !ed) { pages = k.pages; const n = pages[PAGE] || {}; if (!same(n, layouts)) { layouts = n; sig = ''; apply(); pen(); } } }).catch(() => {});
     apply(); pen();
     root.setTimeout(() => { apply(); pen(); }, 400); root.setTimeout(() => { apply(); pen(); }, 1500);   // (what the app drew after it opened)
   };
+  const TRY = root.__hearthEditTry || '';   // CI's pictures (editlayout.rs)
+  if (TRY) root.setTimeout(() => {
+    open();
+    if (!ed || TRY !== 'change') return;
+    const a = rects().filter(x => !isBar(x.r)), x = a.sort((p, q) => p.r.w * p.r.h - q.r.w * q.r.h)[0] || rects()[0];
+    ed.sel = x.id; grow(x.id, 0.3); draw();
+    root.setTimeout(() => close(true), 6000);
+  }, 5000);
   let rs = 0;
   root.addEventListener('resize', () => { if (quiet || ed) return; root.clearTimeout(rs); rs = root.setTimeout(() => { apply(); pen(); }, 80); });
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', () => root.setTimeout(begin, 0)); else begin();

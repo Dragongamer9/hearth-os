@@ -55,7 +55,7 @@ four settings hearth-settings settings:window "$BIN/hearth-settings-app"
 four task-manager hearth-tasks task-manager:window "$BIN/hearth-task-manager"
 four capture hearth-capture capture:window "$BIN/hearth-capture-app"
 four notes hearth-notes notes:window "$BIN/hearth-notes-app"
-four store hearth-store store:window "$BIN/hearth-store-app"
+four store hearth-store store:front "$BIN/hearth-store-app"
 four g15 hearth-g15-app g15:window "$BIN/hearth-g15-app"
 FFX=/tmp/drag-drop-family
 rm -rf "$FFX"; mkdir -p "$FFX"
