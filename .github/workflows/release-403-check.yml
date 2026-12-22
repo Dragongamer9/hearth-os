@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      SHA: d279e339dac317e6695b75a0643cfecccd390871
+      SHA: c850099ccfa702a93035fd904b510ccfbfc0ea3b
       SEND: "Settings › Hearth › 3D printers and Settings › Hearth › AI › Model storage"
     steps:
       - run: |
@@ -27,5 +27,3 @@ jobs:
           try "settings 33, plain notes" part-hearth-settings-app-1.18.33 "$SHA" "Settings update"
           try "settings 34, plain notes" part-hearth-settings-app-1.18.34 "$SHA" "Settings update"
           try "forge 14, plain notes" part-hearth-forge-app-1.18.14 "$SHA" "Forge update"
-          try "forge 14, older target" part-hearth-forge-app-1.18.14 f2bceb071e0c837b7e59d9f686928155963721b2 "Forge update"
-          try "settings 33, older target" part-hearth-settings-app-1.18.33 f2bceb071e0c837b7e59d9f686928155963721b2 "Settings update"
