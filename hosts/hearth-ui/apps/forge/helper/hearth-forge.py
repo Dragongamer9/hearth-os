@@ -41,6 +41,7 @@ import http.server
 import json
 import math
 import os
+import random
 import re
 import shutil
 import signal
@@ -1309,6 +1310,36 @@ def run_one(d):
 
 
 PERSON_WORDS = re.compile(r'\b(character|person|people|man|woman|boy|girl|human|agent|soldier|knight|figure|figurine|guard|warrior|hero|zombie)s?\b', re.I)
+CREATURE_WORDS = re.compile(r'\b(creature|monster|beast|animal|rat|mouse|wolf|dog|cat|fox|bear|dragon|goblin|orc|elf|dwarf|troll|demon|undead|skeleton|adult|kid|child)s?\b', re.I)
+
+
+MIN_COVER = 0.20
+
+
+def is_person(ask):
+    """A character, person or creature: its words say so, or it was asked for from Characters."""
+    words = '%s %s' % (ask.get('words', ''), ask.get('change', ''))
+    return bool(PERSON_WORDS.search(words) or CREATURE_WORDS.search(words) or ask.get('page') in ('characters', 'clothing')
+                or ask.get('kind') in ('characters', 'clothing'))
+
+
+def picture_seed(ask):
+    """A new picture each run (the same words gave the identical picture every time, Dec 21), unless Same result again
+    is on: then the seed asked for."""
+    if ask.get('sameAgain'):
+        return int(ask.get('pictureSeed') or ask.get('seed') or 1)
+    return random.SystemRandom().randrange(1, 2 ** 31 - 1)
+
+
+def figure_cover(img):
+    """How much of the picture the cut-out figure covers (0..1): its bounding box's share of the picture, but a long
+    thin thing (a sword across the frame) that reaches across at least half the picture counts as filling it."""
+    a = img.getchannel('A')
+    box = a.point(lambda v: 255 if v > 16 else 0).getbbox()
+    if not box:
+        return 0.0
+    bw, bh = (box[2] - box[0]) / float(img.width), (box[3] - box[1]) / float(img.height)
+    return 1.0 if max(bw, bh) >= 0.5 else bw * bh
 
 
 def negative_words(ask):
@@ -1378,11 +1409,17 @@ def picture_from_words(ask, d, start=None):
         raise Fail('Words need Hearth Imagine\'s ComfyUI on this PC (turn it on in Hearth Imagine)')
     if not ckpts:
         raise Fail('ComfyUI has no picture model yet')
-    words = '%s, %s, a single object, centred, whole, plain light grey background, product photo, sharp, real materials' % (ask.get('words', ''), ask.get('change', ''))
+    person = is_person(ask)
+    if person:
+        # a character, person or creature: full body on a tall canvas (a 315 px figure in a 1024 px square became a coin, Dec 21)
+        words = '%s, %s, full body from head to feet, standing, front view, arms slightly away from the body, fills the frame, plain light grey background, sharp, real materials' % (ask.get('words', ''), ask.get('change', ''))
+    else:
+        words = '%s, %s, a single object, centred, whole, plain light grey background, product photo, sharp, real materials' % (ask.get('words', ''), ask.get('change', ''))
+    seed = picture_seed(ask)
     g = {'1': {'class_type': 'CheckpointLoaderSimple', 'inputs': {'ckpt_name': ckpts[0]}},
          '2': {'class_type': 'CLIPTextEncode', 'inputs': {'text': words.strip(', '), 'clip': ['1', 1]}},
          '3': {'class_type': 'CLIPTextEncode', 'inputs': {'text': negative_words(ask), 'clip': ['1', 1]}},
-         '5': {'class_type': 'KSampler', 'inputs': {'seed': int(ask.get('seed') or 1), 'steps': 28, 'cfg': 6.5, 'sampler_name': 'dpmpp_2m', 'scheduler': 'karras',
+         '5': {'class_type': 'KSampler', 'inputs': {'seed': seed, 'steps': 28, 'cfg': 6.5, 'sampler_name': 'dpmpp_2m', 'scheduler': 'karras',
                                                     'denoise': 1.0, 'model': ['1', 0], 'positive': ['2', 0], 'negative': ['3', 0], 'latent_image': ['4', 0]}},
          '6': {'class_type': 'VAEDecode', 'inputs': {'samples': ['5', 0], 'vae': ['1', 2]}},
          '7': {'class_type': 'SaveImage', 'inputs': {'images': ['6', 0], 'filename_prefix': 'Forge/picture'}}}
@@ -1398,7 +1435,8 @@ def picture_from_words(ask, d, start=None):
         g['4'] = {'class_type': 'VAEEncode', 'inputs': {'pixels': ['8', 0], 'vae': ['1', 2]}}
         g['5']['inputs']['denoise'] = 0.55
     else:
-        g['4'] = {'class_type': 'EmptyLatentImage', 'inputs': {'width': 1024, 'height': 1024, 'batch_size': 1}}
+        w, h = (832, 1216) if person else (1024, 1024)
+        g['4'] = {'class_type': 'EmptyLatentImage', 'inputs': {'width': w, 'height': h, 'batch_size': 1}}
     pid = call('POST', '/prompt', {'prompt': g, 'client_id': 'hearth-forge'})['prompt_id']
     for _ in range(900):
         time.sleep(2)
@@ -1414,6 +1452,7 @@ def picture_from_words(ask, d, start=None):
                 f.write(data)
             ask2 = read_json(os.path.join(d, 'ask.json'), {})
             ask2['photos'] = ['photo.png']
+            ask2['pictureSeed'] = seed  # what "Same result again" brings back
             write_json(os.path.join(d, 'ask.json'), ask2)
             return
     raise Fail('ComfyUI didn\'t make the picture')
@@ -1495,6 +1534,11 @@ class Ctx:
                 import rembg
                 img = rembg.remove(img.convert('RGB'), session=rembg.new_session()).convert('RGBA')
         img.save(os.path.join(self.d, 'photo-cut.png'))
+        cover = figure_cover(img)
+        if cover < MIN_COVER:
+            # a small figure in a big frame becomes a coin, a screenshot becomes a slab (Dec 21)
+            raise Fail('The thing to make only fills %d%% of the picture (it needs at least %d%%): crop the photo close '
+                       'around it, or make it again from words for a new picture' % (round(cover * 100), round(MIN_COVER * 100)))
         return img
 
 
