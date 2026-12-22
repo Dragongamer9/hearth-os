@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 297,
+  "serial": 298,
   "apps": [
     {
       "id": "command-center",
@@ -1495,19 +1495,16 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.13",
+        "version": "1.18.14",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.13/hearth-forge-app-1.18.13.tar.gz",
-        "sha256": "85586b4a8c00fc1c09d003807ecde87dc5e8cc0ad24327722173269c00432e33",
-        "size": 8917285,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.14/hearth-forge-app-1.18.14.tar.gz",
+        "sha256": "1237692bbf153352c4b696a9188cfe3b2e5c4df2c5afbaa959a812b97f9eb4b7",
+        "size": 8920020,
         "notes": [
-          "Characters and clothing are drawn again (Error 18 fixed)",
-          "Send it to › Adventurer 5M · print it, with a summary before Print",
-          "20 of 22 models now Get without NVIDIA's CUDA toolkit; Lyra 2.0 and Pixal3D offer Get the build tools",
-          "Models that need a Hugging Face licence show Open the page, Add your key and Try again",
-          "Models come from your own R2 bucket first",
-          "From words: characters get a full-body picture and a new one each run, no more coins"
+          "From words: characters get a tall full-body picture and a new one each run, no more coins",
+          "Same result again: an Off/On switch beside the seed",
+          "A figure too small in its picture is refused with plain words instead of becoming a coin"
         ]
       },
       "group": "apps",
