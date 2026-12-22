@@ -39,7 +39,8 @@ SetPage {
             onExited: c => { rp.code = c; rp.step(); }
         }
     }
-    function run(argv, cb) { const p = runComp.createObject(page, { command: argv, cb: cb || null }); if (p) p.running = true; }
+    // (hearth-layout: the Store's copy next to this Mantel, else the built-in one)
+    function run(argv, cb) { if (argv[0] === "hearth-layout") argv = ScreenLayout.layoutCmd(argv.slice(1)); const p = runComp.createObject(page, { command: argv, cb: cb || null }); if (p) p.running = true; }
 
     function copy(o) { return JSON.parse(JSON.stringify(o)); }
     function load(keepDraft) {
@@ -50,7 +51,10 @@ SetPage {
             if (keepDraft && page.draft) return;
             const inUse = l.find(x => x.inUse) || l.find(x => page.draft && x.id === page.draft.id);
             if (inUse) { page.baseId = inUse.id.replace(/-mine$/, ""); page.draft = copy(inUse.layout); }
-            else run(["hearth-layout", "now"], o => { try { page.draft = JSON.parse(o); page.baseId = ""; } catch (e) {} });
+            else run(["hearth-layout", "now"], o => {
+                try { page.draft = JSON.parse(o); page.baseId = ""; }
+                catch (e) { page.msg = "Your layouts can't be read: Hearth's layout part is missing. Get it again in the Hearth Store."; page.msgBad = true; }
+            });
         });
     }
     Component.onCompleted: load(false)
@@ -104,7 +108,7 @@ SetPage {
     function atEdge(e) { return ({ top: "at the top", left: "on the left", right: "on the right" })[e] || "at the bottom"; }
     // Each place Blocks edits: a press opens the editor there, on the desktop itself
     readonly property var places: [
-        { icon: "desktops", t: "Your desktop", s: "Blocks on the desktop of the room you're in", open: ["blocks", "editSurf", "desktop"] },
+        { icon: "desktops", t: "Your desktop", s: "The blocks in the room you're in", open: ["blocks", "editSurf", "desktop"] },
         { icon: "menu", t: "Bar and dock", s: "What's in the bar, where it is, how big", open: ["bardock", "open"] },
         { icon: "bell", t: "Today", s: "The sheet with your notifications", open: ["blocks", "editSurf", "today"] },
         { icon: "gear", t: "Quick settings", s: "Its switches and sliders", open: ["quick", "edit"] },

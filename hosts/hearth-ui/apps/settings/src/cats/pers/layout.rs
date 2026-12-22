@@ -388,7 +388,7 @@ pub fn page(a: &App) -> E<'_> {
 
 /// Each place Blocks edits, as a card: a press opens the editor there, on the desktop itself.
 const PLACES: &[(G, &str, &str, &[&str])] = &[
-    (G::Display, "Your desktop", "Blocks on the desktop of the room you're in", &["blocks", "editSurf", "desktop"]),
+    (G::Display, "Your desktop", "The blocks in the room you're in", &["blocks", "editSurf", "desktop"]),
     (G::Menu, "Bar and dock", "What's in the bar, where it is, how big", &["bardock", "open"]),
     (G::Bell, "Today", "The sheet with your notifications", &["blocks", "editSurf", "today"]),
     (G::Gear, "Quick settings", "Its switches and sliders", &["quick", "edit"]),

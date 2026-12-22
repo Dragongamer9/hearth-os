@@ -66,7 +66,7 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 18 }
         spacing: 6
         visible: !!ob.out && ob.out.ok === true
-        Text { width: parent.width; text: ob.out ? ob.out.title || ob.out.name || "" : ""; color: ob.ink; font.family: ob.fontName; font.pixelSize: ob.st.size || ob.big; font.weight: Font.DemiBold; elide: Text.ElideRight }
+        Text { width: parent.width; text: ob.out ? ob.out.title || ob.out.name || "" : ""; color: ob.ink; font.family: ob.fontName; font.pixelSize: ob.bare ? ob.big : ob.st.size || 20; font.weight: Font.DemiBold; elide: Text.ElideRight }
         Rectangle {
             visible: !!ob.out && ob.out.progress !== null && ob.out.progress !== undefined
             width: parent.width; height: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18)

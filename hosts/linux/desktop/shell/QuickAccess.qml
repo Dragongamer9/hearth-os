@@ -452,7 +452,7 @@ PanelWindow {
         id: gallery
         visible: root.editing && root.shown
         width: root.compact ? panel.width : Math.min(600, root.width - panel.width - 64)
-        height: root.compact ? Math.min(panel.height * 0.62, gcol.implicitHeight + 40) : Math.min(panel.height + 40, gcol.implicitHeight + 40)
+        height: root.compact ? Math.min(panel.height * 0.62, gcol.implicitHeight + 40) : Math.min(panel.height, gcol.implicitHeight + 40)
         x: root.compact ? panel.x : panel.x - width - 48
         y: root.compact ? panel.y + panel.height - height : panel.y
         z: 2
@@ -514,7 +514,6 @@ PanelWindow {
                                         color: gma.containsMouse ? Theme.tileOver : Theme.tile
                                         border.width: 1; border.color: Theme.tileEdge
                                         transform: GelPress { pressed: gma.pressed; item: gb }
-                                        Rectangle { x: 14; width: parent.width - 28; y: 2; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.6) }
                                         Icon { anchors.centerIn: parent; name: gi.modelData.icon; size: 24; color: Theme.text }
                                         Rectangle {   // already in: a tick
                                             visible: gi.inSet
@@ -600,13 +599,14 @@ PanelWindow {
 
             Flickable {
                 id: flick
-                anchors { fill: parent; margins: 22; bottomMargin: handFoot.visible ? 22 + 52 + 14 : 22 }
+                anchors { fill: parent; margins: 14; bottomMargin: handFoot.visible ? 22 + 52 + 6 : 14 }
+                topMargin: 8; bottomMargin: 8   // (room for the editing marks, which stand out over the edges)
                 contentHeight: body.implicitHeight
                 clip: true
-                interactive: contentHeight > height
+                interactive: contentHeight + 16 > height + 1
                 ColumnLayout {
                     id: body
-                    width: flick.width
+                    x: 8; width: flick.width - 16
                                         spacing: 14
 
                     // ---- the room first; the battery and time left; Edit, Settings, Lock, Power (or Undo, Done)
@@ -852,7 +852,6 @@ PanelWindow {
                     border.color: rs.focused ? Theme.text : rs.st.lit ? Theme.emberEdge : Theme.tileEdge
                     Behavior on color { enabled: !Theme.still; ColorAnimation { duration: Theme.quick } }
                     transform: GelPress { pressed: rsMa.pressed; item: disc }
-                    Rectangle { x: 16; width: parent.width - 32; y: 2; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.7) }   // lit top edge
                     Icon { anchors.centerIn: parent; name: rs.cid === "dark" ? (Theme.dark ? "moon" : "sun") : rs.info.icon; size: 26; color: rs.st.lit ? Theme.accentInk : Theme.text }
                     EditMarks { cid: rs.cid }
                 }
@@ -882,7 +881,6 @@ PanelWindow {
             border.color: focused ? Theme.text : st.lit ? Theme.emberEdge : Theme.tileEdge
             Behavior on color { enabled: !Theme.still; ColorAnimation { duration: Theme.quick } }
             transform: GelPress { pressed: plMa.pressed; item: pl }
-            Rectangle { x: 24; width: parent.width - 48; y: 2; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.6) }
             MouseArea { id: plMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.activate(pl.cid) }
             RowLayout {
                 anchors { fill: parent; leftMargin: 10; rightMargin: 12 }
@@ -938,8 +936,7 @@ PanelWindow {
                 id: track
                 Layout.fillWidth: true
                 implicitHeight: root.compact ? 46 : 42
-                radius: height / 2
-                clip: true
+                radius: height / 2   // (no clip: its − and size grip stand out over its ends)
                 opacity: !sl.st.why || root.editing ? 1 : 0.5
                 color: Theme.tile
                 border.width: sl.focused ? 3 : 1
@@ -984,7 +981,6 @@ PanelWindow {
             color: Theme.tile
             border.width: focused ? 3 : 1
             border.color: focused ? Theme.text : Theme.tileEdge
-            Rectangle { x: 28; width: parent.width - 56; y: 2; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.6) }
             RowLayout {
                 anchors { fill: parent; leftMargin: 14; rightMargin: 16 }
                 spacing: 14

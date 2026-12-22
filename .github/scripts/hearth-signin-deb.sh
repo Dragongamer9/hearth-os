@@ -9,6 +9,16 @@ trap 'rm -rf "$root"' EXIT
 lib=/usr/libexec/hearth-signin-bootstrap
 install -Dm644 "$src/hearth-signin-setup.py" "$root$lib/hearth-signin-setup.py"
 install -Dm755 "$src/hearth-signin-start" "$root$lib/hearth-signin-start"
+# The controller on the login screen: a newer copy than the image's, which looked through every process each second for as
+# long as you were signed in. The image's own one runs whenever this one isn't here.
+install -Dm755 "$src/hearth-greeter-pad" "$root$lib/hearth-greeter-pad"
+drop=$root/usr/lib/systemd/system/hearth-greeter-pad.service.d
+mkdir -p "$drop"
+cat >"$drop/10-store.conf" <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=/bin/sh -c 'f=/usr/libexec/hearth-signin-bootstrap/hearth-greeter-pad; [ -x "$f" ] || f=/usr/libexec/nimbus/hearth-greeter-pad; exec "$f"'
+UNIT
 mkdir -p "$root/DEBIAN"
 cat >"$root/DEBIAN/control" <<CONTROL
 Package: hearth-signin-bootstrap
