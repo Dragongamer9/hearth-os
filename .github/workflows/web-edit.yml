@@ -77,7 +77,8 @@ jobs:
             case $app in tools|time|office) a="--app $a" ;; esac
             export XDG_CONFIG_HOME=/tmp/c-$n HOME=/tmp/h-$n; mkdir -p "$XDG_CONFIG_HOME" "$HOME"
             HEARTH_EDIT_LAYOUT=change dbus-run-session -- "$bin/$b" $a > "/tmp/$n.log" 2>&1 &
-            sleep 9; w=$(xdotool search --onlyvisible --name . 2>/dev/null | tail -1); import -window root "shots/$n-1-editing.png"; sleep 8
+            sleep 10; import -window root "shots/$n-1-editing.png"
+            for _ in $(seq 25); do ls "$XDG_CONFIG_HOME"/nimbus/web-apps/*.json >/dev/null 2>&1 && break; sleep 1; done; sleep 1
             pkill -f "$bin/$b"; sleep 1
             k=$(ls "$XDG_CONFIG_HOME"/nimbus/web-apps/*.json 2>/dev/null | head -1)
             if [ -n "$k" ] && python3 -c 'import json,sys; assert any(json.load(open(sys.argv[1]))["pages"].values())' "$k"; then

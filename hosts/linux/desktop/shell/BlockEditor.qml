@@ -408,13 +408,13 @@ PanelWindow {
                     visible: bv.isPicked
                     border.width: 4; border.color: Theme.accent
                 }
-                // its label above: "Jump back in · Wide 8×2 · ⓧ Options"
+                // its label above: "Jump back in · Wide 8×2 · right-click: options"
                 Rectangle {
                     visible: bv.isPicked
                     anchors { bottom: parent.top; bottomMargin: 10; horizontalCenter: parent.horizontalCenter }
                     width: lbl.implicitWidth + 26; height: 32; radius: 16
                     color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85)
-                    Text { id: lbl; anchors.centerIn: parent; text: ed.name(bv.blk) + " · " + (ed.narrow ? bv.blk.w + "×" + bv.blk.h + " · LB/RB size" : B.sizeLabel(bv.blk.kind, bv.blk.w, bv.blk.h) + " · ⓧ Options"); color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Text { id: lbl; anchors.centerIn: parent; text: ed.name(bv.blk) + " · " + (ed.narrow ? bv.blk.w + "×" + bv.blk.h + " · LB/RB size" : B.sizeLabel(bv.blk.kind, bv.blk.w, bv.blk.h) + " · right-click: options"); color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
                     MouseArea { anchors.fill: parent; onClicked: ed.optionsOpen = !ed.optionsOpen }
                 }
                 // desk-04: its own sizes as chips under it (the one it is ringed), "Any size: hold Alt"

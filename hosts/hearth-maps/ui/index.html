@@ -11,14 +11,14 @@
 <body data-parts>
 <div id="map" data-whole aria-label="Map"></div>
 <div id="cross" hidden></div>
-<aside id="panel">
+<aside id="panel" data-part="Search">
   <form id="searchrow" autocomplete="off">
     <input class="inp f" id="q" type="search" placeholder="Search places and addresses" data-osk="1" spellcheck="false" aria-label="Search">
     <button class="btn primary f" id="go" type="submit" title="Search (Enter)">Search</button>
   </form>
   <div id="pbody"></div>
 </aside>
-<div id="tools">
+<div id="tools" data-part="Map buttons" data-pen>
   <button class="tool f" data-act="locate" title="Where am I (L)" aria-label="Where am I"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
   <button class="tool f" data-act="route" title="Directions (Ctrl+D)" aria-label="Directions"><svg viewBox="0 0 24 24"><path d="M6 20V9a3 3 0 0 1 3-3h9M14 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
   <button class="tool f" data-act="saved" title="Saved places (S)" aria-label="Saved places"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>

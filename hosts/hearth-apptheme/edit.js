@@ -6,7 +6,7 @@
  *
  * One file for every app: apptheme.rs puts it in each window (editlayout.rs keeps what Done saved). An app needs nothing
  * of its own. The parts are found on the page (its header, panes, side lists, bars); data-part="Name" names one, and
- * data-whole on an element keeps it one part. Nothing in the page is moved in the document: a changed layout is only CSS
+ * data-whole on an element keeps it one part; data-pen is where the ✎ goes, data-small on the body a small window's app. Nothing in the page is moved in the document: a changed layout is only CSS
  * (parts placed on the window, the boxes between them display: contents), so the app's own code never notices. An app
  * nobody changed is exactly as it was. A layout is used only while every part on show is one it knows (a mode or a page
  * with other parts has its own), and in a small window the app's own small layout is used.
@@ -31,6 +31,8 @@
     const l = level(s), a0 = l ? a.y : a.x, a1 = a0 + (l ? a.h : a.w), b0 = l ? b.y : b.x, b1 = b0 + (l ? b.h : b.w);
     return Math.max(a0, b0) < Math.min(a1, b1) - 0.5;
   }
+  /** How small a part goes: MIN, and a bar no thinner than the app made it (`m`), so its buttons are never cut off. */
+  const least = (r, k) => Math.min(r[k], Math.max(MIN, (r.m && r.m[k]) || 0));
   const copy = rs => rs.map(r => Object.assign({}, r));
   /** A side dragged to `to`: the line between the parts moves, so everything against it goes with it. */
   function sizeSide(rs, i, s, to, page) {
@@ -42,14 +44,23 @@
     let lo = 0, hi = level(s) ? page.w : page.h;
     for (const [j, t] of on) {
       const r = rs[j];
-      if (t === 'left') hi = Math.min(hi, r.x + r.w - Math.min(MIN, r.w)); else if (t === 'right') lo = Math.max(lo, r.x + Math.min(MIN, r.w));
-      else if (t === 'top') hi = Math.min(hi, r.y + r.h - Math.min(MIN, r.h)); else lo = Math.max(lo, r.y + Math.min(MIN, r.h));
+      if (t === 'left') hi = Math.min(hi, r.x + r.w - least(r, 'w')); else if (t === 'right') lo = Math.max(lo, r.x + least(r, 'w'));
+      else if (t === 'top') hi = Math.min(hi, r.y + r.h - least(r, 'h')); else lo = Math.max(lo, r.y + least(r, 'h'));
     }
     to = Math.max(lo, Math.min(hi, to));
     for (const [j, t] of on) setSide(rs[j], t, to);
     return to;
   }
   const sideMoves = (r, s, page) => s === 'left' ? r.x > TOUCH : s === 'right' ? page.w - r.x - r.w > TOUCH : s === 'top' ? r.y > TOUCH : page.h - r.y - r.h > TOUCH;
+  /** Part i made bigger (k > 0) or smaller by that share, wherever it can give or take; false when it can't. */
+  function grown(rs, i, k, page) {
+    const was = JSON.stringify(rs);
+    for (const [p, q, v] of [['right', 'left', rs[i].w * k], ['bottom', 'top', rs[i].h * k]]) {
+      const s = sideMoves(rs[i], p, page) ? p : sideMoves(rs[i], q, page) ? q : null;
+      if (s) sizeSide(rs, i, s, side(rs[i], s) + (s === p ? v : -v), page);
+    }
+    return JSON.stringify(rs) !== was;
+  }
   /** What dropping part `me` (-1: one being put back) at x, y does: {j, side} beside another, {j} in its place, or null. */
   function dockAt(rs, me, bar, x, y) {
     if (me >= 0 && holds(rs[me], x, y)) return null;
@@ -145,7 +156,7 @@
     }
     return best;
   }
-  const model = { sizeSide, sideMoves, dockAt, closeGap, makeRoom, dock, over, cells, line, toLines, fromLines, css, pick, isBar, holds };
+  const model = { sizeSide, sideMoves, dockAt, closeGap, makeRoom, dock, over, cells, line, toLines, fromLines, css, pick, isBar, holds, grown };
   if (typeof module !== 'undefined' && module.exports) { module.exports = model; return; }
 
   // ------------------------------------------------------------------ the page
@@ -156,7 +167,8 @@
   let pages = KEPT.pages || {}, PAGE = FILE, layouts = pages[PAGE] || {};
   /** One page can be several apps (Write, Sheets and Slides): each has its own layouts. */
   function which() { const a = doc.body && doc.body.dataset.app, k = a ? FILE + '-' + a : FILE; if (k !== PAGE) { PAGE = k; layouts = pages[k] || {}; } }
-  const WIDE = 600, TALL = 340;
+  // a small app (Emoji) says data-small: its layout holds in its own small window
+  const small = () => doc.body && 'small' in doc.body.dataset, WIDE = () => small() ? 320 : 600, TALL = 340;
   const base = root.location.protocol === 'theater:' ? 'theater://app/__edit/' : /Windows/.test(root.navigator.userAgent) ? 'http://hearthedit.localhost/' : 'hearthedit://localhost/';
   const talk = (what, body) => root.fetch(base + what + (body === undefined ? '' : '?q=' + encodeURIComponent(JSON.stringify(body)))).then(r => r.json());
 
@@ -171,7 +183,7 @@
     for (const k of e.children) {
       if (SKIP.test(k.tagName.toUpperCase()) || k.id === 'hearth-edit-pen') continue;
       const s = shown(k);
-      if (!s || s.c.position === 'fixed' || (!all && s.c.position === 'absolute')) continue;
+      if (!s || (s.c.position === 'fixed' && !k.dataset.part) || (!all && s.c.position === 'absolute')) continue;
       out.push({ e: k, r: s.r, c: s.c });
     }
     return out;
@@ -227,7 +239,7 @@
     split(host, 0, els, wr, vw, vh);
     const h = host.getBoundingClientRect();
     // panes laid over the app's window (Photos' bars over its picture) count too, unless small (a toast, a badge)
-    for (const w of [host].concat(wr)) for (const k of kids(w, true)) if (k.c.position === 'absolute' && els.indexOf(k.e) < 0 && wr.indexOf(k.e) < 0 && k.c.pointerEvents !== 'none' && (k.r.width > h.width * 0.35 || k.r.height > h.height * 0.35) && !k.e.classList.contains('toast')) els.push(k.e);
+    for (const w of [host].concat(wr)) for (const k of kids(w, true)) if (k.c.position === 'absolute' && els.indexOf(k.e) < 0 && wr.indexOf(k.e) < 0 && k.c.pointerEvents !== 'none' && (k.e.dataset.part || k.r.width > h.width * 0.35 || k.r.height > h.height * 0.35) && !k.e.classList.contains('toast')) els.push(k.e);
     wraps = wr;
     parts = els.map(e => { const r = e.getBoundingClientRect(); return { e, id: idOf(e, seen), name: nameOf(e), box: { x: r.left - h.left, y: r.top - h.top, w: r.width, h: r.height } }; });
     const twice = {}; for (const p of parts) twice[p.name] = (twice[p.name] || 0) + 1;
@@ -295,7 +307,7 @@
     const was = sig;
     clear();
     page = look();
-    const k = root.innerWidth >= WIDE && root.innerHeight >= TALL && parts.length > 1 ? pick(layouts, parts.map(p => p.id)) : null;
+    const k = root.innerWidth >= WIDE() && root.innerHeight >= TALL && parts.length > 1 ? pick(layouts, parts.map(p => p.id)) : null;
     if (k) { put(layouts[k], page); now = k; }
     sig = parts.map(p => p.id).join('|') + '>' + (k || '');
     if (sig !== was) tell();
@@ -315,14 +327,14 @@
   function later() { if (soon || ed) return; soon = root.setTimeout(() => { soon = 0; if (Object.keys(layouts).length) apply(); else { clear(); page = look(); watch(); } pen(); }, 60); }
 
   // ------------------------------------------------------------------ ways in
-  const can = () => root.innerWidth >= WIDE && root.innerHeight >= TALL && parts.length > 1;
+  const can = () => root.innerWidth >= WIDE() && root.innerHeight >= TALL && parts.length > 1;
   const PEN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>';
   function pen() {
     let b = doc.getElementById('hearth-edit-pen');
     const want = can() && !ed;
     if (!want) { if (b) b.style.display = 'none'; return; }
-    const bars = parts.filter(p => isBar(p.box) && across(p.box) && p.box.y < root.innerHeight * 0.25 && /flex/.test(root.getComputedStyle(p.e).display) && !/^(BUTTON|INPUT)$/.test(p.e.tagName)).sort((a, z) => a.box.y - z.box.y);
-    const bar = bars[0] && bars[0].e;
+    const bars = parts.filter(p => isBar(p.box) && across(p.box) && p.box.y < root.innerHeight * 0.25 && /flex/.test(root.getComputedStyle(p.e).display) && root.getComputedStyle(p.e).flexDirection.indexOf('column') < 0 && !/^(BUTTON|INPUT)$/.test(p.e.tagName)).sort((a, z) => a.box.y - z.box.y);
+    const said = doc.querySelector('[data-pen]'), bar = said || (bars[0] && bars[0].e);
     if (b && b.parentNode === (bar || doc.documentElement)) { b.style.display = 'inline-flex'; return; }
     if (b) b.remove();
     b = doc.createElement('button');
@@ -406,8 +418,9 @@
     const start = { parts: {}, own: {} };
     parts.forEach((p, i) => { const c = cs[i], b = flat[i]; start.parts[p.id] = { at: toLines(c, page), pad: [b.y - c.y, c.x + c.w - b.x - b.w, c.y + c.h - b.y - b.h, b.x - c.x].map(v => Math.max(0, Math.round(v))) }; });
     const mine = was ? JSON.parse(JSON.stringify(layouts[was])) : null;
-    ed = { key: ids.slice().sort().join('|'), was, original: start, lay: mine || start, own: !!mine, past: [], next: [], sel: null, sayNote: '', sayBad: false, busy: false, names: {} };
+    ed = { key: ids.slice().sort().join('|'), was, original: start, lay: mine || start, own: !!mine, past: [], next: [], sel: null, sayNote: '', sayBad: false, busy: false, names: {}, least: {} };
     parts.forEach(p => { ed.names[p.id] = p.name; });
+    parts.forEach((p, i) => { const r = fromLines(start.parts[p.id].at, page); if (isBar(r)) ed.least[p.id] = across(r) ? { h: r.h } : { w: r.w }; });
     if (over(rects().map(x => x.r))) flatten();
     build(); draw();
     root.addEventListener('resize', sized); root.addEventListener('keydown', keys, true); doc.addEventListener('focusin', keep, true);
@@ -426,7 +439,7 @@
     ed.original = JSON.parse(JSON.stringify(ed.lay));
   }
   /** The parts on show, with their cells in this window. */
-  function rects(lay) { lay = lay || ed.lay; return Object.keys(lay.parts).filter(i => !lay.parts[i].off && ed.names[i]).map(i => ({ id: i, r: fromLines(lay.parts[i].at, page) })); }
+  function rects(lay) { lay = lay || ed.lay; return Object.keys(lay.parts).filter(i => !lay.parts[i].off && ed.names[i]).map(i => ({ id: i, r: Object.assign(fromLines(lay.parts[i].at, page), ed.least[i] ? { m: ed.least[i] } : {}) })); }
   function setRects(lay, list) { for (const x of list) lay.parts[x.id].at = toLines(x.r, page); }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function change(f, live) {
@@ -464,22 +477,19 @@
   }
   function grow(id, k) {
     return change(l => {
-      const a = rects(l), rs = a.map(x => x.r), i = a.findIndex(x => x.id === id), before = JSON.stringify(rs);
-      for (const [p, q, v] of [['right', 'left', rs[i].w * k], ['bottom', 'top', rs[i].h * k]]) {
-        const s = sideMoves(rs[i], p, page) ? p : sideMoves(rs[i], q, page) ? q : null;
-        if (s) sizeSide(rs, i, s, side(rs[i], s) + (s === p ? v : -v), page);
-      }
-      if (JSON.stringify(rs) === before) return false;
+      const a = rects(l);
+      if (!grown(a.map(x => x.r), a.findIndex(x => x.id === id), k, page)) return false;
       setRects(l, a);
     });
   }
+  const canGrow = (id, k) => { const a = rects(), i = a.findIndex(x => x.id === id); return i >= 0 && grown(a.map(x => x.r), i, k, page); };
   const note = (t, bad) => { ed.sayNote = t; ed.sayBad = !!bad; draw(); };
 
   function build() {
     const el = ed.el = doc.createElement('hearth-edit'), s = el.attachShadow({ mode: 'open' }), st = h('style'); st.textContent = UI; s.appendChild(st);
     const b = ed.back = h('div', 'back'); s.appendChild(b);
     ed.stage = h('div', 'stage'); ed.land = h('div', 'land'); ed.hint = h('div', 'hint');
-    const top = h('div', 'top'); top.appendChild(h('b', '', 'Editing ' + APP.name));
+    const top = h('div', 'top'); ed.title = h('b', '', 'Editing ' + APP.name); top.appendChild(ed.title);
     const btn = (t, f, cls, tip) => { const x = h('button', cls, t); x.addEventListener('click', f); if (tip) x.title = tip; top.appendChild(x); return x; };
     top.appendChild(h('span', 'sp'));
     ed.bUndo = btn('↶ Undo', undo, '', 'Ctrl+Z'); ed.bRedo = btn('↷ Redo', redo, '', 'Ctrl+Shift+Z');
@@ -502,6 +512,7 @@
     const narrow = root.innerWidth < 1000, side = narrow ? 0 : 320, m = 34, w = root.innerWidth - side - m * 2, hh = root.innerHeight - 60 - m * 2 - 14;
     ed.side.classList.toggle('under', narrow); ed.bList.style.display = narrow ? '' : 'none';
     for (const x of [ed.bRedo, ed.bOrig]) x.style.display = root.innerWidth < 760 ? 'none' : '';
+    ed.title.style.display = root.innerWidth < 520 ? 'none' : '';
     const k = Math.min(1, w / page.w, hh / page.h), x = m + (w - page.w * k) / 2, y = 60 + m + (hh - page.h * k) / 2;
     ed.k = k; ed.x = x; ed.y = y;
     Object.assign(ed.stage.style, { left: x + 'px', top: y + 'px', width: page.w * k + 'px', height: page.h * k + 'px' });
@@ -537,8 +548,9 @@
     const p = ed.sel && parts.find(q => q.id === ed.sel), ks = p ? pieces(p.e) : [];
     if (p) {
       ed.inside.appendChild(h('h3', '', ed.names[p.id]));
-      const r = h('div', 'row'), b = (t, f) => { const x = h('button', '', t); x.addEventListener('click', f); r.appendChild(x); };
-      b('Bigger', () => grow(p.id, 0.15)); b('Smaller', () => grow(p.id, -0.13)); b('Take away', () => away(p.id));
+      const r = h('div', 'row'), b = (t, f, no) => { const x = h('button', '', t); if (no) { x.disabled = true; x.title = no; } x.addEventListener('click', f); r.appendChild(x); };
+      const has = list.some(q => q.id === p.id);
+      b('Bigger', () => grow(p.id, 0.15), has && canGrow(p.id, 0.15) ? '' : 'There\'s no more room: take something else away, or make it smaller'); b('Smaller', () => grow(p.id, -0.13), has && canGrow(p.id, -0.13) ? '' : 'It\'s as small as it goes'); b('Take away', () => away(p.id), list.length < 2 ? 'One part has to stay' : '');
       ed.inside.appendChild(r);
     }
     if (ks.length) {
@@ -717,8 +729,8 @@
     open();
     if (!ed || TRY !== 'change') return;
     const a = rects().filter(x => !isBar(x.r)), x = a.sort((p, q) => p.r.w * p.r.h - q.r.w * q.r.h)[0] || rects()[0];
-    ed.sel = x.id; grow(x.id, 0.3); draw();
-    root.setTimeout(() => close(true), 6000);
+    ed.sel = x.id; if (!grow(x.id, 0.3)) grow(x.id, -0.2); draw();
+    root.setTimeout(() => close(true), 8000);
   }, 5000);
   let rs = 0;
   root.addEventListener('resize', () => { if (quiet || ed) return; root.clearTimeout(rs); rs = root.setTimeout(() => { apply(); pen(); }, 80); });

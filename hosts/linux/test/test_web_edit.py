@@ -76,6 +76,18 @@ class EveryWebApp(unittest.TestCase):
             self.assertIn(x, r)
 
 
+    def test_pages_laid_over_the_app_and_small_windows(self):
+        """Dec 22: Office's start page ran under the panel, Maps and Emoji never opened the editor."""
+        o = (HOSTS / 'hearth-office/ui/index.html').read_text()
+        self.assertIn('<section id="start" data-part="Start page" hidden>', o)
+        self.assertLess(o.index('<section id="start"'), o.index('<div id="layer">'))
+        self.assertIn('</section>\n</div>', o, 'the start page is inside the app')
+        self.assertIn('<body data-small>', (HOSTS / 'hearth-emoji/ui/index.html').read_text())
+        m = (HOSTS / 'hearth-maps/ui/index.html').read_text()
+        for x in ('data-part="Search"', 'data-part="Map buttons" data-pen'):
+            self.assertIn(x, m)
+
+
 def browser():
     try:
         from playwright.sync_api import sync_playwright
@@ -102,6 +114,23 @@ class InAWindow(unittest.TestCase):
     def tearDownClass(cls):
         cls.b.close()
         cls.p.stop()
+
+    def test_a_bar_is_never_squashed_and_bigger_says_when_it_cant(self):
+        t = self.t
+        pg = t.page(self.b, 'hearth-player/ui/index.html')
+        was = t.boxes(pg)
+        pg.keyboard.press('Control+Shift+L')
+        pg.wait_for_timeout(150)
+        self.assertEqual([p['name'] for p in pg.evaluate('window.__hearthEdit.state().parts')][1], 'Video')
+        s = t.bx(pg, 'p-video')
+        pg.mouse.click(s[0] + s[2] / 2, s[1] + s[3] / 2)
+        pg.wait_for_timeout(100)
+        dis = 'return Array.from(r.querySelectorAll("button")).filter(b => b.textContent === "%s").map(b => b.disabled)[0]'
+        self.assertTrue(t.ed(pg, dis % 'Bigger'), 'between two bars there is no more room')
+        self.assertFalse(t.ed(pg, dis % 'Smaller'))
+        t.drag(pg, s[0] + s[2] / 2, s[1] + s[3], s[0] + s[2] / 2, s[1] + s[3] + 60)
+        self.assertAlmostEqual(t.bx(pg, 'p-video')[3], s[3], delta=3, msg='the controls keep their height')
+        self.assertTrue(was)
 
     def test_size_move_take_away_undo_and_done(self):
         t = self.t
