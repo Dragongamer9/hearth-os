@@ -104,6 +104,13 @@ PanelWindow {
     // classic bar's height (44–56), so the Liquid Glass pill's own 80 isn't the yardstick. 1 at Medium.
     readonly property real sizeK: Theme.barSize > 0 ? Math.max(0.7, Math.min(1.5, Theme.barSize / Math.max(44, Math.min(56, ownH)))) : 1
     readonly property real k: (shelf ? 1.4 : 1) * sizeK
+    // The Liquid Glass pill (the owner, Dec 22: "at the moment it looks like crap"): one tight, even row. The Hearth
+    // button, the room, the apps and Game Mode are all this tall, the status icons sit close together in a cell of
+    // their own size (not one as big as the bar), and the pill's shadow has room to be round at its ends.
+    readonly property bool glassPill: Theme.lookBar.mark === "dot" && !vertical && !shelf
+    readonly property int rowH: Math.round(Math.max(24, islandH - 20 * Math.min(1, sizeK)))
+    readonly property int cell: Math.round(Math.min(islandH - 12, Math.max(26, 34 * sizeK)))
+    readonly property int shadowRoom: glassPill && lift > 0 ? 14 : 0
     // A look's one bar may float above its edge (Theme.lookBar.lift, Mantel refreshed): only a bar that isn't full
     // length, along the top or bottom, and not one you placed yourself.
     readonly property int lift: style === "bar" && !free && !vertical && !fullLength && Theme.lookBar.lift > 0 ? Math.min(40, Math.round(Theme.lookBar.lift)) : 0
@@ -277,7 +284,7 @@ PanelWindow {
 
         Item {
             id: inner
-            readonly property int along: isl.floating ? 12 : isl.shelf ? 40 : 0
+            readonly property int along: isl.floating ? 12 : isl.shelf ? 40 : isl.shadowRoom
             anchors {
                 fill: parent
                 topMargin: isl.edge === "top" ? isl.gapOut : isl.edge === "bottom" ? isl.gapIn : inner.along
@@ -325,8 +332,8 @@ PanelWindow {
             GridLayout {
                 id: mainRow
                 anchors.fill: parent
-                anchors.leftMargin: isl.style === "bar" && !isl.vertical ? 8 : 0
-                anchors.rightMargin: isl.style === "bar" && !isl.vertical ? 6 : 0
+                anchors.leftMargin: isl.glassPill ? 10 : isl.style === "bar" && !isl.vertical ? 8 : 0
+                anchors.rightMargin: isl.glassPill ? 10 : isl.style === "bar" && !isl.vertical ? 6 : 0
                 anchors.topMargin: isl.style === "bar" && isl.vertical ? 8 : 0
                 anchors.bottomMargin: isl.style === "bar" && isl.vertical ? 8 : 0
                 flow: isl.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
@@ -339,7 +346,7 @@ PanelWindow {
                 Item { Layout.fillWidth: !isl.vertical && (isl.mb.lineup === "end" || isl.mb.lineup === "centre"); Layout.fillHeight: isl.vertical && (isl.mb.lineup === "end" || isl.mb.lineup === "centre") }
 
                 // ---- Game Mode first (a layout's choice)
-                Loader { active: Settings.gameModeAt === "start"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt === "start"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.glassPill ? isl.rowH : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
 
                 // ---- start island: the flame, the desktops, the window in front
                 Island {
@@ -365,10 +372,10 @@ PanelWindow {
                     visible: Theme.lookBar.mark === "dot" && !isl.vertical && leftIsland.visible
                     Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: 1
-                    Layout.preferredHeight: 28
-                    Layout.leftMargin: 6
-                    Layout.rightMargin: 6
-                    width: 1; height: 28
+                    Layout.preferredHeight: 26
+                    Layout.leftMargin: 4
+                    Layout.rightMargin: 4
+                    width: 1; height: 26
                     color: Qt.rgba(1, 1, 1, Theme.dark ? 0.38 : 0.7)
                 }
 
@@ -386,7 +393,7 @@ PanelWindow {
                             item.screen = Qt.binding(() => isl.screen);
                             item.vertical = Qt.binding(() => isl.vertical);
                             item.edge = Qt.binding(() => isl.edge);
-                            item.side = Qt.binding(() => Math.max(30, isl.islandH - (isl.floating ? 10 : 8)));
+                            item.side = Qt.binding(() => isl.glassPill ? isl.rowH + 8 : Math.max(30, isl.islandH - (isl.floating ? 10 : 8)));
                             item.barW = Qt.binding(() => isl.width);
                             item.barH = Qt.binding(() => isl.height);
                             item.primary = Qt.binding(() => isl.primary);
@@ -415,17 +422,17 @@ PanelWindow {
                 Loader { active: !isl.pillCentred && !isl.shelf && !isl.clockLast; visible: active; sourceComponent: cClock; Layout.fillHeight: !isl.vertical; Layout.fillWidth: isl.vertical; Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : (item ? item.along : 0); Layout.preferredHeight: isl.vertical ? (item ? item.along : 0) : (isl.islandH || 52) }
 
                 // ---- Game Mode before the status island (a layout's choice). Glass board 1's pill has no Game Mode button.
-                Loader { active: Settings.gameModeAt === "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt === "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.glassPill ? isl.rowH : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
 
                 // Glass (board 1): a hairline between the apps and the tray.
                 Rectangle {
                     visible: Theme.lookBar.mark === "dot" && !isl.vertical && statusIsland.visible
                     Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: 1
-                    Layout.preferredHeight: 28
-                    Layout.leftMargin: 6
-                    Layout.rightMargin: 4
-                    width: 1; height: 28
+                    Layout.preferredHeight: 26
+                    Layout.leftMargin: 4
+                    Layout.rightMargin: 2
+                    width: 1; height: 26
                     color: Qt.rgba(1, 1, 1, Theme.dark ? 0.38 : 0.7)
                 }
 
@@ -455,7 +462,7 @@ PanelWindow {
                 // ---- a layout's clock at the end
                 Loader { active: !isl.pillCentred && !isl.shelf && isl.clockLast; visible: active; sourceComponent: cClock; Layout.fillHeight: !isl.vertical; Layout.fillWidth: isl.vertical; Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : (item ? item.along : 0); Layout.preferredHeight: isl.vertical ? (item ? item.along : 0) : (isl.islandH || 52) }
 
-                Loader { active: Settings.gameModeAt !== "start" && Settings.gameModeAt !== "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt !== "start" && Settings.gameModeAt !== "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.glassPill ? isl.rowH : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
                 // ---- a layout's Show desktop strip, last
                 Loader { active: isl.showLast; visible: active; sourceComponent: cBlock; Layout.alignment: Qt.AlignCenter; onLoaded: item.kind = "showdesktop" }
                 Item { Layout.fillWidth: !isl.vertical && (isl.mb.lineup === "start" || isl.mb.lineup === "centre"); Layout.fillHeight: isl.vertical && (isl.mb.lineup === "start" || isl.mb.lineup === "centre") }
@@ -483,7 +490,7 @@ PanelWindow {
                             item.screen = Qt.binding(() => isl.screen);
                             item.vertical = false;
                             item.edge = Qt.binding(() => isl.edge);
-                            item.side = Qt.binding(() => Math.max(30, isl.islandH - (isl.floating ? 10 : 8)));
+                            item.side = Qt.binding(() => isl.glassPill ? isl.rowH + 8 : Math.max(30, isl.islandH - (isl.floating ? 10 : 8)));
                             item.barW = Qt.binding(() => isl.width);
                             item.barH = Qt.binding(() => isl.height);
                             item.primary = Qt.binding(() => isl.primary);
@@ -733,6 +740,7 @@ PanelWindow {
             objectName: "appMenuButton"
             id: startMenuBtn
             tip: "Apps (Super)"
+            own: isl.glassPill ? isl.rowH : 0
             onClicked: isl.launcherRequested()
             onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(isl.screen, startMenuBtn, isl.edge)   // the Super+X menu
             Image { visible: !orb.visible; anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
@@ -740,9 +748,9 @@ PanelWindow {
                 id: orb
                 visible: Theme.lookBar.mark === "dot" && !isl.vertical
                 anchors.centerIn: parent
-                width: Math.min(parent.width, parent.height) - 4; height: width
-                Repeater {   // the glow
-                    model: 3
+                width: Math.min(parent.width, parent.height); height: width
+                Repeater {   // the glow, while the menu it opens is open
+                    model: isl.menuOpen ? 3 : 0
                     delegate: Rectangle {
                         required property int index
                         anchors.centerIn: parent
@@ -838,7 +846,7 @@ PanelWindow {
         Loader {
             readonly property bool wanted: status === Loader.Ready && !!item && item.wanted
             source: "ActivityChip.qml"
-            onLoaded: { item.pillSize = Qt.binding(() => isl.islandH > 40 ? 24 : 20); item.portrait = Qt.binding(() => isl.vertical); }
+            onLoaded: { item.pillSize = Qt.binding(() => isl.glassPill ? 24 * isl.sizeK : isl.islandH > 40 ? 24 : 20); item.portrait = Qt.binding(() => isl.vertical); item.tall = Qt.binding(() => isl.glassPill ? isl.rowH : 0); }
         }
     }
     Component {
@@ -1168,7 +1176,6 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             // Glass (the overhaul's boards: desk-02, desk-09, hand-2): a round pill of glass inset in the bar, white words
-            anchors.margins: gmb.white ? 6 : 0
             visible: !isl.gaming
             radius: gmb.white ? height / 2 : isl.style === "bar" ? Theme.r(6) : Theme.r(height / 2)
             color: gmb.white ? Qt.rgba(1, 1, 1, gmArea.containsMouse ? 0.32 : 0.2) : gmArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
@@ -1228,7 +1235,8 @@ PanelWindow {
         signal middleClicked()
         signal rightClicked()
         signal scrolled(int delta)
-        readonly property real side: isl.shelf ? 60 : Math.max(26, isl.islandH - 12)
+        property real own: 0               // a button with a size of its own (the Hearth button in the glass pill)
+        readonly property real side: own > 0 ? own : isl.shelf ? 60 : isl.glassPill ? isl.cell : Math.max(26, isl.islandH - 12)
         implicitWidth: wideLabel !== "" ? side + wl.implicitWidth + 4 : narrow ? side * 0.8 : side
         implicitHeight: side
         Layout.alignment: Qt.AlignCenter

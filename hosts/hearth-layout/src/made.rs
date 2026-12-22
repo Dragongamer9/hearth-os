@@ -141,6 +141,18 @@ pub fn check(m: &Made) -> Vec<String> {
                 e.push("A file is one of yours in your home folder (not a hidden settings or key folder).".into());
             }
         }
+        "pc" => {
+            if !m.reach.value.is_empty() || !m.path.is_empty() {
+                e.push("This PC's own readings need no address.".into());
+            }
+            for k in keys(m) {
+                if !k.starts_with("days:") && k != "time" && !crate::feature::SOURCES.iter().any(|(id, _)| *id == k) {
+                    e.push(format!("\"{k}\" isn't one of this PC's readings."));
+                } else if k.strip_prefix("days:").map(|d| days_to(d, chrono::Local::now().date_naive()).is_none()).unwrap_or(false) {
+                    e.push(format!("\"{k}\" isn't a day (days:12-25)."));
+                }
+            }
+        }
         "printer" => {
             if !crate::is_slug(&m.reach.value) {
                 e.push("A printer is one of yours, by its id in Settings › Hearth › 3D printers.".into());
@@ -149,7 +161,7 @@ pub fn check(m: &Made) -> Vec<String> {
                 e.push("A printer block reads the printer itself, with no path.".into());
             }
         }
-        k => e.push(format!("\"{k}\" isn't something a block can reach (an address at home, the internet, a file, or one of your 3D printers).")),
+        k => e.push(format!("\"{k}\" isn't something a block can reach (this PC's readings, an address at home, the internet, a file, or one of your 3D printers).")),
     }
     if !m.path.is_empty() && (!m.path.starts_with('/') || m.path.len() > 200 || m.path.contains(char::is_whitespace) || m.path.contains("..")) {
         e.push("The path at the address starts with / and has no spaces.".into());
@@ -167,19 +179,81 @@ pub fn check(m: &Made) -> Vec<String> {
     e
 }
 
+/// Every {value} a block uses, and its progress.
+fn keys(m: &Made) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in std::iter::once(&m.shows.title).chain(m.shows.lines.iter()) {
+        let mut rest = t.as_str();
+        while let Some(i) = rest.find('{') {
+            let Some(j) = rest[i..].find('}') else { break };
+            out.push(rest[i + 1..i + j].to_string());
+            rest = &rest[i + j + 1..];
+        }
+    }
+    if !m.shows.progress.is_empty() {
+        out.push(m.shows.progress.clone());
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// How many days to the next "MM-DD" (0: it's today).
+pub fn days_to(day: &str, today: chrono::NaiveDate) -> Option<i64> {
+    use chrono::Datelike;
+    let (m, d) = day.split_once('-')?;
+    let (m, d): (u32, u32) = (m.parse().ok()?, d.parse().ok()?);
+    // (up to eight years on: a February 29 that isn't in the next one)
+    (0..9).filter_map(|y| chrono::NaiveDate::from_ymd_opt(today.year() + y, m, d)).find(|x| *x >= today).map(|x| (x - today).num_days())
+}
+
+/// An AI's answer in a slightly different shape: a picture where there's nothing to picture is left out, a progress with
+/// its braces on loses them, and words that came as something else are read as words.
+fn tidy(v: &Value) -> Value {
+    let mut v = v.clone();
+    let kind = v.pointer("/reach/kind").and_then(Value::as_str).unwrap_or("").to_string();
+    if let Some(s) = v.get_mut("shows").and_then(Value::as_object_mut) {
+        for k in ["title", "progress", "picture", "chip"] {
+            match s.get(k) {
+                Some(Value::String(t)) if k == "progress" => {
+                    let t = t.trim().trim_matches(|c| c == '{' || c == '}').to_string();
+                    s.insert(k.into(), json!(t));
+                }
+                Some(Value::String(_)) | None => {}
+                Some(Value::Number(n)) => {
+                    let n = n.to_string();
+                    s.insert(k.into(), json!(n));
+                }
+                Some(_) => {
+                    s.remove(k);
+                }
+            }
+        }
+        if kind != "address" && kind != "printer" {
+            s.remove("picture");
+        }
+        if let Some(Value::String(l)) = s.get("lines").cloned() {
+            s.insert("lines".into(), json!([l]));
+        }
+    }
+    v
+}
+
 /// What the AI is told about made blocks (Describe it's rules for a block that isn't here).
 pub fn rules() -> String {
     "A new block (when Hearth hasn't got one): {\"kind\": \"block\", \"block\": {\"format\": 1, \"id\": \"<lowercase-dashes>\", \"name\": \"...\", \"asked\": \"<their words>\", \
 \"reach\": {\"kind\": \"address\"|\"internet\"|\"file\"|\"\", \"value\": \"192.168.1.40\" | \"https://...\" | \"~/file\", \"what\": \"your printer\"}, \"path\": \"/api/...\", \
 \"shows\": {\"title\": \"{job.file} · {progress.completion}%\", \"lines\": [\"{progress.printTimeLeft} s left\"], \"progress\": \"progress.completion\", \"picture\": \"/webcam/?action=snapshot\", \"chip\": \"Live · ...\"}, \
 \"every\": 5-3600}, \"changes\": [...]}. It only reads; values from what it read go in {dotted.path}. Never code, commands or passwords. \
+For something about this PC itself: \"reach\": {\"kind\": \"pc\"}, no path, no picture, with only these values: {cpu} {memory} {cpu-temp} {gpu-temp} {disk-free} {battery} {network} {volume} {weather} {now-playing} {game-running} {updates} {downloads} {date} {time}, and {days:MM-DD} for the days left until a day (a countdown). \
+Only \"address\" and a printer have a \"picture\". \
 For one of the owner's 3D printers: \"reach\": {\"kind\": \"printer\", \"value\": \"<its id>\", \"what\": \"your 3D printer\"}, no path, \"picture\": \"camera\", \
 and the values {stateText} {progress} {layer} {layers} {leftText} {file} {nozzleText} {bedText}."
         .into()
 }
 
 pub fn parse(v: &Value) -> Result<Made, Vec<String>> {
-    let m: Made = serde_json::from_value(v.clone()).map_err(|e| vec![format!("The block couldn't be read ({e}).")])?;
+    let m: Made = serde_json::from_value(tidy(v)).map_err(|e| vec![format!("The block couldn't be read ({e}).")])?;
     let e = check(&m);
     if e.is_empty() { Ok(m) } else { Err(e) }
 }
@@ -223,7 +297,8 @@ pub fn make(asked: &str) -> Value {
 /// What it asks to reach, as the board says it: "It asks to reach your printer at 192.168.1.40".
 pub fn asks(m: &Made) -> Value {
     match m.reach.kind.as_str() {
-        "" => Value::Null,
+        // (Hearth's own readings of this PC: what the bar already shows, nothing to ask)
+        "" | "pc" => Value::Null,
         k => {
             let what = if m.reach.what.is_empty() { "something".to_string() } else { m.reach.what.clone() };
             let (title, sub) = match k {
@@ -369,6 +444,9 @@ pub fn run(id: &str, once: bool) -> Value {
         return json!({ "ok": false, "off": true, "error": "Off in Settings › Your desktop › Your blocks." });
     }
     let said = crate::settings_file::read_json(&allowed_file()).get(id).and_then(Value::as_str).unwrap_or("").to_string();
+    if m.reach.kind == "pc" {
+        return pc_look(&m);
+    }
     if !m.reach.kind.is_empty() && said != "always" && !once {
         return json!({ "ok": false, "no": said == "no", "asks": asks(&m) });
     }
@@ -411,6 +489,53 @@ pub fn run(id: &str, once: bool) -> Value {
         "picture": if m.shows.picture.is_empty() || base.is_empty() { Value::Null } else { json!(format!("{base}{}", m.shows.picture)) },
         "chip": m.shows.chip, "every": m.every,
     })
+}
+
+// ------------------------------------------------------------------ a block of this PC's own readings
+
+/// The reader Mantel's own features use (hearth-feature-data): beside this Mantel, else Hearth OS's.
+fn reader() -> PathBuf {
+    let own = std::env::current_exe().ok().and_then(|p| p.parent().and_then(|b| b.parent()).map(|b| b.join("shell/hearth-feature-data"))).filter(|p| p.exists());
+    own.unwrap_or_else(|| std::env::var_os("NIMBUS_SHARE").map(PathBuf::from).unwrap_or_else(|| "/usr/share/nimbus".into()).join("desktop/shell/hearth-feature-data"))
+}
+
+/// What it shows, from this PC's readings ({cpu}: "12%") and the days left ({days:12-25}).
+pub fn pc_shown(m: &Made, read: &Value, today: chrono::NaiveDate) -> Value {
+    let mut data = Map::new();
+    for k in keys(m) {
+        let v = match k.strip_prefix("days:") {
+            Some(d) => days_to(d, today).map(|n| json!(n)).unwrap_or(Value::Null),
+            None => read.get(&k).filter(|v| v.as_str() != Some("")).cloned().unwrap_or(Value::Null),
+        };
+        data.insert(k, v);
+    }
+    // (their names have no dots in them, so each is one step)
+    let data = Value::Object(data);
+    let one = |t: &str| match fill(t, &data, "") {
+        // "1 days" and "0 days" as people say them
+        s if s == "1 days" => "1 day".to_string(),
+        s if s == "0 days" => "Today!".to_string(),
+        s => s,
+    };
+    let progress = data.get(&m.shows.progress).and_then(Value::as_str).and_then(|s| s.split(|c: char| !(c.is_ascii_digit() || c == '.')).find(|x| !x.is_empty())).and_then(|x| x.parse::<f64>().ok()).map(|f| json!(f.min(100.0))).unwrap_or(Value::Null);
+    json!({
+        "ok": true, "name": m.name, "title": one(&m.shows.title),
+        "lines": m.shows.lines.iter().map(|l| one(l)).collect::<Vec<_>>(),
+        "progress": progress, "picture": Value::Null, "chip": m.shows.chip, "every": m.every,
+    })
+}
+
+fn pc_look(m: &Made) -> Value {
+    let want: Vec<String> = keys(m).into_iter().filter(|k| !k.starts_with("days:") && k != "time").collect();
+    let read = if want.is_empty() {
+        Value::Null
+    } else {
+        match Command::new("python3").arg(reader()).args(&want).output() {
+            Ok(o) => serde_json::from_slice(&o.stdout).unwrap_or(Value::Null),
+            Err(e) => return json!({ "ok": false, "error": format!("{}: this PC couldn't be read ({e}).", m.name) }),
+        }
+    };
+    pc_shown(m, &read, chrono::Local::now().date_naive())
 }
 
 // ------------------------------------------------------------------ a printer block (docs/PRINTERS.md)
@@ -510,6 +635,27 @@ mod tests {
         assert_eq!(asks(&m)["title"], "It asks to reach your printer at 192.168.1.40");
         let d = json!({"job": {"file": {"display": "Quad Mech base plate"}}, "progress": {"completion": 62, "printTimeLeft": 6480}});
         assert_eq!(fill(&m.shows.title, &d, ""), "Quad Mech base plate · 62%");
+    }
+
+    // The owner's laptop, Dec 22: "a block that shows how much disk space is left" and "a countdown to Christmas" both
+    // came back "A picture comes from the same home address", and nothing could read this PC at all.
+    #[test]
+    fn a_block_can_show_this_pc_and_a_countdown() {
+        let v = json!({"format": 1, "id": "space", "name": "Space", "reach": {"kind": "pc"}, "shows": {"title": "{disk-free}", "lines": ["{cpu} busy"], "progress": "{cpu}", "picture": "disk.png"}});
+        let m = parse(&v).unwrap();
+        assert_eq!((m.shows.picture.as_str(), m.shows.progress.as_str()), ("", "cpu"), "a stray picture is left out");
+        let day = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        let s = pc_shown(&m, &json!({"disk-free": "20 GB free", "cpu": "12%"}), day(2026, 12, 22));
+        assert_eq!((s["title"].as_str(), s["lines"][0].as_str(), s["progress"].as_f64()), (Some("20 GB free"), Some("12% busy"), Some(12.0)));
+        let c = json!({"format": 1, "id": "xmas", "name": "Christmas", "reach": {"kind": "pc"}, "shows": {"title": "{days:12-25} days", "lines": ["until Christmas"]}});
+        let c = parse(&c).unwrap();
+        assert_eq!(pc_shown(&c, &Value::Null, day(2026, 12, 22))["title"], "3 days");
+        assert_eq!(pc_shown(&c, &Value::Null, day(2026, 12, 24))["title"], "1 day");
+        assert_eq!(pc_shown(&c, &Value::Null, day(2026, 12, 25))["title"], "Today!");
+        assert_eq!(days_to("12-25", day(2026, 12, 26)), Some(364));
+        assert_eq!(days_to("13-40", day(2026, 12, 26)), None);
+        let bad = json!({"format": 1, "id": "x", "name": "X", "reach": {"kind": "pc"}, "shows": {"title": "{passwords}"}});
+        assert!(parse(&bad).is_err(), "only Hearth's own readings");
     }
 
     #[test]

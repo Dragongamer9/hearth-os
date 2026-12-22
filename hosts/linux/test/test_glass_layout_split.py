@@ -162,7 +162,23 @@ class TheSettings(unittest.TestCase):
             self.assertIn(n, i)
         # the tray, the logo and the apps follow k and the bar's height
         self.assertIn('size: 19 * isl.k', i)
-        self.assertIn('item.side = Qt.binding(() => Math.max(30, isl.islandH - (isl.floating ? 10 : 8)));', i)
+        self.assertIn('item.side = Qt.binding(() => isl.glassPill ? isl.rowH + 8 : Math.max(30, isl.islandH - (isl.floating ? 10 : 8)));', i)
+
+    def test_the_glass_pill_is_one_even_row(self):
+        # the owner, Dec 22: "the Liquid glass bar layout needs fixing as well, at the moment it looks like crap": the
+        # Hearth button, the room, the apps and Game Mode one height, the status icons close together, and room for the
+        # pill's shadow at its round ends (it was cut off square)
+        i = read('Islands.qml')
+        self.assertIn('own: isl.glassPill ? isl.rowH : 0', i)
+        self.assertEqual(i.count('isl.glassPill ? isl.rowH : isl.style === "bar" ? isl.islandH - 8 : isl.islandH'), 3, 'Game Mode in all three places')
+        self.assertIn('item.tall = Qt.binding(() => isl.glassPill ? isl.rowH : 0)', i)
+        self.assertIn('isl.glassPill ? isl.cell : Math.max(26, isl.islandH - 12)', i)
+        self.assertIn('isl.shelf ? 40 : isl.shadowRoom', i)
+        thick = looks()['_liquid']['bar']['own']['thick']
+        row = max(24, thick - 20)
+        self.assertEqual(round((row + 8) * 0.84), row, 'an app icon is as tall as the Hearth button')
+        self.assertLessEqual(34, row)
+        self.assertNotIn('a lit top edge on the icon', read('TaskStrip.qml'), 'no white line over icons that are not Hearth tiles')
 
     def test_bar_size_steps(self):
         # the slider: 32 to 72 in steps of 4 (the same sum in QML and Rust)

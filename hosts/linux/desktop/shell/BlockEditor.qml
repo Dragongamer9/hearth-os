@@ -92,13 +92,18 @@ PanelWindow {
     readonly property var grid: { void BlockStore.rev; return B.fit(width, height, density, { top: DeskState.topInset + B.handInset(width, height, Theme.handheld), bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset },
                                                                  surf === "desktop" ? B.extent(BlockStore.surface(room, surf).blocks) : null); }
     readonly property var here: B.onPage(draft, page)
+    // while something's dragged or sized: how it would be, the others making room as it goes (kept when it's let go)
+    property var preview: null
+    readonly property var live: preview !== null ? preview : draft
+    // the blocks shown, by id: a block keeps its place in the list (and the press on it) while it changes
+    readonly property string liveKey: B.onPage(live, page).map(b => b.id).join("|")
     readonly property var cur: draft.find(b => b.id === picked) || null
     function name(b) { const t = B.info(b.kind); return t ? t.name : "Block"; }
-    function place(kind, at) {
+    function place(kind, at, cfg) {
         const t = B.info(kind); if (!t) return;
         const s = t.sizes[0];
         const spot = at ? { page: page, x: at.x, y: at.y } : B.findSpot(draft, s.w, s.h, grid.cols, grid.rows, page, pages);
-        const b = { id: B.newId(Date.now(), Math.random()), kind: kind, page: spot.page, x: spot.x, y: spot.y, w: at && at.w ? at.w : s.w, h: at && at.h ? at.h : s.h, float: false, items: [], cfg: {}, from: null };
+        const b = { id: B.newId(Date.now(), Math.random()), kind: kind, page: spot.page, x: spot.x, y: spot.y, w: at && at.w ? at.w : s.w, h: at && at.h ? at.h : s.h, float: false, items: [], cfg: cfg || {}, from: null };
         let next = draft.concat([b]), note = "";
         if (at) { const r = B.makeRoom(next, b.id, grid.cols, grid.rows); next = r.blocks; note = r.slid.length ? r.slid.map(id => ed.name(next.find(x => x.id === id))).join(", ") + " slid over" : ""; }
         change(next, note);
@@ -312,19 +317,22 @@ PanelWindow {
 
         // the blocks, lifted
         Repeater {
-            model: ed.here
+            model: ed.liveKey === "" ? [] : ed.liveKey.split("|")
             delegate: Item {
                 id: bv
-                required property var modelData
+                required property string modelData
                 required property int index
-                readonly property var r: B.rect(modelData, ed.grid)
-                readonly property bool isPicked: ed.picked === modelData.id
-                readonly property bool dragged: mover.active && mover.bid === modelData.id
+                readonly property var blk: ed.live.find(b => b.id === bv.modelData) || ({ id: bv.modelData, kind: "kept", page: 0, x: 0, y: 0, w: 1, h: 1, cfg: {}, items: [] })
+                readonly property var r: B.rect(blk, ed.grid)
+                readonly property bool isPicked: ed.picked === blk.id
+                readonly property bool dragged: mover.active && mover.bid === blk.id
+                readonly property bool sizing: sizer.active && sizer.bid === blk.id
                 x: dragged ? mover.at.x - stage.x : r.x * ed.k
                 y: dragged ? mover.at.y - stage.y : r.y * ed.k
-                width: (sizer.active && sizer.bid === modelData.id ? sizer.w : r.w) * ed.k
-                height: (sizer.active && sizer.bid === modelData.id ? sizer.h : r.h) * ed.k
-                z: dragged ? 10 : isPicked ? 5 : 1
+                width: r.w * ed.k
+                height: r.h * ed.k
+                opacity: dragged ? 0.92 : 1
+                z: dragged ? 10 : sizing || isPicked ? 5 : 1
                 // the others make room with springs; lift a little and tilt while editing (Reduce motion: still)
                 Behavior on x { enabled: ed.settled && !bv.dragged && !Theme.still; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
                 Behavior on y { enabled: ed.settled && !bv.dragged && !Theme.still; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
@@ -333,23 +341,25 @@ PanelWindow {
                 // (Reduce motion: nothing moves; it runs only when a stack is made)
                 property real swell: 0
                 transform: Scale { origin.x: bv.width / 2; origin.y: bv.height / 2; xScale: 1 + 0.07 * bv.swell; yScale: 1 + 0.07 * bv.swell }
-                Connections { target: ed; function onMergedChanged() { if (ed.merged !== "" && ed.merged === bv.modelData.id && !Theme.still) swellAnim.restart(); } }
+                Connections { target: ed; function onMergedChanged() { if (ed.merged !== "" && ed.merged === bv.blk.id && !Theme.still) swellAnim.restart(); } }
                 SequentialAnimation {
                     id: swellAnim
                     NumberAnimation { target: bv; property: "swell"; from: 0; to: 1; duration: 130; easing.type: Easing.OutCubic }
                     SpringAnimation { target: bv; property: "swell"; to: 0; spring: 3; damping: 0.22; epsilon: 0.01 }
                 }
+                Behavior on width { enabled: ed.settled && !Theme.still; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                Behavior on height { enabled: ed.settled && !Theme.still; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                 Behavior on rotation { NumberAnimation { duration: 160 } }
                 // desk-04 touch: two fingers pinch it bigger or smaller; it snaps to its own sizes when let go
                 PinchHandler {
                     id: pinch
                     target: null
                     onActiveChanged: {
-                        if (active) { ed.picked = bv.modelData.id; return; }
+                        if (active) { ed.picked = bv.blk.id; return; }
                         const f = activeScale;
                         if (Math.abs(f - 1) < 0.15) return;
-                        const s = B.snapSize(bv.modelData.kind, bv.modelData.w * f, bv.modelData.h * f, false, ed.grid);
-                        if (s.w !== bv.modelData.w || s.h !== bv.modelData.h) { const r = B.resize(ed.draft, bv.modelData.id, s.w, s.h, ed.grid.cols, ed.grid.rows); ed.change(r.blocks, ""); }
+                        const s = B.snapSize(bv.blk.kind, bv.blk.w * f, bv.blk.h * f, false, ed.grid);
+                        if (s.w !== bv.blk.w || s.h !== bv.blk.h) { const r = B.resize(ed.draft, bv.blk.id, s.w, s.h, ed.grid.cols, ed.grid.rows); ed.change(r.blocks, ""); }
                         else SettingsNav.toast(f < 1 ? "That's the smallest it can be read at" : "That's its biggest size");
                     }
                 }
@@ -357,7 +367,7 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     clip: true
-                    BlockFace { width: bv.r.w; height: bv.r.h; scale: ed.k; transformOrigin: Item.TopLeft; block: bv.modelData; preview: false; enabled: false }   // the real thing, live, stepped back
+                    BlockFace { width: bv.r.w; height: bv.r.h; scale: ed.k; transformOrigin: Item.TopLeft; block: bv.blk; preview: false; enabled: false }   // the real thing, live, stepped back
                 }
                 Rectangle {   // the ring of the picked one
                     anchors { fill: parent; margins: -4 }
@@ -371,15 +381,15 @@ PanelWindow {
                     anchors { bottom: parent.top; bottomMargin: 10; horizontalCenter: parent.horizontalCenter }
                     width: lbl.implicitWidth + 26; height: 32; radius: 16
                     color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85)
-                    Text { id: lbl; anchors.centerIn: parent; text: ed.name(bv.modelData) + " · " + (ed.narrow ? bv.modelData.w + "×" + bv.modelData.h + " · LB/RB size" : B.sizeLabel(bv.modelData.kind, bv.modelData.w, bv.modelData.h) + " · ⓧ Options"); color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Text { id: lbl; anchors.centerIn: parent; text: ed.name(bv.blk) + " · " + (ed.narrow ? bv.blk.w + "×" + bv.blk.h + " · LB/RB size" : B.sizeLabel(bv.blk.kind, bv.blk.w, bv.blk.h) + " · ⓧ Options"); color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
                     MouseArea { anchors.fill: parent; onClicked: ed.optionsOpen = !ed.optionsOpen }
                 }
                 // desk-04: its own sizes as chips under it (the one it is ringed), "Any size: hold Alt"
                 Row {
                     id: sizeRow
-                    visible: bv.isPicked && !ed.narrow && !bv.dragged
+                    visible: bv.isPicked && !ed.narrow && !bv.dragged && !bv.sizing
                     // under it, from its left edge, never past the grid's sides (run 26: centred, its first chip was cut off)
-                    anchors { top: parent.bottom; topMargin: 10 }
+                    anchors { top: parent.bottom; topMargin: 26 }   // (clear of the bottom edge's grips)
                     x: bv.parent ? Math.max(-bv.x, Math.min(0, bv.parent.width - bv.x - width)) : 0
                     spacing: 6
                     z: 20
@@ -391,63 +401,78 @@ PanelWindow {
                     }
                     Repeater {
                         // smallest first, as the board: Small 2×2, Medium 3×2, Wide 4×2, Large 4×3 (B.sizesInOrder)
-                        model: B.sizesInOrder(bv.modelData.kind)
+                        model: B.sizesInOrder(bv.blk.kind)
                         delegate: Rectangle {
                             id: szChip
                             required property var modelData
-                            readonly property bool on: modelData.w === bv.modelData.w && modelData.h === bv.modelData.h
+                            readonly property bool on: modelData.w === bv.blk.w && modelData.h === bv.blk.h
                             width: szT.implicitWidth + 22; height: 30; radius: 15
                             color: on ? "white" : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.9)
                             Behavior on color { enabled: !Theme.still; ColorAnimation { duration: Theme.spring / 2; easing.type: Easing.OutCubic } }
                             border.width: on ? 2 : 1; border.color: on ? Theme.accent : Theme.line
                             Accessible.role: Accessible.Button; Accessible.name: szT.text
                             transform: GelPress { pressed: szMa.pressed; item: szChip }
-                            Text { id: szT; anchors.centerIn: parent; text: B.sizeLabel(bv.modelData.kind, szChip.modelData.w, szChip.modelData.h); color: szChip.on ? "#1b1b22" : Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: szChip.on ? Font.DemiBold : Font.Normal }
-                            MouseArea { id: szMa; anchors.fill: parent; onClicked: { if (!szChip.on) { const r = B.resize(ed.draft, bv.modelData.id, szChip.modelData.w, szChip.modelData.h, ed.grid.cols, ed.grid.rows); ed.change(r.blocks, ""); } } }
+                            Text { id: szT; anchors.centerIn: parent; text: B.sizeLabel(bv.blk.kind, szChip.modelData.w, szChip.modelData.h); color: szChip.on ? "#1b1b22" : Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: szChip.on ? Font.DemiBold : Font.Normal }
+                            MouseArea { id: szMa; anchors.fill: parent; onClicked: { if (!szChip.on) { const r = B.resize(ed.draft, bv.blk.id, szChip.modelData.w, szChip.modelData.h, ed.grid.cols, ed.grid.rows); ed.change(r.blocks, ""); } } }
                         }
                     }
                     Rectangle {
                         width: altT.implicitWidth + 22; height: 30; radius: 15
                         color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.9); border.width: 1; border.color: Theme.line
-                        Text { id: altT; anchors.centerIn: parent; text: "Any size: hold Alt"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                        Text { id: altT; anchors.centerIn: parent; text: "Any size: drag an edge"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
                     }
                 }
                 // body: press to pick, drag to move (drop on another block: a stack)
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: mover.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    onPressed: m => { ed.picked = bv.modelData.id; mover.begin(bv.modelData, mapToItem(null, m.x, m.y), Qt.point(m.x, m.y)); }
+                    onPressed: m => { ed.picked = bv.blk.id; mover.begin(bv.blk, mapToItem(null, m.x, m.y), Qt.point(m.x, m.y)); }
                     onPositionChanged: m => mover.update(mapToItem(null, m.x, m.y))
                     onReleased: mover.end()
+                    onCanceled: mover.cancel()
                 }
                 // − takes it away (Undo brings it back)
                 Rectangle {
                     x: -14; y: -14; width: 34; height: 34; radius: 17
                     color: "#f2f2f5"; border.width: 1; border.color: "#00000030"
                     Rectangle { anchors.centerIn: parent; width: 14; height: 3; radius: 1.5; color: "#1b1b22" }
-                    MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: ed.remove(bv.modelData.id) }
+                    MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: ed.remove(bv.blk.id) }
                 }
-                // grips on every side and corner, 40 px for a finger (the picked one); the corner grip always shows
+                // grips on every side and corner, 40 px for a finger: the whole length of each side, and the corners over
+                // them (the picked one's; the corner grip always shows). Always here, only shown and pressed when they
+                // count, so picking a block never takes the grip out from under the press.
                 Repeater {
-                    model: bv.isPicked ? [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] : [[1, 1]]
+                    model: [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]]
                     delegate: Item {
+                        id: grip
                         required property var modelData
-                        width: 40; height: 40
-                        x: (modelData[0] + 1) / 2 * bv.width - 20
-                        y: (modelData[1] + 1) / 2 * bv.height - 20
+                        readonly property bool side: modelData[0] === 0 || modelData[1] === 0
+                        readonly property bool corner: modelData[0] === 1 && modelData[1] === 1
+                        visible: bv.isPicked || corner
+                        z: side ? 25 : 30
+                        width: modelData[0] === 0 ? Math.max(20, bv.width - 40) : 40
+                        height: modelData[1] === 0 ? Math.max(20, bv.height - 40) : 40
+                        x: modelData[0] === 0 ? (bv.width - width) / 2 : (modelData[0] + 1) / 2 * bv.width - (modelData[0] < 0 ? 26 : 14)
+                        y: modelData[1] === 0 ? (bv.height - height) / 2 : (modelData[1] + 1) / 2 * bv.height - (modelData[1] < 0 ? 26 : 14)
                         Rectangle {
-                            anchors.centerIn: parent
-                            readonly property bool corner: parent.modelData[0] === 1 && parent.modelData[1] === 1
-                            width: corner ? 34 : 18; height: width; radius: width / 2
-                            color: "#ffffff"; border.width: 1; border.color: "#00000030"
-                            Text { visible: parent.corner; anchors.centerIn: parent; text: "⤡"; color: "#1b1b22"; font.pixelSize: 16 }
+                            x: grip.modelData[0] === 0 ? (grip.width - width) / 2 : (grip.modelData[0] < 0 ? 26 : 14) - width / 2
+                            y: grip.modelData[1] === 0 ? (grip.height - height) / 2 : (grip.modelData[1] < 0 ? 26 : 14) - height / 2
+                            width: grip.corner ? 34 : grip.modelData[0] === 0 ? Math.min(44, bv.width / 3) : grip.modelData[1] === 0 ? 10 : 18
+                            height: grip.corner ? 34 : grip.modelData[1] === 0 ? Math.min(44, bv.height / 3) : grip.modelData[0] === 0 ? 10 : 18
+                            radius: Math.min(width, height) / 2
+                            color: gripMa.containsMouse || gripMa.pressed ? Theme.accent : "#ffffff"; border.width: 1; border.color: "#00000030"
+                            Text { visible: grip.corner; anchors.centerIn: parent; text: "⤡"; color: "#1b1b22"; font.pixelSize: 16 }
                         }
                         MouseArea {
+                            id: gripMa
                             anchors.fill: parent
-                            cursorShape: Qt.SizeFDiagCursor
-                            onPressed: m => sizer.begin(bv.modelData, parent.modelData, mapToItem(null, m.x, m.y))
-                            onPositionChanged: m => sizer.update(mapToItem(null, m.x, m.y), m.modifiers & Qt.AltModifier)
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: grip.modelData[0] === 0 ? Qt.SizeVerCursor : grip.modelData[1] === 0 ? Qt.SizeHorCursor : grip.modelData[0] === grip.modelData[1] ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+                            onPressed: m => { ed.picked = bv.blk.id; sizer.begin(bv.blk, grip.modelData, mapToItem(null, m.x, m.y)); }
+                            onPositionChanged: m => { if (pressed) sizer.update(mapToItem(null, m.x, m.y)); }
                             onReleased: sizer.end()
+                            onCanceled: sizer.cancel()
                         }
                     }
                 }
@@ -455,83 +480,97 @@ PanelWindow {
         }
         // "Others make room: nothing lands on top of another block" / what slid over
         Rectangle {
-            visible: (mover.active && mover.slid.length > 0) || ed.slidNote !== ""
+            visible: (mover.active && (mover.slid.length > 0 || mover.onto !== "")) || sizer.active || ed.slidNote !== ""
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 18 }
             width: noteT.implicitWidth + 30; height: 40; radius: 12
             color: "#000000c0"
-            Text { id: noteT; anchors.centerIn: parent; textFormat: Text.StyledText; text: mover.active ? "<b>Others make room</b>: nothing lands on top of another block" : ed.slidNote; color: "white"; font.family: Theme.font; font.pixelSize: 15 }
+            Text { id: noteT; anchors.centerIn: parent; textFormat: Text.StyledText; text: sizer.active ? "<b>" + sizer.now + "</b>" + (sizer.small ? " · that's the smallest it can be read at" : "")
+                : mover.active && mover.onto !== "" ? "<b>Let go to stack them</b>: they take turns in one place"
+                : mover.active ? "<b>Others make room</b>: nothing lands on top of another block" : ed.slidNote; color: "white"; font.family: Theme.font; font.pixelSize: 15 }
         }
     }
 
-    // moving a block (or one dragged in from the gallery)
+    // moving a block (or one dragged in from the gallery): the others make room as it goes, and it lands where it shows
     QtObject {
         id: mover
         property bool active: false
         property string bid: ""
         property string kind: ""                      // from the gallery: a new block of this kind
+        property var cfg: ({})                        // and what it's set to (one of your own: which)
+        property var size: null                       // and its size, when one was picked
         property point at: Qt.point(0, 0)             // its top-left, in the window
         property point grab: Qt.point(0, 0)
         property var target: null
+        property string onto: ""                      // over another's middle: letting go stacks them
         property var slid: []
         property var before: null
         property bool moved: false
-        function begin(b, p, g) { bid = b ? b.id : ""; kind = b ? "" : kind; grab = g; at = Qt.point(p.x - g.x, p.y - g.y); target = null; slid = []; moved = false; before = p; }
+        function begin(b, p, g) { bid = b ? b.id : ""; if (b) { kind = ""; cfg = {}; size = null; } grab = g; at = Qt.point(p.x - g.x, p.y - g.y); target = null; onto = ""; slid = []; moved = false; before = p; }
+        function take(k, c, sz, p) { kind = k; cfg = c || {}; size = sz || null; begin(null, p, Qt.point(10, 10)); }
         function update(p) {
+            if (before === null) return;
             if (!moved && Math.abs(p.x - before.x) + Math.abs(p.y - before.y) < 6) return;
             moved = true; active = true;
             at = Qt.point(p.x - grab.x, p.y - grab.y);
             const b = bid ? ed.draft.find(x => x.id === bid) : null;
-            const s = b ? { w: b.w, h: b.h } : B.info(kind).sizes[0];
-            const c = ed.cellFromStage(at.x + 10, at.y + 10);
-            target = { id: bid || "new", page: ed.page, x: Math.min(c.x, ed.grid.cols - s.w), y: Math.min(c.y, ed.grid.rows - s.h), w: s.w, h: s.h };
-            const tmp = (bid ? ed.draft.map(x => x.id === bid ? Object.assign({}, x, { x: target.x, y: target.y }) : x) : ed.draft.concat([Object.assign({ kind: kind, float: false, items: [], cfg: {} }, target)]));
-            slid = B.makeRoom(tmp, target.id, ed.grid.cols, ed.grid.rows).slid;
+            const s = b ? { w: b.w, h: b.h } : size || B.info(kind).sizes[0];
+            const step = (ed.grid.cell + ed.grid.gap);
+            // the square its corner is nearest to
+            const cx = Math.round(((at.x - ed.sx) / ed.k - ed.grid.x0) / step), cy = Math.round(((at.y - ed.sy) / ed.k - ed.grid.y0) / step);
+            const st = b ? B.stackOn(ed.draft, ed.page, ((p.x - ed.sx) / ed.k - ed.grid.x0) / step, ((p.y - ed.sy) / ed.k - ed.grid.y0) / step, bid) : null;
+            onto = st ? st.id : "";
+            if (st) { target = { id: bid, page: ed.page, x: st.x, y: st.y, w: st.w, h: st.h }; slid = []; ed.preview = null; return; }
+            // (a new one only once it's over the desktop)
+            if (!b && at.x > ed.sx + ed.width * ed.k) { target = null; slid = []; ed.preview = null; return; }
+            target = { id: bid || "new", page: ed.page, x: Math.max(0, Math.min(cx, ed.grid.cols - s.w)), y: Math.max(0, Math.min(cy, ed.grid.rows - s.h)), w: Math.min(s.w, ed.grid.cols), h: Math.min(s.h, ed.grid.rows) };
+            const tmp = (bid ? ed.draft.map(x => x.id === bid ? Object.assign({}, x, { x: target.x, y: target.y, page: ed.page }) : x) : ed.draft.concat([Object.assign({ kind: kind, float: false, items: [], cfg: cfg }, target)]));
+            const r = B.makeRoom(tmp, target.id, ed.grid.cols, ed.grid.rows);
+            slid = r.slid;
+            ed.preview = r.blocks;
         }
+        function clear() { active = false; before = null; target = null; onto = ""; slid = []; ed.preview = null; }
+        function cancel() { clear(); }
         function end() {
-            if (!active) { active = false; return; }
-            active = false;
-            if (!target) return;
-            // dropped onto another block's middle: a stack
-            const onto = ed.here.find(x => x.id !== bid && x.x <= target.x + 0.5 && target.x + 0.5 < x.x + x.w && x.y <= target.y + 0.5 && target.y + 0.5 < x.y + x.h
-                                         && Math.abs((target.x + target.w / 2) - (x.x + x.w / 2)) < x.w / 3 && Math.abs((target.y + target.h / 2) - (x.y + x.h / 2)) < x.h / 3);
-            if (onto && bid) {
-                const st = B.makeStack(ed.draft, onto.id, bid, B.newId(Date.now(), Math.random()));
+            if (!active) { clear(); return; }
+            const t = target, on = onto, next = ed.preview, went = slid;
+            clear();
+            if (!t) return;
+            if (on && bid) {
+                const st = B.makeStack(ed.draft, on, bid, B.newId(Date.now(), Math.random()));
                 if (st) { ed.change(st, "Made a stack: they take turns"); ed.picked = st[st.length - 1].id; ed.merged = ""; ed.merged = ed.picked; return; }
             }
             if (bid) {
-                const r = B.moveTo(ed.draft, bid, target.x, target.y, ed.grid.cols, ed.grid.rows, ed.page);
-                ed.change(r.blocks, r.slid.length ? r.slid.map(i => ed.name(r.blocks.find(x => x.id === i))).join(", ") + " slid over" : "");
-            } else if (kind) ed.place(kind, target);
-            target = null;
+                if (next) ed.change(next, went.length ? went.map(i => ed.name(next.find(x => x.id === i))).join(", ") + " slid over" : "");
+            } else if (kind) ed.place(kind, t, cfg);
         }
     }
-    // sizing from any side or corner
+    // sizing from any side or corner: the edge follows the pointer square by square, the others make room as it goes
     QtObject {
         id: sizer
         property bool active: false
         property string bid: ""
         property var side: [1, 1]
-        property var b0: null
         property point p0: Qt.point(0, 0)
-        property real w: 0
-        property real h: 0
-        property var snapped: null
-        function begin(b, s, p) { bid = b.id; side = s; b0 = b; p0 = p; const r = B.rect(b, ed.grid); w = r.w; h = r.h; active = true; }
-        function update(p, alt) {
+        property string now: ""
+        property bool small: false
+        property var got: null
+        function begin(b, s, p) { bid = b.id; side = s; p0 = p; got = null; small = false; now = B.sizeLabel(b.kind, b.w, b.h); active = true; }
+        function update(p) {
             if (!active) return;
-            const r = B.rect(b0, ed.grid), step = (ed.grid.cell + ed.grid.gap) * ed.k;
-            w = Math.max(40, r.w + (side[0] ? side[0] * (p.x - p0.x) / ed.k : 0));
-            h = Math.max(40, r.h + (side[1] ? side[1] * (p.y - p0.y) / ed.k : 0));
-            snapped = B.snapSize(b0.kind, (w + ed.grid.gap) / (ed.grid.cell + ed.grid.gap), (h + ed.grid.gap) / (ed.grid.cell + ed.grid.gap), !!alt, ed.grid);
+            const step = (ed.grid.cell + ed.grid.gap) * ed.k;
+            const r = B.dragSize(ed.draft, bid, side, (p.x - p0.x) / step, (p.y - p0.y) / step, ed.grid.cols, ed.grid.rows);
+            if (!r.block) return;
+            got = r; small = r.small;
+            now = B.sizeLabel(r.block.kind, r.block.w, r.block.h);
+            ed.preview = r.blocks;
         }
+        function cancel() { active = false; got = null; ed.preview = null; }
         function end() {
             if (!active) return;
-            active = false;
-            if (!snapped) return;
-            const nx = side[0] < 0 ? b0.x + b0.w - snapped.w : b0.x, ny = side[1] < 0 ? b0.y + b0.h - snapped.h : b0.y;
-            const moved = B.moveTo(ed.draft.map(x => x.id === bid ? Object.assign({}, x, { w: snapped.w, h: snapped.h }) : x), bid, nx, ny, ed.grid.cols, ed.grid.rows);
-            ed.change(moved.blocks, "");
-            snapped = null;
+            const r = got, was = ed.draft.find(x => x.id === bid);
+            cancel();
+            if (!r || !was || (r.block.w === was.w && r.block.h === was.h)) return;
+            ed.change(r.blocks, r.slid.length ? r.slid.map(i => ed.name(r.blocks.find(x => x.id === i))).join(", ") + " slid over" : "");
         }
     }
 
@@ -679,7 +718,10 @@ PanelWindow {
                                     BlockFace { width: parent.width / 0.55; height: parent.height / 0.55; scale: 0.55; transformOrigin: Item.TopLeft; preview: true; block: ({ id: "g", kind: ed.sizesOf, w: modelData.w, h: modelData.h, cfg: {} }) } }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onPressed: m => { mover.kind = ed.sizesOf; mover.begin(null, mapToItem(null, m.x, m.y), Qt.point(10, 10)); }
+                                    property bool hand: false   // (a finger scrolls the list; a mouse drags a block in)
+                                    preventStealing: !hand
+                                    onPressed: m => { hand = m.source !== Qt.MouseEventNotSynthesized; mover.take(ed.sizesOf, {}, { w: modelData.w, h: modelData.h }, mapToItem(null, m.x, m.y)); }
+                                    onCanceled: mover.cancel()
                                     onPositionChanged: m => mover.update(mapToItem(null, m.x, m.y))
                                     onReleased: { if (mover.active) mover.end(); else { const s = B.findSpot(ed.draft, modelData.w, modelData.h, ed.grid.cols, ed.grid.rows, ed.page, ed.pages); ed.place(ed.sizesOf, { x: s.x, y: s.y, w: modelData.w, h: modelData.h }); } }
                                 }
@@ -721,7 +763,10 @@ PanelWindow {
                                 id: gma
                                 anchors.fill: parent; hoverEnabled: true
                                 onEntered: ed.sizesOf = modelData.id
-                                onPressed: m => { ed.sizesOf = modelData.id; mover.kind = modelData.id; mover.begin(null, mapToItem(null, m.x, m.y), Qt.point(10, 10)); }
+                                property bool hand: false
+                                preventStealing: !hand
+                                onPressed: m => { hand = m.source !== Qt.MouseEventNotSynthesized; ed.sizesOf = modelData.id; mover.take(modelData.id, {}, null, mapToItem(null, m.x, m.y)); }
+                                onCanceled: mover.cancel()
                                 onPositionChanged: m => mover.update(mapToItem(null, m.x, m.y))
                                 onReleased: { if (mover.active) mover.end(); else ed.place(modelData.id); }
                             }
@@ -817,6 +862,7 @@ PanelWindow {
                            [Qt.Key_Space]: "space", [Qt.Key_Escape]: "escape", [Qt.Key_Delete]: "delete", [Qt.Key_Backspace]: "backspace", [Qt.Key_Menu]: "menu-key",
                            [Qt.Key_Z]: "z", [Qt.Key_Y]: "y-key", [Qt.Key_Tab]: "rb", [Qt.Key_Backtab]: "lb" }[e.key];
             if (!name) return;
+            if (name === "escape" && (mover.active || sizer.active)) { mover.cancel(); sizer.cancel(); e.accepted = true; return; }   // back where it was
             if (ed.galleryFocus) ed.galleryPad({ up: "up", down: "down", left: "left", right: "right", enter: "a", space: "a", escape: "b" }[name] || "");
             else if (ed.optionsOpen) ed.optionsPad({ up: "up", down: "down", enter: "a", space: "a", escape: "b", "menu-key": "x" }[name] || "");
             else ed.act(B.keyAction(name, ed.holding, { shift: shift, ctrl: ctrl }));

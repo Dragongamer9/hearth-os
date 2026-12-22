@@ -52,7 +52,7 @@ Release: later
 - [x] The room chip's peek: "Rooms", each room with its live picture, what it would do ("TV is on · would open Games, Music"), Here on yours — hosts/linux/desktop/shell/RoomPeek.qml: "would open \""
 - [x] The peek's buttons: + New room, Change Desk…, Edit this desktop; "Super+Tab for all of them" — hosts/linux/desktop/shell/RoomPeek.qml: "\"Super+Tab for all of them\""
 - [x] A page dot pill above the bar when the room has more than one page — hosts/linux/desktop/shell/Blocks.qml: "namespace: \"hearth-block-pages\""
-- [x] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode — hosts/linux/desktop/shell/Islands.qml: "anchors.margins: gmb.white ? 6 : 0"
+- [x] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode — hosts/linux/desktop/shell/Islands.qml: "readonly property bool white: Theme.liquid"
 
 ## desk-03: Build anything, edit mode
 - [x] Opens with a long press on the desktop, Super+Shift+E (the owner, Dec 12, 8:18: Super+E stays Hearth Files) or holding the controller's ☰ — hosts/linux/desktop/shell/Pad.qml: "case \"menuhold\": if (launcher.shown || quick.shown)"
@@ -158,7 +158,7 @@ Release: later
 
 ## hand-2: a room's desktop on the handheld
 - [x] The room's own blocks, bigger and fewer: Continue (your games' pictures), clock and weather, weather, Friends, Now playing with its progress, Remote Play — hosts/linux/desktop/shell/blocks.js: "couch: [[\"continue\", 0, 0, 5, 4]"
-- [x] The bar as a slim glass strip with big targets: orb, room chip, apps, tray, clock, Game Mode — hosts/linux/desktop/shell/Islands.qml: "anchors.margins: gmb.white ? 6 : 0"
+- [x] The bar as a slim glass strip with big targets: orb, room chip, apps, tray, clock, Game Mode — hosts/linux/desktop/shell/Islands.qml: "readonly property bool white: Theme.liquid"
 - [x] Hints: A open · Y search · View rooms · ☰ quick settings — hosts/linux/desktop/shell/Blocks.qml: "[[\"A\", \"open\", \"#3fae5a\"], [\"Y\", \"search\", \"#d9a521\"]"
 
 ## hand-3: editing with the controller

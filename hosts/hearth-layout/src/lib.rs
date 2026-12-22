@@ -7,6 +7,7 @@
 //! * [`feature`]: a new feature as a recipe of Hearth's own parts (what it shows, what a click does), and its check;
 //! * [`idea`]: what's sent to Hearth's makers when something needs new work, exactly as it's shown first;
 //! * [`app`]: Describe it in Hearth's own apps (their knobs, places, sources and actions; what you kept, with Undo);
+//! * [`say`]: Describe it inside the Blocks editor: small changes to what's there, plain asks with no AI;
 //! * [`describe`]: Describe it: your words (and a sketch) to a layout or a feature by your AI, checked here.
 //!
 //! Nothing here runs code that came in a file: a layout or a feature only names blocks, sources and actions Hearth
@@ -21,6 +22,7 @@ pub mod idea;
 pub mod layout;
 pub mod made;
 pub mod offline;
+pub mod say;
 pub mod screen;
 
 /// Drag and drop in every Hearth app (drag-drop board 3): what `layout.studio` may hold, checked with the apps' own

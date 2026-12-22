@@ -25,7 +25,8 @@ Item {
     property bool primary: false
     property real barW: 0                   // the bar window's size (its position follows from the edge)
     property real barH: 0
-    readonly property int iconSize: Math.round(side * 0.68)
+    // (in the Liquid Glass pill an app is its icon, the room round it only what a press needs)
+    readonly property int iconSize: Math.round(side * (Theme.lookBar.mark === "dot" ? 0.84 : 0.68))
     implicitWidth: vertical ? side : lay.implicitWidth
     implicitHeight: vertical ? lay.implicitHeight : side
 
@@ -313,16 +314,9 @@ Item {
             readonly property bool tiles: Theme.lookBar.tiles === true
             readonly property bool glassIcon: Theme.lookBar.mark === "dot"
             radius: glassIcon ? Theme.r(14) : Theme.r(tiles ? 13 : 10)
-            color: glassIcon ? "transparent" : (area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent")
+            color: glassIcon ? (area.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent") : (area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent")
             border.width: tiles && !glassIcon ? 1 : 0
             border.color: tiles && Theme.clearTiles ? Theme.tileEdge : Theme.line
-            Rectangle {   // a lit top edge on the icon
-                visible: parent.glassIcon
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: (parent.height - strip.iconSize) / 2 + 2
-                width: strip.iconSize * 0.62; height: 2; radius: 1
-                color: Qt.rgba(1, 1, 1, Theme.dark ? 0.72 : 0.95)
-            }
         }
         Item { id: holder; anchors.fill: parent; opacity: btn.dragging ? 0.75 : 1 }
         Rectangle {

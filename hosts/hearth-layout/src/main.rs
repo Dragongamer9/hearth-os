@@ -12,6 +12,7 @@
 //!   hearth-layout apply-json JSON    put this layout in place (the editor's changes, as you make them)
 //!   hearth-layout check-json JSON    {"ok": bool, "problems": [...], "coming": [...]}
 //!   hearth-layout describe PART TEXT [SKETCH]   Describe it: your AI's suggestion, checked (JSON; nothing is put in place)
+//!   hearth-layout say TEXT CONTEXT_JSON   Describe it in the Blocks editor: small changes to what's there, or a new block (JSON)
 //!   hearth-layout keep-feature JSON  keep a new feature (Keep this)
 //!   hearth-layout features           your features (JSON) · feature-on ID true|false
 //!   hearth-layout describe-app APP TEXT [SKETCH]   Describe it in a Hearth app (files, …): its layout and features, checked
@@ -91,6 +92,15 @@ fn main() {
                 }
                 Err(e) => fail(&e),
             }
+        }
+        // Describe it in the Blocks editor (say.rs): TEXT and what the editor has, as JSON
+        "say" => {
+            let r = match serde_json::from_str::<hearth_layout::say::Ctx>(&arg(2)) {
+                Ok(c) => hearth_layout::say::say(&arg(1), &c),
+                Err(e) => serde_json::json!({ "ok": false, "error": format!("The editor's blocks couldn't be read ({e}).") }),
+            };
+            println!("{r}");
+            if r["ok"] == true { 0 } else { 1 }
         }
         // Build anything (screen.rs, made.rs): whole screens and the blocks your AI makes.
         "describe-screen" => {

@@ -1480,7 +1480,8 @@ impl Describe {
             let Some(pr) = self.geo.borrow().page(page) else { return };
             let Some(j) = Self::biggest(&rs) else { return };
             let (w, h) = free_size(&block, pr);
-            let at = sm::make_room(&mut rs, j, if rs[j].w >= rs[j].h { Side::Right } else { Side::Bottom }, w, h);
+            let side = if rs[j].w >= rs[j].h { Side::Right } else { Side::Bottom };
+            let at = sm::make_room(&mut rs, j, side, w, h);
             let rects = slots.iter().map(|s| s.0.clone()).zip(rs).collect();
             self.drop_new(block, title, Target::Dock { page, rects, at, abs: Rectangle::default(), say: String::new() });
             return;

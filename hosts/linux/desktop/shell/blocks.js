@@ -435,6 +435,41 @@ function resize(blocks, id, w, h, cols, rows) {
     }
     return makeRoom(l, id, cols, rows);
 }
+// An edge or a corner dragged (the owner, Dec 22: "They just dont work, when resizing stff"): block ID as it was when
+// it was taken hold of, SIDE [-1 | 0 | 1, -1 | 0 | 1] the edges held, DW and DH how many squares the pointer has gone
+// (right and down). The edge under the pointer follows it square by square, the one across from it never moves, a side
+// alone never changes the other way's size, it's never smaller than it can be read at nor past the grid, and the
+// others make room as it goes. Returns { blocks, slid, block, small }: small, it's as small as it gets.
+function dragSize(blocks, id, side, dw, dh, cols, rows) {
+    var b = null;
+    for (var i = 0; i < blocks.length; i++) if (blocks[i].id === id) b = blocks[i];
+    if (!b) return { blocks: blocks, slid: [], block: null, small: false };
+    var m = minSize(b.kind), small = false;
+    function one(at, len, dir, d, min, max) {
+        if (!dir) return [at, len];
+        min = Math.min(min, len);
+        var want = Math.round(len + dir * d);
+        if (want < min) small = true;
+        var n = Math.max(min, Math.min(dir > 0 ? max - at : at + len, want));
+        return [dir > 0 ? at : at + len - n, n];
+    }
+    var h = one(b.x, b.w, side[0], dw, m.w, cols), v = one(b.y, b.h, side[1], dh, m.h, rows);
+    var l = clone(blocks), me = null;
+    for (var j = 0; j < l.length; j++) if (l[j].id === id) { me = l[j]; me.x = h[0]; me.w = h[1]; me.y = v[0]; me.h = v[1]; }
+    var r = makeRoom(l, id, cols, rows);
+    for (var k = 0; k < r.blocks.length; k++) if (r.blocks[k].id === id) me = r.blocks[k];
+    return { blocks: r.blocks, slid: r.slid, block: me, small: small };
+}
+// The block whose middle is under (x, y) (squares, not whole ones): letting go there makes a stack. Its middle third
+// each way, so moving a block past another never makes one by accident.
+function stackOn(blocks, page, x, y, skipId) {
+    for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i];
+        if (b.id === skipId || (b.page || 0) !== page) continue;
+        if (Math.abs(x - (b.x + b.w / 2)) < b.w / 6 && Math.abs(y - (b.y + b.h / 2)) < b.h / 6) return b;
+    }
+    return null;
+}
 // The lines a moving block lines up with (its neighbours' edges), for the pink line while you drag.
 function alignLines(blocks, m) {
     var xs = [], ys = [];
