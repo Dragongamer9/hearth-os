@@ -36,11 +36,11 @@ jobs:
       - name: What earlier runs built
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          os-bases/scratch/apps/built.sh out; df -h / | tail -1
+          os-bases/scratch/apps/built.sh out; grep -v 'newer or same' /tmp/built.log | tail; ls out; df -h / | tail -1
       - name: The C groundwork (only what's new)
         run: |
-          os-bases/scratch/cbase.sh out > cbase.log 2>&1; c=$?
-          grep '^::notice' cbase.log; grep -v 'kept from before' cbase.log | grep '^::group' ; [ $c = 0 ] || { tail -120 cbase.log; exit 1; }
+          os-bases/scratch/cbase.sh out > cbase.log 2>&1 && c=0 || c=1
+          grep '^::notice' cbase.log || true; grep '^::group' cbase.log | sed 's/^::group::/built: /' || true; [ $c = 0 ] || { grep -v 'kept from before' cbase.log | tail -120 | cut -c1-500; exit 1; }
       - name: Keep what was built (for BUILT)
         if: ${{ !cancelled() }}
         run: |
@@ -72,4 +72,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: hearth-scratch, path: "out/bzImage\nout/initramfs.cpio.gz\nboot.log\n*.log\n*.png", if-no-files-found: ignore }
-# (run again by changing this line: 1)
+# (run again by changing this line: 3)
