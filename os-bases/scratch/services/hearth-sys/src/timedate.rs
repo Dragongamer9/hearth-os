@@ -248,7 +248,7 @@ impl Timedate {
         } else {
             stop_daemon();
         }
-        let _ = self.ntp_changed(&em).await;
+        let _ = self.n_t_p_changed(&em).await;
         Ok(())
     }
 

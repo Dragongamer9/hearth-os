@@ -83,21 +83,14 @@ if [ -d "$sys/usr/share/i18n/locales" ]; then
   [ -s "$root/usr/lib/locale/locale-archive" ] || { echo "error: no locale-archive"; exit 1; }
 else warn "glibc's i18n sources aren't in the sysroot: only C.UTF-8"; fi
 
-# --- firmware: Intel laptops' sound (SOF, signed by Intel), and which Wi-Fi channels each country allows
-svc_get "$SOF_URL" "$SOF_SHA" sof-bin.tar.gz
-fw="$root/lib/firmware"; mkdir -p "$fw/intel" "$out/sof" && rm -rf "$out"/sof/* && tar xf "$out/downloads/sof-bin.tar.gz" -C "$out/sof" --strip-components=1
-for d in sof sof-tplg sof-ace-tplg sof-ipc4 sof-ipc4-lib sof-ipc4-tplg; do [ -e "$out/sof/$d" ] && rm -rf "$fw/intel/$d" && cp -a "$out/sof/$d" "$fw/intel/"; done
-# Packed (xz) as the kernel reads it; links follow their files.
-find "$fw/intel"/sof* -type f ! -name '*.xz' -print0 | xargs -0 -r -P"$(nproc)" xz --check=crc32 --lzma2=dict=2MiB
-find "$fw/intel"/sof* -type l | while read -r l; do t="$(readlink "$l")"; [ -d "$(dirname "$l")/$t" ] && continue; case "$t" in *.xz) ;; *) ln -sf "$t.xz" "$l.xz"; rm -f "$l" ;; esac; done
-svc_get "$REGDB_URL" "$REGDB_SHA" wireless-regdb.tar.xz
-tar xf "$out/downloads/wireless-regdb.tar.xz" -C "$fw" --strip-components=1 --wildcards '*/regulatory.db' '*/regulatory.db.p7s'
-
 # --- users of their own, and nobody
 printf 'ntp:x:87:87:Keeping the clock right:/:/bin/false\nnobody:x:65534:65534:Nobody:/:/bin/false\n' >> "$root/etc/passwd"
 printf 'ntp:x:87:\nnetdev:x:86:hearth\nnogroup:x:65534:\n' >> "$root/etc/group"
 # What the session starts as you.
 mkdir -p "$root/etc/hearth/user-services" && cp "$svc"/user/*.service "$root/etc/hearth/user-services/"
-# For the build machine's check only: a pretend Bluetooth card (not in a system for a real PC... it's 200 KB and does nothing by itself).
-[ -d "$sys/usr/lib/hearth-test" ] && cp -a "$sys/usr/lib/hearth-test" "$root/usr/lib/"
-echo "::notice title=Services::in the system: $(cd "$root/bin" && ls hearth-sys ntp-daemon NetworkManager wpa_supplicant nft bluetoothctl upower pactl pw-cat 2>/dev/null | tr '\n' ' ')· languages $(du -h "$root/usr/lib/locale/locale-archive" 2>/dev/null | cut -f1), time zones $(du -sh "$root/usr/share/zoneinfo" 2>/dev/null | cut -f1), sound firmware $(du -shc "$fw"/intel/sof* 2>/dev/null | tail -1 | cut -f1)"
+# For the checks only: a pretend Bluetooth card (small, and it does nothing by itself).
+mkdir -p "$root/usr/lib/hearth-test"; [ -d "$sys/usr/lib/hearth-test" ] && cp -a "$sys"/usr/lib/hearth-test/. "$root/usr/lib/hearth-test/"
+cp "$svc"/test/*.sh "$root/usr/lib/hearth-test/"
+# ...and a small disc image to open and close (1 MB, nearly nothing packed).
+rm -f "$out/stick-test.img"; truncate -s 1M "$out/stick-test.img" && mkfs.vfat -n "TEST IMAGE" "$out/stick-test.img" >/dev/null && printf 'Hello from an image' > "$out/hello-test.txt" && mcopy -i "$out/stick-test.img" "$out/hello-test.txt" ::hello.txt && cp "$out/stick-test.img" "$root/usr/lib/hearth-test/stick.img"
+echo "::notice title=Services::in the system: $(cd "$root/bin" && ls hearth-sys ntp-daemon NetworkManager wpa_supplicant nft bluetoothctl upower pactl pw-cat 2>/dev/null | tr '\n' ' ')· languages $(du -h "$root/usr/lib/locale/locale-archive" 2>/dev/null | cut -f1), time zones $(du -sh "$root/usr/share/zoneinfo" 2>/dev/null | cut -f1)"
