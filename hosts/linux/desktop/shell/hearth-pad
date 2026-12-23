@@ -13,7 +13,7 @@ It reads every connected controller from /dev/input and acts as a mouse and keyb
   Menu (☰)      apps                                Guide        Hearth menu (radial)
   View + D-pad  snap left/right, maximize, minimize View + B     close the window
   View (tap)    Where are you? (rooms)              L3           middle-click
-  View + Y      the overview (Mantel on KWin: every window and desktop)
+  View + Y      the overview (every window side by side: Mantel's Overview.qml)
   Guide + X     on-screen keyboard (open / close), like Steam + X
 
 Controller apps (docs/CONTROLLER-FOCUS.md): while the window in front is an app that reads the controller itself
