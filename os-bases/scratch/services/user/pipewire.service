@@ -1,3 +1,5 @@
-# Your sound (PipeWire), with you: started at sign-in as you, needs XDG_RUNTIME_DIR and the session's message bus.
+# Your sound (PipeWire), with you: started at sign-in as you.
+after = dbus
 run = /bin/pipewire
+ready = path $XDG_RUNTIME_DIR/pipewire-0
 restart = always

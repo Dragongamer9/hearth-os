@@ -1,3 +1,7 @@
 # The battery, and devices' batteries (UPower).
-run = /bin/sh -c "[ -x /usr/libexec/upowerd ] || exit 0; until [ -S /run/dbus/system_bus_socket ]; do sleep 0.2; done; mkdir -p /var/lib/upower; exec /bin/hearth-sys run root none -- /usr/libexec/upowerd"
+if = /usr/libexec/upowerd
+needs = dbus
+before-run = /bin/mkdir -p /var/lib/upower
+run = /bin/hearth-sys run root none -- /usr/libexec/upowerd
+ready = bus org.freedesktop.UPower
 restart = always

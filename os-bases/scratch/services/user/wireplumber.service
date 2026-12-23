@@ -1,3 +1,4 @@
 # Picks which speaker and microphone are used, and keeps the volume (WirePlumber).
-run = /bin/sh -c "until [ -S $XDG_RUNTIME_DIR/pipewire-0 ]; do sleep 0.1; done; exec /bin/wireplumber"
+after = dbus, pipewire
+run = /bin/wireplumber
 restart = always
