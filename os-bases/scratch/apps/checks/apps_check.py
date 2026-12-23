@@ -185,6 +185,8 @@ def boxes():
     for cmd in (['flatpak', '--version'], ['ostree', '--version'], ['bwrap', '--version'], ['xdg-dbus-proxy', '--version'], ['gpg', '--version']):
         code, text = run(cmd, 20)
         say(code == 0, cmd[0], (text.splitlines() or ['?'])[0][:120])
+    v = re.search(r'(\d+)\.(\d+)', run(['bwrap', '--version'], 20)[1])
+    say(bool(v) and (int(v[1]), int(v[2])) >= (0, 10), 'bubblewrap is new enough for Flatpak (0.10)', v[0] if v else '')
     try:
         st = os.stat('/usr/bin/fusermount3')
         say(st.st_mode & 0o4000 and st.st_uid == 0, 'fusermount3 can mount for you', oct(st.st_mode))
