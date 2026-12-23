@@ -1,0 +1,26 @@
+# Hearth from scratch, the installer, updates and starting up: their Rust built and tested on its own in a few minutes
+# (scratch-base.yml builds the whole system and starts it in virtual PCs).
+name: Hearth from scratch, start-up and installer (quick)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch-install']
+    paths: ['os-bases/scratch/init/**', 'os-bases/scratch/state/**', 'os-bases/scratch/boot/**', '.github/workflows/scratch-install-quick.yml']
+permissions: { contents: read }
+concurrency: { group: scratch-install-quick, cancel-in-progress: true }
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi && sudo apt-get install -y -qq musl-tools dosfstools fdisk >/dev/null
+      - name: Tests, and the programs
+        run: |
+          cd os-bases/scratch; f=0
+          cargo test --manifest-path state/Cargo.toml 2>&1 | tail -40 || f=1
+          cargo test --manifest-path init/Cargo.toml 2>&1 | tail -150 || f=1
+          cargo build --release --manifest-path init/Cargo.toml --target x86_64-unknown-linux-musl 2>&1 | tail -60 || f=1
+          cargo build --release --manifest-path boot/Cargo.toml --target x86_64-unknown-uefi 2>&1 | tail -120 || f=1
+          ls -la init/target/x86_64-unknown-linux-musl/release/hearth-* boot/target/x86_64-unknown-uefi/release/*.efi; exit $f
+        shell: bash

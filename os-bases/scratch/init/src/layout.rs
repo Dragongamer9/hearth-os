@@ -96,11 +96,25 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     for d in ["/data/home", "/data/apps", "/data/games", "/run/media"] {
         let _ = std::fs::create_dir_all(d);
     }
-    let person = Path::new("/data/home/hearth");
-    said.extend(person_folders(person));
-    own(person, 1000, 1000);
+    // /etc with this PC's own changes (the people here among them), the PC's name, and the logs (early.rs).
+    said.extend(crate::early::settle(matches!(kept, Kept::Disk(_))));
+    let mut people = crate::etc::people(&std::fs::read_to_string("/etc/passwd").unwrap_or_default());
+    if people.is_empty() {
+        people.push(crate::etc::Person { name: "hearth".into(), uid: 1000, gid: 1000 });
+    }
+    for p in &people {
+        let home = Path::new("/data/home").join(&p.name);
+        let new = !home.exists();
+        said.extend(person_folders(&home));
+        // Only a new one, or one with the wrong owner: going through all of somebody's files at every start is slow.
+        if new || owner(&home) != Some(p.uid) || PERSON.iter().any(|d| owner(&home.join(d)) == Some(0)) {
+            own(&home, p.uid, p.gid);
+        }
+    }
     for d in ["/data/apps", "/data/games"] {
-        own(Path::new(d), 1000, 1000);
+        if owner(Path::new(d)) != Some(people[0].uid) {
+            own(Path::new(d), people[0].uid, people[0].gid);
+        }
     }
     // ProgramData (Linux's /var/lib) on the data partition too: what apps share between people, kept across updates.
     let _ = std::fs::create_dir_all("/data/programdata/hearth");
@@ -111,13 +125,44 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     if !mount("/data/home", "/home", "", libc::MS_BIND) {
         said.push("couldn't put Users at /home".into());
     }
+    if let (Kept::Disk(_), Some(free)) = (&kept, free_bytes("/data")) {
+        if free < 1 << 30 {
+            said.push(format!("DISK-NEARLY-FULL: {} MB left for your files", free >> 20));
+            let _ = std::fs::write("/run/hearth/disk-nearly-full", format!("{free}\n"));
+        }
+    }
     (kept, said)
+}
+
+fn owner(p: &Path) -> Option<u32> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::symlink_metadata(p).ok().map(|m| m.uid())
+}
+
+/// Bytes people can still use where `path` is.
+pub fn free_bytes(path: &str) -> Option<u64> {
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    let c = std::ffi::CString::new(path).ok()?;
+    (unsafe { libc::statvfs(c.as_ptr(), &mut s) } == 0).then(|| s.f_bavail as u64 * s.f_frsize as u64)
+}
+
+/// Gives a folder and everything in it to somebody (the installer, for a new person's folder).
+pub fn own_all(p: &Path, uid: u32, gid: u32) {
+    let Ok(c) = std::ffi::CString::new(p.to_string_lossy().as_bytes()) else { return };
+    unsafe {
+        libc::lchown(c.as_ptr(), uid, gid);
+    }
+    if std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir()) {
+        for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
+            own_all(&e.path(), uid, gid);
+        }
+    }
 }
 
 fn own(p: &Path, uid: u32, gid: u32) {
     let Ok(c) = std::ffi::CString::new(p.to_string_lossy().as_bytes()) else { return };
     unsafe {
-        libc::chown(c.as_ptr(), uid, gid);
+        libc::lchown(c.as_ptr(), uid, gid);
     }
     if let Ok(rd) = std::fs::read_dir(p) {
         for e in rd.flatten() {
