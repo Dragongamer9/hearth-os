@@ -54,7 +54,7 @@ The board's top bar and wallpaper are the desktop's, not this app's. Pictures: h
 - [x] The pictures as they're made: "1 · done", "2 · done", "3 · step 18" (and the striped ones still coming) — hosts/hearth-ui/apps/imagine/src/main.rs: "format!(\"{} · step {}\", i + 1, pc.step.0)"
 - [x] Make more like 1 (picture to picture from it) — hosts/hearth-ui/apps/imagine/src/main.rs: "format!(\"Make more like {k}\")"
 - [x] Bigger (ComfyUI's upscaler on it) — hosts/hearth-ui/apps/imagine/src/comfy.rs: "\"ImageUpscaleWithModel\", \"inputs\": {\"upscale_model\": [\"10\", 0], \"image\": [\"12\", 0]}"
-- [x] Set as wallpaper — hosts/hearth-ui/apps/imagine/src/main.rs: "\"plasma-apply-wallpaperimage\""
+- [x] Set as wallpaper — hosts/hearth-ui/apps/imagine/src/main.rs: "\"hearth-wallpaper\""
 - [x] WAITING: what else is in ComfyUI's queue, "next", "2nd" — hosts/hearth-ui/apps/imagine/src/main.rs: "0 => \"next\".to_string(),"
 - [x] EARLIER: the last six pictures from ComfyUI's history — hosts/hearth-ui/apps/imagine/src/main.rs: "w::cap(&p, \"Earlier\")"
 - [x] MODELS ON THE NVIDIA PC with their sizes (Hearth XL 1.0 · 6.9 GB, Fast 1-step · 4.1 GB, Upscaler 4× · 64 MB) — hosts/hearth-ui/apps/imagine/src/main.rs: "w::cap(&p, \"Models on the Nvidia PC\")"
