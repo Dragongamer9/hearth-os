@@ -157,6 +157,15 @@ def menu(ups):
         pc.key('up', wait=0.3)
 
 
+# Mantel asks a new person which browser they want: kept as it is, as somebody busy with something else would.
+end = time.time() + 40
+while time.time() < end:
+    pc.picture('hearth-scratch-browser-question')
+    if pc.shows('Pick your browser'):
+        pc.key('esc')
+        break
+    time.sleep(3)
+time.sleep(2)
 menu(0)
 pc.picture('hearth-scratch-power-menu')
 check('the power menu says what it does', pc.shows('Restart') and pc.shows('Shut down'))
@@ -212,6 +221,8 @@ check('a wrong password doesn\'t sign in', pc.run('loginctl list-sessions --no-l
 pc.type(PASSWORD)
 pc.key('ret')
 desktop_up('the right one does, and the desktop is up again')
+t = pc.run('grep "start:" /home/%s/.local/share/nimbus/session.log' % me)[0]
+check('it starts in Desktop Mode, without looking for Game Mode', 'game mode' not in t.lower(), t)
 
 # ---------------------------------------------------------------- restart and shut down
 menu(5)
@@ -223,7 +234,7 @@ again = False
 while time.time() < end and not again:
     again = b'is up' in open('console-%s.log' % TAG, 'rb').read()[mark:]
     time.sleep(1)
-con = open('console-%s.log' % TAG, errors='replace').read()[mark:]
+con = open('console-%s.log' % TAG, 'rb').read()[mark:].decode(errors='replace')
 if check('Restart in the power menu restarts the PC', again, con[-1500:]):
     check('stopping what was running first, in time', "restarting: stopping what's running" in con and "didn't stop in time" not in con, con[:2500])
     pc.listen()

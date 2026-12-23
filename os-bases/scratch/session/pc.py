@@ -125,7 +125,9 @@ class Pc:
         colours = len(set(data[i:i + 3] for i in range(0, len(data) - 3, 3001 * 3)))
         self.words = ''
         if shutil.which('tesseract'):
-            big = subprocess.run('pngtopnm %s 2>/dev/null | pnmscale 2 2>/dev/null | tesseract stdin stdout --psm 11 2>/dev/null' % png, shell=True, capture_output=True, text=True).stdout
+            # as it is, and as dark letters on white (light or red ones on dark are missed otherwise)
+            big = ''.join(subprocess.run('pngtopnm %s 2>/dev/null | pnmscale 2 2>/dev/null | %s | tesseract stdin stdout --psm 11 2>/dev/null' % (png, how), shell=True, capture_output=True, text=True).stdout + ' / '
+                          for how in ('cat', 'ppmtopgm 2>/dev/null | pnminvert | pnmnorm -bpercent 2 -wpercent 60 2>/dev/null'))
             self.words = ' '.join(big.split())
         say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:700]))
         return colours
