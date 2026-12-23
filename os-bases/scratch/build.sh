@@ -12,26 +12,18 @@ BRUSH="${BRUSH:-}"
 jobs="$(nproc)"
 
 echo "::group::Kernel $KERNEL"
-want="$(sha256sum "$here/kernel.config" | cut -c1-16)"
+want="$(cat "$here/kernel.config" "$here/devices/kernel-config.sh" | sha256sum | cut -c1-16)"
 if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" != "$want" ]; then
   major="${KERNEL%%.*}"
   cd "$out"
   curl -fsSLO "https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL}.tar.xz"
-  curl -fsSLO "https://cdn.kernel.org/pub/linux/kernel/v${major}.x/sha256sums.asc"
-  # The download must match kernel.org's published checksum.
-  grep " linux-${KERNEL}.tar.xz\$" sha256sums.asc | sha256sum -c -
+  # The download must match kernel.org's published checksum, written down in kernel.config.
+  echo "$(awk '$1=="sha256"{print $2}' "$here/kernel.config")  linux-${KERNEL}.tar.xz" | sha256sum -c -
   tar xf "linux-${KERNEL}.tar.xz"
   cd "linux-${KERNEL}"
-  make -s x86_64_defconfig
-  make -s kvm_guest.config
-  awk '$1=="enable"{print "--enable " $2} $1=="disable"{print "--disable " $2} $1=="module"{print "--module " $2}' "$here/kernel.config" | xargs scripts/config
-  make -s olddefconfig
-  # A switch the kernel dropped (something it needs is off) is said, not silently lost.
-  awk '$1=="enable"||$1=="module"{print $1, $2}' "$here/kernel.config" | while read -r how sym; do
-    got="$(scripts/config --state "$sym")"
-    want=y; [ "$how" = module ] && want=m
-    [ "$got" = "$want" ] || echo "::warning title=Kernel::$sym is '$got', not '$want' (kernel.config)"
-  done
+  # The switches (kernel.config), and what of them this kernel doesn't have or didn't keep on.
+  "$here/devices/kernel-config.sh" "$here/kernel.config" "$out/kernel-switches"
+  echo "::notice title=Kernel switches::$(awk 'BEGIN{ORS="%0A"} {print}' "$out/kernel-switches")"
   make -s -j"$jobs" bzImage modules
   cp arch/x86/boot/bzImage "$out/bzImage"
   # The drivers (modules), with the lists hearth-init reads (modules.dep, modules.alias), stripped.
@@ -39,9 +31,15 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" !=
   make -s INSTALL_MOD_PATH="$out/modules" INSTALL_MOD_STRIP=1 modules_install
   rm -f "$out"/modules/lib/modules/*/build "$out"/modules/lib/modules/*/source
   echo "::notice title=Kernel::$(find "$out/modules" -name '*.ko*' | wc -l) drivers as modules, $(du -sh "$out/modules" | cut -f1)"
+  # What a driver built apart (Nvidia's own) needs of this kernel: headers and the symbols' list. Never the signing key.
+  rm -rf "$out/kernel-devel"; mkdir -p "$out/kernel-devel"
+  if CC=gcc HOSTCC=gcc MAKE=make srctree=. SRCARCH=x86 scripts/package/install-extmod-build "$out/kernel-devel" >/dev/null 2>"$out/kernel-devel.log"; then
+    find "$out/kernel-devel" -name '*.pem' -delete
+    echo "::notice title=Kernel::kernel-devel for drivers built apart: $(du -sh "$out/kernel-devel" | cut -f1)"
+  else echo "::warning title=Kernel::no kernel-devel: $(tail -3 "$out/kernel-devel.log" | tr '\n' ' ')"; rm -rf "$out/kernel-devel"; fi
   echo "$KERNEL" > "$out/kernel-version"
   echo "$want" > "$out/kernel-built-from"
-  cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz" sha256sums.asc
+  cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz"
 fi
 echo "::endgroup::"
 
@@ -108,18 +106,7 @@ if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
   # linux-dmabuf, and nothing of ours links the C libwayland (only Mesa does, for apps that use OpenGL or Vulkan).
   cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,xwayland
   cbuild "$here/hello/Cargo.toml"
-  # Hearth Files (iced) and its file work in Rust (hearth-files-rs: the Python one's twin; there's no Python here).
-  cbuild "$here/../../hosts/hearth-files-rs/Cargo.toml"
-  if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app > "$out/files-app.log" 2>&1; then
-    { grep -B2 -A14 -E '^error' "$out/files-app.log" || tail -30 "$out/files-app.log"; } | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::warning title=Hearth Files didn'"'"'t build::/'; echo
-  fi
-  # Hearth's other apps in Rust (the owner, Dec 7, after starting it on his laptop: "no apps"). Each that builds goes
-  # in; one that doesn't is said and left out.
-  for app in hearth-settings-app hearth-task-manager hearth-notes hearth-resmon-app hearth-store hearth-capture-app; do
-    if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p "$app" > "$out/app-$app.log" 2>&1; then
-      { grep -B2 -A14 -E '^error' "$out/app-$app.log" || tail -30 "$out/app-$app.log"; } | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::warning title=$app didn't build::/"; echo
-    fi
-  done
+  # (Hearth's apps are built by parts.d/50-apps.sh, once, and kept.)
 else
   echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi

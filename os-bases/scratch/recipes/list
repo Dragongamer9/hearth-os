@@ -3,7 +3,17 @@
 #   name version url sha256 build
 # sha256 "kernelorg" = checked against kernel.org's published list; "first" = not checked yet: the first build prints it, then it's written here (and checked from then on).
 kernel-headers   6.18.44 https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.44.tar.xz                                       kernelorg kernel
-libudev-zero     1.0.3   https://github.com/illiliti/libudev-zero/archive/refs/tags/1.0.3.tar.gz                                0bd89b657d62d019598e6c7ed726ff8fed80e8ba092a83b484d66afb80b77da5  make
+# What udev and the disks' tools stand on, then udev itself: systemd's own, only that part of it (udevadm, libudev, the
+# rules, the hardware database), as Linux From Scratch builds it. It makes /dev/disk/by-*, gives devices their owners and
+# hands the ones a person uses to whoever is signed in, and tells libinput what each input device is. hearth-devices loads
+# the drivers (libudev-zero, used before, does none of the rest).
+# (libxcrypt, attr and acl are also in 30-session, libcap in 40-games: the same lines, so each builds once)
+libxcrypt        4.4.38  https://github.com/besser82/libxcrypt/releases/download/v4.4.38/libxcrypt-4.4.38.tar.xz                80304b9c306ea799327f01d9a7549bdb28317789182631f1b54f4511b4206dd6 svc-autotools --enable-hashes=strong,glibc --enable-obsolete-api=glibc --disable-failure-tokens --disable-xcrypt-compat-files
+libcap           2.73    https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.73.tar.xz first gs-files
+attr             2.5.2   https://download.savannah.gnu.org/releases/attr/attr-2.5.2.tar.xz                                      f2e97b0ab7ce293681ab701915766190d607a1dba7fae8a718138150b700a70b svc-autotools --disable-nls
+acl              2.3.2   https://download.savannah.gnu.org/releases/acl/acl-2.3.2.tar.xz                                        97203a72cae99ab89a067fe2210c1cbf052bc492b479eca7d226d9830883b0bd svc-autotools --disable-nls
+util-linux       2.41.6  https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41/util-linux-2.41.6.tar.xz                       e596083744e746be7d2823b62b43f4418dd7bf56303b4dc09e6fe8112fe3d7ed  dev-util-linux
+udev             257.13  https://github.com/systemd/systemd/archive/refs/tags/v257.13.tar.gz                                    1eb7d5f9ff8a426ff880a3cded9ce819613ba8003ac5ddde9eca162f14ddabe7 dev-udev
 mtdev            1.1.7   https://bitmath.org/code/mtdev/mtdev-1.1.7.tar.bz2                                                     a107adad2101fecac54ac7f9f0e0a0dd155d954193da55c2340c97f2ff1d814e  autotools
 libevdev         1.13.3  https://www.freedesktop.org/software/libevdev/libevdev-1.13.3.tar.xz                                   abf1aace86208eebdd5d3550ffded4c8d73bb405b796d51c389c9d0604cbcfbf  meson -Dtests=disabled -Ddocumentation=disabled
 libinput         1.27.0  https://gitlab.freedesktop.org/libinput/libinput/-/archive/1.27.0/libinput-1.27.0.tar.gz               b11b900bf88ef68fe688c107226bb453ef26faf461ae2dcf9690b00009d660a6  meson -Dlibwacom=false -Ddebug-gui=false -Dtests=false -Ddocumentation=false -Dinstall-tests=false -Dudev-dir=/usr/lib/udev

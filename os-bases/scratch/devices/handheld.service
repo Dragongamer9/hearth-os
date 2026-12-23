@@ -1,0 +1,4 @@
+# Handheld Daemon: a handheld's buttons, gyro, fans and power limits. Only on a handheld, and not when it's turned off
+# (/etc/hearth/no-hhd, which Hearth's Settings writes).
+run = /bin/sh /usr/lib/hearth/handheld-start
+restart = on-failure

@@ -1,0 +1,34 @@
+# Hearth from scratch, real PCs: a quick look before a long build. Hearth's start-up programs build and their tests pass, and
+# kernel.config is held against the kernel's own source (a switch that isn't there or doesn't stay on is said). Minutes.
+name: Hearth from scratch, kernel config check
+on:
+  push:
+    branches: ['hearth/scratch-devices']
+    paths: ['.github/workflows/scratch-devices-probe.yml']
+permissions: { contents: read }
+concurrency: { group: scratch-devices-probe, cancel-in-progress: true }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: hearth-init, hearth-devices, hearth-splash and the rest
+        run: |
+          rustup target add x86_64-unknown-linux-musl; sudo apt-get install -y -qq musl-tools >/dev/null 2>&1
+          cd os-bases/scratch; fail=0
+          cargo test --manifest-path init/Cargo.toml 2>&1 | grep -vE '^ +(Compiling|Downloaded)' | tail -80; [ ${PIPESTATUS[0]} = 0 ] || fail=1
+          for p in init splash; do cargo build --release --manifest-path $p/Cargo.toml --target x86_64-unknown-linux-musl 2>&1 | grep -vE '^ +(Compiling|Downloaded)' | tail -120; [ ${PIPESTATUS[0]} = 0 ] || fail=1; done
+          exit $fail
+      - name: The kernel's switches
+        if: always()
+        run: |
+          sudo apt-get install -y -qq flex bison libelf-dev libssl-dev bc >/dev/null 2>&1
+          s=$PWD/os-bases/scratch; v=$(awk '$1=="version"{print $2}' $s/kernel.config); mkdir /tmp/k; cd /tmp/k
+          curl -fsSLO https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$v.tar.xz
+          echo "$(awk '$1=="sha256"{print $2}' $s/kernel.config)  linux-$v.tar.xz" | sha256sum -c -
+          tar xf linux-$v.tar.xz; cd linux-$v
+          bash $s/devices/kernel-config.sh $s/kernel.config /tmp/report || echo "::error::kernel.config"
+          fold -s -w 900 /tmp/report
+          for q in $(sed -n "s/^didn't stay on: //p" /tmp/report | sed 's/([^)]*)//g'); do echo "-- $q"; grep -rhE -A7 "^[[:space:]]*(menu)?config $q\$" --include='Kconfig*' . | grep -E '^\s*(depends|bool|tristate|visible)' | head -4; done
+# run 1223-142409
