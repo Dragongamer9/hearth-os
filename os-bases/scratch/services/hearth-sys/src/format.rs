@@ -35,7 +35,7 @@ impl Pc {
             let u = store::pairs(&store::read(&real.join("uevent")));
             let g = |k: &str| u.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
             pc.devices.push((n.clone(), disk, g("PARTNAME"), g("PARTUUID")));
-            for at in crate::drives::mounted_at(&mounts, &store::read(&real.join("dev"))) {
+            for at in crate::drives::mounted_at(&mounts, &store::read(&real.join("dev")), &hearth_init::drives::btrfs_with(&n)) {
                 pc.open.push((n.clone(), at));
             }
             for s in std::fs::read_dir(real.join("slaves")).into_iter().flatten().flatten() {
@@ -220,6 +220,29 @@ fn zeros(dev: &str) -> R<()> {
     f.sync_all().map_err(|e| e.to_string())
 }
 
+/// A new Btrfs drive's top folder becomes its person's (its tool has no word for that): opened out of sight for a moment.
+fn give(dev: &str, owner: (u32, u32)) -> R<()> {
+    let c = |s: &str| std::ffi::CString::new(s).map_err(|e| e.to_string());
+    let at = format!("/run/hearth/new-drive-{}", std::process::id());
+    std::fs::create_dir_all(&at).map_err(|e| e.to_string())?;
+    let (d, a, k) = (c(dev)?, c(&at)?, c("btrfs")?);
+    let mut r = Ok(());
+    unsafe {
+        if libc::mount(d.as_ptr(), a.as_ptr(), k.as_ptr(), libc::MS_NOSUID | libc::MS_NODEV | libc::MS_NOEXEC, std::ptr::null()) != 0 {
+            r = Err(format!("the new drive didn't open: {}", std::io::Error::last_os_error()));
+        } else {
+            if libc::chown(a.as_ptr(), owner.0, owner.1) != 0 {
+                r = Err(std::io::Error::last_os_error().to_string());
+            }
+            if libc::umount2(a.as_ptr(), 0) != 0 {
+                r = Err(std::io::Error::last_os_error().to_string());
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(&at);
+    r
+}
+
 pub struct Wish<'a> {
     pub fs: &'a str,
     pub label: &'a str,
@@ -266,6 +289,9 @@ pub fn format(name: &str, w: &Wish) -> R<()> {
         return Ok(());
     }
     must(&words.iter().map(String::as_str).collect::<Vec<_>>(), "")?;
+    if w.fs == "btrfs" && w.owner != (0, 0) {
+        give(&dev, w.owner)?;
+    }
     if name != disk {
         let scheme = store::pairs(&run(&["blkid", "-p", "-o", "export", &format!("/dev/{disk}")], "").unwrap_or_default().1).into_iter().find(|(k, _)| k == "PTTYPE").map(|p| p.1).unwrap_or_default();
         let number = store::read(&Path::new("/sys/class/block").join(name).join("partition"));

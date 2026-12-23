@@ -156,17 +156,12 @@ fn unescape(s: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
-/// Where a device is open (its number, "8:1", in mountinfo).
-pub fn mounted_at(info: &str, number: &str) -> Vec<String> {
-    info.lines()
-        .filter_map(|l| {
-            let f: Vec<&str> = l.split(' ').collect();
-            (f.get(2) == Some(&number)).then(|| unescape(f.get(4).unwrap_or(&"")))
-        })
-        .collect()
+/// Where a device is open (its number, "8:1", in mountinfo; `with`: the devices of a Btrfs it's part of).
+pub fn mounted_at(info: &str, number: &str, with: &[String]) -> Vec<String> {
+    hearth_init::drives::open_at(info, number, with).iter().map(|p| unescape(p)).collect()
 }
 fn mounts_of(name: &str) -> Vec<String> {
-    mounted_at(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default(), &sysread(name, "dev"))
+    mounted_at(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default(), &sysread(name, "dev"), &hearth_init::drives::btrfs_with(name))
 }
 
 /// Paths and device names are bytes with a zero at the end in udisks.
@@ -995,8 +990,8 @@ mod tests {
     #[test]
     fn where_a_device_is_open() {
         let t = "36 25 8:1 / /run/media/hearth/My\\040Stick rw,nosuid shared:1 - vfat /dev/sda1 rw\n37 25 8:17 / /data rw - ext4 /dev/sdb1 rw\n";
-        assert_eq!(mounted_at(t, "8:1"), ["/run/media/hearth/My Stick"]);
-        assert!(mounted_at(t, "8:2").is_empty());
+        assert_eq!(mounted_at(t, "8:1", &[]), ["/run/media/hearth/My Stick"]);
+        assert!(mounted_at(t, "8:2", &[]).is_empty());
     }
 
     #[test]

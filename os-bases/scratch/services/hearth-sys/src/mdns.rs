@@ -267,6 +267,65 @@ pub fn lookup(host: &str, want: &[u16], time: Duration) -> Vec<IpAddr> {
     out.into_iter().collect()
 }
 
+/// Names a network of its own answers for (Hearth Link's .hearth, or every name through another PC): a file for each device,
+/// "server ADDRESS:PORT" and "names ~hearth ~.", written by root's `resolvectl dns/domain DEVICE ...` and gone with the device.
+pub const ROUTES: &str = "/run/hearth/names";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Route {
+    pub device: String,
+    pub server: Option<SocketAddr>,
+    pub names: Vec<String>,
+}
+
+pub fn route(device: &str, text: &str) -> Route {
+    let word = |k: &str| text.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").trim().to_string();
+    Route { device: device.into(), server: word("server ").parse().ok(), names: word("names ").split_whitespace().map(str::to_string).collect() }
+}
+
+pub fn routes() -> Vec<Route> {
+    std::fs::read_dir(ROUTES).into_iter().flatten().flatten().filter_map(|e| {
+        let d = e.file_name().to_string_lossy().to_string();
+        std::path::Path::new("/sys/class/net").join(&d).exists().then(|| route(&d, &std::fs::read_to_string(e.path()).unwrap_or_default()))
+    }).collect()
+}
+
+/// Who answers for a name: the longest ending that fits ("~." fits every name).
+pub fn server_for(name: &str, routes: &[Route]) -> Option<SocketAddr> {
+    let n = format!(".{}", name.trim_end_matches('.').to_ascii_lowercase());
+    routes.iter().flat_map(|r| r.names.iter().map(move |d| (r.server, d.trim_start_matches('~').trim_matches('.').to_ascii_lowercase()))).filter_map(|(s, d)| Some((s?, d)))
+        .filter(|(_, d)| d.is_empty() || n.ends_with(&format!(".{d}"))).max_by_key(|(_, d)| d.len()).map(|(s, _)| s)
+}
+
+/// Asks one names server (plain DNS). None: it didn't answer.
+pub fn ask_server(server: SocketAddr, host: &str, kinds: &[u16], time: Duration) -> Option<Vec<IpAddr>> {
+    let s = UdpSocket::bind(if server.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" }).ok()?;
+    s.connect(server).ok()?;
+    s.set_read_timeout(Some(Duration::from_millis(700))).ok()?;
+    let (start, mut out, mut left) = (Instant::now(), None, kinds.to_vec());
+    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(1) ^ std::process::id() << 7;
+    let mut b = vec![0u8; 4096];
+    while start.elapsed() < time && !left.is_empty() {
+        for k in &left {
+            let mut q = question(&[(host.to_string(), *k)]);
+            q[..2].copy_from_slice(&((seed as u16) ^ *k).to_be_bytes());
+            q[2] = 1; // it may ask others for the answer
+            let _ = s.send(&q);
+        }
+        while let Ok(n) = s.recv(&mut b) {
+            let id = u16_at(&b[..n], 0).unwrap_or(0);
+            let Some(i) = left.iter().position(|k| (seed as u16) ^ *k == id) else { continue };
+            let k = left.remove(i);
+            let found = out.get_or_insert_with(Vec::new);
+            found.extend(answers(&b[..n]).into_iter().filter(|r| r.kind == k).filter_map(|r| if let Data::Addr(a) = r.data { Some(a) } else { None }));
+            if left.is_empty() {
+                break;
+            }
+        }
+    }
+    out
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Service {
     /// The full name ("Office Printer._ipp._tcp.local").
@@ -489,6 +548,26 @@ mod tests {
         assert_eq!((instance(&all[0].full).as_str(), all[0].port), ("HP LaserJet 4.0 (Den)", 631));
         assert_eq!(all[0].addrs.iter().next().unwrap().to_string(), "192.168.1.9");
         assert_eq!(printer_line(&all[0]).unwrap(), "network ipp://HP123.local:631/ipp/print \"HP LaserJet 4.0\" \"HP LaserJet 4.0 (Den)\" \"MFG:HP;MDL:LaserJet 4.0;CMD:PWGRaster;\" \"\"");
+    }
+
+    #[test]
+    fn a_network_answers_for_its_own_names() {
+        let r = [route("hearth0", "server 10.77.0.3:5354\nnames ~hearth\n"), route("exit0", "server 10.77.0.9:5354\nnames ~.\n"), route("half0", "names ~x\n")];
+        assert_eq!(server_for("desk.hearth", &r).unwrap().to_string(), "10.77.0.3:5354");
+        assert_eq!(server_for("example.com", &r).unwrap().to_string(), "10.77.0.9:5354");
+        assert!(server_for("example.com", &r[..1]).is_none() && server_for("nothearth", &r[..1]).is_none() && server_for("a.x", &r[2..]).is_none());
+        // A server of our own that knows one name.
+        let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let at = s.local_addr().unwrap();
+        let t = std::thread::spawn(move || {
+            let mut b = [0u8; 512];
+            let (_, from) = s.recv_from(&mut b).unwrap();
+            let mut m = message(&[record("desk.hearth", A, &[10, 77, 0, 4])]);
+            m[..2].copy_from_slice(&b[..2]);
+            s.send_to(&m, from).unwrap();
+        });
+        assert_eq!(ask_server(at, "desk.hearth", &[A], Duration::from_secs(3)).unwrap(), ["10.77.0.4".parse::<IpAddr>().unwrap()]);
+        t.join().unwrap();
     }
 
     #[test]

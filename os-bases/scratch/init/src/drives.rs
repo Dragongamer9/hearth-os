@@ -299,10 +299,32 @@ pub fn mount_options(kind: &str, uid: u32, gid: u32) -> String {
     }
 }
 
-/// Is a device open somewhere now (its number in /proc/self/mountinfo)?
+/// The devices one Btrfs is on, this one too (one alone is the usual). Nothing when it holds no open Btrfs.
+pub fn btrfs_with(name: &str) -> Vec<String> {
+    let names = |p: &Path| -> Vec<String> { std::fs::read_dir(p.join("devices")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect() };
+    std::fs::read_dir("/sys/fs/btrfs").into_iter().flatten().flatten().map(|e| names(&e.path())).find(|v| v.iter().any(|n| n == name)).unwrap_or_default()
+}
+
+/// Where a device is open, from /proc/self/mountinfo: by its number ("8:1"); Btrfs says a number of its own there, so by the
+/// name of a device it's on (`with`: btrfs_with).
+pub fn open_at(info: &str, number: &str, with: &[String]) -> Vec<String> {
+    info.lines().filter_map(|l| {
+        let (first, second) = l.split_once(" - ")?;
+        let f: Vec<&str> = first.split(' ').collect();
+        let mut s = second.split(' ');
+        let mut by_name = || s.next() == Some("btrfs") && s.next().is_some_and(|d| {
+            let real = std::fs::canonicalize(d).unwrap_or(d.into());
+            with.iter().any(|w| real == Path::new("/dev").join(w))
+        });
+        (!number.is_empty() && f.get(2) == Some(&number) || by_name()).then(|| f.get(4).unwrap_or(&"").to_string())
+    }).collect()
+}
+
+/// Is a device open somewhere now?
 pub fn is_open(dev: &str) -> bool {
-    let number = std::fs::read_to_string(format!("/sys/class/block/{}/dev", dev.trim_start_matches("/dev/"))).unwrap_or_default();
-    !number.trim().is_empty() && std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default().lines().any(|l| l.split(' ').nth(2) == Some(number.trim()))
+    let name = dev.trim_start_matches("/dev/");
+    let number = std::fs::read_to_string(format!("/sys/class/block/{name}/dev")).unwrap_or_default();
+    !open_at(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default(), number.trim(), &btrfs_with(name)).is_empty()
 }
 
 /// How much has been written to a device since the PC started (sectors): says whether it changed without reading it.
@@ -365,6 +387,16 @@ pub fn list_json(drives: &[Drive]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_btrfs_drive_is_seen_as_open() {
+        let t = "40 30 0:52 / /run/media/chris/E rw,nosuid shared:9 - btrfs /dev/sdb1 rw\n41 30 8:1 / /run/media/chris/D rw - vfat /dev/sda1 rw\n";
+        assert_eq!(open_at(t, "8:17", &["sdb1".into()]), ["/run/media/chris/E"]);
+        assert_eq!(open_at(t, "8:33", &["sdc1".into(), "sdb1".into()]), ["/run/media/chris/E"], "one of the two it's on");
+        assert!(open_at(t, "8:17", &[]).is_empty());
+        assert_eq!(open_at(t, "8:1", &[]), ["/run/media/chris/D"]);
+        assert!(open_at(t, "", &[]).is_empty());
+    }
 
     #[test]
     fn letters_start_at_d_stay_with_their_drive_and_never_move() {
