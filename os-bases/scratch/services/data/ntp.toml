@@ -1,0 +1,25 @@
+# Keeping the clock right (ntpd-rs, run by hearth-sys as its own user). The time comes signed (NTS), so nobody on the
+# network can change it; the last one is plain, for a PC whose own clock is so wrong that certificates look out of date.
+[observability]
+log-level = "warn"
+
+[[source]]
+mode = "nts"
+address = "time.cloudflare.com"
+
+[[source]]
+mode = "nts"
+address = "ohio.time.system76.com"
+
+[[source]]
+mode = "nts"
+address = "oregon.time.system76.com"
+
+[[source]]
+mode = "server"
+address = "time.nist.gov"
+
+[synchronization]
+minimum-agreeing-sources = 1
+single-step-panic-threshold = "inf"
+startup-step-panic-threshold = "inf"

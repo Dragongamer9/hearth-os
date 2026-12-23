@@ -1,0 +1,4 @@
+# The small system services Settings and Mantel ask (hearth-sys): time and time zone, language, this PC's name, power
+# mode, sound priority, drives. Waits for the message bus by itself.
+run = /bin/hearth-sys serve
+restart = always
