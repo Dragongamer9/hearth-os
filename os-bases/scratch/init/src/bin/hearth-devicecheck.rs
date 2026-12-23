@@ -208,6 +208,18 @@ fn nodes(c: &mut Check) {
     node("/dev/net/tun", None, 0o666);
     node("/dev/null", None, 0o666);
     node("/dev/rfkill", None, 0o664);
+    // Nothing that can type, or read what's typed, is open to every program, whichever rule (Handheld Daemon's, an app's) would.
+    let mut open = Vec::new();
+    for (dir, begins) in [("/dev", "hidraw"), ("/dev", "uinput"), ("/dev", "uhid"), ("/dev/input", "event"), ("/dev/input", "js")] {
+        for n in list(dir).into_iter().filter(|n| n.starts_with(begins)) {
+            // js: reading a pad is fine; writing isn't
+            let bits = if begins == "js" { 0o002 } else { 0o006 };
+            if fs::metadata(format!("{dir}/{n}")).is_ok_and(|m| m.mode() & bits != 0) {
+                open.push(n);
+            }
+        }
+    }
+    c.is(open.is_empty(), &format!("keyboards, pads and pretend ones aren't open to every program {open:?}"));
 }
 
 fn kernel(c: &mut Check) {
