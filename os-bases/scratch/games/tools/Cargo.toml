@@ -1,0 +1,20 @@
+[package]
+name = "hearth-games-tools"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "Hearth from scratch: getting Steam from Valve"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[[bin]]
+name = "hearth-steam"
+path = "src/hearth-steam.rs"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

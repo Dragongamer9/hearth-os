@@ -1,0 +1,4 @@
+# Sound for apps made for PulseAudio (most of them, Steam and Proton too).
+after = dbus, pipewire
+run = /bin/pipewire-pulse
+restart = always

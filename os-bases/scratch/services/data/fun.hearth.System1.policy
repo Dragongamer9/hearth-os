@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- What hearth-sys asks polkit about: "yes" is for the person at the PC, the rest wants an administrator's password. -->
+<policyconfig>
+  <vendor>Hearth</vendor>
+  <action id="org.freedesktop.timedate1.set-time">
+    <description>Set the clock</description>
+    <message>Set the clock</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.timedate1.set-timezone">
+    <description>Change the time zone</description>
+    <message>Change the time zone</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.timedate1.set-ntp">
+    <description>Turn automatic time on or off</description>
+    <message>Turn automatic time on or off</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.locale1.set-locale">
+    <description>Change the system language</description>
+    <message>Change the system language</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.locale1.set-keyboard">
+    <description>Change the keyboard</description>
+    <message>Change the keyboard</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.hostname1.set-hostname">
+    <description>Rename this PC</description>
+    <message>Rename this PC</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.hostname1.set-static-hostname">
+    <description>Rename this PC</description>
+    <message>Rename this PC</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.hostname1.set-machine-info">
+    <description>Rename this PC</description>
+    <message>Rename this PC</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.UPower.PowerProfiles.switch-profile">
+    <description>Change the power mode</description>
+    <message>Change the power mode</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.UPower.PowerProfiles.hold-profile">
+    <description>Hold a power mode</description>
+    <message>Hold a power mode</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="fun.hearth.System1.set-brightness">
+    <description>Change the brightness</description>
+    <message>Change the brightness</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.udisks2.filesystem-mount">
+    <description>Open or close a drive</description>
+    <message>Open or close a drive</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.udisks2.filesystem-mount-system">
+    <description>Open a drive inside this PC</description>
+    <message>Open a drive inside this PC</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.udisks2.loop-setup">
+    <description>Open a disc image</description>
+    <message>Open a disc image</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.udisks2.loop-delete-others">
+    <description>Close a disc image somebody else opened</description>
+    <message>Close a disc image somebody else opened</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.udisks2.eject-media">
+    <description>Eject a disc</description>
+    <message>Eject a disc</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="org.freedesktop.udisks2.power-off-drive">
+    <description>Take a drive out safely</description>
+    <message>Take a drive out safely</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+</policyconfig>

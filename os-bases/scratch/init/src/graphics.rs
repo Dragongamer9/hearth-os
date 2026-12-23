@@ -35,6 +35,8 @@ pub fn draw_with(driver: &str) -> Draw {
         "amdgpu" => Draw { mesa: Some("zink"), words: "on the AMD graphics card (radv, OpenGL through zink)", software: false },
         // Nvidia: NVK, OpenGL through zink.
         "nouveau" => Draw { mesa: Some("zink"), words: "on the Nvidia graphics card (NVK, OpenGL through zink)", software: false },
+        // Nvidia's own driver, when its part was picked (games/nvidia-layer.sh): it brings its own OpenGL and Vulkan.
+        "nvidia" => Draw { mesa: None, words: "on the Nvidia graphics card (Nvidia's own driver)", software: false },
         // A virtual machine's card without 3D, the firmware's screen, anything not known: software.
         _ => software(),
     }
@@ -67,36 +69,6 @@ pub fn cards() -> Vec<(String, String)> {
 /// screen was card0), else the firmware's screen, else none.
 pub fn pick(cards: &[(String, String)]) -> Option<&(String, String)> {
     cards.iter().find(|(_, d)| !d.is_empty() && !firmware_screen(d)).or_else(|| cards.first())
-}
-
-/// Firehold, as you (hearth, 1000), running `autostart` inside it, drawing the way `draw` says.
-pub fn desktop(draw: &Draw, autostart: &str, runtime: &str) -> Command {
-    use std::os::unix::process::CommandExt;
-    let mut c = Command::new("/bin/firehold-comp");
-    c.args(["--tty-udev", "--no-xwayland", "--"])
-        .args(["/bin/sh", "-c", autostart])
-        .uid(1000)
-        .gid(1000)
-        .env("HOME", "/home/hearth")
-        .env("USER", "hearth")
-        .env("XDG_CURRENT_DESKTOP", "Hearth")
-        // Mantel draws with tiny-skia (on the processor) for now: its picture goes to Firehold, which puts it on
-        // the screen with the graphics card.
-        .env("ICED_BACKEND", "tiny-skia")
-        .env("RUST_LOG", "info")
-        .env("XDG_RUNTIME_DIR", runtime)
-        // the session's message bus (session_helpers), for apps that look for it
-        .env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={runtime}/bus"))
-        .env("LIBSEAT_BACKEND", "seatd")
-        .env("FIREHOLD_LOG", "info")
-        // the Windows keys (Win+E, Alt+F4, Win+arrows...)
-        .env("FIREHOLD_RC", "/usr/share/hearth/desktop/rc.xml")
-        .env("PATH", "/bin")
-        .env("NO_COLOR", "1");
-    if let Some(m) = draw.mesa {
-        c.env("MESA_LOADER_DRIVER_OVERRIDE", m);
-    }
-    c
 }
 
 /// Your session's own helpers, started as you before the desktop: the message bus other people's apps talk over
@@ -237,13 +209,5 @@ mod tests {
         }
         assert_eq!(cards_in(&dir), vec![c("card2", "amdgpu"), c("card10", "nouveau")]);
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn the_override_is_only_set_when_mesa_needs_telling() {
-        let has = |d: &Draw| desktop(d, "true", "/run/user/1000").get_envs().any(|(k, _)| k == "MESA_LOADER_DRIVER_OVERRIDE");
-        assert!(!has(&draw_with("i915")));
-        assert!(has(&draw_with("amdgpu")));
-        assert!(has(&software()));
     }
 }

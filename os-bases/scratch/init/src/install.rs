@@ -503,7 +503,10 @@ fn set_up(p: &Plan, src: &Source, data: &Path) -> R<()> {
     // Your folder, and the look picked in the installer (Mantel's desktop.json; nothing when none was picked).
     let home = data.join("home").join(&p.name);
     layout::person_folders(&home);
-    let look = look_changes(&p.look);
+    let mut look = look_changes(&p.look);
+    if p.signin == "always" {
+        look["lockOnWake"] = true.into();
+    }
     if look.as_object().is_some_and(|m| !m.is_empty()) {
         write(&home.join(".local/share/nimbus/desktop.json"), &(serde_json::to_string_pretty(&look).unwrap_or_default() + "\n"), 0o644)?;
     }

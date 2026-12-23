@@ -1,0 +1,54 @@
+# Hearth from scratch, signing in: a system an earlier run of scratch-base.yml built, with today's hearth-init and session files
+# put over it, used in the virtual PC (tests.d). Minutes instead of the whole build; scratch-base.yml is what counts.
+name: Hearth from scratch, signing in (use it)
+on:
+  push:
+    branches: ['hearth/scratch-session']
+    paths: ['.github/workflows/scratch-session-drive.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-session-drive, cancel-in-progress: true }
+env:
+  RUN: "51420151393"
+  TESTS: "30-session"
+jobs:
+  use:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm cpio musl-tools dosfstools >/dev/null
+          rustup target add x86_64-unknown-linux-musl
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The system from the earlier run
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download "$RUN" -n hearth-scratch -D got && ls -la got got/out 2>/dev/null; [ -d got/out ] && mv got/out out || mv got out; ls -la out
+      - name: Today's hearth-init and session files over it
+        run: |
+          s=os-bases/scratch; r=overlay/root; mkdir -p $r/bin $r/usr/libexec/{hearth,nimbus} $r/usr/share/hearth/{stage,first-start} $r/etc/{pam.d,hearth/services,hearth/user-services,elogind}
+          cargo build -q --release --manifest-path $s/init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target
+          t=target/x86_64-unknown-linux-musl/release
+          cp $t/hearth-init $r/init; for b in ctl login session people syslog; do cp $t/hearth-$b $r/bin/; done
+          install -m755 $s/session/{hearth-greeter-start,hearth-stage} $r/usr/libexec/hearth/; install -m755 $s/session/nimbus-autologin $r/usr/libexec/nimbus/
+          cp -a $s/session/stage/. $r/usr/share/hearth/stage/; cp $s/session/first-start/*.qml $r/usr/share/hearth/first-start/
+          mkdir -p $r/usr/share/hearth/greeter; cp os/system_files/usr/share/hearth/greeter/Login.qml $r/usr/share/hearth/greeter/; cp os/system_files/usr/share/hearth/greeter/Login.qml $r/usr/share/hearth/first-start/
+          install -m644 $s/session/pam.d/* $r/etc/pam.d/; install -m644 $s/session/logind.conf $r/etc/elogind/
+          for f in $s/services/{dbus,logind,polkit,login,syslog}.service; do install -m644 "$f" $r/etc/hearth/services/; done
+          install -m755 hosts/linux/session/nimbus-session hosts/linux/session/nimbus-mode $r/bin/
+          # (the base run's window managers looked for keyboards in the build machine's folder)
+          sed -i '2i export XKB_CONFIG_ROOT=/usr/share/X11/xkb' $r/usr/libexec/hearth/hearth-greeter-start $r/bin/nimbus-session
+          [ -d $s/session/overlay ] && cp -a $s/session/overlay/. $r/ || true
+          (cd $r && find . | cpio -o -H newc -R 0:0 --quiet | gzip) >> out/initramfs.cpio.gz
+          case "$TESTS" in *install*) mkdir -p out/root; (cd out/root && gzip -dc ../initramfs.cpio.gz > ../all.cpio; sudo cpio -id --quiet -u < ../all.cpio || true; rm ../all.cpio; sudo cp -a "$GITHUB_WORKSPACE/$r/." .; sudo chown -R "$USER" .; chmod -R u+rwX .) ;; esac
+      - name: Used
+        run: |
+          fail=0
+          for t in $TESTS; do bash os-bases/scratch/tests.d/$t.sh out 2>&1 | tee test-$t.log; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: session-pictures, path: "hearth-scratch-*.png\n*.log", if-no-files-found: ignore }
+# (run again by changing this line: 11)

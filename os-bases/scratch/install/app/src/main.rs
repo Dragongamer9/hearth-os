@@ -431,10 +431,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
 fn step(a: &mut App, by: i32) -> Task<Msg> {
     a.nav = keynav::next(a.nav, by);
     // the view that's built next has the ring; the panel follows it
-    match keynav::in_group() {
+    let follow = match keynav::in_group() {
         Some((g, y)) if !g.is_empty() => operation::snap_to(g, scrollable::RelativeOffset { x: 0.0, y }),
         _ => Task::none(),
-    }
+    };
+    // a text field that's left lets go of the keyboard: Enter is for the ring's control from here on
+    Task::batch([operation::focus("none"), follow])
 }
 
 fn press(a: &mut App, pad: bool) -> Task<Msg> {
