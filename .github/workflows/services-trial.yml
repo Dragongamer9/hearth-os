@@ -1,0 +1,77 @@
+# A trial of the services part (temporary; removed when the part is done): what an earlier run built and packed, with today's
+# hearth-init, session files and services part put over it, and only the services' checks and tests.
+name: Services trial
+on:
+  push:
+    branches: ['hearth/scratch-services']
+    paths: ['.github/workflows/services-trial.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: services-trial, cancel-in-progress: true }
+env:
+  RUN: "51420252273"
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml dosfstools glslang-tools python3-ply python3-packaging python3-pycparser python3-pip clang-18 libclang-18-dev gawk libgmp-dev libmpfr-dev libmpc-dev gperf libglib2.0-dev-bin >/dev/null
+          sudo pip install --break-system-packages -q 'meson>=1.8'
+          for l in os-bases/scratch/apt.d/*.list; do sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
+          rustup target add x86_64-unknown-linux-musl x86_64-unknown-linux-gnu
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Hearth's own programs, compiled and tested
+        run: |
+          s=os-bases/scratch; fail=0
+          cargo test -q --manifest-path $s/init/Cargo.toml 2>&1 | tail -60; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+          cargo test -q --manifest-path $s/services/hearth-sys/Cargo.toml --target-dir out/target-test -- --test-threads=1 2>&1 | tail -150; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+          cargo test -q --manifest-path $s/services/nss-hearth/Cargo.toml --target-dir out/target-test 2>&1 | tail -60; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+          [ $fail = 0 ] || echo "::error::a program of Hearth's own doesn't build or pass"
+          echo "OWN=$fail" >> "$GITHUB_ENV"
+      - name: Sums to write down
+        run: for u in https://poppler.freedesktop.org/poppler-25.06.0.tar.xz https://w1.fi/releases/hostapd-2.11.tar.gz; do echo "$u $(curl -fsSL --retry 3 $u | sha256sum)"; done
+      - name: What earlier runs built
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          os-bases/scratch/apps/built.sh out; grep -v 'newer or same' /tmp/built.log | tail; ls out; df -h / | tail -1
+      - name: The C groundwork (only what's new)
+        run: |
+          os-bases/scratch/cbase.sh out > cbase.log 2>&1 && c=0 || c=1
+          grep '^::notice' cbase.log || true; grep '^::group' cbase.log | sed 's/^::group::/built: /' || true; [ $c = 0 ] || { grep -v 'kept from before' cbase.log | tail -120 | cut -c1-500; exit 1; }
+      - name: Keep what was built (for BUILT)
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules firmware-* ucode.img uutils uutils-version brush brush-version rust-tools mesa-clc host ses-bin 2>/dev/null) && ls -la ../built.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
+      - name: The system from the earlier run, with today's services part
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          rm -f built.tar.zst; [ "$OWN" = 0 ] || exit 1
+          gh run download "$RUN" -n hearth-scratch -D got; o=got; [ -d got/out ] && o=got/out
+          cp $o/bzImage out/; mkdir -p out/boot; cp $o/boot/BOOTX64.EFI out/boot/ 2>/dev/null || true
+          sudo mkdir -p out/root; (cd out/root && gzip -dc ../../$o/initramfs.cpio.gz > ../all.cpio && sudo cpio -id --quiet -u < ../all.cpio; rm ../all.cpio); sudo find out/root -perm -4000 -printf "%P\n" > setuid.txt; sudo chown -R "$USER" out/root; chmod -R u+rwX out/root; (cd out/root && xargs -r chmod u+s < ../../setuid.txt); cat setuid.txt; rm -rf got
+          bash -euo pipefail os-bases/scratch/services/test/trial.sh "$PWD/out" 2>&1 | tail -150; exit "${PIPESTATUS[0]}"
+      - name: The checks, inside it
+        run: |
+          accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+          timeout 1500 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -serial stdio -no-reboot \
+            -nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
+            -kernel out/bzImage -initrd out/initramfs.cpio.gz -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.parts=1 hearth.test.only=1" > boot.log 2>&1 || true
+          tr -d '\r' < boot.log | grep -aE '^ *(\[hearth-init\] )? *2[0-9]-services|CHECK-(OK|FAIL)' | cut -c1-500 | tee checks.txt | tail -300
+          grep -q 'CHECK-OK 20-services' checks.txt || tail -60 boot.log
+          ! grep -E 'CHECK-FAIL 2' checks.txt
+      - name: Their tests, on virtual PCs
+        if: ${{ !cancelled() }}
+        run: |
+          fail=0; for t in os-bases/scratch/tests.d/2*.sh; do bash $t out 2>&1 | tee test-$(basename $t .sh).log | tail -250; [ "${PIPESTATUS[0]}" = 0 ] || { echo "::error::$t failed"; fail=1; }; done; exit $fail
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: hearth-scratch, path: "out/bzImage\nout/initramfs.cpio.gz\nboot.log\n*.log\n*.png", if-no-files-found: ignore }
+# (run again by changing this line: 4)
