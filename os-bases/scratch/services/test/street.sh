@@ -17,12 +17,15 @@ lane_up() {
   ip netns add lane && ip link add lane0 type veth peer name lane1 netns lane || { echo "no second network"; return 1; }
   nmcli device set lane0 managed no >/dev/null 2>&1; sleep 1
   ip addr add 10.78.0.1/24 dev lane0; ip link set lane0 up
-  ip netns exec lane ip link set lo up; ip netns exec lane ip addr add 10.78.0.2/24 dev lane1; ip netns exec lane ip link set lane1 up
+  ip netns exec lane ip link set lo up; ip netns exec lane ip addr add 10.78.0.2/24 dev lane1; ip netns exec lane ip link set lane1 up; ip netns exec lane ip addr add fd00:78::2/64 dev lane1 nodad
+  # (its own name, for itself: the printer looks it up to know where to listen)
+  mkdir -p /etc/netns/lane; printf '127.0.0.1 localhost\n10.78.0.2 street-printer.local\nfd00:78::2 street-printer.local\n' > /etc/netns/lane/hosts
   chmod 777 "$T/printed"; mkdir -p "$T/spool"
   ip netns exec lane ippeveprinter -k -d "$T/spool" -D "file://$T/printed/" -f application/pdf,image/pwg-raster,image/urf,image/jpeg -M Pretend -m "Office 9" -n street-printer.local -p 8631 -r off -s 20,10 "Den Printer" >"$T/printer.log" 2>&1 &
   echo $! > "$T/printer.pid"
   ip netns exec lane hearth-sys pretend-printer "Den Printer 2.0" 8631 >"$T/announce.log" 2>&1 & echo $! > "$T/announce.pid"
-  sleep 3; kill -0 "$(cat "$T/printer.pid")" 2>/dev/null || { echo "the pretend printer ended: $(tail -3 "$T/printer.log")"; return 1; }
+  local i=20; while [ $i -gt 0 ]; do case "$(ip netns exec lane ss -Hlnt)" in *:8631*) break ;; esac; sleep 1; i=$((i - 1)); done
+  [ $i -gt 0 ] && kill -0 "$(cat "$T/printer.pid")" 2>/dev/null || { echo "the pretend printer ended: $(tail -3 "$T/printer.log")"; return 1; }
 }
 lane_down() { kill "$(cat "$T/printer.pid")" "$(cat "$T/announce.pid")" 2>/dev/null; ip netns del lane; ip link del lane0 2>/dev/null; }
 # A work network ("Hearth Work") that lets in who has a certificate or a name and password (hostapd, its own sign-in server), on

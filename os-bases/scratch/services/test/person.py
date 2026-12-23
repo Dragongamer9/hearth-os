@@ -17,7 +17,7 @@ from pc import Pc, check, fails, say  # noqa: E402
 
 OUT, DISK, STICK, SPARE, NVME = sys.argv[1:6]
 PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(9)) + str(random.randint(10, 99))
-pc = Pc('person', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1',
+pc = Pc('person', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1',
                    '-device', 'qemu-xhci,id=x', '-drive', 'if=none,id=st,format=raw,file=' + STICK, '-device', 'usb-storage,id=stick,drive=st,removable=on,bus=x.0,serial=HEARTHSTICK',
                    '-drive', 'if=none,id=sp,format=raw,file=' + SPARE, '-device', 'ide-hd,drive=sp,serial=HEARTHSPARE,bus=ide.0',
                    '-drive', 'if=none,id=nv,format=raw,file=' + NVME, '-device', 'nvme,drive=nv,serial=HEARTHNVME'], [DISK])

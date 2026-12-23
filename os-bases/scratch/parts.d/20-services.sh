@@ -46,6 +46,8 @@ for n in mkfs.vfat:mkfs.fat fsck.vfat:fsck.fat mkfs.ntfs:mkntfs; do ln -sf "${n#
 for n in pw-play pw-record pw-dsdplay; do ln -sf pw-cat "$root/bin/$n"; done
 for n in paplay parecord; do ln -sf pacat "$root/bin/$n"; done
 ln -sf pipewire "$root/bin/pipewire-pulse"
+# OpenSSL's old ciphers, loaded only by who asks: Wi-Fi at work signs in with MS-CHAP, which needs them.
+[ -d "$sys/usr/lib/ossl-modules" ] && cp -a "$sys/usr/lib/ossl-modules" "$root/usr/lib/"
 for d in bluetooth upowerd nm-dispatcher nm-dhcp-helper nm-daemon-helper nm-priv-helper; do [ -e "$sys/usr/libexec/$d" ] && cp -a "$sys/usr/libexec/$d" "$root/usr/libexec/"; done
 [ -d "$sys/usr/lib/NetworkManager" ] && cp -a "$sys/usr/lib/NetworkManager" "$root/usr/lib/"
 # Libraries again: build.sh copied them before; the same files.
