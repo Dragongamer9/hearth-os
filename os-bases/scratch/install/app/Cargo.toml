@@ -1,0 +1,26 @@
+# Hearth's installer screens for the from-scratch system (the approved ones, ui/installer.html, drawn by hosts/hearth-ui:
+# there's no web page engine on the USB stick). The install itself is hearth-install (init/src/install.rs).
+[package]
+name = "hearth-install-app"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+edition = "2021"
+description = "Install Hearth OS"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[dependencies]
+hearth-ui = { path = "../../../../hosts/hearth-ui" }
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "wayland", "x11", "canvas", "crisp", "smol"] }
+serde_json = "1"
+futures = "0.3"
+
+[patch.crates-io]
+softbuffer = { path = "../../../../hosts/hearth-ui/vendor/softbuffer" }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+panic = "abort"
