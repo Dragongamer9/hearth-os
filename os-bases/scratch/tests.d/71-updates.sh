@@ -46,7 +46,7 @@ has updates "the update in g3 didn't start: back to g2"; has updates 'UPDATE-FEL
 # files, and with either the old or the new part, whole.
 steps cut "$w/two" < <(cat <<'S'
 echo "my files" > /home/hearth/Documents/precious; sync; echo CUT-READY
-while true; do hearth-update install test-part kernel --from /run/test/two; hearth-update cancel; done
+while true; do hearth-update install test-part kernel --from /run/test/two; sleep 0.5; hearth-update cancel; done
 S
 )
 steps look < <(cat <<'S'
@@ -73,6 +73,8 @@ for when in 'CUT-READY:0.05' 'CUT-READY:0.4' 'got and checked test-part:0' 'got 
   has after-cut WHOLE-AFTER-CUT; cuts=$((cuts + 1)); if grep -aq "WHOLE-AFTER-CUT 'two'" "$w/after-cut.txt"; then new=$((new + 1)); fi
   echo "cut at '$when': $(grep -ao "WHOLE-AFTER-CUT.*" "$w/after-cut.txt" | head -1)"
 done
+# both sides of the switch were really cut: some starts had to come up with the old one and some with the new one
+[ "$new" -ge 1 ] && [ "$new" -lt "$cuts" ] || fail "$new of $cuts cuts started with the new part: the cuts didn't try both"
 
 # ---- the disk completely full
 "$here/disk.sh" "$out" "$w/full.img" 'good=a' good 'hearth.test.run=/dev/vdb'
