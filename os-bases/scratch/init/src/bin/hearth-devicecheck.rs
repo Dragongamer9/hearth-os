@@ -277,6 +277,12 @@ fn sleeping(c: &mut Check) {
             continue;
         }
         let _ = fs::write("/sys/power/mem_sleep", way);
+        let _ = fs::write("/sys/power/pm_debug_messages", "1");
+        if way == "s2idle" {
+            // The keyboard wakes a PC whose own way is s2idle; this pretend one's isn't, so it's told to.
+            let _ = fs::write("/sys/devices/platform/i8042/serio0/power/wakeup", "enabled");
+            println!("the power button wakes it: {}", read("/sys/devices/LNXSYSTM:00/LNXPWRBN:00/power/wakeup"));
+        }
         let before = picture();
         // The build machine wakes it, through QEMU's monitor: the first as firmware does, the second by the power button. (A
         // pretend PC's clock can't: QEMU doesn't tell ACPI about it. On a real PC, `hearth-sleep now --wake 20` does.)

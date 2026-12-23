@@ -33,4 +33,4 @@ jobs:
       - name: Pretend PCs that sleep, crash and hang
         if: ${{ !cancelled() }}
         run: KEEP=/tmp/logs bash os-bases/scratch/tests.d/60-devices.sh out && r=0 || r=$?; for f in /tmp/logs/*.log; do echo "::group::$(basename $f)"; tr -d '\r' < $f | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tail -${LINES_KEPT:-700} | cut -c1-600; echo "::endgroup::"; done; exit $r
-# run 1223-163234
+# run 1223-164032
