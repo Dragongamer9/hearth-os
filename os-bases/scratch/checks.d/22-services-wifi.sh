@@ -37,6 +37,12 @@ wifi() {
   reach && no "firewall: a port nobody asked for is open" || ok "firewall: a port nobody asked for is closed"
   ufw allow 8443/tcp >/dev/null; reach && ok "firewall: let in, it's open" || no "firewall: let in, it's still closed: $(ufw status numbered | tail -4)"
   ufw delete allow 8443/tcp >/dev/null; reach && no "firewall: taken back, it's still open" || ok "firewall: taken back, it's closed"
+  # The same through what Settings' Firewall page runs.
+  fw=/usr/libexec/nimbus/hearth-firewall
+  if [ -x /bin/python3 ] && [ -f $fw ]; then
+    echo '{"port": "8443", "proto": "tcp", "from": "any", "label": "Check"}' | python3 $fw allow > $T/fw 2>&1; has "$(cat $T/fw)" '"label": "Check"' && reach && ok "firewall: Settings' page opens a port" || no "firewall: Settings' page: $(cut -c1-300 $T/fw)"
+    echo '{"id": "ufw:8443/tcp@any"}' | python3 $fw remove > $T/fw 2>&1; has "$(cat $T/fw)" '"label": "Check"' || reach && no "firewall: Settings' page didn't close it: $(cut -c1-300 $T/fw)" || ok "firewall: and closes it"
+  fi
   ip netns exec street ping -c 1 -W 3 "$me" >/dev/null && ok "firewall: this PC still answers a ping" || no "firewall: no answer to a ping"
   # A hotspot of your own (Mantel's switch), then back.
   nmcli -w 30 device wifi hotspot ifname wlan0 ssid HearthSpot password "come on in" >$T/w 2>&1 && pid_of dnsmasq >/dev/null && ok "a hotspot starts" || no "a hotspot: $(cat $T/w)"
@@ -50,6 +56,7 @@ if [ -x /usr/lib/hearth-test/btvirt ]; then
   card() { has "$(bluetoothctl --timeout 3 show 2>/dev/null)" "Controller "; }
   if wait_for 40 card; then
     ok "Bluetooth: bluetoothd found the card ($(bluetoothctl --timeout 3 show | head -1))"
+    one="$(bluetoothctl show 2>/dev/null)"; case "$one" in "Controller "*) ok "Bluetooth: asked one thing, bluetoothctl answers just that (Settings)" ;; *) no "Bluetooth: bluetoothctl show said: $(echo "$one" | head -2)" ;; esac
     bluetoothctl --timeout 5 power on >/dev/null 2>&1; has "$(bluetoothctl --timeout 3 show)" "Powered: yes" && ok "Bluetooth: turns on" || no "Bluetooth: it doesn't turn on"
     bluetoothctl --timeout 5 power off >/dev/null 2>&1; has "$(bluetoothctl --timeout 3 show)" "Powered: no" && ok "Bluetooth: turns off" || no "Bluetooth: it doesn't turn off"
   else no "Bluetooth: $(bluetoothctl --timeout 3 show 2>&1 | head -2) $(cat $T/bt.log | tail -2) $(ls /sys/class/bluetooth 2>&1) · $(tail -12 /run/log/bluetooth.log 2>&1) · $(busctl tree org.bluez 2>&1 | head -5) · $(rfkill 2>&1)"; fi
