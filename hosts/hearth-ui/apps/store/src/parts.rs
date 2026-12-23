@@ -761,7 +761,7 @@ pub fn place_app_start(id: &str) -> bool {
     let mut shipped = image_entries(id, prog, std::path::Path::new("/usr/share/applications"));
     if shipped.is_empty() {
         let own = copy_dir(id).and_then(|c| std::fs::read_to_string(c.join(format!("share/applications/{prog}.desktop"))).ok());
-        if APP_NAMES.iter().all(|(p, _, _)| *p != id) {
+        if APP_NAMES.iter().all(|(p, _, _)| *p != *id) {
             shipped.push((prog.to_string(), own.unwrap_or_default()));
         }
     }
