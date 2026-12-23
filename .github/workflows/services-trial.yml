@@ -48,7 +48,7 @@ jobs:
           cd os-bases/scratch
           sed '/^echo "::group::Firehold/,/^echo "::endgroup::"/d' build.sh > build-mini.sh
           rm -f parts.d/62-handheld.sh checks.d/62-handheld.sh checks.d/60-devices.sh   # the devices part's own
-          bash build-mini.sh ../../out > /tmp/build.log 2>&1; r=$?; grep -E '::(notice|warning|error)|^error|^\+' /tmp/build.log | cut -c1-600; [ $r = 0 ] || { tail -60 /tmp/build.log | cut -c1-400; exit 1; }
+          r=0; bash build-mini.sh ../../out > /tmp/build.log 2>&1 || r=$?; grep -E '::(notice|warning|error)|^error|^\+' /tmp/build.log | cut -c1-600 || true; [ $r = 0 ] || { tail -60 /tmp/build.log | cut -c1-400; exit 1; }
       - name: Keep what was built (for BUILT)
         if: ${{ !cancelled() }}
         run: |
@@ -69,6 +69,7 @@ jobs:
         run: bash os-bases/scratch/tests.d/20-services.sh out
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: services-logs, path: "boot.log\nservices-*.log\nall.log", if-no-files-found: ignore }
+        with: { name: services-logs, path: "boot.log\nservices-*.log\nall.log\n/tmp/build.log", if-no-files-found: ignore }
       - run: '[ -z "$(tr -d " \n" < bad.txt)" ]'
 # Wed Dec 23 08:52:41 CST 2026
+# Wed Dec 23 10:04:40 CST 2026
