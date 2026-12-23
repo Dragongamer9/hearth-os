@@ -6,6 +6,10 @@ edition = "2021"
 license = "Apache-2.0 OR MIT"
 publish = false
 
+[[bin]]
+name = "hearth-steam"
+path = "src/hearth-steam.rs"
+
 [dependencies]
 libc = "0.2"
 

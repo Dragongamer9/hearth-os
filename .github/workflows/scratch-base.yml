@@ -152,6 +152,8 @@ jobs:
           grep -E 'drivers|hearth-devices' boot.log | tr -d '\r' | cut -c1-600 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Drivers::/'; echo
           grep -a 'CHECK-OK' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Parts::/'; echo
           grep -aE 'CHECK-FAIL' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^\(.\)/::error title=Parts::\1/'; echo
+          # What a failed check said, whole.
+          for n in $(grep -aoE 'CHECK-FAIL [^ ]+' boot.log | tr -d '\r' | cut -d' ' -f2); do grep -aF "  $n: " boot.log | tr -d '\r' | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; done
           if grep -q HEARTH-BOOT-OK boot.log; then
             echo "::notice title=Booted::Hearth from scratch started and passed its checks"
           else
@@ -239,7 +241,7 @@ jobs:
           s=os-bases/scratch
           HEARTH_REAL=1 $s/disk.sh out hearth-scratch-usb.img 'good=a' good
           xz -T0 -1 hearth-scratch-usb.img
-          echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (10 GB written out): in this run's files as hearth-scratch-usb"
+          echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (13 GB written out): in this run's files as hearth-scratch-usb"
       - uses: actions/upload-artifact@v4
         with:
           name: hearth-scratch-usb

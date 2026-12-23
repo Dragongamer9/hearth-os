@@ -44,5 +44,7 @@ PY
   openssl pkeyutl -sign -inkey "$w/key.pem" -rawin -in "$w/store/catalog.json" | xxd -p -c 200 > "$w/store/catalog.json.sig"
 }
 
-has() { grep -qF -- "$2" "$w/$1.txt" || fail "$1 doesn't say: $2"; }
-hasnt() { ! grep -qF -- "$2" "$w/$1.txt" || fail "$1 says: $2"; }
+# A log's text, with the kernel's own messages that landed in the middle of another line taken out of it.
+said() { perl -0pe 's/(?<=[^\n])\[ *\d+\.\d{6}\] [^\n]*\n//g' "$w/$1.txt"; }
+has() { grep -qF -- "$2" <<<"$(said "$1")" || fail "$1 doesn't say: $2"; }
+hasnt() { ! grep -qF -- "$2" <<<"$(said "$1")" || fail "$1 says: $2"; }
