@@ -17,9 +17,10 @@ sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle 2>/dev/null || true
 sudo chmod 666 /dev/dri/* 2>/dev/null; ls -la /dev/dri 2>&1
 if [ -e /dev/dri/renderD128 ]; then
   data session-disk.img
-  timeout 1500 python3 "$here/session/drive.py" "$out" session-disk.img || fail=1
+  timeout 1500 python3 "$here/session/drive.py" "$out" session-disk.img 2>&1 | tee -a session-said.log; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo "WRONG: no render node on this machine: Firebox couldn't be tried"; fail=1; fi
 data session-disk2.img
-timeout 500 python3 "$here/session/drive.py" "$out" session-disk2.img --no-3d || fail=1
+timeout 500 python3 "$here/session/drive.py" "$out" session-disk2.img --no-3d 2>&1 | tee -a session-said.log; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 rm -f session-disk.img session-disk2.img
+cat session-said.log 2>/dev/null | grep -aE "WRONG|^drive" | cut -c1-500; rm -f session-said.log
 exit $fail
