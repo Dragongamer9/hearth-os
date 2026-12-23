@@ -370,18 +370,18 @@ fn apps(a: &App) -> El<'_> {
 const PTT_KEYS: [(&str, &str); 7] = [("f13", "F13"), ("f14", "F14"), ("pause", "Pause"), ("scrolllock", "Scroll Lock"), ("ctrl-grave", "Ctrl+`"), ("meta-alt-space", "Super+Alt+Space"), ("ctrl-alt-t", "Ctrl+Alt+T")];
 
 /// Push to talk: the microphone stays muted and holding your key lets it hear you (desktop.json's pttOn / pttKey;
-/// Mantel's PushToTalk.qml runs it through KWin's global shortcuts).
+/// Mantel's PushToTalk.qml runs hearth-ptt: Firebox's shortcuts, or KWin's).
 fn ptt(a: &App) -> El<'_> {
     let p = a.sh.p;
     let on = a.sh.d_bool("pttOn", false);
     let key = { let k = a.sh.d_str("pttKey"); if k.is_empty() { "f13".to_string() } else { k } };
     let label = PTT_KEYS.iter().find(|k| k.0 == key).map(|k| k.1.to_string()).unwrap_or_else(|| key.clone());
-    // Mantel (Hearth's desktop) runs push to talk; KDE Plasma has none of its own, so on Plasma the switch is kept
-    // for Mantel and says so instead of doing nothing.
-    let here = std::env::var("HEARTH_WM").map(|w| w == "kwin").unwrap_or(false) && !plasma();
+    // Firebox tells hearth-ptt when the key is let go; stock labwc and KDE Plasma can't, so there the page says so
+    // instead of a switch that does nothing (red flag 17).
+    let here = (std::env::var("HEARTH_WM").map(|w| w == "kwin").unwrap_or(false) && !plasma()) || std::env::var("FIREBOX_KEY_PAIRS").map(|v| v == "1").unwrap_or(false);
     let mut c = crate::widgets::Secs::on(a, 0).spacing(10.0);
     if !here {
-        c = c.push(card(&p, column![ts("Not on Hearth's desktop yet", sz(15.0), p.text), t("Hearth's desktop can't tell yet when a held key is let go. Your key is kept for when it can.", sz(13.0), p.muted)].spacing(4.0)));
+        c = c.push(card(&p, column![ts("Needs the newest Firebox", sz(15.0), p.text), t("Update Session in the Hearth Store, then sign out and in again. With Firebox off (labwc), Hearth can't tell when a held key is let go. Your key is kept.", sz(13.0), p.muted)].spacing(4.0)));
     }
     c = c.push(head(&p, "Push to talk"));
     c = c.push(srow(&p, G::Sound, "Push to talk", if on { format!("Your microphone is muted. Hold {label} to talk") } else { "Mute the microphone unless you hold a key".to_string() }, switch(&p, on, if here || on { Some(Msg::Desk(json!({"pttOn": !on}), Ex::none())) } else { None })));

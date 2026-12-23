@@ -289,6 +289,25 @@ jobs:
             grep -h 'Liquid Glass behind' /shots/firebox-app-over-app-*.log > /shots/app-over-app.txt 2>/dev/null
             pkill -x foot; pkill -x quickshell; pkill -x firebox
           fi
+          # A key's press and its release each run their own command (push to talk; stock labwc keeps only one of the two)
+          if [ -s /shots/how.txt ]; then
+            how=$(sed 's/^WORKED: //' /shots/how.txt)
+            rm -f /tmp/keys "$XDG_RUNTIME_DIR"/wayland-*
+            printf '%s' '<labwc_config><keyboard><keybind key="F9"><action name="Execute" command="sh -c &quot;echo down >> /tmp/keys&quot;"/></keybind><keybind key="F9" onRelease="yes"><action name="Execute" command="sh -c &quot;echo up >> /tmp/keys&quot;"/></keybind><keybind key="F10" onRelease="yes"><action name="Execute" command="sh -c &quot;echo only-up >> /tmp/keys&quot;"/></keybind></keyboard></labwc_config>' > /tmp/fbconf/rc.xml
+            unset WLR_DRM_DEVICES WLR_RENDER_DRM_DEVICE
+            case "$how" in
+              drm:*) export WLR_BACKENDS=drm WLR_DRM_DEVICES="${how#drm:}" ;;
+              headless:*) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDER_DRM_DEVICE="${how#headless:}" ;;
+              *) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 ;;
+            esac
+            /fb/firebox -C /tmp/fbconf > /shots/firebox-keys.log 2>&1 &
+            for i in $(seq 1 20); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+            export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+            sleep 2
+            { wtype -P F9 -s 1500 -p F9; echo "after F9 $?"; sleep 1; wtype -P F10 -s 300 -p F10; echo "after F10 $?"; sleep 1; } > /shots/keys-run.txt 2>&1
+            tr '\n' ' ' < /tmp/keys > /shots/keys.txt 2>/dev/null || echo none > /shots/keys.txt
+            pkill -x firebox; echo '<labwc_config/>' > /tmp/fbconf/rc.xml
+          fi
           # the session's graphics check, as nimbus-session asks it before starting Firebox
           /fb/firebox --check-gpu > /shots/check-gpu.txt 2>&1; echo "code $?" >> /shots/check-gpu.txt
           # Firebox against stock labwc (red flag 19)
@@ -311,6 +330,13 @@ jobs:
           echo "::notice title=One app over another::$(cat shots/app-over-app.txt 2>/dev/null | tr '\n' ' ' | cut -c1-400) $(ls shots/app-over-app-blur-*.png 2>/dev/null | tr '\n' ' ')"
           echo "::notice title=Graphics check (firebox --check-gpu)::$(grep -E 'firebox-check|GL renderer|code' shots/check-gpu.txt | tr '\n' ' ' | cut -c1-600)"
           ls shots
+      - name: A held key's press and release both run (push to talk)
+        if: always()
+        shell: bash
+        run: |
+          got="$(cat shots/keys.txt 2>/dev/null)"
+          [ "$got" = "down up only-up " ] || { echo "::error title=Keys::wanted down, up, only-up; got '$got' ($(tr '\n' ' ' < shots/keys-run.txt 2>/dev/null))"; exit 1; }
+          echo "::notice title=Keys::$got"
       - name: Firebox against stock labwc (CPU at rest, memory, CPU per frame)
         shell: bash
         run: |

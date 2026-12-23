@@ -37,6 +37,10 @@ bool
 keybind_the_same(struct keybind *a, struct keybind *b)
 {
 	assert(a && b);
+	/* Hearth: a key may have one bind for its press and one for its release */
+	if (a->on_release != b->on_release) {
+		return false;
+	}
 	if (a->modifiers != b->modifiers || a->keysyms_len != b->keysyms_len) {
 		return false;
 	}

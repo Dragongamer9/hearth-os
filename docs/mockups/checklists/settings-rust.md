@@ -147,7 +147,7 @@ PowerDevil's powerdevilrc on Plasma (PowerDevil is what acts there).
 - [x] Sound: over-amplification (asks first; Plasma's 150% too), apps playing sound, sound cards' profiles, the microphone test — hosts/hearth-ui/apps/settings/src/cats/system_sound.rs: "\"Louder than 100% can hurt\""
 - [x] Speakers & balance: output, balance, each speaker around you with a test tone, all in turn — hosts/hearth-ui/apps/settings/src/cats/system_sound.rs: "\"Play each speaker in turn\""
 - [x] Apps' sound: each app's volume and speakers, each app's microphone, the dock's scrolling — hosts/hearth-ui/apps/settings/src/cats/system_sound.rs: "\"Apps using a microphone\""
-- [x] Push to talk: the switch, the key, how it works (KDE Plasma has none, so it says Mantel runs it) — hosts/hearth-ui/apps/settings/src/cats/system_sound.rs: "\"Push to talk needs Mantel on KWin\"Hearth's desktop can't tell yet when a held key is let go"
+- [x] Push to talk: the switch, the key, how it works (KDE Plasma has none, so it says Mantel runs it) — hosts/hearth-ui/apps/settings/src/cats/system_sound.rs: "fn ptt(a: &App)"
 - [x] Sounds: the set (KDE's sound theme follows), each event with Play — hosts/hearth-ui/apps/settings/src/cats/system_sound.rs: "\"Where they come from\""
 - [x] Notifications: Do not disturb, quiet in full screen and while sharing (Plasma's plasmanotifyrc), on a schedule, history, each app — hosts/hearth-ui/apps/settings/src/cats/system_more.rs: "\"WhenScreenSharing\", \"WhenScreensMirrored\""
 - [x] Power & battery: charge limit, power limit, screen off and sleep times and the power button (PowerDevil on Plasma), Turn off or switch with Hibernate's first-time question — hosts/hearth-ui/apps/settings/src/cats/system_power.rs: "fn reparse()"

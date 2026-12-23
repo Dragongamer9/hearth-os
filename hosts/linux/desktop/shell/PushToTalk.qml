@@ -1,4 +1,4 @@
-// Push to talk (Settings › Sound › Push to talk, 1.14): runs hearth-ptt while the switch is on under Mantel on KWin, so
+// Push to talk (Settings › Sound › Push to talk, 1.14): runs hearth-ptt while the switch is on (Firebox, or KWin), so
 // the microphone is muted except while you hold the key. Loaded by shell.qml by file name: a problem here only loses
 // push to talk. If hearth-ptt stops by itself it's tried again twice, then it says why (the switch stays as you set it;
 // Settings › Sound › Push to talk shows the problem, and turning it off and on tries again).
@@ -8,7 +8,7 @@ import Quickshell.Io
 
 Scope {
     id: ptt
-    readonly property bool want: Settings.loaded && Settings.pttOn && Quickshell.env("HEARTH_WM") === "kwin"
+    readonly property bool want: Settings.loaded && Settings.pttOn && (Quickshell.env("HEARTH_WM") === "kwin" || Quickshell.env("FIREBOX_KEY_PAIRS") === "1")
     property int fails: 0
     property string problem: ""
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("hearth-ptt").toString().replace(/^file:\/\//, ""))

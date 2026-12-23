@@ -796,6 +796,7 @@ seat_reconfigure(void)
 	cursor_reload(seat);
 	overlay_finish(seat);
 	keyboard_reset_current_keybind();
+	keyboard_forget_held_release();
 	wl_list_for_each(input, &seat->inputs, link) {
 		switch (input->wlr_input_device->type) {
 		case WLR_INPUT_DEVICE_KEYBOARD:

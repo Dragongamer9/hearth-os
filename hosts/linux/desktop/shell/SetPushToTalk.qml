@@ -1,6 +1,6 @@
 // Hearth Settings › Sound › Push to talk (1.14, KDE's push-to-talk, in Hearth's look): the microphone stays muted
-// and holding a key you pick lets it hear you, in every app and game (KWin's global shortcuts: Hearth never reads the
-// keyboard itself). Saved as pttOn / pttKey in desktop.json, only when you change them; PushToTalk.qml runs it.
+// and holding a key you pick lets it hear you, in every app and game (Firebox's shortcuts, or KWin's: Hearth never
+// reads the keyboard itself). Saved as pttOn / pttKey in desktop.json, only when you change them; PushToTalk.qml runs it.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -8,21 +8,21 @@ import Quickshell
 SetPage {
     id: page
     title: "Push to talk"
-    readonly property bool kwin: Quickshell.env("HEARTH_WM") === "kwin"
+    readonly property bool works: Quickshell.env("FIREBOX_KEY_PAIRS") === "1" || Quickshell.env("HEARTH_WM") === "kwin"
     property var keys: [{ id: "f13", label: "F13" }, { id: "f14", label: "F14" }, { id: "pause", label: "Pause" },
         { id: "scrolllock", label: "Scroll Lock" }, { id: "ctrl-grave", label: "Ctrl+`" }, { id: "meta-alt-space", label: "Super+Alt+Space" },
         { id: "ctrl-alt-t", label: "Ctrl+Alt+T" }]
     readonly property string keyLabel: (keys.find(k => k.id === Settings.pttKey) || { label: Settings.pttKey }).label
 
     SetBanner {
-        visible: !page.kwin
+        visible: !page.works
         Layout.fillWidth: true
         kind: "info"; icon: "info"
-        title: "Push to talk needs Mantel on KWin"
-        sub: "It uses KWin's global shortcuts. Settings › Your desktop picks the window manager"
+        title: "Push to talk needs the newest Firebox"
+        sub: "Update Session in the Hearth Store, then sign out and in again. With Firebox off (labwc), Hearth can't tell when a held key is let go"
     }
     SetBanner {
-        visible: page.kwin && Settings.pttOn && SettingsNav.pttProblem !== ""
+        visible: page.works && Settings.pttOn && SettingsNav.pttProblem !== ""
         Layout.fillWidth: true
         kind: "bad"
         title: "Push to talk isn't working"
@@ -34,7 +34,7 @@ SetPage {
             icon: "mic"; title: "Push to talk"
             sub: Settings.pttOn ? "Your microphone is muted. Hold " + page.keyLabel + " to talk" : "Mute the microphone unless you hold a key"
             checked: Settings.pttOn
-            enabled: page.kwin
+            enabled: page.works || Settings.pttOn
             onToggled: v => Settings.pttOn = v
         }
         SetDropdown {

@@ -17,7 +17,7 @@ Release: next
 - [x] Controller hints along the bottom: A Select, B Back, Y Find a setting, LB/RB Previous / next section, ☰ Close — hosts/hearth-ui/apps/settings/src/frame.rs: "\"Previous / next section\""
 - [x] Side list: Windows 11's sections in order: Home, System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language, Gaming, Accessibility, Privacy & security, Updates (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Then a "Hearth" divider and one section per Hearth feature: Game Mode, Remote play & desktop, Your devices, AI, Home server, Couch Desk and Away, Memory, Hearth Store, Logitech G15, Help & logs — hosts/linux/desktop/shell/settings-pages.js: "group: \"hearth\""
-- [x] The side list scrolls like Windows 11's when it doesn't fit — hosts/hearth-ui/apps/settings/src/frame.rs: "edit(\"cats\", scrollable(cats).height(Length::Fill).into())"
+- [x] The side list scrolls like Windows 11's when it doesn't fit — hosts/hearth-ui/apps/settings/src/frame.rs: "edit(\"cats\", scrollable(cats).id(RAIL).height(Length::Fill).into())"
 - [x] The standard sections hold only standard PC settings; nothing Hearth adds is inside them (red flag 24) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 1. System

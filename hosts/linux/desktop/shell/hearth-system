@@ -551,6 +551,35 @@ def tablet_set(raw):
     return dict(tablet_status(), ok=True, reloaded=reloaded)
 
 
+# ---- push to talk (hearth-ptt on Firebox): the key's press opens the microphone, its release mutes it again (hearth-ptt
+# is told by a signal and does both, in order). F13 and F14 are XF86Tools and XF86Launch5 to xkb. The release works on
+# the lock screen too: never a microphone left open.
+PTT_KEYS = {'f13': ('F13', 'XF86Tools'), 'f14': ('F14', 'XF86Launch5'), 'pause': ('Pause',), 'scrolllock': ('Scroll_Lock',),
+            'ctrl-grave': ('C-grave',), 'meta-alt-space': ('W-A-space',), 'ctrl-alt-t': ('C-A-t',)}
+
+
+def ptt_key():
+    """(key, hearth-ptt's process) while it runs, or None (off, or one that ended and left its note)."""
+    try:
+        with open(os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-ptt.json')) as f:
+            v = json.load(f)
+        os.kill(int(v['pid']), 0)
+        return (v['key'], int(v['pid'])) if v['key'] in PTT_KEYS else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def rc_with_ptt(text, ptt):
+    if not ptt or '</keyboard>' not in text:
+        return text
+    lines = []
+    for k in PTT_KEYS[ptt[0]]:
+        for attr, sig in (('', 'USR1'), (' onRelease="yes" allowWhenLocked="yes"', 'USR2')):
+            cmd = "sh -c 'grep -q hearth-ptt /proc/%d/cmdline &amp;&amp; kill -%s %d'" % (ptt[1], sig, ptt[1])
+            lines.append('    <keybind key="%s"%s><action name="Execute" command="%s" /></keybind>\n' % (k, attr, cmd))
+    return text.replace('</keyboard>', '    <!-- Push to talk (hearth-ptt) -->\n' + ''.join(lines) + '  </keyboard>', 1)
+
+
 def libinput_xml(settings):
     """labwc's <libinput> block for these settings (one <device> per kind)."""
     lines = ['  <!-- Your mouse and touchpad (Hearth Settings › Mouse & touchpad) -->', '  <libinput>']
@@ -663,6 +692,7 @@ def labwc_config(src=None, dest=None):
     rc = rc_with_search_key(rc, parse_env(env))
     rc = rc_with_titlebar(rc, room['windowButtons'] if isinstance(room.get('windowButtons'), str) and room.get('windowButtons') else window_buttons_saved())
     rc = rc_with_room_keys(rc, room.get('shortcuts') or [])
+    rc = rc_with_ptt(rc, ptt_key())
     rc = rc_with_fullscreen(rc)
     if os.path.exists(WINDOWS_JSON):
         rc = rc_with_windows(rc, windows_saved())

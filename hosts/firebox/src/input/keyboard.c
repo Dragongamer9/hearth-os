@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "input/keyboard.h"
 #include <assert.h>
+#include <string.h>
 #include <stdlib.h>
 #include <wlr/config.h>
 #include <wlr/interfaces/wlr_keyboard.h>
@@ -47,6 +48,20 @@ struct keyinfo {
 static bool should_cancel_cycling_on_next_key_release;
 
 static struct keybind *cur_keybind;
+
+/*
+ * Hearth (push to talk): a key with a bind for its press and an onRelease one
+ * for its release. While it's held, the release's bind and the key it's on.
+ */
+static struct keybind *held_release;
+static uint32_t held_keycode;
+
+/* Called on --reconfigure: the binds are about to be freed */
+void
+keyboard_forget_held_release(void)
+{
+	held_release = NULL;
+}
 
 /* Called on --reconfigure to prevent segfault when handling release keybinds */
 void
@@ -199,6 +214,8 @@ match_keybinding_for_sym(uint32_t modifiers,
 		xkb_keysym_t sym, xkb_keycode_t xkb_keycode)
 {
 	struct keybind *keybind;
+	/* An onRelease bind only counts when the key has none for its press */
+	struct keybind *release = NULL;
 	wl_list_for_each(keybind, &rc.keybinds, link) {
 		if (modifiers ^ keybind->modifiers) {
 			continue;
@@ -211,14 +228,39 @@ match_keybinding_for_sym(uint32_t modifiers,
 		if (sym == XKB_KEY_NoSymbol) {
 			/* Use keycodes */
 			if (keybind_contains_keycode(keybind, xkb_keycode)) {
-				return keybind;
+				if (!keybind->on_release) {
+					return keybind;
+				}
+				release = release ? release : keybind;
 			}
 		} else {
 			/* Use syms */
 			if (keybind_contains_keysym(keybind,
 					xkb_keysym_to_lower(sym))) {
-				return keybind;
+				if (!keybind->on_release) {
+					return keybind;
+				}
+				release = release ? release : keybind;
 			}
+		}
+	}
+	return release;
+}
+
+/* The onRelease bind of the same key as a press's bind, or NULL */
+static struct keybind *
+release_of(struct keybind *press)
+{
+	struct keybind *keybind;
+	wl_list_for_each(keybind, &rc.keybinds, link) {
+		if (!keybind->on_release
+				|| keybind->modifiers != press->modifiers
+				|| keybind->keysyms_len != press->keysyms_len) {
+			continue;
+		}
+		if (!memcmp(keybind->keysyms, press->keysyms,
+				press->keysyms_len * sizeof(*press->keysyms))) {
+			return keybind;
 		}
 	}
 	return NULL;
@@ -507,6 +549,19 @@ handle_compositor_keybindings(struct keyboard *keyboard,
 	key_state_set_pressed(event->keycode,
 		event->state == WL_KEYBOARD_KEY_STATE_PRESSED);
 
+	if (held_release && event->keycode == held_keycode) {
+		if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+			/* the key's repeat while it's held: its press ran already */
+			return LAB_KEY_HANDLED_TRUE;
+		}
+		struct keybind *release = held_release;
+		held_release = NULL;
+		if (!locked || release->allow_when_locked) {
+			actions_run(NULL, &release->actions, NULL);
+		}
+		return handle_key_release(event->keycode);
+	}
+
 	if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED) {
 		if (cur_keybind && cur_keybind->on_release) {
 			key_state_bound_key_remove(event->keycode);
@@ -557,6 +612,8 @@ handle_compositor_keybindings(struct keyboard *keyboard,
 		 */
 		key_state_store_pressed_key_as_bound(event->keycode);
 		if (!cur_keybind->on_release) {
+			held_release = release_of(cur_keybind);
+			held_keycode = event->keycode;
 			actions_run(NULL, &cur_keybind->actions, NULL);
 		}
 		return LAB_KEY_HANDLED_TRUE;

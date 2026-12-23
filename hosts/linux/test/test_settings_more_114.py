@@ -110,7 +110,62 @@ class PushToTalk(unittest.TestCase):
             p.run('rm -rf')
         src = (SHELL / 'PushToTalk.qml').read_text()
         self.assertIn('Quickshell.env("HEARTH_WM") === "kwin"', src)
+        self.assertIn('Quickshell.env("FIREBOX_KEY_PAIRS") === "1"', src)
         self.assertIn('fails < 3', src)
+
+    def test_firebox_gets_the_press_and_the_release(self):
+        """Push to talk never worked on Hearth's own desktop (Dec 22, 2026): only KWin told when the key was let go."""
+        import xml.etree.ElementTree as ET
+        s = load(SHELL / 'hearth-system', 'hearth_system_ptt')
+        p = load(SHELL / 'hearth-ptt', 'hearth_ptt')
+        self.assertEqual(set(s.PTT_KEYS), set(p.KEYS))
+        rc = (SHELL.parent / 'labwc' / 'rc.xml').read_text()
+        self.assertEqual(s.rc_with_ptt(rc, None), rc)
+        out = ET.fromstring(s.rc_with_ptt(rc, ('f13', 42)))
+        binds = [k for k in out.iter() if k.tag.endswith('keybind') and k.get('key') == 'F13']
+        self.assertEqual([k.get('onRelease') for k in binds], [None, 'yes'])
+        self.assertEqual([k.get('allowWhenLocked') for k in binds], [None, 'yes'])     # never left open by the lock screen
+        cmds = [k[0].get('command') for k in binds]
+        self.assertIn('kill -USR1 42', cmds[0])
+        self.assertIn('kill -USR2 42', cmds[1])
+
+    def test_firebox_mutes_and_unmutes_in_order(self):
+        """The real helper with stand-ins: muted at the start, open while held, muted after, and as it was at the end."""
+        import json, signal, subprocess, sys, tempfile, time
+        with tempfile.TemporaryDirectory() as d:
+            b = pathlib.Path(d)
+            log = b / 'log'
+            (b / 'pactl').write_text('#!/bin/sh\n[ "$1" = get-source-mute ] && { echo "Mute: no"; exit; }\necho "$3" >> %s\n' % log)
+            (b / 'pactl').chmod(0o755)
+            (b / 'hearth-system').write_text('import sys\n')
+            (b / 'hearth-ptt').write_text((SHELL / 'hearth-ptt').read_text())
+            wm = subprocess.Popen(['sleep', '60'])     # stands in for Firebox: SIGHUP reaches it
+            src = (SHELL / 'hearth-ptt').read_text()
+            args = ['run', 'f13'] if "'run'" in src else ['f13']
+            h = subprocess.Popen([sys.executable, str(b / 'hearth-ptt')] + args, stdout=subprocess.DEVNULL,
+                                 env=dict(os.environ, PATH=d + ':' + os.environ['PATH'], XDG_RUNTIME_DIR=d, FIREBOX_KEY_PAIRS='1', LABWC_PID=str(wm.pid)))
+
+            def wait(n):
+                end = time.time() + 10
+                while time.time() < end:
+                    got = log.read_text().split() if log.exists() else []
+                    if len(got) >= n:
+                        return got
+                    time.sleep(0.05)
+                return got
+            try:
+                self.assertEqual(wait(1), ['1'])
+                self.assertEqual(json.loads((b / 'hearth-ptt.json').read_text())['key'], 'f13')
+                h.send_signal(signal.SIGUSR1)
+                self.assertEqual(wait(2), ['1', '0'])
+                h.send_signal(signal.SIGUSR2)
+                self.assertEqual(wait(3), ['1', '0', '1'])
+                h.send_signal(signal.SIGTERM)
+                h.wait(10)
+                self.assertEqual(wait(4), ['1', '0', '1', '0'])
+                self.assertFalse((b / 'hearth-ptt.json').exists())
+            finally:
+                h.kill(); wm.kill(); h.wait(); wm.wait()
 
 
 class Power(Home):
