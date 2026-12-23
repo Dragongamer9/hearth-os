@@ -21,7 +21,11 @@ done
 [ "$miss" = 0 ] || { echo "$miss missing libraries"; exit 1; }
 # exactly as Nvidia ships it: its license is there, and nothing was stripped (the files are the download's, byte for byte)
 [ -s "$w/l/usr/share/licenses/nvidia/LICENSE" ]
-sh "$(ls "$out"/downloads/nvidia-*.run | head -1)" --extract-only --target "$w/run" >/dev/null; same=0
+here="$(cd "$(dirname "$0")/.." && pwd)"; conf() { sed -n "s/^$1 = //p" "$here/games/versions.conf"; }
+run="$out/downloads/nvidia-$(conf nvidia.version).run"
+[ -f "$run" ] || { run="$w/n.run"; curl -fsSL --retry 3 -o "$run" "$(conf nvidia.url)"; }
+echo "$(conf nvidia.sha256)  $run" | sha256sum -c - >/dev/null
+sh "$run" --extract-only --target "$w/run" >/dev/null; same=0
 for f in "$w/l/usr/lib"/lib*.so.* "$w/l/lib/firmware/nvidia"/*/*.bin "$w/l/bin"/*; do [ -L "$f" ] && continue
   b="$(basename "$f")"; o="$w/run/$b"; [ -f "$o" ] || o="$w/run/firmware/$b"; cmp -s "$f" "$o" || { echo "$b isn't what Nvidia ships"; exit 1; }; same=$((same + 1)); done
 echo "$(basename "$layer"): every library finds what it needs, $same files byte for byte Nvidia's"
