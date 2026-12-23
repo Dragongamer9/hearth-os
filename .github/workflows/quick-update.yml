@@ -20,7 +20,7 @@ on:
         description: 'Which one'
         required: true
         type: choice
-        options: [mantel, hearth-files-app, hearth-settings-app, hearth-task-manager, hearth-capture-app, hearth-notes-app,
+        options: [mantel, hearth-adopt, hearth-files-app, hearth-settings-app, hearth-task-manager, hearth-capture-app, hearth-notes-app,
                   hearth-g15-app, hearth-family-app, hearth-server-app, hearth-resmon-app, hearth-system-restore,
                   hearth-reliability-history, hearth-file-chooser, hearth-pad-host, hearth-store-app, hearth-ideas-app, hearth-retro-app, hearth-retro-to-steam-app, hearth-studio-app, hearth-beat-maker-app, hearth-game-fixer, hearth-helper, hearth-proton-manager, hearth-overlay, hearth-bottles, hearth-3d, hearth-lights-app, hearth-remap-app, hearth-mouse-app, hearth-shield-app, hearth-listen-app, hearth-imagine-app, hearth-passwords-app, hearth-cloud-app, hearth-home-app, hearth-forge-app, hearth-cleanup-app, hearth-memory-app, hearth-cooler-screen-app, hearth-pc-remote-play, hearth-trivet, hearth-theater, hearth-link,
                   hearth-layout, hearth-game-mode, hearth-home-server-helper, hearth-storage-helper, hearth-ai-share-helper,
@@ -120,7 +120,7 @@ jobs:
   ui-apps:
     if: inputs.app == 'hearth-ui-apps'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       OS: ${{ inputs.os }}
       NOTES: ${{ inputs.notes }}
@@ -138,6 +138,27 @@ jobs:
           mkdir /tmp/all && tar -C /tmp/all -xf /tmp/out/hearth-ui.tar && tar -C /tmp/all -xf /tmp/out/ttw-installer.tar
           test -x /tmp/all/hearth-store-app && test -x /tmp/all/ttw-installer
           tar -C /tmp/all -cf /tmp/all.tar .
+          mkdir -p /tmp/got
+      # kept on its own, so a send GitHub refuses is run again ("Re-run failed jobs") without the 90-minute build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-apps
+          path: /tmp/all.tar
+          compression-level: 6
+          retention-days: 3
+  ui-send:
+    needs: ui-apps
+    runs-on: ubuntu-latest
+    env:
+      OS: ${{ inputs.os }}
+      NOTES: ${{ inputs.notes }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-apps
+          path: /tmp
       - name: Their releases, and the Store's live list
         run: |
           git fetch --depth=1 origin store && git worktree add /tmp/store FETCH_HEAD
@@ -148,8 +169,29 @@ jobs:
           git push origin HEAD:store
           for try in 1 2 3; do gh workflow run store.yml --ref main -R "$GITHUB_REPOSITORY" && exit 0; sleep 20; done
           echo "::error title=Rust apps::they're in the store branch's list but Publish the Hearth Store list couldn't be started: run it by hand"; exit 1
+  # Releases a stopped batch made that never reached the list (app: hearth-adopt; `version` is the commit they were built from).
+  adopt:
+    if: inputs.app == 'hearth-adopt'
+    runs-on: ubuntu-latest
+    env:
+      OS: ${{ inputs.os }}
+      SHA: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Store's live list
+        run: |
+          [ "${{ inputs.channel }}" = main ] || { echo "::error title=Store apps::main only"; exit 1; }
+          echo "$SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "::error title=Store apps::version is the whole commit they were built from"; exit 1; }
+          git fetch --depth=1 origin store && git worktree add /tmp/store FETCH_HEAD
+          python3 .github/scripts/web-apps-send.py adopt /tmp/store/catalog.json "$SHA"
+          cd /tmp/store && python3 "$GITHUB_WORKSPACE/tools/store-check.py" catalog.json
+          git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qam "Hearth's apps for Hearth OS $OS"
+          git push origin HEAD:store
+          for try in 1 2 3; do gh workflow run store.yml --ref main -R "$GITHUB_REPOSITORY" && exit 0; sleep 20; done
+          echo "::error title=Store apps::they're in the store branch's list but Publish the Hearth Store list couldn't be started: run it by hand"; exit 1
   part:
-    if: inputs.app != 'hearth-web-apps' && inputs.app != 'hearth-ui-apps'
+    if: inputs.app != 'hearth-web-apps' && inputs.app != 'hearth-ui-apps' && inputs.app != 'hearth-adopt'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -422,15 +464,15 @@ jobs:
           printf 'Built from %s.\n' "$GITHUB_SHA" >> /tmp/notes.md
           # GitHub now and then refuses this with a 403 and takes the same release minutes later (Settings 1.18.33, Dec 21 and
           # 22; Mantel 1.18.37, Dec 22: a 40-minute build lost each time), so it's tried again before giving up. A half-made
-          # one is taken away first, only when it's still a draft: a published release is never touched. The last try puts
+          # one is taken away first, only when it's still a draft: a published release is never touched. The next tries put
           # the tag on main (the owner's yes, Dec 22); the notes name the commit it was built from.
           for n in 1 2 3 4 5 6; do
-            at="$GITHUB_SHA"; [ "$n" = 6 ] && at=main
+            at="$GITHUB_SHA"; [ "$n" -gt 1 ] && at=main
             if gh release create "part-$APP-$VER" "$FILE" --target "$at" --latest=false \
               --title "$APP $VER (quick update for Hearth OS $OS)" --notes-file /tmp/notes.md; then break; fi
             [ "$n" = 6 ] && { echo "::error title=Its release::GitHub refused it 6 times"; exit 1; }
             echo "::warning title=Its release::GitHub refused it, try $n of 6"
-            sleep $((n * 30))
+            sleep $((n * 15))
             for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq ".[]|select(.draft and .tag_name==\"part-$APP-$VER\")|.id"); do
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
             done

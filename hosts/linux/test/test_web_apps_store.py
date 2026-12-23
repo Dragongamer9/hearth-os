@@ -61,13 +61,26 @@ class WebApps(unittest.TestCase):
         try:
             import os
             os.environ.setdefault("GITHUB_SHA", "abc")
-            WEB["release"]("o/r", "x", "1.18.1", "f", "t", "n")
+            self.assertTrue(WEB["release"]("o/r", "x", "1.18.1", "f", "t", "n"))
         finally:
             g["subprocess"], g["time"] = was
         made = [c for c in did if "create" in c]
-        self.assertEqual(len(made), 6)
+        self.assertEqual(len(made), 2, "main right after the first refusal: waiting it out took 10 minutes an app")
         self.assertIn("main", made[-1])
         self.assertNotIn("main", made[0])
+
+    def test_a_batch_that_stopped_halfway_is_picked_up(self):
+        """Dec 23, 2026: 21 apps were released, then one number was already taken: the run stopped, the Store's list never
+        got any of them and the 90-minute build was gone."""
+        sha = "a" * 40
+        rel = {"body": f"- x\n\nA quick update through the Hearth Store, for Hearth OS 1.18. SHA-256: {'b' * 64}\nBuilt from {sha}.\n",
+               "assets": [{"name": "app-1.18.3.tar.gz", "browser_download_url": "https://github.com/f", "size": 5}]}
+        self.assertEqual(WEB["fits"](rel, "app", "1.18.3", sha), ("https://github.com/f", "b" * 64, 5))
+        self.assertIsNone(WEB["fits"](rel, "app", "1.18.3", "c" * 40), "another commit's release is never taken for this one")
+        self.assertIsNone(WEB["fits"](None, "app", "1.18.3", sha))
+        self.assertEqual(WEB["bump"]("1.18.9"), "1.18.10")
+        self.assertIn("web-apps-send.py adopt", QU)
+        self.assertIn("name: ui-apps", QU, "the build is kept, so only the send runs again")
 
     def test_numbers(self):
         n = WEB["next_number"]

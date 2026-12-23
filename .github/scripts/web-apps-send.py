@@ -14,6 +14,8 @@ change they share is sent for all of them together):
 
     web-apps-send.py pack-ui TAR FOLDER CATALOG     FOLDER/<program>.tar.gz of each one in hearth-ui-build.sh's TAR
     web-apps-send.py send-ui FOLDER CATALOG         their releases and entries
+    web-apps-send.py adopt CATALOG SHA [PROGRAM...] releases already made from the commit SHA that never reached the list
+                                                    (a batch that stopped halfway): into the list, nothing built again
 """
 import hashlib
 import json
@@ -117,21 +119,79 @@ def send_ui(folder, catalog):
     send(folder, catalog, lambda d: ui_parts(d, have))
 
 
+def made(repo, tag):
+    """A published release with this tag: its words and its file's address and size, or None."""
+    r = subprocess.run(["gh", "api", f"repos/{repo}/releases/tags/{tag}"], capture_output=True, text=True)
+    if r.returncode != 0:
+        return None
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        return None
+
+
 def release(repo, app, v, file, title, text):
-    """Its release. GitHub refuses one now and then (403) and takes the same one minutes later: tried again, its own
-    half-made draft taken away first (never a published one); the last try's tag goes on main (the owner's yes, Dec 22)."""
+    """Its release: True when it's out. GitHub refuses a branch commit's tag now and then (403): the next tries put the
+    tag on main (the owner's yes, Dec 22; the commit it's built from is in its words), its own half-made draft taken away
+    first (never a published one)."""
     tag = f"part-{app}-{v}"
     for n in range(1, 7):
-        at = "main" if n == 6 else os.environ["GITHUB_SHA"]
+        at = os.environ["GITHUB_SHA"] if n == 1 else "main"
         if subprocess.run(["gh", "release", "create", tag, file, "-R", repo, "--target", at, "--latest=false", "--title", title, "--notes", text]).returncode == 0:
-            return
+            return True
         if n < 6:
             print(f"::warning title=Its release::GitHub refused {app} {v}, try {n} of 6", flush=True)
-            time.sleep(n * 30)
+            time.sleep(n * 15)
             r = subprocess.run(["gh", "api", f"repos/{repo}/releases?per_page=20", "--jq", f'.[]|select(.draft and .tag_name=="{tag}")|.id'], capture_output=True, text=True)
             for i in r.stdout.split():
                 subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{repo}/releases/{i}"])
-    raise SystemExit(f"::error title=Store apps::{app} {v}'s release couldn't be made; the Store's list wasn't changed")
+    print(f"::error title=Store apps::{app} {v}'s release couldn't be made; it stays as it was in the Store's list", flush=True)
+    return False
+
+
+def fits(rel, app, v, sha):
+    """The part's file in a release made from the commit `sha`, as the list needs it: (address, SHA-256, size), or None."""
+    text = str((rel or {}).get("body") or "")
+    dig = re.search(r"SHA-256: ([0-9a-f]{64})", text)
+    if not dig or f"Built from {sha}." not in text:
+        return None
+    a = next((a for a in rel.get("assets") or [] if a.get("name") == f"{app}-{v}.tar.gz" and a.get("state", "uploaded") == "uploaded"), None)
+    return (a["browser_download_url"], dig.group(1), a["size"]) if a else None
+
+
+def bump(v):
+    a, b = v.rsplit(".", 1)
+    return f"{a}.{int(b) + 1}"
+
+
+def save(d, catalog, sent):
+    d["serial"] = int(d.get("serial", 0)) + 1
+    tmp = catalog + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as o:
+        json.dump(d, o, indent=2, ensure_ascii=False)
+        o.write("\n")
+    os.replace(tmp, catalog)
+    print(f"::notice title=Store apps::in the Store's list (serial {d['serial']}): {', '.join(sent)}")
+
+
+def adopt(catalog, sha, only):
+    with open(catalog, encoding="utf-8") as f:
+        d = json.load(f)
+    osv, repo, sent = os.environ["OS"], os.environ["GITHUB_REPOSITORY"], []
+    ids = only or [p["id"] for a in d["apps"] if (p := a.get("part")) and p.get("path") == p["id"] and not p.get("system")] + list(APPS)
+    for app in dict.fromkeys(ids):
+        e = entry(d, app)
+        v = next_number(e, osv)
+        rel = made(repo, f"part-{app}-{v}")
+        got = fits(rel, app, v, sha)
+        if not got:
+            continue
+        notes = [l[2:].strip() for l in rel["body"].split("\n\nA quick update")[0].splitlines() if l.startswith("- ")]
+        e["part"] = {"id": app, "version": v, "os": osv, "path": app, "url": got[0], "sha256": got[1], "size": got[2], "notes": notes}
+        sent.append(f"{e['name']} {v}")
+    if not sent:
+        raise SystemExit("::error title=Store apps::no release made from that commit is waiting")
+    save(d, catalog, sent)
 
 
 def entry(d, app):
@@ -149,29 +209,36 @@ def send(folder, catalog, which=lambda d: list(APPS) + GAMING):
     for app in todo:
         if not os.path.isfile(os.path.join(folder, app + ".tar.gz")):
             raise SystemExit(f"::error title=Web apps::{app} isn't built: nothing was sent")
-    sent = []
+    sent, left = [], []
     for app in todo:
         e = entry(d, app)
         v = next_number(e, osv)
-        name = f"{app}-{v}.tar.gz"
-        file = os.path.join(folder, name)
-        os.replace(os.path.join(folder, app + ".tar.gz"), file)
-        with open(file, "rb") as f:
-            data = f.read()
-        sha = hashlib.sha256(data).hexdigest()
-        text = "\n".join("- " + n for n in notes) + f"\n\nA quick update through the Hearth Store, for Hearth OS {osv}. SHA-256: {sha}\n"
-        text += f"Built from {os.environ['GITHUB_SHA']}.\n"
-        release(repo, app, v, file, f"{app} {v} (quick update for Hearth OS {osv})", text)
-        e["part"] = {"id": app, "version": v, "os": osv, "path": app,
-                     "url": f"https://github.com/{repo}/releases/download/part-{app}-{v}/{name}", "sha256": sha, "size": len(data), "notes": notes}
+        rel = made(repo, f"part-{app}-{v}")
+        while rel and not fits(rel, app, v, os.environ["GITHUB_SHA"]):
+            v = bump(v)     # that number is out already (a release the list never got): never used twice
+            rel = made(repo, f"part-{app}-{v}")
+        if rel:             # this very commit's, from a run that stopped: the same one goes in the list
+            url, sha, size = fits(rel, app, v, os.environ["GITHUB_SHA"])
+        else:
+            name = f"{app}-{v}.tar.gz"
+            file = os.path.join(folder, name)
+            shutil.copy2(os.path.join(folder, app + ".tar.gz"), file)
+            with open(file, "rb") as f:
+                data = f.read()
+            sha, size = hashlib.sha256(data).hexdigest(), len(data)
+            url = f"https://github.com/{repo}/releases/download/part-{app}-{v}/{name}"
+            text = "\n".join("- " + n for n in notes) + f"\n\nA quick update through the Hearth Store, for Hearth OS {osv}. SHA-256: {sha}\n"
+            text += f"Built from {os.environ['GITHUB_SHA']}.\n"
+            if not release(repo, app, v, file, f"{app} {v} (quick update for Hearth OS {osv})", text):
+                left.append(app)
+                continue
+        e["part"] = {"id": app, "version": v, "os": osv, "path": app, "url": url, "sha256": sha, "size": size, "notes": notes}
         sent.append(f"{e['name']} {v}")
-    d["serial"] = int(d.get("serial", 0)) + 1
-    tmp = catalog + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as o:
-        json.dump(d, o, indent=2, ensure_ascii=False)
-        o.write("\n")
-    os.replace(tmp, catalog)
-    print(f"::notice title=Web apps::in the Store's list (serial {d['serial']}): {', '.join(sent)}")
+    if not sent:
+        raise SystemExit("::error title=Store apps::none of them could be released; the Store's list wasn't changed")
+    save(d, catalog, sent)
+    if left:                # the ones that went out are for everyone now; these are said, never lost in the log
+        print(f"::error title=Store apps::not sent: {', '.join(left)}. Run it again for them")
 
 
 if __name__ == "__main__":
@@ -184,6 +251,8 @@ if __name__ == "__main__":
         pack_ui(a[1], a[2], a[3])
     elif a[:1] == ["send-ui"] and len(a) == 3:
         send_ui(a[1], a[2])
+    elif a[:1] == ["adopt"] and len(a) >= 3:
+        adopt(a[1], a[2], a[3:])
     elif a[:1] == ["has"] and len(a) == 2:
         sys.exit(0 if a[1] in APPS else 1)
     elif a[:1] == ["send"] and len(a) == 3:
