@@ -28,10 +28,26 @@ run settings-sections-75-search hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-se
 run settings-sections-76-system-all hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS_ALL=1 "$BIN/hearth-settings-app" --page sec-system
 run settings-sections-77-tablet hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS_ALL=1 "$BIN/hearth-settings-app" --page tablet
 # On Firebox: push to talk, and the typing help with sticky and slow keys on (kaccessrc, as Settings writes it)
-run settings-sections-78-push-to-talk-firebox hearth-settings 0 env "$SEC_ENV" FIREBOX_KEY_PAIRS=1 "$BIN/hearth-settings-app" --page push-to-talk
+run settings-sections-85-push-to-talk-firebox hearth-settings 0 env "$SEC_ENV" FIREBOX_KEY_PAIRS=1 "$BIN/hearth-settings-app" --page push-to-talk
 KEYS_HOME=/tmp/sec-keys && rm -rf "$KEYS_HOME" && mkdir -p "$KEYS_HOME"
 printf '[Keyboard]\nStickyKeys=true\nSlowKeys=true\nSlowKeysDelay=400\n\n[Mouse]\nMouseKeys=true\n' > "$KEYS_HOME/kaccessrc"
-run settings-sections-79-typing-help hearth-settings 0 env "$SEC_ENV" FIREBOX_ACCESS=1 XDG_CONFIG_HOME="$KEYS_HOME" "$BIN/hearth-settings-app" --page accessibility:from:22
+run settings-sections-86-typing-help hearth-settings 0 env "$SEC_ENV" FIREBOX_ACCESS=1 XDG_CONFIG_HOME="$KEYS_HOME" "$BIN/hearth-settings-app" --page accessibility:from:22
+# A mouse's extra buttons and dwell click (Dec 23, 2026): on Firebox (FIREBOX_POINTER, as it tells its apps), then greyed
+# with what they need on stock labwc; the settings are ones saved before
+PT=/tmp/sec-pointer
+rm -rf "$PT" && mkdir -p "$PT/nimbus"
+printf '[ButtonRebinds][Mouse]\nExtraButton1=Key,Ctrl+C\nExtraButton3=Key,Meta+Tab\n' > "$PT/kcminputrc"
+XDG_CONFIG_HOME="$PT" python3 -B "$ROOT/hosts/linux/desktop/shell/hearth-access" set '{"dwellClick": true, "dwellDelay": 1200, "dwellClickType": "double"}' > /dev/null || echo "::error title=dwell::its settings weren't saved"
+chmod -R a+rwX "$PT"
+run settings-sections-78-mouse-buttons hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse:buttons
+run settings-sections-79-mouse-press hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse-buttons:press
+run settings-sections-80-mouse-labwc hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" "$BIN/hearth-settings-app" --page mouse:buttons
+run settings-sections-81-mouse-page hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse
+run settings-sections-82-dwell hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page accessibility:from:23
+run settings-sections-83-dwell-labwc hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" "$BIN/hearth-settings-app" --page accessibility:from:23
+swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+run settings-sections-84-mouse-buttons-150 hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse:buttons
+swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
 # Your devices with Tailscale and Hearth Link as one list (board 3): a pretend Hearth Link answering for this CI PC
 FAKE_SHELL=/tmp/sec-shell
 rm -rf "$FAKE_SHELL" && mkdir -p "$FAKE_SHELL"

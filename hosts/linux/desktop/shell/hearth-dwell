@@ -5,8 +5,8 @@ pressing Esc stops the countdown, and after a click (or Esc) nothing more happen
 rests again, so it can never keep clicking. Every click is a press and its release together (no drag, no held
 button), so no button is ever left down. Off by default (accessibility.json "dwellClick").
 
-Mantel on KWin only (HEARTH_WM=kwin): where the pointer is comes from a small KWin script (workspace.cursorPos,
-loaded through KWin's Scripting D-Bus API) that tells this service over D-Bus (org.hearth.Dwell); labwc has no way to
+Mantel on KWin only (HEARTH_WM=kwin; Firebox has its own, hosts/firebox/src/input/dwell.c): where the pointer is comes from a small KWin script (workspace.cursorPos,
+loaded through KWin's Scripting D-Bus API) that tells this service over D-Bus (org.hearth.Dwell); stock labwc has no way to
 tell a program where the pointer is. The clicks go through a virtual mouse (/dev/uinput with python3-evdev, the
 same access hearth-pad and hearth-type have; udev rule 70-hearth-uinput.rules), so they land where the pointer is.
 Esc: while a ring fills, the script's "Hearth: cancel the dwell click" action gets the Esc key (kglobalaccel); it is

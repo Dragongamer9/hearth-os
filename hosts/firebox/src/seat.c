@@ -26,6 +26,8 @@
 #include "input/input.h"
 #include "input/keyboard.h"
 #include "input/access-keys.h"
+#include "input/dwell.h"
+#include "input/mouse-buttons.h"
 #include "input/key-state.h"
 #include "labwc.h"
 #include "output.h"
@@ -653,6 +655,13 @@ handle_new_virtual_keyboard(struct wl_listener *listener, void *data)
 	seat_add_device(seat, input);
 }
 
+void
+seat_add_virtual_keyboard(struct wlr_keyboard *keyboard)
+{
+	seat_add_device(&server.seat,
+		new_keyboard(&server.seat, &keyboard->base, true));
+}
+
 static void
 handle_focus_change(struct wl_listener *listener, void *data)
 {
@@ -732,6 +741,8 @@ seat_init(void)
 	wl_list_init(&seat->tablet_pads);
 
 	input_handlers_init(seat);
+	mouse_buttons_reload();
+	dwell_reload();
 }
 
 void
@@ -801,6 +812,8 @@ seat_reconfigure(void)
 	keyboard_reset_current_keybind();
 	keyboard_forget_held_release();
 	access_keys_reload();
+	mouse_buttons_reload();
+	dwell_reload();
 	wl_list_for_each(input, &seat->inputs, link) {
 		switch (input->wlr_input_device->type) {
 		case WLR_INPUT_DEVICE_KEYBOARD:

@@ -1,4 +1,5 @@
-// Dwell click (1.14, Settings › Accessibility): rest the pointer and it clicks. hearth-dwell does the work (where the
+// Dwell click on KWin (1.14, Settings › Accessibility; on Firebox, Hearth's desktop, Firebox does it and draws the ring
+// itself: hosts/firebox/src/input/dwell.c, so nothing here runs there): rest the pointer and it clicks. hearth-dwell does the work (where the
 // pointer is, through a KWin script; the click, through a virtual mouse); this draws its ring at the pointer while it
 // fills, on the screen the pointer is on. Clicks go through the ring and it never takes the keyboard. Runs only while
 // "dwellClick" is on in accessibility.json (hearth-access saves it) and only on Mantel on KWin; Esc is given back to

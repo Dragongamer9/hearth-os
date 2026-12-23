@@ -203,6 +203,105 @@ class TypingHelp(unittest.TestCase):
             self.assertIn('"%s"' % k, c)
 
 
+class PointerHelp(unittest.TestCase):
+    """Dwell click and a mouse's extra buttons only worked on KWin (Dec 23, 2026). Firebox does both, from the same files."""
+    FB = SHELL.parents[2] / 'firebox'
+
+    def session(self, d, **more):
+        """A stand-in for Firebox that ends when it's told to read its settings again, and the session's environment."""
+        import subprocess, sys
+        wm = subprocess.Popen([sys.executable, '-c', 'import signal; signal.signal(signal.SIGHUP, lambda *_: None); print("up", flush=True); signal.pause()'],
+                              stdout=subprocess.PIPE, text=True)
+        wm.stdout.readline()
+        env = {k: v for k, v in os.environ.items() if k not in ('HEARTH_WM', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_CONFIG_DIRS', 'FIREBOX_POINTER')}
+        env.update(HOME=d, XDG_CONFIG_HOME=d + '/.config', XDG_CACHE_HOME=d + '/.cache', LABWC_PID=str(wm.pid), **more)
+        return wm, env
+
+    def go(self, env, tool, *a, stdin=''):
+        import json, subprocess, sys
+        r = subprocess.run([sys.executable, str(SHELL / tool)] + list(a), input=stdin, capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
+    def test_dwell_click_is_saved_and_firebox_told(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            wm, env = self.session(d, FIREBOX_POINTER='1')
+            try:
+                st = self.go(env, 'hearth-access', 'status')
+                self.assertTrue(st['available']['dwell'])
+                self.assertFalse(st['settings']['dwellClick'])
+                r = self.go(env, 'hearth-access', 'set', '{"dwellClick": true, "dwellDelay": 700}')
+                self.assertEqual(r['problems'], {})
+                self.assertEqual(wm.wait(10), 0)
+                saved = json.loads(pathlib.Path(d, '.config', 'nimbus', 'accessibility.json').read_text())
+                self.assertEqual((saved['dwellClick'], saved['dwellDelay']), (True, 700))
+            finally:
+                wm.kill(); wm.wait(); wm.stdout.close()
+
+    def test_stock_labwc_says_it_needs_firebox(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            wm, env = self.session(d)
+            try:
+                self.assertFalse(self.go(env, 'hearth-access', 'status')['available']['dwell'])
+                self.assertFalse(self.go(env, 'hearth-kwin-settings', 'status')['buttons'])
+                r = self.go(env, 'hearth-access', 'set', '{"dwellClick": true}')
+                self.assertIn('Firebox', r['problems']['dwellClick'])
+                self.assertIsNone(wm.poll())                      # labwc isn't made to read everything again for nothing
+            finally:
+                wm.kill(); wm.wait(); wm.stdout.close()
+
+    def test_it_never_shows_on_where_it_cant_click(self):
+        page = (SHELL / 'SetAccessibility.qml').read_text()
+        self.assertIn('checked: page.dwellHere && !!page.s.dwellClick', page)
+        rust = (SHELL.parents[2] / 'hearth-ui' / 'apps' / 'settings' / 'src' / 'cats' / 'a11y.rs').read_text()
+        self.assertIn('let dw = dwell_here && kit::b_of(&sv, "dwellClick");', rust)
+
+    def test_a_mouse_button_is_saved_and_firebox_told(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            wm, env = self.session(d, FIREBOX_POINTER='1')
+            try:
+                self.assertTrue(self.go(env, 'hearth-kwin-settings', 'status')['buttons'])
+                self.go(env, 'hearth-kwin-settings', 'mouse-rebind', 'ExtraButton1', stdin='Key,Ctrl+C')
+                self.assertEqual(wm.wait(10), 0)
+                self.assertIn('[ButtonRebinds][Mouse]\nExtraButton1=Key,Ctrl+C', pathlib.Path(d, '.config', 'kcminputrc').read_text())
+            finally:
+                wm.kill(); wm.wait(); wm.stdout.close()
+
+    def test_firebox_reads_what_settings_writes(self):
+        dwell = (self.FB / 'src' / 'input' / 'dwell.c').read_text()
+        a = load(SHELL / 'hearth-access', 'hearth_access_pointer')
+        for k in [k for k in a.DEFAULTS if k.startswith('dwell')]:
+            self.assertIn('"%s"' % k, dwell)
+        for k in a.DWELL_KINDS[1:]:                               # (left is what it is when nothing else fits)
+            self.assertIn('"\\"%s\\""' % k, dwell)
+        self.assertIn('number_of(text, "dwellDelay", 1000, 300, 3000)', dwell)
+        self.assertIn('number_of(text, "dwellTolerance", 10, 3, 40)', dwell)
+        # every key the page offers has a name Firebox knows (the rest are xkb's own names or one character)
+        buttons = (self.FB / 'src' / 'input' / 'mouse-buttons.c').read_text()
+        page = (SHELL.parents[2] / 'hearth-ui' / 'apps' / 'settings' / 'src' / 'cats' / 'bt_mouse.rs').read_text()
+        for name in set(re.findall(r'"((?:Volume|Media) \w+|Del|Ins|PgUp|PgDown)"\.into\(\)', page)) | {'Volume Up', 'Media Play'}:
+            self.assertIn('{ "%s", ' % name, buttons)
+
+    def test_left_and_right_can_never_change(self):
+        """A mouse whose left button does something else can't put it back: Firebox has no place for them at all."""
+        c = (self.FB / 'src' / 'input' / 'mouse-buttons.c').read_text()
+        self.assertIn('case BTN_LEFT:\n\tcase BTN_RIGHT:\n\t\treturn -1;', c)
+        self.assertNotIn('"LeftButton"', c)
+        self.assertNotIn('"RightButton"', c)
+
+    def test_nothing_runs_while_dwell_click_is_off(self):
+        c = (self.FB / 'src' / 'input' / 'dwell.c').read_text()
+        self.assertEqual(c.count('wl_event_loop_add_timer('), 1)
+        off, on = c.split('if (!set.on) {\n\t\tif (timer)', 1)[1].split('if (!timer) {', 1)
+        self.assertIn('wl_event_source_remove(timer);', off)      # off: no timer at all
+        self.assertIn('wl_event_loop_add_timer(', on)
+        for q in ('Dwell.qml',):                                  # and Mantel's own part stays KWin's
+            self.assertIn('proc.running = root.kwin && root.wanted', (SHELL / q).read_text())
+
+
 class Power(Home):
     def setUp(self):
         super().setUp()

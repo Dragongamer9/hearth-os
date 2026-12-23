@@ -570,7 +570,7 @@ ShellRoot {
     // 1.14: Caps Lock, Num Lock, the keyboard layout and the microphone (SystemOsd.qml), and the extra
     // panels (ExtraPanels.qml) with the bar and dock editor (BarDockEdit.qml): loaded by file name, so a problem in one only loses it.
     Loader { source: "SystemOsd.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the keyboard and microphone messages (SystemOsd.qml) couldn't load") }
-    // Dwell click's ring (Settings › Accessibility, hearth-dwell): only does anything on KWin while it's turned on.
+    // Dwell click's ring (Settings › Accessibility, hearth-dwell): only does anything on KWin while it's turned on (Firebox draws its own).
     Loader { source: "Dwell.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: dwell click (Dwell.qml) couldn't load") }
     // The overhaul's bar and dock editor (desk-09), by file name: a problem there only loses the editor
     Loader { id: barDockEdit; source: "BarDockEdit.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the bar and dock editor (BarDockEdit.qml) couldn't load") }

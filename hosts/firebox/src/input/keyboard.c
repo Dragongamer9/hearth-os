@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "input/keyboard.h"
 #include "input/access-keys.h"
+#include "input/dwell.h"
 #include <assert.h>
 #include <string.h>
 #include <stdlib.h>
@@ -712,6 +713,11 @@ handle_key(struct wl_listener *listener, void *data)
 	struct keyboard *keyboard = wl_container_of(listener, keyboard, key);
 	struct wlr_keyboard_key_event *event = data;
 
+	if (dwell_key(keyboard, event)) {
+		/* Hearth: Esc stopped the dwell click's ring */
+		idle_manager_notify_activity(keyboard->base.seat->wlr_seat);
+		return;
+	}
 	if (access_keys_filter(keyboard, event)) {
 		/* Hearth's typing help: not a key press that counts (yet) */
 		idle_manager_notify_activity(keyboard->base.seat->wlr_seat);
