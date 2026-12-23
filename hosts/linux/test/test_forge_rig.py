@@ -112,6 +112,7 @@ class WhatItFound(unittest.TestCase):
         self.assertEqual(R.hints_from_words('it has 12 legs and a tail'), {'legs': 12, 'tail': True})
         self.assertEqual(R.hints_from_words('six arms, no legs'), {'arms': 6, 'legs': 0})
         self.assertEqual(R.hints_from_words('no legs, two wings, no tail'), {'legs': 0, 'wings': 2, 'tail': False})
+        self.assertEqual(R.hints_from_words('it faces the other way'), {'turned': True})
         d, _, _ = made('tendril')
         rig, v, t = R.rig_from_rigger(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-unirig.glb'))
         out = R.finish(d, rig, v, t, opts={'says': 'six arms, no legs'})

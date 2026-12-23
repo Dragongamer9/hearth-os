@@ -2188,7 +2188,7 @@ def run_rig(d):
                 raise Fail('%s\'s own code isn\'t installed yet: press Get again' % m['name'])
         if not os.path.isfile(os.path.join(d, 'model.glb')):
             raise Fail('Its model isn\'t made yet')
-        hints = R.hints_from_words(ask.get('says', ''))
+        hints = R.hints_of(d, ask.get('says', ''))
         tried, best = [], None
         js, bn = R.G.glb_read(os.path.join(d, 'model.glb'))
         verts, tris, _ = R.model_points(js, bn)

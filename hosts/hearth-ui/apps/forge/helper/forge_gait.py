@@ -381,7 +381,14 @@ def body(sk, hints=None):
         fwd = (0.0, 0.0, 1.0)
     else:
         fwd = norm(along)
-        if fa[1] > fb[1] + 0.05 * height:
+        front = (hints or {}).get('front')
+        if front and abs(dot(fwd, front)) > 0.35:
+            # made from a picture: it looks at whoever looks at the picture (a wolf's raised tail read as its head)
+            if dot(fwd, front) < 0:
+                fwd = mul(fwd, -1.0)
+        elif fa[1] > fb[1] + 0.05 * height:
+            fwd = mul(fwd, -1.0)
+        if (hints or {}).get('turned'):
             fwd = mul(fwd, -1.0)
     side_ax = norm(cross(UP, fwd))  # +: the body's left (glTF: +X is left when facing +Z)
     centre = mul(add(fa, fb), 0.5) if not upright else sk.wp[root]

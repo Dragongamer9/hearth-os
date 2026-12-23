@@ -189,6 +189,18 @@ class Bodies(unittest.TestCase):
         self.assertTrue(self.read(creature(legs=4, tail=True))['tail'])
         self.assertFalse(self.read(creature(legs=4))['tail'])
 
+    def test_a_picture_says_which_way_it_faces(self):
+        """A wolf whose raised tail was higher than its head walked backwards (Dec 23, 2026)."""
+        sk = G.Skeleton(creature(legs=4, tail=True))
+        was = G.body(sk)['forward']
+        for front in (was, G.mul(was, -1.0)):
+            bd = G.body(sk, {'front': list(front)})
+            self.assertGreater(G.dot(bd['forward'], front), 0.99)
+            self.assertEqual(len(bd['legs']), 4)
+            self.assertLess(G.dot(G.body(sk, {'front': list(front), 'turned': True})['forward'], front), -0.99, 'told it faces the other way')
+        side = (was[2], 0.0, -was[0])
+        self.assertGreater(G.dot(G.body(sk, {'front': list(side)})['forward'], was), 0.99, 'drawn from the side: its shape decides')
+
     def test_no_skeleton_says_so(self):
         with self.assertRaises(G.Fail):
             G.Skeleton({'nodes': [], 'skins': []})

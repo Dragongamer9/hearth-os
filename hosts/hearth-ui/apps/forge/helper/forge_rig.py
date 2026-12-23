@@ -943,6 +943,17 @@ def hints_from_words(s):
         out['head'] = False
     elif re.search(r'\bhead\b', w):
         out['head'] = True
+    if re.search(r'\b(?:faces?|facing|looks?|looking|walks?|goes)\s+(?:the\s+)?(?:other way|wrong way|backwards?|other direction)\b', w):
+        out['turned'] = True
+    return out
+
+
+def hints_of(d, says):
+    """What the words say the body is, and for one made from a picture, that it looks at whoever looks at the picture
+    (its front is the model's +Z): Dec 23, 2026, a wolf with a raised tail walked backwards."""
+    out = hints_from_words(says)
+    if any(os.path.isfile(os.path.join(d, f)) for f in ('photo.png', 'photo-cut.png')):
+        out['front'] = [0.0, 0.0, 1.0]
     return out
 
 
@@ -993,7 +1004,7 @@ def finish(d, rig=None, verts=None, tris=None, opts=None, rigger='', secs=0, tri
         verts, tris, _ = model_points(js, bn)
     raw_rig = rig
     rig = rig.copy()
-    hints = hints_from_words(opts.get('says', ''))
+    hints = hints_of(d, opts.get('says', ''))
     bones = opts.get('bones', 'usual')
     if bones == 'fewer':
         fewer(rig)
@@ -1153,7 +1164,7 @@ def edit(d, e):
         ask = read_json(os.path.join(d, 'rig-ask.json'), {})
         if ask.get('mirror', 'mirror') == 'mirror':
             # its other side moves with it (Left and right: Mirror)
-            sk, bd = body_of(rig, hints_from_words(ask.get('says', '')))
+            sk, bd = body_of(rig, hints_of(d, ask.get('says', '')))
             c, left = sk.wp[bd['root']], bd['left']
             refl = lambda p: G.sub(p, G.mul(left, 2 * G.dot(G.sub(p, c), left)))
             if abs(G.dot(G.sub(rig.pos[j], c), left)) > 0.02 * bd['size']:
