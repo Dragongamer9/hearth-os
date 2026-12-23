@@ -114,8 +114,8 @@ stick is erased):
 
 1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
    It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
-2. Put it on the stick with **Make a bootable USB** in Hearth, or with balenaEtcher on Windows or a Mac: pick the file, pick
-   the stick, start. Nothing needs unpacking first except the zip.
+2. Put it on the stick with balenaEtcher (Windows, Mac or Linux; free, from balena.io): pick the file, pick the stick, start.
+   Nothing needs unpacking first except the zip.
 3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,
    **F11** or **F12** on the desktop, **Volume down** held on the ROG Ally. Pick the stick (its name, or "UEFI: ...").
    If the PC says the stick isn't allowed, turn Secure Boot off in its settings (Hearth from scratch isn't signed yet).
