@@ -354,18 +354,33 @@ impl Paint for Backdrop {
         let (w, h) = (s.width, s.height);
         match v.frame {
             Frame::Neon => {
-                // The sunset grid: lines running away to the horizon, and across, closer together further off.
-                let top = h - 210.0;
-                f.fill_rectangle(Point::new(0.0, top), Size::new(w, 210.0), down(Point::new(0.0, top), Point::new(0.0, h), &[(0.0, a(v.glow, 0.0)), (1.0, v.glow)]));
+                // The page's floor: a sheet with lines 80 and 40 apart, laid back 55 degrees and seen from 400 away,
+                // its near edge 40 below the screen.
+                let (sin, cos) = 55f32.to_radians().sin_cos();
+                let at = |x: f32, d: f32| {
+                    let k = 400.0 / (400.0 + d * sin);
+                    Point::new(w / 2.0 + x * k, h + 40.0 - d * cos * k)
+                };
+                let (half, deep) = (w * 0.6, 340.0);
+                let sheet = Path::new(|b| {
+                    b.move_to(at(-half, 0.0));
+                    for q in [at(half, 0.0), at(half, deep), at(-half, deep)] {
+                        b.line_to(q);
+                    }
+                    b.close();
+                });
                 let line = Stroke { style: Style::Solid(v.soft2), width: 1.0, ..Stroke::default() };
-                for i in -24..=24 {
-                    let x = i as f32 * 80.0;
-                    f.stroke(&Path::line(Point::new(w / 2.0 + x * 0.42, top), Point::new(w / 2.0 + x * 1.35, h)), line);
+                let mut x = -half;
+                while x <= half {
+                    f.stroke(&Path::line(at(x, 0.0), at(x, deep)), line);
+                    x += 80.0;
                 }
-                for i in 0..9 {
-                    let t = (i as f32 / 8.0).powf(1.8);
-                    f.stroke(&Path::line(Point::new(0.0, top + 210.0 * t), Point::new(w, top + 210.0 * t)), line);
+                let mut d = 0.0;
+                while d <= deep {
+                    f.stroke(&Path::line(at(-half, d), at(half, d)), line);
+                    d += 40.0;
                 }
+                f.fill(&sheet, down(at(0.0, deep), at(0.0, 0.0), &[(0.0, a(v.glow, 0.0)), (1.0, v.glow)]));
             }
             Frame::Wood => {
                 let mut x = 0.0;
@@ -449,25 +464,37 @@ pub fn ping<'a, M: 'a>(v: &Vars, t: Option<u32>) -> Element<'a, M> {
 
 /// A panel's shape in the look with cut corners: two of them, top left and bottom right.
 #[derive(Clone, PartialEq)]
-struct Cut(Color, Option<Color>, f32);
+struct Cut {
+    from: Color,
+    to: Color,
+    line: Option<(Color, f32)>,
+    corner: f32,
+}
 impl Paint for Cut {
     fn paint(&self, f: &mut canvas::Frame, s: Size) {
-        let (w, h, c) = (s.width, s.height, self.2);
-        let p = Path::new(|b| {
-            b.move_to(Point::new(c, 0.0));
-            for q in [(w, 0.0), (w, h - c), (w - c, h), (0.0, h), (0.0, c)] {
-                b.line_to(Point::new(q.0, q.1));
-            }
-            b.close();
-        });
-        f.fill(&p, self.0);
-        if let Some(l) = self.1 {
-            f.stroke(&p, Stroke { style: Style::Solid(l), width: 1.5, ..Stroke::default() });
+        // the line is inside the shape, as on the page
+        let shape = |i: f32| {
+            let (w, h, c) = (s.width - i, s.height - i, self.corner + i * 0.41);
+            Path::new(|b| {
+                b.move_to(Point::new(i + c, i));
+                for q in [(w, i), (w, h - c), (w - c, h), (i, h), (i, i + c)] {
+                    b.line_to(Point::new(q.0, q.1));
+                }
+                b.close();
+            })
+        };
+        if self.from == self.to {
+            f.fill(&shape(0.0), self.from);
+        } else {
+            f.fill(&shape(0.0), down(Point::ORIGIN, Point::new(s.width, 0.0), &[(0.0, self.from), (1.0, self.to)]));
+        }
+        if let Some((c, width)) = self.line {
+            f.stroke(&shape(width / 2.0), Stroke { style: Style::Solid(c), width, ..Stroke::default() });
         }
     }
 }
-pub fn cut<'a, M: 'a>(fill: Color, line: Option<Color>, corner: f32) -> Element<'a, M> {
-    pic(Cut(fill, line, corner), Length::Fill, Length::Fill)
+pub fn cut<'a, M: 'a>((from, to): (Color, Color), line: Option<(Color, f32)>, corner: f32) -> Element<'a, M> {
+    pic(Cut { from, to, line, corner }, Length::Fill, Length::Fill)
 }
 
 /// A dashed outline (the "hold the pair button" tile).

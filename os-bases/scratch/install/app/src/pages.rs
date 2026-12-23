@@ -40,7 +40,7 @@ fn eyebrow<'a>(s: &str, c: Color) -> E<'a> {
 fn panel<'a>(v: &Vars, bg: Color, line: Color, inner: container::Container<'a, Msg>, seen: bool) -> E<'a> {
     let ring = seen.then_some((v.accent, 3.0));
     if v.frame == Frame::Chamfer {
-        return stack![inner].push_under(draw::cut(bg, Some(if seen { v.accent } else { v.accent_line }), 12.0)).into();
+        return stack![inner].push_under(draw::cut((bg, bg), Some(if seen { (v.accent, 3.0) } else { (v.accent_line, 1.0) }), 12.0)).into();
     }
     let l = if seen { ring } else { Some((line, 1.0)) };
     inner.style(style(bg, v.r, l, Shadow::default())).into()
@@ -80,8 +80,14 @@ fn btn<'a>(a: &App, name: &str, label: &str, pic: Option<Icon>, how: B, lg: bool
     let mut c = container(r).center_y(h).padding([0.0, side]);
     c = if label.is_empty() { container(draw::icon(pic.unwrap_or(draw::POWER), ink, 20.0)).center_x(h).center_y(h) } else if label.chars().count() < 6 { container(c).center_x(120.0) } else { c };
     let el: E = match how {
-        B::Main if v.frame == Frame::Chamfer => stack![c].push_under(draw::cut(alpha(v.accent, dim), None, 10.0)).into(),
-        _ if v.frame == Frame::Chamfer => stack![c].push_under(draw::cut(if how == B::Ghost { Color::TRANSPARENT } else { v.panel2 }, None, 10.0)).into(),
+        _ if v.frame == Frame::Chamfer => {
+            let fill = match how {
+                B::Main => (alpha(v.accent, dim), alpha(v.btn_hi, dim)),
+                B::Plain => (v.panel2, v.panel2),
+                B::Ghost => (Color::TRANSPARENT, Color::TRANSPARENT),
+            };
+            stack![c].push_under(draw::cut(fill, on.then_some((v.text, 3.0)), 10.0)).into()
+        }
         B::Main => {
             let bg = draw::across(alpha(v.accent, dim), alpha(v.btn_hi, dim));
             let sh = Shadow { color: v.glow, offset: Vector::new(0.0, 10.0), blur_radius: 30.0 };
@@ -91,9 +97,9 @@ fn btn<'a>(a: &App, name: &str, label: &str, pic: Option<Icon>, how: B, lg: bool
         B::Ghost => c.into(),
     };
     // the main button always has its soft ring; the one with the focus the bright one
-    let ring = if on { v.accent } else if how == B::Main && !off { v.accent_line } else { Color::TRANSPARENT };
+    let ring = if v.frame == Frame::Chamfer { Color::TRANSPARENT } else if on { v.accent } else if how == B::Main && !off { v.accent_line } else { Color::TRANSPARENT };
     let (space, width) = if on { (3.0, 3.0) } else { (3.0, 3.0) };
-    let corner = if v.frame == Frame::Chamfer { 4.0 } else { round + space };
+    let corner = round + space;
     let el = container(el).padding(space + if on { width } else { 0.0 }).style(move |_: &Theme| container::Style { border: Border { color: ring, width, radius: corner.into() }, ..Default::default() });
     let el: E = if on { el.into() } else { container(el).padding(3.0).into() };
     stops::stop(el, name, Kind::Press)
@@ -142,10 +148,13 @@ fn wrap<'a>(v: Vec<E<'a>>) -> E<'a> {
     Row::with_children(v).spacing(4.0).wrap().vertical_spacing(4.0).into()
 }
 
+/// Room at each side of a scrolling part, so its bar is beside what it scrolls and never on it.
+const BAR: f32 = 10.0;
+
 /// A part of the page that scrolls when it doesn't fit.
 fn scroll<'a>(a: &App, inner: E<'a>) -> E<'a> {
     let v = a.v;
-    let s = scrollable(container(inner).padding(pad(6.0, 0.0, 16.0, 0.0)).width(Fill)).id("page").height(Fill).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(8.0).scroller_width(8.0))).style(move |t: &Theme, s| {
+    let s = scrollable(container(inner).padding(pad(6.0, BAR, 16.0, BAR)).width(Fill)).id("page").height(Fill).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(8.0).scroller_width(8.0))).style(move |t: &Theme, s| {
         let mut st = scrollable::default(t, s);
         st.vertical_rail.background = None;
         st.vertical_rail.scroller.background = v.panel3.into();
@@ -159,13 +168,13 @@ fn head<'a>(a: &App, title: &str, lead: String) -> E<'a> {
     let v = &a.v;
     let big = if v.big { 52.0 } else { 46.0 };
     let size = if a.size.width < 860.0 { 34.0 } else { big };
-    column![txt(title, size, Weight::ExtraBold, v.text).line_height(1.05), txt(lead, if v.big { 20.0 } else { 18.0 }, Weight::Normal, v.muted).line_height(1.45)].spacing(10.0).max_width(780).into()
+    column![txt(title, size, Weight::ExtraBold, v.text).line_height(1.05), txt(lead, if v.big { 20.0 } else { 18.0 }, Weight::Normal, v.muted).line_height(1.45)].spacing(10.0).max_width(780.0 + BAR).padding([0.0, BAR]).into()
 }
 
 /// A middle screen (.screen): 1000 wide (1140 for the drives), under the bar at the top, over the hints.
 fn screen<'a>(inner: Column<'a, Msg>, width: f32) -> E<'a> {
     // (the page's widths have its 40 on each side in them)
-    container(container(inner).max_width(width - 80.0).height(Fill)).center_x(Fill).height(Fill).padding(pad(105.0, 40.0, 63.0, 40.0)).into()
+    container(container(inner).max_width(width - 80.0 + 2.0 * BAR).height(Fill)).center_x(Fill).height(Fill).padding(pad(105.0, 40.0 - BAR, 63.0, 40.0 - BAR)).into()
 }
 
 // ------------------------------------------------------------------ Welcome
@@ -249,7 +258,7 @@ fn welcome<'a>(a: &'a App) -> E<'a> {
     }
     let short = a.size.height <= 740.0;
     let narrow = a.size.width <= 860.0;
-    let h1 = if narrow { 48.0 } else if short { 50.0 } else if v.big { 70.0 } else { 62.0 };
+    let h1 = if narrow { 48.0 } else if a.size.height < 700.0 { 50.0 } else if v.big { 70.0 } else { 62.0 };
     let turned = ["", "90°", "180°", "270°"][a.turn as usize % 4];
     let rot = if turned.is_empty() { btn(a, "rot", "", Some(draw::ROTATE), B::Plain, false, false) } else { btn(a, "rot", turned, None, B::Plain, false, false) };
     let buttons = Row::with_children([
@@ -364,8 +373,8 @@ fn internet<'a>(a: &'a App) -> E<'a> {
     let list = stops::inside("page", || list);
     screen(
         column![
-            eyebrow("OPTIONAL", v.accent), gap(1.0, 6.0), head(a, "Connect to the internet", "Not needed: everything is on this USB stick. Online, your time zone is found for you and the Wi-Fi network comes along to Hearth OS.".into()), gap(1.0, 24.0),
-            scroll(a, list), acts(vec![btn(a, "back", "Back", None, B::Ghost, false, false), btn(a, "next", if online { "Next" } else { "Skip" }, None, B::Main, false, false)]),
+            container(eyebrow("OPTIONAL", v.accent)).padding([0.0, BAR]), gap(1.0, 6.0), head(a, "Connect to the internet", "Not needed: everything is on this USB stick. Online, your time zone is found for you and the Wi-Fi network comes along to Hearth OS.".into()), gap(1.0, 24.0),
+            scroll(a, list), container(acts(vec![btn(a, "back", "Back", None, B::Ghost, false, false), btn(a, "next", if online { "Next" } else { "Skip" }, None, B::Main, false, false)])).padding([0.0, BAR]),
         ],
         1000.0,
     )
@@ -389,7 +398,7 @@ fn drive_card<'a>(a: &App, d: &Value, i: usize, many: usize) -> E<'a> {
     let dim = if small { 0.45 } else { 1.0 };
     let words = |s: String, z: f32, w: Weight, c: Color| txt(s, z, w, alpha(c, c.a * dim)).wrapping(text::Wrapping::None);
     let mut c = column![
-        pic(v, if d["tran"] == "usb" { draw::USB } else { draw::DRIVE }, 44.0, 24.0), gap(1.0, 18.0), container(words(hearth_ui::ui::fit(d["model"].as_str().unwrap_or("Drive"), if many == 1 { 28 } else { 20 }), 24.0, Weight::Bold, v.text)).clip(true), gap(1.0, 5.0),
+        pic(v, if d["tran"] == "usb" { draw::USB } else { draw::DRIVE }, 44.0, 24.0), gap(1.0, 18.0), container(words(hearth_ui::ui::fit(d["model"].as_str().unwrap_or("Drive"), if many == 1 { 28 } else { 19 }), 24.0, Weight::Bold, v.text)).clip(true), gap(1.0, 5.0),
         container(words(format!("{} · {tran} · {}", gb(&d["size"]), d["dev"].as_str().unwrap_or("")), 15.0, Weight::Normal, v.muted)).clip(true), space().height(Fill),
     ];
     if small {
@@ -453,7 +462,7 @@ fn drive<'a>(a: &'a App) -> E<'a> {
         }
         b.push(btn(a, "use", "Use this drive", None, B::Main, false, false));
     }
-    screen(column![head(a, "Where should Hearth OS go?", lead), gap(1.0, 18.0), container(body).height(Fill), acts(b)], 1140.0)
+    screen(column![head(a, "Where should Hearth OS go?", lead), gap(1.0, 18.0), container(body).padding([0.0, BAR]).height(Fill), container(acts(b)).padding([0.0, BAR])], 1140.0)
 }
 
 /// The red (or, for free space, the accent's) round picture over a question (.warnbig).
@@ -562,7 +571,7 @@ fn you<'a>(a: &'a App) -> E<'a> {
     screen(
         column![
             head(a, "About you", "Your account on this PC. You can change all of it later in Settings.".into()), gap(1.0, 18.0), scroll(a, c.into()),
-            acts(vec![btn(a, "back", "Back", None, B::Ghost, false, false), btn(a, "next", "Next", None, B::Main, false, !a.you_ok())]),
+            container(acts(vec![btn(a, "back", "Back", None, B::Ghost, false, false), btn(a, "next", "Next", None, B::Main, false, !a.you_ok())])).padding([0.0, BAR]),
         ],
         1000.0,
     )
@@ -606,7 +615,7 @@ fn time<'a>(a: &'a App) -> E<'a> {
     screen(
         column![
             head(a, "Time zone", if a.found { "We found it from your internet connection. Change it if it's wrong.".into() } else { "Pick where you are. (Online, Hearth OS finds it for you.)".into() }), gap(1.0, 18.0), scroll(a, c.into()),
-            acts(vec![btn(a, "back", "Back", None, B::Ghost, false, false), btn(a, "next", "Next", None, B::Main, false, false)]),
+            container(acts(vec![btn(a, "back", "Back", None, B::Ghost, false, false), btn(a, "next", "Next", None, B::Main, false, false)])).padding([0.0, BAR]),
         ],
         1000.0,
     )
@@ -639,13 +648,13 @@ fn review<'a>(a: &'a App) -> E<'a> {
         if i > 0 {
             c = c.push(container(space()).height(1.0).width(Fill).style(style(v.line, 0.0, None, Shadow::default())));
         }
-        c = c.push(row![txt(k, 17.0, Weight::Normal, v.muted).width(if a.size.width <= 860.0 { 130.0 } else { 200.0 }), container(e).width(Fill)].padding([12.5, 0.0]));
+        c = c.push(row![txt(k, 17.0, Weight::Normal, v.muted).width(if a.size.width <= 860.0 { 130.0 } else { 200.0 }), container(e).width(Fill)].padding([if a.size.height <= 740.0 { 8.5 } else { 12.5 }, 0.0]));
     }
     let sum = panel(v, v.panel, v.line, container(c).padding([6.0, 26.0]).width(Fill), false);
     screen(
         column![
             head(a, "Ready to install", if free { "One last look. Hearth OS goes into the free space as soon as you start.".into() } else { "One last look. The drive is erased as soon as you start.".into() }), gap(1.0, 18.0), scroll(a, sum),
-            acts(vec![btn(a, "back", "Back", None, B::Ghost, false, false), btn(a, "install", "Install Hearth OS", None, B::Main, true, false)]),
+            container(acts(vec![btn(a, "back", "Back", None, B::Ghost, false, false), btn(a, "install", "Install Hearth OS", None, B::Main, true, false)])).padding([0.0, BAR]),
         ],
         1000.0,
     )
