@@ -67,7 +67,7 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   everything in order and closes the disks.
 - **The desktop**: nimbus-session, unchanged, starting in Desktop Mode; Firebox (`hosts/firebox`, wlroots and SceneFX inside), stock labwc when it can't run, Xwayland
   for X11 programs. Firehold and Mantel in Rust are out of this system.
-- **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`);
+- **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`; the log says what's written on each picture);
   `tests.d/72-install-screens.sh` installs from the USB stick with the keyboard and starts the result (`session/drive_install.py`).
 - **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
@@ -185,6 +185,10 @@ because it uses the session part's PAM and polkit).
 - **Programs**: `qt/programs.list` has every program Mantel and its helpers start: there (`have`), another part's, or missing and what that
   means. `qt/programs.py` reads them from the source; the test fails when Mantel starts using one that isn't on the list.
 - **Fonts**: `qt/fonts.list` (font files as their makers release them, pinned and checked). Prebuilt: fonts are drawn, not compiled.
+- **Checked** in the started system (`checks.d/10-qt.sh`): the programs run, Python has what the helpers import, all of Mantel's QML files (but the one
+  that wants QtMultimedia) load, a window is drawn with OpenGL, and Mantel itself comes up (picture: hearth-scratch-mantel.png). `qt/desk.py` starts the
+  desktop for it: labwc without a screen, or Firehold until that's gone. Drawn in software on a virtual PC; no real graphics card yet.
+- **`recipes/list.d/89-qt-needs.list`** repeats lines of 30-session so this part builds by itself: delete it where 30-session.list is in.
 - **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
   styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
 ## Games (the games part)

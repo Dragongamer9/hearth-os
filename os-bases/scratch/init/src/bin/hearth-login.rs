@@ -223,7 +223,12 @@ fn forget() {
 }
 
 fn signed_in() -> bool {
-    std::fs::read_dir("/run/systemd/sessions").into_iter().flatten().flatten().any(|e| {
+    signed_in_at(Path::new("/run/systemd/sessions"))
+}
+
+/// (logind also keeps a pipe beside each session's file, NAME.ref: reading one waits until the session ends.)
+fn signed_in_at(dir: &Path) -> bool {
+    std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_file())).any(|e| {
         let t = std::fs::read_to_string(e.path()).unwrap_or_default();
         t.lines().any(|l| l == "CLASS=user") && t.lines().any(|l| l == "STATE=active" || l == "STATE=online" || l == "ACTIVE=1")
     })
@@ -459,6 +464,21 @@ mod tests {
         assert!(config(Way::Text, None, false).contains("agreety"));
         let i = config(Way::Card, None, true);
         assert!(i.contains("hearth-greeter-start installer") && !i.contains("root"), "the installer's window manager isn't root: {i}");
+    }
+
+    #[test]
+    fn logind_pipes_are_left_alone() {
+        let d = std::env::temp_dir().join(format!("hearth-login-sessions-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = std::ffi::CString::new(d.join("c1.ref").to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(p.as_ptr(), 0o600) }, 0);
+        // held open for writing, as logind does: reading it would never end
+        let _held = std::fs::OpenOptions::new().read(true).write(true).open(d.join("c1.ref")).unwrap();
+        std::fs::write(d.join("c1"), "CLASS=greeter\nSTATE=active\n").unwrap();
+        assert!(!signed_in_at(&d));
+        std::fs::write(d.join("2"), "CLASS=user\nSTATE=active\n").unwrap();
+        assert!(signed_in_at(&d));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

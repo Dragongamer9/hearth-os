@@ -4,7 +4,7 @@
   desk.py SECONDS COMMAND...
 
 labwc without a screen when it's there; otherwise (until it is) Firehold on the test PC's screen. Prints which one, runs the
-command with WAYLAND_DISPLAY set, stops everything, and ends with the command's own code (3: no desktop came up, and its log)."""
+command with WAYLAND_DISPLAY set (QT_DESK=Firehold: only on that one), stops everything, and ends with the command's own code (3: no desktop came up, and its log)."""
 import os
 import shutil
 import signal
@@ -54,6 +54,8 @@ def main(argv):
     seconds, cmd = int(argv[1]), argv[2:]
     found = False
     for name, begin in ways():
+        if os.environ.get("QT_DESK", name) != name:
+            continue
         found = True
         if os.path.exists(MARK):
             os.remove(MARK)

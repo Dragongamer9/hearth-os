@@ -59,6 +59,9 @@ fn first(etc: &Path, users: &Path) -> ! {
     }
     let _ = std::fs::create_dir_all(&home);
     let said = layout::person_folders(&home);
+    if mode == "always" {
+        layout::lock_on_wake(&home);
+    }
     own(&home, p.uid, p.gid);
     let _ = std::fs::set_permissions(&home, std::os::unix::fs::PermissionsExt::from_mode(0o700));
     for d in ["apps", "games"] {

@@ -3,7 +3,7 @@
 # byte what they were.   70-install.sh OUT
 . "$(dirname "$0")/../install/vm.sh"
 test_system
-SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' good 'hearth.test.run=/dev/vdb'
+SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4'
 plan() { # MODE DISK ID
   printf '{"mode":"%s","disk":"%s","id":"%s","user":{"name":"sam","full":"Sam Smith","password":"correct horse"},"hostname":"sams-pc","timezone":"America/Chicago","keyboard":{"layout":"de"},"signin":"start","look":{"name":"glass","mode":"dark"},"kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}\n' "$1" "$2" "$3"
 }
