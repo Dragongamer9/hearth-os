@@ -7,7 +7,7 @@ if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_LIBDIR="$PKG_
   -DENABLE_INTROSPECTION=OFF -DENABLE_DOCUMENTATION=OFF -DENABLE_BUBBLEWRAP_SANDBOX=OFF -DENABLE_JOURNALD_LOG=OFF -DENABLE_GAMEPAD=OFF -DENABLE_SPELLCHECK=OFF -DENABLE_MINIBROWSER=OFF \
   -DENABLE_WEBDRIVER=OFF -DENABLE_SPEECH_SYNTHESIS=OFF -DENABLE_PDFJS=ON -DUSE_LIBHYPHEN=OFF -DUSE_WOFF2=OFF -DUSE_AVIF=OFF -DUSE_JPEGXL=OFF -DUSE_LCMS=OFF -DUSE_LIBBACKTRACE=OFF \
   -DUSE_LIBSECRET=OFF -DUSE_SYSTEM_SYSPROF_CAPTURE=OFF -DUSE_GSTREAMER_TRANSCODER=ON -DUSE_LIBDRM=ON -DUSE_GBM=ON -DUSE_SYSTEM_UNIFDEF=OFF > cmake-setup.log 2>&1; then
-  echo "error: WebKitGTK's cmake setup failed:"; grep -B2 -A12 -iE 'CMake Error|not found|missing' cmake-setup.log | head -80; exit 1
+  echo "error: WebKitGTK's cmake setup failed:"; grep -A12 -E 'CMake Error|Could NOT find' cmake-setup.log | tail -80; exit 1
 fi
 timeout "${WEBKIT_TIME:-300m}" ninja -C build > ninja.log 2>&1 || { echo "error: WebKitGTK didn't build (or ran out of time: $(tail -1 ninja.log | cut -c1-200)):"; grep -E -A12 'error:|FAILED:|ld returned' ninja.log | cut -c1-600 | head -80; exit 1; }
 DESTDIR="$sys" ninja -C build install > /dev/null

@@ -27,7 +27,7 @@ jobs:
           mkdir -p $s/usr/lib/pkgconfig; cp $s/usr/lib/x86_64-linux-gnu/pkgconfig/*.pc $s/usr/lib/pkgconfig/
           # (Ubuntu's curl asks for libraries of its own that Hearth's doesn't)
           sed -i '/^Requires.private/d; /^Libs.private/d' $s/usr/lib/pkgconfig/libcurl.pc
-          for t in gcc g++ ar ranlib strip readelf nm objcopy objdump ld as; do ln -s "$(command -v $t)" $GITHUB_WORKSPACE/out/toolchain/bin/x86_64-hearth-linux-gnu-$t; done
+          for t in gcc g++ ar ranlib strip readelf nm objcopy objdump ld as strings; do ln -s "$(command -v $t)" $GITHUB_WORKSPACE/out/toolchain/bin/x86_64-hearth-linux-gnu-$t; done
       - name: The recipes, going on past one that fails
         run: |
           sed -i '/^mesa /d;/^wireplumber /d' os-bases/scratch/recipes/list
@@ -44,3 +44,4 @@ jobs:
           grep -E '^(harfbuzz|webkitgtk)' os-bases/scratch/recipes/list.d/55-webkit.list > /tmp/w; rm os-bases/scratch/recipes/list.d/*.list; cp /tmp/w os-bases/scratch/recipes/list.d/55.list; : > os-bases/scratch/recipes/list
           os-bases/scratch/cbase.sh out 2>&1 | tail -90
 # 2
+# 3
