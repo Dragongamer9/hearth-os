@@ -19,8 +19,7 @@ jobs:
       - name: What an earlier run built (BUILT)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p out; id=$(tr -dc 0-9 < os-bases/scratch/BUILT)
-          gh run download "$id" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built; ls out
+          os-bases/scratch/apps/built.sh out; ls out
       - name: Tools
         run: |
           sudo apt-get update -qq
@@ -33,7 +32,7 @@ jobs:
         run: cd os-bases/scratch/services/hearth-sys && cargo test -- --test-threads=1
       - name: The C groundwork, going on after one that fails
         run: |
-          s=os-bases/scratch; all=$s/recipes/list.d/20-services.list; bad=; tries=0; cp $all /tmp/all; cp $s/recipes/list /tmp/list; : > all.log
+          s=os-bases/scratch; find $s/recipes/list.d -name '*.list' ! -name '20-*' -delete; all=$s/recipes/list.d/20-services.list; bad=; tries=0; cp $all /tmp/all; cp $s/recipes/list /tmp/list; : > all.log
           while ! bash $s/cbase.sh out > cbase.log 2>&1; do cat cbase.log >> all.log
             n=$(grep -E '^::group::' cbase.log | tail -1 | sed 's/::group:://; s/ .*//')
             echo "=================== FAILED: $n"; sed -n "/^::group::$n /,\$p" cbase.log | tail -60 | cut -c1-300
@@ -46,13 +45,13 @@ jobs:
       - name: The system, without the desktop
         run: |
           cd os-bases/scratch
-          sed '/^echo "::group::Firehold/,/^echo "::endgroup::"/d' build.sh > build-mini.sh
-          rm -f parts.d/62-handheld.sh checks.d/62-handheld.sh checks.d/60-devices.sh   # the devices part's own
+          sed '/^echo "::group::Hearth.s apps/,/^echo "::endgroup::"/d' build.sh > build-mini.sh
+          for d in parts.d checks.d; do find $d -name '*.sh' ! -name '2*' ! -name 60-devices.sh -delete; done; rm -f checks.d/60-*   # the others' own
           r=0; bash build-mini.sh ../../out > /tmp/build.log 2>&1 || r=$?; grep -E '::(notice|warning|error)|^error|^\+' /tmp/build.log | cut -c1-600 || true; [ $r = 0 ] || { tail -60 /tmp/build.log | cut -c1-400; exit 1; }
       - name: Keep what was built (for BUILT)
         if: ${{ !cancelled() }}
         run: |
-          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-switches kernel-devel modules uutils uutils-version brush brush-version ntpd-rs rust-tools mesa-clc 2>/dev/null); ls -la ../built.tar.zst
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-switches kernel-devel modules firmware-* ucode.img uutils uutils-version brush brush-version ntpd-rs rust-tools mesa-clc 2>/dev/null); ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: scratch-built, path: built.tar.zst, retention-days: 7, compression-level: 0, if-no-files-found: ignore }
@@ -62,8 +61,8 @@ jobs:
             -nic user,model=virtio-net-pci -device intel-hda -device hda-duplex -nic user,model=e1000e \
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 || true
-          tr -d '\r' < boot.log | grep -aE '20-services|SOUND|services:|drivers:|Kernel panic' | cut -c1-600
-          grep -aq 'CHECK-OK 20-services' boot.log
+          tr -d '\r' < boot.log | grep -aE '2[0-9]-services|SOUND|services:|drivers:|Kernel panic' | cut -c1-600
+          for c in 20-services 22-services-wifi 23-services-sound; do grep -aq "CHECK-OK $c" boot.log || { echo "$c isn't right"; bad=1; }; done; [ -z "$bad" ]
       - name: Kept across a restart
         if: ${{ !cancelled() }}
         run: bash os-bases/scratch/tests.d/20-services.sh out
@@ -73,3 +72,4 @@ jobs:
       - run: '[ -z "$(tr -d " \n" < bad.txt)" ]'
 # Wed Dec 23 08:52:41 CST 2026
 # Wed Dec 23 10:04:40 CST 2026
+# Wed Dec 23 10:48:45 CST 2026

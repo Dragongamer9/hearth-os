@@ -1,4 +1,10 @@
 # The network: NetworkManager (Settings, Network & internet). A cable works by itself; Wi-Fi you joined is joined again.
 # Saved networks are in /var/lib/NetworkManager, on the data partition.
-run = /bin/sh -c "[ -x /bin/NetworkManager ] || exit 0; until [ -S /run/dbus/system_bus_socket ]; do sleep 0.2; done; mkdir -p /run/NetworkManager /var/lib/NetworkManager/system-connections; chmod 700 /var/lib/NetworkManager/system-connections; exec /bin/hearth-sys run root net_admin,net_raw,net_bind_service,net_broadcast,chown,dac_override,fowner,kill,setuid,setgid,setpcap,sys_chroot -- /bin/NetworkManager --no-daemon"
+if = /bin/NetworkManager
+needs = dbus
+after = firewall, system, wifi, polkit
+before-run = -/bin/hearth-devices wait
+before-run = /bin/sh -c "mkdir -p /run/NetworkManager /var/lib/NetworkManager/system-connections; chmod 700 /var/lib/NetworkManager/system-connections"
+run = /bin/hearth-sys run root net_admin,net_raw,net_bind_service,net_broadcast,chown,dac_override,fowner,kill,setuid,setgid,setpcap,sys_chroot -- /bin/NetworkManager --no-daemon
+ready = bus org.freedesktop.NetworkManager
 restart = always
