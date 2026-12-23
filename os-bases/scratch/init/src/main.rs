@@ -372,7 +372,8 @@ dir 'C:\Users\hearth' | wc -l"#;
         manager.tick();
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    let beat = read("/run/heartbeat");
+    // (Empty for a moment each second, while it's being written: looked at again.)
+    let beat = (0..20).map(|_| read("/run/heartbeat")).find(|b| !b.is_empty() || { std::thread::sleep(std::time::Duration::from_millis(100)); false }).unwrap_or_default();
     say(&format!("heartbeat service wrote: {beat}"));
     ok &= !beat.is_empty();
     if let Some(pid) = manager.pid("heartbeat") {
