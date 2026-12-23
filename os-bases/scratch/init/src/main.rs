@@ -248,7 +248,10 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         say(&format!("FILES-KEPT: your files have seen {n} start(s) on this disk"));
     }
     // The terminal speaks C:\: Hearth's Windows commands in the shell (brush), with hearth-win for the paths.
-    if std::path::Path::new("/bin/hearth-win").exists() {
+    if !["/bin/python3", "/usr/bin/python3"].iter().any(|p| std::path::Path::new(p).exists()) {
+        // Hearth's Windows commands are Python's since 1.18: with it in the system this is a check like the others.
+        say("NOT CHECKED: the terminal's C:\\ commands (they need Python, which isn't in this system yet)");
+    } else if std::path::Path::new("/bin/hearth-win").exists() {
         let script = r#". /usr/share/hearth/shell/windows-commands.bash
 cd 'C:\Users\hearth\Documents' && pwd
 md 'C:\Users\hearth\Documents\From the terminal'
