@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 309,
+  "serial": 310,
   "apps": [
     {
       "id": "command-center",
@@ -1077,15 +1077,17 @@
       "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-link",
-        "version": "1.18.17",
+        "version": "1.18.18",
         "os": "1.18",
         "path": "hearth-link",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.17/hearth-link-1.18.17.tar.gz",
-        "sha256": "c1e918ab8ab78d21549b32eadcee4ba85e3ad8134dfb960375a9ce074fc438ff",
-        "size": 12097756,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.18/hearth-link-1.18.18.tar.gz",
+        "sha256": "9fbad1401f04da7f207adfa1ef6c70f22933808aaf4db9cc2ffb161ef7f16ec5",
+        "size": 12130060,
         "notes": [
-          "Your devices help each other: caches and model files kept in another device's spare RAM, only your own devices, encrypted",
-          "Ithil's model can run on your strong PC"
+          "Remote play no longer stops with \"the PC ended the stream\" right after it starts",
+          "Connecting no longer waits for another device that's asleep",
+          "The picture's quality climbs back up after a slow moment",
+          "Update it on both PCs"
         ]
       }
     },
