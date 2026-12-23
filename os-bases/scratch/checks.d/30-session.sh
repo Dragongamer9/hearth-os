@@ -24,6 +24,8 @@ udevadm info /sys/class/input/event0 | grep -q ID_INPUT || no "udev doesn't know
 # --- logind
 loginctl list-seats --no-legend | grep -q seat0 || no "logind has no seat0"
 busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanPowerOff >/dev/null || no "logind doesn't answer on the bus"
+# (what's here is put back at the end: the checks after this one find the PC as it was)
+mkdir -p /run/t-etc; cp -a /etc/passwd /etc/group /etc/shadow /run/t-etc/
 # --- accounts: none can sign in without being made; PAM lets the right password in and not a wrong one
 grep -E '^(root|hearth|greeter|polkitd):[^!*]' /etc/shadow && no "a system account has a password"
 [ "$(hearth-people list)" = "[]" ] || no "somebody has an account before the first start"
@@ -37,6 +39,7 @@ printf 'wrong horse\0' | unix_chkpwd tess nullok && no "a wrong password was tak
 [ "$(su -s /bin/sh -c 'sudo -n id -u' tess 2>/dev/null)" = 0 ] && no "sudo without a password"
 echo 'tess:left horse' | chpasswd && printf 'left horse\0' | unix_chkpwd tess nullok || no "changing a password"
 useradd -m -c "Second One" second && usermod -aG audio second && id -nG second | grep -qw audio && userdel -r second || no "useradd, usermod, userdel"
+cp -a /run/t-etc/passwd /run/t-etc/group /run/t-etc/shadow /etc/; rm -f /etc/hearth/signin.json /etc/hearth/signin.json.bak; [ -d /home/hearth ] || mv /home/tess /home/hearth; chown -R 1000:1000 /home/hearth
 for b in sudo su pkexec passwd unix_chkpwd; do [ "$(stat -c '%u %a' $(readlink -f $(command -v $b)))" = "0 4755" ] || no "$b's rights: $(stat -c '%u %a' $(readlink -f $(command -v $b)))"; done
 # --- every program has its libraries
 for b in greetd agreety sudo labwc Xwayland xkbcomp loginctl pkexec udevadm bash; do ldd_out=$(/lib64/ld-linux-x86-64.so.2 --list "$(readlink -f "$(command -v $b)")" 2>&1) || no "$b: $ldd_out"; case "$ldd_out" in *"not found"*) no "$b: $(echo "$ldd_out" | grep 'not found')" ;; esac; done
