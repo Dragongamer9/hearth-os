@@ -57,7 +57,9 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   own off (`/etc/hearth/services-off`). One that fails is said and holds nothing up.
 - **Signing in**: Linux-PAM (`session/pam.d`), greetd, Hearth's login screen on stock labwc (`hearth-stage`), as its own account
   (`greeter`). `hearth-login` runs it: with the card's own driver, else drawn on the processor, else a text sign-in; `/run/hearth/started-ok` is made
-  only once the login screen or the desktop is really there. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
+  only once the login screen or the desktop is really there: it says so, and a look at the screen itself (grim) finds more than one color on it. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
+- **The installer** (`hearth.installer=1`, the USB stick) opens in place of the login screen: its window manager is the `greeter` account's, the app
+  itself root's, because it writes disks.
 - **Accounts** are the usual `/etc` files, kept on the data partition. With none yet, the first start's page (`session/first-start`) makes one, through a
   socket only the greeter can open and only then (`hearth-people first`). The stand-in account `hearth` holds its place until then and can't sign in.
 - **An administrator's things**: sudo-rs, and polkit with Hearth's rules and Mantel's own password window.
@@ -65,7 +67,8 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   everything in order and closes the disks.
 - **The desktop**: nimbus-session, unchanged, starting in Desktop Mode; Firebox (`hosts/firebox`, wlroots and SceneFX inside), stock labwc when it can't run, Xwayland
   for X11 programs. Firehold and Mantel in Rust are out of this system.
-- **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`).
+- **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`);
+  `tests.d/72-install-screens.sh` installs from the USB stick with the keyboard and starts the result (`session/drive_install.py`).
 - **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
 ## Installing, updating and starting (the install part, Dec 23, 2026)
