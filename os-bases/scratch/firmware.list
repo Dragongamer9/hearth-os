@@ -1,21 +1,83 @@
-# The firmware Hearth from scratch carries (firmware.sh): kernel.org's linux-firmware, only these makers' folders
-# and files. One a line: a folder or a file in linux-firmware. Nvidia's is for the GTX 16 / RTX 20 and newer (what NVK drives). (MediaTek's
-# Wi-Fi files are WIFI_* and BT_RAM_CODE_*; the Wi-Fi regulatory database isn't in linux-firmware.)
+# The firmware Hearth from scratch carries (firmware.sh), for the PCs people have. One a line: a folder or files in kernel.org's
+# linux-firmware, then what it's for. Phones', servers' and routers' are left out (three quarters of linux-firmware).
+# "version" and the other words with a number are what is fetched, each checked against its checksum.
 version 20261124
+# Intel's sound processors (laptops' speakers and microphones): the SOF project's own release, the only place it is
+sof-bin 2026.09.2 5f7bc30b2b5c1e6b0da55a33fc44e2b7f56ae9b06952edcde614f51ef6b943e1
+# Which Wi-Fi channels each country allows
+wireless-regdb 2026.09.03 b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94ebb34cbf58d
+# Intel processors' own fixes (AMD's are in linux-firmware)
+intel-ucode 20261110 989a5cd345808babee491da69ed80ae5741697bc87743a71d0ba611f3fd6afa5
+# How each PC's speakers, headphones and microphones are wired up (ALSA's use case manager)
+alsa-ucm-conf 1.2.16.1 cbfa3c34add2b22375536362a42a36b1488c1ee82503117730d62524ff653aa0
+
+# Graphics: AMD, Intel, Nvidia (GTX 16 / RTX 20 and newer: their GSP; older ones' small files)
 amdgpu
+radeon
 i915
 xe
+nvidia/gm20*
+nvidia/gp10[0-9]
+nvidia/gv100
 nvidia/tu1*
 nvidia/ga1*
 nvidia/ad1*
 nvidia/gb2*
+# The AI parts of newer processors
+amdnpu
+intel/vpu
+# Wi-Fi and Bluetooth: Intel, MediaTek (ROG Ally, Legion Go), Realtek, Qualcomm (Steam Deck OLED), Broadcom, Marvell
 intel/ibt-*
 iwlwifi-*
 intel/iwlwifi
 mediatek/mt7925*
+mediatek/mt7927*
 mediatek/BT_RAM_CODE_MT79*
 mediatek/WIFI_*MT79*
-ath11k
+mediatek/mt7610*
+mediatek/mt7650*
+mediatek/mt7662*
+mediatek/mt7663*
+mediatek/mt7668*
+mt7601u.bin
+mt7610e.bin
+mt7650e.bin
+mt7662*.bin
+ath9k_htc
+carl9170-1.fw
+ath10k/QCA6174
+ath10k/QCA9377
+ath10k/QCA9984
+ath11k/QCA2066
+ath11k/WCN6855
+ath11k/QCA6390
+ath12k/WCN7850
+qca
+brcm
+cypress
+mrvl/pcie8*
+mrvl/pcieusb8*
+mrvl/usb8*
+rtw88
 rtw89
-rtl_nic
+rtlwifi
 rtl_bt
+# Wired network
+rtl_nic
+tigon
+bnx2
+# Speakers' amplifiers (ROG Ally, Legion, laptops)
+cirrus
+ti/audio
+awinic
+TAS2*
+INT8*
+TIAS*
+# Webcams and sensors in newer laptops
+intel/ipu
+intel/vsc
+intel/ish
+# Makers' own (sensors, sound)
+LENOVO
+HP
+dell

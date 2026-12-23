@@ -1,12 +1,20 @@
-//! hearth-devices: loads the driver for anything plugged in after start (a pad, a USB stick, a dock), and passes
-//! the kernel's news on to libudev-zero (netlink group 4), so libinput sees pads and mice that come later. A
-//! service of hearth-init's (services/devices.service); hearth-init loads the drivers for what's in the PC at start
-//! (modules.rs). Rust in place of udev.
+//! hearth-devices: everything about parts, from the start on. It runs udev (systemd's own, built alone: /dev/disk/by-*, who
+//! may use what, what kind of input device each one is), loads the driver for anything plugged in after start (hearth-init
+//! loads the ones for what's in the PC; modules.rs), and puts back the brightness and the radios you turned off
+//! (hardware.rs). A service of hearth-init's (services/devices.service).
 //!
-//!   hearth-devices          keeps listening
+//!   hearth-devices          runs until it's stopped
+//!   hearth-devices wait     ends once the PC's parts are ready to use (20 seconds at most): the desktop starts after it
 //!   hearth-devices once     loads what's missing now and ends (tests)
 //!   modprobe NAME           (as /sbin/modprobe, a link to it) the kernel asking for a driver by name or alias
 
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use hearth_init::files::{mark, since_start_ms};
+use hearth_init::hardware::State;
 use hearth_init::modules::{self, Index, Report};
 
 fn socket(groups: u32) -> Option<i32> {
@@ -28,15 +36,6 @@ fn socket(groups: u32) -> Option<i32> {
     Some(fd)
 }
 
-fn send_group4(fd: i32, body: &[u8]) {
-    let mut sa: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
-    sa.nl_family = libc::AF_NETLINK as u16;
-    sa.nl_groups = 4;
-    unsafe {
-        libc::sendto(fd, body.as_ptr() as *const libc::c_void, body.len(), 0, &sa as *const _ as *const libc::sockaddr, std::mem::size_of::<libc::sockaddr_nl>() as u32);
-    }
-}
-
 fn tell(r: &Report) {
     if !r.loaded.is_empty() {
         println!("[hearth-devices] loaded {}", r.loaded.join(", "));
@@ -52,6 +51,12 @@ fn modprobe(args: &[String]) -> i32 {
     let want: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     let Some(name) = want.first() else { return 1 };
     let Some(ix) = Index::load() else { return 1 };
+    // modprobe --check NAME: is there such a driver? (loads nothing)
+    if args.iter().any(|a| a == "--check") {
+        let there = modules::loaded(name) || ix.built_in(name) || !ix.load_order(name).is_empty();
+        println!("{name} {}", if there { "is here" } else { "isn't in this kernel" });
+        return i32::from(!there);
+    }
     let mut names = vec![name.replace('-', "_")];
     if ix.load_order(&names[0]).is_empty() && !modules::loaded(&names[0]) {
         names = ix.drivers_for(name);
@@ -79,44 +84,193 @@ fn main() {
     if argv.get(1).map(String::as_str) == Some("modprobe") {
         std::process::exit(modprobe(&argv[2..]));
     }
-    let once = std::env::args().nth(1).as_deref() == Some("once");
-    let Some(ix) = Index::load() else {
-        println!("[hearth-devices] this kernel has no drivers to load");
-        if once {
+    match argv.get(1).map(String::as_str) {
+        Some("wait") => return wait(),
+        Some("once") => {
+            if let Some(ix) = Index::load() {
+                tell(&modules::coldplug(&ix));
+            }
             return;
         }
-        // Nothing to load, but libinput still wants the news.
-        return listen(None);
-    };
-    // Anything that turned up between hearth-init's pass and now.
-    tell(&modules::coldplug(&ix));
-    if once {
-        return;
+        _ => {}
     }
-    listen(Some(ix));
+    run();
 }
 
-fn listen(ix: Option<Index>) {
-    let Some(rx) = socket(1) else {
+const READY: &str = "/run/hearth/devices-ready";
+/// hearth-init's: the drivers for what's in the PC have been loaded.
+const DRIVERS: &str = "/run/hearth/drivers-loaded";
+
+static STOP: AtomicBool = AtomicBool::new(false);
+extern "C" fn stop(_: libc::c_int) {
+    STOP.store(true, Ordering::Relaxed);
+}
+
+fn there(p: &str) -> bool {
+    std::path::Path::new(p).exists()
+}
+
+fn until(most: Duration, what: impl Fn() -> bool) -> bool {
+    let t = Instant::now();
+    while !what() {
+        if t.elapsed() > most || STOP.load(Ordering::Relaxed) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
+fn wait() {
+    if !until(Duration::from_secs(20), || there(READY)) {
+        println!("[hearth-devices] the PC's parts weren't all ready after 20 seconds: going on without them");
+    }
+}
+
+fn udevadm(args: &[&str]) -> bool {
+    Command::new("/bin/udevadm").args(args).stdin(Stdio::null()).status().is_ok_and(|s| s.success())
+}
+
+fn start_udev() -> Option<Child> {
+    let _ = std::fs::remove_file("/run/udev/control");
+    match Command::new("/bin/udevd").stdin(Stdio::null()).spawn() {
+        Ok(c) => Some(c),
+        Err(e) => {
+            println!("[hearth-devices] couldn't start udev: {e}");
+            None
+        }
+    }
+}
+
+fn run() {
+    let _ = std::fs::create_dir_all("/run/hearth");
+    unsafe {
+        // Without "start the call again", so listening ends when it's asked to stop.
+        let mut a: libc::sigaction = std::mem::zeroed();
+        a.sa_sigaction = stop as *const () as usize;
+        libc::sigaction(libc::SIGTERM, &a, std::ptr::null_mut());
+        libc::sigaction(libc::SIGINT, &a, std::ptr::null_mut());
+    }
+    let _ = std::fs::remove_file(READY);
+    // Listening before anything else: nothing that shows up from here on is missed.
+    let rx = socket(1);
+    let state = Arc::new(State::system());
+    let queue = Arc::new(modules::Queue::default());
+    let ix = Index::load();
+    if let Some(ix) = &ix {
+        let n = modules::make_device_files(ix);
+        println!("[hearth-devices] {n} device files for drivers that load when they're opened");
+    }
+    let mut udev = there("/bin/udevd").then(start_udev).flatten();
+    if udev.is_some() {
+        until(Duration::from_secs(5), || there("/run/udev/control"));
+        // What was here before udev was: told to it again.
+        udevadm(&["trigger", "--type=subsystems", "--action=add"]);
+        udevadm(&["trigger", "--type=devices", "--action=add"]);
+    }
+    {
+        let state = state.clone();
+        let with_udev = udev.is_some();
+        std::thread::spawn(move || {
+            until(Duration::from_secs(15), || there(DRIVERS));
+            if with_udev {
+                udevadm(&["settle", "--timeout=10"]);
+            }
+            for l in state.put_back_lights("") {
+                println!("[hearth-devices] as before: {l}");
+            }
+            let _ = std::fs::write(READY, format!("{}\n", since_start_ms()));
+            mark("devices ready");
+            println!("[hearth-devices] ready");
+            state.follow_radios();
+        });
+    }
+    if let Some(ix) = ix {
+        let ix = Arc::new(ix);
+        // Two at a time: a slow driver (a dock's) doesn't hold up a pad's.
+        for _ in 0..2 {
+            let (ix, queue) = (ix.clone(), queue.clone());
+            std::thread::spawn(move || {
+                while let Some(alias) = queue.next() {
+                    let mut r = Report::default();
+                    modules::for_device(&ix, &alias, &mut r);
+                    tell(&r);
+                }
+            });
+        }
+    }
+    listen(rx, &queue, &state, &mut udev);
+    state.save_lights();
+    if let Some(mut u) = udev {
+        udevadm(&["control", "--exit"]);
+        until_gone(&mut u);
+    }
+}
+
+fn until_gone(u: &mut Child) {
+    for _ in 0..50 {
+        if let Ok(Some(_)) = u.try_wait() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let _ = u.kill();
+    let _ = u.wait();
+}
+
+fn listen(rx: Option<i32>, queue: &modules::Queue, state: &State, udev: &mut Option<Child>) {
+    let Some(rx) = rx else {
         println!("[hearth-devices] couldn't listen to the kernel");
+        while !STOP.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_secs(1));
+        }
         return;
     };
-    let tx = socket(0);
     let mut buf = vec![0u8; 16384];
-    loop {
+    let mut lights_changed: Option<Instant> = None;
+    let mut udev_again = Instant::now();
+    while !STOP.load(Ordering::Relaxed) {
+        // Asleep until there's news; every 30 seconds it looks whether udev is still there. The brightness is saved once
+        // it has stayed the same for 2 seconds, not at every step of a slider.
+        let ms = if lights_changed.is_some() { 2_000 } else { 30_000 };
+        let mut p = libc::pollfd { fd: rx, events: libc::POLLIN, revents: 0 };
+        let r = unsafe { libc::poll(&mut p, 1, ms) };
+        if lights_changed.is_some_and(|t| t.elapsed() >= Duration::from_secs(2)) {
+            state.save_lights();
+            lights_changed = None;
+        }
+        if let Some(u) = udev {
+            if let Ok(Some(s)) = u.try_wait() {
+                if udev_again.elapsed() > Duration::from_secs(2) {
+                    println!("[hearth-devices] udev stopped ({s}): starting it again");
+                    udev_again = Instant::now();
+                    if let Some(n) = start_udev() {
+                        *u = n;
+                    }
+                }
+            }
+        }
+        if r <= 0 {
+            continue;
+        }
         let n = unsafe { libc::recv(rx, buf.as_mut_ptr() as *mut libc::c_void, buf.len(), 0) };
         if n <= 0 {
             continue;
         }
-        let msg = &buf[..n as usize];
-        let Some((_, env)) = modules::uevent(msg) else { continue };
-        if let (Some(ix), Some("add"), Some(alias)) = (&ix, env.get("ACTION").map(String::as_str), env.get("MODALIAS")) {
-            let mut r = Report::default();
-            modules::for_device(ix, alias, &mut r);
-            tell(&r);
+        let Some((_, env)) = modules::uevent(&buf[..n as usize]) else { continue };
+        let get = |k: &str| env.get(k).map(String::as_str);
+        match (get("ACTION"), get("SUBSYSTEM")) {
+            (Some("change"), Some("backlight")) => lights_changed = Some(Instant::now()),
+            (Some("add"), Some("backlight" | "leds")) => {
+                let name = get("DEVPATH").and_then(|p| p.rsplit('/').next()).unwrap_or("");
+                for l in state.put_back_lights(name) {
+                    println!("[hearth-devices] as before: {l}");
+                }
+            }
+            _ => {}
         }
-        if let Some(tx) = tx {
-            send_group4(tx, &modules::rebroadcast_body(msg));
+        if let (Some("add"), Some(alias)) = (get("ACTION"), get("MODALIAS")) {
+            queue.push(alias.to_string());
         }
     }
 }
