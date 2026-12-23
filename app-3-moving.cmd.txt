@@ -1,0 +1,5 @@
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+{"note":"Changes places with preview","landing":"preview","parts":[["tabs",0,0,1180,46],["address",0,46,1180,62],["toolbar",0,108,1180,52],["sidebar",934,161,246,579],["folder",159,161,529,535],["status",159,696,529,44],["split",688,161,246,579],["preview",0,161,158,579]]}

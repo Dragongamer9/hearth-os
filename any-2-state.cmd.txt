@@ -1,0 +1,5 @@
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+{"shown":true,"surf":"screen","picked":"hero","name":"Console dashboard","fresh":true,"dirty":false,"match":false,"error":"","made":false,"blocks":[["me",0,0,6,1],["corner",17,0,7,1],["hero",0,2,8,5],["more",8,2,16,5],["things",0,8,24,4],["guide",18,0,6,14]]}

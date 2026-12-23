@@ -1,0 +1,5 @@
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"sidebar","unreadable":false,"editor":true,"said":"Sidebar moved to the right.","customize":"","added":[],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it…"]}
