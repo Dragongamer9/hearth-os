@@ -1,0 +1,389 @@
+//! Drive letters, the Windows way, by the same rules and in the same file as the Debian edition's
+//! hearth_drive_letters.py (hosts/linux/desktop/shell): C: is always Hearth and never stored; every other drive (by
+//! its file system's UUID, "uuid:<as lsblk shows it>") gets the next free letter from D: to Y: the first time it's
+//! seen (Z: is how Windows apps see the whole system); once a drive has a letter it keeps it, unplugged too, and a
+//! letter never moves to another drive by itself. Kept in ~/.config/hearth/drive-letters.json
+//! (Users\<you>\AppData\Roaming\hearth), {"version": 1, "drives": {key: {letter, name, path, kind, since}}}, written
+//! whole and safely (.bak beside it) and only when a drive is new or its place changed; a file that can't be read is
+//! put back from its .bak, or kept aside as .broken-<time> (never written over).
+//!
+//! Each drive is opened at /run/media/<you>/<letter>; the drives there now are listed in /run/hearth/drives.json.
+
+use std::path::{Path, PathBuf};
+
+/// A filesystem found on a partition or disk.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Found {
+    pub kind: &'static str,
+    /// Stays the same for this filesystem (its UUID or serial number).
+    pub id: String,
+    pub label: String,
+}
+
+fn at(b: &[u8], from: usize, len: usize) -> Option<&[u8]> {
+    b.get(from..from + len)
+}
+
+fn text(b: &[u8]) -> String {
+    String::from_utf8_lossy(b).trim_end_matches(['\0', ' ']).trim().to_string()
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// A UUID as lsblk shows it: 8-4-4-4-12, lower case.
+fn dashed(b: &[u8]) -> String {
+    let h = hex(b);
+    format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
+}
+
+/// A FAT or exFAT serial number as lsblk shows it: XXXX-XXXX.
+fn serial(b: &[u8]) -> String {
+    let h = hex(b).to_uppercase();
+    format!("{}-{}", &h[0..4], &h[4..8])
+}
+
+/// Reads what kind of filesystem the first 72 KiB of a disk hold (no C library: the superblocks, read here).
+pub fn probe(b: &[u8]) -> Option<Found> {
+    // ext2/3/4: magic 0xEF53 at 1080
+    if at(b, 1080, 2) == Some(&[0x53, 0xEF]) {
+        return Some(Found { kind: "ext4", id: dashed(at(b, 1128, 16)?), label: text(at(b, 1144, 16)?) });
+    }
+    // NTFS, exFAT: their names at 3
+    if at(b, 3, 8) == Some(b"NTFS    ") {
+        let mut s = at(b, 72, 8)?.to_vec();
+        s.reverse();
+        return Some(Found { kind: "ntfs3", id: hex(&s).to_uppercase(), label: String::new() });
+    }
+    if at(b, 3, 8) == Some(b"EXFAT   ") {
+        let mut s = at(b, 100, 4)?.to_vec();
+        s.reverse();
+        return Some(Found { kind: "exfat", id: serial(&s), label: String::new() });
+    }
+    // FAT32 (82) or FAT12/16 (54), with the boot sector's signature
+    if at(b, 510, 2) == Some(&[0x55, 0xAA]) {
+        if at(b, 82, 5) == Some(b"FAT32") {
+            let mut s = at(b, 67, 4)?.to_vec();
+            s.reverse();
+            return Some(Found { kind: "vfat", id: serial(&s), label: text(at(b, 71, 11)?) });
+        }
+        if at(b, 54, 3) == Some(b"FAT") {
+            let mut s = at(b, 39, 4)?.to_vec();
+            s.reverse();
+            return Some(Found { kind: "vfat", id: serial(&s), label: text(at(b, 43, 11)?) });
+        }
+    }
+    // btrfs at 64 KiB
+    if at(b, 0x10040, 8) == Some(b"_BHRfS_M") {
+        return Some(Found { kind: "btrfs", id: dashed(at(b, 0x10020, 16)?), label: text(at(b, 0x1012b, 64)?) });
+    }
+    // a CD or DVD (ISO 9660)
+    if at(b, 0x8001, 5) == Some(b"CD001") {
+        let label = text(at(b, 0x8028, 32)?);
+        return Some(Found { kind: "iso9660", id: format!("iso-{}", text(at(b, 0x832d, 16)?)), label });
+    }
+    None
+}
+
+pub const LETTERS: &str = "DEFGHIJKLMNOPQRSTUVWXY";
+
+/// The remembered letters (drive-letters.json's "drives").
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Letters {
+    pub drives: serde_json::Map<String, serde_json::Value>,
+    /// Anything else in the file, kept as it was.
+    pub rest: serde_json::Map<String, serde_json::Value>,
+}
+
+fn valid(t: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
+    match serde_json::from_str::<serde_json::Value>(t) {
+        Ok(serde_json::Value::Object(m)) => Some(m),
+        _ => None,
+    }
+}
+
+impl Letters {
+    pub fn file(home: &Path) -> PathBuf {
+        home.join(".config/hearth/drive-letters.json")
+    }
+
+    /// Missing: none yet. Damaged: put back from .bak; with no good .bak it's kept aside (.broken-<time>) and the
+    /// letters start again from what's seen next.
+    pub fn load(file: &Path) -> (Letters, Option<String>) {
+        let bak = PathBuf::from(format!("{}.bak", file.display()));
+        let from = |m: serde_json::Map<String, serde_json::Value>| {
+            let mut rest = m;
+            let drives = match rest.remove("drives") {
+                Some(serde_json::Value::Object(d)) => d
+                    .into_iter()
+                    .filter(|(_, v)| v.get("letter").and_then(|l| l.as_str()).is_some_and(|l| l.len() == 1 && LETTERS.contains(&l.to_uppercase())))
+                    .collect(),
+                _ => Default::default(),
+            };
+            Letters { drives, rest }
+        };
+        let Ok(t) = std::fs::read_to_string(file) else { return (Letters::default(), None) };
+        if let Some(m) = valid(&t) {
+            return (from(m), None);
+        }
+        if let Some(m) = std::fs::read_to_string(&bak).ok().and_then(|t| valid(&t)) {
+            let _ = std::fs::copy(&bak, file);
+            return (from(m), Some(format!("{} couldn't be read: put back from its .bak", file.display())));
+        }
+        let kept = format!("{}.broken-{}", file.display(), now());
+        let _ = std::fs::rename(file, &kept);
+        (Letters::default(), Some(format!("{} couldn't be read: kept aside as {kept}, the letters start again", file.display())))
+    }
+
+    pub fn text(&self) -> String {
+        let mut m = self.rest.clone();
+        m.insert("drives".into(), serde_json::Value::Object(self.drives.clone()));
+        m.entry("version").or_insert(1.into());
+        serde_json::to_string_pretty(&serde_json::Value::Object(m)).unwrap_or_default() + "\n"
+    }
+
+    /// Written whole: the old file becomes the .bak, the new one is written beside it and moved over.
+    pub fn save(&self, file: &Path) -> std::io::Result<()> {
+        if let Some(d) = file.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        if file.exists() {
+            std::fs::copy(file, format!("{}.bak", file.display()))?;
+        }
+        let tmp = PathBuf::from(format!("{}.tmp", file.display()));
+        std::fs::write(&tmp, self.text())?;
+        std::fs::rename(&tmp, file)?;
+        unsafe { libc::sync() };
+        Ok(())
+    }
+
+    pub fn letter_of(&self, key: &str) -> Option<char> {
+        self.drives.get(key)?.get("letter")?.as_str()?.chars().next()
+    }
+
+    /// This drive's letter: the one it has, else the next free one (D: to Y:) given to it now. Returns the letter
+    /// (None when every one is taken) and whether the file changed (a new drive, or its place moved).
+    pub fn assign(&mut self, key: &str, name: &str, path: &str, kind: &str) -> (Option<char>, bool) {
+        if let Some(l) = self.letter_of(key) {
+            let entry = self.drives.get_mut(key).and_then(|v| v.as_object_mut());
+            if let Some(e) = entry {
+                if !path.is_empty() && e.get("path").and_then(|p| p.as_str()) != Some(path) {
+                    e.insert("path".into(), path.into());
+                    return (Some(l), true);
+                }
+            }
+            return (Some(l), false);
+        }
+        let taken: Vec<char> = self.drives.keys().filter_map(|k| self.letter_of(k)).collect();
+        let Some(free) = LETTERS.chars().find(|c| !taken.contains(c)) else { return (None, false) };
+        self.drives.insert(key.to_string(), serde_json::json!({"letter": free.to_string(), "name": name, "path": path, "kind": kind, "since": now()}));
+        (Some(free), true)
+    }
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// A drive that's mounted now.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drive {
+    pub letter: char,
+    pub dev: String,
+    /// The file system (vfat, ext4...).
+    pub kind: &'static str,
+    /// usb, sd, optical or drive (kind_of).
+    pub cat: &'static str,
+    pub id: String,
+    pub label: String,
+    pub path: PathBuf,
+    pub read_only: bool,
+}
+
+/// The partitions and disks that may be drives: everything in /sys/class/block but Hearth's own partitions
+/// (HEARTH-*), the disk Hearth started from, loop and RAM devices, and the devices named in `skip`.
+pub fn candidates(skip: &[String]) -> Vec<String> {
+    let mut v = Vec::new();
+    let Ok(rd) = std::fs::read_dir("/sys/class/block") else { return v };
+    let mut hearth_disks = Vec::new();
+    let mut all = Vec::new();
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let uevent = std::fs::read_to_string(e.path().join("uevent")).unwrap_or_default();
+        if name.starts_with("loop") || name.starts_with("ram") || name.starts_with("zram") {
+            continue;
+        }
+        let partition = e.path().join("partition").exists();
+        if uevent.lines().any(|l| l.starts_with("PARTNAME=HEARTH-")) {
+            // its disk is Hearth's (C:)
+            if let Ok(real) = std::fs::canonicalize(e.path()) {
+                if let Some(parent) = real.parent().and_then(|p| p.file_name()) {
+                    hearth_disks.push(parent.to_string_lossy().to_string());
+                }
+            }
+            continue;
+        }
+        all.push((name, partition));
+    }
+    for (name, partition) in all {
+        let dev = format!("/dev/{name}");
+        if hearth_disks.contains(&name) || skip.contains(&dev) {
+            continue;
+        }
+        if !partition {
+            // a whole disk: only when it has no partitions of its own (a stick formatted without a table)
+            let has_parts = std::fs::read_dir(format!("/sys/class/block/{name}")).map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().starts_with(&name))).unwrap_or(false);
+            if has_parts {
+                continue;
+            }
+        } else if let Ok(real) = std::fs::canonicalize(format!("/sys/class/block/{name}")) {
+            if let Some(parent) = real.parent().and_then(|p| p.file_name()) {
+                if hearth_disks.contains(&parent.to_string_lossy().to_string()) {
+                    continue;
+                }
+            }
+        }
+        v.push(dev);
+    }
+    v.sort();
+    v
+}
+
+/// What kind of drive a device is, as Hearth Files names them: sd, optical, usb (removable) or drive.
+pub fn kind_of(dev: &str) -> &'static str {
+    let name = dev.trim_start_matches("/dev/");
+    if name.starts_with("mmcblk") {
+        return "sd";
+    }
+    if name.starts_with("sr") {
+        return "optical";
+    }
+    // a partition's disk says whether it's removable
+    let disk = std::fs::canonicalize(format!("/sys/class/block/{name}"))
+        .ok()
+        .and_then(|p| if p.join("partition").exists() { p.parent().map(|q| q.to_path_buf()) } else { Some(p) });
+    let removable = disk.map(|d| std::fs::read_to_string(d.join("removable")).unwrap_or_default().trim() == "1").unwrap_or(false);
+    if removable { "usb" } else { "drive" }
+}
+
+pub fn read_start(dev: &str) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(dev).ok()?;
+    let mut b = vec![0u8; 72 * 1024];
+    let mut n = 0;
+    while n < b.len() {
+        match f.read(&mut b[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(_) => break,
+        }
+    }
+    b.truncate(n);
+    Some(b)
+}
+
+fn mount(dev: &str, dir: &Path, kind: &str, flags: libc::c_ulong) -> std::io::Result<()> {
+    let c = |s: &str| std::ffi::CString::new(s).unwrap();
+    let (d, t, k) = (c(dev), c(&dir.to_string_lossy()), c(kind));
+    let r = unsafe { libc::mount(d.as_ptr(), t.as_ptr(), k.as_ptr(), flags | libc::MS_NOSUID | libc::MS_NODEV, std::ptr::null()) };
+    if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+/// Mounts `dev` as its letter (writable, else read-only for a locked SD card or a CD).
+pub fn attach(dev: &str, f: &Found, letter: char, media: &Path) -> Result<Drive, String> {
+    let dir = media.join(letter.to_string());
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let ro_kind = f.kind == "iso9660";
+    let read_only = if !ro_kind && mount(dev, &dir, f.kind, 0).is_ok() {
+        false
+    } else {
+        mount(dev, &dir, f.kind, libc::MS_RDONLY).map_err(|e| {
+            let _ = std::fs::remove_dir(&dir);
+            format!("couldn't open {dev} ({}): {e}", f.kind)
+        })?;
+        true
+    };
+    Ok(Drive { letter, dev: dev.to_string(), kind: f.kind, cat: kind_of(dev), id: f.id.clone(), label: f.label.clone(), path: dir, read_only })
+}
+
+pub fn detach(d: &Drive) {
+    let c = std::ffi::CString::new(d.path.to_string_lossy().as_bytes()).unwrap();
+    unsafe {
+        libc::umount2(c.as_ptr(), libc::MNT_DETACH);
+    }
+    let _ = std::fs::remove_dir(&d.path);
+}
+
+/// The list for Hearth Files and Mantel.
+pub fn list_json(drives: &[Drive]) -> String {
+    let items: Vec<serde_json::Value> = drives
+        .iter()
+        .map(|d| {
+            serde_json::json!({"letter": d.letter.to_string(), "key": format!("uuid:{}", d.id), "name": d.label, "path": d.path,
+                "device": d.dev, "fs": d.kind, "cat": d.cat, "readOnly": d.read_only})
+        })
+        .collect();
+    serde_json::to_string_pretty(&items).unwrap_or_default() + "\n"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn letters_start_at_d_stay_with_their_drive_and_never_move() {
+        let mut l = Letters::default();
+        assert_eq!(l.assign("uuid:stick", "USB STICK", "/run/media/D", "usb"), (Some('D'), true));
+        assert_eq!(l.assign("uuid:card", "SD", "/run/media/E", "sd"), (Some('E'), true));
+        // the stick again: still D, nothing written
+        assert_eq!(l.assign("uuid:stick", "USB STICK", "/run/media/D", "usb"), (Some('D'), false));
+        // a new drive while both are unplugged still gets F: D and E stay theirs
+        assert_eq!(l.assign("uuid:new", "", "/run/media/F", "drive"), (Some('F'), true));
+        for i in 0..19 {
+            l.assign(&format!("uuid:{i}"), "", "", "drive");
+        }
+        assert_eq!(l.assign("uuid:one-too-many", "", "", "drive"), (None, false), "Z: is never given");
+        assert!(!l.drives.values().any(|v| v["letter"] == "Z" || v["letter"] == "C"));
+        let d = std::env::temp_dir().join(format!("hearth-drives-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let f = Letters::file(&d);
+        l.save(&f).unwrap();
+        let (back, said) = Letters::load(&f);
+        assert_eq!((back.drives.clone(), said), (l.drives.clone(), None));
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&f).unwrap()).unwrap()["version"], 1);
+        // damaged: put back from the .bak
+        l.save(&f).unwrap();
+        std::fs::write(&f, "{ broken").unwrap();
+        let (back, said) = Letters::load(&f);
+        assert_eq!(back.drives, l.drives);
+        assert!(said.unwrap().contains(".bak"));
+        // damaged with a damaged .bak: kept aside, never written over
+        std::fs::write(&f, "{ broken").unwrap();
+        std::fs::write(format!("{}.bak", f.display()), "nope").unwrap();
+        let (back, said) = Letters::load(&f);
+        assert!(back.drives.is_empty() && said.unwrap().contains(".broken-"));
+        let kept: Vec<_> = std::fs::read_dir(f.parent().unwrap()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".broken-")).collect();
+        assert_eq!(std::fs::read_to_string(kept[0].path()).unwrap(), "{ broken");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn filesystems_are_known_by_their_superblocks() {
+        let mut b = vec![0u8; 72 * 1024];
+        b[1080] = 0x53;
+        b[1081] = 0xEF;
+        b[1144..1150].copy_from_slice(b"GAMES2");
+        let f = probe(&b).unwrap();
+        assert_eq!((f.kind, f.label.as_str()), ("ext4", "GAMES2"));
+        let mut b = vec![0u8; 72 * 1024];
+        b[510] = 0x55;
+        b[511] = 0xAA;
+        b[82..87].copy_from_slice(b"FAT32");
+        b[67..71].copy_from_slice(&[0x78, 0x56, 0x34, 0x12]);
+        b[71..82].copy_from_slice(b"USB STICK  ");
+        let f = probe(&b).unwrap();
+        assert_eq!((f.kind, f.id.as_str(), f.label.as_str()), ("vfat", "1234-5678", "USB STICK"));
+        assert_eq!(probe(&[0u8; 4096]), None);
+    }
+}

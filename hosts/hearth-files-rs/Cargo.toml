@@ -1,0 +1,32 @@
+# hearth-files in Rust: the file work behind Hearth Files, the same commands and the same JSON answers as the Python
+# one (hosts/linux/desktop/shell/hearth-files), ported in stages (PARITY.md). First for Hearth from scratch, which
+# has no Python; tests/parity.py checks both give the same answers.
+[package]
+name = "hearth-files-rs"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped on its own
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[[bin]]
+name = "hearth-files"
+path = "src/main.rs"
+
+# Windows paths and real ones, both ways (the terminal's C:\, %APPDATA%).
+[[bin]]
+name = "hearth-win"
+path = "src/bin/hearth-win.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+libc = "0.2"
+# The same file-name-to-type table idea as Python's mimetypes (with hearth-files' own EXTRA_TYPES first).
+mime_guess = "2"
+# What settings_file.rs (hearth-core's safe settings writer) uses.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+sha1_smol = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

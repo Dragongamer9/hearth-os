@@ -1,0 +1,4 @@
+# Drive letters: every disk you plug in gets D:, E: and on (the same disk keeps its letter), opened at
+# /run/media/<letter> (hearth-drives, init/src/drives.rs).
+run = /bin/hearth-drives
+restart = always

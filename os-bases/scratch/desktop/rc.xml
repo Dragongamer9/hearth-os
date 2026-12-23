@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- Hearth from scratch: Firehold's keys, the ones Windows has (Firehold reads labwc's rc.xml format). Each one
+     opens Hearth's own app for it; more are added as each app comes to Hearth from scratch (the Debian edition's
+     full list: hosts/linux/desktop/labwc/rc.xml). -->
+<openbox_config>
+  <keyboard>
+    <!-- The Windows key on its own: Start (Mantel's app menu). -->
+    <keybind key="Super_L" onRelease="yes"><action name="Execute" command="hearth-mantel menu" /></keybind>
+    <keybind key="Super_R" onRelease="yes"><action name="Execute" command="hearth-mantel menu" /></keybind>
+    <keybind key="C-Escape"><action name="Execute" command="hearth-mantel menu" /></keybind>
+    <!-- Win+E: File Explorer (Hearth Files, on This PC). -->
+    <keybind key="W-e"><action name="Execute" command="hearth-files-app --page thispc" /></keybind>
+    <!-- Win+Tab: every window (Mantel's overview). Alt+Tab: the next window. -->
+    <keybind key="W-Tab"><action name="Execute" command="hearth-mantel overview" /></keybind>
+    <keybind key="A-Tab"><action name="NextWindow" /></keybind>
+    <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>
+    <!-- Alt+F4 closes, as on Windows (Win+Q too, as on the Debian edition). -->
+    <keybind key="A-F4"><action name="Close" /></keybind>
+    <keybind key="W-q"><action name="Close" /></keybind>
+    <!-- Snapping: Win+Left / Right to half the screen, Win+Up to fill it, Win+Down back (then to the taskbar). -->
+    <keybind key="W-Left"><action name="SnapToEdge" direction="left" /></keybind>
+    <keybind key="W-Right"><action name="SnapToEdge" direction="right" /></keybind>
+    <keybind key="W-Up"><action name="Maximize" /></keybind>
+    <keybind key="W-Down">
+      <action name="If"><query maximized="both" /><then><action name="UnMaximize" /></then><else><action name="Iconify" /></else></action>
+    </keybind>
+  </keyboard>
+</openbox_config>

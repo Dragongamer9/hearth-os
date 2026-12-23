@@ -1,0 +1,4 @@
+# The desktop on a normal start: Firehold with Mantel on the graphics card, with the card's own driver (in software
+# when that does not come up). hearth-desktop keeps it there itself, and stops after it has said why it cannot.
+run = /bin/hearth-desktop
+restart = never

@@ -1,0 +1,267 @@
+# Hearth from scratch, step 1 (the test/from-scratch branch only; never merged or released until the owner says).
+# Builds the kernel from kernel.org's source, hearth-init and uutils (Rust), and boots it in QEMU here, checking it
+# reaches HEARTH-BOOT-OK. Free GitHub machines only.
+name: Hearth from scratch
+
+# Picked up again (the owner, Dec 23, 2026: "Work on Hearth from scratch", "Needs to function like a normal operating system").
+# On a push to hearth/scratch and the hearth/scratch-* branches. os-bases/scratch/BUILT holds the id of a run whose built
+# parts (the compiler, the kernel, the C groundwork) are used instead of building them again; what changed since is built.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch', 'hearth/scratch-*']
+    paths: ['os-bases/scratch/**', '.github/workflows/scratch-base.yml']
+
+permissions:
+  # write: the screen's pictures go to the draft release hearth-scratch-pictures
+  contents: write
+  actions: read
+
+concurrency:
+  group: scratch-base-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boot:
+    # Pinned: the toolchain is built with the machine's own compiler, and Hearth's glibc is this Ubuntu's version (toolchain.sh).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Room on the disk
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / | tail -1
+
+      - name: What an earlier run built (BUILT)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p out; id=$(tr -dc 0-9 < os-bases/scratch/BUILT 2>/dev/null || true); [ -n "$id" ] || exit 0
+          gh run download "$id" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built && echo "::notice title=Built before::from run $id: $(ls out | tr '\n' ' ')" \
+            || echo "::warning title=Built before::run $id's parts couldn't be used; everything is built again"
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin dosfstools glslang-tools python3-ply python3-packaging python3-pycparser python3-pip clang-18 libclang-18-dev gawk libgmp-dev libmpfr-dev libmpc-dev gpgv gperf libglib2.0-dev-bin >/dev/null
+          # Mesa 25's Rust parts (Nvidia's NVK) need a newer Meson than Ubuntu 24.04's.
+          sudo pip install --break-system-packages -q 'meson>=1.8' && hash -r && meson --version
+          for l in os-bases/scratch/apt.d/*.list; do [ -f "$l" ] && sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
+          rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
+          # Wayland's own scanner, as new as the Wayland Hearth builds (Ubuntu 24.04's is 1.22), for this machine.
+          sudo apt-get install -y -qq libexpat1-dev >/dev/null
+          curl -fsSL https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.24.0/downloads/wayland-1.24.0.tar.xz -o /tmp/wl.tar.xz
+          echo "82892487a01ad67b334eca83b54317a7c86a03a89cfadacfef5211f11a5d0536  /tmp/wl.tar.xz" | sha256sum -c -
+          tar -C /tmp -xf /tmp/wl.tar.xz && cd /tmp/wayland-1.24.0
+          meson setup build -Dlibraries=false -Dscanner=true -Ddocumentation=false -Dtests=false -Ddtd_validation=false --prefix=/usr >/dev/null
+          sudo ninja -C build install >/dev/null && wayland-scanner --version
+          cd "$GITHUB_WORKSPACE"
+          # QEMU uses the machine's virtualisation when it's there.
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          fi
+
+      # Nvidia's driver (NVK) is partly Rust: Mesa reads C headers into Rust with bindgen and back with cbindgen. They
+      # run on this machine only. Kept between runs.
+      - name: bindgen and cbindgen for this machine
+        run: |
+          if [ ! -x out/rust-tools/bin/bindgen ] || [ ! -x out/rust-tools/bin/cbindgen ]; then
+            cargo install -q --locked --root "$GITHUB_WORKSPACE/out/rust-tools" bindgen-cli cbindgen 2>&1 | tail -5
+          fi
+          echo "$GITHUB_WORKSPACE/out/rust-tools/bin" >> "$GITHUB_PATH"
+          echo "LIBCLANG_PATH=/usr/lib/llvm-18/lib" >> "$GITHUB_ENV"
+          echo "::notice title=Rust tools::$(rustc --version), $(out/rust-tools/bin/bindgen --version), $(out/rust-tools/bin/cbindgen --version)"
+
+      # Intel's graphics drivers (and Mesa's shared shaders) need Mesa's OpenCL shader compilers (mesa_clc,
+      # vtn_bindgen2) while Mesa builds. They run on this machine only, made from Ubuntu's LLVM and libclc; nothing of
+      # them goes into Hearth. Kept between runs.
+      - name: mesa_clc for this machine (Mesa's shader compilers)
+        run: |
+          [ -x out/mesa-clc/bin/mesa_clc ] && exit 0
+          sudo apt-get install -y -qq llvm-18-dev libclang-18-dev clang-18 libclc-18-dev libllvmspirvlib-18-dev spirv-tools glslang-tools libdrm-dev zlib1g-dev libexpat1-dev >/dev/null
+          curl -fsSL https://archive.mesa3d.org/mesa-25.3.2.tar.xz -o /tmp/mesa.tar.xz
+          echo "::notice title=Downloads not checked yet::mesa-25.3.2.tar.xz sha256 $(sha256sum /tmp/mesa.tar.xz | cut -d' ' -f1)"
+          tar -C /tmp -xf /tmp/mesa.tar.xz && cd /tmp/mesa-25.3.2
+          PATH=/usr/lib/llvm-18/bin:$PATH meson setup build -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true -Dgallium-drivers= -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=enabled -Dshared-llvm=enabled -Dbuild-tests=false --prefix="$GITHUB_WORKSPACE/out/mesa-clc" > setup.log 2>&1 || { tail -40 setup.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=mesa_clc::/'; echo; exit 1; }
+          ninja -C build install > ninja.log 2>&1 || { grep -A6 -E 'error|FAILED' ninja.log | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=mesa_clc::/'; echo; exit 1; }
+          ls "$GITHUB_WORKSPACE/out/mesa-clc/bin"
+          test -x "$GITHUB_WORKSPACE/out/mesa-clc/bin/mesa_clc" && test -x "$GITHUB_WORKSPACE/out/mesa-clc/bin/vtn_bindgen2" || { echo "::error title=mesa_clc::mesa_clc or vtn_bindgen2 wasn't made ($(ls "$GITHUB_WORKSPACE/out/mesa-clc/bin" | tr '\n' ' '))"; exit 1; }
+      - name: mesa_clc on the path
+        run: |
+          # they use Ubuntu's LLVM and libclc libraries at run time
+          sudo apt-get install -y -qq libllvm18 libclang-cpp18 libclc-18 libllvmspirvlib18 >/dev/null 2>&1 || sudo apt-get install -y -qq llvm-18 libclang-18-dev libclc-18-dev libllvmspirvlib-18-dev >/dev/null
+          echo "$GITHUB_WORKSPACE/out/mesa-clc/bin" >> "$GITHUB_PATH"
+
+      - name: Hearth's toolchain, from source (binutils, GCC, glibc)
+        run: |
+          os-bases/scratch/toolchain.sh out 2>&1 | tail -80 > toolchain.out; code=${PIPESTATUS[0]}
+          if [ $code -ne 0 ]; then awk 'BEGIN{ORS="%0A"} {print}' toolchain.out | sed 's/^/::error title=Toolchain::/'; echo; exit 1; fi
+          echo "::notice title=Toolchain::$(tail -1 toolchain.out)"
+
+      # The C groundwork is kept after every run, even a failed one: each library built has its own stamp (its recipe
+      # line), so the next run builds only what's new or changed.
+      - name: The C groundwork, from source (libinput, xkbcommon, pixman, wayland, libdrm, seatd, Mesa)
+        run: |
+          os-bases/scratch/cbase.sh out 2>&1 | tee cbase.log; test ${PIPESTATUS[0]} -eq 0 || { { grep -B2 -A14 -iE '(^|[^a-z])error' cbase.log || tail -40 cbase.log; } | head -120 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=C groundwork::/'; echo; exit 1; }
+          grep '^::notice' cbase.log | sed 's/^::notice title=[^:]*:://' | head -12 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Downloads not checked yet::/'; echo
+
+      - name: hearth-init's own tests (drivers, drive letters, slots)
+        run: |
+          cargo test -q --manifest-path os-bases/scratch/init/Cargo.toml 2>&1 | tee inittest.log; test ${PIPESTATUS[0]} -eq 0 || { grep -B2 -A20 -E 'panicked|error' inittest.log | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=hearth-init tests::/'; echo; exit 1; }
+
+      - name: Build
+        run: |
+          os-bases/scratch/build.sh out 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0 || { { grep -A12 -E '^(error|warning: unused)' build.log || tail -40 build.log; } | head -120 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Build::/'; echo; exit 1; }
+
+      # Kept even when a check below fails: put this run's id in os-bases/scratch/BUILT to use them.
+      - name: Keep what was built (for BUILT)
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from modules uutils uutils-version brush brush-version rust-tools mesa-clc 2>/dev/null) && ls -la ../built.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
+
+      - name: Boot it
+        run: |
+          accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+          # The screen is a virtual graphics card; the console is the serial line; QEMU's monitor takes the picture.
+          timeout 900 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci \
+            -serial stdio -monitor unix:qmon.sock,server,nowait -no-reboot \
+            -nic user,model=virtio-net-pci \
+            -device intel-hda -device hda-duplex -nic user,model=e1000e \
+            -kernel out/bzImage -initrd out/initramfs.cpio.gz \
+            -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 &
+          qemu=$!
+          # A screenshot when the start-up picture is up, and another when Firehold shows the first window.
+          shot() { python3 -c "import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'screendump $1.ppm\n'); time.sleep(2); s.close()"; }
+          for _ in $(seq 900); do
+            if [ ! -f splash.ppm ] && grep -q SPLASH-SHOWN boot.log; then sleep 2; shot splash; fi
+            # Win+E, the way a Windows user opens File Explorer (QEMU's monitor presses the keys)
+            if [ ! -f pressed ] && grep -q DESKTOP-READY boot.log; then
+              python3 -c "import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'sendkey meta_l-e\n'); time.sleep(1); s.close()"; touch pressed
+            fi
+            if [ ! -f firehold.ppm ] && grep -q FIREHOLD-SHOWN boot.log; then sleep 1; shot firehold; fi
+            kill -0 $qemu 2>/dev/null || break
+            sleep 1
+          done
+          wait $qemu || true
+          [ -f splash.ppm ] && pnmtopng splash.ppm > hearth-scratch-splash.png && echo "::notice title=Screen::the start-up picture was captured (hearth-scratch-splash.png)"
+          [ -f firehold.ppm ] && pnmtopng firehold.ppm > hearth-scratch-firehold.png && echo "::notice title=Screen::Firehold with the first window was captured (hearth-scratch-firehold.png)"
+          echo "::notice title=Built::kernel $(cat out/kernel-version), $(cat out/uutils-version), $(cat out/brush-version), start-up image $(du -h out/initramfs.cpio.gz | cut -f1)"
+          grep '\[hearth-' boot.log | tr -d '\r' | head -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-init::/'; echo
+          grep -E 'mantel:|FIREHOLD-SHOWN|firehold_comp::(shell|wm)' boot.log | tr -d '\r' | cut -c1-300 | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Firehold and Mantel::/'; echo
+          grep -E 'drivers|hearth-devices' boot.log | tr -d '\r' | cut -c1-600 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Drivers::/'; echo
+          grep -a 'CHECK-OK' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Parts::/'; echo
+          grep -aE 'CHECK-FAIL' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^\(.\)/::error title=Parts::\1/'; echo
+          if grep -q HEARTH-BOOT-OK boot.log; then
+            echo "::notice title=Booted::Hearth from scratch started and passed its checks"
+          else
+            tail -40 boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Did not boot::/'; echo
+            exit 1
+          fi
+
+      - name: The pictures, on the draft release hearth-scratch-pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls hearth-scratch-*.png 2>/dev/null || exit 0
+          gh release view hearth-scratch-pictures >/dev/null 2>&1 || gh release create hearth-scratch-pictures --draft --title "Hearth from scratch: pictures" --notes "Screens from the test/from-scratch branch's checks (never a release)."
+          gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber
+
+      - name: "From a disk: a broken update falls back by itself"
+        run: |
+          s=os-bases/scratch
+          $s/disk.sh out fallback.img 'good=a\ntrying=b\ntries=1' broken
+          ok=0; $s/run-disk.sh fallback.img fallback.log || ok=1
+          grep -E '\[hearth-(boot|init)\]|Kernel panic|VFS: Unable' fallback.log.txt | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Broken update::/'; echo
+          grep -q 'trying the update in slot b' fallback.log.txt || { echo "::error::hearth-boot didn't try slot b"; exit 1; }
+          grep -q "the update in slot b didn't start: back to slot a" fallback.log.txt || { echo "::error::hearth-boot didn't fall back"; exit 1; }
+          grep -q 'UPDATE-FELL-BACK' fallback.log.txt || { echo "::error::hearth-init didn't say it fell back"; exit 1; }
+          [ $ok -eq 0 ] || { tail -30 fallback.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Did not finish::/'; echo; exit 1; }
+          echo "::notice title=Fell back::a broken update in slot b didn't start, and Hearth went back to slot a by itself"
+
+      - name: "From a disk: a good update is kept"
+        run: |
+          s=os-bases/scratch
+          $s/disk.sh out keep.img 'good=a\ntrying=b\ntries=1' good
+          $s/run-disk.sh keep.img keep1.log || { tail -30 keep1.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=First start::/'; echo; exit 1; }
+          grep -q "the update in slot b started fine" keep1.log.txt || { echo "::error::hearth-init didn't keep slot b"; exit 1; }
+          # Started again: b is the main one now, no trying.
+          $s/run-disk.sh keep.img keep2.log || { tail -30 keep2.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Second start::/'; echo; exit 1; }
+          grep -E '\[hearth-(boot|init)\]' keep1.log.txt keep2.log.txt | grep -iE 'slot|update' | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Good update::/'; echo
+          grep -q 'running slot b (the main one)' keep2.log.txt || { echo "::error::the second start wasn't slot b"; exit 1; }
+          # Your files stay: the count in Documents (on the data partition) went up across both starts.
+          grep -q 'FILES-KEPT: your files have seen 2 start' keep2.log.txt || { grep -E 'FILES-KEPT|data partition|top of the disk' keep1.log.txt keep2.log.txt | head -8 | sed 's/^/::error title=Files not kept::/'; exit 1; }
+          ! grep -q 'trying the update' keep2.log.txt || { echo "::error::it tried the update again"; exit 1; }
+          echo "::notice title=Kept::a good update in slot b started, became the main one, and started again from b; your files were kept across both starts"
+
+      - name: "From a disk: hearth-update puts a new system in the other slot, and it's kept"
+        run: |
+          s=os-bases/scratch
+          $s/disk.sh out update.img 'good=a' space 'hearth.test.update=/dev/vdb'
+          # The new system, on a second disk the way a download would be in a folder.
+          mkdir -p upd && cp out/bzImage upd/linux.efi
+          mksquashfs out/root upd/system.sqfs -all-root -comp xz -noappend -quiet
+          truncate -s 2G payload.img && mkfs.ext4 -q -d upd payload.img
+          $s/run-disk.sh update.img update.log payload.img || { tail -40 update.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Update::/'; echo; exit 1; }
+          grep -E '\[hearth-(boot|init|update)\]' update.log.txt | grep -iE 'slot|update|wrote|ready|running' | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-update::/'; echo
+          grep -q 'HEARTH-UPDATE-APPLIED' update.log.txt || { echo "::error::hearth-update didn't finish"; exit 1; }
+          grep -q 'the update in slot b started fine' update.log.txt || { echo "::error::slot b wasn't kept"; exit 1; }
+          echo "::notice title=Updated::hearth-update wrote slot b from inside a running Hearth, it started, and it's the main one"
+
+      - name: "From a disk: a USB stick is D:, and still D: the next time"
+        run: |
+          s=os-bases/scratch
+          $s/disk.sh out drive.img 'good=a' empty 'hearth.test.drive=1'
+          # A stick formatted FAT32 (as they come), with a file on it.
+          truncate -s 40M stick.img && mkfs.vfat -F 32 -n "USB STICK" stick.img >/dev/null
+          printf 'Hello from a USB stick' > hello.txt && mcopy -i stick.img hello.txt ::hello.txt
+          for n in 1 2; do
+            $s/run-disk.sh drive.img drive$n.log stick.img || { tail -30 drive$n.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=Drive start $n::/"; echo; exit 1; }
+          done
+          grep -hE 'DRIVE-D|hearth-drives|"letter"' drive1.log.txt drive2.log.txt | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Drive letters::/'; echo
+          grep -q 'DRIVE-D: the stick is D:' drive1.log.txt || { echo "::error::the stick wasn't D:"; exit 1; }
+          grep -q 'the letter it had before' drive2.log.txt || { echo "::error::the stick didn't keep its letter"; exit 1; }
+          echo "::notice title=Drives::a USB stick was opened as D:, and was D: again on the next start"
+
+      - name: The parts' own tests (tests.d)
+        run: |
+          fail=0
+          for t in os-bases/scratch/tests.d/*.sh; do [ -f "$t" ] || continue; n=$(basename "$t" .sh)
+            if bash "$t" out > "test-$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "test-$n.log" | cut -c1-400)"
+            else fail=1; tail -40 "test-$n.log" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
+          done; exit $fail
+
+      # For trying on a real PC: the same system as the tests above, as a disk image to write to a USB stick. Both
+      # slots hold it, so a start that fails falls back the same way. Only made when everything above passed.
+      - name: A USB image for a real PC
+        run: |
+          s=os-bases/scratch
+          HEARTH_REAL=1 $s/disk.sh out hearth-scratch-usb.img 'good=a' good
+          xz -T0 -1 hearth-scratch-usb.img
+          echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (10 GB written out): in this run's files as hearth-scratch-usb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-scratch-usb
+          path: hearth-scratch-usb.img.xz
+          retention-days: 14
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hearth-scratch
+          path: |
+            out/bzImage
+            out/initramfs.cpio.gz
+            out/boot/BOOTX64.EFI
+            boot.log
+            fallback.log.txt
+            keep1.log.txt
+            keep2.log.txt
+            update.log.txt
+            test-*.log
+            hearth-scratch-*.png
+          if-no-files-found: ignore

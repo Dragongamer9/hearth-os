@@ -1,0 +1,1 @@
+A recipe with its own way of building: <build name>.sh, run in the unpacked source by cbase.sh.
