@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 308,
+  "serial": 309,
   "apps": [
     {
       "id": "command-center",
@@ -224,16 +224,18 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.37",
+        "version": "1.18.38",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.37/mantel-1.18.37.tar.gz",
-        "sha256": "51f4899a4988ba364ef0a7666ccf3a4b437e05d7eb4f62df58bd4c6e92b41800",
-        "size": 11301033,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.38/mantel-1.18.38.tar.gz",
+        "sha256": "efef329fb843f5bf04163786a5087b2204f48990f9e3011c27f7669a2adb7f09",
+        "size": 11271143,
         "notes": [
-          "One editor for the desktop, the bar, Today, quick settings and the lock screen, with Describe it inside",
-          "The Liquid Glass bar lines up properly",
-          "Moving or sizing a part makes room instead of covering the others"
+          "One editor everywhere: the bar's items and panels, quick settings, app windows, whole screens and the lock screen, with Describe it inside",
+          "Push to talk, sticky, slow, bounce and mouse keys, dwell click and extra mouse buttons work on Hearth's desktop",
+          "Scroll speed, middle click and the touchpad's tap and click settings work",
+          "View + Y opens the overview, and the D-pad picks a window",
+          "Settings has the new 18 sections"
         ]
       },
       "group": "desktop"
