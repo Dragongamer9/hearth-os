@@ -42,7 +42,7 @@ jobs:
           done
           grep -v '^::' try.log | tail -60; echo "TRIED: failed:$lost"
           [ -z "$lost" ]
-# (run again by changing this line: 6)
+# (run again by changing this line: 7)
       - name: greetd, sudo-rs, Firebox and labwc
         if: ${{ !cancelled() }}
         env: { LIBCLANG_PATH: /usr/lib/llvm-18/lib }
