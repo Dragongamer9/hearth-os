@@ -1,0 +1,45 @@
+# The apps part of Hearth from scratch: its recipes tried with this machine's own compiler and C library (the same versions as
+# Hearth's), as the qt part does, while Hearth's toolchain is being built. It finds a recipe's mistakes early; nothing of it is used.
+name: Hearth from scratch, apps recipes tried
+on:
+  push:
+    branches: ['hearth/scratch-apps']
+    paths: ['.github/workflows/scratch-apps-try.yml']
+concurrency: { group: scratch-apps-try, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - run: os-bases/scratch/apps/tools.sh
+      - name: A stand-in toolchain (Ubuntu's), and what other parts bring
+        run: |
+          s=$PWD/out/toolchain/sysroot; mkdir -p $s/usr/lib $s/usr/lib64 $s/usr/bin out/toolchain/bin debs; ln -s usr/lib $s/lib; ln -s usr/lib64 $s/lib64
+          cd debs
+          want="libc6 libc6-dev linux-libc-dev libgcc-13-dev libstdc++-13-dev libstdc++6 libgcc-s1 libcrypt1 libcrypt-dev libegl-dev libegl1 libgles-dev libgles2 libglvnd0 libgl-dev libgbm-dev libgbm1 libegl-mesa0 x11proto-dev xtrans-dev"
+          for p in x11-6:x11 x11-xcb1:x11-xcb xcb1:xcb1 xau6:xau xdmcp6:xdmcp xext6:xext xfixes3:xfixes xrender1:xrender xrandr2:xrandr xi6:xi xcursor1:xcursor xdamage1:xdamage xcomposite1:xcomposite xinerama1:xinerama xtst6:xtst xcb-render0:xcb-render0 xcb-shm0:xcb-shm0 cap2:cap bsd0:bsd md0:md; do want="$want lib${p%:*} lib${p#*:}-dev"; done
+          want="$want libcurl4t64 libcurl4-openssl-dev libblkid1 libblkid-dev libuuid1 uuid-dev"
+          apt-get download -qq $want || for p in $want; do apt-get download -qq $p || echo "no $p"; done
+          for d in *.deb; do dpkg-deb --fsys-tarfile $d | tar -x --keep-directory-symlink -C $s; done
+          mkdir -p $s/usr/lib/pkgconfig; cp $s/usr/lib/x86_64-linux-gnu/pkgconfig/*.pc $s/usr/lib/pkgconfig/
+          # (Ubuntu's curl asks for libraries of its own that Hearth's doesn't)
+          sed -i '/^Requires.private/d; /^Libs.private/d' $s/usr/lib/pkgconfig/libcurl.pc
+          for t in gcc g++ ar ranlib strip readelf nm objcopy objdump ld as; do ln -s "$(command -v $t)" $GITHUB_WORKSPACE/out/toolchain/bin/x86_64-hearth-linux-gnu-$t; done
+      - name: The recipes, going on past one that fails
+        run: |
+          sed -i '/^mesa /d;/^wireplumber /d' os-bases/scratch/recipes/list
+          sed -i '/^qt/d;/^dbus-python/d;/^pygobject/d;/^glib-typelibs/d' os-bases/scratch/recipes/list.d/10-qt.list
+          rm -f os-bases/scratch/recipes/list.d/90-*.list
+          sed -i -E '/^(bzip2|xz|zstd|sqlite|ncurses) /!d' os-bases/scratch/recipes/list.d/25-qt-python.list
+          os-bases/scratch/apps/build-all.sh out webkitgtk
+      # WebKit's own setup only: whether everything it wants is there.
+      - name: WebKit's setup
+        if: ${{ !cancelled() }}
+        run: |
+          sed -i 's/^timeout .*ninja -C build.*/exit 9/' os-bases/scratch/recipes/build.d/ap-webkit.sh
+          sed -i '/^mesa /d;/^wireplumber /d' os-bases/scratch/recipes/list
+          grep -E '^(harfbuzz|webkitgtk)' os-bases/scratch/recipes/list.d/55-webkit.list > /tmp/w; rm os-bases/scratch/recipes/list.d/*.list; cp /tmp/w os-bases/scratch/recipes/list.d/55.list; : > os-bases/scratch/recipes/list
+          os-bases/scratch/cbase.sh out 2>&1 | tail -90
