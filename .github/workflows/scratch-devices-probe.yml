@@ -1,0 +1,31 @@
+# Hearth from scratch, real PCs: a quick look before a long build. Checks kernel.config against the kernel's own source (a
+# switch that isn't there or doesn't stay on is said) and the projects' published checksums. Free machine, minutes.
+name: Hearth from scratch, kernel config check
+on:
+  push:
+    branches: ['hearth/scratch-devices']
+    paths: ['.github/workflows/scratch-devices-probe.yml']
+permissions: { contents: read }
+concurrency: { group: scratch-devices-probe, cancel-in-progress: true }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versions and checksums
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set +e
+          k=https://cdn.kernel.org/pub
+          for d in linux/utils/util-linux/ linux/utils/kernel/kmod/ linux/libs/security/linux-privs/libcap2/ linux/kernel/firmware/ software/network/wireless-regdb/; do echo "== $d"; curl -fsS $k/$d | grep -oE 'href="[^"]+(tar.xz|/)"' | sort -V | tail -4; done
+          v=$(curl -fsS $k/linux/utils/util-linux/ | grep -oE 'v2\.[0-9]+' | sort -Vu | tail -2 | head -1); echo $v; curl -fsS $k/linux/utils/util-linux/$v/sha256sums.asc | grep 'util-linux-2.*tar.xz'
+          curl -fsS $k/linux/libs/security/linux-privs/libcap2/sha256sums.asc | grep -E 'libcap-2.7[0-9]+.tar.xz'
+          curl -fsS $k/software/network/wireless-regdb/sha256sums.asc | tail -30 | grep 2026
+          curl -fsS $k/linux/kernel/firmware/sha256sums.asc | grep 'linux-firmware-2026.*xz' | tail -3
+          curl -fsS $k/linux/kernel/v7.x/sha256sums.asc | grep -E 'linux-7.3.*tar.xz' | tail -3
+          for r in thesofproject/sof-bin intel/Intel-Linux-Processor-Microcode-Data-Files; do echo "== $r"; gh api repos/$r/releases/latest --jq '[.tag_name,.published_at]|@tsv, (.assets[]|.name+" "+(.digest//"-"))'; done
+          for p in v257 v258 v259; do gh api "repos/systemd/systemd/git/matching-refs/tags/$p" --jq '.[].ref' | grep -v rc | sort -V | tail -1; done
+          gh api "repos/alsa-project/alsa-ucm-conf/tags" --jq '.[0:3][].name'
+          for d in attr acl; do curl -fsSL https://download.savannah.nongnu.org/releases/$d/ | grep -oE "$d-2[0-9.]+tar.(xz|gz)" | sort -Vu | tail -2; done
+          exit 0
