@@ -26,8 +26,8 @@ vulkan-tools     1.4.304 https://github.com/KhronosGroup/Vulkan-Tools/archive/re
 # --- gamescope: Steam's Game Mode
 hwdata           0.390   https://github.com/vcrhonek/hwdata/archive/refs/tags/v0.390.tar.gz f10684093d2a7780de8a96d3dd8a2dd544ed6136dd359197750c42bb08ce526f gs-files
 libdisplay-info  0.2.0   https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/0.2.0/downloads/libdisplay-info-0.2.0.tar.xz 5a2f002a16f42dd3540c8846f80a90b8f4bdcd067a94b9d2087bc2feae974176 meson
-luajit           2.1.538a821 https://github.com/LuaJIT/LuaJIT/archive/538a82133ad6fddfd0ca64de167c4aca3bc1a2da.tar.gz first gs-files
-libdecor         0.2.3   https://gitlab.freedesktop.org/libdecor/libdecor/-/releases/0.2.3/downloads/libdecor-0.2.3.tar.xz first meson -Ddemo=false -Dinstall_demo=false -Ddbus=disabled -Dgtk=disabled
+luajit           2.1.538a821 https://github.com/LuaJIT/LuaJIT/archive/538a82133ad6fddfd0ca64de167c4aca3bc1a2da.tar.gz 7acbc36be8f21072422eb9a5e5fc468d0eaa55bec1b70260d651e845684621e2 gs-files
+libdecor         0.2.3   https://gitlab.freedesktop.org/libdecor/libdecor/-/releases/0.2.3/downloads/libdecor-0.2.3.tar.xz 66ab953da968eb2c24c27a8641fdb00d3a6e64c3cf8780c67c14e3202698b39c meson -Ddemo=false -Dinstall_demo=false -Ddbus=disabled -Dgtk=disabled
 gamescope        3.16.24 https://github.com/ValveSoftware/gamescope/archive/refs/tags/3.16.24.tar.gz first gamescope -Dpipewire=enabled -Dsdl2_backend=disabled -Davif_screenshots=disabled -Dinput_emulation=disabled -Denable_openvr_support=false -Dbenchmark=disabled -Denable_tests=false
 # --- 32-bit (i686): a compiler, C and C++ library of its own, so the 64-bit toolchain isn't built again
 gcc-32           13.3.0  https://gcc.gnu.org/pub/gcc/releases/gcc-13.3.0/gcc-13.3.0.tar.xz 0845e9621c9543a13f484e94584a49ffc0129970e9914624235fc1d061a0c083 gcc32
