@@ -157,7 +157,7 @@ fn rtc_usec() -> u64 {
 
 /// The PC's own clock (it runs while the PC is off) gets the time too.
 fn save_rtc() {
-    let secs = (now_usec() / 1_000_000) as libc::time_t;
+    let secs = (now_usec() / 1_000_000) as _;
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
     unsafe { libc::gmtime_r(&secs, &mut tm) };
     let t = RtcTime { v: [tm.tm_sec, tm.tm_min, tm.tm_hour, tm.tm_mday, tm.tm_mon, tm.tm_year, 0, 0, 0] };
@@ -248,7 +248,7 @@ impl Timedate {
         } else {
             stop_daemon();
         }
-        let _ = self.ntp_changed(&em).await;
+        let _ = self.n_t_p_changed(&em).await;
         Ok(())
     }
 

@@ -15,7 +15,6 @@ drives, the firewall. `*.service` are what hearth-init starts; `user/*.service` 
 - **Rights**: each service gets only what it needs (`hearth-sys run USER RIGHTS -- PROGRAM`).
 - **Sound over Bluetooth**: SBC, aptX (libfreeaptx), LDAC (its sending side) and LC3. Not AAC: the only good encoder's
   license (Fraunhofer's fdk-aac) isn't compatible with the GPL.
-- **Prebuilt**: Intel's sound firmware and layouts for laptops (`sof-bin`, signed by Intel: it exists only that way), and Mozilla's
-  list of certificate authorities as curl.se packs it.
+- **Not a program, taken as it comes**: Mozilla's list of certificate authorities, as curl.se packs it.
 - **Left out**: thermald (the processor and firmware protect themselves; it's for a few older Intel laptops), printing (CUPS)
   and firmware updates (fwupd): each a Hearth Store part later.

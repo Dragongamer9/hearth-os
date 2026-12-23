@@ -116,7 +116,7 @@ fn local(secs: i64) -> String {
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
     let mut b = [0u8; 64];
     let n = unsafe {
-        libc::localtime_r(&(secs as libc::time_t), &mut tm);
+        libc::localtime_r(&(secs as _), &mut tm);
         libc::strftime(b.as_mut_ptr() as *mut libc::c_char, b.len(), c"%a %Y-%m-%d %H:%M:%S %Z".as_ptr(), &tm)
     };
     String::from_utf8_lossy(&b[..n]).to_string()
