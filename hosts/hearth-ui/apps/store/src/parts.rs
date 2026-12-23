@@ -542,7 +542,12 @@ pub fn store_offer<'a>(p: &'a Part, h: Option<&Have>, hearth: &str) -> Option<&'
 /// drop-in to your own systemd folder (no password, nothing on the system) that starts the Store's copy the way every
 /// app's start does (hearth-part: the built-in one whenever the copy is missing, wasn't made for this Hearth OS or
 /// failed), then restarts only that service. hosts/linux/test/test_store_parts.py fails a service part missing here.
-pub const SERVICE_PARTS: &[(&str, &str, &str)] = &[("hearth-link", "hearth-link.service", "/usr/bin/hearth-link serve")];
+pub const SERVICE_PARTS: &[(&str, &str, &str)] = &[
+    ("hearth-link", "hearth-link.service", "/usr/bin/hearth-link serve"),
+    ("hearth-time", "hearth-time.service", "/usr/bin/hearth-time --service"),
+    ("hearth-connect", "hearth-connect.service", "/usr/bin/hearth-connect --daemon"),
+    ("hearth-disks", "hearth-disks-health.service", "/usr/bin/hearth-disks --health-watch"),
+];
 
 fn user_units() -> PathBuf {
     if let Some(d) = std::env::var_os("HEARTH_SYSTEMD_USER") {
@@ -625,20 +630,82 @@ fn restart_service_part(id: &str) {
 /// this Hearth OS or fails) as ~/.local/bin/<program>, and the app's menu entry pointing at it
 /// (~/.local/share/applications/<program>.desktop, which stands in for the image's). Mantel, Settings and Game Mode
 /// start these through hearth-part themselves. hosts/linux/test/test_store_parts.py fails one missing here.
-pub const APP_PARTS: &[(&str, &str, &str)] = &[("hearth-theater", "hearth-theater", "/usr/bin/hearth-theater")];
+pub const APP_PARTS: &[(&str, &str, &str)] = &[
+    ("hearth-theater", "hearth-theater", "/usr/bin/hearth-theater"),
+    // Hearth's web apps (the owner, Dec 22, 2026: the new Edit layout in every app; until then these 20 programs, 34 apps,
+    // could only change with a whole Hearth OS release, against red flags 13 and 14)
+    ("hearth-calculator", "hearth-calculator", "/usr/bin/hearth-calculator"),
+    ("hearth-camera", "hearth-camera", "/usr/bin/hearth-camera"),
+    ("hearth-connect", "hearth-connect", "/usr/bin/hearth-connect"),
+    ("hearth-contacts", "hearth-contacts", "/usr/bin/hearth-contacts"),
+    ("hearth-disks", "hearth-disks", "/usr/bin/hearth-disks"),
+    ("hearth-documents", "hearth-documents", "/usr/bin/hearth-documents"),
+    ("hearth-emoji", "hearth-emoji", "/usr/bin/hearth-emoji"),
+    ("hearth-fonts", "hearth-fonts", "/usr/bin/hearth-fonts"),
+    ("hearth-maps", "hearth-maps", "/usr/bin/hearth-maps"),
+    ("hearth-nearby", "hearth-nearby", "/usr/bin/hearth-nearby"),
+    ("hearth-office", "hearth-office", "/usr/bin/hearth-office"),
+    ("hearth-paint", "hearth-paint", "/usr/bin/hearth-paint"),
+    ("hearth-photos", "hearth-photos", "/usr/bin/hearth-photos"),
+    ("hearth-player", "hearth-player", "/usr/bin/hearth-player"),
+    ("hearth-recorder", "hearth-recorder", "/usr/bin/hearth-recorder"),
+    ("hearth-share", "hearth-share", "/usr/bin/hearth-share"),
+    ("hearth-terminal", "hearth-terminal", "/usr/bin/hearth-terminal"),
+    ("hearth-text", "hearth-text", "/usr/bin/hearth-text"),
+    ("hearth-time", "hearth-time", "/usr/bin/hearth-time"),
+    ("hearth-tools", "hearth-tools", "/usr/bin/hearth-tools"),
+];
+/// Programs that are several apps, each under its own name (in the image a link to the program, which reads the name it
+/// was started by; a Store copy is started by its own path, so it's told which one): (id, the name, what tells it).
+pub const APP_NAMES: &[(&str, &str, &str)] = &[
+    ("hearth-time", "hearth-clock", "--app clock"),
+    ("hearth-time", "hearth-calendar", "--app calendar"),
+    ("hearth-time", "hearth-notes", "--app notes"),
+    ("hearth-time", "hearth-weather", "--app weather"),
+    ("hearth-office", "hearth-write", "--app write"),
+    ("hearth-office", "hearth-sheets", "--app sheets"),
+    ("hearth-office", "hearth-slides", "--app slides"),
+];
 const START_MARK: &str = "# Hearth Store: the start of a built-in app's Store copy";
 
 /// The start's shell line: the Store's copy through hearth-part when one is installed and the helper is there, else
 /// the built-in program, exactly as before (red flag 2).
 pub fn app_start_line(id: &str, builtin: &str) -> String {
-    format!("[ -n \"$HOME\" ] && [ -e \"$HOME/.local/share/hearth/parts/{id}/part.json\" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run {id} {builtin} \"$@\"; exec {builtin} \"$@\"")
+    app_start_line_as(id, builtin, "")
+}
+
+/// The same for one of a program's several apps (APP_NAMES).
+fn app_start_line_as(id: &str, builtin: &str, tell: &str) -> String {
+    let tell = if tell.is_empty() { String::new() } else { format!("{tell} ") };
+    format!("[ -n \"$HOME\" ] && [ -e \"$HOME/.local/share/hearth/parts/{id}/part.json\" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run {id} {builtin} {tell}\"$@\"; exec {builtin} {tell}\"$@\"")
 }
 
 pub fn app_start_text(id: &str, builtin: &str) -> String {
-    format!("#!/bin/sh\n{START_MARK} ({id}); the Store removes it with the copy.\n{}\n", app_start_line(id, builtin))
+    app_start_text_as(id, builtin, "")
+}
+
+fn app_start_text_as(id: &str, builtin: &str, tell: &str) -> String {
+    format!("#!/bin/sh\n{START_MARK} ({id}); the Store removes it with the copy.\n{}\n", app_start_line_as(id, builtin, tell))
+}
+
+/// The names a part's program is started by, each with what tells it which app it is.
+fn app_names(id: &str, prog: &'static str) -> Vec<(&'static str, &'static str)> {
+    std::iter::once((prog, "")).chain(APP_NAMES.iter().filter(|(p, _, _)| *p == id).map(|(_, n, t)| (*n, *t))).collect()
+}
+
+/// What opens one of these apps from its entry's "open" ("hearth-calendar", "hearth-tools --app logs"): the Store's copy
+/// when there is one, else the built-in one. None for every other app (opened as before).
+pub fn app_open_command(open: &str) -> Option<Vec<String>> {
+    let mut w = open.split_whitespace();
+    let name = w.next()?;
+    let (id, _, builtin, tell) = APP_PARTS.iter().find_map(|(id, prog, b)| app_names(id, prog).into_iter().find(|(n, _)| *n == name).map(|(n, t)| (*id, n, *b, t)))?;
+    let mut c = vec!["/bin/sh".to_string(), "-c".into(), app_start_line_as(id, builtin, tell), name.to_string()];
+    c.extend(w.map(String::from));
+    Some(c)
 }
 
 /// What opens it: its start through /bin/sh (also when ~/.local/bin isn't on the PATH).
+#[cfg(test)]
 pub fn app_start_command(id: &str) -> Option<Vec<String>> {
     let (id, prog, builtin) = APP_PARTS.iter().find(|(p, _, _)| *p == id)?;
     Some(vec!["/bin/sh".into(), "-c".into(), app_start_line(id, builtin), (*prog).into()])
@@ -691,30 +758,70 @@ pub fn place_app_start(id: &str) -> bool {
     if have(id).is_none() {
         return false;
     }
-    let shipped = std::fs::read_to_string(format!("/usr/share/applications/{prog}.desktop"))
-        .ok()
-        .or_else(|| copy_dir(id).and_then(|c| std::fs::read_to_string(c.join(format!("share/applications/{prog}.desktop"))).ok()))
+    let mut shipped = image_entries(id, prog, std::path::Path::new("/usr/share/applications"));
+    if shipped.is_empty() {
+        let own = copy_dir(id).and_then(|c| std::fs::read_to_string(c.join(format!("share/applications/{prog}.desktop"))).ok());
+        if APP_NAMES.iter().all(|(p, _, _)| *p != id) {
+            shipped.push((prog.to_string(), own.unwrap_or_default()));
+        }
+    }
+    place_app_starts_at(id, &bin_dir(), &crate::paths::data().join("applications"), &shipped)
+}
+
+/// The image's menu entries that start this program, by any of its names: (the file's name without .desktop, its text).
+fn image_entries(id: &str, prog: &'static str, dir: &std::path::Path) -> Vec<(String, String)> {
+    let names = app_names(id, prog);
+    let mut out: Vec<(String, String)> = std::fs::read_dir(dir)
+        .map(|r| {
+            r.flatten()
+                .filter_map(|e| {
+                    let stem = e.file_name().to_string_lossy().strip_suffix(".desktop")?.to_string();
+                    let text = std::fs::read_to_string(e.path()).ok()?;
+                    let exec = entry_program(&text)?;
+                    names.iter().any(|(n, _)| exec == *n || exec == format!("/usr/bin/{n}")).then_some((stem, text))
+                })
+                .collect()
+        })
         .unwrap_or_default();
-    place_app_start_at(id, &bin_dir(), &crate::paths::data().join("applications"), &shipped)
+    out.sort();
+    out
+}
+
+/// The program a menu entry starts (its first Exec).
+fn entry_program(text: &str) -> Option<String> {
+    text.lines().find_map(|l| l.trim().strip_prefix("Exec=")).and_then(|x| x.split_whitespace().next()).map(String::from)
 }
 
 /// The same, into these folders (~/.local/bin, ~/.local/share/applications), from this menu entry.
+#[cfg(test)]
 pub fn place_app_start_at(id: &str, bin: &std::path::Path, apps: &std::path::Path, shipped: &str) -> bool {
+    place_app_starts_at(id, bin, apps, &[(id.to_string(), shipped.to_string())])
+}
+
+/// A start for each of the program's names, and each of its menu entries pointing at its own start.
+pub fn place_app_starts_at(id: &str, bin: &std::path::Path, apps: &std::path::Path, shipped: &[(String, String)]) -> bool {
     let Some((id, prog, builtin)) = APP_PARTS.iter().find(|(p, _, _)| *p == id) else { return false };
     let mut changed = false;
-    let b = bin.join(prog);
-    let text = app_start_text(id, builtin);
     let free = |p: &std::path::Path, mark: &str| !p.exists() || ours(p, mark);
-    if free(&b, START_MARK) && std::fs::read_to_string(&b).map(|t| t != text).unwrap_or(true) && crate::files::write_atomic(&b, text.as_bytes()).is_ok() {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&b, std::fs::Permissions::from_mode(0o755));
-        changed = true;
+    let names = app_names(id, prog);
+    for (name, tell) in &names {
+        let b = bin.join(name);
+        let text = app_start_text_as(id, builtin, tell);
+        if free(&b, START_MARK) && std::fs::read_to_string(&b).map(|t| t != text).unwrap_or(true) && crate::files::write_atomic(&b, text.as_bytes()).is_ok() {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&b, std::fs::Permissions::from_mode(0o755));
+            changed = true;
+        }
     }
-    let d = apps.join(format!("{prog}.desktop"));
     let mark = format!("X-Hearth-Store-Start={id}");
-    let entry = app_entry_text(id, shipped, &b.to_string_lossy());
-    if free(&d, &mark) && std::fs::read_to_string(&d).map(|t| t != entry).unwrap_or(true) && crate::files::write_atomic(&d, entry.as_bytes()).is_ok() {
-        changed = true;
+    for (stem, text) in shipped {
+        let starts = entry_program(text).unwrap_or_default();
+        let name = names.iter().map(|(n, _)| *n).find(|n| starts == *n || starts.ends_with(&format!("/{n}"))).unwrap_or(prog);
+        let d = apps.join(format!("{stem}.desktop"));
+        let entry = app_entry_text(id, text, &bin.join(name).to_string_lossy());
+        if free(&d, &mark) && std::fs::read_to_string(&d).map(|t| t != entry).unwrap_or(true) && crate::files::write_atomic(&d, entry.as_bytes()).is_ok() {
+            changed = true;
+        }
     }
     changed
 }
@@ -733,13 +840,18 @@ fn remove_app_start(id: &str) {
 
 pub fn remove_app_start_at(id: &str, bin: &std::path::Path, apps: &std::path::Path) {
     if let Some((id, prog, _)) = APP_PARTS.iter().find(|(p, _, _)| *p == id) {
-        let b = bin.join(prog);
-        if ours(&b, START_MARK) {
-            let _ = std::fs::remove_file(&b);
+        for (name, _) in app_names(id, prog) {
+            let b = bin.join(name);
+            if ours(&b, START_MARK) {
+                let _ = std::fs::remove_file(&b);
+            }
         }
-        let d = apps.join(format!("{prog}.desktop"));
-        if ours(&d, &format!("X-Hearth-Store-Start={id}")) {
-            let _ = std::fs::remove_file(&d);
+        let mark = format!("X-Hearth-Store-Start={id}");
+        for e in std::fs::read_dir(apps).map(|r| r.flatten().collect::<Vec<_>>()).unwrap_or_default() {
+            let d = e.path();
+            if d.extension().is_some_and(|x| x == "desktop") && std::fs::read_to_string(&d).is_ok_and(|t| t.lines().any(|l| l.trim() == mark)) {
+                let _ = std::fs::remove_file(&d);
+            }
         }
     }
 }
@@ -853,6 +965,36 @@ mod tests {
         remove_app_start_at("hearth-theater", &bin, &apps);
         assert!(b.exists());
         assert!(!place_app_start_at("hearth-files-app", &bin, &apps, shipped), "only the parts listed");
+    }
+
+    /// The owner, Dec 22, 2026: Edit layout in every app; these could only change with a whole Hearth OS release.
+    #[test]
+    fn a_program_thats_several_apps_has_a_start_and_an_entry_for_each() {
+        let d = tempfile::tempdir().unwrap();
+        let (bin, apps, image) = (d.path().join("bin"), d.path().join("applications"), d.path().join("image"));
+        std::fs::create_dir_all(&image).unwrap();
+        for (f, x) in [("hearth-clock", "hearth-clock"), ("hearth-calendar", "hearth-calendar %u"), ("other", "other"), ("hearth-logs", "hearth-tools --app logs"), ("hearth-network", "hearth-tools --app network")] {
+            std::fs::write(image.join(format!("{f}.desktop")), format!("[Desktop Entry]\nName={f}\nExec=/usr/bin/{x}\nMimeType=text/x;\n")).unwrap();
+        }
+        let e = image_entries("hearth-time", "hearth-time", &image);
+        assert_eq!(e.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["hearth-calendar", "hearth-clock"]);
+        assert!(place_app_starts_at("hearth-time", &bin, &apps, &e));
+        let s = std::fs::read_to_string(bin.join("hearth-calendar")).unwrap();
+        assert!(s.contains("hearth-part run hearth-time /usr/bin/hearth-time --app calendar \"$@\";") && s.trim_end().ends_with("exec /usr/bin/hearth-time --app calendar \"$@\""), "{s}");
+        let t = std::fs::read_to_string(apps.join("hearth-calendar.desktop")).unwrap();
+        assert!(t.contains(&format!("Exec={} %u\n", bin.join("hearth-calendar").display())) && t.contains("MimeType=text/x;"), "{t}");
+        assert!(!place_app_starts_at("hearth-time", &bin, &apps, &e), "the same: left alone");
+        let e = image_entries("hearth-tools", "hearth-tools", &image);
+        place_app_starts_at("hearth-tools", &bin, &apps, &e);
+        let t = std::fs::read_to_string(apps.join("hearth-logs.desktop")).unwrap();
+        assert!(t.contains(&format!("Exec={} --app logs\n", bin.join("hearth-tools").display())), "{t}");
+        remove_app_start_at("hearth-time", &bin, &apps);
+        assert!(!bin.join("hearth-clock").exists() && !apps.join("hearth-clock.desktop").exists());
+        assert!(bin.join("hearth-tools").exists() && apps.join("hearth-logs.desktop").exists(), "another app's stay");
+        let c = app_open_command("hearth-tools --app logs").unwrap();
+        assert_eq!(&c[3..], ["hearth-tools", "--app", "logs"]);
+        assert!(app_open_command("hearth-weather").unwrap()[2].contains("--app weather"));
+        assert!(app_open_command("okular").is_none() && app_open_command("").is_none());
     }
 
     /// A part.json whose program isn't there is not an installed app (the owner, Dec 10, 2026: "IF AN APP ISNT
