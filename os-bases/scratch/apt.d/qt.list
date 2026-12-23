@@ -12,3 +12,4 @@ lynx
 autoconf
 automake
 libtool
+# (picked up on Dec 23: the whole system with Mantel used by hand)
