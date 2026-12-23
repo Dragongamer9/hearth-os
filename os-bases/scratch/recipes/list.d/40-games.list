@@ -1,0 +1,72 @@
+# Games: what Steam, Proton and Game Mode stand on (README: "Games"). 64-bit first, then 32-bit into /usr/lib32.
+# --- more of X11's libraries (gamescope, Proton, the session's Xwayland)
+libXi            1.8.2   https://www.x.org/releases/individual/lib/libXi-1.8.2.tar.xz first x11 --disable-docs --disable-specs
+libXcursor       1.2.3   https://www.x.org/releases/individual/lib/libXcursor-1.2.3.tar.xz first x11
+libXinerama      1.1.5   https://www.x.org/releases/individual/lib/libXinerama-1.1.5.tar.xz first x11
+libXcomposite    0.4.6   https://www.x.org/releases/individual/lib/libXcomposite-0.4.6.tar.xz first x11
+libXdamage       1.1.6   https://www.x.org/releases/individual/lib/libXdamage-1.1.6.tar.xz first x11
+libXtst          1.2.5   https://www.x.org/releases/individual/lib/libXtst-1.2.5.tar.xz first x11 --disable-docs --disable-specs
+libXres          1.2.2   https://www.x.org/releases/individual/lib/libXres-1.2.2.tar.xz first x11
+libICE           1.1.2   https://www.x.org/releases/individual/lib/libICE-1.1.2.tar.xz first x11 --disable-docs --disable-specs
+libSM            1.2.6   https://www.x.org/releases/individual/lib/libSM-1.2.6.tar.xz first x11 --disable-docs --without-libuuid
+libXt            1.3.1   https://www.x.org/releases/individual/lib/libXt-1.3.1.tar.xz first x11 --disable-docs --disable-specs
+libXmu           1.2.1   https://www.x.org/releases/individual/lib/libXmu-1.2.1.tar.xz first x11 --disable-docs
+xcb-util         0.4.1   https://www.x.org/releases/individual/lib/xcb-util-0.4.1.tar.xz first x11
+xcb-util-renderutil 0.3.10  https://www.x.org/releases/individual/lib/xcb-util-renderutil-0.3.10.tar.xz first x11
+xcb-util-image   0.4.1   https://www.x.org/releases/individual/lib/xcb-util-image-0.4.1.tar.xz first x11
+xcb-util-wm      0.4.2   https://www.x.org/releases/individual/lib/xcb-util-wm-0.4.2.tar.xz first x11
+xcb-util-errors  1.0.1   https://www.x.org/releases/individual/lib/xcb-util-errors-1.0.1.tar.xz first x11
+# --- the box Steam's games run in (bubblewrap, also Flatpak's), and a real bash: Valve's scripts are written for it
+libcap           2.73    https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.73.tar.xz first gs-files
+bubblewrap       0.11.0  https://github.com/containers/bubblewrap/releases/download/v0.11.0/bubblewrap-0.11.0.tar.xz first meson -Dman=disabled -Dselinux=disabled -Dtests=false -Dbash_completion=disabled -Dzsh_completion=disabled
+bash             5.2.37  https://mirrors.kernel.org/gnu/bash/bash-5.2.37.tar.gz first x11 --disable-nls --without-bash-malloc --enable-readline
+# --- Vulkan's own tools (vulkaninfo, vkcube), for the checks
+volk             1.4.304 https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.304.0.tar.gz first cmake -DVOLK_INSTALL=ON
+vulkan-tools     1.4.304 https://github.com/KhronosGroup/Vulkan-Tools/archive/refs/tags/v1.4.304.tar.gz first cmake -DBUILD_ICD=OFF -DBUILD_TESTS=OFF -DBUILD_WERROR=OFF -DBUILD_WSI_DIRECTFB_SUPPORT=OFF
+# --- gamescope: Steam's Game Mode
+hwdata           0.390   https://github.com/vcrhonek/hwdata/archive/refs/tags/v0.390.tar.gz first gs-files
+libdisplay-info  0.2.0   https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/0.2.0/downloads/libdisplay-info-0.2.0.tar.xz first meson
+luajit           2.1     https://github.com/LuaJIT/LuaJIT/archive/refs/tags/v2.1.ROLLING.tar.gz first gs-files
+glm              1.0.1   https://github.com/g-truc/glm/archive/refs/tags/1.0.1.tar.gz first gs-files
+stb              5c205738 https://github.com/nothings/stb/archive/5c205738c191bcb0abc65c4febfa9bd25ff35234.tar.gz first gs-files
+libdecor         0.2.3   https://gitlab.freedesktop.org/libdecor/libdecor/-/releases/0.2.3/downloads/libdecor-0.2.3.tar.xz first meson -Ddemo=false -Dinstall_demo=false -Ddbus=disabled -Dgtk=disabled
+gamescope        3.16.24 https://github.com/ValveSoftware/gamescope/archive/refs/tags/3.16.24.tar.gz first gamescope -Dpipewire=enabled -Dsdl2_backend=disabled -Davif_screenshots=disabled -Dinput_emulation=disabled -Denable_openvr_support=false -Dbenchmark=disabled -Denable_tests=false
+# --- 32-bit (i686): a compiler, C and C++ library of its own, so the 64-bit toolchain isn't built again
+gcc-32           13.3.0  https://gcc.gnu.org/pub/gcc/releases/gcc-13.3.0/gcc-13.3.0.tar.xz 0845e9621c9543a13f484e94584a49ffc0129970e9914624235fc1d061a0c083 gcc32
+zlib-32             1.3.1   https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23 i686 configure
+expat-32            2.6.4   https://github.com/libexpat/libexpat/releases/download/R_2_6_4/expat-2.6.4.tar.xz a695629dae047055b37d50a0ff4776d1d45d0a4c842cf4ccee158441f55ff7ee i686 x11 --without-docbook --without-examples --without-tests
+libffi-32           3.4.6   https://github.com/libffi/libffi/releases/download/v3.4.6/libffi-3.4.6.tar.gz b0dea9df23c863a7a50e825440f3ebffabd65df1497108e5d437747843895a4e i686 x11 --disable-docs
+xorgproto-32        2024.1  https://www.x.org/releases/individual/proto/xorgproto-2024.1.tar.xz first i686 x11 --disable-legacy
+xcb-proto-32        1.17.0  https://www.x.org/releases/individual/proto/xcb-proto-1.17.0.tar.xz first i686 x11
+libXau-32           1.0.12  https://www.x.org/releases/individual/lib/libXau-1.0.12.tar.xz first i686 x11
+libXdmcp-32         1.1.5   https://www.x.org/releases/individual/lib/libXdmcp-1.1.5.tar.xz first i686 x11 --disable-docs
+libxcb-32           1.17.0  https://www.x.org/releases/individual/lib/libxcb-1.17.0.tar.xz first i686 x11 --disable-devel-docs --without-doxygen
+xtrans-32           1.6.0   https://www.x.org/releases/individual/lib/xtrans-1.6.0.tar.xz first i686 x11 --disable-docs
+libX11-32           1.8.12  https://www.x.org/releases/individual/lib/libX11-1.8.12.tar.xz first i686 x11 --disable-docs --disable-specs
+libXext-32          1.3.6   https://www.x.org/releases/individual/lib/libXext-1.3.6.tar.xz first i686 x11 --disable-docs --disable-specs
+libXfixes-32        6.0.1   https://www.x.org/releases/individual/lib/libXfixes-6.0.1.tar.xz first i686 x11
+libXrender-32       0.9.12  https://www.x.org/releases/individual/lib/libXrender-0.9.12.tar.xz first i686 x11
+libXrandr-32        1.5.4   https://www.x.org/releases/individual/lib/libXrandr-1.5.4.tar.xz first i686 x11
+libxshmfence-32     1.3.3   https://www.x.org/releases/individual/lib/libxshmfence-1.3.3.tar.xz first i686 x11
+libXxf86vm-32       1.1.6   https://www.x.org/releases/individual/lib/libXxf86vm-1.1.6.tar.xz first i686 x11
+xcb-util-keysyms-32 0.4.1   https://www.x.org/releases/individual/lib/xcb-util-keysyms-0.4.1.tar.xz first i686 x11
+libXi-32            1.8.2   https://www.x.org/releases/individual/lib/libXi-1.8.2.tar.xz first i686 x11 --disable-docs --disable-specs
+libXcursor-32       1.2.3   https://www.x.org/releases/individual/lib/libXcursor-1.2.3.tar.xz first i686 x11
+libXinerama-32      1.1.5   https://www.x.org/releases/individual/lib/libXinerama-1.1.5.tar.xz first i686 x11
+libXcomposite-32    0.4.6   https://www.x.org/releases/individual/lib/libXcomposite-0.4.6.tar.xz first i686 x11
+libXdamage-32       1.1.6   https://www.x.org/releases/individual/lib/libXdamage-1.1.6.tar.xz first i686 x11
+libXtst-32          1.2.5   https://www.x.org/releases/individual/lib/libXtst-1.2.5.tar.xz first i686 x11 --disable-docs --disable-specs
+libXres-32          1.2.2   https://www.x.org/releases/individual/lib/libXres-1.2.2.tar.xz first i686 x11
+libdrm-32           2.4.124 https://dri.freedesktop.org/libdrm/libdrm-2.4.124.tar.xz ac36293f61ca4aafaf4b16a2a7afff312aa4f5c37c9fbd797de9e3c0863ca379 i686 meson -Dintel=disabled -Dtests=false -Dman-pages=disabled -Dvalgrind=disabled -Dcairo-tests=disabled -Dudev=false
+wayland-32          1.24.0  https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.24.0/downloads/wayland-1.24.0.tar.xz 82892487a01ad67b334eca83b54317a7c86a03a89cfadacfef5211f11a5d0536 i686 meson -Dscanner=false -Ddocumentation=false -Dtests=false -Ddtd_validation=false
+wayland-protocols-32 1.45    https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.45/downloads/wayland-protocols-1.45.tar.xz 4d2b2a9e3e099d017dc8107bf1c334d27bb87d9e4aff19a0c8d856d17cd41ef0 i686 meson -Dtests=false
+libglvnd-32         1.7.0   https://gitlab.freedesktop.org/glvnd/libglvnd/-/archive/v1.7.0/libglvnd-v1.7.0.tar.gz first i686 meson -Dx11=enabled -Dglx=enabled -Degl=true -Dgles1=true -Dgles2=true
+vulkan-headers-32   1.4.304 https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.304.tar.gz 5e1a06b3f27e7581b55d1dea176fd97ee0a2f299406db2f437c1d2f297ceba5b i686 cmake -DVULKAN_HEADERS_ENABLE_MODULE=OFF -DVULKAN_HEADERS_ENABLE_TESTS=OFF
+vulkan-loader-32    1.4.304 https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/v1.4.304.tar.gz 368d8281604a3f4dee038bfcc55c44e305031ec67f6e3fdd50cdeb83586c99f9 i686 cmake -DBUILD_WSI_XCB_SUPPORT=ON -DBUILD_WSI_XLIB_SUPPORT=ON -DBUILD_WSI_WAYLAND_SUPPORT=ON -DBUILD_WSI_DIRECTFB_SUPPORT=OFF -DBUILD_TESTS=OFF -DENABLE_WERROR=OFF
+mesa-32             25.3.2  https://archive.mesa3d.org/mesa-25.3.2.tar.xz e69dab0d0ea03e3e8cb141b032f58ea9fcf3b9c1f61b31f6592cb4bbd8d0185d i686 meson -Dplatforms=x11,wayland -Dgallium-drivers=softpipe,virgl,zink,iris -Dvulkan-drivers=amd,intel,nouveau -Dmesa-clc=system -Dprecomp-compiler=system -Dintel-rt=disabled -Dglx=dri -Dglvnd=enabled -Dllvm=disabled -Dgbm=enabled -Degl=enabled -Dgles1=disabled -Dgles2=enabled -Dlibunwind=disabled -Dvalgrind=disabled -Dzstd=disabled -Dxmlconfig=disabled -Dbuild-tests=false -Dvideo-codecs=
+alsa-lib-32         1.2.13  https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.13.tar.bz2 8c4ff37553cbe89618e187e4c779f71a9bb2a8b27b91f87ed40987cc9233d8f6 i686 x11 --disable-python
+freetype-32         2.13.3  https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz 0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289 i686 meson -Dharfbuzz=disabled -Dpng=disabled -Dbrotli=disabled -Dbzip2=disabled -Dzlib=system
+fontconfig-32       2.15.0  https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz 63a0658d0e06e0fa886106452b58ef04f21f58202ea02a94c39de0d3335d7c0e i686 meson -Ddoc=disabled -Dtests=disabled -Dnls=disabled -Dcache-build=disabled
+libsndfile-32       1.2.2   https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz 3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e i686 x11 --disable-full-suite --disable-mpeg --disable-external-libs --disable-sqlite --disable-alsa
+libpulse-32         17.0    https://www.freedesktop.org/software/pulseaudio/releases/pulseaudio-17.0.tar.xz first i686 meson --auto-features=disabled -Ddaemon=false -Dclient=true -Ddoxygen=false -Dman=false -Dtests=false -Ddatabase=simple -Dbashcompletiondir=no -Dzshcompletiondir=no
+pipewire-32         1.4.2   https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/1.4.2/pipewire-1.4.2.tar.gz 4712aada64b9b49ad41fbb8b440914481432a560f2619ffbdd49461f8d22994f i686 meson --auto-features=disabled -Dsession-managers=[] -Dexamples=disabled -Dalsa=enabled -Dspa-plugins=enabled -Dsupport=enabled -Daudioconvert=enabled -Dcontrol=enabled -Dpipewire-alsa=enabled
