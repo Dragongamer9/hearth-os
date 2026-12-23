@@ -3,7 +3,7 @@
 //! through PAM) with Hearth's login screen, or straight into your desktop when you chose that.
 //!
 //! It never leaves the PC without a way in. The login screen says when it's really on the screen; if it doesn't within
-//! a minute, or greetd keeps ending, the next way is tried: the card's own driver, then drawing on the processor, then
+//! a minute, or the screen stays empty, or greetd keeps ending, the next way is tried: the card's own driver, then drawing on the processor, then
 //! a text sign-in. /run/hearth/started-ok is made only for a login screen or a desktop that's really there: it's what
 //! makes an update being tried the one that's kept (hearth-init), so a text prompt never counts.
 
@@ -80,13 +80,11 @@ fn quoted(s: &str) -> String {
 
 fn config(way: Way, first: Option<&accounts::Person>, installer: bool) -> String {
     let greeter = match way {
-        _ if installer => "/usr/libexec/hearth/hearth-greeter-start installer",
+        _ if installer => "/usr/libexec/hearth/hearth-greeter-start installer", // the empty screen; installer_app() fills it
         Way::Text => "agreety --cmd '/usr/libexec/nimbus/hearth-session-start nimbus.desktop'",
         _ => "/usr/libexec/hearth/hearth-greeter-start",
     };
-    // The installer needs to write disks: root, on a USB stick's own system only.
-    let user = if installer { "root" } else { "greeter" };
-    let mut t = format!("# Written by hearth-login at every start\n[terminal]\nvt = 1\n\n[general]\nsource_profile = false\nrunfile = \"/run/hearth/greetd.run\"\n\n[default_session]\ncommand = {}\nuser = \"{user}\"\n", quoted(greeter));
+    let mut t = format!("# Written by hearth-login at every start\n[terminal]\nvt = 1\n\n[general]\nsource_profile = false\nrunfile = \"/run/hearth/greetd.run\"\n\n[default_session]\ncommand = {}\nuser = \"greeter\"\n", quoted(greeter));
     if let Some(p) = first {
         t.push_str(&format!("\n[initial_session]\ncommand = \"/usr/libexec/nimbus/hearth-session-start nimbus.desktop\"\nuser = {}\n", quoted(&p.name)));
     }
@@ -102,15 +100,117 @@ fn write(path: &str, text: &str) {
 
 /// The login screen (or a desktop) says it's there: hearth-greeter-ready, or Mantel's hearth-shell-up, in the runtime
 /// folder of whoever shows it.
-fn shown() -> Option<String> {
+fn shown() -> Option<(String, PathBuf)> {
     for e in std::fs::read_dir("/run/user").into_iter().flatten().flatten() {
         for (f, what) in [("hearth-greeter-ready", "the login screen"), ("hearth-installer-ready", "the installer"), ("hearth-shell-up", "the desktop")] {
             if e.path().join(f).exists() {
-                return Some(what.into());
+                return Some((what.into(), e.path()));
             }
         }
     }
     None
+}
+
+/// What a look at the screen itself says.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Look {
+    /// A picture with something on it.
+    Drawn,
+    /// A picture of one colour (a black screen).
+    Empty,
+    /// It couldn't be looked at.
+    Unknown,
+}
+
+/// Looks at the picture the window manager really put on the screen (grim asks it for the next frame it shows; the picture
+/// stays in memory, only its colours are counted). Being told "ready" isn't enough: an update that shows black isn't kept.
+fn look(runtime: &Path) -> Look {
+    let sockets = std::fs::read_dir(runtime).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("wayland-") && !n.ends_with(".lock"));
+    let mut found = Look::Unknown;
+    for s in sockets {
+        let out = Command::new("/bin/timeout").args(["10", "/bin/grim", "-t", "ppm", "-"]).env("XDG_RUNTIME_DIR", runtime).env("WAYLAND_DISPLAY", &s).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        match out {
+            Ok(o) if o.status.success() => match look_at(&o.stdout) {
+                Look::Drawn => return Look::Drawn,
+                other => found = other,
+            },
+            _ => {}
+        }
+    }
+    found
+}
+
+/// A picture (PPM) with fewer than eight colours is a black, or empty, screen: the login screen's background alone has more.
+fn look_at(ppm: &[u8]) -> Look {
+    // "P6 WIDTH HEIGHT 255" and one white space, then three bytes a dot
+    let mut words = 0;
+    let mut i = 0;
+    while words < 4 && i < ppm.len() {
+        while i < ppm.len() && !ppm[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        words += 1;
+        i += 1;
+    }
+    if !ppm.starts_with(b"P6") || i >= ppm.len() {
+        return Look::Unknown;
+    }
+    let mut seen: Vec<&[u8]> = Vec::new();
+    for d in ppm[i..].chunks_exact(3).step_by(101) {
+        if !seen.contains(&d) {
+            seen.push(d);
+            if seen.len() >= 8 {
+                return Look::Drawn;
+            }
+        }
+    }
+    Look::Empty
+}
+
+/// The installer (hearth-install-app) on its empty screen. It writes disks, so it's root's; the window manager stays the
+/// greeter's account, and root's program is let onto its screen because root may open that account's socket. Only started
+/// from the USB stick's start line (hearth.installer=1).
+fn installer_app(env: &str) -> Option<Child> {
+    let begun = Instant::now();
+    let (runtime, display) = loop {
+        let found = std::fs::read_dir("/run/user").into_iter().flatten().flatten().find_map(|e| {
+            let d = std::fs::read_to_string(e.path().join("hearth-stage-display")).ok()?;
+            Some((e.path(), d.trim().to_string()))
+        });
+        match found {
+            Some(f) => break f,
+            None if begun.elapsed() > Duration::from_secs(40) => return None,
+            None => std::thread::sleep(Duration::from_millis(100)),
+        }
+    };
+    let own = "/run/hearth/installer";
+    let _ = std::fs::create_dir_all(own);
+    let _ = std::fs::set_permissions(own, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    let mut c = Command::new("/bin/hearth-install-app");
+    c.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin").env("HOME", own).env("LANG", "en_US.UTF-8").env("XDG_RUNTIME_DIR", own).env("WAYLAND_DISPLAY", runtime.join(display)).env("XDG_SESSION_TYPE", "wayland").stdin(Stdio::null());
+    for (k, v) in env.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('=')) {
+        c.env(k, v);
+    }
+    if env.contains("HEARTH_DRAWING=processor") {
+        c.env("ICED_BACKEND", "tiny-skia");
+    }
+    if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open("/run/log/installer.log") {
+        if let Ok(g) = f.try_clone() {
+            c.stdout(f).stderr(g);
+        }
+    }
+    match c.spawn() {
+        Ok(c) => {
+            // It has a moment to open its window; then the screen is looked at like any other.
+            std::thread::sleep(Duration::from_secs(3));
+            let _ = std::fs::write(runtime.join("hearth-installer-ready"), "");
+            Some(c)
+        }
+        Err(e) => {
+            say(&format!("couldn't start the installer: {e}"));
+            None
+        }
+    }
 }
 
 /// Marks left by the try before don't count.
@@ -118,6 +218,7 @@ fn forget() {
     for e in std::fs::read_dir("/run/user").into_iter().flatten().flatten() {
         let _ = std::fs::remove_file(e.path().join("hearth-greeter-ready"));
         let _ = std::fs::remove_file(e.path().join("hearth-installer-ready"));
+        let _ = std::fs::remove_file(e.path().join("hearth-stage-display"));
     }
 }
 
@@ -255,26 +356,61 @@ fn main() {
                 continue;
             }
         };
-        let mut up = false;
+        let mut app = if installer && way != Way::Text { installer_app(&env) } else { None };
+        // up: there, and nothing says otherwise. looked: the screen itself has been seen to have something on it.
+        let (mut up, mut looked, mut empty_since) = (false, Path::new(OK).exists(), None::<Instant>);
         let why = loop {
             if let Ok(Some(st)) = child.try_wait() {
                 break format!("greetd ended ({st})");
             }
-            if !up && way != Way::Text {
-                if let Some(what) = shown() {
-                    up = true;
-                    quick = 0;
-                    say(&format!("{what} is on the screen after {} s", begun.elapsed().as_secs()));
-                    if !Path::new(OK).exists() {
-                        write(OK, &format!("{what}\n"));
+            if let Some(a) = &mut app {
+                if let Ok(Some(st)) = a.try_wait() {
+                    say(&format!("the installer closed ({st}): opening it again"));
+                    std::thread::sleep(Duration::from_secs(1));
+                    app = installer_app(&env);
+                }
+            }
+            if way != Way::Text && (!up || !looked) {
+                if let Some((what, runtime)) = shown() {
+                    if !up {
+                        up = true;
+                        quick = 0;
+                        say(&format!("{what} says it's ready after {} s", begun.elapsed().as_secs()));
+                    }
+                    if !looked {
+                        match look(&runtime) {
+                            Look::Drawn => {
+                                looked = true;
+                                say(&format!("{what} is on the screen after {} s", begun.elapsed().as_secs()));
+                                write(OK, &format!("{what}\n"));
+                            }
+                            Look::Empty => {
+                                let since = *empty_since.get_or_insert_with(Instant::now);
+                                if since.elapsed() > Duration::from_secs(45) && !signed_in() {
+                                    up = false;
+                                    stop(child);
+                                    break format!("{what} says it's ready, but the screen is empty");
+                                }
+                            }
+                            Look::Unknown => {
+                                if empty_since.is_none() {
+                                    empty_since = Some(Instant::now());
+                                    say("the screen can't be looked at yet: this start isn't counted as a good one until it can");
+                                }
+                            }
+                        }
                     }
                 } else if begun.elapsed() > Duration::from_secs(if signed_in() { 150 } else { 60 }) {
                     stop(child);
                     break "nothing was on the screen in time".into();
                 }
             }
-            std::thread::sleep(Duration::from_millis(if up { 1000 } else { 250 }));
+            std::thread::sleep(Duration::from_millis(if up && looked { 1000 } else { 250 }));
         };
+        if let Some(mut a) = app.take() {
+            let _ = a.kill();
+            let _ = a.wait();
+        }
         if PathBuf::from("/run/hearth/stopping").exists() {
             return;
         }
@@ -321,7 +457,18 @@ mod tests {
         assert!(c.contains("[initial_session]") && c.contains("user = \"chris\"") && c.contains("user = \"greeter\""), "{c}");
         assert!(!config(Way::Card, None, false).contains("initial_session"));
         assert!(config(Way::Text, None, false).contains("agreety"));
-        assert!(config(Way::Card, None, true).contains("installer"));
+        let i = config(Way::Card, None, true);
+        assert!(i.contains("hearth-greeter-start installer") && !i.contains("root"), "the installer's window manager isn't root: {i}");
+    }
+
+    #[test]
+    fn a_black_screen_isnt_a_login_screen() {
+        let pic = |f: &dyn Fn(usize) -> u8| [b"P6\n64 64\n255\n".to_vec(), (0..64 * 64).flat_map(|i| [f(i), f(i), f(i)]).collect()].concat();
+        assert_eq!(look_at(&pic(&|_| 0)), Look::Empty);
+        assert_eq!(look_at(&pic(&|i| if i > 2000 { 30 } else { 0 })), Look::Empty);
+        assert_eq!(look_at(&pic(&|i| (i / 64) as u8)), Look::Drawn);
+        assert_eq!(look_at(b""), Look::Unknown);
+        assert_eq!(look_at(b"not a picture at all"), Look::Unknown);
     }
 
     #[test]

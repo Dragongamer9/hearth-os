@@ -12,8 +12,8 @@ set +a
 : "${LANG:=en_US.UTF-8}"; export LANG
 export HEARTH_GREETER_COMPOSITOR=/usr/libexec/hearth/hearth-stage
 if [ "$1" = installer ]; then
-  mark="$XDG_RUNTIME_DIR/hearth-installer-ready"; rm -f "$mark"
-  exec dbus-run-session -- /usr/libexec/hearth/hearth-stage -- /bin/sh -c '(sleep 3; : > "$0") & exec /bin/hearth-install-app' "$mark"
+  # Only the empty screen: hearth-login, which is root, opens the installer on it once this says where it is.
+  exec dbus-run-session -- /usr/libexec/hearth/hearth-stage -- /bin/sh -c 'echo "$WAYLAND_DISPLAY" > "$XDG_RUNTIME_DIR/hearth-stage-display"; exec sleep infinity'
 fi
 [ "$(hearth-people list 2>/dev/null)" = "[]" ] && export HEARTH_GREETER_DIR=/usr/share/hearth/first-start
 exec /usr/libexec/nimbus/hearth-greeter
