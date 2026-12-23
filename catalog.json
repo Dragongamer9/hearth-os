@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 304,
+  "serial": 305,
   "apps": [
     {
       "id": "command-center",
@@ -1555,16 +1555,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.14",
+        "version": "1.18.15",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.14/hearth-forge-app-1.18.14.tar.gz",
-        "sha256": "1237692bbf153352c4b696a9188cfe3b2e5c4df2c5afbaa959a812b97f9eb4b7",
-        "size": 8920020,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.15/hearth-forge-app-1.18.15.tar.gz",
+        "sha256": "78f59b0de734378f822fed7c0606cc3f28c6f8ad58e73920161c5f55810e5fd7",
+        "size": 8921144,
         "notes": [
-          "From words: characters get a tall full-body picture and a new one each run, no more coins",
-          "Same result again: an Off/On switch beside the seed",
-          "A figure too small in its picture is refused with plain words instead of becoming a coin"
+          "Characters use the Hero build: longer legs, a smaller head, broader shoulders. Every slider still works"
         ]
       },
       "group": "apps",
