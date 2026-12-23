@@ -115,7 +115,6 @@ pub enum Msg {
     HoldOn,
     ToastOff(u32),
     Bt(News),
-    PadsAgain,
     Pads(Vec<String>),
     Drives(Option<Result<Value, String>>),
     Nets(Option<Wifi>),
@@ -190,8 +189,6 @@ pub struct App {
     pub error: String,
     told: String,
     still: bool,
-    /// The plugged in controllers are looked for again in a moment.
-    watching: bool,
 }
 
 pub fn gb(v: &Value) -> String {
@@ -228,7 +225,7 @@ impl App {
             picker: false, modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), drives: None, cur: 0, pick: None,
             wifi: None, scanning: false, joining: None, full: String::new(), user: String::new(), host: String::new(), pw: String::new(), pw2: String::new(), wifi_pw: String::new(), user_own: false, host_own: false,
             touched: Vec::new(), none: false, ask: false, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, all: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
-            text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(), watching: false,
+            text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
         };
         let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives)];
         if app::arg("--show").as_deref() == Some("time-all") {
@@ -595,20 +592,7 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
             }
             n => a.bt = Some(n),
         },
-        Msg::Pads(v) => {
-            a.wired = v;
-            // one plugged in (or pulled out) while Welcome shows is there by itself
-            if a.at == At::Welcome && !a.watching {
-                a.watching = true;
-                return after(2000, Msg::PadsAgain);
-            }
-        }
-        Msg::PadsAgain => {
-            a.watching = false;
-            if a.at == At::Welcome {
-                return plugged();
-            }
-        }
+        Msg::Pads(v) => a.wired = v,
         Msg::Drives(d) => {
             a.drives = Some(d.unwrap_or_else(|| Err("The drives in this PC couldn't be read.".into())));
             if a.at == At::Drive && !a.on_top() && !a.focus.starts_with("disk-") {
@@ -654,11 +638,7 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
 
 /// The Welcome screen looks for controllers for as long as it shows.
 fn welcome(_: &mut App) -> Task<Msg> {
-    Task::batch([Task::run(bt::start(), Msg::Bt), plugged()])
-}
-
-fn plugged() -> Task<Msg> {
-    Task::perform(pc::beside(pc::pads), |p| Msg::Pads(p.unwrap_or_default()))
+    Task::batch([Task::run(bt::start(), Msg::Bt), Task::perform(pc::beside(pc::pads), |p| Msg::Pads(p.unwrap_or_default()))])
 }
 
 fn scan(a: &mut App) -> Task<Msg> {

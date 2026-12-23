@@ -351,7 +351,11 @@ must(pc, 'what was typed is taken', app.wait('time'), app.at)
 # ---------------------------------------------------------------- time zone and keyboard
 app.everything('Time zone')
 app.do('tzmore')
-app.settle()
+for _ in range(12):
+    if len(app.here) > 40:
+        break
+    time.sleep(0.5)
+    app.settle()
 check('all the time zones come', sum(n.startswith('tz-') for n in app.here) > 40, len(app.here))
 app.do('rg-Europe')
 app.do('tz-Europe/Andorra')
@@ -360,6 +364,7 @@ app.do('tzmore')
 if HOW != 'pad':
     app.do('q-' + ZONE)
 app.do('kb-' + LAYOUT)
+time.sleep(1)
 shot('6-time')
 app.do('next')
 must(pc, 'the last look comes', app.wait('review'), app.at)

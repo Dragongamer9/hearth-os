@@ -768,9 +768,9 @@ fn hints<'a>(a: &'a App) -> E<'a> {
     let offline = matches!(&a.drives, Some(Ok(d)) if d["offline"] == true);
     let mut left = if offline { "Everything is on this USB stick: no internet needed" } else { "" };
     let h: Vec<E> = if a.osk.is_some() {
-        if pad_ { vec![k("A", "Type"), k("X", "Delete"), k("Y", "Shift"), k("Menu", "Done"), k("B", "Close")] } else { vec![k("Enter", "Type"), k("Esc", "Close")] }
+        if pad_ { vec![k("Ⓐ", "Type"), k("Ⓧ", "Delete"), k("Ⓨ", "Shift"), k("☰", "Done"), k("Ⓑ", "Close")] } else { vec![k("Enter", "Type"), k("Esc", "Close")] }
     } else if a.picker {
-        if pad_ { vec![k("A", "Pick"), k("B", "Close")] } else { vec![k("Enter", "Pick"), k("Esc", "Close")] }
+        if pad_ { vec![k("✥", "Move"), k("Ⓐ", "Pick"), k("Ⓑ", "Close")] } else { vec![k("Enter", "Pick"), k("Esc", "Close")] }
     } else {
         match a.at {
             At::Install => {
@@ -779,23 +779,23 @@ fn hints<'a>(a: &'a App) -> E<'a> {
             }
             At::Welcome => {
                 left = "Mouse, keyboard and touch work too";
-                if pad_ { vec![k("A", "Select"), k("X", "Look"), k("Y", "Language"), k("Menu", "Turn off")] } else { vec![k("Enter", "Select")] }
+                if pad_ { vec![k("Ⓐ", "Select"), k("Ⓧ", "Look"), k("Ⓨ", "Language"), k("☰", "Turn off")] } else { vec![k("Enter", "Select")] }
             }
             at => {
                 let mut h = Vec::new();
                 if at == At::You {
-                    left = if pad_ { "Y opens the on-screen keyboard" } else { "F2 opens the on-screen keyboard" };
+                    left = if pad_ { "Ⓨ opens the on-screen keyboard" } else { "F2 opens the on-screen keyboard" };
                 }
                 if at == At::Drive && a.list().len() > 1 {
                     h.push(k(if pad_ { "◀ ▶" } else { "← →" }, "Browse"));
                 }
                 let erase = at == At::Confirm && a.pick.is_some_and(|p| !p.1);
-                h.push(k(if pad_ { "A" } else { "Enter" }, if erase { "Hold to erase" } else if at == At::You && pad_ { "Type" } else { "Select" }));
+                h.push(k(if pad_ { "Ⓐ" } else { "Enter" }, if erase { "Hold to erase" } else if at == At::You && pad_ { "Type" } else { "Select" }));
                 if at == At::You {
-                    h.push(k(if pad_ { "Y" } else { "F2" }, "Keyboard"));
+                    h.push(k(if pad_ { "Ⓨ" } else { "F2" }, "Keyboard"));
                 }
                 if at.before().is_some() {
-                    h.push(k(if pad_ { "B" } else { "Esc" }, "Back"));
+                    h.push(k(if pad_ { "Ⓑ" } else { "Esc" }, "Back"));
                 }
                 h
             }
