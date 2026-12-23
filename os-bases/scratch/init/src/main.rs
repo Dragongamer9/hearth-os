@@ -5,7 +5,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{control, crash, early, files, graphics, layout, modules, services, slots, state, watchdog};
+use hearth_init::{control, crash, early, files, gpu, graphics, layout, modules, services, slots, state, watchdog};
 
 use std::ffi::CString;
 use std::io::Write;
@@ -185,6 +185,7 @@ fn load_drivers() {
     for p in &r.problems {
         say(&format!("drivers: couldn't load {p}"));
     }
+    gpu::after_drivers(&ix, &say);
 }
 
 fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {

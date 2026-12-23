@@ -333,6 +333,15 @@ pub fn insert(path: &Path, options: &str) -> Result<(), String> {
     }
 }
 
+/// Takes a driver out of the kernel again. One that isn't in counts as done.
+pub fn remove(name: &str) -> Result<(), String> {
+    if !loaded(name) {
+        return Ok(());
+    }
+    let c = CString::new(name.replace('-', "_")).unwrap_or_default();
+    if unsafe { libc::syscall(libc::SYS_delete_module, c.as_ptr(), libc::O_NONBLOCK) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error().to_string()) }
+}
+
 /// Loads a driver with what it needs first. Returns the ones newly loaded and what went wrong.
 pub fn load(ix: &Index, name: &str) -> (Vec<String>, Vec<String>) {
     let mut asked = HashSet::new();

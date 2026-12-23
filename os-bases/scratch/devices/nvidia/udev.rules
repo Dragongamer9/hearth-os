@@ -1,0 +1,5 @@
+# Nvidia's own driver: the card sleeps when nothing uses it (laptops with two), sound and USB on the card too.
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x03*", TEST=="power/control", ATTR{power/control}="auto"
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x0c03*", TEST=="power/control", ATTR{power/control}="auto"
+# Its device files, by Nvidia's own small program for that.
+ACTION=="add", DEVPATH=="/module/nvidia_uvm", SUBSYSTEM=="module", RUN+="/bin/nvidia-modprobe -c0 -u"

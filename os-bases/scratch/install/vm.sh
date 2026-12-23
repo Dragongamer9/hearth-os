@@ -13,7 +13,7 @@ test_system() {
   openssl pkey -in "$w/key.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 64 > "$w/key.pub"
   rm -f "${w:?}/system.sqfs"
   mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet \
-    -p "usr/share/hearth/store/catalog-key.pub f 644 0 0 cat $w/key.pub" -e usr/share/hearth/store/catalog-key.pub
+    -p "usr/share/hearth/store/catalog-key.pub f 644 0 0 cat $w/key.pub" -wildcards -e usr/share/hearth/store/catalog-key.pub 'usr/share/hearth/layers/*'
 }
 
 pack() { # NAME: $w/NAME.d as a small disk, $w/NAME.steps

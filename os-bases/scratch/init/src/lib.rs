@@ -8,6 +8,7 @@ pub mod early;
 pub mod etc;
 pub mod files;
 pub mod gpt;
+pub mod gpu;
 pub mod graphics;
 pub mod hardware;
 pub mod install;

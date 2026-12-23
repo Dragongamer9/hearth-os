@@ -1,22 +1,45 @@
-# Hearth from scratch, real PCs: looks at a download before a recipe is written for it (what's in it, its licence, its checksum).
-name: Hearth from scratch, real PCs, a look
+# Hearth from scratch, real PCs: Nvidia's open kernel modules and driver tried against the kernel an earlier run built (BUILT),
+# before the whole system is: do they compile, which settings they have, what goes in. A few minutes.
+name: Hearth from scratch, a look
 on:
   push:
     branches: ['hearth/scratch-devices']
     paths: ['.github/workflows/scratch-devices-look.yml']
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 concurrency: { group: scratch-devices-look, cancel-in-progress: true }
 jobs:
-  look:
+  init:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-unknown-linux-musl && sudo apt-get install -y -qq musl-tools >/dev/null
       - run: |
-          set +e
-          b=https://download.nvidia.com/XFree86/Linux-x86_64
-          curl -fsS $b/latest.txt; curl -fsS $b/ | grep -oE "href='[0-9.]+/'" | sort -V | tail -12
-          true
-          v=620.73.04; curl -fsSLO $b/$v/NVIDIA-Linux-x86_64-$v.run && sha256sum NVIDIA-Linux-x86_64-$v.run && sh NVIDIA-Linux-x86_64-$v.run -x --target /tmp/nv >/dev/null; cd /tmp/nv && ls -la | cut -c20-200
-          echo "=== LICENSE"; cat LICENSE; echo; echo "=== kernel-open COPYING"; head -40 kernel-open/COPYING; echo "=== manifest"; cat .manifest; echo "=== supported"; head -c 1500 supported-gpus/supported-gpus.json
-          grep -rhoE 'NVreg_[A-Za-z]+' kernel-open/nvidia/nv-reg.h | sort -u | tr '\n' ' '; modinfo -F parm /dev/null; ls firmware; du -sh firmware 32 .
-# run 2
+          cd os-bases/scratch; f=0
+          cargo test --manifest-path init/Cargo.toml > test.log 2>&1 || f=1; grep -vE '^test .* ok$|Compiling|Download' test.log | tail -120
+          cargo build --release --manifest-path init/Cargo.toml --target x86_64-unknown-linux-musl > build.log 2>&1 || f=1; grep -v Compiling build.log | tail -80; exit $f
+  nvidia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get install -y -qq libelf-dev kmod >/dev/null; mkdir -p out
+          gh run download "$(tr -dc 0-9 < os-bases/scratch/BUILT)" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out kernel-devel modules; rm -rf /tmp/built
+      - run: |
+          conf() { sed -n "s/^$1 = //p" os-bases/scratch/games/versions.conf; }
+          v=$(conf nvidia.version); kd=$PWD/out/kernel-devel; mkdir /tmp/src
+          curl -fsSL -o /tmp/s.tgz "$(conf nvidia.source)"; sha256sum /tmp/s.tgz; tar xzf /tmp/s.tgz -C /tmp/src --strip-components=1
+          for s in PreserveVideoMemoryAllocations UseKernelSuspendNotifiers TemporaryFilePath; do echo "== $s"; grep -rn "$s" /tmp/src/kernel-open/nvidia/nv-reg.h | head -5; done
+          make -s -C /tmp/src -j"$(nproc)" modules SYSSRC="$kd" SYSOUT="$kd" CC=gcc LD=ld IGNORE_CC_MISMATCH=1 > /tmp/make.log 2>&1 || { grep -E -B2 -A8 'error:|Error [0-9]' /tmp/make.log | head -120; tail -20 /tmp/make.log; exit 1; }
+          ls -la /tmp/src/kernel-open/*.ko; modinfo -p /tmp/src/kernel-open/nvidia.ko | head -80; modinfo -p /tmp/src/kernel-open/nvidia-drm.ko
+      - if: ${{ !cancelled() }}
+        run: |
+          conf() { sed -n "s/^$1 = //p" os-bases/scratch/games/versions.conf; }
+          v=$(conf nvidia.version); curl -fsSL -o /tmp/n.run "$(conf nvidia.url)"; echo "$(conf nvidia.sha256)  /tmp/n.run" | sha256sum -c -
+          sh /tmp/n.run --extract-only --target /tmp/n >/dev/null
+          python3 -I os-bases/scratch/devices/nvidia-pick.py /tmp/n /tmp/L "$v"; python3 -I os-bases/scratch/devices/nvidia-pick.py --cards /tmp/n/supported-gpus/supported-gpus.json > /tmp/cards; wc -l /tmp/cards; grep -E '5070|3060|3070 Lap' /tmp/cards
+          cd /tmp/L; find . -type l -xtype l; du -sh . usr/lib usr/lib32 lib; du -a . | sort -rn | awk '$1>15000' | head -40; find . -not -type d | sort | head -200; grep -A3 -m1 '"0x2F04"' /tmp/n/supported-gpus/supported-gpus.json | cut -c1-600 | head -5
+# run 3
