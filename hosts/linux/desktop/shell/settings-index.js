@@ -3599,11 +3599,13 @@ var ENTRIES = [
 {
 "t": "Scroll speed",
 "p": "mouse",
+"d": "How far each turn of the wheel scrolls",
 "i": "mouse"
 },
 {
 "t": "Middle-click with both buttons",
 "p": "mouse",
+"d": "Pressing left and right together is a middle click",
 "i": "mouse"
 },
 {
@@ -3630,21 +3632,25 @@ var ENTRIES = [
 {
 "t": "Touchpad scroll speed",
 "p": "mouse",
+"d": "How far two fingers scroll",
 "i": "mouse"
 },
 {
 "t": "Touchpad acceleration",
 "p": "mouse",
+"d": "The pointer goes further when you move quickly",
 "i": "mouse"
 },
 {
 "t": "Tap and drag",
 "p": "mouse",
+"d": "Tap, then keep the finger down to drag",
 "i": "mouse"
 },
 {
 "t": "Pressing the touchpad down",
 "p": "mouse",
+"d": "Right-click with the bottom-right corner, or with two fingers anywhere",
 "i": "mouse"
 },
 {

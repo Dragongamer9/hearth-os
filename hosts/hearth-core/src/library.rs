@@ -76,6 +76,10 @@ pub struct Running {
 /// Quick Resume, like Xbox's: games put aside stay frozen in memory (no processor or graphics use) and carry on
 /// where they were. At most this many; putting aside one more closes the oldest, as does running low on memory.
 pub const QUICK_RESUME_MAX: usize = 5;
+/// Tests run side by side and other libraries save theirs too: each test thread has a file of its own.
+#[cfg(test)]
+fn quick_file() -> PathBuf { std::env::temp_dir().join(format!("hearth-quick-resume-{}-{:?}.json", std::process::id(), std::thread::current().id())) }
+#[cfg(not(test))]
 fn quick_file() -> PathBuf { PathBuf::from(std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into())).join("hearth-quick-resume.json") }
 fn proc_root() -> &'static std::path::Path { std::path::Path::new("/proc") }
 
@@ -1325,7 +1329,6 @@ mod tests {
     #[test]
     fn quick_resume_puts_games_aside_and_back() {
         let dir = tempfile::tempdir().unwrap();
-        std::env::set_var("XDG_RUNTIME_DIR", dir.path());
         let mut lib = Library::new(Store::open(dir.path().join("l.json")), dir.path().to_path_buf());
         let state = |pid: u32| std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default().split(") ").nth(1).and_then(|r| r.chars().next()).unwrap_or('?');
         let mut a = std::process::Command::new("sleep").arg("60").spawn().unwrap();
