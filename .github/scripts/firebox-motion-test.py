@@ -102,7 +102,7 @@ class Box:
                     break
             self.log.write('--- %s: wlr-randr: %s\n' % (how or 'headless', out[-300:]))
             self.log.flush()
-            screen = out.split()[0] if out.split() else 'HEADLESS-1'
+            screen = self.screen = out.split()[0] if out.split() else 'HEADLESS-1'
             for how_mode in ('--mode', '--custom-mode'):
                 run('wlr-randr', '--output', screen, how_mode, '%dx%d' % (W, H))
                 time.sleep(0.6)
@@ -146,7 +146,7 @@ windows = []
 
 
 def window(color='2060ff', title='window', size='640x360', script='sleep 600', *more):
-    p = subprocess.Popen(['foot', '-c', '/dev/null', '-o', 'colors.background=' + color, '-o', 'colors.foreground=' + color, '-T', title, '-W', size,
+    p = subprocess.Popen(['foot', '-c', '/dev/null', '-o', 'colors.background=' + color, '-o', 'colors.foreground=' + color, '-T', title, '-w', size,
                           *more, 'sh', '-c', script], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     windows.append(p)
     return p
@@ -695,10 +695,10 @@ def crash():
     t = now()
     key('F2')
     started('glide', t)
-    run('wlr-randr', '--output', 'HEADLESS-1', '--off')
+    run('wlr-randr', '--output', box.screen, '--off')
     still('the screen turned off')
     time.sleep(3)
-    run('wlr-randr', '--output', 'HEADLESS-1', '--on', '--custom-mode', '%dx%d' % (W, H))
+    run('wlr-randr', '--output', box.screen, '--on', '--custom-mode', '%dx%d' % (W, H))
     time.sleep(1)
     still('the screen back on')
     settle()
