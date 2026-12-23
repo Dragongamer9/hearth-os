@@ -1,0 +1,4 @@
+# WebKitGTK: the web view Hearth's own Tauri apps are drawn in (Terminal, Text, Photos, Player, Calculator, Clock and more:
+# os-bases/scratch/apps/README.md). Hours to build, so it's built on its own (scratch-webkit.yml, kept as that run's
+# files) and taken from there (apps/WEBKIT-BUILT; recipes/build.d/ap-webkit.sh).
+webkitgtk        2.48.5  https://webkitgtk.org/releases/webkitgtk-2.48.5.tar.xz                                                 first ap-webkit
