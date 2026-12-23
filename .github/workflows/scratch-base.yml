@@ -35,9 +35,7 @@ jobs:
       - name: What an earlier run built (BUILT)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p out; id=$(tr -dc 0-9 < os-bases/scratch/BUILT 2>/dev/null || true); [ -n "$id" ] || exit 0
-          gh run download "$id" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built && echo "::notice title=Built before::from run $id: $(ls out | tr '\n' ' ')" \
-            || echo "::warning title=Built before::run $id's parts couldn't be used; everything is built again"
+          os-bases/scratch/apps/built.sh out
 
       - name: Tools
         run: |
@@ -117,7 +115,7 @@ jobs:
       - name: Keep what was built (for BUILT)
         if: ${{ !cancelled() }}
         run: |
-          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules firmware-* ucode.img uutils uutils-version brush brush-version rust-tools mesa-clc 2>/dev/null) && ls -la ../built.tar.zst
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules firmware-* ucode.img uutils uutils-version brush brush-version rust-tools mesa-clc host ses-bin 2>/dev/null) && ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
@@ -129,7 +127,7 @@ jobs:
           timeout 900 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci \
             -serial stdio -monitor unix:qmon.sock,server,nowait -no-reboot \
             -nic user,model=virtio-net-pci \
-            -device intel-hda -device hda-duplex -nic user,model=e1000e \
+            -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -nic user,model=e1000e \
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 &
           qemu=$!
@@ -243,7 +241,7 @@ jobs:
           s=os-bases/scratch
           HEARTH_REAL=1 $s/disk.sh out hearth-scratch-usb.img 'good=a' good
           xz -T0 -1 hearth-scratch-usb.img
-          echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (10 GB written out): in this run's files as hearth-scratch-usb"
+          echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (13 GB written out): in this run's files as hearth-scratch-usb"
       - uses: actions/upload-artifact@v4
         with:
           name: hearth-scratch-usb

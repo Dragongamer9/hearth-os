@@ -19,6 +19,9 @@ pub struct Person {
     pub groups: Vec<u32>,
 }
 
+/// Where the first start's page asks for the first account (hearth-login answers).
+pub const FIRST_SOCKET: &str = "/run/hearth/first-start";
+
 /// The groups a person's account gets: sound, the screen, pads, printers and drives. wheel is the administrators.
 pub const GROUPS: [&str; 8] = ["audio", "video", "render", "input", "lp", "plugdev", "netdev", "users"];
 

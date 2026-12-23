@@ -1,0 +1,4 @@
+#!/bin/sh
+# Settings › Accounts' "sign in automatically" (hearth-admin autologin) on Hearth from scratch: its choice goes into
+# /etc/hearth/signin.json, the one place that says how signing in goes (hearth-people, hearth-login).
+exec /bin/hearth-people signin-from-mark

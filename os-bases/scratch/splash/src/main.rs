@@ -214,6 +214,14 @@ fn cards() -> Vec<String> {
     v
 }
 
+/// Into this start's log (opened each time: the log's folder moves onto the disk early in the start).
+fn note(text: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/run/log/splash.log") {
+        let _ = writeln!(f, "[hearth-splash] {text}");
+    }
+}
+
 /// The start: see the top.
 fn until() {
     let begun = Instant::now();
@@ -224,7 +232,7 @@ fn until() {
         // The firmware's screen goes when the card's own driver takes over.
         shown.retain(|(p, _)| now.contains(p));
         if shown.iter().any(|(_, s)| s.taken()) {
-            println!("[hearth-splash] the desktop has the screen after {} ms", begun.elapsed().as_millis());
+            note(&format!("the desktop has the screen after {} ms", begun.elapsed().as_millis()));
             return;
         }
         for p in now {
@@ -239,6 +247,7 @@ fn until() {
             match show(&p, &[]) {
                 Ok(s) => {
                     seen.push((p.clone(), made));
+                    note(&format!("the picture is on {p} after {} ms", begun.elapsed().as_millis()));
                     // Let the desktop have the card whenever it wants; the picture stays until then.
                     let _ = s.card.release_master_lock();
                     shown.retain(|(q, _)| *q != p);

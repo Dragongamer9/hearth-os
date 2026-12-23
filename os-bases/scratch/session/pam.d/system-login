@@ -1,0 +1,8 @@
+# Signing in: what system-auth checks, then a session with logind (your runtime folder, the screen, the pads).
+auth       include    system-auth
+account    include    system-auth
+password   include    system-auth
+session    optional   pam_loginuid.so
+session    optional   pam_keyinit.so force revoke
+session    include    system-auth
+-session   optional   pam_elogind.so

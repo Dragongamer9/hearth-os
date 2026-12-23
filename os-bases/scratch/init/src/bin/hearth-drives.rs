@@ -8,16 +8,19 @@
 use std::path::Path;
 
 use hearth_init::drives::{self, Drive, Letters};
+use hearth_init::etc;
 
 fn main() {
     let once = std::env::args().nth(1).as_deref() == Some("once");
     let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
     // The test's update disk is read by hearth-update itself.
     let skip: Vec<String> = cmdline.split_whitespace().filter_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string).collect();
-    // The person's letters (one person per PC for now: hearth), in AppData\Roaming\hearth.
-    let file = Letters::file(Path::new("/home/hearth"));
+    // The letters are kept with the first person of this PC (whose PC it is), in their AppData\Roaming\hearth.
+    let me = etc::people(&std::fs::read_to_string("/etc/passwd").unwrap_or_default()).into_iter().next().unwrap_or(etc::Person { name: "hearth".into(), uid: 1000, gid: 1000 });
+    let file = Letters::file(&Path::new("/home").join(&me.name));
     // Where Hearth Files looks for drives (its media folder: /run/media/<you>, as on the Debian edition).
-    let media = Path::new("/run/media/hearth");
+    let media = Path::new("/run/media").join(&me.name);
+    let media = media.as_path();
     let (mut letters, said) = Letters::load(&file);
     if let Some(s) = said {
         println!("[hearth-drives] {s}");
@@ -72,7 +75,7 @@ fn main() {
                     for p in [file.parent().unwrap_or(Path::new("/")).to_path_buf(), file.clone(), std::path::PathBuf::from(format!("{}.bak", file.display()))] {
                         if let Ok(c) = std::ffi::CString::new(p.to_string_lossy().as_bytes()) {
                             unsafe {
-                                libc::chown(c.as_ptr(), 1000, 1000);
+                                libc::chown(c.as_ptr(), me.uid, me.gid);
                             }
                         }
                     }

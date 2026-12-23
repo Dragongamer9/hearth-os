@@ -6,7 +6,7 @@
 > anti-cheat wants a kernel and boot chain Epic recognizes, and this has its own).
 
 **What changed on Dec 23, 2026.** The desktop is Mantel (QML, `hosts/linux/desktop/shell`) on Firebox (`hosts/firebox`), the same as
-Hearth OS on Debian; Firehold and Mantel in Rust, which this used until now, are archived and stay only until the new one runs.
+Hearth OS on Debian; Firehold and Mantel in Rust, which this used until then, are out.
 Mantel's helpers are Python, so Python is part of the system.
 
 **How the parts plug in** (so people can work on them side by side): `recipes/list.d/*.list` (more C libraries, in order),
@@ -45,6 +45,71 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 4. AppImage: a helper that opens them (FUSE or unpacking), and "Open with Hearth".
 5. Flatpak (with bubblewrap, ostree, the portals Firehold has to answer) and Flathub in the Hearth Store.
 6. Wine on its own for Windows programs outside Steam.
+
+## Signing in and the session (part 30, Dec 23, 2026)
+
+From hearth-init to your desktop, the way a normal system does it; nothing of the desktop runs as root.
+
+- **Services** (`init/src/services.rs`): order (`after`, `needs`), readiness (`ready = path`, `bus`, `notify`), oneshots, `user =`, a control
+  group each, and a log each in `/run/log` (put aside over 2 MB). hearth-init runs the PC's (`/etc/hearth/services`), `hearth-session` yours
+  (`/etc/hearth/user-services`: the message bus, sound). Both read systemd's unit files and timers too (`units.rs`, `timers.rs`; not sockets,
+  paths or its sandboxing), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
+  own off (`/etc/hearth/services-off`). One that fails is said and holds nothing up.
+- **Signing in**: Linux-PAM (`session/pam.d`), greetd, Hearth's login screen on stock labwc (`hearth-stage`), as its own account
+  (`greeter`). `hearth-login` runs it: with the card's own driver, else drawn on the processor, else a text sign-in; `/run/hearth/started-ok` is made
+  only once the login screen or the desktop is really there. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
+- **Accounts** are the usual `/etc` files, kept on the data partition. With none yet, the first start's page (`session/first-start`) makes one, through a
+  socket only the greeter can open and only then (`hearth-people first`). The stand-in account `hearth` holds its place until then and can't sign in.
+- **An administrator's things**: sudo-rs, and polkit with Hearth's rules and Mantel's own password window.
+- **logind** is elogind: seats, `/run/user`, the power button, the lid, sleep. Its restart and turning off end in hearth-init, which stops
+  everything in order and closes the disks.
+- **The desktop**: nimbus-session, unchanged, starting in Desktop Mode; Firebox (`hosts/firebox`, wlroots and SceneFX inside), stock labwc when it can't run, Xwayland
+  for X11 programs. Firehold and Mantel in Rust are out of this system.
+- **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`).
+- **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
+
+## Installing, updating and starting (the install part, Dec 23, 2026)
+
+**The disk** (GPT): `HEARTH-ESP` (hearth-boot, each start-up entry's kernel), `HEARTH-SYSTEM-A` and `-B` (the system,
+squashfs, read-only) and `HEARTH-DATA` (ext4, everything of yours; why ext4: disk.sh). `hearth-install` makes them on a PC (1 GiB, 2 x
+12 GiB or 8 on a small drive, the rest); `disk.sh` makes the test disks and the USB stick, whose data partition fills the stick
+at its first start (only because the stick's EFI partition has `\hearth\grow`). Hearth's partitions are always looked up on the
+disk it started from, so a stick and a PC with Hearth on both are never mixed up.
+
+**Starting**: hearth-boot (`boot/`) starts an *entry*, a folder in `\hearth`: `a`, `b`, or `g1`, `g2`... (a slot with Store updates on
+top, with its own kernel when an update brought one). What starts next is in `\hearth\state` (`state/`, shared by hearth-boot,
+hearth-init and hearth-update): one disk sector with a sum, written over in place, the backup first, so a power cut leaves one
+whole copy. An update gets one try. It's kept only when something makes `/run/hearth/started-ok` (the sign-in screen or the
+desktop is really on the screen); otherwise the next start goes back. A main one that doesn't get to the screen twice goes back to
+the one before it. The start menu shows when a key is held, when asked for (`hearth-update menu`), or after a failed start.
+**Secure Boot has to be off**: nothing here is signed with a key firmware knows.
+
+**Before anything else runs** (`init/src/early.rs`): the data partition is checked and repaired (e2fsck) and opened, this start's
+updates go on top of the slot (overlay) and hearth-init starts again from there; then `/etc` with this PC's changes on top
+(`etc.rs`: kept on the data partition; files that say how the system works, like `/etc/hearth/services`, are always the running
+system's, and new system accounts come in without touching people's), and the last five starts' logs (`/data/system/log/0` to `4`).
+
+**Updates from the Hearth Store** (`hearth-update`, `init/src/update.rs`). Apps are parts in your home folder as today
+(`hearth-part`, here in Rust, same commands and files). The system's own parts (kernel, Mesa, glibc, firmware, Firebox, Mantel...) are
+*layers*: one squashfs file with the part's files at their usual places (a kernel's has `/boot/linux.efi` and its `/lib/modules`),
+listed in the Store's signed list under `"layers"` (`id`, `name`, `version`, `os`, `url`, `sha256`, `size`, `notes`, `needs`). The
+list's signature and each file's size and SHA-256 are checked; all of them need a restart, which is never done by itself.
+`hearth-update updates | install | remove | back | cancel | status --json`. A whole new system goes into the other slot
+(`apply`), and Store updates newer than what it comes with stay on top. `/usr/share/hearth/parts.json` says what the system came
+with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so nothing built for Debian is ever put in.
+
+**The installer**: the stick starts `hearth-install-app` (`install/app`, the approved screens drawn in Rust) through the session
+part's stage; "Try Hearth OS from this USB stick" is in its start menu. It differs from the approved page: a drive's free space can
+be picked, erasing is asked with two presses instead of a hold, the keyboard is picked with the time zone; and it has no screen
+rotation, no Bluetooth pairing of controllers and no language button (only English exists). Making Windows smaller isn't in it: it
+uses space that's free already.
+
+**Not done**: updating hearth-boot itself (it needs a try of its own through the firmware's BootNext, or a bad one could stop a PC
+starting); a page in the Store and Settings for system parts (hearth-update gives them the JSON); building and publishing
+layers (nothing is published); Recovery (put Hearth back, keeping your files).
+
+Tests: `tests.d/70-install.sh`, `tests.d/71-updates.sh` (virtual PCs, `install/vm.sh`), and two quick workflows, `scratch-install-quick.yml` and
+`scratch-install-app.yml`.
 
 ## Steps
 
@@ -99,6 +164,26 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 9. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
 10. A spare device (the owner's pick), then side by side with the Debian edition.
 
+## Qt, Quickshell, Python (the qt part)
+
+What Mantel stands on, and Mantel itself. Recipes: `recipes/list.d/10-qt.list` (text and pictures: harfbuzz, FreeType again with it,
+ICU, libpng, libjpeg-turbo, libwebp; Qt 6.8.3; then fribidi, cairo, pango, libxml2, gdk-pixbuf, librsvg), `25-qt-python.list` (Python
+3.13 with gi, dbus, evdev and yaml; GNU's grep, sed, gawk, tar, gzip, find...; jq, lspci; the clipboard, typing, screenshot, screen and
+brightness tools; xdg-utils; foot, the terminal to fall back on; Breeze's pointer and icons), `90-qt-shell.list` (Quickshell 0.3.2, last,
+because it uses the session part's PAM and polkit).
+
+- **Qt's version** is the one Hearth OS on Debian has (trixie's 6.8), so Mantel draws the same. Quickshell uses Qt's private parts: it has to be
+  built again with every new Qt (changing qt.sh or a Qt line does that for Qt; bump Quickshell's line too).
+- **Qt is built twice** (`recipes/build.d/qt.sh`): for the build machine first (`out/host/qt`: moc, qsb, qmlcachegen..., kept with BUILT), then
+  for Hearth, with Mesa's OpenGL ES, Vulkan and Wayland, and no X11. Python the same (`out/host/python`).
+- **`out/bin/hearth-python3`** runs Hearth's own Python on the build machine (Hearth's glibc is the build machine's version): use it to build
+  Python modules.
+- **Quickshell** has the Debian edition's options (no Hyprland, no i3, no crash handler), and no X11.
+- **Programs**: `qt/programs.list` has every program Mantel and its helpers start: there (`have`), another part's, or missing and what that
+  means. `qt/programs.py` reads them from the source; the test fails when Mantel starts using one that isn't on the list.
+- **Fonts**: `qt/fonts.list` (font files as their makers release them, pinned and checked). Prebuilt: fonts are drawn, not compiled.
+- **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
+  styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
 ## Games (the games part)
 
 - **32-bit** (`recipes/build.d/gcc32.sh`, `i686.sh`, the `-32` lines of `recipes/list.d/40-games.list`): a second compiler with a glibc of its
@@ -107,7 +192,7 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 - **OpenGL and Vulkan for both kinds of window**: Mesa is built for X11 and Wayland behind libglvnd, so Nvidia's own driver can sit beside it.
 - **Steam is never in the system** (red flag 15): `hearth-steam get` (what the Hearth Store's Steam page runs) downloads Valve's launcher from
   Valve, checks it and sets it up in the person's folder; `run`, `status`, `check` and `remove` (games and saves stay) are the rest. Hearth
-  never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it; `/bin/sh` stays brush.
+  never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it.
 - **Proton**: the GE-Proton Hearth OS has built in, the same release and checksum (`games/versions.conf`), started by hearth-proton-run:
   offline and without Steam. Ready-made: it only exists that way (Steam and Nvidia's driver too).
 - **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
@@ -118,6 +203,14 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 - **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
 - **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card: Vulkan, gamescope,
   Proton, Steam to its sign-in window) and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
+## The system's services (part 20)
+
+What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
+Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
+(Rust), which answers to the names systemd's small services, power-profiles-daemon, rtkit and udisks have, so Settings, Files and Mantel find
+what they ask for. What you choose is kept in `/var/lib/hearth/system` and `/var/lib/NetworkManager`, on the data partition. Checked by
+`checks.d/20-services.sh` (inside the system: wired, https and a refused certificate, Wi-Fi and Bluetooth with the kernel's pretend cards,
+sound recorded back, the firewall from another network) and `tests.d/20-services.sh` (a restart keeps all of it).
 
 ## What's Rust
 

@@ -1,0 +1,48 @@
+# The qt part of Hearth from scratch: its recipes tried with this machine's own compiler and C library (the same versions as
+# Hearth's), while Hearth's toolchain is being built elsewhere. It finds a recipe's mistakes in minutes; nothing of it is used.
+name: Hearth from scratch, qt recipes tried
+on:
+  push:
+    branches: ['hearth/scratch-qt']
+    paths: ['.github/workflows/scratch-qt-try.yml']
+concurrency: { group: scratch-qt-try-tools, cancel-in-progress: true }
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: { part: [tools] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bison flex gettext xsltproc texinfo m4 ninja-build libwayland-bin libwayland-dev libexpat1-dev librsvg2-bin python3-mako python3-yaml python3-packaging python3-pip gawk gperf libglib2.0-dev-bin >/dev/null
+          sudo pip install --break-system-packages -q 'meson>=1.8'
+          for l in os-bases/scratch/apt.d/*.list; do sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
+          curl -fsSL https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.24.0/downloads/wayland-1.24.0.tar.xz | tar -C /tmp -xJ && cd /tmp/wayland-1.24.0
+          meson setup build -Dlibraries=false -Dscanner=true -Ddocumentation=false -Dtests=false -Ddtd_validation=false --prefix=/usr >/dev/null && sudo ninja -C build install >/dev/null
+      - name: A stand-in toolchain (Ubuntu's)
+        run: |
+          s=$PWD/out/toolchain/sysroot; mkdir -p $s/usr/lib $s/usr/lib64 $s/usr/bin out/toolchain/bin debs; ln -s usr/lib $s/lib; ln -s usr/lib64 $s/lib64
+          (cd debs && apt-get download -qq libc6 libc6-dev linux-libc-dev libgcc-13-dev libstdc++-13-dev libstdc++6 libgcc-s1 libcrypt1 libcrypt-dev libegl-dev libegl1 libgles-dev libgles2 libglvnd0 libgl-dev libgbm-dev libgbm1 libegl-mesa0
+           for d in *.deb; do dpkg-deb --fsys-tarfile $d | tar -x --keep-directory-symlink -C $s; done)
+          mkdir -p $s/usr/lib/pkgconfig; for p in egl glesv2 gbm; do cp $s/usr/lib/x86_64-linux-gnu/pkgconfig/$p.pc $s/usr/lib/pkgconfig/; done
+          for t in gcc g++ ar ranlib strip readelf nm objcopy objdump ld as; do ln -s "$(command -v $t)" out/toolchain/bin/x86_64-hearth-linux-gnu-$t; done
+      - name: The recipes, going on past one that fails
+        run: |
+          cd os-bases/scratch/recipes; sed -i '/^mesa /d;/^pipewire /d;/^wireplumber /d' list
+          if [ ${{ matrix.part }} = qt ]; then sed -i '/^cairo\|^pango\|^libxml2\|^gdk-pixbuf\|^librsvg\|^fribidi/d' list.d/10-qt.list; mv list.d/25* list.d/90* /tmp/
+          else sed -i '/^qt/d' list.d/10-qt.list; sed -i '/^quickshell/d' list.d/90*; fi
+          cd "$GITHUB_WORKSPACE"; lost=""
+          for _ in $(seq 40); do
+            os-bases/scratch/cbase.sh out > try.log 2>&1 && break
+            n=$(grep '^::group::' try.log | tail -1 | sed 's/::group:://;s/ .*//'); lost="$lost $n"
+            echo "########## $n"; sed -n "/^::group::$n /,\$p" try.log | grep -vE '^::(group|endgroup)' | tail -90 | cut -c1-600
+            [ "$n" != the ] || exit 1
+            sed -i "/^$n /d" os-bases/scratch/recipes/list os-bases/scratch/recipes/list.d/*.list
+          done
+          grep -E 'SUM|sha256|Hearth has|evdev:|^yaml' try.log | tail -20; echo "TRIED: failed:$lost"
+          [ -z "$lost" ]
