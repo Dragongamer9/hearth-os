@@ -19,11 +19,13 @@ if [ ! -f "$qthost/.built-$name-$version" ]; then
   rm -rf build-host; touch "$qthost/.built-$name-$version"
 fi
 echo "$name for Hearth"
+# Hearth's GCC doesn't know that glibc keeps the stack guard in thread storage; without these, -fstack-protector doesn't link.
+ssp="-mstack-protector-guard=tls -mstack-protector-guard-reg=fs -mstack-protector-guard-offset=40"
 # Where Qt goes: libraries in /usr/lib, everything else of it (tools, plug-ins, QML modules) under /usr/lib/qt6.
 [ "$name" = qtbase ] && args="-DINSTALL_LIBDIR=lib -DINSTALL_BINDIR=lib/qt6/bin -DINSTALL_LIBEXECDIR=lib/qt6/libexec -DINSTALL_ARCHDATADIR=lib/qt6 -DINSTALL_DATADIR=share/qt6 -DINSTALL_INCLUDEDIR=include/qt6 $args"
 # shellcheck disable=SC2086
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$cmtc" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DQT_BUILD_INTERNALS_NO_FORCE_SET_INSTALL_PREFIX=ON \
-  -DQT_HOST_PATH="$qthost" -DCMAKE_PREFIX_PATH="$sys/usr" -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF $args > setup.log 2>&1 </dev/null || qtsay "$name's setup for Hearth failed" setup.log
+  -DQT_HOST_PATH="$qthost" -DCMAKE_PREFIX_PATH="$sys/usr" -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DCMAKE_C_FLAGS="$ssp" -DCMAKE_CXX_FLAGS="$ssp" $args > setup.log 2>&1 </dev/null || qtsay "$name's setup for Hearth failed" setup.log
 sed -n '/^Configure summary/,/^Where/p' setup.log | head -150
 ninja -C build > ninja.log 2>&1 </dev/null || qtsay "$name didn't build for Hearth" ninja.log
 DESTDIR="$sys" ninja -C build install > install.log 2>&1 </dev/null || qtsay "$name didn't install" install.log
