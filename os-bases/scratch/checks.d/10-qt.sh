@@ -75,11 +75,12 @@ pics=/usr/share/backgrounds/hearth/hearth-cat.jpg:/usr/share/icons/hicolor/48x48
 # session part's labwc is in) Firehold on the test PC's screen. The mark says the desktop is up, and its name.
 export QT_CHECK_FILES="$files" QT_CHECK_PICTURES="$pics"
 cat > /tmp/qt-go.sh <<'G'
-QT_CHECK_WINDOW=1 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 exec quickshell -p /tmp/qt-mantel > /tmp/qt-check.log 2>&1
+LC_ALL=en_US.UTF-8 QT_CHECK_WINDOW=1 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 exec quickshell -p /tmp/qt-mantel > /tmp/qt-check.log 2>&1
 G
 : > /tmp/qt-check.log
 python3 $q/desk.py 300 sh /tmp/qt-go.sh || no "a Wayland desktop with Mantel's files on it"
 grep -q 'QT-CHECK drawn with OpenGL, picture saved' /tmp/qt-check.log || no "no window drawn with OpenGL"
+grep -q 'sorting \(apple,Äpfel\|Äpfel,apple\),zebra' /tmp/qt-check.log || no "English sorting (ICU and the en_US language)"
 grep -o 'QT-CHECK .*' /tmp/qt-check.log | cut -c1-400 | head -25
 grep -q 'QT-CHECK DONE .* 0 bad' /tmp/qt-check.log || { no "Mantel's files on this Quickshell"; grep -v QT-CHECK /tmp/qt-check.log | tail -12 | cut -c1-400; }
 rm -rf /tmp/qt-mantel
