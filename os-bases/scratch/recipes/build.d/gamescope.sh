@@ -12,6 +12,15 @@ sub https://github.com/Joshua-Ashton/wlroots/archive/c08d99437ec8bb56a703f04ad1e
 sub https://gitlab.freedesktop.org/emersion/libliftoff/-/releases/v0.5.0/downloads/libliftoff-0.5.0.tar.gz first subprojects/libliftoff
 sub https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.304.0.tar.gz first thirdparty/SPIRV-Headers
 cd "$gs"
+# stb and glm: gamescope's own wrap files name the commit. Fetched here at that commit (the same check as every other
+# download); a wrap that names a release file has its sha256 in it, which Meson checks.
+for wr in subprojects/*.wrap; do
+  grep -q '^\[wrap-git\]' "$wr" || continue
+  k="$(basename "$wr" .wrap)"; [ -e "subprojects/$k" ] && continue
+  url="$(sed -n 's/^url *= *//p' "$wr" | sed 's/\.git$//')"; rev="$(sed -n 's/^revision *= *//p' "$wr")"; pd="$(sed -n 's/^patch_directory *= *//p' "$wr")"; dn="$(sed -n 's/^directory *= *//p' "$wr")"
+  case "$url" in https://github.com/*) sub "$url/archive/$rev.tar.gz" first "subprojects/${dn:-$k}" ;; *) echo "error: gamescope's $k comes from $url: look at gamescope.sh"; exit 1 ;; esac
+  cd "$gs"; [ -z "$pd" ] || cp -a "subprojects/packagefiles/$pd/." "subprojects/${dn:-$k}/"
+done
 # Hearth's change. Without it gamescope is Valve's own, which is all most PCs need (only a cooler's screen misses out).
 cp "$repo/hosts/gamescope-hearth/hearth_lease.h" src/Backends/hearth_lease.h
 if patch -p1 --fuzz=2 --dry-run < "$repo/hosts/gamescope-hearth/gamescope-hearth-lease.patch" > lease.log 2>&1; then
