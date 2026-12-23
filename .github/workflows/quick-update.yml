@@ -152,6 +152,7 @@ jobs:
     env:
       OS: ${{ inputs.os }}
       NOTES: ${{ inputs.notes }}
+      ONLY: ${{ inputs.missing }}     # only these programs (a list); empty: every one the Store has
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

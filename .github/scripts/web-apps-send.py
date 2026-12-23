@@ -116,7 +116,10 @@ def pack_ui(tar, folder, catalog):
 
 def send_ui(folder, catalog):
     have = {f[:-7] for f in os.listdir(folder) if f.endswith(".tar.gz")}
-    send(folder, catalog, lambda d: ui_parts(d, have))
+    only = set(os.environ.get("ONLY", "").replace("|", " ").replace(",", " ").split())      # just these (all of them when empty)
+    if only - have:
+        raise SystemExit(f"::error title=Store apps::not built here: {', '.join(sorted(only - have))}")
+    send(folder, catalog, lambda d: [p for p in ui_parts(d, have) if not only or p in only])
 
 
 def made(repo, tag):
