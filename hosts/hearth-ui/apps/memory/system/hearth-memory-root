@@ -66,7 +66,7 @@ CARD_RESERVE = 1536 * MIB  # the card always keeps this much free for itself; be
 CARD_PRIO = 50            # between zram (100) and the drive's swap file (10): hearth-memory's priorities
 CHUNK = 256 * MIB         # the card's memory is taken in pieces this big
 BUF = 32 * MIB            # the biggest request the kernel's nbd sends (65536 sectors)
-UP_PROCS = ('gamescope', 'gamescope-wl', 'labwc', 'sddm-greeter', 'sddm-greeter-qt6', 'plasmashell',
+UP_PROCS = ('gamescope', 'gamescope-wl', 'labwc', 'firebox', 'sddm-greeter', 'sddm-greeter-qt6', 'plasmashell',
             'kwin_wayland', 'cage')
 UP_SECONDS = 45
 SAVE_FS = {'ext2', 'ext3', 'ext4', 'vfat', 'msdos', 'fat'}

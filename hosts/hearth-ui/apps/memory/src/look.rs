@@ -399,7 +399,7 @@ fn nvidia_smi() -> Vec<(String, u64, u64)> {
 
 /// What each program keeps on an Nvidia card (nvidia-smi's own table): the desktop's programs and everything else.
 pub fn nvidia_split(table: &str) -> (u64, u64) {
-    const DESKTOP: &[&str] = &["labwc", "Xwayland", "mantel", "quickshell", "steamwebhelper", "hearth-", "firefox", "kwin", "gnome-shell", "Xorg", "electron", "chrome"];
+    const DESKTOP: &[&str] = &["firebox", "labwc", "Xwayland", "mantel", "quickshell", "steamwebhelper", "hearth-", "firefox", "kwin", "gnome-shell", "Xorg", "electron", "chrome"];
     let (mut desk, mut games) = (0u64, 0u64);
     for l in table.lines() {
         let l = l.trim().trim_matches('|').trim();

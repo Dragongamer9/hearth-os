@@ -10,6 +10,7 @@ pub fn protected_name(n: &str) -> Option<&'static str> {
     Some(match n {
         "systemd" | "(sd-pam)" => "System services (systemd)",
         "gamescope" | "gamescope-wl" | "gamescopereaper" => "Game Mode screen (gamescope)",
+        "firebox" => "Desktop windows (Firebox)",
         "labwc" => "Desktop windows (labwc)",
         "quickshell" | "qs" => "Mantel taskbar and menus",
         "nimbus" | "hearth" => "Hearth",

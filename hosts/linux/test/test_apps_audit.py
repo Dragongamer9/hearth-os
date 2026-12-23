@@ -1,12 +1,22 @@
 """What the app audit of Dec 2026 found broken, so it can't come back (red flag 23): actions that called something
 Hearth's desktop doesn't have (KDE's file dialogs, KDE's settings, KWin's views) or the wrong copy of Mantel."""
+import importlib.machinery
+import importlib.util
 import pathlib
 import re
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 APPS = ROOT / 'hosts/hearth-ui/apps'
 SHELL = ROOT / 'hosts/linux/desktop/shell'
+
+
+def load(p):
+    ld = importlib.machinery.SourceFileLoader('audit_' + re.sub(r'\W', '_', p.name), str(p))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+    ld.exec_module(m)
+    return m
 
 
 def code(p):
@@ -57,6 +67,43 @@ class Audit(unittest.TestCase):
         for w in ('devices', 'mixer'):
             self.assertIn('&["hearth-mantel-ipc", "call", "%s", "open"]' % w, t)
         self.assertIn('hearth-mantel-ipc; do', (APPS / 'resmon/src/main.rs').read_text())
+
+    def test_firebox_counts_as_the_desktop_everywhere(self):
+        # Firebox is the desktop's window manager since Dec 12, but these knew only labwc: a PC on it showed as "Server
+        # mode" on your other devices, "kill firebox" and End task would have closed the desktop, and the automatic
+        # fallback never saw Desktop Mode come up (two good starts straight into it, then the previous version).
+        for f in ('os/system_files/usr/libexec/nimbus/hearth-boot-guard', 'os/system_files/usr/libexec/nimbus/hearth-memory',
+                  'hosts/hearth-ui/apps/memory/system/hearth-memory-root', 'hosts/hearth-ui/apps/memory/src/look.rs',
+                  'hosts/hearth-ui/apps/cooler-screen/src/show.rs', 'hosts/hearth-ui/apps/task-manager/src/apps.rs',
+                  'hosts/linux/desktop/shell/hearth-device-status', 'hosts/linux/desktop/shell/hearth-search-sources',
+                  'hosts/linux/desktop/shell/hearth_tasks_base.py', 'hosts/linux/desktop/shell/hearth_reliability.py',
+                  'hosts/linux/desktop/shell/search/kill.js'):
+            self.assertRegex((ROOT / f).read_text(), r"""['"]firebox['"]""", f)
+        self.assertIn('-x firebox', (ROOT / 'hosts/linux/session/nimbus-mode').read_text())
+
+    def test_what_this_pc_is_doing_on_firebox(self):
+        m = load(SHELL / 'hearth-device-status')
+        with mock.patch.object(m, 'mode_now', lambda: ''):
+            self.assertEqual(m.mode([('firebox', 'firebox -C x')]), 'desktop')
+            self.assertEqual(m.mode([('firebox', ''), ('gamescope', '')]), 'game')
+            self.assertEqual(m.mode([('systemd', '')]), 'server')
+
+    def test_the_boot_guard_sees_firebox(self):
+        m = load(ROOT / 'os/system_files/usr/libexec/nimbus/hearth-boot-guard')
+        run = lambda c, **k: mock.Mock(returncode=0 if c == ['pgrep', '-x', 'firebox'] else 1)
+        with mock.patch.object(m.subprocess, 'run', run):
+            self.assertTrue(m.up_now())
+
+    def test_a_download_that_stalls_ends(self):
+        for f in ('mods/src/conv.rs', 'mods/src/frameworks.rs', 'mods/src/sets.rs', 'proton-manager/src/main.rs', 'listen/src/main.rs'):
+            for l in (APPS / f).read_text().split('\n'):
+                if '"curl"' in l and '"-o"' in l:
+                    self.assertRegex(l, r'--speed-time|--max-time', f)
+
+    def test_imagines_wallpaper_is_mantels(self):
+        t = (APPS / 'imagine/src/main.rs').read_text()
+        self.assertNotIn('plasma-apply', t)
+        self.assertIn('"hearth-wallpaper"', t)
 
 
 if __name__ == '__main__':

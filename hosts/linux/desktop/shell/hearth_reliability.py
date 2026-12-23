@@ -38,7 +38,7 @@ CATS = ('app', 'hearth', 'warn', 'info')
 # Process names people know by another name.
 NAMES = {'steamwebhelper': 'Steam', 'steam': 'Steam', 'gamescope': 'gamescope (the Game Mode screen)',
          'gamescope-wl': 'gamescope (the Game Mode screen)', 'quickshell': 'Hearth desktop (Mantel)',
-         'qs': 'Hearth desktop (Mantel)', 'nimbus': 'Hearth', 'labwc': 'the desktop\'s window manager (labwc)',
+         'qs': 'Hearth desktop (Mantel)', 'nimbus': 'Hearth', 'labwc': 'the desktop\'s window manager (labwc)', 'firebox': 'the desktop\'s window manager (Firebox)',
          'firefox': 'Hearth Browser', 'firefox-bin': 'Hearth Browser', 'wine64-preloader': 'a Windows app',
          'wine-preloader': 'a Windows app', 'pressure-vessel': 'a Steam game'}
 # The session's own words for "it didn't start, so this instead" and its watchdog.
