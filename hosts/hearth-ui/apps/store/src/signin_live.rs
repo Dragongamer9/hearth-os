@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 /// The sign-in helper Set up sign-in installs (hearth-signin-setup.py's STARTER).
 pub const STARTER: &str = "/usr/local/libexec/hearth/hearth-signin-start";
+const FIT: &str = "/usr/libexec/hearth-signin-bootstrap/hearth-machine-fit";
 /// The crash guard the helper keeps (blocked: the built-in session until the Store has another Session or you retry).
 pub fn guard_file() -> Option<PathBuf> {
     let state = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from)
@@ -180,11 +181,16 @@ pub fn next_in(root: &Path) -> Next {
     }
 }
 
-/// The installed sign-in helper is older than the one in the Session update (Update sign-in… puts the new one in).
+/// The installed sign-in package is older than the one in the Session update (Update sign-in… puts the new one in).
 pub fn outdated(part_dir: Option<&Path>) -> bool {
+    outdated_in(part_dir, Path::new(STARTER), Path::new(FIT))
+}
+/// The starter, and the program that fits Hearth's system parts to this PC (hearth-machine-fit): one the update has and
+/// this PC doesn't is older too.
+fn outdated_in(part_dir: Option<&Path>, starter: &Path, fit: &Path) -> bool {
     let Some(d) = part_dir else { return false };
-    let (Ok(ours), Ok(have)) = (std::fs::read(d.join("hearth-signin-start")), std::fs::read(STARTER)) else { return false };
-    ours != have
+    let (Ok(ours), Ok(have)) = (std::fs::read(d.join("hearth-signin-start")), std::fs::read(starter)) else { return false };
+    ours != have || std::fs::read(d.join("hearth-machine-fit")).is_ok_and(|new| std::fs::read(fit).map_or(true, |old| old != new))
 }
 
 /// One plain line for the card: this sign-in, and the next one.
@@ -223,6 +229,22 @@ mod tests {
         assert_eq!(kind_of(&s(&["sh", "/home/c/.local/share/hearth/parts/hearth-session/1.18.9/nimbus-session", "--x"])), Some(Now::Store("1.18.9".into())));
         assert_eq!(kind_of(&s(&["/bin/sh", "/usr/bin/nimbus-session"])), Some(Now::BuiltIn));
         assert_eq!(kind_of(&s(&["/bin/sh", "/usr/bin/other"])), None);
+    }
+
+    #[test]
+    fn a_newer_machine_fit_asks_for_the_sign_in_update() {
+        let t = tempfile::tempdir().unwrap();
+        let (part, starter, fit) = (t.path().join("part"), t.path().join("starter"), t.path().join("fit"));
+        std::fs::create_dir(&part).unwrap();
+        std::fs::write(part.join("hearth-signin-start"), "a").unwrap();
+        std::fs::write(&starter, "a").unwrap();
+        assert!(!outdated_in(Some(&part), &starter, &fit), "an older update without it");
+        std::fs::write(part.join("hearth-machine-fit"), "1").unwrap();
+        assert!(outdated_in(Some(&part), &starter, &fit), "not on this PC yet");
+        std::fs::write(&fit, "1").unwrap();
+        assert!(!outdated_in(Some(&part), &starter, &fit));
+        std::fs::write(&fit, "0").unwrap();
+        assert!(outdated_in(Some(&part), &starter, &fit));
     }
 
     #[test]

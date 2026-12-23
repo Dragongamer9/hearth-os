@@ -129,9 +129,19 @@ pub fn wait_line(secs: u64, wait: &Value) -> String {
     }
 }
 
+/// `hearth-layout`: the newest one the Hearth Store put in (it comes with Mantel's updates), else the built-in one: the
+/// apps' updates and Mantel's come from the same Store, so the editor never asks an older one for what it can't do.
+pub(crate) fn layout_program() -> String {
+    let data = std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| crate::paths::home().join(".local/share"));
+    let num = |p: &std::path::Path| -> Vec<u64> { p.file_name().map(|n| n.to_string_lossy().split('.').map(|x| x.parse().unwrap_or(0)).collect()).unwrap_or_default() };
+    let mut have: Vec<std::path::PathBuf> = std::fs::read_dir(data.join("hearth/parts/mantel")).map(|r| r.flatten().map(|e| e.path()).filter(|p| p.join("bin/hearth-layout").is_file()).collect()).unwrap_or_default();
+    have.sort_by_key(|p| num(p));
+    have.pop().map(|p| p.join("bin/hearth-layout").to_string_lossy().to_string()).unwrap_or_else(|| "hearth-layout".to_string())
+}
+
 /// `hearth-layout ARGS…`, or nothing when it isn't installed (said plainly).
 fn layout_cmd(args: Vec<String>) -> Vec<String> {
-    let mut c = vec!["hearth-layout".to_string()];
+    let mut c = vec![layout_program()];
     c.extend(args);
     c
 }
@@ -293,7 +303,7 @@ impl Describe {
     fn env(&self, c: Vec<String>) -> Vec<String> {
         let mut e = vec!["env".to_string(), format!("HEARTH_DESCRIBE_APP={}", self.name)];
         if !self.pages.is_empty() {
-            e.push(format!("HEARTH_APP_BLOCKS={}", blocks::catalog(self.pages)));
+            e.push(format!("HEARTH_APP_BLOCKS={}", self.studio_catalog()));
         }
         e.extend(c);
         e
@@ -522,6 +532,14 @@ impl Describe {
             DMsg::Grab(..) | DMsg::Cell(..) | DMsg::Drop | DMsg::Look(_) => {
                 return self.arrange(m);
             }
+            // Describe it is part of Blocks (the owner, Dec 22): it opens there, ready to type in
+            DMsg::Open if !self.pages.is_empty() => {
+                if self.st.is_none() {
+                    self.result = None;
+                    self.text.clear();
+                }
+                return self.studio(SMsg::Say);
+            }
             DMsg::Open => {
                 self.open = true;
                 self.error.clear();
@@ -584,7 +602,11 @@ impl Describe {
                 let _ = std::fs::remove_file(statf);
                 self.busy = false;
                 match o.json() {
-                    Some(v) if v.get("ok") == Some(&json!(true)) => self.result = Some(v),
+                    Some(v) if v.get("ok") == Some(&json!(true)) => {
+                        self.result = Some(v);
+                        // in Blocks: what it moves goes into the draft, with the others making room
+                        self.studio_said();
+                    }
                     Some(v) => self.error = v.get("error").and_then(Value::as_str).unwrap_or("That didn't work.").to_string(),
                     None => self.error = if o.err.contains("No such file") { "Describe it needs hearth-layout, which comes with Hearth OS.".into() } else { o.why() },
                 }

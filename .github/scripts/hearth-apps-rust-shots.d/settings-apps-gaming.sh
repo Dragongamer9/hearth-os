@@ -13,10 +13,7 @@ sag_sum() { cat "$HOME/.config/nimbus/session.conf" "$HOME/.config/nimbus/store.
 look steam dark
 SAG_BEFORE=$(sag_sum)
 sag apps-01-installed 0 apps
-sag apps-02-store 0 store
-sag apps-03-store-updates 0 store:updates
-sag apps-04-store-sources 0 store:sources
-sag apps-05-store-drivers 0 store:drivers
+sag apps-05-drivers 0 drivers
 sag apps-06-winapps 0 winapps
 sag apps-07-defaults 0 defaults
 sag apps-08-file-types 0 file-types
@@ -24,12 +21,10 @@ sag apps-09-autostart 0 autostart
 sag apps-10-menu-editor 0 menu-editor
 sag apps-11-permissions 0 app-permissions
 sag apps-12-services 0 services
-sag apps-13-window-rules 0 kwin-rules
 sag apps-14-browser 0 browser
 sag apps-15-claude 0 claude
 sag apps-16-chatgpt 0 chatgpt
-sag gaming-01-gaming 20 gaming
-sag gaming-02-saved-games 0 savedgames
+sag gaming-02-saved-games 20 savedgames
 sag gaming-03-performance 0 gameperf
 sag gaming-04-steam 0 steam
 sag gaming-05-startup-animation 0 startup-animation
@@ -38,7 +33,6 @@ sag gaming-07-games 0 games
 sag gaming-08-discord 0 discord
 sag gaming-09-remote 0 remote
 sag gaming-10-controller 0 controller
-sag gaming-11-kwin-games 0 kwin-games
 sag gaming-12-handheld 0 handheld
 
 # ---- as on a device: answers a real PC gives (an ROG Ally with HHD, a Windows app, Sunshine on), from files
@@ -105,7 +99,6 @@ sag gaming-23-controller-ally 0 controller HEARTH_SETTINGS_FIXTURES="$FX"
 sag gaming-24-saved-games-device 0 savedgames HEARTH_SETTINGS_FIXTURES="$FX"
 sag gaming-25-remote-on 0 remote HEARTH_SETTINGS_FIXTURES="$FX"
 sag gaming-26-steam-decky 0 steam HEARTH_SETTINGS_FIXTURES="$FX"
-sag gaming-27-gaming-device 0 gaming HEARTH_SETTINGS_FIXTURES="$FX"
 sag apps-21-winapps-device 0 winapps HEARTH_SETTINGS_FIXTURES="$FX"
 sag apps-22-winapps-app 0 winapps:old-game HEARTH_SETTINGS_FIXTURES="$FX"
 cat > "$FX/hearth-kwin-settings-status.json" <<'JSON'
@@ -119,7 +112,6 @@ JSON
 cat > "$FX/hearth-kwin-settings-desktops.json" <<'JSON'
 {"desktops": [{"id": "d1", "name": "Desktop 1"}, {"id": "d2", "name": "Desktop 2"}]}
 JSON
-sag apps-23-window-rules-open 0 kwin-rules:steam HEARTH_SETTINGS_FIXTURES="$FX"
 # Hearth › AI › ChatGPT (Let ChatGPT control this PC), as Hearth Helper answers on the owner's PC once it's on
 cat > "$FX/chatgpt-control.json" <<'JSON'
 {"installed": true, "codex": true, "on": true, "words": "On: ChatGPT can use every one of Hearth Helper's tools, the same as Claude",

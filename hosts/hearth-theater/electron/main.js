@@ -96,6 +96,8 @@ function fromCore(m) {
 
 function toPage(ch, ...a) { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); }
 
+const coreCall = (cmd, args) => new Promise(res => { const id = ++callId; calls.set(id, res); send({ t: 'call', id, cmd, args }); });
+
 ipcMain.handle('theater:call', (e, cmd, args) => {
   if (!win || e.sender !== win.webContents) return { ok: false, error: 'not Theater' };
   return new Promise(res => { const id = ++callId; calls.set(id, res); send({ t: 'call', id, cmd: String(cmd), args: args || {} }); });
@@ -127,6 +129,10 @@ function serveUi() {
   protocol.handle('theater', req => {
     let rel;
     try { rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '') || 'index.html'; } catch { return new Response('', { status: 404 }); }
+    if (rel.startsWith('__edit/')) {   // Edit layout (Blocks): what's kept and Describe it, answered by the core
+      return coreCall('edit_answer', { path: rel.slice(6), query: new URL(req.url).search.slice(1) })
+        .then(r => new Response(JSON.stringify(r && r.ok ? r.value : { ok: false, error: (r && r.error) || 'Theater ran into a problem' }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }));
+    }
     const file = path.normalize(path.join(UI, rel));
     if (!file.startsWith(UI + path.sep)) return new Response('', { status: 404 });
     const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8' }[path.extname(file)] || 'application/octet-stream';
@@ -146,6 +152,8 @@ function makeMain() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('did-finish-load', () => {
     log('main window: home screen loaded');
+    // Edit layout (Blocks), the same as in Hearth's other apps (hosts/hearth-apptheme/edit.js)
+    coreCall('edit_script', {}).then(r => { if (r && r.ok && win && !win.isDestroyed()) return win.webContents.executeJavaScript(r.value + ';0'); }).catch(x => log('main window: Edit layout: ' + (x && x.message)));
     // A viewer opened before the page was there (hearth-theater --open): the controller is its.
     if (viewer) toPage('theater:viewer-event', { type: 'open' });
   });

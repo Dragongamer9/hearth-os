@@ -25,6 +25,9 @@
 #include "input/tablet-pad.h"
 #include "input/input.h"
 #include "input/keyboard.h"
+#include "input/access-keys.h"
+#include "input/dwell.h"
+#include "input/mouse-buttons.h"
 #include "input/key-state.h"
 #include "labwc.h"
 #include "output.h"
@@ -50,6 +53,7 @@ input_device_destroy(struct wl_listener *listener, void *data)
 		wl_list_remove(&keyboard->key.link);
 		wl_list_remove(&keyboard->modifiers.link);
 		keyboard_cancel_keybind_repeat(keyboard);
+		access_keys_forget(keyboard);
 	}
 	free(input);
 }
@@ -651,6 +655,13 @@ handle_new_virtual_keyboard(struct wl_listener *listener, void *data)
 	seat_add_device(seat, input);
 }
 
+void
+seat_add_virtual_keyboard(struct wlr_keyboard *keyboard)
+{
+	seat_add_device(&server.seat,
+		new_keyboard(&server.seat, &keyboard->base, true));
+}
+
 static void
 handle_focus_change(struct wl_listener *listener, void *data)
 {
@@ -698,6 +709,7 @@ seat_init(void)
 		exit(EXIT_FAILURE);
 	}
 
+	access_keys_reload();
 	wl_list_init(&seat->touch_points);
 	wl_list_init(&seat->constraint_commit.link);
 	wl_list_init(&seat->inputs);
@@ -729,6 +741,8 @@ seat_init(void)
 	wl_list_init(&seat->tablet_pads);
 
 	input_handlers_init(seat);
+	mouse_buttons_reload();
+	dwell_reload();
 }
 
 void
@@ -796,6 +810,10 @@ seat_reconfigure(void)
 	cursor_reload(seat);
 	overlay_finish(seat);
 	keyboard_reset_current_keybind();
+	keyboard_forget_held_release();
+	access_keys_reload();
+	mouse_buttons_reload();
+	dwell_reload();
 	wl_list_for_each(input, &seat->inputs, link) {
 		switch (input->wlr_input_device->type) {
 		case WLR_INPUT_DEVICE_KEYBOARD:
@@ -828,9 +846,11 @@ seat_force_focus_surface(struct seat *seat, struct wlr_surface *surface)
 	uint32_t *pressed_sent_keycodes = key_state_pressed_sent_keycodes();
 	int nr_pressed_sent_keycodes = key_state_nr_pressed_sent_keycodes();
 	struct wlr_keyboard *kb = &seat->keyboard_group->keyboard;
+	struct wlr_keyboard_modifiers modifiers = kb->modifiers;
+	modifiers.latched |= access_keys_modifiers();
 
 	wlr_seat_keyboard_enter(seat->wlr_seat, surface,
-		pressed_sent_keycodes, nr_pressed_sent_keycodes, &kb->modifiers);
+		pressed_sent_keycodes, nr_pressed_sent_keycodes, &modifiers);
 }
 
 static void

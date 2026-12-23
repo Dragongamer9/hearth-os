@@ -690,7 +690,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
                     let f = dir.join(&name);
                     std::fs::write(&f, &bytes).map_err(|e| e.to_string())?;
-                    let o = run::blocking(&run::args(&["plasma-apply-wallpaperimage", &f.to_string_lossy()]));
+                    let o = run::blocking(&run::args(&["hearth-wallpaper", &f.to_string_lossy()]));
                     if o.ok {
                         Ok(format!("It's your wallpaper ({}).", f.display()))
                     } else {

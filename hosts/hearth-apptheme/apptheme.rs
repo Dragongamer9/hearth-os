@@ -23,6 +23,10 @@
 //! `HEARTH_APP_SIZE=desktop|big` overrides the guess (tests, and anyone who wants the big sizes on a desktop).
 #![allow(dead_code)]
 
+// Edit layout (Blocks) in every one of these apps: edit.js in the page, what it keeps, Describe it.
+#[path = "editlayout.rs"]
+mod editlayout;
+
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use tauri::plugin::{Builder, TauriPlugin};
@@ -204,10 +208,34 @@ fn watch<R: Runtime>(app: tauri::AppHandle<R>) {
     }
 }
 
+/// Edit layout's page part, for an app that puts its own scripts in its own page (Trivet), with [`edit_plugin`].
+pub fn edit_script() -> String {
+    editlayout::script()
+}
+/// Only Edit layout's answers (what's kept, Describe it): the plugin of an app that uses [`edit_script`].
+pub fn edit_plugin<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("hearth-editlayout").register_asynchronous_uri_scheme_protocol("hearthedit", |_ctx, req, responder| edit_answer(req, responder)).build()
+}
+fn edit_answer(req: tauri::http::Request<Vec<u8>>, responder: tauri::UriSchemeResponder) {
+    let (path, query) = (req.uri().path().to_string(), req.uri().query().unwrap_or("").to_string());
+    // (its own thread: Describe it may ask an AI, and the window stays live)
+    std::thread::spawn(move || {
+        let made = tauri::http::Response::builder()
+            .header("Content-Type", "application/json")
+            .header("Access-Control-Allow-Origin", if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" })
+            .header("Cache-Control", "no-store")
+            .body(editlayout::answer(&path, &query).to_string().into_bytes());
+        if let Ok(r) = made {
+            responder.respond(r);
+        }
+    });
+}
+
 /// The plugin: the look in every page, and changes followed while the app is open.
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("hearth-apptheme")
-        .js_init_script(script(&page_css()))
+        .js_init_script(format!("{}\n{}", script(&page_css()), editlayout::script()))
+        .register_asynchronous_uri_scheme_protocol("hearthedit", |_ctx, req, responder| edit_answer(req, responder))
         .on_page_load(|webview, payload| {
             // A page opened after the look changed (the script above carries the look from the app's start).
             if matches!(payload.event(), PageLoadEvent::Finished) {

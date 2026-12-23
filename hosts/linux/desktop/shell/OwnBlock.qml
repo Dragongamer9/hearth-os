@@ -19,9 +19,13 @@ Rectangle {
     property int every: 30
     // false: its ask isn't drawn on the block (the editor's board 5 asks beside it); it waits for the answer instead
     property bool askHere: true
+    // in a block of the one block system (BlockFace.qml): that block's own glass is behind it, so no card of its own
+    property bool bare: false
+    // in a block, its words fill it: a short one ("3 days") as big as the clock's, a long one smaller
+    readonly property int big: !bare ? 20 : Math.round(Math.max(18, Math.min(64, height * 0.34, width * 1.5 / Math.max(4, String(out ? out.title || out.name || "" : "").length))))
     radius: st.corners !== undefined ? st.corners : 10
-    color: st.colour || "#121212"
-    border.width: 2; border.color: Qt.rgba(1, 0.48, 0.18, 0.55)
+    color: bare ? "transparent" : st.colour || "#121212"
+    border.width: bare ? 0 : 2; border.color: Qt.rgba(1, 0.48, 0.18, 0.55)
     clip: true
 
     function look() { runner.command = ScreenLayout.layoutCmd(["run-block", bid].concat(once ? ["--once"] : [])); runner.running = true; }
@@ -51,7 +55,7 @@ Rectangle {
         source: ob.out && ob.out.picture ? ob.out.picture + (ob.out.picture.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now() : ""
         fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; opacity: 0.85
     }
-    Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.4; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.8) } } }
+    Rectangle { anchors.fill: parent; visible: !ob.bare || pic.visible; gradient: Gradient { GradientStop { position: 0.4; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.8) } } }
     Rectangle {
         visible: !!ob.out && !!ob.out.chip
         x: 14; y: 14; height: 24; width: chipT.implicitWidth + 30; radius: 6; color: Qt.rgba(0, 0, 0, 0.7)
@@ -62,7 +66,7 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 18 }
         spacing: 6
         visible: !!ob.out && ob.out.ok === true
-        Text { width: parent.width; text: ob.out ? ob.out.title || ob.out.name || "" : ""; color: ob.ink; font.family: ob.fontName; font.pixelSize: ob.st.size || 20; font.weight: Font.DemiBold; elide: Text.ElideRight }
+        Text { width: parent.width; text: ob.out ? ob.out.title || ob.out.name || "" : ""; color: ob.ink; font.family: ob.fontName; font.pixelSize: ob.bare ? ob.big : ob.st.size || 20; font.weight: Font.DemiBold; elide: Text.ElideRight }
         Rectangle {
             visible: !!ob.out && ob.out.progress !== null && ob.out.progress !== undefined
             width: parent.width; height: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18)
@@ -70,7 +74,7 @@ Rectangle {
         }
         Repeater {
             model: ob.out && ob.out.lines ? ob.out.lines : []
-            delegate: Text { required property var modelData; text: modelData; color: Qt.rgba(1, 1, 1, 0.8); font.family: ob.fontName; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
+            delegate: Text { required property var modelData; text: modelData; color: ob.bare && !pic.visible ? ob.ink : Qt.rgba(1, 1, 1, 0.8); opacity: ob.bare ? 0.85 : 1; font.family: ob.fontName; font.pixelSize: ob.bare ? Math.max(13, Math.round(ob.big * 0.42)) : 13; width: parent.width; elide: Text.ElideRight }
         }
     }
 

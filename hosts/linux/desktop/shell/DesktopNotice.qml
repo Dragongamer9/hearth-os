@@ -51,7 +51,7 @@ PanelWindow {
     function pick(i) {
         shown = false;
         const c = items[i] ? items[i].cmd : "";
-        if (c === "settings" && settingsApp) settingsApp.open("your-desktop");
+        if (c === "settings" && settingsApp) settingsApp.open("display");
         else if (c === "settings-firebox" && settingsApp) settingsApp.open("firebox");
         else if (c === "firebox-retry") Quickshell.execDetached(["python3", helper, "firebox", "retry"]);
         else if (c === "firebox-get") Quickshell.execDetached(["hearth-store-app", "--app", "part-hearth-session"]);

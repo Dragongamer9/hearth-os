@@ -24,8 +24,10 @@
 #include "cycle.h"
 #include "dnd.h"
 #include "idle.h"
+#include "input/dwell.h"
 #include "input/gestures.h"
 #include "input/keyboard.h"
+#include "input/mouse-buttons.h"
 #include "input/tablet.h"
 #include "input/touch.h"
 #include "labwc.h"
@@ -991,6 +993,7 @@ handle_motion(struct wl_listener *listener, void *data)
 
 		preprocess_cursor_motion(seat, event->pointer,
 			event->time_msec, event->delta_x, event->delta_y);
+		dwell_moved();
 	}
 }
 
@@ -1019,6 +1022,7 @@ handle_motion_absolute(struct wl_listener *listener, void *data)
 
 	preprocess_cursor_motion(seat, event->pointer,
 		event->time_msec, dx, dy);
+	dwell_moved();
 }
 
 static void
@@ -1326,6 +1330,13 @@ handle_button(struct wl_listener *listener, void *data)
 	struct wlr_pointer_button_event *event = data;
 	idle_manager_notify_activity(seat->wlr_seat);
 	cursor_set_visible(seat, /* visible */ true);
+
+	/* Hearth: dwell click never clicks where a button was, and extra buttons may have another job */
+	bool pressed = event->state == WL_POINTER_BUTTON_STATE_PRESSED;
+	dwell_button(pressed);
+	if (mouse_buttons_handle(event->button, pressed, event->time_msec)) {
+		return;
+	}
 
 	bool notify;
 	switch (event->state) {

@@ -75,8 +75,8 @@ Release: next
 - [x] Handheld: A Select, X Sign in, Y Keyboard, LB/RB Next spot, B Back — hosts/hearth-trivet/ui/app.js: "[['A', 'Select'], ['X', 'Sign in'], ['Y', 'Keyboard'], ['LB/RB', 'Next spot'], ['B', 'Back']]"
 
 ## Board 5: Settings › Hearth › Trivet (Trivet's own Settings tab, and both Settings apps)
-- [x] Hearth › Trivet, its own section under Hearth in Hearth Settings, found by search (red flag 24) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"trivet\", file: \"SetTrivet.qml\", cat: \"trivet\""
-- [x] The same in the Rust Settings app — hosts/hearth-ui/apps/settings/src/cats/trivet.rs: "pub const PAGES: &[&str] = &[\"trivet\"];"
+- [x] Hearth › Trivet, its own section under Hearth in Hearth Settings, found by search (red flag 24) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] The same in the Rust Settings app (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] The side list in Trivet's Settings tab: Find a setting, Windows 11's sections and Hearth's (each opens Hearth Settings there), Trivet — hosts/hearth-trivet/ui/app.js: "data-act=\"settingsapp\" data-page=\"${page}\" title=\"Opens Hearth Settings › ${esc(t)}\""
 - [x] Spots, top to bottom: Top spot (leads), Middle spot (code first), Bottom spot (tests and checks), each a choice of AI — hosts/hearth-trivet/ui/app.js: "sr('Middle spot', 'Gets the code jobs first', pick(1), 'code order')"
 - [x] Accounts: who's signed in (live), Sign in or out… — hosts/hearth-trivet/ui/app.js: "'claude.ai, chatgpt.com and grok.com signed in'"

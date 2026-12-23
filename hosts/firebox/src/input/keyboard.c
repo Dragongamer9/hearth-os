@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #define _POSIX_C_SOURCE 200809L
 #include "input/keyboard.h"
+#include "input/access-keys.h"
+#include "input/dwell.h"
 #include <assert.h>
+#include <string.h>
 #include <stdlib.h>
 #include <wlr/config.h>
 #include <wlr/interfaces/wlr_keyboard.h>
@@ -48,6 +51,20 @@ static bool should_cancel_cycling_on_next_key_release;
 
 static struct keybind *cur_keybind;
 
+/*
+ * Hearth (push to talk): a key with a bind for its press and an onRelease one
+ * for its release. While it's held, the release's bind and the key it's on.
+ */
+static struct keybind *held_release;
+static uint32_t held_keycode;
+
+/* Called on --reconfigure: the binds are about to be freed */
+void
+keyboard_forget_held_release(void)
+{
+	held_release = NULL;
+}
+
 /* Called on --reconfigure to prevent segfault when handling release keybinds */
 void
 keyboard_reset_current_keybind(void)
@@ -86,6 +103,16 @@ keyboard_get_all_modifiers(struct seat *seat)
 			modifiers |= wlr_keyboard_get_modifiers(kb->wlr_keyboard);
 		}
 	}
+	/* sticky keys (Hearth): Alt+Tab's switcher stays while Alt waits */
+	return modifiers | access_keys_modifiers();
+}
+
+/* What apps are told: the keyboard's modifiers with sticky keys' on top (they're the same bits in every xkb keymap) */
+static struct wlr_keyboard_modifiers
+modifiers_for_apps(struct wlr_keyboard *wlr_keyboard)
+{
+	struct wlr_keyboard_modifiers modifiers = wlr_keyboard->modifiers;
+	modifiers.latched |= access_keys_modifiers();
 	return modifiers;
 }
 
@@ -167,8 +194,9 @@ handle_modifiers(struct wl_listener *listener, void *data)
 
 	if (!input_method_keyboard_grab_forward_modifiers(keyboard)) {
 		/* Send modifiers to focused client */
-		wlr_seat_keyboard_notify_modifiers(seat->wlr_seat,
-			&wlr_keyboard->modifiers);
+		struct wlr_keyboard_modifiers modifiers =
+			modifiers_for_apps(wlr_keyboard);
+		wlr_seat_keyboard_notify_modifiers(seat->wlr_seat, &modifiers);
 
 		/*
 		 * Also broadcast them to non-keyboard-focused clients.
@@ -190,8 +218,15 @@ handle_modifiers(struct wl_listener *listener, void *data)
 		 * clients with pointer-focus (see issue #2271)
 		 */
 		broadcast_modifiers_to_unfocused_clients(seat->wlr_seat,
-			keyboard, &wlr_keyboard->modifiers);
+			keyboard, &modifiers);
 	}
+}
+
+/* Sticky keys changed: the same as when the keyboard's own modifiers change */
+void
+keyboard_send_modifiers(struct keyboard *keyboard)
+{
+	handle_modifiers(&keyboard->modifiers, NULL);
 }
 
 static struct keybind *
@@ -199,6 +234,8 @@ match_keybinding_for_sym(uint32_t modifiers,
 		xkb_keysym_t sym, xkb_keycode_t xkb_keycode)
 {
 	struct keybind *keybind;
+	/* An onRelease bind only counts when the key has none for its press */
+	struct keybind *release = NULL;
 	wl_list_for_each(keybind, &rc.keybinds, link) {
 		if (modifiers ^ keybind->modifiers) {
 			continue;
@@ -211,14 +248,39 @@ match_keybinding_for_sym(uint32_t modifiers,
 		if (sym == XKB_KEY_NoSymbol) {
 			/* Use keycodes */
 			if (keybind_contains_keycode(keybind, xkb_keycode)) {
-				return keybind;
+				if (!keybind->on_release) {
+					return keybind;
+				}
+				release = release ? release : keybind;
 			}
 		} else {
 			/* Use syms */
 			if (keybind_contains_keysym(keybind,
 					xkb_keysym_to_lower(sym))) {
-				return keybind;
+				if (!keybind->on_release) {
+					return keybind;
+				}
+				release = release ? release : keybind;
 			}
+		}
+	}
+	return release;
+}
+
+/* The onRelease bind of the same key as a press's bind, or NULL */
+static struct keybind *
+release_of(struct keybind *press)
+{
+	struct keybind *keybind;
+	wl_list_for_each(keybind, &rc.keybinds, link) {
+		if (!keybind->on_release
+				|| keybind->modifiers != press->modifiers
+				|| keybind->keysyms_len != press->keysyms_len) {
+			continue;
+		}
+		if (!memcmp(keybind->keysyms, press->keysyms,
+				press->keysyms_len * sizeof(*press->keysyms))) {
+			return keybind;
 		}
 	}
 	return NULL;
@@ -370,6 +432,9 @@ get_keyinfo(struct wlr_keyboard *wlr_keyboard, uint32_t evdev_keycode)
 		keyinfo.is_modifier |=
 			is_modifier_key(keyinfo.translated.syms[i]);
 	}
+	if (!keyinfo.is_modifier) {
+		keyinfo.modifiers |= access_keys_modifiers();
+	}
 
 	return keyinfo;
 }
@@ -507,6 +572,19 @@ handle_compositor_keybindings(struct keyboard *keyboard,
 	key_state_set_pressed(event->keycode,
 		event->state == WL_KEYBOARD_KEY_STATE_PRESSED);
 
+	if (held_release && event->keycode == held_keycode) {
+		if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+			/* the key's repeat while it's held: its press ran already */
+			return LAB_KEY_HANDLED_TRUE;
+		}
+		struct keybind *release = held_release;
+		held_release = NULL;
+		if (!locked || release->allow_when_locked) {
+			actions_run(NULL, &release->actions, NULL);
+		}
+		return handle_key_release(event->keycode);
+	}
+
 	if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED) {
 		if (cur_keybind && cur_keybind->on_release) {
 			key_state_bound_key_remove(event->keycode);
@@ -557,6 +635,8 @@ handle_compositor_keybindings(struct keyboard *keyboard,
 		 */
 		key_state_store_pressed_key_as_bound(event->keycode);
 		if (!cur_keybind->on_release) {
+			held_release = release_of(cur_keybind);
+			held_keycode = event->keycode;
 			actions_run(NULL, &cur_keybind->actions, NULL);
 		}
 		return LAB_KEY_HANDLED_TRUE;
@@ -631,8 +711,35 @@ handle_key(struct wl_listener *listener, void *data)
 {
 	/* This event is raised when a key is pressed or released. */
 	struct keyboard *keyboard = wl_container_of(listener, keyboard, key);
-	struct seat *seat = keyboard->base.seat;
 	struct wlr_keyboard_key_event *event = data;
+
+	if (dwell_key(keyboard, event)) {
+		/* Hearth: Esc stopped the dwell click's ring */
+		idle_manager_notify_activity(keyboard->base.seat->wlr_seat);
+		return;
+	}
+	if (access_keys_filter(keyboard, event)) {
+		/* Hearth's typing help: not a key press that counts (yet) */
+		idle_manager_notify_activity(keyboard->base.seat->wlr_seat);
+		return;
+	}
+	keyboard_handle_key(keyboard, event);
+}
+
+static void handle_accepted_key(struct keyboard *keyboard,
+	struct wlr_keyboard_key_event *event);
+
+void
+keyboard_handle_key(struct keyboard *keyboard, struct wlr_keyboard_key_event *event)
+{
+	handle_accepted_key(keyboard, event);
+	access_keys_done(keyboard, event);
+}
+
+static void
+handle_accepted_key(struct keyboard *keyboard, struct wlr_keyboard_key_event *event)
+{
+	struct seat *seat = keyboard->base.seat;
 	struct wlr_seat *wlr_seat = seat->wlr_seat;
 
 	key_state_indicator_update(seat);

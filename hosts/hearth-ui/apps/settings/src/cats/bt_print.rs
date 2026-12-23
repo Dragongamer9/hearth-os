@@ -510,12 +510,6 @@ fn printers_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
         c = c.push(head(&p, "My printers"));
         c = c.push(words(&p, "No printers yet."));
     }
-    // The print queue and scanners (KDE's print queue window and scanner check).
-    c = c.push(head(&p, "Queue and scanners"));
-    c = c.push(go_row(&p, G::List, "Print queue", "What's waiting to print: hold, go on or cancel", M::Go("print-queue")));
-    c = c.push(go_row(&p, G::Grid, "Scanners", "The scanners found, and a test scan", M::Go("scanners")));
-    c = c.push(go_row(&p, G::Folder, "Scan to PDF", "Several pages into one PDF", M::Go("scan-pdf")));
-    c = c.push(go_row(&p, G::Grid, "Ink & toner", "How full each cartridge is", M::Go("ink-levels")));
     if can && cups {
         c = c.push(head(&p, "Add a printer"));
         c = c.push(press(&p, G::Search, if s.admin == "discover" { "Looking for printers…" } else if s.found.is_none() { "Look for printers" } else { "Look again" }, "On your network and plugged in by USB. Turn the printer on first.", if s.admin.is_empty() { Some(M::Discover) } else { None }));

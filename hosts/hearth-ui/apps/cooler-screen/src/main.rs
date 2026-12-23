@@ -139,7 +139,7 @@ impl App {
             _ => (Page::Faces, None),
         };
         let mut a = App {
-            describe: hearth_ui::describe::Describe::new("cooler-screen", "Hearth Cooler Screen"),
+            describe: hearth_ui::describe::Describe::new("cooler-screen", "Hearth Cooler Screen").with_pages(view::BLOCKS).with_kit(&view::KIT),
             p: hearth_ui::theme::load(),
             page,
             detail,
@@ -280,14 +280,19 @@ fn pick_from(a: &mut App, dir: i32) {
 
 pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
     match m {
-        Msg::Describe(dm) => return a.describe.update(dm).map(Msg::Describe),
+        Msg::Describe(dm) => {
+            if let Some(m) = hearth_ui::studio::act(&dm).and_then(view::block_action) {
+                return update(a, m);
+            }
+            return a.describe.update(dm).map(Msg::Describe);
+        }
         Msg::Theme => {
             a.p = hearth_ui::theme::load();
             a.minis.clear();
             refresh(a);
         }
         Msg::Tick => {
-            a.ticks += 1;
+            a.ticks += every_secs(a);
             let at = a.conf.clone();
             a.conf = Conf::load();
             if a.conf != at {
@@ -428,7 +433,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     save(a, json!({ "faces": order, "off": off }));
                     a.said = format!("{} shows on the cooler now", conf::FACES.iter().find(|x| x.0 == f).map(|x| x.1).unwrap_or("It"));
                     // the service starts its turns again from the first face
-                    let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn();
+                    let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn().map(hearth_ui::run::reap);
                     return Task::none();
                 }
             }
@@ -436,7 +441,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             // again on the cooler from the first one (what While you play shows comes back by itself with a game)
             if let Some(first) = a.conf.order.iter().find(|f| !a.conf.off.contains(f) && f.as_str() != "game") {
                 a.said = format!("{} shows on the cooler now", conf::FACES.iter().find(|x| x.0 == first.as_str()).map(|x| x.1).unwrap_or("Your first face"));
-                let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn();
+                let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn().map(hearth_ui::run::reap);
             } else {
                 a.said = "Every face is off: turn one on in Faces to show it on the cooler".into();
             }
@@ -451,10 +456,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::OpenStoreParts => {
-            let _ = std::process::Command::new("sh").args(["-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-store-app --page parts"]).spawn();
+            let _ = std::process::Command::new("sh").args(["-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-store-app --page parts"]).spawn().map(hearth_ui::run::reap);
         }
         Msg::OpenSettings => {
-            let _ = std::process::Command::new("hearth-settings-app").args(["--page", "cooler-screen"]).spawn();
+            let _ = std::process::Command::new("hearth-settings-app").args(["--page", "cooler-screen"]).spawn().map(hearth_ui::run::reap);
         }
         Msg::Focus(i) => a.focus = i,
         Msg::Pad(b) => {
@@ -494,6 +499,24 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
 /// A controller button (or its key): move the focus, press, change, go back, change pages.
 fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
     use pad::Button as B;
+    // while its layout is edited the controller (and the keys) are the editor's
+    let name = match b {
+        B::Up => "up",
+        B::Down => "down",
+        B::Left => "left",
+        B::Right => "right",
+        B::A => "a",
+        B::B => "b",
+        B::X => "x",
+        B::Y => "y",
+        B::Lb => "lb",
+        B::Rb => "rb",
+        B::Menu => "menu",
+        _ => "",
+    };
+    if let Some(t) = hearth_ui::arrange::pad(&mut a.describe, name) {
+        return t.map(Msg::Describe);
+    }
     // letting A go after a hold is A everywhere (it puts a face down, or acts on a row that isn't a face)
     let b = if b == B::AUp { B::A } else { b };
     if let Some(c) = a.chooser.clone() {
@@ -564,6 +587,12 @@ fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
     Task::none()
 }
 
+/// How often the preview is read again: every second on Playing, every two elsewhere (temperatures barely move, and each
+/// one draws the window again: 0.5 % of a core with nothing happening, over the limit of 0.3).
+fn every_secs(a: &App) -> u64 {
+    if a.page == Page::Playing { 1 } else { 2 }
+}
+
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
@@ -571,9 +600,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
         Subscription::run(pad::presses).map(Msg::Pad),
         hearth_ui::focus::watch(),
     ];
-    // the preview follows the PC once a second while a page with one is open (nothing at all on Screen and About)
+    // the preview follows the PC while a page with one is open (nothing at all on Screen and About)
     if preview_face(a).is_some() || a.page == Page::Screen {
-        s.push(iced::time::every(std::time::Duration::from_secs(1)).map(|_| Msg::Tick));
+        s.push(iced::time::every(std::time::Duration::from_secs(every_secs(a))).map(|_| Msg::Tick));
     }
     Subscription::batch(s)
 }

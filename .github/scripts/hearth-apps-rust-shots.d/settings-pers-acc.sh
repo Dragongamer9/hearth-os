@@ -99,7 +99,6 @@ JSON
 S="$BIN/hearth-settings-app"
 KDE="env XDG_CURRENT_DESKTOP=KDE HEARTH_PLASMA_FIXTURE=$FX/plasma.json HEARTH_PLASMA_LOOKS=$FX/plasma-looks.py HEARTH_KWIN_FIXTURE=$FX/kwin.json HEARTH_LIBEXEC=$ROOT/os/system_files/usr/libexec/nimbus HEARTH_JOB_FIXTURES=$J"
 # KWin's pages where KWin isn't (greyed, with why), before the preview is on.
-run settings-pa-00-effects-no-kwin hearth-settings 0 "$S" --page kwin-effects
 run settings-pa-00-bar-mantel hearth-settings 0 "$S" --page bar-dock
 touch "$XDG_RUNTIME_DIR/hearth-kwin-preview"
 # Personalization
@@ -118,21 +117,6 @@ run settings-pa-11-wallpaper-more-2 hearth-settings 0 $KDE "$S" --page wallpaper
 run settings-pa-12-my-looks hearth-settings 0 $KDE "$S" --page my-looks
 run settings-pa-13-look-more hearth-settings 0 $KDE "$S" --page look-more
 run settings-pa-14-look-more-2 hearth-settings 0 $KDE "$S" --page look-more:from:4
-run settings-pa-15-effects hearth-settings 0 $KDE "$S" --page kwin-effects
-run settings-pa-16-effects-2 hearth-settings 0 $KDE "$S" --page kwin-effects:from:17
-run settings-pa-17-effects-3 hearth-settings 0 $KDE "$S" --page kwin-effects:from:33
-run settings-pa-18-effects-4 hearth-settings 0 $KDE "$S" --page kwin-effects:from:48
-run settings-pa-19-effects-list hearth-settings 0 $KDE "$S" --page kwin-effects:tabbox
-run settings-pa-20-desktops hearth-settings 0 $KDE "$S" --page kwin-desktops
-run settings-pa-21-desktops-2 hearth-settings 0 $KDE "$S" --page kwin-desktops:from:8
-run settings-pa-22-tiling hearth-settings 0 $KDE "$S" --page kwin-tiling
-run settings-pa-23-tiling-2 hearth-settings 0 $KDE "$S" --page kwin-tiling:from:12
-run settings-pa-24-edges hearth-settings 0 $KDE "$S" --page kwin-edges
-run settings-pa-25-edges-2 hearth-settings 0 $KDE "$S" --page kwin-edges:from:11
-run settings-pa-26-edges-list hearth-settings 0 $KDE "$S" --page kwin-edges:edge:7
-run settings-pa-27-behaviour hearth-settings 0 $KDE "$S" --page kwin-behaviour
-run settings-pa-28-behaviour-2 hearth-settings 0 $KDE "$S" --page kwin-behaviour:from:11
-run settings-pa-29-behaviour-list hearth-settings 0 $KDE "$S" --page kwin-behaviour:focus
 # Accounts
 run settings-pa-30-accounts hearth-settings 0 $KDE "$S" --page accounts
 run settings-pa-31-users hearth-settings 0 $KDE "$S" --page users
@@ -146,7 +130,6 @@ run settings-pa-34-online-imap hearth-settings 0 $KDE "$S" --page online-account
 run settings-pa-35-login-screen hearth-settings 0 $KDE "$S" --page login-screen
 # Privacy & security
 run settings-pa-36-privacy hearth-settings 0 $KDE "$S" --page privacy
-run settings-pa-37-player-count hearth-settings 0 $KDE "$S" --page player-count
 run settings-pa-38-firewall hearth-settings 0 $KDE "$S" --page firewall
 run settings-pa-38b-firewall-2 hearth-settings 0 $KDE "$S" --page firewall:from:5
 run settings-pa-39-vaults hearth-settings 0 $KDE "$S" --page vaults:taxes

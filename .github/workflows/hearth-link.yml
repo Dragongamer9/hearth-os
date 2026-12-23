@@ -109,3 +109,37 @@ jobs:
         run: |
           cd tools && npm i --no-save --no-audit --no-fund playwright@1.48.2 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           node ui-check.js
+
+  # The two ends of a stream that go over Hearth Link: Hearth Stream's host (it ships in the same Store part) and PC
+  # Remote Play, built and tested against this Hearth Link's session rules. No pictures, nothing published.
+  streaming:
+    name: Hearth Stream's host and PC Remote Play
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container: debian:trixie
+    steps:
+      - name: Rust and the libraries they use
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl gcc g++ make cmake perl libc6-dev pkg-config clang libclang-dev \
+            libxkbcommon-dev libwayland-dev libfontconfig-dev libfreetype-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev python3 >/dev/null
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null 2>&1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - name: Hearth Stream's host
+        id: host
+        shell: bash
+        run: |
+          set -o pipefail
+          cd hosts/hearth-stream
+          cargo test --release --features host 2>&1 | tee test.log || { echo "::error title=hearth-stream::$(grep -E '^error|panicked|FAILED' -A12 test.log | head -90 | tr '\n' '|' | cut -c1-3900)"; exit 1; }
+          echo "::notice title=hearth-stream::$(grep -E '^test result' test.log | tr '\n' ' ' | cut -c1-500)"
+      - name: PC Remote Play
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -o pipefail
+          cd hosts/pc-remote-play
+          cargo test --release -- --test-threads=1 2>&1 | tee test.log || { echo "::error title=pc-remote-play::$(grep -E '^error|panicked|FAILED' -A12 test.log | head -90 | tr '\n' '|' | cut -c1-3900)"; exit 1; }
+          echo "::notice title=pc-remote-play::$(grep -E '^test result' test.log | tr '\n' ' ' | cut -c1-500)"

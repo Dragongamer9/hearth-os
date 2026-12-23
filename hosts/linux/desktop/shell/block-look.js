@@ -2,8 +2,8 @@
 // A block's look and what it does (drag and drop board 2, "One block picked: everything about it";
 // docs/mockups/drag-drop/drag-drop-2.png, checklist docs/mockups/checklists/drag-drop.md part 2). No Qt here, so
 // test_desktop_edit.py runs these rules with node. BlockLook.qml draws a look around every block of the main bar
-// (Islands.qml), the extra panels (ExtraPanels.qml) and your own blocks (OwnBarBlock.qml); DesktopEditor.qml's side
-// panel changes it.
+// (Islands.qml), the extra panels (ExtraPanels.qml) and your own blocks (OwnBarBlock.qml); BarItemsEdit.qml
+// changes it.
 //
 // Kept in bar.json, one key per block so a merge only touches that block: "s:<block id>" (the id it has in its bar:
 // "clock", "own:k1", "volume#k2" for a second copy). Only what differs from the defaults is kept (sparse), and a

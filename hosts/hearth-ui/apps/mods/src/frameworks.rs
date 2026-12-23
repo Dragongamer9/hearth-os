@@ -116,7 +116,7 @@ pub fn status(fw: Fw, dir: Option<&Path>) -> (bool, String) {
 fn dl(url: &str, to: &Path) -> Result<(), String> {
     let _ = std::fs::create_dir_all(to.parent().unwrap_or(Path::new("/tmp")));
     let part = to.with_extension("part");
-    let ok = Command::new("curl").args(["-fsSL", "--retry", "3", "-A", "Hearth-Mod-Manager", "-o"]).arg(&part).arg(url).status().map(|s| s.success()).unwrap_or(false);
+    let ok = Command::new("curl").args(["-fsSL", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-A", "Hearth-Mod-Manager", "-o"]).arg(&part).arg(url).status().map(|s| s.success()).unwrap_or(false);
     if !ok {
         let _ = std::fs::remove_file(&part);
         return Err(format!("Couldn't download {url} (is the internet on?)."));
@@ -221,7 +221,7 @@ pub fn install(fw: Fw, title: &str, dir: Option<PathBuf>, prefix: Option<PathBuf
         }
         Fw::Redmod => {
             // CD PROJEKT's REDmod is a free DLC of the game on Steam (app 2060310): Steam puts it in.
-            let _ = Command::new("xdg-open").arg("steam://install/2060310").spawn();
+            let _ = Command::new("xdg-open").arg("steam://install/2060310").spawn().map(hearth_ui::run::reap);
             Ok("Steam is putting REDmod in (a free DLC). Once it's there, Play modded runs REDmod's deploy and starts the game with -modded.".into())
         }
         Fw::Fabric => {

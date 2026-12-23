@@ -334,11 +334,6 @@ pub fn switch_row<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into
 pub fn choice<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<String>, sub: impl Into<String>, items: Vec<(String, bool, Option<M>)>) -> E<'a, M> {
     srow(p, g, title, sub, seg(p, items))
 }
-/// The same, greyed and not changeable.
-pub fn choice_dim<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<String>, sub: impl Into<String>, items: Vec<(String, bool)>) -> E<'a, M> {
-    let q = dim(p);
-    srow(&q, g, title, sub, seg(&q, items.into_iter().map(|(l, on)| (l, on, None)).collect()))
-}
 /// A look with every colour faded towards the panel (a greyed row).
 pub fn dim(p: &Pal) -> Pal {
     let mut q = *p;

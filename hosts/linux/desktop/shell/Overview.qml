@@ -25,7 +25,12 @@ PanelWindow {
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     function toggle() { if (shown) close(); else open(); }
-    function open() { query = ""; shown = true; keys.forceActiveFocus(); }
+    // The picked window (arrow keys, or the controller's D-pad: Pad.qml sends it arrows, Enter and Esc here).
+    property int sel: 0
+    readonly property int cols: Math.max(1, Math.min(3, shownWins.length))
+    function move(d) { if (shownWins.length) sel = Math.max(0, Math.min(Math.min(9, shownWins.length) - 1, sel + d)); }
+    onQueryChanged: sel = 0
+    function open() { query = ""; sel = Math.max(0, wins.slice(0, 9).findIndex(t => t.activated)); shown = true; keys.forceActiveFocus(); }
     function close() { shown = false; }
 
     readonly property var wins: (WinList.toplevels ? WinList.toplevels.values : [])
@@ -46,9 +51,11 @@ PanelWindow {
         focus: true
         Keys.onEscapePressed: ov.close()
         Keys.onPressed: e => {
-            if (e.key === Qt.Key_Backspace) { ov.query = ov.query.slice(0, -1); e.accepted = true; }
+            const step = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -ov.cols, [Qt.Key_Down]: ov.cols }[e.key];
+            if (step !== undefined) { ov.move(step); e.accepted = true; }
+            else if (e.key === Qt.Key_Backspace) { ov.query = ov.query.slice(0, -1); e.accepted = true; }
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                if (ov.shownWins.length) { ov.shownWins[0].activate(); ov.close(); }
+                if (ov.shownWins.length) { ov.shownWins[Math.min(ov.sel, ov.shownWins.length - 1)].activate(); ov.close(); }
                 else if (ov.query !== "") { const q = ov.query; ov.close(); ov.searchRequested(q); }
                 e.accepted = true;
             } else if (e.text && e.text.length === 1 && e.text >= " ") { ov.query += e.text; e.accepted = true; }
@@ -106,13 +113,15 @@ PanelWindow {
                 Column {
                     id: card
                     required property var modelData
+                    required property int index
+                    readonly property bool lit: ca.containsMouse || index === ov.sel
                     spacing: 18
                     Rectangle {
                         width: flow.cardW; height: flow.cardW * 0.66
                         radius: Theme.r(10)
                         color: Theme.bg2
-                        border.color: ca.containsMouse || card.modelData.activated ? Theme.accent : Theme.line
-                        border.width: ca.containsMouse ? 2 : 1
+                        border.color: card.lit || card.modelData.activated ? Theme.accent : Theme.line
+                        border.width: card.lit ? 2 : 1
                         Rectangle {   // its title bar
                             width: parent.width; height: 40; radius: parent.radius
                             color: Theme.panel

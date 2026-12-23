@@ -618,13 +618,3 @@ pub fn stile<'a, M: Clone + Send + 'static>(p: &Pal, label: &str, big_v: String,
         None => c.into(),
     }
 }
-
-/// The "More KDE settings" row at the bottom of a section: the KDE-only pages, listed, in one row.
-pub fn kde_more<'a, M: Clone + Send + 'static>(p: &Pal, list: &str, open: M) -> E<'a, M> {
-    nav::control(Kind::Open, vec![act(open.clone())], Vec::new(), Vec::new(), String::new(), String::new());
-    let r = nav::item("More KDE settings", list, false);
-    let line = row![tb("More KDE settings", 15.0, p.text), t(list.to_string(), 14.0, p.muted).width(Length::Fill), glyph(G::Chevron, p.muted, 13.0, 2.0)].spacing(16.0).align_y(iced::Center);
-    let c = container(line).id(r.key).padding(Padding { top: 16.0, right: 22.0, bottom: 16.0, left: 20.0 }).width(Length::Fill).style(row_style(*p, Pal::mix(p.bg, p.panel, 0.5), p.r(14.0), r.lit));
-    let c = container(c).style(ui::boxed(Color::TRANSPARENT, p.r(14.0), Some((Pal::a(p.text, 0.14), 1.0))));
-    mouse_area(c).on_press(open).interaction(mouse::Interaction::Pointer).into()
-}

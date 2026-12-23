@@ -93,12 +93,28 @@ class Finding(unittest.TestCase):
         devs = [{'id': 'a', 'name': 'chris-hearth', 'online': True, 'home': 'chris-hearth.local', 'away': 'chris-hearth.tail.ts.net',
                  'shares': [{'name': 'Media'}]}]
         with mock.patch.object(ns, 'hearth_devices', return_value=devs):
-            d = ns.discover('helper', avahi=lambda: ns.parse_avahi(AVAHI), now=5,
+            d = ns.discover('helper', avahi=lambda: ns.parse_avahi(AVAHI), now=5, windows=lambda: [],
                             ts_state=lambda: {'running': True, 'self': 'me', 'peers': [{'name': 'chris-hearth', 'dns': 'chris-hearth.tail.ts.net', 'online': True}]},
                             probe=lambda h: True)
         self.assertEqual([s['host'] for s in d['servers']], ['nas.local'])
         self.assertEqual(d['devices'], devs)
         self.assertEqual(d['at'], 5)
+
+    def test_windows_pcs_through_gvfs_and_wsdd(self):
+        out = '\n'.join([
+            'wsdd-1\t0\t(mountable)\tstandard::display-name=DADS PC standard::target-uri=smb://DADS-PC/',
+            'dnssd-x\t0\t(mountable)\tstandard::display-name=nas (SFTP) standard::target-uri=sftp://nas.local:22/',
+            'wsdd-2\t0\t(mountable)\tstandard::display-name=again standard::target-uri=smb://dads-pc/',
+            'odd\t0\t(shortcut)\tstandard::target-uri=smb://a b;rm/', 'junk'])
+        self.assertEqual([(x['name'], x['host']) for x in ns.parse_gio_network(out)], [('DADS PC', 'DADS-PC')])
+        ran = mock.Mock(return_value=mock.Mock(stdout=out))
+        with mock.patch.object(ns.subprocess, 'run', ran):
+            with mock.patch.object(ns.shutil, 'which', lambda n: None if n == 'wsdd' else '/usr/bin/' + n):
+                self.assertEqual(ns.windows_servers(probe=lambda h: True), [])
+            ran.assert_not_called()                      # without wsdd gvfs only writes an error: never asked
+            with mock.patch.object(ns.shutil, 'which', lambda n: '/usr/bin/' + n):
+                self.assertEqual([x['host'] for x in ns.windows_servers(probe=lambda h: True)], ['DADS-PC'])
+                self.assertEqual(ns.windows_servers(probe=lambda h: False), [])     # one that's off isn't listed
 
     def test_hearth_devices_from_their_status(self):
         tmp = tempfile.mkdtemp()

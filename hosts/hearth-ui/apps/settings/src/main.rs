@@ -35,7 +35,7 @@ mod secs;
 mod shared;
 mod widgets;
 
-use cats::{a11y, ai, accounts, apps, bt, cooler, hmem, couch, firebox, savesync, g15, gaming, helper, hnet, home, hs, kde, link, models, net, pers, printers3d, privacy, sections, system, trivet, updates};
+use cats::{a11y, ai, accounts, apps, bt, cooler, hmem, couch, firebox, savesync, gaming, helper, hnet, home, hs, kde, link, models, net, pers, printers3d, privacy, sections, system, updates};
 use hearth_ui::app::{self, win};
 use hearth_ui::run;
 use iced::keyboard::{key::Named, Event as KEvent, Key, Modifiers};
@@ -56,11 +56,9 @@ macro_rules! each_cat {
             (couch, Couch, couch),
             (net, Net, net),
             (bt, Bt, bt),
-            (g15, G15, g15),
             (cooler, Cooler, cooler),
             (hmem, Hmem, hmem),
             (helper, Helper, helper),
-            (trivet, Trivet, trivet),
             (firebox, Firebox, firebox),
             (printers3d, Printers3d, printers3d),
             (savesync, Savesync, savesync),
@@ -98,6 +96,10 @@ pub enum Action {
 macro_rules! define {
     ($(($f:ident, $v:ident, $m:ident)),*) => {
         pub struct App {
+            /// Its own window (Home server, an app's settings): which one. None: Settings.
+            pub window: Option<&'static str>,
+            /// The open part of a page put together from several, folded shut.
+            pub folded: bool,
     pub describe: hearth_ui::describe::Describe,
             pub sh: Shared,
             pub cat: usize,
@@ -129,6 +131,10 @@ macro_rules! define {
             History(run::Output),
             Cat(usize),
             Go(&'static str),
+            /// A part of a page made of several: open it, or fold the open one.
+            Part(&'static str),
+            /// Home server in its own window.
+            HomeServer,
             Query(String),
             Key(KEvent),
             Pad(pad::Button),
@@ -161,6 +167,8 @@ macro_rules! define {
             App {
                 describe: hearth_ui::describe::Describe::new("settings", "Hearth Settings").with_pages(STATIC_BLOCKS).with_kit(&frame::KIT),
                 sh,
+                window: None,
+                folded: false,
                 cat: registry::cat_of(first),
                 page: first,
                 query: String::new(),
@@ -246,7 +254,7 @@ fn page_arg() -> Option<String> {
     }
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
-        if ["--layout", "--focus", "--find", "--press"].contains(&a.as_str()) {
+        if ["--layout", "--focus", "--find", "--press", "--window", "--pc"].contains(&a.as_str()) {
             it.next();
             continue;
         }
@@ -261,6 +269,8 @@ impl App {
     fn new() -> (App, Task<Msg>) {
         let (first, part) = page_arg().as_deref().and_then(registry::resolve).unwrap_or(("home", String::new()));
         let mut a = new_app(first, part);
+        // Home server's pages and an app's settings are a window of their own, whoever asks for them
+        a.window = registry::window_of(first).or(if app::arg("--window").as_deref() == Some("hs") { Some("hs") } else { None });
         // HEARTH_ARRANGE_OPEN=settings:<page> for a page whose blocks are its sections: opened once it's drawn (secs.rs),
         // not on the window's blocks in its place
         if let Ok(v) = std::env::var("HEARTH_ARRANGE_OPEN") {
@@ -301,6 +311,9 @@ impl App {
             nav::set_in_page(true);
         }
         let mut tasks = vec![info(), history(), t, pcs::read()];
+        if a.window.is_none() {
+            tasks.push(frame::show_section(a.cat));
+        }
         if let Some(f) = pics::load(vec![(a.sh.face.clone(), pics::ROUND)]) {
             tasks.push(Task::perform(f, |_| Msg::Face));
         }
@@ -313,14 +326,34 @@ impl App {
     }
 
     fn open(&mut self, id: &'static str) -> Task<Msg> {
+        // An app's own settings are behind its gear: its old page opens the app.
+        if let Some(x) = registry::OWN_APPS.iter().find(|x| x.0 == id) {
+            run::detached(&["sh", "-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec \"$0\"", x.2]);
+            return Task::none();
+        }
+        // An old page's name opens what has it now.
+        let id = if registry::page(id).is_none() { registry::ALIASES.iter().find(|x| x.0 == id).map(|x| x.1).unwrap_or(id) } else { id };
+        // Another window's page (Home server, an app's settings): that window, this one stays where it is.
+        let of = registry::window_of(id);
+        let hs_own = id == "hs-overview" || id == "sec-hs";
+        if of != self.window && !(self.window == Some("hs") && hs_own) {
+            let me = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "hearth-settings-app".into());
+            let mut v = vec![me, "--page".to_string(), id.trim_start_matches("sec-").to_string()];
+            if let Some(t) = run::target() {
+                v.extend(["--pc".to_string(), t.id.clone()]);
+            }
+            run::detached(&v.iter().map(String::as_str).collect::<Vec<_>>());
+            return Task::none();
+        }
         // The sections whose own page was only a list of their pages open their front page instead (a deep link to
         // "system", "bt", Back from a page).
         let id = match id {
             "system" | "bt" | "apps-home" | "accounts" | "privacy" | "ai" | "time-language" | "remote-play-desktop" | "help" => cats::sections::page_for(registry::CATEGORIES[registry::cat_of(id)].0).unwrap_or(id),
-            // One Game Mode page (the owner, Dec 9, 2026): the section's old list of pages opens the page itself.
-            "sec-gamemode" => "game-mode",
+            "hs-overview" if self.window.is_none() => "sec-hs",
+            "sec-hs" if self.window.is_some() => "hs-overview",
             _ => id,
         };
+        self.folded = false;
         // Home's "You use these most": one more opening of this page, counted in a small state file (not a
         // setting) by hearth-settings-values, in the background. Section front pages and Home aren't counted.
         if id != "home" && !id.starts_with("sec-") && registry::page(id).is_some() {
@@ -450,6 +483,21 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Go(id) => a.open(id),
+        // A part's own row on a page made of several: opens it, or folds it when it's the open one.
+        Msg::Part(id) if id == a.page => {
+            a.folded = !a.folded;
+            nav::reset();
+            Task::none()
+        }
+        Msg::Part(id) => {
+            nav::want(registry::together(id).map(registry::parts_of).unwrap_or_default().iter().find(|x| x.0 == id).map(|x| x.1).unwrap_or(""));
+            a.open(id)
+        }
+        Msg::HomeServer => {
+            let me = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "hearth-settings-app".into());
+            run::detached(&[me.as_str(), "--window", "hs", "--page", "hs-overview"]);
+            Task::none()
+        }
         Msg::Query(q) => {
             a.query = q;
             nav::reset();
@@ -515,6 +563,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
     if let Some(id) = a.sh.go.take() {
         more.push(a.open(id));
     }
+    if std::mem::take(&mut a.sh.home_server) {
+        more.push(update(a, Msg::HomeServer));
+    }
     if std::mem::take(&mut a.sh.reread_history) {
         more.push(history());
     }
@@ -551,6 +602,23 @@ fn back(a: &mut App) -> Task<Msg> {
     }
     if !a.query.is_empty() {
         a.query.clear();
+        return Task::none();
+    }
+    // A window of its own: back to its first page, then nothing (it's closed with its own button).
+    if let Some(w) = a.window {
+        if w == "hs" && a.page != "hs-overview" {
+            return a.open("hs-overview");
+        }
+        return Task::none();
+    }
+    // A page made of several goes back to its section, not from part to part.
+    if let Some(h) = registry::together(a.page) {
+        let cat = registry::CATEGORIES[a.cat];
+        let up = cats::sections::page_for(cat.0).unwrap_or(cat.2);
+        if registry::together(up).map(|x| x.id) != Some(h.id) {
+            nav::want(registry::name(h));
+            return a.open(up);
+        }
         return Task::none();
     }
     let Some(p) = registry::page(a.page) else { return Task::none() };
@@ -607,10 +675,20 @@ fn list_step(a: &mut App, d: i32) -> Task<Msg> {
             Some(p) if to != i => a.open(p.id),
             _ => Task::none(),
         }
+    } else if let Some(w) = a.window {
+        // a window of its own: its own pages (Home server), or just the one
+        let list = frame::window_pages(w);
+        let top = registry::top_of(a.page);
+        let i = list.iter().position(|p| p.id == a.page || p.id == top).unwrap_or(0) as i32;
+        let to = (i + d).clamp(0, (list.len() as i32 - 1).max(0));
+        match list.get(to as usize) {
+            Some(p) if to != i => a.open(p.id),
+            _ => Task::none(),
+        }
     } else {
         let to = (a.cat as i32 + d).clamp(0, registry::CATEGORIES.len() as i32 - 1) as usize;
         if to != a.cat {
-            update(a, Msg::Cat(to))
+            Task::batch([update(a, Msg::Cat(to)), frame::show_section(to)])
         } else {
             Task::none()
         }
@@ -863,12 +941,17 @@ fn main() -> iced::Result {
     }
     if app::handle_cli(
         "hearth-settings-app",
-        "Hearth Settings: every page of Hearth's Settings in its own app.\n  [PAGE[:part]] | --page PAGE   open at a page (home, quick, wifi, bluetooth, display, sound, power, appearance, updates, about...)\n  --layout a|b   keep the keyboard-and-mouse look (a) or the controller look (b); otherwise it follows what you use\n  --focus TITLE  put the focus on the row with this name\n  --find WORDS   search\n  --press \"right down a\"  controller presses after a moment (up down left right a b x y lb rb menu)",
+        "Hearth Settings: every page of Hearth's Settings in its own app.\n  [PAGE[:part]] | --page PAGE   open at a page (home, quick, wifi, bluetooth, display, sound, power, appearance, updates, about...)\n  --layout a|b   keep the keyboard-and-mouse look (a) or the controller look (b); otherwise it follows what you use\n  --focus TITLE  put the focus on the row with this name\n  --find WORDS   search\n  --window hs    Home server in its own window\n  --press \"right down a\"  controller presses after a moment (up down left right a b x y lb rb menu)",
     ) {
         return Ok(());
     }
+    // An app whose settings are its own (Trivet, the G15's, the Store): `hearth-settings --page trivet` opens it.
+    if let Some(x) = page_arg().and_then(|p| registry::OWN_APPS.iter().find(|x| x.0 == p.split(':').next().unwrap_or("") && data::have_app(x.2))) {
+        run::detached(&["sh", "-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec \"$0\"", x.2]);
+        return Ok(());
+    }
     iced::application(App::new, update, shown)
-        .title("Hearth Settings")
+        .title(|a: &App| frame::window_title(a.window))
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.sh.p))
         .window(app::window("hearth-settings", (1180.0, 760.0), (820.0, 540.0)))

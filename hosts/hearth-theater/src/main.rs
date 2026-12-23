@@ -265,6 +265,9 @@ fn call(cmd: &str, a: &Value) -> Result<Value, String> {
 fn local_call(cmd: &str, a: &Value) -> Result<Value, String> {
     let s = st();
     match cmd {
+        // Edit layout (Blocks): its page part, and its answers (the window app asks; the page through theater://app/__edit/).
+        "edit_script" => Ok(json!(th::editlayout::script())),
+        "edit_answer" => Ok(th::editlayout::answer(&arg(a, "path"), &arg(a, "query"))),
         "init" => {
             let sites = lock(&s.sites).clone();
             let catalogs: serde_json::Map<String, Value> = sites.iter().map(|x| (x.id.clone(), json!(th::load_catalog(&s.dir, &x.id)))).collect();

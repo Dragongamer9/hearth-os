@@ -750,7 +750,9 @@ def serve_filemanager1(replace=False):
             # A process of its own: in Game Mode it stays to keep the window in front, and this service stays free.
             argv = [sys.executable, os.path.abspath(__file__), 'show', p] + (['--props'] if props else [])
             try:
-                subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True)
+                p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True)
+                # collected when it ends: this service runs for the whole session, and each one stayed a zombie
+                threading.Thread(target=p.wait, daemon=True).start()
             except OSError as e:
                 log('couldn\'t open Hearth Files: %s' % e)
 

@@ -35,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 _MISSING = object()
@@ -59,6 +60,11 @@ def log_event(text):
         pass
 
 
+def reap(p):
+    """Collects a program that isn't waited for when it ends, so a helper that runs all day leaves no zombies."""
+    threading.Thread(target=p.wait, daemon=True).start()
+
+
 def notice(nid, text, title='Hearth settings'):
     """Tells the person once per id: a desktop notification when one can be shown, always the events log."""
     d = os.path.join(state_dir(), 'settings-notified')
@@ -74,7 +80,7 @@ def notice(nid, text, title='Hearth settings'):
         pass
     if shutil.which('notify-send') and (os.environ.get('DBUS_SESSION_BUS_ADDRESS') or os.environ.get('XDG_RUNTIME_DIR')):
         try:
-            subprocess.Popen(['notify-send', '-a', 'Hearth', title, text], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            reap(subprocess.Popen(['notify-send', '-a', 'Hearth', title, text], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         except OSError:
             pass
     return True

@@ -99,7 +99,7 @@ pub fn game_mode() -> bool {
             return v;
         }
     }
-    let v = running(&["gamescope", "gamescope-wl"]) && !running(&["labwc", "kwin_wayland"]);
+    let v = running(&["gamescope", "gamescope-wl"]) && !running(&["firebox", "labwc", "kwin_wayland"]);
     *l = Some((Instant::now(), v));
     v
 }

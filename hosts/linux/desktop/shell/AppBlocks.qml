@@ -30,12 +30,10 @@
 //     Hide this · Describe it… · Back to the original
 //   - the app's own menu (Files: View › LAYOUT, and the empty space's right-click menu): Edit layout, Describe it…
 //   - the Edit layout button in the app's own bar (EditLayoutButton.qml)
-// Edit layout (drag and drop board 3; AppBlocksEditor.qml, loaded only while editing): the window marked EDITING,
-// every part outlined (dashed, accent) with its name and size; the app's own Blocks window to drag its buttons, panes,
-// counts and your own blocks from, into any bar of the app (a lit line where it lands) or anywhere on the window;
-// parts dragged anywhere (not only to its sides) and sized by their edges (a guide and a note); right-click any part ›
-// Customize (AppBlockCustomize.qml: board 2's side panel); the toolbar: Undo, Redo, Snap to grid · 8 px, Guides,
-// Layers, Start from, Menus…, Cancel, Try it, Keep this. Nothing is written until Keep this; Try it puts it in place
+// Edit layout (AppBlocksEditor.qml, loaded only while editing; the one Blocks editor, the owner, Dec 22): the app steps
+// back whole and stays live, its blocks beside it with Describe it on top, the tools along the top; parts dragged beside
+// one another or into each other's place with the others making room, sized by any edge or corner; right-click any part ›
+// Customize (AppBlockCustomize.qml: board 2's side panel). Nothing is written until Done; Try it puts it in place
 // with a way back. Keys: Tab picks a part, the arrows move it, Shift + the arrows size it, Delete hides it, Ctrl+Z /
 // Ctrl+Shift+Z undo and redo, Enter keeps, Esc cancels. Describe it (your AI) stays in the part's menu.
 import QtQuick
@@ -445,9 +443,24 @@ Item {
     }
 
     // ---------------------------------------------------------------- the page laid out on the window
+    // Edit layout: the app steps back whole, so the tools and the blocks sit beside it, not over it (AppBlocksEditor.qml
+    // says where: sx, sy, k). At rest, and while trying it, it's exactly in its place.
+    property real back: editing && editor.item ? 1 : 0
+    Behavior on back { enabled: !Theme.still; NumberAnimation { duration: Theme.calm; easing.type: Easing.OutCubic } }
+    readonly property real backK: editor.item ? 1 - (1 - editor.item.k) * back : 1
+    readonly property real backX: editor.item ? editor.item.sx * back : 0
+    readonly property real backY: editor.item ? editor.item.sy * back : 0
+    readonly property Item canvasItem: canvas
+    Rectangle {
+        anchors.fill: parent
+        visible: ab.editing
+        color: Theme.bg2
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: ab.picked = "" }
+    }
     Item {
     id: canvas
-    anchors.fill: parent
+    width: parent.width; height: parent.height
+    transform: [Scale { xScale: ab.backK; yScale: ab.backK }, Translate { x: ab.backX; y: ab.backY }]
     Rectangle {
         anchors.fill: parent
         visible: ab.mode === "grid"
@@ -677,7 +690,7 @@ Item {
         return o;
     }
     // the blocks put anywhere on the window
-    Item { id: freeLayer; anchors.fill: parent; z: 20 }
+    Item { id: freeLayer; width: parent.width; height: parent.height; z: 20; transform: [Scale { xScale: ab.backK; yScale: ab.backK }, Translate { x: ab.backX; y: ab.backY }] }
 
     // ---------------------------------------------------------------- Edit layout (drag and drop, board 3)
     // Where the parts are now, in px on the window (the ones not showing get the side of the parts they open beside).
@@ -1113,13 +1126,15 @@ Item {
         else if (what === "customize") customize(menuFor, "look");
         else if (what === "move") { edit(menuFor); toast("Drag " + titleOf(menuFor).toLowerCase() + " anywhere on the window, or use the arrows.", false); }
         else if (what === "hide") hide(menuFor);
-        else if (what === "describe") describe();
+        else if (what === "describe") describeHere();
         else if (what === "reset") backToOriginal();
     }
+    // Describe it, in Edit layout: its box ready to type in (the older whole-screen one only for Settings' page groups)
+    function describeHere() { if (!editing) edit(""); if (editor.item) editor.item.focusSay(); else describe(); }
     // The app's own menus' LAYOUT items run here (Files: View › Edit layout).
     function runMenu(id) {
         if (id === "ab-edit") edit("");
-        else if (id === "ab-describe") describe();
+        else if (id === "ab-describe") describeHere();
         else if (id === "ab-reset") backToOriginal();
         else return false;
         return true;

@@ -117,7 +117,7 @@ kbd { font: 12px ui-monospace, monospace; background: var(--panel2); border: 1px
 
 /* ---------- start ---------- */
 #start { position: fixed; inset: 44px 0 0; z-index: 40; overflow: auto; background: radial-gradient(1100px 600px at 85% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--bg); }
-body.starting #toolbar, body.starting #status { visibility: hidden; }
+body.starting #toolbar, body.starting #main, body.starting #status { visibility: hidden; }
 .start-in { max-width: 1080px; margin: 0 auto; padding: 28px 28px 60px; }
 .start-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .start-head .appico { width: 48px; height: 48px; border-radius: min(13px, var(--corner, 13px)); }

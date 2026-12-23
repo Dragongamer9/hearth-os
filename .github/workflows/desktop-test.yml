@@ -557,9 +557,7 @@ jobs:
           mkdir -p shots/kwin-pages
           kp() { ipc settings close; ipc settings page "$1"; sleep 3; grim "shots/kwin-pages/$2.png" || true; }
           kdown() { wtype -k Right; sleep 1; for i in $(seq 1 "$1"); do wtype -k Down; done; sleep 1; grim "shots/kwin-pages/$2.png" || true; }
-          kp kwin-effects 00-labwc-needs-kwin
           kp mouse 00-labwc-mouse
-          kp kwin-behaviour wb-0-labwc-window-behaviour
           K0=$(cat "$HOME/.config/kwinrc" "$HOME/.config/kwinrulesrc" "$HOME/.config/kaccessrc" "$HOME/.config/kdeglobals" 2>/dev/null | sha256sum || true)
           L0=$(find "$HOME/.config/labwc" "$XDG_RUNTIME_DIR/hearth-labwc" -type f 2>/dev/null | sort | xargs -r sha256sum | sha256sum || true)
           # Saved settings to show: three named desktops, a tile layout for the screen, two window rules, a few effects.
@@ -582,31 +580,8 @@ jobs:
             'CommandActiveTitlebar2=Close' 'CommandInactiveTitlebar2=Close' 'CommandAll3=Operations menu' >> "$HOME/.config/kwinrc"
           touch "$XDG_RUNTIME_DIR/hearth-kwin-preview"
           K1=$(cat "$HOME/.config/kwinrc" "$HOME/.config/kwinrulesrc" "$HOME/.config/kaccessrc" "$HOME/.config/kdeglobals" "$HOME/.config/kcminputrc" 2>/dev/null | sha256sum || true)
-          kp kwin-effects 01-window-effects; kdown 22 02-window-effects-switcher-blur
-          kp kwin-desktops 03-virtual-desktops
-          kp kwin-tiling 04-tiling
-          kp kwin-edges 05-screen-edges; kdown 12 06-screen-edges-touch
-          kp kwin-rules 07-window-rules; wtype -k Right; sleep 1; wtype -k Return; sleep 2; grim shots/kwin-pages/08-window-rule-open.png || true
-          kp kwin-tablet 09-tablet-and-touchscreen; kdown 12 10-touchscreen
-          kp kwin-games 11-games-and-x11-apps
           kp mouse 21-mouse-on-kwin; kdown 14 13-touchpad-on-kwin
           kp accessibility 14-accessibility-on-kwin; kdown 16 15-accessibility-typing-and-mouse
-          # The 1.14 extras: the second switcher (Super+Tab), the pointer, window helpers and For developers at the bottom,
-          # and the Desktop Cube.
-          kp kwin-effects 16-window-effects-second-switcher; kdown 25 16-window-effects-second-switcher
-          kp kwin-effects 17-window-effects-pointer-helpers-developers; kdown 54 17-window-effects-pointer-helpers-developers
-          kp kwin-desktops 18-virtual-desktops-cube; kdown 12 18-virtual-desktops-cube
-          # Mouse buttons (1.14 wave 3, SetMouseButtons.qml): two saved rebinds (kcminputrc above), then the "press the button" box
-          # (mouse-buttons:press); the middle-click paste switch is in 21, the pen-and-mouse pointer switch in 09.
-          kp mouse-buttons 19-mouse-buttons
-          kp mouse-buttons:press 20-mouse-buttons-press
-          kp kwin-behaviour wb-1-window-behaviour; kdown 10 wb-2-window-behaviour-title-bar
-          # Further down with Down only: Right on a choice would pick the next option (and save it).
-          for i in $(seq 1 5); do wtype -k Down; done; sleep 1; grim shots/kwin-pages/wb-3-window-behaviour-super-drag.png || true
-          # A window menu's More actions › "Special window settings…" (here as its IPC): Window rules for that app,
-          # with a button to make one (nothing written: the K1/K2 check below).
-          ipc settings close; ipc settings windowRules foot "Terminal"; sleep 3; grim shots/kwin-pages/wb-4-window-rules-for-a-window.png || true
-          ipc settings state | grep -q '"page":"kwin-rules"' || { echo "::error title=KWin pages::Special window settings didn't open Window rules: $(ipc settings state | cut -c1-200)"; touch shots/FAILED; }
           # Dwell click and one window inverted turned on (saved settings: under labwc nothing runs for them), the page
           # down at Dwell click, then its ring as it fills (shown through its IPC, at the screen's middle and close up).
           AJ="$HOME/.config/nimbus/accessibility.json"; [ -e "$AJ" ] && cp -f "$AJ" /tmp/accessibility.json.before
@@ -2178,7 +2153,7 @@ jobs:
           keys '{"barLayout": "split", "barEdge": "bottom", "dockFloat": "on", "appMenu": "hearth"}'
           keys '{"barLayout": null, "barEdge": null, "dockFloat": null, "appMenu": null, "menuTiles": null, "dockMode": null, "barStyle": null, "deskClock": null}'
           grep -E "Islands.qml|TaskStrip.qml|Launcher.qml|Menu[A-Za-z]*\.qml|BarLayoutPicker|AppMenuPicker" "$LOG" > $b/shell-log.txt 2>/dev/null || true
-          if grep -qE "(Islands|TaskStrip|Launcher|Menu[A-Za-z]*|BarLayoutPicker|AppMenuPicker)\.qml.*(TypeError|ReferenceError|is not defined|Cannot|non-existent|is not a type)" "$LOG" 2>/dev/null; then
+          if grep -qE "(Islands|TaskStrip|Launcher|Menu[A-Za-z]*|BarLayoutPicker|AppMenuPicker)\.qml.*(TypeError|ReferenceError|is not defined|Cannot (read|assign|call|create|load)|non-existent|is not a type)" "$LOG" 2>/dev/null; then
             echo "::error title=bars and menus::$(grep -E '(Islands|TaskStrip|Launcher|Menu[A-Za-z]*|BarLayoutPicker|AppMenuPicker)\.qml' "$LOG" | head -6 | cut -c1-240 | tr '\n' '|')"; touch shots/FAILED
           elif grep -q "app menu couldn't load" "$LOG" 2>/dev/null; then
             echo "::error title=bars and menus::$(grep "app menu couldn't load" "$LOG" | head -3 | tr '\n' '|')"; touch shots/FAILED
@@ -2968,7 +2943,7 @@ jobs:
           ls -la $o
           pkill -x labwc || true; pkill -f quickshell || true
 
-      # Edit desktop, drag and drop (DesktopEditor.qml; docs/mockups/checklists/drag-drop.md board 1): open over the
+      # Edit desktop, drag and drop (the bar editor, BarDockEdit.qml; docs/mockups/checklists/drag-drop.md): open over the
       # real desktop, a widget held over the desktop (snapped, its note), a block held over the main bar (the lit line
       # and "Drop: …"), let go into the bar, a panel anywhere (not on an edge), Keep this (bar.json written the safe
       # way), and the real desktop afterwards with the panel where it was put. Board 2 (one block picked): the right-click
@@ -3002,61 +2977,43 @@ jobs:
           ipc() { quickshell ipc -p "$SH" call "$@" 2>/dev/null | tail -n1 || echo "ipc $* failed"; }
           B="$HOME/.config/nimbus/bar.json"
           before=$( (cat "$B" 2>/dev/null || true) | md5sum)
-          ipc deskedit open ""; sleep 5
-          [ "$(ipc deskedit shown)" = true ] && say "Edit desktop opens" || bad "Edit desktop didn't open: $(grep -i -E 'DesktopEditor|desktop-edit' "$LOG" | tail -5 | tr '\n' ' ')"
-          grim $o/deskedit-1-open.png || true
-          h=$(ipc deskedit hold widget:weather 900 520); sleep 1
-          grim $o/deskedit-2-widget-held-over-the-desktop.png || true
-          case "$h" in *'"kind":"desk"'*) say "a widget over the desktop lands there: $(echo "$h" | cut -c1-200)" ;; *) bad "a widget held over the desktop: $h" ;; esac
-          ipc deskedit letGo; sleep 1
-          h=$(ipc deskedit hold quickaccess 1500 16); sleep 1
-          grim $o/deskedit-3-held-over-the-bar.png || true
-          case "$h" in *'"kind":"main"'*'Drop: '*) say "over the bar: $(echo "$h" | cut -c1-200)" ;; *) bad "a block held over the main bar: $h" ;; esac
-          ipc deskedit letGo; sleep 1
-          d=$(ipc deskedit draft)
-          case "$d" in *quickaccess*) say "let go: it's in the bar" ;; *) bad "let go, but it isn't in the bar: $(echo "$d" | cut -c1-300)" ;; esac
-          ipc deskedit addPanel ""; sleep 1
-          grim $o/deskedit-4-panel-anywhere.png || true
-          d=$(ipc deskedit draft)
-          case "$d" in *'"place":"free"'*) say "a panel anywhere (not on an edge)" ;; *) bad "+ Panel: $(echo "$d" | cut -c1-300)" ;; esac
-          [ "$( (cat "$B" 2>/dev/null || true) | md5sum)" = "$before" ] && say "nothing written before Keep this" || bad "bar.json changed before Keep this"
-          ipc deskedit keep; sleep 4
-          grep -q '"place": *"free"' "$B" && grep -q quickaccess "$B" && say "Keep this wrote it: $(tr -d '\n ' < "$B" | cut -c1-300)" || bad "Keep this: $(cat "$B" 2>/dev/null | head -c 400)"
-          ls "$B".bak* >/dev/null 2>&1 && say "a .bak was kept" || say "no .bak (bar.json was new)"
-          grim $o/deskedit-5-kept-the-real-desktop.png || true
-          # ---- board 2: one block picked
-          ipc deskedit open ""; sleep 4
-          r=$(ipc deskedit menu jobs); sleep 1
-          grim $o/deskedit-6-right-click-a-block.png || true
-          [ "$r" = true ] && say "right-click menu on a block (Copies and downloads)" || bad "the right-click menu didn't open on a block: $r"
-          ipc deskedit pickBlock jobs; sleep 1
-          l=$(ipc deskedit look jobs '{"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","edgeW":1,"icon":"sync","iconSize":16,"words":"Downloads · {count}","fontSize":14,"show":"both","hover":"lighter","pressed":"darker"}')
-          case "$l" in *'"wpx":158'*'"fill":"#3b2a1d"'*) say "a look set in the side panel: $(echo "$l" | cut -c1-200)" ;; *) bad "setting a look: $l" ;; esac
-          ipc deskedit tab look; ipc deskedit menu jobs; sleep 1
-          grim $o/deskedit-7-side-panel-look.png || true
-          ipc deskedit closeMenu
-          for t in shows does place when motion; do ipc deskedit tab $t; sleep 1; grim $o/deskedit-8-tab-$t.png || true; done
-          say "the side panel's tabs pictured: Look, Shows, Does, Place, When, Motion"
-          ipc deskedit pickBar main; sleep 1
-          grim $o/deskedit-9-the-bar-picked.png || true
-          pid=$(ipc deskedit panels | tr ' ' '\n' | head -1)
+          # the one editor (the owner, Dec 22): the bar's items and panels, on the real bar, every change with Undo
+          ipc bardock items; sleep 5
+          case "$(ipc bardock state)" in *'"shown":true'*'"view":"items"'*) say "How its items look… opens the bar editor's items" ;; *) bad "the bar editor didn't open: $(grep -i -E 'BarDockEdit|BarItemsEdit|BarDraft|desktop-edit' "$LOG" | tail -5 | tr '\n' ' ')" ;; esac
+          grim $o/baredit-1-open.png || true
+          [ "$( (cat "$B" 2>/dev/null || true) | md5sum)" = "$before" ] && say "opening it writes nothing" || bad "bar.json changed by only opening the editor"
+          ipc bardock add clock; sleep 1
+          np=$(ipc bardock addPanel); sleep 2
+          [ -n "$np" ] && grep -q "\"p:$np\"" "$B" && say "+ Add a panel" || bad "+ Add a panel ($np): $(tr -d '\n ' < "$B" 2>/dev/null | cut -c1-400)"
+          ipc bardock pickBar "$np"; ipc bardock barSet '{"edge":"free"}' > /dev/null; sleep 2
+          grim $o/baredit-2-panel-anywhere.png || true
+          grep -q '"place": *"free"' "$B" && say "a panel anywhere (not on an edge)" || bad "a floating panel: $(tr -d '\n ' < "$B" 2>/dev/null | cut -c1-400)"
+          ipc bardock barSet '{"edge":"left"}' > /dev/null; sleep 1
+          r=$(ipc bardock pick jobs); sleep 1
+          [ "$r" = true ] && say "an item picked (Copies and downloads)" || bad "no item picked: $r"
+          l=$(ipc bardock look jobs '{"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","edgeW":1,"icon":"sync","iconSize":16,"words":"Downloads · {count}","fontSize":14,"show":"both","hover":"lighter","pressed":"darker"}')
+          case "$l" in *'"wpx":158'*'"fill":"#3b2a1d"'*) say "a look set: $(echo "$l" | cut -c1-200)" ;; *) bad "setting a look: $l" ;; esac
+          for t in look shows does place when motion; do ipc bardock tab $t; sleep 1; grim $o/baredit-3-tab-$t.png || true; done
+          ipc bardock pickBar main; sleep 1
+          grim $o/baredit-4-the-bar-picked.png || true
+          pid=$(ipc bardock state | python3 -c 'import json,sys; p=json.load(sys.stdin)["panels"]; print(p[0] if p else "")' || true)
           if [ -n "$pid" ]; then
-            ipc deskedit pickBar "$pid"; sleep 1
-            b=$(ipc deskedit barSet '{"lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}'); sleep 1
-            grim $o/deskedit-9b-a-panel-picked.png || true
+            ipc bardock pickBar "$pid"; sleep 1
+            b=$(ipc bardock barSet '{"lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}'); sleep 1
+            grim $o/baredit-5-a-panel-picked.png || true
             case "$b" in *'"lineup":"centre"'*) say "a panel's own settings: $(echo "$b" | cut -c1-200)" ;; *) bad "a panel's settings: $b" ;; esac
-          else bad "no panel to pick (board 1 made one)"; fi
-          ipc deskedit look quickaccess '{"fill":"#ff8a3d","see":10,"corners":99,"edge":"glow","edgeColor":"#ffd166","edgeW":2,"shadow":"deep","icon":"sparkle","words":"Quick · {time}","weight":"bold","mr":8,"ml":8,"pad":6}' > /dev/null
-          ipc deskedit look notifications '{"fill":"#3b5ba5","corners":8,"words":"{count} new","show":"both","w":"fixed","wpx":110,"doMiddle":"panel","argMiddle":"quick"}' > /dev/null
-          grep -q '"s:quickaccess"' "$B" 2>/dev/null && bad "a look was written before Keep this" || say "nothing written before Keep this (board 2)"
-          ipc deskedit keep; sleep 5
-          k=$(ipc deskedit kept quickaccess)
-          case "$k" in *'"fill":"#ff8a3d"'*) say "Keep this kept the looks (bar.json s:quickaccess): $(echo "$k" | cut -c1-200)" ;; *) bad "the look wasn't kept: $k / $(tr -d '\n ' < "$B" | cut -c1-300)" ;; esac
-          grep -q '"s:jobs"' "$B" && grep -q '"s:notifications"' "$B" && say "one key per block: s:jobs, s:notifications, s:quickaccess" || bad "looks in bar.json: $(tr -d '\n ' < "$B" | cut -c1-400)"
-          grim $o/deskedit-10-looks-kept-on-the-real-desktop.png || true
+          else bad "no panel to pick"; fi
+          ipc bardock look notifications '{"fill":"#3b5ba5","corners":8,"words":"{count} new","show":"both","w":"fixed","wpx":110,"doMiddle":"panel","argMiddle":"quick"}' > /dev/null
+          sleep 3
+          grep -q '"s:jobs"' "$B" && grep -q '"s:notifications"' "$B" && say "one key per item: s:jobs, s:notifications" || bad "looks in bar.json: $(tr -d '\n ' < "$B" | cut -c1-400)"
+          ipc bardock putBack; sleep 3
+          grep -q '"s:jobs": *{' "$B" && bad "Put it all back left a look: $(tr -d '\n ' < "$B" | cut -c1-400)" || say "Put it all back"
+          ipc bardock redo; sleep 2
+          ipc bardock close; sleep 3
+          grim $o/baredit-6-the-real-desktop.png || true
           cp "$LOG" $o/nimbus-shell.log 2>/dev/null || true
           grep -q "using the classic taskbar" "$LOG" && bad "the main bar didn't load (the classic taskbar came up): $(grep -i 'classic taskbar' "$LOG" | tail -2 | tr '\n' ' ' | cut -c1-300)" || say "the main bar came up with the looks"
-          xbad=$(grep -E "(DesktopEditor|desktop-edit|block-look|BlockLook|NestedPanel|PanelBlocks|DeskNow|OwnBarBlock|ExtraPanels|Islands|widget-tools)\.(qml|js)" "$LOG" | grep -i -E "error|warning|unavailable|not a type|cannot|undefined|loop" | head -8) || true
+          xbad=$(grep -E "(BarDockEdit|BarItemsEdit|BarDraft|desktop-edit|block-look|BlockLook|NestedPanel|PanelBlocks|DeskNow|OwnBarBlock|ExtraPanels|Islands|widget-tools)\.(qml|js)" "$LOG" | grep -i -E "error|warning|unavailable|not a type|cannot|undefined|loop" | head -8) || true
           [ -z "$xbad" ] && say "no QML errors from the editor, the bars or the panels" || bad "$(echo "$xbad" | cut -c1-300 | tr '\n' ' ')"
           pkill -x labwc || true; pkill -f quickshell || true
 

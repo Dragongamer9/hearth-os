@@ -14,7 +14,7 @@ PanelWindow {
     readonly property var ask: Activities.asking
     readonly property var room: ask ? A.find(Activities.list, ask.room) : null
     screen: MainScreen.screen
-    visible: !!room
+    visible: !!room && !SettingsNav.blockEditor   // (not over the block editor: it waits)
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-room-ask"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None

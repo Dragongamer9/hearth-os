@@ -2,11 +2,13 @@
 //! The rules are in studio_model.rs; this is how it looks and how it's done with the pointer, built once here so every
 //! Hearth app made with hearth-ui has all of it.
 //!
-//! Edit layout puts the app's window into editing: EDITING by its name, every part of it outlined (dashed, accent)
-//! with a label of what it is and its size ("COMMAND BAR · 48 px", "SIDEBAR · 216 px · DRAG ITS EDGE"), the app's own
-//! blocks window ("Files' blocks", "drag into Files": Find a block, All / Buttons / Panes / Info / Your own, its
-//! buttons, its panes, MAKE YOUR OWN) and the toolbar (Undo, Redo, Snap to grid · 8 px, Guides, Layers, Start from,
-//! Menus…, Cancel, Try it, Keep this). A block is dragged into any bar (a lit line where it lands) or anywhere in the
+//! Works as Blocks does on the desktop (the owner, Dec 22, 2026: "everyhting needs to be inder the new one"): the app's
+//! window steps back whole, its blocks sit beside it (Describe it on top of them), the tools along the top, so nothing
+//! being edited is covered. Drag a part and the others make room (Alt: anywhere, over them too); drag any edge along its
+//! whole length, or a corner; − takes a part away and Blocks keeps it under Taken away; Undo, Redo, Done.
+//! The parts are outlined (dashed, accent) with what each is and its size ("SIDEBAR · 216 px · DRAG ITS EDGE"); the
+//! app's blocks: Find a block, All / Buttons / Panes / Info / Your own, MAKE YOUR OWN; the toolbar: Undo, Redo, Snap to
+//! grid · 8 px, Guides, Layers, Start from, Menus…, Blocks, Cancel, Try it, Done. A block is dragged into any bar (a lit line where it lands) or anywhere in the
 //! window; a placed block is dragged anywhere else; a part is dragged anywhere in its page (not only to its sides) and
 //! sized by its edges, with a guide and a note when it lines up with something ("Preview: 514 px · lined up with
 //! Search"). Right-click any part › Customize opens board 2's side panel for it (Look, Shows, Does, Place, When, Motion),
@@ -33,7 +35,7 @@ use iced::widget::canvas::{self, Frame, Geometry, Path};
 use iced::widget::text::Wrapping;
 use iced::widget::{column, container, mouse_area, opaque, pin, row, scrollable, slider, stack, text_input, Column, Row, Space};
 use iced::{keyboard, mouse, Background, Border, Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Shadow, Size, Task, Theme, Vector};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -267,6 +269,28 @@ fn short(title: &str) -> String {
     }
 }
 
+thread_local! {
+    /// The pages that sit in something that scrolls with no height of their own (the G15 app's): their parts are kept
+    /// from the page's top only, so the page is as tall as what's in it (Dec 22: laid out in a scroll, a page like that
+    /// had no height at all, and everything in it was gone the moment a part was sized).
+    static LOOSE: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+}
+fn set_loose(page: &'static str, on: bool) {
+    LOOSE.with(|l| {
+        let mut l = l.borrow_mut();
+        match (l.iter().position(|p| *p == page), on) {
+            (None, true) => l.push(page),
+            (Some(i), false) => {
+                l.remove(i);
+            }
+            _ => {}
+        }
+    });
+}
+fn is_loose(page: &str) -> bool {
+    LOOSE.with(|l| l.borrow().iter().any(|p| *p == page))
+}
+
 /// Records where its content was drawn (while the window is being edited).
 struct Spot<'a, M> {
     content: Element<'a, M>,
@@ -293,6 +317,9 @@ impl<'a, M: 'a> Widget<M, Theme, Renderer> for Spot<'a, M> {
         self.content.as_widget().size_hint()
     }
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        if self.kind == 0 {
+            set_loose(self.page, !limits.max().height.is_finite());
+        }
         self.content.as_widget_mut().layout(&mut tree.children[0], renderer, limits)
     }
     fn draw(&self, tree: &Tree, renderer: &mut Renderer, theme: &Theme, style: &renderer::Style, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle) {
@@ -355,6 +382,26 @@ impl Place {
     }
 }
 
+/// How tall a page with no height of its own must be for these places.
+fn tall_enough(places: &[Place]) -> f32 {
+    let mut h: f32 = 0.0;
+    let mut open = false;
+    for p in places {
+        match p {
+            Place::At(a, _, fh) => {
+                h = h.max(match (a.t.end, a.b.end) {
+                    (_, false) => a.b.px as f32,
+                    (false, true) => a.t.px as f32 + fh.unwrap_or(sm::MIN) + a.b.px as f32,
+                    (true, true) => a.t.px as f32,
+                });
+                open |= a.b.end;
+            }
+            Place::Grid(..) => open = true,
+        }
+    }
+    if open { h.max(640.0) } else { h.max(sm::MIN) }
+}
+
 /// Children anywhere in it, each at its place (worked out when it's laid out, so a window resized keeps every part
 /// where its edges say), drawn in their order (later on top).
 struct Free<'a, M> {
@@ -368,8 +415,10 @@ impl<'a, M: 'a> Widget<M, Theme, Renderer> for Free<'a, M> {
         Size::new(Length::Fill, self.height)
     }
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        let limits = limits.width(Length::Fill).height(self.height);
-        let size = limits.resolve(Length::Fill, self.height, Size::ZERO);
+        // in a scroll, with no height given: as tall as its parts go
+        let height = if limits.max().height.is_finite() || matches!(self.height, Length::Fixed(_)) { self.height } else { Length::Fixed(tall_enough(&self.places)) };
+        let limits = limits.width(Length::Fill).height(height);
+        let size = limits.resolve(Length::Fill, height, Size::ZERO);
         let nodes = self
             .kids
             .iter_mut()
@@ -817,6 +866,8 @@ pub enum Pop {
     Layers,
     Start,
     Menus,
+    /// a narrow window: what the toolbar has no room for
+    More,
 }
 
 /// A picker opened in the side panel (its list under its row).
@@ -837,8 +888,8 @@ pub enum DragKind {
     Tile(String, String),
     Add(&'static str, String),
     Part(&'static str, &'static str),
-    Side(Sel, Side),
-    Win,
+    /// an edge, or a corner (two of them)
+    Side(Sel, Side, Option<Side>),
 }
 
 /// Where a block being dragged would land.
@@ -848,6 +899,9 @@ pub enum Target {
     Bar { page: &'static str, part: &'static str, after: String, line: Rectangle, say: String },
     /// free in a page, at this place in it (and where that is on the screen)
     Free { page: &'static str, at: R, abs: Rectangle },
+    /// beside or in place of a part of the page, the others making room: every part's place then, its own, and what
+    /// the note says
+    Dock { page: &'static str, rects: Vec<(Sel, R)>, at: R, abs: Rectangle, say: String },
 }
 
 #[derive(Debug, Clone)]
@@ -868,6 +922,10 @@ pub struct Drag {
     pub page: R,
     pub target: Option<Target>,
     pub guide: Option<Guide>,
+    /// every part of its page as it was then (page-relative), and the lines an edge can line up with (across, down):
+    /// each move is worked out from these, so nothing drifts and an edge never sticks to itself
+    pub rects: Vec<(Sel, R)>,
+    pub lines: [Vec<(f32, String)>; 2],
 }
 
 /// One time editing the app: the model's [`Session`] and how it's shown.
@@ -883,9 +941,14 @@ pub struct Studio {
     pub moveto: bool,
     pub drag: Option<Drag>,
     pub pointer: (f32, f32),
-    /// the blocks window's place over the root page (None: its own, on the right)
-    pub win: Option<(f32, f32)>,
+    /// the app's blocks, beside the window that stepped back
     pub win_open: bool,
+    /// Describe it was asked for: its box stays open however narrow the window; and did its last answer move parts
+    /// (Undo takes both back)
+    pub say: bool,
+    pub said_moved: bool,
+    /// Alt is held: a part goes anywhere, over the others too
+    pub free: bool,
     pub find: String,
     pub kind: usize,
     pub pop: Pop,
@@ -921,8 +984,18 @@ pub enum SMsg {
     CloseMenu,
     MoveToOpen,
     GrabTile(String, String),
-    GrabSide(Sel, Side),
-    GrabWin,
+    /// an edge or a corner pressed, at (x, y)
+    GrabEdge(Sel, Side, Option<Side>, f32, f32),
+    /// Alt held or let go
+    Free(bool),
+    /// Describe it, here: open, ready to type in; its words; make it; stop; send what it can't do yet as an idea
+    Say,
+    SayText(String),
+    SayMake,
+    SayStop,
+    SaySend,
+    /// something taken away, back in the window
+    BringBack(Sel),
     Find(String),
     Kind(usize),
     WinToggle,
@@ -1287,7 +1360,9 @@ impl Describe {
             moveto: false,
             drag: None,
             pointer: (0.0, 0.0),
-            win: None,
+            free: false,
+            say: false,
+            said_moved: false,
             win_open: true,
             find: String::new(),
             kind: 0,
@@ -1348,6 +1423,20 @@ impl Describe {
                 return (Some(Target::Bar { page: u.page, part, after, line: lr, say }), None);
             }
         }
+        if pane && !st.free {
+            // a pane: beside a part of its page, which makes room for it (never on top of one)
+            let Some(page) = self.kit.map(|k| k.pane_page) else { return (None, None) };
+            let Some(pr) = geo.page(page).filter(|pr| pr.contains(x, y)) else { return (None, None) };
+            drop(geo);
+            let slots = self.slots(page);
+            let mut rs: Vec<R> = slots.iter().map(|s| s.1).collect();
+            let Some(sm::Dock::Beside(j, side)) = sm::dock_at(&rs, None, false, x - pr.x, y - pr.y) else { return (None, None) };
+            let (w, h) = free_size(block, pr);
+            let at = sm::make_room(&mut rs, j, side, w, h);
+            let say = format!("Drop: {} {}", side_word(side), self.sel_title(&slots[j].0).to_lowercase());
+            let rects = slots.iter().map(|s| s.0.clone()).zip(rs).collect();
+            return (Some(Target::Dock { page, rects, at, abs: Rectangle { x: pr.x + at.x, y: pr.y + at.y, width: at.w, height: at.h }, say }), None);
+        }
         // free in a page: the pane's own page for a pane, else the page under the pointer
         let page: Option<&'static str> = if pane {
             self.kit.map(|k| k.pane_page).filter(|p| geo.page(p).is_some())
@@ -1374,23 +1463,253 @@ impl Describe {
         (Some(Target::Free { page, at, abs }), g)
     }
 
-    /// The first move of a part off where the app puts it: every part of its page gets its place from where it was
-    /// drawn (so nothing jumps), and from then on it's laid out by its parts' places.
-    fn adopt(&mut self, page: &'static str) {
-        let Some(def) = self.pages.iter().find(|p| p.id == page) else { return };
+    /// Every part and free pane of a page that's showing, where it is now (page-relative): what makes room when one of
+    /// them is moved, sized or taken away.
+    fn slots(&self, page: &'static str) -> Vec<(Sel, R)> {
+        let mut v: Vec<(Sel, R)> = self.page_rects(page).into_iter().map(|(id, r)| (Sel::Part(page, id), r)).collect();
         let geo = self.geo.borrow();
-        let Some(pr) = geo.page(page) else { return };
-        let Some(st) = self.st.as_mut() else { return };
-        if st.s.draft.page(page).map(|p| p.moved()).unwrap_or(false) {
+        let Some(pr) = geo.page(page) else { return v };
+        // one the app isn't showing now (a banner with nothing to say) has no place to give or take
+        if v.iter().any(|(s, _)| matches!(s, Sel::Part(_, id) if geo.part(page, id).is_some())) {
+            v.retain(|(s, _)| matches!(s, Sel::Part(_, id) if geo.part(page, id).is_some()));
+        }
+        for a in self.studio_page(page).map(|p| p.adds.as_slice()).unwrap_or(&[]) {
+            if a.hidden || !a.into.is_empty() || !a.block.starts_with("pane:") {
+                continue;
+            }
+            if let Some(r) = geo.add(page, &a.uid) {
+                v.push((Sel::Add(page, a.uid.clone()), R::new(r.x - pr.x, r.y - pr.y, r.w, r.h)));
+            }
+        }
+        v
+    }
+
+    /// The part a new or returning one goes beside when nothing else says where: the biggest that isn't a bar.
+    fn biggest(rs: &[R]) -> Option<usize> {
+        (0..rs.len()).filter(|i| !rs[*i].is_bar()).max_by(|a, b| rs[*a].area().total_cmp(&rs[*b].area()))
+    }
+
+    /// A drag picked up at (x, y): what it needs to know of how things were.
+    fn drag(&self, kind: DragKind, from: (f32, f32)) -> Drag {
+        let sel = match &kind {
+            DragKind::Part(p, id) => Some(Sel::Part(p, id)),
+            DragKind::Add(p, u) => Some(Sel::Add(p, u.clone())),
+            DragKind::Side(s, ..) => Some(s.clone()),
+            DragKind::Tile(..) => None,
+        };
+        let before = self.st.as_ref().map(|s| s.s.draft.clone()).unwrap_or_default();
+        let mut d = Drag { kind, from, before, moved: false, start: R::default(), page: R::default(), target: None, guide: None, rects: Vec::new(), lines: [Vec::new(), Vec::new()] };
+        let Some(sel) = sel else { return d };
+        d.rects = self.slots(sel.page());
+        let geo = self.geo.borrow();
+        let skip = match &sel {
+            Sel::Part(p, id) => {
+                d.start = geo.part(p, id).unwrap_or_default();
+                id.to_string()
+            }
+            Sel::Add(p, u) => {
+                d.start = geo.add(p, u).unwrap_or_default();
+                u.clone()
+            }
+        };
+        d.page = geo.page(sel.page()).unwrap_or_default();
+        d.lines = [geo.lines(true, &skip), geo.lines(false, &skip)];
+        d
+    }
+
+    /// A block pressed, not dragged: it goes where it fits (a pane beside the biggest part, a button at the end of the
+    /// app's bar); a pane that's already in the window is picked instead of put there twice.
+    fn place_block(&mut self, block: String, title: String) {
+        if self.have_pane(&block) {
             return;
         }
-        let pd = st.s.draft.page_mut(page);
-        for b in def.blocks {
-            let r = match geo.part(page, b.id) {
-                Some(r) => R::new(r.x - pr.x, r.y - pr.y, r.w, r.h),
-                None => Place::Grid(b.x, b.y, b.w, b.h).resolve(pr.w, pr.h),
+        let pane = block.starts_with("pane:");
+        let page = self.kit.map(|k| k.pane_page).unwrap_or("");
+        if pane {
+            let slots = self.slots(page);
+            let mut rs: Vec<R> = slots.iter().map(|s| s.1).collect();
+            let Some(pr) = self.geo.borrow().page(page) else { return };
+            let Some(j) = Self::biggest(&rs) else { return };
+            let (w, h) = free_size(&block, pr);
+            let side = if rs[j].w >= rs[j].h { Side::Right } else { Side::Bottom };
+            let at = sm::make_room(&mut rs, j, side, w, h);
+            let rects = slots.iter().map(|s| s.0.clone()).zip(rs).collect();
+            self.drop_new(block, title, Target::Dock { page, rects, at, abs: Rectangle::default(), say: String::new() });
+            return;
+        }
+        let bar = {
+            let geo = self.geo.borrow();
+            let at = self.kit.and_then(|k| k.bars.iter().find(|b| geo.part(b.0, b.1).is_some())).map(|b| {
+                let (p, id) = (&b.0, &b.1);
+                let r = geo.part(p, id).unwrap_or_default();
+                let mut last: Vec<&Rec> = geo.now().filter(|x| (x.kind == 3 || x.kind == 2) && x.page == *p && x.part == *id).collect();
+                last.sort_by(|a, b| if r.across() { a.rect.x.total_cmp(&b.rect.x) } else { a.rect.y.total_cmp(&b.rect.y) });
+                (*p, *id, last.last().map(|x| x.id.clone()).unwrap_or_default())
+            });
+            at
+        };
+        match bar {
+            Some((page, part, after)) => self.drop_new(block, title, Target::Bar { page, part, after, line: Rectangle::default(), say: String::new() }),
+            None => {
+                if let Some(st) = self.st.as_mut() {
+                    st.note = "Drag it to where you'd like it.".into();
+                }
+            }
+        }
+    }
+
+    /// Is this pane in the window already? Then it's picked (and shown, if it was taken away).
+    fn have_pane(&mut self, block: &str) -> bool {
+        if !block.starts_with("pane:") {
+            return false;
+        }
+        let page = self.kit.map(|k| k.pane_page).unwrap_or("");
+        let Some((uid, hidden, title)) = self.studio_page(page).and_then(|p| p.adds.iter().find(|a| a.block == block)).map(|a| (a.uid.clone(), a.hidden, a.title.clone())) else { return false };
+        if hidden {
+            self.bring_back(&Sel::Add(page, uid.clone()));
+        }
+        if let Some(st) = self.st.as_mut() {
+            st.pick = Some(Sel::Add(page, uid));
+            if !hidden {
+                st.note = format!("{title} is already here: drag it to move it.");
+            }
+        }
+        true
+    }
+
+    /// A new block put where `t` says: one step for Undo.
+    fn drop_new(&mut self, block: String, title: String, t: Target) {
+        let Some(st) = self.st.as_mut() else { return };
+        let uid = st.s.uid();
+        let mut add = Add { uid: uid.clone(), block: block.clone(), title, ..Add::default() };
+        let mut others: Vec<(Sel, R)> = Vec::new();
+        let (page, pr) = match t {
+            Target::Bar { page, part, after, .. } => {
+                add.into = part.to_string();
+                add.after = after;
+                (page, R::default())
+            }
+            Target::Free { page, at, .. } => {
+                let pr = self.geo.borrow().page(page).unwrap_or_default();
+                add.at = Some(Anchors::from_rect(at, pr.w, pr.h));
+                (page, pr)
+            }
+            Target::Dock { page, rects, at, .. } => {
+                let pr = self.geo.borrow().page(page).unwrap_or_default();
+                add.at = Some(Anchors::from_rect(at, pr.w, pr.h));
+                others = rects;
+                (page, pr)
+            }
+        };
+        let Some(st) = self.st.as_mut() else { return };
+        if let Some(own) = block.strip_prefix("mine:").and_then(|id| st.s.draft.own.iter().find(|o| o.id == id)) {
+            add.style = own.style.clone();
+        }
+        st.s.change(|d| {
+            put_slots(d, page, &others, pr);
+            d.page_mut(page).adds.push(add);
+        });
+        st.pick = Some(Sel::Add(page, uid));
+        if block == "own:words" || block == "own:button" {
+            // Count · words · spacer: pick what it is right away; Button · runs anything: what it does
+            st.panel = true;
+            st.tab = if block == "own:words" { 1 } else { 2 };
+        }
+    }
+
+    /// A part or pane taken away (or only hidden): the ones beside it grow into its place.
+    fn take_away(&mut self, sel: &Sel, out: bool) {
+        let page = sel.page();
+        let laid = self.studio_page(page).map(|p| p.moved()).unwrap_or(false);
+        let slots = self.slots(page);
+        let pr = self.geo.borrow().page(page).unwrap_or_default();
+        let mut rs: Vec<R> = slots.iter().map(|s| s.1).collect();
+        let closed = laid && slots.iter().position(|s| s.0 == *sel).map(|i| sm::close_gap(&mut rs, i, &[])).unwrap_or(false);
+        let others: Vec<(Sel, R)> = if closed { slots.iter().map(|s| s.0.clone()).zip(rs).filter(|x| x.0 != *sel).collect() } else { Vec::new() };
+        let Some(st) = self.st.as_mut() else { return };
+        st.menu = None;
+        st.s.change(|d| {
+            put_slots(d, page, &others, pr);
+            match sel {
+                Sel::Part(p, id) => d.page_mut(p).part_mut(id).hidden = true,
+                Sel::Add(p, u) if out => {
+                    let pd = d.page_mut(p);
+                    let after = pd.add(u).map(|a| a.after.clone()).unwrap_or_default();
+                    pd.adds.retain(|a| a.uid != *u);
+                    for x in pd.adds.iter_mut().filter(|x| x.after == *u) {
+                        x.after = after.clone();
+                    }
+                }
+                Sel::Add(p, u) => {
+                    if let Some(a) = d.page_mut(p).add_mut(u) {
+                        a.hidden = true;
+                    }
+                }
+            }
+        });
+        st.note = "Taken away: Undo brings it back, and Blocks keeps it under Taken away.".into();
+        if st.pick.as_ref() == Some(sel) {
+            st.panel = false;
+            st.pick = None;
+        }
+    }
+
+    /// Something taken away shown again: on the side the app had it, the others making room.
+    fn bring_back(&mut self, sel: &Sel) {
+        let page = sel.page();
+        let pr = self.geo.borrow().page(page).unwrap_or_default();
+        let laid = self.studio_page(page).map(|p| p.moved()).unwrap_or(false);
+        let slots = self.slots(page);
+        let mut rs: Vec<R> = slots.iter().map(|s| s.1).collect();
+        let was = match sel {
+            Sel::Part(_, id) => self.pages.iter().find(|p| p.id == page).and_then(|p| p.blocks.iter().find(|b| b.id == *id)).map(|b| Place::Grid(b.x, b.y, b.w, b.h).resolve(pr.w, pr.h)),
+            Sel::Add(_, u) => self.studio_page(page).and_then(|p| p.add(u)).filter(|a| a.into.is_empty()).and_then(|a| a.at).map(|a| a.resolve(pr.w, pr.h)),
+        };
+        let mut at = None;
+        if let (true, Some(w), Some(j)) = (laid, was, Self::biggest(&rs)) {
+            let side = if w.is_bar() && w.across() {
+                if w.y < pr.h / 2.0 { Side::Top } else { Side::Bottom }
+            } else if w.x + w.w / 2.0 < pr.w / 2.0 {
+                Side::Left
+            } else {
+                Side::Right
             };
-            pd.part_mut(b.id).at = Some(Anchors::from_rect(r, pr.w, pr.h));
+            at = Some(sm::make_room(&mut rs, j, side, w.w, w.h));
+        }
+        let mut all: Vec<(Sel, R)> = slots.iter().map(|s| s.0.clone()).zip(rs).collect();
+        match at {
+            Some(r) => all.push((sel.clone(), r)),
+            None => all.clear(),
+        }
+        let Some(st) = self.st.as_mut() else { return };
+        st.s.change(|d| {
+            put_slots(d, page, &all, pr);
+            match sel {
+                Sel::Part(p, id) => d.page_mut(p).part_mut(id).hidden = false,
+                Sel::Add(p, u) => {
+                    if let Some(a) = d.page_mut(p).add_mut(u) {
+                        a.hidden = false;
+                    }
+                }
+            }
+        });
+        st.pick = Some(sel.clone());
+        st.note.clear();
+    }
+
+    /// Part `sel` put where `f` says among the parts of its page (their places now, its own number): one step for Undo.
+    fn rearrange(&mut self, sel: &Sel, f: impl FnOnce(&mut Vec<R>, usize, R) -> bool) {
+        let page = sel.page();
+        let slots = self.slots(page);
+        let Some(i) = slots.iter().position(|s| s.0 == *sel) else { return };
+        let pr = self.geo.borrow().page(page).unwrap_or_default();
+        let mut rs: Vec<R> = slots.iter().map(|s| s.1).collect();
+        if !f(&mut rs, i, R::new(0.0, 0.0, pr.w, pr.h)) {
+            return;
+        }
+        let rects: Vec<(Sel, R)> = slots.iter().map(|s| s.0.clone()).zip(rs).collect();
+        if let Some(st) = self.st.as_mut() {
+            st.s.change(|d| put_slots(d, page, &rects, pr));
         }
     }
 
@@ -1422,8 +1741,8 @@ impl Describe {
         let Some(st) = self.st.as_mut() else { return };
         st.pointer = (x, y);
         let Some(dr) = st.drag.as_mut() else { return };
-        if matches!(dr.kind, DragKind::Win | DragKind::Tile(..)) && !dr.moved && dr.page.w < 0.0 {
-            // picked up from a window of its own: where the pointer is now is where it was picked up
+        if matches!(dr.kind, DragKind::Tile(..)) && !dr.moved && dr.page.w < 0.0 {
+            // picked up beside the window: where the pointer is now is where it was picked up
             dr.from = (x, y);
             dr.page.w = 0.0;
             return;
@@ -1432,13 +1751,7 @@ impl Describe {
             return;
         }
         dr.moved = true;
-        let (dx, dy) = (x - dr.from.0, y - dr.from.1);
         match dr.kind.clone() {
-            DragKind::Win => {
-                let (wx, wy) = st.win.unwrap_or((0.0, 0.0));
-                st.win = Some((dr.start.x + dx, dr.start.y + dy));
-                let _ = (wx, wy);
-            }
             DragKind::Tile(block, _) => {
                 let (t, g) = self.target_at(x, y, &block, "");
                 if let Some(dr) = self.st.as_mut().and_then(|s| s.drag.as_mut()) {
@@ -1447,6 +1760,10 @@ impl Describe {
                 }
             }
             DragKind::Add(page, uid) => {
+                if self.is_slot(&Sel::Add(page, uid.clone())) {
+                    self.part_to(&Sel::Add(page, uid), x, y);
+                    return;
+                }
                 let block = self.studio_page(page).and_then(|p| p.add(&uid)).map(|a| a.block.clone()).unwrap_or_default();
                 let (t, g) = self.target_at(x, y, &block, &uid);
                 if let Some(dr) = self.st.as_mut().and_then(|s| s.drag.as_mut()) {
@@ -1454,157 +1771,259 @@ impl Describe {
                     dr.guide = g;
                 }
             }
-            DragKind::Part(page, id) => {
-                self.adopt(page);
-                let geo = self.geo.borrow();
-                let Some(pr) = geo.page(page) else { return };
-                let Some(st) = self.st.as_mut() else { return };
-                let Some(dr) = st.drag.as_mut() else { return };
-                let start = R::new(dr.start.x - pr.x, dr.start.y - pr.y, dr.start.w, dr.start.h);
-                let mut r = sm::moved(start, dx, dy, R::new(0.0, 0.0, pr.w, pr.h), st.s.grid());
-                let mut guide = None;
-                if st.s.guides {
-                    let lines: Vec<(f32, String)> = geo.lines(true, id).into_iter().map(|(v, n)| (v - pr.x, n)).collect();
-                    if let Some((v, n)) = sm::align(r.x, &lines) {
-                        r.x = v;
-                        guide = Some((v, n.to_string()));
-                    } else if let Some((v, n)) = sm::align(r.right(), &lines) {
-                        r.x = v - r.w;
-                        guide = Some((v, n.to_string()));
-                    }
-                }
-                dr.guide = guide.map(|(v, n)| Guide { line: Rectangle { x: pr.x + v, y: pr.y, width: 1.0, height: pr.h }, note: format!("Lined up with {n}"), at: Point::new(pr.x + v + 6.0, pr.y + r.bottom() + 6.0) });
-                let a = Anchors::from_rect(r, pr.w, pr.h);
-                // the part being moved goes over the rest (Layers can put it back under)
-                st.s.live(|d| {
-                    let pd = d.page_mut(page);
-                    let top = pd.parts.iter().filter(|x| x.id != id).map(|x| x.z).max().unwrap_or(0);
-                    let pt = pd.part_mut(id);
-                    pt.at = Some(a);
-                    if pt.z <= top {
-                        pt.z = (top + 1).min(999);
-                    }
-                });
-            }
-            DragKind::Side(sel, side) => self.side_to(&sel, side, x, y),
+            DragKind::Part(page, id) => self.part_to(&Sel::Part(page, id), x, y),
+            DragKind::Side(sel, a, b) => self.side_to(&sel, a, b, x, y),
         }
     }
 
-    /// A part's or pane's edge dragged to (x, y): sized (its neighbours with it), on the grid, lined up when near.
-    fn side_to(&mut self, sel: &Sel, side: Side, x: f32, y: f32) {
+    /// Is it one of the page's parts or free panes (moved and sized with the others making room)?
+    fn is_slot(&self, sel: &Sel) -> bool {
+        self.st.as_ref().and_then(|s| s.drag.as_ref()).map(|d| d.rects.iter().any(|r| r.0 == *sel)).unwrap_or(false)
+    }
+
+    /// A part or pane dragged to (x, y): beside the part under the pointer or in its place, the others making room as it
+    /// goes; with Alt held, anywhere, over the others too.
+    fn part_to(&mut self, sel: &Sel, x: f32, y: f32) {
         let page = sel.page();
-        let across = matches!(side, Side::Left | Side::Right);
-        let (pr, r, lines) = {
-            let geo = self.geo.borrow();
-            let Some(pr) = geo.page(page) else { return };
-            let r = match sel {
-                Sel::Part(p, id) => geo.part(p, id),
-                Sel::Add(p, u) => geo.add(p, u),
-            };
-            let Some(r) = r else { return };
-            let skip = match sel {
-                Sel::Part(_, id) => id.to_string(),
-                Sel::Add(_, u) => u.clone(),
-            };
-            (pr, r, geo.lines(across, &skip))
+        let titles = |d: &Describe, s: &Sel| d.sel_title(s);
+        let Some((rects, before, pr, start, from, lines)) = self.st.as_ref().and_then(|s| s.drag.as_ref()).map(|d| (d.rects.clone(), d.before.clone(), d.page, d.start, d.from, d.lines[0].clone())) else { return };
+        let Some(i) = rects.iter().position(|r| r.0 == *sel) else { return };
+        let mut rs: Vec<R> = rects.iter().map(|r| r.1).collect();
+        let whole = R::new(0.0, 0.0, pr.w, pr.h);
+        let (free, grid, guides) = self.st.as_ref().map(|s| (s.free, s.s.grid(), s.s.guides)).unwrap_or((false, None, false));
+        let (mut target, mut guide) = (None, None);
+        if free {
+            let s0 = R::new(start.x - pr.x, start.y - pr.y, start.w, start.h);
+            let mut r = sm::moved(s0, x - from.0, y - from.1, whole, grid);
+            if guides {
+                let lines: Vec<(f32, String)> = lines.into_iter().map(|(v, n)| (v - pr.x, n)).collect();
+                let hit = sm::align(r.x, &lines).map(|(v, n)| (v, v, n.to_string())).or_else(|| sm::align(r.right(), &lines).map(|(v, n)| (v - r.w, v, n.to_string())));
+                if let Some((nx, v, n)) = hit {
+                    r.x = nx;
+                    guide = Some(Guide { line: Rectangle { x: pr.x + v, y: pr.y, width: 1.0, height: pr.h }, note: format!("Lined up with {n}"), at: Point::new(pr.x + v + 6.0, pr.y + r.bottom() + 6.0) });
+                }
+            }
+            rs[i] = r;
+        } else {
+            let (px, py) = ((x - pr.x).clamp(1.0, (pr.w - 1.0).max(1.0)), (y - pr.y).clamp(1.0, (pr.h - 1.0).max(1.0)));
+            let bar = rs[i].is_bar() && rs[i].across();
+            if let Some(d) = sm::dock_at(&rs, Some(i), bar, px, py) {
+                let me = titles(self, sel);
+                let say = match d {
+                    sm::Dock::Swap(j) => format!("{me} and {} change places", titles(self, &rects[j].0).to_lowercase()),
+                    sm::Dock::Beside(j, side) => format!("{me}: {} {}", side_word(side), titles(self, &rects[j].0).to_lowercase()),
+                };
+                sm::dock(&mut rs, i, d);
+                let at = rs[i];
+                target = Some(Target::Dock { page, rects: Vec::new(), at, abs: Rectangle { x: pr.x + at.x, y: pr.y + at.y, width: at.w, height: at.h }, say });
+            }
+        }
+        let now: Vec<(Sel, R)> = rects.iter().map(|r| r.0.clone()).zip(rs).collect();
+        let changed = free || target.is_some();
+        let Some(st) = self.st.as_mut() else { return };
+        // from how it was when it was picked up, never from the last move
+        st.s.live(|d| {
+            *d = before;
+            if changed {
+                put_slots(d, page, &now, pr);
+            }
+            if free {
+                // it goes over the rest (Layers can put it back under)
+                let pd = d.page_mut(page);
+                let top = pd.parts.iter().map(|x| x.z).chain(pd.adds.iter().map(|x| x.z)).max().unwrap_or(0);
+                match sel {
+                    Sel::Part(_, id) => pd.part_mut(id).z = (top + 1).min(999),
+                    Sel::Add(_, u) => {
+                        if let Some(a) = pd.add_mut(u) {
+                            a.z = (top + 1).min(999);
+                        }
+                    }
+                }
+            }
+        });
+        if let Some(dr) = st.drag.as_mut() {
+            dr.target = target;
+            dr.guide = guide;
+        }
+    }
+
+    /// An edge (or a corner: two) dragged to (x, y): it follows the pointer, the side across from it stays, and what's
+    /// against it makes room; on the grid, lined up when near.
+    fn side_to(&mut self, sel: &Sel, side: Side, second: Option<Side>, x: f32, y: f32) {
+        let page = sel.page();
+        let Some((rects, before, pr, start, from, lines)) = self.st.as_ref().and_then(|s| s.drag.as_ref()).map(|d| (d.rects.clone(), d.before.clone(), d.page, d.start, d.from, d.lines.clone())) else { return };
+        let (grid, guides) = self.st.as_ref().map(|s| (s.s.grid(), s.s.guides)).unwrap_or((None, false));
+        let whole = R::new(0.0, 0.0, pr.w, pr.h);
+        let slot = rects.iter().position(|r| r.0 == *sel);
+        // (a button in a bar isn't one of the page's parts: only its own size changes)
+        let mut rs: Vec<R> = match slot {
+            Some(_) => rects.iter().map(|r| r.1).collect(),
+            None => vec![R::new(start.x - pr.x, start.y - pr.y, start.w, start.h)],
         };
-        let Some(st) = self.st.as_ref() else { return };
-        let grid = st.s.grid();
-        let guides = st.s.guides;
-        let v = if across { x } else { y };
-        let origin = if across { pr.x } else { pr.y };
-        let mut v = sm::snap(v - origin, grid) + origin;
+        let i = slot.unwrap_or(0);
         let mut with = None;
-        if guides {
-            if let Some((a, n)) = sm::align(v, &lines) {
-                v = a;
-                with = Some(n.to_string());
+        let mut line = Rectangle::default();
+        for sd in std::iter::once(side).chain(second) {
+            let across = matches!(sd, Side::Left | Side::Right);
+            let was = sm::side_of(&rs[i], sd);
+            let (d, origin) = if across { (x - from.0, pr.x) } else { (y - from.1, pr.y) };
+            let mut v = sm::snap(was + d, grid);
+            if guides {
+                // every line but its own
+                let near: Vec<(f32, String)> = lines[if across { 0 } else { 1 }].iter().map(|(v, n)| (v - origin, n.clone())).filter(|(v, _)| (v - was).abs() > 2.0).collect();
+                if let Some((a, n)) = sm::align(v, &near) {
+                    v = a;
+                    with = Some(n.to_string());
+                }
             }
+            let v = if sd == Side::Bottom && is_loose(page) && slot.is_some() { sm::push_down(&mut rs, i, v) } else { sm::size_side(&mut rs, i, sd, v, whole) };
+            line = if across { Rectangle { x: pr.x + v, y: pr.y, width: 1.0, height: pr.h } } else { Rectangle { x: pr.x, y: pr.y + v, width: pr.w, height: 1.0 } };
         }
+        let r = rs[i];
+        let across = matches!(side, Side::Left | Side::Right);
+        let now: Vec<(Sel, R)> = if slot.is_some() { rects.iter().map(|r| r.0.clone()).zip(rs).collect() } else { Vec::new() };
         let title = self.sel_title(sel);
-        let moved_page = self.studio_page(page).map(|p| p.moved()).unwrap_or(false);
-        let size;
-        match sel {
-            Sel::Part(_, id) if !moved_page => {
-                // where the app puts it: its width (or height) set, the parts beside it make room as they do
-                size = match side {
-                    Side::Right => v - r.x,
-                    Side::Left => r.right() - v,
-                    Side::Bottom => v - r.y,
-                    Side::Top => r.bottom() - v,
-                }
-                .round()
-                .clamp(sm::MIN, sm::MAX_PX as f32);
-                let id: &'static str = *id;
-                if let Some(st) = self.st.as_mut() {
-                    st.s.live(|d| {
-                        let s = &mut d.page_mut(page).part_mut(id).style;
-                        if across {
-                            s.wmode = "fixed";
-                            s.w = size as u16;
-                        } else {
-                            s.h = size as u16;
-                        }
-                    });
+        let Some(st) = self.st.as_mut() else { return };
+        st.s.live(|d| {
+            *d = before;
+            put_slots(d, page, &now, pr);
+            if let (None, Sel::Add(_, uid)) = (slot, sel) {
+                if let Some(a) = d.page_mut(page).add_mut(uid) {
+                    if a.into.is_empty() {
+                        a.at = Some(Anchors::from_rect(r, pr.w, pr.h));
+                    } else if across {
+                        a.style.wmode = "fixed";
+                        a.style.w = r.w.round() as u16;
+                    } else {
+                        a.style.h = r.h.round() as u16;
+                    }
                 }
             }
-            Sel::Part(_, id) => {
-                let mut rects = self.page_rects(page);
-                let Some(i) = rects.iter().position(|x| x.0 == *id) else { return };
-                let mut rs: Vec<R> = rects.iter().map(|x| x.1).collect();
-                let to = sm::size_side(&mut rs, i, side, v - origin, R::new(0.0, 0.0, pr.w, pr.h));
-                let _ = to;
-                for (k, r2) in rs.iter().enumerate() {
-                    rects[k].1 = *r2;
-                }
-                size = if across { rs[i].w } else { rs[i].h };
-                let id: &'static str = *id;
-                if let Some(st) = self.st.as_mut() {
-                    st.s.live(|d| {
-                        let pd = d.page_mut(page);
-                        for (pid, r2) in &rects {
-                            pd.part_mut(pid).at = Some(Anchors::from_rect(*r2, pr.w, pr.h));
-                        }
-                        let s = &mut pd.part_mut(id).style;
-                        if across && s.wmode == "fixed" {
-                            s.w = size.round() as u16;
-                        }
-                        if !across && s.h > 0 {
-                            s.h = size.round() as u16;
-                        }
-                    });
-                }
-            }
-            Sel::Add(_, uid) => {
-                let mut rs = vec![R::new(r.x - pr.x, r.y - pr.y, r.w, r.h)];
-                sm::size_side(&mut rs, 0, side, v - origin, R::new(0.0, 0.0, pr.w, pr.h));
-                size = if across { rs[0].w } else { rs[0].h };
-                let uid = uid.clone();
-                let free = self.studio_page(page).and_then(|p| p.add(&uid)).map(|a| a.into.is_empty()).unwrap_or(false);
-                if let Some(st) = self.st.as_mut() {
-                    st.s.live(|d| {
-                        if let Some(a) = d.page_mut(page).add_mut(&uid) {
-                            if free {
-                                a.at = Some(Anchors::from_rect(rs[0], pr.w, pr.h));
-                            } else if across {
-                                a.style.wmode = "fixed";
-                                a.style.w = rs[0].w.round() as u16;
-                            } else {
-                                a.style.h = rs[0].h.round() as u16;
-                            }
-                        }
-                    });
-                }
+        });
+        let size = if second.is_some() { format!("{} × {} px", r.w.round() as i64, r.h.round() as i64) } else { format!("{} px", (if across { r.w } else { r.h }).round() as i64) };
+        let note = match &with {
+            Some(n) => format!("{title}: {size} · lined up with {n}"),
+            None => format!("{title}: {size}"),
+        };
+        if let Some(dr) = st.drag.as_mut() {
+            dr.guide = Some(Guide { line, note, at: if across { Point::new(line.x - 6.0, y) } else { Point::new(x, line.y + 8.0) } });
+        }
+    }
+
+    /// The app's pages for your AI, its parts where they are now (not only where the app first puts them).
+    pub(crate) fn studio_catalog(&self) -> Value {
+        let mut c = blocks::catalog(self.pages);
+        if self.st.is_none() {
+            return c;
+        }
+        for def in self.pages {
+            let Some(pr) = self.geo.borrow().page(def.id).filter(|r| r.w > 0.0 && r.h > 0.0) else { continue };
+            let now = self.page_rects(def.id);
+            let Some(list) = c["pages"].as_array_mut().and_then(|l| l.iter_mut().find(|x| x["id"] == def.id)).and_then(|x| x["blocks"].as_array_mut()) else { continue };
+            for b in list {
+                let Some((_, r)) = now.iter().find(|x| b["id"] == x.0) else { continue };
+                let (cols, rows) = (blocks::COLS as f32, blocks::ROWS as f32);
+                let (x, y) = ((r.x / pr.w * cols).round().min(cols - 1.0), (r.y / pr.h * rows).round().min(rows - 1.0));
+                b["x"] = json!(x as i64);
+                b["y"] = json!(y as i64);
+                b["w"] = json!((r.w / pr.w * cols).round().clamp(1.0, cols - x) as i64);
+                b["h"] = json!((r.h / pr.h * rows).round().clamp(1.0, rows - y) as i64);
             }
         }
-        let note = match &with {
-            Some(n) => format!("{title}: {} px · lined up with {n}", size.round() as i64),
-            None => format!("{title}: {} px", size.round() as i64),
+        c
+    }
+
+    /// Describe it answered while the app is being edited: the parts it moves, sizes, hides or brings back go into the
+    /// draft with the others making room (one step for Undo); the rest of its answer is shown as it's tried.
+    pub(crate) fn studio_said(&mut self) {
+        if self.st.is_none() {
+            return;
+        }
+        let Some(pages) = self.result.as_mut().filter(|r| r["kind"] == "app").and_then(|r| r.get_mut("layout")).and_then(Value::as_object_mut).and_then(|l| l.remove("blocks")) else {
+            if let Some(st) = self.st.as_mut() {
+                st.said_moved = false;
+            }
+            return;
         };
-        let line = if across { Rectangle { x: v, y: pr.y, width: 1.0, height: pr.h } } else { Rectangle { x: pr.x, y: v, width: pr.w, height: 1.0 } };
-        let at = if across { Point::new(v - 6.0, y) } else { Point::new(x, v + 8.0) };
-        if let Some(dr) = self.st.as_mut().and_then(|s| s.drag.as_mut()) {
-            dr.guide = Some(Guide { line, note, at });
+        let mut todo: Vec<(&'static str, Vec<(Sel, R)>, R, Vec<(&'static str, bool)>, bool)> = Vec::new();
+        for def in self.pages {
+            let Some(want) = pages.get(def.id).and_then(Value::as_object) else { continue };
+            let Some(pr) = self.geo.borrow().page(def.id) else { continue };
+            if want.is_empty() {
+                // the page as the app has it
+                todo.push((def.id, Vec::new(), pr, Vec::new(), true));
+                continue;
+            }
+            let slots = self.slots(def.id);
+            let mut rs: Vec<R> = slots.iter().map(|s| s.1).collect();
+            let whole = R::new(0.0, 0.0, pr.w, pr.h);
+            let (mut gone, mut moved): (Vec<usize>, bool) = (Vec::new(), false);
+            let mut hide: Vec<(&'static str, bool)> = Vec::new();
+            for b in def.blocks {
+                let Some(w) = want.get(b.id).and_then(Value::as_object) else { continue };
+                let i = slots.iter().position(|s| s.0 == Sel::Part(def.id, b.id));
+                match (w.get("hidden").and_then(Value::as_bool), i) {
+                    (Some(true), Some(i)) => {
+                        if gone.len() + 1 < rs.len() {
+                            moved |= sm::close_gap(&mut rs, i, &gone);
+                            rs[i] = R::new(-10000.0, -10000.0, 0.0, 0.0);
+                            gone.push(i);
+                            hide.push((b.id, true));
+                        }
+                        continue;
+                    }
+                    (Some(false), None) => {
+                        hide.push((b.id, false));
+                        continue;
+                    }
+                    _ => {}
+                }
+                let n = |k: &str| w.get(k).and_then(Value::as_f64).map(|v| v as f32);
+                if let (Some(i), Some(x), Some(y), Some(ww), Some(hh)) = (i, n("x"), n("y"), n("w"), n("h")) {
+                    let (cw, ch) = (pr.w / blocks::COLS as f32, pr.h / blocks::ROWS as f32);
+                    let to = R::new(x * cw, y * ch, ww * cw, hh * ch);
+                    // only what it really changes (a small AI repeats the rest as it was, a square out)
+                    let r = rs[i];
+                    if (to.x - r.x).abs() > cw || (to.y - r.y).abs() > ch || (to.w - r.w).abs() > cw || (to.h - r.h).abs() > ch {
+                        sm::toward(&mut rs, i, to, whole);
+                        moved = true;
+                    }
+                }
+            }
+            let rects: Vec<(Sel, R)> = if moved { slots.iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|(i, s)| (s.0.clone(), rs[i])).collect() } else { Vec::new() };
+            todo.push((def.id, rects, pr, hide, false));
+        }
+        let mut back: Vec<Sel> = Vec::new();
+        if let Some(st) = self.st.as_mut() {
+            st.said_moved = st.s.change(|d| {
+                for (page, rects, pr, hide, whole) in &todo {
+                    if *whole {
+                        for p in d.page_mut(page).parts.iter_mut() {
+                            p.at = None;
+                            p.hidden = false;
+                        }
+                        continue;
+                    }
+                    put_slots(d, page, rects, *pr);
+                    for (id, on) in hide {
+                        if *on {
+                            d.page_mut(page).part_mut(id).hidden = true;
+                        } else {
+                            back.push(Sel::Part(*page, *id));
+                        }
+                    }
+                }
+            });
+        }
+        for s in back {
+            self.bring_back(&s);
+            if let Some(st) = self.st.as_mut() {
+                // (its own step in Undo's list: taken together with the rest)
+                if st.said_moved {
+                    st.s.join();
+                }
+                st.said_moved = true;
+            }
         }
     }
 
@@ -1612,43 +2031,23 @@ impl Describe {
         let Some(st) = self.st.as_mut() else { return Task::none() };
         let Some(dr) = st.drag.take() else { return Task::none() };
         match dr.kind {
-            DragKind::Tile(block, title) => {
-                if let (true, Some(t)) = (dr.moved, dr.target) {
-                    let uid = st.s.uid();
-                    let mut add = Add { uid: uid.clone(), block: block.clone(), title, ..Add::default() };
-                    let page = match t {
-                        Target::Bar { page, part, after, .. } => {
-                            add.into = part.to_string();
-                            add.after = after;
-                            page
-                        }
-                        Target::Free { page, at, .. } => {
-                            let pr = self.geo.borrow().page(page).unwrap_or_default();
-                            add.at = Some(Anchors::from_rect(at, pr.w, pr.h));
-                            page
-                        }
-                    };
-                    if let Some(own) = block.strip_prefix("mine:").and_then(|id| st.s.draft.own.iter().find(|o| o.id == id)) {
-                        add.style = own.style.clone();
-                    }
-                    let st = self.st.as_mut().expect("editing");
-                    st.s.change(|d| d.page_mut(page).adds.push(add));
-                    st.pick = Some(Sel::Add(page, uid));
-                    if block == "own:words" {
-                        // Count · words · spacer: pick what it is right away
-                        st.panel = true;
-                        st.tab = 1;
-                    }
-                    if block == "own:button" {
-                        st.panel = true;
-                        st.tab = 2;
+            DragKind::Tile(block, title) => match (dr.moved, dr.target) {
+                (false, _) => self.place_block(block, title),
+                (true, Some(t)) => {
+                    if !self.have_pane(&block) {
+                        self.drop_new(block, title, t);
                     }
                 }
+                (true, None) => {}
+            },
+            // a part or pane that moved with the others making room: as it's shown, one step for Undo
+            DragKind::Add(page, uid) if dr.rects.iter().any(|r| r.0 == Sel::Add(page, uid.clone())) => {
+                st.s.settle(dr.before);
             }
             DragKind::Add(page, uid) => {
                 if let (true, Some(t)) = (dr.moved, dr.target) {
                     let pr = match &t {
-                        Target::Free { page, .. } => self.geo.borrow().page(page).unwrap_or_default(),
+                        Target::Free { page, .. } | Target::Dock { page, .. } => self.geo.borrow().page(page).unwrap_or_default(),
                         _ => R::default(),
                     };
                     let st = self.st.as_mut().expect("editing");
@@ -1667,7 +2066,7 @@ impl Describe {
                                 a.at = None;
                                 tp
                             }
-                            Target::Free { page: tp, at, .. } => {
+                            Target::Free { page: tp, at, .. } | Target::Dock { page: tp, at, .. } => {
                                 a.into.clear();
                                 a.after.clear();
                                 a.at = Some(Anchors::from_rect(at, pr.w, pr.h));
@@ -1686,7 +2085,6 @@ impl Describe {
             DragKind::Part(..) | DragKind::Side(..) => {
                 st.s.settle(dr.before);
             }
-            DragKind::Win => {}
         }
         Task::none()
     }
@@ -1695,7 +2093,10 @@ impl Describe {
         let Some(st) = self.st.as_mut() else { return Task::none() };
         match k {
             K::Esc => {
-                if st.menu.is_some() || st.pop != Pop::None || st.expand != Expand::None {
+                if let Some(dr) = st.drag.take() {
+                    // what's being dragged goes back where it was
+                    st.s.live(|d| *d = dr.before);
+                } else if st.menu.is_some() || st.pop != Pop::None || st.expand != Expand::None {
                     st.menu = None;
                     st.pop = Pop::None;
                     st.expand = Expand::None;
@@ -1714,7 +2115,7 @@ impl Describe {
             }
             K::Delete => {
                 if let Some(p) = st.pick.clone() {
-                    return self.studio(SMsg::Hide(p));
+                    return self.studio(SMsg::TakeOut(p));
                 }
             }
             K::Next | K::Prev => {
@@ -1738,27 +2139,54 @@ impl Describe {
                 st.pick = Some(Sel::Part(page, ids[i]));
             }
             K::Left | K::Right | K::Up | K::Down | K::Wider | K::Narrower | K::Taller | K::Shorter => {
-                let Some(Sel::Part(page, id)) = st.pick.clone() else { return Task::none() };
+                let Some(sel) = st.pick.clone() else { return Task::none() };
                 let g = st.s.grid.max(1) as f32;
-                self.adopt(page);
-                let geo = self.geo.borrow();
-                let Some(pr) = geo.page(page) else { return Task::none() };
-                let Some(st) = self.st.as_mut() else { return Task::none() };
-                let Some(a) = st.s.draft.page(page).and_then(|p| p.part(id)).and_then(|p| p.at) else { return Task::none() };
-                let r = a.resolve(pr.w, pr.h);
-                let pg = R::new(0.0, 0.0, pr.w, pr.h);
-                let n = match k {
-                    K::Left => sm::moved(r, -g, 0.0, pg, None),
-                    K::Right => sm::moved(r, g, 0.0, pg, None),
-                    K::Up => sm::moved(r, 0.0, -g, pg, None),
-                    K::Down => sm::moved(r, 0.0, g, pg, None),
-                    K::Wider => R { w: (r.w + g).min(pr.w - r.x), ..r },
-                    K::Narrower => R { w: (r.w - g).max(sm::MIN), ..r },
-                    K::Taller => R { h: (r.h + g).min(pr.h - r.y), ..r },
-                    _ => R { h: (r.h - g).max(sm::MIN), ..r },
-                };
-                let a2 = Anchors::from_rect(n, pr.w, pr.h);
-                st.s.change(|d| d.page_mut(page).part_mut(id).at = Some(a2));
+                let on = sel.page();
+                self.rearrange(&sel, |rs, i, page| {
+                    let go = match k {
+                        K::Left => Some(Side::Left),
+                        K::Right => Some(Side::Right),
+                        K::Up => Some(Side::Top),
+                        K::Down => Some(Side::Bottom),
+                        _ => None,
+                    };
+                    if let Some(side) = go {
+                        // past the part that way: the two change places (a bar goes to that side of it)
+                        let Some(j) = sm::next_to(rs, i, side) else { return false };
+                        let bar = |r: &R| r.is_bar() && r.across();
+                        let d = if bar(&rs[i]) != bar(&rs[j]) {
+                            let (b, other) = if bar(&rs[i]) { (i, j) } else { (j, i) };
+                            if !matches!(side, Side::Top | Side::Bottom) {
+                                return false;
+                            }
+                            let to = if b == i { side } else if side == Side::Top { Side::Bottom } else { Side::Top };
+                            sm::dock(rs, b, sm::Dock::Beside(other, to));
+                            return true;
+                        } else {
+                            sm::Dock::Swap(j)
+                        };
+                        sm::dock(rs, i, d);
+                        return true;
+                    }
+                    // bigger or smaller: the edge that can move, the others making room
+                    let (a, b, n) = match k {
+                        K::Wider => (Side::Right, Side::Left, g),
+                        K::Narrower => (Side::Right, Side::Left, -g),
+                        K::Taller => (Side::Bottom, Side::Top, g),
+                        _ => (Side::Bottom, Side::Top, -g),
+                    };
+                    let (side, to) = if sm::side_moves(&rs[i], a, page) { (a, sm::side_of(&rs[i], a) + n) } else { (b, sm::side_of(&rs[i], b) - n) };
+                    if !sm::side_moves(&rs[i], side, page) {
+                        return false;
+                    }
+                    let was = rs[i];
+                    if side == Side::Bottom && is_loose(on) {
+                        sm::push_down(rs, i, to);
+                    } else {
+                        sm::size_side(rs, i, side, to, page);
+                    }
+                    rs[i] != was
+                });
             }
         }
         Task::none()
@@ -1790,11 +2218,32 @@ impl Describe {
     pub(crate) fn studio(&mut self, m: SMsg) -> Task<DMsg> {
         match m {
             SMsg::Start(f, p) => return self.st_start(f, p),
+            SMsg::Say => {
+                let go = if self.st.is_none() { self.st_start(None, None) } else { Task::none() };
+                if let Some(st) = self.st.as_mut() {
+                    st.trying = false;
+                    st.panel = false;
+                    st.win_open = true;
+                    st.say = true;
+                }
+                return Task::batch([go, iced::widget::operation::focus(SAY_ID)]);
+            }
+            SMsg::SayText(s) => return self.update(DMsg::Text(s)),
+            SMsg::SayMake => {
+                // another ask starts from what's shown: the last answer stays unless it's undone
+                if let Some(st) = self.st.as_mut() {
+                    st.note.clear();
+                }
+                return self.update(DMsg::Make);
+            }
+            SMsg::SayStop => return self.update(DMsg::Cancel),
+            SMsg::SaySend => return self.update(DMsg::Send),
             SMsg::Act(_) => return Task::none(),
             SMsg::Do(a) => return self.st_do(&a),
             SMsg::Kept(o) => {
                 if o.ok {
                     self.reload_kept();
+                    self.result = None;
                     let editing = self.st.is_some();
                     self.end_studio();
                     if editing {
@@ -1837,6 +2286,10 @@ impl Describe {
                 if let Some(r) = self.geo.try_borrow().ok().and_then(|g| g.root()).filter(|r| self.pages.iter().any(|p| p.id == *r)) {
                     st.root = r;
                 }
+                if !st.staged && !st.say && self.geo.try_borrow().ok().and_then(|g| g.page(st.root)).map(|r| r.w < 1000.0).unwrap_or(false) {
+                    // a narrow window: the app first, its blocks when they're asked for (▤ Blocks)
+                    st.win_open = false;
+                }
                 // CI's pictures: HEARTH_STUDIO_STAGE=<app>:<drag|size|customize|menu|move> shows that moment, once,
                 // when the window has been drawn
                 if !st.staged {
@@ -1874,21 +2327,13 @@ impl Describe {
                 }
                 st.pick = Some(sel.clone());
                 st.focus = sel.page();
-                let before = st.s.draft.clone();
-                let (start, page) = {
-                    let geo = self.geo.borrow();
-                    let r = match &sel {
-                        Sel::Part(p, id) => geo.part(p, id),
-                        Sel::Add(p, u) => geo.add(p, u),
-                    };
-                    (r.unwrap_or_default(), geo.page(sel.page()).unwrap_or_default())
-                };
                 let kind = match &sel {
                     Sel::Part(p, id) => DragKind::Part(p, id),
                     Sel::Add(p, u) => DragKind::Add(p, u.clone()),
                 };
+                let dr = self.drag(kind, (x, y));
                 if let Some(st) = self.st.as_mut() {
-                    st.drag = Some(Drag { kind, from: (x, y), before, moved: false, start, page, target: None, guide: None });
+                    st.drag = Some(dr);
                 }
             }
             SMsg::PressNothing => {
@@ -1910,24 +2355,50 @@ impl Describe {
             SMsg::MoveToOpen => st.moveto = !st.moveto,
             SMsg::GrabTile(block, title) => {
                 let p = st.pointer;
-                st.drag = Some(Drag { kind: DragKind::Tile(block, title), from: p, before: st.s.draft.clone(), moved: false, start: R::default(), page: R::new(0.0, 0.0, -1.0, 0.0), target: None, guide: None });
+                st.note.clear();
+                let mut dr = self.drag(DragKind::Tile(block, title), p);
+                dr.page = R::new(0.0, 0.0, -1.0, 0.0);
+                if let Some(st) = self.st.as_mut() {
+                    st.drag = Some(dr);
+                }
             }
-            SMsg::GrabSide(sel, side) => {
+            SMsg::GrabEdge(sel, side, second, x, y) => {
                 st.pick = Some(sel.clone());
-                let p = st.pointer;
-                st.drag = Some(Drag { kind: DragKind::Side(sel, side), from: (p.0 - 10.0, p.1 - 10.0), before: st.s.draft.clone(), moved: true, start: R::default(), page: R::default(), target: None, guide: None });
+                st.focus = sel.page();
+                st.menu = None;
+                st.pop = Pop::None;
+                st.pointer = (x, y);
+                let dr = self.drag(DragKind::Side(sel, side, second), (x, y));
+                if let Some(st) = self.st.as_mut() {
+                    st.drag = Some(dr);
+                }
             }
-            SMsg::GrabWin => {
-                let root = self.geo.borrow().page(st.root).unwrap_or_default();
-                let (wx, wy) = st.win.unwrap_or_else(|| win_default(root));
-                let p = st.pointer;
-                st.drag = Some(Drag { kind: DragKind::Win, from: p, before: Draft::default(), moved: false, start: R::new(wx, wy, 0.0, 0.0), page: R::new(0.0, 0.0, -1.0, 0.0), target: None, guide: None });
+            SMsg::Free(on) => {
+                if st.free != on {
+                    st.free = on;
+                    if st.drag.as_ref().map(|d| d.moved).unwrap_or(false) {
+                        let (x, y) = st.pointer;
+                        self.st_move(x, y);
+                    }
+                }
             }
+            SMsg::BringBack(sel) => self.bring_back(&sel),
             SMsg::Find(s) => st.find = s.chars().take(60).collect(),
             SMsg::Kind(k) => st.kind = k.min(4),
-            SMsg::WinToggle => st.win_open = !st.win_open,
+            SMsg::WinToggle => {
+                // the blocks and a part's settings share the side: Blocks shows the blocks
+                st.win_open = !st.win_open || st.panel;
+                st.panel = false;
+            }
             SMsg::Undo => {
-                if !st.s.undo() {
+                if self.result.take().is_some() {
+                    // the last thing done was Describe it's: its changes and what it moved, together
+                    if st.said_moved {
+                        st.s.undo();
+                    }
+                    st.said_moved = false;
+                    st.note = "Undone.".into();
+                } else if !st.s.undo() {
                     st.note = "Nothing to undo.".into();
                 } else {
                     st.note.clear();
@@ -1964,17 +2435,15 @@ impl Describe {
                 });
             }
             SMsg::Eye(sel) => {
-                st.s.change(|d| match &sel {
-                    Sel::Part(p, id) => {
-                        let h = &mut d.page_mut(p).part_mut(id).hidden;
-                        *h = !*h;
-                    }
-                    Sel::Add(p, u) => {
-                        if let Some(a) = d.page_mut(p).add_mut(u) {
-                            a.hidden = !a.hidden;
-                        }
-                    }
-                });
+                let hidden = match &sel {
+                    Sel::Part(p, id) => st.s.draft.page(p).and_then(|x| x.part(id)).map(|x| x.hidden).unwrap_or(false),
+                    Sel::Add(p, u) => st.s.draft.page(p).and_then(|x| x.add(u)).map(|x| x.hidden).unwrap_or(false),
+                };
+                if hidden {
+                    self.bring_back(&sel);
+                } else {
+                    self.take_away(&sel, false);
+                }
             }
             SMsg::StartFrom(kind) => {
                 let pages: Vec<&'static str> = self.geo.borrow().pages();
@@ -2027,6 +2496,10 @@ impl Describe {
                 });
             }
             SMsg::Cancel => {
+                if self.busy {
+                    let _ = self.update(DMsg::Cancel);
+                }
+                self.result = None;
                 self.end_studio();
                 self.said = "Nothing was changed.".into();
             }
@@ -2043,7 +2516,22 @@ impl Describe {
                 if st.busy {
                     return Task::none();
                 }
-                match st.s.keep_change(&grid) {
+                // what Describe it changed (the app's own ways, its bars' pieces, new buttons) goes with it, in one write
+                let said = self.trying().map(|r| (r.get("layout").cloned().unwrap_or(json!({})), r.get("features").cloned().unwrap_or(json!([]))));
+                let change = match (st.s.keep_change(&grid), said) {
+                    (c, None) => c,
+                    (None, Some((l, f))) => Some(json!({"layout": l, "features": f})),
+                    (Some(mut c), Some((l, f))) => {
+                        if let (Some(to), Some(from)) = (c.get_mut("layout").and_then(Value::as_object_mut), l.as_object()) {
+                            for (k, v) in from {
+                                to.entry(k.clone()).or_insert_with(|| v.clone());
+                            }
+                        }
+                        c["features"] = f;
+                        Some(c)
+                    }
+                };
+                match change {
                     None => self.end_studio(),
                     Some(c) => {
                         let cmd = self.keep_cmd_studio(&c);
@@ -2147,59 +2635,30 @@ impl Describe {
                             }
                         });
                     }
-                    Sel::Part(p, id) => {
-                        self.adopt(p);
-                        let pr = geo_page(self, p).unwrap_or_default();
-                        let cur = self.page_rects(p).into_iter().find(|x| x.0 == id).map(|x| x.1).unwrap_or_default();
-                        let r = match to.as_str() {
-                            "left" => R::new(0.0, 0.0, cur.w, pr.h),
-                            "right" => R::new(pr.w - cur.w, 0.0, cur.w, pr.h),
-                            "top" => R::new(0.0, 0.0, pr.w, cur.h),
-                            "bottom" => R::new(0.0, pr.h - cur.h, pr.w, cur.h),
-                            _ => R::new(((pr.w - cur.w) / 2.0).max(0.0), ((pr.h - cur.h) / 2.0).max(0.0), cur.w, cur.h),
+                    Sel::Part(..) => {
+                        let side = match to.as_str() {
+                            "left" => Side::Left,
+                            "right" => Side::Right,
+                            "top" => Side::Top,
+                            _ => Side::Bottom,
                         };
-                        let Some(st) = self.st.as_mut() else { return Task::none() };
-                        st.s.change(|d| d.page_mut(p).part_mut(id).at = Some(Anchors::from_rect(r, pr.w, pr.h)));
+                        let free = to == "free";
+                        self.rearrange(&sel, |rs, i, page| {
+                            if free {
+                                let c = rs[i];
+                                rs[i] = R::new(((page.w - c.w) / 2.0).max(0.0), ((page.h - c.h) / 2.0).max(0.0), c.w, c.h);
+                                return true;
+                            }
+                            // on that side of the biggest part, which makes room
+                            let Some(j) = (0..rs.len()).filter(|j| *j != i && !rs[*j].is_bar()).max_by(|a, b| rs[*a].area().total_cmp(&rs[*b].area())) else { return false };
+                            sm::dock(rs, i, sm::Dock::Beside(j, side));
+                            true
+                        });
                     }
                 }
             }
-            SMsg::Hide(sel) => {
-                st.menu = None;
-                st.s.change(|d| match &sel {
-                    Sel::Part(p, id) => d.page_mut(p).part_mut(id).hidden = true,
-                    Sel::Add(p, u) => {
-                        if let Some(a) = d.page_mut(p).add_mut(u) {
-                            a.hidden = true;
-                        }
-                    }
-                });
-                st.note = "Hidden: Layers has it (the eye shows it again).".into();
-                if st.pick.as_ref() == Some(&sel) {
-                    st.panel = false;
-                }
-            }
-            SMsg::TakeOut(sel) => {
-                st.menu = None;
-                st.s.change(|d| match &sel {
-                    Sel::Part(p, id) => {
-                        let pt = d.page_mut(p).part_mut(id);
-                        pt.hidden = true;
-                        pt.at = None;
-                    }
-                    Sel::Add(p, u) => {
-                        let pd = d.page_mut(p);
-                        let after = pd.add(u).map(|a| a.after.clone()).unwrap_or_default();
-                        pd.adds.retain(|a| a.uid != *u);
-                        for x in pd.adds.iter_mut().filter(|x| x.after == *u) {
-                            x.after = after.clone();
-                        }
-                    }
-                });
-                if st.pick.as_ref() == Some(&sel) {
-                    st.pick = None;
-                    st.panel = false;
-                }
-            }
+            SMsg::Hide(sel) => self.take_away(&sel, false),
+            SMsg::TakeOut(sel) => self.take_away(&sel, true),
             SMsg::OwnName(s) => st.own_name = s.chars().take(60).collect(),
             SMsg::SaveOwn(sel) => {
                 let name = if st.own_name.trim().is_empty() { "My block".to_string() } else { st.own_name.trim().to_string() };
@@ -2250,7 +2709,7 @@ impl Describe {
             "env".into(),
             format!("HEARTH_DESCRIBE_APP={}", self.name),
             format!("HEARTH_APP_BLOCKS={}", blocks::catalog(self.pages)),
-            "hearth-layout".into(),
+            crate::describe::layout_program(),
             "app-keep".into(),
             self.app.into(),
             change.to_string(),
@@ -2265,9 +2724,6 @@ impl Describe {
             }
             let page = sel.page();
             let pr = self.geo.borrow().page(page).unwrap_or_default();
-            if let Sel::Part(p, _) = &sel {
-                self.adopt(*p);
-            }
             let cur = match &sel {
                 Sel::Part(_, id) => self.page_rects(page).into_iter().find(|x| x.0 == *id).map(|x| x.1),
                 Sel::Add(p, u) => self.geo.borrow().add(p, u).map(|r| R::new(r.x - pr.x, r.y - pr.y, r.w, r.h)),
@@ -2281,9 +2737,27 @@ impl Describe {
                 F::PH(s) => r.h = v(s).unwrap_or(r.h).clamp(sm::MIN, pr.h.max(sm::MIN)),
                 _ => {}
             }
+            let key = format!("place:{}", sel.key());
+            // one of the page's parts: made this big with the others making room, or put exactly there
+            let slots = self.slots(page);
+            if let Some(i) = slots.iter().position(|x| x.0 == sel) {
+                let mut rs: Vec<R> = slots.iter().map(|x| x.1).collect();
+                match &f {
+                    F::PW(_) | F::PH(_) => sm::size_to(&mut rs, i, r.w, r.h, R::new(0.0, 0.0, pr.w, pr.h)),
+                    _ => rs[i] = r,
+                }
+                let rects: Vec<(Sel, R)> = slots.iter().map(|x| x.0.clone()).zip(rs).collect();
+                let Some(st) = self.st.as_mut() else { return Task::none() };
+                if st.last_key == key {
+                    st.s.live(|d| put_slots(d, page, &rects, pr));
+                } else {
+                    st.s.change(|d| put_slots(d, page, &rects, pr));
+                }
+                st.last_key = key;
+                return Task::none();
+            }
             let a = Anchors::from_rect(r, pr.w, pr.h);
             let Some(st) = self.st.as_mut() else { return Task::none() };
-            let key = format!("place:{}", sel.key());
             let same = st.last_key == key;
             let f2 = |d: &mut Draft| match &sel {
                 Sel::Part(p, id) => d.page_mut(p).part_mut(id).at = Some(a),
@@ -2377,9 +2851,10 @@ impl Describe {
                     }
                     None => bar.rect.x + bar.rect.width * 0.36,
                 };
+                let dr = self.drag(DragKind::Tile(format!("act:{}", b.id), b.title.to_string()), (x - 40.0, y - 60.0));
                 if let Some(st) = self.st.as_mut() {
                     st.pointer = (x - 40.0, y - 60.0);
-                    st.drag = Some(Drag { kind: DragKind::Tile(format!("act:{}", b.id), b.title.to_string()), from: (x - 40.0, y - 60.0), before: st.s.draft.clone(), moved: false, start: R::default(), page: R::default(), target: None, guide: None });
+                    st.drag = Some(dr);
                 }
                 self.st_move(x, y);
             }
@@ -2400,11 +2875,7 @@ impl Describe {
                 let edge = if left { r.x } else { r.x + r.width };
                 let to = items.iter().map(|i| i.rect.x).filter(|x| (*x < edge - 20.0 && *x > edge - 420.0) || (!left && *x > edge + 20.0 && *x < edge + 300.0)).max_by(|a, b| a.total_cmp(b)).map(|x| x + 2.0).unwrap_or(if left { edge - 64.0 } else { edge + 48.0 });
                 let y = r.y + r.height * 0.5;
-                if let Some(st) = self.st.as_mut() {
-                    st.pick = Some(sel.clone());
-                    st.pointer = (edge, y);
-                    st.drag = Some(Drag { kind: DragKind::Side(sel, side), from: (edge, y), before: st.s.draft.clone(), moved: true, start: rr(r), page: R::default(), target: None, guide: None });
-                }
+                let _ = self.studio(SMsg::GrabEdge(sel, side, None, edge, y));
                 self.st_move(to, y);
             }
             "customize" | "menu" => {
@@ -2433,7 +2904,9 @@ impl Describe {
                 let Some(sel) = part_sel(self, &r) else { return Task::none() };
                 let (x, y) = (r.rect.x + 40.0, r.rect.y + 40.0);
                 let _ = self.studio(SMsg::Press(sel, x, y));
-                self.st_move(x + r.rect.width * 0.9 + 120.0, y + 48.0);
+                // to the far side of its page: the others make room
+                let pr = self.geo.borrow().page(r.page).unwrap_or_default();
+                self.st_move(pr.x + if r.rect.x > pr.x + pr.w / 2.0 { pr.w * 0.04 } else { pr.w * 0.96 }, y + 48.0);
             }
             _ => {}
         }
@@ -2441,9 +2914,46 @@ impl Describe {
     }
 }
 
-/// Where the blocks window starts (over the root page): on the right, a little down.
-fn win_default(root: R) -> (f32, f32) {
-    ((root.w - 400.0).max(16.0), (root.h * 0.22).max(60.0).min((root.h - 640.0).max(60.0)))
+fn side_word(s: Side) -> &'static str {
+    match s {
+        Side::Left => "left of",
+        Side::Right => "right of",
+        Side::Top => "above",
+        Side::Bottom => "under",
+    }
+}
+
+/// These parts and panes of a page at these places (page-relative; the page's size). One that has a width or height
+/// of its own set (Look) keeps being told its size, so the two agree.
+fn put_slots(d: &mut Draft, page: &str, rects: &[(Sel, R)], pr: R) {
+    if rects.is_empty() {
+        return;
+    }
+    let pd = d.page_mut(page);
+    let h = if is_loose(page) { f32::INFINITY } else { pr.h };
+    for (sel, r) in rects {
+        // whole pixels outwards: a title as wide as its words, a fraction narrower, wrapped (G15: "Your")
+        let r = &R::new(r.x.floor(), r.y.floor(), r.right().ceil() - r.x.floor(), r.bottom().ceil() - r.y.floor());
+        let at = Some(Anchors::from_rect(*r, pr.w, h));
+        match sel {
+            Sel::Part(_, id) => {
+                let pt = pd.part_mut(id);
+                pt.at = at;
+                let s = &mut pt.style;
+                if s.wmode == "fixed" && s.w > 0 {
+                    s.w = (r.w - s.around[1] as f32 - s.around[3] as f32).round().max(1.0) as u16;
+                }
+                if s.h > 0 {
+                    s.h = (r.h - s.around[0] as f32 - s.around[2] as f32).round().max(1.0) as u16;
+                }
+            }
+            Sel::Add(_, u) => {
+                if let Some(a) = pd.add_mut(u) {
+                    a.at = at;
+                }
+            }
+        }
+    }
 }
 
 fn d_id(pages: &[PageDef], id: &str) -> &'static str {
@@ -2831,18 +3341,134 @@ pub(crate) fn render<'a, M: Clone + 'a>(
 
 // ------------------------------------------------------------------ the window being edited
 
+/// The app's window stepped back while it's edited (as the desktop does in Blocks): drawn smaller, whole, with the
+/// tools around it and its blocks beside it, so nothing that's being edited is ever covered. Places are kept in the
+/// app's own size; this turns them into where they're drawn, and the pointer back.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Stage {
+    /// the edited page's corner in the window, and its size
+    o: (f32, f32),
+    w: f32,
+    h: f32,
+    /// how much smaller it's drawn, and where (from its corner)
+    k: f32,
+    off: (f32, f32),
+    /// the room beside it (its blocks, or a part's settings), 0 when there's none
+    side: f32,
+    /// too narrow for the blocks to sit beside it: they come over it, and go while something's dragged
+    narrow: bool,
+}
+
+/// The toolbar's height over the stage, and the line's under it.
+const STAGE_TOP: f32 = 66.0;
+const STAGE_FOOT: f32 = 46.0;
+const STAGE_EDGE: f32 = 14.0;
+const BLOCKS_W: f32 = 316.0;
+
+impl Stage {
+    fn of(root: R, blocks: bool, panel: bool) -> Stage {
+        let narrow = root.w < 1000.0;
+        let side = if panel { 600.0_f32.min(root.w * 0.56) } else if blocks { BLOCKS_W.min(root.w * 0.9) } else { 0.0 };
+        let beside = if side > 0.0 && !narrow { side + STAGE_EDGE } else { 0.0 };
+        if root.w < 200.0 || root.h < 200.0 {
+            // not drawn yet (or no room to step back in)
+            return Stage { o: (root.x, root.y), w: root.w, h: root.h, k: 1.0, off: (0.0, 0.0), side, narrow };
+        }
+        let (aw, ah) = (root.w - 2.0 * STAGE_EDGE - beside, root.h - STAGE_TOP - STAGE_FOOT);
+        let k = (aw / root.w).min(ah / root.h).clamp(0.2, 1.0);
+        Stage { o: (root.x, root.y), w: root.w, h: root.h, k, off: (STAGE_EDGE + (aw - root.w * k) / 2.0, STAGE_TOP + (ah - root.h * k) / 2.0), side, narrow }
+    }
+    /// Where something of the app's is drawn (window coordinates).
+    fn to(&self, r: Rectangle) -> Rectangle {
+        Rectangle { x: self.o.0 + self.off.0 + (r.x - self.o.0) * self.k, y: self.o.1 + self.off.1 + (r.y - self.o.1) * self.k, width: r.width * self.k, height: r.height * self.k }
+    }
+    /// The place in the app under a place in the window.
+    fn back(&self, x: f32, y: f32) -> (f32, f32) {
+        ((x - self.o.0 - self.off.0) / self.k + self.o.0, (y - self.o.1 - self.off.1) / self.k + self.o.1)
+    }
+    fn all(&self) -> Rectangle {
+        self.to(Rectangle { x: self.o.0, y: self.o.1, width: self.w, height: self.h })
+    }
+}
+
 /// What the editor draws over the page (outlines, the lit line, the guide), in window coordinates.
 #[derive(Debug, Clone, Copy)]
 enum Mark {
     Dash(Rectangle, Color),
     Fill(Rectangle, Color),
     Ring(Rectangle, Color, f32),
+    /// a grip on an edge or a corner of the one picked
+    Dot(Rectangle, Color, Color),
+}
+
+/// An edge or a corner that can be dragged, and where to take hold of it.
+#[derive(Debug, Clone)]
+struct Grip {
+    at: Rectangle,
+    sel: Sel,
+    a: Side,
+    b: Option<Side>,
+}
+
+impl Grip {
+    fn cursor(&self) -> mouse::Interaction {
+        match (self.a, self.b) {
+            (Side::Left, Some(Side::Top)) | (Side::Right, Some(Side::Bottom)) => mouse::Interaction::ResizingDiagonallyDown,
+            (_, Some(_)) => mouse::Interaction::ResizingDiagonallyUp,
+            (Side::Left | Side::Right, None) => mouse::Interaction::ResizingHorizontally,
+            _ => mouse::Interaction::ResizingVertically,
+        }
+    }
+}
+
+/// Where to take hold of a thing drawn at `r` (window coordinates): the whole length of each of its edges that can move,
+/// and, on the one picked, its corners (first, so they win over the edges).
+fn grips_of(sel: &Sel, r: Rectangle, moves: [bool; 4], picked: bool) -> Vec<Grip> {
+    let [l, rt, tp, bt] = moves;
+    let mut v = Vec::new();
+    // outside it a little, inside no more than a quarter of it, so its middle can always be picked up
+    let reach: f32 = if picked { 10.0 } else { 5.0 };
+    let (ix, iy) = (reach.min(r.width / 4.0), reach.min(r.height / 4.0));
+    let g = |x: f32, y: f32, w: f32, h: f32, a: Side, b: Option<Side>| Grip { at: Rectangle { x, y, width: w, height: h }, sel: sel.clone(), a, b };
+    let (x1, y1) = (r.x + r.width, r.y + r.height);
+    if picked {
+        let c = reach + 2.0;
+        for (on, x, y, a, b) in [(l && tp, r.x, r.y, Side::Left, Side::Top), (rt && tp, x1, r.y, Side::Right, Side::Top), (l && bt, r.x, y1, Side::Left, Side::Bottom), (rt && bt, x1, y1, Side::Right, Side::Bottom)] {
+            if on {
+                v.push(g(x - c, y - c, c + ix, c + iy, a, Some(b)));
+                let q = v.len() - 1;
+                if a == Side::Right {
+                    v[q].at.x = x - ix;
+                }
+                if b == Side::Bottom {
+                    v[q].at.y = y - iy;
+                }
+            }
+        }
+    }
+    if l {
+        v.push(g(r.x - reach, r.y, reach + ix, r.height, Side::Left, None));
+    }
+    if rt {
+        v.push(g(x1 - ix, r.y, reach + ix, r.height, Side::Right, None));
+    }
+    if tp {
+        v.push(g(r.x, r.y - reach, r.width, reach + iy, Side::Top, None));
+    }
+    if bt {
+        v.push(g(r.x, y1 - iy, r.width, reach + iy, Side::Bottom, None));
+    }
+    v
 }
 
 /// The page being edited: presses on its parts pick them, start moving them and open their right-click menu (the app
 /// itself doesn't take them while it's edited), keys edit, and what's drawn over it is drawn.
 struct Board<'a, M> {
     content: Element<'a, M>,
+    stage: Stage,
+    back: Color,
+    edge: Color,
+    grips: Vec<Grip>,
     hits: Vec<(Rectangle, Sel)>,
     marks: Vec<Mark>,
     on: Rc<dyn Fn(SMsg) -> M + 'a>,
@@ -2855,6 +3481,8 @@ struct BoardState {
     seen: u64,
     asked: bool,
     primed: bool,
+    /// which part the pointer is over (drawn again only when it changes)
+    over: Option<usize>,
 }
 
 fn key_of(key: &keyboard::Key, m: keyboard::Modifiers) -> Option<K> {
@@ -2890,18 +3518,35 @@ impl<'a, M: Clone + 'a> Widget<M, Theme, Renderer> for Board<'a, M> {
         tree::State::new(BoardState::default())
     }
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        // laid out at its own size, as when it isn't edited; only drawn smaller
         self.content.as_widget_mut().layout(&mut tree.children[0], renderer, limits)
     }
     fn draw(&self, tree: &Tree, renderer: &mut Renderer, theme: &Theme, style: &renderer::Style, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle) {
-        // the app as it is, without the pointer (it isn't used while it's edited)
-        self.content.as_widget().draw(&tree.children[0], renderer, theme, style, layout, mouse::Cursor::Unavailable, viewport);
         let b = layout.bounds();
+        let st = self.stage;
+        let _ = viewport;
+        // what's behind the stepped-back window
+        renderer.fill_quad(renderer::Quad { bounds: b, ..renderer::Quad::default() }, Background::Color(self.back));
+        // the app as it is, smaller, without the pointer (it isn't used while it's edited)
+        let tr = iced::Transformation::translate(b.x + st.off.0 - b.x * st.k, b.y + st.off.1 - b.y * st.k) * iced::Transformation::scale(st.k);
+        renderer.with_layer(st.all(), |r| {
+            r.with_transformation(tr, |r| self.content.as_widget().draw(&tree.children[0], r, theme, style, layout, mouse::Cursor::Unavailable, &b));
+        });
         renderer.with_layer(b, |r| {
+            let all = st.all();
+            r.fill_quad(renderer::Quad { bounds: all, border: Border { color: self.edge, width: 1.0, radius: 4.0.into() }, ..renderer::Quad::default() }, Background::Color(Color::TRANSPARENT));
             for m in &self.marks {
                 match *m {
                     Mark::Fill(rc, c) => r.fill_quad(renderer::Quad { bounds: rc, ..renderer::Quad::default() }, Background::Color(c)),
                     Mark::Ring(rc, c, w) => r.fill_quad(renderer::Quad { bounds: rc, border: Border { color: c, width: w, radius: 4.0.into() }, ..renderer::Quad::default() }, Background::Color(Color::TRANSPARENT)),
+                    Mark::Dot(rc, c, line) => r.fill_quad(renderer::Quad { bounds: rc, border: Border { color: line, width: 1.0, radius: (rc.width.min(rc.height) / 2.0).into() }, ..renderer::Quad::default() }, Background::Color(c)),
                     Mark::Dash(rc, c) => dashes(r, rc, c),
+                }
+            }
+            // the part under the pointer, lit a little: what a press would pick
+            if let Some(pt) = cursor.position_over(b) {
+                if let Some((rc, _)) = self.hits.iter().find(|(r, _)| r.contains(pt)) {
+                    r.fill_quad(renderer::Quad { bounds: *rc, ..renderer::Quad::default() }, Background::Color(Color { a: 0.07, ..self.edge }));
                 }
             }
         });
@@ -2910,6 +3555,9 @@ impl<'a, M: Clone + 'a> Widget<M, Theme, Renderer> for Board<'a, M> {
         vec![Tree::new(&self.content)]
     }
     fn diff(&self, tree: &mut Tree) {
+        // a new view (something was dragged): it's drawn, then measured once more, so the outlines never stay where the
+        // parts were (until Dec 22 they did, till the pointer moved again)
+        tree.state.downcast_mut::<BoardState>().primed = false;
         tree.diff_children(std::slice::from_ref(&self.content));
     }
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
@@ -2944,10 +3592,13 @@ impl<'a, M: Clone + 'a> Widget<M, Theme, Renderer> for Board<'a, M> {
             Event::Mouse(mouse::Event::ButtonPressed(btn)) => {
                 let Some(pt) = cursor.position_over(b) else { return };
                 let hit = self.hits.iter().find(|(r, _)| r.contains(pt)).map(|(_, s)| s.clone());
+                let grip = self.grips.iter().find(|g| g.at.contains(pt)).cloned();
+                let (x, y) = self.stage.back(pt.x, pt.y);
                 let m = match (btn, hit) {
-                    (mouse::Button::Left, Some(s)) => Some(SMsg::Press(s, pt.x, pt.y)),
+                    (mouse::Button::Left, _) if grip.is_some() => grip.map(|g| SMsg::GrabEdge(g.sel, g.a, g.b, x, y)),
+                    (mouse::Button::Left, Some(s)) => Some(SMsg::Press(s, x, y)),
                     (mouse::Button::Left, None) => Some(SMsg::PressNothing),
-                    (mouse::Button::Right, Some(s)) => Some(SMsg::RMenu(s, pt.x, pt.y)),
+                    (mouse::Button::Right, Some(s)) => Some(SMsg::RMenu(s, x, y)),
                     (mouse::Button::Right, None) => Some(SMsg::CloseMenu),
                     _ => None,
                 };
@@ -2961,6 +3612,18 @@ impl<'a, M: Clone + 'a> Widget<M, Theme, Renderer> for Board<'a, M> {
                 shell.capture_event();
                 return;
             }
+            Event::Mouse(mouse::Event::CursorMoved { .. }) => {
+                let over = cursor.position_over(b).and_then(|pt| self.hits.iter().position(|(r, _)| r.contains(pt)));
+                let st = tree.state.downcast_mut::<BoardState>();
+                if st.over != over {
+                    st.over = over;
+                    shell.request_redraw();
+                }
+                return;
+            }
+            // the app isn't used while it's edited: nothing the pointer does reaches it
+            Event::Mouse(_) | Event::Touch(_) => return,
+            Event::Keyboard(keyboard::Event::ModifiersChanged(m)) => shell.publish((self.on)(SMsg::Free(m.alt()))),
             Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
                 if let Some(k) = key_of(key, *modifiers) {
                     shell.publish((self.on)(SMsg::Key(k)));
@@ -2970,16 +3633,18 @@ impl<'a, M: Clone + 'a> Widget<M, Theme, Renderer> for Board<'a, M> {
             }
             _ => {}
         }
-        self.content.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
+        self.content.as_widget_mut().update(&mut tree.children[0], event, layout, mouse::Cursor::Unavailable, renderer, clipboard, shell, viewport);
     }
     fn mouse_interaction(&self, _tree: &Tree, layout: Layout<'_>, cursor: mouse::Cursor, _viewport: &Rectangle, _renderer: &Renderer) -> mouse::Interaction {
         match cursor.position_over(layout.bounds()) {
+            Some(pt) if self.grips.iter().any(|g| g.at.contains(pt)) => self.grips.iter().find(|g| g.at.contains(pt)).map(|g| g.cursor()).unwrap_or_default(),
             Some(pt) if self.hits.iter().any(|(r, _)| r.contains(pt)) => mouse::Interaction::Grab,
             _ => mouse::Interaction::None,
         }
     }
-    fn overlay<'b>(&'b mut self, tree: &'b mut Tree, layout: Layout<'b>, renderer: &Renderer, viewport: &Rectangle, translation: Vector) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(&mut tree.children[0], layout, renderer, viewport, translation)
+    fn overlay<'b>(&'b mut self, _tree: &'b mut Tree, _layout: Layout<'b>, _renderer: &Renderer, _viewport: &Rectangle, _translation: Vector) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
+        // none of the app's own lists or menus open over its editing
+        None
     }
 }
 
@@ -3016,7 +3681,7 @@ fn note<'a, M: 'a>(p: &Pal, s: String) -> Element<'a, M> {
 /// A toolbar button (board 1 and 3's: dark, rounded; Keep this in the accent).
 fn tbtn<'a, M: Clone + 'a>(p: &Pal, label: String, on: bool, primary: bool, msg: Option<M>) -> Element<'a, M> {
     let p = *p;
-    let fg = if primary { p.ink } else if on { p.accent } else { p.text };
+    let fg = if primary { p.ink } else if msg.is_none() { p.muted } else if on { p.accent } else { p.text };
     let bg = if primary { p.accent } else { Pal::mix(p.panel, p.text, 0.04) };
     let c = container(tm(label, 14.0, fg).wrapping(Wrapping::None)).padding(Padding { top: 7.0, right: 14.0, bottom: 7.0, left: 14.0 }).style(ui::boxed(bg, p.r(8.0), Some((if primary { p.accent } else if on { Pal::a(p.accent, 0.6) } else { Pal::a(p.line, 0.9) }, 1.0))));
     match msg {
@@ -3048,6 +3713,7 @@ fn editor<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, body: Element<'a, M>, map
     let geo = d.geo.borrow();
     let root = geo.page(st.root).unwrap_or_default();
     let (ox, oy) = (root.x, root.y);
+    let stage = Stage::of(root, st.win_open, st.panel && st.pick.is_some());
     let sm_ = {
         let m = map.clone();
         Rc::new(move |x: SMsg| m(DMsg::Studio(x))) as Rc<dyn Fn(SMsg) -> M + 'a>
@@ -3055,177 +3721,187 @@ fn editor<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, body: Element<'a, M>, map
     let s = |x: SMsg| sm_(x);
     // what can be picked: blocks dragged in first (they're small), then the parts, smallest first
     let mut hits: Vec<(Rectangle, Sel)> = Vec::new();
+    let mut grips: Vec<Grip> = Vec::new();
     let mut marks: Vec<Mark> = Vec::new();
     let mut layer: Vec<Element<'a, M>> = Vec::new();
     let at = |e: Element<'a, M>, x: f32, y: f32| -> Element<'a, M> { pin(e).x(x - ox).y(y - oy).into() };
-    let mut adds: Vec<&Rec> = geo.now().filter(|r| r.kind == 2).collect();
-    adds.sort_by(|a, b| rr(a.rect).area().total_cmp(&rr(b.rect).area()));
-    for r in &adds {
+    let dragging = st.drag.as_ref().map(|d| d.moved).unwrap_or(false);
+    let soft = Pal::a(p.accent, 0.45);
+    let mut found: Vec<(Rectangle, Sel, String, R, bool)> = Vec::new();
+    for r in geo.now().filter(|r| r.kind == 2) {
         if let Some(pg) = d.pages.iter().find(|x| x.id == r.page) {
-            hits.push((r.rect, Sel::Add(pg.id, r.id.clone())));
-            let picked = st.pick == Some(Sel::Add(pg.id, r.id.clone()));
-            marks.push(if picked { Mark::Ring(r.rect, p.accent, 2.0) } else { Mark::Dash(r.rect, Pal::a(p.accent, 0.55)) });
+            found.push((r.rect, Sel::Add(pg.id, r.id.clone()), r.title.clone(), geo.page(r.page).unwrap_or_default(), !r.part.is_empty()));
         }
     }
-    let mut parts: Vec<&Rec> = geo.now().filter(|r| r.kind == 1 && d.pages.iter().any(|x| x.id == r.page)).collect();
-    parts.sort_by(|a, b| rr(a.rect).area().total_cmp(&rr(b.rect).area()));
-    let mut handles: Vec<(f32, f32)> = Vec::new();
-    for r in &parts {
-        let holder = geo.holder(r);
+    let small_first = |v: &mut Vec<(Rectangle, Sel, String, R, bool)>| v.sort_by(|a, b| rr(a.0).area().total_cmp(&rr(b.0).area()));
+    small_first(&mut found);
+    let mut parts: Vec<(Rectangle, Sel, String, R, bool)> = Vec::new();
+    for r in geo.now().filter(|r| r.kind == 1 && d.pages.iter().any(|x| x.id == r.page)) {
         let Some(id) = d.pages.iter().find(|x| x.id == r.page).and_then(|x| x.blocks.iter().find(|b| b.id == r.id)).map(|b| b.id) else { continue };
-        let page = d_id(d.pages, r.page);
-        let sel = Sel::Part(page, id);
-        let picked = st.pick.as_ref() == Some(&sel);
-        if holder {
-            marks.push(Mark::Dash(r.rect, Pal::a(p.accent, 0.25)));
+        if geo.holder(r) {
             continue;
         }
-        hits.push((r.rect, sel.clone()));
-        let inset = Rectangle { x: r.rect.x + 2.0, y: r.rect.y + 2.0, width: (r.rect.width - 4.0).max(0.0), height: (r.rect.height - 4.0).max(0.0) };
-        marks.push(Mark::Dash(inset, p.accent));
+        parts.push((r.rect, Sel::Part(d_id(d.pages, r.page), id), r.title.clone(), geo.page(r.page).unwrap_or_default(), false));
+    }
+    small_first(&mut parts);
+    found.extend(parts);
+    for (raw, sel, title, page, in_bar) in &found {
+        let (raw, app) = (*raw, rr(*raw));
+        let r = stage.to(raw);
+        let picked = st.pick.as_ref() == Some(sel);
+        hits.push((r, sel.clone()));
+        // a button in a bar is only made wider or narrower, from its right edge
+        let moves = if *in_bar { [false, picked, false, false] } else { [Side::Left, Side::Right, Side::Top, Side::Bottom].map(|x| sm::side_moves(&app, x, *page)) };
+        let g = grips_of(sel, r, moves, picked);
         if picked {
-            marks.push(Mark::Ring(inset, p.accent, 2.0));
-            marks.push(Mark::Fill(inset, Pal::a(p.accent, 0.06)));
-        }
-        let rect_r = rr(r.rect);
-        // its label: under it, inside the window
-        let txt = part_label(&r.title, &rect_r);
-        let lx = r.rect.x + 2.0;
-        let below = r.rect.y + r.rect.height + 2.0;
-        let ly = if below + 20.0 <= root.y + root.h { below } else { (r.rect.y + r.rect.height - 22.0).max(r.rect.y) };
-        layer.push(at(label(&p, txt), lx, ly));
-        // its edges' handles (a part's sides that aren't the window's), and all four on the one picked
-        let sides: Vec<Side> = if picked {
-            vec![Side::Left, Side::Right, Side::Top, Side::Bottom]
-        } else if rect_r.is_bar() && rect_r.across() {
-            Vec::new()
-        } else {
-            vec![Side::Left, Side::Right]
-        };
-        for side in sides {
-            let (hx, hy) = match side {
-                Side::Left => (r.rect.x, r.rect.y + r.rect.height / 2.0),
-                Side::Right => (r.rect.x + r.rect.width, r.rect.y + r.rect.height / 2.0),
-                Side::Top => (r.rect.x + r.rect.width / 2.0, r.rect.y),
-                Side::Bottom => (r.rect.x + r.rect.width / 2.0, r.rect.y + r.rect.height),
-            };
-            let at_edge = match side {
-                Side::Left => (hx - root.x).abs() < 3.0,
-                Side::Right => (root.x + root.w - hx).abs() < 3.0,
-                Side::Top => (hy - root.y).abs() < 3.0,
-                Side::Bottom => (root.y + root.h - hy).abs() < 3.0,
-            };
-            if (at_edge && !picked) || handles.iter().any(|(x, y)| (x - hx).abs() < 12.0 && (y - hy).abs() < 40.0) {
-                continue;
-            }
-            handles.push((hx, hy));
-            let cur = if matches!(side, Side::Left | Side::Right) { mouse::Interaction::ResizingHorizontally } else { mouse::Interaction::ResizingVertically };
-            let h: Element<'a, M> = mouse_area(container(Space::new().width(Length::Fixed(10.0)).height(Length::Fixed(10.0))).style(ui::boxed(p.accent, 2.0, Some((p.ink, 1.0)))))
-                .on_press(s(SMsg::GrabSide(sel.clone(), side)))
-                .interaction(cur)
-                .into();
-            layer.push(at(h, hx - 5.0, hy - 5.0));
-        }
-    }
-    // a pane dragged in: its edges size it too
-    if let Some(Sel::Add(pg, u)) = &st.pick {
-        if let Some(r) = geo.add(pg, u) {
-            for side in [Side::Left, Side::Right, Side::Top, Side::Bottom] {
-                let (hx, hy) = match side {
-                    Side::Left => (r.x, r.y + r.h / 2.0),
-                    Side::Right => (r.right(), r.y + r.h / 2.0),
-                    Side::Top => (r.x + r.w / 2.0, r.y),
-                    Side::Bottom => (r.x + r.w / 2.0, r.bottom()),
+            // the one picked: the ring, its grips, its name with what it is now, and − to take it away
+            marks.push(Mark::Fill(r, Pal::a(p.accent, 0.07)));
+            marks.push(Mark::Ring(r, p.accent, 3.0));
+            let ink = Color { a: 0.35, ..Color::BLACK };
+            let (cx, cy) = (r.x + r.width / 2.0, r.y + r.height / 2.0);
+            for x in &g {
+                let edge = |s: Side| match s {
+                    Side::Left => r.x,
+                    Side::Right => r.x + r.width,
+                    Side::Top => r.y,
+                    Side::Bottom => r.y + r.height,
                 };
-                let cur = if matches!(side, Side::Left | Side::Right) { mouse::Interaction::ResizingHorizontally } else { mouse::Interaction::ResizingVertically };
-                let h: Element<'a, M> = mouse_area(container(Space::new().width(Length::Fixed(10.0)).height(Length::Fixed(10.0))).style(ui::boxed(p.accent, 2.0, Some((p.ink, 1.0)))))
-                    .on_press(s(SMsg::GrabSide(Sel::Add(pg, u.clone()), side)))
-                    .interaction(cur)
-                    .into();
-                layer.push(at(h, hx - 5.0, hy - 5.0));
+                let (dx, dy, w, h) = match (x.a, x.b) {
+                    (a, Some(b)) => (edge(a), edge(b), 14.0, 14.0),
+                    (a @ (Side::Left | Side::Right), None) => (edge(a), cy, 10.0, 30.0_f32.min(r.height / 2.0).max(10.0)),
+                    (a, None) => (cx, edge(a), 30.0_f32.min(r.width / 2.0).max(10.0), 10.0),
+                };
+                marks.push(Mark::Dot(Rectangle { x: dx - w / 2.0, y: dy - h / 2.0, width: w, height: h }, Color::WHITE, ink));
             }
+            if !dragging {
+                let words = format!("{} · {} × {} · Options", short(title), app.w.round() as i64, app.h.round() as i64);
+                let w = words.chars().count() as f32 * 7.2 + 22.0;
+                let chip = mouse_area(container(tm(words, 13.0, p.ink).wrapping(Wrapping::None)).padding(Padding { top: 4.0, right: 11.0, bottom: 4.0, left: 11.0 }).style(ui::boxed(p.accent, 13.0, None)))
+                    .on_press(s(SMsg::RMenu(sel.clone(), app.x + app.w / 2.0, app.y)))
+                    .interaction(mouse::Interaction::Pointer);
+                let all = stage.all();
+                let y = if r.y - 34.0 >= oy + STAGE_TOP - 26.0 { r.y - 34.0 } else { (r.y + r.height + 8.0).min(all.y + all.height - 30.0) };
+                layer.push(at(chip.into(), (r.x + (r.width - w) / 2.0).clamp(ox + 4.0, (ox + root.w - w - 4.0).max(ox + 4.0)), y));
+                let minus = mouse_area(container(container(Space::new()).width(Length::Fixed(11.0)).height(Length::Fixed(3.0)).style(ui::boxed(Color::from_rgb8(0x1b, 0x1b, 0x22), 1.5, None))).center_x(Length::Fixed(26.0)).center_y(Length::Fixed(26.0)).style(ui::boxed(Color::from_rgb8(0xf2, 0xf2, 0xf5), 13.0, Some((ink, 1.0)))))
+                    .on_press(s(SMsg::TakeOut(sel.clone())))
+                    .interaction(mouse::Interaction::Pointer);
+                // on its corner, clear of the corner's own grip
+                layer.push(at(minus.into(), (r.x + 14.0).min(r.x + r.width - 26.0).max(r.x - 13.0), r.y + 8.0_f32.min((r.height - 26.0).max(0.0) / 2.0)));
+            }
+            grips.splice(0..0, g);
+        } else {
+            marks.push(Mark::Dash(r, soft));
+            // its name, quietly, where there's room for it
+            let name = part_label(title, &app);
+            let w = name.chars().count() as f32 * 7.0 + 16.0;
+            if !dragging && !*in_bar && r.width >= w && r.height >= 44.0 {
+                layer.push(at(label(&p, name), r.x + 5.0, r.y + r.height - 23.0));
+            }
+            grips.extend(g);
         }
     }
-    // the drag: the lit line where it lands (and where), the free place, the guide and its note, the block itself
-    if let Some(dr) = &st.drag {
-        if dr.moved {
-            match &dr.target {
-                Some(Target::Bar { line, say, .. }) => {
-                    marks.push(Mark::Fill(*line, p.accent));
-                    marks.push(Mark::Fill(Rectangle { x: line.x - 2.0, y: line.y - 2.0, width: line.width + 4.0, height: line.height + 4.0 }, Pal::a(p.accent, 0.25)));
-                    layer.push(at(note(&p, say.clone()), line.x + 14.0, line.y + line.height + 10.0));
-                }
-                Some(Target::Free { abs, .. }) => {
-                    marks.push(Mark::Fill(*abs, Pal::a(p.accent, 0.08)));
-                    marks.push(Mark::Dash(*abs, p.accent));
-                }
-                None => {}
+    // the drag: the lit line where it lands, the place the others have made for it, the guide and its note
+    if let Some(dr) = st.drag.as_ref().filter(|d| d.moved) {
+        // where a note may go to: up to the blocks beside the stage
+        let room = if stage.side > 0.0 && !stage.narrow { let all = stage.all(); (all.x + all.width).min(ox + root.w) } else { ox + root.w };
+        let hand = stage.to(Rectangle { x: st.pointer.0, y: st.pointer.1, width: 0.0, height: 0.0 });
+        match &dr.target {
+            Some(Target::Bar { line, say, .. }) => {
+                let l = stage.to(*line);
+                let l = Rectangle { width: l.width.max(3.0), height: l.height.max(3.0), ..l };
+                marks.push(Mark::Fill(l, p.accent));
+                marks.push(Mark::Fill(Rectangle { x: l.x - 2.0, y: l.y - 2.0, width: l.width + 4.0, height: l.height + 4.0 }, Pal::a(p.accent, 0.25)));
+                let w = say.chars().count() as f32 * 7.2 + 24.0;   // (never under the blocks beside the stage)
+                layer.push(at(note(&p, say.clone()), (l.x + 14.0).clamp(ox + 4.0, (room - w - 4.0).max(ox + 4.0)), l.y + l.height + 10.0));
             }
-            if let Some(g) = &dr.guide {
-                marks.push(Mark::Fill(g.line, BLUE));
-                let w = (g.note.chars().count() as f32 * 7.2 + 24.0).min(520.0);
-                let x = if g.at.x - w < root.x + 8.0 { g.at.x + 12.0 } else { g.at.x - w };
-                let x = if matches!(dr.kind, DragKind::Side(..)) { x } else { g.at.x };
-                layer.push(at(note(&p, g.note.clone()), x, g.at.y));
+            Some(Target::Free { abs, .. }) => {
+                let a = stage.to(*abs);
+                marks.push(Mark::Fill(a, Pal::a(p.accent, 0.08)));
+                marks.push(Mark::Dash(a, p.accent));
             }
-            let ghost = match &dr.kind {
-                DragKind::Tile(block, title) => Some((block.clone(), title.clone())),
-                DragKind::Add(pg, u) => d.studio_page(pg).and_then(|x| x.add(u)).map(|a| (a.block.clone(), a.title.clone())),
-                _ => None,
-            };
-            if let Some((block, title)) = ghost {
-                layer.push(at(ghost_el(&p, &block, title), st.pointer.0 - 30.0, st.pointer.1 - 26.0));
+            Some(Target::Dock { abs, say, .. }) => {
+                let a = stage.to(*abs);
+                marks.push(Mark::Fill(a, Pal::a(p.accent, 0.28)));
+                marks.push(Mark::Ring(a, p.accent, 3.0));
+                let w = say.chars().count() as f32 * 7.2 + 24.0;
+                layer.push(at(note(&p, say.clone()), (a.x + (a.width - w) / 2.0).clamp(ox + 4.0, (room - w - 4.0).max(ox + 4.0)), a.y + (a.height / 2.0 - 40.0).max(4.0)));
             }
+            None => {}
+        }
+        if let Some(g) = &dr.guide {
+            let l = stage.to(g.line);
+            marks.push(Mark::Fill(Rectangle { width: l.width.max(1.0), height: l.height.max(1.0), ..l }, BLUE));
+            let w = (g.note.chars().count() as f32 * 7.2 + 24.0).min(520.0);
+            let q = stage.to(Rectangle { x: g.at.x, y: g.at.y, width: 0.0, height: 0.0 });
+            let x = if matches!(dr.kind, DragKind::Side(..)) && q.x - w >= ox + 8.0 { q.x - w } else { q.x + 12.0 };
+            layer.push(at(note(&p, g.note.clone()), x.min(room - w).max(ox), q.y));
+        }
+        let ghost = match &dr.kind {
+            DragKind::Tile(block, title) => Some((block.clone(), title.clone())),
+            DragKind::Add(pg, u) => d.studio_page(pg).and_then(|x| x.add(u)).map(|a| (a.block.clone(), a.title.clone())),
+            DragKind::Part(pg, id) if !st.free => Some((String::new(), d.sel_title(&Sel::Part(pg, id)))),
+            _ => None,
+        };
+        if let Some((block, title)) = ghost {
+            layer.push(at(ghost_el(&p, &block, title), hand.x + 12.0, hand.y + 14.0));
         }
     }
-    // the blocks window (its own window, moved by its title), unless the side panel is open where it sits
-    if st.win_open && !st.panel {
-        let (wx, wy) = st.win.unwrap_or_else(|| win_default(root));
-        layer.push(pin(blocks_window(d, st, &p, &sm_)).x(wx).y(wy).into());
-    }
-    // the side panel (Right-click any part › Customize)
-    if st.panel {
+    // beside it: the app's blocks, or the picked part's settings (Right-click any part › Customize)
+    let side_h = (root.h - STAGE_TOP - STAGE_EDGE).max(200.0);
+    let side_x = (root.w - stage.side - STAGE_EDGE).max(0.0);
+    if st.panel && st.pick.is_some() {
         if let Some(sel) = st.pick.clone() {
-            let w = 600.0_f32.min(root.w * 0.56);
             let panel = side_panel(d, st, &p, &sel, &sm_);
-            layer.push(pin(container(panel).width(Length::Fixed(w)).height(Length::Fixed((root.h - 96.0).max(200.0)))).x((root.w - w - 16.0).max(0.0)).y(16.0).into());
+            layer.push(pin(container(panel).width(Length::Fixed(stage.side)).height(Length::Fixed(side_h))).x(side_x).y(STAGE_TOP).into());
         }
+    } else if st.win_open && !(stage.narrow && dragging) {
+        layer.push(pin(container(blocks_window(d, st, &p, &sm_)).width(Length::Fixed(stage.side)).height(Length::Fixed(side_h))).x(side_x).y(STAGE_TOP).into());
     }
-    // the toolbar along the bottom, its line over it, and what it says
-    let bar = toolbar(d, st, &p, &sm_);
-    let line = container(ts("THE SAME IN EVERY HEARTH APP · SETTINGS · TASK MANAGER · CAPTURE · NOTES · STORE … · RIGHT-CLICK ANY PART › CUSTOMIZE", 10.5, p.muted).wrapping(Wrapping::None))
-        .padding(Padding { top: 3.0, right: 10.0, bottom: 3.0, left: 10.0 })
-        .style(ui::boxed(Pal::a(p.bg, 0.85), 4.0, Some((Pal::a(p.line, 0.8), 1.0))));
-    let mut foot = Column::new().spacing(8.0).align_x(iced::Center);
-    if !st.note.is_empty() {
-        foot = foot.push(container(t(st.note.clone(), 13.0, if st.bad { p.danger } else { p.text })).padding(Padding { top: 4.0, right: 10.0, bottom: 4.0, left: 10.0 }).style(ui::boxed(Pal::a(p.panel, 0.95), 6.0, Some((if st.bad { p.danger } else { p.line }, 1.0)))));
-    }
+    // the toolbar along the top (what it opens under it), and one line under the window saying what to do
+    let mut head = Column::new().spacing(8.0).align_x(iced::Center).push(opaque(toolbar(st, &p, root.w, &sm_)));
     if st.pop != Pop::None {
-        foot = foot.push(opaque(pop_el(d, st, &p, &sm_)));
+        head = head.push(opaque(pop_el(d, st, &p, &sm_)));
     }
-    foot = foot.push(line).push(opaque(bar));
-    layer.push(container(foot).width(Length::Fill).height(Length::Fill).align_x(iced::Center).align_y(iced::Bottom).padding(Padding { top: 0.0, right: 0.0, bottom: 14.0, left: 0.0 }).into());
+    layer.push(container(head).width(Length::Fill).align_x(iced::Center).padding(Padding { top: 10.0, right: 8.0, bottom: 0.0, left: 8.0 }).into());
+    let say = if !st.note.is_empty() {
+        st.note.clone()
+    } else if matches!(st.drag.as_ref().map(|d| &d.kind), Some(DragKind::Part(..))) {
+        "The others make room. Hold Alt to put it anywhere, over them too. Esc puts it back.".to_string()
+    } else {
+        "Drag a part to move it · drag any edge to size it · press or drag a block to add it · right-click for more".to_string()
+    };
+    let foot = container(t(say, 13.0, if st.bad { p.danger } else { p.text }).wrapping(Wrapping::None)).padding(Padding { top: 5.0, right: 14.0, bottom: 5.0, left: 14.0 }).style(ui::boxed(Pal::a(p.panel, 0.95), 14.0, Some((if st.bad { p.danger } else { p.line }, 1.0))));
+    let foot_w = if stage.narrow || stage.side <= 0.0 { root.w } else { side_x };
+    layer.push(container(container(foot).width(Length::Fixed(foot_w.max(50.0))).align_x(iced::Center).clip(true)).height(Length::Fill).align_y(iced::Bottom).padding(Padding { top: 0.0, right: 0.0, bottom: 9.0, left: 0.0 }).into());
     // the right-click menu
     if let Some((sel, mx, my)) = &st.menu {
         let m = part_menu(d, st, &p, sel, &sm_);
-        let x = (mx - ox).min(root.w - 250.0).max(0.0);
-        let y = (my - oy).min(root.h - 300.0).max(0.0);
+        let q = stage.to(Rectangle { x: *mx, y: *my, width: 0.0, height: 0.0 });
+        let x = (q.x - ox).min(root.w - 260.0).max(0.0);
+        let y = (q.y - oy).min(root.h - if st.moveto { 420.0 } else { 270.0 }).max(0.0);
         layer.push(pin(opaque(m)).x(x).y(y).into());
     }
     // while something's dragged: everything the pointer does goes to it
-    if st.drag.is_some() {
+    if let Some(dr) = &st.drag {
         let m1 = sm_.clone();
+        let cur = match &dr.kind {
+            DragKind::Side(sel, a, b) => Grip { at: Rectangle::default(), sel: sel.clone(), a: *a, b: *b }.cursor(),
+            _ => mouse::Interaction::Grabbing,
+        };
         layer.push(
             mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
-                .on_move(move |pt: Point| m1(SMsg::Move(pt.x + ox, pt.y + oy)))
+                .on_move(move |pt: Point| {
+                    let (x, y) = stage.back(pt.x + ox, pt.y + oy);
+                    m1(SMsg::Move(x, y))
+                })
                 .on_release(s(SMsg::Release))
-                .interaction(mouse::Interaction::Grabbing)
+                .interaction(cur)
                 .into(),
         );
     }
     let seen = geo.hash();
     drop(geo);
-    let board = Element::new(Board { content: body, hits, marks, on: sm_.clone(), geo: &d.geo, seen });
+    let board = Element::new(Board { content: body, stage, back: Pal::mix(p.bg, Color::BLACK, 0.45), edge: p.accent, grips, hits, marks, on: sm_.clone(), geo: &d.geo, seen });
     stack![board, stack(layer).width(Length::Fill).height(Length::Fill)].into()
 }
 
@@ -3264,10 +3940,10 @@ fn trying_bar<'a, M: Clone + 'a>(p: &Pal, body: Element<'a, M>, map: Mp<'a, M>) 
     let s = |x: SMsg| map(DMsg::Studio(x));
     let bar = container(
         row![
-            t("Trying it · nothing is kept until Keep this", 13.0, p.text).wrapping(Wrapping::None),
+            t("Trying it · nothing is kept until Done", 13.0, p.text).wrapping(Wrapping::None),
             tbtn(&p, "Back to editing".into(), false, false, Some(s(SMsg::Back))),
             tbtn(&p, "Cancel".into(), false, false, Some(s(SMsg::Cancel))),
-            tbtn(&p, "Keep this".into(), false, true, Some(s(SMsg::Keep))),
+            tbtn(&p, "Done".into(), false, true, Some(s(SMsg::Keep))),
         ]
         .spacing(10.0)
         .align_y(iced::Center),
@@ -3277,43 +3953,54 @@ fn trying_bar<'a, M: Clone + 'a>(p: &Pal, body: Element<'a, M>, map: Mp<'a, M>) 
     stack![body, container(opaque(bar)).width(Length::Fill).height(Length::Fill).align_x(iced::Center).align_y(iced::Bottom).padding(16.0)].into()
 }
 
-/// The toolbar: Undo, Redo, Snap to grid · 8 px, Guides, Layers, Start from, Menus…, Cancel, Try it, Keep this.
-fn toolbar<'a, M: Clone + 'a>(_d: &'a Describe, st: &'a Studio, p: &Pal, sm_: &Rc<dyn Fn(SMsg) -> M + 'a>) -> Element<'a, M> {
+/// The toolbar: Undo, Redo, Snap to grid · 8 px, Guides, Layers, Start from, Menus…, Blocks, Cancel, Try it, Done. A
+/// narrow window keeps the ones that matter and has the rest under More.
+fn toolbar<'a, M: Clone + 'a>(st: &'a Studio, p: &Pal, width: f32, sm_: &Rc<dyn Fn(SMsg) -> M + 'a>) -> Element<'a, M> {
+    let p = *p;
+    let s = |x: SMsg| sm_(x);
+    let wide = width >= 1700.0; // (Dec 22, "the blocks are confusing": in most windows only what's needed is out, the rest under More)
+    let mut r = Row::new().spacing(8.0).align_y(iced::Center);
+    r = r.push(tbtn(&p, "↶ Undo".into(), false, false, if st.s.undo.is_empty() { None } else { Some(s(SMsg::Undo)) }));
+    r = r.push(tbtn(&p, "↷ Redo".into(), false, false, if st.s.redo.is_empty() { None } else { Some(s(SMsg::Redo)) }));
+    r = r.push(vsep(&p));
+    if wide {
+        for e in tools(st, &p, sm_) {
+            r = r.push(e);
+        }
+    } else {
+        r = r.push(tbtn(&p, "More ▾".into(), st.pop == Pop::More, false, Some(s(SMsg::Pop(Pop::More)))));
+    }
+    r = r.push(tbtn(&p, "▤ Blocks".into(), st.win_open && !st.panel, false, Some(s(SMsg::WinToggle))));
+    r = r.push(vsep(&p));
+    r = r.push(tbtn(&p, "Cancel".into(), false, false, Some(s(SMsg::Cancel))));
+    r = r.push(tbtn(&p, "Try it".into(), false, false, Some(s(SMsg::Try))));
+    r = r.push(tbtn(&p, if st.busy { "Keeping…".into() } else { "Done".into() }, false, true, if st.busy { None } else { Some(s(SMsg::Keep)) }));
+    container(r).padding(Padding { top: 6.0, right: 8.0, bottom: 6.0, left: 8.0 }).style(ui::boxed(Pal::a(p.bg2, 0.97), p.r(12.0), Some((p.line, 1.0)))).into()
+}
+
+/// Snap to grid, Guides, Layers, Start from, Menus…: in the toolbar, or under More.
+fn tools<'a, M: Clone + 'a>(st: &'a Studio, p: &Pal, sm_: &Rc<dyn Fn(SMsg) -> M + 'a>) -> Vec<Element<'a, M>> {
     let p = *p;
     let s = |x: SMsg| sm_(x);
     let start = sm::STARTS.iter().find(|x| x.0 == st.start).map(|x| x.1).unwrap_or("Hearth");
     let start = if start.len() > 18 { start.split(' ').next().unwrap_or(start) } else { start };
-    let snap = {
-        let fg = if st.s.snap { p.accent } else { p.text };
-        let c = container(
-            row![
-                mouse_area(tm("▦ Snap to grid", 14.0, fg).wrapping(Wrapping::None)).on_press(s(SMsg::Snap)).interaction(mouse::Interaction::Pointer),
-                mouse_area(tm(format!(" · {} px", st.s.grid), 14.0, fg).wrapping(Wrapping::None)).on_press(s(SMsg::Grid)).interaction(mouse::Interaction::Pointer)
-            ]
-            .align_y(iced::Center),
-        )
-        .padding(Padding { top: 7.0, right: 14.0, bottom: 7.0, left: 14.0 })
-        .style(ui::boxed(Pal::mix(p.panel, p.text, 0.04), p.r(8.0), Some((if st.s.snap { Pal::a(p.accent, 0.6) } else { Pal::a(p.line, 0.9) }, 1.0))));
-        Element::from(c)
-    };
-    let r = row![
-        tbtn(&p, "↶ Undo".into(), false, false, Some(s(SMsg::Undo))),
-        tbtn(&p, "↷ Redo".into(), false, false, Some(s(SMsg::Redo))),
-        vsep(&p),
-        snap,
+    let fg = if st.s.snap { p.accent } else { p.text };
+    let snap = container(
+        row![
+            mouse_area(tm("▦ Snap to grid", 14.0, fg).wrapping(Wrapping::None)).on_press(s(SMsg::Snap)).interaction(mouse::Interaction::Pointer),
+            mouse_area(tm(format!(" · {} px", st.s.grid), 14.0, fg).wrapping(Wrapping::None)).on_press(s(SMsg::Grid)).interaction(mouse::Interaction::Pointer)
+        ]
+        .align_y(iced::Center),
+    )
+    .padding(Padding { top: 7.0, right: 14.0, bottom: 7.0, left: 14.0 })
+    .style(ui::boxed(Pal::mix(p.panel, p.text, 0.04), p.r(8.0), Some((if st.s.snap { Pal::a(p.accent, 0.6) } else { Pal::a(p.line, 0.9) }, 1.0))));
+    vec![
+        snap.into(),
         tbtn(&p, "┼ Guides".into(), st.s.guides, false, Some(s(SMsg::Guides))),
         tbtn(&p, "◫ Layers".into(), st.pop == Pop::Layers, false, Some(s(SMsg::Pop(Pop::Layers)))),
-        vsep(&p),
         tbtn(&p, format!("Start from: {start} ▾"), st.pop == Pop::Start, false, Some(s(SMsg::Pop(Pop::Start)))),
         tbtn(&p, "Menus…".into(), st.pop == Pop::Menus, false, Some(s(SMsg::Pop(Pop::Menus)))),
-        vsep(&p),
-        tbtn(&p, "Cancel".into(), false, false, Some(s(SMsg::Cancel))),
-        tbtn(&p, "Try it".into(), false, false, Some(s(SMsg::Try))),
-        tbtn(&p, if st.busy { "Keeping…".into() } else { "Keep this".into() }, false, true, if st.busy { None } else { Some(s(SMsg::Keep)) }),
     ]
-    .spacing(8.0)
-    .align_y(iced::Center);
-    container(r).padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 10.0 }).style(ui::boxed(Pal::a(p.bg2, 0.97), p.r(12.0), Some((p.line, 1.0)))).into()
 }
 
 /// The toolbar's pop-ups: Layers, Start from, Menus….
@@ -3389,6 +4076,12 @@ fn pop_el<'a, M: Clone + 'a>(d: &'a Describe, st: &'a Studio, p: &Pal, sm_: &Rc<
                 }
             }
         }
+        Pop::More => {
+            for e in tools(st, &p, sm_) {
+                c = c.push(e);
+            }
+            c = c.width(Length::Shrink);
+        }
         Pop::None => {}
     }
     container(scrollable(c).height(Length::Shrink)).max_height(420.0).padding(12.0).style(ui::boxed(Pal::a(p.panel, 0.98), p.r(12.0), Some((p.line, 1.0)))).into()
@@ -3434,13 +4127,52 @@ fn part_menu<'a, M: Clone + 'a>(d: &'a Describe, st: &'a Studio, p: &Pal, sel: &
             c = c.push(container(item(format!("› {n}"), p.text, Some(s(SMsg::MoveTo(sel.clone(), k))))).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 14.0 }));
         }
     }
-    c = c.push(item("Hide (keep it here)".into(), p.text, Some(s(SMsg::Hide(sel.clone())))));
-    c = c.push(item("Take it out".into(), p.danger, Some(s(SMsg::TakeOut(sel.clone())))));
+    c = c.push(item("Take it away".into(), p.danger, Some(s(SMsg::TakeOut(sel.clone())))));
     container(c).padding(6.0).style(ui::boxed(Pal::a(p.panel, 0.99), p.r(12.0), Some((p.line, 1.0)))).into()
 }
 
 /// The app's own blocks window: "Files' blocks", "drag into Files", Find a block (the count), All, Buttons, Panes,
 /// Info, Your own, and the blocks to drag in.
+/// The box Describe it is typed in (focused when it's asked for).
+const SAY_ID: &str = "hearth-blocks-say";
+
+/// Describe it, at the top of the blocks: your words, what it changed, and what it needs that Hearth can't do yet.
+fn say_box<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, sm_: &Rc<dyn Fn(SMsg) -> M + 'a>) -> Element<'a, M> {
+    let p = *p;
+    let s = |x: SMsg| sm_(x);
+    let input = text_input("What should change?", &d.text)
+        .id(SAY_ID)
+        .on_input({
+            let m = sm_.clone();
+            move |x| m(SMsg::SayText(x))
+        })
+        .on_submit(s(SMsg::SayMake))
+        .size(13.0)
+        .padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 10.0 });
+    let go = if d.busy { tbtn(&p, "Stop".into(), false, false, Some(s(SMsg::SayStop))) } else { tbtn(&p, "Make it".into(), false, true, if d.text.trim().is_empty() { None } else { Some(s(SMsg::SayMake)) }) };
+    let mut c = Column::new().spacing(8.0).push(row![ui::glyph(G::Asterisk, p.accent, 13.0, 2.0), tm("Describe it", 13.0, p.text)].spacing(7.0).align_y(iced::Center)).push(row![input, go].spacing(8.0).align_y(iced::Center));
+    let small = |x: String, col: Color| -> Element<'a, M> { t(x, 12.0, col).into() };
+    if d.busy {
+        c = c.push(small(crate::describe::wait_line(d.secs, &d.wait), if d.secs >= 20 { p.warn } else { p.muted }));
+    } else if !d.error.is_empty() {
+        c = c.push(small(d.error.clone(), p.danger));
+    } else if let Some(r) = &d.result {
+        let list = |k: &str| -> Vec<String> { r.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default() };
+        if r["kind"] == "app" {
+            let what = list("changes");
+            c = c.push(small(if what.is_empty() { "Done. Undo takes it back.".into() } else { format!("{}. Undo takes it back.", what.join(" · ").trim_end_matches('.')) }, p.good));
+        } else {
+            c = c.push(small(format!("Hearth can't do this yet: it needs {}.", list("needs").join(", ")), p.warn));
+            c = if d.said.is_empty() { c.push(tbtn(&p, "Send the idea to Hearth's makers".into(), false, false, Some(s(SMsg::SaySend)))) } else { c.push(small(d.said.clone(), p.good)) };
+        }
+    } else if !d.said.is_empty() {
+        c = c.push(small(d.said.clone(), p.muted));
+    } else {
+        c = c.push(small("Like: \"the sidebar on the right\" or \"hide the status bar\"".into(), p.muted));
+    }
+    container(c).width(Length::Fill).padding(11.0).style(ui::boxed(Pal::a(p.accent, 0.07), p.r(10.0), Some((Pal::a(p.accent, 0.35), 1.0)))).into()
+}
+
 fn blocks_window<'a, M: Clone + 'a>(d: &'a Describe, st: &'a Studio, p: &Pal, sm_: &Rc<dyn Fn(SMsg) -> M + 'a>) -> Element<'a, M> {
     let p = *p;
     let s = |x: SMsg| sm_(x);
@@ -3453,7 +4185,10 @@ fn blocks_window<'a, M: Clone + 'a>(d: &'a Describe, st: &'a Studio, p: &Pal, sm
     let q = st.find.to_lowercase();
     let hit = |title: &str| q.is_empty() || title.to_lowercase().contains(&q);
     let tile_el = |block: String, title: String, own: bool| -> Element<'a, M> {
-        let sq = container(Space::new()).width(Length::Fixed(18.0)).height(Length::Fixed(18.0)).style(ui::boxed(if own { p.accent } else { Pal::mix(p.text, p.bg, 0.12) }, 3.0, None));
+        let sq: Element<'a, M> = match kit.and_then(|k| k.tile_of(&block)) {
+            Some(tile) => ui::glyph(tile.icon, if own { p.accent } else { Pal::mix(p.text, p.bg, 0.12) }, 18.0, 1.7),
+            None => ui::glyph(if own { G::Pencil } else { G::Grid }, if own { p.accent } else { Pal::mix(p.text, p.bg, 0.12) }, 18.0, 1.7),
+        };
         let c = container(column![sq, t(title.clone(), 12.5, p.text).wrapping(Wrapping::None)].spacing(8.0).align_x(iced::Center))
             .center_x(Length::Fill)
             .padding(Padding { top: 12.0, right: 6.0, bottom: 11.0, left: 6.0 })
@@ -3473,6 +4208,21 @@ fn blocks_window<'a, M: Clone + 'a>(d: &'a Describe, st: &'a Studio, p: &Pal, sm
     let head = |s2: &'static str| -> Element<'a, M> { container(ts(s2, 11.0, p.muted).wrapping(Wrapping::None)).padding(Padding { top: 6.0, right: 0.0, bottom: 2.0, left: 0.0 }).into() };
     let mut body = Column::new().spacing(8.0);
     let k = st.kind;
+    // what was taken away, first: a press puts it back
+    let mut gone: Vec<Element<'a, M>> = Vec::new();
+    for pg in d.geo.borrow().pages() {
+        let Some(def) = d.pages.iter().find(|x| x.id == pg) else { continue };
+        let Some(pd) = st.s.draft.page(pg) else { continue };
+        let parts = def.blocks.iter().filter(|b| pd.part(b.id).map(|x| x.hidden).unwrap_or(false)).map(|b| (Sel::Part(def.id, b.id), short(b.title)));
+        let adds = pd.adds.iter().filter(|a| a.hidden).map(|a| (Sel::Add(def.id, a.uid.clone()), a.title.clone()));
+        for (sel, name) in parts.chain(adds).filter(|x| hit(&x.1)) {
+            let c = container(row![t("+", 15.0, p.accent), t(name, 13.0, p.text).wrapping(Wrapping::None)].spacing(9.0).align_y(iced::Center)).width(Length::Fill).padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 12.0 }).style(ui::boxed(Pal::a(p.accent, 0.10), p.r(8.0), Some((Pal::a(p.accent, 0.35), 1.0))));
+            gone.push(mouse_area(c).on_press(s(SMsg::BringBack(sel))).interaction(mouse::Interaction::Pointer).into());
+        }
+    }
+    if !gone.is_empty() {
+        body = body.push(head("TAKEN AWAY · PRESS TO PUT IT BACK")).push(Column::with_children(gone).spacing(6.0));
+    }
     if let Some(kit) = kit {
         if k == 0 || k == 1 {
             let tiles: Vec<Element<'a, M>> = kit.buttons.iter().filter(|x| hit(x.title)).map(|x| tile_el(format!("act:{}", x.id), x.title.to_string(), false)).collect();
@@ -3515,25 +4265,20 @@ fn blocks_window<'a, M: Clone + 'a>(d: &'a Describe, st: &'a Studio, p: &Pal, sm
     })
     .size(13.0)
     .padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 10.0 });
-    let title = mouse_area(
-        row![
-            container(Space::new()).width(Length::Fixed(12.0)).height(Length::Fixed(12.0)).style(ui::boxed(p.accent, 6.0, None)),
-            ts(format!("{poss} blocks"), 14.0, p.text).wrapping(Wrapping::None),
-            Space::new().width(Length::Fill),
-            t(format!("drag into {name}"), 13.0, p.muted).wrapping(Wrapping::None),
-            mouse_area(t("  ✕", 13.0, p.muted)).on_press(s(SMsg::WinToggle)).interaction(mouse::Interaction::Pointer),
-        ]
-        .spacing(10.0)
-        .align_y(iced::Center),
-    )
-    .on_press(s(SMsg::GrabWin))
-    .interaction(mouse::Interaction::Grab);
+    let title = row![
+        container(Space::new()).width(Length::Fixed(12.0)).height(Length::Fixed(12.0)).style(ui::boxed(p.accent, 6.0, None)),
+        ts(format!("{poss} blocks"), 14.0, p.text).wrapping(Wrapping::None),
+        Space::new().width(Length::Fill),
+        mouse_area(t("  ✕", 13.0, p.muted)).on_press(s(SMsg::WinToggle)).interaction(mouse::Interaction::Pointer),
+    ]
+    .spacing(10.0)
+    .align_y(iced::Center);
     let col = column![
         container(title).padding(Padding { top: 12.0, right: 14.0, bottom: 12.0, left: 14.0 }),
         ui::hline(Pal::a(p.line, 0.8)),
-        container(column![find, kr, scrollable(body).height(Length::Fixed(470.0))].spacing(12.0)).padding(Padding { top: 12.0, right: 14.0, bottom: 14.0, left: 14.0 })
+        container(column![container(say_box(d, &p, sm_)).padding(Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 0.0 }), find, kr.wrap(), scrollable(container(body).padding(Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 0.0 })).height(Length::Fill)].spacing(12.0)).height(Length::Fill).padding(Padding { top: 12.0, right: 6.0, bottom: 12.0, left: 14.0 })
     ];
-    opaque(container(col).width(Length::Fixed(380.0)).style(ui::boxed(Pal::a(p.bg2, 0.98), p.r(12.0), Some((p.line, 1.0)))))
+    opaque(container(col).width(Length::Fill).height(Length::Fill).style(ui::boxed(Pal::a(p.bg2, 0.98), p.r(12.0), Some((p.line, 1.0)))))
 }
 
 // ------------------------------------------------------------------ board 2's side panel, for any part
@@ -3964,51 +4709,141 @@ mod tests {
         assert!(!crate::describe::kept_file("files").exists());
     }
 
-    #[test]
-    fn a_pane_dropped_free_is_on_the_grid_and_a_side_dragged_sizes_it() {
-        let mut d = editing();
-        let _ = d.studio(SMsg::GrabTile("pane:preview".into(), "Preview".into()));
-        let _ = d.studio(SMsg::Move(800.0, 400.0));
-        let _ = d.studio(SMsg::Move(803.0, 413.0));
-        let Some(Target::Free { at, .. }) = d.st.as_ref().unwrap().drag.as_ref().unwrap().target.clone() else { panic!("free") };
-        assert_eq!(at.x % 8.0, 0.0, "snapped to the 8 px grid: {at:?}");
-        let _ = d.studio(SMsg::Release);
-        // the sidebar's edge dragged: its width (the app lays out the rest around it), lined up with the toolbar's Sort
-        let _ = d.studio(SMsg::GrabSide(Sel::Part("window", "sidebar"), Side::Right));
-        let _ = d.studio(SMsg::Move(303.0, 400.0));
-        let st = d.st.as_ref().unwrap();
-        let s = &st.s.draft.page("window").unwrap().part("sidebar").unwrap().style;
-        assert_eq!((s.wmode, s.w), ("fixed", 306), "lined up with Sort's left edge (306), not the grid's 304");
-        let note = &st.drag.as_ref().unwrap().guide.as_ref().unwrap().note;
-        assert_eq!(note, "Sidebar: 306 px · lined up with Sort");
-        let _ = d.studio(SMsg::Release);
-        assert_eq!(d.st.as_ref().unwrap().s.undo.len(), 2, "the pane, then the drag: one step each");
-        let _ = d.studio(SMsg::Undo);
-        assert!(d.st.as_ref().unwrap().s.draft.page("window").unwrap().part("sidebar").map(|p| p.style.w == 0).unwrap_or(true));
-        let _ = d.studio(SMsg::Redo);
-        assert_eq!(d.st.as_ref().unwrap().s.draft.page("window").unwrap().part("sidebar").unwrap().style.w, 306);
+    fn at(d: &Describe, id: &str) -> R {
+        d.studio_page("window").unwrap().part(id).unwrap().at.unwrap().resolve(1200.0, 800.0)
     }
 
     #[test]
-    fn a_part_moves_anywhere_and_cancel_keeps_nothing() {
+    fn a_pane_dropped_goes_beside_a_part_and_an_edge_follows_the_pointer() {
+        let mut d = editing();
+        let _ = d.studio(SMsg::GrabTile("pane:preview".into(), "Preview".into()));
+        let _ = d.studio(SMsg::Move(1300.0, 400.0));
+        let _ = d.studio(SMsg::Move(1150.0, 413.0));
+        let Some(Target::Dock { at: to, say, .. }) = d.st.as_ref().unwrap().drag.as_ref().unwrap().target.clone() else { panic!("beside the folder") };
+        assert_eq!(say, "Drop: right of folder");
+        let _ = d.studio(SMsg::Release);
+        assert!((at(&d, "folder").right() - to.x).abs() < 1.0, "the folder made room: nothing lies under the pane");
+        let _ = d.studio(SMsg::Undo);
+        // the sidebar's edge dragged from where it was taken hold of, lined up with the toolbar's Sort
+        let _ = d.studio(SMsg::GrabEdge(Sel::Part("window", "sidebar"), Side::Right, None, 218.0, 400.0));
+        let _ = d.studio(SMsg::Move(305.0, 400.0));
+        assert_eq!(at(&d, "sidebar").w, 306.0, "lined up with Sort's left edge (306), not the grid's 304");
+        assert_eq!((at(&d, "folder").x, at(&d, "toolbar").x), (306.0, 306.0), "what's against it makes room");
+        assert_eq!(d.st.as_ref().unwrap().drag.as_ref().unwrap().guide.as_ref().unwrap().note, "Sidebar: 306 px · lined up with Sort");
+        let _ = d.studio(SMsg::Release);
+        assert_eq!(d.st.as_ref().unwrap().s.undo.len(), 1, "one drag, one step");
+        let _ = d.studio(SMsg::Undo);
+        assert!(d.studio_page("window").and_then(|p| p.part("sidebar")).and_then(|p| p.at).is_none(), "as it was");
+    }
+
+    // The owner, Dec 22: a left edge dragged left used to make the part grow to the right.
+    #[test]
+    fn a_left_edge_goes_the_way_its_dragged() {
+        let mut d = editing();
+        let _ = d.studio(SMsg::GrabEdge(Sel::Part("window", "folder"), Side::Left, None, 216.0, 400.0));
+        let _ = d.studio(SMsg::Move(120.0, 400.0));
+        let _ = d.studio(SMsg::Release);
+        let f = at(&d, "folder");
+        assert_eq!((f.x, f.right()), (120.0, 1200.0));
+        assert_eq!(at(&d, "sidebar").w, 120.0);
+    }
+
+    #[test]
+    fn a_part_moved_makes_the_others_make_room_and_cancel_keeps_nothing() {
         let mut d = editing();
         let _ = d.studio(SMsg::Press(Sel::Part("window", "sidebar"), 100.0, 400.0));
-        let _ = d.studio(SMsg::Move(500.0, 430.0));
+        let _ = d.studio(SMsg::Move(700.0, 430.0));
+        let _ = d.studio(SMsg::Move(1150.0, 430.0));
         let _ = d.studio(SMsg::Release);
-        let pd = d.st.as_ref().unwrap().s.draft.page("window").unwrap().clone();
-        assert!(pd.moved(), "laid out by its parts' places now");
-        let side = pd.part("sidebar").unwrap().at.unwrap().resolve(1200.0, 800.0);
-        assert_eq!((side.x, side.w), (400.0, 216.0), "in the middle of the window, not on a side");
-        let folder = pd.part("folder").unwrap().at.unwrap().resolve(1200.0, 800.0);
-        assert_eq!((folder.x, folder.w), (216.0, 984.0), "the others stayed where they were drawn");
+        assert_eq!((at(&d, "sidebar").x, at(&d, "sidebar").w), (984.0, 216.0), "on the right, as wide as it was");
+        assert_eq!((at(&d, "folder").x, at(&d, "folder").w), (0.0, 984.0), "the folder took its place");
+        // Esc while something's dragged puts it back
+        let _ = d.studio(SMsg::Press(Sel::Part("window", "folder"), 500.0, 400.0));
+        let _ = d.studio(SMsg::Move(1100.0, 430.0));
+        let _ = d.studio(SMsg::Key(K::Esc));
+        assert!(d.st.is_some() && at(&d, "folder").x == 0.0);
+        // with Alt: anywhere, over the others
+        let _ = d.studio(SMsg::Free(true));
+        let _ = d.studio(SMsg::Press(Sel::Part("window", "sidebar"), 100.0, 400.0));
+        let _ = d.studio(SMsg::Move(500.0, 400.0));
+        let _ = d.studio(SMsg::Release);
+        assert_eq!(at(&d, "sidebar").x, 400.0);
+        let _ = d.studio(SMsg::Free(false));
+        let n = d.st.as_ref().unwrap().s.undo.len();
         let _ = d.studio(SMsg::Set(Sel::Part("window", "folder"), F::Corners(14.0)));
         let _ = d.studio(SMsg::Set(Sel::Part("window", "folder"), F::Words("Downloads · {count}".into())));
         let _ = d.studio(SMsg::Set(Sel::Part("window", "folder"), F::Words("Downloads · {count} here".into())));
-        assert_eq!(d.st.as_ref().unwrap().s.undo.len(), 3, "typing is one step");
+        assert_eq!(d.st.as_ref().unwrap().s.undo.len(), n + 2, "typing is one step");
         let _ = d.studio(SMsg::Cancel);
         assert!(d.st.is_none() && d.arr.is_none());
         assert!(d.studio_page("window").is_none(), "nothing kept");
         assert!(!crate::describe::kept_file("files").exists());
+    }
+
+    #[test]
+    fn a_block_pressed_goes_where_it_fits_and_once() {
+        let mut d = editing();
+        for _ in 0..2 {
+            let _ = d.studio(SMsg::GrabTile("pane:preview".into(), "Preview".into()));
+            let _ = d.studio(SMsg::Release);
+        }
+        let _ = d.studio(SMsg::GrabTile("act:sort-downloads".into(), "Sort my Downloads".into()));
+        let _ = d.studio(SMsg::Release);
+        let adds = &d.studio_page("window").unwrap().adds;
+        assert_eq!(adds.len(), 2, "one preview, however often it's pressed, and one button");
+        assert_eq!((adds[1].into.as_str(), adds[1].after.as_str()), ("toolbar", "view"), "at the end of the bar");
+    }
+
+    #[test]
+    fn taken_away_and_put_back() {
+        let mut d = editing();
+        let _ = d.studio(SMsg::TakeOut(Sel::Part("window", "sidebar")));
+        assert!(d.studio_page("window").unwrap().part("sidebar").unwrap().hidden);
+        let _ = d.studio(SMsg::BringBack(Sel::Part("window", "sidebar")));
+        assert!(!d.studio_page("window").unwrap().part("sidebar").unwrap().hidden);
+    }
+
+    #[test]
+    fn describe_it_moves_the_parts_right_there() {
+        let mut d = editing();
+        d.result = Some(json!({"ok": true, "kind": "app", "changes": ["the sidebar is on the right"], "layout": {"density": "roomy", "blocks": {"window": {
+            "sidebar": {"x": 9, "y": 0, "w": 3, "h": 12}, "folder": {"x": 0, "y": 1, "w": 9, "h": 11}, "toolbar": {"x": 0, "y": 0, "w": 9, "h": 1}}}}}));
+        d.studio_said();
+        assert!(at(&d, "sidebar").x > 800.0, "{:?}", at(&d, "sidebar"));
+        assert!(!sm::over(&["sidebar", "folder", "toolbar"].map(|x| at(&d, x))), "nothing over anything");
+        assert_eq!(d.knob("density"), "roomy", "the rest is shown as it's tried");
+        let _ = d.studio(SMsg::Undo);
+        assert!(d.result.is_none() && d.studio_page("window").and_then(|p| p.part("sidebar")).and_then(|p| p.at).is_none(), "one Undo takes all of it back");
+    }
+
+    #[test]
+    fn the_window_steps_back_and_nothing_covers_it() {
+        for (w, h) in [(1920.0, 1040.0), (1200.0, 800.0), (1000.0, 700.0), (820.0, 600.0)] {
+            let root = R::new(0.0, 0.0, w, h);
+            for (blocks, panel) in [(true, false), (false, false), (true, true)] {
+                let st = Stage::of(root, blocks, panel);
+                let a = st.all();
+                assert!(a.x >= 0.0 && a.y >= STAGE_TOP - 0.5 && a.y + a.height <= h - STAGE_FOOT + 0.5, "{w} x {h}: {a:?}");
+                if !st.narrow && st.side > 0.0 {
+                    assert!(a.x + a.width <= w - st.side - STAGE_EDGE + 0.5, "{w} x {h}: under what's beside it");
+                }
+                let (x, y) = st.back(a.x + a.width / 2.0, a.y + a.height / 2.0);
+                assert!((x - w / 2.0).abs() < 0.5 && (y - h / 2.0).abs() < 0.5, "the pointer finds what's under it");
+            }
+        }
+    }
+
+    #[test]
+    fn every_edge_can_be_taken_hold_of_along_all_of_it() {
+        let r = Rectangle { x: 100.0, y: 100.0, width: 200.0, height: 300.0 };
+        let g = grips_of(&Sel::Part("window", "sidebar"), r, [true, true, true, true], true);
+        let hit = |x: f32, y: f32| g.iter().find(|q| q.at.contains(Point::new(x, y))).map(|q| (q.a, q.b));
+        assert_eq!(hit(299.0, 130.0), Some((Side::Right, None)));
+        assert_eq!(hit(299.0, 370.0), Some((Side::Right, None)));
+        assert_eq!(hit(299.0, 399.0), Some((Side::Right, Some(Side::Bottom))), "a corner sizes both ways");
+        assert_eq!(hit(101.0, 101.0), Some((Side::Left, Some(Side::Top))));
+        assert_eq!(hit(200.0, 250.0), None, "its middle picks it up");
+        assert!(grips_of(&Sel::Part("window", "sidebar"), r, [false; 4], true).is_empty(), "the window's own edges can't be dragged");
     }
 
     #[test]

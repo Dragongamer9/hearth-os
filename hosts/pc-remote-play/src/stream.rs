@@ -18,6 +18,28 @@ use std::time::Duration;
 /// This stream goes through a connection Hearth Link opened for it (link::tunnel): closed when the stream ends.
 static TUNNELED: AtomicBool = AtomicBool::new(false);
 
+/// The stream that has the connection (its number): what it leaves behind is only cleaned up while it's still this one.
+#[cfg(feature = "stream")]
+static OWNER: AtomicU64 = AtomicU64::new(0);
+/// Held while a stream runs, so the next one starts when the last has let go of its connection.
+#[cfg(feature = "stream")]
+static TURN: Mutex<()> = Mutex::new(());
+
+/// Waits for the stream before to be over (Try again, a new quality), at most `limit`: one that's stuck asking a PC that
+/// doesn't answer never holds up the next.
+#[cfg(feature = "stream")]
+fn turn(limit: Duration) -> Option<std::sync::MutexGuard<'static, ()>> {
+    let until = std::time::Instant::now() + limit;
+    loop {
+        match TURN.try_lock() {
+            Ok(g) => return Some(g),
+            Err(std::sync::TryLockError::Poisoned(p)) => return Some(p.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) if std::time::Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
+            Err(std::sync::TryLockError::WouldBlock) => return None,
+        }
+    }
+}
+
 /// The stream going now runs through Hearth Link's own connection (not straight to the PC's address).
 pub fn tunneled() -> bool {
     TUNNELED.load(Ordering::Relaxed)
@@ -327,11 +349,19 @@ pub fn start(ask: Ask) {
     #[cfg(feature = "stream")]
     {
         let _ = std::thread::Builder::new().name("prp-stream".into()).spawn(move || {
-            let r = real::run(&ask, &tx, &ctl);
+            // The one before is let go first: it used to close its connection up to a second later, which by then was
+            // this one's ("ended the stream" right after a new quality or Try again).
+            let _turn = turn(Duration::from_secs(4));
+            OWNER.store(tx.gen, Ordering::SeqCst);
+            let r = if ctl.stop.load(Ordering::Relaxed) { Ok(()) } else { real::run(&ask, &tx, &ctl) };
             // Hearth Link's connection for this stream, if it opened one: closed with it, however it ended.
-            if TUNNELED.swap(false, Ordering::Relaxed) {
-                crate::link::tunnel_close();
+            if OWNER.load(Ordering::SeqCst) == tx.gen {
+                real::end();
+                if TUNNELED.swap(false, Ordering::Relaxed) {
+                    crate::link::tunnel_close();
+                }
             }
+            drop(_turn);
             if let Err((why, step)) = r {
                 // Which step (1 finding it, 2 pairing, 3 starting the game, 4 the picture) and why, for Send logs.
                 crate::log(&format!("couldn't play on {} at step {step}: {why}", ask.pc));
@@ -956,6 +986,17 @@ mod real {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "stream")]
+    #[test]
+    fn the_next_stream_waits_for_the_last_but_not_forever() {
+        let first = turn(Duration::ZERO).expect("nothing runs");
+        assert!(std::thread::spawn(|| turn(Duration::from_millis(60)).is_none()).join().unwrap(), "given up on, not waited for forever");
+        let next = std::thread::spawn(|| turn(Duration::from_secs(5)).is_some());
+        std::thread::sleep(Duration::from_millis(50));
+        drop(first);
+        assert!(next.join().unwrap());
+    }
 
     #[test]
     fn keys_for_the_pc() {

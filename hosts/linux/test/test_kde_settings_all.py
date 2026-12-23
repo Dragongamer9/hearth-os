@@ -49,39 +49,34 @@ class KdeSettings(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_only_listed_keys_change_and_the_rest_of_the_file_stays(self):
-        p = self.cfg / 'kdeglobals'
-        p.write_text('[KDE]\nSingleClick=true\n# mine\nName[de]=Hallo\n\n[Colors:View]\nBackgroundNormal=1,2,3\n')
-        out = self.h.set_file('kdeglobals', json.dumps({'KDE': {'DoubleClickInterval': '600'}}))
+        p = self.cfg / 'ktrashrc'
+        p.write_text('[$TRASH]\nUseSizeLimit=true\n# mine\nName[de]=Hallo\n\n[Other]\nx=1,2,3\n')
+        out = self.h.set_file('ktrashrc', json.dumps({'$TRASH': {'Days': '30'}}))
         self.assertTrue(out['changed'])
         text = p.read_text()
-        self.assertIn('DoubleClickInterval=600', text)
-        for keep in ('SingleClick=true', '# mine', 'Name[de]=Hallo', '[Colors:View]', 'BackgroundNormal=1,2,3'):
+        self.assertIn('Days=30', text)
+        for keep in ('UseSizeLimit=true', '# mine', 'Name[de]=Hallo', '[Other]', 'x=1,2,3'):
             self.assertIn(keep, text)
-        self.assertTrue((self.cfg / 'kdeglobals.bak').exists(), 'the last good copy is kept')
+        self.assertTrue((self.cfg / 'ktrashrc.bak').exists(), 'the last good copy is kept')
         with self.assertRaises(self.h.Fail):
-            self.h.set_file('kdeglobals', json.dumps({'KDE': {'NotAPageSetting': '1'}}))
+            self.h.set_file('ktrashrc', json.dumps({'$TRASH': {'NotAPageSetting': '1'}}))
         with self.assertRaises(self.h.Fail):
             self.h.set_file('passwd', json.dumps({'x': {'y': 1}}))
         with self.assertRaises(self.h.Fail):
-            self.h.set_file('kdeglobals', json.dumps({'KDE': {'SingleClick': {'nested': 1}}}))
+            self.h.set_file('ktrashrc', json.dumps({'$TRASH': {'Days': {'nested': 1}}}))
 
-    def test_a_choices_other_keys_are_allowed_with_it(self):
-        allow = self.h.allowlist()
-        self.assertIn('ButtonsOnLeft', allow['kwinrc']['org.kde.kdecoration2'])
-        self.assertIn('theme', allow['kwinrc']['org.kde.kdecoration2'], 'the frame theme writes library and theme')
-        # A choice KDE applies with its own tool isn't written directly.
-        self.assertNotIn('ColorScheme', allow.get('kdeglobals', {}).get('General', set()))
-        self.assertNotIn('LookAndFeelPackage', allow.get('kdeglobals', {}).get('KDE', set()))
+    def test_a_page_that_came_out_can_change_nothing(self):
+        # Dec 22, 2026 (docs/mockups/settings-rework): only the pages that are left can write
+        self.assertEqual(sorted(self.h.allowlist()), ['ktrashrc'])
 
     def test_a_file_that_cant_be_read_is_never_written_over(self):
-        p = self.cfg / 'kwinrc'
-        bad = b'[org.kde.kdecoration2\nlibrary=x\x00'
+        p = self.cfg / 'ktrashrc'
+        bad = b'[$TRASH\nDays=1\x00'
         p.write_bytes(bad)
         with self.assertRaises(self.h.Fail):
-            self.h.set_file('kwinrc', json.dumps({'org.kde.kdecoration2': {'ShowToolTips': False}}))
+            self.h.set_file('ktrashrc', json.dumps({'$TRASH': {'Days': '3'}}))
         self.assertEqual(p.read_bytes(), bad)
-        got = self.h.get('kde-decorations')
-        self.assertIn('kwinrc', got['bad'])
+        self.assertIn('ktrashrc', self.h.get('kde-trash')['bad'])
 
     def test_opening_every_page_writes_nothing(self):
         (self.cfg / 'kscreenlockerrc').write_text('[Daemon]\nTimeout=10\n')
@@ -107,11 +102,11 @@ class KdeSettings(unittest.TestCase):
     def test_locked_keys_arent_changed(self):
         sysd = pathlib.Path(os.environ['XDG_CONFIG_DIRS'])
         sysd.mkdir()
-        (sysd / 'kscreenlockerrc').write_text('[Daemon]\nAutolock[$i]=false\n')
+        (sysd / 'ktrashrc').write_text('[%s]\nDays[$i]=7\n' % self.h.expand('$TRASH'))
         with self.assertRaises(self.h.Fail) as e:
-            self.h.set_file('kscreenlockerrc', json.dumps({'Daemon': {'Autolock': True}}))
+            self.h.set_file('ktrashrc', json.dumps({'$TRASH': {'Days': '9'}}))
         self.assertIn('locked', str(e.exception))
-        self.assertFalse((self.cfg / 'kscreenlockerrc').exists())
+        self.assertFalse((self.cfg / 'ktrashrc').exists())
 
     def test_a_password_goes_only_to_the_pretend_wallet(self):
         import io

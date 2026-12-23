@@ -49,17 +49,21 @@ Release: later
 - [ ] Floating dock: the flame, apps with a dot when open, a line, Downloads, Trash
 - [ ] Window buttons (close, minimise, maximise) on the left, the title in the middle
 
-## 6. The layout editor (Settings › Appearance › Desktop layout)
-- [ ] Desktop layout under Appearance (Looks, Desktop layout, Wallpaper, Bar and dock)
-- [ ] Heading and line: "Where the bars, the dock, the app menu and the window buttons go. Your look's colours stay as they are."
-- [ ] Share…, Open a layout file…, Back to (the layout), Save as my own…
-- [ ] Ready-made layouts with pictures: Hearth, Steam-style, Plasma-style, GNOME-style, Windows 11-style, macOS-style, Start from empty; the one in use marked "in use"
-- [ ] The screen with its panels: Add a panel at the top / on the left (and the other edges), the selected panel lit
-- [ ] Blocks in a panel to drag along it, a lit line where a dragged block lands, a Space block
-- [ ] Blocks: Search, Desktops, Window title, App menus (File, Edit…), Notifications, Quick Access, Show desktop, Keyboard, Widgets, Space (and the bar's others)
-- [ ] This panel: Edge (Top, Bottom, Left, Right), Style (Full width, Floating, Centred), Height, Hide until the pointer touches the edge
-- [ ] The whole desktop: App menu style, Dock (None, Floating, Hide), Window buttons (Left / Right, Close / All three)
-- [ ] "Game Mode always stays in a panel, in every layout."
+## 6. The layout editor (Settings › Personalization › Desktop layout)
+
+The owner, Dec 22: "The desktop layout settings in setting app needs to be updated and changed as well", and everything
+under the new Blocks system. So the page keeps the mockup's layouts, buttons and cards, and its drawn screen with chips to
+drag is gone: a bar's things are edited on the bar itself, with the one editor.
+
+- [x] Desktop layout under Personalization — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "desktop-layout"
+- [x] Heading and line: "Where the bars, the dock, the app menu and the window buttons go. Your look's colours stay as they are." — hosts/linux/desktop/shell/SetDesktopLayout.qml: "Your look's colours stay as they are."
+- [x] Describe it…, Share…, Open a layout file…, Back to (the layout), Save as my own… — hosts/hearth-ui/apps/settings/src/cats/pers/layout.rs: "Save as my own…"
+- [x] Edit with Blocks: Your desktop, Bar and dock, Today, Quick settings, Lock screen, each opening its editor on the desktop — hosts/hearth-ui/apps/settings/src/cats/pers/layout.rs: "const PLACES"
+- [x] Ready-made layouts with pictures: Hearth, Liquid Glass, Steam-style, Plasma-style, GNOME-style, Windows 11-style, macOS-style, Start from empty; the one in use marked "in use" — hosts/linux/desktop/layouts/liquid-glass.json: "Liquid Glass"
+- [x] The bars: the main one, each extra panel, "+ Panel" for every free edge — hosts/hearth-ui/apps/settings/src/cats/pers/layout.rs: "fn bars<"
+- [x] This panel: Edge (Top, Bottom, Left, Right), Style (Full width, Floating, Centred), Height, Hide until the pointer touches the edge, What's in it — hosts/hearth-ui/apps/settings/src/cats/pers/layout.rs: "What's in it"
+- [x] The whole desktop: App menu style, Dock (None, Floating, Hide), Window buttons (Left / Right, Close / All three) — hosts/hearth-ui/apps/settings/src/cats/pers/layout.rs: "fn whole_card"
+- [x] "Game Mode always stays in a panel, in every layout." — hosts/hearth-ui/apps/settings/src/cats/pers/layout.rs: "Game Mode always stays in a panel, in every layout."
 
 ## 7. Describe it
 

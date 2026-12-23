@@ -1225,9 +1225,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 // What it really is on this PC (catalog::act): its program, its own Settings page (a service with no
                 // window, like Hearth Link), or Hearth OS updates when it isn't here. Never "Open" that fails.
                 match catalog::act(&e) {
-                    // A built-in app whose program is in /usr/bin itself (Theater): its start, so its Store copy runs.
-                    catalog::Act::Open if e.part.as_ref().and_then(|p| parts::app_start_command(&p.id)).is_some() => {
-                        let c = e.part.as_ref().and_then(|p| parts::app_start_command(&p.id)).unwrap_or_default();
+                    // A built-in app whose program is in /usr/bin itself (Theater, Calculator, Clock…): its start, so its Store copy runs.
+                    catalog::Act::Open if parts::app_open_command(&e.open).is_some() => {
+                        let c = parts::app_open_command(&e.open).unwrap_or_default();
                         let args: Vec<&str> = c.iter().map(String::as_str).collect();
                         run::detached(&args);
                     }
@@ -1969,13 +1969,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::SearchFocus => return operation::focus(one::FIND_ID),
         Msg::SetDaily(on) => return set_pref(a, "daily", on),
         Msg::SetFlag(k, on) => return set_pref(a, k, on),
-        Msg::OpenFlathub => {
-            if which("hearth-settings-app") {
-                run::detached(&["hearth-settings-app", "--page", "store"]);
-            } else {
-                run::detached(&["plasma-discover"]);
-            }
-        }
+        // Flathub's apps are the Store's own Flatpak section (Settings' App store page came out, Dec 22, 2026)
+        Msg::OpenFlathub => return update(a, Msg::Go(Page::Flatpak)),
         Msg::OpenFolder => {
             let d = paths::apps();
             let _ = std::fs::create_dir_all(&d);

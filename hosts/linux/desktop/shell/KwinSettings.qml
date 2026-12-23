@@ -14,6 +14,7 @@ Item {
     property var bad: ({})             // {file: "why it couldn't be read"} (it's never written then)
     readonly property bool ready: st !== null
     readonly property bool live: !!st && !!st.live
+    readonly property bool keys: live || (!!st && !!st.keys)     // sticky, slow, bounce and mouse keys: KWin's, or Firebox's
     readonly property bool running: !!st && !!st.running
     readonly property bool preview: !!st && !!st.preview
     property string message: ""
@@ -28,7 +29,7 @@ Item {
     function refresh() {
         job.run(["status"], r => {
             kw.st = r;
-            if (r.live) job.run(["get"], g => { kw.take(g); kw.loaded(); }, e => kw.say(e, true));
+            if (r.live || r.keys) job.run(["get"], g => { kw.take(g); kw.loaded(); }, e => kw.say(e, true));
         }, e => { kw.st = { live: false, error: e }; kw.say(e, true); });
     }
     function take(g) { files = g.files || {}; mine = g.mine || {}; bad = g.bad || {}; }

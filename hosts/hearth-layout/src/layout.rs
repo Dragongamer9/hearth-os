@@ -18,7 +18,7 @@ use crate::blocks;
 /// The desktop.json keys a layout may set (Settings.qml's "Bar layout and app menus" and the bar style), with the
 /// values each may have. "" is that setting's default.
 pub const DESKTOP_KEYS: &[(&str, &[&str])] = &[
-    ("barLayout", &["", "split", "one"]),
+    ("barLayout", &["", "split", "one", "liquid"]),
     ("barEdge", &["", "bottom", "top", "left", "right"]),
     // "none": no dock and no apps in the bar (GNOME-style: your apps are in the overview's dash)
     ("dockFloat", &["", "on", "off", "none"]),
@@ -103,7 +103,7 @@ impl Layout {
     /// The main bar's edge this layout gives (BarLayout.qml: one main bar on barEdge, else the top bar of Split).
     pub fn main_edge(&self) -> &str {
         let s = |k: &str| self.desktop.get(k).and_then(Value::as_str).unwrap_or("");
-        if s("barLayout") == "one" {
+        if s("barLayout") == "one" || s("barLayout") == "liquid" {
             match s("barEdge") {
                 "" => "bottom",
                 e => e,
@@ -115,7 +115,8 @@ impl Layout {
     /// The floating dock along the bottom is on (Split, or One bar with the dock floating).
     pub fn dock_on(&self) -> bool {
         let s = |k: &str| self.desktop.get(k).and_then(Value::as_str).unwrap_or("");
-        s("dockFloat") != "off" && s("dockFloat") != "none"
+        // (Liquid Glass holds your apps in its pill unless the dock is asked for)
+        s("dockFloat") != "off" && s("dockFloat") != "none" && !(s("barLayout") == "liquid" && s("dockFloat").is_empty())
     }
     /// The blocks this layout names that neither Mantel draws yet (shown in the editor: "coming").
     pub fn not_built(&self) -> Vec<String> {
@@ -263,7 +264,19 @@ mod tests {
             assert_eq!(format!("{}.json", l.id), f.file_name().to_string_lossy(), "the file is named after its id");
             n += 1;
         }
-        assert!(n >= 6, "Hearth, Steam-style, Plasma-, GNOME-, Windows 11- and macOS-style");
+        assert!(n >= 7, "Hearth, Liquid Glass, Steam-style, Plasma-, GNOME-, Windows 11- and macOS-style");
+    }
+
+    // Dec 22: a bar with the overhaul's things in it (weather, a copy, one you made, a panel inside) lost them the moment
+    // anything on Settings' Desktop layout page was changed, and the Liquid Glass layout couldn't be kept at all.
+    #[test]
+    fn everything_a_bar_can_hold_is_kept() {
+        let l = lay(r#"{"format":1,"id":"x","name":"X","desktop":{"barLayout":"liquid"},
+            "bar":{"start":["menu","weather"],"end":["cpugpu","space#a1","space#b2","own:lights","panel:p1","playing","showdesktop"]}}"#);
+        assert!(check(&l).is_empty(), "{:?}", check(&l));
+        assert!(l.not_built().is_empty(), "{:?}", l.not_built());
+        assert_eq!((l.main_edge(), l.dock_on()), ("bottom", false));
+        assert!(!blocks::in_bar("own:Rm -rf") && !blocks::in_bar("weather#") && !blocks::in_bar("panel:"));
     }
 
     #[test]

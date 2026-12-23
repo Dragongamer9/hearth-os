@@ -505,8 +505,8 @@ pub fn apps(a: &App) -> E<'_, Msg> {
     items.push(("list", cards(a, &list)));
     let flat = container(
         row![
-            column![tb("Looking for other apps?", f(15.0), tn.text), t("Flathub's apps are in Settings › Apps › App store", f(13.0), tn.muted)].spacing(z(3.0)).width(Length::Fill),
-            btn(&p, "Open App store ›", B::Normal, false, false, Some(Msg::OpenFlathub))
+            column![tb("Looking for other apps?", f(15.0), tn.text), t("Flathub's apps are in the Flatpak section", f(13.0), tn.muted)].spacing(z(3.0)).width(Length::Fill),
+            btn(&p, "Open Flatpak ›", B::Normal, false, false, Some(Msg::OpenFlathub))
         ]
         .align_y(iced::Center),
     )

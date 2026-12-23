@@ -52,7 +52,7 @@ Release: later
 - [x] The room chip's peek: "Rooms", each room with its live picture, what it would do ("TV is on · would open Games, Music"), Here on yours — hosts/linux/desktop/shell/RoomPeek.qml: "would open \""
 - [x] The peek's buttons: + New room, Change Desk…, Edit this desktop; "Super+Tab for all of them" — hosts/linux/desktop/shell/RoomPeek.qml: "\"Super+Tab for all of them\""
 - [x] A page dot pill above the bar when the room has more than one page — hosts/linux/desktop/shell/Blocks.qml: "namespace: \"hearth-block-pages\""
-- [x] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode — hosts/linux/desktop/shell/Islands.qml: "anchors.margins: gmb.white ? 6 : 0"
+- [x] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode — hosts/linux/desktop/shell/Islands.qml: "readonly property bool white: Theme.liquid"
 
 ## desk-03: Build anything, edit mode
 - [x] Opens with a long press on the desktop, Super+Shift+E (the owner, Dec 12, 8:18: Super+E stays Hearth Files) or holding the controller's ☰ — hosts/linux/desktop/shell/Pad.qml: "case \"menuhold\": if (launcher.shown || quick.shown)"
@@ -60,7 +60,7 @@ Release: later
 - [x] What you're editing: Desktop, Bar & dock, Lock screen, Game Mode, An app ▾ (one editor for all of them) — hosts/linux/desktop/shell/BlockEditor.qml: "t: ed.narrow ? \"Lock\" : \"Lock screen\""
 - [x] Room: Desk ▾ (which room's desktop), Page 1 of 2 · + — hosts/linux/desktop/shell/BlockEditor.qml: "\"Page \" + (ed.page + 1) + \" of \" + ed.pages + \" · +\""
 - [x] Undo, Redo, Grid: snug ▾, Done — hosts/linux/desktop/shell/BlockEditor.qml: "\"▦ Grid: \" + ed.density + \" ▾\""
-- [x] The picked block's label above it: "Jump back in · Wide 8x2 · ⓧ Options" — hosts/linux/desktop/shell/BlockEditor.qml: "\" · ⓧ Options\""
+- [x] The picked block's label above it: "Jump back in · Wide 8x2 · right-click: options" — hosts/linux/desktop/shell/BlockEditor.qml: "\" · right-click: options\""
 - [x] A block being dragged in shows where it lands (dashed) and "Others make room: nothing lands on top of another block" — hosts/linux/desktop/shell/BlockEditor.qml: "<b>Others make room</b>: nothing lands on top of another block"
 - [x] An empty space says "+ empty: drop a block or press here" — hosts/linux/desktop/shell/BlockEditor.qml: "\"+ empty: drop a block or press here\""
 - [x] The Blocks gallery: "drag one in, or press it", a search "Find a block: weather, a folder, a PC…" — hosts/linux/desktop/shell/BlockEditor.qml: "\"Find a block: weather, a folder, a PC…\""
@@ -76,7 +76,7 @@ Release: later
 - [x] Grips on every corner and side, 40 px for a finger — hosts/linux/desktop/shell/BlockEditor.qml: "// grips on every side and corner, 40 px for a finger"
 - [x] The size snaps to the block's own sizes and the content redraws as you drag (38° → the next hours → five days) — hosts/linux/desktop/shell/blocks.js: "function snapSize(kind, w, h, anyAlt, g)"
 - [x] Too small to read: it says so and won't go smaller — hosts/linux/desktop/shell/BlockEditor.qml: "\"That's the smallest it can be read at\""
-- [x] Its sizes as chips (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3), "Any size: hold Alt" (pictures run 27: smallest first under the block, never off the screen) — hosts/linux/desktop/shell/BlockEditor.qml: "model: B.sizesInOrder(bv.modelData.kind)"
+- [x] Its sizes as chips (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3), "Any size: drag an edge" (Alt was needed until Dec 22; now every edge gives any size) (pictures run 27: smallest first under the block, never off the screen) — hosts/linux/desktop/shell/BlockEditor.qml: "model: B.sizesInOrder(bv.blk.kind)"
 - [x] Move it: dots show only while you drag; a line lines it up with its neighbour; it snaps — hosts/linux/desktop/shell/BlockEditor.qml: "// the line it lines up with (pink)"
 - [x] Others make room ("Calendar slid over ▶"); nothing overlaps unless a block is set to Float — hosts/linux/desktop/shell/BlockEditor.qml: "\" slid over\""
 - [x] Stack them: drop one block on another: Make a stack — hosts/linux/desktop/shell/BlockEditor.qml: "\"Made a stack: they take turns\""
@@ -158,11 +158,11 @@ Release: later
 
 ## hand-2: a room's desktop on the handheld
 - [x] The room's own blocks, bigger and fewer: Continue (your games' pictures), clock and weather, weather, Friends, Now playing with its progress, Remote Play — hosts/linux/desktop/shell/blocks.js: "couch: [[\"continue\", 0, 0, 5, 4]"
-- [x] The bar as a slim glass strip with big targets: orb, room chip, apps, tray, clock, Game Mode — hosts/linux/desktop/shell/Islands.qml: "anchors.margins: gmb.white ? 6 : 0"
+- [x] The bar as a slim glass strip with big targets: orb, room chip, apps, tray, clock, Game Mode — hosts/linux/desktop/shell/Islands.qml: "readonly property bool white: Theme.liquid"
 - [x] Hints: A open · Y search · View rooms · ☰ quick settings — hosts/linux/desktop/shell/Blocks.qml: "[[\"A\", \"open\", \"#3fae5a\"], [\"Y\", \"search\", \"#d9a521\"]"
 
 ## hand-3: editing with the controller
-- [x] The same editor: Desktop, Bar, Lock, Game Mode, the room ▾, ↶ View, Done · B — hosts/linux/desktop/shell/BlockEditor.qml: "text: ed.narrow ? \"Done · B\" : \"Done\""
+- [x] The same editor: Desktop, Bar, Lock, Game Mode, the room ▾, ↶ View, Done · B — hosts/linux/desktop/shell/BlockEditor.qml: "text: ed.scr ? \"Keep this\" : ed.narrow ? \"Done · B\" : \"Done\""
 - [x] The picked block's label "Continue · 3x2 · LB/RB size", − on each block, a size grip — hosts/linux/desktop/shell/BlockEditor.qml: "\" · LB/RB size\""
 - [x] Y slides up the blocks sheet (Suggested, Games, Media, Info, Your AI; LB/RB kinds · stick scroll · A add) and the focus moves into it — hosts/linux/desktop/shell/BlockEditor.qml: "property real sheetK: galleryFocus ? 1 : 0"
 - [x] Its blocks: Now playing (2 sizes), Friends, Remote Play, Smart stack, Battery and controllers, Timer — hosts/linux/desktop/shell/blocks.js: "var HAND_SUGGESTED = [\"media\", \"friends\", \"remote\", \"stack\", \"battery\", \"timer\"];"

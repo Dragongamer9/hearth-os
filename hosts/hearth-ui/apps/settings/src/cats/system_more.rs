@@ -22,7 +22,6 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> El<'a> {
         "storage" => storage(a),
         "restore-points" => restore_points(a),
         "drives" => drives(a),
-        "your-desktop" => your_desktop(a),
         "boot" => boot(a),
         _ => remote(a),
     }
@@ -598,77 +597,6 @@ fn drives(a: &App) -> El<'_> {
         c = c.push(line(&p, "Only free letters. Z: is how Windows apps see the whole system, so it's left alone."));
     }
     c = c.push(info_row(&p, G::Info, "Only names", "These only change how Hearth names things. Your files, apps and games stay exactly where they are, and Windows apps keep their own C: inside them."));
-    c.into()
-}
-
-// ------------------------------------------------------------------ Your desktop (Fedora edition)
-
-/// Your desktop on the Fedora edition: Desktop Mode is KDE Plasma, with Firehold on Plasma (a test) when it's in the
-/// image (Firehold (Rust, test) was archived on Nov 19) (Mantel isn't in this image, so its window manager choice isn't offered: hearth-your-desktop is Mantel's).
-fn your_desktop(a: &App) -> El<'_> {
-    let p = a.sh.p;
-    let st = &a.system;
-    let d = &st.desk;
-    // 1.17 (the owner, Nov 21): "Put the default Desktop enviroment as Hearth Clasic labwc", and "hide Fire hold and KDE,
-    // dont have to uninstall them just hide them": Mantel is the one choice shown where labwc is in the image. KDE
-    // Plasma and Firehold stay installed (and a device that picked one keeps it); KDE Plasma is still the safe start.
-    // 1.18 (the owner, Nov 23: "only 2 versions i want are Mantel and the Rust version of it, add a switcher in the
-    // Setting"): on Debian, Mantel on labwc. Mantel in Rust was archived on Dec 9, 2026 (the owner: "Archive mantel in
-    // rust"); a row says so.
-    if !d.mantel.is_empty() {
-        let mut c = Column::new().spacing(10.0).push(t("What Desktop Mode opens. Nothing changes until you switch to Desktop Mode again.", sz(14.0), p.muted));
-        for (id, name, sub) in [("mantel", "Mantel", "Hearth's own desktop with all of Hearth's apps, built into Hearth OS")] {
-            let on = d.mantel == id;
-            let here = true;
-            let label = name.to_string();
-            let right: El<'_> = if on { t1("Picked", sz(13.0), p.accent).into() }
-                else if !here { t1("Get it in the Hearth Store", sz(13.0), p.muted).into() }
-                else { btn(&p, "Use", Kind::Normal, false, Some(Msg::Desktop(id))) };
-            c = c.push(srow(&p, G::Grid, label, sub, right));
-        }
-        if st.desk_saved {
-            c = c.push(card(&p, row![
-                column![ts("Saved", sz(15.0), p.text), t("It opens the next time you switch to Desktop Mode. Switching now closes open apps.", sz(13.0), p.muted)].spacing(2.0).width(Length::Fill),
-                btn(&p, "Switch now", Kind::Primary, false, Some(Msg::SwitchNow))
-            ].spacing(10.0).align_y(iced::Center)));
-        }
-        c = c.push(value_row(&p, G::Shield, "Mantel in Rust", "Archived in December 2026: Desktop Mode is Mantel. A PC that had it picked opens Mantel, and Hearth tells you once.", "archived", false));
-        return c.into();
-    }
-    let mut opts: Vec<(&'static str, &'static str, &'static str)> = Vec::new();
-    if d.labwc {
-        opts.push(("classic", "Mantel (Hearth Classic)", "Hearth's own desktop: the bar, the dock, Quick Access and all of Hearth's apps (the default)"));
-    } else {
-        opts.push(("plasma", "KDE Plasma", "The desktop, with Hearth's look"));
-        if d.plasma_fh {
-            opts.push(("firehold-plasma", "Firehold (Plasma, test)", "Firehold's Couch and Desk on KDE Plasma"));
-        }
-    }
-    let mut c = Column::new().spacing(10.0).push(t("What Desktop Mode opens. Nothing changes until you switch to Desktop Mode again.", sz(14.0), p.muted));
-    // A device that picked a desktop that's now hidden keeps it (red flag 9), and says so here.
-    let hidden_now = match d.chosen.as_str() { "plasma" if d.labwc => Some("KDE Plasma"), "firehold-plasma" if d.labwc => Some("Firehold on Plasma"), "firehold-labwc" => Some("Firehold on labwc"), _ => None };
-    if let Some(n) = hidden_now {
-        c = c.push(info_row(&p, G::Info, "Right now", format!("This PC opens {n}, your earlier pick. Use Mantel to switch to Hearth Classic.")));
-    }
-    for (id, name, sub) in opts {
-        let on = d.chosen == id;
-        c = c.push(srow(&p, G::Grid, name, sub, if on { t1("Picked", sz(13.0), p.accent).into() } else { btn(&p, "Use", Kind::Normal, false, Some(Msg::Desktop(id))) }));
-    }
-    if st.desk_saved {
-        c = c.push(card(&p, row![
-            column![ts("Saved", sz(15.0), p.text), t("It opens the next time you switch to Desktop Mode. Switching now closes open apps.", sz(13.0), p.muted)].spacing(2.0).width(Length::Fill),
-            btn(&p, "Switch now", Kind::Primary, false, Some(Msg::SwitchNow))
-        ].spacing(10.0).align_y(iced::Center)));
-    }
-    c = c.push(value_row(&p, G::Shield, "Safe start", "If Mantel doesn't start, KDE Plasma opens for that sign-in and Hearth tells you why. Your choice stays saved.", "always on", true));
-    // >>> labwc on the Fedora edition
-    if d.labwc && !d.labwc_missing.is_empty() {
-        c = c.push(info_row(&p, G::Info, "Mantel can't start on this PC yet", format!("This Hearth OS is missing {}. If you pick it, KDE Plasma opens instead and tells you why.", d.labwc_missing)));
-    }
-    if !d.labwc {
-        c = c.push(value_row(&p, G::Grid, "Mantel (Hearth Classic)", "Hearth's own desktop is on the Debian edition; this edition's desktop is KDE Plasma", "Debian edition", false));
-    }
-    // <<< labwc on the Fedora edition
     c.into()
 }
 

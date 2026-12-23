@@ -456,7 +456,7 @@ class Qml(unittest.TestCase):
     def test_settings_page(self):
         s = (SHELL / 'SetDrives.qml').read_text()
         reg = (SHELL / 'settings-pages.js').read_text()
-        self.assertIn('{ id: "drives", file: "SetDrives.qml", cat: "system", label: "Drives & folders"', reg)
+        self.assertIn('{ id: "drives", file: "SetDrives.qml", cat: "system", parent: "storage", label: "Drives & folders"', reg)
         for needle in ('Show Hearth (C:) with Windows folder names', 'Show system folders', 'The address bar shows', 'Copy path gives',
                        '"Always C:"', 'value: "Change letter…"', '"letter-set"'):
             self.assertIn(needle, s)

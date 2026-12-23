@@ -77,7 +77,6 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     v.push(r(G::Grid, "Mods", "Install mods and Nexus or Wabbajack modlists, turn them on and off, choose their order").on(app(vec!["hearth-mods"], "Mods")).view(&p));
     v.push(r(G::Folder, "Saves", "Back up and restore your games' saves, and move them to another PC").on(app(vec!["hearth-saves"], "Saves")).view(&p));
     v.push(r(G::Pad, "Controller Lab", "Test every button, stick and trigger; measure stick drift and calibrate").on(app(vec!["hearth-controller-lab"], "Controller Lab")).view(&p));
-    v.push(r(G::Users, "Discord", "Friends, chats and invites in Discord; what you're playing on Discord").chev().on(M::Go("discord")).view(&p));
     v.push(r(G::Display, "Theater", "Videos from the web as tiles, full screen with a controller").on(app(THEATER_START.to_vec(), "Theater")).view(&p));
     v.push(r(G::Gear, "Benchmark", "How fast this device is, with scores and history").on(app(vec!["hearth-tools", "--app", "benchmark"], "Benchmark")).view(&p));
     page(v)

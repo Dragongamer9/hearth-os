@@ -22,10 +22,9 @@ use crate::shared::Shared;
 use crate::App;
 use hearth_ui::run;
 use iced::{Element, Subscription, Task};
-use kwin::{KMsg, Kw};
 use serde_json::Value;
 
-pub const PAGES: &[&str] = &["appearance", "glass", "desktop-layout", "bar-dock", "fonts", "wallpaper-more", "my-looks", "look-more", "kwin-effects", "kwin-desktops", "kwin-tiling", "kwin-edges", "kwin-behaviour", "windows"];
+pub const PAGES: &[&str] = &["appearance", "glass", "desktop-layout", "bar-dock", "fonts", "wallpaper-more", "my-looks", "look-more", "windows"];
 
 /// What a file picker was opened for.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,7 +37,6 @@ pub enum For {
 
 #[derive(Default)]
 pub struct State {
-    pub kw: Kw,
     pub skip: usize,
     pub page: &'static str,
     pub msg: String,
@@ -123,7 +121,6 @@ pub enum Msg {
     Pics,
     Open(&'static str),
     Close,
-    K(KMsg),
     Go(&'static str),
     // Desktop layout
     Lay(layout::LMsg),
@@ -196,8 +193,6 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
     // `PAGE:part`: a list or a closed part opened (as CI's pictures ask), or `from:N` (a long page further down).
     let part = std::mem::take(&mut sh.part);
     st.skip = kit::skip_of(&part);
-    st.kw.skip = st.skip;
-    st.kw.pick = None;
     let word = kit::part_word(&part);
     match (page, word.as_str()) {
         ("appearance", "sub") => st.pick = Some("sub"),
@@ -210,7 +205,6 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
             st.smooth_open = true;
         }
         ("fonts", "font") => st.pick = Some("font"),
-        (k, x) if k.starts_with("kwin-") && !x.is_empty() => st.kw.pick = Some(x.to_string()),
         _ => {}
     }
     match page {
@@ -240,7 +234,6 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
             st.desk_err.clear();
             Task::perform(kit::run_in(kit::job("hearth-your-desktop", &["status"]), String::new()), Msg::DeskSt)
         }
-        p if p.starts_with("kwin-") => st.kw.open(p).map(Msg::K),
         "windows" => Task::perform(kit::run_in(kit::job("hearth-system", &["windows"]), String::new()), Msg::Win),
         _ => Task::none(),
     }
@@ -269,16 +262,6 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::Set(v) => return save(sh, v),
         Msg::Lay(l) => return layout::update(&mut st.lay, l),
-        Msg::K(k) => {
-            if let KMsg::Go(id) = k {
-                sh.go(id);
-                return Task::none();
-            }
-            if kwin::closes(&k) {
-                st.kw.pick = None;
-            }
-            return st.kw.update(k).map(Msg::K);
-        }
         Msg::Go(id) => sh.go(id),
         Msg::Win(o) => match kit::answer(&o) {
             Ok(v) if v.is_object() => st.win = Some(v),
@@ -317,11 +300,6 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         "desktop-layout" => layout::page(a),
         "wallpaper-more" => desk::wallpaper_more(a),
         "fonts" => fonts::page(a),
-        "kwin-effects" => kwin::effects(&p, &st.kw).map(Msg::K),
-        "kwin-desktops" => kwin::desktops(&p, &st.kw).map(Msg::K),
-        "kwin-tiling" => kwin::tiling(&p, &st.kw).map(Msg::K),
-        "kwin-edges" => kwin::edges(&p, &st.kw).map(Msg::K),
-        "kwin-behaviour" => kwin::behaviour(&p, &st.kw).map(Msg::K),
         "windows" => windows(&p, st),
         _ => return None,
     })
@@ -336,9 +314,6 @@ pub fn dialog<'a>(a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
     if !PAGES.contains(&a.page) {
         return None;
     }
-    if a.page.starts_with("kwin-") {
-        return kwin::dialog(&a.sh.p, &st.kw).map(|(d, o)| (d.map(Msg::K), o.map(Msg::K)));
-    }
     let id = st.pick?;
     let d = match a.page {
         "appearance" => looks::dialog(a, id),
@@ -350,7 +325,7 @@ pub fn dialog<'a>(a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
 }
 
 pub fn back(st: &mut State) -> bool {
-    st.pick.take().is_some() || st.kw.pick.take().is_some()
+    st.pick.take().is_some()
 }
 
 /// What Personalization's own row on Home and the category page can show (Bar and dock's state).

@@ -276,9 +276,6 @@ fn region(a: &App) -> El<'_> {
             c = c.push(chooser(a, k, G::Gear, title, "", opts.clone(), &cur, move |v| region_save(st2, &[(k, v)], "Saved.".into())));
         }
     }
-    c = c.push(link_row(&p, G::Wifi, "Languages in order", "More than one language: apps try them one after another", Msg::Go("languages")));
-    c = c.push(link_row(&p, G::Check, "Spell check", "Dictionary, checking as you type, words to leave alone", Msg::Go("spellcheck")));
-    c = c.push(link_row(&p, G::Grid, "Chinese, Japanese & Korean typing", "Input methods (fcitx5), off unless you turn them on", Msg::Go("input-methods")));
     c = c.push(link_row(&p, G::Clock, "Date & time", "Time zone, 24-hour clock, setting the time automatically", Msg::Go("datetime")));
     if st.on("signout") {
         c = c.push(act_row(&p, G::User, "Sign out now", "Apps pick up the new language and formats when you sign in again", "Sign out", Some(Msg::App(sv(&["nimbus-mode", "logout"])))));
@@ -324,7 +321,6 @@ fn languages(a: &App) -> El<'_> {
     if st.on("langchanged") {
         c = c.push(act_row(&p, G::User, "Sign out now", "Apps pick up the new order when you sign in again", "Sign out", Some(Msg::App(sv(&["nimbus-mode", "logout"])))));
     }
-    c = c.push(link_row(&p, G::Update, "Translations & dictionaries", "Download what your languages need", Msg::Go("language-packs")));
     c.into()
 }
 

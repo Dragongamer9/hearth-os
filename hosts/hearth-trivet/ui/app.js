@@ -76,7 +76,7 @@ const spot = (id) => spotsList().find((x) => x.id === id);
 function tbar() {
   const t = (id, ic, label, n) => `<button class="tab ${V.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}">${I[ic]}${label}${n ? `<span class="n">${n}</span>` : ''}</button>`;
   const spotsIcon = S && S.settings.layout === 'stacked' ? 'spots' : 'side';
-  return `<div class="tbar" data-drag="1"><div class="logo">${I.flame}</div><span class="nm">Trivet</span>
+  return `<div class="tbar" data-part="Title bar" data-drag="1"><div class="logo">${I.flame}</div><span class="nm">Trivet</span>
     <div class="tabs">${t('spots', spotsIcon, 'Spots')}${t('team', 'team', 'Team room')}${t('jobs', 'jobs', 'Jobs', S && S.ready)}${t('settings', 'gear', 'Settings')}</div>
     <span class="sp" data-drag="1"></span>
     <div class="wc"><button data-act="win" data-op="min" title="Minimize">${I.min}</button><button data-act="win" data-op="max" title="Maximize">${I.max}</button><button class="x" data-act="win" data-op="close" title="Close">${I.x}</button></div></div>`;
@@ -167,19 +167,19 @@ function spotsArea() {
   const list = spotsList();
   if (S.expanded) {
     const sp = spot(S.expanded);
-    if (sp) return `<div class="${side ? 'row3' : 'col'}">${spotEl(sp, 1, side, list.indexOf(sp))}</div>`;
+    if (sp) return `<div class="${side ? 'row3' : 'col'}" data-part="Your AIs">${spotEl(sp, 1, side, list.indexOf(sp))}</div>`;
   }
   const f = sizes(side);
   const div = side ? (i) => `<div class="divv" data-div="${i}"><i></i></div>` : (i) => `<div class="divh" data-div="${i}"><i></i></div>`;
   const inner = list.map((sp, i) => spotEl(sp, f[i], side, i) + (i < list.length - 1 ? div(i) : '')).join('');
-  return side ? `<div class="row3 ${V.team ? 'tight' : ''}">${inner}</div>` : `<div class="col">${inner}</div>`;
+  return side ? `<div class="row3 ${V.team ? 'tight' : ''}" data-part="Your AIs">${inner}</div>` : `<div class="col" data-part="Your AIs">${inner}</div>`;
 }
 
 /* ------------------------------------------------------------ the job bar */
 function jbar() {
   const j = S.job;
   if (!j) {
-    return `<div class="jbar">${I.jobs}<span class="t" style="color:var(--muted-1);font-weight:500">No job yet. Tell the team what to do in the Team room.</span><span class="sp"></span>
+    return `<div class="jbar" data-part="Job bar">${I.jobs}<span class="t" style="color:var(--muted-1);font-weight:500">No job yet. Tell the team what to do in the Team room.</span><span class="sp"></span>
       <button class="btn sm" data-act="team">${I.team}Team room</button><button class="btn sm p" data-act="newjob">${I.plus}Start a job</button></div>`;
   }
   const steps = HAND() ? '' : `<div class="steps">${j.steps.map((s, i) => `${i ? '<span class="ar">›</span>' : ''}<span class="st ${s.state === 'done' ? 'done' : s.state === 'now' ? 'now' : ''}">${s.state === 'done' ? I.check : s.state === 'now' ? '<span class="dot busy"></span>' : ''}${esc(s.name)}</span>`).join('')}</div>`;
@@ -190,7 +190,7 @@ function jbar() {
   else if (j.bar) st = HAND() ? j.bar.short : `${j.bar.text} · ${j.bar.min} min`;
   else if (j.next && j.next.length) st = j.next[0].ask ? 'Waiting for your yes' : j.next[0].held ? 'Held' : `Next: ${NAME[j.next[0].to]} in ${j.nextIn || 0} s`;
   const paused = j.state === 'paused';
-  return `<div class="jbar">${I.jobs}<span class="t" data-act="openjob" data-id="${j.id}" title="The job's page">Job ${j.id} · ${esc(j.title)}</span>${steps}
+  return `<div class="jbar" data-part="Job bar">${I.jobs}<span class="t" data-act="openjob" data-id="${j.id}" title="The job's page">Job ${j.id} · ${esc(j.title)}</span>${steps}
     <span class="sp"></span><span style="color:var(--muted-1);overflow:hidden;text-overflow:ellipsis">${esc(st)}</span>
     <button class="btn sm" data-act="team">${I.team}Team room</button>
     <button class="btn sm" data-act="job" data-op="${paused ? 'resume' : 'pause'}">${paused ? I.play + 'Go on' : I.pause + 'Pause'}</button>
@@ -484,6 +484,7 @@ function render() {
   else if (padFocus) { const e = Array.from(app.querySelectorAll('[data-act],[data-mi]')).find((x) => [x.dataset.act, x.dataset.id, x.dataset.op, x.dataset.mi, x.dataset.key, x.dataset.i, x.dataset.page, x.dataset.tab].join('|') === padFocus); if (e) e.focus(); }
   const ta = $('#teamText'); if (ta) grow(ta);
   wireRules();
+  if (window.__hearthEdit) window.__hearthEdit.again();   // Edit layout's places first (hearth-apptheme/edit.js), then the chats'
   layout();
 }
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; }
@@ -495,7 +496,7 @@ function layout() {
   const rects = {};
   const over = [];
   const m = $('#menu'); if (m) over.push(m.getBoundingClientRect());
-  const dlg = !!V.dlg;
+  const dlg = !!V.dlg || !!(window.__hearthEdit && window.__hearthEdit.editing());   // (the chats step aside while the layout is edited)
   for (const sp of spotsList()) {
     const h = document.querySelector(`.hole[data-hole="${sp.id}"]`);
     let r = { x: 0, y: 0, w: 0, h: 0, show: false };
@@ -513,6 +514,7 @@ function layout() {
 }
 new ResizeObserver(() => { lastRects = ''; layout(); }).observe(document.documentElement);
 addEventListener('resize', () => { render(); });
+addEventListener('hearth-edit', () => { lastRects = ''; layout(); });
 
 /* ------------------------------------------------------------ what clicks do */
 function say(t) { V.said = t; render(); clearTimeout(say.t); say.t = setTimeout(() => { V.said = ''; render(); }, 6000); }

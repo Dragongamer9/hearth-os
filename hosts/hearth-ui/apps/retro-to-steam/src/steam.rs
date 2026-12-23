@@ -90,7 +90,7 @@ pub fn close_and_wait() -> Result<(), String> {
         return Ok(());
     }
     let c = steam_cmd(&["-shutdown"]);
-    let _ = std::process::Command::new(&c[0]).args(&c[1..]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+    let _ = std::process::Command::new(&c[0]).args(&c[1..]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_ui::run::reap);
     for _ in 0..60 {
         std::thread::sleep(std::time::Duration::from_secs(1));
         if !running() {

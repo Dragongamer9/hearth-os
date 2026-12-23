@@ -204,7 +204,7 @@ class OneBlockPicked(unittest.TestCase):
         self.assertIn("couldn't be read", r['bad']['why'])
         self.assertTrue(r['ok']['write'])
         self.assertFalse(r['none']['write'])
-        q = (SHELL / 'DesktopEditor.qml').read_text()
+        q = (SHELL / 'BarDraft.qml').read_text()
         self.assertIn('BL.keepPlan(BarLayout.readOk, c.bar)', q)
         b = (SHELL / 'BarLayout.qml').read_text()
         self.assertIn('bl.readOk = false; writer.repair()', b)
@@ -344,28 +344,29 @@ class OneBlockPicked(unittest.TestCase):
 
 
 class Editor(unittest.TestCase):
-    """What the board shows, read from the editor (the desktop test pictures it on a screen)."""
+    """What the boards show, in the one editor for the bar and its panels (BarDockEdit.qml's Items and panels; the owner,
+    Dec 22, 2026: "everything needs to be under the new one"). The desktop's own blocks are in BlockEditor.qml."""
     def setUp(self):
-        self.q = (SHELL / 'DesktopEditor.qml').read_text()
+        self.items = (SHELL / 'BarItemsEdit.qml').read_text()
+        self.draft = (SHELL / 'BarDraft.qml').read_text()
+        self.q = self.items + self.draft + (SHELL / 'BarDockEdit.qml').read_text()
 
     def test_the_board_is_all_there(self):
-        for s in ['"Blocks"', '"drag onto anything"', 'Find a block (', '"Bar items"', '"Widgets"', '"Launchers"', '"Info"',
-                  '"Media"', '"Your own"', '"Made by your AI"', 'BAR ITEMS', 'WIDGETS · ANYWHERE ON THE DESKTOP', 'MAKE YOUR OWN',
-                  'Button · runs anything', 'Text · picture · spacer', '"Drop: "', 'Drag here for a panel', '"Undo"', '"Redo"',
-                  'Snap to grid', '"Guides"', '"Layers"', '"Screen: "', '"Panel"', '"Start from: "', '"Cancel"', '"Try it"',
-                  '"Keep this"', 'EDITING YOUR DESKTOP · NOTHING IS KEPT UNTIL KEEP THIS · ESC CANCELS']:
+        for s in ['"Bar items"', '"Widgets"', '"Launchers"', '"Info"', '"Media"', '"Your own"', 'MAKE YOUR OWN',
+                  'Button · runs anything', '"Words"', '"Picture"', '"Space"', '"Drop: "', '"+ a panel here"', '"↶ Undo"', '"↷ Redo"',
+                  '"Put it all back"', '"Screen: "', '"Panel"', '"Ready-made layouts ›"', 'E.snap(b, others, 8, true)']:
             self.assertIn(s, self.q, s)
 
     def test_board_2_is_all_there(self):
-        for s in ['"Customize…"', '"Copy its look"', '"Paste a look"', '"Duplicate"', '"Move to ›"', '"Hide (keep it here)"',
-                  '"Take it out"', 'Right-click any block · or pick it and use the panel →', '"Reset"', '"Look"', '"Shows"',
+        for s in ['"Customize…"', '"Copy its look"', '"Paste a look"', '"Duplicate"', '"Move to', '"Hide (keep it here)"',
+                  '"Take it out"', '"Reset"', '"Look"', '"Shows"',
                   '"Does"', '"Place"', '"When"', '"Motion"', 'SIZE AND PLACE', '"Width"', '"Fit"', '"Fixed"', '"Fill"',
                   '"Height"', '"Space around it"', '"Space inside"', 'BACKGROUND AND EDGE', '"See-through"', '"Blur behind it"',
                   '"Corners"', '"Edge"', '"None"', '"Line"', '"Glow"', '"Shadow"', '"Soft"', '"Deep"', 'ICON AND WORDS',
                   '"Icon"', '"Words"', '"Font"', '"Light"', '"Medium"', '"Bold"', '"Show"', '"Both"',
                   "WHEN IT'S POINTED AT · PRESSED", '"Hover look"', '"Same"', '"Lighter"', '"Accent"', '"Own…"',
-                  '"Pressed look"', '"Darker"', 'THE OTHER TABS', '"Save as my own block…"', '"Apply to every bar item"',
-                  'Pick the bar itself (click its empty space) and it has its own:', '"Floating anywhere"',
+                  '"Pressed look"', '"Darker"', '"Save as my own block…"', '"Apply to every bar item"',
+                  '"Floating anywhere"',
                   '"Fit to its blocks"', '"Offset from the corner"', '"Thickness"', '"Gap between blocks"', '"Line up blocks"',
                   '"Islands"', '"One strip"', '"Hide until pointed at"', '"Keep their space"', '"Which screen"',
                   '+ Another panel on this edge', '+ A panel inside this one', '"Open an app"', '"Run a command"',
@@ -377,19 +378,16 @@ class Editor(unittest.TestCase):
         for f in ('Islands.qml', 'ExtraPanels.qml', 'NestedPanel.qml'):
             self.assertIn('BlockLook {', (SHELL / f).read_text(), f)
         self.assertIn('BarLayout.lookOf(bid)', (SHELL / 'BlockLook.qml').read_text())
-        self.assertIn('lookOverride: c.styled ? c.lk : null', self.q, 'the editor draws them with the same wrapper')
-        for f in ('BlockLook.qml', 'DesktopEditor.qml', 'NestedPanel.qml', 'PanelBlocks.qml', 'ExtraPanels.qml', 'Islands.qml'):
+        for f in ('BlockLook.qml', 'BarItemsEdit.qml', 'BarDockEdit.qml', 'NestedPanel.qml', 'PanelBlocks.qml', 'ExtraPanels.qml', 'Islands.qml'):
             self.assertNotRegex((SHELL / f).read_text(), r'pixelSize: *\d+\.\d', f + ': no fractional font sizes')
 
     def test_it_writes_only_through_the_safe_writers(self):
         self.assertNotRegex(self.q, r'FileView|writeFile|>\s*"\$')
         self.assertIn('BarLayout.put(', self.q)
-        self.assertIn('WidgetStore.', self.q)
 
     def test_it_is_loaded_on_its_own_so_a_problem_only_loses_the_editor(self):
-        s = (SHELL / 'shell.qml').read_text()
-        self.assertRegex(s, r'source:\s*"DesktopEditor.qml"')
-        self.assertIn('Mantel: the desktop editor couldn\'t load', s)
+        s = (SHELL / 'BarDockEdit.qml').read_text()
+        self.assertIn('setSource("BarItemsEdit.qml", { ed: draft })', s)
 
 
 if __name__ == '__main__':

@@ -18,8 +18,9 @@ Game Mode's Settings › Accessibility through hearth-core's access.* calls). On
                   The magnifier is KWin's zoom (the whole screen) or magnifier (a box) effect, Super+= / Super+-.
                   Invert one window (invertWindow): the invert effect kept loaded for its Super+Ctrl+U (the window
                   you're in; again turns it back).
-  Dwell click     Mantel on KWin: rest the pointer and it clicks (dwellClick, dwellDelay, dwellClickType,
-                  dwellTolerance). Saved here; hearth-dwell does it, started by Mantel's Dwell.qml while it's on.
+  Dwell click     Rest the pointer and it clicks (dwellClick, dwellDelay, dwellClickType, dwellTolerance). Saved here.
+                  Firebox does it itself (hosts/firebox/src/input/dwell.c reads this file, and is told when it
+                  changes); on KWin hearth-dwell does, started by Mantel's Dwell.qml. Stock labwc has none.
   Screen reader   Orca, in both modes (Super+Alt+S in Desktop Mode). Qt (Mantel) and GTK/WebKit apps talk to it
                   over AT-SPI.
   Text size, high contrast, large pointer
@@ -53,6 +54,10 @@ try:
     import hearth_settings_io as hsio
 except ImportError:
     hsio = None
+try:
+    import hearth_kconfig as kc
+except ImportError:
+    kc = None
 
 sys.dont_write_bytecode = True     # hearth-system loads this file: no .pyc next to it
 HOME = os.path.expanduser('~')
@@ -84,14 +89,14 @@ DEFAULTS = {
     'highContrast': False,
     'largePointer': False,
     'invertWindow': False,        # Mantel on KWin: Super+Ctrl+U inverts the window you're in (KWin's invert effect)
-    'dwellClick': False,          # Mantel on KWin: rest the pointer to click (hearth-dwell, Dwell.qml)
+    'dwellClick': False,          # rest the pointer to click (Firebox's dwell.c; on KWin hearth-dwell, Dwell.qml)
     'dwellDelay': 1000,           # how long it rests before the click (ms, 300..3000)
     'dwellClickType': 'left',     # left, double, right or middle
     'dwellTolerance': 10,         # how far it may wobble and still count as resting (px, 3..40)
     # Settings › Accessibility's switches (the redesign, 1.18): hearing and using.
     'monoAudio': False,           # both ears hear everything (a mono copy of the sound output, PipeWire)
     'visualBell': False,          # Mantel flashes the screen for an alert sound
-    'stickyKeys': False,          # Mantel on KWin: KWin's own; labwc: not there yet (said on the page)
+    'stickyKeys': False,          # kaccessrc's (KEYS_THERE), which KWin and Firebox read; stock labwc has none
     'slowKeys': False,
     'mouseKeys': False,
 }
@@ -104,10 +109,10 @@ class Fail(Exception):
     pass
 
 
-def run(cmd, timeout=10, env=None):
+def run(cmd, timeout=10, env=None, stdin=None):
     """(code, stdout); (127, '') when the command isn't there."""
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, input=stdin)
         return r.returncode, r.stdout
     except (OSError, subprocess.TimeoutExpired):
         return 127, ''
@@ -590,13 +595,43 @@ def available():
         'desktopFilters': kwin_filters(kv) if mode() == 'kwin' else DESKTOP_FILTERS,
         'filters': FILTERS,
         'textScales': TEXT_SCALES,
-        # Dwell click (hearth-dwell): Mantel on KWin, with python3-evdev for its virtual mouse.
-        'dwell': mode() == 'kwin' and evdev_there(),
+        # Dwell click: Firebox's own; Mantel on KWin's (hearth-dwell) with python3-evdev for its virtual mouse. Stock
+        # labwc has none, and Settings says so.
+        'dwell': evdev_there() if mode() == 'kwin' else firebox_pointer(),
         'dwellKinds': list(DWELL_KINDS),
-        # Sticky keys, slow keys and mouse keys: KWin's own (Mantel on KWin). labwc has none of them, so on Hearth's
-        # desktop (labwc) they're saved and Settings says plainly they aren't on this desktop.
-        'keys': mode() == 'kwin',
+        # Sticky, slow and mouse keys: Firebox's (Hearth's compositor) or KWin's. Stock labwc has none of them, so
+        # there they're saved and Settings says plainly they aren't on this desktop.
+        'keys': keys_here(),
     }
+
+
+def keys_here():
+    return mode() == 'kwin' or os.environ.get('FIREBOX_ACCESS') == '1'
+
+
+def firebox_pointer():
+    """This Firebox has dwell click and a mouse's extra buttons (an older one doesn't)."""
+    return os.environ.get('FIREBOX_POINTER') == '1'
+
+
+def tell_firebox():
+    """Firebox reads its settings again now, as `labwc --reconfigure` does. False when it couldn't be told."""
+    try:
+        os.kill(int(os.environ['LABWC_PID']), signal.SIGHUP)
+        return True
+    except (KeyError, ValueError, OSError):
+        return False
+
+
+def key_settings():
+    """Sticky, slow and mouse keys as they really are: kaccessrc, the file that turns them on (one source of truth)."""
+    if not keys_here() or kc is None:
+        return {}
+    try:
+        files, _, _ = kc.effective('kaccessrc')
+    except kc.BadFile:
+        return {}
+    return {k: str(files.get(g, {}).get(n, '')).lower() in ('true', '1') for k, (g, n) in KWIN_KEYS.items() if k != 'visualBell'}
 
 
 def evdev_there():
@@ -605,7 +640,7 @@ def evdev_there():
 
 
 def status(problems=None):
-    return {'settings': saved(), 'mode': mode(), 'available': available(), 'orcaRunning': orca_running(),
+    return {'settings': dict(saved(), **key_settings()), 'mode': mode(), 'available': available(), 'orcaRunning': orca_running(),
             'problems': problems or {}}
 
 
@@ -645,6 +680,13 @@ def apply(s, changed=None, where=None):
             reload_labwc()
         if keys & {'textScale', 'highContrast', 'largePointer'}:
             apply_desktop_look(s)
+        # (Firebox reads them itself when it starts.)
+        if changed is not None and keys & {'dwellClick', 'dwellDelay', 'dwellClickType', 'dwellTolerance'}:
+            if not firebox_pointer():
+                if 'dwellClick' in keys and s['dwellClick']:
+                    problems['dwellClick'] = 'This needs Firebox (Settings › Windows & desktops › Firebox). It is saved'
+            elif not tell_firebox():
+                problems['dwellClick'] = 'It is saved, and used from the next time you sign in'
     if 'monoAudio' in keys and where in ('desktop', 'kwin') and (changed is not None or s['monoAudio']):
         p = apply_mono(s['monoAudio'])
         if p:
@@ -685,8 +727,8 @@ def apply_mono(on):
 
 
 def apply_keys(s, keys, where):
-    """Sticky, slow and mouse keys and the screen flash: KWin's own (kaccessrc) on Mantel on KWin; on labwc Mantel does
-    the flash and the keys aren't there yet (said, never pretended)."""
+    """Sticky, slow and mouse keys and the screen flash, in kaccessrc: KWin's own on Mantel on KWin; Firebox has the
+    keys and Mantel does the flash; stock labwc has no keys (said, never pretended)."""
     problems = {}
     for k in keys & set(KWIN_KEYS):
         if where == 'kwin':
@@ -694,8 +736,14 @@ def apply_keys(s, keys, where):
             code, _ = run(['kwriteconfig6', '--file', 'kaccessrc', '--group', grp, '--key', key, 'true' if s[k] else 'false'])
             if code != 0:
                 problems[k] = 'KWin didn\'t take it'
+        elif where == 'desktop' and k != 'visualBell' and keys_here():
+            grp, key = KWIN_KEYS[k]
+            code, out = run([sys.executable, os.path.join(os.path.dirname(os.path.realpath(__file__)), 'hearth-kwin-settings'),
+                             'set', 'kaccessrc'], stdin=json.dumps({grp: {key: 'true' if s[k] else 'false'}}))
+            if code != 0:
+                problems[k] = out.strip().replace('error: ', '') or 'It couldn\'t be saved'
         elif where == 'desktop' and k != 'visualBell' and s[k]:
-            problems[k] = 'Desktop Mode on labwc can\'t do this yet; it is saved and works on Mantel on KWin'
+            problems[k] = 'This needs Firebox (Settings › Windows & desktops › Firebox). It is saved'
     return problems
 
 
@@ -706,7 +754,7 @@ def set_settings(raw):
         raise Fail('expected JSON')
     if not isinstance(req, dict):
         raise Fail('expected {"setting": value, ...}')
-    old = saved()
+    old = dict(saved(), **key_settings())
     new = clean(dict(old, **req))
     save(new)
     changed = [k for k in DEFAULTS if new[k] != old[k] or k in req]

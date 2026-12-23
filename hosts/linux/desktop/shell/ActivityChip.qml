@@ -15,15 +15,17 @@ Rectangle {
     visible: !Settings.roomsOff
     property real pillSize: 24
     property bool portrait: false
+    property real tall: 0                  // in the Liquid Glass pill: as tall as what's beside it, and a pill of glass itself (its icon in the room's colour), not a solid block
+    readonly property bool glass: tall > 0 && !portrait
     implicitWidth: portrait ? pillSize + 12 : row.implicitWidth + pillSize * 0.9
-    implicitHeight: pillSize + 8
-    radius: Math.min(height / 2, Theme.radius)
+    implicitHeight: glass ? tall : pillSize + 8
+    radius: glass ? height / 2 : Math.min(height / 2, Theme.radius)
     // the room's colour on the bar (board 2's "the bar and Where are you?"), else the accent
     readonly property color fill: Activities.cur && Activities.cur.colorOn.bar && A.color(Activities.cur.color) ? Activities.cur.color : Theme.accent
-    readonly property color ink: 0.299 * fill.r + 0.587 * fill.g + 0.114 * fill.b > 0.6 ? "#1d1406" : "#ffffff"
-    color: ma.pressed ? Qt.darker(fill, 1.15) : ma.containsMouse ? Qt.lighter(fill, 1.08) : fill
-    border.width: chip.activeFocus ? 2 : 0
-    border.color: Theme.text
+    readonly property color ink: glass ? Theme.text : 0.299 * fill.r + 0.587 * fill.g + 0.114 * fill.b > 0.6 ? "#1d1406" : "#ffffff"
+    color: glass ? Qt.rgba(1, 1, 1, ma.pressed ? 0.34 : ma.containsMouse ? 0.28 : Theme.dark ? 0.16 : 0.45) : ma.pressed ? Qt.darker(fill, 1.15) : ma.containsMouse ? Qt.lighter(fill, 1.08) : fill
+    border.width: chip.activeFocus ? 2 : glass ? 1 : 0
+    border.color: chip.activeFocus ? Theme.text : Qt.rgba(1, 1, 1, Theme.dark ? 0.28 : 0.8)
     Behavior on color { ColorAnimation { duration: Settings.reduceMotion ? 0 : 220; easing.type: Easing.OutCubic } }
     Accessible.role: Accessible.Button
     Accessible.name: "Room: " + Activities.name + ". Press to pick a room"
@@ -36,7 +38,7 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 7
-        Icon { name: Activities.cur ? Activities.cur.icon : "display"; size: chip.pillSize * 0.72; color: chip.ink }
+        Icon { name: Activities.cur ? Activities.cur.icon : "display"; size: chip.pillSize * (chip.glass ? 0.8 : 0.72); color: chip.glass ? chip.fill : chip.ink }
         Text {
             visible: !chip.portrait
             text: Activities.name

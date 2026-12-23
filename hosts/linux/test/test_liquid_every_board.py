@@ -39,7 +39,7 @@ class Animations(unittest.TestCase):
     def test_blocks_and_chips_merge_like_liquid(self):
         e = read('BlockEditor.qml')
         self.assertIn('ed.merged = ""; ed.merged = ed.picked;', e)
-        self.assertIn('if (ed.merged !== "" && ed.merged === bv.modelData.id && !Theme.still) swellAnim.restart();', e)
+        self.assertIn('if (ed.merged !== "" && ed.merged === bv.blk.id && !Theme.still) swellAnim.restart();', e)
         self.assertIn('Behavior on color { enabled: !Theme.still; ColorAnimation { duration: Theme.spring / 2;', e)
         self.assertIn('transform: GelPress { pressed: szMa.pressed; item: szChip }', e, 'controls press like gel')
 

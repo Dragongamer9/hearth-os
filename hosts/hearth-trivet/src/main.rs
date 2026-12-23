@@ -1527,6 +1527,7 @@ fn run_window() {
     let start_args = args.clone();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(apptheme::edit_plugin())
         .invoke_handler(tauri::generate_handler![call, spot_report])
         .setup(move |app| {
             let _ = APP.set(app.handle().clone());
@@ -1550,7 +1551,7 @@ fn run_window() {
             let win = WindowBuilder::new(app, "main").title("Trivet").inner_size(w0, h0).min_inner_size(720.0, 480.0).decorations(false).fullscreen(fullscreen).visible(true).build()?;
             fit_to_screen(&win);
             let size = win.inner_size()?.to_logical::<f64>(win.scale_factor().unwrap_or(1.0));
-            let ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).initialization_script(&look_js()).auto_resize();
+            let ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).initialization_script(&format!("{}\n{}", look_js(), apptheme::edit_script())).auto_resize();
             win.add_child(ui, LogicalPosition::new(0.0, 0.0), size)?;
             let h = app.handle().clone();
             win.on_window_event(move |e| if let tauri::WindowEvent::Destroyed = e {

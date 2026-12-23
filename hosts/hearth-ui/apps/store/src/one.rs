@@ -610,7 +610,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         M::Tick => {}
         M::OpenUrl(u) => {
             if u.starts_with("https://") {
-                let _ = std::process::Command::new("xdg-open").arg(u).spawn();
+                let _ = std::process::Command::new("xdg-open").arg(u).spawn().map(hearth_ui::run::reap);
             }
         }
         M::FindWord(w) => {
@@ -619,7 +619,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::CheckNow => return Task::batch([Task::done(Msg::TryAgain), have()]),
         M::FlatOpen(id) => {
-            if fh::valid_id(&id) && std::process::Command::new("flatpak").args(["run", &id]).spawn().is_err() {
+            if fh::valid_id(&id) && std::process::Command::new("flatpak").args(["run", &id]).spawn().map(hearth_ui::run::reap).is_err() {
                 a.note = "Flatpak couldn't start it.".into();
                 a.note_bad = true;
             }
@@ -1033,8 +1033,16 @@ pub fn frame<'a>(a: &'a App, body: E<'a, Msg>) -> E<'a, Msg> {
     let tn = tone(&a.p);
     let col = here_src(a).colour();
     let page = scrollable(container(body).padding(look::pad(z(20.0), z(56.0), z(40.0), z(56.0))).width(Length::Fill)).height(Length::Fill);
-    let all = column![top_bar(a), page];
-    container(with_glow(col, all.into())).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()
+    // its two parts (view::BLOCKS "front"), and the Store's panes where they were dragged in
+    crate::view::studio_values(a);
+    let mut items: Vec<(&'static str, E<'a, Msg>)> = vec![("bar", hearth_ui::studio::made(&a.describe, "front", "bar", || top_bar(a))), ("page", page.into())];
+    for (id, which) in [("pane:updates", "updates"), ("pane:yours", "yours"), ("pane:new", "new")] {
+        if a.describe.wants_pane(which) {
+            items.push((id, crate::view::store_pane(a, which)));
+        }
+    }
+    let all = crate::view::page_parts_fill(a, "front", items, |ps| column![ps.take("bar"), ps.take("page")].into());
+    container(with_glow(col, all)).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()
 }
 
 /// Where a page lives in the switcher.
@@ -1084,6 +1092,12 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
     }
     let lib = click(container(lib).padding(look::pad(z(8.0), z(10.0), z(8.0), z(10.0))), Some(Msg::One(M::Library)));
     let gear = click(container(ui::glyph(G::Gear, tn.text, z(18.0), 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(Msg::Go(Page::Settings)));
+    let editing = a.describe.open || a.describe.studio_editing();
+    let edit: E<'a, Msg> = if editing {
+        hearth_ui::describe::editing::<Msg>(&p)
+    } else {
+        click(container(ui::glyph(G::Pencil, tn.muted, z(16.0), 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(Msg::EditAt("front", None)))
+    };
     let wbtn = |g: G, m: Msg| -> E<'static, Msg> { click(container(ui::glyph(g, tn.muted, 10.0, 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(m)) };
     let drag = |e: E<'a, Msg>| -> E<'a, Msg> { mouse_area(e).on_press(Msg::Drag).on_double_click(Msg::Maximize).into() };
     // the whole band moves the window (its empty parts: the gaps and around the controls), not only the name
@@ -1097,7 +1111,8 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
             lib,
             gap(z(30.0), 1.0),
             gear,
-            gap(z(40.0), 1.0),
+            edit,
+            gap(z(28.0), 1.0),
             wbtn(G::Minimize, Msg::Minimize),
             wbtn(G::Maximize, Msg::Maximize),
             wbtn(G::Close, Msg::Close),
@@ -1141,8 +1156,17 @@ pub fn home(a: &App) -> E<'_, Msg> {
         let c = container(t(*s, f(16.0), Pal::mix(tn.text, tn.muted, 0.2))).padding(look::pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(look::bx(Pal::a(Color::WHITE, 0.05), z(16.0), None));
         sug = sug.push(click(c, Some(Msg::One(M::FindWord(w)))));
     }
-    let lanes = row![lane_hearth(a), lane_flat(a), lane_hub(a)].spacing(z(26.0));
-    column![gap(1.0, z(90.0)), head, gap(1.0, z(36.0)), big, gap(1.0, z(22.0)), sug, gap(1.0, z(150.0)), lanes].align_x(iced::Center).width(Length::Fill).into()
+    let ask = column![gap(1.0, z(90.0)), head, gap(1.0, z(36.0)), big, gap(1.0, z(22.0)), sug].align_x(iced::Center).width(Length::Fill);
+    let items: Vec<(&'static str, E<'_, Msg>)> = vec![("ask", ask.into()), ("hearth", lane_hearth(a)), ("flatpak", lane_flat(a)), ("appimage", lane_hub(a))];
+    crate::view::page_parts_fill(a, "start", items, |ps| {
+        let lanes = row![
+            container(ps.take("hearth")).width(Length::FillPortion(1)),
+            container(ps.take("flatpak")).width(Length::FillPortion(1)),
+            container(ps.take("appimage")).width(Length::FillPortion(1))
+        ]
+        .spacing(z(26.0));
+        column![ps.take("ask"), gap(1.0, z(150.0)), lanes].width(Length::Fill).into()
+    })
 }
 
 fn lane<'a>(a: &App, src: Src, count: String, line: &str, rows: Vec<E<'a, Msg>>) -> E<'a, Msg> {

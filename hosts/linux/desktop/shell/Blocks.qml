@@ -35,13 +35,39 @@ Scope {
     property string editSurf: ""                     // another surface than the desktop (Today's ✎ Edit: "today")
     // A block on the desktop of the room you're in (something dragged out of an app onto it, desk-10)
     function addHere(kind, cfg) { return BlockStore.addBlock(Activities.blocksRoom, "desktop", kind, cfg); }
+    // what a whole-screen layout can start while it's tried (shell.qml gives them)
+    property var launcher: null
+    property var quick: null
+    property var filesApp: null
+    property var powerMenu: null
+    property var editGiven: null                     // {screen, title}: a whole-screen layout to start from (nothing kept until Keep this)
+    // The desktop you're on is what opens: the room's blocks, or a whole-screen one (Build anything) while that's in use
     function startEdit(scrName, pick, room, surf) {
         editPick = pick || "";
         editRoom = room || "";
-        editSurf = surf || "";
+        editSurf = surf || (!room && ScreenLayout.on && !ScreenLayout.failed ? "screen" : "");
         editOn = scrName || MainScreen.name;
     }
-    function stopEdit() { editOn = ""; }
+    // Describe it (the owner, Dec 22: part of Blocks): the editor, its box ready to type in; TEXT asked straight away
+    property bool editSay: false
+    property string editAsk: ""
+    function say(text, surf) { editSay = true; editAsk = text || ""; const e = SettingsNav.blockEditor; if (e) { e.saying = false; e.saying = true; if (editAsk) e.sayText(editAsk); editSay = false; return; } startEdit("", "", "", surf); }
+    function stopEdit() { editOn = ""; editSay = false; editAsk = ""; editGiven = null; }
+    // A whole-screen desktop: yours as it is (no layout), or LAYOUT to start from, called TITLE; say: Describe it ready to type in
+    function editScreen(layout, title, say) {
+        const e = SettingsNav.blockEditor;
+        if (e) { e.openWith("screen", layout, title); if (say) e.askScreen(""); return; }
+        editGiven = layout ? { screen: layout, title: title || "" } : null;
+        editSay = say === true; editAsk = "";
+        startEdit("", "", "", "screen");
+    }
+    function editReadyScreen(id) {
+        const r = ScreenLayout.readyMade.find(x => x.id === id);
+        if (!r) return;
+        readyFile.path = ""; readyFile.title = r.name; readyFile.path = ScreenLayout.readyFile(id);
+    }
+    FileView { id: readyFile; property string title: ""; path: ""; onLoaded: { let o = null; try { o = JSON.parse(text()); } catch (e) {} if (o) root.editScreen(o, title, false); } }
+    readonly property var noScreen: ({ grid: { cols: 24, rows: 14 }, background: { kind: "gradient", from: "#1a1410", to: "#0c0907" }, look: {}, blocks: [] })
     // A room's desktop, small (the room cards in "Where are you?", the room chip's peek, Settings › Rooms): its blocks on
     // page 0 of the main screen, as fractions of the screen ({x, y, w, h, kind, name}).
     function mini(r) {
@@ -144,7 +170,7 @@ Scope {
     Loader {
         active: root.editOn !== ""
         source: "BlockEditor.qml"
-        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; if (root.editRoom) item.room = root.editRoom; if (root.editSurf) item.surf = root.editSurf; }
+        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; if (root.editRoom) item.room = root.editRoom; if (root.editGiven) { item.given = root.editGiven; root.editGiven = null; } if (root.editSurf) item.surf = root.editSurf; if (root.editSay) { item.saying = true; if (root.editAsk) item.sayText(root.editAsk); root.editSay = false; } }
         onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: the block editor (BlockEditor.qml) couldn't load"); root.editOn = ""; SettingsNav.toast("The editor couldn't open; nothing was changed"); }
     }
 
@@ -152,6 +178,7 @@ Scope {
         target: "blocks"
         function list(): string { return JSON.stringify(BlockStore.shown(root.room, "desktop", BlockStore.page(root.room)).map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, page: b.page }))); }
         function edit(): string { root.startEdit("", ""); return "editing"; }
+        function say(text: string): string { root.say(text, ""); return "asked"; }   // Describe it, with these words ("": only ready to type in)
         function done(): void { if (SettingsNav.blockEditor) SettingsNav.blockEditor.finish(); else root.stopEdit(); }
         function page(n: int): void { BlockStore.setPage(root.room, n); }
         function nextPage(): void { BlockStore.setPage(root.room, BlockStore.page(root.room) + 1); }
@@ -159,13 +186,22 @@ Scope {
         function ready(room: string, name: string): void { BlockStore.useReady(room, name); }
         // the Rust Settings app's Rooms page (couch.rs, desk-05's Its own desktop): edit ROOM's desktop, start it from Desk's
         function editRoom(room: string): string { root.startEdit("", "", room); return "editing " + room; }
+        // Settings › Desktop layout: the editor on one of its places (desktop, today, lock)
+        function editSurf(surf: string): string { const e = SettingsNav.blockEditor; if (e) e.openTab(surf); else root.startEdit("", "", "", surf === "desktop" ? "" : surf); return "editing " + surf; }
+        // a whole-screen layout: what's picked, its changes, kept (pictures and checks)
+        function pick(id: string): void { const e = SettingsNav.blockEditor; if (e && e.draft.some(b => b.id === id)) { e.picked = id; e.inspect = e.scr; } }
+        function move(dx: int, dy: int): void { const e = SettingsNav.blockEditor; if (e) e.moveBy(dx, dy); }
+        function size(dir: int): void { const e = SettingsNav.blockEditor; if (e) e.sizeBy(dir); }
+        function put(kind: string): void { const e = SettingsNav.blockEditor; if (e) e.place(kind); }
+        function undo(): void { const e = SettingsNav.blockEditor; if (e) e.undo(); }
+        function cancel(): void { const e = SettingsNav.blockEditor; if (e) e.putBack(); }
         function copy(from: string, to: string): string { if (!from || !to || from === to) return "nothing to copy"; BlockStore.copyRoom(from, to, "desktop"); return "copied"; }
         // pictures and checks: a controller button pressed and let go in the editor (hand-3: Y slides up the sheet)
         function pad(b: string): void { const e = SettingsNav.blockEditor; if (e) { e.pad(b, true); e.pad(b, false); } }
         function state(): string {
             const e = SettingsNav.blockEditor;
             return JSON.stringify({ owns: BlockStore.ownsDesktop, room: root.room, moved: BlockStore.moveResult, editing: root.editOn, pages: BlockStore.pages(root.room, "desktop"),
-                                    editor: e ? { room: e.room, surf: e.surf, draft: e.draft.length, here: e.here.length, page: e.page, picked: e.picked, k: e.k, cols: e.grid.cols, stage: e.probe() } : null });
+                                    editor: e ? { room: e.room, surf: e.surf, draft: e.draft.length, here: e.here.length, page: e.page, picked: e.picked, scr: e.scr, inspect: e.inspect, note: e.slidNote, screen: e.screenState(), said: e.saidNow, k: e.k, cols: e.grid.cols, stage: e.probe() } : null });
         }
     }
 }

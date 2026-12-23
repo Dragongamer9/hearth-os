@@ -1,0 +1,117 @@
+# Edit layout (Blocks) in every one of Hearth's web apps (hosts/hearth-apptheme/edit.js; the owner, Dec 22, 2026: "The edit
+# needs to work in all the hearth apps"): each app is built and opened in a real WebKitGTK window with the editor open, one
+# of its parts is sized and kept, and the app is opened again with that layout. Pictures go to shots/web-edit.
+name: Edit layout in the web apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only these apps (their folders without "hearth-", a space between); empty: every one'
+        required: false
+        default: ''
+  push:
+    branches: ['hearth/**', bughunt]
+    paths: ['hosts/hearth-apptheme/edit.js', 'hosts/hearth-apptheme/editlayout.rs', '.github/workflows/web-edit.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-edit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The editor on every page, in Chromium
+        run: |
+          pip install -q playwright && python3 -m playwright install --with-deps chromium > pw.log 2>&1 || tail -5 pw.log
+          cd hosts/linux/test && python3 -m unittest test_web_edit -v 2>&1 | tee /tmp/t.log; r=${PIPESTATUS[0]}
+          [ "$r" = 0 ] && echo "::notice title=Edit layout::$(tail -3 /tmp/t.log | tr '\n' ' ')" || { echo "::error title=Edit layout::$(grep -E '^(FAIL|ERROR|AssertionError)' /tmp/t.log | head -20 | tr '\n' '|' | cut -c1-3500)"; exit 1; }
+
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [calculator, camera, connect, contacts, disks, documents, emoji, fonts, gaming, maps, nearby, office, paint, photos, player, recorder, share, terminal, text, time, tools, trivet]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.app))
+      - name: Build
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.app))
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libssl-dev libxdo-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev xvfb imagemagick dbus-x11 xdotool fonts-inter fonts-noto-color-emoji >/dev/null
+          cd hosts/hearth-${{ matrix.app }}
+          cargo build --release > /tmp/build.log 2>&1 || { echo "::error title=${{ matrix.app }} build::$(grep -E '^error' -A9 /tmp/build.log | head -60 | tr '\n' '|' | cut -c1-3800)"; exit 1; }
+      - name: Its own tests of what's kept
+        if: matrix.app == 'calculator' && (inputs.only == '' || contains(inputs.only, 'calculator'))
+        run: |
+          cd hosts/hearth-calculator && cargo test --release editlayout > /tmp/test.log 2>&1 || { echo "::error title=editlayout tests::$(tail -c 3000 /tmp/test.log | tr '\n' '|')"; exit 1; }
+          echo "::notice title=editlayout tests::$(grep -E '^test ' /tmp/test.log | tr '\n' ' ' | cut -c1-900)"
+      - name: Open it, size a part, keep it, open it again
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.app))
+        run: |
+          set +e
+          app=${{ matrix.app }}; bin=hosts/hearth-$app/target/release
+          mkdir -p shots; export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 NO_AT_BRIDGE=1 HEARTH_APP_SIZE=desktop WEBKIT_DISABLE_DMABUF_RENDERER=1
+          Xvfb :99 -screen 0 1360x860x24 >/dev/null 2>&1 & sleep 2
+          printf 'hello\n' > /tmp/hello.txt; convert -size 1200x800 plasma:tomato-steelblue /tmp/pic.png
+          case $app in
+            gaming) runs="hearth-gamestore hearth-saves hearth-mods hearth-controller-lab" ;;
+            tools) runs="hearth-tools:benchmark hearth-tools:disk-usage hearth-tools:logs hearth-tools:network hearth-tools:passwords hearth-tools:printers hearth-tools:system-info hearth-tools:welcome" ;;
+            time) runs="hearth-time:clock hearth-time:calendar hearth-time:weather hearth-time:notes" ;;
+            office) runs="hearth-office:write hearth-office:sheets hearth-office:slides" ;;
+            text) runs="hearth-text:/tmp/hello.txt" ;; photos) runs="hearth-photos:/tmp/pic.png" ;;
+            *) runs="hearth-$app" ;;
+          esac
+          bad=0
+          for r in $runs; do
+            b=${r%%:*}; a=${r#*:}; [ "$a" = "$r" ] && a=""
+            n=$app; [ -n "$a" ] && n="$app-$(echo "$a" | tr -c 'a-z0-9\n' '-' | sed 's/^-*//')"; [ $app = gaming ] && n="${b#hearth-}"
+            case $app in tools|time|office) a="--app $a" ;; esac
+            export XDG_CONFIG_HOME=/tmp/c-$n HOME=/tmp/h-$n; mkdir -p "$XDG_CONFIG_HOME" "$HOME"
+            HEARTH_EDIT_LAYOUT=change dbus-run-session -- "$bin/$b" $a > "/tmp/$n.log" 2>&1 &
+            sleep 10; import -window root "shots/$n-1-editing.png"
+            for _ in $(seq 25); do ls "$XDG_CONFIG_HOME"/nimbus/web-apps/*.json >/dev/null 2>&1 && break; sleep 1; done; sleep 1
+            pkill -f "$bin/$b"; sleep 1
+            k=$(ls "$XDG_CONFIG_HOME"/nimbus/web-apps/*.json 2>/dev/null | head -1)
+            if [ -n "$k" ] && python3 -c 'import json,sys; assert any(json.load(open(sys.argv[1]))["pages"].values())' "$k"; then
+              echo "::notice title=$n::kept: $(head -c 200 "$k" | tr -d '\n ' )"
+            else echo "::error title=$n::nothing was kept. $(tail -c 700 "/tmp/$n.log" | tr '\n' '|')"; bad=1; fi
+            dbus-run-session -- "$bin/$b" $a >> "/tmp/$n.log" 2>&1 &
+            sleep 7; import -window root "shots/$n-2-again.png"; pkill -f "$bin/$b"; sleep 1
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-edit-${{ matrix.app }}
+          path: shots
+          if-no-files-found: ignore
+
+  keep:
+    needs: app
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: web-edit-*
+          path: got
+          merge-multiple: true
+      - name: Pictures to shots/web-edit
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/keep && cd /tmp/keep && git init -q && cp "$GITHUB_WORKSPACE"/got/*.png . || exit 0
+          printf 'Edit layout in the web apps, pictures of run %s (%s); never merged.\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > README.md
+          git add -A && git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Pictures of run $GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/shots/web-edit

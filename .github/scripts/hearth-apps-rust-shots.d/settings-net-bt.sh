@@ -298,7 +298,7 @@ nb 33-bt-receive bluetooth-receive
 nb 34-keyboard keyboard
 nb 35-keyboard-osk keyboard:osk
 nb 36-mouse mouse
-nb 37-mouse-buttons mouse-buttons
+nb 37-mouse-buttons mouse:buttons
 nb 38-mouse-buttons-press mouse-buttons:press
 nb 39-phone phone
 nb 40-phone-messages phone-messages

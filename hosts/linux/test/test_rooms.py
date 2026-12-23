@@ -84,7 +84,7 @@ class Wiring(unittest.TestCase):
         for part in ('A controller wakes up', 'The TV turns on', 'You start a game in Game Mode', 'After a time of day', 'On a Wi-Fi network'):
             self.assertIn(part, js, part)
         rust = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/couch.rs').read_text()
-        self.assertIn('pub const PAGES: &[&str] = &["rooms", "couch-desk-away"];', rust)
+        self.assertIn('pub const PAGES: &[&str] = &["rooms"];', rust)
         self.assertIn('"My own accent"', rust)
 
     def test_walking_in_never_changes_your_own_settings(self):

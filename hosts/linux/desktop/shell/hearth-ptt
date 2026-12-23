@@ -1,8 +1,10 @@
 #!/usr/bin/python3
 """hearth-ptt: push to talk (Settings › Sound › Push to talk, 1.14): while it runs the microphone in use is muted, and
-holding the key you picked unmutes it; letting go mutes it again. Mantel on KWin only: the key goes through KWin's
-global shortcuts (KGlobalAccel's "pressed" and "released" signals, component "hearth-ptt"), so it works in every app
-and game without Hearth reading the keyboard. Started by Mantel (PushToTalk.qml) only while the switch is on; when it
+holding the key you picked unmutes it; letting go mutes it again. It works in every app and game without Hearth reading
+the keyboard: on Firebox (Hearth's compositor) the key is one of its own shortcuts, with a command for its press and
+one for its release (hearth-system labwc-config writes them while $XDG_RUNTIME_DIR/hearth-ptt.json is there); on KWin
+it goes through KWin's global shortcuts (KGlobalAccel, component "hearth-ptt"). Stock labwc can't tell when a held key
+is let go, so there it says so. Started by Mantel (PushToTalk.qml) only while the switch is on; when it
 stops (switched off, signing out, a problem) the microphone gets back the mute it had before. As you, no root; the
 choice itself lives in desktop.json (pttOn, pttKey), written only by Settings.
 
@@ -47,11 +49,62 @@ def muted_now():
         return False
 
 
+TOLD = {signal.SIGUSR1, signal.SIGUSR2, signal.SIGTERM, signal.SIGINT}     # held, let go, and the end
+
+
+def flag():
+    return os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-ptt.json')
+
+
+def reload_keys():
+    """Firebox's shortcuts made again (hearth-system reads the flag) and read by Firebox."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    p = subprocess.run([sys.executable, os.path.join(here, 'hearth-system'), 'labwc-config'], capture_output=True, text=True, timeout=20)
+    if p.returncode != 0:
+        raise Fail("the shortcut couldn't be set (%s)" % (p.stdout or p.stderr).strip()[:160])
+    os.kill(int(os.environ['LABWC_PID']), signal.SIGHUP)     # what `labwc --reconfigure` does
+
+
+def run_firebox(key):
+    try:
+        with open(flag()) as f:
+            before = bool(json.load(f)['before'])     # one that ended without tidying up: the mute from before that
+    except (OSError, ValueError, KeyError, TypeError):
+        before = muted_now()
+    signal.pthread_sigmask(signal.SIG_BLOCK, TOLD)     # before the shortcuts know this process
+    tmp = flag() + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump({'key': key, 'pid': os.getpid(), 'before': before}, f)
+    os.replace(tmp, flag())
+    try:
+        reload_keys()
+        mute(True)
+        log('push to talk on %s' % KEYS[key][0])
+        # One at a time, here: two pactl started by the shortcuts themselves could finish the wrong way round on a
+        # quick tap and leave the microphone open.
+        while True:
+            s = signal.sigwait(TOLD)
+            if s in (signal.SIGTERM, signal.SIGINT):
+                break
+            mute(s == signal.SIGUSR2)
+    finally:
+        os.unlink(flag())
+        mute(before)
+        try:
+            reload_keys()
+        except (Fail, OSError, KeyError, ValueError, subprocess.TimeoutExpired):
+            pass
+        log('push to talk off')
+    return {'ok': True}
+
+
 def run(key):
     if key not in KEYS:
         raise Fail('not a push-to-talk key')
+    if os.environ.get('FIREBOX_KEY_PAIRS') == '1':
+        return run_firebox(key)
     if os.environ.get('HEARTH_WM') != 'kwin':
-        raise Fail('push to talk needs Mantel on KWin')
+        raise Fail('push to talk needs Firebox (Settings › Windows & desktops › Firebox)')
     try:
         import dbus
         import dbus.mainloop.glib

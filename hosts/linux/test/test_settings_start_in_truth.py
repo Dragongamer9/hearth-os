@@ -10,10 +10,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 class StartInTruth(unittest.TestCase):
     def test_the_row_reads_what_is_saved_when_the_helper_has_not_answered(self):
-        t = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/sections.rs').read_text()
-        block = t.split('("gamemode", "Starting") => {')[1].split('("accounts", "Online accounts")')[0]
-        self.assertIn('crate::data::start_mode()', block)
-        self.assertNotIn('let cur = s(v, "startup");', block, 'an empty value must never be shown as Game Mode')
+        t = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs').read_text()
+        self.assertIn('st.start = crate::data::start_mode();', t, 'session.conf itself, read when the page opens')
+        self.assertIn('st.start == *m', t)
 
     def test_the_values_helper_reads_session_conf(self):
         t = (ROOT / 'hosts/linux/desktop/shell/hearth-settings-values').read_text()

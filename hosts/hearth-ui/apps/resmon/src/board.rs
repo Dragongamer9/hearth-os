@@ -625,9 +625,9 @@ fn action_ok(a: &App, act: &Value) -> bool {
         "tab" | "files" => true,
         "settings" => have("hearth-settings-app") || have("systemsettings"),
         "disks" => have("hearth-disks") || have("gnome-disks") || have("kdepartitionmanager"),
-        // Device Manager and the volume mixer: KDE's own on the Fedora edition (Info Center, Plasma's audio settings)
-        "devices" => have("kinfocenter"),
-        "mixer" => have("pavucontrol") || have("systemsettings"),
+        // Device Manager and the volume mixer are Mantel's own windows
+        "devices" => have("hearth-mantel-ipc") || have("kinfocenter"),
+        "mixer" => have("hearth-mantel-ipc") || have("pavucontrol") || have("systemsettings"),
         _ => false,
     }
 }
@@ -657,9 +657,12 @@ pub fn run_action(a: &mut App) -> iced::Task<Msg> {
             let c = ["hearth-disks", "gnome-disks", "kdepartitionmanager"].into_iter().find(|c| have(c)).unwrap_or("hearth-disks");
             run::detached(&[c]);
         }
+        "devices" if have("hearth-mantel-ipc") => run::detached(&["hearth-mantel-ipc", "call", "devices", "open"]),
         "devices" => run::detached(&["kinfocenter"]),
         "mixer" => {
-            if have("pavucontrol") {
+            if have("hearth-mantel-ipc") {
+                run::detached(&["hearth-mantel-ipc", "call", "mixer", "open"]);
+            } else if have("pavucontrol") {
                 run::detached(&["pavucontrol"]);
             } else {
                 run::detached(&["systemsettings", "kcm_pulseaudio"]);

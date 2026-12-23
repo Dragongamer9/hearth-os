@@ -88,7 +88,7 @@ var GAP = 16;
 
 function info(id) {
     for (var i = 0; i < CATALOG.length; i++) if (CATALOG[i].id === id) return CATALOG[i];
-    return null;
+    return typeof id === "string" && id.indexOf("scr:") === 0 ? screenInfo(id) : null;
 }
 function fromWidget(type) {
     for (var i = 0; i < CATALOG.length; i++) if (CATALOG[i].widget === type) return CATALOG[i].id;
@@ -175,7 +175,7 @@ function parse(obj) {
 // so the two never disagree; blocks.json wins, as Mantel's editor (its Lock screen, Game Mode and An app tabs) writes
 // only there.
 
-// A screen made of blocks (the lock screen) as the lock screen draws it (LockBlocks.qml, ScreenEditor.qml's lock mode):
+// A screen made of blocks (the lock screen) as the lock screen draws it (LockBlocks.qml, the Blocks editor's lock screen):
 // { on, match, from, screen: { grid, blocks: [its own blocks], ...the rest it had } }, or null when blocks.json holds no
 // such surface for ROOM. The blocks keep everything they had (their "from"), on the desktop's grid they're kept on.
 function screenOf(raw, parsed, room, surf) {
@@ -310,15 +310,15 @@ function fit(w, h, density, insets, need) {
 }
 // A block's place on the screen, in pixels (pulled inside the grid when the screen is smaller than where it was put).
 function rect(b, g) {
-    var w = Math.min(b.w, g.cols), h = Math.min(b.h, g.rows);
+    var w = Math.min(b.w, g.cols), h = Math.min(b.h, g.rows), ch = g.cellH || g.cell;   // (a whole-screen layout's squares aren't square)
     var x = Math.min(b.x, g.cols - w), y = Math.min(b.y, g.rows - h);
-    return { x: g.x0 + x * (g.cell + g.gap), y: g.y0 + y * (g.cell + g.gap), w: w * (g.cell + g.gap) - g.gap, h: h * (g.cell + g.gap) - g.gap,
+    return { x: g.x0 + x * (g.cell + g.gap), y: g.y0 + y * (ch + g.gap), w: w * (g.cell + g.gap) - g.gap, h: h * (ch + g.gap) - g.gap,
              cx: x, cy: y, cw: w, ch: h };
 }
 // A pixel point → the square under it.
 function cellAt(px, py, g) {
     return { x: Math.max(0, Math.min(g.cols - 1, Math.floor((px - g.x0 + g.gap / 2) / (g.cell + g.gap)))),
-             y: Math.max(0, Math.min(g.rows - 1, Math.floor((py - g.y0 + g.gap / 2) / (g.cell + g.gap)))) };
+             y: Math.max(0, Math.min(g.rows - 1, Math.floor((py - g.y0 + g.gap / 2) / ((g.cellH || g.cell) + g.gap)))) };
 }
 
 // ---- sizes
@@ -332,6 +332,7 @@ function sizeLabel(kind, w, h) { var n = sizeName(kind, w, h); return (n ? n + "
 // The smallest it can be read at (its smallest own size).
 function minSize(kind) {
     var t = info(kind) || info("kept"), mw = 99, mh = 99;
+    if (t.min) return { w: t.min[0], h: t.min[1] };
     for (var i = 0; i < t.sizes.length; i++) { mw = Math.min(mw, t.sizes[i].w); mh = Math.min(mh, t.sizes[i].h); }
     return { w: mw, h: mh };
 }
@@ -434,6 +435,41 @@ function resize(blocks, id, w, h, cols, rows) {
         l[i].x = Math.min(l[i].x, cols - l[i].w); l[i].y = Math.min(l[i].y, rows - l[i].h);
     }
     return makeRoom(l, id, cols, rows);
+}
+// An edge or a corner dragged (the owner, Dec 22: "They just dont work, when resizing stff"): block ID as it was when
+// it was taken hold of, SIDE [-1 | 0 | 1, -1 | 0 | 1] the edges held, DW and DH how many squares the pointer has gone
+// (right and down). The edge under the pointer follows it square by square, the one across from it never moves, a side
+// alone never changes the other way's size, it's never smaller than it can be read at nor past the grid, and the
+// others make room as it goes. Returns { blocks, slid, block, small }: small, it's as small as it gets.
+function dragSize(blocks, id, side, dw, dh, cols, rows) {
+    var b = null;
+    for (var i = 0; i < blocks.length; i++) if (blocks[i].id === id) b = blocks[i];
+    if (!b) return { blocks: blocks, slid: [], block: null, small: false };
+    var m = minSize(b.kind), small = false;
+    function one(at, len, dir, d, min, max) {
+        if (!dir) return [at, len];
+        min = Math.min(min, len);
+        var want = Math.round(len + dir * d);
+        if (want < min) small = true;
+        var n = Math.max(min, Math.min(dir > 0 ? max - at : at + len, want));
+        return [dir > 0 ? at : at + len - n, n];
+    }
+    var h = one(b.x, b.w, side[0], dw, m.w, cols), v = one(b.y, b.h, side[1], dh, m.h, rows);
+    var l = clone(blocks), me = null;
+    for (var j = 0; j < l.length; j++) if (l[j].id === id) { me = l[j]; me.x = h[0]; me.w = h[1]; me.y = v[0]; me.h = v[1]; }
+    var r = makeRoom(l, id, cols, rows);
+    for (var k = 0; k < r.blocks.length; k++) if (r.blocks[k].id === id) me = r.blocks[k];
+    return { blocks: r.blocks, slid: r.slid, block: me, small: small };
+}
+// The block whose middle is under (x, y) (squares, not whole ones): letting go there makes a stack. Its middle third
+// each way, so moving a block past another never makes one by accident.
+function stackOn(blocks, page, x, y, skipId) {
+    for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i];
+        if (b.id === skipId || (b.page || 0) !== page) continue;
+        if (Math.abs(x - (b.x + b.w / 2)) < b.w / 6 && Math.abs(y - (b.y + b.h / 2)) < b.h / 6) return b;
+    }
+    return null;
 }
 // The lines a moving block lines up with (its neighbours' edges), for the pink line while you drag.
 function alignLines(blocks, m) {
@@ -570,6 +606,115 @@ function gallery(kind, query) {
 }
 function newId(now, rnd) { return "k" + Math.floor(now || 0).toString(36) + Math.floor((rnd || 0.5) * 46656).toString(36); }
 
+// ---- whole-screen layouts in the same editor (BlockEditor.qml's "screen" and "lock" surfaces): Build anything's desktop
+// (ScreenLayout.qml, hearth-layout's screen.rs) and the lock screen (LockBlocks.qml, hearth-lockscreen). Their blocks are
+// edited as this file's blocks, kind "scr:<block>", and each keeps its whole record (cfg.rec), so what the editor
+// doesn't know about a block is kept exactly as it was.
+// shows: [what it may show, in words]
+var SCREEN_BLOCKS = [
+    { b: "hero", t: "Hero tile", icon: "window", line: "your last game, big", size: [8, 5], shows: [["recent", "Your last game, with its art"]], own: { shows: "recent" } },
+    { b: "tilerow", t: "Tile row", icon: "grid", line: "games or your apps", size: [16, 4], shows: [["recent", "Recent games"], ["games", "All your games"], ["", "Your apps and things"], ["words", "Your apps as words"], ["sticky", "A sticky note of them"]], own: { items: ["games", "store", "files", "browser", "music"] } },
+    { b: "iconrow", t: "Icon row", icon: "dot", line: "your games as icons", size: [14, 3], shows: [["games", "Your games as icons"]], own: { shows: "games" } },
+    { b: "tabs", t: "Tabs", icon: "list", line: "Games, Media, Desktop", size: [10, 1], shows: [["", "Games, Media, Desktop"]], own: { items: ["games", "music", "windows"] } },
+    { b: "guide", t: "Guide menu", icon: "menu", line: "opens on Home", size: [6, 14], shows: [["", "Home, Quick settings, Friends… Power"]] },
+    { b: "clock", t: "Clock", icon: "clock", line: "the time or the date", size: [5, 1], shows: [["", "The time"], ["date", "The date"], ["ring", "The time in a ring"]] },
+    { b: "profile", t: "Profile", icon: "user", line: "your picture and name", size: [6, 1], shows: [["", "Your picture and name"]] },
+    { b: "battery", t: "Battery", icon: "batt", line: "how much is left", size: [3, 1], shows: [["", "The battery"]] },
+    { b: "bar", t: "Bar", icon: "desktops", line: "Start, windows, the clock", size: [24, 1], shows: [["", "A bar: Start, your windows, the clock"]], own: { items: ["menu", "windows"] } },
+    { b: "dock", t: "Dock", icon: "home", line: "your dock's apps", size: [10, 2], shows: [["", "Your dock's apps"]] },
+    { b: "media", t: "Media", icon: "headphones", line: "what's playing", size: [8, 2], shows: [["", "What's playing"]] },
+    { b: "friends", t: "Friends", icon: "family", line: "family and friends", size: [6, 3], shows: [["", "Family and friends"]] },
+    { b: "notes", t: "Notes", icon: "doc", line: "your words", size: [8, 6], shows: [["", "Your words"]], own: { title: "Notes", value: "☐ " } },
+    { b: "weather", t: "Weather", icon: "sun", line: "where you are", size: [8, 1], shows: [["", "The weather where you are"]] },
+    { b: "windows", t: "Windows", icon: "window", line: "your open windows", size: [8, 6], shows: [["", "Your open windows"]] },
+    { b: "status", t: "Status corner", icon: "gear", line: "search, settings, time", size: [7, 1], shows: [["", "Search, settings, battery, time"]] },
+    { b: "play", t: "Play", icon: "play", line: "the picked game", size: [14, 3], shows: [["", "The picked game, Play and ⋯"]] },
+    { b: "activity", t: "Activity", icon: "clock", line: "what you did", size: [15, 3], shows: [["", "What you did"]] },
+    { b: "widget", t: "Readout", icon: "cpu", line: "CPU, GPU, memory", size: [6, 4], shows: [["system", "CPU, GPU, memory, battery"]], own: { shows: "system" } },
+    { b: "list", t: "List", icon: "list", line: "your games as words", size: [6, 5], shows: [["games", "Your games, as words"], ["recent", "Recent games, as words"]], own: { shows: "games" } },
+    { b: "icons", t: "Desktop icons", icon: "grid", line: "My Hearth, Bin, Files", size: [6, 6], shows: [["", "My Hearth, Bin, Files, Games"]], own: { items: ["home", "bin", "files", "games"] } },
+    { b: "text", t: "Words", icon: "edit", line: "your own words", size: [8, 1], shows: [["", "Your own words"]], own: { value: "Your words" } },
+    { b: "picture", t: "Picture", icon: "image", line: "one of yours", size: [8, 6], shows: [["", "A picture of yours"], ["fire", "The fireside"]] },
+    { b: "menu", t: "App menu", icon: "menu", line: "all your apps", size: [2, 2], shows: [["", "The app menu"]] },
+    { b: "gamemode", t: "Game Mode", icon: "pad", line: "one press", size: [4, 1], shows: [["", "Game Mode, one press"]] },
+    { b: "search", t: "Search", icon: "search", line: "find anything", size: [6, 1], shows: [["", "Search"]] },
+    { b: "downloads", t: "Downloads", icon: "folder", line: "and updates", size: [4, 3], shows: [["", "Downloads and updates"]] }
+];
+// The lock screen's: only blocks that show things. The password block is always there and always last (on top).
+var LOCK_BLOCKS = [
+    { b: "clock", t: "Clock", icon: "clock", line: "the time", size: [8, 3] }, { b: "date", t: "Date", icon: "calendar", line: "today's date", size: [8, 1] },
+    { b: "weather", t: "Weather", icon: "cloud", line: "and tonight", size: [5, 2], own: { tonight: true } }, { b: "media", t: "Media", icon: "headphones", line: "what's playing", size: [5, 2] },
+    { b: "notifications", t: "Notifications", icon: "bell", line: "while you were away", size: [5, 3] }, { b: "downloads", t: "Downloads", icon: "folder", line: "how far they are", size: [6, 2] },
+    { b: "battery", t: "Battery", icon: "batt", line: "this device and controllers", size: [6, 1] }, { b: "calendar", t: "Calendar", icon: "calendar", line: "today and what's next", size: [5, 3] },
+    { b: "picture", t: "Picture", icon: "image", line: "one of yours", size: [6, 4] }, { b: "text", t: "Words", icon: "edit", line: "your own words", size: [8, 1], own: { value: "Back soon." } },
+    { b: "friends", t: "Friends online", icon: "users", line: "who's on", size: [5, 3] }
+];
+function screenDef(b, lock) {
+    var l = lock ? LOCK_BLOCKS.concat(SCREEN_BLOCKS) : SCREEN_BLOCKS.concat(LOCK_BLOCKS);
+    for (var i = 0; i < l.length; i++) if (l[i].b === b) return l[i];
+    return null;
+}
+function screenInfo(kind) {
+    var b = kind.slice(4), d = screenDef(b, false), pw = b === "password";
+    return { id: kind, name: pw ? "Password and fingerprint" : d ? d.t : b.indexOf("own:") === 0 ? "Made by your AI" : b, line: d ? d.line : "", icon: pw ? "lock" : d ? d.icon : "sparkle", kind: "", hidden: true,
+             min: pw ? [5, 4] : [1, 1], sizes: [{ name: "", w: d ? d.size[0] : pw ? 7 : 6, h: d ? d.size[1] : pw ? 5 : 4 }] };
+}
+// The gallery of a whole-screen layout: what can be added, found by its words.
+function screenGallery(lock, query) {
+    var q = (query || "").toLowerCase().trim();
+    return (lock ? LOCK_BLOCKS : SCREEN_BLOCKS).filter(function (d) { return !q || (d.t + " " + d.line + " " + d.b).toLowerCase().indexOf(q) >= 0; })
+        .map(function (d) { return { id: "scr:" + d.b, name: d.t, line: d.line, icon: d.icon, kind: "", size: d.size }; });
+}
+// A new block's own record, as each layout has it when it's added.
+function screenNew(b, lock) { var d = screenDef(b, lock), o = {}; if (d && d.own) for (var k in d.own) o[k] = JSON.parse(JSON.stringify(d.own[k])); return o; }
+// A layout ({grid, background, look, blocks, …}) → { rest: everything but its blocks, blocks: this editor's blocks }.
+// One that sits over another already (the guide, a small block over a big one) floats: it stays where it was put.
+function fromScreen(scr) {
+    var o = isObj(scr) ? scr : {}, rest = {}, seen = {};
+    for (var k in o) if (k !== "blocks") rest[k] = JSON.parse(JSON.stringify(o[k]));
+    if (!isObj(rest.grid)) rest.grid = { cols: 24, rows: 14 };
+    var bl = (asList(o.blocks) || []).filter(isObj).map(function (b, i) {
+        var id = str(b.id) || str(b.block) || "b" + i, n = 2, base = id;
+        while (seen[id]) id = base + "-" + n++;
+        seen[id] = true;
+        return { id: id, kind: "scr:" + str(b.block), page: 0, x: Math.max(0, Math.round(num(b.x, 0))), y: Math.max(0, Math.round(num(b.y, 0))),
+                 w: Math.max(1, Math.round(num(b.w, 1))), h: Math.max(1, Math.round(num(b.h, 1))), float: false, items: [], cfg: { rec: JSON.parse(JSON.stringify(b)) }, from: null };
+    });
+    bl.forEach(function (b) {
+        if (b.kind === "scr:guide") { b.float = true; return; }
+        if (b.kind !== "scr:password" && bl.some(function (c) { return c !== b && !c.float && overlaps(b, c) && (c.w * c.h > b.w * b.h || (c.w * c.h === b.w * b.h && bl.indexOf(c) < bl.indexOf(b))); })) b.float = true;
+    });
+    return { rest: rest, blocks: bl };
+}
+// And back: each block's own record with its place now; the password block last, always on top.
+function toScreen(rest, blocks) {
+    var o = {};
+    for (var k in (rest || {})) o[k] = rest[k];
+    var l = blocks.map(function (b) {
+        var rec = {}, was = b.cfg && isObj(b.cfg.rec) ? b.cfg.rec : {};
+        for (var f in was) rec[f] = was[f];
+        rec.id = b.id; rec.block = b.kind.slice(4); rec.x = b.x; rec.y = b.y; rec.w = b.w; rec.h = b.h;
+        return rec;
+    });
+    o.blocks = l.filter(function (b) { return b.block !== "password"; }).concat(l.filter(function (b) { return b.block === "password"; }));
+    return o;
+}
+// The grid it's on: the layout's own columns and rows over the whole screen, with the margin it's drawn with.
+function screenGrid(w, h, grid) {
+    var m = Math.round(Math.min(w, h) * 0.035), c = Math.max(1, num(grid && grid.cols, 24)), r = Math.max(1, num(grid && grid.rows, 14));
+    return { cols: c, rows: r, cell: (w - 2 * m) / c, cellH: (h - 2 * m) / r, gap: 0, x0: m, y0: m };
+}
+// Whether a change moved the password block out of the way of another: nothing may cover it, so that change isn't made.
+function movesPassword(before, after, id) {
+    var a = null, b = null;
+    before.forEach(function (x) { if (x.kind === "scr:password") a = x; });
+    after.forEach(function (x) { if (x.kind === "scr:password") b = x; });
+    if (!a) return false;
+    if (!b) return true;
+    if (id === a.id) return false;
+    return a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h || after.some(function (x) { return x !== b && x.id === id && overlaps(x, b); });
+}
+
 // ---- a ready-made first desktop for a room (only when Start from / a copy is asked for; never by itself)
 var READY = {
     desk: [["clock", 0, 0, 4, 2], ["calendar", 0, 2, 4, 2], ["media", 0, 4, 4, 1], ["downloads", 0, 5, 4, 2], ["pcs", 12, 0, 4, 2], ["thispc", 12, 2, 4, 2], ["fixlist", 12, 4, 4, 2]],
@@ -660,4 +805,82 @@ function blockForDrop(what) {
     if (/\.desktop$/i.test(p) && /steam|heroic|lutris|game/i.test(p)) return { kind: "continue", cfg: { game: p } };
     if (what && what.dir) return { kind: "folder", cfg: { folder: p } };
     return null;
+}
+
+// ---- Describe it in the editor (SayBox.qml, `hearth-layout say`): what there is, and its small changes put in place
+var SAY_WORDS = { clock: ["clock", "time", "date"], weather: ["weather", "forecast"], calendar: ["calendar", "events", "schedule"], pcs: ["my pcs", "pcs", "devices"], thispc: ["this pc", "system monitor", "performance"],
+    media: ["music", "media", "what's playing", "now playing"], folder: ["folder"], downloads: ["downloads"], photos: ["photos", "pictures", "photo frame", "picture"], timer: ["timer"], "continue": ["games", "my games", "recent games", "continue"],
+    jump: ["jump back in", "recent"], fixlist: ["fix list", "to do list", "todo list", "to do", "list", "checklist"], note: ["note", "sticky note", "sticky", "notes"], friends: ["friends", "who's online"], remote: ["remote play"],
+    battery: ["battery"], apps: ["apps", "app tiles", "my apps"], stack: ["stack", "smart stack"], news: ["news", "headlines"], web: ["web page", "website"], calc: ["calculator"], colour: ["color picker", "colour picker"],
+    keys: ["caps lock", "keyboard indicator"], windowlist: ["window list", "open windows"], pager: ["rooms"], quick: ["quick access", "pinned folders"], drive: ["drive"], recent: ["recent files"], newpics: ["new pictures"], tagged: ["tagged files"], network: ["network places", "shares"], bin: ["bin", "trash", "recycle bin"] };
+var SAY_PLACES = [{ id: "top left", words: ["top left", "upper left", "left top"] }, { id: "top right", words: ["top right", "upper right", "right top"] }, { id: "bottom left", words: ["bottom left", "lower left", "left bottom"] },
+    { id: "bottom right", words: ["bottom right", "lower right", "right bottom"] }, { id: "top", words: ["top"] }, { id: "bottom", words: ["bottom"] }, { id: "left", words: ["left"] }, { id: "right", words: ["right"] }, { id: "middle", words: ["middle", "center", "centre"] }];
+// where a block is, in the same words
+function placeOf(b, cols, rows) {
+    var cx = (b.x + b.w / 2) / cols, cy = (b.y + b.h / 2) / rows;
+    var h = cx < 0.36 ? "left" : cx > 0.64 ? "right" : "", v = cy < 0.36 ? "top" : cy > 0.64 ? "bottom" : "";
+    return v && h ? v + " " + h : v || h || "middle";
+}
+function spotFor(where, w, h, cols, rows) {
+    var x = where.indexOf("left") >= 0 ? 0 : where.indexOf("right") >= 0 ? cols - w : Math.round((cols - w) / 2);
+    var y = where.indexOf("top") >= 0 ? 0 : where.indexOf("bottom") >= 0 ? rows - h : Math.round((rows - h) / 2);
+    return { x: Math.max(0, x), y: Math.max(0, y) };
+}
+function sayContext(what, blocks, page, cols, rows) {
+    return { what: what, sizes: true, makes: true, places: SAY_PLACES, choices: [],
+             kinds: CATALOG.filter(function (t) { return !t.hidden && t.id !== "own"; }).map(function (t) { return { id: t.id, name: t.name, words: SAY_WORDS[t.id] || [] }; }),
+             blocks: onPage(blocks, page).filter(function (b) { return !!info(b.kind) && b.kind !== "own" && !info(b.kind).hidden; }).map(function (b) { return { id: b.id, kind: b.kind, name: info(b.kind).name, at: placeOf(b, cols, rows) }; }) };
+}
+// The changes put in place, one after the other, the others making room: { blocks, did: [words], picked }. A block that
+// isn't there can't be moved or taken away, and says so; nothing else is touched.
+function applySay(blocks, ops, page, pages, cols, rows, newId) {
+    var l = clone(blocks), did = [], picked = "";
+    function named(kind) { var t = info(kind); return t ? t.name : "Block"; }
+    function here(kind) { var m = null; for (var i = 0; i < l.length; i++) if (l[i].kind === kind && l[i].page === page) m = l[i]; return m; }
+    function sized(kind, word, now) {
+        if (word === "bigger" || word === "smaller") {
+            var s = sizeStep(kind, now.w, now.h, word === "bigger" ? 1 : -1);
+            // already its biggest own size: a square more each way
+            if (word === "bigger" && s.w * s.h <= now.w * now.h) s = { w: now.w + 1, h: now.h + 1 };
+            return { w: Math.min(cols, s.w), h: Math.min(rows, s.h) };
+        }
+        var t = info(kind);
+        for (var i = 0; i < t.sizes.length; i++) if (t.sizes[i].name === word) return { w: t.sizes[i].w, h: t.sizes[i].h };
+        return null;
+    }
+    for (var n = 0; n < ops.length; n++) {
+        var o = ops[n], t = info(o.block);
+        if (!t || t.hidden) continue;
+        var b = here(o.block);
+        if (o.op === "remove") {
+            if (!b) { did.push(named(o.block) + " isn't on this page"); continue; }
+            l = l.filter(function (x) { return x.id !== b.id; });
+            did.push(named(o.block) + " taken away");
+            continue;
+        }
+        if (o.op === "add" && b && !o.where && !o.size) { did.push(named(o.block) + " is here already"); picked = b.id; continue; }
+        if (!b) {
+            var s = (o.size && sized(o.block, o.size, t.sizes[0])) || t.sizes[0];
+            s = { w: Math.min(cols, s.w), h: Math.min(rows, s.h) };
+            var at = findSpot(l, s.w, s.h, cols, rows, page, pages);
+            if (o.where) { var p = spotFor(o.where, s.w, s.h, cols, rows); at = { page: page, x: p.x, y: p.y }; }
+            b = { id: newId(), kind: o.block, page: at.page, x: at.x, y: at.y, w: s.w, h: s.h, float: false, items: [], cfg: {}, from: null };
+            l = makeRoom(l.concat([b]), b.id, cols, rows).blocks;
+            did.push(named(o.block) + " added");
+            picked = b.id;
+            continue;
+        }
+        picked = b.id;
+        if (o.size) {
+            var z = sized(o.block, o.size, b);
+            if (z && (z.w !== b.w || z.h !== b.h)) { l = resize(l, b.id, z.w, z.h, cols, rows).blocks; did.push(named(o.block) + " is " + z.w + "×" + z.h + " now"); b = here(o.block) || b; }
+            else did.push(named(o.block) + (o.size === "smaller" ? " is as small as it can be read at" : " is that size already"));
+        }
+        if (o.where) {
+            var q = spotFor(o.where, b.w, b.h, cols, rows);
+            l = moveTo(l, b.id, q.x, q.y, cols, rows, page).blocks;
+            did.push(named(o.block) + " moved to the " + o.where);
+        }
+    }
+    return { blocks: l, did: did, picked: picked };
 }

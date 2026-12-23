@@ -1,12 +1,13 @@
-//! Bluetooth & devices › Mouse & touchpad and Mouse buttons (Mantel's SetMouse and SetMouseButtons). Mouse & touchpad:
+//! Bluetooth & devices › Mouse & touchpad (Mantel's SetMouse, with Mouse buttons as a part of it). Mouse & touchpad:
 //! pointer speed, acceleration, natural scrolling, left-handed buttons, scroll speed, middle-click, middle-click paste;
 //! for a touchpad tap to click, scrolling with two fingers or the edge, tap-and-drag, how it clicks, and ignoring it
 //! while you type; KWin's touchpad gestures. Saved by hearth-system pointer-set to ~/.config/nimbus/pointer.json, as
 //! Mantel's page does; on KDE Plasma the helper is told KWin is the window manager, so the same file is put on KWin's
 //! devices (hearth-kwin-settings pointer-apply, KWin's libinput settings in kcminputrc). Middle-click paste is KWin's
 //! own (kwinrc [Wayland] EnablePrimarySelection). Mouse buttons: what the middle, back, forward and other extra buttons
-//! do, KWin's button rebinds (kcminputrc [ButtonRebinds][Mouse]) through hearth-kwin-settings mouse-rebind; left and
-//! right are never changed. Opening either page writes nothing.
+//! do (kcminputrc [ButtonRebinds][Mouse], KWin's form) through hearth-kwin-settings mouse-rebind. Firebox reads the same
+//! file and does it (hosts/firebox/src/input/mouse-buttons.c); stock labwc can't, and the page says so. Left and right
+//! are never changed. Opening the page writes nothing.
 
 use super::kw::{self, Kw};
 use crate::cats::net::kit::{self, *};
@@ -29,7 +30,8 @@ pub struct S {
     pub saving: bool,
     pub say: Say,
     pub kw: Kw,
-    // buttons
+    // buttons (`at_buttons`: the page was opened at them, `mouse:buttons` or an old `mouse-buttons:press` link)
+    pub at_buttons: bool,
     pub added: Vec<String>,
     pub pressing: bool,
     pub key_for: String,
@@ -63,7 +65,8 @@ pub fn open(_sh: &mut Shared, s: &mut S, page: &'static str, part: &str) -> Task
     s.kw.say.clear();
     s.open.clear();
     s.key_for.clear();
-    s.pressing = page == "mouse-buttons" && part == "press";
+    s.pressing = part == "press";
+    s.at_buttons = s.pressing || part == "buttons";
     let mut t = vec![Task::perform(kw::status(), M::KwStatus)];
     if page == "mouse" {
         t.push(Task::perform(kit::job(HS, kit::a(&["pointer"]), String::new()), M::Pointer));
@@ -135,7 +138,7 @@ pub fn name_of(b: mouse::Button) -> String {
 pub const ACTIONS: &[(&str, &str)] = &[
     ("", "As it is"), ("MouseButton,275", "Back"), ("MouseButton,276", "Forward"), ("MouseButton,274", "Middle-click"), ("MouseButton,273", "Right-click"),
     ("Key,Ctrl+C", "Copy (Ctrl+C)"), ("Key,Ctrl+V", "Paste (Ctrl+V)"), ("Key,Ctrl+Z", "Undo (Ctrl+Z)"), ("Key,Ctrl+Shift+Z", "Redo (Ctrl+Shift+Z)"),
-    ("Key,Ctrl+Tab", "Next tab"), ("Key,Ctrl+Shift+Tab", "Previous tab"), ("Key,Ctrl+W", "Close the tab (Ctrl+W)"), ("Key,Meta+W", "Overview of windows"),
+    ("Key,Ctrl+Tab", "Next tab"), ("Key,Ctrl+Shift+Tab", "Previous tab"), ("Key,Ctrl+W", "Close the tab (Ctrl+W)"), ("Key,Meta+Tab", "Task View"),
     ("Key,Volume Up", "Volume up"), ("Key,Volume Down", "Volume down"), ("Key,Media Play", "Play / pause"), ("Key,Print", "Screenshot"),
     ("Disabled", "Nothing (the button does nothing)"),
 ];
@@ -273,9 +276,8 @@ pub fn update(sh: &mut Shared, s: &mut S, m: M) -> Task<M> {
         },
         M::KwStatus(r) => match r {
             Res::Ok(v) => {
-                let live = kit::bo(&v, "live");
                 s.kw.st = Some(v);
-                if live {
+                if s.kw.buttons() {
                     return Task::perform(kw::get(), M::KwGot);
                 }
             }
@@ -412,14 +414,15 @@ impl canvas::Program<M> for Catch {
     }
 }
 
-pub fn view<'a>(sh: &'a Shared, s: &'a S, page: &'static str) -> E<'a, M> {
-    if page == "mouse-buttons" {
-        return buttons(sh, s);
-    }
+/// How many lines the Mouse part has: a page opened at its buttons starts after them.
+const MOUSE_LINES: usize = 8;
+
+pub fn view<'a>(sh: &'a Shared, s: &'a S, _page: &'static str) -> E<'a, M> {
     let p = sh.p;
     let live = s.kw.live();
-    let note = if live { "" } else { ". Needs KWin (KDE Plasma)" };
-    let mut c = crate::secs::Plain::new(0).spacing(10.0);
+    let note = if live { "" } else { ". Not on Hearth's desktop yet" };
+    let skip = if s.at_buttons { MOUSE_LINES + usize::from(s.st.is_none()) } else { 0 };
+    let mut c = crate::secs::Plain::new(skip).spacing(10.0);
     if s.st.is_none() {
         c = c.push(words(&p, "Reading your mouse and touchpad…"));
     }
@@ -433,12 +436,12 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, page: &'static str) -> E<'a, M> {
     let lh = s.mb("leftHanded").unwrap_or(false);
     c = c.push(srow(&p, G::Grid, "Left-handed", "Swaps the left and right buttons", switch(&p, lh, Some(M::Set(false, "leftHanded", Value::Bool(!lh))))));
     let ss = s.mouse.get("scrollSpeed").and_then(|v| v.as_f64()).filter(|v| *v > 0.0).unwrap_or(1.0);
-    c = c.push(slider_row(&p, live, "Scroll speed", format!("How far each turn of the wheel scrolls{note}"), ss, false));
+    c = c.push(slider_row(&p, true, "Scroll speed", "How far each turn of the wheel scrolls".to_string(), ss, false));
     let mid = s.mb("middle").unwrap_or(false);
-    c = c.push(switch_row(&p, G::Grid, "Middle-click with both buttons", format!("Pressing left and right together is a middle click{note}"), mid, live, M::Set(false, "middle", Value::Bool(!mid))));
+    c = c.push(switch_row(&p, G::Grid, "Middle-click with both buttons", "Pressing left and right together is a middle click".to_string(), mid, true, M::Set(false, "middle", Value::Bool(!mid))));
     let paste = s.kw.b("kwinrc", "Wayland", "EnablePrimarySelection", true);
     c = c.push(switch_row(&p, G::Grid, "Paste with the middle button", format!("Select text, then click the middle button (the wheel) to paste it. Used from the next time you sign in{note}"), paste, live, M::Paste(!paste)));
-    c = c.push(go_row(&p, G::Grid, "Mouse buttons", "What your mouse's side and extra buttons do: press one to change it", M::Go("mouse-buttons")));
+    c = buttons(sh, s, c);
     if s.st.is_some() {
         c = c.push(head(&p, "Touchpad"));
         if !s.st.as_ref().map(|v| kit::bo(v, "hasTouchpad")).unwrap_or(false) {
@@ -453,18 +456,13 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, page: &'static str) -> E<'a, M> {
         let scroll = { let x = s.ps("scroll"); if x.is_empty() { "twofinger".to_string() } else { x } };
         c = c.push(choice(&p, G::Grid, "Scroll with", "", [("twofinger", "Two fingers"), ("edge", "The right edge")].iter().map(|&(v, l)| (l.to_string(), scroll == v, Some(M::Set(true, "scroll", json!(v))))).collect()));
         let pss = s.pad.get("scrollSpeed").and_then(|v| v.as_f64()).filter(|v| *v > 0.0).unwrap_or(1.0);
-        c = c.push(slider_row(&p, live, "Touchpad scroll speed", format!("How far two fingers scroll{note}"), pss, true));
+        c = c.push(slider_row(&p, true, "Touchpad scroll speed", "How far two fingers scroll".to_string(), pss, true));
         let pacc = s.ps("accel") != "flat";
-        c = c.push(switch_row(&p, G::Grid, "Touchpad acceleration", format!("The pointer goes further when you move quickly{note}"), pacc, live, M::Set(true, "accel", json!(if pacc { "flat" } else { "adaptive" }))));
+        c = c.push(switch_row(&p, G::Grid, "Touchpad acceleration", "The pointer goes further when you move quickly".to_string(), pacc, true, M::Set(true, "accel", json!(if pacc { "flat" } else { "adaptive" }))));
         let td = s.pb("tapDrag") != Some(false);
-        c = c.push(switch_row(&p, G::Grid, "Tap and drag", format!("Tap, then keep the finger down to drag{note}"), td, live, M::Set(true, "tapDrag", Value::Bool(!td))));
+        c = c.push(switch_row(&p, G::Grid, "Tap and drag", "Tap, then keep the finger down to drag".to_string(), td, true, M::Set(true, "tapDrag", Value::Bool(!td))));
         let click = { let x = s.ps("click"); if x.is_empty() { "areas".to_string() } else { x } };
-        let items: Vec<(String, bool)> = [("areas", "Corners"), ("fingers", "Fingers")].iter().map(|&(v, l)| (l.to_string(), click == v)).collect();
-        c = c.push(if live {
-            choice(&p, G::Grid, "Pressing the touchpad down", format!("Right-click with the bottom-right corner, or with two fingers anywhere{note}"), [("areas", "Corners"), ("fingers", "Fingers")].iter().map(|&(v, l)| (l.to_string(), click == v, Some(M::Set(true, "click", json!(v))))).collect())
-        } else {
-            choice_dim(&p, G::Grid, "Pressing the touchpad down", format!("Right-click with the bottom-right corner, or with two fingers anywhere{note}"), items)
-        });
+        c = c.push(choice(&p, G::Grid, "Pressing the touchpad down", "Right-click with the bottom-right corner, or with two fingers anywhere", [("areas", "Corners"), ("fingers", "Fingers")].iter().map(|&(v, l)| (l.to_string(), click == v, Some(M::Set(true, "click", json!(v))))).collect()));
         let dwt = s.pb("dwt") != Some(false);
         c = c.push(srow(&p, G::Grid, "Ignore the touchpad while typing", "", switch(&p, dwt, Some(M::Set(true, "dwt", Value::Bool(!dwt))))));
         c = c.push(said(&p, &s.say));
@@ -474,10 +472,6 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, page: &'static str) -> E<'a, M> {
         let q = if live { p } else { dim(&p) };
         c = c.push(info_row(&q, G::Grid, "Four fingers up: overview · down: desktop grid", if live { "Turning the overview off in Window effects turns these off" } else { "Needs KWin (KDE Plasma)" }));
         c = c.push(info_row(&q, G::Display, "Three or four fingers sideways: next or previous desktop", if live { "Three fingers up or down move between rows of desktops" } else { "Needs KWin (KDE Plasma)" }));
-        }
-        // a KWin page: off KWin it could never work (the owner, Nov 28)
-        if crate::shared::kwin_desktop() {
-        c = c.push(go_row(&p, G::Grid, "Drawing tablet & touchscreen", "Pen tablet's screen and area, pressure, pen buttons; touchscreen screen and calibration", M::Go("kwin-tablet")));
         }
     } else {
         c = c.push(said(&p, &s.say));
@@ -496,13 +490,19 @@ fn slider_row<'a>(p: &hearth_ui::Pal, live: bool, title: &'a str, sub: String, v
     }
 }
 
-fn buttons<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
+/// What each extra button does. Where nothing can do it (stock labwc) every line is greyed and says what it needs.
+fn buttons<'a>(sh: &'a Shared, s: &'a S, mut c: crate::secs::Plain<'a, M>) -> crate::secs::Plain<'a, M> {
     let p = sh.p;
-    let mut c = crate::secs::Plain::new(0).spacing(10.0);
-    c = c.push(kw::gate(&p, &s.kw, "Mouse button settings", M::Go("your-desktop")));
-    let on = s.kw.live();
+    let on = s.kw.buttons();
     let q = if on { p } else { dim(&p) };
-    c = c.push(head(&q, "Your mouse's buttons"));
+    c = c.push(head(&q, "Mouse buttons"));
+    if s.kw.ready() && !on {
+        c = c.push(banner(&p, G::Mouse, "Needs Firebox", "Firebox, Hearth's desktop, gives a mouse's extra buttons another job. This desktop isn't running on it now, so they do what the mouse's maker set.", false, Some(("Open Firebox".to_string(), M::Go("firebox")))));
+    }
+    let bad = s.kw.bad();
+    if on && !bad.is_empty() {
+        c = c.push(banner(&p, G::Info, "A settings file couldn't be read", format!("{}. Hearth won't write over it; nothing in it was lost.", bad.join(" · ")), true, None));
+    }
     c = c.push(words(&q, "Give the side buttons and any extra buttons of your mouse another job: a different click, a key or a shortcut. The left and right buttons always stay as they are. It works at once, in every app."));
     for b in s.buttons() {
         let cur = s.action_of(&b);
@@ -514,16 +514,16 @@ fn buttons<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
         let sub = if cur.is_empty() { "Does what the mouse's maker set".to_string() } else { format!("Now: {}", describe(&cur)) };
         let shown = if cur.is_empty() { "As it is".to_string() } else { describe(&cur) };
         if on {
-            c = c.push(dropdown(&p, G::Grid, label(&b), sub, shown, s.open == b, M::Open(b.clone()), opts));
+            c = c.push(dropdown(&p, G::Mouse, label(&b), sub, shown, s.open == b, M::Open(b.clone()), opts));
         } else {
-            c = c.push(srow(&q, G::Grid, label(&b), sub, t(shown, sz(13.0), q.muted).into()));
+            c = c.push(srow(&q, G::Mouse, label(&b), sub, t(shown, sz(13.0), q.muted).into()));
         }
     }
     c = c.push(press(&q, G::Plus, if s.pressing { "Cancel" } else { "Change another button" }, if s.pressing { "Close the box without adding a button" } else { "Press it in the box that opens, so Hearth knows which one it is" }, if on { Some(M::Press) } else { None }));
     // ---- "press the button" box
     if s.pressing {
         let inner = column![
-            glyph(G::Grid, p.accent, 44.0, 2.0),
+            glyph(G::Mouse, p.accent, 44.0, 2.0),
             tm("Point here and press the mouse button you want to change", sz(17.0), p.text),
             t("The middle button (press the wheel), back, forward or any other extra button", sz(13.0), p.muted),
         ]
@@ -537,7 +537,7 @@ fn buttons<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
         let what = label(&s.key_for);
         let short = what.split(" (").next().unwrap_or(&what).to_lowercase();
         let inner = column![
-            glyph(G::Grid, p.accent, 40.0, 2.0),
+            glyph(G::Mouse, p.accent, 40.0, 2.0),
             tm(format!("Press the key or key combination for {short}"), sz(17.0), p.text),
             t("Hold Ctrl, Alt, Shift or Super with it for a shortcut · Esc cancels", sz(13.0), p.muted),
         ]
@@ -547,8 +547,7 @@ fn buttons<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     }
     c = c.push(said(&p, &s.note));
     c = c.push(said(&p, &s.kw.say));
-    c = c.push(words(&p, "A button already changed here is caught as what it now does: set it back to \"As it is\" first to change it again. Pen buttons are on Drawing tablet & touchscreen."));
-    c.into()
+    c.push(words(&q, "A button already changed here is caught as what it now does: change it in its own row above. Pen buttons are on the Drawing tablet page."))
 }
 
 pub fn subscription(s: &S) -> Subscription<M> {

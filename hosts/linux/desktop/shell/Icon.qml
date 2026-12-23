@@ -27,7 +27,8 @@ Item {
         "battery-good-symbolic": "batt", "battery-low-symbolic": "batt-low", "battery-caution-symbolic": "batt-low",
         "battery-good-charging-symbolic": "batt-charging",
         "display-brightness-symbolic": "sun", "night-light-symbolic": "moon", "weather-clear-night-symbolic": "sleep",
-        "emblem-system-symbolic": "gear"
+        "emblem-system-symbolic": "gear",
+        "gaming": "pad", "ai": "sparkle", "apps": "grid", "monitor": "display", "redo": "forward"
     })
     readonly property string file: names[name] || name || "dot"
     readonly property string hex: { const t = (x) => ("0" + Math.round(x * 255).toString(16)).slice(-2); return "#" + t(color.r) + t(color.g) + t(color.b); }

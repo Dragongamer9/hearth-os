@@ -874,7 +874,7 @@ fn signin(a: &App) -> E<'_> {
         c = c.push(said(&p, &st.fp_msg.0, st.fp_msg.1));
     }
     c = c.push(head(&p, "Moved"));
-    c = c.push(ilink(&p, Ic::G(G::Power), "Start in Game Mode or Desktop Mode", "Now in Gaming › Start in", "", Msg::Go("gaming")));
+    c = c.push(ilink(&p, Ic::G(G::Power), "Start in Game Mode or Desktop Mode", "System › Startup", "", Msg::Go("startup")));
     c = c.push(ilink(&p, Ic::G(G::Display), "Device name", format!("Rename this PC on Home{}", if st.host.is_empty() { String::new() } else { format!(" · now: {}", st.host) }), "", Msg::Go("home")));
     if !st.can_admin {
         c = c.push(small(&p, "Automatic sign-in and your password are set here on Hearth, the OS."));

@@ -381,6 +381,10 @@ fn page_name(pg: &Page, a: &App) -> String {
 /// first in the window so a file kept by 1.18 (the page alone, over the whole window) still opens under the rest.
 use hearth_ui::blocks::{bl, PageDef};
 pub const BLOCKS: &[PageDef] = &[
+    // the one-store window (hearth-store-one-store) and its front page; until Dec 22 Edit layout still held the window before
+    // it ("window", w11.rs), so nothing here could be edited
+    PageDef { id: "front", title: "Hearth Store", blocks: &[bl("bar", "The stores, the search and Library", 0, 0, 12, 1), bl("page", "The page", 0, 1, 12, 11)] },
+    PageDef { id: "start", title: "The front page", blocks: &[bl("ask", "What do you want on this PC?", 0, 0, 12, 6), bl("hearth", "Hearth", 0, 6, 4, 6), bl("flatpak", "Flatpak", 4, 6, 4, 6), bl("appimage", "AppImage", 8, 6, 4, 6)] },
     PageDef { id: "window", title: "Hearth Store", blocks: &[bl("page", "The page", 1, 2, 11, 10), bl("title", "The title bar and search", 0, 0, 12, 2), bl("rail", "The rail (Home, Apps, Library…)", 0, 2, 1, 10)] },
     PageDef { id: "home", title: "Home", blocks: &[bl("head", "Title and Check for updates", 0, 0, 12, 1), bl("featured", "The featured app", 0, 1, 9, 7), bl("picks", "Picks on the side", 9, 1, 3, 7), bl("yours", "Your apps", 0, 8, 12, 4)] },
     PageDef { id: "apps", title: "Apps", blocks: &[bl("head", "Title and Check for updates", 0, 0, 12, 1), bl("filters", "The categories", 0, 1, 12, 1), bl("banner", "Your AI team", 0, 2, 12, 2), bl("list", "The apps", 0, 4, 12, 7), bl("more", "Looking for other apps?", 0, 11, 12, 1)] },
@@ -430,7 +434,7 @@ pub const KIT: Kit = Kit {
     ],
     panes: &[hearth_ui::studio::tile("updates", "Updates ready", G::Update), hearth_ui::studio::tile("yours", "Your apps", G::Grid), hearth_ui::studio::tile("new", "What's new", G::Bell)],
     info: &[hearth_ui::studio::tile("updates", "Updates ready", G::Update), hearth_ui::studio::tile("installed", "Apps installed", G::Grid), hearth_ui::studio::tile("apps", "Apps in the Store", G::Store), hearth_ui::studio::tile("hearth", "Hearth OS", G::Info)],
-    pane_page: "window",
+    pane_page: "front",
     bars: &[],
     menus: &[],
 };

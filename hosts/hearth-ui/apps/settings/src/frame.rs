@@ -35,20 +35,9 @@ pub fn cat_glyph(id: &str) -> G {
         "privacy" => G::Shield,
         "a11y" => G::Access,
         "time" => G::Clock,
-        "gamemode" => G::Play,
         "remote" => G::Display,
         "ai" => G::Asterisk,
         "rooms" => G::Display,
-        "memory" => G::Drive,
-        "hearth-memory" => G::Pulse,
-        "store" => G::Store,
-        "g15" => G::Keyboard,
-        "cooler" => G::Display,
-        "helper" => G::Help,
-        "trivet" => G::Users,
-        "firebox" => G::Display,
-        "printers3d" => G::Grid,
-        "hnet" => G::Globe,
         "help" => G::Help,
         _ => G::Update,
     }
@@ -61,7 +50,8 @@ pub fn page_glyph(id: &str) -> G {
         "display" | "info-gpu" | "info-graphics" => G::Display,
         "sound" | "sounds" | "sound-speakers" | "sound-apps" | "push-to-talk" => G::Sound,
         "power" | "power-profiles" | "power-awake" | "battery" | "startup" => G::Power,
-        "storage" | "drives" | "memory" | "usb-devices" => G::Drive,
+        "storage" | "drives" | "memory" | "usb-devices" | "restore-points" | "kde-trash" => G::Drive,
+        "kde-locations" => G::Folder,
         "datetime" => G::Clock,
         "about" | "info-cpu" => G::Info,
         "notifications" => G::Moon,
@@ -69,15 +59,68 @@ pub fn page_glyph(id: &str) -> G {
         // Bluetooth & devices: each page its own mark (not the category's Bluetooth one for all of them).
         "bluetooth" | "bluetooth-devices" => G::Bt,
         "bluetooth-receive" => G::Down,
-        "keyboard" => G::Keyboard,
+        "keyboard" | "g15" => G::Keyboard,
+        "handheld" | "controller" => G::Pad,
+        "firmware" | "firewall" => G::Shield,
+        "hearth-memory" => G::Pulse,
+        "cooler-screen" => G::Display,
+        "hearth-helper" => G::Help,
+        "trivet" => G::Users,
+        "printers3d" => G::Grid,
+        "hearth-network" => G::Globe,
         "mouse" | "mouse-buttons" => G::Mouse,
         "phone" => G::Link,
         "phone-messages" | "print-queue" => G::List,
-        "kwin-tablet" | "ink-levels" => G::Palette,
+        "tablet" | "ink-levels" => G::Palette,
         "printers" => G::Grid,
         "scanners" => G::Camera,
         "scan-pdf" => G::Folder,
         "thunderbolt" => G::Rocket,
+        "clipboard" => G::Doc,
+        "search" => G::Search,
+        "windows" => G::Columns,
+        "desktop-layout" => G::Grid,
+        "bar-dock" => G::Menu,
+        "glass" => G::Drop,
+        "wallpaper-more" => G::Picture,
+        "my-looks" => G::Leaf,
+        "fonts" => G::Pencil,
+        "look-more" => G::Maximize,
+        "firebox" => G::Flame,
+        "info-sensors" => G::Thermo,
+        "drivers" => G::Cog,
+        "boot" | "startup-animation" => G::Play,
+        "winapps" => G::Restore,
+        "defaults" => G::Arrow,
+        "file-types" => G::Doc,
+        "menu-editor" => G::Pencil,
+        "browser" => G::Globe,
+        "autostart" => G::Power,
+        "services" => G::Tasks,
+        "app-permissions" | "vaults" => G::Shield,
+        "passwords" => G::User,
+        "recent-files" => G::Clock,
+        "firmware-history" => G::Clock,
+        "language-packs" => G::Down,
+        "spellcheck" => G::Check,
+        "region" | "languages" => G::Globe,
+        "input-methods" => G::Keyboard,
+        "game-mode" => G::Play,
+        "gameperf" => G::Rocket,
+        "steam" => G::Grid,
+        "games" => G::Store,
+        "savedgames" | "saves-sync" => G::Sync,
+        "discord" => G::Users,
+        "sec-link" => G::Users,
+        "devices" => G::Pulse,
+        "sec-remote" => G::Pad,
+        "remote" => G::Wifi,
+        "remote-desktop" => G::Display,
+        "family" => G::Users,
+        "sec-ai" => G::Asterisk,
+        "claude" | "chatgpt" => G::User,
+        "ai-describe" => G::Pencil,
+        "ai-models" => G::Drive,
         _ => p.map(|p| cat_glyph(p.cat)).unwrap_or(G::Gear),
     }
 }
@@ -203,10 +246,36 @@ pub fn frame(a: &App) -> Element<'_, Msg> {
 }
 
 /// The page itself (or the search results, or a category's list), and the lines over it.
+/// What the page itself draws: laid out block by block when it was customised (secs.rs split), else as it is.
+fn page_body(a: &App) -> Element<'_, Msg> {
+    crate::secs::split(a).or_else(|| crate::page_view(a)).unwrap_or_else(|| category(a))
+}
+
+/// A page made of several: a row for each part (▾ on the open one), and under the open one its own settings.
+fn together<'a>(a: &'a App, parts: Vec<(&'static str, &'static str, &'static str)>, body: Element<'a, Msg>) -> Element<'a, Msg> {
+    let p = a.sh.p;
+    let mut body = Some(body);
+    let mut c = Column::new().spacing(6.0);
+    for (id, label, line) in parts {
+        let open = id == a.page && !a.folded;
+        let mark = glyph(if open { G::Down } else { G::Chevron }, if open { p.accent } else { p.muted }, 16.0, 2.0);
+        c = c.push(wrow(&p, Some(page_glyph(id)), label, line, mark, Some(Msg::Part(id))));
+        if open {
+            if let Some(b) = body.take() {
+                c = c.push(container(b).padding(Padding { top: 6.0, right: 0.0, bottom: 18.0, left: 18.0 }).width(Length::Fill));
+            }
+        }
+    }
+    c.into()
+}
+
 fn page_column(a: &App, search_here: bool) -> Column<'_, Msg> {
     let p = a.sh.p;
     // a kit page laid out or being arranged is drawn block by block (secs.rs split)
-    let body: Element<Msg> = if search_here && !a.query.is_empty() { search_page(a) } else { crate::secs::split(a).or_else(|| crate::page_view(a)).unwrap_or_else(|| category(a)) };
+    let body: Element<Msg> = if search_here && !a.query.is_empty() { search_page(a) } else { page_body(a) };
+    // A page made of several: a row for each part, the open one's settings under it (docs/mockups/settings-rework).
+    let parts = registry::together(a.page).map(registry::parts_of).unwrap_or_default();
+    let split = parts.len() > 1 && (a.query.is_empty() || !search_here);
     // Your devices and Updates lead with your other PCs (settings-other-pcs boards 1 and 7)
     let lead = match a.page {
         "sec-link" if a.query.is_empty() => crate::pcs::devices_rows(a),
@@ -214,6 +283,7 @@ fn page_column(a: &App, search_here: bool) -> Column<'_, Msg> {
         _ => Vec::new(),
     };
     let body: Element<Msg> = if lead.is_empty() { body } else { Column::with_children(lead).spacing(4.0).push(Space::new().height(Length::Fixed(18.0))).push(body).into() };
+    let body: Element<Msg> = if split { together(a, parts, body) } else { body };
     // An asleep PC: what it had when it was last on, greyed, and nothing on it can be pressed (board 4); it still
     // scrolls (the cover is inside the scrollable and only takes presses).
     let body: Element<Msg> = if crate::pcs::asleep(a) {
@@ -275,7 +345,69 @@ fn with_dialogs<'a>(a: &'a App, base: Element<'a, Msg>) -> Element<'a, Msg> {
 
 // ------------------------------------------------------------------ A: keyboard and mouse
 
+/// The list of sections, so the open one is always in view (a link into "Help", LB / RB past the bottom).
+pub const RAIL: &str = "settings-sections";
+pub fn show_section(cat: usize) -> iced::Task<Msg> {
+    let y = cat as f32 / (CATEGORIES.len().max(2) - 1) as f32;
+    iced::widget::operation::snap_to(iced::widget::Id::new(RAIL), iced::widget::operation::RelativeOffset { x: None, y: Some(y) })
+}
+
+/// The pages in a window of its own: Home server's, or the one page of an app's settings.
+pub fn window_pages(w: &str) -> Vec<&'static registry::Page> {
+    if w == "hs" {
+        return PAGES.iter().filter(|x| x.id == "hs-overview" || (x.cat == "hs" && x.window && x.parent.is_empty() && !x.hidden)).collect();
+    }
+    PAGES.iter().filter(|x| x.id == w).collect()
+}
+
+pub fn window_title(w: Option<&'static str>) -> String {
+    match w {
+        None => "Hearth Settings".into(),
+        Some("hs") => "Home server".into(),
+        Some(x) => format!("{} settings", registry::page(x).map(|p| p.label).unwrap_or("Hearth")),
+    }
+}
+
+/// A window of its own (docs/mockups/settings-rework, "Moves into its own app"): Home server with its pages on the
+/// left, an app's settings with just its page. The same page, title bar and hints as Settings.
+fn frame_own<'a>(a: &'a App, w: &'static str) -> Element<'a, Msg> {
+    let p = a.sh.p;
+    let rail_bg = Pal::mix(p.bg, p.panel, 0.55);
+    let list = window_pages(w);
+    let mut body = Row::new().height(Length::Fill);
+    if list.len() > 1 {
+        let top = registry::top_of(a.page);
+        let mut c = Column::new().spacing(2.0);
+        for x in list {
+            let on = x.id == a.page || x.id == top;
+            let mark = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(18.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 2.0, None));
+            let line = row![mark, t1(x.label, 15.0, p.text)].spacing(14.0).align_y(iced::Center);
+            let bg = if on { Pal::mix(rail_bg, p.text, 0.07) } else { Color::TRANSPARENT };
+            c = c.push(
+                mouse_area(container(line).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 4.0 }).width(Length::Fill).style(row_style(p, bg, p.r(8.0), on && nav::shown() && !nav::in_page())))
+                    .on_press(Msg::Go(x.id))
+                    .interaction(mouse::Interaction::Pointer),
+            );
+        }
+        let rail = column![tb(window_title(Some(w)), 22.0, p.text), Space::new().height(Length::Fixed(12.0)), crate::pcs::picker(a), Space::new().height(Length::Fixed(14.0)), scrollable(c).height(Length::Fill)];
+        body = body.push(container(rail).padding(Padding { top: 20.0, right: 18.0, bottom: 12.0, left: 18.0 }).width(Length::Fixed(280.0)).height(Length::Fill).style(surface(p, rail_bg, 0.0, None)));
+    }
+    let main = column![crumbs(a), Space::new().height(Length::Fixed(18.0)), page_column(a, false)];
+    body = body.push(container(main).padding(Padding { top: 18.0, right: 36.0, bottom: 0.0, left: 44.0 }).width(Length::Fill).height(Length::Fill));
+    let name = if w == "hs" { "Home server" } else { registry::page(w).map(|x| x.label).unwrap_or("Settings") };
+    let titlebar = hearth_ui::describe::title_bar(&p, &a.describe, G::Gear, name, None, TitleMsgs { drag: Msg::Drag, maximize: Msg::Maximize, minimize: Some(Msg::Minimize), close: Msg::Close }, p.glass_surface(rail_bg, p.text), Msg::Describe(hearth_ui::describe::DMsg::Open));
+    let base: Element<Msg> = container(column![titlebar, body, hints(a)]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, 0.0, None)).into();
+    let base: Element<Msg> = match crate::pcs::toast(a) {
+        Some(t) => iced::widget::stack![base, t].into(),
+        None => base,
+    };
+    ui::edges(with_dialogs(a, base), Msg::Resize)
+}
+
 fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
+    if let Some(w) = a.window {
+        return frame_own(a, w);
+    }
     let p = a.sh.p;
     let rail_bg = Pal::mix(p.bg, p.panel, 0.55);
     let initial = a.sh.info.real.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "·".into());
@@ -315,7 +447,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         let line = row![mark, glyph(cat_glyph(id), if on { p.accent } else { p.muted }, 18.0, 1.8), t1(*label, 15.0, p.text)].spacing(14.0).align_y(iced::Center);
         let bg = if on { Pal::mix(rail_bg, p.text, 0.07) } else { Color::TRANSPARENT };
         cats = cats.push(
-            mouse_area(container(line).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 4.0 }).width(Length::Fill).style(row_style(p, bg, p.r(8.0), on && ring)))
+            mouse_area(container(line).padding(Padding { top: 6.0, right: 12.0, bottom: 6.0, left: 4.0 }).width(Length::Fill).style(row_style(p, bg, p.r(8.0), on && ring)))
                 .on_press(Msg::Cat(i))
                 .interaction(mouse::Interaction::Pointer),
         );
@@ -329,7 +461,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
     let mut items = vec![
         edit("brand", brand),
         edit("search", search.into()),
-        edit("cats", scrollable(cats).height(Length::Fill).into()),
+        edit("cats", scrollable(cats).id(RAIL).height(Length::Fill).into()),
         edit("title", hearth_ui::studio::made(&a.describe, "window", "title", || crumbs(a))),
         ("page", page_column(a, true).into()),
     ];
@@ -378,6 +510,28 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
     let p = a.sh.p;
     if !a.query.is_empty() {
         return tb("Search", 34.0, p.text).into();
+    }
+    // A page made of several has one title, whichever part is open: its own, after its section's when it isn't that.
+    if let Some(h) = registry::together(a.page) {
+        let cat = CATEGORIES[a.cat];
+        let up = crate::cats::sections::page_for(cat.0).unwrap_or(cat.2);
+        let whole = registry::together(up).map(|x| x.id) == Some(h.id);
+        let mut r = Row::new().spacing(12.0).align_y(iced::Center);
+        if whole {
+            r = r.push(tb(cat.1, 34.0, p.text));
+        } else {
+            r = r.push(mouse_area(tb(cat.1, 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None)).on_press(Msg::Cat(a.cat)).interaction(mouse::Interaction::Pointer));
+            r = r.push(container(glyph(G::Chevron, p.text, 22.0, 2.4)).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
+            r = r.push(tb(registry::name(h), 34.0, p.text).wrapping(iced::widget::text::Wrapping::None));
+        }
+        if let Some(sfx) = crate::pcs::crumb_suffix(a) {
+            r = r.push(tb(sfx.trim_start().to_string(), 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None));
+        }
+        return r.into();
+    }
+    // Its own window: just the page's name.
+    if a.window.is_some() {
+        return tb(registry::page(a.page).map(|x| x.label).unwrap_or("Settings"), 34.0, p.text).into();
     }
     // A section's front page: "Settings › System" and its line (cats/sections.rs); Home: "Home" and this PC.
     if let Some(t) = crate::cats::sections::title(&p, a.page) {
@@ -480,19 +634,29 @@ fn search_page(a: &App) -> Element<'_, Msg> {
     let mut c = Column::new().spacing(8.0).push(container(ts(format!("Results for \"{}\"", a.query.trim()), 26.0, p.text)).padding(Padding { top: 0.0, right: 0.0, bottom: 8.0, left: 2.0 }));
     let mut n = 0;
     let first = q.split_whitespace().next().unwrap_or("").to_string();
-    for pg in PAGES.iter().filter(|x| (!x.desc.is_empty() || x.landing) && !x.live && !crate::shared::unused_page(x.id)) {
+    for pg in PAGES.iter().filter(|x| (!x.desc.is_empty() || x.landing) && !x.live && registry::here(x.id)) {
         let hay = format!("{} {} {}", pg.label, pg.desc, pg.words).to_lowercase();
         if !q.split_whitespace().all(|w| hay.contains(w)) {
             continue;
         }
         let cat = CATEGORIES.iter().find(|c| c.0 == pg.cat).map(|c| c.1).unwrap_or("");
         let hearth = registry::HEARTH_CATS.contains(&pg.cat);
-        let place = if hearth { format!("Hearth › {cat}") } else { cat.to_string() };
+        let mut place = if hearth { format!("Hearth › {cat}") } else { cat.to_string() };
+        if let Some(h) = registry::together(pg.id).filter(|h| h.id != pg.id && registry::name(h) != cat) {
+            place = format!("{place} › {}", registry::name(h));
+        }
         let sub = if registry::built(pg.id) { pg.desc.to_string() } else { "coming next".to_string() };
         c = c.push(result_row(&p, page_glyph(pg.id), pg.label, sub, place, &first, Msg::Go(pg.id)));
         n += 1;
         if n >= if a.sh.big { 6 } else { 40 } {
             break;
+        }
+    }
+    for (id, name, cmd, line, words) in registry::OWN_APPS {
+        let hay = format!("{name} {line} {words}").to_lowercase();
+        if crate::data::have_app(cmd) && q.split_whitespace().all(|w| hay.contains(w)) {
+            c = c.push(result_row(&p, page_glyph(id), name, line.to_string(), format!("{name}'s own settings"), &first, Msg::Go(id)));
+            n += 1;
         }
     }
     if n == 0 {
@@ -537,7 +701,7 @@ pub fn category(a: &App) -> Element<'_, Msg> {
         }
     }
     let mut unbuilt = Vec::new();
-    for pg in PAGES.iter().filter(|x| x.cat == cat && !x.hidden && !x.live && x.parent.is_empty() && !x.desc.is_empty() && !crate::shared::unused_page(x.id)) {
+    for pg in PAGES.iter().filter(|x| x.cat == cat && !x.hidden && !x.live && x.parent.is_empty() && !x.desc.is_empty() && registry::here(x.id)) {
         if registry::built(pg.id) {
             c = c.push(link_row(&p, page_glyph(pg.id), pg.label, pg.desc, Msg::Go(pg.id)));
         } else {
@@ -551,17 +715,6 @@ pub fn category(a: &App) -> Element<'_, Msg> {
         }
     }
     c.into()
-}
-
-/// The pages under a page (its children), as rows: for a built page that has some.
-pub fn children<'a, M: Clone + Send + 'static>(p: &Pal, parent: &str, go: impl Fn(&'static str) -> M) -> Column<'a, M> {
-    let mut c = Column::new().spacing(8.0);
-    for pg in PAGES.iter().filter(|x| x.parent == parent && !x.hidden && !crate::shared::unused_page(x.id)) {
-        if registry::built(pg.id) {
-            c = c.push(link_row(p, page_glyph(pg.id), pg.label, pg.desc, go(pg.id)));
-        }
-    }
-    c
 }
 
 // ------------------------------------------------------------------ B: the controller look

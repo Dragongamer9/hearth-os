@@ -13,6 +13,23 @@ use iced::{Element, Length, Subscription, Task};
 
 pub const APP: &str = "helper";
 
+use hearth_ui::blocks::{bl, PageDef};
+use hearth_ui::studio::{tile, Kit};
+use hearth_ui::ui::G;
+/// Edit layout: the window's cards (each a part, in the order they're read).
+const BLOCKS: &[PageDef] = &[PageDef {
+    id: "window",
+    title: "Hearth Helper",
+    blocks: &[
+        bl("allow", "Let the helper change this PC", 0, 0, 12, 3),
+        bl("claude", "Claude", 0, 3, 6, 3),
+        bl("others", "ChatGPT and Grok Build", 6, 3, 6, 3),
+        bl("changes", "What the helper changed", 0, 6, 12, 4),
+        bl("never", "What it never does", 0, 10, 12, 2),
+    ],
+}];
+const KIT: Kit = Kit { name: "Helper", buttons: &[tile("refresh", "Look again", G::Sync)], panes: &[], info: &[tile("may", "May change this PC", G::Shield)], pane_page: "window", bars: &[], menus: &[] };
+
 #[derive(Debug, Clone)]
 pub enum Msg {
     Describe(hearth_ui::describe::DMsg),
@@ -24,6 +41,8 @@ pub enum Msg {
     /// ChatGPT or Grok Build (ai_setup's id): connect (or put right) or disconnect
     Ai(&'static str, bool),
     Undo(String),
+    /// Its settings in a window of their own (Settings, `--page hearth-helper`)
+    Settings,
     Drag,
     Max,
     Min,
@@ -107,7 +126,7 @@ fn read(a: &mut App) {
 
 impl App {
     fn new() -> (App, Task<Msg>) {
-        let mut a = App { describe: hearth_ui::describe::Describe::new(APP, "Hearth Helper"), p: hearth_ui::theme::load(), allowed: false, admin_quiet: false, claude: Vec::new(), others: Vec::new(), changes: Some(Vec::new()), said: String::new() };
+        let mut a = App { describe: hearth_ui::describe::Describe::new(APP, "Hearth Helper").with_pages(BLOCKS).with_kit(&KIT), p: hearth_ui::theme::load(), allowed: false, admin_quiet: false, claude: Vec::new(), others: Vec::new(), changes: Some(Vec::new()), said: String::new() };
         read(&mut a);
         (a, Task::none())
     }
@@ -115,7 +134,12 @@ impl App {
 
 fn update(a: &mut App, m: Msg) -> Task<Msg> {
     match m {
-        Msg::Describe(dm) => return a.describe.update(dm).map(Msg::Describe),
+        Msg::Describe(dm) => {
+            if hearth_ui::studio::act(&dm) == Some("refresh") {
+                return update(a, Msg::Refresh);
+            }
+            return a.describe.update(dm).map(Msg::Describe);
+        }
         Msg::Theme => a.p = hearth_ui::theme::load(),
         Msg::Refresh => read(a),
         Msg::Allow(on) => {
@@ -146,6 +170,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             read(a);
         }
+        Msg::Settings => hearth_ui::run::detached(&["sh", "-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-settings-app --page hearth-helper"]),
         Msg::Undo(id) => {
             a.said = match tools::undo(&id) {
                 Ok(v) => format!("Taken back: {}", v["taken_back"].as_str().unwrap_or("that change")),
@@ -325,16 +350,26 @@ fn never_card(a: &App) -> E<'_, Msg> {
 
 fn view(a: &App) -> Element<'_, Msg> {
     let p = a.p;
-    let mut c: Column<'_, Msg> = Column::new().spacing(12.0).padding(k::pad(18.0, 24.0, 18.0, 24.0));
-    c = c.push(k::h1(&p, "Hearth Helper"));
-    c = c.push(k::mu(&p, "Ask an AI why something isn't working, and let it fix it. Everything it changes is written down here, and most of it can be undone.", 12.0));
-    c = c.push(allow_card(a));
-    c = c.push(claude_card(a));
-    c = c.push(others_card(a));
-    c = c.push(changes_card(a));
-    c = c.push(never_card(a));
+    a.describe.values(vec![("may", if a.allowed { "On" } else { "Off" }.to_string())]);
+    let items: Vec<(&'static str, Element<'_, Msg>)> = vec![("allow", allow_card(a)), ("claude", claude_card(a)), ("others", others_card(a)), ("changes", changes_card(a)), ("never", never_card(a))];
+    let page = hearth_ui::arrange::parts(
+        &a.describe,
+        &p,
+        "window",
+        items,
+        move |ps| {
+            let mut c: Column<'_, Msg> = Column::new().spacing(12.0).padding(k::pad(18.0, 24.0, 18.0, 24.0));
+            c = c.push(k::h1(&p, "Hearth Helper"));
+            c = c.push(k::mu(&p, "Ask an AI why something isn't working, and let it fix it. Everything it changes is written down here, and most of it can be undone.", 12.0));
+            for id in ["allow", "claude", "others", "changes", "never"] {
+                c = c.push(ps.take(id));
+            }
+            scrollable(c).height(Length::Fill).into()
+        },
+        Msg::Describe,
+    );
     let mut body: Column<'_, Msg> = Column::new();
-    body = body.push(scrollable(c).height(Length::Fill));
+    body = body.push(iced::widget::container(page).width(Length::Fill).height(Length::Fill));
     if !a.said.is_empty() {
         body = body.push(iced::widget::container(k::said(&p, &a.said)).padding(k::pad(0.0, 24.0, 10.0, 24.0)));
     }
@@ -345,7 +380,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         title: "Hearth Helper",
         line: String::new(),
         middle: None,
-        right: vec![],
+        right: vec![k::chip(&p, "Settings", Ch::Plain, Sz::Sm, Some(Msg::Settings)), k::edit_layout(&p, Msg::Describe(hearth_ui::arrange::edit_layout()))],
         msgs: TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::WClose },
         open: Msg::Describe(hearth_ui::describe::DMsg::Open),
     };

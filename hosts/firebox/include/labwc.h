@@ -395,6 +395,9 @@ void desktop_focus_topmost_view(void);
 void seat_init(void);
 void seat_finish(void);
 void seat_reconfigure(void);
+struct wlr_keyboard;
+/* Hearth: a keyboard of Firebox's own, handled like a program's (mouse-buttons.c) */
+void seat_add_virtual_keyboard(struct wlr_keyboard *keyboard);
 void seat_force_focus_surface(struct seat *seat, struct wlr_surface *surface);
 void seat_focus_surface(struct seat *seat, struct wlr_surface *surface);
 

@@ -1803,13 +1803,7 @@ pub fn look_share(a: &mut App) -> Task<Msg> {
 pub fn look_open(_a: &mut App) -> Task<Msg> {
     Task::perform(
         crate::off(|| {
-            for cmd in [vec!["hearth-file-chooser", "--open"], vec!["kdialog", "--getopenfilename", "", "*.json"], vec!["zenity", "--file-selection"]] {
-                let o = hearth_notes::git::run(std::process::Command::new(cmd[0]).args(&cmd[1..]), 600);
-                if o.ok && !o.out.trim().is_empty() {
-                    return Some(o.out.trim().to_string());
-                }
-            }
-            None
+            hearth_ui::pick::open("A look for the graph", &["*.json"]).path().map(|p| p.to_string_lossy().to_string())
         }),
         |r| Msg::LookFile(r.flatten()),
     )

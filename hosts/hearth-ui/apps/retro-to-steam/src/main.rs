@@ -73,7 +73,7 @@ pub enum Msg {
     Collection(String),
     Shelf(bool),
     Choose,
-    Chosen(run::Output),
+    Chosen(hearth_ui::pick::Picked),
     RomsFolder(String),
     RomsFolderDone,
     User(String),
@@ -510,12 +510,14 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Choose => {
-            let cmd = "for c in 'hearth-file-chooser --open' 'kdialog --getopenfilename . image/png image/jpeg image/webp' 'zenity --file-selection'; do set -- $c; command -v \"$1\" >/dev/null 2>&1 && exec \"$@\"; done; exit 3";
-            return Task::perform(run::spawn(run::args(&["sh", "-c", cmd])), Msg::Chosen);
+            return Task::perform(hearth_ui::pick::off(|| hearth_ui::pick::open("A picture for this game", &["*.png", "*.jpg", "*.jpeg", "*.webp"])), |p| {
+                Msg::Chosen(p.unwrap_or(hearth_ui::pick::Picked::Cancelled))
+            });
         }
-        Msg::Chosen(o) => {
-            let f = o.out.lines().last().unwrap_or("").trim().to_string();
-            if o.ok && !f.is_empty() && std::path::Path::new(&f).is_file() && !a.picked.is_empty() {
+        Msg::Chosen(got) => {
+            let none = got == hearth_ui::pick::Picked::NoPicker;
+            let f = got.path().filter(|p| p.is_file()).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+            if !f.is_empty() && !a.picked.is_empty() {
                 let (r, k) = (a.picked.clone(), a.kind);
                 a.save(move |m| {
                     let mut o = m.get("own").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -524,7 +526,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     o.insert(r, Value::Object(g));
                     m.insert("own".into(), Value::Object(o));
                 });
-            } else if o.code == 3 {
+            } else if none {
                 a.said = "No file chooser here to pick a picture with.".into();
             }
         }

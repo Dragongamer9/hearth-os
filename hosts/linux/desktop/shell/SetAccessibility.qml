@@ -5,8 +5,8 @@
 // settings go through KWin's effects (hearth-access's kwin mode: zoom / magnifier, invert, colour-blindness correction,
 // greyscale on KWin 6.6), and KWin's own extras are here too, in their one home (kwinrc, kaccessrc through
 // hearth-kwin-settings): how the zoom follows, sticky / bounce / slow keys, toggle keys, the modifier keys' sound, mouse
-// keys and the visual bell. Also on KWin: inverting one window (Super+Ctrl+U) and dwell click (Hearth's own, hearth-dwell
-// with the ring in Dwell.qml). Under labwc those show greyed, as needing Mantel on KWin.
+// keys and the visual bell. Also on KWin: inverting one window (Super+Ctrl+U). Dwell click is Firebox's own (on KWin
+// hearth-dwell with the ring in Dwell.qml); under stock labwc it shows greyed, as needing Firebox.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -25,7 +25,8 @@ SetPage {
     SetJob { id: job; helper: "hearth-access" }
     KwinSettings { id: kw }
     readonly property bool onKwin: !!page.av.kwin
-    readonly property string kwinNote: kw.live ? "" : ". Needs Mantel on KWin"
+    readonly property string kwinNote: kw.live ? "" : ". Not on Hearth's desktop yet"
+    readonly property string keysNote: kw.keys ? "" : ". Needs Firebox (Windows & desktops › Firebox)"
     // KWin's version as numbers (6.3 → 603), for the parts only newer KWins have.
     readonly property int kwinVer: { const m = String((kw.st && kw.st.version) || "").match(/^(\d+)\.(\d+)/); return m ? parseInt(m[1]) * 100 + parseInt(m[2]) : 0; }
     function needs(ver, label) { return kw.live && kwinVer > 0 && kwinVer < ver ? ". Needs KWin " + Math.floor(ver / 100) + "." + (ver % 100) + " (this is " + kw.st.version + ")" : page.kwinNote; }
@@ -181,15 +182,15 @@ SetPage {
     // ------------------------------------------------ keyboard and mouse help (KWin's, kaccessrc)
     SetHeader { text: "Typing and the mouse" + (kw.job.what === "save" ? " · saving…" : "") }
     SetSwitch {
-        enabled: kw.live; opacity: kw.live ? 1 : 0.45
+        enabled: kw.keys; opacity: kw.keys ? 1 : 0.45
         icon: "kbd"; title: "Sticky keys"
-        sub: "Press Shift, Ctrl, Alt or Super, then the other key: no need to hold them together" + page.kwinNote
+        sub: "Press Shift, Ctrl, Alt or Super, then the other key: no need to hold them together" + page.keysNote
         checked: kw.b("kaccessrc", "Keyboard", "StickyKeys", false)
         onToggled: v => kw.set("kaccessrc", "Keyboard", "StickyKeys", v)
     }
     SetSwitch {
         visible: kw.b("kaccessrc", "Keyboard", "StickyKeys", false)
-        enabled: kw.live
+        enabled: kw.keys
         icon: "lock"; title: "Press twice to lock"
         sub: "A key pressed twice stays down until pressed again"
         checked: kw.b("kaccessrc", "Keyboard", "StickyKeysLatch", true)
@@ -197,36 +198,36 @@ SetPage {
     }
     SetSwitch {
         visible: kw.b("kaccessrc", "Keyboard", "StickyKeys", false)
-        enabled: kw.live
+        enabled: kw.keys
         icon: "kbd"; title: "Turn off when two keys are held together"
         checked: kw.b("kaccessrc", "Keyboard", "StickyKeysAutoOff", false)
         onToggled: v => kw.set("kaccessrc", "Keyboard", "StickyKeysAutoOff", v)
     }
     // Activation sounds (1.14): KDE's "system bell" for modifier keys and for the locking keys (toggle keys).
     SetSwitch {
-        enabled: kw.live; opacity: kw.live ? 1 : 0.45
+        enabled: kw.keys; opacity: kw.keys ? 1 : 0.45
         icon: "vol"; title: "A sound for modifier keys"
-        sub: "The alert sound plays when Shift, Ctrl, Alt or Super is held, locked or let go with sticky keys" + page.kwinNote
+        sub: "The alert sound plays when Shift, Ctrl, Alt or Super is held, locked or let go with sticky keys" + page.keysNote
         checked: kw.b("kaccessrc", "Keyboard", "StickyKeysBeep", true)
         onToggled: v => kw.set("kaccessrc", "Keyboard", "StickyKeysBeep", v)
     }
     SetSwitch {
-        enabled: kw.live; opacity: kw.live ? 1 : 0.45
+        enabled: kw.keys; opacity: kw.keys ? 1 : 0.45
         icon: "kbd"; title: "Toggle keys"
-        sub: "A sound when Caps Lock, Num Lock or Scroll Lock turns on or off" + page.kwinNote
+        sub: "A sound when Caps Lock, Num Lock or Scroll Lock turns on or off" + page.keysNote
         checked: kw.b("kaccessrc", "Keyboard", "ToggleKeysBeep", false)
         onToggled: v => kw.set("kaccessrc", "Keyboard", "ToggleKeysBeep", v)
     }
     SetSwitch {
-        enabled: kw.live; opacity: kw.live ? 1 : 0.45
+        enabled: kw.keys; opacity: kw.keys ? 1 : 0.45
         icon: "kbd"; title: "Bounce keys"
-        sub: "A key pressed again straight away is ignored (for shaky hands)" + page.kwinNote
+        sub: "A key pressed again straight away is ignored (for shaky hands)" + page.keysNote
         checked: kw.b("kaccessrc", "Keyboard", "BounceKeys", false)
         onToggled: v => kw.set("kaccessrc", "Keyboard", "BounceKeys", v)
     }
     SetSlider {
         visible: kw.b("kaccessrc", "Keyboard", "BounceKeys", false)
-        enabled: kw.live
+        enabled: kw.keys
         icon: "clock"; title: "Ignore it for"
         value: kw.n("kaccessrc", "Keyboard", "BounceKeysDelay", 500) / 2000
         step: 0.025
@@ -234,15 +235,15 @@ SetPage {
         onMoved: v => kw.set("kaccessrc", "Keyboard", "BounceKeysDelay", Math.max(50, Math.round(v * 2000)))
     }
     SetSwitch {
-        enabled: page.can(606); opacity: page.can(606) ? 1 : 0.45
+        enabled: (kw.live ? page.can(606) : kw.keys); opacity: (kw.live ? page.can(606) : kw.keys) ? 1 : 0.45
         icon: "kbd"; title: "Slow keys"
-        sub: "A key counts only when held a moment" + page.needs(606)
+        sub: "A key counts only when held a moment" + (kw.live ? page.needs(606) : page.keysNote)
         checked: kw.b("kaccessrc", "Keyboard", "SlowKeys", false)
         onToggled: v => kw.set("kaccessrc", "Keyboard", "SlowKeys", v)
     }
     SetSlider {
         visible: kw.b("kaccessrc", "Keyboard", "SlowKeys", false)
-        enabled: page.can(606)
+        enabled: (kw.live ? page.can(606) : kw.keys)
         icon: "clock"; title: "Hold for"
         value: kw.n("kaccessrc", "Keyboard", "SlowKeysDelay", 500) / 2000
         step: 0.025
@@ -250,15 +251,15 @@ SetPage {
         onMoved: v => kw.set("kaccessrc", "Keyboard", "SlowKeysDelay", Math.max(50, Math.round(v * 2000)))
     }
     SetSwitch {
-        enabled: page.can(605); opacity: page.can(605) ? 1 : 0.45
+        enabled: (kw.live ? page.can(605) : kw.keys); opacity: (kw.live ? page.can(605) : kw.keys) ? 1 : 0.45
         icon: "mouse"; title: "Mouse keys"
-        sub: "Move the pointer with the number keys (5 clicks)" + page.needs(605)
+        sub: "Move the pointer with the number keys (5 clicks)" + (kw.live ? page.needs(605) : page.keysNote)
         checked: kw.b("kaccessrc", "Mouse", "MouseKeys", false)
         onToggled: v => kw.set("kaccessrc", "Mouse", "MouseKeys", v)
     }
     SetSlider {
         visible: kw.b("kaccessrc", "Mouse", "MouseKeys", false)
-        enabled: page.can(605)
+        enabled: (kw.live ? page.can(605) : kw.keys)
         icon: "mouse"; title: "Pointer speed with the keys"
         value: kw.n("kaccessrc", "Mouse", "MKMaxSpeed", 30) / 100
         valueText: Math.round(value * 100)
@@ -287,19 +288,20 @@ SetPage {
         onToggled: v => kw.set("kaccessrc", "Bell", "SystemBell", v)
     }
 
-    // ------------------------------------------------ dwell click (1.14, Hearth's own: hearth-dwell, Dwell.qml)
+    // ------------------------------------------------ dwell click (Firebox's; on KWin hearth-dwell, Dwell.qml)
     SetHeader { text: "Dwell click" }
-    readonly property bool dwellHere: kw.live && (!page.st || !page.onKwin || page.av.dwell !== false)
+    readonly property bool dwellHere: page.av.dwell === true
+    readonly property string dwellNote: !page.st || page.dwellHere || page.onKwin ? "" : ". Needs Firebox (Windows & desktops › Firebox)"
     SetSwitch {
         enabled: page.dwellHere; opacity: page.dwellHere ? 1 : 0.45
         icon: "mouse"; title: "Click by resting the pointer"
         sub: (page.onKwin && page.av.dwell === false ? "Needs python3-evdev for its virtual mouse"
-              : "Rest the pointer and a ring fills, then it clicks. Move away or press Esc to stop it") + page.kwinNote
-        checked: !!page.s.dwellClick
+              : "Rest the pointer and a ring fills, then it clicks. Move away or press Esc to stop it") + page.dwellNote
+        checked: page.dwellHere && !!page.s.dwellClick
         onToggled: v => page.change({ dwellClick: v }, true)
     }
     SetSlider {
-        visible: !!page.s.dwellClick
+        visible: page.dwellHere && !!page.s.dwellClick
         enabled: page.dwellHere
         icon: "clock"; title: "Rest for"
         readonly property int lo: 300
@@ -310,7 +312,7 @@ SetPage {
         onMoved: v => page.change({ dwellDelay: Math.round((lo + v * (hi - lo)) / 100) * 100 })
     }
     SetChoice {
-        visible: !!page.s.dwellClick
+        visible: page.dwellHere && !!page.s.dwellClick
         enabled: page.dwellHere
         icon: "mouse"; title: "Click"
         options: [{ value: "left", label: "Left" }, { value: "double", label: "Double" }, { value: "right", label: "Right" }, { value: "middle", label: "Middle" }]
@@ -318,7 +320,7 @@ SetPage {
         onChosen: v => page.change({ dwellClickType: v })
     }
     SetChoice {
-        visible: !!page.s.dwellClick
+        visible: page.dwellHere && !!page.s.dwellClick
         enabled: page.dwellHere
         icon: "mouse"; title: "How still the pointer has to be"
         sub: "For a shaky hand, let it wander a little further"
@@ -368,7 +370,7 @@ SetPage {
         font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
     Text {
-        visible: kw.message !== "" && kw.live
+        visible: kw.message !== "" && kw.keys
         Layout.fillWidth: true; Layout.leftMargin: 4
         text: kw.message; color: kw.messageBad ? Theme.danger : Theme.flame
         font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap

@@ -896,7 +896,7 @@ impl Bridge {
                 if !store.exists() {
                     return Ok(json!({"ok": false, "missing": true, "text": "Get Hearth Cleanup from the Hearth Store first."}));
                 }
-                std::process::Command::new(&store).args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map_err(|e| format!("Couldn't open it: {e}"))?;
+                std::process::Command::new(&store).args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(crate::procs::detach).map_err(|e| format!("Couldn't open it: {e}"))?;
                 Ok(json!({"ok": true}))
             }
             // Game Mode's controller mouse (padmouse.rs): Quick Access › Controller mouse, or View + Menu.

@@ -11,7 +11,7 @@ Release: next
 Mantel's Settings (SetCategory.qml, the "gamemode" section) and the Rust Settings app (cats/gaming/landing.rs, page
 "game-mode"):
 
-- [x] Hearth › Game Mode is the page (the section's old list of pages opens it) — hosts/hearth-ui/apps/settings/src/main.rs: "\"sec-gamemode\" => \"game-mode\""
+- [x] Hearth › Game Mode is the page (the section's old list of pages opens it) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Steam Game Mode didn't start: said inside the page, with why, "Your choice is still Steam Game Mode" — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "Your choice is still Steam Game Mode."
 - [x] The same in Mantel's Settings — hosts/linux/desktop/shell/SetCategory.qml: "Your choice is still Steam Game Mode."
 - [x] Try again (starts Steam Game Mode) — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Try again\", false, Some(M::Switch(\"steam\"))"
@@ -24,11 +24,11 @@ Mantel's Settings (SetCategory.qml, the "gamemode" section) and the Rust Setting
 - [x] Start this PC in, as a drop-down showing what's saved ("· saved: Desktop Mode"), read from session.conf — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "What opens when it turns on or you sign in · saved: {}"
 - [x] The same in Mantel's Settings, nothing marked until the saved value is read — hosts/linux/desktop/shell/SetCategory.qml: "\" · saved: \" + page.vals.startup"
 - [x] Startup animation — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"What plays when Game Mode opens\""
-- [x] Steam Game Mode and Decky — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Plugins, Hearth Sync, Hearth Link in Game Mode\""
+- [x] Steam Game Mode and Decky (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Add non-Steam games by themselves (the board draws its state as "On"; it is the switch it was, so it can be changed here) — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Add non-Steam games by themselves\""
 - [x] Performance, Graphics memory, Controller and handheld — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Shared memory for games (Hearth Memory)\""
-- [x] Gaming no longer has the Game Mode banner, the chooser, Start in, Decky or the startup animation; one row opens Game Mode — hosts/hearth-ui/apps/settings/src/cats/gaming/ghome.rs: "\"Game Mode has its own page\""
-- [x] The same in Mantel's Settings — hosts/linux/desktop/shell/SetGaming.qml: "title: \"Game Mode has its own page\""
+- [x] Gaming no longer has the Game Mode banner, the chooser, Start in, Decky or the startup animation; one row opens Game Mode (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] The same in Mantel's Settings (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Search finds "Start this PC in" and the chooser on the Game Mode page — tools/build-settings-index.py: "'t': 'Start this PC in'"
 - [ ] CI pictures of the page in both apps, at 100 % and 150 %, beside the board
 - [ ] Tried on a device by the owner

@@ -154,7 +154,7 @@ ShellRoot {
                     const c = Qt.createComponent("Screen.qml");
                     if (c.status !== Component.Ready) { console.warn("Mantel: your desktop (Screen.qml) couldn't load (error), the bar and dock stay: " + c.errorString()); ScreenLayout.failed = true; return; }
                     screenWin = c.createObject(perScreen, { screen: perScreen.modelData, launcher: launcher, quick: quick, settingsApp: settings, filesApp: files, powerMenu: powerMenu });
-                    if (screenWin) screenWin.editRequested.connect(() => screenEditor.open(null, ""));
+                    if (screenWin) screenWin.editRequested.connect(() => { if (SettingsNav.blocks) SettingsNav.blocks.editScreen(null, "", false); });
                     if (!screenWin) { console.warn("Mantel: your desktop (Screen.qml) couldn't start; the bar and dock stay"); ScreenLayout.failed = true; }
                 }
                 Connections {
@@ -251,54 +251,12 @@ ShellRoot {
         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the overview couldn't load (Overview.qml)")
         function toggle() { if (!active) active = true; else if (item) item.toggle(); }
     }
-    // Edit desktop: drag and drop (DesktopEditor.qml, loaded the first time it's opened, so a problem there only loses
-    // the editor). Opened from the desktop's menu (Edit desktop…) and Settings › Desktop layout.
-    Loader {
-        id: deskEdit
-        active: false
-        source: "DesktopEditor.qml"
-        property string pending: ""
-        onLoaded: item.open(pending)
-        onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the desktop editor couldn't load (DesktopEditor.qml)")
-        function openOn(n) { pending = n || ""; if (!active) active = true; else if (item) item.open(pending); }
-    }
+    // What opened the older desktop editor (a Settings app from before the one editor): the bar and dock's Items and panels.
     IpcHandler {
         target: "deskedit"
-        function open(screen: string): void { deskEdit.openOn(screen); }
-        function close(): void { if (deskEdit.item) deskEdit.item.cancel(); }
-        function keep(): void { if (deskEdit.item && deskEdit.item.shown) deskEdit.item.keep(); }
-        function shown(): bool { return !!deskEdit.item && deskEdit.item.shown; }
-        // for the checks' pictures: a block from Blocks held at x, y (where it would land, its note), let go, picked
-        function hold(id: string, x: real, y: real): string {
-            const e = deskEdit.item; if (!e) return "";
-            e.startDrag(id, { kind: "lib" }, Qt.point(x, y)); return JSON.stringify({ target: e.target, note: e.note });
-        }
-        function letGo(): void { if (deskEdit.item) deskEdit.item.endDrag(); }
-        function pick(what: string): void { if (deskEdit.item) deskEdit.item.picked = what; }
-        function addPanel(edge: string): void { if (deskEdit.item) deskEdit.item.addPanel(edge); }
-        function undo(): void { if (deskEdit.item) deskEdit.item.undo(); }
-        function draft(): string { return deskEdit.item ? JSON.stringify(deskEdit.item.draft) : ""; }
-        // board 2 (one block picked): pick a block, its right-click menu, a tab of the side panel, a look set, the
-        // bar itself picked and its settings set; what's kept in bar.json for a block
-        function pickBlock(id: string): bool { return !!deskEdit.item && deskEdit.item.pickById(id); }
-        function menu(id: string): bool { return !!deskEdit.item && deskEdit.item.menuAtBlock(id); }
-        function closeMenu(): void { if (deskEdit.item) { deskEdit.item.menuBlk = null; deskEdit.item.popup = ""; } }
-        function tab(name: string): void { if (deskEdit.item) { deskEdit.item.tab = name; deskEdit.item.popup = ""; } }
-        function popup(name: string): void { if (deskEdit.item) deskEdit.item.popup = name; }
-        function look(id: string, json: string): string {
-            const e = deskEdit.item; if (!e) return "";
-            if (!e.blk || e.blk.id !== id) e.pickById(id);
-            try { e.setLook(JSON.parse(json), "ipc"); } catch (x) { return "bad json: " + x; }
-            return JSON.stringify(e.draft.looks[id] || null);
-        }
-        function pickBar(which: string): void { const e = deskEdit.item; if (!e) return; e.blk = null; e.menuBlk = null; e.picked = which === "main" || which === "" ? "main" : "p:" + which; }
-        function barSet(json: string): string {
-            const e = deskEdit.item; if (!e) return "";
-            try { const o = JSON.parse(json); for (const k in o) { if (k === "edge") e.setBarEdge(o[k]); else e.setBarKey(k, o[k]); } } catch (x) { return "bad json: " + x; }
-            return JSON.stringify(e.picked === "main" ? e.draft.bar : e.draft.panels[e.picked.slice(2)] || null);
-        }
-        function panels(): string { return deskEdit.item ? Object.keys(deskEdit.item.draft.panels).join(" ") : ""; }
-        function kept(id: string): string { return JSON.stringify(BarLayout.lookOf(id)); }
+        function open(screen: string): void { if (barDockEdit.item) barDockEdit.item.open("items"); }
+        function close(): void { if (barDockEdit.item) barDockEdit.item.close(); }
+        function shown(): bool { return !!barDockEdit.item && barDockEdit.item.shown; }
     }
     // Describe it (DescribeIt.qml, loaded the first time it's asked for)
     Loader {
@@ -328,6 +286,7 @@ ShellRoot {
         // "pane:details", "make:button", or one already placed, by its id), let go; a part's edge held and moved; Customize
         function hold(app: string, id: string, x: real, y: real): string {
             const b = AppBlocksHub.get(app); const e = b ? b.editorItem : null; if (!e) return "";
+            e.raw = Qt.point(e.sx + x * e.k, e.sy + y * e.k);
             if (id.indexOf(":") > 0) e.grabLib(id, Qt.point(x, y)); else e.grabBlock(id, Qt.point(x, y));
             return JSON.stringify({ target: e.target, note: e.note, line: e.lineX >= 0 });
         }
@@ -344,9 +303,21 @@ ShellRoot {
             const p = b.draft.parts.find(q => q.id === id); if (!p) return "";
             const ed = {}; ed[edge] = 1;
             const at = edge === "l" ? Qt.point(p.x, p.y + p.h / 2) : edge === "r" ? Qt.point(p.x + p.w, p.y + p.h / 2) : edge === "t" ? Qt.point(p.x + p.w / 2, p.y) : Qt.point(p.x + p.w / 2, p.y + p.h);
+            e.raw = Qt.point(e.sx + (at.x + dx) * e.k, e.sy + (at.y + dy) * e.k);
             e.grabPart(id, ed, at); e.movePart(Qt.point(at.x + dx, at.y + dy));
             return JSON.stringify({ note: e.note, guides: e.guides });
         }
+        // a part held over a point of the app (the others making room), let go with sizeLetGo; taken away, put back; Describe it
+        function move(app: string, id: string, x: real, y: real): string {
+            const b = AppBlocksHub.get(app); const e = b ? b.editorItem : null; if (!e) return "";
+            const p = b.draft.parts.find(q => q.id === id); if (!p) return "";
+            e.raw = Qt.point(e.sx + x * e.k, e.sy + y * e.k);
+            e.grabPart(id, null, Qt.point(p.x + p.w / 2, p.y + p.h / 2)); e.movePart(Qt.point(x, y));
+            return JSON.stringify({ note: e.note, landing: e.landing, parts: b.draft.parts.filter(q => !q.hidden).map(q => [q.id, q.x, q.y, q.w, q.h]) });
+        }
+        function takeAway(app: string, id: string): void { const b = AppBlocksHub.get(app); if (b && b.editorItem) b.editorItem.takeAway(id); }
+        function putBack(app: string, id: string): void { const b = AppBlocksHub.get(app); if (b && b.editorItem) b.editorItem.putBack(id); }
+        function say(app: string, text: string): void { const b = AppBlocksHub.get(app); if (!b) return; b.describeHere(); if (text !== "" && b.editorItem) b.editorItem.sayText(text); }
         function sizeLetGo(app: string): void { const b = AppBlocksHub.get(app); if (b && b.editorItem) b.editorItem.letGoPart(); }
         function customize(app: string, id: string, tab: string): void { const b = AppBlocksHub.get(app); if (b) b.customize(id, tab || "look"); }
         function look(app: string, id: string, json: string): void { const b = AppBlocksHub.get(app); if (b && b.editing) { try { b.setLook(id, JSON.parse(json)); } catch (e) {} } }
@@ -371,7 +342,7 @@ ShellRoot {
             const b = AppBlocksHub.get(app);
             if (!b) return JSON.stringify({ open: false });
             return JSON.stringify({ open: true, page: b.pageId, mode: b.mode, editing: b.editing, trying: b.trying, picked: b.picked, unreadable: b.unreadable,
-                                    editor: !!b.editorItem, customize: b.customizeFor, added: b.effAdded.map(x => x.id + ":" + x.kind + ":" + (x.in || "window")),
+                                    editor: !!b.editorItem, said: b.editorItem ? b.editorItem.said : "", customize: b.customizeFor, added: b.effAdded.map(x => x.id + ":" + x.kind + ":" + (x.in || "window")),
                                     looks: Object.keys(b.effLooks), lib: b.editorItem ? b.editorItem.lib.length : 0, bars: b.barIds, actions: b.actions.map(a => a.id),
                                     blocks: b.defs.map(d => d.id), parts: Object.keys(b.parts).filter(k => !!b.parts[k]),
                                     hidden: b.placed.filter(p => p.hidden).map(p => p.id), menus: b.menus.map(m => m.id),
@@ -379,11 +350,10 @@ ShellRoot {
         }
     }
     // Build anything: the first start's "How do you want your desktop?" (once, on a new install) and your desktop's IPC.
-    ScreenEditor { id: screenEditor; launcher: launcher; quick: quick; settingsApp: settings; filesApp: files; powerMenu: powerMenu }
+    // (edited in the Blocks editor like everything else: BlockEditor.qml's whole-screen layouts, ScreenEdit.qml)
     FirstStart {
         id: firstStart
         settingsApp: settings
-        editor: screenEditor
         readonly property bool due: ScreenLayout.loaded && Settings.loaded && !ScreenLayout.chosen && !ScreenLayout.unreadable && Settings.defaultsGen === 2
         onDueChanged: if (due) open()
     }
@@ -393,24 +363,28 @@ ShellRoot {
         function mantel(): void { ScreenLayout.useMantel(); }
         function firstStart(): void { firstStart.open(); }
         function guide(): void { ScreenLayout.guideAsk++; }
-        // the block editor: your desktop as it is, a ready-made one, or nothing
-        function edit(): void { screenEditor.open(null, ""); }
-        function editReady(name: string): void { screenEditor.openReady(name); }
+        // the Blocks editor on it: your desktop as it is, a ready-made one, or nothing
+        function edit(): void { if (SettingsNav.blocks) SettingsNav.blocks.editScreen(null, "", false); }
+        function editReady(name: string): void { if (SettingsNav.blocks) SettingsNav.blocks.editReadyScreen(name); }
         // Settings › AI › Test it › Show it: a screen your AI made, opened in the editor; nothing is kept unless Keep this
-        function editJson(text: string, title: string): void { try { screenEditor.open(JSON.parse(text), title); } catch (e) {} }
-        function editNothing(): void { screenEditor.open({ grid: { cols: 24, rows: 14 }, background: { kind: "gradient", from: "#1a1410", to: "#0c0907" }, look: {}, blocks: [] }, "Start from nothing"); }
-        function editorState(): string { return JSON.stringify({ shown: screenEditor.shown, blocks: (screenEditor.draft.blocks || []).length, pick: screenEditor.pick, made: !!screenEditor.made }); }
-        function editorPick(i: int): void { screenEditor.pick = i; }
-        // the lock screen's editor (lock-screen-blocks board 3)
-        function editLock(): void { screenEditor.openLock(); }
-        function editorClose(): void { screenEditor.shown = false; }
-        function lockState(): string { return JSON.stringify({ shown: screenEditor.shown, lockMode: screenEditor.lockMode, blocks: (screenEditor.draft.blocks || []).length, pw: screenEditor.pwIndex(), error: screenEditor.error }); }
-        function editorSay(text: string): void { screenEditor.say(text); }
+        function editJson(text: string, title: string): void { let o = null; try { o = JSON.parse(text); } catch (e) {} if (o && SettingsNav.blocks) SettingsNav.blocks.editScreen(o, title, false); }
+        function editNothing(): void { if (SettingsNav.blocks) SettingsNav.blocks.editScreen(SettingsNav.blocks.noScreen, "Start from nothing", false); }
+        // the lock screen's
+        function editLock(): void { if (SettingsNav.blocks) SettingsNav.blocks.startEdit("", "", "", "lock"); }
+        function editorSay(text: string): void { if (SettingsNav.blockEditor) SettingsNav.blockEditor.askScreen(text); }
+        function editorClose(): void { if (SettingsNav.blocks) SettingsNav.blocks.stopEdit(); }
+        function editorState(): string { const e = SettingsNav.blockEditor; return JSON.stringify(e ? Object.assign({ shown: true, surf: e.surf, picked: e.picked }, e.screenState() || {}) : { shown: false }); }
         function state(): string { return JSON.stringify({ on: ScreenLayout.on, from: ScreenLayout.from, chosen: ScreenLayout.chosen, failed: ScreenLayout.failed, hidesBars: ScreenLayout.hidesBars, drawn: ScreenLayout.drawn }); }
     }
     IpcHandler {
         target: "describe"
-        function open(part: string): void { describe.openAt(part); }
+        // Describe it is part of Blocks (the owner, Dec 22): each part opens its editor with the box ready to type in.
+        // (`ask` below still draws the older whole-screen one, for a feature in quick settings and the checks.)
+        function open(part: string): void {
+            if (["block", "blocks", "desktop", "screen", "calendar", "today"].indexOf(part) >= 0 && SettingsNav.blocks) SettingsNav.blocks.say("", part === "calendar" || part === "today" ? "today" : "");
+            else if (["bar", "dock", "panel", "menu"].indexOf(part) >= 0 && barDockEdit.item) barDockEdit.item.sayOpen("");
+            else describe.openAt(part);
+        }
         // For checks and for apps that open it with words already typed: opens at PART and asks your AI.
         function ask(part: string, text: string): void { if (describe.item) { describe.openAt(part); describe.item.text = text; describe.item.make(); } else { describe.ask = text; describe.openAt(part); } }
         function close(): void { if (describe.item) describe.item.close(); }
@@ -582,7 +556,7 @@ ShellRoot {
     // widgets and activities, never the shell. IPC targets "widgets" and "activities".
     Loader { source: "Widgets.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: desktop widgets (Widgets.qml) couldn't load") }
     // the Mantel overhaul: each room's own desktop of blocks (the one block system); a problem here only loses the blocks
-    Loader { source: "Blocks.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: a room's blocks (Blocks.qml) couldn't load; the 1.14 widgets draw the desktop") }
+    Loader { source: "Blocks.qml"; onLoaded: { item.launcher = launcher; item.quick = quick; item.filesApp = files; item.powerMenu = powerMenu; } onStatusChanged: if (status === Loader.Error) console.warn("Mantel: a room's blocks (Blocks.qml) couldn't load; the 1.14 widgets draw the desktop") }
     // Firehold (a hidden preview of the 2.0 desktop: Couch and Desk, Firehold.qml): nothing of it shows or runs until it's
     // unlocked. Loaded by file name, so a problem in it only loses Firehold, never Desktop Mode or Game Mode.
     Loader {
@@ -593,14 +567,13 @@ ShellRoot {
     FileManager { id: files }
     FilesIpc { get: () => files; peek: () => files }
     VolumeOsd { id: osd }
-    // 1.14: Caps Lock, Num Lock, the keyboard layout and the microphone (SystemOsd.qml), and Arrange the bar with the
-    // extra panels (BarArrange.qml, ExtraPanels.qml): loaded by file name, so a problem in one only loses it.
+    // 1.14: Caps Lock, Num Lock, the keyboard layout and the microphone (SystemOsd.qml), and the extra
+    // panels (ExtraPanels.qml) with the bar and dock editor (BarDockEdit.qml): loaded by file name, so a problem in one only loses it.
     Loader { source: "SystemOsd.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the keyboard and microphone messages (SystemOsd.qml) couldn't load") }
-    // Dwell click's ring (Settings › Accessibility, hearth-dwell): only does anything on KWin while it's turned on.
+    // Dwell click's ring (Settings › Accessibility, hearth-dwell): only does anything on KWin while it's turned on (Firebox draws its own).
     Loader { source: "Dwell.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: dwell click (Dwell.qml) couldn't load") }
     // The overhaul's bar and dock editor (desk-09), by file name: a problem there only loses the editor
     Loader { id: barDockEdit; source: "BarDockEdit.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the bar and dock editor (BarDockEdit.qml) couldn't load") }
-    Loader { source: "BarArrange.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: Arrange the bar (BarArrange.qml) couldn't load") }
     Loader { source: "ExtraPanels.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: extra panels (ExtraPanels.qml) couldn't load") }
     // The media keys (MPRIS) and turning the screen off / sleeping when idle: loaded separately, so a Quickshell
     // without one of these services only loses that.
@@ -632,6 +605,7 @@ ShellRoot {
         radial: radial
         keyboard: keyboard
         help: help
+        overview: overview
     }
 
     // Night light: warm the screen in the evening (Settings › Display: on/off, how warm, when; Settings is the one
@@ -872,6 +846,7 @@ ShellRoot {
     IpcHandler {
         target: "quick"
         function toggle(): void { quick.toggle(); }
+        function edit(): void { quick.openIt(); quick.startEdit(); }   // Settings › Desktop layout
     }
     IpcHandler {
         target: "keyboard"

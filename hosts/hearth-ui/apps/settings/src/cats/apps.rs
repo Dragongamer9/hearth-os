@@ -17,7 +17,6 @@ mod filetypes;
 mod installed;
 mod menued;
 mod perms;
-mod rules;
 mod services;
 mod store;
 mod winapps;
@@ -62,7 +61,7 @@ macro_rules! pages {
 
 pages! {
     ("apps", installed, Installed, installed),
-    ("store", store, Store, store),
+    ("drivers", store, Store, store),
     ("winapps", winapps, WinApps, winapps),
     ("defaults", defaults, Defaults, defaults),
     ("file-types", filetypes, FileTypes, filetypes),
@@ -70,7 +69,6 @@ pages! {
     ("menu-editor", menued, MenuEditor, menued),
     ("app-permissions", perms, Perms, perms),
     ("services", services, Services, services),
-    ("kwin-rules", rules, Rules, rules),
     ("browser", browser, Browser, browser),
     ("claude", claude, Claude, claude),
     ("chatgpt", chatgpt, Chatgpt, chatgpt),
@@ -95,7 +93,7 @@ pub fn dialog<'a>(a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
 /// B / Esc inside the App store goes back from an app to the list it came from, and from a list to Discover.
 pub fn back(st: &mut State) -> bool {
     match shown() {
-        "store" => store::back(&mut st.store),
+        "drivers" => store::back(&mut st.store),
         _ => false,
     }
 }

@@ -14,6 +14,11 @@ change as you (no root). The parts that need root go through /usr/libexec/nimbus
                                      and whether there's a touchpad
   hearth-system pointer-set          stdin: {"mouse": {...}, "touchpad": {...}} (see POINTER_KEYS). Writes
                                      ~/.config/nimbus/pointer.json, then asks labwc to reload
+  hearth-system tablet               JSON: the pens found, your screens, and the drawing tablet's settings (Settings ›
+                                     System › Drawing tablet)
+  hearth-system tablet-set           stdin: {"screen": "HDMI-A-1" | "", "rotate": 0|90|180|270, "button1", "button2":
+                                     "Right"|"Middle"|"Side", "mouse": true|false, "touchScreen": screen | ""}: merged
+                                     into ~/.config/nimbus/tablet.json, then labwc asked to reload
   hearth-system labwc-config         prepare Desktop Mode's labwc folder with your keyboard and mouse settings in it
                                      ($XDG_RUNTIME_DIR/hearth-labwc) and print its path (nimbus-session runs it)
   hearth-system shortcuts            JSON: Desktop Mode's keyboard shortcuts, from labwc's rc.xml
@@ -73,17 +78,19 @@ LABWC_ENV = os.path.join(CONFIG, 'labwc', 'environment')
 KEYBOARD_JSON = os.path.join(CONFIG, 'nimbus', 'keyboard.json')
 POINTER_JSON = os.path.join(CONFIG, 'nimbus', 'pointer.json')
 # Mouse and touchpad settings: name -> (kind, labwc <libinput><device> element). Speed is -1..1 (0 = normal).
-# A None element: only Mantel on KWin uses it (hearth-kwin-settings pointer-apply puts these on KWin's devices); labwc's
-# rc.xml stays as it was. Those have no default: KWin's own counts until the person picks one.
+# The ones without a default (scroll speed, middle click with both buttons, a touchpad's acceleration, tap and drag, how
+# a press counts) are written only once the person picked one: until then the device's own counts.
 POINTER_KEYS = {
     'mouse': {'speed': ('speed', 'pointerSpeed'), 'natural': ('bool', 'naturalScroll'),
               'leftHanded': ('bool', 'leftHanded'), 'accel': (('adaptive', 'flat'), 'accelProfile'),
-              'scrollSpeed': ('factor', None), 'middle': ('bool', None)},
+              'scrollSpeed': ('factor', 'scrollFactor'), 'middle': ('bool', 'middleEmulation')},
     'touchpad': {'speed': ('speed', 'pointerSpeed'), 'natural': ('bool', 'naturalScroll'), 'tap': ('bool', 'tap'),
                  'dwt': ('bool', 'disableWhileTyping'), 'scroll': (('twofinger', 'edge'), 'scrollMethod'),
-                 'leftHanded': ('bool', 'leftHanded'), 'accel': (('adaptive', 'flat'), None),
-                 'scrollSpeed': ('factor', None), 'tapDrag': ('bool', None), 'click': (('areas', 'fingers'), None)},
+                 'leftHanded': ('bool', 'leftHanded'), 'accel': (('adaptive', 'flat'), 'accelProfile'),
+                 'scrollSpeed': ('factor', 'scrollFactor'), 'tapDrag': ('bool', 'tapAndDrag'),
+                 'click': (('areas', 'fingers'), 'clickMethod')},
 }
+LABWC_WORDS = {'areas': 'buttonAreas', 'fingers': 'clickfinger'}     # where labwc's word isn't Hearth's
 POINTER_DEFAULT = {'mouse': {'speed': 0.0, 'natural': False, 'leftHanded': False, 'accel': 'adaptive'},
                    'touchpad': {'speed': 0.0, 'natural': False, 'tap': True, 'dwt': True, 'scroll': 'twofinger',
                                 'leftHanded': False}}
@@ -450,16 +457,141 @@ def pointer_status():
     return dict(pointer_saved(), hasTouchpad=has_touchpad())
 
 
+# ---- the drawing tablet and the touchscreen (labwc's <tablet> and <touch>); nothing in tablet.json: labwc's own
+TABLET_JSON = os.path.join(CONFIG, 'nimbus', 'tablet.json')
+TABLET_DEFAULT = {'screen': '', 'rotate': 0, 'button1': 'Right', 'button2': 'Middle', 'mouse': False, 'touchScreen': ''}
+OUTPUT_RE = re.compile(r'^[A-Za-z0-9_.-]{1,40}$')
+
+
+def tablet_clean(raw):
+    """Only what labwc knows, anything odd dropped."""
+    out = {}
+    if not isinstance(raw, dict):
+        return out
+    for k in ('screen', 'touchScreen'):
+        if isinstance(raw.get(k), str) and (raw[k] == '' or OUTPUT_RE.match(raw[k])):
+            out[k] = raw[k]
+    if raw.get('rotate') in (0, 90, 180, 270) and not isinstance(raw.get('rotate'), bool):
+        out['rotate'] = int(raw['rotate'])
+    for k in ('button1', 'button2'):
+        if raw.get(k) in ('Right', 'Middle', 'Side'):
+            out[k] = raw[k]
+    if isinstance(raw.get('mouse'), bool):
+        out['mouse'] = raw['mouse']
+    return out
+
+
+def tablet_saved():
+    try:
+        return tablet_clean(saved_json(TABLET_JSON))
+    except ValueError:
+        return {}
+
+
+def pens(devices_text=None):
+    """Pen tablets and pens on a screen, and touchscreens (/proc/bus/input/devices): ([pens], [touchscreens])."""
+    text = devices_text if devices_text is not None else read('/proc/bus/input/devices')
+    pen, touch = [], []
+    for name in re.findall(r'^N: Name="(.*)"', text, re.M):
+        low = name.lower()
+        if 'hearth' in low or 'virtual' in low or 'touchpad' in low:
+            continue
+        if 'touchscreen' in low or 'touch screen' in low or low.endswith(' finger'):
+            touch.append(name)
+        elif low.endswith(' pen') or re.search(r'stylus|tablet|huion|xp-pen|wacom|gaomon', low):
+            pen.append(name)
+    return pen, touch
+
+
+def tablet_screens():
+    code, out = run(['wlr-randr', '--json'], 5)
+    try:
+        return [{'name': o['name'], 'label': ' '.join(x for x in (o.get('make'), o.get('model')) if x and x != 'Unknown') or o['name']}
+                for o in json.loads(out) if o.get('enabled', True) and OUTPUT_RE.match(o.get('name', ''))] if code == 0 else []
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def tablet_status():
+    pen, touch = pens()
+    return dict(TABLET_DEFAULT, **tablet_saved(), pens=pen, touchscreens=touch, screens=tablet_screens(),
+                live=bool(os.environ.get('LABWC_PID')))
+
+
+def rc_with_tablet(text, t):
+    """rc.xml text with the drawing tablet's and touchscreen's settings, only when you changed one."""
+    if not t:
+        return text
+    v = dict(TABLET_DEFAULT, **t)
+    if set(t) - {'touchScreen'}:
+        block = ('  <!-- Your drawing tablet (Hearth Settings › Drawing tablet) -->\n  <tablet mapToOutput="%s" rotate="%d" mouseEmulation="%s">\n'
+                 '    <map button="Tip" to="Left" />\n    <map button="Stylus" to="%s" />\n    <map button="Stylus2" to="%s" />\n  </tablet>\n'
+                 % (v['screen'], v['rotate'], 'yes' if v['mouse'] else 'no', v['button1'], v['button2']))
+        text = text.replace('</labwc_config>', block + '</labwc_config>', 1)
+    if 'touchScreen' in t:
+        text = text.replace('</labwc_config>', '  <touch deviceName="" mapToOutput="%s" />\n</labwc_config>' % v['touchScreen'], 1)
+    return text
+
+
+def tablet_set(raw):
+    try:
+        req = json.loads(raw or 'null')
+    except ValueError:
+        raise Fail('expected JSON on stdin')
+    change = tablet_clean(req)
+    if not change:
+        raise Fail('expected {"screen": "HDMI-A-1", "rotate": 90, ...}')
+    # a file that's there and can't be read is never written over (saved_json says so)
+    merged = tablet_clean(saved_json(TABLET_JSON)) if os.path.exists(TABLET_JSON) else {}
+    merged.update(change)
+    write_atomic(TABLET_JSON, json.dumps(merged, indent=2) + '\n')
+    if os.path.isdir(runtime_dir()):
+        labwc_config()
+    reloaded = False
+    if os.environ.get('LABWC_PID') and os.environ.get('HEARTH_WM', 'labwc') != 'kwin' and shutil.which('labwc'):
+        reloaded = run(['labwc', '--reconfigure'])[0] == 0
+    return dict(tablet_status(), ok=True, reloaded=reloaded)
+
+
+# ---- push to talk (hearth-ptt on Firebox): the key's press opens the microphone, its release mutes it again (hearth-ptt
+# is told by a signal and does both, in order). F13 and F14 are XF86Tools and XF86Launch5 to xkb. The release works on
+# the lock screen too: never a microphone left open.
+PTT_KEYS = {'f13': ('F13', 'XF86Tools'), 'f14': ('F14', 'XF86Launch5'), 'pause': ('Pause',), 'scrolllock': ('Scroll_Lock',),
+            'ctrl-grave': ('C-grave',), 'meta-alt-space': ('W-A-space',), 'ctrl-alt-t': ('C-A-t',)}
+
+
+def ptt_key():
+    """(key, hearth-ptt's process) while it runs, or None (off, or one that ended and left its note)."""
+    try:
+        with open(os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-ptt.json')) as f:
+            v = json.load(f)
+        os.kill(int(v['pid']), 0)
+        return (v['key'], int(v['pid'])) if v['key'] in PTT_KEYS else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def rc_with_ptt(text, ptt):
+    if not ptt or '</keyboard>' not in text:
+        return text
+    lines = []
+    for k in PTT_KEYS[ptt[0]]:
+        for attr, sig in (('', 'USR1'), (' onRelease="yes" allowWhenLocked="yes"', 'USR2')):
+            cmd = "sh -c 'grep -q hearth-ptt /proc/%d/cmdline &amp;&amp; kill -%s %d'" % (ptt[1], sig, ptt[1])
+            lines.append('    <keybind key="%s"%s><action name="Execute" command="%s" /></keybind>\n' % (k, attr, cmd))
+    return text.replace('</keyboard>', '    <!-- Push to talk (hearth-ptt) -->\n' + ''.join(lines) + '  </keyboard>', 1)
+
+
 def libinput_xml(settings):
     """labwc's <libinput> block for these settings (one <device> per kind)."""
     lines = ['  <!-- Your mouse and touchpad (Hearth Settings › Mouse & touchpad) -->', '  <libinput>']
     for dev in ('mouse', 'touchpad'):
         lines.append('    <device category="%s">' % LABWC_CATEGORY[dev])
         for k, (kind, tag) in POINTER_KEYS[dev].items():
-            if tag is None or k not in settings[dev]:
-                continue     # Mantel on KWin only (hearth-kwin-settings)
+            if k not in settings[dev]:
+                continue
             v = settings[dev][k]
-            text = ('%.2f' % v) if kind == 'speed' else ('yes' if v else 'no') if kind == 'bool' else v
+            text = ('%.2f' % v) if kind in ('speed', 'factor') else ('yes' if v else 'no') if kind == 'bool' else LABWC_WORDS.get(v, v)
             lines.append('      <%s>%s</%s>' % (tag, text, tag))
         lines.append('    </device>')
     lines.append('  </libinput>')
@@ -498,7 +630,8 @@ def pointer_set(raw):
         # Mantel on KWin: the same settings put on KWin's mouse and touchpad devices now.
         code, out = run(['python3', os.path.join(HERE, 'hearth-kwin-settings'), 'pointer-apply'])
         reloaded = live = code == 0 and '"kwin": true' in (out or '')
-    return dict(settings, ok=True, reloaded=reloaded and live, hasTouchpad=has_touchpad())
+    # wheel: this helper puts the scroll speed on the desktop (Hearth Mouse asks; an older Mantel's only saved it)
+    return dict(settings, ok=True, reloaded=reloaded and live, wheel=reloaded and live, hasTouchpad=has_touchpad())
 
 
 def labwc_config(src=None, dest=None):
@@ -557,10 +690,12 @@ def labwc_config(src=None, dest=None):
     rc = rc_with_repeat(read(os.path.join(src, 'rc.xml')), delay, rate)
     if os.path.exists(POINTER_JSON):
         rc = rc_with_pointer(rc, pointer_saved())
+    rc = rc_with_tablet(rc, tablet_saved())
     rc = rc_with_theme(rc)
     rc = rc_with_search_key(rc, parse_env(env))
     rc = rc_with_titlebar(rc, room['windowButtons'] if isinstance(room.get('windowButtons'), str) and room.get('windowButtons') else window_buttons_saved())
     rc = rc_with_room_keys(rc, room.get('shortcuts') or [])
+    rc = rc_with_ptt(rc, ptt_key())
     rc = rc_with_fullscreen(rc)
     if os.path.exists(WINDOWS_JSON):
         rc = rc_with_windows(rc, windows_saved())
@@ -1849,6 +1984,10 @@ def main(argv):
         out = pointer_status()
     elif c == 'pointer-set' and not a:
         out = pointer_set(sys.stdin.read())
+    elif c == 'tablet' and not a:
+        out = tablet_status()
+    elif c == 'tablet-set' and not a:
+        out = tablet_set(sys.stdin.read())
     elif c == 'windows' and not a:
         out = windows_status()
     elif c == 'windows-set' and not a:
@@ -1885,7 +2024,7 @@ def main(argv):
     elif c == 'printer-test' and len(a) == 1:
         out = printer_test(a[0])
     else:
-        print('usage: hearth-system time | timezones | keyboard | keyboard-layouts | keyboard-set | pointer | pointer-set | labwc-config | '
+        print('usage: hearth-system time | timezones | keyboard | keyboard-layouts | keyboard-set | pointer | pointer-set | tablet | tablet-set | labwc-config | '
               'shortcuts | window-buttons | defaults | default-set KIND APP_ID | default-reset [KIND] | defaults-tidy | defaults-system [ROOT] | '
               'terminal-open | users | pictures | picture-set PATH | printers | '
               'printer-test NAME')

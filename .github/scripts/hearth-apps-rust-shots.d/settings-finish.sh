@@ -90,8 +90,6 @@ look steam dark
 FIN_BEFORE=$(fin_sum)
 S="$BIN/hearth-settings-app"
 # App store: icons in the lists, the icon and the screenshots on an app's page (measured at rest: nothing runs).
-run settings-fin-01-store hearth-settings 20 env HEARTH_SETTINGS_FIXTURES="$FIN/fx" "$S" --page store
-run settings-fin-02-store-app hearth-settings 0 env HEARTH_SETTINGS_FIXTURES="$FIN/fx" "$S" --page store:app-org_kde_krita
 # Startup animation: the cards' pictures, the one the focus is on playing, the preview playing.
 fin_anim() { # NAME ARGS...
   n=$1; shift

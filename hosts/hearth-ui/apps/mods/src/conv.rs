@@ -981,7 +981,7 @@ fn fetch_f34(j: &mut Job) -> Result<(PathBuf, F34), String> {
     let _ = std::fs::create_dir_all(zip.parent().unwrap_or(Path::new("/tmp")));
     let part = zip.with_extension("zip.part");
     j.progress(0.0, &format!("Getting Fallout 34's installer ({})", pick.version));
-    let ok = Command::new("curl").arg("-fsSL").arg("--retry").arg("3").arg("-o").arg(&part).arg(&pick.url).status().map(|s| s.success()).unwrap_or(false);
+    let ok = Command::new("curl").args(["-fsSL", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-o"]).arg(&part).arg(&pick.url).status().map(|s| s.success()).unwrap_or(false);
     if !ok {
         let _ = std::fs::remove_file(&part);
         return Err(format!("Couldn't download Fallout 34's installer {} (is the internet on?).", pick.version));

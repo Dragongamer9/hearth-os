@@ -289,6 +289,53 @@ jobs:
             grep -h 'Liquid Glass behind' /shots/firebox-app-over-app-*.log > /shots/app-over-app.txt 2>/dev/null
             pkill -x foot; pkill -x quickshell; pkill -x firebox
           fi
+          # A key's press and its release each run their own command (push to talk; stock labwc keeps only one of the two)
+          if [ -s /shots/how.txt ]; then
+            how=$(sed 's/^WORKED: //' /shots/how.txt)
+            rm -f /tmp/keys "$XDG_RUNTIME_DIR"/wayland-*
+            printf '%s' '<labwc_config><keyboard><keybind key="F9"><action name="Execute" command="sh -c &quot;echo down >> /tmp/keys&quot;"/></keybind><keybind key="F9" onRelease="yes"><action name="Execute" command="sh -c &quot;echo up >> /tmp/keys&quot;"/></keybind><keybind key="F10" onRelease="yes"><action name="Execute" command="sh -c &quot;echo only-up >> /tmp/keys&quot;"/></keybind></keyboard></labwc_config>' > /tmp/fbconf/rc.xml
+            unset WLR_DRM_DEVICES WLR_RENDER_DRM_DEVICE
+            case "$how" in
+              drm:*) export WLR_BACKENDS=drm WLR_DRM_DEVICES="${how#drm:}" ;;
+              headless:*) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDER_DRM_DEVICE="${how#headless:}" ;;
+              *) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 ;;
+            esac
+            /fb/firebox -C /tmp/fbconf > /shots/firebox-keys.log 2>&1 &
+            for i in $(seq 1 20); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+            export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+            sleep 2
+            { wtype -P F9 -s 1500 -p F9; echo "after F9 $?"; sleep 1; wtype -P F10 -s 300 -p F10; echo "after F10 $?"; sleep 1; } > /shots/keys-run.txt 2>&1
+            tr '\n' ' ' < /tmp/keys > /shots/keys.txt 2>/dev/null || echo none > /shots/keys.txt
+            pkill -x firebox; sleep 1; rm -f "$XDG_RUNTIME_DIR"/wayland-*
+            # The typing help (Settings › Accessibility): each one with the settings file Settings writes, changed live.
+            # Keys typed by programs don't get it, so the test asks for that.
+            help() { mkdir -p "$HOME/.config"; printf '%s\n' "$@" > "$HOME/.config/kaccessrc"; pkill -HUP -x firebox; sleep 1; : > /tmp/keys; }
+            said() { sleep 1; echo "$1: $(tr '\n' ' ' < /tmp/keys)" >> /shots/access.txt; }
+            printf '%s' '<labwc_config><keyboard><keybind key="F9"><action name="Execute" command="sh -c &quot;echo plain >> /tmp/keys&quot;"/></keybind><keybind key="C-F9"><action name="Execute" command="sh -c &quot;echo ctrl >> /tmp/keys&quot;"/></keybind><keybind key="C-S-F9"><action name="Execute" command="sh -c &quot;echo ctrl-shift >> /tmp/keys&quot;"/></keybind><keybind key="Super_L" onRelease="yes"><action name="Execute" command="sh -c &quot;echo menu >> /tmp/keys&quot;"/></keybind><keybind key="W-F9"><action name="Execute" command="sh -c &quot;echo super >> /tmp/keys&quot;"/></keybind></keyboard></labwc_config>' > /tmp/fbconf/rc.xml
+            rm -f /shots/access.txt
+            FIREBOX_ACCESS_TEST=1 /fb/firebox -C /tmp/fbconf > /shots/firebox-access.log 2>&1 &
+            for i in $(seq 1 20); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+            export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+            sleep 2
+            tap() { for k; do printf -- '-P %s -s 60 -p %s -s 120 ' "$k" "$k"; done; }
+            help '[Keyboard]' 'StickyKeys=false'
+            wtype $(tap Control_L F9 F9); said "off"
+            help '[Keyboard]' 'StickyKeys=true' 'StickyKeysBeep=false'
+            wtype $(tap Control_L F9 F9); said "sticky"
+            : > /tmp/keys; wtype $(tap Control_L Shift_L F9 F9); said "sticky-two"
+            : > /tmp/keys; wtype $(tap Control_L Control_L F9 F9 Control_L F9); said "sticky-lock"
+            : > /tmp/keys; wtype $(tap Super_L F9 Super_L Super_L F9); said "sticky-super"
+            # what an app gets: Ctrl tapped, then c, then c
+            foot sh -c 'stty raw -echo; head -c 2 | od -An -tx1 > /tmp/typed' > /dev/null 2>&1 &
+            sleep 3; wtype $(tap Control_L c c); sleep 1; echo "app:$(cat /tmp/typed 2>/dev/null)" >> /shots/access.txt; pkill -x foot
+            help '[Keyboard]' 'SlowKeys=true' 'SlowKeysDelay=400'
+            wtype -P F9 -s 100 -p F9 -s 200 -P F9 -s 900 -p F9 -s 100; said "slow"
+            help '[Keyboard]' 'BounceKeys=true' 'BounceKeysDelay=500'
+            wtype -P F9 -s 50 -p F9 -s 50 -P F9 -s 50 -p F9 -s 900 -P F9 -s 50 -p F9 -s 50; said "bounce"
+            pkill -x firebox; rm -f "$HOME/.config/kaccessrc"; echo '<labwc_config/>' > /tmp/fbconf/rc.xml
+            # dwell click and a mouse's extra buttons
+            sleep 1; bash /scripts/firebox-pointer-test.sh "$how"
+          fi
           # the session's graphics check, as nimbus-session asks it before starting Firebox
           /fb/firebox --check-gpu > /shots/check-gpu.txt 2>&1; echo "code $?" >> /shots/check-gpu.txt
           # Firebox against stock labwc (red flag 19)
@@ -299,7 +346,7 @@ jobs:
           EOF
           chmod +x run.sh
           sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" \
-            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/firebox/hearth/perf-demo:/perf" -v "$PWD/hosts/firebox/hearth/app-over-app:/appover" -v "$PWD/.github/scripts/firebox-perf.sh:/perf.sh:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
+            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/firebox/hearth/perf-demo:/perf" -v "$PWD/hosts/firebox/hearth/app-over-app:/appover" -v "$PWD/.github/scripts/firebox-perf.sh:/perf.sh:ro" -v "$PWD/.github/scripts:/scripts:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
             ghcr.io/dragongamer9/hearth-peppermint:testing /run.sh
           sudo chown -R "$(id -u)" shots
           echo "::notice title=How::$(cat shots/how.txt 2>/dev/null || echo 'Firebox did not come up') / $(tr '\n' ' ' < shots/devices.txt | cut -c1-300)"
@@ -311,6 +358,55 @@ jobs:
           echo "::notice title=One app over another::$(cat shots/app-over-app.txt 2>/dev/null | tr '\n' ' ' | cut -c1-400) $(ls shots/app-over-app-blur-*.png 2>/dev/null | tr '\n' ' ')"
           echo "::notice title=Graphics check (firebox --check-gpu)::$(grep -E 'firebox-check|GL renderer|code' shots/check-gpu.txt | tr '\n' ' ' | cut -c1-600)"
           ls shots
+      - name: A held key's press and release both run (push to talk)
+        if: always()
+        shell: bash
+        run: |
+          got="$(cat shots/keys.txt 2>/dev/null)"
+          [ "$got" = "down up only-up " ] || { echo "::error title=Keys::wanted down, up, only-up; got '$got' ($(tr '\n' ' ' < shots/keys-run.txt 2>/dev/null))"; exit 1; }
+          echo "::notice title=Keys::$got"
+      - name: Sticky, slow and bounce keys do what they say
+        if: always()
+        shell: bash
+        run: |
+          printf '%s\n' 'off: plain plain ' 'sticky: ctrl plain ' 'sticky-two: ctrl-shift plain ' 'sticky-lock: ctrl ctrl plain ' \
+            'sticky-super: super menu plain ' 'app: 03 63' 'slow: plain ' 'bounce: plain plain ' > want.txt
+          if diff want.txt shots/access.txt > diff.txt 2>&1; then echo "::notice title=Typing help::all as wanted"
+          else echo "::error title=Typing help::$(tr '\n' '|' < diff.txt | cut -c1-1500)"; exit 1; fi
+      - name: Dwell click and a mouse's extra buttons do what they say
+        if: always()
+        shell: bash
+        run: |
+          cat > want.txt <<'EOF'
+          dwell off: 
+          dwell where it was turned on: 
+          dwell left, once: left left-up 
+          dwell a wobble: 
+          dwell moved away, then a real click: left left-up 
+          dwell Esc stops the ring: 
+          Esc without a ring: esc 
+          dwell while a button is held: left left-up 
+          dwell right: right 
+          dwell middle: middle middle-up 
+          dwell double: double left left left-up left-up 
+          dwell turned off while the ring fills: 
+          dwell off again: 
+          buttons as they are: extra middle middle-up side 
+          back is Ctrl+F9: ctrl-f9 
+          Ctrl is let go after it: f9 
+          forward is a middle click: middle middle-up 
+          the middle button does nothing: 
+          extra 3 is Super+Tab: super-tab 
+          extra 4 is a volume key: volume 
+          left is always left: left left-up 
+          right is always right: right 
+          only the back button (its other name): extra f9 middle middle-up 
+          app gets a press and a release: 27 91 77 0 / 27 91 77 3
+          app gets Ctrl+C, then a plain c: 03 63
+          EOF
+          if diff want.txt shots/pointer.txt > diff.txt 2>&1; then echo "::notice title=Dwell click and mouse buttons::all $(wc -l < want.txt) as wanted"
+          else echo "::error title=Dwell click and mouse buttons::$(tr '\n' '|' < diff.txt | cut -c1-1500) $(tr '\n' ' ' < shots/pointer-errors.txt 2>/dev/null | cut -c1-300)"; exit 1; fi
+          [ -s shots/pointer-ring.png ] && [ -s shots/pointer-ring-double.png ] || { echo "::error title=The ring::no picture"; exit 1; }
       - name: Firebox against stock labwc (CPU at rest, memory, CPU per frame)
         shell: bash
         run: |

@@ -5,6 +5,7 @@
 // so a problem in one only loses it. Each starts at the default and changes only when you pick one.
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 SetPage {
     id: page
@@ -34,11 +35,11 @@ SetPage {
         checked: Settings.netSpeed
         onToggled: v => Settings.netSpeed = v
     }
-    // 1.14: the bar's own items in your order, and more panels (BarArrange.qml; or right-click the bar)
+    // 1.14: the bar's own items in your order, and more panels (BarDockEdit.qml; or right-click the bar)
     SetRow {
         icon: "grid"; title: "Arrange the bar"; chevron: true
         sub: "Move the bar's items, hide the ones you don't use, and add more panels (" + (BarLayout.panels.length === 1 ? "1 panel" : BarLayout.panels.length + " panels") + " now)"
-        onActivated: { BarLayout.arrangeTab = "items"; BarLayout.arranging = true; }
+        onActivated: Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "items"])
     }
     SetHeader { text: "App menu" }
     Loader { Layout.fillWidth: true; source: "AppMenuPicker.qml" }

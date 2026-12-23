@@ -160,12 +160,6 @@ fn sound(a: &App) -> El<'_> {
     if oa && s.vol > 1.001 {
         c = c.push(note(&p, "The volume is over 100%: sound may distort, and loud sound in headphones can harm your hearing.", true));
     }
-    c = c.push(link_row(&p, G::Sound, "Volume mixer", "Each app's own volume, and which speakers or headphones it plays on", Msg::Go("sound-apps")));
-    c = c.push(head(&p, "More sound settings"));
-    c = c.push(link_row(&p, G::Sound, "Speakers & balance", "Left and right balance, and a test tone from each speaker", Msg::Go("sound-speakers")));
-    c = c.push(link_row(&p, G::Sound, "Apps' sound", "Which speakers or headphones each app plays on, and scrolling on the dock", Msg::Go("sound-apps")));
-    c = c.push(link_row(&p, G::Sound, "Push to talk", if a.sh.d_bool("pttOn", false) { "On: hold your key to talk" } else { "Keep the microphone muted unless you hold a key" }, Msg::Go("push-to-talk")));
-    c = c.push(link_row(&p, G::Sound, "Sounds", "Hearth's own short sounds, the freedesktop set, or none, and which events play one", Msg::Go("sounds")));
     let playing = streams(st, "play");
     if !playing.is_empty() {
         c = c.push(head(&p, "Apps playing sound"));
@@ -376,18 +370,18 @@ fn apps(a: &App) -> El<'_> {
 const PTT_KEYS: [(&str, &str); 7] = [("f13", "F13"), ("f14", "F14"), ("pause", "Pause"), ("scrolllock", "Scroll Lock"), ("ctrl-grave", "Ctrl+`"), ("meta-alt-space", "Super+Alt+Space"), ("ctrl-alt-t", "Ctrl+Alt+T")];
 
 /// Push to talk: the microphone stays muted and holding your key lets it hear you (desktop.json's pttOn / pttKey;
-/// Mantel's PushToTalk.qml runs it through KWin's global shortcuts).
+/// Mantel's PushToTalk.qml runs hearth-ptt: Firebox's shortcuts, or KWin's).
 fn ptt(a: &App) -> El<'_> {
     let p = a.sh.p;
     let on = a.sh.d_bool("pttOn", false);
     let key = { let k = a.sh.d_str("pttKey"); if k.is_empty() { "f13".to_string() } else { k } };
     let label = PTT_KEYS.iter().find(|k| k.0 == key).map(|k| k.1.to_string()).unwrap_or_else(|| key.clone());
-    // Mantel (Hearth's desktop) runs push to talk; KDE Plasma has none of its own, so on Plasma the switch is kept
-    // for Mantel and says so instead of doing nothing.
-    let here = std::env::var("HEARTH_WM").map(|w| w == "kwin").unwrap_or(false) && !plasma();
+    // Firebox tells hearth-ptt when the key is let go; stock labwc and KDE Plasma can't, so there the page says so
+    // instead of a switch that does nothing (red flag 17).
+    let here = (std::env::var("HEARTH_WM").map(|w| w == "kwin").unwrap_or(false) && !plasma()) || std::env::var("FIREBOX_KEY_PAIRS").map(|v| v == "1").unwrap_or(false);
     let mut c = crate::widgets::Secs::on(a, 0).spacing(10.0);
     if !here {
-        c = c.push(card(&p, column![ts("Push to talk needs Mantel on KWin", sz(15.0), p.text), t("It runs in Hearth's own desktop. KDE Plasma has no push to talk of its own, so it's off here; your key is kept for Mantel.", sz(13.0), p.muted)].spacing(4.0)));
+        c = c.push(card(&p, column![ts("Needs the newest Firebox", sz(15.0), p.text), t("Update Session in the Hearth Store, then sign out and in again. With Firebox off (labwc), Hearth can't tell when a held key is let go. Your key is kept.", sz(13.0), p.muted)].spacing(4.0)));
     }
     c = c.push(head(&p, "Push to talk"));
     c = c.push(srow(&p, G::Sound, "Push to talk", if on { format!("Your microphone is muted. Hold {label} to talk") } else { "Mute the microphone unless you hold a key".to_string() }, switch(&p, on, if here || on { Some(Msg::Desk(json!({"pttOn": !on}), Ex::none())) } else { None })));

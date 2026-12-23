@@ -92,6 +92,14 @@ pub fn engine_for(use_: &str) -> Option<Engine> {
             if let Some(have) = models(&base) {
                 let want = p.get("model").and_then(Value::as_str).unwrap_or("").to_string();
                 let model = if !want.is_empty() && have.iter().any(|m| *m == want) { want } else { pick_model(&have) };
+                // (an engine on this very device that writes a few words a second: a faster one of yours answers while
+                // it's there; your pick stays as you set it, and the waiting screen says who's answering)
+                let here = ["http://127.0.0.1", "http://localhost", "http://[::1]"].iter().any(|h| base.starts_with(h)) && !base.contains(":11435");
+                if here && !model.is_empty() && is_slow(&model) {
+                    if let Some(e) = from_source("link") {
+                        return Some(e);
+                    }
+                }
                 if !model.is_empty() {
                     return Some(Engine { base, model, label: p.get("label").and_then(Value::as_str).unwrap_or("your AI").to_string(), ..Default::default() });
                 }
@@ -220,13 +228,31 @@ fn from_source(k: &str) -> Option<Engine> {
                 }
                 first_answering(tries)
             }
-            "link" => first_answering(vec![("http://127.0.0.1:11435/v1".into(), String::new(), "your other device's AI (Hearth Link)".into())]),
+            "link" => first_answering(vec![("http://127.0.0.1:11435/v1".into(), String::new(), "your other device's AI (Hearth Link)".into())]).or_else(|| first_answering(link_pcs())),
             "online" => online(),
             _ => None,
         }
     }?;
     e.from = k.to_string();
     Some(e)
+}
+
+/// Your own PCs that are on, on the Hearth network: their Ollama, straight (the owner's laptop, Dec 22: Describe it sat on
+/// its own processor for minutes while his Nvidia PC's AI answered at chris-hearth.hearth, and was never asked).
+fn link_pcs() -> Vec<(String, String, String)> {
+    let v = Command::new("hearth-link").arg("status").stderr(Stdio::null()).output().ok().and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).unwrap_or(Value::Null);
+    pcs_of(&v)
+}
+pub fn pcs_of(v: &Value) -> Vec<(String, String, String)> {
+    let Some(l) = v.get("peers").and_then(Value::as_array) else { return Vec::new() };
+    l.iter()
+        .filter(|p| p.get("online") == Some(&json!(true)) && p.get("relation").and_then(Value::as_str) == Some("mine"))
+        .filter_map(|p| p.get("name").and_then(Value::as_str))
+        .map(|n| (n, n.trim().to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>()))
+        .filter(|(_, h)| !h.trim_matches('-').is_empty() && h.len() <= 60)
+        .take(4)
+        .map(|(n, h)| (format!("http://{}.hearth:11434/v1", h.trim_matches('-')), String::new(), format!("{n}'s AI")))
+        .collect()
 }
 
 fn first_answering(tries: Vec<(String, String, String)>) -> Option<Engine> {
@@ -271,7 +297,7 @@ fn online() -> Option<Engine> {
 
 /// The models an OpenAI-style address has (GET /models, 3 s at most); None when nothing answers there.
 fn models(base: &str) -> Option<Vec<String>> {
-    let out = Command::new("curl").args(["-sS", "-m", "3", &format!("{base}/models")]).stderr(Stdio::null()).output().ok()?;
+    let out = Command::new("curl").args(["-sS", "--connect-timeout", "2", "-m", "3", &format!("{base}/models")]).stderr(Stdio::null()).output().ok()?;
     if !out.status.success() {
         return None;
     }
@@ -364,6 +390,19 @@ fn cap(s: &str) -> String {
 /// One OpenAI-style chat call through curl, or the CI's canned answer (HEARTH_DESCRIBE_FAKE: a file with what the AI
 /// would say; HEARTH_DESCRIBE_FAKE_WAIT: seconds it takes, for the waiting screen's pictures).
 pub fn chat(e: &Engine, system: &str, user: &str, sketch: Option<&std::path::Path>) -> Result<String, String> {
+    chat_as(e, system, user, sketch, None)
+}
+
+/// The same, its answer held to a shape (a JSON schema: Ollama, llama.cpp and the online ones can't answer outside it).
+/// An AI that doesn't know schemas is asked once more without.
+pub fn chat_as(e: &Engine, system: &str, user: &str, sketch: Option<&std::path::Path>, shape: Option<&Value>) -> Result<String, String> {
+    match chat_once(e, system, user, sketch, shape) {
+        Err(m) if shape.is_some() && ["response_format", "json_schema", "schema", "grammar"].iter().any(|w| m.contains(w)) => chat_once(e, system, user, sketch, None),
+        r => r,
+    }
+}
+
+fn chat_once(e: &Engine, system: &str, user: &str, sketch: Option<&std::path::Path>, shape: Option<&Value>) -> Result<String, String> {
     let started = *STARTED.get_or_init(std::time::Instant::now);
     let total = std::env::var("HEARTH_DESCRIBE_LIMIT").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(TOTAL);
     let used = started.elapsed().as_secs();
@@ -401,6 +440,9 @@ pub fn chat(e: &Engine, system: &str, user: &str, sketch: Option<&std::path::Pat
         body["max_tokens"] = json!(3000);
     }
     body["messages"][0]["content"] = json!(system);
+    if let Some(s) = shape {
+        body["response_format"] = json!({ "type": "json_schema", "json_schema": { "name": "answer", "strict": true, "schema": s } });
+    }
     // an online AI's key goes in a header file only this user can read, gone right after (never in the command line);
     // its name has this process's number, so Cancel (which ends this process) takes it away too
     let hdr = (!e.key.is_empty()).then(|| {
@@ -482,7 +524,7 @@ pub fn first_object(t: &str) -> Option<Value> {
     while let Some(i) = t[from..].find('{') {
         if let Some(v) = object_at(&t[from + i..]) {
             // an example or a piece of the screen it quotes can come first: the answer is the one with a kind
-            if ["kind", "type", "layout", "feature", "needs", "screen"].iter().any(|k| v.get(k).is_some()) {
+            if ["kind", "type", "layout", "feature", "needs", "screen", "do"].iter().any(|k| v.get(k).is_some()) {
                 return Some(v);
             }
             first.get_or_insert(v);

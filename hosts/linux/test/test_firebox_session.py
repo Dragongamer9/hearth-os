@@ -433,15 +433,14 @@ class FireboxSettings(unittest.TestCase):
         for want in ('FireboxStatus', 'Blur quality', 'fireboxQuality', 'GPL', 'labwc'):
             self.assertIn(want, page)
         pages = (SHELL / 'settings-pages.js').read_text()
-        self.assertIn('{ id: "firebox", icon: "desktops", label: "Firebox", landing: "firebox", group: "hearth" }', pages)
-        self.assertIn('file: "SetFirebox.qml", cat: "firebox"', pages)
+        self.assertIn('file: "SetFirebox.qml", cat: "pers"', pages)     # with Windows & desktops (settings-rework)
         notice = (SHELL / 'DesktopNotice.qml').read_text()
         self.assertIn('Try Firebox again', notice)
         self.assertIn('"firebox", "retry"', notice)
 
     def test_rust_settings(self):
         src = ROOT / 'hosts/hearth-ui/apps/settings/src'
-        self.assertIn('("firebox", "Firebox", "firebox")', (src / 'pages_list.rs').read_text())
+        self.assertRegex((src / 'pages_list.rs').read_text(), r'Page \{ id: "firebox", cat: "pers", [^\n]*parent: "windows"')
         fbr = (src / 'cats/firebox.rs').read_text()
         for want in ('"retry"', 'Blur quality', 'fireboxQuality', 'stock labwc', 'GPL', 'wmNow'):
             self.assertIn(want, fbr)

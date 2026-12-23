@@ -114,25 +114,9 @@ fn hs(args: &[&str], secs: u32) -> Vec<String> {
 pub fn open(sh: &mut Shared, st: &mut St) -> Task<M> {
     st.say.clear();
     st.confirm.clear();
-    let part = std::mem::take(&mut sh.part);
-    match part.as_str() {
-        "updates" => update(sh, st, M::Updates),
-        "sources" => update(sh, st, M::Sources),
-        "drivers" => update(sh, st, M::Drivers),
-        a if a.starts_with("review-") => {
-            st.review_next = a[7..].replace('_', ".");
-            update(sh, st, M::Updates)
-        }
-        a if a.starts_with("app-") => {
-            let id = a[4..].replace('_', ".");
-            let t = load_home(st);
-            Task::batch([t, update(sh, st, M::App(id))])
-        }
-        _ => {
-            st.view = View::Discover;
-            load_home(st)
-        }
-    }
+    // Settings › System › About › Drivers: only that here now. Getting and updating apps is the Hearth Store's own.
+    sh.part.clear();
+    update(sh, st, M::Drivers)
 }
 
 fn load_home(st: &mut St) -> Task<M> {
@@ -147,6 +131,9 @@ fn show(st: &mut St, v: View) {
 }
 
 pub fn back(st: &mut St) -> bool {
+    if st.view == View::Drivers {
+        return false;
+    }
     match st.view {
         View::App => {
             st.view = st.back;
@@ -499,20 +486,6 @@ fn app_line<'a>(p: &hearth_ui::Pal, st: &St, a: &Value) -> E<'a, M> {
 pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     let p = sh.p;
     let mut v = crate::secs::SecVec::new();
-    v.push(field(&p, "Search Flathub (Enter)", &st.query, M::Query).on_submit(M::Search).into());
-    let n_up = ga(&st.ups, "flatpaks").len();
-    let tab = |label: String, on: bool, m: M| -> E<'a, M> { button(&p, label, on, Some(m)) };
-    v.push(
-        Row::new()
-            .spacing(8.0)
-            .push(tab("Discover".into(), matches!(st.view, View::Discover | View::List), M::Show(View::Discover)))
-            .push(tab(if n_up > 0 { format!("Updates ({n_up})") } else { "Updates".into() }, st.view == View::Updates, M::Updates))
-            .push(tab("Sources".into(), st.view == View::Sources, M::Sources))
-            .push(tab("Drivers".into(), st.view == View::Drivers, M::Drivers))
-            .push(pill(&p, "Installed apps", false, Some(M::Go("apps"))))
-            .align_y(iced::Center)
-            .into(),
-    );
     opt(&mut v, busy_view(&p, &st.busy, "Working…"));
     opt(&mut v, say_view(&p, &st.say));
     if st.loading {

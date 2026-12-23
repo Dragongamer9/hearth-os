@@ -305,6 +305,12 @@ main(int argc, char *argv[])
 	} else {
 		wlr_log(WLR_DEBUG, "LABWC_VER=%s", LABWC_VERSION);
 	}
+	/* Hearth: this compositor runs a key's press and its release (hearth-ptt) */
+	setenv("FIREBOX_KEY_PAIRS", "1", true);
+	/* and has sticky, slow, bounce, toggle and mouse keys (hearth-kwin-settings, hearth-access) */
+	setenv("FIREBOX_ACCESS", "1", true);
+	/* and dwell click and a mouse's extra buttons (the same two) */
+	setenv("FIREBOX_POINTER", "1", true);
 
 	if (!getenv("XDG_RUNTIME_DIR")) {
 		wlr_log(WLR_ERROR, "XDG_RUNTIME_DIR is unset");

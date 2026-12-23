@@ -529,6 +529,9 @@ fn title_row(a: &App) -> E<'_> {
     }
     let left = left.push(gap(18.0, 1.0)).push(t1(status.0, 13.0, status.1));
     let r = row![
+        // First, so it always has its pixel: last, a narrow window (snapped to half, a handheld) squeezed it to nothing,
+        // the window counted as not seen and its numbers stood still.
+        canvas::Canvas::new(FrameMark).width(Length::Fixed(1.0)).height(Length::Fixed(1.0)),
         drag(container(left).center_y(Length::Fixed(40.0)).into()),
         drag(container(Space::new()).width(Length::Fill).height(Length::Fixed(40.0)).into()),
         link(&p, if a.paused { "Resume ▶".into() } else { "Pause ⏸".into() }, Msg::Pause),
@@ -541,7 +544,6 @@ fn title_row(a: &App) -> E<'_> {
         wbtn(G::Minimize, Msg::Minimize, false),
         wbtn(G::Maximize, Msg::Maximize, false),
         wbtn(G::Close, Msg::Close, true),
-        canvas::Canvas::new(FrameMark).width(Length::Fixed(1.0)).height(Length::Fixed(1.0)),
     ]
     .align_y(iced::Center);
     container(r).width(Length::Fill).height(Length::Fixed(40.0)).into()

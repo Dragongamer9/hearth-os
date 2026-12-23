@@ -428,7 +428,7 @@ impl Node {
                 let text: String = req["text"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect();
                 if text.trim().is_empty() { return Err("An empty note".into()); }
                 let _ = std::process::Command::new("notify-send").args(["-a", "Hearth", &format!("From {from}"), &text])
-                    .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+                    .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_core::procs::detach);
                 Ok(json!({"ok": true}))
             }
             "family.launch" => {
@@ -556,7 +556,7 @@ impl Node {
                 eprintln!("hearth-link: remote play: {} paired with Moonlight by itself", p.name);
                 let mut stream = std::process::Command::new(&ml[0]);
                 stream.args(&ml[1..]).args(["stream", host.as_str(), "Desktop"]).stdin(std::process::Stdio::null());
-                stream.spawn().map_err(|e| format!("Moonlight couldn't start: {e}"))?;
+                stream.spawn().map(hearth_core::procs::detach).map_err(|e| format!("Moonlight couldn't start: {e}"))?;
                 Ok(json!({"ok": true, "host": host}))
             }
             _ => Err(format!("Unknown command: {cmd}")),
@@ -653,7 +653,7 @@ pub fn launch_here(home: &std::path::Path, game: &str) -> Result<(), String> {
             if !appid.chars().all(|c| c.is_ascii_digit()) { return Err("Not a Steam game".into()); }
             std::process::Command::new("steam").arg(format!("steam://rungameid/{appid}"))
                 .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
-                .spawn().map(|_| ()).map_err(|e| format!("Steam couldn't start: {e}"))
+                .spawn().map(hearth_core::procs::detach).map(|_| ()).map_err(|e| format!("Steam couldn't start: {e}"))
         }
         "epic" => hearth_core::stores::epic::launch(g.id.trim_start_matches("epic:"), &json!({}), 0).map(|_| ()),
         "gog" => {

@@ -1,9 +1,11 @@
-//! Desktop layout (SetDesktopLayout.qml; docs/mockups/desktop-layouts/layouts-6-layout-editor.png): where the bars, the
-//! dock, the app menu and the window buttons go, for Mantel in Rust and wherever Mantel's own Settings isn't running.
-//! The ready-made layouts with their pictures (the one in use marked), the screen with its main bar and panels (Add a
-//! panel on a free edge, the selected one lit), blocks dragged from Blocks into a panel or along it (a lit line where
-//! it lands; right-click takes one out), This panel and The whole desktop, Share…, Open a layout file…, Back to (the
-//! layout), Save as my own….
+//! Desktop layout (the owner, Dec 22, 2026: "The desktop layout settings in setting app needs to be updated and changed as
+//! well"): one page for how the whole desktop is laid out, on the one Blocks system. It had a drawing of the screen with
+//! bars to drag things into, an editor of its own that knew half of what a bar can hold; everything is now edited where
+//! it is, with Blocks: Edit with Blocks opens the editor on each place (your desktop, the bar and dock, Today, quick
+//! settings, the lock screen), and Describe it opens it ready to type in. Here stay the ready-made layouts
+//! with their pictures (the one in use marked) and yours, the bars (the main one and extra panels: edge, style, height,
+//! hiding), The whole desktop (app menu, dock, window buttons), Share…, Open a layout file…, Back to (the layout), Save as
+//! my own….
 //!
 //! Read with hosts/hearth-layout's library; every change is put in place by `hearth-layout apply-json` (checked,
 //! Mantel's own settings merged, atomic, .bak, with Undo; red flag 9), off the window's thread. Opening the page writes
@@ -18,7 +20,7 @@ use hearth_ui::run;
 use hearth_ui::ui::{self, glyph, t, t1, ts, G};
 use hearth_ui::Pal;
 use iced::widget::canvas::{self, Frame, Geometry, Path};
-use iced::widget::{column, container, mouse_area, row, stack, Canvas, Column, Row, Space};
+use iced::widget::{column, container, mouse_area, row, Canvas, Column, Row, Space};
 use iced::{mouse, Color, Element, Length, Padding, Point, Rectangle, Renderer, Size, Task, Theme};
 use serde_json::Value;
 
@@ -41,10 +43,9 @@ pub enum LMsg {
     Dock(&'static str),
     WinSide(&'static str),
     WinSet(&'static str),
-    Drag(String, String, i32),
-    Over(String, usize),
-    Drop,
-    Remove(String, usize),
+    /// an editor opened on the desktop itself: what Mantel is asked (hearth-mantel-ipc call …)
+    Open(&'static [&'static str]),
+    Opened(run::Output),
     Share,
     OpenFile,
     Picked(run::Output),
@@ -60,31 +61,12 @@ pub struct Lay {
     pub draft: Option<Layout>,
     pub base: String,
     pub sel: String,
-    pub drag: Option<(String, String, i32)>,
-    pub over: Option<(String, usize)>,
     pub msg: String,
     pub bad: bool,
     pub naming: bool,
     pub name: String,
     /// keep the copy being changed when the list is read again (after a change), not after picking a layout
     pub keep: bool,
-}
-
-pub const BLOCKS_ORDER: &[&str] = &["search", "desktops", "window", "appmenus", "notifications", "quickaccess", "showdesktop", "keyboard", "layout", "spacer",
-    "menu", "apps", "windows", "pager", "clock", "tray", "status", "network", "volume", "battery", "bluetooth", "overview", "taskview", "appname", "activity",
-    "jobs", "background", "privacy", "printers", "disks", "discord", "widget:weather", "widget:monitor", "widget:battery", "widget:timer"];
-
-pub fn name_of(id: &str) -> &'static str {
-    match id {
-        "menu" => "App menu", "apps" => "Apps (icons)", "windows" => "Window list", "pager" => "Desktops", "spacer" => "Space", "clock" => "Clock",
-        "tray" => "Tray", "status" => "Status", "notifications" => "Notifications", "layout" => "Keyboard layout", "gamemode" => "Game Mode",
-        "search" => "Search", "desktops" => "Desktops", "activity" => "Activity", "window" => "Window title", "jobs" => "Copies",
-        "background" => "Background apps", "privacy" => "Camera & mic", "printers" => "Printing", "disks" => "Disks", "discord" => "Discord",
-        "keyboard" => "Keyboard", "network" => "Wi-Fi", "bluetooth" => "Bluetooth", "volume" => "Volume", "battery" => "Battery",
-        "overview" => "Desktops pill", "taskview" => "Task view", "appname" => "App name", "appmenus" => "App menus (File, Edit…)",
-        "quickaccess" => "Quick Access", "showdesktop" => "Show desktop", "widget:weather" => "Weather", "widget:monitor" => "System monitor",
-        "widget:battery" => "Battery widget", "widget:timer" => "Timer", _ => "Block",
-    }
 }
 
 /// Reads the layouts (and today's desktop when none is in place).
@@ -127,12 +109,6 @@ fn commit(st: &Lay) -> Task<Msg> {
         None => Task::none(),
     }
 }
-fn bar_ok(id: &str) -> bool {
-    hearth_layout::blocks::in_bar(id)
-}
-fn panel_ok(id: &str) -> bool {
-    hearth_layout::blocks::in_panel(id)
-}
 fn dstr<'a>(d: &'a Layout, k: &str) -> &'a str {
     d.desktop.get(k).and_then(Value::as_str).unwrap_or("")
 }
@@ -143,16 +119,7 @@ fn set(d: &mut Layout, k: &str, v: &str) {
         d.desktop.insert(k.into(), Value::String(v.into()));
     }
 }
-/// The main bar's blocks with its middle and end marked ("|centre", "|end"), as the editor shows them.
-fn main_tokens(d: &Layout) -> Vec<String> {
-    let b = d.bar.clone().unwrap_or(Bar { start: vec!["menu".into()], ..Default::default() });
-    let mut v = b.start.clone();
-    v.push("|centre".into());
-    v.extend(b.centre.clone());
-    v.push("|end".into());
-    v.extend(b.end.clone());
-    v
-}
+/// The main bar's blocks in one row, its middle and its end marked ("|centre", "|end").
 fn set_main_tokens(d: &mut Layout, t: Vec<String>) {
     let i = t.iter().position(|x| x == "|centre").unwrap_or(t.len());
     let j = t.iter().position(|x| x == "|end").unwrap_or(t.len());
@@ -168,20 +135,6 @@ fn set_main_tokens(d: &mut Layout, t: Vec<String>) {
     let placed: Vec<String> = start.iter().chain(&centre).chain(&end).cloned().collect();
     let hidden = hearth_layout::blocks::bar_items().map(|b| b.id.to_string()).filter(|x| !placed.contains(x) && x != "menu").collect();
     d.bar = Some(Bar { start, centre, end, hidden });
-}
-fn tokens(d: &Layout, key: &str) -> Vec<String> {
-    if key == "main" {
-        main_tokens(d)
-    } else {
-        key[1..].parse::<usize>().ok().and_then(|i| d.panels.get(i)).map(|p| p.items.clone()).unwrap_or_default()
-    }
-}
-fn put(d: &mut Layout, key: &str, t: Vec<String>) {
-    if key == "main" {
-        set_main_tokens(d, t);
-    } else if let Some(p) = key[1..].parse::<usize>().ok().and_then(|i| d.panels.get_mut(i)) {
-        p.items = t;
-    }
 }
 fn main_edge(d: &Layout) -> String {
     d.main_edge().to_string()
@@ -241,6 +194,8 @@ pub fn update(st: &mut Lay, m: LMsg) -> Task<Msg> {
         LMsg::Edge(e) => {
             let ix = panel_ix(st);
             return change(st, |d| match ix {
+                // (Liquid Glass sits at the bottom: another edge makes it one bar there)
+                None if dstr(d, "barLayout") == "liquid" && e == "bottom" => {}
                 None => {
                     set(d, "barLayout", "one");
                     set(d, "barEdge", &e);
@@ -304,7 +259,9 @@ pub fn update(st: &mut Lay, m: LMsg) -> Task<Msg> {
         }
         LMsg::Dock(v) => {
             return change(st, |d| {
-                if v == "none" {
+                if v == "none" && dstr(d, "barLayout") == "liquid" {
+                    set(d, "dockFloat", "");
+                } else if v == "none" {
                     set(d, "barLayout", "one");
                     if dstr(d, "barEdge").is_empty() {
                         set(d, "barEdge", "bottom");
@@ -328,76 +285,16 @@ pub fn update(st: &mut Lay, m: LMsg) -> Task<Msg> {
                 d.window_buttons = Some(WindowButtons { buttons: buttons(&side, v == "all"), side });
             })
         }
-        LMsg::Drag(id, from, at) => {
-            st.drag = Some((id, from, at));
-            st.over = None;
+        LMsg::Open(what) => {
+            st.msg.clear();
+            let c: Vec<String> = ["hearth-mantel-ipc", "call"].iter().chain(what.iter()).map(|x| x.to_string()).collect();
+            return Task::perform(run::spawn(c), |o| Msg::Lay(LMsg::Opened(o)));
         }
-        LMsg::Over(k, i) => {
-            if st.drag.is_some() {
-                st.over = Some((k, i));
-            }
-        }
-        LMsg::Drop => {
-            let (Some((id, from, at)), Some((key, to))) = (st.drag.take(), st.over.take()) else {
-                st.drag = None;
-                st.over = None;
-                return Task::none();
-            };
-            if from == key && at >= 0 && (to as i32 == at || to as i32 == at + 1) {
-                return Task::none();
-            }
-            let ok = if key == "main" { bar_ok(&id) } else { panel_ok(&id) };
-            if !ok {
-                st.msg = format!("{} can't go {}.", name_of(&id), if key == "main" { "in the main bar" } else { "in a panel" });
+        LMsg::Opened(o) => {
+            if !o.ok {
+                st.msg = "Mantel isn't running here, so its editor can't open. Switch to Desktop Mode first.".into();
                 st.bad = true;
-                return Task::none();
             }
-            st.sel = key.clone();
-            return change(st, |d| {
-                let mut to = to;
-                if from == key && at >= 0 {
-                    let mut t = tokens(d, &key);
-                    let x = t.remove(at as usize);
-                    if to > at as usize {
-                        to -= 1;
-                    }
-                    t.insert(to.min(t.len()), x);
-                    put(d, &key, t);
-                } else {
-                    let mut t = tokens(d, &key);
-                    if key == "main" {
-                        if let Some(p) = t.iter().position(|x| *x == id) {
-                            t.remove(p);
-                            if p < to {
-                                to -= 1;
-                            }
-                        }
-                    }
-                    t.insert(to.min(t.len()), id.clone());
-                    put(d, &key, t);
-                }
-            });
-        }
-        LMsg::Remove(key, at) => {
-            let Some(d) = &st.draft else { return Task::none() };
-            let t = tokens(d, &key);
-            if key == "main" && t.get(at).map(|x| x == "menu").unwrap_or(false) {
-                st.msg = "The app menu always stays in the main bar.".into();
-                st.bad = true;
-                return Task::none();
-            }
-            if key != "main" && t.len() <= 1 {
-                st.msg = "A panel needs at least one block: remove the panel instead.".into();
-                st.bad = true;
-                return Task::none();
-            }
-            return change(st, |d| {
-                let mut t = tokens(d, &key);
-                if at < t.len() {
-                    t.remove(at);
-                }
-                put(d, &key, t);
-            });
         }
         LMsg::Share => {
             let Some(d) = &st.draft else { return Task::none() };
@@ -454,6 +351,7 @@ pub fn page(a: &App) -> E<'_> {
     let mut top = Row::new().spacing(10.0).align_y(iced::Center).push(
         container(t("Where the bars, the dock, the app menu and the window buttons go. Your look's colours stay as they are.", sz(14.0), p.muted)).width(Length::Fill),
     );
+    top = top.push(btn(&p, "Describe it…", ui::Kind::Normal, false, Some(Msg::Lay(LMsg::Open(&["describe", "open", "bar"])))));
     top = top.push(btn(&p, "Share…", ui::Kind::Normal, false, Some(Msg::Lay(LMsg::Share))));
     top = top.push(btn(&p, "Open a layout file…", ui::Kind::Normal, false, Some(Msg::Lay(LMsg::OpenFile))));
     if yours && !st.base.is_empty() {
@@ -468,6 +366,7 @@ pub fn page(a: &App) -> E<'_> {
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.bad));
     }
+    c = c.section("Edit with Blocks", places(&p));
     // the ready-made layouts and yours, with their pictures
     let mut g = Row::new().spacing(14.0);
     for (l, mine) in &st.all {
@@ -480,103 +379,65 @@ pub fn page(a: &App) -> E<'_> {
     }
     let empty = container(t1("+", 30.0, p.muted)).center(Length::Fixed(176.0)).height(Length::Fixed(102.0)).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((p.line, 1.0))));
     g = g.push(mouse_area(column![empty, t("Start from empty", sz(14.0), p.text)].spacing(8.0)).on_press(Msg::Lay(LMsg::Empty)).interaction(mouse::Interaction::Pointer));
-    c = c.section("Layouts to start from", g.wrap());
+    c = c.section("Layouts to start from", g.wrap().vertical_spacing(14.0));
 
-    // the screen with its bars, and the right-hand column
-    let title = row![
-        ts(format!("{}{}", d.name.trim_end_matches(" (your copy)"), if yours { " · your copy" } else { "" }), sz(17.0), p.text),
-        Space::new().width(Length::Fill),
-        t("Drag blocks into a panel, or along it · right-click a block to take it out", sz(13.0), p.muted)
+    c = c.section("The bars", bars(&p, st, d));
+    c = c.section("The whole desktop", whole_card(&p, st, d));
+    c.into()
+}
+
+/// Each place Blocks edits, as a card: a press opens the editor there, on the desktop itself.
+const PLACES: &[(G, &str, &str, &[&str])] = &[
+    (G::Display, "Your desktop", "The blocks in the room you're in", &["blocks", "editSurf", "desktop"]),
+    (G::Menu, "Bar and dock", "What's in the bar, where it is, how big", &["bardock", "open"]),
+    (G::Bell, "Today", "The sheet with your notifications", &["blocks", "editSurf", "today"]),
+    (G::Gear, "Quick settings", "Its switches and sliders", &["quick", "edit"]),
+    (G::Shield, "Lock screen", "What shows while it's locked", &["blocks", "editSurf", "lock"]),
+];
+
+fn places<'a>(p: &Pal) -> E<'a> {
+    let mut g = Row::new().spacing(12.0);
+    for (icon, name, line, open) in PLACES {
+        let face = row![
+            glyph(*icon, p.accent, 22.0, 2.0),
+            column![ts(*name, sz(15.0), p.text), t(*line, sz(12.5), p.muted)].spacing(2.0).width(Length::Fill),
+            t1("Edit", sz(13.0), p.accent)
+        ]
+        .spacing(13.0)
+        .align_y(iced::Center);
+        let card = container(face).padding(Padding { top: 14.0, right: 16.0, bottom: 14.0, left: 16.0 }).width(Length::Fixed(sz(330.0))).style(ui::boxed(Pal::a(p.panel, 0.7), p.r(12.0), Some((p.line, 1.0))));
+        g = g.push(mouse_area(card).on_press(Msg::Lay(LMsg::Open(open))).interaction(mouse::Interaction::Pointer));
+    }
+    column![
+        g.wrap().vertical_spacing(12.0),
+        kit::small(p, "Hearth's apps are edited the same way: right-click any part of one and pick Edit layout.")
     ]
-    .align_y(iced::Center);
-    let left = column![title, screen(&p, st, d)].spacing(8.0).width(Length::Fill);
-    let right = column![blocks_card(&p, st, d), panel_card(&p, st, d), whole_card(&p, st, d)].spacing(14.0).width(Length::Fixed(430.0));
-    c = c.section("The screen and its bars", row![left, right].spacing(18.0));
-    // Letting go anywhere on the page drops a dragged block where the lit line is.
-    mouse_area(c).on_release(Msg::Lay(LMsg::Drop)).into()
+    .spacing(12.0)
+    .into()
 }
 
-fn chip<'a>(p: &Pal, id: &str, from: &str, at: i32, lit: bool) -> E<'a> {
-    let label: E<'a> = if id == "menu" { row![container(Space::new()).width(Length::Fixed(12.0)).height(Length::Fixed(12.0)).style(ui::boxed(p.flame, 6.0, None)), t1(name_of(id), sz(13.0), p.text)].spacing(7.0).align_y(iced::Center).into() } else { t1(name_of(id), sz(13.0), p.text).into() };
-    let inner = if from.is_empty() { row![t1("⠿", sz(13.0), p.muted), label].spacing(7.0).align_y(iced::Center) } else { row![label].align_y(iced::Center) };
-    let mut m = mouse_area(
-        container(inner)
-            .padding(Padding { top: if from.is_empty() { 6.0 } else { 10.0 }, right: 12.0, bottom: if from.is_empty() { 6.0 } else { 10.0 }, left: 12.0 })
-            .style(ui::boxed(if lit { p.panel3 } else { p.bg2 }, p.r(8.0), Some((p.line, 1.0)))),
-    )
-    .on_press(Msg::Lay(LMsg::Drag(id.to_string(), from.to_string(), at)))
-    .interaction(mouse::Interaction::Grab);
-    if !from.is_empty() {
-        m = m.on_right_press(Msg::Lay(LMsg::Remove(from.to_string(), at.max(0) as usize))).on_enter(Msg::Lay(LMsg::Over(from.to_string(), at.max(0) as usize)));
-    }
-    m.into()
-}
-fn line<'a>(p: &Pal, vert: bool) -> E<'a> {
-    container(Space::new()).width(Length::Fixed(if vert { 110.0 } else { 3.0 })).height(Length::Fixed(if vert { 3.0 } else { 40.0 })).style(ui::boxed(p.accent, 1.0, None)).into()
-}
-
-/// One bar on the screen: its blocks (the main bar's middle and end as Space), Game Mode last in the main bar.
-fn bar_edit<'a>(p: &Pal, st: &Lay, d: &Layout, key: &str, edge: &str, style: &str) -> E<'a> {
-    let vert = edge == "left" || edge == "right";
-    let ts_ = tokens(d, key);
-    let mut items: Vec<E<'a>> = Vec::new();
-    for (i, id) in ts_.iter().enumerate() {
-        if st.drag.is_some() && st.over.as_ref() == Some(&(key.to_string(), i)) {
-            items.push(line(p, vert));
-        }
-        if id.starts_with('|') {
-            let sp = container(t1("space", sz(12.0), p.muted)).center_x(Length::Fixed(if vert { 110.0 } else if key == "main" { 150.0 } else { 90.0 })).height(Length::Fixed(if vert { 30.0 } else { 40.0 })).align_y(iced::Center).style(ui::boxed(Color::TRANSPARENT, p.r(8.0), Some((p.line, 1.0))));
-            items.push(mouse_area(sp).on_enter(Msg::Lay(LMsg::Over(key.to_string(), i))).into());
-        } else {
-            items.push(chip(p, id, key, i as i32, false));
-        }
-    }
-    if st.drag.is_some() && st.over.as_ref() == Some(&(key.to_string(), ts_.len())) {
-        items.push(line(p, vert));
-    }
-    // the end of the bar takes a dropped block too
-    items.push(mouse_area(container(Space::new()).width(Length::Fixed(if vert { 110.0 } else { 24.0 })).height(Length::Fixed(if vert { 24.0 } else { 40.0 }))).on_enter(Msg::Lay(LMsg::Over(key.to_string(), ts_.len()))).into());
-    if key == "main" {
-        items.push(container(row![glyph(G::Pad, p.ink, 16.0, 2.0), t1("Game Mode", sz(13.0), p.ink)].spacing(8.0).align_y(iced::Center)).padding(Padding { top: 10.0, right: 16.0, bottom: 10.0, left: 16.0 }).style(ui::boxed(p.accent, p.r(8.0), None)).into());
-    }
-    let body: E<'a> = if vert { Column::with_children(items).spacing(8.0).align_x(iced::Center).into() } else { Row::with_children(items).spacing(8.0).align_y(iced::Center).into() };
-    let picked = st.sel == key;
-    let floats = style == "floating" || style == "centred";
-    let mut b = container(body).padding(10.0).style(ui::boxed(Pal::a(p.panel, 0.92), if floats { p.r(14.0) } else { 0.0 }, if picked { Some((p.accent, 2.0)) } else { None }));
-    b = if vert { b.height(if style == "centred" { Length::Shrink } else { Length::Fill }).center_y(Length::Fill) } else { b.width(if style == "centred" { Length::Shrink } else { Length::Fill }).center_x(Length::Fill) };
-    let b = mouse_area(b).on_press(Msg::Lay(LMsg::Sel(key.to_string())));
-    let gap = if floats { 12.0 } else { 0.0 };
-    let w = container(b).padding(gap).width(Length::Fill).height(Length::Fill);
-    match edge {
-        "top" => w.align_top(Length::Fill).into(),
-        "bottom" => w.align_bottom(Length::Fill).into(),
-        "left" => w.align_left(Length::Fill).into(),
-        _ => w.align_right(Length::Fill).into(),
-    }
-}
-
-fn screen<'a>(p: &Pal, st: &Lay, d: &Layout) -> E<'a> {
-    let mut layers: Vec<E<'a>> = vec![container(Space::new()).width(Length::Fill).height(Length::Fill).style(ui::boxed(Pal::a(p.bg, 0.9), p.r(12.0), Some((p.line, 1.0)))).into()];
-    for e in free_edges(d) {
-        let vert = e == "left" || e == "right";
-        let label = match e { "top" => "+ Add a panel at the top", "bottom" => "+ Add a panel at the bottom", "left" => "+ Add a panel\non the left", _ => "+ Add a panel\non the right" };
-        let add = mouse_area(container(t1(label, sz(13.0), p.muted)).center_x(if vert { Length::Fixed(220.0) } else { Length::Fill }).center_y(Length::Fixed(if vert { 200.0 } else { 44.0 })).style(ui::boxed(Color::TRANSPARENT, p.r(8.0), Some((p.line, 1.5)))))
-            .on_press(Msg::Lay(LMsg::AddPanel(e.to_string())))
-            .interaction(mouse::Interaction::Pointer);
-        let pad = Padding { top: if e == "top" { 22.0 } else if vert { 110.0 } else { 0.0 }, bottom: if e == "bottom" { 22.0 } else { 0.0 }, left: 24.0, right: 24.0 };
-        let w = container(add).padding(pad).width(Length::Fill).height(Length::Fill);
-        layers.push(match e { "top" => w.align_top(Length::Fill).into(), "bottom" => w.align_bottom(Length::Fill).into(), "left" => w.align_left(Length::Fill).align_top(Length::Fill).into(), _ => w.align_right(Length::Fill).align_top(Length::Fill).into() });
-    }
-    if d.dock_on() {
-        let dock = container(t1("Dock: the flame and your apps", sz(12.0), p.muted)).padding(Padding { top: 16.0, right: 24.0, bottom: 16.0, left: 24.0 }).style(ui::boxed(Pal::a(p.panel, 0.8), p.r(16.0), Some((p.line, 1.0))));
-        layers.push(container(dock).padding(Padding { bottom: 16.0, ..Padding::ZERO }).center_x(Length::Fill).align_bottom(Length::Fill).into());
-    }
-    let ms = if dstr(d, "barStyle") == "floating" { "floating" } else { "" };
-    layers.push(bar_edit(p, st, d, "main", &main_edge(d), ms));
+/// The main bar and the extra panels: which one, a new one on a free edge, and the picked one's settings.
+fn bars<'a>(p: &Pal, st: &Lay, d: &Layout) -> E<'a> {
+    let mut which: Vec<(String, bool, Option<Msg>)> = vec![("The main bar".into(), st.sel == "main", Some(Msg::Lay(LMsg::Sel("main".into()))))];
     for (i, pn) in d.panels.iter().enumerate() {
-        layers.push(bar_edit(p, st, d, &format!("p{i}"), &pn.edge, &pn.style));
+        let k = format!("p{i}");
+        which.push((format!("Panel {}", at_edge(&pn.edge)), st.sel == k, Some(Msg::Lay(LMsg::Sel(k)))));
     }
-    container(stack(layers)).width(Length::Fill).height(Length::Fixed(560.0)).into()
+    let mut top = Row::new().spacing(10.0).align_y(iced::Center).push(seg(p, which));
+    if d.panels.len() < 4 {
+        for e in free_edges(d) {
+            top = top.push(btn(p, format!("+ Panel {}", at_edge(e)), ui::Kind::Normal, false, Some(Msg::Lay(LMsg::AddPanel(e.to_string())))));
+        }
+    }
+    column![top.wrap().vertical_spacing(10.0), panel_card(p, st, d)].spacing(12.0).into()
+}
+fn at_edge(e: &str) -> &'static str {
+    match e {
+        "top" => "at the top",
+        "left" => "on the left",
+        "right" => "on the right",
+        _ => "at the bottom",
+    }
 }
 
 fn card_<'a>(p: &Pal, title: &str, rows: Vec<E<'a>>) -> E<'a> {
@@ -585,19 +446,6 @@ fn card_<'a>(p: &Pal, title: &str, rows: Vec<E<'a>>) -> E<'a> {
         c = c.push(r);
     }
     container(c).padding(14.0).width(Length::Fill).style(ui::boxed(Pal::a(p.panel, 0.7), p.r(12.0), Some((p.line, 1.0)))).into()
-}
-
-fn blocks_card<'a>(p: &Pal, st: &Lay, d: &Layout) -> E<'a> {
-    let main = st.sel == "main";
-    let have = main_tokens(d);
-    let mut r = Row::new().spacing(8.0);
-    for id in BLOCKS_ORDER {
-        let ok = if main { bar_ok(id) && !have.iter().any(|x| x == id) } else { panel_ok(id) };
-        if ok {
-            r = r.push(chip(p, id, "", -1, st.drag.as_ref().map(|x| x.0 == *id).unwrap_or(false)));
-        }
-    }
-    card_(p, "Blocks", vec![r.wrap().vertical_spacing(8.0).into()])
 }
 
 fn panel_card<'a>(p: &Pal, st: &Lay, d: &Layout) -> E<'a> {
@@ -617,10 +465,12 @@ fn panel_card<'a>(p: &Pal, st: &Lay, d: &Layout) -> E<'a> {
             iced::widget::slider(28.0..=96.0, x.size as f32, |v| Msg::Lay(LMsg::Size(v))).step(1.0).on_release(Msg::Lay(LMsg::SizeDone)).width(Length::Fixed(sz(170.0))),
             t1(format!("{} px", x.size), sz(13.0), p.muted)
         ].spacing(10.0).align_y(iced::Center).into())),
-        None => rows.push(kit::small(p, "The main bar's height comes with your look.")),
+        None => rows.push(kit::small(p, "Its size: Bar and dock › Bar size.")),
     }
     let hide = pn.map(|x| x.auto_hide).unwrap_or(dstr(d, "dockMode") == "autohide");
     rows.push(irow(p, Ic::Eye, "Hide until the pointer touches the edge", "", switch(p, hide, Some(Msg::Lay(LMsg::Hide(!hide))))));
+    // what's in it, with the bar's own editor
+    rows.push(irow(p, Ic::G(G::Grid), "What's in it", "Things to add, move or take out", btn(p, "Edit", ui::Kind::Normal, false, Some(Msg::Lay(LMsg::Open(if pn.is_some() { &["panels", "arrange", "panels"] } else { &["bardock", "open"] }))))));
     if pn.is_some() {
         rows.push(btn(p, "Remove this panel", ui::Kind::Danger, false, Some(Msg::Lay(LMsg::RemovePanel))));
     }
@@ -699,9 +549,23 @@ impl canvas::Program<Msg> for Mini {
         dots.push("spacer".into());
         dots.extend(bar.end.clone());
         dots.push("gamemode".into());
-        strip(&mut f, l.main_edge(), dots, dstr(l, "barStyle") == "floating");
+        let pill = dstr(l, "barLayout") == "liquid";
+        if !pill {
+            strip(&mut f, l.main_edge(), dots, dstr(l, "barStyle") == "floating");
+        }
         for pn in &l.panels {
             strip(&mut f, &pn.edge, pn.items.clone(), !pn.style.is_empty());
+        }
+        if pill {
+            // Liquid Glass: one floating pill in the middle
+            let (pw, ph) = (w * 0.62, th * 1.4);
+            let (x, y) = ((w - pw) / 2.0, h - ph - 5.0);
+            f.fill(&Path::rounded_rectangle(Point::new(x, y), Size::new(pw, ph), (ph / 2.0).into()), Pal::a(p.text, 0.2));
+            let r = (th - 3.0) / 2.0;
+            for i in 0..9 {
+                let c = if i == 0 || i == 8 { p.accent } else { dot };
+                f.fill(&Path::circle(Point::new(w / 2.0 + (i as f32 - 4.0) * (r * 2.0 + 3.0), y + ph / 2.0), r), c);
+            }
         }
         if l.dock_on() {
             let dw = w * 0.3;
@@ -722,7 +586,12 @@ mod tests {
     #[test]
     fn the_main_bar_keeps_its_flame_and_marks() {
         let mut d = lay();
-        let t = main_tokens(&d);
+        let b = d.bar.clone().unwrap();
+        let mut t = b.start.clone();
+        t.push("|centre".into());
+        t.extend(b.centre.clone());
+        t.push("|end".into());
+        t.extend(b.end.clone());
         assert_eq!(t, ["menu", "|centre", "|end", "tray", "network"]);
         set_main_tokens(&mut d, vec!["|centre".into(), "search".into(), "|end".into(), "tray".into()]);
         let b = d.bar.clone().unwrap();
@@ -733,14 +602,25 @@ mod tests {
     }
 
     #[test]
-    fn a_dropped_block_lands_where_the_line_is() {
-        let mut st = Lay { draft: Some(lay()), sel: "main".into(), ..Default::default() };
-        let _ = update(&mut st, LMsg::Drag("search".into(), String::new(), -1));
-        let _ = update(&mut st, LMsg::Over("main".into(), 2));
-        let _ = update(&mut st, LMsg::Drop);
+    fn every_place_opens_the_one_editor() {
+        // the owner, Dec 22: everything under the new Blocks system; this page has no editor of its own any more
+        assert_eq!(PLACES.len(), 5);
+        for (_, name, _, open) in PLACES {
+            assert!(["blocks", "bardock", "quick"].contains(&open[0]), "{name}");
+        }
+        assert!(!include_str!("layout.rs").contains(concat!("LMsg::", "Drag(")));
+    }
+
+    #[test]
+    fn a_change_makes_it_your_copy_and_keeps_the_bars_things() {
+        let mut l = lay();
+        l.bar.as_mut().unwrap().end = vec!["weather".into(), "space#a1".into(), "own:lights".into(), "network".into()];
+        let mut st = Lay { draft: Some(l), sel: "main".into(), ..Default::default() };
+        let _ = update(&mut st, LMsg::Edge("top".into()));
         let d = st.draft.unwrap();
-        assert_eq!(d.bar.unwrap().centre, ["search"]);
-        assert!(d.id.ends_with("-mine"), "a change makes it your copy");
+        assert!(d.id.ends_with("-mine"));
+        assert_eq!(d.bar.as_ref().unwrap().end, ["weather", "space#a1", "own:lights", "network"]);
+        assert!(hearth_layout::layout::check(&d).is_empty(), "{:?}", hearth_layout::layout::check(&d));
     }
 
     #[test]

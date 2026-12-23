@@ -239,7 +239,7 @@ jobs:
           for f in notify.json bar.json sounds.json; do echo "::notice title=$f::$(head -c 600 "$C/$f" 2>/dev/null | tr '\n' ' ')"; done
           cp -a "$C" shots/config 2>/dev/null; cp "$HOME/.local/state/nimbus/notifications.json" shots/ 2>/dev/null
           cp "$LOG" shots/shell.log 2>/dev/null; cp "$XDG_RUNTIME_DIR/hearth/notifyd.log" shots/ 2>/dev/null
-          P='(Notifications|NotifyHub|NotifyRules|DeskState|Sounds|SystemOsd|BarLayout|BarArrange|ExtraPanels|Islands|ClockPanel|Dock|QuickAccess|SetNotifications|SetSounds|SetDateTime|SetBarDock|Widget[A-Za-z]*|BarWidgets)\.qml'
+          P='(Notifications|NotifyHub|NotifyRules|DeskState|Sounds|SystemOsd|BarLayout|BarDockEdit|BarDraft|BarItemsEdit|ExtraPanels|Islands|ClockPanel|Dock|QuickAccess|SetNotifications|SetSounds|SetDateTime|SetBarDock|Widget[A-Za-z]*|BarWidgets)\.qml'
           if grep -E "$P.*(TypeError|ReferenceError|Cannot assign|non-existent|is not a type|is not defined|Unable to assign|Expected token|Syntax|Cannot read|failed to load|Type .* unavailable)" "$LOG" >/dev/null 2>&1; then
             FAIL "$(grep -E "$P" "$LOG" | grep -E 'Error|Cannot|non-existent|not a type|not defined|Unable|Expected|Syntax|unavailable' | sort -u | head -8 | cut -c1-260 | tr '\n' '|')"
           fi
@@ -345,7 +345,7 @@ jobs:
           python3 -c 'import json,sys; s=json.loads(sys.argv[1]); sys.exit(0 if "German" in s["layout"] or "de" in s["layout"].lower() else 1)' "$s" || echo "::warning title=layouts::the layout didn't follow KWin: $s"
           q osd show caps on; shot kwin-04-osd-caps 1
           q panels add main left; sleep 2; shot kwin-05-panel 3
-          P='(Notifications|NotifyHub|NotifyRules|DeskState|Sounds|SystemOsd|BarLayout|BarArrange|ExtraPanels|Islands|ClockPanel|Dock)\.qml'
+          P='(Notifications|NotifyHub|NotifyRules|DeskState|Sounds|SystemOsd|BarLayout|BarDockEdit|BarDraft|BarItemsEdit|ExtraPanels|Islands|ClockPanel|Dock)\.qml'
           grep -E "$P.*(TypeError|ReferenceError|Cannot assign|non-existent|is not a type|is not defined|Unable to assign|Expected token|Syntax|Cannot read)" shots/shell.log >/dev/null && FAIL "$(grep -E "$P" shots/shell.log | sort -u | head -6 | cut -c1-260 | tr '\n' '|')"
           cp "$XDG_RUNTIME_DIR/hearth/notifyd.log" shots/ 2>/dev/null
           pkill -f quickshell; pkill -f /tmp/kwin_wayland

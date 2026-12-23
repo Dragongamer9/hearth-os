@@ -15,6 +15,10 @@
 #[path = "../../hearth-apptheme/appfile.rs"]
 pub mod appfile;
 
+/// Edit layout (Blocks) in Theater's own window, as in Hearth's other web apps: edit.js, what it keeps, Describe it.
+#[path = "../../hearth-apptheme/editlayout.rs"]
+pub mod editlayout;
+
 /// Jellyfin servers and sync with your other devices (no network in it).
 pub mod jf;
 

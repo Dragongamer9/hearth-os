@@ -328,7 +328,7 @@ use tokio::io::AsyncReadExt as _;
 fn notify(title: &str, body: &str) {
     if let Some(ns) = crate::moonlight::which("notify-send") {
         let _ = std::process::Command::new(ns).args(["-a", "Hearth", title, body]).stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_core::procs::detach);
     }
 }
 

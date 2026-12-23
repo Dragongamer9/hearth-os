@@ -18,7 +18,6 @@ for p in clock system music alerts alert rec set dads-screen inverted; do
   "$BIN/hearth-g15" frame "$p" "$ROOT/shots/g15-lcd-$p.png" --scale 4 || echo "::error title=g15 frame::$p"
 done
 unset HEARTH_G15_FIXTURE HEARTH_G15_CONFIG
-run settings-g15 hearth-settings 0 "$BIN/hearth-settings-app" --page g15
 # The editor (g15-6) with other elements picked, and a picture added the way Add › Picture does it (a made-up
 # photo: a shaded ball and a grey ramp, so the dithering shows), on a copy of the sample so g15.json above stays.
 G15ED=/tmp/g15-editor

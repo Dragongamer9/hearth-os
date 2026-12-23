@@ -196,11 +196,6 @@ fn power(a: &App) -> El<'_> {
         let w = st.num.get("tdp").copied().unwrap_or(vf(pw, "tdp.watts", lo as f64) as f32);
         c = c.push(srow(&p, G::Power, "Power limit (TDP)", format!("{} W", w.round()), slider_f32(w.clamp(lo, hi), lo..=hi, 1.0, |v| Msg::Num("tdp", v), Msg::NumDone("tdp"))));
     }
-    c = c.push(head(&p, "More power settings"));
-    c = c.push(link_row(&p, G::Power, "Plugged in, battery & lid", "Different times and power mode on battery, and what closing the lid does", Msg::Go("power-profiles")));
-    let awake = va(pset, "inhibitors").iter().filter(|i| vs(i, "mode") == "block").count();
-    c = c.push(link_row(&p, G::Moon, "Apps keeping it awake", if awake > 0 { format!("{awake} {} keeping the screen on or the PC awake", if awake == 1 { "app is" } else { "apps are" }) } else { "Nothing is keeping it awake right now".to_string() }, Msg::Go("power-awake")));
-    c = c.push(link_row(&p, G::Power, "Battery health & history", "Charge cycles, how much it holds, graphs of charge and power, your devices' batteries", Msg::Go("battery")));
 
     c = c.push(head(&p, "When you're away"));
     let can_off = plasma() || st.raw("canoff").trim() == "yes";

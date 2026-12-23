@@ -145,6 +145,8 @@ pub struct ThisPc {
 }
 
 pub struct App {
+    /// Edit layout (Blocks, as in Hearth's other apps) and what it keeps.
+    pub describe: hearth_ui::describe::Describe,
     pub ally: bool,
     pub page: Page,
     pub prefs: prefs::Prefs,
@@ -214,6 +216,7 @@ pub struct App {
 
 #[derive(Debug, Clone)]
 pub enum Msg {
+    Describe(hearth_ui::describe::DMsg),
     Key(KEvent),
     Pad(pad::Button),
     Input(iced::Event),
@@ -442,6 +445,7 @@ impl App {
         let show: Vec<String> = app::arg("--show").map(|s| s.split(',').map(String::from).collect()).unwrap_or_default();
         let still = prp::fixture().and_then(|f| f.parent().map(|d| image::Handle::from_path(d.join("stream-frame.jpg"))));
         let a = App {
+            describe: hearth_ui::describe::Describe::new("pc-remote-play", "Hearth PC Remote Play").with_pages(desk::BLOCKS).with_kit(&desk::KIT),
             ally: game_mode(),
             page,
             prefs: prefs::load(),
@@ -1069,6 +1073,9 @@ fn mods(m: iced::keyboard::Modifiers) -> u8 {
 }
 
 fn on_key(a: &mut App, ev: KEvent) -> Task<Msg> {
+    if a.describe.is_editing() {
+        return Task::none(); // the editor takes its own keys on the window
+    }
     if a.page == Page::Stream {
         match &ev {
             KEvent::KeyPressed { key, modifiers, .. } => {
@@ -1264,6 +1271,23 @@ fn on_pad(a: &mut App, b: pad::Button) -> Task<Msg> {
     if a.page == Page::Stream {
         return Task::none(); // the stream's own reader has the controller (spad.rs)
     }
+    // while its layout is edited the controller is the editor's
+    let name = match b {
+        P::A => "a",
+        P::B => "b",
+        P::X => "x",
+        P::Y => "y",
+        P::Up => "up",
+        P::Down => "down",
+        P::Left => "left",
+        P::Right => "right",
+        P::Lb => "lb",
+        P::Rb => "rb",
+        _ => "",
+    };
+    if let Some(t) = hearth_ui::arrange::pad(&mut a.describe, name) {
+        return t.map(Msg::Describe);
+    }
     match b {
         P::A => act(a, 0),
         P::X => act(a, 1),
@@ -1297,6 +1321,16 @@ fn on_pad(a: &mut App, b: pad::Button) -> Task<Msg> {
 pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
     match m {
         Msg::None => Task::none(),
+        Msg::Describe(dm) => {
+            match hearth_ui::studio::act(&dm) {
+                Some("pcs") => return update(a, Msg::Go(Page::Pcs)),
+                Some("games") => return update(a, Msg::Go(Page::Games)),
+                Some("settings") => return update(a, Msg::Go(Page::Settings)),
+                Some("play-last") => return update(a, Msg::PlayLast),
+                _ => {}
+            }
+            a.describe.update(dm).map(Msg::Describe)
+        }
         Msg::Drag => win::drag(),
         Msg::Max => win::toggle_maximize(),
         Msg::Min => win::minimize(),
@@ -1555,7 +1589,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             Task::batch([update(a, Msg::Refresh), work(move || (id.clone(), link::remote(&id)), |(i, r)| Msg::Remote(i, r))])
         }
         Msg::OpenStore => {
-            if std::process::Command::new("hearth-store-app").args(["--page", "updates"]).spawn().is_err() {
+            let opened = std::process::Command::new("hearth-store-app").args(["--page", "updates"]).spawn().map(|mut c| { std::thread::spawn(move || c.wait()); });
+            if opened.is_err() {
                 a.note = Some("Hearth Store couldn't open. Open it from the app menu, then Updates.".into());
             }
             Task::none()

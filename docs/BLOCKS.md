@@ -14,6 +14,14 @@ blocks: one format, one catalog, one grid, one set of keys and one undo/redo, pe
 - The store: `BlockStore.qml` (`~/.config/nimbus/blocks.json`, merged in through SettingsWriter: atomic, `.bak`).
 - A room's desktop: `Blocks.qml` (one `BlockWindow.qml` per block, Bottom layer, Liquid Glass through Frame.qml),
   what a block shows: `BlockFace.qml`, the editor: `BlockEditor.qml`, a room drawn small: `RoomMini.qml`.
+- One edit system (the owner, Dec 22, 2026: "everything needs to be under the new one"). Every way in opens one of these:
+  - `BlockEditor.qml`: a room's desktop, Today, the lock screen and whole-screen layouts (Build anything:
+    `ScreenEdit.qml` keeps them in screen.json and lock-screen.json as before, `BlockInspect.qml` is everything about the
+    picked block, `MadeCard.qml` a block your AI made).
+  - `BarDockEdit.qml`: the bar, the dock and the panels, over the real ones (`BarItemsEdit.qml`: each item's look, what it
+    shows and does; `BarDraft.qml`: what a change does, kept in bar.json).
+  - Quick settings edit in their own panel (`QuickAccess.qml`), Mantel's own app windows in `AppBlocksEditor.qml`.
+  - All have Describe it built in (`SayBox.qml`), Undo and Redo.
 - Rooms: `ActivitySwitcher.qml` ("Where are you?"), `RoomPeek.qml` (the room chip's peek), `RoomAsk.qml` (the
   walk-in question); walk-in rules in `activities.js` (`rules`, `matchRule`, `ruleStopped`) and `Activities.qml`.
 

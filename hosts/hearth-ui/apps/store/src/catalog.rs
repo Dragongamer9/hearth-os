@@ -350,7 +350,7 @@ pub fn in_image(e: &Entry) -> bool {
 pub fn default_settings_page(id: &str, pid: &str) -> &'static str {
     match (id, pid) {
         ("hearth-link", _) | (_, "hearth-link") => "link",
-        ("mantel", _) | (_, "mantel") | (_, "mantel-rust") => "your-desktop",
+        ("mantel", _) | (_, "mantel") | (_, "mantel-rust") => "desktop-layout",
         ("home-server-helper", _) | (_, "hearth-home-server-helper") => "hs-overview",
         ("storage-helper", _) | (_, "hearth-storage-helper") => "hs-shares",
         ("ai-share-helper", _) | (_, "hearth-ai-share-helper") => "hs-aidevices",
@@ -363,7 +363,6 @@ pub fn default_settings_page(id: &str, pid: &str) -> &'static str {
         ("looks", _) => "my-looks",
         ("sounds", _) => "sounds",
         ("recovery", _) => "updates",
-        ("store", _) | (_, "hearth-store-app") => "store",
         (_, p) if p.starts_with("decky-hearth-") => "steam",
         (i, _) if i.starts_with("decky-hearth-") => "steam",
         _ => "",
@@ -920,7 +919,7 @@ mod on_this_pc {
         }
         // each one's button: its own Settings page (no window of its own)
         let with_here = |e: &Entry| Entry { here: Here::Yes, ..e.clone() };
-        assert_eq!(act(&with_here(&mantel)), Act::Settings("your-desktop".into()));
+        assert_eq!(act(&with_here(&mantel)), Act::Settings("desktop-layout".into()));
         assert_eq!(act(&with_here(&helper)), Act::Settings("hs-overview".into()));
         assert_eq!(act(&with_here(&sync)), Act::Settings("steam".into()));
         // nothing to look for and no page: no button at all (never a dead one)

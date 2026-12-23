@@ -1922,18 +1922,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
     Task::none()
 }
 
-/// The folder picker (Settings › Repository › Change…): Hearth's file chooser, else KDE's or GTK's.
+/// The folder picker (Settings › Repository › Change…): Hearth's Open window.
 fn pick_folder() -> Option<String> {
-    for cmd in [vec!["hearth-file-chooser", "--folder"], vec!["kdialog", "--getexistingdirectory"], vec!["zenity", "--file-selection", "--directory"]] {
-        let o = git::run(std::process::Command::new(cmd[0]).args(&cmd[1..]), 600);
-        if o.ok {
-            let p = o.out.trim().to_string();
-            if !p.is_empty() && std::path::Path::new(&p).is_dir() {
-                return Some(p);
-            }
-        }
-    }
-    None
+    hearth_ui::pick::folder("Your notes' folder").path().filter(|p| p.is_dir()).map(|p| p.to_string_lossy().to_string())
 }
 
 /// What opens first: --note, else the newest README the person opened, else Home.

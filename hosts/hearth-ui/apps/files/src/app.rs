@@ -1720,10 +1720,15 @@ impl App {
             }
         }
         let net_open = *self.nav_open.get("network").unwrap_or(&false);
-        out.push(NavItem { id: "netroot".into(), label: "Network".into(), kind: "network".into(), section: "pc".into(), tree: "network".into(), open: net_open, empty: devs.is_empty(), ..Default::default() });
+        // Windows PCs can't be found without wsdd: a line that says so and gets it (red flags 20 and 22).
+        let no_wsdd = !self.picking() && crate::extras::wsdd_missing();
+        out.push(NavItem { id: "netroot".into(), label: "Network".into(), kind: "network".into(), section: "pc".into(), tree: "network".into(), open: net_open, empty: devs.is_empty() && !no_wsdd, ..Default::default() });
         if net_open {
             for q in devs.iter().copied() {
                 out.push(item(q, "pc", if q.get("child") == Some(&Value::Bool(true)) { 2 } else { 1 }));
+            }
+            if no_wsdd {
+                out.push(NavItem { id: "getwsdd".into(), label: "Find Windows PCs (needs wsdd)…".into(), kind: "network".into(), section: "pc".into(), depth: 1, ..Default::default() });
             }
         }
         // Linux (mockup files-1): folded at the bottom, "hidden" unless View › Linux folders is on (not in the Open /
@@ -2178,6 +2183,9 @@ impl App {
         if p.kind == "tag" {
             let t = sv(&p.raw, "tag");
             return crate::extras::open_tag(self, &t);
+        }
+        if p.id == "getwsdd" {
+            return Task::done(Msg::Fx(crate::extras::XMsg::WsddAsk));
         }
         // Your devices' shared folders: one click opens one (signing in the first time).
         if let Some(net) = p.raw.get("net").filter(|n| n.is_object()).cloned() {

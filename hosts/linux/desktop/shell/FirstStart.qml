@@ -13,7 +13,6 @@ PanelWindow {
     id: fs
     property bool shown: false
     property var settingsApp: null
-    property var editor: null
     // 0 = Hearth OS Mantel; 1-6 = a ready-made desktop; 7 = start from nothing
     property int sel: 0
     readonly property var tiles: ["console", "iconrow", "cockpit", "cabin", "retro"].map(id => ScreenLayout.readyMade.find(r => r.id === id))
@@ -26,12 +25,14 @@ PanelWindow {
     color: "#140d09"
 
     function open() { sel = 0; shown = true; }
+    // Start from nothing, in the Blocks editor (say: Describe it ready to type in); nothing is kept until Keep this
+    function fromNothing(say) { if (SettingsNav.blocks) SettingsNav.blocks.editScreen(SettingsNav.blocks.noScreen, "Start from nothing", say); }
     // a choice made anywhere else (Settings, the screen's IPC) closes it
     Connections { target: ScreenLayout; function onChosenChanged() { if (ScreenLayout.chosen) fs.shown = false; } }
     function choose(i) {
         if (i === 0) ScreenLayout.useMantel();
         else if (i <= tiles.length) ScreenLayout.use(tiles[i - 1].id);
-        else { ScreenLayout.markChosen(); if (editor) editor.open({ grid: { cols: 24, rows: 14 }, background: { kind: "gradient", from: "#1a1410", to: "#0c0907" }, look: {}, blocks: [] }, "Start from nothing"); }
+        else { ScreenLayout.markChosen(); fromNothing(false); }
         shown = false;
     }
     function later() { ScreenLayout.markChosen(); shown = false; }
@@ -164,14 +165,14 @@ PanelWindow {
                             onClicked: {
                                 if (fs.sel > 0 && fs.sel <= fs.tiles.length) { fs.choose(fs.sel); return; }
                                 ScreenLayout.markChosen(); fs.shown = false;
-                                if (fs.editor) fs.editor.openReady(fs.tiles[0].id);
+                                if (SettingsNav.blocks) SettingsNav.blocks.editReadyScreen(fs.tiles[0].id);
                             }
                         }
                     }
                     Rectangle {
                         width: 160; height: 48; radius: 6; color: Qt.rgba(1, 1, 1, 0.06); border.color: Qt.rgba(1, 1, 1, 0.18)
                         Row { anchors.centerIn: parent; spacing: 8; Icon { name: "mic"; size: 18; color: "white"; anchors.verticalCenter: parent.verticalCenter } Text { text: "Describe it"; color: "white"; font.family: Theme.font; font.pixelSize: 17 } }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { ScreenLayout.markChosen(); fs.shown = false; if (fs.editor) fs.editor.describeNew(); } }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { ScreenLayout.markChosen(); fs.shown = false; fs.fromNothing(true); } }
                     }
                 }
             }

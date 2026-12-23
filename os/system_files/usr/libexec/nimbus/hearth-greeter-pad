@@ -42,6 +42,36 @@ def greeter_up():
     return False
 
 
+SEAT = '/run/systemd/seats/seat0'
+SETTLE, SLOW = 15, 30
+
+
+def seat_mark():
+    """Changes whenever the screen goes to another session (the login screen coming up included); None if unknown."""
+    try:
+        st = os.stat(SEAT)
+        return (st.st_mtime_ns, st.st_ino)
+    except OSError:
+        return None
+
+
+class Watch:
+    """Is the login screen up? Looking through every process each second cost a laptop 1.7 % of its processor for as
+    long as you were signed in (Dec 22, 2026). The seat's own small file says when anything changed, so that's what is
+    looked at each second; the processes only while the login screen is up, for a while after a change, and every half
+    minute to be sure."""
+
+    def __init__(self):
+        self.mark, self.changed, self.looked, self.up = 'new', 0.0, -1e9, False
+
+    def look(self, now, mark, scan):
+        if mark != self.mark:
+            self.mark, self.changed = mark, now
+        if mark is None or self.up or now - self.changed < SETTLE or now - self.looked >= SLOW:
+            self.up, self.looked = scan(), now
+        return self.up
+
+
 def pads():
     out = []
     for path in evdev.list_devices():
@@ -63,7 +93,7 @@ def pads():
 
 def main():
     ui = evdev.UInput({e.EV_KEY: sorted(set(KEYS.values()) | set(HAT.values()))}, name='Hearth login controller')
-    devices, last_scan, up, checked = [], 0, False, 0
+    devices, last_scan, up, checked, watch = [], 0, False, 0, Watch()
     stick = {}      # (dev, axis) -> (key, pressed_at, last_repeat)
 
     def tap(key, down):
@@ -73,7 +103,7 @@ def main():
     while True:
         now = time.monotonic()
         if now - checked > 1:
-            up, checked = greeter_up(), now
+            up, checked = watch.look(now, seat_mark(), greeter_up), now
         if not up:
             for d in devices:
                 d.close()
