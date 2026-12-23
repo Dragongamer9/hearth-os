@@ -20,6 +20,10 @@ xcb-util-errors  1.0.1   https://www.x.org/releases/individual/lib/xcb-util-erro
 libcap           2.73    https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.73.tar.xz 6405f6089cf4cdd8c271540cd990654d78dd0b1989b2d9bda20f933a75a795a5 gs-files
 bubblewrap       0.11.0  https://github.com/containers/bubblewrap/releases/download/v0.11.0/bubblewrap-0.11.0.tar.xz 988fd6b232dafa04b8b8198723efeaccdb3c6aa9c1c7936219d5791a8b7a8646 meson -Dman=disabled -Dselinux=disabled -Dtests=false -Dbash_completion=disabled -Dzsh_completion=disabled
 bash             5.2.37  https://mirrors.kernel.org/gnu/bash/bash-5.2.37.tar.gz 9599b22ecd1d5787ad7d3b7bf0c59f312b3396d1e281175dd1f8a4014da621ff x11 --disable-nls --without-bash-malloc --enable-readline
+# --- what Proton's own programs look for in the system: encryption (GnuTLS: sign-ins, online games), USB devices
+gmp              6.3.0   https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz first x11
+nettle           3.10.1  https://mirrors.kernel.org/gnu/nettle/nettle-3.10.1.tar.gz first x11 --libdir=/usr/lib --disable-documentation --disable-openssl
+gnutls           3.8.9   https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.9.tar.xz first x11 --with-included-libtasn1 --with-included-unistring --without-p11-kit --without-idn --without-tpm --without-tpm2 --without-brotli --without-zstd --disable-doc --disable-tests --disable-tools --disable-cxx --disable-nls --with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt
 # --- Vulkan's own tools (vulkaninfo), for the checks
 volk             1.4.304 https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.304.0.tar.gz 2a563c9dd926c804d91d7b84c59516678ccb32d039038049fc20eb22547c88fb cmake -DVOLK_INSTALL=ON
 vulkan-tools     1.4.304 https://github.com/KhronosGroup/Vulkan-Tools/archive/refs/tags/v1.4.304.tar.gz fa17870f531affec06dfd5cab8121cb6e54777f779dab59fccafeb136fe43e19 cmake -DBUILD_CUBE=OFF -DBUILD_ICD=OFF -DBUILD_TESTS=OFF -DBUILD_WERROR=OFF -DBUILD_WSI_DIRECTFB_SUPPORT=OFF

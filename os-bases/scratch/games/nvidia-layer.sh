@@ -14,7 +14,7 @@ out="$(realpath "$1")"; here="$(cd "$(dirname "$0")" && pwd)"
 conf() { sed -n "s/^$1 = //p" "$here/versions.conf"; }
 v="$(conf nvidia.version)"; rel="$(basename "$(ls -d "$out"/modules/lib/modules/* | head -1)")"; kd="$out/kernel-devel"
 [ -f "$kd/Makefile" ] || { echo "there's no kernel-devel for this kernel"; exit 3; }
-mkdir -p "$out/parts" "$out/host"; layer="$out/parts/nvidia-$v-$rel.sqfs"
+mkdir -p "$out/parts" "$out/downloads"; layer="$out/parts/nvidia-$v-$rel.sqfs"
 w="$(mktemp -d)"; trap 'rm -rf "$w"' EXIT; L="$w/layer"
 get() { # url, sha256 setting, file
   [ -f "$3" ] || curl -fsSL --retry 3 -o "$3" "$1"
@@ -22,10 +22,10 @@ get() { # url, sha256 setting, file
   if [ "$want" = first ]; then echo "::notice title=Not checked yet::$(basename "$1") sha256 $got (write it into games/versions.conf as $2)"
   elif [ "$want" != "$got" ]; then rm -f "$3"; echo "$(basename "$1") isn't what was recorded ($got)"; exit 1; fi
 }
-get "$(conf nvidia.source)" nvidia.source.sha256 "$out/host/nvidia-open-$v.tar.gz"
-get "$(conf nvidia.url)" nvidia.sha256 "$out/host/nvidia-$v.run"
+get "$(conf nvidia.source)" nvidia.source.sha256 "$out/downloads/nvidia-open-$v.tar.gz"
+get "$(conf nvidia.url)" nvidia.sha256 "$out/downloads/nvidia-$v.run"
 # --- the kernel's side
-mkdir -p "$w/src" && tar xzf "$out/host/nvidia-open-$v.tar.gz" -C "$w/src" --strip-components=1
+mkdir -p "$w/src" && tar xzf "$out/downloads/nvidia-open-$v.tar.gz" -C "$w/src" --strip-components=1
 # The screen (DRM) side is on from the start: Firebox and gamescope need it, and there's no other place to ask for it.
 f="$w/src/kernel-open/nvidia-drm/nvidia-drm-os-interface.c"
 sed -i -E 's/^(bool nv_drm_(modeset|fbdev)_module_param = )false;/\1true;/' "$f"
@@ -46,7 +46,7 @@ grep -E '^alias pci:v000010DE.* nvidia$' "$a" | sed -n 's/ nvidia$/ nvidia_drm/p
 cat "$w/alias" "$w/more" "$w/more2" > "$L/usr/lib/modules/$rel/modules.alias"
 cp "$w/dep/lib/modules/$rel/modules.dep" "$w/dep/lib/modules/$rel/modules.symbols" "$w/dep/lib/modules/$rel/modules.softdep" "$L/usr/lib/modules/$rel/"
 # --- the programs' side, from Nvidia's own installer, only unpacked
-sh "$out/host/nvidia-$v.run" --extract-only --target "$w/run" >/dev/null
+sh "$out/downloads/nvidia-$v.run" --extract-only --target "$w/run" >/dev/null
 n="$w/run"; mkdir -p "$L/usr/lib" "$L/usr/lib32" "$L/usr/bin" "$L/usr/share/licenses/nvidia"
 cp "$n/LICENSE" "$L/usr/share/licenses/nvidia/"; cp "$w/src/COPYING" "$L/usr/share/licenses/nvidia/open-kernel-modules"
 place() { # from folder, to folder: every library that's Nvidia's (libglvnd's and the settings window's stay out: Hearth has its own)
