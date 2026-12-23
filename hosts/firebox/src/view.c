@@ -205,7 +205,7 @@ view_matches_query(struct view *view, struct view_query *query)
 
 	if (query->desktop) {
 		const char *view_workspace = view->workspace->name;
-		struct workspace *current = server.workspaces.current;
+		struct workspace *current = view->workspace->set->current;
 
 		if (!strcasecmp(query->desktop, "other")) {
 			/* "other" means the view is NOT on the current desktop */
@@ -271,7 +271,7 @@ view_matches_criteria(struct view *view, enum lab_view_criteria criteria)
 		return false;
 	}
 	if (criteria & LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
-		if (view->workspace != server.workspaces.current) {
+		if (!workspace_is_shown(view->workspace)) {
 			return false;
 		}
 	}
@@ -454,6 +454,7 @@ view_discover_output(struct view *view, struct wlr_box *geometry)
 
 	if (output && output != view->output) {
 		view->output = output;
+		workspaces_view_output_changed(view);
 		return true;
 	}
 
@@ -493,6 +494,7 @@ view_set_output(struct view *view, struct output *output)
 		return;
 	}
 	view->output = output;
+	workspaces_view_output_changed(view);
 	/* Show fullscreen views above top-layer */
 	if (view->fullscreen) {
 		desktop_update_top_layer_visibility();
@@ -1318,7 +1320,7 @@ view_apply_special_geometry(struct view *view)
 		view_apply_tiled_geometry(view);
 	} else if (view->tiled_region || view->tiled_region_evacuate) {
 		view_apply_region_geometry(view);
-	} else {
+	} else if (!tiling_apply_geometry(view)) {
 		assert(false); // not reached
 	}
 }
@@ -1355,7 +1357,8 @@ view_is_tiled(struct view *view)
 {
 	assert(view);
 	return (view->tiled || view->tiled_region
-		|| view->tiled_region_evacuate);
+		|| view->tiled_region_evacuate
+		|| view->tile.tiled || view->tile.custom);
 }
 
 bool
@@ -1400,6 +1403,7 @@ view_set_untiled(struct view *view)
 	view->tiled = LAB_EDGE_NONE;
 	view->tiled_region = NULL;
 	zfree(view->tiled_region_evacuate);
+	tiling_view_untiled(view);
 	view_notify_tiled(view);
 }
 
@@ -1555,6 +1559,7 @@ view_set_layer(struct view *view, enum view_layer layer)
 	view->layer = layer;
 	wlr_scene_node_reparent(&view->scene_tree->node,
 		view->workspace->view_trees[layer]);
+	tiling_schedule();
 
 	wl_signal_emit_mutable(&view->events.always_on_top, NULL);
 }
@@ -1586,6 +1591,7 @@ view_toggle_visible_on_all_workspaces(struct view *view)
 {
 	assert(view);
 	view->visible_on_all_workspaces = !view->visible_on_all_workspaces;
+	tiling_schedule();
 	ssd_update_geometry(view->ssd);
 }
 
@@ -1598,6 +1604,7 @@ view_move_to_workspace(struct view *view, struct workspace *workspace)
 		view->workspace = workspace;
 		wlr_scene_node_reparent(&view->scene_tree->node,
 			workspace->view_trees[view->layer]);
+		tiling_schedule();
 	}
 }
 
@@ -1723,6 +1730,7 @@ view_set_fullscreen(struct view *view, bool fullscreen)
 		view_apply_special_geometry(view);
 	}
 	output_set_has_fullscreen_view(view->output, view->fullscreen);
+	tiling_schedule();
 	/*
 	 * Entering/leaving fullscreen might result in a different
 	 * scene node ending up under the cursor even if view_moved()
@@ -2153,6 +2161,8 @@ view_move_to_output(struct view *view, struct output *output)
 	} else if (view->tiled_region) {
 		struct region *region = regions_from_name(view->tiled_region->name, output);
 		view_snap_to_region(view, region);
+	} else {
+		tiling_apply_geometry(view);
 	}
 }
 
@@ -2217,6 +2227,7 @@ view_move_to_front(struct view *view)
 	if (view != root) {
 		move_to_front(view);
 	}
+	tiling_view_raised(view);
 
 #if HAVE_XWAYLAND
 	/*
@@ -2386,6 +2397,7 @@ view_update_visibility(struct view *view)
 	}
 
 	wlr_scene_node_set_enabled(&view->scene_tree->node, visible);
+	tiling_schedule();
 
 	/*
 	 * Show top layer when a fullscreen view is hidden.
@@ -2501,6 +2513,8 @@ view_destroy(struct view *view)
 
 	wl_signal_emit_mutable(&view->events.destroy, NULL);
 	snap_constraints_invalidate(view);
+	tiling_view_destroy(view);
+	zfree(view->home.output_name);
 
 	if (view->mappable.connected) {
 		mappable_disconnect(&view->mappable);

@@ -16,6 +16,7 @@ test_lib = static_library(
     '../src/common/string-helpers.c',
     '../src/common/xml.c',
     '../src/common/parse-bool.c',
+    '../src/tiling-layout.c',
   ),
   include_directories: [labwc_inc],
   dependencies: test_deps,
@@ -25,6 +26,7 @@ tests = [
   'accel',
   'buf-simple',
   'str',
+  'tiling-layout',
   'xml',
 ]
 

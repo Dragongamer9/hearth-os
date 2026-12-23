@@ -5,5 +5,6 @@
 struct server;
 
 void debug_dump_scene(void);
+void debug_dump_windows(void);
 
 #endif /* LABWC_DEBUG_H */

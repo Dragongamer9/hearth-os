@@ -10,6 +10,7 @@
 #include "common/edge.h"
 #include "config.h"
 #include "config/types.h"
+#include "tiling.h"
 
 /*
  * Default minimal window size. Clients can explicitly set smaller values via
@@ -201,6 +202,14 @@ struct view {
 	enum lab_edge edges_visible;
 	bool inhibits_keybinds; /* also inhibits mousebinds */
 	xkb_layout_index_t keyboard_layout;
+
+	/* Firebox: automatic tiling (tiling.c) */
+	struct view_tile tile;
+	/* Firebox: its screen and desktop there, while that screen is away */
+	struct {
+		char *output_name;
+		int desktop;
+	} home;
 
 	/* Pointer to an output owned struct region, may be NULL */
 	struct region *tiled_region;

@@ -140,6 +140,11 @@ struct action_arg_list {
 	X(TOGGLE_SHOW_DESKTOP, "ToggleShowDesktop") \
 	X(WARP_CURSOR, "WarpCursor") \
 	X(HIDE_CURSOR, "HideCursor") \
+	X(TOGGLE_TILING, "ToggleTiling") \
+	X(NEXT_TILING_LAYOUT, "NextTilingLayout") \
+	X(TOGGLE_TILE_FLOAT, "ToggleTileFloat") \
+	X(SWAP_TILE, "SwapTile") \
+	X(RESIZE_TILE, "ResizeTile") \
 	X(DEBUG_TOGGLE_KEY_STATE_INDICATOR, "DebugToggleKeyStateIndicator")
 
 /*
@@ -314,6 +319,8 @@ action_arg_from_xml_node(struct action *action, const char *nodename, const char
 	case ACTION_TYPE_SNAP_TO_EDGE:
 	case ACTION_TYPE_GROW_TO_EDGE:
 	case ACTION_TYPE_SHRINK_TO_EDGE:
+	case ACTION_TYPE_SWAP_TILE:
+	case ACTION_TYPE_RESIZE_TILE:
 		if (!strcmp(argument, "direction")) {
 			bool tiled = (action->type == ACTION_TYPE_TOGGLE_SNAP_TO_EDGE
 					|| action->type == ACTION_TYPE_SNAP_TO_EDGE);
@@ -639,6 +646,8 @@ action_is_valid(struct action *action)
 	case ACTION_TYPE_SNAP_TO_EDGE:
 	case ACTION_TYPE_GROW_TO_EDGE:
 	case ACTION_TYPE_SHRINK_TO_EDGE:
+	case ACTION_TYPE_SWAP_TILE:
+	case ACTION_TYPE_RESIZE_TILE:
 		arg_name = "direction";
 		arg_type = LAB_ACTION_ARG_INT;
 		break;
@@ -1088,6 +1097,7 @@ run_action(struct view *view, struct action *action,
 		break;
 	case ACTION_TYPE_DEBUG:
 		debug_dump_scene();
+		debug_dump_windows();
 		break;
 	case ACTION_TYPE_EXECUTE: {
 		struct buf cmd = BUF_INIT;
@@ -1365,13 +1375,20 @@ run_action(struct view *view, struct action *action,
 		 * removed the action during the initial parsing step as it is
 		 * a required argument for both SendToDesktop and GoToDesktop.
 		 */
+		/*
+		 * Firebox: the window's own screen when sending, the screen
+		 * the pointer is on when switching (the same set of desktops
+		 * unless each screen has its own)
+		 */
+		struct workspace *anchor =
+			action->type == ACTION_TYPE_SEND_TO_DESKTOP
+			? view->workspace->set->current : workspaces_at_cursor();
 		struct workspace *target_workspace = workspaces_find(
-			server.workspaces.current, to, wrap);
+			anchor, to, wrap);
 		if (action->type == ACTION_TYPE_GO_TO_DESKTOP) {
 			bool toggle = action_get_bool(action, "toggle", false);
-			if (target_workspace == server.workspaces.current
-				&& toggle) {
-				target_workspace = server.workspaces.last;
+			if (target_workspace == anchor && toggle) {
+				target_workspace = anchor->set->last;
 			}
 		}
 		if (!target_workspace) {
@@ -1383,7 +1400,7 @@ run_action(struct view *view, struct action *action,
 
 			/* Ensure that the focus is not on another desktop */
 			if (!follow && server.active_view == view) {
-				desktop_focus_topmost_view();
+				workspaces_focus_topmost(target_workspace);
 			}
 		}
 		if (follow) {
@@ -1436,6 +1453,27 @@ run_action(struct view *view, struct action *action,
 		}
 		break;
 	}
+	case ACTION_TYPE_TOGGLE_TILING:
+		tiling_toggle();
+		break;
+	case ACTION_TYPE_NEXT_TILING_LAYOUT:
+		tiling_next_layout();
+		break;
+	case ACTION_TYPE_TOGGLE_TILE_FLOAT:
+		if (view) {
+			tiling_toggle_float(view);
+		}
+		break;
+	case ACTION_TYPE_SWAP_TILE:
+		if (view) {
+			tiling_swap(view, action_get_int(action, "direction", 0));
+		}
+		break;
+	case ACTION_TYPE_RESIZE_TILE:
+		if (view) {
+			tiling_nudge(view, action_get_int(action, "direction", 0));
+		}
+		break;
 	case ACTION_TYPE_UNSNAP:
 		if (view && !view->fullscreen && !view_is_floating(view)) {
 			view_maximize(view, VIEW_AXIS_NONE);

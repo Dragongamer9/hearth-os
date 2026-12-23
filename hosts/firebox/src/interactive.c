@@ -154,7 +154,10 @@ interactive_begin(struct view *view, enum input_mode mode, enum lab_edge edges)
 			maximized &= ~VIEW_AXIS_VERTICAL;
 		}
 		view_set_maximized(view, maximized);
-		view_set_untiled(view);
+		/* Firebox: a shared edge moves the neighbors too */
+		if (!tiling_resize_begin(view, server.resize_edges)) {
+			view_set_untiled(view);
+		}
 		cursor_shape = cursor_get_from_edge(server.resize_edges);
 		break;
 	}
@@ -204,6 +207,11 @@ edge_from_cursor(struct seat *seat, struct output **dest_output,
 	}
 
 	if (rc.snap_edge_range_inner == 0 && rc.snap_edge_range_outer == 0) {
+		return false;
+	}
+
+	/* Firebox: here it gets a tile instead (tiling_drop()) */
+	if (tiling_can_drop(server.grabbed_view)) {
 		return false;
 	}
 
@@ -326,7 +334,7 @@ interactive_finish(struct view *view)
 	}
 
 	if (server.input_mode == LAB_INPUT_STATE_MOVE) {
-		if (!snap_to_region(view)) {
+		if (!snap_to_region(view) && !tiling_drop(view)) {
 			snap_to_edge(view);
 		}
 	}
@@ -349,6 +357,7 @@ interactive_cancel(struct view *view)
 	}
 
 	server.grabbed_view = NULL;
+	tiling_resize_end();
 
 	/*
 	 * It's possible that grabbed_view was set but interactive_begin()
@@ -365,4 +374,5 @@ interactive_cancel(struct view *view)
 
 	/* Restore keyboard/pointer focus */
 	seat_focus_override_end(&server.seat, /*restore_focus*/ true);
+	tiling_schedule();
 }

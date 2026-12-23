@@ -311,6 +311,9 @@ main(int argc, char *argv[])
 	setenv("FIREBOX_ACCESS", "1", true);
 	/* and dwell click and a mouse's extra buttons (the same two) */
 	setenv("FIREBOX_POINTER", "1", true);
+	/* and desktops of its own for each screen, and automatic tiling (hearth-system) */
+	setenv("FIREBOX_DESKTOPS", "1", true);
+	setenv("FIREBOX_TILING", "1", true);
 
 	if (!getenv("XDG_RUNTIME_DIR")) {
 		wlr_log(WLR_ERROR, "XDG_RUNTIME_DIR is unset");

@@ -158,6 +158,18 @@ overlay_update(struct seat *seat)
 		}
 	}
 
+	/* Firebox: the tile it would trade places with */
+	struct wlr_box box;
+	struct view *tile = tiling_drop_target(server.grabbed_view, &box);
+	if (tile) {
+		if (tile != seat->overlay.active.tile) {
+			overlay_finish(seat);
+			seat->overlay.active.tile = tile;
+			show_overlay(seat, &rc.theme->snapping_overlay_region, &box);
+		}
+		return;
+	}
+
 	/* Edge-snapping overlay */
 	struct output *output;
 	enum lab_edge edge1, edge2;

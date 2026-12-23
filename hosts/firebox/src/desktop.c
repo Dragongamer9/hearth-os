@@ -43,6 +43,8 @@ desktop_arrange_all_views(void)
 			view_adjust_for_layout_change(view);
 		}
 	}
+	workspaces_outputs_arranged();
+	tiling_schedule();
 }
 
 static void
@@ -143,7 +145,8 @@ desktop_focus_view_internal(struct view *view, bool raise, bool allow_delay)
 	 * Switch workspace if necessary to make the view visible
 	 * (unnecessary for omnipresent views).
 	 */
-	if (!view->visible_on_all_workspaces) {
+	if (!view->visible_on_all_workspaces
+			|| workspace_is_shown(view->workspace)) {
 		workspaces_switch_to(view->workspace, /*update_focus*/ false);
 	}
 

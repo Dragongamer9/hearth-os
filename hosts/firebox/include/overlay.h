@@ -5,6 +5,7 @@
 #include "common/edge.h"
 
 struct seat;
+struct view;
 
 struct overlay {
 	struct lab_scene_rect *rect;
@@ -13,6 +14,9 @@ struct overlay {
 	struct {
 		/* Region overlay */
 		struct region *region;
+
+		/* Firebox: the tile under the pointer (only compared) */
+		struct view *tile;
 
 		/* Snap-to-edge overlay */
 		enum lab_edge edge;

@@ -76,6 +76,7 @@
 #include "session-lock.h"
 #include "ssd.h"
 #include "theme.h"
+#include "tiling.h"
 #include "view.h"
 #include "workspaces.h"
 #include "xwayland.h"
@@ -123,6 +124,7 @@ reload_config_and_theme(void)
 	resize_indicator_reconfigure();
 	kde_server_decoration_update_default();
 	workspaces_reconfigure();
+	tiling_reconfigure();   /* Firebox: which desktops tile, live */
 	background_effect_reconfigure();   /* Firebox: the blur strength, live */
 
 	wl_event_loop_add_idle(server.wl_event_loop, nag_show_callback, NULL);
@@ -703,6 +705,7 @@ server_init(void)
 	server.cycle_preview_tree = lab_wlr_scene_tree_create(&server.scene->tree);
 
 	workspaces_init();
+	tiling_init();
 
 	output_init();
 
@@ -924,6 +927,7 @@ server_finish(void)
 	wl_list_remove(&server.renderer_lost.link);
 	wlr_renderer_destroy(server.renderer);
 
+	tiling_finish();
 	workspaces_destroy();
 	wlr_scene_node_destroy(&server.scene->tree.node);
 

@@ -268,3 +268,51 @@ debug_dump_scene(void)
 	 */
 	last_view = NULL;
 }
+
+/*
+ * Firebox: one line per open window, front to back, for the tests: its place
+ * with the frame around it, the desktop and screen it's on and how it stands
+ * (M maximized, F fullscreen, S snapped, T a tile, I minimized, A in use,
+ * O on every desktop, U always on top).
+ */
+void
+debug_dump_windows(void)
+{
+	struct workspace *workspace;
+	wl_list_for_each(workspace, &server.workspaces.all, link) {
+		if (workspace_is_shown(workspace)) {
+			printf("[desktop] %s %d%s\n", workspace->set->output
+				? workspace->set->output->wlr_output->name : "*",
+				workspace_number(workspace),
+				workspace == server.workspaces.current ? " in-use" : "");
+		}
+	}
+	struct view *view;
+	wl_list_for_each(view, &server.views, link) {
+		if (!view->mapped) {
+			continue;
+		}
+		struct border margin = ssd_get_margin(view->ssd);
+		bool snapped = view->tiled || view->tiled_region
+			|| view->tile.custom;
+		printf("[window] %s|%s|%d|%d|%d %d %d %d|%d %d|%s%s%s%s%s%s%s%s\n",
+			view->title,
+			view->output ? view->output->wlr_output->name : "-",
+			workspace_number(view->workspace),
+			workspace_is_shown(view->workspace) && !view->minimized,
+			view->pending.x - margin.left,
+			view->pending.y - margin.top,
+			view->pending.width + margin.left + margin.right,
+			view->pending.height + margin.top + margin.bottom,
+			view->current.width - view->pending.width,
+			view->current.height - view->pending.height,
+			view->maximized ? "M" : "", view->fullscreen ? "F" : "",
+			snapped ? "S" : "", view->tile.tiled ? "T" : "",
+			view->minimized ? "I" : "",
+			view == server.active_view ? "A" : "",
+			view->visible_on_all_workspaces ? "O" : "",
+			view->layer == VIEW_LAYER_ALWAYS_ON_TOP ? "U" : "");
+	}
+	printf("[end]\n");
+	fflush(stdout);
+}

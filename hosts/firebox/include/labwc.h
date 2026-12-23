@@ -258,7 +258,9 @@ struct server {
 		struct workspace *current;
 		struct workspace *last;
 		struct wlr_ext_workspace_manager_v1 *ext_manager;
-		struct wlr_ext_workspace_group_handle_v1 *ext_group;
+		struct wl_list sets;  /* struct workspace_set.link */
+		struct wl_list away;  /* the desktop screens that are gone showed */
+		bool per_output;
 		struct {
 			struct wl_listener layout_output_added;
 		} on;

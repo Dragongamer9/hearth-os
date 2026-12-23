@@ -15,7 +15,6 @@
 #include <wlr/backend/wayland.h>
 #include <wlr/config.h>
 #include <wlr/types/wlr_cursor.h>
-#include <wlr/types/wlr_ext_workspace_v1.h>
 #include <wlr/types/wlr_gamma_control_v1.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_management_v1.h>
@@ -37,6 +36,7 @@
 #include "regions.h"
 #include "session-lock.h"
 #include "view.h"
+#include "workspaces.h"
 #include "xwayland.h"
 
 #if WLR_HAS_X11_BACKEND
@@ -330,6 +330,8 @@ handle_output_destroy(struct wl_listener *listener, void *data)
 		}
 	}
 
+	workspaces_output_removed(output);
+
 	wlr_output_state_finish(&output->pending);
 
 	/*
@@ -424,8 +426,7 @@ add_output_to_layout(struct output *output)
 			layout_output, output->scene_output);
 	}
 
-	wlr_ext_workspace_group_handle_v1_output_enter(
-		server.workspaces.ext_group, output->wlr_output);
+	workspaces_output_added(output);
 
 	/* (Re-)create regions from config */
 	regions_reconfigure_output(output);
@@ -911,8 +912,7 @@ output_config_apply(struct wlr_output_configuration_v1 *config)
 		} else if (was_in_layout) {
 			regions_evacuate_output(output);
 
-			wlr_ext_workspace_group_handle_v1_output_leave(
-				server.workspaces.ext_group, output->wlr_output);
+			workspaces_output_removed(output);
 
 			/*
 			 * wlr_output_layout_remove() only unbinds the

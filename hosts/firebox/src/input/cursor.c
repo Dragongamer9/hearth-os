@@ -338,6 +338,10 @@ process_cursor_resize(uint32_t time)
 	double dx = server.seat.cursor->x - server.grab_x;
 	double dy = server.seat.cursor->y - server.grab_y;
 
+	if (tiling_resize(dx, dy)) {
+		return;   /* Firebox: a tile, or snapped next to another */
+	}
+
 	struct view *view = server.grabbed_view;
 	struct wlr_box new_view_geo = view->current;
 

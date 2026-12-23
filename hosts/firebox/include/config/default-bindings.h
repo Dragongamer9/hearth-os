@@ -122,6 +122,72 @@ static struct key_combos {
 			.value = "brightnessctl set 10%-",
 		},
 	}, {
+		/* Firebox: automatic tiling (tiling.c) */
+		.binding = "W-y",
+		.action = "ToggleTiling",
+	}, {
+		.binding = "W-S-y",
+		.action = "NextTilingLayout",
+	}, {
+		.binding = "W-A-y",
+		.action = "ToggleTileFloat",
+	}, {
+		.binding = "W-A-Left",
+		.action = "SwapTile",
+		.attributes[0] = {
+			.name = "direction",
+			.value = "left",
+		},
+	}, {
+		.binding = "W-A-Right",
+		.action = "SwapTile",
+		.attributes[0] = {
+			.name = "direction",
+			.value = "right",
+		},
+	}, {
+		.binding = "W-A-Up",
+		.action = "SwapTile",
+		.attributes[0] = {
+			.name = "direction",
+			.value = "up",
+		},
+	}, {
+		.binding = "W-A-Down",
+		.action = "SwapTile",
+		.attributes[0] = {
+			.name = "direction",
+			.value = "down",
+		},
+	}, {
+		.binding = "W-A-S-Left",
+		.action = "ResizeTile",
+		.attributes[0] = {
+			.name = "direction",
+			.value = "left",
+		},
+	}, {
+		.binding = "W-A-S-Right",
+		.action = "ResizeTile",
+		.attributes[0] = {
+			.name = "direction",
+			.value = "right",
+		},
+	}, {
+		.binding = "W-A-S-Up",
+		.action = "ResizeTile",
+		.attributes[0] = {
+			.name = "direction",
+			.value = "up",
+		},
+	}, {
+		.binding = "W-A-S-Down",
+		.action = "ResizeTile",
+		.attributes[0] = {
+			.name = "direction",
+			.value = "down",
+		},
+	}, {
 		.binding = NULL,
 	},
 };

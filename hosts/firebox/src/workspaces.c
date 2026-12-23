@@ -27,6 +27,13 @@
 
 #define EXT_WORKSPACES_VERSION 1
 
+/* The desktop a screen showed before it went away */
+struct away_screen {
+	struct wl_list link; /* struct server.workspaces.away */
+	char *output_name;
+	int desktop;
+};
+
 /* Internal helpers */
 static size_t
 parse_workspace_index(const char *name)
@@ -74,19 +81,26 @@ _osd_update(void)
 		theme->osd_workspace_switcher_boxes_height == 0;
 
 	/* Dimensions */
-	size_t workspace_count = wl_list_length(&server.workspaces.all);
+	struct workspace *current = server.workspaces.current;
+	struct workspace *workspace;
+	size_t workspace_count = 0;
+	wl_list_for_each(workspace, &server.workspaces.all, link) {
+		workspace_count += workspace->set == current->set;
+	}
 	uint16_t marker_width = workspace_count * (rect_width + padding) - padding;
 	uint16_t width = margin * 2 + (marker_width < 200 ? 200 : marker_width);
 	uint16_t height = margin * (hide_boxes ? 2 : 3) + rect_height + font_height(&rc.font_osd);
 
 	cairo_t *cairo;
 	cairo_surface_t *surface;
-	struct workspace *workspace;
 
 	struct output *output;
 	wl_list_for_each(output, &server.outputs, link) {
 		if (!output_is_usable(output)) {
 			continue;
+		}
+		if (current->set->output && current->set->output != output) {
+			continue;   /* only the screen that switched */
 		}
 		struct lab_data_buffer *buffer = buffer_create_cairo(width, height,
 			output->wlr_output->scale);
@@ -115,7 +129,10 @@ _osd_update(void)
 		if (!hide_boxes) {
 			x = (width - marker_width) / 2;
 			wl_list_for_each(workspace, &server.workspaces.all, link) {
-				bool active = workspace == server.workspaces.current;
+				if (workspace->set != current->set) {
+					continue;
+				}
+				bool active = workspace == current;
 				set_cairo_color(cairo, rc.theme->osd_label_text_color);
 				struct wlr_fbox fbox = {
 					.x = x,
@@ -141,7 +158,7 @@ _osd_update(void)
 		pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
 
 		/* Center workspace indicator on the x axis */
-		int req_width = font_width(&rc.font_osd, server.workspaces.current->name);
+		int req_width = font_width(&rc.font_osd, current->name);
 		req_width = MIN(req_width, width - 2 * margin);
 		x = (width - req_width) / 2;
 		if (!hide_boxes) {
@@ -154,7 +171,7 @@ _osd_update(void)
 		pango_layout_set_font_description(layout, desc);
 		pango_layout_set_width(layout, req_width * PANGO_SCALE);
 		pango_font_description_free(desc);
-		pango_layout_set_text(layout, server.workspaces.current->name, -1);
+		pango_layout_set_text(layout, current->name, -1);
 		pango_cairo_show_layout(cairo, layout);
 
 		g_object_unref(layout);
@@ -182,25 +199,56 @@ _osd_update(void)
 	}
 }
 
+/* The nth desktop of a set, from 1, or NULL */
 static struct workspace *
-workspace_find_by_name(const char *name)
+set_nth(struct workspace_set *set, int number)
+{
+	struct workspace *workspace;
+	wl_list_for_each(workspace, &server.workspaces.all, link) {
+		if (workspace->set == set && --number == 0) {
+			return workspace;
+		}
+	}
+	return NULL;
+}
+
+/* How many desktops a set has */
+static int
+set_length(struct workspace_set *set)
+{
+	int length = 0;
+	struct workspace *workspace;
+	wl_list_for_each(workspace, &server.workspaces.all, link) {
+		length += workspace->set == set;
+	}
+	return length;
+}
+
+/* The nth desktop, or the first when there aren't that many any more */
+static struct workspace *
+set_nth_or_first(struct workspace_set *set, int number)
+{
+	struct workspace *workspace = set_nth(set, number);
+	return workspace ? workspace : set_nth(set, 1);
+}
+
+static struct workspace *
+workspace_find_by_name(struct workspace_set *set, const char *name)
 {
 	struct workspace *workspace;
 
 	/* by index */
 	size_t parsed_index = parse_workspace_index(name);
 	if (parsed_index) {
-		size_t index = 0;
-		wl_list_for_each(workspace, &server.workspaces.all, link) {
-			if (parsed_index == ++index) {
-				return workspace;
-			}
+		workspace = set_nth(set, parsed_index);
+		if (workspace) {
+			return workspace;
 		}
 	}
 
 	/* by name */
 	wl_list_for_each(workspace, &server.workspaces.all, link) {
-		if (!strcmp(workspace->name, name)) {
+		if (workspace->set == set && !strcmp(workspace->name, name)) {
 			return workspace;
 		}
 	}
@@ -226,9 +274,10 @@ handle_ext_workspace_commit(struct wl_listener *listener, void *data)
 
 /* Internal API */
 static void
-add_workspace(const char *name)
+add_workspace(struct workspace_set *set, const char *name)
 {
 	struct workspace *workspace = znew(*workspace);
+	workspace->set = set;
 	workspace->name = xstrdup(name);
 	workspace->tree = lab_wlr_scene_tree_create(server.workspace_tree);
 	workspace->view_trees[VIEW_LAYER_ALWAYS_ON_BOTTOM] =
@@ -245,38 +294,21 @@ add_workspace(const char *name)
 		EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE);
 	workspace->ext_workspace->data = workspace;
 	wlr_ext_workspace_handle_v1_set_group(
-		workspace->ext_workspace, server.workspaces.ext_group);
+		workspace->ext_workspace, set->ext_group);
 	wlr_ext_workspace_handle_v1_set_name(workspace->ext_workspace, name);
 }
 
 static struct workspace *
-get_prev(struct workspace *current, struct wl_list *workspaces, bool wrap)
+get_neighbor(struct workspace *current, bool wrap, int step)
 {
-	struct wl_list *target_link = current->link.prev;
-	if (target_link == workspaces) {
-		/* Current workspace is the first one */
-		if (!wrap) {
-			return NULL;
-		}
-		/* Roll over */
-		target_link = target_link->prev;
+	int number = workspace_number(current) + step;
+	struct workspace *target = number > 0
+		? set_nth(current->set, number) : NULL;
+	if (target || !wrap) {
+		return target;
 	}
-	return wl_container_of(target_link, current, link);
-}
-
-static struct workspace *
-get_next(struct workspace *current, struct wl_list *workspaces, bool wrap)
-{
-	struct wl_list *target_link = current->link.next;
-	if (target_link == workspaces) {
-		/* Current workspace is the last one */
-		if (!wrap) {
-			return NULL;
-		}
-		/* Roll over */
-		target_link = target_link->next;
-	}
-	return wl_container_of(target_link, current, link);
+	/* Roll over */
+	return set_nth(current->set, step > 0 ? 1 : set_length(current->set));
 }
 
 static bool
@@ -293,58 +325,18 @@ workspace_has_views(struct workspace *workspace)
 }
 
 static struct workspace *
-get_adjacent_occupied(struct workspace *current, struct wl_list *workspaces,
-		bool wrap, bool reverse)
+get_adjacent_occupied(struct workspace *current, bool wrap, int step)
 {
-	struct wl_list *start = &current->link;
-	struct wl_list *link = reverse ? start->prev : start->next;
-	bool has_wrapped = false;
-
+	struct workspace *target = current;
 	while (true) {
-		/* Handle list boundaries */
-		if (link == workspaces) {
-			if (!wrap) {
-				break;  /* No wrapping allowed - stop searching */
-			}
-			if (has_wrapped) {
-				break;  /* Already wrapped once - stop to prevent infinite loop */
-			}
-			/* Wrap around */
-			link = reverse ? workspaces->prev : workspaces->next;
-			has_wrapped = true;
-			continue;
+		target = get_neighbor(target, wrap, step);
+		if (!target || target == current) {
+			return NULL;   /* no occupied workspace found */
 		}
-
-		/* Get the workspace */
-		struct workspace *target = wl_container_of(link, target, link);
-
-		/* Check if we've come full circle */
-		if (link == start) {
-			break;
-		}
-
-		/* Check if it's occupied (and not current) */
-		if (target != current && workspace_has_views(target)) {
+		if (workspace_has_views(target)) {
 			return target;
 		}
-
-		/* Move to next/prev */
-		link = reverse ? link->prev : link->next;
 	}
-
-	return NULL;  /* No occupied workspace found */
-}
-
-static struct workspace *
-get_prev_occupied(struct workspace *current, struct wl_list *workspaces, bool wrap)
-{
-	return get_adjacent_occupied(current, workspaces, wrap, true);
-}
-
-static struct workspace *
-get_next_occupied(struct workspace *current, struct wl_list *workspaces, bool wrap)
-{
-	return get_adjacent_occupied(current, workspaces, wrap, false);
 }
 
 static int
@@ -366,7 +358,8 @@ _osd_show(void)
 	_osd_update();
 	struct output *output;
 	wl_list_for_each(output, &server.outputs, link) {
-		if (output_is_usable(output) && output->workspace_osd) {
+		if (output_is_usable(output) && output->workspace_osd
+				&& output->workspace_osd->buffer) {
 			wlr_scene_node_set_enabled(&output->workspace_osd->node, true);
 		}
 	}
@@ -384,26 +377,67 @@ _osd_show(void)
 	}
 }
 
+static void
+show_workspace(struct workspace *workspace, bool shown)
+{
+	wlr_scene_node_set_enabled(&workspace->tree->node, shown);
+	wlr_ext_workspace_handle_v1_set_active(workspace->ext_workspace, shown);
+}
+
+/* A new row of desktops, as many as configured. None is shown yet. */
+static struct workspace_set *
+add_set(void)
+{
+	struct workspace_set *set = znew(*set);
+	set->ext_group = wlr_ext_workspace_group_handle_v1_create(
+		server.workspaces.ext_manager, /*caps*/ 0);
+	wl_list_append(&server.workspaces.sets, &set->link);
+
+	struct workspace_config *conf;
+	wl_list_for_each(conf, &rc.workspace_config.workspaces, link) {
+		add_workspace(set, conf->name);
+	}
+	return set;
+}
+
 /* Public API */
+bool
+workspace_is_shown(struct workspace *workspace)
+{
+	return workspace == workspace->set->current;
+}
+
+int
+workspace_number(struct workspace *workspace)
+{
+	int number = 0;
+	struct workspace *other;
+	wl_list_for_each(other, &server.workspaces.all, link) {
+		number += other->set == workspace->set;
+		if (other == workspace) {
+			break;
+		}
+	}
+	return number;
+}
+
 void
 workspaces_init(void)
 {
 	server.workspaces.ext_manager = wlr_ext_workspace_manager_v1_create(
 		server.wl_display, EXT_WORKSPACES_VERSION);
 
-	server.workspaces.ext_group = wlr_ext_workspace_group_handle_v1_create(
-		server.workspaces.ext_manager, /*caps*/ 0);
-
 	server.workspaces.on_ext_manager.commit.notify = handle_ext_workspace_commit;
 	wl_signal_add(&server.workspaces.ext_manager->events.commit,
 		&server.workspaces.on_ext_manager.commit);
 
 	wl_list_init(&server.workspaces.all);
+	wl_list_init(&server.workspaces.sets);
+	wl_list_init(&server.workspaces.away);
+	server.workspaces.per_output = rc.workspace_config.per_output;
 
-	struct workspace_config *conf;
-	wl_list_for_each(conf, &rc.workspace_config.workspaces, link) {
-		add_workspace(conf->name);
-	}
+	/* With desktops per screen the first screen takes this set */
+	struct workspace_set *set = add_set();
 
 	/*
 	 * After adding workspaces, check if there is an initial workspace
@@ -415,15 +449,47 @@ workspaces_init(void)
 		server.workspaces.all.next, first, link);
 
 	if (initial_name) {
-		initial = workspace_find_by_name(initial_name);
+		initial = workspace_find_by_name(set, initial_name);
 	}
 	if (!initial) {
 		initial = first;
 	}
 
+	show_workspace(initial, true);
+	set->current = initial;
 	server.workspaces.current = initial;
-	wlr_scene_node_set_enabled(&initial->tree->node, true);
-	wlr_ext_workspace_handle_v1_set_active(initial->ext_workspace, true);
+}
+
+/* The desktop in use: with desktops per screen, the one of the screen in use */
+static void
+make_current(struct workspace *workspace)
+{
+	if (server.workspaces.current == workspace) {
+		return;
+	}
+	server.workspaces.current = workspace;
+	if (server.workspaces.per_output) {
+		/* A window that reaches onto the next screen lies on top there */
+		wlr_scene_node_raise_to_top(&workspace->tree->node);
+	}
+}
+
+void
+workspaces_focus_topmost(struct workspace *workspace)
+{
+	if (!server.workspaces.per_output) {
+		desktop_focus_topmost_view();
+		return;
+	}
+	/* Stay on this screen, even when nothing is open on it */
+	struct view *view;
+	for_each_view(view, &server.views, LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
+		if (view->workspace->set == workspace->set && !view->minimized) {
+			desktop_focus_view(view, /*raise*/ true);
+			return;
+		}
+	}
+	seat_focus_surface(&server.seat, NULL);
 }
 
 /*
@@ -435,16 +501,16 @@ void
 workspaces_switch_to(struct workspace *target, bool update_focus)
 {
 	assert(target);
-	if (target == server.workspaces.current) {
+	struct workspace_set *set = target->set;
+	if (target == set->current) {
+		make_current(target);
 		return;
 	}
 
 	/* Disable the old workspace */
-	wlr_scene_node_set_enabled(
-		&server.workspaces.current->tree->node, false);
-
+	wlr_scene_node_set_enabled(&set->current->tree->node, false);
 	wlr_ext_workspace_handle_v1_set_active(
-		server.workspaces.current->ext_workspace, false);
+		set->current->ext_workspace, false);
 
 	/*
 	 * Move Omnipresent views to new workspace.
@@ -453,7 +519,8 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	 */
 	struct view *view;
 	wl_list_for_each_reverse(view, &server.views, link) {
-		if (view->visible_on_all_workspaces) {
+		if (view->visible_on_all_workspaces
+				&& view->workspace->set == set) {
 			view_move_to_workspace(view, target);
 		}
 	}
@@ -462,13 +529,15 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	wlr_scene_node_set_enabled(&target->tree->node, true);
 
 	/* Save the last visited workspace */
-	server.workspaces.last = server.workspaces.current;
+	set->last = set->current;
+	server.workspaces.last = set->last;
 
 	/* Make sure new views will spawn on the new workspace */
-	server.workspaces.current = target;
+	set->current = target;
+	make_current(target);
 
 	struct view *grabbed_view = server.grabbed_view;
-	if (grabbed_view) {
+	if (grabbed_view && grabbed_view->workspace->set == set) {
 		view_move_to_workspace(grabbed_view, target);
 	}
 
@@ -478,8 +547,9 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	 */
 	if (update_focus) {
 		struct view *active_view = server.active_view;
-		if (!(active_view && active_view->visible_on_all_workspaces)) {
-			desktop_focus_topmost_view();
+		if (!(active_view && active_view->visible_on_all_workspaces
+				&& active_view->workspace->set == set)) {
+			workspaces_focus_topmost(target);
 		}
 	}
 
@@ -525,22 +595,20 @@ workspaces_find(struct workspace *anchor, const char *name, bool wrap)
 	if (!name) {
 		return NULL;
 	}
-	struct wl_list *workspaces = &server.workspaces.all;
-
 	if (!strcasecmp(name, "current")) {
 		return anchor;
 	} else if (!strcasecmp(name, "last")) {
-		return server.workspaces.last;
+		return anchor->set->last;
 	} else if (!strcasecmp(name, "left")) {
-		return get_prev(anchor, workspaces, wrap);
+		return get_neighbor(anchor, wrap, -1);
 	} else if (!strcasecmp(name, "right")) {
-		return get_next(anchor, workspaces, wrap);
+		return get_neighbor(anchor, wrap, 1);
 	} else if (!strcasecmp(name, "left-occupied")) {
-		return get_prev_occupied(anchor, workspaces, wrap);
+		return get_adjacent_occupied(anchor, wrap, -1);
 	} else if (!strcasecmp(name, "right-occupied")) {
-		return get_next_occupied(anchor, workspaces, wrap);
+		return get_adjacent_occupied(anchor, wrap, 1);
 	}
-	return workspace_find_by_name(name);
+	return workspace_find_by_name(anchor->set, name);
 }
 
 static void
@@ -554,31 +622,361 @@ destroy_workspace(struct workspace *workspace)
 	free(workspace);
 }
 
-void
-workspaces_reconfigure(void)
+static struct workspace_set *
+set_for_output(struct output *output)
 {
-	/*
-	 * Compare actual workspace list with the new desired configuration to:
-	 *   - Update names
-	 *   - Add workspaces if more workspaces are desired
-	 *   - Destroy workspaces if fewer workspace are desired
-	 */
+	struct workspace_set *set;
+	if (output) {
+		wl_list_for_each(set, &server.workspaces.sets, link) {
+			if (set->output == output) {
+				return set;
+			}
+		}
+	}
+	return NULL;
+}
 
-	struct wl_list *workspace_link = server.workspaces.all.next;
+struct workspace *
+workspaces_for_output(struct output *output)
+{
+	if (server.workspaces.per_output) {
+		struct workspace_set *set = set_for_output(output);
+		if (set) {
+			return set->current;
+		}
+	}
+	return server.workspaces.current;
+}
 
+struct workspace *
+workspaces_at_cursor(void)
+{
+	return server.workspaces.per_output
+		? workspaces_for_output(output_nearest_to_cursor())
+		: server.workspaces.current;
+}
+
+static void
+destroy_set(struct workspace_set *set)
+{
+	struct workspace *workspace, *tmp;
+	wl_list_for_each_safe(workspace, tmp, &server.workspaces.all, link) {
+		if (workspace->set == set) {
+			if (server.workspaces.last == workspace) {
+				server.workspaces.last = NULL;
+			}
+			destroy_workspace(workspace);
+		}
+	}
+	wlr_ext_workspace_group_handle_v1_destroy(set->ext_group);
+	wl_list_remove(&set->link);
+	zfree(set->output_name);
+	free(set);
+}
+
+static void
+forget_away(struct away_screen *away)
+{
+	wl_list_remove(&away->link);
+	zfree(away->output_name);
+	free(away);
+}
+
+static void
+forget_home(struct view *view)
+{
+	zfree(view->home.output_name);
+	view->home.desktop = 0;
+}
+
+/* The set shows its desktop with that number, without any of the switching */
+static void
+set_show(struct workspace_set *set, int number)
+{
+	struct workspace *workspace = set_nth_or_first(set, number);
+	if (set->current == workspace) {
+		return;
+	}
+	if (set->current) {
+		show_workspace(set->current, false);
+	}
+	set->current = workspace;
+	show_workspace(workspace, true);
+}
+
+static void
+set_attach(struct workspace_set *set, struct output *output)
+{
+	set->output = output;
+	if (!set->output_name
+			|| strcmp(set->output_name, output->wlr_output->name)) {
+		xstrdup_replace(set->output_name, output->wlr_output->name);
+	}
+	wlr_ext_workspace_group_handle_v1_output_enter(
+		set->ext_group, output->wlr_output);
+}
+
+/* A screen gets its desktops: the ones it had, or new ones */
+static void
+give_output_a_set(struct output *output, int number)
+{
+	const char *name = output->wlr_output->name;
+	struct workspace_set *set, *spare = NULL;
+	bool any_output = false;
+	wl_list_for_each(set, &server.workspaces.sets, link) {
+		if (set->output) {
+			any_output = true;
+		} else if (set->output_name && !strcmp(set->output_name, name)) {
+			set_attach(set, output);
+			return;
+		} else {
+			spare = set;
+		}
+	}
+	if (spare && !any_output) {
+		/* Every screen was away: this one shows what the last one did */
+		set_attach(spare, output);
+		return;
+	}
+	struct away_screen *away, *tmp;
+	wl_list_for_each_safe(away, tmp, &server.workspaces.away, link) {
+		if (!strcmp(away->output_name, name)) {
+			number = away->desktop;
+			forget_away(away);
+		}
+	}
+	set = add_set();
+	set_show(set, number);
+	set_attach(set, output);
+}
+
+void
+workspaces_output_added(struct output *output)
+{
+	if (server.workspaces.per_output) {
+		if (!set_for_output(output)) {
+			give_output_a_set(output, 1);
+		}
+		return;
+	}
+	wlr_ext_workspace_group_handle_v1_output_enter(
+		server.workspaces.current->set->ext_group, output->wlr_output);
+}
+
+/*
+ * The set of a screen that's gone stays until its windows have moved
+ * (workspaces_outputs_arranged()), or until a screen comes when it was the
+ * only one.
+ */
+void
+workspaces_output_removed(struct output *output)
+{
+	struct workspace_set *set = server.workspaces.per_output
+		? set_for_output(output) : server.workspaces.current->set;
+	if (!set) {
+		return;
+	}
+	wlr_ext_workspace_group_handle_v1_output_leave(
+		set->ext_group, output->wlr_output);
+	set->output = NULL;
+}
+
+/* A window changed screens: it goes to the desktop that screen shows */
+void
+workspaces_view_output_changed(struct view *view)
+{
+	tiling_schedule();
+	if (!server.workspaces.per_output || !view->scene_tree || !view->workspace
+			|| view->adjusting_for_layout_change) {
+		return;
+	}
+	struct workspace_set *set = set_for_output(view->output);
+	if (!set || view->workspace->set == set) {
+		return;
+	}
+	forget_home(view);
+	view_move_to_workspace(view, set->current);
+	if (server.active_view == view) {
+		make_current(set->current);
+	}
+}
+
+/* Screens came or went and the windows have moved: their desktops follow */
+void
+workspaces_outputs_arranged(void)
+{
+	if (!server.workspaces.per_output) {
+		return;
+	}
+
+	struct workspace_set *set, *tmp, *fallback = NULL;
+	bool any_away = false;
+	wl_list_for_each(set, &server.workspaces.sets, link) {
+		if (!set->output) {
+			any_away = true;
+		} else if (!fallback || set == server.workspaces.current->set) {
+			fallback = set;
+		}
+	}
+	if (!fallback) {
+		return;   /* no screen at all: everything waits as it is */
+	}
+
+	/* Back to front, so that they keep their order */
+	struct view *view;
+	wl_list_for_each_reverse(view, &server.views, link) {
+		struct workspace_set *from = view->workspace->set;
+		set = set_for_output(view->output);
+		if (!set) {
+			set = from->output ? from : fallback;
+		}
+		if (set == from) {
+			continue;
+		}
+		struct workspace *to = set->current;
+		if (view->home.output_name && set->output_name
+				&& !strcmp(view->home.output_name, set->output_name)) {
+			to = set_nth_or_first(set, view->home.desktop);
+			forget_home(view);
+		} else if (!from->output) {
+			/*
+			 * What you could see stays in sight, the rest goes to
+			 * the desktop with the same number
+			 */
+			int number = workspace_number(view->workspace);
+			if (!workspace_is_shown(view->workspace)) {
+				to = set_nth_or_first(set, number);
+			}
+			if (!view->home.output_name && from->output_name) {
+				view->home.output_name = xstrdup(from->output_name);
+				view->home.desktop = number;
+			}
+		}
+		if (view->visible_on_all_workspaces) {
+			to = set->current;
+		}
+		view_move_to_workspace(view, to);
+	}
+	if (!any_away) {
+		return;
+	}
+
+	overlay_finish(&server.seat);
+	wl_list_for_each_safe(set, tmp, &server.workspaces.sets, link) {
+		if (set->output) {
+			continue;
+		}
+		if (set->output_name) {
+			struct away_screen *away = znew(*away);
+			away->output_name = xstrdup(set->output_name);
+			away->desktop = workspace_number(set->current);
+			wl_list_append(&server.workspaces.away, &away->link);
+		}
+		if (server.workspaces.current->set == set) {
+			make_current(fallback->current);
+		}
+		destroy_set(set);
+	}
+	desktop_update_top_layer_visibility();
+}
+
+/* Desktops of its own for each screen, or the same ones for all: live */
+static void
+set_per_output(bool per_output)
+{
+	struct output *output;
+	struct view *view;
+	struct workspace_set *keep = server.workspaces.current->set;
+	int number = workspace_number(server.workspaces.current);
+	server.workspaces.per_output = per_output;
+	overlay_finish(&server.seat);
+
+	if (per_output) {
+		/*
+		 * Every screen starts with the desktops there were and shows
+		 * the same one, so nothing moves
+		 */
+		wl_list_for_each(output, &server.outputs, link) {
+			if (!output->scene_output) {
+				continue;
+			}
+			wlr_ext_workspace_group_handle_v1_output_leave(
+				keep->ext_group, output->wlr_output);
+		}
+		wl_list_for_each(output, &server.outputs, link) {
+			if (output->scene_output) {
+				give_output_a_set(output, number);
+			}
+		}
+		wl_list_for_each_reverse(view, &server.views, link) {
+			struct workspace_set *set = set_for_output(view->output);
+			if (set && set != view->workspace->set) {
+				view_move_to_workspace(view, set_nth_or_first(set,
+					workspace_number(view->workspace)));
+			}
+		}
+		make_current(workspaces_for_output(server.active_view
+			? server.active_view->output : output_nearest_to_cursor()));
+	} else {
+		/*
+		 * Every window keeps its desktop's number. The screen in use
+		 * decides which desktop shows.
+		 */
+		wl_list_for_each_reverse(view, &server.views, link) {
+			forget_home(view);
+			if (view->visible_on_all_workspaces) {
+				view_move_to_workspace(view, keep->current);
+			} else if (view->workspace->set != keep) {
+				view_move_to_workspace(view, set_nth_or_first(keep,
+					workspace_number(view->workspace)));
+			}
+		}
+		struct workspace_set *set, *tmp;
+		wl_list_for_each_safe(set, tmp, &server.workspaces.sets, link) {
+			if (set != keep) {
+				destroy_set(set);
+			}
+		}
+		struct away_screen *away, *away_tmp;
+		wl_list_for_each_safe(away, away_tmp,
+				&server.workspaces.away, link) {
+			forget_away(away);
+		}
+		zfree(keep->output_name);
+		keep->output = NULL;
+		wl_list_for_each(output, &server.outputs, link) {
+			if (output->scene_output) {
+				wlr_ext_workspace_group_handle_v1_output_enter(
+					keep->ext_group, output->wlr_output);
+			}
+		}
+	}
+
+	view = server.active_view;
+	if (view && !workspace_is_shown(view->workspace)) {
+		desktop_focus_topmost_view();
+	}
+	desktop_update_top_layer_visibility();
+	cursor_update_focus();
+	wlr_log(WLR_INFO, "firebox: %s", per_output
+		? "each screen has its own desktops" : "every screen has the same desktops");
+}
+
+/* Names, and more or fewer desktops, for one set */
+static void
+reconfigure_set(struct workspace_set *set)
+{
+	int number = 0;
+	struct workspace *workspace;
 	struct workspace_config *conf;
 	wl_list_for_each(conf, &rc.workspace_config.workspaces, link) {
-		struct workspace *workspace = wl_container_of(
-			workspace_link, workspace, link);
-
-		if (workspace_link == &server.workspaces.all) {
+		workspace = set_nth(set, ++number);
+		if (!workspace) {
 			/* # of configured workspaces increased */
 			wlr_log(WLR_DEBUG, "Adding workspace \"%s\"",
 				conf->name);
-			add_workspace(conf->name);
-			continue;
-		}
-		if (strcmp(workspace->name, conf->name)) {
+			add_workspace(set, conf->name);
+		} else if (strcmp(workspace->name, conf->name)) {
 			/* Workspace is renamed */
 			wlr_log(WLR_DEBUG, "Renaming workspace \"%s\" to \"%s\"",
 				workspace->name, conf->name);
@@ -586,22 +984,17 @@ workspaces_reconfigure(void)
 			wlr_ext_workspace_handle_v1_set_name(
 				workspace->ext_workspace, workspace->name);
 		}
-		workspace_link = workspace_link->next;
 	}
 
-	if (workspace_link == &server.workspaces.all) {
+	if (!set_nth(set, number + 1)) {
 		return;
 	}
 
 	/* # of configured workspaces decreased */
 	overlay_finish(&server.seat);
-	struct workspace *first_workspace =
-		wl_container_of(server.workspaces.all.next, first_workspace, link);
+	struct workspace *first_workspace = set_nth(set, 1);
 
-	while (workspace_link != &server.workspaces.all) {
-		struct workspace *workspace = wl_container_of(
-			workspace_link, workspace, link);
-
+	while ((workspace = set_nth(set, number + 1))) {
 		wlr_log(WLR_DEBUG, "Destroying workspace \"%s\"",
 			workspace->name);
 
@@ -612,25 +1005,53 @@ workspaces_reconfigure(void)
 			}
 		}
 
-		if (server.workspaces.current == workspace) {
-			workspaces_switch_to(first_workspace,
-				/* update_focus */ true);
+		if (set->current == workspace) {
+			/* Focus only follows on the screen in use */
+			bool in_use = server.workspaces.current == workspace;
+			struct workspace *current = server.workspaces.current;
+			workspaces_switch_to(first_workspace, in_use);
+			if (!in_use) {
+				make_current(current);
+			}
+		}
+		if (set->last == workspace) {
+			set->last = first_workspace;
 		}
 		if (server.workspaces.last == workspace) {
 			server.workspaces.last = first_workspace;
 		}
-
-		workspace_link = workspace_link->next;
 		destroy_workspace(workspace);
+	}
+}
+
+void
+workspaces_reconfigure(void)
+{
+	/*
+	 * Compare actual workspace list with the new desired configuration to:
+	 *   - Update names
+	 *   - Add workspaces if more workspaces are desired
+	 *   - Destroy workspaces if fewer workspace are desired
+	 */
+	struct workspace_set *set;
+	wl_list_for_each(set, &server.workspaces.sets, link) {
+		reconfigure_set(set);
+	}
+	if (rc.workspace_config.per_output != server.workspaces.per_output) {
+		set_per_output(rc.workspace_config.per_output);
 	}
 }
 
 void
 workspaces_destroy(void)
 {
-	struct workspace *workspace, *tmp;
-	wl_list_for_each_safe(workspace, tmp, &server.workspaces.all, link) {
-		destroy_workspace(workspace);
+	struct workspace_set *set, *tmp;
+	wl_list_for_each_safe(set, tmp, &server.workspaces.sets, link) {
+		destroy_set(set);
+	}
+	struct away_screen *away, *away_tmp;
+	wl_list_for_each_safe(away, away_tmp, &server.workspaces.away, link) {
+		forget_away(away);
 	}
 	assert(wl_list_empty(&server.workspaces.all));
 	wl_list_remove(&server.workspaces.on_ext_manager.commit.link);

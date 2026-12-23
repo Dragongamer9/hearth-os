@@ -918,6 +918,9 @@ update_client_send_to_menu(void)
 	 */
 	struct buf buf = BUF_INIT;
 	wl_list_for_each(workspace, &server.workspaces.all, link) {
+		if (workspace->set != server.workspaces.current->set) {
+			continue;   /* Firebox: another screen's */
+		}
 		if (workspace == server.workspaces.current) {
 			buf_add_fmt(&buf, ">%s<", workspace->name);
 		} else {
@@ -963,7 +966,10 @@ update_client_list_combined_menu(void)
 	struct buf buffer = BUF_INIT;
 
 	wl_list_for_each(workspace, &server.workspaces.all, link) {
-		buf_add_fmt(&buffer, workspace == server.workspaces.current ? ">%s<" : "%s",
+		if (workspace->set != workspaces_at_cursor()->set) {
+			continue;   /* Firebox: another screen's */
+		}
+		buf_add_fmt(&buffer, workspace == workspace->set->current ? ">%s<" : "%s",
 				workspace->name);
 		separator_create(menu, buffer.data);
 		buf_clear(&buffer);
