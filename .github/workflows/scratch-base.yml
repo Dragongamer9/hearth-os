@@ -154,6 +154,8 @@ jobs:
           grep -E 'drivers|hearth-devices' boot.log | tr -d '\r' | cut -c1-600 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Drivers::/'; echo
           grep -a 'CHECK-OK' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Parts::/'; echo
           grep -aE 'CHECK-FAIL' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^\(.\)/::error title=Parts::\1/'; echo
+          # What a failed check said, whole.
+          for n in $(grep -aoE 'CHECK-FAIL [^ ]+' boot.log | tr -d '\r' | cut -d' ' -f2); do grep -aF "  $n: " boot.log | tr -d '\r' | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; done
           if grep -q HEARTH-BOOT-OK boot.log; then
             echo "::notice title=Booted::Hearth from scratch started and passed its checks"
           else
