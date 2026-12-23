@@ -74,6 +74,8 @@ pub struct Net {
 #[derive(Debug, Clone)]
 pub enum Wifi {
     None,
+    /// There's Wi-Fi, and it's switched off.
+    Off,
     Nets(Vec<Net>),
 }
 
@@ -114,6 +116,9 @@ pub fn wifi() -> Wifi {
     let has = Command::new("nmcli").args(["-t", "-f", "TYPE", "device"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l == "wifi"));
     if !has {
         return Wifi::None;
+    }
+    if Command::new("nmcli").args(["radio", "wifi"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "disabled") {
+        return Wifi::Off;
     }
     let o = Command::new("nmcli").args(["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes"]).output();
     Wifi::Nets(o.map(|o| nets(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default())
@@ -202,4 +207,21 @@ mod tests {
                  N: Name=\"Old USB Gamepad\"\nH: Handlers=event7 js3 \nB: EV=1b\nB: KEY=fff00000000 0 0 0 0\n";
         assert_eq!(pads_in(t), ["Xbox Wireless Controller", "Old USB Gamepad"]);
     }
+}
+
+/// Turns the picture on every screen, in quarter turns to the right (a handheld whose panel stands on its side).
+pub fn rotate(turn: u32) -> Result<(), String> {
+    const CANT: &str = "The picture can't be turned on this PC";
+    let o = Command::new("wlr-randr").output().map_err(|_| CANT.to_string())?;
+    let screens: Vec<String> = String::from_utf8_lossy(&o.stdout).lines().filter(|l| !l.starts_with(' ') && !l.trim().is_empty()).filter_map(|l| l.split_whitespace().next()).map(str::to_string).collect();
+    if screens.is_empty() {
+        return Err(CANT.into());
+    }
+    for s in screens {
+        let way = ["normal", "90", "180", "270"][turn as usize % 4];
+        if !Command::new("wlr-randr").args(["--output", &s, "--transform", way]).status().is_ok_and(|s| s.success()) {
+            return Err(CANT.into());
+        }
+    }
+    Ok(())
 }
