@@ -121,10 +121,9 @@ pub const PAGE: hearth_ui::blocks::PageDef = hearth_ui::blocks::PageDef {
     title: "Home",
     blocks: &[
         hearth_ui::blocks::bl("needs", "Things that need you", 0, 0, 12, 2),
-        hearth_ui::blocks::bl("tiles", "Storage, Your AI, Home server, Hearth Link", 0, 2, 12, 2),
-        hearth_ui::blocks::bls("quick", "Quick", 0, 4, 4, 8),
-        hearth_ui::blocks::bls("most", "You use these most", 4, 4, 4, 8),
-        hearth_ui::blocks::bls("pc", "This PC", 8, 4, 4, 8),
+        hearth_ui::blocks::bl("pc", "This PC", 0, 2, 12, 3),
+        hearth_ui::blocks::bl("tiles", "Wi-Fi, Updates and Bluetooth", 0, 5, 12, 2),
+        hearth_ui::blocks::bls("recommended", "Recommended settings", 0, 7, 12, 5),
     ],
 };
 

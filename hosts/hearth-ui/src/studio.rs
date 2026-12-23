@@ -1469,6 +1469,10 @@ impl Describe {
         let mut v: Vec<(Sel, R)> = self.page_rects(page).into_iter().map(|(id, r)| (Sel::Part(page, id), r)).collect();
         let geo = self.geo.borrow();
         let Some(pr) = geo.page(page) else { return v };
+        // one the app isn't showing now (a banner with nothing to say) has no place to give or take
+        if v.iter().any(|(s, _)| matches!(s, Sel::Part(_, id) if geo.part(page, id).is_some())) {
+            v.retain(|(s, _)| matches!(s, Sel::Part(_, id) if geo.part(page, id).is_some()));
+        }
         for a in self.studio_page(page).map(|p| p.adds.as_slice()).unwrap_or(&[]) {
             if a.hidden || !a.into.is_empty() || !a.block.starts_with("pane:") {
                 continue;
@@ -1872,7 +1876,7 @@ impl Describe {
                     with = Some(n.to_string());
                 }
             }
-            let v = sm::size_side(&mut rs, i, sd, v, whole);
+            let v = if sd == Side::Bottom && is_loose(page) && slot.is_some() { sm::push_down(&mut rs, i, v) } else { sm::size_side(&mut rs, i, sd, v, whole) };
             line = if across { Rectangle { x: pr.x + v, y: pr.y, width: 1.0, height: pr.h } } else { Rectangle { x: pr.x, y: pr.y + v, width: pr.w, height: 1.0 } };
         }
         let r = rs[i];
@@ -2137,6 +2141,7 @@ impl Describe {
             K::Left | K::Right | K::Up | K::Down | K::Wider | K::Narrower | K::Taller | K::Shorter => {
                 let Some(sel) = st.pick.clone() else { return Task::none() };
                 let g = st.s.grid.max(1) as f32;
+                let on = sel.page();
                 self.rearrange(&sel, |rs, i, page| {
                     let go = match k {
                         K::Left => Some(Side::Left),
@@ -2175,7 +2180,11 @@ impl Describe {
                         return false;
                     }
                     let was = rs[i];
-                    sm::size_side(rs, i, side, to, page);
+                    if side == Side::Bottom && is_loose(on) {
+                        sm::push_down(rs, i, to);
+                    } else {
+                        sm::size_side(rs, i, side, to, page);
+                    }
                     rs[i] != was
                 });
             }
@@ -2923,6 +2932,8 @@ fn put_slots(d: &mut Draft, page: &str, rects: &[(Sel, R)], pr: R) {
     let pd = d.page_mut(page);
     let h = if is_loose(page) { f32::INFINITY } else { pr.h };
     for (sel, r) in rects {
+        // whole pixels outwards: a title as wide as its words, a fraction narrower, wrapped (G15: "Your")
+        let r = &R::new(r.x.floor(), r.y.floor(), r.right().ceil() - r.x.floor(), r.bottom().ceil() - r.y.floor());
         let at = Some(Anchors::from_rect(*r, pr.w, h));
         match sel {
             Sel::Part(_, id) => {
@@ -3791,6 +3802,8 @@ fn editor<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, body: Element<'a, M>, map
     }
     // the drag: the lit line where it lands, the place the others have made for it, the guide and its note
     if let Some(dr) = st.drag.as_ref().filter(|d| d.moved) {
+        // where a note may go to: up to the blocks beside the stage
+        let room = if stage.side > 0.0 && !stage.narrow { let all = stage.all(); (all.x + all.width).min(ox + root.w) } else { ox + root.w };
         let hand = stage.to(Rectangle { x: st.pointer.0, y: st.pointer.1, width: 0.0, height: 0.0 });
         match &dr.target {
             Some(Target::Bar { line, say, .. }) => {
@@ -3799,7 +3812,7 @@ fn editor<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, body: Element<'a, M>, map
                 marks.push(Mark::Fill(l, p.accent));
                 marks.push(Mark::Fill(Rectangle { x: l.x - 2.0, y: l.y - 2.0, width: l.width + 4.0, height: l.height + 4.0 }, Pal::a(p.accent, 0.25)));
                 let w = say.chars().count() as f32 * 7.2 + 24.0;   // (never under the blocks beside the stage)
-                layer.push(at(note(&p, say.clone()), (l.x + 14.0).clamp(ox + 4.0, (ox + root.w - w - 4.0).max(ox + 4.0)), l.y + l.height + 10.0));
+                layer.push(at(note(&p, say.clone()), (l.x + 14.0).clamp(ox + 4.0, (room - w - 4.0).max(ox + 4.0)), l.y + l.height + 10.0));
             }
             Some(Target::Free { abs, .. }) => {
                 let a = stage.to(*abs);
@@ -3811,7 +3824,7 @@ fn editor<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, body: Element<'a, M>, map
                 marks.push(Mark::Fill(a, Pal::a(p.accent, 0.28)));
                 marks.push(Mark::Ring(a, p.accent, 3.0));
                 let w = say.chars().count() as f32 * 7.2 + 24.0;
-                layer.push(at(note(&p, say.clone()), (a.x + (a.width - w) / 2.0).clamp(ox + 4.0, (ox + root.w - w - 4.0).max(ox + 4.0)), a.y + (a.height / 2.0 - 40.0).max(4.0)));
+                layer.push(at(note(&p, say.clone()), (a.x + (a.width - w) / 2.0).clamp(ox + 4.0, (room - w - 4.0).max(ox + 4.0)), a.y + (a.height / 2.0 - 40.0).max(4.0)));
             }
             None => {}
         }
@@ -3821,7 +3834,7 @@ fn editor<'a, M: Clone + 'a>(d: &'a Describe, p: &Pal, body: Element<'a, M>, map
             let w = (g.note.chars().count() as f32 * 7.2 + 24.0).min(520.0);
             let q = stage.to(Rectangle { x: g.at.x, y: g.at.y, width: 0.0, height: 0.0 });
             let x = if matches!(dr.kind, DragKind::Side(..)) && q.x - w >= ox + 8.0 { q.x - w } else { q.x + 12.0 };
-            layer.push(at(note(&p, g.note.clone()), x.min(ox + root.w - w).max(ox), q.y));
+            layer.push(at(note(&p, g.note.clone()), x.min(room - w).max(ox), q.y));
         }
         let ghost = match &dr.kind {
             DragKind::Tile(block, title) => Some((block.clone(), title.clone())),

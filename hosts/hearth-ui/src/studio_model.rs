@@ -942,37 +942,78 @@ const TOUCH: f32 = 1.5;
 pub fn size_side(rects: &mut [R], i: usize, side: Side, to: f32, page: R) -> f32 {
     let was = side_of(&rects[i], side);
     let mut on: Vec<(usize, Side)> = vec![(i, side)];
-    let mut k = 0;
-    while k < on.len() {
-        let (a, s) = on[k];
-        for j in 0..rects.len() {
-            if on.iter().any(|x| x.0 == j) {
-                continue;
-            }
-            if (side_of(&rects[j], facing(s)) - was).abs() <= TOUCH && beside(&rects[a], &rects[j], s) {
-                on.push((j, facing(s)));
-            }
-        }
-        k += 1;
-    }
     let (mut lo, mut hi) = match side {
         Side::Left | Side::Right => (page.x, page.right()),
         _ => (page.y, page.bottom()),
     };
-    for (j, s) in &on {
+    let mut k = 0;
+    while k < on.len() {
+        let (a, s) = on[k];
+        let out = outward(s);
+        let from = side_of(&rects[a], s);
+        // how far past this side each part beside it starts, nothing in between
+        let past = |j: usize| (side_of(&rects[j], facing(s)) - from) * out;
+        for j in 0..rects.len() {
+            if on.iter().any(|x| x.0 == j) || past(j) < -TOUCH || !beside(&rects[a], &rects[j], s) {
+                continue;
+            }
+            let hidden = (0..rects.len()).any(|m| {
+                m != a && m != j && past(m) >= -TOUCH && beside(&rects[a], &rects[m], s) && beside(&rects[m], &rects[j], s) && (side_of(&rects[m], s) - side_of(&rects[j], facing(s))) * out <= TOUCH
+            });
+            if hidden {
+                continue;
+            }
+            if past(j) <= GAP {
+                on.push((j, facing(s)));
+            } else {
+                // far away: it stays where it is, and the line stops before it
+                let stop = was + past(j) * out;
+                if out > 0.0 { hi = hi.min(stop) } else { lo = lo.max(stop) }
+            }
+        }
+        k += 1;
+    }
+    // each keeps the little space the app has between them
+    let off: Vec<f32> = on.iter().map(|(j, s)| side_of(&rects[*j], *s) - was).collect();
+    for ((j, s), off) in on.iter().zip(&off) {
         let r = &rects[*j];
         // a part already smaller than the least keeps its size as its least
         match s {
-            Side::Left => hi = hi.min(r.right() - MIN.min(r.w)),
-            Side::Right => lo = lo.max(r.x + MIN.min(r.w)),
-            Side::Top => hi = hi.min(r.bottom() - MIN.min(r.h)),
-            Side::Bottom => lo = lo.max(r.y + MIN.min(r.h)),
+            Side::Left => hi = hi.min(r.right() - MIN.min(r.w) - off),
+            Side::Right => lo = lo.max(r.x + MIN.min(r.w) - off),
+            Side::Top => hi = hi.min(r.bottom() - MIN.min(r.h) - off),
+            Side::Bottom => lo = lo.max(r.y + MIN.min(r.h) - off),
         }
     }
     let to = to.min(hi).max(lo);
-    for (j, s) in on {
-        set_side(&mut rects[j], s, to);
+    for ((j, s), off) in on.into_iter().zip(off) {
+        set_side(&mut rects[j], s, to + off);
     }
+    to
+}
+
+/// The most space an app has between two parts that still make room for each other (px).
+const GAP: f32 = 64.0;
+
+/// Which way a side faces: 1 to the right and down, -1 to the left and up.
+fn outward(side: Side) -> f32 {
+    match side {
+        Side::Right | Side::Bottom => 1.0,
+        _ => -1.0,
+    }
+}
+
+/// A part's bottom dragged to `to` on a page that scrolls: everything under it moves along with it, at its own size, and
+/// the page gets longer or shorter (squeezing the rows under it would cut them off).
+pub fn push_down(rects: &mut [R], i: usize, to: f32) -> f32 {
+    let was = rects[i].bottom();
+    let to = to.max(rects[i].y + MIN.min(rects[i].h));
+    for (j, r) in rects.iter_mut().enumerate() {
+        if j != i && r.y >= was - TOUCH {
+            r.y += to - was;
+        }
+    }
+    rects[i].h = to - rects[i].y;
     to
 }
 
@@ -1529,6 +1570,38 @@ mod tests {
         // never past its neighbour's own smallest
         let at = size_side(&mut rs, 0, Side::Right, 2000.0, page());
         assert_eq!(at, 686.0 - MIN);
+    }
+
+    // Dec 22: Files' preview slid over the folder and the Store's AppImage over Flatpak: the apps leave a little space
+    // between their parts, and only parts that touched made room.
+    #[test]
+    fn parts_with_a_little_space_between_them_make_room_too() {
+        let mut rs = vec![R::new(0.0, 0.0, 180.0, 800.0), R::new(216.0, 0.0, 460.0, 800.0), R::new(688.0, 8.0, 504.0, 784.0)];
+        assert_eq!(size_side(&mut rs, 2, Side::Left, 500.0, page()), 500.0);
+        assert_eq!(rs[2].right(), 1192.0, "its other side stayed");
+        assert_eq!(rs[1].right(), 488.0, "the folder gave way, the 12 px between them kept");
+        assert_eq!(rs[0].w, 180.0);
+        let at = size_side(&mut rs, 0, Side::Right, 2000.0, page());
+        assert_eq!(rs[1].w, MIN, "the folder at its least");
+        assert_eq!(at, 488.0 - MIN - 36.0);
+        // what's behind a thin bar isn't against the part before it
+        let mut rs = vec![R::new(0.0, 0.0, 1200.0, 40.0), R::new(0.0, 40.0, 1200.0, 36.0), R::new(0.0, 76.0, 1200.0, 724.0)];
+        size_side(&mut rs, 0, Side::Bottom, 48.0, page());
+        assert_eq!((rs[1].y, rs[1].bottom(), rs[2].y), (48.0, 76.0, 76.0));
+        // far away: it stops before it, never over it
+        let mut rs = vec![R::new(0.0, 0.0, 1200.0, 300.0), R::new(0.0, 450.0, 1200.0, 300.0)];
+        assert_eq!(size_side(&mut rs, 0, Side::Bottom, 700.0, page()), 450.0);
+        assert_eq!(rs[1], R::new(0.0, 450.0, 1200.0, 300.0));
+    }
+
+    #[test]
+    fn on_a_page_that_scrolls_what_is_under_moves_down() {
+        let mut rs = vec![R::new(0.0, 0.0, 900.0, 120.0), R::new(0.0, 132.0, 440.0, 60.0), R::new(460.0, 132.0, 440.0, 60.0), R::new(0.0, 210.0, 900.0, 300.0)];
+        assert_eq!(push_down(&mut rs, 0, 200.0), 200.0);
+        assert_eq!((rs[0].h, rs[1].y, rs[2].y, rs[3].y), (200.0, 212.0, 212.0, 290.0));
+        assert_eq!((rs[1].h, rs[3].h), (60.0, 300.0), "their own sizes");
+        push_down(&mut rs, 0, -50.0);
+        assert_eq!(rs[0].h, MIN);
     }
 
     #[test]
