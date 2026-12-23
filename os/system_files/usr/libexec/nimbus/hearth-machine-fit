@@ -1,0 +1,200 @@
+#!/usr/bin/python3
+"""hearth-machine-fit: Hearth's system parts fitted to this PC, once. Root; run by the Session's sign-in package
+(hearth-signin-deb.sh) when it goes in or out, never while the PC starts, and it never stops anything from starting.
+
+  hearth-machine-fit apply    Handheld Daemon off when this clearly isn't a handheld; the fingerprint lists there
+  hearth-machine-fit undo     Handheld Daemon as it was, if this program turned it off
+  hearth-machine-fit status   JSON: is this a handheld, and why
+
+Handheld Daemon (hhd.service) is on for everyone, and on a laptop it kept about 4 % of the processor busy for nothing
+(the owner's laptop, Dec 2026). /etc/hearth/no-hhd is the switch Hearth OS already has: with it hhd stays off and
+power-profiles-daemon does the power modes. It's written here only when all of these say "not a handheld", so an
+unknown or unreadable PC keeps hhd: the maker's names, the kind of case, the built-in screen's size, and hhd itself (no
+handheld controller in its state).
+
+Your choice stays yours: it's done once per PC (DONE). Delete /etc/hearth/no-hhd afterwards and hhd stays on; a
+no-hhd you made, or an hhd.service you turned off or masked, is left alone.
+"""
+import http.client
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+
+ROOT = os.environ.get('HEARTH_FIT_ROOT', '/')
+SWITCH = 'etc/hearth/no-hhd'
+DONE = 'var/lib/hearth/machine-fit.json'
+MARK = '# Hearth: this PC is not a handheld, so Handheld Daemon is off (hearth-machine-fit).'
+LISTS = 'etc/nimbus/fingerprint'
+LIST_HEAD = '# Hearth: accounts that sign in here with a fingerprint too (Settings › Sign-in options)\n'
+
+HANDHELDS = ('rog ally', 'rog xbox ally', 'rc71l', 'rc72l', 'rc73', 'jupiter', 'galileo', 'steam deck', 'legion go',
+             '83e1', '83l3', '83n6', '83q2', '83q3', '83n0', '83n1', 'claw', 'ayaneo', 'ayadevice', 'ayn', 'loki',
+             'gpd', 'g1617', 'g1618', 'g1619', 'onexplayer', 'onexfly', 'one-netbook', 'aokzoe', 'zotac gaming zone',
+             'zotac', 'orangepi', 'orange pi', 'neo-01', 'win600', 'anbernic', 'tecno', 'pocket', 'suiplay', 'msi a8',
+             'handheld')
+# SMBIOS cases that are a desktop, laptop or server; 1 and 2 (other, unknown), 11 (hand held), 30 (tablet) aren't here.
+CASES = {3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 23, 24, 31, 32, 35, 36}
+SMALLEST_IN = 9.5     # a built-in screen smaller than this could be a handheld's (the largest one's is 8.8")
+
+
+def at(path):
+    return os.path.join(ROOT, path)
+
+
+def read(path):
+    try:
+        with open(at(path), errors='replace') as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def write(path, text):
+    p = at(path)
+    os.makedirs(os.path.dirname(p), mode=0o755, exist_ok=True)
+    tmp = p + '.hearth-tmp'
+    with open(tmp, 'w') as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, p)
+
+
+def small_screen():
+    """Why the built-in screen could be a handheld's, or ''."""
+    base = at('sys/class/drm')
+    for c in sorted(os.listdir(base) if os.path.isdir(base) else []):
+        if not re.search(r'-(eDP|DSI|LVDS)-', c) or read('sys/class/drm/%s/status' % c) != 'connected':
+            continue
+        try:
+            with open(os.path.join(base, c, 'edid'), 'rb') as f:
+                e = f.read(128)
+        except OSError:
+            e = b''
+        if len(e) < 23 or not e[21] or not e[22]:
+            return 'the built-in screen (%s) does not say its size' % c
+        inches = (e[21] ** 2 + e[22] ** 2) ** 0.5 / 2.54
+        if inches < SMALLEST_IN:
+            return 'the built-in screen is %.1f inches' % inches
+    return ''
+
+
+class _Unix(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(3)
+        self.sock.connect(at('run/hhd/api'))
+
+
+def hhd_controllers():
+    """The controllers Handheld Daemon runs right now ([] when it has none or doesn't answer)."""
+    try:
+        c = _Unix('localhost', timeout=3)
+        c.request('GET', '/api/v1/state')
+        state = json.loads(c.getresponse().read())
+        got = state.get('controllers') if isinstance(state, dict) else None
+        return sorted(got) if isinstance(got, dict) else []
+    except (OSError, ValueError, http.client.HTTPException):
+        return []
+
+
+def why_keep():
+    """Why this may be a handheld, or '' when it clearly isn't one."""
+    names = ' '.join(read('sys/class/dmi/id/' + k) for k in
+                     ('sys_vendor', 'product_name', 'product_version', 'product_family', 'board_vendor', 'board_name')).lower()
+    if not names.strip():
+        return 'this PC does not say what it is'
+    for h in HANDHELDS:
+        if re.search(r'(?<![a-z0-9])' + re.escape(h), names):
+            return 'its maker calls it "%s"' % h
+    case = read('sys/class/dmi/id/chassis_type')
+    if not case.isdigit() or int(case) not in CASES:
+        return 'the kind of case (%s) could be a handheld' % (case or 'not said')
+    small = small_screen()
+    if small:
+        return small
+    pads = hhd_controllers()
+    return 'Handheld Daemon runs %s' % ', '.join(pads) if pads else ''
+
+
+def systemctl(*args):
+    if ROOT != '/' and 'HEARTH_FIT_SYSTEMCTL' not in os.environ:
+        return ''
+    try:
+        return subprocess.run([os.environ.get('HEARTH_FIT_SYSTEMCTL', 'systemctl')] + list(args), stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def fit_hhd():
+    if os.path.exists(at(DONE)):
+        return 'already fitted: left as you have it'
+    if os.path.lexists(at(SWITCH)):
+        return 'you turned Handheld Daemon off: left as it is'
+    if systemctl('is-enabled', 'hhd.service') != 'enabled':
+        return 'hhd.service is not on: left as it is'
+    keep = why_keep()
+    if keep:
+        return 'Handheld Daemon stays on: ' + keep
+    # DONE first: a power cut between the two leaves hhd on, never a switch that would be written over your choice.
+    write(DONE, json.dumps({'hhd': 'off'}) + '\n')
+    write(SWITCH, MARK + '\n# Delete this file and restart to have it back.\n')
+    # The two own the same D-Bus name: hhd stops before power-profiles-daemon starts.
+    systemctl('stop', 'hhd.service')
+    systemctl('start', '--no-block', 'power-profiles-daemon.service')
+    return 'Handheld Daemon is off: this is not a handheld'
+
+
+def fit_fingerprint():
+    """The lists pam_listfile reads: without them it wrote "Couldn't open /etc/nimbus/fingerprint/polkit" in the log at
+    every password question. An empty list lets nobody in with a finger, exactly like a missing one."""
+    made = []
+    for place in ('lock', 'polkit'):
+        p = LISTS + '/' + place
+        if not os.path.lexists(at(p)):
+            write(p, LIST_HEAD)
+            made.append(place)
+    return made
+
+
+def undo():
+    if read(SWITCH).startswith(MARK):
+        os.remove(at(SWITCH))
+        if systemctl('is-enabled', 'hhd.service') == 'enabled':
+            systemctl('stop', 'power-profiles-daemon.service')
+            systemctl('start', '--no-block', 'hhd.service')
+    if os.path.exists(at(DONE)):
+        os.remove(at(DONE))
+
+
+def main(argv):
+    if argv == ['status']:
+        keep = why_keep()
+        print(json.dumps({'handheld': bool(keep), 'why': keep, 'off': os.path.exists(at(SWITCH))}))
+        return 0
+    if argv not in (['apply'], ['undo']):
+        print('error: usage: hearth-machine-fit apply | undo | status')
+        return 2
+    if os.geteuid() != 0 and ROOT == '/':
+        print('error: needs root')
+        return 1
+    if argv == ['undo']:
+        undo()
+        return 0
+    bad = 0
+    for what, do in (('fingerprint lists made', fit_fingerprint), ('hhd', fit_hhd)):
+        try:
+            print('%s: %s' % (what, do()))
+        except OSError as e:
+            print('error: %s: %s' % (what, e))
+            bad = 1
+    return bad
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

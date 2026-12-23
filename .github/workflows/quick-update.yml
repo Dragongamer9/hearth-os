@@ -339,6 +339,9 @@ jobs:
             sh -n "$signin/hearth-signin-start"
             python3 -m unittest discover -s hosts/linux/test -p test_signin_start.py -v
             install -m755 "$signin/hearth-signin-start" /tmp/part/hearth-signin-start
+            # Next to the package too, so the Store sees when the one on the PC is older (signin_live.rs outdated).
+            python3 -m py_compile "$signin/hearth-machine-fit"
+            install -m755 "$signin/hearth-machine-fit" /tmp/part/hearth-machine-fit
             sh .github/scripts/hearth-signin-deb.sh "$VER" /tmp/part/hearth-signin-bootstrap.deb
             # Firebox (hosts/firebox: Hearth's compositor based on labwc, Liquid Glass behind windows) comes with the
             # session, next to it; Mantel runs on it unless "Use Firebox" is turned off, with stock labwc as the
