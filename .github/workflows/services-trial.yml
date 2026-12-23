@@ -1,0 +1,25 @@
+# Taken out once it has passed: the services' restart test on the system an earlier run of this branch made.
+name: Services trial
+on:
+  push:
+    branches: ['hearth/scratch-services']
+    paths: ['.github/workflows/services-trial.yml']
+permissions: { contents: read, actions: read }
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk dosfstools cpio >/dev/null
+          sudo chmod 666 /dev/kvm
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download 51420252273 -n hearth-scratch -D got; find got -maxdepth 3 | head -20
+          mkdir -p out/root; cp -r got/out/* out/ 2>/dev/null || cp -r got/* out/
+          (cd out/root && zcat ../initramfs.cpio.gz | sudo cpio -idm --quiet); sudo chmod -R a+rX out/root; ls out out/root
+          sudo -E bash os-bases/scratch/tests.d/20-services.sh out
+      - if: always()
+        run: ls -la services-*.log 2>/dev/null; tr -d '\r' < services-2.log | grep -aE 'etc|slot|partition' | head -20 || true
