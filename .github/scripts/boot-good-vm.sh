@@ -76,7 +76,7 @@ case $n in
 3)
   tries 1 >/dev/null; sleep 100
   echo "BOOT3-after tries=$(tries) $(systemctl is-active $S)"
-  rm -f /etc/systemd/system/display-manager.service /etc/systemd/system/sddm.service
+  for u in display-manager sddm hearth-greetd greetd nimbus-autologin; do rm -f /etc/systemd/system/$u.service; done
   [ -e $C/dm ] && cp -a $C/dm /etc/systemd/system/display-manager.service
   tries 1 >/dev/null; sync; systemctl reboot ;;
 4)
@@ -102,7 +102,7 @@ sudo ln -sf /etc/systemd/system/hearth-ci-boot.service "$DEP/etc/systemd/system/
 # Starts 1 to 3 have no sign-in screen and no session: only the stand-in is there. The link is kept for start 4.
 [ -L "$DEP/etc/systemd/system/display-manager.service" ] && sudo cp -a "$DEP/etc/systemd/system/display-manager.service" "$CI/dm"
 sudo ln -sfn /dev/null "$DEP/etc/systemd/system/display-manager.service"
-sudo ln -sfn /dev/null "$DEP/etc/systemd/system/sddm.service"
+for u in sddm hearth-greetd greetd nimbus-autologin; do sudo ln -sfn /dev/null "$DEP/etc/systemd/system/$u.service"; done
 sync; sudo umount "$M/r"; sudo losetup -d "$LOOP"
 
 CODE=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd 2>/dev/null | head -1)
