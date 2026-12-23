@@ -4,7 +4,9 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(realpath "$1")"
-work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+work="$(mktemp -d)"
+# KEEP: a folder for the logs (the try-out's).
+trap '[ -n "${KEEP:-}" ] && mkdir -p "$KEEP" && cp "$work"/*.log "$KEEP/"; rm -rf "$work"' EXIT
 accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 clean() { tr -d '\r' < "$1" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g'; }
 fail() { echo "$1"; [ -n "${2:-}" ] && clean "$2" | grep -aE '60-devices: (WRONG|DEVICES)|\[hearth-|panic|BUG|Call Trace|suspend|PM:' | tail -45; exit 1; }
