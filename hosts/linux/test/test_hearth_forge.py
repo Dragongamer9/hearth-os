@@ -1490,7 +1490,10 @@ class WordsMakeCharacters(unittest.TestCase):
         self.assertEqual(g['5']['inputs']['seed'], 4242)
 
     def test_a_small_figure_in_a_big_frame_is_refused(self):
-        from PIL import Image
+        try:
+            from PIL import Image     # release.yml installs it; other workflows run these tests without
+        except ImportError:
+            self.skipTest('needs Pillow')
         img = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
         img.paste((200, 100, 50, 255), (450, 360, 580, 675))  # 130 x 315 px, like the coin's picture
         self.assertLess(self.h.figure_cover(img), self.h.MIN_COVER)
