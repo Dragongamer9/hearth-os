@@ -14,8 +14,10 @@ R=/run/games-run; mkdir -p $R; chown $U:$G $R; chmod 700 $R; mkdir -p $D/back; c
 chmod 666 /dev/dri/renderD* /dev/udmabuf /dev/ntsync 2>/dev/null; echo "GAMES devices: $(ls -l /dev/udmabuf /dev/ntsync 2>&1 | tr '\n' ' ')"
 VK=$D/t/lvp64/lvp.json:$D/t/lvp32/lvp.json
 # as the person, with the software card
-me() { chroot --userspec=$U:$G --groups=$G,29,44,104 / /usr/bin/env -i PATH=$H/.local/bin:/usr/bin:/bin:/sbin HOME=$H USER=player LANG=en_US.UTF-8 XDG_RUNTIME_DIR=$R \
+me() { chroot --userspec=$U:$G --groups=$G,29,44,104 / /usr/bin/env -i PATH=$H/.local/bin:/usr/bin:/bin:/sbin HOME=$H USER=player LANG=en_US.UTF-8 XDG_RUNTIME_DIR=$R DBUS_SESSION_BUS_ADDRESS=unix:path=$R/bus \
   VK_DRIVER_FILES=$VK LD_LIBRARY_PATH=$D/t/lvp64:$D/t/lvp32 "$@"; }
+# the session's message bus, which signing in starts (Steam's own box asks for it)
+me dbus-daemon --session --nofork --nopidfile --address=unix:path=$R/bus > $D/back/bus.log 2>&1 &
 say() { echo "GAMES $*"; }
 judge() { # name, exit code, log
   if [ "$2" = 0 ]; then say "GOOD $1: $(grep -v '^$' "$3" | tail -1 | cut -c1-300)"; else say "BAD $1 (ended with $2)"; tail -25 "$3" | cut -c1-300 | sed 's/^/   /'; fi
@@ -39,22 +41,29 @@ if [ -x /bin/python3 ]; then
     me DISPLAY=$X WINEPREFIX=$H/proton-test$b WINEDEBUG=err+all,fixme-all,+loaddll PROTON_LOG=1 PROTON_LOG_DIR=$D/back timeout 300 hearth-proton-run $D/t/d3d11-$b.exe "Z:\\run\\games\\back\\d3d11-$b.bmp" > $D/back/proton$b.log 2>&1
     c=$?; echo "proton ended with $c after $(( $(cut -d. -f1 /proc/uptime) - t0 )) s"; [ $c = 0 ] || ps -eo pid,etimes,args 2>/dev/null | grep -iE 'wine|\.exe|proton' | cut -c1-200 | head -20
     cat $D/back/d3d11-$b.bmp.txt >> $D/back/proton$b.log 2>/dev/null
-    grep -q ', right' $D/back/d3d11-$b.bmp.txt 2>/dev/null; judge "Proton runs a $b-bit Windows program that draws (DXVK)" $? $D/back/proton$b.log
+    grep -q 'as painted' $D/back/d3d11-$b.bmp.txt 2>/dev/null && ! grep -q WRONG $D/back/d3d11-$b.bmp.txt; judge "Proton runs a $b-bit Windows program that draws (DXVK)" $? $D/back/proton$b.log
     pkill -9 -f wineserver; pkill -9 -f '\.exe'; sleep 2
   done
 else say "SKIP Proton: no Python in this system (the qt part)"; fi
+# the network, as NetworkManager set it up
+n=0; while [ $n -lt 45 ] && ! getent hosts client-update.steamstatic.com > /dev/null 2>&1; do sleep 1; n=$((n+1)); done
+getent hosts client-update.steamstatic.com > $D/back/network.log 2>&1; judge "the internet answers (after $n s)" $? $D/back/network.log
+{ nmcli -t device; cat /etc/resolv.conf; cat /proc/net/route; } 2>&1 | head -30
 # Steam: Valve's launcher sets itself up, updates itself and gets to its sign-in window. Never signed in to.
 if [ -x /bin/Xwayland ] && [ -x /bin/tar ]; then
   me mkdir -p $H/.cache/hearth/steam; me cp $D/t/steam-launcher.tar.gz $H/.cache/hearth/steam/
   me hearth-steam get > $D/back/steam-get.log 2>&1; judge "Steam is set up (hearth-steam get)" $? $D/back/steam-get.log
   cat > /tmp/steam-try.sh <<S
-unset VK_DRIVER_FILES LD_LIBRARY_PATH
-hearth-steam run -cef-disable-gpu > $D/back/steam.log 2>&1 &
-s=0; while [ \$s -lt 110 ]; do sleep 10; s=\$((s+1)); $C/xnames > $D/back/windows.txt 2>&1
-  [ \$s = 30 ] && $C/xshot $D/back/steam-5min.ppm
-  if grep -qiE 'shown Sign in to Steam' $D/back/windows.txt; then sleep 30; $C/xshot $D/back/steam.ppm; echo SIGN-IN; break; fi
+# (no graphics card with Vulkan for Steam in here, which its box would have to bring along: gamescope's Vulkan layer stays out)
+unset VK_DRIVER_FILES LD_LIBRARY_PATH; export DISABLE_GAMESCOPE_WSI=1
+picture() { if [ $gs = 0 ]; then gamescopectl screenshot $D/back/\$1.png; sleep 3; else $C/xshot $D/back/\$1.ppm; fi; }
+hearth-steam run -cef-disable-gpu -nobreakpad > $D/back/steam.log 2>&1 & p=\$!
+s=0; while [ \$s -lt 110 ]; do sleep 10; s=\$((s+1)); $C/xnames > $D/back/windows.txt 2>&1; { echo "-- \$((s*10)) s"; cat $D/back/windows.txt; ps -eo pid,ppid,stat,args | grep -i '[s]team' | cut -c1-110 | head -12; } >> $D/back/steam-steps.log
+  kill -0 \$p 2>/dev/null || { echo "Steam ended by itself after \$((s*10)) s"; break; }
+  [ \$s = 30 ] && picture steam-5min
+  if grep -qiE 'shown Sign in to Steam' $D/back/windows.txt; then sleep 30; picture steam; echo SIGN-IN; break; fi
 done
-[ -e $D/back/steam.ppm ] || $C/xshot $D/back/steam.ppm
+[ -e $D/back/steam.ppm ] || [ -e $D/back/steam.png ] || picture steam-at-the-end
 hearth-steam run -shutdown; sleep 8
 S
   if [ $gs = 0 ]; then me timeout 1300 gamescope --backend headless -W 1280 -H 800 -- /bin/sh /tmp/steam-try.sh > $D/back/steam-try.log 2>&1
