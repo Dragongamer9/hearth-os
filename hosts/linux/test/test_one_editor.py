@@ -80,6 +80,13 @@ class WaysIn(unittest.TestCase):
         self.assertRegex(b, r'function reload\(\) \{ settling = true; draft = \[\];.*Qt\.callLater\(loadNow\); \}')
         self.assertIn('if (settling) { close(); return; }', b, 'nothing is kept before it has opened')
 
+    def test_going_to_another_tab_with_nothing_changed_keeps_nothing(self):
+        # Quick settings used to keep a lock screen that was only looked at, so it was in use from then on
+        b = read('BlockEditor.qml')
+        for tab in ('bardock', 'quick'):
+            self.assertIn('if (id === "%s") { if (scr && dirty) { se.keep("%s"); return; } if (scr) close(); else finish();' % (tab, tab), b)
+        self.assertIn('if (scr) { if (dirty) se.keep(id); else goTo(id); return; }', b)
+
     def test_no_function_has_a_propertys_name(self):
         # QML keeps the property and the function is never there: "Qt.callLater: first argument not a function" left the
         # editor empty in the second pictures

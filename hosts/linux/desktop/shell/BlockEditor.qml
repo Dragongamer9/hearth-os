@@ -775,7 +775,7 @@ PanelWindow {
         // Bar & dock: the bar and dock editor over the real bar (BarDockEdit.qml, desk-09)
         if (id === "bardock") { if (scr && dirty) { se.keep("bardock"); return; } if (scr) close(); else finish(); Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "open"]); return; }
         // Quick settings: edited on their own sheet, the same way (QuickAccess.qml)
-        if (id === "quick") { if (scr && (dirty || se.fresh)) { se.keep("quick"); return; } finish(); Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "quick", "edit"]); return; }
+        if (id === "quick") { if (scr && dirty) { se.keep("quick"); return; } if (scr) close(); else finish(); Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "quick", "edit"]); return; }
         if (id === "app") { menu = menu === "app" ? "" : "app"; return; }
         if (id === "desktop" && ScreenLayout.on && !ScreenLayout.failed) id = "screen";   // the desktop you're on is a whole-screen one
         if (id === surf) return;
