@@ -9,8 +9,8 @@ permissions: { contents: read, actions: read }
 concurrency: { group: scratch-devices-try, cancel-in-progress: true }
 env:
   # KERNEL_RUN: a run of this file whose kernel is used (empty: BUILT's, built again when what it's made from changed).
-  KERNEL_RUN: ''
-  TESTS: '45-games-nvidia 63-nvidia'
+  KERNEL_RUN: '51457269795'
+  TESTS: '45-games-nvidia 61-parts-covered 63-nvidia 64-send-logs 62-start-picture'
 jobs:
   try:
     runs-on: ubuntu-24.04
@@ -57,4 +57,4 @@ jobs:
       - name: What the starts said
         if: ${{ !cancelled() }}
         run: for f in out/install-test/*.txt; do echo "::group::$(basename $f)"; tail -${LINES_KEPT:-150} $f | cut -c1-400; echo "::endgroup::"; done
-# run r2-2
+# run r2-3
