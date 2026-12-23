@@ -2,6 +2,8 @@
 // every place a block goes: the desktop, Today, the gallery's live previews, the room cards and the editor, so a block
 // looks the same everywhere. It reads its size and redraws for it (a weather block: 38° → the next hours → five days).
 // Everything is read live and only while the face is shown (red flags 18, 19); what can't be read says so.
+// This is the "card" shape (docs/BLOCKS.md): what a block knows is read once for all of them in BlockReads.qml, and any
+// other shape (BlockShape.qml) draws the same block from BlockKnows.qml.
 // A kind with no face of its own yet draws the 1.14 widget it grew from (Widget<Type>.qml); a "kept" block (one the
 // move found but this Mantel can't draw) says what it is, and nothing of it is lost.
 import QtQuick
@@ -34,17 +36,10 @@ Item {
     component Line: Text { color: Theme.text; font.family: Theme.font; elide: Text.ElideRight; textFormat: Text.PlainText }
     component Muted: Line { color: Theme.muted }
 
-    // ---- shared readings (each only while a face that needs it is shown)
-    property var weather: ({})
-    Process {
-        id: weatherRead
-        command: ["hearth-time", "--weather-summary"]
-        stdout: StdioCollector { onStreamFinished: { try { face.weather = JSON.parse(text.trim().split("\n").pop() || "{}"); } catch (e) { face.weather = {}; } } }
-    }
-    Timer { interval: 600000; repeat: true; triggeredOnStart: true; running: face.live && (face.kind === "clock" || face.kind === "weather" || face.kind === "stack"); onTriggered: weatherRead.running = true }
-    readonly property date now: clockTick.now
-    QtObject { id: clockTick; property date now: new Date() }
-    Timer { interval: 1000 * (60 - new Date().getSeconds()); repeat: true; running: face.live && face.kind === "clock"; onTriggered: { clockTick.now = new Date(); interval = 60000; } }
+    // ---- shared readings (BlockReads.qml: each read once, only while a face that needs it is shown)
+    BlockKnows { id: knows; block: face.block; live: face.live || face.preview && ["continue", "friends", "remote"].indexOf(face.kind) >= 0; onCfgSet: (k, v) => face.cfgSet(k, v) }
+    readonly property var weather: BlockReads.weather
+    readonly property date now: BlockReads.now
 
     Loader {
         id: body
@@ -53,7 +48,7 @@ Item {
             : face.kind === "media" ? mediaFace : face.kind === "downloads" || face.kind === "folder" ? filesFace : face.kind === "pcs" ? pcsFace
             : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "continue" || face.kind === "friends" || face.kind === "remote" ? playFace : face.kind === "jump" ? jumpFace
             : face.kind === "stack" ? stackFace : face.kind === "timer" ? timerFace : face.kind === "own" ? ownFace : face.kind === "kept" ? keptFace
-            : face.meta && face.meta.app === "hearth-files" ? filesOwnFace : face.meta && face.meta.widget ? widgetFace : keptFace
+            : ["app", "print", "jobs"].indexOf(face.kind) >= 0 ? sayFace : face.meta && face.meta.app === "hearth-files" ? filesOwnFace : face.meta && face.meta.widget ? widgetFace : keptFace
     }
 
     // ---- Clock and weather (desk-02): the time big, the date; the sky and °F; the next five hours when there's room
@@ -115,13 +110,7 @@ Item {
         id: calendarFace
         Item {
             id: cal
-            property var events: []
-            Process {
-                id: ev
-                command: ["python3", face.shellDir + "/hearth-widgets", "events"]
-                stdout: StdioCollector { onStreamFinished: { try { cal.events = JSON.parse(text.trim().split("\n").pop()).events || []; } catch (e) { cal.events = []; } } }
-            }
-            Timer { interval: 300000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: ev.running = true }
+            readonly property var events: BlockReads.events
             readonly property var next: { const n = Date.now(); return events.filter(e => e.start ? new Date(e.start).getTime() > n - 1800000 : (e.date || "") >= Qt.formatDate(new Date(), "yyyy-MM-dd")).slice(0, 2); }
             function soon(e) {
                 if (!e.start) return "All day";
@@ -160,9 +149,8 @@ Item {
         id: mediaFace
         RowLayout {
             id: md
-            readonly property var player: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values.find(p => p.canControl) || null
-            property real pos: player && player.positionSupported ? player.position : 0
-            Timer { interval: 1000; repeat: true; running: face.live && !!md.player && md.player.isPlaying; onTriggered: md.pos = md.player.position }   // (only while it plays)
+            readonly property var player: knows.player
+            readonly property real pos: knows.playedFor
             spacing: face.t(14)
             Rectangle {
                 Layout.preferredWidth: Math.min(parent.height, face.t(64)); Layout.preferredHeight: Layout.preferredWidth
@@ -208,17 +196,10 @@ Item {
         id: filesFace
         Item {
             id: fl
-            readonly property string dir: face.kind === "downloads" ? (Quickshell.env("HOME") + "/Downloads") : (face.cfg.folder || face.cfg.path || (Quickshell.env("HOME") + "/Downloads"))
-            property var files: []
-            property bool missing: false
-            Process {
-                id: ls
-                command: ["sh", "-c", 'cd "$1" 2>/dev/null || exit 3; ls -t -p | grep -v /$ | head -8; echo "--"; find . -maxdepth 1 -type f -newermt "-1 day" | wc -l', "sh", fl.dir]
-                stdout: StdioCollector { onStreamFinished: { const p = text.split("--"); fl.files = (p[0] || "").split("\n").filter(x => !!x); fl.fresh = parseInt((p[1] || "0").trim()) || 0; } }
-                onExited: code => fl.missing = code === 3
-            }
-            property int fresh: 0
-            Timer { interval: 30000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: ls.running = true }
+            readonly property string dir: knows.folderDir
+            readonly property var files: knows.files
+            readonly property bool missing: knows.missing
+            readonly property int fresh: knows.fresh
             function icon(n) { const e = (n.split(".").pop() || "").toLowerCase(); return ["png", "jpg", "jpeg", "webp", "gif"].indexOf(e) >= 0 ? "image" : ["mp3", "wav", "flac", "ogg"].indexOf(e) >= 0 ? "headphones" : ["zip", "7z", "rar", "gz", "xz"].indexOf(e) >= 0 ? "box" : "doc"; }
             RowLayout {
                 id: hd
@@ -256,15 +237,9 @@ Item {
         id: pcsFace
         Item {
             id: pcs
-            property var st: null
-            property bool down: false
-            property double at: 0
-            Process {
-                id: link
-                command: ["python3", face.shellDir + "/hearth-link-settings", "status"]
-                stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "{}"); pcs.st = r.error ? null : r; pcs.down = !!r.error; } catch (e) { pcs.st = null; pcs.down = true; } pcs.at = Date.now(); } }
-            }
-            Timer { interval: 60000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: link.running = true }
+            readonly property var st: BlockReads.link
+            readonly property bool down: BlockReads.linkDown
+            readonly property double at: BlockReads.linkAt
             readonly property var rows: {
                 if (!st) return [];
                 const me = st.me ? [{ name: st.me.name, line: "This PC", on: true }] : [];
@@ -299,20 +274,7 @@ Item {
         id: thisPcFace
         Item {
             id: tp
-            property var last: null
-            Process {
-                id: sample
-                command: ["python3", face.shellDir + "/hearth-tasks", "sample"]
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        try {
-                            const o = JSON.parse(text.trim().split("\n").pop()), t = o.totals || {}, g = (o.gpus || [])[0];
-                            tp.last = { cpu: t.cpu || 0, gpu: g ? (t.gpu || g.busy || 0) : -1, memUsed: o.mem ? o.mem.used : 0, memPct: o.mem && o.mem.total ? o.mem.used / o.mem.total * 100 : 0 };
-                        } catch (e) {}
-                    }
-                }
-            }
-            Timer { interval: 4000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: sample.running = true }
+            readonly property var last: BlockReads.sample
             RowLayout {
                 id: th
                 width: parent.width
@@ -438,29 +400,14 @@ Item {
     Component {
         id: timerFace
         ColumnLayout {
-            id: tmr
-            readonly property int minutes: Math.max(1, Number(face.cfg.minutes) || 5)
-            property double endsAt: 0
-            property double leftMs: minutes * 60000
-            property double now: Date.now()
-            readonly property double remaining: endsAt > 0 ? Math.max(0, endsAt - now) : leftMs
-            readonly property bool done: endsAt === 0 && leftMs === 0
-            function mmss(ms) { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
-            Timer {
-                interval: 500; repeat: true; running: tmr.endsAt > 0
-                onTriggered: {
-                    tmr.now = Date.now();
-                    if (tmr.remaining <= 0) { tmr.endsAt = 0; tmr.leftMs = 0; Quickshell.execDetached(["notify-send", "-a", "Timer", (face.cfg.label || "Timer") + ": time's up"]); }
-                }
-            }
             spacing: face.t(2)
             Muted { Layout.alignment: Qt.AlignHCenter; text: face.cfg.label || "Timer"; font.pixelSize: face.t(13) }
-            Line { Layout.alignment: Qt.AlignHCenter; text: tmr.done ? "Done" : tmr.mmss(tmr.remaining); font.pixelSize: face.t(40); font.weight: Font.Bold }
+            Line { Layout.alignment: Qt.AlignHCenter; text: knows.timerDone ? "Done" : knows.mmss(knows.remaining); font.pixelSize: face.t(40); font.weight: Font.Bold }
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: face.t(8)
                 Repeater {
-                    model: tmr.done ? ["Reset"] : [tmr.endsAt > 0 ? "Pause" : "Start", "+1 min"]
+                    model: knows.timerDone ? ["Reset"] : [knows.endsAt > 0 ? "Pause" : "Start", "+1 min"]
                     delegate: Rectangle {
                         required property var modelData
                         implicitWidth: tmrL.implicitWidth + face.t(26); implicitHeight: face.t(32); radius: height / 2
@@ -468,14 +415,45 @@ Item {
                         Text { id: tmrL; anchors.centerIn: parent; text: modelData; color: Theme.text; font.family: Theme.font; font.pixelSize: face.t(13); font.weight: Font.DemiBold }
                         MouseArea {
                             id: tmrMa; anchors.fill: parent; hoverEnabled: true; enabled: !face.preview; cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                tmr.now = Date.now();
-                                if (modelData === "Reset") { tmr.leftMs = tmr.minutes * 60000; }
-                                else if (modelData === "+1 min") { if (tmr.endsAt > 0) tmr.endsAt += 60000; else tmr.leftMs += 60000; }
-                                else if (tmr.endsAt > 0) { tmr.leftMs = tmr.remaining; tmr.endsAt = 0; }
-                                else tmr.endsAt = Date.now() + tmr.leftMs;
-                            }
+                            onClicked: knows.timerPress(modelData)
                         }
+                    }
+                }
+            }
+        }
+    }
+    // ---- An app, Print progress and What's moving (the shape system): their name, the big thing, a line, how far along,
+    // and what they can do; all of it from what the block knows
+    Component {
+        id: sayFace
+        ColumnLayout {
+            spacing: face.t(4)
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: face.t(8)
+                AppIcon { visible: face.kind === "app" && !!knows.entry; size: face.t(30); icon: knows.entry ? knows.icon : ""; appId: knows.entry ? knows.entry.id : "" }
+                Icon { visible: face.kind !== "app" || !knows.entry; name: face.kind === "app" ? "grid" : knows.icon; size: face.t(20); color: Theme.text }
+                Line { Layout.fillWidth: true; text: knows.title; font.pixelSize: face.t(17); font.weight: Font.Bold }
+                Line { visible: face.kind !== "app"; text: knows.value; font.pixelSize: face.t(17); font.weight: Font.Bold }
+            }
+            Line { Layout.fillWidth: true; text: knows.line; font.pixelSize: face.t(14); opacity: 0.85; wrapMode: Text.Wrap; maximumLineCount: 2 }
+            Rectangle {
+                visible: knows.progress >= 0
+                Layout.fillWidth: true; Layout.topMargin: face.t(4); implicitHeight: face.t(8); radius: height / 2; color: Qt.rgba(1, 1, 1, 0.22)
+                Rectangle { height: parent.height; radius: height / 2; color: Theme.accent; width: parent.width * Math.max(0, knows.progress) }
+            }
+            Item { Layout.fillHeight: true }
+            Row {
+                spacing: face.t(8)
+                Repeater {
+                    model: knows.can.slice(0, face.wide || face.big ? 2 : 1)
+                    delegate: Rectangle {
+                        id: canB
+                        required property var modelData
+                        width: canT.implicitWidth + face.t(24); height: face.t(30); radius: height / 2
+                        color: canMa.containsMouse ? Theme.tileOver : Theme.tile; border.width: 1; border.color: Theme.tileEdge
+                        Line { id: canT; anchors.centerIn: parent; text: canB.modelData.label; color: canB.modelData.danger ? Theme.danger : Theme.text; font.pixelSize: face.t(13); font.weight: Font.DemiBold }
+                        MouseArea { id: canMa; anchors.fill: parent; hoverEnabled: true; enabled: !face.preview; cursorShape: Qt.PointingHandCursor; onClicked: knows.act(canB.modelData.id) }
                     }
                 }
             }

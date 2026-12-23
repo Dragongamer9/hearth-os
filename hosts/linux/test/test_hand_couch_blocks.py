@@ -21,23 +21,25 @@ class CouchBlocks(unittest.TestCase):
 
     def test_continue_uses_the_games_pictures_and_plays_them(self):
         p = read('BlockFacePlay.qml')
-        self.assertIn('command: ["python3", pf.dir + "/hearth-games", "recent"]', p)
+        self.assertIn('command: ["python3", rd.dir + "/hearth-games", "recent"]', read('BlockReads.qml'))
         self.assertIn('source: gcard.modelData.cover || gcard.modelData.hero || gcard.modelData.icon || ""', p)
         self.assertIn('Quickshell.execDetached(["python3", pf.dir + "/hearth-games", "play", gcard.modelData.id])', p)
 
     def test_friends_and_remote_read_real_data_or_say_why(self):
         p = read('BlockFacePlay.qml')
-        self.assertIn('pf.dir + "/hearth-lockscreen", "friends"', p)
+        self.assertIn('rd.dir + "/hearth-lockscreen", "friends"', read('BlockReads.qml'))
         self.assertIn('(modelData.game ? "in " + modelData.game : "online")', p)
-        self.assertIn('pf.dir + "/hearth-link-settings", "status"', p)
+        self.assertIn('rd.dir + "/hearth-link-settings", "status"', read('BlockReads.qml'))
         self.assertIn('"Hearth Link isn\'t running, so your PCs can\'t be checked. Settings › Hearth › Your devices"', p)
         self.assertIn('"call", "settings", "page", "remote"', p, 'Stream it opens Remote play, a real page')
-        self.assertIn('running: pf.live || pf.preview', p, 'reads only while shown (red flag 19)')
+        self.assertIn('running: rd.on("games")', read('BlockReads.qml'), 'reads only while shown (red flag 19)')
+        self.assertIn('running: rd.on("friends")', read('BlockReads.qml'))
+        self.assertIn('running: rd.on("link")', read('BlockReads.qml'))
 
     def test_now_playing_shows_its_progress_only_while_playing(self):
         b = read('BlockFace.qml')
         self.assertIn('visible: !!md.player && md.player.lengthSupported && md.player.length > 0', b)
-        self.assertIn('running: face.live && !!md.player && md.player.isPlaying', b)
+        self.assertIn('running: kn.live && !!kn.player && kn.player.isPlaying', read('BlockKnows.qml'))
 
     def test_couch_ready_layout_has_the_boards_blocks(self):
         self.assertIn('couch: [["continue", 0, 0, 5, 4], ["clock", 5, 0, 4, 4], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 4, 6, 2], ["remote", 6, 4, 6, 2]]', read('blocks.js'))

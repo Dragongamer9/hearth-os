@@ -9,8 +9,9 @@
 //        x, y, w, h   in grid squares (the grid fits each screen: fit())
 //        float        true: may sit over other blocks (nothing else ever overlaps)
 //        items        a smart stack's blocks ([{ kind, cfg }]), taking turns (turn())
+//        shape        how it looks (block-shapes.js SHAPES); not there: the card
 //        from         where the one-time move found it ({ file, key }), kept so nothing is ever lost
-//   "s:<room>|<surface>": { pages, density, turns }   pages: how many; density: "snug" | "roomy"
+//   "s:<room>|<surface>": { pages, density, turns, world }   pages: how many; density: "snug" | "roomy"
 //   "moved": { "<old file>": "<when>" }               the one-time move (hearth-blocks-move) and what it moved
 // surface: desktop, bar, dock, lock, gamemode.home|library|quick, today, quick, app.<app id>.<page>
 // room: an activities.js room id ("default" is Desk).
@@ -74,6 +75,10 @@ var CATALOG = [
     { id: "tagged", name: "Tagged", line: "files with a tag", icon: "list", kind: "apps", app: "hearth-files", sizes: sz(["medium", "small", "wide"]) },
     { id: "network", name: "Network places", line: "shares on your PCs", icon: "globe", kind: "apps", app: "hearth-files", sizes: sz(["medium", "wide", "small"]) },
     { id: "bin", name: "Bin", line: "what's in it, Empty", icon: "trash", kind: "apps", app: "hearth-files", sizes: sz(["small", "medium"]) },
+    // The shape system (Dec 23, 2026; block-shapes.js): one app, a print, and everything that's running
+    { id: "app", name: "An app", line: "one app, and what's waiting", icon: "grid", kind: "apps", sizes: sz(["small", "medium", "wide"]) },
+    { id: "print", name: "Print progress", line: "your 3D printer, live", icon: "box", kind: "hearth", sizes: sz(["medium", "wide", "small"]) },
+    { id: "jobs", name: "What's moving", line: "copies, backups, prints", icon: "arrow-right", kind: "hearth", sizes: sz(["medium", "wide", "small"]) },
     { id: "own", name: "Your own", line: "made by your AI, boxed in", icon: "sparkle", kind: "ai", sizes: sz(["medium", "small", "wide", "large", "tall"]), legacy: ["own"] },
     // A block the move found but this Mantel can't draw (a newer Hearth's, a hand edit): kept as it was, shown as a
     // plain card that says so, and put back exactly as it was if it's ever moved back.
@@ -130,9 +135,11 @@ function normalize(id, rec) {
     var w = Math.max(1, Math.round(num(rec.w, t.sizes[0].w))), h = Math.max(1, Math.round(num(rec.h, t.sizes[0].h)));
     var items = (asList(rec.items) || []).filter(function (x) { return isObj(x) && info(x.kind); })
         .map(function (x) { return { kind: x.kind, cfg: isObj(x.cfg) ? x.cfg : {} }; });
-    return { id: id, kind: k, page: Math.max(0, Math.round(num(rec.page, 0))), x: Math.max(0, Math.round(num(rec.x, 0))),
+    var o = { id: id, kind: k, page: Math.max(0, Math.round(num(rec.page, 0))), x: Math.max(0, Math.round(num(rec.x, 0))),
              y: Math.max(0, Math.round(num(rec.y, 0))), w: w, h: h, float: rec.float === true, items: items,
              cfg: isObj(rec.cfg) ? rec.cfg : {}, from: isObj(rec.from) ? rec.from : null, wanted: rec.kind || "" };
+    if (typeof rec.shape === "string") o.shape = rec.shape;   // how it looks (block-shapes.js); none: the card, as ever
+    return o;
 }
 
 // The whole file → { rooms: { <room>: { <surface>: { blocks: [...], pages, density, turns } } }, moved, skipped }.
@@ -155,6 +162,7 @@ function parse(obj) {
             sl.density = v.density === "roomy" ? "roomy" : "snug";
             sl.turns = v.turns !== false;
             if (isObj(v.screen)) sl.screen = v.screen;
+            if (typeof v.world === "string") sl.world = v.world;   // the world this room shows (block-shapes.js worldOf)
             if (v.own === true) sl.own = true;          // quick settings: this room keeps its own set (quick.js)
             continue;
         }
@@ -243,6 +251,7 @@ function onPage(blocks, page) { return blocks.filter(function (b) { return b.pag
 function record(b) {
     var o = { kind: b.wanted && !info(b.wanted) ? b.wanted : b.kind, page: b.page || 0, x: b.x, y: b.y, w: b.w, h: b.h };
     if (b.float) o.float = true;
+    if (typeof b.shape === "string") o.shape = b.shape;
     if (b.items && b.items.length) o.items = b.items;
     o.cfg = b.cfg || {};
     if (b.from) o.from = b.from;

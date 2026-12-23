@@ -7,7 +7,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: pf
@@ -20,35 +19,12 @@ Item {
     component Line: Text { color: Theme.text; font.family: Theme.font; elide: Text.ElideRight; textFormat: Text.PlainText }
     component Muted: Line { color: Theme.muted }
 
-    // ---- data
-    property var games: []
-    property bool gamesRead: false
-    property var friends: null               // null: not read yet; { online: [...] }
-    property var link: null
-    property bool linkDown: false
-    Process {
-        id: gamesP
-        command: ["python3", pf.dir + "/hearth-games", "recent"]
-        stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "[]"); pf.games = Array.isArray(r) ? r : []; } catch (e) { pf.games = []; } pf.gamesRead = true; } }
-    }
-    Process {
-        id: friendsP
-        command: ["python3", pf.dir + "/hearth-lockscreen", "friends"]
-        stdout: StdioCollector { onStreamFinished: { try { const v = JSON.parse(text.trim().split("\n").pop() || "{}"); pf.friends = v && Array.isArray(v.online) ? v : { online: [] }; } catch (e) { pf.friends = { online: [] }; } } }
-    }
-    Process {
-        id: linkP
-        command: ["python3", pf.dir + "/hearth-link-settings", "status"]
-        stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "{}"); pf.link = r.error ? null : r; pf.linkDown = !!r.error; } catch (e) { pf.link = null; pf.linkDown = true; } } }
-    }
-    Timer {
-        interval: 300000; repeat: true; triggeredOnStart: true; running: pf.live || pf.preview
-        onTriggered: {
-            if (pf.kind === "continue" && !gamesP.running) gamesP.running = true;
-            if (pf.kind === "friends" && !friendsP.running) friendsP.running = true;
-            if (pf.kind === "remote" && !linkP.running) linkP.running = true;
-        }
-    }
+    // ---- data (BlockReads.qml: read once for every block that shows it)
+    readonly property var games: BlockReads.games
+    readonly property bool gamesRead: BlockReads.gamesRead
+    readonly property var friends: BlockReads.friends
+    readonly property var link: BlockReads.link
+    readonly property bool linkDown: BlockReads.linkDown
 
     Loader { anchors.fill: parent; sourceComponent: pf.kind === "continue" ? continueC : pf.kind === "friends" ? friendsC : pf.kind === "remote" ? remoteC : null }
 
