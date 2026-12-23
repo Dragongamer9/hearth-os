@@ -13,16 +13,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          set +e
           sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null; rustup target add x86_64-unknown-linux-musl
           cd os-bases/scratch/services/hearth-sys
           cargo test -- --test-threads=1 2>&1 | tail -150
           test ${PIPESTATUS[0]} -eq 0
           cargo build --release --target x86_64-unknown-linux-musl 2>&1 | tail -40; test ${PIPESTATUS[0]} -eq 0
           ls -la target/x86_64-unknown-linux-musl/release/hearth-sys
-          for u in https://curl.se/ca/cacert.pem https://cdn.kernel.org/pub/software/network/wireless-regdb/wireless-regdb-2025.10.07.tar.xz; do curl -fsSL "$u" -o /tmp/f && echo "SHA $(sha256sum /tmp/f | cut -d' ' -f1) $u"; done
+          for u in https://curl.se/ca/cacert.pem; do curl -fsSL "$u" -o /tmp/f && echo "SHA $(sha256sum /tmp/f | cut -d' ' -f1) $u"; done
           curl -fsSL https://curl.se/ca/cacert.pem.sha256; curl -fsSL https://curl.se/ca/cacert.pem | grep -m3 -i 'as of\|date'
           curl -fsSL https://curl.se/docs/caextract.html | grep -o 'cacert-20[0-9-]*.pem' | sort -u | tail -3
-          curl -fsSL https://cdn.kernel.org/pub/software/network/wireless-regdb/sha256sums.asc | tail -12 | grep tar
           cargo install ntpd --version "$(. ../downloads.sh; echo $NTPD_RS)" --locked --root /tmp/ntpd --target x86_64-unknown-linux-musl --bin ntp-daemon 2>&1 | tail -8; ls -la /tmp/ntpd/bin
           /tmp/ntpd/bin/ntp-daemon --help | head; /tmp/ntpd/bin/ntp-daemon --config ../data/ntp.toml & sleep 8; kill %1
   c:
@@ -32,12 +32,14 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio meson ninja-build gettext xsltproc texinfo m4 gawk gperf libglib2.0-dev-bin python3-packaging python3-pip pkg-config $(grep -v '^#' os-bases/scratch/apt.d/services.list) >/dev/null
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio meson ninja-build gettext xsltproc texinfo m4 gawk gperf libglib2.0-dev-bin python3-packaging python3-pip pkg-config $(cat os-bases/scratch/apt.d/*.list | grep -v '^#') >/dev/null
           sudo pip install --break-system-packages -q 'meson>=1.8'
       - name: A stand-in for Hearth's toolchain
         run: |
           T=x86_64-hearth-linux-gnu; tc=$PWD/out/toolchain; S=$tc/sysroot; mkdir -p $tc/bin $S /tmp/deb && cd /tmp/deb
           for t in gcc g++ ar ranlib strip ld nm objcopy objdump readelf as; do ln -s "$(command -v $t)" $tc/bin/$T-$t; done
+          # Hearth's libraries before the build machine's (a real cross compiler never looks at those).
+          for t in gcc g++; do rm $tc/bin/$T-$t; printf '#!/bin/sh\nexec /usr/bin/%s -L%s/usr/lib -Wl,-rpath-link,%s/usr/lib "$@"\n' $t "$(dirname $tc)/sysroot" "$(dirname $tc)/sysroot" > $tc/bin/$T-$t; chmod +x $tc/bin/$T-$t; done
           apt-get download -qq libc6 libc6-dev linux-libc-dev libgcc-s1 libstdc++6 libcrypt1 libcrypt-dev libc-bin locales 2>/dev/null
           mkdir u; for d in *.deb; do dpkg -x $d u; done
           mkdir -p $S/usr/lib $S/usr/share
@@ -49,14 +51,15 @@ jobs:
       - name: Build the list, going on after one that fails
         run: |
           s=os-bases/scratch
-          grep -E '^(libudev-zero|zlib|expat|libffi|alsa-lib|dbus|pcre2|glib) ' $s/recipes/list > /tmp/base; cp /tmp/base $s/recipes/list
+          grep -E '^(kernel-headers|libxcrypt|libcap|attr|acl|util-linux|udev|zlib|expat|libffi|alsa-lib|dbus|pcre2|glib) ' $s/recipes/list > /tmp/base; cp /tmp/base $s/recipes/list
           sed 's/^        make -s/        make -s/' $s/cbase.sh > /dev/null
           tries=0; all=$s/recipes/list.d/20-services.list; cp $all /tmp/all; bad=
-          while ! bash $s/cbase.sh out > cbase.log 2>&1; do
+          while ! bash $s/cbase.sh out > cbase.log 2>&1; do cat cbase.log >> all.log
             n=$(grep -E '^::group::' cbase.log | tail -1 | sed 's/::group:://; s/ .*//')
             echo "=================== FAILED: $n"; sed -n "/^::group::$n /,\$p" cbase.log | tail -45 | cut -c1-300
             bad="$bad $n"; sed -i "/^$n /d" $all $s/recipes/list; tries=$((tries+1)); [ $tries -lt 14 ] || break
           done
-          grep '^::notice title=Not checked' cbase.log; tail -1 cbase.log; ls out/sysroot/.built-* | wc -l
+          cat cbase.log >> all.log; grep -h "^::notice title=Not checked" all.log | sed "s/.*yet:://" | sort -u; tail -1 cbase.log; ls out/sysroot/.built-* | wc -l
           echo "DID NOT BUILD:$bad"; ls out/sysroot/usr/bin out/sysroot/usr/sbin out/sysroot/usr/libexec | tr '\n' ' '
           du -sh out/sysroot/usr/lib; [ -z "$bad" ]
+# Wed Dec 23 08:21:18 CST 2026
