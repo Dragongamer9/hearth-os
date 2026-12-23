@@ -6,7 +6,8 @@ on:
   push:
     branches: ['hearth/scratch-install']
     paths: ['os-bases/scratch/install/app/**', '.github/workflows/scratch-install-app.yml']
-permissions: { contents: read }
+# write: the pictures go to the draft release hearth-scratch-pictures, as scratch-base.yml's do (never a release)
+permissions: { contents: write }
 concurrency: { group: scratch-install-app, cancel-in-progress: true }
 jobs:
   app:
@@ -29,3 +30,12 @@ jobs:
           done; done; ls -la shots
       - uses: actions/upload-artifact@v4
         with: { name: installer-screens, path: shots, retention-days: 7 }
+      - name: The pictures, on the draft release hearth-scratch-pictures
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd shots; all="welcome internet drive erase erase-free you keyboard time review installing done failed"
+          for size in 1280x800 1920x1080; do
+            montage $(for s in $all; do echo "$s-$size.png"; done | head -6) -tile 2x3 -geometry 960x+8+8 "hearth-scratch-installer-1-$size.png"
+            montage $(for s in $all; do echo "$s-$size.png"; done | tail -6) -tile 2x3 -geometry 960x+8+8 "hearth-scratch-installer-2-$size.png"
+          done
+          gh release upload hearth-scratch-pictures hearth-scratch-installer-*.png --clobber
