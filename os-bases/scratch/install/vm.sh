@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; out="$(realpath "$1")"
 w="${out:?}/install-test"; mkdir -p "$w"
-fail() { echo "FAILED: $*"; for l in "$w"/*.txt; do [ -f "$l" ] && { echo "--- $(basename "$l")"; tail -25 "$l"; }; done; exit 1; }
+fail() { echo "FAILED: $*"; for l in "$w"/*.txt; do [ -f "$l" ] && { echo "--- $(basename "$l")"; tail -25 "$l"; }; done; echo "FAILED: $*"; exit 1; }
 
 # The system the tests start: Hearth as built, with a key made here in place of the owner's (nothing signed here can ever
 # be used by a real Hearth, and the owner's key is never near this).
@@ -45,6 +45,7 @@ PY
 }
 
 # A log's text, with the kernel's own messages that landed in the middle of another line taken out of it.
-said() { perl -0pe 's/(?<=[^\n])\[ *\d+\.\d{6}\] [^\n]*\n//g' "$w/$1.txt"; }
+# Several can land in one place, one after the other: all of them go.
+said() { perl -0pe 's/(?<=[^\n])(?:\[ *\d+\.\d{6}\] [^\n]*\n)+//g' "$w/$1.txt"; }
 has() { grep -qF -- "$2" <<<"$(said "$1")" || fail "$1 doesn't say: $2"; }
 hasnt() { ! grep -qF -- "$2" <<<"$(said "$1")" || fail "$1 says: $2"; }
