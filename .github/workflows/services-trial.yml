@@ -93,4 +93,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: "pictures-${{ matrix.what }}", path: "*.log\n*.png", if-no-files-found: ignore }
-# (run again by changing this line: 7)
+# (run again by changing this line: 8)
