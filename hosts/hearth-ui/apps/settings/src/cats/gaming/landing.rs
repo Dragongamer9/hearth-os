@@ -287,9 +287,5 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     if st.hhd.get("running").and_then(Value::as_bool) != Some(false) {
         v.push(link_row(&p, G::Power, "Handheld", "Power limit, fans, lights and back buttons (Handheld Daemon)", M::Go("handheld")));
     }
-    // a KWin page: off KWin it could never work (the owner, Nov 28)
-    if crate::shared::kwin_desktop() {
-        v.push(link_row(&p, G::Display, "Full-screen games & X11 apps", "Tearing in full-screen games, keys X11 apps can see, scaling X11 apps", M::Go("kwin-games")));
-    }
     page(v)
 }

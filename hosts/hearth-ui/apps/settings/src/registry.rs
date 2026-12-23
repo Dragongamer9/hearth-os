@@ -4,7 +4,7 @@
 //! its category as "Coming next" and open nothing until it's built. The controller look (layout B) groups the
 //! categories in 8 tabs (TABS, as settings-pages.js), each listing its pages on the left.
 
-pub use crate::pages_list::{CATEGORIES, HEARTH_CATS, PAGES};
+pub use crate::pages_list::{ALIASES, CATEGORIES, HEARTH_CATS, OWN_APPS, PAGES};
 
 #[derive(Debug)]
 pub struct Page {
@@ -17,6 +17,10 @@ pub struct Page {
     pub hidden: bool,
     pub landing: bool,
     pub live: bool,
+    /// Several pages in one: what the page is called (its parts name it as their parent).
+    pub together: &'static str,
+    /// It opens in a window of its own (Home server's pages, an app's settings).
+    pub window: bool,
 }
 
 pub fn page(id: &str) -> Option<&'static Page> {
@@ -49,10 +53,70 @@ pub const TABS: &[(&str, &str, &[&str])] = &[
     ("gaming", "Gaming", &["gaming"]),
     ("look", "Look", &["pers"]),
     ("accounts", "Accounts", &["accounts", "privacy"]),
-    // Hearth's own sections (red flag 24), and the home server
-    ("hearth", "Hearth", &["gamemode", "remote", "link", "hnet", "ai", "rooms", "memory", "store", "g15", "cooler", "helper", "help", "trivet", "firebox", "printers3d"]),
+    ("hearth", "Hearth", &["link", "remote", "ai", "rooms", "help"]),
     ("server", "Server", &["hs"]),
 ];
+
+// ---- pages that are one page now (docs/mockups/settings-rework, Dec 22, 2026)
+
+/// The page several pages were put together in: `id`'s own, or the one it's in. None: a page by itself.
+pub fn together(id: &str) -> Option<&'static Page> {
+    let id = match id {
+        "sec-ai" => "ai",
+        "sec-remote" => "remote-play-desktop",
+        "sec-link" => "link",
+        x => x,
+    };
+    let p = page(id)?;
+    if p.hidden || p.window {
+        return None;
+    }
+    let head = if p.parent.is_empty() { p } else { page(p.parent)? };
+    (!head.together.is_empty()).then_some(head)
+}
+
+/// Its parts, in order: (the page, its name, its line). A part this PC can't use isn't there.
+pub fn parts_of(head: &'static Page) -> Vec<(&'static str, &'static str, &'static str)> {
+    let mut v: Vec<(&'static str, &'static str, &'static str)> = match head.id {
+        "ai" => vec![("sec-ai", "AI on this PC", "What's running, and which AI Hearth uses")],
+        "remote-play-desktop" => vec![("sec-remote", "At a glance", "On or off, and who can connect")],
+        "link" => vec![("sec-link", "Paired devices", "Every device you've paired, and what it shares"), ("link", "Hearth Link", "Pair, send files, share the clipboard and your games")],
+        _ => vec![(head.id, head.label, head.desc)],
+    };
+    v.extend(PAGES.iter().filter(|p| p.parent == head.id && !p.hidden && !p.window && here(p.id)).map(|p| (p.id, p.label, p.desc)));
+    v
+}
+
+/// The name on the page's own row and title: what it was put together as, else its own.
+pub fn name(p: &'static Page) -> &'static str {
+    if p.together.is_empty() { p.label } else { p.together }
+}
+
+/// Which window a page is in when it isn't Settings' own: Home server's, or an app's settings.
+pub fn window_of(id: &str) -> Option<&'static str> {
+    let p = page(id)?;
+    p.window.then_some(if p.cat == "hs" { "hs" } else { p.id })
+}
+
+/// A part of the PC that only some have: listed only on one that has it (looked for once, only reading /sys).
+pub fn here(id: &str) -> bool {
+    use std::sync::OnceLock;
+    fn any(dir: &str, f: impl Fn(&std::path::Path) -> bool) -> bool {
+        std::fs::read_dir(dir).map(|r| r.flatten().any(|e| f(&e.path()))).unwrap_or(false)
+    }
+    static HAND: OnceLock<bool> = OnceLock::new();
+    static TB: OnceLock<bool> = OnceLock::new();
+    static PEN: OnceLock<bool> = OnceLock::new();
+    if std::env::var("HEARTH_SETTINGS_ALL").is_ok_and(|v| v == "1") {
+        return true; // the pictures and tests: every page
+    }
+    match id {
+        "handheld" => *HAND.get_or_init(crate::data::is_handheld),
+        "thunderbolt" => *TB.get_or_init(|| any("/sys/bus/thunderbolt/devices", |_| true)),
+        "tablet" => *PEN.get_or_init(|| std::fs::read_to_string("/proc/bus/input/devices").map(|t| crate::data::has_pen(&t)).unwrap_or(false)),
+        _ => true,
+    }
+}
 
 /// The tab a page is in (settings-pages.js tabOf).
 pub fn tab_of(id: &str) -> usize {
@@ -76,7 +140,7 @@ pub fn tab_pages(tab: usize) -> Vec<&'static Page> {
                 out.push(l);
             }
         }
-        for p in PAGES.iter().filter(|p| p.cat == *cat && !p.landing && !p.hidden && p.parent.is_empty() && !p.live && built(p.id) && !crate::shared::unused_page(p.id)) {
+        for p in PAGES.iter().filter(|p| p.cat == *cat && !p.landing && !p.hidden && !p.window && p.parent.is_empty() && !p.live && built(p.id) && here(p.id)) {
             if !out.iter().any(|x| x.id == p.id) {
                 out.push(p);
             }
@@ -113,6 +177,10 @@ pub fn resolve(arg: &str) -> Option<(&'static str, String)> {
     if let Some(p) = page(id) {
         return Some((p.id, part));
     }
+    // An old name: what has it now
+    if let Some((_, now)) = ALIASES.iter().find(|(old, _)| *old == id) {
+        return page(now).map(|p| (p.id, part));
+    }
     // A section's front page ("sec-system", cats/sections.rs; "sec-ai", cats/ai.rs).
     if let Some(sec) = crate::cats::sections::PAGES.iter().chain(crate::cats::ai::PAGES.iter()).find(|x| **x == id) {
         return Some((sec, part));
@@ -125,7 +193,9 @@ mod tests {
     use super::*;
     #[test]
     fn every_category_and_page_is_there() {
-        assert_eq!(CATEGORIES.len(), 28);
+        // docs/mockups/settings-rework: 28 sections became 18
+        assert_eq!(CATEGORIES.iter().map(|c| c.1).collect::<Vec<_>>(), ["Home", "System", "Bluetooth & devices", "Network & internet", "Personalization", "Apps", "Accounts", "Time & language", "Gaming & Game Mode", "Accessibility", "Privacy & security", "Updates", "Your devices", "Remote play", "AI", "Rooms", "Home server", "Help"]);
+        assert_eq!(HEARTH_CATS, ["link", "remote", "ai", "rooms", "hs", "help"]);
         for c in CATEGORIES {
             assert!(page(c.2).is_some(), "{} has no landing page {}", c.0, c.2);
         }
@@ -138,23 +208,46 @@ mod tests {
     }
 
     #[test]
-    fn hearth_features_are_in_their_own_sections() {
-        // Red flag 24 (the owner, Dec 3, 2026): nothing Hearth adds sits inside a standard Windows 11 section.
-        for id in ["memory", "hearth-memory", "rooms", "couch-desk-away", "remote-desktop", "remote", "hs-tailscale", "hearth-network", "g15", "cooler-screen", "hearth-helper", "trivet", "firebox", "printers3d", "store", "claude", "steam", "startup-animation", "gameperf", "handheld", "controller", "player-count", "install"] {
-            let p = page(id).unwrap_or_else(|| panic!("{id} isn't a page"));
-            assert!(HEARTH_CATS.contains(&p.cat), "{id} is in {} (a standard section): it needs its own Hearth section", p.cat);
+    fn nothing_of_kde_or_kwin_is_left_but_what_works_here() {
+        // The owner, Dec 22, 2026: "lots of stuff in it that should not" be. Deleted, not only hidden.
+        assert!(!PAGES.iter().any(|p| p.id.starts_with("kwin-")));
+        let kde: Vec<&str> = PAGES.iter().filter(|p| p.id.starts_with("kde-")).map(|p| p.id).collect();
+        assert_eq!(kde.len(), 3, "{kde:?}");
+        for (old, now) in [("kwin-effects", "windows"), ("couch-desk-away", "rooms"), ("player-count", "privacy"), ("gaming", "game-mode"), ("your-desktop", "desktop-layout"), ("mouse-buttons", "mouse")] {
+            assert_eq!(resolve(old).map(|r| r.0), Some(now), "a link to {old} still opens something");
         }
-        assert_eq!(&CATEGORIES[..12].iter().map(|c| c.1).collect::<Vec<_>>(), &["Home", "System", "Bluetooth & devices", "Network & internet", "Personalization", "Apps", "Accounts", "Time & language", "Gaming", "Accessibility", "Privacy & security", "Updates"]);
-        assert!(CATEGORIES[12..].iter().all(|c| HEARTH_CATS.contains(&c.0)), "the Hearth sections come after Windows 11's");
+    }
+
+    #[test]
+    fn pages_put_together_are_one_page() {
+        let of = |id: &str| together(id).map(|h| parts_of(h).iter().map(|x| x.0).collect::<Vec<_>>()).unwrap_or_default();
+        assert_eq!(of("sound"), ["sound", "sound-speakers", "sound-apps", "push-to-talk", "sounds"]);
+        assert_eq!(of("push-to-talk"), of("sound"), "a link to one part opens the page with that part open");
+        assert_eq!(of("bluetooth").len(), 3);
+        assert_eq!(of("printers").len(), 5);
+        assert_eq!(of("region").len(), 5);
+        assert_eq!(of("clipboard"), ["clipboard", "search"]);
+        assert_eq!(of("sec-link")[..2], ["sec-link", "link"]);
+        assert!(of("windows").contains(&"firebox"));
+        assert!(together("wifi").is_none() && together("hs-shares").is_none());
+        // about 70 rows to look through, not 150
+        let rows = PAGES.iter().filter(|p| p.parent.is_empty() && !p.hidden && !p.window && !p.landing).count();
+        assert!(rows < 60, "{rows}");
+    }
+
+    #[test]
+    fn an_apps_settings_and_the_home_server_have_their_own_window() {
+        assert_eq!(window_of("hs-backups"), Some("hs"));
+        assert_eq!(window_of("cooler-screen"), Some("cooler-screen"));
+        assert_eq!(window_of("hs-overview"), None, "Settings keeps one page: on or off, and Open");
+        assert_eq!(window_of("sound"), None);
+        assert!(OWN_APPS.iter().any(|a| a.0 == "trivet") && page("trivet").is_none());
     }
 
     #[test]
     fn every_page_of_mantels_settings_is_built() {
-        // Nothing is left as "Coming next": every page of Mantel's Settings (settings-pages.js, pages_list.rs) and of
-        // KDE's System Settings (kde-settings.json) is drawn here; the categories' own pages are their lists.
         let missing: Vec<&str> = PAGES.iter().filter(|p| !p.landing && !built(p.id)).map(|p| p.id).collect();
         assert!(missing.is_empty(), "pages not built yet: {missing:?}");
-        assert!(PAGES.len() > 150, "{}", PAGES.len());
     }
 
     #[test]
@@ -169,7 +262,7 @@ mod tests {
         assert_eq!(TABS[tab_of("wifi")].0, "network");
         let sys: Vec<&str> = tab_pages(1).iter().map(|p| p.id).collect();
         assert!(sys.contains(&"display") && sys.contains(&"home"), "{sys:?}");
-        assert!(sys.iter().position(|x| *x == "display") < sys.iter().position(|x| *x == "home"));
+        assert!(!sys.contains(&"cooler-screen"), "an app's settings are behind its gear");
         assert!(!sys.contains(&"quick"));
         assert_eq!(top_of("sound-apps"), "sound");
     }

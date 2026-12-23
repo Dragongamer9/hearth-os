@@ -16,6 +16,8 @@ pub struct Shared {
     pub note: String,
     /// A page to open after this update (a module's "go to …").
     pub go: Option<&'static str>,
+    /// Home server's own window asked for (its one page's Open button).
+    pub home_server: bool,
     /// Read the change history again after this update (a setting was changed).
     pub reread_history: bool,
     /// The part of the page asked for (`hearth-settings keyboard:osk`), for the page to scroll to or open.
@@ -54,6 +56,7 @@ impl Shared {
             error: String::new(),
             note: String::new(),
             go: None,
+            home_server: false,
             reread_history: false,
             part: String::new(),
             big: false,
@@ -115,71 +118,8 @@ pub fn read_desktop() -> Map<String, Value> {
     }
 }
 
-/// Whether this desktop is on KWin (KDE Plasma, or Mantel on KWin): KWin's own pages and rows (Window effects, Virtual
-/// desktops, Tiling, Screen edges, Window behaviour, Window rules, Display's HDR on the desktop…) are shown only then.
-/// KWin is retired and Mantel runs on labwc, so elsewhere they could never work (the owner, Nov 28: "every button in
-/// the settings have to work").
+/// Whether this desktop is on KWin: a few rows only KWin has are shown only then. (KWin's and KDE's own pages came out
+/// on Dec 22, 2026: docs/mockups/settings-rework.)
 pub fn kwin_desktop() -> bool {
     std::env::var("HEARTH_WM").map(|v| v == "kwin").unwrap_or(false) || std::env::var("XDG_CURRENT_DESKTOP").map(|v| v.to_uppercase().contains("KDE")).unwrap_or(false)
-}
-
-/// A KWin-only page (its id starts with kwin-), hidden from lists and search off KWin.
-pub fn kwin_page(id: &str) -> bool {
-    id.starts_with("kwin-")
-}
-
-/// KDE pages only KDE Plasma or KWin use (KRDP, KRunner, the task switcher, title bars...). Hearth OS on Debian has
-/// neither, so they're hidden from lists and search there: a setting that's saved and never used is a control that
-/// does nothing (red flag 17; the owner, Dec 5: "ALL SETTINGS must work", after KRDP's switch did nothing). The other
-/// KDE pages (your folders, fonts, colour profiles, trash...) stay; their rows say when nothing here uses them.
-pub const KDE_DESKTOP_PAGES: &[&str] = &[
-    "kde-settings", "kde-workspace", "kde-plasma-style", "kde-global-theme", "kde-decorations", "kde-screenlock",
-    "kde-session", "kde-renderer", "kde-feedback", "kde-tabbox", "kde-krunner", "kde-updates", "kde-kwin-scripts",
-    "kde-kded", "kde-activities", "kde-nighttime", "kde-plasmakeyboard", "kde-gamecontroller", "kde-krdp",
-    "kde-shortcuts", "kde-push", "kde-store", "kde-hdr",
-];
-
-/// Is KDE Plasma or KWin installed on this PC (looked for once)?
-pub fn kde_installed() -> bool {
-    static K: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *K.get_or_init(|| {
-        if let Ok(v) = std::env::var("HEARTH_KDE_INSTALLED") {
-            return v == "1";
-        }
-        let path = std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".into());
-        ["plasmashell", "kwin_wayland"].iter().any(|b| path.split(':').any(|d| std::path::Path::new(d).join(b).exists()))
-    })
-}
-
-/// Hidden from lists and search on this PC: a KWin page off KWin, or a KDE desktop page without KDE.
-pub fn unused_page(id: &str) -> bool {
-    unused_page_on(id, kwin_desktop(), kde_installed())
-}
-
-pub fn unused_page_on(id: &str, kwin: bool, kde: bool) -> bool {
-    (kwin_page(id) && !kwin) || (KDE_DESKTOP_PAGES.contains(&id) && !kde)
-}
-
-#[cfg(test)]
-mod unused_tests {
-    use super::*;
-
-    #[test]
-    fn kde_desktop_pages_are_hidden_on_a_pc_without_kde() {
-        // The owner's laptop (Dec 5): Hearth OS on Debian, Mantel on labwc, no KDE. Remote desktop (RDP) was listed
-        // in System and its switch did nothing.
-        assert!(unused_page_on("kde-krdp", false, false));
-        assert!(unused_page_on("kde-tabbox", false, false));
-        assert!(unused_page_on("kwin-rules", false, false));
-        assert!(!unused_page_on("kde-krdp", false, true), "shown where KDE is installed");
-        assert!(!unused_page_on("kwin-rules", true, true));
-        // Pages that work without KDE stay.
-        for id in ["kde-locations", "kde-fontinst", "kde-colord", "kde-info", "system-display"] {
-            assert!(!unused_page_on(id, false, false), "{id}");
-        }
-        // Every one listed is a real KDE page.
-        for id in KDE_DESKTOP_PAGES {
-            assert!(crate::cats::kde::PAGES.contains(id), "{id}");
-        }
-    }
 }

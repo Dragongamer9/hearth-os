@@ -665,6 +665,43 @@ pub fn setting_name(k: &str) -> String {
     .to_string()
 }
 
+/// A handheld (ROG Ally, Legion Go, Steam Deck, MSI Claw, Ayaneo, GPD…), from what its maker wrote in it.
+pub fn is_handheld() -> bool {
+    let r = |f: &str| hearth_ui::run::read_text(std::path::Path::new(&format!("/sys/class/dmi/id/{f}"))).unwrap_or_default();
+    handheld_name(&format!("{} {} {}", r("sys_vendor"), r("product_name"), r("board_name")))
+}
+pub fn handheld_name(n: &str) -> bool {
+    let n = n.to_lowercase();
+    ["rog ally", "rog xbox ally", "rc71l", "rc72l", "rc73", "legion go", "83e1", "jupiter", "galileo", "claw", "ayaneo", "ayn ", "gpd win", "g1617", "g1618", "g1619", "onexplayer", "onexfly", "loki"].iter().any(|x| n.contains(x))
+}
+
+/// A pen tablet or a pen on the screen (/proc/bus/input/devices); Hearth's own virtual ones don't count.
+pub fn has_pen(devices: &str) -> bool {
+    devices.lines().filter_map(|l| l.strip_prefix("N: Name=\"")).map(|n| n.trim_end_matches('"').to_lowercase()).any(|n| {
+        !n.contains("hearth") && !n.contains("virtual") && !n.contains("touchpad") && (n.ends_with(" pen") || n.contains("stylus") || n.contains("tablet") || n.contains("huion") || n.contains("xp-pen") || n.contains("wacom") || n.contains("gaomon"))
+    })
+}
+
+/// A program on this PC: the Store's copy in your home folder, or the system's.
+pub fn have_app(cmd: &str) -> bool {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let path = std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".into());
+    std::iter::once(format!("{home}/.local/bin")).chain(path.split(':').map(String::from)).any(|d| std::path::Path::new(&d).join(cmd).exists())
+}
+
+#[cfg(test)]
+mod parts_tests {
+    use super::*;
+    #[test]
+    fn only_listed_on_a_pc_that_has_it() {
+        assert!(handheld_name("ASUSTeK COMPUTER INC. ROG Ally RC71L_RC71L RC71L"));
+        assert!(handheld_name("Valve Jupiter Jupiter"));
+        assert!(!handheld_name("ASUSTeK COMPUTER INC. TUF Gaming A15 FA507"));
+        assert!(has_pen("I: Bus=0003\nN: Name=\"Wacom Intuos S Pen\"\n"));
+        assert!(!has_pen("N: Name=\"ELAN Touchpad\"\nN: Name=\"Hearth virtual tablet\"\nN: Name=\"Sleep Button\"\n"));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

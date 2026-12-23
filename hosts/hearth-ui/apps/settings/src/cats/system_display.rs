@@ -717,12 +717,6 @@ pub fn view(a: &App) -> El<'_> {
             let g = st.num.get("gamut").copied().unwrap_or(vf(o, "sdrGamut.value", 0.0) as f32);
             c = c.push(srow(&p, G::Palette, "Colour intensity", format!("{}% · ordinary apps and videos while HDR is on: left is accurate, right more vivid", g.round()), slider_f32(g, 0.0..=100.0, 1.0, |v| Msg::Num("gamut", v), Msg::NumDone("gamut"))));
         }
-        if k && vb(o, "hdrCal.capable") {
-            let peak = vf(o, "hdrCal.peakSet", 0.0);
-            let shown = if peak > 0.0 { peak } else { vf(o, "hdrCal.peak", 0.0) };
-            // Hearth's own calibration (cats/kde.rs, as Mantel's HdrCalibrate.qml): no KDE window.
-            c = c.push(link_row(&p, G::Display, "Calibrate HDR", format!("Brightest {} nits{} · three steps with test pictures", shown.round(), if peak > 0.0 { " (calibrated)" } else { " (what the screen says)" }), Msg::Go("kde-hdr")));
-        }
     }
     if k && vb(o, "edr.capable") {
         let pol = vs(o, "edr.policy");

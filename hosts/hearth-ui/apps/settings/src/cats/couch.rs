@@ -23,7 +23,7 @@ use iced::widget::{column, container, mouse_area, row, text_input, Column, Row, 
 use iced::{mouse, Color, Element, Length, Point, Rectangle, Renderer, Size, Subscription, Task, Theme};
 use serde_json::{json, Map, Value};
 
-pub const PAGES: &[&str] = &["rooms", "couch-desk-away"];
+pub const PAGES: &[&str] = &["rooms"];
 
 pub const COLORS: &[&str] = &["#f2b01e", "#ff8a3d", "#e8344e", "#8b5cf6", "#2f6bff", "#14b8c6", "#16b97a"];
 const PRESETS: &[(&str, &str, &str, &str)] = &[

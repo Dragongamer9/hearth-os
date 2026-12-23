@@ -438,7 +438,6 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, page: &'static str) -> E<'a, M> {
     c = c.push(switch_row(&p, G::Grid, "Middle-click with both buttons", format!("Pressing left and right together is a middle click{note}"), mid, live, M::Set(false, "middle", Value::Bool(!mid))));
     let paste = s.kw.b("kwinrc", "Wayland", "EnablePrimarySelection", true);
     c = c.push(switch_row(&p, G::Grid, "Paste with the middle button", format!("Select text, then click the middle button (the wheel) to paste it. Used from the next time you sign in{note}"), paste, live, M::Paste(!paste)));
-    c = c.push(go_row(&p, G::Grid, "Mouse buttons", "What your mouse's side and extra buttons do: press one to change it", M::Go("mouse-buttons")));
     if s.st.is_some() {
         c = c.push(head(&p, "Touchpad"));
         if !s.st.as_ref().map(|v| kit::bo(v, "hasTouchpad")).unwrap_or(false) {
@@ -474,10 +473,6 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, page: &'static str) -> E<'a, M> {
         let q = if live { p } else { dim(&p) };
         c = c.push(info_row(&q, G::Grid, "Four fingers up: overview · down: desktop grid", if live { "Turning the overview off in Window effects turns these off" } else { "Needs KWin (KDE Plasma)" }));
         c = c.push(info_row(&q, G::Display, "Three or four fingers sideways: next or previous desktop", if live { "Three fingers up or down move between rows of desktops" } else { "Needs KWin (KDE Plasma)" }));
-        }
-        // a KWin page: off KWin it could never work (the owner, Nov 28)
-        if crate::shared::kwin_desktop() {
-        c = c.push(go_row(&p, G::Grid, "Drawing tablet & touchscreen", "Pen tablet's screen and area, pressure, pen buttons; touchscreen screen and calibration", M::Go("kwin-tablet")));
         }
     } else {
         c = c.push(said(&p, &s.say));

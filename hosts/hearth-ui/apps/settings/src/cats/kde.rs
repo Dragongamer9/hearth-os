@@ -6,7 +6,8 @@
 //! written over; then KDE's "config changed" signal and the program that reads it asked to read it again). Where a
 //! KCM applies a choice with one of KDE's tools (plasma-apply-colorscheme, ...), the page runs the same tool.
 //! Opening a page only reads. On labwc the pages still read and save KDE's files and say which only KDE Plasma uses.
-//! Every KCM and its Hearth page: docs/mockups/checklists/settings-kde-all.md.
+//! Three are left (your folders, the Trash, color profiles): every page only KDE Plasma or KWin used came out on
+//! Dec 22, 2026 (docs/mockups/settings-rework; the owner: "lots of stuff in it that should not").
 
 use crate::cats::apps::kit::{choice, choice_wide, page as column_of, read, read_in, say_view, small, sw, words, Res, Say};
 use crate::nav::{self, Kind};
@@ -22,13 +23,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 /// The pages, as kde-settings.json lists them (a test checks they agree).
-pub const PAGES: &[&str] = &[
-    "kde-settings", "kde-workspace", "kde-style", "kde-plasma-style", "kde-colors", "kde-global-theme",
-    "kde-decorations", "kde-screenlock", "kde-session", "kde-renderer", "kde-feedback", "kde-tabbox", "kde-krunner",
-    "kde-webshortcuts", "kde-updates", "kde-trash", "kde-netpref", "kde-kwin-scripts", "kde-kded", "kde-activities",
-    "kde-locations", "kde-device-actions", "kde-nighttime", "kde-plasmakeyboard", "kde-gamecontroller", "kde-cddb",
-    "kde-krdp", "kde-info", "kde-shortcuts", "kde-push", "kde-colord", "kde-fontinst", "kde-store", "kde-hdr",
-];
+pub const PAGES: &[&str] = &["kde-trash", "kde-locations", "kde-colord"];
 
 #[path = "kde_pad.rs"]
 pub mod pad_test;
@@ -1910,62 +1905,6 @@ mod tests {
                 }
                 if ty == "choice" {
                     assert!(r["opts"].as_array().map(|o| o.len() >= 2).unwrap_or(false), "{id}: {} needs options", s(r, "title"));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_choice_with_other_keys_is_chosen_only_when_they_match() {
-        let mut pg = Pg::default();
-        pg.read = true;
-        pg.data = serde_json::json!({"files": {"kwinrc": {"org.kde.kdecoration2": {"ButtonsOnRight": "X", "ButtonsOnLeft": ""}}}});
-        let i = rows_of("kde-decorations").iter().position(|r| s(r, "key") == "ButtonsOnRight").unwrap();
-        let r = row_of("kde-decorations", i).unwrap();
-        assert_eq!(chosen(&pg, r), Some(2));
-        pg.data["files"]["kwinrc"]["org.kde.kdecoration2"]["ButtonsOnLeft"] = Value::String("MS".into());
-        assert_eq!(chosen(&pg, r), None, "Close only with a menu on the left is your own layout");
-        // Nothing set: KDE's default (HIAX with MS on the left).
-        pg.data = serde_json::json!({"files": {"kwinrc": {}}});
-        assert_eq!(chosen(&pg, r), Some(0));
-    }
-
-    #[test]
-    fn needs_greys_a_row_until_its_switch_is_set() {
-        let mut pg = Pg::default();
-        pg.data = serde_json::json!({"files": {"kwinrc": {}}});
-        let r = rows_of("kde-decorations").iter().find(|r| s(r, "key") == "BorderSize").unwrap();
-        assert!(!needs_ok("kde-decorations", &pg, r), "the theme's own border size is on by default");
-        pg.data["files"]["kwinrc"]["org.kde.kdecoration2"] = serde_json::json!({"BorderSizeAuto": "false"});
-        assert!(needs_ok("kde-decorations", &pg, r));
-    }
-
-    #[test]
-    fn a_setting_nothing_on_this_pc_uses_is_greyed_and_says_why() {
-        // The owner's laptop (Dec 5): Hearth OS on Debian, no KWin and no KRDP. KRDP's "Start it when you sign in" was
-        // switched on and nothing happened.
-        let data = serde_json::json!({"status": {"readers": {"krdpserverrc": false, "kwinrc": false, "kdeglobals": true}}});
-        let krdp = rows_of("kde-krdp").iter().find(|r| s(r, "key") == "Autostart").unwrap();
-        assert!(unused(&data, krdp));
-        assert_eq!(who_uses(krdp), "KDE's remote desktop (KRDP)");
-        assert!(page_unused(&data, "kde-krdp"), "every KRDP setting is KRDP's");
-        let tabbox = rows_of("kde-tabbox").iter().find(|r| s(r, "file") == "kwinrc").unwrap();
-        assert!(unused(&data, tabbox));
-        // A file KDE apps read (kdeglobals) still works when they're installed.
-        let colors = rows_of("kde-workspace").iter().find(|r| s(r, "file") == "kdeglobals");
-        if let Some(r) = colors {
-            assert!(!unused(&data, r));
-        }
-        // An older helper that doesn't say: offered as before.
-        assert!(!unused(&serde_json::json!({"status": {}}), krdp));
-        // Every file and tool the pages use is known to the helper (so none is offered on a PC without its program).
-        let helper = include_str!("../../../../../linux/desktop/shell/hearth-kde-settings");
-        for page in PAGES {
-            for r in rows_of(page) {
-                for key in [s(r, "file"), s(r, "tool")] {
-                    if !key.is_empty() && key != "gtktheme" {
-                        assert!(helper.contains(&format!("'{key}'")), "{page}: the helper doesn't say who uses {key}");
-                    }
                 }
             }
         }

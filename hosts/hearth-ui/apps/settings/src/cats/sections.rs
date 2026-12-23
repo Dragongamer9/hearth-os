@@ -2,8 +2,7 @@
 //! Nov 23, 2026; checklist docs/mockups/checklists/settings-cleanup.md): "Settings › <section>" with its line, a
 //! banner or a row of four tiles, then the section's pages grouped in cards, every row with its value read from this
 //! PC (hearth-settings-values: a value it can't read is left out, never made up), switches right on the page, and the
-//! KDE-only pages in one "More KDE settings" row at the bottom (only where KDE is installed: Hearth OS on Debian has
-//! none). Clicking the section on the left opens this page; each row opens its page as before.
+//! rest where docs/mockups/settings-rework (Dec 22, 2026) put it. Clicking the section on the left opens this page; each row opens its page as before.
 
 use crate::shared::Shared;
 use crate::widgets::*;
@@ -18,7 +17,7 @@ use serde_json::{Map, Value};
 /// Not a Settings page: the Hearth Store app (hearth-store-app), Hearth's own apps and parts with their updates.
 pub const STORE: &str = "@store";
 
-pub const PAGES: &[&str] = &["sec-system", "sec-net", "sec-bt", "sec-link", "sec-pers", "sec-apps", "sec-gaming", "sec-accounts", "sec-hs", "sec-privacy", "sec-a11y", "sec-updates", "sec-time", "sec-gamemode", "sec-remote", "sec-help"];
+pub const PAGES: &[&str] = &["sec-system", "sec-net", "sec-bt", "sec-link", "sec-pers", "sec-apps", "sec-accounts", "sec-hs", "sec-privacy", "sec-a11y", "sec-updates", "sec-time", "sec-remote", "sec-help"];
 
 /// The section page for a category (its id in registry::CATEGORIES), if it has one here.
 pub fn page_for(cat: &str) -> Option<&'static str> {
@@ -51,15 +50,10 @@ struct R {
     label: &'static str,
     line: &'static str,
     v: V,
-    /// Only where KDE is installed.
-    kde: bool,
 }
 
 const fn r(go: &'static str, label: &'static str, line: &'static str, v: V) -> R {
-    R { go, label, line, v, kde: false }
-}
-const fn k(go: &'static str, label: &'static str, line: &'static str, v: V) -> R {
-    R { go, label, line, v, kde: true }
+    R { go, label, line, v }
 }
 
 struct Sec {
@@ -68,7 +62,6 @@ struct Sec {
     line: &'static str,
     cols: usize,
     cards: &'static [(&'static str, &'static [R])],
-    kde: Option<(&'static str, &'static str)>,
 }
 
 const SECS: &[Sec] = &[
@@ -76,33 +69,27 @@ const SECS: &[Sec] = &[
         id: "system",
         title: "System",
         line: "How this PC looks, sounds, starts and runs",
-        cols: 3,
+        cols: 1,
         cards: &[
-            ("Screen and sound", &[
-                r("display", "Display", "Brightness, night light, scale, resolution", V::K("display")),
-                r("sound", "Sound", "Speakers, headphones, microphone", V::K("sound")),
-                r("notifications", "Notifications", "Do not disturb, each app, history", V::K("notifications")),
+            ("", &[
+                r("display", "Display", "Brightness, night light, scale, refresh rate, color profile", V::K("display")),
+                r("sound", "Sound", "Speakers, microphone, each app, push to talk, system sounds", V::K("sound")),
+                r("notifications", "Notifications", "Do not disturb, each app", V::K("notifications")),
+                r("power", "Power & battery", "Sleep, the lid, battery health, what keeps it awake", V::K("battery")),
+                r("storage", "Storage", "Space, clean up, restore points, Trash, your folders", V::K("storage_free")),
+                r("memory", "Memory", "Shared with your graphics card, compressed, swap file", V::K("memory")),
+                r("startup", "Startup", "Where it starts, the splash and start animation", V::K("startup")),
+                r("clipboard", "Clipboard & search", "History (Super+V), what search finds", V::K("clipboard")),
+                r("about", "About", "Name, parts, drivers, temperatures", V::K("host")),
             ]),
-            ("Power and storage", &[
-                r("power", "Power & battery", "Screen off, sleep, power button", V::K("power")),
-                r("storage", "Storage", "Space on your drives, clean up", V::K("storage_free")),
-                r("drives", "Drives & folders", "Hearth (C:), drive letters", V::K("drives")),
-            ]),
-            ("Starting and the desktop", &[
-                r("startup", "Startup", "Game Mode, Desktop Mode or Server mode", V::K("startup")),
-                r("your-desktop", "Your desktop", "Mantel", V::K("your_desktop")),
-                r("boot", "Boot splash", "While Hearth OS starts", V::K("boot_splash")),
-            ]),
-            ("Clipboard and search", &[
-                r("clipboard", "Clipboard", "History (Super+V)", V::K("clipboard")),
-                r("search", "Search", "File index, inside documents", V::K("search")),
-            ]),
-            ("About", &[
-                r("about", "About", "Version, parts and name", V::K("hearth_os")),
-                k("kde-info", "System information", "Processor, graphics, sensors, USB, PCI", V::N),
+            // Only on a PC that has it (registry::here): never a row for something that isn't there
+            ("On this PC", &[
+                r("handheld", "Handheld", "Power limit, fans, lights and back buttons", V::N),
+                r("thunderbolt", "Thunderbolt", "Docks, drives and screens: allow or forget them", V::N),
+                r("signin", "Fingerprint", "Sign in and unlock with this PC's reader", V::K("fingerprint")),
+                r("tablet", "Drawing tablet", "Its screen, turned round, the pen's buttons", V::N),
             ]),
         ],
-        kde: Some(("kde-session", "Desktop session, Plasma renderer, KRunner, trash, KDE background services, your folders, day and night times, colour profiles")),
     },
     Sec {
         id: "net",
@@ -118,9 +105,6 @@ const SECS: &[Sec] = &[
             ]),
             ("Details", &[
                 r("net-details", "Connection details", "DNS, IP, MAC, 802.1X, duplicates", V::N),
-                k("kde-webshortcuts", "Web search keywords", "gg:cats in KRunner and Files", V::K("webkeys")),
-                k("kde-push", "Push services", "UnifiedPush for apps", V::K("push")),
-                k("kde-netpref", "Connection preferences", "How long KDE apps wait", V::K("netpref")),
             ]),
             ("This network", &[
                 r("net-details", "Metered", "Hold back big downloads", V::S("metered", "metered")),
@@ -128,7 +112,6 @@ const SECS: &[Sec] = &[
                 r("net-details", "Data used this month", "Wi-Fi", V::K("data_used")),
             ]),
         ],
-        kde: None,
     },
     Sec {
         id: "bt",
@@ -139,21 +122,16 @@ const SECS: &[Sec] = &[
             ("Wireless", &[
                 r("bluetooth", "Bluetooth", "Headphones, controllers and more", V::K("bt_connected")),
                 r("phone", "Phone", "Notifications, files, calls", V::K("phone")),
-                r("kwin-tablet", "Drawing tablet & touchscreen", "Pen pressure, buttons", V::K("tablet")),
             ]),
             ("Typing and pointing", &[
                 r("keyboard", "Keyboard", "Layouts, on-screen keyboard, shortcuts", V::K("kbd_layout")),
                 r("mouse", "Mouse & touchpad", "Speed, scrolling, tapping", V::K("mouse")),
-                k("kde-shortcuts", "Shortcuts", "Every shortcut, Hearth's and KDE's", V::N),
             ]),
             ("Plugged in", &[
                 r("printers", "Printers & scanners", "Queues, ink, scan to PDF", V::K("printers")),
                 r("usb-devices", "USB devices & drives", "What happens when one's plugged in", V::K("usb")),
-                r("thunderbolt", "Thunderbolt", "Docks, drives and screens", V::K("thunderbolt")),
-                k("kde-device-actions", "Device actions", "Plug in a phone, camera or disc", V::N),
             ]),
         ],
-        kde: Some(("kde-plasmakeyboard", "Plasma Keyboard (on-screen keyboard sounds and keys)")),
     },
     Sec {
         id: "link",
@@ -176,37 +154,19 @@ const SECS: &[Sec] = &[
                 r("devices", "Forget a device", "Unpair and stop sharing", V::N),
             ]),
         ],
-        kde: None,
     },
     Sec {
         id: "pers",
         title: "Personalization",
-        line: "How Hearth looks, from the colours to where every bar goes",
-        cols: 3,
+        line: "How Hearth looks, from the colors to where every bar goes",
+        cols: 1,
         cards: &[
-            ("Your desktop", &[
-                r("desktop-layout", "Desktop layout", "Ready-made layouts, or your own", V::K("layout")),
-                r("bar-dock", "Bar and dock", "Edge, auto-hide, app menu", V::K("bar")),
-                r("wallpaper-more", "Wallpaper", "Per screen, slideshow, picture of the day", V::K("wallpaper")),
-                r("my-looks", "My looks", "Save it all and put it back", V::K("my_looks")),
-                r("glass", "Glass", "Liquid Glass's blur and how clear it is", V::N),
-            ]),
-            ("Windows", &[
-                r("windows", "Windows & desktops", "Desktops, focus, snapping, VRR", V::N),
-                r("kwin-effects", "Window effects", "Animations, blur, overview", V::K("effects")),
-                r("kwin-desktops", "Virtual desktops", "How many, names, switching", V::K("desktops")),
-                r("kwin-tiling", "Tiling", "Tile layouts, snapping", V::K("tiling")),
-                r("kwin-edges", "Screen edges", "Hot corners, swipes", V::K("edges")),
-                r("kwin-behaviour", "Window behaviour", "Focus, title bar clicks", V::K("focus")),
-                k("kde-tabbox", "Task switcher", "What Alt+Tab lists", V::K("tabbox")),
-            ]),
-            ("Text and frames", &[
-                r("fonts", "Fonts, cursor & icons", "Font size, smoothing, cursor", V::K("font")),
-                r("look-more", "Window frames", "Accent in frames, apps follow Hearth's colours", V::K("frames")),
-                r("look-more", "Sign-in splash", "After you sign in", V::K("splash")),
+            ("", &[
+                r("appearance", "Look and colors", "Light or dark, accent, glass, wallpaper, my looks, fonts, window frames", V::K("look")),
+                r("desktop-layout", "Blocks", "Desktop layout, bar and dock: move, size and add every part", V::K("layout")),
+                r("windows", "Windows & desktops", "Desktops, snapping, focus, Firebox", V::N),
             ]),
         ],
-        kde: Some(("kde-style", "Application style, Plasma style, colours, global theme, title bars, KWin scripts, activities, font management")),
     },
     Sec {
         id: "apps",
@@ -219,8 +179,7 @@ const SECS: &[Sec] = &[
                 r("winapps", "Windows apps", "Programs with Proton", V::K("winapps")),
             ]),
             ("What opens what", &[
-                r("defaults", "Default apps", "Web, pictures, music, mail", V::K("browser")),
-                r("file-types", "File types", "Each kind of file and its app", V::N),
+                r("defaults", "Default apps", "Web, pictures, music, mail, and every kind of file", V::K("browser")),
                 r("menu-editor", "App menu editor", "Rename, hide, add your own", V::N),
                 r("browser", "Web browser", "Hearth's browser settings", V::N),
             ]),
@@ -228,27 +187,9 @@ const SECS: &[Sec] = &[
                 r("autostart", "Autostart", "Starts when you sign in", V::K("autostart")),
                 r("services", "Background services", "Run in the background for you", V::K("services")),
                 r("app-permissions", "App permissions", "What Flathub apps may reach", V::N),
-                r("kwin-rules", "Window rules", "Where and how windows open", V::K("rules")),
             ]),
+            ("App settings", &[]),
         ],
-        kde: Some(("kde-cddb", "Music CDs (album names, ripping quality)")),
-    },
-    Sec {
-        id: "gaming",
-        title: "Gaming",
-        line: "Your games, their stores and saves",
-        cols: 2,
-        cards: &[
-            ("Your games", &[
-                r("games", "Games & stores", "Epic, GOG, Xbox, mods", V::K("stores")),
-                r("savedgames", "Saved games", "Backed up and put back (Ludusavi)", V::K("saves")),
-                r("discord", "Discord", "Rich presence, friends joining", V::K("discord")),
-            ]),
-            ("Controllers", &[
-                k("kde-gamecontroller", "Controllers in KDE", "As a mouse and keyboard", V::N),
-            ]),
-        ],
-        kde: None,
     },
     Sec {
         id: "accounts",
@@ -269,35 +210,20 @@ const SECS: &[Sec] = &[
             ]),
             ("Online accounts", &[]),
         ],
-        kde: None,
     },
     Sec {
         id: "hs",
         title: "Home server",
         line: "This PC serving your home: files, media, AI and backups",
-        cols: 3,
+        cols: 1,
         cards: &[
-            ("Services", &[
-                r("hs-services", "Services", "Media, files on the web, AI chat, pictures", V::K("server_count")),
-                r("hs-apps", "Server apps", "Game servers, your own apps", V::K("server_apps")),
-                r("ai", "AI devices", "Every device's AI (Settings › AI)", V::N),
-                r("hs-gaming", "Gaming", "Games folder, Steam downloads at home", V::K("hs_cache")),
-            ]),
-            ("Files and people", &[
-                r("hs-shares", "Shared folders", "What your devices can open", V::K("shares")),
-                r("hs-files", "Files & links", "Search, share links, drop-off", V::K("hs_files")),
-                r("hs-people", "People", "Family and friends, own passwords", V::K("family")),
-                r("hs-family", "Family & home", "Family folder, calendar, cameras", V::K("hs_family")),
-            ]),
-            ("Keeping it safe", &[
-                r("hs-drives", "Drives & undo", "Health, snapshots", V::K("drive_health")),
-                r("hs-backups", "Backups & sync", "To a drive, a device or the cloud", V::K("backup_last")),
-                r("hs-safety", "Safety", "Who reaches what, ransomware guard", V::K("hs_safety")),
-                r("hs-alerts", "Alerts & power", "Failing drives, sleep, UPS", V::K("hs_alerts")),
-                r("hs-phone", "Phone notifications", "Through ntfy", V::K("ntfy")),
+            ("On or off", &[
+                r("hs-overview", "AI for your devices", "Chat and pictures from this PC's models", V::S("hs_ai", "hs_ai")),
+                r("hs-overview", "Media server", "Your films, shows and music on every screen", V::S("hs_media", "hs_media")),
+                r("hs-overview", "Files on the web", "Your shared folders in any web browser", V::S("hs_web", "hs_web")),
+                r("hs-overview", "Server mode", "A dashboard on the screen, next to Game Mode and Desktop Mode", V::S("server_mode", "server_mode")),
             ]),
         ],
-        kde: None,
     },
     Sec {
         id: "privacy",
@@ -317,10 +243,9 @@ const SECS: &[Sec] = &[
                 r("search", "Search index", "Files Hearth can find", V::K("search")),
             ]),
             ("What leaves this PC", &[
-                k("kde-feedback", "KDE user feedback", "Anonymous facts to KDE", V::S("kde_feedback", "kde_feedback")),
+                r("privacy", "Player count", "Sends \"one more Hearth PC\", nothing else", V::S("player_count", "player_count")),
             ]),
         ],
-        kde: None,
     },
     Sec {
         id: "a11y",
@@ -342,7 +267,6 @@ const SECS: &[Sec] = &[
                 r("accessibility", "Screen reader (Orca)", "Super+Alt+S", V::S("a.screenReader", "access.screenReader")),
             ]),
         ],
-        kde: None,
     },
     Sec {
         id: "updates",
@@ -354,16 +278,14 @@ const SECS: &[Sec] = &[
                 r("updates", "Hearth OS", "@os_line", V::K("os_state")),
                 r("updates", "Debian updates", "With Hearth OS · security, drivers", V::K("debian_state")),
                 r(STORE, "Hearth parts", "Mantel, apps, services · no restart", V::K("parts_ready")),
-                r("store", "Apps (Flathub)", "Through the Hearth Store", V::K("flathub_state")),
+                r(STORE, "Apps (Flathub)", "Through the Hearth Store", V::K("flathub_state")),
             ]),
             ("How they come", &[
                 r("updates", "Hearth OS updates by themselves", "In at your next restart", V::S("os_auto", "os_auto")),
                 r(STORE, "Hearth parts by themselves", "Off: only when you press Update", V::S("parts_auto", "parts_auto")),
                 r(STORE, "Get test versions", "Try new parts before everyone", V::S("test_versions", "test_versions")),
-                k("kde-updates", "App updates (Discover)", "KDE's own reminders", V::K("discover")),
             ]),
         ],
-        kde: None,
     },
     // ---- Hearth's own sections (red flag 24; mockups settings-sections-w11)
     Sec {
@@ -377,34 +299,10 @@ const SECS: &[Sec] = &[
                 r("region", "Region & language", "Language, dates, money", V::K("region")),
             ]),
         ],
-        kde: None,
-    },
-    Sec {
-        id: "gamemode",
-        title: "Game Mode",
-        line: "Steam's Game Mode on this PC: how it starts, its plugins and how games run",
-        cols: 1,
-        cards: &[
-            ("Starting", &[
-                r("startup", "Start this PC in", "Game Mode, Desktop Mode or Server mode", V::K("startup")),
-                r("startup-animation", "Startup animation", "What plays when Game Mode opens", V::K("anim")),
-            ]),
-            ("Steam and Decky", &[
-                r("steam", "Steam Game Mode and Decky", "Plugins, Hearth Sync, Hearth Link in Game Mode", V::K("decky")),
-                // Hearth Sync's own choice per store (Epic, GOG, AppImages...), changed on its page
-                r("steam", "Add non-Steam games by themselves", "Epic, GOG and AppImages show in Steam", V::S("nonsteam_on", "nonsteam")),
-            ]),
-            ("How games run", &[
-                r("gameperf", "Performance", "Frame limit, power, VRR, tearing", V::K("perf")),
-                r("hearth-memory", "Graphics memory", "Shared memory for games (Hearth Memory)", V::K("memory")),
-                r("controller", "Controller and handheld", "Layout, Steam Input, rumble, gyro, fan", V::K("controller")),
-            ]),
-        ],
-        kde: None,
     },
     Sec {
         id: "remote",
-        title: "Remote play & desktop",
+        title: "Remote play",
         line: "Play this PC's games and use its desktop from your other devices, and play theirs from here",
         cols: 1,
         cards: &[
@@ -416,17 +314,15 @@ const SECS: &[Sec] = &[
             ("Use this PC's desktop", &[
                 r("remote-desktop", "Remote desktop", "See and use this desktop from another PC (VNC through Tailscale)", V::S("vnc_on", "vnc")),
                 r("remote-desktop", "Who's connected", "See and disconnect anyone using this PC", V::K("vnc_who")),
-                k("kde-krdp", "Remote desktop (RDP)", "For Windows' Remote Desktop app", V::K("rdp")),
             ]),
             ("Play your other PCs from here", &[
                 r("remote", "PC Remote Play", "Your PCs, their games, Wake, quality for home or away", V::B("Open", Act::Run(&["hearth-pc-remote-play"]))),
             ]),
         ],
-        kde: None,
     },
     Sec {
         id: "help",
-        title: "Help & logs",
+        title: "Help",
         line: "When something isn't right: send logs, start safely, get Hearth back",
         cols: 1,
         cards: &[
@@ -441,11 +337,7 @@ const SECS: &[Sec] = &[
                 r("backup", "Backup and restore Hearth", "Your settings and looks", V::N),
                 r("install", "Install Hearth or make a Recovery USB", "Next to Windows, on its own, or on a USB stick", V::N),
             ]),
-            ("Counting players", &[
-                r("player-count", "Player count", "Sends \"one more Hearth PC\", nothing else", V::S("player_count", "player_count")),
-            ]),
         ],
-        kde: None,
     },
 ];
 
@@ -473,8 +365,6 @@ pub struct State {
     pub of: String,
     pub later: bool,
     pub msg: String,
-    /// Game Mode's "Start this PC in" list, open (board 4's drop-down)
-    pub start_open: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -491,9 +381,6 @@ pub enum Msg {
     Saved(run::Output),
     TextSize(f32),
     TextSizeDone,
-    /// "Start this PC in": its list opened or closed, then a mode picked (hearth-server-mode start-in, Mantel's same)
-    StartList,
-    StartIn(&'static str),
 }
 
 impl From<hearth_ui::describe::DMsg> for Msg {
@@ -532,14 +419,9 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Go(id) if id == STORE => run::detached(&["hearth-store-app"]),
+        Msg::Go(id) if id == "@hs" => sh.home_server = true,
         Msg::Go(id) => sh.go(id),
         Msg::Run(cmd) => return act(sh, st, Act::Run(cmd)),
-        Msg::StartList => st.start_open = !st.start_open,
-        Msg::StartIn(m) => {
-            st.start_open = false;
-            st.vals.insert("startup".into(), Value::String(start_word(m).into()));
-            return Task::perform(run::spawn(vec!["python3".into(), run::shell_helper("hearth-server-mode"), "start-in".into(), m.into()]), Msg::Done);
-        }
         Msg::Banner(i) => return banner_act(sh, st, i),
         Msg::Switch(val, key, on) => {
             st.vals.insert(val.to_string(), Value::String(if on { "on" } else { "off" }.into()));
@@ -578,6 +460,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
 fn act(sh: &mut Shared, st: &mut State, a: Act) -> Task<Msg> {
     match a {
         Act::Go(id) if id == STORE => run::detached(&["hearth-store-app"]),
+        Act::Go(id) if id == "@hs" => sh.home_server = true,
         Act::Go(id) => sh.go(id),
         // "@values …": one of hearth-settings-values' own commands (Send logs keeps when and the code for the card)
         Act::Run(cmd) if cmd.first() == Some(&"@values") => {
@@ -611,9 +494,8 @@ fn banner_acts(sec: &str) -> Vec<Act> {
         "net" => vec![Act::Go("net-details"), Act::Go("wifi")],
         "link" => vec![Act::Go("link")],
         "pers" => vec![Act::Go("my-looks"), Act::Go("appearance")],
-        "gaming" => vec![Act::Run(&["nimbus-mode", "game"])],
         "accounts" => vec![Act::Go("users")],
-        "hs" => vec![Act::Go("hs-overview"), Act::Go("hs-server")],
+        "hs" => vec![Act::Go("@hs")],
         "remote" => vec![Act::Run(&["hearth-pc-remote-play"])],
         "help" => vec![Act::Run(&["@values", "send-logs", "Sent from Settings › Help & logs"])],
         "updates" => vec![Act::Later, Act::Go("updates")],
@@ -701,9 +583,9 @@ fn vrow<'a>(p: &Pal, title: &str, sub: &str, right: Element<'a, Msg>, open: Opti
     wrow(p, None, title, sub, right, open)
 }
 
-fn rows_of<'a>(p: &Pal, v: &'a Map<String, Value>, list: &'static [R], kde: bool) -> Vec<Element<'a, Msg>> {
+fn rows_of<'a>(p: &Pal, v: &'a Map<String, Value>, list: &'static [R]) -> Vec<Element<'a, Msg>> {
     let live = v.contains_key("live");
-    let shown: Vec<&R> = list.iter().filter(|x| (!x.kde || kde) && (x.go != "install" || live) && !crate::shared::unused_page(x.go)).collect();
+    let shown: Vec<&R> = list.iter().filter(|x| (x.go != "install" || live) && crate::registry::here(x.go) && has_it(v, x)).collect();
     let n = shown.len();
     shown
         .into_iter()
@@ -741,6 +623,27 @@ fn rows_of<'a>(p: &Pal, v: &'a Map<String, Value>, list: &'static [R], kde: bool
             }
         })
         .collect()
+}
+
+/// Fingerprint's row only on a PC with a reader (hearth-settings-values says "no reader", or nothing when it can't tell).
+fn has_it(v: &Map<String, Value>, x: &R) -> bool {
+    x.label != "Fingerprint" || !matches!(s(v, "fingerprint").as_str(), "" | "no reader")
+}
+
+/// Settings › Apps: a row for each app you have whose settings are its own (docs/mockups/settings-rework): it opens them.
+fn app_rows<'a>(p: &Pal) -> Vec<Element<'a, Msg>> {
+    let mut l = Vec::new();
+    for (id, name, cmd, line, _) in crate::registry::OWN_APPS {
+        if crate::data::have_app(cmd) {
+            l.push(grow(p, id, name, line, value_chev(p, "Open"), Some(Msg::Go(id)), false));
+        }
+    }
+    for (id, cmd) in [("cooler-screen", "hearth-cooler-screen-app"), ("hearth-helper", "hearth-helper"), ("printers3d", "hearth-forge-app")] {
+        if let Some(pg) = crate::registry::page(id).filter(|_| crate::data::have_app(cmd)) {
+            l.push(grow(p, id, pg.label, pg.desc, value_chev(p, "Settings"), Some(Msg::Go(pg.id)), false));
+        }
+    }
+    l
 }
 
 fn grid<'a>(cards: Vec<Element<'a, Msg>>, cols: usize) -> Element<'a, Msg> {
@@ -821,18 +724,22 @@ fn top<'a>(p: &Pal, st: &'a State, sec: &str) -> Option<Element<'a, Msg>> {
             ("Starting with you", g("autostart_line"), g("autostart_names"), "autostart"),
             ("Updates", or(g("parts_ready"), "up to date"), "in the Hearth Store".into(), STORE),
         ]),
-        "gaming" => sec_banner(p, sec_dot(p.good), "Steam Game Mode with Hearth Sync".into(), [g("decky_line"), g("games_line")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "), vec![b(0, "Switch to Game Mode", false)]),
         "accounts" => {
             let initial = g("real").chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "·".into());
             let pic = container(tb(initial, 24.0, Color::WHITE)).center_x(Length::Fixed(64.0)).center_y(Length::Fixed(64.0)).style(hearth_ui::ui::boxed(p.accent, 32.0, None));
             sec_banner(p, pic.into(), or(g("real"), "You"), g("account_line"), vec![b(0, "Change picture", false)])
         }
-        "hs" => sec_banner(p, sec_dot(p.good), format!("{} services running", g("server_count").trim_end_matches(" running")), format!("{} — all reached privately through Tailscale", g("server_line")), vec![b(0, "Dashboard", false), b(1, "Server mode", false)]),
+        "hs" => {
+            let n = g("server_count").trim_end_matches(" running").to_string();
+            let any = !n.is_empty() && n != "0";
+            let line = if g("server_line").is_empty() { "Shared folders, media, AI and backups for your other devices".to_string() } else { g("server_line") };
+            sec_banner(p, sec_dot(if any { p.good } else { p.muted }), if any { format!("{n} services running") } else { "Nothing is running".into() }, line, vec![b(0, "Open Home server", true)])
+        }
         "privacy" => tiles(vec![
             ("Firewall", or(g("firewall"), "off"), g("firewall_line"), "firewall"),
             ("Secure Boot", or(g("secure_boot"), "off"), g("tpm"), "firmware"),
             ("Vaults", or(g("vaults_locked"), "none"), g("vault_names"), "vaults"),
-            ("Player count", or(g("player_count"), "on"), "anonymous, one number".into(), "player-count"),
+            ("Passwords", or(g("keyring"), "locked"), "what apps keep".into(), "passwords"),
         ]),
         "updates" => {
             if st.later || g("ready_title").is_empty() {
@@ -860,14 +767,6 @@ fn link_card<'a>(p: &Pal, d: &Value) -> Element<'a, Msg> {
     let b = |label: &'static str, go: &'static str| btn(p, label, BtnKind::Normal, false, Some(Msg::Go(go)));
     let body = column![head, t(g("uses"), 14.0, p.muted), row![b("Send files", "link"), b("Help them", "remote"), b("More", "devices")].spacing(10.0)].spacing(14.0);
     container(body).padding(Padding { top: 22.0, right: 20.0, bottom: 18.0, left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
-}
-
-fn start_word(m: &str) -> &'static str {
-    match m {
-        "desktop" => "Desktop Mode",
-        "server" => "Server mode",
-        _ => "Game Mode",
-    }
 }
 
 fn or(s: String, d: &str) -> String {
@@ -899,7 +798,6 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     let p = a.sh.p;
     let st = &a.sections;
     let v = &st.vals;
-    let kde = v.contains_key("kde");
     // its parts (secs.rs parts_dyn): what's on top, each card, KDE's more; as it always was when nothing is customised
     let mut c = Column::new().spacing(18.0);
     let mut has_top = false;
@@ -935,7 +833,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     let mut lists: Vec<Vec<Element<'a, Msg>>> = Vec::new();
     let mut heads: Vec<&'static str> = Vec::new();
     for (head, rows) in sec.cards.iter() {
-        let mut l = rows_of(&p, v, rows, kde);
+        let mut l = rows_of(&p, v, rows);
         match (sec.id, *head) {
             ("net", "Wi-Fi") => {
                 let nets = v.get("wifi_list").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -948,34 +846,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                 let o = on(v, "wifi_on");
                 l.push(vrow(&p, "Wi-Fi", "", switch(&p, o, Some(Msg::Switch("wifi_on", "wifi", !o))), None, true));
             }
-            ("system", _) if heads.len() + 1 == sec.cards.len() => {
-                // board 1: where the Hearth items went (red flag 24), each a link to its section
-                let link = |label: &'static str, go: &'static str| -> Element<'a, Msg> {
-                    mouse_area(t(label, 13.5, p.accent)).on_press(Msg::Go(go)).interaction(mouse::Interaction::Pointer).into()
-                };
-                let mut r = Row::new().spacing(6.0).align_y(iced::Center).push(t("Moved to their own sections under Hearth:", 13.5, p.muted));
-                for (i, (what, label, go)) in [("Remote desktop", "Remote play & desktop", "remote-play-desktop"), ("Memory", "Memory", "memory"), ("Rooms", "Rooms", "rooms"), ("Install Hearth", "Help & logs", "help")].into_iter().enumerate() {
-                    if i > 0 {
-                        r = r.push(t("·", 13.5, p.muted));
-                    }
-                    r = r.push(t(format!("{what} ›"), 13.5, p.muted)).push(link(label, go));
-                }
-                l.push(container(r.wrap()).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, 8.0, None)).into());
-            }
-            ("gamemode", "Starting") => {
-                // board 4: "Start this PC in" as a drop-down with the three modes
-                // What's saved, never a guess (the owner's report, Dec 9, 2026: this row said Game Mode while session.conf
-                // had NIMBUS_START_MODE=desktop, because the values helper hadn't given "startup" and Game Mode was the
-                // stand-in): without the helper's word, session.conf itself is read, as the chooser page does.
-                let cur = match s(v, "startup") {
-                    c if c.is_empty() => start_word(&crate::data::start_mode()).to_string(),
-                    c => c,
-                };
-                let opts: Vec<(String, bool, Msg)> = ["game", "desktop", "server"].iter().map(|m| (start_word(m).to_string(), cur == start_word(m), Msg::StartIn(m))).collect();
-                if !l.is_empty() {
-                    l[0] = crate::cats::net::kit::dropdown(&p, G::Play, "Start this PC in", "Game Mode, Desktop Mode or Server mode", or(cur, "Game Mode"), st.start_open, Msg::StartList, opts);
-                }
-            }
+            ("apps", "App settings") => l = app_rows(&p),
             ("accounts", "Online accounts") => {
                 for acc in v.get("online").and_then(Value::as_array).cloned().unwrap_or_default() {
                     let name = acc.get("name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -996,6 +867,10 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             }
             _ => {}
         }
+        // nothing in it on this PC: no title over an empty group
+        if l.is_empty() {
+            continue;
+        }
         lists.push(l);
         heads.push(head);
     }
@@ -1012,13 +887,6 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         let el: Element<'a, Msg> = if h.is_empty() { rows.into() } else { column![container(tb(h, 15.5, p.text)).padding(Padding { top: 14.0, right: 0.0, bottom: 6.0, left: 2.0 }), rows].into() };
         items.push((h.to_string(), el));
     }
-    let mut has_kde = false;
-    if let Some((go, list)) = sec.kde {
-        if kde {
-            items.push(("More in KDE's settings".to_string(), kde_more(&p, list, Msg::Go(go))));
-            has_kde = true;
-        }
-    }
     let cols = sec.cols;
     Some(crate::secs::parts_dyn(a, items, move |els| {
         let mut it = els.into_iter();
@@ -1032,11 +900,6 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         let cards: Vec<Element<'a, Msg>> = it.by_ref().take(n_cards).collect();
         let _ = cols;
         c = c.push(Column::with_children(cards).spacing(4.0));
-        if has_kde {
-            if let Some(k) = it.next() {
-                c = c.push(k);
-            }
-        }
         c.into()
     }))
 }

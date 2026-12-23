@@ -34,7 +34,7 @@ use iced::widget::Column;
 use iced::{Element, Subscription, Task};
 
 pub const PAGES: &[&str] = &[
-    "bluetooth", "bluetooth-devices", "bluetooth-receive", "keyboard", "mouse", "mouse-buttons", "phone", "phone-messages", "kwin-tablet", "printers", "print-queue", "scanners", "scan-pdf", "ink-levels", "usb-devices", "thunderbolt",
+    "bluetooth", "bluetooth-devices", "bluetooth-receive", "keyboard", "mouse", "phone", "phone-messages", "tablet", "printers", "print-queue", "scanners", "scan-pdf", "ink-levels", "usb-devices", "thunderbolt",
 ];
 
 #[derive(Default)]
@@ -100,9 +100,9 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
     match page {
         "bluetooth-devices" | "bluetooth-receive" => return devs::open(sh, &mut st.devs, page, &part).map(Msg::Devs),
         "keyboard" => return kbd::open(sh, &mut st.kbd, &part).map(Msg::Kbd),
-        "mouse" | "mouse-buttons" => return mouse::open(sh, &mut st.mouse, page, &part).map(Msg::Mouse),
+        "mouse" => return mouse::open(sh, &mut st.mouse, page, &part).map(Msg::Mouse),
         "phone" | "phone-messages" => return phone::open(sh, &mut st.phone, page, &part).map(Msg::Phone),
-        "kwin-tablet" => return tablet::open(sh, &mut st.tablet, &part).map(Msg::Tablet),
+        "tablet" => return tablet::open(sh, &mut st.tablet, &part).map(Msg::Tablet),
         "printers" | "print-queue" | "scanners" | "scan-pdf" | "ink-levels" => return print::open(sh, &mut st.print, page, &part).map(Msg::Print),
         "usb-devices" | "thunderbolt" => return usb::open(sh, &mut st.usb, page, &part).map(Msg::Usb),
         _ => {}
@@ -185,9 +185,9 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         "bluetooth" => bluetooth(a),
         "bluetooth-devices" | "bluetooth-receive" => devs::view(sh, &st.devs, page).map(Msg::Devs),
         "keyboard" => kbd::view(sh, &st.kbd).map(Msg::Kbd),
-        "mouse" | "mouse-buttons" => mouse::view(sh, &st.mouse, page).map(Msg::Mouse),
+        "mouse" => mouse::view(sh, &st.mouse, page).map(Msg::Mouse),
         "phone" | "phone-messages" => phone::view(sh, &st.phone, page).map(Msg::Phone),
-        "kwin-tablet" => tablet::view(sh, &st.tablet).map(Msg::Tablet),
+        "tablet" => tablet::view(sh, &st.tablet).map(Msg::Tablet),
         "printers" | "print-queue" | "scanners" | "scan-pdf" | "ink-levels" => print::view(sh, &st.print, page).map(Msg::Print),
         "usb-devices" | "thunderbolt" => usb::view(sh, &st.usb, page).map(Msg::Usb),
         _ => return None,
@@ -249,20 +249,18 @@ pub fn subscription(st: &State) -> Subscription<Msg> {
     s.push(phone::subscription(&st.phone).map(Msg::Phone));
     s.push(print::subscription(&st.print).map(Msg::Print));
     s.push(usb::subscription(&st.usb).map(Msg::Usb));
-    s.push(tablet::subscription(&st.tablet).map(Msg::Tablet));
     Subscription::batch(s)
 }
 
 pub fn dialog<'a>(a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
     kit::set_current(a.page);
-    let (d, o) = tablet::dialog(&a.sh, &a.bt.tablet)?;
-    Some((d.map(Msg::Tablet), o.map(Msg::Tablet)))
+    None
 }
 
 pub fn back(st: &mut State) -> bool {
     // Only the page showing closes something of its own (each keeps its state while you're elsewhere).
-    (kit::showing(&["kwin-tablet"]) && tablet::back(&mut st.tablet))
-        || (kit::showing(&["mouse", "mouse-buttons"]) && mouse::back(&mut st.mouse))
+    (kit::showing(&["tablet"]) && tablet::back(&mut st.tablet))
+        || (kit::showing(&["mouse"]) && mouse::back(&mut st.mouse))
         || (kit::showing(&["phone", "phone-messages"]) && phone::back(&mut st.phone))
         || (kit::showing(&["keyboard"]) && kbd::back(&mut st.kbd))
         || (kit::showing(&["printers", "print-queue", "scanners", "scan-pdf", "ink-levels"]) && print::back(&mut st.print))

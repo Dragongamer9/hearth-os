@@ -16,7 +16,7 @@ use iced::{Element, Subscription, Task};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-pub const PAGES: &[&str] = &["privacy", "player-count", "firewall", "vaults", "recent-files", "firmware", "firmware-history", "passwords"];
+pub const PAGES: &[&str] = &["privacy", "firewall", "vaults", "recent-files", "firmware", "firmware-history", "passwords"];
 
 type E<'a> = Element<'a, Msg>;
 
@@ -444,24 +444,16 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
         "privacy" => {
             c = c.push(t("What Hearth OS shares, what it keeps, and who can reach this PC.", sz(14.0), p.muted));
             let count_me = a.sh.d_bool("countMe", true);
-            for (id, ic) in [("player-count", Ic::G(G::Users)), ("firewall", Ic::G(G::Shield)), ("vaults", Ic::Vault), ("recent-files", Ic::G(G::Clock)), ("firmware", Ic::Cpu), ("passwords", Ic::Key)] {
+            for (id, ic) in [("firewall", Ic::G(G::Shield)), ("vaults", Ic::Vault), ("recent-files", Ic::G(G::Clock)), ("firmware", Ic::Cpu), ("passwords", Ic::Key)] {
                 if let Some(pg) = crate::registry::page(id) {
-                    if id == "player-count" {
-                        c = c.push(iced::widget::mouse_area(irow(&p, ic, pg.label, pg.desc, E::from(iced::widget::row![chip(&p, if count_me { "On" } else { "Off" }, if count_me { Kind::Ok } else { Kind::Off }), hearth_ui::ui::glyph(G::Chevron, p.muted, 14.0, 2.0)].spacing(10.0).align_y(iced::Center)))).on_press(Msg::Go(pg.id)).interaction(iced::mouse::Interaction::Pointer));
-                    } else {
-                        c = c.push(ilink(&p, ic, pg.label, pg.desc, "", Msg::Go(pg.id)));
-                    }
+                    c = c.push(ilink(&p, ic, pg.label, pg.desc, "", Msg::Go(pg.id)));
                 }
             }
+            c = c.push(irow(&p, Ic::G(G::Users), "Count me in the player count", "Hearth OS tells its counter it's running: a number made from this device, the edition and the version. No names, games or accounts.", switch(&p, count_me, Some(Msg::CountMe(!count_me)))));
             c = c.push(head(&p, "Also about privacy"));
             c = c.push(ilink(&p, Ic::Menu, "Clipboard history", "What you copy is kept for Super+V. Turn it off or clear it", "", Msg::Go("clipboard")));
             c = c.push(ilink(&p, Ic::Lock, "Lock after sleep", "Ask for your password when this PC wakes · Accounts › Sign-in options", "", Msg::Go("signin")));
             c = c.push(ilink(&p, Ic::G(G::Server), "Home server safety", "Who can reach what, open ports, ransomware guard · Home server", "", Msg::Go("hs-safety")));
-        }
-        "player-count" => {
-            c = c.push(head(&p, "Privacy"));
-            let on = a.sh.d_bool("countMe", true);
-            c = c.push(irow(&p, Ic::G(G::User), "Count me in the player count", "Hearth OS tells its counter it's running about every 10 minutes: a number made from this device, the edition and the version. No names, games or accounts.", switch(&p, on, Some(Msg::CountMe(!on)))));
         }
         "firewall" => c = firewall(a, c),
         "vaults" => c = vaults(a, c),

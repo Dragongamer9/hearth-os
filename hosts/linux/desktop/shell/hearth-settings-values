@@ -461,6 +461,13 @@ def r_look():
 
 
 def r_system_more():
+    # Power & battery's own value: how full it is (nothing on a PC with no battery)
+    for d in sorted(Path('/sys/class/power_supply').glob('BAT*')):
+        try:
+            put(battery='%d %%' % int((d / 'capacity').read_text()))
+            break
+        except (OSError, ValueError):
+            pass
     j = helper('hearth-vnc', 'status')
     if isinstance(j, dict):
         put(vnc='on' if j.get('on') else 'off')
@@ -731,6 +738,11 @@ def r_hs_more():
     def on(k):
         v = st.get(k)
         return isinstance(v, dict) and v.get('on')
+    # On or off, on Settings' one Home server page (docs/mockups/settings-rework); its own window has the rest
+    put(hs_ai='on' if on('ai') else 'off', hs_media='on' if on('media') else 'off', hs_web='on' if on('web') else 'off')
+    sm = helper('hearth-server-mode', 'status', timeout=8)
+    if isinstance(sm, dict):
+        put(server_mode='on' if (sm.get('settings') or {}).get('on') else 'off')
     put(hs_files='on' if on('web') else 'off', hs_safety='on' if on('guard') else 'off',
         hs_alerts='phone alerts on' if (st.get('alerts') or {}).get('on') else 'off', hs_family='on' if on('family') else 'off')
     people = j.get('people') or st.get('people') or []
@@ -951,13 +963,12 @@ def r_access_more():
 READERS = {
     'home': [r_pc, r_storage, r_memory, r_gpu, r_display, r_sound, r_brightness, r_wifi, r_bt, r_desktop, r_ai, r_server, r_link,
              r_updates, r_games_size, r_most_used, r_time, r_system_more, r_look],
-    'system': [r_pc, r_display, r_sound, r_memory, r_storage, r_desktop, r_time, r_system_more, r_updates],
+    'system': [r_pc, r_display, r_sound, r_memory, r_storage, r_desktop, r_time, r_system_more, r_updates, r_accounts],
     'net': [r_wifi, r_tailscale, r_net_more],
     'bt': [r_bt, r_devices],
     'link': [r_link, r_ai, r_tailscale],
     'pers': [r_desktop, r_look],
     'apps': [r_apps, r_apps_more, r_parts],
-    'gaming': [r_bt, r_gaming],
     'ai': [r_ai, r_link],
     'accounts': [r_accounts, r_hs_more],
     'hs': [r_server, r_hs_more],
@@ -998,12 +1009,17 @@ SWITCHES = {
     'remote_play': lambda on: [sys.executable, str(HERE / 'hearth-remote-desktop'), 'set', 'on', 'on' if on else 'off'],
     'remote_screen_off': lambda on: [sys.executable, str(HERE / 'hearth-remote-desktop'), 'set', 'screenOff', 'on' if on else 'off'],
     'vnc': lambda on: [sys.executable, str(HERE / 'hearth-vnc'), 'set', 'on', 'on' if on else 'off'],
+    # Home server's one page: the same commands as its own window
+    'hs_ai': lambda on: [sys.executable, str(HERE / 'hearth-home-server'), 'set', 'aiOn', 'on' if on else 'off'],
+    'hs_media': lambda on: [sys.executable, str(HERE / 'hearth-home-server'), 'set', 'mediaOn', 'on' if on else 'off'],
+    'hs_web': lambda on: [sys.executable, str(HERE / 'hearth-home-server'), 'set', 'webOn', 'on' if on else 'off'],
+    'server_mode': lambda on: [sys.executable, str(HERE / 'hearth-server-mode'), 'set', 'on', 'on' if on else 'off'],
 }
 
 
 def set_switch(key, on):
     if key in SWITCHES:
-        rc, o, e = run(SWITCHES[key](on), 60 if key in ('remote_play', 'vnc') else 10)
+        rc, o, e = run(SWITCHES[key](on), 90 if key in ('remote_play', 'vnc', 'hs_ai', 'hs_media', 'hs_web', 'server_mode') else 10)
         return {'ok': rc == 0, 'error': '' if rc == 0 else (e or o).strip()[:200]}
     if key == 'nonsteam':
         return set_nonsteam(on)

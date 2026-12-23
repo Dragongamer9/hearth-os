@@ -45,7 +45,7 @@ use std::collections::HashMap;
 
 pub const PAGES: &[&str] = &[
     "install", "display", "sound", "sound-speakers", "sound-apps", "push-to-talk", "notifications", "sounds", "power", "power-profiles", "power-awake",
-    "battery", "memory", "storage", "restore-points", "drives", "your-desktop", "startup", "boot", "remote-desktop", "datetime", "region", "languages", "spellcheck",
+    "battery", "memory", "storage", "restore-points", "drives", "startup", "boot", "remote-desktop", "datetime", "region", "languages", "spellcheck",
     "language-packs", "input-methods", "clipboard", "search", "about", "info-cpu", "info-gpu", "info-memory", "info-graphics", "info-pci", "info-usb",
     "info-sensors", "info-modules", "info-interrupts", "info-energy",
 ];
@@ -138,8 +138,6 @@ pub struct State {
     /// Display: the screen these settings are for ("" the first that's on).
     pub picked: String,
     pub rename: Option<String>,
-    pub desk_saved: bool,
-    pub desk: data::Desk,
     pub start: String,
     pub updates: data::Updates,
     /// A slider that waits a moment before it's saved (its key, and the ticks left).
@@ -216,8 +214,6 @@ pub enum Msg {
     RenameText(String),
     RenameSave,
     RenameCancel,
-    Desktop(&'static str),
-    SwitchNow,
     StartIn(&'static str),
     // Boot splash
     BootPreview(Option<Value>),
@@ -419,7 +415,6 @@ fn reader(key: &'static str) -> Vec<String> {
         "prefs" => py("hearth-files", &["prefs"]),
         "thispc" => py("hearth-files", &["this-pc"]),
         // Your desktop, Startup, Boot splash, Remote desktop
-        "deskchoice" => data::sh(data::DESK),
         "server" => py("hearth-server-mode", &["status"]),
         "k-session" => shc(&format!("{}{}", kr("login", "ksmserverrc", &["General"], "loginMode"), kr("confirm", "ksmserverrc", &["General"], "confirmLogout"))),
         "boot" => lx("hearth-boot-look", &["status"]),
@@ -479,7 +474,6 @@ fn reads_of(page: &str) -> &'static [&'static str] {
         "storage" => &["disk", "df", "oldf", "rp"],
         "restore-points" => &["rp"],
         "drives" => &["prefs", "thispc"],
-        "your-desktop" => &["deskchoice"],
         "startup" => &["server", "k-session"],
         "boot" => &["boot"],
         "remote-desktop" => &["vnc"],
@@ -650,7 +644,6 @@ fn kv(text: &str) -> Value {
 pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
     st.page = page;
     st.open.clear();
-    st.desk_saved = false;
     st.rename = None;
     st.settle = None;
     st.boot_pv = None;
@@ -716,7 +709,6 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Got(key, o) => {
             let val = if key.starts_with("k-") { kv(&o.out) } else if o.ok { o.json().unwrap_or(Value::Null) } else { Value::Null };
             match key {
-                "deskchoice" => st.desk = data::desk(&o.out),
                 "updates" => {
                     if let Some(v) = o.json().filter(|_| o.ok) {
                         st.updates = data::updates(&v);
@@ -898,12 +890,6 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::Sched(day, i, op) => sched_edit(st, day, i, op),
         Msg::SchedSave => return sched_save(sh, st),
-        Msg::Desktop(pick) => {
-            st.desk_saved = true;
-            st.desk.chosen = pick.to_string();
-            return exec(Ex::new(data::desk_cmd(&st.desk, pick)).fail("Couldn't save the desktop").re("deskchoice"));
-        }
-        Msg::SwitchNow => run::detached(&["nimbus-mode", "desktop"]),
         Msg::StartIn(mode) => {
             st.start = mode.to_string();
             let cmd = sh.conf_cmd(&data::session_conf(), "NIMBUS_START_MODE", mode);
@@ -972,7 +958,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         "sound" | "sound-speakers" | "sound-apps" | "push-to-talk" | "sounds" => sound::view(a, page),
         "info-energy" => column![about::tabs(&a.sh.p, page), power::view(a, page)].spacing(10.0).into(),
         "power" | "power-profiles" | "power-awake" | "battery" => power::view(a, page),
-        "notifications" | "memory" | "storage" | "restore-points" | "drives" | "your-desktop" | "boot" | "remote-desktop" => more::view(a, page),
+        "notifications" | "memory" | "storage" | "restore-points" | "drives" | "boot" | "remote-desktop" => more::view(a, page),
         "startup" => startup(a),
         "datetime" | "region" | "languages" | "spellcheck" | "language-packs" | "input-methods" | "clipboard" | "search" => lang::view(a, page),
         _ => about::view(a, page),
