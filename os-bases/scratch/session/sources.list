@@ -1,0 +1,4 @@
+# The session part's Rust programs and window managers that aren't in recipes/ (parts.d/30-session.sh): name version url sha256
+greetd   0.10.3  https://git.sr.ht/~kennylevinsen/greetd/archive/0.10.3.tar.gz                                    first
+sudo-rs  0.2.8   https://github.com/trifectatechfoundation/sudo-rs/archive/refs/tags/v0.2.8.tar.gz               first
+labwc    0.20.3  https://github.com/labwc/labwc/archive/refs/tags/0.20.3.tar.gz                                  first

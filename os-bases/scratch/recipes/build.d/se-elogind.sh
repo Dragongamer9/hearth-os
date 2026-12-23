@@ -6,7 +6,7 @@ want=(-Dmode=release -Dpam=enabled -Dpamlibdir=/usr/lib/security -Dpamconfdir=no
   -Dkexec-path=/usr/lib/hearth/reboot -Dnologin-path=/bin/false -Dbashcompletiondir=no -Dzshcompletiondir=no -Dfuzz-tests=false -Dversion-tag="$version")
 have=(); for o in "${want[@]}"; do
   n="${o#-D}"; n="${n%%=*}"
-  if grep -qE "option\('$n'" meson_options.txt meson.options 2>/dev/null; then have+=("$o"); else echo "$name has no \"$n\" setting: left out"; fi
+  if grep -qE "^option\('$n'" meson_options.txt meson.options 2>/dev/null; then have+=("$o"); else echo "$name has no \"$n\" setting: left out"; fi
 done
 if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR meson setup build --cross-file "$cross" --prefix=/usr --libdir=lib --libexecdir=lib/elogind --sbindir=bin --sysconfdir=/etc --localstatedir=/var --default-library=shared --buildtype=release "${have[@]}" > meson-setup.log 2>&1; then
   echo "error: $name's meson setup failed:"; tail -40 meson-setup.log; exit 1
