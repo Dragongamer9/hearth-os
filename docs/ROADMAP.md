@@ -7,6 +7,12 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] Window animations and small floating video in Firebox (the owner, Dec 23: "Spin up workers to do it all, Fire Box is our
+  default maintel now"; needs testing on a device). Windows open, close, minimize, maximize, snap and change desktops with
+  Mantel's own timing; Settings › Accessibility › Window animations: Off, Fast, Normal, Slow; off with Reduce motion, under a
+  full-screen game and without a graphics card; clicks and keys never wait for them. Any window floats on top as a small video
+  (its title bar's menu, Super+Shift+V), and a browser's own picture-in-picture does so by itself. Ships in the Session part,
+  Mantel and Hearth Settings. Tests: firebox.yml's motion job (the real Firebox), hosts/linux/test/test_window_animations.py.
 
 - [x] Dwell click and a mouse's extra buttons work on Hearth's desktop (they only ever worked on KWin). Settings ›
   Accessibility › Click by resting the pointer: Firebox fills the ring at the pointer in your look's colour, then clicks;
