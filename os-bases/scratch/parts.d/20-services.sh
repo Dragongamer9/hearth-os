@@ -30,7 +30,7 @@ mkdir -p "$root/usr/share/dbus-1/system.d" "$root/usr/share/polkit-1/actions" "$
 [ -e "$root/usr/bin" ] || ln -sfn ../bin "$root/usr/bin"
 [ -e "$root/usr/sbin" ] || ln -sfn ../bin "$root/usr/sbin"
 strip="$out/toolchain/bin/x86_64-hearth-linux-gnu-strip"
-for b in openssl curl nft ip ss iw ping tracepath nmcli NetworkManager wpa_supplicant wpa_cli dnsmasq bluetoothctl btmgmt upower \
+for b in openssl curl nft ip ss iw ping tracepath nmcli NetworkManager wpa_supplicant wpa_cli dnsmasq bluetoothctl upower \
   pactl pacat pw-cat pw-metadata pw-mon pw-link pw-loopback spa-inspect locale getent gdbus lsblk blkid findmnt losetup rfkill mount umount fsck wipefs sfdisk hwclock dmesg; do
   f=""; for d in bin sbin; do [ -e "$sys/usr/$d/$b" ] && f="$sys/usr/$d/$b" && break; done
   if [ -n "$f" ]; then install -m755 "$(readlink -f "$f")" "$root/bin/$b"; "$strip" "$root/bin/$b" 2>/dev/null || true; else warn "$b isn't in the C groundwork"; fi
@@ -42,7 +42,10 @@ for d in bluetooth upowerd nm-dispatcher nm-dhcp-helper nm-daemon-helper nm-priv
 [ -d "$sys/usr/lib/NetworkManager" ] && cp -a "$sys/usr/lib/NetworkManager" "$root/usr/lib/"
 # Libraries again: build.sh copied them before; the same files.
 cp -a "$sys"/usr/lib/*.so* "$root/usr/lib/"
-for d in terminfo zoneinfo iproute2 alsa; do [ -d "$sys/usr/share/$d" ] && cp -a "$sys/usr/share/$d" "$root/usr/share/"; done
+[ -d "$sys/usr/lib/pulseaudio" ] && cp -a "$sys/usr/lib/pulseaudio" "$root/usr/lib/"   # pactl's own library
+# Many programs look for the message bus and the rest in /var/run, its old name.
+mkdir -p "$root/var"; [ -e "$root/var/run" ] || ln -sfn ../run "$root/var/run"
+for d in terminfo zoneinfo iproute2 alsa alsa-card-profile spa-0.2; do [ -d "$sys/usr/share/$d" ] && cp -a "$sys/usr/share/$d" "$root/usr/share/"; done
 cp -a "$sys"/usr/share/dbus-1/. "$root/usr/share/dbus-1/"
 [ -d "$sys/usr/share/polkit-1/actions" ] && cp -a "$sys"/usr/share/polkit-1/actions/. "$root/usr/share/polkit-1/actions/"
 [ -d "$sys/etc/UPower" ] && cp -a "$sys/etc/UPower" "$root/etc/"

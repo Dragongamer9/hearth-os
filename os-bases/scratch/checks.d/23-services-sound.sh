@@ -16,6 +16,7 @@ case "$(cat /proc/cmdline)" in *hearth.test.services=*) echo "left to 21-service
 
 # --- sound: as you, PipeWire takes the card, a sound made for PulseAudio plays, and comes back from what the card plays
 cat > $T/sound.sh <<'S'
+stop() { for p in "$@"; do kill -TERM "$p" 2>/dev/null || /bin/kill "$p" 2>/dev/null; done; }
 export XDG_RUNTIME_DIR="$1/run" HOME="$1/home" PATH=/bin; T="$1"; mkdir -p "$XDG_RUNTIME_DIR" "$HOME"; chmod 700 "$XDG_RUNTIME_DIR"
 dbus-daemon --session --nofork --nopidfile --address="unix:path=$XDG_RUNTIME_DIR/bus" >$T/s-bus.log 2>&1 & a=$!
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"; sleep 1
@@ -27,9 +28,9 @@ printf '\000\140\000\140\000\140\000\140\000\140\000\140\000\140\000\140\000\240
 n=0; while [ $n -lt 13 ]; do cat $T/x $T/x > $T/y; mv $T/y $T/x; n=$((n + 1)); done
 wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.8; echo "volume: $(wpctl get-volume @DEFAULT_AUDIO_SINK@)"
 parecord --raw --rate=48000 --format=s16le --channels=1 -d "$s.monitor" $T/rec.raw & r=$!; sleep 1
-pacat --playback --raw --rate=48000 --format=s16le --channels=1 $T/x; sleep 1; kill $r
+pacat --playback --raw --rate=48000 --format=s16le --channels=1 $T/x; sleep 1; stop $r
 echo "recorded: $(tr -d '\000' < $T/rec.raw | wc -c)"
-kill $d $c $b $a
+stop $d $c $b $a
 S
 rm -rf /tmp/sound-check; mkdir /tmp/sound-check; chown hearth:hearth /tmp/sound-check
 if [ -r /dev/snd/controlC0 ]; then

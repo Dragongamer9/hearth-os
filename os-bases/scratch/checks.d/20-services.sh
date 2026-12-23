@@ -62,7 +62,8 @@ openssl s_server -accept 8443 -key $T/k.pem -cert $T/c.pem -www >/dev/null 2>&1 
 sleep 1; curl -sS -m 5 -o /dev/null https://localhost:8443/ 2>$T/e; r=$?
 [ $r = 60 ] && ok "a certificate nobody vouches for is refused" || no "a made-up certificate gave $r ($(cat $T/e))"
 curl -sS -m 5 --cacert $T/c.pem -o /dev/null https://localhost:8443/ && ok "and works once it's vouched for (so the refusal was about the certificate)" || no "the server didn't answer at all"
-now="$(date -u +%s)"; web="$(curl -sSI -m 10 https://github.com 2>/dev/null | tr -d '\r' | while IFS= read -r l; do case "$l" in [Dd]ate:*) echo "${l#*: }" ;; esac; done | head -1)"
+curl -sSI -m 10 https://github.com 2>/dev/null | tr -d '\r' > $T/head; now="$(date -u +%s)"; web=""
+while IFS= read -r l; do [ "${l#[Dd]ate: }" != "$l" ] && web="${l#[Dd]ate: }"; done < $T/head
 if [ -n "$web" ]; then off=$(( $(date -u -d "$web" +%s) - now )); [ ${off#-} -lt 300 ] && ok "the clock is right (${off} s from GitHub's)" || echo "note: the clock is $off s off (the check set it; it comes back when the internet's time servers can be reached)"; fi
 
 kill $srv 2>/dev/null
