@@ -112,7 +112,7 @@ for l in hearth-debbox hearth-ai-check; do ln -sfn "/usr/share/nimbus/desktop/sh
 ln -sfn /usr/share/nimbus/desktop/shell/hearth_accounts.py "$root/bin/hearth-accounts"
 # Hearth's Greeter uses Mantel's keyboard.
 mkdir -p "$root/usr/share/hearth/greeter/osk"; cp "$d"/shell/OskBoard.qml "$d"/shell/OskKey.qml "$root/usr/share/hearth/greeter/"; cp "$d/shell/osk/hearth-osk.js" "$root/usr/share/hearth/greeter/osk/"
-mkdir -p "$root/usr/share/hearth/qt" && cp "$here/qt/programs.list" "$here/qt/check.qml" "$root/usr/share/hearth/qt/"
+mkdir -p "$root/usr/share/hearth/qt" && cp "$here/qt/programs.list" "$here/qt/check.qml" "$here/qt/desk.py" "$root/usr/share/hearth/qt/"
 
 # --- strip everything new, and the font list made ahead, so the first program doesn't wait for it
 find "$root/bin" "$root/usr/lib" -type f \( -name '*.so*' -o -perm -u+x \) ! -path '*/firmware/*' ! -path '*/modules/*' -print0 | xargs -0 -r -n 50 "$strip" --strip-unneeded 2>/dev/null || true
