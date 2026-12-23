@@ -394,42 +394,15 @@ pub fn side_row<'a, M: Clone + 'a>(p: &Pal, inner: impl Into<E<'a, M>>, on: bool
 
 // ------------------------------------------------------------------ picking a file
 
-/// Hearth's Open window for one file (hearth-file-chooser; zenity where it isn't), off the window's
-/// thread: the path picked, or None.
+/// Hearth's Open window for one file (hearth_ui::pick), off the window's thread: the path picked, or None.
 pub fn pick_file(title: &str, patterns: &[&str]) -> impl std::future::Future<Output = Option<String>> + Send + 'static {
     let title = title.to_string();
     let pats: Vec<String> = patterns.iter().map(|s| s.to_string()).collect();
-    let (tx, rx) = futures::channel::oneshot::channel();
-    let _ = std::thread::Builder::new().name("hearth-pick".into()).spawn(move || {
-        let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        let req = dir.join(format!("hearth-pick-{}.json", std::process::id()));
-        let res = dir.join(format!("hearth-pick-{}-answer.json", std::process::id()));
-        let _ = std::fs::remove_file(&res);
-        let body = serde_json::json!({"kind": "open", "title": title, "multiple": false, "filters": [{"name": title, "patterns": pats}]});
-        let mut got: Option<String> = None;
-        if std::fs::write(&req, body.to_string()).is_ok() {
-            let ok = std::process::Command::new("hearth-file-chooser").env("HEARTH_PICK_REQUEST", &req).env("HEARTH_PICK_RESULT", &res).status().map(|s| s.success()).unwrap_or(false);
-            if ok {
-                got = std::fs::read_to_string(&res).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| v.get("paths").and_then(|p| p.get(0)).and_then(|p| p.as_str()).map(str::to_string));
-            }
-            let _ = std::fs::remove_file(&req);
-            let _ = std::fs::remove_file(&res);
-        }
-        if got.is_none() {
-            let filter = pats.join(" ");
-            for cmd in [vec!["zenity".to_string(), "--file-selection".into(), format!("--file-filter={filter}")]] {
-                if let Ok(o) = std::process::Command::new(&cmd[0]).args(&cmd[1..]).output() {
-                    let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
-                    if o.status.success() && !s.is_empty() {
-                        got = Some(s);
-                        break;
-                    }
-                }
-            }
-        }
-        let _ = tx.send(got);
+    let f = hearth_ui::pick::off(move || {
+        let globs: Vec<&str> = pats.iter().map(String::as_str).collect();
+        hearth_ui::pick::open(&title, &globs).path().map(|p| p.to_string_lossy().to_string())
     });
-    async move { rx.await.ok().flatten() }
+    async move { f.await.flatten() }
 }
 
 // ------------------------------------------------------------------ safe writes (red flag 9)

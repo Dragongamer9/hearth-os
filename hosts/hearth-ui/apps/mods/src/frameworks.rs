@@ -116,7 +116,7 @@ pub fn status(fw: Fw, dir: Option<&Path>) -> (bool, String) {
 fn dl(url: &str, to: &Path) -> Result<(), String> {
     let _ = std::fs::create_dir_all(to.parent().unwrap_or(Path::new("/tmp")));
     let part = to.with_extension("part");
-    let ok = Command::new("curl").args(["-fsSL", "--retry", "3", "-A", "Hearth-Mod-Manager", "-o"]).arg(&part).arg(url).status().map(|s| s.success()).unwrap_or(false);
+    let ok = Command::new("curl").args(["-fsSL", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-A", "Hearth-Mod-Manager", "-o"]).arg(&part).arg(url).status().map(|s| s.success()).unwrap_or(false);
     if !ok {
         let _ = std::fs::remove_file(&part);
         return Err(format!("Couldn't download {url} (is the internet on?)."));

@@ -368,14 +368,11 @@ fn export_file(r: &recs::Rec, ext: &str) -> Result<String, String> {
     let safe: String = r.title.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == ',' || c == '.' { c } else { '_' }).collect();
     let docs = hearth_ui::paths::home().join("Documents");
     let start = docs.join(format!("{}.{ext}", safe.trim()));
-    let picked = run::blocking(&run::args(&["kdialog", "--getsavefilename", &start.to_string_lossy(), &format!("*.{ext}")]));
-    let path = if picked.ok && !picked.out.trim().is_empty() {
-        PathBuf::from(picked.out.trim())
-    } else if picked.code == -1 {
-        let _ = std::fs::create_dir_all(&docs);
-        start
-    } else {
-        return Err("Not saved.".into());
+    let _ = std::fs::create_dir_all(&docs);
+    let path = match hearth_ui::pick::save("Save the words", &start, &[&format!("*.{ext}")]) {
+        hearth_ui::pick::Picked::Path(p) => p,
+        hearth_ui::pick::Picked::NoPicker => start,
+        hearth_ui::pick::Picked::Cancelled => return Err("Not saved.".into()),
     };
     std::fs::write(&path, body).map_err(|e| format!("It couldn't be saved: {e}"))?;
     Ok(format!("Saved {}", path.display()))
@@ -434,8 +431,8 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return load();
         }
         Msg::OpenFile => {
-            return Task::perform(bg(|| run::blocking(&run::args(&["kdialog", "--getopenfilename", &hearth_ui::paths::home().to_string_lossy(), "audio/wav audio/mpeg audio/ogg audio/flac audio/x-m4a video/mp4 video/webm video/x-matroska"]))), |o| {
-                Msg::Picked(o.filter(|o| o.ok).map(|o| o.out.trim().to_string()).unwrap_or_default())
+            return Task::perform(bg(|| hearth_ui::pick::open("A sound or video file", &["*.wav", "*.mp3", "*.ogg", "*.opus", "*.flac", "*.m4a", "*.mp4", "*.webm", "*.mkv"])), |p| {
+                Msg::Picked(p.and_then(|p| p.path()).map(|p| p.to_string_lossy().to_string()).unwrap_or_default())
             });
         }
         Msg::Picked(f) => {
@@ -597,7 +594,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         return r2;
                     }
                     let part = f.with_extension("bin.part");
-                    let o = run::blocking(&run::args(&["curl", "-fL", "--retry", "3", "-C", "-", "-o", &part.to_string_lossy(), &url]));
+                    let o = run::blocking(&run::args(&["curl", "-fL", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-C", "-", "-o", &part.to_string_lossy(), &url]));
                     if !o.ok {
                         return o;
                     }

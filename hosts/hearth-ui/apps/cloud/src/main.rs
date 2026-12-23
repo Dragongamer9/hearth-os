@@ -402,12 +402,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let device = a.prefs.s("deviceName", &hostname());
             return Task::perform(
                 bg(move || -> Result<String, String> {
-                    let o = run::blocking(&run::args(&["kdialog", "--getopenfilename", &hearth_ui::paths::home().to_string_lossy()]));
-                    let f = o.out.trim().to_string();
-                    if !o.ok || f.is_empty() {
-                        return Err(String::new());
-                    }
-                    let name = std::path::Path::new(&f).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+                    let f = match hearth_ui::pick::open("A file for your cloud", &[]) {
+                        hearth_ui::pick::Picked::Path(p) => p,
+                        hearth_ui::pick::Picked::Cancelled => return Err(String::new()),
+                        hearth_ui::pick::Picked::NoPicker => return Err("there's no window to pick a file with on this PC".into()),
+                    };
+                    let name = f.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
                     let bytes = std::fs::read(&f).map_err(|e| e.to_string())?;
                     let path = format!("{}/{}{}", acct.files(), if dir.is_empty() { String::new() } else { format!("{}/", hearth_oss::http::enc_path(&dir)) }, hearth_oss::http::enc(&name));
                     acct.send("PUT", &path, bytes, "application/octet-stream", &[])?;

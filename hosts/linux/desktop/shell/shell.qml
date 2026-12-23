@@ -605,6 +605,7 @@ ShellRoot {
         radial: radial
         keyboard: keyboard
         help: help
+        overview: overview
     }
 
     // Night light: warm the screen in the evening (Settings › Display: on/off, how warm, when; Settings is the one

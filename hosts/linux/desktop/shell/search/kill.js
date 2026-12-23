@@ -4,7 +4,7 @@
 // first (the confirm dialog), then asks it to close (SIGTERM, hearth-search-sources kill). Programs Hearth itself
 // needs (the shell, the window manager, Steam's Game Mode, the session) are never offered.
 
-var KEEP = ["quickshell", "labwc", "kwin_wayland", "kwin_x11", "gamescope", "gamescope-wl", "systemd", "dbus-daemon", "dbus-broker",
+var KEEP = ["quickshell", "firebox", "labwc", "kwin_wayland", "kwin_x11", "gamescope", "gamescope-wl", "systemd", "dbus-daemon", "dbus-broker",
             "pipewire", "wireplumber", "nimbus-session", "hearth-session", "Xwayland", "greetd", "sddm"];
 
 function target(qRaw) {

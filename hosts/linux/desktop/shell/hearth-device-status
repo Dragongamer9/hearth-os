@@ -139,14 +139,14 @@ def mode_now():
 
 
 def mode(plist):
-    """game (gamescope: Steam's or Hearth's Game Mode), desktop (labwc: Desktop Mode), or server (up, but neither runs:
+    """game (gamescope: Steam's or Hearth's Game Mode), desktop (Firebox or labwc: Desktop Mode), or server (up, but neither runs:
     Server mode or nobody signed in)."""
     comms = {c for c, _ in plist}
     if mode_now() == 'server':
         return 'server'                      # Server mode's dashboard runs in its own small labwc
     if comms & {'gamescope', 'gamescope-wl'}:
         return 'game'
-    if 'labwc' in comms:
+    if comms & {'labwc', 'firebox', 'kwin_wayland'}:
         return 'desktop'
     return 'server'
 

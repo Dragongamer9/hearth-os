@@ -3,6 +3,7 @@
 //! * [`theme`]: the colours of the person's chosen look (palettes.json + desktop.json), followed while open;
 //! * [`ui`]: text, buttons, cards, chips, lines, the window's own title bar and a dimmed dialog;
 //! * [`run`]: helpers that run a program (Hearth's Python helpers) off the window's thread;
+//! * [`pick`]: Open, Save and folder windows (Hearth's own, else zenity or kdialog);
 //! * [`app`]: the window every app opens (its id, size, the probe CI measures);
 //! * [`describe`]: Describe it in an app (the box, the chips, Keep this and Undo; hearth-layout does the asking);
 //! * [`blocks`], [`arrange`]: every app's pages made of blocks, moved, sized, hidden, added and restyled (Arrange);
@@ -21,6 +22,7 @@ pub mod keynav;
 pub mod motion;
 pub mod net;
 pub mod pad;
+pub mod pick;
 pub mod printers;
 pub mod describe;
 pub mod run;

@@ -537,12 +537,10 @@ fn open_folder(p: &str) {
     }
 }
 
-/// Hearth's Open window for a folder (hearth-file-chooser; zenity where it isn't).
+/// Hearth's Open window for a folder.
 fn pick_folder() -> impl std::future::Future<Output = Option<String>> + Send + 'static {
     work(|| {
-        let o = hearth_ui::run::blocking(&["zenity".into(), "--file-selection".into(), "--directory".into(), "--title=Leave a folder out".into()]);
-        let s = o.out.trim().to_string();
-        (o.ok && !s.is_empty()).then_some(s)
+        hearth_ui::pick::folder("Leave a folder out").path().map(|p| p.to_string_lossy().to_string())
     })
 }
 

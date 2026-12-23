@@ -218,11 +218,22 @@ def graphics():
         gl = parse_gl(out) if code == 0 else {}
     secs.append({'title': 'OpenGL', 'rows': [[k.replace('OpenGL ', '').replace(' string', '').capitalize(), v] for k, v in gl.items()]
                  or [['OpenGL', 'eglinfo and glxinfo (mesa-utils) aren\'t on this system']]})
-    wm = os.environ.get('HEARTH_WM') or 'labwc'
-    secs.append({'title': 'Desktop', 'rows': [['Window manager', 'KWin' if wm == 'kwin' else 'labwc'],
+    secs.append({'title': 'Desktop', 'rows': [['Window manager', window_manager()],
                                               ['Display server', 'Wayland' if os.environ.get('WAYLAND_DISPLAY') else 'X11'],
                                               ['Session', os.environ.get('XDG_CURRENT_DESKTOP', '')]]})
     return {'sections': secs}
+
+
+def window_manager():
+    """The one that's running, by its own process (the session says labwc for Firebox too)."""
+    if os.environ.get('HEARTH_WM') == 'kwin':
+        return 'KWin'
+    pid = os.environ.get('HEARTH_DESKTOP_PID') or os.environ.get('LABWC_PID') or ''
+    try:
+        with open('/proc/%d/comm' % int(pid)) as f:
+            return {'firebox': 'Firebox'}.get(f.read().strip(), 'labwc')
+    except (OSError, ValueError):
+        return 'labwc'
 
 
 # ------------------------------------------------------------------ kernel modules

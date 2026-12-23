@@ -45,6 +45,7 @@ pub enum Msg {
     AddStep,
     Action(u32, u32, u32),
     Lines(u32),
+    LinesSet(u32, Result<(), String>),
     Rate(u32),
     Snap,
     /// Sleep after: Hearth's own write to the mouse (hid.rs), for the models whose protocol is known
@@ -126,10 +127,39 @@ fn pin_of(i: u32) -> String {
     }
 }
 
-/// The desktop's scroll lines (KDE's WheelScrollLines, 3 when it isn't set).
+/// How many lines the wheel scrolls: the desktop's scroll speed (Hearth's pointer.json, which the compositor's
+/// scrollFactor comes from) over the 3 lines of a plain wheel click.
+fn lines_of(pointer: &Value) -> u32 {
+    let speed = pointer.pointer("/mouse/scrollSpeed").and_then(Value::as_f64).filter(|v| *v > 0.0).unwrap_or(1.0);
+    (speed * 3.0).round().max(1.0) as u32
+}
 fn scroll_lines() -> u32 {
-    let f = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| hearth_ui::paths::home().join(".config")).join("kdeglobals");
-    std::fs::read_to_string(f).ok().and_then(|t| t.lines().find(|l| l.trim_start().starts_with("WheelScrollLines=")).and_then(|l| l.split('=').nth(1)).and_then(|v| v.trim().parse().ok())).unwrap_or(3)
+    let f = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| hearth_ui::paths::home().join(".config")).join("nimbus/pointer.json");
+    lines_of(&hearth_ui::settings_file::read_json(&f))
+}
+/// What Mantel's hearth-system pointer-set takes for `n` lines.
+fn lines_change(n: u32) -> Value {
+    serde_json::json!({"mouse": {"scrollSpeed": (n as f64 / 3.0 * 100.0).round() / 100.0}})
+}
+/// Puts `n` lines on the desktop, for every mouse. An older Mantel only saved it: said so.
+fn set_lines(n: u32) -> Result<(), String> {
+    use std::io::Write;
+    let mut c = std::process::Command::new("timeout")
+        .args(["20", "python3", &hearth_ui::run::shell_helper("hearth-system"), "pointer-set"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    if let Some(mut i) = c.stdin.take() {
+        i.write_all(lines_change(n).to_string().as_bytes()).map_err(|e| e.to_string())?;
+    }
+    let o = c.wait_with_output().map_err(|e| e.to_string())?;
+    let v: Value = String::from_utf8_lossy(&o.stdout).lines().rev().find_map(|l| serde_json::from_str(l).ok()).unwrap_or(Value::Null);
+    if o.status.success() && v["wheel"] == true {
+        return Ok(());
+    }
+    Err(String::from_utf8_lossy(&o.stdout).lines().rev().find_map(|l| l.strip_prefix("error: ").map(String::from)).unwrap_or_else(|| "it's saved, but Desktop Mode isn't using it yet: get the newest Desktop (Mantel) in the Hearth Store, or sign in again".into()))
 }
 
 fn load() -> Task<Msg> {
@@ -354,9 +384,14 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.pop = Pop::None;
             a.lines = n;
             if std::env::var("HEARTH_MOUSE_FIXTURE").is_err() {
-                let o = hearth_ui::run::blocking(&hearth_ui::run::args(&["kwriteconfig6", "--file", "kdeglobals", "--group", "KDE", "--key", "WheelScrollLines", &n.to_string()]));
-                a.said = if o.ok { format!("The wheel scrolls {n} lines (the desktop's setting, for every mouse).") } else { format!("The desktop didn't take it: {}", o.why()) };
+                return Task::perform(kit::bg(move || set_lines(n)), move |r| Msg::LinesSet(n, r.unwrap_or_else(|| Err("it stopped".into()))));
             }
+        }
+        Msg::LinesSet(n, r) => {
+            a.said = match r {
+                Ok(()) => format!("The wheel scrolls {n} lines (the desktop's setting, for every mouse)."),
+                Err(e) => format!("The wheel: {e}."),
+            };
         }
         Msg::Rate(hz) => {
             if let Some(p) = a.profile().cloned() {
@@ -907,6 +942,15 @@ mod tests {
         assert_eq!(initials("battle for middle-earth ii"), "bfmeii");
         assert_eq!(pin_of(5), "4");
         assert_eq!(pin_of(3), "6");
+    }
+
+    /// It was written to KDE's kdeglobals, which nothing on Hearth's desktop reads: the wheel stayed as it was.
+    #[test]
+    fn the_wheels_lines_are_the_desktops_scroll_speed() {
+        assert_eq!(lines_of(&Value::Null), 3);
+        for n in 1..=9 {
+            assert_eq!(lines_of(&lines_change(n)), n);
+        }
     }
 }
 

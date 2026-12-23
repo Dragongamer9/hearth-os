@@ -149,18 +149,23 @@ pub const HEARTH_ACTIONS: &[(&str, &str)] = &[
     ("next-page", "Next page on the keyboard's screen"),
 ];
 
-const SHELL: &str = "/usr/share/nimbus/desktop/shell";
-
-fn mantel() -> bool {
-    crate::which("quickshell") && std::path::Path::new(SHELL).join("shell.qml").exists() && std::env::var("XDG_CURRENT_DESKTOP").map(|d| !d.to_uppercase().contains("KDE")).unwrap_or(true)
+/// Mantel's folder: the one running now (the Hearth Store's Mantel runs from the home folder, and a call to the built-in
+/// one's folder finds nothing: the G-keys for the app menu, Quick Settings, power and the volume did nothing).
+fn mantel(shell: &std::path::Path) -> bool {
+    crate::which("quickshell") && shell.join("shell.qml").exists() && std::env::var("XDG_CURRENT_DESKTOP").map(|d| !d.to_uppercase().contains("KDE")).unwrap_or(true)
 }
 
 /// The command for a Hearth action: Mantel's own (quickshell ipc) when Mantel is the desktop, otherwise a program
 /// that works anywhere (KDE Plasma on the Fedora edition). Empty: done with keys instead (see `hearth_keys`).
 pub fn hearth_command(a: &str) -> Vec<String> {
-    let ipc = |t: &str, f: &str| -> Vec<String> { ["timeout", "5", "quickshell", "ipc", "-p", SHELL, "call", t, f].iter().map(|s| s.to_string()).collect() };
+    let shell = hearth_ui::run::shell_dir();
+    let m = mantel(&shell);
+    command_for(a, &shell.to_string_lossy(), m)
+}
+
+fn command_for(a: &str, shell: &str, m: bool) -> Vec<String> {
+    let ipc = |t: &str, f: &str| -> Vec<String> { ["timeout", "5", "quickshell", "ipc", "-p", shell, "call", t, f].iter().map(|s| s.to_string()).collect() };
     let v = |x: &[&str]| -> Vec<String> { x.iter().map(|s| s.to_string()).collect() };
-    let m = mantel();
     match a {
         "apps" if m => ipc("launcher", "toggle"),
         "quick" if m => ipc("quick", "toggle"),
@@ -466,6 +471,9 @@ mod tests {
         assert_eq!(parse(&json!({"kind": "text", "text": ""})), None);
         assert_eq!(parse(&json!({"kind": "hearth", "action": "screenshot"})), Some(Action::Hearth("screenshot".into())));
         assert_eq!(parse(&json!({"kind": "hearth", "action": "rm -rf"})), None);
+        // To the Mantel that's running, wherever it runs from.
+        assert_eq!(command_for("apps", "/home/me/mantel/shell", true)[2..], ["quickshell", "ipc", "-p", "/home/me/mantel/shell", "call", "launcher", "toggle"]);
+        assert!(command_for("apps", "/none", false).is_empty(), "without Mantel: the keys");
         assert_eq!(parse(&json!({"kind": "macro", "steps": [{"key": "A", "down": true, "ms": 99999}]})), Some(Action::Macro(vec![Step { code: 30, down: true, ms: MAX_PAUSE_MS }])));
         assert_eq!(parse(&json!({"kind": "nope"})), None);
         assert_eq!(split_command("firefox --new-window 'https://hearthos.fun/a b'"), vec!["firefox", "--new-window", "https://hearthos.fun/a b"]);

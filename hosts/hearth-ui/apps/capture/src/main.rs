@@ -253,7 +253,9 @@ impl App {
         if self.pill.is_some() {
             return Task::none();
         }
-        let mut s = app::window("hearth-capture-pill", size, size);
+        // On Mantel, labwc's window rules (rc.xml) put it at the top or the bottom by its name, out of the picture.
+        let low = !helper::on_kwin() && matches!(place, kwin::Place::Bottom(_));
+        let mut s = app::window(if low { "hearth-capture-pill-low" } else { "hearth-capture-pill" }, size, size);
         s.resizable = false;
         // See-through around the pill, as Mantel's (its window gets a clear background: the theme below).
         s.transparent = true;
@@ -596,9 +598,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.error = "No screen recorder is installed (Hearth Recorder).".into();
                 return Task::none();
             }
-            // The capture dot comes up while it records (it goes by itself when the recording ends).
-            if let Ok(me) = std::env::current_exe() {
-                helper::detached(&me.to_string_lossy(), &["--indicator".to_string()]);
+            // The capture dot comes up while it records (it goes by itself when the recording ends). Mantel has its own
+            // (CaptureIndicator.qml): a second one there stayed in the middle of the screen, in the recording.
+            if helper::on_kwin() {
+                if let Ok(me) = std::env::current_exe() {
+                    helper::detached(&me.to_string_lossy(), &["--indicator".to_string()]);
+                }
             }
             return Task::batch([a.close_main(), Task::perform(helper::call(helper::a(&["record"]), None, 30), Msg::Recorded)]);
         }

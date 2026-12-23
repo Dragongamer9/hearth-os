@@ -66,7 +66,7 @@ AUTO_SWAPPINESS = 180
 DEFAULT_NEVER = ['desktop', 'steam', 'game', 'aicc']
 NEVER_LABEL = {'desktop': 'Desktop', 'steam': 'Steam', 'game': "The game you're playing", 'aicc': 'AI Command Center'}
 NEVER_COMMS = {
-    'desktop': ['labwc', 'quickshell', 'qs', 'nimbus-session', 'Xwayland', 'pipewire', 'pipewire-pulse', 'wireplumber',
+    'desktop': ['labwc', 'firebox', 'quickshell', 'qs', 'nimbus-session', 'Xwayland', 'pipewire', 'pipewire-pulse', 'wireplumber',
                 'dbus-daemon', 'dbus-broker', 'systemd', 'gamescope', 'gamescope-wl', 'hearth-pad', 'kwin_wayland',
                 'plasmashell', 'xdg-desktop-portal', 'polkit-kde-authentication-agent-1', 'hhd'],
     'steam': ['steam', 'steamwebhelper', 'steam-runtime-launcher-service', 'pressure-vessel-wrap', 'srt-bwrap'],

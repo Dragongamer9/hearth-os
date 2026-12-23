@@ -811,7 +811,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::OpenServerPage => run::detached(&["xdg-open", &a.base()]),
         Msg::OpenKeepass => {
-            return Task::perform(bg(|| run::blocking(&run::args(&["kdialog", "--getopenfilename", &hearth_ui::paths::home().to_string_lossy(), "*.kdbx"]))), |o| Msg::KpPicked(o.filter(|o| o.ok).map(|o| o.out.trim().to_string()).unwrap_or_default()));
+            return Task::perform(bg(|| hearth_ui::pick::open("A KeePass file", &["*.kdbx"])), |p| Msg::KpPicked(p.and_then(|p| p.path()).map(|p| p.to_string_lossy().to_string()).unwrap_or_default()));
         }
         Msg::KpPicked(f) => {
             if !f.is_empty() {
