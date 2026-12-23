@@ -54,7 +54,8 @@ if [ -x /bin/Xwayland ] && [ -x /bin/tar ]; then
   me mkdir -p $H/.cache/hearth/steam; me cp $D/t/steam-launcher.tar.gz $H/.cache/hearth/steam/
   me hearth-steam get > $D/back/steam-get.log 2>&1; judge "Steam is set up (hearth-steam get)" $? $D/back/steam-get.log
   cat > /tmp/steam-try.sh <<S
-unset VK_DRIVER_FILES LD_LIBRARY_PATH
+# (no graphics card with Vulkan for Steam in here, which its box would have to bring along: gamescope's Vulkan layer stays out)
+unset VK_DRIVER_FILES LD_LIBRARY_PATH; export DISABLE_GAMESCOPE_WSI=1
 picture() { if [ $gs = 0 ]; then gamescopectl screenshot $D/back/\$1.png; sleep 3; else $C/xshot $D/back/\$1.ppm; fi; }
 hearth-steam run -cef-disable-gpu -nobreakpad > $D/back/steam.log 2>&1 & p=\$!
 s=0; while [ \$s -lt 110 ]; do sleep 10; s=\$((s+1)); $C/xnames > $D/back/windows.txt 2>&1
