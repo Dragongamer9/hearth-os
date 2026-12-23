@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 303,
+  "serial": 304,
   "apps": [
     {
       "id": "command-center",
@@ -2611,16 +2611,15 @@
       "inImage": true,
       "part": {
         "id": "hearth-theater",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-theater",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-theater-1.18.1/hearth-theater-1.18.1.tar.gz",
-        "sha256": "43abb00ba4441802b83ce6d5a6f97274e3181a1176985ff1c9db2ccb57f1257f",
-        "size": 1566227,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-theater-1.18.2/hearth-theater-1.18.2.tar.gz",
+        "sha256": "143c157a68c756b7747f4d87501d10d4a2f5f931965a71b3d0a8362d7a11bce6",
+        "size": 1608565,
         "notes": [
-          "Theater now updates from the Hearth Store",
-          "Theater sync, phase 1: your sites, favorites and Continue are kept on your save-sync PC and only changes are sent; a missing site is never treated as removed, and one you remove on purpose is removed on your other devices too",
-          "If this update doesn't start, the Theater built into Hearth OS opens instead"
+          "Edit layout is the new Blocks editor, with Describe it inside",
+          "Move, resize, hide and add parts of Theater the same way as in every Hearth app"
         ]
       }
     },
