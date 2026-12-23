@@ -387,6 +387,7 @@ jobs:
             install -m644 hosts/boot-checks/hearth-boot-checks-setup.py /tmp/part/hearth-boot-checks-setup.py
             install -m644 hosts/boot-checks/hearth-boot-checks-guard /tmp/part/hearth-boot-checks-guard
             install -m644 "$gen" /tmp/part/hearth-etc-guard
+            install -m644 hosts/boot-checks/hearth-boot-good-firebox.service /tmp/part/hearth-boot-good-firebox.service
             sh .github/scripts/hearth-boot-checks-deb.sh "$VER" /tmp/part/hearth-boot-checks.deb
             dpkg-deb -I /tmp/part/hearth-boot-checks.deb | grep -q 'Package: hearth-boot-checks'
             # The Store's own dry run, from the part as it's sent, must pass on a made-up image with the old check.

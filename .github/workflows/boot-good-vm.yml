@@ -1,0 +1,37 @@
+# The Store's Boot checks part in a virtual PC, on the Hearth OS people have now (red flag 2). By hand before it's sent.
+name: Boot checks in a virtual PC
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/boot-good-firebox']
+    paths: ['hosts/boot-checks/**', '.github/scripts/boot-good-vm.sh', '.github/scripts/hearth-boot-checks-deb.sh', '.github/workflows/boot-good-vm.yml']
+permissions:
+  contents: read
+  packages: read
+jobs:
+  vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room on the disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / /mnt | tail -2
+      - name: The part's own tests, and its package
+        run: |
+          python3 -m unittest discover -s hosts/linux/test -p test_boot_checks.py 2>&1 | tail -4
+          sh .github/scripts/hearth-boot-checks-deb.sh 0.0.1 /tmp/boot-checks.deb
+          dpkg-deb -c /tmp/boot-checks.deb
+      - name: The released Hearth OS
+        run: |
+          echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman pull -q ghcr.io/dragongamer9/hearth-peppermint:testing
+      - name: Four starts
+        run: bash .github/scripts/boot-good-vm.sh ghcr.io/dragongamer9/hearth-peppermint:testing /tmp/boot-checks.deb "$PWD/boot-good"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-good
+          path: boot-good
+          retention-days: 7
