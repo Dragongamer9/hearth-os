@@ -5,7 +5,7 @@
 R="$sys/.i686"; T32=i686-hearth-linux-gnu; P32="$R/toolchain"; S32="$R/sysroot"; log32="$out/gcc32.log"
 gccsrc="$PWD"
 binutils_src="$(fetch https://sourceware.org/pub/binutils/releases/binutils-2.44.tar.xz ce2017e059d63e67ddb9240e9d4ec49c2893605035cd60e92ad53177f4377237 | tail -1)"
-glibc_src="$(fetch https://sourceware.org/pub/glibc/releases/glibc-2.39.tar.xz f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926 | tail -1)"
+glibc_src="$(fetch https://mirrors.kernel.org/gnu/glibc/glibc-2.39.tar.xz f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926 | tail -1)"
 [ -d "$binutils_src" ] && [ -d "$glibc_src" ] || exit 1
 # (the libraries built by an older one go with it)
 rm -f "$sys"/.built-*-32-*
@@ -29,7 +29,8 @@ step32 "binutils: configure" "$binutils_src/configure" --prefix="$P32" --target=
 step32 "binutils: build" make -j"$jobs"
 step32 "binutils: install" make install
 mkdir "$out/w32/gcc"; cd "$out/w32/gcc"
-step32 "GCC: configure" "$gccsrc/configure" --prefix="$P32" --target=$T32 --with-sysroot="$S32" --with-arch=i686 --enable-languages=c,c++ --disable-multilib --disable-nls --disable-libsanitizer --disable-bootstrap CFLAGS="-O2 -g0" CXXFLAGS="-O2 -g0"
+# (told which glibc it gets, since that comes after it: the stack guard is then kept where glibc keeps it, %gs:0x14)
+step32 "GCC: configure" "$gccsrc/configure" --prefix="$P32" --target=$T32 --with-sysroot="$S32" --with-arch=i686 --with-glibc-version=2.39 --enable-languages=c,c++ --disable-multilib --disable-nls --disable-libsanitizer --disable-bootstrap CFLAGS="-O2 -g0" CXXFLAGS="-O2 -g0"
 step32 "GCC: the compiler itself" make -j"$jobs" all-gcc
 step32 "GCC: install the compiler" make install-gcc
 mkdir "$out/w32/glibc"; cd "$out/w32/glibc"
@@ -67,6 +68,7 @@ printf '#include <limits.h>\n#include <stdio.h>\nchar p[PATH_MAX];\nint main(voi
 printf '#include <iostream>\nint main(){std::cout<<"hello\\n";return 0;}\n' > "$out/t32.cc"
 "$P32/bin/$T32-gcc" --sysroot="$S32" "$out/t32.c" -o "$out/t32-c"
 "$P32/bin/$T32-g++" --sysroot="$S32" "$out/t32.cc" -o "$out/t32-cc"
+printf "#include <string.h>\nint f(const char*s){char b[64];strcpy(b,s);return b[0];}\n" > "$out/t32-g.c"; "$P32/bin/$T32-gcc" --sysroot="$S32" -O2 -fstack-protector-all -S "$out/t32-g.c" -o "$out/t32-g.s"; grep -q "%gs:20" "$out/t32-g.s" || { echo "error: the 32-bit compiler keeps the stack guard somewhere else than glibc"; exit 1; }
 readelf -h "$out/t32-c" | grep -q 'ELF32'; readelf -l "$out/t32-c" | grep -q '/lib/ld-linux.so.2'
 test -e "$S32/usr/lib32/ld-linux.so.2"; test -e "$S32/usr/lib32/libstdc++.so.6"; test -e "$S32/usr/lib32/libgcc_s.so.1"
 rm -f "$out"/t32*
