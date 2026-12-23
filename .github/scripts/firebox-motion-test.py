@@ -388,6 +388,9 @@ def input_works():
         data = open(got).read().split() if os.path.exists(got) else []
         say(bool(still) and data[:4] == ['27', '91', '77', '32'], name, 'the app got %s, still moving: %s' % (' '.join(data), bool(still)))
 
+    # a mouse that stays plugged in: an app only listens to one it has seen on its seat
+    plugged = subprocess.Popen(['python3', HERE + '/virtual-pointer.py', 'to', '5', '5', 'sleep', '120000'], env=env)
+    time.sleep(0.5)
     conf('blur=0\nanimations=slow\n')
     for f in (got, got + '.part', '/tmp/motion-ready'):
         if os.path.exists(f):
@@ -429,6 +432,8 @@ def input_works():
     data = open(got).read().split() if os.path.exists(got) else []
     say(still and data == ['78'], 'a key while the window opens', 'the app got %s, still moving: %s' % (data, still))
     settle()
+    plugged.kill()
+    plugged.wait()
     conf('blur=0\nanimations=normal\n')
 
 
