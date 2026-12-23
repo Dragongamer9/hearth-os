@@ -68,7 +68,7 @@ nothing made here can stop the desktop or an app from starting.
 - [x] MAKE YOUR OWN: Button · runs anything; Count · words · spacer — hosts/hearth-ui/src/studio.rs: "[(\"own:button\", \"Button · runs anything\"), (\"own:words\", \"Count · words · spacer\")]"
 - [x] A block dragged into a bar of the app, with a lit line where it lands — hosts/hearth-ui/src/studio.rs: "marks.push(Mark::Fill(l, p.accent));"
 - [x] A pane sized by dragging its edge, with a guide and a note ("Preview: 514 px · lined up with Search") — hosts/hearth-ui/src/studio.rs: "Some(n) => format!(\"{title}: {size} · lined up with {n}\"),"
-- [x] The sidebar sized by dragging its edge — hosts/hearth-ui/src/studio.rs: "let v = sm::size_side(&mut rs, i, sd, v, whole);"
+- [x] The sidebar sized by dragging its edge — hosts/hearth-ui/src/studio.rs: "sm::size_side(&mut rs, i, sd, v, whole)"
 - [x] The same toolbar: Undo, Redo, Snap to grid · 8 px, Guides, Layers, Start from, Menus…, Cancel, Try it, Done (Keep this until Dec 22, when it became the one Blocks system) — hosts/hearth-ui/src/studio.rs: "tbtn(&p, \"Menus…\".into(), st.pop == Pop::Menus, false, Some(s(SMsg::Pop(Pop::Menus)))),"
 - [x] Right-click any part › Customize opens board 2's side panel for it — hosts/hearth-ui/src/studio.rs: "let tabs = [\"Look\", \"Shows\", \"Does\", \"Place\", \"When\", \"Motion\"];"
 - [x] One line under the window saying what to do (the owner, Dec 22: the old caption, "THE SAME IN EVERY HEARTH APP…", was confusing) — hosts/hearth-ui/src/studio.rs: "Drag a part to move it · drag any edge to size it"

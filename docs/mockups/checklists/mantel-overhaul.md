@@ -60,7 +60,7 @@ Release: later
 - [x] What you're editing: Desktop, Bar & dock, Lock screen, Game Mode, An app ▾ (one editor for all of them) — hosts/linux/desktop/shell/BlockEditor.qml: "t: ed.narrow ? \"Lock\" : \"Lock screen\""
 - [x] Room: Desk ▾ (which room's desktop), Page 1 of 2 · + — hosts/linux/desktop/shell/BlockEditor.qml: "\"Page \" + (ed.page + 1) + \" of \" + ed.pages + \" · +\""
 - [x] Undo, Redo, Grid: snug ▾, Done — hosts/linux/desktop/shell/BlockEditor.qml: "\"▦ Grid: \" + ed.density + \" ▾\""
-- [x] The picked block's label above it: "Jump back in · Wide 8x2 · ⓧ Options" — hosts/linux/desktop/shell/BlockEditor.qml: "\" · ⓧ Options\""
+- [x] The picked block's label above it: "Jump back in · Wide 8x2 · right-click: options" — hosts/linux/desktop/shell/BlockEditor.qml: "\" · right-click: options\""
 - [x] A block being dragged in shows where it lands (dashed) and "Others make room: nothing lands on top of another block" — hosts/linux/desktop/shell/BlockEditor.qml: "<b>Others make room</b>: nothing lands on top of another block"
 - [x] An empty space says "+ empty: drop a block or press here" — hosts/linux/desktop/shell/BlockEditor.qml: "\"+ empty: drop a block or press here\""
 - [x] The Blocks gallery: "drag one in, or press it", a search "Find a block: weather, a folder, a PC…" — hosts/linux/desktop/shell/BlockEditor.qml: "\"Find a block: weather, a folder, a PC…\""
