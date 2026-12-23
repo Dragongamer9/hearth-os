@@ -21,6 +21,9 @@ else echo "::warning title=WebKitGTK::it isn't among the built parts (BUILT): He
 if [ "$(grep -cE '^[0-9]+\s*(scratch-built)?$' "$here/BUILT")" -gt 1 ]; then
   cat "$here"/recipes/list "$here"/recipes/list.d/*.list | awk '!/^#/ && NF>4 {$1=$1; if (!s[$0]++ && n[$1]++ == 1) print $1, $2}' | while read -r n v; do rm -f "$out/sysroot/.built-$n-$v-"*; echo "built again: $n $v"; done
 fi
+# logind's (elogind's) udev rules go over udev's own of the same name: when udev was built again later, so is elogind.
+u="$(ls -t "$out"/sysroot/.built-udev-* 2>/dev/null | head -1)"; e="$(ls -t "$out"/sysroot/.built-elogind-* 2>/dev/null | head -1)"
+[ -n "$u" ] && [ -n "$e" ] && [ "$u" -nt "$e" ] && { rm -f "$out"/sysroot/.built-elogind-*; echo "built again: elogind (udev is newer)"; }
 # Python's recipe also makes one for the build machine (out/host/python): without that, Python is built again.
 [ -x "$out/host/python/bin/python3" ] || rm -f "$out"/sysroot/.built-python-3*
 exit 0
