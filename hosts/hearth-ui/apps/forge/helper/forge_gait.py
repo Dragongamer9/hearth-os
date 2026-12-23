@@ -456,6 +456,7 @@ def body(sk, hints=None):
         if upright:
             out['head'] = max(spine, key=lambda j: sk.wp[j][1])
             out['tail'] = None
+    even_sides(sk, out)
     # a leg's pair number, rear to front, per side
     for side in ('left', 'right'):
         ls = sorted([l for l in out['legs'] if l['side'] == side], key=lambda l: l['along'])
@@ -463,6 +464,18 @@ def body(sk, hints=None):
             l['index'] = i
     out['legs'].sort(key=lambda l: (l['side'], l['index']))
     return apply_hints(sk, out, hints)
+
+
+def even_sides(sk, bd):
+    """Left and right legs from the middle of the feet, when the middle of the spine puts more on one side (a dragon
+    with its neck turned back, Dec 23, 2026: 3 left, 1 right)."""
+    legs = bd['legs']
+    n = len(legs)
+    if n < 2 or n % 2 or sum(l['side'] == 'left' for l in legs) * 2 == n:
+        return
+    lat = sorted((dot(sk.wp[l['chain'][-1]], bd['left']), k) for k, l in enumerate(legs))
+    for i, (_, k) in enumerate(lat):
+        legs[k]['side'] = 'right' if i < n // 2 else 'left'
 
 
 def _index_legs(bd):
@@ -520,6 +533,7 @@ def apply_hints(sk, bd, hints):
         order = sorted(bd['legs'], key=lambda l: -low(l))[:need]
         bd['arms'] += order
         bd['legs'] = [l for l in bd['legs'] if l not in order]
+    even_sides(sk, bd)
     _index_legs(bd)
     sp = bd['spine']
     if len(sp) >= 2:

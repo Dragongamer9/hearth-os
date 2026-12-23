@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 HELPER = ROOT / 'hosts/hearth-ui/apps/forge/helper'
@@ -152,6 +153,25 @@ class WhatItFound(unittest.TestCase):
         rig = R.Rig(['head', 'leg'], [-1, 0], [(0.5, 0, 0.0), (0.5, 0, 0.3)], [[b, 0, 0, 0] for b in of], [[1.0, 0, 0, 0] for _ in of])
         self.assertEqual(R.tidy(rig, verts, 10.0, strip(0) + strip(40)), 4)
         self.assertEqual([j[0] for j in rig.vj], [0] * 40 + [1] * 40)
+
+    def test_a_head_over_a_leg_stays_with_the_body(self):
+        rig = R.Rig(['body', 'hip', 'foot'], [-1, 0, 1], [(0, 1, 0), (0.2, 0.9, 0), (0.2, 0, 0)], [[1, 0, 0, 0], [1, 0, 0, 0]], [[0.7, 0.3, 0, 0], [1.0, 0, 0, 0]])
+        R.legs_let_go(rig, [(0.2, 1.8, 0.3), (0.25, 0.5, 0)], {'size': 2.0, 'legs': [{'chain': [1, 2]}]})
+        self.assertEqual((rig.vj[0][0], rig.vw[0][0]), (0, 1.0))
+        self.assertEqual(rig.vj[1][0], 1, 'the leg keeps its own skin')
+
+    def test_moves_follow_the_body_when_its_read_again(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        with mock.patch.object(R.G, 'default_moves', lambda bd: ['Idle', 'Reach']):
+            self.assertEqual([m['name'] for m in R.moves_ask(d, {'legs': [], 'upright': False})['moves']], ['Idle', 'Reach'])
+        with mock.patch.object(R.G, 'default_moves', lambda bd: ['Idle', 'Walk']):
+            ask = R.moves_ask(d, {'legs': [], 'upright': False})
+            self.assertEqual([m['name'] for m in ask['moves']], ['Idle', 'Walk'])
+            ask['moves'].append({'name': 'Roar', 'kind': 'words'})
+            R.write_json(os.path.join(d, 'moves-ask.json'), ask)
+        with mock.patch.object(R.G, 'default_moves', lambda bd: ['Idle']):
+            self.assertEqual(len(R.moves_ask(d, {'legs': [], 'upright': False})['moves']), 3, 'yours are never dropped')
 
     def test_bones_skin_mirror(self):
         d, _, _ = made('crawler')

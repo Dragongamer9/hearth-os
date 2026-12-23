@@ -720,6 +720,29 @@ def tidy(rig, verts, size, tris=()):
     return n
 
 
+def legs_let_go(rig, verts, bd):
+    """Skin well above a leg and far from its bones (a head over a front leg, on a skeleton with no neck) goes with the
+    body the leg joins, not the leg: a wolf's ear shot forward with each step."""
+    size, over = bd['size'], {}
+    for l in bd['legs']:
+        up = rig.parent[l['chain'][0]]
+        if up >= 0:
+            pts = [rig.pos[j] for j in l['chain']]
+            for j in l['chain']:
+                over[j] = (up, pts)
+    for i, v in enumerate(verts):
+        d, hit = {}, False
+        for a, w in zip(rig.vj[i], rig.vw[i]):
+            if a in over and w > 0 and v[1] > over[a][1][0][1] + 0.1 * size:
+                up, pts = over[a]
+                near = min(G.length(G.sub(v, G.add(p, G.mul(G.sub(q, p), t / 4.0)))) for p, q in zip(pts, pts[1:] or pts) for t in range(5))
+                if near > 0.15 * size:
+                    a, hit = up, True
+            d[a] = d.get(a, 0.0) + w
+        if hit:
+            rig.vj[i], rig.vw[i] = top4(d)
+
+
 def mirror(rig, verts, sk, bd):
     """Left and right: Mirror: each joint on one side placed as the other side's reflection, and each point on the
     right weighted as its reflection on the left is (so both sides bend the same)."""
@@ -1116,6 +1139,7 @@ def finish(d, rig=None, verts=None, tris=None, opts=None, rigger='', secs=0, tri
     if opts.get('mirror', 'mirror') == 'mirror' and (bd['legs'] or bd['arms'] or bd['wings']):
         pairs = mirror(rig, verts, sk, bd)
         sk, bd = body_of(rig, hints)
+    legs_let_go(rig, verts, bd)
     rl = roles(rig, sk, bd)
     rig.names = bone_names(rl, opts.get('names', 'plain'), len(bd['legs']))
     write_rigged(model, rig, os.path.join(d, 'rigged.glb'))
@@ -1427,11 +1451,12 @@ def moves_ask(d, bd):
     """The moves you want (moves-ask.json), the body's own to start with."""
     p = os.path.join(d, 'moves-ask.json')
     ask = read_json(p, {})
-    if not ask.get('moves'):
+    kept = [m['name'] for m in ask.get('moves') or []] == ask.get('own') and all(m.get('kind') == 'auto' for m in ask.get('moves') or [])
+    if not ask.get('moves') or kept:  # none yet, or only what the body as it was read before does by itself
         names = list(bd and G.default_moves(bd) or ['Idle', 'Walk'])
         if bd and biped(bd):
             names = ['Idle', 'Walk', 'Run', 'Turn left', 'Turn right']
-        ask = dict(ask, moves=[{'name': n, 'kind': 'auto'} for n in names])
+        ask = dict(ask, moves=[{'name': n, 'kind': 'auto'} for n in names], own=names)
         write_json(p, ask)
     return ask
 
