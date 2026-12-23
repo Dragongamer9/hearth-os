@@ -141,6 +141,25 @@ because it uses the session part's PAM and polkit).
 - **Fonts**: `qt/fonts.list` (font files as their makers release them, pinned and checked). Prebuilt: fonts are drawn, not compiled.
 - **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
   styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
+## Games (the games part)
+
+- **32-bit** (`recipes/build.d/gcc32.sh`, `i686.sh`, the `-32` lines of `recipes/list.d/40-games.list`): a second compiler with a glibc of its
+  own, so the 64-bit one is never built again for it; libraries in `/usr/lib32`, the loader at `/lib/ld-linux.so.2`. Mesa (radv, anv,
+  NVK, zink, iris), the Vulkan loader, libglvnd, X11, Wayland, ALSA, PulseAudio's and PipeWire's client libraries.
+- **OpenGL and Vulkan for both kinds of window**: Mesa is built for X11 and Wayland behind libglvnd, so Nvidia's own driver can sit beside it.
+- **Steam is never in the system** (red flag 15): `hearth-steam get` (what the Hearth Store's Steam page runs) downloads Valve's launcher from
+  Valve, checks it and sets it up in the person's folder; `run`, `status`, `check` and `remove` (games and saves stay) are the rest. Hearth
+  never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it; `/bin/sh` stays brush.
+- **Proton**: the GE-Proton Hearth OS has built in, the same release and checksum (`games/versions.conf`), started by hearth-proton-run:
+  offline and without Steam. Ready-made: it only exists that way (Steam and Nvidia's driver too).
+- **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
+  Steam or gamescope can't run.
+- **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
+- **Nvidia's own driver** (`games/nvidia-layer.sh`): a layer of its own to pick, never in the system: Nvidia's open kernel modules built against
+  this kernel, and its driver unmodified with its license, which allows passing it on with an open source kernel (1.1 d). NVK is what runs without it.
+- **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
+- **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card: Vulkan, gamescope,
+  Proton, Steam to its sign-in window) and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
 
 ## What's Rust
 
