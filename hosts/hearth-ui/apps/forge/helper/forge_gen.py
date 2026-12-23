@@ -1267,6 +1267,11 @@ def story(c, r):
     return '%s, a %s %s from %s, came to the labyrinth %s.' % (c.get('name', 'She'), k.lower(), c.get('class', 'adventurer').lower(), home, want)
 
 
+# The Hero build (the owner, Dec 22: "Looks amazing"): longer legs, a smaller head, shoulders that carry armour. The
+# creator's own `hero` preset (hearth-charmaker shape.rs), under the sliders, which still do all they did.
+HERO_BUILD = {'head': 0.9, 'neck': 1.05, 'legs': 1.12, 'shoulders': 1.07, 'waist': 0.94, 'hips': 1.05, 'thighs': 1.06, 'calves': 1.04, 'muscle': 1.06}
+
+
 def creator_recipe(c):
     """The creator's own Character (hearth-engine hearth-game creator.rs) for this recipe: what its save holds."""
     hc = c.get('hair_colours') or ['#6a4028']
@@ -1283,8 +1288,11 @@ def creator_recipe(c):
     if len(hc) > 1 and hc[1] != hc[0]:
         extras.append('hair2=%s' % hc[1])
     b = c.get('build', 0.5)
-    body = 'height=%.3f,weight=%.3f,muscle=%.3f,bust=%.3f,hips=%.3f' % (0.85 + 0.3 * c.get('height', 0.5), 0.85 + 0.3 * b, 0.9 + 0.3 * max(0.0, b - 0.5),
-                                                                       0.6 + 1.4 * c.get('bust', 0.45) ** 1.1, 0.8 + 0.4 * c.get('hips', 0.5))
+    body = {'height': 0.85 + 0.3 * c.get('height', 0.5), 'weight': 0.85 + 0.3 * b, 'muscle': 0.9 + 0.3 * max(0.0, b - 0.5),
+            'bust': 0.6 + 1.4 * c.get('bust', 0.45) ** 1.1, 'hips': 0.8 + 0.4 * c.get('hips', 0.5)}
+    for k, v in HERO_BUILD.items():
+        body[k] = body.get(k, 1.0) * v
+    body = ','.join('%s=%.3f' % kv for kv in body.items())
     face = 'ear_point=1.000' if 'elf ears' in ex else ''
     return {'name': c.get('name', ''), 'face': face, 'hair': 'file:' + c['hair'] if c.get('hair') else '', 'outfit': 'file:' + c['outfit'] if c.get('outfit') else '',
             'colors': 'hair=%s,eyes=%s' % (hc[0], c.get('eyes', '#6a4a30')), 'body': body, 'extras': ','.join(extras), 'adult': True, 'clothed': True}

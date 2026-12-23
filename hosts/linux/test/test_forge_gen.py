@@ -143,6 +143,10 @@ class Gen(unittest.TestCase):
             body = dict(x.split('=') for x in rec['body'].split(','))
             self.assertGreaterEqual(float(body['height']), 0.85, 'an adult height')
             self.assertRegex(g['height'], r'^5 ft|^6 ft')
+            # the Hero build under every slider, inside what the creator takes
+            self.assertEqual((float(body['head']), float(body['legs']), float(body['shoulders'])), (0.9, 1.12, 1.07))
+            self.assertLessEqual(float(body['height']), 1.2)
+            self.assertTrue(0.6 <= float(body['bust']) <= 2.0)
             self.assertIn('outfit:file:', g['spec'])
         # even with the outfit locked to nothing
         d = G.make_one('characters', {'locks': ['outfit'], 'outfit': '', 'seed': 2}, self.tmp)
