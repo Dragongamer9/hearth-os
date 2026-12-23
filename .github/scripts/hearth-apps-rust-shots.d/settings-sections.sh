@@ -32,7 +32,7 @@ run settings-sections-77-tablet hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS
 PT=/tmp/sec-pointer
 rm -rf "$PT" && mkdir -p "$PT/nimbus"
 printf '[ButtonRebinds][Mouse]\nExtraButton1=Key,Ctrl+C\nExtraButton3=Key,Meta+Tab\n' > "$PT/kcminputrc"
-echo '{"dwellClick": true, "dwellDelay": 1200, "dwellClickType": "double"}' > "$PT/nimbus/accessibility.json"
+XDG_CONFIG_HOME="$PT" python3 -B "$ROOT/hosts/linux/desktop/shell/hearth-access" set '{"dwellClick": true, "dwellDelay": 1200, "dwellClickType": "double"}' > /dev/null || echo "::error title=dwell::its settings weren't saved"
 chmod -R a+rwX "$PT"
 run settings-sections-78-mouse-buttons hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse:buttons
 run settings-sections-79-mouse-press hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse-buttons:press

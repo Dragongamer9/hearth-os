@@ -35,7 +35,14 @@ WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head
 sleep 2
 again() { pkill -HUP -x firebox; sleep 1; : > "$said"; }
 note() { sleep 0.6; echo "$1: $(sort "$said" | tr '\n' ' ')" >> /shots/pointer.txt; : > "$said"; }
-dwell() { printf '%s\n' "$1" > "$HOME/.config/nimbus/accessibility.json"; again; }
+# saved the way Hearth saves settings (this branch's helper, merged into the file, atomic)
+dwell() {
+  python3 -B -c 'import json, os, sys
+sys.path.insert(0, "/mantel/desktop/shell")
+import hearth_settings_io as h
+h.merge_json(os.path.expanduser("~/.config/nimbus/accessibility.json"), json.loads(sys.argv[1]))' "$1" 2>> /shots/pointer-errors.txt
+  again
+}
 buttons() { { echo '[Mouse]'; echo 'cursorSize=24'; echo; echo '[ButtonRebinds][Mouse]'; printf '%s\n' "$@"; } > "$HOME/.config/kcminputrc"; again; }
 
 # ---- dwell click

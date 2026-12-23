@@ -138,7 +138,8 @@ class TheKitPagesAreTheirSectionsToo(unittest.TestCase):
         S = APPS / 'settings/src'
         plain = ['bt_devs.rs', 'bt_kbd.rs', 'bt_mouse.rs', 'bt_phone.rs', 'bt_print.rs', 'bt_tablet.rs', 'bt_usb.rs', 'net_details.rs', 'net_more.rs', 'net_ts.rs', 'net_vpn.rs', 'pers/layout.rs', 'ai.rs']
         for f in plain:
-            self.assertIn('crate::secs::Plain::new(0)', read(S / 'cats' / f), f)
+            # (Mouse can open at its buttons: Plain::new(skip))
+            self.assertRegex(read(S / 'cats' / f), r'crate::secs::Plain::new\((0|skip)\)', f)
         for f in sorted((S / 'cats/gaming').glob('*.rs')) + [p for p in sorted((S / 'cats/apps').glob('*.rs')) if p.name not in ('kit.rs', 'defaults.rs', 'filetypes.rs', 'installed.rs')]:
             src = read(f)
             if 'page(v)' in src or 'page(out)' in src:
