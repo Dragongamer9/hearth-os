@@ -270,7 +270,7 @@ class Windows(threading.Thread):
 
 
 class Desk:
-    """A desktop of its own without a screen: D-Bus, the compositor (Firebox, else labwc), everything as the person."""
+    """A desktop of its own without a screen: D-Bus, the compositor (labwc, else Firebox), everything as the person."""
 
     def __init__(self, folder):
         self.folder, self.procs = folder, []
@@ -282,7 +282,9 @@ class Desk:
             f.write('<?xml version="1.0"?><labwc_config><core><gap>0</gap></core><placement><policy>center</policy></placement></labwc_config>')
         self.env = person_env(DBUS_SESSION_BUS_ADDRESS='unix:path=%s/check-bus' % RUN)
         self.start('bus', ['dbus-daemon', '--session', '--nofork', '--nopidfile', '--address=unix:path=%s/check-bus' % RUN])
-        comp = next((c for c in ('firebox', 'labwc') if shutil.which(c, path='/usr/bin:/bin')), None)
+        # labwc, the window manager Firebox comes from: it can draw without a graphics card (Firebox's glass can't; the
+        # session part's test runs that one on a screen).
+        comp = next((c for c in ('labwc', '/usr/libexec/hearth/firebox') if shutil.which(c, path='/usr/bin:/bin')), None)
         self.name = comp or 'none'
         before = set(glob.glob(RUN + '/wayland-*'))
         if comp:
