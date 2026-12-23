@@ -43,8 +43,18 @@ class Hand(Pc):
         self.qf.flush()
         while True:
             a = json.loads(self.qf.readline())
+            if 'error' in a:
+                say('QMP: %s' % a['error'])
             if 'return' in a or 'error' in a:
                 return a
+
+    def take_mouse(self):
+        """The clicks go to the tablet too, not to the PC's old PS/2 mouse port (which would eat them)."""
+        mice = self.monitor('info mice', 0.3)
+        m = re.search(r'Mouse #(\d+): [^\r\n]*[Tt]ablet', mice)
+        if m:
+            self.monitor('mouse_set ' + m[1], 0.2)
+        say('the mouse: ' + ' '.join(self.monitor('info mice', 0.3).split())[-220:])
 
     def point(self, x, y):
         self.qmp('input-send-event', events=[{'type': 'abs', 'data': {'axis': a, 'value': int(v * 32767 / m)}} for a, v, m in (('x', x, self.w), ('y', y, self.h))])
@@ -150,6 +160,10 @@ def settle():
         else:
             return
         time.sleep(3)
+    pc.see('pages/list')
+    if not check('a click answers it', not pc.shows('Pick your browser', 'nearly full'), pc.words[:120]):
+        pc.key('esc')
+        time.sleep(2)
 
 
 def finish():
@@ -187,6 +201,7 @@ if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up 
 time.sleep(12)
 pc.see('hearth-scratch-use-01-desktop')
 say('screen %dx%d; warnings so far %d' % (pc.w, pc.h, warnings()))
+pc.take_mouse()
 pc.point(pc.w / 2, pc.h / 2)
 
 # ---- a first look: whatever covers the desktop is closed the way a person would (Esc)
