@@ -149,7 +149,7 @@ because it uses the session part's PAM and polkit).
 - **OpenGL and Vulkan for both kinds of window**: Mesa is built for X11 and Wayland behind libglvnd, so Nvidia's own driver can sit beside it.
 - **Steam is never in the system** (red flag 15): `hearth-steam get` (what the Hearth Store's Steam page runs) downloads Valve's launcher from
   Valve, checks it and sets it up in the person's folder; `run`, `status`, `check` and `remove` (games and saves stay) are the rest. Hearth
-  never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it; `/bin/sh` stays brush.
+  never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it.
 - **Proton**: the GE-Proton Hearth OS has built in, the same release and checksum (`games/versions.conf`), started by hearth-proton-run:
   offline and without Steam. Ready-made: it only exists that way (Steam and Nvidia's driver too).
 - **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
@@ -160,6 +160,14 @@ because it uses the session part's PAM and polkit).
 - **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
 - **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card: Vulkan, gamescope,
   Proton, Steam to its sign-in window) and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
+## The system's services (part 20)
+
+What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
+Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
+(Rust), which answers to the names systemd's small services, power-profiles-daemon, rtkit and udisks have, so Settings, Files and Mantel find
+what they ask for. What you choose is kept in `/var/lib/hearth/system` and `/var/lib/NetworkManager`, on the data partition. Checked by
+`checks.d/20-services.sh` (inside the system: wired, https and a refused certificate, Wi-Fi and Bluetooth with the kernel's pretend cards,
+sound recorded back, the firewall from another network) and `tests.d/20-services.sh` (a restart keeps all of it).
 
 ## What's Rust
 
