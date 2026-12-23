@@ -66,7 +66,7 @@ def app(name, screen, more, w, h, scale):
     time.sleep(0.8)
     env['DISPLAY'] = ':77'
     p = subprocess.Popen([PROGRAM, '--show', screen] + more, env=env, stdout=log, stderr=log)
-    time.sleep(3.2)
+    time.sleep(2.6)
     ok = p.poll() is None and subprocess.run(['import', '-window', 'root', name], env=env).returncode == 0
     p.terminate(); p.wait(); x.terminate(); x.wait()
     return ok

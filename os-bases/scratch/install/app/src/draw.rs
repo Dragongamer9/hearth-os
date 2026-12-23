@@ -166,6 +166,8 @@ pub const BRUSH: Icon = Icon(&[S::P("M14 4l6 6-8 8H6v-6z"), S::P("M4 20h4")], 1.
 pub const MOON: Icon = Icon(&[S::P("M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z")], 1.7);
 pub const SUN: Icon = Icon(&[S::Circle(12.0, 12.0, 4.0), S::P("M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4")], 1.7);
 pub const AUTO: Icon = Icon(&[S::Circle(12.0, 12.0, 8.0), S::Filled("M12 4a8 8 0 0 1 0 16z")], 1.7);
+pub const SHIFT: Icon = Icon(&[S::P("M12 4l8 8h-4v7H8v-7H4z")], 2.0);
+pub const DELETE: Icon = Icon(&[S::P("M9 5h12v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5")], 2.0);
 pub const KEYS: Icon = Icon(&[S::Rect(2.0, 6.0, 20.0, 12.0, 2.0), S::P("M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8")], 1.7);
 const WIFI: [Icon; 5] = [
     Icon(&[S::Faint("M2 9a15 15 0 0 1 20 0"), S::Faint("M5 12.5a10 10 0 0 1 14 0"), S::Faint("M8.5 16a5 5 0 0 1 7 0"), S::Dot(12.0, 19.0, 1.2)], 1.8),
@@ -239,41 +241,84 @@ fn down(from: Point, to: Point, stops: &[(f32, Color)]) -> Fill {
     Fill { style: Style::Gradient(canvas::Gradient::Linear(g)), ..Fill::default() }
 }
 
-/// A soft round light: rings of the colour, each a little fainter outwards (there's no round gradient to draw with).
-fn light(f: &mut canvas::Frame, c: Point, r: (f32, f32), colour: Color) {
-    const N: usize = 36;
-    f.with_save(|f| {
-        f.translate(Vector::new(c.x, c.y));
-        f.scale_nonuniform(Vector::new(r.0, r.1));
-        for i in 0..N {
-            let t = 1.0 - i as f32 / N as f32;
-            f.fill(&Path::circle(Point::ORIGIN, t), a(colour, colour.a / N as f32));
+/// A round light: its middle, how far it reaches, and its colour (the page's radial-gradient: full in the middle, nothing
+/// at its edge).
+type Light = ((f32, f32), (f32, f32), Color);
+
+type Kept = std::cell::RefCell<Vec<(String, iced::widget::image::Handle)>>;
+thread_local! {
+    /// Pictures of light made before, by what's in them.
+    static KEPT: Kept = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A picture of light, a quarter of the size it's shown at (it's all soft): on `under` (top and bottom colour) where given,
+/// else see-through. Worked out in full and only then rounded, with a little unevenness, so there are no rings in it.
+fn lit(w: f32, h: f32, under: Option<(Color, Color)>, lights: &[Light], round: bool) -> iced::widget::image::Handle {
+    let (iw, ih) = (((w / 4.0) as u32).max(2), ((h / 4.0) as u32).max(2));
+    let key = format!("{iw}x{ih} {under:?} {lights:?} {round}");
+    if let Some(i) = KEPT.with_borrow(|k| k.iter().find(|x| x.0 == key).map(|x| x.1.clone())) {
+        return i;
+    }
+    let mut px = Vec::with_capacity((iw * ih * 4) as usize);
+    for y in 0..ih {
+        for x in 0..iw {
+            let (fx, fy) = ((x as f32 + 0.5) * w / iw as f32, (y as f32 + 0.5) * h / ih as f32);
+            let mut c = under.map(|(t, b)| mix(t, b, fy / h));
+            let mut alone = (Color::TRANSPARENT, 0.0f32);
+            for ((lx, ly), (rx, ry), l) in lights {
+                let d = (((fx - lx) / rx).powi(2) + ((fy - ly) / ry).powi(2)).sqrt();
+                // straight down for the page's gradients, bell-shaped for a blurred shadow
+                let k = if round { (-(d * 2.1).powi(2)).exp() * if d < 1.0 { 1.0 - d.powi(6) } else { 0.0 } } else { (1.0 - d).max(0.0) };
+                match &mut c {
+                    Some(c) => *c = mix(*c, *l, l.a * k),
+                    None => alone = (*l, alone.1.max(l.a * k)),
+                }
+            }
+            let bump = ((x * 7 + y * 13 + (x ^ y) * 5) % 16) as f32 / 16.0;
+            let q = |v: f32| (v * 255.0 + bump).clamp(0.0, 255.0) as u8;
+            match c {
+                Some(c) => px.extend([q(c.r), q(c.g), q(c.b), 255]),
+                None => px.extend([(alone.0.r * 255.0) as u8, (alone.0.g * 255.0) as u8, (alone.0.b * 255.0) as u8, q(alone.1)]),
+            }
         }
+    }
+    let i = iced::widget::image::Handle::from_rgba(iw, ih, px);
+    KEPT.with_borrow_mut(|k| {
+        if k.len() > 12 {
+            k.remove(0);
+        }
+        k.push((key, i.clone()));
     });
+    i
+}
+
+fn show<'a, M: 'a>(i: iced::widget::image::Handle, opacity: f32) -> Element<'a, M> {
+    iced::widget::image(i).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Fill).opacity(opacity).into()
+}
+
+/// The big flame's glow over the whole window: `at` its middle, `size` the flame's, `breath` 0 to 1.
+pub fn glow<'a, M: 'a>(v: &Vars, window: Size, at: Point, size: f32, breath: f32) -> Element<'a, M> {
+    let reach = size * 0.85;
+    show(lit(window.width, window.height, None, &[((at.x, at.y), (reach, reach), a(v.accent, v.glow.a * 1.05))], true), 0.78 + 0.22 * breath)
 }
 
 #[derive(Clone, PartialEq)]
 struct FlameP {
     v: Vars,
-    /// The big one's glow, 0 to 1 (it breathes while something's being done).
-    glow: Option<f32>,
+    size: f32,
 }
 impl Paint for FlameP {
-    fn paint(&self, f: &mut canvas::Frame, s: Size) {
+    fn paint(&self, f: &mut canvas::Frame, _: Size) {
         let v = &self.v;
-        let k = s.width / 64.0;
-        if let Some(g) = self.glow {
-            let l = mix(v.accent, v.btn_hi, g * 0.4);
-            light(f, Point::new(s.width / 2.0, s.height * 0.5), (s.width * 0.56, s.height * 0.56), a(l, v.glow.a * (0.85 + 0.35 * g)));
-        }
+        let k = self.size / 64.0;
         let (top, bot) = (mix(v.accent, v.accent2, 0.4), mix(v.accent, v.danger, 0.3));
         let core = mix(v.accent2, Color::WHITE, if v.light { 0.45 } else { 0.3 });
         f.fill(&path(FLAME, k, Vector::ZERO), down(Point::new(0.0, 4.0 * k), Point::new(0.0, 48.0 * k), &[(0.0, top), (1.0, bot)]));
         f.fill(&path(CORE, k, Vector::ZERO), core);
     }
 }
-pub fn flame<'a, M: 'a>(v: &Vars, size: f32, glow: Option<f32>) -> Element<'a, M> {
-    pic(FlameP { v: *v, glow }, size, size)
+pub fn flame<'a, M: 'a>(v: &Vars, size: f32) -> Element<'a, M> {
+    pic(FlameP { v: *v, size }, size, size)
 }
 
 /// Hearth's mark (the page's #hearth-mark), for the first moment.
@@ -307,9 +352,6 @@ impl Paint for Backdrop {
     fn paint(&self, f: &mut canvas::Frame, s: Size) {
         let v = &self.0;
         let (w, h) = (s.width, s.height);
-        f.fill_rectangle(Point::ORIGIN, s, down(Point::ORIGIN, Point::new(0.0, h), &[(0.0, v.bg2), (1.0, v.bg)]));
-        light(f, Point::new(w * 0.5, h * 1.1), (900.0 * 0.7, 400.0 * 0.7), v.glow);
-        light(f, Point::new(w * 0.78, h * 0.6), (1000.0 * 0.62, 560.0 * 0.62), v.glow);
         match v.frame {
             Frame::Neon => {
                 // The sunset grid: lines running away to the horizon, and across, closer together further off.
@@ -324,10 +366,6 @@ impl Paint for Backdrop {
                     let t = (i as f32 / 8.0).powf(1.8);
                     f.stroke(&Path::line(Point::new(0.0, top + 210.0 * t), Point::new(w, top + 210.0 * t)), line);
                 }
-            }
-            Frame::Frost => {
-                light(f, Point::new(w * 0.3, h * 0.2), (600.0 * 0.6, 300.0 * 0.6), v.soft);
-                light(f, Point::new(w * 0.8, h * 0.3), (500.0 * 0.6, 300.0 * 0.6), v.soft2);
             }
             Frame::Wood => {
                 let mut x = 0.0;
@@ -345,8 +383,15 @@ impl Paint for Backdrop {
         }
     }
 }
-pub fn backdrop<'a, M: 'a>(v: &Vars) -> Element<'a, M> {
-    pic(Backdrop(*v), Length::Fill, Length::Fill)
+pub fn backdrop<'a, M: 'a>(v: &Vars, window: Size) -> Element<'a, M> {
+    let (w, h) = (window.width, window.height);
+    let mut l: Vec<Light> = vec![((w * 0.5, h * 1.1), (900.0 * 0.7, 400.0 * 0.7), v.glow), ((w * 0.78, h * 0.6), (1000.0 * 0.62, 560.0 * 0.62), v.glow)];
+    if v.frame == Frame::Frost {
+        l.push(((w * 0.3, h * 0.2), (600.0 * 0.6, 300.0 * 0.6), v.soft));
+        l.push(((w * 0.8, h * 0.3), (500.0 * 0.6, 300.0 * 0.6), v.soft2));
+    }
+    let light = show(lit(w, h, Some((v.bg2, v.bg)), &l, false), 1.0);
+    if matches!(v.frame, Frame::Neon | Frame::Wood) { iced::widget::stack![light, pic(Backdrop(*v), Length::Fill, Length::Fill)].into() } else { light }
 }
 
 #[derive(Clone, PartialEq)]
@@ -448,7 +493,7 @@ impl Paint for Preview {
         f.fill(&Path::rounded_rectangle(Point::new(8.0, 7.0), Size::new(s.width - 16.0, 6.0), 3.0.into()), v.panel3);
         f.with_save(|f| {
             f.translate(Vector::new(s.width / 2.0 - 11.0, 18.0));
-            FlameP { v: *v, glow: None }.paint(f, Size::new(22.0, 22.0));
+            FlameP { v: *v, size: 22.0 }.paint(f, Size::new(22.0, 22.0));
         });
         f.fill(&Path::rounded_rectangle(Point::new(s.width * 0.3, s.height - 15.0), Size::new(s.width * 0.4, 8.0), 4.0.into()), v.accent);
     }
@@ -472,7 +517,7 @@ mod tests {
         assert_eq!(words("a9 9 0 0 1 4-5"), [('a', vec![9.0, 9.0, 0.0, 0.0, 1.0, 4.0, -5.0])]);
         assert_eq!(words("l.5.5-1-.25"), [('l', vec![0.5, 0.5, -1.0, -0.25])]);
         // every icon's path has whole commands: nothing is quietly left out of a shape
-        for i in [GLOBE, ROTATE, LOCK, DRIVE, USB, POWER, WIRED, REFRESH, CHECK, PAD, BT, WARN, CLOCK, BRUSH, MOON, SUN, AUTO, KEYS, WIFI[0], WIFI[4]] {
+        for i in [GLOBE, ROTATE, LOCK, DRIVE, USB, POWER, WIRED, REFRESH, CHECK, PAD, BT, WARN, CLOCK, BRUSH, MOON, SUN, AUTO, KEYS, SHIFT, DELETE, WIFI[0], WIFI[4]] {
             for s in i.0 {
                 if let S::P(d) | S::Faint(d) | S::Filled(d) = s {
                     for (c, v) in words(d) {
