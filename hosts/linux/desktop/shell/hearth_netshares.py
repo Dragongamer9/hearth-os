@@ -4,6 +4,7 @@ Found by itself, read-only:
 - your paired Hearth devices' shares: each device's status over Hearth Link (hearth-device-status devices: name, Home
   or whole drive, read only or read & write, home / Tailscale reach, its names at home and through Tailscale);
 - other computers sharing on the home network (mDNS/DNS-SD `_smb._tcp`, avahi-browse when it's there);
+- Windows PCs, which don't use mDNS, through gvfs's network:/// when `wsdd` is there (Hearth Files offers to get it);
 - your Tailscale devices that answer SMB on port 445 (a plain connect, nothing sent).
 
 What was found is kept in $XDG_STATE_HOME/nimbus/files-devices.json (state, not a setting: rebuilt any time; no
@@ -86,6 +87,33 @@ def avahi_servers(timeout=4):
     except (OSError, subprocess.TimeoutExpired):
         return []
     return parse_avahi(r.stdout)
+
+
+def parse_gio_network(text):
+    """`gio list -a standard::display-name,standard::target-uri network:///` lines -> [{name, host, addr, port}], only
+    the ones that are a computer sharing with SMB (smb://HOST/), once per host."""
+    out, seen = [], set()
+    for line in (text or '').splitlines():
+        m = re.search(r'standard::target-uri=smb://([A-Za-z0-9._-]{1,253})/?(?=\s+standard::|\s*$)', line)
+        if not m or m.group(1).lower() in seen:
+            continue
+        seen.add(m.group(1).lower())
+        n = re.search(r'standard::display-name=(.*?)(?=\s+standard::|$)', line)
+        out.append({'name': (n.group(1).strip() if n else '') or m.group(1), 'host': m.group(1), 'addr': '', 'port': SMB_PORT})
+    return out
+
+
+def windows_servers(timeout=12, probe=None):
+    """Windows PCs on the home network. Only with wsdd here: without it gvfs's own look only writes an error. Listed only
+    when they answer."""
+    if not shutil.which('wsdd') or not shutil.which('gio'):
+        return []
+    try:
+        r = subprocess.run(['gio', 'list', '-a', 'standard::display-name,standard::target-uri', 'network:///'],
+                           capture_output=True, text=True, timeout=timeout, env=gio_env())
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [s for s in parse_gio_network(r.stdout) if (probe or answers_smb)(s['host'])]
 
 
 def tailscale_state():
@@ -232,7 +260,7 @@ def with_hearth_names(devs, ts):
     return out
 
 
-def discover(helper, avahi=avahi_servers, ts_state=tailscale_state, probe=answers_smb, now=None):
+def discover(helper, avahi=avahi_servers, ts_state=tailscale_state, probe=answers_smb, now=None, windows=windows_servers):
     """Everything found, ready for the sidebar: {at, devices, servers, tailscale}."""
     ts = ts_state()
     devs = with_hearth_names(hearth_devices(helper), ts)
@@ -243,7 +271,7 @@ def discover(helper, avahi=avahi_servers, ts_state=tailscale_state, probe=answer
                 known.add(h.lower())
                 known.add(h.lower().split('.')[0])
     servers = []
-    for s in avahi() + tailscale_servers(ts, probe):
+    for s in avahi() + windows() + tailscale_servers(ts, probe):
         k = s['host'].lower()
         if k in known or k.split('.')[0] in known:
             continue

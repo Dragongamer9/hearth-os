@@ -13,6 +13,8 @@ pub mod dnd;
 pub mod dragout;
 pub mod drive;
 pub mod extras;
+#[path = "../../oss-kit/debs.rs"]
+pub mod debs;
 pub mod icons;
 pub mod ldescribe;
 pub mod menus;
