@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 299,
+  "serial": 300,
   "apps": [
     {
       "id": "command-center",
@@ -125,14 +125,17 @@
       "partId": "hearth-g15-app",
       "part": {
         "id": "hearth-g15-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-g15-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-g15-app-1.18.5/hearth-g15-app-1.18.5.tar.gz",
-        "sha256": "ca7e418c6d4f53a02f64674503144fd278b9964f01d728e300b18274becdb9c1",
-        "size": 8070852,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-g15-app-1.18.6/hearth-g15-app-1.18.6.tar.gz",
+        "sha256": "8a550bb2ade96b1bf23a40f1907a6ecee47f2b2006780d20e4830d4015875112",
+        "size": 8146762,
         "notes": [
-          "The keyboard's light goes off when idle again, without waiting on the cooler's screen"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps",
@@ -152,14 +155,17 @@
       "partId": "hearth-notes-app",
       "part": {
         "id": "hearth-notes-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-notes-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-notes-app-1.18.4/hearth-notes-app-1.18.4.tar.gz",
-        "sha256": "e79a65f6023a4cb42e04ac2ba5470ca8cea5bfcfe295116af4617ddc6edd8bae",
-        "size": 8033512,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-notes-app-1.18.5/hearth-notes-app-1.18.5.tar.gz",
+        "sha256": "435ec353edaf891622cbb1c035bd3d06211b5f7f9408e060e5de97f625aa2b17",
+        "size": 8353183,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps",
@@ -246,14 +252,17 @@
       "open": "hearth-files-app",
       "part": {
         "id": "hearth-files-app",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-files-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.6/hearth-files-app-1.18.6.tar.gz",
-        "sha256": "e434d3171209cf6c1c09deb0db457802480cd1a29adebf8ea5cd90d3f9340eb8",
-        "size": 9179882,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.7/hearth-files-app-1.18.7.tar.gz",
+        "sha256": "8d9face6db3dd2d38647ae49a69975f8180dfbfee3c66d48b2d6efacbc8767cb",
+        "size": 9233775,
         "notes": [
-          "Network lists and opens your PCs by their .hearth names"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -273,14 +282,17 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.33",
+        "version": "1.18.34",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.33/hearth-settings-app-1.18.33.tar.gz",
-        "sha256": "500c41b820bd23fc70636959d6b743f71c4de3058d25667144f05dcde2082723",
-        "size": 13264627,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.34/hearth-settings-app-1.18.34.tar.gz",
+        "sha256": "e3c7b6e55e120ab866555125c134485a79d9bf020a9a48870c5aa98655089bd2",
+        "size": 13384322,
         "notes": [
-          "Settings › Hearth › 3D printers and Settings › Hearth › AI › Model storage"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -300,14 +312,17 @@
       "open": "hearth-task-manager",
       "part": {
         "id": "hearth-task-manager",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-task-manager",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.5/hearth-task-manager-1.18.5.tar.gz",
-        "sha256": "1a2c78b552d3a9b74ca9304b204f1637efa6374ff8df96ed009da5ba1be7c6e8",
-        "size": 7908253,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.6/hearth-task-manager-1.18.6.tar.gz",
+        "sha256": "f3856fe0917becc3a0cd3339df5f5bcb661e1a347e7cfc748abebf148d75e430",
+        "size": 7970941,
         "notes": [
-          "Disk row shows your drive's use"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -327,14 +342,17 @@
       "open": "hearth-capture-app",
       "part": {
         "id": "hearth-capture-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-capture-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-capture-app-1.18.4/hearth-capture-app-1.18.4.tar.gz",
-        "sha256": "9a3a06f7d4325a474c85e7383bff54b95cf5edb8489183ee9b81704cb5d1f8bb",
-        "size": 8372809,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-capture-app-1.18.5/hearth-capture-app-1.18.5.tar.gz",
+        "sha256": "021c809b4f4de1ba6215e89318d97fe6a55c0c9b37c2eebccd9b8b58fe9506ff",
+        "size": 8442981,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -354,14 +372,17 @@
       "open": "hearth-family-app",
       "part": {
         "id": "hearth-family-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-family-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-family-app-1.18.4/hearth-family-app-1.18.4.tar.gz",
-        "sha256": "8ddbb63ac9dc710d3cae312574546f5d8357548a87f932d18bdfdee9b0bd6622",
-        "size": 7464980,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-family-app-1.18.5/hearth-family-app-1.18.5.tar.gz",
+        "sha256": "9c16b5fae079da1f2f5ce9e99c58bba45ef3177c7e39e26bd1c7fd5407d14b9c",
+        "size": 7517696,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -381,15 +402,17 @@
       "open": "hearth-server-app",
       "part": {
         "id": "hearth-server-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-server-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-server-app-1.18.4/hearth-server-app-1.18.4.tar.gz",
-        "sha256": "691d5c8356a99d03886b78ed3bd01891522566f1dcdcc2f500dea26d1870a1c8",
-        "size": 7463160,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-server-app-1.18.5/hearth-server-app-1.18.5.tar.gz",
+        "sha256": "70c1d363146ff11404d04343d4576f9772f10705694e5fe7e40144a46a0a92d6",
+        "size": 7711614,
         "notes": [
-          "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
-          "Tailscale only is now Your devices only (your saved choice is kept)"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -409,14 +432,17 @@
       "open": "hearth-system-restore",
       "part": {
         "id": "hearth-system-restore",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-system-restore",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-system-restore-1.18.4/hearth-system-restore-1.18.4.tar.gz",
-        "sha256": "08b8daacf1e278d322639dffafcfaaf715d9128f48db104ce7ea5e6c88c78e21",
-        "size": 7452470,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-system-restore-1.18.5/hearth-system-restore-1.18.5.tar.gz",
+        "sha256": "6bd3a1776c86be61b97383b7063684e81ce348c5091825556df52abcd7dd2861",
+        "size": 7511405,
         "notes": [
-          "Shows how much space your restore points use and how much is free, with Manage in Settings"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -436,14 +462,17 @@
       "open": "hearth-reliability-history",
       "part": {
         "id": "hearth-reliability-history",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-reliability-history",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-reliability-history-1.18.4/hearth-reliability-history-1.18.4.tar.gz",
-        "sha256": "d35bb267a2ad17435a9aca6121f14d2d9e56bb0e880f1ca61d7f444b9b127aa7",
-        "size": 7468709,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-reliability-history-1.18.5/hearth-reliability-history-1.18.5.tar.gz",
+        "sha256": "b024d3925e5bc69ab0324bd6c372e6d266bb43dd6c2a5fac733ccbe430955074",
+        "size": 7507186,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -463,14 +492,17 @@
       "open": "hearth-resmon-app",
       "part": {
         "id": "hearth-resmon-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-resmon-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-resmon-app-1.18.5/hearth-resmon-app-1.18.5.tar.gz",
-        "sha256": "13d3cd65296c0378a50e9740e40ddbfa589e408c914733677589360e49d3a197",
-        "size": 7788636,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-resmon-app-1.18.6/hearth-resmon-app-1.18.6.tar.gz",
+        "sha256": "c7124bf0e1ba2a2273e436a218a69243e4a8447f380c41dba73ceaab42da7cca",
+        "size": 7858000,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps"
@@ -481,14 +513,17 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.13",
+        "version": "1.18.14",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.13/hearth-store-app-1.18.13.tar.gz",
-        "sha256": "ab22a07e073cf7e36c29a519f1adf2e3a65e30f186159722474a1fc37d8fb78f",
-        "size": 8464083,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.14/hearth-store-app-1.18.14.tar.gz",
+        "sha256": "5fdcb2d295a0de14806bc35b6bec8798f87a8d76746265155b1d51f64f5dbe65",
+        "size": 8565871,
         "notes": [
-          "Store › Session shows live which session you're signed in with and why, plus Update sign-in… and Try the Store's Session again"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "open": "hearth-store-app",
@@ -831,15 +866,17 @@
       "group": "desktop",
       "part": {
         "id": "hearth-pad-host",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-pad-host",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pad-host-1.18.2/hearth-pad-host-1.18.2.tar.gz",
-        "sha256": "a4bbb8e49b6afff1c9aaa332795b05d64242133508bf46562f2abd96347fdd91",
-        "size": 7131826,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pad-host-1.18.3/hearth-pad-host-1.18.3.tar.gz",
+        "sha256": "01f7bd63b0d5304f3bc26e067003bc56470ac773f278ddb987f0da1fec74648b",
+        "size": 7129671,
         "notes": [
-          "The on-screen keyboard has a Size: Small, Medium or Large",
-          "New: Open only when I ask (it still opens by itself unless you turn this on)"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       }
     },
@@ -858,15 +895,17 @@
       "group": "desktop",
       "part": {
         "id": "hearth-file-chooser",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-file-chooser",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-file-chooser-1.18.1/hearth-file-chooser-1.18.1.tar.gz",
-        "sha256": "22452fd2229b7292539dbdca53d606f05c9834dcca640fa748fc5325e384be95",
-        "size": 8932171,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-file-chooser-1.18.2/hearth-file-chooser-1.18.2.tar.gz",
+        "sha256": "f1cbf1cc1d1d95da1ec753f59392f4ead3fa792d6c73439f1acd19cd6a7f1cc3",
+        "size": 9244673,
         "notes": [
-          "First update of its own in the Hearth Store",
-          "The same app as in Hearth OS 1.18, with the fixes made since"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       }
     },
@@ -885,14 +924,17 @@
       "about": "The ready-made desktops both Mantels use. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-layout",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-layout",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-layout-1.18.3/hearth-layout-1.18.3.tar.gz",
-        "sha256": "58958e862b6cf3617be27093606386ab3dd8c53bb737a2e52ac11eb5810a297b",
-        "size": 668204,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-layout-1.18.4/hearth-layout-1.18.4.tar.gz",
+        "sha256": "fff8e1a92ae22c5e3553d8723340dc51532d96d6f1ca3289adee733e03bee1ef",
+        "size": 728622,
         "notes": [
-          "A Live block for your 3D printer's camera and progress"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       }
     },
@@ -1162,14 +1204,17 @@
       "about": "Your ideas, kept and sorted. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-ideas-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-ideas-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-ideas-app-1.18.4/hearth-ideas-app-1.18.4.tar.gz",
-        "sha256": "1ded44617b0d516089659d9d5ec09a056e5faf3afb0cbcd4728450b38e2592a3",
-        "size": 7647688,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-ideas-app-1.18.5/hearth-ideas-app-1.18.5.tar.gz",
+        "sha256": "cbe3c74b8416d75b47629345b3785be0fd9aa74ffb1d19b9e65966ca6b049be5",
+        "size": 7700948,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       }
     },
@@ -1245,14 +1290,17 @@
       "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-mods",
-        "version": "1.18.11",
+        "version": "1.18.12",
         "os": "1.18",
         "path": "hearth-mods",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.11/hearth-mods-1.18.11.tar.gz",
-        "sha256": "5f1d0f1f0c63e3e94de5df4c8abd88c7fff018c9c639a6e4d7d4c02143cf374e",
-        "size": 13899010,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.12/hearth-mods-1.18.12.tar.gz",
+        "sha256": "75b47a0e8896c105a72a68dd626ab96e2c0825fe47dfc4702bd4fed7f652e7f2",
+        "size": 14178736,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       }
     },
@@ -1318,14 +1366,17 @@
       "kind": "app",
       "part": {
         "id": "hearth-game-fixer",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-game-fixer",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-game-fixer-1.18.3/hearth-game-fixer-1.18.3.tar.gz",
-        "sha256": "42e0f0b4a525ba3627bded4b1e34ae1cc5412e69936797fad6f97a5e66f2f216",
-        "size": 7585866,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-game-fixer-1.18.4/hearth-game-fixer-1.18.4.tar.gz",
+        "sha256": "33fa3a4ba1b6ba69aa0bd78e55ecb241be7ba4991afdb2246184acf05d6a9977",
+        "size": 7634572,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps",
@@ -1346,14 +1397,17 @@
       "kind": "app",
       "part": {
         "id": "hearth-proton-manager",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-proton-manager",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-proton-manager-1.18.2/hearth-proton-manager-1.18.2.tar.gz",
-        "sha256": "5d641b9443f87c23fbe033c86814c7880a9a7f3336d5338cb5719c9116e896c1",
-        "size": 7362582,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-proton-manager-1.18.3/hearth-proton-manager-1.18.3.tar.gz",
+        "sha256": "cc0300ab8cf2eb732b9e85763628327e164f2dc5d9b0deab13c8df476f3ba1f0",
+        "size": 7670578,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps",
@@ -1374,14 +1428,17 @@
       "kind": "app",
       "part": {
         "id": "hearth-imagine-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-imagine-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-imagine-app-1.18.3/hearth-imagine-app-1.18.3.tar.gz",
-        "sha256": "68d75ff6fecd3c3f15f7a1f850c200b6dfc729c7a95a53b376560ac65231b109",
-        "size": 7713689,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-imagine-app-1.18.4/hearth-imagine-app-1.18.4.tar.gz",
+        "sha256": "6ea09229321b97c448808c07f788771676919b56310abca25790c740af15e43f",
+        "size": 7757283,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps",
@@ -1404,14 +1461,17 @@
       "kind": "app",
       "part": {
         "id": "hearth-retro-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-retro-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-retro-app-1.18.3/hearth-retro-app-1.18.3.tar.gz",
-        "sha256": "1fe78c6920bc667910d34bbd6de753569ec8a37c6f9a97ae013f86234f68225b",
-        "size": 7621184,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-retro-app-1.18.4/hearth-retro-app-1.18.4.tar.gz",
+        "sha256": "159295466eeab90f32842e3cc95bbc1e527238a0fabebba21e8027adb86cdeba",
+        "size": 7664572,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout: move and size any part and the others make room, on every page",
+          "Describe it is inside the editor: say what should change",
+          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
       "group": "apps",
@@ -1785,14 +1845,15 @@
       "short": "Calculator",
       "card": "Everyday sums, scientific and programmer maths, unit conversion",
       "tagline": "Everyday sums, scientific and programmer maths, unit conversion",
-      "about": "Everyday sums, scientific and programmer maths, unit conversion. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Everyday sums, scientific and programmer maths, unit conversion. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "=",
       "from": "#fbbf24",
       "to": "#b45309",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-calculator",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-calculator"
     },
     {
       "id": "calendar",
@@ -1800,14 +1861,15 @@
       "short": "Calendar",
       "card": "Your events and reminders, and .ics calendars",
       "tagline": "Your events and reminders, and .ics calendars",
-      "about": "Your events and reminders, and .ics calendars. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Your events and reminders, and .ics calendars. It's part of Hearth OS. It updates from the Hearth Store, together with Clock.",
       "icon": "Ca",
       "from": "#f87171",
       "to": "#b91c1c",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-calendar",
-      "inImage": true
+      "inImage": true,
+      "with": "clock"
     },
     {
       "id": "camera",
@@ -1815,14 +1877,15 @@
       "short": "Camera",
       "card": "Photos and videos with your webcam",
       "tagline": "Photos and videos with your webcam",
-      "about": "Photos and videos with your webcam. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Photos and videos with your webcam. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Cm",
       "from": "#94a3b8",
       "to": "#475569",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-camera",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-camera"
     },
     {
       "id": "clock",
@@ -1830,14 +1893,15 @@
       "short": "Clock",
       "card": "Alarms, timers, a stopwatch and world clocks",
       "tagline": "Alarms, timers, a stopwatch and world clocks",
-      "about": "Alarms, timers, a stopwatch and world clocks. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Alarms, timers, a stopwatch and world clocks. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Ck",
       "from": "#60a5fa",
       "to": "#1d4ed8",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-clock",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-time"
     },
     {
       "id": "contacts",
@@ -1845,14 +1909,15 @@
       "short": "Contacts",
       "card": "Names, numbers, emails and addresses, in step with your accounts",
       "tagline": "Names, numbers, emails and addresses, in step with your accounts",
-      "about": "Names, numbers, emails and addresses, in step with your accounts. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Names, numbers, emails and addresses, in step with your accounts. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Co",
       "from": "#34d399",
       "to": "#047857",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-contacts",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-contacts"
     },
     {
       "id": "disk-usage",
@@ -1860,14 +1925,15 @@
       "short": "Disk Usage",
       "card": "See what's filling your drives",
       "tagline": "See what's filling your drives",
-      "about": "See what's filling your drives. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "See what's filling your drives. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
       "icon": "DU",
       "from": "#f59e0b",
       "to": "#b45309",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app disk-usage",
-      "inImage": true
+      "inImage": true,
+      "with": "system-info"
     },
     {
       "id": "disks",
@@ -1875,14 +1941,15 @@
       "short": "Disks",
       "card": "Your drives and their health, formatting, drives for games",
       "tagline": "Your drives and their health, formatting, drives for games",
-      "about": "Your drives and their health, formatting, drives for games. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Your drives and their health, formatting, drives for games. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Dk",
       "from": "#6fd34f",
       "to": "#2e9a3a",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-disks",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-disks"
     },
     {
       "id": "documents",
@@ -1890,14 +1957,15 @@
       "short": "Documents",
       "card": "Read PDFs, e-books and comic books",
       "tagline": "Read PDFs, e-books and comic books",
-      "about": "Read PDFs, e-books and comic books. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Read PDFs, e-books and comic books. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Dc",
       "from": "#f472b6",
       "to": "#be185d",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-documents",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-documents"
     },
     {
       "id": "emoji",
@@ -1905,14 +1973,15 @@
       "short": "Emoji",
       "card": "Type emoji and symbols into any app (Super+.)",
       "tagline": "Type emoji and symbols into any app (Super+.)",
-      "about": "Type emoji and symbols into any app (Super+.). It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Type emoji and symbols into any app (Super+.). It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": ":)",
       "from": "#fde047",
       "to": "#ca8a04",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-emoji",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-emoji"
     },
     {
       "id": "fonts",
@@ -1920,14 +1989,15 @@
       "short": "Fonts",
       "card": "See, install and remove fonts",
       "tagline": "See, install and remove fonts",
-      "about": "See, install and remove fonts. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "See, install and remove fonts. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Aa",
       "from": "#c4b5fd",
       "to": "#6d28d9",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-fonts",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-fonts"
     },
     {
       "id": "benchmark",
@@ -1935,14 +2005,15 @@
       "short": "Benchmark",
       "card": "How fast this device is, with scores and history",
       "tagline": "How fast this device is, with scores and history",
-      "about": "How fast this device is, with scores and history. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "How fast this device is, with scores and history. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
       "icon": "Bm",
       "from": "#fb923c",
       "to": "#c2410c",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app benchmark",
-      "inImage": true
+      "inImage": true,
+      "with": "system-info"
     },
     {
       "id": "browser",
@@ -1965,14 +2036,15 @@
       "short": "Connect",
       "card": "Link your phone: files, notifications, clipboard, touchpad",
       "tagline": "Link your phone: files, notifications, clipboard, touchpad",
-      "about": "Link your phone: files, notifications, clipboard, touchpad. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Link your phone: files, notifications, clipboard, touchpad. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Cn",
       "from": "#2dd4bf",
       "to": "#0f766e",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-connect",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-connect"
     },
     {
       "id": "player",
@@ -1980,14 +2052,15 @@
       "short": "Player",
       "card": "Videos, music, podcasts, internet radio and discs",
       "tagline": "Videos, music, podcasts, internet radio and discs",
-      "about": "Videos, music, podcasts, internet radio and discs. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Videos, music, podcasts, internet radio and discs. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "▶",
       "from": "#a78bfa",
       "to": "#5b21b6",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-player",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-player"
     },
     {
       "id": "sheets",
@@ -1995,14 +2068,15 @@
       "short": "Sheets",
       "card": "Budgets, lists and numbers with formulas; opens Excel files",
       "tagline": "Budgets, lists and numbers with formulas; opens Excel files",
-      "about": "Budgets, lists and numbers with formulas; opens Excel files. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Budgets, lists and numbers with formulas; opens Excel files. It's part of Hearth OS. It updates from the Hearth Store, together with Hearth Write.",
       "icon": "Sh",
       "from": "#4ade80",
       "to": "#15803d",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-sheets",
-      "inImage": true
+      "inImage": true,
+      "with": "write"
     },
     {
       "id": "slides",
@@ -2010,14 +2084,15 @@
       "short": "Slides",
       "card": "Make and present slides; opens PowerPoint files",
       "tagline": "Make and present slides; opens PowerPoint files",
-      "about": "Make and present slides; opens PowerPoint files. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Make and present slides; opens PowerPoint files. It's part of Hearth OS. It updates from the Hearth Store, together with Hearth Write.",
       "icon": "Sl",
       "from": "#fb923c",
       "to": "#c2410c",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-slides",
-      "inImage": true
+      "inImage": true,
+      "with": "write"
     },
     {
       "id": "write",
@@ -2025,14 +2100,15 @@
       "short": "Write",
       "card": "Letters, reports and documents; opens Word files",
       "tagline": "Letters, reports and documents; opens Word files",
-      "about": "Letters, reports and documents; opens Word files. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Letters, reports and documents; opens Word files. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Wr",
       "from": "#60a5fa",
       "to": "#1d4ed8",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-write",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-office"
     },
     {
       "id": "logs",
@@ -2040,14 +2116,15 @@
       "short": "Logs",
       "card": "Read the system's and Hearth's logs, and send them",
       "tagline": "Read the system's and Hearth's logs, and send them",
-      "about": "Read the system's and Hearth's logs, and send them. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Read the system's and Hearth's logs, and send them. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
       "icon": "Lg",
       "from": "#a3acb9",
       "to": "#5b6472",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app logs",
-      "inImage": true
+      "inImage": true,
+      "with": "system-info"
     },
     {
       "id": "maps",
@@ -2055,14 +2132,15 @@
       "short": "Maps",
       "card": "OpenStreetMap maps: find places and get directions",
       "tagline": "OpenStreetMap maps: find places and get directions",
-      "about": "OpenStreetMap maps: find places and get directions. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "OpenStreetMap maps: find places and get directions. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Mp",
       "from": "#34d399",
       "to": "#047857",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-maps",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-maps"
     },
     {
       "id": "nearby",
@@ -2070,14 +2148,15 @@
       "short": "Nearby Share",
       "card": "Send and receive files on the same network (works with LocalSend)",
       "tagline": "Send and receive files on the same network (works with LocalSend)",
-      "about": "Send and receive files on the same network (works with LocalSend). It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Send and receive files on the same network (works with LocalSend). It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "NS",
       "from": "#22d3ee",
       "to": "#0e7490",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-nearby",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-nearby"
     },
     {
       "id": "network-tools",
@@ -2085,14 +2164,15 @@
       "short": "Network Tools",
       "card": "Speed test, Wi-Fi signal, ping, traceroute and DNS",
       "tagline": "Speed test, Wi-Fi signal, ping, traceroute and DNS",
-      "about": "Speed test, Wi-Fi signal, ping, traceroute and DNS. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Speed test, Wi-Fi signal, ping, traceroute and DNS. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
       "icon": "Nt",
       "from": "#38bdf8",
       "to": "#0369a1",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app network",
-      "inImage": true
+      "inImage": true,
+      "with": "system-info"
     },
     {
       "id": "time-notes",
@@ -2100,14 +2180,15 @@
       "short": "Notes",
       "card": "Quick notes and checklists, kept as plain files in Documents/Notes",
       "tagline": "Quick notes and checklists, kept as plain files in Documents/Notes",
-      "about": "Quick notes and checklists, kept as plain files in Documents/Notes. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Quick notes and checklists, kept as plain files in Documents/Notes. It's part of Hearth OS. It updates from the Hearth Store, together with Clock.",
       "icon": "No",
       "from": "#fde047",
       "to": "#ca8a04",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-notes",
-      "inImage": true
+      "inImage": true,
+      "with": "clock"
     },
     {
       "id": "paint",
@@ -2115,14 +2196,15 @@
       "short": "Paint",
       "card": "Draw, and mark up pictures and screenshots",
       "tagline": "Draw, and mark up pictures and screenshots",
-      "about": "Draw, and mark up pictures and screenshots. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Draw, and mark up pictures and screenshots. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Pt",
       "from": "#f472b6",
       "to": "#be185d",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-paint",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-paint"
     },
     {
       "id": "keys",
@@ -2130,14 +2212,15 @@
       "short": "Passwords & Keys",
       "card": "Passwords saved in your keyring and your saved Wi-Fi passwords",
       "tagline": "Passwords saved in your keyring and your saved Wi-Fi passwords",
-      "about": "Passwords saved in your keyring and your saved Wi-Fi passwords. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Passwords saved in your keyring and your saved Wi-Fi passwords. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
       "icon": "PK",
       "from": "#a3acb9",
       "to": "#5b6472",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app passwords",
-      "inImage": true
+      "inImage": true,
+      "with": "system-info"
     },
     {
       "id": "photos",
@@ -2145,14 +2228,15 @@
       "short": "Photos",
       "card": "Look through your pictures; crop, straighten and brighten",
       "tagline": "Look through your pictures; crop, straighten and brighten",
-      "about": "Look through your pictures; crop, straighten and brighten. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Look through your pictures; crop, straighten and brighten. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Ph",
       "from": "#f87171",
       "to": "#b91c1c",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-photos",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-photos"
     },
     {
       "id": "printers",
@@ -2160,14 +2244,15 @@
       "short": "Printers",
       "card": "Print queue, adding a printer, scanning to PDF or PNG",
       "tagline": "Print queue, adding a printer, scanning to PDF or PNG",
-      "about": "Print queue, adding a printer, scanning to PDF or PNG. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Print queue, adding a printer, scanning to PDF or PNG. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
       "icon": "Pr",
       "from": "#94a3b8",
       "to": "#475569",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app printers",
-      "inImage": true
+      "inImage": true,
+      "with": "system-info"
     },
     {
       "id": "recorder",
@@ -2175,14 +2260,15 @@
       "short": "Recorder",
       "card": "Record the screen, a game or your voice; instant replays",
       "tagline": "Record the screen, a game or your voice; instant replays",
-      "about": "Record the screen, a game or your voice; instant replays. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Record the screen, a game or your voice; instant replays. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Rc",
       "from": "#ef4444",
       "to": "#991b1b",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-recorder",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-recorder"
     },
     {
       "id": "share-screen",
@@ -2190,14 +2276,15 @@
       "short": "Share Screen",
       "card": "Show this screen on a TV, phone or another computer",
       "tagline": "Show this screen on a TV, phone or another computer",
-      "about": "Show this screen on a TV, phone or another computer. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Show this screen on a TV, phone or another computer. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "SS",
       "from": "#2dd4bf",
       "to": "#0f766e",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-share",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-share"
     },
     {
       "id": "system-info",
@@ -2205,14 +2292,15 @@
       "short": "System Info",
       "card": "Your device, its parts, battery health and Hearth version",
       "tagline": "Your device, its parts, battery health and Hearth version",
-      "about": "Your device, its parts, battery health and Hearth version. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Your device, its parts, battery health and Hearth version. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Si",
       "from": "#60a5fa",
       "to": "#1d4ed8",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app system-info",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-tools"
     },
     {
       "id": "terminal",
@@ -2220,14 +2308,15 @@
       "short": "Terminal",
       "card": "Type commands into your system's shell",
       "tagline": "Type commands into your system's shell",
-      "about": "Type commands into your system's shell. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Type commands into your system's shell. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": ">_",
       "from": "#4b5563",
       "to": "#111827",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-terminal",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-terminal"
     },
     {
       "id": "text-editor",
@@ -2235,14 +2324,15 @@
       "short": "Text Editor",
       "card": "Read and change text files, scripts and settings files",
       "tagline": "Read and change text files, scripts and settings files",
-      "about": "Read and change text files, scripts and settings files. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "Read and change text files, scripts and settings files. It's part of Hearth OS. It updates from the Hearth Store.",
       "icon": "Tx",
       "from": "#c4b5fd",
       "to": "#6d28d9",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-text",
-      "inImage": true
+      "inImage": true,
+      "partId": "hearth-text"
     },
     {
       "id": "theater",
@@ -2279,14 +2369,15 @@
       "short": "Weather",
       "card": "The forecast for a place you choose",
       "tagline": "The forecast for a place you choose",
-      "about": "The forecast for a place you choose. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "The forecast for a place you choose. It's part of Hearth OS. It updates from the Hearth Store, together with Clock.",
       "icon": "We",
       "from": "#38bdf8",
       "to": "#0369a1",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-weather",
-      "inImage": true
+      "inImage": true,
+      "with": "clock"
     },
     {
       "id": "welcome",
@@ -2294,14 +2385,15 @@
       "short": "Welcome",
       "card": "A short tour of Hearth OS and answers to \"How do I…\"",
       "tagline": "A short tour of Hearth OS and answers to \"How do I…\"",
-      "about": "A short tour of Hearth OS and answers to \"How do I…\". It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "about": "A short tour of Hearth OS and answers to \"How do I…\". It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
       "icon": "Hi",
       "from": "#ffb347",
       "to": "#e8590c",
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app welcome",
-      "inImage": true
+      "inImage": true,
+      "with": "system-info"
     },
     {
       "id": "accessibility",
