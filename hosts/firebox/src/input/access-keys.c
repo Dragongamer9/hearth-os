@@ -455,12 +455,13 @@ access_keys_filter(struct keyboard *keyboard, struct wlr_keyboard_key_event *eve
 
 	if (set.bounce) {
 		if (pressed && released_once[key]
-				&& event->time_msec - released_at[key] < (uint32_t)set.bounce_ms) {
+				&& now_ms() - released_at[key] < (uint32_t)set.bounce_ms) {
 			dropped[key] = true;
 			return true;
 		}
 		if (!pressed) {
-			released_at[key] = event->time_msec;
+			/* our own clock: some keyboards' programs send no time */
+			released_at[key] = now_ms();
 			released_once[key] = true;
 		}
 	}
