@@ -295,7 +295,8 @@ dir 'C:\Users\hearth' | wc -l"#;
     let cards = graphics::cards();
     let (card, card_driver) = graphics::pick(&cards).cloned().unwrap_or_default();
     if std::path::Path::new("/bin/firehold-comp").exists() && !card.is_empty() {
-        if graphics::firmware_screen(&card_driver) {
+        // (Nor on a virtual PC's plain card, bochs, which has no part Firehold can draw with.)
+        if graphics::firmware_screen(&card_driver) || card_driver.starts_with("bochs") {
             say(&format!("the screen is the firmware's ({card_driver}): Firehold waits for a graphics card's own driver"));
         } else {
             let draw = graphics::draw_with(&card_driver);
