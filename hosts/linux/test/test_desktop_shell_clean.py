@@ -70,9 +70,9 @@ class DesktopTestRun(unittest.TestCase):
         self.assertIn('grep -q \'"menuOpen":false\' shots/pad-state-0.json', self.wf)
 
     def test_game_mode_choice_on_its_page(self):
-        # the chooser is on Hearth › Game Mode since Dec 9 (oneGm: category "gamemode"); the test opened Gaming
+        # the chooser is on Hearth › Game Mode since Dec 9 (oneGm: category "gaming"); the test opened Gaming
         self.assertIn('gm() { ipc settings close; ipc settings page game-mode;', self.wf)
-        self.assertIn('readonly property bool oneGm: category === "gamemode"', (SHELL / 'SetCategory.qml').read_text())
+        self.assertIn('readonly property bool oneGm: category === "gaming"', (SHELL / 'SetCategory.qml').read_text())
 
     def test_only_qts_text_input_category_is_left_out(self):
         self.assertIn('|quickshell\\\\.service\\\\.polkit|qt\\\\.qpa\\\\.wayland\\\\.textinput" \\', self.wf)

@@ -119,9 +119,9 @@ class Counter(unittest.TestCase):
         s = (ROOT / 'hosts' / 'linux' / 'desktop' / 'shell' / 'Settings.qml').read_text()
         self.assertIn('property bool countMe: true', s)
         self.assertIn('"countMe"]', s)
-        a = (ROOT / 'hosts' / 'linux' / 'desktop' / 'shell' / 'SetAbout.qml').read_text()
+        a = (ROOT / 'hosts' / 'linux' / 'desktop' / 'shell' / 'SetCategory.qml').read_text()     # one switch in Privacy (Dec 22)
         self.assertIn('title: "Count me in the player count"', a)
-        self.assertIn('checked: Settings.countMe', a)
+        self.assertIn('checked: page.vals.player_count === "on"', a)
 
 
 if __name__ == '__main__':
