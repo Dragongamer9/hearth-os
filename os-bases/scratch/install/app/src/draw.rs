@@ -12,7 +12,7 @@ use iced::{Color, Element, Length, Point, Radians, Rectangle, Renderer, Size, Th
 fn words(d: &str) -> Vec<(char, Vec<f32>)> {
     let mut out: Vec<(char, Vec<f32>)> = Vec::new();
     let mut n = String::new();
-    let mut flush = |n: &mut String, out: &mut Vec<(char, Vec<f32>)>| {
+    let flush = |n: &mut String, out: &mut Vec<(char, Vec<f32>)>| {
         if let (Ok(v), Some(l)) = (n.parse::<f32>(), out.last_mut()) {
             l.1.push(v);
         }

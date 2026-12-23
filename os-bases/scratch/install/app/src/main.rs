@@ -972,7 +972,7 @@ fn begin_install(a: &mut App) -> Task<Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let every = |ms: u64, m: fn(Instant) -> Msg| iced::time::every(Duration::from_millis(ms)).map(m);
+    let every = |ms: u64| iced::time::every(Duration::from_millis(ms));
     let mut v = vec![
         Subscription::run(hearth_ui::pad::presses).map(Msg::Pad),
         event::listen_with(|e, s, _| match e {
@@ -983,13 +983,13 @@ fn subscription(a: &App) -> Subscription<Msg> {
     // Frames only while something moves: looking for controllers, and installing.
     let looking = a.at == At::Welcome && matches!(a.bt, Some(News::Looking));
     if !a.still && !hearth_ui::motion::reduced() && (looking || a.at == At::Install) {
-        v.push(every(100, |_| Msg::Anim));
+        v.push(every(100).map(|_| Msg::Anim));
     }
     if a.hold.is_some() && !a.still {
-        v.push(every(30, |_| Msg::HoldOn));
+        v.push(every(30).map(|_| Msg::HoldOn));
     }
     if a.pad_since.is_some() {
-        v.push(every(110, |_| Msg::PadStill));
+        v.push(every(110).map(|_| Msg::PadStill));
     }
     if a.at == At::Welcome && !a.still {
         v.push(iced::time::every(Duration::from_secs(1)).map(|_| Msg::Pads(pc::pads())));
