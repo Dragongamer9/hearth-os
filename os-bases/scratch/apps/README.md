@@ -1,7 +1,7 @@
 # The apps part (50, "apps")
 
 What's here: Hearth's own apps, Hearth Browser, the app menu and what opens what, sound and video, AppImage, Flatpak and the
-portals. How it plugs in: `recipes/list.d/50-apps.list` and `55-webkit.list` (libraries), `recipes/build.d/ap-*.sh`,
+portals. How it plugs in: `recipes/list.d/50-apps.list` and `webkit.list` here (libraries), `recipes/build.d/ap-*.sh`,
 `parts.d/50-apps.sh` (puts it in), `checks.d/50-apps.sh` with `apps/checks/apps_check.py`, `tests.d/50-apps.sh` (every app's
 window, with pictures), `apt.d/apps.list`.
 
@@ -48,7 +48,7 @@ as a `.deb`; **Hearth's own Game Mode** (`hosts/hearth-rs`) is archived on Debia
 
 Every "web view" row is Tauri: Rust with its pages drawn by WebKitGTK 4.1. WebKitGTK is the one huge piece (44 MB of
 source, hours on a free build machine), so `scratch-apps.yml` builds it in a job of its own with ccache and BUILT carries it
-to every other run. It's built with only what these apps use (no introspection, spell checking, gamepads, or driver for tests).
+to every other run (`built.sh` puts it on the list only when it's there). It's built with only what these apps use (no introspection, spell checking, gamepads, or driver for tests).
 
 ## Choices
 

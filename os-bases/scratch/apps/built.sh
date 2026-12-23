@@ -11,6 +11,10 @@ grep -vE '^\s*(#|$)' "$here/BUILT" | while read -r id name _; do
   else echo "::warning title=Built before::run $id's parts couldn't be used $(tail -2 /tmp/built.log 2>/dev/null)"; fi
   rm -rf /tmp/built
 done
+# WebKitGTK takes hours: it's on the list only when one of those runs built it (scratch-apps.yml does). Without it Hearth's
+# web-view apps are left out, and that's said.
+if ls "$out"/sysroot/.built-webkitgtk-* >/dev/null 2>&1; then cp "$here/apps/webkit.list" "$here/recipes/list.d/55-webkit.list"
+else echo "::warning title=WebKitGTK::it isn't among the built parts (BUILT): Hearth's web-view apps are left out of this one"; fi
 # A library that's built twice in two ways (bare first, then again with what came after it) must end as the second one, whichever run's
 # copy was newest: when several runs were laid over each other, those are built again.
 if [ "$(grep -cvE '^\s*(#|$)' "$here/BUILT")" -gt 1 ]; then
