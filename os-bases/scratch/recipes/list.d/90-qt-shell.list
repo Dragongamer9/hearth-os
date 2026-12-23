@@ -1,5 +1,5 @@
 # Quickshell (the program Mantel's QML runs in), last: it uses PAM and polkit (30-session). The version and options are Hearth OS on Debian's.
-wayland-protocols 1.46   https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.46/downloads/wayland-protocols-1.46.tar.xz first meson -Dtests=false
+wayland-protocols 1.46   https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.46/downloads/wayland-protocols-1.46.tar.xz fd0de056a895fa48bd1aa5f0b8dfeed454101b88bc7e1c61a953422eb71db167 meson -Dtests=false
 jemalloc         5.3.0   https://github.com/jemalloc/jemalloc/releases/download/5.3.0/jemalloc-5.3.0.tar.bz2 2db82d1e7119df3e71b7640219b6dfe84789bc0537983c3b7ac4f7189aecfeaa autotools --disable-static --disable-cxx --with-lg-page=12
 cli11            2.5.0   https://github.com/CLIUtils/CLI11/archive/refs/tags/v2.5.0.tar.gz 17e02b4cddc2fa348e5dbdbb582c59a3486fa2b2433e70a0c3bacb871334fd55 cmake -DCLI11_BUILD_TESTS=OFF -DCLI11_BUILD_EXAMPLES=OFF
 quickshell       0.3.2   https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7 qt-quickshell
