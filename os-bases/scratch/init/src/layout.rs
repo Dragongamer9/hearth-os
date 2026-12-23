@@ -54,6 +54,12 @@ pub fn person_folders(person: &Path) -> Vec<String> {
     if std::fs::symlink_metadata(person.join(".bashrc")).is_err() {
         let _ = std::fs::write(person.join(".bashrc"), "# Hearth's own (the terminal speaks C:\\): yours can go below\n[ -r /etc/bash.bashrc ] && . /etc/bash.bashrc\n");
     }
+    // Hearth from scratch starts in Desktop Mode until you pick Game Mode (Settings, Startup, "Start in", kept in this file).
+    // Only for somebody new: once this folder is there, nothing here writes in it.
+    let hearths = person.join(".config/nimbus");
+    if !hearths.exists() && std::fs::create_dir_all(&hearths).is_ok() {
+        let _ = std::fs::write(hearths.join("session.conf"), "NIMBUS_START_MODE=desktop\n");
+    }
     // AppData is hidden, as on Windows (shown with hidden files on).
     if !person.join(".hidden").exists() {
         let _ = std::fs::write(person.join(".hidden"), "AppData\n");
@@ -108,7 +114,7 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
         said.extend(person_folders(&home));
         // Only a new one, or one with the wrong owner: going through all of somebody's files at every start is slow.
         if new || owner(&home) != Some(p.uid) || PERSON.iter().any(|d| owner(&home.join(d)) == Some(0)) {
-            own(&home, p.uid, p.gid);
+            own_all(&home, p.uid, p.gid);
         }
     }
     for d in ["/data/apps", "/data/games"] {
@@ -216,6 +222,11 @@ mod tests {
         assert!(p.join("AppData/Local/notes.txt").exists(), ".local/share is AppData\\Local");
         assert!(p.join(".cache").canonicalize().unwrap().ends_with("AppData/Local/Temp"));
         assert_eq!(shown(&p), vec!["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"], "AppData hidden");
+        let conf = p.join(".config/nimbus/session.conf");
+        assert_eq!(std::fs::read_to_string(&conf).unwrap(), "NIMBUS_START_MODE=desktop\n");
+        std::fs::write(&conf, "NIMBUS_START_MODE=game\n").unwrap();
+        person_folders(&p);
+        assert_eq!(std::fs::read_to_string(&conf).unwrap(), "NIMBUS_START_MODE=game\n", "what you picked stays");
         // An existing real .config is left as it is.
         let q = p.join("other");
         std::fs::create_dir_all(q.join(".config")).unwrap();
