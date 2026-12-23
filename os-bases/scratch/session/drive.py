@@ -8,159 +8,23 @@ there because the test's kernel line asks for it).
 From a PC nobody has an account on: the first start's page makes one, the desktop comes up (Mantel on Firebox, as that person),
 an app opens, lock and unlock, sudo and polkit, Firebox crashing, signing out, a wrong and the right password at the login
 screen, restart (the account is still there) and shut down, all from Mantel's own power menu."""
-import json
 import os
 import random
-import re
-import socket
 import string
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pc import Pc, check, fails, say  # noqa: E402
 
 OUT = sys.argv[1]
 DISK = sys.argv[2]
 NO3D = '--no-3d' in sys.argv
 TAG = 'plain' if NO3D else 'desktop'
 PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(9)) + str(random.randint(10, 99))
-fails = []
-t0 = time.time()
 
-
-def say(*a):
-    print('[%4d s]' % (time.time() - t0), *a, flush=True)
-
-
-def check(what, good, more=''):
-    say(('ok   ' if good else 'WRONG') + ' ' + what + ((' · ' + str(more)[:600]) if more and not good else ''))
-    if not good:
-        fails.append(what)
-    return good
-
-
-class Pc:
-    def __init__(self):
-        for f in ('mon.sock', 'sh.sock'):
-            if os.path.exists(f):
-                os.remove(f)
-        accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
-        card = ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci'] if NO3D else ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci']
-        self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', '9216', '-smp', '4'] + card + [
-            '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci', '-serial', 'file:console-%s.log' % TAG,
-            '-chardev', 'socket,id=sh,path=sh.sock,server=on,wait=off', '-serial', 'chardev:sh', '-monitor', 'unix:mon.sock,server,nowait',
-            '-nic', 'user,model=virtio-net-pci', '-device', 'intel-hda', '-device', 'hda-duplex', '-drive', 'file=%s,format=raw,if=virtio' % DISK,
-            '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz',
-            '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], stderr=open('qemu-%s.log' % TAG, 'w'))
-        self.mon = self.connect('mon.sock')
-        self.sh = self.connect('sh.sock')
-
-    def connect(self, path):
-        for _ in range(100):
-            try:
-                s = socket.socket(socket.AF_UNIX)
-                s.connect(path)
-                return s
-            except OSError:
-                if self.p.poll() is not None:
-                    raise SystemExit('QEMU ended: ' + open('qemu-%s.log' % TAG).read()[-1500:])
-                time.sleep(0.2)
-        raise SystemExit('no ' + path)
-
-    def monitor(self, line):
-        self.mon.sendall(line.encode() + b'\n')
-        time.sleep(0.05)
-        self.mon.setblocking(False)
-        try:
-            while self.mon.recv(65536):
-                pass
-        except OSError:
-            pass
-        self.mon.setblocking(True)
-
-    def key(self, *keys, wait=0.12):
-        for k in keys:
-            self.monitor('sendkey ' + k)
-            time.sleep(wait)
-
-    def type(self, text):
-        for c in text:
-            self.key({' ': 'spc', '-': 'minus', '.': 'dot'}.get(c, 'shift-' + c.lower() if c.isupper() else c), wait=0.07)
-
-    def picture(self, name):
-        ppm = name + '.ppm'
-        if os.path.exists(ppm):
-            os.remove(ppm)
-        self.monitor('screendump ' + os.path.abspath(ppm))
-        for _ in range(50):
-            time.sleep(0.1)
-            if os.path.exists(ppm) and os.path.getsize(ppm) > 1000:
-                break
-        time.sleep(0.5)
-        if not os.path.exists(ppm):
-            return check('a picture of the screen (%s)' % name, False)
-        with open(name + '.png', 'wb') as f:
-            subprocess.run(['pnmtopng', ppm], stdout=f, stderr=subprocess.DEVNULL)
-        data = open(ppm, 'rb').read()[20:]
-        os.remove(ppm)
-        colours = len(set(data[i:i + 3] for i in range(0, len(data) - 3, 3001 * 3)))
-        say('picture %s.png (%d different colours looked at)' % (name, colours))
-        return colours
-
-    def listen(self):
-        """The shell answers (again): after a start or a restart."""
-        self.buf = b''
-        end = time.time() + 240
-        while time.time() < end:
-            if self.p.poll() is not None:
-                return False
-            self.sh.sendall(b"stty -echo 2>/dev/null; PS1= PS2=; echo '@@''READY'\n")
-            self.sh.settimeout(3)
-            try:
-                while b'@@READY' not in self.buf:
-                    d = self.sh.recv(65536)
-                    if not d:
-                        return False
-                    self.buf += d
-                self.buf = b''
-                time.sleep(0.5)
-                self.sh.setblocking(False)
-                try:
-                    while self.sh.recv(65536):
-                        pass
-                except OSError:
-                    pass
-                return True
-            except socket.timeout:
-                self.buf = b''
-        return False
-
-    def run(self, cmd, limit=60):
-        """Runs something as root inside; (what it said, its code)."""
-        mark = '@@%d' % random.randint(10 ** 6, 10 ** 7)
-        self.sh.setblocking(True)
-        self.sh.settimeout(limit)
-        self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
-        buf = b''
-        try:
-            while not re.search(mark.encode() + rb'=\d+', buf):
-                buf += self.sh.recv(65536)
-        except socket.timeout:
-            return buf.decode(errors='replace'), 124
-        t = buf.decode(errors='replace').replace('\r', '')
-        m = re.search(mark + r'=(\d+)', t)
-        return t[:m.start()].strip(), int(m[1])
-
-    def until(self, cmd, limit, every=1.0):
-        end = time.time() + limit
-        while time.time() < end:
-            t, code = self.run(cmd)
-            if code == 0:
-                return True
-            time.sleep(every)
-        return False
-
-
-pc = Pc()
+pc = Pc(TAG, ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK], gl=not NO3D)
 me = 'chris'
 
 
