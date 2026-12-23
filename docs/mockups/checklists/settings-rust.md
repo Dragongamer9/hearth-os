@@ -196,7 +196,7 @@ PowerDevil's powerdevilrc on Plasma (PowerDevil is what acts there).
 - [x] Keyboard: the on-screen keyboard (layouts, suggestions, fast typing, its 9 looks, size, shape, position, trail, rumble, clear words) — hosts/hearth-ui/apps/settings/src/cats/bt_kbd.rs: "Clear learned words"
 - [x] Keyboard: shortcuts, and bring back KDE's own shortcuts — hosts/hearth-ui/apps/settings/src/cats/bt_kbd.rs: "Bring back KDE's own shortcuts"
 - [x] Mouse & touchpad: speed, acceleration, natural scrolling, left-handed, scroll speed, middle-click, middle-click paste, every touchpad setting, gestures — hosts/hearth-ui/apps/settings/src/cats/bt_mouse.rs: "Ignore the touchpad while typing"
-- [x] Mouse buttons: each button's job (KWin's rebinds), press a button to add it, a key you press — hosts/hearth-ui/apps/settings/src/cats/bt_mouse.rs: "Point here and press the mouse button you want to change"
+- [x] Mouse buttons, on Mouse & touchpad: each button's job (Firebox's or KWin's; greyed with why on stock labwc), press a button to add it, a key you press — hosts/hearth-ui/apps/settings/src/cats/bt_mouse.rs: "Point here and press the mouse button you want to change"
 - [x] Phone: phone link, pairing requests, calls, your phones, Ring, Ping, clipboard, files, photo, send text, shared, music — hosts/hearth-ui/apps/settings/src/cats/bt_phone.rs: "wants to pair"
 - [x] Phone: notifications with Reply, this PC's keyboard and mouse on the phone, its notifications on the phone, what it can do, run commands, pair a new phone — hosts/hearth-ui/apps/settings/src/cats/bt_phone.rs: "This PC's keyboard and mouse on {name}"
 - [x] Messages: conversations, one conversation with Reply, a new message — hosts/hearth-ui/apps/settings/src/cats/bt_phone.rs: "Conversations on {}"

@@ -297,9 +297,11 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
 
     // ------------------------------------------------ dwell click
     c = c.push(head(&p, "Dwell click"));
-    let dwell_here = live && (st.st.is_none() || !on_kwin || av.get("dwell").and_then(Value::as_bool) != Some(false));
+    // Firebox's own (hosts/firebox/src/input/dwell.c); on KWin hearth-dwell. Stock labwc has none.
+    let dwell_here = kit::b_of(&av, "dwell");
     let dw = kit::b_of(&sv, "dwellClick");
-    let dsub = format!("{}{note}", if on_kwin && av.get("dwell").and_then(Value::as_bool) == Some(false) { "Needs python3-evdev for its virtual mouse" } else { "Rest the pointer and a ring fills, then it clicks. Move away or press Esc to stop it" });
+    let dnote = if dwell_here || on_kwin || st.st.is_none() { "" } else { ". Needs Firebox (Windows & desktops › Firebox)" };
+    let dsub = format!("{}{dnote}", if on_kwin && !dwell_here { "Needs python3-evdev for its virtual mouse" } else { "Rest the pointer and a ring fills, then it clicks. Move away or press Esc to stop it" });
     c = c.push(irow_if(&p, dwell_here, Ic::Mouse, "Click by resting the pointer", dsub, switch(&p, dw, if dwell_here { Some(ch(json!({"dwellClick": !dw}), true)) } else { None })));
     if dw {
         let dd = kit::n_of(&sv, "dwellDelay", 1000.0) as f32;

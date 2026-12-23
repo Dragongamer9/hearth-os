@@ -333,6 +333,8 @@ jobs:
             help '[Keyboard]' 'BounceKeys=true' 'BounceKeysDelay=500'
             wtype -P F9 -s 50 -p F9 -s 50 -P F9 -s 50 -p F9 -s 900 -P F9 -s 50 -p F9 -s 50; said "bounce"
             pkill -x firebox; rm -f "$HOME/.config/kaccessrc"; echo '<labwc_config/>' > /tmp/fbconf/rc.xml
+            # dwell click and a mouse's extra buttons
+            sleep 1; bash /scripts/firebox-pointer-test.sh "$how"
           fi
           # the session's graphics check, as nimbus-session asks it before starting Firebox
           /fb/firebox --check-gpu > /shots/check-gpu.txt 2>&1; echo "code $?" >> /shots/check-gpu.txt
@@ -344,7 +346,7 @@ jobs:
           EOF
           chmod +x run.sh
           sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" \
-            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/firebox/hearth/perf-demo:/perf" -v "$PWD/hosts/firebox/hearth/app-over-app:/appover" -v "$PWD/.github/scripts/firebox-perf.sh:/perf.sh:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
+            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/firebox/hearth/perf-demo:/perf" -v "$PWD/hosts/firebox/hearth/app-over-app:/appover" -v "$PWD/.github/scripts/firebox-perf.sh:/perf.sh:ro" -v "$PWD/.github/scripts:/scripts:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
             ghcr.io/dragongamer9/hearth-peppermint:testing /run.sh
           sudo chown -R "$(id -u)" shots
           echo "::notice title=How::$(cat shots/how.txt 2>/dev/null || echo 'Firebox did not come up') / $(tr '\n' ' ' < shots/devices.txt | cut -c1-300)"
@@ -371,6 +373,40 @@ jobs:
             'sticky-super: super menu plain ' 'app: 03 63' 'slow: plain ' 'bounce: plain plain ' > want.txt
           if diff want.txt shots/access.txt > diff.txt 2>&1; then echo "::notice title=Typing help::all as wanted"
           else echo "::error title=Typing help::$(tr '\n' '|' < diff.txt | cut -c1-1500)"; exit 1; fi
+      - name: Dwell click and a mouse's extra buttons do what they say
+        if: always()
+        shell: bash
+        run: |
+          cat > want.txt <<'EOF'
+          dwell off: 
+          dwell where it was turned on: 
+          dwell left, once: left left-up 
+          dwell a wobble: 
+          dwell moved away, then a real click: left left-up 
+          dwell Esc stops the ring: 
+          Esc without a ring: esc 
+          dwell while a button is held: left left-up 
+          dwell right: right 
+          dwell middle: middle middle-up 
+          dwell double: double left left left-up left-up 
+          dwell turned off while the ring fills: 
+          dwell off again: 
+          buttons as they are: extra middle middle-up side 
+          back is Ctrl+F9: ctrl-f9 
+          Ctrl is let go after it: f9 
+          forward is a middle click: middle middle-up 
+          the middle button does nothing: 
+          extra 3 is Super+Tab: super-tab 
+          extra 4 is a volume key: volume 
+          left is always left: left left-up 
+          right is always right: right 
+          only the back button (its other name): extra f9 middle middle-up 
+          app gets a press and a release: 27 91 77 0 / 27 91 77 3
+          app gets Ctrl+C, then a plain c: 03 63
+          EOF
+          if diff want.txt shots/pointer.txt > diff.txt 2>&1; then echo "::notice title=Dwell click and mouse buttons::all $(wc -l < want.txt) as wanted"
+          else echo "::error title=Dwell click and mouse buttons::$(tr '\n' '|' < diff.txt | cut -c1-1500) $(tr '\n' ' ' < shots/pointer-errors.txt 2>/dev/null | cut -c1-300)"; exit 1; fi
+          [ -s shots/pointer-ring.png ] && [ -s shots/pointer-ring-double.png ] || { echo "::error title=The ring::no picture"; exit 1; }
       - name: Firebox against stock labwc (CPU at rest, memory, CPU per frame)
         shell: bash
         run: |

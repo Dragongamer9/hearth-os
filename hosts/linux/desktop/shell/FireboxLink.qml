@@ -10,6 +10,7 @@
 // own_frames=org.quickshell: Mantel's app windows bring their own frame (WindowChrome.qml: Minimize, Maximize and Close
 // in their top row, moved by it, resized from the edges), so Firebox draws no title bar or border for them; a Mantel
 // older than this never writes it and keeps Firebox's title bars.
+// ring=#rrggbb: the look's highlight, for the ring Firebox draws for dwell click (Settings › Accessibility).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -18,16 +19,18 @@ Item {
     id: fl
     readonly property int blur: !Settings.loaded ? -1 : (Theme.glassOff || !Theme.glassOn) ? 0 : Math.max(0, Math.min(100, Settings.glassBlur))
     readonly property string quality: ["auto", "full", "light"].indexOf(Settings.fireboxQuality) >= 0 ? Settings.fireboxQuality : "auto"
+    readonly property string ring: "#" + [Theme.flame.r, Theme.flame.g, Theme.flame.b].map(v => ("0" + Math.round(v * 255).toString(16)).slice(-2)).join("")
     onBlurChanged: if (blur >= 0) later.restart()
     onQualityChanged: if (blur >= 0) later.restart()
+    onRingChanged: if (blur >= 0) later.restart()
     Component.onCompleted: if (blur >= 0) later.restart()
     Timer { id: later; interval: 400; onTriggered: { send.running = false; send.running = true; } }
     Process {
         id: send
-        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s\\nown_frames=org.quickshell" "$1" "$2"); '
+        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s\\nown_frames=org.quickshell\\nring=%s" "$1" "$2" "$4"); '
             + '[ "$(cat "$f" 2>/dev/null)" = "$want" ] && exit 0; '
             + 'mkdir -p "$d" && printf "%s\\n" "$want" > "$f.tmp" && mv -f "$f.tmp" "$f" || exit 1; '
             + 'if [ "$3" = 1 ] && [ -n "$HEARTH_DESKTOP_PID" ]; then kill -HUP "$HEARTH_DESKTOP_PID"; fi',
-            "sh", String(fl.blur), fl.quality, DeskState.firebox ? "1" : "0"]
+            "sh", String(fl.blur), fl.quality, DeskState.firebox ? "1" : "0", fl.ring]
     }
 }

@@ -8,6 +8,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Dwell click and a mouse's extra buttons work on Hearth's desktop (they only ever worked on KWin). Settings ›
+  Accessibility › Click by resting the pointer: Firebox fills the ring at the pointer in your look's colour, then clicks;
+  moving away, Esc or a real click stops it, and it never clicks twice in one place. Settings › Bluetooth & devices ›
+  Mouse & touchpad › Mouse buttons: the middle, back, forward and other extra buttons as another click, a key, a
+  shortcut or nothing; left and right can't be changed. On stock labwc both are greyed and say they need Firebox. Ships
+  in the Session part (Firebox), Mantel and Hearth Settings. Tests: firebox.yml (a pretend mouse on the real Firebox),
+  test_settings_more_114.py "PointerHelp". (needs testing on a device)
 - [x] Model storage: your own copy of every AI model in your private Cloudflare R2 bucket (the owner, Dec 20: "self host
   all the AI models"). Settings › Hearth › AI › Model storage in both Settings apps (Use my Cloudflare R2 with Test and
   Remove, Connected checked live, what's stored and the monthly cost, Upload what this PC has, Keep uploading new ones);

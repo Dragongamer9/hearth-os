@@ -27,6 +27,22 @@ run settings-sections-75-search hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-se
 # everything a PC can have: the handheld, Thunderbolt and drawing tablet rows
 run settings-sections-76-system-all hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS_ALL=1 "$BIN/hearth-settings-app" --page sec-system
 run settings-sections-77-tablet hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS_ALL=1 "$BIN/hearth-settings-app" --page tablet
+# A mouse's extra buttons and dwell click (Dec 23, 2026): on Firebox (FIREBOX_POINTER, as it tells its apps), then greyed
+# with what they need on stock labwc; the settings are ones saved before
+PT=/tmp/sec-pointer
+rm -rf "$PT" && mkdir -p "$PT/nimbus"
+printf '[ButtonRebinds][Mouse]\nExtraButton1=Key,Ctrl+C\nExtraButton3=Key,Meta+Tab\n' > "$PT/kcminputrc"
+echo '{"dwellClick": true, "dwellDelay": 1200, "dwellClickType": "double"}' > "$PT/nimbus/accessibility.json"
+chmod -R a+rwX "$PT"
+run settings-sections-78-mouse-buttons hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse:buttons
+run settings-sections-79-mouse-press hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse-buttons:press
+run settings-sections-80-mouse-labwc hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" "$BIN/hearth-settings-app" --page mouse:buttons
+run settings-sections-81-mouse-page hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse
+run settings-sections-82-dwell hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page accessibility:from:23
+run settings-sections-83-dwell-labwc hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" "$BIN/hearth-settings-app" --page accessibility:from:23
+swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+run settings-sections-84-mouse-buttons-150 hearth-settings 0 env "$SEC_ENV" XDG_CONFIG_HOME="$PT" FIREBOX_POINTER=1 "$BIN/hearth-settings-app" --page mouse:buttons
+swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
 # Your devices with Tailscale and Hearth Link as one list (board 3): a pretend Hearth Link answering for this CI PC
 FAKE_SHELL=/tmp/sec-shell
 rm -rf "$FAKE_SHELL" && mkdir -p "$FAKE_SHELL"

@@ -5,8 +5,8 @@
 // settings go through KWin's effects (hearth-access's kwin mode: zoom / magnifier, invert, colour-blindness correction,
 // greyscale on KWin 6.6), and KWin's own extras are here too, in their one home (kwinrc, kaccessrc through
 // hearth-kwin-settings): how the zoom follows, sticky / bounce / slow keys, toggle keys, the modifier keys' sound, mouse
-// keys and the visual bell. Also on KWin: inverting one window (Super+Ctrl+U) and dwell click (Hearth's own, hearth-dwell
-// with the ring in Dwell.qml). Under labwc those show greyed, as needing Mantel on KWin.
+// keys and the visual bell. Also on KWin: inverting one window (Super+Ctrl+U). Dwell click is Firebox's own (on KWin
+// hearth-dwell with the ring in Dwell.qml); under stock labwc it shows greyed, as needing Firebox.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -288,14 +288,15 @@ SetPage {
         onToggled: v => kw.set("kaccessrc", "Bell", "SystemBell", v)
     }
 
-    // ------------------------------------------------ dwell click (1.14, Hearth's own: hearth-dwell, Dwell.qml)
+    // ------------------------------------------------ dwell click (Firebox's; on KWin hearth-dwell, Dwell.qml)
     SetHeader { text: "Dwell click" }
-    readonly property bool dwellHere: kw.live && (!page.st || !page.onKwin || page.av.dwell !== false)
+    readonly property bool dwellHere: page.av.dwell === true
+    readonly property string dwellNote: !page.st || page.dwellHere || page.onKwin ? "" : ". Needs Firebox (Windows & desktops › Firebox)"
     SetSwitch {
         enabled: page.dwellHere; opacity: page.dwellHere ? 1 : 0.45
         icon: "mouse"; title: "Click by resting the pointer"
         sub: (page.onKwin && page.av.dwell === false ? "Needs python3-evdev for its virtual mouse"
-              : "Rest the pointer and a ring fills, then it clicks. Move away or press Esc to stop it") + page.kwinNote
+              : "Rest the pointer and a ring fills, then it clicks. Move away or press Esc to stop it") + page.dwellNote
         checked: !!page.s.dwellClick
         onToggled: v => page.change({ dwellClick: v }, true)
     }
