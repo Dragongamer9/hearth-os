@@ -1,0 +1,2 @@
+# udev's build makes its rules from templates
+python3-jinja2

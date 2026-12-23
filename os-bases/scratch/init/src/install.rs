@@ -552,10 +552,27 @@ pub fn run(v: &Value) -> R<Value> {
     r
 }
 
+/// Tells udev to leave the drive alone until this is dropped (a lock on the whole drive, systemd's own rule for it). Without
+/// it udev reads the partition table again whenever the drive was written to, and the partitions' files are gone for a moment
+/// just as they're needed.
+fn hold(disk: &str) -> Option<File> {
+    let f = File::open(disk).ok()?;
+    for _ in 0..50 {
+        if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+            return Some(f);
+        }
+        // udev is looking at it right now
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    println!("log: the drive couldn't be held; going on");
+    Some(f)
+}
+
 fn put_on(p: &Plan, src: &Source) -> R<Value> {
     // hearth-drives looks every second: give it the time to notice it's to leave this drive alone
     std::thread::sleep(std::time::Duration::from_millis(1500));
     release(&p.disk)?;
+    let _held = hold(&p.disk);
     let (at, sector) = make_partitions(p, src.size)?;
     let r = fill(p, src, &at, sector);
     if r.is_err() && !p.whole {
@@ -601,7 +618,7 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
         if let Some(u) = &src.ucode {
             copy_checked(u, &dir.join("ucode.img"))?;
         }
-        let screen = if p.kargs.is_empty() { "console=tty0 loglevel=4".to_string() } else { p.kargs.join(" ") };
+        let screen = if p.kargs.is_empty() { "console=tty0 quiet loglevel=3 vt.global_cursor_default=0".to_string() } else { p.kargs.join(" ") };
         let line = format!("{screen} root=PARTUUID={} rootfstype=squashfs ro rootwait init=/init panic=10\n", gpt::guid_text(&id).to_lowercase());
         std::fs::write(dir.join("cmdline"), line).map_err(e2s)?;
     }

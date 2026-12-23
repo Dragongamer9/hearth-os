@@ -1,0 +1,20 @@
+# The owner's ROG Xbox Ally (RC73YA), AMD Ryzen Z2 A
+pci:v00001002d00001435sv00001043sd00000000bc03sc00i00 | Radeon graphics (amdgpu) | log (amdgpu; the number is the model's)
+pci:v00001002d00001640sv00001043sd00000000bc04sc03i00 | sound over HDMI (snd_hda_intel) | log (04:00.1)
+pci:v00001022d000015E3sv00001043sd00000000bc04sc03i00 | speakers and headphones (snd_hda_intel) | log (04:00.6)
+acpi:TXNW2781: | speakers' amplifier, TI (snd_hda_scodec_tas2781_i2c) | model
+acpi:NVTK0603:PNP0C50: | touchscreen, Novatek on I2C (i2c_hid_acpi) | log
+hid:b0018g0004v00000603p0000F200 | the same touchscreen (hid_multitouch) | log
+acpi:BOSC0200: | gyro, Bosch BMI323 (bmi323_i2c) | log
+hid:b0003g0001v00000B05p00001B4C | its controller's own part (hid_asus) | log
+usb:v0B05p1B4Cd0000dcFFdscFFdpFFicFFisc5Dip01in00 | its gamepad (xpad) | log
+wmi:0B3CBB35-E3C2-45ED-91C2-4C5A6D195D1C | Asus' keys, fans, charge limit (asus_nb_wmi) | log (asus_wmi)
+acpi:AMDI0010: | I2C controllers (i2c_designware_platform) | model
+acpi:AMDI0030: | pins (pinctrl_amd) | model
+acpi:AMDI0005: | deep sleep (amd_pmc) | log
+acpi:USBC000:PNP0CA0: | USB-C (ucsi_acpi) | log
+acpi:PNP0C0A: | battery | model
+pci:v000014C3d00000616sv00001A3Bsd00000000bc02sc80i00 | Wi-Fi, MediaTek MT7922 (mt7921e) | model
+usb:v13D3p3608d0000dcEFdsc02dp01icE0isc01ip01in00 | Bluetooth, MediaTek (btusb) | model
+? pci:v000010ECd0000522Asv00001043sd00000000bcFFsc00i00 | microSD reader, Realtek | model
+? pci:v00001217d00008621sv00001043sd00000000bc08sc05i01 | microSD reader, O2 Micro | model

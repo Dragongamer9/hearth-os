@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn the_state_is_written_in_place_and_read_back() {
-        let d = std::env::temp_dir().join(format!("hearth-state-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("hearth-slots-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("state"), "good=a\n").unwrap();
         let mut s = read(&d).unwrap();
