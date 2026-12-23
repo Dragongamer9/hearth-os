@@ -107,8 +107,6 @@ if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
   # linux-dmabuf, and nothing of ours links the C libwayland (only Mesa does, for apps that use OpenGL or Vulkan).
   cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,xwayland
   cbuild "$here/hello/Cargo.toml"
-  # Mantel in Rust, the desktop (iced: drawn with wgpu where there's a graphics card, tiny-skia where there isn't).
-  cbuild "$here/../../archive/hosts/mantel-rs/Cargo.toml"
   # Hearth Files (iced) and its file work in Rust (hearth-files-rs: the Python one's twin; there's no Python here).
   cbuild "$here/../../hosts/hearth-files-rs/Cargo.toml"
   if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app > "$out/files-app.log" 2>&1; then
