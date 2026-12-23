@@ -29,7 +29,7 @@ ses_wm() { # source folder, program, more settings
   local d="$1" b="$2"; shift 2
   (export PATH="$out/toolchain/bin:$PATH"; cd "$d" && rm -rf build && env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR meson setup build --cross-file "$out/meson-cross.ini" --buildtype=release --prefix=/usr --libdir=lib --default-library=static --wrap-mode=default \
     -Dman-pages=disabled -Dnls=disabled -Dxwayland=enabled -Dwlroots:examples=false -Dwlroots:renderers=gles2 -Dwlroots:backends=drm,libinput -Dwlroots:session=enabled -Dwlroots:xwayland=enabled -Dwlroots:werror=false \
-    -Dpixman:tests=disabled -Dpixman:demos=disabled -Dpixman:gtk=disabled -Dpixman:libpng=disabled "$@" > setup.log 2>&1 \
+    -Dpixman:tests=disabled -Dpixman:demos=disabled -Dpixman:gtk=disabled -Dpixman:libpng=disabled -Dlibxkbcommon:xkb-config-root=/usr/share/X11/xkb "$@" > setup.log 2>&1 \
     || { echo "error: $b's meson setup failed:"; grep -iE 'ERROR|found: NO' setup.log | tail -12; tail -15 setup.log; exit 1; }
    env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR ninja -C build > ninja.log 2>&1 || { echo "error: $b didn't build:"; grep -E -A8 'error:|FAILED:|undefined reference' ninja.log | grep -vE '^/.*hearth-g(cc|\+\+) ' | head -60; exit 1; }) || exit 1
   install -m755 "$d/build/$b" "$out/ses-bin/$b"; "$sstrip" "$out/ses-bin/$b"
