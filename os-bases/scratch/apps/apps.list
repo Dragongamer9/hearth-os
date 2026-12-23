@@ -1,0 +1,53 @@
+# Hearth's own apps built into the system (parts.d/50-apps.sh). One a line:
+#   program  folder (in hosts/)  package  kind  start
+# kind: ui = pure Rust in the shared workspace (hosts/hearth-ui, iced); rust = pure Rust in a folder of its own;
+#       web = Rust with a WebKitGTK window (Tauri): built only once WebKitGTK is in the system.
+# start: part = /usr/bin/<program> is the Hearth Store's two-line start (a newer Store copy when there is one), the
+#        program in /usr/libexec/hearth/apps; bin = straight in /usr/bin; shell = in Mantel's folder (its helpers).
+# Built in on the Debian edition too (red flag 15: nothing is added to that list here).
+hearth-files-app            hearth-ui hearth-files-app            ui   part
+hearth-file-chooser         hearth-ui hearth-files-app            ui   part
+hearth-settings-app         hearth-ui hearth-settings-app         ui   part
+hearth-store-app            hearth-ui hearth-store                ui   part
+hearth-task-manager         hearth-ui hearth-task-manager         ui   part
+hearth-resmon-app           hearth-ui hearth-resmon-app           ui   part
+hearth-notes-app            hearth-ui hearth-notes                ui   part
+hearth-capture-app          hearth-ui hearth-capture-app          ui   part
+hearth-system-restore       hearth-ui hearth-system-restore       ui   part
+hearth-reliability-history  hearth-ui hearth-reliability-history  ui   part
+hearth-server-app           hearth-ui hearth-server-app           ui   part
+hearth-ideas-app            hearth-ui hearth-ideas                ui   part
+hearth-pad-host             hearth-ui hearth-pad-host             ui   part
+hearth-g15                  hearth-ui hearth-g15                  ui   bin
+hearth-g15-app              hearth-ui hearth-g15                  ui   bin
+hearth-family-app           hearth-ui hearth-family               ui   bin
+hearth-layout               hearth-layout    hearth-layout        rust part
+hearth-gamma                hearth-gamma     hearth-gamma         rust part
+hearth-link                 hearth-link      hearth-link          rust bin
+hearthfetch                 hearthfetch      hearthfetch          rust bin
+hearth-win                  hearth-files-rs  hearth-files-rs      rust bin
+hearth-files                hearth-files-rs  hearth-files-rs      rust shell
+hearth-terminal             hearth-terminal  hearth-terminal      web  bin
+hearth-text                 hearth-text      hearth-text          web  bin
+hearth-photos               hearth-photos    hearth-photos        web  bin
+hearth-documents            hearth-documents hearth-documents     web  bin
+hearth-player               hearth-player    hearth-player        web  bin
+hearth-calculator           hearth-calculator hearth-calculator   web  bin
+hearth-time                 hearth-time      hearth-time          web  bin
+hearth-tools                hearth-tools     hearth-tools         web  bin
+hearth-disks                hearth-disks     hearth-disks         web  bin
+hearth-office               hearth-office    hearth-office        web  bin
+hearth-paint                hearth-paint     hearth-paint         web  bin
+hearth-recorder             hearth-recorder  hearth-recorder      web  bin
+hearth-camera               hearth-camera    hearth-camera        web  bin
+hearth-share                hearth-share     hearth-share         web  bin
+hearth-contacts             hearth-contacts  hearth-contacts      web  bin
+hearth-maps                 hearth-maps      hearth-maps          web  bin
+hearth-emoji                hearth-emoji     hearth-emoji         web  bin
+hearth-fonts                hearth-fonts     hearth-fonts         web  bin
+hearth-nearby               hearth-nearby    hearth-nearby        web  bin
+hearth-connect              hearth-connect   hearth-connect       web  bin
+hearth-controller-lab       hearth-gaming    hearth-gaming        web  part
+hearth-saves                hearth-gaming    hearth-gaming        web  part
+hearth-mods                 hearth-gaming    hearth-gaming        web  part
+hearth-gamestore            hearth-gaming    hearth-gaming        web  part

@@ -1,0 +1,65 @@
+# Hearth from scratch, the apps part's libraries on their own: GTK, GStreamer, FFmpeg, Flatpak (job 1) and WebKitGTK (job 2,
+# hours). One that doesn't build is said and left out, and the rest goes on, so one run finds every problem. What's built is
+# kept the way scratch-base.yml keeps it: this run's id in os-bases/scratch/BUILT uses it. Runs when this file changes on
+# its own branch, or when started by hand; free GitHub machines only.
+name: Hearth from scratch, apps
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch-apps']
+    paths: ['.github/workflows/scratch-apps.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: "scratch-apps-${{ github.ref }}", cancel-in-progress: true }
+env: { WEBKIT: "yes" }
+jobs:
+  libs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room on the disk
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / | tail -1
+      - name: What earlier runs built (BUILT)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: os-bases/scratch/apps/built.sh out
+      - name: Tools
+        run: os-bases/scratch/apps/tools.sh
+      - name: The libraries
+        run: timeout 320m os-bases/scratch/apps/build-all.sh out webkitgtk
+      - name: Keep what was built
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from modules uutils uutils-version brush brush-version rust-tools mesa-clc 2>/dev/null) && ls -la ../built.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0 }
+  webkit:
+    needs: libs
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room on the disk, and more memory
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / | tail -1
+          sudo swapoff -a; sudo rm -f /mnt/swapfile /swapfile; sudo fallocate -l 12G /mnt/hearth-swap && sudo chmod 600 /mnt/hearth-swap && sudo mkswap /mnt/hearth-swap >/dev/null && sudo swapon /mnt/hearth-swap; free -h
+      - uses: actions/download-artifact@v4
+        with: { name: scratch-built, path: /tmp/built }
+      - run: mkdir -p out && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built
+      - name: Tools
+        run: os-bases/scratch/apps/tools.sh
+      - uses: actions/cache/restore@v4
+        with: { path: ~/.cache/ccache, key: "webkit-ccache-${{ github.run_id }}", restore-keys: webkit-ccache- }
+      - name: WebKitGTK
+        env: { CCACHE_MAXSIZE: 4G, WEBKIT_TIME: 285m }
+        run: touch /tmp/before && sleep 1 && os-bases/scratch/apps/build-all.sh out && ccache -s | head -5
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
+        with: { path: ~/.cache/ccache, key: "webkit-ccache-${{ github.run_id }}" }
+      - name: Keep what was built
+        if: ${{ !cancelled() }}
+        run: cd out && find sysroot -newer /tmp/before ! -type d -print0 | tar --zstd --null -T - -cf ../built.tar.zst && ls -la ../built.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: scratch-built-webkit, path: built.tar.zst, retention-days: 14, compression-level: 0 }

@@ -1,0 +1,4 @@
+# Hearth Browser is this Firefox (parts.d/50-apps.sh). "latest" and "first" only until the first build has said which.
+version latest
+sha256 first
+appimage-runtime first

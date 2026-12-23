@@ -1,4 +1,6 @@
 # WebKitGTK: the web view Hearth's own Tauri apps are drawn in (Terminal, Text, Photos, Player, Calculator, Clock and more:
-# os-bases/scratch/apps/README.md). Hours to build, so it's built on its own (scratch-webkit.yml, kept as that run's
-# files) and taken from there (apps/WEBKIT-BUILT; recipes/build.d/ap-webkit.sh).
-webkitgtk        2.48.5  https://webkitgtk.org/releases/webkitgtk-2.48.5.tar.xz                                                 first ap-webkit
+# os-bases/scratch/apps/README.md). About 4 hours on a build machine: scratch-apps.yml builds it in a job of its own, and
+# BUILT brings it to every run after (recipes/build.d/ap-webkit.sh).
+# HarfBuzz again (10-qt builds it without ICU): the same version, with the part WebKit uses to shape text by ICU's rules.
+harfbuzz         11.5.1  https://github.com/harfbuzz/harfbuzz/releases/download/11.5.1/harfbuzz-11.5.1.tar.xz 972a60a8d274d49e70361da6920c3a73dfb0fb4387f6c6811906a47ba634d8a1 meson -Dtests=disabled -Ddocs=disabled -Dutilities=disabled -Dbenchmark=disabled -Dintrospection=disabled -Dgobject=disabled -Dcairo=disabled -Dicu=enabled -Dglib=enabled -Dfreetype=enabled
+webkitgtk        2.48.5  https://webkitgtk.org/releases/webkitgtk-2.48.5.tar.xz bb64ed9d1cfd58e8b5e89ccad71dd31adfed56336bad7695031ad0b668e1987c ap-webkit

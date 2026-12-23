@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Paint
+GenericName=Drawing
+Comment=Draw, and mark up pictures and screenshots
+Exec=/usr/bin/hearth-paint %f
+Icon=hearth-paint
+Type=Application
+Categories=Graphics;2DGraphics;RasterGraphics;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;image/gif;
+Keywords=paint;draw;drawing;sketch;annotate;markup;screenshot;picture;image;crop;
+StartupWMClass=hearth-paint

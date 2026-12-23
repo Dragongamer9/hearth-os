@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Emoji & Symbols
+Comment=Type emoji, symbols and special characters into any app (Super+.)
+Exec=/usr/bin/hearth-emoji
+Icon=hearth-emoji
+Type=Application
+Categories=Utility;
+Keywords=emoji;emoticon;smiley;symbol;character;special;accent;kaomoji;unicode;
+StartupWMClass=hearth-emoji

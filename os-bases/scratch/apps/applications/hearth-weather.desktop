@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Weather
+Comment=The forecast for a place you choose (Open-Meteo)
+Exec=/usr/bin/hearth-weather
+TryExec=/usr/bin/hearth-time
+Icon=hearth-weather
+Type=Application
+Categories=Utility;
+Keywords=weather;forecast;temperature;rain;
+StartupNotify=true
+StartupWMClass=io.github.dragongamer9.hearth.weather

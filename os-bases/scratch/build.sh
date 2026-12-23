@@ -110,18 +110,7 @@ if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
   cbuild "$here/hello/Cargo.toml"
   # Mantel in Rust, the desktop (iced: drawn with wgpu where there's a graphics card, tiny-skia where there isn't).
   cbuild "$here/../../archive/hosts/mantel-rs/Cargo.toml"
-  # Hearth Files (iced) and its file work in Rust (hearth-files-rs: the Python one's twin; there's no Python here).
-  cbuild "$here/../../hosts/hearth-files-rs/Cargo.toml"
-  if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app > "$out/files-app.log" 2>&1; then
-    { grep -B2 -A14 -E '^error' "$out/files-app.log" || tail -30 "$out/files-app.log"; } | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::warning title=Hearth Files didn'"'"'t build::/'; echo
-  fi
-  # Hearth's other apps in Rust (the owner, Dec 7, after starting it on his laptop: "no apps"). Each that builds goes
-  # in; one that doesn't is said and left out.
-  for app in hearth-settings-app hearth-task-manager hearth-notes hearth-resmon-app hearth-store hearth-capture-app; do
-    if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p "$app" > "$out/app-$app.log" 2>&1; then
-      { grep -B2 -A14 -E '^error' "$out/app-$app.log" || tail -30 "$out/app-$app.log"; } | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::warning title=$app didn't build::/"; echo
-    fi
-  done
+  # (Hearth's apps are built by parts.d/50-apps.sh, once, and kept.)
 else
   echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi

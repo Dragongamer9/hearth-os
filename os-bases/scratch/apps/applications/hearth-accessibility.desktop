@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Accessibility
+Comment=Magnifier, colour filters, screen reader, bigger text
+Exec=/usr/bin/hearth-settings accessibility
+Icon=hearth-accessibility
+Type=Application
+Categories=Settings;Accessibility;
+Keywords=accessibility;a11y;magnifier;zoom;screen reader;orca;colour;color;filter;contrast;text size;

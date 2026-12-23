@@ -1,0 +1,2 @@
+# The apps part (recipes 50-apps, 55-webkit).
+nasm itstool ruby liborc-0.4-dev-bin libglib2.0-dev ccache gperf unifdef

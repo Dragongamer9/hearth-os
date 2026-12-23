@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Task Manager
+Comment=See what's running, close apps that stopped responding, and check performance
+Exec=quickshell ipc -p /usr/share/nimbus/desktop/shell call tasks open
+Icon=hearth-tasks
+Type=Application
+Categories=System;Monitor;
+Keywords=task;process;end;kill;cpu;memory;gpu;performance;startup;
+OnlyShowIn=Nimbus;

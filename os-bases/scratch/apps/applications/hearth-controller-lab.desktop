@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Controller Lab
+GenericName=Controller Tester
+Comment=Test every button, stick, trigger, gyro and rumble; measure stick drift and calibrate
+Exec=/usr/bin/hearth-controller-lab
+TryExec=/usr/bin/hearth-controller-lab
+Icon=hearth-controller-lab
+Type=Application
+Categories=Game;Utility;
+Keywords=controller;gamepad;joystick;test;tester;calibrate;drift;deadzone;rumble;gyro;battery;
+StartupNotify=true
+StartupWMClass=hearth-controller-lab

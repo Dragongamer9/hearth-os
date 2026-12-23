@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Calendar
+Comment=Your events and reminders, and .ics calendars
+Exec=/usr/bin/hearth-calendar %u
+TryExec=/usr/bin/hearth-time
+Icon=hearth-calendar
+Type=Application
+Categories=Office;Calendar;
+Keywords=calendar;event;reminder;ics;schedule;agenda;
+StartupNotify=true
+StartupWMClass=io.github.dragongamer9.hearth.calendar
+MimeType=text/calendar;x-scheme-handler/webcal;x-scheme-handler/webcals;

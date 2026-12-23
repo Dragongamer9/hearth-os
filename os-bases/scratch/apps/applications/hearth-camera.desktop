@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Camera
+GenericName=Webcam
+Comment=Take photos and videos with your webcam
+Exec=/usr/bin/hearth-camera
+Icon=hearth-camera
+Type=Application
+Categories=AudioVideo;Video;Graphics;Photography;
+Keywords=camera;webcam;photo;selfie;video;picture;
+StartupNotify=true
+StartupWMClass=hearth-camera

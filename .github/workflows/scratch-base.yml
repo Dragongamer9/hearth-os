@@ -35,9 +35,7 @@ jobs:
       - name: What an earlier run built (BUILT)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p out; id=$(tr -dc 0-9 < os-bases/scratch/BUILT 2>/dev/null || true); [ -n "$id" ] || exit 0
-          gh run download "$id" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built && echo "::notice title=Built before::from run $id: $(ls out | tr '\n' ' ')" \
-            || echo "::warning title=Built before::run $id's parts couldn't be used; everything is built again"
+          os-bases/scratch/apps/built.sh out
 
       - name: Tools
         run: |
