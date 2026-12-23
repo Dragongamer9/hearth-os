@@ -168,7 +168,7 @@ def menu(ups):
 
 
 menu(0)
-pc.picture('hearth-scratch-power-menu')
+pc.picture('hearth-scratch-power-menu', close=True)
 check('the power menu says what it does', pc.shows('Restart') and pc.shows('Shut down'))
 pc.key('ret')
 is_locked = "quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "
@@ -216,7 +216,7 @@ check('the login screen has something on it', pc.picture('hearth-scratch-greeter
 pc.type('notthis1')
 pc.key('ret')
 time.sleep(7)
-pc.picture('hearth-scratch-greeter-wrong')
+pc.picture('hearth-scratch-greeter-wrong', close=True)
 check('and says so in plain words', pc.shows("isn't right", 'Try again') and not pc.shows('os error'), pc.words)
 check('a wrong password doesn\'t sign in', pc.run('loginctl list-sessions --no-legend | awk \'$3=="%s"\' | grep .' % me)[1] != 0)
 pc.type(PASSWORD)

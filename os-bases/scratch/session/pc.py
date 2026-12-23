@@ -82,8 +82,9 @@ class Pc:
         for c in text:
             self.key({' ': 'spc', '-': 'minus', '.': 'dot'}.get(c, 'shift-' + c.lower() if c.isupper() else c), wait=0.07)
 
-    def picture(self, name):
-        """NAME.png: the virtual PC's screen, and what's written on it (read back off the picture). How many colours it has."""
+    def picture(self, name, close=False):
+        """NAME.png: the virtual PC's screen, and what's written on it (read back off the picture; close: its middle
+        looked at closer too). How many colours it has."""
         ppm, png = name + '.ppm', name + '.png'
         for f in (ppm, png):
             if os.path.exists(f):
@@ -126,10 +127,13 @@ class Pc:
         self.words = ''
         if shutil.which('tesseract'):
             # as it is, and as dark letters on white (light or red ones on dark are missed otherwise)
-            big = ''.join(subprocess.run('pngtopnm %s 2>/dev/null | pnmscale 2 2>/dev/null | %s | tesseract stdin stdout --psm 11 2>/dev/null' % (png, how), shell=True, capture_output=True, text=True).stdout + ' / '
-                          for how in ('cat', 'pamchannel -tupletype GRAYSCALE 0 2>/dev/null | pamtopnm 2>/dev/null | pnminvert | pnmnorm -bpercent 2 -wpercent 50 2>/dev/null'))
+            red = 'pamchannel -tupletype GRAYSCALE 0 2>/dev/null | pamtopnm 2>/dev/null | pnminvert | pnmnorm -bpercent 2 -wpercent 50 2>/dev/null'
+            how = ['pnmscale 2', 'pnmscale 2 | ' + red]
+            if close:
+                how += [c + ' | pnmscale 4 | ' + e for c in ('pamcut -left 380 -top 180 -width 520 -height 330', 'pamcut -left 380 -top 420 -width 520 -height 330') for e in ('cat', red)]
+            big = ''.join(subprocess.run('pngtopnm %s 2>/dev/null | %s 2>/dev/null | tesseract stdin stdout --psm 11 2>/dev/null' % (png, h), shell=True, capture_output=True, text=True).stdout + ' / ' for h in how)
             self.words = ' '.join(big.split())
-        say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:700]))
+        say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:2600 if close else 700]))
         return colours
 
     def shows(self, *words):
