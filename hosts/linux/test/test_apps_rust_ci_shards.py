@@ -41,9 +41,9 @@ class Shards(unittest.TestCase):
         self.assertIn("os-bases/peppermint/Containerfile", WF.split("  inside-base:")[1].split("\n\n")[0])
 
     def test_files_that_need_another_stay_with_it(self):
-        self.assertIn('settings-zgame-mode|settings-zlabwc) shot_anchor=settings-system', SH)
+        self.assertIn('settings-zgame-mode) shot_anchor=settings-system', SH)
         self.assertIn('zz-scale) shot_anchor=helper', SH)
-        for n in ('settings-system', 'settings-zgame-mode', 'settings-zlabwc', 'helper', 'zz-scale'):
+        for n in ('settings-system', 'settings-zgame-mode', 'helper', 'zz-scale'):
             self.assertTrue((SHOTS / (n + '.sh')).exists(), n)
 
 

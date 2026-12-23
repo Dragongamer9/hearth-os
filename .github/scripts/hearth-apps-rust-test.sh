@@ -198,7 +198,7 @@ dog=$!
 # Each app's own pictures (one file per app or Settings category, so they're worked on apart): .d/NAME.sh uses run().
 # (shot_f and shot_t0: a file's own f and run()'s t0 must not change which file this is or when it started; the times
 # were run()'s milliseconds before, "-1797467774964s")
-# A file that reads what another left in /tmp goes in that one's shard: settings-zgame-mode and settings-zlabwc use
+# A file that reads what another left in /tmp goes in that one's shard: settings-zgame-mode uses
 # settings-system's answers, zz-scale pictures Helper in helper's pretend home.
 declare -A shot_at=()
 shot_i=0
@@ -206,7 +206,7 @@ for shot_f in "$ROOT"/.github/scripts/hearth-apps-rust-shots.d/*.sh; do shot_at[
 for shot_f in "$ROOT"/.github/scripts/hearth-apps-rust-shots.d/*.sh; do
   [ -f "$shot_f" ] || continue
   shot_name=$(basename "$shot_f" .sh)
-  case "$shot_name" in settings-zgame-mode|settings-zlabwc) shot_anchor=settings-system ;; zz-scale) shot_anchor=helper ;; *) shot_anchor=$shot_name ;; esac
+  case "$shot_name" in settings-zgame-mode) shot_anchor=settings-system ;; zz-scale) shot_anchor=helper ;; *) shot_anchor=$shot_name ;; esac
   [ $(( ${shot_at[$shot_anchor]:-0} % shard_n )) = $((shard_k - 1)) ] || continue
   if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",$shot_name,"; then continue; fi
   echo "$shot_name" > /tmp/shots-now; shot_t0=$SECONDS

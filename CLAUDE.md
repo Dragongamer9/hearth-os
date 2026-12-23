@@ -94,12 +94,13 @@ automatically from now on"): a push to the `store` branch that changes catalog.j
    or old file: the app still opens, keeps the person's data, and says what's missing (red flag 9's never save over a
    file that failed to read).
 23. **RED FLAG: Every bug the owner finds gets a test** in the same fix, so it can't come back.
-24. **RED FLAG: Everything Hearth adds has its own section in Settings** (the owner, Dec 3, 2026: "ANYthing we add
-   dosnt need to be mixed into other setting menus, It Needs Dedicated own section"). The standard sections are
-   Windows 11's (System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language,
-   Gaming, Accessibility, Privacy & security, Updates) and hold only standard PC settings; each Hearth feature (Game
-   Mode, Remote play & desktop, Your devices (Hearth Link and Tailscale as one list), AI, Home server, Couch Desk and Away, Memory, Hearth Store,
-   G15, Help & logs, and every new one) gets its own section under "Hearth" in both Settings apps, findable by search.
+24. **RED FLAG: Settings holds what's about the PC; an app's settings are behind that app's gear** (the owner, Dec 22,
+   2026: "lots of stuff in it that should not" be, and his yes to `docs/mockups/settings-rework`; it replaces his Dec 3
+   rule that everything Hearth adds has its own section). 18 sections: Windows 11's (System, Bluetooth & devices, Network
+   & internet, Personalization, Apps, Accounts, Time & language, Gaming & Game Mode, Accessibility, Privacy & security,
+   Updates), then under "Hearth" Your devices, Remote play, AI, Rooms, Home server and Help. A new app's settings are its
+   own, with a row in Settings › Apps when the app is there; what belongs together is one page with its parts, not
+   sub-pages; hardware is listed only on a PC that has it; every setting is found by search, wherever it lives.
 
 ## Quality (how every app is made; the owner, Dec 3, 2026: "EVERYTHING must work and look nice")
 
