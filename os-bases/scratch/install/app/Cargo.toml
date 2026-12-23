@@ -12,9 +12,10 @@ publish = false
 
 [dependencies]
 hearth-ui = { path = "../../../../hosts/hearth-ui" }
-iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "wayland", "x11", "canvas", "crisp", "smol"] }
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "wayland", "x11", "canvas", "crisp", "smol", "advanced", "image"] }
 serde_json = "1"
 futures = "0.3"
+libc = "0.2"
 
 [patch.crates-io]
 softbuffer = { path = "../../../../hosts/hearth-ui/vendor/softbuffer" }
