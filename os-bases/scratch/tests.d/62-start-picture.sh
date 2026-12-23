@@ -25,10 +25,15 @@ for _ in range(50):
     except OSError:
         time.sleep(0.1)
 s.settimeout(5)
+def answer():
+    got = b''
+    while not got.rstrip().endswith(b'(qemu)'):
+        more = s.recv(4096)
+        if not more:
+            raise EOFError
+        got += more
 def ask(cmd):
-    s.sendall((cmd + '\n').encode()); got = b''
-    while not got.endswith(b'(qemu) '):
-        got += s.recv(4096)
+    s.sendall((cmd + '\n').encode()); answer()
 def look(path):
     with open(path, 'rb') as f:
         d = f.read()
@@ -41,18 +46,18 @@ def look(path):
     if not n or lit < n * 0.02:
         return 'dark'
     return 'flame' if orange > n * 0.008 else 'other'
-try:
-    s.recv(4096)
-except OSError:
-    pass
+answer()
 begun = time.time(); seen = []; kept = 0
 while time.time() - begun < 75:
     p = work + '/f.ppm'
     try:
         ask('screendump ' + p)
         k = look(p)
-    except (OSError, ValueError, IndexError):
+    except EOFError:
         break
+    except (OSError, ValueError, IndexError) as e:
+        # the screen isn't there yet, or is being set anew
+        print(f'no look at {time.time() - begun:.1f} s: {e}'); time.sleep(0.2); continue
     if not seen or seen[-1][0] != k:
         seen.append([k, time.time() - begun, 1]); os.system(f'pnmtopng {p} > {work}/{len(seen):02d}-{k}.png 2>/dev/null')
     else:
@@ -78,6 +83,8 @@ wait $qemu 2>/dev/null
 # This start's logs, off its data partition (read only).
 start=$(sfdisk -d "$work/disk.img" | sed -n 's/.*start= *\([0-9]*\).*name="HEARTH-DATA".*/\1/p')
 dd if="$work/disk.img" of="$work/data.img" bs=512 skip="$start" status=none
+# (what the disk hadn't written into place yet is in its journal)
+e2fsck -fy "$work/data.img" >/dev/null 2>&1
 for f in splash desktop firehold start-times; do
   n=$f.log; [ $f = start-times ] && n=$f
   debugfs -R "cat /system/log/0/$n" "$work/data.img" 2>/dev/null | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tail -12 | cut -c1-300 | sed "s/^/$f: /" | tee -a "$work/kept.log"
