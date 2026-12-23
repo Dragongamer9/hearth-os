@@ -192,6 +192,7 @@ class Installer:
             self.pc.type(text)
             return
         self.do(field)
+        self.wait(self.at.split('+')[0] + '+keyboard', 8)
         if not check('its own keyboard comes up for %s' % field, self.at.endswith('+keyboard'), self.at):
             return
         for c in text.lower():
@@ -202,7 +203,7 @@ class Installer:
             self.hand('menu')
         else:
             self.do('osk-4-3')      # Done
-        self.settle()
+        self.wait(self.at.split('+')[0], 8)
         check('and goes away again', not self.at.endswith('+keyboard'), self.at)
 
     def back(self):
@@ -277,7 +278,7 @@ app.do('mode')
 shot('1-light')
 app.do('mode')
 app.do('off')
-if check('Turn off asks first', app.at == 'welcome+box', app.at):
+if check('Turn off asks first', app.wait('welcome+box', 8), app.at):
     app.everything('Turn off')
     app.do('m-cancel')
 check('and Cancel stays', app.wait('welcome', 5), app.at)
@@ -393,7 +394,7 @@ if HOW == 'pad':
     app.do('restart')
 else:
     app.do('off')
-    if app.at.endswith('+box'):
+    if app.wait('done+box', 8):
         app.do('m-ok')
 try:
     pc.p.wait(90)

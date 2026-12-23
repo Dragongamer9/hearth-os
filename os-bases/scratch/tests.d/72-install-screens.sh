@@ -4,6 +4,9 @@
 # the sign-in and the desktop), with a controller alone, and with a finger alone.   72-install-screens.sh OUT [keys pad touch]
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; shift; [ $# -gt 0 ] || set -- keys pad touch
+if [ -d "$out/root" ] && [ ! -e "$out/root/usr/libexec/hearth/hearth-stage" ]; then
+  echo "::warning title=The installer wasn't used::this build has no screen for it (session/hearth-stage, the session part): 72-install-screens was SKIPPED"; exit 0
+fi
 # (what the virtual card's 3D needs, for the installed desktop; and reading what's written on the screen)
 for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr netpbm; do
   sudo apt-get install -y -qq "$p" >/dev/null 2>&1 || echo "couldn't install $p"; done
