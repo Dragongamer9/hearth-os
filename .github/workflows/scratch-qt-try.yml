@@ -5,14 +5,14 @@ on:
   push:
     branches: ['hearth/scratch-qt']
     paths: ['.github/workflows/scratch-qt-try.yml']
-concurrency: { group: scratch-qt-try, cancel-in-progress: true }
+concurrency: { group: scratch-qt-try-tools, cancel-in-progress: true }
 jobs:
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      matrix: { part: [qt, tools] }
+      matrix: { part: [tools] }
     steps:
       - uses: actions/checkout@v4
       - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
@@ -40,9 +40,9 @@ jobs:
           for _ in $(seq 40); do
             os-bases/scratch/cbase.sh out > try.log 2>&1 && break
             n=$(grep '^::group::' try.log | tail -1 | sed 's/::group:://;s/ .*//'); lost="$lost $n"
-            echo "########## $n"; sed -n "/^::group::$n /,\$p" try.log | grep -v '^::' | tail -90 | cut -c1-600
+            echo "########## $n"; sed -n "/^::group::$n /,\$p" try.log | grep -vE '^::(group|endgroup)' | tail -90 | cut -c1-600
             [ "$n" != the ] || exit 1
             sed -i "/^$n /d" os-bases/scratch/recipes/list os-bases/scratch/recipes/list.d/*.list
           done
-          grep -v '^::' try.log | tail -60; echo "TRIED: failed:$lost"
+          grep -E 'SUM|sha256|Hearth has|evdev:|^yaml' try.log | tail -20; echo "TRIED: failed:$lost"
           [ -z "$lost" ]
