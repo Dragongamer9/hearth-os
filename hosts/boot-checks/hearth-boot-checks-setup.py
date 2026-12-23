@@ -15,6 +15,9 @@ What goes in /etc (nothing else is touched):
                                                     SHA-256 and version written in); systemd runs it instead of the
                                                     image's /usr/lib/systemd/system-generators/hearth-etc-guard
   /etc/hearth/boot-checks/hearth-etc-guard          the fixed generator itself, run by the wrapper with a time limit
+  /etc/systemd/system/hearth-boot-good-firebox.service, and its link in multi-user.target.wants
+                                                    a start with Firebox counts as good for the automatic fallback, only
+                                                    while the image's own hearth-boot-guard doesn't know Firebox
 The wrapper hands over to the image's own check on any problem, so a broken or missing copy is the same as no copy.
 Takes effect from the next restart; nothing here restarts anything. Status for the Store: /var/lib/hearth/boot-checks/
 status.json (read only by the Store's page, never at boot).
@@ -33,6 +36,10 @@ import tempfile
 
 WRAPPER = Path('etc/systemd/system-generators/hearth-etc-guard')
 LOGIC = Path('etc/hearth/boot-checks/hearth-etc-guard')
+GOOD = Path('etc/systemd/system/hearth-boot-good-firebox.service')
+GOOD_WANTS = Path('etc/systemd/system/multi-user.target.wants/hearth-boot-good-firebox.service')
+GOOD_MARK = b'# hearth-boot-checks: a start with Firebox counts as good'
+GUARD = Path('usr/libexec/nimbus/hearth-boot-guard')
 BUILTIN = Path('usr/lib/systemd/system-generators/hearth-etc-guard')
 USR_UNITS = Path('usr/lib/systemd/system')
 ETC_UNITS = Path('etc/systemd/system')
@@ -64,6 +71,70 @@ def payload(folder=HERE):
         return (folder / 'hearth-boot-checks-guard').read_bytes(), (folder / 'hearth-etc-guard').read_bytes()
     except OSError:
         raise Refused("The Boot checks download is incomplete. Get it again in the Store.")
+
+
+def good_unit(folder=HERE):
+    """The service for the automatic fallback, read as the shell and systemd will read it."""
+    try:
+        unit = (Path(folder) / GOOD.name).read_bytes()
+    except OSError:
+        raise Refused("The Boot checks download is incomplete. Get it again in the Store.")
+    line = re.search(rb"^ExecStart=/bin/sh -c '([^']+)'$", unit, re.M)
+    if not unit.startswith(GOOD_MARK) or not line or unit.count(b'ExecStart=') != 1:
+        raise Refused("The start check for Firebox isn't the Store's.")
+    if subprocess.run(['/bin/sh', '-n'], input=line.group(1).replace(b'$$', b'$'), capture_output=True).returncode:
+        raise Refused("The start check for Firebox doesn't read as a shell script.")
+    return unit
+
+
+def good_needed(root='/'):
+    """The image's automatic fallback is there and doesn't know Firebox. The image's own copy is what runs."""
+    root = Path(root)
+    image = root / IMAGE_USR / GUARD.relative_to('usr')
+    try:
+        return b'firebox' not in (image if image.is_file() else root / GUARD).read_bytes()
+    except OSError:
+        return False
+
+
+def good_ours(root):
+    p = Path(root) / GOOD
+    try:
+        return not p.is_symlink() and p.read_bytes().startswith(GOOD_MARK)
+    except OSError:
+        return False
+
+
+def remove_good(root):
+    root = Path(root)
+    if good_ours(root) or not os.path.lexists(root / GOOD):
+        if (root / GOOD_WANTS).is_symlink():
+            (root / GOOD_WANTS).unlink()
+        (root / GOOD).unlink(missing_ok=True)
+
+
+def install_good(root, unit):
+    root = Path(root)
+    if os.path.lexists(root / GOOD) and not good_ours(root):
+        return     # someone else's: left alone
+    atomic_write(root / GOOD, unit, 0o644)
+    link = root / GOOD_WANTS
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if not link.is_symlink() or os.readlink(link) != '../' + GOOD.name:
+        if os.path.lexists(link):
+            link.unlink()
+        os.symlink('../' + GOOD.name, link)
+
+
+def start_good(root):
+    """This start too, not only the next one: it waits for Firebox itself, so it's right to start it any time."""
+    if str(root) != '/':
+        return
+    for cmd in (['systemctl', 'daemon-reload'], ['systemctl', 'start', '--no-block', GOOD.name]):
+        try:
+            subprocess.run(cmd, timeout=60, capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            return
 
 
 def render(template, logic):
@@ -265,14 +336,17 @@ def check(root='/', folder=HERE):
         raise Refused("Hearth OS's own boot check isn't on this PC, so there would be nothing to fall back to.")
     if not os.access(builtin, os.X_OK):
         raise Refused("Hearth OS's own boot check can't run, so there would be nothing to fall back to.")
+    good = good_needed(root)
+    good_unit(folder)
     if have is not None and have >= version_of(logic):
-        return {'ok': True, 'needed': False, 'message': 'This Hearth OS already has the fixed boot check built in.'}
+        return {'ok': True, 'needed': good, 'generator': False, 'good': good, 'message':
+                'Starts with Firebox will count as good.' if good else 'This Hearth OS already has the fixed boot check built in.'}
     current = root / WRAPPER
     if current.is_symlink() or (current.exists() and MARK not in current.read_bytes()):
         raise Refused(f"Something else is already at /{WRAPPER}, so Hearth leaves it alone.")
     fake_check(template, logic)
     real_check(root, wrapper, logic)
-    return {'ok': True, 'needed': True, 'message': 'The fixed boot check passed every test run. It is used from your next restart.'}
+    return {'ok': True, 'needed': True, 'generator': True, 'good': good, 'message': 'The fixed boot check passed every test run. It is used from your next restart.'}
 
 
 def atomic_write(path, data, mode):
@@ -338,11 +412,25 @@ def install(root='/', folder=HERE):
         remove_ours(root)   # an older copy that no longer passes goes too: the image's own check is used
         set_status(root, 'refused', f'{why} The built-in boot check is used.')
         raise
+    if not result['good']:
+        remove_good(root)      # the image knows Firebox now
     if not result['needed']:
         if ours(root) or (root / LOGIC).exists():
             remove_ours(root)
             set_status(root, 'retired', "Hearth OS now has the fixed boot check built in, so the Store's copy was "
                                         "taken off. Nothing else changed.")
+        return result
+    try:
+        if result['good']:
+            install_good(root, good_unit(folder))
+            start_good(root)
+    except OSError as e:
+        remove_good(root)
+        set_status(root, 'refused', f"The start check for Firebox couldn't be written ({e}). Nothing else changed.")
+        raise Refused("The start check for Firebox couldn't be written. Try again.")
+    if not result['generator']:
+        remove_ours(root)
+        set_status(root, 'on', 'Starts with Firebox count as good now. Hearth OS has the fixed boot check built in.')
         return result
     template, logic = payload(folder)
     wrapper = render(template, logic)
@@ -363,6 +451,7 @@ def install(root='/', folder=HERE):
 
 def undo(root='/'):
     remove_ours(root)
+    remove_good(root)
     set_status(root, 'off', 'The built-in boot check is used from your next restart.')
     return {'ok': True, 'message': 'The built-in boot check is used from your next restart.'}
 

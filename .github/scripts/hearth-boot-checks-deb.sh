@@ -16,6 +16,7 @@ lib=/usr/libexec/hearth-boot-checks
 install -Dm644 "$src/hearth-boot-checks-setup.py" "$root$lib/hearth-boot-checks-setup.py"
 install -Dm644 "$src/hearth-boot-checks-guard" "$root$lib/hearth-boot-checks-guard"
 install -Dm644 "$gen" "$root$lib/hearth-etc-guard"
+install -Dm644 "$src/hearth-boot-good-firebox.service" "$root$lib/hearth-boot-good-firebox.service"
 mkdir -p "$root/DEBIAN"
 cat >"$root/DEBIAN/control" <<CONTROL
 Package: hearth-boot-checks

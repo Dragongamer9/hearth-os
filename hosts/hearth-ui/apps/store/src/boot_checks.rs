@@ -18,6 +18,10 @@ const BUILTIN: &str = "/usr/lib/systemd/system-generators/hearth-etc-guard";
 const STATUS: &str = "/var/lib/hearth/boot-checks/status.json";
 const INSTALLED_SETUP: &str = "/usr/libexec/hearth-boot-checks/hearth-boot-checks-setup.py";
 const MARK: &str = "# hearth-boot-checks: the Store's boot check";
+/// A start with Firebox counts as good for the automatic fallback (the image's own hearth-boot-guard may not know it).
+const GOOD: &str = "/etc/systemd/system/hearth-boot-good-firebox.service";
+const GOOD_FILE: &str = "hearth-boot-good-firebox.service";
+const GUARD: &str = "/usr/libexec/nimbus/hearth-boot-guard";
 const DEB: &str = "hearth-boot-checks.deb";
 const SETUP: &str = "hearth-boot-checks-setup.py";
 
@@ -35,15 +39,26 @@ fn ours_version() -> Option<u32> {
     copy().and_then(|d| std::fs::read_to_string(d.join("hearth-etc-guard")).ok()).and_then(|t| version_of(&t))
 }
 
-/// The image's own check already has the fix (as new as the Store's copy, or version 2 when there's no copy).
+/// This Hearth OS's automatic fallback is there and doesn't know Firebox.
+fn good_needed() -> bool {
+    std::fs::read_to_string(GUARD).is_ok_and(|t| !t.contains("firebox"))
+}
+
+/// The image has both fixes: nothing for the Store to add.
 pub fn built_in() -> bool {
+    check_built_in() && !good_needed()
+}
+
+/// The image's own check already has the fix (as new as the Store's copy, or version 2 when there's no copy).
+fn check_built_in() -> bool {
     let have = std::fs::read_to_string(BUILTIN).ok().and_then(|t| version_of(&t));
     matches!(have, Some(h) if h >= ours_version().unwrap_or(2))
 }
 
 /// Ours is in /etc now (read live).
 pub fn on() -> bool {
-    std::fs::read_to_string(WRAPPER).is_ok_and(|t| t.contains(MARK)) && Path::new(LOGIC).is_file()
+    (std::fs::read_to_string(WRAPPER).is_ok_and(|t| t.contains(MARK)) && Path::new(LOGIC).is_file())
+        || (check_built_in() && Path::new(GOOD).is_file())
 }
 
 /// Something that isn't ours is at the wrapper's place: Hearth leaves it alone.
@@ -53,6 +68,10 @@ pub fn foreign() -> bool {
 
 /// The copy in /etc is older than the Store's (an update was downloaded since it was turned on).
 pub fn outdated() -> bool {
+    let new = copy().and_then(|d| std::fs::read(d.join(GOOD_FILE)).ok());
+    if good_needed() && new.is_some() && std::fs::read(GOOD).ok() != new {
+        return true;
+    }
     match (std::fs::read(LOGIC), copy().and_then(|d| std::fs::read(d.join("hearth-etc-guard")).ok())) {
         (Ok(a), Some(b)) => a != b,
         _ => false,

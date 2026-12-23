@@ -1,0 +1,19 @@
+# hearth-boot-checks: a start with Firebox counts as good (Hearth Store › Boot checks). Do not edit: the Store writes this.
+# The automatic fallback (hearth-boot-guard) counts starts until Hearth is up, and goes back to the previous version after
+# two that never got there. The one in Hearth OS 1.18 doesn't know Firebox, Hearth's desktop since Dec 12, 2026: a PC that
+# signs straight in to the desktop was never seen as up. This only adds that: once Firebox has been up for 45 seconds, it
+# runs the image's own "good" step, the same one hearth-boot-good.service runs for everything it knows. Nothing waits for
+# it, nothing it does can stop a start, and if it fails the fallback works exactly as it did without it. It does nothing
+# while something the image's own check knows is up (that one is on it), or when the image knows Firebox itself.
+[Unit]
+Description=Hearth: mark this start as good once Firebox is up
+After=hearth-unlock.service hearth-boot-guard.service
+RequiresMountsFor=/boot
+ConditionPathExists=/usr/libexec/nimbus/hearth-boot-guard
+ConditionPathExists=!/etc/hearth/no-boot-guard
+
+[Service]
+Type=simple
+Nice=10
+BindReadOnlyPaths=-/run/hearth/usr-image:/usr
+ExecStart=/bin/sh -c 'G=/usr/libexec/nimbus/hearth-boot-guard; grep -q firebox $$G && exit 0; up=0; for i in $$(seq 240); do if pgrep -x firebox >/dev/null && ! pgrep -x "gamescope|gamescope-wl|labwc|sddm-greeter.*|plasmashell|kwin_wayland|cinnamon|gnome-shell|cage" >/dev/null; then up=$$((up+1)); else up=0; fi; if [ $$up -ge 10 ]; then exec $$G good; fi; sleep 5; done; exit 0'

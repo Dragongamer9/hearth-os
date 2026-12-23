@@ -55,6 +55,7 @@ def payload_dir(base, logic=None, template=None):
     p.mkdir(parents=True, exist_ok=True)
     (p / 'hearth-boot-checks-guard').write_bytes(template if template is not None else TEMPLATE.read_bytes())
     (p / 'hearth-etc-guard').write_bytes(logic if logic is not None else GENERATOR.read_bytes())
+    shutil.copy(PART / 'hearth-boot-good-firebox.service', p)
     return p
 
 
@@ -413,6 +414,100 @@ class AutoRemoval(unittest.TestCase):
         shutil.copy(GENERATOR, self.root / setup.BUILTIN)
         setup.install(self.root, self.payload)
         self.assertFalse((self.root / setup.STATUS).exists())
+
+
+class FireboxCountsAsUp(unittest.TestCase):
+    """The automatic fallback in 1.18.0 doesn't know Firebox (found Dec 23, 2026): a PC that signs straight in to the
+    desktop never had its start counted as good, and could go back to the previous version for nothing."""
+    OLD_GUARD = "UP_PROCS = ('gamescope', 'labwc', 'cage')\n"
+
+    def setUp(self):
+        self.t = Path(tempfile.mkdtemp(prefix='boot-good-'))
+        self.addCleanup(shutil.rmtree, self.t)
+        self.root = make_root(self.t / 'root')
+        self.payload = payload_dir(self.t)
+        self.guard = self.root / setup.GUARD
+        self.guard.parent.mkdir(parents=True)
+        self.guard.write_text(self.OLD_GUARD)
+
+    def there(self):
+        return (self.root / setup.GOOD).is_file(), (self.root / setup.GOOD_WANTS).is_symlink()
+
+    def test_put_there_once_and_taken_away(self):
+        for _ in range(2):
+            setup.install(self.root, self.payload)
+            self.assertEqual(self.there(), (True, True))
+            self.assertEqual((self.root / setup.GOOD_WANTS).resolve(), (self.root / setup.GOOD).resolve())
+        self.assertEqual(self.guard.read_text(), self.OLD_GUARD, "the image's own fallback is never touched")
+        setup.undo(self.root)
+        self.assertEqual(self.there(), (False, False))
+
+    def test_only_while_the_image_needs_it(self):
+        setup.install(self.root, self.payload)
+        self.guard.write_text(self.OLD_GUARD.replace("'labwc'", "'labwc', 'firebox'"))     # an update that knows it
+        setup.install(self.root, self.payload)
+        self.assertEqual(self.there(), (False, False))
+        self.assertTrue((self.root / setup.WRAPPER).is_file(), 'the other fix stays')
+
+    def test_an_image_with_the_boot_check_but_not_this(self):
+        shutil.copy(GENERATOR, self.root / setup.BUILTIN)
+        r = setup.install(self.root, self.payload)
+        self.assertTrue(r['needed'])
+        self.assertEqual(self.there(), (True, True))
+        self.assertFalse((self.root / setup.WRAPPER).exists())
+        self.assertEqual(json.loads((self.root / setup.STATUS).read_text())['state'], 'on')
+
+    def test_no_fallback_in_the_image_nothing_added(self):
+        self.guard.unlink()
+        setup.install(self.root, self.payload)
+        self.assertEqual(self.there(), (False, False))
+
+    def test_someone_elses_service_is_left_alone(self):
+        g = self.root / setup.GOOD
+        g.write_text('# mine\n')
+        setup.install(self.root, self.payload)
+        setup.undo(self.root)
+        self.assertEqual(g.read_text(), '# mine\n')
+
+    def test_the_guard_in_this_repo_knows_firebox(self):
+        import re
+        g = (ROOT / 'os/system_files/usr/libexec/nimbus/hearth-boot-guard').read_text()
+        self.assertIn("'firebox'", re.search(r'UP_PROCS = \(([^)]*)\)', g).group(1))
+
+    def run_service(self, up, others='', guard=None):
+        """The service's own line with stand-ins: is the image's "good" step run?"""
+        import re
+        unit = setup.good_unit(self.payload).decode()
+        cmd = re.search(r"^ExecStart=/bin/sh -c '([^']+)'$", unit, re.M).group(1).replace('$$', '$')
+        b = self.t / 'bin'
+        b.mkdir(exist_ok=True)
+        g = self.t / 'guard'
+        g.write_text('#!/bin/sh\n%s\necho "$1" >> %s/said\n' % (guard or ': old', self.t))
+        (b / 'pgrep').write_text('#!/bin/sh\ncase "$2" in firebox) %s ;; *) %s ;; esac\n' % (up, others or 'exit 1'))
+        (b / 'sleep').write_text('#!/bin/sh\necho . >> %s/slept\n' % self.t)
+        for f in (g, b / 'pgrep', b / 'sleep'):
+            f.chmod(0o755)
+        cmd = cmd.replace('/usr/libexec/nimbus/hearth-boot-guard', str(g))
+        for f in ('said', 'slept'):
+            (self.t / f).unlink(missing_ok=True)
+        r = subprocess.run(['/bin/sh', '-c', cmd], env={'PATH': f'{b}:/usr/bin:/bin'}, timeout=60)
+        self.assertEqual(r.returncode, 0)
+        slept = (self.t / 'slept').read_text().count('.') if (self.t / 'slept').exists() else 0
+        return (self.t / 'said').read_text().split() if (self.t / 'said').exists() else [], slept
+
+    def test_good_after_firebox_was_up_45_seconds(self):
+        self.assertEqual(self.run_service('exit 0'), (['good'], 9))     # 9 waits of 5 seconds
+
+    def test_never_good_without_firebox(self):
+        self.assertEqual(self.run_service('exit 1'), ([], 240))         # 20 minutes, then it stops
+
+    def test_firebox_that_keeps_ending_is_not_up(self):
+        flap = 'echo . >> %s/n; [ $(( $(wc -l < %s/n) %% 6 )) -ne 0 ]' % (self.t, self.t)
+        self.assertEqual(self.run_service(flap)[0], [])
+
+    def test_the_images_own_check_does_it_when_it_knows_whats_up(self):
+        self.assertEqual(self.run_service('exit 0', others='exit 0')[0], [])
+        self.assertEqual(self.run_service('exit 0', guard=': knows firebox'), ([], 0))
 
 
 if __name__ == '__main__':
