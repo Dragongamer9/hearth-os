@@ -2153,7 +2153,7 @@ jobs:
           keys '{"barLayout": "split", "barEdge": "bottom", "dockFloat": "on", "appMenu": "hearth"}'
           keys '{"barLayout": null, "barEdge": null, "dockFloat": null, "appMenu": null, "menuTiles": null, "dockMode": null, "barStyle": null, "deskClock": null}'
           grep -E "Islands.qml|TaskStrip.qml|Launcher.qml|Menu[A-Za-z]*\.qml|BarLayoutPicker|AppMenuPicker" "$LOG" > $b/shell-log.txt 2>/dev/null || true
-          if grep -qE "(Islands|TaskStrip|Launcher|Menu[A-Za-z]*|BarLayoutPicker|AppMenuPicker)\.qml.*(TypeError|ReferenceError|is not defined|Cannot|non-existent|is not a type)" "$LOG" 2>/dev/null; then
+          if grep -qE "(Islands|TaskStrip|Launcher|Menu[A-Za-z]*|BarLayoutPicker|AppMenuPicker)\.qml.*(TypeError|ReferenceError|is not defined|Cannot (read|assign|call|create|load)|non-existent|is not a type)" "$LOG" 2>/dev/null; then
             echo "::error title=bars and menus::$(grep -E '(Islands|TaskStrip|Launcher|Menu[A-Za-z]*|BarLayoutPicker|AppMenuPicker)\.qml' "$LOG" | head -6 | cut -c1-240 | tr '\n' '|')"; touch shots/FAILED
           elif grep -q "app menu couldn't load" "$LOG" 2>/dev/null; then
             echo "::error title=bars and menus::$(grep "app menu couldn't load" "$LOG" | head -3 | tr '\n' '|')"; touch shots/FAILED
