@@ -52,7 +52,10 @@ if [ -x /usr/lib/hearth-test/btvirt ]; then
     ok "Bluetooth: bluetoothd found the card ($(bluetoothctl --timeout 3 show | head -1))"
     bluetoothctl --timeout 5 power on >/dev/null 2>&1; has "$(bluetoothctl --timeout 3 show)" "Powered: yes" && ok "Bluetooth: turns on" || no "Bluetooth: it doesn't turn on"
     bluetoothctl --timeout 5 power off >/dev/null 2>&1; has "$(bluetoothctl --timeout 3 show)" "Powered: no" && ok "Bluetooth: turns off" || no "Bluetooth: it doesn't turn off"
-  else no "Bluetooth: $(bluetoothctl --timeout 3 show 2>&1 | head -2) $(cat $T/bt.log | tail -2) $(ls /sys/class/bluetooth 2>&1)"; fi
+  else no "Bluetooth: $(bluetoothctl --timeout 3 show 2>&1 | head -2) $(cat $T/bt.log | tail -2) $(ls /sys/class/bluetooth 2>&1) · $(tail -12 /run/log/bluetooth.log 2>&1) · $(busctl tree org.bluez 2>&1 | head -5) · $(rfkill 2>&1)"
+    for how in "show" "--timeout 8 list" "devices"; do timeout 12 bluetoothctl $how > $T/btctl 2>&1 < /dev/null; echo "bluetoothctl $how: $? $(head -3 $T/btctl)"; done
+    TERM=linux timeout 12 bluetoothctl show 2>&1 | head -3; echo show | timeout 5 bluetoothctl 2>&1 | head -5
+    echo "objects: $(timeout 12 busctl call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>&1 | cut -c1-300)"; echo "gdbus: $(timeout 12 gdbus call --system -d org.bluez -o /org/bluez/hci0 -m org.freedesktop.DBus.Properties.GetAll org.bluez.Adapter1 2>&1 | cut -c1-300)"; fi
   s="$(cat "/proc/$(pid_of bluetoothd)/status" 2>&1)"; c="${s##*CapBnd:	}"; c="${c%%[!0-9a-f]*}"; has "$s" "NoNewPrivs:	1" && [ "$c" != 000001ffffffffff ] && ok "Bluetooth: bluetoothd has only the rights $c" || no "Bluetooth: bluetoothd has every right ($c)"
   kill $bt 2>/dev/null
 else no "Bluetooth: there's no pretend card to check with"; fi

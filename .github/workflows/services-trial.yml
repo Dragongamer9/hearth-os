@@ -32,7 +32,7 @@ jobs:
         run: cd os-bases/scratch/services/hearth-sys && cargo test -- --test-threads=1
       - name: The C groundwork, going on after one that fails
         run: |
-          s=os-bases/scratch; find $s/recipes/list.d -name '*.list' ! -name '20-*' -delete; all=$s/recipes/list.d/20-services.list; bad=; tries=0; cp $all /tmp/all; cp $s/recipes/list /tmp/list; : > all.log
+          s=os-bases/scratch; find $s/recipes/list.d -name '*.list' ! -name '20-*' -delete; sed -i '/^mesa /d' $s/recipes/list; all=$s/recipes/list.d/20-services.list; bad=; tries=0; cp $all /tmp/all; cp $s/recipes/list /tmp/list; : > all.log
           while ! bash $s/cbase.sh out > cbase.log 2>&1; do cat cbase.log >> all.log
             n=$(grep -E '^::group::' cbase.log | tail -1 | sed 's/::group:://; s/ .*//')
             echo "=================== FAILED: $n"; sed -n "/^::group::$n /,\$p" cbase.log | tail -60 | cut -c1-300
@@ -58,7 +58,7 @@ jobs:
       - name: Start it, with the checks
         run: |
           timeout 1200 qemu-system-x86_64 -enable-kvm -cpu host -m 10240 -smp 4 -display none -serial stdio -no-reboot \
-            -nic user,model=virtio-net-pci -device intel-hda -device hda-duplex -nic user,model=e1000e \
+            -nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -nic user,model=e1000e \
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 || true
           tr -d '\r' < boot.log | grep -aE '2[0-9]-services|SOUND|services:|drivers:|Kernel panic' | cut -c1-600
@@ -74,3 +74,5 @@ jobs:
 # Wed Dec 23 10:04:40 CST 2026
 # Wed Dec 23 10:48:45 CST 2026
 # Wed Dec 23 11:07:53 CST 2026
+# Wed Dec 23 11:27:48 CST 2026
+# Wed Dec 23 11:42:25 CST 2026

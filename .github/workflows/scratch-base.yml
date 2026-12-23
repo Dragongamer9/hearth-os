@@ -127,7 +127,7 @@ jobs:
           timeout 900 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci \
             -serial stdio -monitor unix:qmon.sock,server,nowait -no-reboot \
             -nic user,model=virtio-net-pci \
-            -device intel-hda -device hda-duplex -nic user,model=e1000e \
+            -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -nic user,model=e1000e \
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 &
           qemu=$!
