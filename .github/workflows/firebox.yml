@@ -35,7 +35,7 @@ jobs:
         run: |
           sh -n hosts/linux/session/nimbus-session && bash -n hosts/linux/session/nimbus-session
           fail=0
-          for t in test_firebox_session test_glass_app_windows test_kwin_session test_desktop_retired test_session_part test_settings_redesign test_mantel_bars_menus; do
+          for t in test_firebox_session test_glass_app_windows test_kwin_session test_desktop_retired test_session_part test_settings_redesign test_mantel_bars_menus test_window_animations; do
             if python3 -m unittest -q "$t" > "/tmp/$t.out" 2>&1; then echo "::notice title=$t::$(tail -1 /tmp/$t.out)"
             else fail=1; echo "::error title=$t::$(grep -E '^(FAIL|ERROR)|Error:' /tmp/$t.out | head -8 | tr '\n' '|' | cut -c1-1500)"; fi
           done

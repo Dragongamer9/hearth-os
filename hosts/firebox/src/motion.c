@@ -27,6 +27,7 @@
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
+#include <wlr/util/transform.h>
 #include <scenefx/types/wlr_scene.h>
 #include "common/macros.h"
 #include "common/mem.h"

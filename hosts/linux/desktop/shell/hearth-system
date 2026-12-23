@@ -400,6 +400,18 @@ def rc_with_fullscreen(text):
     return re.sub(r'</labwc_config>', '  <keyboard>\n' + add + '  </keyboard>\n</labwc_config>', text, count=1)
 
 
+# Any window as a small video on top (hosts/firebox/src/floating-video.c): Super+Shift+V. Listed only on a Firebox that
+# has it; stock labwc doesn't know the action and leaves the key alone.
+FLOAT_KEY = 'W-S-v'
+
+
+def rc_with_float(text):
+    """rc.xml text with Super+Shift+V making the window a small video on top, or a normal one again (if it's free)."""
+    if re.search(r'<keybind\s+key="%s"' % FLOAT_KEY, text) or '</keyboard>' not in text:
+        return text
+    return text.replace('</keyboard>', '  <keybind key="%s"><action name="ToggleFloatingVideo" /></keybind>\n  </keyboard>' % FLOAT_KEY, 1)
+
+
 def runtime_dir():
     return os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-labwc')
 
@@ -697,6 +709,7 @@ def labwc_config(src=None, dest=None):
     rc = rc_with_room_keys(rc, room.get('shortcuts') or [])
     rc = rc_with_ptt(rc, ptt_key())
     rc = rc_with_fullscreen(rc)
+    rc = rc_with_float(rc)
     if os.path.exists(WINDOWS_JSON):
         rc = rc_with_windows(rc, windows_saved())
     # ---- Accessibility: the magnifier's size and steps, window titles at your text size
@@ -1015,6 +1028,7 @@ ACTION_WORDS = {
     'PreviousWindow': 'Switch to the previous window', 'Reconfigure': 'Reload the desktop settings', 'Exit': 'Sign out',
     'ShowMenu': 'Open the menu', 'ToggleAlwaysOnTop': 'Keep the window on top, or not', 'Move': 'Move the window',
     'Resize': 'Resize the window', 'Focus': 'Focus the window', 'Raise': 'Bring the window to the front',
+    'ToggleFloatingVideo': 'Float the window on top as a small video, or put it back',
     'ToggleKeybinds': 'Turn keyboard shortcuts off or on', 'ShowDesktop': 'Show the desktop',
     'ToggleShowDesktop': 'Show the desktop, or the windows again',
 }
@@ -1175,7 +1189,10 @@ def shortcuts():
     path = os.path.join(runtime_dir(), 'rc.xml')
     if not os.path.exists(path):
         path = os.path.join(LABWC_DIR, 'rc.xml')
-    return {'shortcuts': parse_keybinds(read(path)), 'file': path}
+    text = read(path)
+    if os.environ.get('FIREBOX_FLOATING_VIDEO') != '1':   # stock labwc or an older Firebox: the key does nothing there
+        text = re.sub(r'\s*<keybind key="[^"]*"><action name="ToggleFloatingVideo" /></keybind>', '', text)
+    return {'shortcuts': parse_keybinds(text), 'file': path}
 
 
 # ---------------------------------------------------------------------- default apps

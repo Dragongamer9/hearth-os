@@ -27,7 +27,7 @@ meson setup build --buildtype=$buildtype "${san[@]}" --prefix=/usr --default-lib
   -Dlibxkbcommon:enable-x11=false -Dlibxkbcommon:enable-bash-completion=false \
   -Dpixman:tests=disabled -Dpixman:demos=disabled -Dpixman:gtk=disabled -Dpixman:libpng=disabled > /tmp/firebox-setup.log 2>&1 \
   || { echo "::error title=Firebox setup::$(grep -iE '^(meson.build|subprojects/|src/|protocols/).*ERROR|^ERROR|Dependency .* found: NO|Program .* found: NO' /tmp/firebox-setup.log | tail -8 | tr '\n' ' ' | cut -c1-900)"; exit 1; }
-ninja -C build > /tmp/firebox-build.log 2>&1 \
+ninja -k 0 -C build > /tmp/firebox-build.log 2>&1 \
   || { grep -E 'error:|undefined reference|multiple definition|ld returned' /tmp/firebox-build.log | grep -v '^cc \|^c++ ' | sort | uniq -c | sort -rn | head -25 | while read -r l; do echo "::error title=Firebox build::$l"; done; exit 1; }
 ./build/firebox --version
 mkdir -p "$out"
