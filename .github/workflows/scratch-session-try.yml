@@ -36,7 +36,7 @@ jobs:
           for _ in $(seq 40); do
             os-bases/scratch/cbase.sh out > try.log 2>&1 && break
             n=$(grep -E '^::group::[a-zA-Z][^ ]* [0-9]' try.log | tail -1 | sed 's/::group:://;s/ .*//'); lost="$lost $n"
-            echo "########## $n"; sed -n "/^::group::$n /,\$p" try.log | grep -v '^::' | tail -90 | cut -c1-600
+            echo "########## $n"; grep -n '^error' -A25 try.log | head -60 | cut -c1-600; tail -30 try.log | cut -c1-300
             [ "$n" != the ] || exit 1
             sed -i "/^$n /d" os-bases/scratch/recipes/list os-bases/scratch/recipes/list.d/*.list
           done
