@@ -8,4 +8,4 @@ fi
 make -j"$jobs" > make.log 2>&1 || { echo "error: $name didn't build:"; grep -E -A8 'error:|Error [0-9]|undefined reference' make.log | head -60; exit 1; }
 make install DESTDIR="$sys" > install.log 2>&1 || { echo "error: $name didn't install:"; tail -20 install.log; exit 1; }
 rm -f "$sys"/usr/lib/*.la
-test -x "$sys/usr/bin/useradd" && test -x "$sys/usr/bin/chpasswd" || { echo "error: $name: useradd or chpasswd wasn't made"; exit 1; }
+test -x "$sys/usr/sbin/useradd" && test -x "$sys/usr/sbin/chpasswd" || { echo "error: $name: useradd or chpasswd wasn't made"; exit 1; }

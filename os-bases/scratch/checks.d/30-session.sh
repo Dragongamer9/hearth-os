@@ -3,8 +3,7 @@
 bad=0
 no() { echo "WRONG: $*"; bad=1; }
 # --- the service manager, through systemctl
-for s in dbus udev logind polkit syslog; do systemctl is-active --quiet $s || no "$s isn't running: $(systemctl status $s | head -4 | tr '\n' ' ')"; done
-systemctl is-active --quiet udev-start || no "udev-start didn't finish"
+for s in dbus logind polkit syslog; do systemctl is-active --quiet $s || no "$s isn't running: $(systemctl status $s | head -4 | tr '\n' ' ')"; done
 [ "$(systemctl is-active nothing-here)" = inactive ] && ! systemctl is-active --quiet nothing-here || no "a service that isn't there"
 printf 'run = /bin/sh -c "echo hello from a service; exec sleep 300"\nafter = dbus\n' > /etc/hearth/services/t-check.service
 systemctl start t-check || no "systemctl start"
@@ -18,9 +17,6 @@ mkdir -p /etc/systemd/system; printf '[Unit]\nDescription=T\n[Service]\nType=one
 systemctl daemon-reload; systemctl enable t-unit 2>/dev/null; [ "$(systemctl is-enabled t-unit)" = enabled ] || no "systemctl enable"
 systemctl start t-unit && [ "$(cat /run/t-unit)" = "t-unit.service b" ] || no "a systemd unit file: $(cat /run/t-unit 2>&1)"
 systemctl disable t-unit 2>/dev/null; [ "$(systemctl is-enabled t-unit)" = disabled ] || no "systemctl disable"; rm -f /etc/systemd/system/t-unit.service
-# --- udev
-udevadm info /sys/class/input/event0 | grep -q ID_INPUT || no "udev doesn't know the keyboard: $(udevadm info /sys/class/input/event0 | head -8 | tr '\n' ' ')"
-[ -s /usr/lib/udev/hwdb.bin ] || no "udev's list of known devices"
 # --- logind
 loginctl list-seats --no-legend | grep -q seat0 || no "logind has no seat0"
 busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanPowerOff >/dev/null || no "logind doesn't answer on the bus"
@@ -42,7 +38,7 @@ useradd -m -c "Second One" second && usermod -aG audio second && id -nG second |
 cp -a /run/t-etc/passwd /run/t-etc/group /run/t-etc/shadow /etc/; rm -f /etc/hearth/signin.json /etc/hearth/signin.json.bak; [ -d /home/hearth ] || mv /home/tess /home/hearth; chown -R 1000:1000 /home/hearth
 for b in sudo su pkexec passwd unix_chkpwd; do [ "$(stat -c '%u %a' $(readlink -f $(command -v $b)))" = "0 4755" ] || no "$b's rights: $(stat -c '%u %a' $(readlink -f $(command -v $b)))"; done
 # --- every program has its libraries
-for b in greetd agreety sudo labwc Xwayland xkbcomp loginctl pkexec udevadm bash; do ldd_out=$(/lib64/ld-linux-x86-64.so.2 --list "$(readlink -f "$(command -v $b)")" 2>&1) || no "$b: $ldd_out"; case "$ldd_out" in *"not found"*) no "$b: $(echo "$ldd_out" | grep 'not found')" ;; esac; done
+for b in greetd agreety sudo labwc Xwayland xkbcomp loginctl pkexec bash; do ldd_out=$(/lib64/ld-linux-x86-64.so.2 --list "$(readlink -f "$(command -v $b)")" 2>&1) || no "$b: $ldd_out"; case "$ldd_out" in *"not found"*) no "$b: $(echo "$ldd_out" | grep 'not found')" ;; esac; done
 /usr/libexec/hearth/firebox --version || no "Firebox doesn't start"; labwc --version || no "labwc doesn't start"
 Xwayland -version 2>&1 | head -1
 bash -c 'a=(1 2 3); trap "echo bye" EXIT; [[ ${a[2]} == 3 ]] && echo "bash $BASH_VERSION"' || no "bash"

@@ -1,4 +1,4 @@
-# Signing in and the session (README: "Signing in and the session"): PAM, accounts, udev, logind, polkit, sudo, greetd,
+# Signing in and the session (README: "Signing in and the session"): PAM, accounts, logind, polkit, sudo, greetd,
 # Xwayland, and the window managers Firebox and stock labwc. Sourced by build.sh with $root, $sys, $out, $here and cbuild.
 ses="$here/session"; repo="$here/../.."
 sstrip="$out/toolchain/bin/x86_64-hearth-linux-gnu-strip"
@@ -24,24 +24,21 @@ for n in systemctl journalctl systemd-run systemd-cat; do ln -sf hearth-ctl "$ro
 for n in poweroff reboot halt shutdown; do ln -sf ../bin/hearth-ctl "$root/sbin/$n"; ln -sf hearth-ctl "$root/bin/$n"; ln -sf /bin/hearth-ctl "$root/usr/lib/hearth/$n"; done
 
 # --- programs from the C groundwork
-for b in udevadm udevd loginctl elogind-inhibit pkexec pkaction pkcheck pkttyagent useradd userdel usermod groupadd groupdel groupmod groupmems gpasswd passwd chpasswd chage chsh chfn newgrp \
+for b in loginctl elogind-inhibit pkexec pkaction pkcheck pkttyagent useradd userdel usermod groupadd groupdel groupmod groupmems gpasswd passwd chpasswd chage chsh chfn newgrp \
   newuidmap newgidmap vipw pwck grpck unix_chkpwd unix_update mkhomedir_helper pam_timestamp_check faillock getfacl setfacl Xwayland xkbcomp cvt dbus-run-session dbus-update-activation-environment dbus-launch bash seatd; do
   f=""; for d in bin sbin lib/udev libexec; do [ -f "$sys/usr/$d/$b" ] && f="$sys/usr/$d/$b" && break; done
   if [ -n "$f" ]; then rm -f "$root/bin/$b"; install -m755 "$f" "$root/bin/$b"; "$sstrip" "$root/bin/$b" 2>/dev/null || true; else echo "::warning title=Signing in::$b isn't in the C groundwork"; fi
 done
-for b in udevd udevadm loginctl pkexec unix_chkpwd useradd chpasswd dbus-run-session bash Xwayland; do [ -x "$root/bin/$b" ] || { echo "error: $b isn't in the system"; exit 1; }; done
+for b in loginctl pkexec unix_chkpwd useradd chpasswd dbus-run-session bash Xwayland; do [ -x "$root/bin/$b" ] || { echo "error: $b isn't in the system"; exit 1; }; done
 [ -x "$root/bin/elogind-inhibit" ] && ln -sf elogind-inhibit "$root/bin/systemd-inhibit"
 cp -a "$sys"/usr/lib/*.so* "$root/usr/lib/"
-for d in security udev elogind polkit-1; do rm -rf "$root/usr/lib/$d"; [ -d "$sys/usr/lib/$d" ] && cp -a "$sys/usr/lib/$d" "$root/usr/lib/"; done
+for d in security elogind polkit-1; do rm -rf "$root/usr/lib/$d"; [ -d "$sys/usr/lib/$d" ] && cp -a "$sys/usr/lib/$d" "$root/usr/lib/"; done
 find "$root/usr/lib/security" -name '*.la' -delete -o -name '*.a' -delete
 cp -a "$sys"/usr/share/dbus-1/. "$root/usr/share/dbus-1/"
 mkdir -p "$root/usr/share/polkit-1/rules.d" && cp -a "$sys"/usr/share/polkit-1/. "$root/usr/share/polkit-1/"
 cp -a "$sys"/etc/security/. "$root/etc/security/" 2>/dev/null || true
-[ -d "$sys/etc/udev" ] && cp -a "$sys/etc/udev" "$root/etc/"
-# udev's rules: Hearth's own beside eudev's and elogind's; its list of known devices is made ready to read here.
-mkdir -p "$root/usr/lib/udev/rules.d" && cp "$repo"/os/system_files/usr/lib/udev/rules.d/*.rules "$root/usr/lib/udev/rules.d/"
-"$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/udevadm" hwdb --update --root="$root" || echo "::warning title=Signing in::udev's list of known devices wasn't made"
-if [ -s "$root/etc/udev/hwdb.bin" ]; then mv "$root/etc/udev/hwdb.bin" "$root/usr/lib/udev/hwdb.bin"; rm -rf "$root/etc/udev/hwdb.d" "$root/usr/lib/udev/hwdb.d"; fi
+# Who may use what in the PC: elogind's rules for udev, beside udev's own (parts.d/60-devices.sh has the rest).
+mkdir -p "$root/usr/lib/udev/rules.d" && for x in "$sys"/usr/lib/udev/rules.d/*{uaccess,seat,power-switch}*.rules; do [ -f "$x" ] && cp "$x" "$root/usr/lib/udev/rules.d/"; done
 # hearth-init starts these, not the message bus.
 rm -f "$root"/usr/share/dbus-1/system-services/{org.freedesktop.login1,org.freedesktop.PolicyKit1}.service
 rm -rf "$root/usr/lib/systemd/system/polkit.service"
@@ -137,4 +134,4 @@ ses_suid() {
   :
 }
 ses_suid
-echo "::notice title=Signing in::Firebox $(du -h "$root/usr/libexec/hearth/firebox" | cut -f1), labwc $(du -h "$root/bin/labwc" | cut -f1), Xwayland $(du -h "$root/bin/Xwayland" | cut -f1), logind $(du -sh "$root/usr/lib/elogind" | cut -f1), udev $(du -sh "$root/usr/lib/udev" | cut -f1), PAM $(du -sh "$root/usr/lib/security" | cut -f1), greetd and sudo $(du -ch "$root"/bin/{greetd,agreety,sudo,su,visudo} | tail -1 | cut -f1)"
+echo "::notice title=Signing in::Firebox $(du -h "$root/usr/libexec/hearth/firebox" | cut -f1), labwc $(du -h "$root/bin/labwc" | cut -f1), Xwayland $(du -h "$root/bin/Xwayland" | cut -f1), logind $(du -sh "$root/usr/lib/elogind" | cut -f1), PAM $(du -sh "$root/usr/lib/security" | cut -f1), greetd and sudo $(du -ch "$root"/bin/{greetd,agreety,sudo,su,visudo} | tail -1 | cut -f1)"

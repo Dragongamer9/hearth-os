@@ -1,7 +1,0 @@
-# What was in the PC before udev started: told to it once, and waited for (up to 20 seconds).
-if = /bin/udevd
-kind = oneshot
-needs = udev
-before-run = -/bin/udevadm trigger --type=subsystems --action=add
-before-run = -/bin/udevadm trigger --type=devices --action=add
-run = -/bin/udevadm settle --timeout=20

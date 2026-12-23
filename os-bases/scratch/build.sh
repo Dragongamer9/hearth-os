@@ -12,7 +12,7 @@ BRUSH="${BRUSH:-}"
 jobs="$(nproc)"
 
 echo "::group::Kernel $KERNEL"
-want="$(sha256sum "$here/kernel.config" | cut -c1-16)"
+want="$(cat "$here/kernel.config" "$here/devices/kernel-config.sh" | sha256sum | cut -c1-16)"
 if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" != "$want" ]; then
   major="${KERNEL%%.*}"
   cd "$out"
@@ -22,16 +22,9 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" !=
   grep " linux-${KERNEL}.tar.xz\$" sha256sums.asc | sha256sum -c -
   tar xf "linux-${KERNEL}.tar.xz"
   cd "linux-${KERNEL}"
-  make -s x86_64_defconfig
-  make -s kvm_guest.config
-  awk '$1=="enable"{print "--enable " $2} $1=="disable"{print "--disable " $2} $1=="module"{print "--module " $2}' "$here/kernel.config" | xargs scripts/config
-  make -s olddefconfig
-  # A switch the kernel dropped (something it needs is off) is said, not silently lost.
-  awk '$1=="enable"||$1=="module"{print $1, $2}' "$here/kernel.config" | while read -r how sym; do
-    got="$(scripts/config --state "$sym")"
-    want=y; [ "$how" = module ] && want=m
-    [ "$got" = "$want" ] || echo "::warning title=Kernel::$sym is '$got', not '$want' (kernel.config)"
-  done
+  # The switches (kernel.config), and what of them this kernel doesn't have or didn't keep on.
+  "$here/devices/kernel-config.sh" "$here/kernel.config" "$out/kernel-switches"
+  echo "::notice title=Kernel switches::$(awk 'BEGIN{ORS="%0A"} {print}' "$out/kernel-switches")"
   make -s -j"$jobs" bzImage modules
   cp arch/x86/boot/bzImage "$out/bzImage"
   # The drivers (modules), with the lists hearth-init reads (modules.dep, modules.alias), stripped.
@@ -39,6 +32,12 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" !=
   make -s INSTALL_MOD_PATH="$out/modules" INSTALL_MOD_STRIP=1 modules_install
   rm -f "$out"/modules/lib/modules/*/build "$out"/modules/lib/modules/*/source
   echo "::notice title=Kernel::$(find "$out/modules" -name '*.ko*' | wc -l) drivers as modules, $(du -sh "$out/modules" | cut -f1)"
+  # What a driver built apart (Nvidia's own) needs of this kernel: headers and the symbols' list. Never the signing key.
+  rm -rf "$out/kernel-devel"; mkdir -p "$out/kernel-devel"
+  if CC=gcc HOSTCC=gcc MAKE=make srctree=. SRCARCH=x86 scripts/package/install-extmod-build "$out/kernel-devel" >/dev/null 2>"$out/kernel-devel.log"; then
+    find "$out/kernel-devel" -name '*.pem' -delete
+    echo "::notice title=Kernel::kernel-devel for drivers built apart: $(du -sh "$out/kernel-devel" | cut -f1)"
+  else echo "::warning title=Kernel::no kernel-devel: $(tail -3 "$out/kernel-devel.log" | tr '\n' ' ')"; rm -rf "$out/kernel-devel"; fi
   echo "$KERNEL" > "$out/kernel-version"
   echo "$want" > "$out/kernel-built-from"
   cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz" sha256sums.asc
