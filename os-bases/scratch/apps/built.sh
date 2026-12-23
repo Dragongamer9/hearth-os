@@ -6,7 +6,8 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"; out="$1"; mkdir -p "$out"
 grep -vE '^\s*(#|$)' "$here/BUILT" | while read -r id name _; do
   rm -rf /tmp/built
-  if gh run download "$id" -n "${name:-scratch-built}" -D /tmp/built </dev/null && tar --zstd --keep-newer-files -xf /tmp/built/built.tar.zst -C "$out" 2>/tmp/built.log; then
+  if gh run download "$id" -n "${name:-scratch-built}" -D /tmp/built </dev/null && mkdir -p /tmp/built/x && tar --zstd -xf /tmp/built/built.tar.zst -C /tmp/built/x && rm /tmp/built/built.tar.zst \
+    && rsync -a --update /tmp/built/x/ "$out/" 2>/tmp/built.log; then
     echo "::notice title=Built before::from run $id ${name:-}: $(ls "$out" | tr '\n' ' ')"
   else echo "::warning title=Built before::run $id's parts couldn't be used $(tail -2 /tmp/built.log 2>/dev/null)"; fi
   rm -rf /tmp/built
@@ -20,4 +21,6 @@ else echo "::warning title=WebKitGTK::it isn't among the built parts (BUILT): He
 if [ "$(grep -cvE '^\s*(#|$)' "$here/BUILT")" -gt 1 ]; then
   cat "$here"/recipes/list "$here"/recipes/list.d/*.list | awk '!/^#/ && NF>4 {$1=$1; if (!s[$0]++ && n[$1]++ == 1) print $1, $2}' | while read -r n v; do rm -f "$out/sysroot/.built-$n-$v-"*; echo "built again: $n $v"; done
 fi
+# Python's recipe also makes one for the build machine (out/host/python): without that, Python is built again.
+[ -x "$out/host/python/bin/python3" ] || rm -f "$out"/sysroot/.built-python-3*
 exit 0
