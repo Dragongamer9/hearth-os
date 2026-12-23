@@ -281,11 +281,10 @@ fn sleeping(c: &mut Check) {
         if way == "s2idle" {
             // The keyboard wakes a PC whose own way is s2idle; this pretend one's isn't, so it's told to.
             let _ = fs::write("/sys/devices/platform/i8042/serio0/power/wakeup", "enabled");
-            println!("the power button wakes it: {}", read("/sys/devices/LNXSYSTM:00/LNXPWRBN:00/power/wakeup"));
         }
         let before = picture();
-        // The build machine wakes it, through QEMU's monitor: the first as firmware does, the second by the power button. (A
-        // pretend PC's clock can't: QEMU doesn't tell ACPI about it. On a real PC, `hearth-sleep now --wake 20` does.)
+        // The build machine wakes it, through QEMU's monitor: the first as firmware does, the second by a key. (A
+        // pretend PC's clock and power button can't end that one: QEMU doesn't tell the kernel about them then.)
         tell_console(&format!("[hearth-devicecheck] {tell}: sleeping now"));
         let said = out("/bin/hearth-sleep", &["now"]);
         tell_console(&format!("[hearth-devicecheck] {tell}: awake"));
@@ -317,7 +316,8 @@ fn main() {
     c.is(until(25, || Path::new("/run/hearth/devices-ready").exists()), "the PC's parts are ready");
     c.is(fs::metadata("/run/udev/control").is_ok_and(|m| m.file_type().is_socket()), "udev is running");
     let rules = out("/bin/udevadm", &["verify", "--no-style"]);
-    c.is(rules.contains("Fail: 0") || !rules.contains("Fail:"), &format!("udev's rules are all right: {}", rules.lines().rev().take(6).collect::<Vec<_>>().join(" / ")));
+    let failed = rules.lines().find_map(|l| l.trim().strip_prefix("Fail:")?.trim().parse::<u32>().ok());
+    c.is(failed == Some(0), &format!("udev's rules are all right: {}", rules.lines().rev().take(6).collect::<Vec<_>>().join(" / ")));
     let named = list("/sys/bus/pci/devices").iter().any(|d| out("/bin/udevadm", &["info", "--query=property", &format!("--path=/sys/bus/pci/devices/{d}")]).contains("ID_VENDOR_FROM_DATABASE="));
     c.is(named, "the hardware database is read (a part's maker by name)");
     nodes(&mut c);
