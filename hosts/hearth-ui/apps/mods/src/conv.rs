@@ -356,6 +356,22 @@ fn has_file(game: &Path, mods: &[PathBuf], rel: &str) -> bool {
     })
 }
 
+/// Fallout 34's DLC: Fallout 4's are needed (what blocks it); Fallout 3's and New Vegas's aren't (the owner, Dec 10:
+/// "disable the requirment for the fallout 3 and NV dlc and just use the base game"). Their missing ones are only
+/// said (their areas aren't converted). (what blocks, a note)
+pub fn f34_dlc(fo3: &[String], fnv: &[String], fo4: &[String]) -> (Vec<String>, Option<String>) {
+    let block = if fo4.is_empty() { Vec::new() } else { vec![format!("Fallout 4 misses {}", fo4.join(", "))] };
+    let mut not = Vec::new();
+    if !fo3.is_empty() {
+        not.push(format!("Fallout 3 without {}", fo3.join(", ")));
+    }
+    if !fnv.is_empty() {
+        not.push(format!("New Vegas without {}", fnv.join(", ")));
+    }
+    let note = (!not.is_empty()).then(|| format!("{}: fine, the base games are enough (those DLC's areas just aren't there)", not.join("; ")));
+    (block, note)
+}
+
 fn dlc_missing(game: &Path, list: &[&str]) -> Vec<String> {
     let data = ci(game, "Data").unwrap_or_else(|| game.join("Data"));
     list.iter().filter(|f| ci(&data, f).is_none()).map(|f| f.trim_end_matches(".esm").to_string()).collect()
@@ -482,12 +498,8 @@ pub fn look() -> World {
 
     // ---- Fallout 34
     let all = fo3.is_some() && fnv.is_some() && fo4.is_some();
-    let dlc: Vec<String> = [(&fo3, FO3_DLC, "Fallout 3"), (&fnv, FNV_DLC, "New Vegas"), (&fo4, FO4_DLC, "Fallout 4")]
-        .iter()
-        .filter_map(|(g, l, n)| g.as_ref().map(|g| (dlc_missing(&g.install, l), *n)))
-        .filter(|(m, _)| !m.is_empty())
-        .map(|(m, n)| format!("{n} misses {}", m.join(", ")))
-        .collect();
+    let miss_of = |g: &Option<Found>, l: &[&str]| g.as_ref().map(|g| dlc_missing(&g.install, l)).unwrap_or_default();
+    let (dlc, dlc_note) = f34_dlc(&miss_of(&fo3, FO3_DLC), &miss_of(&fnv, FNV_DLC), &miss_of(&fo4, FO4_DLC));
     let own = all && {
         let a = [&fo3, &fnv, &fo4].iter().filter_map(|g| g.as_ref().map(|g| g.install.clone())).collect::<Vec<_>>();
         a[0] != a[1] && a[1] != a[2] && a[0] != a[2]
@@ -499,7 +511,7 @@ pub fn look() -> World {
     let missing_games: Vec<&str> = [(&fo3, "Fallout 3 GOTY"), (&fnv, "New Vegas"), (&fo4, "Fallout 4")].iter().filter(|(g, _)| g.is_none()).map(|(_, n)| *n).collect();
     w.f34.push(Need {
         ok: all && dlc.is_empty() && own && !ttw_in_nv && ver_ok,
-        text: "Fallout 3 GOTY, New Vegas and Fallout 4, all DLC, each in its own folder".into(),
+        text: "Fallout 3, New Vegas and Fallout 4 (with Fallout 4's DLC), each in its own folder".into(),
         sub: if !missing_games.is_empty() {
             format!(" · not found: {}", missing_games.join(", "))
         } else if !dlc.is_empty() {
@@ -509,7 +521,7 @@ pub fn look() -> World {
         } else if !ver_ok {
             format!(" · your Fallout 4 is {}: Fallout 34 is made for Next-Gen {F34_FO4}", w.fo4_version)
         } else {
-            String::new()
+            dlc_note.map(|n| format!(" · {n}")).unwrap_or_default()
         },
         right: fo4.as_ref().map(|g| nice_source(&g.source)).unwrap_or_default(),
         get: None,
@@ -1577,6 +1589,20 @@ pub fn updates() -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fallout_34_needs_only_the_base_fallout_3_and_new_vegas() {
+        let none: Vec<String> = Vec::new();
+        let fo3 = vec!["Anchorage".to_string(), "Zeta".to_string()];
+        let fnv = vec!["DeadMoney".to_string()];
+        let (block, note) = super::f34_dlc(&fo3, &fnv, &none);
+        assert!(block.is_empty(), "Fallout 3 and New Vegas DLC never block Fallout 34");
+        let n = note.unwrap();
+        assert!(n.contains("Fallout 3 without Anchorage, Zeta") && n.contains("New Vegas without DeadMoney"), "{n}");
+        let (block, _) = super::f34_dlc(&none, &none, &vec!["DLCCoast".to_string()]);
+        assert_eq!(block, vec!["Fallout 4 misses DLCCoast".to_string()]);
+        assert_eq!(super::f34_dlc(&none, &none, &none), (Vec::new(), None));
+    }
 
     #[test]
     fn reads_both_installers_progress() {
