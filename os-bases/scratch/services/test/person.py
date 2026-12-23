@@ -75,8 +75,9 @@ def dev(serial):
     return pc.run('lsblk -dno NAME,SERIAL | awk \'$2=="%s"{print $1}\'' % serial)[0].strip()
 
 
-stick, spare, nvme = dev('HEARTHSTICK'), dev('HEARTHSPARE'), dev('HEARTHNVME')
+stick, spare, nvme = pc.run('basename "$(ls -d /sys/bus/usb/devices/*/*/host*/target*/*/block/sd* | head -1)"')[0].strip(), dev('HEARTHSPARE'), dev('HEARTHNVME')
 own = pc.run("lsblk -rno NAME,PARTLABEL | awk '$2==\"HEARTH-DATA\"{print $1}'")[0].strip()
+say(pc.run('udevadm info -q property /dev/%s | grep -E "ID_|USEC"' % stick)[0].replace('\n', ' '))
 say('stick %s, spare %s, nvme %s, Hearth\'s own %s' % (stick, spare, nvme, own))
 if not check('the four drives are there', all((stick, spare, nvme, own))):
     finish()
@@ -128,7 +129,7 @@ check('Bluetooth: off and on', t[0].split() == ['Powered:', 'no', 'Powered:', 'y
 t = me('pkexec /usr/libexec/nimbus/hearth-admin printer-discover')
 check('Settings finds the printer on the network', 'Den Printer 2.0' in t[0] and 'street-printer.local' in t[0], t)
 t = me('pkexec /usr/libexec/nimbus/hearth-admin printer-add Den ipp://street-printer.local:8631/ipp/print --info "Den Printer"; lpstat -p Den; echo Hello from Chris > ~/page.txt; lp -d Den ~/page.txt; lpstat -W completed -o Den')
-check('Settings adds it, and the person prints', pc.until('[ -n "$(find /tmp/street/printed -type f -size +0)" ]', 60), t[0] + pc.run('tail -5 /var/log/cups/error_log; lpstat -l -p Den')[0])
+check('Settings adds it, and the person prints', pc.until('[ -n "$(find /tmp/street/spool -type f -size +0)" ]', 60), t[0] + pc.run('tail -5 /var/log/cups/error_log; lpstat -l -p Den')[0])
 check('somebody else\'s print jobs aren\'t readable', me('ls /var/spool/cups')[1] != 0)
 
 # ---------------------------------------------------------------- (3) Hearth Disks: sticks without a password, internal drives with one

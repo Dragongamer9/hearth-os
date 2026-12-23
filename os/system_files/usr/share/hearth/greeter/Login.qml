@@ -180,6 +180,9 @@ Item {
         }
         function onError(error) {
             root.busy = false; root.pendingSecret = null; root.password = "";
+            // greetd closes a try whose password was wrong by itself and then says it can't be cancelled: what's on the
+            // screen already ("That password isn't right") is the answer.
+            if (root.messageKind === "wrong" || root.messageKind === "locked") return;
             root.say("Couldn't sign in: " + error, "error");
             Greetd.cancelSession();
         }

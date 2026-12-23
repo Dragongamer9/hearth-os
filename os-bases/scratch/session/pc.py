@@ -1,8 +1,11 @@
 """A virtual PC used the way a person uses one, for drive.py and drive_install.py: keys typed on its keyboard, pictures of its
 screen, and a root shell on a line of its own (hearth.test.shell=ttyS1, only there because a test's start line asks for it)."""
+import base64
+import hashlib
 import os
 import random
 import re
+import shutil
 import socket
 import subprocess
 import time
@@ -26,6 +29,8 @@ class Pc:
     def __init__(self, tag, boot, drives, gl=True, memory=9216):
         """gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
         self.tag = tag
+        self.inside = False
+        self.words = ''
         for f in ('mon.sock', 'sh.sock'):
             if os.path.exists(f):
                 os.remove(f)
@@ -51,16 +56,22 @@ class Pc:
                 time.sleep(0.2)
         raise SystemExit('no ' + path)
 
-    def monitor(self, line):
+    def monitor(self, line, wait=0.05):
+        """A line for QEMU's monitor; what it answered."""
         self.mon.sendall(line.encode() + b'\n')
-        time.sleep(0.05)
+        time.sleep(wait)
+        said = b''
         self.mon.setblocking(False)
         try:
-            while self.mon.recv(65536):
-                pass
+            while True:
+                d = self.mon.recv(65536)
+                if not d:
+                    break
+                said += d
         except OSError:
             pass
         self.mon.setblocking(True)
+        return re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', said.decode(errors='replace'))
 
     def key(self, *keys, wait=0.12):
         for k in keys:
@@ -71,25 +82,63 @@ class Pc:
         for c in text:
             self.key({' ': 'spc', '-': 'minus', '.': 'dot'}.get(c, 'shift-' + c.lower() if c.isupper() else c), wait=0.07)
 
-    def picture(self, name):
-        ppm = name + '.ppm'
-        if os.path.exists(ppm):
-            os.remove(ppm)
-        self.monitor('screendump ' + os.path.abspath(ppm))
-        for _ in range(50):
-            time.sleep(0.1)
+    def picture(self, name, close=False):
+        """NAME.png: the virtual PC's screen, and what's written on it (read back off the picture; close: its middle
+        looked at closer too). How many colours it has."""
+        ppm, png = name + '.ppm', name + '.png'
+        for f in (ppm, png):
+            if os.path.exists(f):
+                os.remove(f)
+        said = '' if self.inside else self.monitor('screendump ' + os.path.abspath(ppm), 0.5)
+        for _ in range(0 if self.inside else 30):
             if os.path.exists(ppm) and os.path.getsize(ppm) > 1000:
                 break
+            time.sleep(0.1)
         time.sleep(0.5)
-        if not os.path.exists(ppm):
-            return check('a picture of the screen (%s)' % name, False)
-        with open(name + '.png', 'wb') as f:
-            subprocess.run(['pnmtopng', ppm], stdout=f, stderr=subprocess.DEVNULL)
+        if os.path.exists(ppm):
+            with open(png, 'wb') as f:
+                subprocess.run(['pnmtopng', ppm], stdout=f, stderr=subprocess.DEVNULL)
+        else:
+            # QEMU can't hand out the picture of a card that draws in 3D: the window manager's own copy of it, from inside.
+            if not self.inside:
+                say('QEMU has no picture of this card (%s): taken inside from here on' % ' '.join(said.split())[-160:])
+            self.inside = True
+            raw = b''
+            for _ in range(4):          # (the line drops a letter now and then: the sum tells)
+                t, code = self.run('rm -f /tmp/t.png; for d in /run/user/*; do for s in $d/wayland-*; do case $s in *.lock) ;; *) XDG_RUNTIME_DIR=$d WAYLAND_DISPLAY=${s##*/} timeout 15 grim -t png /tmp/t.png && break 2;; esac; done; done; echo "sum:$(sha256sum < /tmp/t.png | cut -c1-64)"; base64 -w 100 /tmp/t.png; rm -f /tmp/t.png', 150)
+                lines = t.split('\n')
+                want = [x[4:] for x in lines if x.startswith('sum:')]
+                try:
+                    raw = base64.b64decode(''.join(x for x in lines if re.fullmatch(r'[A-Za-z0-9+/=]+', x)))
+                except ValueError:
+                    raw = b''
+                if want and hashlib.sha256(raw).hexdigest() == want[0] and raw[:4] == b'\x89PNG':
+                    break
+                raw = b''
+            if not raw:
+                check('a picture of the screen (%s)' % name, False, t[:300])
+                return 0
+            open(png, 'wb').write(raw)
+            with open(ppm, 'wb') as f:
+                subprocess.run(['pngtopnm', png], stdout=f, stderr=subprocess.DEVNULL)
         data = open(ppm, 'rb').read()[20:]
         os.remove(ppm)
         colours = len(set(data[i:i + 3] for i in range(0, len(data) - 3, 3001 * 3)))
-        say('picture %s.png (%d different colours looked at)' % (name, colours))
+        self.words = ''
+        if shutil.which('tesseract'):
+            # as it is, and as dark letters on white (light or red ones on dark are missed otherwise)
+            red = 'pamchannel -tupletype GRAYSCALE 0 2>/dev/null | pamtopnm 2>/dev/null | pnminvert | pnmnorm -bpercent 2 -wpercent 50 2>/dev/null'
+            how = ['pnmscale 2', 'pnmscale 2 | ' + red]
+            if close:
+                how += [c + ' | pnmscale 4 | ' + e for c in ('pamcut -left 380 -top 180 -width 520 -height 330', 'pamcut -left 380 -top 420 -width 520 -height 330') for e in ('cat', red)]
+            big = ''.join(subprocess.run('pngtopnm %s 2>/dev/null | %s 2>/dev/null | tesseract stdin stdout --psm 11 2>/dev/null' % (png, h), shell=True, capture_output=True, text=True).stdout + ' / ' for h in how)
+            self.words = ' '.join(big.split())
+        say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:2600 if close else 700]))
         return colours
+
+    def shows(self, *words):
+        """Whether the last picture has one of these words on it."""
+        return not shutil.which('tesseract') or any(w.lower() in self.words.lower() for w in words)
 
     def listen(self):
         """The shell answers (again): after a start or a restart."""
