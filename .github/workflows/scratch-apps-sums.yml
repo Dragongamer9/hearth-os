@@ -1,0 +1,32 @@
+# Hearth from scratch, the apps part: checks every download in its recipe lists that has no sha256 recorded yet ("first")
+# exists, says its sha256 and compares it with the one its project publishes, where there is one. Only on its own branch,
+# and only when this file changes (os-bases/scratch/apps/README.md).
+name: Hearth from scratch, app sources
+on:
+  push:
+    branches: ['hearth/scratch-apps']
+    paths: ['.github/workflows/scratch-apps-sums.yml']
+permissions: { contents: read }
+jobs:
+  sums:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # run 1
+      - name: Sums
+        run: |
+          grep -hE '\sfirst\s' os-bases/scratch/recipes/list.d/5*.list | while read -r name ver url _ rest; do
+            f=/tmp/dl; rm -f $f
+            curl -fsSL --retry 2 --max-time 600 -o $f "$url" || { echo "SUM $name MISSING $url"; continue; }
+            got=$(sha256sum $f | cut -d' ' -f1); pub=""
+            case "$url" in
+              *download.gnome.org*) pub=$(curl -fsSL "${url%.tar.xz}.sha256sum" | grep " $(basename "$url")\$" | cut -d' ' -f1) ;;
+              *gstreamer.freedesktop.org*|*downloads.videolan.org*) pub=$(curl -fsSL "$url.sha256sum" | cut -d' ' -f1) ;;
+              *webkitgtk.org*) pub=$(curl -fsSL "$url.sums" | grep -oE '\b[0-9a-f]{64}\b' | head -1) ;;
+              *downloads.xiph.org*) pub=$(curl -fsSL "$(dirname "$url")/SHA256SUMS" | grep "$(basename "$url")\$" | cut -d' ' -f1) ;;
+              *pulseaudio*|*appstream*|*x.org*) pub=$(curl -fsSL "$url.sha256" 2>/dev/null | cut -d' ' -f1) ;;
+            esac
+            if [ -z "$pub" ]; then s=nothing-published; elif [ "$pub" = "$got" ]; then s=as-published; else s="DIFFERS-from-$pub"; fi
+            echo "SUM $name $got $(stat -c %s $f) $s"
+          done
