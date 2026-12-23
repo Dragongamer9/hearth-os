@@ -26,3 +26,4 @@ jobs:
             esac
             echo "SUM $n $(sha256sum "$f" | cut -d' ' -f1) published: $(echo "$pub" | tr '\n' ' ' | cut -c1-200)"
           done < want
+# (run again by changing this line: 1)
