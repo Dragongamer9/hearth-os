@@ -65,6 +65,8 @@ for when in 'CUT-READY:0.05' 'CUT-READY:0.4' 'got and checked test-part:0' 'got 
   # only this test's own virtual PC (the one with this disk)
   pkill -9 -f "qemu-system-x86_64.*file=$w/cut.img" || fail "couldn't cut the power"
   wait $pid || true
+  # the disk is let go of a moment after
+  for _ in $(seq 200); do pgrep -f "qemu-system-x86_64.*file=$w/cut.img" >/dev/null || break; sleep 0.05; done
   "$here/run-disk.sh" "$w/cut.img" "$w/after-cut" "$w/look.steps" || fail "it didn't start after the power went at '$when'"
   has after-cut WHOLE-AFTER-CUT; cuts=$((cuts + 1)); if grep -aq "WHOLE-AFTER-CUT 'two'" "$w/after-cut.txt"; then new=$((new + 1)); fi
   echo "cut at '$when': $(grep -ao "WHOLE-AFTER-CUT.*" "$w/after-cut.txt" | head -1)"

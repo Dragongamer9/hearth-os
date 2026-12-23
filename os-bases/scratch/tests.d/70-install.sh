@@ -3,11 +3,12 @@
 # byte what they were.   70-install.sh OUT
 . "$(dirname "$0")/../install/vm.sh"
 test_system
-SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' good 'hearth.test.run=/dev/vdc'
+SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' good 'hearth.test.run=/dev/vdb'
 plan() { # MODE DISK ID
   printf '{"mode":"%s","disk":"%s","id":"%s","user":{"name":"sam","full":"Sam Smith","password":"correct horse"},"hostname":"sams-pc","timezone":"America/Chicago","keyboard":{"layout":"de"},"signin":"start","look":{"name":"glass","mode":"dark"},"kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}\n' "$1" "$2" "$3"
 }
-target() { echo "-drive file=$1,format=raw,if=none,id=t,discard=unmap -device virtio-blk-pci,drive=t,serial=TARGET -drive file=$2,format=raw,if=virtio,readonly=on"; }
+# The stick is vda and the steps vdb; the target sits later on the virtual PC's bus, so it's always vdc.
+target() { echo "-drive file=$2,format=raw,if=virtio,readonly=on -drive file=$1,format=raw,if=none,id=t,discard=unmap -device virtio-blk-pci,drive=t,serial=TARGET,addr=0x1c"; }
 
 # ---- an empty 80 GB disk
 rm -f "${w:?}/pc.img" "${w:?}/pc.vars"; truncate -s 80G "$w/pc.img"
@@ -21,13 +22,15 @@ hearth-install run < /run/test/plan.json || exit 1
 S
 )
 size=$((80 * 1024 * 1024 * 2))
-plan whole /dev/vdb "|TARGET|$size" > "$w/put-on.d/plan.json"
-plan whole /dev/vdb "|ANOTHER|$size" > "$w/put-on.d/wrong.json"
+plan whole /dev/vdc "|TARGET|$size" > "$w/put-on.d/plan.json"
+plan whole /dev/vdc "|ANOTHER|$size" > "$w/put-on.d/wrong.json"
 plan whole /dev/vda "|TARGET|$size" > "$w/put-on.d/own.json"
 pack put-on
 # shellcheck disable=SC2046
 VARS="$w/pc.vars" "$here/run-disk.sh" "$w/usb.img" "$w/put-on" "" $(target "$w/pc.img" "$w/put-on.steps") || fail "installing"
-has put-on WRONG-DRIVE-REFUSED; has put-on OWN-DRIVE-REFUSED; has put-on '"entry":true'
+has put-on WRONG-DRIVE-REFUSED; has put-on "error: that drive isn't the one you picked any more"
+has put-on OWN-DRIVE-REFUSED; has put-on "error: Hearth can't be installed on the drive it's running from"
+has put-on '"disk":"/dev/vdc","entry":true'
 sfdisk --verify "$w/pc.img" | grep -q 'No errors' || fail "the new partition table"
 
 # ---- started from it, without the stick, twice
@@ -79,7 +82,7 @@ marks() { # everything that's Windows': sector 0, its rows in the partition tabl
 }
 marks > "$w/win.before"
 steps beside < <(echo 'hearth-install disks; hearth-install run < /run/test/plan.json || exit 1')
-plan beside /dev/vdb "|TARGET|$((110 * 1024 * 1024 * 2))" > "$w/beside.d/plan.json"
+plan beside /dev/vdc "|TARGET|$((110 * 1024 * 1024 * 2))" > "$w/beside.d/plan.json"
 pack beside
 # shellcheck disable=SC2046
 VARS="$w/win.vars" "$here/run-disk.sh" "$w/usb.img" "$w/beside" "" $(target "$win" "$w/beside.steps") || fail "installing next to Windows"
