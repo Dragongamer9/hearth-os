@@ -50,4 +50,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: session-pictures, path: "hearth-scratch-*.png\n*.log", if-no-files-found: ignore }
-# (run again by changing this line: 5)
+# (run again by changing this line: 6)
