@@ -77,8 +77,19 @@ class WaysIn(unittest.TestCase):
         b = read('BlockEditor.qml')
         self.assertIn('onSurfChanged: reload()', b)
         self.assertIn('onRoomChanged: reload()', b)
-        self.assertRegex(b, r'function reload\(\) \{ settling = true; draft = \[\];.*Qt\.callLater\(settled\); \}')
+        self.assertRegex(b, r'function reload\(\) \{ settling = true; draft = \[\];.*Qt\.callLater\(loadNow\); \}')
         self.assertIn('if (settling) { close(); return; }', b, 'nothing is kept before it has opened')
+
+    def test_no_function_has_a_propertys_name(self):
+        # QML keeps the property and the function is never there: "Qt.callLater: first argument not a function" left the
+        # editor empty in the second pictures
+        for f in ('BlockEditor.qml', 'ScreenEdit.qml', 'ScreenView.qml', 'BlockInspect.qml', 'MadeCard.qml', 'BarDockEdit.qml', 'BarDraft.qml',
+                  'BarItemsEdit.qml', 'BarLayout.qml', 'QuickAccess.qml', 'AppBlocksEditor.qml', 'AppBlocks.qml', 'SayBox.qml', 'Blocks.qml'):
+            top = [l for l in read(f).splitlines() if re.match(r'    \S', l)]
+            fns = [m.group(1) for l in top for m in [re.match(r'    function (\w+)\(', l)] if m]
+            props = [m.group(1) for l in top for m in [re.match(r'    (?:readonly |required |default )*property (?:alias|[\w.<>]+) (\w+)', l)] if m]
+            self.assertEqual(sorted(set(fns) & set(props)), [], f)
+            self.assertEqual(len(fns), len(set(fns)), f)
 
     def test_every_tab_of_an_item_is_in_the_part_that_scrolls(self):
         q, depth, at = read('BarItemsEdit.qml'), 0, {}

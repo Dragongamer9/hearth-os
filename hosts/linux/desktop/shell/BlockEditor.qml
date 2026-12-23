@@ -94,8 +94,8 @@ PanelWindow {
     // Another room or surface: what's worked out from it (the grid, whether it's a whole-screen layout) hasn't followed yet
     // in here, so it's opened a moment later; until then there's nothing to keep.
     property bool settling: false
-    function reload() { settling = true; draft = []; hist = B.history(); preview = null; Qt.callLater(settled); }
-    function settled() { if (!settling) return; settling = false; load(); }
+    function reload() { settling = true; draft = []; hist = B.history(); preview = null; Qt.callLater(loadNow); }
+    function loadNow() { if (!settling) return; settling = false; load(); }
     onRoomChanged: reload()
     // (the window has no size for a moment when it opens: load again once it has, never fitting to a 0 × 0 grid)
     readonly property bool sized: width > 200 && height > 200
