@@ -5,7 +5,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{control, early, graphics, layout, modules, services, slots, state};
+use hearth_init::{control, crash, early, files, graphics, layout, modules, services, slots, state, watchdog};
 
 use std::ffi::CString;
 use std::io::Write;
@@ -92,6 +92,13 @@ fn watch(pids: impl Iterator<Item = u32>) {
     WATCHED.with(|w| *w.borrow_mut() = pids.collect());
 }
 
+/// Before the power goes: this start ended properly, and nothing is left half written on a disk.
+fn last_things() {
+    watchdog::stopping();
+    crash::mark_clean();
+    state::unmount_all();
+}
+
 fn restart() -> ! {
     go_down(control::Power::Restart)
 }
@@ -102,7 +109,7 @@ fn go_down(how: control::Power) -> ! {
         control::Power::Restart => "restarting",
         _ => "turning off",
     });
-    state::unmount_all();
+    last_things();
     unsafe {
         libc::sync();
         libc::reboot(match how {
@@ -125,6 +132,7 @@ fn shut_down(manager: &mut services::Manager, how: control::Power) -> ! {
     }
     say(if how == control::Power::Restart { "restarting: stopping what's running" } else { "turning off: stopping what's running" });
     let _ = std::fs::write("/run/hearth/stopping", "");
+    watchdog::stopping();
     manager.stop_all(std::time::Duration::from_secs(20));
     for l in manager.log.drain(..) {
         say(&format!("services: {l}"));
@@ -158,12 +166,21 @@ fn power_off() -> ! {
 /// The drivers for what's in the PC (modules.rs), before the disks, the desktop and the services: graphics card,
 /// Wi-Fi, sound, pads. A driver that fails is said and skipped; Hearth starts without it.
 fn drivers() {
+    load_drivers();
+    // For hearth-devices, which says when everything is ready to use.
+    let _ = std::fs::write("/run/hearth/drivers-loaded", "");
+    files::mark("drivers loaded");
+}
+
+fn load_drivers() {
     let Some(ix) = modules::Index::load() else {
         say("drivers: this kernel has none to load (all built in)");
         return;
     };
     let t = std::time::Instant::now();
     let r = modules::coldplug(&ix);
+    // What's in this PC, for Send logs and devices/parts.
+    let _ = std::fs::write("/run/log/parts.txt", modules::modaliases(std::path::Path::new("/sys/devices")).join("\n") + "\n");
     say(&format!("drivers: loaded {} in {} ms{}", r.loaded.len(), t.elapsed().as_millis(), if r.loaded.is_empty() { String::new() } else { format!(": {}", r.loaded.join(", ")) }));
     for p in &r.problems {
         say(&format!("drivers: couldn't load {p}"));
@@ -231,7 +248,10 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         say(&format!("FILES-KEPT: your files have seen {n} start(s) on this disk"));
     }
     // The terminal speaks C:\: Hearth's Windows commands in the shell (brush), with hearth-win for the paths.
-    if std::path::Path::new("/bin/hearth-win").exists() {
+    if !["/bin/python3", "/usr/bin/python3"].iter().any(|p| std::path::Path::new(p).exists()) {
+        // Hearth's Windows commands are Python's since 1.18: with it in the system this is a check like the others.
+        say("NOT CHECKED: the terminal's C:\\ commands (they need Python, which isn't in this system yet)");
+    } else if std::path::Path::new("/bin/hearth-win").exists() {
         let script = r#". /usr/share/hearth/shell/windows-commands.bash
 cd 'C:\Users\hearth\Documents' && pwd
 md 'C:\Users\hearth\Documents\From the terminal'
@@ -417,6 +437,7 @@ fn fetch(host: &str, port: u16) -> Result<String, String> {
 
 /// One round of PID 1's work: the services, whoever asks for something, finished programs.
 fn round(manager: &mut services::Manager, server: Option<&control::Server>, own: Option<u32>) {
+    watchdog::beat();
     if let Some(how) = server.and_then(|s| s.answer(manager)) {
         shut_down(manager, how);
     }
@@ -524,11 +545,17 @@ fn main() {
     }
     std::env::set_var("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
     std::env::set_var("HOME", "/root");
+    files::mark("hearth-init starts");
     say("Hearth (from scratch) is up");
     // The data partition, and this start's updates from the Hearth Store on top (hearth-init starts again from there).
     early::begin(&say);
-    for l in state::kernel_folders() {
-        say(&l);
+    let _ = std::fs::create_dir_all("/run/hearth");
+    crash::follow_kernel();
+    // The drivers load beside everything else: the disks Hearth starts from need none of them.
+    let loading = std::thread::spawn(drivers);
+    // The start-up picture, until the desktop takes the screen over (hearth-splash until).
+    if !read("/proc/cmdline").contains("hearth.test=1") {
+        let _ = Command::new("/bin/hearth-splash").arg("until").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
     }
     // Ctrl+Alt+Del on a text screen doesn't cut the power off under everything.
     unsafe { libc::reboot(libc::RB_DISABLE_CAD) };
@@ -537,7 +564,6 @@ fn main() {
         say(&format!("services: {p}"));
     }
     let mut manager = services::Manager::new(list);
-    drivers();
     // Your files: Users, Program Files and Games on the data partition (layout.rs).
     let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));
     for l in said {
@@ -547,10 +573,15 @@ fn main() {
         layout::Kept::Disk(dev) => format!("your files are on the data partition ({dev})"),
         layout::Kept::Memory => "no data partition (a start-up image): your files are kept in memory until restart".into(),
     });
-    for l in state::setup() {
+    for l in crash::setup(matches!(kept, layout::Kept::Disk(_)), &|s, t, k, f| mount(s, t, k, f)) {
+        say(&l);
+    }
+    for l in state::kernel_folders().into_iter().chain(state::setup()) {
         say(&l);
     }
     let server = control::Server::new(&control::system_socket(), true).map_err(|e| say(&format!("nobody can ask for services: {e}"))).ok();
+    watchdog::start(say);
+    files::mark("your files are there");
     // The services start once your files and ProgramData are in place (hearth-drives keeps its letters there).
     manager.start_all();
     // Test mode: HEARTH_TEST=1 on the kernel's command line (the kernel hands it over as a setting), --test, or
@@ -560,7 +591,27 @@ fn main() {
         || std::env::args().any(|a| a == "--test")
         || cmdline.split_whitespace().any(|w| w == "hearth.test=1");
     check_slot(test);
+    // The build machines' crash tests, each once on a disk: the kernel crashes, or hearth-init stops answering.
+    let once = |what: &str| {
+        let done = format!("/data/system/test-{what}");
+        cmdline.split_whitespace().any(|w| w == format!("hearth.test.{what}=1")) && !std::path::Path::new(&done).exists() && std::fs::write(&done, "").is_ok()
+    };
+    if once("crash") {
+        say("a test: the kernel crashes now");
+        std::thread::sleep(std::time::Duration::from_secs(6));
+        let _ = std::fs::write("/proc/sysrq-trigger", "c");
+    }
+    if once("hang") {
+        say("a test: hearth-init stops answering now");
+        std::thread::sleep(std::time::Duration::from_secs(600));
+    }
     if test {
+        let _ = loading.join();
+        // The checks take longer than the watchdog waits.
+        std::thread::spawn(|| loop {
+            watchdog::beat();
+            std::thread::sleep(std::time::Duration::from_secs(10));
+        });
         let update = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string);
         if let Some(dev) = update {
             if checks(&mut manager, &kept) && test_update(&dev) {
@@ -570,7 +621,18 @@ fn main() {
             say("HEARTH-BOOT-FAILED");
             power_off();
         }
-        let ok = checks(&mut manager, &kept);
+        // A test's own steps, on a second disk (tests.d): run.sh ends with 0 (right), 10 (restart, then go on) or wrong.
+        if let Some(dev) = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.run=")) {
+            mount(dev, "/run/test", "ext4", libc::MS_RDONLY);
+            match Command::new("/bin/sh").arg("/run/test/run.sh").status().ok().and_then(|s| s.code()) {
+                Some(0) => say("HEARTH-BOOT-OK"),
+                Some(10) => restart(),
+                c => say(&format!("HEARTH-BOOT-FAILED (the test's steps ended with {c:?})")),
+            }
+            power_off();
+        }
+        // hearth.test.only=1: the parts' checks without the base's (a test of one part, in a PC of its own).
+        let ok = cmdline.split_whitespace().any(|w| w == "hearth.test.only=1") || checks(&mut manager, &kept);
         if ok & part_checks(&cmdline, &mut manager, server.as_ref()) {
             say("HEARTH-BOOT-OK");
         } else {

@@ -1,0 +1,11 @@
+# Handheld Daemon can run: its parts load and it finds its plugins (the ROG Ally's among them).
+[ -x /bin/hhd ] || { echo "not in this system (there's no Python)"; exit 0; }
+/bin/python3 - <<'P'
+import sys
+sys.path.insert(0, '/usr/lib/hhd/site')
+import hhd, adjustor, evdev, yaml, rich, Xlib, serial, pyroute2, gi, dbus  # noqa: F401, E401
+from importlib.metadata import entry_points
+names = sorted(e.name for e in entry_points(group='hhd.plugins'))
+print('plugins:', ' '.join(names))
+sys.exit(0 if any('rog_ally' in n for n in names) else 1)
+P

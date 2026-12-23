@@ -61,9 +61,9 @@ impl RealtimeKit {
         if !rttime(pid_limits).is_some_and(|l| l <= RTTIME_USEC) {
             return Err(fdo::Error::AccessDenied("the program has to limit its own realtime run first (RLIMIT_RTTIME)".into()));
         }
-        let p = libc::sched_param { sched_priority: priority as i32 };
+        let p = [priority as libc::c_int]; // the kernel's struct sched_param: one number
         // What it starts doesn't inherit it.
-        if unsafe { libc::syscall(libc::SYS_sched_setscheduler, tid, libc::SCHED_RR | RESET_ON_FORK, &p) } != 0 {
+        if unsafe { libc::syscall(libc::SYS_sched_setscheduler, tid, libc::SCHED_RR | RESET_ON_FORK, p.as_ptr()) } != 0 {
             return Err(fdo::Error::Failed(std::io::Error::last_os_error().to_string()));
         }
         Ok(())
@@ -73,9 +73,9 @@ impl RealtimeKit {
         if priority < MIN_NICE {
             return Err(fdo::Error::AccessDenied(format!("no higher than {MIN_NICE}")));
         }
-        let p = libc::sched_param { sched_priority: 0 };
+        let p = [0 as libc::c_int];
         unsafe {
-            if libc::syscall(libc::SYS_sched_setscheduler, tid, libc::SCHED_OTHER | RESET_ON_FORK, &p) != 0 || libc::setpriority(libc::PRIO_PROCESS, tid as _, priority) != 0 {
+            if libc::syscall(libc::SYS_sched_setscheduler, tid, libc::SCHED_OTHER | RESET_ON_FORK, p.as_ptr()) != 0 || libc::setpriority(libc::PRIO_PROCESS, tid as _, priority) != 0 {
                 return Err(fdo::Error::Failed(std::io::Error::last_os_error().to_string()));
             }
         }

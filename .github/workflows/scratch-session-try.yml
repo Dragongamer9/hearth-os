@@ -30,16 +30,26 @@ jobs:
           for t in gcc g++ ar ranlib strip readelf nm objcopy objdump ld as; do ln -s "$(command -v $t)" out/toolchain/bin/x86_64-hearth-linux-gnu-$t; done
       - name: The recipes, going on past one that fails
         run: |
-          cd os-bases/scratch/recipes; keep='kernel-headers|udev|libxcrypt|libcap|attr|acl|xorgproto|xcb-proto|libXau|libXdmcp|libxcb|xtrans|libX11|libXext|libXfixes|libXrender|libXrandr|libxshmfence|openssl|wayland|wayland-protocols|libxkbcommon|xkeyboard-config|freetype|mtdev|libevdev|pixman|zlib|expat|libffi|libdrm|dbus|pcre2|glib|util-linux|ncurses'
-          sed -i -E "/^($keep) /!d" list list.d/20-services.list; rm -f list.d/[0-14-9]*.list list.d/25*; rm -f list.d/4*; sed -i '/^xwayland /d' list.d/30-session.list
+          cd os-bases/scratch/recipes; keep='kernel-headers|udev|libxcrypt|libcap|attr|acl|xorgproto|xcb-proto|libXau|libXdmcp|libxcb|xtrans|libX11|libXext|libXfixes|libXrender|libXrandr|libxshmfence|openssl|wayland|wayland-protocols|libxkbcommon|xkeyboard-config|freetype|mtdev|libevdev|libinput|seatd|cairo|pango|libxml2|libpng|harfbuzz|fribidi|fontconfig|xcb-util|xcb-util-wm|xcb-util-errors|xcb-util-renderutil|libdisplay-info|libXcomposite|hwdata|pixman|zlib|expat|libffi|libdrm|dbus|pcre2|glib|util-linux|ncurses'
+          sed -i -E "/^($keep) /!d" list list.d/[124]*.list; rm -f list.d/35* list.d/[5-9]*; sed -i -E '/^(xwayland|shadow) /d' list.d/30-session.list; mv list.d/40-games.list list.d/28-games.list
           cd "$GITHUB_WORKSPACE"; lost=""
           for _ in $(seq 40); do
             os-bases/scratch/cbase.sh out > try.log 2>&1 && break
             n=$(grep -E '^::group::[a-zA-Z][^ ]* [0-9]' try.log | tail -1 | sed 's/::group:://;s/ .*//'); lost="$lost $n"
-            echo "########## $n"; sed -n "/^::group::$n /,\$p" try.log | grep -v '^::' | tail -90 | cut -c1-600
+            echo "########## $n"; grep -n '^error' -A25 try.log | head -60 | cut -c1-600; tail -30 try.log | cut -c1-300; ls -t out/src/*.tar.* | head -1 | xargs -I{} sh -c 'ls -la {}; file {}; gzip -dc {} | sha256sum; gzip -dc {} | tar t | head -3; head -c 300 {} | strings | head -5'
             [ "$n" != the ] || exit 1
             sed -i "/^$n /d" os-bases/scratch/recipes/list os-bases/scratch/recipes/list.d/*.list
           done
           grep -v '^::' try.log | tail -60; echo "TRIED: failed:$lost"
           [ -z "$lost" ]
-# (run again by changing this line: 4)
+# (run again by changing this line: 7)
+      - name: greetd, sudo-rs, Firebox and labwc
+        if: ${{ !cancelled() }}
+        env: { LIBCLANG_PATH: /usr/lib/llvm-18/lib }
+        run: |
+          sudo apt-get install -y -qq libclang-18-dev clang-18 hwdata >/dev/null
+          out=$PWD/out here=$PWD/os-bases/scratch repo=$PWD sys=$PWD/out/sysroot; ses=$here/session sstrip=strip CT=x86_64-unknown-linux-gnu
+          # Xwayland's own file isn't built here: what the window managers ask of it is only that it's there
+          mkdir -p $sys/usr/lib/pkgconfig; printf 'prefix=/usr\nxwayland=/usr/bin/Xwayland\nhave_listenfd=true\nhave_initfd=true\nhave_no_touch_pointer_emulation=true\nhave_force_xrandr_emulation=true\nhave_enable_ei_portal=true\nName: Xwayland\nDescription: X\nVersion: 24.1.8\n' > $sys/usr/lib/pkgconfig/xwayland.pc
+          eval "$(sed -n '/^cbuild() {/,/^}/p' $here/build.sh)"
+          set -e; . $ses/programs.sh; ls -la out/ses-bin; grep -h "was built with" -r out/ses-*.log || true

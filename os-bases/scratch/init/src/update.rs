@@ -198,7 +198,6 @@ impl Here {
             self.ask(slot)?;
             return Ok(slot.to_string());
         }
-        self.clean();
         let made = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let set = Set { entry: self.next_name(), slot: slot.into(), title: title.into(), made, layers };
         let dir = self.esp.join(&set.entry);

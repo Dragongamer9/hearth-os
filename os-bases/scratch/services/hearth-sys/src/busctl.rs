@@ -276,7 +276,7 @@ mod tests {
         let v = value("as", &mut q("2 a b")).unwrap();
         assert_eq!(typed(&v).to_string(), r#"{"data":["a","b"],"type":"as"}"#);
         assert_eq!(words(&v), "2 \"a\" \"b\"");
-        let v = value("a{sv}", &mut q("1 on v b true")).err();
+        let v = value("a{sv}", &mut q("1 on true")).err();
         assert!(v.is_some(), "a variant's own type comes first: 1 on b true");
         let v = value("a{sv}", &mut q("1 on b true")).unwrap();
         assert_eq!(data(&v).to_string(), r#"{"on":{"data":true,"type":"b"}}"#);

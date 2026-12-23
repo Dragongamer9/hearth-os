@@ -1,0 +1,3 @@
+# Your battery charge limit, turbo and power modes put back at start (hearth-hwset; /etc/hearth/hardware.json).
+run = /bin/sh -c "/bin/hearth-devices wait; exec /bin/python3 /usr/libexec/nimbus/hearth-hwset apply"
+restart = never

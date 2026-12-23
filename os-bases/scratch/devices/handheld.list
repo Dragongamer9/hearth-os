@@ -1,0 +1,12 @@
+# Handheld Daemon (LGPL-2.1, github.com/hhd-dev/hhd): the ROG Ally's and Legion Go's buttons, gyro, fans and power limits, the same
+# version as Hearth's Debian edition, and the Python libraries it needs (all plain Python; PyPI's published checksums). The rest
+# it needs (evdev, yaml, dbus, gi) comes with the qt part's Python. One a line: file name, sha256, where from.
+hhd-4.1.12.tar.gz edaa006e6715f82ddc7ad761bf2951079fb222f0afd9b57c3550fc7c26052a49 https://github.com/hhd-dev/hhd/archive/refs/tags/v4.1.12.tar.gz
+rich-14.2.0-py3-none-any.whl 76bc51fe2e57d2b1be1f96c524b890b816e334ab4c1e45888799bfaab0021edd https://files.pythonhosted.org/packages/25/7a/b0178788f8dc6cafce37a212c99565fa1fe7872c70c6c9c1e1a372d9d88f/rich-14.2.0-py3-none-any.whl
+markdown_it_py-4.0.0-py3-none-any.whl 87327c59b172c5011896038353a81343b6754500a08cd7a4973bb48c6d578147 https://files.pythonhosted.org/packages/94/54/e7d793b573f298e1c9013b8c4dade17d481164aa517d1d7148619c2cedbf/markdown_it_py-4.0.0-py3-none-any.whl
+mdurl-0.1.2-py3-none-any.whl 84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8 https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl
+pygments-2.19.2-py3-none-any.whl 86540386c03d588bb81d44bc3928634ff26449851e99741617ecb9037ee5ec0b https://files.pythonhosted.org/packages/c7/21/705964c7812476f378728bdf590ca4b771ec72385c533964653c68e86bdc/pygments-2.19.2-py3-none-any.whl
+python_xlib-0.33-py2.py3-none-any.whl c3534038d42e0df2f1392a1b30a15a4ff5fdc2b86cfa94f072bf11b10a164398 https://files.pythonhosted.org/packages/fc/b8/ff33610932e0ee81ae7f1269c890f697d56ff74b9f5b2ee5d9b7fa2c5355/python_xlib-0.33-py2.py3-none-any.whl
+six-1.17.0-py2.py3-none-any.whl 4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl
+pyserial-3.5-py2.py3-none-any.whl c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0 https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl
+pyroute2-0.9.5-py3-none-any.whl e7d485ce8274cbf473e9092fa65585faf8a3df5fe05ecf497cb9c5b1516ba09f https://files.pythonhosted.org/packages/bd/66/995c65e7566543e941705f9b1b99ebfd7f9d3ed67c8eb7cb47f30168dc72/pyroute2-0.9.5-py3-none-any.whl

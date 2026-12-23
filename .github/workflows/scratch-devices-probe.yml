@@ -1,5 +1,5 @@
-# Hearth from scratch, real PCs: a quick look before a long build. Checks kernel.config against the kernel's own source (a
-# switch that isn't there or doesn't stay on is said) and the projects' published checksums. Free machine, minutes.
+# Hearth from scratch, real PCs: a quick look before a long build. Hearth's start-up programs build and their tests pass, and
+# kernel.config is held against the kernel's own source (a switch that isn't there or doesn't stay on is said). Minutes.
 name: Hearth from scratch, kernel config check
 on:
   push:
@@ -13,18 +13,22 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: hearth-init, hearth-devices, hearth-splash and the rest
+        run: |
+          rustup target add x86_64-unknown-linux-musl; sudo apt-get install -y -qq musl-tools >/dev/null 2>&1
+          cd os-bases/scratch; fail=0
+          cargo test --manifest-path init/Cargo.toml 2>&1 | grep -vE '^ +(Compiling|Downloaded)' | tail -80; [ ${PIPESTATUS[0]} = 0 ] || fail=1
+          for p in init splash; do cargo build --release --manifest-path $p/Cargo.toml --target x86_64-unknown-linux-musl 2>&1 | grep -vE '^ +(Compiling|Downloaded)' | tail -120; [ ${PIPESTATUS[0]} = 0 ] || fail=1; done
+          exit $fail
       - name: The kernel's switches
+        if: always()
         run: |
           sudo apt-get install -y -qq flex bison libelf-dev libssl-dev bc >/dev/null 2>&1
           s=$PWD/os-bases/scratch; v=$(awk '$1=="version"{print $2}' $s/kernel.config); mkdir /tmp/k; cd /tmp/k
           curl -fsSLO https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$v.tar.xz
-          curl -fsSL https://cdn.kernel.org/pub/linux/kernel/v7.x/sha256sums.asc | grep " linux-$v.tar.xz$" | sha256sum -c -
+          echo "$(awk '$1=="sha256"{print $2}' $s/kernel.config)  linux-$v.tar.xz" | sha256sum -c -
           tar xf linux-$v.tar.xz; cd linux-$v
           bash $s/devices/kernel-config.sh $s/kernel.config /tmp/report || echo "::error::kernel.config"
           fold -s -w 900 /tmp/report
           for q in $(sed -n "s/^didn't stay on: //p" /tmp/report | sed 's/([^)]*)//g'); do echo "-- $q"; grep -rhE -A7 "^[[:space:]]*(menu)?config $q\$" --include='Kconfig*' . | grep -E '^\s*(depends|bool|tristate|visible)' | head -4; done
-          for f in $(awk '/^(attr|acl|libxcrypt|udev) /{print $3}' $s/recipes/list) https://github.com/thesofproject/sof-bin/releases/download/v2026.09.2/sof-bin-2026.09.2.tar.gz https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files/archive/refs/tags/microcode-20261110.tar.gz https://github.com/alsa-project/alsa-ucm-conf/archive/refs/tags/v1.2.16.1.tar.gz https://github.com/hhd-dev/hhd/archive/refs/tags/v4.1.12.tar.gz; do curl -fsSL -o /tmp/f $f && echo "SUM $(sha256sum /tmp/f | cut -d' ' -f1) $(stat -c %s /tmp/f) $f" || echo "SUM failed $f"; done
-          curl -fsSL https://github.com/besser82/libxcrypt/releases/download/v4.4.38/SHA256SUMS 2>/dev/null || true
-          curl -fsSL -o /tmp/s.tgz https://github.com/thesofproject/sof-bin/releases/download/v2026.09.2/sof-bin-2026.09.2.tar.gz; tar tzf /tmp/s.tgz | awk -F/ '{print $2"/"$3}' | sort | uniq -c | head -60
-          mkdir /tmp/fw; cd /tmp/fw; curl -fsSL https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-20261124.tar.xz | tar xJ; cd linux-firmware-*; du -s --block-size=M * | sort -rn | head -70 | tr '\n' ';'
-          for d in intel cirrus ti nvidia mediatek amd-ucode qcom; do echo; echo "-- $d"; du -s --block-size=M $d/* | sort -rn | head -40 | tr '\n' ';'; done
+# run 1223-142409
