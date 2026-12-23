@@ -1,0 +1,19 @@
+#!/bin/sh
+# The login screen's start (greetd runs it as the account "greeter"; hearth-login writes greetd's settings): how to draw on this
+# PC's card, then Hearth's greeter in a window manager of its own. With nobody's account on this PC yet it's the first
+# start's page instead, and on the installer's USB stick the installer.
+[ -w /run/log/greeter.log ] && exec >>/run/log/greeter.log 2>&1
+echo "--- $(date '+%F %T') $(id -un) $*"
+export PATH=/usr/local/bin:/usr/bin:/bin
+set -a
+[ -r /etc/locale.conf ] && . /etc/locale.conf
+[ -r /run/hearth/graphics.env ] && . /run/hearth/graphics.env
+set +a
+: "${LANG:=en_US.UTF-8}"; export LANG
+export HEARTH_GREETER_COMPOSITOR=/usr/libexec/hearth/hearth-stage
+if [ "$1" = installer ]; then
+  mark="$XDG_RUNTIME_DIR/hearth-installer-ready"; rm -f "$mark"
+  exec dbus-run-session -- /usr/libexec/hearth/hearth-stage -- /bin/sh -c '(sleep 3; : > "$0") & exec /bin/hearth-install-app' "$mark"
+fi
+[ "$(hearth-people list 2>/dev/null)" = "[]" ] && export HEARTH_GREETER_DIR=/usr/share/hearth/first-start
+exec /usr/libexec/nimbus/hearth-greeter

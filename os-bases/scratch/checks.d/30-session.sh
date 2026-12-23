@@ -1,0 +1,47 @@
+#!/bin/sh
+# Signing in and the session, what can be checked without a screen (tests.d/30-session.sh uses it with one).
+bad=0
+no() { echo "WRONG: $*"; bad=1; }
+# --- the service manager, through systemctl
+for s in dbus udev logind polkit syslog; do systemctl is-active --quiet $s || no "$s isn't running: $(systemctl status $s | head -4 | tr '\n' ' ')"; done
+systemctl is-active --quiet udev-start || no "udev-start didn't finish"
+[ "$(systemctl is-active nothing-here)" = inactive ] && ! systemctl is-active --quiet nothing-here || no "a service that isn't there"
+printf 'run = /bin/sh -c "echo hello from a service; exec sleep 300"\nafter = dbus\n' > /etc/hearth/services/t-check.service
+systemctl start t-check || no "systemctl start"
+p=$(systemctl show -p MainPID --value t-check); [ "${p:-0}" -gt 1 ] && kill -0 "$p" || no "its process number ($p)"
+journalctl -u t-check -n 5 | grep -q "hello from a service" || no "its log: $(journalctl -u t-check)"
+[ "$(cat /sys/fs/cgroup/hearth/t-check/cgroup.procs | head -1)" = "$p" ] || no "it isn't in its own control group"
+systemctl restart t-check; [ "$(systemctl show -p MainPID --value t-check)" != "$p" ] || no "systemctl restart"
+systemctl stop t-check; systemctl is-active --quiet t-check && no "systemctl stop"
+rm -f /etc/hearth/services/t-check.service
+mkdir -p /etc/systemd/system; printf '[Unit]\nDescription=T\n[Service]\nType=oneshot\nExecStart=/bin/sh -c "echo %%n $A > /run/t-unit"\nEnvironment=A=b\n[Install]\nWantedBy=multi-user.target\n' > /etc/systemd/system/t-unit.service
+systemctl daemon-reload; systemctl enable t-unit 2>/dev/null; [ "$(systemctl is-enabled t-unit)" = enabled ] || no "systemctl enable"
+systemctl start t-unit && [ "$(cat /run/t-unit)" = "t-unit.service b" ] || no "a systemd unit file: $(cat /run/t-unit 2>&1)"
+systemctl disable t-unit 2>/dev/null; [ "$(systemctl is-enabled t-unit)" = disabled ] || no "systemctl disable"; rm -f /etc/systemd/system/t-unit.service
+# --- udev
+udevadm info /sys/class/input/event0 | grep -q ID_INPUT || no "udev doesn't know the keyboard: $(udevadm info /sys/class/input/event0 | head -8 | tr '\n' ' ')"
+[ -s /usr/lib/udev/hwdb.bin ] || no "udev's list of known devices"
+# --- logind
+loginctl list-seats --no-legend | grep -q seat0 || no "logind has no seat0"
+busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanPowerOff >/dev/null || no "logind doesn't answer on the bus"
+# --- accounts: none can sign in without being made; PAM lets the right password in and not a wrong one
+grep -E '^(root|hearth|greeter|polkitd):[^!*]' /etc/shadow && no "a system account has a password"
+[ "$(hearth-people list)" = "[]" ] || no "somebody has an account before the first start"
+echo '{"name":"Bad Name","password":"x"}' | hearth-people first | grep -q error || no "a bad account name was taken"
+echo '{"name":"tess","full":"Tess Check","password":"right horse","mode":"start"}' | hearth-people first | grep -q '"ok":true' || no "the first account"
+echo '{"name":"second","password":"x"}' | hearth-people first | grep -q error || no "a second \"first\" account"
+[ -d /home/tess/Documents ] && [ "$(stat -c %U /home/tess/Documents)" = tess ] || no "tess's folders: $(ls -la /home)"
+printf 'right horse\0' | unix_chkpwd tess nullok || no "the right password"
+printf 'wrong horse\0' | unix_chkpwd tess nullok && no "a wrong password was taken"
+[ "$(printf 'right horse\n' | su -s /bin/sh -c 'sudo -S -k id -u' tess 2>/dev/null)" = 0 ] || no "sudo for an administrator: $(printf 'right horse\n' | su -s /bin/sh -c 'sudo -S -k id -u' tess 2>&1)"
+[ "$(su -s /bin/sh -c 'sudo -n id -u' tess 2>/dev/null)" = 0 ] && no "sudo without a password"
+echo 'tess:left horse' | chpasswd && printf 'left horse\0' | unix_chkpwd tess nullok || no "changing a password"
+useradd -m -c "Second One" second && usermod -aG audio second && id -nG second | grep -qw audio && userdel -r second || no "useradd, usermod, userdel"
+for b in sudo su pkexec passwd unix_chkpwd; do [ "$(stat -c '%u %a' $(readlink -f $(command -v $b)))" = "0 4755" ] || no "$b's rights: $(stat -c '%u %a' $(readlink -f $(command -v $b)))"; done
+# --- every program has its libraries
+for b in greetd agreety sudo labwc Xwayland xkbcomp loginctl pkexec udevadm bash; do ldd_out=$(/lib64/ld-linux-x86-64.so.2 --list "$(readlink -f "$(command -v $b)")" 2>&1) || no "$b: $ldd_out"; case "$ldd_out" in *"not found"*) no "$b: $(echo "$ldd_out" | grep 'not found')" ;; esac; done
+/usr/libexec/hearth/firebox --version || no "Firebox doesn't start"; labwc --version || no "labwc doesn't start"
+Xwayland -version 2>&1 | head -1
+bash -c 'a=(1 2 3); trap "echo bye" EXIT; [[ ${a[2]} == 3 ]] && echo "bash $BASH_VERSION"' || no "bash"
+sh -n /usr/bin/nimbus-session || no "nimbus-session doesn't read"
+[ $bad = 0 ]

@@ -1341,7 +1341,7 @@ impl Manager {
         let r = self.running.get_mut(name).unwrap();
         match &s.ready {
             Ready::Started => true,
-            Ready::Path(p) => Path::new(p).exists(),
+            Ready::Path(p) => Path::new(&p.replace("$XDG_RUNTIME_DIR", self.env.get("XDG_RUNTIME_DIR").map(String::as_str).unwrap_or("/run"))).exists(),
             Ready::Notify => {
                 let Some(k) = &r.notify else { return true };
                 let mut buf = [0u8; 4096];

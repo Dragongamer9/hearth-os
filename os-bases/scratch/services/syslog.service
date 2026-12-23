@@ -1,0 +1,3 @@
+# Messages programs send to the system's log (/dev/log: signing in, sudo, the network): /run/log/syslog.log, with the time.
+run = /bin/hearth-syslog
+restart = always

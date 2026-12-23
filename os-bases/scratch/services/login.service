@@ -1,0 +1,5 @@
+# The login screen, or straight to your desktop when you chose that (hearth-login, init/src/bin/hearth-login.rs): the last thing to start.
+after = dbus, udev-start, logind, polkit, system
+wants = logind
+run = /bin/hearth-login
+restart = on-failure

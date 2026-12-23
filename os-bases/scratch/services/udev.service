@@ -1,0 +1,6 @@
+# Devices as they come and go (udev): their names, who may use them (the person at the PC), what libinput knows of them.
+if = /bin/udevd
+before-run = /bin/mkdir -p /run/udev
+run = /bin/udevd
+ready = path /run/udev/control
+restart = always

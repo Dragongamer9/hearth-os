@@ -1,0 +1,7 @@
+# Who's signed in, and what's theirs (elogind, systemd's logind on its own): the screen, the pads, the power button, the lid, sleep.
+if = /usr/lib/elogind/elogind
+needs = dbus
+after = udev-start
+run = /usr/lib/elogind/elogind
+ready = bus org.freedesktop.login1
+restart = always

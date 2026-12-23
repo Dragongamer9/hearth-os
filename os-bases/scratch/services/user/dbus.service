@@ -1,0 +1,5 @@
+# Your session's message bus: apps talk to each other, and to Mantel, over it.
+before-run = /bin/sh -c "rm -f $XDG_RUNTIME_DIR/bus"
+run = /bin/sh -c "exec /bin/dbus-daemon --session --nofork --nopidfile --address=unix:path=$XDG_RUNTIME_DIR/bus"
+ready = path $XDG_RUNTIME_DIR/bus
+restart = always
