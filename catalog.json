@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 307,
+  "serial": 308,
   "apps": [
     {
       "id": "command-center",
@@ -1791,16 +1791,16 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.12",
+        "version": "1.18.13",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.12/hearth-session-1.18.12.tar.gz",
-        "sha256": "b23bfb5ab7c188a3b3ab9bd6f4878f0eb1a3d5b3acf100c596eb59214d5c85af",
-        "size": 2805430,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.13/hearth-session-1.18.13.tar.gz",
+        "sha256": "d22954411452bb82006a2fecc322a0de89e2a0e9ad72ff85e11afbf4f5442352",
+        "size": 2820539,
         "notes": [
-          "Push to talk works on Hearth's desktop (it needs the next Mantel too)",
-          "Sticky, slow, bounce, toggle and mouse keys work on Hearth's desktop: Settings › Accessibility",
-          "The sign-in screen's controller helper stays quiet while you're signed in: Store › Session › Update sign-in",
+          "Dwell click works on Hearth's desktop: rest the pointer and it clicks (Settings › Accessibility)",
+          "Extra mouse buttons can be another click, a key or a shortcut (Settings › Mouse & touchpad)",
+          "Handheld Daemon goes off by itself on a PC that isn't a handheld, saving about 4% of the processor: Store › Session › Update sign-in",
           "Sign out and in again to use it"
         ]
       },
