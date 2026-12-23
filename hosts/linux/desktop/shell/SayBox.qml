@@ -31,6 +31,7 @@ Rectangle {
     property alias typing: field.activeFocus
     function focusIt() { field.forceActiveFocus(); }
     function say(t) { field.text = t; make(); }
+    function reset() { stop(); field.text = ""; did = ""; error = ""; cant = ""; }   // an editor opened again: nothing left over from last time
     function type(t) { field.text = t; field.cursorPosition = t.length; focusIt(); }   // these words, to go on from
     function make() {
         const t = field.text.trim();
@@ -133,7 +134,7 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            color: sb.error ? Theme.danger : Theme.muted
+            color: sb.error ? Theme.text : Theme.muted   // (red on the glass couldn't be read)
             font.family: Theme.font; font.pixelSize: 13
             text: sb.busy ? (sb.secs < 3 ? "Working on it…" : "Asking your AI… " + sb.secs + " s" + (sb.secs >= 25 ? ". If it's often slow, pick a faster one in Settings › AI › Describe it uses." : ""))
                 : sb.error ? sb.error

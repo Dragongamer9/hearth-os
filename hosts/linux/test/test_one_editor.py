@@ -71,6 +71,27 @@ class WaysIn(unittest.TestCase):
         for s in ('function onChangedFrom(', 'function undo()', 'function redo()', 'function putAllBack()'):
             self.assertIn(s, b)
 
+    def test_another_surface_is_opened_once_everything_has_followed(self):
+        # the first pictures: Build anything and the lock screen opened empty (what's worked out from the surface was still
+        # the last one's), and going back could have put a whole-screen layout's blocks on the desktop
+        b = read('BlockEditor.qml')
+        self.assertIn('onSurfChanged: reload()', b)
+        self.assertIn('onRoomChanged: reload()', b)
+        self.assertRegex(b, r'function reload\(\) \{ settling = true; draft = \[\];.*Qt\.callLater\(settled\); \}')
+        self.assertIn('if (settling) { close(); return; }', b, 'nothing is kept before it has opened')
+
+    def test_every_tab_of_an_item_is_in_the_part_that_scrolls(self):
+        q, depth, at = read('BarItemsEdit.qml'), 0, {}
+        for line in q.splitlines():
+            c = re.sub(r'//.*', '', re.sub(r'"(\\.|[^"\\])*"', '""', line))
+            m = re.search(r'visible: (iv\.forBlock && ed\.tab === "(\w+)"|iv\.forBar)$', line)
+            if m:
+                at[m.group(2) or 'bar'] = depth
+            depth += c.count('{') - c.count('}')
+        self.assertEqual(depth, 0)
+        self.assertEqual(sorted(at), ['bar', 'does', 'look', 'motion', 'place', 'shows', 'when'])
+        self.assertEqual(len(set(at.values())), 1, at)
+
     def test_a_looks_own_bar_settings_stay_when_one_is_changed(self):
         # Liquid Glass gives the bar its own settings; the first change of one used to drop the others
         self.assertIn('Theme.lookBar.own', read('BarDraft.qml'))

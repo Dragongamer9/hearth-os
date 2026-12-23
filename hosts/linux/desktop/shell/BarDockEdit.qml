@@ -669,9 +669,12 @@ PanelWindow {
         id: ea
         property string edge: "top"
         readonly property bool down: edge === "left" || edge === "right"
-        visible: root.shown && root.view === "items" && !grip.held && root.dragging === "" && T.panelClash(BarLayout.panels.map(p => Object.assign({}, p, { screen: p.screen || MainScreen.name })), draft.screenKey, edge, MainScreen.name, DeskState.barEdge, Theme.dockFloats) === ""
-        width: down ? 44 : 260; height: down ? 200 : 44
-        x: edge === "left" ? 8 : edge === "right" ? root.width - width - 8 : (root.width - width) / 2
+        visible: root.shown && root.view === "items" && (over >= 0 || !down && side >= 140) && !grip.held && root.dragging === "" && T.panelClash(BarLayout.panels.map(p => Object.assign({}, p, { screen: p.screen || MainScreen.name })), draft.screenKey, edge, MainScreen.name, DeskState.barEdge, Theme.dockFloats) === ""
+        // never over the sheet: beside it where there's room, and not there at all where there isn't (+ Add a panel is in it)
+        readonly property real over: (down ? edge === "left" ? sheet.x : root.width - sheet.x - sheet.width : edge === "top" ? sheet.y : root.height - sheet.y - sheet.height) - 60
+        readonly property real side: root.width - sheet.x - sheet.width - 32
+        width: down ? 44 : over >= 0 ? 260 : Math.min(200, side); height: down ? 200 : 44
+        x: edge === "left" ? 8 : edge === "right" ? root.width - width - 8 : over >= 0 ? (root.width - width) / 2 : sheet.x + sheet.width + 16
         y: edge === "top" ? 8 : edge === "bottom" ? root.height - height - 8 : (root.height - height) / 2
         Rectangle { anchors.fill: parent; radius: 16; color: eaMa.containsMouse ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.4) : Qt.rgba(0, 0, 0, 0.3); border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.5) }
         Text { anchors.centerIn: parent; text: ea.down ? "+" : "+ a panel here"; color: "white"; font.family: Theme.font; font.pixelSize: ea.down ? 20 : 14; font.weight: Font.DemiBold }

@@ -430,6 +430,7 @@ Item {
                     // a part with nothing to show right now (Files' details pane while it's closed)
                     visible: { const it = ed.ab.parts[po.pm.id]; return !po.pm.pane && ed.ab.alive(it) && !it.visible; }
                     anchors.centerIn: parent
+                    width: parent.width - 8; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     text: "Not showing now"
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 12
                 }

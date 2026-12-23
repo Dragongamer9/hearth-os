@@ -77,6 +77,7 @@ PanelWindow {
         draft = picked.list.slice(); past = []; ahead = []; putBack = false; menu = ""; galFocus = false;
         scope = picked.from === "every" ? "every" : "room";
         editing = true; r = 0; c = 0;
+        sayBox.reset();
     }
     onEditingChanged: SettingsNav.quickEditor = editing ? root : null
     function change(next) { if (JSON.stringify(next) === JSON.stringify(draft)) return; past = past.concat([draft]); ahead = []; draft = next; putBack = false; }
@@ -592,7 +593,7 @@ PanelWindow {
                 SayBox {
                     id: sayBox
                     Layout.fillWidth: true
-                    hint: "“add the VPN and take out dark mode” · “volume at the top”"
+                    hint: "“add the VPN and take out night light” · “volume at the top”"
                     context: () => Q.sayContext(root.draft)
                     onChanges: list => root.applySay(list)
                 }

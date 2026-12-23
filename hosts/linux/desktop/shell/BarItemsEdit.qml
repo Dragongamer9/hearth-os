@@ -265,7 +265,6 @@ Item {
                               onPicked: v => { ed.setLook({ pressed: v }, "pressed"); if (v === "own") ed.popup = "colour:pressedOwn"; } }
                     }
                 }
-                }
 
                 // ======== Shows: what's in it
                 Column {
@@ -566,6 +565,7 @@ Item {
                 TextBox { id: saveName; width: parent.width; text: ed.blk ? ed.nameOf(ed.blk.id) : ""; placeholder: "Its name" }
                 SmallBtn { label: "Save"; onClicked: ed.saveAsOwn(saveName.current()) }
                 }
+            }
             }
         }
     }

@@ -59,7 +59,7 @@ class Sheet(unittest.TestCase):
     def test_the_top_row_and_label(self):
         e = read('BlockEditor.qml')
         self.assertIn('.concat(ed.narrow && ed.surf !== "today" && ed.surf.indexOf("app.") !== 0 ? [] : [{ id: "today", t: "Today" }, { id: "app", t: "An app ▾" }])', e)
-        self.assertIn('text: "↶ " + (ed.narrow ? "View" : "Undo")', e)
+        self.assertIn('"↶ " + (ed.narrow ? "View" : "Undo")', e)
         self.assertIn('text: ed.scr ? "Keep this" : ed.narrow ? "Done · B" : "Done"', e)
         self.assertIn('ed.narrow ? bv.blk.w + "×" + bv.blk.h + " · LB/RB size"', e)
         self.assertIn('["A", "#3fbf6a", "add / put down"], ["✥", "#ffffff", "move"], ["LB RB", "#ffffff", "size"], ["X", "#3b82f6", "options"], ["Y", "#f2c14e", "blocks"]', e)

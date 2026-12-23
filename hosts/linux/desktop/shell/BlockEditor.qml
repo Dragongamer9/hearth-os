@@ -54,7 +54,7 @@ PanelWindow {
     property var given: null                        // {screen, title}: a layout to start from (set before surf)
     readonly property var self: ed
     ScreenEdit { id: se; ed: self }
-    function openWith(sf, layout, title) { given = layout ? { screen: layout, title: title || "" } : null; if (surf === sf) load(); else surf = sf; }
+    function openWith(sf, layout, title) { given = layout ? { screen: layout, title: title || "" } : null; if (surf === sf) reload(); else surf = sf; }
     function askScreen(t) { if (t) sayBox.say(t); else sayBox.focusIt(); }
     function startAgain() { const g = se.nothing(); openWith("screen", g, "Start from nothing"); }
     function opened(list) { draft = list; pages = 1; page = 0; hist = B.history(); picked = (list.find(b => b.kind === "scr:weather" && se.lock) || list[0] || { id: "" }).id; inspect = false; optionsOpen = false; }
@@ -91,12 +91,17 @@ PanelWindow {
     onSayingChanged: if (saying) Qt.callLater(sayBox.focusIt)
     Component.onCompleted: { picked = pick; load(); SettingsNav.blockEditor = ed; shownAnim.start(); keys.forceActiveFocus(); }
     Component.onDestruction: if (SettingsNav.blockEditor === ed) SettingsNav.blockEditor = null
-    onRoomChanged: load()
+    // Another room or surface: what's worked out from it (the grid, whether it's a whole-screen layout) hasn't followed yet
+    // in here, so it's opened a moment later; until then there's nothing to keep.
+    property bool settling: false
+    function reload() { settling = true; draft = []; hist = B.history(); preview = null; Qt.callLater(settled); }
+    function settled() { if (!settling) return; settling = false; load(); }
+    onRoomChanged: reload()
     // (the window has no size for a moment when it opens: load again once it has, never fitting to a 0 × 0 grid)
     readonly property bool sized: width > 200 && height > 200
     readonly property string gridKey: sized ? grid.cols + "x" + grid.rows : ""
-    onGridKeyChanged: if (sized && !scr && hist.past.length === 0) load()
-    onSurfChanged: load()
+    onGridKeyChanged: if (sized && !settling && !scr && hist.past.length === 0) load()
+    onSurfChanged: reload()
 
     readonly property bool dirty: hist.past.length > 0
     function change(next, note) {
@@ -108,6 +113,7 @@ PanelWindow {
     function undo() { const u = B.undo(hist, now()); if (u) { hist = u.h; was(u.state); } }
     function redo() { const r = B.redo(hist, now()); if (r) { hist = r.h; was(r.state); } }
     function finish() {
+        if (settling) { close(); return; }
         if (scr) { se.keep(""); return; }
         if (dirty || BlockStore.surface(room, surf).density !== density || BlockStore.surface(room, surf).pages !== pages)
             BlockStore.keep(room, surf, draft, { pages: pages, density: density });
@@ -313,6 +319,7 @@ PanelWindow {
 
     // ---- look and size: a wide screen (desk-03) or a narrow one (hand-3: the sheet below); never smaller than readable
     readonly property bool narrow: width < 1600
+    readonly property bool tight: scr && !narrow && width < 2200   // a whole-screen layout has more in its top bar
     readonly property real u: narrow ? 1 : Math.min(1.25, width / 1920)
     readonly property int edge: Math.round(28 * u)
     readonly property int barH: Math.round(64 * u)
@@ -750,11 +757,11 @@ PanelWindow {
                         }
                     }
                 }
-                Chip { visible: ed.surf !== "screen"; lit: true; text: (ed.narrow ? "" : "Room: ") + (ed.room === "*" ? "Every room" : (Activities.list.find(a => a.id === ed.room) || { name: "Desk" }).name) + " ▾"; onClicked: ed.menu = ed.menu === "room" ? "" : "room" }
+                Chip { visible: ed.surf !== "screen"; lit: true; text: (ed.narrow || ed.scr ? "" : "Room: ") + (ed.room === "*" ? "Every room" : (Activities.list.find(a => a.id === ed.room) || { name: "Desk" }).name) + " ▾"; onClicked: ed.menu = ed.menu === "room" ? "" : "room" }
                 Chip { visible: ed.surf === "desktop" && (!ed.narrow || ed.pages > 1); text: "Page " + (ed.page + 1) + " of " + ed.pages + " · +"; onClicked: { ed.pages = Math.min(9, ed.pages + 1); ed.page = ed.pages - 1; } }
                 Item { Layout.fillWidth: true; implicitWidth: 10 }
-                Chip { text: "↶ " + (ed.narrow ? "View" : "Undo"); enabled2: ed.hist.past.length > 0; why: "Nothing to undo yet"; onClicked: ed.undo() }
-                Chip { visible: !ed.narrow; text: "↷ Redo"; enabled2: ed.hist.future.length > 0; why: "Nothing to redo"; onClicked: ed.redo() }
+                Chip { text: ed.tight ? "↶" : "↶ " + (ed.narrow ? "View" : "Undo"); enabled2: ed.hist.past.length > 0; why: "Nothing to undo yet"; onClicked: ed.undo() }
+                Chip { visible: !ed.narrow; text: ed.tight ? "↷" : "↷ Redo"; enabled2: ed.hist.future.length > 0; why: "Nothing to redo"; onClicked: ed.redo() }
                 Chip { visible: ed.scr; text: ed.narrow ? "Try it" : se.lock ? "Try it (locks for real)" : "Try it full screen"; onClicked: se.tryIt() }
                 Chip { visible: ed.surf === "screen" && !ed.narrow; text: "Share it"; onClicked: se.share() }
                 Chip { visible: ed.scr; text: "Cancel"; onClicked: ed.putBack() }
