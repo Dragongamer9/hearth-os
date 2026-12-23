@@ -6,11 +6,11 @@ sub() { # url, sha256, where
   local d; d="$(fetch "$1" "$2" | tail -1)"; [ -d "$d" ] || exit 1
   rm -rf "${gs:?}/$3"; mkdir -p "$(dirname "$gs/$3")"; mv "$d" "$gs/$3"
 }
-sub https://github.com/Joshua-Ashton/reshade/archive/696b14cd6006ae9ca174e6164450619ace043283.tar.gz first src/reshade
-sub https://github.com/Joshua-Ashton/vkroots/archive/5106d8a0df95de66cc58dc1ea37e69c99afc9540.tar.gz first subprojects/vkroots
-sub https://github.com/Joshua-Ashton/wlroots/archive/c08d99437ec8bb56a703f04ad1ef199502c62d10.tar.gz first subprojects/wlroots
-sub https://gitlab.freedesktop.org/emersion/libliftoff/-/releases/v0.5.0/downloads/libliftoff-0.5.0.tar.gz first subprojects/libliftoff
-sub https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.304.0.tar.gz 2a563c9dd926c804d91d7b84c59516678ccb32d039038049fc20eb22547c88fb thirdparty/SPIRV-Headers
+sub https://github.com/Joshua-Ashton/reshade/archive/696b14cd6006ae9ca174e6164450619ace043283.tar.gz 3aa6feda7773cc8ffa8fb012fe95e6207c776101e29198d0e0d34a0c5e339f6a src/reshade
+sub https://github.com/Joshua-Ashton/vkroots/archive/5106d8a0df95de66cc58dc1ea37e69c99afc9540.tar.gz 37b77586e91f7ebee70380dcddd73bf01ae4acef1053e6be41d0485ede022422 subprojects/vkroots
+sub https://github.com/Joshua-Ashton/wlroots/archive/c08d99437ec8bb56a703f04ad1ef199502c62d10.tar.gz d1e5bc9a14be16150256a13d443d87cad4ec7dc7619469201cfe6e81a76f7836 subprojects/wlroots
+sub https://gitlab.freedesktop.org/emersion/libliftoff/-/releases/v0.5.0/downloads/libliftoff-0.5.0.tar.gz e29af0c9dc765916c1f192f118efffc947af6600178b04d5bccca1901246f83b subprojects/libliftoff
+sub https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.304.0.tar.gz 162b864ebaf339d66953fc2c4ad974bc4f453e0f04155cd3755a85e33f408eee thirdparty/SPIRV-Headers
 cd "$gs"
 # stb and glm: gamescope's own wrap files name the commit. Fetched here at that commit (the same check as every other
 # download); a wrap that names a release file has its sha256 in it, which Meson checks.
