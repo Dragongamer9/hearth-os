@@ -27,6 +27,11 @@ run settings-sections-75-search hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-se
 # everything a PC can have: the handheld, Thunderbolt and drawing tablet rows
 run settings-sections-76-system-all hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS_ALL=1 "$BIN/hearth-settings-app" --page sec-system
 run settings-sections-77-tablet hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS_ALL=1 "$BIN/hearth-settings-app" --page tablet
+# On Firebox: push to talk, and the typing help with sticky and slow keys on (kaccessrc, as Settings writes it)
+run settings-sections-78-push-to-talk-firebox hearth-settings 0 env "$SEC_ENV" FIREBOX_KEY_PAIRS=1 "$BIN/hearth-settings-app" --page push-to-talk
+KEYS_HOME=/tmp/sec-keys && rm -rf "$KEYS_HOME" && mkdir -p "$KEYS_HOME"
+printf '[Keyboard]\nStickyKeys=true\nSlowKeys=true\nSlowKeysDelay=400\n\n[Mouse]\nMouseKeys=true\n' > "$KEYS_HOME/kaccessrc"
+run settings-sections-79-typing-help hearth-settings 0 env "$SEC_ENV" FIREBOX_ACCESS=1 XDG_CONFIG_HOME="$KEYS_HOME" "$BIN/hearth-settings-app" --page accessibility:from:22
 # Your devices with Tailscale and Hearth Link as one list (board 3): a pretend Hearth Link answering for this CI PC
 FAKE_SHELL=/tmp/sec-shell
 rm -rf "$FAKE_SHELL" && mkdir -p "$FAKE_SHELL"
