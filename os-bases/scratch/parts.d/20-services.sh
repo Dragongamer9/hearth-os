@@ -72,9 +72,11 @@ ln -sf /etc/ssl/certs/ca-certificates.crt "$root/etc/pki/tls/certs/ca-bundle.crt
 (cd "$root/etc/ssl/certs" && awk '/BEGIN CERTIFICATE/{n++} n{print > sprintf("ca-%03d.pem", n)}' ca-certificates.crt && openssl rehash . 2>/dev/null)
 [ "$(find "$root/etc/ssl/certs" -name '*.0' | wc -l)" -gt 100 ] || { echo "error: the certificates didn't unpack"; exit 1; }
 
-# --- choices on the data partition: /etc leads there (hearth-sys writes them; a missing one means the default)
-for f in localtime hostname locale.conf vconsole.conf machine-info ufw; do rm -rf "$root/etc/$f"; ln -sfn "/var/lib/hearth/system/$f" "$root/etc/$f"; done
-mkdir -p "$root/etc/default"; ln -sfn /var/lib/hearth/system/ufw-default "$root/etc/default/ufw"; ln -sfn /var/lib/hearth/system/locale.conf "$root/etc/default/locale"
+# --- choices: in /etc (hearth-init keeps its changes on the data partition); UTC until a time zone is picked. The firewall's are
+# in /var/lib/hearth/system.
+ln -sfn ../usr/share/zoneinfo/UTC "$root/etc/localtime"
+ln -sfn /var/lib/hearth/system/ufw "$root/etc/ufw"
+mkdir -p "$root/etc/default"; ln -sfn /var/lib/hearth/system/ufw-default "$root/etc/default/ufw"; ln -sfn ../locale.conf "$root/etc/default/locale"
 
 # --- languages: American English and a few more, made with the build machine's localedef (the same glibc) from Hearth's own sources
 if [ -d "$sys/usr/share/i18n/locales" ]; then

@@ -1,4 +1,4 @@
-//! org.freedesktop.hostname1: this PC's name (/etc/hostname, a link to the data partition) and what kind of PC it is.
+//! org.freedesktop.hostname1: this PC's name (/etc/hostname) and what kind of PC it is.
 //! The name is also put in /etc/hosts, so the PC can always look itself up.
 
 use crate::{auth, store};
