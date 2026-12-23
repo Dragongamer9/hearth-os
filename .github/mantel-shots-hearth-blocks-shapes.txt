@@ -1,0 +1,13 @@
+# Blocks' shapes: today's cards first (taken before and after the split: they must be the same), then the worlds.
+card-0-clear=notify unpopAll
+card-1-page-1=blocks page 0
+card-2-page-2=blocks page 1
+card-3-page-3=blocks page 2
+card-4-page-4=blocks page 3
+hd-card-5-page-1=blocks page 0
+hd-card-6-page-2=blocks page 1
+hh-card-7-page-1=blocks page 0
+hh-card-8-page-2=blocks page 1
+card-9-editor=blocks edit
+card-9b-editor-state=blocks state
+card-9c-editor-shut=blocks done
