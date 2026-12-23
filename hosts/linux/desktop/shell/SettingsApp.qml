@@ -12,6 +12,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import "settings-pages.js" as Reg
 
 Scope {
@@ -49,14 +50,28 @@ Scope {
     Process {
         id: rustSettings
         property double started: 0
-        onExited: code => { if (code !== 0 && Date.now() - started < 3000) { app.rustFailed = true; app.openQml(command[2] || ""); } }
+        property var next: null   // the page asked for while Settings was open: it opens again there, in front (never a second window)
+        onExited: code => {
+            if (next !== null) { const p = next; next = null; app.startRust(p); return; }
+            if (code !== 0 && Date.now() - started < 3000) { app.rustFailed = true; app.openQml(command[2] || ""); }
+        }
+    }
+    function startRust(p) {
+        rustSettings.command = ["hearth-settings-app", "--page", p || "home"];
+        rustSettings.started = Date.now();
+        rustSettings.running = true;
     }
     function open(p) {
         if (rustHere && !rustFailed) {
-            if (rustSettings.running) { Quickshell.execDetached(["hearth-settings-app", "--page", p || "home"]); return; }
-            rustSettings.command = ["hearth-settings-app", "--page", p || "home"];
-            rustSettings.started = Date.now();
-            rustSettings.running = true;
+            // (Home server's pages are a window of their own beside it: hearth-settings-app does that)
+            const e = Reg.page(Reg.resolve(String(p || "home").split(":")[0]));
+            if (!rustSettings.running) startRust(p);
+            else if (!p) {      // only "Settings": the one that's open comes to the front, on the page it's on
+                const w = ToplevelManager.toplevels.values.find(x => /hearth-settings/.test(x.appId || ""));
+                if (w) w.activate(); else { rustSettings.next = "home"; rustSettings.running = false; }
+            }
+            else if (e && e.cat === "hs") Quickshell.execDetached(["hearth-settings-app", "--page", p]);
+            else { rustSettings.next = p || "home"; rustSettings.running = false; }
             return;
         }
         openQml(p);

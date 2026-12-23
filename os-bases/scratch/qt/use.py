@@ -88,6 +88,11 @@ class Hand(Pc):
                 break
             del fails[before:]
             time.sleep(5)
+        if not os.path.exists(name + '.png'):
+            check('the screen can still be pictured (%s)' % name, False)
+            t = pc_state(self)
+            print(t[-6000:], flush=True)
+            finish()
         with open(name + '.png', 'rb') as f:
             b = f.read(24)
         self.w, self.h = int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
@@ -115,6 +120,11 @@ class Hand(Pc):
         if p:
             self.click(*p)
         return bool(p)
+
+
+def pc_state(p):
+    """What there is to say when the desktop has gone: memory, programs, the kernel's last words."""
+    return p.run('free -m; ps -eo rss=,user=,args= --sort=-rss | cut -c1-140 | head -25; dmesg | tail -15; tail -20 /home/chris/.local/share/nimbus/session.log; cat /run/user/1000/firebox-fallback', 60)[0]
 
 
 pc = Hand('use', ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK])
@@ -154,7 +164,7 @@ def settle():
         pc.see('pages/list')
         if pc.shows('Pick your browser'):
             say('"Pick your browser" is asked: Hearth Browser')
-            pc.press('Hearth Browser')
+            pc.click(pc.w * 0.34, pc.h * 0.55)      # (its card, on the left)
         elif pc.shows('nearly full'):
             pc.press('Cancel')
         else:
@@ -201,10 +211,20 @@ if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up 
 time.sleep(12)
 pc.see('hearth-scratch-use-01-desktop')
 say('screen %dx%d; warnings so far %d' % (pc.w, pc.h, warnings()))
+say('its settings: ' + pc.run(as_me('tr "\\0" "\\n" < /proc/$(pgrep -u %s -x quickshell | head -1)/environ | grep -E "^(LANG|LC_|XDG_|QT_|HEARTH|NIMBUS|PATH|XCURSOR|GTK)" | sort | tr "\\n" " "' % ME))[0])
+say('what Mantel said while starting:')
+seen = set()
+for x in pc.run('head -400 /run/user/1000/nimbus-shell.log', 60)[0].split('\n'):
+    x = re.sub(r'\x1b\[[0-9;]*m', '', x).strip()
+    if not x.startswith(('INFO', 'DEBUG')) and x not in seen and len(seen) < 70:
+        seen.add(x)
+        print('  START ' + x[:300], flush=True)
 pc.take_mouse()
 pc.point(pc.w / 2, pc.h / 2)
 
 # ---- a first look: whatever covers the desktop is closed the way a person would (Esc)
+if os.environ.get('USE_CPU'):      # (a system built before hearth-ui knew a virtual machine's card)
+    pc.run(as_me('mkdir -p ~/.config/hearth; echo cpu > ~/.config/hearth/apps-renderer'))
 time.sleep(45)
 settle()
 
@@ -261,7 +281,7 @@ time.sleep(1)
 pc.key('meta_l-i')
 time.sleep(4)
 pc.see('hearth-scratch-use-08-settings')
-for word, on in (('Personalization', 'Wallpaper'), ('Network', 'Wi-Fi'), ('Accounts', 'Users'), ('Updates', 'version'), ('System', 'Display')):
+for word, on in (('Personalization', 'Look'), ('Network', 'Wi-Fi'), ('Accounts', 'Your account'), ('Updates', 'Hearth OS'), ('System', 'Display')):
     pc.see('pages/list')
     if check('"%s" is in Settings\' list' % word, pc.press(word, right=pc.w * 0.3), pc.words[:300]):
         time.sleep(1.5)
@@ -283,6 +303,9 @@ for n, (page, label) in enumerate(PAGES):
     word = max(re.findall(r'[A-Za-z]{3,}', label) or [label], key=len)
     if len(pc.words) < 60 or not pc.shows(word):
         check('Settings › ' + label, False, pc.words[:260])
+    many = pc.run('pgrep -u %s -xc hearth-settings' % ME)[0]
+    if many.isdigit() and int(many) > 1 and 'windows' not in ' '.join(fails):
+        check('one Settings window, not %s' % many, False)
     for x in said[:4]:
         print('    %s: %s' % (page, x), flush=True)
 say('%d pages of Settings opened' % len(PAGES))
