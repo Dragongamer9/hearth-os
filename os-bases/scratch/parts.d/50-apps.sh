@@ -30,7 +30,10 @@ fi
 # Programs the apps look for in /usr/lib/gnupg and Flatpak's settings.
 mkdir -p "$root/etc/flatpak/remotes.d" "$root/etc/xdg" "$root/usr/share/applications"
 # Flathub, as on Debian, for everyone, with its own signing key inside (Flatpak checks every app against it).
-[ -f "$here/apps/flathub.flatpakrepo" ] && cp "$here/apps/flathub.flatpakrepo" "$root/etc/flatpak/remotes.d/flathub.flatpakrepo"
+if [ -f "$here/apps/flathub.flatpakrepo" ]; then cp "$here/apps/flathub.flatpakrepo" "$root/etc/flatpak/remotes.d/flathub.flatpakrepo"
+else   # (only until the first build has said what it holds: then it's kept here, so the key can't change by itself)
+  curl -fsSL --retry 3 -o "$root/etc/flatpak/remotes.d/flathub.flatpakrepo" https://dl.flathub.org/repo/flathub.flatpakrepo && { echo "FLATHUB-FILE-BEGIN"; cat "$root/etc/flatpak/remotes.d/flathub.flatpakrepo"; echo; echo "FLATHUB-FILE-END"; } || ap_warn "Flathub's file couldn't be fetched"
+fi
 
 # "For everyone on this PC" in the Store: Flatpak's helper, started by the message bus when asked, polkit asking first. The
 # bus starts it through its own small program, which needs to be root's; the helper downloads as an account of its own.
