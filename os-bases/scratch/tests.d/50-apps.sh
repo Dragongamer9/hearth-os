@@ -4,7 +4,7 @@
 #   50-apps.sh OUT
 set -euo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; top="$PWD"
-w="$(mktemp -d)"; trap 'rm -rf "$w"' EXIT
+w="$(mktemp -d)"; trap 'sudo rm -rf "$w"' EXIT
 sudo apt-get install -y -qq flatpak ostree squashfs-tools imagemagick >/dev/null 2>&1 || sudo apt-get install -y -qq flatpak ostree imagemagick
 mkdir -p "$w/r"
 # A test AppImage: AppImage's own runtime (pinned; it's what every AppImage begins with) and a small script.
@@ -42,7 +42,7 @@ cp /run/apps-full.log /run/apps-check/
 for l in /run/log/*.log; do echo "=== $l"; tail -n 40 "$l"; done > /run/apps-check/system.log 2>&1
 sync; poweroff
 S
-mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp xz -noappend -quiet -p "etc/hearth/services/zz-apps-check.service f 644 0 0 cat $w/check.service" -p "etc/hearth/apps-check.sh f 644 0 0 cat $w/check.sh" >/dev/null
+sudo mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp xz -noappend -quiet -p "etc/hearth/services/zz-apps-check.service f 644 0 0 cat $w/check.service" -p "etc/hearth/apps-check.sh f 644 0 0 cat $w/check.sh" >/dev/null
 accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 timeout 2400 qemu-system-x86_64 "${accel[@]}" -m 8192 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci -serial file:"$top/test-50-apps-boot.log" -no-reboot \
   -nic user,model=virtio-net-pci -device intel-hda -device hda-duplex -kernel "$out/bzImage" \
