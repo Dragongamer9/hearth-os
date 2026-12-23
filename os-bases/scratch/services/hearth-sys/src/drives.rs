@@ -1,10 +1,10 @@
 //! org.freedesktop.UDisks2, the part Hearth uses: every disk and what's on it, opening and closing a drive, disc images
-//! (a loop device), and taking a drive out safely. Erasing, formatting and changing partitions are refused with plain
-//! words: nothing here can change what's on a disk. Hearth's own partitions (HEARTH-*) are shown and never touched.
+//! (a loop device), taking a drive out safely, and formatting, renaming and checking (format.rs), which the drive Hearth
+//! runs from is always refused. Changing a partition's size isn't here yet, and says so.
 //!
 //! Also fun.hearth.System1: the screen's brightness for the person at the PC (brightnessctl).
 
-use crate::{auth, store};
+use crate::{auth, format, smart, store};
 use hearth_init::drives as letters;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -157,7 +157,7 @@ fn unescape(s: &str) -> String {
 }
 
 /// Where a device is open (its number, "8:1", in mountinfo).
-fn mounted_at(info: &str, number: &str) -> Vec<String> {
+pub fn mounted_at(info: &str, number: &str) -> Vec<String> {
     info.lines()
         .filter_map(|l| {
             let f: Vec<&str> = l.split(' ').collect();
@@ -214,7 +214,8 @@ fn open_drive(i: &Info, uid: u32, read_only: bool) -> Result<String, fdo::Error>
         return Err(fdo::Error::AccessDenied("That's Hearth's own partition".into()));
     }
     if let Some(at) = mounts_of(&i.name).first() {
-        return Err(fdo::Error::Failed(format!("{} is already open at {at}", i.dev())));
+        // hearth-drives opens drives by itself: asked just after, this is where it is.
+        return Ok(at.clone());
     }
     let fs = match i.kind.as_str() {
         "ntfs" => "ntfs3",
@@ -263,7 +264,52 @@ fn close_drive(i: &Info, force: bool) -> Result<(), fdo::Error> {
     Ok(())
 }
 
-const NO: &str = "Hearth from scratch can't erase, format or change partitions yet: nothing was changed";
+const NO: &str = "Hearth from scratch can't do that to a drive yet. Nothing was changed.";
+/// Before anything that changes a drive: is it one that may be (the drive Hearth runs from isn't, whoever asks), and may this
+/// person? Sticks and cards are for whoever is at the PC; a drive inside it asks for an administrator's password.
+async fn may_change(name: &str, options: &Options, conn: &Connection, hdr: &Header<'_>) -> fdo::Result<()> {
+    format::Pc::now().guard(name).map_err(fdo::Error::AccessDenied)?;
+    let disk = look_disk(name);
+    let outside = Drive(disk.clone()).usb().is_some() || sysread(&disk, "removable") == "1" || disk.starts_with("mmcblk");
+    auth::check(conn, hdr, if outside { "org.freedesktop.udisks2.modify-device" } else { "org.freedesktop.udisks2.modify-device-system" }, ask(options), outside).await
+}
+
+fn look_disk(name: &str) -> String {
+    let real = std::fs::canonicalize(sys(name)).unwrap_or_default();
+    if real.join("partition").exists() { real.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default() } else { name.into() }
+}
+
+/// Long work off the bus's own thread, so everything else goes on answering.
+async fn work<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> fdo::Result<T> {
+    let (tx, rx) = async_channel::bounded(1);
+    std::thread::spawn(move || {
+        let _ = tx.send_blocking(f());
+    });
+    rx.recv().await.unwrap_or_else(|_| Err("it stopped in the middle".into())).map_err(fdo::Error::Failed)
+}
+
+fn text(o: &Options, k: &str) -> String {
+    o.get(k).and_then(|v| <&str>::try_from(v).ok()).unwrap_or("").to_string()
+}
+
+/// What the bus shows about a disk's devices is looked at anew.
+async fn look_again(disk: &str, conn: &Connection) {
+    update(conn).await;
+    KNOWN.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().filter(|(n, _)| n.starts_with(disk)).for_each(|(_, v)| v.0 = "changed".into());
+    update(conn).await;
+}
+
+/// Makes a file system on a device for who asks, and waits for it to be on the bus.
+async fn make(name: String, fs: String, o: Options, conn: &Connection, hdr: &Header<'_>) -> fdo::Result<()> {
+    let uid = auth::sender_uid(conn, hdr).await?;
+    let mine = matches!(o.get("take-ownership").map(|v| bool::try_from(v)), Some(Ok(true)));
+    let owner = if mine { let p = person(uid); (p.1, p.2) } else { (0, 0) };
+    let (n, label, zero) = (name.clone(), text(&o, "label"), text(&o, "erase") == "zero");
+    let r = work(move || format::format(&n, &format::Wish { fs: &fs, label: &label, zero, owner })).await;
+    look_again(&look_disk(&name), conn).await;
+    r
+}
+
 fn no() -> fdo::Error {
     fdo::Error::NotSupported(NO.into())
 }
@@ -277,22 +323,22 @@ impl Manager {
     }
     #[zbus(property)]
     fn supported_filesystems(&self) -> Vec<String> {
-        Vec::new()
+        ["vfat", "exfat", "ntfs", "ext4", "btrfs"].iter().filter(|f| format::can_make(f).0).map(|f| f.to_string()).collect()
     }
     fn get_block_devices(&self, _options: Options) -> Vec<OwnedObjectPath> {
         present().keys().map(|n| object(&block_path(n))).collect()
     }
-    fn can_format(&self, _kind: String) -> (bool, String) {
-        (false, String::new())
+    fn can_format(&self, kind: String) -> (bool, String) {
+        if kind == "gpt" || kind == "dos" || kind == "empty" { (true, String::new()) } else { format::can_make(&kind) }
     }
     fn can_resize(&self, _kind: String) -> (bool, u64, String) {
         (false, 0, String::new())
     }
-    fn can_check(&self, _kind: String) -> (bool, String) {
-        (false, String::new())
+    fn can_check(&self, kind: String) -> (bool, String) {
+        (matches!(kind.as_str(), "vfat" | "exfat" | "ntfs" | "ext4" | "btrfs"), String::new())
     }
-    fn can_repair(&self, _kind: String) -> (bool, String) {
-        (false, String::new())
+    fn can_repair(&self, kind: String) -> (bool, String) {
+        (matches!(kind.as_str(), "vfat" | "exfat" | "ntfs" | "ext4"), String::new())
     }
     async fn loop_setup(&self, fd: OwnedFd, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<OwnedObjectPath> {
         auth::check(conn, &hdr, "org.freedesktop.udisks2.loop-setup", ask(&options), true).await?;
@@ -451,8 +497,13 @@ impl Block {
     fn hint_name(&self) -> String {
         self.0.part.as_ref().map(|p| p.name.clone()).unwrap_or_default()
     }
-    fn format(&self, _kind: String, _options: Options) -> fdo::Result<()> {
-        Err(no())
+    async fn format(&self, kind: String, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        make(self.0.name.clone(), kind, options, conn, &hdr).await
+    }
+    /// "Open by itself at every start" is what hearth-drives does with every drive already, at its letter.
+    fn add_configuration_item(&self, item: (String, HashMap<String, OwnedValue>), _options: Options) -> fdo::Result<()> {
+        if item.0 == "fstab" && !self.0.hearths() { Ok(()) } else { Err(no()) }
     }
     fn rescan(&self, _options: Options) -> fdo::Result<()> {
         KNOWN.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0.name);
@@ -481,17 +532,25 @@ impl Filesystem {
         auth::check(conn, &hdr, "org.freedesktop.udisks2.filesystem-mount", ask(&options), true).await?;
         close_drive(&self.0, matches!(options.get("force").map(|v| bool::try_from(v)), Some(Ok(true))))
     }
-    fn set_label(&self, _label: String, _options: Options) -> fdo::Result<()> {
-        Err(no())
+    async fn set_label(&self, label: String, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let (n, fs, at) = (self.0.name.clone(), self.0.kind.clone(), mounts_of(&self.0.name).first().cloned());
+        let r = work(move || format::rename(&n, &fs, &label, at.as_deref())).await;
+        look_again(&self.0.name, conn).await;
+        r
     }
     fn resize(&self, _size: u64, _options: Options) -> fdo::Result<()> {
         Err(no())
     }
-    fn check(&self, _options: Options) -> fdo::Result<bool> {
-        Err(no())
+    async fn check(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<bool> {
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let (n, fs) = (self.0.name.clone(), self.0.kind.clone());
+        work(move || format::check(&n, &fs, false)).await
     }
-    fn repair(&self, _options: Options) -> fdo::Result<bool> {
-        Err(no())
+    async fn repair(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<bool> {
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let (n, fs) = (self.0.name.clone(), self.0.kind.clone());
+        work(move || format::check(&n, &fs, true)).await
     }
 }
 
@@ -538,8 +597,12 @@ impl Partition {
     fn is_contained(&self) -> bool {
         false
     }
-    fn delete(&self, _options: Options) -> fdo::Result<()> {
-        Err(no())
+    async fn delete(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let n = self.0.name.clone();
+        let r = work(move || format::delete(&n)).await;
+        look_again(&self.0.disk, conn).await;
+        r
     }
     fn resize(&self, _size: u64, _options: Options) -> fdo::Result<()> {
         Err(no())
@@ -557,11 +620,22 @@ impl PartitionTable {
     fn partitions(&self) -> Vec<OwnedObjectPath> {
         present().keys().filter(|n| **n != self.0.name && sys(&self.0.name).join(n).exists()).map(|n| object(&block_path(n))).collect()
     }
-    fn create_partition(&self, _offset: u64, _size: u64, _kind: String, _name: String, _options: Options) -> fdo::Result<OwnedObjectPath> {
-        Err(no())
+    async fn create_partition(&self, offset: u64, size: u64, _kind: String, _name: String, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<OwnedObjectPath> {
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let (disk, table) = (self.0.name.clone(), self.0.table.clone());
+        let n = work(move || format::create(&disk, &table, offset, size, "exfat")).await?;
+        look_again(&self.0.name, conn).await;
+        Ok(object(&block_path(&n)))
     }
-    fn create_partition_and_format(&self, _offset: u64, _size: u64, _kind: String, _name: String, _options: Options, _format: String, _format_options: Options) -> fdo::Result<OwnedObjectPath> {
-        Err(no())
+    #[allow(clippy::too_many_arguments)]
+    async fn create_partition_and_format(&self, offset: u64, size: u64, _kind: String, _name: String, options: Options, format: String, format_options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<OwnedObjectPath> {
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        // Wrong words are said before anything is made.
+        format::label(&format, &text(&format_options, "label")).map_err(fdo::Error::InvalidArgs)?;
+        let (disk, table, fs) = (self.0.name.clone(), self.0.table.clone(), format.clone());
+        let n = work(move || format::create(&disk, &table, offset, size, &fs)).await?;
+        make(n.clone(), format, format_options, conn, &hdr).await?;
+        Ok(object(&block_path(&n)))
     }
 }
 
@@ -707,11 +781,114 @@ impl Drive {
     }
 }
 
+type Attributes = Vec<(u8, String, u16, i32, i32, i32, i64, i32, HashMap<String, OwnedValue>)>;
+
+pub struct Ata(String);
+#[interface(name = "org.freedesktop.UDisks2.Drive.Ata")]
+impl Ata {
+    #[zbus(property)]
+    fn smart_supported(&self) -> bool {
+        smart::of(&self.0).supported
+    }
+    #[zbus(property)]
+    fn smart_enabled(&self) -> bool {
+        smart::of(&self.0).enabled
+    }
+    #[zbus(property)]
+    fn smart_updated(&self) -> u64 {
+        smart::of(&self.0).updated
+    }
+    #[zbus(property)]
+    fn smart_failing(&self) -> bool {
+        smart::of(&self.0).failing
+    }
+    #[zbus(property)]
+    fn smart_temperature(&self) -> f64 {
+        smart::of(&self.0).kelvin
+    }
+    #[zbus(property)]
+    fn smart_power_on_seconds(&self) -> u64 {
+        smart::of(&self.0).hours * 3600
+    }
+    #[zbus(property)]
+    fn smart_num_attributes_failing(&self) -> i32 {
+        smart::of(&self.0).failing_attributes
+    }
+    #[zbus(property)]
+    fn smart_num_bad_sectors(&self) -> i64 {
+        smart::of(&self.0).bad_sectors
+    }
+    #[zbus(property)]
+    fn smart_selftest_status(&self) -> String {
+        smart::of(&self.0).selftest
+    }
+    #[zbus(property)]
+    fn smart_selftest_percent_remaining(&self) -> i32 {
+        smart::of(&self.0).selftest_left
+    }
+    fn smart_get_attributes(&self, _options: Options) -> Attributes {
+        smart::of(&self.0).attributes.into_iter().map(|a| (a.id, a.name, a.flags, a.value, a.worst, a.threshold, a.pretty, a.unit, HashMap::new())).collect()
+    }
+    fn smart_update(&self, _options: Options) {
+        smart::forget(&self.0);
+    }
+    fn smart_selftest_start(&self, _kind: String, _options: Options) -> fdo::Result<()> {
+        Err(no())
+    }
+}
+
+pub struct Nvme(String);
+#[interface(name = "org.freedesktop.UDisks2.NVMe.Controller")]
+impl Nvme {
+    #[zbus(property)]
+    fn smart_updated(&self) -> u64 {
+        smart::of(&self.0).updated
+    }
+    #[zbus(property)]
+    fn smart_critical_warning(&self) -> Vec<String> {
+        smart::of(&self.0).warnings
+    }
+    #[zbus(property)]
+    fn smart_power_on_hours(&self) -> u64 {
+        smart::of(&self.0).hours
+    }
+    #[zbus(property)]
+    fn smart_temperature(&self) -> u16 {
+        smart::of(&self.0).kelvin as u16
+    }
+    #[zbus(property)]
+    fn smart_percent_used(&self) -> u8 {
+        smart::of(&self.0).percent_used
+    }
+    #[zbus(property)]
+    fn smart_selftest_status(&self) -> String {
+        smart::of(&self.0).selftest
+    }
+    #[zbus(property)]
+    fn smart_selftest_percent_remaining(&self) -> i32 {
+        smart::of(&self.0).selftest_left
+    }
+    fn smart_get_attributes(&self, _options: Options) -> HashMap<String, OwnedValue> {
+        let h = smart::of(&self.0);
+        [("avail_spare", OwnedValue::from(h.spare)), ("spare_thresh", h.spare_threshold.into()), ("percent_used", h.percent_used.into()), ("media_errors", h.media_errors.into()), ("unsafe_shutdowns", h.unsafe_shutdowns.into()), ("power_cycles", h.power_cycles.into())]
+            .into_iter().map(|(k, v)| (k.to_string(), v)).collect()
+    }
+    fn smart_update(&self, _options: Options) {
+        smart::forget(&self.0);
+    }
+    fn smart_selftest_start(&self, _kind: String, _options: Options) -> fdo::Result<()> {
+        Err(no())
+    }
+}
+
 /// What's shown on the bus now: device -> (what tells a change, what it was).
 static KNOWN: Mutex<BTreeMap<String, (String, Info)>> = Mutex::new(BTreeMap::new());
 
 /// Makes the bus show the devices there are now.
 pub async fn update(conn: &Connection) {
+    // One at a time: a look started before a change mustn't end after it.
+    static ONE: async_lock::Mutex<()> = async_lock::Mutex::new(());
+    let _one = ONE.lock().await;
     let now = present();
     let known: BTreeMap<String, (String, Info)> = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if now.len() == known.len() && now.iter().all(|(n, s)| known.get(n).is_some_and(|(k, _)| k == s)) {
@@ -738,6 +915,8 @@ pub async fn update(conn: &Connection) {
     let gone: Vec<String> = std::mem::take(&mut *DROP.lock().unwrap_or_else(|e| e.into_inner()));
     for d in gone {
         let _ = os.remove::<Drive, _>(d.as_str()).await;
+        let _ = os.remove::<Ata, _>(d.as_str()).await;
+        let _ = os.remove::<Nvme, _>(d.as_str()).await;
     }
     let mut next = BTreeMap::new();
     for (n, s) in &now {
@@ -767,6 +946,11 @@ pub async fn update(conn: &Connection) {
         if new {
             let p = drive_path(&d);
             let _ = os.at(p.as_str(), Drive(d.clone())).await;
+            if d.starts_with("nvme") {
+                let _ = os.at(p.as_str(), Nvme(d.clone())).await;
+            } else if d.starts_with("sd") && smart::of(&d).supported {
+                let _ = os.at(p.as_str(), Ata(d.clone())).await;
+            }
             DRIVES.lock().unwrap_or_else(|e| e.into_inner()).insert(d, p);
         }
     }
