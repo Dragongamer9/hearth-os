@@ -1,0 +1,7 @@
+# The owner's Lenovo Legion Go S (83N6), AMD
+pci:v00001002d000015BFsv000017AAsd00000000bc03sc00i00 | Radeon graphics (amdgpu) | log (amdgpu; the number is a guess)
+pci:v00001022d000015E3sv000017AAsd00000000bc04sc03i00 | speakers and headphones (snd_hda_intel) | log
+usb:v1A86pE310d0000dcFFdscFFdpFFicFFisc5Dip01in01 | its gamepad (xpad) | log
+usb:v1A86pE310d0000dc00dsc00dp00ic03isc00ip00in02 | its touchpad and settings (usbhid) | log
+acpi:VPC2004: | Lenovo's keys (ideapad_laptop) | log
+acpi:USBC000:PNP0CA0: | USB-C (ucsi_acpi) | log

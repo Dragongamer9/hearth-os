@@ -1,0 +1,3 @@
+# Room for more than the memory holds: a part of it, packed (zram). Only when nothing else has set up swap.
+run = /bin/sh /usr/lib/hearth/zram-start
+restart = never

@@ -1,0 +1,19 @@
+# The owner's laptop: Lenovo IdeaPad Slim 3 15IAN8 (82XB), Intel Core i3-N305, 8 GB, Samsung NVMe
+pci:v00008086d000046D0sv000017AAsd00000000bc03sc00i00 | Intel UHD graphics (i915) | log
+pci:v00008086d000054C8sv000017AAsd00000000bc04sc01i00 | sound (SOF: snd_sof_pci_intel_tgl) | log (skl_hda_dsp_generic at 00:1f.3)
+acpi:SYNA2BA6:PNP0C50: | touchpad, Synaptics on I2C (i2c_hid_acpi) | log
+hid:b0018g0004v000006CBp0000CE2D | the same touchpad (hid_multitouch) | log
+acpi:INTC1057: | the pins its touchpad hangs off (pinctrl_alderlake) | model
+pci:v00008086d000054E8sv000017AAsd00000000bc0Csc80i00 | I2C controllers (intel_lpss_pci) | model
+pci:v00008086d000054A3sv000017AAsd00000000bc0Csc05i00 | SMBus (i2c_i801) | model
+pci:v00008086d000054EDsv000017AAsd00000000bc0Csc03i30 | USB (xhci_pci) | log (XHCI)
+pci:v0000144Dd0000A80Csv0000144Dsd0000A801bc01sc08i02 | Samsung NVMe (nvme) | log (by kind)
+acpi:VPC2004: | Lenovo's keys, power modes, charge limit (ideapad_laptop) | log (Ideapad)
+acpi:PNP0C0A: | battery | model
+acpi:PNP0C0D: | lid | model
+usb:v0000p0000d0000dcEFdsc02dp01ic0Eisc01ip00in00 | webcam (uvcvideo) | model
+? pci:v000010ECd0000B852sv000010ECsd00000000bc02sc80i00 | Wi-Fi, Realtek RTL8852BE | model
+? pci:v00008086d000054F0sv00008086sd00000000bc02sc80i00 | Wi-Fi, Intel (built into the processor) | model
+? pci:v000014C3d00007902sv000014C3sd00000000bc02sc80i00 | Wi-Fi, MediaTek MT7902 | model
+? pci:v000014C3d00007961sv000014C3sd00000000bc02sc80i00 | Wi-Fi, MediaTek MT7921 | model
+? usb:v0BDAp4853d0000dcE0dsc01dp01icE0isc01ip01in00 | Bluetooth (btusb) | model

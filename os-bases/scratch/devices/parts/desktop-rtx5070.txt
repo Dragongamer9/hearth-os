@@ -1,0 +1,16 @@
+# The owner's Nvidia PC: CyberPowerPC, Intel Core i7-14700F, RTX 5070, T-Force NVMe, a TCL 4K TV or a 2560x1440 screen
+pci:v000010DEd00002F04sv00000000sd00000000bc03sc00i00 | GeForce RTX 5070 (nouveau) | log (RTX 5070; the number is the model's)
+pci:v000010DEd00002F80sv00000000sd00000000bc04sc03i00 | its sound over HDMI (snd_hda_intel) | log
+pci:v000010ECd0000B851sv000010ECsd00000000bc02sc80i00 | Wi-Fi, Realtek RTL8851BE (rtw89_8851be) | log
+pci:v0000126Fd00002263sv0000126Fsd00002263bc01sc08i02 | NVMe (nvme) | log (by kind)
+pci:v00008086d00007A60sv00000000sd00000000bc0Csc03i30 | USB (xhci_pci) | model
+pci:v00008086d00007A62sv00000000sd00000000bc01sc06i01 | SATA (ahci) | model
+pci:v00008086d00007A23sv00000000sd00000000bc0Csc05i00 | SMBus (i2c_i801) | model
+pci:v00008086d00007A50sv00000000sd00000000bc04sc03i00 | the board's sound (snd_hda_intel) | model
+pci:v00008086d00007A68sv00000000sd00000000bc07sc80i00 | Intel's management engine (mei_me) | model
+usb:v046DpC221d0000dc00dsc00dp00ic03isc01ip01in00 | Logitech G15 keyboard (usbhid) | log
+? pci:v000010ECd00008168sv00000000sd00000000bc02sc00i00 | wired network, Realtek 1 Gb | model
+? pci:v000010ECd00008125sv00000000sd00000000bc02sc00i00 | wired network, Realtek 2.5 Gb | model
+? pci:v00008086d0000125Csv00000000sd00000000bc02sc00i00 | wired network, Intel I226 | model
+? pci:v00008086d00001A1Dsv00000000sd00000000bc02sc00i00 | wired network, Intel I219 | model
+? usb:v0BDApB851d0000dcE0dsc01dp01icE0isc01ip01in00 | Bluetooth (btusb) | model
