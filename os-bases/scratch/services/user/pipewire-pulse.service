@@ -1,0 +1,3 @@
+# Sound for apps made for PulseAudio (most of them, Steam and Proton too).
+run = /bin/sh -c "until [ -S $XDG_RUNTIME_DIR/pipewire-0 ]; do sleep 0.1; done; exec /bin/pipewire-pulse"
+restart = always
