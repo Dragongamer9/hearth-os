@@ -335,14 +335,26 @@ class Helper(Env):
             ('event5', 'pointerAcceleration', 0.5), ('event5', 'pointerAccelerationProfileFlat', True),
             ('event5', 'pointerAccelerationProfileAdaptive', False)]))
 
-    def test_pointer_json_keeps_labwc_unchanged(self):
+    def test_pointer_extras_reach_labwc_only_when_picked(self):
+        # They were KWin's only: on Mantel's own compositor (Firebox, labwc) scroll speed, middle click and the
+        # touchpad's click settings were saved and did nothing.
         S = load(SHELL / 'hearth-system', 'hearth_system_kwin_test')
         plain = S.pointer_clean({'mouse': {'speed': 0.2}, 'touchpad': {'tap': False}})
         extra = S.pointer_clean({'mouse': {'speed': 0.2, 'scrollSpeed': 2.5, 'middle': True},
                                  'touchpad': {'tap': False, 'tapDrag': False, 'click': 'fingers', 'scrollSpeed': 9}})
-        self.assertEqual(S.libinput_xml(plain), S.libinput_xml(extra))
+        for tag in ('scrollFactor', 'middleEmulation', 'tapAndDrag', 'clickMethod'):
+            self.assertNotIn(tag, S.libinput_xml(plain))
+        mouse, pad = S.libinput_xml(extra).split('category="touchpad"')
+        for want in ('<scrollFactor>2.50</scrollFactor>', '<middleEmulation>yes</middleEmulation>'):
+            self.assertIn(want, mouse)
+        for want in ('<scrollFactor>5.00</scrollFactor>', '<tapAndDrag>no</tapAndDrag>', '<clickMethod>clickfinger</clickMethod>'):
+            self.assertIn(want, pad)
+        # The words are the compositor's own (hosts/firebox reads rc.xml).
+        rcxml = (SHELL.parents[2] / 'firebox/src/config/rcxml.c').read_text().lower()
+        for word in ('scrollfactor', 'middleemulation', 'tapanddrag', 'clickmethod', 'buttonareas', 'clickfinger'):
+            self.assertIn('"%s"' % word, rcxml)
         self.assertEqual(extra['touchpad']['scrollSpeed'], 5.0)
-        self.assertNotIn('scrollSpeed', plain['mouse'])          # no default: KWin's own counts
+        self.assertNotIn('scrollSpeed', plain['mouse'])          # no default: the device's own counts
 
     def test_rebind(self):
         K.rebind('Wacom Intuos S Pen', '331', 'MouseButton,273')

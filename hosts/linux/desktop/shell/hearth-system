@@ -78,17 +78,19 @@ LABWC_ENV = os.path.join(CONFIG, 'labwc', 'environment')
 KEYBOARD_JSON = os.path.join(CONFIG, 'nimbus', 'keyboard.json')
 POINTER_JSON = os.path.join(CONFIG, 'nimbus', 'pointer.json')
 # Mouse and touchpad settings: name -> (kind, labwc <libinput><device> element). Speed is -1..1 (0 = normal).
-# A None element: only Mantel on KWin uses it (hearth-kwin-settings pointer-apply puts these on KWin's devices); labwc's
-# rc.xml stays as it was. Those have no default: KWin's own counts until the person picks one.
+# The ones without a default (scroll speed, middle click with both buttons, a touchpad's acceleration, tap and drag, how
+# a press counts) are written only once the person picked one: until then the device's own counts.
 POINTER_KEYS = {
     'mouse': {'speed': ('speed', 'pointerSpeed'), 'natural': ('bool', 'naturalScroll'),
               'leftHanded': ('bool', 'leftHanded'), 'accel': (('adaptive', 'flat'), 'accelProfile'),
-              'scrollSpeed': ('factor', None), 'middle': ('bool', None)},
+              'scrollSpeed': ('factor', 'scrollFactor'), 'middle': ('bool', 'middleEmulation')},
     'touchpad': {'speed': ('speed', 'pointerSpeed'), 'natural': ('bool', 'naturalScroll'), 'tap': ('bool', 'tap'),
                  'dwt': ('bool', 'disableWhileTyping'), 'scroll': (('twofinger', 'edge'), 'scrollMethod'),
-                 'leftHanded': ('bool', 'leftHanded'), 'accel': (('adaptive', 'flat'), None),
-                 'scrollSpeed': ('factor', None), 'tapDrag': ('bool', None), 'click': (('areas', 'fingers'), None)},
+                 'leftHanded': ('bool', 'leftHanded'), 'accel': (('adaptive', 'flat'), 'accelProfile'),
+                 'scrollSpeed': ('factor', 'scrollFactor'), 'tapDrag': ('bool', 'tapAndDrag'),
+                 'click': (('areas', 'fingers'), 'clickMethod')},
 }
+LABWC_WORDS = {'areas': 'buttonAreas', 'fingers': 'clickfinger'}     # where labwc's word isn't Hearth's
 POINTER_DEFAULT = {'mouse': {'speed': 0.0, 'natural': False, 'leftHanded': False, 'accel': 'adaptive'},
                    'touchpad': {'speed': 0.0, 'natural': False, 'tap': True, 'dwt': True, 'scroll': 'twofinger',
                                 'leftHanded': False}}
@@ -586,10 +588,10 @@ def libinput_xml(settings):
     for dev in ('mouse', 'touchpad'):
         lines.append('    <device category="%s">' % LABWC_CATEGORY[dev])
         for k, (kind, tag) in POINTER_KEYS[dev].items():
-            if tag is None or k not in settings[dev]:
-                continue     # Mantel on KWin only (hearth-kwin-settings)
+            if k not in settings[dev]:
+                continue
             v = settings[dev][k]
-            text = ('%.2f' % v) if kind == 'speed' else ('yes' if v else 'no') if kind == 'bool' else v
+            text = ('%.2f' % v) if kind in ('speed', 'factor') else ('yes' if v else 'no') if kind == 'bool' else LABWC_WORDS.get(v, v)
             lines.append('      <%s>%s</%s>' % (tag, text, tag))
         lines.append('    </device>')
     lines.append('  </libinput>')
@@ -628,7 +630,8 @@ def pointer_set(raw):
         # Mantel on KWin: the same settings put on KWin's mouse and touchpad devices now.
         code, out = run(['python3', os.path.join(HERE, 'hearth-kwin-settings'), 'pointer-apply'])
         reloaded = live = code == 0 and '"kwin": true' in (out or '')
-    return dict(settings, ok=True, reloaded=reloaded and live, hasTouchpad=has_touchpad())
+    # wheel: this helper puts the scroll speed on the desktop (Hearth Mouse asks; an older Mantel's only saved it)
+    return dict(settings, ok=True, reloaded=reloaded and live, wheel=reloaded and live, hasTouchpad=has_touchpad())
 
 
 def labwc_config(src=None, dest=None):
