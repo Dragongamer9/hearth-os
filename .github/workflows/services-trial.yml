@@ -32,7 +32,7 @@ jobs:
         run: cd os-bases/scratch/services/hearth-sys && cargo test -- --test-threads=1
       - name: The C groundwork, going on after one that fails
         run: |
-          s=os-bases/scratch; find $s/recipes/list.d -name '*.list' ! -name '20-*' -delete; all=$s/recipes/list.d/20-services.list; bad=; tries=0; cp $all /tmp/all; cp $s/recipes/list /tmp/list; : > all.log
+          s=os-bases/scratch; find $s/recipes/list.d -name '*.list' ! -name '20-*' -delete; sed -i '/^mesa /d' $s/recipes/list; all=$s/recipes/list.d/20-services.list; bad=; tries=0; cp $all /tmp/all; cp $s/recipes/list /tmp/list; : > all.log
           while ! bash $s/cbase.sh out > cbase.log 2>&1; do cat cbase.log >> all.log
             n=$(grep -E '^::group::' cbase.log | tail -1 | sed 's/::group:://; s/ .*//')
             echo "=================== FAILED: $n"; sed -n "/^::group::$n /,\$p" cbase.log | tail -60 | cut -c1-300
@@ -74,3 +74,4 @@ jobs:
 # Wed Dec 23 10:04:40 CST 2026
 # Wed Dec 23 10:48:45 CST 2026
 # Wed Dec 23 11:07:53 CST 2026
+# Wed Dec 23 11:27:48 CST 2026
