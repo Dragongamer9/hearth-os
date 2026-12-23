@@ -10,11 +10,7 @@ if [ "$("$pyhost/bin/python3" --version 2>/dev/null)" != "Python $version" ]; th
 fi
 mkdir build && cd build
 if ! CC="$out/bin/hearth-gcc" CXX="$out/bin/hearth-g++" AR="$T-ar" READELF="$T-readelf" ../configure --host=x86_64-hearth-linux-gnu --build=x86_64-pc-linux-gnu --prefix=/usr --enable-shared --without-ensurepip \
-<<<<<<< HEAD
   --disable-test-modules --without-static-libpython --with-system-expat --with-build-python="$pyhost/bin/python3" ac_cv_file__dev_ptmx=yes ac_cv_file__dev_ptc=no ac_cv_buggy_getaddrinfo=no > setup.log 2>&1 </dev/null; then
-=======
-  --disable-test-modules --without-static-libpython --with-system-expat --with-build-python="$pyhost/bin/python3" ac_cv_file__dev_ptmx=yes ac_cv_file__dev_ptc=no > setup.log 2>&1 </dev/null; then
->>>>>>> origin/hearth/scratch-games
   echo "error: Python's setup failed:"; tail -25 setup.log; exit 1
 fi
 make -j"$jobs" > make.log 2>&1 </dev/null || { echo "error: Python didn't build:"; grep -E -A8 'error:|Error ' make.log | head -50; exit 1; }
