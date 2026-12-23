@@ -62,7 +62,7 @@ echo "BOOT$n-start tries=$(tries) known=$(pgrep -x 'gamescope|gamescope-wl|labwc
 case $n in
 1)
   stand_in; echo "BOOT1-set $(tries 1)"; sleep 80; echo "BOOT1-before tries=$(tries)"
-  /usr/libexec/nimbus/hearth-admin deb-install $C/boot-checks.deb 2>&1 | tail -4 | sed 's/^/BOOT1-install /'
+  PKEXEC_UID=$(id -u tester) /usr/libexec/nimbus/hearth-admin deb-install $C/boot-checks.deb 2>&1 | tail -4 | sed 's/^/BOOT1-install /'
   echo "BOOT1-status $(cat /var/lib/hearth/boot-checks/status.json)"
   echo "BOOT1-unit $(systemctl is-enabled $S 2>&1) $(systemctl is-active $S 2>&1) $(systemd-analyze verify /etc/systemd/system/$S 2>&1 | head -3 | tr '\n' ' ')"
   sleep 80; echo "BOOT1-after tries=$(tries) $(systemctl show -p Result --value $S)"
