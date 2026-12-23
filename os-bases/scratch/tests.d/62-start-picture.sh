@@ -68,10 +68,22 @@ gaps = [x for x in between if x[0] != 'flame' and x[2] > 2]
 if gaps:
     print(f'WRONG: the picture went away in between: {gaps}'); sys.exit(1)
 after = seen[flames[-1] + 1:]
+# Black afterwards is right only when it's the desktop that has the screen (the picture's own log says so, below).
 if after and after[0][0] == 'dark' and after[0][2] > 3:
-    print(f'WRONG: a black screen after the picture: {after[0]}'); sys.exit(1)
+    print(f'black after the picture: {after[0]}'); sys.exit(3)
 print('the start-up picture stayed until ' + ('the next thing showed' if after else 'the end'))
 PY
 r=$?
 wait $qemu 2>/dev/null
+# This start's logs, off its data partition (read only).
+start=$(sfdisk -d "$work/disk.img" | sed -n 's/.*start= *\([0-9]*\).*name="HEARTH-DATA".*/\1/p')
+dd if="$work/disk.img" of="$work/data.img" bs=512 skip="$start" status=none
+for f in splash desktop firehold start-times; do
+  n=$f.log; [ $f = start-times ] && n=$f
+  debugfs -R "cat /system/log/0/$n" "$work/data.img" 2>/dev/null | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tail -12 | cut -c1-300 | sed "s/^/$f: /" | tee -a "$work/kept.log"
+done
+if [ $r = 3 ]; then
+  grep -q '^splash: .*the desktop has the screen' "$work/kept.log" || { echo "WRONG: the picture went before the desktop had the screen"; exit 1; }
+  echo "the start-up picture stayed until the desktop took the screen; the desktop itself then showed nothing (its part's to check)"; r=0
+fi
 exit $r
