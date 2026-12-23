@@ -629,7 +629,7 @@ fn erase<'a>(a: &'a App) -> E<'a> {
         let on = match has.as_str() { "Empty" => String::new(), "Files, no system found" => "It has files on it. ".into(), s => format!("It has {s} on it. ") };
         (format!("Erase {model}?"), format!("{on}Everything on this {} drive will be erased when the install starts, and Hearth OS will be the only system on it.", gb(&d["size"])), b(p, if a.sure { "Yes, erase this drive" } else { "Erase this drive" }, Kind::Danger, Some(Msg::Erase)))
     };
-    let mut c = column![glyph(if free { G::Drive } else { G::Warn }, if free { p.accent } else { p.danger }, 64.0, 2.0), tb(title, 32.0, p.text), t(body, 16.0, p.muted), t("Nothing happens yet: you'll see everything once more before it starts.", 14.0, p.muted)].spacing(16).align_x(iced::Center).max_width(720);
+    let mut c = column![glyph(if free { G::Drive } else { G::Warn }, if free { p.accent } else { p.danger }, 64.0, 2.0), tb(title, 32.0, p.text).align_x(iced::Center), t(body, 16.0, p.muted).align_x(iced::Center), t("Nothing happens yet: you'll see everything once more before it starts.", 14.0, p.muted)].spacing(16).align_x(iced::Center).max_width(720);
     if a.sure {
         c = c.push(ts("Are you sure? What's on it can't be brought back.", 15.0, p.danger));
     }
@@ -723,7 +723,7 @@ fn end<'a>(a: &'a App) -> E<'a> {
         ]
     } else {
         column![
-            glyph(G::Warn, p.danger, 72.0, 2.0), tb("The install stopped", 36.0, p.text), t(&a.error, 16.0, p.muted), gap(1.0, 8.0),
+            glyph(G::Warn, p.danger, 72.0, 2.0), tb("The install stopped", 36.0, p.text), t(&a.error, 16.0, p.muted).align_x(iced::Center), gap(1.0, 8.0),
             row![b(p, "Turn off", Kind::Normal, Some(Msg::Restart(true))), b(p, "Back to the drives", Kind::Primary, Some(Msg::Again))].spacing(14),
         ]
     };

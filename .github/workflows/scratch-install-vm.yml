@@ -1,0 +1,40 @@
+# Hearth from scratch: installing, updating and falling back in virtual PCs (tests.d/70-*, 71-*), quickly: the system comes
+# from a run that built it (os-bases/scratch/install/SYSTEM-FROM), with this branch's own start-up programs put in.
+name: Hearth from scratch, installing and updates in virtual PCs
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch-install']
+    paths: ['os-bases/scratch/init/**', 'os-bases/scratch/state/**', 'os-bases/scratch/boot/**', 'os-bases/scratch/disk.sh', 'os-bases/scratch/run-disk.sh', 'os-bases/scratch/install/vm.sh', 'os-bases/scratch/install/SYSTEM-FROM', 'os-bases/scratch/tests.d/7*', '.github/workflows/scratch-install-vm.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-install-vm, cancel-in-progress: true }
+jobs:
+  vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift
+          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs dosfstools fdisk xxd cpio >/dev/null
+          rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The system, with this branch's start-up programs
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download "$(tr -dc 0-9 < os-bases/scratch/install/SYSTEM-FROM)" -n hearth-scratch -D got; find got -maxdepth 3 | head
+          mkdir -p out/root out/boot; cp got/out/bzImage out/ 2>/dev/null || cp got/bzImage out/
+          (cd out/root && gzip -dc "$(find "$GITHUB_WORKSPACE/got" -name initramfs.cpio.gz)" | cpio -idm --quiet --no-absolute-filenames 2>/dev/null; ls)
+          cd os-bases/scratch
+          cargo build -q --release --manifest-path init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir "$GITHUB_WORKSPACE/target"
+          cargo build -q --release --manifest-path boot/Cargo.toml --target x86_64-unknown-uefi --target-dir "$GITHUB_WORKSPACE/target"
+          cd "$GITHUB_WORKSPACE"; t=target/x86_64-unknown-linux-musl/release
+          cp $t/hearth-init out/root/init; for p in update drives devices desktop install part; do cp $t/hearth-$p out/root/bin/; done
+          cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; touch out/initramfs.cpio.gz; du -sh out/root
+      - name: In virtual PCs
+        run: |
+          f=0; for t in os-bases/scratch/tests.d/7*.sh; do echo "::group::$t"; bash $t out || f=1; echo "::endgroup::"; done; exit $f
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: install-tests, path: 'out/install-test/*.txt', if-no-files-found: ignore }
