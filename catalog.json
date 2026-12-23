@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 306,
+  "serial": 307,
   "apps": [
     {
       "id": "command-center",
@@ -283,17 +283,17 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.34",
+        "version": "1.18.35",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.34/hearth-settings-app-1.18.34.tar.gz",
-        "sha256": "e3c7b6e55e120ab866555125c134485a79d9bf020a9a48870c5aa98655089bd2",
-        "size": 13384322,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.35/hearth-settings-app-1.18.35.tar.gz",
+        "sha256": "e77764c361f630d4139eeaa04f5e7d91feadf4026359073a9f1e4dab418a46c7",
+        "size": 13088422,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Edit layout is the new Blocks editor, with Describe it inside",
+          "Settings reworked: 18 sections instead of 28, each app's own settings behind that app, old KDE pages gone",
+          "Home server has its own window",
+          "Push to talk, sticky, slow, bounce and mouse keys work on Hearth's desktop (they need the newest Session and Mantel)"
         ]
       },
       "group": "apps"
@@ -514,17 +514,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.14",
+        "version": "1.18.15",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.14/hearth-store-app-1.18.14.tar.gz",
-        "sha256": "5fdcb2d295a0de14806bc35b6bec8798f87a8d76746265155b1d51f64f5dbe65",
-        "size": 8565871,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.15/hearth-store-app-1.18.15.tar.gz",
+        "sha256": "471aea0d496ecfbbeee70b6e30341fa443a654dd0a19d8c922f2565c2d639ee8",
+        "size": 8572668,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "open": "hearth-store-app",
@@ -1495,14 +1492,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-retro-to-steam-app",
-        "version": "1.18.2",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-retro-to-steam-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-retro-to-steam-app-1.18.2/hearth-retro-to-steam-app-1.18.2.tar.gz",
-        "sha256": "fd609206968435b711c20b6852686d8049651b152134b56a05fef044808e956c",
-        "size": 7355172,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-retro-to-steam-app-1.18.4/hearth-retro-to-steam-app-1.18.4.tar.gz",
+        "sha256": "ebde9d14fa7fe22491c253acb8b63a9b525d765e663929f1114d7bfefe793ae8",
+        "size": 7674332,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -1525,14 +1522,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-beat-maker-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-beat-maker-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-beat-maker-app-1.18.3/hearth-beat-maker-app-1.18.3.tar.gz",
-        "sha256": "b40845091105705e6b35e348023d6b24f2ae6586861078b34b721e17bb4089eb",
-        "size": 7594191,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-beat-maker-app-1.18.4/hearth-beat-maker-app-1.18.4.tar.gz",
+        "sha256": "fa8bf09adcf724e06284a6fec130da9d8cce35326896fdce9185b228e6170b63",
+        "size": 7642968,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -1555,14 +1552,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.15",
+        "version": "1.18.16",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.15/hearth-forge-app-1.18.15.tar.gz",
-        "sha256": "78f59b0de734378f822fed7c0606cc3f28c6f8ad58e73920161c5f55810e5fd7",
-        "size": 8921144,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.16/hearth-forge-app-1.18.16.tar.gz",
+        "sha256": "d25363cc2578e11b6d6d18cab4b24446603ae8ced50ac46d683069d6a29369ba",
+        "size": 8986659,
         "notes": [
-          "Characters use the Hero build: longer legs, a smaller head, broader shoulders. Every slider still works"
+          "Edit layout is the new Blocks editor, with Describe it inside",
+          "Characters' Hero build and the new editor together"
         ]
       },
       "group": "apps",
@@ -1585,14 +1583,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-listen-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-listen-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-listen-app-1.18.5/hearth-listen-app-1.18.5.tar.gz",
-        "sha256": "40172a583d2cd5f91948d61144b6e7b78692f44d9b1de99574525fbadcc228d8",
-        "size": 7662439,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-listen-app-1.18.6/hearth-listen-app-1.18.6.tar.gz",
+        "sha256": "b7855f09576835a9aa7ab6155f685d08fcce80752486a4c26a12792fc57ac6c7",
+        "size": 7721570,
         "notes": [
-          "Its speech model comes from your own R2 bucket first"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -1615,14 +1613,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-overlay",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-overlay",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-overlay-1.18.3/hearth-overlay-1.18.3.tar.gz",
-        "sha256": "e1b859773665b9c058ce96aafaa8a3b0e7e76495f851c2edd9b6bb01ea66d962",
-        "size": 7549522,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-overlay-1.18.4/hearth-overlay-1.18.4.tar.gz",
+        "sha256": "6717a82182227073b8bc71fefab02829028eb9128831f6ed337079fd2eb01780",
+        "size": 7601126,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -1643,14 +1641,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-bottles",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-bottles",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-bottles-1.18.3/hearth-bottles-1.18.3.tar.gz",
-        "sha256": "537c2804b52ddee6b622ae13224c5762fed0a306bde1820f976b70ff4fcf67ad",
-        "size": 7645234,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-bottles-1.18.4/hearth-bottles-1.18.4.tar.gz",
+        "sha256": "3545ff0419abe907d4c979975d37735797c9561359e88fa92a06d4a87d29661a",
+        "size": 7698287,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -1671,14 +1669,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-3d",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-3d",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-3d-1.18.3/hearth-3d-1.18.3.tar.gz",
-        "sha256": "8af193fae8330d2a52cbacca61084f6e2c284cf7af637a5b9866a79b024d459a",
-        "size": 7615555,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-3d-1.18.4/hearth-3d-1.18.4.tar.gz",
+        "sha256": "9c3fb8f31b60cce89e9125284d75b80e7b78490f78601647fb58698a7173cb45",
+        "size": 7650673,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -1699,14 +1697,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-remap-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-remap-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-remap-app-1.18.3/hearth-remap-app-1.18.3.tar.gz",
-        "sha256": "eddf5725dc248b4f13b00e4a416292ca69b69734a8651b71bc409cb7728d626d",
-        "size": 7636480,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-remap-app-1.18.4/hearth-remap-app-1.18.4.tar.gz",
+        "sha256": "7ebb98a9200480b4241f14c3fed3f6bd6e6f8572378d92fcd6cc7f2dd7ae2570",
+        "size": 7689601,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -1729,14 +1727,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-cleanup-app",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-cleanup-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cleanup-app-1.18.2/hearth-cleanup-app-1.18.2.tar.gz",
-        "sha256": "18239d8d747a1fad5ca981a144af4c1161ad75d804d1ce4661fafdb699f06dce",
-        "size": 7763148,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cleanup-app-1.18.3/hearth-cleanup-app-1.18.3.tar.gz",
+        "sha256": "180f51e50e923a53cb09b9f6f25838b9c28ae0248e0d5845d687938871457a55",
+        "size": 7817231,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -1818,14 +1816,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-helper",
-        "version": "1.18.7",
+        "version": "1.18.8",
         "os": "1.18",
         "path": "hearth-helper",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.7/hearth-helper-1.18.7.tar.gz",
-        "sha256": "5d55484551b404b63b72eb043ae625f478a41b77cb1ec8d559931877a9ac4337",
-        "size": 7781992,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.8/hearth-helper-1.18.8.tar.gz",
+        "sha256": "32da6228f8a6c18d509058676baa3d731d31ddf68af20f7ab2e4720d1a05796e",
+        "size": 8011408,
         "notes": [
-          "Let ChatGPT control this PC: sets up ChatGPT and Codex with the same Hearth Helper tools as Claude"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -2707,14 +2705,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-passwords-app",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-passwords-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-passwords-app-1.18.2/hearth-passwords-app-1.18.2.tar.gz",
-        "sha256": "0122c8ffbfaae2ebc8eb4d221dea493ca6cfd431521357b6bfe3c76db8c636a0",
-        "size": 7883839,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-passwords-app-1.18.3/hearth-passwords-app-1.18.3.tar.gz",
+        "sha256": "166d1ecce73188d687d048140c29d5fe53ee8a945b0701da537fc554f22d5dbf",
+        "size": 7950647,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -2737,14 +2735,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-cloud-app",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-cloud-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cloud-app-1.18.2/hearth-cloud-app-1.18.2.tar.gz",
-        "sha256": "59dc9d9c07a21d26904b0ffd28eabc3b2862b924d0d3abaace96d1f0771d3cc7",
-        "size": 7642439,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cloud-app-1.18.3/hearth-cloud-app-1.18.3.tar.gz",
+        "sha256": "5413078f4f6340dc394b2240e516cdff217a137ca5a98001ca67b253415f9357",
+        "size": 7692878,
         "notes": [
-          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -2852,16 +2850,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-cooler-screen-app",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-cooler-screen-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cooler-screen-app-1.18.2/hearth-cooler-screen-app-1.18.2.tar.gz",
-        "sha256": "878e4475c21826388acfc242d91b5c79dbac71ae08f1c69605667fe6e5afd780",
-        "size": 10409695,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cooler-screen-app-1.18.3/hearth-cooler-screen-app-1.18.3.tar.gz",
+        "sha256": "185a2a7f8fcafecf325fe3ae2a36c39f8a258cd6b5ba344b4d37dfbb3b1759ff",
+        "size": 10660323,
         "notes": [
-          "New in the Hearth Store: Hearth Cooler Screen for your cooler's LCD",
-          "Ithil's room on her face (orange or black, realistic or anime), following her day, with what she said last in a bubble",
-          "Faces › Ithil page; the cooler's screen stays on when the PC is idle unless you choose otherwise"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
@@ -2884,14 +2880,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-memory-app",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-memory-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-memory-app-1.18.1/hearth-memory-app-1.18.1.tar.gz",
-        "sha256": "e54bc204736d18d6b720156159021d6c5db3076f8e13ba9d5912dfad5cbcd75d",
-        "size": 7734176,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-memory-app-1.18.2/hearth-memory-app-1.18.2.tar.gz",
+        "sha256": "20316f1ce06a9a576a6e705c0ad0c2cf82af1aa795fcf5eebca3b8fc43616966",
+        "size": 7816600,
         "notes": [
-          "New: Hearth Memory, the graphics card and RAM lending each other spare memory, a graphics limit for handhelds, and your devices helping each other. Off until you turn it on"
+          "Edit layout is the new Blocks editor, with Describe it inside"
         ]
       },
       "group": "apps",
