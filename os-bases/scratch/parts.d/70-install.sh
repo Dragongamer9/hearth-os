@@ -22,3 +22,6 @@ import json, sys
 print(json.dumps({k: v for k, v in zip(("kernel", "mesa", "glibc"), sys.argv[1:]) if v}))
 PY
 echo "::notice title=Parts::$(cat "$root/usr/share/hearth/parts.json")"
+# The installer's screens (the USB stick's start: hearth.installer=1).
+cbuild "$here/install/app/Cargo.toml"
+cp "$out/target-c/$CT/release/hearth-install-app" "$root/bin/"
