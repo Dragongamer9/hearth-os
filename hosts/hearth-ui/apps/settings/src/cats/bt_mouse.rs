@@ -420,7 +420,7 @@ const MOUSE_LINES: usize = 8;
 pub fn view<'a>(sh: &'a Shared, s: &'a S, _page: &'static str) -> E<'a, M> {
     let p = sh.p;
     let live = s.kw.live();
-    let note = if live { "" } else { ". Needs KWin (KDE Plasma)" };
+    let note = if live { "" } else { ". Not on Hearth's desktop yet" };
     let skip = if s.at_buttons { MOUSE_LINES + usize::from(s.st.is_none()) } else { 0 };
     let mut c = crate::secs::Plain::new(skip).spacing(10.0);
     if s.st.is_none() {
@@ -436,9 +436,9 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, _page: &'static str) -> E<'a, M> {
     let lh = s.mb("leftHanded").unwrap_or(false);
     c = c.push(srow(&p, G::Grid, "Left-handed", "Swaps the left and right buttons", switch(&p, lh, Some(M::Set(false, "leftHanded", Value::Bool(!lh))))));
     let ss = s.mouse.get("scrollSpeed").and_then(|v| v.as_f64()).filter(|v| *v > 0.0).unwrap_or(1.0);
-    c = c.push(slider_row(&p, live, "Scroll speed", format!("How far each turn of the wheel scrolls{note}"), ss, false));
+    c = c.push(slider_row(&p, true, "Scroll speed", "How far each turn of the wheel scrolls".to_string(), ss, false));
     let mid = s.mb("middle").unwrap_or(false);
-    c = c.push(switch_row(&p, G::Grid, "Middle-click with both buttons", format!("Pressing left and right together is a middle click{note}"), mid, live, M::Set(false, "middle", Value::Bool(!mid))));
+    c = c.push(switch_row(&p, G::Grid, "Middle-click with both buttons", "Pressing left and right together is a middle click".to_string(), mid, true, M::Set(false, "middle", Value::Bool(!mid))));
     let paste = s.kw.b("kwinrc", "Wayland", "EnablePrimarySelection", true);
     c = c.push(switch_row(&p, G::Grid, "Paste with the middle button", format!("Select text, then click the middle button (the wheel) to paste it. Used from the next time you sign in{note}"), paste, live, M::Paste(!paste)));
     c = buttons(sh, s, c);
@@ -456,18 +456,13 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, _page: &'static str) -> E<'a, M> {
         let scroll = { let x = s.ps("scroll"); if x.is_empty() { "twofinger".to_string() } else { x } };
         c = c.push(choice(&p, G::Grid, "Scroll with", "", [("twofinger", "Two fingers"), ("edge", "The right edge")].iter().map(|&(v, l)| (l.to_string(), scroll == v, Some(M::Set(true, "scroll", json!(v))))).collect()));
         let pss = s.pad.get("scrollSpeed").and_then(|v| v.as_f64()).filter(|v| *v > 0.0).unwrap_or(1.0);
-        c = c.push(slider_row(&p, live, "Touchpad scroll speed", format!("How far two fingers scroll{note}"), pss, true));
+        c = c.push(slider_row(&p, true, "Touchpad scroll speed", "How far two fingers scroll".to_string(), pss, true));
         let pacc = s.ps("accel") != "flat";
-        c = c.push(switch_row(&p, G::Grid, "Touchpad acceleration", format!("The pointer goes further when you move quickly{note}"), pacc, live, M::Set(true, "accel", json!(if pacc { "flat" } else { "adaptive" }))));
+        c = c.push(switch_row(&p, G::Grid, "Touchpad acceleration", "The pointer goes further when you move quickly".to_string(), pacc, true, M::Set(true, "accel", json!(if pacc { "flat" } else { "adaptive" }))));
         let td = s.pb("tapDrag") != Some(false);
-        c = c.push(switch_row(&p, G::Grid, "Tap and drag", format!("Tap, then keep the finger down to drag{note}"), td, live, M::Set(true, "tapDrag", Value::Bool(!td))));
+        c = c.push(switch_row(&p, G::Grid, "Tap and drag", "Tap, then keep the finger down to drag".to_string(), td, true, M::Set(true, "tapDrag", Value::Bool(!td))));
         let click = { let x = s.ps("click"); if x.is_empty() { "areas".to_string() } else { x } };
-        let items: Vec<(String, bool)> = [("areas", "Corners"), ("fingers", "Fingers")].iter().map(|&(v, l)| (l.to_string(), click == v)).collect();
-        c = c.push(if live {
-            choice(&p, G::Grid, "Pressing the touchpad down", format!("Right-click with the bottom-right corner, or with two fingers anywhere{note}"), [("areas", "Corners"), ("fingers", "Fingers")].iter().map(|&(v, l)| (l.to_string(), click == v, Some(M::Set(true, "click", json!(v))))).collect())
-        } else {
-            choice_dim(&p, G::Grid, "Pressing the touchpad down", format!("Right-click with the bottom-right corner, or with two fingers anywhere{note}"), items)
-        });
+        c = c.push(choice(&p, G::Grid, "Pressing the touchpad down", "Right-click with the bottom-right corner, or with two fingers anywhere", [("areas", "Corners"), ("fingers", "Fingers")].iter().map(|&(v, l)| (l.to_string(), click == v, Some(M::Set(true, "click", json!(v))))).collect()));
         let dwt = s.pb("dwt") != Some(false);
         c = c.push(srow(&p, G::Grid, "Ignore the touchpad while typing", "", switch(&p, dwt, Some(M::Set(true, "dwt", Value::Bool(!dwt))))));
         c = c.push(said(&p, &s.say));
