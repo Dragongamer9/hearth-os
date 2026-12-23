@@ -26,7 +26,7 @@ jobs:
           s=$PWD/out/toolchain/sysroot; mkdir -p $s/usr/lib $s/usr/lib64 $s/usr/bin out/toolchain/bin debs; ln -s usr/lib $s/lib; ln -s usr/lib64 $s/lib64
           (cd debs && apt-get download -qq libc6 libc6-dev linux-libc-dev libgcc-13-dev libstdc++-13-dev libstdc++6 libgcc-s1 libcrypt1 libcap2 libcap-dev libegl-dev libegl1 libgles-dev libgles2 libglvnd0 libgl-dev libgbm-dev libgbm1 libegl-mesa0
            for d in *.deb; do dpkg-deb --fsys-tarfile $d | tar -x --keep-directory-symlink -C $s; done)
-          mkdir -p $s/usr/lib/pkgconfig; for p in egl glesv2 gbm; do cp $s/usr/lib/x86_64-linux-gnu/pkgconfig/$p.pc $s/usr/lib/pkgconfig/; done
+          mkdir -p $s/usr/lib/pkgconfig; for p in egl glesv2 gbm libcap; do cp $s/usr/lib/x86_64-linux-gnu/pkgconfig/$p.pc $s/usr/lib/pkgconfig/; done
           for t in gcc g++ ar ranlib strip readelf nm objcopy objdump ld as; do ln -s "$(command -v $t)" out/toolchain/bin/x86_64-hearth-linux-gnu-$t; done
       - name: The recipes, going on past one that fails
         run: |
@@ -42,3 +42,4 @@ jobs:
           done
           grep -v '^::' try.log | tail -60; echo "TRIED: failed:$lost"
           [ -z "$lost" ]
+# (run again by changing this line: 1)
