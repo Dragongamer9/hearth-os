@@ -298,7 +298,9 @@ jobs:
           node-version: '22'
 
       - name: Install
-        run: npm install --no-audit --no-fund
+        run: |
+          npm install --no-audit --no-fund
+          sudo apt-get install -y -qq python3-pil >/dev/null 2>&1 || pip install --break-system-packages -q pillow   # Forge's picture checks
 
       - name: Test
         # The tests read Hearth's files as UTF-8 (they hold "›", "·" and the like); the runner's default can be ASCII.
