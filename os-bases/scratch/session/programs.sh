@@ -38,6 +38,11 @@ ses_wm() { # source folder, program, more settings
 want="$( (cd "$repo" && find hosts/firebox -type f -exec sha1sum {} + | sort; cat "$ses/sources.list" "$out/meson-cross.ini"; declare -f ses_wm) | sha1sum | cut -c1-16)"
 if [ "$(cat "$out/ses-bin/wm-built-from" 2>/dev/null)" != "$want" ]; then
   rm -rf "$out/src-session/firebox"; mkdir -p "$out/src-session"; cp -a "$repo/hosts/firebox" "$out/src-session/firebox"
+  # wlroots wants these newer than Hearth's own and would fetch whatever is newest today: named versions instead.
+  pin() { printf '[wrap-git]\nurl = %s\nrevision = %s\ndepth = 1\n' "$2" "$3" > "$out/src-session/firebox/subprojects/$1.wrap"; }
+  pin libdrm https://gitlab.freedesktop.org/mesa/drm.git libdrm-2.4.134
+  pin libxkbcommon https://github.com/xkbcommon/libxkbcommon.git xkbcommon-1.11.0
+  pin libliftoff https://gitlab.freedesktop.org/emersion/libliftoff.git v0.5.0
   ses_wm "$out/src-session/firebox" firebox --force-fallback-for=wlroots-0.20,scenefx-0.5,pixman-1 -Dscenefx:examples=false -Dscenefx:werror=false
   l="$(ses_get labwc)"
   # Its wlroots, and what that needs newer than Hearth's own: the same ones Firebox's build fetched.
