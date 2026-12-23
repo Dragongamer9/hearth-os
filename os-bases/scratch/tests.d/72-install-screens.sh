@@ -3,7 +3,7 @@
 # installer itself with a keyboard; then that drive starts, to the sign-in.   72-install-screens.sh OUT
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"
-sudo chmod 666 /dev/dri/* 2>/dev/null
+sudo apt-get install -y -qq tesseract-ocr >/dev/null 2>&1; sudo chmod 666 /dev/dri/* 2>/dev/null
 rm -f screens-stick.img screens-drive.img
 HEARTH_REAL=1 "$here/disk.sh" "$out" screens-stick.img 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1' || exit 1
 truncate -s 80G screens-drive.img; cp /usr/share/OVMF/OVMF_VARS_4M.fd screens.vars

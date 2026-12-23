@@ -114,6 +114,12 @@ ln -sfn /usr/share/nimbus/desktop/shell/hearth_accounts.py "$root/bin/hearth-acc
 mkdir -p "$root/usr/share/hearth/greeter/osk"; cp "$d"/shell/OskBoard.qml "$d"/shell/OskKey.qml "$root/usr/share/hearth/greeter/"; cp "$d/shell/osk/hearth-osk.js" "$root/usr/share/hearth/greeter/osk/"
 mkdir -p "$root/usr/share/hearth/qt" && cp "$here/qt/programs.list" "$here/qt/check.qml" "$here/qt/desk.py" "$root/usr/share/hearth/qt/"
 
+# --- "which file?" for Mantel's pages, in Hearth Files' own window, by the name they call (qt/answers)
+cargo test -q --manifest-path "$here/qt/answers/Cargo.toml" --target-dir "$out/target"
+cargo build --release --manifest-path "$here/qt/answers/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
+install -m755 "$out/target/x86_64-unknown-linux-musl/release/hearth-ask-file" "$root/bin/hearth-ask-file"
+[ -e "$root/bin/kdialog" ] || ln -s hearth-ask-file "$root/bin/kdialog"
+
 # --- strip everything new, and the font list made ahead, so the first program doesn't wait for it
 find "$root/bin" "$root/usr/lib" -type f \( -name '*.so*' -o -perm -u+x \) ! -path '*/firmware/*' ! -path '*/modules/*' -print0 | xargs -0 -r -n 50 "$strip" --strip-unneeded 2>/dev/null || true
 fc-cache --sysroot="$root" -s >/dev/null 2>&1 || true

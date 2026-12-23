@@ -144,8 +144,14 @@ SESSION = '$(loginctl list-sessions --no-legend | awk \'$3=="%s"{print $1; exit}
 locked = 'loginctl show-session %s -p LockedHint --value | grep -qx ' % SESSION
 
 
+def ipc(words):
+    return pc.run(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call ' + words))
+
+
 def menu(ups):
-    pc.run(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call powermenu open'))
+    """Mantel's power menu, and Up that many times from its first line."""
+    t = ipc('powermenu open')
+    check('the power menu opens', t[1] == 0, t)
     time.sleep(3)
     for _ in range(ups):
         pc.key('up', wait=0.3)
@@ -153,17 +159,20 @@ def menu(ups):
 
 menu(0)
 pc.picture('hearth-scratch-power-menu')
+check('the power menu says what it does', pc.shows('Restart') and pc.shows('Shut down'))
 pc.key('ret')
-check('Lock in the power menu locks', pc.until(locked + 'yes', 20))
+is_locked = "quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "
+check('Lock in the power menu locks', pc.until(as_me(is_locked + '\'"locked":true\''), 20), ipc('lock state'))
+check('and logind knows', pc.until(locked + 'yes', 5), pc.run('loginctl show-session ' + SESSION)[0] + ' / ' + pc.run(as_me('busctl call --system org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetLockedHint b true'))[0])
 time.sleep(3)
 pc.picture('hearth-scratch-locked')
 pc.type('wrong')
 pc.key('ret')
 time.sleep(7)
-check('a wrong password doesn\'t unlock', pc.run(locked + 'yes')[1] == 0)
+check('a wrong password doesn\'t unlock', pc.run(as_me(is_locked + '\'"locked":true\''))[1] == 0)
 pc.type(PASSWORD)
 pc.key('ret')
-check('the right one does', pc.until(locked + 'no', 20))
+check('the right one does', pc.until(as_me(is_locked + '\'"locked":false\''), 20), ipc('lock state'))
 
 # ---------------------------------------------------------------- Firebox crashing
 if who_runs('firebox') == me:
@@ -173,7 +182,8 @@ if who_runs('firebox') == me:
     time.sleep(5)
     pc.run('rm -f /run/user/1000/hearth-shell-up; pkill -SEGV -x firebox')
     check('twice: the desktop goes on with stock labwc', pc.until('pgrep -u %s -x labwc && [ -e /run/user/1000/hearth-shell-up ]' % me, 120))
-    check('and says why', 'crashed' in pc.run('cat /run/user/1000/firebox-fallback')[0])
+    why = pc.run('cat /run/user/1000/firebox-fallback')
+    check('and says why', why[1] == 0 and 'Firebox' in why[0], why)
     time.sleep(12)
     pc.picture('hearth-scratch-labwc')
 

@@ -11,7 +11,8 @@ data() { # a disk with only a data partition, named the way hearth-init looks fo
   mkfs.ext4 -q -F -L HEARTH-DATA -E offset=1048576 "$1" 1048064k
 }
 # A render node for the virtual card's 3D (Mesa draws it in software on this machine).
-sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl libgl1-mesa-dri libegl1 libgbm1 >/dev/null 2>&1 || true
+for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr; do
+  sudo apt-get install -y -qq "$p" >/dev/null 2>apt.err || echo "couldn't install $p: $(grep '^E:' apt.err | head -2)"; done
 sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle 2>/dev/null || true
 sudo chmod 666 /dev/dri/* 2>/dev/null; ls -la /dev/dri 2>&1
 if [ -e /dev/dri/renderD128 ]; then

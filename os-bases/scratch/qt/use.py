@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Uses Mantel in a virtual PC the way a person does (tests.d/32-qt-desktop.sh): a mouse, a keyboard, and pictures of its screen, on
+the session part's virtual PC (session/pc.py). It signs up on the first start, then: the app menu and its search, quick settings,
+volume, notifications, Settings by its own list and every page of it, the wallpaper and the accent, Files, a terminal, windows moved,
+snapped and closed, lock and unlock, and turning off, by mouse. Signing out and in, restarting and crashes are session/drive.py's.
+
+  use.py OUT DATA_DISK [pages]      pictures and mantel.log go in the current folder"""
+import json
+import os
+import random
+import re
+import socket
+import string
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'session'))
+from pc import Pc, check, fails, say  # noqa: E402
+
+SHELL = os.path.join(HERE, '../../../hosts/linux/desktop/shell')
+OUT, DISK = sys.argv[1:3]
+PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(10))
+ME = 'chris'
+os.makedirs('pages', exist_ok=True)
+
+
+class Hand(Pc):
+    """The virtual PC with a mouse: QEMU's tablet, told where to point (QMP), by place or by what's written there."""
+
+    def connect(self, path):
+        s = super().connect(path)
+        if path == 'sh.sock':
+            self.q = super().connect('qmp.sock')
+            self.qf = self.q.makefile('rw')
+            self.qf.readline()
+            self.qmp('qmp_capabilities')
+        return s
+
+    def qmp(self, what, **args):
+        self.qf.write(json.dumps({'execute': what, **({'arguments': args} if args else {})}) + '\n')
+        self.qf.flush()
+        while True:
+            a = json.loads(self.qf.readline())
+            if 'return' in a or 'error' in a:
+                return a
+
+    def point(self, x, y):
+        self.qmp('input-send-event', events=[{'type': 'abs', 'data': {'axis': a, 'value': int(v * 32767 / m)}} for a, v, m in (('x', x, self.w), ('y', y, self.h))])
+        time.sleep(0.05)
+
+    def button(self, down, which='left'):
+        self.qmp('input-send-event', events=[{'type': 'btn', 'data': {'down': down, 'button': which}}])
+        time.sleep(0.08)
+
+    def click(self, x, y, which='left'):
+        self.point(x - 3, y - 2)
+        self.point(x, y)
+        self.button(True, which)
+        self.button(False, which)
+        time.sleep(0.6)
+
+    def drag(self, x, y, x2, y2):
+        self.point(x, y)
+        self.button(True)
+        for i in range(1, 21):
+            self.point(x + (x2 - x) * i / 20, y + (y2 - y) * i / 20)
+        time.sleep(0.3)
+        self.button(False)
+        time.sleep(0.6)
+
+    def see(self, name):
+        n = self.picture(name)
+        with open(name + '.png', 'rb') as f:
+            b = f.read(24)
+        self.w, self.h = int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
+        self.last = name
+        return n
+
+    def where(self, words, left=0, top=0, right=9999, bottom=9999):
+        """The middle of these words on the last picture (its first place in this part of the screen), or None."""
+        t = subprocess.run('pngtopnm %s.png | pnmscale 2 | tesseract stdin stdout --psm 11 tsv 2>/dev/null' % self.last, shell=True, capture_output=True, text=True).stdout
+        rows = [r.split('\t') for r in t.split('\n')[1:]]
+        rows = [(r[11].strip().lower(), *[int(v) / 2 for v in r[6:10]]) for r in rows if len(r) > 11 and r[11].strip()]
+        want = words.lower().split()
+        for i in range(len(rows)):
+            part = rows[i:i + len(want)]
+            if len(part) == len(want) and all(w in p[0] for w, p in zip(want, part)):
+                x, y = part[0][1], part[0][2]
+                x2, y2 = part[-1][1] + part[-1][3], part[-1][2] + part[-1][4]
+                if left <= x <= right and top <= y <= bottom and abs(part[-1][2] - y) < 20:
+                    return (x + x2) / 2, (y + y2) / 2
+        return None
+
+    def press(self, words, **part):
+        """Clicks what these words are on, on the last picture."""
+        p = self.where(words, **part)
+        if p:
+            self.click(*p)
+        return bool(p)
+
+
+pc = Hand('use', ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+
+
+def as_me(cmd):
+    e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; e=/proc/$(pgrep -u %s -x quickshell | head -1)/environ; for v in WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_CURRENT_DESKTOP; do export "$(tr "\\0" "\\n" < $e | grep "^$v=")"; done; ' % ME
+    return "su -s /bin/sh -c '%s' %s" % ((e + cmd).replace("'", "'\\''"), ME)
+
+
+def ipc(words):
+    return pc.run(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call ' + words), 30)[0]
+
+
+def state(what):
+    t = ipc(what + ' state')
+    try:
+        return json.loads(t[t.index('{'):])
+    except ValueError:
+        return {'said': t}
+
+
+def warnings():
+    """How many lines Mantel's log has."""
+    t = pc.run('wc -l < /run/user/1000/nimbus-shell.log')[0]
+    return int(t) if t.strip().isdigit() else 0
+
+
+def finish():
+    if pc.p.poll() is None:
+        log = pc.run('cat /run/user/1000/nimbus-shell.log', 60)[0]
+        open('mantel.log', 'w').write(log)
+        clean = [re.sub(r'\x1b\[[0-9;]*m', '', x).strip() for x in log.split('\n')]
+        seen = {}
+        for x in clean:
+            if re.match(r'(WARN|ERROR)', x):
+                x = re.sub(r'\d{2,}', 'N', x)
+                seen[x] = seen.get(x, 0) + 1
+        say('Mantel said %d different warnings:' % len(seen))
+        for x, n in sorted(seen.items(), key=lambda v: -v[1])[:150]:
+            print('  MANTEL %dx %s' % (n, x[:420]), flush=True)
+        pc.p.kill()
+    print('use: %s' % ('everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
+    sys.exit(1 if fails else 0)
+
+
+# ---- signing up, as on the first start
+if not check('it starts', pc.listen()) or not check('the first start\'s page', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+    print(open('console-use.log', errors='replace').read()[-5000:])
+    finish()
+time.sleep(4)
+pc.type('Chris Test')
+pc.key('ret', 'ret')
+pc.type(PASSWORD)
+pc.key('ret')
+pc.type(PASSWORD)
+pc.key('ret')
+if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
+    pc.picture('hearth-scratch-use-nothing')
+    finish()
+time.sleep(12)
+pc.see('hearth-scratch-use-01-desktop')
+say('screen %dx%d; warnings so far %d' % (pc.w, pc.h, warnings()))
+pc.point(pc.w / 2, pc.h / 2)
+
+# ---- a first look: whatever covers the desktop is closed the way a person would (Esc)
+if pc.shows('Welcome'):
+    pc.key('esc')
+    time.sleep(2)
+
+# ---- the app menu and its search
+pc.key('meta_l')
+check('the Windows key opens the app menu', pc.until(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call focus state | grep -q "launcher..{.shown.:true"'), 10), state('focus'))
+time.sleep(2)
+pc.see('hearth-scratch-use-02-menu')
+say('apps in the menu: ' + ipc('launcher listed').replace('\n', ' ')[:900])
+pc.type('night')
+time.sleep(3)
+pc.see('hearth-scratch-use-03-search')
+check('typing in it searches (night light)', pc.shows('night light'), pc.words[:300])
+pc.key('esc', 'esc')
+time.sleep(1)
+ipc('launcher close')
+pc.key('meta_l')
+time.sleep(2)
+pc.type('settings')
+time.sleep(3)
+pc.key('ret')
+check('and Enter opens what was found (Settings)', pc.until(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call settings state | grep -q "shown.:true"'), 10), state('settings'))
+ipc('settings close')
+time.sleep(1)
+
+# ---- quick settings, volume, notifications
+pc.key('meta_l-a')
+time.sleep(3)
+pc.see('hearth-scratch-use-04-quick')
+check('Win+A opens quick settings', state('focus').get('quick', {}).get('shown') is True, state('focus'))
+pc.key('esc')
+time.sleep(1)
+vol = 'wpctl get-volume @DEFAULT_AUDIO_SINK@'
+before = pc.run(as_me(vol))[0]
+pc.key('volumedown', 'volumedown')
+time.sleep(1)
+pc.see('hearth-scratch-use-05-volume')
+after = pc.run(as_me(vol))[0]
+check('the volume keys change the volume', 'Volume' in after and before != after, before + ' -> ' + after)
+pc.run(as_me('gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify Test 0 "" "Hello from a program" "A notification, as apps send them" "[]" "{}" 8000'))
+time.sleep(1.5)
+pc.see('hearth-scratch-use-06-notification')
+check('a program\'s notification shows', pc.shows('Hello from a program'), pc.words[:300])
+pc.key('meta_l-n')
+time.sleep(3)
+pc.see('hearth-scratch-use-07-notifications')
+check('Win+N shows what came', pc.shows('Hello from'), pc.words[:300])
+pc.key('esc')
+time.sleep(1)
+
+# ---- Settings, by its own list with the mouse
+pc.key('meta_l-i')
+time.sleep(4)
+pc.see('hearth-scratch-use-08-settings')
+for word, page in (('Personalization', 'appearance'), ('Network', 'wifi'), ('Accounts', 'accounts'), ('Updates', 'updates'), ('System', 'system')):
+    pc.see('pages/list')
+    if check('"%s" is in Settings\' list' % word, pc.press(word, right=pc.w * 0.4), pc.words[:300]):
+        time.sleep(1.5)
+        check('a click on it opens it', state('settings').get('page') == page, state('settings'))
+
+# ---- every page
+js = 'const fs=require("fs");eval(fs.readFileSync(%s,"utf8").replace(".pragma library","")+";console.log(JSON.stringify(PAGES.filter(p=>!p.link&&!p.live).map(p=>[p.id,p.label])))")' % json.dumps(os.path.join(SHELL, 'settings-pages.js'))
+PAGES = json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout)
+first = warnings()
+for n, (page, label) in enumerate(PAGES):
+    at = warnings()
+    ipc('settings page ' + page)
+    time.sleep(2.2)
+    pc.see('pages/%03d-%s' % (n, page))
+    s = state('settings')
+    said = pc.run('tail -n +%d /run/user/1000/nimbus-shell.log' % (at + 1))[0]
+    said = [re.sub(r'\x1b\[[0-9;]*m', '', x).strip() for x in said.split('\n')]
+    said = [x[:300] for x in said if re.match(r'\s*(WARN|ERROR)', x)]
+    if s.get('page') != page or len(pc.words) < 40:
+        check('Settings › ' + label, False, '%s · %s' % (s, pc.words[:200]))
+    for x in said[:4]:
+        print('    %s: %s' % (page, x), flush=True)
+say('%d pages of Settings opened' % len(PAGES))
+ipc('settings page appearance')
+time.sleep(2)
+pc.see('hearth-scratch-use-09-personalization')
+ipc('settings close')
+
+# ---- Files and a terminal
+pc.key('meta_l-e')
+time.sleep(6)
+pc.see('hearth-scratch-use-10-files')
+check('Win+E opens Files', pc.shows('Documents', 'Downloads'), pc.words[:300])
+pc.key('meta_l-ret')
+time.sleep(5)
+pc.see('hearth-scratch-use-11-terminal')
+pc.type('echo typed in a terminal')
+pc.key('shift-dot')
+pc.type('from-terminal.txt')
+pc.key('ret')
+check('Win+Enter opens a terminal that does what\'s typed', pc.until('grep -q "typed in a terminal" /home/%s/from-terminal.txt' % ME, 8), pc.run('ps -u %s -o comm= | sort | uniq | tr "\\n" " "' % ME)[0])
+pc.key('meta_l-left')
+time.sleep(1.5)
+pc.see('hearth-scratch-use-12-snapped')
+
+# ---- lock and unlock, and turning off with the mouse
+pc.key('meta_l-l')
+check('Win+L locks', pc.until(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "locked.:true"'), 15))
+time.sleep(3)
+pc.see('hearth-scratch-use-13-locked')
+pc.type(PASSWORD)
+pc.key('ret')
+check('the password unlocks', pc.until(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "locked.:false"'), 20))
+time.sleep(1)
+pc.key('ctrl-alt-delete')
+time.sleep(3)
+pc.see('hearth-scratch-use-14-power')
+p = pc.where('Shut down')
+if check('the power menu has Shut down', p is not None, pc.words[:300]):
+    log = pc.run('cat /run/user/1000/nimbus-shell.log', 60)[0]
+    open('mantel.log', 'w').write(log)
+    warn = {}
+    for x in log.split('\n'):
+        x = re.sub(r'\d{2,}', 'N', re.sub(r'\x1b\[[0-9;]*m', '', x).strip())
+        if re.match(r'(WARN|ERROR)', x):
+            warn[x] = warn.get(x, 0) + 1
+    say('Mantel said %d different warnings:' % len(warn))
+    for x, n in sorted(warn.items(), key=lambda v: -v[1])[:150]:
+        print('  MANTEL %dx %s' % (n, x[:420]), flush=True)
+    pc.click(*p)
+    try:
+        pc.p.wait(90)
+        check('a click on it turns the PC off', True)
+    except subprocess.TimeoutExpired:
+        pc.see('hearth-scratch-use-15-not-off')
+        check('a click on it turns the PC off', False, pc.words[:300])
+finish()
