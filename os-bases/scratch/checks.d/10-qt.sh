@@ -84,4 +84,24 @@ grep -q 'sorting \(apple,Äpfel\|Äpfel,apple\),zebra' /tmp/qt-check.log || no "
 grep -o 'QT-CHECK .*' /tmp/qt-check.log | cut -c1-400 | head -25
 grep -q 'QT-CHECK DONE .* 0 bad' /tmp/qt-check.log || { no "Mantel's files on this Quickshell"; grep -v QT-CHECK /tmp/qt-check.log | tail -12 | cut -c1-400; }
 rm -rf /tmp/qt-mantel
+
+# Mantel itself, from where it is in the system, on the test PC's screen, for the build machine's picture (MANTEL-SHOWN). Where
+# Firehold isn't in the system any more, the session part shows Mantel its own way.
+if command -v firehold-comp >/dev/null; then
+  cat > /tmp/qt-mantel.sh <<'G'
+export LC_ALL=en_US.UTF-8 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 NIMBUS_SHARE=/usr/share/nimbus HEARTH_WM=firehold XDG_CURRENT_DESKTOP=Nimbus:wlroots XCURSOR_THEME=breeze_cursors
+quickshell -p /usr/share/nimbus/desktop/shell > /tmp/qt-mantel.log 2>&1 &
+sleep 45
+quickshell list --all > /tmp/qt-mantel.up 2>&1
+echo MANTEL-SHOWN > /dev/console
+sleep 8
+G
+  QT_DESK=Firehold python3 $q/desk.py 120 sh /tmp/qt-mantel.sh || no "a desktop for Mantel"
+  if grep -q 'Configuration Loaded' /tmp/qt-mantel.log && grep -q 'nimbus/desktop/shell' /tmp/qt-mantel.up; then
+    echo "Mantel started, and was still running 45 seconds later; it said $(grep -cE 'WARN|ERROR' /tmp/qt-mantel.log) warnings, the first:"
+    grep -E 'ERROR|WARN' /tmp/qt-mantel.log | sort -u | head -8 | cut -c1-260
+  else
+    no "Mantel itself"; tail -12 /tmp/qt-mantel.log | cut -c1-400; head -5 /tmp/qt-mantel.up
+  fi
+fi
 [ $bad = 0 ]

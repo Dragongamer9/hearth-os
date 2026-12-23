@@ -8,7 +8,7 @@ mkdir -p "$root/usr/lib" "$root/usr/share" "$root/etc"
 # --- Qt's plug-ins and QML modules (its tools, headers and CMake files stay behind), and qt.conf's place: /usr/lib/qt6
 rm -rf "$root/usr/lib/qt6"; mkdir -p "$root/usr/lib/qt6"
 cp -a "$sys/usr/lib/qt6/plugins" "$sys/usr/lib/qt6/qml" "$root/usr/lib/qt6/"
-rm -rf "$root/usr/lib/qt6/plugins/qmltooling" "$root/usr/lib/qt6/qml/QtTest"
+rm -rf "$root/usr/lib/qt6/plugins/qmltooling" "$root/usr/lib/qt6/plugins/qmllint" "$root/usr/lib/qt6/plugins/qmlls" "$root/usr/lib/qt6/qml/QtTest"
 find "$root/usr/lib/qt6/qml" -name '*.qmltypes' -delete
 # --- libraries only a compiler or a C++ developer would use
 rm -f "$root"/usr/lib/libQt6*Test* "$root"/usr/lib/libQt6QmlCompiler* "$root"/usr/lib/libicutest* "$root"/usr/lib/libicutu*
