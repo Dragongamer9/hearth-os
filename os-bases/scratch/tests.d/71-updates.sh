@@ -88,7 +88,7 @@ hearth-update apply /run/test/system.sqfs /run/test/bzImage; sleep 60
 S
 )
 steps which < <(echo '[ "$(cat /home/hearth/Documents/precious)" = "my files" ] && hearth-update status || exit 1')
-for when in 'putting the new system into:0.3:a' 'putting the new system into:1.2:a' 'wrote and checked:0:a' 'ready. restart to try it:0.1:b'; do
+for when in 'putting the new system into:0.3:a' 'putting the new system into:1.2:a' 'wrote and checked:0:[ab]' 'ready. restart to try it:0.1:b'; do
   IFS=: read -r mark wait slot <<<"$when"
   "$here/disk.sh" "$out" "$w/cut.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
   # slot b starts with the test's steps too
@@ -98,7 +98,9 @@ for when in 'putting the new system into:0.3:a' 'putting the new system into:1.2
   grep -aq "$mark" "$w/cut" || fail "never got to '$mark'"
   sleep "$wait"; power_off_now $pid
   "$here/run-disk.sh" "$w/cut.img" "$w/after-cut" "$w/which.steps" || fail "it didn't start after the power went at '$when' (a whole system)"
-  # the status is asked after the start was confirmed: the slot that's running
+  # The status is asked after the start was confirmed: the slot that's running. (Right after "wrote and checked" the new
+  # system is whole and is marked to be tried a moment later: the power goes just before that or just after, so either is
+  # right there. Run 51456855140 failed on this, though the PC had started from the new system with every file in place.)
   grep -q "^running slot $slot" <<<"$(said after-cut)" || fail "slot $slot should be running after '$when'"
   cuts=$((cuts + 1)); echo "cut at '$mark' + $wait s: slot $slot"
 done

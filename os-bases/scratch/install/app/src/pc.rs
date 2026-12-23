@@ -74,6 +74,8 @@ pub struct Net {
 #[derive(Debug, Clone)]
 pub enum Wifi {
     None,
+    /// There's Wi-Fi, and it's switched off.
+    Off,
     Nets(Vec<Net>),
 }
 
@@ -114,6 +116,9 @@ pub fn wifi() -> Wifi {
     let has = Command::new("nmcli").args(["-t", "-f", "TYPE", "device"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l == "wifi"));
     if !has {
         return Wifi::None;
+    }
+    if Command::new("nmcli").args(["radio", "wifi"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "disabled") {
+        return Wifi::Off;
     }
     let o = Command::new("nmcli").args(["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes"]).output();
     Wifi::Nets(o.map(|o| nets(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default())
@@ -160,8 +165,9 @@ pub fn pads() -> Vec<String> {
     pads_in(&std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default())
 }
 
-/// The game controllers in the kernel's list. It gives some mice and a controller's motion sensors a joystick (js) too, so
-/// a controller is one that also has a controller's or joystick's first button (0x130 or 0x120).
+/// The game controllers in the kernel's list: what has a controller's first button (0x130), or an old joystick's (0x120) and a
+/// joystick of its own (js). A controller has no js on a kernel without the old joystick driver (Hearth's own), and a mouse or
+/// a controller's motion sensors can have one.
 fn pads_in(t: &str) -> Vec<String> {
     let button = |d: &str, n: usize| {
         let words: Vec<u64> = d.lines().find_map(|l| l.strip_prefix("B: KEY=")).unwrap_or("").split_whitespace().rev().map(|w| u64::from_str_radix(w, 16).unwrap_or(0)).collect();
@@ -169,7 +175,7 @@ fn pads_in(t: &str) -> Vec<String> {
     };
     let js = |d: &str| d.lines().filter_map(|l| l.strip_prefix("H: Handlers=")).any(|l| l.split_whitespace().any(|h| h.starts_with("js")));
     let mut v: Vec<String> =
-        t.split("\n\n").filter(|d| js(d) && (button(d, 0x130) || button(d, 0x120))).filter_map(|d| Some(d.lines().find(|l| l.starts_with("N:"))?.split('"').nth(1)?.to_string())).collect();
+        t.split("\n\n").filter(|d| button(d, 0x130) || (js(d) && button(d, 0x120))).filter_map(|d| Some(d.lines().find(|l| l.starts_with("N:"))?.split('"').nth(1)?.to_string())).collect();
     v.dedup();
     v
 }
@@ -201,5 +207,24 @@ mod tests {
                  N: Name=\"Wireless Controller Motion Sensors\"\nH: Handlers=event6 js2 \nB: EV=19\nB: ABS=3f\n\n\
                  N: Name=\"Old USB Gamepad\"\nH: Handlers=event7 js3 \nB: EV=1b\nB: KEY=fff00000000 0 0 0 0\n";
         assert_eq!(pads_in(t), ["Xbox Wireless Controller", "Old USB Gamepad"]);
+        // Hearth's own kernel: no js at all
+        assert_eq!(pads_in(&t.replace("js1 ", "")), ["Xbox Wireless Controller", "Old USB Gamepad"]);
     }
+}
+
+/// Turns the picture on every screen, in quarter turns to the right (a handheld whose panel stands on its side).
+pub fn rotate(turn: u32) -> Result<(), String> {
+    const CANT: &str = "The picture can't be turned on this PC";
+    let o = Command::new("wlr-randr").output().map_err(|_| CANT.to_string())?;
+    let screens: Vec<String> = String::from_utf8_lossy(&o.stdout).lines().filter(|l| !l.starts_with(' ') && !l.trim().is_empty()).filter_map(|l| l.split_whitespace().next()).map(str::to_string).collect();
+    if screens.is_empty() {
+        return Err(CANT.into());
+    }
+    for s in screens {
+        let way = ["normal", "90", "180", "270"][turn as usize % 4];
+        if !Command::new("wlr-randr").args(["--output", &s, "--transform", way]).status().is_ok_and(|s| s.success()) {
+            return Err(CANT.into());
+        }
+    }
+    Ok(())
 }
