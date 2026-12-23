@@ -98,6 +98,9 @@ printf 'ntp:x:87:87:Keeping the clock right:/:/bin/false\nnobody:x:65534:65534:N
 printf 'ntp:x:87:\nnetdev:x:86:hearth\nnogroup:x:65534:\n' >> "$root/etc/group"
 # What the session starts as you.
 mkdir -p "$root/etc/hearth/user-services" && cp "$svc"/user/*.service "$root/etc/hearth/user-services/"
-# For the build machine's check only: a pretend Bluetooth card (not in a system for a real PC... it's 200 KB and does nothing by itself).
-[ -d "$sys/usr/lib/hearth-test" ] && cp -a "$sys/usr/lib/hearth-test" "$root/usr/lib/"
+# For the checks only: a pretend Bluetooth card (small, and it does nothing by itself).
+mkdir -p "$root/usr/lib/hearth-test"; [ -d "$sys/usr/lib/hearth-test" ] && cp -a "$sys"/usr/lib/hearth-test/. "$root/usr/lib/hearth-test/"
+cp "$svc"/test/*.sh "$root/usr/lib/hearth-test/"
+# ...and a small disc image to open and close (1 MB, nearly nothing packed).
+rm -f "$out/stick-test.img"; truncate -s 1M "$out/stick-test.img" && mkfs.vfat -n "TEST IMAGE" "$out/stick-test.img" >/dev/null && printf 'Hello from an image' > "$out/hello-test.txt" && mcopy -i "$out/stick-test.img" "$out/hello-test.txt" ::hello.txt && cp "$out/stick-test.img" "$root/usr/lib/hearth-test/stick.img"
 echo "::notice title=Services::in the system: $(cd "$root/bin" && ls hearth-sys ntp-daemon NetworkManager wpa_supplicant nft bluetoothctl upower pactl pw-cat 2>/dev/null | tr '\n' ' ')· languages $(du -h "$root/usr/lib/locale/locale-archive" 2>/dev/null | cut -f1), time zones $(du -sh "$root/usr/share/zoneinfo" 2>/dev/null | cut -f1), sound firmware $(du -shc "$fw"/intel/sof* 2>/dev/null | tail -1 | cut -f1)"
