@@ -80,8 +80,9 @@ class Box:
         open(CONF + '/autostart', 'w').close()
         open(TRACE, 'w').close()
         e = dict(env, **(extra or {}))
-        if how.startswith('/dev'):
-            e['WLR_RENDER_DRM_DEVICE'] = how
+        if how:     # the pretend graphics card's own screen (vkms): its card hands out buffers, a render-only one doesn't
+            e.update(WLR_BACKENDS='drm', WLR_DRM_DEVICES=how)
+            e.pop('WLR_HEADLESS_OUTPUTS', None)
         self.log = open(OUT + '/firebox.log', 'a')
         self.proc = subprocess.Popen([FIREBOX, '-V', '-C', CONF], env=e, stdout=self.log, stderr=self.log)
         for _ in range(100):
@@ -101,8 +102,17 @@ class Box:
                     break
             self.log.write('--- %s: wlr-randr: %s\n' % (how or 'headless', out[-300:]))
             self.log.flush()
-            run('wlr-randr', '--output', 'HEADLESS-1', '--custom-mode', '%dx%d' % (W, H))
-            time.sleep(0.6)
+            screen = out.split()[0] if out.split() else 'HEADLESS-1'
+            for how_mode in ('--mode', '--custom-mode'):
+                run('wlr-randr', '--output', screen, how_mode, '%dx%d' % (W, H))
+                time.sleep(0.6)
+                now_is = run('wlr-randr')
+                if re.search(r'%dx%d px.*current' % (W, H), now_is):
+                    break
+            else:
+                self.up = False
+                self.log.write('--- no %dx%d on %s: %s\n' % (W, H, screen, now_is[-600:]))
+                self.log.flush()
 
     def alive(self):
         return self.proc.poll() is None
