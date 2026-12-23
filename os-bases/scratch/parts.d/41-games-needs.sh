@@ -1,0 +1,13 @@
+# What Proton, Steam's scripts and gamescope call, put in only where no other part has yet (Python: the qt part; Xwayland:
+# the session's part). On a branch with those parts this does nothing.
+for b in python3.13 grep egrep fgrep sed gawk tar gzip gunzip zcat find xargs xz unxz zstd Xwayland xkbcomp; do
+  if [ ! -e "$root/bin/$b" ] && [ -e "$sys/usr/bin/$b" ]; then cp -a "$sys/usr/bin/$b" "$root/bin/$b"; "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" "$root/bin/$b" 2>/dev/null || true; fi
+done
+for b in ps pgrep pkill free; do if [ ! -e "$root/bin/$b" ] && [ -e "$sys/usr/bin/$b" ]; then cp -a "$sys/usr/bin/$b" "$root/bin/$b"; fi; done
+[ -e "$root/bin/awk" ] || { [ ! -e "$root/bin/gawk" ] || ln -s gawk "$root/bin/awk"; }
+if [ -e "$root/bin/python3.13" ] && [ ! -e "$root/bin/python3" ]; then
+  ln -s python3.13 "$root/bin/python3"; rm -rf "$root/usr/lib/python3.13"; cp -a "$sys/usr/lib/python3.13" "$root/usr/lib/"
+  rm -rf "$root"/usr/lib/python3.13/{test,idlelib,tkinter,turtledemo,config-3.13*}
+fi
+# a certificate list for Proton's and Steam's own downloads where the services part hasn't put one in
+if [ ! -e "$root/etc/ssl/certs/ca-certificates.crt" ]; then mkdir -p "$root/etc/ssl/certs"; cp /etc/ssl/certs/ca-certificates.crt "$root/etc/ssl/certs/"; fi

@@ -9,7 +9,9 @@ sudo apt-get install -y -qq kmod squashfs-tools >/dev/null
 bash "$here/games/nvidia-layer.sh" "$out" | tee nvidia-layer.log
 layer="$(ls "$out"/parts/nvidia-*.sqfs | head -1)"; w="$(mktemp -d)"; trap 'sudo rm -rf "$w"' EXIT
 unsquashfs -q -n -d "$w/l" "$layer" >/dev/null; rel="$(ls "$w/l/usr/lib/modules")"
-! grep -q ' nouveau$' "$w/l/usr/lib/modules/$rel/modules.alias"; grep -q '^alias pci:v000010DE.* nvidia_drm$' "$w/l/usr/lib/modules/$rel/modules.alias"
+# ("!" alone doesn't stop a script here: said and stopped by hand)
+if grep -q ' nouveau$' "$w/l/usr/lib/modules/$rel/modules.alias"; then echo "nouveau is still in the lists"; exit 1; fi
+grep -q '^alias pci:v000010DE.* nvidia_drm$' "$w/l/usr/lib/modules/$rel/modules.alias"
 # every library the part's libraries ask for is in the part or in Hearth
 miss=0
 for d in lib lib32; do
@@ -32,7 +34,7 @@ accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 timeout 600 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 2 -display none -vga none -serial "file:$top/test-45-nvidia-boot.log" -no-reboot -nic none -kernel "$out/bzImage" -initrd "$w/both.gz" -append "console=ttyS0 panic=-1 hearth.test.nvidia=1" || true
 tr -d '\r' < test-45-nvidia-boot.log | grep -aiE 'nvidia|nvrm|NV DONE|unknown symbol|version magic' | head -20
 grep -aq 'NV DONE' test-45-nvidia-boot.log
-! grep -aiE 'unknown symbol|version magic|disagrees about' test-45-nvidia-boot.log
+if grep -aiE 'unknown symbol|version magic|disagrees about' test-45-nvidia-boot.log; then echo "the kernel doesn't take Nvidia's module"; exit 1; fi
 grep -aqi 'NVRM: No NVIDIA GPU found' test-45-nvidia-boot.log
 [ "$miss" = 0 ] || { echo "$miss missing libraries"; exit 1; }
 echo "$(tail -1 nvidia-layer.log); the kernel takes it"
