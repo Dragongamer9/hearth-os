@@ -168,3 +168,62 @@ The kernel (Linux), the graphics drivers, sound and Steam stay what they are (C 
 
 **Might do later:** a Rust kernel underneath (Asterinas, which runs Linux programs, or Hearth's own made from it).
 Tried on this branch on Nov 29, then put on the roadmap's Later list; it waits on real graphics card drivers.
+
+## Real PCs (part 60, `devices/`)
+
+**Trying it on a PC from a USB stick** (nothing on the PC's own disk is touched; 16 GB stick or bigger, everything on the
+stick is erased):
+
+1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
+   It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
+2. Put it on the stick with balenaEtcher (Windows, Mac or Linux; free, from balena.io): pick the file, pick the stick, start.
+   Nothing needs unpacking first except the zip.
+3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,
+   **F11** or **F12** on the desktop, **Volume down** held on the ROG Ally. Pick the stick (its name, or "UEFI: ...").
+   If the PC says the stick isn't allowed, turn Secure Boot off in its settings (Hearth from scratch isn't signed yet).
+4. The flame shows, then the desktop. Take the stick out only after turning off.
+5. To go back: turn off, take the stick out, turn on. The PC starts what it had.
+
+Worth trying on each: touchpad, touchscreen, the brightness keys, sound from the speakers, the microphone, Wi-Fi, Bluetooth,
+closing the lid and opening it again, the power button. What went wrong last time is in `/run/hearth/last-start.json` and
+`/data/system/log` (the last five starts), for Send logs.
+
+**Kernel**: Linux 7.3.11 (`kernel.config`, which says why). Version 7.3 is what Hearth's Debian edition runs on these PCs today and
+the series announced as the 2026 longterm one. What's on, for the other parts:
+
+| For | What |
+| --- | --- |
+| Start | UEFI, squashfs (xz, zstd, lz4), overlayfs, loop, ext4, FAT, NVMe, SATA, Intel VMD, UFS, USB, SD: built in |
+| Files | btrfs, exFAT, NTFS, ISO, UDF, FUSE built in; XFS, F2FS, HFS+, EROFS, NFS and SMB as modules |
+| Steam, Flatpak, bubblewrap | user and other namespaces, cgroups v2 with every controller, seccomp, BPF, 32-bit programs, ntsync, binfmt. No BTF, so no sched_ext and no HID-BPF (it would double the kernel's build) |
+| Network | nftables with NAT, bridge, TUN, WireGuard, IPsec, PPP, CAKE, fq_codel; Wi-Fi 4 to 7 from Intel, MediaTek, Qualcomm, Realtek, Broadcom, Marvell |
+| Sound | HDA, USB, Intel SOF and AMD's sound processors, SoundWire, the Cirrus and TI amplifiers |
+| Tests | `mac80211_hwsim` (pretend Wi-Fi), `hci_vhci` (pretend Bluetooth), `snd_aloop`, `snd_dummy`, `uinput`, `uhid`, `i6300esb` |
+| Security | hardened usercopy, stack protector, KASLR, zeroed memory, Landlock, Yama, lockdown there and off; drivers signed with a key made in the build and thrown away (one without a signature still loads, and shows as tainted) |
+
+`devices/kernel-config.sh` stops the build when something Hearth can't be without is missing, and the run says every switch
+that didn't take. `kernel-devel` in the build is for a driver built apart (Nvidia's own).
+
+**udev** is systemd's own, version 257, only that part of it, built alone (`recipes/build.d/dev-udev.sh`). libudev-zero gave libinput
+too little (no touchpad, tablet or pad tags), no `/dev/disk/by-*`, no rights for whoever is signed in; eudev does all that but its last
+release is from 2023 and its hardware lists don't know newer PCs. `hearth-devices` runs it and loads the drivers itself, several
+side by side; it reads `/usr/lib/modprobe.d` and `/etc/modprobe.d` as modprobe does. `/run/hearth/devices-ready` is there when a PC's
+parts are ready; `hearth-devices wait` waits for it. Network cards have predictable names (`wlp2s0`), as on the Debian edition.
+
+**Kept by hearth-devices** (`/var/lib/hearth/hardware-state`): each screen's brightness (never put back darker than a twentieth),
+the keyboard light, Bluetooth, Wi-Fi and mobile data turned off.
+
+**Firmware** (`firmware.list`): graphics, Wi-Fi, Bluetooth, wired network, amplifiers, webcams, and Intel's sound firmware from the SOF
+project. These only exist prebuilt, from their makers. The processors' own fixes are `ucode.img`, an uncompressed start-up image
+that hearth-boot hands the kernel first. ALSA's use case files (which speaker is wired where) are in `/usr/share/alsa/ucm2`.
+
+**Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
+without logind. Turning off for good while keeping what's open (hibernating) isn't done.
+
+**When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in tests); its last words are kept in the PC's own
+memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and
+another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
+
+**Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`).
+
+**The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.

@@ -17,9 +17,8 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" !=
   major="${KERNEL%%.*}"
   cd "$out"
   curl -fsSLO "https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL}.tar.xz"
-  curl -fsSLO "https://cdn.kernel.org/pub/linux/kernel/v${major}.x/sha256sums.asc"
-  # The download must match kernel.org's published checksum.
-  grep " linux-${KERNEL}.tar.xz\$" sha256sums.asc | sha256sum -c -
+  # The download must match kernel.org's published checksum, written down in kernel.config.
+  echo "$(awk '$1=="sha256"{print $2}' "$here/kernel.config")  linux-${KERNEL}.tar.xz" | sha256sum -c -
   tar xf "linux-${KERNEL}.tar.xz"
   cd "linux-${KERNEL}"
   # The switches (kernel.config), and what of them this kernel doesn't have or didn't keep on.
@@ -40,7 +39,7 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" !=
   else echo "::warning title=Kernel::no kernel-devel: $(tail -3 "$out/kernel-devel.log" | tr '\n' ' ')"; rm -rf "$out/kernel-devel"; fi
   echo "$KERNEL" > "$out/kernel-version"
   echo "$want" > "$out/kernel-built-from"
-  cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz" sha256sums.asc
+  cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz"
 fi
 echo "::endgroup::"
 
