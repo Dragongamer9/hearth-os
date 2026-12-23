@@ -13,19 +13,14 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Versions and checksums
-        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: The kernel's switches
         run: |
-          set +e
-          k=https://cdn.kernel.org/pub
-          for d in linux/utils/util-linux/ linux/utils/kernel/kmod/ linux/libs/security/linux-privs/libcap2/ linux/kernel/firmware/ software/network/wireless-regdb/; do echo "== $d"; curl -fsS $k/$d | grep -oE 'href="[^"]+(tar.xz|/)"' | sort -V | tail -4; done
-          v=$(curl -fsS $k/linux/utils/util-linux/ | grep -oE 'v2\.[0-9]+' | sort -Vu | tail -2 | head -1); echo $v; curl -fsS $k/linux/utils/util-linux/$v/sha256sums.asc | grep 'util-linux-2.*tar.xz'
-          curl -fsS $k/linux/libs/security/linux-privs/libcap2/sha256sums.asc | grep -E 'libcap-2.7[0-9]+.tar.xz'
-          curl -fsS $k/software/network/wireless-regdb/sha256sums.asc | tail -30 | grep 2026
-          curl -fsS $k/linux/kernel/firmware/sha256sums.asc | grep 'linux-firmware-2026.*xz' | tail -3
-          curl -fsS $k/linux/kernel/v7.x/sha256sums.asc | grep -E 'linux-7.3.*tar.xz' | tail -3
-          for r in thesofproject/sof-bin intel/Intel-Linux-Processor-Microcode-Data-Files; do echo "== $r"; gh api repos/$r/releases/latest --jq '[.tag_name,.published_at]|@tsv, (.assets[]|.name+" "+(.digest//"-"))'; done
-          for p in v257 v258 v259; do gh api "repos/systemd/systemd/git/matching-refs/tags/$p" --jq '.[].ref' | grep -v rc | sort -V | tail -1; done
-          gh api "repos/alsa-project/alsa-ucm-conf/tags" --jq '.[0:3][].name'
-          for d in attr acl; do curl -fsSL https://download.savannah.nongnu.org/releases/$d/ | grep -oE "$d-2[0-9.]+tar.(xz|gz)" | sort -Vu | tail -2; done
-          exit 0
+          sudo apt-get install -y -qq flex bison libelf-dev libssl-dev bc >/dev/null 2>&1
+          s=$PWD/os-bases/scratch; v=$(awk '$1=="version"{print $2}' $s/kernel.config); mkdir /tmp/k; cd /tmp/k
+          curl -fsSLO https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$v.tar.xz
+          curl -fsSL https://cdn.kernel.org/pub/linux/kernel/v7.x/sha256sums.asc | grep " linux-$v.tar.xz$" | sha256sum -c -
+          tar xf linux-$v.tar.xz; cd linux-$v
+          bash $s/devices/kernel-config.sh $s/kernel.config /tmp/report || echo "::error::kernel.config"
+          fold -s -w 900 /tmp/report
+          for q in $(sed -n "s/^didn't stay on: //p" /tmp/report | sed 's/([^)]*)//g'); do echo "-- $q"; grep -rhE -A7 "^[[:space:]]*(menu)?config $q\$" --include='Kconfig*' . | grep -E '^\s*(depends|bool|tristate|visible)' | head -4; done
+          echo "== near names"; for q in $(sed -n 's/^not in this kernel: //p' /tmp/report); do k=$(echo $q | grep -oE '[A-Z0-9]+$'); echo "$q ~ $(grep -rhoE "^config [A-Z0-9_]*$k[A-Z0-9_]*" --include='Kconfig*' . | awk '{print $2}' | head -5 | tr '\n' ' ')"; done
