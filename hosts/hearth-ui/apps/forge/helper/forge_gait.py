@@ -275,6 +275,32 @@ class Skeleton:
         return out
 
 
+def toes(sk, size):
+    """The joints of toes, fingers, ears and jaws that only fork a limb's end (every branch from that joint is short): a
+    limb goes on through its lowest one, the others just follow. A dragon with two toes on each foot had no legs
+    (Dec 23, 2026)."""
+    out = set()
+    def under(j):
+        found, stack = [], [j]
+        while stack:
+            k = stack.pop()
+            found.append(k)
+            stack.extend(sk.children[k])
+        return found
+    for j in sk.joints:
+        ch = sk.children[j]
+        if len(ch) < 2 or j in out or j in sk.roots:
+            continue
+        parts = {c: under(c) for c in ch}
+        if max(length(sub(sk.wp[k], sk.wp[j])) for ks in parts.values() for k in ks) >= 0.13 * size:
+            continue
+        on = min(ch, key=lambda c: min(sk.wp[k][1] for k in parts[c]))
+        for c in ch:
+            if c != on:
+                out.update(parts[c])
+    return out
+
+
 def body(sk, hints=None):
     """What the body is: the spine, the legs (limbs whose ends rest on the floor), arms, wings, tail, head; which way
     it faces; left and right."""
@@ -283,11 +309,13 @@ def body(sk, hints=None):
     top = max(p[1] for p in pts)
     height = max(top - floor, 1e-6)
     size = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3))
-    leaves = [j for j in sk.joints if not sk.children[j]]
+    extra = toes(sk, size)
+    kids = {j: [c for c in sk.children[j] if c not in extra] for j in sk.joints}
+    leaves = [j for j in sk.joints if not kids[j] and j not in extra]
     root = max(sk.roots, key=lambda r: len(sk.order))
-    # branch points: a joint with two or more children
+    # branch points: a joint with two or more children (a foot's toes and a hand's fingers aside)
     def is_branch(j):
-        return len(sk.children[j]) >= 2
+        return len(kids[j]) >= 2
     # each leaf's limb: from the leaf up to the first branch point (not included)
     limbs = []
     for lf in leaves:
@@ -308,7 +336,7 @@ def body(sk, hints=None):
         top, foot = sk.wp[ch[0]], sk.wp[ch[-1]]
         span = sum(length(sub(sk.wp[ch[i + 1]], sk.wp[ch[i]])) for i in range(len(ch) - 1))
         return foot[1] - floor < 0.12 * max(height, span) and top[1] - foot[1] > 0.4 * span
-    core = [j for j in sk.joints if j not in in_limb]
+    core = [j for j in sk.joints if j not in in_limb and j not in extra]
 
     def adj(j, allowed):
         nb = list(sk.children[j]) + ([sk.parent[j]] if sk.parent.get(j) in sk.children else [])
@@ -330,7 +358,7 @@ def body(sk, hints=None):
             k = prev[k]
         return end, path
     if not core:
-        allowed = set(sk.joints)
+        allowed = set(sk.joints) - extra
         a, _ = far(root, allowed)
         _, spine = far(a, allowed)
     else:
