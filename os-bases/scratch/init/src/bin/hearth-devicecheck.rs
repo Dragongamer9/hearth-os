@@ -278,10 +278,10 @@ fn sleeping(c: &mut Check) {
         }
         let _ = fs::write("/sys/power/mem_sleep", way);
         let before = picture();
-        // The build machine wakes it: the first by the PC's power button (QEMU's monitor); the second by its clock.
+        // The build machine wakes it, through QEMU's monitor: the first as firmware does, the second by the power button. (A
+        // pretend PC's clock can't: QEMU doesn't tell ACPI about it. On a real PC, `hearth-sleep now --wake 20` does.)
         tell_console(&format!("[hearth-devicecheck] {tell}: sleeping now"));
-        let args: &[&str] = if way == "deep" { &["now"] } else { &["now", "--wake", "6"] };
-        let said = out("/bin/hearth-sleep", args);
+        let said = out("/bin/hearth-sleep", &["now"]);
         tell_console(&format!("[hearth-devicecheck] {tell}: awake"));
         c.is(said.contains("SLEPT"), &format!("slept and woke ({way}): {}", said.replace('\n', " / ")));
         let same = until(15, || picture() == before);

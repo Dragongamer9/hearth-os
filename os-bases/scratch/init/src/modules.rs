@@ -356,6 +356,8 @@ fn load_with(ix: &Index, name: &str, asked: &mut HashSet<String>) -> (Vec<String
         }
         match insert(&ix.path(&file), ix.rules.options.get(&n).map(String::as_str).unwrap_or("")) {
             Ok(()) => done.push(n),
+            // "No such device": the driver looked and this part isn't one of its own. Nothing's wrong.
+            Err(e) if e.ends_with("(os error 19)") => break,
             Err(e) => {
                 bad.push(e);
                 break;

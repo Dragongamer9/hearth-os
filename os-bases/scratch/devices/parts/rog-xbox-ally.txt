@@ -8,7 +8,7 @@ hid:b0018g0004v00000603p0000F200 | the same touchscreen (hid_multitouch) | log
 acpi:BOSC0200: | gyro, Bosch BMI323 (bmi323_i2c) | log
 hid:b0003g0001v00000B05p00001B4C | its controller's own part (hid_asus) | log
 usb:v0B05p1B4Cd0000dcFFdscFFdpFFicFFisc5Dip01in00 | its gamepad (xpad) | log
-wmi:97845ED0-4E6D-11DE-8A39-0800200C9A66 | Asus' keys, fans, charge limit (asus_nb_wmi) | log (asus_wmi)
+wmi:0B3CBB35-E3C2-45ED-91C2-4C5A6D195D1C | Asus' keys, fans, charge limit (asus_nb_wmi) | log (asus_wmi)
 acpi:AMDI0010: | I2C controllers (i2c_designware_platform) | model
 acpi:AMDI0030: | pins (pinctrl_amd) | model
 acpi:AMDI0005: | deep sleep (amd_pmc) | log
