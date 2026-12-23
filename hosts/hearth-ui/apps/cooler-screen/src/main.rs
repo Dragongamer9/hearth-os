@@ -292,7 +292,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             refresh(a);
         }
         Msg::Tick => {
-            a.ticks += 1;
+            a.ticks += every_secs(a);
             let at = a.conf.clone();
             a.conf = Conf::load();
             if a.conf != at {
@@ -587,6 +587,12 @@ fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
     Task::none()
 }
 
+/// How often the preview is read again: every second on Playing, every two elsewhere (temperatures barely move, and each
+/// one draws the window again: 0.5 % of a core with nothing happening, over the limit of 0.3).
+fn every_secs(a: &App) -> u64 {
+    if a.page == Page::Playing { 1 } else { 2 }
+}
+
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
@@ -594,9 +600,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
         Subscription::run(pad::presses).map(Msg::Pad),
         hearth_ui::focus::watch(),
     ];
-    // the preview follows the PC once a second while a page with one is open (nothing at all on Screen and About)
+    // the preview follows the PC while a page with one is open (nothing at all on Screen and About)
     if preview_face(a).is_some() || a.page == Page::Screen {
-        s.push(iced::time::every(std::time::Duration::from_secs(1)).map(|_| Msg::Tick));
+        s.push(iced::time::every(std::time::Duration::from_secs(every_secs(a))).map(|_| Msg::Tick));
     }
     Subscription::batch(s)
 }
