@@ -252,6 +252,12 @@ class PointerHelp(unittest.TestCase):
             finally:
                 wm.kill(); wm.wait(); wm.stdout.close()
 
+    def test_it_never_shows_on_where_it_cant_click(self):
+        page = (SHELL / 'SetAccessibility.qml').read_text()
+        self.assertIn('checked: page.dwellHere && !!page.s.dwellClick', page)
+        rust = (SHELL.parents[2] / 'hearth-ui' / 'apps' / 'settings' / 'src' / 'cats' / 'a11y.rs').read_text()
+        self.assertIn('let dw = dwell_here && kit::b_of(&sv, "dwellClick");', rust)
+
     def test_a_mouse_button_is_saved_and_firebox_told(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

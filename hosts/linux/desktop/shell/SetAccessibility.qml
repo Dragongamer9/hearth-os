@@ -297,11 +297,11 @@ SetPage {
         icon: "mouse"; title: "Click by resting the pointer"
         sub: (page.onKwin && page.av.dwell === false ? "Needs python3-evdev for its virtual mouse"
               : "Rest the pointer and a ring fills, then it clicks. Move away or press Esc to stop it") + page.dwellNote
-        checked: !!page.s.dwellClick
+        checked: page.dwellHere && !!page.s.dwellClick
         onToggled: v => page.change({ dwellClick: v }, true)
     }
     SetSlider {
-        visible: !!page.s.dwellClick
+        visible: page.dwellHere && !!page.s.dwellClick
         enabled: page.dwellHere
         icon: "clock"; title: "Rest for"
         readonly property int lo: 300
@@ -312,7 +312,7 @@ SetPage {
         onMoved: v => page.change({ dwellDelay: Math.round((lo + v * (hi - lo)) / 100) * 100 })
     }
     SetChoice {
-        visible: !!page.s.dwellClick
+        visible: page.dwellHere && !!page.s.dwellClick
         enabled: page.dwellHere
         icon: "mouse"; title: "Click"
         options: [{ value: "left", label: "Left" }, { value: "double", label: "Double" }, { value: "right", label: "Right" }, { value: "middle", label: "Middle" }]
@@ -320,7 +320,7 @@ SetPage {
         onChosen: v => page.change({ dwellClickType: v })
     }
     SetChoice {
-        visible: !!page.s.dwellClick
+        visible: page.dwellHere && !!page.s.dwellClick
         enabled: page.dwellHere
         icon: "mouse"; title: "How still the pointer has to be"
         sub: "For a shaky hand, let it wander a little further"

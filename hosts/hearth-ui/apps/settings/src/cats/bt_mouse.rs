@@ -502,7 +502,7 @@ fn buttons<'a>(sh: &'a Shared, s: &'a S, mut c: crate::secs::Plain<'a, M>) -> cr
     let q = if on { p } else { dim(&p) };
     c = c.push(head(&q, "Mouse buttons"));
     if s.kw.ready() && !on {
-        c = c.push(banner(&p, G::Grid, "Needs Firebox", "Firebox, Hearth's desktop, gives a mouse's extra buttons another job. This desktop isn't running on it now, so they do what the mouse's maker set.", false, Some(("Open Firebox".to_string(), M::Go("firebox")))));
+        c = c.push(banner(&p, G::Mouse, "Needs Firebox", "Firebox, Hearth's desktop, gives a mouse's extra buttons another job. This desktop isn't running on it now, so they do what the mouse's maker set.", false, Some(("Open Firebox".to_string(), M::Go("firebox")))));
     }
     let bad = s.kw.bad();
     if on && !bad.is_empty() {
@@ -519,16 +519,16 @@ fn buttons<'a>(sh: &'a Shared, s: &'a S, mut c: crate::secs::Plain<'a, M>) -> cr
         let sub = if cur.is_empty() { "Does what the mouse's maker set".to_string() } else { format!("Now: {}", describe(&cur)) };
         let shown = if cur.is_empty() { "As it is".to_string() } else { describe(&cur) };
         if on {
-            c = c.push(dropdown(&p, G::Grid, label(&b), sub, shown, s.open == b, M::Open(b.clone()), opts));
+            c = c.push(dropdown(&p, G::Mouse, label(&b), sub, shown, s.open == b, M::Open(b.clone()), opts));
         } else {
-            c = c.push(srow(&q, G::Grid, label(&b), sub, t(shown, sz(13.0), q.muted).into()));
+            c = c.push(srow(&q, G::Mouse, label(&b), sub, t(shown, sz(13.0), q.muted).into()));
         }
     }
     c = c.push(press(&q, G::Plus, if s.pressing { "Cancel" } else { "Change another button" }, if s.pressing { "Close the box without adding a button" } else { "Press it in the box that opens, so Hearth knows which one it is" }, if on { Some(M::Press) } else { None }));
     // ---- "press the button" box
     if s.pressing {
         let inner = column![
-            glyph(G::Grid, p.accent, 44.0, 2.0),
+            glyph(G::Mouse, p.accent, 44.0, 2.0),
             tm("Point here and press the mouse button you want to change", sz(17.0), p.text),
             t("The middle button (press the wheel), back, forward or any other extra button", sz(13.0), p.muted),
         ]
@@ -542,7 +542,7 @@ fn buttons<'a>(sh: &'a Shared, s: &'a S, mut c: crate::secs::Plain<'a, M>) -> cr
         let what = label(&s.key_for);
         let short = what.split(" (").next().unwrap_or(&what).to_lowercase();
         let inner = column![
-            glyph(G::Grid, p.accent, 40.0, 2.0),
+            glyph(G::Mouse, p.accent, 40.0, 2.0),
             tm(format!("Press the key or key combination for {short}"), sz(17.0), p.text),
             t("Hold Ctrl, Alt, Shift or Super with it for a shortcut · Esc cancels", sz(13.0), p.muted),
         ]
