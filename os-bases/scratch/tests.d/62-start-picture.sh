@@ -94,4 +94,5 @@ if [ $r = 3 ]; then
   grep -q '^splash: .*the desktop has the screen' "$work/kept.log" || { echo "WRONG: the picture went before the desktop had the screen"; exit 1; }
   echo "the start-up picture stayed until the desktop took the screen; the desktop itself then showed nothing (its part's to check)"; r=0
 fi
+[ $r = 0 ] && echo "the start-up picture came with the first screen and stayed until the desktop had it"
 exit $r
