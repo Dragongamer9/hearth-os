@@ -6,7 +6,7 @@
 > anti-cheat wants a kernel and boot chain Epic recognizes, and this has its own).
 
 **What changed on Dec 23, 2026.** The desktop is Mantel (QML, `hosts/linux/desktop/shell`) on Firebox (`hosts/firebox`), the same as
-Hearth OS on Debian; Firehold and Mantel in Rust, which this used until now, are archived and stay only until the new one runs.
+Hearth OS on Debian; Firehold and Mantel in Rust, which this used until then, are out.
 Mantel's helpers are Python, so Python is part of the system.
 
 **How the parts plug in** (so people can work on them side by side): `recipes/list.d/*.list` (more C libraries, in order),
@@ -45,6 +45,28 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 4. AppImage: a helper that opens them (FUSE or unpacking), and "Open with Hearth".
 5. Flatpak (with bubblewrap, ostree, the portals Firehold has to answer) and Flathub in the Hearth Store.
 6. Wine on its own for Windows programs outside Steam.
+
+## Signing in and the session (part 30, Dec 23, 2026)
+
+From hearth-init to your desktop, the way a normal system does it; nothing of the desktop runs as root.
+
+- **Services** (`init/src/services.rs`): order (`after`, `needs`), readiness (`ready = path`, `bus`, `notify`), oneshots, `user =`, a control
+  group each, and a log each in `/run/log` (put aside over 2 MB). hearth-init runs the PC's (`/etc/hearth/services`), `hearth-session` yours
+  (`/etc/hearth/user-services`: the message bus, sound). Both read systemd's unit files and timers too (`units.rs`, `timers.rs`; not sockets,
+  paths or its sandboxing), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
+  own off (`/etc/hearth/services-off`). One that fails is said and holds nothing up.
+- **Signing in**: Linux-PAM (`session/pam.d`), greetd, Hearth's login screen on stock labwc (`hearth-stage`), as its own account
+  (`greeter`). `hearth-login` runs it: with the card's own driver, else drawn on the processor, else a text sign-in; `/run/hearth/started-ok` is made
+  only once the login screen or the desktop is really there. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
+- **Accounts** are the usual `/etc` files, kept on the data partition. With none yet, the first start's page (`session/first-start`) makes one, through a
+  socket only the greeter can open and only then (`hearth-people first`). The stand-in account `hearth` holds its place until then and can't sign in.
+- **An administrator's things**: sudo-rs, and polkit with Hearth's rules and Mantel's own password window.
+- **logind** is elogind: seats, `/run/user`, the power button, the lid, sleep. Its restart and turning off end in hearth-init, which stops
+  everything in order and closes the disks.
+- **The desktop**: nimbus-session, unchanged, starting in Desktop Mode; Firebox (`hosts/firebox`, wlroots and SceneFX inside), stock labwc when it can't run, Xwayland
+  for X11 programs. Firehold and Mantel in Rust are out of this system.
+- **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`).
+- **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
 ## Steps
 

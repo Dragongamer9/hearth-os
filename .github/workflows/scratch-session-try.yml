@@ -24,14 +24,14 @@ jobs:
       - name: A stand-in toolchain (Ubuntu's)
         run: |
           s=$PWD/out/toolchain/sysroot; mkdir -p $s/usr/lib $s/usr/lib64 $s/usr/bin out/toolchain/bin debs; ln -s usr/lib $s/lib; ln -s usr/lib64 $s/lib64
-          (cd debs && apt-get download -qq libc6 libc6-dev linux-libc-dev libgcc-13-dev libstdc++-13-dev libstdc++6 libgcc-s1 libcrypt1 libegl-dev libegl1 libgles-dev libgles2 libglvnd0 libgl-dev libgbm-dev libgbm1 libegl-mesa0
+          (cd debs && apt-get download -qq libc6 libc6-dev linux-libc-dev libgcc-13-dev libstdc++-13-dev libstdc++6 libgcc-s1 libcrypt1 libegl-dev libegl1 mesa-common-dev libgles-dev libgles2 libglvnd0 libgl-dev libgbm-dev libgbm1 libegl-mesa0
            for d in *.deb; do dpkg-deb --fsys-tarfile $d | tar -x --keep-directory-symlink -C $s; done)
           mkdir -p $s/usr/lib/pkgconfig; for p in egl glesv2 gbm gl; do cp $s/usr/lib/x86_64-linux-gnu/pkgconfig/$p.pc $s/usr/lib/pkgconfig/; done
           for t in gcc g++ ar ranlib strip readelf nm objcopy objdump ld as; do ln -s "$(command -v $t)" out/toolchain/bin/x86_64-hearth-linux-gnu-$t; done
       - name: The recipes, going on past one that fails
         run: |
           cd os-bases/scratch/recipes; keep='kernel-headers|udev|libxcrypt|libcap|attr|acl|xorgproto|xcb-proto|libXau|libXdmcp|libxcb|xtrans|libX11|libXext|libXfixes|libXrender|libXrandr|libxshmfence|openssl|wayland|wayland-protocols|libxkbcommon|xkeyboard-config|freetype|mtdev|libevdev|pixman|zlib|expat|libffi|libdrm|dbus|pcre2|glib|util-linux|ncurses'
-          sed -i -E "/^($keep) /!d" list list.d/20-services.list; rm -f list.d/[0-14-9]*.list list.d/25*; rm -f list.d/4*
+          sed -i -E "/^($keep) /!d" list list.d/20-services.list; rm -f list.d/[0-14-9]*.list list.d/25*; rm -f list.d/4*; sed -i '/^xwayland /d' list.d/30-session.list
           cd "$GITHUB_WORKSPACE"; lost=""
           for _ in $(seq 40); do
             os-bases/scratch/cbase.sh out > try.log 2>&1 && break
