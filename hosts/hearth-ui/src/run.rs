@@ -494,10 +494,15 @@ pub fn spawn(cmd: Vec<String>) -> impl Future<Output = Output> + Send + 'static 
     async move { rx.await.unwrap_or(Output { ok: false, code: -1, out: String::new(), err: "it stopped".into() }) }
 }
 
-/// Starts a program and doesn't wait (opening a folder, rebooting).
+/// Starts a program and doesn't wait (opening a folder, rebooting). A small thread takes its end, so it isn't left
+/// behind as a dead process for as long as the app is open.
 pub fn detached(cmd: &[&str]) {
     if let Some((p, a)) = cmd.split_first() {
-        let _ = Command::new(p).args(a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        if let Ok(mut c) = Command::new(p).args(a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+            let _ = std::thread::Builder::new().name("hearth-ui-reap".into()).stack_size(64 * 1024).spawn(move || {
+                let _ = c.wait();
+            });
+        }
     }
 }
 

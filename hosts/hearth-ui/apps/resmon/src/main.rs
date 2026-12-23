@@ -248,7 +248,7 @@ impl App {
         feed::set_want(a.wants());
         let mut tasks = vec![a.read("hwset", feed::other_cmd("hwset", "")), a.read_pc(false), a.read(
             "have",
-            run::args(&["sh", "-c", "for c in hearth-disks gnome-disks kdepartitionmanager kinfocenter pavucontrol systemsettings hearth-settings-app; do command -v \"$c\" >/dev/null 2>&1 && echo \"$c\"; done"]),
+            run::args(&["sh", "-c", "for c in hearth-disks gnome-disks kdepartitionmanager kinfocenter pavucontrol systemsettings hearth-settings-app hearth-mantel-ipc; do command -v \"$c\" >/dev/null 2>&1 && echo \"$c\"; done"]),
         )];
         tasks.push(a.tab_reads());
         (a, Task::batch(tasks))
