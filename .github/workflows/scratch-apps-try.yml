@@ -21,7 +21,7 @@ jobs:
           cd debs
           want="libc6 libc6-dev linux-libc-dev libgcc-13-dev libstdc++-13-dev libstdc++6 libgcc-s1 libcrypt1 libcrypt-dev libegl-dev libegl1 libgles-dev libgles2 libglvnd0 libgl-dev libgbm-dev libgbm1 libegl-mesa0 x11proto-dev xtrans-dev"
           for p in x11-6:x11 x11-xcb1:x11-xcb xcb1:xcb1 xau6:xau xdmcp6:xdmcp xext6:xext xfixes3:xfixes xrender1:xrender xrandr2:xrandr xi6:xi xcursor1:xcursor xdamage1:xdamage xcomposite1:xcomposite xinerama1:xinerama xtst6:xtst xcb-render0:xcb-render0 xcb-shm0:xcb-shm0 cap2:cap bsd0:bsd md0:md; do want="$want lib${p%:*} lib${p#*:}-dev"; done
-          want="$want libcurl4t64 libcurl4-openssl-dev libblkid1 libblkid-dev libuuid1 uuid-dev"
+          want="$want libcurl4t64 libcurl4-openssl-dev libpolkit-gobject-1-0 libpolkit-gobject-1-dev libpolkit-agent-1-0 libpolkit-agent-1-dev libblkid1 libblkid-dev libuuid1 uuid-dev"
           apt-get download -qq $want || for p in $want; do apt-get download -qq $p || echo "no $p"; done
           for d in *.deb; do dpkg-deb --fsys-tarfile $d | tar -x --keep-directory-symlink -C $s; done
           mkdir -p $s/usr/lib/pkgconfig; cp $s/usr/lib/x86_64-linux-gnu/pkgconfig/*.pc $s/usr/lib/pkgconfig/
@@ -32,7 +32,7 @@ jobs:
         run: |
           sed -i '/^mesa /d;/^wireplumber /d' os-bases/scratch/recipes/list
           sed -i '/^qt/d;/^dbus-python/d;/^pygobject/d;/^glib-typelibs/d' os-bases/scratch/recipes/list.d/10-qt.list
-          rm -f os-bases/scratch/recipes/list.d/90-*.list
+          rm -f os-bases/scratch/recipes/list.d/{20,30,40,90}-*.list
           sed -i -E '/^(bzip2|xz|zstd|sqlite|ncurses) /!d' os-bases/scratch/recipes/list.d/25-qt-python.list
           os-bases/scratch/apps/build-all.sh out webkitgtk
       # WebKit's own setup only: whether everything it wants is there.
@@ -45,3 +45,4 @@ jobs:
           os-bases/scratch/cbase.sh out 2>&1 | tail -90
 # 2
 # 3
+# 4
