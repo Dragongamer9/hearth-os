@@ -1,4 +1,5 @@
 # What Quickshell needs of the session part's (30-session, these same lines, so each builds once): here so this branch builds by itself.
+util-linux       2.41.6  https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41/util-linux-2.41.6.tar.xz                       e596083744e746be7d2823b62b43f4418dd7bf56303b4dc09e6fe8112fe3d7ed  dev-util-linux
 libcap           2.73    https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.73.tar.xz 6405f6089cf4cdd8c271540cd990654d78dd0b1989b2d9bda20f933a75a795a5 gs-files
 attr             2.5.2   https://download.savannah.gnu.org/releases/attr/attr-2.5.2.tar.xz                                      f2e97b0ab7ce293681ab701915766190d607a1dba7fae8a718138150b700a70b svc-autotools --disable-nls
 acl              2.3.2   https://download.savannah.gnu.org/releases/acl/acl-2.3.2.tar.xz                                        97203a72cae99ab89a067fe2210c1cbf052bc492b479eca7d226d9830883b0bd svc-autotools --disable-nls
