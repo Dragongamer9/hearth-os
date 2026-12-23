@@ -205,8 +205,7 @@ because it uses the session part's PAM and polkit).
 - **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
   Steam or gamescope can't run.
 - **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
-- **Nvidia's own driver** (`games/nvidia-layer.sh`): a layer of its own to pick, never in the system: Nvidia's open kernel modules built against
-  this kernel, and its driver unmodified with its license, which allows passing it on with an open source kernel (1.1 d). NVK is what runs without it.
+- **Nvidia's own driver**: a layer that goes on top only on a PC with a card it's for ("Real PCs" below).
 - **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
 - **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card: Vulkan, gamescope,
   Proton, Steam to its sign-in window) and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
@@ -264,6 +263,29 @@ the series announced as the 2026 longterm one. What's on, for the other parts:
 
 `devices/kernel-config.sh` stops the build when something Hearth can't be without is missing, and the run says every switch
 that didn't take. `kernel-devel` in the build is for a driver built apart (Nvidia's own).
+
+**Nvidia** (`games/nvidia-layer.sh`, `devices/nvidia*`, `init/src/gpu.rs`): Nvidia's own driver is in the system as a layer of its own
+(`/usr/share/hearth/layers`) that goes on top only on a PC with a card it's for (GTX 16, RTX 20 and newer: Nvidia's list of cards for
+its open modules, `/usr/share/hearth/nvidia-cards`). Its kernel modules are built from their source and signed with the kernel's
+own key. The rest (OpenGL, Vulkan, Wayland's EGL and GBM, video, CUDA, DLSS, `nvidia-smi`, 64-bit and 32-bit, the card's own
+firmware) only exists prebuilt: byte for byte Nvidia's, as its license asks (`/usr/share/licenses/nvidia/LICENSE`; a new driver
+version means reading the license again). Everywhere else, and when it goes wrong, the card runs on nouveau and Mesa's NVK:
+
+- its driver doesn't load or gives no screen: nouveau is loaded in the same start;
+- nothing gets to the screen (a start that never reaches the sign-in or the desktop): the next start goes without it, then it's
+  tried once more, then left off until another version comes or a person asks. The power going at that moment counts as one too.
+
+It's said on the desktop, with a button to try again. `hearth-graphics` (what's used and why), `hearth-graphics again`, `hearth-graphics
+open` (nouveau from the next start); `hearth.nvidia=0` on the start line leaves it out once. A driver from the Hearth Store takes
+the built-in one's place when it's made for the running kernel. That it draws on a real card has to be tried on one.
+
+**Sensors** (`services/sensors.service`, iio-sensor-proxy): only on a PC with one. Settings › Display › "Turn the screen by itself"
+is on by itself on a tablet or a laptop that turns into one, off elsewhere; auto-brightness is off until turned on. A
+controller's motion sensor never turns the screen.
+
+**Send logs** (`devices/sendlogs`, `hosts/hearth-core/src/lastlogs.rs`): with the usual report goes how the last start ended, the
+kernel's last words, and this start's and the last one's logs, personal details taken out. After a kernel crash the desktop asks once;
+nothing is sent unless "Send logs" is pressed.
 
 **udev** is systemd's own, version 257, only that part of it, built alone (`recipes/build.d/dev-udev.sh`). libudev-zero gave libinput
 too little (no touchpad, tablet or pad tags), no `/dev/disk/by-*`, no rights for whoever is signed in; eudev does all that but its last
