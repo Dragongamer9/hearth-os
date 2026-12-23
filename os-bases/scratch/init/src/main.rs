@@ -5,7 +5,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{graphics, layout, modules, services, slots};
+use hearth_init::{early, graphics, layout, modules, services, slots};
 
 use std::ffi::CString;
 use std::io::{BufRead, Write};
@@ -20,33 +20,13 @@ fn say(text: &str) {
     }
 }
 
-/// After starting: mounts the EFI partition, keeps an update that started, reports one that didn't.
-fn check_slot() {
-    let cmdline = read("/proc/cmdline");
-    let Some(slot) = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.slot=")).map(str::to_string) else {
+/// After starting: keeps an update once Hearth is on the screen, reports one that didn't start (early.rs).
+fn check_slot(test: bool) {
+    let Some(entry) = slots::running(&read("/proc/cmdline")) else {
         say("started without a slot (from a start-up image): nothing to keep");
         return;
     };
-    let Some(dev) = slots::partition_named("HEARTH-ESP") else {
-        say("can't find the EFI partition (HEARTH-ESP)");
-        return;
-    };
-    mount(&dev, "/boot/efi", "vfat", 0);
-    let dir = std::path::Path::new("/boot/efi/hearth");
-    let Some(mut state) = slots::read(dir) else {
-        say("the slot state on the EFI partition can't be read; leaving it alone");
-        return;
-    };
-    let (changed, said) = slots::started(&mut state, &slot);
-    for l in said {
-        say(&l);
-    }
-    if changed {
-        match slots::write(dir, &state) {
-            Ok(()) => say(&format!("slot state now: {}", state.text().replace('\n', " ").trim())),
-            Err(e) => say(&format!("couldn't keep the update: {e} (it'll be tried again)")),
-        }
-    }
+    early::confirm_when_up(entry, test, say);
 }
 
 fn mount(source: &str, target: &str, kind: &str, flags: libc::c_ulong) -> bool {
@@ -219,7 +199,10 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         say(&format!("FILES-KEPT: your files have seen {n} start(s) on this disk"));
     }
     // The terminal speaks C:\: Hearth's Windows commands in the shell (brush), with hearth-win for the paths.
-    if std::path::Path::new("/bin/hearth-win").exists() {
+    if !["/bin/python3", "/usr/bin/python3"].iter().any(|p| std::path::Path::new(p).exists()) {
+        // Hearth's Windows commands are Python's since 1.18: with it in the system this is a check like the others.
+        say("NOT CHECKED: the terminal's C:\\ commands (they need Python, which isn't in this system yet)");
+    } else if std::path::Path::new("/bin/hearth-win").exists() {
         let script = r#". /usr/share/hearth/shell/windows-commands.bash
 cd 'C:\Users\hearth\Documents' && pwd
 md 'C:\Users\hearth\Documents\From the terminal'
@@ -599,8 +582,11 @@ fn main() {
     mount("proc", "/proc", "proc", 0);
     mount("sysfs", "/sys", "sysfs", 0);
     mount("devtmpfs", "/dev", "devtmpfs", 0);
-    mount("tmpfs", "/run", "tmpfs", 0);
-    mount("tmpfs", "/tmp", "tmpfs", 0);
+    // (a hearth-init started again from the updated system has these already)
+    if !early::second() {
+        mount("tmpfs", "/run", "tmpfs", 0);
+        mount("tmpfs", "/tmp", "tmpfs", 0);
+    }
     let _ = std::fs::create_dir_all("/run/log");
     let name = CString::new("hearth").unwrap();
     unsafe {
@@ -609,13 +595,14 @@ fn main() {
     std::env::set_var("PATH", "/bin");
     std::env::set_var("HOME", "/root");
     say("Hearth (from scratch) is up");
+    // The data partition, and this start's updates from the Hearth Store on top (hearth-init starts again from there).
+    early::begin(&say);
     let (list, problems) = services::load(std::path::Path::new("/etc/hearth/services"));
     for p in problems {
         say(&format!("services: {p}"));
     }
     let mut manager = services::Manager::new(list);
     drivers();
-    check_slot();
     // Your files: Users, Program Files and Games on the data partition (layout.rs).
     let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));
     for l in said {
@@ -633,6 +620,7 @@ fn main() {
     let test = std::env::var("HEARTH_TEST").is_ok_and(|v| v == "1")
         || std::env::args().any(|a| a == "--test")
         || cmdline.split_whitespace().any(|w| w == "hearth.test=1");
+    check_slot(test);
     if test {
         let update = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string);
         if let Some(dev) = update {
@@ -641,6 +629,16 @@ fn main() {
                 restart();
             }
             say("HEARTH-BOOT-FAILED");
+            power_off();
+        }
+        // A test's own steps, on a second disk (tests.d): run.sh ends with 0 (right), 10 (restart, then go on) or wrong.
+        if let Some(dev) = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.run=")) {
+            mount(dev, "/run/test", "ext4", libc::MS_RDONLY);
+            match Command::new("/bin/sh").arg("/run/test/run.sh").status().ok().and_then(|s| s.code()) {
+                Some(0) => say("HEARTH-BOOT-OK"),
+                Some(10) => restart(),
+                c => say(&format!("HEARTH-BOOT-FAILED (the test's steps ended with {c:?})")),
+            }
             power_off();
         }
         let ok = checks(&mut manager, &kept);

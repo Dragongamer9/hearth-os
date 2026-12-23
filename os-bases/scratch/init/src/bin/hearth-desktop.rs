@@ -40,6 +40,10 @@ fn main() {
         return;
     };
     let mut draw = graphics::draw_with(&driver);
+    // "Safe graphics" in the start menu (hearth-boot)
+    if cmdline.split_whitespace().any(|w| w == "hearth.safe=1") {
+        draw = graphics::software();
+    }
     say(&format!("the screen is {name} (driver: {}), drawing {}", if driver.is_empty() { "none" } else { &driver }, draw.words));
     let runtime = "/run/user/1000";
     graphics::prepare(runtime);
@@ -71,7 +75,18 @@ fn main() {
         }
         let started = Instant::now();
         let ended = match c.spawn() {
-            Ok(mut child) => child.wait().map(|s| s.to_string()).unwrap_or_else(|e| e.to_string()),
+            Ok(mut child) => {
+                // Up for 15 seconds: it's on the screen, so this start counts (hearth-init keeps an update then).
+                let pid = child.id();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(15));
+                    if std::path::Path::new(&format!("/proc/{pid}/exe")).exists() {
+                        let _ = std::fs::create_dir_all("/run/hearth");
+                        let _ = std::fs::write("/run/hearth/started-ok", "desktop\n");
+                    }
+                });
+                child.wait().map(|s| s.to_string()).unwrap_or_else(|e| e.to_string())
+            }
             Err(e) => format!("couldn't start: {e}"),
         };
         if started.elapsed() < Duration::from_secs(20) {
