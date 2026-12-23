@@ -31,3 +31,4 @@ jobs:
           bash $s/devices/kernel-config.sh $s/kernel.config /tmp/report || echo "::error::kernel.config"
           fold -s -w 900 /tmp/report
           for q in $(sed -n "s/^didn't stay on: //p" /tmp/report | sed 's/([^)]*)//g'); do echo "-- $q"; grep -rhE -A7 "^[[:space:]]*(menu)?config $q\$" --include='Kconfig*' . | grep -E '^\s*(depends|bool|tristate|visible)' | head -4; done
+# run 1223-142409
