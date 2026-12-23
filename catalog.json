@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 311,
+  "serial": 312,
   "apps": [
     {
       "id": "command-center",
@@ -125,17 +125,15 @@
       "partId": "hearth-g15-app",
       "part": {
         "id": "hearth-g15-app",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-g15-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-g15-app-1.18.6/hearth-g15-app-1.18.6.tar.gz",
-        "sha256": "8a550bb2ade96b1bf23a40f1907a6ecee47f2b2006780d20e4830d4015875112",
-        "size": 8146762,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-g15-app-1.18.7/hearth-g15-app-1.18.7.tar.gz",
+        "sha256": "e784af873efcb470d5d0363833aaf042ba715a6a3bcb33b8102635aac6a74e6a",
+        "size": 8153633,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind",
+          "App menu, quick settings, Task Manager, power and volume keys work with the newest Mantel"
         ]
       },
       "group": "apps",
@@ -155,17 +153,14 @@
       "partId": "hearth-notes-app",
       "part": {
         "id": "hearth-notes-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-notes-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-notes-app-1.18.5/hearth-notes-app-1.18.5.tar.gz",
-        "sha256": "435ec353edaf891622cbb1c035bd3d06211b5f7f9408e060e5de97f625aa2b17",
-        "size": 8353183,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-notes-app-1.18.6/hearth-notes-app-1.18.6.tar.gz",
+        "sha256": "740ccd5cd736bc1b8723dfb34ffe6d48ef300af8e2907562b0060dd5decb2aac",
+        "size": 8364239,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind"
         ]
       },
       "group": "apps",
@@ -255,17 +250,15 @@
       "open": "hearth-files-app",
       "part": {
         "id": "hearth-files-app",
-        "version": "1.18.7",
+        "version": "1.18.8",
         "os": "1.18",
         "path": "hearth-files-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.7/hearth-files-app-1.18.7.tar.gz",
-        "sha256": "8d9face6db3dd2d38647ae49a69975f8180dfbfee3c66d48b2d6efacbc8767cb",
-        "size": 9233775,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.8/hearth-files-app-1.18.8.tar.gz",
+        "sha256": "86149f450d3e86fc195fc5ba6782022c90bd8c95df0bc11d850be6e3eb2fc74d",
+        "size": 9243354,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind",
+          "Network finds Windows PCs, with a button that gets what it needs"
         ]
       },
       "group": "apps"
@@ -285,17 +278,15 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.35",
+        "version": "1.18.36",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.35/hearth-settings-app-1.18.35.tar.gz",
-        "sha256": "e77764c361f630d4139eeaa04f5e7d91feadf4026359073a9f1e4dab418a46c7",
-        "size": 13088422,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.36/hearth-settings-app-1.18.36.tar.gz",
+        "sha256": "4791bc953a32a4000b2aae8e83f3cf05a1e781821fd0ce0e0b7f437f93b095d8",
+        "size": 12977663,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside",
-          "Settings reworked: 18 sections instead of 28, each app's own settings behind that app, old KDE pages gone",
-          "Home server has its own window",
-          "Push to talk, sticky, slow, bounce and mouse keys work on Hearth's desktop (they need the newest Session and Mantel)"
+          "Leaves no dead processes behind",
+          "Extra mouse buttons and dwell click, and the touchpad's scroll speed, tap and drag and click settings, all work now"
         ]
       },
       "group": "apps"
@@ -315,17 +306,15 @@
       "open": "hearth-task-manager",
       "part": {
         "id": "hearth-task-manager",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-task-manager",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.6/hearth-task-manager-1.18.6.tar.gz",
-        "sha256": "f3856fe0917becc3a0cd3339df5f5bcb661e1a347e7cfc748abebf148d75e430",
-        "size": 7970941,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.7/hearth-task-manager-1.18.7.tar.gz",
+        "sha256": "994c15393b0a931aa92633be08b8f7968573477ecbadc5f4644cdd9296ea5f41",
+        "size": 7975839,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind",
+          "End task can't close the desktop itself"
         ]
       },
       "group": "apps"
@@ -345,17 +334,15 @@
       "open": "hearth-capture-app",
       "part": {
         "id": "hearth-capture-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-capture-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-capture-app-1.18.5/hearth-capture-app-1.18.5.tar.gz",
-        "sha256": "021c809b4f4de1ba6215e89318d97fe6a55c0c9b37c2eebccd9b8b58fe9506ff",
-        "size": 8442981,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-capture-app-1.18.6/hearth-capture-app-1.18.6.tar.gz",
+        "sha256": "c18ddcab35655b3e8ffb0516e0163814df4558869b480466675c17f47675ed2a",
+        "size": 8447052,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind",
+          "Its controls stay out of the picture"
         ]
       },
       "group": "apps"
@@ -495,17 +482,15 @@
       "open": "hearth-resmon-app",
       "part": {
         "id": "hearth-resmon-app",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-resmon-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-resmon-app-1.18.6/hearth-resmon-app-1.18.6.tar.gz",
-        "sha256": "c7124bf0e1ba2a2273e436a218a69243e4a8447f380c41dba73ceaab42da7cca",
-        "size": 7858000,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-resmon-app-1.18.7/hearth-resmon-app-1.18.7.tar.gz",
+        "sha256": "7b8da499a46316bbe8008a22471c56ca2df3ae0b13b7b45eac7b52f42268ebfc",
+        "size": 7862913,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind",
+          "Device Manager and the volume mixer open, and the numbers no longer freeze in a narrow window"
         ]
       },
       "group": "apps"
@@ -516,14 +501,15 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.15",
+        "version": "1.18.16",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.15/hearth-store-app-1.18.15.tar.gz",
-        "sha256": "471aea0d496ecfbbeee70b6e30341fa443a654dd0a19d8c922f2565c2d639ee8",
-        "size": 8572668,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.16/hearth-store-app-1.18.16.tar.gz",
+        "sha256": "60aaa4d2da8f567894b763938992d988cb60becd3fed1850e51e4b71afbf459a",
+        "size": 8572277,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind",
+          "Update sign-in and Update the boot check show up when there's something newer"
         ]
       },
       "open": "hearth-store-app",
@@ -1206,17 +1192,14 @@
       "about": "Your ideas, kept and sorted. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-ideas-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-ideas-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-ideas-app-1.18.5/hearth-ideas-app-1.18.5.tar.gz",
-        "sha256": "cbe3c74b8416d75b47629345b3785be0fd9aa74ffb1d19b9e65966ca6b049be5",
-        "size": 7700948,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-ideas-app-1.18.6/hearth-ideas-app-1.18.6.tar.gz",
+        "sha256": "d2cf5aeb9247e9e492b816c1f2a4fbac9e47a95b10d85766b7130b0d051bf9a1",
+        "size": 7708905,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind"
         ]
       }
     },
@@ -1292,17 +1275,15 @@
       "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-mods",
-        "version": "1.18.12",
+        "version": "1.18.13",
         "os": "1.18",
         "path": "hearth-mods",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.12/hearth-mods-1.18.12.tar.gz",
-        "sha256": "75b47a0e8896c105a72a68dd626ab96e2c0825fe47dfc4702bd4fed7f652e7f2",
-        "size": 14178736,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.13/hearth-mods-1.18.13.tar.gz",
+        "sha256": "9bfce957fe0940bfd7d182dd1bcef686073682a4396039b6bebc384e6930f6b1",
+        "size": 14176763,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind",
+          "Cancel no longer opens a second window, and a stuck download gives up and says so"
         ]
       }
     },
@@ -1399,17 +1380,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-proton-manager",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-proton-manager",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-proton-manager-1.18.3/hearth-proton-manager-1.18.3.tar.gz",
-        "sha256": "cc0300ab8cf2eb732b9e85763628327e164f2dc5d9b0deab13c8df476f3ba1f0",
-        "size": 7670578,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-proton-manager-1.18.4/hearth-proton-manager-1.18.4.tar.gz",
+        "sha256": "3ae819aab0fce204db76d5afef675fe689c5a11b77ecf48c0a2ef003996457a1",
+        "size": 7675762,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind",
+          "A stuck download gives up and says so"
         ]
       },
       "group": "apps",
@@ -1430,17 +1409,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-imagine-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-imagine-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-imagine-app-1.18.4/hearth-imagine-app-1.18.4.tar.gz",
-        "sha256": "6ea09229321b97c448808c07f788771676919b56310abca25790c740af15e43f",
-        "size": 7757283,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-imagine-app-1.18.5/hearth-imagine-app-1.18.5.tar.gz",
+        "sha256": "eb56a74c0dd1caf84936f296112e1ad18e0aca39d1b75d0851974c21015c2c6c",
+        "size": 7761580,
         "notes": [
-          "Edit layout: move and size any part and the others make room, on every page",
-          "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
-          "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
+          "Leaves no dead processes behind",
+          "Set as wallpaper works"
         ]
       },
       "group": "apps",
@@ -1496,14 +1473,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-retro-to-steam-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-retro-to-steam-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-retro-to-steam-app-1.18.4/hearth-retro-to-steam-app-1.18.4.tar.gz",
-        "sha256": "ebde9d14fa7fe22491c253acb8b63a9b525d765e663929f1114d7bfefe793ae8",
-        "size": 7674332,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-retro-to-steam-app-1.18.5/hearth-retro-to-steam-app-1.18.5.tar.gz",
+        "sha256": "a00dbf4d899b5648c3fe1726c8d210f5e29a5ea384b339ed8b74f838d69821bf",
+        "size": 7679627,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind",
+          "Choosing a picture works"
         ]
       },
       "group": "apps",
@@ -1556,15 +1534,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.16",
+        "version": "1.18.17",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.16/hearth-forge-app-1.18.16.tar.gz",
-        "sha256": "d25363cc2578e11b6d6d18cab4b24446603ae8ced50ac46d683069d6a29369ba",
-        "size": 8986659,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.17/hearth-forge-app-1.18.17.tar.gz",
+        "sha256": "56d9a1d0075d01ed864c563a182767020e1f89baf5feb1fac14b02505e9e7ecf",
+        "size": 8988621,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside",
-          "Characters' Hero build and the new editor together"
+          "Leaves no dead processes behind",
+          "Cancel no longer opens a second window"
         ]
       },
       "group": "apps",
@@ -1587,14 +1565,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-listen-app",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-listen-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-listen-app-1.18.6/hearth-listen-app-1.18.6.tar.gz",
-        "sha256": "b7855f09576835a9aa7ab6155f685d08fcce80752486a4c26a12792fc57ac6c7",
-        "size": 7721570,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-listen-app-1.18.7/hearth-listen-app-1.18.7.tar.gz",
+        "sha256": "c1e8a34d583ef4edfde8fa2a9dc039d0e95d8feab17e8614a77e5a25a0f2e493",
+        "size": 7734176,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind",
+          "Open file works, and a stuck download gives up and says so"
         ]
       },
       "group": "apps",
@@ -1645,14 +1624,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-bottles",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-bottles",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-bottles-1.18.4/hearth-bottles-1.18.4.tar.gz",
-        "sha256": "3545ff0419abe907d4c979975d37735797c9561359e88fa92a06d4a87d29661a",
-        "size": 7698287,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-bottles-1.18.5/hearth-bottles-1.18.5.tar.gz",
+        "sha256": "1a2996a30a929b65365eb0201b8ac96f3417fd716484a485ac2138bf9d1f18e2",
+        "size": 7696743,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind",
+          "Cancel no longer opens a second window"
         ]
       },
       "group": "apps",
@@ -1673,14 +1653,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-3d",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-3d",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-3d-1.18.4/hearth-3d-1.18.4.tar.gz",
-        "sha256": "9c3fb8f31b60cce89e9125284d75b80e7b78490f78601647fb58698a7173cb45",
-        "size": 7650673,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-3d-1.18.5/hearth-3d-1.18.5.tar.gz",
+        "sha256": "2303a8a2b3788f2fe230a8edf7206b00205e80e71d09ff49eade9397cdaf022e",
+        "size": 7649280,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind",
+          "Cancel no longer opens a second window"
         ]
       },
       "group": "apps",
@@ -1731,14 +1712,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-cleanup-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-cleanup-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cleanup-app-1.18.3/hearth-cleanup-app-1.18.3.tar.gz",
-        "sha256": "180f51e50e923a53cb09b9f6f25838b9c28ae0248e0d5845d687938871457a55",
-        "size": 7817231,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cleanup-app-1.18.4/hearth-cleanup-app-1.18.4.tar.gz",
+        "sha256": "ccd316986ae8f4bb79a5eef9825f33857b65b4ca8d0575bd8c99c1d6c8adb90e",
+        "size": 7838348,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind"
         ]
       },
       "group": "apps",
@@ -2709,14 +2690,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-passwords-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-passwords-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-passwords-app-1.18.3/hearth-passwords-app-1.18.3.tar.gz",
-        "sha256": "166d1ecce73188d687d048140c29d5fe53ee8a945b0701da537fc554f22d5dbf",
-        "size": 7950647,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-passwords-app-1.18.4/hearth-passwords-app-1.18.4.tar.gz",
+        "sha256": "f4876573312d25b5a9b1d46fbcb690bd4c8ccf0b9453c83287f02d654d6422a0",
+        "size": 7950801,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind",
+          "Choosing a KeePass file works"
         ]
       },
       "group": "apps",
@@ -2739,14 +2721,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-cloud-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-cloud-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cloud-app-1.18.3/hearth-cloud-app-1.18.3.tar.gz",
-        "sha256": "5413078f4f6340dc394b2240e516cdff217a137ca5a98001ca67b253415f9357",
-        "size": 7692878,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cloud-app-1.18.4/hearth-cloud-app-1.18.4.tar.gz",
+        "sha256": "bccb268148ae3cdf3062b562d260775467e44044060636d400b4b20df5160de3",
+        "size": 7703173,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind",
+          "Upload works"
         ]
       },
       "group": "apps",
@@ -2854,14 +2837,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-cooler-screen-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-cooler-screen-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cooler-screen-app-1.18.3/hearth-cooler-screen-app-1.18.3.tar.gz",
-        "sha256": "185a2a7f8fcafecf325fe3ae2a36c39f8a258cd6b5ba344b4d37dfbb3b1759ff",
-        "size": 10660323,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cooler-screen-app-1.18.4/hearth-cooler-screen-app-1.18.4.tar.gz",
+        "sha256": "deada3dd0cfce1b01405edad9d0ce9b92091862872a5239f9514dc691891e00a",
+        "size": 10658257,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind",
+          "Cancel no longer opens a second window"
         ]
       },
       "group": "apps",
@@ -2884,14 +2868,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-memory-app",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-memory-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-memory-app-1.18.2/hearth-memory-app-1.18.2.tar.gz",
-        "sha256": "20316f1ce06a9a576a6e705c0ad0c2cf82af1aa795fcf5eebca3b8fc43616966",
-        "size": 7816600,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-memory-app-1.18.3/hearth-memory-app-1.18.3.tar.gz",
+        "sha256": "ee0768b504d960d928a1a6f36701c5df4322020f812c61f43f2e7976221816f8",
+        "size": 7820371,
         "notes": [
-          "Edit layout is the new Blocks editor, with Describe it inside"
+          "Leaves no dead processes behind"
         ]
       },
       "group": "apps",
