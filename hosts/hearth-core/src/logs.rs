@@ -346,6 +346,8 @@ pub fn report(version: &str) -> String {
     let mut section = |title: &str, body: String| { out.push_str(&format!("\n===== {title} =====\n{}\n", body.trim_end())); };
     section("About this device", serde_json::to_string_pretty(&info).unwrap_or_default());
     section("OS", std::fs::read_to_string("/etc/os-release").unwrap_or_default());
+    // Hearth from scratch: how the last start ended, its crash and hang logs (hearth-init keeps them; none elsewhere).
+    for (title, body) in crate::lastlogs::sections(Path::new("/run/hearth"), Path::new("/data/system/log")) { section(title, body); }
     // Hearth app updates (appchannel.rs): which Hearth runs (an update or the built-in one), its marks, the last check
     // and why Hearth last went back to the built-in version.
     section("Hearth app updates", crate::appchannel::report());
@@ -715,7 +717,8 @@ pub fn fit(text: &str, max: usize) -> String {
         let (title, body) = chunk.split_once('\n').unwrap_or((chunk, ""));
         parts.push((title.to_string(), body.to_string()));
     }
-    let own = |t: &str| t.starts_with("About this device") || t.starts_with("Hearth log") || t.starts_with("Session log") || t.starts_with("OS ");
+    let own = |t: &str| t.starts_with("About this device") || t.starts_with("Hearth log") || t.starts_with("Session log") || t.starts_with("OS ")
+        || t.starts_with("How the last start ended") || t.starts_with("The kernel's last words");
     let total = |p: &[(String, String)]| head.len() + p.iter().map(|(t, b)| t.len() + b.len() + 8).sum::<usize>();
     for round in 0..40 {
         let size = total(&parts);

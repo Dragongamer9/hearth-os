@@ -268,7 +268,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::SendLogs => {
             st.sent = "Sending…".into();
-            return Task::perform(run::spawn(vec!["nimbus".into(), "--send-logs".into(), "Sent from Settings › Home".into()]), Msg::Sent);
+            return Task::perform(run::spawn(vec!["hearth-send-logs".into(), "Sent from Settings › Home".into()]), Msg::Sent);
         }
         Msg::Sent(o) => {
             st.sent = if o.ok { "Sent".into() } else { String::new() };

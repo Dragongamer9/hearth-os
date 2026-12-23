@@ -296,7 +296,7 @@ SetPage {
         visible: page.answered && page.step === 0 && page.on && !page.running
         icon: "share"; title: "Send logs"; sub: "Sends this PC's logs, so the reason can be found"
         chevron: true
-        onActivated: { Quickshell.execDetached(["nimbus", "--send-logs", "Sent from Settings › Hearth network"]); SettingsNav.toast("Sending the logs…"); }
+        onActivated: { Quickshell.execDetached(["hearth-send-logs", "Sent from Settings › Hearth network"]); SettingsNav.toast("Sending the logs…"); }
     }
     SetRow {
         visible: page.answered && page.step === 0 && page.on && !page.running

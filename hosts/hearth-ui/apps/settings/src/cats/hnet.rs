@@ -355,7 +355,7 @@ pub fn update(_sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::Logs => {
             st.said = "Sending the logs…".into();
-            return Task::perform(run::spawn_here(vec!["nimbus".into(), "--send-logs".into(), "Sent from Settings › Hearth network".into()]), Msg::Sent);
+            return Task::perform(run::spawn_here(vec!["hearth-send-logs".into(), "Sent from Settings › Hearth network".into()]), Msg::Sent);
         }
         Msg::Sent(o) => st.said = if o.ok { "The logs were sent".into() } else { format!("The logs couldn't be sent: {}", why(&o, "try again when this PC is online")) },
         Msg::Remove => {
