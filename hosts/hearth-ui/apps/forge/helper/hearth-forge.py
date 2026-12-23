@@ -2406,6 +2406,22 @@ def animate_bg(d, opts):
     threading.Thread(target=go, daemon=True, name='animate').start()
 
 
+def unirig_opens_its_skin(src):
+    """UniRig's skin checkpoint holds its settings as a python-box Box, and PyTorch 2.6 on opens only types it knows:
+    this one type is allowed (never weights_only=False, which would run anything a file says)."""
+    p = os.path.join(src, 'run.py')
+    with open(p, encoding='utf-8') as f:
+        t = f.read()
+    if 'add_safe_globals' in t:
+        return
+    new = re.sub(r'(?m)^import torch$', 'import torch\\ntorch.serialization.add_safe_globals([Box])', t, count=1)
+    if new == t or 'from box import Box' not in t.split('import torch')[0]:
+        raise Fail('UniRig\'s run.py isn\'t as Hearth knows it: press Get again')
+    with open(p + '.part', 'w', encoding='utf-8') as f:
+        f.write(new)
+    os.replace(p + '.part', p)
+
+
 def rig_inside(d, rid):
     """Inside the rigger's own Python: its own command lines, as its README shows, on model.glb."""
     R = rig_mod()
@@ -2418,6 +2434,7 @@ def rig_inside(d, rid):
     seed = str(int(read_json(os.path.join(d, 'rig-ask.json'), {}).get('seed') or 12345))
     if rid == 'unirig':
         w = os.path.join(ctx.work, 'unirig')
+        unirig_opens_its_skin(src)
         os.makedirs(w, exist_ok=True)
         ctx.stage('finding its skeleton (UniRig)', 10)
         ctx.cli(['bash', 'launch/inference/generate_skeleton.sh', '--input', model, '--output', os.path.join(w, 'skeleton.fbx'), '--seed', seed])

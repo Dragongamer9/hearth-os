@@ -317,6 +317,26 @@ class NoGitLfs(unittest.TestCase):
             self.assertEqual(h.no_lfs(), [], 'git-lfs there: its files come as they should')
 
 
+class UniRigSkin(unittest.TestCase):
+    """UniRig's skin step stopped at "Unsupported global: box.box.Box" (Dec 23, 2026): that one type is allowed, once."""
+
+    def test_only_its_own_settings_type_is_allowed(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        h = helper(tmp)
+        p = pathlib.Path(tmp, 'run.py')
+        p.write_text('import yaml\nfrom box import Box\nimport os\nimport torch\nimport lightning as L\n')
+        for _ in range(2):
+            h.unirig_opens_its_skin(tmp)
+        t = p.read_text()
+        self.assertEqual(t.count('torch.serialization.add_safe_globals([Box])'), 1)
+        self.assertLess(t.index('import torch\n'), t.index('add_safe_globals'))
+        self.assertNotIn('weights_only=False', t)
+        p.write_text('print(1)\n')
+        with self.assertRaises(h.Fail):
+            h.unirig_opens_its_skin(tmp)
+
+
 class Runtime(unittest.TestCase):
     """Get installs the model's own code into ~/Hearth/Forge/runtimes/<runner> (no network: every program faked)."""
 
