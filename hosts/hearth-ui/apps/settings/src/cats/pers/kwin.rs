@@ -87,7 +87,7 @@ impl Kw {
         if self.st.is_none() && !self.asking {
             self.asking = true;
             t.push(Task::perform(kit::run_in(helper(&["status"]), String::new()), KMsg::Status));
-        } else if self.live() {
+        } else if self.keys() {
             t.push(Task::perform(kit::run_in(helper(&["get"]), String::new()), KMsg::Got));
         }
         match page {
@@ -103,6 +103,10 @@ impl Kw {
     }
     pub fn live(&self) -> bool {
         self.st.as_ref().map(|s| kit::b_of(s, "live")).unwrap_or(false)
+    }
+    /// Sticky, slow, bounce, toggle and mouse keys work here: KWin's, or Firebox's (kaccessrc on both).
+    pub fn keys(&self) -> bool {
+        self.live() || self.st.as_ref().map(|s| kit::b_of(s, "keys")).unwrap_or(false)
     }
     pub fn running(&self) -> bool {
         self.st.as_ref().map(|s| kit::b_of(s, "running")).unwrap_or(false)
@@ -219,7 +223,7 @@ impl Kw {
                 match kit::answer(&o) {
                     Ok(v) if v.is_object() => {
                         self.st = Some(v);
-                        if self.live() {
+                        if self.keys() {
                             return Task::perform(kit::run_in(helper(&["get"]), String::new()), KMsg::Got);
                         }
                     }
@@ -235,7 +239,7 @@ impl Kw {
                 Err(e) => self.say(&e, true),
             },
             KMsg::Set(file, groups) => {
-                if !self.live() {
+                if !(self.live() || (file == "kaccessrc" && self.keys())) {
                     return Task::none();
                 }
                 return self.set_many(file, &groups);

@@ -594,9 +594,9 @@ fn rows_of<'a>(p: &Pal, v: &'a Map<String, Value>, list: &'static [R]) -> Vec<El
             let last = j + 1 == n;
             // "@key": the line is a value read from the PC (Hearth OS's version, the version before).
             let mut line_v = x.line.strip_prefix('@').map(|k| s(v, k));
-            // Sticky, slow and mouse keys: labwc (Hearth's desktop) has none of them; said plainly, the switch saves it.
+            // Sticky, slow and mouse keys: Firebox has them, stock labwc doesn't; said plainly, the switch saves it.
             if matches!(x.v, V::S("a.stickyKeys" | "a.slowKeys" | "a.mouseKeys", _)) && s(v, "access_keys") == "no" {
-                line_v = Some("Not on this desktop yet (saved)".into());
+                line_v = Some("Needs Firebox (saved)".into());
             }
             let line = line_v.as_deref().unwrap_or(x.line);
             match x.v {

@@ -306,7 +306,33 @@ jobs:
             sleep 2
             { wtype -P F9 -s 1500 -p F9; echo "after F9 $?"; sleep 1; wtype -P F10 -s 300 -p F10; echo "after F10 $?"; sleep 1; } > /shots/keys-run.txt 2>&1
             tr '\n' ' ' < /tmp/keys > /shots/keys.txt 2>/dev/null || echo none > /shots/keys.txt
-            pkill -x firebox; echo '<labwc_config/>' > /tmp/fbconf/rc.xml
+            pkill -x firebox; sleep 1; rm -f "$XDG_RUNTIME_DIR"/wayland-*
+            # The typing help (Settings › Accessibility): each one with the settings file Settings writes, changed live.
+            # Keys typed by programs don't get it, so the test asks for that.
+            help() { mkdir -p "$HOME/.config"; printf '%s\n' "$@" > "$HOME/.config/kaccessrc"; pkill -HUP -x firebox; sleep 1; : > /tmp/keys; }
+            said() { sleep 1; echo "$1: $(tr '\n' ' ' < /tmp/keys)" >> /shots/access.txt; }
+            printf '%s' '<labwc_config><keyboard><keybind key="F9"><action name="Execute" command="sh -c &quot;echo plain >> /tmp/keys&quot;"/></keybind><keybind key="C-F9"><action name="Execute" command="sh -c &quot;echo ctrl >> /tmp/keys&quot;"/></keybind><keybind key="C-S-F9"><action name="Execute" command="sh -c &quot;echo ctrl-shift >> /tmp/keys&quot;"/></keybind><keybind key="Super_L" onRelease="yes"><action name="Execute" command="sh -c &quot;echo menu >> /tmp/keys&quot;"/></keybind><keybind key="W-F9"><action name="Execute" command="sh -c &quot;echo super >> /tmp/keys&quot;"/></keybind></keyboard></labwc_config>' > /tmp/fbconf/rc.xml
+            rm -f /shots/access.txt
+            FIREBOX_ACCESS_TEST=1 /fb/firebox -C /tmp/fbconf > /shots/firebox-access.log 2>&1 &
+            for i in $(seq 1 20); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+            export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+            sleep 2
+            tap() { for k; do printf -- '-P %s -s 60 -p %s -s 120 ' "$k" "$k"; done; }
+            help '[Keyboard]' 'StickyKeys=false'
+            wtype $(tap Control_L F9 F9); said "off"
+            help '[Keyboard]' 'StickyKeys=true' 'StickyKeysBeep=false'
+            wtype $(tap Control_L F9 F9); said "sticky"
+            : > /tmp/keys; wtype $(tap Control_L Shift_L F9 F9); said "sticky-two"
+            : > /tmp/keys; wtype $(tap Control_L Control_L F9 F9 Control_L F9); said "sticky-lock"
+            : > /tmp/keys; wtype $(tap Super_L F9 Super_L Super_L F9); said "sticky-super"
+            # what an app gets: Ctrl tapped, then c, then c
+            foot sh -c 'stty raw -echo; head -c 2 | od -An -tx1 > /tmp/typed' > /dev/null 2>&1 &
+            sleep 3; wtype $(tap Control_L c c); sleep 1; echo "app:$(cat /tmp/typed 2>/dev/null)" >> /shots/access.txt; pkill -x foot
+            help '[Keyboard]' 'SlowKeys=true' 'SlowKeysDelay=400'
+            wtype -P F9 -s 100 -p F9 -s 200 -P F9 -s 900 -p F9 -s 100; said "slow"
+            help '[Keyboard]' 'BounceKeys=true' 'BounceKeysDelay=500'
+            wtype -P F9 -s 50 -p F9 -s 50 -P F9 -s 50 -p F9 -s 900 -P F9 -s 50 -p F9 -s 50; said "bounce"
+            pkill -x firebox; rm -f "$HOME/.config/kaccessrc"; echo '<labwc_config/>' > /tmp/fbconf/rc.xml
           fi
           # the session's graphics check, as nimbus-session asks it before starting Firebox
           /fb/firebox --check-gpu > /shots/check-gpu.txt 2>&1; echo "code $?" >> /shots/check-gpu.txt
@@ -337,6 +363,14 @@ jobs:
           got="$(cat shots/keys.txt 2>/dev/null)"
           [ "$got" = "down up only-up " ] || { echo "::error title=Keys::wanted down, up, only-up; got '$got' ($(tr '\n' ' ' < shots/keys-run.txt 2>/dev/null))"; exit 1; }
           echo "::notice title=Keys::$got"
+      - name: Sticky, slow and bounce keys do what they say
+        if: always()
+        shell: bash
+        run: |
+          printf '%s\n' 'off: plain plain ' 'sticky: ctrl plain ' 'sticky-two: ctrl-shift plain ' 'sticky-lock: ctrl ctrl plain ' \
+            'sticky-super: super menu plain ' 'app: 03 63' 'slow: plain ' 'bounce: plain plain ' > want.txt
+          if diff want.txt shots/access.txt > diff.txt 2>&1; then echo "::notice title=Typing help::all as wanted"
+          else echo "::error title=Typing help::$(tr '\n' '|' < diff.txt | cut -c1-1500)"; exit 1; fi
       - name: Firebox against stock labwc (CPU at rest, memory, CPU per frame)
         shell: bash
         run: |

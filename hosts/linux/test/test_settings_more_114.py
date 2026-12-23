@@ -168,6 +168,41 @@ class PushToTalk(unittest.TestCase):
                 h.kill(); wm.kill(); h.wait(); wm.wait()
 
 
+class TypingHelp(unittest.TestCase):
+    """Sticky, slow and mouse keys only saved on Hearth's desktop (Dec 22, 2026). Firebox reads kaccessrc."""
+    def test_saved_where_firebox_reads_it_and_firebox_is_told(self):
+        import json, subprocess, sys, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            wm = subprocess.Popen([sys.executable, '-c', 'import signal; signal.signal(signal.SIGHUP, lambda *_: None); print("up", flush=True); signal.pause()'],
+                                  stdout=subprocess.PIPE, text=True)     # stands in for Firebox: ends when it's told
+            wm.stdout.readline()
+            env = {k: v for k, v in os.environ.items() if k not in ('HEARTH_WM', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_CONFIG_DIRS')}
+            env.update(HOME=d, XDG_CONFIG_HOME=d + '/.config', XDG_CACHE_HOME=d + '/.cache', FIREBOX_ACCESS='1', LABWC_PID=str(wm.pid))
+
+            def go(tool, *a, stdin='', **more):
+                r = subprocess.run([sys.executable, str(SHELL / tool)] + list(a), input=stdin, capture_output=True, text=True, env=dict(env, **more))
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                return json.loads(r.stdout.strip().splitlines()[-1])
+            try:
+                self.assertTrue(go('hearth-kwin-settings', 'status')['keys'])
+                self.assertFalse(go('hearth-kwin-settings', 'status', FIREBOX_ACCESS='')['keys'])
+                st = go('hearth-access', 'status')
+                self.assertTrue(st['available']['keys'])
+                self.assertFalse(st['settings']['stickyKeys'])
+                go('hearth-kwin-settings', 'set', 'kaccessrc', stdin='{"Keyboard": {"StickyKeys": true}}')
+                self.assertEqual(wm.wait(10), 0)
+                self.assertIn('StickyKeys=true', pathlib.Path(d, '.config', 'kaccessrc').read_text())
+                self.assertTrue(go('hearth-access', 'status')['settings']['stickyKeys'])       # the front page shows the same
+            finally:
+                wm.kill(); wm.wait(); wm.stdout.close()
+
+    def test_firebox_knows_every_setting_the_page_changes(self):
+        c = (SHELL.parents[2] / 'firebox' / 'src' / 'input' / 'access-keys.c').read_text()
+        page = (SHELL / 'SetAccessibility.qml').read_text()
+        for g, k in set(re.findall(r'"kaccessrc", "(Keyboard|Mouse)", "(\w+)"', page)):
+            self.assertIn('"%s"' % k, c)
+
+
 class Power(Home):
     def setUp(self):
         super().setUp()

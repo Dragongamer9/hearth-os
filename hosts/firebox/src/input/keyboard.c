@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #define _POSIX_C_SOURCE 200809L
 #include "input/keyboard.h"
+#include "input/access-keys.h"
 #include <assert.h>
 #include <string.h>
 #include <stdlib.h>
@@ -101,6 +102,16 @@ keyboard_get_all_modifiers(struct seat *seat)
 			modifiers |= wlr_keyboard_get_modifiers(kb->wlr_keyboard);
 		}
 	}
+	/* sticky keys (Hearth): Alt+Tab's switcher stays while Alt waits */
+	return modifiers | access_keys_modifiers();
+}
+
+/* What apps are told: the keyboard's modifiers with sticky keys' on top (they're the same bits in every xkb keymap) */
+static struct wlr_keyboard_modifiers
+modifiers_for_apps(struct wlr_keyboard *wlr_keyboard)
+{
+	struct wlr_keyboard_modifiers modifiers = wlr_keyboard->modifiers;
+	modifiers.latched |= access_keys_modifiers();
 	return modifiers;
 }
 
@@ -182,8 +193,9 @@ handle_modifiers(struct wl_listener *listener, void *data)
 
 	if (!input_method_keyboard_grab_forward_modifiers(keyboard)) {
 		/* Send modifiers to focused client */
-		wlr_seat_keyboard_notify_modifiers(seat->wlr_seat,
-			&wlr_keyboard->modifiers);
+		struct wlr_keyboard_modifiers modifiers =
+			modifiers_for_apps(wlr_keyboard);
+		wlr_seat_keyboard_notify_modifiers(seat->wlr_seat, &modifiers);
 
 		/*
 		 * Also broadcast them to non-keyboard-focused clients.
@@ -205,8 +217,15 @@ handle_modifiers(struct wl_listener *listener, void *data)
 		 * clients with pointer-focus (see issue #2271)
 		 */
 		broadcast_modifiers_to_unfocused_clients(seat->wlr_seat,
-			keyboard, &wlr_keyboard->modifiers);
+			keyboard, &modifiers);
 	}
+}
+
+/* Sticky keys changed: the same as when the keyboard's own modifiers change */
+void
+keyboard_send_modifiers(struct keyboard *keyboard)
+{
+	handle_modifiers(&keyboard->modifiers, NULL);
 }
 
 static struct keybind *
@@ -411,6 +430,9 @@ get_keyinfo(struct wlr_keyboard *wlr_keyboard, uint32_t evdev_keycode)
 	for (int i = 0; i < keyinfo.translated.nr_syms; i++) {
 		keyinfo.is_modifier |=
 			is_modifier_key(keyinfo.translated.syms[i]);
+	}
+	if (!keyinfo.is_modifier) {
+		keyinfo.modifiers |= access_keys_modifiers();
 	}
 
 	return keyinfo;
@@ -688,8 +710,30 @@ handle_key(struct wl_listener *listener, void *data)
 {
 	/* This event is raised when a key is pressed or released. */
 	struct keyboard *keyboard = wl_container_of(listener, keyboard, key);
-	struct seat *seat = keyboard->base.seat;
 	struct wlr_keyboard_key_event *event = data;
+
+	if (access_keys_filter(keyboard, event)) {
+		/* Hearth's typing help: not a key press that counts (yet) */
+		idle_manager_notify_activity(keyboard->base.seat->wlr_seat);
+		return;
+	}
+	keyboard_handle_key(keyboard, event);
+}
+
+static void handle_accepted_key(struct keyboard *keyboard,
+	struct wlr_keyboard_key_event *event);
+
+void
+keyboard_handle_key(struct keyboard *keyboard, struct wlr_keyboard_key_event *event)
+{
+	handle_accepted_key(keyboard, event);
+	access_keys_done(keyboard, event);
+}
+
+static void
+handle_accepted_key(struct keyboard *keyboard, struct wlr_keyboard_key_event *event)
+{
+	struct seat *seat = keyboard->base.seat;
 	struct wlr_seat *wlr_seat = seat->wlr_seat;
 
 	key_state_indicator_update(seat);

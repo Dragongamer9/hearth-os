@@ -1,4 +1,5 @@
 labwc_sources += files(
+  'access-keys.c',
   'cursor.c',
   'tablet.c',
   'tablet-pad.c',

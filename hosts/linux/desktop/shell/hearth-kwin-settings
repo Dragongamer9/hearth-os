@@ -39,6 +39,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import uuid
@@ -190,6 +191,11 @@ def on_kwin():
     return os.environ.get('HEARTH_WM') == 'kwin' or fixture() is not None
 
 
+def on_firebox():
+    """Firebox has the typing help itself and reads it from kaccessrc (hosts/firebox/src/input/access-keys.c)."""
+    return os.environ.get('FIREBOX_ACCESS') == '1'
+
+
 def notify_changed(name, changes):
     """KDE's "this config changed" signal (what kwriteconfig6 --notify sends): KWin's watchers (sticky keys, the bell,
     button rebinds, animation speed) take the new values at once."""
@@ -300,6 +306,7 @@ def status():
             effects = None
     return {
         'live': on_kwin(),
+        'keys': on_kwin() or on_firebox(),     # sticky, slow, bounce, toggle and mouse keys work here
         'preview': fx is not None,
         'wm': os.environ.get('HEARTH_WM') or ('labwc' if os.environ.get('LABWC_PID') else ''),
         'running': running,
@@ -392,6 +399,11 @@ def write_changes(name, changes, remove_groups=()):
         raise Fail("Your %s couldn't be read, so it wasn't changed: %s" % (name, e))
     if changed:
         notify_changed(name, changes)
+        if name == 'kaccessrc' and on_firebox():
+            try:
+                os.kill(int(os.environ['LABWC_PID']), signal.SIGHUP)     # read again now, as `labwc --reconfigure` does
+            except (KeyError, ValueError, OSError) as e:
+                hsio.log_event('firebox: not told about the typing help: %s' % e)
     return changed
 
 

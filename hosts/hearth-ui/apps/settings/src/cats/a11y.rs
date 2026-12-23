@@ -191,6 +191,11 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
     let ver = kw.ver();
     let needs = |v: u32| -> String { if live && ver > 0 && ver < v { format!(". Needs KWin {}.{} (this is {})", v / 100, v % 100, kw.version()) } else { note.clone() } };
     let can = |v: u32| live && (ver == 0 || ver >= v);
+    // The typing help and mouse keys: Firebox has its own (the same settings file as KWin's), stock labwc has none.
+    let keys = kw.keys();
+    let knote = if keys { String::new() } else { ". Needs Firebox (Windows & desktops › Firebox)".to_string() };
+    let kneeds = |v: u32| -> String { if live { needs(v) } else { knote.clone() } };
+    let kcan = |v: u32| if live { can(v) } else { keys };
     let mut c = crate::widgets::Secs::on(a, st.skip);
 
     // ------------------------------------------------ magnifier
@@ -248,41 +253,47 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
     let sr = kit::b_of(&sv, "screenReader");
     c = c.push(irow(&p, Ic::G(G::Sound), "Screen reader (Orca)", if st.st.is_none() { "Checking…" } else if !kit::b_of(&av, "orca") { "Orca isn't installed" } else { "Reads out what's on the screen and what you type. Super+Alt+S turns it on or off" }, switch(&p, sr, Some(ch(json!({"screenReader": !sr}), true)))));
 
-    // ------------------------------------------------ typing and the mouse (KWin's kaccessrc)
+    // ------------------------------------------------ typing and the mouse (kaccessrc: Firebox's and KWin's)
     c = c.push(head(&p, if kw.saving > 0 { "Typing and the mouse · saving…" } else { "Typing and the mouse" }));
     let kb = |key: &str, d: bool| kw.b("kaccessrc", "Keyboard", key, d);
     let ksw = |p: &hearth_ui::Pal, i: Ic, title: &str, sub: String, group: &str, key: &str, d: bool, usable: bool| -> E<'a> {
         let on = kw.b("kaccessrc", group, key, d);
         irow_if(p, usable, i, title, sub, switch(p, on, if usable { Some(k("kaccessrc", group, key, json!(!on))) } else { None }))
     };
-    c = c.push(ksw(&p, Ic::Kbd, "Sticky keys", format!("Press Shift, Ctrl, Alt or Super, then the other key: no need to hold them together{note}"), "Keyboard", "StickyKeys", false, live));
+    c = c.push(ksw(&p, Ic::Kbd, "Sticky keys", format!("Press Shift, Ctrl, Alt or Super, then the other key: no need to hold them together{knote}"), "Keyboard", "StickyKeys", false, keys));
     if kb("StickyKeys", false) {
-        c = c.push(kit::indent(ksw(&p, Ic::Lock, "Press twice to lock", "A key pressed twice stays down until pressed again".into(), "Keyboard", "StickyKeysLatch", true, live)));
-        c = c.push(kit::indent(ksw(&p, Ic::Kbd, "Turn off when two keys are held together", String::new(), "Keyboard", "StickyKeysAutoOff", false, live)));
+        c = c.push(kit::indent(ksw(&p, Ic::Lock, "Press twice to lock", "A key pressed twice stays down until pressed again".into(), "Keyboard", "StickyKeysLatch", true, keys)));
+        c = c.push(kit::indent(ksw(&p, Ic::Kbd, "Turn off when two keys are held together", String::new(), "Keyboard", "StickyKeysAutoOff", false, keys)));
     }
-    c = c.push(ksw(&p, Ic::G(G::Sound), "A sound for modifier keys", format!("The alert sound plays when Shift, Ctrl, Alt or Super is held, locked or let go with sticky keys{note}"), "Keyboard", "StickyKeysBeep", true, live));
-    c = c.push(ksw(&p, Ic::Kbd, "Toggle keys", format!("A sound when Caps Lock, Num Lock or Scroll Lock turns on or off{note}"), "Keyboard", "ToggleKeysBeep", false, live));
-    c = c.push(ksw(&p, Ic::Kbd, "Bounce keys", format!("A key pressed again straight away is ignored (for shaky hands){note}"), "Keyboard", "BounceKeys", false, live));
+    c = c.push(ksw(&p, Ic::G(G::Sound), "A sound for modifier keys", format!("The alert sound plays when Shift, Ctrl, Alt or Super is held, locked or let go with sticky keys{knote}"), "Keyboard", "StickyKeysBeep", true, keys));
+    c = c.push(ksw(&p, Ic::Kbd, "Toggle keys", format!("A sound when Caps Lock, Num Lock or Scroll Lock turns on or off{knote}"), "Keyboard", "ToggleKeysBeep", false, keys));
+    c = c.push(ksw(&p, Ic::Kbd, "Bounce keys", format!("A key pressed again straight away is ignored (for shaky hands){knote}"), "Keyboard", "BounceKeys", false, keys));
     if kb("BounceKeys", false) {
         let d = kw.n("kaccessrc", "Keyboard", "BounceKeysDelay", 500.0) / 2000.0;
-        c = c.push(kit::indent(kwin_slider(&p, live, Ic::G(G::Clock), "Ignore it for", d as f32, format!("{} ms", (d * 2000.0).round()), |v| k("kaccessrc", "Keyboard", "BounceKeysDelay", json!(((v * 2000.0).round() as i64).max(50))))));
+        c = c.push(kit::indent(kwin_slider(&p, keys, Ic::G(G::Clock), "Ignore it for", d as f32, format!("{} ms", (d * 2000.0).round()), |v| k("kaccessrc", "Keyboard", "BounceKeysDelay", json!(((v * 2000.0).round() as i64).max(50))))));
     }
-    c = c.push(ksw(&p, Ic::Kbd, "Slow keys", format!("A key counts only when held a moment{}", needs(606)), "Keyboard", "SlowKeys", false, can(606)));
+    c = c.push(ksw(&p, Ic::Kbd, "Slow keys", format!("A key counts only when held a moment{}", kneeds(606)), "Keyboard", "SlowKeys", false, kcan(606)));
     if kb("SlowKeys", false) {
         let d = kw.n("kaccessrc", "Keyboard", "SlowKeysDelay", 500.0) / 2000.0;
-        c = c.push(kit::indent(kwin_slider(&p, can(606), Ic::G(G::Clock), "Hold for", d as f32, format!("{} ms", (d * 2000.0).round()), |v| k("kaccessrc", "Keyboard", "SlowKeysDelay", json!(((v * 2000.0).round() as i64).max(50))))));
+        c = c.push(kit::indent(kwin_slider(&p, kcan(606), Ic::G(G::Clock), "Hold for", d as f32, format!("{} ms", (d * 2000.0).round()), |v| k("kaccessrc", "Keyboard", "SlowKeysDelay", json!(((v * 2000.0).round() as i64).max(50))))));
     }
-    c = c.push(ksw(&p, Ic::Mouse, "Mouse keys", format!("Move the pointer with the number keys (5 clicks){}", needs(605)), "Mouse", "MouseKeys", false, can(605)));
+    c = c.push(ksw(&p, Ic::Mouse, "Mouse keys", format!("The number pad moves the pointer: 5 clicks, + clicks twice, 0 holds and . lets go, / * and - pick the button{}", kneeds(605)), "Mouse", "MouseKeys", false, kcan(605)));
     if kw.b("kaccessrc", "Mouse", "MouseKeys", false) {
         let d = kw.n("kaccessrc", "Mouse", "MKMaxSpeed", 30.0) / 100.0;
-        c = c.push(kit::indent(kwin_slider(&p, can(605), Ic::Mouse, "Pointer speed with the keys", d as f32, format!("{}", (d * 100.0).round()), |v| k("kaccessrc", "Mouse", "MKMaxSpeed", json!(((v * 100.0).round() as i64).max(5))))));
+        c = c.push(kit::indent(kwin_slider(&p, kcan(605), Ic::Mouse, "Pointer speed with the keys", d as f32, format!("{}", (d * 100.0).round()), |v| k("kaccessrc", "Mouse", "MKMaxSpeed", json!(((v * 100.0).round() as i64).max(5))))));
     }
-    c = c.push(ksw(&p, Ic::Bell, "Flash the screen for the alert sound", format!("When an app beeps, the screen flashes too (the visual bell){note}"), "Bell", "VisibleBell", false, live));
-    if kw.b("kaccessrc", "Bell", "VisibleBell", false) {
-        let inv = kw.b("kaccessrc", "Bell", "VisibleBellInvert", false);
-        c = c.push(kit::indent(irow_if(&p, live, Ic::Bell, "Flash", "", seg(&p, vec![("In red".into(), !inv, if live { Some(k("kaccessrc", "Bell", "VisibleBellInvert", json!(false))) } else { None }), ("Invert the screen".into(), inv, if live { Some(k("kaccessrc", "Bell", "VisibleBellInvert", json!(true))) } else { None })]))));
+    if live {
+        c = c.push(ksw(&p, Ic::Bell, "Flash the screen for the alert sound", format!("When an app beeps, the screen flashes too (the visual bell){note}"), "Bell", "VisibleBell", false, live));
+        if kw.b("kaccessrc", "Bell", "VisibleBell", false) {
+            let inv = kw.b("kaccessrc", "Bell", "VisibleBellInvert", false);
+            c = c.push(kit::indent(irow_if(&p, live, Ic::Bell, "Flash", "", seg(&p, vec![("In red".into(), !inv, if live { Some(k("kaccessrc", "Bell", "VisibleBellInvert", json!(false))) } else { None }), ("Invert the screen".into(), inv, if live { Some(k("kaccessrc", "Bell", "VisibleBellInvert", json!(true))) } else { None })]))));
+        }
+        c = c.push(ksw(&p, Ic::G(G::Sound), "Play the alert sound", note.trim_start_matches(". ").to_string(), "Bell", "SystemBell", true, live));
+    } else {
+        // Mantel's own flash (accessibility.json), the same switch as on Accessibility's front page
+        let vb = kit::b_of(&sv, "visualBell");
+        c = c.push(irow(&p, Ic::Bell, "Flash the screen for the alert sound", "When an app beeps, the screen flashes too", switch(&p, vb, Some(ch(json!({"visualBell": !vb}), true)))));
     }
-    c = c.push(ksw(&p, Ic::G(G::Sound), "Play the alert sound", note.trim_start_matches(". ").to_string(), "Bell", "SystemBell", true, live));
 
     // ------------------------------------------------ dwell click
     c = c.push(head(&p, "Dwell click"));
@@ -320,7 +331,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
     if !st.msg.is_empty() {
         c = c.push(said(&p, &st.msg, st.bad));
     }
-    if !kw.msg.is_empty() && live {
+    if !kw.msg.is_empty() && keys {
         c = c.push(said(&p, &kw.msg, kw.msg_bad));
     }
     Some(c.into())
