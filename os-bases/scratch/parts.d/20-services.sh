@@ -1,6 +1,6 @@
 # The system's services (services/README.md): the network, Bluetooth, sound, battery, time, language, name, drives, firewall.
 # Sourced by build.sh with $root (the system's folder), $sys (the C groundwork), $out, $here.
-svc="$here/services"
+svc="$here/services"; svc_before="$(du -sm "$root" | cut -f1)"
 # shellcheck disable=SC1091
 . "$svc/downloads.sh"
 warn() { echo "::warning title=Services::$1"; }
@@ -96,4 +96,4 @@ mkdir -p "$root/usr/lib/hearth-test"; [ -d "$sys/usr/lib/hearth-test" ] && cp -a
 cp "$svc"/test/*.sh "$root/usr/lib/hearth-test/"
 # ...and a small disc image to open and close (1 MB, nearly nothing packed).
 rm -f "$out/stick-test.img"; truncate -s 1M "$out/stick-test.img" && mkfs.vfat -n "TEST IMAGE" "$out/stick-test.img" >/dev/null && printf 'Hello from an image' > "$out/hello-test.txt" && mcopy -i "$out/stick-test.img" "$out/hello-test.txt" ::hello.txt && cp "$out/stick-test.img" "$root/usr/lib/hearth-test/stick.img"
-echo "::notice title=Services::in the system: $(cd "$root/bin" && ls hearth-sys ntp-daemon NetworkManager wpa_supplicant nft bluetoothctl upower pactl pw-cat 2>/dev/null | tr '\n' ' ')· languages $(du -h "$root/usr/lib/locale/locale-archive" 2>/dev/null | cut -f1), time zones $(du -sh "$root/usr/share/zoneinfo" 2>/dev/null | cut -f1)"
+echo "::notice title=Services::in the system: $(cd "$root/bin" && ls hearth-sys ntp-daemon NetworkManager wpa_supplicant nft bluetoothctl upower pactl pw-cat 2>/dev/null | tr '\n' ' ')· $(( $(du -sm "$root" | cut -f1) - svc_before )) MB added · languages $(du -h "$root/usr/lib/locale/locale-archive" 2>/dev/null | cut -f1), time zones $(du -sh "$root/usr/share/zoneinfo" 2>/dev/null | cut -f1)"
