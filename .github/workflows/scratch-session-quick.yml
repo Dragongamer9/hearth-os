@@ -33,4 +33,4 @@ jobs:
             case "$u" in *kernel.org/pub/linux*) pub=$(curl -fsSL "$(dirname "$u")/sha256sums.asc" </dev/null | grep -F " $f" || true) ;; esac
             echo "SUM $n $(sha256sum "$f" | cut -d' ' -f1) published: $pub"
           done < want
-# (run again by changing this line: 2)
+# (run again by changing this line: 3)
