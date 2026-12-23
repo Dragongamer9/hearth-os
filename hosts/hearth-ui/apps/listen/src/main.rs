@@ -594,7 +594,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         return r2;
                     }
                     let part = f.with_extension("bin.part");
-                    let o = run::blocking(&run::args(&["curl", "-fL", "--retry", "3", "-C", "-", "-o", &part.to_string_lossy(), &url]));
+                    let o = run::blocking(&run::args(&["curl", "-fL", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-C", "-", "-o", &part.to_string_lossy(), &url]));
                     if !o.ok {
                         return o;
                     }

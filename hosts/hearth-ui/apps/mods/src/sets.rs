@@ -213,7 +213,7 @@ pub fn install_thunderstore(game_dir: &Path, ns: &str, name: &str) -> Result<Str
         let dname = parts[1..parts.len() - 1].join("-");
         let zip = prof.join("downloads").join(format!("{d}.zip"));
         let _ = std::fs::create_dir_all(zip.parent().unwrap_or(&prof));
-        let ok = Command::new("curl").args(["-fsSL", "--retry", "3", "-o"]).arg(&zip).arg(format!("https://thunderstore.io/package/download/{dns}/{dname}/{ver}/")).status().map(|s| s.success()).unwrap_or(false);
+        let ok = Command::new("curl").args(["-fsSL", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-o"]).arg(&zip).arg(format!("https://thunderstore.io/package/download/{dns}/{dname}/{ver}/")).status().map(|s| s.success()).unwrap_or(false);
         if !ok {
             continue;
         }
@@ -276,7 +276,7 @@ pub fn install_curseforge(key: &str, mod_id: u64, file_id: u64) -> Result<String
     let _ = std::fs::remove_dir_all(&w);
     std::fs::create_dir_all(&w).map_err(|e| e.to_string())?;
     let zip = w.join("pack.zip");
-    if !Command::new("curl").args(["-fsSL", "--retry", "3", "-o"]).arg(&zip).arg(&url).status().map(|s| s.success()).unwrap_or(false) {
+    if !Command::new("curl").args(["-fsSL", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-o"]).arg(&zip).arg(&url).status().map(|s| s.success()).unwrap_or(false) {
         return Err("Couldn't download the modpack.".into());
     }
     let x = w.join("x");
@@ -297,7 +297,7 @@ pub fn install_curseforge(key: &str, mod_id: u64, file_id: u64) -> Result<String
         let (pid, fid) = (m["projectID"].as_u64().unwrap_or(0), m["fileID"].as_u64().unwrap_or(0));
         let Ok(fi) = sources::get(&format!("https://api.curseforge.com/v1/mods/{pid}/files/{fid}"), &h) else { missing.push(pid.to_string()); continue };
         let (Some(u), Some(fname)) = (fi["data"]["downloadUrl"].as_str(), fi["data"]["fileName"].as_str()) else { missing.push(fi["data"]["displayName"].as_str().unwrap_or("").to_string()); continue };
-        if Command::new("curl").args(["-fsSL", "--retry", "2", "-o"]).arg(mods.join(hearth_gaming::util::safe_name(fname))).arg(u).status().map(|s| s.success()).unwrap_or(false) {
+        if Command::new("curl").args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-o"]).arg(mods.join(hearth_gaming::util::safe_name(fname))).arg(u).status().map(|s| s.success()).unwrap_or(false) {
             got += 1;
         } else {
             missing.push(fname.to_string());

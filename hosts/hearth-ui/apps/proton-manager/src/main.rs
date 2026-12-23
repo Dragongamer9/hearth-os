@@ -569,7 +569,7 @@ fn start(dl: &Dl, child: Arc<Mutex<Option<std::process::Child>>>) -> Task<Msg> {
         if let Some(d) = part.parent() {
             let _ = std::fs::create_dir_all(d);
         }
-        let c = std::process::Command::new("curl").args(["-fsSL", "-C", "-", "-o"]).arg(&part).arg(&url).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+        let c = std::process::Command::new("curl").args(["-fsSL", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-C", "-", "-o"]).arg(&part).arg(&url).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
         let ok = match c {
             Ok(c) => {
                 *child.lock().unwrap() = Some(c);
