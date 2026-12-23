@@ -58,7 +58,7 @@ or through Hearth Link's relay, at home or away, no ports to open, no Tailscale.
 - **Sound**: the PC's default output, Opus, stereo first (5.1 later).
 - **Sending**: video and sound as Hearth Link datagrams (no waiting on lost packets) with a little forward error
   correction (written from scratch, MIT/BSD pieces only); input and control on one reliable stream. The player asks
-  for a new full frame when it loses one, and the host lowers the bitrate by itself when the link is slow.
+  for a new full frame when it loses one, and the host lowers the bitrate by itself when the link is slow (hosts/hearth-stream/src/rate.rs: a fifth less when more than one picture in twenty is lost, and after 5 clean seconds back up in growing steps, all the way in under a minute).
 - **Input**: a virtual controller (Xbox-style, rumble back), mouse and keyboard on the host through uinput. Touch from
   a handheld as mouse.
 - **Starting a game**: "Desktop" or a game from the PC's own library (Steam, Epic, GOG), as PC Remote Play does now.
