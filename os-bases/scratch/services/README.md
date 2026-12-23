@@ -20,7 +20,7 @@ drives, the firewall. `*.service` are what hearth-init starts; `user/*.service` 
 - **Printing**: CUPS without drivers (IPP Everywhere, AirPrint). Nothing of it runs until somebody prints or looks at the printers
   (`hearth-sys wait-for` holds its socket), it ends a minute after, and it never listens to the network. `hearth-find` looks for printers.
 - **.local names**: the C library asks `libnss_hearth.so.2` (`nss-hearth/`), so every program finds them. Nothing runs in between, and
-  this PC announces nothing. No avahi.
+  this PC announces nothing. No avahi. Hearth Link's `.hearth` names go the same way (`resolvectl dns/domain DEVICE`, as on Debian).
 - **Wi-Fi at work or school**: a name and password, or a certificate (NetworkManager reads them with OpenSSL:
   `../recipes/patches/networkmanager-openssl.c`).
 - **Rights**: each service gets only what it needs (`hearth-sys run USER RIGHTS -- PROGRAM`).

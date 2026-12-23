@@ -1,5 +1,6 @@
 //! libnss_hearth.so.2: every program that looks up a name on the home network (printer.local) gets it by multicast DNS, asked
-//! right then (../../hearth-sys/src/mdns.rs). Only names of two parts that end in .local; everything else goes on to the next
+//! right then (../../hearth-sys/src/mdns.rs). Only names of two parts that end in .local, and what a
+//! network of its own answers for (Hearth Link's .hearth names); everything else goes on to the next
 //! in /etc/nsswitch.conf ("hosts: files hearth [NOTFOUND=return] dns": a .local name is never sent out to the internet).
 
 #[allow(dead_code)]
@@ -27,7 +28,10 @@ fn ours(name: &str) -> bool {
 fn find(name: *const c_char, kinds: &[u16]) -> Result<(String, Vec<IpAddr>), c_int> {
     let name = unsafe { CStr::from_ptr(name) }.to_str().map_err(|_| UNAVAIL)?.to_string();
     if !ours(&name) {
-        return Err(UNAVAIL);
+        // A name another of this PC's networks answers for (Hearth Link's .hearth): only that one is asked.
+        let server = std::panic::catch_unwind(|| mdns::server_for(&name, &mdns::routes())).ok().flatten().ok_or(UNAVAIL)?;
+        let a = std::panic::catch_unwind(|| mdns::ask_server(server, &name, kinds, Duration::from_secs(4))).ok().flatten().unwrap_or_default();
+        return if a.is_empty() { Err(NOTFOUND) } else { Ok((name, a)) };
     }
     let a = std::panic::catch_unwind(|| mdns::lookup(&name, kinds, Duration::from_millis(3000))).unwrap_or_default();
     if a.is_empty() { Err(NOTFOUND) } else { Ok((name, a)) }

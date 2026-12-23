@@ -151,7 +151,7 @@ files_on(stick + '1', 'new')
 
 before = pc.run('sha256sum < /dev/%s; sha256sum < /dev/%s' % (spare, nvme), 120)[0]
 t = me(disks('block_devices/' + spare, 'Block.Format', 'gpt', '{"auth.no_user_interaction": <true>}'))
-check('an internal drive isn\'t erased without a password', t[1] != 0 and 'NotAuthorized' in t[0], t)
+check('an internal drive isn\'t erased without a password', t[1] != 0 and 'Not authorized' in t[0], t)
 log = me(disks('block_devices/' + spare, 'Block.Format', 'gpt', '{}', ask=True) + '; echo "ended $?"', wait=False)
 time.sleep(6)
 pc.picture('services-person-password')
@@ -165,7 +165,7 @@ check('with the right one it is', pc.until('grep -q "ended 0" ' + log, 30) and p
 mine = own.rstrip('0123456789')
 for d in (mine, own):
     for who, t in (('an administrator (root)', pc.run(disks('block_devices/' + d, 'Block.Format', 'empty' if d == mine else 'ext4', '{}'))), ('the person', me(disks('block_devices/' + d, 'Block.Format', 'empty' if d == mine else 'ext4', '{"auth.no_user_interaction": <true>}')))):
-        check('the drive Hearth runs from (%s) isn\'t erased, whoever asks: %s' % (d, who), t[1] != 0 and ('Hearth runs from' in t[0] or (who == 'the person' and 'NotAuthorized' in t[0])), t)
+        check('the drive Hearth runs from (%s) isn\'t erased, whoever asks: %s' % (d, who), t[1] != 0 and ('Hearth runs from' in t[0] or (who == 'the person' and 'Not authorized' in t[0])), t)
 for what, t in (('taking a partition away', disks('block_devices/' + own, 'Partition.Delete', '{}')), ('a new name', disks('block_devices/' + own, 'Filesystem.SetLabel', 'X', '{}')),
                 ('a new partition', disks('block_devices/' + mine, 'PartitionTable.CreatePartition', 'A', 'B', '', '', '{}').replace("'A' 'B'", '1048576 1048576'))):
     r = pc.run(t)
