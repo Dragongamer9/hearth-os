@@ -99,6 +99,15 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 9. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
 10. A spare device (the owner's pick), then side by side with the Debian edition.
 
+## The system's services (part 20)
+
+What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
+Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
+(Rust), which answers to the names systemd's small services, power-profiles-daemon, rtkit and udisks have, so Settings, Files and Mantel find
+what they ask for. What you choose is kept in `/var/lib/hearth/system` and `/var/lib/NetworkManager`, on the data partition. Checked by
+`checks.d/20-services.sh` (inside the system: wired, https and a refused certificate, Wi-Fi and Bluetooth with the kernel's pretend cards,
+sound recorded back, the firewall from another network) and `tests.d/20-services.sh` (a restart keeps all of it).
+
 ## What's Rust
 
 Everything Hearth writes, and the Rust versions of standard parts where they're good: uutils coreutils, sudo-rs.
