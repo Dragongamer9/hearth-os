@@ -12,8 +12,9 @@
 set -euo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")" && pwd)"
 conf() { sed -n "s/^$1 = //p" "$here/versions.conf"; }
-v="$(conf nvidia.version)"; rel="$(basename "$(ls -d "$out"/modules/lib/modules/* | head -1)")"; kd="$out/kernel-devel"
+v="$(conf nvidia.version)"; kd="$out/kernel-devel"; rel="$(cat "$kd/include/config/kernel.release" 2>/dev/null || true)"
 [ -f "$kd/Makefile" ] || { echo "there's no kernel-devel for this kernel"; exit 3; }
+[ -d "$out/modules/lib/modules/$rel" ] || { echo "kernel-devel is for $rel, which isn't the kernel here"; exit 1; }
 mkdir -p "$out/parts" "$out/downloads"; layer="$out/parts/nvidia-$v-$rel.sqfs"
 w="$(mktemp -d)"; trap 'rm -rf "$w"' EXIT; L="$w/layer"
 get() { # url, sha256 setting, file

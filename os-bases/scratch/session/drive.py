@@ -116,6 +116,16 @@ snd = pc.run(as_me('wpctl status | head -5; pw-cli info 0 >/dev/null'))
 check('sound answers', snd[1] == 0, snd[0])
 u = pc.run(as_me('systemctl --user list-units --plain --no-legend'))[0]
 check('their services run', 'dbus.service' in u and 'pipewire.service' in u, u)
+# A minute in, Mantel asks a new person which browser they want, and takes the keyboard for it: Esc keeps things as they are.
+end = time.time() + 75
+while time.time() < end:
+    pc.picture('hearth-scratch-browser-question')
+    if pc.shows('Pick your browser'):
+        pc.key('esc')
+        break
+    time.sleep(4)
+time.sleep(2)
+
 pc.key('meta_l-e')
 check('Win+E opens an app', pc.until('pgrep -u %s -fa "hearth-files|FilesApp|files" | grep -v grep' % me, 30))
 time.sleep(8)
@@ -157,17 +167,8 @@ def menu(ups):
         pc.key('up', wait=0.3)
 
 
-# Mantel asks a new person which browser they want: kept as it is, as somebody busy with something else would.
-end = time.time() + 40
-while time.time() < end:
-    pc.picture('hearth-scratch-browser-question')
-    if pc.shows('Pick your browser'):
-        pc.key('esc')
-        break
-    time.sleep(3)
-time.sleep(2)
 menu(0)
-pc.picture('hearth-scratch-power-menu')
+pc.picture('hearth-scratch-power-menu', close=True)
 check('the power menu says what it does', pc.shows('Restart') and pc.shows('Shut down'))
 pc.key('ret')
 is_locked = "quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "
@@ -215,7 +216,7 @@ check('the login screen has something on it', pc.picture('hearth-scratch-greeter
 pc.type('notthis1')
 pc.key('ret')
 time.sleep(7)
-pc.picture('hearth-scratch-greeter-wrong')
+pc.picture('hearth-scratch-greeter-wrong', close=True)
 check('and says so in plain words', pc.shows("isn't right", 'Try again') and not pc.shows('os error'), pc.words)
 check('a wrong password doesn\'t sign in', pc.run('loginctl list-sessions --no-legend | awk \'$3=="%s"\' | grep .' % me)[1] != 0)
 pc.type(PASSWORD)

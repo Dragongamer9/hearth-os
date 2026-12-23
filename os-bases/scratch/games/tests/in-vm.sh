@@ -45,7 +45,7 @@ if [ -x /bin/python3 ]; then
 else say "SKIP Proton: no Python in this system (the qt part)"; fi
 # Steam: Valve's launcher sets itself up, updates itself and gets to its sign-in window. Never signed in to.
 if [ -x /bin/Xwayland ] && [ -x /bin/tar ]; then
-  mkdir -p $H/.cache/hearth/steam; cp $D/t/steam-launcher.tar.gz $H/.cache/hearth/steam/; chown -R $U:$G $H/.cache
+  me mkdir -p $H/.cache/hearth/steam; me cp $D/t/steam-launcher.tar.gz $H/.cache/hearth/steam/
   me hearth-steam get > $D/back/steam-get.log 2>&1; judge "Steam is set up (hearth-steam get)" $? $D/back/steam-get.log
   cat > /tmp/steam-try.sh <<S
 unset VK_DRIVER_FILES LD_LIBRARY_PATH
