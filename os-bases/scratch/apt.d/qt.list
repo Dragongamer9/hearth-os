@@ -1,0 +1,14 @@
+# The qt part: jpeg's fast assembler, what Qt's tools for this machine use, GLib's description maker, shell script tools
+--no-install-recommends
+nasm
+libxkbcommon-dev
+libegl-dev
+gobject-introspection
+libgirepository1.0-dev
+libffi-dev
+zlib1g-dev
+xmlto
+lynx
+autoconf
+automake
+libtool
