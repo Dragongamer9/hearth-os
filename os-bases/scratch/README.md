@@ -232,7 +232,10 @@ stick is erased):
 3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,
    **F11** or **F12** on the desktop, **Volume down** held on the ROG Ally. Pick the stick (its name, or "UEFI: ...").
    If the PC says the stick isn't allowed, turn Secure Boot off in its settings (Hearth from scratch isn't signed yet).
-4. The flame shows, then the desktop. Take the stick out only after turning off.
+4. The stick opens the installer by itself. **Don't install**: turn the PC off again, start from the stick once more and hold a
+   key (the space bar; a volume button on the ROG Ally) while it starts, and pick **Try Hearth OS from this USB stick** in the
+   start menu. The flame shows, then the desktop. Your PC's own disk is only touched if you go through the installer.
+   Take the stick out only after turning off.
 5. To go back: turn off, take the stick out, turn on. The PC starts what it had.
 
 Worth trying on each: touchpad, touchscreen, the brightness keys, sound from the speakers, the microphone, Wi-Fi, Bluetooth,
@@ -271,7 +274,7 @@ that hearth-boot hands the kernel first. ALSA's use case files (which speaker is
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
 without logind. Turning off for good while keeping what's open (hibernating) isn't done.
 
-**When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in tests); its last words are kept in the PC's own
+**When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in the tests); its last words are kept in the PC's own
 memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 

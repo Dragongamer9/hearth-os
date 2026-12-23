@@ -52,7 +52,7 @@ cmd() { echo "console=ttyS0 root=PARTUUID=$1 rootfstype=squashfs ro init=/init p
 # On a real PC: the screen instead of the serial line, no checks-then-power-off, wait for the stick to show up (USB disks
 # appear a moment after start), and no waiting for a network at start.
 if [ -n "$real" ]; then
-  cmd() { echo "console=tty0 root=PARTUUID=$1 rootfstype=squashfs ro rootwait init=/init panic=10 loglevel=4"; }
+  cmd() { echo "console=tty0 root=PARTUUID=$1 rootfstype=squashfs ro rootwait init=/init panic=10 quiet loglevel=3 vt.global_cursor_default=0"; }
 fi
 esp="$work/esp.img"
 truncate -s $((ESP_SIZE * 512)) "$esp"

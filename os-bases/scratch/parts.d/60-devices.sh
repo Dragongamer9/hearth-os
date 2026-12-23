@@ -22,7 +22,8 @@ done
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/systemd-hwdb" --usr --root="$root" update
 [ -s "$root/usr/lib/udev/hwdb.bin" ] || { echo "error: the hardware database wasn't made"; exit 1; }
 rm -rf "$root/usr/lib/udev/hwdb.d"; mkdir -p "$root/usr/lib/udev/hwdb.d"
-grep -rqs 'uaccess' "$root/usr/lib/udev/rules.d/70-uaccess.rules" && grep -rqs 'RUN{builtin}+="uaccess"' "$root/usr/lib/udev/rules.d/" \
+grep -rqs 'uaccess' "$root/usr/lib/udev/rules.d/70-uaccess.rules" && { grep -rqs 'RUN{builtin}+="uaccess"' "$root/usr/lib/udev/rules.d/" || # or logind's own program for it (elogind's 73-seat-late), where it says
+  x="$(grep -rhos '[^"]*elogind-uaccess-command' "$root/usr/lib/udev/rules.d/" | head -1)" && [ -n "$x" ] && [ -x "$root$x" ]; } \
   || { echo "error: udev has no rules that hand devices to whoever is signed in (70-uaccess, 73-seat-late)"; exit 1; }
 cp -a "$sys"/usr/lib/lib{udev,cap,acl,attr,blkid,mount,uuid,fdisk,smartcols,crypt}.so* "$root/usr/lib/"
 # The disks' tools (services puts some in too: the same files).

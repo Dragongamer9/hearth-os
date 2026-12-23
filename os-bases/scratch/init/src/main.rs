@@ -547,16 +547,16 @@ fn main() {
     std::env::set_var("HOME", "/root");
     files::mark("hearth-init starts");
     say("Hearth (from scratch) is up");
-    // The data partition, and this start's updates from the Hearth Store on top (hearth-init starts again from there).
-    early::begin(&say);
     let _ = std::fs::create_dir_all("/run/hearth");
-    crash::follow_kernel();
-    // The drivers load beside everything else: the disks Hearth starts from need none of them.
-    let loading = std::thread::spawn(drivers);
     // The start-up picture, until the desktop takes the screen over (hearth-splash until).
-    if !read("/proc/cmdline").contains("hearth.test=1") {
+    if !early::second() && !read("/proc/cmdline").contains("hearth.test=1") {
         let _ = Command::new("/bin/hearth-splash").arg("until").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
     }
+    // The data partition, and this start's updates from the Hearth Store on top (hearth-init starts again from there).
+    early::begin(&say);
+    crash::follow_kernel();
+    // The drivers (the updated system's, when there is one) load beside everything else: what's needed until the desktop is built in.
+    let loading = std::thread::spawn(drivers);
     // Ctrl+Alt+Del on a text screen doesn't cut the power off under everything.
     unsafe { libc::reboot(libc::RB_DISABLE_CAD) };
     let (list, problems) = services::load(std::path::Path::new("/etc/hearth/services"));
