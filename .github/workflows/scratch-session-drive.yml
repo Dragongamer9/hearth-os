@@ -8,8 +8,8 @@ on:
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-session-drive, cancel-in-progress: true }
 env:
-  RUN: "51420151393"
-  TESTS: "30-session"
+  RUN: "51437969689"
+  TESTS: "30-session 72-install-screens"
 jobs:
   use:
     runs-on: ubuntu-24.04
