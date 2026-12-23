@@ -3,6 +3,8 @@
 //! Everything goes through hearth-gamemode-display (session.conf's NIMBUS_GAMESCOPE_ARGS line only: atomic, .bak,
 //! under the lock); nothing is written until you pick something, and it's used the next time Game Mode starts. A
 //! mode the screen can't show doesn't leave the PC stuck: the session starts Game Mode at the screen's own mode.
+//! Full-screen games on the desktop (Firebox): each game's own choice, Smooth or Fastest response, through
+//! hearth-screens game (screens.json); listed once it has been full screen, and for good once you chose for it.
 
 use crate::cats::apps::kit::*;
 use crate::shared::Shared;
@@ -16,6 +18,8 @@ pub struct St {
     pub st: Value,
     pub msg: String,
     pub said: String,
+    /// hearth-screens info's fullScreen: {capable, why, tearing, games: [{id, title, choice, now}]}
+    pub fs: Value,
 }
 
 #[derive(Debug, Clone)]
@@ -23,12 +27,15 @@ pub enum M {
     Got(Res),
     Set(Value, String),
     Saved(String, Res),
+    Full(Res),
+    Choose(String, &'static str, String),
+    Chosen(String, Res),
 }
 
 pub fn open(_sh: &mut Shared, st: &mut St) -> Task<M> {
     st.msg.clear();
     st.said.clear();
-    read(py("hearth-gamemode-display", &["get"], 30), M::Got)
+    Task::batch([read(py("hearth-gamemode-display", &["get"], 30), M::Got), read(py("hearth-screens", &["info"], 30), M::Full)])
 }
 
 pub fn update(sh: &mut Shared, st: &mut St, m: M) -> Task<M> {
@@ -49,6 +56,24 @@ pub fn update(sh: &mut Shared, st: &mut St, m: M) -> Task<M> {
                 st.st = r.v;
                 st.msg.clear();
                 st.said = format!("{said} · from the next time Game Mode starts");
+            } else {
+                st.msg = r.err;
+            }
+        }
+        M::Full(r) => {
+            if r.ok {
+                st.fs = go(&r.v, "fullScreen").clone()
+            }
+        }
+        M::Choose(id, choice, title) => {
+            let said = format!("{title}: {}", match choice { "fast" => "fastest response", "smooth" => "smooth", _ => "as the game asks" });
+            return read(py("hearth-screens", &["game", &id, choice, &title], 30), move |r| M::Chosen(said.clone(), r));
+        }
+        M::Chosen(said, r) => {
+            if r.ok {
+                st.fs = go(&r.v, "fullScreen").clone();
+                st.msg.clear();
+                st.said = said;
             } else {
                 st.msg = r.err;
             }
@@ -115,5 +140,27 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     let hsub = if scr.is_null() { "" } else if !hdr_screen { "This screen doesn't have HDR" } else if !gb(has, "hdr") { "This PC's gamescope can't do HDR" } else { "Brighter, more vivid picture in games and videos that have it" };
     v.push(sw(&p, G::Palette, "HDR", hsub, hdr, if hdr_ok { Some(M::Set(json!({"hdr": !hdr}), if hdr { "HDR off".into() } else { "HDR on".into() })) } else { None }));
     v.push(r(G::Info, "Used the next time Game Mode starts", "If the screen can't show what you picked, Game Mode starts at the screen's own mode and tells you.").view(&p));
+    if !st.fs.is_null() {
+        v.push(head(&p, "Full-screen games on the desktop"));
+        let games = ga(&st.fs, "games");
+        if !gb(&st.fs, "capable") {
+            v.push(r(G::Info, "Not on this desktop", gs(&st.fs, "why")).view(&p));
+        } else if games.is_empty() {
+            v.push(r(G::Info, "No games yet", "Play a game full screen in Desktop Mode and it's listed here, with its own choice").view(&p));
+        }
+        for g in games.iter().filter(|_| gb(&st.fs, "capable")) {
+            let (id, title, now) = (gs(g, "id"), gs(g, "title"), gs(g, "choice"));
+            let what = match now.as_str() {
+                "fast" => "Each picture shows the moment it's ready; a line can show where two meet",
+                "smooth" => "Whole pictures only, never a line across the screen",
+                _ => "What the game asks for",
+            };
+            let items = [("auto", "Automatic"), ("smooth", "Smooth"), ("fast", "Fastest response")]
+                .into_iter()
+                .map(|(k, l)| (l.to_string(), now == k, Some(M::Choose(id.clone(), k, title.clone()))))
+                .collect();
+            v.push(choice(&p, G::Pad, title.clone(), format!("{}{what}", if gb(g, "now") { "Playing now. " } else { "" }), items));
+        }
+    }
     page(v)
 }

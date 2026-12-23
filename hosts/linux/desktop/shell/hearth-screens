@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """hearth-screens: Desktop Mode's screens on both of Mantel's compositors (1.14, docs/SCREENS.md).
 
-Under labwc it uses wlr-randr; under KWin (HEARTH_WM=kwin) kscreen-doctor (libkscreen-bin, KWin's
+Under labwc and Firebox it uses wlr-randr, and on Firebox hearth_firebox_display.py for HDR, its SDR brightness,
+variable refresh and tearing in full-screen games; under KWin (HEARTH_WM=kwin) kscreen-doctor (libkscreen-bin, KWin's
 kde_output_management) and KWin's own D-Bus (Night Light's settings, tearing, screenshots).
 
   hearth-screens get                 the screens, as `wlr-randr --json` lists them (name, description, make, model,
@@ -20,6 +21,8 @@ kde_output_management) and KWin's own D-Bus (Night Light's settings, tearing, sc
   hearth-screens games NAME|auto     Games open on this screen (Xwayland's primary under labwc; screens.json's
                                      "gamesScreen"; auto = the main screen). Never a cooler's screen
   hearth-screens xprimary            make the games screen Xwayland's primary now (restore and main do this too)
+  hearth-screens game ID auto|smooth|fast [TITLE]
+                                     on Firebox: this full-screen game's choice (info's fullScreen lists them)
   hearth-screens restore             at Desktop Mode's start: put the saved settings back (a mode a screen doesn't list
                                      is left out and you're told; never every screen off); KWin's Night Light and
                                      tearing from the saved settings; small sharp screens without a saved scale get one
@@ -70,6 +73,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import hearth_settings_io as io  # noqa: E402
 import hearth_main_screen as hms  # noqa: E402
+import hearth_firebox_display as fbd  # noqa: E402
 
 CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
 NIMBUS = os.path.join(CONFIG, 'nimbus')
@@ -81,6 +85,7 @@ SYS_DRM = os.environ.get('HEARTH_SCREENS_SYS', '/sys/class/drm')
 ICC_DIRS = [os.path.join(os.path.expanduser('~'), '.local', 'share', 'icc'), os.path.join(os.path.expanduser('~'), '.local', 'share', 'color', 'icc'),
             '/usr/share/color/icc', '/var/lib/colord/icc']
 NEEDS_KWIN = 'Needs Mantel on KWin'
+NEEDS_FIREBOX = fbd.NEEDS
 ROTATIONS = ('normal', 'left', 'inverted', 'right')
 TRANSFORM_OF = {'normal': 'normal', 'left': '90', 'inverted': '180', 'right': '270'}
 ROTATION_OF_TRANSFORM = {'normal': 'normal', '90': 'left', '180': 'inverted', '270': 'right'}
@@ -188,7 +193,7 @@ def read_labwc():
         outs = json.loads(out) if rc == 0 and out.strip() else []
     except ValueError:
         outs = []
-    return [_fill(o, 'labwc') for o in outs if isinstance(o, dict)]
+    return fbd.fill([_fill(o, 'labwc') for o in outs if isinstance(o, dict)])
 
 
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
@@ -762,6 +767,12 @@ def apply(changes, wmname=None, live=None):
     _check_off(live, outs)
     if FIXTURE:
         return live, 'This is a preview: nothing was changed.'
+    ours = {}
+    if wmname != 'kwin':
+        ours, outs = fbd.split(outs)
+        no = fbd.refuse(ours, live)
+        if no:
+            raise Refused(no)
     if wmname == 'kwin':
         ops = ops_kwin(live, outs)
         rc, out, err = RUN(['kscreen-doctor'] + ops, timeout=20, env=kscreen_env()) if ops else (0, '', '')
@@ -770,6 +781,7 @@ def apply(changes, wmname=None, live=None):
         args = ops_labwc(live, outs)
         rc, out, err = RUN(args, timeout=20) if len(args) > 1 else (0, '', '')
         failed = rc != 0
+    hdr_problem = fbd.try_out(ours, SAVED) if ours else ''
     after = read(wmname)
     problem = ''
     for name, e in outs.items():
@@ -782,13 +794,16 @@ def apply(changes, wmname=None, live=None):
                     m['width'], m['height'], round(m['refresh']), w.get('w'), w.get('h'), round(float(w.get('r') or 0)))
     if failed and not problem:
         problem = (err or out).strip().splitlines()[-1][:200] if (err or out).strip() else "The screen didn't accept that."
-    return after, problem
+    return after, problem or hdr_problem
 
 
 def keep(names, wmname=None, live=None):
     live = live if live is not None else read(wmname)
     entries = {o['name']: entry_of(o) for o in live if o['name'] in names}
-    return save_entries(entries)
+    full = save_entries(entries)
+    if (wmname or wm()) != 'kwin':
+        fbd.keep(names, SAVED)
+    return full
 
 
 # ------------------------------------------------------------------ KWin's own settings (kwinrc), Night Light, tearing
@@ -1430,6 +1445,7 @@ def info(wmname=None, live=None):
         rc = _text(KWINRC, 'replace')
     except OSError:
         rc = ''
+    full = fbd.full_screen(SAVED) if wmname != 'kwin' else {'capable': False, 'why': NEEDS_FIREBOX, 'tearing': False, 'games': []}
     tear_on = sv.get('tearing')
     if tear_on is None:
         tear_on = ini_get(rc, 'Compositing', 'AllowTearing', 'true') == 'true'
@@ -1437,7 +1453,10 @@ def info(wmname=None, live=None):
         'wm': wmname, 'outputs': live, 'saved': sv,
         'games': dict(zip(('screen', 'why'), games_screen(live, sv)), pick=(sv.get('gamesScreen') or {}).get('name') or 'auto'),
         'nightLight': night_status(wmname),
-        'tearing': {'capable': wmname == 'kwin', 'on': bool(tear_on), 'why': '' if wmname == 'kwin' else NEEDS_KWIN},
+        'tearing': {'capable': True, 'on': bool(tear_on), 'why': ''} if wmname == 'kwin'
+        else {'capable': full['capable'], 'on': full['capable'] and full['tearing'], 'why': full['why']},
+        'fullScreen': full,
+        'firebox': wmname != 'kwin' and full['capable'],
         # KWin 6.3's output management has no mirroring (kscreen-doctor can't set a replication source on Wayland).
         'mirror': {'capable': False, 'why': "KWin 6.3 can't mirror screens yet" if wmname == 'kwin' else NEEDS_KWIN},
         'iccProfiles': icc_profiles() if wmname == 'kwin' else [],
@@ -1603,6 +1622,10 @@ def restore(reconnect=False):
                 io.log_event('Desktops only on the main screen at start: %s' % e)
     out = {'wm': wmname, 'changed': changes, 'leftOut': left_out}
     if wmname != 'kwin':
+        try:
+            fbd.at_start(SAVED)
+        except Exception as e:  # noqa: BLE001 (never in the way of Desktop Mode's start)
+            io.log_event('Firebox display settings at start: %s' % e)
         try:
             out['games'] = xprimary(wmname)
         except Exception as e:  # noqa: BLE001 (never in the way of Desktop Mode's start)
@@ -1880,10 +1903,13 @@ def main(argv):
             live, problem = apply(ch, wmname)
             if cmd == 'set':
                 if 'tearing' in ch:
-                    if wmname != 'kwin':
-                        raise Refused('Tearing: ' + NEEDS_KWIN)
-                    tearing(bool(ch['tearing']))
-                    save_entries({}, {'tearing': bool(ch['tearing'])})
+                    if wmname == 'kwin':
+                        tearing(bool(ch['tearing']))
+                        save_entries({}, {'tearing': bool(ch['tearing'])})
+                    elif fbd.state():
+                        fbd.set_tearing(bool(ch['tearing']), SAVED)
+                    else:
+                        raise Refused('Tearing: ' + fbd.why_not(None))
                 if not problem and ch.get('outputs'):
                     # A new main screen renumbers the others: every screen's is kept.
                     names = [o['name'] for o in live] if any('priority' in e for e in ch['outputs'].values()) else list(ch['outputs'])
@@ -1904,6 +1930,11 @@ def main(argv):
             print(json.dumps(set_main(arg)))
         elif cmd == 'games':
             print(json.dumps(set_games(arg)))
+        elif cmd == 'game':
+            if not fbd.state():
+                raise Refused(fbd.why_not(None))
+            fbd.set_game(arg, argv[3] if len(argv) > 3 else '', ' '.join(argv[4:]), SAVED)
+            print(json.dumps(info()))
         elif cmd == 'xprimary':
             print(json.dumps(xprimary()))
         elif cmd == 'restore':

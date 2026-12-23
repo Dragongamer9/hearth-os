@@ -28,6 +28,7 @@
 #include "common/mem.h"
 #include "common/scene-helpers.h"
 #include "common/string-helpers.h"
+#include "display.h"
 #include "config/rcxml.h"
 #include "labwc.h"
 #include "layers.h"
@@ -132,16 +133,22 @@ bit_depth_from_format(uint32_t render_format)
 }
 
 static enum render_bit_depth
-get_config_render_bit_depth(void)
+get_config_render_bit_depth(struct output *output)
 {
-	return rc.target_render_depth;
+	if (display_wants_hdr(output)) {
+		return LAB_RENDER_BIT_DEPTH_10;
+	}
+	return rc.target_render_depth == LAB_RENDER_BIT_DEPTH_DEFAULT && output->hdr_on
+		? LAB_RENDER_BIT_DEPTH_8 : rc.target_render_depth;
 }
 
 static bool
 output_supports_hdr(const struct wlr_output *output, const char **unsupported_reason_ptr)
 {
 	const char *unsupported_reason = NULL;
-	if (!(output->supported_primaries & WLR_COLOR_NAMED_PRIMARIES_BT2020)) {
+	if (display_is_pretend(output->data)) {
+		/* Firebox's tests */
+	} else if (!(output->supported_primaries & WLR_COLOR_NAMED_PRIMARIES_BT2020)) {
 		unsupported_reason = "BT2020 primaries not supported by output";
 	} else if (!(output->supported_transfer_functions &
 		WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ)) {
@@ -164,7 +171,7 @@ output_state_setup_hdr(struct output *output, bool silent)
 		&unsupported_reason);
 	bool hdr_succeeded = false;
 
-	enum render_bit_depth render_bit_depth = get_config_render_bit_depth();
+	enum render_bit_depth render_bit_depth = get_config_render_bit_depth(output);
 	if (render_bit_depth == LAB_RENDER_BIT_DEPTH_DEFAULT) {
 		render_bit_depth = bit_depth_from_format(render_format);
 	}
@@ -212,9 +219,9 @@ output_state_setup_hdr(struct output *output, bool silent)
 bool
 output_get_tearing_allowance(struct output *output)
 {
-	/* never allow tearing when disabled */
+	/* Firebox: only full-screen games, as Settings says; rc.xml's allowTearing when someone set it by hand */
 	if (!rc.allow_tearing) {
-		return false;
+		return display_wants_tearing(output);
 	}
 
 	struct view *view = server.active_view;
@@ -274,7 +281,11 @@ handle_output_frame(struct wl_listener *listener, void *data)
 
 	pending->tearing_page_flip = output_get_tearing_allowance(output);
 
-	lab_wlr_scene_output_commit(scene_output, pending);
+	if (lab_wlr_scene_output_commit(scene_output, pending)) {
+		display_frame_shown(output);
+	} else {
+		display_frame_failed(output);
+	}
 
 	struct timespec now = { 0 };
 	clock_gettime(CLOCK_MONOTONIC, &now);
@@ -540,6 +551,7 @@ configure_new_output(struct output *output)
 		output_enable_adaptive_sync(output, true);
 	}
 
+	display_output_new(output);
 	output_state_setup_hdr(output, false);
 
 	/*
@@ -580,7 +592,8 @@ configure_new_output(struct output *output)
 	 * this commit must be called after the output is added to the
 	 * layout above.
 	 */
-	lab_wlr_scene_output_commit(output->scene_output, &output->pending);
+	bool committed = lab_wlr_scene_output_commit(output->scene_output, &output->pending);
+	display_output_first_commit(output, committed);
 
 	/*
 	 * Collect the effective resolution after the final commit.
@@ -1316,6 +1329,9 @@ handle_output_power_manager_set_mode(struct wl_listener *listener, void *data)
 		}
 		wlr_output_state_set_enabled(&output->pending, true);
 		output_state_commit(output);
+		if (output->hdr_on) {
+			output_state_setup_hdr(output, true);
+		}
 		/*
 		 * Re-set the cursor image so that the cursor
 		 * isn't invisible on the newly enabled output.
@@ -1358,6 +1374,10 @@ output_enable_hdr(struct output *output, struct wlr_output_state *os,
 {
 	if (enabled && !output_supports_hdr(output->wlr_output, NULL)) {
 		enabled = false;
+	}
+	display_hdr_changed(output, enabled);   /* Firebox: what's drawn follows */
+	if (display_is_pretend(output)) {
+		return;
 	}
 
 	if (!enabled) {

@@ -110,7 +110,7 @@ class Reading(Base):
         for k in ('modes', 'position', 'transform', 'scale', 'physical_size', 'description', 'enabled'):
             self.assertIn(k, outs[0])
         self.assertEqual(outs[1]['rotation'], 'left')
-        self.assertEqual(outs[0]['hdr'], {'capable': False, 'on': False})
+        self.assertEqual(outs[0]['hdr'], {'capable': False, 'on': False, 'why': hs.NEEDS_FIREBOX})
         self.assertFalse(outs[0]['vrr']['capable'])
 
     def test_kwin_from_kscreen_doctor_in_the_same_shape(self):
@@ -156,7 +156,7 @@ class Reading(Base):
             r = hs.info('labwc')
         self.assertEqual(self.files(), before)
         self.assertEqual(r['saved']['outputs']['DP-1']['mode'], {'w': 1920, 'h': 1080, 'r': 60.0})
-        self.assertEqual(r['tearing']['why'], hs.NEEDS_KWIN)
+        self.assertEqual(r['tearing']['why'], hs.NEEDS_FIREBOX)   # test_firebox_display.py: on Firebox
         self.assertFalse(r['mirror']['capable'])
 
     def test_wm_follows_the_session(self):

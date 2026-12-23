@@ -118,7 +118,7 @@ fn pos(o: &Value) -> (f64, f64) {
 }
 
 /// What a screen shows now, in hearth-screens' words (to go back to it): SetDisplay.qml's entryOf.
-fn entry_of(o: &Value, kwin: bool) -> Value {
+fn entry_of(o: &Value, kwin: bool, firebox: bool) -> Value {
     let mut e = json!({"enabled": vb(o, "enabled"), "scale": vf(o, "scale", 1.0), "pos": {"x": pos(o).0, "y": pos(o).1}, "rotation": if vs(o, "rotation").is_empty() { "normal".to_string() } else { vs(o, "rotation") }});
     if let Some(m) = mode_now(o) {
         e["mode"] = json!({"w": vf(m, "width", 0.0), "h": vf(m, "height", 0.0), "r": vf(m, "refresh", 0.0)});
@@ -126,7 +126,7 @@ fn entry_of(o: &Value, kwin: bool) -> Value {
     if vb(o, "hdr.capable") {
         e["hdr"] = json!(vb(o, "hdr.on"));
     }
-    if vb(o, "vrr.capable") && kwin {
+    if vb(o, "vrr.capable") && (kwin || firebox) {
         e["vrr"] = json!(vs(o, "vrr.policy"));
     }
     if vb(o, "wcg.capable") {
@@ -161,13 +161,13 @@ fn screens(args: &[&str]) -> Vec<String> {
 
 /// Change screens now and wait for Keep: a second change while one waits goes back to what was there before both.
 pub fn try_change(_sh: &mut Shared, st: &mut State, changes: Value) -> Task<Msg> {
-    let k = kwin(st);
+    let (k, fb) = (kwin(st), vb(st.j("screens"), "firebox"));
     let names: Vec<String> = changes.as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
     let mut prev = st.keep.as_ref().map(|k| k.prev.clone()).unwrap_or_else(|| json!({"outputs": {}}));
     for n in &names {
         if at(&prev, &format!("outputs.{n}")).is_null() {
             if let Some(o) = outs(st).iter().find(|o| vs(o, "name") == *n) {
-                prev["outputs"][n.as_str()] = entry_of(o, k);
+                prev["outputs"][n.as_str()] = entry_of(o, k, fb);
             }
         }
     }
@@ -652,8 +652,8 @@ pub fn view(a: &App) -> El<'_> {
     }
     let rs = rates(o);
     if rs.len() > 1 {
-        let vrr_line = if vb(o, "vrr.capable") && k {
-            format!("Variable refresh (FreeSync / G-Sync) is {}", if vs(o, "vrr.policy") == "never" { "off" } else { "on" })
+        let vrr_line = if vb(o, "vrr.capable") {
+            format!("Variable refresh (FreeSync / G-Sync) is {}", match vs(o, "vrr.policy").as_str() { "never" => "off", "always" => "on", _ => "on in full-screen games" })
         } else {
             "Higher is smoother; lower saves battery".to_string()
         };
@@ -698,18 +698,27 @@ pub fn view(a: &App) -> El<'_> {
     }));
     }
 
-    // KWin's only (the owner, Nov 28: every button has to work; KWin is retired, Mantel runs on labwc): shown on KWin alone
-    if k {
-    // ---- HDR & colour on the desktop (KWin)
+    // ---- HDR & colour on the desktop: Firebox's own (hearth_firebox_display.py) or KWin's; elsewhere the row says why not
     c = c.push(head(&p, "HDR & colour on the desktop"));
     let desk_hdr = vb(o, "hdr.capable");
     let desk_hdr_on = desk_hdr && vb(o, "hdr.on");
     let hdr_change = |on: bool| {
         let mut ch = serde_json::Map::new();
         ch.insert(name.clone(), json!({"hdr": on}));
-        Msg::Try(Value::Object(ch))
+        // Off can't leave the screen dark: no Keep needed
+        if on || k { Msg::Try(Value::Object(ch)) } else { Msg::SetNow(json!({"hdr": false}), "HDR off".into()) }
     };
-    c = c.push(srow(&p, G::Display, "HDR on the desktop", if !k { format!("{NEEDS_KWIN} (Game Mode's HDR is the switch above)") } else if !desk_hdr { "This screen doesn't have HDR".into() } else { "Brighter highlights in HDR videos, games and pictures; the desktop itself keeps its colours".into() }, switch(&p, desk_hdr_on, if k && desk_hdr { Some(hdr_change(!desk_hdr_on)) } else { None })));
+    let hdr_why = vs(o, "hdr.why");
+    let hdr_line = if !desk_hdr {
+        format!("{} (Game Mode's HDR is the switch above)", if hdr_why.is_empty() { "This screen doesn't have HDR" } else { hdr_why.as_str() })
+    } else if desk_hdr_on {
+        "On. Brighter highlights in HDR videos, games and pictures; the desktop keeps its colors. Apps you open from now on can use it".into()
+    } else if !hdr_why.is_empty() {
+        format!("Off. {hdr_why}")
+    } else {
+        "Off. Brighter highlights in HDR videos, games and pictures; the desktop keeps its colors".into()
+    };
+    c = c.push(srow(&p, G::Display, "HDR on the desktop", hdr_line, switch(&p, desk_hdr_on, if desk_hdr { Some(hdr_change(!desk_hdr_on)) } else { None })));
     if desk_hdr_on {
         let sdr = st.num.get("sdr").copied().unwrap_or(vf(o, "sdrBrightness", 200.0) as f32);
         c = c.push(srow(&p, G::Display, "Brightness of everything else", format!("{} nits · apps, the desktop and videos that aren't HDR, while HDR is on", sdr.round()), slider_f32(sdr, 80.0..=500.0, 10.0, |v| Msg::Num("sdr", v), Msg::NumDone("sdr"))));
@@ -718,7 +727,9 @@ pub fn view(a: &App) -> El<'_> {
             c = c.push(srow(&p, G::Palette, "Colour intensity", format!("{}% · ordinary apps and videos while HDR is on: left is accurate, right more vivid", g.round()), slider_f32(g, 0.0..=100.0, 1.0, |v| Msg::Num("gamut", v), Msg::NumDone("gamut"))));
         }
     }
-    if k && vb(o, "edr.capable") {
+    // KWin's only (the owner, Nov 28: every button has to work; KWin is retired): shown on KWin alone
+    if k {
+    if vb(o, "edr.capable") {
         let pol = vs(o, "edr.policy");
         let ch = |v: &str| {
             let mut m = serde_json::Map::new();
@@ -782,24 +793,23 @@ pub fn view(a: &App) -> El<'_> {
         }
     }
 
-    // KWin's only (the owner, Nov 28: every button has to work; KWin is retired, Mantel runs on labwc): shown on KWin alone
-    if k {
-    // ---- Games and smoothness
+    // ---- Games and smoothness: Firebox's own or KWin's; elsewhere each row says why not
     c = c.push(head(&p, "Games and smoothness"));
-    let vrr_ok = k && vb(o, "vrr.capable");
+    let vrr_ok = vb(o, "vrr.capable");
     let pol = if vrr_ok { vs(o, "vrr.policy") } else { "never".into() };
     let vrr_ch = |x: &str| {
         let mut m = serde_json::Map::new();
         m.insert(name.clone(), json!({"vrr": x}));
         Msg::Try(Value::Object(m))
     };
-    let vrr_sub = if !k { NEEDS_KWIN.to_string() } else if !vrr_ok { "This screen can't follow the game's frame rate".into() } else { "The screen follows the game's frame rate, so there's no tearing or stutter. Automatic: in full-screen games".into() };
+    let vrr_why = vs(o, "vrr.why");
+    let vrr_sub = if !vrr_ok { if vrr_why.is_empty() { "This screen can't follow the game's frame rate".to_string() } else { vrr_why } } else { "The screen follows the game's frame rate, so there's no tearing or stutter. Automatic: in full-screen games".into() };
     let vrr_items: Vec<(String, bool, Option<Msg>)> = [("never", "Never"), ("automatic", "Automatic"), ("always", "Always")].iter().map(|(v, l)| (l.to_string(), pol == *v, if vrr_ok { Some(vrr_ch(v)) } else { None })).collect();
     c = c.push(srow(&p, G::Pad, "Variable refresh rate (VRR / FreeSync)", vrr_sub, seg(&p, vrr_items)));
     let tear = vb(sc, "tearing.on");
-    let tear_ok = k && vb(sc, "tearing.capable");
-    c = c.push(srow(&p, G::Pad, "Allow tearing in full-screen games", if !k { NEEDS_KWIN } else { "Less delay in games that ask for it, with a line where frames meet; the desktop never tears" }, switch(&p, tear, if tear_ok { Some(Msg::Exec(Ex::new(screens(&["set", &json!({"tearing": !tear}).to_string()])).store("screens").ok(if tear { "No tearing in games" } else { "Tearing allowed in full-screen games" }))) } else { None })));
-    }
+    let tear_ok = vb(sc, "tearing.capable");
+    let tear_sub = if tear_ok { "Less delay in games that ask for it, with a line where frames meet; the desktop never tears".to_string() } else { vs(sc, "tearing.why") };
+    c = c.push(srow(&p, G::Pad, "Allow tearing in full-screen games", tear_sub, switch(&p, tear, if tear_ok { Some(Msg::Exec(Ex::new(screens(&["set", &json!({"tearing": !tear}).to_string()])).store("screens").ok(if tear { "No tearing in games" } else { "Tearing allowed in full-screen games" }))) } else { None })));
 
     // ---- Several screens
     if outs(st).len() > 1 {

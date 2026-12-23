@@ -209,6 +209,7 @@ labwc_deps = [scenefx] + labwc_deps
 # (SceneFX's) is the one used.
 link_args += ['-Wl,--allow-multiple-definition']
 labwc_sources += files('src/background-effect.c')
+labwc_sources += files('src/display.c', 'src/display-policy.c')
 
 # The program is firebox (Hearth's compositor, based on labwc); it reads labwc's own config folders and files.
 executable(

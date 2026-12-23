@@ -2,6 +2,8 @@
 url = https://github.com/wlrfx/scenefx.git
 revision = 0.5
 depth = 1
+# Firebox: HDR10 in SceneFX's renderer (fx_hdr.c; MIT, like SceneFX)
+diff_files = scenefx-hdr.patch
 
 [provide]
 dependency_names = scenefx-0.5

@@ -38,6 +38,14 @@ struct output {
 	 * disconnected and connected again.
 	 */
 	uint64_t id_bit;
+
+	/* Firebox: HDR and full-screen games (display.c) */
+	bool hdr_on;
+	bool hdr_failed;
+	int failed_frames;
+	bool vrr_wanted;
+	bool vrr_failed;
+	char game[96];
 };
 
 #undef LAB_NR_LAYERS

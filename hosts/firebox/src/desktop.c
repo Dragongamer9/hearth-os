@@ -11,6 +11,7 @@
 #include "common/scene-helpers.h"
 #include "config/rcxml.h"
 #include "dnd.h"
+#include "display.h"
 #include "labwc.h"
 #include "layers.h"
 #include "node.h"
@@ -285,6 +286,7 @@ desktop_update_top_layer_visibility(void)
 		}
 		outputs_covered |= view->outputs;
 	}
+	display_update_full_screen();   /* Firebox: variable refresh follows the game on top */
 }
 
 /*

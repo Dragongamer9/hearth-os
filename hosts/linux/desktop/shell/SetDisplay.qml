@@ -1,7 +1,8 @@
 // Hearth Settings › Display: resolution, refresh rate, scale, rotation and brightness; with two or more screens which
 // one you're setting, where it is next to the others, and turning one off; under KWin (Mantel on KWin, 1.14) HDR on
 // the desktop with its SDR brightness, wide colour, VRR / FreeSync, colour profiles and allowing tearing in games
-// (under labwc those rows say they need Mantel on KWin). Night light (on/off, how warm, when: your times, sunset to
+// (on Firebox HDR, its SDR brightness, VRR and tearing are Firebox's own, hearth_firebox_display.py; what only KWin had is
+// hidden there, and on stock labwc a row says what it needs). Night light (on/off, how warm, when: your times, sunset to
 // sunrise where you are, or all the time; its fade) is Settings' own. 1.14's KDE rows (docs/SCREENS.md): the main
 // screen, colour intensity and accuracy, HDR calibration, Extended Dynamic Range, overscan and RGB range, X11 apps'
 // scaling, external screens' brightness (DDC/CI), auto-brightness and how bright, the edge barrier and desktops on the main screen
@@ -26,6 +27,8 @@ SetPage {
     property var sinfo: null      // hearth-screens info: {wm, nightLight, tearing, mirror, iccProfiles}
     readonly property bool kwin: !!sinfo && sinfo.wm === "kwin"
     readonly property string needsKwin: "Needs Mantel on KWin"
+    // Firebox does HDR, variable refresh and tearing itself (or, on stock labwc, the rows say why not: hdr.why, vrr.why)
+    readonly property bool canGames: !!sinfo && sinfo.tearing.capable
     property string picked: ""    // the name of the screen being set ("" = the first one that's on)
     property var cur: null        // {width, height, refresh}
     property var prev: null       // {outputs: {name: entry}}: what to go back to if not confirmed
@@ -117,7 +120,7 @@ SetPage {
         const e = { enabled: o.enabled, scale: o.scale, pos: o.position || { x: 0, y: 0 }, rotation: o.rotation || "normal" };
         if (m) e.mode = { w: m.width, h: m.height, r: m.refresh };
         if (o.hdr && o.hdr.capable) e.hdr = o.hdr.on;
-        if (o.vrr && o.vrr.capable && kwin) e.vrr = o.vrr.policy;
+        if (o.vrr && o.vrr.capable && (kwin || (sinfo && sinfo.firebox))) e.vrr = o.vrr.policy;
         if (o.wcg && o.wcg.capable) e.wcg = o.wcg.on;
         if (o.overscan && o.overscan.capable) e.overscan = o.overscan.value;
         if (o.rgbRange && o.rgbRange.capable) e.rgbRange = o.rgbRange.value;
@@ -503,18 +506,19 @@ SetPage {
         onChosen: v => Settings.nightTo = v
     }
 
-    // ---- HDR and colour on the desktop (KWin; under labwc these say they need Mantel on KWin)
+    // ---- HDR and colour on the desktop (Firebox or KWin)
     readonly property bool deskHdr: !!out && !!out.hdr && out.hdr.capable
     SetHeader { id: hdrHead; text: "HDR & colour on the desktop"; visible: !!page.out }
     SetSwitch {
         visible: !!page.out
         icon: "sparkle"; title: "HDR on the desktop"
-        sub: !page.kwin ? page.needsKwin + " (Game Mode's HDR is the switch above)" : !page.deskHdr ? "This screen doesn't have HDR"
-            : "Brighter highlights in HDR videos, games and pictures; the desktop itself keeps its colours"
-        enabled: page.kwin && page.deskHdr
+        sub: !page.deskHdr ? (page.out && page.out.hdr && page.out.hdr.why || "This screen doesn't have HDR") + " (Game Mode's HDR is the switch above)"
+            : page.out.hdr.on ? "On. Brighter highlights in HDR videos, games and pictures; the desktop keeps its colors. Apps you open from now on can use it"
+            : page.out.hdr.why ? "Off. " + page.out.hdr.why : "Off. Brighter highlights in HDR videos, games and pictures; the desktop keeps its colors"
+        enabled: page.deskHdr
         opacity: enabled ? 1 : 0.5
         checked: page.deskHdr && page.out.hdr.on
-        onToggled: v => { const c = {}; c[page.out.name] = { hdr: v }; page.tryChange(c); }
+        onToggled: v => { if (!v && !page.kwin) { page.setNow({ hdr: false }, "HDR off"); return; } const c = {}; c[page.out.name] = { hdr: v }; page.tryChange(c); }
     }
     // SDR (ordinary) content's brightness while HDR is on, in nits: KWin's sdr-brightness. Saved a moment after you
     // stop moving it (no Keep needed: it can't leave the screen dark).
@@ -557,7 +561,7 @@ SetPage {
         onChosen: v => { const c = {}; c[page.out.name] = { edr: v }; page.tryChange(c); }
     }
     SetSwitch {
-        visible: !!page.out
+        visible: !!page.out && page.kwin
         icon: "palette"; title: "Wide colour"
         sub: !page.kwin ? page.needsKwin : !page.wcgOk ? "This screen doesn't have wide colour" : "Richer colours on screens that show more than sRGB"
         enabled: page.wcgOk
@@ -569,7 +573,7 @@ SetPage {
     // /usr/share/color/icc).
     readonly property bool iccOk: kwin && !!out && !!out.icc && out.icc.capable
     SetChoice {
-        visible: !!page.out
+        visible: !!page.out && page.kwin
         icon: "palette"; title: "Colour profile"
         sub: !page.kwin ? page.needsKwin : !page.iccOk ? "KWin can't use a colour profile for this screen"
             : "For a calibrated screen: an ICC file in ~/.local/share/icc, or the screen's own"
@@ -612,11 +616,11 @@ SetPage {
 
     // ---- smoothness in games
     SetHeader { id: gamesHead; text: "Games and smoothness"; visible: !!page.out }
-    readonly property bool vrrOk: kwin && !!out && !!out.vrr && out.vrr.capable
+    readonly property bool vrrOk: !!out && !!out.vrr && out.vrr.capable
     SetChoice {
         visible: !!page.out
         icon: "bolt"; title: "Variable refresh rate (VRR / FreeSync)"
-        sub: !page.kwin ? page.needsKwin : !page.vrrOk ? "This screen can't follow the game's frame rate"
+        sub: !page.vrrOk ? (page.out && page.out.vrr && page.out.vrr.why || "This screen can't follow the game's frame rate")
             : "The screen follows the game's frame rate, so there's no tearing or stutter. Automatic: in full-screen games"
         enabled: page.vrrOk
         opacity: enabled ? 1 : 0.5
@@ -627,8 +631,8 @@ SetPage {
     SetSwitch {
         visible: !!page.out
         icon: "pad"; title: "Allow tearing in full-screen games"
-        sub: !page.kwin ? page.needsKwin : "Less delay in games that ask for it, with a line where frames meet; the desktop never tears"
-        enabled: page.kwin && !!page.sinfo && page.sinfo.tearing.capable
+        sub: !page.canGames ? (page.sinfo && page.sinfo.tearing.why || "") : "Less delay in games that ask for it, with a line where frames meet; the desktop never tears"
+        enabled: page.canGames
         opacity: enabled ? 1 : 0.5
         checked: !!page.sinfo && page.sinfo.tearing.on
         onToggled: v => screensJob.run(["set", JSON.stringify({ tearing: v })], r => { page.took(r); SettingsNav.toast(v ? "Tearing allowed in full-screen games" : "No tearing in games"); }, e => { page.problem = e; page.load(); })

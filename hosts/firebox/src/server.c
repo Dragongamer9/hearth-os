@@ -62,6 +62,7 @@
 #include "config/session.h"
 #include "decorations.h"
 #include "desktop-entry.h"
+#include "display.h"
 #include "idle.h"
 #include "input/keyboard.h"
 #include "labwc.h"
@@ -124,6 +125,7 @@ reload_config_and_theme(void)
 	kde_server_decoration_update_default();
 	workspaces_reconfigure();
 	background_effect_reconfigure();   /* Firebox: the blur strength, live */
+	display_reconfigure();   /* and HDR, variable refresh and tearing */
 
 	wl_event_loop_add_idle(server.wl_event_loop, nag_show_callback, NULL);
 }
@@ -289,6 +291,7 @@ allow_for_sandbox(const struct wlr_security_context_v1_state *security_state,
 		"wp_single_pixel_buffer_manager_v1",
 		"wp_fractional_scale_manager_v1",
 		"wp_tearing_control_manager_v1",
+		"wp_content_type_manager_v1",
 		"zwp_tablet_manager_v2",
 		"zxdg_importer_v1",
 		"zxdg_importer_v2",
@@ -335,6 +338,11 @@ server_global_filter(const struct wl_client *client, const struct wl_global *glo
 		return false;
 	}
 #endif
+
+	/* Firebox: only once a screen has HDR on, so nothing changes for apps until then */
+	if (!strcmp(iface->name, "wp_color_manager_v1") && !display_shows_color_manager()) {
+		return false;
+	}
 
 	uint32_t iface_id = parse_privileged_interface(iface->name);
 	if (iface_id && !(iface_id & rc.allowed_interfaces)) {
@@ -625,6 +633,7 @@ server_init(void)
 
 	/* Firebox: ext-background-effect-v1 (the blur behind a surface that asks), with Hearth's strength */
 	background_effect_init();
+	display_init();
 
 	/*
 	 * The order in which the scene-trees below are created determines the
@@ -888,6 +897,7 @@ void
 server_finish(void)
 {
 	background_effect_finish();
+	display_finish();
 #if HAVE_XWAYLAND
 	xwayland_server_finish();
 #endif

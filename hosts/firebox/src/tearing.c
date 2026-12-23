@@ -2,6 +2,7 @@
 
 #include <wlr/types/wlr_tearing_control_v1.h>
 #include "common/mem.h"
+#include "display.h"
 #include "labwc.h"
 #include "view.h"
 
@@ -25,6 +26,7 @@ handle_controller_set_hint(struct wl_listener *listener, void *data)
 		 * Using it as a bool here allows us to not ship the XML.
 		 */
 		view->tearing_hint = controller->tearing_control->current;
+		display_update_full_screen();
 	}
 }
 

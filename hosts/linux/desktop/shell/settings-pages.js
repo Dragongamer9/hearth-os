@@ -173,7 +173,7 @@ var PAGES = [
 
     // ---- Gaming
     { id: "savedgames", file: "SetSavedGames.qml", cat: "gaming", parent: "game-mode", label: "Saved games", icon: "sync", desc: "Every game's saves, backed up and put back (Ludusavi)", words: "saves save games backup restore ludusavi cloud saves appdata documents my games" },
-    { id: "gameperf", file: "SetGamePerf.qml", cat: "gaming", parent: "game-mode", label: "Performance", icon: "rocket", desc: "Game Mode's resolution, refresh rate, frame limit and HDR", words: "game mode resolution refresh hz frame limit fps cap hdr gamescope" },
+    { id: "gameperf", file: "SetGamePerf.qml", cat: "gaming", parent: "game-mode", label: "Performance", icon: "rocket", desc: "Game Mode's resolution, refresh rate, frame limit and HDR", words: "game mode resolution refresh hz frame limit fps cap hdr gamescope full-screen games smooth fastest response tearing" },
     { id: "steam", file: "SetSteam.qml", cat: "gaming", parent: "game-mode", label: "Steam Game Mode and Decky", icon: "steam", desc: "Steam's big-screen mode, Decky Loader and Hearth Sync", words: "game mode decky plugins steam", old: "Steam Game Mode" },
     { id: "startup-animation", file: "SetBoot.qml", cat: "system", parent: "startup", label: "Startup animation", icon: "film", desc: "What Steam Game Mode plays while it starts", words: "boot startup movie animation", old: "Boot & startup", props: { part: "animation" } },
     { id: "games", file: "SetGames.qml", cat: "gaming", parent: "game-mode", label: "Games & stores", icon: "store", desc: "Epic Games, GOG and Xbox accounts, library sources, mods and saves", words: "steam stores library epic gog xbox", old: "Games & stores" },

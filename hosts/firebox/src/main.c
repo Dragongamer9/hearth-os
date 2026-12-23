@@ -311,6 +311,8 @@ main(int argc, char *argv[])
 	setenv("FIREBOX_ACCESS", "1", true);
 	/* and dwell click and a mouse's extra buttons (the same two) */
 	setenv("FIREBOX_POINTER", "1", true);
+	/* and HDR, variable refresh and tearing by game (hearth-screens) */
+	setenv("FIREBOX_DISPLAY", "1", true);
 
 	if (!getenv("XDG_RUNTIME_DIR")) {
 		wlr_log(WLR_ERROR, "XDG_RUNTIME_DIR is unset");

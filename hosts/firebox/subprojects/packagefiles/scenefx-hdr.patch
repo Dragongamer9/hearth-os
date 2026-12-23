@@ -1,0 +1,1248 @@
+diff --git a/include/render/fx_renderer/fx_color_math.h b/include/render/fx_renderer/fx_color_math.h
+new file mode 100644
+index 0000000..14ec524
+--- /dev/null
++++ b/include/render/fx_renderer/fx_color_math.h
+@@ -0,0 +1,66 @@
++#ifndef _FX_COLOR_MATH_H
++#define _FX_COLOR_MATH_H
++
++/*
++ * Firebox (Hearth's compositor): the color math of HDR, the same as in shaders/tex.frag (COLOR). Plain C with no
++ * dependencies, so it can be tested by itself (hosts/firebox/hearth/display-test/color-test.c).
++ *
++ * "Composite" is the space windows are put together in: ordinary (SDR) colors as they are, gamma 2.2 with sRGB's
++ * primaries, where 1.0 is SDR white, going past 1.0 for HDR's highlights and below 0.0 for colors outside sRGB.
++ * PQ is SMPTE ST 2084 with BT.2020's primaries, 1.0 being 10000 nits (what an HDR10 screen gets).
++ */
++#include <math.h>
++
++#define FX_PQ_MAX_NITS 10000.0f
++/* what HDR's own white is worth where a screen isn't in HDR (BT.2408's reference white) */
++#define FX_HDR_REFERENCE_NITS 203.0f
++
++#define FX_PQ_M1 0.1593017578125f
++#define FX_PQ_M2 78.84375f
++#define FX_PQ_C1 0.8359375f
++#define FX_PQ_C2 18.8515625f
++#define FX_PQ_C3 18.6875f
++
++/* 0..1 of 10000 nits -> PQ */
++static inline float fx_linear_to_pq(float l) {
++	l = l < 0.0f ? 0.0f : l > 1.0f ? 1.0f : l;
++	float p = powf(l, FX_PQ_M1);
++	return powf((FX_PQ_C1 + FX_PQ_C2 * p) / (1.0f + FX_PQ_C3 * p), FX_PQ_M2);
++}
++
++/* PQ -> 0..1 of 10000 nits */
++static inline float fx_pq_to_linear(float v) {
++	v = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
++	float p = powf(v, 1.0f / FX_PQ_M2);
++	float n = p - FX_PQ_C1;
++	return powf((n < 0.0f ? 0.0f : n) / (FX_PQ_C2 - FX_PQ_C3 * p), 1.0f / FX_PQ_M1);
++}
++
++static inline float fx_composite_to_linear(float c) {
++	return copysignf(powf(fabsf(c), 2.2f), c);
++}
++
++static inline float fx_linear_to_composite(float l) {
++	return copysignf(powf(fabsf(l), 1.0f / 2.2f), l);
++}
++
++/* BT.2087: linear BT.709 (sRGB) -> linear BT.2020, row by row */
++static const float fx_bt709_to_bt2020[9] = {
++	0.627404f, 0.329283f, 0.043313f,
++	0.069097f, 0.919540f, 0.011362f,
++	0.016391f, 0.088013f, 0.895595f,
++};
++
++/* a composite color -> what an HDR10 screen gets, with SDR white at sdr_nits */
++static inline void fx_composite_to_pq(const float in[3], float sdr_nits, float out[3]) {
++	float l[3];
++	for (int i = 0; i < 3; i++) {
++		l[i] = fx_composite_to_linear(in[i]) * sdr_nits / FX_PQ_MAX_NITS;
++	}
++	for (int i = 0; i < 3; i++) {
++		const float *m = &fx_bt709_to_bt2020[i * 3];
++		out[i] = fx_linear_to_pq(m[0] * l[0] + m[1] * l[1] + m[2] * l[2]);
++	}
++}
++
++#endif
+diff --git a/include/render/fx_renderer/fx_hdr_internal.h b/include/render/fx_renderer/fx_hdr_internal.h
+new file mode 100644
+index 0000000..f24a759
+--- /dev/null
++++ b/include/render/fx_renderer/fx_hdr_internal.h
+@@ -0,0 +1,52 @@
++#ifndef _FX_HDR_INTERNAL_H
++#define _FX_HDR_INTERNAL_H
++
++#include <wlr/render/color.h>
++#include "render/fx_renderer/fx_renderer.h"
++#include "scenefx/render/pass.h"
++
++/* The colors of a texture; the numbers are tex.frag's */
++enum fx_source_tf {
++	FX_SOURCE_COMPOSITE = 0,
++	FX_SOURCE_PQ = 1,
++	FX_SOURCE_LINEAR = 2,
++	FX_SOURCE_GAMMA22 = 3,
++};
++
++struct fx_hdr_source {
++	enum fx_source_tf tf;
++	float scale; // linear 1.0 of the source, in SDR whites
++	float matrix[9]; // its linear primaries -> sRGB's
++};
++
++void fx_hdr_renderer_finish(struct fx_renderer *renderer);
++
++/* The color shader for a kind of texture, made the first time it's needed. NULL when the graphics card can't. */
++struct tex_shader *fx_hdr_shader(struct fx_renderer *renderer,
++	enum fx_tex_shader_source source, bool effects);
++
++/* False for ordinary colors, drawn as they are */
++bool fx_hdr_source_get(struct fx_hdr_source *out, const struct fx_gles_render_pass *pass,
++	const struct fx_texture *texture, const struct wlr_render_texture_options *options);
++void fx_hdr_uniforms(const struct tex_shader *shader, const struct fx_gles_render_pass *pass,
++	const struct fx_hdr_source *source);
++struct wlr_render_color fx_hdr_rect_color(const struct fx_gles_render_pass *pass,
++	struct wlr_render_color color);
++
++/* An output's pass in HDR: begin puts it on the half-float buffer, finish (from submit) writes PQ. */
++bool fx_render_pass_hdr_begin(struct fx_gles_render_pass *pass, struct wlr_output *output,
++	struct wlr_color_transform *lut);
++void fx_render_pass_hdr_set_region(struct fx_gles_render_pass *pass, const pixman_region32_t *region);
++void fx_render_pass_hdr_finish(struct fx_gles_render_pass *pass);
++/* An output's pass without HDR */
++void fx_render_pass_hdr_none(struct fx_gles_render_pass *pass);
++
++/* This buffer holds an HDR screen's picture (BT.2020 PQ), with SDR white at sdr_nits; 0: ordinary colors */
++void fx_hdr_tag_buffer(struct wlr_renderer *renderer, struct wlr_buffer *buffer, float sdr_nits);
++void fx_hdr_untag_texture(struct wlr_texture *texture);
++
++bool fx_hdr_can_read(uint32_t format);
++bool fx_hdr_read_pixels(struct fx_texture *texture, const struct wlr_box *src,
++	uint32_t format, unsigned char *data, uint32_t stride);
++
++#endif
+diff --git a/include/render/fx_renderer/fx_renderer.h b/include/render/fx_renderer/fx_renderer.h
+index ba6cc4b..9ec9564 100644
+--- a/include/render/fx_renderer/fx_renderer.h
++++ b/include/render/fx_renderer/fx_renderer.h
+@@ -47,6 +47,9 @@ struct fx_framebuffer {
+ 	GLuint tex;
+ 	GLuint sb; // Stencil
+ 
++	// Above 0: holds an HDR screen's picture (BT.2020 PQ), with SDR white at this many nits
++	float hdr_nits;
++
+ 	struct wlr_addon addon;
+ };
+ 
+@@ -56,7 +59,7 @@ struct fx_framebuffer {
+  */
+ void fx_framebuffer_get_or_create_custom(struct fx_renderer *fx_renderer,
+ 		struct wlr_allocator *allocator, int width, int height, bool has_alpha,
+-		struct fx_framebuffer **fx_buffer, bool *failed);
++		bool half_float, struct fx_framebuffer **fx_buffer, bool *failed);
+ 
+ struct fx_framebuffer *fx_framebuffer_get_or_create(struct fx_renderer *renderer,
+ 		struct wlr_buffer *wlr_buffer);
+@@ -199,6 +202,10 @@ struct fx_renderer {
+ 		struct tex_shader tex_effects_rgbx;
+ 		struct tex_shader tex_effects_ext;
+ 
++		// [source - 1][effects]: with color conversion (HDR), each made when first needed
++		struct tex_shader tex_color[3][2];
++		bool tex_color_failed[3][2];
++
+ 		struct box_shadow_shader box_shadow;
+ 		struct blur_shader blur1;
+ 		struct blur_shader blur2;
+@@ -208,6 +215,9 @@ struct fx_renderer {
+ 	struct wl_list buffers; // fx_framebuffer.link
+ 	struct wl_list textures; // fx_texture.link
+ 	struct wl_list offscreen_buffers; // fx_offscreen_buffers.link
++	struct wl_list hdr_outputs; // fx_output_hdr.link
++
++	bool hdr_tried, hdr_supported;
+ 
+ 	TRACY_FN(
+ 		struct tracy_data *tracy_data;
+diff --git a/include/render/fx_renderer/shaders.h b/include/render/fx_renderer/shaders.h
+index f3a2bd5..e87b392 100644
+--- a/include/render/fx_renderer/shaders.h
++++ b/include/render/fx_renderer/shaders.h
+@@ -127,10 +127,21 @@ struct tex_shader {
+ 		GLint clip_position;
+ 		struct shader_corner_radii clip_radius;
+ 	} effects;
++
++	// Only used for the color shader (HDR)
++	struct {
++		GLint source;
++		GLint scale;
++		GLint matrix;
++		GLint encode;
++		GLint to_bt2020;
++		GLint lut;
++		GLint use_lut;
++	} color;
+ };
+ 
+ bool link_tex_program(struct tex_shader *shader, enum fx_tex_shader_source source,
+-		bool effects);
++		bool effects, bool color);
+ 
+ struct box_shadow_shader {
+ 	GLuint program;
+diff --git a/include/scenefx/render/fx_renderer/fx_hdr.h b/include/scenefx/render/fx_renderer/fx_hdr.h
+new file mode 100644
+index 0000000..e96ca3c
+--- /dev/null
++++ b/include/scenefx/render/fx_renderer/fx_hdr.h
+@@ -0,0 +1,28 @@
++#ifndef SCENE_FX_HDR_H
++#define SCENE_FX_HDR_H
++
++/*
++ * Firebox (Hearth's compositor): HDR10 with SceneFX's GLES renderer.
++ *
++ * An output that has it on is put together exactly as without HDR (the same blur, shadows and blending) in a
++ * half-float buffer where 1.0 is SDR white, and turned into BT.2020 PQ in one last pass, only where something changed.
++ * A surface with an HDR image description (color-management-v1) is brought into that buffer's space as it's drawn.
++ * Nothing here runs, and no shader of it is made, while no output has HDR on.
++ */
++#include <stdbool.h>
++#include <wlr/render/allocator.h>
++#include <wlr/render/wlr_renderer.h>
++#include <wlr/types/wlr_output.h>
++
++/* Whether this graphics card can do it (a half-float buffer to draw in, the shaders): tried for real, once asked. */
++bool fx_renderer_hdr_supported(struct wlr_renderer *renderer, struct wlr_allocator *allocator);
++
++/*
++ * HDR on for an output, with SDR white at sdr_nits; 0 turns it off. This is only what is drawn: the caller sets the
++ * output's image description and 10-bit format. False when out of memory.
++ */
++bool fx_output_hdr_set(struct wlr_output *output, float sdr_nits);
++/* SDR white in nits, or 0 when HDR is off */
++float fx_output_hdr_get(struct wlr_output *output);
++
++#endif
+diff --git a/include/scenefx/render/pass.h b/include/scenefx/render/pass.h
+index 0ef3750..63f4449 100644
+--- a/include/scenefx/render/pass.h
++++ b/include/scenefx/render/pass.h
+@@ -25,6 +25,13 @@ struct fx_gles_render_pass {
+ 	// NULL when no advanced effects like blur is being used in the current pass.
+ 	// Call `fx_render_pass_init_offscreen_buffers` to use advanced effects.
+ 	struct fx_offscreen_buffers *fx_offscreen_buffers;
++
++	// HDR (fx_hdr.c): while an output is put together in HDR, `buffer` is its half-float buffer and this the real one
++	struct fx_framebuffer *hdr_out;
++	pixman_region32_t hdr_region; // what the last pass converts
++	unsigned int hdr_lut; // night light's texture, or 0
++	float sdr_nits; // what 1.0 in `buffer` is worth
++	float encode_nits; // above 0: what's drawn goes into a PQ buffer, with SDR white at this many nits
+ };
+ 
+ struct fx_gradient {
+diff --git a/render/fx_renderer/fx_framebuffer.c b/render/fx_renderer/fx_framebuffer.c
+index d514b34..ac56471 100644
+--- a/render/fx_renderer/fx_framebuffer.c
++++ b/render/fx_renderer/fx_framebuffer.c
+@@ -1,3 +1,4 @@
++#include <drm_fourcc.h>
+ #include <stdlib.h>
+ #include <wlr/interfaces/wlr_buffer.h>
+ #include <wlr/render/allocator.h>
+@@ -68,15 +69,22 @@ GLuint fx_framebuffer_get_fbo(struct fx_framebuffer *buffer) {
+ 
+ void fx_framebuffer_get_or_create_custom(struct fx_renderer *renderer,
+ 		struct wlr_allocator *allocator, int width, int height, bool has_alpha,
+-		struct fx_framebuffer **fx_framebuffer, bool *failed) {
++		bool half_float, struct fx_framebuffer **fx_framebuffer, bool *failed) {
+ 	if (*failed) {
+ 		return;
+ 	}
+ 
++	const struct fx_pixel_format *pix_format = half_float
++		? get_fx_format_from_drm(DRM_FORMAT_ABGR16161616F)
++		: get_fx_format_from_gl(GL_RGBA, GL_UNSIGNED_BYTE, has_alpha);
++
+ 	if (*fx_framebuffer != NULL) {
+ 		struct wlr_buffer *wlr_buffer = (*fx_framebuffer)->buffer;
+ 		if (wlr_buffer != NULL) {
+-			if (wlr_buffer->width == width && wlr_buffer->height == height) {
++			struct wlr_dmabuf_attributes dmabuf = {0};
++			if (wlr_buffer->width == width && wlr_buffer->height == height
++					&& wlr_buffer_get_dmabuf(wlr_buffer, &dmabuf)
++					&& dmabuf.format == pix_format->drm_format) {
+ 				return;
+ 			}
+ 			// Create a new wlr_buffer if it's null or if the output size has
+@@ -91,8 +99,6 @@ void fx_framebuffer_get_or_create_custom(struct fx_renderer *renderer,
+ 	// Get the best supported DRM format (DMABUF if supported)
+ 	const struct wlr_drm_format_set *texture_formats = wlr_renderer_get_texture_formats(
+ 			&renderer->wlr_renderer, renderer->wlr_renderer.render_buffer_caps);
+-	const struct fx_pixel_format *pix_format =
+-		get_fx_format_from_gl(GL_RGBA, GL_UNSIGNED_BYTE, has_alpha);
+ 	const struct wlr_drm_format *format = wlr_drm_format_set_get(texture_formats, pix_format->drm_format);
+ 	if (format == NULL) {
+ 		wlr_log(WLR_ERROR, "Failed to get a supported texture format while allocating buffer");
+diff --git a/render/fx_renderer/fx_hdr.c b/render/fx_renderer/fx_hdr.c
+new file mode 100644
+index 0000000..bade7a0
+--- /dev/null
++++ b/render/fx_renderer/fx_hdr.c
+@@ -0,0 +1,471 @@
++/* Firebox (Hearth's compositor): HDR10 with the GLES renderer. See scenefx/render/fx_renderer/fx_hdr.h. */
++#include <assert.h>
++#include <drm_fourcc.h>
++#include <stdlib.h>
++#include <string.h>
++#include <wlr/render/color.h>
++#include <wlr/util/addon.h>
++#include <wlr/util/log.h>
++#include <wlr/util/region.h>
++
++#include "render/egl.h"
++#include "render/fx_renderer/fx_color_math.h"
++#include "render/fx_renderer/fx_hdr_internal.h"
++#include "render/fx_renderer/fx_renderer.h"
++#include "scenefx/render/fx_renderer/fx_hdr.h"
++#include "scenefx/render/pass.h"
++#include "util/matrix.h"
++
++#define LUT_SIZE 256
++
++struct fx_output_hdr {
++	struct wlr_addon addon; // wlr_output.addons
++	struct wl_list link; // fx_renderer.hdr_outputs, once drawn with
++	struct fx_renderer *renderer;
++	float sdr_nits;
++
++	struct fx_framebuffer *composite;
++
++	// Night light: the screen's gamma ramps, in the composite's space
++	GLuint lut_tex;
++	struct wlr_color_transform *lut;
++};
++
++static const struct wlr_addon_interface output_hdr_impl;
++
++static struct fx_output_hdr *output_hdr(struct wlr_output *output) {
++	struct wlr_addon *addon = wlr_addon_find(&output->addons, &output_hdr_impl, &output_hdr_impl);
++	if (addon == NULL) {
++		return NULL;
++	}
++	struct fx_output_hdr *hdr = wl_container_of(addon, hdr, addon);
++	return hdr;
++}
++
++static void drop_buffers(struct fx_output_hdr *hdr) {
++	if (hdr->composite != NULL) {
++		wlr_buffer_drop(hdr->composite->buffer);
++		hdr->composite = NULL;
++	}
++	if (hdr->lut_tex != 0) {
++		struct wlr_egl_context prev_ctx;
++		if (wlr_egl_make_current(hdr->renderer->egl, &prev_ctx)) {
++			glDeleteTextures(1, &hdr->lut_tex);
++			wlr_egl_restore_context(&prev_ctx);
++		}
++		hdr->lut_tex = 0;
++	}
++	wlr_color_transform_unref(hdr->lut);
++	hdr->lut = NULL;
++	if (hdr->renderer != NULL) {
++		wl_list_remove(&hdr->link);
++		hdr->renderer = NULL;
++	}
++}
++
++static void output_hdr_destroy(struct wlr_addon *addon) {
++	struct fx_output_hdr *hdr = wl_container_of(addon, hdr, addon);
++	drop_buffers(hdr);
++	wlr_addon_finish(&hdr->addon);
++	free(hdr);
++}
++
++static const struct wlr_addon_interface output_hdr_impl = {
++	.name = "fx_output_hdr",
++	.destroy = output_hdr_destroy,
++};
++
++void fx_hdr_renderer_finish(struct fx_renderer *renderer) {
++	struct fx_output_hdr *hdr, *tmp;
++	wl_list_for_each_safe(hdr, tmp, &renderer->hdr_outputs, link) {
++		drop_buffers(hdr);
++	}
++}
++
++bool fx_output_hdr_set(struct wlr_output *output, float sdr_nits) {
++	struct fx_output_hdr *hdr = output_hdr(output);
++	if (sdr_nits <= 0.0f) {
++		if (hdr != NULL) {
++			output_hdr_destroy(&hdr->addon);
++		}
++		return true;
++	}
++	if (hdr == NULL) {
++		hdr = calloc(1, sizeof(*hdr));
++		if (hdr == NULL) {
++			return false;
++		}
++		wlr_addon_init(&hdr->addon, &output->addons, &output_hdr_impl, &output_hdr_impl);
++	}
++	hdr->sdr_nits = sdr_nits;
++	return true;
++}
++
++float fx_output_hdr_get(struct wlr_output *output) {
++	struct fx_output_hdr *hdr = output_hdr(output);
++	return hdr != NULL ? hdr->sdr_nits : 0.0f;
++}
++
++struct tex_shader *fx_hdr_shader(struct fx_renderer *renderer,
++		enum fx_tex_shader_source source, bool effects) {
++	struct tex_shader *shader = &renderer->shaders.tex_color[source - 1][effects];
++	bool *failed = &renderer->shaders.tex_color_failed[source - 1][effects];
++	if (shader->program == 0 && !*failed && !link_tex_program(shader, source, effects, true)) {
++		wlr_log(WLR_ERROR, "Could not link the color shader (source %d, effects %d)", source, effects);
++		*failed = true;
++	}
++	return shader->program != 0 ? shader : NULL;
++}
++
++bool fx_renderer_hdr_supported(struct wlr_renderer *wlr_renderer, struct wlr_allocator *allocator) {
++	struct fx_renderer *renderer = fx_get_renderer(wlr_renderer);
++	if (renderer->hdr_tried) {
++		return renderer->hdr_supported;
++	}
++	renderer->hdr_tried = true;
++
++	struct wlr_egl_context prev_ctx;
++	if (!wlr_egl_make_current(renderer->egl, &prev_ctx)) {
++		return false;
++	}
++	bool failed = false;
++	struct fx_framebuffer *buffer = NULL;
++	fx_framebuffer_get_or_create_custom(renderer, allocator, 64, 64, true, true, &buffer, &failed);
++	bool ok = !failed && buffer != NULL && buffer->fbo != 0;
++	if (buffer != NULL) {
++		wlr_buffer_drop(buffer->buffer);
++	}
++	ok = ok && fx_hdr_shader(renderer, SHADER_SOURCE_TEXTURE_RGBA, false) != NULL
++		&& fx_hdr_shader(renderer, SHADER_SOURCE_TEXTURE_RGBX, false) != NULL;
++	wlr_egl_restore_context(&prev_ctx);
++
++	renderer->hdr_supported = ok;
++	wlr_log(WLR_INFO, "HDR drawing with this graphics card: %s", ok ? "yes" : "no");
++	return ok;
++}
++
++///
++/// Drawing an output in HDR
++///
++
++static uint16_t half_from_float(float f) {
++	// 0..2 only: enough for a gamma ramp
++	if (!(f > 0.0f)) {
++		return 0;
++	}
++	int exp;
++	float m = frexpf(f, &exp); // f = m * 2^exp, 0.5 <= m < 1
++	exp += 14;
++	if (exp <= 0) {
++		return (uint16_t)lrintf(ldexpf(f, 24));
++	}
++	return (uint16_t)((exp << 10) + (int)lrintf((m * 2.0f - 1.0f) * 1024.0f));
++}
++
++static void update_lut(struct fx_output_hdr *hdr, struct wlr_color_transform *lut) {
++	if (hdr->lut == lut) {
++		return;
++	}
++	wlr_color_transform_unref(hdr->lut);
++	hdr->lut = lut != NULL ? wlr_color_transform_ref(lut) : NULL;
++	if (lut == NULL) {
++		return;
++	}
++	uint16_t data[LUT_SIZE * 4];
++	for (size_t i = 0; i < LUT_SIZE; i++) {
++		const float x = (float)i / (LUT_SIZE - 1);
++		const float in[3] = { x, x, x };
++		float out[3];
++		wlr_color_transform_eval(lut, out, in);
++		for (size_t c = 0; c < 3; c++) {
++			data[i * 4 + c] = half_from_float(out[c]);
++		}
++		data[i * 4 + 3] = half_from_float(1.0f);
++	}
++	if (hdr->lut_tex == 0) {
++		glGenTextures(1, &hdr->lut_tex);
++	}
++	glActiveTexture(GL_TEXTURE0);
++	glBindTexture(GL_TEXTURE_2D, hdr->lut_tex);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, LUT_SIZE, 1, 0, GL_RGBA, GL_HALF_FLOAT_OES, data);
++	glBindTexture(GL_TEXTURE_2D, 0);
++}
++
++void fx_render_pass_hdr_none(struct fx_gles_render_pass *pass) {
++	pass->encode_nits = 0.0f;
++	pass->buffer->hdr_nits = 0.0f;
++}
++
++bool fx_render_pass_hdr_begin(struct fx_gles_render_pass *pass, struct wlr_output *output,
++		struct wlr_color_transform *lut) {
++	struct fx_output_hdr *hdr = output_hdr(output);
++	struct fx_renderer *renderer = pass->buffer->renderer;
++	assert(hdr != NULL && pass->hdr_out == NULL);
++
++	if (fx_hdr_shader(renderer, SHADER_SOURCE_TEXTURE_RGBA, false) == NULL) {
++		return false;
++	}
++	if (hdr->renderer != renderer) {
++		assert(hdr->renderer == NULL);
++		hdr->renderer = renderer;
++		wl_list_insert(&renderer->hdr_outputs, &hdr->link);
++	}
++
++	bool failed = false;
++	struct wlr_buffer *out = pass->buffer->buffer;
++	fx_framebuffer_get_or_create_custom(renderer, output->allocator, out->width, out->height,
++		true, true, &hdr->composite, &failed);
++	if (failed || fx_framebuffer_get_fbo(hdr->composite) == 0) {
++		fx_framebuffer_bind(pass->buffer);
++		return false;
++	}
++	update_lut(hdr, lut);
++
++	pass->hdr_out = pass->buffer;
++	pass->buffer = hdr->composite;
++	pass->encode_nits = 0.0f;
++	pass->sdr_nits = hdr->sdr_nits;
++	pass->hdr_lut = lut != NULL ? hdr->lut_tex : 0;
++	pixman_region32_init(&pass->hdr_region);
++	fx_framebuffer_bind(pass->buffer);
++	return true;
++}
++
++void fx_render_pass_hdr_set_region(struct fx_gles_render_pass *pass, const pixman_region32_t *region) {
++	if (pass->hdr_out != NULL) {
++		pixman_region32_copy(&pass->hdr_region, region);
++	}
++}
++
++void fx_render_pass_hdr_finish(struct fx_gles_render_pass *pass) {
++	if (pass->hdr_out == NULL) {
++		return;
++	}
++	struct fx_framebuffer *composite = pass->buffer;
++	pass->buffer = pass->hdr_out;
++	pass->hdr_out = NULL;
++	fx_framebuffer_bind(pass->buffer);
++
++	if (pixman_region32_not_empty(&pass->hdr_region)) {
++		struct wlr_texture *texture = fx_texture_from_buffer(
++			&composite->renderer->wlr_renderer, composite->buffer);
++		if (texture != NULL) {
++			pass->encode_nits = pass->sdr_nits;
++			wlr_render_pass_add_texture(&pass->base, &(struct wlr_render_texture_options){
++				.texture = texture,
++				.clip = &pass->hdr_region,
++				.blend_mode = WLR_RENDER_BLEND_MODE_NONE,
++				.filter_mode = WLR_SCALE_FILTER_NEAREST,
++			});
++			wlr_texture_destroy(texture);
++		}
++	}
++	// (SCENEFX_HDR_RAW=1, for tests: screenshots show the PQ the screen gets)
++	const char *raw = getenv("SCENEFX_HDR_RAW");
++	pass->buffer->hdr_nits = raw != NULL && *raw == '1' ? 0.0f : pass->sdr_nits;
++	pass->encode_nits = 0.0f;
++	pass->hdr_lut = 0;
++	pixman_region32_fini(&pass->hdr_region);
++}
++
++///
++/// The color of what's drawn
++///
++
++void fx_hdr_tag_buffer(struct wlr_renderer *renderer, struct wlr_buffer *buffer, float sdr_nits) {
++	struct fx_framebuffer *fb = fx_framebuffer_get_or_create(fx_get_renderer(renderer), buffer);
++	if (fb != NULL) {
++		fb->hdr_nits = sdr_nits;
++	}
++}
++
++void fx_hdr_untag_texture(struct wlr_texture *wlr_texture) {
++	struct fx_texture *texture = fx_get_texture(wlr_texture);
++	if (texture->buffer != NULL) {
++		texture->buffer->hdr_nits = 0.0f;
++	}
++}
++
++bool fx_hdr_source_get(struct fx_hdr_source *out, const struct fx_gles_render_pass *pass,
++		const struct fx_texture *texture, const struct wlr_render_texture_options *options) {
++	enum wlr_color_transfer_function tf = options->transfer_function;
++	struct wlr_color_primaries srgb, from;
++	wlr_color_primaries_from_named(&srgb, WLR_COLOR_NAMED_PRIMARIES_SRGB);
++	bool wide = false;
++	float nits = pass->sdr_nits;
++
++	if (options->primaries != NULL) {
++		from = *options->primaries;
++		wide = memcmp(&from, &srgb, sizeof(from)) != 0;
++	}
++	if (tf == 0 && !wide && texture->buffer != NULL && texture->buffer->hdr_nits > 0.0f) {
++		// A picture of an HDR screen (a screenshot, screen sharing, the magnifier)
++		tf = WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ;
++		nits = texture->buffer->hdr_nits;
++	}
++
++	*out = (struct fx_hdr_source){ .tf = FX_SOURCE_COMPOSITE, .scale = 1.0f };
++	switch (tf) {
++	case WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ:
++		out->tf = FX_SOURCE_PQ;
++		out->scale = FX_PQ_MAX_NITS / nits;
++		if (options->primaries == NULL) {
++			wlr_color_primaries_from_named(&from, WLR_COLOR_NAMED_PRIMARIES_BT2020);
++			wide = true;
++		}
++		break;
++	case WLR_COLOR_TRANSFER_FUNCTION_EXT_LINEAR:
++		out->tf = FX_SOURCE_LINEAR;
++		break;
++	default:
++		// sRGB, gamma 2.2 and BT.1886 are all ordinary colors: drawn as they are, as always
++		if (!wide) {
++			return false;
++		}
++		out->tf = FX_SOURCE_GAMMA22;
++		break;
++	}
++	if (wide) {
++		wlr_color_primaries_transform_absolute_colorimetric(&from, &srgb, out->matrix);
++	} else {
++		wlr_matrix_identity(out->matrix);
++	}
++	return true;
++}
++
++static void uniform_matrix(GLint loc, const float m[static 9]) {
++	// row by row -> column by column (GLES 2 can't transpose)
++	const float t[9] = { m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8] };
++	glUniformMatrix3fv(loc, 1, GL_FALSE, t);
++}
++
++void fx_hdr_uniforms(const struct tex_shader *shader, const struct fx_gles_render_pass *pass,
++		const struct fx_hdr_source *source) {
++	glUniform1i(shader->color.source, source->tf);
++	glUniform1f(shader->color.scale, source->scale);
++	uniform_matrix(shader->color.matrix, source->matrix);
++	glUniform1f(shader->color.encode, pass->encode_nits / FX_PQ_MAX_NITS);
++	uniform_matrix(shader->color.to_bt2020, fx_bt709_to_bt2020);
++	glUniform1i(shader->color.lut, 1);
++	glUniform1f(shader->color.use_lut, pass->hdr_lut != 0 ? 1.0f : 0.0f);
++	if (pass->hdr_lut != 0) {
++		glActiveTexture(GL_TEXTURE1);
++		glBindTexture(GL_TEXTURE_2D, pass->hdr_lut);
++		glActiveTexture(GL_TEXTURE0);
++	}
++}
++
++struct wlr_render_color fx_hdr_rect_color(const struct fx_gles_render_pass *pass,
++		struct wlr_render_color color) {
++	if (pass->encode_nits <= 0.0f || color.a <= 0.0f) {
++		return color;
++	}
++	const float in[3] = { color.r / color.a, color.g / color.a, color.b / color.a };
++	float out[3];
++	fx_composite_to_pq(in, pass->encode_nits, out);
++	return (struct wlr_render_color){ out[0] * color.a, out[1] * color.a, out[2] * color.a, color.a };
++}
++
++///
++/// Pictures of an HDR screen
++///
++
++static bool pack_format(uint32_t format, bool *ten, bool *bgr) {
++	switch (format) {
++	case DRM_FORMAT_XRGB8888:
++	case DRM_FORMAT_ARGB8888:
++		*ten = false, *bgr = false;
++		return true;
++	case DRM_FORMAT_XBGR8888:
++	case DRM_FORMAT_ABGR8888:
++		*ten = false, *bgr = true;
++		return true;
++	case DRM_FORMAT_XRGB2101010:
++	case DRM_FORMAT_ARGB2101010:
++		*ten = true, *bgr = false;
++		return true;
++	case DRM_FORMAT_XBGR2101010:
++	case DRM_FORMAT_ABGR2101010:
++		*ten = true, *bgr = true;
++		return true;
++	}
++	return false;
++}
++
++bool fx_hdr_can_read(uint32_t format) {
++	bool ten, bgr;
++	return pack_format(format, &ten, &bgr);
++}
++
++bool fx_hdr_read_pixels(struct fx_texture *texture, const struct wlr_box *src,
++		uint32_t format, unsigned char *data, uint32_t stride) {
++	bool ten, bgr, ok = false;
++	if (!pack_format(format, &ten, &bgr)) {
++		return false;
++	}
++	uint8_t *rgba = malloc((size_t)src->width * src->height * 4);
++	if (rgba == NULL) {
++		return false;
++	}
++
++	GLuint tex = 0, fbo = 0;
++	glGenTextures(1, &tex);
++	glBindTexture(GL_TEXTURE_2D, tex);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, src->width, src->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
++	glBindTexture(GL_TEXTURE_2D, 0);
++	glGenFramebuffers(1, &fbo);
++	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
++	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
++	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
++		goto out;
++	}
++
++	// Only what drawing one texture needs
++	struct fx_framebuffer target = { .renderer = texture->fx_renderer };
++	struct fx_gles_render_pass pass = { .buffer = &target, .sdr_nits = FX_HDR_REFERENCE_NITS };
++	matrix_projection(pass.projection_matrix, src->width, src->height, WL_OUTPUT_TRANSFORM_FLIPPED_180);
++	glViewport(0, 0, src->width, src->height);
++	glDisable(GL_SCISSOR_TEST);
++	const struct fx_render_texture_options options = {
++		.base = {
++			.texture = &texture->wlr_texture,
++			.src_box = { src->x, src->y, src->width, src->height },
++			.dst_box = { 0, 0, src->width, src->height },
++			.blend_mode = WLR_RENDER_BLEND_MODE_NONE,
++			.filter_mode = WLR_SCALE_FILTER_NEAREST,
++		},
++	};
++	fx_render_pass_add_texture(&pass, &options);
++	glFinish();
++	glGetError();
++	glPixelStorei(GL_PACK_ALIGNMENT, 1);
++	glReadPixels(0, 0, src->width, src->height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
++	ok = glGetError() == GL_NO_ERROR;
++
++	for (int y = 0; ok && y < src->height; y++) {
++		const uint8_t *in = rgba + (size_t)y * src->width * 4;
++		unsigned char *row = data + (size_t)y * stride;
++		for (int x = 0; x < src->width; x++, in += 4) {
++			uint32_t r = bgr ? in[2] : in[0], g = in[1], b = bgr ? in[0] : in[2], v;
++			if (ten) {
++				v = 3u << 30 | (r << 2 | r >> 6) << 20 | (g << 2 | g >> 6) << 10 | (b << 2 | b >> 6);
++			} else {
++				v = 0xffu << 24 | r << 16 | g << 8 | b;
++			}
++			memcpy(row + x * 4, &v, 4);
++		}
++	}
++
++out:
++	glBindFramebuffer(GL_FRAMEBUFFER, 0);
++	glDeleteFramebuffers(1, &fbo);
++	glDeleteTextures(1, &tex);
++	free(rgba);
++	return ok;
++}
+diff --git a/render/fx_renderer/fx_pass.c b/render/fx_renderer/fx_pass.c
+index 39b6226..6339586 100644
+--- a/render/fx_renderer/fx_pass.c
++++ b/render/fx_renderer/fx_pass.c
+@@ -12,6 +12,8 @@
+ #include <wlr/util/region.h>
+ 
+ #include "render/egl.h"
++#include "render/fx_renderer/fx_color_math.h"
++#include "render/fx_renderer/fx_hdr_internal.h"
+ #include "render/fx_renderer/fx_renderer.h"
+ #include "render/fx_renderer/shaders.h"
+ #include "render/pass.h"
+@@ -71,16 +73,17 @@ bool fx_render_pass_init_offscreen_buffers(struct wlr_render_pass *render_pass,
+ 	struct fx_renderer *renderer = pass->buffer->renderer;
+ 	const int width = pass->buffer->buffer->width;
+ 	const int height = pass->buffer->buffer->height;
++	const bool half_float = pass->hdr_out != NULL; // HDR's highlights stay behind the glass too
+ 	bool failed = false;
+-	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, false,
++	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, false, half_float,
+ 			&pass->fx_offscreen_buffers->blur_saved_pixels_buffer, &failed);
+-	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, true,
++	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, true, half_float,
+ 			&pass->fx_offscreen_buffers->effects_buffer, &failed);
+-	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, true,
++	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, true, half_float,
+ 			&pass->fx_offscreen_buffers->effects_buffer_swapped, &failed);
+-	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, false,
++	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, false, half_float,
+ 			&pass->fx_offscreen_buffers->optimized_blur_buffer, &failed);
+-	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, false,
++	fx_framebuffer_get_or_create_custom(renderer, output->allocator, width, height, false, half_float,
+ 			&pass->fx_offscreen_buffers->optimized_no_blur_buffer, &failed);
+ 
+ 	// Bind back to the default buffer
+@@ -116,6 +119,8 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
+ 	TRACY_BOTH_ZONES_START(pass->buffer->renderer);
+ 	push_fx_debug(renderer);
+ 
++	fx_render_pass_hdr_finish(pass);
++
+ 	if (timer) {
+ 		// clear disjoint flag
+ 		GLint64 disjoint;
+@@ -382,6 +387,20 @@ void fx_render_pass_add_texture(struct fx_gles_render_pass *pass,
+ 		abort();
+ 	}
+ 
++	struct fx_hdr_source color_source;
++	bool convert = fx_hdr_source_get(&color_source, pass, texture, options) || pass->encode_nits > 0.0f;
++	if (convert) {
++		enum fx_tex_shader_source source = texture->target == GL_TEXTURE_EXTERNAL_OES
++			? SHADER_SOURCE_TEXTURE_EXTERNAL
++			: texture->has_alpha ? SHADER_SOURCE_TEXTURE_RGBA : SHADER_SOURCE_TEXTURE_RGBX;
++		struct tex_shader *color_shader = fx_hdr_shader(renderer, source, use_effects);
++		if (color_shader != NULL) {
++			shader = color_shader;
++		} else {
++			convert = false;
++		}
++	}
++
+ 	struct wlr_box dst_box;
+ 	struct wlr_fbox src_fbox;
+ 	wlr_render_texture_options_get_src_box(options, &src_fbox);
+@@ -477,6 +496,10 @@ void fx_render_pass_add_texture(struct fx_gles_render_pass *pass,
+ 
+ 	glUniform1f(shader->discard_transparent, fx_options->discard_transparent);
+ 
++	if (convert) {
++		fx_hdr_uniforms(shader, pass, &color_source);
++	}
++
+ 	if (use_effects) {
+ 		struct fx_corner_fradii corners = fx_options->corners;
+ 
+@@ -507,7 +530,8 @@ void fx_render_pass_add_rect(struct fx_gles_render_pass *pass,
+ 
+ 	struct fx_renderer *renderer = pass->buffer->renderer;
+ 
+-	const struct wlr_render_color *color = &options->color;
++	const struct wlr_render_color rect_color = fx_hdr_rect_color(pass, options->color);
++	const struct wlr_render_color *color = &rect_color;
+ 	struct wlr_box box;
+ 	struct wlr_buffer *wlr_buffer = pass->buffer->buffer;
+ 	wlr_render_rect_options_get_box(options, wlr_buffer, &box);
+@@ -1341,6 +1365,8 @@ struct fx_gles_render_pass *fx_begin_buffer_pass(struct fx_framebuffer *buffer,
+ 	pass->fx_offscreen_buffers = NULL;
+ 	pixman_region32_init(&pass->blur_padding_region);
+ 	pass->has_blur = false;
++	pass->sdr_nits = FX_HDR_REFERENCE_NITS;
++	pass->encode_nits = buffer->hdr_nits;
+ 
+ 	matrix_projection(pass->projection_matrix, wlr_buffer->width, wlr_buffer->height,
+ 		WL_OUTPUT_TRANSFORM_FLIPPED_180);
+diff --git a/render/fx_renderer/fx_renderer.c b/render/fx_renderer/fx_renderer.c
+index 8d0a7b2..75529a8 100644
+--- a/render/fx_renderer/fx_renderer.c
++++ b/render/fx_renderer/fx_renderer.c
+@@ -20,6 +20,7 @@
+ #include "render/egl.h"
+ #include "render/fx_renderer/shaders.h"
+ #include "render/fx_renderer/fx_renderer.h"
++#include "render/fx_renderer/fx_hdr_internal.h"
+ #include "render/fx_renderer/util.h"
+ #include "render/pass.h"
+ #include "render/tracy.h"
+@@ -94,6 +95,9 @@ static inline void free_shaders(struct fx_renderer *renderer) {
+ 	glDeleteProgram(renderer->shaders.tex_effects_rgba.program);
+ 	glDeleteProgram(renderer->shaders.tex_effects_rgbx.program);
+ 	glDeleteProgram(renderer->shaders.tex_effects_ext.program);
++	for (int i = 0; i < 6; i++) {
++		glDeleteProgram(renderer->shaders.tex_color[i / 2][i % 2].program);
++	}
+ 	glDeleteProgram(renderer->shaders.box_shadow.program);
+ 	glDeleteProgram(renderer->shaders.blur1.program);
+ 	glDeleteProgram(renderer->shaders.blur2.program);
+@@ -118,6 +122,8 @@ static void fx_renderer_destroy(struct wlr_renderer *wlr_renderer) {
+ 		fx_offscreen_buffers_destroy(fbos);
+ 	}
+ 
++	fx_hdr_renderer_finish(renderer);
++
+ 	struct fx_framebuffer *buffer, *buffer_tmp;
+ 	wl_list_for_each_safe(buffer, buffer_tmp, &renderer->buffers, link) {
+ 		fx_framebuffer_destroy(buffer);
+@@ -385,34 +391,34 @@ static bool link_shaders(struct fx_renderer *renderer) {
+ 
+ 	// Basic fragment shaders
+ 	if (!link_tex_program(&renderer->shaders.tex_rgba,
+-				SHADER_SOURCE_TEXTURE_RGBA, false)) {
++				SHADER_SOURCE_TEXTURE_RGBA, false, false)) {
+ 		wlr_log(WLR_ERROR, "Could not link tex_RGBA shader");
+ 		goto error;
+ 	}
+ 	if (!link_tex_program(&renderer->shaders.tex_rgbx,
+-				SHADER_SOURCE_TEXTURE_RGBX, false)) {
++				SHADER_SOURCE_TEXTURE_RGBX, false, false)) {
+ 		wlr_log(WLR_ERROR, "Could not link tex_RGBX shader");
+ 		goto error;
+ 	}
+ 	if (!link_tex_program(&renderer->shaders.tex_ext,
+-				SHADER_SOURCE_TEXTURE_EXTERNAL, false)) {
++				SHADER_SOURCE_TEXTURE_EXTERNAL, false, false)) {
+ 		wlr_log(WLR_ERROR, "Could not link tex_EXTERNAL shader");
+ 		goto error;
+ 	}
+ 
+ 	// Effects fragment shaders
+ 	if (!link_tex_program(&renderer->shaders.tex_effects_rgba,
+-				SHADER_SOURCE_TEXTURE_RGBA, true)) {
++				SHADER_SOURCE_TEXTURE_RGBA, true, false)) {
+ 		wlr_log(WLR_ERROR, "Could not link tex_effects_RGBA shader");
+ 		goto error;
+ 	}
+ 	if (!link_tex_program(&renderer->shaders.tex_effects_rgbx,
+-				SHADER_SOURCE_TEXTURE_RGBX, true)) {
++				SHADER_SOURCE_TEXTURE_RGBX, true, false)) {
+ 		wlr_log(WLR_ERROR, "Could not link tex_effects_RGBX shader");
+ 		goto error;
+ 	}
+ 	if (!link_tex_program(&renderer->shaders.tex_effects_ext,
+-				SHADER_SOURCE_TEXTURE_EXTERNAL, true)) {
++				SHADER_SOURCE_TEXTURE_EXTERNAL, true, false)) {
+ 		wlr_log(WLR_ERROR, "Could not link tex_effects_EXTERNAL shader");
+ 		goto error;
+ 	}
+@@ -460,11 +466,15 @@ struct wlr_renderer *fx_renderer_create_egl(struct wlr_egl *egl) {
+ 		return NULL;
+ 	}
+ 	wlr_renderer_init(&renderer->wlr_renderer, &renderer_impl, WLR_BUFFER_CAP_DMABUF);
+-	renderer->wlr_renderer.features.output_color_transform = false;
++	// Firebox: surfaces with their own colors (HDR10, linear, BT.2020) are drawn right, and an output in HDR10
++	// (fx_hdr.c). The scene never hands this renderer any other color transform.
++	renderer->wlr_renderer.features.input_color_transform = true;
++	renderer->wlr_renderer.features.output_color_transform = true;
+ 
+ 	wl_list_init(&renderer->buffers);
+ 	wl_list_init(&renderer->textures);
+ 	wl_list_init(&renderer->offscreen_buffers);
++	wl_list_init(&renderer->hdr_outputs);
+ 
+ 	renderer->egl = egl;
+ 	renderer->exts_str = exts_str;
+diff --git a/render/fx_renderer/fx_texture.c b/render/fx_renderer/fx_texture.c
+index f69f735..17e1aa9 100644
+--- a/render/fx_renderer/fx_texture.c
++++ b/render/fx_renderer/fx_texture.c
+@@ -7,6 +7,7 @@
+ 
+ #include "scenefx/render/fx_renderer/fx_renderer.h"
+ #include "render/fx_renderer/fx_renderer.h"
++#include "render/fx_renderer/fx_hdr_internal.h"
+ #include "render/pixel_format.h"
+ #include "render/egl.h"
+ 
+@@ -182,6 +183,18 @@ static bool fx_texture_read_pixels(struct wlr_texture *wlr_texture,
+ 		return false;
+ 	}
+ 
++	if (texture->buffer != NULL && texture->buffer->hdr_nits > 0.0f && fx_hdr_can_read(options->format)) {
++		// A screenshot of an HDR screen: in ordinary colors
++		struct wlr_egl_context hdr_prev_ctx;
++		if (!wlr_egl_make_current(texture->fx_renderer->egl, &hdr_prev_ctx)) {
++			return false;
++		}
++		bool ok = fx_hdr_read_pixels(texture, &src, options->format,
++			wlr_texture_read_pixel_options_get_data(options), options->stride);
++		wlr_egl_restore_context(&hdr_prev_ctx);
++		return ok;
++	}
++
+ 	push_fx_debug(texture->fx_renderer);
+ 	struct wlr_egl_context prev_ctx;
+ 	if (!wlr_egl_make_current(texture->fx_renderer->egl, &prev_ctx)) {
+diff --git a/render/fx_renderer/meson.build b/render/fx_renderer/meson.build
+index cb42b24..1bd17d8 100644
+--- a/render/fx_renderer/meson.build
++++ b/render/fx_renderer/meson.build
+@@ -12,6 +12,7 @@ scenefx_files += files(
+ 	'pixel_format.c',
+ 	'fx_pass.c',
+ 	'fx_framebuffer.c',
++	'fx_hdr.c',
+ 	'fx_offscreen_buffers.c',
+ 	'fx_texture.c',
+ 	'fx_renderer.c',
+diff --git a/render/fx_renderer/shaders.c b/render/fx_renderer/shaders.c
+index 51cfe90..bc730fb 100644
+--- a/render/fx_renderer/shaders.c
++++ b/render/fx_renderer/shaders.c
+@@ -241,11 +241,11 @@ bool link_quad_grad_round_program(struct quad_grad_round_shader *shader, int max
+ }
+ 
+ bool link_tex_program(struct tex_shader *shader, enum fx_tex_shader_source source,
+-		bool effects) {
+-	GLchar frag_src_part[4096];
+-	GLchar frag_src[8192];
++		bool effects, bool color) {
++	GLchar frag_src_part[8192];
++	GLchar frag_src[12288];
+ 	snprintf(frag_src_part, sizeof(frag_src_part),
+-		tex_frag_src, source, effects);
++		tex_frag_src, source, effects, color);
+ 	snprintf(frag_src, sizeof(frag_src),
+ 		"%s\n%s\n", frag_src_part, effects ? corner_alpha_frag_src : "");
+ 
+@@ -263,6 +263,16 @@ bool link_tex_program(struct tex_shader *shader, enum fx_tex_shader_source sourc
+ 
+ 	shader->discard_transparent = glGetUniformLocation(prog, "discard_transparent");
+ 
++	if (color) {
++		shader->color.source = glGetUniformLocation(prog, "color_source");
++		shader->color.scale = glGetUniformLocation(prog, "color_scale");
++		shader->color.matrix = glGetUniformLocation(prog, "color_matrix");
++		shader->color.encode = glGetUniformLocation(prog, "color_encode");
++		shader->color.to_bt2020 = glGetUniformLocation(prog, "color_to_bt2020");
++		shader->color.lut = glGetUniformLocation(prog, "color_lut");
++		shader->color.use_lut = glGetUniformLocation(prog, "color_use_lut");
++	}
++
+ 	if (!effects) {
+ 		return true;
+ 	}
+diff --git a/render/fx_renderer/shaders/tex.frag b/render/fx_renderer/shaders/tex.frag
+index 11e3102..cc2fe75 100644
+--- a/render/fx_renderer/shaders/tex.frag
++++ b/render/fx_renderer/shaders/tex.frag
+@@ -1,5 +1,6 @@
+ #define SOURCE %d
+ #define EFFECTS %d
++#define COLOR %d
+ 
+ #define SOURCE_TEXTURE_RGBA 1
+ #define SOURCE_TEXTURE_RGBX 2
+@@ -19,6 +20,10 @@ precision highp float;
+ precision mediump float;
+ #endif
+ 
++#if COLOR
++precision highp sampler2D;
++#endif
++
+ varying vec2 v_texcoord;
+ 
+ #if SOURCE == SOURCE_TEXTURE_EXTERNAL
+@@ -47,6 +52,61 @@ uniform float clip_radius_bottom_right;
+ 
+ uniform bool discard_transparent;
+ 
++#if COLOR
++// HDR: the same math as fx_color_math.h
++uniform int color_source; // fx_source_tf
++uniform float color_scale;
++uniform mat3 color_matrix;
++uniform float color_encode; // above 0: into PQ, SDR white being this much of 10000 nits
++uniform mat3 color_to_bt2020;
++uniform sampler2D color_lut;
++uniform float color_use_lut;
++
++vec3 to_linear(vec3 c) {
++	return sign(c) * pow(abs(c), vec3(2.2));
++}
++
++vec3 from_linear(vec3 l) {
++	return sign(l) * pow(abs(l), vec3(1.0 / 2.2));
++}
++
++vec3 pq_to_linear(vec3 v) {
++	vec3 p = pow(clamp(v, 0.0, 1.0), vec3(1.0 / 78.84375));
++	return pow(max(p - 0.8359375, 0.0) / (18.8515625 - 18.6875 * p), vec3(1.0 / 0.1593017578125));
++}
++
++vec3 linear_to_pq(vec3 l) {
++	vec3 p = pow(clamp(l, 0.0, 1.0), vec3(0.1593017578125));
++	return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), vec3(78.84375));
++}
++
++float lut(float x, int channel) {
++	vec3 v = texture2D(color_lut, vec2((clamp(x, 0.0, 1.0) * 255.0 + 0.5) / 256.0, 0.5)).rgb;
++	float y = channel == 0 ? v.r : channel == 1 ? v.g : v.b;
++	return x > 1.0 ? y * x : x < 0.0 ? x : y;
++}
++
++vec4 convert(vec4 color) {
++	if (color.a <= 0.0) {
++		return color;
++	}
++	vec3 c = color.rgb / color.a;
++	if (color_source != 0) {
++		vec3 l = color_source == 1 ? pq_to_linear(c) : color_source == 2 ? c : to_linear(c);
++		c = from_linear(color_matrix * (l * color_scale));
++	}
++	if (color_use_lut > 0.5) {
++		c = vec3(lut(c.r, 0), lut(c.g, 1), lut(c.b, 2));
++	}
++	if (color_encode > 0.0) {
++		c = linear_to_pq(color_to_bt2020 * (to_linear(c) * color_encode));
++	}
++	return vec4(c * color.a, color.a);
++}
++#else
++#define convert(color) (color)
++#endif
++
+ vec4 sample_texture() {
+ #if SOURCE == SOURCE_TEXTURE_RGBA || SOURCE == SOURCE_TEXTURE_EXTERNAL
+ 	return texture2D(tex, v_texcoord);
+@@ -83,9 +143,9 @@ void main() {
+ 		clip_radius_bottom_right
+ 	);
+ 
+-	gl_FragColor = sample_texture() * alpha * quad_corner_alpha * clip_corner_alpha;
++	gl_FragColor = convert(sample_texture()) * alpha * quad_corner_alpha * clip_corner_alpha;
+ #else
+-	gl_FragColor = sample_texture() * alpha;
++	gl_FragColor = convert(sample_texture()) * alpha;
+ #endif
+ 
+ 	if (discard_transparent && gl_FragColor.a == 0.0) {
+diff --git a/types/scene/wlr_scene.c b/types/scene/wlr_scene.c
+index 9a9fcc0..2292450 100644
+--- a/types/scene/wlr_scene.c
++++ b/types/scene/wlr_scene.c
+@@ -18,7 +18,9 @@
+ #include <wlr/util/transform.h>
+ 
+ #include "render/color.h"
++#include "render/fx_renderer/fx_hdr_internal.h"
+ #include "render/tracy.h"
++#include "scenefx/render/fx_renderer/fx_hdr.h"
+ #include "scenefx/render/fx_renderer/fx_offscreen_buffers.h"
+ #include "scenefx/render/pass.h"
+ #include "scenefx/types/fx/blur_data.h"
+@@ -2072,6 +2074,11 @@ static void scene_entry_render(struct render_list_entry *entry, const struct ren
+ 		transform = wlr_output_transform_compose(transform, data->transform);
+ 		fx_corner_radii_transform(transform, &buffer_corners);
+ 
++		if (scene_buffer->transfer_function == 0) {
++			// Once shown straight on an HDR screen, now an ordinary picture
++			fx_hdr_untag_texture(texture);
++		}
++
+ 		struct wlr_color_primaries primaries = {0};
+ 		if (scene_buffer->primaries != 0) {
+ 			wlr_color_primaries_from_named(&primaries, scene_buffer->primaries);
+@@ -2701,7 +2708,12 @@ static void scene_buffer_send_dmabuf_feedback(const struct wlr_scene *scene,
+ }
+ 
+ static bool color_management_is_scanout_allowed(const struct wlr_output_image_description *img_desc,
+-		const struct wlr_scene_buffer *buffer) {
++		const struct wlr_scene_buffer *buffer, bool hdr) {
++	// In HDR only a picture that's HDR10 already can go straight to the screen
++	if (hdr) {
++		return buffer->transfer_function == WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ &&
++			buffer->primaries == WLR_COLOR_NAMED_PRIMARIES_BT2020;
++	}
+ 	// Disallow scanout if the output has colorimetry information but buffer
+ 	// doesn't; allow it only if the output also lacks it.
+ 	if (buffer->transfer_function == 0 && buffer->primaries == 0) {
+@@ -2778,7 +2790,8 @@ static enum scene_direct_scanout_result scene_entry_try_direct_scanout(
+ 	}
+ 
+ 	const struct wlr_output_image_description *img_desc = output_pending_image_description(scene_output->output, state);
+-	if (!color_management_is_scanout_allowed(img_desc, buffer)) {
++	const float hdr_nits = fx_output_hdr_get(scene_output->output);
++	if (!color_management_is_scanout_allowed(img_desc, buffer, hdr_nits > 0.0f)) {
+ 		return SCANOUT_INELIGIBLE;
+ 	}
+ 
+@@ -2843,6 +2856,9 @@ static enum scene_direct_scanout_result scene_entry_try_direct_scanout(
+ 		return SCANOUT_CANDIDATE;
+ 	}
+ 
++	if (hdr_nits > 0.0f) {
++		fx_hdr_tag_buffer(scene_output->output->renderer, wlr_buffer, hdr_nits); // for screenshots
++	}
+ 	wlr_output_state_copy(state, &pending);
+ 	wlr_output_state_finish(&pending);
+ 
+@@ -3082,8 +3098,10 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
+ 	enum wlr_scene_debug_damage_option debug_damage =
+ 		scene_output->scene->debug_damage_option;
+ 
++	const bool hdr = fx_output_hdr_get(output) > 0.0f;
+ 	bool render_gamma_lut = false;
+-	if (wlr_output_get_gamma_size(output) == 0 && output->renderer->features.output_color_transform) {
++	// In HDR the screen's own ramps would act on PQ, far too strongly: night light is drawn in instead
++	if (hdr) {
+ 		if (scene_output->gamma_lut_color_transform != scene_output->prev_gamma_lut_color_transform) {
+ 			scene_output_damage_whole(scene_output);
+ 		}
+@@ -3269,6 +3287,13 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
+ 		}
+ 	}
+ 
++	if (hdr && scene_output->gamma_lut_changed) {
++		if (wlr_output_get_gamma_size(output) > 0) {
++			wlr_output_state_set_color_transform(state, NULL);
++		}
++		scene_output->gamma_lut_changed = false;
++	}
++
+ 	scene_output->in_point++;
+ 	struct wlr_render_pass *render_pass = wlr_renderer_begin_buffer_pass(output->renderer, buffer,
+ 			&(struct wlr_buffer_pass_options){
+@@ -3291,6 +3316,19 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
+ 		&render_data.damage);
+ 
+ 	struct fx_gles_render_pass *fx_pass = fx_get_render_pass(render_pass);
++	if (!hdr) {
++		fx_render_pass_hdr_none(fx_pass);
++	} else if (!fx_render_pass_hdr_begin(fx_pass, output,
++			render_gamma_lut ? scene_output->gamma_lut_color_transform : NULL)) {
++		// Never an ordinary picture on a screen that waits for PQ: the compositor turns HDR off
++		wlr_log(WLR_ERROR, "Failed to draw output %s in HDR", output->name);
++		pixman_region32_fini(&render_data.damage);
++		wlr_render_pass_submit(render_pass);
++		wlr_buffer_unlock(buffer);
++		wlr_damage_ring_add_whole(&scene_output->damage_ring);
++		TRACY_MARK_FRAME;
++		return false;
++	}
+ 	bool should_compensate_blur = false;
+ 	if (fx_render_pass_init_offscreen_buffers(render_pass, output)
+ 			&& pixman_region32_not_empty(&render_data.damage)) {
+@@ -3460,6 +3498,7 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
+ 				fx_pass->buffer, fx_pass->fx_offscreen_buffers->blur_saved_pixels_buffer);
+ 	}
+ 
++	fx_render_pass_hdr_set_region(fx_pass, &render_data.damage);
+ 	pixman_region32_fini(&render_data.damage);
+ 
+ 	if (!wlr_render_pass_submit(render_pass)) {
