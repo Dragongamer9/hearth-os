@@ -33,6 +33,8 @@ jobs:
           cargo test -q --manifest-path $s/services/nss-hearth/Cargo.toml --target-dir out/target-test 2>&1 | tail -60; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
           [ $fail = 0 ] || echo "::error::a program of Hearth's own doesn't build or pass"
           echo "OWN=$fail" >> "$GITHUB_ENV"
+      - name: Sums to write down
+        run: for u in https://poppler.freedesktop.org/poppler-25.06.0.tar.xz https://w1.fi/releases/hostapd-2.11.tar.gz; do echo "$u $(curl -fsSL --retry 3 $u | sha256sum)"; done
       - name: What earlier runs built
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -72,4 +74,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: hearth-scratch, path: "out/bzImage\nout/initramfs.cpio.gz\nboot.log\n*.log\n*.png", if-no-files-found: ignore }
-# (run again by changing this line: 3)
+# (run again by changing this line: 4)
