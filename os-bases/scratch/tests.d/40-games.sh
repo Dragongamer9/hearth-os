@@ -39,7 +39,7 @@ timeout 3600 qemu-system-x86_64 "${accel[@]}" -m 9216 -smp 4 -display none -vga 
   -kernel "$out/bzImage" -drive "file=$w/system.sqfs,format=raw,if=virtio,readonly=on" -drive "file=$w/data.img,format=raw,if=virtio" -drive "file=$w/drive.img,format=raw,if=virtio" \
   -append "console=ttyS0 panic=-1 root=/dev/vda rootfstype=squashfs ro init=/init ip=dhcp hearth.test.games=1" || true
 mkdir -p "$w/back"; debugfs -R "rdump /back $w/back" "$w/drive.img" >/dev/null 2>&1 || true
-shopt -s nullglob; pics=("$w"/back/back/*.png "$w"/back/back/*.bmp)
+shopt -s nullglob; pics=("$w"/back/back/*.png "$w"/back/back/*.bmp "$w"/back/back/*.ppm)
 if [ ${#pics[@]} -gt 0 ]; then montage -label '%t' "${pics[@]}" -tile 2x -geometry 960x600+8+8 "$top/hearth-scratch-games.png" || true; fi
 for l in "$w"/back/back/*.log "$w"/back/back/*.txt; do echo "=== $(basename "$l")"; tail -c 6000 "$l"; done > "$top/test-40-games-logs.log"
 log="$top/test-40-games-boot.log"; tr -d '\r' < "$log" | grep -a '^GAMES\|^   ' | head -150 || true
