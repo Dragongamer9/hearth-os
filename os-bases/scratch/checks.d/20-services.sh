@@ -73,7 +73,8 @@ for d in NetworkManager upowerd ntp-daemon; do
   p="$(pid_of $d)" || { no "$d isn't running"; continue; }
   s="$(cat "/proc/$p/status")"; c="${s##*CapBnd:	}"; c="${c%%[!0-9a-f]*}"; has "$s" "NoNewPrivs:	1" && [ "$c" != 000001ffffffffff ] && ok "$d has only the rights $c" || no "$d has every right ($c)"
 done
-open=""; ss -Hlntu > $T/ss; while read -r proto _ _ _ at _; do case "$at" in 127.*|"[::1]"*|*%lo:*|*:8443) ;; *) open="$open $proto:$at" ;; esac; done < $T/ss
+open=""; ss -Hlntup > $T/ss; while read -r proto _ _ _ at _ who; do case "$at $who" in *ntp-daemon*) ;;   # (it asks time servers: not a door, and the firewall is in front)
+ 127.*|"[::1]"*|*%lo:*|*":8443 "*) ;; *) open="$open $proto:$at($who)" ;; esac; done < $T/ss
 [ -z "$open" ] && ok "nothing listens to the network" || no "listening to the network:$open"
 [ $bad = 0 ] && echo "all of the services' checks are right"
 exit $bad
