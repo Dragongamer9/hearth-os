@@ -223,13 +223,15 @@ impl Here {
         write_file(&dir.join("title"), format!("{title}\n").as_bytes())?;
         write_file(&dir.join("cmdline"), format!("{} hearth.slot={slot}\n", base.trim()).as_bytes())?;
         set.write(&self.system).map_err(e2s)?;
-        unsafe { libc::sync() };
         self.ask(&set.entry)?;
         Ok(set.entry)
     }
 
     /// One try at the next start.
     pub fn ask(&mut self, entry: &str) -> R<()> {
+        // Everything the entry needs is on the disk before anything says to start it: a file put in place by a rename
+        // (the kernel, on the EFI partition) isn't until it's flushed, and the power can go right after this.
+        unsafe { libc::sync() };
         self.state.try_next(entry);
         slots::write(&self.esp, &self.state).map_err(e2s)?;
         let _ = std::fs::write("/run/hearth/restart-needed", format!("{entry}\n"));
