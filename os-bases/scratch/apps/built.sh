@@ -11,3 +11,9 @@ grep -vE '^\s*(#|$)' "$here/BUILT" | while read -r id name _; do
   else echo "::warning title=Built before::run $id's parts couldn't be used $(tail -2 /tmp/built.log 2>/dev/null)"; fi
   rm -rf /tmp/built
 done
+# A library that's built twice (bare first, then again with what came after it) must end as the second one, whichever run's
+# copy was newest: when several runs were laid over each other, those are built again.
+if [ "$(grep -cvE '^\s*(#|$)' "$here/BUILT")" -gt 1 ]; then
+  cat "$here"/recipes/list "$here"/recipes/list.d/*.list | awk '!/^#/ && NF>4 {if (n[$1]++ == 1) print $1, $2}' | while read -r n v; do rm -f "$out/sysroot/.built-$n-$v-"*; echo "built again: $n $v"; done
+fi
+exit 0
