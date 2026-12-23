@@ -28,7 +28,8 @@ fi
 ses_wm() { # source folder, program, more settings
   local d="$1" b="$2"; shift 2
   (export PATH="$out/toolchain/bin:$PATH"; cd "$d" && rm -rf build && env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR meson setup build --cross-file "$out/meson-cross.ini" --buildtype=release --prefix=/usr --libdir=lib --default-library=static --wrap-mode=default \
-    -Dman-pages=disabled -Dnls=disabled -Dxwayland=enabled -Dwlroots:examples=false -Dwlroots:renderers=gles2 -Dwlroots:backends=drm,libinput -Dwlroots:session=enabled -Dwlroots:xwayland=enabled -Dwlroots:werror=false "$@" > setup.log 2>&1 \
+    -Dman-pages=disabled -Dnls=disabled -Dxwayland=enabled -Dwlroots:examples=false -Dwlroots:renderers=gles2 -Dwlroots:backends=drm,libinput -Dwlroots:session=enabled -Dwlroots:xwayland=enabled -Dwlroots:werror=false \
+    -Dpixman:tests=disabled -Dpixman:demos=disabled -Dpixman:gtk=disabled -Dpixman:libpng=disabled "$@" > setup.log 2>&1 \
     || { echo "error: $b's meson setup failed:"; grep -iE 'ERROR|found: NO' setup.log | tail -12; tail -15 setup.log; exit 1; }
    env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR ninja -C build > ninja.log 2>&1 || { echo "error: $b didn't build:"; grep -E -A8 'error:|FAILED:|undefined reference' ninja.log | grep -vE '^/.*hearth-g(cc|\+\+) ' | head -60; exit 1; }) || exit 1
   install -m755 "$d/build/$b" "$out/ses-bin/$b"; "$sstrip" "$out/ses-bin/$b"
@@ -37,10 +38,10 @@ ses_wm() { # source folder, program, more settings
 want="$( (cd "$repo" && find hosts/firebox -type f -exec sha1sum {} + | sort; cat "$ses/sources.list" "$out/meson-cross.ini"; declare -f ses_wm) | sha1sum | cut -c1-16)"
 if [ "$(cat "$out/ses-bin/wm-built-from" 2>/dev/null)" != "$want" ]; then
   rm -rf "$out/src-session/firebox"; mkdir -p "$out/src-session"; cp -a "$repo/hosts/firebox" "$out/src-session/firebox"
-  ses_wm "$out/src-session/firebox" firebox --force-fallback-for=wlroots-0.20,scenefx-0.5 -Dscenefx:examples=false -Dscenefx:werror=false
+  ses_wm "$out/src-session/firebox" firebox --force-fallback-for=wlroots-0.20,scenefx-0.5,pixman-1 -Dscenefx:examples=false -Dscenefx:werror=false
   l="$(ses_get labwc)"
-  # Its wlroots: the same one Firebox's build fetched.
-  rm -rf "$l/subprojects/wlroots"; cp -a "$out/src-session/firebox/subprojects/wlroots" "$l/subprojects/wlroots"
-  ses_wm "$l" labwc --force-fallback-for=wlroots-0.20
+  # Its wlroots, and what that needs newer than Hearth's own: the same ones Firebox's build fetched.
+  rm -rf "$l/subprojects"; cp -a "$out/src-session/firebox/subprojects" "$l/subprojects"
+  ses_wm "$l" labwc --force-fallback-for=wlroots-0.20,pixman-1
   echo "$want" > "$out/ses-bin/wm-built-from"
 fi
