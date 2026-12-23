@@ -30,6 +30,7 @@ pub struct Local {
 }
 
 /// The PC's own local time for a moment.
+#[allow(deprecated)] // musl's time_t is 64-bit already
 pub fn local(unix: u64) -> Local {
     let t = unix as libc::time_t;
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
