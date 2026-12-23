@@ -1,0 +1,22 @@
+# Hearth from scratch, real PCs: looks at a download before a recipe is written for it (what's in it, its licence, its checksum).
+name: Hearth from scratch, real PCs, a look
+on:
+  push:
+    branches: ['hearth/scratch-devices']
+    paths: ['.github/workflows/scratch-devices-look.yml']
+permissions: { contents: read }
+concurrency: { group: scratch-devices-look, cancel-in-progress: true }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - run: |
+          set +e
+          b=https://download.nvidia.com/XFree86/Linux-x86_64
+          curl -fsS $b/latest.txt; curl -fsS $b/ | grep -oE "href='[0-9.]+/'" | sort -V | tail -12
+          for v in 620.70.10 $(curl -fsS $b/latest.txt | awk '{print $1}'); do echo "== $v"; curl -fsSI $b/$v/NVIDIA-Linux-x86_64-$v.run | grep -iE "HTTP|length"; curl -fsS $b/$v/NVIDIA-Linux-x86_64-$v.run.sha256sum; curl -fsS $b/$v/NVIDIA-Linux-x86_64-$v.run.md5; done
+          v=620.70.10; curl -fsSLO $b/$v/NVIDIA-Linux-x86_64-$v.run && sha256sum NVIDIA-Linux-x86_64-$v.run && sh NVIDIA-Linux-x86_64-$v.run -x --target /tmp/nv >/dev/null; cd /tmp/nv && ls -la | cut -c20-200
+          echo "=== LICENSE"; cat LICENSE; echo; echo "=== kernel-open COPYING"; head -40 kernel-open/COPYING; echo "=== manifest"; cat .manifest; echo "=== supported"; head -c 1500 supported-gpus/supported-gpus.json
+          grep -rhoE 'NVreg_[A-Za-z]+' kernel-open/nvidia/nv-reg.h | sort -u | tr '\n' ' '; modinfo -F parm /dev/null; ls firmware; du -sh firmware 32 .
+# run 1
