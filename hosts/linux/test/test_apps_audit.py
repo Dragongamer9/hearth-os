@@ -116,6 +116,11 @@ class Audit(unittest.TestCase):
         # Mantel has its own capture dot: Capture starts one only where it hasn't.
         self.assertRegex(main, r'if helper::on_kwin\(\) \{\s*if let Ok\(me\) = std::env::current_exe\(\) \{\s*helper::detached')
 
+    def test_resource_monitor_keeps_going_in_a_narrow_window(self):
+        t = code(APPS / 'resmon/src/view.rs')
+        mark = t.index('Canvas::new(FrameMark)')
+        self.assertRegex(t[:mark], r'let r = row!\[\s*canvas::$', 'the "seen" mark is first in the title bar')
+
 
 if __name__ == '__main__':
     unittest.main()
