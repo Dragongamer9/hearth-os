@@ -557,18 +557,9 @@ pub fn move_apps(apps: &[Entry], to: &Path) -> Result<String, String> {
     Ok(format!("Your apps are in {} now{}.", paths::tilde(to), if names.is_empty() { "; new ones go there too".to_string() } else { format!(" ({} moved)", names.len()) }))
 }
 
-/// The folder picker: Hearth's file chooser, else KDE's or GTK's.
+/// The folder picker: Hearth's Open window.
 pub fn pick_folder() -> Option<PathBuf> {
-    for cmd in [vec!["hearth-file-chooser", "--folder"], vec!["kdialog", "--getexistingdirectory"], vec!["zenity", "--file-selection", "--directory"]] {
-        let Ok(o) = std::process::Command::new(cmd[0]).args(&cmd[1..]).output() else { continue };
-        if o.status.success() {
-            let p = PathBuf::from(String::from_utf8_lossy(&o.stdout).trim());
-            if p.is_dir() {
-                return Some(p);
-            }
-        }
-    }
-    None
+    hearth_ui::pick::folder("Where your apps go").path().filter(|p| p.is_dir())
 }
 
 #[cfg(test)]
