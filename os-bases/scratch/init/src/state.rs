@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn kernel_settings_and_folders_are_read() {
-        let d = std::env::temp_dir().join(format!("hearth-state-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("hearth-folders-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         for n in ["a", "b", "sys/vm"] {
             std::fs::create_dir_all(d.join(n)).unwrap();
