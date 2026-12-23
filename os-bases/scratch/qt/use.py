@@ -71,7 +71,13 @@ class Hand(Pc):
         time.sleep(0.6)
 
     def see(self, name):
-        n = self.picture(name)
+        for _ in range(3):
+            before = len(fails)
+            n = self.picture(name)
+            if os.path.exists(name + '.png'):
+                break
+            del fails[before:]
+            time.sleep(5)
         with open(name + '.png', 'rb') as f:
             b = f.read(24)
         self.w, self.h = int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
@@ -127,6 +133,25 @@ def warnings():
     return int(t) if t.strip().isdigit() else 0
 
 
+def settings_page():
+    """The page Hearth's Settings (the app; Mantel's own where it isn't there) is on, off its window."""
+    return pc.run('pgrep -u %s -af hearth-settings-app' % ME)[0]
+
+
+def settle():
+    """Mantel's own questions, answered with the mouse, as a person would."""
+    for _ in range(3):
+        pc.see('pages/list')
+        if pc.shows('Pick your browser'):
+            say('"Pick your browser" is asked: Hearth Browser')
+            pc.press('Hearth Browser')
+        elif pc.shows('nearly full'):
+            pc.press('Cancel')
+        else:
+            return
+        time.sleep(3)
+
+
 def finish():
     if pc.p.poll() is None:
         log = pc.run('cat /run/user/1000/nimbus-shell.log', 60)[0]
@@ -165,9 +190,8 @@ say('screen %dx%d; warnings so far %d' % (pc.w, pc.h, warnings()))
 pc.point(pc.w / 2, pc.h / 2)
 
 # ---- a first look: whatever covers the desktop is closed the way a person would (Esc)
-if pc.shows('Welcome'):
-    pc.key('esc')
-    time.sleep(2)
+time.sleep(45)
+settle()
 
 # ---- the app menu and its search
 pc.key('meta_l')
@@ -178,7 +202,7 @@ say('apps in the menu: ' + ipc('launcher listed').replace('\n', ' ')[:900])
 pc.type('night')
 time.sleep(3)
 pc.see('hearth-scratch-use-03-search')
-check('typing in it searches (night light)', pc.shows('night light'), pc.words[:300])
+check('typing in it searches (night light is in Display)', pc.shows('Display'), pc.words[:300])
 pc.key('esc', 'esc')
 time.sleep(1)
 ipc('launcher close')
@@ -187,9 +211,11 @@ time.sleep(2)
 pc.type('settings')
 time.sleep(3)
 pc.key('ret')
-check('and Enter opens what was found (Settings)', pc.until(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call settings state | grep -q "shown.:true"'), 10), state('settings'))
-ipc('settings close')
-time.sleep(1)
+check('and Enter opens what was found (Settings)', pc.until('pgrep -u %s -f hearth-settings-app' % ME, 10) or state('settings').get('shown'), state('settings'))
+time.sleep(4)
+pc.see('hearth-scratch-use-08-settings')
+pc.key('alt-f4')
+check('Alt+F4 closes it', pc.until('! pgrep -u %s -f hearth-settings-app' % ME, 8))
 
 # ---- quick settings, volume, notifications
 pc.key('meta_l-a')
@@ -220,11 +246,12 @@ time.sleep(1)
 pc.key('meta_l-i')
 time.sleep(4)
 pc.see('hearth-scratch-use-08-settings')
-for word, page in (('Personalization', 'appearance'), ('Network', 'wifi'), ('Accounts', 'accounts'), ('Updates', 'updates'), ('System', 'system')):
+for word, on in (('Personalization', 'Wallpaper'), ('Network', 'Wi-Fi'), ('Accounts', 'Users'), ('Updates', 'version'), ('System', 'Display')):
     pc.see('pages/list')
-    if check('"%s" is in Settings\' list' % word, pc.press(word, right=pc.w * 0.4), pc.words[:300]):
+    if check('"%s" is in Settings\' list' % word, pc.press(word, right=pc.w * 0.3), pc.words[:300]):
         time.sleep(1.5)
-        check('a click on it opens it', state('settings').get('page') == page, state('settings'))
+        pc.see('pages/click-' + word.lower())
+        check('a click on it opens it', pc.shows(on), pc.words[:300])
 
 # ---- every page
 js = 'const fs=require("fs");eval(fs.readFileSync(%s,"utf8").replace(".pragma library","")+";console.log(JSON.stringify(PAGES.filter(p=>!p.link&&!p.live).map(p=>[p.id,p.label])))")' % json.dumps(os.path.join(SHELL, 'settings-pages.js'))
@@ -233,21 +260,22 @@ first = warnings()
 for n, (page, label) in enumerate(PAGES):
     at = warnings()
     ipc('settings page ' + page)
-    time.sleep(2.2)
+    time.sleep(2.5)
     pc.see('pages/%03d-%s' % (n, page))
-    s = state('settings')
     said = pc.run('tail -n +%d /run/user/1000/nimbus-shell.log' % (at + 1))[0]
     said = [re.sub(r'\x1b\[[0-9;]*m', '', x).strip() for x in said.split('\n')]
     said = [x[:300] for x in said if re.match(r'\s*(WARN|ERROR)', x)]
-    if s.get('page') != page or len(pc.words) < 40:
-        check('Settings › ' + label, False, '%s · %s' % (s, pc.words[:200]))
+    word = max(re.findall(r'[A-Za-z]{3,}', label) or [label], key=len)
+    if len(pc.words) < 60 or not pc.shows(word):
+        check('Settings › ' + label, False, pc.words[:260])
     for x in said[:4]:
         print('    %s: %s' % (page, x), flush=True)
 say('%d pages of Settings opened' % len(PAGES))
 ipc('settings page appearance')
 time.sleep(2)
 pc.see('hearth-scratch-use-09-personalization')
-ipc('settings close')
+pc.key('alt-f4')
+time.sleep(1)
 
 # ---- Files and a terminal
 pc.key('meta_l-e')

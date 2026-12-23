@@ -64,13 +64,7 @@ I18NPATH="$sys/usr/share/i18n" localedef --no-archive -c -i C -f UTF-8 "$root/us
 [ -f "$root/usr/lib/locale/C.utf8/LC_CTYPE" ] || echo "::warning title=The qt part::no C.UTF-8 locale"
 
 # --- fonts (qt/fonts.list, each checked), kept with the build machine's tools between runs
-fonts="$out/host/fonts"; mkdir -p "$fonts" "$root/usr/share/fonts/hearth"
-while read -r f url sha; do
-  case "$f" in ''|'#'*) continue ;; esac
-  [ "$(sha256sum "$fonts/$f" 2>/dev/null | cut -d' ' -f1)" = "$sha" ] || curl -fsSL --retry 3 -o "$fonts/$f" "$url"
-  [ "$(sha256sum "$fonts/$f" | cut -d' ' -f1)" = "$sha" ] || { echo "error: the font $f isn't what was recorded"; exit 1; }
-  cp "$fonts/$f" "$root/usr/share/fonts/hearth/"
-done < "$here/qt/fonts.list"
+bash "$here/qt/fonts.sh" "$out/host/fonts" "$root/usr/share/fonts/hearth"
 # Font names Mantel and apps ask for that go by another name here.
 mkdir -p "$root/etc/fonts/conf.d"
 cat > "$root/etc/fonts/conf.d/50-hearth.conf" <<'C'
