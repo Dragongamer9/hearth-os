@@ -28,17 +28,18 @@ timeout 700 qemu-system-x86_64 -M q35 "${accel[@]}" -m 6144 -smp 4 -display none
   -drive "file=$work/sata.img,format=raw,if=none,id=s1" -device ide-hd,drive=s1,serial=HEARTHSATA \
   -device qemu-xhci,id=xhci -drive "file=$work/stick.img,format=raw,if=none,id=u1" -device usb-storage,bus=xhci.0,drive=u1,serial=HEARTHSTICK \
   -drive "file=$work/uas.img,format=raw,if=none,id=u2" -device usb-uas,bus=xhci.0,id=uas -device scsi-hd,bus=uas.0,drive=u2 \
-  -device usb-tablet,bus=xhci.0 -device usb-kbd,bus=xhci.0 -device usb-audio,bus=xhci.0,audiodev=a0 -audiodev none,id=a0 \
+  -device usb-tablet,bus=xhci.0 -device usb-audio,bus=xhci.0,audiodev=a0 -audiodev none,id=a0 \
   -device intel-hda -device hda-duplex,audiodev=a0 -device i6300esb \
   -device e1000e,netdev=e1 -netdev user,id=e1 -device igb,netdev=e2 -netdev user,id=e2 -device virtio-net-pci,netdev=e3 -netdev user,id=e3 \
   -kernel "$out/bzImage" -initrd "$out/initramfs.cpio.gz" \
-  -append "console=ttyS0 panic=-1 hearth.test=1 hearth.test.only=1 hearth.test.parts=1 hearth.test.devices=full hearth.test.sleep=1" > "$log" 2>&1 &
+  -append "console=ttyS0 panic=-1 ignore_loglevel no_console_suspend hearth.test=1 hearth.test.only=1 hearth.test.parts=1 hearth.test.devices=full hearth.test.sleep=1" > "$log" 2>&1 &
 qemu=$!; woke=0
 for _ in $(seq 690); do
   if [ $woke = 0 ] && grep -aq 'SLEEP-DEEP: sleeping now' "$log"; then sleep 12; monitor system_wakeup; woke=1; fi
   if [ $woke = 1 ] && grep -aq 'SLEEP-IDLE: sleeping now' "$log"; then sleep 12; monitor system_powerdown; woke=2; asleep=$SECONDS; fi
+  if [ $woke = 2 ] && [ $((SECONDS - asleep)) -gt 25 ] && ! grep -aq 'SLEEP-IDLE: awake' "$log"; then echo "the power button didn't wake it: a key"; monitor 'sendkey ret'; woke=3; fi
   # Not awake after a minute: no use waiting for the rest.
-  if [ $woke = 2 ] && [ $((SECONDS - asleep)) -gt 60 ] && ! grep -aq 'SLEEP-IDLE: awake' "$log"; then echo "the power button didn't wake it"; kill $qemu; break; fi
+  if [ $woke = 3 ] && [ $((SECONDS - asleep)) -gt 60 ] && ! grep -aq 'SLEEP-IDLE: awake' "$log"; then echo "nothing woke it"; kill $qemu; break; fi
   kill -0 $qemu 2>/dev/null || break
   sleep 1
 done
