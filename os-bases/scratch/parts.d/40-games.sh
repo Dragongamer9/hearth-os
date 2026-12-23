@@ -46,13 +46,14 @@ fi
 mkdir -p "$root/usr/lib/udev/rules.d" && cp "$here/games/60-hearth-controllers.rules" "$root/usr/lib/udev/rules.d/"
 
 # --- the Proton Hearth OS has built in: Windows games and apps start offline and without Steam (hearth-proton-run). The same
-# release and checksum as os-bases/peppermint/build.sh. Kept between runs of the build machine's copy ($out/host).
+# release and checksum as os-bases/peppermint/build.sh. Kept between runs of the build machine's copy ($out/downloads).
 pv="$(conf proton.version)"; pd="$root/usr/share/hearth/proton"
 if [ "$pv" != "$(sed -n 's/^GE_PROTON=//p' "$here/../peppermint/build.sh")" ]; then echo "error: games/versions.conf's Proton isn't Hearth OS's"; exit 1; fi
-mkdir -p "$out/host" "$pd" "$root/usr/share/steam/compatibilitytools.d"
-if [ "$(sha256sum "$out/host/$pv.tar.gz" 2>/dev/null | cut -d' ' -f1)" != "$(conf proton.sha256)" ]; then curl -fsSL --retry 5 -o "$out/host/$pv.tar.gz" "$(conf proton.url)"; fi
-echo "$(conf proton.sha256)  $out/host/$pv.tar.gz" | sha256sum -c - >/dev/null || { echo "error: $pv isn't what was recorded"; exit 1; }
-rm -rf "${pd:?}/$pv"; tar -xzf "$out/host/$pv.tar.gz" -C "$pd"; test -f "$pd/$pv/proton"
+mkdir -p "$out/downloads" "$pd" "$root/usr/share/steam/compatibilitytools.d"
+if [ "$(sha256sum "$out/downloads/$pv.tar.gz" 2>/dev/null | cut -d' ' -f1)" != "$(conf proton.sha256)" ]; then curl -fsSL --retry 5 -o "$out/downloads/$pv.tar.gz" "$(conf proton.url)"; fi
+echo "$(conf proton.sha256)  $out/downloads/$pv.tar.gz" | sha256sum -c - >/dev/null || { echo "error: $pv isn't what was recorded"; exit 1; }
+rm -rf "${pd:?}/$pv"; tar -xzf "$out/downloads/$pv.tar.gz" -C "$pd"; test -f "$pd/$pv/proton"
+echo "::notice title=Proton::its own libraries: $(ls "$pd/$pv/files/lib" "$pd/$pv/files/lib/wine" | tr '\n' ' ')"
 ln -sfn "/usr/share/hearth/proton/$pv" "$root/usr/share/steam/compatibilitytools.d/$pv"
 # hearth-proton-run and its two Python parts: the qt part puts them in with the rest of Mantel; here too, so Proton never waits on it.
 mkdir -p "$root/usr/share/nimbus/desktop/shell"

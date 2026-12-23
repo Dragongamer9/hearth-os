@@ -20,13 +20,13 @@ for a in amd64:lvp64:lib:x86_64 i386:lvp32:lib32:i686; do
   find "$w/deb-$arch/x" -name '*.so*' \( -type f -o -type l \) -path "*$( [ "$arch" = i386 ] && echo i386 || echo x86_64 )-linux-gnu*" ! -path '*/dri/*' ! -path '*/gconv/*' -exec cp -an {} "$t/$dir/" \;
   for f in "$t/$dir"/*; do if [ -e "$out/root/usr/$lib/$(basename "$f")" ] || { case "$f" in */libvulkan_*) true ;; *) false ;; esac && [ "$(basename "$f")" != libvulkan_lvp.so ]; }; then rm -f "$f"; fi; done
   test -e "$t/$dir/libvulkan_lvp.so" || { echo "no lavapipe for $arch"; exit 1; }
-  printf '{"ICD": {"api_version": "1.4.0", "library_path": "/run/media/hearth/D/t/%s/libvulkan_lvp.so"}, "file_format_version": "1.0.0"}\n' "$dir" > "$t/$dir/lvp.json"
+  printf '{"ICD": {"api_version": "1.4.0", "library_path": "/run/games/t/%s/libvulkan_lvp.so"}, "file_format_version": "1.0.0"}\n' "$dir" > "$t/$dir/lvp.json"
 done
 # Steam's launcher, from Valve
 curl -fsSL -o "$t/steam-launcher.tar.gz" "$(conf steam.url)"; got="$(sha256sum "$t/steam-launcher.tar.gz" | cut -d' ' -f1)"; want="$(conf steam.sha256)"
 if [ "$want" = first ]; then echo "::notice title=Not checked yet::Steam's launcher $(conf steam.version): sha256 $got (write it into games/versions.conf)"; elif [ "$want" != "$got" ]; then echo "Steam's launcher isn't what was recorded ($got)"; exit 1; fi
 echo "$got" > "$t/steam.sha256"
-chmod -R a+rX "$w/drive"; truncate -s 5G "$w/drive.img"; mkfs.ext4 -q -L GAMESTEST -E root_owner=1000:1000 -d "$w/drive" "$w/drive.img"
+chmod -R a+rX "$w/drive"; truncate -s 5G "$w/drive.img"; mkfs.ext4 -q -L GAMESTEST -E  -d "$w/drive" "$w/drive.img"
 # The system as it is, read-only, plus the test's own service.
 printf 'run = /bin/sh /usr/share/hearth/games-in-vm.sh\nrestart = never\n' > "$w/zz.service"
 mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet \
