@@ -601,7 +601,7 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
         if let Some(u) = &src.ucode {
             copy_checked(u, &dir.join("ucode.img"))?;
         }
-        let screen = if p.kargs.is_empty() { "console=tty0 loglevel=4".to_string() } else { p.kargs.join(" ") };
+        let screen = if p.kargs.is_empty() { "console=tty0 quiet loglevel=3 vt.global_cursor_default=0".to_string() } else { p.kargs.join(" ") };
         let line = format!("{screen} root=PARTUUID={} rootfstype=squashfs ro rootwait init=/init panic=10\n", gpt::guid_text(&id).to_lowercase());
         std::fs::write(dir.join("cmdline"), line).map_err(e2s)?;
     }

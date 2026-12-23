@@ -35,9 +35,7 @@ jobs:
       - name: What an earlier run built (BUILT)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p out; id=$(tr -dc 0-9 < os-bases/scratch/BUILT 2>/dev/null || true); [ -n "$id" ] || exit 0
-          gh run download "$id" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built && echo "::notice title=Built before::from run $id: $(ls out | tr '\n' ' ')" \
-            || echo "::warning title=Built before::run $id's parts couldn't be used; everything is built again"
+          os-bases/scratch/apps/built.sh out
 
       - name: Tools
         run: |
@@ -110,6 +108,7 @@ jobs:
           cargo test -q --manifest-path os-bases/scratch/init/Cargo.toml 2>&1 | tee inittest.log; test ${PIPESTATUS[0]} -eq 0 || { grep -B2 -A20 -E 'panicked|error' inittest.log | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=hearth-init tests::/'; echo; exit 1; }
 
       - name: Build
+        id: build
         run: |
           os-bases/scratch/build.sh out 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0 || { { grep -A12 -E '^(error|warning: unused)' build.log || tail -40 build.log; } | head -120 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Build::/'; echo; exit 1; }
 
@@ -117,7 +116,7 @@ jobs:
       - name: Keep what was built (for BUILT)
         if: ${{ !cancelled() }}
         run: |
-          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from modules uutils uutils-version brush brush-version rust-tools mesa-clc host 2>/dev/null) && ls -la ../built.tar.zst
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules firmware-* ucode.img uutils uutils-version brush brush-version rust-tools mesa-clc host ses-bin 2>/dev/null) && ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
@@ -129,7 +128,7 @@ jobs:
           timeout 900 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci \
             -serial stdio -monitor unix:qmon.sock,server,nowait -no-reboot \
             -nic user,model=virtio-net-pci \
-            -device intel-hda -device hda-duplex -nic user,model=e1000e \
+            -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -nic user,model=e1000e \
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 &
           qemu=$!
@@ -156,6 +155,8 @@ jobs:
           grep -E 'drivers|hearth-devices' boot.log | tr -d '\r' | cut -c1-600 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Drivers::/'; echo
           grep -a 'CHECK-OK' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Parts::/'; echo
           grep -aE 'CHECK-FAIL' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^\(.\)/::error title=Parts::\1/'; echo
+          # What a failed check said, whole.
+          for n in $(grep -aoE 'CHECK-FAIL [^ ]+' boot.log | tr -d '\r' | cut -d' ' -f2); do grep -aF "  $n: " boot.log | tr -d '\r' | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; done
           if grep -q HEARTH-BOOT-OK boot.log; then
             echo "::notice title=Booted::Hearth from scratch started and passed its checks"
           else
@@ -229,6 +230,8 @@ jobs:
           echo "::notice title=Drives::a USB stick was opened as D:, and was D: again on the next start"
 
       - name: The parts' own tests (tests.d)
+        # (also after a failed check above: one run tells about all of them, and the run fails all the same)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           fail=0
           for t in os-bases/scratch/tests.d/*.sh; do [ -f "$t" ] || continue; n=$(basename "$t" .sh)

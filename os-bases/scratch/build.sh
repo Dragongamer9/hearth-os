@@ -12,26 +12,18 @@ BRUSH="${BRUSH:-}"
 jobs="$(nproc)"
 
 echo "::group::Kernel $KERNEL"
-want="$(sha256sum "$here/kernel.config" | cut -c1-16)"
+want="$(cat "$here/kernel.config" "$here/devices/kernel-config.sh" | sha256sum | cut -c1-16)"
 if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" != "$want" ]; then
   major="${KERNEL%%.*}"
   cd "$out"
   curl -fsSLO "https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL}.tar.xz"
-  curl -fsSLO "https://cdn.kernel.org/pub/linux/kernel/v${major}.x/sha256sums.asc"
-  # The download must match kernel.org's published checksum.
-  grep " linux-${KERNEL}.tar.xz\$" sha256sums.asc | sha256sum -c -
+  # The download must match kernel.org's published checksum, written down in kernel.config.
+  echo "$(awk '$1=="sha256"{print $2}' "$here/kernel.config")  linux-${KERNEL}.tar.xz" | sha256sum -c -
   tar xf "linux-${KERNEL}.tar.xz"
   cd "linux-${KERNEL}"
-  make -s x86_64_defconfig
-  make -s kvm_guest.config
-  awk '$1=="enable"{print "--enable " $2} $1=="disable"{print "--disable " $2} $1=="module"{print "--module " $2}' "$here/kernel.config" | xargs scripts/config
-  make -s olddefconfig
-  # A switch the kernel dropped (something it needs is off) is said, not silently lost.
-  awk '$1=="enable"||$1=="module"{print $1, $2}' "$here/kernel.config" | while read -r how sym; do
-    got="$(scripts/config --state "$sym")"
-    want=y; [ "$how" = module ] && want=m
-    [ "$got" = "$want" ] || echo "::warning title=Kernel::$sym is '$got', not '$want' (kernel.config)"
-  done
+  # The switches (kernel.config), and what of them this kernel doesn't have or didn't keep on.
+  "$here/devices/kernel-config.sh" "$here/kernel.config" "$out/kernel-switches"
+  echo "::notice title=Kernel switches::$(awk 'BEGIN{ORS="%0A"} {print}' "$out/kernel-switches")"
   make -s -j"$jobs" bzImage modules
   cp arch/x86/boot/bzImage "$out/bzImage"
   # The drivers (modules), with the lists hearth-init reads (modules.dep, modules.alias), stripped.
@@ -39,9 +31,15 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" !=
   make -s INSTALL_MOD_PATH="$out/modules" INSTALL_MOD_STRIP=1 modules_install
   rm -f "$out"/modules/lib/modules/*/build "$out"/modules/lib/modules/*/source
   echo "::notice title=Kernel::$(find "$out/modules" -name '*.ko*' | wc -l) drivers as modules, $(du -sh "$out/modules" | cut -f1)"
+  # What a driver built apart (Nvidia's own) needs of this kernel: headers and the symbols' list. Never the signing key.
+  rm -rf "$out/kernel-devel"; mkdir -p "$out/kernel-devel"
+  if CC=gcc HOSTCC=gcc MAKE=make srctree=. SRCARCH=x86 scripts/package/install-extmod-build "$out/kernel-devel" >/dev/null 2>"$out/kernel-devel.log"; then
+    find "$out/kernel-devel" -name '*.pem' -delete
+    echo "::notice title=Kernel::kernel-devel for drivers built apart: $(du -sh "$out/kernel-devel" | cut -f1)"
+  else echo "::warning title=Kernel::no kernel-devel: $(tail -3 "$out/kernel-devel.log" | tr '\n' ' ')"; rm -rf "$out/kernel-devel"; fi
   echo "$KERNEL" > "$out/kernel-version"
   echo "$want" > "$out/kernel-built-from"
-  cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz" sha256sums.asc
+  cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz"
 fi
 echo "::endgroup::"
 
@@ -101,13 +99,8 @@ else
 fi
 echo "::endgroup::"
 
-echo "::group::Firehold, Hearth's compositor (Rust, Smithay), and hearth-hello, the first window"
+echo "::group::Hearth's apps"
 if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
-  # On the screens (DRM/KMS, libinput, libseat). XWayland is built in (its code is Rust) but not started yet.
-  # Without "egl" (smithay/use_system_lib): Firehold speaks Wayland in Rust only, apps hand it pictures through
-  # linux-dmabuf, and nothing of ours links the C libwayland (only Mesa does, for apps that use OpenGL or Vulkan).
-  cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,xwayland
-  cbuild "$here/hello/Cargo.toml"
   # Hearth Files (iced) and its file work in Rust (hearth-files-rs: the Python one's twin; there's no Python here).
   cbuild "$here/../../hosts/hearth-files-rs/Cargo.toml"
   if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app > "$out/files-app.log" 2>&1; then
@@ -121,7 +114,7 @@ if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
     fi
   done
 else
-  echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
+  echo "::warning title=Hearth's apps::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi
 echo "::endgroup::"
 
@@ -148,21 +141,12 @@ if [ -x "$out/target-c/$CT/release/hearth-inputcheck" ]; then
   ln -sf ../usr/lib/ld-linux-x86-64.so.2 "$root/lib/ld-linux-x86-64.so.2"
   test -e "$root/lib64/ld-linux-x86-64.so.2" && test -e "$root/usr/lib/libc.so.6"
 fi
-# Firehold, the first window, Mesa's drivers, seatd and a font for the titles.
+# Mesa's drivers, seatd, a font, and Hearth's apps. (The desktop, Mantel on Firebox, is parts.d/10-qt.sh's and 30-session.sh's.)
 rel="$out/target-c/$CT/release"
-if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
-  cp "$rel/firehold-comp" "$rel/hearth-hello" "$root/bin/"
-  # Hearth's mark for hearth-hello, made from its one source (os/branding/hearth-logo.svg).
+if [ -d "$sys/usr/lib/dri" ] || [ -d "$sys/usr/lib/gbm" ]; then
+  # Hearth's mark, made from its one source (os/branding/hearth-logo.svg).
   mkdir -p "$root/usr/share/hearth"
   rsvg-convert -w 200 -h 200 "$here/../../os/branding/hearth-logo.svg" -o "$root/usr/share/hearth/hearth-logo.png"
-  # Mantel and its pictures, icons and wallpapers (the QML Mantel's folder, which it shares).
-  if [ -x "$rel/hearth-mantel" ]; then
-    cp "$rel/hearth-mantel" "$root/bin/"
-    mkdir -p "$root/usr/share/nimbus/desktop/shell"
-    cp -a "$here/../../hosts/linux/desktop/shell/images" "$here/../../hosts/linux/desktop/shell/icons" "$root/usr/share/nimbus/desktop/shell/"
-  fi
-  # Firehold's keys: the Windows ones (desktop/rc.xml).
-  mkdir -p "$root/usr/share/hearth/desktop" && cp "$here/desktop/rc.xml" "$root/usr/share/hearth/desktop/rc.xml"
   # Hearth Files: the window, and hearth-files (Rust) where it looks for it (the shell folder, as on Debian).
   if [ -x "$rel/hearth-files-app" ]; then
     cp "$rel/hearth-files-app" "$root/bin/"
@@ -188,13 +172,6 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
   entry hearth-notes-app "Notes" /usr/share/hearth/hearth-logo.png "Utility;"
   entry hearth-capture-app "Capture" /usr/share/hearth/hearth-logo.png "Utility;"
   echo "::notice title=Apps::in the system: $(ls "$root/usr/share/applications" | sed 's/\.desktop//' | tr '\n' ' ')"
-  "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" "$root/bin/firehold-comp"
-  # The C libraries each one needs, for the log (Firehold and Mantel shouldn't need libwayland).
-  for b in firehold-comp hearth-mantel hearth-hello hearth-files-app hearth-files; do
-    [ -f "$root/bin/$b" ] || [ -f "$rel/$b" ] || continue
-    f="$root/bin/$b"; [ -f "$f" ] || f="$rel/$b"
-    echo "::notice title=$b links::$(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"
-  done
   cp "$sys/usr/bin/seatd" "$root/bin/"
   [ -d "$sys/usr/lib/dri" ] && cp -a "$sys/usr/lib/dri" "$root/usr/lib/"
   [ -d "$sys/usr/lib/gbm" ] && cp -a "$sys/usr/lib/gbm" "$root/usr/lib/"
@@ -204,7 +181,7 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
   echo "::notice title=Graphics drivers::Vulkan: $(ls "$sys"/usr/share/vulkan/icd.d 2>/dev/null | tr '\n' ' ')· OpenGL: $(ls "$sys"/usr/lib/dri 2>/dev/null | sed 's/_dri.so//' | tr '\n' ' ')"
   font=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
   [ -f "$font" ] && mkdir -p "$root/usr/share/fonts/truetype/dejavu" && cp "$font" "$root/usr/share/fonts/truetype/dejavu/"
-  du -sh "$root/usr/lib" "$root/bin/firehold-comp"
+  du -sh "$root/usr/lib"
 fi
 # What other people's apps stand on (recipes/list): the message bus, sound, fonts. Their programs, the parts they
 # load while running, and their settings; /usr/bin is /bin here, for the ones that look there.
@@ -226,8 +203,6 @@ if [ -d "$out/modules/lib/modules" ]; then
   mkdir -p "$root/lib/modules" && cp -a "$out"/modules/lib/modules/* "$root/lib/modules/"
 fi
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-devices" "$root/bin/hearth-devices"
-# The desktop on a normal start (init/src/bin/hearth-desktop.rs, services/desktop.service).
-cp "$out/target/x86_64-unknown-linux-musl/release/hearth-desktop" "$root/bin/hearth-desktop"
 # The kernel asks for some drivers itself (request_module: the sound card's codec, file systems) through
 # /sbin/modprobe: hearth-devices answers to that name too.
 mkdir -p "$root/sbin" && ln -sf ../bin/hearth-devices "$root/sbin/modprobe"
@@ -279,6 +254,7 @@ done
 if compgen -G "$here/checks.d/*.sh" >/dev/null; then
   mkdir -p "$root/usr/share/hearth/checks.d" && cp "$here"/checks.d/*.sh "$root/usr/share/hearth/checks.d/" && chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
 fi
-(cd "$root" && find . | cpio -o -H newc --quiet | gzip -6) > "$out/initramfs.cpio.gz"
+# (Not the built-in Proton: 1.4 GB that would sit in memory; a real disk has it, parts.d/40-games.sh.)
+(cd "$root" && find . -path "./usr/share/hearth/proton/GE-*" -prune -o -print | cpio -o -H newc --quiet -R 0:0 | gzip -6) > "$out/initramfs.cpio.gz"
 ls -la "$out/bzImage" "$out/initramfs.cpio.gz"
 echo "::endgroup::"

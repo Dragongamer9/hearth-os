@@ -1,0 +1,6 @@
+# The small system services Settings and Mantel ask (hearth-sys): time and time zone, language, this PC's name, power
+# mode, sound priority, drives.
+needs = dbus
+run = /bin/hearth-sys serve
+ready = bus org.freedesktop.UDisks2
+restart = always

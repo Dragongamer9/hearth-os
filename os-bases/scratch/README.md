@@ -6,7 +6,7 @@
 > anti-cheat wants a kernel and boot chain Epic recognizes, and this has its own).
 
 **What changed on Dec 23, 2026.** The desktop is Mantel (QML, `hosts/linux/desktop/shell`) on Firebox (`hosts/firebox`), the same as
-Hearth OS on Debian; Firehold and Mantel in Rust, which this used until now, are archived and stay only until the new one runs.
+Hearth OS on Debian; Firehold and Mantel in Rust, which this used until then, are out.
 Mantel's helpers are Python, so Python is part of the system.
 
 **How the parts plug in** (so people can work on them side by side): `recipes/list.d/*.list` (more C libraries, in order),
@@ -45,6 +45,31 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 4. AppImage: a helper that opens them (FUSE or unpacking), and "Open with Hearth".
 5. Flatpak (with bubblewrap, ostree, the portals Firehold has to answer) and Flathub in the Hearth Store.
 6. Wine on its own for Windows programs outside Steam.
+
+## Signing in and the session (part 30, Dec 23, 2026)
+
+From hearth-init to your desktop, the way a normal system does it; nothing of the desktop runs as root.
+
+- **Services** (`init/src/services.rs`): order (`after`, `needs`), readiness (`ready = path`, `bus`, `notify`), oneshots, `user =`, a control
+  group each, and a log each in `/run/log` (put aside over 2 MB). hearth-init runs the PC's (`/etc/hearth/services`), `hearth-session` yours
+  (`/etc/hearth/user-services`: the message bus, sound). Both read systemd's unit files and timers too (`units.rs`, `timers.rs`; not sockets,
+  paths or its sandboxing), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
+  own off (`/etc/hearth/services-off`). One that fails is said and holds nothing up.
+- **Signing in**: Linux-PAM (`session/pam.d`), greetd, Hearth's login screen on stock labwc (`hearth-stage`), as its own account
+  (`greeter`). `hearth-login` runs it: with the card's own driver, else drawn on the processor, else a text sign-in; `/run/hearth/started-ok` is made
+  only once the login screen or the desktop is really there: it says so, and a look at the screen itself (grim) finds more than one color on it. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
+- **The installer** (`hearth.installer=1`, the USB stick) opens in place of the login screen: its window manager is the `greeter` account's, the app
+  itself root's, because it writes disks.
+- **Accounts** are the usual `/etc` files, kept on the data partition. With none yet, the first start's page (`session/first-start`) makes one, through a
+  socket only the greeter can open and only then (`hearth-people first`). The stand-in account `hearth` holds its place until then and can't sign in.
+- **An administrator's things**: sudo-rs, and polkit with Hearth's rules and Mantel's own password window.
+- **logind** is elogind: seats, `/run/user`, the power button, the lid, sleep. Its restart and turning off end in hearth-init, which stops
+  everything in order and closes the disks.
+- **The desktop**: nimbus-session, unchanged, starting in Desktop Mode; Firebox (`hosts/firebox`, wlroots and SceneFX inside), stock labwc when it can't run, Xwayland
+  for X11 programs. Firehold and Mantel in Rust are out of this system.
+- **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`);
+  `tests.d/72-install-screens.sh` installs from the USB stick with the keyboard and starts the result (`session/drive_install.py`).
+- **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
 ## Installing, updating and starting (the install part, Dec 23, 2026)
 
@@ -166,6 +191,33 @@ because it uses the session part's PAM and polkit).
 - **`recipes/list.d/89-qt-needs.list`** repeats lines of 30-session so this part builds by itself: delete it where 30-session.list is in.
 - **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
   styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
+## Games (the games part)
+
+- **32-bit** (`recipes/build.d/gcc32.sh`, `i686.sh`, the `-32` lines of `recipes/list.d/40-games.list`): a second compiler with a glibc of its
+  own, so the 64-bit one is never built again for it; libraries in `/usr/lib32`, the loader at `/lib/ld-linux.so.2`. Mesa (radv, anv,
+  NVK, zink, iris), the Vulkan loader, libglvnd, X11, Wayland, ALSA, PulseAudio's and PipeWire's client libraries.
+- **OpenGL and Vulkan for both kinds of window**: Mesa is built for X11 and Wayland behind libglvnd, so Nvidia's own driver can sit beside it.
+- **Steam is never in the system** (red flag 15): `hearth-steam get` (what the Hearth Store's Steam page runs) downloads Valve's launcher from
+  Valve, checks it and sets it up in the person's folder; `run`, `status`, `check` and `remove` (games and saves stay) are the rest. Hearth
+  never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it.
+- **Proton**: the GE-Proton Hearth OS has built in, the same release and checksum (`games/versions.conf`), started by hearth-proton-run:
+  offline and without Steam. Ready-made: it only exists that way (Steam and Nvidia's driver too).
+- **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
+  Steam or gamescope can't run.
+- **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
+- **Nvidia's own driver** (`games/nvidia-layer.sh`): a layer of its own to pick, never in the system: Nvidia's open kernel modules built against
+  this kernel, and its driver unmodified with its license, which allows passing it on with an open source kernel (1.1 d). NVK is what runs without it.
+- **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
+- **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card: Vulkan, gamescope,
+  Proton, Steam to its sign-in window) and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
+## The system's services (part 20)
+
+What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
+Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
+(Rust), which answers to the names systemd's small services, power-profiles-daemon, rtkit and udisks have, so Settings, Files and Mantel find
+what they ask for. What you choose is kept in `/var/lib/hearth/system` and `/var/lib/NetworkManager`, on the data partition. Checked by
+`checks.d/20-services.sh` (inside the system: wired, https and a refused certificate, Wi-Fi and Bluetooth with the kernel's pretend cards,
+sound recorded back, the firewall from another network) and `tests.d/20-services.sh` (a restart keeps all of it).
 
 ## What's Rust
 
@@ -174,3 +226,65 @@ The kernel (Linux), the graphics drivers, sound and Steam stay what they are (C 
 
 **Might do later:** a Rust kernel underneath (Asterinas, which runs Linux programs, or Hearth's own made from it).
 Tried on this branch on Nov 29, then put on the roadmap's Later list; it waits on real graphics card drivers.
+
+## Real PCs (part 60, `devices/`)
+
+**Trying it on a PC from a USB stick** (nothing on the PC's own disk is touched; 16 GB stick or bigger, everything on the
+stick is erased):
+
+1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
+   It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
+2. Put it on the stick with balenaEtcher (Windows, Mac or Linux; free, from balena.io): pick the file, pick the stick, start.
+   Nothing needs unpacking first except the zip.
+3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,
+   **F11** or **F12** on the desktop, **Volume down** held on the ROG Ally. Pick the stick (its name, or "UEFI: ...").
+   If the PC says the stick isn't allowed, turn Secure Boot off in its settings (Hearth from scratch isn't signed yet).
+4. The stick opens the installer by itself. **Don't install**: turn the PC off again, start from the stick once more and hold a
+   key (the space bar; a volume button on the ROG Ally) while it starts, and pick **Try Hearth OS from this USB stick** in the
+   start menu. The flame shows, then the desktop. Your PC's own disk is only touched if you go through the installer.
+   Take the stick out only after turning off.
+5. To go back: turn off, take the stick out, turn on. The PC starts what it had.
+
+Worth trying on each: touchpad, touchscreen, the brightness keys, sound from the speakers, the microphone, Wi-Fi, Bluetooth,
+closing the lid and opening it again, the power button. What went wrong last time is in `/run/hearth/last-start.json` and
+`/data/system/log` (the last five starts), for Send logs.
+
+**Kernel**: Linux 7.3.11 (`kernel.config`, which says why). Version 7.3 is what Hearth's Debian edition runs on these PCs today and
+the series announced as the 2026 longterm one. What's on, for the other parts:
+
+| For | What |
+| --- | --- |
+| Start | UEFI, squashfs (xz, zstd, lz4), overlayfs, loop, ext4, FAT, NVMe, SATA, Intel VMD, UFS, USB, SD: built in |
+| Files | btrfs, exFAT, NTFS, ISO, UDF, FUSE built in; XFS, F2FS, HFS+, EROFS, NFS and SMB as modules |
+| Steam, Flatpak, bubblewrap | user and other namespaces, cgroups v2 with every controller, seccomp, BPF, 32-bit programs, ntsync, binfmt. No BTF, so no sched_ext and no HID-BPF (it would double the kernel's build) |
+| Network | nftables with NAT, bridge, TUN, WireGuard, IPsec, PPP, CAKE, fq_codel; Wi-Fi 4 to 7 from Intel, MediaTek, Qualcomm, Realtek, Broadcom, Marvell |
+| Sound | HDA, USB, Intel SOF and AMD's sound processors, SoundWire, the Cirrus and TI amplifiers |
+| Tests | `mac80211_hwsim` (pretend Wi-Fi), `hci_vhci` (pretend Bluetooth), `snd_aloop`, `snd_dummy`, `uinput`, `uhid`, `i6300esb` |
+| Security | hardened usercopy, stack protector, KASLR, zeroed memory, Landlock, Yama, lockdown there and off; drivers signed with a key made in the build and thrown away (one without a signature still loads, and shows as tainted) |
+
+`devices/kernel-config.sh` stops the build when something Hearth can't be without is missing, and the run says every switch
+that didn't take. `kernel-devel` in the build is for a driver built apart (Nvidia's own).
+
+**udev** is systemd's own, version 257, only that part of it, built alone (`recipes/build.d/dev-udev.sh`). libudev-zero gave libinput
+too little (no touchpad, tablet or pad tags), no `/dev/disk/by-*`, no rights for whoever is signed in; eudev does all that but its last
+release is from 2023 and its hardware lists don't know newer PCs. `hearth-devices` runs it and loads the drivers itself, several
+side by side; it reads `/usr/lib/modprobe.d` and `/etc/modprobe.d` as modprobe does. `/run/hearth/devices-ready` is there when a PC's
+parts are ready; `hearth-devices wait` waits for it. Network cards have predictable names (`wlp2s0`), as on the Debian edition.
+
+**Kept by hearth-devices** (`/var/lib/hearth/hardware-state`): each screen's brightness (never put back darker than a twentieth),
+the keyboard light, Bluetooth, Wi-Fi and mobile data turned off.
+
+**Firmware** (`firmware.list`): graphics, Wi-Fi, Bluetooth, wired network, amplifiers, webcams, and Intel's sound firmware from the SOF
+project. These only exist prebuilt, from their makers. The processors' own fixes are `ucode.img`, an uncompressed start-up image
+that hearth-boot hands the kernel first. ALSA's use case files (which speaker is wired where) are in `/usr/share/alsa/ucm2`.
+
+**Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
+without logind. Turning off for good while keeping what's open (hibernating) isn't done.
+
+**When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in the tests); its last words are kept in the PC's own
+memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and
+another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
+
+**Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`).
+
+**The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.

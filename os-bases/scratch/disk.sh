@@ -38,10 +38,11 @@ D_START=$((B_START + SLOT_SIZE)); D_SIZE=$((${DATA_MIB:-256} * MIB))
 TOTAL=$((D_START + D_SIZE + MIB))
 
 # The system (from the start-up image's root), read-only. Kept between calls: packing it takes minutes.
-system="${SYSTEM:-$out/system.sqfs}"
+# The start and update tests go without the built-in Proton (1.4 GB each time); a real PC's disk has it.
+system="${SYSTEM:-$out/system${real:+-real}.sqfs}"; without=(); [ -n "$real" ] || without=(-wildcards -e 'usr/share/hearth/proton/GE-*')
 if [ -z "${SYSTEM:-}" ] && ! [ "$system" -nt "$out/initramfs.cpio.gz" ]; then
   rm -f "${system:?}"
-  mksquashfs "$out/root" "$system" -all-root -comp xz -noappend -quiet
+  mksquashfs "$out/root" "$system" -all-root -comp xz -noappend -quiet "${without[@]}"
 fi
 if [ "$(stat -c %s "$system")" -gt $((SLOT_SIZE * 512)) ]; then
   echo "error: the system is $(($(stat -c %s "$system") >> 20)) MB and a slot holds $((SLOT_SIZE / 2048)) MB" >&2; exit 1
@@ -51,7 +52,7 @@ cmd() { echo "console=ttyS0 root=PARTUUID=$1 rootfstype=squashfs ro init=/init p
 # On a real PC: the screen instead of the serial line, no checks-then-power-off, wait for the stick to show up (USB disks
 # appear a moment after start), and no waiting for a network at start.
 if [ -n "$real" ]; then
-  cmd() { echo "console=tty0 root=PARTUUID=$1 rootfstype=squashfs ro rootwait init=/init panic=10 loglevel=4"; }
+  cmd() { echo "console=tty0 root=PARTUUID=$1 rootfstype=squashfs ro rootwait init=/init panic=10 quiet loglevel=3 vt.global_cursor_default=0"; }
 fi
 esp="$work/esp.img"
 truncate -s $((ESP_SIZE * 512)) "$esp"

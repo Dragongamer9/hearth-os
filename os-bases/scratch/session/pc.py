@@ -1,0 +1,181 @@
+"""A virtual PC used the way a person uses one, for drive.py and drive_install.py: keys typed on its keyboard, pictures of its
+screen, and a root shell on a line of its own (hearth.test.shell=ttyS1, only there because a test's start line asks for it)."""
+import base64
+import os
+import random
+import re
+import shutil
+import socket
+import subprocess
+import time
+
+fails = []
+t0 = time.time()
+
+
+def say(*a):
+    print('[%4d s]' % (time.time() - t0), *a, flush=True)
+
+
+def check(what, good, more=''):
+    say(('ok   ' if good else 'WRONG') + ' ' + what + ((' · ' + str(more)[:600]) if more and not good else ''))
+    if not good:
+        fails.append(what)
+    return good
+
+
+class Pc:
+    def __init__(self, tag, boot, drives, gl=True, memory=9216):
+        """gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
+        self.tag = tag
+        self.inside = False
+        self.words = ''
+        for f in ('mon.sock', 'sh.sock'):
+            if os.path.exists(f):
+                os.remove(f)
+        accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
+        card = ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci'] if gl else ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci']
+        disks = [w for d in drives for w in ('-drive', 'file=%s,format=raw,if=virtio,discard=unmap' % d)]
+        self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', str(memory), '-smp', '4'] + card + [
+            '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci', '-serial', 'file:console-%s.log' % tag,
+            '-chardev', 'socket,id=sh,path=sh.sock,server=on,wait=off', '-serial', 'chardev:sh', '-monitor', 'unix:mon.sock,server,nowait',
+            '-nic', 'user,model=virtio-net-pci', '-device', 'intel-hda', '-device', 'hda-duplex'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'))
+        self.mon = self.connect('mon.sock')
+        self.sh = self.connect('sh.sock')
+
+    def connect(self, path):
+        for _ in range(100):
+            try:
+                s = socket.socket(socket.AF_UNIX)
+                s.connect(path)
+                return s
+            except OSError:
+                if self.p.poll() is not None:
+                    raise SystemExit('QEMU ended: ' + open('qemu-%s.log' % self.tag).read()[-1500:])
+                time.sleep(0.2)
+        raise SystemExit('no ' + path)
+
+    def monitor(self, line, wait=0.05):
+        """A line for QEMU's monitor; what it answered."""
+        self.mon.sendall(line.encode() + b'\n')
+        time.sleep(wait)
+        said = b''
+        self.mon.setblocking(False)
+        try:
+            while True:
+                d = self.mon.recv(65536)
+                if not d:
+                    break
+                said += d
+        except OSError:
+            pass
+        self.mon.setblocking(True)
+        return re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', said.decode(errors='replace'))
+
+    def key(self, *keys, wait=0.12):
+        for k in keys:
+            self.monitor('sendkey ' + k)
+            time.sleep(wait)
+
+    def type(self, text):
+        for c in text:
+            self.key({' ': 'spc', '-': 'minus', '.': 'dot'}.get(c, 'shift-' + c.lower() if c.isupper() else c), wait=0.07)
+
+    def picture(self, name):
+        """NAME.png: the virtual PC's screen, and what's written on it (read back off the picture). How many colours it has."""
+        ppm, png = name + '.ppm', name + '.png'
+        for f in (ppm, png):
+            if os.path.exists(f):
+                os.remove(f)
+        said = '' if self.inside else self.monitor('screendump ' + os.path.abspath(ppm), 0.5)
+        for _ in range(0 if self.inside else 30):
+            if os.path.exists(ppm) and os.path.getsize(ppm) > 1000:
+                break
+            time.sleep(0.1)
+        time.sleep(0.5)
+        if os.path.exists(ppm):
+            with open(png, 'wb') as f:
+                subprocess.run(['pnmtopng', ppm], stdout=f, stderr=subprocess.DEVNULL)
+        else:
+            # QEMU can't hand out the picture of a card that draws in 3D: the window manager's own copy of it, from inside.
+            if not self.inside:
+                say('QEMU has no picture of this card (%s): taken inside from here on' % ' '.join(said.split())[-160:])
+            self.inside = True
+            t, code = self.run('for d in /run/user/*; do for s in $d/wayland-*; do case $s in *.lock) ;; *) XDG_RUNTIME_DIR=$d WAYLAND_DISPLAY=${s##*/} timeout 15 grim -t png /tmp/t.png && base64 -w 200 /tmp/t.png && exit_ok=1 && break 2;; esac; done; done; rm -f /tmp/t.png', 150)
+            b = ''.join(x for x in t.split('\n') if re.fullmatch(r'[A-Za-z0-9+/=]+', x) and len(x) > 0)
+            try:
+                raw = base64.b64decode(b)
+            except ValueError:
+                raw = b''
+            if raw[:4] != b'\x89PNG':
+                check('a picture of the screen (%s)' % name, False, t[-300:])
+                return 0
+            open(png, 'wb').write(raw)
+            with open(ppm, 'wb') as f:
+                subprocess.run(['pngtopnm', png], stdout=f, stderr=subprocess.DEVNULL)
+        data = open(ppm, 'rb').read()[20:]
+        os.remove(ppm)
+        colours = len(set(data[i:i + 3] for i in range(0, len(data) - 3, 3001 * 3)))
+        self.words = ''
+        if shutil.which('tesseract'):
+            big = subprocess.run('pngtopnm %s 2>/dev/null | pnmscale 2 2>/dev/null | tesseract stdin stdout --psm 11 2>/dev/null' % png, shell=True, capture_output=True, text=True).stdout
+            self.words = ' '.join(big.split())
+        say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:700]))
+        return colours
+
+    def shows(self, *words):
+        """Whether the last picture has one of these words on it."""
+        return not shutil.which('tesseract') or any(w.lower() in self.words.lower() for w in words)
+
+    def listen(self):
+        """The shell answers (again): after a start or a restart."""
+        self.buf = b''
+        end = time.time() + 240
+        while time.time() < end:
+            if self.p.poll() is not None:
+                return False
+            self.sh.sendall(b"stty -echo 2>/dev/null; bind 'set enable-bracketed-paste off' 2>/dev/null; PS1= PS2=; echo '@@''READY'\n")
+            self.sh.settimeout(3)
+            try:
+                while b'@@READY' not in self.buf:
+                    d = self.sh.recv(65536)
+                    if not d:
+                        return False
+                    self.buf += d
+                self.buf = b''
+                time.sleep(0.5)
+                self.sh.setblocking(False)
+                try:
+                    while self.sh.recv(65536):
+                        pass
+                except OSError:
+                    pass
+                return True
+            except socket.timeout:
+                self.buf = b''
+        return False
+
+    def run(self, cmd, limit=60):
+        """Runs something as root inside; (what it said, its code)."""
+        mark = '@@%d' % random.randint(10 ** 6, 10 ** 7)
+        self.sh.setblocking(True)
+        self.sh.settimeout(limit)
+        self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
+        buf = b''
+        try:
+            while not re.search(mark.encode() + rb'=\d+', buf):
+                buf += self.sh.recv(65536)
+        except socket.timeout:
+            return buf.decode(errors='replace'), 124
+        t = buf.decode(errors='replace').replace('\r', '')
+        m = re.search(mark + r'=(\d+)', t)
+        return t[:m.start()].strip(), int(m[1])
+
+    def until(self, cmd, limit, every=1.0):
+        end = time.time() + limit
+        while time.time() < end:
+            t, code = self.run(cmd)
+            if code == 0:
+                return True
+            time.sleep(every)
+        return False

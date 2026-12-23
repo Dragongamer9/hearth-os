@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts Handheld Daemon on a handheld (services/handheld.service); on any other PC it says so and ends.
+[ -e /etc/hearth/no-hhd ] && { echo "turned off"; exit 0; }
+read -r name < /sys/class/dmi/id/product_name || name=""
+read -r board < /sys/class/dmi/id/board_name || board=""
+read -r maker < /sys/class/dmi/id/sys_vendor || maker=""
+case "$maker $name $board" in
+  *"ROG Ally"*|*"ROG Xbox Ally"*|*RC71L*|*RC72L*|*RC73*|*83E1*|*83N0*|*83N1*|*83L3*|*83N6*|*83Q2*|*83Q3*|*Claw*|*Jupiter*|*Galileo*|*AYANEO*|*"ONE XPLAYER"*|*ONEXPLAYER*|*"Win Mini"*|*G1618*|*G1617*|*G1619*) ;;
+  *) [ "$1" = --anyway ] || { echo "not a handheld ($name): not needed"; exit 0; } ;;
+esac
+/bin/hearth-devices wait
+exec /bin/hhd

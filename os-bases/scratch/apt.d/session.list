@@ -1,0 +1,6 @@
+# signing in: elogind makes its lists with these while it builds
+python3-jinja2 gperf
+# the window manager reads monitor makers names (also in games)
+hwdata
+# polkit and kmod
+xsltproc
