@@ -117,7 +117,7 @@ def killable(pid):
             comm = f.read().strip()
     except OSError:
         comm = ''
-    return comm not in ('kwin_wayland', 'kwin_wayland_wr', 'quickshell', 'qs', 'Xwayland', 'systemd', 'dbus-daemon')
+    return comm not in ('kwin_wayland', 'kwin_wayland_wr', 'firebox', 'labwc', 'quickshell', 'qs', 'Xwayland', 'systemd', 'dbus-daemon')
 
 
 def runtime_dir():

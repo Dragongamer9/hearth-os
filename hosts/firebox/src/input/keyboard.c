@@ -3,6 +3,7 @@
 #include "input/keyboard.h"
 #include "input/access-keys.h"
 #include "input/dwell.h"
+#include "input/window-pick.h"
 #include <assert.h>
 #include <string.h>
 #include <stdlib.h>
@@ -713,8 +714,8 @@ handle_key(struct wl_listener *listener, void *data)
 	struct keyboard *keyboard = wl_container_of(listener, keyboard, key);
 	struct wlr_keyboard_key_event *event = data;
 
-	if (dwell_key(keyboard, event)) {
-		/* Hearth: Esc stopped the dwell click's ring */
+	if (window_pick_key(keyboard, event) || dwell_key(keyboard, event)) {
+		/* Hearth: Esc stopped picking a window, or the dwell click's ring */
 		idle_manager_notify_activity(keyboard->base.seat->wlr_seat);
 		return;
 	}

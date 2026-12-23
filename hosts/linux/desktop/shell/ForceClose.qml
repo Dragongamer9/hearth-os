@@ -1,10 +1,12 @@
-// Force close a window that has stopped answering (Mantel on KWin, 1.14). Ctrl+Alt+Esc (shortcuts.json
+// Force close a window that has stopped answering (on Firebox and on KWin). Ctrl+Alt+Esc (shortcuts.json
 // "kill-window", in Settings › Keyboard › Keyboard shortcuts) or "Force close (not responding)…" in a window's title bar
-// menu. With the key, a strip at the top says to click the frozen window: the pointer is KWin's own cross (its
+// menu. With the key, a strip at the top says to click the frozen window: on KWin the pointer is its own cross (its
 // queryWindowInfo, through hearth-kwin-bridge), Esc or a right-click cancels. Then Hearth asks before anything is
 // lost: the app's icon and title, "Force close" or "Wait". Force close asks the window's process to end and, if it
 // still hasn't after 3 s, makes it (hearth-kwin-bridge's kill; never KWin, the shell or a system process).
-// labwc can't say which program a window belongs to, so on labwc this isn't there (the key does nothing there).
+// On Firebox (Hearth's compositor) the same: hearth-gestures asks it for a click (hosts/firebox/src/input/
+// window-pick.c; the pointer is its cross), it tells which window through `forceclose picked`, and hearth-gestures ends
+// the program. Stock labwc can't say which program a window belongs to: there it says what it needs.
 // Keys and the controller: Enter / A force closes, Esc / B waits. Loaded by shell.qml by file name: a problem here
 // only loses this.
 //   quickshell ipc -p <shell folder> call forceclose start | ask <title> | state | cancel | confirm
@@ -19,6 +21,7 @@ Scope {
     property string phase: ""           // "" | "picking" | "confirm"
     property var target: null           // {id, title, appId, pid}
     property bool busy: false
+    readonly property bool firebox: DeskState.firebox && Quickshell.env("FIREBOX_GESTURES") === "1"
     readonly property var screen0: {
         const a = WinList.activeToplevel;
         try { if (a && a.screens && a.screens.length) return a.screens[0]; } catch (e) {}
@@ -27,7 +30,14 @@ Scope {
     onPhaseChanged: SettingsNav.forceCloseShown = phase === "confirm"
 
     function start() {
-        if (!WinList.kwin) return;
+        if (phase !== "") return;               // the key held down, or asked twice
+        if (!WinList.kwin) {
+            if (!firebox) { SettingsNav.toast("Force close needs Firebox, Hearth's desktop (Settings › Firebox)"); return; }
+            target = null;
+            phase = "picking";
+            helper.go(["pick"], (r, err) => { if (err && fc.phase === "picking") { fc.phase = ""; SettingsNav.toast(err); } });
+            return;
+        }
         if (!WinList.pickWindow()) { SettingsNav.toast("Force close needs the window list (KWin isn't answering)"); return; }
         target = null;
         phase = "picking";
@@ -38,11 +48,56 @@ Scope {
         busy = false;
         phase = "confirm";
     }
-    function cancel() { phase = ""; target = null; }
+    function cancel() {
+        if (phase === "picking" && firebox) helper.go(["pick"], null);     // asked again: Firebox stops asking
+        phase = ""; target = null;
+    }
+    // Firebox stops asking after 30 s and says so; if that never comes, the strip goes away by itself
+    Timer { interval: 36000; running: fc.phase === "picking" && fc.firebox; onTriggered: fc.phase = "" }
+    // Firebox's answer: {id, pid, title, appId}, or {cancel: true}
+    function tookPick(info) {
+        if (phase !== "picking") return;
+        if (!info || info.cancel || !(info.pid > 0)) { phase = ""; return; }
+        ask(info);
+    }
     function confirm() {
         if (!target || busy) return;
         busy = true;
-        WinList.forceClose(target.id);
+        if (WinList.kwin) { WinList.forceClose(target.id); return; }
+        const t = target;
+        helper.go(["kill", String(t.pid)], (r, err) => fc.ended(Object.assign({ ok: false, why: err }, r || {}, { id: t.id })));
+    }
+    function ended(info) {
+        if (!target || info.id !== target.id) return;
+        const name = target.title || "The window";
+        phase = "";
+        busy = false;
+        SettingsNav.toast(info.ok ? name + " was closed" : "Couldn't close " + name + (info.why ? ": " + info.why : ""));
+        target = null;
+    }
+    // hearth-gestures: its JSON line, or its "error: ..." line
+    Component {
+        id: helperRun
+        Process {
+            id: hp
+            property var cb: null
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const line = text.trim().split("\n").pop();
+                    let r = null, err = "";
+                    if (line.startsWith("error: ")) err = line.slice(7);
+                    else { try { r = JSON.parse(line); } catch (e) { err = "Hearth's helper didn't answer. Try again"; } }
+                    try { if (hp.cb) hp.cb(r, err); } finally { hp.destroy(); }
+                }
+            }
+        }
+    }
+    QtObject {
+        id: helper
+        function go(args, cb) {
+            const p = helperRun.createObject(fc, { command: ["python3", Quickshell.shellDir + "/hearth-gestures"].concat(args), cb: cb });
+            p.running = true;
+        }
     }
 
     Connections {
@@ -57,14 +112,7 @@ Scope {
             fc.ask(info);
         }
         function onForceCloseAsked(info) { fc.ask(info); }
-        function onKilled(info) {
-            if (!fc.target || info.id !== fc.target.id) return;
-            const name = fc.target.title || "The window";
-            fc.phase = "";
-            fc.busy = false;
-            SettingsNav.toast(info.ok ? name + " was closed" : "Couldn't close " + name + (info.why ? ": " + info.why : ""));
-            fc.target = null;
-        }
+        function onKilled(info) { fc.ended(info); }
     }
 
     IpcHandler {
@@ -77,12 +125,14 @@ Scope {
             fc.ask({ id: w.wid, title: w.title, appId: w.appId, pid: w.pid });
             return true;
         }
+        // Firebox, when the window was clicked (or it was cancelled)
+        function picked(json: string): void { let r = null; try { r = JSON.parse(json); } catch (e) {} fc.tookPick(r); }
         function cancel(): void { fc.cancel(); }
         function confirm(): void { fc.confirm(); }      // the Force close button (checks)
-        function state(): string { return JSON.stringify({ phase: fc.phase, title: fc.target ? fc.target.title : "", kwin: WinList.kwin }); }
+        function state(): string { return JSON.stringify({ phase: fc.phase, title: fc.target ? fc.target.title : "", kwin: WinList.kwin, firebox: fc.firebox }); }
     }
 
-    // ---------------------------------------------------------------- "click the window" (KWin's cross is the pointer)
+    // ---------------------------------------------------------------- "click the window" (the compositor's cross is the pointer)
     PanelWindow {
         visible: fc.phase === "picking"
         screen: fc.screen0

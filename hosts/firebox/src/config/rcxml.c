@@ -31,6 +31,7 @@
 #include "config/tablet-tool.h"
 #include "config/touch.h"
 #include "cycle.h"
+#include "input/window-pick.h"
 #include "labwc.h"
 #include "regions.h"
 #include "ssd.h"
@@ -1831,6 +1832,7 @@ post_processing(void)
 		wlr_log(WLR_INFO, "load default key bindings");
 		load_default_key_bindings();
 	}
+	window_pick_add_key();   /* Hearth: Ctrl+Alt+Esc */
 
 	if (!wl_list_length(&rc.mousebinds)) {
 		wlr_log(WLR_INFO, "load default mouse bindings");

@@ -292,12 +292,14 @@ PanelWindow {
                     onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(dock.screen, startMenuBtn, "bottom")   // the Super+X menu
                     Image { anchors.centerIn: parent; width: 28; height: 28; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
                 }
-                DockButton {   // Task view (KWin): the Overview; right-click for Present windows and the Desktop grid
+                DockButton {   // Task view: all windows (Overview.qml on Firebox, KWin's Overview on KWin); right-click for Present windows and the Desktop grid
                     id: taskViewBtn
-                    visible: !dock.shelf && WinList.kwin
-                    tip: "Task view (Super+W)"
-                    onClicked: WinList.effect("overview")
-                    onRightClicked: dock.popupAt(taskViewBtn, "Task view", [
+                    visible: !dock.shelf && (WinList.kwin || DeskState.firebox)
+                    tip: WinList.kwin ? "Task view (Super+W)" : "Task view: all windows"
+                    onClicked: DeskState.allWindows()
+                    onRightClicked: dock.popupAt(taskViewBtn, "Task view", !WinList.kwin ? [
+                        { label: "All windows", icon: "desktops", short: "Windows", run: () => DeskState.allWindows() },
+                        { label: "Where are you? (Super+Tab)", icon: "grid", run: () => Activities.openSwitcher() }] : [
                         { label: "Overview", icon: "desktops", short: "Overview", run: () => WinList.effect("overview") },
                         { label: "Present windows (Ctrl+F10)", icon: "window", run: () => WinList.effect("windows") },
                         { label: "Desktop grid (Ctrl+F8)", icon: "grid", run: () => WinList.effect("grid") }])

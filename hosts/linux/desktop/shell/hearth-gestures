@@ -1,0 +1,214 @@
+#!/usr/bin/python3
+"""hearth-gestures: touchpad gestures and hot corners on Firebox (Hearth's compositor), and picking a window to force
+close. The settings are ~/.config/nimbus/gestures.json, one flat list Firebox reads itself (hosts/firebox/src/input/
+gesture-settings.c); a name that isn't there is the default below, and only what the person changes is written.
+
+  hearth-gestures status      JSON: does this desktop do it (live), a touchpad and a touchscreen here, the settings
+  hearth-gestures set         stdin {name: value, ...}: change these (null: back to the default), used at once
+  hearth-gestures pick        the next click picks a window (Firebox tells Mantel: ipc forceclose picked); again: stops it
+  hearth-gestures kill PID    end that window's program: asked first, then made to
+"""
+import json
+import os
+import re
+import signal
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import hearth_settings_io as hsio  # noqa: E402
+
+DIRECTIONS = ('Up', 'Down', 'Left', 'Right')
+CORNERS = ('TopLeft', 'TopRight', 'BottomLeft', 'BottomRight')
+ONCE = ('none', 'overview', 'show_desktop', 'rooms', 'app_menu', 'quick', 'notifications', 'keyboard', 'play', 'lock')
+SWIPE = ('app', 'desktops', 'windows') + ONCE        # desktops and windows follow the fingers
+PINCH = ('app',) + ONCE
+CORNER = ONCE + ('screen_off', 'start_app')
+DEFAULTS = {
+    'swipe3Up': 'overview', 'swipe3Down': 'show_desktop', 'swipe3Left': 'desktops', 'swipe3Right': 'desktops',
+    'swipe4Up': 'rooms', 'swipe4Down': 'none', 'swipe4Left': 'windows', 'swipe4Right': 'windows',
+    'pinchIn': 'app', 'pinchOut': 'app', 'touchscreen': True, 'cornerDelay': 250,
+}
+for _c in CORNERS:
+    DEFAULTS['corner' + _c] = 'none'
+    DEFAULTS['corner%sApp' % _c] = ''
+KILL_WAIT = 3.0         # s a frozen program gets to end by itself before it's made to
+
+
+class Fail(Exception):
+    pass
+
+
+def path():
+    config = os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')
+    return os.path.join(config, 'nimbus', 'gestures.json')
+
+
+def allowed(key, value):
+    if key not in DEFAULTS:
+        return False
+    if key == 'touchscreen':
+        return isinstance(value, bool)
+    if key == 'cornerDelay':
+        return isinstance(value, int) and not isinstance(value, bool) and 100 <= value <= 2000
+    if not isinstance(value, str):
+        return False
+    if key.endswith('App'):
+        return re.fullmatch(r'[A-Za-z0-9._+][A-Za-z0-9._+-]{0,150}|', value) is not None
+    return value in (SWIPE if key.startswith('swipe') else PINCH if key.startswith('pinch') else CORNER)
+
+
+def saved():
+    d = hsio.load_json(path(), {}) if os.path.exists(path()) else {}
+    return {k: v for k, v in d.items() if allowed(k, v)}
+
+
+def live():
+    """Firebox says so itself (hosts/firebox/src/main.c) to everything it starts."""
+    return os.environ.get('FIREBOX_GESTURES') == '1'
+
+
+def firebox_pid():
+    """The running Firebox, checked: a signal to anything else could end it."""
+    try:
+        pid = int(os.environ.get('HEARTH_DESKTOP_PID') or os.environ.get('LABWC_PID') or 0)
+        with open('/proc/%d/comm' % pid, encoding='utf-8') as f:
+            return pid if pid > 1 and f.read().strip() == 'firebox' else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def waits_for(pid, sig):
+    """That program handles SIG (it waits for it, blocked, on a signalfd): an older Firebox would end instead."""
+    try:
+        with open('/proc/%d/status' % pid, encoding='utf-8') as f:
+            m = re.search(r'^SigBlk:\s*([0-9a-f]+)', f.read(), re.M)
+    except OSError:
+        return False
+    return bool(m and int(m.group(1), 16) >> (sig - 1) & 1)
+
+
+def input_devices():
+    """(a touchpad, a touchscreen) plugged in now, from the kernel's own list; None for one it can't tell."""
+    try:
+        with open('/proc/bus/input/devices', encoding='utf-8', errors='replace') as f:
+            blocks = f.read().split('\n\n')
+    except OSError:
+        return None, None
+    pad = screen = False
+    for b in blocks:
+        name = re.search(r'^N: Name="(.*)"', b, re.M)
+        props = re.search(r'^B: PROP=([0-9a-f]+)', b, re.M)
+        absolute = re.search(r'^B: ABS=(.+)', b, re.M)
+        if not name or not absolute:
+            continue
+        prop = int(props.group(1), 16) if props else 0
+        # ABS_MT_POSITION_X (0x35): several fingers; INPUT_PROP_POINTER (0), INPUT_PROP_DIRECT (1)
+        words = [int(x, 16) for x in absolute.group(1).split()]
+        bits = sum(v << (64 * i) for i, v in enumerate(reversed(words)))
+        many = bits >> 0x35 & 1
+        pad = pad or bool(many and prop & 1) or 'touchpad' in name.group(1).lower()
+        screen = screen or bool(many and prop & 2)
+    return pad, screen
+
+
+def status():
+    pad, screen = input_devices()
+    mine = saved()
+    return {'live': live(), 'hasTouchpad': pad, 'hasTouchscreen': screen, 'set': dict(DEFAULTS, **mine),
+            'mine': sorted(mine), 'defaults': DEFAULTS}
+
+
+def change(raw):
+    try:
+        changes = json.loads(raw or 'null')
+    except ValueError:
+        raise Fail('expected JSON on stdin')
+    if not isinstance(changes, dict) or not changes:
+        raise Fail('expected {name: value}')
+    for k, v in changes.items():
+        if not (allowed(k, v) or (v is None and k in DEFAULTS)):
+            raise Fail('%s can\'t be %s' % (k, json.dumps(v)))
+    now = dict(DEFAULTS, **{k: v for k, v in dict(saved(), **changes).items() if v is not None})
+    for c in CORNERS:
+        if now['corner' + c] == 'start_app' and not now['corner%sApp' % c]:
+            raise Fail('Pick the app this corner opens')
+    try:
+        hsio.merge_json(path(), changes)
+    except OSError as e:
+        raise Fail("Your choice couldn't be saved: %s" % e)
+    pid = firebox_pid()
+    told = False
+    if pid:
+        try:
+            os.kill(pid, signal.SIGHUP)        # read again now, as `labwc --reconfigure` does
+            told = True
+        except OSError as e:
+            hsio.log_event('firebox: not told about gestures.json: %s' % e)
+    return dict(status(), reloaded=told)
+
+
+def pick():
+    pid = firebox_pid()
+    if not pid or not waits_for(pid, signal.SIGUSR1):
+        raise Fail("Force close needs a newer Firebox: get the Session update in the Hearth Store")
+    os.kill(pid, signal.SIGUSR1)
+    return {'ok': True}
+
+
+def kill(pid):
+    from importlib.machinery import SourceFileLoader
+    from importlib.util import module_from_spec, spec_from_loader
+    loader = SourceFileLoader('hearth_kwin_bridge', os.path.join(HERE, 'hearth-kwin-bridge'))
+    bridge = module_from_spec(spec_from_loader(loader.name, loader))
+    loader.exec_module(bridge)                 # the same rules: never the desktop, the shell or the system
+    out = {'id': 'pid:%d' % pid}
+    if not bridge.killable(pid):
+        return dict(out, ok=False, why="Hearth can't close that one (it's part of the system)")
+
+    def there():
+        try:
+            with open('/proc/%d/stat' % pid, encoding='utf-8') as f:
+                return f.read().rsplit(')', 1)[1].split()[0] != 'Z'     # ended, only not tidied up yet
+        except (OSError, IndexError):
+            return False
+    try:
+        os.kill(pid, signal.SIGTERM)
+        until = time.monotonic() + KILL_WAIT
+        while time.monotonic() < until:
+            if not there():
+                return dict(out, ok=True, how='ended')
+            time.sleep(0.1)
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        return dict(out, ok=True, how='ended')
+    except OSError as e:
+        return dict(out, ok=False, why=str(e))
+    return dict(out, ok=True, how='forced')
+
+
+def main(argv):
+    c, a = (argv[0] if argv else ''), argv[1:]
+    try:
+        if c == 'status' and not a:
+            r = status()
+        elif c == 'set' and not a:
+            r = change(sys.stdin.read())
+        elif c == 'pick' and not a:
+            r = pick()
+        elif c == 'kill' and len(a) == 1 and a[0].isdigit():
+            r = kill(int(a[0]))
+        else:
+            print(__doc__.strip(), file=sys.stderr)
+            return 2
+    except Fail as e:
+        print('error: %s' % e)
+        return 1
+    print(json.dumps(r))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

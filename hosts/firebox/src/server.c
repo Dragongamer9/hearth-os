@@ -64,6 +64,7 @@
 #include "desktop-entry.h"
 #include "idle.h"
 #include "input/keyboard.h"
+#include "input/window-pick.h"
 #include "labwc.h"
 #include "layers.h"
 #include "magnifier.h"
@@ -135,6 +136,14 @@ handle_sighup(int signal, void *data)
 	session_environment_init();
 	reload_config_and_theme();
 	output_virtual_update_fallback();
+	return 0;
+}
+
+/* Hearth: "click the window that isn't responding" (hearth-gestures pick) */
+static int
+handle_sigusr1(int signal, void *data)
+{
+	window_pick_toggle();
 	return 0;
 }
 
@@ -500,6 +509,8 @@ server_init(void)
 	/* Catch signals */
 	server.sighup_source = wl_event_loop_add_signal(
 		server.wl_event_loop, SIGHUP, handle_sighup, NULL);
+	server.sigusr1_source = wl_event_loop_add_signal(
+		server.wl_event_loop, SIGUSR1, handle_sigusr1, NULL);
 	server.sigint_source = wl_event_loop_add_signal(
 		server.wl_event_loop, SIGINT, handle_sigterm, server.wl_display);
 	server.sigterm_source = wl_event_loop_add_signal(
@@ -895,6 +906,7 @@ server_finish(void)
 	desktop_entry_finish();
 #endif
 	wl_event_source_remove(server.sighup_source);
+	wl_event_source_remove(server.sigusr1_source);
 	wl_event_source_remove(server.sigint_source);
 	wl_event_source_remove(server.sigterm_source);
 	wl_event_source_remove(server.sigchld_source);

@@ -41,6 +41,11 @@ Singleton {
         blockLoading: true
         onLoaded: root.fireboxProc = text().trim() === "firebox"
     }
+    // Every window side by side: KWin's Overview, else Overview.qml (the dock's and the taskbar's Task view button)
+    function allWindows() {
+        if (WinList.kwin) WinList.effect("overview");
+        else Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "overview", "toggle"]);
+    }
     readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox" || fireboxProc
     property var mainBar: null             // the main screen's taskbar (Super+1-9): the dock (Dock.qml), or the classic Bar.qml
     // ---- Mantel 2026: where the main bar and the dock are, so panels open next to them (Islands.qml, Dock.qml).

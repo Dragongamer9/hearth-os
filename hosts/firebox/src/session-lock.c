@@ -7,6 +7,7 @@
 #include <wlr/types/wlr_session_lock_v1.h>
 #include "common/mem.h"
 #include "common/scene-helpers.h"
+#include "input/window-pick.h"
 #include "labwc.h"
 #include "node.h"
 #include "output.h"
@@ -321,6 +322,8 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 		session_lock_destroy(manager);
 	}
 	assert(wl_list_empty(&manager->lock_outputs));
+
+	window_pick_cancel();   /* Hearth */
 
 	/* Remember the focused view to restore it on unlock */
 	manager->last_active_view = server.active_view;

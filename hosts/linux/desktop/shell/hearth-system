@@ -74,6 +74,10 @@ CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.join(HOME, '.config')
 THEME_DIR = os.path.join(CONFIG, 'nimbus', 'theme')        # theme/hearth-theme's files for the chosen look
 ADMIN = '/usr/libexec/nimbus/hearth-admin'
 LABWC_DIR = os.path.normpath(os.path.join(HERE, '..', 'labwc'))
+if not os.path.isdir(LABWC_DIR):
+    # The Store's Mantel is the shell folder only: labwc's own files are the ones built into Hearth OS. Without this no
+    # mouse, touchpad or keyboard setting could be changed from it ("No such file or directory").
+    LABWC_DIR = os.path.join(os.environ.get('NIMBUS_SHARE') or '/usr/share/nimbus', 'desktop', 'labwc')
 LABWC_ENV = os.path.join(CONFIG, 'labwc', 'environment')
 KEYBOARD_JSON = os.path.join(CONFIG, 'nimbus', 'keyboard.json')
 POINTER_JSON = os.path.join(CONFIG, 'nimbus', 'pointer.json')

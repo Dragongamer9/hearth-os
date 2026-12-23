@@ -14,6 +14,8 @@
 #include "config/rcxml.h"
 #include "config/touch.h"
 #include "idle.h"
+#include "input/cursor.h"
+#include "input/touch-swipe.h"
 #include "labwc.h"
 #include "ssd.h"
 #include "view.h"
@@ -52,7 +54,8 @@ touch_get_coords(struct seat *seat, struct wlr_touch *touch, double x, double y,
 	 * This matches normal pointer/mouse behavior where the first click on
 	 * a surface closes a root/client menu.
 	 */
-	if (server.input_mode == LAB_INPUT_STATE_MENU) {
+	if (server.input_mode == LAB_INPUT_STATE_MENU
+			|| server.input_mode == LAB_INPUT_STATE_PICK) {
 		return NULL;
 	}
 
@@ -77,6 +80,36 @@ touch_get_coords(struct seat *seat, struct wlr_touch *touch, double x, double y,
 	return surface;
 }
 
+/* Hearth: a swipe with three or four fingers (touch-swipe.c) */
+static void
+touch_to_layout(struct seat *seat, struct wlr_touch *touch, double x, double y,
+		double *lx, double *ly)
+{
+	wlr_cursor_absolute_to_layout_coords(seat->cursor, &touch->base, x, y, lx, ly);
+}
+
+bool
+touch_cancel_apps(struct seat *seat)
+{
+	struct touch_point *touch_point, *tmp;
+	wl_list_for_each(touch_point, &seat->touch_points, link) {
+		if (!touch_point->surface) {
+			return false;
+		}
+	}
+	wl_list_for_each_safe(touch_point, tmp, &seat->touch_points, link) {
+		struct wlr_touch_point *point = wlr_seat_touch_get_point(
+			seat->wlr_seat, touch_point->touch_id);
+		if (point) {
+			/* this also ends the other touches of the same app */
+			wlr_seat_touch_notify_cancel(seat->wlr_seat, point->client);
+		}
+		wl_list_remove(&touch_point->link);
+		zfree(touch_point);
+	}
+	return true;
+}
+
 static void
 handle_touch_motion(struct wl_listener *listener, void *data)
 {
@@ -84,6 +117,12 @@ handle_touch_motion(struct wl_listener *listener, void *data)
 	struct wlr_touch_motion_event *event = data;
 
 	idle_manager_notify_activity(seat->wlr_seat);
+
+	double swipe_x, swipe_y;
+	touch_to_layout(seat, event->touch, event->x, event->y, &swipe_x, &swipe_y);
+	if (touch_swipe_motion(seat, event->touch_id, swipe_x, swipe_y, event->time_msec)) {
+		return;
+	}
 
 	int touch_point_count = wl_list_length(&seat->touch_points);
 
@@ -133,6 +172,12 @@ handle_touch_down(struct wl_listener *listener, void *data)
 	struct wlr_touch_down_event *event = data;
 
 	idle_manager_notify_activity(seat->wlr_seat);
+
+	double swipe_x, swipe_y;
+	touch_to_layout(seat, event->touch, event->x, event->y, &swipe_x, &swipe_y);
+	if (touch_swipe_down(seat, event->touch_id, swipe_x, swipe_y)) {
+		return;
+	}
 
 	/* Compute layout => surface offset and save for this touch point */
 	struct touch_point *touch_point = znew(*touch_point);
@@ -197,6 +242,10 @@ handle_touch_up(struct wl_listener *listener, void *data)
 
 	idle_manager_notify_activity(seat->wlr_seat);
 
+	if (touch_swipe_up(seat, event->touch_id, event->time_msec)) {
+		return;
+	}
+
 	/* Remove the touch point from the seat */
 	struct touch_point *touch_point, *tmp;
 	wl_list_for_each_safe(touch_point, tmp, &seat->touch_points, link) {
@@ -223,6 +272,7 @@ touch_init(struct seat *seat)
 	CONNECT_SIGNAL(seat->cursor, seat, touch_up);
 	CONNECT_SIGNAL(seat->cursor, seat, touch_motion);
 	CONNECT_SIGNAL(seat->cursor, seat, touch_frame);
+	touch_swipe_init(seat);
 }
 
 void
@@ -232,4 +282,5 @@ touch_finish(struct seat *seat)
 	wl_list_remove(&seat->touch_up.link);
 	wl_list_remove(&seat->touch_motion.link);
 	wl_list_remove(&seat->touch_frame.link);
+	touch_swipe_finish();
 }

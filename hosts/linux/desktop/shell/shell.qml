@@ -398,6 +398,33 @@ ShellRoot {
         function close(): void { if (overview.item) overview.item.close(); }
         function shown(): bool { return !!overview.item && overview.item.shown; }
     }
+    // Touchpad gestures and hot corners on Firebox (hosts/firebox/src/input/gesture-settings.c), where the answer
+    // depends on what's on the screen: up brings the windows back when the desktop is shown, else opens all windows;
+    // down closes all windows or Where are you?, else shows the desktop.
+    IpcHandler {
+        target: "gestures"
+        function overview(): void { gestures.up(); }
+        function desktop(): void { gestures.down(); }
+        function keyboard(): void { gestures.typing(); }
+    }
+    QtObject {
+        id: gestures
+        function up() {
+            if (overview.item && overview.item.shown) return;
+            if (DeskState.shownDesktop && !WinList.toplevels.values.some(t => !t.minimized)) showDesktop();
+            else overview.toggle();
+        }
+        function down() {
+            if (overview.item && overview.item.shown) overview.item.close();
+            else if (Activities.switcher && Activities.switcher.shown) Activities.switcher.close();
+            else showDesktop();
+        }
+        function typing() { if (keyboard.open === true) pad.closeKeyboard(); else pad.openKeyboard(); }
+        function showDesktop() {
+            if (DeskState.mainBar) DeskState.mainBar.toggleShowDesktop();
+            else WinList.toplevels.values.filter(t => !t.minimized).forEach(t => t.minimized = true);
+        }
+    }
     DeskDialog { id: deskDialog }
     NotifySheet { id: calendar }   // the Mantel overhaul (desk-07, hand-5): notifications and Today in one sheet (ClockPanel.qml before it)
     Binding { target: DeskState; property: "overlayShown"; value: popMenu.shown || deskDialog.shown || calendar.shown }
@@ -485,7 +512,7 @@ ShellRoot {
     Loader { source: "Clipboard.qml" }
     Loader { source: "Mixer.qml" }
     Loader { source: "SnapLayouts.qml" }
-    // Force close a frozen window (Ctrl+Alt+Esc, KWin only): loaded by file name like the rest here.
+    // Force close a frozen window (Ctrl+Alt+Esc, on Firebox and KWin): loaded by file name like the rest here.
     Loader { source: "ForceClose.qml" }
     Loader { source: "ScreenSwitcher.qml" }   // Super+P (1.14)
     // Recording the screen (Recorder.qml, hearth-record) and the capture dot that shows whenever the screen is being

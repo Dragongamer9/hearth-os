@@ -6,6 +6,7 @@
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_idle_inhibit_v1.h>
 #include "common/mem.h"
+#include "input/gesture-settings.h"
 
 struct lab_idle_inhibitor {
 	struct wlr_idle_inhibitor_v1 *wlr_inhibitor;
@@ -86,6 +87,9 @@ idle_manager_create(struct wl_display *display)
 void
 idle_manager_notify_activity(struct wlr_seat *wlr_seat)
 {
+	/* Hearth: wakes the screens a hot corner turned off */
+	gesture_activity();
+
 	/*
 	 * The display destroy event might have been triggered
 	 * already and thus the manager would be NULL. Due to

@@ -311,6 +311,8 @@ main(int argc, char *argv[])
 	setenv("FIREBOX_ACCESS", "1", true);
 	/* and dwell click and a mouse's extra buttons (the same two) */
 	setenv("FIREBOX_POINTER", "1", true);
+	/* and touchpad gestures, hot corners, middle-click paste on or off and "click the window" (hearth-gestures) */
+	setenv("FIREBOX_GESTURES", "1", true);
 
 	if (!getenv("XDG_RUNTIME_DIR")) {
 		wlr_log(WLR_ERROR, "XDG_RUNTIME_DIR is unset");

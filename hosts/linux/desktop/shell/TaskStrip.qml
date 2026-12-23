@@ -131,6 +131,12 @@ Item {
         onExited: code => { if (code === 127) SettingsNav.toast("Moving windows needs wtype. The window's title bar menu can move it too"); }
     }
     function viewMenu(btn) {
+        if (!WinList.kwin) {
+            popupAt(btn, "Task view", [
+                { label: "All windows", icon: "desktops", run: () => DeskState.allWindows() },
+                { label: "Where are you? (Super+Tab)", icon: "grid", run: () => Activities.openSwitcher() }]);
+            return;
+        }
         popupAt(btn, "Task view", [
             { label: "Overview", icon: "desktops", run: () => WinList.effect("overview") },
             { label: "Present windows (Ctrl+F10)", icon: "window", run: () => WinList.effect("windows") },
@@ -203,11 +209,11 @@ Item {
         columns: strip.vertical ? 1 : -1
         rowSpacing: 4
         columnSpacing: 4
-        TaskButton {   // Task view (KWin): the Overview; right-click for Present windows and the Desktop grid
+        TaskButton {   // Task view: all windows (Overview.qml on Firebox, KWin's Overview on KWin); right-click for Present windows and the Desktop grid
             id: taskViewBtn
-            visible: WinList.kwin
-            tip: "Task view (Super+W)"
-            onClicked: WinList.effect("overview")
+            visible: WinList.kwin || DeskState.firebox
+            tip: WinList.kwin ? "Task view (Super+W)" : "Task view: all windows"
+            onClicked: DeskState.allWindows()
             onRightClicked: strip.viewMenu(taskViewBtn)
             Icon { anchors.centerIn: parent; name: "desktops"; size: Math.round(strip.side * 0.5) }
         }

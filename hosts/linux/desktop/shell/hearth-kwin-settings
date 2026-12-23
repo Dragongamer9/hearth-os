@@ -201,6 +201,11 @@ def firebox_buttons():
     return os.environ.get('FIREBOX_POINTER') == '1'
 
 
+def firebox_gestures():
+    """Firebox turns middle-click paste on and off itself, at once (hosts/firebox/src/input/middle-paste.c)."""
+    return os.environ.get('FIREBOX_GESTURES') == '1'
+
+
 def notify_changed(name, changes):
     """KDE's "this config changed" signal (what kwriteconfig6 --notify sends): KWin's watchers (sticky keys, the bell,
     button rebinds, animation speed) take the new values at once."""
@@ -313,6 +318,8 @@ def status():
         'live': on_kwin(),
         'keys': on_kwin() or on_firebox(),     # sticky, slow, bounce, toggle and mouse keys work here
         'buttons': on_kwin() or firebox_buttons(),     # a mouse's middle and extra buttons can have another job here
+        'middlePaste': on_kwin() or firebox_gestures(),     # paste with the middle button can be turned off here
+        'atOnce': firebox_gestures() and not on_kwin(),     # and it's used at once (KWin reads it at sign-in)
         'preview': fx is not None,
         'wm': os.environ.get('HEARTH_WM') or ('labwc' if os.environ.get('LABWC_PID') else ''),
         'running': running,
@@ -405,7 +412,8 @@ def write_changes(name, changes, remove_groups=()):
         raise Fail("Your %s couldn't be read, so it wasn't changed: %s" % (name, e))
     if changed:
         notify_changed(name, changes)
-        if (name == 'kaccessrc' and on_firebox()) or (name == 'kcminputrc' and firebox_buttons()):
+        if (name == 'kaccessrc' and on_firebox()) or (name == 'kcminputrc' and firebox_buttons()) \
+                or (name == 'kwinrc' and 'Wayland' in changes and firebox_gestures()):
             try:
                 os.kill(int(os.environ['LABWC_PID']), signal.SIGHUP)     # read again now, as `labwc --reconfigure` does
             except (KeyError, ValueError, OSError) as e:

@@ -25,6 +25,9 @@
 #include "dnd.h"
 #include "idle.h"
 #include "input/dwell.h"
+#include "input/hot-corners.h"
+#include "input/middle-paste.h"
+#include "input/window-pick.h"
 #include "input/gestures.h"
 #include "input/keyboard.h"
 #include "input/mouse-buttons.h"
@@ -66,7 +69,8 @@ static const char * const cursors_xdg[] = {
 	"se-resize",
 	"s-resize",
 	"sw-resize",
-	"w-resize"
+	"w-resize",
+	"crosshair"
 };
 
 /* XCursor fallbacks */
@@ -81,7 +85,8 @@ static const char * const cursors_x11[] = {
 	"bottom_right_corner",
 	"bottom_side",
 	"bottom_left_corner",
-	"left_side"
+	"left_side",
+	"cross"
 };
 
 static_assert(
@@ -266,6 +271,11 @@ handle_request_set_primary_selection(struct wl_listener *listener, void *data)
 	struct seat *seat = wl_container_of(
 		listener, seat, request_set_primary_selection);
 	struct wlr_seat_request_set_primary_selection_event *event = data;
+	if (!middle_paste_on()) {
+		/* Hearth: turned off. The app hears its selection wasn't kept */
+		wlr_primary_selection_source_destroy(event->source);
+		return;
+	}
 	wlr_seat_set_primary_selection(seat->wlr_seat, event->source,
 		event->serial);
 }
@@ -994,6 +1004,7 @@ handle_motion(struct wl_listener *listener, void *data)
 		preprocess_cursor_motion(seat, event->pointer,
 			event->time_msec, event->delta_x, event->delta_y);
 		dwell_moved();
+		hot_corners_moved();
 	}
 }
 
@@ -1023,6 +1034,7 @@ handle_motion_absolute(struct wl_listener *listener, void *data)
 	preprocess_cursor_motion(seat, event->pointer,
 		event->time_msec, dx, dy);
 	dwell_moved();
+	hot_corners_moved();
 }
 
 static void
@@ -1175,6 +1187,9 @@ static uint32_t press_msec;
 bool
 cursor_process_button_press(struct seat *seat, uint32_t button, uint32_t time_msec)
 {
+	if (window_pick_button(button, /*pressed*/ true)) {
+		return false;
+	}
 	struct cursor_context ctx = get_cursor_context();
 
 	/* Used on next button release to check if it can close menu or select menu item */
@@ -1246,6 +1261,9 @@ bool
 cursor_process_button_release(struct seat *seat, uint32_t button,
 		uint32_t time_msec)
 {
+	if (window_pick_button(button, /*pressed*/ false)) {
+		return false;
+	}
 	struct cursor_context ctx = get_cursor_context();
 	struct wlr_surface *pressed_surface = seat->pressed.ctx.surface;
 
@@ -1334,6 +1352,7 @@ handle_button(struct wl_listener *listener, void *data)
 	/* Hearth: dwell click never clicks where a button was, and extra buttons may have another job */
 	bool pressed = event->state == WL_POINTER_BUTTON_STATE_PRESSED;
 	dwell_button(pressed);
+	hot_corners_button(pressed);
 	if (mouse_buttons_handle(event->button, pressed, event->time_msec)) {
 		return;
 	}

@@ -3,6 +3,7 @@ labwc_sources = files(
   'buffer.c',
   'debug.c',
   'desktop.c',
+  'desktop-swipe.c',
   'dnd.c',
   'edges.c',
   'idle.c',

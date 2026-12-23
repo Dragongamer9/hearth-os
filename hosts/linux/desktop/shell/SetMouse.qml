@@ -4,8 +4,9 @@
 // With Mantel on KWin the same file is put on KWin's devices (hearth-kwin-settings pointer-apply), and a few more of
 // KWin's own show (scroll speed, middle-click, tap-and-drag, how the touchpad clicks, its gestures): under labwc
 // they're shown greyed, as needing Mantel on KWin. The controller's pointer speed is on the Controller page.
-// Middle-click paste is KWin's own (kwinrc [Wayland] EnablePrimarySelection, read when KWin starts), written through
-// hearth-kwin-settings; the extra buttons are on their own page (SetMouseButtons.qml).
+// Middle-click paste is kwinrc's [Wayland] EnablePrimarySelection, written through hearth-kwin-settings: Firebox turns it
+// on or off at once (hosts/firebox/src/input/middle-paste.c), KWin when it starts.
+// Touchpad gestures and hot corners are Firebox's (gestures.json, through hearth-gestures), greyed with why elsewhere.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -23,7 +24,6 @@ SetPage {
     Component.onCompleted: job.run(["pointer"], r => { page.st = r; page.mouse = r.mouse || {}; page.pad = r.touchpad || {}; })
     SetJob { id: job; helper: "hearth-system" }
     KwinSettings { id: kw }
-    readonly property string kwinNote: kw.live ? "" : ". Not on Hearth's desktop yet"
     function change(dev, key, value) {
         const o = Object.assign({}, dev === "mouse" ? mouse : pad);
         o[key] = value;
@@ -78,13 +78,13 @@ SetPage {
             onToggled: v => page.change("mouse", "middle", v)
         }
         SetSwitch {
-            enabled: kw.live; opacity: kw.live ? 1 : 0.45
+            enabled: kw.middlePaste; opacity: kw.middlePaste ? 1 : 0.45
             icon: "mouse"; title: "Paste with the middle button"
-            sub: "Select text, then click the middle button (the wheel) to paste it. Used from the next time you sign in" + page.kwinNote
+            sub: "Select text, then click the middle button (the wheel) to paste it." + (kw.atOnce ? "" : kw.middlePaste ? " Used from the next time you sign in" : " Turning it off needs Firebox, Hearth's desktop")
             checked: kw.b("kwinrc", "Wayland", "EnablePrimarySelection", true)
             onToggled: v => {
                 kw.set("kwinrc", "Wayland", "EnablePrimarySelection", v);
-                page.say("Saved. Middle-click paste is " + (v ? "on" : "off") + " from the next time you sign in to Desktop Mode.");
+                page.say(kw.atOnce ? "" : "Saved. Middle-click paste is " + (v ? "on" : "off") + " from the next time you sign in to Desktop Mode.");
             }
         }
     }
@@ -168,21 +168,105 @@ SetPage {
             font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
         }
     }
-    // KWin's touchpad gestures (virtualdesktops.cpp, the overview effect): built into KWin, so shown, not changed.
+    // ---- Touchpad gestures (Firebox; KWin's own are built into KWin, so shown, not changed)
+    SetJob { id: gjob; helper: "hearth-gestures" }
+    property var gs: null                // hearth-gestures status
+    property string gproblem: ""
+    readonly property bool glive: !!gs && !!gs.live
+    readonly property string gneeds: gproblem !== "" ? gproblem : "Needs Firebox, Hearth's desktop. This desktop isn't running on it now"
+    Timer { running: true; interval: 1; onTriggered: gjob.run(["status"], r => page.gs = r, e => page.gproblem = e) }
+    function gset(changes) {
+        gjob.run(["set"], r => { page.gs = r; page.gproblem = ""; },
+            e => { page.gproblem = e; gjob.run(["status"], r => page.gs = r); }, JSON.stringify(changes));      // what's really set
+        const o = Object.assign({}, gs);
+        o.set = Object.assign({}, gs.set, changes);
+        gs = o;
+    }
+    readonly property var gOnce: [
+        { value: "overview", label: "All windows" }, { value: "show_desktop", label: "Show the desktop" }, { value: "rooms", label: "Where are you? (rooms)" },
+        { value: "app_menu", label: "App menu" }, { value: "quick", label: "Quick settings" }, { value: "notifications", label: "Notifications" },
+        { value: "keyboard", label: "On-screen keyboard" }, { value: "play", label: "Play or pause" }, { value: "lock", label: "Lock" }, { value: "none", label: "Nothing" }]
+    readonly property var gSwipe: [{ value: "desktops", label: "Switch desktops" }, { value: "windows", label: "Switch windows" }].concat(gOnce, [{ value: "app", label: "Leave it to the app" }])
+    readonly property var gPinch: gOnce.concat([{ value: "app", label: "Leave it to the app" }])
     SetCardGroup {
         title: "Touchpad gestures"
-        visible: !!page.st
+        visible: !kw.live && (page.gs !== null || page.gproblem !== "")
+        Text {
+            visible: !page.glive || page.gproblem !== ""
+            Layout.fillWidth: true; Layout.leftMargin: 4
+            text: page.gneeds
+            color: page.gproblem !== "" ? Theme.danger : Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap
+        }
+        Repeater {
+            model: [["swipe3Up", "Three fingers up"], ["swipe3Down", "Three fingers down"], ["swipe3Left", "Three fingers left"], ["swipe3Right", "Three fingers right"],
+                    ["swipe4Up", "Four fingers up"], ["swipe4Down", "Four fingers down"], ["swipe4Left", "Four fingers left"], ["swipe4Right", "Four fingers right"],
+                    ["pinchIn", "Pinch three or four fingers together"], ["pinchOut", "Spread three or four fingers"]]
+            delegate: RowLayout {
+                id: grow
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 12
+                opacity: page.glive ? 1 : 0.45
+                GesturePic { Layout.alignment: Qt.AlignTop; Layout.topMargin: 6; gesture: grow.modelData[0] }
+                SetDropdown {
+                    enabled: page.glive
+                    title: grow.modelData[1]
+                    options: grow.modelData[0].startsWith("pinch") ? page.gPinch : page.gSwipe
+                    current: page.gs && page.gs.set ? page.gs.set[grow.modelData[0]] : ""
+                    onChosen: v => page.gset({ [grow.modelData[0]]: v })
+                }
+            }
+        }
+        SetSwitch {
+            enabled: page.glive; opacity: page.glive ? 1 : 0.45
+            icon: "grid"; title: "On a touchscreen too"
+            sub: "The same with three or four fingers on the screen, except over a full-screen app"
+            checked: !page.gs || !page.gs.set || page.gs.set.touchscreen !== false
+            onToggled: v => page.gset({ touchscreen: v })
+        }
+    }
+    SetCardGroup {
+        title: "Touchpad gestures"
+        visible: !!page.st && kw.live
         SetRow {
             interactive: false
-            enabled: kw.live; opacity: kw.live ? 1 : 0.45
             icon: "grid"; title: "Four fingers up: overview · down: desktop grid"
-            sub: (kw.live ? "Turning the overview off in Window effects turns these off" : "Not on Hearth's desktop yet")
+            sub: "Turning the overview off in Window effects turns these off"
         }
         SetRow {
             interactive: false
-            enabled: kw.live; opacity: kw.live ? 1 : 0.45
             icon: "desktops"; title: "Three or four fingers sideways: next or previous desktop"
-            sub: kw.live ? "Three fingers up or down move between rows of desktops" : "Not on Hearth's desktop yet"
+            sub: "Three fingers up or down move between rows of desktops"
         }
+    }
+    // ---- Hot corners (the pointer resting in a corner of the screen)
+    SetCardGroup {
+        title: "Hot corners"
+        visible: !kw.live && page.gs !== null
+        Text {
+            Layout.fillWidth: true; Layout.leftMargin: 4
+            text: page.glive ? "Rest the pointer in a corner of the screen for a moment. Not while you drag something, and not over a full-screen game." : page.gneeds
+            color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap
+        }
+        Repeater {
+            model: [["TopLeft", "Top left"], ["TopRight", "Top right"], ["BottomLeft", "Bottom left"], ["BottomRight", "Bottom right"]]
+            delegate: SetDropdown {
+                required property var modelData
+                readonly property string key: "corner" + modelData[0]
+                readonly property var s: page.gs && page.gs.set ? page.gs.set : ({})
+                enabled: page.glive; opacity: page.glive ? 1 : 0.45
+                icon: "window"; title: modelData[1]
+                // the apps are read only once the list is opened, or when one is chosen
+                options: page.gOnce.slice(0, -1).concat([{ value: "screen_off", label: "Turn the screen off" }],
+                    open ? page.cornerApps() : s[key] === "start_app" ? [page.cornerApp(s[key + "App"])] : [], [{ value: "none", label: "Nothing" }])
+                current: s[key] === "start_app" ? "app:" + s[key + "App"] : (s[key] || "none")
+                onChosen: v => page.gset(String(v).startsWith("app:") ? { [key]: "start_app", [key + "App"]: v.slice(4) } : { [key]: v })
+            }
+        }
+    }
+    function cornerApp(id) { const e = AppIcons.entryFor(id); return { value: "app:" + id, label: "Open " + (e && e.name ? e.name : id) }; }
+    function cornerApps() {
+        return AppEntries.values.filter(e => !e.noDisplay && /^[A-Za-z0-9._+][A-Za-z0-9._+-]*$/.test(e.id)).sort((a, b) => a.name.localeCompare(b.name))
+            .map((e, i) => ({ value: "app:" + e.id, label: "Open " + e.name, head: i === 0 ? "Open an app" : "" }));
     }
 }

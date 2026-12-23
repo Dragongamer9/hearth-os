@@ -15,6 +15,8 @@ Item {
     readonly property bool ready: st !== null
     readonly property bool live: !!st && !!st.live
     readonly property bool keys: live || (!!st && !!st.keys)     // sticky, slow, bounce and mouse keys: KWin's, or Firebox's
+    readonly property bool middlePaste: live || (!!st && !!st.middlePaste)     // paste with the middle button can be turned off: KWin's, or Firebox's
+    readonly property bool atOnce: !!st && !!st.atOnce      // Firebox: middle-click paste changes at once, not at the next sign-in
     readonly property bool running: !!st && !!st.running
     readonly property bool preview: !!st && !!st.preview
     property string message: ""
@@ -29,7 +31,7 @@ Item {
     function refresh() {
         job.run(["status"], r => {
             kw.st = r;
-            if (r.live || r.keys) job.run(["get"], g => { kw.take(g); kw.loaded(); }, e => kw.say(e, true));
+            if (r.live || r.keys || r.middlePaste) job.run(["get"], g => { kw.take(g); kw.loaded(); }, e => kw.say(e, true));
         }, e => { kw.st = { live: false, error: e }; kw.say(e, true); });
     }
     function take(g) { files = g.files || {}; mine = g.mine || {}; bad = g.bad || {}; }

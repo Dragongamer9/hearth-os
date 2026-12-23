@@ -20,6 +20,7 @@ enum input_mode {
 	LAB_INPUT_STATE_RESIZE,
 	LAB_INPUT_STATE_MENU,
 	LAB_INPUT_STATE_CYCLE, /* a.k.a. window switching */
+	LAB_INPUT_STATE_PICK, /* Hearth: click a window (window-pick.c) */
 };
 
 struct seat {
@@ -168,6 +169,7 @@ struct server {
 	struct wlr_compositor *compositor;
 
 	struct wl_event_source *sighup_source;
+	struct wl_event_source *sigusr1_source;
 	struct wl_event_source *sigint_source;
 	struct wl_event_source *sigterm_source;
 	struct wl_event_source *sigchld_source;

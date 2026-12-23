@@ -27,6 +27,9 @@
 #include "input/keyboard.h"
 #include "input/access-keys.h"
 #include "input/dwell.h"
+#include "input/gesture-settings.h"
+#include "input/hot-corners.h"
+#include "input/middle-paste.h"
 #include "input/mouse-buttons.h"
 #include "input/key-state.h"
 #include "labwc.h"
@@ -743,6 +746,9 @@ seat_init(void)
 	input_handlers_init(seat);
 	mouse_buttons_reload();
 	dwell_reload();
+	gestures_reload();
+	hot_corners_reload();
+	middle_paste_reload();
 }
 
 void
@@ -764,6 +770,7 @@ seat_finish(void)
 		seat->workspace_osd_timer = NULL;
 	}
 	overlay_finish(seat);
+	hot_corners_finish();
 
 	input_handlers_finish(seat);
 	input_method_relay_finish(seat->input_method_relay);
@@ -814,6 +821,9 @@ seat_reconfigure(void)
 	access_keys_reload();
 	mouse_buttons_reload();
 	dwell_reload();
+	gestures_reload();
+	hot_corners_reload();
+	middle_paste_reload();
 	wl_list_for_each(input, &seat->inputs, link) {
 		switch (input->wlr_input_device->type) {
 		case WLR_INPUT_DEVICE_KEYBOARD:
