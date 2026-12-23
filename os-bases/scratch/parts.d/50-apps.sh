@@ -151,6 +151,17 @@ cp -a "$ap_repo/os/system_files/etc/xdg/nimbus-xdg-terminals.list" "$root/etc/xd
 mkdir -p "$root/usr/share/hearth" && cp -a "$ap_repo/os/system_files/usr/share/hearth/store" "$ap_repo/os/system_files/usr/share/hearth/app-kinds.json" "$root/usr/share/hearth/"
 [ -f "$root/usr/share/nimbus/app-signing.pub" ] || install -Dm644 "$ap_repo/os/system_files/usr/share/nimbus/app-signing.pub" "$root/usr/share/nimbus/app-signing.pub"
 
+# What runs quietly behind them once you're signed in, as on Debian: the Store's daily look for updates, and alarms, timers and
+# calendar reminders with the apps closed.
+ap_u="$root/usr/lib/systemd/user"; mkdir -p "$ap_u/timers.target.wants" "$ap_u/default.target.wants"
+if [ -e "$root/bin/hearth-store-app" ]; then
+  cp "$ap_repo"/os/system_files/usr/lib/systemd/user/hearth-store-check.{service,timer} "$ap_u/"; ln -sfn ../hearth-store-check.timer "$ap_u/timers.target.wants/hearth-store-check.timer"
+fi
+if [ -e "$root/bin/hearth-time" ]; then
+  printf '[Unit]\nDescription=Hearth Clock alarms and timers, Calendar reminders and the weather summary\n\n[Service]\nExecStart=/usr/bin/hearth-time --service\nRestart=on-failure\nRestartSec=5\nNice=5\n\n[Install]\nWantedBy=default.target\n' > "$ap_u/hearth-time.service"
+  ln -sfn ../hearth-time.service "$ap_u/default.target.wants/hearth-time.service"
+fi
+
 # ---- 5. The portals: files through Hearth Files, pictures of the screen and screen sharing through wlroots' own, the rest GTK's.
 mkdir -p "$root/usr/share/xdg-desktop-portal/portals" "$root/usr/share/dbus-1/services"
 cp "$ap_repo"/os/system_files/usr/share/xdg-desktop-portal/portals/*.portal "$root/usr/share/xdg-desktop-portal/portals/"
