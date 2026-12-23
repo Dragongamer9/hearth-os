@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 305,
+  "serial": 306,
   "apps": [
     {
       "id": "command-center",
@@ -1793,15 +1793,17 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.11",
+        "version": "1.18.12",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.11/hearth-session-1.18.11.tar.gz",
-        "sha256": "7560a1091c6e5b0d855883d4f1676adb5c7628d032ee829eca329eb0fb8cebdd",
-        "size": 2799587,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.12/hearth-session-1.18.12.tar.gz",
+        "sha256": "b23bfb5ab7c188a3b3ab9bd6f4878f0eb1a3d5b3acf100c596eb59214d5c85af",
+        "size": 2805430,
         "notes": [
-          "Set up sign-in now really makes the Store's session your sign-in, so Firebox starts",
-          "Every sign-in records which session it started and why"
+          "Push to talk works on Hearth's desktop (it needs the next Mantel too)",
+          "Sticky, slow, bounce, toggle and mouse keys work on Hearth's desktop: Settings › Accessibility",
+          "The sign-in screen's controller helper stays quiet while you're signed in: Store › Session › Update sign-in",
+          "Sign out and in again to use it"
         ]
       },
       "group": "gamemode",
