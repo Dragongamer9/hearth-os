@@ -397,7 +397,8 @@ fn format_esp(dev: &str, sector: u64) -> R<()> {
         .volume_label(*b"HEARTH-ESP ");
     fatfs::format_volume(&mut b, o).map_err(|e| format!("the start-up partition can't be made: {e}"))?;
     std::io::Write::flush(&mut b).map_err(e2s)?;
-    b.into_inner().sync_all().map_err(e2s)
+    drop(b);
+    File::open(dev).and_then(|f| f.sync_all()).map_err(e2s)
 }
 
 fn write(to: &Path, text: &str, mode: u32) -> R<()> {
