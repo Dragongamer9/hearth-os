@@ -33,7 +33,7 @@ grep -qE '^bool nv_drm_modeset_module_param = true;' "$f" || { echo "Nvidia's nv
 make -s -C "$w/src" -j"$(nproc)" modules SYSSRC="$kd" SYSOUT="$kd" CC=gcc LD=ld IGNORE_CC_MISMATCH=1 > "$w/make.log" 2>&1 || { grep -E -B2 -A6 'error:|Error [0-9]' "$w/make.log" | head -60; tail -15 "$w/make.log"; exit 1; }
 m="$L/usr/lib/modules/$rel/extra"; mkdir -p "$m"
 for k in nvidia nvidia-modeset nvidia-drm nvidia-uvm nvidia-peermem; do
-  if [ -f "$w/src/kernel-open/$k.ko" ]; then strip --strip-debug "$w/src/kernel-open/$k.ko"; [ "$(modinfo -F vermagic "$w/src/kernel-open/$k.ko" | cut -d' ' -f1)" = "$rel" ] || { echo "$k is for another kernel"; exit 1; }; xz --check=crc32 -f "$w/src/kernel-open/$k.ko"; cp "$w/src/kernel-open/$k.ko.xz" "$m/"; fi
+  if [ -f "$w/src/kernel-open/$k.ko" ]; then strip --strip-debug "$w/src/kernel-open/$k.ko"; vm="$(modinfo -F vermagic "$w/src/kernel-open/$k.ko" 2>&1)"; [ "${vm%% *}" = "$rel" ] || { echo "$k is for another kernel: it says '$vm', Hearth's is $rel (kernel-devel: $(cat "$kd/include/config/kernel.release" 2>&1); modules: $(ls "$out/modules/lib/modules" | tr '\n' ' '))"; exit 1; }; xz --check=crc32 -f "$w/src/kernel-open/$k.ko"; cp "$w/src/kernel-open/$k.ko.xz" "$m/"; fi
 done
 test -f "$m/nvidia.ko.xz" && test -f "$m/nvidia-drm.ko.xz"
 # The drivers' lists again, with Nvidia's in: its card gets nvidia, its screen side and its compute side, and no longer nouveau.
