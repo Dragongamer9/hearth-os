@@ -2983,9 +2983,12 @@ jobs:
           grim $o/baredit-1-open.png || true
           [ "$( (cat "$B" 2>/dev/null || true) | md5sum)" = "$before" ] && say "opening it writes nothing" || bad "bar.json changed by only opening the editor"
           ipc bardock add clock; sleep 1
-          ipc bardock addPanel; sleep 2
+          np=$(ipc bardock addPanel); sleep 2
+          [ -n "$np" ] && grep -q "\"p:$np\"" "$B" && say "+ Add a panel" || bad "+ Add a panel ($np): $(tr -d '\n ' < "$B" 2>/dev/null | cut -c1-400)"
+          ipc bardock pickBar "$np"; ipc bardock barSet '{"edge":"free"}' > /dev/null; sleep 2
           grim $o/baredit-2-panel-anywhere.png || true
-          grep -q '"place": *"free"' "$B" && say "a panel anywhere (not on an edge)" || bad "+ Panel: $(head -c 400 "$B" 2>/dev/null)"
+          grep -q '"place": *"free"' "$B" && say "a panel anywhere (not on an edge)" || bad "a floating panel: $(tr -d '\n ' < "$B" 2>/dev/null | cut -c1-400)"
+          ipc bardock barSet '{"edge":"left"}' > /dev/null; sleep 1
           r=$(ipc bardock pick jobs); sleep 1
           [ "$r" = true ] && say "an item picked (Copies and downloads)" || bad "no item picked: $r"
           l=$(ipc bardock look jobs '{"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","edgeW":1,"icon":"sync","iconSize":16,"words":"Downloads · {count}","fontSize":14,"show":"both","hover":"lighter","pressed":"darker"}')
