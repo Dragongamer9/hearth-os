@@ -5,6 +5,9 @@ ap_strip="$out/toolchain/bin/x86_64-hearth-linux-gnu-strip"
 ap_warn() { echo "::warning title=Apps::$*"; }
 ap_kept="$sys/.apps"; mkdir -p "$ap_kept"
 ap_key="$( { git -C "$ap_repo" rev-parse HEAD:hosts 2>/dev/null || echo "$RANDOM"; } | cut -c1-16)"
+# zstd's static library is made for programs that aren't position independent; a crate that brings its own zstd would pick
+# it up instead of its own (hearth-link didn't link). Nothing uses it.
+rm -f "$sys/usr/lib/libzstd.a"
 ap_web=no; [ -f "$sys/usr/lib/pkgconfig/webkit2gtk-4.1.pc" ] && ap_web=yes
 ap_say() { { grep -A14 -E '^error' "$1" || tail -20 "$1"; } | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::warning title=$2 didn't build::/"; echo; }
 ap_have() { [ -f "$ap_kept/$1" ] && [ "$(cat "$ap_kept/$1.from" 2>/dev/null)" = "$ap_key" ]; }
