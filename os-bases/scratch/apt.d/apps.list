@@ -1,2 +1,2 @@
 # The apps part (recipes 50-apps, 55-webkit).
-nasm itstool ruby liborc-0.4-dev-bin libglib2.0-dev ccache gperf unifdef ruby-dev appstream libappstream-dev libgdk-pixbuf2.0-bin libgdk-pixbuf-2.0-dev
+nasm itstool ruby liborc-0.4-dev-bin libglib2.0-dev ccache gperf unifdef ruby-dev bubblewrap xdg-dbus-proxy python3-pyparsing appstream libappstream-dev libgdk-pixbuf2.0-bin libgdk-pixbuf-2.0-dev
