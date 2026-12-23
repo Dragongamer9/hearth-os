@@ -24,9 +24,21 @@ jobs:
           mkdir -p out; gh run download "$(tr -dc 0-9 < os-bases/scratch/BUILT)" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built; ls out
           if [ -n "$KERNEL_RUN" ]; then rm -rf out/modules out/kernel-devel out/nvidia-modules; gh run download "$KERNEL_RUN" -n kernel -D /tmp/k && tar --zstd -xf /tmp/k/kernel.tar.zst -C out && rm -rf /tmp/k; fi
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk dosfstools librsvg2-bin netpbm meson ninja-build python3-pip bc bison flex libelf-dev libssl-dev clang-18 libclang-18-dev gettext xsltproc kmod >/dev/null
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin dosfstools glslang-tools python3-ply python3-packaging python3-pycparser python3-pip clang-18 libclang-18-dev gawk libgmp-dev libmpfr-dev libmpc-dev gpgv gperf libglib2.0-dev-bin >/dev/null
+          # Mesa 25's Rust parts (Nvidia's NVK) need a newer Meson than Ubuntu 24.04's.
+          sudo pip install --break-system-packages -q 'meson>=1.8' && hash -r && meson --version
           for l in os-bases/scratch/apt.d/*.list; do [ -f "$l" ] && sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
           rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
+          # Wayland's own scanner, as new as the Wayland Hearth builds (Ubuntu 24.04's is 1.22), for this machine.
+          sudo apt-get install -y -qq libexpat1-dev >/dev/null
+          curl -fsSL https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.24.0/downloads/wayland-1.24.0.tar.xz -o /tmp/wl.tar.xz
+          echo "82892487a01ad67b334eca83b54317a7c86a03a89cfadacfef5211f11a5d0536  /tmp/wl.tar.xz" | sha256sum -c -
+          tar -C /tmp -xf /tmp/wl.tar.xz && cd /tmp/wayland-1.24.0
+          meson setup build -Dlibraries=false -Dscanner=true -Ddocumentation=false -Dtests=false -Ddtd_validation=false --prefix=/usr >/dev/null
+          sudo ninja -C build install >/dev/null && wayland-scanner --version
+          cd "$GITHUB_WORKSPACE"
+          sudo apt-get install -y -qq kmod libllvm18 libclang-cpp18 libclc-18 libllvmspirvlib18 >/dev/null 2>&1 || true
+          echo "$GITHUB_WORKSPACE/out/rust-tools/bin" >> "$GITHUB_PATH"; echo "$GITHUB_WORKSPACE/out/mesa-clc/bin" >> "$GITHUB_PATH"
           sudo chmod 666 /dev/kvm || true
           echo "LIBCLANG_PATH=/usr/lib/llvm-18/lib" >> "$GITHUB_ENV"
       - name: The C groundwork (only what changed)
@@ -45,4 +57,4 @@ jobs:
       - name: What the starts said
         if: ${{ !cancelled() }}
         run: for f in out/install-test/*.txt; do echo "::group::$(basename $f)"; tail -${LINES_KEPT:-150} $f | cut -c1-400; echo "::endgroup::"; done
-# run r2-1
+# run r2-2
