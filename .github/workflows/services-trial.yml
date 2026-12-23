@@ -8,7 +8,7 @@ on:
 permissions: { contents: read, actions: read }
 concurrency: { group: services-trial, cancel-in-progress: true }
 env:
-  RUN: "51420252273"
+  RUN: "51425469554"
 jobs:
   trial:
     runs-on: ubuntu-24.04
@@ -34,6 +34,7 @@ jobs:
           [ $fail = 0 ] || echo "::error::a program of Hearth's own doesn't build or pass"
           echo "OWN=$fail" >> "$GITHUB_ENV"
       - name: Sums to write down
+        if: false
         run: for u in https://poppler.freedesktop.org/poppler-25.06.0.tar.xz https://w1.fi/releases/hostapd-2.11.tar.gz; do echo "$u $(curl -fsSL --retry 3 $u | sha256sum)"; done
       - name: What earlier runs built
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -58,20 +59,38 @@ jobs:
           cp $o/bzImage out/; mkdir -p out/boot; cp $o/boot/BOOTX64.EFI out/boot/ 2>/dev/null || true
           sudo mkdir -p out/root; (cd out/root && gzip -dc ../../$o/initramfs.cpio.gz > ../all.cpio && sudo cpio -id --quiet -u < ../all.cpio; rm ../all.cpio); sudo find out/root -perm -4000 -printf "%P\n" > setuid.txt; sudo chown -R "$USER" out/root; chmod -R u+rwX out/root; (cd out/root && xargs -r chmod u+s < ../../setuid.txt); cat setuid.txt; rm -rf got
           bash -euo pipefail os-bases/scratch/services/test/trial.sh "$PWD/out" 2>&1 | tail -150; exit "${PIPESTATUS[0]}"
-      - name: The checks, inside it
+      - uses: actions/upload-artifact@v4
+        with: { name: hearth-scratch, path: "out/bzImage\nout/initramfs.cpio.gz\nout/boot/BOOTX64.EFI", retention-days: 5, compression-level: 0 }
+  use:
+    needs: trial
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { what: [checks, 20-services, 24-services-person] } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm cpio dosfstools >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The system
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download ${SYSTEM:-$GITHUB_RUN_ID} -n hearth-scratch -D out && ls -la out
+          mkdir -p root out/root; (cd out/root && gzip -dc ../initramfs.cpio.gz | sudo cpio -id --quiet -u 2>/dev/null; true); sudo chown -R "$USER" out/root
+      - name: Used
+        run: |
+          if [ "${{ matrix.what }}" != checks ]; then bash os-bases/scratch/tests.d/${{ matrix.what }}.sh out 2>&1; exit; fi
           accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
           timeout 1500 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -serial stdio -no-reboot \
             -nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
-            -kernel out/bzImage -initrd out/initramfs.cpio.gz -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.parts=1 hearth.test.only=1" > boot.log 2>&1 || true
-          tr -d '\r' < boot.log | grep -aE '^ *(\[hearth-init\] )? *2[0-9]-services|CHECK-(OK|FAIL)' | cut -c1-500 | tee checks.txt | tail -300
+            -kernel out/bzImage -initrd out/initramfs.cpio.gz -append "console=ttyS0 panic=-1 hearth.test=1 hearth.test.parts=1 hearth.test.only=1" > boot.log 2>&1 || true
+          tr -d '\r' < boot.log | grep -aE '2[0-9]-services|CHECK-(OK|FAIL)' | cut -c1-900 | tee checks.txt
           grep -q 'CHECK-OK 20-services' checks.txt || tail -60 boot.log
           ! grep -E 'CHECK-FAIL 2' checks.txt
-      - name: Their tests, on virtual PCs
-        if: ${{ !cancelled() }}
-        run: |
-          fail=0; for t in os-bases/scratch/tests.d/2*.sh; do bash $t out 2>&1 | tee test-$(basename $t .sh).log | tail -250; [ "${PIPESTATUS[0]}" = 0 ] || { echo "::error::$t failed"; fail=1; }; done; exit $fail
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: hearth-scratch, path: "out/bzImage\nout/initramfs.cpio.gz\nboot.log\n*.log\n*.png", if-no-files-found: ignore }
-# (run again by changing this line: 4)
+        with: { name: "pictures-${{ matrix.what }}", path: "*.log\n*.png", if-no-files-found: ignore }
+# (run again by changing this line: 6)

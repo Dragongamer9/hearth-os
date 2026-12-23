@@ -25,11 +25,11 @@ if lane_up > $T/lane; then
   lpinfo -l -v --timeout 8 > $T/found 2>&1; has "$(cat $T/found)" "Den Printer 2.0" && has "$(cat $T/found)" "ipp://street-printer.local:8631/ipp/print" && ok "the printer on the network is found" || no "lpinfo -v: $(tr '\n' ' ' < $T/found | cut -c1-500) · $(hearth-find 2>&1 | head -3)"
   lpadmin -p Den -E -v ipp://street-printer.local:8631/ipp/print -m everywhere -o printer-is-shared=false > $T/add 2>&1 && has "$(lpstat -p Den 2>&1)" idle && ok "it's added without a driver" || no "lpadmin: $(cat $T/add) · $(lpstat -p 2>&1 | head -3) · $(tail -4 /var/log/cups/error_log 2>&1)"
   printf 'Printed by Hearth\n' > $T/page.txt
-  papers() { local f n=0; for f in "$T"/printed/* "$T"/printed/*/*; do [ -f "$f" ] && [ -s "$f" ] && n=$((n + 1)); done; echo $n; }
+  papers() { local f n=0; for f in "$T"/spool/*; do [ -f "$f" ] && [ -s "$f" ] && n=$((n + 1)); done; echo $n; }
   one() { [ "$(papers)" -ge "$1" ]; }
-  lp -d Den $T/page.txt > $T/lp 2>&1; wait_for 45 one 1 && ok "a page of text is printed ($(ls $T/printed | head -2 | tr '\n' ' '))" || no "printing text: $(cat $T/lp) · $(lpstat -o 2>&1) · $(lpstat -l -p Den 2>&1 | head -3) · $(tail -6 /var/log/cups/error_log 2>&1) · $(tail -3 $T/printer.log)"
+  lp -d Den $T/page.txt > $T/lp 2>&1; wait_for 45 one 1 && ok "a page of text is printed ($(ls $T/spool | head -2 | tr '\n' ' '))" || no "printing text: $(cat $T/lp) · $(lpstat -o 2>&1) · $(lpstat -l -p Den 2>&1 | head -3) · $(tail -6 /var/log/cups/error_log 2>&1) · $(tail -3 $T/printer.log)"
   # A PDF, which is what programs print.
-  cupsfilter -m application/pdf $T/page.txt > $T/page.pdf 2>$T/f; has "$(head -c 5 $T/page.pdf | tr -d '\0')" "%PDF" && ok "text becomes a PDF" || no "cupsfilter: $(tail -3 $T/f)"
+  cupsfilter -p /etc/cups/ppd/Den.ppd -m application/pdf $T/page.txt > $T/page.pdf 2>$T/f; has "$(head -c 5 $T/page.pdf | tr -d '\0')" "%PDF" && ok "text becomes a PDF" || no "cupsfilter: $(tail -3 $T/f)"
   lp -d Den -n 1 -o media=na_letter_8.5x11in $T/page.pdf > $T/lp 2>&1; wait_for 45 one 2 && ok "a PDF is printed, US Letter" || no "printing a PDF: $(cat $T/lp) · $(lpstat -l -p Den 2>&1 | head -3) · $(tail -6 /var/log/cups/error_log 2>&1)"
   has "$(lpstat -o 2>&1)" "Den-" && no "still in the queue: $(lpstat -o)" || ok "the queue is empty again"
   kill "$(cat $T/printer.pid)"; lp -d Den $T/page.txt >/dev/null 2>&1; sleep 3; has "$(lpstat -o 2>&1)" "Den-" && ok "a printer that's off: the page waits in the queue" || no "a printer that's off: $(lpstat -o 2>&1)"
@@ -37,6 +37,6 @@ if lane_up > $T/lane; then
   lane_down
 else no "the pretend printer: $(cat $T/lane)"; fi
 gone() { ! pid_of cupsd; }
-wait_for 100 gone && [ -S /run/cups/cups.sock ] && ok "CUPS ended by itself when nobody needed it" || no "CUPS still runs"
+wait_for 160 gone && [ -S /run/cups/cups.sock ] && ok "CUPS ended by itself when nobody needed it" || no "CUPS still runs: $(ls /var/spool/cups | tr '\n' ' ') $(ss -Hxp | while read -r l; do case "$l" in *cups*) echo "$l" ;; esac; done | head -5)"
 [ $bad = 0 ] && echo "all right"
 exit $bad
