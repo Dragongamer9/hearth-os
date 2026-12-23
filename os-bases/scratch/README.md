@@ -99,6 +99,27 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 9. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
 10. A spare device (the owner's pick), then side by side with the Debian edition.
 
+## Qt, Quickshell, Python (the qt part)
+
+What Mantel stands on, and Mantel itself. Recipes: `recipes/list.d/10-qt.list` (text and pictures: harfbuzz, FreeType again with it,
+ICU, libpng, libjpeg-turbo, libwebp; Qt 6.8.3; then fribidi, cairo, pango, libxml2, gdk-pixbuf, librsvg), `25-qt-python.list` (Python
+3.13 with gi, dbus, evdev and yaml; GNU's grep, sed, gawk, tar, gzip, find...; jq, lspci; the clipboard, typing, screenshot, screen and
+brightness tools; xdg-utils; foot, the terminal to fall back on; Breeze's pointer and icons), `90-qt-shell.list` (Quickshell 0.3.2, last,
+because it uses the session part's PAM and polkit).
+
+- **Qt's version** is the one Hearth OS on Debian has (trixie's 6.8), so Mantel draws the same. Quickshell uses Qt's private parts: it has to be
+  built again with every new Qt (changing qt.sh or a Qt line does that for Qt; bump Quickshell's line too).
+- **Qt is built twice** (`recipes/build.d/qt.sh`): for the build machine first (`out/host/qt`: moc, qsb, qmlcachegen..., kept with BUILT), then
+  for Hearth, with Mesa's OpenGL ES, Vulkan and Wayland, and no X11. Python the same (`out/host/python`).
+- **`out/bin/hearth-python3`** runs Hearth's own Python on the build machine (Hearth's glibc is the build machine's version): use it to build
+  Python modules.
+- **Quickshell** has the Debian edition's options (no Hyprland, no i3, no crash handler), and no X11.
+- **Programs**: `qt/programs.list` has every program Mantel and its helpers start: there (`have`), another part's, or missing and what that
+  means. `qt/programs.py` reads them from the source; the test fails when Mantel starts using one that isn't on the list.
+- **Fonts**: `qt/fonts.list` (font files as their makers release them, pinned and checked). Prebuilt: fonts are drawn, not compiled.
+- **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
+  styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
+
 ## What's Rust
 
 Everything Hearth writes, and the Rust versions of standard parts where they're good: uutils coreutils, sudo-rs.
