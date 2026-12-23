@@ -381,7 +381,7 @@ fn ptt(a: &App) -> El<'_> {
     let here = std::env::var("HEARTH_WM").map(|w| w == "kwin").unwrap_or(false) && !plasma();
     let mut c = crate::widgets::Secs::on(a, 0).spacing(10.0);
     if !here {
-        c = c.push(card(&p, column![ts("Push to talk needs Mantel on KWin", sz(15.0), p.text), t("It runs in Hearth's own desktop. KDE Plasma has no push to talk of its own, so it's off here; your key is kept for Mantel.", sz(13.0), p.muted)].spacing(4.0)));
+        c = c.push(card(&p, column![ts("Not on Hearth's desktop yet", sz(15.0), p.text), t("Hearth's desktop can't tell yet when a held key is let go. Your key is kept for when it can.", sz(13.0), p.muted)].spacing(4.0)));
     }
     c = c.push(head(&p, "Push to talk"));
     c = c.push(srow(&p, G::Sound, "Push to talk", if on { format!("Your microphone is muted. Hold {label} to talk") } else { "Mute the microphone unless you hold a key".to_string() }, switch(&p, on, if here || on { Some(Msg::Desk(json!({"pttOn": !on}), Ex::none())) } else { None })));

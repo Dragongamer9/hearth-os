@@ -311,6 +311,9 @@ impl App {
             nav::set_in_page(true);
         }
         let mut tasks = vec![info(), history(), t, pcs::read()];
+        if a.window.is_none() {
+            tasks.push(frame::show_section(a.cat));
+        }
         if let Some(f) = pics::load(vec![(a.sh.face.clone(), pics::ROUND)]) {
             tasks.push(Task::perform(f, |_| Msg::Face));
         }
@@ -685,7 +688,7 @@ fn list_step(a: &mut App, d: i32) -> Task<Msg> {
     } else {
         let to = (a.cat as i32 + d).clamp(0, registry::CATEGORIES.len() as i32 - 1) as usize;
         if to != a.cat {
-            update(a, Msg::Cat(to))
+            Task::batch([update(a, Msg::Cat(to)), frame::show_section(to)])
         } else {
             Task::none()
         }

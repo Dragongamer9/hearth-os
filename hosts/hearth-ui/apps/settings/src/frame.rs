@@ -76,6 +76,51 @@ pub fn page_glyph(id: &str) -> G {
         "scanners" => G::Camera,
         "scan-pdf" => G::Folder,
         "thunderbolt" => G::Rocket,
+        "clipboard" => G::Doc,
+        "search" => G::Search,
+        "windows" => G::Columns,
+        "desktop-layout" => G::Grid,
+        "bar-dock" => G::Menu,
+        "glass" => G::Drop,
+        "wallpaper-more" => G::Picture,
+        "my-looks" => G::Leaf,
+        "fonts" => G::Pencil,
+        "look-more" => G::Maximize,
+        "firebox" => G::Flame,
+        "info-sensors" => G::Thermo,
+        "drivers" => G::Cog,
+        "boot" | "startup-animation" => G::Play,
+        "winapps" => G::Restore,
+        "defaults" => G::Arrow,
+        "file-types" => G::Doc,
+        "menu-editor" => G::Pencil,
+        "browser" => G::Globe,
+        "autostart" => G::Power,
+        "services" => G::Tasks,
+        "app-permissions" | "vaults" => G::Shield,
+        "passwords" => G::User,
+        "recent-files" => G::Clock,
+        "firmware-history" => G::Clock,
+        "language-packs" => G::Down,
+        "spellcheck" => G::Check,
+        "region" | "languages" => G::Globe,
+        "input-methods" => G::Keyboard,
+        "game-mode" => G::Play,
+        "gameperf" => G::Rocket,
+        "steam" => G::Grid,
+        "games" => G::Store,
+        "savedgames" | "saves-sync" => G::Sync,
+        "discord" => G::Users,
+        "sec-link" => G::Users,
+        "devices" => G::Pulse,
+        "sec-remote" => G::Pad,
+        "remote" => G::Wifi,
+        "remote-desktop" => G::Display,
+        "family" => G::Users,
+        "sec-ai" => G::Asterisk,
+        "claude" | "chatgpt" => G::User,
+        "ai-describe" => G::Pencil,
+        "ai-models" => G::Drive,
         _ => p.map(|p| cat_glyph(p.cat)).unwrap_or(G::Gear),
     }
 }
@@ -300,6 +345,13 @@ fn with_dialogs<'a>(a: &'a App, base: Element<'a, Msg>) -> Element<'a, Msg> {
 
 // ------------------------------------------------------------------ A: keyboard and mouse
 
+/// The list of sections, so the open one is always in view (a link into "Help", LB / RB past the bottom).
+pub const RAIL: &str = "settings-sections";
+pub fn show_section(cat: usize) -> iced::Task<Msg> {
+    let y = cat as f32 / (CATEGORIES.len().max(2) - 1) as f32;
+    iced::widget::operation::snap_to(iced::widget::Id::new(RAIL), iced::widget::operation::RelativeOffset { x: None, y: Some(y) })
+}
+
 /// The pages in a window of its own: Home server's, or the one page of an app's settings.
 pub fn window_pages(w: &str) -> Vec<&'static registry::Page> {
     if w == "hs" {
@@ -395,7 +447,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         let line = row![mark, glyph(cat_glyph(id), if on { p.accent } else { p.muted }, 18.0, 1.8), t1(*label, 15.0, p.text)].spacing(14.0).align_y(iced::Center);
         let bg = if on { Pal::mix(rail_bg, p.text, 0.07) } else { Color::TRANSPARENT };
         cats = cats.push(
-            mouse_area(container(line).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 4.0 }).width(Length::Fill).style(row_style(p, bg, p.r(8.0), on && ring)))
+            mouse_area(container(line).padding(Padding { top: 6.0, right: 12.0, bottom: 6.0, left: 4.0 }).width(Length::Fill).style(row_style(p, bg, p.r(8.0), on && ring)))
                 .on_press(Msg::Cat(i))
                 .interaction(mouse::Interaction::Pointer),
         );
@@ -409,7 +461,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
     let mut items = vec![
         edit("brand", brand),
         edit("search", search.into()),
-        edit("cats", scrollable(cats).height(Length::Fill).into()),
+        edit("cats", scrollable(cats).id(RAIL).height(Length::Fill).into()),
         edit("title", hearth_ui::studio::made(&a.describe, "window", "title", || crumbs(a))),
         ("page", page_column(a, true).into()),
     ];

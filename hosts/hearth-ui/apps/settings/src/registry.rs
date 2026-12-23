@@ -81,9 +81,10 @@ pub fn parts_of(head: &'static Page) -> Vec<(&'static str, &'static str, &'stati
         "ai" => vec![("sec-ai", "AI on this PC", "What's running, and which AI Hearth uses")],
         "remote-play-desktop" => vec![("sec-remote", "At a glance", "On or off, and who can connect")],
         "link" => vec![("sec-link", "Paired devices", "Every device you've paired, and what it shares"), ("link", "Hearth Link", "Pair, send files, share the clipboard and your games")],
+        "game-mode" => vec![("game-mode", "Game Mode", "Which one, what this PC starts in, Steam and Decky")],
         _ => vec![(head.id, head.label, head.desc)],
     };
-    v.extend(PAGES.iter().filter(|p| p.parent == head.id && !p.hidden && !p.window && here(p.id)).map(|p| (p.id, p.label, p.desc)));
+    v.extend(PAGES.iter().filter(|p| p.parent == head.id && !p.hidden && !p.window && here(p.id)).map(|p| (p.id, p.label.trim_start_matches("Info Center · "), p.desc)));
     v
 }
 

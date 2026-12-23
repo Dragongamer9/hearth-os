@@ -187,7 +187,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
     // KWin's own (zoom tracking, the pointer while zoomed, invert one window): shown only where KWin runs (the owner,
     // Nov 28: every button in Settings has to work; Mantel runs on labwc).
     let live = kw.live();
-    let note = if live { String::new() } else { ". Needs KWin (KDE Plasma's window manager)".to_string() };
+    let note = if live { String::new() } else { ". Not on Hearth's desktop yet".to_string() };
     let ver = kw.ver();
     let needs = |v: u32| -> String { if live && ver > 0 && ver < v { format!(". Needs KWin {}.{} (this is {})", v / 100, v % 100, kw.version()) } else { note.clone() } };
     let can = |v: u32| live && (ver == 0 || ver >= v);
@@ -229,7 +229,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
     for f in filters.iter().filter(|f| *f != "none") {
         let (name, sub) = FILTERS.iter().find(|x| x.0 == f).map(|x| (x.1.to_string(), x.2.to_string())).unwrap_or((f.clone(), String::new()));
         let here = desk.contains(f);
-        let extra = if here { String::new() } else if on_kwin { if f == "grayscale" { ". Needs KWin 6.6 in Desktop Mode".into() } else { ". KWin has no effect for it: Game Mode only".into() } } else if f != "invert-brightness" { ". Not in Desktop Mode on labwc: Mantel on KWin shows it".into() } else { ". Not in Desktop Mode yet: its window manager can't show it".into() };
+        let extra = if here { String::new() } else if on_kwin { if f == "grayscale" { ". Needs KWin 6.6 in Desktop Mode".into() } else { ". KWin has no effect for it: Game Mode only".into() } } else if f != "invert-brightness" { ". Game Mode only for now".into() } else { ". Not in Desktop Mode yet: its window manager can't show it".into() };
         let on = cur == *f;
         c = c.push(irow(&p, Ic::G(G::Palette), name, format!("{sub}{extra}"), switch(&p, on, Some(ch(json!({"filter": if on { "none".to_string() } else { f.clone() }}), true)))));
     }
