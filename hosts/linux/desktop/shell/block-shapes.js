@@ -55,9 +55,9 @@ function readsOf(kind, cfg) {
 var FIELD_WORDS = { title: "a name", value: "a number", line: "a line of text", progress: "how far along it is", state: "how it's going", items: "a list", time: "the time", words: "words of its own" };
 var SHAPES = [
     { id: "card", name: "Card", line: "Hearth's own", needs: [], w: 380, h: 220, grow: 1.25 },
-    { id: "station", name: "Station", line: "a building by the track, with a signal", needs: ["title", "line"], also: ["state"], w: 224, h: 110, grow: 1.25 },
-    { id: "departures", name: "Departure board", line: "a list on flaps", needs: ["items"], also: ["time"], w: 760, h: 300, grow: 1.06 },
-    { id: "train", name: "Train", line: "rolls along as it gets done", needs: ["title", "progress"], also: ["items"], w: 330, h: 90, grow: 1.25 },
+    { id: "station", name: "Station", line: "a building by the track, with a signal", needs: ["title", "line"], also: ["state"], w: 262, h: 101, grow: 1.25 },
+    { id: "departures", name: "Departure board", line: "a list on flaps", needs: ["items"], also: ["time"], w: 766, h: 306, grow: 1.06 },
+    { id: "train", name: "Train", line: "rolls along as it gets done", needs: ["title", "progress"], also: ["items"], w: 480, h: 110, grow: 1.25 },
     { id: "dial", name: "Clock with hands", line: "round, on the wall", needs: ["time"], w: 224, h: 224, grow: 1.25 },
     { id: "pane", name: "Glass pane", line: "one big thing and a line", needs: ["value", "line"], w: 300, h: 170, grow: 1.25 },
     { id: "paper", name: "Paper note", line: "yellow, stuck on", needs: ["words"], w: 300, h: 190, grow: 1.25 },
@@ -153,7 +153,7 @@ function parseWorld(o, id) {
         if (!obj(p) || !goodId(p.id) || seen[p.id] || !shape(p.shape) || !Object.prototype.hasOwnProperty.call(KNOWS, p.kind) || whyNot(p.shape, p.kind)) return;
         seen[p.id] = true;
         var s = shape(p.shape);
-        w.parts.push({ id: p.id, kind: p.kind, shape: s.id, x: num(p.x, 0, 0, SCENE.w), y: num(p.y, 0, 0, SCENE.h), w: num(p.w, s.w, 20, SCENE.w), h: num(p.h, s.h, 20, SCENE.h), cfg: plain(p.cfg) });
+        w.parts.push({ id: p.id, kind: p.kind, shape: s.id, x: num(p.x, 0, 0, SCENE.w), y: num(p.y, 0, 0, SCENE.h), w: num(p.w, s.w, 20, SCENE.w), h: num(p.h, s.h, 20, SCENE.h), cfg: plain(p.cfg), or: Object.prototype.hasOwnProperty.call(KNOWS, p.or) && !whyNot(p.shape, p.or) ? p.or : "" });
     });
     (Array.isArray(o.trains) ? o.trains : []).slice(0, 6).forEach(function (t) {
         if (!obj(t) || !track(t.track)) return;
@@ -174,29 +174,32 @@ function trainsFor(world, jobs) {
 
 // ---- a room's world (blocks.json "s:<room>|desktop": { world }; "" or missing: every room's, "plain": Hearth's own here).
 // A world's blocks are a surface of their own, "world.<id>", so the room's own blocks are never touched: taking the world
-// off shows them again exactly as they were. of: the block on the desktop whose settings this one shows and changes.
+// off shows them again exactly as they were.
 function worldOf(parsed, room) {
     var get = function (r) { var s = parsed && parsed.rooms && parsed.rooms[r] && parsed.rooms[r].desktop; return s && typeof s.world === "string" ? s.world : ""; };
     var mine = get(room);
     return mine === "plain" ? "" : mine || (get("*") === "plain" ? "" : get("*"));
 }
 function surfaceOf(id) { return "world." + id; }
-// A world's blocks for a room that has never had it: its own parts, each one that is already on the desktop shown from there.
+// Kinds with something of yours in them: in a world they show, and change, the one already on this room's desktop.
+var YOURS = ["note", "fixlist", "folder", "photos", "timer", "print", "calendar"];
+// A world's blocks for a room that has never had it. A part can say what to be instead ("or") when the desktop has that one.
 function seed(world, desktop) {
-    var used = {};
+    var has = function (k) { return (desktop || []).some(function (b) { return b.kind === k; }); };
     return world.parts.map(function (p) {
-        var twin = (desktop || []).filter(function (b) { return b.kind === p.kind && !used[b.id] && ["app", "clock", "weather"].indexOf(b.kind) < 0; })[0];
-        if (twin) used[twin.id] = true;
-        var cfg = {}; for (var k in p.cfg) cfg[k] = p.cfg[k];
-        if (twin) cfg.of = twin.id;
-        return { id: p.id, kind: p.kind, shape: p.shape, page: 0, x: p.x, y: p.y, w: p.w, h: p.h, float: true, items: [], cfg: cfg, from: null };
+        var cfg = {}, kind = p.or && !has(p.kind) && has(p.or) ? p.or : p.kind;
+        for (var k in p.cfg) cfg[k] = p.cfg[k];
+        if (YOURS.indexOf(kind) >= 0) cfg.of = "desk";
+        return { id: p.id, kind: kind, shape: p.shape, page: 0, x: p.x, y: p.y, w: p.w, h: p.h, float: true, items: [], cfg: cfg, from: null };
     });
 }
+// The block on the desktop a world's block stands for (its settings are the desktop's; the world only adds its own look).
+function twin(b, desktop) { return b && b.cfg && b.cfg.of === "desk" ? (desktop || []).filter(function (d) { return d.kind === b.kind; })[0] || null : null; }
 // The blocks of your desktop this world doesn't show (they're all still there, and can be put in it).
 function waiting(desktop, inWorld) {
     var got = {};
-    (inWorld || []).forEach(function (b) { if (b.cfg && b.cfg.of) got[b.cfg.of] = true; got["kind:" + b.kind] = true; });
-    return (desktop || []).filter(function (b) { return !got[b.id] && !(got["kind:" + b.kind] && ["clock", "weather"].indexOf(b.kind) >= 0); });
+    (inWorld || []).forEach(function (b) { got[b.kind] = true; });
+    return (desktop || []).filter(function (b) { return !got[b.kind]; });
 }
 // Where a world's block is drawn on a screen W × H (logical pixels): its middle moves with the picture behind it (which is
 // stretched to the screen), and its size follows the smaller side, a little bigger where it would be hard to read and with

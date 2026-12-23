@@ -45,6 +45,17 @@ Singleton {
     }
     function key(r) { return [r.id, r.name, r.genericName, r.comment, r.icon, r.noDisplay, r.execString, r.startupClass,
                               r.keywords.join(";"), r.categories.join(";")].join("\u0001"); }
+    // Your app for a job, by what apps say they are (a world's "mail station"): "mail", "browser", "files", "photos", "music".
+    // Hearth's own first, then the first one there is; "" when there's none.
+    readonly property var roles: ({ mail: "Email", browser: "WebBrowser", files: "FileManager", photos: "Photography", music: "Audio" })
+    function role(r) {
+        void rev;
+        const c = roles[r];
+        if (!c) return "";
+        const l = values.filter(e => !e.noDisplay && (e.categories || []).indexOf(c) >= 0);
+        const own = l.find(e => /hearth/i.test(e.id));
+        return own || l[0] ? (own || l[0]).id : "";
+    }
     function byId(id) {
         const k = str(id).replace(/\.desktop$/, "");
         if (!k) return null;

@@ -1,0 +1,136 @@
+{
+ "format": 1,
+ "name": "The glass years",
+ "line": "Mid-2000s PC: glassy windows,",
+ "line2": "gadgets down the side",
+ "known": true,
+ "scene": "scene.svg",
+ "picture": "picture.jpg",
+ "ground": "#12324f",
+ "menu": "classic",
+ "icons": 190,
+ "colors": {
+  "ink": "#0b2433"
+ },
+ "bar": {
+  "look": "glass",
+  "h": 80,
+  "art": {
+   "hearth-files": "files.svg",
+   "hearth-browser": "browser.svg",
+   "hearth-photos": "photos.svg",
+   "hearth-gamestore": "store.svg",
+   "hearth-controller-lab": "games.svg",
+   "hearth-player": "music.svg",
+   "role.mail": "mail.svg",
+   "role.browser": "browser.svg",
+   "role.files": "files.svg",
+   "role.photos": "photos.svg",
+   "role.music": "music.svg"
+  }
+ },
+ "parts": [
+  {
+   "id": "files",
+   "kind": "drive",
+   "shape": "icon",
+   "x": 30,
+   "y": 50,
+   "w": 130,
+   "h": 130,
+   "cfg": {
+    "title": "Files",
+    "art": "files.svg"
+   }
+  },
+  {
+   "id": "photos",
+   "kind": "newpics",
+   "shape": "icon",
+   "x": 30,
+   "y": 200,
+   "w": 130,
+   "h": 130,
+   "cfg": {
+    "title": "Photos",
+    "art": "photos.svg"
+   }
+  },
+  {
+   "id": "play",
+   "kind": "continue",
+   "shape": "icon",
+   "x": 30,
+   "y": 350,
+   "w": 130,
+   "h": 130,
+   "cfg": {
+    "art": "games.svg"
+   }
+  },
+  {
+   "id": "bin",
+   "kind": "bin",
+   "shape": "icon",
+   "x": 30,
+   "y": 500,
+   "w": 130,
+   "h": 130,
+   "cfg": {
+    "title": "Bin",
+    "art": "bin.svg"
+   }
+  },
+  {
+   "id": "clock",
+   "kind": "clock",
+   "shape": "dial",
+   "x": 1628,
+   "y": 53,
+   "w": 224,
+   "h": 224,
+   "cfg": {
+    "side": "right"
+   }
+  },
+  {
+   "id": "weather",
+   "kind": "weather",
+   "shape": "pane",
+   "x": 1590,
+   "y": 310,
+   "w": 300,
+   "h": 170,
+   "cfg": {
+    "side": "right"
+   }
+  },
+  {
+   "id": "notes",
+   "kind": "note",
+   "or": "fixlist",
+   "shape": "paper",
+   "x": 1590,
+   "y": 505,
+   "w": 300,
+   "h": 190,
+   "cfg": {
+    "title": "Notes",
+    "side": "right"
+   }
+  },
+  {
+   "id": "printer",
+   "kind": "print",
+   "shape": "meter",
+   "x": 1590,
+   "y": 720,
+   "w": 300,
+   "h": 150,
+   "cfg": {
+    "title": "Printer",
+    "side": "right"
+   }
+  }
+ ]
+}

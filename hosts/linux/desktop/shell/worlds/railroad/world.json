@@ -1,0 +1,131 @@
+{
+ "format": 1,
+ "name": "The model railroad",
+ "line": "Every app is a station,",
+ "line2": "trains run when something's moving",
+ "known": false,
+ "scene": "scene.svg",
+ "picture": "picture.jpg",
+ "ground": "#9fbf8f",
+ "menu": "",
+ "icons": -1,
+ "colors": {
+  "cream": "#efe4c8",
+  "ink": "#26332d",
+  "soft": "#5a5136",
+  "red": "#c4402c",
+  "green": "#2f7a55",
+  "yellow": "#e0a02a",
+  "blue": "#2f6187"
+ },
+ "bar": {
+  "look": "levers",
+  "h": 120
+ },
+ "parts": [
+  {
+   "id": "departures",
+   "kind": "calendar",
+   "shape": "departures",
+   "x": 697,
+   "y": 41,
+   "w": 766,
+   "h": 306,
+   "cfg": {
+    "title": "Today",
+    "jobs": true
+   }
+  },
+  {
+   "id": "files",
+   "kind": "drive",
+   "shape": "station",
+   "x": 119,
+   "y": 358,
+   "w": 262,
+   "h": 101,
+   "cfg": {
+    "title": "Files",
+    "say": "{value} on hand",
+    "roof": "red"
+   }
+  },
+  {
+   "id": "play",
+   "kind": "continue",
+   "shape": "station",
+   "x": 919,
+   "y": 528,
+   "w": 262,
+   "h": 101,
+   "cfg": {
+    "roof": "blue"
+   }
+  },
+  {
+   "id": "printers",
+   "kind": "print",
+   "shape": "station",
+   "x": 1609,
+   "y": 318,
+   "w": 262,
+   "h": 101,
+   "cfg": {
+    "title": "Printers",
+    "roof": "yellow"
+   }
+  },
+  {
+   "id": "mail",
+   "kind": "app",
+   "shape": "station",
+   "x": 79,
+   "y": 748,
+   "w": 262,
+   "h": 101,
+   "cfg": {
+    "role": "mail",
+    "title": "Mail",
+    "roof": "green"
+   }
+  },
+  {
+   "id": "photos",
+   "kind": "newpics",
+   "shape": "station",
+   "x": 1654,
+   "y": 718,
+   "w": 262,
+   "h": 101,
+   "cfg": {
+    "title": "Photos",
+    "roof": "red"
+   }
+  }
+ ],
+ "trains": [
+  {
+   "what": [
+    "backup",
+    "copy"
+   ],
+   "track": "M860 640 C720 640 700 470 560 470 H364",
+   "color": "#c4402c",
+   "cars": [
+    "#2f6187",
+    "#2f7a55"
+   ],
+   "sign": true
+  },
+  {
+   "what": [
+    "print"
+   ],
+   "track": "M2100 830 H1480 C1393 830 1368 757 1330 701",
+   "color": "#2f7a55",
+   "cars": [
+    "#e0a02a"
+   ]
+  }
+ ]
+}

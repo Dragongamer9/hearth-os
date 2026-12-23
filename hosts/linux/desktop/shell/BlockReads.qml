@@ -144,6 +144,7 @@ Singleton {
     FileView {
         id: backupFile
         path: "/var/lib/hearth/home-server-backups.json"
+        printErrors: false                            // (no home server here: no backup to show)
         watchChanges: true
         onFileChanged: if (rd.wantsJobs) reload()
         onLoaded: { let j = {}; try { j = JSON.parse(text()).jobs || {}; } catch (e) {} rd.backupSays = Object.keys(j).some(k => j[k] && j[k].running === true); if (!rd.backupSays) rd.backupOn = false; else backupCheck.running = true; }

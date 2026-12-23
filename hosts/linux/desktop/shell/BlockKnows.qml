@@ -69,7 +69,7 @@ Item {
     Timer { interval: 1000; repeat: true; running: kn.live && !!kn.player && kn.player.isPlaying; onTriggered: kn.playedFor = kn.player.position }   // (only while it plays)
 
     // ---- the app a block stands for: open windows, what's waiting from it, when you last opened it
-    readonly property var entry: { if (kind !== "app") return null; void AppEntries.rev; const id = String(cfg.app || ""); return id ? AppEntries.byId(id) || AppEntries.byId(id.replace(/\.desktop$/, "")) : null; }
+    readonly property var entry: { if (kind !== "app") return null; void AppEntries.rev; const id = String(cfg.app || (cfg.role ? AppEntries.role(cfg.role) : "")); return id ? AppEntries.byId(id) || AppEntries.byId(id.replace(/\.desktop$/, "")) : null; }
     readonly property var wins: entry ? (WinList.toplevels ? WinList.toplevels.values : []).filter(t => { const e = AppIcons.entryFor(t.appId); return e && e.id === entry.id || AppIcons.ownName(t.title) === entry.id; }) : []
     readonly property int waiting: {
         if (!entry) return 0;
@@ -178,7 +178,7 @@ Item {
         }
         case "continue": {
             const l = BlockReads.games, g = l[0];
-            return { title: g ? g.title : "Games", line: g ? "Played " + S.ago(g.lastPlayed, now.getTime()) : BlockReads.gamesRead ? "Games you play show here" : "Looking…", state: g ? "ok" : "off", items: l.map(x => ({ title: x.title, line: "Played " + S.ago(x.lastPlayed, now.getTime()), when: "", game: x.id })),
+            return { title: g ? g.title : "Games", line: g ? "Played " + S.ago(g.lastPlayed, now.getTime()) : BlockReads.gamesRead ? "Nothing played yet" : "Looking…", state: g ? "ok" : "off", items: l.map(x => ({ title: x.title, line: "Played " + S.ago(x.lastPlayed, now.getTime()), when: "", game: x.id })),
                      facets: l.map(x => x.title + ": played " + S.ago(x.lastPlayed, now.getTime())), can: g ? [{ id: "play-game", label: "Play " + g.title }] : [{ id: "game-mode", label: "Open Game Mode" }] };
         }
         case "friends": {
@@ -189,9 +189,9 @@ Item {
             return { title: cfg.label || "Timer", value: timerDone ? "Done" : mmss(remaining), line: endsAt > 0 ? "Counting down" : timerDone ? "Time's up" : "Not started", progress: endsAt > 0 ? 1 - remaining / Math.max(1, minutes * 60000) : timerDone ? 1 : 0, state: endsAt > 0 ? "busy" : timerDone ? "wait" : "off",
                      facets: [timerDone ? "Done" : mmss(remaining) + " left"], can: timerDone ? [{ id: "Reset", label: "Reset" }] : [{ id: "Start", label: endsAt > 0 ? "Pause" : "Start" }, { id: "+1 min", label: "+1 min" }] };
         case "app": {
-            const id = String(cfg.app || ""), at = Number((DeskState.recentAt || {})[id] || (DeskState.recentAt || {})[id + ".desktop"] || 0) * 1000;
-            if (!entry) return { title: cfg.title || "An app", line: id ? "Not installed" : "Pick an app in its options", state: "off", can: id ? [{ id: "store", label: "Get it in the Hearth Store" }] : [], facets: [] };
-            return { title: entry.name, icon: entry.icon || "", value: waiting, line: waiting > 0 ? waiting + " waiting" : wins.length ? "Open now" : at > 0 ? "Opened " + S.ago(at, now.getTime()) : "Ready", state: waiting > 0 ? "wait" : wins.length ? "busy" : "ok",
+            const id = String(cfg.app || (entry ? entry.id : "")), at = Number((DeskState.recentAt || {})[id] || (DeskState.recentAt || {})[id + ".desktop"] || 0) * 1000;
+            if (!entry) return { title: cfg.title || "An app", line: id ? "Not installed" : cfg.role ? "No app for it yet" : "Pick an app in its options", state: "off", can: id || cfg.role ? [{ id: "store", label: "Get it in the Hearth Store" }] : [], facets: [] };
+            return { title: cfg.title || entry.name, icon: entry.icon || "", value: waiting, line: waiting > 0 ? waiting + " waiting" : wins.length ? "Open now" : at > 0 ? "Opened " + S.ago(at, now.getTime()) : "Ready", state: waiting > 0 ? "wait" : wins.length ? "busy" : "ok",
                      facets: [wins.length ? wins.length + (wins.length === 1 ? " window open" : " windows open") : "Not open"].concat(waiting > 0 ? [waiting + " waiting"] : []).concat(at > 0 ? ["Opened " + S.ago(at, now.getTime())] : []), can: [{ id: "open-app", label: wins.length ? "Go to it" : "Open it" }] };
         }
         case "print": {
