@@ -211,7 +211,7 @@ because it uses the session part's PAM and polkit).
 What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
 Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
 (Rust), which answers to the names systemd's small services, power-profiles-daemon, rtkit and udisks have, so Settings, Files and Mantel find
-what they ask for. What you choose is kept in `/var/lib/hearth/system` and `/var/lib/NetworkManager`, on the data partition. Checked by
+what they ask for. What you choose is kept in `/etc`, `/var/lib/hearth/system` and `/var/lib/NetworkManager`, on the data partition. Checked by
 `checks.d/20-services.sh` (inside the system: wired, https and a refused certificate, Wi-Fi and Bluetooth with the kernel's pretend cards,
 sound recorded back, the firewall from another network) and `tests.d/20-services.sh` (a restart keeps all of it).
 

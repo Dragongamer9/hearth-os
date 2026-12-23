@@ -8,8 +8,8 @@
 //!   timedatectl, localectl, hostnamectl, powerprofilesctl, brightnessctl, udisksctl, ufw, busctl
 //!                                  the tools Settings and Mantel call: the same program by another name (cli.rs...)
 //!
-//! What a person chose is in /var/lib/hearth/system, on the data partition, so both system slots share it; /etc has
-//! links there (the system itself is read-only). Files are written whole or not at all, with the one before kept
+//! What a person chose is in /etc and /var/lib/hearth/system, both kept on the data partition, so both system slots share
+//! it. Files are written whole or not at all, with the one before kept
 //! (.bak); one that can't be read is never replaced by defaults.
 
 mod auth;

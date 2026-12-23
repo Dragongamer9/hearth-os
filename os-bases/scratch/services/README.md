@@ -10,7 +10,8 @@ drives, the firewall. `*.service` are what hearth-init starts; `user/*.service` 
 - **hearth-sys** answers to the names Hearth's Settings, Files and Mantel ask on Debian: timedate1, locale1, hostname1,
   power-profiles-daemon's two, RealtimeKit1, and the part of UDisks2 that opens, closes and ejects drives and disc images
   (erasing and formatting are refused: not made yet). It's also timedatectl, localectl, hostnamectl, powerprofilesctl, brightnessctl,
-  udisksctl, busctl and ufw. Choices are kept in `/var/lib/hearth/system`; `/etc` leads there.
+  udisksctl, busctl and ufw. Choices are kept in `/etc` (time zone, name, language, keyboard: the installer
+  writes the same files) and `/var/lib/hearth/system`, both on the data partition.
 - **Firewall**: the kernel's nftables, on from the first start; only Hearth Link is let in, and only from the home network.
 - **Rights**: each service gets only what it needs (`hearth-sys run USER RIGHTS -- PROGRAM`).
 - **Sound over Bluetooth**: SBC, aptX (libfreeaptx), LDAC (its sending side) and LC3. Not AAC: the only good encoder's

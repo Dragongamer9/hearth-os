@@ -1,6 +1,6 @@
 //! org.freedesktop.timedate1: the time zone, the clock, and keeping it right from the internet (ntp-daemon, ntpd-rs, run
-//! as its own user with only the right to set the clock). The time zone is a link, /var/lib/hearth/system/localtime,
-//! where /etc/localtime leads; automatic time on or off is time.json there.
+//! as its own user with only the right to set the clock). The time zone is where the link
+//! /etc/localtime leads; automatic time on or off is /var/lib/hearth/system/time.json.
 
 use crate::{auth, store};
 use std::os::unix::fs::symlink;
@@ -43,7 +43,6 @@ pub fn set_zone(z: &str) -> Result<(), String> {
         return Err(format!("Invalid or not installed time zone '{z}'"));
     }
     let link = store::file("localtime");
-    std::fs::create_dir_all(store::at(store::DIR)).map_err(|e| e.to_string())?;
     let tmp = link.with_extension("new");
     let _ = std::fs::remove_file(&tmp);
     symlink(Path::new(ZONEINFO).join(z), &tmp).map_err(|e| e.to_string())?;
