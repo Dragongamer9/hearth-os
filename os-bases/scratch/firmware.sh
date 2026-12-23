@@ -18,9 +18,7 @@ fetch() { # url sha256 file
 if [ ! -d "$keep" ] || [ ! -s "$out/ucode.img" ]; then
   rm -rf "$out"/firmware-*
   work="$out/firmware-work"; mkdir -p "$work/own"; cd "$work"
-  curl -fsSLO --retry 3 "https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$ver.tar.xz"
-  curl -fsSLO --retry 3 "https://cdn.kernel.org/pub/linux/kernel/firmware/sha256sums.asc"
-  grep " linux-firmware-$ver.tar.xz\$" sha256sums.asc | sha256sum -c -
+  fetch "https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$ver.tar.xz" "$(get version 3)" "linux-firmware-$ver.tar.xz"
   tar xf "linux-firmware-$ver.tar.xz"; rm "linux-firmware-$ver.tar.xz"
   v="$(get sof-bin 2)"; fetch "https://github.com/thesofproject/sof-bin/releases/download/v$v/sof-bin-$v.tar.gz" "$(get sof-bin 3)" sof.tgz
   v="$(get wireless-regdb 2)"; fetch "https://cdn.kernel.org/pub/software/network/wireless-regdb/wireless-regdb-$v.tar.xz" "$(get wireless-regdb 3)" regdb.txz
