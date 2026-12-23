@@ -47,6 +47,18 @@ wifi() {
   # A hotspot of your own (Mantel's switch), then back.
   nmcli -w 30 device wifi hotspot ifname wlan0 ssid HearthSpot password "come on in" >$T/w 2>&1 && pid_of dnsmasq >/dev/null && ok "a hotspot starts" || no "a hotspot: $(cat $T/w)"
   nmcli connection delete id Hotspot >/dev/null 2>&1; nmcli connection delete id "Hearth Test" >/dev/null 2>&1
+  # A work or school network: a name and password, or a certificate; and never one that isn't who it says it is.
+  work_up > $T/work || { no "work Wi-Fi: $(cat $T/work)"; return; }
+  seen2() { nmcli device wifi rescan 2>/dev/null; has "$(nmcli -t -f SSID,SECURITY device wifi list 2>/dev/null)" "Hearth Work:WPA2 802.1X"; }
+  wait_for 40 seen2 || no "work Wi-Fi: not in the list: $(nmcli -t -f SSID,SECURITY device wifi list | tr '\n' ' ')"
+  work() { # name, what else
+    local n="$1"; shift; nmcli connection delete id "$n" >/dev/null 2>&1
+    nmcli connection add type wifi con-name "$n" ifname wlan0 ssid "Hearth Work" autoconnect no wifi-sec.key-mgmt wpa-eap "$@" >$T/w 2>&1 && nmcli -w 40 connection up id "$n" >>$T/w 2>&1; }
+  work peap 802-1x.eap peap 802-1x.phase2-auth mschapv2 802-1x.identity chris 802-1x.password "work password" 802-1x.ca-cert $T/w-ca.pem 802-1x.domain-suffix-match work.test && ping -c 2 -W 3 -I wlan0 10.77.0.1 >/dev/null 2>&1 && ok "work Wi-Fi: joined with a name and password" || no "work Wi-Fi: name and password: $(tail -2 $T/w) · $(tail -4 $T/hostapd.log | tr '\n' ' ')"
+  work tls 802-1x.eap tls 802-1x.identity chris 802-1x.ca-cert $T/w-ca.pem 802-1x.client-cert $T/me.pem 802-1x.private-key $T/me-locked.key 802-1x.private-key-password letmein && ping -c 2 -W 3 -I wlan0 10.77.0.1 >/dev/null 2>&1 && ok "work Wi-Fi: joined with a certificate" || no "work Wi-Fi: certificate: $(tail -2 $T/w) · $(tail -4 $T/hostapd.log | tr '\n' ' ')"
+  work locked 802-1x.eap tls 802-1x.identity chris 802-1x.ca-cert $T/w-ca.pem 802-1x.client-cert $T/me.pem 802-1x.private-key $T/me-locked.key 802-1x.private-key-password wrong && no "work Wi-Fi: joined with the certificate's wrong password" || ok "work Wi-Fi: the certificate's wrong password is refused"
+  work fake 802-1x.eap peap 802-1x.phase2-auth mschapv2 802-1x.identity chris 802-1x.password "work password" 802-1x.ca-cert $T/other-ca.pem && no "work Wi-Fi: it gave the password to a network that isn't who it says" || ok "work Wi-Fi: one that isn't who it says it is isn't joined"
+  for n in peap tls locked fake; do nmcli connection delete id $n >/dev/null 2>&1; done; kill "$(cat $T/hostapd.pid)"
 }
 wifi; kill $srv 2>/dev/null
 

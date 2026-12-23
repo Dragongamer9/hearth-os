@@ -13,6 +13,7 @@ install -m644 "$s"/session/pam.d/* "$r/etc/pam.d/"; install -m644 "$s/session/lo
 cp "$here"/services/*.service "$r/etc/hearth/services/"
 # shellcheck disable=SC1091
 . "$here/parts.d/20-services.sh"
+chmod 4755 "$r/bin/mount" "$r/bin/umount"
 cp "$here"/checks.d/*.sh "$r/usr/share/hearth/checks.d/"; chmod 755 "$r"/usr/share/hearth/checks.d/*.sh
 for c in "$r"/usr/share/hearth/checks.d/*.sh; do case "$(basename "$c")" in 2*) ;; *) rm "$c" ;; esac; done
 (cd "$r" && find . | cpio -o -H newc --quiet -R 0:0 | gzip -4) > "$out/initramfs.cpio.gz"; ls -la "$out/initramfs.cpio.gz"
