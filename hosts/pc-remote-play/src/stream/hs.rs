@@ -22,7 +22,6 @@ static BYTES: AtomicU64 = AtomicU64::new(0);
 static LOST: AtomicU32 = AtomicU32::new(0);
 static GPU: AtomicBool = AtomicBool::new(false);
 static RTT: AtomicU32 = AtomicU32::new(0);
-static ENDED: AtomicBool = AtomicBool::new(false);
 /// Latency, stage by stage (Stats): the PC's own part from its Timing message (microseconds), the network (from the
 /// frame going into the PC's encoder to its last datagram here, on the PC's clock lined up with this one's), decoding.
 static HOST_CAPTURE: AtomicU32 = AtomicU32::new(0);
@@ -33,6 +32,42 @@ static DECODE: Stage = Stage::new();
 static OFFSET: Mutex<Offset> = Mutex::new(Offset::new());
 /// The last Ping, to the microsecond (Ping carries milliseconds).
 static PING_US: AtomicU64 = AtomicU64::new(0);
+
+/// How a stream ended when nobody here pressed End. The first one counts: the PC's own reason was replaced by "ended the
+/// stream" before, and a connection that broke was called the PC ending it.
+#[derive(Debug, Clone, PartialEq)]
+enum Over {
+    /// The PC ended it (Bye).
+    Bye,
+    /// The connection closed with no word from the PC.
+    Lost,
+    /// The PC (or Hearth Link) said why, and at which step.
+    Why(String, u8),
+}
+
+impl Over {
+    fn words(self, pc: &str) -> (String, u8) {
+        match self {
+            Over::Bye => (format!("{pc} ended the stream"), 4),
+            Over::Lost => (format!("The connection to {pc} closed (it was lost, or {pc} stopped it). Try again"), 4),
+            Over::Why(why, step) => (why, step),
+        }
+    }
+}
+
+type Ended = Arc<Mutex<Option<Over>>>;
+
+fn over(e: &Ended, how: Over) {
+    e.lock().unwrap().get_or_insert(how);
+}
+
+/// Stops this stream's own threads however `run` ends.
+struct StopAtEnd(Arc<AtomicBool>);
+impl Drop for StopAtEnd {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
 
 /// A socket that holds a big picture's burst of datagrams (Linux caps it at its own limit).
 fn roomy(sock: &UdpSocket) {
@@ -193,11 +228,15 @@ fn audio_pipeline(channels: u32) -> Result<(gst::Pipeline, gstreamer_app::AppSrc
 /// One Hearth Stream session, from Hearth Link's connection to the end.
 pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> Result<(), (String, u8)> {
     gst::init().map_err(|e| (format!("The player couldn't start ({e})"), 4))?;
-    ENDED.store(false, Ordering::Relaxed);
+    let ended: Ended = Arc::default();
     let at: SocketAddr = r.host.parse().map_err(|_| (format!("Hearth Link gave an address that isn't one ({})", r.host), 1))?;
     let mut s = None;
+    // (Hearth Link's own port on this device: it answers at once or not at all.)
     for _ in 0..30 {
-        match TcpStream::connect_timeout(&at, Duration::from_secs(3)) {
+        if ctl.stop.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        match TcpStream::connect_timeout(&at, Duration::from_millis(500)) {
             Ok(c) => {
                 s = Some(c);
                 break;
@@ -225,6 +264,11 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
     .map_err(|e| (format!("{} stopped answering ({e})", ask.pc), 3))?;
     tx.send(Event::Step(Step::Paired { now: false }));
     tx.send(Event::Step(Step::Starting(30)));
+    // From here End (and a new quality) closes it at once; it waited up to 40 seconds for the PC before.
+    *CTL.lock().unwrap() = Some(s.try_clone().map_err(|e| (e.to_string(), 3))?);
+    if ctl.stop.load(Ordering::Relaxed) {
+        return Ok(());
+    }
     let _ = s.set_read_timeout(Some(Duration::from_secs(40)));
     let mut reader = BufReader::new(s.try_clone().map_err(|e| (e.to_string(), 3))?);
     let (codec, w, h, fps) = loop {
@@ -235,15 +279,22 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
             }
             Ok(Some(Msg::Fail { step, why })) => return Err((why, step.min(5))),
             Ok(_) => continue,
+            Err(_) if ctl.stop.load(Ordering::Relaxed) => return Ok(()),
             Err(e) => return Err((format!("{} didn't start the picture ({e})", ask.pc), 3)),
         }
     };
     if let What::Game(g) = &ask.what {
         tx.send(Event::Step(Step::Starting(50)));
-        crate::link::launch(&ask.id, g).map_err(|e| (format!("{} couldn't start {}: {e}", ask.pc, ask.game), 3))?;
+        // While the picture starts, not before it: a game that takes a while to answer (up to 65 seconds) kept this side
+        // quiet, and the PC gives up on a player it hasn't heard from in 15 ("ended the stream" at step 4).
+        let (id, g, pc, game, ended) = (ask.id.clone(), g.clone(), ask.pc.clone(), ask.game.clone(), ended.clone());
+        let _ = std::thread::Builder::new().name("hs-launch".into()).spawn(move || {
+            if let Err(e) = crate::link::launch(&id, &g) {
+                over(&ended, Over::Why(format!("{pc} couldn't start {game}: {e}"), 3));
+            }
+        });
     }
     tx.send(Event::Step(Step::Starting(70)));
-    *CTL.lock().unwrap() = Some(s.try_clone().map_err(|e| (e.to_string(), 3))?);
     DECODED.store(0, Ordering::Relaxed);
     BYTES.store(0, Ordering::Relaxed);
     LOST.store(0, Ordering::Relaxed);
@@ -264,6 +315,7 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
     let vto = SocketAddr::new(ip, at.port() + hearth_stream::VIDEO_OFF);
     let ato = SocketAddr::new(ip, at.port() + hearth_stream::AUDIO_OFF);
     let stop = Arc::new(AtomicBool::new(false));
+    let _stop = StopAtEnd(stop.clone());
     // The way back for the picture and the sound, kept open.
     {
         let (v, a, stop) = (vsock.try_clone().map_err(|e| (e.to_string(), 4))?, asock.try_clone().map_err(|e| (e.to_string(), 4))?, stop.clone());
@@ -330,7 +382,7 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
     }
     // What the PC says while playing.
     {
-        let tx = tx.clone();
+        let ended = ended.clone();
         std::thread::Builder::new().name("hs-control".into()).spawn(move || {
             let _ = reader.get_ref().set_read_timeout(None);
             loop {
@@ -353,16 +405,23 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
                         crate::log(&format!("Hearth Stream: {why} (step {step})"));
                         // The controls not working isn't the end of the picture: said, and it plays on.
                         if step < 6 {
-                            tx.send(Event::Failed { why, step: step.min(5) });
+                            over(&ended, Over::Why(why, step.min(5)));
                             break;
                         }
                     }
                     Ok(Some(Msg::Bitrate { kbps })) => crate::log(&format!("Hearth Stream: the PC moved to {kbps} kbps")),
-                    Ok(Some(Msg::Bye)) | Err(_) => break,
+                    Ok(Some(Msg::Bye)) => {
+                        over(&ended, Over::Bye);
+                        break;
+                    }
+                    Err(e) => {
+                        crate::log(&format!("Hearth Stream: the connection closed ({e})"));
+                        over(&ended, Over::Lost);
+                        break;
+                    }
                     Ok(_) => {}
                 }
             }
-            ENDED.store(true, Ordering::Relaxed);
         }).map_err(|e| (e.to_string(), 4))?;
     }
     // The controller, straight to the PC; Guide held opens the quick menu instead.
@@ -383,21 +442,30 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
     // Once a second: what arrived, to the PC (it sets the bitrate from it) and to the window.
     let (mut last_d, mut last_b, mut last_l) = (0u32, 0u64, 0u32);
     let mut waited = 0u32;
-    while !ctl.stop.load(Ordering::Relaxed) && !ENDED.load(Ordering::Relaxed) {
-        std::thread::sleep(Duration::from_secs(1));
+    let going = || !ctl.stop.load(Ordering::Relaxed) && ended.lock().unwrap().is_none();
+    while going() {
+        // A second, but over at once when it ends (the next stream may be waiting for this one).
+        let next = Instant::now() + Duration::from_secs(1);
+        while going() && Instant::now() < next {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        if !going() {
+            break;
+        }
         let (d, b, l) = (DECODED.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed), LOST.load(Ordering::Relaxed));
         let kbps = (b.saturating_sub(last_b) * 8 / 1000) as u32;
         let ping_us = clock::now_us();
         PING_US.store(ping_us, Ordering::Relaxed);
         if !say(&Msg::Stats { frames: d.saturating_sub(last_d), lost: l.saturating_sub(last_l), kbps }) || !say(&Msg::Ping { ms: ping_us / 1000 }) {
+            // (Said by the control thread when it knows why.)
+            std::thread::sleep(Duration::from_millis(200));
+            over(&ended, Over::Lost);
             break;
         }
         // No picture after 20 seconds: said plainly, not a spinner forever.
         if !started.load(Ordering::Relaxed) {
             waited += 1;
             if waited >= 20 {
-                end();
-                stop.store(true, Ordering::Relaxed);
                 let _ = vpipe.set_state(gst::State::Null);
                 return Err((format!("No picture came from {} in 20 seconds. Check it's in Desktop Mode, then Try again", ask.pc), 4));
             }
@@ -426,15 +494,14 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
         last_b = b;
         last_l = l;
     }
-    let ended_there = ENDED.load(Ordering::Relaxed) && !ctl.stop.load(Ordering::Relaxed);
-    end();
+    let how = if ctl.stop.load(Ordering::Relaxed) { None } else { ended.lock().unwrap().clone() };
     stop.store(true, Ordering::Relaxed);
     let _ = vpipe.set_state(gst::State::Null);
     if let Some((p, _)) = audio {
         let _ = p.set_state(gst::State::Null);
     }
-    if ended_there {
-        return Err((format!("{} ended the stream", ask.pc), 4));
+    if let Some(how) = how {
+        return Err(how.words(&ask.pc));
     }
     Ok(())
 }
@@ -454,6 +521,18 @@ mod tests {
         let o = super::latency((0, 0, 0), None, Some(2000), None, Some(10));
         assert_eq!(o, Lat { network: Some(5.0), decode: Some(2.0), ..Lat::default() });
         assert_eq!(super::latency((0, 0, 0), None, None, None, None), Lat::default());
+    }
+
+    #[test]
+    fn the_first_reason_is_the_one_shown() {
+        use super::{over, Ended, Over};
+        let e: Ended = Default::default();
+        over(&e, Over::Why("No screen to show".into(), 4));
+        over(&e, Over::Lost);
+        let how = e.lock().unwrap().clone().unwrap();
+        assert_eq!(how.words("chris-hearth"), ("No screen to show".to_string(), 4));
+        assert!(Over::Lost.words("chris-hearth").0.starts_with("The connection to chris-hearth closed"));
+        assert_eq!(Over::Bye.words("chris-hearth").0, "chris-hearth ended the stream");
     }
 
     #[test]

@@ -646,6 +646,7 @@ def awake(sleep=time.sleep, rounds=None):
                 quiet = quiet or now()
                 if holder is not None and now() - quiet >= 120:
                     holder.terminate()
+                    sio.reap(holder)
                     holder = None
                 if not os.path.exists(os.path.join(RUNTIME, 'session.json')) and holder is None:
                     break

@@ -48,7 +48,7 @@ pub fn start() {
         return;
     }
     if let Ok(exe) = std::env::current_exe() {
-        let _ = Command::new(exe).arg("--captions").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        let _ = Command::new(exe).arg("--captions").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(hearth_ui::run::reap);
     }
 }
 

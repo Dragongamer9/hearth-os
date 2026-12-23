@@ -55,6 +55,10 @@ pub enum XMsg {
     Net(Value, String, String, bool),
     NetAnswer(Value, String, bool, Reply),
     NetWake(String, String),
+    /// Windows PCs on the network need Debian's wsdd: ask, get it, and what came of it.
+    WsddAsk,
+    WsddGet,
+    WsddGot(Result<(), String>),
     Auto(Value, bool),
     Sharing(String, Reply),
     Share(String),
@@ -466,6 +470,36 @@ pub fn update(a: &mut App, m: XMsg) -> Task<Msg> {
         XMsg::AdminOff => return set_admin(a, false),
         XMsg::Net(net, u, pw, remember) => return net_open(a, net, u, pw, remember),
         XMsg::NetAnswer(net, u, had, r) => return net_answer(a, net, u, had, r),
+        XMsg::WsddAsk => {
+            a.confirm("Find Windows PCs?", "Windows PCs are found with a small program from Debian (wsdd) that isn't on this PC yet. Getting it asks for the administrator's password once. It only looks while Files looks, and nothing new starts with the PC.", "Get it", Yes::Then(Msg::Fx(XMsg::WsddGet)));
+            if let Some(Overlay::Confirm(c)) = &mut a.overlay {
+                c.danger = false;
+            }
+        }
+        XMsg::WsddGet => {
+            let t = a.say("Getting wsdd from Debian…", false);
+            let get = async {
+                let (tx, rx) = futures::channel::oneshot::channel();
+                let _ = std::thread::Builder::new().name("hearth-files-wsdd".into()).spawn(move || {
+                    let _ = tx.send(wsdd_get());
+                });
+                rx.await.unwrap_or_else(|_| Err("it stopped".into()))
+            };
+            return Task::batch(vec![t, Task::perform(get, |r| Msg::Fx(XMsg::WsddGot(r)))]);
+        }
+        XMsg::WsddGot(Ok(())) => {
+            return Task::perform(backend::call(backend::a(&["devices-refresh"]), 60), |r| {
+                // It's in either way; a look that failed is run again by the sidebar itself.
+                let r = Reply { err: String::new(), ..r };
+                Msg::Did(Then::PlacesToo("Windows PCs that share folders are listed under Network now".into()), r)
+            });
+        }
+        XMsg::WsddGot(Err(e)) => {
+            a.confirm("Windows PCs can't be found yet", &format!("wsdd wasn't put in: {e}. Everything else under Network still works."), "Try again", Yes::Then(Msg::Fx(XMsg::WsddGet)));
+            if let Some(Overlay::Confirm(c)) = &mut a.overlay {
+                c.danger = false;
+            }
+        }
         XMsg::NetWake(device, name) => {
             let n = if name.is_empty() { "it".to_string() } else { name };
             return Task::perform(backend::call(backend::a(&["net-wake", &device]), 30), move |r| {
@@ -498,6 +532,38 @@ pub fn update(a: &mut App, m: XMsg) -> Task<Msg> {
         }
     }
     Task::none()
+}
+
+/// Can Files find Windows PCs here? No when gvfs could look for them (its wsdd backend is in) but wsdd isn't on this PC.
+pub fn wsdd_missing() -> bool {
+    wsdd_missing_in(std::path::Path::new("/"))
+}
+fn wsdd_missing_in(root: &std::path::Path) -> bool {
+    let any = |l: &[&str]| l.iter().any(|p| root.join(p).exists());
+    any(&["usr/libexec/gvfsd-wsdd", "usr/lib/gvfs/gvfsd-wsdd"]) && !any(&["usr/bin/wsdd", "usr/sbin/wsdd", "usr/local/bin/wsdd"])
+}
+/// Debian's wsdd, its own services left off: gvfs starts it only while something looks.
+fn wsdd_get() -> Result<(), String> {
+    crate::debs::get_from_debian("hearth-files-wsdd", "Hearth Files: finds Windows PCs on your network (Debian's wsdd, its service left off)", "wsdd", &["wsdd.service", "wsdd-server.service"])?;
+    if wsdd_missing() { Err("the package went in, but wsdd still isn't there".into()) } else { Ok(()) }
+}
+#[cfg(test)]
+mod wsdd_tests {
+    use super::wsdd_missing_in;
+
+    #[test]
+    fn offered_only_when_gvfs_could_use_it() {
+        let d = std::env::temp_dir().join(format!("hearth-files-wsdd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("usr/libexec")).unwrap();
+        std::fs::create_dir_all(d.join("usr/bin")).unwrap();
+        assert!(!wsdd_missing_in(&d), "no button that couldn't work");
+        std::fs::write(d.join("usr/libexec/gvfsd-wsdd"), "").unwrap();
+        assert!(wsdd_missing_in(&d));
+        std::fs::write(d.join("usr/bin/wsdd"), "").unwrap();
+        assert!(!wsdd_missing_in(&d));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
 
 /// The folder shown changed: its git status, and a tag search waiting for it.

@@ -139,7 +139,7 @@ The installer also has to run it once after deploying (see "Changes needed outsi
 | Steam | `steam-installer` + `steam-devices`, i386 multiarch, licence pre-accepted, `/usr/bin/steam` link | contrib |
 | Game Mode | `gamescope` (Valve's upstream; it has `GAMESCOPECTRL_BASELAYER_WINDOW/APPID`, `GAMESCOPE_FPS_LIMIT`, `GAMESCOPECTRL_REQUEST_SCREENSHOT`, `--mangoapp`; CI checks each one), `mangoapp`, `mangohud`, `gamemode` | trixie-backports (contrib, 3.16.22+) |
 | Handhelds | **Handheld Daemon 4.1.12**: its own venv at `/usr/lib/hhd`, with Debian's python3-evdev/yaml/rich/xlib/serial/pyroute2/gi/dbus; udev rules, `hhd.service` (system-wide, on from the first boot). Also `acpi_call` (Legion Go) and RyzenAdj. | Built from the hhd-dev/hhd tag |
-| Power | `power-profiles-daemon`, only started when HHD is turned off (`/etc/hearth/no-hhd`). HHD provides the same D-Bus service with the device's real limits, and the two can't both run. | main |
+| Power | `power-profiles-daemon`, only started when HHD is turned off (`/etc/hearth/no-hhd`; the Store's Session update writes it once, by itself, on a PC that clearly isn't a handheld: `hearth-machine-fit`). HHD provides the same D-Bus service with the device's real limits, and the two can't both run. | main |
 | Desktop Mode | labwc (backports), Quickshell (built), grim, slurp, brightnessctl, wlr-randr, wlsunset, xdotool, gnome-keyring, portals (wlr + gtk), foot, polkit agent, QML modules | main / builder |
 | App runtime | `libwebkit2gtk-4.1-0`, GStreamer, the Electron libraries Hearth Browser needs | main |
 | System | systemd, NetworkManager, BlueZ, PipeWire + WirePlumber, Flatpak (+ Flathub), udisks2, upower, fwupd, fonts, Plymouth, SDDM | main |

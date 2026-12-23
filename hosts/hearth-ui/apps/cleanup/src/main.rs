@@ -531,7 +531,7 @@ fn open_folder(p: &str) {
     }
     let files = ["hearth-files-app", "xdg-open"];
     for f in files {
-        if std::process::Command::new(f).arg(p).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().is_ok() {
+        if std::process::Command::new(f).arg(p).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_ui::run::reap).is_ok() {
             return;
         }
     }
@@ -588,7 +588,7 @@ fn notify_clean(title: &str, body: &str, button: &str) {
     let pressed = o.map(|o| String::from_utf8_lossy(&o.stdout).trim() == "clean").unwrap_or(false);
     if pressed {
         let me = std::env::current_exe().unwrap_or_else(|_| "hearth-cleanup-app".into());
-        let _ = std::process::Command::new(me).args(["--page", "clean"]).spawn();
+        let _ = std::process::Command::new(me).args(["--page", "clean"]).spawn().map(hearth_ui::run::reap);
     }
 }
 

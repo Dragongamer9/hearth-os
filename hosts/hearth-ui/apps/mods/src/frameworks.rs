@@ -221,7 +221,7 @@ pub fn install(fw: Fw, title: &str, dir: Option<PathBuf>, prefix: Option<PathBuf
         }
         Fw::Redmod => {
             // CD PROJEKT's REDmod is a free DLC of the game on Steam (app 2060310): Steam puts it in.
-            let _ = Command::new("xdg-open").arg("steam://install/2060310").spawn();
+            let _ = Command::new("xdg-open").arg("steam://install/2060310").spawn().map(hearth_ui::run::reap);
             Ok("Steam is putting REDmod in (a free DLC). Once it's there, Play modded runs REDmod's deploy and starts the game with -modded.".into())
         }
         Fw::Fabric => {

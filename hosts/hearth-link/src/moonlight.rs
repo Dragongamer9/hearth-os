@@ -331,7 +331,16 @@ pub async fn serve_tunnel(conn: Connection, base: u16) {
         tokio::spawn(async move {
             let mut h = [0u8; 2];
             if r.read_exact(&mut h).await.is_err() || h[0] != b'T' || h[1] as usize >= tcp.len() { return; }
-            let Ok(t) = tokio::net::TcpStream::connect((Ipv4Addr::LOCALHOST, tcp[h[1] as usize])).await else { return };
+            // Hearth Stream's host was started for this session a moment ago: given up to 6 seconds to open its port (closed
+            // at once before, and the player said the PC didn't start the picture).
+            let until = tokio::time::Instant::now() + Duration::from_secs(if base == STREAM_BASE { 6 } else { 0 });
+            let t = loop {
+                match tokio::net::TcpStream::connect((Ipv4Addr::LOCALHOST, tcp[h[1] as usize])).await {
+                    Ok(t) => break t,
+                    Err(_) if tokio::time::Instant::now() < until => tokio::time::sleep(Duration::from_millis(100)).await,
+                    Err(_) => return,
+                }
+            };
             pump(t, s, r).await;
         });
     }
@@ -595,10 +604,22 @@ pub struct Grant {
     pub notice: Option<std::process::Child>,
     /// Hearth Stream's host, started for this session (none for Sunshine).
     pub stream: Option<std::process::Child>,
+    /// This session's own name, given to the other PC with the yes: an "it ended" is only for the session it names.
+    pub session: String,
+}
+
+/// Is the other PC's "it ended" (moonlight.end) for the session we have open? It's sent in the background after a session
+/// ends and can come after the next one began (Try again, a new quality): it then ended the new one, and Remote Play said
+/// the other PC ended the stream. An older Hearth Link names no session (`said` empty): it closes the connection first, so
+/// one that's still `open` isn't meant.
+fn end_is_for(ours: &str, said: &str, open: bool) -> bool {
+    if said.is_empty() { !open } else { said == ours }
 }
 
 /// This PC connected to another (Moonlight running here).
-pub struct Out { pub gen: u64, pub peer: String, pub name: String, pub conn: Option<Connection>, pub pid: u32, pub started: u64, pub until: u64, pub relay: bool }
+pub struct Out { pub gen: u64, pub peer: String, pub name: String, pub conn: Option<Connection>, pub pid: u32, pub started: u64, pub until: u64, pub relay: bool,
+                 /// The name the other PC gave this session (empty: an older one).
+                 pub session: String }
 
 #[derive(Default)]
 pub struct Moon {
@@ -782,7 +803,10 @@ impl Node {
 
     /// Ends the session on this PC at once: its connections closed (Moonlight's picture stops), the notice gone,
     /// Sunshine's app closed and Sunshine stopped again if it ran only for this.
-    pub fn moon_end(self: &Arc<Self>, why: &str) {
+    pub fn moon_end(self: &Arc<Self>, why: &str) { self.moon_end_with(why, false); }
+
+    /// `again`: the same PC is connecting again right now, so Sunshine isn't stopped under its new session.
+    fn moon_end_with(self: &Arc<Self>, why: &str, again: bool) {
         let g = crate::lock(&self.moon.grant).take();
         let Some(mut g) = g else { return };
         for c in &g.conns { c.close(VarInt::from_u32(0), b"sharing stopped"); }
@@ -791,11 +815,11 @@ impl Node {
         let _ = std::fs::remove_file(runtime_file());
         eprintln!("hearth-link: moonlight: {} ({}): session ended: {why}", g.name, g.peer.get(..8).unwrap_or(""));
         self.moon_said(format!("{}: {why}", g.name));
-        let peer = g.peer.clone();
+        let (peer, session) = (g.peer.clone(), g.session.clone());
         let n = self.clone();
         tokio::spawn(async move {
-            let _ = tokio::task::spawn_blocking(|| helper(&["family", "idle"], 40)).await;
-            let _ = tokio::time::timeout(Duration::from_secs(8), n.request(&peer, &json!({"op": "moonlight.end"}))).await;
+            if !again && crate::lock(&n.moon.grant).is_none() { let _ = tokio::task::spawn_blocking(|| helper(&["family", "idle"], 40)).await; }
+            let _ = tokio::time::timeout(Duration::from_secs(8), n.request(&peer, &json!({"op": "moonlight.end", "session": session}))).await;
         });
     }
 
@@ -845,9 +869,12 @@ impl Node {
                 Err("Moonlight didn't ask this PC's Sunshine to pair".into())
             }
             "moonlight.end" => {
-                if crate::lock(&self.moon.grant).as_ref().map(|g| g.peer == peer).unwrap_or(false) { self.moon_end("they disconnected"); }
+                let said = req["session"].as_str().unwrap_or("");
+                // (An older one names no session; it was always about the one it had here.)
+                if crate::lock(&self.moon.grant).as_ref().map(|g| g.peer == peer && end_is_for(&g.session, said, false)).unwrap_or(false) { self.moon_end("they disconnected"); }
                 // The other PC ended our connection to it.
-                let ours = crate::lock(&self.moon.out).as_ref().map(|o| o.peer == peer).unwrap_or(false);
+                let ours = crate::lock(&self.moon.out).as_ref().map(|o| o.peer == peer
+                    && end_is_for(&o.session, said, o.conn.as_ref().map(|c| c.close_reason().is_none()).unwrap_or(false))).unwrap_or(false);
                 if ours { self.moon_disconnect("stopped sharing"); }
                 Ok(json!({"ok": true}))
             }
@@ -884,7 +911,7 @@ impl Node {
         if let Some(g) = crate::lock(&self.moon.grant).as_ref() {
             if g.peer != peer { return Err(format!("Someone else is connected to {me} right now. Try again later")); }
         }
-        if crate::lock(&self.moon.grant).as_ref().map(|g| g.peer == peer).unwrap_or(false) { self.moon_end("they connected again"); }
+        if crate::lock(&self.moon.grant).as_ref().map(|g| g.peer == peer).unwrap_or(false) { self.moon_end_with("they connected again", true); }
         if self.moon.asking.swap(true, Ordering::SeqCst) { return Err(format!("{me} is asking about another connection. Try again in a minute")); }
         let answer = if person.always { ("allow".to_string(), String::new()) } else {
             let (w, wh, l) = (who.clone(), person.what.clone(), person.limit);
@@ -927,7 +954,8 @@ impl Node {
         let gen = self.moon.gen.fetch_add(1, Ordering::SeqCst) + 1;
         // (Your own device: no notice. It would sit over the game you're playing from the other PC.)
         let notice = if mine { None } else { let (w, wh) = (who.clone(), person.what.clone()); tokio::task::spawn_blocking(move || show_notice(&w, &wh, until)).await.ok().flatten() };
-        let g = Grant { gen, peer: peer.to_string(), name: who.clone(), what: person.what.clone(), until, started: now, port, conns: Vec::new(), used: false, notice, stream: child };
+        let g = Grant { gen, peer: peer.to_string(), name: who.clone(), what: person.what.clone(), until, started: now, port, conns: Vec::new(), used: false, notice, stream: child, session: format!("{now}-{gen}") };
+        let session = g.session.clone();
         let _ = crate::write_atomic(&runtime_file(), grant_json(&g).to_string().as_bytes());
         *crate::lock(&self.moon.grant) = Some(g);
         if until > 0 {
@@ -940,7 +968,7 @@ impl Node {
             let unused = crate::lock(&n.moon.grant).as_ref().map(|g| g.gen == gen && !g.used).unwrap_or(false);
             if unused { n.moon_end("Moonlight never connected"); }
         });
-        Ok(json!({"ok": true, "what": person.what, "app": app_for(&person.what), "port": port, "paired": paired, "until": until, "name": me, "stream": stream}))
+        Ok(json!({"ok": true, "what": person.what, "app": app_for(&person.what), "port": port, "paired": paired, "until": until, "name": me, "stream": stream, "session": session}))
     }
 
     /// The tunnel from a device this PC said yes to (anything else is closed at once).
@@ -989,6 +1017,7 @@ impl Node {
         let name = self.moon_name(id);
         if crate::lock(&self.peers).get(id).map(|p| !p.mine() && p.moonlight.is_empty()).unwrap_or(true) { return Err(format!("{name} hasn't let this PC connect")); }
         if crate::lock(&self.moon.out).is_some() { return Err("This PC is connected to another one already: disconnect first".into()); }
+        self.fresh_conn(id).await;
         let g = match tokio::time::timeout(ANSWER_WAIT + Duration::from_secs(60), self.request(id, &json!({"op": "moonlight.ask", "kind": if stream { "stream" } else { "sunshine" }}))).await {
             Ok(Ok(v)) => v,
             Ok(Err(e)) if e.contains("Unknown request") => return Err(format!("{name} needs a Hearth OS update for this")),
@@ -1013,7 +1042,7 @@ impl Node {
         let host = host_addr(id);
         let (tcp, udp) = match tokio::task::spawn_blocking(move || bind_or_pause(host, port)).await.map_err(|e| e.to_string())? {
             Ok(x) => x,
-            Err(e) => { conn.close(VarInt::from_u32(0), b"no ports"); let _ = self.request(id, &json!({"op": "moonlight.end"})).await; return Err(e); }
+            Err(e) => { conn.close(VarInt::from_u32(0), b"no ports"); let _ = self.request(id, &json!({"op": "moonlight.end", "session": g["session"]})).await; return Err(e); }
         };
         let mut ls = Vec::new();
         let mut us = Vec::new();
@@ -1021,7 +1050,7 @@ impl Node {
         for u in udp { let _ = u.set_nonblocking(true); if let Ok(u) = tokio::net::UdpSocket::from_std(u) { us.push(u); } }
         let gen = self.moon.gen.fetch_add(1, Ordering::SeqCst) + 1;
         *crate::lock(&self.moon.out) = Some(Out { gen, peer: id.to_string(), name: name.clone(), conn: Some(conn.clone()), pid: 0, started: crate::now_ms(),
-                                                    until: g["until"].as_u64().unwrap_or(0), relay });
+                                                    until: g["until"].as_u64().unwrap_or(0), relay, session: g["session"].as_str().unwrap_or("").to_string() });
         eprintln!("hearth-link: moonlight: an app here plays on {name}{}", if relay { " through the relay" } else { "" });
         let c2 = conn.clone();
         tokio::spawn(async move { run_tunnel(c2, ls, us).await; });
@@ -1068,7 +1097,7 @@ impl Node {
         if let Some(p) = &pin { envs.push(("HEARTH_MOON_PIN".into(), p.clone())); }
         let pv = match tokio::task::spawn_blocking(move || spawn_private(&prog, &envs, host, port)).await.map_err(|e| e.to_string())? {
             Ok(p) => p,
-            Err(e) => { conn.close(VarInt::from_u32(0), b"no moonlight"); let _ = self.request(id, &json!({"op": "moonlight.end"})).await; return Err(e); }
+            Err(e) => { conn.close(VarInt::from_u32(0), b"no moonlight"); let _ = self.request(id, &json!({"op": "moonlight.end", "session": g["session"]})).await; return Err(e); }
         };
         let Private { mut child, tcp, udp } = pv;
         let mut ls = Vec::new();
@@ -1077,7 +1106,7 @@ impl Node {
         for u in udp { let _ = u.set_nonblocking(true); if let Ok(u) = tokio::net::UdpSocket::from_std(u) { us.push(u); } }
         let gen = self.moon.gen.fetch_add(1, Ordering::SeqCst) + 1;
         *crate::lock(&self.moon.out) = Some(Out { gen, peer: id.to_string(), name: name.clone(), conn: Some(conn.clone()), pid: child.id(), started: crate::now_ms(),
-                                                    until: g["until"].as_u64().unwrap_or(0), relay });
+                                                    until: g["until"].as_u64().unwrap_or(0), relay, session: g["session"].as_str().unwrap_or("").to_string() });
         eprintln!("hearth-link: moonlight: connecting to {name}{}", if relay { " through the relay" } else { "" });
         let c2 = conn.clone();
         tokio::spawn(async move { run_tunnel(c2, ls, us).await; });
@@ -1090,12 +1119,13 @@ impl Node {
         }
         // Moonlight ends (closed, or the other PC stopped): everything with it.
         let n = self.clone(); let id2 = id.to_string();
+        let session = g["session"].as_str().unwrap_or("").to_string();
         tokio::spawn(async move {
             let code = tokio::task::spawn_blocking(move || child.wait().ok().and_then(|s| s.code())).await.ok().flatten();
             let ours = crate::lock(&n.moon.out).as_ref().map(|o| o.gen == gen).unwrap_or(false);
             if ours {
                 n.moon_disconnect(match code { Some(4) => "Moonlight couldn't pair with it", Some(3) => "Moonlight couldn't start", _ => "Moonlight closed" });
-                let _ = tokio::time::timeout(Duration::from_secs(8), n.request(&id2, &json!({"op": "moonlight.end"}))).await;
+                let _ = tokio::time::timeout(Duration::from_secs(8), n.request(&id2, &json!({"op": "moonlight.end", "session": session}))).await;
             }
         });
         let n = self.clone();
@@ -1236,9 +1266,11 @@ impl Node {
             "moonlight.connect" => { let id = id()?; self.moon_connect(&id).await }
             "moonlight.app.connect" => { let id = id()?; self.moon_app_connect(&id, a["kind"] == "stream").await }
             "moonlight.disconnect" => {
-                let peer = crate::lock(&self.moon.out).as_ref().map(|o| o.peer.clone());
+                let was = crate::lock(&self.moon.out).as_ref().map(|o| (o.peer.clone(), o.session.clone()));
                 self.moon_disconnect("disconnected here");
-                if let Some(p) = peer { let n = self.clone(); tokio::spawn(async move { let _ = tokio::time::timeout(Duration::from_secs(8), n.request(&p, &json!({"op": "moonlight.end"}))).await; }); }
+                // An older PC names no session: closing the connection already ended it there, and an "it ended" that
+                // comes late would end the next one.
+                if let Some((p, s)) = was.filter(|w| !w.1.is_empty()) { let n = self.clone(); tokio::spawn(async move { let _ = tokio::time::timeout(Duration::from_secs(8), n.request(&p, &json!({"op": "moonlight.end", "session": s}))).await; }); }
                 Ok(Value::Null)
             }
             "moonlight.forget" => {
@@ -1273,6 +1305,16 @@ impl Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_it_ended_does_not_end_the_next_session() {
+        assert!(end_is_for("5-2", "5-2", true));
+        assert!(!end_is_for("9-3", "5-2", true), "the one before");
+        // An older Hearth Link names none: only a connection that's already closed is meant.
+        assert!(!end_is_for("9-3", "", true));
+        assert!(end_is_for("9-3", "", false));
+        assert!(!end_is_for("", "5-2", true));
+    }
 
     fn id(c: char) -> String { std::iter::repeat(c).take(64).collect() }
 

@@ -69,6 +69,8 @@ pub struct Node {
     pub jobs: Mutex<Vec<Arc<Job>>>,
     pub offers: Mutex<Vec<Offer>>,
     pub conns: tokio::sync::Mutex<HashMap<String, Connection>>,
+    /// One dial at a time for each device (never one for all of them: `connect`).
+    pub dialing: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     pub remote_games: Mutex<HashMap<String, (u64, Value)>>,
     pub game_cache: Mutex<HashMap<String, (Instant, Arc<crate::games::LocalGame>)>>,
     pub sync: Mutex<SyncState>,
@@ -163,7 +165,7 @@ impl Node {
             found: Mutex::new(HashMap::new()), pairing: Mutex::new(None), pair_busy: AtomicBool::new(false), pair_event: Mutex::new(None),
             joining: Mutex::new(None), net_gen: AtomicU64::new(0), kind: crate::discovery::device_kind(), edition: crate::discovery::edition(),
             jobs: Mutex::new(jobs), offers: Mutex::new(Vec::new()),
-            conns: tokio::sync::Mutex::new(HashMap::new()), remote_games: Mutex::new(HashMap::new()), game_cache: Mutex::new(HashMap::new()),
+            conns: tokio::sync::Mutex::new(HashMap::new()), dialing: Mutex::new(HashMap::new()), remote_games: Mutex::new(HashMap::new()), game_cache: Mutex::new(HashMap::new()),
             sync: Mutex::new(SyncState::load(&dir)), sync_info: Mutex::new(HashMap::new()), tailnet_seen: Mutex::new(Vec::new()), src: Sources::here(),
             sending: Mutex::new(HashMap::new()), sent_bytes: AtomicU64::new(0), announce_now: tokio::sync::Notify::new(),
             storage: crate::storage::Storage::load(&dir), moon: Default::default(), dir,
@@ -222,10 +224,30 @@ impl Node {
         Ok(EndpointAddr::from_parts(pk, addrs))
     }
 
+    async fn open_conn(&self, id: &str) -> Option<Connection> {
+        self.conns.lock().await.get(id).filter(|c| c.close_reason().is_none()).cloned()
+    }
+
+    /// Before something a person waits for: a connection kept from before that no longer carries anything (the network
+    /// changed, the other device slept) is set aside after 4 seconds, not after QUIC's own half minute. Not closed: a copy
+    /// still going over it carries on if it can.
+    pub(crate) async fn fresh_conn(&self, id: &str) {
+        let Some(c) = self.open_conn(id).await else { return };
+        // Any answer will do, a refusal too.
+        if tokio::time::timeout(Duration::from_secs(4), wire::request(&c, &json!({"op": "moonlight.hello"}))).await.is_ok() { return; }
+        let mut conns = self.conns.lock().await;
+        if conns.get(id).map(|m| m.stable_id() == c.stable_id()).unwrap_or(false) { conns.remove(id); }
+    }
+
     /// A connection to a paired device (reused while it's open).
     pub async fn connect(self: &Arc<Self>, id: &str) -> Result<Connection, String> {
-        let mut conns = self.conns.lock().await;
-        if let Some(c) = conns.get(id) { if c.close_reason().is_none() { return Ok(c.clone()); } }
+        if let Some(c) = self.open_conn(id).await { return Ok(c); }
+        // Only this device's dial waits here. The list of connections was held for the whole dial before, so one device
+        // that's off or asleep (20 seconds until it's given up) held up every request to every other one: Play took up
+        // to 26 seconds with a sleeping handheld on the list.
+        let gate = crate::lock(&self.dialing).entry(id.to_string()).or_default().clone();
+        let _one = gate.lock().await;
+        if let Some(c) = self.open_conn(id).await { return Ok(c); }
         let addr = self.addr_of(id, None)?;
         let name = crate::lock(&self.peers).get(id).map(|p| p.name.clone()).unwrap_or_else(|| "the other device".into());
         let c = match tokio::time::timeout(Duration::from_secs(20), self.ep.connect(addr, crate::ALPN_LINK)).await {
@@ -233,8 +255,7 @@ impl Node {
             Ok(Err(e)) => return Err(format!("Can't reach {name}: {e}")),
             Err(_) => return Err(format!("Can't reach {name} (it's off, asleep or offline)")),
         };
-        conns.insert(id.to_string(), c.clone());
-        drop(conns);
+        self.conns.lock().await.insert(id.to_string(), c.clone());
         // Who it is, and what it's signed in to.
         let n = self.clone(); let c2 = c.clone(); let id2 = id.to_string();
         tokio::spawn(async move { let _ = n.hello(&id2, &c2).await; });

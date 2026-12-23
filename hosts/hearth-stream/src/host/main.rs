@@ -132,11 +132,23 @@ fn fail(ctl: &mut TcpStream, step: u8, why: &str) -> String {
     why.to_string()
 }
 
+/// A port of ours: the last session's host was stopped a moment ago and may still hold it (Try again, a new quality), so
+/// it's asked for again for up to 5 seconds instead of giving up at once.
+fn soon<T>(mut open: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let until = Instant::now() + Duration::from_secs(5);
+    loop {
+        match open() {
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse && Instant::now() < until => std::thread::sleep(Duration::from_millis(50)),
+            r => return r,
+        }
+    }
+}
+
 fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
-    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("Couldn't open port {port} on this PC ({e})"))?;
+    let listener = soon(|| TcpListener::bind(("127.0.0.1", port))).map_err(|e| format!("Couldn't open port {port} on this PC ({e})"))?;
     let _ = listener.set_nonblocking(true);
-    let vsock = UdpSocket::bind(("127.0.0.1", port + hearth_stream::VIDEO_OFF)).map_err(|e| format!("Couldn't open the picture's port ({e})"))?;
-    let asock = UdpSocket::bind(("127.0.0.1", port + hearth_stream::AUDIO_OFF)).map_err(|e| format!("Couldn't open the sound's port ({e})"))?;
+    let vsock = soon(|| UdpSocket::bind(("127.0.0.1", port + hearth_stream::VIDEO_OFF))).map_err(|e| format!("Couldn't open the picture's port ({e})"))?;
+    let asock = soon(|| UdpSocket::bind(("127.0.0.1", port + hearth_stream::AUDIO_OFF))).map_err(|e| format!("Couldn't open the sound's port ({e})"))?;
     log(&format!("waiting for {who} on 127.0.0.1:{port}"));
     // Only one player, and only for two minutes: an unused session ends by itself.
     let until = Instant::now() + Duration::from_secs(120);
@@ -309,7 +321,8 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
             let _ = src.end_of_stream();
         }).map_err(|e| e.to_string())?;
     }
-    // Encoded pictures out, as datagrams.
+    // Encoded pictures out, as datagrams. `no_picture`: they stopped coming on their own (the screen or the encoder).
+    let no_picture = Arc::new(AtomicBool::new(false));
     let sent_bytes = Arc::new(AtomicU32::new(0));
     {
         let (sink, sock, peer, stop, sent) = (video.sink.clone(), vsock.try_clone().map_err(|e| e.to_string())?, vpeer.clone(), stop.clone(), sent_bytes.clone());
@@ -329,6 +342,7 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
             });
         }
         let mut first = first_sample;
+        let no_picture = no_picture.clone();
         std::thread::Builder::new().name("video-out".into()).spawn(move || {
             let mut n = 0u32;
             while !stop.load(Ordering::Relaxed) {
@@ -336,7 +350,10 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                     Some(s) => s,
                     None => match sink.pull_sample() {
                         Ok(s) => s,
-                        Err(_) => break,
+                        Err(_) => {
+                            no_picture.store(true, Ordering::Relaxed);
+                            break;
+                        }
                     },
                 };
                 let Some(buf) = sample.buffer() else { continue };
@@ -372,11 +389,13 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     log(&format!("{name}: streaming"));
 
     // The control stream until the player leaves.
-    let _ = ctl.set_read_timeout(Some(Duration::from_secs(15)));
+    // An older player says nothing until the game it asked for has started there (up to 65 seconds): the 15 seconds count
+    // from its first word, or this PC ended the stream while the game was still starting.
+    let _ = ctl.set_read_timeout(Some(Duration::from_secs(75)));
+    let mut heard = false;
     let mut inp = input::Input::default();
     let mut said_input = false;
-    let mut kbps_now = kbps_max;
-    let mut clean_since = Instant::now();
+    let mut rate = hearth_stream::rate::Rate::new(kbps_max);
     let mut last_key = Instant::now() - Duration::from_secs(10);
     let end = loop {
         let m = match proto::read_msg(&mut reader) {
@@ -385,6 +404,15 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
             Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => break format!("{name} stopped answering"),
             Err(_) => break format!("{name} left"),
         };
+        if !heard {
+            heard = true;
+            let _ = ctl.set_read_timeout(Some(Duration::from_secs(15)));
+        }
+        if no_picture.load(Ordering::Relaxed) {
+            // Said, not a frozen picture (the player's Stats bring us here every second).
+            let _ = proto::write_msg(&mut ctl, &Msg::Fail { step: 4, why: "The picture stopped on that PC (its screen turned off or changed). Try again".into() });
+            break "the picture stopped".to_string();
+        }
         match m {
             Msg::Bye => break format!("{name} ended it"),
             Msg::Keyframe => {
@@ -397,26 +425,16 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
             Msg::Ping { ms } => {
                 let _ = proto::write_msg(&mut ctl, &Msg::Pong { ms, us: Some(clock::now_us()) });
             }
-            Msg::Stats { lost, .. } => {
+            Msg::Stats { frames: shown, lost, .. } => {
                 // This PC's part of each frame over the last second, for the player's Stats › Latency.
                 let (capture_us, _) = CAPTURE.take();
                 let (encode_us, frames) = ENCODE.take();
                 let (send_us, _) = SEND.take();
                 let _ = proto::write_msg(&mut ctl, &Msg::Timing { capture_us, encode_us, send_us, frames });
-                // Losing pictures: a fifth less. A clean half minute: a tenth more, up to what the player asked for.
-                let next = if lost > 0 {
-                    clean_since = Instant::now();
-                    (kbps_now * 4 / 5).max(500)
-                } else if clean_since.elapsed() > Duration::from_secs(30) {
-                    clean_since = Instant::now();
-                    (kbps_now * 11 / 10).min(kbps_max)
-                } else {
-                    kbps_now
-                };
-                if next != kbps_now {
-                    kbps_now = next;
-                    encode::set_kbps(&video.enc, kind, kbps_now, fps);
-                    let _ = proto::write_msg(&mut ctl, &Msg::Bitrate { kbps: kbps_now });
+                if let Some(kbps) = rate.second(shown, lost) {
+                    log(&format!("{kbps} kbps ({lost} pictures lost, {shown} shown in the last second)"));
+                    encode::set_kbps(&video.enc, kind, kbps, fps);
+                    let _ = proto::write_msg(&mut ctl, &Msg::Bitrate { kbps });
                 }
             }
             Msg::Key { code, down } => inp.key(code, down),

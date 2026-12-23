@@ -180,7 +180,7 @@ pub fn detached(prog: &str, args: &[String]) {
     let mut cmd = Command::new(prog);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     env_for(&mut cmd);
-    let _ = cmd.spawn();
+    let _ = cmd.spawn().map(hearth_ui::run::reap);
 }
 
 pub fn s<'a>(v: &'a Value, k: &str) -> &'a str {
