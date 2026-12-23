@@ -39,18 +39,23 @@ if [ -x /bin/python3 ]; then
     me DISPLAY=$X WINEPREFIX=$H/proton-test$b WINEDEBUG=err+all,fixme-all,+loaddll PROTON_LOG=1 PROTON_LOG_DIR=$D/back timeout 300 hearth-proton-run $D/t/d3d11-$b.exe "Z:\\run\\games\\back\\d3d11-$b.bmp" > $D/back/proton$b.log 2>&1
     c=$?; echo "proton ended with $c after $(( $(cut -d. -f1 /proc/uptime) - t0 )) s"; [ $c = 0 ] || ps -eo pid,etimes,args 2>/dev/null | grep -iE 'wine|\.exe|proton' | cut -c1-200 | head -20
     cat $D/back/d3d11-$b.bmp.txt >> $D/back/proton$b.log 2>/dev/null
-    grep -q ', right' $D/back/d3d11-$b.bmp.txt 2>/dev/null; judge "Proton runs a $b-bit Windows program that draws (DXVK)" $? $D/back/proton$b.log
+    grep -q 'as painted' $D/back/d3d11-$b.bmp.txt 2>/dev/null && ! grep -q WRONG $D/back/d3d11-$b.bmp.txt; judge "Proton runs a $b-bit Windows program that draws (DXVK)" $? $D/back/proton$b.log
     pkill -9 -f wineserver; pkill -9 -f '\.exe'; sleep 2
   done
 else say "SKIP Proton: no Python in this system (the qt part)"; fi
+# the network, as NetworkManager set it up
+n=0; while [ $n -lt 45 ] && ! getent hosts client-update.steamstatic.com > /dev/null 2>&1; do sleep 1; n=$((n+1)); done
+getent hosts client-update.steamstatic.com > $D/back/network.log 2>&1; judge "the internet answers (after $n s)" $? $D/back/network.log
+{ nmcli -t device; cat /etc/resolv.conf; cat /proc/net/route; } 2>&1 | head -30
 # Steam: Valve's launcher sets itself up, updates itself and gets to its sign-in window. Never signed in to.
 if [ -x /bin/Xwayland ] && [ -x /bin/tar ]; then
   me mkdir -p $H/.cache/hearth/steam; me cp $D/t/steam-launcher.tar.gz $H/.cache/hearth/steam/
   me hearth-steam get > $D/back/steam-get.log 2>&1; judge "Steam is set up (hearth-steam get)" $? $D/back/steam-get.log
   cat > /tmp/steam-try.sh <<S
 unset VK_DRIVER_FILES LD_LIBRARY_PATH
-hearth-steam run -cef-disable-gpu > $D/back/steam.log 2>&1 &
+hearth-steam run -cef-disable-gpu > $D/back/steam.log 2>&1 & p=\$!
 s=0; while [ \$s -lt 110 ]; do sleep 10; s=\$((s+1)); $C/xnames > $D/back/windows.txt 2>&1
+  kill -0 \$p 2>/dev/null || { echo "Steam ended by itself after \$((s*10)) s"; break; }
   [ \$s = 30 ] && $C/xshot $D/back/steam-5min.ppm
   if grep -qiE 'shown Sign in to Steam' $D/back/windows.txt; then sleep 30; $C/xshot $D/back/steam.ppm; echo SIGN-IN; break; fi
 done

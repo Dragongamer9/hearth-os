@@ -38,7 +38,7 @@ mkfs.ext4 -q -L HEARTH-DATA -E offset=1048576 "$w/data.img" $((14 * 1024 * 1024 
 accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 timeout 3600 qemu-system-x86_64 "${accel[@]}" -m 9216 -smp 4 -display none -vga none -device virtio-gpu-pci -serial "file:$top/test-40-games-boot.log" -no-reboot -nic user,model=virtio-net-pci \
   -kernel "$out/bzImage" -drive "file=$w/system.sqfs,format=raw,if=virtio,readonly=on" -drive "file=$w/data.img,format=raw,if=virtio" -drive "file=$w/drive.img,format=raw,if=virtio" \
-  -append "console=ttyS0 panic=-1 root=/dev/vda rootfstype=squashfs ro init=/init ip=dhcp hearth.test.games=1" || true
+  -append "console=ttyS0 panic=-1 root=/dev/vda rootfstype=squashfs ro init=/init hearth.test.games=1" || true
 mkdir -p "$w/back"; debugfs -R "rdump /back $w/back" "$w/drive.img" >/dev/null 2>&1 || true
 shopt -s nullglob; pics=("$w"/back/back/*.png "$w"/back/back/*.bmp "$w"/back/back/*.ppm)
 if [ ${#pics[@]} -gt 0 ]; then montage -label '%t' "${pics[@]}" -tile 2x -geometry 960x600+8+8 "$top/hearth-scratch-games.png" || true; fi
