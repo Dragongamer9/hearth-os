@@ -79,7 +79,9 @@ mkdir -p "$root/etc/default"; ln -sfn /var/lib/hearth/system/ufw-default "$root/
 # --- languages: American English and a few more, made with the build machine's localedef (the same glibc) from Hearth's own sources
 if [ -d "$sys/usr/share/i18n/locales" ]; then
   mkdir -p "$root/usr/lib/locale" "$root/usr/share/i18n/locales"
+  have="$(localedef --prefix="$root" --list-archive 2>/dev/null || true)"   # the qt part makes these and more: not twice
   for l in en_US en_GB en_CA es_US es_MX fr_CA fr_FR de_DE; do
+    grep -qx "$l.utf8" <<< "$have" && continue
     I18NPATH="$sys/usr/share/i18n" localedef --prefix="$root" -i "$l" -f UTF-8 "$l.UTF-8" || [ $? -eq 1 ] || { echo "error: $l couldn't be made"; exit 1; }
     cp "$sys/usr/share/i18n/locales/$l" "$root/usr/share/i18n/locales/"   # their names, for Settings
   done
