@@ -147,12 +147,21 @@ for dir in "$ap_repo"/branding/icons/png/*x*; do
   [ -d "$dir" ] || continue
   mkdir -p "$root/usr/share/icons/hicolor/$(basename "$dir")/apps" && cp "$dir"/*.png "$root/usr/share/icons/hicolor/$(basename "$dir")/apps/"
 done
+# Family and friends names a picture that only some icon themes have: the first of these that's here.
+f="$root/usr/share/applications/hearth-family.desktop"
+if [ -f "$f" ]; then for i in preferences-remote-desktop system-users preferences-system-users hearth-generic-app; do
+  [ -n "$(find "$root/usr/share/icons" -name "$i.svg" -print -quit)" ] && { sed -i "s/^Icon=.*/Icon=$i/" "$f"; break; }; done; fi
 # File kinds (shared-mime-info), the entries' list, the icons' lists: made with Hearth's own programs.
 if [ -x "$sys/usr/bin/update-mime-database" ]; then ap_run "$sys/usr/bin/update-mime-database" "$root/usr/share/mime" >/dev/null 2>&1 || ap_warn "the file kinds' database wasn't made"; fi
 if [ -x "$sys/usr/bin/update-desktop-database" ]; then ap_run "$sys/usr/bin/update-desktop-database" -q "$root/usr/share/applications" || true; fi
 if [ -x "$sys/usr/bin/gtk-update-icon-cache" ]; then for t in hicolor Adwaita; do [ -d "$root/usr/share/icons/$t" ] && ap_run "$sys/usr/bin/gtk-update-icon-cache" -q -f -t "$root/usr/share/icons/$t" || true; done; fi
 # Hearth's apps are the default for what they open (hearth-system, as on Debian); your own choices come first.
-python3 "$ap_repo/hosts/linux/desktop/shell/hearth-system" defaults-system "$root" > "$out/defaults.json" && echo "::notice title=Default apps::$(cut -c1-900 "$out/defaults.json")" || ap_warn "the default apps weren't written"
+# It leaves out an app whose TryExec isn't there, and looks for that on the machine it runs on, which is the build machine here: so it
+# reads copies without that line (the entries of apps that aren't in are gone already).
+ap_d="$out/defaults-root"; rm -rf "$ap_d"; mkdir -p "$ap_d/usr/share/applications" "$ap_d/etc/xdg"
+for f in "$root"/usr/share/applications/*.desktop; do sed '/^TryExec=/d' "$f" > "$ap_d/usr/share/applications/$(basename "$f")"; done
+PYTHONDONTWRITEBYTECODE=1 python3 "$ap_repo/hosts/linux/desktop/shell/hearth-system" defaults-system "$ap_d" > "$out/defaults.json" \
+  && cp "$ap_d/etc/xdg/nimbus-mimeapps.list" "$root/etc/xdg/" && cp "$ap_d/usr/share/applications/mimeapps.list" "$root/usr/share/applications/" && echo "::notice title=Default apps::$(cut -c1-900 "$out/defaults.json")" || ap_warn "the default apps weren't written"
 cp -a "$ap_repo/os/system_files/etc/xdg/nimbus-xdg-terminals.list" "$root/etc/xdg/"
 # The Hearth Store's list of apps.
 mkdir -p "$root/usr/share/hearth" && cp -a "$ap_repo/os/system_files/usr/share/hearth/store" "$ap_repo/os/system_files/usr/share/hearth/app-kinds.json" "$root/usr/share/hearth/"

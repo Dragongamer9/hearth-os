@@ -97,10 +97,17 @@ def libraries():
         if 'statically linked' in text or 'not a dynamic' in text:
             continue
         n += 1
+        with open(f, 'rb') as h:
+            if b'__stack_chk_guard' in h.read():
+                wrong[f] = ['__stack_chk_guard: made before the compiler was mended (toolchain.sh), it has to be built again']
         miss = sorted(set(re.findall(r'(\S+) => not found', text) + re.findall(r'loading shared libraries: (\S+):', text)
                           + re.findall(r"version `(\S+)' not found", text)))
         if miss:
             wrong[f] = miss
+    for f in glob.glob('/usr/lib/*.so.*'):
+        with open(f, 'rb') as h:
+            if not os.path.islink(f) and b'__stack_chk_guard' in h.read():
+                wrong[f] = ['__stack_chk_guard: made before the compiler was mended (toolchain.sh), it has to be built again']
     for f, miss in list(wrong.items())[:25]:
         print('     %s needs %s' % (f, ' '.join(miss)))
     say(n > 20 and not wrong, 'libraries', '%d programs and plugins looked at, %d without all of theirs' % (n, len(wrong)))
@@ -493,7 +500,14 @@ def browser(desk):
     say(got[1]['app'] == 'hearth-browser', 'browser is Hearth Browser in the taskbar', got[1]['app'])
     try:
         m = Marionette(2828)
-        m('WebDriver:NewSession', capabilities={'alwaysMatch': {'acceptInsecureCerts': True}})
+        m('WebDriver:NewSession')
+        try:
+            m('WebDriver:Navigate', url='https://localhost:8443/')
+            say(False, 'browser refuses a certificate nobody vouches for', 'it opened the page')
+        except OSError as e:
+            say('insecure certificate' in str(e), 'browser refuses a certificate nobody vouches for', str(e)[:90])
+        m('WebDriver:DeleteSession')
+        m('WebDriver:NewSession', acceptInsecureCerts=True)
         m('WebDriver:Navigate', url='https://localhost:8443/')
         title = m('WebDriver:GetTitle')
         say(title == 'Hearth page', 'browser opens an https page', title)
@@ -506,8 +520,10 @@ def browser(desk):
         time.sleep(1)
         desk.picture('hearth-browser')
         try:
+            m('WebDriver:DeleteSession')
+            m('WebDriver:NewSession')  # (certificates checked as usual)
             m('WebDriver:Navigate', url='https://hearthos.fun/')
-            print('     a page from the internet: "%s"' % m('WebDriver:GetTitle'))
+            print('     a page from the internet, its certificate checked: "%s"' % m('WebDriver:GetTitle'))
             time.sleep(2)
             desk.picture('hearth-browser-internet')
         except OSError as e:

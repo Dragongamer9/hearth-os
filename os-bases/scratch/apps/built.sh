@@ -24,6 +24,9 @@ fi
 # logind's (elogind's) udev rules go over udev's own of the same name: when udev was built again later, so is elogind.
 u="$(ls -t "$out"/sysroot/.built-udev-* 2>/dev/null | head -1)"; e="$(ls -t "$out"/sysroot/.built-elogind-* 2>/dev/null | head -1)"
 [ -n "$u" ] && [ -n "$e" ] && [ "$u" -nt "$e" ] && { rm -f "$out"/sysroot/.built-elogind-*; echo "built again: elogind (udev is newer)"; }
+# Made before the compiler was mended (toolchain.sh: the stack guard), so it can't be loaded: built again.
+grep -l __stack_chk_guard "$out"/sysroot/usr/lib/*.so.*.* 2>/dev/null | sed "s#$out/sysroot##; s/^/made before the compiler was mended: /"
+grep -qs __stack_chk_guard "$out"/sysroot/usr/lib/libFLAC.so.* && rm -f "$out"/sysroot/.built-flac-*
 # Python's recipe also makes one for the build machine (out/host/python): without that, Python is built again.
 [ -x "$out/host/python/bin/python3" ] || rm -f "$out"/sysroot/.built-python-3*
 exit 0
