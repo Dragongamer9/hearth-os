@@ -351,7 +351,7 @@ pub fn page(a: &App) -> E<'_> {
     let mut top = Row::new().spacing(10.0).align_y(iced::Center).push(
         container(t("Where the bars, the dock, the app menu and the window buttons go. Your look's colours stay as they are.", sz(14.0), p.muted)).width(Length::Fill),
     );
-    top = top.push(btn(&p, "✨ Describe it…", ui::Kind::Normal, false, Some(Msg::Lay(LMsg::Open(&["describe", "open", "bar"])))));
+    top = top.push(btn(&p, "Describe it…", ui::Kind::Normal, false, Some(Msg::Lay(LMsg::Open(&["describe", "open", "bar"])))));
     top = top.push(btn(&p, "Share…", ui::Kind::Normal, false, Some(Msg::Lay(LMsg::Share))));
     top = top.push(btn(&p, "Open a layout file…", ui::Kind::Normal, false, Some(Msg::Lay(LMsg::OpenFile))));
     if yours && !st.base.is_empty() {
