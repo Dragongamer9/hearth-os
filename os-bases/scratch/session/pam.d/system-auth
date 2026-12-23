@@ -1,0 +1,8 @@
+# Checking who you are, the same way everywhere (the login screen, the lock screen, sudo, Hearth's password window).
+auth       optional   pam_faildelay.so delay=1500000
+auth       sufficient pam_unix.so nullok try_first_pass
+auth       required   pam_deny.so
+account    required   pam_unix.so
+password   required   pam_unix.so sha512 shadow rounds=200000 nullok
+session    optional   pam_limits.so
+session    required   pam_unix.so

@@ -1,4 +1,4 @@
 # The firewall, before the network: on unless you turned it off (Settings, Privacy & security, Firewall). hearth-sys's
 # ufw loads the rules into the kernel once.
+kind = oneshot
 run = /bin/ufw start
-restart = never

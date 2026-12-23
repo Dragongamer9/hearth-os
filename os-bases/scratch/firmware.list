@@ -40,8 +40,6 @@ mediatek/mt7662*
 mediatek/mt7663*
 mediatek/mt7668*
 mt7601u.bin
-mt7610e.bin
-mt7650e.bin
 mt7662*.bin
 ath9k_htc
 carl9170-1.fw

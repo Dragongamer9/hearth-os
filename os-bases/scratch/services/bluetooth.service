@@ -1,3 +1,5 @@
 # Bluetooth (bluetoothd), once there's a Bluetooth part in the PC or one is plugged in.
-run = /bin/sh -c "[ -x /usr/libexec/bluetooth/bluetoothd ] || exit 0; until [ -d /sys/class/bluetooth ] && [ -S /run/dbus/system_bus_socket ]; do sleep 2; done; mkdir -p /var/lib/bluetooth; chmod 700 /var/lib/bluetooth; exec /bin/hearth-sys run root net_admin,net_raw,net_bind_service,dac_override -- /usr/libexec/bluetooth/bluetoothd --nodetach"
+if = /usr/libexec/bluetooth/bluetoothd
+needs = dbus
+run = /bin/sh -c "until [ -d /sys/class/bluetooth ]; do sleep 2; done; mkdir -p /var/lib/bluetooth; chmod 700 /var/lib/bluetooth; exec /bin/hearth-sys run root net_admin,net_raw,net_bind_service,dac_override -- /usr/libexec/bluetooth/bluetoothd --nodetach"
 restart = always

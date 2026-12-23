@@ -1,3 +1,4 @@
+# (Built with the compiler that knows glibc's stack guard: no libssp.)
 # systemd's udev and nothing else of systemd (LGPL-2.1-or-later, parts GPL-2.0-or-later; its credits kept): udevadm (which is also udevd),
 # libudev, the helpers, the rules and the hardware database, picked out of its build the way Linux From Scratch does.
 # Left out on purpose: loading drivers (hearth-devices does it: 80-drivers.rules) and anything that asks systemd itself.

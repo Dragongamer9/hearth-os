@@ -5,10 +5,10 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{crash, files, graphics, layout, modules, services, slots, state, watchdog};
+use hearth_init::{control, crash, early, files, graphics, layout, modules, services, slots, state, watchdog};
 
 use std::ffi::CString;
-use std::io::{BufRead, Write};
+use std::io::Write;
 use std::process::Command;
 
 fn say(text: &str) {
@@ -20,33 +20,13 @@ fn say(text: &str) {
     }
 }
 
-/// After starting: mounts the EFI partition, keeps an update that started, reports one that didn't.
-fn check_slot() {
-    let cmdline = read("/proc/cmdline");
-    let Some(slot) = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.slot=")).map(str::to_string) else {
+/// After starting: keeps an update once Hearth is on the screen, reports one that didn't start (early.rs).
+fn check_slot(test: bool) {
+    let Some(entry) = slots::running(&read("/proc/cmdline")) else {
         say("started without a slot (from a start-up image): nothing to keep");
         return;
     };
-    let Some(dev) = slots::partition_named("HEARTH-ESP") else {
-        say("can't find the EFI partition (HEARTH-ESP)");
-        return;
-    };
-    mount(&dev, "/boot/efi", "vfat", 0);
-    let dir = std::path::Path::new("/boot/efi/hearth");
-    let Some(mut state) = slots::read(dir) else {
-        say("the slot state on the EFI partition can't be read; leaving it alone");
-        return;
-    };
-    let (changed, said) = slots::started(&mut state, &slot);
-    for l in said {
-        say(&l);
-    }
-    if changed {
-        match slots::write(dir, &state) {
-            Ok(()) => say(&format!("slot state now: {}", state.text().replace('\n', " ").trim())),
-            Err(e) => say(&format!("couldn't keep the update: {e} (it'll be tried again)")),
-        }
-    }
+    early::confirm_when_up(entry, test, say);
 }
 
 fn mount(source: &str, target: &str, kind: &str, flags: libc::c_ulong) -> bool {
@@ -120,15 +100,55 @@ fn last_things() {
 }
 
 fn restart() -> ! {
-    say("restarting");
+    go_down(control::Power::Restart)
+}
+
+/// The last of it: everything written and closed, then the power (or the restart).
+fn go_down(how: control::Power) -> ! {
+    say(match how {
+        control::Power::Restart => "restarting",
+        _ => "turning off",
+    });
     last_things();
     unsafe {
         libc::sync();
-        libc::reboot(libc::RB_AUTOBOOT);
+        libc::reboot(match how {
+            control::Power::Restart => libc::RB_AUTOBOOT,
+            control::Power::Off => libc::RB_POWER_OFF,
+            control::Power::Halt => libc::RB_HALT_SYSTEM,
+        });
     }
+    // reboot() only returns if it failed; PID 1 must not exit.
     loop {
         std::thread::sleep(std::time::Duration::from_secs(3600));
     }
+}
+
+/// Turning off or restarting, as asked (logind asks for it when Mantel's power menu does): your session and the
+/// services stop in order, then whatever is left is ended, then the disks are closed.
+fn shut_down(manager: &mut services::Manager, how: control::Power) -> ! {
+    if std::process::id() != 1 {
+        std::process::exit(0); // run by hand on another system: that one isn't ours to turn off
+    }
+    say(if how == control::Power::Restart { "restarting: stopping what's running" } else { "turning off: stopping what's running" });
+    let _ = std::fs::write("/run/hearth/stopping", "");
+    watchdog::stopping();
+    manager.stop_all(std::time::Duration::from_secs(20));
+    for l in manager.log.drain(..) {
+        say(&format!("services: {l}"));
+    }
+    for (sig, wait) in [(libc::SIGTERM, 5000), (libc::SIGKILL, 1000)] {
+        unsafe { libc::kill(-1, sig) };
+        let begun = std::time::Instant::now();
+        while begun.elapsed().as_millis() < wait {
+            // everything left is PID 1's now: none left means done
+            if unsafe { libc::waitpid(-1, std::ptr::null_mut(), libc::WNOHANG) } < 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    go_down(how)
 }
 
 /// The build machines' update test: the new system on a second disk (hearth.test.update=/dev/vdb).
@@ -140,16 +160,7 @@ fn test_update(dev: &str) -> bool {
 }
 
 fn power_off() -> ! {
-    say("turning off");
-    last_things();
-    unsafe {
-        libc::sync();
-        libc::reboot(libc::RB_POWER_OFF);
-    }
-    // reboot() only returns if it failed; PID 1 must not exit.
-    loop {
-        std::thread::sleep(std::time::Duration::from_secs(3600));
-    }
+    go_down(control::Power::Off)
 }
 
 /// The drivers for what's in the PC (modules.rs), before the disks, the desktop and the services: graphics card,
@@ -237,7 +248,10 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         say(&format!("FILES-KEPT: your files have seen {n} start(s) on this disk"));
     }
     // The terminal speaks C:\: Hearth's Windows commands in the shell (brush), with hearth-win for the paths.
-    if std::path::Path::new("/bin/hearth-win").exists() {
+    if !["/bin/python3", "/usr/bin/python3"].iter().any(|p| std::path::Path::new(p).exists()) {
+        // Hearth's Windows commands are Python's since 1.18: with it in the system this is a check like the others.
+        say("NOT CHECKED: the terminal's C:\\ commands (they need Python, which isn't in this system yet)");
+    } else if std::path::Path::new("/bin/hearth-win").exists() {
         let script = r#". /usr/share/hearth/shell/windows-commands.bash
 cd 'C:\Users\hearth\Documents' && pwd
 md 'C:\Users\hearth\Documents\From the terminal'
@@ -305,20 +319,6 @@ dir 'C:\Users\hearth' | wc -l"#;
     if std::path::Path::new("/bin/hearth-inputcheck").exists() {
         say("$ hearth-inputcheck");
         ok &= run("/bin/hearth-inputcheck", &[]);
-    }
-    // The desktop's groundwork: Firehold (Hearth's compositor, Rust) on the graphics card, showing the first window.
-    // Only on a graphics card's own driver: the firmware's screen (simpledrm, there on every PC that starts with
-    // UEFI) shows the start-up picture, but Firehold doesn't draw on it yet.
-    let cards = graphics::cards();
-    let (card, card_driver) = graphics::pick(&cards).cloned().unwrap_or_default();
-    if std::path::Path::new("/bin/firehold-comp").exists() && !card.is_empty() {
-        if graphics::firmware_screen(&card_driver) {
-            say(&format!("the screen is the firmware's ({card_driver}): Firehold waits for a graphics card's own driver"));
-        } else {
-            let draw = graphics::draw_with(&card_driver);
-            say(&format!("the screen is {card} (driver: {card_driver}), drawing {}", draw.words));
-            ok &= firehold(&draw);
-        }
     }
     // Sound and the message bus (what other people's apps stand on): started as you, then asked if they answer.
     // Said, not yet a reason to fail the start: this is their first time in a real system.
@@ -423,98 +423,6 @@ dir 'C:\Users\hearth' | wc -l"#;
 }
 
 /// The first line of a web page's answer (plain HTTP, std only).
-/// seatd hands out the screen and input devices; Firehold takes them and starts hearth-hello in a window. Says
-/// FIREHOLD-SHOWN once the window has drawn (the build machine takes its picture then), and stops both afterwards.
-fn firehold(draw: &graphics::Draw) -> bool {
-    use std::process::Stdio;
-    // The desktop runs as you (hearth, 1000), as after signing in: seatd hands it the screen and input devices.
-    let runtime = "/run/user/1000";
-    let _ = std::fs::create_dir_all(runtime);
-    graphics::prepare(runtime);
-    let mantel = std::path::Path::new("/bin/hearth-mantel").exists();
-    let files = std::path::Path::new("/bin/hearth-files-app").exists();
-    let autostart = match (mantel, files) {
-        // Files comes when Win+E is pressed (the build machine presses it: DESKTOP-READY)
-        (true, true) => "/bin/hearth-mantel session & sleep 3; exec /bin/hearth-hello",
-        (true, false) => "/bin/hearth-mantel session & sleep 3; exec /bin/hearth-hello",
-        _ => "exec /bin/hearth-hello",
-    };
-    say(&format!("$ seatd; firehold-comp --tty-udev --no-xwayland -- sh -c '{autostart}' (as hearth)"));
-    let seatd = Command::new("/bin/seatd").args(["-u", "hearth", "-g", "hearth"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
-    std::thread::sleep(std::time::Duration::from_millis(500));
-    let log = match std::fs::File::create("/run/log/firehold.log") {
-        Ok(f) => f,
-        Err(e) => {
-            say(&format!("couldn't write Firehold's log: {e}"));
-            return false;
-        }
-    };
-    let comp = graphics::desktop(draw, autostart, runtime)
-        .stdout(log.try_clone().map(Stdio::from).unwrap_or(Stdio::null()))
-        .stderr(Stdio::from(log))
-        .spawn();
-    let mut comp = match comp {
-        Ok(c) => c,
-        Err(e) => {
-            say(&format!("couldn't start Firehold: {e}"));
-            return false;
-        }
-    };
-    let mut shown = false;
-    for _ in 0..300 {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        if read("/run/log/firehold.log").contains("HELLO-SHOWN") {
-            shown = true;
-            break;
-        }
-        if let Ok(Some(_)) = comp.try_wait() {
-            break;
-        }
-    }
-    if shown {
-        if mantel {
-            // Mantel draws its wallpaper, bar and dock as the window comes up (on the CPU: give it time).
-            std::thread::sleep(std::time::Duration::from_secs(10));
-        }
-        if files {
-            // The build machine presses Win+E now: Files should open on This PC.
-            say("DESKTOP-READY: press Win+E");
-            std::thread::sleep(std::time::Duration::from_secs(25));
-        }
-        say(if mantel { "FIREHOLD-SHOWN: Firehold is on the screen with Mantel and hearth-hello's window" } else { "FIREHOLD-SHOWN: Firehold is on the screen with hearth-hello's window" });
-        std::thread::sleep(std::time::Duration::from_secs(6));
-    } else {
-        say("Firehold didn't show the window; its log:");
-    }
-    let text = read("/run/log/firehold.log");
-    let lines: Vec<&str> = text.lines().collect();
-    for l in lines.iter().skip(lines.len().saturating_sub(if shown { 20 } else { 40 })) {
-        say(&format!("  {l}"));
-    }
-    // Mantel's own lines (everything that isn't Firehold's or Smithay's), and the wallpaper it made.
-    if mantel {
-        match std::fs::read_dir("/home/hearth/.cache/hearth") {
-            Ok(rd) => {
-                for e in rd.flatten() {
-                    let len = e.metadata().map(|m| m.len()).unwrap_or(0);
-                    say(&format!("  mantel: made {} ({len} bytes)", e.file_name().to_string_lossy()));
-                }
-            }
-            Err(e) => say(&format!("  mantel: no wallpaper made (/root/.cache/hearth: {e})")),
-        }
-        for l in lines.iter().filter(|l| !l.contains("firehold_comp") && !l.contains("smithay")).take(25) {
-            say(&format!("  mantel: {l}"));
-        }
-    }
-    let _ = comp.kill();
-    let _ = comp.wait();
-    if let Ok(mut s) = seatd {
-        let _ = s.kill();
-        let _ = s.wait();
-    }
-    shown
-}
-
 fn fetch(host: &str, port: u16) -> Result<String, String> {
     use std::io::Read;
     use std::net::ToSocketAddrs;
@@ -527,68 +435,56 @@ fn fetch(host: &str, port: u16) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or("").to_string())
 }
 
-/// The console: the shell (brush), started again whenever it's closed. Services keep running alongside.
-fn console(manager: &mut services::Manager) -> ! {
-    say("starting the shell on the console (exit closes it; a new one starts)");
-    loop {
-        let mut shell = match Command::new("/bin/sh").arg("-l").spawn() {
-            Ok(c) => c,
-            Err(e) => {
-                say(&format!("couldn't start the shell ({e}); the simple prompt instead"));
-                prompt();
-            }
-        };
-        loop {
-            watchdog::beat();
-            manager.tick();
-            for l in manager.log.drain(..) {
-                say(&format!("services: {l}"));
-            }
-            watch(manager_pids(manager).chain(std::iter::once(shell.id())));
-            reap();
-            if let Ok(Some(_)) = shell.try_wait() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(200));
-        }
+/// One round of PID 1's work: the services, whoever asks for something, finished programs.
+fn round(manager: &mut services::Manager, server: Option<&control::Server>, own: Option<u32>) {
+    watchdog::beat();
+    if let Some(how) = server.and_then(|s| s.answer(manager)) {
+        shut_down(manager, how);
     }
+    manager.tick();
+    for l in manager.log.drain(..) {
+        say(&format!("services: {l}"));
+    }
+    watch(manager.pids().into_iter().chain(own));
+    reap();
 }
 
-fn manager_pids(m: &services::Manager) -> impl Iterator<Item = u32> + '_ {
-    m.names().filter_map(|n| m.pid(n))
-}
-
-fn prompt() -> ! {
-    say("type a command (help for a few to try)");
-    let stdin = std::io::stdin();
+/// PID 1's work from here on. The PC's own screen is the login screen's and the desktop's (hearth-login). There's no
+/// open root prompt on a PC, unless it can't sign anyone in at all; the build machines ask for one on a line of their
+/// own (hearth.test.shell=ttyS1), and `hearth.shell=1` puts one on the console.
+fn keep_going(manager: &mut services::Manager, server: Option<control::Server>, cmdline: &str) -> ! {
+    let waiter = control::Waiter::new();
+    let line = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.shell=")).map(|t| format!("/dev/{t}"));
+    let console = cmdline.split_whitespace().any(|w| w == "hearth.shell=1") || !std::path::Path::new("/usr/bin/greetd").exists();
+    let start = || -> Option<std::process::Child> {
+        let mut c = Command::new("/bin/sh");
+        if let Some(l) = &line {
+            let f = std::fs::OpenOptions::new().read(true).write(true).open(l).ok()?;
+            c.stdin(f.try_clone().ok()?).stdout(f.try_clone().ok()?).stderr(f);
+        } else if console {
+            c.arg("-l");
+        } else {
+            return None;
+        }
+        c.spawn().map_err(|e| say(&format!("couldn't start the shell: {e}"))).ok()
+    };
+    if console {
+        say("starting the shell on the console (exit closes it; a new one starts)");
+    }
+    let mut shell = start();
     loop {
-        reap();
-        print!("hearth# ");
-        let _ = std::io::stdout().flush();
-        let mut line = String::new();
-        if stdin.lock().read_line(&mut line).unwrap_or(0) == 0 {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-            continue;
+        round(manager, server.as_ref(), shell.as_ref().map(|s| s.id()));
+        if shell.as_mut().is_some_and(|s| !matches!(s.try_wait(), Ok(None))) {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            shell = start();
         }
-        let words: Vec<&str> = line.split_whitespace().collect();
-        match words.as_slice() {
-            [] => {}
-            ["help"] => say("ls, cat, uname -a, df -h, free, poweroff"),
-            ["poweroff"] | ["exit"] => power_off(),
-            [cmd, rest @ ..] => {
-                let path = if cmd.starts_with('/') { cmd.to_string() } else { format!("/bin/{cmd}") };
-                match Command::new(&path).args(rest).status() {
-                    Ok(_) => {}
-                    Err(e) => say(&format!("{cmd}: {e}")),
-                }
-            }
-        }
+        waiter.wait(server.as_ref(), control::nap(manager));
     }
 }
 
 /// The parts' own checks (os-bases/scratch/checks.d, in the system at /usr/share/hearth/checks.d), one after the other,
 /// for the build machines (hearth.test.parts=1). Each says what it found and ends with 0 when it's right.
-fn part_checks(cmdline: &str) -> bool {
+fn part_checks(cmdline: &str, manager: &mut services::Manager, server: Option<&control::Server>) -> bool {
     if !cmdline.split_whitespace().any(|w| w == "hearth.test.parts=1") {
         return true;
     }
@@ -597,9 +493,28 @@ fn part_checks(cmdline: &str) -> bool {
     let mut all = true;
     for path in list {
         let name = path.file_stem().unwrap_or_default().to_string_lossy().to_string();
-        let out = Command::new("/bin/sh").arg(&path).stdin(std::process::Stdio::null()).output();
-        let (ok, text) = match out {
-            Ok(o) => (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))),
+        // PID 1's own work goes on while a check runs (it may ask for services), and one that hangs is ended.
+        let file = format!("/run/hearth/check-{name}.out");
+        let run = std::fs::File::create(&file).and_then(|f| Ok((f.try_clone()?, f))).and_then(|(a, b)| Command::new("/bin/sh").arg(&path).stdin(std::process::Stdio::null()).stdout(a).stderr(b).spawn());
+        let (ok, text) = match run {
+            Ok(mut c) => {
+                let begun = std::time::Instant::now();
+                let ok = loop {
+                    round(manager, server, Some(c.id()));
+                    match c.try_wait() {
+                        Ok(Some(s)) => break s.success(),
+                        Ok(None) if begun.elapsed().as_secs() < 300 => {}
+                        _ => {
+                            let _ = c.kill();
+                            let _ = c.wait();
+                            say(&format!("  {name}: ended: it took longer than five minutes"));
+                            break false;
+                        }
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                };
+                (ok, String::from_utf8_lossy(&std::fs::read(&file).unwrap_or_default()).into_owned())
+            }
             Err(e) => (false, e.to_string()),
         };
         for l in text.lines().take(80) {
@@ -618,17 +533,22 @@ fn main() {
     mount("proc", "/proc", "proc", 0);
     mount("sysfs", "/sys", "sysfs", 0);
     mount("devtmpfs", "/dev", "devtmpfs", 0);
-    mount("tmpfs", "/run", "tmpfs", 0);
-    mount("tmpfs", "/tmp", "tmpfs", 0);
+    // (a hearth-init started again from the updated system has these already)
+    if !early::second() {
+        mount("tmpfs", "/run", "tmpfs", 0);
+        mount("tmpfs", "/tmp", "tmpfs", 0);
+    }
     let _ = std::fs::create_dir_all("/run/log");
     let name = CString::new("hearth").unwrap();
     unsafe {
         libc::sethostname(name.as_ptr(), 6);
     }
-    std::env::set_var("PATH", "/bin");
+    std::env::set_var("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
     std::env::set_var("HOME", "/root");
     files::mark("hearth-init starts");
     say("Hearth (from scratch) is up");
+    // The data partition, and this start's updates from the Hearth Store on top (hearth-init starts again from there).
+    early::begin(&say);
     let _ = std::fs::create_dir_all("/run/hearth");
     crash::follow_kernel();
     // The drivers load beside everything else: the disks Hearth starts from need none of them.
@@ -637,12 +557,13 @@ fn main() {
     if !read("/proc/cmdline").contains("hearth.test=1") {
         let _ = Command::new("/bin/hearth-splash").arg("until").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
     }
+    // Ctrl+Alt+Del on a text screen doesn't cut the power off under everything.
+    unsafe { libc::reboot(libc::RB_DISABLE_CAD) };
     let (list, problems) = services::load(std::path::Path::new("/etc/hearth/services"));
     for p in problems {
         say(&format!("services: {p}"));
     }
     let mut manager = services::Manager::new(list);
-    check_slot();
     // Your files: Users, Program Files and Games on the data partition (layout.rs).
     let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));
     for l in said {
@@ -658,6 +579,7 @@ fn main() {
     for l in state::kernel_folders().into_iter().chain(state::setup()) {
         say(&l);
     }
+    let server = control::Server::new(&control::system_socket(), true).map_err(|e| say(&format!("nobody can ask for services: {e}"))).ok();
     watchdog::start(say);
     files::mark("your files are there");
     // The services start once your files and ProgramData are in place (hearth-drives keeps its letters there).
@@ -668,6 +590,7 @@ fn main() {
     let test = std::env::var("HEARTH_TEST").is_ok_and(|v| v == "1")
         || std::env::args().any(|a| a == "--test")
         || cmdline.split_whitespace().any(|w| w == "hearth.test=1");
+    check_slot(test);
     // The build machines' crash tests, each once on a disk: the kernel crashes, or hearth-init stops answering.
     let once = |what: &str| {
         let done = format!("/data/system/test-{what}");
@@ -698,14 +621,24 @@ fn main() {
             say("HEARTH-BOOT-FAILED");
             power_off();
         }
+        // A test's own steps, on a second disk (tests.d): run.sh ends with 0 (right), 10 (restart, then go on) or wrong.
+        if let Some(dev) = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.run=")) {
+            mount(dev, "/run/test", "ext4", libc::MS_RDONLY);
+            match Command::new("/bin/sh").arg("/run/test/run.sh").status().ok().and_then(|s| s.code()) {
+                Some(0) => say("HEARTH-BOOT-OK"),
+                Some(10) => restart(),
+                c => say(&format!("HEARTH-BOOT-FAILED (the test's steps ended with {c:?})")),
+            }
+            power_off();
+        }
         // hearth.test.only=1: the parts' checks without the base's (a test of one part, in a PC of its own).
         let ok = cmdline.split_whitespace().any(|w| w == "hearth.test.only=1") || checks(&mut manager, &kept);
-        if ok & part_checks(&cmdline) {
+        if ok & part_checks(&cmdline, &mut manager, server.as_ref()) {
             say("HEARTH-BOOT-OK");
         } else {
             say("HEARTH-BOOT-FAILED");
         }
         power_off();
     }
-    console(&mut manager);
+    keep_going(&mut manager, server, &cmdline);
 }

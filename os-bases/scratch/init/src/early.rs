@@ -1,0 +1,341 @@
+//! The first moments of a start, before drivers, services or anything of the system's is used:
+//!
+//!  1. the data partition: made as big as the disk allows on a USB stick's first start (asked for by a file on its EFI
+//!     partition, never on a disk that doesn't have it), checked and repaired (e2fsck), opened at /data;
+//!  2. this start's updates from the Hearth Store (layers.rs) go on top of the slot, and hearth-init starts again from
+//!     there, so every program, driver and library after this is the updated one;
+//!  3. /etc with this PC's changes on top (etc.rs), and the logs, kept for the last few starts.
+//!
+//! Nothing here can stop the start: what doesn't work is said (and in /run/hearth/problems) and Hearth goes on
+//! without it: without updates, or with your files in memory until the next start. The one exception is an update's
+//! first try: if a part of it can't be used the PC restarts, which goes back to the one before.
+
+use std::ffi::CString;
+use std::os::fd::AsRawFd;
+use std::path::Path;
+use std::process::Command;
+
+use crate::{etc, gpt, layers, layout, slots};
+
+/// Set for the second hearth-init, the one started from the updated system.
+const SECOND: &str = "HEARTH_UPDATED_ROOT";
+
+pub fn second() -> bool {
+    std::env::var_os(SECOND).is_some()
+}
+
+type Say<'a> = &'a dyn Fn(&str);
+
+fn c(s: &str) -> CString {
+    CString::new(s).unwrap_or_default()
+}
+
+pub fn mount(source: &str, target: &str, kind: &str, flags: libc::c_ulong, data: &str) -> std::io::Result<()> {
+    let (s, t, k, d) = (c(source), c(target), c(kind), c(data));
+    let r = unsafe { libc::mount(s.as_ptr(), t.as_ptr(), k.as_ptr(), flags, if data.is_empty() { std::ptr::null() } else { d.as_ptr().cast() }) };
+    if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+fn problem(say: Say, text: &str) {
+    say(text);
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/run/hearth/problems") {
+        let _ = writeln!(f, "{text}");
+    }
+}
+
+/// Steps 1 and 2. Returns when there's nothing (more) to put on top; doesn't return when hearth-init starts again.
+pub fn begin(say: Say) {
+    if second() {
+        return;
+    }
+    let _ = std::fs::create_dir_all("/run/hearth");
+    if let Some(d) = slots::our_disk() {
+        let _ = std::fs::write(slots::DISK_NOTE, d);
+    }
+    if let Some(esp) = slots::partition_named("HEARTH-ESP") {
+        if let Err(e) = mount(&esp, "/boot/efi", "vfat", 0, "umask=0077") {
+            problem(say, &format!("couldn't open the EFI partition {esp}: {e}"));
+        }
+    }
+    if let Some(dev) = slots::partition_named("HEARTH-DATA") {
+        open_data(&dev, say);
+    }
+    let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
+    let Some(entry) = slots::running(&cmdline).filter(|e| e.starts_with('g')) else { return };
+    let trying = slots::read(Path::new("/boot/efi/hearth")).is_some_and(|s| s.trying.as_deref() == Some(entry.as_str()));
+    if let Err(e) = put_on_top(&entry, trying, say) {
+        problem(say, &format!("the updates in {entry} can't be used: {e}"));
+        if trying {
+            say("going back to the Hearth before this update");
+            restart_now();
+        }
+        say("Hearth starts without them (the Hearth Store can get them again)");
+    }
+}
+
+fn restart_now() -> ! {
+    unsafe {
+        libc::sync();
+        libc::reboot(libc::RB_AUTOBOOT);
+    }
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+}
+
+// ------------------------------------------------------------------ the data partition
+
+fn open_data(dev: &str, say: Say) {
+    let grow = Path::new("/boot/efi/hearth/grow");
+    if grow.exists() {
+        match grow_partition(dev) {
+            Ok(Some(mb)) => say(&format!("made room for your files: the data partition now reaches the end of this drive ({} GB)", mb / 1000)),
+            Ok(None) => {}
+            Err(e) => problem(say, &format!("couldn't use all of this drive for your files: {e}")),
+        }
+    }
+    repair(dev, say);
+    let opened = mount(dev, "/data", "ext4", libc::MS_NOATIME, "").or_else(|e| {
+        say(&format!("the data partition didn't open ({e}): looking for a fault in it"));
+        let _ = Command::new("/bin/e2fsck").args(["-f", "-y", dev]).output();
+        mount(dev, "/data", "ext4", libc::MS_NOATIME, "")
+    });
+    match opened {
+        Ok(()) => {
+            if grow.exists() {
+                match grow_files(dev) {
+                    Ok(()) => {
+                        let _ = std::fs::remove_file(grow);
+                    }
+                    Err(e) => problem(say, &format!("couldn't make the data partition's files area bigger: {e}")),
+                }
+            }
+        }
+        // layout.rs says it and keeps your files in memory
+        Err(e) => problem(say, &format!("the data partition {dev} can't be opened ({e}); nothing on it was changed. Recovery on the Hearth USB stick can look at it")),
+    }
+}
+
+/// e2fsck's quick look (the journal, and a full check only when the disk wasn't closed properly or it's due), and a
+/// thorough repair when it asks for one.
+fn repair(dev: &str, say: Say) {
+    if !Path::new("/bin/e2fsck").exists() {
+        return;
+    }
+    let run = |args: &[&str]| Command::new("/bin/e2fsck").args(args).arg(dev).output().ok().and_then(|o| o.status.code().map(|c| (c, String::from_utf8_lossy(&o.stdout).to_string())));
+    match run(&["-p"]) {
+        Some((0, _)) => {}
+        Some((n, t)) if n & 4 == 0 && n < 8 => say(&format!("your files' partition was checked and put right: {}", t.lines().last().unwrap_or("").trim())),
+        Some((n, _)) if n & 4 != 0 => {
+            say("your files' partition needs a thorough repair: this can take a few minutes");
+            match run(&["-f", "-y"]) {
+                Some((n, _)) if n & 4 == 0 && n < 8 => say("your files' partition was repaired"),
+                r => problem(say, &format!("your files' partition couldn't be repaired completely (e2fsck: {:?})", r.map(|r| r.0))),
+            }
+        }
+        r => say(&format!("couldn't check your files' partition (e2fsck: {:?})", r.map(|r| r.0))),
+    }
+}
+
+/// Makes the partition reach the end of the disk, when it's the last one. In MB, or None when there's nothing to do.
+fn grow_partition(dev: &str) -> std::io::Result<Option<u64>> {
+    let name = dev.trim_start_matches("/dev/");
+    let number: u32 = std::fs::read_to_string(format!("/sys/class/block/{name}/partition"))?.trim().parse().map_err(|_| std::io::ErrorKind::InvalidData)?;
+    let disk = slots::our_disk().ok_or(std::io::ErrorKind::NotFound)?;
+    let f = std::fs::File::options().read(true).write(true).open(format!("/dev/{disk}"))?;
+    let mut g = gpt::Gpt::read(&f)?;
+    let Some(sectors) = g.grow_last(number) else { return Ok(None) };
+    g.write(&f, false)?;
+    if let Some(p) = g.parts().iter().find(|p| p.number == number) {
+        gpt::tell_kernel(&f, gpt::Tell::Resize, g.sector, p)?;
+    }
+    Ok(Some(sectors * g.sector / 1_000_000))
+}
+
+/// Has ext4 use all of its partition (while it's open: the kernel does it).
+fn grow_files(dev: &str) -> std::io::Result<()> {
+    let name = dev.trim_start_matches("/dev/");
+    let sectors: u64 = std::fs::read_to_string(format!("/sys/class/block/{name}/size"))?.trim().parse().map_err(|_| std::io::ErrorKind::InvalidData)?;
+    let mut s: libc::statfs = unsafe { std::mem::zeroed() };
+    let d = std::fs::File::open("/data")?;
+    if unsafe { libc::fstatfs(d.as_raw_fd(), &mut s) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    let blocks: u64 = sectors * 512 / s.f_bsize as u64;
+    // EXT4_IOC_RESIZE_FS
+    if unsafe { libc::ioctl(d.as_raw_fd(), 0x4008_6610 as _, &blocks) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------------ the updates on top
+
+/// Puts the set's layers on top of the slot and starts hearth-init again from there.
+fn put_on_top(entry: &str, trying: bool, say: Say) -> Result<(), String> {
+    let system = Path::new(layers::SYSTEM);
+    let set = layers::Set::read(system, entry)?;
+    let mut lower = Vec::new();
+    for (i, l) in set.layers.iter().enumerate() {
+        let at = format!("/run/hearth/l/{i}");
+        let one = || -> Result<(), String> {
+            let file = layers::check(system, l, trying)?;
+            std::fs::create_dir_all(&at).map_err(|e| e.to_string())?;
+            let (_dev, path) = layers::loop_device(&file).map_err(|e| format!("{}: {e}", l.name))?;
+            mount(&path, &at, "squashfs", libc::MS_RDONLY, "").map_err(|e| format!("{} {} doesn't open: {e}", l.name, l.version))
+        };
+        match one() {
+            Ok(()) => lower.push(at),
+            // an update being tried is all or nothing; one that worked before goes on without the part that broke
+            Err(e) if trying => return Err(e),
+            Err(e) => problem(say, &format!("{e}: the copy Hearth came with is used")),
+        }
+    }
+    if lower.is_empty() {
+        return if set.layers.is_empty() { Ok(()) } else { Err("none of its parts can be used".into()) };
+    }
+    lower.reverse();
+    lower.push("/".into());
+    // /home is an empty folder of the slot's: the new root goes there, then takes the old one's place.
+    let new = "/home";
+    mount("hearth", new, "overlay", libc::MS_RDONLY, &format!("lowerdir={}", lower.join(":"))).map_err(|e| format!("couldn't put them on top: {e}"))?;
+    if !Path::new(new).join("init").exists() {
+        return Err("there's no hearth-init in it".into());
+    }
+    let names: Vec<String> = set.layers.iter().map(|l| format!("{} {}", l.name, l.version)).collect();
+    say(&format!("updates from the Hearth Store on top ({entry}): {}", names.join(", ")));
+    for d in ["/data", "/boot/efi", "/tmp", "/dev", "/sys", "/proc", "/run"] {
+        // one that isn't open (no data partition) has nothing to move
+        if let Err(e) = mount(d, &format!("{new}{d}"), "", libc::MS_MOVE, "") {
+            if d != "/data" && d != "/boot/efi" {
+                return Err(format!("couldn't move {d}: {e}"));
+            }
+        }
+    }
+    std::env::set_current_dir(new).map_err(|e| e.to_string())?;
+    mount(".", "/", "", libc::MS_MOVE, "").map_err(|e| format!("couldn't change over: {e}"))?;
+    let dot = c(".");
+    if unsafe { libc::chroot(dot.as_ptr()) } != 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    let _ = std::env::set_current_dir("/");
+    use std::os::unix::process::CommandExt;
+    let e = Command::new("/init").args(std::env::args().skip(1)).env(SECOND, entry).exec();
+    // Only when it couldn't be started: PID 1 goes on as it is, from the updated system.
+    say(&format!("couldn't start the updated hearth-init: {e}"));
+    Ok(())
+}
+
+// ------------------------------------------------------------------ /etc and the logs
+
+/// Step 3, once /data is there (`kept`: on a disk, not in memory).
+pub fn settle(kept: bool) -> Vec<String> {
+    let mut said = Vec::new();
+    let base = if kept { "/data/system/etc" } else { "/run/hearth/etc" };
+    let try_at = |base: &str, said: &mut Vec<String>| {
+        said.extend(etc::prepare(Path::new("/etc"), Path::new(base)));
+        mount("hearth-etc", "/etc", "overlay", 0, &format!("lowerdir=/etc,upperdir={base}/upper,workdir={base}/work"))
+    };
+    if let Err(e) = try_at(base, &mut said) {
+        said.push(format!("couldn't open this PC's own settings (/etc): {e}; changes to them last until the next start"));
+        if let Err(e) = try_at("/run/hearth/etc-now", &mut said) {
+            said.push(format!("/etc can't be changed at all this time: {e}"));
+        }
+    }
+    // The PC's own number, the same at every start (made at the first).
+    let id = Path::new(if kept { "/data/system/machine-id" } else { "/run/hearth/machine-id" });
+    let whole = |t: &str| t.trim().len() == 32 && t.trim().bytes().all(|c| c.is_ascii_hexdigit());
+    let text = std::fs::read_to_string(id).ok().filter(|t| whole(t)).unwrap_or_else(|| {
+        let t = gpt::new_guid().map(|g| layers::hex(&g)).unwrap_or_default() + "\n";
+        let _ = etc::replace(id, &t, 0o444);
+        t
+    });
+    if whole(&text) {
+        let _ = std::fs::write("/run/machine-id", text);
+    }
+    if let Ok(h) = std::fs::read_to_string("/etc/hostname") {
+        let h = h.trim();
+        if !h.is_empty() && h.len() <= 63 {
+            unsafe { libc::sethostname(h.as_ptr().cast(), h.len()) };
+        }
+    }
+    if kept {
+        said.extend(logs());
+    }
+    said
+}
+
+/// How many starts' logs are kept.
+const STARTS: usize = 5;
+
+/// /run/log on the data partition: /data/system/log/0 is this start's, 1 the one before... Not when the disk is
+/// nearly full: then they're in memory as before.
+fn logs() -> Vec<String> {
+    let base = Path::new("/data/system/log");
+    if layout::free_bytes("/data").is_some_and(|b| b < 200 << 20) {
+        return vec!["the disk is nearly full: this start's logs are kept in memory only".into()];
+    }
+    let _ = std::fs::create_dir_all(base);
+    let _ = std::fs::remove_dir_all(base.join((STARTS - 1).to_string()));
+    for n in (0..STARTS - 1).rev() {
+        let _ = std::fs::rename(base.join(n.to_string()), base.join((n + 1).to_string()));
+    }
+    let now = base.join("0");
+    if let Err(e) = std::fs::create_dir_all(&now) {
+        return vec![format!("couldn't keep this start's logs: {e}")];
+    }
+    for f in std::fs::read_dir("/run/log").into_iter().flatten().flatten() {
+        let _ = std::fs::copy(f.path(), now.join(f.file_name()));
+    }
+    match mount("/data/system/log/0", "/run/log", "", libc::MS_BIND, "") {
+        Ok(()) => Vec::new(),
+        Err(e) => vec![format!("couldn't keep this start's logs: {e}")],
+    }
+}
+
+// ------------------------------------------------------------------ started properly
+
+/// Watches (in the background) for Hearth to be on the screen, and then makes this start count: a tried update is the
+/// main one from then on. The sign-in screen or the desktop says so by making /run/hearth/started-ok.
+pub fn confirm_when_up(entry: String, now: bool, say: impl Fn(&str) + Send + 'static) {
+    let watch = move || {
+        let begun = std::time::Instant::now();
+        let dir = Path::new("/boot/efi/hearth");
+        let up = Path::new("/run/hearth/started-ok");
+        let mut long = false;
+        while !now && !up.exists() {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            if !long && begun.elapsed() > std::time::Duration::from_secs(180) {
+                long = true;
+                // The main one that's been running this long isn't one that can't start; an update still has to show.
+                if let Some(mut s) = slots::read(dir).filter(|s| s.trying.as_deref() != Some(entry.as_str()) && s.starts > 0) {
+                    s.starts = 0;
+                    let _ = slots::write(dir, &s);
+                }
+                say("nothing has said it's on the screen yet (/run/hearth/started-ok): an update being tried isn't kept until it does");
+            }
+        }
+        let Some(mut state) = slots::read(dir) else {
+            say("the slot state on the EFI partition can't be read; leaving it alone");
+            return;
+        };
+        let fell = state.failed.clone();
+        let (changed, said) = slots::started(&mut state, &entry);
+        for l in said {
+            say(&l);
+        }
+        let _ = std::fs::write("/run/hearth/start.json", serde_json::json!({"entry": entry, "main": state.good, "before": state.before, "fellBack": fell.filter(|_| state.failed.is_some())}).to_string());
+        if changed {
+            match slots::write(dir, &state) {
+                Ok(()) => say(&format!("slot state now: {}", state.text().replace('\n', " ").trim())),
+                Err(e) => say(&format!("couldn't keep the update: {e} (it'll be tried again)")),
+            }
+        }
+    };
+    if now {
+        watch();
+    } else {
+        std::thread::spawn(watch);
+    }
+}

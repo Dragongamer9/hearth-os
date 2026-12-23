@@ -1,0 +1,7 @@
+[package]
+name = "hearth-bootstate"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "Which Hearth starts next: the state hearth-boot, hearth-init and hearth-update share"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
