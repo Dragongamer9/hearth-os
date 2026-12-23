@@ -42,4 +42,4 @@ jobs:
           sh /tmp/n.run --extract-only --target /tmp/n >/dev/null
           python3 -I os-bases/scratch/devices/nvidia-pick.py /tmp/n /tmp/L "$v"; python3 -I os-bases/scratch/devices/nvidia-pick.py --cards /tmp/n/supported-gpus/supported-gpus.json > /tmp/cards; wc -l /tmp/cards; grep -E '5070|3060|3070 Lap' /tmp/cards
           cd /tmp/L; find . -type l -xtype l; du -sh . usr/lib usr/lib32 lib; du -a . | sort -rn | awk '$1>15000' | head -40; find . -not -type d | sort | head -200; grep -A3 -m1 '"0x2F04"' /tmp/n/supported-gpus/supported-gpus.json | cut -c1-600 | head -5
-# run 3
+# run 4

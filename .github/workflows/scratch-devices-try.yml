@@ -1,6 +1,5 @@
-# Hearth from scratch, real PCs: only that part, tried on its own with what an earlier run built (BUILT): the system is put
-# together and started in pretend PCs that sleep, crash and hang (tests.d/60-devices.sh), and the owner's PCs' parts are held
-# against the kernel's drivers. The whole build is scratch-base.yml. Free machine, about 15 minutes.
+# Hearth from scratch, real PCs: only that part, tried with what an earlier run built (BUILT): the system is put together and
+# only the tests named below run. The whole build is scratch-base.yml. Free machine.
 name: Hearth from scratch, real PCs
 on:
   push:
@@ -8,10 +7,14 @@ on:
     paths: ['.github/workflows/scratch-devices-try.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-devices-try, cancel-in-progress: true }
+env:
+  # KERNEL_RUN: a run of this file whose kernel is used (empty: BUILT's, built again when what it's made from changed).
+  KERNEL_RUN: ''
+  TESTS: '45-games-nvidia 63-nvidia'
 jobs:
   try:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - name: Room, tools, what was built before
@@ -19,23 +22,27 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
           mkdir -p out; gh run download "$(tr -dc 0-9 < os-bases/scratch/BUILT)" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built; ls out
+          if [ -n "$KERNEL_RUN" ]; then rm -rf out/modules out/kernel-devel out/nvidia-modules; gh run download "$KERNEL_RUN" -n kernel -D /tmp/k && tar --zstd -xf /tmp/k/kernel.tar.zst -C out && rm -rf /tmp/k; fi
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk dosfstools librsvg2-bin netpbm python3-pip bc bison flex libelf-dev libssl-dev clang-18 libclang-18-dev >/dev/null
+          sudo apt-get install -y -qq build-essential cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk dosfstools librsvg2-bin netpbm meson ninja-build python3-pip bc bison flex libelf-dev libssl-dev clang-18 libclang-18-dev gettext xsltproc kmod >/dev/null
+          for l in os-bases/scratch/apt.d/*.list; do [ -f "$l" ] && sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
           rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
           sudo chmod 666 /dev/kvm || true
           echo "LIBCLANG_PATH=/usr/lib/llvm-18/lib" >> "$GITHUB_ENV"
-      - name: hearth-init's tests
-        run: cargo test -q --manifest-path os-bases/scratch/init/Cargo.toml 2>&1 | tail -40; exit ${PIPESTATUS[0]}
+      - name: The C groundwork (only what changed)
+        run: os-bases/scratch/cbase.sh out > cbase.log 2>&1 || { tail -60 cbase.log; exit 1; }; tail -5 cbase.log
       - name: Build
-        run: os-bases/scratch/build.sh out 2>&1 | grep -vE '^ +(Compiling|Downloaded|Adding)|^warning|^ +[|=]|^ +-->' | tail -150; exit ${PIPESTATUS[0]}
-      - name: The parts have drivers
-        run: bash os-bases/scratch/tests.d/61-parts-covered.sh out
-      - name: The start-up picture stays until the desktop
-        run: KEEP=/tmp/pic bash os-bases/scratch/tests.d/62-start-picture.sh out && r=0 || r=$?; ls /tmp/pic; tr -d '\r' < /tmp/pic/start.log | grep -a '\[hearth' | tail -60 | cut -c1-300; exit $r
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: start-pictures, path: /tmp/pic, if-no-files-found: ignore }
-      - name: Pretend PCs that sleep, crash and hang
+        run: os-bases/scratch/build.sh out > build.log 2>&1 && r=0 || r=$?; grep -vE '^ +(Compiling|Downloaded|Adding)|^warning|^ +[|=]|^ +-->' build.log | tail -150; exit $r
+      - name: Keep the kernel
         if: ${{ !cancelled() }}
-        run: KEEP=/tmp/logs bash os-bases/scratch/tests.d/60-devices.sh out && r=0 || r=$?; for f in /tmp/logs/*.log; do echo "::group::$(basename $f)"; tr -d '\r' < $f | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tail -${LINES_KEPT:-700} | cut -c1-600; echo "::endgroup::"; done; exit $r
-# run 1223-180640
+        run: cd out; tar --zstd -cf ../kernel.tar.zst bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules nvidia-modules; ls -la ../kernel.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: kernel, path: kernel.tar.zst, retention-days: 7, compression-level: 0, if-no-files-found: ignore }
+      - name: The tests
+        run: |
+          f=0; for t in $TESTS; do echo "::group::$t"; KEEP=/tmp/logs bash os-bases/scratch/tests.d/$t.sh out > /tmp/$t.log 2>&1 && echo "PASSED $t" || { f=1; echo "FAILED $t"; }; tail -80 /tmp/$t.log | cut -c1-500; echo "::endgroup::"; done; df -h / | tail -1; exit $f
+      - name: What the starts said
+        if: ${{ !cancelled() }}
+        run: for f in out/install-test/*.txt; do echo "::group::$(basename $f)"; tail -${LINES_KEPT:-150} $f | cut -c1-400; echo "::endgroup::"; done
+# run r2-1
