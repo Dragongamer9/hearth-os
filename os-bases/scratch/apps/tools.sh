@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 sudo apt-get update -qq
-sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools meson ninja-build gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin glslang-tools python3-ply python3-packaging python3-pycparser python3-pip clang-18 libclang-18-dev gawk libgmp-dev libmpfr-dev libmpc-dev gperf libglib2.0-dev-bin libexpat1-dev libllvm18 libclang-cpp18 libclc-18 libllvmspirvlib18 >/dev/null
+sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools meson ninja-build gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin glslang-tools python3-ply python3-packaging python3-pycparser python3-pip clang-18 libclang-18-dev gawk libgmp-dev libmpfr-dev libmpc-dev gperf libglib2.0-dev-bin libexpat1-dev libllvm18 libclang-cpp18 libclc-18 libllvmspirvlib-18-dev >/dev/null
 sudo pip install --break-system-packages -q 'meson>=1.8'; hash -r; meson --version
 for l in "$here"/apt.d/*.list; do [ -f "$l" ] && sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
 rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1 || true
