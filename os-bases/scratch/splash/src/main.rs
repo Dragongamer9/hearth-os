@@ -10,7 +10,7 @@ use std::os::unix::io::{AsFd, BorrowedFd};
 use std::time::{Duration, Instant};
 
 use drm::buffer::{Buffer, DrmFourcc};
-use drm::control::{connector, crtc, dumbbuffer::DumbBuffer, framebuffer, Device as ControlDevice};
+use drm::control::{connector, crtc, dumbbuffer::DumbBuffer, framebuffer, Device as ControlDevice, Mode};
 use drm::Device;
 
 struct Card(std::fs::File);
@@ -162,13 +162,33 @@ fn draw(p: &mut Picture, lines: &[String]) {
 /// The picture on one card's screens: kept for as long as it should be seen (closing the card takes it away).
 struct Shown {
     card: Card,
-    screens: Vec<(crtc::Handle, framebuffer::Handle, DumbBuffer)>,
+    screens: Vec<Screen>,
+}
+
+struct Screen {
+    crtc: crtc::Handle,
+    fb: framebuffer::Handle,
+    _picture: DumbBuffer,
+    plug: connector::Handle,
+    mode: Mode,
 }
 
 impl Shown {
     /// Does another program show something of its own on one of them now?
     fn taken(&self) -> bool {
-        self.screens.iter().any(|(c, fb, _)| self.card.get_crtc(*c).is_ok_and(|i| i.framebuffer().is_some_and(|f| f != *fb)))
+        self.screens.iter().any(|s| self.card.get_crtc(s.crtc).is_ok_and(|i| i.framebuffer().is_some_and(|f| f != s.fb)))
+    }
+
+    /// Puts the picture back on a screen that was left with nothing: a desktop that took it and didn't come up. Not while
+    /// another program still has the card (the kernel says no then).
+    fn put_back(&self) -> bool {
+        let empty: Vec<&Screen> = self.screens.iter().filter(|s| self.card.get_crtc(s.crtc).is_ok_and(|i| i.framebuffer().is_none())).collect();
+        if empty.is_empty() || self.card.acquire_master_lock().is_err() {
+            return false;
+        }
+        let done = empty.iter().any(|s| self.card.set_crtc(s.crtc, Some(s.fb), (0, 0), &[s.plug], Some(s.mode)).is_ok());
+        let _ = self.card.release_master_lock();
+        done
     }
 }
 
@@ -181,7 +201,7 @@ fn show(path: &str, lines: &[String]) -> std::io::Result<Shown> {
     for con in res.connectors().iter().flat_map(|c| shown.card.get_connector(*c, true)).filter(|i| i.state() == connector::State::Connected).collect::<Vec<_>>() {
         let Some(mode) = con.modes().first().copied() else { continue };
         // The one it's on already (the firmware's choice) when it has one, else a free one it can use.
-        let free = |c: &crtc::Handle| !shown.screens.iter().any(|(u, _, _)| u == c);
+        let free = |c: &crtc::Handle| !shown.screens.iter().any(|s| s.crtc == *c);
         let now = con.current_encoder().and_then(|e| shown.card.get_encoder(e).ok()).and_then(|e| e.crtc()).filter(free);
         let can = || con.encoders().iter().flat_map(|e| shown.card.get_encoder(*e)).flat_map(|e| res.filter_crtcs(e.possible_crtcs())).find(free);
         let Some(crtc) = now.or_else(can) else { continue };
@@ -200,7 +220,7 @@ fn show(path: &str, lines: &[String]) -> std::io::Result<Shown> {
         match one() {
             Ok((fb, db)) => {
                 println!("[hearth-splash] SPLASH-SHOWN {w}x{h} on {path}");
-                shown.screens.push((crtc, fb, db));
+                shown.screens.push(Screen { crtc, fb, _picture: db, plug: con.handle(), mode });
             }
             Err(e) => wrong = e,
         }
@@ -234,6 +254,11 @@ fn until() {
         if shown.iter().any(|(_, s)| s.taken()) {
             note(&format!("the desktop has the screen after {} ms", begun.elapsed().as_millis()));
             return;
+        }
+        for (p, s) in &shown {
+            if s.put_back() {
+                note(&format!("the picture is back on {p} after {} ms: the desktop had the screen and didn't come up", begun.elapsed().as_millis()));
+            }
         }
         for p in now {
             // The same name can be another card later (card0 again): told apart by when it was made.

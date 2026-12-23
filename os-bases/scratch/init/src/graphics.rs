@@ -134,6 +134,10 @@ pub fn prepare(runtime: &str) {
             libc::chown(c.as_ptr(), 1000, 1000);
         }
     }
+    // udev gives the sound and graphics cards to their groups and to whoever is signed in: nothing to open up here.
+    if Path::new("/bin/udevd").exists() {
+        return;
+    }
     // The sound card's devices too (PipeWire runs as you).
     if let Ok(rd) = std::fs::read_dir("/dev/snd") {
         for e in rd.flatten() {
