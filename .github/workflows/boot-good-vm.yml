@@ -26,9 +26,9 @@ jobs:
       - name: The released Hearth OS
         run: |
           echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
-          sudo podman pull -q ghcr.io/dragongamer9/hearth-peppermint:latest
+          sudo podman pull -q ghcr.io/dragongamer9/hearth-peppermint:testing
       - name: Four starts
-        run: bash .github/scripts/boot-good-vm.sh ghcr.io/dragongamer9/hearth-peppermint:latest /tmp/boot-checks.deb "$PWD/boot-good"
+        run: bash .github/scripts/boot-good-vm.sh ghcr.io/dragongamer9/hearth-peppermint:testing /tmp/boot-checks.deb "$PWD/boot-good"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -22,7 +22,7 @@ sudo apt-get install -y -qq qemu-system-x86 ovmf socat python3-pil btrfs-progs >
 
 sudo skopeo copy -q "containers-storage:$IMAGE" "oci:$W/oci:hearth" || { ann error "couldn't export $IMAGE"; exit 1; }
 sudo podman rmi -f "$IMAGE" >/dev/null 2>&1 || true
-echo ghcr.io/dragongamer9/hearth-peppermint:latest > "$W/oci.ref"
+echo ghcr.io/dragongamer9/hearth-peppermint:testing > "$W/oci.ref"
 truncate -s 60G "$W/disk.img"
 LOOP=$(sudo losetup -fP --show "$W/disk.img")
 plan=$(printf '{"mode":"whole","disk":"%s","user":{"name":"tester","full":"Tester","password":"hearth"},"hostname":"hearth-boot","timezone":"UTC","edition":"peppermint","firmware":false,"signin":"auto","kargs":["console=ttyS0,115200","console=tty0","plymouth.ignore-serial-consoles"]}' "$LOOP")
