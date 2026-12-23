@@ -11,6 +11,8 @@ ln -sfn udevadm "$root/bin/udevd"
 mkdir -p "$root/usr/lib/udev/rules.d" "$root/etc/udev/rules.d" "$root/etc/udev/hwdb.d" "$root/run/udev"
 cp -a "$sys/usr/lib/udev/." "$root/usr/lib/udev/"
 cp "$sys/etc/udev/udev.conf" "$root/etc/udev/"
+# Network cards by where they are (enp3s0, wlp2s0), as on the Debian edition: udev reads its rule for that here.
+install -Dm644 "$sys/usr/lib/udev/network/99-default.link" "$root/usr/lib/systemd/network/99-default.link"
 for f in "$root"/usr/lib/udev/*; do [ -f "$f" ] && "$strip" "$f" 2>/dev/null || true; done
 cp "$here"/devices/udev/*.rules "$root/usr/lib/udev/rules.d/"
 # The same rules Hearth's Debian edition has for handhelds, buttons, brightness and motion sensors.
