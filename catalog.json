@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 300,
+  "serial": 301,
   "apps": [
     {
       "id": "command-center",
@@ -1234,15 +1234,15 @@
       "about": "Test every button, stick and rumble; calibrate drift. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-controller-lab",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-controller-lab",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-controller-lab-1.18.1/hearth-controller-lab-1.18.1.tar.gz",
-        "sha256": "f9a87c9b00b9aa0b3b9e169bbb97cf831b7f15b634d181d17128a9f4e6e1f177",
-        "size": 2320672,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-controller-lab-1.18.2/hearth-controller-lab-1.18.2.tar.gz",
+        "sha256": "1b6e38d99f5f6da0dbf8d3830a49ea4ffdad6e5053f66fd8cc8ae4bca636e6ff",
+        "size": 2899336,
         "notes": [
-          "First update of its own in the Hearth Store",
-          "The same app as in Hearth OS 1.18, with the fixes made since"
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
         ]
       }
     },
@@ -1262,15 +1262,15 @@
       "about": "Back up and restore your games' saves. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-saves",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-saves",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-saves-1.18.1/hearth-saves-1.18.1.tar.gz",
-        "sha256": "42187c43344949f251b8b13832efb85596a85bf75b5219e55f7e07b337b019bf",
-        "size": 3229913,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-saves-1.18.2/hearth-saves-1.18.2.tar.gz",
+        "sha256": "7bea074831fef61f4f8f3bf84e49bb93629720434c06daf9251a194f6ac2db47",
+        "size": 3807164,
         "notes": [
-          "First update of its own in the Hearth Store",
-          "The same app as in Hearth OS 1.18, with the fixes made since"
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
         ]
       }
     },
@@ -1320,15 +1320,15 @@
       "about": "Your GOG, Epic Games and Battle.net games. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-gamestore",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-gamestore",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-gamestore-1.18.1/hearth-gamestore-1.18.1.tar.gz",
-        "sha256": "17016bdb7b4a1c8d244e000ec500f210ceae3f1fd8ec84c2be50b9f1fce61768",
-        "size": 5061620,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-gamestore-1.18.2/hearth-gamestore-1.18.2.tar.gz",
+        "sha256": "4ffc27cf641f83ce7330d43bd4b07b41eb181e8ad3a3239f2aeda97747340562",
+        "size": 5657777,
         "notes": [
-          "First update of its own in the Hearth Store",
-          "The same app as in Hearth OS 1.18, with the fixes made since"
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
         ]
       }
     },
@@ -1853,7 +1853,20 @@
       "group": "apps",
       "open": "hearth-calculator",
       "inImage": true,
-      "partId": "hearth-calculator"
+      "partId": "hearth-calculator",
+      "part": {
+        "id": "hearth-calculator",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-calculator",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-calculator-1.18.1/hearth-calculator-1.18.1.tar.gz",
+        "sha256": "e07dfb3fe9d5ff272a875a11883b666c7026309f4ec3bd614cbb19ba9a093429",
+        "size": 2203823,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "calendar",
@@ -1885,7 +1898,20 @@
       "group": "apps",
       "open": "hearth-camera",
       "inImage": true,
-      "partId": "hearth-camera"
+      "partId": "hearth-camera",
+      "part": {
+        "id": "hearth-camera",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-camera",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-camera-1.18.1/hearth-camera-1.18.1.tar.gz",
+        "sha256": "3e8cadcba3938fdb010361f00ce5e4a1e88466df1b8d56894a01586280d1d8fa",
+        "size": 1963472,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "clock",
@@ -1901,7 +1927,20 @@
       "group": "apps",
       "open": "hearth-clock",
       "inImage": true,
-      "partId": "hearth-time"
+      "partId": "hearth-time",
+      "part": {
+        "id": "hearth-time",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-time",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-time-1.18.1/hearth-time-1.18.1.tar.gz",
+        "sha256": "29e7d8842a8fe164818fb85c970e828a786ee8500d7a07d6491cf4bf1ed82973",
+        "size": 3134688,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "contacts",
@@ -1917,7 +1956,20 @@
       "group": "apps",
       "open": "hearth-contacts",
       "inImage": true,
-      "partId": "hearth-contacts"
+      "partId": "hearth-contacts",
+      "part": {
+        "id": "hearth-contacts",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-contacts",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-contacts-1.18.1/hearth-contacts-1.18.1.tar.gz",
+        "sha256": "026067b768493b79f2b7b73f3283eec3346d5eb43691c2f19431c9d938fd7c62",
+        "size": 3283982,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "disk-usage",
@@ -1949,7 +2001,20 @@
       "group": "apps",
       "open": "hearth-disks",
       "inImage": true,
-      "partId": "hearth-disks"
+      "partId": "hearth-disks",
+      "part": {
+        "id": "hearth-disks",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-disks",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-disks-1.18.1/hearth-disks-1.18.1.tar.gz",
+        "sha256": "660f7ed8639c4bd35e48cbad91fad4f5023dee4431954b459b42d12c5c015b33",
+        "size": 3706923,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "documents",
@@ -1965,7 +2030,20 @@
       "group": "apps",
       "open": "hearth-documents",
       "inImage": true,
-      "partId": "hearth-documents"
+      "partId": "hearth-documents",
+      "part": {
+        "id": "hearth-documents",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-documents",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-documents-1.18.1/hearth-documents-1.18.1.tar.gz",
+        "sha256": "a4a41b0d60ba3093f9d32d74804bf1a3d0a7c8285ae719d3d31f4da56c57b136",
+        "size": 4807556,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "emoji",
@@ -1981,7 +2059,20 @@
       "group": "apps",
       "open": "hearth-emoji",
       "inImage": true,
-      "partId": "hearth-emoji"
+      "partId": "hearth-emoji",
+      "part": {
+        "id": "hearth-emoji",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-emoji",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-emoji-1.18.1/hearth-emoji-1.18.1.tar.gz",
+        "sha256": "c635d245ea75b1a2e84a690b0ba65e2c8a3d9b059eb7b976dc9beb1abd3c2a31",
+        "size": 1920995,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "fonts",
@@ -1997,7 +2088,20 @@
       "group": "apps",
       "open": "hearth-fonts",
       "inImage": true,
-      "partId": "hearth-fonts"
+      "partId": "hearth-fonts",
+      "part": {
+        "id": "hearth-fonts",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-fonts",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-fonts-1.18.1/hearth-fonts-1.18.1.tar.gz",
+        "sha256": "ed50d76048e30e067f162a09d9c5b5371fe03b66c34b117a5230047c317439d0",
+        "size": 1904379,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "benchmark",
@@ -2044,7 +2148,20 @@
       "group": "apps",
       "open": "hearth-connect",
       "inImage": true,
-      "partId": "hearth-connect"
+      "partId": "hearth-connect",
+      "part": {
+        "id": "hearth-connect",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-connect",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-connect-1.18.1/hearth-connect-1.18.1.tar.gz",
+        "sha256": "956c31354ae3ea77d191e9b6d0bdafcf0c0e677a126bf836cb735828b9a0ab3b",
+        "size": 3456179,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "player",
@@ -2060,7 +2177,20 @@
       "group": "apps",
       "open": "hearth-player",
       "inImage": true,
-      "partId": "hearth-player"
+      "partId": "hearth-player",
+      "part": {
+        "id": "hearth-player",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-player",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-player-1.18.1/hearth-player-1.18.1.tar.gz",
+        "sha256": "dd902917f85a9e40d59f3eae6822b6399f13c41f43e86a57d592b4eb85faee05",
+        "size": 3763949,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "sheets",
@@ -2108,7 +2238,20 @@
       "group": "apps",
       "open": "hearth-write",
       "inImage": true,
-      "partId": "hearth-office"
+      "partId": "hearth-office",
+      "part": {
+        "id": "hearth-office",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-office",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-office-1.18.1/hearth-office-1.18.1.tar.gz",
+        "sha256": "38a4c0a4ae7f9470aaa2720b64234e3ce204be0df003638df7aeceb8d9abb601",
+        "size": 3899979,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "logs",
@@ -2140,7 +2283,20 @@
       "group": "apps",
       "open": "hearth-maps",
       "inImage": true,
-      "partId": "hearth-maps"
+      "partId": "hearth-maps",
+      "part": {
+        "id": "hearth-maps",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-maps",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-maps-1.18.1/hearth-maps-1.18.1.tar.gz",
+        "sha256": "9525e3367ad3761f836f296249e7dc8d96f07c04312d643ae4fce0c03472b441",
+        "size": 3585972,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "nearby",
@@ -2156,7 +2312,20 @@
       "group": "apps",
       "open": "hearth-nearby",
       "inImage": true,
-      "partId": "hearth-nearby"
+      "partId": "hearth-nearby",
+      "part": {
+        "id": "hearth-nearby",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-nearby",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-nearby-1.18.1/hearth-nearby-1.18.1.tar.gz",
+        "sha256": "174e3733c34d0ee9424f1d34e624f85a709ca76c8981873901c7ee7742045abf",
+        "size": 3053372,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "network-tools",
@@ -2204,7 +2373,20 @@
       "group": "apps",
       "open": "hearth-paint",
       "inImage": true,
-      "partId": "hearth-paint"
+      "partId": "hearth-paint",
+      "part": {
+        "id": "hearth-paint",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-paint",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-paint-1.18.1/hearth-paint-1.18.1.tar.gz",
+        "sha256": "9bfe6b74de40952350d390fc40e91c46ec717b049761992ff7c4bcc64f3433f1",
+        "size": 1881007,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "keys",
@@ -2236,7 +2418,20 @@
       "group": "apps",
       "open": "hearth-photos",
       "inImage": true,
-      "partId": "hearth-photos"
+      "partId": "hearth-photos",
+      "part": {
+        "id": "hearth-photos",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-photos",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-photos-1.18.1/hearth-photos-1.18.1.tar.gz",
+        "sha256": "fbd1c11350719938ba517756889d5f4cd2f43a974a475133d120598f7208a2ca",
+        "size": 5182074,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "printers",
@@ -2268,7 +2463,20 @@
       "group": "apps",
       "open": "hearth-recorder",
       "inImage": true,
-      "partId": "hearth-recorder"
+      "partId": "hearth-recorder",
+      "part": {
+        "id": "hearth-recorder",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-recorder",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-recorder-1.18.1/hearth-recorder-1.18.1.tar.gz",
+        "sha256": "1e3279a4a2048a94e8187717ebb2a084e628fdf42c6cf7b55d6c6087d771dfb9",
+        "size": 2011627,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "share-screen",
@@ -2284,7 +2492,20 @@
       "group": "apps",
       "open": "hearth-share",
       "inImage": true,
-      "partId": "hearth-share"
+      "partId": "hearth-share",
+      "part": {
+        "id": "hearth-share",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-share",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-share-1.18.1/hearth-share-1.18.1.tar.gz",
+        "sha256": "373f9f4463a09e3f7629a3a1e29f0d884687e5065816bff25393972eba44729a",
+        "size": 1950098,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "system-info",
@@ -2300,7 +2521,20 @@
       "group": "apps",
       "open": "hearth-tools --app system-info",
       "inImage": true,
-      "partId": "hearth-tools"
+      "partId": "hearth-tools",
+      "part": {
+        "id": "hearth-tools",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-tools",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-tools-1.18.1/hearth-tools-1.18.1.tar.gz",
+        "sha256": "305667ff99ee3c8477deece7272ad6524258c731fcb429a1bbea5c8e2d1f2564",
+        "size": 3576872,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "terminal",
@@ -2316,7 +2550,20 @@
       "group": "apps",
       "open": "hearth-terminal",
       "inImage": true,
-      "partId": "hearth-terminal"
+      "partId": "hearth-terminal",
+      "part": {
+        "id": "hearth-terminal",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-terminal",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-terminal-1.18.1/hearth-terminal-1.18.1.tar.gz",
+        "sha256": "fbc6309ab50c212831ade548d40d11d089d0290d841ca8c57bb4f2cf41813325",
+        "size": 3006918,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "text-editor",
@@ -2332,7 +2579,20 @@
       "group": "apps",
       "open": "hearth-text",
       "inImage": true,
-      "partId": "hearth-text"
+      "partId": "hearth-text",
+      "part": {
+        "id": "hearth-text",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-text",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-text-1.18.1/hearth-text-1.18.1.tar.gz",
+        "sha256": "7771a37b10051785eafa3b16054e0b6e0a54c123b59da5d994309619b3472f38",
+        "size": 3041491,
+        "notes": [
+          "Edit layout: move, size, hide and add back any part, right in the app",
+          "Your layout is kept for each app"
+        ]
+      }
     },
     {
       "id": "theater",
