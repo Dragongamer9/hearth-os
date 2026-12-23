@@ -7,6 +7,7 @@
 #include <math.h>
 #include <strings.h>
 #include <wlr/types/wlr_output_layout.h>
+#include "common/border.h"
 #include "common/macros.h"
 #include "common/mem.h"
 #include "labwc.h"
