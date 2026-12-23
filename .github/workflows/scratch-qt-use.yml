@@ -7,7 +7,7 @@ on:
     paths: ['.github/workflows/scratch-qt-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-qt-use, cancel-in-progress: true }
-env: { FROM: "51425469554" }   # try 2
+env: { FROM: "51425469554" }   # try 4
 jobs:
   use:
     runs-on: ubuntu-24.04
@@ -23,6 +23,7 @@ jobs:
           over=$PWD/over; d=$over/usr/share/nimbus/desktop; mkdir -p $d $over/bin $over/usr/libexec
           cp -a hosts/linux/desktop/shell hosts/linux/desktop/theme hosts/linux/desktop/open.sh hosts/linux/desktop/labwc $d/
           cp -a os/system_files/usr/bin/. $over/bin/; cp -a os/system_files/usr/libexec/. $over/usr/libexec/
+          bash os-bases/scratch/qt/fonts.sh fonts-kept $over/usr/share/fonts/hearth
           grep -rlE '^#!' $d $over/bin $over/usr/libexec | xargs chmod 755
           (cd $over && find . -type f | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz && cat over.gz >> out/initramfs.cpio.gz && ls -la out
       - name: Tools

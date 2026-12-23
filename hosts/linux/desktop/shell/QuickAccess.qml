@@ -205,7 +205,8 @@ PanelWindow {
     function sinkName(n) { return !n ? "No speakers" : (n.nickname || n.description || n.name || "Speakers"); }
     property int brightness: -1          // percent; -1 = no backlight
     property bool wifiOn: false
-    property bool wifiKnown: false
+    property bool wifiKnown: false        // there's a Wi-Fi adapter (NetworkManager says "missing" when there isn't)
+    property bool netKnown: false         // NetworkManager answers
     property string wifiSsid: ""
     property string profile: ""          // power-saver | balanced | performance; "" = not available
     property var tdp: ({ supported: false })
@@ -228,9 +229,10 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 const parts = text.split("---"), radio = (parts[0] || "").trim().split(":");
-                root.wifiKnown = radio.length >= 2;
+                root.netKnown = radio.length >= 2;
+                root.wifiKnown = root.netKnown && radio[0] !== "missing";
                 root.wifiOn = radio[1] === "enabled";
-                root.flight = root.wifiKnown && radio[1] !== "enabled" && radio[3] !== "enabled";
+                root.flight = root.netKnown && (root.wifiKnown || root.btPresent) && radio[1] !== "enabled" && radio[3] !== "enabled";
                 const act = (parts[1] || "").split("\n").map(l => l.trim()).filter(l => !!l).map(l => { const i = l.lastIndexOf(":"); return { name: l.slice(0, i), type: l.slice(i + 1) }; });
                 const w = act.find(a => a.type === "802-11-wireless" && !/hotspot/i.test(a.name));
                 root.wifiSsid = w ? w.name : "";
@@ -239,7 +241,7 @@ PanelWindow {
                 root.hotspotOn = act.some(a => a.type === "802-11-wireless" && /hotspot/i.test(a.name));
             }
         }
-        onExited: code => { if (code !== 0) root.wifiKnown = false; }
+        onExited: code => { if (code !== 0) { root.wifiKnown = false; root.netKnown = false; } }
     }
     Process {
         id: linkRead
@@ -353,8 +355,8 @@ PanelWindow {
         case "bluetooth": return !btPresent ? { d: "No adapter", why: "This PC has no Bluetooth" } : { d: !btPowered ? "Off" : btConnected.length ? btConnected.join(", ") : "On", lit: btPowered };
         case "link": return { d: linkOnline < 0 ? "Not running" : linkOnline === 1 ? "1 PC on" : linkOnline + " PCs on", lit: linkOnline > 0 };
         case "hotspot": return !wifiKnown ? { d: "Not available", why: "No Wi-Fi here" } : { d: hotspotOn ? "On" : "Off", lit: hotspotOn };
-        case "vpn": return !wifiKnown ? { d: "Not available", why: "NetworkManager isn't running" } : { d: vpnName || "Off", lit: vpnName !== "" };
-        case "flight": return !wifiKnown ? { d: "Not available", why: "No radios to turn off" } : { d: flight ? "On" : "Off", lit: flight };
+        case "vpn": return !netKnown ? { d: "Not available", why: "NetworkManager isn't running" } : { d: vpnName || "Off", lit: vpnName !== "" };
+        case "flight": return !wifiKnown && !btPresent ? { d: "Not available", why: "No radios to turn off" } : { d: flight ? "On" : "Off", lit: flight };
         case "volume": return !audio ? { d: "No sound", why: "No speakers found" } : { d: audio.muted ? "Muted" : Math.round(audio.volume * 100) + " %", lit: !audio.muted };
         case "mic": return !micAudio ? { d: "No microphone", why: "No microphone found" } : { d: micAudio.muted ? "Muted" : "On", lit: !micAudio.muted };
         case "brightness": return brightness < 0 ? { d: "Not here", why: "This screen's brightness is set on the screen itself" } : { d: brightness + " %", lit: true };
