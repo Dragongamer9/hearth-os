@@ -20,7 +20,7 @@ catalog test-part=2 kernel=99 broken=1; cp -r "$w/store" "$w/two"
 cp -r "$w/two" "$w/forged"; sed -i 's/"serial": 1/"serial": 2/' "$w/forged/catalog.json"
 cp -r "$w/two" "$w/spoiled"; printf x | dd of="$w/spoiled/test-part-2.sqfs" bs=1 seek=200 conv=notrunc status=none
 
-DATA_MIB=1024 "$here/disk.sh" "$out" "$w/up.img" 'good=a' good 'hearth.test.run=/dev/vdb'
+DATA_MIB=1024 "$here/disk.sh" "$out" "$w/up.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4'
 steps updates "$w/one" "$w/two" "$w/forged" "$w/spoiled" < <(cat <<'S'
 f=/usr/share/hearth/test-part; now="$(cat $f 2>/dev/null)"; d=/home/hearth/Documents; n="$(cat $d/step 2>/dev/null || echo 0)"
 echo "STEP $n: test-part is '${now}'"; hearth-update status
@@ -66,7 +66,7 @@ power_off_now() { # the run-disk.sh that started it: its virtual PC stops dead
 }
 cuts=0; new=0
 for when in 'CUT-READY:0.05' 'CUT-READY:0.4' 'got and checked test-part:0' 'got and checked kernel:0' 'got and checked kernel:0.1' 'ready. restart to try it:0' 'nothing is waiting:0' 'CUT-READY:2.3' 'CUT-READY:3.1' 'CUT-READY:4.7'; do
-  DATA_MIB=1024 "$here/disk.sh" "$out" "$w/cut.img" 'good=a' good 'hearth.test.run=/dev/vdb' >/dev/null
+  DATA_MIB=1024 "$here/disk.sh" "$out" "$w/cut.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
   mark="${when%:*}"; : > "$w/cut"
   "$here/run-disk.sh" "$w/cut.img" "$w/cut" "$w/cut.steps" & pid=$!
   for _ in $(seq 2400); do grep -aq "$mark" "$w/cut" && break; sleep 0.05; done
@@ -90,9 +90,9 @@ S
 steps which < <(echo '[ "$(cat /home/hearth/Documents/precious)" = "my files" ] && hearth-update status || exit 1')
 for when in 'putting the new system into:0.3:a' 'putting the new system into:1.2:a' 'wrote and checked:0:a' 'ready. restart to try it:0.1:b'; do
   IFS=: read -r mark wait slot <<<"$when"
-  "$here/disk.sh" "$out" "$w/cut.img" 'good=a' good 'hearth.test.run=/dev/vdb' >/dev/null
+  "$here/disk.sh" "$out" "$w/cut.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
   # slot b starts with the test's steps too
-  mtype -i "$w/cut.img@@1M" ::/hearth/b/cmdline | tr -d '\n' > "$w/line"; echo ' hearth.test.run=/dev/vdb' >> "$w/line"; mcopy -o -i "$w/cut.img@@1M" "$w/line" ::/hearth/b/cmdline
+  mtype -i "$w/cut.img@@1M" ::/hearth/b/cmdline | tr -d '\n' > "$w/line"; echo ' hearth.test.run=/dev/vdb loglevel=4' >> "$w/line"; mcopy -o -i "$w/cut.img@@1M" "$w/line" ::/hearth/b/cmdline
   : > "$w/cut"; "$here/run-disk.sh" "$w/cut.img" "$w/cut" "$w/whole.steps" & pid=$!
   for _ in $(seq 2400); do grep -aq "$mark" "$w/cut" && break; sleep 0.05; done
   grep -aq "$mark" "$w/cut" || fail "never got to '$mark'"
@@ -104,7 +104,7 @@ for when in 'putting the new system into:0.3:a' 'putting the new system into:1.2
 done
 
 # ---- the disk completely full
-"$here/disk.sh" "$out" "$w/full.img" 'good=a' good 'hearth.test.run=/dev/vdb'
+"$here/disk.sh" "$out" "$w/full.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4'
 steps full < <(cat <<'S'
 d=/home/hearth/Documents
 if [ -f $d/big ]; then echo STARTED-WITH-A-FULL-DISK; df -h /data; hearth-update status || exit 1; exit 0; fi
@@ -115,7 +115,7 @@ S
 has full STARTED-WITH-A-FULL-DISK; has full DISK-NEARLY-FULL
 
 # ---- a stick bigger than the image: your files get all of it, once
-"$here/disk.sh" "$out" "$w/grow.img" 'good=a' good 'hearth.test.run=/dev/vdb'
+"$here/disk.sh" "$out" "$w/grow.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4'
 : > "$w/yes"; mcopy -i "$w/grow.img@@1M" "$w/yes" ::/hearth/grow; truncate -s 60G "$w/grow.img"
 steps grow < <(cat <<'S'
 [ -f /home/hearth/again ] && { [ -e /boot/efi/hearth/grow ] && exit 1; echo STILL-BIG "$(df -m --output=size /data | tail -1)"; exit 0; }

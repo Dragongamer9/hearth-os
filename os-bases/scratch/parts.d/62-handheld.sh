@@ -20,6 +20,9 @@ else
   [ -x "$root/bin/hhd" ] || { echo "error: Handheld Daemon has no hhd command"; exit 1; }
   h="$hw/src/usr"
   for f in "$h"/lib/udev/rules.d/*.rules; do [ -f "$f" ] && install -Dm644 "$f" "$root/usr/lib/udev/rules.d/$(basename "$f")"; done
+  # Its rules open /dev/uinput (and others) to every program: any of them could type for you. It runs as root and doesn't need
+  # that; whoever is at the PC gets uinput and pads through 70-hearth-parts.rules.
+  sed -i 's/MODE="06[0-9]6"/MODE="0660"/g; s/MODE:="06[0-9]6"/MODE:="0660"/g' "$root"/usr/lib/udev/rules.d/*hhd*.rules
   for f in "$h"/share/dbus-1/system.d/*.conf; do [ -f "$f" ] && install -Dm644 "$f" "$root/usr/share/dbus-1/system.d/$(basename "$f")"; done
   mkdir -p "$root/usr/share" && basename "$(ls -d "$site"/hhd-*.dist-info)" .dist-info | sed 's/^hhd-//' > "$root/usr/share/hearth-hhd-version"
   # The battery's charge limit, the processor's turbo and the power mode for plugged in and on battery, as you set them in

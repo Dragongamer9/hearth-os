@@ -157,8 +157,19 @@ pub fn where_am_i() -> Option<String> {
 
 /// Game controllers that are connected.
 pub fn pads() -> Vec<String> {
-    let t = std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default();
-    let mut v: Vec<String> = t.split("\n\n").filter(|d| d.lines().any(|l| l.starts_with("H:") && l.contains(" js") || l.starts_with("H: Handlers=js"))).filter_map(|d| Some(d.lines().find(|l| l.starts_with("N:"))?.split('"').nth(1)?.to_string())).collect();
+    pads_in(&std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default())
+}
+
+/// The game controllers in the kernel's list. It gives some mice and a controller's motion sensors a joystick (js) too, so
+/// a controller is one that also has a controller's or joystick's first button (0x130 or 0x120).
+fn pads_in(t: &str) -> Vec<String> {
+    let button = |d: &str, n: usize| {
+        let words: Vec<u64> = d.lines().find_map(|l| l.strip_prefix("B: KEY=")).unwrap_or("").split_whitespace().rev().map(|w| u64::from_str_radix(w, 16).unwrap_or(0)).collect();
+        words.get(n / 64).is_some_and(|w| w >> (n % 64) & 1 == 1)
+    };
+    let js = |d: &str| d.lines().filter_map(|l| l.strip_prefix("H: Handlers=")).any(|l| l.split_whitespace().any(|h| h.starts_with("js")));
+    let mut v: Vec<String> =
+        t.split("\n\n").filter(|d| js(d) && (button(d, 0x130) || button(d, 0x120))).filter_map(|d| Some(d.lines().find(|l| l.starts_with("N:"))?.split('"').nth(1)?.to_string())).collect();
     v.dedup();
     v
 }
@@ -181,5 +192,14 @@ mod tests {
         let v = nets("*:Casa\\: 5G:60:WPA2\n:Shop:40:\n:Casa\\: 5G:80:WPA2\n:Big:90:WPA2\n::99:WPA2\n");
         assert_eq!(v.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Casa: 5G", "Big", "Shop"]);
         assert!(v[0].here && v[0].signal == 80 && v[0].locked && !v[2].locked);
+    }
+
+    #[test]
+    fn a_mouse_or_motion_sensor_is_not_a_controller() {
+        let t = "N: Name=\"Microsoft Vmbus HID-compliant Mouse\"\nH: Handlers=mouse0 event3 js0 \nB: EV=1f\nB: KEY=1f0000 0 0 0 0\nB: ABS=3\n\n\
+                 N: Name=\"Xbox Wireless Controller\"\nH: Handlers=event5 js1 \nB: EV=20000b\nB: KEY=7cdb000000000000 0 0 0 0\nB: ABS=3003f\n\n\
+                 N: Name=\"Wireless Controller Motion Sensors\"\nH: Handlers=event6 js2 \nB: EV=19\nB: ABS=3f\n\n\
+                 N: Name=\"Old USB Gamepad\"\nH: Handlers=event7 js3 \nB: EV=1b\nB: KEY=fff00000000 0 0 0 0\n";
+        assert_eq!(pads_in(t), ["Xbox Wireless Controller", "Old USB Gamepad"]);
     }
 }
