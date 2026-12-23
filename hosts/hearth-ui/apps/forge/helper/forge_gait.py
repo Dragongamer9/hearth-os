@@ -942,7 +942,17 @@ def make_move(sk, bd, move, opts):
             # the knee's side: where it was at rest, past the line hip … foot
             mid = sk.wp[ch[len(ch) // 2]] if len(ch) > 2 else add(mul(add(sk.wp[ch[0]], sk.wp[ch[-1]]), 0.5), mul(UP, 0.1 * height))
             pole = add(mid, mul(UP, 0.2 * height))
-            reach(pose, ch, target, add(pole, pose.root_move))
+            foot = sub(sk.wp[ch[-1]], sk.wp[ch[-2]]) if len(ch) >= 4 else None
+            whole = sum(length(sub(sk.wp[ch[i + 1]], sk.wp[ch[i]])) for i in range(len(ch) - 1))
+            if foot and length(foot) < 0.35 * whole and abs(foot[1]) < 0.85 * length(foot):
+                # a paw or a foot (ankle to toes): the ankle is carried, the foot keeps flat, its toes hanging a little as it swings
+                tip = 0.0 if (still or is_down) else 0.55 * math.sin(math.pi * s)
+                held = qrot(qaxis(left, tip), foot)
+                reach(pose, ch[:-1], sub(target, held if is_down else foot), add(pole, pose.root_move))
+                pos = pose.positions()
+                pose.turn_subtree(ch[-2], qarc(sub(pos[ch[-1]], pos[ch[-2]]), held))
+            else:
+                reach(pose, ch, target, add(pole, pose.root_move))
             pos = pose.positions()
         loc = pose.local()
         times.append(f / fps)

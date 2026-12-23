@@ -130,6 +130,20 @@ class WhatItFound(unittest.TestCase):
             self.assertIn(nm, ue)
         self.assertEqual(len(set(mx)), len(mx))
 
+    def test_only_an_even_body_is_mirrored(self):
+        """A wolf caught mid-stride had its left paws' skin put on its right ones (Dec 23, 2026)."""
+        side, refl = (lambda p: p[0]), (lambda p: (-p[0], p[1], p[2]))
+        body = [(x * 0.1, y * 0.1, z * 0.1) for x in range(-5, 6) for y in range(5) for z in range(-5, 6)]
+        self.assertTrue(R.even(body, side, refl, 1.0))
+        self.assertFalse(R.even([(x, y, z + (0.45 if x < 0 else 0.0)) for x, y, z in body], side, refl, 1.0))
+
+    def test_stray_points_let_go_of_far_bones(self):
+        rig = R.Rig(['a', 'b', 'c'], [-1, 0, 1], [(0, 0, 0), (1, 0, 0), (2, 0, 0)], [[0, 2, 0, 0], [0, 1, 0, 0], [2, 0, 0, 0]], [[0.6, 0.4, 0, 0], [0.5, 0.5, 0, 0], [1.0, 0, 0, 0]])
+        self.assertEqual(R.tidy(rig, [(0.1, 0.05, 0), (1.0, 0.05, 0), (0.0, 0.05, 0)], 2.0), 2)
+        self.assertEqual((rig.vj[0][0], rig.vw[0][0]), (0, 1.0), 'its far bone let go')
+        self.assertEqual(rig.vw[1][:2], [0.5, 0.5], 'a joint between two bones keeps both')
+        self.assertEqual((rig.vj[2][0], rig.vw[2][0]), (0, 1.0), 'tied only to a far one: the nearest instead')
+
     def test_bones_skin_mirror(self):
         d, _, _ = made('crawler')
         rig, v, t = R.rig_from_rigger(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-unirig.glb'))

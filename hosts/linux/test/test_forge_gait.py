@@ -280,6 +280,24 @@ class Moves(unittest.TestCase):
         for n in (2, 4, 6, 8, 10):
             self.check_walk(n)
 
+    def test_paws_stay_flat(self):
+        """Paws flopped to any angle as they reached (a wolf, Dec 23, 2026): on the floor a foot keeps its own angle."""
+        js = creature(legs=4)
+        nodes = js['nodes']
+        toes = {}
+        for i in [i for i, n in enumerate(nodes) if n['name'].endswith('.foot')]:
+            nodes.append({'name': nodes[i]['name'] + '.toe', 'translation': [0.0, 0.0, 0.12]})
+            nodes[i].setdefault('children', []).append(len(nodes) - 1)
+            js['skins'][0]['joints'].append(len(nodes) - 1)
+            toes[i] = len(nodes) - 1
+        _, out, bn = self.run_moves(js, ['walk'])
+        fr = frames(out, bn, out['animations'][0])
+        for a, t in toes.items():
+            flat = [f for f in fr if f[t][1] < 0.005 and abs(f[a][1] - f[t][1]) < 0.01]
+            self.assertGreater(len(flat), len(fr) * 0.4, 'flat while it carries the body')
+            for f in fr:
+                self.assertGreater(G.sub(f[t], f[a])[2], 0.06, 'its toes always ahead of its ankle')
+
     def test_each_gait(self):
         for g in ('tripod', 'wave', 'ripple'):
             self.assertEqual(self.check_walk(6, g)['moves'][0]['gait'], g)

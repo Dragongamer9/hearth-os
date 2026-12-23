@@ -627,6 +627,43 @@ def stiffen(rig):
         rig.vj[v], rig.vw[v] = top4(d)
 
 
+def even(verts, side, refl, size):
+    """Whether the body really is the same left and right. One caught mid-stride, its head turned or its tail to one side
+    isn't: mirroring its skin tied paws and ears to the wrong bones (a wolf, Dec 23, 2026)."""
+    lv = [v for v in verts if side(v) >= 0]
+    rv = [v for v in verts if side(v) < 0]
+    if not lv or not rv:
+        return False
+    near = Near(lv)
+    some = rv[::max(1, len(rv) // 400)]
+    far = sorted(G.length(G.sub(lv[near.find(refl(v))], refl(v))) for v in some)
+    return far[len(far) * 3 // 4] < 0.03 * size
+
+
+def tidy(rig, verts, size):
+    """Points tied to a bone far from them, when others are close by, let go of it (they stretched as it moved)."""
+    kids = {j: rig.children(j) for j in range(len(rig.pos))}
+
+    def off(v, j):
+        best = G.length(G.sub(v, rig.pos[j]))
+        for k in kids[j]:
+            ab = G.sub(rig.pos[k], rig.pos[j])
+            t = max(0.0, min(1.0, G.dot(G.sub(v, rig.pos[j]), ab) / max(G.dot(ab, ab), 1e-12)))
+            best = min(best, G.length(G.sub(v, G.add(rig.pos[j], G.mul(ab, t)))))
+        return best
+    n = 0
+    for i, v in enumerate(verts):
+        mine = [(a, w, off(v, a)) for a, w in zip(rig.vj[i], rig.vw[i]) if w > 1e-6]
+        if not mine or max(x[2] for x in mine) < 0.06 * size:
+            continue
+        near = min((off(v, j), j) for j in range(len(rig.pos)))
+        keep = {a: w for a, w, d in mine if d <= 2 * near[0] + 0.06 * size}
+        if len(keep) < len(mine):
+            rig.vj[i], rig.vw[i] = top4(keep or {near[1]: 1.0})
+            n += 1
+    return n
+
+
 def mirror(rig, verts, sk, bd):
     """Left and right: Mirror: each joint on one side placed as the other side's reflection, and each point on the
     right weighted as its reflection on the left is (so both sides bend the same)."""
@@ -639,6 +676,8 @@ def mirror(rig, verts, sk, bd):
         return G.sub(p, G.mul(left, 2 * s))
     size = bd['size']
     pairs = {}
+    if not even(verts, side, refl, size):
+        return pairs
     lj = [k for k in range(len(rig.pos)) if side(rig.pos[k]) > 0.02 * size]
     rj = [k for k in range(len(rig.pos)) if side(rig.pos[k]) < -0.02 * size]
     for a in lj:
@@ -1010,6 +1049,7 @@ def finish(d, rig=None, verts=None, tris=None, opts=None, rigger='', secs=0, tri
         fewer(rig)
     elif bones == 'more':
         more(rig, verts)
+    tidy(rig, verts, max(hi - lo for lo, hi in zip(*bbox(verts))))
     skin = opts.get('skin', 'natural')
     if skin == 'stiff':
         stiffen(rig)
