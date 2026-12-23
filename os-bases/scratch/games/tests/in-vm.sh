@@ -20,7 +20,7 @@ for b in 64 32; do me $C/vkdraw$b > $D/back/vkdraw$b.log 2>&1; judge "Vulkan dra
 me vulkaninfo --summary > $D/back/vulkaninfo.log 2>&1; judge "vulkaninfo" $? $D/back/vulkaninfo.log
 # gamescope with a program in it, without a screen
 if [ -x /bin/Xwayland ]; then
-  me timeout 90 gamescope --backend headless -W 1280 -H 720 -- /bin/sh -c "$C/xnames > /dev/null && echo inside; vkcube --c 300 & sleep 12; gamescopectl screenshot $D/back/gamescope.png; sleep 5; kill %1; echo done" > $D/back/gamescope.log 2>&1
+  me timeout 90 gamescope --backend headless -W 1280 -H 720 -- /bin/sh -c "$C/xnames > /dev/null && echo inside; $C/xwin & sleep 6; gamescopectl screenshot $D/back/gamescope.png; sleep 5; kill %1; echo done" > $D/back/gamescope.log 2>&1
   grep -q '^inside' $D/back/gamescope.log; judge "gamescope runs an X11 program" $? $D/back/gamescope.log
 else say "SKIP gamescope: no Xwayland in this system (the session's part)"; fi
 # Proton, offline, without Steam: hearth-proton-run, the way every part of Hearth starts Windows programs

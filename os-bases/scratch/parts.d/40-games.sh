@@ -26,7 +26,7 @@ for d in glvnd vulkan gamescope libdecor hwdata; do if [ -d "$sys/usr/share/$d" 
 rm -rf "$root/usr/share/vulkan/registry"
 
 # --- programs
-for b in bwrap gamescope gamescopereaper gamescopectl gamescopestream vulkaninfo vkcube; do
+for b in bwrap gamescope gamescopereaper gamescopectl gamescopestream vulkaninfo; do
   if [ -e "$sys/usr/bin/$b" ]; then rm -f "$root/bin/$b"; cp -a "$sys/usr/bin/$b" "$root/bin/$b"; "$strip64" "$root/bin/$b" 2>/dev/null || true
   else echo "::warning title=Games::$b wasn't built"; fi
 done
@@ -73,5 +73,5 @@ if [ -x "$sys/.i686/toolchain/bin/i686-hearth-linux-gnu-gcc" ]; then
   "$sys/.i686/toolchain/bin/i686-hearth-linux-gnu-gcc" --sysroot="$R32" -O2 -s -o "$t/vkdraw32" "$here/games/tests/vkdraw.c" -lvulkan
 fi
 "$out/bin/hearth-gcc" -O2 -s -o "$t/vkdraw64" "$here/games/tests/vkdraw.c" -lvulkan
-"$out/bin/hearth-gcc" -O2 -s -o "$t/xnames" "$here/games/tests/xnames.c" -lX11
+for p in xnames xwin; do "$out/bin/hearth-gcc" -O2 -s -o "$t/$p" "$here/games/tests/$p.c" -lX11; done
 echo "::notice title=Games::$pv $(du -sh "$pd" | cut -f1), gamescope $(du -h "$root/bin/gamescope" 2>/dev/null | cut -f1), hearth-steam $(du -h "$root/bin/hearth-steam" | cut -f1)"
