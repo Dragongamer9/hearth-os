@@ -3,7 +3,7 @@
 openssl          3.5.10  https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz              809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  svc-openssl
 curl             8.24.0  https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.xz                          fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174  svc-autotools --with-openssl --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt --with-ca-path=/etc/ssl/certs --without-libpsl --without-brotli --without-zstd --without-nghttp2 --without-libidn2 --without-libssh2 --disable-ldap --disable-docs --disable-manual --enable-threaded-resolver
 # --- typing in a terminal (nmcli, bluetoothctl, and Python), and a small database
-ncurses          6.5     https://ftp.gnu.org/gnu/ncurses/ncurses-6.5.tar.gz                                                     136d91bc269a9a5785e5f9e980bc76ab57428f604ce3e5a5a90cebc767971cc6 svc-ncurses
+ncurses          6.5     https://mirrors.kernel.org/gnu/ncurses/ncurses-6.5.tar.gz                                                     136d91bc269a9a5785e5f9e980bc76ab57428f604ce3e5a5a90cebc767971cc6 svc-ncurses
 readline         8.3     https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz                                                   fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc svc-readline
 sqlite           3.50.4  https://www.sqlite.org/2025/sqlite-autoconf-3500400.tar.gz                                             a3db587a1b92ee5ddac2f66b3edb41b26f9c867275782d46c3a088977d6a5b18 svc-sqlite
 # --- the network: addresses, Wi-Fi, the firewall

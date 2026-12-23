@@ -247,12 +247,13 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         unsafe { libc::sync() };
         say(&format!("FILES-KEPT: your files have seen {n} start(s) on this disk"));
     }
-    // The terminal speaks C:\: Hearth's Windows commands in the shell (brush), with hearth-win for the paths.
+    // The terminal speaks C:\: Hearth's Windows commands in the shell (bash), with hearth-win for the paths.
     if !["/bin/python3", "/usr/bin/python3"].iter().any(|p| std::path::Path::new(p).exists()) {
         // Hearth's Windows commands are Python's since 1.18: with it in the system this is a check like the others.
         say("NOT CHECKED: the terminal's C:\\ commands (they need Python, which isn't in this system yet)");
     } else if std::path::Path::new("/bin/hearth-win").exists() {
-        let script = r#". /usr/share/hearth/shell/windows-commands.bash
+        let script = r#"PS1='C:\> '
+. /usr/share/hearth/shell/windows-commands.bash
 cd 'C:\Users\hearth\Documents' && pwd
 md 'C:\Users\hearth\Documents\From the terminal'
 cd 'c:\users\HEARTH\documents\From the terminal' && echo made > note.txt
@@ -262,7 +263,7 @@ hearth-win expand '%APPDATA%\Hearth'
 hearth-win real '%USERPROFILE%\Pictures'
 dir 'C:\Users\hearth' | wc -l"#;
         say("$ (the terminal speaks C:\\) cd C:\\Users\\hearth\\Documents; md; type; hearth-win show / expand / real; dir");
-        match Command::new("/bin/sh").args(["-c", script]).env("PS1", "C:\\> ").env("HOME", "/home/hearth").env("USER", "hearth").output() {
+        match Command::new("/bin/bash").args(["-c", script]).env("HOME", "/home/hearth").env("USER", "hearth").output() {
             Ok(out) => {
                 let text = String::from_utf8_lossy(&out.stdout).to_string();
                 for l in text.lines() {
@@ -360,7 +361,7 @@ dir 'C:\Users\hearth' | wc -l"#;
     ok &= !beats.is_empty();
     // Writing and reading a file in memory.
     ok &= std::fs::write("/tmp/hello", "hearth").is_ok() && read("/tmp/hello") == "hearth";
-    // The shell (brush, Rust): sums, loops, pipes.
+    // The shell: sums, loops, pipes.
     say("$ sh -c 'echo $((6 * 7)); for i in 1 2 3; do echo -n $i; done; echo; echo hearth | tr a-z A-Z'");
     match Command::new("/bin/sh").args(["-c", "echo $((6 * 7)); for i in 1 2 3; do echo -n $i; done; echo; echo hearth | tr a-z A-Z"]).output() {
         Ok(out) => {
@@ -488,7 +489,7 @@ fn part_checks(cmdline: &str, manager: &mut services::Manager, server: Option<&c
     if !cmdline.split_whitespace().any(|w| w == "hearth.test.parts=1") {
         return true;
     }
-    let mut list: Vec<_> = std::fs::read_dir("/usr/share/hearth/checks.d").map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+    let mut list: Vec<_> = std::fs::read_dir("/usr/share/hearth/checks.d").map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect()).unwrap_or_default();
     list.sort();
     let mut all = true;
     for path in list {

@@ -335,6 +335,33 @@ pub fn brightnessctl(args: &[String]) -> R {
     Ok(())
 }
 
+/// The name servers in use (NetworkManager's resolv.conf), the way resolvectl says it. Nothing is kept between questions here,
+/// so there's nothing to forget (flush-caches).
+pub fn resolvectl(args: &[String]) -> R {
+    match args.first().map(String::as_str) {
+        None | Some("status" | "dns") => {
+            println!("Global: {}", name_servers(&store::read(&store::at("/etc/resolv.conf"))).join(" "));
+            Ok(())
+        }
+        Some("flush-caches") => Ok(()),
+        Some("query") if args.len() > 1 => {
+            let o = std::process::Command::new("/bin/getent").args(["ahosts", &args[1]]).output().map_err(|e| e.to_string())?;
+            let mut a: Vec<String> = String::from_utf8_lossy(&o.stdout).lines().filter_map(|l| l.split_whitespace().next().map(str::to_string)).collect();
+            a.dedup();
+            if a.is_empty() {
+                return Err(format!("{}: resolve call failed: '{}' not found", args[1], args[1]));
+            }
+            a.iter().for_each(|x| println!("{}: {x}", args[1]));
+            Ok(())
+        }
+        _ => Err("resolvectl dns | flush-caches | query NAME".into()),
+    }
+}
+
+pub fn name_servers(conf: &str) -> Vec<String> {
+    conf.lines().filter_map(|l| l.trim().strip_prefix("nameserver ")).map(|s| s.trim().to_string()).collect()
+}
+
 pub fn udisksctl(args: &[String]) -> R {
     const D: &str = "org.freedesktop.UDisks2";
     let (mut dev, mut file, mut opts, mut ro, mut ask, mut force) = (None, None, None, false, true, false);
@@ -431,6 +458,11 @@ mod tests {
         assert_eq!(brightness("+10%", 950, 1000), Some(1000));
         assert_eq!(brightness("120", 0, 1000), Some(120));
         assert_eq!((brightness("x", 1, 2), brightness("", 1, 2)), (None, None));
+    }
+
+    #[test]
+    fn name_servers_in_use() {
+        assert_eq!(name_servers("# made by NetworkManager\nsearch lan\nnameserver 192.168.1.1\nnameserver fe80::1%eth0\n"), ["192.168.1.1", "fe80::1%eth0"]);
     }
 
     #[test]

@@ -5,7 +5,9 @@
 //!   hearth-sys serve               the service (root): timedate1, locale1, hostname1, PowerProfiles, RealtimeKit1,
 //!                                  UDisks2 and Hearth's own fun.hearth.System1 on the system's message bus
 //!   hearth-sys run USER CAPS -- PROGRAM ...   starts a program as USER with only those rights (rights.rs)
-//!   timedatectl, localectl, hostnamectl, powerprofilesctl, brightnessctl, udisksctl, ufw, busctl
+//!   hearth-sys wait-for SOCKET -- PROGRAM ...  starts a program when somebody talks to its socket (ondemand.rs)
+//!   timedatectl, localectl, hostnamectl, powerprofilesctl, brightnessctl, udisksctl, ufw, busctl,
+//!   resolvectl, avahi-browse, hearth-find (CUPS's printer finder)
 //!                                  the tools Settings and Mantel call: the same program by another name (cli.rs...)
 //!
 //! What a person chose is in /etc and /var/lib/hearth/system, both kept on the data partition, so both system slots share
@@ -17,11 +19,15 @@ mod busctl;
 mod cli;
 mod drives;
 mod firewall;
+mod format;
 mod hostname;
 mod locale;
+mod mdns;
+mod ondemand;
 mod power;
 mod realtime;
 mod rights;
+mod smart;
 mod store;
 mod timedate;
 
@@ -45,6 +51,11 @@ fn main() {
         "udisksctl" => cli::udisksctl(&rest),
         "ufw" => firewall::command(&rest),
         "busctl" => busctl::command(&rest),
+        "resolvectl" => cli::resolvectl(&rest),
+        "avahi-browse" => mdns::avahi_browse(&rest),
+        "hearth-find" => mdns::cups_backend(&rest),
+        "pretend-printer" => mdns::pretend(&rest),
+        "wait-for" => ondemand::wait_for(&rest),
         _ => Err("usage: hearth-sys serve | run USER CAPS -- PROGRAM... | timedatectl | localectl | hostnamectl | powerprofilesctl | brightnessctl | udisksctl | ufw | busctl".into()),
     };
     if let Err(e) = r {
