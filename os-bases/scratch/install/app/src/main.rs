@@ -647,7 +647,12 @@ fn scan(a: &mut App) -> Task<Msg> {
 
 fn heard(a: &mut App, e: Event, used: bool) -> Task<Msg> {
     match e {
-        Event::Window(window::Event::Opened { size, .. } | window::Event::Resized(size)) => a.size = size,
+        Event::Window(window::Event::Opened { size, .. } | window::Event::Resized(size)) => {
+            a.size = size;
+            if stops::telling() {
+                println!("size {:.0} {:.0}", size.width, size.height);
+            }
+        }
         Event::Keyboard(KEvent::KeyPressed { key, modifiers, repeat, text, .. }) => {
             a.using = Using::Keys;
             if a.at == At::Splash {

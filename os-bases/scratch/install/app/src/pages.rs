@@ -870,6 +870,6 @@ pub fn view(a: &App) -> E<'_> {
         let c = container(txt(t.clone(), 15.0, Weight::Medium, v.text)).padding([14.0, 22.0]).style(style(v.panel3, v.r * 0.75, None, Shadow { color: alpha(Color::BLACK, 0.45), offset: Vector::new(0.0, 10.0), blur_radius: 30.0 }));
         all = all.push(column![space().height(Fill), container(c).center_x(Fill), gap(1.0, 76.0)]);
     }
-
+    stops::made();
     all.into()
 }

@@ -49,3 +49,8 @@ PY
 said() { perl -0pe 's/(?<=[^\n])(?:\[ *\d+\.\d{6}\] [^\n]*\n)+//g' "$w/$1.txt"; }
 has() { grep -qF -- "$2" <<<"$(said "$1")" || fail "$1 doesn't say: $2"; }
 hasnt() { ! grep -qF -- "$2" <<<"$(said "$1")" || fail "$1 says: $2"; }
+
+# (Run 51419435364 failed once though everything in the PC had worked: two kernel messages, one right after the other, had
+# landed inside a line, and only the first was taken out. So this is tried before it's relied on.)
+printf 'INSTALLED-[    1.234567] first one\n[    1.234568] second one\nAND-KEPT\nnext line\n[    2.000000] its own line\n' > "$w/said-check.txt"
+has said-check INSTALLED-AND-KEPT; has said-check "[    2.000000] its own line"; rm -f "${w:?}/said-check.txt"

@@ -49,6 +49,43 @@ thread_local! {
     static R: RefCell<Reg> = RefCell::new(Reg::default());
 }
 
+/// In a test's virtual PC (its start line has a test's shell) the app also says what can be reached and where it is, for the
+/// test's pretend controller and finger. Nowhere else.
+pub fn telling() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| std::fs::read_to_string("/proc/cmdline").is_ok_and(|c| c.contains("hearth.test.shell=")))
+}
+
+/// The view is made: which stops there are (told when it's another list than before).
+pub fn made() {
+    thread_local!(static TOLD: RefCell<String> = const { RefCell::new(String::new()) });
+    if telling() {
+        let now = names().join(" ");
+        TOLD.with_borrow_mut(|t| {
+            if *t != now {
+                println!("here {now}");
+                *t = now;
+            }
+        });
+    }
+}
+
+/// Where a stop (or a scrolling area) is on the screen. Noted at every layout and drawing: what's scrolled out of sight is
+/// never drawn, and has to be found all the same.
+fn note(name: &str, area: bool, scroll: Option<&'static str>, b: Rectangle, viewport: &Rectangle) {
+    R.with_borrow_mut(|r| {
+        let (id, b) = match (area, scroll) {
+            (true, Some(id)) => (id, b),
+            // Inside a scrolling area the content's own places are given, and the part of it that shows.
+            _ => (name, b - scroll.and_then(|id| r.boxes.get(id)).map(|a| Vector::new(viewport.x - a.x, viewport.y - a.y)).unwrap_or(Vector::ZERO)),
+        };
+        let was = if area { r.boxes.insert(scroll.unwrap_or(""), b) } else { r.at.insert(name.to_string(), b) };
+        if telling() && was.is_none_or(|w| (w.x - b.x).abs() + (w.y - b.y).abs() + (w.width - b.width).abs() + (w.height - b.height).abs() > 0.5) {
+            println!("stop {}{id} {:.0} {:.0} {:.0} {:.0} {}", if area { "=" } else { "" }, b.x, b.y, b.width, b.height, scroll.unwrap_or("-"));
+        }
+    });
+}
+
 /// A new view begins.
 pub fn begin() {
     R.with_borrow_mut(|r| {
@@ -182,18 +219,11 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
     }
     fn draw(&self, tree: &Tree, renderer: &mut Renderer, theme: &Theme, style: &renderer::Style, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle) {
         let b = layout.bounds();
-        R.with_borrow_mut(|r| {
-            if let (true, Some(id)) = (self.area, self.scroll) {
-                r.boxes.insert(id, b);
-            } else if !self.area {
-                // Inside a scrolling area the content's own places are given, and the part of it that shows.
-                let off = self.scroll.and_then(|id| r.boxes.get(id)).map(|a| Vector::new(viewport.x - a.x, viewport.y - a.y)).unwrap_or(Vector::ZERO);
-                r.at.insert(self.name.clone(), b - off);
-            }
-        });
+        note(&self.name, self.area, self.scroll, b, viewport);
         self.inner.as_widget().draw(&tree.children[0], renderer, theme, style, layout, cursor, viewport);
     }
     fn update(&mut self, tree: &mut Tree, event: &Event, layout: Layout<'_>, cursor: mouse::Cursor, renderer: &Renderer, clipboard: &mut dyn Clipboard, shell: &mut Shell<'_, Msg>, viewport: &Rectangle) {
+        note(&self.name, self.area, self.scroll, layout.bounds(), viewport);
         self.inner.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
         if self.area || R.with_borrow(|r| r.layer != self.layer) {
             return;
