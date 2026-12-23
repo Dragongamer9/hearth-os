@@ -1,0 +1,3 @@
+# The install worker's: checking and making the partition for your files (e2fsprogs), and the time zones.
+e2fsprogs 1.47.3 https://cdn.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.3/e2fsprogs-1.47.3.tar.xz first in-e2fsprogs
+tz 2026f https://github.com/eggert/tz/archive/refs/tags/2026f.tar.gz first in-tz

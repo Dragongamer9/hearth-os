@@ -73,6 +73,7 @@ fn install(mut args: Vec<String>) -> Result<(), String> {
     }
     let mut h = update::here()?;
     let base = h.newest();
+    h.clean();
     let get = update::with_needs(&args, &offers, &h.versions(&base))?;
     for (i, o) in get.iter().enumerate() {
         update::stage("download", 90.0 * i as f64 / get.len() as f64, &format!("Getting {} {}", o.layer.name, o.layer.version));
@@ -93,6 +94,7 @@ fn remove(ids: &[String]) -> Result<(), String> {
     let _lock = update::lock()?;
     let mut h = update::here()?;
     let base = h.newest();
+    h.clean();
     if let Some(i) = ids.iter().find(|i| !base.layers.iter().any(|l| l.id == **i)) {
         return Err(format!("\"{i}\" is the copy Hearth came with already"));
     }

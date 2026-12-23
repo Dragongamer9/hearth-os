@@ -628,6 +628,16 @@ fn main() {
             say("HEARTH-BOOT-FAILED");
             power_off();
         }
+        // A test's own steps, on a second disk (tests.d): run.sh ends with 0 (right), 10 (restart, then go on) or wrong.
+        if let Some(dev) = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.run=")) {
+            mount(dev, "/run/test", "ext4", libc::MS_RDONLY);
+            match Command::new("/bin/sh").arg("/run/test/run.sh").status().ok().and_then(|s| s.code()) {
+                Some(0) => say("HEARTH-BOOT-OK"),
+                Some(10) => restart(),
+                c => say(&format!("HEARTH-BOOT-FAILED (the test's steps ended with {c:?})")),
+            }
+            power_off();
+        }
         let ok = checks(&mut manager, &kept);
         if ok & part_checks(&cmdline) {
             say("HEARTH-BOOT-OK");
