@@ -377,6 +377,10 @@ pub fn view(a: &App) -> El<'_> {
         c = c.push(srow(&p, G::Display, "Brightness", format!("{b}% · only for screens that let Hearth change it"), slider_u32(b.clamp(1, 100), 1..=100, |v| Msg::Num("bright", v as f32), Msg::NumDone("bright"))));
     }
     let sc = st.j("screens");
+    if vb(sc, "autoRotate.capable") {
+        let turns = vb(sc, "autoRotate.on");
+        c = c.push(srow(&p, G::Display, "Turn the screen by itself", "The built-in screen turns the way you hold this PC", sw(&p, turns, option(json!({"autoRotate": !turns}), if turns { "The screen stays the way it is" } else { "The screen turns by itself" }))));
+    }
     if vb(sc, "autoBrightness.capable") {
         let auto_on = vb(sc, "autoBrightness.on");
         c = c.push(srow(&p, G::Display, "Auto-brightness", "The screen follows the light in the room", sw(&p, auto_on, option(json!({"autoBrightness": !auto_on}), if auto_on { "Auto-brightness off" } else { "Auto-brightness on" }))));
@@ -511,6 +515,10 @@ pub fn view(a: &App) -> El<'_> {
         c = c.push(srow(&p, G::Display, "Brightness", format!("{b}% · only for screens that let Hearth change it"), slider_u32(b.clamp(1, 100), 1..=100, |v| Msg::Num("bright", v as f32), Msg::NumDone("bright"))));
     }
     let sc = st.j("screens");
+    if vb(sc, "autoRotate.capable") {
+        let turns = vb(sc, "autoRotate.on");
+        c = c.push(srow(&p, G::Display, "Turn the screen by itself", "The built-in screen turns the way you hold this PC", sw(&p, turns, option(json!({"autoRotate": !turns}), if turns { "The screen stays the way it is" } else { "The screen turns by itself" }))));
+    }
     if vb(sc, "autoBrightness.capable") {
         let auto_on = vb(sc, "autoBrightness.on");
         c = c.push(srow(&p, G::Display, "Auto-brightness", "The screen follows the light in the room", sw(&p, auto_on, option(json!({"autoBrightness": !auto_on}), if auto_on { "Auto-brightness off" } else { "Auto-brightness on" }))));
