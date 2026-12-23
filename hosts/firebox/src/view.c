@@ -20,7 +20,9 @@
 #include "cycle.h"
 #include "foreign-toplevel/foreign.h"
 #include "input/keyboard.h"
+#include "floating-video.h"
 #include "labwc.h"
+#include "motion.h"
 #include "menu/menu.h"
 #include "output.h"
 #include "placement.h"
@@ -568,6 +570,7 @@ view_moved(struct view *view)
 	if (rc.resize_indicator && server.grabbed_view == view) {
 		resize_indicator_update(view);
 	}
+	floating_video_moved(view);   /* Firebox */
 }
 
 void
@@ -1424,6 +1427,10 @@ view_maximize(struct view *view, enum view_axis axis)
 	}
 
 	bool store_natural_geometry = !in_interactive_move(view);
+	motion_view_glide(view);   /* Firebox */
+	if (floating_video_forget(view)) {
+		store_natural_geometry = false;
+	}
 	view_set_shade(view, false);
 
 	/*
@@ -2042,6 +2049,10 @@ view_snap_to_edge(struct view *view, enum lab_edge edge,
 	}
 
 	bool store_natural_geometry = !in_interactive_move(view);
+	motion_view_glide(view);   /* Firebox */
+	if (floating_video_forget(view)) {
+		store_natural_geometry = false;
+	}
 	view_set_shade(view, false);
 
 	if (lab_edge_is_cardinal(edge) && view->maximized == VIEW_AXIS_NONE
@@ -2117,6 +2128,10 @@ view_snap_to_region(struct view *view, struct region *region)
 	}
 
 	bool store_natural_geometry = !in_interactive_move(view);
+	motion_view_glide(view);   /* Firebox */
+	if (floating_video_forget(view)) {
+		store_natural_geometry = false;
+	}
 	view_set_shade(view, false);
 
 	if (view->maximized != VIEW_AXIS_NONE) {
@@ -2307,6 +2322,7 @@ view_set_title(struct view *view, const char *title)
 
 	ssd_update_title(view->ssd);
 	wl_signal_emit_mutable(&view->events.new_title, NULL);
+	floating_video_check(view);   /* Firebox */
 }
 
 void
@@ -2385,7 +2401,13 @@ view_update_visibility(struct view *view)
 		return;
 	}
 
+	if (!visible) {
+		motion_view_hiding(view);   /* Firebox */
+	}
 	wlr_scene_node_set_enabled(&view->scene_tree->node, visible);
+	if (visible) {
+		motion_view_shown(view);
+	}
 
 	/*
 	 * Show top layer when a fullscreen view is hidden.
@@ -2501,6 +2523,8 @@ view_destroy(struct view *view)
 
 	wl_signal_emit_mutable(&view->events.destroy, NULL);
 	snap_constraints_invalidate(view);
+	motion_view_destroy(view);   /* Firebox */
+	floating_video_destroy(view);
 
 	if (view->mappable.connected) {
 		mappable_disconnect(&view->mappable);

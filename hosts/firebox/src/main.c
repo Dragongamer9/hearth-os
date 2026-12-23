@@ -311,6 +311,9 @@ main(int argc, char *argv[])
 	setenv("FIREBOX_ACCESS", "1", true);
 	/* and dwell click and a mouse's extra buttons (the same two) */
 	setenv("FIREBOX_POINTER", "1", true);
+	/* and window animations, and any window as a small video on top */
+	setenv("FIREBOX_MOTION", "1", true);
+	setenv("FIREBOX_FLOATING_VIDEO", "1", true);
 
 	if (!getenv("XDG_RUNTIME_DIR")) {
 		wlr_log(WLR_ERROR, "XDG_RUNTIME_DIR is unset");

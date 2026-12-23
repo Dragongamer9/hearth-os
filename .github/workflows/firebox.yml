@@ -15,6 +15,8 @@ on:
             'hosts/linux/session/nimbus-session', 'hosts/linux/desktop/shell/hearth-your-desktop', 'hosts/linux/desktop/shell/*Firebox*',
             'hosts/linux/test/test_firebox_session.py']
   workflow_dispatch:
+    inputs:
+      only: { description: "Only this job (motion); empty = all", default: "" }
 
 permissions:
   contents: write
@@ -61,8 +63,46 @@ jobs:
           path: /tmp/out/firebox
           retention-days: 7
 
+  motion:
+    # Window animations and small videos (hosts/firebox/src/motion.c, floating-video.c), measured in pictures taken in
+    # the middle of them; then closing, killing and unplugging in the middle with AddressSanitizer built in
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            hosts/firebox
+            .github/scripts
+      - uses: actions/download-artifact@v4
+        with: { name: firebox, path: fb }
+      - name: Animations, input during them, nothing at rest, small videos
+        shell: bash
+        run: |
+          set +e +o pipefail
+          sudo apt-get install -y -qq netpbm "linux-modules-extra-$(uname -r)" >/dev/null 2>&1
+          sudo modprobe vkms; sudo modprobe vgem
+          chmod +x fb/firebox; mkdir -p shots/asan
+          inside() { sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" -v "$PWD/.github/scripts:/scripts:ro" --user root \
+            --entrypoint python3 ghcr.io/dragongamer9/hearth-peppermint:testing /scripts/firebox-motion-test.py "$@"; }
+          inside /fb/firebox /shots; echo $? > code.txt
+          sudo docker run --rm -e FIREBOX_SANITIZE=1 -v "$PWD:/src:ro" -v "$PWD/fb:/fb" debian:trixie bash /src/.github/scripts/firebox-build.sh /src /fb/asan
+          inside /fb/asan/firebox /shots/asan --crash-only; echo $? >> code.txt
+          sudo chown -R "$(id -u)" shots; (cd shots && for f in *.ppm; do pnmtopng "$f" > "${f%.ppm}.png" 2>/dev/null; rm -f "$f"; done); rm -f shots/asan/*.ppm
+          for d in shots shots/asan; do
+            grep -h '^FAIL' $d/results.txt | while read -r l; do echo "::error title=Animations::$l"; done
+            echo "::notice title=Animations::$(grep -c '^ok' $d/results.txt) checks passed, $(grep -c '^FAIL' $d/results.txt) failed ($d)"
+            grep -hE 'ERROR: AddressSanitizer|^ +#[0-9] .*(src|types)/|Assertion' $d/firebox.log | head -12 | while read -r l; do echo "::error title=Firebox::$l"; done
+          done
+          ! grep -qv '^0$' code.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: firebox-motion, path: shots, retention-days: 14 }
+
   pictures:
     needs: build
+    if: inputs.only != 'motion'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
