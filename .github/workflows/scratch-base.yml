@@ -21,11 +21,14 @@ concurrency:
   group: scratch-base-${{ github.ref }}
   cancel-in-progress: true
 
+# build makes the system. Then, all at once: check starts it, and tests runs the parts' own tests, each on its own machine
+# (tests.d/alone) or together with the other short ones. usb makes the image for a real PC when everything passed.
 jobs:
-  boot:
+  build:
     # Pinned: the toolchain is built with the machine's own compiler, and Hearth's glibc is this Ubuntu's version (toolchain.sh).
     runs-on: ubuntu-24.04
     timeout-minutes: 350
+    outputs: { groups: "${{ steps.groups.outputs.groups }}" }
     steps:
       - uses: actions/checkout@v4
 
@@ -120,6 +123,37 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
+
+      # The finished system for the jobs below: what isn't in scratch-built, with its files' rights and owners.
+      - name: The system, for trying it
+        run: |
+          cd out; sudo tar --zstd --numeric-owner --xattrs --xattrs-include='*' -cf ../system.tar.zst $(ls -A | grep -vxE 'src|src-.*|downloads|target.*|.*\.log|toolchain|sysroot|bin|meson-cross.ini|cmake-cross.cmake|kernel-devel|uutils|brush|rust-tools|mesa-clc|host|session-.*')
+          sudo chown "$(id -u)" ../system.tar.zst; ls -la ../system.tar.zst
+      - uses: actions/upload-artifact@v4
+        with: { name: scratch-system, path: system.tar.zst, retention-days: 3, compression-level: 0 }
+      - name: Which tests run together
+        id: groups
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os
+          d = "os-bases/scratch/tests.d"
+          names = sorted(f[:-3] for f in os.listdir(d) if f.endswith(".sh"))
+          alone = [l.strip() for l in open(d + "/alone") if l.strip() and l[0] != "#"]
+          g = [{"name": n, "tests": n} for n in names if n in alone]
+          short = [n for n in names if n not in alone]
+          if short: g.append({"name": "the short ones", "tests": " ".join(short)})
+          print("groups=" + json.dumps(g))
+          PY
+
+  check:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, and the system as it was built
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: os-bases/scratch/ci-system.sh out
 
       - name: Boot it
         run: |
@@ -229,16 +263,60 @@ jobs:
           grep -q 'the letter it had before' drive2.log.txt || { echo "::error::the stick didn't keep its letter"; exit 1; }
           echo "::notice title=Drives::a USB stick was opened as D:, and was D: again on the next start"
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hearth-scratch
+          path: |
+            out/bzImage
+            out/initramfs.cpio.gz
+            out/boot/BOOTX64.EFI
+            boot.log
+            fallback.log.txt
+            keep1.log.txt
+            keep2.log.txt
+            update.log.txt
+            hearth-scratch-*.png
+          if-no-files-found: ignore
+
+  tests:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(needs.build.outputs.groups) }}" } }
+    name: "tests: ${{ matrix.group.name }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, and the system as it was built
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: os-bases/scratch/ci-system.sh out
       - name: The parts' own tests (tests.d)
-        # (also after a failed check above: one run tells about all of them, and the run fails all the same)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env: { TESTS: "${{ matrix.group.tests }}" }
         run: |
           fail=0
-          for t in os-bases/scratch/tests.d/*.sh; do [ -f "$t" ] || continue; n=$(basename "$t" .sh)
-            if bash "$t" out > "test-$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "test-$n.log" | cut -c1-400)"
+          for n in $TESTS; do t=os-bases/scratch/tests.d/$n.sh
+            if timeout 7200 bash "$t" out > "test-$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "test-$n.log" | cut -c1-400)"
             else fail=1; tail -40 "test-$n.log" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
           done; exit $fail
+      - name: The pictures, on the draft release hearth-scratch-pictures
+        if: ${{ !cancelled() }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          ls hearth-scratch-*.png 2>/dev/null || exit 0
+          gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "tests-${{ strategy.job-index }}", path: "test-*.log\nhearth-scratch-*.png", retention-days: 7, if-no-files-found: ignore }
 
+  usb:
+    needs: [build, check, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, and the system as it was built
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: os-bases/scratch/ci-system.sh out
       # For trying on a real PC: the same system as the tests above, as a disk image to write to a USB stick. Both
       # slots hold it, so a start that fails falls back the same way. Only made when everything above passed.
       - name: A USB image for a real PC
@@ -253,20 +331,3 @@ jobs:
           path: hearth-scratch-usb.img.xz
           retention-days: 14
           compression-level: 0
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: hearth-scratch
-          path: |
-            out/bzImage
-            out/initramfs.cpio.gz
-            out/boot/BOOTX64.EFI
-            boot.log
-            fallback.log.txt
-            keep1.log.txt
-            keep2.log.txt
-            update.log.txt
-            test-*.log
-            hearth-scratch-*.png
-          if-no-files-found: ignore
