@@ -15,7 +15,25 @@ BINUTILS_VER=2.44
 GLIBC_VER=2.39
 KERNEL="$(awk '$1=="version"{print $2}' "$here/kernel.config")"
 P="$out/toolchain"; S="$P/sysroot"
+# glibc keeps the stack guard in each thread's own storage (fs:0x28) and has __stack_chk_fail. This GCC was configured before
+# there was a glibc to ask, so it looked for a __stack_chk_guard that isn't there (found by the qt part, Dec 23, 2026):
+# anything with -fstack-protector failed to link. Said in GCC's own settings file, so the compiler isn't built again.
+stack_guard() {
+  local dir; dir="$(dirname "$("$P/bin/$T-gcc" -print-libgcc-file-name)")"
+  rm -f "$dir/specs"
+  "$P/bin/$T-gcc" -dumpspecs | awk '
+    want=="cc1" { print $0 " -mstack-protector-guard=tls -mstack-protector-guard-reg=fs -mstack-protector-guard-offset=40"; want=""; next }
+    want=="ssp" { print "%{fstack-protector:}"; want=""; next }
+    /^\*cc1:$/ { want="cc1" } /^\*link_ssp:$/ { want="ssp" } { print }' > "$dir/specs.new" && mv "$dir/specs.new" "$dir/specs"
+  printf '#include <string.h>\nint main(int n, char **v){char b[64]; strcpy(b, v[0]); return b[0]==n;}\n' > "$out/tc-guard.c"
+  "$P/bin/$T-gcc" --sysroot="$S" -O2 -fstack-protector-strong -shared -fPIC -Wl,--no-undefined "$out/tc-guard.c" -o "$out/tc-guard.so"
+  "$P/bin/$T-gcc" --sysroot="$S" -O2 -fstack-protector-all "$out/tc-guard.c" -o "$out/tc-guard"
+  cp "$out/tc-guard.c" "$out/tc-guard.cc"; "$P/bin/$T-g++" --sysroot="$S" -O2 -fstack-protector-strong "$out/tc-guard.cc" -o "$out/tc-guard"
+  "$P/bin/$T-objdump" -d "$out/tc-guard" | grep -q '%fs:0x28' || { echo "error: the stack guard isn't glibc's"; return 1; }
+  rm -f "$out"/tc-guard*
+}
 if [ -x "$P/bin/$T-gcc" ] && [ -e "$S/usr/lib/libc.so.6" ] && [ -e "$S/usr/lib/libstdc++.so.6" ]; then
+  stack_guard
   echo "toolchain kept from before: $("$P/bin/$T-gcc" --version | head -1), glibc $GLIBC_VER"
   exit 0
 fi
@@ -127,4 +145,5 @@ printf '#include <limits.h>\nchar p[PATH_MAX];\nint main(void){return 0;}\n' > "
 readelf -l "$out/tc-hello-c" | grep -q '/lib64/ld-linux-x86-64.so.2'
 test -e "$S/lib64/ld-linux-x86-64.so.2" && test -e "$S/usr/lib/libstdc++.so.6" && test -e "$S/usr/lib/libgcc_s.so.1"
 rm -f "$out"/tc-hello*
+stack_guard
 echo "$("$P/bin/$T-gcc" --version | head -1), binutils $BINUTILS_VER, glibc $GLIBC_VER"
