@@ -1,6 +1,7 @@
 """A virtual PC used the way a person uses one, for drive.py and drive_install.py: keys typed on its keyboard, pictures of its
 screen, and a root shell on a line of its own (hearth.test.shell=ttyS1, only there because a test's start line asks for it)."""
 import base64
+import hashlib
 import os
 import random
 import re
@@ -101,14 +102,20 @@ class Pc:
             if not self.inside:
                 say('QEMU has no picture of this card (%s): taken inside from here on' % ' '.join(said.split())[-160:])
             self.inside = True
-            t, code = self.run('for d in /run/user/*; do for s in $d/wayland-*; do case $s in *.lock) ;; *) XDG_RUNTIME_DIR=$d WAYLAND_DISPLAY=${s##*/} timeout 15 grim -t png /tmp/t.png && base64 -w 200 /tmp/t.png && exit_ok=1 && break 2;; esac; done; done; rm -f /tmp/t.png', 150)
-            b = ''.join(x for x in t.split('\n') if re.fullmatch(r'[A-Za-z0-9+/=]+', x) and len(x) > 0)
-            try:
-                raw = base64.b64decode(b)
-            except ValueError:
+            raw = b''
+            for _ in range(4):          # (the line drops a letter now and then: the sum tells)
+                t, code = self.run('rm -f /tmp/t.png; for d in /run/user/*; do for s in $d/wayland-*; do case $s in *.lock) ;; *) XDG_RUNTIME_DIR=$d WAYLAND_DISPLAY=${s##*/} timeout 15 grim -t png /tmp/t.png && break 2;; esac; done; done; echo "sum:$(sha256sum < /tmp/t.png | cut -c1-64)"; base64 -w 100 /tmp/t.png; rm -f /tmp/t.png', 150)
+                lines = t.split('\n')
+                want = [x[4:] for x in lines if x.startswith('sum:')]
+                try:
+                    raw = base64.b64decode(''.join(x for x in lines if re.fullmatch(r'[A-Za-z0-9+/=]+', x)))
+                except ValueError:
+                    raw = b''
+                if want and hashlib.sha256(raw).hexdigest() == want[0] and raw[:4] == b'\x89PNG':
+                    break
                 raw = b''
-            if raw[:4] != b'\x89PNG':
-                check('a picture of the screen (%s)' % name, False, t[-300:])
+            if not raw:
+                check('a picture of the screen (%s)' % name, False, t[:300])
                 return 0
             open(png, 'wb').write(raw)
             with open(ppm, 'wb') as f:

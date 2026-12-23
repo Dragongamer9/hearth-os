@@ -30,7 +30,7 @@ me = 'chris'
 
 def as_me(cmd):
     """In their session, the way Mantel starts things: through their own service manager."""
-    script = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; ' + cmd
+    script = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus LANG=en_US.UTF-8 WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -x "wayland-[0-9]*" | head -1); ' + cmd
     return "su -s /bin/sh -c '%s' %s" % (script.replace("'", "'\\''"), me)
 
 
@@ -207,6 +207,7 @@ pc.type('notthis1')
 pc.key('ret')
 time.sleep(7)
 pc.picture('hearth-scratch-greeter-wrong')
+check('and says so in plain words', pc.shows("isn't right", 'Try again') and not pc.shows('os error'), pc.words)
 check('a wrong password doesn\'t sign in', pc.run('loginctl list-sessions --no-legend | awk \'$3=="%s"\' | grep .' % me)[1] != 0)
 pc.type(PASSWORD)
 pc.key('ret')
