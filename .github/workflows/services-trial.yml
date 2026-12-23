@@ -58,7 +58,7 @@ jobs:
       - name: Start it, with the checks
         run: |
           timeout 1200 qemu-system-x86_64 -enable-kvm -cpu host -m 10240 -smp 4 -display none -serial stdio -no-reboot \
-            -nic user,model=virtio-net-pci -device intel-hda -device hda-duplex -nic user,model=e1000e \
+            -nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -nic user,model=e1000e \
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 || true
           tr -d '\r' < boot.log | grep -aE '2[0-9]-services|SOUND|services:|drivers:|Kernel panic' | cut -c1-600
@@ -75,3 +75,4 @@ jobs:
 # Wed Dec 23 10:48:45 CST 2026
 # Wed Dec 23 11:07:53 CST 2026
 # Wed Dec 23 11:27:48 CST 2026
+# Wed Dec 23 11:42:25 CST 2026
