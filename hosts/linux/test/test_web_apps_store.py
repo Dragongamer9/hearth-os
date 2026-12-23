@@ -82,6 +82,11 @@ class WebApps(unittest.TestCase):
         self.assertIn("web-apps-send.py adopt", QU)
         self.assertIn("name: ui-apps", QU, "the build is kept, so only the send runs again")
 
+    def test_a_note_for_one_app_is_only_on_that_app(self):
+        every = ["The new editor", "hearth-forge-app: Hero build"]
+        self.assertEqual(WEB["notes_for"]("hearth-forge-app", every), ["The new editor", "Hero build"])
+        self.assertEqual(WEB["notes_for"]("hearth-overlay", every), ["The new editor"])
+
     def test_numbers(self):
         n = WEB["next_number"]
         self.assertEqual(n({}, "1.18"), "1.18.1")

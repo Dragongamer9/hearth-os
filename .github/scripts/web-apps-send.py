@@ -201,6 +201,18 @@ def entry(d, app):
     return carry(d, app) or next(a for a in d["apps"] if (a.get("part") or {}).get("id") == app)
 
 
+def notes_for(app, every):
+    """What's new for one app: a note that starts with "app: " (its id) is only for that app, the others are for all."""
+    out = []
+    for n in every:
+        m = re.match(r"(hearth-[a-z0-9-]+): (.+)", n)
+        if not m:
+            out.append(n)
+        elif m[1] == app:
+            out.append(m[2])
+    return out
+
+
 def send(folder, catalog, which=lambda d: list(APPS) + GAMING):
     with open(catalog, encoding="utf-8") as f:
         d = json.load(f)
@@ -208,12 +220,13 @@ def send(folder, catalog, which=lambda d: list(APPS) + GAMING):
     if not todo:
         raise SystemExit("::error title=Store apps::nothing to send")
     osv, repo = os.environ["OS"], os.environ["GITHUB_REPOSITORY"]
-    notes = [x.strip() for x in os.environ.get("NOTES", "").split("|") if x.strip()]
+    every = [x.strip() for x in os.environ.get("NOTES", "").split("|") if x.strip()]
     for app in todo:
         if not os.path.isfile(os.path.join(folder, app + ".tar.gz")):
             raise SystemExit(f"::error title=Web apps::{app} isn't built: nothing was sent")
     sent, left = [], []
     for app in todo:
+        notes = notes_for(app, every)
         e = entry(d, app)
         v = next_number(e, osv)
         rel = made(repo, f"part-{app}-{v}")
