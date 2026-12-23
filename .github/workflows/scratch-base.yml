@@ -108,6 +108,7 @@ jobs:
           cargo test -q --manifest-path os-bases/scratch/init/Cargo.toml 2>&1 | tee inittest.log; test ${PIPESTATUS[0]} -eq 0 || { grep -B2 -A20 -E 'panicked|error' inittest.log | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=hearth-init tests::/'; echo; exit 1; }
 
       - name: Build
+        id: build
         run: |
           os-bases/scratch/build.sh out 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0 || { { grep -A12 -E '^(error|warning: unused)' build.log || tail -40 build.log; } | head -120 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Build::/'; echo; exit 1; }
 
@@ -229,6 +230,8 @@ jobs:
           echo "::notice title=Drives::a USB stick was opened as D:, and was D: again on the next start"
 
       - name: The parts' own tests (tests.d)
+        # (also after a failed check above: one run tells about all of them, and the run fails all the same)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           fail=0
           for t in os-bases/scratch/tests.d/*.sh; do [ -f "$t" ] || continue; n=$(basename "$t" .sh)
