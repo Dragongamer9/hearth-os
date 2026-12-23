@@ -503,7 +503,10 @@ fn set_up(p: &Plan, src: &Source, data: &Path) -> R<()> {
     // Your folder, and the look picked in the installer (Mantel's desktop.json; nothing when none was picked).
     let home = data.join("home").join(&p.name);
     layout::person_folders(&home);
-    let look = look_changes(&p.look);
+    let mut look = look_changes(&p.look);
+    if p.signin == "always" {
+        look["lockOnWake"] = true.into();
+    }
     if look.as_object().is_some_and(|m| !m.is_empty()) {
         write(&home.join(".local/share/nimbus/desktop.json"), &(serde_json::to_string_pretty(&look).unwrap_or_default() + "\n"), 0o644)?;
     }
@@ -552,10 +555,27 @@ pub fn run(v: &Value) -> R<Value> {
     r
 }
 
+/// Tells udev to leave the drive alone until this is dropped (a lock on the whole drive, systemd's own rule for it). Without
+/// it udev reads the partition table again whenever the drive was written to, and the partitions' files are gone for a moment
+/// just as they're needed.
+fn hold(disk: &str) -> Option<File> {
+    let f = File::open(disk).ok()?;
+    for _ in 0..50 {
+        if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+            return Some(f);
+        }
+        // udev is looking at it right now
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    println!("log: the drive couldn't be held; going on");
+    Some(f)
+}
+
 fn put_on(p: &Plan, src: &Source) -> R<Value> {
     // hearth-drives looks every second: give it the time to notice it's to leave this drive alone
     std::thread::sleep(std::time::Duration::from_millis(1500));
     release(&p.disk)?;
+    let _held = hold(&p.disk);
     let (at, sector) = make_partitions(p, src.size)?;
     let r = fill(p, src, &at, sector);
     if r.is_err() && !p.whole {

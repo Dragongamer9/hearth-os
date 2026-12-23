@@ -34,6 +34,7 @@ jobs:
           cp $t/hearth-init $r/init; for b in ctl login session people syslog; do cp $t/hearth-$b $r/bin/; done
           install -m755 $s/session/{hearth-greeter-start,hearth-stage} $r/usr/libexec/hearth/; install -m755 $s/session/nimbus-autologin $r/usr/libexec/nimbus/
           cp -a $s/session/stage/. $r/usr/share/hearth/stage/; cp $s/session/first-start/*.qml $r/usr/share/hearth/first-start/
+          mkdir -p $r/usr/share/hearth/greeter; cp os/system_files/usr/share/hearth/greeter/Login.qml $r/usr/share/hearth/greeter/; cp os/system_files/usr/share/hearth/greeter/Login.qml $r/usr/share/hearth/first-start/
           install -m644 $s/session/pam.d/* $r/etc/pam.d/; install -m644 $s/session/logind.conf $r/etc/elogind/
           for f in $s/services/{dbus,logind,polkit,login,syslog}.service; do install -m644 "$f" $r/etc/hearth/services/; done
           install -m755 hosts/linux/session/nimbus-session hosts/linux/session/nimbus-mode $r/bin/
@@ -50,4 +51,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: session-pictures, path: "hearth-scratch-*.png\n*.log", if-no-files-found: ignore }
-# (run again by changing this line: 7)
+# (run again by changing this line: 11)

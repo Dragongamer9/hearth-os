@@ -1,6 +1,7 @@
 """A virtual PC used the way a person uses one, for drive.py and drive_install.py: keys typed on its keyboard, pictures of its
 screen, and a root shell on a line of its own (hearth.test.shell=ttyS1, only there because a test's start line asks for it)."""
 import base64
+import hashlib
 import os
 import random
 import re
@@ -81,8 +82,9 @@ class Pc:
         for c in text:
             self.key({' ': 'spc', '-': 'minus', '.': 'dot'}.get(c, 'shift-' + c.lower() if c.isupper() else c), wait=0.07)
 
-    def picture(self, name):
-        """NAME.png: the virtual PC's screen, and what's written on it (read back off the picture). How many colours it has."""
+    def picture(self, name, close=False):
+        """NAME.png: the virtual PC's screen, and what's written on it (read back off the picture; close: its middle
+        looked at closer too). How many colours it has."""
         ppm, png = name + '.ppm', name + '.png'
         for f in (ppm, png):
             if os.path.exists(f):
@@ -101,14 +103,20 @@ class Pc:
             if not self.inside:
                 say('QEMU has no picture of this card (%s): taken inside from here on' % ' '.join(said.split())[-160:])
             self.inside = True
-            t, code = self.run('for d in /run/user/*; do for s in $d/wayland-*; do case $s in *.lock) ;; *) XDG_RUNTIME_DIR=$d WAYLAND_DISPLAY=${s##*/} timeout 15 grim -t png /tmp/t.png && base64 -w 200 /tmp/t.png && exit_ok=1 && break 2;; esac; done; done; rm -f /tmp/t.png', 150)
-            b = ''.join(x for x in t.split('\n') if re.fullmatch(r'[A-Za-z0-9+/=]+', x) and len(x) > 0)
-            try:
-                raw = base64.b64decode(b)
-            except ValueError:
+            raw = b''
+            for _ in range(4):          # (the line drops a letter now and then: the sum tells)
+                t, code = self.run('rm -f /tmp/t.png; for d in /run/user/*; do for s in $d/wayland-*; do case $s in *.lock) ;; *) XDG_RUNTIME_DIR=$d WAYLAND_DISPLAY=${s##*/} timeout 15 grim -t png /tmp/t.png && break 2;; esac; done; done; echo "sum:$(sha256sum < /tmp/t.png | cut -c1-64)"; base64 -w 100 /tmp/t.png; rm -f /tmp/t.png', 150)
+                lines = t.split('\n')
+                want = [x[4:] for x in lines if x.startswith('sum:')]
+                try:
+                    raw = base64.b64decode(''.join(x for x in lines if re.fullmatch(r'[A-Za-z0-9+/=]+', x)))
+                except ValueError:
+                    raw = b''
+                if want and hashlib.sha256(raw).hexdigest() == want[0] and raw[:4] == b'\x89PNG':
+                    break
                 raw = b''
-            if raw[:4] != b'\x89PNG':
-                check('a picture of the screen (%s)' % name, False, t[-300:])
+            if not raw:
+                check('a picture of the screen (%s)' % name, False, t[:300])
                 return 0
             open(png, 'wb').write(raw)
             with open(ppm, 'wb') as f:
@@ -118,9 +126,14 @@ class Pc:
         colours = len(set(data[i:i + 3] for i in range(0, len(data) - 3, 3001 * 3)))
         self.words = ''
         if shutil.which('tesseract'):
-            big = subprocess.run('pngtopnm %s 2>/dev/null | pnmscale 2 2>/dev/null | tesseract stdin stdout --psm 11 2>/dev/null' % png, shell=True, capture_output=True, text=True).stdout
+            # as it is, and as dark letters on white (light or red ones on dark are missed otherwise)
+            red = 'pamchannel -tupletype GRAYSCALE 0 2>/dev/null | pamtopnm 2>/dev/null | pnminvert | pnmnorm -bpercent 2 -wpercent 50 2>/dev/null'
+            how = ['pnmscale 2', 'pnmscale 2 | ' + red]
+            if close:
+                how += [c + ' | pnmscale 4 | ' + e for c in ('pamcut -left 380 -top 180 -width 520 -height 330', 'pamcut -left 380 -top 420 -width 520 -height 330') for e in ('cat', red)]
+            big = ''.join(subprocess.run('pngtopnm %s 2>/dev/null | %s 2>/dev/null | tesseract stdin stdout --psm 11 2>/dev/null' % (png, h), shell=True, capture_output=True, text=True).stdout + ' / ' for h in how)
             self.words = ' '.join(big.split())
-        say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:700]))
+        say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:2600 if close else 700]))
         return colours
 
     def shows(self, *words):

@@ -30,7 +30,7 @@ me = 'chris'
 
 def as_me(cmd):
     """In their session, the way Mantel starts things: through their own service manager."""
-    script = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; ' + cmd
+    script = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus LANG=en_US.UTF-8 WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -x "wayland-[0-9]*" | head -1); ' + cmd
     return "su -s /bin/sh -c '%s' %s" % (script.replace("'", "'\\''"), me)
 
 
@@ -116,6 +116,16 @@ snd = pc.run(as_me('wpctl status | head -5; pw-cli info 0 >/dev/null'))
 check('sound answers', snd[1] == 0, snd[0])
 u = pc.run(as_me('systemctl --user list-units --plain --no-legend'))[0]
 check('their services run', 'dbus.service' in u and 'pipewire.service' in u, u)
+# A minute in, Mantel asks a new person which browser they want, and takes the keyboard for it: Esc keeps things as they are.
+end = time.time() + 75
+while time.time() < end:
+    pc.picture('hearth-scratch-browser-question')
+    if pc.shows('Pick your browser'):
+        pc.key('esc')
+        break
+    time.sleep(4)
+time.sleep(2)
+
 pc.key('meta_l-e')
 check('Win+E opens an app', pc.until('pgrep -u %s -fa "hearth-files|FilesApp|files" | grep -v grep' % me, 30))
 time.sleep(8)
@@ -158,7 +168,7 @@ def menu(ups):
 
 
 menu(0)
-pc.picture('hearth-scratch-power-menu')
+pc.picture('hearth-scratch-power-menu', close=True)
 check('the power menu says what it does', pc.shows('Restart') and pc.shows('Shut down'))
 pc.key('ret')
 is_locked = "quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "
@@ -206,11 +216,14 @@ check('the login screen has something on it', pc.picture('hearth-scratch-greeter
 pc.type('notthis1')
 pc.key('ret')
 time.sleep(7)
-pc.picture('hearth-scratch-greeter-wrong')
+pc.picture('hearth-scratch-greeter-wrong', close=True)
+check('and says so in plain words', pc.shows("isn't right", 'Try again') and not pc.shows('os error'), pc.words)
 check('a wrong password doesn\'t sign in', pc.run('loginctl list-sessions --no-legend | awk \'$3=="%s"\' | grep .' % me)[1] != 0)
 pc.type(PASSWORD)
 pc.key('ret')
 desktop_up('the right one does, and the desktop is up again')
+t = pc.run('grep "start:" /home/%s/.local/share/nimbus/session.log' % me)[0]
+check('it starts in Desktop Mode, without looking for Game Mode', 'game mode' not in t.lower(), t)
 
 # ---------------------------------------------------------------- restart and shut down
 menu(5)
@@ -222,7 +235,7 @@ again = False
 while time.time() < end and not again:
     again = b'is up' in open('console-%s.log' % TAG, 'rb').read()[mark:]
     time.sleep(1)
-con = open('console-%s.log' % TAG, errors='replace').read()[mark:]
+con = open('console-%s.log' % TAG, 'rb').read()[mark:].decode(errors='replace')
 if check('Restart in the power menu restarts the PC', again, con[-1500:]):
     check('stopping what was running first, in time', "restarting: stopping what's running" in con and "didn't stop in time" not in con, con[:2500])
     pc.listen()
