@@ -67,6 +67,15 @@ pub fn person_folders(person: &Path) -> Vec<String> {
     said
 }
 
+/// "Ask, and when it wakes up too" picked while making the account: Mantel's own setting for it (Settings, Signing in), in a
+/// settings file nobody has yet. One that's there is never touched.
+pub fn lock_on_wake(person: &Path) {
+    let file = person.join(".local/share/nimbus/desktop.json");
+    if !file.exists() && file.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) {
+        let _ = std::fs::write(file, "{\n  \"lockOnWake\": true\n}\n");
+    }
+}
+
 /// What `/.hidden` says (also `var` and `srv`, and the top folders' own Linux names).
 pub fn hidden_list() -> String {
     let mut v: Vec<&str> = HIDDEN.to_vec();
@@ -227,6 +236,12 @@ mod tests {
         std::fs::write(&conf, "NIMBUS_START_MODE=game\n").unwrap();
         person_folders(&p);
         assert_eq!(std::fs::read_to_string(&conf).unwrap(), "NIMBUS_START_MODE=game\n", "what you picked stays");
+        lock_on_wake(&p);
+        let mine = p.join(".local/share/nimbus/desktop.json");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&mine).unwrap()).unwrap()["lockOnWake"], true);
+        std::fs::write(&mine, "not json").unwrap();
+        lock_on_wake(&p);
+        assert_eq!(std::fs::read_to_string(&mine).unwrap(), "not json", "a settings file that's there is left alone");
         // An existing real .config is left as it is.
         let q = p.join("other");
         std::fs::create_dir_all(q.join(".config")).unwrap();
