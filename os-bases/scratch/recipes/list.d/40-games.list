@@ -24,9 +24,9 @@ bash             5.2.37  https://mirrors.kernel.org/gnu/bash/bash-5.2.37.tar.gz 
 volk             1.4.304 https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.304.0.tar.gz 2a563c9dd926c804d91d7b84c59516678ccb32d039038049fc20eb22547c88fb cmake -DVOLK_INSTALL=ON
 vulkan-tools     1.4.304 https://github.com/KhronosGroup/Vulkan-Tools/archive/refs/tags/v1.4.304.tar.gz fa17870f531affec06dfd5cab8121cb6e54777f779dab59fccafeb136fe43e19 cmake -DBUILD_CUBE=OFF -DBUILD_ICD=OFF -DBUILD_TESTS=OFF -DBUILD_WERROR=OFF -DBUILD_WSI_DIRECTFB_SUPPORT=OFF
 # --- gamescope: Steam's Game Mode
-hwdata           0.390   https://github.com/vcrhonek/hwdata/archive/refs/tags/v0.390.tar.gz first gs-files
-libdisplay-info  0.2.0   https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/0.2.0/downloads/libdisplay-info-0.2.0.tar.xz first meson
-luajit           2.1     https://github.com/LuaJIT/LuaJIT/archive/refs/tags/v2.1.ROLLING.tar.gz first gs-files
+hwdata           0.390   https://github.com/vcrhonek/hwdata/archive/refs/tags/v0.390.tar.gz f10684093d2a7780de8a96d3dd8a2dd544ed6136dd359197750c42bb08ce526f gs-files
+libdisplay-info  0.2.0   https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/0.2.0/downloads/libdisplay-info-0.2.0.tar.xz 5a2f002a16f42dd3540c8846f80a90b8f4bdcd067a94b9d2087bc2feae974176 meson
+luajit           2.1.538a821 https://github.com/LuaJIT/LuaJIT/archive/538a82133ad6fddfd0ca64de167c4aca3bc1a2da.tar.gz first gs-files
 libdecor         0.2.3   https://gitlab.freedesktop.org/libdecor/libdecor/-/releases/0.2.3/downloads/libdecor-0.2.3.tar.xz first meson -Ddemo=false -Dinstall_demo=false -Ddbus=disabled -Dgtk=disabled
 gamescope        3.16.24 https://github.com/ValveSoftware/gamescope/archive/refs/tags/3.16.24.tar.gz first gamescope -Dpipewire=enabled -Dsdl2_backend=disabled -Davif_screenshots=disabled -Dinput_emulation=disabled -Denable_openvr_support=false -Dbenchmark=disabled -Denable_tests=false
 # --- 32-bit (i686): a compiler, C and C++ library of its own, so the 64-bit toolchain isn't built again
