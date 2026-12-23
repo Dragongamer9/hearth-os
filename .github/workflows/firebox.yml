@@ -17,9 +17,11 @@ on:
   workflow_dispatch:
     inputs:
       only: { description: "Only this job (motion); empty = all", default: "" }
+      built: { description: "Use the Firebox this earlier run built (its run id), when only a test changed", default: "" }
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   tests:
@@ -43,6 +45,7 @@ jobs:
         working-directory: hosts/linux/test
 
   build:
+    if: inputs.built == ''
     runs-on: ubuntu-latest
     container: debian:trixie
     timeout-minutes: 40
@@ -67,6 +70,7 @@ jobs:
     # Window animations and small videos (hosts/firebox/src/motion.c, floating-video.c), measured in pictures taken in
     # the middle of them; then closing, killing and unplugging in the middle with AddressSanitizer built in
     needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.built != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -76,7 +80,7 @@ jobs:
             hosts/firebox
             .github/scripts
       - uses: actions/download-artifact@v4
-        with: { name: firebox, path: fb }
+        with: { name: firebox, path: fb, run-id: "${{ inputs.built || github.run_id }}", github-token: "${{ github.token }}" }
       - name: Animations, input during them, nothing at rest, small videos
         shell: bash
         run: |
@@ -89,7 +93,7 @@ jobs:
           inside /fb/firebox /shots; echo $? > code.txt
           sudo docker run --rm -e FIREBOX_SANITIZE=1 -v "$PWD:/src:ro" -v "$PWD/fb:/fb" debian:trixie bash /src/.github/scripts/firebox-build.sh /src /fb/asan
           inside /fb/asan/firebox /shots/asan --crash-only; echo $? >> code.txt
-          sudo chown -R "$(id -u)" shots; (cd shots && for f in *.ppm; do pnmtopng "$f" > "${f%.ppm}.png" 2>/dev/null; rm -f "$f"; done); rm -f shots/asan/*.ppm
+          sudo chown -R "$(id -u)" shots; (cd shots && for f in *.ppm; do [ -f "$f" ] || continue; pnmtopng "$f" > "${f%.ppm}.png" 2>/dev/null; rm -f "$f"; done); rm -f shots/asan/*.ppm
           for d in shots shots/asan; do
             grep -h '^FAIL' $d/results.txt | while read -r l; do echo "::error title=Animations::$l"; done
             echo "::notice title=Animations::$(grep -c '^ok' $d/results.txt) checks passed, $(grep -c '^FAIL' $d/results.txt) failed ($d)"

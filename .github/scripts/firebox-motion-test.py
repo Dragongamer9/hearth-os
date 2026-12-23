@@ -93,9 +93,14 @@ class Box:
         self.up = bool(names) and self.proc.poll() is None
         if self.up:
             env['WAYLAND_DISPLAY'] = names[0]
-            time.sleep(1)
-            out = run('wlr-randr')
-            self.up = 'Enabled: yes' in out and self.proc.poll() is None
+            for _ in range(10):
+                time.sleep(1)
+                out = run('wlr-randr')
+                self.up = 'Enabled: yes' in out and self.proc.poll() is None
+                if self.up or self.proc.poll() is not None:
+                    break
+            self.log.write('--- %s: wlr-randr: %s\n' % (how or 'headless', out[-300:]))
+            self.log.flush()
             run('wlr-randr', '--output', 'HEADLESS-1', '--custom-mode', '%dx%d' % (W, H))
             time.sleep(0.6)
 
@@ -734,7 +739,9 @@ def start_box(extra=None):
         if b.up:
             return b
         b.stop()
-    say(False, 'Firebox', "didn't come up")
+    log = [x for x in open(OUT + '/firebox.log', errors='replace').read().splitlines() if re.search(r'rror|fail|enderer|EGL|GBM|gbm|allocator|output', x)]
+    say(False, 'Firebox', "didn't come up (tried %s): %s" % (', '.join(w or 'headless' for w in ways + ['']), ' / '.join(x[-160:] for x in log[-14:])))
+    print(open(OUT + '/firebox.log', errors='replace').read()[-6000:])
     raise SystemExit(1)
 
 
