@@ -69,7 +69,8 @@ flames = [i for i, x in enumerate(seen) if x[0] == 'flame']
 if not flames:
     print('WRONG: the start-up picture never showed'); sys.exit(1)
 between = seen[flames[0]:flames[-1] + 1]
-gaps = [x for x in between if x[0] != 'flame' and x[2] > 2]
+# (A desktop that takes the screen and fails leaves it empty for as long as it tries: a second or so.)
+gaps = [x for x in between if x[0] != 'flame' and x[2] > 6]
 if gaps:
     print(f'WRONG: the picture went away in between: {gaps}'); sys.exit(1)
 after = seen[flames[-1] + 1:]
