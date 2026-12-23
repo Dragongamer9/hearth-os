@@ -10,7 +10,7 @@ sub https://github.com/Joshua-Ashton/reshade/archive/696b14cd6006ae9ca174e616445
 sub https://github.com/Joshua-Ashton/vkroots/archive/5106d8a0df95de66cc58dc1ea37e69c99afc9540.tar.gz first subprojects/vkroots
 sub https://github.com/Joshua-Ashton/wlroots/archive/c08d99437ec8bb56a703f04ad1ef199502c62d10.tar.gz first subprojects/wlroots
 sub https://gitlab.freedesktop.org/emersion/libliftoff/-/releases/v0.5.0/downloads/libliftoff-0.5.0.tar.gz first subprojects/libliftoff
-sub https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.304.0.tar.gz first thirdparty/SPIRV-Headers
+sub https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.304.0.tar.gz 2a563c9dd926c804d91d7b84c59516678ccb32d039038049fc20eb22547c88fb thirdparty/SPIRV-Headers
 cd "$gs"
 # stb and glm: gamescope's own wrap files name the commit. Fetched here at that commit (the same check as every other
 # download); a wrap that names a release file has its sha256 in it, which Meson checks.
