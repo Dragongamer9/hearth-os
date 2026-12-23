@@ -340,8 +340,11 @@ fn main() {
         let auto = if installer || way == Way::Text { None } else { accounts::auto_sign_in(Path::new("/etc")) };
         write(CONF, &config(way, auto.as_ref(), installer));
         forget();
-        // The start-up picture goes just before the login screen (or the desktop) comes: only one can have the screen.
-        let _ = Command::new("/bin/pkill").args(["-x", "hearth-splash"]).stderr(Stdio::null()).status();
+        // (The start-up picture lets anyone have the screen and goes by itself once something else is on it: ended here, the
+        // screen would be black until then. A text sign-in has no picture of its own to wait for.)
+        if way == Way::Text {
+            let _ = Command::new("/bin/pkill").args(["-x", "hearth-splash"]).stderr(Stdio::null()).status();
+        }
         say(&match (way, &auto) {
             (Way::Text, _) => "a text sign-in".to_string(),
             (_, _) if installer => format!("the installer, drawn {words}"),
