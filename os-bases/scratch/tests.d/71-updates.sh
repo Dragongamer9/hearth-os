@@ -54,6 +54,16 @@ steps look < <(cat <<'S'
 now="$(cat /usr/share/hearth/test-part 2>/dev/null)"; case "$now" in ''|two) echo "WHOLE-AFTER-CUT '$now'" ;; *) exit 1 ;; esac
 S
 )
+power_off_now() { # the run-disk.sh that started it: its virtual PC stops dead
+  local pids q pid="$1"
+  # only this test's own virtual PC (the one with this disk)
+  pids=$(pgrep -f "qemu-system-x86_64.*file=$w/cut.img") || fail "couldn't find the virtual PC to cut its power"
+  # shellcheck disable=SC2086
+  kill -9 $pids || true
+  wait "$pid" || true
+  # it lets go of the disk only when it's gone altogether
+  for q in $pids; do for _ in $(seq 400); do [ -e "/proc/$q" ] || break; sleep 0.05; done; done
+}
 cuts=0; new=0
 for when in 'CUT-READY:0.05' 'CUT-READY:0.4' 'got and checked test-part:0' 'got and checked kernel:0' 'got and checked kernel:0.1' 'ready. restart to try it:0' 'nothing is waiting:0' 'CUT-READY:2.3' 'CUT-READY:3.1' 'CUT-READY:4.7'; do
   DATA_MIB=1024 "$here/disk.sh" "$out" "$w/cut.img" 'good=a' good 'hearth.test.run=/dev/vdb' >/dev/null
@@ -62,19 +72,36 @@ for when in 'CUT-READY:0.05' 'CUT-READY:0.4' 'got and checked test-part:0' 'got 
   for _ in $(seq 2400); do grep -aq "$mark" "$w/cut" && break; sleep 0.05; done
   grep -aq "$mark" "$w/cut" || fail "never got to '$mark'"
   sleep "${when##*:}"
-  # only this test's own virtual PC (the one with this disk)
-  pids=$(pgrep -f "qemu-system-x86_64.*file=$w/cut.img") || fail "couldn't find the virtual PC to cut its power"
-  # shellcheck disable=SC2086
-  kill -9 $pids || true
-  wait $pid || true
-  # it lets go of the disk only when it's gone altogether
-  for q in $pids; do for _ in $(seq 400); do [ -e "/proc/$q" ] || break; sleep 0.05; done; done
+  power_off_now $pid
   "$here/run-disk.sh" "$w/cut.img" "$w/after-cut" "$w/look.steps" || fail "it didn't start after the power went at '$when'"
   has after-cut WHOLE-AFTER-CUT; cuts=$((cuts + 1)); if grep -aq "WHOLE-AFTER-CUT 'two'" "$w/after-cut.txt"; then new=$((new + 1)); fi
   echo "cut at '$when': $(grep -ao "WHOLE-AFTER-CUT.*" "$w/after-cut.txt" | head -1)"
 done
 # both sides of the switch were really cut: some starts had to come up with the old one and some with the new one
 [ "$new" -ge 1 ] && [ "$new" -lt "$cuts" ] || fail "$new of $cuts cuts started with the new part: the cuts didn't try both"
+
+# ---- the power goes while a whole new system is written into the other slot: until it's completely there, the next start
+# is the old one; after that it's the new one
+steps whole "$w/system.sqfs" "$out/bzImage" < <(cat <<'S'
+echo "my files" > /home/hearth/Documents/precious; sync
+hearth-update apply /run/test/system.sqfs /run/test/bzImage; sleep 60
+S
+)
+steps which < <(echo '[ "$(cat /home/hearth/Documents/precious)" = "my files" ] && hearth-update status || exit 1')
+for when in 'putting the new system into:0.3:a' 'putting the new system into:1.2:a' 'wrote and checked:0:a' 'ready. restart to try it:0.1:b'; do
+  IFS=: read -r mark wait slot <<<"$when"
+  "$here/disk.sh" "$out" "$w/cut.img" 'good=a' good 'hearth.test.run=/dev/vdb' >/dev/null
+  # slot b starts with the test's steps too
+  mtype -i "$w/cut.img@@1M" ::/hearth/b/cmdline | tr -d '\n' > "$w/line"; echo ' hearth.test.run=/dev/vdb' >> "$w/line"; mcopy -o -i "$w/cut.img@@1M" "$w/line" ::/hearth/b/cmdline
+  : > "$w/cut"; "$here/run-disk.sh" "$w/cut.img" "$w/cut" "$w/whole.steps" & pid=$!
+  for _ in $(seq 2400); do grep -aq "$mark" "$w/cut" && break; sleep 0.05; done
+  grep -aq "$mark" "$w/cut" || fail "never got to '$mark'"
+  sleep "$wait"; power_off_now $pid
+  "$here/run-disk.sh" "$w/cut.img" "$w/after-cut" "$w/which.steps" || fail "it didn't start after the power went at '$when' (a whole system)"
+  # the status is asked after the start was confirmed: the slot that's running
+  grep -q "^running slot $slot" <<<"$(said after-cut)" || fail "slot $slot should be running after '$when'"
+  cuts=$((cuts + 1)); echo "cut at '$mark' + $wait s: slot $slot"
+done
 
 # ---- the disk completely full
 "$here/disk.sh" "$out" "$w/full.img" 'good=a' good 'hearth.test.run=/dev/vdb'
