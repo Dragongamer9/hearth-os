@@ -255,6 +255,7 @@ done
 if compgen -G "$here/checks.d/*.sh" >/dev/null; then
   mkdir -p "$root/usr/share/hearth/checks.d" && cp "$here"/checks.d/*.sh "$root/usr/share/hearth/checks.d/" && chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
 fi
-(cd "$root" && find . | cpio -o -H newc --quiet -R 0:0 | gzip -6) > "$out/initramfs.cpio.gz"
+# (Not the built-in Proton: 1.4 GB that would sit in memory; a real disk has it, parts.d/40-games.sh.)
+(cd "$root" && find . -path "./usr/share/hearth/proton/GE-*" -prune -o -print | cpio -o -H newc --quiet -R 0:0 | gzip -6) > "$out/initramfs.cpio.gz"
 ls -la "$out/bzImage" "$out/initramfs.cpio.gz"
 echo "::endgroup::"

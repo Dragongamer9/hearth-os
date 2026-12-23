@@ -35,6 +35,8 @@ pub fn draw_with(driver: &str) -> Draw {
         "amdgpu" => Draw { mesa: Some("zink"), words: "on the AMD graphics card (radv, OpenGL through zink)", software: false },
         // Nvidia: NVK, OpenGL through zink.
         "nouveau" => Draw { mesa: Some("zink"), words: "on the Nvidia graphics card (NVK, OpenGL through zink)", software: false },
+        // Nvidia's own driver, when its part was picked (games/nvidia-layer.sh): it brings its own OpenGL and Vulkan.
+        "nvidia" => Draw { mesa: None, words: "on the Nvidia graphics card (Nvidia's own driver)", software: false },
         // A virtual machine's card without 3D, the firmware's screen, anything not known: software.
         _ => software(),
     }
