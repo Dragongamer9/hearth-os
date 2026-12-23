@@ -1,0 +1,185 @@
+//! What the installer's screens ask of the PC: the drives and the install (hearth-install), Wi-Fi (NetworkManager's
+//! nmcli), the time zones. Everything that can be missing is: then its screen says so and the install goes on.
+
+use futures::channel::mpsc::{unbounded, UnboundedReceiver};
+use serde_json::Value;
+use std::io::{BufRead, Write};
+use std::process::{Command, Stdio};
+
+fn engine() -> String {
+    std::env::var("HEARTH_INSTALL").unwrap_or_else(|_| "/bin/hearth-install".into())
+}
+
+/// Runs something that takes a while beside the screens.
+pub async fn beside<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let (tx, rx) = futures::channel::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(f());
+    });
+    rx.await.ok()
+}
+
+pub fn drives() -> Result<Value, String> {
+    let o = Command::new(engine()).arg("disks").output().map_err(|e| format!("Hearth's installer couldn't be started: {e}"))?;
+    serde_json::from_slice(&o.stdout).map_err(|_| "The drives in this PC couldn't be read.".to_string())
+}
+
+#[derive(Debug, Clone)]
+pub enum Step {
+    At(f32, String, String),
+    Done,
+    Failed(String),
+}
+
+/// Starts the install; its steps come as they happen.
+pub fn install(plan: Value) -> UnboundedReceiver<Step> {
+    let (tx, rx) = unbounded();
+    std::thread::spawn(move || {
+        let fail = |e: String| drop(tx.unbounded_send(Step::Failed(e)));
+        let mut child = match Command::new(engine()).arg("run").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() {
+            Ok(c) => c,
+            Err(e) => return fail(format!("Hearth's installer couldn't be started: {e}")),
+        };
+        if let Some(mut i) = child.stdin.take() {
+            let _ = i.write_all(plan.to_string().as_bytes());
+        }
+        let (mut error, mut result) = (None, false);
+        for l in child.stdout.take().into_iter().flat_map(|o| std::io::BufReader::new(o).lines()).map_while(Result::ok) {
+            if let Some(v) = l.strip_prefix("stage: ").and_then(|j| serde_json::from_str::<Value>(j).ok()) {
+                let word = |k: &str| v[k].as_str().unwrap_or("").to_string();
+                let _ = tx.unbounded_send(Step::At(v["pct"].as_f64().unwrap_or(0.0) as f32, word("stage"), word("text")));
+            } else if let Some(e) = l.strip_prefix("error: ") {
+                error = Some(e.to_string());
+            } else if l.starts_with("result: ") {
+                result = true;
+            }
+        }
+        let ok = child.wait().is_ok_and(|s| s.success());
+        match error {
+            None if ok && result => drop(tx.unbounded_send(Step::Done)),
+            e => fail(e.unwrap_or_else(|| "The install stopped.".into())),
+        }
+    });
+    rx
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Net {
+    pub name: String,
+    pub signal: u32,
+    pub locked: bool,
+    pub here: bool,
+}
+
+#[derive(Debug, Clone)]
+pub enum Wifi {
+    None,
+    Nets(Vec<Net>),
+}
+
+/// One line of `nmcli -t` (":" between fields, "\:" inside one).
+fn fields(l: &str) -> Vec<String> {
+    let (mut v, mut esc) = (vec![String::new()], false);
+    for c in l.chars() {
+        match c {
+            _ if esc => {
+                v.last_mut().unwrap().push(c);
+                esc = false;
+            }
+            '\\' => esc = true,
+            ':' => v.push(String::new()),
+            c => v.last_mut().unwrap().push(c),
+        }
+    }
+    v
+}
+
+pub fn nets(text: &str) -> Vec<Net> {
+    let mut v: Vec<Net> = Vec::new();
+    for f in text.lines().map(fields).filter(|f| f.len() == 4 && !f[1].is_empty()) {
+        let n = Net { here: f[0] == "*", name: f[1].clone(), signal: f[2].parse().unwrap_or(0), locked: !f[3].is_empty() && f[3] != "--" };
+        match v.iter_mut().find(|x| x.name == n.name) {
+            Some(x) => {
+                x.here |= n.here;
+                x.signal = x.signal.max(n.signal);
+            }
+            None => v.push(n),
+        }
+    }
+    v.sort_by_key(|n| (!n.here, std::cmp::Reverse(n.signal)));
+    v
+}
+
+pub fn wifi() -> Wifi {
+    let has = Command::new("nmcli").args(["-t", "-f", "TYPE", "device"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l == "wifi"));
+    if !has {
+        return Wifi::None;
+    }
+    let o = Command::new("nmcli").args(["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes"]).output();
+    Wifi::Nets(o.map(|o| nets(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default())
+}
+
+/// Joins a network. The password goes in through nmcli's question, never on a command line others can read.
+pub fn join(name: String, password: Option<String>) -> Result<(), String> {
+    let mut c = Command::new("nmcli");
+    if password.is_some() {
+        c.arg("--ask");
+    }
+    let mut child = c.args(["device", "wifi", "connect", &name]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("Wi-Fi couldn't be used: {e}"))?;
+    if let (Some(mut i), Some(p)) = (child.stdin.take(), password) {
+        let _ = writeln!(i, "{p}");
+    }
+    if child.wait().is_ok_and(|s| s.success()) { Ok(()) } else { Err(format!("Couldn't join {name}. Is the password right?")) }
+}
+
+pub fn zones() -> Vec<String> {
+    let mut v: Vec<String> = ["zone1970.tab", "zone.tab"]
+        .iter()
+        .find_map(|f| std::fs::read_to_string(format!("/usr/share/zoneinfo/{f}")).ok())
+        .map(|t| t.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split('\t').nth(2)).map(str::to_string).collect())
+        .unwrap_or_default();
+    // cities people look for that share another one's rules, and UTC
+    for z in ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "UTC"] {
+        if !v.iter().any(|x| x == z) {
+            v.push(z.into());
+        }
+    }
+    v.sort();
+    v
+}
+
+/// Where this PC is, by its internet address (one question, only when online; the same place the Debian installer asks).
+pub fn where_am_i() -> Option<String> {
+    let o = Command::new("curl").args(["-fsS", "--max-time", "6", "https://ipapi.co/timezone/"]).output().ok()?;
+    let z = String::from_utf8_lossy(&o.stdout).trim().to_string();
+    (o.status.success() && zones().contains(&z)).then_some(z)
+}
+
+/// Game controllers that are connected.
+pub fn pads() -> Vec<String> {
+    let t = std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default();
+    let mut v: Vec<String> = t.split("\n\n").filter(|d| d.lines().any(|l| l.starts_with("H:") && l.contains(" js") || l.starts_with("H: Handlers=js"))).filter_map(|d| Some(d.lines().find(|l| l.starts_with("N:"))?.split('"').nth(1)?.to_string())).collect();
+    v.dedup();
+    v
+}
+
+pub fn restart(off: bool) {
+    // hearth-init's own (it closes everything properly); the usual names when that isn't here
+    for p in if off { ["poweroff", "shutdown"] } else { ["reboot", "restart"] } {
+        if Command::new(p).status().is_ok_and(|s| s.success()) {
+            return;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn networks_are_listed_once_the_joined_one_first() {
+        let v = nets("*:Casa\\: 5G:60:WPA2\n:Shop:40:\n:Casa\\: 5G:80:WPA2\n:Big:90:WPA2\n::99:WPA2\n");
+        assert_eq!(v.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Casa: 5G", "Big", "Shop"]);
+        assert!(v[0].here && v[0].signal == 80 && v[0].locked && !v[2].locked);
+    }
+}

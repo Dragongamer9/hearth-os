@@ -46,6 +46,49 @@ of its own (never built in when it's an app; red flag 15), each findable in the 
 5. Flatpak (with bubblewrap, ostree, the portals Firehold has to answer) and Flathub in the Hearth Store.
 6. Wine on its own for Windows programs outside Steam.
 
+## Installing, updating and starting (the install part, Dec 23, 2026)
+
+**The disk** (GPT): `HEARTH-ESP` (hearth-boot, each start-up entry's kernel), `HEARTH-SYSTEM-A` and `-B` (the system,
+squashfs, read-only) and `HEARTH-DATA` (ext4, everything of yours; why ext4: disk.sh). `hearth-install` makes them on a PC (1 GiB, 2 x
+12 GiB or 8 on a small drive, the rest); `disk.sh` makes the test disks and the USB stick, whose data partition fills the stick
+at its first start (only because the stick's EFI partition has `\hearth\grow`). Hearth's partitions are always looked up on the
+disk it started from, so a stick and a PC with Hearth on both are never mixed up.
+
+**Starting**: hearth-boot (`boot/`) starts an *entry*, a folder in `\hearth`: `a`, `b`, or `g1`, `g2`... (a slot with Store updates on
+top, with its own kernel when an update brought one). What starts next is in `\hearth\state` (`state/`, shared by hearth-boot,
+hearth-init and hearth-update): one disk sector with a sum, written over in place, the backup first, so a power cut leaves one
+whole copy. An update gets one try. It's kept only when something makes `/run/hearth/started-ok` (the sign-in screen or the
+desktop is really on the screen); otherwise the next start goes back. A main one that doesn't get to the screen twice goes back to
+the one before it. The start menu shows when a key is held, when asked for (`hearth-update menu`), or after a failed start.
+**Secure Boot has to be off**: nothing here is signed with a key firmware knows.
+
+**Before anything else runs** (`init/src/early.rs`): the data partition is checked and repaired (e2fsck) and opened, this start's
+updates go on top of the slot (overlay) and hearth-init starts again from there; then `/etc` with this PC's changes on top
+(`etc.rs`: kept on the data partition; files that say how the system works, like `/etc/hearth/services`, are always the running
+system's, and new system accounts come in without touching people's), and the last five starts' logs (`/data/system/log/0` to `4`).
+
+**Updates from the Hearth Store** (`hearth-update`, `init/src/update.rs`). Apps are parts in your home folder as today
+(`hearth-part`, here in Rust, same commands and files). The system's own parts (kernel, Mesa, glibc, firmware, Firebox, Mantel...) are
+*layers*: one squashfs file with the part's files at their usual places (a kernel's has `/boot/linux.efi` and its `/lib/modules`),
+listed in the Store's signed list under `"layers"` (`id`, `name`, `version`, `os`, `url`, `sha256`, `size`, `notes`, `needs`). The
+list's signature and each file's size and SHA-256 are checked; all of them need a restart, which is never done by itself.
+`hearth-update updates | install | remove | back | cancel | status --json`. A whole new system goes into the other slot
+(`apply`), and Store updates newer than what it comes with stay on top. `/usr/share/hearth/parts.json` says what the system came
+with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so nothing built for Debian is ever put in.
+
+**The installer**: the stick starts `hearth-install-app` (`install/app`, the approved screens drawn in Rust) through the session
+part's stage; "Try Hearth OS from this USB stick" is in its start menu. It differs from the approved page: a drive's free space can
+be picked, erasing is asked with two presses instead of a hold, the keyboard is picked with the time zone; and it has no screen
+rotation, no Bluetooth pairing of controllers and no language button (only English exists). Making Windows smaller isn't in it: it
+uses space that's free already.
+
+**Not done**: updating hearth-boot itself (it needs a try of its own through the firmware's BootNext, or a bad one could stop a PC
+starting); a page in the Store and Settings for system parts (hearth-update gives them the JSON); building and publishing
+layers (nothing is published); Recovery (put Hearth back, keeping your files).
+
+Tests: `tests.d/70-install.sh`, `tests.d/71-updates.sh` (virtual PCs, `install/vm.sh`), and two quick workflows, `scratch-install-quick.yml` and
+`scratch-install-app.yml`.
+
 ## Steps
 
 1. **Boots in a virtual machine on GitHub** (done, Nov 29): the Linux kernel built from kernel.org's source (checked against
@@ -119,7 +162,10 @@ stick is erased):
 3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,
    **F11** or **F12** on the desktop, **Volume down** held on the ROG Ally. Pick the stick (its name, or "UEFI: ...").
    If the PC says the stick isn't allowed, turn Secure Boot off in its settings (Hearth from scratch isn't signed yet).
-4. The flame shows, then the desktop. Take the stick out only after turning off.
+4. The stick opens the installer by itself. **Don't install**: turn the PC off again, start from the stick once more and hold a
+   key (the space bar; a volume button on the ROG Ally) while it starts, and pick **Try Hearth OS from this USB stick** in the
+   start menu. The flame shows, then the desktop. Your PC's own disk is only touched if you go through the installer.
+   Take the stick out only after turning off.
 5. To go back: turn off, take the stick out, turn on. The PC starts what it had.
 
 Worth trying on each: touchpad, touchscreen, the brightness keys, sound from the speakers, the microphone, Wi-Fi, Bluetooth,
@@ -158,7 +204,7 @@ that hearth-boot hands the kernel first. ALSA's use case files (which speaker is
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
 without logind. Turning off for good while keeping what's open (hibernating) isn't done.
 
-**When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in tests); its last words are kept in the PC's own
+**When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in the tests); its last words are kept in the PC's own
 memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 

@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"; out="$(realpath "$1")"
 work="$(mktemp -d)"
 trap '[ -n "${KEEP:-}" ] && mkdir -p "$KEEP" && cp "$work"/*.log "$work"/*.png "$KEEP/" 2>/dev/null; rm -rf "$work"' EXIT
 accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
-"$here/disk.sh" "$out" "$work/disk.img" 'good=a' empty >/dev/null || { echo "WRONG: the disk couldn't be made"; exit 1; }
+DATA_MIB=1024 "$here/disk.sh" "$out" "$work/disk.img" 'good=a' empty >/dev/null || { echo "WRONG: the disk couldn't be made"; exit 1; }
 at=$((2048 * 512)); mcopy -n -i "$work/disk.img@@$at" ::/hearth/a/cmdline "$work/cmdline"
 # As a real PC starts it: nothing on the screen but the picture, no checks.
 sed -i 's/hearth.test=1//; s/ip=dhcp//; s/$/ quiet loglevel=3 vt.global_cursor_default=0/' "$work/cmdline"; tr -d '\n' < "$work/cmdline" > "$work/c" && mcopy -o -i "$work/disk.img@@$at" "$work/c" ::/hearth/a/cmdline
