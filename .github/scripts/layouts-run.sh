@@ -141,7 +141,7 @@ PY
   timeout 20 quickshell ipc -p "$SH" call screen guide >/dev/null 2>&1; sleep 2; shot "qml-anything-console-guide"
   # the block editor (board 4) on the console dashboard, the hero tile picked
   timeout 20 quickshell ipc -p "$SH" call screen editReady console >/dev/null 2>&1; sleep 4
-  timeout 20 quickshell ipc -p "$SH" call screen editorPick 2 >/dev/null 2>&1; sleep 2
+  timeout 20 quickshell ipc -p "$SH" call blocks pick hero >/dev/null 2>&1; sleep 2
   shot "qml-anything-4-block-editor"
   # board 5: your AI makes a block Hearth hasn't got (a pretend AI and a pretend printer), it asks first, then it's on the desktop
   timeout 20 quickshell ipc -p "$SH" call screen editorSay "Add my 3D printer's camera and how far the print is, in the corner" >/dev/null 2>&1; sleep 8
@@ -158,8 +158,8 @@ PY
   # real with Hearth's own blocks (board 1) and in the 1995 look (board 2). A wrong password must keep it locked; the
   # right one (this run's own, set here) unlocks through PAM as always.
   ipc screen editLock; sleep 5; shot "qml-lock-3-the-editor"
-  note "lock editor: $(timeout 20 quickshell ipc -p "$SH" call screen lockState 2>/dev/null)"
-  timeout 20 quickshell ipc -p "$SH" call screen lockState 2>/dev/null | grep -q '"lockMode":true' || err "lock editor: didn't open in lock mode"
+  note "lock editor: $(timeout 20 quickshell ipc -p "$SH" call screen editorState 2>/dev/null)"
+  timeout 20 quickshell ipc -p "$SH" call screen editorState 2>/dev/null | grep -q '"surf":"lock"' || err "lock editor: didn't open in lock mode"
   ipc screen editorClose; sleep 2
   LOCKPW=hearthtest42
   echo "$(id -un):$LOCKPW" | chpasswd 2>>"$OUT/notes.txt" || note "lock: couldn't set this run's password"
@@ -178,7 +178,7 @@ PY
   lock_shot "qml-lock-2-in-the-1995-look"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/qml-screens-shell.log" 2>/dev/null
   note "screens log: $(grep -E 'Mantel:|shell.qml|Screen.qml' "$OUT/qml-screens-shell.log" | sort -u | head -12 | tr '\n' '|' | cut -c1-1800)"
-  local bad; bad=$(grep -E 'Screen.qml|shell.qml|FirstStart|ScreenLayout|SetYourDesktop|ScreenEditor|OwnBlock|Lock.qml|LockBlocks|LockPassword' "$OUT/qml-screens-shell.log" | grep -v -e 'File does not exist' -e 'QML Image at' | grep -iE 'error|TypeError|ReferenceError|is not defined|Cannot|Unable|failed|not a type' | sort -u | head -8 | tr '\n' '|' | cut -c1-1500)
+  local bad; bad=$(grep -E 'Screen.qml|shell.qml|FirstStart|ScreenLayout|ScreenView|ScreenEdit|SetYourDesktop|BlockEditor|BlockInspect|MadeCard|OwnBlock|Lock.qml|LockBlocks|LockPassword' "$OUT/qml-screens-shell.log" | grep -v -e 'File does not exist' -e 'QML Image at' | grep -iE 'error|TypeError|ReferenceError|is not defined|Cannot|Unable|failed|not a type' | sort -u | head -8 | tr '\n' '|' | cut -c1-1500)
   [ -n "$bad" ] && err "screens: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   unset XDG_CACHE_HOME

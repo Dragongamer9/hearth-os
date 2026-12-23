@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// A block you made in the desktop editor (DesktopEditor.qml › Make your own; docs/mockups/checklists/drag-drop.md):
+// A block you made in the bar and dock editor (BarItemsEdit.qml › Make your own; docs/mockups/checklists/drag-drop.md):
 // "own:<key>" in a bar or a panel, its look and what it does in bar.json "b:<key>" (BarLayout.qml):
 //   { kind: "button" | "text" | "picture" | "spacer", label, icon, run, app, panel, pic }
 // A button runs what you gave it (your own command, as you typed it), opens an app or shows a panel, only when you

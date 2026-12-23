@@ -1,5 +1,5 @@
 .pragma library
-// The desktop editor's rules (DesktopEditor.qml; docs/mockups/checklists/drag-drop.md, board 1), kept apart so they
+// The rules for the bar's and the panels' items (BarDraft.qml, the bar and dock editor; docs/mockups/checklists/drag-drop.md, board 1), kept apart so they
 // can be checked without a screen (test_desktop_edit.py runs them with node). No Qt here.
 //
 // A draft is what the editor is changing, and nothing is written until Keep this:

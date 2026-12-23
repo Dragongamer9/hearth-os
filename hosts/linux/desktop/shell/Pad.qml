@@ -44,7 +44,7 @@ Scope {
         || SettingsNav.widgetsShown   // desktop widgets and activities (Widgets.qml)
         || SettingsNav.fireholdShown  // Firehold's Couch (a hidden preview): its buttons go to it as they are (fhpad)
         || SettingsNav.searchBarShown   // the search bar (SearchBar.qml, Alt+Space)
-        || SettingsNav.blockEditor !== null   // the block editor (the Mantel overhaul): its buttons come as they are (fhpad)
+        || SettingsNav.blockPad !== null   // the block editor (the Mantel overhaul): its buttons come as they are (fhpad)
     readonly property bool fullscreenApp: active !== null && active.fullscreen === true
     // The window in front (WinList: labwc's foreign-toplevel list, or KWin's through hearth-kwin-bridge): hearth-pad decides from its app id whether the app reads
     // the controller itself (controller-apps.json, X-Hearth-Controller=true in its .desktop file, or a claim).
@@ -54,7 +54,7 @@ Scope {
     function handheldish() { const s = MainScreen.screen; return Theme.handheld || (!!s && s.width <= 1300 && s.height <= 820); }
     function keysWhy() {
         if (!keysContext) return "";
-        if (SettingsNav.blockEditor !== null) return "block editor";   // hearth-pad sends its buttons as they are (fhpad)
+        if (SettingsNav.blockPad !== null) return "block editor";   // hearth-pad sends its buttons as they are (fhpad)
         if (SettingsNav.fireholdShown) return "Firehold";   // hearth-pad sends this one's buttons as they are
         if (launcher.shown) return "launcher";
         if (quick.shown) return "Quick Access";
@@ -198,7 +198,7 @@ Scope {
         case "toast": help.toast(m.text); break;
         case "mouse": mouseOn = m.on; break;
         case "used": usedAt = Date.now(); SettingsNav.padUsed(); break;
-        case "fhpad": DeskState.padSeen = Date.now(); if (SettingsNav.blockEditor) SettingsNav.blockEditor.pad(m.b || "", m.down !== false); else if (SettingsNav.fireholdPad) SettingsNav.fireholdPad(m.b || "", m.down !== false); break;
+        case "fhpad": DeskState.padSeen = Date.now(); if (SettingsNav.blockPad) SettingsNav.blockPad.pad(m.b || "", m.down !== false); else if (SettingsNav.fireholdPad) SettingsNav.fireholdPad(m.b || "", m.down !== false); break;
         case "owner": owner = m.app || ""; ownerMouse = m.mouse === true; break;
         // A game is in front (hearth-pad's one rule, game_reason): the bar and the dock step aside for it.
         case "game": DeskState.gameFront = m.on === true; DeskState.gameApp = m.app || ""; DeskState.gameWhy = m.why || ""; break;

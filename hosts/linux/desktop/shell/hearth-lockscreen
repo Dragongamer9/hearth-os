@@ -41,6 +41,7 @@ BACKGROUNDS = {'', 'gradient', 'colour', 'paper', 'picture', 'wallpaper', 'none'
 ICON_ITEMS = {'home', 'bin', 'files', 'games', 'store', 'music', 'notes', 'settings'}
 PRIVACY_NOTES = ('names', 'messages', 'count', 'none')
 SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{0,47}$')
+ROOM = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 COLOUR = re.compile(r'^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$')
 PW_MIN = (5, 4)
 
@@ -187,10 +188,16 @@ def write_atomic(path, obj):
     os.replace(tmp, path)
 
 
-def keep(screen, match=False, src=''):
+def keep(screen, match=False, src='', room='default'):
     sys.path.insert(0, HERE)
     import hearth_settings_io as io  # noqa: E402  (the shared, safe settings writer)
     changes = {'on': True, 'match': bool(match), 'from': src if src in READY else '', 'screen': screen}
+    if room != 'default':
+        # a room's own lock screen is only in the one block format (LockBlocks.qml reads the room you're in first)
+        import hearth_blocks_move  # noqa: E402
+        if not hearth_blocks_move.sync('lock-screen.json', changes, room=room).get('ok'):
+            raise RuntimeError("Your blocks file couldn't be read, so nothing was written over it")
+        return changes
     data = io.merge_json(lock_file(), changes, who="you")
     to_blocks(data)
     return data
@@ -358,7 +365,8 @@ def main(argv):
         elif cmd == 'keep':
             o = json.loads(arg)
             s, p = sanitize(o.get('screen') if 'screen' in o else o)
-            keep(s, o.get('match') is True, o.get('from') or '')
+            room = o.get('room') if isinstance(o.get('room'), str) and ROOM.match(o.get('room')) else 'default'
+            keep(s, o.get('match') is True, o.get('from') or '', room)
             print(json.dumps({'ok': True, 'problems': p, 'screen': s}))
         elif cmd in ('match', 'plain'):
             sys.path.insert(0, HERE)

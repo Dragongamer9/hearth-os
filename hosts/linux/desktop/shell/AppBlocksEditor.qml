@@ -1,15 +1,17 @@
-// Edit layout in one of Mantel's apps (drag and drop, board 3: docs/mockups/drag-drop/drag-drop-3.png, checklist
-// docs/mockups/checklists/drag-drop.md part 3), over the live app (AppBlocks.qml loads it only while editing or
-// trying, so a problem here only loses the editor, never the app). The look and the rules are the desktop editor's
-// (DesktopEditor.qml, desktop-edit.js): the window marked EDITING; every part outlined (dashed, accent) with a label
-// naming it and its size ("COMMAND BAR · 48 px", "SIDEBAR · 216 px · DRAG ITS EDGE"); the app's own Blocks window
-// ("Files' blocks", "drag into Files"; Find a block, All, Buttons, Panes, Info, Your own; Make your own); drag any
-// block into any bar of the app (a lit line where it lands, "Drop: command bar, after Sort") or anywhere on the
-// window, and a placed one anywhere else; parts dragged anywhere (not only to its sides), panes and the sidebar sized
-// by their edges with a guide and a note ("Preview: 514 px · lined up with Search"); right-click any part ›
-// Customize (AppBlockCustomize.qml, board 2's side panel); the toolbar: Undo, Redo, Snap to grid · 8 px, Guides,
-// Layers, Start from, Menus…, Cancel, Try it, Keep this. Everything here changes the draft only (AppBlocks.qml writes
-// it with Keep this); the rules are app-blocks.js's (test_app_blocks.py).
+// Edit layout in one of Mantel's apps, as Blocks works everywhere (the owner, Dec 22, 2026: "everything needs to be under
+// the new one", "The edit needs to work in all the hearth apps"; the same as Hearth's Rust apps, hosts/hearth-ui/src/
+// studio.rs, and its web apps, hosts/hearth-apptheme/edit.js). The live app steps back whole (AppBlocks.qml scales it), the
+// blocks sit beside it with Describe it on top, the tools along the top, so nothing being edited is covered.
+//   Drag a part onto another: it goes beside it, or in its middle they change places, and the others make room as it goes
+//   (Make room off, or Alt held: anywhere, over them too). Drag any edge along its whole length, or a corner: the parts
+//   against it follow, nothing lands on top of anything. − takes a part away, Blocks keeps it under Taken away. Right-click
+//   any part › Customize (AppBlockCustomize.qml): Look, Shows, Does, Place, When, Motion.
+//   Blocks: the app's own buttons, panes, counts and yours, dragged into any bar of the app (a lit line where it lands) or
+//   anywhere on the window. The tools: Undo, Redo, Make room, Snap to grid · 8 px, Guides, Layers, Start from, Menus…,
+//   Blocks (a small window), Cancel, Try it, Done.
+// Drag and drop board 3 (docs/mockups/checklists/drag-drop.md part 3) has the parts of it. Loaded by AppBlocks.qml only
+// while editing or trying, so a problem here only loses the editor, never the app. Everything here changes the draft only
+// (AppBlocks.qml writes it with Done); the rules are app-blocks.js's (test_app_blocks.py).
 import QtQuick
 import "app-blocks.js" as L
 
@@ -19,8 +21,21 @@ Item {
     readonly property bool on: !!ab && ab.editing
     readonly property real ew: width
     readonly property real eh: height
-    // a window narrower than the board's: the toolbar's buttons a little smaller, so all of them fit
-    readonly property bool tight: ew < 1400
+    readonly property bool tight: ew < 1240
+    property bool roomOn: true              // the others make room
+    // ---------------------------------------------------------------- where the app steps back to (AppBlocks.qml scales it there)
+    readonly property int barH: 60
+    readonly property int sideW: Math.round(Math.max(290, Math.min(380, ew * 0.27)))
+    readonly property bool roomy: ew >= 900         // the blocks beside the app; on a smaller window they slide over it
+    property bool sideShown: false
+    readonly property bool sideOn: roomy || sideShown
+    readonly property rect box: Qt.rect(16, barH + 16, ew - 32 - (roomy ? sideW + 16 : 0), eh - barH - 32 - 26)
+    readonly property real k: ew > 0 && eh > 0 ? Math.max(0.2, Math.min(box.width / ew, box.height / eh)) : 1
+    readonly property real sx: box.x + (box.width - ew * k) / 2
+    readonly property real sy: box.y + (box.height - eh * k) / 2
+    // a point of ITEM as the app has it (the app is drawn smaller while it's edited)
+    function at(item, x, y) { const p = item.mapToItem(ed, x, y); raw = p; return Qt.point((p.x - sx) / k, (p.y - sy) / k); }
+    property point raw: Qt.point(0, 0)      // the same in the window, for what's drawn over the app
     property bool snapOn: true
     property int grid: L.PX_GRID
     property bool guidesOn: true
@@ -34,6 +49,7 @@ Item {
     property real lineLen: 0
     property point dragAt: Qt.point(0, 0)
     property var target: null              // where a dragged block would land: {kind: "bar", bar, at, before} | {kind: "window", x, y} | {kind: "lib"}
+    property string landing: ""             // the part a dragged one goes beside or changes places with
     property string dragLib: ""            // a block from the Blocks window being dragged ("action:share", "make:button"…)
     property string dragBlock: ""          // a placed block being dragged
     property string beforeJson: ""
@@ -68,7 +84,7 @@ Item {
         for (const n in ab.marks) {
             const it = ab.marks[n];
             if (!ab.alive(it) || !it.visible || it.width <= 0) continue;
-            const q = it.mapToItem(ab, 0, 0);
+            const q = it.mapToItem(ab.canvasItem, 0, 0);
             out.push({ name: n, x: Math.round(q.x), y: Math.round(q.y), w: Math.round(it.width), h: Math.round(it.height) });
         }
         return out;
@@ -80,7 +96,7 @@ Item {
         for (const id in ab.blockItems) {
             const it = ab.blockItems[id];
             if (!it || !it.visible || !it.parent || it.parent === null) continue;
-            const q = it.mapToItem(ab, 0, 0);
+            const q = it.mapToItem(ab.canvasItem, 0, 0);
             if (p.x >= q.x && p.x <= q.x + it.width && p.y >= q.y && p.y <= q.y + it.height && it.width > 0) return id;
         }
         return "";
@@ -99,17 +115,27 @@ Item {
         }
         ab.picked = id; layersShown = false; startShown = false; menuShown = false;
         beforeJson = JSON.stringify(ab.draft);
-        moving = { id: id, edges: edges, sx: p.x, sy: p.y, list: canvasList(), marks: marksNow() };
+        moving = { id: id, edges: edges, sx: p.x, sy: p.y, list: canvasList(), marks: marksNow(), free: false };
         ab.dragId = id;
     }
-    function movePart(p) {
+    function movePart(p, anywhere) {
         if (!moving) return;
-        const m = moving, dx = p.x - m.sx, dy = p.y - m.sy;
+        const m = moving, dx = p.x - m.sx, dy = p.y - m.sy, make = roomOn && !anywhere;
         const opt = { grid: snapOn ? grid : 0, guides: guidesOn, marks: m.marks, title: ab.labelOf(m.id) };
-        const r = m.edges ? L.sizePx(m.list, m.id, m.edges, dx, dy, ew, eh, opt) : L.movePx(m.list, m.id, dx, dy, ew, eh, opt);
-        guides = r.guides; note = r.note || (m.edges ? "" : "");
-        dragAt = p;
         const d = L.copy(ab.draft);
+        let r;
+        m.free = !make;
+        landing = "";
+        if (m.edges) r = make ? L.sizeRoom(m.list, m.id, m.edges, dx, dy, ew, eh, opt) : L.sizePx(m.list, m.id, m.edges, dx, dy, ew, eh, opt);
+        else if (make) {
+            // over another part: beside it or in its place, everything else already where it'll be
+            const h = L.dockAt(m.list, m.id, p.x, p.y);
+            landing = h ? h.id : "";
+            r = { list: h ? L.docked(m.list, m.id, h) : m.list, guides: [],
+                  note: !h ? "Let go over another part: beside it, or in its place" : h.side ? ({ left: "Left of ", right: "Right of ", top: "Above ", bottom: "Below " })[h.side] + ab.labelOf(h.id).toLowerCase() : "Changes places with " + ab.labelOf(h.id).toLowerCase() };
+        } else r = L.movePx(m.list, m.id, dx, dy, ew, eh, opt);
+        guides = r.guides; note = r.note || "";
+        dragAt = p;
         commitList(d, r.list);
         ab.liveDraft(d);
         moving.last = r.list;
@@ -117,14 +143,57 @@ Item {
     function letGoPart() {
         if (!moving) return;
         const m = moving;
-        moving = null; guides = []; note = ""; ab.dragId = "";
-        if (!m.edges && m.last) {
-            // let go over another part (more than half of the smaller one covered): the two change places
+        moving = null; guides = []; note = ""; landing = ""; ab.dragId = "";
+        if (!m.edges && m.last && m.free) {
+            // anywhere: let go over another part (more than half of the smaller one covered) and the two change places
             const sw = L.dropped(m.last, m.id, m.list);
             const d = L.copy(ab.draft); commitList(d, sw); ab.liveDraft(d);
         }
         ab.commitFrom(beforeJson);
         beforeJson = "";
+    }
+    function dropMove() { if (!moving) return; moving = null; guides = []; note = ""; landing = ""; ab.dragId = ""; ab.liveDraft(JSON.parse(beforeJson)); beforeJson = ""; }
+    // − : a part taken away (the others close up; Blocks keeps it under Taken away), or a block of yours taken out
+    function takeAway(id) {
+        if (ab.draft.added.some(b => b.id === id)) { ab.takeOut(id); return; }
+        const list = canvasList(), i = list.findIndex(q => q.id === id);
+        if (i < 0) return;
+        if (list.filter(q => !q.hidden && !q.pane && q.id !== id).length === 0) { ab.toast("One part stays, or the window would be empty.", false); return; }
+        L.closeGap(list, i);
+        list[i].hidden = true;
+        ab.withDraft(d => commitList(d, list));
+        if (ab.picked === id) ab.picked = "";
+        if (ab.customizeFor === id) ab.customizeFor = "";
+    }
+    // a part put back: beside the biggest one (a bar: along the top)
+    function putBack(id) {
+        const list = canvasList(), me = list.find(q => q.id === id);
+        if (!me) return;
+        const bar = me.w >= me.h * 2 && me.h <= 96;
+        ab.withDraft(d => commitList(d, L.toSide(list, id, bar ? "top" : "right", ew, eh)));
+        ab.picked = id;
+    }
+
+    // ---------------------------------------------------------------- Describe it: small changes to what's there, one Undo
+    function focusSay() { sideShown = true; Qt.callLater(sayBox.focusIt); }
+    function sayText(t) { sayBox.say(t); }
+    readonly property string said: sayBox.busy ? "…" : sayBox.error || sayBox.did
+    function applySay(ops) {
+        const nm = id => { const q = canvasList().find(z => z.id === id); if (q) return q.name; const b = lib.find(z => z.id === id); return b ? b.name : id; };
+        const r = L.applySay(canvasList(), ops, ew, eh, nm);
+        const bar = ab.barIds[0] || "";
+        ab.withDraft(d => {
+            commitList(d, r.list);
+            for (const lid of r.add) {
+                const pn = lid.indexOf("pane:") === 0 ? ab.paneOf(lid.slice(5)) : null, b = L.newBlock(lid, ab.newId(), "");
+                if (pn && pn.part) { const q = d.parts.find(x => x.id === pn.part); if (q) q.hidden = false; continue; }
+                if (!b) continue;
+                if (b.kind === "pane" || !bar) Object.assign(b, { in: "" }, L.toFrac({ x: ew * 0.6, y: eh * 0.2, w: b.kind === "pane" ? ew * 0.35 : 150, h: b.kind === "pane" ? eh * 0.6 : 36 }, ew, eh));
+                else { b.in = bar; b.at = 400; }
+                d.added.push(b);
+            }
+        });
+        sayBox.did = r.did.length ? r.did.join(" · ") + "." : "Nothing needed changing.";
     }
 
     // ---------------------------------------------------------------- dragging a block: into a bar, or anywhere
@@ -176,7 +245,7 @@ Item {
             const c = row.children[i];
             if (ab.isRepeater(c) || !c.visible || c.width <= 0) continue;
             if (dragBlock && ab.isMine(c) && c.block.id === dragBlock) continue;
-            const q = c.mapToItem(ab, 0, 0);
+            const q = c.mapToItem(ab.canvasItem, 0, 0);
             out.push({ item: c, x: q.x, w: c.width, cx: q.x + c.width / 2 });
         }
         return out.sort((a, b) => a.x - b.x);
@@ -186,7 +255,7 @@ Item {
         dragAt = p;
         lineX = -1; guides = [];
         let t = null;
-        if (libWin.visible && inBox(p, { x: libWin.x, y: libWin.y, w: libWin.width, h: libWin.height })) {
+        if (side.visible && inBox(raw, { x: side.x, y: side.y, w: side.width, h: side.height })) {
             t = { kind: "lib" }; note = dragBlock ? "Let go to take it out" : "";
         } else if (!isPaneDrag()) {
             for (const q of shown) {
@@ -211,7 +280,7 @@ Item {
                 let after = "";
                 for (let k = i - 1; k >= 0 && !after; k--) after = itemName(vis[k].item);
                 t = { kind: "bar", bar: q.id, at: at, before: before };
-                const rq = row.mapToItem(ab, 0, 0);
+                const rq = row.mapToItem(ab.canvasItem, 0, 0);
                 lineX = i < vis.length ? vis[i].x - 3 : (vis.length ? vis[vis.length - 1].x + vis[vis.length - 1].w + 2 : rq.x + 4);
                 lineY = Math.max(q.y + 4, rq.y + 2); lineLen = Math.min(q.h - 8, row.height - 4);
                 note = L.dropNote(ab.labelOf(q.id), after, false);
@@ -303,7 +372,7 @@ Item {
         if (menuIsBlock) rows.push(["duplicate", "Duplicate"]);
         rows.push(["moveto", menuIsBlock ? "Move to ›  " + ab.barIds.map(b => ab.labelOf(b)).concat(["the window"]).join(" · ") : "Move to ›  the front · the back"]);
         if (!menuIsBlock) rows.push(["hide", "Hide (keep it here)"]);
-        rows.push(["out", menuIsBlock ? "Take it out" : "Take it out (hidden, in Blocks › Panes)"]);
+        rows.push(["out", menuIsBlock ? "Take it out" : "Take it away (kept in Blocks)"]);
         rows.push(["describe", "Describe it…"]);
         return rows;
     }
@@ -321,8 +390,8 @@ Item {
             d.added.splice(i + 1, 0, n); if (d.looks[id]) d.looks[n.id] = L.copy(d.looks[id]);
         });
         else if (what === "hide") ab.hide(id);
-        else if (what === "out") { if (menuIsBlock) ab.takeOut(id); else ab.hide(id); }
-        else if (what === "describe") ab.describe();
+        else if (what === "out") takeAway(id);
+        else if (what === "describe") focusSay();
     }
     function moveBlockTo(bar) {
         menuShown = false; moveTo = false;
@@ -339,7 +408,7 @@ Item {
         anchors.fill: parent
         visible: ed.on
 
-        // ---- every part outlined (dashed, accent), its label, its edges to size it
+        // ---- every part outlined over the live app, the picked one with its ring, its −, and grips on every side and corner
         // (a fixed number of outlines, each reading its part: the one being dragged is never made again under the hand)
         Repeater {
             model: 24
@@ -349,11 +418,14 @@ Item {
                 readonly property var pm: ed.shown[index] || ({ id: "", x: 0, y: 0, w: 0, h: 0 })
                 visible: index < ed.shown.length
                 readonly property bool lit: ed.ab.picked === pm.id
+                readonly property bool held: !!ed.moving && ed.moving.id === pm.id
                 readonly property string kind: L.partKind(pm, ed.ew, ed.eh)
-                x: pm.x; y: pm.y; width: pm.w; height: pm.h
+                readonly property bool low: height < 44
+                x: ed.sx + pm.x * ed.k; y: ed.sy + pm.y * ed.k; width: pm.w * ed.k; height: pm.h * ed.k
                 z: lit ? 3 : 1
-                Rectangle { anchors.fill: parent; anchors.margins: 3; color: body.containsMouse || po.lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.05) : "transparent"; radius: 6 }
-                Dashes { anchors.fill: parent; anchors.margins: 3; lit: po.lit || (ed.target && ed.target.kind === "bar" && ed.target.bar === po.pm.id) }
+                Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 7; color: ed.landing === po.pm.id || po.held ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.24) : body.containsMouse ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.09) : "transparent" }
+                Dashes { anchors.fill: parent; anchors.margins: 1; visible: !po.lit; lit: !!ed.target && ed.target.kind === "bar" && ed.target.bar === po.pm.id }
+                Rectangle { anchors.fill: parent; anchors.margins: -1; visible: po.lit; radius: 8; color: "transparent"; border.width: 3; border.color: Theme.accent }
                 Text {
                     // a part with nothing to show right now (Files' details pane while it's closed)
                     visible: { const it = ed.ab.parts[po.pm.id]; return !po.pm.pane && ed.ab.alive(it) && !it.visible; }
@@ -363,78 +435,86 @@ Item {
                 }
                 MouseArea {
                     id: body
-                    anchors.fill: parent; anchors.margins: 8
+                    anchors.fill: parent
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape: ed.moving && ed.moving.id === po.pm.id ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    cursorShape: po.held ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                     preventStealing: true
+                    property point from: Qt.point(0, 0)
+                    property string blockId: ""
+                    property bool moved: false
                     // (a block added to this part, under the outline, is the one taken: it moves on its own)
-                    onPressed: m => {
-                        if (m.button !== Qt.LeftButton) return;
-                        const q = mapToItem(ed, m.x, m.y), b = ed.blockAt(q);
-                        if (b) ed.grabBlock(b, q); else ed.grabPart(po.pm.id, null, q);
+                    onPressed: m => { if (m.button !== Qt.LeftButton) return; from = ed.at(body, m.x, m.y); blockId = ed.blockAt(from); moved = false; ed.ab.picked = blockId || po.pm.id; ed.menuShown = false; }
+                    onPositionChanged: m => {
+                        if (!(pressedButtons & Qt.LeftButton)) return;
+                        const q = ed.at(body, m.x, m.y);
+                        if (!moved && Math.hypot(q.x - from.x, q.y - from.y) * ed.k > 7) { moved = true; if (blockId) ed.grabBlock(blockId, q); else ed.grabPart(po.pm.id, null, from); }
+                        if (!moved) return;
+                        if (blockId) ed.moveDrag(q); else ed.movePart(q, (m.modifiers & Qt.AltModifier) !== 0);
                     }
-                    onPositionChanged: m => { if (!pressed) return; const q = mapToItem(ed, m.x, m.y); if (ed.dragBlock) ed.moveDrag(q); else if (ed.moving) ed.movePart(q); }
-                    onReleased: m => { if (m.button !== Qt.LeftButton) return; if (ed.dragBlock) ed.endDrag(); else ed.letGoPart(); }
-                    onClicked: m => { if (m.button === Qt.RightButton) { const q = mapToItem(ed, m.x, m.y); ed.partMenu(ed.blockAt(q) || po.pm.id, q.x, q.y); } }
-                    onDoubleClicked: ed.ab.customize(po.pm.id, "look")
+                    onReleased: m => { if (m.button !== Qt.LeftButton || !moved) return; if (blockId) ed.endDrag(); else ed.letGoPart(); }
+                    onCanceled: { if (blockId) ed.endDrag(); else ed.dropMove(); }
+                    onClicked: m => { if (m.button === Qt.RightButton) { const q = ed.at(body, m.x, m.y); ed.partMenu(ed.blockAt(q) || po.pm.id, ed.raw.x, ed.raw.y); } }
+                    onDoubleClicked: if (!moved) ed.ab.customize(ed.ab.picked || po.pm.id, "look")
                 }
-                // its edges and corners (the sides that can be dragged get a handle in the middle, as on the board)
+                // its name and size ("SIDEBAR · 216 px")
+                Rectangle {
+                    visible: po.lit || !po.low || body.containsMouse
+                    x: 8; y: po.low ? (po.height - height) / 2 : 8
+                    width: Math.min(poT.implicitWidth + 18, po.width - 16); height: 24; radius: 12
+                    color: po.lit ? Theme.accent : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.94)
+                    border.width: po.lit ? 0 : 1; border.color: Theme.line
+                    Text { id: poT; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 12); elide: Text.ElideRight; text: po.lit ? L.partLabel(ed.ab.labelOf(po.pm.id), po.pm, ed.ew, ed.eh) : ed.ab.labelOf(po.pm.id); color: po.lit ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+                }
+                // − takes it away
+                Rectangle {
+                    visible: (po.lit || body.containsMouse || lessMa.containsMouse) && !po.held && po.width > 60
+                    z: 8
+                    x: po.width - width - 6; y: po.low ? (po.height - height) / 2 : 6
+                    width: 26; height: 26; radius: 13
+                    color: "#f2f2f5"; border.width: 1; border.color: "#30000000"
+                    Rectangle { anchors.centerIn: parent; width: 11; height: 2; radius: 1; color: "#1b1b22" }
+                    Accessible.role: Accessible.Button; Accessible.name: "Take " + ed.ab.labelOf(po.pm.id) + " away"
+                    MouseArea { id: lessMa; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ed.takeAway(po.pm.id) }
+                }
+                // the grips: the whole length of each side and every corner, wide enough for a finger (an edge on the
+                // window's own edge has nothing to give: none there)
                 Repeater {
-                    model: [{ l: 1 }, { r: 1 }, { t: 1 }, { b: 1 }, { r: 1, b: 1 }]
-                    delegate: MouseArea {
+                    model: [{ l: 1 }, { r: 1 }, { t: 1 }, { b: 1 }, { l: 1, t: 1 }, { r: 1, t: 1 }, { l: 1, b: 1 }, { r: 1, b: 1 }]
+                    delegate: Item {
                         id: edge
                         required property var modelData
-                        readonly property bool corner: !!(modelData.r && modelData.b)
                         readonly property bool across: !!(modelData.l || modelData.r)
-                        x: modelData.r ? parent.width - (corner ? 14 : 6) : modelData.l ? -2 : 14
-                        y: modelData.b ? parent.height - (corner ? 14 : 6) : modelData.t ? -2 : 14
-                        width: corner ? 18 : across ? 8 : Math.max(0, parent.width - 28)
-                        height: corner ? 18 : !across ? 8 : Math.max(0, parent.height - 28)
-                        hoverEnabled: true
-                        preventStealing: true
-                        cursorShape: corner ? Qt.SizeFDiagCursor : across ? Qt.SizeHorCursor : Qt.SizeVerCursor
-                        onPressed: m => ed.grabPart(po.pm.id, modelData, mapToItem(ed, m.x, m.y))
-                        onPositionChanged: m => { if (pressed) ed.movePart(mapToItem(ed, m.x, m.y)); }
-                        onReleased: ed.letGoPart()
-                        // (an edge on the window's own edge has nothing to give: no handle there)
+                        readonly property bool corner: across && !!(modelData.t || modelData.b)
                         readonly property bool inner: !(modelData.l && po.pm.x < 2) && !(modelData.r && po.pm.x + po.pm.w > ed.ew - 2)
                                                       && !(modelData.t && po.pm.y < 2) && !(modelData.b && po.pm.y + po.pm.h > ed.eh - 2)
+                        visible: inner && (po.lit || !corner)
+                        z: corner ? 7 : 6
+                        readonly property real thick: po.lit ? 24 : 12
+                        width: corner ? 28 : across ? thick : Math.max(0, po.width - 28)
+                        height: corner ? 28 : across ? Math.max(0, po.height - 28) : thick
+                        x: modelData.l ? -width / 2 : modelData.r ? po.width - width / 2 : 14
+                        y: modelData.t ? -height / 2 : modelData.b ? po.height - height / 2 : 14
                         Rectangle {
-                            // a handle on the sides a part sizes by (a sidebar's or a pane's inner edge; any edge of the one picked)
-                            visible: edge.inner && (edge.corner ? (po.lit || edge.containsMouse) : (po.kind === "side" && edge.across) || po.lit || edge.containsMouse)
+                            visible: po.lit || edgeMa.containsMouse || edgeMa.pressed
                             anchors.centerIn: parent
-                            width: 11; height: 11; radius: 2
-                            color: Theme.accent; border.color: "#ffffff"; border.width: 2
+                            width: edge.corner ? 15 : edge.across ? 8 : Math.min(42, edge.width * 0.6)
+                            height: edge.corner ? 15 : edge.across ? Math.min(42, edge.height * 0.6) : 8
+                            radius: Math.min(width, height) / 2
+                            color: edgeMa.containsMouse || edgeMa.pressed ? Theme.accent : "#ffffff"; border.width: 1; border.color: "#50000000"
+                        }
+                        MouseArea {
+                            id: edgeMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: !edge.corner ? (edge.across ? Qt.SizeHorCursor : Qt.SizeVerCursor) : !!edge.modelData.l === !!edge.modelData.t ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+                            onPressed: m => ed.grabPart(po.pm.id, edge.modelData, ed.at(edgeMa, m.x, m.y))
+                            onPositionChanged: m => { if (pressed) ed.movePart(ed.at(edgeMa, m.x, m.y), (m.modifiers & Qt.AltModifier) !== 0); }
+                            onReleased: ed.letGoPart()
+                            onCanceled: ed.dropMove()
                         }
                     }
-                }
-                // its name and size ("COMMAND BAR · 48 px"): under it, or inside it when it's at the bottom
-                Tag {
-                    text: L.partLabel(ed.ab.labelOf(po.pm.id), po.pm, ed.ew, ed.eh)
-                    lit: po.lit
-                    x: 4
-                    y: po.pm.y + po.pm.h + 28 <= ed.eh ? po.height + 2 : po.kind === "bar" ? -height - 2 : po.height - height - 6
-                }
-            }
-        }
-
-        // ---- the window marked EDITING
-        Rectangle {
-            // (top right: clear of the app's own title and the tabs)
-            x: ed.ew - width - 12; y: 6; z: 6
-            width: edRow.implicitWidth + 20; height: 30; radius: 8
-            color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.96); border.color: Theme.line
-            Row {
-                id: edRow
-                anchors.centerIn: parent
-                spacing: 10
-                Rectangle { width: 14; height: 14; radius: 4; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: ed.ab ? ed.ab.appName + ((ed.ab.pages || []).length > 1 && ed.ab.def && ed.ab.def.title !== ed.ab.appName ? " — " + ed.ab.def.title : "") : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
-                Rectangle {
-                    width: edT.implicitWidth + 14; height: 20; radius: 5; color: Theme.accent
-                    anchors.verticalCenter: parent.verticalCenter
-                    Text { id: edT; anchors.centerIn: parent; text: "EDITING"; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1 }
                 }
             }
         }
@@ -445,84 +525,91 @@ Item {
             delegate: Rectangle {
                 required property var modelData
                 z: 14
-                color: "#5ec8ff"; opacity: 0.85
-                x: modelData.x !== undefined ? modelData.x - 1 : 0; y: modelData.y !== undefined ? modelData.y - 1 : 0
-                width: modelData.x !== undefined ? 2 : ed.ew; height: modelData.y !== undefined ? 2 : ed.eh
+                color: "#ff5c9a"; opacity: 0.9
+                x: ed.sx + (modelData.x !== undefined ? modelData.x * ed.k - 1 : 0); y: ed.sy + (modelData.y !== undefined ? modelData.y * ed.k - 1 : 0)
+                width: modelData.x !== undefined ? 2 : ed.ew * ed.k; height: modelData.y !== undefined ? 2 : ed.eh * ed.k
             }
         }
-        Rectangle {
+        Rectangle {   // where a block lands in a bar
             z: 14
             visible: ed.lineX >= 0 && (ed.dragLib !== "" || ed.dragBlock !== "")
-            x: ed.lineX; y: ed.lineY; width: 3; height: Math.max(12, ed.lineLen)
+            x: ed.sx + ed.lineX * ed.k - 1; y: ed.sy + ed.lineY * ed.k; width: 4; height: Math.max(14, ed.lineLen * ed.k)
             radius: 2; color: Theme.accent
         }
         Rectangle {
-            z: 15
+            z: 32
             visible: ed.note !== ""
             readonly property bool dragging: ed.dragLib !== "" || ed.dragBlock !== "" || !!ed.moving
-            x: Math.max(8, Math.min(ed.ew - width - 12, dragging ? (ed.moving && ed.moving.edges ? ed.dragAt.x - width - 6 : ed.dragAt.x + 26) : ed.ew / 2 - width / 2))
-            y: dragging ? Math.min(ed.eh - 160, ed.dragAt.y + (ed.moving && ed.moving.edges ? 0 : 34)) : ed.eh - 150
-            width: noteT.implicitWidth + 20; height: 30; radius: 6
-            color: Qt.rgba(0.07, 0.12, 0.16, 0.95); border.color: "#5ec8ff"
+            x: Math.max(8, Math.min(ed.ew - width - 12, dragging ? ed.raw.x + 22 : ed.ew / 2 - width / 2))
+            y: dragging ? Math.min(ed.eh - 44, ed.raw.y + 26) : ed.eh - 80
+            width: noteT.implicitWidth + 24; height: 34; radius: 10
+            color: "#e0101014"
             Text { id: noteT; anchors.centerIn: parent; text: ed.note; color: "#ffffff"; font.family: Theme.font; font.pixelSize: 13 }
         }
+        Text {   // what to do, under the app
+            anchors { bottom: parent.bottom; bottomMargin: 10 }
+            x: ed.box.x; width: ed.box.width
+            horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+            text: "Drag a part onto another, drag any edge, right-click for Customize. Nothing is kept until Done · Esc cancels"
+            color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
+        }
 
-        // ---- the app's own Blocks window, moved by its title
+        // ---- the blocks, beside the app: Describe it, what was taken away, and everything the app has to add
         Rectangle {
-            id: libWin
+            id: side
+            visible: ed.sideOn
             z: 10
-            width: Math.min(380, ed.ew - 40); height: Math.min(620, ed.eh - 220)
-            x: ed.custShown && ed.ew - 380 - 560 - 40 >= 0 ? ed.ew - width - 560 - 40 : ed.ew - width - 30
-            y: Math.min(160, Math.max(48, ed.eh - height - 150))
-            radius: 14; color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.98); border.color: Theme.line
+            x: ed.ew - width - (ed.roomy ? 16 : 0); y: ed.barH + (ed.roomy ? 16 : 0)
+            width: ed.sideW; height: ed.eh - y - (ed.roomy ? 16 : 0)
+            radius: ed.roomy ? 20 : 0; color: Theme.panel; border.width: 1; border.color: Theme.line
             clip: true
-            Rectangle { z: -1; anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 6; radius: 16; color: Qt.rgba(0, 0, 0, 0.35) }
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
-            Item {
-                id: libTitle
-                width: parent.width; height: 44
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
-                Row { anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter } spacing: 10
-                    Rectangle { width: 14; height: 14; radius: 7; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-                    Text { text: ed.ab ? ed.ab.shortAppName + (/s$/.test(ed.ab.shortAppName) ? "' blocks" : "'s blocks") : "Blocks"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold } }
-                Text { anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: ed.ab ? "drag into " + ed.ab.shortAppName : ""; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.SizeAllCursor; drag.target: libWin; drag.minimumX: 0; drag.minimumY: 0; drag.maximumX: ed.ew - libWin.width; drag.maximumY: ed.eh - 80 }
-            }
             Flickable {
-                anchors { left: parent.left; right: parent.right; top: libTitle.bottom; bottom: parent.bottom; margins: 16 }
+                anchors { fill: parent; margins: 14 }
                 contentHeight: libCol.implicitHeight
                 clip: true
-                interactive: ed.dragLib === ""
+                interactive: ed.dragLib === "" && contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
                 Column {
                     id: libCol
                     width: parent.width
                     spacing: 10
+                    SayBox {
+                        id: sayBox
+                        width: parent.width; height: implicitHeight
+                        hint: "“make the sidebar wider” · “take the status bar away”"
+                        context: () => L.sayContext(ed.ab.appName, ed.canvasList().filter(q => !q.pane), ed.lib.map(b => { const pn = b.id.indexOf("pane:") === 0 ? ed.ab.paneOf(b.id.slice(5)) : null; return Object.assign({ part: pn && pn.part ? pn.part : "" }, b); }), ed.ew, ed.eh)
+                        onChanges: list => ed.applySay(list)
+                    }
+                    Text { visible: ed.away.length > 0; text: "TAKEN AWAY · PRESS TO PUT BACK"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.2 }
+                    Flow {
+                        visible: ed.away.length > 0
+                        width: parent.width; spacing: 6
+                        Repeater { model: ed.away; delegate: Btn { required property var modelData; icon: "undo"; label: ed.ab.labelOf(modelData.id); onClicked: ed.putBack(modelData.id) } }
+                    }
+                    Row {
+                        width: parent.width; height: 28
+                        Text { width: parent.width - fromT.implicitWidth; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: ed.ab ? ed.ab.shortAppName + (/s$/.test(ed.ab.shortAppName) ? "' blocks" : "'s blocks") : "Blocks"; color: Theme.text; font.family: Theme.font; font.pixelSize: 17; font.weight: Font.Bold }
+                        Text { id: fromT; anchors.verticalCenter: parent.verticalCenter; text: ed.ab ? "drag into " + ed.ab.shortAppName : ""; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                    }
                     Rectangle {
-                        width: parent.width; height: 36; radius: 10; color: Theme.bg; border.color: Theme.line
+                        width: parent.width; height: 38; radius: 19; color: Theme.bg; border.color: Theme.line
                         TextInput {
                             id: findIn
-                            anchors { fill: parent; leftMargin: 28; rightMargin: 12 }
+                            anchors { fill: parent; leftMargin: 36; rightMargin: 12 }
                             verticalAlignment: TextInput.AlignVCenter
-                            color: Theme.text; font.family: Theme.font; font.pixelSize: 13
+                            color: Theme.text; font.family: Theme.font; font.pixelSize: 14
                             onTextChanged: ed.libWords = text
                             Keys.onEscapePressed: { text = ""; if (ed.ab) ed.ab.focusEditKeys(); }
                         }
-                        Text { anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter } text: "⌕"; color: Theme.muted; font.pixelSize: 13 }
-                        Text { visible: findIn.text === ""; anchors { left: parent.left; leftMargin: 28; verticalCenter: parent.verticalCenter } text: "Find a block (" + (ed.lib.length + 2) + ")"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                        Icon { anchors { left: parent.left; leftMargin: 13; verticalCenter: parent.verticalCenter } name: "search"; size: 15; color: Theme.muted }
+                        Text { visible: findIn.text === ""; anchors { left: parent.left; leftMargin: 36; verticalCenter: parent.verticalCenter } text: "Find a block (" + (ed.lib.length + 2) + ")"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
                     }
                     Flow {
                         width: parent.width; spacing: 6
                         Repeater {
                             model: [["all", "All"], ["buttons", "Buttons"], ["panes", "Panes"], ["info", "Info"], ["own", "Your own"]]
-                            delegate: Rectangle {
-                                required property var modelData
-                                readonly property bool on: ed.libKind === modelData[0]
-                                width: kt.implicitWidth + 20; height: 28; radius: 8
-                                color: on ? Theme.accent : "transparent"; border.color: on ? Theme.accent : Theme.line
-                                Text { id: kt; anchors.centerIn: parent; text: parent.modelData[1]; color: parent.on ? Theme.accentInk : Theme.muted; font.family: Theme.font; font.pixelSize: 12; font.weight: parent.on ? Font.DemiBold : Font.Normal }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ed.libKind = parent.modelData[0] }
-                            }
+                            delegate: Btn { required property var modelData; small: true; label: modelData[1]; on: ed.libKind === modelData[0]; onClicked: ed.libKind = modelData[0] }
                         }
                     }
                     Section { title: "BUTTONS"; kind: "buttons" }
@@ -543,10 +630,10 @@ Item {
 
         // ---- Layers: every part and block, back to front: pick one, bring it forward or back, show or hide it
         Rectangle {
-            z: 12
+            z: 33
             visible: ed.layersShown
-            x: Math.max(8, Math.min(ed.ew - width - 8, tool.x + layersBtn.x)); y: tool.y - height - 10
-            width: 340; height: Math.min(ed.eh - 200, layersCol.implicitHeight + 24); radius: 12
+            x: Math.max(8, Math.min(ed.ew - width - 8, layersBtn.mapToItem(ed, 0, 0).x)); y: ed.barH + 6
+            width: 340; height: Math.min(ed.eh - 200, layersCol.implicitHeight + 24); radius: 18
             color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.98); border.color: Theme.line
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
             Flickable {
@@ -588,10 +675,10 @@ Item {
         }
         // ---- Start from: ready-made layouts for this app
         Rectangle {
-            z: 12
+            z: 33
             visible: ed.startShown
-            x: Math.max(8, Math.min(ed.ew - width - 8, tool.x + startBtn.x)); y: tool.y - height - 10
-            width: 300; height: startCol.implicitHeight + 24; radius: 12
+            x: Math.max(8, Math.min(ed.ew - width - 8, startBtn.mapToItem(ed, 0, 0).x)); y: ed.barH + 6
+            width: 300; height: startCol.implicitHeight + 24; radius: 18
             color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.98); border.color: Theme.line
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
             Column {
@@ -613,70 +700,74 @@ Item {
             }
         }
 
-        // ---- the toolbar
-        Text {
-            z: 11
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: tool.top; bottomMargin: 14 }
-            text: "THE SAME IN EVERY HEARTH APP · SETTINGS · TASK MANAGER · CAPTURE · NOTES · STORE … · RIGHT-CLICK ANY PART › CUSTOMIZE"
-            width: Math.min(implicitWidth, ed.ew - 40); elide: Text.ElideMiddle
-            color: Theme.muted; font.family: Theme.font; font.pixelSize: ed.tight ? 10 : 11; font.weight: Font.Bold; font.letterSpacing: ed.tight ? 0.6 : 1.2
-            Rectangle { z: -1; anchors { fill: parent; margins: -6 } radius: 6; color: Theme.panel2; border.color: Theme.line }
-        }
+        // ---- the tools, along the top
         Rectangle {
-            id: tool
-            z: 11
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 22 }
-            width: toolRow.implicitWidth + 20; height: 56; radius: 16
-            color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.98); border.color: Theme.line
+            z: 12
+            width: ed.ew; height: ed.barH
+            color: Theme.panel
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+            Flickable {   // (a small window: they slide)
+                anchors { left: parent.left; leftMargin: 14; right: endRow.left; rightMargin: 10; top: parent.top; bottom: parent.bottom }
+                contentWidth: toolRow.implicitWidth; clip: true
+                flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
+                interactive: contentWidth > width
+                Row {
+                    id: toolRow
+                    height: parent.height
+                    spacing: 6
+                    Text { anchors.verticalCenter: parent.verticalCenter; rightPadding: 8; text: ed.ab ? "Edit " + ed.ab.shortAppName + ((ed.ab.pages || []).length > 1 && ed.ab.def && ed.ab.def.title !== ed.ab.appName ? " · " + ed.ab.def.title : "") : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.Bold }
+                    Btn { anchors.verticalCenter: parent.verticalCenter; label: "↶ Undo"; enabled: !!ed.ab && ed.ab.undoDraft.length > 0; onClicked: ed.ab.undo() }
+                    Btn { anchors.verticalCenter: parent.verticalCenter; label: "↷ Redo"; enabled: !!ed.ab && ed.ab.redoDraft.length > 0; onClicked: ed.ab.redo() }
+                    Btn { visible: !ed.roomy; anchors.verticalCenter: parent.verticalCenter; label: "Blocks"; on: ed.sideShown; onClicked: ed.sideShown = !ed.sideShown }
+                    Sep {}
+                    Btn { anchors.verticalCenter: parent.verticalCenter; label: "Make room"; on: ed.roomOn; onClicked: ed.roomOn = !ed.roomOn }
+                    Btn { anchors.verticalCenter: parent.verticalCenter; label: "Snap to grid" + (ed.snapOn ? " · " + ed.grid + " px" : ""); on: ed.snapOn; onClicked: ed.snapOn = !ed.snapOn }
+                    Btn { anchors.verticalCenter: parent.verticalCenter; label: "Guides"; on: ed.guidesOn; onClicked: ed.guidesOn = !ed.guidesOn }
+                    Sep {}
+                    Btn { id: layersBtn; anchors.verticalCenter: parent.verticalCenter; label: "Layers"; on: ed.layersShown; onClicked: { ed.layersShown = !ed.layersShown; ed.startShown = false; } }
+                    Btn { id: startBtn; anchors.verticalCenter: parent.verticalCenter; label: "Start from: " + ed.startName + " ▾"; on: ed.startShown; onClicked: { ed.startShown = !ed.startShown; ed.layersShown = false; } }
+                    Btn { anchors.verticalCenter: parent.verticalCenter; label: "Menus…"; on: !!ed.ab && ed.ab.menuEditor; onClicked: { if (ed.ab.menuEditor) ed.ab.menuEditor = false; else ed.ab.openMenus(); } }
+                }
+            }
             Row {
-                id: toolRow
-                anchors.centerIn: parent
-                spacing: ed.tight ? 5 : 8
-                Btn { label: "↶ Undo"; enabled: !!ed.ab && ed.ab.undoDraft.length > 0; onClicked: ed.ab.undo() }
-                Btn { label: "↷ Redo"; enabled: !!ed.ab && ed.ab.redoDraft.length > 0; onClicked: ed.ab.redo() }
-                Sep {}
-                Btn { label: "Snap to grid" + (ed.snapOn ? " · " + ed.grid + " px" : ""); icon: "grid"; on: ed.snapOn; onClicked: ed.snapOn = !ed.snapOn }
-                Btn { label: "┼ Guides"; on: ed.guidesOn; onClicked: ed.guidesOn = !ed.guidesOn }
-                Btn { id: layersBtn; label: "◫ Layers"; on: ed.layersShown; onClicked: { ed.layersShown = !ed.layersShown; ed.startShown = false; } }
-                Sep {}
-                Btn { id: startBtn; label: "Start from: " + ed.startName + " ▾"; on: ed.startShown; onClicked: { ed.startShown = !ed.startShown; ed.layersShown = false; } }
-                Btn { label: "Menus…"; on: !!ed.ab && ed.ab.menuEditor; onClicked: { if (ed.ab.menuEditor) ed.ab.menuEditor = false; else ed.ab.openMenus(); } }
-                Sep {}
+                id: endRow
+                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                spacing: 6
                 Btn { label: "Cancel"; onClicked: ed.ab.cancel() }
                 Btn { label: "Try it"; onClicked: ed.ab.tryIt() }
-                Btn { label: "Keep this"; primary: true; onClicked: ed.ab.keepThis() }
+                Btn { label: "Done"; primary: true; onClicked: ed.ab.keepThis() }
             }
         }
 
         // ---- the block being dragged: it follows the pointer, tilted, with a shadow
         Rectangle {
-            z: 20
-            visible: (ed.dragLib !== "" && !ed.isPaneDrag()) || ed.dragBlock !== ""
-            x: ed.dragAt.x - 30; y: ed.dragAt.y - height - 8
+            z: 31
+            visible: (ed.dragLib !== "" && !ed.isPaneDrag()) || ed.dragBlock !== "" || (!!ed.moving && !ed.moving.edges && ed.roomOn)
+            x: ed.raw.x - 30; y: ed.raw.y - height - 8
             rotation: -2.5
             width: ghostRow.implicitWidth + 28; height: 38; radius: 9
             color: Theme.panel2; border.color: Theme.accent; border.width: 1
             Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 8; anchors.leftMargin: 3; radius: 11; color: Qt.rgba(0, 0, 0, 0.45) }
             Row { id: ghostRow; anchors.centerIn: parent; spacing: 8
                 Rectangle { width: 16; height: 16; radius: 4; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter
-                    Icon { anchors.centerIn: parent; name: ed.dragIcon; size: 12; color: Theme.accentInk } }
-                Text { text: ed.dragName; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter } }
+                    Icon { anchors.centerIn: parent; name: ed.moving ? "window" : ed.dragIcon; size: 12; color: Theme.accentInk } }
+                Text { text: ed.moving ? ed.ab.labelOf(ed.moving.id) : ed.dragName; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter } }
         }
         // a pane being dragged in: where it lands
         Rectangle {
             z: 19
             visible: ed.isPaneDrag() && !!ed.target && ed.target.kind === "window"
-            x: ed.target && ed.target.x !== undefined ? ed.target.x : 0; y: ed.target && ed.target.y !== undefined ? ed.target.y : 0
-            width: ed.target && ed.target.w ? ed.target.w : 0; height: ed.target && ed.target.h ? ed.target.h : 0
+            x: ed.sx + (ed.target && ed.target.x !== undefined ? ed.target.x : 0) * ed.k; y: ed.sy + (ed.target && ed.target.y !== undefined ? ed.target.y : 0) * ed.k
+            width: (ed.target && ed.target.w ? ed.target.w : 0) * ed.k; height: (ed.target && ed.target.h ? ed.target.h : 0) * ed.k
             radius: 10; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14); border.color: Theme.accent; border.width: 2
             Text { anchors.centerIn: parent; text: ed.dragName; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
         }
 
         // ---- a part's or a block's menu
-        MouseArea { anchors.fill: parent; z: 30; visible: ed.menuShown; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: ed.menuShown = false }
+        MouseArea { anchors.fill: parent; z: 34; visible: ed.menuShown; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: ed.menuShown = false }
         Rectangle {
-            z: 31
+            z: 35
             visible: ed.menuShown
             width: 300; height: emCol.implicitHeight + 16
             x: Math.max(8, Math.min(ed.ew - width - 8, ed.menuAt.x)); y: Math.max(8, Math.min(ed.eh - height - 8, ed.menuAt.y))
@@ -712,11 +803,11 @@ Item {
         // ---- Right-click any part › Customize: board 2's side panel, for this part
         Loader {
             id: cust
-            z: 25
+            z: 30
             active: ed.on && !!ed.ab && ed.ab.customizeFor !== ""
             width: Math.min(560, ed.ew - 40)
-            height: Math.max(300, ed.eh - 130 - 24)
-            x: ed.ew - width - 16; y: 16
+            height: Math.max(300, ed.eh - ed.barH - 24)
+            x: ed.ew - width - 12; y: ed.barH + 12
             Component.onCompleted: setSource("AppBlockCustomize.qml", { ab: ed.ab })
             onStatusChanged: if (status === Loader.Error) { console.warn("AppBlocks: Customize couldn't load (AppBlockCustomize.qml)"); if (ed.ab) ed.ab.customizeFor = ""; }
         }
@@ -741,6 +832,9 @@ Item {
         }
     }
 
+    // what was taken away: put back from the blocks
+    readonly property var away: on ? ab.draft.parts.filter(p => p.hidden) : []
+
     // ================================================================== small parts
     component LibTile: Rectangle {
         id: lt
@@ -748,7 +842,7 @@ Item {
         property string label: ""
         property string icon: ""
         property bool dashed: false
-        width: (libCol.width - 8) / 2; height: 62; radius: 10
+        width: (libCol.width - 8) / 2; height: 62; radius: 16
         color: ltM.containsMouse ? Theme.panel3 : Theme.panel2; border.color: dashed ? "transparent" : Theme.line
         Dashes { visible: lt.dashed; anchors.fill: parent; faint: true }
         Column {
@@ -767,8 +861,8 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.OpenHandCursor
             preventStealing: true
-            onPressed: m => ed.grabLib(lt.bid, mapToItem(ed, m.x, m.y))
-            onPositionChanged: m => { if (pressed) ed.moveDrag(mapToItem(ed, m.x, m.y)); }
+            onPressed: m => ed.grabLib(lt.bid, ed.at(ltM, m.x, m.y))
+            onPositionChanged: m => { if (pressed) ed.moveDrag(ed.at(ltM, m.x, m.y)); }
             onReleased: ed.endDrag()
         }
     }
@@ -785,14 +879,6 @@ Item {
             columns: 2; spacing: 8
             Repeater { model: sec.items; delegate: LibTile { required property var modelData; bid: modelData.id; label: modelData.name; icon: modelData.icon } }
         }
-    }
-    component Tag: Rectangle {
-        property alias text: tt.text
-        property bool lit: false
-        width: tt.implicitWidth + 16; height: 20; radius: 4
-        color: Theme.accent
-        border.color: lit ? "#ffffff" : "transparent"
-        Text { id: tt; anchors.centerIn: parent; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 0.9 }
     }
     // the dashed outline (accent), brighter when it's picked or a block would land in it
     component Dashes: Canvas {
@@ -826,14 +912,16 @@ Item {
         property string icon: ""
         property bool primary: false
         property bool on: false
+        property bool small: false
         signal clicked()
-        width: br.implicitWidth + (ed.tight ? 18 : 28); height: ed.tight ? 34 : 38; radius: 10
+        width: br.implicitWidth + (small || ed.tight ? 22 : 28); height: small ? 32 : 36; radius: height / 2
+        Accessible.role: Accessible.Button; Accessible.name: label
         opacity: enabled ? 1 : 0.45
         color: primary ? Theme.accent : on ? Theme.panel3 : ba.containsMouse ? Theme.panel3 : Theme.panel2
         border.color: primary ? Theme.accent : on ? Theme.accent : Theme.line
         Row { id: br; anchors.centerIn: parent; spacing: 8
-            Icon { visible: b.icon !== ""; name: b.icon || "dot"; size: 16; color: b.primary ? Theme.accentInk : Theme.text; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: b.label; color: b.primary ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: ed.tight ? 13 : 14; font.weight: b.primary ? Font.DemiBold : Font.Medium; anchors.verticalCenter: parent.verticalCenter } }
+            Icon { visible: b.icon !== ""; name: b.icon || "dot"; size: 14; color: b.primary ? Theme.accentInk : Theme.text; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: b.label; color: b.primary ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: small || ed.tight ? 13 : 14; font.weight: b.primary ? Font.DemiBold : Font.Medium; anchors.verticalCenter: parent.verticalCenter } }
         MouseArea { id: ba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (b.enabled) b.clicked() }
     }
     component Mini: Rectangle {

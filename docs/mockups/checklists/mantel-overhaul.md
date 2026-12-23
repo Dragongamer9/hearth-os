@@ -162,7 +162,7 @@ Release: later
 - [x] Hints: A open · Y search · View rooms · ☰ quick settings — hosts/linux/desktop/shell/Blocks.qml: "[[\"A\", \"open\", \"#3fae5a\"], [\"Y\", \"search\", \"#d9a521\"]"
 
 ## hand-3: editing with the controller
-- [x] The same editor: Desktop, Bar, Lock, Game Mode, the room ▾, ↶ View, Done · B — hosts/linux/desktop/shell/BlockEditor.qml: "text: ed.narrow ? \"Done · B\" : \"Done\""
+- [x] The same editor: Desktop, Bar, Lock, Game Mode, the room ▾, ↶ View, Done · B — hosts/linux/desktop/shell/BlockEditor.qml: "text: ed.scr ? \"Keep this\" : ed.narrow ? \"Done · B\" : \"Done\""
 - [x] The picked block's label "Continue · 3x2 · LB/RB size", − on each block, a size grip — hosts/linux/desktop/shell/BlockEditor.qml: "\" · LB/RB size\""
 - [x] Y slides up the blocks sheet (Suggested, Games, Media, Info, Your AI; LB/RB kinds · stick scroll · A add) and the focus moves into it — hosts/linux/desktop/shell/BlockEditor.qml: "property real sheetK: galleryFocus ? 1 : 0"
 - [x] Its blocks: Now playing (2 sizes), Friends, Remote Play, Smart stack, Battery and controllers, Timer — hosts/linux/desktop/shell/blocks.js: "var HAND_SUGGESTED = [\"media\", \"friends\", \"remote\", \"stack\", \"battery\", \"timer\"];"

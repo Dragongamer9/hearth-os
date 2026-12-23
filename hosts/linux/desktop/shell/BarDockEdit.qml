@@ -4,8 +4,14 @@
 // chips (the ones already in it dimmed) that you press or drag onto the real bar, which shows a − on each of its items
 // meanwhile and where a dragged one will drop; Screens, Apps in this room, Size and feel, Hide it.
 // Every change is saved at once, only that change (BarLayout.qml for the bar's items, Settings for the rest), and Undo
-// takes back the last ones. Opens from the block editor's Bar & dock tab, a right-click on the bar, or
-//   quickshell ipc -p <shell> call bardock open | close | state | add <id> | drag <id> | undo
+// takes back the last ones, Redo puts them on again, Put it all back is everything since it opened.
+// Items and panels (the owner, Dec 22: everything under the one edit system; it replaces the older Edit desktop, Arrange
+// the bar and its panels): every bar and panel with its items, and all about the one picked (BarItemsEdit.qml,
+// BarDraft.qml). In the real bar too: press an item to pick it, drag it along to move it, out of the bar to take it out,
+// right-click it for its menu; the panel picked has handles on the real screen, to drag it anywhere and size it.
+// Opens from the block editor's Bar & dock tab, a right-click on the bar or a panel, Settings, or
+//   quickshell ipc -p <shell> call bardock open | items | panels | close | state | add <id> | drag <id> | undo | redo
+//     | pick <id> | tab <name> | look <id> <json> | pickBar <main or panel id> | barSet <json> | put <id> <x> <y> <w> <h>
 // Loaded by shell.qml by file name: a problem here only loses the editor.
 import QtQuick
 import QtQuick.Layouts
@@ -13,12 +19,14 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "widget-tools.js" as T
+import "desktop-edit.js" as E
 
 PanelWindow {
     id: root
     property bool shown: false
     visible: shown
-    screen: MainScreen.screen
+    property string onScreen: ""          // the screen it's on, when it was moved to another
+    screen: Quickshell.screens.find(s => s.name === onScreen) || MainScreen.screen
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-bardock-edit"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -26,17 +34,52 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     // the real bar stays pressable (its − buttons): only the sheet and a dragged chip take the pointer
-    mask: Region { item: root.dragging !== "" ? whole : sheet }
+    // (and the handles of the panel that's picked)
+    mask: Region { item: root.dragging !== "" || grip.held ? whole : sheet; Region { item: grip.visible ? grip : null } Region { item: addTop.visible ? addTop : null } Region { item: addBottom.visible ? addBottom : null } Region { item: addLeft.visible ? addLeft : null } Region { item: addRight.visible ? addRight : null } }
     Item { id: whole; anchors.fill: parent }
 
-    function open() { shown = true; BarLayout.editing = true; undoList = []; keys.forceActiveFocus(); }
-    function close() { shown = false; BarLayout.editing = false; dragging = ""; }
+    property string view: "layout"        // layout | items
+    function open(v) {
+        if (!shown) { undoList = []; redoList = []; draft.unpick(); sheet.moved = false; }
+        view = v || "layout";
+        shown = true; BarLayout.editing = true; BarLayout.editor = draft;
+        keys.forceActiveFocus();
+    }
+    function openPanels(id) {
+        open("items");
+        const ids = Object.keys(draft.draft.panels).sort();
+        const p = id && draft.draft.panels[id] ? id : ids[0] || "";
+        if (p) draft.pickBar(p); else draft.unpick();
+    }
+    function close() { shown = false; BarLayout.editing = false; BarLayout.editor = null; dragging = ""; draft.popup = ""; onScreen = ""; }
+    BarDraft {
+        id: draft
+        sw: root.width; sh: root.height
+        screen: root.screen
+        scrName: root.screen ? root.screen.name : ""
+        setSetting: (k, v) => root.setS(k, v)
+        onPicking: root.view = "items"
+    }
 
-    // ---- Undo: the bar's items (BarLayout's own stack) and the settings changed here, newest last
+    // ---- Undo and Redo: every change to the bar and the panels (BarLayout says what it was before, the − on the real
+    // bar and Describe it included) and the settings changed here, newest last
     property var undoList: []
+    property var redoList: []
+    property bool undoing: false
+    function remember(step) { undoList = undoList.concat([Object.assign({ g: together }, step)]).slice(-200); redoList = []; }
+    Connections {
+        target: BarLayout
+        enabled: root.shown
+        function onChangedFrom(before, run) {
+            if (root.undoing) return;
+            const last = root.undoList[root.undoList.length - 1];
+            if (run && last && last.run === run && last.g === root.together && Date.now() - last.at < 1500) { last.at = Date.now(); return; }
+            root.remember({ raw: before, run: run, at: Date.now() });
+        }
+    }
     function setS(k, v) {
         if (Settings[k] === v) return;
-        undoList = undoList.concat([{ key: k, value: Settings[k], g: together }]).slice(-30);
+        remember({ key: k, value: Settings[k] });
         Settings[k] = v;
     }
     // changes made together (a layout, Describe it's answer) are one step of Undo
@@ -44,22 +87,41 @@ PanelWindow {
     property int lastTogether: 0
     function asOne(fn) { const mine = together === 0; if (mine) together = ++lastTogether; fn(); if (mine) together = 0; }
     function setMany(o) { asOne(() => { for (const k in o) setS(k, o[k]); }); }
-    function barChange(fn) { undoList = undoList.concat([{ bar: true, g: together }]).slice(-30); fn(); }
+    // one step taken back (or put on again); what it was goes on the other list
+    function goBack(step) {
+        let other = null;
+        undoing = true;
+        if (step.raw) {
+            const now = {};
+            for (const k in step.raw) now[k] = BarLayout.raw[k] === undefined ? null : BarLayout.raw[k];
+            BarLayout.put(step.raw);
+            other = { raw: now };
+        } else if (step.room !== undefined) {
+            const r = Activities.list.find(x => x.id === step.room);
+            other = { room: step.room, windows: r ? r.windows : "" };
+            Activities.setWindowsFrom(step.room, step.windows);
+        } else { other = { key: step.key, value: Settings[step.key] }; Settings[step.key] = step.value; }
+        undoing = false;
+        return Object.assign(other, { g: step.g });
+    }
     function undo() {
         if (!undoList.length) return;
         const g = undoList[undoList.length - 1].g || 0;
-        do undoOne(); while (g > 0 && undoList.length && undoList[undoList.length - 1].g === g);
+        do { const st = undoList[undoList.length - 1]; undoList = undoList.slice(0, -1); redoList = redoList.concat([goBack(st)]); }
+        while (g > 0 && undoList.length && undoList[undoList.length - 1].g === g);
     }
-    function undoOne() {
-        const last = undoList[undoList.length - 1];
-        undoList = undoList.slice(0, -1);
-        if (last.bar) BarLayout.undo(); else if (last.room !== undefined) Activities.setWindowsFrom(last.room, last.windows); else Settings[last.key] = last.value;
+    function redo() {
+        if (!redoList.length) return;
+        const g = redoList[redoList.length - 1].g || 0;
+        do { const st = redoList[redoList.length - 1]; redoList = redoList.slice(0, -1); undoList = undoList.concat([goBack(st)]); }
+        while (g > 0 && redoList.length && redoList[redoList.length - 1].g === g);
     }
+    function putAllBack() { while (undoList.length) undo(); SettingsNav.toast("The bar is as it was. Redo is here"); }
     // Open windows from ▾ (a room's own, kept in activities.json), with Undo
     function setWindowsFrom(v) {
         const r = Activities.cur;
         if (!r || r.windows === v) return;
-        undoList = undoList.concat([{ room: r.id, windows: r.windows }]).slice(-30);
+        remember({ room: r.id, windows: r.windows });
         Activities.setWindowsFrom(r.id, v);
     }
     // The TV ▾ (Screens): its own bar, bigger for the couch, or none
@@ -95,9 +157,10 @@ PanelWindow {
     }
     function add(th, zone, at) {
         if (th.own) { sayBox.focusIt(); return; }
+        if (inBar(th) && !th.fixed && draft.pickById(th.id)) return;   // in it already: how it looks and what it does
         if (inBar(th)) { SettingsNav.toast(th.fixed || th.id === "activity" ? th.t + " is always in the bar" : th.t + " is in the bar already: press its − to take it out"); return; }
         const id = th.many ? th.id + "#" + Date.now().toString(36).slice(-6) : th.id;
-        barChange(() => BarLayout.editAdd(id, zone || "end", at === undefined ? 0 : at));
+        BarLayout.editAdd(id, zone || "end", at === undefined ? 0 : at);
     }
 
     // ---- Describe it, here (SayBox.qml): what the bar has, and its changes put in place with the same Undo
@@ -140,9 +203,9 @@ PanelWindow {
             if (!th) continue;
             const there = inBar(th) && !th.many, zone = { start: "start", middle: "centre", end: "end" }[o.where] || "";
             if (o.op === "remove") {
-                if (!there) did.push(th.t + " isn't in the bar"); else if ((T.barItem(th.id) || {}).keep) did.push(th.t + " always stays"); else { barChange(() => BarLayout.editRemove(th.id)); did.push(th.t + " taken out"); }
+                if (!there) did.push(th.t + " isn't in the bar"); else if ((T.barItem(th.id) || {}).keep) did.push(th.t + " always stays"); else { BarLayout.editRemove(th.id); did.push(th.t + " taken out"); }
             } else if (there && !zone) did.push(th.t + " is in the bar already");
-            else { barChange(() => BarLayout.editAdd(th.many ? th.id + "#" + Date.now().toString(36).slice(-6) : th.id, zone || "end", zone === "start" ? -1 : 0)); did.push(th.t + (there ? " moved" : " added")); }
+            else { BarLayout.editAdd(th.many ? th.id + "#" + Date.now().toString(36).slice(-6) : th.id, zone || "end", zone === "start" ? -1 : 0); did.push(th.t + (there ? " moved" : " added")); }
         }
         sayBox.did = did.length ? did.join(" · ") + ". Undo takes it back." : "Nothing needed changing.";
     }
@@ -165,8 +228,13 @@ PanelWindow {
         id: keys
         focus: true
         Keys.onPressed: e => {
-            if (e.key === Qt.Key_Escape) { root.close(); e.accepted = true; }
-            else if (e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) { root.undo(); e.accepted = true; }
+            const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
+            if (e.key === Qt.Key_Escape) { if (draft.popup !== "") draft.popup = ""; else if (draft.picked !== "") draft.unpick(); else root.close(); e.accepted = true; }
+            else if (ctrl && e.key === Qt.Key_Z) { if (e.modifiers & Qt.ShiftModifier) root.redo(); else root.undo(); e.accepted = true; }
+            else if (ctrl && e.key === Qt.Key_Y) { root.redo(); e.accepted = true; }
+            else if (e.key === Qt.Key_Delete && draft.blk) { draft.takeOutBlock(draft.blk); e.accepted = true; }
+            else if (e.key === Qt.Key_Delete && draft.barPicked !== "" && draft.barPicked !== "main") { draft.removePanel(draft.barPicked); e.accepted = true; }
+            else if (draft.blk && (e.key === Qt.Key_Left || e.key === Qt.Key_Right)) { draft.step(draft.blk, e.key === Qt.Key_Left ? -1 : 1); e.accepted = true; }
         }
     }
 
@@ -177,8 +245,10 @@ PanelWindow {
         readonly property real most: root.height - DeskState.topInset - DeskState.bottomInset - (root.barAtTop ? 40 : 28)
         readonly property bool tight: root.height < 900
         height: Math.min(col.implicitHeight + 52, most)
-        x: (root.width - width) / 2
-        y: root.barAtTop ? DeskState.topInset + Math.max(16, Math.min(120, most - height)) : root.height - DeskState.bottomInset - height - Math.max(12, Math.min(130, most - height))
+        property bool moved: false                 // by its title: then it stays where you put it
+        Binding on x { when: !sheet.moved; value: (root.width - sheet.width) / 2; restoreMode: Binding.RestoreNone }
+        Binding on y { when: !sheet.moved; value: sheet.homeY; restoreMode: Binding.RestoreNone }
+        readonly property real homeY: root.barAtTop ? DeskState.topInset + Math.max(16, Math.min(120, most - height)) : root.height - DeskState.bottomInset - height - Math.max(12, Math.min(130, most - height))
         MouseArea { anchors.fill: parent }
         Frame { anchors.fill: parent; rad: 34; solid: true; firebox: true }   // Glass when Glass is on, the look's panel otherwise
         Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = sheet; item.radius = 34; item.on = Qt.binding(() => root.shown); } }
@@ -198,11 +268,26 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 14
+                HoverHandler { cursorShape: Qt.SizeAllCursor }
+                DragHandler { target: sheet; onActiveChanged: if (active) sheet.moved = true; xAxis.minimum: 0; xAxis.maximum: root.width - sheet.width; yAxis.minimum: 0; yAxis.maximum: Math.max(0, root.height - 120) }
                 Text { text: "Bar and dock"; color: Theme.text; font.family: Theme.font; font.pixelSize: 22; font.weight: Font.Bold }
-                Text { text: "drag items into the bar below, or out of it"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
-                Item { Layout.fillWidth: true }
+                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: draft.note !== "" ? draft.note : root.view === "layout" ? "drag items into the bar below, or out of it" : "press an item in the bar to pick it, drag it along or out"; color: draft.note !== "" ? Theme.text : Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
+                Pill { visible: Quickshell.screens.length > 1; label: "Screen: " + draft.scrName + " ▾"; onPicked: { const l = Quickshell.screens.map(s => s.name); root.onScreen = l[(l.indexOf(draft.scrName) + 1) % l.length]; } }
                 Pill { label: "↶ Undo"; enabled: root.undoList.length > 0; opacity: enabled ? 1 : 0.45; onPicked: root.undo() }
+                Pill { label: "↷ Redo"; enabled: root.redoList.length > 0; opacity: enabled ? 1 : 0.45; onPicked: root.redo() }
+                Pill { visible: root.undoList.length > 1; label: "Put it all back"; onPicked: root.putAllBack() }
                 Pill { label: "Done"; primary: true; onPicked: root.close() }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Choices {
+                    model: [{ v: "layout", t: "Layout" }, { v: "items", t: "Items and panels" }]
+                    value: root.view
+                    onPicked: v => root.view = v
+                }
+                Pill { label: "Ready-made layouts ›"; onPicked: { root.close(); Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "settings", "page", "desktop-layout"]); } }
             }
 
             SayBox {
@@ -213,8 +298,19 @@ PanelWindow {
                 onChanges: list => root.asOne(() => root.applySay(list))
             }
 
-            Head { text: "LAYOUT" }
+            Loader {   // (its own file, only while it's shown: a problem there only loses this side of the editor)
+                active: root.shown && root.view === "items"
+                visible: active
+                Component.onCompleted: setSource("BarItemsEdit.qml", { ed: draft })
+                onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: the bar's Items and panels (BarItemsEdit.qml) couldn't load"); draft.say("This couldn't open. The bar is as it was"); }
+                Layout.fillWidth: true
+                // as tall as the sheet can be: its two sides scroll on their own
+                Layout.preferredHeight: Math.max(300, sheet.most - 52 - y)
+            }
+
+            Head { visible: root.view === "layout"; text: "LAYOUT" }
             RowLayout {
+                visible: root.view === "layout"
                 Layout.fillWidth: true
                 spacing: 14
                 Repeater {
@@ -254,8 +350,9 @@ PanelWindow {
                 }
             }
 
-            Head { text: "THINGS FOR THE BAR" }
+            Head { visible: root.view === "layout"; text: "THINGS FOR THE BAR" }
             Flow {
+                visible: root.view === "layout"
                 Layout.fillWidth: true
                 spacing: 10
                 Repeater {
@@ -300,6 +397,7 @@ PanelWindow {
             }
 
             RowLayout {
+                visible: root.view === "layout"
                 Layout.fillWidth: true
                 spacing: 14
                 Card {
@@ -396,6 +494,101 @@ PanelWindow {
         }
     }
 
+    // ---- an edge with nothing on it: + there for a panel
+    EdgeAdd { id: addTop; edge: "top" }
+    EdgeAdd { id: addBottom; edge: "bottom" }
+    EdgeAdd { id: addLeft; edge: "left" }
+    EdgeAdd { id: addRight; edge: "right" }
+
+    // ---- the panel that's picked, on the real screen: drag it anywhere (let go near an edge and it goes on it), its
+    // ends for how long it is, its side for how thick
+    Item {
+        id: grip
+        readonly property string pid: draft.barPicked !== "" && draft.barPicked !== "main" && !draft.barInside && draft.barNow && (draft.barNow.screen || MainScreen.name) === draft.scrName ? draft.barPicked : ""
+        readonly property rect home: { void BarLayout.panelRects; void draft.draft; return pid !== "" ? draft.panelRect(pid) : Qt.rect(0, 0, 0, 0); }
+        property bool held: false
+        property string how: ""             // move | len0 | len1 | thick
+        property point p0: Qt.point(0, 0)
+        property var box: null              // while it's held
+        property var guides: []
+        property string note: ""
+        readonly property var r: box || ({ x: home.x, y: home.y, w: home.width, h: home.height })
+        readonly property bool down: r.h > r.w
+        visible: root.shown && pid !== "" && home.width > 0
+        x: r.x - 22; y: r.y - 22; width: r.w + 44; height: r.h + 44
+        function take(h, p) { how = h; p0 = p; box = { x: home.x, y: home.y, w: home.width, h: home.height }; held = true; }
+        function drag(p, anywhere) {      // (Alt held: anywhere, nothing lines up)
+            if (!held) return;
+            const dx = p.x - p0.x, dy = p.y - p0.y, vert = home.height > home.width;
+            const b = { x: home.x, y: home.y, w: home.width, h: home.height };
+            if (how === "move") { b.x += dx; b.y += dy; }
+            else if (how === "len0") { if (vert) { b.y += dy; b.h -= dy; } else { b.x += dx; b.w -= dx; } }
+            else if (how === "len1") { if (vert) b.h += dy; else b.w += dx; }
+            else if (vert) b.w += draft.barNow.edge === "right" && !draft.barNow.free ? -dx : dx;
+            else b.h += draft.barNow.edge === "bottom" && !draft.barNow.free ? -dy : dy;
+            b.w = Math.max(vert ? 28 : 60, b.w); b.h = Math.max(vert ? 60 : 28, b.h);
+            guides = [];
+            if (how === "move") {
+                const others = Object.keys(draft.draft.panels).filter(k => k !== pid && !draft.draft.panels[k].inside).map(k => { const q = draft.panelRect(k); return { x: q.x, y: q.y, w: q.width, h: q.height, name: "the panel" }; });
+                others.push({ x: draft.sw / 2, y: draft.sh / 2, w: 0, h: 0, name: "the middle" });
+                const s = anywhere ? { x: b.x, y: b.y, guides: [], note: "Anywhere" } : E.snap(b, others, 8, true);
+                b.x = s.x; b.y = s.y; guides = s.guides;
+                note = s.note || "Let go near an edge and it goes on it";
+            } else note = Math.round(b.w) + " × " + Math.round(b.h);
+            b.x = Math.max(0, Math.min(root.width - b.w, b.x)); b.y = Math.max(0, Math.min(root.height - b.h, b.y));
+            box = b;
+        }
+        function drop() { const b = box, id = pid; held = false; note = ""; guides = []; if (b && id) draft.putPanel(id, b, how === "move" || !draft.barNow.free); box = null; }
+        Rectangle { x: 18; y: 18; width: grip.r.w + 8; height: grip.r.h + 8; radius: 14; color: grip.held ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.25) : "transparent"; border.width: 3; border.color: Theme.accent }
+        MouseArea {
+            anchors.fill: parent; anchors.margins: 22
+            cursorShape: grip.held ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onPressed: m => grip.take("move", mapToItem(null, m.x, m.y))
+            onPositionChanged: m => grip.drag(mapToItem(null, m.x, m.y), (m.modifiers & Qt.AltModifier) !== 0)
+            onReleased: grip.drop()
+            onCanceled: { grip.held = false; grip.box = null; }
+        }
+        Repeater {
+            model: ["len0", "len1", "thick"]
+            delegate: Item {   // 40 px for a finger, the grip itself smaller
+                id: gh
+                required property string modelData
+                readonly property bool far: draft.barNow !== null && !draft.barNow.free && (draft.barNow.edge === "bottom" || draft.barNow.edge === "right")   // its free side is the one away from the edge
+                width: 40; height: 40
+                x: 22 + (modelData === "thick" ? (grip.down ? (far ? 0 : grip.r.w) : grip.r.w / 2) : grip.down ? grip.r.w / 2 : modelData === "len0" ? 0 : grip.r.w) - 20
+                y: 22 + (modelData === "thick" ? (grip.down ? grip.r.h / 2 : far ? 0 : grip.r.h) : grip.down ? (modelData === "len0" ? 0 : grip.r.h) : grip.r.h / 2) - 20
+                readonly property bool flat: (modelData === "thick") !== grip.down
+                Rectangle { anchors.centerIn: parent; width: gh.flat ? 40 : 10; height: gh.flat ? 10 : 40; radius: 5; color: ghMa.containsMouse || ghMa.pressed ? Theme.accent : "#ffffff"; border.width: 1; border.color: "#30000000" }
+                MouseArea {
+                    id: ghMa
+                    anchors.fill: parent; hoverEnabled: true
+                    cursorShape: gh.flat ? Qt.SizeVerCursor : Qt.SizeHorCursor
+                    onPressed: m => grip.take(gh.modelData, mapToItem(null, m.x, m.y))
+                    onPositionChanged: m => { if (pressed) grip.drag(mapToItem(null, m.x, m.y)); }
+                    onReleased: grip.drop()
+                    onCanceled: { grip.held = false; grip.box = null; }
+                }
+            }
+        }
+    }
+    Repeater {
+        model: grip.guides
+        delegate: Rectangle {
+            required property var modelData
+            color: "#ff5c9a"; opacity: 0.9
+            x: modelData.x !== undefined ? modelData.x - 1 : 0; y: modelData.y !== undefined ? modelData.y - 1 : 0
+            width: modelData.x !== undefined ? 2 : root.width; height: modelData.y !== undefined ? 2 : root.height
+        }
+    }
+    Rectangle {
+        visible: grip.note !== ""
+        width: gnT.implicitWidth + 26; height: 34; radius: 10
+        color: Qt.rgba(0.05, 0.05, 0.08, 0.88)
+        x: Math.max(8, Math.min(root.width - width - 8, grip.r.x + grip.r.w / 2 - width / 2))
+        y: grip.r.y + grip.r.h + 50 > root.height ? grip.r.y - 50 : grip.r.y + grip.r.h + 16
+        Text { id: gnT; anchors.centerIn: parent; text: grip.note; color: "white"; font.family: Theme.font; font.pixelSize: 14 }
+    }
+
     // ---- the dragged chip, and where it will land on the real bar
     Rectangle {
         id: ghost
@@ -431,9 +624,31 @@ PanelWindow {
     IpcHandler {
         target: "bardock"
         function say(text: string): void { root.sayOpen(text); }   // Describe it, here
-        function open(): void { root.open(); }
+        function open(): void { root.open(""); }
+        function items(): void { root.open("items"); draft.unpick(); }     // the bar's right-click › How its items look…
+        function panels(id: string): void { root.openPanels(id); }          // a panel's right-click, Add a panel…
+        function addPanel(): string { root.open("items"); return draft.addPanel(["menu", "windows", "spacer", "clock", "spacer", "status", "notifications"]); }
         function close(): void { root.close(); }
         function undo(): void { root.undo(); }
+        function redo(): void { root.redo(); }
+        function putBack(): void { root.putAllBack(); }
+        // an item picked, a tab of everything about it, its look changed, taken out; the bar or a panel picked, its settings changed, a panel put somewhere
+        function pick(id: string): bool { if (!root.shown) root.open("items"); return draft.pickById(id); }
+        function tab(name: string): void { draft.tab = name; draft.popup = ""; }
+        function popup(name: string): void { draft.popup = name === "none" ? "" : name; }
+        function look(id: string, json: string): string {
+            if (!draft.pickById(id)) return "";
+            try { draft.setLook(JSON.parse(json), "ipc"); } catch (e) { return "bad json: " + e; }
+            return JSON.stringify(BarLayout.lookOf(id));
+        }
+        function takeOut(id: string): bool { if (!draft.pickById(id)) return false; draft.takeOutBlock(draft.blk); return true; }
+        function make(kind: string): string { draft.makeOwn(kind); return draft.blk ? draft.blk.id : ""; }
+        function pickBar(which: string): void { if (!root.shown) root.open("items"); draft.pickBar(which); }
+        function barSet(json: string): string {
+            try { const o = JSON.parse(json); for (const k in o) { if (k === "edge") draft.setBarEdge(o[k]); else draft.setBarKey(k, o[k]); } } catch (e) { return "bad json: " + e; }
+            return JSON.stringify(draft.barPicked === "main" ? draft.draft.bar : draft.draft.panels[draft.barPicked] || null);
+        }
+        function put(id: string, x: real, y: real, w: real, h: real): string { draft.putPanel(id, { x: x, y: y, w: w, h: h }, true); return JSON.stringify(draft.draft.panels[id] || null); }
         function add(id: string): void { const th = root.things.find(t => t.id === id); if (th) root.add(th); }
         // a chip held over the bar (pictures): ID's chip at the bar's middle, the line and the hint showing
         function drag(id: string): void {
@@ -443,13 +658,26 @@ PanelWindow {
             root.dragAt = Qt.point(root.width * 0.6, root.barAtTop ? 50 : root.height - Math.max(110, DeskState.bottomInset + 70));
         }
         function state(): string {
-            return JSON.stringify({ shown: root.shown, editing: BarLayout.editing, layout: root.layoutNow, bar: BarLayout.layout, screens: Settings.barScreens, tv: Settings.barTv, hasTv: root.hasTv, windowsFrom: Activities.cur ? Activities.cur.windows : "",
+            return JSON.stringify({ shown: root.shown, editing: BarLayout.editing, view: root.view, picked: draft.picked, panels: Object.keys(draft.draft.panels), redo: root.redoList.length, note: draft.note, layout: root.layoutNow, bar: BarLayout.layout, screens: Settings.barScreens, tv: Settings.barTv, hasTv: root.hasTv, windowsFrom: Activities.cur ? Activities.cur.windows : "",
                                     icon: Settings.dockIconSize, grow: Settings.dockGrow, hide: Settings.dockMode, undo: root.undoList.length,
                                     dimmed: root.things.filter(t => root.inBar(t)).map(t => t.t), overBar: root.overBar, hint: root.overBar ? root.dropHint : "" });
         }
     }
 
     // ------------------------------------------------------------------ building blocks
+    component EdgeAdd: Item {
+        id: ea
+        property string edge: "top"
+        readonly property bool down: edge === "left" || edge === "right"
+        visible: root.shown && root.view === "items" && !grip.held && root.dragging === "" && T.panelClash(BarLayout.panels.map(p => Object.assign({}, p, { screen: p.screen || MainScreen.name })), draft.screenKey, edge, MainScreen.name, DeskState.barEdge, Theme.dockFloats) === ""
+        width: down ? 44 : 260; height: down ? 200 : 44
+        x: edge === "left" ? 8 : edge === "right" ? root.width - width - 8 : (root.width - width) / 2
+        y: edge === "top" ? 8 : edge === "bottom" ? root.height - height - 8 : (root.height - height) / 2
+        Rectangle { anchors.fill: parent; radius: 16; color: eaMa.containsMouse ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.4) : Qt.rgba(0, 0, 0, 0.3); border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.5) }
+        Text { anchors.centerIn: parent; text: ea.down ? "+" : "+ a panel here"; color: "white"; font.family: Theme.font; font.pixelSize: ea.down ? 20 : 14; font.weight: Font.DemiBold }
+        Accessible.role: Accessible.Button; Accessible.name: "Add a panel on the " + edge
+        MouseArea { id: eaMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: draft.addPanel(["clock"], ea.edge) }
+    }
     component Head: Text { color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 1.4 }
     component Card: Rectangle {
         id: cd

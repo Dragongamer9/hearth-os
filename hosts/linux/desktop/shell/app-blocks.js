@@ -767,3 +767,195 @@ function whereIs(block, parts, appName) {
     if (block && block.kind) return "on " + appName + "'s window";
     return "in " + appName;
 }
+
+// ==================================================================== the one Blocks editor (the owner, Dec 22, 2026:
+// everything under the new edit system): a part dragged over another docks beside it or changes places with it and the
+// others make room, as in Hearth's web apps (hosts/hearth-apptheme/edit.js) and its Rust apps (studio_model.rs). Lists of
+// {id, x, y, w, h, hidden} in px; a hidden one is never in the way and never moves.
+var TOUCH = 2;
+var FACING = { left: "right", right: "left", top: "bottom", bottom: "top" };
+function sideways(s) { return s === "left" || s === "right"; }
+function sideOf(r, s) { return s === "left" ? r.x : s === "right" ? r.x + r.w : s === "top" ? r.y : r.y + r.h; }
+function setSideOf(r, s, v) {
+    if (s === "left") { r.w += r.x - v; r.x = v; } else if (s === "right") r.w = v - r.x;
+    else if (s === "top") { r.h += r.y - v; r.y = v; } else r.h = v - r.y;
+}
+function thin(r) { return Math.min(r.w, r.h) <= 96 && Math.max(r.w, r.h) >= Math.min(r.w, r.h) * 2; }
+function holdsPoint(r, x, y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+function besideOn(a, b, s) {
+    var l = sideways(s), a0 = l ? a.y : a.x, a1 = a0 + (l ? a.h : a.w), b0 = l ? b.y : b.x, b1 = b0 + (l ? b.h : b.w);
+    return Math.max(a0, b0) < Math.min(a1, b1) - 0.5;
+}
+// What letting part ID go at (x, y) does: {id: the part under it, side: the side it goes beside} | {id} they change
+// places | null: nothing there (it goes back where it was).
+function dockAt(list, id, x, y) {
+    var me = null, t = null;
+    list.forEach(function (r) { if (r.id === id) me = r; });
+    if (!me || holdsPoint(me, x, y)) return null;
+    list.forEach(function (r) { if (!t && r.id !== id && !r.hidden && holdsPoint(r, x, y)) t = r; });
+    if (!t) return null;
+    var fx = (x - t.x) / Math.max(1, t.w), fy = (y - t.y) / Math.max(1, t.h), bar = thin(me) && me.w >= me.h;
+    if (thin(t) && t.w >= t.h) return bar ? { id: t.id } : { id: t.id, side: fy < 0.5 ? "top" : "bottom" };
+    if (bar) return { id: t.id, side: fy < 0.5 ? "top" : "bottom" };
+    var e = [[fx, "left"], [1 - fx, "right"], [fy, "top"], [1 - fy, "bottom"]].sort(function (a, b) { return a[0] - b[0]; });
+    return e[0][0] > 0.3 ? { id: t.id } : { id: t.id, side: e[0][1] };
+}
+// Part i is leaving: the ones that together fill one of its sides grow into its place.
+function closeGap(rs, i) {
+    var g = rs[i], order = g.w <= g.h ? ["right", "left", "bottom", "top"] : ["bottom", "top", "right", "left"];
+    for (var k = 0; k < order.length; k++) {
+        var s = order[k], l = sideways(s), g0 = l ? g.y : g.x, g1 = g0 + (l ? g.h : g.w), w = [], len = 0, fits = true;
+        rs.forEach(function (r, j) {
+            if (j === i || r.hidden || Math.abs(sideOf(r, FACING[s]) - sideOf(g, s)) > TOUCH || !besideOn(g, r, s)) return;
+            var r0 = l ? r.y : r.x, r1 = r0 + (l ? r.h : r.w);
+            if (r0 < g0 - TOUCH || r1 > g1 + TOUCH || (thin(r) && (r.w >= r.h) !== l)) fits = false;
+            len += r1 - r0; w.push(j);
+        });
+        if (fits && w.length && Math.abs(len - (g1 - g0)) <= 2 * TOUCH) {
+            var to = sideOf(g, FACING[s]);
+            w.forEach(function (j) { setSideOf(rs[j], FACING[s], to); });
+            return true;
+        }
+    }
+    return false;
+}
+// The list with part ID where dockAt's answer D puts it, the others having made room. What it can't do changes nothing.
+function docked(list, id, d) {
+    var rs = list.map(function (p) { return Object.assign({}, p); }), i = -1, j = -1;
+    rs.forEach(function (r, k) { if (r.id === id) i = k; if (d && r.id === d.id) j = k; });
+    if (!d || i < 0 || j < 0 || i === j) return rs;
+    var me = Object.assign({}, rs[i]);
+    if (!d.side) {
+        ["x", "y", "w", "h"].forEach(function (k) { rs[i][k] = rs[j][k]; rs[j][k] = me[k]; });
+        return rs;
+    }
+    if (!me.hidden) closeGap(rs, i);
+    var t = rs[j], l = sideways(d.side), have = l ? t.w : t.h;
+    // never more than half of the part it goes beside
+    var n = Math.round(Math.max(Math.min(40, have / 2), Math.min(l ? me.w : me.h, have / 2)));
+    var r = { x: t.x, y: t.y, w: t.w, h: t.h };
+    if (d.side === "left") r.w = n; else if (d.side === "right") { r.x = t.x + t.w - n; r.w = n; } else if (d.side === "top") r.h = n; else { r.y = t.y + t.h - n; r.h = n; }
+    setSideOf(t, d.side, sideOf(r, FACING[d.side]));
+    Object.assign(rs[i], r, { hidden: false });
+    return rs;
+}
+// To a side of the window (Describe it: "the sidebar on the right"): the others make room along that whole side.
+function toSide(list, id, s, W, H) {
+    var rs = list.map(function (p) { return Object.assign({}, p); }), i = -1;
+    rs.forEach(function (r, k) { if (r.id === id) i = k; });
+    if (i < 0 || !FACING[s]) return rs;
+    var me = rs[i], l = sideways(s), n = Math.round(Math.min(l ? Math.min(me.w, me.h * 1.5) : Math.min(me.h, me.w), (l ? W : H) * 0.4));
+    if (!me.hidden) closeGap(rs, i);
+    var k = ((l ? W : H) - n) / (l ? W : H), off = s === "left" || s === "top" ? n : 0;
+    rs.forEach(function (r, j) {
+        if (j === i || r.hidden) return;
+        var a = l ? r.x : r.y, b = a + (l ? r.w : r.h), a2 = Math.round(off + a * k), b2 = Math.round(off + b * k);
+        if (l) { r.x = a2; r.w = b2 - a2; } else { r.y = a2; r.h = b2 - a2; }
+    });
+    Object.assign(me, l ? { x: s === "left" ? 0 : W - n, y: 0, w: n, h: H } : { x: 0, y: s === "top" ? 0 : H - n, w: W, h: n }, { hidden: false });
+    return rs;
+}
+// A side of part i dragged to `to`: the line between the parts moves, so everything against it goes with it (all along
+// it, not only what's right beside the part), none smaller than it can be used at. Returns where it went.
+function sizeSide(rs, i, s, to, W, H) {
+    var was = sideOf(rs[i], s), on = [[i, s]];
+    for (var k = 0; k < on.length; k++) {
+        var a = on[k][0], t = on[k][1];
+        rs.forEach(function (r, j) {
+            if (r.hidden || on.some(function (o) { return o[0] === j; })) return;
+            if (Math.abs(sideOf(r, FACING[t]) - was) <= TOUCH && besideOn(rs[a], r, t)) on.push([j, FACING[t]]);
+        });
+    }
+    var least = function (r, d) { return Math.min(r[d], thin(r) && r[d] <= 96 ? 32 : 60); };
+    var lo = 0, hi = sideways(s) ? W : H;
+    on.forEach(function (o) {
+        var r = rs[o[0]], t = o[1];
+        if (t === "left") hi = Math.min(hi, r.x + r.w - least(r, "w")); else if (t === "right") lo = Math.max(lo, r.x + least(r, "w"));
+        else if (t === "top") hi = Math.min(hi, r.y + r.h - least(r, "h")); else lo = Math.max(lo, r.y + least(r, "h"));
+    });
+    to = Math.max(lo, Math.min(hi, to));
+    on.forEach(function (o) { setSideOf(rs[o[0]], o[1], to); });
+    return to;
+}
+// Sizing a part by an edge or a corner (e: {l, r, t, b}) with the others making room: nothing ends up on top of anything.
+// Lines up and snaps as sizePx does; the same answer: {list, guides, note}.
+function sizeRoom(list, id, e, dx, dy, W, H, opt) {
+    opt = opt || {};
+    var r = list.map(function (p) { return Object.assign({}, p); }), i = r.findIndex(function (p) { return p.id === id; });
+    if (i < 0) return { list: r, guides: [], note: "" };
+    var guides = [], lined = "", s0 = list[i];
+    var one = function (s, d) {
+        var across = sideways(s), v = sideOf(s0, s) + d, l = opt.guides ? lineUp(v, linesFor(list, id, opt.marks, across)) : { name: "" }, got;
+        if (l.name) v = l.v; else if (opt.grid > 0) v = snapTo(v, opt.grid);
+        got = sizeSide(r, i, s, Math.round(v), W, H);
+        if (l.name && Math.abs(got - l.v) < 1) { lined = l.name; guides.push(across ? { x: got } : { y: got }); }
+    };
+    if (e.r) one("right", dx);
+    if (e.l) one("left", dx);
+    if (e.b) one("bottom", dy);
+    if (e.t) one("top", dy);
+    var p = r[i], size = (e.l || e.r) && !(e.t || e.b) ? Math.round(p.w) + " px" : (e.t || e.b) && !(e.l || e.r) ? Math.round(p.h) + " px" : Math.round(p.w) + " × " + Math.round(p.h);
+    var note = shortName(opt.title || s0.title || s0.id) + ": " + size + (lined ? " · lined up with " + lined : "");
+    return { list: r, guides: guides, note: note.charAt(0).toUpperCase() + note.slice(1) };
+}
+// Bigger (k > 0) or smaller by that share, wherever it can give or take; the same list when it can't. A bar (its short
+// side) never grows because the part beside it got smaller.
+function grown(list, id, k, W, H) {
+    var out = list;
+    var step = function (s, opp, d) {
+        var i = out.findIndex(function (r) { return r.id === id; }), me = out[i];
+        if (!me) return;
+        var free = function (q) { return q === "left" ? me.x > TOUCH : q === "right" ? me.x + me.w < W - TOUCH : q === "top" ? me.y > TOUCH : me.y + me.h < H - TOUCH; };
+        [s, opp].some(function (q) {
+            if (!free(q)) return false;
+            var rs = out.map(function (p) { return Object.assign({}, p); }), sign = q === "right" || q === "bottom" ? 1 : -1;
+            sizeSide(rs, i, q, Math.round(sideOf(me, q) + sign * d), W, H);
+            var spoiled = rs.some(function (r, j) { var o = out[j]; return j !== i && !r.hidden && thin(o) && (o.w >= o.h ? r.h > o.h + 1 : r.w > o.w + 1); });
+            if (spoiled || JSON.stringify(rs) === JSON.stringify(out)) return false;
+            out = rs;
+            return true;
+        });
+    };
+    var me0 = out.filter(function (r) { return r.id === id; })[0];
+    if (!me0) return list;
+    if (!(thin(me0) && me0.w >= me0.h)) step("right", "left", me0.w * k);
+    if (!(thin(me0) && me0.h > me0.w)) step("bottom", "top", me0.h * k);
+    return out;
+}
+// ---- Describe it in the editor (SayBox.qml, `hearth-layout say`): the app's parts, its panes and its buttons
+function sayContext(app, parts, lib, W, H) {
+    var at = function (p) { var cx = (p.x + p.w / 2) / W, cy = (p.y + p.h / 2) / H; return cy < 0.2 ? "top" : cy > 0.8 ? "bottom" : cx < 0.35 ? "left" : cx > 0.65 ? "right" : "middle"; };
+    var words = function (n) { return [shortName(n).toLowerCase()]; };
+    var seen = {}, kinds = [];
+    parts.forEach(function (p) { seen[p.id] = true; kinds.push({ id: p.id, name: p.name || p.id, words: words(p.name || p.id) }); });
+    lib.forEach(function (b) { if (b.kind === "own" || (b.part && seen[b.part])) return; kinds.push({ id: b.id, name: b.name, words: words(b.name) }); });
+    return { what: app + "'s window", sizes: true, makes: false, choices: [], kinds: kinds,
+             places: [{ id: "top", words: ["top"] }, { id: "bottom", words: ["bottom"] }, { id: "left", words: ["left"] }, { id: "right", words: ["right"] }],
+             blocks: parts.filter(function (p) { return !p.hidden; }).map(function (p) { return { id: p.id, kind: p.id, name: p.name || p.id, at: at(p) }; }) };
+}
+// Its answer put in place on the parts, one after the other: { list, did, add: [the app's blocks to put in a bar] }
+function applySay(list, ops, W, H, nameOf) {
+    var l = list, did = [], extra = [];
+    var get = function (id) { var f = null; l.forEach(function (p) { if (p.id === id) f = p; }); return f; };
+    (ops || []).forEach(function (o) {
+        var p = get(o.block), n = nameOf(o.block);
+        if (!p) { if (o.op !== "remove" && /^(action|count|pane):/.test(o.block)) { extra.push(o.block); did.push(n + " added"); } else did.push(n + " isn't here"); return; }
+        if (o.op === "remove") {
+            if (p.hidden) { did.push(n + " is away already"); return; }
+            if (l.filter(function (q) { return !q.hidden && q.id !== p.id; }).length === 0) { did.push("One part stays, or the window would be empty"); return; }
+            l = l.map(function (q) { return Object.assign({}, q); });
+            closeGap(l, l.findIndex(function (q) { return q.id === o.block; }));
+            get(o.block).hidden = true;
+            did.push(n + " taken away");
+            return;
+        }
+        if (p.hidden) { l = toSide(l, o.block, o.where || (thin(p) && p.w >= p.h ? "top" : "right"), W, H); did.push(n + " is back"); }
+        else if (o.where) { l = toSide(l, o.block, o.where, W, H); did.push(n + " moved to the " + o.where); }
+        if (o.size) {
+            var small = o.size === "smaller" || o.size === "small", now = grown(l, o.block, small ? -0.25 : 0.33, W, H);
+            did.push(JSON.stringify(now) === JSON.stringify(l) ? n + " can't be " + (small ? "smaller" : "bigger") + " here" : n + " is " + (small ? "smaller" : "bigger") + " now");
+            l = now;
+        }
+    });
+    return { list: l, did: did, add: extra };
+}

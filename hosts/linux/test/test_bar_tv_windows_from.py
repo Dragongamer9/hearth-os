@@ -80,8 +80,8 @@ class OpenWindowsFrom(unittest.TestCase):
         e = read('BarDockEdit.qml')
         self.assertIn('choices: [{ v: "", t: "This room" }, { v: "every", t: "Every room" }]', e)
         self.assertIn('onPicked: v => root.setWindowsFrom(v)', e)
-        self.assertIn('undoList = undoList.concat([{ room: r.id, windows: r.windows }])', e)
-        self.assertIn('else if (last.room !== undefined) Activities.setWindowsFrom(last.room, last.windows);', e)
+        self.assertIn('remember({ room: r.id, windows: r.windows })', e)
+        self.assertIn('Activities.setWindowsFrom(step.room, step.windows);', e)
 
 
 if __name__ == '__main__':

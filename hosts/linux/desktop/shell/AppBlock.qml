@@ -151,10 +151,19 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         preventStealing: bk.editing
         cursorShape: bk.editing ? Qt.OpenHandCursor : Qt.PointingHandCursor
-        onPressed: m => { if (bk.editing && m.button === Qt.LeftButton && bk.ab.editorItem) bk.ab.editorItem.grabBlock(bk.block.id, mapToItem(bk.ab, m.x, m.y)); }
-        onPositionChanged: m => { if (bk.editing && pressed && bk.ab.editorItem) bk.ab.editorItem.moveDrag(mapToItem(bk.ab, m.x, m.y)); }
-        onReleased: m => { if (bk.editing && m.button === Qt.LeftButton && bk.ab.editorItem) bk.ab.editorItem.endDrag(); }
+        // while editing: a press picks it, a drag moves it (the editor knows where the app is drawn: AppBlocksEditor.qml at())
+        property point from: Qt.point(0, 0)
+        property bool moved: false
+        onPressed: m => { moved = false; from = Qt.point(m.x, m.y); if (bk.editing && m.button === Qt.LeftButton) bk.ab.picked = bk.block.id; }
+        onPositionChanged: m => {
+            const e = bk.ab.editorItem;
+            if (!bk.editing || !e || !(pressedButtons & Qt.LeftButton)) return;
+            if (!moved && Math.hypot(m.x - from.x, m.y - from.y) > 7) { moved = true; e.grabBlock(bk.block.id, e.at(ma, m.x, m.y)); }
+            if (moved) e.moveDrag(e.at(ma, m.x, m.y));
+        }
+        onReleased: if (moved && bk.ab.editorItem) bk.ab.editorItem.endDrag()
         onClicked: m => {
+            if (moved) return;
             if (bk.editing) {
                 if (m.button === Qt.RightButton && bk.ab.editorItem) { const q = mapToItem(bk.ab, m.x, m.y); bk.ab.editorItem.partMenu(bk.block.id, q.x, q.y); }
                 return;

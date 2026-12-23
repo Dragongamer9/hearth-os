@@ -1,6 +1,6 @@
 // A block's look and what it does, around every block of the main bar (Islands.qml), the extra panels
 // (ExtraPanels.qml, PanelBlocks.qml), the panels inside them (NestedPanel.qml) and your own blocks (OwnBarBlock.qml),
-// and around the blocks in the desktop editor (DesktopEditor.qml), so what you set there is what the desktop shows.
+// and around the blocks while the bar and dock are edited (BarDockEdit.qml): what you set there shows here at once.
 // Drag and drop board 2 (docs/mockups/drag-drop/drag-drop-2.png): its size and the space around and inside it, its
 // fill, see-through, blur behind it, corners, edge and shadow; its icon, words and font; how it looks pointed at and
 // pressed; what it shows; what a press, right-click, middle-click, scroll or hover does; which screen and desktops;
