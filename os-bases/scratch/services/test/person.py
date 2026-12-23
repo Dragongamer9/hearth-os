@@ -31,7 +31,7 @@ def me(script, limit=90, wait=True):
     name = 'p-%d' % n
     pc.run("cat > /tmp/%s.sh <<'HEARTH-END'\n%s\nHEARTH-END\nchmod 755 /tmp/%s.sh" % (name, script, name))
     go = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; systemd-run --user --quiet --unit=%s %s /bin/bash /tmp/%s.sh' % (name, '--wait' if wait else '', name)
-    code = pc.run("su -s /bin/sh -c '%s' chris" % go, limit)[1]
+    code = pc.run("timeout -k 3 %d su -s /bin/sh -c '%s' chris" % (limit, go), limit + 20)[1]
     log = '/home/chris/.local/state/hearth/log/%s.log' % name
     return (pc.run('cat ' + log)[0], code) if wait else log
 
@@ -112,8 +112,8 @@ t = me('for i in 1 2 3; do wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.35 && break; 
 check('the volume, and mute', '0.35' in t[0] and 'MUTED' in t[0], t)
 t = me('pkexec /usr/libexec/nimbus/hearth-admin timezone America/Chicago; timedatectl show -p Timezone --value')
 check('the time zone, the way Settings sets it', t[0].split()[-1:] == ['America/Chicago'], t)
-t = me('localectl set-locale LANG=en_US.UTF-8; hostnamectl hostname Den-PC; hostnamectl hostname; powerprofilesctl get')
-check('this PC\'s name and power mode answer', 'balanced' in t[0], t)
+t = me('powerprofilesctl set power-saver; powerprofilesctl get; powerprofilesctl set balanced; powerprofilesctl get; hostnamectl hostname; localectl status')
+check('the power mode is changed, and this PC\'s name and language answer', t[0].split()[:2] == ['power-saver', 'balanced'] and 'LANG=' in t[0], t)
 street = pc.run('T=/tmp/street; mkdir -p $T; . /usr/lib/hearth-test/street.sh; street_up && lane_up', 90)
 check('(a pretend access point and printer)', street[1] == 0, street)
 seen = 'nmcli device wifi rescan 2>/dev/null; nmcli -t -f SSID device wifi list | grep -x "Hearth Test"'
@@ -186,7 +186,7 @@ pc.monitor('device_del stick')
 check('pulled out, it\'s gone from the list', pc.until('! grep -q \'"%s1\\?"\' /run/hearth/drives.json' % stick, 20) and pc.run('ls -d "%s"' % at)[1] != 0, pc.run('cat /run/hearth/drives.json')[0])
 
 # ---------------------------------------------------------------- what needs a password asks for one
-for what, cmd in (('another person\'s account', 'pkexec /usr/libexec/nimbus/hearth-admin user-add eve admin'), ('turning the firewall off', 'pkexec /usr/libexec/nimbus/hearth-admin firewall-off'), ('a root shell', 'pkexec /bin/id -u')):
+for what, cmd in (('a new name for this PC', 'hostnamectl hostname Den-PC'), ('another language for everybody', 'localectl set-locale LANG=es_US.UTF-8'), ('another person\'s account', 'pkexec /usr/libexec/nimbus/hearth-admin user-add eve admin'), ('turning the firewall off', 'pkexec /usr/libexec/nimbus/hearth-admin firewall-off'), ('a root shell', 'pkexec /bin/id -u')):
     log = me(cmd + '; echo "ended $?"', wait=False)
     time.sleep(5)
     waiting = 'ended' not in pc.run('cat ' + log)[0]

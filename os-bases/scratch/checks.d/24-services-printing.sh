@@ -31,6 +31,7 @@ if lane_up > $T/lane; then
   # A PDF, which is what programs print.
   cupsfilter -p /etc/cups/ppd/Den.ppd -m application/pdf $T/page.txt > $T/page.pdf 2>$T/f; has "$(head -c 5 $T/page.pdf | tr -d '\0')" "%PDF" && ok "text becomes a PDF" || no "cupsfilter: $(tail -3 $T/f)"
   lp -d Den -n 1 -o media=na_letter_8.5x11in $T/page.pdf > $T/lp 2>&1; wait_for 45 one 2 && ok "a PDF is printed, US Letter" || no "printing a PDF: $(cat $T/lp) · $(lpstat -l -p Den 2>&1 | head -3) · $(tail -6 /var/log/cups/error_log 2>&1)"
+  empty() { ! has "$(lpstat -o 2>&1)" "Den-"; }; wait_for 30 empty
   has "$(lpstat -o 2>&1)" "Den-" && no "still in the queue: $(lpstat -o)" || ok "the queue is empty again"
   kill "$(cat $T/printer.pid)"; lp -d Den $T/page.txt >/dev/null 2>&1; sleep 3; has "$(lpstat -o 2>&1)" "Den-" && ok "a printer that's off: the page waits in the queue" || no "a printer that's off: $(lpstat -o 2>&1)"
   cancel -a Den; lpadmin -x Den && ! has "$(lpstat -p 2>&1)" "printer Den" && ok "it can be removed" || no "removing: $(lpstat -p 2>&1)"
