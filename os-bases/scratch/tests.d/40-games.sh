@@ -45,6 +45,7 @@ if [ ${#pics[@]} -gt 0 ]; then montage -label '%t' "${pics[@]}" -tile 2x -geomet
 for l in "$w"/back/back/*.log "$w"/back/back/*.txt; do echo "=== $(basename "$l")"; awk '{k = $0; sub(/^\[[^]]*\] */, "", k); sub(/^\[[^]]*\] */, "", k)} !s[k]++' "$l" | { grep -av 'crash key\|Set percent' || true; } | tail -c 60000; done > "$top/test-40-games-logs.log"
 log="$top/test-40-games-boot.log"; tr -d '\r' < "$log" | grep -a '^GAMES\|^   ' | head -150 || true
 grep -a '^GAMES' "$log" | tr -d '\r' | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Games::/'; echo
+if grep -aq '^GAMES BAD' "$log"; then echo "::group::every log"; cut -c1-300 "$top/test-40-games-logs.log" | tail -c 150000; echo "::endgroup::"; fi
 grep -aq '^GAMES DONE' "$log" || { echo "the test didn't finish:"; tail -30 "$log" | tr -d '\r'; exit 1; }
 if grep -a '^GAMES BAD' "$log"; then exit 1; fi
 echo "$(grep -ac '^GAMES GOOD' "$log") right, $(grep -ac '^GAMES SKIP' "$log") skipped"
