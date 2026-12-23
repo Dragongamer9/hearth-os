@@ -50,7 +50,7 @@ clean "$log" | grep -aq 'CHECK-OK 60-devices' || fail "the PC full of parts isn'
 # --- 2 and 3. A PC with a disk (NVMe, UEFI): its kernel crashes once, then starts and tells; then hearth-init hangs once,
 # the watchdog restarts it, and it tells that too; then it's turned off and started again: "turned off properly".
 disk="$work/disk.img"
-"$here/disk.sh" "$out" "$disk" 'good=a' empty 'hearth.test.crash=1 hearth.test.only=1' >/dev/null || { echo "WRONG: the disk couldn't be made"; exit 1; }
+DATA_MIB=1024 "$here/disk.sh" "$out" "$disk" 'good=a' empty 'hearth.test.crash=1 hearth.test.only=1' >/dev/null || { echo "WRONG: the disk couldn't be made"; exit 1; }
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
 start() { # log seconds
   timeout "$2" qemu-system-x86_64 -M q35 "${accel[@]}" -m 4096 -smp 2 -display none -serial stdio -monitor none \

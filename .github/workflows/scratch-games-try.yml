@@ -38,5 +38,10 @@ jobs:
         run: '[ ! -f hearth-scratch-games.png ] || gh release upload hearth-scratch-pictures hearth-scratch-games.png --clobber'
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: hearth-scratch-games, path: "{test-4*.log,hearth-scratch-games.png}", if-no-files-found: ignore }
-# try 1
+        with:
+          name: hearth-scratch-games
+          path: |
+            test-4*.log
+            hearth-scratch-games.png
+          if-no-files-found: ignore
+# try 2
