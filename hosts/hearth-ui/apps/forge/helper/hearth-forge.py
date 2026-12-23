@@ -157,6 +157,15 @@ def cmd(args, timeout=60, cwd=None, env=None):
         return 127, str(e)
 
 
+def no_lfs():
+    """Git options for a PC whose git is set up for Git LFS while git-lfs isn't there (Hearth OS's own /etc/gitconfig, Dec 23,
+    2026: UniRig wouldn't install, its example files are LFS ones and git stopped the whole checkout). Such files stay
+    as their small pointers; where git-lfs is there, nothing changes."""
+    if shutil.which('git-lfs'):
+        return []
+    return ['-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.process=', '-c', 'filter.lfs.clean=', '-c', 'filter.lfs.required=false']
+
+
 def secret(key):
     """A key from the system's password store (secret-tool, the app's own entry), or ''. Never printed or kept."""
     if not shutil.which('secret-tool'):
@@ -677,14 +686,17 @@ def install_runner(rid, cat, step):
         if code != 0:
             shutil.rmtree(tmp, ignore_errors=True)
             raise Fail('Couldn\'t get %s: %s' % (r['name'], out.strip()[-200:]))
-        cmd(['git', '-C', tmp, 'checkout', '-q', '--detach', 'FETCH_HEAD'], 300)
+        code, out = cmd(['git', '-C', tmp] + no_lfs() + ['checkout', '-q', '--detach', 'FETCH_HEAD'], 300)
+        if code != 0:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise Fail('Couldn\'t get %s\'s files in place: %s' % (r['name'], out.strip()[-200:]))
         code, got = cmd(['git', '-C', tmp, 'rev-parse', 'HEAD'], 20)
         if got.strip() != r['commit']:
             shutil.rmtree(tmp, ignore_errors=True)
             raise Fail('%s isn\'t the commit Hearth pinned: not installed' % r['name'])
         if r.get('submodules'):
             step('getting the parts it includes (submodules)')
-            code, out = cmd(['git', '-C', tmp, 'submodule', 'update', '--init', '--recursive', '--depth', '1'], 3600)
+            code, out = cmd(['git', '-C', tmp] + no_lfs() + ['submodule', 'update', '--init', '--recursive', '--depth', '1'], 3600)
             if code != 0:
                 shutil.rmtree(tmp, ignore_errors=True)
                 raise Fail('Couldn\'t get %s\'s submodules: %s' % (r['name'], out.strip()[-200:]))
@@ -766,7 +778,7 @@ def install_runner(rid, cat, step):
             shutil.rmtree(tmp, ignore_errors=True)
             cmd(['git', 'init', '-q', tmp], 60)
             code, out = cmd(['git', '-C', tmp, 'fetch', '-q', '--depth', '1', 'https://github.com/%s.git' % h['repo'], h['commit']], 1800)
-            cmd(['git', '-C', tmp, 'checkout', '-q', '--detach', 'FETCH_HEAD'], 300)
+            cmd(['git', '-C', tmp] + no_lfs() + ['checkout', '-q', '--detach', 'FETCH_HEAD'], 300)
             if code != 0 or cmd(['git', '-C', tmp, 'rev-parse', 'HEAD'], 20)[1].strip() != h['commit']:
                 shutil.rmtree(tmp, ignore_errors=True)
                 raise Fail('Couldn\'t get %s at the commit Hearth pinned' % h['repo'])
