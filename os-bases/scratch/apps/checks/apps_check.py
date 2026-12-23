@@ -30,6 +30,7 @@ HOME = '/home/hearth'
 RUN = '/run/user/1000'
 LOADER = '/lib64/ld-linux-x86-64.so.2'
 bad = []
+ICONS = set()  # every icon name in the system's icon themes
 
 
 def say(ok, name, text=''):
@@ -123,7 +124,11 @@ def entries():
 def icon_there(name):
     if name.startswith('/'):
         return os.path.exists(name)
-    return bool(glob.glob('/usr/share/icons/*/*/apps/%s.*' % name) or glob.glob('/usr/share/pixmaps/%s.*' % name))
+    if not ICONS:
+        for d in ('/usr/share/icons', '/usr/share/pixmaps'):
+            for _, _, files in os.walk(d):
+                ICONS.update(os.path.splitext(f)[0] for f in files if f.endswith(('.svg', '.png')))
+    return name in ICONS
 
 
 def menu():
@@ -132,7 +137,8 @@ def menu():
     for did, f in es.items():
         code, text = run(['desktop-file-validate', '/usr/share/applications/' + did], 20)
         for l in text.splitlines():
-            if 'error:' in l:
+            # ("Nimbus" is Hearth's desktop, as on Debian; freedesktop.org's list of desktops doesn't have it.)
+            if 'error:' in l and 'unregistered value "Nimbus"' not in l:
                 wrong.append('%s: %s' % (did, l.split('error:')[1].strip()[:140]))
         prog = [w for w in f.get('Exec', '').split() if '=' not in w and w != 'env'][:1]
         if not prog or not shutil.which(prog[0], path='/usr/bin:/bin'):
@@ -176,7 +182,13 @@ def media():
         say(code == 0 and 'ERROR' not in text, 'GStreamer plays ' + name, last(text))
     want = 'avdec_h264 avdec_h265 avdec_aac avdec_mp3 vp9dec opusdec vorbisdec flacdec matroskademux qtdemux pulsesink autoaudiosink glimagesink waylandsink pipewiresrc'.split()
     miss = [e for e in want if run(['gst-inspect-1.0', '--exists', e], 30, env=person_env(GST_REGISTRY='/tmp/media/registry'))[0] != 0]
+    for e in miss:
+        code, text = run(['gst-inspect-1.0', e], 30, env=person_env(GST_REGISTRY='/tmp/media/registry'))
+        print('     %s: %s' % (e, last(text)))
+    if miss:
+        print('     ' + last(run(['gst-inspect-1.0', '-b'], 30, env=person_env(GST_REGISTRY='/tmp/media/registry'))[1], 8))
     say(not miss, 'what plays video and sound', 'missing: ' + ' '.join(miss) if miss else ' '.join(want))
+    say(os.path.exists('/usr/libexec/gstreamer-1.0/gst-plugin-scanner'), 'GStreamer looks at its plugins in a program of its own')
     code, text = run(['ffmpeg', '-hide_banner', '-hwaccels'], 20)
     say('vaapi' in text and 'vulkan' in text, 'hardware decoding is built in', ' '.join(text.split()[-6:]))
 

@@ -14,7 +14,7 @@ ap_dir usr/lib/gstreamer-1.0 usr/lib/gdk-pixbuf-2.0 usr/lib/gtk-3.0 usr/lib/gio 
   usr/share/flatpak usr/share/xdg-desktop-portal usr/share/defaults usr/share/gnupg etc/flatpak etc/gtk-3.0
 # (only what's this part's: the other parts took some of theirs out again on purpose)
 mkdir -p "$root/usr/libexec" "$root/etc/profile.d" "$root"/usr/share/dbus-1/{services,system-services,system.d} "$root"/usr/share/polkit-1/{actions,rules.d}
-for f in "$sys"/usr/libexec/{xdg-,flatpak-,at-spi,dbus-daemon-launch-helper,gpg,keyboxd,scdaemon,revokefs}*; do [ -e "$f" ] && cp -a "$f" "$root/usr/libexec/"; done
+for f in "$sys"/usr/libexec/{xdg-,flatpak-,at-spi,gstreamer-1.0,dbus-daemon-launch-helper,gpg,keyboxd,scdaemon,revokefs}*; do [ -e "$f" ] && cp -a "$f" "$root/usr/libexec/"; done
 for d in dbus-1/services dbus-1/system-services dbus-1/system.d polkit-1/actions polkit-1/rules.d; do for f in "$sys/usr/share/$d"/*{lat,ortal,a11y,atspi}*; do [ -f "$f" ] && cp -a "$f" "$root/usr/share/$d/"; done; done
 [ -f "$sys/etc/profile.d/flatpak.sh" ] && cp -a "$sys/etc/profile.d/flatpak.sh" "$root/etc/profile.d/"
 rm -rf "$root/usr/libexec/installed-tests" "$root/usr/share/glib-2.0/codegen" "$root/usr/share/icons/Adwaita/cursors.src"
