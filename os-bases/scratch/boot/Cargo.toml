@@ -1,12 +1,13 @@
 [package]
 name = "hearth-boot"
 version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
-description = "Hearth's boot loader (UEFI): two system slots, a new one gets one try, a failed one falls back"
+description = "Hearth's boot loader (UEFI): two system slots, updates get one try, one that doesn't start falls back, and a start menu when it's needed"
 edition = "2024"
 license = "Apache-2.0 OR MIT"
 publish = false
 
 [dependencies]
+hearth-bootstate = { path = "../state" }
 uefi = { version = "0.41", features = ["alloc", "global_allocator", "panic_handler", "logger"] }
 
 [profile.release]

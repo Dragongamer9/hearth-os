@@ -1,0 +1,50 @@
+# For the install worker's tests (tests.d/70-*.sh, 71-*.sh): virtual PCs with steps of their own. Sourced with $1 the
+# build folder.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; out="$(realpath "$1")"
+w="${out:?}/install-test"; mkdir -p "$w"
+fail() { echo "FAILED: $*"; for l in "$w"/*.txt; do [ -f "$l" ] && { echo "--- $(basename "$l")"; tail -25 "$l"; }; done; exit 1; }
+
+# The system the tests start: Hearth as built, with a key made here in place of the owner's (nothing signed here can ever
+# be used by a real Hearth, and the owner's key is never near this).
+test_system() {
+  [ -s "$w/system.sqfs" ] && [ "$w/system.sqfs" -nt "$out/initramfs.cpio.gz" ] && return
+  openssl genpkey -algorithm ed25519 -out "$w/key.pem" 2>/dev/null
+  openssl pkey -in "$w/key.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 64 > "$w/key.pub"
+  rm -f "${w:?}/system.sqfs"
+  mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet \
+    -p "usr/share/hearth/store/catalog-key.pub f 644 0 0 cat $w/key.pub" -e usr/share/hearth/store/catalog-key.pub
+}
+
+pack() { # NAME: $w/NAME.d as a small disk, $w/NAME.steps
+  rm -f "${w:?}/$1.steps"; truncate -s $((64 + $(du -sm "$w/$1.d" | cut -f1) * 5 / 4))M "$w/$1.steps"; mkfs.ext4 -q -d "$w/$1.d" "$w/$1.steps"
+}
+steps() { # NAME (run.sh's steps on stdin) [FILES...]
+  rm -rf "${w:?}/$1.d"; mkdir -p "$w/$1.d"; cat > "$w/$1.d/run.sh"
+  local f; for f in "${@:2}"; do cp -r "$f" "$w/$1.d/"; done
+  pack "$1"
+}
+
+layer() { # ID VERSION FOLDER: a system part, into $w/store
+  mkdir -p "$w/store"; rm -f "${w:?}/store/$1-$2.sqfs"
+  mksquashfs "$3" "$w/store/$1-$2.sqfs" -all-root -comp zstd -noappend -quiet
+}
+
+catalog() { # ID=VERSION...: the Store's list with these, signed with the test's key
+  python3 - "$w/store" "$@" <<'PY'
+import hashlib, json, sys
+d = sys.argv[1]
+v = []
+for a in sys.argv[2:]:
+    i, ver = a.split("=")
+    b = open(f"{d}/{i}-{ver}.sqfs", "rb").read()
+    v.append({"id": i, "name": i, "version": ver, "os": "scratch", "url": f"https://example.invalid/{i}-{ver}.sqfs", "sha256": hashlib.sha256(b).hexdigest(), "size": len(b)})
+json.dump({"serial": 1, "apps": [], "layers": v}, open(f"{d}/catalog.json", "w"))
+PY
+  openssl pkeyutl -sign -inkey "$w/key.pem" -rawin -in "$w/store/catalog.json" | xxd -p -c 200 > "$w/store/catalog.json.sig"
+}
+
+# A log's text, with the kernel's own messages that landed in the middle of another line taken out of it.
+said() { perl -0pe 's/(?<=[^\n])\[ *\d+\.\d{6}\] [^\n]*\n//g' "$w/$1.txt"; }
+has() { grep -qF -- "$2" <<<"$(said "$1")" || fail "$1 doesn't say: $2"; }
+hasnt() { ! grep -qF -- "$2" <<<"$(said "$1")" || fail "$1 says: $2"; }
