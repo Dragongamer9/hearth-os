@@ -74,28 +74,12 @@ pics=/usr/share/backgrounds/hearth/hearth-cat.jpg:/usr/share/icons/hicolor/48x48
 # Mantel's windows are panels on a Wayland desktop, and Quickshell only knows them there: labwc without a screen, or (until the
 # session part's labwc is in) Firehold on the test PC's screen. The mark says the desktop is up, and its name.
 export QT_CHECK_FILES="$files" QT_CHECK_PICTURES="$pics"
-desk=/tmp/qt-desk; rm -f $desk; mkdir -p /tmp/qt-labwc
-mark='echo $WAYLAND_DISPLAY > /tmp/qt-desk.new; mv /tmp/qt-desk.new /tmp/qt-desk; exec sleep 600'
-comp=""; seat=""; how=""
-if command -v labwc >/dev/null; then
-  how=labwc; echo '<labwc_config/>' > /tmp/qt-labwc/rc.xml
-  WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 labwc -C /tmp/qt-labwc -s "sh -c '$mark'" > /tmp/qt-comp.log 2>&1 &
-  comp=$!
-elif command -v firehold-comp >/dev/null; then
-  how=Firehold; seatd -u root > /tmp/qt-seatd.log 2>&1 &
-  seat=$!; sleep 1
-  LIBSEAT_BACKEND=seatd MESA_LOADER_DRIVER_OVERRIDE=kms_swrast firehold-comp --tty-udev --no-xwayland -- sh -c "$mark" > /tmp/qt-comp.log 2>&1 &
-  comp=$!
-fi
-n=0; while [ -n "$comp" ] && [ ! -s $desk ] && [ $n -lt 40 ]; do sleep 0.5; n=$((n+1)); done
-if [ -s $desk ]; then
-  echo "on $how, $(cat $desk)"
-  WAYLAND_DISPLAY=$(cat $desk) QT_CHECK_WINDOW=1 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 timeout 300 quickshell -p /tmp/qt-mantel > /tmp/qt-check.log 2>&1
-  grep -q 'QT-CHECK drawn with OpenGL, picture saved' /tmp/qt-check.log || no "no window drawn with OpenGL"
-else
-  no "no Wayland desktop to try Mantel's windows on (${how:-neither labwc nor Firehold is here})"; tail -5 /tmp/qt-comp.log 2>/dev/null | cut -c1-300
-fi
-for p in $comp $seat; do kill $p 2>/dev/null; done
+cat > /tmp/qt-go.sh <<'G'
+QT_CHECK_WINDOW=1 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 exec quickshell -p /tmp/qt-mantel > /tmp/qt-check.log 2>&1
+G
+: > /tmp/qt-check.log
+python3 $q/desk.py 300 sh /tmp/qt-go.sh || no "a Wayland desktop with Mantel's files on it"
+grep -q 'QT-CHECK drawn with OpenGL, picture saved' /tmp/qt-check.log || no "no window drawn with OpenGL"
 grep -o 'QT-CHECK .*' /tmp/qt-check.log | cut -c1-400 | head -25
 grep -q 'QT-CHECK DONE .* 0 bad' /tmp/qt-check.log || { no "Mantel's files on this Quickshell"; grep -v QT-CHECK /tmp/qt-check.log | tail -12 | cut -c1-400; }
 rm -rf /tmp/qt-mantel
