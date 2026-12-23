@@ -18,7 +18,12 @@ for wr in subprojects/*.wrap; do
   grep -q '^\[wrap-git\]' "$wr" || continue
   k="$(basename "$wr" .wrap)"; [ -e "subprojects/$k" ] && continue
   url="$(sed -n 's/^url *= *//p' "$wr" | sed 's/\.git$//')"; rev="$(sed -n 's/^revision *= *//p' "$wr")"; pd="$(sed -n 's/^patch_directory *= *//p' "$wr")"; dn="$(sed -n 's/^directory *= *//p' "$wr")"
-  case "$url" in https://github.com/*) sub "$url/archive/$rev.tar.gz" first "subprojects/${dn:-$k}" ;; *) echo "error: gamescope's $k comes from $url: look at gamescope.sh"; exit 1 ;; esac
+  case "$rev" in
+    0af55ccecd98d4e5a8d1fad7de25ba429d60e863) want=e7f187d83523f505eb38dd25d297ea6c0d4ed856d733e808f18253f5a8fa88a0 ;; # glm
+    5736b15f7ea0ffb08dd38af21067c314d6a3aae9) want=d00921d49b06af62aa6bfb97c1b136bec661dd11dd4eecbcb0da1f6da7cedb4c ;; # stb
+    *) want=first ;;
+  esac
+  case "$url" in https://github.com/*) sub "$url/archive/$rev.tar.gz" "$want" "subprojects/${dn:-$k}" ;; *) echo "error: gamescope's $k comes from $url: look at gamescope.sh"; exit 1 ;; esac
   cd "$gs"; [ -z "$pd" ] || cp -a "subprojects/packagefiles/$pd/." "subprojects/${dn:-$k}/"
 done
 # Hearth's change. Without it gamescope is Valve's own, which is all most PCs need (only a cooler's screen misses out).

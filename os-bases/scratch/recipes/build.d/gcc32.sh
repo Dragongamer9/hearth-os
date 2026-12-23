@@ -5,7 +5,7 @@
 R="$sys/.i686"; T32=i686-hearth-linux-gnu; P32="$R/toolchain"; S32="$R/sysroot"; log32="$out/gcc32.log"
 gccsrc="$PWD"
 binutils_src="$(fetch https://sourceware.org/pub/binutils/releases/binutils-2.44.tar.xz ce2017e059d63e67ddb9240e9d4ec49c2893605035cd60e92ad53177f4377237 | tail -1)"
-glibc_src="$(fetch https://sourceware.org/pub/glibc/releases/glibc-2.39.tar.xz f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926 | tail -1)"
+glibc_src="$(fetch https://mirrors.kernel.org/gnu/glibc/glibc-2.39.tar.xz f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926 | tail -1)"
 [ -d "$binutils_src" ] && [ -d "$glibc_src" ] || exit 1
 # (the libraries built by an older one go with it)
 rm -f "$sys"/.built-*-32-*
