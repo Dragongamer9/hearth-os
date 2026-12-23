@@ -27,8 +27,6 @@ vulkan-tools     1.4.304 https://github.com/KhronosGroup/Vulkan-Tools/archive/re
 hwdata           0.390   https://github.com/vcrhonek/hwdata/archive/refs/tags/v0.390.tar.gz first gs-files
 libdisplay-info  0.2.0   https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/0.2.0/downloads/libdisplay-info-0.2.0.tar.xz first meson
 luajit           2.1     https://github.com/LuaJIT/LuaJIT/archive/refs/tags/v2.1.ROLLING.tar.gz first gs-files
-glm              1.0.1   https://github.com/g-truc/glm/archive/refs/tags/1.0.1.tar.gz first gs-files
-stb              5c205738 https://github.com/nothings/stb/archive/5c205738c191bcb0abc65c4febfa9bd25ff35234.tar.gz first gs-files
 libdecor         0.2.3   https://gitlab.freedesktop.org/libdecor/libdecor/-/releases/0.2.3/downloads/libdecor-0.2.3.tar.xz first meson -Ddemo=false -Dinstall_demo=false -Ddbus=disabled -Dgtk=disabled
 gamescope        3.16.24 https://github.com/ValveSoftware/gamescope/archive/refs/tags/3.16.24.tar.gz first gamescope -Dpipewire=enabled -Dsdl2_backend=disabled -Davif_screenshots=disabled -Dinput_emulation=disabled -Denable_openvr_support=false -Dbenchmark=disabled -Denable_tests=false
 # --- 32-bit (i686): a compiler, C and C++ library of its own, so the 64-bit toolchain isn't built again

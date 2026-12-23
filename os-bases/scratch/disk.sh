@@ -23,6 +23,8 @@ TOTAL=$((D_START + D_SIZE + 2048))
 
 # The system (from the start-up image's root), read-only.
 cp -a "$out/root" "$work/root"
+# The start and update tests go without the built-in Proton (1.4 GB each time); a real PC's disk has it.
+[ -n "${HEARTH_REAL:-}" ] || rm -rf "$work"/root/usr/share/hearth/proton/GE-*
 mkdir -p "$work/root/boot/efi" "$work/root/var/hearth"
 mksquashfs "$work/root" "$work/system.sqfs" -all-root -comp xz -noappend -quiet
 
