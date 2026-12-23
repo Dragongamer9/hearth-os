@@ -82,7 +82,7 @@ jobs:
           mkdir -p root out/root; (cd out/root && gzip -dc ../initramfs.cpio.gz | sudo cpio -id --quiet -u 2>/dev/null; true); sudo chown -R "$USER" out/root
       - name: Used
         run: |
-          if [ "${{ matrix.what }}" != checks ]; then bash os-bases/scratch/tests.d/${{ matrix.what }}.sh out 2>&1; exit; fi
+          if [ "${{ matrix.what }}" != checks ]; then timeout 2000 bash os-bases/scratch/tests.d/${{ matrix.what }}.sh out 2>&1; exit; fi
           accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
           timeout 1500 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -serial stdio -no-reboot \
             -nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
@@ -93,4 +93,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: "pictures-${{ matrix.what }}", path: "*.log\n*.png", if-no-files-found: ignore }
-# (run again by changing this line: 6)
+# (run again by changing this line: 7)
