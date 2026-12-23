@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter fonts-noto-core tzdata >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter fonts-noto-core tzdata >/dev/null
       - uses: actions/cache@v4
         with: { path: os-bases/scratch/install/app/target, key: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-${{ github.sha }}", restore-keys: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-" }
       - run: set -o pipefail; cargo test --release --manifest-path os-bases/scratch/install/app/Cargo.toml 2>&1 | tail -300

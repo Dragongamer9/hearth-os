@@ -65,11 +65,21 @@ def app(name, screen, more, w, h, scale):
     x = subprocess.Popen(['Xvfb', ':77', '-screen', '0', '%dx%dx24' % (w, h), '-nolisten', 'tcp'], stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     env['DISPLAY'] = ':77'
+    # a window manager, as on the stick: it's what makes the installer fill the screen
+    m = subprocess.Popen(['openbox', '--sm-disable'], env=env, stdout=log, stderr=log)
+    time.sleep(0.5)
     p = subprocess.Popen([PROGRAM, '--show', screen] + more, env=env, stdout=log, stderr=log)
-    time.sleep(3.2)
+    time.sleep(2.6)
     ok = p.poll() is None and subprocess.run(['import', '-window', 'root', name], env=env).returncode == 0
-    p.terminate(); p.wait(); x.terminate(); x.wait()
+    p.terminate(); p.wait(); m.terminate(); m.wait(); x.terminate(); x.wait()
     return ok
+
+
+def fills(name, w, h):
+    """The installer reaches every edge: no black of an empty screen beside it (its own darkest colour isn't black)."""
+    spots = [(2, 2), (w - 3, 6), (2, h - 3), (w - 3, h - 3), (w - 3, h // 2), (w // 2, h - 3)]
+    t = subprocess.run(['convert', name, '-format', ' '.join('%%[pixel:p{%d,%d}]' % s for s in spots), 'info:'], capture_output=True, text=True).stdout
+    return not any(k in t.replace('srgb', '').split() for k in ('black', '(0,0,0)')) and t.strip() != ''
 
 
 bad = []
@@ -81,6 +91,8 @@ with sync_playwright() as pw:
             if not app(mine, screen, more, w, h, scale):
                 bad.append('%s at %s' % (name, size))
                 continue
+            if not fills(mine, w, h):
+                bad.append('%s at %s (it does not fill the screen)' % (name, size))
             if js:
                 c = b.new_context(viewport={'width': round(w / scale), 'height': round(h / scale)}, device_scale_factor=scale, timezone_id='America/Chicago')
                 p = c.new_page()

@@ -111,6 +111,7 @@ pub enum Msg {
     PadStill,
     Begin,
     Anim,
+    ToZone,
     HoldOn,
     ToastOff(u32),
     Bt(News),
@@ -227,6 +228,9 @@ impl App {
             text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
         };
         let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives)];
+        if app::arg("--show").as_deref() == Some("time-all") {
+            first.push(after(900, Msg::ToZone));
+        }
         // Pictures (CI): --show SCREEN with something filled in, held still.
         match app::arg("--show") {
             Some(s) => a.show(&s),
@@ -511,6 +515,13 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Begin => {
             a.go(At::Welcome);
             return welcome(a);
+        }
+        // The full list opens at the zone that's picked.
+        Msg::ToZone => {
+            if let Some(i) = a.zones.iter().filter(|z| z.split('/').next() == Some(&a.region)).position(|z| *z == a.zone) {
+                let y = (190.0 + i as f32 * 58.0 - (a.size.height - 360.0) / 2.0).max(0.0);
+                return operation::scroll_to("page", iced::widget::scrollable::AbsoluteOffset { x: 0.0, y });
+            }
         }
         Msg::Anim => a.t = a.t.wrapping_add(1),
         Msg::ToastOff(n) => {
@@ -943,7 +954,13 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
             a.ask &= !a.none;
         }
         "sw-ask" => a.ask = !a.ask,
-        "tzmore" => a.all = !a.all,
+        "tzmore" => {
+            a.all = !a.all;
+            if a.all {
+                a.region = a.zone.split('/').next().unwrap_or("").into();
+                return after(80, Msg::ToZone);
+            }
+        }
         "install" => return begin_install(a),
         "restart" => return Task::perform(pc::beside(|| pc::restart(false)), |_| Msg::Nothing),
         "again" => {
