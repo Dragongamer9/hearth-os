@@ -226,8 +226,13 @@ pub fn candidates(skip: &[String]) -> Vec<String> {
         }
         all.push((name, partition));
     }
+    // The disk Hearth is being installed on (install.rs) is the installer's alone.
+    let busy = std::fs::read_to_string(crate::install::BUSY).unwrap_or_default().trim().to_string();
     for (name, partition) in all {
         let dev = format!("/dev/{name}");
+        if !busy.is_empty() && name.starts_with(&busy) {
+            continue;
+        }
         if hearth_disks.contains(&name) || skip.contains(&dev) {
             continue;
         }

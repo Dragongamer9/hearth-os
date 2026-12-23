@@ -75,9 +75,13 @@ pub fn group(name: &str) -> Option<u32> {
     })
 }
 
-/// The people with an account here (not the system's own accounts).
+/// The system comes with a stand-in person (this name, number 1000, no way to sign in): it holds the place, and the
+/// groups, of the PC's first person, who replaces it.
+pub const STAND_IN: &str = "hearth";
+
+/// The people with an account here (not the system's own accounts, nor the stand-in).
 pub fn people(etc: &Path) -> Vec<Person> {
-    all(etc).into_iter().filter(|p| (1000..60000).contains(&p.uid) && !p.shell.ends_with("nologin") && !p.shell.ends_with("/false")).collect()
+    all(etc).into_iter().filter(|p| p.name != STAND_IN && (1000..60000).contains(&p.uid) && !p.shell.ends_with("nologin") && !p.shell.ends_with("/false")).collect()
 }
 
 /// Writes a file whole, or not at all: a temporary one first, then renamed over it.
@@ -121,6 +125,9 @@ pub fn name_problem(name: &str) -> Option<&'static str> {
     if name.is_empty() {
         return Some("Type a name for the account.");
     }
+    if [STAND_IN, "admin", "system", "liveuser", "nogroup"].contains(&name) {
+        return Some("Hearth uses that name itself: pick another.");
+    }
     if name.len() > 31 {
         return Some("That's too long: 31 letters at most.");
     }
@@ -152,9 +159,10 @@ pub fn add(etc: &Path, new: &New) -> Result<Person, String> {
     }
     let hashed = hash(&new.password)?;
     let _lock = lock(etc).map_err(|e| e.to_string())?;
+    let not_it = |l: &&str| l.split(':').next() != Some(STAND_IN);
     let mut passwd = std::fs::read_to_string(etc.join("passwd")).map_err(|e| format!("the accounts can't be read ({e}): nothing changed"))?;
     let groups = std::fs::read_to_string(etc.join("group")).map_err(|e| format!("the groups can't be read ({e}): nothing changed"))?;
-    let mut shadow = match std::fs::read_to_string(etc.join("shadow")) {
+    let shadow = match std::fs::read_to_string(etc.join("shadow")) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(format!("the passwords can't be read ({e}): nothing changed")),
@@ -162,17 +170,27 @@ pub fn add(etc: &Path, new: &New) -> Result<Person, String> {
     if passwd.lines().chain(groups.lines()).any(|l| l.split(':').next() == Some(new.name.as_str())) {
         return Err(format!("There's already an account called {}.", new.name));
     }
+    // The stand-in goes, and its groups are the first person's.
+    let passwd_now = passwd;
+    let first = passwd_now.lines().any(|l| !not_it(&l));
+    passwd = passwd_now.lines().filter(not_it).map(|l| format!("{l}\n")).collect();
+    let groups: String = groups.lines().filter(not_it).map(|l| format!("{l}\n")).collect();
     let taken: Vec<u32> = passwd.lines().chain(groups.lines()).filter_map(|l| l.split(':').nth(2)?.parse().ok()).collect();
     let uid = (1000..60000).find(|n| !taken.contains(n)).ok_or("there's no room for another account")?;
-    for t in [&mut passwd, &mut shadow] {
-        if !t.is_empty() && !t.ends_with('\n') {
-            t.push('\n');
-        }
-    }
     passwd.push_str(&format!("{0}:x:{uid}:{uid}:{1}:/home/{0}:/bin/bash\n", new.name, new.full));
     let mut lines: Vec<String> = groups.lines().map(str::to_string).collect();
     for l in lines.iter_mut() {
-        let g = l.split(':').next().unwrap_or("").to_string();
+        let f: Vec<&str> = l.split(':').collect();
+        let g = f[0].to_string();
+        let mut members: Vec<&str> = f.get(3).unwrap_or(&"").split(',').filter(|m| !m.is_empty()).collect();
+        if first && members.contains(&STAND_IN) {
+            members.retain(|m| *m != STAND_IN);
+            if g != "wheel" || new.admin {
+                members.push(&new.name);
+            }
+            *l = format!("{}:{}:{}:{}", g, f.get(1).unwrap_or(&"x"), f.get(2).unwrap_or(&""), members.join(","));
+            continue;
+        }
         if GROUPS.contains(&g.as_str()) || (new.admin && g == "wheel") {
             let sep = if l.ends_with(':') { "" } else { "," };
             l.push_str(&format!("{sep}{}", new.name));
@@ -181,7 +199,7 @@ pub fn add(etc: &Path, new: &New) -> Result<Person, String> {
     lines.push(format!("{}:x:{uid}:", new.name));
     let days = crate::services::now_unix() / 86400;
     // A line left from an account that was removed goes.
-    let mut shadow: String = shadow.lines().filter(|l| l.split(':').next() != Some(new.name.as_str())).map(|l| format!("{l}\n")).collect();
+    let mut shadow: String = shadow.lines().filter(|l| not_it(l) && l.split(':').next() != Some(new.name.as_str())).map(|l| format!("{l}\n")).collect();
     shadow.push_str(&format!("{}:{hashed}:{days}:0:99999:7:::\n", new.name));
     write_whole(&etc.join("shadow"), &shadow, 0o600).map_err(|e| e.to_string())?;
     write_whole(&etc.join("group"), &(lines.join("\n") + "\n"), 0o644).map_err(|e| e.to_string())?;
@@ -274,8 +292,23 @@ mod tests {
     }
 
     #[test]
+    fn the_first_person_takes_the_stand_ins_place() {
+        let d = etc("standin");
+        std::fs::write(d.join("passwd"), "root:x:0:0:root:/root:/bin/sh\nhearth:x:1000:1000:Hearth:/home/hearth:/bin/bash\n").unwrap();
+        std::fs::write(d.join("group"), "wheel:x:10:hearth\nseat:x:45:greeter,hearth\nvideo:x:44:\nhearth:x:1000:\n").unwrap();
+        std::fs::write(d.join("shadow"), "root:!:1::::::\nhearth:!:1::::::\n").unwrap();
+        assert!(people(&d).is_empty());
+        let p = add(&d, &New { name: "sam".into(), admin: true, ..Default::default() }).unwrap();
+        assert_eq!((p.uid, p.gid), (1000, 1000));
+        assert_eq!(std::fs::read_to_string(d.join("group")).unwrap(), "wheel:x:10:sam\nseat:x:45:greeter,sam\nvideo:x:44:sam\nsam:x:1000:\n");
+        assert!(!std::fs::read_to_string(d.join("shadow")).unwrap().contains("hearth"));
+        assert!(!std::fs::read_to_string(d.join("passwd")).unwrap().contains("hearth"));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
     fn names() {
-        for bad in ["", "Chris", "1a", "a b", "a:b", "-a", &"a".repeat(32)] {
+        for bad in ["", "hearth", "Chris", "1a", "a b", "a:b", "-a", &"a".repeat(32)] {
             assert!(name_problem(bad).is_some(), "{bad}");
         }
         assert!(name_problem("chris-2_b").is_none());

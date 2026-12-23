@@ -7,10 +7,19 @@ license = "Apache-2.0 OR MIT"
 publish = false
 
 [dependencies]
+hearth-bootstate = { path = "../state" }
 libc = "0.2"
 # drive-letters.json, the same file the Debian edition writes (drives.rs)
 serde_json = "1"
-# passwords ("$6$", SHA-512 crypt)
+# Updates: the Store's list is signed (Ed25519) and every download checked (SHA-256).
+ed25519-dalek = "2"
+sha2 = "0.10"
+# Store parts of apps are .tar.gz files.
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+# The installer: the EFI partition's files, and passwords ("$6$", SHA-512 crypt).
+fatfs = { version = "0.3", default-features = false, features = ["std"] }
+fscommon = "0.1"
 sha-crypt = { version = "0.5", features = ["simple"] }
 
 [profile.release]
