@@ -54,9 +54,9 @@ class Installer:
     def settle(self, limit=6.0):
         """Reads until it has nothing more to say."""
         end, quiet = time.time() + limit, 0
-        while time.time() < end and quiet < 2:
+        while time.time() < end and quiet < 3:
             quiet = 0 if self.read() else quiet + 1
-            time.sleep(0.12)
+            time.sleep(0.15)
 
     def wait(self, screen, limit=15):
         end = time.time() + limit
@@ -121,11 +121,14 @@ class Installer:
             if self.focus == name:
                 return True
             d = self.way(name)
-            if not d:
+            for _ in range(5):          # (a screen that just changed says what's on it when it's drawn)
+                if d:
+                    break
+                time.sleep(0.5)
                 self.settle()
                 d = self.way(name)
             if not d:
-                return False
+                return self.focus == name
             was = self.focus
             self.press(d)
             for _ in range(8):
@@ -140,8 +143,9 @@ class Installer:
         """The middle of a control, slid into sight first when it's scrolled away; in the touch screen's own numbers."""
         for _ in range(14):
             self.settle(1.5)
-            if name not in self.stops:
-                return None
+            if name not in self.stops or name not in self.here:
+                time.sleep(0.4)
+                continue
             x, y, w, h, area = self.stops[name]
             top, tall = (self.boxes[area][1], self.boxes[area][3]) if area in self.boxes else (0, self.size[1])
             if top + 4 <= y + h / 2 <= top + tall - 4:
@@ -239,7 +243,7 @@ if HOW == 'keys':
     early = pc.run('[ -e /run/hearth/started-ok ] && ! pgrep -f hearth-install-app')
     check('it isn\'t called a good start before the installer is there', early[1] != 0)
 must(pc, 'the installer is on the screen', pc.until('grep -q installer /run/hearth/started-ok', 120), pc.run('tail -20 /run/log/login.log')[0])
-shot = lambda n: pc.picture('hearth-scratch-install-%s-%s' % (HOW, n))
+shot = lambda n: time.sleep(1.2) or pc.picture('hearth-scratch-install-%s-%s' % (HOW, n))
 if HOW == 'keys':
     who = pc.run('ps -eo user=,args= | grep -E "hearth-install-app|labwc" | grep -v grep')[0]
     check('the installer is root\'s and the window manager isn\'t', re.search(r'^root .*hearth-install-app', who, re.M) and re.search(r'^greeter .*labwc', who, re.M) and not re.search(r'^root +(/\S*/)?labwc', who, re.M), who)
@@ -251,8 +255,11 @@ else:
 # ---------------------------------------------------------------- Welcome
 app = Installer(pc, HOW)
 must(pc, 'the installer starts on Welcome', app.wait('welcome', 30), app.at)
+app.settle(4)
 check('it fills the screen', app.size == SIZE, app.size)
 check('it has something on it', shot('1-welcome') > 8)
+if HOW == 'pad':
+    check('the controller that was plugged in is there by itself', pc.shows('X-Box 360', 'connected'))
 app.everything('Welcome')
 app.do('lang')
 shot('1-language')

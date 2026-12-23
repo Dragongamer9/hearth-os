@@ -115,6 +115,7 @@ pub enum Msg {
     HoldOn,
     ToastOff(u32),
     Bt(News),
+    PadsAgain,
     Pads(Vec<String>),
     Drives(Option<Result<Value, String>>),
     Nets(Option<Wifi>),
@@ -189,6 +190,8 @@ pub struct App {
     pub error: String,
     told: String,
     still: bool,
+    /// The plugged in controllers are looked for again in a moment.
+    watching: bool,
 }
 
 pub fn gb(v: &Value) -> String {
@@ -225,7 +228,7 @@ impl App {
             picker: false, modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), drives: None, cur: 0, pick: None,
             wifi: None, scanning: false, joining: None, full: String::new(), user: String::new(), host: String::new(), pw: String::new(), pw2: String::new(), wifi_pw: String::new(), user_own: false, host_own: false,
             touched: Vec::new(), none: false, ask: false, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, all: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
-            text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
+            text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(), watching: false,
         };
         let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives)];
         if app::arg("--show").as_deref() == Some("time-all") {
@@ -514,7 +517,8 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Nothing => {}
         Msg::Begin => {
             a.go(At::Welcome);
-            return welcome(a);
+            let full = if app::flag("--window") { Task::none() } else { window::latest().and_then(|id| window::set_mode(id, window::Mode::Fullscreen)) };
+            return Task::batch([full, welcome(a)]);
         }
         // The full list opens at the zone that's picked.
         Msg::ToZone => {
@@ -591,7 +595,20 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
             }
             n => a.bt = Some(n),
         },
-        Msg::Pads(v) => a.wired = v,
+        Msg::Pads(v) => {
+            a.wired = v;
+            // one plugged in (or pulled out) while Welcome shows is there by itself
+            if a.at == At::Welcome && !a.watching {
+                a.watching = true;
+                return after(2000, Msg::PadsAgain);
+            }
+        }
+        Msg::PadsAgain => {
+            a.watching = false;
+            if a.at == At::Welcome {
+                return plugged();
+            }
+        }
         Msg::Drives(d) => {
             a.drives = Some(d.unwrap_or_else(|| Err("The drives in this PC couldn't be read.".into())));
             if a.at == At::Drive && !a.on_top() && !a.focus.starts_with("disk-") {
@@ -637,7 +654,11 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
 
 /// The Welcome screen looks for controllers for as long as it shows.
 fn welcome(_: &mut App) -> Task<Msg> {
-    Task::batch([Task::run(bt::start(), Msg::Bt), Task::perform(pc::beside(pc::pads), |p| Msg::Pads(p.unwrap_or_default()))])
+    Task::batch([Task::run(bt::start(), Msg::Bt), plugged()])
+}
+
+fn plugged() -> Task<Msg> {
+    Task::perform(pc::beside(pc::pads), |p| Msg::Pads(p.unwrap_or_default()))
 }
 
 fn scan(a: &mut App) -> Task<Msg> {
@@ -1029,8 +1050,10 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let mut w = app::window("hearth-install", (1280.0, 800.0), (640.0, 480.0));
-    // the only thing on the installer's screen
-    w.fullscreen = !app::flag("--window");
+    // The only thing on the installer's screen. There the window manager's own rule fills the screen by switching: a window that
+    // asked for it itself before was switched back to a small one. So it's asked for once it's up (Msg::Begin), which can only
+    // turn it on. Pictures ask at once.
+    w.fullscreen = app::arg("--show").is_some() && !app::flag("--window");
     iced::application(App::new, update, pages::view).title("Install Hearth OS").subscription(subscription).theme(theme).window(w).default_font(app::INTER).run()
 }
 
