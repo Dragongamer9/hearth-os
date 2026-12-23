@@ -277,11 +277,16 @@ fn sleeping(c: &mut Check) {
             continue;
         }
         let _ = fs::write("/sys/power/mem_sleep", way);
+        let _ = fs::write("/sys/power/pm_debug_messages", "1");
+        if way == "s2idle" {
+            // The keyboard wakes a PC whose own way is s2idle; this pretend one's isn't, so it's told to.
+            let _ = fs::write("/sys/devices/platform/i8042/serio0/power/wakeup", "enabled");
+        }
         let before = picture();
-        // The build machine wakes it: the first by the PC's power button (QEMU's monitor); the second by its clock.
+        // The build machine wakes it, through QEMU's monitor: the first as firmware does, the second by a key. (A
+        // pretend PC's clock and power button can't end that one: QEMU doesn't tell the kernel about them then.)
         tell_console(&format!("[hearth-devicecheck] {tell}: sleeping now"));
-        let args: &[&str] = if way == "deep" { &["now"] } else { &["now", "--wake", "6"] };
-        let said = out("/bin/hearth-sleep", args);
+        let said = out("/bin/hearth-sleep", &["now"]);
         tell_console(&format!("[hearth-devicecheck] {tell}: awake"));
         c.is(said.contains("SLEPT"), &format!("slept and woke ({way}): {}", said.replace('\n', " / ")));
         let same = until(15, || picture() == before);
@@ -311,7 +316,8 @@ fn main() {
     c.is(until(25, || Path::new("/run/hearth/devices-ready").exists()), "the PC's parts are ready");
     c.is(fs::metadata("/run/udev/control").is_ok_and(|m| m.file_type().is_socket()), "udev is running");
     let rules = out("/bin/udevadm", &["verify", "--no-style"]);
-    c.is(rules.contains("Fail: 0") || !rules.contains("Fail:"), &format!("udev's rules are all right: {}", rules.lines().rev().take(6).collect::<Vec<_>>().join(" / ")));
+    let failed = rules.lines().find_map(|l| l.trim().strip_prefix("Fail:")?.trim().parse::<u32>().ok());
+    c.is(failed == Some(0), &format!("udev's rules are all right: {}", rules.lines().rev().take(6).collect::<Vec<_>>().join(" / ")));
     let named = list("/sys/bus/pci/devices").iter().any(|d| out("/bin/udevadm", &["info", "--query=property", &format!("--path=/sys/bus/pci/devices/{d}")]).contains("ID_VENDOR_FROM_DATABASE="));
     c.is(named, "the hardware database is read (a part's maker by name)");
     nodes(&mut c);
