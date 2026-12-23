@@ -5,6 +5,7 @@
 # nothing of it goes into Hearth.   40-games.sh OUT
 set -euo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; top="$PWD"
+[ -s "$out/initramfs.cpio.gz" ] || { echo "the system was not put together"; exit 1; }
 conf() { sed -n "s/^$1 = //p" "$here/games/versions.conf"; }
 w="$(mktemp -d)"; trap 'rm -rf "$w"' EXIT; t="$w/drive/t"; mkdir -p "$t"
 sudo dpkg --add-architecture i386; sudo apt-get update -qq
