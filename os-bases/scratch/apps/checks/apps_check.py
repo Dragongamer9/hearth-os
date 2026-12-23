@@ -174,7 +174,7 @@ def media():
             continue
         code, text = run(['gst-launch-1.0', '-q', 'playbin3', 'uri=file://' + f, 'video-sink=fakesink', 'audio-sink=fakesink'], 90, env=person_env(GST_REGISTRY='/tmp/media/registry'))
         say(code == 0 and 'ERROR' not in text, 'GStreamer plays ' + name, last(text))
-    want = 'avdec_h264 avdec_h265 avdec_aac avdec_mp3 vp9dec opusdec vorbisdec flacdec matroskademux qtdemux pulsesink autoaudiosink glimagesink waylandsink'.split()
+    want = 'avdec_h264 avdec_h265 avdec_aac avdec_mp3 vp9dec opusdec vorbisdec flacdec matroskademux qtdemux pulsesink autoaudiosink glimagesink waylandsink pipewiresrc'.split()
     miss = [e for e in want if run(['gst-inspect-1.0', '--exists', e], 30, env=person_env(GST_REGISTRY='/tmp/media/registry'))[0] != 0]
     say(not miss, 'what plays video and sound', 'missing: ' + ' '.join(miss) if miss else ' '.join(want))
     code, text = run(['ffmpeg', '-hide_banner', '-hwaccels'], 20)

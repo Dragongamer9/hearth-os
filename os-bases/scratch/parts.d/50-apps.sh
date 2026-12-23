@@ -20,7 +20,7 @@ for d in dbus-1/services dbus-1/system-services dbus-1/system.d polkit-1/actions
 rm -rf "$root/usr/libexec/installed-tests" "$root/usr/share/glib-2.0/codegen" "$root/usr/share/icons/Adwaita/cursors.src"
 ap_bin ffmpeg ffprobe gst-launch-1.0 gst-inspect-1.0 gst-play-1.0 gst-discoverer-1.0 gio gdbus gsettings glib-compile-schemas gdk-pixbuf-query-loaders \
   update-mime-database update-desktop-database desktop-file-validate desktop-file-install gtk-update-icon-cache gtk-launch notify-send \
-  gpg gpgv gpgconf gpg-agent gpg-connect-agent gpgsm ostree flatpak xdg-dbus-proxy fusermount3 appstreamcli bsdtar
+  gpg gpgv gpgconf gpg-agent gpg-connect-agent gpgsm ostree flatpak xdg-dbus-proxy fusermount3 appstreamcli bsdtar wf-recorder
 [ -x "$sys/usr/bin/bwrap" ] && cp -a "$sys/usr/bin/bwrap" "$root/bin/" || ap_warn "bubblewrap isn't built (the games part): Flatpak apps can't start"
 # FUSE: an AppImage mounts itself as you, which needs fusermount3 to be root's (setuid); the older name is the same program.
 if [ -e "$root/bin/fusermount3" ]; then
