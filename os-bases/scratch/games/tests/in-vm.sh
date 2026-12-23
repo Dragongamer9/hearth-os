@@ -58,7 +58,7 @@ if [ -x /bin/Xwayland ] && [ -x /bin/tar ]; then
 unset VK_DRIVER_FILES LD_LIBRARY_PATH; export DISABLE_GAMESCOPE_WSI=1
 picture() { if [ $gs = 0 ]; then gamescopectl screenshot $D/back/\$1.png; sleep 3; else $C/xshot $D/back/\$1.ppm; fi; }
 hearth-steam run -cef-disable-gpu -nobreakpad > $D/back/steam.log 2>&1 & p=\$!
-s=0; while [ \$s -lt 110 ]; do sleep 10; s=\$((s+1)); $C/xnames > $D/back/windows.txt 2>&1
+s=0; while [ \$s -lt 110 ]; do sleep 10; s=\$((s+1)); $C/xnames > $D/back/windows.txt 2>&1; { echo "-- \$((s*10)) s"; cat $D/back/windows.txt; ps -eo pid,ppid,stat,args | grep -i '[s]team' | cut -c1-110 | head -12; } >> $D/back/steam-steps.log
   kill -0 \$p 2>/dev/null || { echo "Steam ended by itself after \$((s*10)) s"; break; }
   [ \$s = 30 ] && picture steam-5min
   if grep -qiE 'shown Sign in to Steam' $D/back/windows.txt; then sleep 30; picture steam; echo SIGN-IN; break; fi

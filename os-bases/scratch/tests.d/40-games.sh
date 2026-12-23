@@ -42,7 +42,7 @@ timeout 3600 qemu-system-x86_64 "${accel[@]}" -m 9216 -smp 4 -display none -vga 
 mkdir -p "$w/back"; debugfs -R "rdump /back $w/back" "$w/drive.img" >/dev/null 2>&1 || true
 shopt -s nullglob; pics=("$w"/back/back/*.png "$w"/back/back/*.bmp "$w"/back/back/*.ppm)
 if [ ${#pics[@]} -gt 0 ]; then montage -label '%t' "${pics[@]}" -tile 2x -geometry 960x600+8+8 "$top/hearth-scratch-games.png" || true; fi
-for l in "$w"/back/back/*.log "$w"/back/back/*.txt; do echo "=== $(basename "$l")"; tail -c 40000 "$l"; done > "$top/test-40-games-logs.log"
+for l in "$w"/back/back/*.log "$w"/back/back/*.txt; do echo "=== $(basename "$l")"; awk '{k = $0; sub(/^\[[^]]*\] */, "", k); sub(/^\[[^]]*\] */, "", k)} !s[k]++' "$l" | grep -av 'crash key\|Set percent' | tail -c 60000; done > "$top/test-40-games-logs.log"
 log="$top/test-40-games-boot.log"; tr -d '\r' < "$log" | grep -a '^GAMES\|^   ' | head -150 || true
 grep -a '^GAMES' "$log" | tr -d '\r' | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Games::/'; echo
 grep -aq '^GAMES DONE' "$log" || { echo "the test didn't finish:"; tail -30 "$log" | tr -d '\r'; exit 1; }
