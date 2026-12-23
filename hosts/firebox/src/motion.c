@@ -409,7 +409,7 @@ sync_buffer(struct ghost *ghost, int *count, struct wlr_scene_buffer *from, int 
 }
 
 static void
-sync_node(struct ghost *ghost, int *count, struct wlr_scene_node *node, int x, int y)
+sync_node(struct ghost *ghost, int *count, struct wlr_scene_node *node, int x, int y, bool closing)
 {
 	switch (node->type) {
 	case WLR_SCENE_NODE_TREE: {
@@ -417,8 +417,10 @@ sync_node(struct ghost *ghost, int *count, struct wlr_scene_node *node, int x, i
 		struct wlr_scene_node *child;
 		wl_list_for_each(child, &tree->children, link) {
 			/* A window's blurs are off because this module turned them off (view_hide) */
-			if (child->enabled || child->type == WLR_SCENE_NODE_BLUR) {
-				sync_node(ghost, count, child, x + child->x, y + child->y);
+			/* A closing window's surfaces were switched off by its unmap, moments ago; their pictures are still there */
+			if (child->enabled || child->type == WLR_SCENE_NODE_BLUR
+					|| (closing && child->type == WLR_SCENE_NODE_TREE)) {
+				sync_node(ghost, count, child, x + child->x, y + child->y, closing);
 			}
 		}
 		break;
@@ -468,7 +470,7 @@ sync_node(struct ghost *ghost, int *count, struct wlr_scene_node *node, int x, i
 
 /* The ghost shows the window as it is now: its frame, then its content, whether or not they're hidden */
 static void
-ghost_sync(struct ghost *ghost, struct view *view)
+ghost_sync(struct ghost *ghost, struct view *view, bool closing)
 {
 	if (!ghost->tree) {
 		return;
@@ -476,11 +478,11 @@ ghost_sync(struct ghost *ghost, struct view *view)
 	int count = 0;
 	if (view->ssd) {
 		struct wlr_scene_node *node = &view->ssd->tree->node;
-		sync_node(ghost, &count, node, node->x, node->y);
+		sync_node(ghost, &count, node, node->x, node->y, false);
 	}
 	if (view->content_tree && !view->shaded) {
 		struct wlr_scene_node *node = &view->content_tree->node;
-		sync_node(ghost, &count, node, node->x, node->y);
+		sync_node(ghost, &count, node, node->x, node->y, closing);
 	}
 	while (ghost->nr_items > count) {
 		wlr_scene_node_destroy(ghost->items[--ghost->nr_items].node);
@@ -951,7 +953,7 @@ motion_view_hiding(struct view *view)
 	if (!m) {
 		return;
 	}
-	ghost_sync(&m->now, view);
+	ghost_sync(&m->now, view, kind == MOTION_CLOSE);
 	ghost_apply(&m->now, from, alpha, NULL);
 	m->from = m->shown = from;
 	m->from_alpha = m->shown_alpha = alpha;
@@ -988,7 +990,7 @@ motion_view_glide(struct view *view)
 	m->from_alpha = m->shown_alpha = alpha;
 	if (ghost_start(&m->before, view->scene_tree->node.parent)) {
 		wlr_scene_node_place_above(&m->before.tree->node, &m->now.tree->node);
-		ghost_sync(&m->before, view);
+		ghost_sync(&m->before, view, false);
 	}
 	view->motion = m;
 }
@@ -1109,7 +1111,7 @@ motion_switch_begin(struct workspace *from, struct workspace *to)
 			}
 			m = motion_new(MOTION_SWITCH_OUT, view, state.out_tree, SLOW);
 			if (m) {
-				ghost_sync(&m->now, view);
+				ghost_sync(&m->now, view, false);
 				m->view = NULL;
 			}
 		}
@@ -1168,7 +1170,7 @@ motion_step(struct motion *m, int64_t now)
 		wlr_scene_node_place_below(&m->now.tree->node, &view->scene_tree->node);
 	}
 	if (m->live) {
-		ghost_sync(&m->now, view);
+		ghost_sync(&m->now, view, false);
 		view_hide(view, true);
 	}
 

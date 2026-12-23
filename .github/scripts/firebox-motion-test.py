@@ -368,7 +368,16 @@ def looks():
 def input_works():
     # ---- a click, and a key, in the middle of an animation
     got = '/tmp/motion-got'
-    listen = 'stty raw -echo; printf "\\033[?1000h"; dd bs=1 count=6 2>/dev/null | od -An -v -tu1 > %s.part; date +%%s%%N > %s.time; mv %s.part %s; sleep 600' % (got, got, got, got)
+    listen = 'stty raw -echo; printf "\\033[?1000h"; touch /tmp/motion-ready; dd bs=1 count=6 2>/dev/null | od -An -v -tu1 > %s.part; date +%%s%%N > %s.time; mv %s.part %s; sleep 600' % (got, got, got, got)
+
+    def ready():
+        for _ in range(100):
+            if os.path.exists('/tmp/motion-ready'):
+                os.unlink('/tmp/motion-ready')
+                time.sleep(0.1)
+                return
+            time.sleep(0.02)
+        say(False, 'the listening app', 'never got ready')
 
     def landed(name, t, kind):
         for _ in range(60):
@@ -379,13 +388,14 @@ def input_works():
         data = open(got).read().split() if os.path.exists(got) else []
         say(bool(still) and data[:4] == ['27', '91', '77', '32'], name, 'the app got %s, still moving: %s' % (' '.join(data), bool(still)))
 
-    for f in (got, got + '.part'):
+    conf('blur=0\nanimations=slow\n')
+    for f in (got, got + '.part', '/tmp/motion-ready'):
         if os.path.exists(f):
             os.unlink(f)
     t = now()
     window('2060ff', 'clicked', '640x360', listen)
     started('open', t)
-    time.sleep(0.5)
+    ready()
     mouse('to', W // 2, H // 2, 'click', 272)
     landed('a click while the window opens', t, 'open')
     settle()
@@ -393,7 +403,7 @@ def input_works():
     close_all()
 
     window('2060ff', 'clicked', '640x360', listen)
-    time.sleep(1)
+    ready()
     settle()
     t = now()
     key('F2')
@@ -407,9 +417,9 @@ def input_works():
 
     os.unlink(got) if os.path.exists(got) else None
     t = now()
-    window('2060ff', 'typed', '640x360', 'stty raw -echo; dd bs=1 count=1 2>/dev/null | od -An -tx1 > %s.part; mv %s.part %s; sleep 600' % (got, got, got))
+    window('2060ff', 'typed', '640x360', 'stty raw -echo; touch /tmp/motion-ready; dd bs=1 count=1 2>/dev/null | od -An -tx1 > %s.part; mv %s.part %s; sleep 600' % (got, got, got))
     started('open', t)
-    time.sleep(0.5)
+    ready()
     run('wtype', 'x')
     for _ in range(40):
         if os.path.exists(got):
@@ -419,6 +429,7 @@ def input_works():
     data = open(got).read().split() if os.path.exists(got) else []
     say(still and data == ['78'], 'a key while the window opens', 'the app got %s, still moving: %s' % (data, still))
     settle()
+    conf('blur=0\nanimations=normal\n')
 
 
 def rest():
