@@ -494,10 +494,18 @@ pub fn spawn(cmd: Vec<String>) -> impl Future<Output = Output> + Send + 'static 
     async move { rx.await.unwrap_or(Output { ok: false, code: -1, out: String::new(), err: "it stopped".into() }) }
 }
 
+/// A program that was started and isn't waited for: collected on its own thread when it ends. Dropping a `Child` doesn't
+/// do that, so each one stayed behind as a zombie until the app closed (the owner's laptop, Dec 2026).
+pub fn reap(mut child: std::process::Child) {
+    let _ = std::thread::Builder::new().name("hearth-ui-reap".into()).stack_size(64 * 1024).spawn(move || {
+        let _ = child.wait();
+    });
+}
+
 /// Starts a program and doesn't wait (opening a folder, rebooting).
 pub fn detached(cmd: &[&str]) {
     if let Some((p, a)) = cmd.split_first() {
-        let _ = Command::new(p).args(a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        let _ = Command::new(p).args(a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(reap);
     }
 }
 

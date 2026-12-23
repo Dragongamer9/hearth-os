@@ -313,6 +313,7 @@ fn to_command_center(app: &App, n: u64) -> Result<String, String> {
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .spawn()
+            .map(hearth_ui::run::reap)
             .map_err(|_| "The Hearth AI Command Center isn't installed.".to_string())?;
     }
     Ok(branch)

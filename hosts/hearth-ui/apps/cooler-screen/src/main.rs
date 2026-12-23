@@ -433,7 +433,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     save(a, json!({ "faces": order, "off": off }));
                     a.said = format!("{} shows on the cooler now", conf::FACES.iter().find(|x| x.0 == f).map(|x| x.1).unwrap_or("It"));
                     // the service starts its turns again from the first face
-                    let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn();
+                    let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn().map(hearth_ui::run::reap);
                     return Task::none();
                 }
             }
@@ -441,7 +441,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             // again on the cooler from the first one (what While you play shows comes back by itself with a game)
             if let Some(first) = a.conf.order.iter().find(|f| !a.conf.off.contains(f) && f.as_str() != "game") {
                 a.said = format!("{} shows on the cooler now", conf::FACES.iter().find(|x| x.0 == first.as_str()).map(|x| x.1).unwrap_or("Your first face"));
-                let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn();
+                let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn().map(hearth_ui::run::reap);
             } else {
                 a.said = "Every face is off: turn one on in Faces to show it on the cooler".into();
             }
@@ -456,10 +456,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::OpenStoreParts => {
-            let _ = std::process::Command::new("sh").args(["-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-store-app --page parts"]).spawn();
+            let _ = std::process::Command::new("sh").args(["-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-store-app --page parts"]).spawn().map(hearth_ui::run::reap);
         }
         Msg::OpenSettings => {
-            let _ = std::process::Command::new("hearth-settings-app").args(["--page", "cooler-screen"]).spawn();
+            let _ = std::process::Command::new("hearth-settings-app").args(["--page", "cooler-screen"]).spawn().map(hearth_ui::run::reap);
         }
         Msg::Focus(i) => a.focus = i,
         Msg::Pad(b) => {

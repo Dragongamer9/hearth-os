@@ -413,7 +413,7 @@ pub fn store_command(p: &Part) -> Vec<String> {
 /// Opens a Store app (its Store copy, through hearth-part), not waiting for it.
 pub fn store_launch(p: &Part) -> bool {
     let c = store_command(p);
-    std::process::Command::new(&c[0]).args(&c[1..]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().is_ok()
+    std::process::Command::new(&c[0]).args(&c[1..]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_ui::run::reap).is_ok()
 }
 
 fn bin_dir() -> PathBuf {

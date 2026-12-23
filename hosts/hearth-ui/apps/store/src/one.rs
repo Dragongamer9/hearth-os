@@ -610,7 +610,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         M::Tick => {}
         M::OpenUrl(u) => {
             if u.starts_with("https://") {
-                let _ = std::process::Command::new("xdg-open").arg(u).spawn();
+                let _ = std::process::Command::new("xdg-open").arg(u).spawn().map(hearth_ui::run::reap);
             }
         }
         M::FindWord(w) => {
@@ -619,7 +619,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::CheckNow => return Task::batch([Task::done(Msg::TryAgain), have()]),
         M::FlatOpen(id) => {
-            if fh::valid_id(&id) && std::process::Command::new("flatpak").args(["run", &id]).spawn().is_err() {
+            if fh::valid_id(&id) && std::process::Command::new("flatpak").args(["run", &id]).spawn().map(hearth_ui::run::reap).is_err() {
                 a.note = "Flatpak couldn't start it.".into();
                 a.note_bad = true;
             }

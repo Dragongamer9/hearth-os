@@ -95,7 +95,7 @@ pub fn tell(h: &Hot, unit_f: bool) {
         Hot::PumpStopped => ("critical", "Your cooler's pump isn't turning. Save your work and turn the PC off before it overheats.".to_string()),
         Hot::Part(..) => ("normal", match busiest() { Some(p) => format!("{p} is using the most right now."), None => String::new() }),
     };
-    let _ = std::process::Command::new("notify-send").args(["-a", "Hearth Cooler Screen", "-u", urgency, &h.words(unit_f), &body]).spawn();
+    let _ = std::process::Command::new("notify-send").args(["-a", "Hearth Cooler Screen", "-u", urgency, &h.words(unit_f), &body]).spawn().map(hearth_ui::run::reap);
 }
 
 #[cfg(test)]

@@ -1589,7 +1589,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             Task::batch([update(a, Msg::Refresh), work(move || (id.clone(), link::remote(&id)), |(i, r)| Msg::Remote(i, r))])
         }
         Msg::OpenStore => {
-            if std::process::Command::new("hearth-store-app").args(["--page", "updates"]).spawn().is_err() {
+            let opened = std::process::Command::new("hearth-store-app").args(["--page", "updates"]).spawn().map(|mut c| { std::thread::spawn(move || c.wait()); });
+            if opened.is_err() {
                 a.note = Some("Hearth Store couldn't open. Open it from the app menu, then Updates.".into());
             }
             Task::none()
