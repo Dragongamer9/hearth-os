@@ -7,11 +7,13 @@ conf="$1"; report="${2:-/dev/stdout}"
 make -s x86_64_defconfig
 make -s kvm_guest.config
 wanted() { awk -v how="$1" '$1==how{for(i=2;i<=NF;i++) print $i}' "$conf"; }
-state() { scripts/config --state "$1"; }
-wanted enable | sed 's/^/--enable /' | xargs scripts/config
-wanted module | sed 's/^/--module /' | xargs scripts/config
-wanted disable | sed 's/^/--disable /' | xargs scripts/config
-awk '$1=="value"{print "--set-val", $2, $3} $1=="text"{print "--set-str", $2, $3}' "$conf" | xargs scripts/config
+# -k: some switches have small letters in them (MT76x2E)
+set_() { scripts/config -k "$@"; }
+state() { scripts/config -k --state "$1"; }
+wanted enable | sed 's/^/--enable /' | xargs scripts/config -k
+wanted module | sed 's/^/--module /' | xargs scripts/config -k
+wanted disable | sed 's/^/--disable /' | xargs scripts/config -k
+awk '$1=="value"{print "--set-val", $2, $3} $1=="text"{print "--set-str", $2, $3}' "$conf" | xargs scripts/config -k
 make -s olddefconfig 2>/dev/null
 # Some are on/off only (can't be a module), and some only appear once others are on: ask again for those that aren't there yet.
 for _ in 1 2 3; do
@@ -19,10 +21,10 @@ for _ in 1 2 3; do
   for s in $(wanted enable); do [ "$(state "$s")" = y ] || again+=(--enable "$s"); done
   for s in $(wanted module); do case "$(state "$s")" in m|y) ;; *) again+=(--module "$s") ;; esac; done
   [ ${#again[@]} -eq 0 ] && break
-  scripts/config "${again[@]}"; make -s olddefconfig 2>/dev/null
+  set_ "${again[@]}"; make -s olddefconfig 2>/dev/null
 done
 again=(); for s in $(wanted module); do case "$(state "$s")" in m|y) ;; *) again+=(--enable "$s") ;; esac; done
-[ ${#again[@]} -eq 0 ] || { scripts/config "${again[@]}"; make -s olddefconfig 2>/dev/null; }
+[ ${#again[@]} -eq 0 ] || { set_ "${again[@]}"; make -s olddefconfig 2>/dev/null; }
 all="$(mktemp)"
 find . -name 'Kconfig*' -print0 | xargs -0 grep -hE '^[[:space:]]*(menu)?config[[:space:]]+[A-Za-z0-9_]+' | awk '{print $2}' | sort -u > "$all"
 gone=(); off=(); part=()
