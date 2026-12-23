@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 302,
+  "serial": 303,
   "apps": [
     {
       "id": "command-center",
@@ -2768,15 +2768,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-trivet",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-trivet",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-trivet-1.18.3/hearth-trivet-1.18.3.tar.gz",
-        "sha256": "9b3cbf7e362ffcd7ed72e46ccfdcdadbb649dd40e24460a8a21dcd2690884c34",
-        "size": 2792352,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-trivet-1.18.4/hearth-trivet-1.18.4.tar.gz",
+        "sha256": "bb4c342d8ef256811f0b45c2edfa87ccf926ed1da5382b79a89755599ad66f4c",
+        "size": 2824134,
         "notes": [
-          "ChatGPT's sign-in no longer freezes",
-          "A sign-in that sits now says so, with Reload, Start over and Cancel"
+          "Edit layout: move, size, hide and add back any part",
+          "Its chats step aside while you edit"
         ]
       },
       "group": "apps",
