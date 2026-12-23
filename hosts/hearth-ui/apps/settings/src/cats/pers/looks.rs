@@ -72,7 +72,7 @@ pub fn name_of(sh: &Shared, f: &str) -> String {
 pub fn cur_look(sh: &Shared) -> String {
     let l = sh.d_str("look");
     let pal = hearth_ui::theme::palette_map();
-    if !l.is_empty() && pal.get(&l).and_then(|v| v.get("dark")).map(|d| d.is_object()).unwrap_or(false) { l } else { "hearth".into() }
+    if !l.is_empty() && pal.get(&l).and_then(|v| v.get("dark")).map(|d| d.is_object()).unwrap_or(false) { l } else { "steam".into() } // (what Mantel and hearth-ui's theme.rs draw when none was picked)
 }
 pub fn look_label(sh: &Shared) -> String {
     let pal = hearth_ui::theme::palette_map();
@@ -538,7 +538,7 @@ pub fn appearance(a: &App) -> E<'_> {
     let cur_mode = sh.d_str("mode");
     let cur_accent = sh.d_str("accent").to_lowercase();
     let mut c = crate::widgets::Secs::on(a, st.skip);
-    c = c.push(t("Hearth's look for the whole desktop: KDE's Global Theme, its colours and Hearth's apps all follow it. A Global Theme you pick in KDE's System Settings shows here too.", sz(14.0), p.muted));
+    c = c.push(t(if plasma { "Hearth's look for the whole desktop: KDE's Global Theme, its colours and Hearth's apps all follow it. A Global Theme you pick in KDE's System Settings shows here too." } else { "Hearth's look for the whole desktop: Mantel, window frames and every Hearth app follow it." }, sz(14.0), p.muted));
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.msg_bad));
     }

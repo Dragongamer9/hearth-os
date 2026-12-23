@@ -607,6 +607,12 @@ fn queue_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     c.push(said(&p, &s.say)).into()
 }
 
+/// Whether this system can talk to scanners at all (SANE's scanimage is there).
+fn can_scan() -> bool {
+    ["/usr/bin/scanimage", "/bin/scanimage"].iter().any(|p| std::path::Path::new(p).exists())
+}
+const NO_SCAN: (&str, &str) = ("Scanners don't work on this Hearth yet", "The part that talks to scanners (SANE) isn't in it. A printer's own app, or its web page, can still scan");
+
 fn scanners_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     let p = sh.p;
     let mut c = crate::secs::Plain::new(0).spacing(10.0);
@@ -618,7 +624,7 @@ fn scanners_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     c = c.push(head(&p, title));
     if let Some(l) = &s.scanners {
         if l.is_empty() {
-            c = c.push(info_row(&p, G::Info, "Nothing answered", "Turn the scanner on and plug it in, or put it on the same network. Many printers with a scanner show up here"));
+            c = c.push(if can_scan() { info_row(&p, G::Info, "Nothing answered", "Turn the scanner on and plug it in, or put it on the same network. Many printers with a scanner show up here") } else { info_row(&p, G::Info, NO_SCAN.0, NO_SCAN.1) });
         }
         for sc in l {
             let dev = kit::st(sc, "device");
@@ -629,7 +635,9 @@ fn scanners_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
             c = c.push(chip_row(&p, G::Grid, kit::st(sc, "name"), sub, if works { "Works" } else { "" }, "ok", Some(M::ScanTest(dev.clone()))));
         }
     }
-    c = c.push(press(&p, G::Update, "Look again", "", Some(M::Look)));
+    if can_scan() {
+        c = c.push(press(&p, G::Update, "Look again", "", Some(M::Look)));
+    }
     c = c.push(go_row(&p, G::Folder, "Scan to PDF", "Several pages into one PDF", M::Go("scan-pdf")));
     if let Some(h) = &s.picture {
         c = c.push(container(image(h.clone()).width(Length::Fill).height(Length::Fixed(312.0))).padding(14.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), None)));
@@ -657,7 +665,7 @@ fn pdf_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     }));
     if let Some(l) = list {
         if l.is_empty() {
-            c = c.push(info_row(&p, G::Info, "Nothing answered", "Turn the scanner on and plug it in, or put it on the same network"));
+            c = c.push(if can_scan() { info_row(&p, G::Info, "Nothing answered", "Turn the scanner on and plug it in, or put it on the same network") } else { info_row(&p, G::Info, NO_SCAN.0, NO_SCAN.1) });
         } else {
             let cur = l.iter().find(|x| kit::st(x, "device") == s.device).map(|x| kit::st(x, "name")).unwrap_or_default();
             c = c.push(dropdown(&p, G::Grid, "Scanner", "", cur, s.open == "scanner", M::Pdf("scanner"), l.iter().map(|x| (kit::st(x, "name"), kit::st(x, "device") == s.device, M::Device(kit::st(x, "device")))).collect()));

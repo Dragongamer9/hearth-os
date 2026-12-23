@@ -8,3 +8,5 @@ done
 cp src/evdev/*.py src/evdev/py.typed "$sp/evdev/"
 PYTHONPATH="$sp" "$out/bin/hearth-python3" -B src/evdev/genecodes_py.py > ecodes.py </dev/null && cp ecodes.py "$sp/evdev/ecodes.py"
 "$out/bin/hearth-python3" -B -c 'import evdev; print("evdev:", evdev.ecodes.KEY[30], len(evdev.ecodes.KEY), "keys")' </dev/null
+# (its archive has its files for their owner only: everybody runs Hearth's helpers)
+chmod -R a+rX "$sp/evdev"

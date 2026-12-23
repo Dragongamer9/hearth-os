@@ -33,11 +33,15 @@ for t in x/xterm x/xterm-256color l/linux v/vt100 d/dumb s/screen s/screen-256co
   [ -e "$sys/usr/share/terminfo/$t" ] && mkdir -p "$root/usr/share/terminfo/${t%/*}" && cp -aL "$sys/usr/share/terminfo/$t" "$root/usr/share/terminfo/$t"
 done
 
+# Accents typed with two keys (´ then e), and what each language's keyboard composes: libX11's tables, which Qt and xkbcommon read.
+[ -d "$sys/usr/share/X11/locale" ] && mkdir -p "$root/usr/share/X11" && cp -a "$sys/usr/share/X11/locale" "$root/usr/share/X11/"
+
 # --- Python: its library without tests, the parts for building and drawing windows, and compiled ahead (/usr can't be written later)
 rm -rf "$root/usr/lib/python3.13"; cp -a "$sys/usr/lib/python3.13" "$root/usr/lib/"
 (cd "$root/usr/lib/python3.13" && rm -rf test idlelib tkinter turtledemo turtle.py ensurepip lib2to3 pydoc_data config-3.13* && find . -name __pycache__ -prune -exec rm -rf {} + && find . -name '*.a' -delete)
 cp -a "$sys/usr/bin/python3.13" "$root/bin/"; ln -sf python3.13 "$root/bin/python3"; ln -sf python3.13 "$root/bin/python"
 "$out/host/python/bin/python3" -m compileall -q -j"$jobs" --invalidation-mode unchecked-hash -s "$root" "$root/usr/lib/python3.13" >/dev/null || echo "::warning title=The qt part::some of Python's library didn't compile ahead"
+chmod -R a+rX "$root/usr/lib/python3.13"
 mkdir -p "$root/usr/lib/girepository-1.0" && cp -a "$sys"/usr/lib/girepository-1.0/*.typelib "$root/usr/lib/girepository-1.0/"
 [ -d "$sys/usr/lib/gio" ] && mkdir -p "$root/usr/lib/gio" && cp -a "$sys/usr/lib/gio/." "$root/usr/lib/gio/"
 

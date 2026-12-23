@@ -7,7 +7,7 @@ on:
     paths: ['.github/workflows/scratch-qt-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-qt-use, cancel-in-progress: true }
-env: { FROM: "51425469554" }   # try 4
+env: { FROM: "51425469554" }   # try 7
 jobs:
   use:
     runs-on: ubuntu-24.04
@@ -32,6 +32,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Mantel, used
+        env: { USE_CPU: "1" }
         run: bash os-bases/scratch/tests.d/32-qt-desktop.sh out
       - name: The pictures, on the draft release hearth-scratch-pictures
         if: always()

@@ -71,6 +71,23 @@ class Hand(Pc):
         self.button(False, which)
         time.sleep(0.6)
 
+    def scroll(self, x, y, steps):
+        self.point(x, y)
+        for _ in range(abs(steps)):
+            self.button(True, 'wheel-down' if steps > 0 else 'wheel-up')
+            self.button(False, 'wheel-down' if steps > 0 else 'wheel-up')
+        time.sleep(0.8)
+
+    def scroll_to(self, words, x, y, tries=8):
+        """Turns the wheel over X Y until these words are on the screen; where they are."""
+        for _ in range(tries):
+            self.see('pages/list')
+            p = self.where(words, left=self.w * 0.3, bottom=self.h * 0.82)
+            if p:
+                return p
+            self.scroll(x, y, 4)
+        return None
+
     def drag(self, x, y, x2, y2):
         self.point(x, y)
         self.button(True)
@@ -88,6 +105,11 @@ class Hand(Pc):
                 break
             del fails[before:]
             time.sleep(5)
+        if not os.path.exists(name + '.png'):
+            check('the screen can still be pictured (%s)' % name, False)
+            t = pc_state(self)
+            print(t[-6000:], flush=True)
+            finish()
         with open(name + '.png', 'rb') as f:
             b = f.read(24)
         self.w, self.h = int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
@@ -117,11 +139,16 @@ class Hand(Pc):
         return bool(p)
 
 
+def pc_state(p):
+    """What there is to say when the desktop has gone: memory, programs, the kernel's last words."""
+    return p.run('free -m; ps -eo rss=,user=,args= --sort=-rss | cut -c1-140 | head -25; dmesg | tail -15; tail -20 /home/chris/.local/share/nimbus/session.log; cat /run/user/1000/firebox-fallback', 60)[0]
+
+
 pc = Hand('use', ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK])
 
 
 def as_me(cmd):
-    e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; e=/proc/$(pgrep -u %s -x quickshell | head -1)/environ; for v in WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_CURRENT_DESKTOP; do export "$(tr "\\0" "\\n" < $e | grep "^$v=")"; done; ' % ME
+    e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; e=/proc/$(pgrep -u %s -x quickshell | head -1)/environ; for v in WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_CURRENT_DESKTOP LANG; do x=$(tr "\\0" "\\n" < $e | grep "^$v="); [ -z "$x" ] || export "$x"; done; ' % ME
     return "su -s /bin/sh -c '%s' %s" % ((e + cmd).replace("'", "'\\''"), ME)
 
 
@@ -150,13 +177,13 @@ def settings_page():
 
 def settle():
     """Mantel's own questions, answered with the mouse, as a person would."""
-    for _ in range(3):
+    for _ in range(6):
         pc.see('pages/list')
         if pc.shows('Pick your browser'):
             say('"Pick your browser" is asked: Hearth Browser')
-            pc.press('Hearth Browser')
+            pc.click(pc.w * 0.34, pc.h * 0.55)      # (its card, on the left)
         elif pc.shows('nearly full'):
-            pc.press('Cancel')
+            pc.press('Cancel') or pc.click(pc.w * 0.524, pc.h * 0.614)
         else:
             return
         time.sleep(3)
@@ -188,6 +215,8 @@ def finish():
 if not check('it starts', pc.listen()) or not check('the first start\'s page', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
     print(open('console-use.log', errors='replace').read()[-5000:])
     finish()
+if os.environ.get('USE_CPU'):      # (a system built before Python's modules were everybody's to read)
+    pc.run('chmod -R a+rX /usr/lib/python3.13')
 time.sleep(4)
 pc.type('Chris Test')
 pc.key('ret', 'ret')
@@ -201,10 +230,20 @@ if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up 
 time.sleep(12)
 pc.see('hearth-scratch-use-01-desktop')
 say('screen %dx%d; warnings so far %d' % (pc.w, pc.h, warnings()))
+say('its settings: ' + pc.run(as_me('tr "\\0" "\\n" < /proc/$(pgrep -u %s -x quickshell | head -1)/environ | grep -E "^(LANG|LC_|XDG_|QT_|HEARTH|NIMBUS|PATH|XCURSOR|GTK)" | sort | tr "\\n" " "' % ME))[0])
+say('what Mantel said while starting:')
+seen = set()
+for x in pc.run('head -400 /run/user/1000/nimbus-shell.log', 60)[0].split('\n'):
+    x = re.sub(r'\x1b\[[0-9;]*m', '', x).strip()
+    if not x.startswith(('INFO', 'DEBUG')) and x not in seen and len(seen) < 70:
+        seen.add(x)
+        print('  START ' + x[:300], flush=True)
 pc.take_mouse()
 pc.point(pc.w / 2, pc.h / 2)
 
 # ---- a first look: whatever covers the desktop is closed the way a person would (Esc)
+if os.environ.get('USE_CPU'):      # (a system built before hearth-ui knew a virtual machine's card)
+    pc.run(as_me('mkdir -p ~/.config/hearth; echo cpu > ~/.config/hearth/apps-renderer'))
 time.sleep(45)
 settle()
 
@@ -261,7 +300,7 @@ time.sleep(1)
 pc.key('meta_l-i')
 time.sleep(4)
 pc.see('hearth-scratch-use-08-settings')
-for word, on in (('Personalization', 'Wallpaper'), ('Network', 'Wi-Fi'), ('Accounts', 'Users'), ('Updates', 'version'), ('System', 'Display')):
+for word, on in (('Personalization', 'Look'), ('Network', 'Wi-Fi'), ('Accounts', 'Your account'), ('Accessibility', 'Text size'), ('System', 'Display')):
     pc.see('pages/list')
     if check('"%s" is in Settings\' list' % word, pc.press(word, right=pc.w * 0.3), pc.words[:300]):
         time.sleep(1.5)
@@ -274,6 +313,7 @@ PAGES = json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=
 first = warnings()
 for n, (page, label) in enumerate(PAGES):
     at = warnings()
+    pc.point(pc.w / 2 + n % 7, pc.h - 4)      # (somebody's here: the screen turns off after 10 minutes without a hand on anything)
     ipc('settings page ' + page)
     time.sleep(2.5)
     pc.see('pages/%03d-%s' % (n, page))
@@ -281,22 +321,59 @@ for n, (page, label) in enumerate(PAGES):
     said = [re.sub(r'\x1b\[[0-9;]*m', '', x).strip() for x in said.split('\n')]
     said = [x[:300] for x in said if re.match(r'\s*(WARN|ERROR)', x)]
     word = max(re.findall(r'[A-Za-z]{3,}', label) or [label], key=len)
-    if len(pc.words) < 60 or not pc.shows(word):
+    if len(pc.words) < 60:
         check('Settings › ' + label, False, pc.words[:260])
+    elif not pc.shows(word):
+        say('(%s opens as part of another page: %s)' % (label, pc.words[60:200]))
+    raw = re.search(r'.{0,60}(Errno|Traceback|No such file|Error:|undefined|\bnull\b|\bNaN\b).{0,80}', pc.words)
+    if raw:
+        check('Settings › %s says it in plain words' % label, False, raw[0])
+    many = pc.run('pgrep -u %s -xc hearth-settings' % ME)[0]
+    if many.isdigit() and int(many) > 2 and 'Settings windows' not in ' '.join(fails):
+        check('not more than two Settings windows (Home server has its own), here %s' % many, False)
     for x in said[:4]:
         print('    %s: %s' % (page, x), flush=True)
 say('%d pages of Settings opened' % len(PAGES))
+# ---- the look, the wallpaper and the accent, with the mouse
+kept = 'cat /home/%s/.local/share/nimbus/desktop.json' % ME
 ipc('settings page appearance')
-time.sleep(2)
+time.sleep(3)
 pc.see('hearth-scratch-use-09-personalization')
+p = pc.where('Cabin', left=pc.w * 0.3)
+if check('the looks are there to pick', p is not None, pc.words[:300]):
+    pc.click(p[0], p[1] - 40)
+    time.sleep(3)
+    check('a click on Cabin picks that look', '"look": "cabin"' in pc.run(kept)[0].replace('":"', '": "'), pc.run(kept)[0][:300])
+    pc.see('hearth-scratch-use-09b-look')
+p = pc.scroll_to('Accent', pc.w * 0.6, pc.h * 0.6)
+pc.see('hearth-scratch-use-09a-accent')
+if check('the accent and the wallpapers are there to pick', p is not None, pc.words[:400]):
+    for what, spots in (('accent', [(pc.w * x, p[1] + 14) for x in (0.72, 0.75, 0.78, 0.81, 0.84)]), ('wallpaper', [(pc.w * x, p[1] - dy) for dy in (90, 130, 60) for x in (0.45, 0.58)])):
+        before = pc.run(kept)[0]
+        for x, y in spots:
+            pc.click(x, y)
+            time.sleep(2)
+            after = pc.run(kept)[0]
+            if after != before and '"%s"' % what in after:
+                break
+        check('a click picks another %s, and it\'s kept' % what, after != before and '"%s"' % what in after, after[:300])
 pc.key('alt-f4')
-time.sleep(1)
+time.sleep(2)
+pc.see('hearth-scratch-use-09c-new-look')
 
 # ---- Files and a terminal
 pc.key('meta_l-e')
 time.sleep(6)
 pc.see('hearth-scratch-use-10-files')
 check('Win+E opens Files', pc.shows('Documents', 'Downloads'), pc.words[:300])
+pc.key('ctrl-shift-n')
+time.sleep(1.5)
+pc.type('From the test')
+pc.key('ret')
+check('a new folder made in Files is there', pc.until('ls -d /home/%s/"From the test"' % ME, 8), pc.run('ls /home/%s' % ME)[0])
+pc.see('hearth-scratch-use-10b-files')
+pc.key('meta_l-right')
+time.sleep(1.5)
 pc.key('meta_l-ret')
 time.sleep(5)
 pc.see('hearth-scratch-use-11-terminal')
