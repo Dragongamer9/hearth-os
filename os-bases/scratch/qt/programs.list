@@ -1,0 +1,220 @@
+# Every program Mantel and its helpers start (qt/programs.py reads them from their source): a new one has to be put here.
+#   have     in the system: checks.d/10-qt.sh fails when it isn't there
+#   <part>   another part's (services, session, games, apps, devices, install): said when it isn't there, not a failure
+#   missing  not in Hearth from scratch, and what that means for the person
+sh have
+bash have
+cat have
+cp have
+find have
+id have
+kill have
+nice have
+rm have
+stat have
+sync have
+test have
+touch have
+python3 have
+quickshell have
+qs have
+gdbus have
+gio have
+gsettings have
+gawk have
+grep have
+sed have
+tar have
+gzip have
+xz have
+bzip2 have
+zstd have
+less have
+which have
+ps have
+free have
+pgrep have
+pkill have
+jq have
+lspci have
+fc-cache have
+fc-list have
+dbus-send have
+wpctl have
+wl-copy have
+wl-paste have
+wtype have
+grim have
+slurp have
+wlr-randr have
+wlsunset have
+wlopm have
+brightnessctl have
+playerctl have
+qrencode have
+foot have
+xdg-open have
+xdg-mime have
+xdg-settings have
+xdg-user-dir have
+xdg-user-dirs-update have
+xmllint have
+gdk-pixbuf-query-loaders have
+rsvg-convert have
+curl services
+openssl services
+ip services
+ss services
+iw services
+ping services
+nmcli services
+bluetoothctl services
+upower services
+rfkill services
+lsblk services
+losetup services
+flock services
+logger services
+lscpu services
+pactl services
+paplay services PulseAudio's player; Mantel uses pw-play first
+pw-play services
+pw-record services
+pw-metadata services
+udevadm devices
+sensors devices
+nvidia-smi devices only with Nvidia's own driver
+loginctl session
+pkexec session
+labwc session stock labwc, Firebox's fallback
+systemctl session no systemd here: sleep, restart and shut down need the session part's own answer to this name
+gamescope games
+steam games
+vulkaninfo games
+glxinfo games
+eglinfo games
+flatpak apps
+fusermount apps
+fusermount3 apps
+bsdtar apps
+gpg apps
+gpgv apps
+busctl apps basu's busctl
+notify-send apps libnotify's
+update-desktop-database apps
+update-mime-database apps
+gtk-launch apps
+gtk-update-icon-cache apps
+ffmpeg apps
+ffprobe apps
+gst-inspect-1.0 apps
+gst-launch-1.0 apps
+kdialog missing Hearth's own file window is used when neither this nor zenity is there
+zenity missing Hearth's own file window is used when neither this nor kdialog is there
+secret-tool missing saved sign-ins of online accounts (needs a keyring service)
+udisksctl missing opening and ejecting drives from Files (hearth-drives opens them by itself)
+eject missing discs
+hunspell missing spelling suggestions in search
+tesseract missing Read text in a screenshot
+zbarimg missing QR codes in a screenshot
+ffmpegthumbnailer missing video thumbnails (ffmpeg makes them)
+pdftoppm missing PDF thumbnails
+pdftotext missing PDFs found by their words
+7z missing 7-Zip files (bsdtar opens most)
+7za missing 7-Zip files (bsdtar opens most)
+7zz missing 7-Zip files (bsdtar opens most)
+lp missing printers (CUPS)
+lpq missing printers (CUPS)
+lpstat missing printers (CUPS)
+cancel missing printers (CUPS)
+system-config-printer missing printers (CUPS)
+scanimage missing scanners
+ddcutil missing brightness of screens on a cable
+cec-ctl missing turning the TV on and off over HDMI
+avahi-browse missing finding other PCs' shared folders
+wsdd missing finding Windows PCs' shared folders
+smbstatus missing shared folders
+gocryptfs missing vaults (locked folders)
+fprintd-enroll missing fingerprints
+fprintd-list missing fingerprints
+fwupdmgr missing firmware updates
+boltctl missing Thunderbolt approval
+powerprofilesctl missing power modes (hearth-power sets them itself where it can)
+usbguard missing blocking USB devices
+ufw missing the firewall is the services part's nftables
+firewall-cmd missing the firewall is the services part's nftables
+tailscale missing a Store part
+syncthing missing a Store part
+podman missing server apps
+distrobox missing .deb files' box
+openrgb missing keyboard lights
+orca missing the screen reader
+ludusavi missing game saves (a Store part)
+moonlight missing remote play (a Store part)
+kdeconnect-cli missing the phone (Hearth Connect does this)
+git missing Files' Git marks
+lsusb missing names of USB devices in Device info
+vainfo missing what the graphics card plays, on the info page
+clinfo missing OpenCL, on the info page
+wayland-info missing on the info page
+colormgr missing screens' color profiles
+mokutil missing Secure Boot's keys, on the info page
+locale missing the languages page's list (locales are in /usr/lib/locale)
+ldd missing a check of downloaded programs
+gcore missing Task Manager's memory dump
+wrestool missing Windows programs' own icons
+icotool missing Windows programs' own icons
+cpio missing unpacking .rpm downloads
+rpm2archive missing unpacking .rpm downloads
+rpm2cpio missing unpacking .rpm downloads
+gpg2 missing the same as gpg
+aplay missing PipeWire's pw-play is used
+arecord missing PipeWire's pw-record is used
+timedatectl missing no systemd here: the clock's page needs the services part's answer
+localectl missing no systemd here
+resolvectl missing no systemd here
+journalctl missing no systemd here: logs are in /run/log
+systemd-run missing no systemd here
+systemd-inhibit missing no systemd here
+systemd-analyze missing no systemd here
+apt-cache missing not Debian
+dpkg-deb missing not Debian
+dpkg-query missing not Debian
+bazaar missing the Hearth Store is used
+claude-desktop missing an app people get
+firefox missing an app people get
+discord missing an app people get
+dorion missing an app people get
+c++ missing building the voice engine on the PC
+g++ missing building the voice engine on the PC
+nvcc missing building the voice engine on the PC
+kpackagetool6 missing only on KDE
+kscreen-doctor missing only on KDE
+kwin_wayland missing only on KDE
+kwriteconfig6 missing only on KDE
+qdbus6 missing only on KDE
+systemsettings missing only on KDE
+cosmic-settings missing only on COSMIC
+plymouth-set-default-theme missing hearth-splash is the start-up picture here
+setxkbmap missing only on X11
+xdotool missing only on X11
+xdpyinfo missing only on X11
+xprop missing only on X11
+# Not programs: names the Resource Monitor looks for in what a game has loaded, words of a helper's own, and Python's own modules
+d3d9.dll missing a name, not a program
+d3d11.dll missing a name, not a program
+d3d12.dll missing a name, not a program
+dxvk missing a name, not a program
+vkd3d missing a name, not a program
+libEGL missing a name, not a program
+libGL.so missing a name, not a program
+libGLX missing a name, not a program
+libva-drm missing a name, not a program
+libva.so missing a name, not a program
+libvulkan missing a name, not a program
+backup missing a name, not a program
+restore missing a name, not a program
+demucs missing a name, not a program
+faster_whisper missing a name, not a program
+omnivoice missing a name, not a program
+speechbrain missing a name, not a program
