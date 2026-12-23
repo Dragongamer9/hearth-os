@@ -10,8 +10,13 @@ ap_warn() { echo "::warning title=Apps::$*"; }
 ap_dir() { local d; for d in "$@"; do [ -d "$sys/$d" ] && mkdir -p "$root/$d" && cp -a "$sys/$d/." "$root/$d/"; done; return 0; }
 ap_bin() { local b; for b in "$@"; do if [ -e "$sys/usr/bin/$b" ]; then cp -a "$sys/usr/bin/$b" "$root/bin/"; else ap_warn "$b isn't built"; fi; done; return 0; }
 ap_dir usr/lib/gstreamer-1.0 usr/lib/gdk-pixbuf-2.0 usr/lib/gtk-3.0 usr/lib/gio usr/lib/pulseaudio usr/lib/webkit2gtk-4.1 \
-  usr/libexec usr/share/mime usr/share/icons usr/share/glib-2.0/schemas usr/share/themes usr/share/gstreamer-1.0 usr/share/gst-plugins-base \
-  usr/share/flatpak usr/share/xdg-desktop-portal usr/share/dbus-1 usr/share/defaults usr/share/gnupg etc/flatpak etc/gtk-3.0 etc/dbus-1 etc/profile.d
+  usr/share/mime usr/share/icons usr/share/glib-2.0/schemas usr/share/themes usr/share/gstreamer-1.0 usr/share/gst-plugins-base \
+  usr/share/flatpak usr/share/xdg-desktop-portal usr/share/defaults usr/share/gnupg etc/flatpak etc/gtk-3.0
+# (only what's this part's: the other parts took some of theirs out again on purpose)
+mkdir -p "$root/usr/libexec" "$root/etc/profile.d" "$root"/usr/share/dbus-1/{services,system-services,system.d} "$root"/usr/share/polkit-1/{actions,rules.d}
+for f in "$sys"/usr/libexec/{xdg-,flatpak-,at-spi,dbus-daemon-launch-helper,gpg,keyboxd,scdaemon,revokefs}*; do [ -e "$f" ] && cp -a "$f" "$root/usr/libexec/"; done
+for d in dbus-1/services dbus-1/system-services dbus-1/system.d polkit-1/actions polkit-1/rules.d; do for f in "$sys/usr/share/$d"/*{lat,ortal,a11y,atspi}*; do [ -f "$f" ] && cp -a "$f" "$root/usr/share/$d/"; done; done
+[ -f "$sys/etc/profile.d/flatpak.sh" ] && cp -a "$sys/etc/profile.d/flatpak.sh" "$root/etc/profile.d/"
 rm -rf "$root/usr/libexec/installed-tests" "$root/usr/share/glib-2.0/codegen" "$root/usr/share/icons/Adwaita/cursors.src"
 ap_bin ffmpeg ffprobe gst-launch-1.0 gst-inspect-1.0 gst-play-1.0 gst-discoverer-1.0 gio gdbus gsettings glib-compile-schemas gdk-pixbuf-query-loaders \
   update-mime-database update-desktop-database desktop-file-validate desktop-file-install gtk-update-icon-cache gtk-launch notify-send \
@@ -26,6 +31,15 @@ fi
 mkdir -p "$root/etc/flatpak/remotes.d" "$root/etc/xdg" "$root/usr/share/applications"
 # Flathub, as on Debian, for everyone, with its own signing key inside (Flatpak checks every app against it).
 [ -f "$here/apps/flathub.flatpakrepo" ] && cp "$here/apps/flathub.flatpakrepo" "$root/etc/flatpak/remotes.d/flathub.flatpakrepo"
+
+# "For everyone on this PC" in the Store: Flatpak's helper, started by the message bus when asked, polkit asking first. The
+# bus starts it through its own small program, which needs to be root's; the helper downloads as an account of its own.
+[ -f "$root/usr/libexec/dbus-daemon-launch-helper" ] && chmod 4755 "$root/usr/libexec/dbus-daemon-launch-helper"
+if [ -f "$root/usr/libexec/flatpak-system-helper" ] && ! grep -q '^flatpak:' "$root/etc/passwd"; then
+  ap_id=200; while grep -q "^[^:]*:[^:]*:$ap_id:" "$root/etc/passwd" "$root/etc/group"; do ap_id=$((ap_id + 1)); done
+  printf 'flatpak:x:%s:%s:Flatpak downloads for everyone:/:/bin/false\n' $ap_id $ap_id >> "$root/etc/passwd"; printf 'flatpak:x:%s:\n' $ap_id >> "$root/etc/group"
+  [ -f "$root/etc/shadow" ] && printf 'flatpak:!:20000::::::\n' >> "$root/etc/shadow"
+fi
 
 # Things made from what's installed. The programs are Hearth's own, run with Hearth's own loader (this machine is x86-64 too).
 ap_run() { local p="$1"; shift; "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$p" "$@"; }
