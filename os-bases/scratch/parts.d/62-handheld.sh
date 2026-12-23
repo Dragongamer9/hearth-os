@@ -22,6 +22,11 @@ else
   for f in "$h"/lib/udev/rules.d/*.rules; do [ -f "$f" ] && install -Dm644 "$f" "$root/usr/lib/udev/rules.d/$(basename "$f")"; done
   for f in "$h"/share/dbus-1/system.d/*.conf; do [ -f "$f" ] && install -Dm644 "$f" "$root/usr/share/dbus-1/system.d/$(basename "$f")"; done
   mkdir -p "$root/usr/share" && basename "$(ls -d "$site"/hhd-*.dist-info)" .dist-info | sed 's/^hhd-//' > "$root/usr/share/hearth-hhd-version"
+  # The battery's charge limit, the processor's turbo and the power mode for plugged in and on battery, as you set them in
+  # Task Manager and Settings (hearth-hwset, the Debian edition's own): put back at every start and when the charger moves.
+  install -Dm755 "$here/../../os/system_files/usr/libexec/nimbus/hearth-hwset" "$root/usr/libexec/nimbus/hearth-hwset"
+  cp "$here/../../os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules" "$root/usr/lib/udev/rules.d/"
+  cp "$here/devices/hardware-settings.service" "$root/etc/hearth/services/"
   cp "$here/devices/handheld.service" "$root/etc/hearth/services/handheld.service"
   install -m755 "$here/devices/handheld-start" "$root/usr/lib/hearth/handheld-start"
   echo "::notice title=Handheld Daemon::$(cat "$root/usr/share/hearth-hhd-version"), $(du -sh "$site" | cut -f1)"
