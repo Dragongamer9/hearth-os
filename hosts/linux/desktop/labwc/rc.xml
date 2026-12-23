@@ -300,5 +300,14 @@
     <windowRule title="Task Manager (always on top)">
       <action name="ToggleAlwaysOnTop" />
     </windowRule>
+    <!-- Hearth Capture's pill (the countdown, a scrolling capture's Done): at the edge, not in the picture. -->
+    <windowRule identifier="hearth-capture-pill">
+      <action name="ToggleAlwaysOnTop" />
+      <action name="MoveToEdge" direction="up" snapWindows="no" />
+    </windowRule>
+    <windowRule identifier="hearth-capture-pill-low">
+      <action name="ToggleAlwaysOnTop" />
+      <action name="MoveToEdge" direction="down" snapWindows="no" />
+    </windowRule>
   </windowRules>
 </labwc_config>

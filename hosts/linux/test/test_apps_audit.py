@@ -105,6 +105,17 @@ class Audit(unittest.TestCase):
         self.assertNotIn('plasma-apply', t)
         self.assertIn('"hearth-wallpaper"', t)
 
+    def test_captures_pill_is_out_of_the_picture(self):
+        import xml.etree.ElementTree as ET
+        rules = {r.get('identifier'): [(a.get('name'), a.get('direction')) for a in r.findall('action')]
+                 for r in ET.parse(ROOT / 'hosts/linux/desktop/labwc/rc.xml').getroot().findall('windowRules/windowRule')}
+        main = (APPS / 'capture/src/main.rs').read_text()
+        for name, way in (('hearth-capture-pill', 'up'), ('hearth-capture-pill-low', 'down')):
+            self.assertIn(('MoveToEdge', way), rules[name])
+            self.assertIn('"%s"' % name, main)
+        # Mantel has its own capture dot: Capture starts one only where it hasn't.
+        self.assertRegex(main, r'if helper::on_kwin\(\) \{\s*if let Ok\(me\) = std::env::current_exe\(\) \{\s*helper::detached')
+
 
 if __name__ == '__main__':
     unittest.main()
