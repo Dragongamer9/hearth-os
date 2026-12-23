@@ -50,9 +50,10 @@ sh "$out/host/nvidia-$v.run" --extract-only --target "$w/run" >/dev/null
 n="$w/run"; mkdir -p "$L/usr/lib" "$L/usr/lib32" "$L/usr/bin" "$L/usr/share/licenses/nvidia"
 cp "$n/LICENSE" "$L/usr/share/licenses/nvidia/"; cp "$w/src/COPYING" "$L/usr/share/licenses/nvidia/open-kernel-modules"
 place() { # from folder, to folder: every library that's Nvidia's (libglvnd's and the settings window's stay out: Hearth has its own)
+  # (libnvidia-pkcs11 is the copy for OpenSSL 1.1, which nothing here has; the one for OpenSSL 3 stays)
   local x b so
   for x in "$1"/*.so*; do b="$(basename "$x")"
-    case "$b" in libGL.so*|libEGL.so*|libGLX.so*|libGLdispatch*|libOpenGL*|libGLESv*.so.2*|libGLESv1_CM.so.1*|libnvidia-gtk*|libnvidia-wayland-client*|libvdpau*|nvidia_drv*|libglxserver*|libnvidia-egl-*xcb*|libnvidia-egl-*xlib*) case "$b" in *_nvidia.so*) ;; libnvidia-egl-*) ;; *) continue ;; esac ;; esac
+    case "$b" in libGL.so*|libEGL.so*|libGLX.so*|libGLdispatch*|libOpenGL*|libGLESv*.so.2*|libGLESv1_CM.so.1*|libnvidia-gtk*|libnvidia-wayland-client*|libvdpau*|nvidia_drv*|libglxserver*|libnvidia-pkcs11.so*|libnvidia-egl-*xcb*|libnvidia-egl-*xlib*) case "$b" in *_nvidia.so*) ;; libnvidia-egl-*) ;; *) continue ;; esac ;; esac
     cp -a "$x" "$2/$b"
     so="$(readelf -d "$x" 2>/dev/null | sed -n 's/.*SONAME.*\[\(.*\)\]/\1/p')"
     if [ -n "$so" ] && [ "$so" != "$b" ]; then ln -sfn "$b" "$2/$so"; fi
