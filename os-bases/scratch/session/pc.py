@@ -127,7 +127,7 @@ class Pc:
         if shutil.which('tesseract'):
             # as it is, and as dark letters on white (light or red ones on dark are missed otherwise)
             big = ''.join(subprocess.run('pngtopnm %s 2>/dev/null | pnmscale 2 2>/dev/null | %s | tesseract stdin stdout --psm 11 2>/dev/null' % (png, how), shell=True, capture_output=True, text=True).stdout + ' / '
-                          for how in ('cat', 'ppmtopgm 2>/dev/null | pnminvert | pnmnorm -bpercent 2 -wpercent 60 2>/dev/null'))
+                          for how in ('cat', 'pamchannel -tupletype GRAYSCALE 0 2>/dev/null | pamtopnm 2>/dev/null | pnminvert | pnmnorm -bpercent 2 -wpercent 50 2>/dev/null'))
             self.words = ' '.join(big.split())
         say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:700]))
         return colours
