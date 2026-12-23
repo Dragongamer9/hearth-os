@@ -1,5 +1,5 @@
-# Hearth from scratch: the installer's screens built on their own, with a picture of each at two sizes (a pretend PC's
-# drives: nothing is installed).
+# Hearth from scratch: the installer's screens built on their own, and a picture of each beside the approved page
+# (ui/installer.html), at 1280x800, 1920x1080 and 1920x1080 at 150 % (a pretend PC's drives: nothing is installed).
 name: Hearth from scratch, the installer's screens
 on:
   workflow_dispatch:
@@ -12,30 +12,22 @@ concurrency: { group: scratch-install-app, cancel-in-progress: true }
 jobs:
   app:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter tzdata >/dev/null
-      - run: cargo test --release --manifest-path os-bases/scratch/install/app/Cargo.toml 2>&1 | tail -150
-      - run: cargo build --release --manifest-path os-bases/scratch/install/app/Cargo.toml 2>&1 | tail -20
-      - name: Pictures
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter fonts-noto-core tzdata >/dev/null
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/install/app/target, key: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-${{ github.sha }}", restore-keys: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-" }
+      - run: set -o pipefail; cargo test --release --manifest-path os-bases/scratch/install/app/Cargo.toml 2>&1 | tail -300
+        shell: bash
+      - run: set -o pipefail; cargo build --release --manifest-path os-bases/scratch/install/app/Cargo.toml 2>&1 | tail -20
+        shell: bash
+      - name: Pictures, beside the approved page
         run: |
-          mkdir -p shots; cat > engine <<'S'
-          #!/bin/sh
-          echo '{"efi":true,"disks":[{"dev":"/dev/nvme0n1","id":"a","size":1024209543168,"model":"Samsung SSD 980 PRO 1TB","tran":"nvme","live":false,"tooSmall":false,"free":300000000000,"beside":true,"systems":[{"kind":"windows","name":"Windows","part":"/dev/nvme0n1p3"}],"parts":[{"dev":"/dev/nvme0n1p1","size":100000000},{"dev":"/dev/nvme0n1p3","size":723400000000}]},{"dev":"/dev/sda","id":"b","size":64023257088,"model":"SanDisk Ultra 64GB","tran":"usb","live":false,"tooSmall":true,"free":0,"beside":false,"systems":[],"parts":[]}]}'
-          S
-          chmod +x engine; export HEARTH_INSTALL=$PWD/engine XDG_RUNTIME_DIR=$(mktemp -d) ICED_BACKEND=tiny-skia LIBGL_ALWAYS_SOFTWARE=1
-          for size in 1280x800 1920x1080; do for s in welcome internet drive erase erase-free you keyboard time review installing done failed; do
-            xvfb-run -a -s "-screen 0 ${size}x24" sh -c "os-bases/scratch/install/app/target/release/hearth-install-app --show $s > app.log 2>&1 & p=\$!; sleep 5; import -window root shots/$s-$size.png; kill \$p" || cat app.log
-          done; done; ls -la shots
-      - uses: actions/upload-artifact@v4
-        with: { name: installer-screens, path: shots, retention-days: 7 }
-      - name: The pictures, on the draft release hearth-scratch-pictures
+          pip install --break-system-packages -q playwright && python3 -m playwright install chromium >/dev/null
+          python3 os-bases/scratch/install/app/pictures.py os-bases/scratch/install/app/target/release/hearth-install-app shots || { tail -20 shots/app.log; exit 1; }
+      - name: On the draft release hearth-scratch-pictures
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cd shots; all="welcome internet drive erase erase-free you keyboard time review installing done failed"
-          for size in 1280x800 1920x1080; do
-            montage $(for s in $all; do echo "$s-$size.png"; done | head -6) -tile 2x3 -geometry 960x+8+8 "hearth-scratch-installer-1-$size.png"
-            montage $(for s in $all; do echo "$s-$size.png"; done | tail -6) -tile 2x3 -geometry 960x+8+8 "hearth-scratch-installer-2-$size.png"
-          done
+          cd shots; for f in *.png; do mv "$f" "hearth-scratch-installer-$f"; done
           gh release upload hearth-scratch-pictures hearth-scratch-installer-*.png --clobber

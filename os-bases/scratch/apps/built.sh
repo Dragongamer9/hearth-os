@@ -11,3 +11,8 @@ grep -vE '^\s*(#|$)' "$here/BUILT" | while read -r id name _; do
   else echo "::warning title=Built before::run $id's parts couldn't be used $(tail -2 /tmp/built.log 2>/dev/null)"; fi
   rm -rf /tmp/built
 done
+# Of two kernels' drivers, only the ones of the kernel that stayed (kernel-version).
+v="$(cat "$out/kernel-version" 2>/dev/null)"
+if [ -n "$v" ] && compgen -G "$out/modules/lib/modules/$v*" >/dev/null; then
+  for d in "$out"/modules/lib/modules/*; do case "$(basename "$d")" in "$v"*) ;; *) echo "older drivers put away: $(basename "$d")"; rm -rf "$d" ;; esac; done
+fi
