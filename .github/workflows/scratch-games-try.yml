@@ -107,6 +107,12 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
 
+      # The finished system, so a change to only the tests doesn't build it again (scratch-games-test.yml).
+      - name: Keep the finished system
+        run: sudo tar --zstd -cf ../games-root.tar.zst -C out root modules kernel-devel bzImage initramfs.cpio.gz && sudo chmod a+r ../games-root.tar.zst && ls -la ../games-root.tar.zst && mv ../games-root.tar.zst .
+      - uses: actions/upload-artifact@v4
+        with: { name: games-root, path: games-root.tar.zst, retention-days: 3, compression-level: 0 }
+      - run: rm -f games-root.tar.zst
       - name: Nvidia's own driver
         run: bash os-bases/scratch/tests.d/45-games-nvidia.sh out
       - name: Vulkan, gamescope, Proton and Steam
@@ -124,4 +130,4 @@ jobs:
             test-4*.log
             hearth-scratch-games.png
           if-no-files-found: ignore
-# try 5
+# try 6
