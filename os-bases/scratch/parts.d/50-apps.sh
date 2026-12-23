@@ -14,7 +14,7 @@ ap_dir usr/lib/gstreamer-1.0 usr/lib/gdk-pixbuf-2.0 usr/lib/gtk-3.0 usr/lib/gio 
   usr/share/flatpak usr/share/xdg-desktop-portal usr/share/defaults usr/share/gnupg etc/flatpak etc/gtk-3.0
 # (only what's this part's: the other parts took some of theirs out again on purpose)
 mkdir -p "$root/usr/libexec" "$root/etc/profile.d" "$root"/usr/share/dbus-1/{services,system-services,system.d} "$root"/usr/share/polkit-1/{actions,rules.d}
-for f in "$sys"/usr/libexec/{xdg-,flatpak-,at-spi,gstreamer-1.0,dbus-daemon-launch-helper,gpg,keyboxd,scdaemon,revokefs}*; do [ -e "$f" ] && cp -a "$f" "$root/usr/libexec/"; done
+for f in "$sys"/usr/libexec/{xdg-,flatpak-,at-spi,gstreamer-1.0,webkit2gtk,dbus-daemon-launch-helper,gpg,keyboxd,scdaemon,revokefs}*; do [ -e "$f" ] && cp -a "$f" "$root/usr/libexec/"; done
 for d in dbus-1/services dbus-1/system-services dbus-1/system.d polkit-1/actions polkit-1/rules.d; do for f in "$sys/usr/share/$d"/*{lat,ortal,a11y,atspi}*; do [ -f "$f" ] && cp -a "$f" "$root/usr/share/$d/"; done; done
 [ -f "$sys/etc/profile.d/flatpak.sh" ] && cp -a "$sys/etc/profile.d/flatpak.sh" "$root/etc/profile.d/"
 rm -rf "$root/usr/libexec/installed-tests" "$root/usr/share/glib-2.0/codegen" "$root/usr/share/icons/Adwaita/cursors.src"
@@ -42,6 +42,13 @@ if [ -f "$root/usr/libexec/flatpak-system-helper" ] && ! grep -q '^flatpak:' "$r
   ap_id=200; while grep -q "^[^:]*:[^:]*:$ap_id:" "$root/etc/passwd" "$root/etc/group"; do ap_id=$((ap_id + 1)); done
   printf 'flatpak:x:%s:%s:Flatpak downloads for everyone:/:/bin/false\n' $ap_id $ap_id >> "$root/etc/passwd"; printf 'flatpak:x:%s:\n' $ap_id >> "$root/etc/group"
   [ -f "$root/etc/shadow" ] && printf 'flatpak:!:20000::::::\n' >> "$root/etc/shadow"
+fi
+
+# The system's own Flatpak folder with Flathub in it, made at start when it isn't there yet (without one, Flatpak won't start any
+# app, not even one that's only yours). Hearth's Debian edition runs the same program at start; Bazaar isn't put in by itself here.
+if [ -x "$root/bin/flatpak" ]; then
+  install -Dm755 "$ap_repo/os/system_files/usr/libexec/nimbus/hearth-flatpak-setup" "$root/usr/libexec/nimbus/hearth-flatpak-setup"
+  cp "$here/apps/flatpak.service" "$root/etc/hearth/services/flatpak.service"
 fi
 
 # Things made from what's installed. The programs are Hearth's own, run with Hearth's own loader (this machine is x86-64 too).

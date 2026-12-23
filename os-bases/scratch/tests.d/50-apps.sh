@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every app opens (the apps part): the system starts in a virtual PC of its own from a read-only disk, as on a real PC, with a
+# Every app opens (the apps part): the system starts the ordinary way in a virtual PC, from a read-only disk, as on a real PC, with a
 # second disk that brings a test AppImage and a tiny Flatpak app and takes back the pictures and logs.
 #   50-apps.sh OUT
 set -euo pipefail
@@ -33,12 +33,21 @@ flatpak build-export -s test "$w/r/flatpak-repo" "$ap" stable >/dev/null
 ls "$w/r"
 truncate -s 1500M "$w/results.img"; mkfs.ext4 -q -d "$w/r" "$w/results.img"
 
-mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp xz -noappend -quiet >/dev/null 2>&1 || mksquashfs "$out/root" "$w/system.sqfs" -all-root -noappend -quiet
+# The check is a service of its own here, added to this disk only: it opens everything, then turns the PC off.
+printf 'after = dbus\nrun = /bin/sh /etc/hearth/apps-check.sh\nrestart = never\n' > "$w/check.service"
+cat > "$w/check.sh" <<'S'
+c=/usr/share/hearth/checks/apps_check.py
+{ python3 $c quick; python3 $c full /dev/vdb; } > /run/apps-full.log 2>&1
+cp /run/apps-full.log /run/apps-check/
+for l in /run/log/*.log; do echo "=== $l"; tail -n 40 "$l"; done > /run/apps-check/system.log 2>&1
+sync; poweroff
+S
+mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp xz -noappend -quiet -p "etc/hearth/services/zz-apps-check.service f 644 0 0 cat $w/check.service" -p "etc/hearth/apps-check.sh f 644 0 0 cat $w/check.sh" >/dev/null
 accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 timeout 2400 qemu-system-x86_64 "${accel[@]}" -m 8192 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci -serial file:"$top/test-50-apps-boot.log" -no-reboot \
   -nic user,model=virtio-net-pci -device intel-hda -device hda-duplex -kernel "$out/bzImage" \
   -drive file="$w/system.sqfs",format=raw,if=virtio,readonly=on -drive file="$w/results.img",format=raw,if=virtio \
-  -append "console=ttyS0 panic=-1 root=/dev/vda rootfstype=squashfs ro init=/init ip=dhcp hearth.test=1 hearth.test.parts=1 hearth.test.apps=/dev/vdb" || true
+  -append "console=ttyS0 root=/dev/vda rootfstype=squashfs ro init=/init panic=10" || true
 mkdir -p "$w/back" "$top/apps-pictures"
 debugfs -R "rdump / $w/back" "$w/results.img" >/dev/null 2>&1 || true
 cp "$w/back/apps-full.log" "$top/test-50-apps-full.log" 2>/dev/null || true
@@ -50,5 +59,6 @@ if ls "$w"/back/pictures/*.png >/dev/null 2>&1; then
   [ -n "${GH_TOKEN:-}" ] && gh release upload hearth-scratch-pictures "$top/hearth-scratch-apps.png" --clobber || true
 fi
 cat "$top/test-50-apps-full.log" 2>/dev/null || { echo "the checks didn't finish:"; tr -d '\r' < "$top/test-50-apps-boot.log" | tail -30; exit 1; }
-grep -E '^BAD' "$top/test-50-apps-full.log" && exit 1
-grep -q '^all right' "$top/test-50-apps-full.log"
+cp "$w/back/system.log" "$top/test-50-apps-system.log" 2>/dev/null || true
+if grep -E '^BAD' "$top/test-50-apps-full.log"; then echo "--- the programs' own logs"; tail -c 24000 "$top/test-50-apps-logs.log"; exit 1; fi
+[ "$(grep -c '^all right' "$top/test-50-apps-full.log")" = 2 ]

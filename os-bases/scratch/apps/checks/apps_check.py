@@ -316,6 +316,13 @@ class Desk:
             # No graphics card here: apps draw in software, as they do on a PC whose card has no driver.
             self.env.update(WAYLAND_DISPLAY=os.path.basename(self.sock), LIBGL_ALWAYS_SOFTWARE='1', ICED_BACKEND='tiny-skia', GDK_BACKEND='wayland', MOZ_ENABLE_WAYLAND='1',
                             WEBKIT_DISABLE_DMABUF_RENDERER='1', WEBKIT_DISABLE_COMPOSITING_MODE='1', QT_QPA_PLATFORM='wayland', QT_QUICK_BACKEND='software')
+            # What Hearth's session tells the message bus (nimbus-session), so what the bus starts finds the screen; and sound.
+            keys = ('WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP', 'XDG_SESSION_TYPE', 'XDG_DATA_DIRS', 'LIBGL_ALWAYS_SOFTWARE', 'QT_QUICK_BACKEND', 'QT_QPA_PLATFORM')
+            print('     ' + last(run(['dbus-update-activation-environment'] + [k + '=' + self.env[k] for k in keys], 20, person=True, env=self.env)[1]))
+            for name in ('pipewire', 'wireplumber', 'pipewire-pulse'):
+                if shutil.which(name, path='/usr/bin:/bin'):
+                    self.start(name, [name])
+                    time.sleep(0.5)
             for _ in range(50):
                 if self.windows.manager:
                     break
@@ -443,7 +450,7 @@ class Marionette:
         self.s.sendall(b'%d:%s' % (len(d), d))
         r = self.read()
         if r[2]:
-            raise OSError('%s: %s' % (cmd, r[2].get('message', '')[:300]))
+            raise OSError('%s: %s' % (cmd, json.dumps(r[2])[:700]))
         r = r[3]
         return r['value'] if isinstance(r, dict) and set(r) == {'value'} else r
 
@@ -599,6 +606,13 @@ def mount(dev, to):
 
 def full(folder):
     os.path.exists('/tmp/media/h264-aac.mp4') or media()
+    for _ in range(45):
+        if run(['curl', '-sS', '-m', '5', '-o', '/dev/null', 'https://dl.flathub.org/repo/flathub.flatpakrepo'], 10)[0] == 0:
+            print('     the internet is there')
+            break
+        time.sleep(1)
+    else:
+        print('     no internet: ' + last(run(['nmcli', 'general'], 10)[1] + '\n' + run(['cat', '/etc/resolv.conf'], 5)[1]))
     desk = Desk(folder)
     if not say(bool(desk.sock) and bool(desk.windows.manager), 'a compositor without a screen', desk.name + ('' if desk.sock else ': it did not start: ' + (last(open(desk.comp.log, errors='replace').read()) if desk.name != 'none' else 'there is none'))):
         return
