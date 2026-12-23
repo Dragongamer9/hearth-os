@@ -36,7 +36,9 @@ timeout 700 qemu-system-x86_64 -M q35 "${accel[@]}" -m 6144 -smp 4 -display none
 qemu=$!; woke=0
 for _ in $(seq 690); do
   if [ $woke = 0 ] && grep -aq 'SLEEP-DEEP: sleeping now' "$log"; then sleep 12; monitor system_wakeup; woke=1; fi
-  if [ $woke = 1 ] && grep -aq 'SLEEP-IDLE: sleeping now' "$log"; then sleep 20; grep -aq 'SLEEP-IDLE: awake' "$log" || { echo "its clock didn't wake it: a key does"; monitor 'sendkey ret'; }; woke=2; fi
+  if [ $woke = 1 ] && grep -aq 'SLEEP-IDLE: sleeping now' "$log"; then sleep 12; monitor system_powerdown; woke=2; asleep=$SECONDS; fi
+  # Not awake after a minute: no use waiting for the rest.
+  if [ $woke = 2 ] && [ $((SECONDS - asleep)) -gt 60 ] && ! grep -aq 'SLEEP-IDLE: awake' "$log"; then echo "the power button didn't wake it"; kill $qemu; break; fi
   kill -0 $qemu 2>/dev/null || break
   sleep 1
 done
