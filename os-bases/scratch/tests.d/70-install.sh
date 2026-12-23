@@ -35,14 +35,16 @@ sfdisk --verify "$w/pc.img" | grep -q 'No errors' || fail "the new partition tab
 
 # ---- started from it, without the stick, twice
 steps first < <(cat <<'S'
-[ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] || exit 1
-[ "$(cat /etc/timezone)" = America/Chicago ] && [ -s /etc/localtime ] || exit 1
-[ "$(stat -c %U:%a /home/sam)" = sam:700 ] || exit 1
-[ -d /home/sam/Documents ] && [ -d "/home/sam/AppData/Roaming" ] || exit 1
-[ -d /home/hearth ] && exit 1
-[ "$(stat -c %a /etc/shadow)" = 600 ] || exit 1
+is() { [ "$2" = "$3" ] || { echo "NOT RIGHT: $1 is '$2', not '$3'"; exit 1; }; }
+is "the PC's name" "$(cat /proc/sys/kernel/hostname)" sams-pc
+is "the time zone" "$(cat /etc/timezone)" America/Chicago
+is "the time zone's data" "$([ -s /etc/localtime ] && echo there)" there
+is "whose /home/sam is" "$(stat -c %U:%a /home/sam)" sam:700
+is "Documents" "$([ -d /home/sam/Documents ] && [ -d /home/sam/AppData/Roaming ] && echo there)" there
+is "the placeholder's folder" "$([ -d /home/hearth ] && echo there)" ""
+is "who can read /etc/shadow" "$(stat -c %a /etc/shadow)" 600
 while IFS=: read -r n p r; do [ "$n" = sam ] && case "$p" in '$6$'*) echo PASSWORD-HASHED ;; esac; done < /etc/shadow
-while read -r l; do case "$l" in *correct*) exit 1 ;; esac; done < /etc/shadow
+while read -r l; do case "$l" in *correct*) echo "NOT RIGHT: the password is readable"; exit 1 ;; esac; done < /etc/shadow
 echo "machine $(cat /run/machine-id)"
 if [ -f /home/sam/Documents/letter.txt ]; then
   [ "$(cat /home/sam/Documents/letter.txt)" = "Dear Mom" ] && [ "$(cat /etc/motd)" = mine ] && [ "$(cat /home/sam/id)" = "$(cat /run/machine-id)" ] || exit 1
