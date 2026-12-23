@@ -5,7 +5,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{early, graphics, layout, modules, services, slots};
+use hearth_init::{crash, early, files, graphics, layout, modules, services, slots, state, watchdog};
 
 use std::ffi::CString;
 use std::io::{BufRead, Write};
@@ -92,8 +92,16 @@ fn watch(pids: impl Iterator<Item = u32>) {
     WATCHED.with(|w| *w.borrow_mut() = pids.collect());
 }
 
+/// Before the power goes: this start ended properly, and nothing is left half written on a disk.
+fn last_things() {
+    watchdog::stopping();
+    crash::mark_clean();
+    state::unmount_all();
+}
+
 fn restart() -> ! {
     say("restarting");
+    last_things();
     unsafe {
         libc::sync();
         libc::reboot(libc::RB_AUTOBOOT);
@@ -113,6 +121,7 @@ fn test_update(dev: &str) -> bool {
 
 fn power_off() -> ! {
     say("turning off");
+    last_things();
     unsafe {
         libc::sync();
         libc::reboot(libc::RB_POWER_OFF);
@@ -126,12 +135,21 @@ fn power_off() -> ! {
 /// The drivers for what's in the PC (modules.rs), before the disks, the desktop and the services: graphics card,
 /// Wi-Fi, sound, pads. A driver that fails is said and skipped; Hearth starts without it.
 fn drivers() {
+    load_drivers();
+    // For hearth-devices, which says when everything is ready to use.
+    let _ = std::fs::write("/run/hearth/drivers-loaded", "");
+    files::mark("drivers loaded");
+}
+
+fn load_drivers() {
     let Some(ix) = modules::Index::load() else {
         say("drivers: this kernel has none to load (all built in)");
         return;
     };
     let t = std::time::Instant::now();
     let r = modules::coldplug(&ix);
+    // What's in this PC, for Send logs and devices/parts.
+    let _ = std::fs::write("/run/log/parts.txt", modules::modaliases(std::path::Path::new("/sys/devices")).join("\n") + "\n");
     say(&format!("drivers: loaded {} in {} ms{}", r.loaded.len(), t.elapsed().as_millis(), if r.loaded.is_empty() { String::new() } else { format!(": {}", r.loaded.join(", ")) }));
     for p in &r.problems {
         say(&format!("drivers: couldn't load {p}"));
@@ -277,7 +295,8 @@ dir 'C:\Users\hearth' | wc -l"#;
     let cards = graphics::cards();
     let (card, card_driver) = graphics::pick(&cards).cloned().unwrap_or_default();
     if std::path::Path::new("/bin/firehold-comp").exists() && !card.is_empty() {
-        if graphics::firmware_screen(&card_driver) {
+        // (Nor on a virtual PC's plain card, bochs, which has no part Firehold can draw with.)
+        if graphics::firmware_screen(&card_driver) || card_driver.starts_with("bochs") {
             say(&format!("the screen is the firmware's ({card_driver}): Firehold waits for a graphics card's own driver"));
         } else {
             let draw = graphics::draw_with(&card_driver);
@@ -353,7 +372,8 @@ dir 'C:\Users\hearth' | wc -l"#;
         manager.tick();
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    let beat = read("/run/heartbeat");
+    // (Empty for a moment each second, while it's being written: looked at again.)
+    let beat = (0..20).map(|_| read("/run/heartbeat")).find(|b| !b.is_empty() || { std::thread::sleep(std::time::Duration::from_millis(100)); false }).unwrap_or_default();
     say(&format!("heartbeat service wrote: {beat}"));
     ok &= !beat.is_empty();
     if let Some(pid) = manager.pid("heartbeat") {
@@ -504,6 +524,7 @@ fn console(manager: &mut services::Manager) -> ! {
             }
         };
         loop {
+            watchdog::beat();
             manager.tick();
             for l in manager.log.drain(..) {
                 say(&format!("services: {l}"));
@@ -594,15 +615,23 @@ fn main() {
     }
     std::env::set_var("PATH", "/bin");
     std::env::set_var("HOME", "/root");
+    files::mark("hearth-init starts");
     say("Hearth (from scratch) is up");
+    let _ = std::fs::create_dir_all("/run/hearth");
+    // The start-up picture, until the desktop takes the screen over (hearth-splash until).
+    if !early::second() && !read("/proc/cmdline").contains("hearth.test=1") {
+        let _ = Command::new("/bin/hearth-splash").arg("until").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+    }
     // The data partition, and this start's updates from the Hearth Store on top (hearth-init starts again from there).
     early::begin(&say);
+    crash::follow_kernel();
+    // The drivers (the updated system's, when there is one) load beside everything else: what's needed until the desktop is built in.
+    let loading = std::thread::spawn(drivers);
     let (list, problems) = services::load(std::path::Path::new("/etc/hearth/services"));
     for p in problems {
         say(&format!("services: {p}"));
     }
     let mut manager = services::Manager::new(list);
-    drivers();
     // Your files: Users, Program Files and Games on the data partition (layout.rs).
     let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));
     for l in said {
@@ -612,6 +641,14 @@ fn main() {
         layout::Kept::Disk(dev) => format!("your files are on the data partition ({dev})"),
         layout::Kept::Memory => "no data partition (a start-up image): your files are kept in memory until restart".into(),
     });
+    for l in crash::setup(matches!(kept, layout::Kept::Disk(_)), &|s, t, k, f| mount(s, t, k, f)) {
+        say(&l);
+    }
+    for l in state::kernel_folders().into_iter().chain(state::setup()) {
+        say(&l);
+    }
+    watchdog::start(say);
+    files::mark("your files are there");
     // The services start once your files and ProgramData are in place (hearth-drives keeps its letters there).
     manager.start_all();
     // Test mode: HEARTH_TEST=1 on the kernel's command line (the kernel hands it over as a setting), --test, or
@@ -621,7 +658,27 @@ fn main() {
         || std::env::args().any(|a| a == "--test")
         || cmdline.split_whitespace().any(|w| w == "hearth.test=1");
     check_slot(test);
+    // The build machines' crash tests, each once on a disk: the kernel crashes, or hearth-init stops answering.
+    let once = |what: &str| {
+        let done = format!("/data/system/test-{what}");
+        cmdline.split_whitespace().any(|w| w == format!("hearth.test.{what}=1")) && !std::path::Path::new(&done).exists() && std::fs::write(&done, "").is_ok()
+    };
+    if once("crash") {
+        say("a test: the kernel crashes now");
+        std::thread::sleep(std::time::Duration::from_secs(6));
+        let _ = std::fs::write("/proc/sysrq-trigger", "c");
+    }
+    if once("hang") {
+        say("a test: hearth-init stops answering now");
+        std::thread::sleep(std::time::Duration::from_secs(600));
+    }
     if test {
+        let _ = loading.join();
+        // The checks take longer than the watchdog waits.
+        std::thread::spawn(|| loop {
+            watchdog::beat();
+            std::thread::sleep(std::time::Duration::from_secs(10));
+        });
         let update = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string);
         if let Some(dev) = update {
             if checks(&mut manager, &kept) && test_update(&dev) {
@@ -641,7 +698,8 @@ fn main() {
             }
             power_off();
         }
-        let ok = checks(&mut manager, &kept);
+        // hearth.test.only=1: the parts' checks without the base's (a test of one part, in a PC of its own).
+        let ok = cmdline.split_whitespace().any(|w| w == "hearth.test.only=1") || checks(&mut manager, &kept);
         if ok & part_checks(&cmdline) {
             say("HEARTH-BOOT-OK");
         } else {

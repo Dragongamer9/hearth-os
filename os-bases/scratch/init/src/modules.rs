@@ -4,19 +4,93 @@
 //! (modules.dep). hearth-init loads them all at start (coldplug), before the desktop, so the graphics card, Wi-Fi,
 //! sound and pads are ready; hearth-devices then loads drivers for what's plugged in later (hotplug).
 //!
-//! A driver that misbehaves on a PC can be kept off with the kernel's own `module_blacklist=name,name` on the start
-//! line; the start-up picture and the screen (simpledrm) work without any of them.
+//! A driver that misbehaves on a PC can be kept off with `module_blacklist=name,name` (the kernel's own) or
+//! `modprobe.blacklist=name` on the start line, or a `blacklist name` line in /etc/modprobe.d; the start-up picture and
+//! the screen (simpledrm) work without any of them. The files other Linux systems have for this are read as they are:
+//! /usr/lib/modprobe.d and /etc/modprobe.d (options, blacklist, softdep), modules.softdep, and name.setting=value on the
+//! start line. Several drivers load side by side: a graphics card that takes a second doesn't hold up the sound.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex};
 
 /// The drivers this kernel has, read from /lib/modules/<version>.
 pub struct Index {
     dir: PathBuf,
-    aliases: Vec<(String, String)>,
+    /// The patterns, sorted by how they begin (pci, usb, acpi...): a device is only held against its own kind's.
+    aliases: HashMap<String, Vec<(String, String)>>,
     deps: HashMap<String, (String, Vec<String>)>,
     builtin: HashSet<String>,
+    rules: Rules,
+}
+
+/// What modprobe.d says: settings for drivers, drivers kept off, and what goes before or after another.
+#[derive(Default, Debug)]
+pub struct Rules {
+    pub options: HashMap<String, String>,
+    pub blacklist: HashSet<String>,
+    pub before: HashMap<String, Vec<String>>,
+    pub after: HashMap<String, Vec<String>>,
+}
+
+impl Rules {
+    /// One modprobe.d file (or modules.softdep). Lines it doesn't know are passed over, as modprobe does.
+    pub fn read(&mut self, text: &str) {
+        for l in text.lines() {
+            let mut w = l.split_whitespace();
+            match (w.next(), w.next().map(|n| n.replace('-', "_"))) {
+                (Some("options"), Some(name)) => {
+                    let set = w.collect::<Vec<_>>().join(" ");
+                    let o = self.options.entry(name).or_default();
+                    if !o.is_empty() {
+                        o.push(' ');
+                    }
+                    o.push_str(&set);
+                }
+                (Some("blacklist"), Some(name)) => {
+                    self.blacklist.insert(name);
+                }
+                (Some("softdep"), Some(name)) => {
+                    let mut to_before = true;
+                    for x in w {
+                        match x {
+                            "pre:" => to_before = true,
+                            "post:" => to_before = false,
+                            m => {
+                                let list = if to_before { &mut self.before } else { &mut self.after };
+                                let v = list.entry(name.clone()).or_default();
+                                let m = m.replace('-', "_");
+                                if !v.contains(&m) {
+                                    v.push(m);
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The kernel's start line: `modprobe.blacklist=a,b` and `driver.setting=value`.
+    pub fn read_cmdline(&mut self, text: &str) {
+        for w in text.split_whitespace() {
+            if let Some(list) = w.strip_prefix("modprobe.blacklist=").or_else(|| w.strip_prefix("module_blacklist=")) {
+                self.blacklist.extend(list.split(',').filter(|n| !n.is_empty()).map(|n| n.replace('-', "_")));
+                continue;
+            }
+            let key = w.split('=').next().unwrap_or("");
+            if let Some((name, _)) = key.split_once('.') {
+                self.read(&format!("options {name} {}", &w[name.len() + 1..]));
+            }
+        }
+    }
+}
+
+/// How a modalias or a pattern begins, up to its first sign: "pci", "usb", "acpi", "hid".
+fn kind(s: &str) -> String {
+    s.chars().take_while(|c| c.is_ascii_alphanumeric()).collect()
 }
 
 /// A driver's name as the kernel knows it: the file name without .ko, "-" read as "_".
@@ -111,7 +185,22 @@ impl Index {
         let dep = std::fs::read_to_string(dir.join("modules.dep")).ok()?;
         let alias = std::fs::read_to_string(dir.join("modules.alias")).unwrap_or_default();
         let builtin = std::fs::read_to_string(dir.join("modules.builtin")).unwrap_or_default();
-        Some(Self::parse(dir, &dep, &alias, &builtin))
+        let mut ix = Self::parse(dir, &dep, &alias, &builtin);
+        ix.rules.read(&std::fs::read_to_string(dir.join("modules.softdep")).unwrap_or_default());
+        // A file in /etc wins over one of the same name in /usr/lib, as everywhere on Linux.
+        let mut files: std::collections::BTreeMap<std::ffi::OsString, PathBuf> = Default::default();
+        for d in ["/usr/lib/modprobe.d", "/etc/modprobe.d"] {
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                if e.path().extension().is_some_and(|x| x == "conf") {
+                    files.insert(e.file_name(), e.path());
+                }
+            }
+        }
+        for f in files.values() {
+            ix.rules.read(&std::fs::read_to_string(f).unwrap_or_default());
+        }
+        ix.rules.read_cmdline(&std::fs::read_to_string("/proc/cmdline").unwrap_or_default());
+        Some(ix)
     }
 
     pub fn parse(dir: &Path, dep: &str, alias: &str, builtin: &str) -> Index {
@@ -121,22 +210,23 @@ impl Index {
             let needs: Vec<String> = needs.split_whitespace().map(str::to_string).collect();
             deps.insert(name_of(file), (file.to_string(), needs));
         }
-        let aliases = alias
-            .lines()
-            .filter_map(|l| {
-                let mut w = l.split_whitespace();
-                (w.next() == Some("alias")).then_some(())?;
-                Some((w.next()?.to_string(), w.next()?.replace('-', "_")))
-            })
-            .collect();
+        let mut aliases: HashMap<String, Vec<(String, String)>> = HashMap::new();
+        for l in alias.lines() {
+            let mut w = l.split_whitespace();
+            if let (Some("alias"), Some(p), Some(m)) = (w.next(), w.next(), w.next()) {
+                aliases.entry(kind(p)).or_default().push((p.to_string(), m.replace('-', "_")));
+            }
+        }
         let builtin = builtin.lines().map(name_of).collect();
-        Index { dir: dir.to_path_buf(), aliases, deps, builtin }
+        Index { dir: dir.to_path_buf(), aliases, deps, builtin, rules: Rules::default() }
     }
 
     /// The drivers for one device's modalias (several can claim it; each one checks the device itself).
     pub fn drivers_for(&self, modalias: &str) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
-        for (p, m) in &self.aliases {
+        // Kinds written with a pattern in them ("acpi*:", "dmi*:") begin the same way; one that begins with a pattern is
+        // held against everything.
+        for (p, m) in self.aliases.get(&kind(modalias)).into_iter().chain(self.aliases.get("")).flatten() {
             if !out.contains(m) && matches(p, modalias) {
                 out.push(m.clone());
             }
@@ -166,23 +256,74 @@ impl Index {
     }
 }
 
+impl Index {
+    /// Is this driver kept off (modprobe.d, the start line)? Asking for it by name still loads it.
+    pub fn kept_off(&self, name: &str) -> bool {
+        self.rules.blacklist.contains(name)
+    }
+
+    pub fn built_in(&self, name: &str) -> bool {
+        self.builtin.contains(&name.replace('-', "_"))
+    }
+
+    /// Device files the kernel can make before their driver is loaded; opening one loads it (modules.devname: /dev/fuse,
+    /// /dev/net/tun, /dev/kvm...): (name, is it a block device, major, minor).
+    pub fn device_files(&self) -> Vec<(String, bool, u32, u32)> {
+        parse_devname(&std::fs::read_to_string(self.dir.join("modules.devname")).unwrap_or_default())
+    }
+}
+
+/// modules.devname's lines: "tun net/tun c10:200".
+pub fn parse_devname(text: &str) -> Vec<(String, bool, u32, u32)> {
+    text.lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut w = l.split_whitespace().skip(1);
+            let (name, num) = (w.next()?, w.next()?);
+            let block = num.starts_with('b');
+            let (major, minor) = num.get(1..)?.split_once(':')?;
+            Some((name.to_string(), block, major.parse().ok()?, minor.parse().ok()?))
+        })
+        .collect()
+}
+
+/// Makes those device files under /dev (only the ones that aren't there). udev gives them their owners.
+pub fn make_device_files(ix: &Index) -> usize {
+    let mut made = 0;
+    for (name, block, major, minor) in ix.device_files() {
+        let path = Path::new("/dev").join(&name);
+        if path.exists() || name.contains("..") {
+            continue;
+        }
+        if let Some(d) = path.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let Ok(c) = CString::new(path.to_string_lossy().as_bytes()) else { continue };
+        let kind = if block { libc::S_IFBLK } else { libc::S_IFCHR };
+        if unsafe { libc::mknod(c.as_ptr(), kind | 0o600, libc::makedev(major, minor)) } == 0 {
+            made += 1;
+        }
+    }
+    made
+}
+
 /// Is this driver in the kernel already (loaded, or built in)?
 pub fn loaded(name: &str) -> bool {
     Path::new("/sys/module").join(name.replace('-', "_")).exists()
 }
 
-/// Loads one driver file into the kernel (finit_module). Already there counts as loaded.
-pub fn insert(path: &Path) -> Result<(), String> {
+/// Loads one driver file into the kernel (finit_module) with its settings. Already there counts as loaded.
+pub fn insert(path: &Path, options: &str) -> Result<(), String> {
     let name = name_of(&path.to_string_lossy());
     if loaded(&name) {
         return Ok(());
     }
     let f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     use std::os::fd::AsRawFd;
-    let empty = CString::new("").unwrap();
+    let options = CString::new(options).unwrap_or_default();
     // Compressed drivers are unpacked by the kernel itself (MODULE_INIT_COMPRESSED_FILE = 4).
     let flags = if path.extension().is_some_and(|e| e == "xz" || e == "zst" || e == "gz") { 4 } else { 0 };
-    let r = unsafe { libc::syscall(libc::SYS_finit_module, f.as_raw_fd(), empty.as_ptr(), flags) };
+    let r = unsafe { libc::syscall(libc::SYS_finit_module, f.as_raw_fd(), options.as_ptr(), flags) };
     if r == 0 {
         return Ok(());
     }
@@ -194,19 +335,37 @@ pub fn insert(path: &Path) -> Result<(), String> {
 
 /// Loads a driver with what it needs first. Returns the ones newly loaded and what went wrong.
 pub fn load(ix: &Index, name: &str) -> (Vec<String>, Vec<String>) {
+    let mut asked = HashSet::new();
+    load_with(ix, name, &mut asked)
+}
+
+fn load_with(ix: &Index, name: &str, asked: &mut HashSet<String>) -> (Vec<String>, Vec<String>) {
     let (mut done, mut bad) = (Vec::new(), Vec::new());
-    for file in ix.load_order(name) {
+    let name = name.replace('-', "_");
+    if !asked.insert(name.clone()) {
+        return (done, bad);
+    }
+    // What should go before it, when it's there at all (softdep): a missing one never stops the driver.
+    for b in ix.rules.before.get(&name).into_iter().flatten() {
+        done.extend(load_with(ix, b, asked).0);
+    }
+    for file in ix.load_order(&name) {
         let n = name_of(&file);
         if loaded(&n) {
             continue;
         }
-        match insert(&ix.path(&file)) {
+        match insert(&ix.path(&file), ix.rules.options.get(&n).map(String::as_str).unwrap_or("")) {
             Ok(()) => done.push(n),
+            // "No such device": the driver looked and this part isn't one of its own. Nothing's wrong.
+            Err(e) if e.ends_with("(os error 19)") => break,
             Err(e) => {
                 bad.push(e);
                 break;
             }
         }
+    }
+    for a in ix.rules.after.get(&name).into_iter().flatten() {
+        done.extend(load_with(ix, a, asked).0);
     }
     (done, bad)
 }
@@ -244,7 +403,7 @@ pub struct Report {
 /// Loads the drivers for one modalias.
 pub fn for_device(ix: &Index, modalias: &str, report: &mut Report) {
     for d in ix.drivers_for(modalias) {
-        if loaded(&d) {
+        if loaded(&d) || ix.kept_off(&d) {
             continue;
         }
         let (done, bad) = load(ix, &d);
@@ -257,23 +416,91 @@ pub fn for_device(ix: &Index, modalias: &str, report: &mut Report) {
     }
 }
 
-/// Coldplug: drivers for everything in the PC. A driver can bring new devices (a USB controller brings what's
-/// plugged into it), so it looks again until nothing new turns up.
+/// Coldplug: drivers for everything in the PC, several at a time. A driver can bring new devices (a USB controller brings
+/// what's plugged into it), so it looks again until nothing new turns up.
 pub fn coldplug(ix: &Index) -> Report {
     let mut report = Report::default();
     let mut seen: HashSet<String> = HashSet::new();
+    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(2, 8);
     for _ in 0..6 {
         let fresh: Vec<String> = modaliases(Path::new("/sys/devices")).into_iter().filter(|m| seen.insert(m.clone())).collect();
         if fresh.is_empty() {
             break;
         }
-        for m in fresh {
-            for_device(ix, &m, &mut report);
+        // Each driver once, in the order its part was found.
+        let mut want: VecDeque<String> = VecDeque::new();
+        for m in &fresh {
+            for d in ix.drivers_for(m) {
+                if !want.contains(&d) && !loaded(&d) && !ix.kept_off(&d) {
+                    want.push_back(d);
+                }
+            }
+        }
+        let r = side_by_side(want, workers, &|d| load(ix, d));
+        report.loaded.extend(r.loaded);
+        for b in r.problems {
+            if !report.problems.contains(&b) {
+                report.problems.push(b);
+            }
         }
         // Give new devices a moment to show up in /sys.
-        std::thread::sleep(std::time::Duration::from_millis(150));
+        std::thread::sleep(std::time::Duration::from_millis(60));
     }
     report
+}
+
+/// Runs `load` for every name with `workers` at a time.
+pub fn side_by_side(want: VecDeque<String>, workers: usize, load: &(dyn Fn(&str) -> (Vec<String>, Vec<String>) + Sync)) -> Report {
+    let queue = Mutex::new(want);
+    let report = Mutex::new(Report::default());
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| loop {
+                let next = queue.lock().ok().and_then(|mut q| q.pop_front());
+                let Some(name) = next else { break };
+                let (done, bad) = load(&name);
+                if let Ok(mut r) = report.lock() {
+                    // two drivers that need the same one: the kernel loads it once, and it's said once
+                    for d in done {
+                        if !r.loaded.contains(&d) {
+                            r.loaded.push(d);
+                        }
+                    }
+                    r.problems.extend(bad);
+                }
+            });
+        }
+    });
+    report.into_inner().unwrap_or_default()
+}
+
+/// Loading for what's plugged in later, off the thread that listens: a driver that takes seconds never makes it miss news.
+#[derive(Default)]
+pub struct Queue {
+    list: Mutex<VecDeque<String>>,
+    more: Condvar,
+}
+
+impl Queue {
+    pub fn push(&self, modalias: String) {
+        if let Ok(mut q) = self.list.lock() {
+            if !q.contains(&modalias) {
+                q.push_back(modalias);
+                self.more.notify_one();
+            }
+        }
+    }
+
+    /// The next one; waits (asleep) until there is one.
+    pub fn next(&self) -> Option<String> {
+        let mut q = self.list.lock().ok()?;
+        loop {
+            if let Some(m) = q.pop_front() {
+                return Some(m);
+            }
+            q = self.more.wait(q).ok()?;
+        }
+    }
 }
 
 /// One uevent from the kernel ("add@/devices/...\0ACTION=add\0MODALIAS=...\0..."): its settings.
@@ -291,17 +518,6 @@ pub fn uevent(msg: &[u8]) -> Option<(String, HashMap<String, String>)> {
         }
     }
     Some((head, env))
-}
-
-/// The same uevent without the kernel's first line, the way libudev-zero reads it (for libinput: pads and mice
-/// plugged in later): KEY=value, each ending in \0.
-pub fn rebroadcast_body(msg: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for p in msg.split(|&b| b == 0).filter(|p| !p.is_empty()).skip(1) {
-        out.extend_from_slice(p);
-        out.push(0);
-    }
-    out
 }
 
 #[cfg(test)]
@@ -338,15 +554,39 @@ mod tests {
     }
 
     #[test]
-    fn uevents_are_read_and_passed_on_without_the_kernels_first_line() {
+    fn uevents_are_read() {
         let m = b"add@/devices/pci0000:00/0000:00:14.0/usb1/1-1\0ACTION=add\0DEVPATH=/devices/pci0000:00/0000:00:14.0/usb1/1-1\0SUBSYSTEM=usb\0MODALIAS=usb:v045Ep02EAd0408dcFFdscFFdpFFicFFisc47ip01in00\0";
         let (head, env) = uevent(m).unwrap();
         assert!(head.starts_with("add@"));
         assert_eq!(env["ACTION"], "add");
         assert!(env["MODALIAS"].starts_with("usb:v045E"));
-        let body = rebroadcast_body(m);
-        assert!(body.starts_with(b"ACTION=add\0"));
-        assert!(!body.windows(4).any(|w| w == b"add@"));
         assert!(uevent(b"libudev\0junk").is_none());
+    }
+
+    #[test]
+    fn modprobe_d_is_read_as_modprobe_reads_it() {
+        let mut r = Rules::default();
+        r.read("# a note\nsoftdep xpad pre: usbhid hid-generic post: ff-memless\noptions mt7921e disable_aspm=Y\nblacklist pcspkr\noptions mt7921e debug=1\ninstall foo /bin/true\n");
+        r.read_cmdline("quiet snd-hda-intel.power_save=1 root=PARTUUID=1.2 modprobe.blacklist=nouveau,radeon module_blacklist=xe");
+        assert_eq!(r.before["xpad"], ["usbhid", "hid_generic"]);
+        assert_eq!(r.after["xpad"], ["ff_memless"]);
+        assert_eq!(r.options["mt7921e"], "disable_aspm=Y debug=1");
+        assert_eq!(r.options["snd_hda_intel"], "power_save=1");
+        assert!(["pcspkr", "nouveau", "radeon", "xe"].iter().all(|m| r.blacklist.contains(*m)));
+        assert!(!r.options.contains_key("root"));
+    }
+
+    #[test]
+    fn device_files_are_read_from_modules_devname() {
+        let v = parse_devname("# Device nodes to trigger on-demand module loading.\ntun net/tun c10:200\nloop loop-control c10:237\nsg x\nmd md0 b9:0\n");
+        assert_eq!(v, vec![("net/tun".to_string(), false, 10, 200), ("loop-control".to_string(), false, 10, 237), ("md0".to_string(), true, 9, 0)]);
+    }
+
+    #[test]
+    fn side_by_side_loads_each_once_and_tells_everything() {
+        let want: VecDeque<String> = (0..40).map(|n| format!("d{n}")).collect();
+        let r = side_by_side(want, 4, &|n| if n == "d7" { (vec![], vec!["d7: no".into()]) } else { (vec!["shared".into(), n.to_string()], vec![]) });
+        assert_eq!(r.loaded.len(), 40);
+        assert_eq!(r.problems, ["d7: no"]);
     }
 }

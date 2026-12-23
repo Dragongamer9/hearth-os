@@ -2,11 +2,15 @@
 //! talking to the kernel, no C graphics libraries). The first picture Hearth from scratch puts on a screen.
 //!
 //!   hearth-splash [SECONDS] [LINE...]   shows it for SECONDS (default 5), with the lines under the name
+//!   hearth-splash until                 the start: on the screen the PC's firmware set up at first, then on the graphics
+//!                                       card when its own driver has loaded, until the desktop puts up its own picture
+//!                                       (2 minutes at most). The screen is never let go of in between, so it doesn't flash.
 
 use std::os::unix::io::{AsFd, BorrowedFd};
+use std::time::{Duration, Instant};
 
 use drm::buffer::{Buffer, DrmFourcc};
-use drm::control::{connector, Device as ControlDevice};
+use drm::control::{connector, crtc, dumbbuffer::DumbBuffer, framebuffer, Device as ControlDevice, Mode};
 use drm::Device;
 
 struct Card(std::fs::File);
@@ -155,41 +159,154 @@ fn draw(p: &mut Picture, lines: &[String]) {
     }
 }
 
+/// The picture on one card's screens: kept for as long as it should be seen (closing the card takes it away).
+struct Shown {
+    card: Card,
+    screens: Vec<Screen>,
+}
+
+struct Screen {
+    crtc: crtc::Handle,
+    fb: framebuffer::Handle,
+    _picture: DumbBuffer,
+    plug: connector::Handle,
+    mode: Mode,
+}
+
+impl Shown {
+    /// Does another program show something of its own on one of them now?
+    fn taken(&self) -> bool {
+        self.screens.iter().any(|s| self.card.get_crtc(s.crtc).is_ok_and(|i| i.framebuffer().is_some_and(|f| f != s.fb)))
+    }
+
+    /// Puts the picture back on a screen that was left with nothing: a desktop that took it and didn't come up. Not while
+    /// another program still has the card (the kernel says no then).
+    fn put_back(&self) -> bool {
+        let empty: Vec<&Screen> = self.screens.iter().filter(|s| self.card.get_crtc(s.crtc).is_ok_and(|i| i.framebuffer().is_none())).collect();
+        if empty.is_empty() || self.card.acquire_master_lock().is_err() {
+            return false;
+        }
+        let done = empty.iter().any(|s| self.card.set_crtc(s.crtc, Some(s.fb), (0, 0), &[s.plug], Some(s.mode)).is_ok());
+        let _ = self.card.release_master_lock();
+        done
+    }
+}
+
+/// Draws the picture on every screen connected to a card.
+fn show(path: &str, lines: &[String]) -> std::io::Result<Shown> {
+    let card = Card(std::fs::OpenOptions::new().read(true).write(true).open(path)?);
+    let res = card.resource_handles()?;
+    let mut shown = Shown { card, screens: Vec::new() };
+    let mut wrong = std::io::Error::other("no screen is connected");
+    for con in res.connectors().iter().flat_map(|c| shown.card.get_connector(*c, true)).filter(|i| i.state() == connector::State::Connected).collect::<Vec<_>>() {
+        let Some(mode) = con.modes().first().copied() else { continue };
+        // The one it's on already (the firmware's choice) when it has one, else a free one it can use.
+        let free = |c: &crtc::Handle| !shown.screens.iter().any(|s| s.crtc == *c);
+        let now = con.current_encoder().and_then(|e| shown.card.get_encoder(e).ok()).and_then(|e| e.crtc()).filter(free);
+        let can = || con.encoders().iter().flat_map(|e| shown.card.get_encoder(*e)).flat_map(|e| res.filter_crtcs(e.possible_crtcs())).find(free);
+        let Some(crtc) = now.or_else(can) else { continue };
+        let (w, h) = mode.size();
+        let one = || -> std::io::Result<(framebuffer::Handle, DumbBuffer)> {
+            let mut db = shown.card.create_dumb_buffer((w.into(), h.into()), DrmFourcc::Xrgb8888, 32)?;
+            let pitch = db.pitch() as usize;
+            {
+                let mut map = shown.card.map_dumb_buffer(&mut db)?;
+                draw(&mut Picture { px: map.as_mut(), w: w as usize, h: h as usize, pitch }, lines);
+            }
+            let fb = shown.card.add_framebuffer(&db, 24, 32)?;
+            shown.card.set_crtc(crtc, Some(fb), (0, 0), &[con.handle()], Some(mode))?;
+            Ok((fb, db))
+        };
+        match one() {
+            Ok((fb, db)) => {
+                println!("[hearth-splash] SPLASH-SHOWN {w}x{h} on {path}");
+                shown.screens.push(Screen { crtc, fb, _picture: db, plug: con.handle(), mode });
+            }
+            Err(e) => wrong = e,
+        }
+    }
+    if shown.screens.is_empty() { Err(wrong) } else { Ok(shown) }
+}
+
+fn cards() -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir("/dev/dri").into_iter().flatten().flatten().map(|e| e.path().display().to_string()).filter(|p| p.starts_with("/dev/dri/card")).collect();
+    v.sort();
+    v
+}
+
+/// Into this start's log (opened each time: the log's folder moves onto the disk early in the start).
+fn note(text: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/run/log/splash.log") {
+        let _ = writeln!(f, "[hearth-splash] {text}");
+    }
+}
+
+/// The start: see the top.
+fn until() {
+    let begun = Instant::now();
+    let mut seen: Vec<(String, u64)> = Vec::new();
+    let mut shown: Vec<(String, Shown)> = Vec::new();
+    while begun.elapsed() < Duration::from_secs(120) {
+        let now = cards();
+        // The firmware's screen goes when the card's own driver takes over.
+        shown.retain(|(p, _)| now.contains(p));
+        if shown.iter().any(|(_, s)| s.taken()) {
+            note(&format!("the desktop has the screen after {} ms", begun.elapsed().as_millis()));
+            return;
+        }
+        for (p, s) in &shown {
+            if s.put_back() {
+                note(&format!("the picture is back on {p} after {} ms: the desktop had the screen and didn't come up", begun.elapsed().as_millis()));
+            }
+        }
+        for p in now {
+            // The same name can be another card later (card0 again): told apart by when it was made.
+            let made = std::os::unix::fs::MetadataExt::ino(&match std::fs::metadata(&p) {
+                Ok(m) => m,
+                Err(_) => continue,
+            });
+            if seen.contains(&(p.clone(), made)) {
+                continue;
+            }
+            match show(&p, &[]) {
+                Ok(s) => {
+                    seen.push((p.clone(), made));
+                    note(&format!("the picture is on {p} after {} ms", begun.elapsed().as_millis()));
+                    // Let the desktop have the card whenever it wants; the picture stays until then.
+                    let _ = s.card.release_master_lock();
+                    shown.retain(|(q, _)| *q != p);
+                    shown.push((p, s));
+                }
+                // Busy: someone else has it already (the desktop). Not ready yet: tried again.
+                Err(e) if matches!(e.raw_os_error(), Some(13 | 16)) => seen.push((p, made)),
+                Err(_) if begun.elapsed() > Duration::from_secs(20) => seen.push((p, made)),
+                Err(_) => {}
+            }
+        }
+        std::thread::sleep(Duration::from_millis(if shown.is_empty() { 40 } else { 150 }));
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "until") {
+        return until();
+    }
     let secs: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(5);
     let mut lines: Vec<String> = args.iter().skip(1).cloned().collect();
     if lines.is_empty() {
         lines.push("FROM SCRATCH".into());
     }
-    let card = match std::fs::OpenOptions::new().read(true).write(true).open("/dev/dri/card0") {
-        Ok(f) => Card(f),
+    let Some(card) = cards().into_iter().next() else {
+        eprintln!("[hearth-splash] no graphics card to draw on");
+        std::process::exit(1);
+    };
+    match show(&card, &lines) {
+        Ok(_shown) => std::thread::sleep(Duration::from_secs(secs)),
         Err(e) => {
-            eprintln!("[hearth-splash] no graphics card to draw on (/dev/dri/card0: {e})");
+            eprintln!("[hearth-splash] {e}");
             std::process::exit(1);
         }
-    };
-    let run = || -> std::io::Result<(u32, u32)> {
-        let res = card.resource_handles()?;
-        let con = res.connectors().iter().flat_map(|c| card.get_connector(*c, true)).find(|i| i.state() == connector::State::Connected).ok_or(std::io::Error::other("no screen is connected"))?;
-        let mode = *con.modes().first().ok_or(std::io::Error::other("the screen has no modes"))?;
-        let crtc = res.crtcs().first().copied().ok_or(std::io::Error::other("no display controller"))?;
-        let (w, h) = mode.size();
-        let mut db = card.create_dumb_buffer((w.into(), h.into()), DrmFourcc::Xrgb8888, 32)?;
-        let pitch = db.pitch() as usize;
-        {
-            let mut map = card.map_dumb_buffer(&mut db)?;
-            let mut pic = Picture { px: map.as_mut(), w: w as usize, h: h as usize, pitch };
-            draw(&mut pic, &lines);
-        }
-        let fb = card.add_framebuffer(&db, 24, 32)?;
-        card.set_crtc(crtc, Some(fb), (0, 0), &[con.handle()], Some(mode))?;
-        println!("[hearth-splash] SPLASH-SHOWN {w}x{h}");
-        std::thread::sleep(std::time::Duration::from_secs(secs));
-        Ok((w as u32, h as u32))
-    };
-    if let Err(e) = run() {
-        eprintln!("[hearth-splash] {e}");
-        std::process::exit(1);
     }
 }

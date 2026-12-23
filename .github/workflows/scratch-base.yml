@@ -117,7 +117,7 @@ jobs:
       - name: Keep what was built (for BUILT)
         if: ${{ !cancelled() }}
         run: |
-          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from modules uutils uutils-version brush brush-version rust-tools mesa-clc host 2>/dev/null) && ls -la ../built.tar.zst
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules firmware-* ucode.img uutils uutils-version brush brush-version rust-tools mesa-clc host 2>/dev/null) && ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
@@ -156,6 +156,8 @@ jobs:
           grep -E 'drivers|hearth-devices' boot.log | tr -d '\r' | cut -c1-600 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Drivers::/'; echo
           grep -a 'CHECK-OK' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Parts::/'; echo
           grep -aE 'CHECK-FAIL' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^\(.\)/::error title=Parts::\1/'; echo
+          # What a failed check said, whole.
+          for n in $(grep -aoE 'CHECK-FAIL [^ ]+' boot.log | tr -d '\r' | cut -d' ' -f2); do grep -aF "  $n: " boot.log | tr -d '\r' | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; done
           if grep -q HEARTH-BOOT-OK boot.log; then
             echo "::notice title=Booted::Hearth from scratch started and passed its checks"
           else

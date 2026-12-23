@@ -24,6 +24,8 @@ fn main() {
         say("Firehold isn't in this system: no desktop");
         return;
     }
+    // udev has looked at every part, and the drivers are in.
+    let _ = Command::new("/bin/hearth-devices").arg("wait").status();
     // A card's driver takes a moment after it's loaded (Nvidia's loads its firmware first): wait for one, up to
     // 20 seconds, before settling for the firmware's screen.
     let begun = Instant::now();

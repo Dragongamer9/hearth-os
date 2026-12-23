@@ -1,0 +1,5 @@
+# The owner's other PC: MSI MS-7C56 (B550)
+pci:v00001002d000073BFsv00000000sd00000000bc03sc00i00 | Radeon RX 6800 or 6900 (amdgpu) | model
+pci:v000010ECd00008168sv00001462sd00000000bc02sc00i00 | wired network (r8169) | model
+pci:v00001022d00001487sv00001462sd00000000bc04sc03i00 | the board's sound (snd_hda_intel) | log (30:00.6)
+pci:v00001022d000043EEsv00000000sd00000000bc0Csc03i30 | USB (xhci_pci) | model
