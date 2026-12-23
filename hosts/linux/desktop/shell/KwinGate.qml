@@ -20,8 +20,6 @@ ColumnLayout {
         title: "Needs Mantel on KWin"
         sub: gate.what + " are KWin's. Desktop Mode is running Mantel on labwc now, which doesn't have them: they work when " +
              "Mantel runs on KWin. Nothing here is changed until then."
-        action: "Your desktop"
-        onActivated: SettingsNav.openPage("your-desktop")
     }
     SetBanner {
         visible: !!gate.kw && gate.kw.preview

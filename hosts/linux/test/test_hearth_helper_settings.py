@@ -11,11 +11,10 @@ LIST = (ROOT / 'hosts/hearth-ui/apps/settings/src/pages_list.rs').read_text()
 
 
 class OwnSection(unittest.TestCase):
-    def test_its_own_section_under_hearth_in_both(self):
-        self.assertIn('{ id: "helper", icon: "help", label: "Hearth Helper", landing: "hearth-helper", group: "hearth" }', PAGES)
-        self.assertIn('id: "hearth-helper", file: "SetHearthHelper.qml", cat: "helper"', PAGES)
-        self.assertIn('("helper", "Hearth Helper", "hearth-helper")', LIST)
-        self.assertRegex(LIST, r'HEARTH_CATS: &\[&str\] = &\[[^\]]*"helper"')
+    def test_its_settings_are_a_window_of_their_own(self):
+        # docs/mockups/settings-rework (Dec 22, 2026): an app's settings are behind its gear, listed in Settings > Apps
+        self.assertIn('id: "hearth-helper", file: "SetHearthHelper.qml", cat: "apps"', PAGES)
+        self.assertRegex(LIST, r'Page \{ id: "hearth-helper", cat: "apps", [^\n]*window: true')
 
     def test_a_store_app_never_assumed_to_be_there(self):
         # red flag 15: people Get it; without it the page says so and opens the Store at it

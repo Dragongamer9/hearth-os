@@ -615,10 +615,6 @@ class Commands(unittest.TestCase):
         wl = (SHELL / 'WinList.qml').read_text()
         self.assertIn('m.t === "windowRules") wl.windowRulesAsked(m)', wl)
         self.assertIn('function onWindowRulesAsked(info) { settings.openWindowRules(info); }', (SHELL / 'shell.qml').read_text())
-        rules = (SHELL / 'SetKwinRules.qml').read_text()
-        self.assertIn('SettingsNav.ruleFor', rules)
-        # Opening Window rules for a window writes nothing: a rule is made only from the banner's button.
-        self.assertIn('onActivated: page.makeFor()', rules)
 
 
 class Shell(unittest.TestCase):

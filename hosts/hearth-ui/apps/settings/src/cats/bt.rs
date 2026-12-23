@@ -217,9 +217,7 @@ fn bluetooth(a: &App) -> Element<'_, Msg> {
             let sub = if st.busy == d.mac { "Working…" } else if d.connected { "Connected · select to disconnect" } else { "Not connected · select to connect" };
             c = c.push(val_row(&p, G::Pad, d.name.clone(), sub, if d.connected { "Connected" } else { "" }, Some(Msg::Toggle(d.mac.clone(), d.name.clone(), d.connected))));
         }
-        if !paired.is_empty() {
-            c = c.push(go_row(&p, G::Gear, "Trust, block, batteries and sending files", "Each paired device's settings", Msg::Go("bluetooth-devices")));
-        } else {
+        if paired.is_empty() {
             c = c.push(words(&p, "No devices yet. Put a controller or headphones in pairing mode, then look for devices."));
         }
         c = c.push(head(&p, if st.scanning { "New devices · looking…" } else { "New devices" }));
@@ -234,7 +232,6 @@ fn bluetooth(a: &App) -> Element<'_, Msg> {
             }
         }
     }
-    c = c.push(go_row(&p, G::Bt, "Receive files & this PC's name", "Files from phones over Bluetooth, and the name others see", Msg::Go("bluetooth-receive")));
     c.into()
 }
 

@@ -22,7 +22,7 @@ Release: later
 - [ ] Tried on the owner's own PCs, with its speed next to Tailscale's (needs testing on a device)
 
 ## Every board
-- [x] Hearth network as its own section under Hearth, in both Settings apps, found by search (Mantel's page pictured by mantel-shots.yml with a stand-in Hearth Link, .github/mantel-shots-hearth-hearth-network-finish.txt) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"hnet\", icon: \"globe\", label: \"Hearth network\", landing: \"hearth-network\", group: \"hearth\" }"
+- [x] Hearth network as its own section under Hearth, in both Settings apps, found by search (Mantel's page pictured by mantel-shots.yml with a stand-in Hearth Link, .github/mantel-shots-hearth-hearth-network-finish.txt) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] The line under the title: what it is, over Hearth Link, no Tailscale, no router settings — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "It runs over Hearth Link: no Tailscale, no router settings."
 
 ## 1. Off

@@ -267,7 +267,7 @@ pub fn rows(a: &App) -> Vec<R> {
             };
             v.push(r(Some(G::Pad), "Show the cooler screen in Game Mode", gm_sub, Right::Switch(c.game_mode), Some(Msg::Set("gameMode", json!(!c.game_mode)))));
             v.push(r(Some(G::Display), "Never use it as a desktop screen", "Hearth keeps windows, Game Mode and the main screen off it", Right::Words("Always".into()), None));
-            v.push(r(Some(G::Gear), "Settings › Hearth › Cooler screen", "The same choices, findable by searching \"cooler\"", Right::Chev, Some(Msg::OpenSettings)).group("In Settings"));
+            v.push(r(Some(G::Gear), "Cooler screen settings", "The same choices in a window of their own; Settings › Apps opens it too", Right::Chev, Some(Msg::OpenSettings)).group("In Settings"));
         }
         (Page::About, _) => {
             // on or off (board 6's Screen page has no switch of its own; Faces offers it while it's off)

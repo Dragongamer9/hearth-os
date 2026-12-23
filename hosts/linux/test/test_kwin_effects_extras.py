@@ -29,8 +29,6 @@ def load(path, name):
 
 import hearth_kconfig as kc  # noqa: E402
 K = load(SHELL / 'hearth-kwin-settings', 'hearth_kwin_settings_extras_test')
-EFFECTS_QML = (SHELL / 'SetKwinEffects.qml').read_text()
-DESKTOPS_QML = (SHELL / 'SetKwinDesktops.qml').read_text()
 
 
 class Env(unittest.TestCase):
@@ -73,42 +71,14 @@ class SecondSwitcher(Env):
         self.assertEqual(vals['Windows'], {'RollOverDesktops': 'false'})
         self.assertTrue(os.path.exists(os.path.join(self.home, 'kwinrc.bak')))
 
-    def test_page_reads_and_writes_the_alternative_group(self):
-        self.assertIn('Second switcher (Super+Tab)', EFFECTS_QML)
-        for key in ('ApplicationsMode', 'DesktopMode', 'MinimizedMode'):
-            self.assertIn('"TabBoxAlternative", "%s"' % key, EFFECTS_QML)
-        self.assertIn('page.setLook("TabBoxAlternative", v)', EFFECTS_QML)
-        self.assertIn("Alt+` shows only the windows of the app you're on", EFFECTS_QML)
-        # Super+Tab really is the alternative switcher in Hearth's KWin shortcuts.
-        sc = json.loads((ROOT / 'hosts/linux/desktop/kwin/windows/shortcuts.json').read_text())
-        self.assertIn({'labwc': 'W-Tab', 'kwin': 'Walk Through Windows Alternative', 'keys': 'Meta+Tab'}, sc['kwinOwn'])
 
 
 class HidePointer(Env):
-    def test_after_a_time_choice(self):
-        self.assertIn('"Effect-hidecursor", "InactivityDuration"', EFFECTS_QML)
-        self.assertIn('Hide the pointer when the mouse is still', EFFECTS_QML)
-        # Turning it on for "when still" alone doesn't start hiding it while typing (HideOnTyping is on by default).
-        self.assertRegex(EFFECTS_QML, r'if \(!page\.hideTyping && kw\.b\("kwinrc", "Effect-hidecursor", "HideOnTyping", true\)\) fx\.HideOnTyping = false')
-        self.assertIn('hidecursorEnabled: sec > 0 || page.hideTyping', EFFECTS_QML)
-
     def test_written_through_the_helper(self):
         K.set_file('kwinrc', json.dumps({'Plugins': {'hidecursorEnabled': True},
                                          'Effect-hidecursor': {'InactivityDuration': 10, 'HideOnTyping': False}}))
         vals, _, _ = kc.effective('kwinrc')
         self.assertEqual(vals['Effect-hidecursor'], {'InactivityDuration': '10', 'HideOnTyping': 'false'})
-
-
-class Developers(Env):
-    def test_fps_and_paint(self):
-        self.assertIn('SetHeader { text: "For developers" }', EFFECTS_QML)
-        for e in ('showfps', 'showpaint'):
-            self.assertIn(e, K.EFFECTS)
-            self.assertFalse(K.EFFECTS[e])
-            self.assertIn('kw.setEffect("%s", v)' % e, EFFECTS_QML)
-        dev = EFFECTS_QML[EFFECTS_QML.index('"For developers"'):]
-        self.assertIn('Show FPS', dev)
-        self.assertIn('Show paint', dev)
 
 
 class Scripts(Env):
@@ -126,8 +96,6 @@ class Scripts(Env):
         for n in ('minimizeall', 'videowall', 'synchronizeskipswitcher'):
             self.assertIn(n, K.SCRIPTS)
             self.assertFalse(K.EFFECTS[n])
-            self.assertIn('kw.setEffect("%s", v)' % n, EFFECTS_QML)
-            self.assertIn('page.hasScript("%s")' % n, EFFECTS_QML)
         with mock.patch.object(K, 'scripting_start') as start:
             K.set_file('kwinrc', json.dumps({'Plugins': {'videowallEnabled': True}}))
             start.assert_called_once()
@@ -147,27 +115,11 @@ class Cube(Env):
         self.assertRegex(build, r'(?m)^optional kwin-addons$')
         self.assertNotRegex(build, r'(?m)^"\$\{APT\[@\]\}" .*kwin-addons')    # never required
 
-    def test_switch_and_reason(self):
-        self.assertIn('cube', K.EFFECTS)
-        self.assertEqual(K.SHORTCUTS['cube'], 'Cube')
-        self.assertIn('kw.setEffect("cube", v)', DESKTOPS_QML)
-        self.assertIn('enabled: kw.hasEffect("cube")', DESKTOPS_QML)
-        self.assertIn("the cube comes with the kwin-addons package, which isn't installed", DESKTOPS_QML)
-        self.assertIn('kw.shortcut("cube")', DESKTOPS_QML)
-
     def test_preview_fixture_lists_the_new_effects(self):
         fx = json.loads((ROOT / 'hosts/linux/test/fixtures/kwin-preview.json').read_text())
         for e in ('cube', 'showfps', 'showpaint'):
             self.assertIn(e, fx['effects'])
         self.assertEqual(sorted(fx['scripts']), ['desktopchangeosd', 'minimizeall', 'synchronizeskipswitcher', 'videowall'])
-
-
-class Index(unittest.TestCase):
-    def test_search_finds_the_new_settings(self):
-        idx = (SHELL / 'settings-index.js').read_text()
-        for t in ("Second switcher's look", 'Hide the pointer when the mouse is still', 'Show FPS', 'Show paint', 'Video wall',
-                  'Desktop cube'):
-            self.assertIn(t, idx, t)
 
 
 if __name__ == '__main__':

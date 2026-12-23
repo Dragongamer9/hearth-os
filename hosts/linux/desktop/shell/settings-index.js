@@ -85,12 +85,6 @@ var ENTRIES = [
 "i": "cpu"
 },
 {
-"t": "Count me in the player count",
-"p": "player-count",
-"d": "Hearth OS tells its counter it's running about every 10 minutes: a number made from this device, the edition and the version. No names, games or accounts.",
-"i": "user"
-},
-{
 "t": "Logs",
 "p": "backup",
 "d": "Read the system's and Hearth's logs, search them, and save or send them",
@@ -1666,22 +1660,6 @@ var ENTRIES = [
 "p": "games",
 "d": "How fast this device is, with scores and history",
 "i": "gear"
-},
-{
-"t": "Game Mode has its own page",
-"p": "gaming",
-"d": "Which Game Mode, what this PC starts in, Decky and the startup animation"
-},
-{
-"t": "Game storage",
-"p": "gaming",
-"d": "Games by size, moving games between drives, low space warning · System › Storage"
-},
-{
-"t": "Light mode while you play",
-"p": "gaming",
-"d": "Home server jobs wait while a game runs. Sharing keeps working.",
-"i": "server"
 },
 {
 "t": "Glass",
@@ -3278,625 +3256,6 @@ var ENTRIES = [
 "t": "Bring back KDE's own shortcuts",
 "p": "keyboard",
 "i": "undo"
-},
-{
-"t": "How many",
-"p": "kwin-desktops",
-"d": "Super+Ctrl+Left / Right switch between them; three or four fingers sideways on a touchpad",
-"i": "desktops"
-},
-{
-"t": "Rows",
-"p": "kwin-desktops",
-"d": "Desktops laid out in a grid: Super+Ctrl+Up / Down move between rows",
-"i": "grid"
-},
-{
-"t": "Go round",
-"p": "kwin-desktops",
-"d": "From the last desktop, the next one is the first",
-"i": "sync"
-},
-{
-"t": "Animation",
-"p": "kwin-desktops",
-"i": "motion"
-},
-{
-"t": "The wallpaper slides too",
-"p": "kwin-desktops",
-"i": "image"
-},
-{
-"t": "Gap between desktops while sliding",
-"p": "kwin-desktops",
-"i": "desktops"
-},
-{
-"t": "Show the desktop's name when switching",
-"p": "kwin-desktops",
-"i": "info"
-},
-{
-"t": "Switch by pushing against the screen's edge",
-"p": "kwin-desktops",
-"d": "In Screen edges"
-},
-{
-"t": "Desktop cube",
-"p": "kwin-desktops",
-"i": "box"
-},
-{
-"t": "Open the cube now",
-"p": "kwin-desktops",
-"i": "box"
-},
-{
-"t": "How long to push before it happens",
-"p": "kwin-edges",
-"i": "clock"
-},
-{
-"t": "Wait before it can happen again",
-"p": "kwin-edges",
-"i": "clock"
-},
-{
-"t": "Also over full-screen windows",
-"p": "kwin-edges",
-"d": "Off: a game or video in full screen never sets off a corner",
-"i": "display"
-},
-{
-"t": "Switch desktops at the left and right edges",
-"p": "kwin-edges",
-"i": "desktops"
-},
-{
-"t": "Sticky edges between screens",
-"p": "kwin-edges",
-"d": "How far you push the pointer before it crosses to the next screen; 0 is off",
-"i": "display"
-},
-{
-"t": "Corners between screens are sticky too",
-"p": "kwin-edges",
-"i": "display"
-},
-{
-"t": "Animation speed",
-"p": "kwin-effects",
-"d": "How fast windows open, close, move and switch. Reduce motion in Accessibility also stills Mantel's own",
-"i": "motion"
-},
-{
-"t": "When a window opens or closes",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "When a window is minimized",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "When the desktop is shown",
-"p": "kwin-effects",
-"d": "Windows move out of the way, or shrink to the middle of the screen",
-"i": "home"
-},
-{
-"t": "Switching between desktops",
-"p": "kwin-effects",
-"d": "Slide, fade or nothing: in Virtual desktops"
-},
-{
-"t": "Maximize and full screen animate",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "Menus and pop-ups fade and slide",
-"p": "kwin-effects",
-"i": "menu"
-},
-{
-"t": "Dialogs slide out of their window",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "Windows fall apart when closed",
-"p": "kwin-effects",
-"i": "trash"
-},
-{
-"t": "Fade in when you sign in, fade out when you sign out",
-"p": "kwin-effects",
-"i": "power"
-},
-{
-"t": "Bounce the pointer while an app starts",
-"p": "kwin-effects",
-"i": "rocket"
-},
-{
-"t": "Overview",
-"p": "kwin-effects",
-"i": "grid"
-},
-{
-"t": "Overview: leave out minimized windows",
-"p": "kwin-effects",
-"i": "grid"
-},
-{
-"t": "Overview: typing searches",
-"p": "kwin-effects",
-"d": "Off: typing only filters the windows shown",
-"i": "search"
-},
-{
-"t": "Desktop grid",
-"p": "kwin-effects",
-"d": "Every desktop side by side, to move windows between them: Super+G, or four fingers down. Part of the overview in KWin 6",
-"i": "desktops"
-},
-{
-"t": "Present windows",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "Hot corners",
-"p": "kwin-effects",
-"d": "Which corner opens the overview, the grid or every window"
-},
-{
-"t": "Look",
-"p": "kwin-effects",
-"d": "What Alt+Tab shows while you hold it. Alt+` shows only the windows of the app you're on, in the same look",
-"i": "window"
-},
-{
-"t": "Show the window you're on",
-"p": "kwin-effects",
-"d": "The others fade while Alt+Tab is held",
-"i": "eye"
-},
-{
-"t": "Which windows",
-"p": "kwin-effects",
-"i": "desktops"
-},
-{
-"t": "Minimized windows",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "Order",
-"p": "kwin-effects",
-"i": "grid"
-},
-{
-"t": "Second switcher's look",
-"p": "kwin-effects",
-"d": "A switcher of its own, set up apart from Alt+Tab",
-"i": "window"
-},
-{
-"t": "Which apps",
-"p": "kwin-effects",
-"d": "Only the app you're on: Super+Tab goes between that app's windows",
-"i": "grid"
-},
-{
-"t": "Blur behind see-through windows",
-"p": "kwin-effects",
-"i": "sparkle"
-},
-{
-"t": "How much blur",
-"p": "kwin-effects",
-"i": "sparkle"
-},
-{
-"t": "Grain in the blur",
-"p": "kwin-effects",
-"d": "A little grain hides banding",
-"i": "sparkle"
-},
-{
-"t": "Keep text readable on glass",
-"p": "kwin-effects",
-"i": "sun"
-},
-{
-"t": "See-through windows",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "Wobbly windows",
-"p": "kwin-effects",
-"i": "wave"
-},
-{
-"t": "How wobbly",
-"p": "kwin-effects",
-"i": "wave"
-},
-{
-"t": "Show where a window snaps",
-"p": "kwin-effects",
-"i": "grid"
-},
-{
-"t": "Window you click slides to the front",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "A picture of the window you're on, at the side",
-"p": "kwin-effects",
-"i": "image"
-},
-{
-"t": "Dim windows you're not using",
-"p": "kwin-effects",
-"i": "moon"
-},
-{
-"t": "How much",
-"p": "kwin-effects",
-"i": "moon"
-},
-{
-"t": "Dim the bar and dock too",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "Dim the screen when asked for your password",
-"p": "kwin-effects",
-"i": "shield"
-},
-{
-"t": "Grey out apps that stopped answering",
-"p": "kwin-effects",
-"i": "warn"
-},
-{
-"t": "Darken a window while its dialog is open",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "Shake the pointer to find it",
-"p": "kwin-effects",
-"i": "mouse"
-},
-{
-"t": "How big it grows",
-"p": "kwin-effects",
-"i": "mouse"
-},
-{
-"t": "Show mouse clicks",
-"p": "kwin-effects",
-"i": "mouse"
-},
-{
-"t": "Find the pointer with Super+Ctrl",
-"p": "kwin-effects",
-"i": "search"
-},
-{
-"t": "Draw on the screen",
-"p": "kwin-effects",
-"i": "edit"
-},
-{
-"t": "Hide the pointer while you type",
-"p": "kwin-effects",
-"i": "mouse"
-},
-{
-"t": "Hide the pointer when the mouse is still",
-"p": "kwin-effects",
-"i": "mouse"
-},
-{
-"t": "Show touches on a touchscreen",
-"p": "kwin-effects",
-"i": "pad"
-},
-{
-"t": "Minimize every window with Super+Shift+D",
-"p": "kwin-effects",
-"i": "window"
-},
-{
-"t": "Video wall",
-"p": "kwin-effects",
-"i": "display"
-},
-{
-"t": "Leave out of Alt+Tab what's left off the taskbar",
-"p": "kwin-effects",
-"i": "grid"
-},
-{
-"t": "Show FPS",
-"p": "kwin-effects",
-"i": "cpu"
-},
-{
-"t": "Show paint",
-"p": "kwin-effects",
-"i": "edit"
-},
-{
-"t": "Allow tearing in full-screen games",
-"p": "kwin-games",
-"d": "Games that ask for it show each frame the moment it's ready: less lag, with a tear line now and then. Others stay smooth",
-"i": "pad"
-},
-{
-"t": "Tearing for one game",
-"p": "kwin-games",
-"d": "A window rule can turn tearing on or off for one app"
-},
-{
-"t": "Screen edges over full-screen games",
-"p": "kwin-games",
-"d": "Off: hot corners never go off while a game is full screen",
-"i": "display"
-},
-{
-"t": "Keys X11 apps can see while you're in another app",
-"p": "kwin-games",
-"d": "For push-to-talk and hotkeys in Discord, OBS and other X11 apps. Wayland apps never see them",
-"i": "kbd"
-},
-{
-"t": "Mouse buttons too",
-"p": "kwin-games",
-"d": "X11 apps also see mouse buttons pressed in other apps",
-"i": "mouse"
-},
-{
-"t": "Scaling X11 apps",
-"p": "kwin-games",
-"i": "display"
-},
-{
-"t": "Use this rule",
-"p": "kwin-rules"
-},
-{
-"t": "Pick the app's window",
-"p": "kwin-rules",
-"i": "search"
-},
-{
-"t": "App (window class)",
-"p": "kwin-rules"
-},
-{
-"t": "Window title",
-"p": "kwin-rules"
-},
-{
-"t": "On a desktop",
-"p": "kwin-rules"
-},
-{
-"t": "Which desktop",
-"p": "kwin-rules"
-},
-{
-"t": "On a screen",
-"p": "kwin-rules"
-},
-{
-"t": "Which screen",
-"p": "kwin-rules"
-},
-{
-"t": "One pointer for the pen and the mouse",
-"p": "kwin-tablet",
-"i": "mouse"
-},
-{
-"t": "Screen it draws on",
-"p": "kwin-tablet",
-"i": "display"
-},
-{
-"t": "Part of the screen",
-"p": "kwin-tablet",
-"i": "image"
-},
-{
-"t": "Part of the tablet used",
-"p": "kwin-tablet",
-"d": "A smaller part means less arm movement",
-"i": "edit"
-},
-{
-"t": "Left-handed (tablet turned round)",
-"p": "kwin-tablet",
-"i": "mouse"
-},
-{
-"t": "Pressure",
-"p": "kwin-tablet",
-"i": "edit"
-},
-{
-"t": "Lightest touch that counts",
-"p": "kwin-tablet",
-"i": "edit"
-},
-{
-"t": "Full pressure at",
-"p": "kwin-tablet",
-"i": "edit"
-},
-{
-"t": "Use this touchscreen",
-"p": "kwin-tablet",
-"i": "pad"
-},
-{
-"t": "Screen it's on",
-"p": "kwin-tablet",
-"d": "With more than one screen, touches go to this one",
-"i": "display"
-},
-{
-"t": "Turned",
-"p": "kwin-tablet",
-"d": "If touches land rotated from your finger",
-"i": "sync"
-},
-{
-"t": "Calibrate",
-"p": "kwin-tablet",
-"i": "search"
-},
-{
-"t": "Undo the calibration",
-"p": "kwin-tablet",
-"i": "undo"
-},
-{
-"t": "Screen",
-"p": "kwin-tiling",
-"i": "display"
-},
-{
-"t": "Start from",
-"p": "kwin-tiling",
-"i": "grid"
-},
-{
-"t": "Gap between tiles",
-"p": "kwin-tiling",
-"i": "grid"
-},
-{
-"t": "Drag a window to a side or corner to tile it",
-"p": "kwin-tiling",
-"d": "Half the screen at a side, a quarter in a corner",
-"i": "window"
-},
-{
-"t": "Drag a window to the top to maximize it",
-"p": "kwin-tiling",
-"i": "window"
-},
-{
-"t": "Size of the corners",
-"p": "kwin-tiling",
-"d": "How much of each edge counts as its corner",
-"i": "grid"
-},
-{
-"t": "Maximized windows have no title bar",
-"p": "kwin-tiling",
-"i": "window"
-},
-{
-"t": "Snap to the screen's edges",
-"p": "kwin-tiling",
-"i": "display"
-},
-{
-"t": "Snap to other windows",
-"p": "kwin-tiling",
-"i": "window"
-},
-{
-"t": "Snap to the middle of the screen",
-"p": "kwin-tiling",
-"i": "grid"
-},
-{
-"t": "Only snap when windows would overlap",
-"p": "kwin-tiling",
-"i": "window"
-},
-{
-"t": "Which window gets the keyboard",
-"p": "kwin-behaviour",
-"i": "kbd"
-},
-{
-"t": "Wait before the focus follows",
-"p": "kwin-behaviour",
-"i": "clock"
-},
-{
-"t": "Raise the window under the pointer",
-"p": "kwin-behaviour",
-"i": "window"
-},
-{
-"t": "Raise after",
-"p": "kwin-behaviour",
-"i": "clock"
-},
-{
-"t": "Clicking a window brings it to the front",
-"p": "kwin-behaviour",
-"d": "Off: a window you click in stays where it is in the stack",
-"i": "mouse"
-},
-{
-"t": "The pointer comes first",
-"p": "kwin-behaviour",
-"d": "When a window closes or you switch desktops, the window under the pointer gets the keyboard, not the last one you used",
-"i": "mouse"
-},
-{
-"t": "Stop windows taking the keyboard",
-"p": "kwin-behaviour",
-"i": "pin"
-},
-{
-"t": "Double-click",
-"p": "kwin-behaviour",
-"i": "window"
-},
-{
-"t": "Middle-click",
-"p": "kwin-behaviour",
-"i": "mouse"
-},
-{
-"t": "Turning the wheel",
-"p": "kwin-behaviour",
-"i": "mouse"
-},
-{
-"t": "Hold",
-"p": "kwin-behaviour",
-"d": "Pressed on its own, Super still opens the app menu",
-"i": "kbd"
-},
-{
-"t": "Where new windows open",
-"p": "kwin-behaviour",
-"i": "window"
-},
-{
-"t": "Just one app's windows",
-"p": "kwin-behaviour",
-"d": "A window rule opens them where, how big and how you want"
 },
 {
 "t": "Choose your languages first",
@@ -5931,6 +5290,40 @@ var ENTRIES = [
 "i": "plus"
 },
 {
+"t": "Screen it draws on",
+"p": "tablet",
+"d": "The whole tablet covers this screen",
+"i": "display"
+},
+{
+"t": "Tablet turned",
+"p": "tablet",
+"d": "Upside down is for left-handed use",
+"i": "sync"
+},
+{
+"t": "Pen's lower button",
+"p": "tablet",
+"i": "edit"
+},
+{
+"t": "Pen's upper button",
+"p": "tablet",
+"i": "edit"
+},
+{
+"t": "Use the pen as a mouse",
+"p": "tablet",
+"d": "For apps that don't know pens. Pressure isn't sent while it's on",
+"i": "mouse"
+},
+{
+"t": "Screen it's on",
+"p": "tablet",
+"d": "With more than one screen, touches go to this one",
+"i": "display"
+},
+{
 "t": "No Thunderbolt here",
 "p": "thunderbolt",
 "d": "This PC has no Thunderbolt or USB4 ports, or bolt isn't running",
@@ -6419,59 +5812,16 @@ var ENTRIES = [
 "p": "winapps"
 },
 {
-"t": "Running now",
-"p": "your-desktop"
-},
-{
-"t": "Mantel in Rust",
-"p": "your-desktop",
-"d": "Archived in December 2026: Desktop Mode is Mantel. A PC that had it picked opens Mantel, and Hearth tells you once."
-},
-{
-"t": "KWin, Firehold, KDE Plasma and GNOME",
-"p": "your-desktop",
-"d": "Not used since Hearth 1.18: Desktop Mode is Mantel on Firebox (stock labwc is the safe fallback). A pick from before opens Mantel, and Hearth tells you once."
-},
-{
-"t": "Hearth OS Mantel",
-"p": "your-desktop",
-"d": "The bar, the dock, Quick Access and Game Mode one press away",
-"i": "desktops"
-},
-{
-"t": "Your desktop couldn't be drawn",
-"p": "your-desktop",
-"d": "Mantel's bar and dock are back so nothing's lost. Pick it again to try once more.",
-"i": "warn"
-},
-{
-"t": "Show the first-start choice",
-"p": "your-desktop",
-"d": "The full-screen \"How do you want your desktop?\" a new install opens with",
-"i": "info"
-},
-{
-"t": "Plain lock screen",
-"p": "your-desktop",
-"d": "The time, the date and the password box",
-"i": "lock"
-},
-{
-"t": "Match your desktop",
-"p": "your-desktop",
-"i": "palette"
-},
-{
-"t": "Ask again before they reach anything",
-"p": "your-desktop",
-"d": "Forgets every Allow and No you gave your blocks",
-"i": "shield"
-},
-{
 "t": "Game Mode: Steam Game Mode or Hearth Game Mode",
 "p": "game-mode",
 "d": "Which Game Mode this PC goes into: Steam's or Hearth's own",
 "i": "pad"
+},
+{
+"t": "Count me in the player count",
+"p": "time-language",
+"d": "Hearth OS tells its counter it's running: a number made from this device, the edition and the version. No names, games or accounts.",
+"i": "users"
 },
 {
 "t": "Clean up",

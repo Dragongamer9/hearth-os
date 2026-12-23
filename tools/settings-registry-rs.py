@@ -34,7 +34,9 @@ data['p'] = data['p'][:at] + RUST_ONLY + data['p'][at:]
 # An app with a window of its own (Trivet, the G15's): not a page here; its old name opens the app.
 own = [p for p in data['p'] if p.get('app')]
 data['p'] = [p for p in data['p'] if not p.get('app')]
-lines += []
+# Family and friends (Moonlight on their devices): only the Rust app has it, a part of Remote play.
+data['p'].append({'id': 'family', 'cat': 'remote', 'parent': 'remote-play-desktop', 'label': 'Family and friends', 'desc': 'Let family and friends connect to this PC with Moonlight, and connect to theirs',
+                  'words': 'family friends moonlight sunshine invite pin connect share play together'})
 for p in data['p']:
     if p['id'] == 'firebox':
         p['parent'] = 'windows'

@@ -534,9 +534,6 @@ fn link_page<'a>(a: &'a App) -> E<'a, Msg> {
             rs.add(r("trash", "Unpair it").inset(true).sub(if kind == "friend" { "Nothing is copied between them anymore, until you pair again" } else { "Nothing is shared with it anymore, until you pair again. Your other devices remove it too" }).on(act_v(H::Link, vec!["unpair".into(), id.clone()]).ok(format!("Unpaired {name}")).set("peer", Value::Null).msg()).el(&p));
         }
     }
-    if !peers.is_empty() {
-        rs.add(r("cpu", "Your devices").sub("Each device's battery, use, temperatures, drives and what's playing, with the last hour").chev().on(Msg::Go("devices")).el(&p));
-    }
     let transfers = arr(v, "transfers");
     if !transfers.is_empty() {
         rs.add(h(&p, "Copies"));

@@ -942,6 +942,11 @@ fn main() -> iced::Result {
     ) {
         return Ok(());
     }
+    // An app whose settings are its own (Trivet, the G15's, the Store): `hearth-settings --page trivet` opens it.
+    if let Some(x) = page_arg().and_then(|p| registry::OWN_APPS.iter().find(|x| x.0 == p.split(':').next().unwrap_or("") && data::have_app(x.2))) {
+        run::detached(&["sh", "-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec \"$0\"", x.2]);
+        return Ok(());
+    }
     iced::application(App::new, update, shown)
         .title(|a: &App| frame::window_title(a.window))
         .subscription(subscription)

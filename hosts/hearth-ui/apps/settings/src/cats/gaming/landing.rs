@@ -268,10 +268,6 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     v.push(r(G::Play, "Startup animation", "What plays when Game Mode opens").value(movie_label(&st.boot)).chev().on(M::Go("startup-animation")).view(&p));
     // ---- Steam and Decky
     v.push(head(&p, "Steam and Decky"));
-    let decky = go(&st.steam, "decky");
-    let r1 = r(G::Pad, "Steam Game Mode and Decky", "Plugins, Hearth Sync, Hearth Link in Game Mode").chev().on(M::Go("steam"));
-    let r1 = if decky.is_null() { r1.value(gs(&st.vals, "decky")) } else if gb(decky, "installed") { r1.chip("Installed", Chip::Ok) } else { r1.chip("Not installed", Chip::Off) };
-    v.push(r1.view(&p));
     let ns = gs(&st.vals, "nonsteam_on");
     if ns == "on" || ns == "off" {
         v.push(sw(&p, G::Store, "Add non-Steam games by themselves", "Epic, GOG and AppImages show in Steam", ns == "on", Some(M::NonSteam(ns != "on"))));
@@ -281,11 +277,6 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     }
     // ---- how games run
     v.push(head(&p, "How games run"));
-    v.push(r(G::Rocket, "Performance", "Frame limit, power, VRR, tearing").value(gs(&st.vals, "perf")).chev().on(M::Go("gameperf")).view(&p));
     v.push(r(G::Drive, "Graphics memory", "Shared memory for games (Hearth Memory)").value(gs(&st.vals, "memory")).chev().on(M::Go("memory")).view(&p));
-    v.push(r(G::Pad, "Controller and handheld", "Layout, Steam Input, rumble, gyro, fan").value(gs(&st.vals, "controller")).chev().on(M::Go("controller")).view(&p));
-    if st.hhd.get("running").and_then(Value::as_bool) != Some(false) {
-        v.push(link_row(&p, G::Power, "Handheld", "Power limit, fans, lights and back buttons (Handheld Daemon)", M::Go("handheld")));
-    }
     page(v)
 }

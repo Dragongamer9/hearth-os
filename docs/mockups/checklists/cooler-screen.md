@@ -60,5 +60,5 @@ Release: next
 - [x] Turn off when the PC sleeps or locks — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Turn off when the PC sleeps or locks"
 - [x] Only the board's rows on Screen (its on/off switch is on About, and on Faces while it's off) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "board 6's Screen page has no switch of its own"
 - [x] Never use it as a desktop screen: Always — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Never use it as a desktop screen"
-- [x] In Settings: Settings › Hearth › Cooler screen, findable by searching "cooler" — hosts/hearth-ui/apps/settings/src/pages_list.rs: "id: \"cooler-screen\", cat: \"cooler\""
+- [x] In Settings: Settings › Hearth › Cooler screen, findable by searching "cooler" (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] The ⚠ beside "The cooler's screen isn't connected"; the rows' icons: ☀ Brightness, ↻ Turn the picture, 🌙 Dim at night, 💤 Turn off when the PC sleeps, 🖥 Never a desktop screen, ⚙ In Settings — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "r(Some(G::Warn), e, \"Its DisplayPort"

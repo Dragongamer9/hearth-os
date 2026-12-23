@@ -176,6 +176,7 @@ pub const PAGES: &[Page] = &[
     Page { id: "kde-trash", cat: "system", label: "Trash", desc: "Empty old files from the Trash by itself, and how big it may get", words: "trash bin recycle bin size limit delete old files empty automatically days percent", parent: "storage", hidden: false, landing: false, live: false, together: "", window: false },
     Page { id: "kde-locations", cat: "system", label: "Your folders", desc: "Where your Desktop, Documents, Downloads, Music, Pictures and Videos folders are", words: "locations folders desktop documents downloads music pictures videos xdg user dirs personal files move folder", parent: "storage", hidden: false, landing: false, live: false, together: "", window: false },
     Page { id: "kde-colord", cat: "system", label: "Colour profiles", desc: "Each screen's, printer's and camera's colour profile (ICC), and adding one", words: "color management colour management icc profile colord calibration monitor printer colours", parent: "display", hidden: false, landing: false, live: false, together: "", window: false },
+    Page { id: "family", cat: "remote", label: "Family and friends", desc: "Let family and friends connect to this PC with Moonlight, and connect to theirs", words: "family friends moonlight sunshine invite pin connect share play together", parent: "remote-play-desktop", hidden: false, landing: false, live: false, together: "", window: false },
 ];
 
 /// An app with its own window: (its page before, its name, what starts it, its line, search words).

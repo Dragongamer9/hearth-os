@@ -26,9 +26,9 @@ OLD_IDS = ['install', 'wifi', 'bluetooth', 'link', 'remote', 'hs-overview', 'hs-
            'notifications', 'display', 'appearance', 'boot', 'power', 'controller', 'handheld', 'keyboard', 'mouse', 'printers',
            'datetime', 'accessibility', 'defaults', 'apps', 'games', 'storage', 'steam', 'clipboard', 'users', 'signin', 'browser',
            'claude', 'updates', 'about']
-# AI between Gaming and Accounts: the approved Settings cleanup (docs/mockups/settings-cleanup, Nov 23, 2026).
+# 18 sections (docs/mockups/settings-rework, approved Dec 22, 2026; it was 28).
 CATEGORIES = ['home', 'system', 'bt', 'net', 'pers', 'apps', 'accounts', 'time', 'gaming', 'a11y', 'privacy', 'updates',
-              'gamemode', 'remote', 'link', 'hnet', 'ai', 'hs', 'rooms', 'memory', 'store', 'g15', 'cooler', 'helper', 'help', 'trivet', 'firebox', 'printers3d']
+              'link', 'remote', 'ai', 'rooms', 'hs', 'help']
 
 
 def pages():
@@ -61,12 +61,10 @@ class Registry(unittest.TestCase):
     def test_twelve_categories_plus_home(self):
         cats = categories()
         self.assertEqual([c['id'] for c in cats], CATEGORIES)
-        # Windows 11's sections, then each Hearth feature in its own section (red flag 24, the owner, Dec 3, 2026)
         self.assertEqual([c['label'] for c in cats], ['Home', 'System', 'Bluetooth & devices', 'Network & internet', 'Personalization',
-                                                       'Apps', 'Accounts', 'Time & language', 'Gaming', 'Accessibility',
+                                                       'Apps', 'Accounts', 'Time & language', 'Gaming & Game Mode', 'Accessibility',
                                                        'Privacy & security', 'Updates',
-                                                       'Game Mode', 'Remote play & desktop', 'Your devices', 'Hearth network', 'AI', 'Home server',
-                                                       'Rooms', 'Memory', 'Hearth Store', 'Logitech G15', 'Cooler screen', 'Hearth Helper', 'Help & logs', 'Trivet', 'Firebox', '3D printers'])
+                                                       'Your devices', 'Remote play', 'AI', 'Rooms', 'Home server', 'Help'])
         self.assertEqual([c['id'] for c in cats if c['group'] == 'hearth'], CATEGORIES[12:])
         ps = pages()
         for c in cats:
@@ -103,17 +101,27 @@ class Registry(unittest.TestCase):
         for alias, target in re.findall(r'"([\w:-]+)": "([\w-]+)"', REG[REG.index('var ALIASES'):REG.index('\n', REG.index('var ALIASES'))]):
             self.assertIn(target, ps, alias)
 
+    def test_what_came_out_is_gone_and_its_old_name_opens_what_has_it_now(self):
+        # the owner, Dec 22, 2026: "lots of stuff in it that should not" be. Deleted, not only hidden.
+        ps = pages()
+        self.assertEqual([p for p in ps if p.startswith('kwin-')], [])
+        self.assertEqual(sorted(f.name for f in SHELL.glob('SetKwin*.qml')), [])
+        for old, now in (('your-desktop', 'desktop-layout'), ('couch-desk-away', 'rooms'), ('player-count', 'privacy'),
+                         ('gaming', 'game-mode'), ('kwin-tablet', 'tablet'), ('mouse-buttons', 'mouse')):
+            self.assertNotIn(old, ps)
+            self.assertIn('"%s": "%s"' % (old, now), REG)
+
     def test_the_owners_ia(self):
         ps = pages()
         where = {pid: ps[pid]['cat'] for pid in ps}
         want = {'wifi': 'net', 'hs-tailscale': 'link', 'bluetooth': 'bt', 'keyboard': 'bt', 'mouse': 'bt', 'printers': 'bt',
                 'link': 'link', 'appearance': 'pers', 'bar-dock': 'pers', 'apps': 'apps', 'defaults': 'apps', 'browser': 'apps',
-                'claude': 'ai', 'steam': 'gamemode', 'games': 'gaming', 'remote': 'remote', 'controller': 'gamemode',
-                'handheld': 'gamemode', 'startup-animation': 'gamemode', 'users': 'accounts', 'signin': 'accounts', 'display': 'system',
+                'claude': 'ai', 'steam': 'gaming', 'games': 'gaming', 'remote': 'remote', 'controller': 'gaming',
+                'handheld': 'gaming', 'startup-animation': 'system', 'users': 'accounts', 'signin': 'accounts', 'display': 'system',
                 'sound': 'system', 'notifications': 'system', 'power': 'system', 'storage': 'system', 'boot': 'system',
                 'datetime': 'time', 'region': 'time', 'clipboard': 'system', 'about': 'system', 'install': 'help', 'accessibility': 'a11y',
-                'updates': 'updates', 'backup': 'updates', 'player-count': 'help', 'memory': 'memory', 'couch-desk-away': 'rooms', 'rooms': 'rooms',
-                'remote-desktop': 'remote', 'g15': 'g15', 'store': 'store'}
+                'updates': 'updates', 'backup': 'help', 'memory': 'system', 'rooms': 'rooms',
+                'remote-desktop': 'remote', 'g15': 'apps', 'store': 'apps', 'drivers': 'system', 'tablet': 'system'}
         for pid, cat in want.items():
             self.assertEqual(where[pid], cat, pid)
         # Home server is always its own category, with every hs- page but Tailscale; AI chat sits under Services.
@@ -125,7 +133,7 @@ class Registry(unittest.TestCase):
         self.assertIn('live: true', ps['install']['line'])
         # One file, two homes: About's and Boot & startup's parts.
         self.assertEqual((ps['boot']['part'], ps['startup-animation']['part']), ('splash', 'animation'))
-        self.assertEqual((ps['about']['part'], ps['player-count']['part'], ps['backup']['part']), ('about', 'privacy', 'backup'))
+        self.assertEqual((ps['about']['part'], ps['backup']['part']), ('about', 'backup'))
         # Settings that show up in two places have link cards (one real home).
         for cat, target in (('hs', 'hs-tailscale'), ('gaming', 'storage'), ('privacy', 'clipboard'), ('privacy', 'hs-safety'), ('privacy', 'signin')):
             self.assertRegex(REG, r'\n    %s: \[[^\]]*\{ page: "%s"' % (cat, target))
@@ -136,7 +144,7 @@ class Registry(unittest.TestCase):
 
     def test_parts_are_marked_in_their_files(self):
         about = (SHELL / 'SetAbout.qml').read_text()
-        for part in ('about', 'privacy', 'backup'):
+        for part in ('about', 'backup'):
             self.assertIn('// @part ' + part, about)
             self.assertIn('page.inPart("%s")' % part, about)
         boot = (SHELL / 'SetBoot.qml').read_text()
@@ -159,7 +167,7 @@ class Search(unittest.TestCase):
             self.assertIn(e['p'], ps, e)
         titles = {(e['t'], e['p']) for e in entries}
         for t, p in (('Go to sleep after', 'power'), ('Ask for my password after sleep', 'signin'), ('Night light', 'display'),
-                     ('Reduce motion', 'accessibility'), ('Count me in the player count', 'player-count'), ('Start this PC in', 'game-mode'),
+                     ('Reduce motion', 'accessibility'), ('Start this PC in', 'game-mode'),
                      ('Game Mode: Steam Game Mode or Hearth Game Mode', 'game-mode'),
                      ('Sleep at night, wake in the morning', 'hs-alerts'), ('Word suggestions', 'keyboard')):
             self.assertIn((t, p), titles)
@@ -248,8 +256,8 @@ class NeverChangeByThemselves(unittest.TestCase):
                     self.assertIn('onToggled', line, f)
 
     def test_new_pages_write_only_when_you_press(self):
-        # Home, Gaming and Bar and dock change a setting only from a press (onToggled / onChosen / onClicked).
-        for f in ('SetHome.qml', 'SetGaming.qml', 'SetBarDock.qml', 'StartInChoice.qml'):
+        # Home and Bar and dock change a setting only from a press (onToggled / onChosen / onClicked).
+        for f in ('SetHome.qml', 'SetBarDock.qml', 'StartInChoice.qml'):
             t = code((SHELL / f).read_text())
             for line in t.splitlines():
                 if re.search(r'\bSettings\.\w+\s*=(?!=)|"set", "lightMode"|setStartMode\(v\)|DeskState\.setDnd\(', line):

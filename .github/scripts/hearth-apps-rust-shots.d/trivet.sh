@@ -13,8 +13,6 @@ EOF2
 printf '{"layout": "side", "rulesUpdated": %s, "rulesFrom": "/home/d/hearth-os/CLAUDE.md"}\n' "$(( now - 600000 ))" > "$TH/.config/nimbus/trivet.json"
 cp "$TH/.config/nimbus/trivet.json" /tmp/trivet-conf-before.json
 TE="HOME=$TH XDG_CONFIG_HOME=$TH/.config XDG_DATA_HOME=$TH/.local/share XDG_STATE_HOME=$TH/.local/state TZ=UTC"
-run trivet-5-settings hearth-settings 0 env $TE PATH="$TH/.local/bin:$PATH" "$BIN/hearth-settings-app" --page trivet
 swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
-run trivet-5-settings-150 hearth-settings 0 env $TE PATH="$TH/.local/bin:$PATH" "$BIN/hearth-settings-app" --page trivet
 swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.3
 cmp -s "$TH/.config/nimbus/trivet.json" /tmp/trivet-conf-before.json && echo "::notice title=trivet settings::opening it saved nothing" || echo "::error title=trivet settings::opening it changed trivet.json"

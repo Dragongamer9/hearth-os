@@ -41,6 +41,8 @@ pub enum Msg {
     /// ChatGPT or Grok Build (ai_setup's id): connect (or put right) or disconnect
     Ai(&'static str, bool),
     Undo(String),
+    /// Its settings in a window of their own (Settings, `--page hearth-helper`)
+    Settings,
     Drag,
     Max,
     Min,
@@ -168,6 +170,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             read(a);
         }
+        Msg::Settings => hearth_ui::run::detached(&["sh", "-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-settings-app --page hearth-helper"]),
         Msg::Undo(id) => {
             a.said = match tools::undo(&id) {
                 Ok(v) => format!("Taken back: {}", v["taken_back"].as_str().unwrap_or("that change")),
@@ -377,7 +380,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         title: "Hearth Helper",
         line: String::new(),
         middle: None,
-        right: vec![k::edit_layout(&p, Msg::Describe(hearth_ui::arrange::edit_layout()))],
+        right: vec![k::chip(&p, "Settings", Ch::Plain, Sz::Sm, Some(Msg::Settings)), k::edit_layout(&p, Msg::Describe(hearth_ui::arrange::edit_layout()))],
         msgs: TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::WClose },
         open: Msg::Describe(hearth_ui::describe::DMsg::Open),
     };

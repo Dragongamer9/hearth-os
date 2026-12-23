@@ -83,7 +83,6 @@ fn about(a: &App) -> El<'_> {
     c = c.push(card(&p, fc));
     // Mantel's Resource Monitor is a Quickshell window; here its live picture of the PC is Task Manager's Performance.
     c = c.push(link_row(&p, G::Pulse, "Resource Monitor", "See what this PC's parts and each program use, live (Task Manager › Performance)", Msg::App(sv(&["hearth-task-manager", "--page", "performance:cpu"]))));
-    c = c.push(link_row(&p, G::Info, "Info Center", "Processor, graphics card, memory, Vulkan and OpenGL, PCI and USB devices, energy", Msg::Go("info-cpu")));
     c = c.push(link_row(&p, G::Info, "System Info", "Everything about this PC's parts, to copy or send", Msg::App(sv(&["hearth-system-info"]))));
     c.into()
 }

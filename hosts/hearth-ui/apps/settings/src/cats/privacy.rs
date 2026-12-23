@@ -731,9 +731,6 @@ fn firmware<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
             c = c.push(small(&p, if e.is_empty() { "fwupd found no parts it can update.".to_string() } else { e }));
         }
     }
-    if fwupd {
-        c = c.push(ilink(&p, Ic::G(G::Clock), "Update history", "Every firmware update put in, and whether it worked", "", Msg::Go("firmware-history")));
-    }
     if st.restart {
         c = c.push(iact(&p, Ic::G(G::Restore), "Restart to finish", "The new firmware goes in while the PC restarts", false, Some(Msg::Reboot)));
     }

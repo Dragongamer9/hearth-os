@@ -224,28 +224,6 @@ class Helper(Env):
             K.set_file('kwinrc', json.dumps({'MouseBindings': {'CommandAll1': 'Move', 'CommandWindowWheel': 'Nothing'}}))
         self.assertNotIn('CommandAll1', self.read('kwinrc'), 'a refused change writes none of its keys')
 
-    def test_window_behaviour_page_writes_only_what_it_may(self):
-        # Every [Windows] / [MouseBindings] key the page sets is one hearth-kwin-settings lets through, and the page
-        # writes nothing when it opens (only from onChosen / onToggled / onMoved).
-        qml = (SHELL / 'SetKwinWindows.qml').read_text()
-        used = set(re.findall(r'"(Windows|MouseBindings)",\s*"(\w+)"', qml))
-        self.assertTrue(used, 'the page names its keys')
-        for g, k in used:
-            self.assertTrue(K.allowed('kwinrc', g), g)
-            only = K.ONLY_KEYS['kwinrc'].get(g)
-            if only is not None:
-                self.assertIn(k, only)
-        for k in ('FocusPolicy', 'AutoRaise', 'AutoRaiseInterval', 'DelayFocusInterval', 'ClickRaise', 'NextFocusPrefersMouse',
-                  'FocusStealingPreventionLevel', 'TitlebarDoubleClickCommand', 'Placement'):
-            self.assertIn(('Windows', k), used)
-        for k in K.ONLY_KEYS['kwinrc']['MouseBindings']:
-            self.assertIn(('MouseBindings', k), used)
-        self.assertIn('KwinGate', qml)
-        self.assertNotIn('Component.onCompleted', qml)
-        page = re.search(r'\{ id: "kwin-behaviour", file: "SetKwinWindows.qml", cat: "pers"[^}]*\}', (SHELL / 'settings-pages.js').read_text())
-        self.assertTrue(page, 'Personalization › Window behaviour is in settings-pages.js')
-        self.assertIn('"kwin-behaviour"', (SHELL / 'settings-index.js').read_text())
-
     def test_status_under_labwc_is_not_live(self):
         with mock.patch.dict(os.environ, {'HEARTH_WM': '', 'LABWC_PID': '42'}):
             s = K.status()
@@ -423,23 +401,6 @@ class MouseAndPen(Env):
         rc = (ROOT / 'hosts/linux/desktop/kwin/xdg/kwinrc').read_text()
         self.assertRegex(rc, r'(?m)^\[Plugins\]\ngamecontrollerEnabled=false$')    # not [$i]: your kwinrc wins
         self.assertIn('KWin 6.3', rc)
-
-    def test_pages(self):
-        mouse = (SHELL / 'SetMouse.qml').read_text()
-        self.assertIn('kw.set("kwinrc", "Wayland", "EnablePrimarySelection", v)', mouse)
-        self.assertIn('SetLinkCard { target: "mouse-buttons"', mouse)
-        mb = (SHELL / 'SetMouseButtons.qml').read_text()
-        self.assertIn('acceptedButtons: Qt.AllButtons', mb)
-        self.assertIn('kw.job.run(["mouse-rebind", b]', mb)
-        self.assertNotIn('LeftButton', mb)
-        self.assertNotRegex(mb, r'Component\.onCompleted:[^\n]*job')           # opening it writes nothing
-        self.assertIn('"press"', mb)                                          # mouse-buttons:press opens the box
-        pages = (SHELL / 'settings-pages.js').read_text()
-        self.assertIn('{ id: "mouse-buttons", file: "SetMouseButtons.qml", cat: "bt", parent: "mouse"', pages)
-        tab = (SHELL / 'SetKwinTablet.qml').read_text()
-        self.assertIn('kw.set("kcminputrc", "Tablet", "SyncWithMouse", v)', tab)
-        self.assertNotRegex(tab, r'MouseButton,[248]"')                       # Linux codes (273...), not Qt's
-        self.assertIn('MouseButton,273', tab)
 
 
 class AccessOnKwin(Env):

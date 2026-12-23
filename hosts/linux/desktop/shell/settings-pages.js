@@ -49,7 +49,7 @@ var PAGES = [
     // ---- System
     { id: "system", file: "SetCategory.qml", cat: "system", label: "System", icon: "display", landing: true },
     { id: "install", file: "SetInstall.qml", cat: "help", label: "Install Hearth", icon: "update", desc: "Put Hearth OS on this PC, next to Windows or on its own", words: "install live usb windows dual boot", old: "Install Hearth", live: true },
-    { id: "display", together: "Display", file: "SetDisplay.qml", cat: "system", label: "Display", icon: "display", desc: "Brightness, night light, scale, resolution and refresh rate", words: "screen resolution refresh scale monitor brightness night light", old: "Display", status: "display" },
+    { id: "display", file: "SetDisplay.qml", cat: "system", label: "Display", icon: "display", desc: "Brightness, night light, scale, resolution and refresh rate", words: "screen resolution refresh scale monitor brightness night light", old: "Display", status: "display", together: "Display" },
     { id: "sound", file: "SetSound.qml", cat: "system", label: "Sound", icon: "vol", desc: "Volume, speakers and headphones, microphone", words: "volume audio speakers output microphone", old: "Sound", together: "Sound" },
     // 1.14, more of KDE's Sound (docs/SETTINGS-MORE-1.14.md)
     { id: "sound-speakers", file: "SetSoundSpeakers.qml", cat: "system", parent: "sound", label: "Speakers & balance", icon: "vol", desc: "Left and right balance, and a test tone from each speaker", words: "balance left right speaker test surround 5.1 channels tone" },
@@ -152,7 +152,6 @@ var PAGES = [
     { id: "wallpaper-more", file: "SetWallpaperMore.qml", cat: "pers", parent: "appearance", label: "Wallpaper per screen, slideshow & picture of the day", icon: "image", desc: "A picture for each screen, a slideshow from a folder, the picture of the day, and a light and a dark wallpaper", words: "wallpaper per screen monitor slideshow folder shuffle change every picture of the day bing nasa apod astronomy wikimedia commons daily light dark pair" },
     { id: "my-looks", file: "SetMyLooks.qml", cat: "pers", parent: "appearance", label: "My looks", icon: "palette", desc: "Save how it all looks now, and put it back in one press", words: "save as my look global theme preset save look restore look" },
     { id: "look-more", file: "SetLookMore.qml", cat: "pers", parent: "appearance", label: "Window frames & sign-in splash", icon: "window", desc: "The accent in window frames, whether apps follow Hearth's colours, and a splash after you sign in", words: "frame colour intensity title bar tint accent window borders splash screen sign in login splash apps follow hearth qt gtk kde colours colors non-qt applications" },
-    // Mantel on KWin (1.14, docs/KWIN-SETTINGS.md): KWin's own settings, Hearth's pages (greyed under labwc)
 
     // ---- Apps
     { id: "apps-home", file: "SetCategory.qml", cat: "apps", label: "Apps", icon: "store", landing: true },

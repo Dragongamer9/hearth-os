@@ -58,15 +58,15 @@ SetPage {
         }
     }
 
-    // Remote play & desktop and Help & logs (settings-sections-w11 boards 2 and 5): their card on top, read once when the
+    // Remote play and Help (settings-sections-w11 boards 2 and 5): their card on top, read once when the
     // page opens from hearth-settings-values (live, never a saved guess); its button does what the board's does.
     property var vals: ({})
     readonly property bool hasCard: category === "remote" || category === "help"
-    // Game Mode, Remote play & desktop and Help & logs as the boards draw them (settings-sections-w11 boards 2, 4, 5):
+    // Game Mode, Remote play and Help as the boards draw them (settings-sections-w11 boards 2, 4, 5):
     // their rows with live values, switches and buttons; the same rows as the Rust Settings app (cats/sections.rs SECS)
-    readonly property bool hasRows: category === "gamemode" || category === "remote" || category === "help"
+    readonly property bool hasRows: category === "gaming" || category === "remote" || category === "help"
     readonly property var boardRows: ({
-        gamemode: [
+        gaming: [
             { head: "Starting", rows: [
                 { icon: "play", title: "Start this PC in", sub: "What opens when it turns on or you sign in", kind: "start" },
                 { icon: "sparkle", title: "Startup animation", sub: "What plays when Game Mode opens", key: "anim", page: "startup-animation" }] },
@@ -95,13 +95,11 @@ SetPage {
             { head: "Getting Hearth back", rows: [
                 { icon: "update", title: "Previous version", sub: "Start the version before this one", key: "os_prev", page: "updates" },
                 { icon: "power", title: "Restart without your system changes", sub: "One start without what you installed: pick it in Hearth Recovery at the next start", exec: ["pkexec", "/usr/libexec/nimbus/hearth-admin", "recovery-next-start"], toast: "Hearth Recovery opens at the next start" },
-                { icon: "drive", title: "Install Hearth or make a Recovery USB", sub: "Next to Windows, on its own, or on a USB stick", page: "install" }] },
-            { head: "Counting players", rows: [
-                { icon: "users", title: "Player count", sub: "Sends \"one more Hearth PC\", nothing else", kind: "switch", key: "player_count", set: "player_count" }] }]
+                { icon: "drive", title: "Install Hearth or make a Recovery USB", sub: "Next to Windows, on its own, or on a USB stick", page: "install" }] }]
     })
     Process {
         id: valsRead
-        running: page.hasCard || page.hasRows
+        running: page.hasCard || page.hasRows || page.category === "privacy"
         command: ["python3", Quickshell.shellDir + "/hearth-settings-values", page.category]
         stdout: StdioCollector { onStreamFinished: { try { page.vals = JSON.parse(text) || {}; } catch (e) { page.vals = {}; } } }
     }
@@ -128,7 +126,9 @@ SetPage {
     // here: Steam Game Mode's failed start said in the page (the session's own note, read as it is), with both ways
     // on; which Game Mode (GameModeChoice.qml) with Switch to Game Mode beside it.
     // @page game-mode
-    readonly property bool oneGm: category === "gamemode"
+    // its own pages that aren't in the rows above (Games & stores, Saved games, Discord, Handheld)
+    readonly property var gamePages: Reg.PAGES.filter(p => p.parent === "game-mode" && !p.hidden && ["steam", "gameperf", "controller"].indexOf(p.id) < 0)
+    readonly property bool oneGm: category === "gaming"
     property string smWhy: ""
     readonly property string gmChoice: gmLoad.item ? gmLoad.item.choice : "steam"
     Process {
@@ -240,17 +240,16 @@ SetPage {
             }
         }
     }
-    // System's note (board 1): where the Hearth items moved, each a link to its section
-    Text {
-        visible: page.category === "system"
-        Layout.fillWidth: true; Layout.topMargin: 8
-        textFormat: Text.StyledText; wrapMode: Text.WordWrap
-        color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; linkColor: Theme.accent
-        text: "Moved to their own sections under Hearth: Remote desktop › <a href='remote-play-desktop'>Remote play &amp; desktop</a> · Memory › <a href='memory'>Memory</a> · Couch, Desk and Away › <a href='couch-desk-away'>Couch, Desk and Away</a> · Install Hearth › <a href='help'>Help &amp; logs</a>"
-        onLinkActivated: l => SettingsNav.openPage(l)
+    // The one switch about what leaves this PC (it had a page of its own; docs/mockups/settings-rework)
+    SetSwitch {
+        visible: page.category === "privacy"
+        icon: "users"; title: "Count me in the player count"
+        sub: "Hearth OS tells its counter it's running: a number made from this device, the edition and the version. No names, games or accounts."
+        checked: page.vals.player_count === "on"
+        onToggled: on => { cardRun.command = ["python3", Quickshell.shellDir + "/hearth-settings-values", "set", "player_count", on ? "on" : "off"]; cardRun.running = true; }
     }
     Repeater {
-        model: page.hasRows ? [] : page.subs
+        model: page.hasRows && !page.oneGm ? [] : page.oneGm ? page.gamePages : page.subs
         delegate: SetLinkCard {
             required property var modelData
             readonly property var st: page.statusOf(modelData)

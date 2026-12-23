@@ -7,18 +7,26 @@ SEC_ENV="HEARTH_SHELL_DIR=$ROOT/hosts/linux/desktop/shell"
 # settings-sections-* so the workflow's "only" filter (it matches picture names) posts them.
 run settings-sections-01-home hearth-settings 20 env "$SEC_ENV" "$BIN/hearth-settings-app" --page home
 n=2
-for s in system net bt link pers apps gaming ai accounts hs privacy a11y updates; do
+for s in system bt net pers apps accounts time a11y privacy updates link remote ai hs help; do
   run "settings-sections-$(printf %02d $n)-$s" hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page "sec-$s"
   n=$((n + 1))
 done
-
-# Every Hearth feature in its own section (red flag 24, docs/mockups/settings-sections-w11): the new sections' front
-# pages and the single-page ones (Couch, Desk and Away, Memory, Hearth Store, Logitech G15), side list and all.
-n=20
-for s in sec-time sec-gamemode sec-remote sec-help couch-desk-away memory store g15; do
-  run "settings-sections-$n-hearth-${s#sec-}" hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page "$s"
+# docs/mockups/settings-rework (Dec 22, 2026): the pages put together (one part open), Gaming & Game Mode, Rooms
+n=40
+for s in sound push-to-talk power storage memory startup clipboard about drivers bluetooth printers region appearance glass desktop-layout windows firebox game-mode savedgames claude ai-models saves-sync family rooms; do
+  run "settings-sections-$n-$s" hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page "$s"
   n=$((n + 1))
 done
+# Home server and an app's settings in their own windows, an old page's name, and the search finding an app's settings
+run settings-sections-70-home-server-window hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --window hs --page hs-overview
+run settings-sections-71-home-server-backups hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page hs-backups
+run settings-sections-72-cooler-window hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page cooler-screen
+run settings-sections-73-helper-window hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page hearth-helper
+run settings-sections-74-old-kwin-page hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page kwin-effects
+run settings-sections-75-search hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --find backup
+# everything a PC can have: the handheld, Thunderbolt and drawing tablet rows
+run settings-sections-76-system-all hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS_ALL=1 "$BIN/hearth-settings-app" --page sec-system
+run settings-sections-77-tablet hearth-settings 0 env "$SEC_ENV" HEARTH_SETTINGS_ALL=1 "$BIN/hearth-settings-app" --page tablet
 # Your devices with Tailscale and Hearth Link as one list (board 3): a pretend Hearth Link answering for this CI PC
 FAKE_SHELL=/tmp/sec-shell
 rm -rf "$FAKE_SHELL" && mkdir -p "$FAKE_SHELL"

@@ -719,7 +719,7 @@ class GlassBlurSetting(unittest.TestCase):
 
     def test_mantels_page_has_both_sliders_and_a_live_preview(self):
         pages = read('settings-pages.js')
-        self.assertIn('{ id: "glass", file: "SetGlass.qml", cat: "pers", label: "Glass"', pages)
+        self.assertIn('{ id: "glass", file: "SetGlass.qml", cat: "pers", parent: "appearance", label: "Glass"', pages)
         g = read('SetGlass.qml')
         self.assertIn('title: "Blur"', g)
         self.assertIn('page.blur === 0 ? "Clear" : page.blur === 100 ? "Frosted"', g)

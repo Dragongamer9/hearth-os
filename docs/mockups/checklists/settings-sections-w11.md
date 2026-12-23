@@ -15,14 +15,14 @@ Release: next
 - [x] Big rows: icon, title, a line under it, the value or switch or chooser on the right, › for pages — hosts/hearth-ui/apps/settings/src/widgets.rs: "pub fn wrow<'a, M: Clone + Send + 'static>"
 - [x] The orange ring on the focused row; group titles over groups of rows — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "// each group of rows under its title"
 - [x] Controller hints along the bottom: A Select, B Back, Y Find a setting, LB/RB Previous / next section, ☰ Close — hosts/hearth-ui/apps/settings/src/frame.rs: "\"Previous / next section\""
-- [x] Side list: Windows 11's sections in order: Home, System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language, Gaming, Accessibility, Privacy & security, Updates — hosts/hearth-ui/apps/settings/src/registry.rs: "\"Time & language\", \"Gaming\", \"Accessibility\", \"Privacy & security\", \"Updates\""
+- [x] Side list: Windows 11's sections in order: Home, System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language, Gaming, Accessibility, Privacy & security, Updates (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Then a "Hearth" divider and one section per Hearth feature: Game Mode, Remote play & desktop, Your devices, AI, Home server, Couch Desk and Away, Memory, Hearth Store, Logitech G15, Help & logs — hosts/linux/desktop/shell/settings-pages.js: "group: \"hearth\""
 - [x] The side list scrolls like Windows 11's when it doesn't fit — hosts/hearth-ui/apps/settings/src/frame.rs: "edit(\"cats\", scrollable(cats).height(Length::Fill).into())"
-- [x] The standard sections hold only standard PC settings; nothing Hearth adds is inside them (red flag 24) — hosts/hearth-ui/apps/settings/src/registry.rs: "fn hearth_features_are_in_their_own_sections"
+- [x] The standard sections hold only standard PC settings; nothing Hearth adds is inside them (red flag 24) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 1. System
 - [x] Display, Sound, Notifications, Power & battery, Storage, Startup, About, each with its value on the right — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "id: \"system\""
-- [x] The note: where the Hearth items moved (Remote desktop, Memory, Couch Desk and Away, Install Hearth) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "Moved to their own sections under Hearth:"
+- [x] The note: where the Hearth items moved (Remote desktop, Memory, Couch Desk and Away, Install Hearth) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 2. Remote play & desktop
 - [x] "This PC can be played from your devices" with how (Tailscale only, Sunshine, the encoder, who's connected) and Open PC Remote Play — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "This PC can be played from your devices"
@@ -39,8 +39,8 @@ Release: next
 - [x] Pairing and sharing: Pair my Tailscale devices by themselves (switch), Pair with a code — hosts/hearth-ui/apps/settings/src/cats/link.rs: "Pair my Tailscale devices by themselves"
 
 ## 4. Game Mode
-- [x] Starting: Start this PC in (chooser), Startup animation — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "\"Start this PC in\", \"Game Mode, Desktop Mode or Server mode\", or(cur"
-- [x] Steam and Decky: Steam Game Mode and Decky, Add non-Steam games by themselves (switch) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "V::S(\"nonsteam_on\", \"nonsteam\")"
+- [x] Starting: Start this PC in (chooser), Startup animation (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Steam and Decky: Steam Game Mode and Decky, Add non-Steam games by themselves (switch) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] How games run: Performance, Graphics memory, Controller and handheld — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "\"Controller and handheld\""
 
 ## 5. Help & logs

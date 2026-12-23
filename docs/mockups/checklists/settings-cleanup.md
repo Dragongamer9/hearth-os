@@ -15,7 +15,7 @@ Release: 1.18
 - [x] Page title "Settings › <section>" (Home: just "Home") with its one-line description under it (replaced by the Windows 11 look, settings-windows-11.md, the owner, Nov 28) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "Windows 11's look (settings-windows-11 system.png): the section's own name"
 - [x] Each section's pages grouped in cards with a small capitals heading; every row: name, a short line, its current value read from the PC, and › — hosts/hearth-ui/apps/settings/src/widgets.rs: "pub fn scard<"
 - [x] Switches and sliders right on the page where the mockup has them (they change the setting through the usual safe writers, red flag 9) — hosts/linux/desktop/shell/hearth-settings-values: "sio.merge_json(str(path), {'testVersions' if key == 'test_versions' else 'autoInstall': on}, who='you')"
-- [x] The KDE-only pages gathered in one dashed "More KDE settings" row at the bottom of their section, listing them (System, Bluetooth & devices, Personalization, Apps) (shown only where KDE is installed; Hearth OS on Debian has none) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "items.push((\"More in KDE's settings\".to_string(), kde_more(&p, list, Msg::Go(go))));"
+- [x] The KDE-only pages gathered in one dashed "More KDE settings" row at the bottom of their section, listing them (System, Bluetooth & devices, Personalization, Apps) (shown only where KDE is installed; Hearth OS on Debian has none) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 01. Home
 - [x] "Home" with this PC's name, Hearth OS and Fedora versions, "what needs you first, then what you use most" (on Debian: Hearth OS and Debian versions) (replaced by the Windows 11 look, settings-windows-11.md, the owner, Nov 28: just "Home"; this PC's name and version on its card) — hosts/hearth-ui/apps/settings/src/frame.rs: "return tb(\"Home\", 34.0, p.text).into();"
@@ -27,26 +27,26 @@ Release: 1.18
 
 ## 02. System
 - [x] Screen and sound: Display, Sound, Notifications, Couch Desk and Away (each with its value) (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) (Couch Desk and Away is Rooms since Dec 10, 2026) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"rooms\", icon: \"couch\", label: \"Rooms\""
-- [x] Power and storage: Power & battery, Memory, Storage, Drives & folders — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"drives\", \"Drives & folders\", \"Hearth (C:), drive letters\", V::K(\"drives\"))"
+- [x] Power and storage: Power & battery, Memory, Storage, Drives & folders (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Starting and the desktop: Startup, Your desktop, Boot splash (Install Hearth only on the live USB: the owner, Nov 24, "remove the annouying install hearth os in the settings") — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "(x.go != \"install\" || live)"
-- [x] Language and time: Date & time, Region & language, Clipboard, Search — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"search\", \"Search\", \"File index, inside documents\", V::K(\"search\"))"
-- [x] Reaching this PC: Remote desktop (VNC through Tailscale), Remote desktop (RDP) (RDP shows only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-krdp\", \"Remote desktop (RDP)\""
-- [x] About: About, System information (processor, graphics, sensors, USB, PCI) (System information shows only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-info\", \"System information\""
-- [x] More KDE settings: Desktop session, Plasma renderer, KRunner, trash, KDE background services, your folders, day and night times, colour profiles (only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "kde: Some((\"kde-session\""
+- [x] Language and time: Date & time, Region & language, Clipboard, Search (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Reaching this PC: Remote desktop (VNC through Tailscale), Remote desktop (RDP) (RDP shows only where KDE is installed) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] About: About, System information (processor, graphics, sensors, USB, PCI) (System information shows only where KDE is installed) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] More KDE settings: Desktop session, Plasma renderer, KRunner, trash, KDE background services, your folders, day and night times, colour profiles (only where KDE is installed) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 03. Network & internet
 - [x] Connected banner: network, Wi-Fi generation and speed, address, Tailscale's state and address; Details and Share Wi-Fi (QR code) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "b(1, \"Share Wi-Fi (QR code)\", false)"
 - [x] Wi-Fi card: the networks (connected / saved / open, strength, security) and the Wi-Fi switch — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "Msg::Switch(\"wifi_on\", \"wifi\", !o)"
 - [x] Private and away: Tailscale, VPN, Mobile hotspot, Proxy — hosts/linux/desktop/shell/hearth-settings-values: "put(hotspot='on' if hot else 'off')"
-- [x] Details: Connection details, Web search keywords, Push services, Connection preferences (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-netpref\", \"Connection preferences\""
+- [x] Details: Connection details, Web search keywords, Push services, Connection preferences (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] This network: Metered switch, Private network switch, Data used this month (Data used shows when the PC can tell) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "V::S(\"private_net\", \"private_net\")"
 
 ## 04. Bluetooth & devices
 - [x] Four tiles: Bluetooth (paired, connected), Controller (name, battery), Phone (name, linked, battery), Printer (count ready) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "(\"Printer\", or(g(\"printer\"), \"none\"), g(\"printers\"), \"printers\")"
-- [x] Wireless: Bluetooth, Phone, Drawing tablet & touchscreen — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"kwin-tablet\", \"Drawing tablet & touchscreen\""
-- [x] Typing and pointing: Keyboard, Mouse & touchpad, Logitech G15, Shortcuts (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-shortcuts\", \"Shortcuts\""
-- [x] Plugged in: Printers & scanners, USB devices & drives, Thunderbolt, Device actions (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-device-actions\", \"Device actions\""
-- [x] More KDE settings: Plasma Keyboard (only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "kde: Some((\"kde-plasmakeyboard\""
+- [x] Wireless: Bluetooth, Phone, Drawing tablet & touchscreen (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Typing and pointing: Keyboard, Mouse & touchpad, Logitech G15, Shortcuts (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Plugged in: Printers & scanners, USB devices & drives, Thunderbolt, Device actions (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] More KDE settings: Plasma Keyboard (only where KDE is installed) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 05. Hearth Link
 - [x] Banner: N devices paired, encrypted, nothing opened to the internet; Pair a device — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "b(0, \"Pair a device\", true)"
@@ -57,23 +57,23 @@ Release: 1.18
 ## 06. Personalization
 - [x] Banner: the look, mode and accent with its swatch, your desktop and wallpaper; My looks, Change the look — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "b(1, \"Change the look\", true)"
 - [x] Accent swatches in a row (the picked one ringed) and Light / Dark — hosts/hearth-ui/apps/settings/src/cats/sections.rs: ".on_press(Msg::Accent(name))"
-- [x] Your desktop: Desktop layout, Bar and dock, Wallpaper, My looks — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"my-looks\", \"My looks\", \"Save it all and put it back\", V::K(\"my_looks\"))"
-- [x] Windows: Window effects, Virtual desktops, Tiling, Screen edges, Window behaviour, Task switcher (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-tabbox\", \"Task switcher\""
-- [x] Text and frames: Fonts cursor & icons, Window frames, Sign-in splash — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"look-more\", \"Sign-in splash\""
-- [x] More KDE settings: Application style, Plasma style, colours, global theme, title bars, KWin scripts, activities, font management (only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "kde: Some((\"kde-style\""
+- [x] Your desktop: Desktop layout, Bar and dock, Wallpaper, My looks (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Windows: Window effects, Virtual desktops, Tiling, Screen edges, Window behaviour, Task switcher (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Text and frames: Fonts cursor & icons, Window frames, Sign-in splash (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] More KDE settings: Application style, Plasma style, colours, global theme, title bars, KWin scripts, activities, font management (only where KDE is installed) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 07. Apps
 - [x] Four tiles: Installed (count by source), Windows apps, Starting with you, Updates (in the Hearth Store) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "(\"Starting with you\", g(\"autostart_line\")"
 - [x] Your apps: Installed apps, Hearth Store, App store (Flathub), Windows apps (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"store\", "
 - [x] What opens what: Default apps, File types, App menu editor, Web browser — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"browser\", \"Web browser\""
 - [x] Running and allowed: Autostart, Background services, App permissions, Window rules, Claude (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/linux/desktop/shell/settings-pages.js: "id: \"claude\", "
-- [x] More KDE settings: Music CDs (only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "kde: Some((\"kde-cddb\""
+- [x] More KDE settings: Music CDs (only where KDE is installed) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 08. Gaming
-- [x] Banner: Steam Game Mode with Hearth Sync, Decky and its plugins, games across stores; Switch to Game Mode — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "b(0, \"Switch to Game Mode\", false)"
-- [x] Game Mode: Steam Game Mode and Decky, Performance, Startup animation, Full-screen games & X11 apps (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"steam\", \"Steam Game Mode and Decky\""
-- [x] Your games: Games & stores, Saved games, Discord — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"discord\", \"Discord\""
-- [x] Playing: Controller, Remote play, Handheld, Controllers in KDE (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-gamecontroller\", \"Controllers in KDE\""
+- [x] Banner: Steam Game Mode with Hearth Sync, Decky and its plugins, games across stores; Switch to Game Mode (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Game Mode: Steam Game Mode and Decky, Performance, Startup animation, Full-screen games & X11 apps (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Your games: Games & stores, Saved games, Discord (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Playing: Controller, Remote play, Handheld, Controllers in KDE (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 09. AI (the section page; its own boards ai-1 to ai-4 below)
 - [x] Banner: Your AI is answering, engine, model, shared with; Test it, Change model — hosts/hearth-ui/apps/settings/src/cats/ai.rs: "sec_banner(p, sec_dot(p.good), \"Your AI is answering\".into()"
@@ -88,16 +88,16 @@ Release: 1.18
 - [x] Online accounts: each account with signed in, Add an account — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "\"Add an account\", \"Microsoft, CalDAV, IMAP...\""
 
 ## 11. Home server
-- [x] Banner: N services running with their names, reached through Tailscale; Dashboard, Server mode — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "b(0, \"Dashboard\", false), b(1, \"Server mode\", false)"
-- [x] Services: Services, Server apps, AI devices (to Settings › AI), Gaming — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"ai\", \"AI devices\""
-- [x] Files and people: Shared folders, Files & links, People, Family & home — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"hs-family\", \"Family & home\""
-- [x] Keeping it safe: Drives & undo, Backups & sync, Safety, Alerts & power, Phone notifications — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"hs-phone\", \"Phone notifications\""
+- [x] Banner: N services running with their names, reached through Tailscale; Dashboard, Server mode (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Services: Services, Server apps, AI devices (to Settings › AI), Gaming (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Files and people: Shared folders, Files & links, People, Family & home (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
+- [x] Keeping it safe: Drives & undo, Backups & sync, Safety, Alerts & power, Phone notifications (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 12. Privacy & security
-- [x] Four tiles: Firewall, Secure Boot (and TPM), Vaults, Player count — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "(\"Player count\", or(g(\"player_count\"), \"on\")"
+- [x] Four tiles: Firewall, Secure Boot (and TPM), Vaults, Player count (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Protection: Firewall, Firmware & device security, Vaults, Passwords — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"passwords\", \"Passwords\""
 - [x] What Hearth remembers: Recent files, Clipboard history, Search index — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"search\", \"Search index\""
-- [x] What leaves this PC: Player count (switch), Send logs (only when you press it), KDE user feedback (switch) (KDE user feedback shows only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-feedback\", \"KDE user feedback\""
+- [x] What leaves this PC: Player count (switch), Send logs (only when you press it), KDE user feedback (switch) (KDE user feedback shows only where KDE is installed) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 
 ## 13. Accessibility
 - [x] Seeing: Text size slider, Bigger cursor, High contrast, Reduce motion, Zoom (switches), Colour filters — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "container(slider_f32(text, 1.0..=2.0, 0.25, Msg::TextSize, Msg::TextSizeDone)).width(Length::Fixed(190.0))"

@@ -241,7 +241,6 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, page: &'static str) -> E<'a, M> {
         };
         c = c.push(expander(&p, icon_for(&kit::st(d, "icon")), kit::st(d, "name"), sub, &batt, Some((if blocked { "Blocked" } else { "" }, "bad")), open, M::Open(mac.clone()), body));
     }
-    c = c.push(go_row(&p, G::Arrow, "Receive files & this PC's name", "Files from phones, and the name others see", M::Go("bluetooth-receive")));
     c.push(said(&p, &s.say)).into()
 }
 

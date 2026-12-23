@@ -181,6 +181,10 @@ pub fn resolve(arg: &str) -> Option<(&'static str, String)> {
     if let Some((_, now)) = ALIASES.iter().find(|(old, _)| *old == id) {
         return page(now).map(|p| (p.id, part));
     }
+    // An app with its own settings that isn't on this PC: Apps
+    if OWN_APPS.iter().any(|x| x.0 == id) {
+        return Some(("apps-home", part));
+    }
     // A section's front page ("sec-system", cats/sections.rs; "sec-ai", cats/ai.rs).
     if let Some(sec) = crate::cats::sections::PAGES.iter().chain(crate::cats::ai::PAGES.iter()).find(|x| **x == id) {
         return Some((sec, part));

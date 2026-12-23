@@ -160,12 +160,6 @@ fn sound(a: &App) -> El<'_> {
     if oa && s.vol > 1.001 {
         c = c.push(note(&p, "The volume is over 100%: sound may distort, and loud sound in headphones can harm your hearing.", true));
     }
-    c = c.push(link_row(&p, G::Sound, "Volume mixer", "Each app's own volume, and which speakers or headphones it plays on", Msg::Go("sound-apps")));
-    c = c.push(head(&p, "More sound settings"));
-    c = c.push(link_row(&p, G::Sound, "Speakers & balance", "Left and right balance, and a test tone from each speaker", Msg::Go("sound-speakers")));
-    c = c.push(link_row(&p, G::Sound, "Apps' sound", "Which speakers or headphones each app plays on, and scrolling on the dock", Msg::Go("sound-apps")));
-    c = c.push(link_row(&p, G::Sound, "Push to talk", if a.sh.d_bool("pttOn", false) { "On: hold your key to talk" } else { "Keep the microphone muted unless you hold a key" }, Msg::Go("push-to-talk")));
-    c = c.push(link_row(&p, G::Sound, "Sounds", "Hearth's own short sounds, the freedesktop set, or none, and which events play one", Msg::Go("sounds")));
     let playing = streams(st, "play");
     if !playing.is_empty() {
         c = c.push(head(&p, "Apps playing sound"));

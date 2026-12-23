@@ -4,7 +4,7 @@
     "title": "Mantel runs on KWin now",
     "sub": "Desktop Mode has KDE's window manager under Hearth's own look, and Settings has much more of what KDE has.",
     "items": [
-      {"icon": "window", "title": "KWin under Mantel", "body": "Smoother windows, HDR and variable refresh rate on screens that have them.", "page": "your-desktop"},
+      {"icon": "window", "title": "KWin under Mantel", "body": "Smoother windows, HDR and variable refresh rate on screens that have them.", "page": "display"},
       {"icon": "vol", "title": "More sound settings", "body": "Balance, a speaker test, apps on other speakers and push to talk.", "page": "sound"},
       {"icon": "batt", "title": "Power your way", "body": "Other times on battery, what the lid does, battery health and history.", "page": "power"},
       {"icon": "palette", "title": "Save your look", "body": "A wallpaper per screen, a slideshow, and My looks to keep how it all looks.", "page": "my-looks"},

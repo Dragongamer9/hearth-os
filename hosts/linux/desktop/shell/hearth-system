@@ -546,7 +546,7 @@ def tablet_set(raw):
     if os.path.isdir(runtime_dir()):
         labwc_config()
     reloaded = False
-    if os.environ.get('LABWC_PID') and shutil.which('labwc'):
+    if os.environ.get('LABWC_PID') and os.environ.get('HEARTH_WM', 'labwc') != 'kwin' and shutil.which('labwc'):
         reloaded = run(['labwc', '--reconfigure'])[0] == 0
     return dict(tablet_status(), ok=True, reloaded=reloaded)
 

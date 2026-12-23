@@ -28,7 +28,7 @@ Release: next
 - [x] Mouse, touch, keyboard and controller all work (red flag 21) — hosts/linux/desktop/shell/ActivitySwitcher.qml: "Keys.onPressed"
 
 ## 4: Settings › Hearth › Rooms
-- [x] Its own section under Hearth in Settings, findable by search (red flag 24), in both Settings apps — hosts/linux/desktop/shell/settings-pages.js: "cats: [\"gamemode\", \"remote\", \"link\", \"hnet\", \"ai\", \"rooms\", \"memory\""
+- [x] Its own section under Hearth in Settings, findable by search (red flag 24), in both Settings apps (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] The rooms listed on the left, each with its colour dot and icon; "+ New room" — hosts/linux/desktop/shell/SetRooms.qml: "HEARTH › ROOMS"
 - [x] The room's name (big) and its line; the colour choices (7) top right, the picked one ringed — hosts/linux/desktop/shell/SetRooms.qml: "model: A.ROOM_COLORS"
 - [x] Opens when you walk in: the apps, as a row that opens the picker — hosts/linux/desktop/shell/SetRooms.qml: "Add the apps open in "

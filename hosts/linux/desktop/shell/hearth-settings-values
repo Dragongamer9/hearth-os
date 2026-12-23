@@ -977,6 +977,7 @@ READERS = {
     'updates': [r_updates, r_apps_more, r_parts],
     # Hearth's own sections (red flag 24)
     'time': [r_time, r_system_more],
+    'gaming': [r_gaming, r_bt, r_memory, r_desktop, r_nonsteam],
     'gamemode': [r_gaming, r_bt, r_memory, r_desktop, r_nonsteam],
     'remote': [r_gaming, r_system_more, r_tailscale, r_remote_card],
     'help': [r_updates, r_privacy, r_privacy_more, r_system_more, r_help_card],

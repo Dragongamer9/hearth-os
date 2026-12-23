@@ -71,7 +71,6 @@ Scope {
         // A page only on the live USB stays closed elsewhere; anything unknown opens Home.
         const e = Reg.page(id);
         page = e && (!e.live || live) ? id : (shown ? page : "home");
-        if (page !== "kwin-rules") SettingsNav.ruleFor = null;
         shown = true;
     }
     // A window's More actions › "Special window settings…" (Mantel on KWin): Window rules, for that window's app.

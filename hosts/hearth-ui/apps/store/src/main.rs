@@ -1969,13 +1969,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::SearchFocus => return operation::focus(one::FIND_ID),
         Msg::SetDaily(on) => return set_pref(a, "daily", on),
         Msg::SetFlag(k, on) => return set_pref(a, k, on),
-        Msg::OpenFlathub => {
-            if which("hearth-settings-app") {
-                run::detached(&["hearth-settings-app", "--page", "store"]);
-            } else {
-                run::detached(&["plasma-discover"]);
-            }
-        }
+        // Flathub's apps are the Store's own Flatpak section (Settings' App store page came out, Dec 22, 2026)
+        Msg::OpenFlathub => return update(a, Msg::Go(Page::Flatpak)),
         Msg::OpenFolder => {
             let d = paths::apps();
             let _ = std::fs::create_dir_all(&d);

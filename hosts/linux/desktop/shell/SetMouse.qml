@@ -89,7 +89,6 @@ SetPage {
                 page.say("Saved. Middle-click paste is " + (v ? "on" : "off") + " from the next time you sign in to Desktop Mode.");
             }
         }
-        SetLinkCard { target: "mouse-buttons"; enabled: true }
     }
     SetCardGroup {
         title: "Touchpad"
@@ -191,6 +190,5 @@ SetPage {
             icon: "desktops"; title: "Three or four fingers sideways: next or previous desktop"
             sub: kw.live ? "Three fingers up or down move between rows of desktops" : "Needs Mantel on KWin"
         }
-        SetLinkCard { target: "kwin-tablet"; enabled: true }
     }
 }
