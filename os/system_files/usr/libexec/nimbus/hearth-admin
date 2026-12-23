@@ -235,9 +235,62 @@ def password():
     print(json.dumps({'ok': True}))
 
 
+def from_scratch():
+    """Hearth from scratch: updates are hearth-update's (parts from the Hearth Store, or a whole system into the other
+    slot), not bootc's."""
+    return shutil.which('hearth-update') is not None and shutil.which('bootc') is None
+
+
+def scratch_run(*args):
+    """One of hearth-update's answers (it prints JSON); fails with what it said."""
+    r = subprocess.run(['hearth-update', *args], capture_output=True, text=True, timeout=1800)
+    out = r.stdout.strip().splitlines()
+    if r.returncode != 0:
+        said = [x[len('error: '):] for x in out if x.startswith('error: ')] or r.stderr.strip().splitlines()[-1:] or ['it didn\'t say why']
+        fail(said[0])
+    return out
+
+
+def scratch_version(e):
+    """A set of parts, or a slot, as Settings shows a version."""
+    if not e:
+        return None
+    made = e.get('made') or 0
+    title = e.get('title') or ('the system it came with' if e.get('slot') else '')
+    return {'version': title, 'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(made)) if made else None, 'image': None, 'digest': None}
+
+
+def scratch_status(offers=None):
+    """hearth-update's view, in the words bootc_status() uses, so Settings and the Store read either."""
+    st = json.loads(scratch_run('status', '--json')[-1])
+    newer = [o for o in offers or [] if o.get('newer')]
+    waiting = st.get('waiting')
+    return {'booted': scratch_version(st.get('running')), 'staged': scratch_version(waiting),
+            'available': {'version': ', '.join('%s %s' % (o.get('name') or o.get('id'), o.get('version')) for o in newer), 'timestamp': None} if newer and not waiting else None,
+            'rollback': scratch_version(st.get('before')), 'rollbackQueued': False, 'channel': None}
+
+
+def scratch_updates():
+    out = scratch_run('updates')
+    return json.loads(out[-1]) if out else []
+
+
+def scratch_update():
+    """Settings › Updates › Download: the system's newer parts, tried at the next start (hearth-update goes back by itself)."""
+    newer = [o['id'] for o in scratch_updates() if o.get('newer')]
+    if newer:
+        progress(10, 'Downloading %d part%s of the system' % (len(newer), '' if len(newer) == 1 else 's'))
+        for line in scratch_run('install', *newer):
+            print('log: ' + line[:300], flush=True)
+    progress(100, 'Done')
+    print(json.dumps(scratch_status()))
+
+
 def bootc_status(quiet=False):
     """bootc's view of the versions. quiet: None when bootc can't say, instead of failing (an "error: " line
     anywhere in the output makes the app report the whole command as failed)."""
+    if from_scratch():
+        return scratch_status()
     r = subprocess.run(['bootc', 'status', '--format', 'json'], capture_output=True, text=True)
     if r.returncode != 0:
         if quiet:
@@ -283,6 +336,10 @@ def refresh_boot_menu():
 def rollback():
     """Settings › Updates › Go back: the previous deployment becomes the default at the next restart (bootc
     rollback swaps the two; a second run before restarting swaps them back). Nothing changes until the restart."""
+    if from_scratch():
+        scratch_run('back')
+        print(json.dumps(scratch_status()))
+        return
     if not shutil.which('bootc'):
         fail('going back needs bootc, which this system doesn\'t have')
     st = bootc_status()
@@ -462,6 +519,9 @@ def channel_move(ch, stage):
 
 
 def update_check():
+    if from_scratch():
+        print(json.dumps(scratch_status(scratch_updates())))
+        return
     if layered():
         # rpm-ostree: exit 77 means there's nothing new.
         r = subprocess.run(['rpm-ostree', 'upgrade', '--check'], capture_output=True, text=True)
@@ -954,6 +1014,8 @@ def system_part(cmd, pid, test=False):
 
 
 def update():
+    if from_scratch():
+        return scratch_update()
     update_mark()
     stage = Stage()
     progress(0, 'Starting')

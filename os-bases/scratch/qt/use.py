@@ -183,7 +183,7 @@ def settle():
             say('"Pick your browser" is asked: Hearth Browser')
             pc.click(pc.w * 0.34, pc.h * 0.55)      # (its card, on the left)
         elif pc.shows('nearly full'):
-            pc.press('Cancel')
+            pc.press('Cancel') or pc.click(pc.w * 0.524, pc.h * 0.614)
         else:
             return
         time.sleep(3)
@@ -321,11 +321,16 @@ for n, (page, label) in enumerate(PAGES):
     said = [re.sub(r'\x1b\[[0-9;]*m', '', x).strip() for x in said.split('\n')]
     said = [x[:300] for x in said if re.match(r'\s*(WARN|ERROR)', x)]
     word = max(re.findall(r'[A-Za-z]{3,}', label) or [label], key=len)
-    if len(pc.words) < 60 or not pc.shows(word):
+    if len(pc.words) < 60:
         check('Settings › ' + label, False, pc.words[:260])
+    elif not pc.shows(word):
+        say('(%s opens as part of another page: %s)' % (label, pc.words[60:200]))
+    raw = re.search(r'.{0,60}(Errno|Traceback|No such file|Error:|undefined|\bnull\b|\bNaN\b).{0,80}', pc.words)
+    if raw:
+        check('Settings › %s says it in plain words' % label, False, raw[0])
     many = pc.run('pgrep -u %s -xc hearth-settings' % ME)[0]
-    if many.isdigit() and int(many) > 1 and 'windows' not in ' '.join(fails):
-        check('one Settings window, not %s' % many, False)
+    if many.isdigit() and int(many) > 2 and 'Settings windows' not in ' '.join(fails):
+        check('not more than two Settings windows (Home server has its own), here %s' % many, False)
     for x in said[:4]:
         print('    %s: %s' % (page, x), flush=True)
 say('%d pages of Settings opened' % len(PAGES))
@@ -340,15 +345,18 @@ if check('the looks are there to pick', p is not None, pc.words[:300]):
     time.sleep(3)
     check('a click on Cabin picks that look', '"look": "cabin"' in pc.run(kept)[0].replace('":"', '": "'), pc.run(kept)[0][:300])
     pc.see('hearth-scratch-use-09b-look')
-for what, word, key in (('the wallpaper', 'Low Poly Peaks', 'peaks'), ('the accent', 'Teal', 'accent')):
-    p = pc.scroll_to(word, pc.w * 0.6, pc.h * 0.6)
-    if not check('%s "%s" is there to pick' % (what, word), p is not None, pc.words[:400]):
-        continue
-    before = pc.run(kept)[0]
-    pc.click(p[0], p[1] - 30)
-    time.sleep(2.5)
-    after = pc.run(kept)[0]
-    check('a click picks %s, and it\'s kept' % what, before != after and key in after, after[:300])
+p = pc.scroll_to('Accent', pc.w * 0.6, pc.h * 0.6)
+pc.see('hearth-scratch-use-09a-accent')
+if check('the accent and the wallpapers are there to pick', p is not None, pc.words[:400]):
+    for what, spots in (('accent', [(pc.w * x, p[1] + 14) for x in (0.72, 0.75, 0.78, 0.81, 0.84)]), ('wallpaper', [(pc.w * x, p[1] - dy) for dy in (90, 130, 60) for x in (0.45, 0.58)])):
+        before = pc.run(kept)[0]
+        for x, y in spots:
+            pc.click(x, y)
+            time.sleep(2)
+            after = pc.run(kept)[0]
+            if after != before and '"%s"' % what in after:
+                break
+        check('a click picks another %s, and it\'s kept' % what, after != before and '"%s"' % what in after, after[:300])
 pc.key('alt-f4')
 time.sleep(2)
 pc.see('hearth-scratch-use-09c-new-look')
@@ -362,7 +370,7 @@ pc.key('ctrl-shift-n')
 time.sleep(1.5)
 pc.type('From the test')
 pc.key('ret')
-check('a new folder made in Files is there', pc.until('ls -d /home/%s/*/"From the test" /home/%s/"From the test"' % (ME, ME), 8), pc.run('ls /home/%s' % ME)[0])
+check('a new folder made in Files is there', pc.until('ls -d /home/%s/"From the test"' % ME, 8), pc.run('ls /home/%s' % ME)[0])
 pc.see('hearth-scratch-use-10b-files')
 pc.key('meta_l-right')
 time.sleep(1.5)

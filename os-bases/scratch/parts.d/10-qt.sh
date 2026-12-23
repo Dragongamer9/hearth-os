@@ -33,6 +33,9 @@ for t in x/xterm x/xterm-256color l/linux v/vt100 d/dumb s/screen s/screen-256co
   [ -e "$sys/usr/share/terminfo/$t" ] && mkdir -p "$root/usr/share/terminfo/${t%/*}" && cp -aL "$sys/usr/share/terminfo/$t" "$root/usr/share/terminfo/$t"
 done
 
+# Accents typed with two keys (´ then e), and what each language's keyboard composes: libX11's tables, which Qt and xkbcommon read.
+[ -d "$sys/usr/share/X11/locale" ] && mkdir -p "$root/usr/share/X11" && cp -a "$sys/usr/share/X11/locale" "$root/usr/share/X11/"
+
 # --- Python: its library without tests, the parts for building and drawing windows, and compiled ahead (/usr can't be written later)
 rm -rf "$root/usr/lib/python3.13"; cp -a "$sys/usr/lib/python3.13" "$root/usr/lib/"
 (cd "$root/usr/lib/python3.13" && rm -rf test idlelib tkinter turtledemo turtle.py ensurepip lib2to3 pydoc_data config-3.13* && find . -name __pycache__ -prune -exec rm -rf {} + && find . -name '*.a' -delete)

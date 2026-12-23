@@ -56,6 +56,11 @@ Scope {
             if (code !== 0 && Date.now() - started < 3000) { app.rustFailed = true; app.openQml(command[2] || ""); }
         }
     }
+    Process {       // Home server's window
+        id: rustServer
+        property string next: ""
+        onExited: if (next !== "") { command = ["hearth-settings-app", "--page", next]; next = ""; running = true; }
+    }
     function startRust(p) {
         rustSettings.command = ["hearth-settings-app", "--page", p || "home"];
         rustSettings.started = Date.now();
@@ -65,12 +70,15 @@ Scope {
         if (rustHere && !rustFailed) {
             // (Home server's pages are a window of their own beside it: hearth-settings-app does that)
             const e = Reg.page(Reg.resolve(String(p || "home").split(":")[0]));
-            if (!rustSettings.running) startRust(p);
+            if (e && e.cat === "hs") {
+                rustServer.next = p;
+                if (rustServer.running) rustServer.running = false;
+                else { rustServer.command = ["hearth-settings-app", "--page", p]; rustServer.next = ""; rustServer.running = true; }
+            } else if (!rustSettings.running) startRust(p);
             else if (!p) {      // only "Settings": the one that's open comes to the front, on the page it's on
                 const w = ToplevelManager.toplevels.values.find(x => /hearth-settings/.test(x.appId || ""));
                 if (w) w.activate(); else { rustSettings.next = "home"; rustSettings.running = false; }
             }
-            else if (e && e.cat === "hs") Quickshell.execDetached(["hearth-settings-app", "--page", p]);
             else { rustSettings.next = p || "home"; rustSettings.running = false; }
             return;
         }
