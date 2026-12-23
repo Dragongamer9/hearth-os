@@ -26,6 +26,10 @@ mod store;
 mod timedate;
 
 fn main() {
+    // The bus is in /run (the usual default, /var/run, may not lead there yet this early).
+    if std::env::var_os("DBUS_SYSTEM_BUS_ADDRESS").is_none() {
+        std::env::set_var("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/run/dbus/system_bus_socket");
+    }
     let args: Vec<String> = std::env::args().collect();
     let name = args.first().and_then(|a| a.rsplit('/').next()).unwrap_or("").to_string();
     // `hearth-sys ufw ...` is the same as `ufw ...`.
