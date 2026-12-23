@@ -150,6 +150,65 @@ function add(list, id, at) {
 }
 function remove(list, id) { return list.filter(function (x) { return x.id !== id; }); }
 function resize(list, id) { return list.map(function (x) { return x.id === id ? { id: x.id, shape: nextShape(x.id, x.shape) } : x; }); }
+function setShape(list, id, shape) { return list.map(function (x) { return x.id === id ? { id: x.id, shape: shapeOf(x.id, shape) } : x; }); }
+// Its sizes, smallest first, and the next one bigger (dir 1) or smaller (-1): itself when there's none.
+function sizesOf(id) {
+    var c = info(id);
+    return (c ? c.shapes : []).slice().sort(function (a, b) { return SHAPES[a][0] * SHAPES[a][1] - SHAPES[b][0] * SHAPES[b][1]; });
+}
+function stepShape(id, shape, dir) { var l = sizesOf(id), i = l.indexOf(shape); return i < 0 ? shape : l[Math.max(0, Math.min(l.length - 1, i + (dir < 0 ? -1 : 1)))]; }
+// A size being dragged (in squares, w across and h down) → the control's own size nearest to it.
+function nearestShape(id, w, h) {
+    var l = sizesOf(id), best = l[0] || "", bd = 1e9;
+    for (var i = 0; i < l.length; i++) {
+        var s = SHAPES[l[i]], d = Math.abs(s[0] - w) + Math.abs(s[1] - h);
+        if (d < bd) { bd = d; best = l[i]; }
+    }
+    return best;
+}
+// Dragged over control OVER (its first half: before it, its second: after it), or a new one put there; the others make room.
+function moveBeside(list, id, over, after) {
+    if (!info(id) || id === over) return list.slice();
+    var it = null;
+    for (var k = 0; k < list.length; k++) if (list[k].id === id) it = list[k];
+    var o = remove(list, id), at = o.length;
+    for (var i = 0; i < o.length; i++) if (o[i].id === over) at = i + (after ? 1 : 0);
+    o.splice(at, 0, it || { id: id, shape: info(id).shapes[0] });
+    return o;
+}
+// ---- Describe it in the editor (SayBox.qml, `hearth-layout say`): what there is, and its small changes put in place
+var SAY_WORDS = { wifi: ["wi-fi", "wifi"], bluetooth: ["bluetooth"], link: ["hearth link"], hotspot: ["hotspot"], vpn: ["vpn"], flight: ["flight mode", "airplane mode", "plane mode"],
+    volume: ["volume", "sound", "volume slider"], mic: ["microphone", "mic"], brightness: ["brightness", "brightness slider"], night: ["night light", "blue light"], screens: ["screens", "displays"],
+    dark: ["dark", "dark mode", "light and dark"], capture: ["capture", "screenshot", "screenshots"], media: ["now playing", "music", "what's playing"], rooms: ["rooms"], gamemode: ["game mode"],
+    remote: ["remote play"], helper: ["helper"], editdesk: ["edit desktop"], performance: ["performance", "power mode"], quiet: ["quiet", "do not disturb"], mouse: ["stick mouse", "mouse"],
+    keyboard: ["keyboard", "on-screen keyboard"], tdp: ["power limit", "watts"], fan: ["fan"], music: ["music player", "play list", "playlist"], homeserver: ["home server"], printercam: ["printer camera", "printer"], timer: ["timer"] };
+function sayContext(list) {
+    return { what: "quick settings", sizes: true, makes: false, choices: [],
+             places: [{ id: "top", words: ["top", "first", "at the top", "to the top"] }, { id: "bottom", words: ["bottom", "last", "end", "at the bottom", "to the bottom"] }],
+             kinds: CONTROLS.map(function (c) { return { id: c.id, name: c.name, words: SAY_WORDS[c.id] || [] }; }),
+             blocks: list.map(function (x, i) { return { id: x.id, kind: x.id, name: info(x.id).name, at: i < list.length / 2 ? "top" : "bottom" }; }) };
+}
+function applySay(list, ops) {
+    var l = list.slice(), did = [];
+    for (var n = 0; n < ops.length; n++) {
+        var o = ops[n], c = info(o.block), was = null;
+        if (!c) continue;
+        for (var i = 0; i < l.length; i++) if (l[i].id === o.block) was = l[i];
+        if (o.op === "remove") {
+            if (was) { l = remove(l, o.block); did.push(c.name + " taken out"); } else did.push(c.name + " isn't in it");
+            continue;
+        }
+        if (!was) { l = add(l, o.block, o.where === "top" ? 0 : undefined); did.push(c.name + " added"); }
+        else if (o.where) { l = move(l, o.block, o.where === "top" ? 0 : l.length); did.push(c.name + " moved to the " + o.where); }
+        if (o.size) {
+            var now = was ? was.shape : c.shapes[0];
+            var z = o.size === "bigger" || o.size === "smaller" ? stepShape(o.block, now, o.size === "bigger" ? 1 : -1)
+                : o.size === "small" ? sizesOf(o.block)[0] : o.size === "large" ? sizesOf(o.block).slice(-1)[0] : shapeOk(o.block, "pill") ? "pill" : now;
+            if (z !== now) { l = setShape(l, o.block, z); did.push(c.name + " is " + SHAPE_WORDS[z].toLowerCase() + " now"); } else if (was) did.push(c.name + (o.size === "smaller" || o.size === "small" ? " is as small as it goes" : " is as big as it goes"));
+        } else if (was && !o.where) did.push(c.name + " is in it already");
+    }
+    return { list: l, did: did };
+}
 function move(list, id, to) {
     var i = -1;
     for (var k = 0; k < list.length; k++) if (list[k].id === id) i = k;

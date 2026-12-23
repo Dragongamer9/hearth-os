@@ -395,7 +395,7 @@ PanelWindow {
         if (wg && wg.blocksOwn) {
             // the Mantel overhaul: the room's desktop of blocks, one editor (desk-03) and Where are you? (desk-01)
             // One "Edit desktop…" (the owner, Dec 22: everything under the new one). There were two here, and the first
-            // opened the older editor (DesktopEditor.qml).
+            // opened the older editor.
             list.push({ label: "Edit desktop…", short: "Edit", icon: "edit", group: "Widgets", run: () => wg.openGallery(screen ? screen.name : "") });
             list.push({ label: "Rooms…", icon: "desktops", group: "Widgets", run: () => wg.openActivities() });
         } else if (wg) {

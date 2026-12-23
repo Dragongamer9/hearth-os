@@ -67,22 +67,127 @@ PanelWindow {
     property string scope: "room"         // where Done keeps it: "room" (This room only) or "every" (Every room)
     property string galleryQuery: ""
     property bool putBack: false          // Put back Hearth's set was pressed (Done removes the room's own set)
-    readonly property var setList: editing ? draft : picked.list
+    readonly property var setList: editing ? (preview || draft) : picked.list
     // Shown: the device-only ones (power limit, fan) only where the device has them, unless you're editing.
     readonly property var visibleList: setList.filter(it => editing || !Q.info(it.id).device || has(it.id))
     readonly property var placed: Q.place(visibleList)
     function has(id) { return id === "tdp" ? tdp.supported : id === "fan" ? fanKey !== "" : true; }
 
     function startEdit() {
-        draft = picked.list.slice(); past = []; putBack = false;
+        draft = picked.list.slice(); past = []; ahead = []; putBack = false; menu = ""; galFocus = false;
         scope = picked.from === "every" ? "every" : "room";
         editing = true; r = 0; c = 0;
+        sayBox.reset();
     }
-    function change(next) { past = past.concat([draft]); draft = next; putBack = false; }
-    function undo() { if (!past.length) return; draft = past[past.length - 1]; past = past.slice(0, -1); }
+    onEditingChanged: SettingsNav.quickEditor = editing ? root : null
+    function change(next) { if (JSON.stringify(next) === JSON.stringify(draft)) return; past = past.concat([draft]); ahead = []; draft = next; putBack = false; }
+    property var ahead: []                // Redo
+    function undo() { if (!past.length) return; ahead = ahead.concat([draft]); draft = past[past.length - 1]; past = past.slice(0, -1); }
+    function redo() { if (!ahead.length) return; past = past.concat([draft]); draft = ahead[ahead.length - 1]; ahead = ahead.slice(0, -1); }
+
+    // ---- Edited as Blocks everywhere (the owner, Dec 22: one edit system): drag a control and the others make room, out
+    // of the sheet takes it out, one from the gallery drops where it lands; the grip sizes it as it's dragged; Describe it
+    // beside it; the block editor's controller buttons.
+    property var ctls: ({})               // control id → its item, while the sheet is up
+    property var preview: null            // how it would be, while something's dragged or sized
+    property string dragId: ""
+    property bool dragNew: false          // from the gallery
+    property bool dragOut: false          // let go here: taken out
+    property point dragAt: Qt.point(0, 0)
+    property string sizeId: ""
+    property point sizeFrom: Qt.point(0, 0)
+    property string sizeWas: ""
+    property string picked2: ""           // the control with the ring
+    property bool holding: false          // picked up (A): the D-pad moves it
+    property bool galFocus: false         // Y: the gallery has the controller
+    property int galAt: 0
+    readonly property var galList: { const l = []; for (const g of Q.gallery(galleryQuery)) for (const c of g.items) l.push(c.id); return l; }
+    function ctlRect(id) { const it = ctls[id]; if (!it || !it.visible) return null; const p = it.mapToItem(null, 0, 0); return { x: p.x, y: p.y, w: it.width, h: it.height }; }
+    function ctlAt(p) {
+        for (const c of placed) { const r = ctlRect(c.id); if (r && p.x >= r.x - 5 && p.x < r.x + r.w + 5 && p.y >= r.y - 7 && p.y < r.y + r.h + 7) return { id: c.id, r: r }; }
+        return null;
+    }
+    function dragStart(id, isNew, p) { dragId = id; dragNew = isNew; picked2 = isNew ? "" : id; menu = ""; dragTo(p); }
+    function dragTo(p) {
+        dragAt = p;
+        const q = panel.mapFromItem(null, p.x, p.y), inside = q.x > -30 && q.y > -30 && q.x < panel.width + 30 && q.y < panel.height + 30;
+        dragOut = !inside && !dragNew;
+        if (!inside) { preview = null; return; }
+        const base = preview || draft, over = ctlAt(p);
+        if (!over) { if (!base.some(x => x.id === dragId)) preview = Q.add(base, dragId); return; }
+        if (over.id === dragId) { if (!preview) preview = base.slice(); return; }
+        // one across the whole sheet: above or below it; the rest: before or after
+        const wide = over.r.w > panel.width * 0.7, after = wide ? p.y > over.r.y + over.r.h / 2 : p.x > over.r.x + over.r.w / 2;
+        preview = Q.moveBeside(base, dragId, over.id, after);
+    }
+    function dragEnd() {
+        const id = dragId, next = preview, out = dragOut;
+        dragCancel();
+        if (!id) return;
+        if (out) { change(Q.remove(draft, id)); SettingsNav.toast(Q.info(id).name + " taken out · Undo brings it back"); }
+        else if (next) { change(next); picked2 = id; }
+    }
+    function dragCancel() { dragId = ""; dragNew = false; dragOut = false; preview = null; sizeId = ""; }
+    function sizeStart(id, p) { sizeId = id; sizeFrom = p; picked2 = id; sizeWas = Q.shapeOf(id, (draft.find(x => x.id === id) || {}).shape); }
+    function sizeTo(p) {
+        const s = Q.SHAPES[sizeWas], cell = (body.width - 30) / 4 + 10;
+        preview = Q.setShape(draft, sizeId, Q.nearestShape(sizeId, s[0] + (p.x - sizeFrom.x) / cell, s[1] + (p.y - sizeFrom.y) / 74));
+    }
+    function sizeEnd() { const next = preview; dragCancel(); if (next) change(next); }
+    function sizeBy(id, dir) {
+        const it = draft.find(x => x.id === id); if (!it) return;
+        const z = Q.stepShape(id, it.shape, dir);
+        if (z === it.shape) SettingsNav.toast(Q.info(id).name + (dir < 0 ? " is as small as it goes" : " is as big as it goes")); else change(Q.setShape(draft, id, z));
+    }
+    // one place earlier or later, or a row up or down, in the order they're in
+    function stepBy(id, dx, dy) {
+        const i = draft.findIndex(x => x.id === id); if (i < 0) return;
+        let j = i + dx;
+        if (dy) {
+            const me = placed.find(p => p.id === id), rows = placed.filter(p => dy < 0 ? p.y < me.y : p.y > me.y);
+            if (!rows.length) return;
+            const y = dy < 0 ? Math.max(...rows.map(p => p.y)) : Math.min(...rows.map(p => p.y)), l = rows.filter(p => p.y === y);
+            const to = l.reduce((a, b) => Math.abs(b.x - me.x) < Math.abs(a.x - me.x) ? b : a);
+            j = draft.findIndex(x => x.id === to.id);
+        }
+        if (j < 0 || j >= draft.length) return;
+        change(Q.move(draft, id, j));
+        Qt.callLater(() => focusOn(id));
+    }
+    function focusOn(id) { for (let i = 0; i < navRows.length; i++) { const j = navRows[i].indexOf(id); if (j >= 0) { r = i; c = j; return; } } }
+    function takeOut(id) { if (Q.info(id)) { change(Q.remove(draft, id)); holding = false; } }
+    function applySay(list) { const s = Q.applySay(draft, list); change(s.list); sayBox.did = s.did.length ? s.did.join(" · ") + "." : "Nothing needed changing."; }
+    function describe() { if (!shown) openIt(); if (!editing) startEdit(); Qt.callLater(sayBox.focusIt); }
+    // the controller while editing (Pad.qml), as the block editor has it: A picks up and puts down (on a button: presses
+    // it), the D-pad moves, LB and RB size, X takes out, Y the gallery, View undo (held: redo), B done
+    property double viewDown: 0
+    Timer { id: viewHold; interval: 600; onTriggered: { root.viewDown = 0; root.redo(); } }
+    function pad(b, down) {
+        if (b === "view" || b === "select" || b === "back") {
+            if (down) { viewDown = Date.now(); viewHold.restart(); } else if (viewDown) { viewHold.stop(); viewDown = 0; undo(); }
+            return;
+        }
+        if (!down) return;
+        keysUsed = true;
+        const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b];
+        if (menu !== "") { if (b === "b") menu = ""; else menuList.handle({ up: Qt.Key_Up, down: Qt.Key_Down, a: Qt.Key_Return }[b] || 0); return; }
+        if (galFocus) {
+            if (d) galAt = Math.max(0, Math.min(galList.length - 1, galAt + d[0] + d[1] * 6));
+            else if (b === "a" && galList[galAt]) { const id = galList[galAt]; change(Q.has(draft, id) ? Q.remove(draft, id) : Q.add(draft, id)); }
+            else if (b === "b" || b === "y") galFocus = false;
+            return;
+        }
+        const on = Q.info(at_) ? at_ : "";
+        if (d) { if (holding && on) stepBy(on, d[0], d[1]); else move(d[1], d[0]); }
+        else if (b === "a") { if (on) { holding = !holding; picked2 = on; } else activate(at_); }
+        else if (b === "lb" || b === "rb") { if (on) sizeBy(on, b === "rb" ? 1 : -1); }
+        else if (b === "x") takeOut(on);
+        else if (b === "y") { galFocus = true; holding = false; }
+        else if (b === "b") { if (holding) holding = false; else finishEdit(); }
+    }
     function finishEdit() {
         if (!editing) return;
-        editing = false;
+        editing = false; holding = false; galFocus = false; picked2 = ""; dragCancel();
         if (!past.length && !putBack) return;           // nothing changed: nothing is written
         const where = scope === "every" ? "*" : room;
         if (putBack) BlockStore.keep(where, "quick", [], { own: false });
@@ -90,7 +195,7 @@ PanelWindow {
         if (scope === "every" && roomRec.own === true && !putBack) BlockStore.keep(room, "quick", [], { own: false });   // Every room: this room follows it again
         SettingsNav.toast(putBack ? "Quick settings: Hearth's set is back" : scope === "every" ? "Quick settings kept for every room" : "Quick settings kept for " + Activities.name);
     }
-    function putBackHearth() { past = past.concat([draft]); draft = Q.defaults(compact); putBack = true; }
+    function putBackHearth() { past = past.concat([draft]); ahead = []; draft = Q.defaults(compact); putBack = true; }
 
     // ------------------------------------------------------------------ state read from the system (live)
     PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource].filter(n => !!n) }
@@ -284,7 +389,7 @@ PanelWindow {
         close(); root.pageRequested(c.list);
     }
     function activate(id) {
-        if (editing) { if (Q.info(id)) change(Q.resize(draft, id)); else header(id); return; }
+        if (editing) { if (Q.info(id)) picked2 = id; else header(id); return; }
         const s = stateOf(id);
         if (s.why) { SettingsNav.toast(s.why); return; }
         switch (id) {
@@ -326,6 +431,7 @@ PanelWindow {
         case "roomchip": menu = menu === "rooms" ? "" : "rooms"; break;
         case "edit": if (editing) finishEdit(); else startEdit(); break;
         case "undo": undo(); break;
+        case "redo": redo(); break;
         case "settings": case "allsettings": close(); root.settingsRequested(); break;
         case "lock": close(); root.lockRequested(); break;
         case "power": close(); root.powerRequested(); break;
@@ -346,7 +452,7 @@ PanelWindow {
 
     // ------------------------------------------------------------------ controller / keyboard
     property string menu: ""              // an open drop-down: "rooms" | "perf" | "speakers"
-    readonly property var headRow: editing ? ["roomchip", "undo", "edit"] : compact ? ["roomchip", "edit"] : ["roomchip", "edit", "settings", "lock", "power"]
+    readonly property var headRow: editing ? ["roomchip", "undo", "redo", "edit"] : compact ? ["roomchip", "edit"] : ["roomchip", "edit", "settings", "lock", "power"]
     readonly property var footRow: editing ? [] : compact ? ["gmbig", "settings", "power"] : (profile !== "" ? ["perf", "allsettings"] : ["allsettings"])
     readonly property var navRows: {
         const g = [headRow].concat(Q.rows(placed));
@@ -382,6 +488,16 @@ PanelWindow {
                 event.accepted = true;
                 return;
             }
+            if (root.editing) {   // as the block editor: Enter picks up and puts down, Shift and an arrow sizes
+                const id = Q.info(root.at_) ? root.at_ : "", k = event.key, shift = (event.modifiers & Qt.ShiftModifier) !== 0;
+                const d = { [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1], [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0] }[k];
+                event.accepted = true;
+                if (d && id && shift) { root.sizeBy(id, d[0] + d[1]); return; }
+                if (d && id && root.holding) { root.stepBy(id, d[0], d[1]); return; }
+                if (id && (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)) { root.holding = !root.holding; root.picked2 = id; return; }
+                if (k === Qt.Key_Escape && root.holding) { root.holding = false; return; }
+                if (k === Qt.Key_Z && shift && (event.modifiers & Qt.ControlModifier) || k === Qt.Key_Y && (event.modifiers & Qt.ControlModifier)) { root.redo(); return; }
+            }
             switch (event.key) {
             case Qt.Key_Up: root.move(-1, 0); break;
             case Qt.Key_Down: root.move(1, 0); break;
@@ -390,7 +506,7 @@ PanelWindow {
             case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.activate(root.at_); break;
             case Qt.Key_Escape: if (root.editing) root.finishEdit(); else root.close(); break;
             case Qt.Key_Menu: case Qt.Key_Delete:
-                if (root.editing) { if (Q.info(root.at_)) root.change(Q.remove(root.draft, root.at_)); }
+                if (root.editing) root.takeOut(root.at_);
                 else if (root.at_ === "volume") root.header("speakers");
                 else root.list(root.at_);
                 break;
@@ -447,14 +563,16 @@ PanelWindow {
         return m < 1 ? "now" : m < 60 ? m + " min" : m < 1440 ? Math.round(m / 60) + " h" : Math.round(m / 1440) + " d";
     }
 
-    // "Add a control" (editing): beside the sheet on a big screen, over its top half on a handheld.
+    // "Add a control" (editing), Describe it on top: beside the sheet; over its lower part only where there's no room beside it.
     Item {
         id: gallery
         visible: root.editing && root.shown
-        width: root.compact ? panel.width : Math.min(600, root.width - panel.width - 64)
-        height: root.compact ? Math.min(panel.height * 0.62, gcol.implicitHeight + 40) : Math.min(panel.height, gcol.implicitHeight + 40)
-        x: root.compact ? panel.x : panel.x - width - 48
-        y: root.compact ? panel.y + panel.height - height : panel.y
+        readonly property bool beside: root.width - panel.width - 64 >= 420
+        readonly property int most: root.height - (hints.visible ? 104 : 32) - (DeskState.barEdge === "bottom" && !root.compact ? DeskState.bottomInset : 0)
+        width: beside ? Math.min(600, root.width - panel.width - 64) : panel.width
+        height: beside ? Math.min(most, gcol.implicitHeight + 44) : Math.min(panel.height * 0.5, gcol.implicitHeight + 44)
+        x: beside ? (panel.fromLeft ? panel.x + panel.width + 32 : panel.x - width - 32) : panel.x
+        y: beside ? Math.max(16, Math.min(panel.y, 16 + most - height)) : panel.y + panel.height - height
         z: 2
         MouseArea { anchors.fill: parent }
         Loader { anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = 32; } }   // Glass when Glass is on, the look's panel otherwise
@@ -471,6 +589,13 @@ PanelWindow {
                     Text { text: "Add a control"; color: Theme.text; font.family: Theme.font; font.pixelSize: 22; font.weight: Font.Bold }
                     Item { Layout.fillWidth: true }
                     Text { text: "press one, or drag it over"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                }
+                SayBox {
+                    id: sayBox
+                    Layout.fillWidth: true
+                    hint: "“add the VPN and take out night light” · “volume at the top”"
+                    context: () => Q.sayContext(root.draft)
+                    onChanges: list => root.applySay(list)
                 }
                 Rectangle {
                     Layout.fillWidth: true
@@ -494,7 +619,7 @@ PanelWindow {
                         Text { text: modelData.name.toUpperCase(); color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 1.3 }
                         GridLayout {
                             Layout.fillWidth: true
-                            columns: root.compact ? 4 : 6
+                            columns: 6
                             rowSpacing: 10; columnSpacing: 6
                             Repeater {
                                 model: modelData.items
@@ -511,8 +636,9 @@ PanelWindow {
                                         id: gb
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         width: 56; height: 56; radius: 28
-                                        color: gma.containsMouse ? Theme.tileOver : Theme.tile
-                                        border.width: 1; border.color: Theme.tileEdge
+                                        readonly property bool foc: root.galFocus && root.galList[root.galAt] === gi.modelData.id
+                                        color: gma.containsMouse || foc ? Theme.tileOver : Theme.tile
+                                        border.width: foc ? 3 : 1; border.color: foc ? Theme.text : Theme.tileEdge
                                         transform: GelPress { pressed: gma.pressed; item: gb }
                                         Icon { anchors.centerIn: parent; name: gi.modelData.icon; size: 24; color: Theme.text }
                                         Rectangle {   // already in: a tick
@@ -523,7 +649,24 @@ PanelWindow {
                                         }
                                     }
                                     Text { anchors { top: gb.bottom; topMargin: 6; horizontalCenter: parent.horizontalCenter } width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: gi.modelData.name; color: Theme.text; font.family: Theme.font; font.pixelSize: 12 }
-                                    MouseArea { id: gma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (!gi.inSet) root.change(Q.add(root.draft, gi.modelData.id)); else root.change(Q.remove(root.draft, gi.modelData.id)) }
+                                    MouseArea {
+                                        id: gma
+                                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        property bool hand: false      // (a finger scrolls the list; a mouse drags one over)
+                                        preventStealing: !hand
+                                        property point at: Qt.point(0, 0)
+                                        property bool moved: false
+                                        onPressed: m => { hand = m.source !== Qt.MouseEventNotSynthesized; at = Qt.point(m.x, m.y); moved = false; }
+                                        onPositionChanged: m => {
+                                            if (!pressed || gi.inSet && !moved) return;
+                                            const p = mapToItem(null, m.x, m.y);
+                                            if (!moved && Math.hypot(m.x - at.x, m.y - at.y) > 8) { moved = true; root.dragStart(gi.modelData.id, true, p); }
+                                            else if (moved) root.dragTo(p);
+                                        }
+                                        onReleased: if (moved) root.dragEnd()
+                                        onCanceled: root.dragCancel()
+                                        onClicked: if (!moved) root.change(gi.inSet ? Q.remove(root.draft, gi.modelData.id) : Q.add(root.draft, gi.modelData.id))
+                                    }
                                 }
                             }
                         }
@@ -604,6 +747,45 @@ PanelWindow {
                 contentHeight: body.implicitHeight
                 clip: true
                 interactive: contentHeight + 16 > height + 1
+                // editing: one place takes every press on the controls (they're drawn again as they make room, so the press can't be theirs)
+                MouseArea {
+                    id: hand
+                    z: 5
+                    visible: root.editing
+                    x: 0; y: body.y + gridTop.y - 8; width: flick.width; height: Math.max(0, body.implicitHeight - gridTop.y + 16)
+                    preventStealing: true
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton
+                    property string how: ""      // move | size | out
+                    property string id_: ""
+                    property point at: Qt.point(0, 0)
+                    property bool moved: false
+                    property string over: ""
+                    // which part of which control is under the pointer
+                    function part(p) {
+                        const c = root.ctlAt(p); if (!c) return null;
+                        const it = root.ctls[c.id].item, m = it && it.marks ? it.marks : null;
+                        const r = m ? Object.assign({ w: m.width, h: m.height }, (q => ({ x: q.x, y: q.y }))(m.mapToItem(null, 0, 0))) : c.r;
+                        const minus = Math.hypot(p.x - (r.x + 6), p.y - (r.y + 6)) < 22, grip = Math.hypot(p.x - (r.x + r.w - 7), p.y - (r.y + r.h - 7)) < 24;
+                        return { id: c.id, how: minus ? "out" : grip && Q.info(c.id).shapes.length > 1 ? "size" : "move" };
+                    }
+                    cursorShape: how === "size" || !pressed && over === "size" ? Qt.SizeFDiagCursor : over === "out" ? Qt.PointingHandCursor : pressed && moved ? Qt.ClosedHandCursor : over ? Qt.OpenHandCursor : Qt.ArrowCursor
+                    onPressed: m => { const p = mapToItem(null, m.x, m.y), h = part(p); at = p; moved = false; how = h ? h.how : ""; id_ = h ? h.id : ""; if (h) root.picked2 = h.id; }
+                    onPositionChanged: m => {
+                        const p = mapToItem(null, m.x, m.y);
+                        if (!pressed) { const h = part(p); over = h ? h.how : ""; return; }
+                        if (!id_ || how === "out") return;
+                        if (!moved && Math.hypot(p.x - at.x, p.y - at.y) > 8) { moved = true; if (how === "size") root.sizeStart(id_, at); else root.dragStart(id_, false, p); }
+                        if (moved) { if (how === "size") root.sizeTo(p); else root.dragTo(p); }
+                    }
+                    onReleased: {
+                        if (moved) { if (how === "size") root.sizeEnd(); else root.dragEnd(); }
+                        else if (how === "out") root.takeOut(id_);
+                        else if (how === "size") root.change(Q.resize(root.draft, id_));
+                        how = ""; id_ = "";
+                    }
+                    onCanceled: { root.dragCancel(); how = ""; id_ = ""; }
+                }
                 ColumnLayout {
                     id: body
                     x: 8; width: flick.width - 16
@@ -641,6 +823,7 @@ PanelWindow {
                         Text { visible: root.hasBatt; text: root.battLine; color: Theme.text; opacity: 0.9; font.family: Theme.font; font.pixelSize: 14; elide: Text.ElideRight; Layout.fillWidth: true }
                         Item { visible: !root.hasBatt; Layout.fillWidth: true }
                         RoundBtn { navId: "undo"; icon: "undo"; visible: root.editing; enabled: root.past.length > 0; tip: "Undo" }
+                        RoundBtn { navId: "redo"; icon: "redo"; visible: root.editing; enabled: root.ahead.length > 0; tip: "Redo" }
                         TextBtn { navId: "edit"; visible: root.editing || root.compact; label: root.editing ? "Done" : "Edit"; icon: root.editing ? "" : "edit"; strong: root.editing }
                         RoundBtn { navId: "edit"; icon: "edit"; visible: !root.editing && !root.compact; tip: "Edit quick settings" }
                         RoundBtn { navId: "settings"; icon: "gear"; visible: !root.editing && !root.compact; tip: "Settings" }
@@ -649,6 +832,7 @@ PanelWindow {
                     }
 
                     // ---- the controls, on the 4-across grid, row by row
+                    Item { id: gridTop; Layout.fillWidth: true; implicitHeight: 0; Layout.bottomMargin: -14 }
                     Repeater {
                         model: Q.rows(root.placed)
                         delegate: RowLayout {
@@ -666,6 +850,9 @@ PanelWindow {
                                     Layout.alignment: Qt.AlignVCenter
                                     sourceComponent: p.shape === "slider" ? sliderC : p.shape === "big" ? bigC : p.shape === "pill" ? pillC : roundC
                                     onLoaded: item.cid = modelData
+                                    opacity: root.dragId === modelData ? 0.35 : 1
+                                    Component.onCompleted: root.ctls[modelData] = cl
+                                    Component.onDestruction: if (root.ctls[modelData] === cl) delete root.ctls[modelData]
                                 }
                             }
                         }
@@ -770,11 +957,26 @@ PanelWindow {
             }
         }
     }
+    // the control being dragged: it follows the pointer, and says what letting go does
+    Rectangle {
+        visible: root.dragId !== ""
+        z: 20
+        x: root.dragAt.x - width / 2; y: root.dragAt.y - height / 2
+        width: dgRow.implicitWidth + 30; height: 46; radius: 23
+        rotation: Theme.still ? 0 : -3
+        color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.9); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.6)
+        Row {
+            id: dgRow
+            anchors.centerIn: parent; spacing: 8
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: root.dragId ? Q.info(root.dragId).icon : "dot"; size: 18; color: Theme.accentInk }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: root.dragId ? Q.info(root.dragId).name + (root.dragOut ? " · let go to take it out" : "") : ""; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+        }
+    }
     // the controller's hints (hand-4), on a handheld or while the controller was used last
     Rectangle {
         id: hints
         visible: root.shown && !root.closingNow && (root.compact || SettingsNav.input === "pad")
-        readonly property var list: root.editing ? [["D-pad", "move", "#ffffff"], ["A", "next size", "#3fae5a"], ["X", "take out", "#3b82f6"], ["B", "done", "#d9483b"]]
+        readonly property var list: root.editing ? [["A", root.galFocus ? "add" : root.holding ? "put down" : "pick up", "#3fae5a"], ["D-pad", "move", "#ffffff"], ["LB RB", "size", "#ffffff"], ["X", "take out", "#3b82f6"], ["Y", "add", "#d9a521"], ["View", "undo", "#ffffff"], ["B", "done", "#d9483b"]]
                                                  : [["D-pad", "move", "#ffffff"], ["A", "switch", "#3fae5a"], ["◀▶", "change", "#ffffff"], ["X", "its list", "#3b82f6"], ["B", "close", "#d9483b"]]
         width: hintRow.implicitWidth + 36; height: 48; radius: 24
         x: Math.max(16, Math.min(panel.x - width - 24, (panel.x - width) / 2))
@@ -808,13 +1010,17 @@ PanelWindow {
         property string cid
         anchors.fill: parent
         visible: root.editing
+        Rectangle {   // the ring of the one picked
+            anchors.fill: parent; anchors.margins: -3
+            visible: root.picked2 === parent.cid || root.sizeId === parent.cid
+            radius: Math.min(width, height) / 2; color: "transparent"; border.width: 3; border.color: Theme.accent
+        }
         Rectangle {
             x: -6; y: -6; width: 24; height: 24; radius: 12
             color: "#f4f1fa"; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.25)
             Text { anchors.centerIn: parent; text: "−"; color: "#1b1530"; font.pixelSize: 18; font.bold: true }
             Accessible.role: Accessible.Button
             Accessible.name: "Take it out"
-            MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: root.change(Q.remove(root.draft, parent.parent.cid)) }
         }
         Rectangle {
             visible: (Q.info(parent.cid) || { shapes: [] }).shapes.length > 1
@@ -823,8 +1029,7 @@ PanelWindow {
             color: "#ffffff"; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.25)
             Text { anchors.centerIn: parent; text: "⤡"; color: "#1b1530"; font.pixelSize: 15; font.bold: true }
             Accessible.role: Accessible.Button
-            Accessible.name: "Next size"
-            MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: root.change(Q.resize(root.draft, parent.parent.cid)) }
+            Accessible.name: "Drag to size it, press for the next size"
         }
     }
 
@@ -833,6 +1038,7 @@ PanelWindow {
         Item {
             id: rs
             property string cid
+            readonly property Item marks: rsMarks
             readonly property var info: Q.info(cid) || { name: "", icon: "" }
             readonly property var st: root.stateOf(cid)
             readonly property bool focused: root.current === cid
@@ -853,7 +1059,7 @@ PanelWindow {
                     Behavior on color { enabled: !Theme.still; ColorAnimation { duration: Theme.quick } }
                     transform: GelPress { pressed: rsMa.pressed; item: disc }
                     Icon { anchors.centerIn: parent; name: rs.cid === "dark" ? (Theme.dark ? "moon" : "sun") : rs.info.icon; size: 26; color: rs.st.lit ? Theme.accentInk : Theme.text }
-                    EditMarks { cid: rs.cid }
+                    EditMarks { id: rsMarks; cid: rs.cid }
                 }
                 Text { anchors.horizontalCenter: parent.horizontalCenter; width: rs.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: rs.info.name; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
                 Text { anchors.horizontalCenter: parent.horizontalCenter; width: rs.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: rs.st.d; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
@@ -868,6 +1074,7 @@ PanelWindow {
         Rectangle {
             id: pl
             property string cid
+            readonly property Item marks: plMarks
             readonly property var info: Q.info(cid) || { name: "", icon: "", list: "" }
             readonly property var st: root.stateOf(cid)
             readonly property bool focused: root.current === cid
@@ -917,7 +1124,7 @@ PanelWindow {
                     MouseArea { id: chevMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.list(pl.cid) }
                 }
             }
-            EditMarks { cid: pl.cid }
+            EditMarks { id: plMarks; cid: pl.cid }
         }
     }
     Component {
@@ -925,6 +1132,7 @@ PanelWindow {
         RowLayout {
             id: sl
             property string cid
+            readonly property Item marks: slMarks
             readonly property bool vol: cid === "volume"
             readonly property var st: root.stateOf(cid)
             readonly property bool focused: root.current === cid
@@ -959,7 +1167,7 @@ PanelWindow {
                     onPressed: m => { if (m.x < 46 && sl.vol) { root.activate("volume"); return; } sl.set(m.x); }
                     onPositionChanged: m => { if (pressed) sl.set(m.x); }
                 }
-                EditMarks { cid: sl.cid }
+                EditMarks { id: slMarks; cid: sl.cid }
             }
             function set(px) {
                 const f = Math.max(0, Math.min(1, px / track.width));
@@ -974,6 +1182,7 @@ PanelWindow {
         Rectangle {
             id: bg
             property string cid
+            readonly property Item marks: bgMarks
             readonly property bool focused: root.current === cid
             readonly property var pl: root.mediaCard ? root.mediaCard.player : null
             implicitHeight: 82
@@ -1006,7 +1215,7 @@ PanelWindow {
                 }
             }
             MouseArea { anchors.fill: parent; z: -1; onClicked: root.activate(bg.cid) }
-            EditMarks { cid: bg.cid }
+            EditMarks { id: bgMarks; cid: bg.cid }
         }
     }
 
@@ -1062,10 +1271,22 @@ PanelWindow {
         function close(): void { root.close(); }
         function edit(): void { if (!root.shown) root.openIt(); if (!root.editing) root.startEdit(); }
         function done(): void { root.finishEdit(); }
+        function describe(): void { root.describe(); }                       // Describe it, ready to type in
+        function say(text: string): void { root.describe(); sayBox.say(text); }
+        function undo(): void { root.undo(); }
+        function redo(): void { root.redo(); }
+        function pad(b: string): void { if (root.editing) { root.pad(b, true); root.pad(b, false); } }
+        // a control held over another (pictures and checks), let go; one sized
+        function hold(id: string, over: string): string {
+            const r = root.ctlRect(over); if (!r || !Q.info(id)) return "";
+            root.dragStart(id, !Q.has(root.draft, id), Qt.point(r.x + r.w * 0.3, r.y + r.h / 2)); return JSON.stringify((root.preview || root.draft).map(x => x.id));
+        }
+        function letGo(): void { root.dragEnd(); }
+        function size(id: string, dir: int): void { root.sizeBy(id, dir); }
         function menu(which: string): void { root.menu = which === "none" ? "" : which; }
         function focus(id: string): void { root.keysUsed = true; for (let i = 0; i < root.navRows.length; i++) { const j = root.navRows[i].indexOf(id); if (j >= 0) { root.r = i; root.c = j; return; } } }
         function state(): string {
-            return JSON.stringify({ shown: root.shown, compact: root.compact, room: root.room, from: root.picked.from, editing: root.editing, scope: root.scope,
+            return JSON.stringify({ shown: root.shown, compact: root.compact, room: root.room, from: root.picked.from, editing: root.editing, scope: root.scope, undo: root.past.length, redo: root.ahead.length, said: root.editing ? sayBox.did || sayBox.error : "",
                                     set: root.setList.map(x => x.id + ":" + x.shape), shown_: root.placed.map(p => p.id), rows: root.navRows, at: root.at_, ring: root.ringOn, menu: root.menu,
                                     states: root.placed.map(p => ({ id: p.id, d: root.stateOf(p.id).d, why: root.stateOf(p.id).why || "" })) });
         }

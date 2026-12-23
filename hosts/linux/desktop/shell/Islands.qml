@@ -15,7 +15,7 @@
 // re-fits maximized windows (the Game Mode return fix the dock has).
 // Loaded by shell.qml by file name: if this file can't load, the classic taskbar (Bar.qml) comes up instead.
 // Handheld screens (1440 px wide or less) keep only the essentials here; the rest is in Quick settings.
-// Drag and drop board 2 (the desktop editor, DesktopEditor.qml): every block in its look (BlockLook.qml, bar.json
+// Drag and drop board 2 (now BarDockEdit.qml's Items and panels): every block in its look (BlockLook.qml, bar.json
 // "s:<block id>"), and the bar's own settings (bar.json "bar", widget-tools.js barLook): its edge or anywhere on the
 // screen, its length and offset from the corner, thickness, corners, fill, see-through, blur, the gap between blocks,
 // how they line up, islands or one strip, hide until pointed at, over windows or keeping their space, which screen.
@@ -295,14 +295,14 @@ PanelWindow {
                 rightMargin: isl.edge === "right" ? isl.gapOut : isl.edge === "left" ? isl.gapIn : inner.along
             }
 
-            // Right-click the bar itself (between its islands): arrange the bar's items, add a panel (1.14, BarArrange.qml).
+            // Right-click the bar itself (between its islands): edit it, how its items look, add a panel (BarDockEdit.qml).
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
                 onClicked: mouse => isl.statusMenu(inner, "The bar", [
                     { label: "Edit the bar and dock…", icon: "edit", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "open"]) },
-                    { label: "How its items look…", icon: "palette", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "deskedit", "open", ""]) },
-                    { label: "Add a panel…", icon: "plus", run: () => { BarLayout.arranging = true; BarLayout.arrangeTab = "panels"; } },
+                    { label: "How its items look…", icon: "palette", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "items"]) },
+                    { label: "Add a panel…", icon: "plus", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "panels", "all"]) },
                     { label: "Describe it…", icon: "sparkle", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "describe", "open", "bar"]) },
                     { label: "Desktop layout…", icon: "desktops", run: () => isl.settingsRequested("desktop-layout") },
                     { label: "Bar and dock settings", icon: "gear", run: () => isl.settingsRequested("bar-dock") }
@@ -365,7 +365,7 @@ PanelWindow {
                         columns: isl.vertical ? 1 : -1
                         rowSpacing: isl.mb.gap >= 0 ? isl.mb.gap : 8 * isl.k
                         columnSpacing: isl.mb.gap >= 0 ? isl.mb.gap : 8 * isl.k
-                        // 1.14: the bar's own items in your order (Arrange the bar: BarArrange.qml, BarLayout.qml)
+                        // 1.14: the bar's own items in your order (BarDockEdit.qml, BarLayout.qml)
                         Repeater { model: isl.zoneItems("start"); delegate: BarSlot {} }
                     }
                 }
@@ -652,6 +652,36 @@ PanelWindow {
         if (id.indexOf("own:") === 0) return cOwn;   // a block you made (OwnBarBlock.qml)
         return null;
     }
+    // an item dragged along the bar while it's edited: beside the item it's nearest to, or out of the bar
+    property var slotDrag: null            // {id, other, after, out, at}
+    function dragSlot(slot, p) {
+        let best = null, bd = 1e9;
+        for (const id in BarLayout.slots) {
+            const it = BarLayout.slots[id];
+            if (id.indexOf("/") >= 0 || it === slot || !it.visible || it.width <= 0 || BarLayout.zoneOf(id) === "hidden") continue;
+            const c = it.mapToItem(null, it.width / 2, it.height / 2), d = isl.vertical ? Math.abs(p.y - c.y) : Math.abs(p.x - c.x);
+            if (d < bd) { bd = d; best = { id: id, c: c, w: it.width, h: it.height }; }
+        }
+        // the bar's own window ends a little past it: let go beyond that and it's taken out
+        const off = isl.vertical ? Math.max(-p.x, p.x - isl.width) : Math.max(-p.y, p.y - isl.height);
+        const keep = !!(T.barItem(slot.modelData) || {}).keep, out = off > 24 && !keep;
+        const after = best ? (isl.vertical ? p.y > best.c.y : p.x > best.c.x) : false;
+        slotDrag = { id: slot.modelData, other: best ? best.id : "", after: after, out: out,
+                     at: !best || out ? null : isl.vertical ? Qt.point(best.c.x, best.c.y + (after ? 1 : -1) * (best.h / 2 + 4)) : Qt.point(best.c.x + (after ? 1 : -1) * (best.w / 2 + 4), best.c.y) };
+        if (BarLayout.editor) BarLayout.editor.say(out ? "Let go to take it out" : best ? "Let go: " + (after ? "after the " : "before the ") + BarLayout.editor.nameOf(best.id).toLowerCase() : "");
+    }
+    function dropSlot(slot) {
+        const d = slotDrag;
+        slotDrag = null;
+        if (!d) return;
+        if (d.out) BarLayout.editRemove(d.id); else if (d.other) BarLayout.editBeside(d.id, d.other, d.after);
+    }
+    Rectangle {
+        z: 100
+        visible: !!isl.slotDrag && !!isl.slotDrag.at
+        width: isl.vertical ? 40 : 3; height: isl.vertical ? 3 : 40; radius: 1.5; color: Theme.accent
+        x: visible ? isl.slotDrag.at.x - width / 2 : 0; y: visible ? isl.slotDrag.at.y - height / 2 : 0
+    }
     // a block of the bar in its look (BlockLook.qml: drag and drop board 2)
     component BarSlot: BlockLook {
         id: slot
@@ -674,9 +704,46 @@ PanelWindow {
             }
             onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the bar's " + slot.modelData + " couldn't load")
         }
-        // Editing the bar and dock (desk-09, BarDockEdit.qml): a − on each item takes it out of the bar (the Hearth
+        Component.onCompleted: if (isl.primary) BarLayout.noteSlot(modelData, slot)
+        Component.onDestruction: BarLayout.forgetSlot(slot)
+        // Editing the bar and dock (BarDockEdit.qml): press an item to pick it, drag it along the bar to move it, out of the
+        // bar to take it out, right-click it for its menu; what it does by itself waits until Done
+        // (on the slot itself: an item with your own icon or words has its first drawing put away, and these with it)
+        MouseArea {
+            parent: slot
+            anchors.fill: parent
+            z: 19
+            enabled: BarLayout.editing && isl.primary && slot.modelData !== "shelfclock"
+            visible: enabled
+            hoverEnabled: true
+            preventStealing: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            readonly property bool placed: BarLayout.zoneOf(slot.modelData) !== "hidden"
+            property point at: Qt.point(0, 0)
+            property bool moved: false
+            onPressed: m => { at = Qt.point(m.x, m.y); moved = false; }
+            onPositionChanged: m => {
+                if (!(pressedButtons & Qt.LeftButton) || !placed) return;
+                if (!moved && Math.hypot(m.x - at.x, m.y - at.y) > 8) moved = true;
+                if (moved) isl.dragSlot(slot, mapToItem(null, m.x, m.y));
+            }
+            onReleased: if (moved) isl.dropSlot(slot)
+            onCanceled: isl.slotDrag = null
+            onClicked: m => {
+                const e = BarLayout.editor;
+                if (moved || !e) return;
+                if (!placed) { SettingsNav.toast("The room chip is always in the bar"); return; }
+                if (m.button === Qt.RightButton) isl.statusMenu(slot, e.nameOf(slot.modelData), e.menuList(slot.modelData, null));
+                else e.pickById(slot.modelData);
+            }
+            Rectangle { anchors.fill: parent; anchors.margins: -2; radius: Theme.r(10); color: "transparent"; border.width: 2; border.color: Theme.accent; visible: parent.containsMouse || (BarLayout.editor !== null && BarLayout.editor.blk !== null && BarLayout.editor.blk.id === slot.modelData) }
+        }
+        opacity: isl.slotDrag && isl.slotDrag.id === modelData ? 0.35 : 1
+        // a − on each item takes it out of the bar (the Hearth
         // button can't be taken out; Game Mode isn't one of these and always stays)
         Rectangle {
+            parent: slot
             readonly property bool can: BarLayout.editing && isl.primary && !(T.barItem(slot.modelData) || {}).keep && T.baseId(slot.modelData) !== "activity"   // (Rooms: the room chip always stays)
             visible: can
             z: 20

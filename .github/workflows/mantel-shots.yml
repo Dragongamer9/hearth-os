@@ -273,6 +273,8 @@ jobs:
                 ;;
               # Describe it in an editor: all its words are one argument
               "blocks say "*|"bardock say "*) ipc "${cmd%% *}" say "${cmd#* say }" > "shots/$name.cmd.txt"; sleep 4 ;;
+              "quickset say "*|"screen editorSay "*) w="${cmd#* }"; ipc "${cmd%% *}" "${w%% *}" "${w#* }" > "shots/$name.cmd.txt"; sleep 4 ;;
+              "appblocks say "*) w="${cmd#appblocks say }"; ipc appblocks say "${w%% *}" "${w#* }" > "shots/$name.cmd.txt"; sleep 4 ;;
               *)
                 # shellcheck disable=SC2086
                 ipc $cmd > "shots/$name.cmd.txt"

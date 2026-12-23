@@ -244,10 +244,11 @@ class TheLockStaysSafe(unittest.TestCase):
         self.assertEqual(set(re.findall(r'signal (\w+)\(\)', c)), {'unlock', 'keys', 'shutDown'})
 
     def test_the_editor_never_removes_the_password_block(self):
-        e = (SHELL / 'ScreenEditor.qml').read_text()
-        self.assertIn('if (lockMode && cur.block === "password") { error = "The password block is always there', e)
-        self.assertIn('function coversPw(b, i)', e)
-        self.assertIn('Pill { visible: !!ed.cur && ed.cur.block !== "password"; text: "Remove this block"', e)
+        e = (SHELL / 'BlockEditor.qml').read_text()
+        self.assertIn('if (b.kind === "scr:password") { SettingsNav.toast("The password block is always there', e)
+        self.assertIn('if (se.lock && B.movesPassword(draft, list, id))', e, 'nothing can cover it')
+        self.assertIn('visible: !ed.scr || bv.isPicked && bv.blk.kind !== "scr:password"', e, 'no − on it')
+        self.assertIn('.concat(b.kind === "scr:password" ? [] : [{ t: "Remove"', e)
 
 
 if __name__ == '__main__':

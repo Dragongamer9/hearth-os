@@ -1,8 +1,8 @@
 // More panels (1.14; KDE Plasma's "add panel" and "clone panel", written for Hearth): extra bars on any edge of any
 // screen, next to the main bar (Islands.qml) and the dock, each holding what you put in it (widget-tools.js
 // PANEL_ITEMS: the app menu, your apps, a window list, the pager, a clock, the tray, volume / network / battery,
-// notifications, the keyboard layout, Game Mode, and the bar widgets). Made and changed in Arrange the bar
-// (BarArrange.qml) and kept in bar.json (BarLayout.qml, one key per panel). A panel on a screen that isn't plugged in
+// notifications, the keyboard layout, Game Mode, and the bar widgets). Made and changed in the bar and
+// dock editor's Items and panels (BarDockEdit.qml) and kept in bar.json (BarLayout.qml, one key per panel). A panel on a screen that isn't plugged in
 // waits in the file until it's back. Each one reserves its own room like the main bar, on KWin and on labwc.
 // Drag and drop board 2: each block in its look (BlockLook.qml), and each panel's own settings (widget-tools.js
 // panelOf): any length at any offset along its edge (so more than one shares an edge), corners, fill, see-through,
@@ -81,6 +81,11 @@ Scope {
                 readonly property size frostScreen: screen ? Qt.size(screen.width, screen.height) : Qt.size(0, 0)
 
                 PanelBlocks { id: pb }
+                // where it's drawn on its screen, for the editor's handles
+                readonly property rect drawn: Qt.rect(frostAt.x + body.x, frostAt.y + body.y, body.width, body.height)
+                onDrawnChanged: noteSoon.restart()
+                Timer { id: noteSoon; interval: 60; onTriggered: BarLayout.notePanel(pw.p.id, pw.drawn) }
+                Component.onDestruction: BarLayout.notePanel(pw.modelData ? pw.modelData.id : "", null)
 
                 Item {
                     id: handle
@@ -139,7 +144,7 @@ Scope {
                 MouseArea {
                     anchors.fill: body
                     acceptedButtons: Qt.RightButton
-                    onClicked: { BarLayout.arrangeTab = "panels"; BarLayout.arranging = true; }
+                    onClicked: Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "panels", pw.p.id])
                 }
                 GridLayout {
                     id: row
@@ -173,6 +178,26 @@ Scope {
                                 onLoaded: { if (item.panel !== undefined) item.panel = pw; if (item.kind !== undefined) item.kind = T.baseId(slot.modelData); }
                                 onStatusChanged: if (status === Loader.Error) console.warn("panels: " + slot.modelData + " couldn't load")
                             }
+                            Component.onCompleted: if (bid !== "") BarLayout.noteSlot(pw.p.id + "/" + bid, slot)
+                            Component.onDestruction: BarLayout.forgetSlot(slot)
+                            // editing the bar and panels (BarDockEdit.qml): a press picks it, a right-click is its menu
+                            MouseArea {
+                                parent: slot
+                                anchors.fill: parent
+                                z: 19
+                                enabled: BarLayout.editing && slot.bid !== ""
+                                visible: enabled
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: m => {
+                                    const e = BarLayout.editor, from = { kind: "panel", id: pw.p.id };
+                                    if (!e) return;
+                                    if (m.button === Qt.RightButton) { const q = mapToItem(null, m.x, m.y); DeskState.popMenu.popup(pw.screen, pw.frostAt.x + q.x, pw.frostAt.y + q.y, { title: e.nameOf(slot.bid) }, e.menuList(slot.bid, from)); }
+                                    else e.pickBlock(slot.bid, from);
+                                }
+                                Rectangle { anchors.fill: parent; radius: Theme.r(10); color: "transparent"; border.width: 2; border.color: Theme.accent; visible: parent.containsMouse || (BarLayout.editor !== null && BarLayout.editor.blk !== null && BarLayout.editor.blk.id === slot.bid) }
+                            }
                         }
                     }
                 }
@@ -198,9 +223,10 @@ Scope {
         function add(screen: string, edge: string): string { return root.add(screen, edge, null); }
         function clone(screen: string, edge: string): string { return root.add(screen, edge, T.cloneMain(BarLayout.items)); }
         function remove(id: string): void { BarLayout.removePanel(id); }
-        function arrange(tab: string): void { BarLayout.arrangeTab = tab || "items"; BarLayout.arranging = true; }
-        function done(): void { BarLayout.arranging = false; }
-        // The bar's own items (as Arrange the bar's buttons): move <id> <-1|1|0> [start|end|hidden]
+        // (Settings › Desktop layout and what was made before the one editor: its Items and panels)
+        function arrange(tab: string): void { Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock"].concat(tab === "panels" ? ["panels", "all"] : ["items"])); }
+        function done(): void { Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "close"]); }
+        // The bar's own items: move <id> <-1|1|0> [start|end|hidden]
         function move(id: string, dir: int, zone: string): string { BarLayout.move(id, dir, zone || ""); return JSON.stringify(BarLayout.layout); }
         function layout(): string { return JSON.stringify(BarLayout.layout); }
         function reset(): void { BarLayout.resetItems(); }

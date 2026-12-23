@@ -325,7 +325,7 @@ class SoundsAndOsd(unittest.TestCase):
 
     def test_osds_and_new_parts_load_by_file_name(self):
         sh = read('shell.qml')
-        for f in ('SystemOsd.qml', 'BarArrange.qml', 'ExtraPanels.qml'):
+        for f in ('SystemOsd.qml', 'ExtraPanels.qml'):
             self.assertIn('Loader { source: "%s"' % f, sh)
             self.assertNotRegex(code(sh), r'\b%s\s*\{' % f[:-4])
         o = read('SystemOsd.qml')

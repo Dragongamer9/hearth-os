@@ -104,7 +104,7 @@ class Readers(unittest.TestCase):
         self.assertIn('return B.screenOf(BlockStore.raw, BlockStore.parsed, room, "lock") || (room !== "default" ? B.screenOf(BlockStore.raw, BlockStore.parsed, "default", "lock") : null);', q)
         self.assertIn('if (!BlockStore.loaded || BlockStore.unreadable) return null;', q)
         self.assertIn('(own && own.on === true ? own.screen : null)', q)
-        self.assertIn('o = BS.screenOf(BlockStore.raw, BlockStore.parsed, "default", "lock") || o;', (SHELL / 'ScreenEditor.qml').read_text())
+        self.assertIn('B.screenOf(BlockStore.raw, BlockStore.parsed, ed.room, "lock") || B.screenOf(BlockStore.raw, BlockStore.parsed, "default", "lock") || o;', (SHELL / 'ScreenEdit.qml').read_text())
         self.assertIn("hearth_blocks_move.sync('lock-screen.json', data)", (SHELL / 'hearth-lockscreen').read_text())
 
     def test_game_mode(self):

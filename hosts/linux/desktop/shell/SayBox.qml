@@ -15,6 +15,12 @@ Rectangle {
     property string hint: ""                 // what to say, as an example
     signal changes(var list)                 // [{op, block, where, size} | {op: "set", choice, value}]
     signal made(var block)                   // a new block, kept: put it there
+    // a whole screen is asked about in its own way (ScreenEdit.qml): asker(words) → the command, its answer given back whole
+    property var asker: null
+    signal answered(var result)
+    property bool sketches: false            // a sketch or a picture can go with the words
+    property string sketch: ""
+    signal sketchAsked()
     property string did: ""                  // what the editor did with it, in words
     readonly property bool busy: ask.running
     property string error: ""
@@ -25,13 +31,16 @@ Rectangle {
     property alias typing: field.activeFocus
     function focusIt() { field.forceActiveFocus(); }
     function say(t) { field.text = t; make(); }
+    function reset() { stop(); field.text = ""; did = ""; error = ""; cant = ""; }   // an editor opened again: nothing left over from last time
+    function type(t) { field.text = t; field.cursorPosition = t.length; focusIt(); }   // these words, to go on from
     function make() {
         const t = field.text.trim();
-        if (!t || busy) return;
+        if (!t && !sketch || busy) return;
         error = ""; did = ""; cant = ""; asks = null; who = ""; secs = 0;
         // its own process group, so Stop ends the asking whole
         ask.command = ["setsid", "sh", "-c", 'trap "trap - TERM; kill 0" TERM; b="$1/../bin/hearth-layout"; [ -x "$b" ] || b=hearth-layout; shift; "$b" say "$@" & wait $!',
                        "sh", Quickshell.shellDir, t, JSON.stringify(sb.context())];
+        if (asker) ask.command = ["setsid", "sh", "-c", 'trap "trap - TERM; kill 0" TERM; "$@" & wait $!', "sh"].concat(asker(t));
         ask.stopped = false;
         ask.running = true;
     }
@@ -55,6 +64,7 @@ Rectangle {
                 if (r.ok !== true) { sb.error = r.error || "Nothing was changed. Say it another way."; return; }
                 sb.who = r.engine || "";
                 sb.cant = r.cant || "";
+                if (sb.asker) { field.text = ""; sb.answered(r); return; }
                 if (r["do"] && r["do"].length) sb.changes(r["do"]);
                 if (r.block) {
                     keepIt.block = r.block;
@@ -112,7 +122,7 @@ Rectangle {
                 MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: m => { field.forceActiveFocus(); m.accepted = false; } }
             }
             Rectangle {
-                readonly property bool can: sb.busy || field.text.trim() !== ""
+                readonly property bool can: sb.busy || field.text.trim() !== "" || sb.sketch !== ""
                 implicitWidth: goT.implicitWidth + 30; implicitHeight: 38; radius: 19
                 opacity: can ? 1 : 0.5
                 color: sb.busy ? Qt.rgba(1, 1, 1, 0.18) : Theme.accent
@@ -124,12 +134,20 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            color: sb.error ? Theme.danger : Theme.muted
+            color: sb.error ? Theme.text : Theme.muted   // (red on the glass couldn't be read)
             font.family: Theme.font; font.pixelSize: 13
             text: sb.busy ? (sb.secs < 3 ? "Working on it…" : "Asking your AI… " + sb.secs + " s" + (sb.secs >= 25 ? ". If it's often slow, pick a faster one in Settings › AI › Describe it uses." : ""))
                 : sb.error ? sb.error
                 : sb.did ? sb.did + (sb.cant ? " Left out: " + sb.cant + "." : "")
                 : sb.hint
+        }
+        Rectangle {
+            visible: sb.sketches && !sb.busy
+            implicitWidth: skT.implicitWidth + 26; implicitHeight: 32; radius: 16
+            color: sb.sketch ? Theme.accent : Qt.rgba(1, 1, 1, 0.14)
+            Accessible.role: Accessible.Button; Accessible.name: skT.text
+            Text { id: skT; anchors.centerIn: parent; text: sb.sketch ? "✓ Sketch added (press to remove)" : "Add a sketch"; color: sb.sketch ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sb.sketchAsked() }
         }
         // what a new block wants to reach: asked before it reaches anything
         RowLayout {

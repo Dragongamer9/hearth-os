@@ -26,6 +26,7 @@ Python standard library only.
 """
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -283,20 +284,31 @@ def run(home=None, write=True):
     return {'moved': did, 'skipped': skipped, 'blocks': n}
 
 
-def sync(name, obj, home=None):
+def sync(name, obj, home=None, room='default'):
     """Write-through (item 22): an old file that still has its own writer (the lock screen's hearth-lockscreen keep /
     match / plain) was just written as OBJ; the same into blocks.json, so the lock screen (which reads blocks.json once
     the file moved) shows it. Only once NAME has moved, only when blocks.json can be read, only keys that differ; the
     surface's blocks that OBJ no longer has are taken out. A file with no screen in it changes only the surface's own
-    record (on, match), never the blocks Mantel's editor made."""
+    record (on, match), never the blocks Mantel's editor made. Also when the surface is in blocks.json already though NAME
+    never moved (there was no old file): it's what's read, so it has to follow. ROOM: a room's own lock screen, which is
+    only in blocks.json, so it's written there whatever moved."""
     home = home or os.environ.get('HOME') or os.path.expanduser('~')
     nim, srcs = sources(home)
     conv = next((c for n, _p, c in srcs if n == name), None)
     target = os.path.join(nim, 'blocks.json')
     cur, state = read_strict(target)
-    if conv is None or state != 'ok' or not isinstance(cur.get('moved'), dict) or name not in cur['moved']:
+    if conv is None or state == 'unreadable':
         return {'ok': False, 'changed': 0}
+    cur = cur or {}
     new = conv(obj if isinstance(obj, dict) else {}, name)
+    if room != 'default':
+        new = {re.sub(r'^([bs]):default\|', lambda m: '%s:%s|' % (m.group(1), room), k): v for k, v in new.items()}
+    else:
+        moved = isinstance(cur.get('moved'), dict) and name in cur['moved']
+        kept = [k[2:] for k in new if k.startswith('s:')]
+        there = any(k == 's:' + sk or k.startswith('b:' + sk + '|') for k in cur for sk in kept)
+        if not moved and not there:
+            return {'ok': False, 'changed': 0}
     surfs = set()
     for k in new:
         sk = k[2:] if k.startswith('s:') else k[2:].rsplit('|', 1)[0]

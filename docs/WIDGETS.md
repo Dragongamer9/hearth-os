@@ -97,7 +97,7 @@ Written for Hearth from KDE Plasma's list (docs/KDE-FEATURES-1.14.md), the same 
   Islamic (tabular), Hebrew, Persian, Julian and Indian dates under each day, and holidays (ten countries plus Islamic,
   Jewish and Persian days), in the calendar widget and the clock's panel; world clocks in the clock's panel
   (Settings › Date & time).
-- **The bar's own items** (BarLayout.qml, BarArrange.qml; right-click the bar, or Settings › Bar and dock › Arrange the
+- **The bar's own items** (BarLayout.qml; edited in BarDockEdit.qml with BarDraft.qml and BarItemsEdit.qml: right-click the bar, or Settings › Bar and dock › Arrange the
   bar): every item at the start or the end, in any order, or hidden. Game Mode stays last; the flame can't be hidden.
 - **More panels** (ExtraPanels.qml): extra bars on any edge of any screen, each with what you choose (app menu, your
   apps, window list, pager, clock, tray, status, notifications, layout, Game Mode, bar widgets); Clone the main bar.

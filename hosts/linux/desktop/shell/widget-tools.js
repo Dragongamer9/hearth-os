@@ -1,6 +1,6 @@
 // The rules behind 1.14's second round of widgets and the bar (no Qt here, so test_notify_widgets_114.py runs them
 // with node): the calculator's sums, the fuzzy and binary clocks, colours, and which of the bar's own items go
-// where (Bar items: BarArrange.qml, Islands.qml) and what an extra panel holds (ExtraPanel.qml).
+// where (Bar items: BarItemsEdit.qml, Islands.qml) and what an extra panel holds (ExtraPanel.qml).
 .pragma library
 
 // ---------------------------------------------------------------- calculator
@@ -298,7 +298,7 @@ function num(v, lo, hi, def) { return typeof v === "number" && isFinite(v) && v 
 function hexOr(v) { return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : ""; }
 function lenMode(rec, def) { return ["full", "fit", "pct", "px"].indexOf(rec.len) >= 0 ? rec.len : def; }
 
-// The main bar's own settings (bar.json "bar"; DesktopEditor.qml's bar picked). Nothing set: the bar as the look and
+// The main bar's own settings (bar.json "bar"; BarItemsEdit.qml, the bar picked). Nothing set: the bar as the look and
 // Settings › Bar and dock have it. edge "" follows Settings; "free" is anywhere on the screen (fx, fy, orient).
 function barLook(rec) {
     var r = rec && typeof rec === "object" && !Array.isArray(rec) ? rec : {};

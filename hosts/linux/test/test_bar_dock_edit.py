@@ -53,7 +53,9 @@ class Sheet(unittest.TestCase):
         self.assertIn('onClicked: DeskState.unpin(task.modelData.id)', (SHELL / 'TaskStrip.qml').read_text(), 'a − on each app too')
         self.assertIn('"Drop it between the apps and the tray"', ED)
         self.assertIn('function editAdd(id, zone, at)', BL)
-        self.assertIn('function undo()', BL)
+        self.assertIn('function undo()', ED)
+        self.assertIn('function redo()', ED)
+        self.assertIn('signal changedFrom(', BL, 'every change of the bar can be undone: the editor hears of each')
 
     def test_choices_are_real(self):
         self.assertIn('if (!perScreen.primary && Settings.barScreens === "main")', SHELLQ, 'Main only: no bar on the other screens')

@@ -165,7 +165,8 @@ class SettingsRedFlag(unittest.TestCase):
 
 
 class Board3(unittest.TestCase):
-    """Drag and drop board 3 (docs/mockups/drag-drop/drag-drop-3.png; checklist part 3) in Mantel's apps."""
+    """Drag and drop board 3 (docs/mockups/drag-drop/drag-drop-3.png; checklist part 3) in Mantel's apps, in the look of
+    the one editor (the owner, Dec 22, 2026: "everything needs to be under the new one")."""
 
     def test_nothing_is_written_until_keep_this(self):
         ab = read("AppBlocks.qml")
@@ -201,13 +202,13 @@ class Board3(unittest.TestCase):
 
     def test_the_board(self):
         ed = read("AppBlocksEditor.qml")
-        for s in ('text: "EDITING"', "L.partLabel(", "\"' blocks\" : \"'s blocks\"", '"drag into " + ed.ab.shortAppName', '"Find a block ("',
+        for s in ("L.partLabel(", "\"' blocks\" : \"'s blocks\"", '"drag into " + ed.ab.shortAppName', '"Find a block ("',
                   '["all", "All"], ["buttons", "Buttons"], ["panes", "Panes"], ["info", "Info"], ["own", "Your own"]',
                   'Section { title: "BUTTONS"', 'Section { title: "PANES"', '"MAKE YOUR OWN"', 'label: "Button · runs anything"', 'label: "Count · words · spacer"',
-                  'label: "↶ Undo"', 'label: "↷ Redo"', '"Snap to grid" + (ed.snapOn ? " · " + ed.grid + " px" : "")', 'label: "┼ Guides"', 'label: "◫ Layers"',
+                  'label: "↶ Undo"', 'label: "↷ Redo"', '"Snap to grid" + (ed.snapOn ? " · " + ed.grid + " px" : "")', 'label: "Guides"', 'label: "Layers"', 'label: "Make room"', 'SayBox',
                   '"Start from: " + ed.startName', 'label: "Menus…"', 'label: "Cancel"', 'label: "Try it"', 'label: "Keep this"',
-                  '"THE SAME IN EVERY HEARTH APP · SETTINGS · TASK MANAGER · CAPTURE · NOTES · STORE … · RIGHT-CLICK ANY PART › CUSTOMIZE"',
-                  "rotation: -2.5", "L.dropNote(", 'color: "#5ec8ff"', "setLineDash([8, 5])", '"Customize…"', '"Copy its look"', '"Paste a look"',
+                  'Nothing is kept until Done · Esc cancels', 'text: "TAKEN AWAY · PRESS TO PUT BACK"', 'label: "Done"',
+                  "rotation: -2.5", "L.dropNote(", "setLineDash([8, 5])", '"Customize…"', '"Copy its look"', '"Paste a look"',
                   '"Duplicate"', '"Move to ›  "', '"Hide (keep it here)"', '"Take it out"', 'label: "Back to editing"', 'label: "Go back"'):
             self.assertIn(s, ed, s)
 
