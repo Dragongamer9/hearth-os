@@ -45,7 +45,7 @@ def report():
         t, _ = pc.run('tail -n 45 ' + f)
         print('\n===== ' + f + '\n' + t[-5000:], flush=True)
     print(pc.run('ps -eo user,pid,ppid,args | grep -v "\\[" | cut -c1-150')[0][-6000:], flush=True)
-    print(pc.run('p=$(pidof hearth-login); cd /proc/$p && grep -E "State|Sig|Cap|NSpid|Threads" status; for t in task/*; do echo "$t $(cat $t/wchan) $(cat $t/syscall)"; cat $t/stack; done; ls -l fd ns; cat mountinfo | grep run/user')[0][-6000:], flush=True)
+    print(pc.run('p=$(pgrep -x hearth-login | head -1); cd /proc/$p && grep -E "State|Sig|Cap|NSpid|Threads" status; for t in task/*; do echo "$t $(cat $t/wchan) $(cat $t/syscall)"; cat $t/stack; done; ls -l fd ns; cat mountinfo | grep run/user')[0][-6000:], flush=True)
     print(pc.run('loginctl list-sessions; systemctl list-units --all; ls -la /run/user/* /dev/dri /run/hearth')[0][-6000:], flush=True)
 
 

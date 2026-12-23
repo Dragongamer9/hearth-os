@@ -98,7 +98,7 @@ class Pc:
         while time.time() < end:
             if self.p.poll() is not None:
                 return False
-            self.sh.sendall(b"stty -echo 2>/dev/null; PS1= PS2=; echo '@@''READY'\n")
+            self.sh.sendall(b"stty -echo 2>/dev/null; bind 'set enable-bracketed-paste off' 2>/dev/null; PS1= PS2=; echo '@@''READY'\n")
             self.sh.settimeout(3)
             try:
                 while b'@@READY' not in self.buf:
