@@ -759,15 +759,20 @@ fn history<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
     c
 }
 
+/// Whether a password store (GNOME's keyring or KDE's wallet) is on this system at all.
+fn has_store() -> bool {
+    ["/usr/bin/gnome-keyring-daemon", "/usr/bin/kwalletd6", "/usr/bin/ksecretd"].iter().any(|p| std::path::Path::new(p).exists())
+}
+
 fn passwords<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
     let p = a.sh.p;
     let st = &a.privacy;
     c = c.push(head(&p, "Password store"));
     let s = st.secrets.as_ref();
     let running = s.map(|x| kit::b_of(x, "running")).unwrap_or(false);
-    let title = match s { None => "Checking…".to_string(), Some(x) if running => kit::s_of(x, "provider"), _ => "No password store is running".into() };
+    let title = match s { None => "Checking…".to_string(), Some(x) if running => kit::s_of(x, "provider"), _ if !has_store() => "This Hearth has no password store yet".into(), _ => "No password store is running".into() };
     let n = st.items.len();
-    let sub = match s { None => String::new(), Some(_) if running => format!("Apps keep their sign-ins here (browsers, Discord, network shares, Hearth's stores). {n} {}", if n == 1 { "item saved." } else { "items saved." }), _ => "Apps that keep sign-ins in the system's password store can't save them until it runs. Signing out and in again starts it.".into() };
+    let sub = match s { None => String::new(), Some(_) if running => format!("Apps keep their sign-ins here (browsers, Discord, network shares, Hearth's stores). {n} {}", if n == 1 { "item saved." } else { "items saved." }), _ => (if has_store() { "Apps that keep sign-ins in the system's password store can't save them until it runs. Signing out and in again starts it." } else { "Apps that keep sign-ins in the system's password store ask you to sign in again after a restart. Browsers keep their own" }).into() };
     let pam = s.and_then(|x| x.get("pam")).map(|x| kit::b_of(x, "auth")).unwrap_or(false);
     c = c.push(iinfo(&p, Ic::Key, title, sub, if running && pam { Some(("Unlocks when you sign in".into(), Kind::Ok)) } else { None }));
     let keyrings: Vec<Value> = s.map(|x| kit::arr(x, "keyrings").into_iter().filter(|k| !kit::b_of(k, "session")).cloned().collect()).unwrap_or_default();

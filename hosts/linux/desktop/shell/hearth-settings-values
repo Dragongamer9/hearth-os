@@ -192,9 +192,12 @@ def r_brightness():
 def r_wifi():
     if not has('nmcli'):
         return
-    rc, o, _ = run(['nmcli', '-t', '-f', 'WIFI', 'radio'])
+    rc, o, _ = run(['nmcli', '-t', '-f', 'WIFI-HW,WIFI', 'radio'])
+    if rc == 0 and o.strip().split(':')[0] == 'missing':
+        put(wifi_on='none')      # no Wi-Fi adapter: no switch for it
+        return
     if rc == 0:
-        put(wifi_on='on' if 'enabled' in o else 'off')
+        put(wifi_on='on' if o.strip().endswith(':enabled') else 'off')
     rc, o, _ = run(['nmcli', '-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY,FREQ,RATE', 'device', 'wifi', 'list', '--rescan', 'no'])
     nets, seen = [], set()
     saved = set()

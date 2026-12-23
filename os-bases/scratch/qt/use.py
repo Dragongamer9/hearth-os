@@ -310,7 +310,8 @@ for word, on in (('Personalization', 'Look'), ('Network', 'Wi-Fi'), ('Accounts',
 # ---- every page
 js = 'const fs=require("fs");eval(fs.readFileSync(%s,"utf8").replace(".pragma library","")+";console.log(JSON.stringify(PAGES.filter(p=>!p.link&&!p.live).map(p=>[p.id,p.label])))")' % json.dumps(os.path.join(SHELL, 'settings-pages.js'))
 PAGES = json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout)
-first = warnings()
+if not os.environ.get('USE_EVERY_PAGE'):      # (all 146 take 17 minutes: scratch-qt-use.yml does that; every seventh one here)
+    PAGES = PAGES[::7]
 for n, (page, label) in enumerate(PAGES):
     at = warnings()
     pc.point(pc.w / 2 + n % 7, pc.h - 4)      # (somebody's here: the screen turns off after 10 minutes without a hand on anything)
@@ -345,11 +346,11 @@ if check('the looks are there to pick', p is not None, pc.words[:300]):
     time.sleep(3)
     check('a click on Cabin picks that look', '"look": "cabin"' in pc.run(kept)[0].replace('":"', '": "'), pc.run(kept)[0][:300])
     pc.see('hearth-scratch-use-09b-look')
-p = pc.scroll_to('Accent', pc.w * 0.6, pc.h * 0.6)
+p = pc.scroll_to('Accent colour', pc.w * 0.6, pc.h * 0.6)
 pc.see('hearth-scratch-use-09a-accent')
 if check('the accent and the wallpapers are there to pick', p is not None, pc.words[:400]):
-    for what, spots in (('accent', [(pc.w * x, p[1] + 14) for x in (0.72, 0.75, 0.78, 0.81, 0.84)]), ('wallpaper', [(pc.w * x, p[1] - dy) for dy in (90, 130, 60) for x in (0.45, 0.58)])):
-        before = pc.run(kept)[0]
+    for what, spots in (('accent', [(pc.w * x, p[1] + 10) for x in (0.78, 0.81, 0.84, 0.75, 0.87)]), ('wallpaper', [(pc.w * x, p[1] - dy) for dy in (90, 130, 60) for x in (0.45, 0.58)])):
+        before = after = pc.run(kept)[0]
         for x, y in spots:
             pc.click(x, y)
             time.sleep(2)
@@ -357,6 +358,7 @@ if check('the accent and the wallpapers are there to pick', p is not None, pc.wo
             if after != before and '"%s"' % what in after:
                 break
         check('a click picks another %s, and it\'s kept' % what, after != before and '"%s"' % what in after, after[:300])
+        pc.see('hearth-scratch-use-09a-' + what)
 pc.key('alt-f4')
 time.sleep(2)
 pc.see('hearth-scratch-use-09c-new-look')
