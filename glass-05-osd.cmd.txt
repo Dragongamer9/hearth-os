@@ -1,0 +1,3 @@
+show: The following arguments were not expected: caps on
+Run with --help for more information.
+ipc osd show caps on failed

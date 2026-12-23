@@ -1,0 +1,1 @@
+no notify test function; notify-send only
