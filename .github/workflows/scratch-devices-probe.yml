@@ -23,4 +23,8 @@ jobs:
           bash $s/devices/kernel-config.sh $s/kernel.config /tmp/report || echo "::error::kernel.config"
           fold -s -w 900 /tmp/report
           for q in $(sed -n "s/^didn't stay on: //p" /tmp/report | sed 's/([^)]*)//g'); do echo "-- $q"; grep -rhE -A7 "^[[:space:]]*(menu)?config $q\$" --include='Kconfig*' . | grep -E '^\s*(depends|bool|tristate|visible)' | head -4; done
-          echo "== near names"; for q in $(sed -n 's/^not in this kernel: //p' /tmp/report); do k=$(echo $q | grep -oE '[A-Z0-9]+$'); echo "$q ~ $(grep -rhoE "^config [A-Z0-9_]*$k[A-Z0-9_]*" --include='Kconfig*' . | awk '{print $2}' | head -5 | tr '\n' ' ')"; done
+          for f in $(awk '/^(attr|acl|libxcrypt|udev) /{print $3}' $s/recipes/list) https://github.com/thesofproject/sof-bin/releases/download/v2026.09.2/sof-bin-2026.09.2.tar.gz https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files/archive/refs/tags/microcode-20261110.tar.gz https://github.com/alsa-project/alsa-ucm-conf/archive/refs/tags/v1.2.16.1.tar.gz https://github.com/hhd-dev/hhd/archive/refs/tags/v4.1.12.tar.gz; do curl -fsSL -o /tmp/f $f && echo "SUM $(sha256sum /tmp/f | cut -d' ' -f1) $(stat -c %s /tmp/f) $f" || echo "SUM failed $f"; done
+          curl -fsSL https://github.com/besser82/libxcrypt/releases/download/v4.4.38/SHA256SUMS 2>/dev/null || true
+          curl -fsSL -o /tmp/s.tgz https://github.com/thesofproject/sof-bin/releases/download/v2026.09.2/sof-bin-2026.09.2.tar.gz; tar tzf /tmp/s.tgz | awk -F/ '{print $2"/"$3}' | sort | uniq -c | head -60
+          mkdir /tmp/fw; cd /tmp/fw; curl -fsSL https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-20261124.tar.xz | tar xJ; cd linux-firmware-*; du -s --block-size=M * | sort -rn | head -70 | tr '\n' ';'
+          for d in intel cirrus ti nvidia mediatek amd-ucode qcom; do echo; echo "-- $d"; du -s --block-size=M $d/* | sort -rn | head -40 | tr '\n' ';'; done
