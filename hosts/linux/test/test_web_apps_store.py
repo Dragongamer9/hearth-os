@@ -41,6 +41,34 @@ class WebApps(unittest.TestCase):
         for i in named:
             self.assertNotIn("on the way", by[i]["about"], i)
 
+    def test_the_rust_apps_go_together(self):
+        """One build makes them all, so a change they share is one send; only apps the Store already has."""
+        d = {"apps": [{"part": {"id": "hearth-files-app", "path": "hearth-files-app"}}, {"part": {"id": "mantel", "path": "shell"}}, {"part": {"id": "hearth-trivet", "path": "hearth-trivet"}}, {}]}
+        self.assertEqual(WEB["ui_parts"](d, {"hearth-files-app", "hearth-studio-app", "mantel"}), ["hearth-files-app"])
+        self.assertIn("web-apps-send.py send-ui", QU)
+
+    def test_a_refused_release_is_tried_again(self):
+        """GitHub's 403 lost three 40-minute builds (Settings 1.18.33 twice, Mantel 1.18.37)."""
+        self.assertIn('for n in 1 2 3 4 5 6; do', QU)
+        g = WEB["release"].__globals__
+        did, was = [], (g["subprocess"], g["time"])
+
+        def run(c, **k):
+            did.append(c)
+            return type("R", (), {"returncode": int("create" in c and "main" not in c), "stdout": "7\n"})
+        g["subprocess"] = type("S", (), {"run": staticmethod(run)})
+        g["time"] = type("T", (), {"sleep": staticmethod(lambda s: None)})
+        try:
+            import os
+            os.environ.setdefault("GITHUB_SHA", "abc")
+            WEB["release"]("o/r", "x", "1.18.1", "f", "t", "n")
+        finally:
+            g["subprocess"], g["time"] = was
+        made = [c for c in did if "create" in c]
+        self.assertEqual(len(made), 6)
+        self.assertIn("main", made[-1])
+        self.assertNotIn("main", made[0])
+
     def test_numbers(self):
         n = WEB["next_number"]
         self.assertEqual(n({}, "1.18"), "1.18.1")
