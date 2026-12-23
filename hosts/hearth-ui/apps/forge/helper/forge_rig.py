@@ -640,8 +640,10 @@ def even(verts, side, refl, size):
     return far[len(far) * 3 // 4] < 0.03 * size
 
 
-def tidy(rig, verts, size):
-    """Points tied to a bone far from them, when others are close by, let go of it (they stretched as it moved)."""
+def tidy(rig, verts, size, tris=()):
+    """Points tied to a bone far from them, when others are close by, let go of it; and islands of a bone's skin away
+    from the rest of it (an ear's tip tied to a front leg, a wolf, Dec 23, 2026) take the bones of the skin around
+    them. Both stretched as it moved. How many points changed."""
     kids = {j: rig.children(j) for j in range(len(rig.pos))}
 
     def off(v, j):
@@ -660,6 +662,60 @@ def tidy(rig, verts, size):
         keep = {a: w for a, w, d in mine if d <= 2 * near[0] + 0.06 * size}
         if len(keep) < len(mine):
             rig.vj[i], rig.vw[i] = top4(keep or {near[1]: 1.0})
+            n += 1
+    if not tris:
+        return n
+    # one point per place (a picture's seams split them), and who is beside whom
+    at, first = [], {}
+    for v in verts:
+        at.append(first.setdefault(tuple(round(x / size, 5) for x in v), len(first)))
+    beside = [set() for _ in first]
+    for a, b, c in tris:
+        a, b, c = at[a], at[b], at[c]
+        beside[a].update((b, c))
+        beside[b].update((a, c))
+        beside[c].update((a, b))
+    skin = [None] * len(first)
+    for i, k in enumerate(at):
+        if skin[k] is None:
+            skin[k] = {a: w for a, w in zip(rig.vj[i], rig.vw[i]) if w > 1e-6}
+    lead = [max(d, key=d.get) if d else -1 for d in skin]
+    seen, parts = [False] * len(first), {}
+    for k0 in range(len(first)):
+        if seen[k0]:
+            continue
+        seen[k0], part, stack = True, [], [k0]
+        while stack:
+            k = stack.pop()
+            part.append(k)
+            for u in beside[k]:
+                if not seen[u] and lead[u] == lead[k0]:
+                    seen[u] = True
+                    stack.append(u)
+        parts.setdefault(lead[k0], []).append(part)
+    lost = set()
+    for ps in parts.values():
+        most = max(len(p) for p in ps)
+        for p in ps:
+            if len(p) < 0.25 * most and any(u not in p for k in p for u in beside[k]):
+                lost.update(p)
+    moved = set(lost)
+    while lost:
+        edge = {k: [u for u in beside[k] if u not in lost] for k in lost}
+        edge = {k: us for k, us in edge.items() if us}
+        if not edge:
+            break
+        for k, us in edge.items():
+            d = {}
+            for u in us:
+                for a, w in skin[u].items():
+                    d[a] = d.get(a, 0.0) + w
+            js, ws = top4(d)
+            skin[k] = {a: w for a, w in zip(js, ws) if w > 0}
+        lost -= set(edge)
+    for i, k in enumerate(at):
+        if k in moved:
+            rig.vj[i], rig.vw[i] = top4(skin[k])
             n += 1
     return n
 
@@ -1049,7 +1105,7 @@ def finish(d, rig=None, verts=None, tris=None, opts=None, rigger='', secs=0, tri
         fewer(rig)
     elif bones == 'more':
         more(rig, verts)
-    tidy(rig, verts, max(hi - lo for lo, hi in zip(*bbox(verts))))
+    tidy(rig, verts, max(hi - lo for lo, hi in zip(*bbox(verts))), tris)
     skin = opts.get('skin', 'natural')
     if skin == 'stiff':
         stiffen(rig)

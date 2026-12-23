@@ -144,6 +144,15 @@ class WhatItFound(unittest.TestCase):
         self.assertEqual(rig.vw[1][:2], [0.5, 0.5], 'a joint between two bones keeps both')
         self.assertEqual((rig.vj[2][0], rig.vw[2][0]), (0, 1.0), 'tied only to a far one: the nearest instead')
 
+    def test_an_ear_tied_to_a_leg_goes_with_the_head(self):
+        """A strip of skin from a head (bone 0) to its ear, whose tip was a leg's (bone 1), the leg's own skin elsewhere."""
+        verts = [(k * 0.05, y, 0.0) for k in range(20) for y in (0.0, 0.05)] + [(k * 0.05, y, 0.3) for k in range(20) for y in (0.0, 0.05)]
+        strip = lambda o: [t for k in range(19) for a in [o + k * 2] for t in ((a, a + 1, a + 2), (a + 1, a + 3, a + 2))]
+        of = [0] * 36 + [1] * 4 + [1] * 40
+        rig = R.Rig(['head', 'leg'], [-1, 0], [(0.5, 0, 0.0), (0.5, 0, 0.3)], [[b, 0, 0, 0] for b in of], [[1.0, 0, 0, 0] for _ in of])
+        self.assertEqual(R.tidy(rig, verts, 10.0, strip(0) + strip(40)), 4)
+        self.assertEqual([j[0] for j in rig.vj], [0] * 40 + [1] * 40)
+
     def test_bones_skin_mirror(self):
         d, _, _ = made('crawler')
         rig, v, t = R.rig_from_rigger(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-unirig.glb'))
