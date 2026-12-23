@@ -47,13 +47,8 @@ jobs:
         run: |
           cd os-bases/scratch
           sed '/^echo "::group::Firehold/,/^echo "::endgroup::"/d' build.sh > build-mini.sh
-          # udev by itself (the devices part starts it in the whole system)
-          cat > parts.d/19-trial-udev.sh <<'P'
-          install -m755 "$sys/usr/bin/udevadm" "$root/bin/udevadm"; ln -sfn udevadm "$root/bin/udevd"; mkdir -p "$root/usr/lib/udev" "$root/etc/udev"
-          cp -a "$sys/usr/lib/udev/." "$root/usr/lib/udev/"; rm -rf "$root/usr/lib/udev/hwdb.d"
-          printf '%s\n' 'run = /bin/sh -c "mkdir -p /run/udev; (sleep 2; udevadm trigger --action=add) & exec /bin/udevd"' > "$root/etc/hearth/services/audev.service"
-          P
-          bash build-mini.sh ../../out > /tmp/build.log 2>&1; r=$?; grep -E '::(notice|warning|error)|^error|^\+' /tmp/build.log | cut -c1-600; [ $r = 0 ] || { tail -40 /tmp/build.log; exit 1; }
+          rm -f parts.d/62-handheld.sh checks.d/62-handheld.sh checks.d/60-devices.sh   # the devices part's own
+          bash build-mini.sh ../../out > /tmp/build.log 2>&1; r=$?; grep -E '::(notice|warning|error)|^error|^\+' /tmp/build.log | cut -c1-600; [ $r = 0 ] || { tail -60 /tmp/build.log | cut -c1-400; exit 1; }
       - name: Keep what was built (for BUILT)
         if: ${{ !cancelled() }}
         run: |
@@ -63,7 +58,7 @@ jobs:
         with: { name: scratch-built, path: built.tar.zst, retention-days: 7, compression-level: 0, if-no-files-found: ignore }
       - name: Start it, with the checks
         run: |
-          timeout 1200 qemu-system-x86_64 -enable-kvm -cpu host -m 8192 -smp 4 -display none -serial stdio -no-reboot \
+          timeout 1200 qemu-system-x86_64 -enable-kvm -cpu host -m 10240 -smp 4 -display none -serial stdio -no-reboot \
             -nic user,model=virtio-net-pci -device intel-hda -device hda-duplex -nic user,model=e1000e \
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 || true
@@ -76,4 +71,4 @@ jobs:
         if: always()
         with: { name: services-logs, path: "boot.log\nservices-*.log\nall.log", if-no-files-found: ignore }
       - run: '[ -z "$(tr -d " \n" < bad.txt)" ]'
-# Wed Dec 23 08:34:37 CST 2026
+# Wed Dec 23 08:52:41 CST 2026
