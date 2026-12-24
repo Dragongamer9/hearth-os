@@ -14,5 +14,7 @@ if [ ! -e "$root/bin/getopt" ] && [ -e "$sys/usr/bin/getopt" ]; then cp -a "$sys
 # setsid: Steam's "Switch to Desktop" closes Steam and then gamescope from a process of its own (nimbus-mode); without it
 # nothing happened, and Game Mode stayed.
 if [ ! -e "$root/bin/setsid" ]; then cp -a "$sys/usr/bin/setsid" "$root/bin/"; fi
+# nm-online: right after the PC starts, Game Mode waits a moment for Wi-Fi before Steam (nimbus-session); without it Steam came up offline.
+if [ ! -e "$root/bin/nm-online" ]; then cp -a "$sys/usr/bin/nm-online" "$root/bin/"; fi
 # a certificate list for Proton's and Steam's own downloads where the services part hasn't put one in
 if [ ! -e "$root/etc/ssl/certs/ca-certificates.crt" ]; then mkdir -p "$root/etc/ssl/certs"; cp /etc/ssl/certs/ca-certificates.crt "$root/etc/ssl/certs/"; fi
