@@ -151,6 +151,9 @@ def main(argv):
     except RuntimeError as e:
         if out_json:
             print(json.dumps({'error': str(e)}))
+        elif '--list' in argv:
+            # only asked which TVs there are (Files and the clipboard do, by themselves): nobody sent anything
+            print(json.dumps({'tvs': [], 'error': str(e)}))
         else:
             print(str(e), file=sys.stderr)
             if not quiet:
