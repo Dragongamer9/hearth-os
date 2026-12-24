@@ -119,7 +119,7 @@ jobs:
       - name: Keep what was built (for BUILT)
         if: ${{ !cancelled() }}
         run: |
-          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules firmware-* ucode.img uutils uutils-version brush brush-version rust-tools mesa-clc host ses-bin 2>/dev/null) && ls -la ../built.tar.zst
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules nvidia-modules firmware-* ucode.img uutils uutils-version brush brush-version rust-tools mesa-clc host ses-bin 2>/dev/null) && ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
@@ -127,7 +127,7 @@ jobs:
       # The finished system for the jobs below: what isn't in scratch-built, with its files' rights and owners.
       - name: The system, for trying it
         run: |
-          cd out; sudo tar --zstd --numeric-owner --xattrs --xattrs-include='*' -cf ../system.tar.zst $(ls -A | grep -vxE 'src|src-.*|downloads|target.*|.*\.log|toolchain|sysroot|bin|meson-cross.ini|cmake-cross.cmake|kernel-devel|uutils|brush|rust-tools|mesa-clc|host|session-.*')
+          cd out; sudo tar --zstd --numeric-owner --xattrs --xattrs-include='*' -cf ../system.tar.zst $(ls -A | grep -vxE 'src|src-.*|downloads|parts|target.*|.*\.log|toolchain|sysroot|bin|meson-cross.ini|cmake-cross.cmake|kernel-devel|uutils|brush|rust-tools|mesa-clc|host|session-.*')
           sudo chown "$(id -u)" ../system.tar.zst; ls -la ../system.tar.zst
       - uses: actions/upload-artifact@v4
         with: { name: scratch-system, path: system.tar.zst, retention-days: 3, compression-level: 0 }
@@ -240,7 +240,7 @@ jobs:
           $s/disk.sh out update.img 'good=a' space 'hearth.test.update=/dev/vdb'
           # The new system, on a second disk the way a download would be in a folder.
           mkdir -p upd && cp out/bzImage upd/linux.efi
-          mksquashfs out/root upd/system.sqfs -all-root -comp xz -noappend -quiet
+          mksquashfs out/root upd/system.sqfs -all-root -comp xz -noappend -quiet -wildcards -e 'usr/share/hearth/layers/*'
           truncate -s 2G payload.img && mkfs.ext4 -q -d upd payload.img
           $s/run-disk.sh update.img update.log payload.img || { tail -40 update.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Update::/'; echo; exit 1; }
           grep -E '\[hearth-(boot|init|update)\]' update.log.txt | grep -iE 'slot|update|wrote|ready|running' | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-update::/'; echo

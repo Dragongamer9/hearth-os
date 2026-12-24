@@ -9,5 +9,7 @@ if [ -e "$root/bin/python3.13" ] && [ ! -e "$root/bin/python3" ]; then
   ln -s python3.13 "$root/bin/python3"; rm -rf "$root/usr/lib/python3.13"; cp -a "$sys/usr/lib/python3.13" "$root/usr/lib/"
   rm -rf "$root"/usr/lib/python3.13/{test,idlelib,tkinter,turtledemo,config-3.13*}
 fi
+# getopt: Steam's runtime reads its options with it
+if [ ! -e "$root/bin/getopt" ] && [ -e "$sys/usr/bin/getopt" ]; then cp -a "$sys/usr/bin/getopt" "$root/bin/"; fi
 # a certificate list for Proton's and Steam's own downloads where the services part hasn't put one in
 if [ ! -e "$root/etc/ssl/certs/ca-certificates.crt" ]; then mkdir -p "$root/etc/ssl/certs"; cp /etc/ssl/certs/ca-certificates.crt "$root/etc/ssl/certs/"; fi

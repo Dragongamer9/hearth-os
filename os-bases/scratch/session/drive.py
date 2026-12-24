@@ -110,6 +110,8 @@ s = pc.run('loginctl show-session $(loginctl list-sessions --no-legend | awk \'$
 check('logind knows who is at the PC', 'Name=' + me in s and 'Seat=seat0' in s and 'Active=yes' in s, s)
 g = pc.run('id -Gn ' + me)[0]
 check('the person\'s groups', all(x in g.split() for x in ('wheel', 'video', 'audio', 'render', 'input')), g)
+acl = pc.run('udevadm settle -t 10; hearth-devicecheck access 1000 yes')
+check('the graphics, sound and pads are handed to them by name (udev and logind), and no disk or keyboard is', acl[1] == 0, acl[0])
 check('their runtime folder is theirs alone', pc.run('stat -c "%U %a" /run/user/1000')[0] == me + ' 700')
 check('X11 programs have a server when they ask (Xwayland)', pc.run(as_me('d=$(tr "\\0" "\\n" < /proc/$(pgrep -u %s -x quickshell | head -1)/environ | grep ^DISPLAY=); echo $d; [ -n "$d" ]' % me))[1] == 0)
 snd = pc.run(as_me('wpctl status | head -5; pw-cli info 0 >/dev/null'))
@@ -211,6 +213,8 @@ if not out:
 check('signing out ends at the login screen', out)
 left = pc.run('ps -u %s -o comm= | sort | uniq -c | tr "\\n" " "' % me)[0]
 check('nothing of theirs is left running', left == '', left)
+acl = pc.run('udevadm settle -t 10; hearth-devicecheck access 1000 no')
+check('the devices aren\'t theirs any more', acl[1] == 0, acl[0])
 time.sleep(5)
 check('the login screen has something on it', pc.picture('hearth-scratch-greeter') > 8)
 pc.type('notthis1')

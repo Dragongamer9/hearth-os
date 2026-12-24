@@ -630,8 +630,8 @@ def r_help_card():
 
 
 def send_logs(note):
-    """Send logs (Help & logs' card): nimbus sends them; the time and code are kept so the card can say when."""
-    rc, o, e = run(['nimbus', '--send-logs', note], 120)
+    """Send logs (Help & logs' card): hearth-send-logs sends them; the time and code are kept so the card can say when."""
+    rc, o, e = run(['hearth-send-logs', note], 120)
     m = re.search(r'code:\s*(\S+)', o or '')
     if rc != 0 or not m:
         return {'ok': False, 'error': (e or o or "The logs couldn't be sent.").strip()[-200:]}

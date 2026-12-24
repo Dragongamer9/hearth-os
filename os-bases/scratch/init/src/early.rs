@@ -15,7 +15,7 @@ use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::process::Command;
 
-use crate::{etc, gpt, layers, layout, slots};
+use crate::{etc, gpt, gpu, layers, layout, slots};
 
 /// Set for the second hearth-init, the one started from the updated system.
 const SECOND: &str = "HEARTH_UPDATED_ROOT";
@@ -36,7 +36,7 @@ pub fn mount(source: &str, target: &str, kind: &str, flags: libc::c_ulong, data:
     if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }
 
-fn problem(say: Say, text: &str) {
+pub fn problem(say: Say, text: &str) {
     say(text);
     use std::io::Write;
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/run/hearth/problems") {
@@ -62,9 +62,26 @@ pub fn begin(say: Say) {
         open_data(&dev, say);
     }
     let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
-    let Some(entry) = slots::running(&cmdline).filter(|e| e.starts_with('g')) else { return };
-    let trying = slots::read(Path::new("/boot/efi/hearth")).is_some_and(|s| s.trying.as_deref() == Some(entry.as_str()));
-    if let Err(e) = put_on_top(&entry, trying, say) {
+    let Some(entry) = slots::running(&cmdline) else { return };
+    let system = Path::new(layers::SYSTEM);
+    let (mut set, mut unreadable) = (layers::Set { entry: entry.clone(), slot: entry.clone(), title: String::new(), made: 0, layers: Vec::new() }, None);
+    if entry.starts_with('g') {
+        match layers::Set::read(system, &entry) {
+            Ok(s) => set = s,
+            Err(e) => unreadable = Some(e),
+        }
+    }
+    let trying = entry.starts_with('g') && slots::read(Path::new("/boot/efi/hearth")).is_some_and(|s| s.trying.as_deref() == Some(entry.as_str()));
+    // Nvidia's own driver, on a PC with a card it supports only (gpu.rs): the Store's when there's one, or the system's.
+    let store = set.layers.iter().position(|l| l.id == "nvidia").map(|i| set.layers.remove(i));
+    let nvidia = gpu::choose(store.as_ref(), &say);
+    let done = match unreadable {
+        Some(e) => Err(e),
+        None if set.layers.is_empty() && nvidia.is_none() => return,
+        None => put_on_top(&entry, &set, nvidia, trying, say),
+    };
+    if let Err(e) = done {
+        gpu::not_on_top(&e);
         problem(say, &format!("the updates in {entry} can't be used: {e}"));
         if trying {
             say("going back to the Hearth before this update");
@@ -173,10 +190,32 @@ fn grow_files(dev: &str) -> std::io::Result<()> {
 // ------------------------------------------------------------------ the updates on top
 
 /// Puts the set's layers on top of the slot and starts hearth-init again from there.
-fn put_on_top(entry: &str, trying: bool, say: Say) -> Result<(), String> {
+fn put_on_top(entry: &str, set: &layers::Set, nvidia: Option<gpu::Choice>, trying: bool, say: Say) -> Result<(), String> {
     let system = Path::new(layers::SYSTEM);
-    let set = layers::Set::read(system, entry)?;
     let mut lower = Vec::new();
+    // Right on the slot, under the updates. Whatever is wrong with it, it never stops an update or a start.
+    if let Some(n) = nvidia {
+        let at = "/run/hearth/l/nvidia";
+        let open = || -> Result<(), String> {
+            std::fs::create_dir_all(at).map_err(|e| e.to_string())?;
+            let (_dev, path) = layers::loop_device(&n.file).map_err(|e| e.to_string())?;
+            mount(&path, at, "squashfs", libc::MS_RDONLY, "").map_err(|e| format!("its part of the system doesn't open: {e}"))?;
+            if !Path::new(at).join("lib/modules").join(gpu::release()).join("modules.dep").exists() {
+                return Err("it's made for another kernel".into());
+            }
+            n.used().map_err(|e| format!("couldn't write down that it's being tried: {e}"))
+        };
+        match open() {
+            Ok(()) => {
+                say(&format!("graphics: {}: Nvidia's own driver {} on top", n.card, n.version));
+                lower.push(at.to_string());
+            }
+            Err(e) => {
+                problem(say, &format!("NVIDIA-FELL-BACK: {}: {e}; the open driver (nouveau) is used instead", n.card));
+                n.not_used(&e);
+            }
+        }
+    }
     for (i, l) in set.layers.iter().enumerate() {
         let at = format!("/run/hearth/l/{i}");
         let one = || -> Result<(), String> {
@@ -204,7 +243,9 @@ fn put_on_top(entry: &str, trying: bool, say: Say) -> Result<(), String> {
         return Err("there's no hearth-init in it".into());
     }
     let names: Vec<String> = set.layers.iter().map(|l| format!("{} {}", l.name, l.version)).collect();
-    say(&format!("updates from the Hearth Store on top ({entry}): {}", names.join(", ")));
+    if !names.is_empty() {
+        say(&format!("updates from the Hearth Store on top ({entry}): {}", names.join(", ")));
+    }
     for d in ["/data", "/boot/efi", "/tmp", "/dev", "/sys", "/proc", "/run"] {
         // one that isn't open (no data partition) has nothing to move
         if let Err(e) = mount(d, &format!("{new}{d}"), "", libc::MS_MOVE, "") {
@@ -316,6 +357,7 @@ pub fn confirm_when_up(entry: String, now: bool, say: impl Fn(&str) + Send + 'st
                 say("nothing has said it's on the screen yet (/run/hearth/started-ok): an update being tried isn't kept until it does");
             }
         }
+        gpu::came_up();
         let Some(mut state) = slots::read(dir) else {
             say("the slot state on the EFI partition can't be read; leaving it alone");
             return;

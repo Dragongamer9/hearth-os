@@ -1,0 +1,7 @@
+# Which way the PC is held, and the light in the room (iio-sensor-proxy), only on a PC with a sensor for it. Nothing reads the
+# sensors until the screen's turning or auto-brightness asks.
+if = /usr/libexec/iio-sensor-proxy
+needs = dbus
+after = polkit
+run = /bin/sh -c "/bin/hearth-devices wait; if grep -qs . /sys/bus/iio/devices/iio:device*/name; then exec /usr/libexec/iio-sensor-proxy; fi"
+restart = on-failure

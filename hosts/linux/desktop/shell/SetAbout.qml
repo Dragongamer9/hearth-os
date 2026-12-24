@@ -130,7 +130,7 @@ SetPage {
     property bool sending: false
     Process {
         id: sendLogs
-        command: ["nimbus", "--send-logs", "Sent from Settings › About"]
+        command: ["hearth-send-logs", "Sent from Settings › About"]
         stdout: StdioCollector { id: sendOut }
         stderr: StdioCollector { id: sendErr }
         onExited: code => {

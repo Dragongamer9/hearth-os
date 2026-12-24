@@ -1,0 +1,3 @@
+# Which way a PC is held, and the light in the room (iio-sensor-proxy): turning the screen by itself and auto-brightness. After the
+# services part (libgudev) and signing in (polkit). hearth-init starts it only on a PC with such a sensor.
+iio-sensor-proxy 3.7     https://gitlab.freedesktop.org/hadess/iio-sensor-proxy/-/archive/3.7/iio-sensor-proxy-3.7.tar.gz       first meson --libexecdir=/usr/libexec --sysconfdir=/etc -Dudevrulesdir=/usr/lib/udev/rules.d -Dsystemdsystemunitdir=/usr/lib/hearth-unused

@@ -353,7 +353,7 @@ fn backup_page<'a>(a: &'a App) -> E<'a, Msg> {
     rs.add(h(&p, "Help and logs"));
     rs.add(r("file", "Logs").sub("Read the system's and Hearth's logs, search them, and save or send them").on(Msg::Detached(sv(&["hearth-tools", "--app", "logs"]))).el(&p));
     let sending = st.busy > 0 && st.msg == "Sending…";
-    let send = act(H::Nimbus, &["--send-logs", "Sent from Settings › About"]).store("sendtext").wait("Sending…").secs(300).no_reload().fail_set("sendtext", Value::Null);
+    let send = act(H::Sh, &["exec hearth-send-logs 'Sent from Settings › About'"]).store("sendtext").wait("Sending…").secs(300).no_reload().fail_set("sendtext", Value::Null);
     rs.add(r("update", if sending { "Sending…" } else { "Send logs to the developer" }).sub("Hearth's and the system's logs, personal details taken out, sent to Hearth OS's bug-report service. You get a short code to share; they're kept 14 days.").on_maybe((!sending).then(|| send.msg())).el(&p));
     let sent = st.get("sendtext");
     if let Some(out) = sent.as_str() {

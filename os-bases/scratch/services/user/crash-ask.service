@@ -1,0 +1,5 @@
+# After a start whose kernel crashed: asks once whether to send the logs. Nothing is sent without pressing it.
+if = /run/hearth/last-start.json
+after = dbus
+run = /bin/hearth-send-logs --ask
+restart = never

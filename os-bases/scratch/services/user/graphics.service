@@ -1,0 +1,5 @@
+# Says on the desktop when Nvidia's own driver had to be left out at this start, with a button to try it again.
+if = /bin/hearth-graphics
+after = dbus
+run = /bin/hearth-graphics tell
+restart = never

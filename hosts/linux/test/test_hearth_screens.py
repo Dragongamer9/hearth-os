@@ -599,6 +599,55 @@ class Screens114(Base):
         self.assertTrue(all(c[0] == 'net.hadess.SensorProxy' and c[1] == '/net/hadess/SensorProxy' for c in bus.calls))
         self.assertTrue(all(c[5] == Gio.DBusCallFlags.NO_AUTO_START for c in bus.calls))   # never waits for a proxy that isn't there
 
+    def test_the_screen_turns_the_way_its_held(self):
+        self.assertEqual([hs.rotation_for(o, 'normal') for o in ('normal', 'left-up', 'bottom-up', 'right-up', 'undefined', None)],
+                         ['normal', 'left', 'inverted', 'right', None, None])
+        # A screen that's built in sideways (some handhelds): its saved way round is what "normal" means.
+        self.assertEqual([hs.rotation_for(o, 'right') for o in ('normal', 'left-up')], ['right', 'normal'])
+        turned = os.path.join(self.tmp_turn(), 'turned.json')
+        now = {'rotation': 'normal'}
+        ran = []
+
+        def run(cmd, **kw):
+            ran.append(cmd)
+            now['rotation'] = hs.ROTATION_OF_TRANSFORM[cmd[cmd.index('--transform') + 1]]
+            return 0, '', ''
+
+        def read(_wm):
+            return [{'name': 'HDMI-A-1', 'enabled': True, 'rotation': 'normal', 'modes': [], 'wm': 'labwc'},
+                    {'name': 'eDP-1', 'enabled': True, 'rotation': now['rotation'], 'modes': [], 'wm': 'labwc'}]
+        with mock.patch.object(hs, 'TURNED', turned), mock.patch.object(hs, 'read', read), mock.patch.object(hs, 'wm', return_value='labwc'), \
+                mock.patch.object(hs, 'RUN', run):
+            self.assertEqual(hs.rotate_to('left-up'), 'left')
+            self.assertEqual(ran[-1], ['wlr-randr', '--output', 'eDP-1', '--transform', '90'])      # only the built-in one
+            hs.rotate_to('left-up')
+            hs.rotate_to('undefined')
+            self.assertEqual(len(ran), 1)
+            # A setting changed while it's turned: the turn isn't saved with it.
+            hs.save_entries({'eDP-1': {'scale': 1.5, 'rotation': 'left'}})
+            self.assertEqual((hs.saved()['outputs']['eDP-1']['rotation'], hs.saved()['outputs']['eDP-1']['scale']), ('normal', 1.5))
+            self.assertEqual(hs.rotate_to('normal'), 'normal')
+
+    def tmp_turn(self):
+        import tempfile
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__('shutil').rmtree, d, True)
+        return d
+
+    def test_turning_is_on_by_itself_only_on_a_tablet_and_a_choice_stays(self):
+        f = os.path.join(self.tmp_turn(), 'chassis')
+        for kind, on in (('31', True), ('10', False), ('3', False), ('30', True)):
+            pathlib.Path(f).write_text(kind + '\n')
+            with mock.patch.object(hs, 'CHASSIS', f):
+                self.assertEqual(hs.saved()['autoRotate'], on, kind)
+        hs.save_entries({}, {'autoRotate': False})
+        pathlib.Path(f).write_text('31\n')
+        with mock.patch.object(hs, 'CHASSIS', f):
+            self.assertFalse(hs.saved()['autoRotate'])
+            self.assertEqual(hs.autorotate()['why'], "it's off")
+        shell = (pathlib.Path(hs.HERE) / 'shell.qml').read_text()
+        self.assertIn('"/hearth-screens", "autorotate"', shell)
+
     def test_auto_brightness_smooths_offsets_and_pauses(self):
         ab = hs.AutoBright()
         self.assertEqual(ab.tick(300, 50), 56)          # toward about 66 %, in a small step

@@ -1,0 +1,39 @@
+# Hearth from scratch, games: only the tests (tests.d/40 and 45), on the finished system an earlier run of scratch-games-try.yml
+# kept (os-bases/scratch/games/ROOT holds that run's id). For changes to the tests themselves. Free machine.
+name: Hearth from scratch, games (tests only)
+on:
+  push:
+    branches: ['hearth/scratch-games']
+    paths: ['.github/workflows/scratch-games-test.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-games-test, cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: The finished system
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          mkdir -p out; gh run download "$(tr -dc 0-9 < os-bases/scratch/games/ROOT)" -n games-root -D /tmp/r && sudo tar --zstd -xf /tmp/r/games-root.tar.zst -C out && sudo rm -rf /tmp/r; sudo chown -R "$USER" out; ls out
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 squashfs-tools e2fsprogs fdisk cpio kmod build-essential >/dev/null; sudo chmod 666 /dev/kvm || true
+      - name: Nvidia's own driver
+        run: bash os-bases/scratch/tests.d/45-games-nvidia.sh out
+      - name: Vulkan, gamescope, Proton and Steam
+        if: ${{ !cancelled() }}
+        run: r=0; bash os-bases/scratch/tests.d/40-games.sh out || r=$?; echo "::group::every log"; cut -c1-500 test-40-games-logs.log; echo "::endgroup::"; echo "::group::the start"; tr -d '\r' < test-40-games-boot.log | cut -c1-300 | tail -200; echo "::endgroup::"; exit $r
+      - name: The pictures, on the draft release hearth-scratch-pictures
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: '[ ! -f hearth-scratch-games.png ] || gh release upload hearth-scratch-pictures hearth-scratch-games.png --clobber'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hearth-scratch-games
+          path: |
+            test-4*.log
+            hearth-scratch-games.png
+          if-no-files-found: ignore
+# test 6

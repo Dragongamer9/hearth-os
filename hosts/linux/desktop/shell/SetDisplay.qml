@@ -695,6 +695,13 @@ SetPage {
         current: page.out ? (page.out.rotation || "normal") : "normal"
         onChosen: v => { const c = {}; c[page.out.name] = { rotation: v }; page.tryChange(c); }
     }
+    // Auto-rotation: only with the sensor for it (iio-sensor-proxy's) and a built-in screen (hearth-screens autorotate).
+    SetSwitch {
+        visible: !!page.sinfo && !!page.sinfo.autoRotate && page.sinfo.autoRotate.capable
+        icon: "restart"; title: "Turn the screen by itself"; sub: "The built-in screen turns the way you hold this PC"
+        checked: !!page.sinfo && !!page.sinfo.autoRotate && page.sinfo.autoRotate.on
+        onToggled: v => page.option({ autoRotate: v }, v ? "The screen turns by itself" : "The screen stays the way it is")
+    }
     SetDropdown {
         visible: page.rates.length > 1
         icon: "bolt"; title: "Refresh rate"; sub: "A higher rate gives smoother motion, but also uses more power"

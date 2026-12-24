@@ -45,7 +45,14 @@ def look(path):
         n += 1; orange += r > 210 and 100 < g < 215 and b < 140 and r - b > 90; lit += r + g + b > 24
     if not n or lit < n * 0.02:
         return 'dark'
-    return 'flame' if orange > n * 0.008 else 'other'
+    if orange <= n * 0.008:
+        return 'other'
+    # The sign-in and first start's pages have a flame of their own: the start-up picture is the first one seen, at any size.
+    cells = [sum(px[(y * h // 36 * w + x * w // 64) * 3:][:3]) for y in range(1, 36) for x in range(64)]
+    first.extend(cells if not first else [])
+    bright = [i for i, c in enumerate(first) if c > 150]
+    return 'flame' if sum(abs(cells[i] - first[i]) < 150 for i in bright) > len(bright) * 0.6 else 'other'
+first = []
 answer()
 begun = time.time(); seen = []; kept = 0
 while time.time() - begun < 75:
