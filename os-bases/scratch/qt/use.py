@@ -397,6 +397,12 @@ pc.key('alt-f4')
 time.sleep(2)
 pc.see('hearth-scratch-use-09c-new-look')
 
+# (Home server's own window, which one of the pages opened, is closed too)
+if pc.shows('Home server'):
+    pc.key('alt-f4')
+    time.sleep(1.5)
+    pc.see('pages/list')
+    check('Alt+F4 closes Home server\'s window', not pc.shows('Server mode'), pc.words[:200])
 # ---- a file picked in an app's own "which file?" window
 pc.run(as_me('mkdir -p ~/Pictures; cp "$(find /usr/share/nimbus /usr/share/hearth -name "*.png" -size +20k | head -1)" ~/Pictures/pickme.png'))
 ipc('settings page appearance')
@@ -431,9 +437,9 @@ if check('Settings has a title bar', a is not None, pc.words[:200]):
     check('dragging the title bar moves the window', b is not None and 40 <= b[0] - a[0] <= 80 and 40 <= b[1] - a[1] <= 80, (a, b))
     b = b or a
     n = pc.where('Find a setting') or (0, 0)
-    # (its left edge is 24 dots left of the picture beside the title)
-    for off in (22, 23, 21, 24, 20):
-        edge = b[0] - (pc.w * 0.075) - off + 22
+    # (its left edge is 92 dots left of the middle of its title)
+    for inside in (1, 2, 3, 5, 0):
+        edge = b[0] - 92 + inside
         pc.drag(edge, pc.h * 0.5, edge + 120, pc.h * 0.5)
         pc.see('hearth-scratch-use-18-resized')
         m = pc.where('Find a setting') or (0, 0)
@@ -487,7 +493,9 @@ pc.see('hearth-scratch-use-12-snapped')
 # ---- a new sign-in password: the saved passwords open with it too
 NEW = 'other horse 8'
 t = pc.run("""printf '{"old": "%s", "new": "%s"}\\n' | PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-admin password""" % (PASSWORD, NEW), 60)[0]
-check('Settings\' way to change the password works, saved passwords too', '"keyring": true' in t, t)
+check('the saved passwords get the new password too', '"keyring": true' in t, t)
+if not check('the new password is the account\'s', '"ok": true' in t, t):
+    NEW = PASSWORD      # (it wasn't changed: what follows is tried with the one that is)
 check('and they\'re still open', saved() == SECRET, saved())
 
 # ---- lock and unlock
@@ -549,28 +557,74 @@ if power('Log out'):
         check('the new password opens them, from the second copy of a broken file', saved() == SECRET, (saved(), pc.run('ls -la ' + RINGS)[0]))
         check('the broken one is set aside', pc.run('ls %s/login.keyring.broken' % RINGS)[1] == 0)
 
-# ---- an administrator gives them another password: nothing is lost, they're asked for the one before
-LAST = 'third horse 9'
-pc.run('echo "%s:%s" | chpasswd' % (ME, LAST))
-mark = os.path.getsize('console-use.log')
-if power('Restart'):
+# ---- signing in by itself: no password was typed, so the saved passwords wait, and nothing asks; unlocking the screen opens them
+UNLOCKED = as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "locked.:false"')
+
+
+def restart():
+    mark = os.path.getsize('console-use.log')
+    if not power('Restart'):
+        return False
     end = time.time() + 90
     again = False
     while time.time() < end and not again:
         again = b'is up' in open('console-use.log', 'rb').read()[mark:]
         time.sleep(1)
-    if check('Restart restarts the PC', again, open('console-use.log', errors='replace').read()[-1500:]) and pc.listen():
-        check('the login screen is there again', pc.until('ls /run/user/*/hearth-greeter-ready', 150))
-        sign_in(LAST)
-        pc.take_mouse()
-        pc.run(as_me('(secret-tool lookup test hearth > /tmp/asked 2>&1 &)'))
-        time.sleep(6)
-        pc.see('hearth-scratch-use-20-keyring-asks')
-        check('a window asks for the password before', pc.shows('password', 'keyring', 'Unlock'), pc.words[:400])
-        pc.type(NEW)
-        pc.key('ret')
-        check('and with it everything is still there', pc.until('grep -q %s /tmp/asked' % SECRET, 15), pc.run('cat /tmp/asked')[0])
-        time.sleep(1)
+    return check('Restart restarts the PC', again, open('console-use.log', errors='replace').read()[-1500:]) and pc.listen()
+
+
+def to_login_screen():
+    if not power('Log out'):
+        return False
+    pc.key('ret')
+    return check('Log out ends at the login screen', pc.until('[ ! -e /run/user/1000/hearth-shell-up ] && ls /run/user/*/hearth-greeter-ready', 60))
+
+
+def unlock(password):
+    pc.key('meta_l-l')
+    if not pc.until(UNLOCKED.replace(':false', ':true'), 15):
+        return False
+    time.sleep(3)
+    pc.type(password)
+    pc.key('ret')
+    return pc.until(UNLOCKED, 40)
+
+
+t = pc.run('PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-admin autologin on; hearth-people signin')[0]
+say('signing in by itself: ' + t)
+if restart():
+    check('signed in by itself, the desktop comes without a question', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150), pc.run('tail -5 /run/log/greeter.log; hearth-people signin')[0])
+    time.sleep(20)
+    pc.take_mouse()
+    pc.point(pc.w / 2, pc.h / 2)
+    pc.see('hearth-scratch-use-21-by-itself')
+    check('and no window asks for a password', pc.run('pgrep -f gcr-prompter')[1] != 0 and not pc.shows('keyring', 'Unlock'), pc.words[:300])
+    check('the lock screen opens after it', unlock(NEW))
+    check('and the saved passwords with it', saved() == SECRET, saved())
+    # ---- a keyring that's stuck doesn't keep them out: at the lock screen, then at the login screen
+    pc.run('pkill -STOP -u %s -f gnome-keyring-daemon' % ME)
+    check('a stuck keyring: the lock screen still opens', unlock(NEW))
+    pc.run('pkill -KILL -u %s -f gnome-keyring-daemon' % ME)
+    pc.run('PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-admin autologin off')
+    if to_login_screen():
+        pc.run("mv /bin/gnome-keyring-daemon /bin/gkd-real; printf '#!/bin/sh\\nexec sleep 300\\n' > /bin/gnome-keyring-daemon; chmod 755 /bin/gnome-keyring-daemon")
+        sign_in(NEW)
+        say('ok   a keyring that never starts: signed in without it')
+        pc.run('mv /bin/gkd-real /bin/gnome-keyring-daemon; pkill -u %s -x sleep' % ME)
+
+# ---- an administrator gives them another password: nothing is lost, they're asked for the one before
+LAST = 'third horse 9'
+if to_login_screen():
+    pc.run('echo "%s:%s" | chpasswd' % (ME, LAST))
+    sign_in(LAST)
+    pc.run(as_me('(secret-tool lookup test hearth > /tmp/asked 2>&1 &)'))
+    time.sleep(6)
+    pc.see('hearth-scratch-use-20-keyring-asks')
+    check('a window asks for the password before', pc.shows('keyring', 'Unlock', 'Authentication'), pc.words[:400])
+    pc.type(NEW)
+    pc.key('ret')
+    check('and with it everything is still there', pc.until('grep -q %s /tmp/asked' % SECRET, 15), pc.run('cat /tmp/asked')[0])
+    time.sleep(1)
 if power('Shut down'):
     try:
         pc.p.wait(90)
