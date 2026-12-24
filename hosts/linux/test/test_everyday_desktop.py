@@ -220,6 +220,18 @@ class Mark(unittest.TestCase):
             self.assertIn('Theme.logo', (SHELL / (f + '.qml')).read_text(), f)
 
 
+class Scale(unittest.TestCase):
+    def test_nothing_lies_over_something_else_at_150(self):
+        """At 125 and 150 % on a 1280 screen the Store's four names ran into each other and the controller's hints lay over Game
+        Mode in quick settings; Capture's hints were under its window buttons at any scale."""
+        one = read('hosts/hearth-ui/apps/store/src/one.rs')
+        bar = one[one.index("fn top_bar<'a>("):]
+        self.assertIn('let switcher = container(sw).width(Length::Shrink)', bar)
+        self.assertIn('under]).width(Length::Shrink)', bar)
+        self.assertIn('&& panel.x >= width + 32', read('hosts/linux/desktop/shell/QuickAccess.qml'))
+        self.assertIn('rightMargin: 22 + (DeskState.firebox ?', read('hosts/linux/desktop/shell/Capture.qml'))
+
+
 class Words(unittest.TestCase):
     def test_how_many_pcs(self):
         """Quick settings said "0 PCs on" and the notifications "1 PC on" at the same time: the one counted this PC."""

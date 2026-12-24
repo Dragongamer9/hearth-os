@@ -1070,10 +1070,11 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
         }
         lab = lab.push(tm(s.word(), f(18.0), if on { tn.text } else { Pal::mix(tn.text, tn.muted, 0.35) }));
         let under = container(Space::new()).width(Length::Fill).height(Length::Fixed(2.0)).style(look::bx(if on { s.colour() } else { Color::TRANSPARENT }, 1.0, None));
-        let item = container(column![container(lab).padding(look::pad(z(10.0), z(20.0), z(8.0), z(20.0))), under]).style(look::bx(if on { Pal::a(Color::WHITE, 0.07) } else { Color::TRANSPARENT }, z(10.0), None));
+        let item = container(column![container(lab).padding(look::pad(z(10.0), z(20.0), z(8.0), z(20.0))), under]).width(Length::Shrink).style(look::bx(if on { Pal::a(Color::WHITE, 0.07) } else { Color::TRANSPARENT }, z(10.0), None));
         sw = sw.push(click(item, Some(Msg::One(M::Src(s)))));
     }
-    let switcher = container(sw).padding(z(6.0)).style(look::bx(Pal::a(Color::WHITE, 0.03), z(14.0), Some((tn.line, 1.0))));
+    // (as wide as its words: the line under each made it share the bar with the search, and at 125 % the names ran into each other)
+    let switcher = container(sw).width(Length::Shrink).padding(z(6.0)).style(look::bx(Pal::a(Color::WHITE, 0.03), z(14.0), Some((tn.line, 1.0))));
     let field = text_input("Search every store at once", &a.one.find)
         .id(FIND_ID)
         .on_input(|s| Msg::One(M::Find(s)))
