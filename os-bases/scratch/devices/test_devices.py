@@ -68,5 +68,31 @@ class Coverage(unittest.TestCase):
                     self.assertTrue(what, alias)
 
 
+class InputRights(unittest.TestCase):
+    """parts.d/98-input-rights.sh: which rules stop the build."""
+
+    def stopped(self, name, rule):
+        with tempfile.TemporaryDirectory() as r:
+            d = r + '/usr/lib/udev/rules.d'
+            os.makedirs(d)
+            for n, text in (('72-hearth-only-pads.rules', '# ours'), (name, rule)):
+                with open(d + '/' + n, 'w') as f:
+                    f.write(text + '\n')
+            p = subprocess.run(['bash', '-euo', 'pipefail', '-c', '. "$1"', 'x', HERE + '/../parts.d/98-input-rights.sh'], env=dict(os.environ, root=r), stdout=subprocess.PIPE)
+            return p.returncode != 0
+
+    def test_what_hands_a_keyboard_to_programs(self):
+        # Handheld Daemon's, which did (83-hhd-user.rules: every PC's built-in keyboard and mouse)
+        self.assertTrue(self.stopped('83-hhd-user.rules', 'KERNELS=="input[0-9]*", SUBSYSTEMS=="input", ATTRS{phys}=="isa0060*", MODE="0666", TAG+="uaccess"'))
+        self.assertTrue(self.stopped('83-x.rules', 'SUBSYSTEM=="input", KERNEL=="event*", TAG+="uaccess"'))
+        self.assertTrue(self.stopped('50-x.rules', 'SUBSYSTEM=="input", KERNEL=="event*", MODE="0664"'))
+        self.assertTrue(self.stopped('50-x.rules', 'SUBSYSTEM=="input", KERNEL=="js[0-9]*", MODE="0666"'))
+
+    def test_what_is_all_right(self):
+        # udev's own, and a controller's raw side after ours
+        self.assertFalse(self.stopped('50-udev-default.rules', 'SUBSYSTEM=="input", GROUP="input"\nSUBSYSTEM=="input", KERNEL=="js[0-9]*", MODE="0664"'))
+        self.assertFalse(self.stopped('83-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
+
+
 if __name__ == '__main__':
     unittest.main()
