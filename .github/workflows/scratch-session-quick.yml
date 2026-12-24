@@ -18,6 +18,7 @@ jobs:
         run: |
           cd os-bases/scratch; f=0
           cargo test --manifest-path init/Cargo.toml > test.log 2>&1 || f=1; tail -170 test.log
+          cargo build --release --manifest-path splash/Cargo.toml --target x86_64-unknown-linux-musl > splash.log 2>&1 || f=1; tail -60 splash.log
           cargo build --release --manifest-path init/Cargo.toml --target x86_64-unknown-linux-musl > build.log 2>&1 || f=1; tail -120 build.log
           ls -la init/target/x86_64-unknown-linux-musl/release/hearth-*; exit $f
   sums:
@@ -33,4 +34,4 @@ jobs:
             case "$u" in *kernel.org/pub/linux*) pub=$(curl -fsSL "$(dirname "$u")/sha256sums.asc" </dev/null | grep -F " $f" || true) ;; esac
             echo "SUM $n $(sha256sum "$f" | cut -d' ' -f1) published: $pub"
           done < want
-# (run again by changing this line: 4)
+# (run again by changing this line: 5)
