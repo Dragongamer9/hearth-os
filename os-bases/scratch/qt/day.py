@@ -254,7 +254,7 @@ def files():
             check('and closes it', pc.until('! findmnt -rno LABEL | grep -q HOLIDAY', 20), where)
             time.sleep(2)
             shot('ejected')
-            check('and says so', pc.shows('safe', 'take it out', 'remove', 'unplug', 'eject'), pc.words[:500])
+            check('and says so', pc.shows('safe', 'can take out', 'remove', 'unplug', 'eject'), pc.words[:500])
     pc.monitor('device_del stick', 1)
     time.sleep(6)
     shot('stick-gone')
@@ -406,16 +406,15 @@ def work():
             time.sleep(6)
             shot('store-getting')
             # the app's own page: Get, beside who it's for
-            b = pc.where('Get', left=pc.w * 0.6, top=pc.h * 0.15, bottom=pc.h * 0.4)
-            if not b:
-                b = pc.where('For me', left=pc.w * 0.6, top=pc.h * 0.15, bottom=pc.h * 0.4)
-                b = b and (b[0] - 86, b[1])
+            # (white on light blue can't be read: it's over the line that says how much there is to download)
+            b = pc.find('MB to download', left=pc.w * 0.6, top=pc.h * 0.2, bottom=pc.h * 0.45)
+            b = b and (pc.w * 0.727, b[1] - 40)
             if check('its page has Get', b is not None, pc.words[:500]):
                 pc.click(*b)
                 time.sleep(8)
                 shot('store-asked')
             got = False
-            for _ in range(12):
+            for _ in range(12 if b else 0):
                 got = pc.until(session_word('flatpak list --app --columns=application | grep -qi openttd'), 60, 10)
                 if got:
                     break
@@ -513,8 +512,8 @@ def looks():
         pc.click(*o)
         time.sleep(4)
         shot('scale-%d-asked' % percent)
-        k = pc.where('Keep')
-        if k:
+        k = pc.where('Keep') or pc.find('Keep', tries=6)      # (a slow machine is still fitting the window; not kept, it goes back by itself)
+        if check('it asks to keep it', k is not None, pc.words[:300]):
             pc.click(*k)
             time.sleep(2)
         t = session('wlr-randr | grep -i scale')[0]
