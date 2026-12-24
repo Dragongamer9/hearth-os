@@ -1080,7 +1080,7 @@ pub fn home(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
     let head = column![
-        title("What do you want on this PC?", f(80.0), tn.text),
+        title("What do you want on this PC?", f(80.0), tn.text).align_x(iced::alignment::Horizontal::Center),
         t("Hearth's own apps, every Flatpak on Flathub and the AppImages on AppImageHub, searched together. Get it with one button; every update comes back here.", f(21.0), tn.muted)
             .align_x(iced::alignment::Horizontal::Center)
             .width(Length::Fixed(z(980.0))),

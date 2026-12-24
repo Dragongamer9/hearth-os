@@ -236,7 +236,8 @@ pub fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
             c = c.push(line);
         }
         // the whole band moves the window (its empty parts: the gaps and around the controls), not only the name
-        ui::drag_band(container(c).padding(look::pad(z(16.0), side(), z(16.0), side())).width(Length::Fill), Msg::Drag, Msg::Maximize)
+        let band = container(c).padding(look::pad(z(16.0), side(), z(16.0), side())).width(Length::Fill);
+        ui::drag_band(band, Msg::Drag, Msg::Maximize)
     })
 }
 

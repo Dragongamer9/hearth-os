@@ -184,8 +184,21 @@ fn head<'a>(a: &'a App, title: &str, big_check: bool) -> E<'a, Msg> {
     let tn = tone(&p);
     let n = a.ready().len() + a.parts_ready();
     let checked = if a.checking { "Checking…".to_string() } else if big_check { format!("Last checked: {}", view::day_time_pub(a.seen.checked)) } else { format!("Checked {}{}", view::ago_pub(a, a.seen.checked), if n > 0 { format!(" · {n} update{}", if n == 1 { "" } else { "s" }) } else { String::new() }) };
-    let check = btn(&p, if a.checking { checking_word(a) } else { "⟳  Check for updates" }, if big_check { B::Primary } else { B::Normal }, big_check, false, (!a.checking).then_some(Msg::TryAgain));
-    let top = row![ts(title.to_string(), f(30.0), tn.text), Space::new().width(Length::Fill), t(checked, f(13.0), tn.muted), gap(z(14.0), 1.0), check].align_y(iced::Center);
+    let title = title.to_string();
+    let top = ui::by_width(move |width| {
+        let word = if a.checking { checking_word(a) } else { "⟳  Check for updates" };
+        let check = btn(&p, word, if big_check { B::Primary } else { B::Normal }, big_check, false, (!a.checking).then_some(Msg::TryAgain));
+        let (name, said) = (ts(title.clone(), f(30.0), tn.text), t(checked.clone(), f(13.0), tn.muted));
+        // One line when all of it fits, measured (red flag 16: at 200 % with the largest text the button ran off the page);
+        // else when it was checked goes under the title.
+        let (size, side, weight) = if big_check { (f(19.0), z(30.0), iced::font::Weight::Bold) } else { (f(16.0), z(20.0), iced::font::Weight::Normal) };
+        let need = ui::text_width(&title, f(30.0), ui::weight(iced::font::Weight::Semibold)) + ui::text_width(&checked, f(13.0), ui::weight(iced::font::Weight::Normal)) + ui::text_width(word, size, ui::weight(weight)) + 2.0 * side + z(28.0) + 8.0;
+        if need <= width {
+            row![name, Space::new().width(Length::Fill), said, gap(z(14.0), 1.0), check].align_y(iced::Center).into()
+        } else {
+            row![column![name, said].width(Length::Fill), gap(z(14.0), 1.0), check].align_y(iced::Center).into()
+        }
+    });
     container(top).padding(look::pad(0.0, 0.0, z(18.0), 0.0)).width(Length::Fill).into()
 }
 
