@@ -149,7 +149,10 @@ def main(argv):
             notify('Playing on %s' % r.get('tv', 'your TV'), 'Sent from this PC through Hearth Link')
         return 0
     except RuntimeError as e:
-        if out_json:
+        if '--list' in argv:
+            # Only a question (Mantel's clipboard, Files and Hearth Browser ask it by themselves, at sign-in too): never a notice.
+            print(json.dumps({'tvs': [], 'error': str(e)}))
+        elif out_json:
             print(json.dumps({'error': str(e)}))
         elif '--list' in argv:
             # only asked which TVs there are (Files and the clipboard do, by themselves): nobody sent anything

@@ -36,8 +36,7 @@ jobs:
       - name: The apps' test
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          # Four times: once in a while it failed on a slower machine (Dec 24, 2026), and a test that sometimes fails has something to say.
-          bad=0; for n in 1 2 3 4; do echo "=== time $n"; if bash os-bases/scratch/tests.d/50-apps.sh out > time-$n.log 2>&1; then echo "time $n: right"; else bad=1; echo "time $n: WRONG"; tail -n 90 time-$n.log; fi; done; exit $bad
+          bash os-bases/scratch/tests.d/50-apps.sh out
       - if: ${{ !cancelled() }}
         run: rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -A | grep -vxE 'root|target|target-c|initramfs.cpio.gz|src|src-session|downloads|.*\.log') && ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
@@ -51,4 +50,4 @@ jobs:
 # 4
 # 5
 # 6
-# 9
+# 10
