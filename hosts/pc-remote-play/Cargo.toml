@@ -31,6 +31,11 @@ iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-s
 serde_json = "1"
 futures = "0.3"
 libc = "0.2"
+# Holding the mouse while a game has it (grab.rs), on the window's own Wayland connection (as Files' dragging out does), or X11.
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+x11rb = { version = "0.13", features = ["xinput"] }
 getrandom = "0.2"
 log = { version = "0.4", features = ["std"] }
 # Steam's public game pictures for the Games page (rustls).

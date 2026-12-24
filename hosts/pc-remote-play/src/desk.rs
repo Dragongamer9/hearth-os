@@ -482,7 +482,7 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         (None, None) => container(Space::new()).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into(),
     };
     let picture: E<'_, Msg> = container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into();
-    let mut layers: Vec<E<'_, Msg>> = vec![over_picture(picture, a.mouse_on)];
+    let mut layers: Vec<E<'_, Msg>> = vec![over_picture(picture, a.mouse_on && !a.menu && !a.bar_asked)];
     let s = &a.stats;
     let glass = Color { a: 0.9, ..Color::from_rgb8(0x17, 0x19, 0x1e) };
     if a.bar || a.shows("bar") || a.shows("stats") {
@@ -556,7 +556,8 @@ fn stream_view(a: &App) -> E<'_, Msg> {
 
 /// The picture with this device's own pointer hidden over it while the mouse plays the PC: the PC's pointer is
 /// already in the picture, so two showed (the owner, Dec 11: "it show my laptops mouse and my connected devices
-/// mouse"). The bar on top still shows this device's pointer for its buttons.
+/// mouse"). It comes back while the guide or the bar he asked for is open (the owner, Dec 24: "the guide honestly would
+/// not be bad if my mouse would show up when its open").
 pub fn over_picture<'a>(picture: E<'a, Msg>, mouse_plays: bool) -> E<'a, Msg> {
     if !hide_pointer(mouse_plays) {
         return picture;
@@ -639,7 +640,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     let mut right = column![
         sec("Controls and sound", 0.0),
         set_row(a, 8, G::Pad, "Controller", "Sent as an Xbox controller; rumble and motion both ways", tog(p.controller, "controller")),
-        set_row(a, 9, G::Mouse, "Mouse for the desktop", "The pointer moves as on the PC (off for games)", segm(&[("auto", "Auto"), ("desktop", "Desktop"), ("games", "Games")], &p.mouse, "mouse")),
+        set_row(a, 9, G::Mouse, "Mouse for the desktop", "Auto: moves as on the PC, and holds the mouse while a game has it", segm(&[("auto", "Auto"), ("desktop", "Desktop"), ("games", "Games")], &p.mouse, "mouse")),
         set_row(a, 10, G::Speaker, "Sound", "Stereo here; surround on a surround setup", dd(sound_l, 180.0, false, Msg::Dd(Some("sound")))),
     ]
     .spacing(8.0)

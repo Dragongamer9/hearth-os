@@ -10,6 +10,7 @@ mod desk_socket;
 mod encode;
 mod gpu;
 mod input;
+mod pointer;
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -397,6 +398,13 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     let mut said_input = false;
     let mut rate = hearth_stream::rate::Rate::new(kbps_max);
     let mut last_key = Instant::now() - Duration::from_secs(10);
+    // Whether a game has the mouse here, for the player's Auto (each message is one small write, so they never mix).
+    if let Ok(mut c) = ctl.try_clone() {
+        pointer::watch(stop.clone(), move |m| {
+            log(&format!("the mouse: {m:?}"));
+            let _ = proto::write_msg(&mut c, &m);
+        });
+    }
     let end = loop {
         let m = match proto::read_msg(&mut reader) {
             Ok(Some(m)) => m,
