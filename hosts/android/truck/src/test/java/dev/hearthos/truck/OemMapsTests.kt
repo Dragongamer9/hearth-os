@@ -40,7 +40,8 @@ class OemMapsTests {
         assertEquals(MAP_PAGE, startPage(music = false, stock = false))
         assertEquals(TOP_CARDS.indexOf("stock"), startPage(music = false, stock = true))
         assertEquals(TOP_CARDS.indexOf("music"), startPage(music = true, stock = false))
-        // both sliders (Drive, Rugged) use the one order
+        // the sliders (Hearth, Drive, Rugged) use the one order
+        assertTrue(src("ui/boards/HearthBoard.kt").contains("TOP_CARDS[p]"))
         assertTrue(src("ui/boards/Drive.kt").contains("TOP_CARDS[p]"))
         assertTrue(src("ui/boards/StyleBoards.kt").contains("TOP_CARDS[p]"))
     }
@@ -49,7 +50,7 @@ class OemMapsTests {
         // a map without the strip is only in a slider (with its own Stock stereo card first) or Map first (button first)
         val boards = File(main, "ui/boards").listFiles()!!.filter { it.extension == "kt" && it.name != "Parts.kt" }
         val without = boards.sumOf { f -> Regex("MapsCard\\([^\\n]*stock = false").findAll(f.readText()).count() }
-        assertEquals("only Drive's slider, Rugged's slider and Map first draw the map without the strip", 3, without)
+        assertEquals("only the sliders (Hearth's, Drive's, Rugged's) and Map first draw the map without the strip", 4, without)
         val mapFirst = src("ui/boards/MoreBoards.kt").let { it.substring(it.indexOf("fun MapFirstBoard"), it.indexOf("fun CockpitBoard")) }
         assertTrue("Map first: Stock stereo is first in its buttons, before Maps ▾", mapFirst.indexOf("StockStereoButton()") in 0 until mapFirst.indexOf("MapButton(\"Maps ▾\")"))
         val parts = src("ui/boards/Parts.kt")

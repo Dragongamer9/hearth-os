@@ -44,7 +44,7 @@ class StyleTest {
 
     @Test fun newSettingsStartAsTheNewLookWithTheStereoBarsHidden() {
         val s = TruckSettings()
-        assertEquals("drive", s.layout)
+        assertEquals("hearth", s.layout)
         assertEquals("auto", s.bar)
         assertEquals("", s.colors)
         assertTrue(s.hideStereoBars)
