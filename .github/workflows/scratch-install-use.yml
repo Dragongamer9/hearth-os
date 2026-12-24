@@ -4,6 +4,7 @@
 name: Hearth from scratch, the installer used
 on:
   workflow_dispatch:
+    inputs: { how: { description: 'keys, pad, touch or mouse alone, as a JSON list', default: '["keys", "pad", "touch", "mouse"]' } }
   push:
     branches: ['hearth/scratch-install']
     paths: ['os-bases/scratch/install/app/src/**', 'os-bases/scratch/install/test/**', 'os-bases/scratch/session/drive_install.py', 'os-bases/scratch/tests.d/72-install-screens.sh', '.github/workflows/scratch-install-use.yml']
@@ -13,7 +14,7 @@ jobs:
   use:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { how: [keys, pad, touch, mouse] } }
+    strategy: { fail-fast: false, matrix: { how: "${{ fromJSON(inputs.how || '[\"keys\", \"pad\", \"touch\", \"mouse\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
@@ -29,7 +30,8 @@ jobs:
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; touch out/initramfs.cpio.gz; df -h . | tail -1
       - name: Used
         run: |
-          if bash os-bases/scratch/tests.d/72-install-screens.sh out ${{ matrix.how }} > used.log 2>&1; then echo "::notice title=${{ matrix.how }}::$(tail -1 used.log)"; grep 'answered every' used.log || true
+          # (the mouse three times: what went wrong with it came and went)
+          if bash os-bases/scratch/tests.d/72-install-screens.sh out ${{ matrix.how == 'mouse' && 'mouse mouse mouse' || matrix.how }} > used.log 2>&1; then echo "::notice title=${{ matrix.how }}::$(tail -1 used.log)"; grep -a 'notch by notch' used.log | cut -c1-900 | sed 's/^/::notice title=the wheel::/' || true
           else cat used.log; { grep -a WRONG used.log; tail -25 used.log; } | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=${{ matrix.how }}::/"; echo; exit 1; fi
       - name: On the draft release hearth-scratch-pictures
         if: always()

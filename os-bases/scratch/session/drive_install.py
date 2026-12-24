@@ -230,6 +230,38 @@ class Installer:
         self.do('back') if self.points else self.press('back')
 
 
+COUNT = r'''
+import glob, os, select, struct, sys, time
+f = [os.open(e, os.O_RDONLY | os.O_NONBLOCK) for e in glob.glob('/dev/input/event*') if open('/sys/class/input/%s/device/name' % e.split('/')[-1]).read().strip() == 'Mouse']
+n, end = 0, time.time() + float(sys.argv[1])
+print('listening', len(f), flush=True)
+while time.time() < end:
+    for x in select.select(f, [], [], 0.2)[0]:
+        b = os.read(x, 24 * 64)
+        n += sum(abs(v) for _, _, t, c, v in struct.iter_unpack('qqHHi', b) if (t, c) == (2, 8))
+print('kernel', n)
+'''
+
+
+def every_notch(app):
+    """The wheel, counted all the way: as the mouse turned it, in the kernel, in the installer, and in how far the page went."""
+    pc, said = app.pc, []
+    pc.run("cat > /run/count.py <<'E'\n%s\nE" % COUNT)
+    x, y, w, h, _ = app.boxes['page']
+    for turn, n in enumerate((-4, 4, -4, 4, -4, 4)):
+        app.settle()
+        was, before = app.stops['tzmore'][1], int(pc.run("grep -c '^wheel' /run/log/installer.log")[0] or 0)
+        pc.run('python3 /run/count.py 4 > /run/count.out 2>&1 & sleep 1')
+        app.hand(*app.unit(x + 45, y + h / 2), 0, n, ms=100)
+        time.sleep(4)
+        app.settle()
+        lines = pc.run("grep '^wheel' /run/log/installer.log | tail -n +%d" % (before + 1))[0].split('\n')
+        heard = sum(abs(float(v)) for l in lines for v in re.findall(r'y: (-?[\d.]+)', l))
+        said.append('%+d: kernel %s, installer %g in %d (%s), page %+d' % (n, ' '.join(re.findall(r'kernel (\d+)', pc.run('cat /run/count.out')[0])), heard, len(lines), lines[-1][:70], app.stops['tzmore'][1] - was))
+    say('the wheel, notch by notch: ' + ' | '.join(said))
+    check('every notch of the wheel moves the page', all(abs(int(s.rsplit(' ', 1)[1])) == 240 for s in said), ' | '.join(said))
+
+
 def finish(pc):
     if pc.p.poll() is None:
         for f in ('/run/log/login.log', '/run/log/greeter.log', '/run/log/installer.log'):
@@ -378,6 +410,8 @@ for _ in range(12):
     time.sleep(0.5)
     app.settle()
 check('all the time zones come', sum(n.startswith('tz-') for n in app.here) > 40, len(app.here))
+if HOW == 'mouse':
+    every_notch(app)
 app.do('rg-Europe')
 app.do('tz-Europe/Andorra')
 shot('6-time-all')
