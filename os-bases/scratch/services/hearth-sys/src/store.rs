@@ -1,4 +1,4 @@
-//! Where choices are kept: /var/lib/hearth/system. Written to a new file, put on the disk, then swapped in; the one
+//! Where choices are kept: /etc (hearth-init keeps its changes on the data partition) and /var/lib/hearth/system. Written to a new file, put on the disk, then swapped in; the one
 //! before stays as .bak. Tests use a folder of their own (HEARTH_SYS_ROOT stands in for /).
 
 use std::io::Write;
@@ -14,9 +14,12 @@ pub fn at(path: &str) -> PathBuf {
     }
 }
 
+/// Where a choice is kept: what other programs read in /etc is there (one place, which the installer writes too), the rest
+/// in DIR.
 pub fn file(name: &str) -> PathBuf {
-    at(DIR).join(name)
+    at(if ETC.contains(&name) { "/etc" } else { DIR }).join(name)
 }
+const ETC: [&str; 5] = ["localtime", "hostname", "locale.conf", "vconsole.conf", "machine-info"];
 
 pub fn write(path: &Path, text: &str) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;

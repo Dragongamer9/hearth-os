@@ -34,6 +34,13 @@ done
 if [ -x "$sys/usr/bin/bash" ]; then rm -f "$root/bin/bash"; cp -a "$sys/usr/bin/bash" "$root/bin/bash"; "$strip64" "$root/bin/bash"; fi
 # glibc's own small tools Steam's scripts ask (which libraries are there, which languages).
 for b in getconf getent iconv locale ldd; do if [ -e "$sys/usr/bin/$b" ] && [ ! -e "$root/bin/$b" ]; then cp -a "$sys/usr/bin/$b" "$root/bin/"; fi; done
+# ldd asks each loader in its list, and glibc's build guessed the 32-bit one beside the 64-bit one in /usr/lib, where it isn't:
+# every 32-bit program was "not a dynamic executable", and Steam said at each start that 32-bit libc.so.6 is missing (in a
+# window that waits for a click, once GTK 3 is there).
+if [ -e "$root/bin/ldd" ]; then
+  sed -i 's|^RTLDLIST=.*|RTLDLIST="/lib/ld-linux.so.2 /lib64/ld-linux-x86-64.so.2"|' "$root/bin/ldd"
+  grep -qx 'RTLDLIST="/lib/ld-linux.so.2 /lib64/ld-linux-x86-64.so.2"' "$root/bin/ldd" || { echo "error: ldd's list of loaders isn't where it was"; exit 1; }
+fi
 for d in sbin usr/sbin; do if [ -e "$sys/$d/ldconfig" ] && [ ! -e "$root/sbin/ldconfig" ]; then cp -a "$sys/$d/ldconfig" "$root/sbin/"; fi; done
 # American English, which Steam asks for (the qt part makes it and the others; the same place).
 if [ ! -d "$root/usr/lib/locale/en_US.utf8" ] && [ ! -e "$root/usr/lib/locale/locale-archive" ]; then

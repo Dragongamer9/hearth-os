@@ -335,6 +335,72 @@ pub fn brightnessctl(args: &[String]) -> R {
     Ok(())
 }
 
+/// The name servers in use (NetworkManager's resolv.conf), the way resolvectl says it. Nothing is kept between questions here,
+/// so there's nothing to forget (flush-caches).
+pub fn resolvectl(args: &[String]) -> R {
+    use crate::mdns::{route, routes, ROUTES};
+    // Names one device answers for (Hearth Link: `dns DEVICE SERVER`, `domain DEVICE ~hearth`, `revert DEVICE`).
+    if let (Some(what @ ("dns" | "domain" | "default-route" | "revert")), Some(dev)) = (args.first().map(String::as_str), args.get(1)) {
+        if dev.contains('/') || dev.starts_with('.') || !std::path::Path::new("/sys/class/net").join(dev).exists() {
+            return Err(format!("Failed to resolve interface \"{dev}\": No such device"));
+        }
+        let f = std::path::Path::new(ROUTES).join(dev);
+        let mut r = route(dev, &std::fs::read_to_string(&f).unwrap_or_default());
+        match (what, &args[2..]) {
+            ("revert", _) => {
+                let _ = std::fs::remove_file(&f);
+                return Ok(());
+            }
+            // Which device answers for the names nobody claims: the ones that say "~." (NetworkManager's come after).
+            ("default-route", _) => return Ok(()),
+            ("dns", []) => {
+                println!("Link ({dev}): {}", r.server.map(|s| s.to_string()).unwrap_or_default());
+                return Ok(());
+            }
+            ("domain", []) => {
+                println!("Link ({dev}): {}", r.names.join(" "));
+                return Ok(());
+            }
+            ("dns", [s, ..]) => r.server = Some(s.parse().or_else(|_| s.parse().map(|a: std::net::IpAddr| (a, 53).into())).map_err(|_| format!("{s} isn't a server's address"))?),
+            (_, names) => {
+                if names.iter().any(|n| !n.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.~".contains(&b))) {
+                    return Err("that isn't a name".into());
+                }
+                r.names = names.to_vec();
+            }
+        }
+        std::fs::create_dir_all(ROUTES).map_err(|e| e.to_string())?;
+        let t = format!("{}names {}\n", r.server.map(|s| format!("server {s}\n")).unwrap_or_default(), r.names.join(" "));
+        let new = std::path::Path::new(ROUTES).with_extension(format!("new-{}", std::process::id()));
+        return std::fs::write(&new, t).and_then(|_| std::fs::rename(&new, &f)).map_err(|e| e.to_string());
+    }
+    match args.first().map(String::as_str) {
+        None | Some("status" | "dns") => {
+            println!("Global: {}", name_servers(&store::read(&store::at("/etc/resolv.conf"))).join(" "));
+            for r in routes() {
+                println!("Link ({}): {}", r.device, r.server.map(|s| s.to_string()).unwrap_or_default());
+            }
+            Ok(())
+        }
+        Some("flush-caches") => Ok(()),
+        Some("query") if args.len() > 1 => {
+            let o = std::process::Command::new("/bin/getent").args(["ahosts", &args[1]]).output().map_err(|e| e.to_string())?;
+            let mut a: Vec<String> = String::from_utf8_lossy(&o.stdout).lines().filter_map(|l| l.split_whitespace().next().map(str::to_string)).collect();
+            a.dedup();
+            if a.is_empty() {
+                return Err(format!("{}: resolve call failed: '{}' not found", args[1], args[1]));
+            }
+            a.iter().for_each(|x| println!("{}: {x}", args[1]));
+            Ok(())
+        }
+        _ => Err("resolvectl dns [DEVICE [SERVER]] | domain DEVICE [~NAME...] | revert DEVICE | flush-caches | query NAME".into()),
+    }
+}
+
+pub fn name_servers(conf: &str) -> Vec<String> {
+    conf.lines().filter_map(|l| l.trim().strip_prefix("nameserver ")).map(|s| s.trim().to_string()).collect()
+}
+
 pub fn udisksctl(args: &[String]) -> R {
     const D: &str = "org.freedesktop.UDisks2";
     let (mut dev, mut file, mut opts, mut ro, mut ask, mut force) = (None, None, None, false, true, false);
@@ -431,6 +497,11 @@ mod tests {
         assert_eq!(brightness("+10%", 950, 1000), Some(1000));
         assert_eq!(brightness("120", 0, 1000), Some(120));
         assert_eq!((brightness("x", 1, 2), brightness("", 1, 2)), (None, None));
+    }
+
+    #[test]
+    fn name_servers_in_use() {
+        assert_eq!(name_servers("# made by NetworkManager\nsearch lan\nnameserver 192.168.1.1\nnameserver fe80::1%eth0\n"), ["192.168.1.1", "fe80::1%eth0"]);
     }
 
     #[test]

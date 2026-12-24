@@ -9,3 +9,6 @@ libtool
 autoconf-archive
 gtk-doc-tools
 unzip
+libgcrypt20-dev
+cmake
+autopoint
