@@ -213,6 +213,52 @@ fn installer_app(env: &str) -> Option<Child> {
     }
 }
 
+/// The start-up picture behind each window manager that starts (hearth-splash desktop), so the screen isn't black while the login
+/// screen or the desktop loads on it. It ends by itself once that's up.
+struct Behind(std::sync::Arc<std::sync::Mutex<Vec<Child>>>);
+
+impl Behind {
+    fn start(on: bool) -> Behind {
+        let running = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Child>::new()));
+        let mine = running.clone();
+        if on {
+            std::thread::spawn(move || {
+                let mut seen = Vec::new();
+                loop {
+                    for s in sockets(Path::new("/run/user")) {
+                        let id = std::fs::metadata(&s).map(|m| (std::os::unix::fs::MetadataExt::dev(&m), std::os::unix::fs::MetadataExt::ino(&m))).ok();
+                        if id.is_none() || seen.contains(&id) {
+                            continue;
+                        }
+                        seen.push(id);
+                        if let Ok(c) = Command::new("/bin/hearth-splash").arg("desktop").arg(&s).stdin(Stdio::null()).stdout(Stdio::null()).spawn() {
+                            mine.lock().unwrap_or_else(|e| e.into_inner()).push(c);
+                        }
+                    }
+                    mine.lock().unwrap_or_else(|e| e.into_inner()).retain_mut(|c| matches!(c.try_wait(), Ok(None)));
+                    std::thread::sleep(Duration::from_millis(60));
+                }
+            });
+        }
+        Behind(running)
+    }
+
+    /// Takes it away now.
+    fn clear(&self) {
+        for mut c in self.0.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+}
+
+/// The Wayland sockets in everybody's runtime folders.
+fn sockets(users: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(users).into_iter().flatten().flatten().flat_map(|u| std::fs::read_dir(u.path()).into_iter().flatten().flatten()).filter(|e| std::os::unix::fs::FileTypeExt::is_socket(&match e.file_type() { Ok(t) => t, Err(_) => return false }) && e.file_name().to_string_lossy().starts_with("wayland-")).map(|e| e.path()).collect();
+    v.sort();
+    v
+}
+
 /// Marks left by the try before don't count.
 fn forget() {
     for e in std::fs::read_dir("/run/user").into_iter().flatten().flatten() {
@@ -333,6 +379,7 @@ fn main() {
         let _ = std::os::unix::fs::chown("/run/log/greeter.log", Some(g.uid), Some(g.gid));
     }
     let mut quick = 0;
+    let behind = Behind::start(way != Way::Text);
     loop {
         let (env, words) = drawing(way, &driver);
         write(ENV, &env);
@@ -340,8 +387,12 @@ fn main() {
         let auto = if installer || way == Way::Text { None } else { accounts::auto_sign_in(Path::new("/etc")) };
         write(CONF, &config(way, auto.as_ref(), installer));
         forget();
-        // The start-up picture goes just before the login screen (or the desktop) comes: only one can have the screen.
-        let _ = Command::new("/bin/pkill").args(["-x", "hearth-splash"]).stderr(Stdio::null()).status();
+        // The start-up picture goes by itself when a window manager takes the screen, and has one of its own there until the
+        // login screen (or the desktop) is up. Text can't be read behind it.
+        behind.clear();
+        if way == Way::Text {
+            let _ = Command::new("/bin/pkill").args(["-x", "hearth-splash"]).stderr(Stdio::null()).status();
+        }
         say(&match (way, &auto) {
             (Way::Text, _) => "a text sign-in".to_string(),
             (_, _) if installer => format!("the installer, drawn {words}"),
@@ -383,6 +434,7 @@ fn main() {
                         say(&format!("{what} says it's ready after {} s", begun.elapsed().as_secs()));
                     }
                     if !looked {
+                        behind.clear(); // what's looked at is what's there, not the picture behind it
                         match look(&runtime) {
                             Look::Drawn => {
                                 looked = true;
@@ -464,6 +516,19 @@ mod tests {
         assert!(config(Way::Text, None, false).contains("agreety"));
         let i = config(Way::Card, None, true);
         assert!(i.contains("hearth-greeter-start installer") && !i.contains("root"), "the installer's window manager isn't root: {i}");
+    }
+
+    #[test]
+    fn only_wayland_sockets_get_the_picture() {
+        let d = std::env::temp_dir().join(format!("hearth-login-sockets-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("1000")).unwrap();
+        std::fs::write(d.join("1000/wayland-0.lock"), "").unwrap();
+        std::fs::write(d.join("1000/wayland-1"), "a file, not a socket").unwrap();
+        let _bus = std::os::unix::net::UnixListener::bind(d.join("1000/bus")).unwrap();
+        assert!(sockets(&d).is_empty());
+        let _w = std::os::unix::net::UnixListener::bind(d.join("1000/wayland-0")).unwrap();
+        assert_eq!(sockets(&d), vec![d.join("1000/wayland-0")]);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]
