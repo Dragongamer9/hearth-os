@@ -1,0 +1,55 @@
+# The session part of Hearth from scratch: its recipes tried with this machine's own compiler and C library (the same versions as
+# Hearth's), while Hearth's toolchain is being built elsewhere. It finds a recipe's mistakes in minutes; nothing of it is used.
+name: Hearth from scratch, session recipes tried
+on:
+  push:
+    branches: ['hearth/scratch-session']
+    paths: ['.github/workflows/scratch-session-try.yml']
+concurrency: { group: scratch-session-try, cancel-in-progress: true }
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bison flex gettext xsltproc texinfo m4 ninja-build libwayland-bin libwayland-dev libexpat1-dev librsvg2-bin python3-mako python3-yaml python3-packaging python3-pip gawk gperf libglib2.0-dev-bin >/dev/null
+          sudo pip install --break-system-packages -q 'meson>=1.8'
+          for l in os-bases/scratch/apt.d/*.list; do sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
+          curl -fsSL https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.24.0/downloads/wayland-1.24.0.tar.xz | tar -C /tmp -xJ && cd /tmp/wayland-1.24.0
+          meson setup build -Dlibraries=false -Dscanner=true -Ddocumentation=false -Dtests=false -Ddtd_validation=false --prefix=/usr >/dev/null && sudo ninja -C build install >/dev/null
+      - name: A stand-in toolchain (Ubuntu's)
+        run: |
+          s=$PWD/out/toolchain/sysroot; mkdir -p $s/usr/lib $s/usr/lib64 $s/usr/bin out/toolchain/bin debs; ln -s usr/lib $s/lib; ln -s usr/lib64 $s/lib64
+          (cd debs && apt-get download -qq libc6 libc6-dev linux-libc-dev libgcc-13-dev libstdc++-13-dev libstdc++6 libgcc-s1 libcrypt1 libegl-dev libegl1 mesa-common-dev libgles-dev libgles2 libglvnd0 libgl-dev libgbm-dev libgbm1 libegl-mesa0
+           for d in *.deb; do dpkg-deb --fsys-tarfile $d | tar -x --keep-directory-symlink -C $s; done)
+          mkdir -p $s/usr/lib/pkgconfig; for p in egl glesv2 gbm gl; do cp $s/usr/lib/x86_64-linux-gnu/pkgconfig/$p.pc $s/usr/lib/pkgconfig/; done
+          for t in gcc g++ ar ranlib strip readelf nm objcopy objdump ld as; do ln -s "$(command -v $t)" out/toolchain/bin/x86_64-hearth-linux-gnu-$t; done
+      - name: The recipes, going on past one that fails
+        run: |
+          cd os-bases/scratch/recipes; keep='kernel-headers|udev|libxcrypt|libcap|attr|acl|xorgproto|xcb-proto|libXau|libXdmcp|libxcb|xtrans|libX11|libXext|libXfixes|libXrender|libXrandr|libxshmfence|openssl|wayland|wayland-protocols|libxkbcommon|xkeyboard-config|freetype|mtdev|libevdev|libinput|seatd|cairo|pango|libxml2|libpng|harfbuzz|fribidi|fontconfig|xcb-util|xcb-util-wm|xcb-util-errors|xcb-util-renderutil|libdisplay-info|libXcomposite|hwdata|pixman|zlib|expat|libffi|libdrm|dbus|pcre2|glib|util-linux|ncurses'
+          sed -i -E "/^($keep) /!d" list list.d/[124]*.list; rm -f list.d/35* list.d/[5-9]*; sed -i -E '/^(xwayland|shadow) /d' list.d/30-session.list; mv list.d/40-games.list list.d/28-games.list
+          cd "$GITHUB_WORKSPACE"; lost=""
+          for _ in $(seq 40); do
+            os-bases/scratch/cbase.sh out > try.log 2>&1 && break
+            n=$(grep -E '^::group::[a-zA-Z][^ ]* [0-9]' try.log | tail -1 | sed 's/::group:://;s/ .*//'); lost="$lost $n"
+            echo "########## $n"; grep -n '^error' -A25 try.log | head -60 | cut -c1-600; tail -30 try.log | cut -c1-300; ls -t out/src/*.tar.* | head -1 | xargs -I{} sh -c 'ls -la {}; file {}; gzip -dc {} | sha256sum; gzip -dc {} | tar t | head -3; head -c 300 {} | strings | head -5'
+            [ "$n" != the ] || exit 1
+            sed -i "/^$n /d" os-bases/scratch/recipes/list os-bases/scratch/recipes/list.d/*.list
+          done
+          grep -v '^::' try.log | tail -60; echo "TRIED: failed:$lost"
+          [ -z "$lost" ]
+# (run again by changing this line: 7)
+      - name: greetd, sudo-rs, Firebox and labwc
+        if: ${{ !cancelled() }}
+        env: { LIBCLANG_PATH: /usr/lib/llvm-18/lib }
+        run: |
+          sudo apt-get install -y -qq libclang-18-dev clang-18 hwdata >/dev/null
+          out=$PWD/out here=$PWD/os-bases/scratch repo=$PWD sys=$PWD/out/sysroot; ses=$here/session sstrip=strip CT=x86_64-unknown-linux-gnu
+          # Xwayland's own file isn't built here: what the window managers ask of it is only that it's there
+          mkdir -p $sys/usr/lib/pkgconfig; printf 'prefix=/usr\nxwayland=/usr/bin/Xwayland\nhave_listenfd=true\nhave_initfd=true\nhave_no_touch_pointer_emulation=true\nhave_force_xrandr_emulation=true\nhave_enable_ei_portal=true\nName: Xwayland\nDescription: X\nVersion: 24.1.8\n' > $sys/usr/lib/pkgconfig/xwayland.pc
+          eval "$(sed -n '/^cbuild() {/,/^}/p' $here/build.sh)"
+          set -e; . $ses/programs.sh; ls -la out/ses-bin; grep -h "was built with" -r out/ses-*.log || true

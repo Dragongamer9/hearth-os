@@ -1,0 +1,25 @@
+# Game controllers for whoever is at the PC (Hearth's own; the same access Valve's steam-devices gives): their raw HID
+# side (gyro, paddles, lights, rumble), Steam's virtual controller, and Valve's receivers over USB. udev gives "uaccess"
+# to the person signed in (logind). Only controllers: never a keyboard's raw side, which would let a program read typing.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+KERNEL=="uhid", SUBSYSTEM=="misc", GROUP="input", MODE="0660"
+# Valve: Steam Controller, Steam Deck, Steam Frame's and the Index's parts, receivers
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="28de", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="*:28DE:*", MODE="0660", TAG+="uaccess"
+# Makers whose HID devices here are controllers, over USB (idVendor) and Bluetooth (bus 0005): Sony, Nintendo, Microsoft's
+# pads (by product), 8BitDo, Hori, PowerA, PDP, Nacon, Flydigi, GameSir
+KERNEL=="hidraw*", ATTRS{idVendor}=="054c|057e|2dc8|0f0d|20d6|0e6f|146b|04b4|3537", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0005:054C:*|0005:057E:*|0005:2DC8:*", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="028e|02d1|02dd|02e0|02ea|02fd|0b00|0b05|0b12|0b13|0b20|0b22", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0005:045E:02E0.*|0005:045E:02FD.*|0005:045E:0B05.*|0005:045E:0B13.*|0005:045E:0B20.*|0005:045E:0B22.*", MODE="0660", TAG+="uaccess"
+# Makers that make keyboards too, by product: Razer's and Thrustmaster's pads, and handhelds' own controllers (ROG Ally,
+# Ally X, Legion Go, Legion Go S, MSI Claw)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="1000|1004|1007|1008|1009|100a|1100", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="044f", ATTRS{idProduct}=="d00e|d020", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1abe|1b4c", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="17ef", ATTRS{idProduct}=="6182|6183|6184|6185|61eb|61ec|61ed|61ee", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e310", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0db0", ATTRS{idProduct}=="1901|1902|1903", MODE="0660", TAG+="uaccess"
+# Memory shared with the screen for programs that draw on the processor (Mesa's software Vulkan in gamescope): the person at the PC.
+KERNEL=="udmabuf", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=udmabuf"

@@ -1,0 +1,6 @@
+# Joins Wi-Fi for NetworkManager (wpa_supplicant), with only the rights it needs.
+if = /bin/wpa_supplicant
+needs = dbus
+run = /bin/hearth-sys run root net_admin,net_raw,chown,dac_override -- /bin/wpa_supplicant -u -s -O /run/wpa_supplicant
+ready = bus fi.w1.wpa_supplicant1
+restart = always

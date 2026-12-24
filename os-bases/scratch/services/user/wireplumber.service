@@ -1,0 +1,4 @@
+# Picks which speaker and microphone are used, and keeps the volume (WirePlumber).
+after = dbus, pipewire
+run = /bin/wireplumber
+restart = always
