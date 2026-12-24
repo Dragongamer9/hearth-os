@@ -33,6 +33,12 @@ if patch -p1 --fuzz=2 --dry-run < "$repo/hosts/gamescope-hearth/gamescope-hearth
 else
   echo "::warning title=gamescope::Hearth's cooler screen change doesn't fit gamescope $version; built without it: $(tail -2 lease.log | tr '\n' ' ')"
 fi
+# Game Mode fell over (Dec 24, 2026: an assert in wlr_seat_keyboard_notify_enter) when the keyboard went to "no surface": a volume
+# key pressed while nothing had the keyboard, or a window whose own surface hasn't come yet while a game's Vulkan picture stands
+# in for it (games/tests/xnosurface.c). gamescope can't do without this one: if it doesn't fit a new version, look at it
+# (that version may have it fixed). Its sum is here so a change of it builds gamescope again.
+echo "4c15a69cd257abd281bde8e6cccf0d1d9def4c28ad4755b7a6fd3dca54682f1e  $here/recipes/patches/gamescope-no-surface.patch" | sha256sum -c - >/dev/null || { echo "error: write gamescope-no-surface.patch's new sha256 into gamescope.sh"; exit 1; }
+patch -p1 --fuzz=0 < "$here/recipes/patches/gamescope-no-surface.patch" || { echo "error: gamescope-no-surface.patch doesn't fit gamescope $version"; exit 1; }
 # shellcheck disable=SC2086
 if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR meson setup build --cross-file "$cross" --prefix=/usr --libdir=lib --buildtype=release --force-fallback-for=wlroots,libliftoff,vkroots $args > setup.log 2>&1; then
   echo "error: gamescope's meson setup failed:"; tail -30 setup.log; tail -25 build/meson-logs/meson-log.txt; exit 1

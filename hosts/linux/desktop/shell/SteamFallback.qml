@@ -24,7 +24,7 @@ PanelWindow {
     // the card says what to do and opens Steam.
     readonly property bool firstTime: /^(Nobody is signed in to Steam|Steam isn't set up)/.test(reason)
     readonly property var items: (firstTime ? [{ icon: "pad", label: "Open Steam", sub: "Sign in once, then pick Game Mode on the taskbar or the power menu", cmd: "open-steam" }] : [])
-        .concat(reason !== "" ? [{ icon: "pad", label: "Try Steam Game Mode again", sub: "Steam's gamepad screens, like SteamOS", cmd: "steam" }] : [])
+        .concat(reason !== "" && !firstTime ? [{ icon: "pad", label: "Try Steam Game Mode again", sub: "Steam's gamepad screens, like SteamOS", cmd: "steam" }] : [])
         .concat(hearthReason !== "" ? [{ icon: "pad", label: "Try Hearth Game Mode again", sub: "Hearth's own Game Mode, the one you picked", cmd: "hearth" }] : [])
         .concat([{ icon: "close", label: "Stay in Desktop Mode", sub: "Game Mode on the taskbar or the power menu tries again any time", cmd: "" }])
     function pick(i) {

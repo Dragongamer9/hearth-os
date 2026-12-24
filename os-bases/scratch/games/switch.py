@@ -21,12 +21,17 @@ UP = '/run/user/1000/hearth-shell-up'
 WHY = '/run/user/1000/hearth-steam-mode-failed'
 LOG = '/home/%s/.local/share/nimbus/session.log' % ME
 STAND_IN = r'''#!/bin/sh
-# stands in for Steam (a test): a window, then what Steam's "Switch to Desktop" runs
+# stands in for Steam (a test): a window, what a game would find (sound, a controller), then what Steam's "Switch to Desktop"
+# runs. It doesn't end by itself, as Steam doesn't when it hangs: Hearth has to get everybody back to the desktop.
 echo "stand-in $*" >> $HOME/steam-calls
 case "$*" in *-gamepadui*) ;; *) exit 0 ;; esac
-/usr/share/hearth/checks.d/games/xwin & w=$!
+/usr/share/hearth/checks.d/games/xwin &
 sleep 6; /usr/share/hearth/checks.d/games/xnames >> $HOME/steam-calls
-sleep 24; steamos-session-select desktop; kill $w; sleep 2
+{ echo "sound: $(timeout 10 pactl info | grep '^Server Name'), $(timeout 10 pactl list short sinks | wc -l) outputs"
+  echo "files: $(ulimit -n)"; echo "displays: $(ls /tmp/.X11-unix | tr '\n' ' ')"
+  [ -w /dev/uinput ] && echo "Steam's own controller: yes" || echo "Steam's own controller: no"
+  for e in /dev/input/event*; do n="$(cat /sys/class/input/${e##*/}/device/name)"; [ -r $e ] && echo "can read: $n" || echo "can't read: $n"; done; } >> $HOME/steam-calls 2>&1
+sleep 20; steamos-session-select desktop; sleep 1000
 '''
 
 pc = Pc('games', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK, GAMES])
@@ -113,11 +118,30 @@ check('gamescope cannot draw: Mantel is told why', bool(why), log[-900:])
 pc.run('mkdir -p /run/games && mount -t ext4 $(blkid -L GAMESTEST) /run/games && chmod 666 /dev/udmabuf')
 conf = '/home/%s/.config/nimbus/session.conf' % ME
 pc.run("mkdir -p $(dirname %s); cp -a %s /tmp/conf 2>/dev/null; printf 'export VK_DRIVER_FILES=/run/games/t/lvp64/lvp.json LD_LIBRARY_PATH=/run/games/t/lvp64\\nNIMBUS_GAMESCOPE_ARGS=\"--backend headless -W 1280 -H 720\"\\n' >> %s; chown -R %s:%s /home/%s/.config/nimbus" % (conf, conf, conf, ME, ME, ME))
-why, log = switch('Game Mode and back', 180)
-calls = pc.run('cat /home/%s/steam-calls' % ME)[0]
-check('Game Mode and back: Steam ran in gamescope, asked for its big screen', '-gamepadui' in calls and 'shown Hearth in gamescope' in calls, calls)
-check('Game Mode and back: "Switch to Desktop" is what ended it', 'desktop asked for' in log, log[-900:])
-check('Game Mode and back: nothing counts as failed', why == '', why)
+# A controller plugged in (made through the kernel's own uinput, named as an Xbox one).
+pc.run("""cat > /tmp/pad.py <<'S'
+import time
+from evdev import AbsInfo, UInput, ecodes as e
+stick = AbsInfo(0, -32768, 32767, 16, 128, 0)
+UInput({e.EV_KEY: [e.BTN_SOUTH, e.BTN_EAST, e.BTN_NORTH, e.BTN_WEST, e.BTN_TL, e.BTN_TR, e.BTN_SELECT, e.BTN_START, e.BTN_MODE, e.BTN_THUMBL, e.BTN_THUMBR],
+        e.EV_ABS: [(e.ABS_X, stick), (e.ABS_Y, stick), (e.ABS_RX, stick), (e.ABS_RY, stick)]}, name='Hearth test pad', vendor=0x045e, product=0x028e, version=0x110)
+time.sleep(100000)
+S
+python3 /tmp/pad.py > /tmp/pad.log 2>&1 &""")
+check('a controller is plugged in', pc.until("grep -qx 'Hearth test pad' /sys/class/input/event*/device/name", 20), pc.run('cat /tmp/pad.log')[0])
+# Twice: into Game Mode, out with Steam's "Switch to Desktop", and the same again.
+for what in ('Game Mode and back', 'Game Mode and back, once more'):
+    pc.run('rm -f /home/%s/steam-calls' % ME)
+    why, log = switch(what, 180)
+    calls = pc.run('cat /home/%s/steam-calls' % ME)[0]
+    say(calls)
+    check(what + ': Steam ran in gamescope, asked for its big screen', '-gamepadui' in calls and 'shown Hearth in gamescope' in calls, calls)
+    check(what + ': there is sound', 'PipeWire' in calls and ', 0 outputs' not in calls, calls)
+    check(what + ': the controller can be read, and no keyboard can', 'can read: Hearth test pad' in calls and "can't read: QEMU Virtio Keyboard" in calls, calls)
+    check(what + ': Steam can make its own controller', "Steam's own controller: yes" in calls, calls)
+    check(what + ': a second display for games, and enough open files', 'X1' in calls and 'files: 524288' in calls, calls)
+    check(what + ': "Switch to Desktop" is what ended it', 'desktop asked for' in log, log[-900:])
+    check(what + ': nothing counts as failed', why == '', why)
 check('nothing of Game Mode is left running', pc.run('pgrep -x gamescope; pgrep -x gamescope-wl')[1] != 0)
 pc.picture('hearth-scratch-games-back')
 finish()
