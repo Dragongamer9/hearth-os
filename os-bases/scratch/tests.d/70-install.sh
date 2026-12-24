@@ -86,7 +86,13 @@ rm -f "$w/small.img"
 # ---- a Chromebook: built-in storage (/dev/mmcblk0), and firmware that won't have anything written in its start-up list. Nothing
 # in the firmware knows Hearth afterwards: it finds EFI/BOOT/BOOTX64.EFI on the drive by itself.
 rm -f "${w:?}/mmc.img" "${w:?}/mmc.vars"; truncate -s 64G "$w/mmc.img"
-esp="$w/usb.img@@1M"
+# (QEMU's pretend card copies a few MB a second: this stick's system goes without the big files nothing here uses)
+find "$out/root" -xdev -type f -size +2M ! -path '*/bin/*' ! -name 'libc.so*' ! -name 'libcrypto*' ! -name 'libpython*' ! -name 'libstdc*' -printf '%P\n' > "$w/big"
+find "$out/root/bin/" "$out/root/usr/bin/" -maxdepth 1 -type f -size +25M ! -name 'python*' -printf '%p\n' 2>/dev/null | sed "s#^$out/root/##" >> "$w/big"
+mksquashfs "$out/root" "$w/little.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -ef "$w/big"
+echo "a system of $(du -m "$w/little.sqfs" | cut -f1) MB for the built-in storage"
+SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb-little.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
+esp="$w/usb-little.img@@1M"
 mcopy -n -i "$esp" ::/hearth/a/cmdline "$w/line.was"
 echo "$(tr -d '\0\n' < "$w/line.was") efi=noruntime" > "$w/line.new"; mcopy -o -i "$esp" "$w/line.new" ::/hearth/a/cmdline
 steps put-mmc < <(cat <<'S'
@@ -102,10 +108,9 @@ hearth-install run < /run/plan.json || exit 1
 S
 )
 plan whole /dev/mmcblk0 "" | sed 's#America/Chicago#Australia/Adelaide#' > "$w/put-mmc.d/plan.json"; pack put-mmc
-SECONDS_MOST=1200 VARS="$w/mmc.vars" "$here/run-disk.sh" "$w/usb.img" "$w/put-mmc" "$w/put-mmc.steps" -device sdhci-pci -drive file="$w/mmc.img",format=raw,if=none,id=mmc -device sd-card,drive=mmc || fail "installing on built-in storage"
+SECONDS_MOST=1200 VARS="$w/mmc.vars" "$here/run-disk.sh" "$w/usb-little.img" "$w/put-mmc" "$w/put-mmc.steps" -device sdhci-pci -drive file="$w/mmc.img",format=raw,if=none,id=mmc -device sd-card,drive=mmc || fail "installing on built-in storage"
 has put-mmc UNKNOWN-ZONE-REFUSED; has put-mmc "the PC's start-up list wasn't changed"
 has put-mmc '"disk":"/dev/mmcblk0","entry":false'
-mcopy -o -i "$esp" "$w/line.was" ::/hearth/a/cmdline
 sfdisk --verify "$w/mmc.img" | grep -q 'No errors' || fail "the built-in storage's partition table"
 for f in EFI/BOOT/BOOTX64.EFI EFI/Hearth/hearth-boot.efi hearth/a/linux.efi hearth/a/cmdline; do
   mcopy -n -i "$w/mmc.img@@1M" "::/$f" "$w/mmc-$(basename "$f")" || fail "$f isn't on the drive"; done
@@ -124,7 +129,7 @@ has mmc "STARTED-FROM: mmcblk0"
 rm -f "${w:?}/mmc.vars"
 VARS="$w/mmc.vars" "$here/run-disk.sh" "$w/mmc.img" "$w/unlisted" "$w/mmc.steps" || fail "starting with nothing in the PC's start-up list"
 has unlisted "[hearth-boot] Hearth's boot loader"; has unlisted "STARTED-FROM: vda"
-rm -f "${w:?}/mmc.img" "${w:?}"/mmc-*
+rm -f "${w:?}/mmc.img" "${w:?}"/mmc-* "${w:?}/usb-little.img" "${w:?}/little.sqfs"
 
 # ---- next to Windows: its EFI partition, reserved one, C: and recovery, with a stretch of free space before recovery
 win="$w/win.img"; rm -f "${w:?}/win.img" "${w:?}/win.vars"; truncate -s 110G "$win"
