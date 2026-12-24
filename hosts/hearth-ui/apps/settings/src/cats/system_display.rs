@@ -172,9 +172,37 @@ pub fn try_change(_sh: &mut Shared, st: &mut State, changes: Value) -> Task<Msg>
         }
     }
     let all: Vec<String> = prev["outputs"].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
-    st.keep = Some(Keep { prev, names: all, left: 15 });
+    st.keep = Some(Keep::new(prev, all));
     let arg = json!({"outputs": changes}).to_string();
-    exec(Ex::new(screens(&["apply", &arg])).store("screens").fail("That display setting didn't take").secs(40))
+    exec(Ex::new(screens(&["apply", &arg])).store("screens").fail("That display setting didn't take").secs(40)).chain(Task::done(Msg::Look))
+}
+
+/// A window of `win` points on a screen of `screen`: whether all of it can be seen, and whether to make it fill the
+/// screen (it's bigger than the room between the bar and the dock, or so near it that its edge can be under them).
+fn on_screen(win: (f32, f32), screen: (f32, f32)) -> (bool, bool) {
+    (win.0 <= screen.0 + 1.0 && win.1 <= screen.1 + 1.0, win.0 > screen.0 * 0.93 || win.1 > screen.1 * 0.85)
+}
+
+/// After a display change: this window fitted to the screen as it is now. A bigger scale makes the screen smaller in
+/// points while the window keeps its size, so "Keep these settings" was past the edge and nobody could press it.
+pub fn look() -> Task<Msg> {
+    use iced::window;
+    window::latest().and_then(|id| {
+        window::size(id).then(move |s| {
+            let Some(screen) = hearth_ui::app::screen_points() else { return Task::done(Msg::Fits(true, false)) };
+            let (fits, fill) = on_screen((s.width, s.height), screen);
+            if !fill || fits && s.width > screen.0 * 0.98 {
+                return Task::done(Msg::Fits(fits, false));
+            }
+            // (its usual smallest size can be more than there is now)
+            Task::batch([window::set_min_size(id, Some(iced::Size::new(320.0, 240.0))), window::maximize(id, true)]).chain(Task::done(Msg::Fits(false, true)))
+        })
+    })
+}
+
+/// The top of the page, where the question is.
+pub fn to_question() -> Task<Msg> {
+    iced::widget::operation::scroll_to(iced::widget::Id::new(crate::nav::PAGE), iced::widget::operation::AbsoluteOffset { x: None, y: Some(0.0) })
 }
 
 /// Changes that can't leave a screen dark: put on and kept at once.
@@ -204,7 +232,7 @@ pub fn revert(sh: &mut Shared, st: &mut State, by_itself: bool) -> Task<Msg> {
         sh.note = "Went back to the display settings you had: the new ones weren't kept within 15 seconds.".into();
     }
     let arg = k.prev.to_string();
-    exec(Ex::new(screens(&["apply", &arg])).store("screens").fail("Couldn't put the display back").secs(40))
+    exec(Ex::new(screens(&["apply", &arg])).store("screens").fail("Couldn't put the display back").secs(40)).chain(if k.grown { iced::window::latest().and_then(|id| iced::window::maximize(id, false)) } else { Task::none() })
 }
 
 pub fn slider_save(sh: &mut Shared, st: &mut State, k: &'static str) -> Task<Msg> {
@@ -354,7 +382,7 @@ pub fn view(a: &App) -> El<'_> {
     if st.on("arrange") && !others.is_empty() {
         info = info.push(arrange(a, o, others[0]));
     }
-    c = c.push(card(&p, row![boxes, info.width(Length::Fill)].spacing(26.0).align_y(iced::Center)));
+    // First on the page: at a big scale a small screen has room for little more.
     if let Some(kp) = &st.keep {
         c = c.push(card(&p, row![
             column![ts("Keep these display settings?", sz(15.0), p.text), t(format!("Going back to the ones you had in {} s.", kp.left), sz(13.0), p.muted)].spacing(2.0).width(Length::Fill),
@@ -362,6 +390,7 @@ pub fn view(a: &App) -> El<'_> {
             btn(&p, "Go back", Kind::Normal, false, Some(Msg::Revert))
         ].spacing(10.0).align_y(iced::Center)));
     }
+    c = c.push(card(&p, row![boxes, info.width(Length::Fill)].spacing(26.0).align_y(iced::Center)));
     let problem = vs(st.j("screens"), "problem");
     if !problem.is_empty() {
         c = c.push(note(&p, problem, true));
@@ -925,4 +954,17 @@ fn arrange<'a>(a: &'a App, o: &Value, other: &Value) -> El<'a> {
         Msg::Try(Value::Object(ch))
     };
     srow(&p, G::Grid, "Where this screen is", format!("Next to {}, so the pointer goes across where they meet", name_of(other)), choice(&p, ["left", "right", "above", "below"].iter().map(|w| (cap(w), side == *w, place(w))).collect()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::on_screen;
+
+    #[test]
+    fn a_window_a_bigger_scale_made_too_big_fills_the_screen_instead() {
+        assert_eq!(on_screen((1180.0, 680.0), (1024.0, 640.0)), (false, true), "125 % on 1280 x 800");
+        assert_eq!(on_screen((1000.0, 500.0), (1024.0, 640.0)), (true, true), "its edge is under the dock or past the side");
+        assert_eq!(on_screen((1024.0, 520.0), (1024.0, 640.0)), (true, true), "filling it");
+        assert_eq!(on_screen((1180.0, 760.0), (2560.0, 1440.0)), (true, false), "150 % on a 4K TV: left as it is");
+    }
 }
