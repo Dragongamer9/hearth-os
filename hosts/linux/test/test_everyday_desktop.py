@@ -135,6 +135,24 @@ class Settings(unittest.TestCase):
             self.assertNotRegex(read(p), r"come from the Hearth app, which|i2c-dev module is missing", p)
 
 
+    def test_what_a_hearth_without_debian_says(self):
+        """Settings offered a Debian box that can't be there, and said Bazaar installs itself every 15 minutes: not from scratch."""
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d, 'hearth-update')
+            env = dict(os.environ, HOME=d, XDG_DATA_HOME=d, PATH=d + ':' + os.environ['PATH'])
+            said = lambda h: json.loads(subprocess.run([sys.executable, str(SHELL / h), 'status'], capture_output=True, text=True, env=env, timeout=60).stdout.strip().split('\n')[-1])
+            self.assertNotIn('never', said('hearth-debbox'))
+            self.assertFalse(said('hearth-flatpak')['noBazaar'])
+            p.write_text('#!/bin/sh\n')
+            p.chmod(0o755)
+            box, flat = said('hearth-debbox'), said('hearth-flatpak')
+            self.assertTrue(box['never'] and 'Hearth Store' in box['problem'], box)
+            self.assertTrue(flat['noBazaar'] and '15 minutes' not in flat['bazaarMissing'], flat)
+        t = read('hosts/hearth-ui/apps/settings/src/cats/apps/installed.rs')
+        self.assertIn('if gb(f, "noBazaar") {', t)
+        self.assertIn('if !gb(b, "never") {', t)
+
+
 class Look(unittest.TestCase):
     def apply(self, home, mode):
         """theme/apply.sh with a pretend gsettings: what it set, and GTK 3's own file."""

@@ -427,6 +427,15 @@ def box_size():
     return out.strip().splitlines()[0] if code == 0 and out.strip() else ''
 
 
+NEVER = ('Debian packages don\'t install on this Hearth: it isn\'t made from Debian. Look for the app in the Hearth Store, '
+         'which has Flatpak apps and AppImages too.')
+
+
+def from_scratch():
+    """Hearth from scratch (hearth-update, no bootc), which has no box with another Linux in it on purpose."""
+    return bool(shutil.which('hearth-update')) and not shutil.which('bootc')
+
+
 def status(quick=False):
     t = tools()
     user, uid = me(), os.getuid()
@@ -437,7 +446,10 @@ def status(quick=False):
            'image': IMAGE, 'nvidia': has_nvidia(), 'packages': sorted(rec), 'count': len(rec), 'limits': LIMITS}
     if not quick and exists:
         out['size'] = box_size()
-    if not t['distrobox'] or not t['podman']:
+    if from_scratch():
+        out['never'] = True       # (Settings then shows only this, no box to set up, reset or remove)
+        out['problem'] = NEVER
+    elif not t['distrobox'] or not t['podman']:
         out['problem'] = 'Distrobox or podman is missing from this system'
     elif not rootless:
         out['problem'] = ('Your account has no container id range (/etc/subuid), which the box needs. Restarting the PC '
