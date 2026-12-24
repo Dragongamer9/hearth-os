@@ -83,4 +83,17 @@ class StockBarsForGoodTests {
         assertTrue(bars.substring(bars.indexOf("fun bringBack(")).substring(0, 500).contains("forGood = false"))
         assertTrue(bars.substring(bars.indexOf("fun allBack(")).substring(0, 600).contains("byPerson = true"))
     }
+
+    @Test fun theKeeperOutsideHearthTruckHoldsThemOffAndHisTapEndsIt() {
+        // the stereo closes Hearth Truck again and again while the truck turns off, so the setting is held by a loop of its own
+        val k = StockBars.keeperScript()
+        assertTrue(k.contains("setprop ${StockBars.PROP} 0") && k.contains("sleep 5") && !k.contains("setprop ${StockBars.PROP} 1"))
+        assertTrue("it ends when Hearth Truck is removed", k.contains("pm path ${StockBars.APP_PKG}"))
+        val bars = src("data/StockBars.kt")
+        val dog = bars.substring(bars.indexOf("fun startWatchdog("))
+        assertTrue(dog.substring(0, dog.indexOf("\n    }")).contains("stopWatchdog(); startKeeper(); return"))
+        // turning them back on ends the keeper first, or it would undo his tap
+        val on = bars.substring(bars.indexOf("fun onAtRestart("))
+        assertTrue(on.indexOf("sh(KEEPER_STOP") in 0 until on.indexOf("sh(\"setprop"))
+    }
 }

@@ -98,6 +98,21 @@ object StockBars {
     /** The watchdog only exists for "Off while our bar is up"; off for good never has one. */
     fun watchdogWanted(forGood: Boolean): Boolean = !forGood
 
+    const val KEEPER_PID = "/data/local/tmp/hearth-truck-keeper.pid"
+
+    /**
+     * Off for good: a small loop of its own in the stereo's root shell, started with Shizuku, puts the setting back to 0
+     * within 5 seconds whenever the stereo turns it on. It isn't part of Hearth Truck's own process: the stereo closes
+     * apps over and over while the truck is being turned off (the owner's log, Dec 22 to 24), which is just when nothing
+     * else was left to keep it off for the next start. It ends when Hearth Truck is removed, and at his tap.
+     */
+    fun keeperScript(): String =
+        "echo \$\$ > $KEEPER_PID; while pm path $APP_PKG >/dev/null 2>&1 || pm path $APP_PKG.debug >/dev/null 2>&1; do " +
+            "n=0; while [ \$n -lt 120 ]; do [ \"\$(getprop $PROP)\" = 0 ] || setprop $PROP 0; sleep 5; n=\$((n+1)); done; done; rm -f $KEEPER_PID"
+
+    /** Ends the keeper; always before the setting is turned back on, or it would undo his tap. */
+    const val KEEPER_STOP = "[ -f $KEEPER_PID ] && kill \$(cat $KEEPER_PID) 2>/dev/null; rm -f $KEEPER_PID"
+
     /** An automatic restore (not his tap) may only run when the bars aren't off for good. */
     fun mayRestoreByItself(forGood: Boolean): Boolean = !forGood
 
@@ -177,9 +192,12 @@ object StockBars {
     private fun systemUiUp(): Boolean = sh("pidof com.android.systemui", 10).lines().drop(1).any { it.trim().isNotEmpty() && it.trim().first().isDigit() }
 
     fun startWatchdog(was: String?) {
-        if (!watchdogWanted(forGood)) { stopWatchdog(); return }
+        if (!watchdogWanted(forGood)) { stopWatchdog(); startKeeper(); return }
+        sh(KEEPER_STOP, 10)
         sh("[ -f $PID_FILE ] && kill \$(cat $PID_FILE) 2>/dev/null; rm -f $STOP_FILE; setsid sh -c '${watchdogScript(was).replace("'", "'\\''")}' </dev/null >/dev/null 2>&1 &", 10)
     }
+
+    private fun startKeeper() { sh("$KEEPER_STOP; setsid sh -c '${keeperScript().replace("'", "'\\''")}' </dev/null >/dev/null 2>&1 &", 10) }
 
     private fun stopWatchdog() { sh("touch $STOP_FILE; [ -f $PID_FILE ] && kill \$(cat $PID_FILE) 2>/dev/null; rm -f $PID_FILE", 10) }
 
@@ -268,6 +286,7 @@ object StockBars {
     fun onAtRestart(dir: File): String {
         root()?.let { return "Couldn't put them back: $it. Start Shizuku, then tap Bring the stock bars back again." }
         val back = putBack(bootWas(dir))
+        sh(KEEPER_STOP, 10)
         sh("setprop $PROP $back", 10)
         stopWatchdog()
         file(dir).save(JSONObject().put("bootWas", JSONObject.NULL))
@@ -351,6 +370,7 @@ object StockBars {
         val now = prop()
         TruckLog.log("stock bars: off for good ($PROP $was → 0, read back $now)")
         if (now != "0") return "The stereo didn't take the change (it reads ${now.ifBlank { "nothing" }})."
+        startKeeper()
         return FOR_GOOD_WORDS
     }
 
