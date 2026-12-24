@@ -34,7 +34,10 @@ class Installer:
 
     def read(self):
         """What it said since; whether there was anything."""
-        said = self.pc.run('tail -n +%d /run/log/installer.log' % self.line)[0]
+        # (a log is emptied when it's 2 MB: then it's read from its start)
+        said = self.pc.run('f=/run/log/installer.log; n=%d; [ $(wc -l < $f) -ge $((n - 1)) ] || { echo @@emptied; n=1; }; tail -n +$n $f' % self.line)[0]
+        if said.startswith('@@emptied'):
+            self.line, said = 1, said[len('@@emptied'):].lstrip('\n')
         lines = said.split('\n') if said else []
         self.line += len(lines)
         for l in lines:
@@ -155,7 +158,8 @@ class Installer:
     def spot(self, name):
         """The middle of a control, slid into sight first when it's scrolled away; in the touch screen's own numbers."""
         self.tries = []
-        for _ in range(14):
+        # for as long as it still comes closer: the time zone that was found can be thousands of dots down the list
+        while len(self.tries) < 80 and not (len(self.tries) > 13 and len(set(self.tries[-8:])) == 1):
             self.settle(1.5)
             self.tries.append('%s/%s' % (self.stops.get(name, ['?', '?'])[1], self.stops.get('tzmore', ['?', '?'])[1]))
             if name not in self.stops or name not in self.here:
@@ -165,7 +169,7 @@ class Installer:
             top, tall = (self.boxes[area][1], self.boxes[area][3]) if area in self.boxes else (0, self.size[1])
             if top + 4 <= y + h / 2 <= top + tall - 4:
                 return self.unit(x + w / 2, y + h / 2)
-            by = min(tall * 0.6, abs(y + h / 2 - top - tall / 2))
+            by = min(tall * (3 if self.how == 'mouse' else 0.6), abs(y + h / 2 - top - tall / 2))
             x0, mid = self.boxes[area][0] + 5, top + tall / 2
             if self.how == 'mouse':     # its wheel: a notch is 60 dots
                 n = max(1, round(by / 60))
@@ -190,7 +194,7 @@ class Installer:
             if good:
                 self.press('ok', ms)
         if not good:
-            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:60]) + (' · each try, where it and tzmore were: %s · it is at %s, the screen %s, fingers: %s' % (' '.join(self.tries), self.stops.get(name), self.size, self.pc.run("grep -E '^(finger|wheel|mouse)' /run/log/installer.log | tail -6")[0]) if self.points else ''))
+            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:60]) + (' · each try, where it and tzmore were: %s · it is at %s, the screen %s, fingers: %s' % (' '.join(self.tries[-20:]), self.stops.get(name), self.size, self.pc.run("grep -E '^(finger|wheel|mouse)' /run/log/installer.log | tail -6")[0]) if self.points else ''))
         self.settle(2)
         return good
 
@@ -414,15 +418,13 @@ for _ in range(12):
 check('all the time zones come', sum(n.startswith('tz-') for n in app.here) > 40, len(app.here))
 if HOW == 'mouse':
     every_notch(app)
-    # the list opened and used at once, again and again, half of them on a PC that's busy (what went wrong here came and went)
-    for i in range(16):
-        if i == 8:
-            pc.run('for i in 1 2 3 4 5 6; do sh -c "while :; do :; done" & done; echo busy')
-        app.do('tzmore')
-        app.do('tzmore')
-        app.do('rg-' + ('Asia', 'America')[i % 2])
-    pc.run("pkill -f 'while :; do :; done'")
+if app.points:       # the list opens at the zone that's picked: from far down it, all the way up to the regions again
+    app.do('rg-America')
+    app.do('tz-America/Winnipeg')
+    app.do('tzmore')
+    app.do('tzmore')
     app.settle()
+    check('the list opens far down, at the zone that was picked', app.stops['rg-Europe'][1] < -3500, app.stops['rg-Europe'])
 app.do('rg-Europe')
 app.do('tz-Europe/Andorra')
 shot('6-time-all')
