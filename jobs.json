@@ -1088,6 +1088,12 @@
    "do": "adb",
    "timeout": 90,
    "cmd": "id; echo '== prop'; getprop | grep -i -E 'navigationbar|navbar|nav_bar|mainkeys|bottom.?bar'; ls -l --time-style=full-iso /data/property 2>/dev/null; for t in system secure global; do echo \"== $t\"; settings list $t | grep -i -E 'nav|bar|bottom' | cut -c1-200; done; echo '== overlays'; cmd overlay list | grep -i -E 'nav' | head -20; echo '== config'; cmd overlay lookup android android:bool/config_showNavigationBar 2>&1 | head -3; echo '== who'; logcat -d -b all 2>/dev/null | grep -i -E 'show_navigationbar|navigationbar' | cut -c1-240 | tail -30"
+  },
+  {
+   "id": "shizuku-state1",
+   "do": "app",
+   "timeout": 40,
+   "cmd": "echo \"== who\"; id; date; uptime; echo \"== props\"; getprop | grep -i -E 'adb|debuggable|usb.config|navigationbar'; echo \"== settings\"; settings get global adb_enabled; settings get global adb_wifi_enabled; echo \"== port\"; cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | grep -i ':15B3' | head; (echo | nc -w 2 127.0.0.1 5555 >/dev/null 2>&1 && echo open || echo shut-or-no-nc); echo \"== key\"; D=/data/data/dev.hearthos.truck/files; ls -l $D $D/adb* 2>/dev/null | head -40; echo \"== settings kept\"; grep -o -h -E '\"(shizukuNoWifi|shizukuAtStart|stockBarsForGood|stockBarsOffAtRestart|overlayBar|hearthLook|layout)\" *: *[^,}]*' $D/*.json 2>/dev/null; echo \"== log\"; cat $D/*/truck.log.1 $D/truck.log.1 $D/*/truck.log $D/truck.log 2>/dev/null | grep -i -E 'shizuku|fix for good|stock bars|adb|started|CRASH' | cut -c1-260 | tail -60"
   }
  ]
 }
