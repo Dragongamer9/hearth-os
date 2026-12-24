@@ -154,8 +154,10 @@ class Installer:
 
     def spot(self, name):
         """The middle of a control, slid into sight first when it's scrolled away; in the touch screen's own numbers."""
+        self.tries = []
         for _ in range(14):
             self.settle(1.5)
+            self.tries.append('%s/%s' % (self.stops.get(name, ['?', '?'])[1], self.stops.get('tzmore', ['?', '?'])[1]))
             if name not in self.stops or name not in self.here:
                 time.sleep(0.4)
                 continue
@@ -188,7 +190,7 @@ class Installer:
             if good:
                 self.press('ok', ms)
         if not good:
-            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]) + (' · it is at %s, the screen %s, fingers: %s' % (self.stops.get(name), self.size, self.pc.run("grep -E '^(finger|wheel|mouse)' /run/log/installer.log | tail -6")[0]) if self.points else ''))
+            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:60]) + (' · each try, where it and tzmore were: %s · it is at %s, the screen %s, fingers: %s' % (' '.join(self.tries), self.stops.get(name), self.size, self.pc.run("grep -E '^(finger|wheel|mouse)' /run/log/installer.log | tail -6")[0]) if self.points else ''))
         self.settle(2)
         return good
 
@@ -412,6 +414,15 @@ for _ in range(12):
 check('all the time zones come', sum(n.startswith('tz-') for n in app.here) > 40, len(app.here))
 if HOW == 'mouse':
     every_notch(app)
+    # the list opened and used at once, again and again, half of them on a PC that's busy (what went wrong here came and went)
+    for i in range(16):
+        if i == 8:
+            pc.run('for i in 1 2 3 4 5 6; do sh -c "while :; do :; done" & done; echo busy')
+        app.do('tzmore')
+        app.do('tzmore')
+        app.do('rg-' + ('Asia', 'America')[i % 2])
+    pc.run("pkill -f 'while :; do :; done'")
+    app.settle()
 app.do('rg-Europe')
 app.do('tz-Europe/Andorra')
 shot('6-time-all')

@@ -30,8 +30,8 @@ jobs:
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; touch out/initramfs.cpio.gz; df -h . | tail -1
       - name: Used
         run: |
-          # (the mouse three times: what went wrong with it came and went)
-          if bash os-bases/scratch/tests.d/72-install-screens.sh out ${{ matrix.how == 'mouse' && 'mouse mouse mouse' || matrix.how }} > used.log 2>&1; then echo "::notice title=${{ matrix.how }}::$(tail -1 used.log)"; grep -a 'notch by notch' used.log | cut -c1-900 | sed 's/^/::notice title=the wheel::/' || true
+          # (the mouse twice: what went wrong with it came and went)
+          if bash os-bases/scratch/tests.d/72-install-screens.sh out ${{ matrix.how == 'mouse' && 'mouse mouse' || matrix.how }} > used.log 2>&1; then echo "::notice title=${{ matrix.how }}::$(tail -1 used.log)"; grep -a 'notch by notch' used.log | cut -c1-900 | sed 's/^/::notice title=the wheel::/' || true
           else cat used.log; { grep -a WRONG used.log; tail -25 used.log; } | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=${{ matrix.how }}::/"; echo; exit 1; fi
       - name: On the draft release hearth-scratch-pictures
         if: always()
