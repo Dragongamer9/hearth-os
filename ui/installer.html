@@ -557,7 +557,7 @@ function dcard(d, n, one) {
     const bar = parts.length ? `<div class="pbar">${parts.map(p => `<i style="width:${Math.max(.6, p.size / d.size * 100).toFixed(2)}%;background:${colour(kindOf(p))}"></i>`).join('')}</div>` : '<div class="pbar"></div>';
     const legend = sys.length ? sys.map(s => { const p = parts.find(x => x.dev === s.part); return `<span style="--c:${colour(s.kind)}">${esc(s.name)}${p ? ' · ' + gb(p.size) : ''}</span>`; }).join('')
       : parts.length ? '<span>Files, no system found</span>' : '<span>Empty</span>';
-    what = `${bar}<div class="legend">${legend}</div>${d.small ? `<div class="small">Small drive: about ${roomLeft(d)} GB left for your apps and files</div>` : ''}`;
+    what = `${bar}<div class="legend">${legend}</div>${d.small ? `<div class="small">Small drive: about ${roomLeft(d)} GB left free</div>` : ''}`;
   }
   return `<button class="panel dcard ${one ? 'one' : ''} ${S.disk === d.dev ? 'cur' : ''}" data-f data-k="disk-${n}" data-act="act-disk" data-dev="${esc(d.dev)}" ${d.tooSmall ? 'disabled' : ''} ${!d.tooSmall && (S.disk === d.dev || (!S.disk && n === firstUsable())) ? 'data-first' : ''}>
     <span class="ic">${d.tran === 'usb' ? IC.usb : IC.drive}</span><span class="nm">${esc(d.model)}</span><span class="sub">${gb(d.size)} · ${tran} · ${esc(d.dev)}</span>${what}</button>`;
