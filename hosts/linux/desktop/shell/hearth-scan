@@ -41,7 +41,7 @@ def run(cmd, timeout=300):
 
 def need():
     if not shutil.which('scanimage'):
-        raise Fail("scanimage isn't on this system (SANE's tools)")
+        raise Fail("Scanners don't work on this Hearth yet: the part that talks to them (SANE) isn't in it.")
 
 
 def check(device, dpi='150', mode='', source=''):

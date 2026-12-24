@@ -237,8 +237,27 @@ fn guard_mark(app_id: &str) -> Option<String> {
     Some(format!("{rt}/hearth-ui-gpu-starting-{}", app_id.replace('/', "_")))
 }
 
+/// A graphics card to draw with. A virtual machine's one (virtio) doesn't count: its OpenGL draws the apps' icons in the
+/// wrong places or not at all (seen Dec 23, 2026: wgpu's instanced images on virgl), so the processor draws there.
 fn has_render_node() -> bool {
-    std::fs::read_dir("/dev/dri").map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD"))).unwrap_or(false)
+    let nodes = std::fs::read_dir("/dev/dri").map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>()).unwrap_or_default();
+    nodes.iter().filter(|n| n.starts_with("renderD")).any(|n| {
+        let driver = std::fs::read_link(format!("/sys/class/drm/{n}/device/driver")).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        real_card(&driver)
+    })
+}
+
+/// Whether a render node's kernel driver (/sys/class/drm/renderD*/device/driver's target) is a real card's.
+pub fn real_card(driver: &str) -> bool {
+    !driver.rsplit('/').next().unwrap_or("").starts_with("virtio")
+}
+
+#[test]
+fn a_virtual_machines_card_isnt_drawn_with() {
+    assert!(!real_card("../../../../bus/pci/drivers/virtio-pci"));
+    assert!(!real_card("../../../bus/virtio/drivers/virtio_gpu"));
+    assert!(real_card("../../../../bus/pci/drivers/amdgpu"));
+    assert!(real_card(""));
 }
 
 pub fn pick_renderer(app_id: &str) -> (&'static str, String) {
@@ -254,7 +273,7 @@ pub fn pick_renderer(app_id: &str) -> (&'static str, String) {
         _ => {}
     }
     if !has_render_node() {
-        return ("cpu", "no graphics card here (/dev/dri has no render node)".into());
+        return ("cpu", "no graphics card here (/dev/dri has no real card's render node)".into());
     }
     if let Some(m) = guard_mark(app_id) {
         if std::path::Path::new(&m).exists() {
