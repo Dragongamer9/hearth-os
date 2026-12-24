@@ -12,6 +12,11 @@ grep -vE '^\s*(#|$)' "$here/BUILT" | while read -r id name _; do
   else echo "::warning title=Built before::run $id's parts couldn't be used $(tail -2 /tmp/built.log 2>/dev/null)"; fi
   rm -rf /tmp/built
 done
+# Of two kernels' drivers, only the ones of the kernel that stayed (kernel-version).
+v="$(cat "$out/kernel-version" 2>/dev/null)"
+if [ -n "$v" ] && compgen -G "$out/modules/lib/modules/$v*" >/dev/null; then
+  for d in "$out"/modules/lib/modules/*; do case "$(basename "$d")" in "$v"*) ;; *) echo "older drivers put away: $(basename "$d")"; rm -rf "$d" ;; esac; done
+fi
 # WebKitGTK takes hours: it's on the list only when one of those runs built it (scratch-apps.yml does). Without it Hearth's
 # web-view apps are left out, and that's said.
 if ls "$out"/sysroot/.built-webkitgtk-* >/dev/null 2>&1; then cp "$here/apps/webkit.list" "$here/recipes/list.d/55-webkit.list"

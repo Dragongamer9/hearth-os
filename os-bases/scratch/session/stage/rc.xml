@@ -5,6 +5,8 @@
   <focus><followMouse>no</followMouse></focus>
   <keyboard><keybind key="W-F24"><action name="None"/></keybind></keyboard>
   <mouse><context name="Client"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind></context></mouse>
-  <windowRules><windowRule identifier="*" serverDecoration="no"><action name="ToggleFullscreen"/></windowRule></windowRules>
+  <!-- Maximize, not ToggleFullscreen: that one takes full screen away again from a program that asked for it itself. With no bars and no
+       frames here, maximized is the whole screen. -->
+  <windowRules><windowRule identifier="*" serverDecoration="no"><action name="Maximize" direction="both"/></windowRule></windowRules>
   <libinput><device category="default"><tap>yes</tap></device></libinput>
 </labwc_config>
