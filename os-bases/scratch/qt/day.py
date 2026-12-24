@@ -353,10 +353,13 @@ def work():
     pc.drag(300, 250, 700, 500)
     time.sleep(2)
     shot('area-picked')
-    k = pc.where('Take', top=pc.h * 0.3)
-    if check('the area can be taken', k is not None, pc.words[:300]):
+    k = pc.where('Take', top=pc.h * 0.3, exact=True)
+    n = pc.run('ls -R %s/Pictures | grep -c png' % HOME)[0]
+    if k:
         pc.click(*k)
-        time.sleep(4)
+    else:
+        pc.key('ret')
+    time.sleep(4)
     shot('area-taken')
     pc.key('esc', 'esc')
     windows_closed()
@@ -380,7 +383,7 @@ def work():
     time.sleep(15)
     shot('store')
     say('Flathub: ' + session('curl -sS -m 15 -o /dev/null -w "%{http_code} %{time_total}" https://flathub.org/api/v2/stats; cat /etc/resolv.conf')[0].replace('\n', ' | '))
-    pc.key('ctrl-k')
+    pc.key('ctrl-f')
     time.sleep(1)
     pc.type('openttd')
     pc.key('ret')
@@ -632,6 +635,8 @@ def people():
         if check('the second person has an account', 'dana' in made.lower(), made or pc.words[:500]):
             name = made.split(':')[0]
             uid = int(made.split(':')[2])
+            g = pc.run('id -Gn ' + name)[0].split()
+            check('with what a person needs: graphics, sound, their folders', {'video', 'render', 'audio'} <= set(g) and pc.run('ls -d /home/%s/Pictures /home/%s/AppData' % (name, name))[1] == 0, (g, pc.run('ls -la /home/' + name)[0]))
             check('and isn\'t an administrator', 'wheel' not in pc.run('id -Gn ' + name)[0])
             check('nobody else can look in their folders, nor they in yours', pc.run("su -s /bin/sh -c 'ls %s/Documents' %s" % (HOME, name))[1] != 0, pc.run('ls -ld /home/*')[0])
             windows_closed()

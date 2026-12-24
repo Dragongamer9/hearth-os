@@ -4,6 +4,8 @@
 //!                                  the first account of this PC, an administrator. Refused once there's one: that's
 //!                                  Settings' to do then, with an administrator's password.
 //!   hearth-people first --disk DIR the same on a disk being filled: DIR is its data partition's /etc folder
+//!   hearth-people add              (stdin: {"name", "full", "password", "admin"}) another one, for Settings (hearth-admin, which has
+//!                                  asked for an administrator's password): the same groups and folders as the first, theirs alone
 //!   hearth-people list             who has an account (JSON)
 //!   hearth-people signin           how signing in goes (JSON)
 //!   hearth-people signin-from-mark what Settings' switch says (/etc/nimbus/no-autologin) into signin.json
@@ -32,15 +34,46 @@ fn own(p: &Path, uid: u32, gid: u32) {
     }
 }
 
-fn first(etc: &Path, users: &Path) -> ! {
-    if let Some(p) = accounts::people(etc).first() {
-        answer(json!({"error": format!("This PC already has an account ({}).", p.name)}), 1);
-    }
+/// What was typed, on stdin.
+fn asked() -> Value {
     let mut t = String::new();
     if std::io::stdin().take(64 << 10).read_to_string(&mut t).is_err() {
         answer(json!({"error": "Couldn't read what was typed."}), 1);
     }
-    let v: Value = serde_json::from_str(&t).unwrap_or(Value::Null);
+    serde_json::from_str(&t).unwrap_or(Value::Null)
+}
+
+/// Another person on a PC that has one: useradd made an account with none of the groups for graphics, sound and printing,
+/// none of the folders, and the setting that starts Game Mode (Dec 24, 2026).
+fn add(etc: &Path, users: &Path) -> ! {
+    let v = asked();
+    let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
+    let new = New { name: s("name"), full: s("full").trim().to_string(), password: s("password"), admin: v["admin"] == json!(true) };
+    let home = users.join(&new.name);
+    if new.password.is_empty() {
+        answer(json!({"error": "The password is missing."}), 1);
+    }
+    if accounts::name_problem(&new.name).is_none() && std::fs::symlink_metadata(&home).is_ok() {
+        // (somebody's files from before, under another number: never handed to a new person)
+        answer(json!({"error": format!("There's already a folder called {} in Users. Pick another name, or move that folder first.", new.name)}), 1);
+    }
+    let p = match accounts::add(etc, &new) {
+        Ok(p) => p,
+        Err(e) => answer(json!({"error": e}), 1),
+    };
+    let _ = std::fs::create_dir_all(&home);
+    let _ = std::fs::set_permissions(&home, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    let said = layout::person_folders(&home);
+    own(&home, p.uid, p.gid);
+    unsafe { libc::sync() };
+    answer(json!({"ok": true, "user": p.name, "said": said}), 0)
+}
+
+fn first(etc: &Path, users: &Path) -> ! {
+    if let Some(p) = accounts::people(etc).first() {
+        answer(json!({"error": format!("This PC already has an account ({}).", p.name)}), 1);
+    }
+    let v = asked();
     let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
     let mut mode = s("mode");
     if !["auto", "start", "always"].contains(&mode.as_str()) {
@@ -113,6 +146,7 @@ fn main() {
             let users = etc.ancestors().nth(3).map(|d| d.join("home")).unwrap_or_else(|| "/nowhere".into());
             first(&etc, &users)
         }
+        ["add"] if unsafe { libc::geteuid() } == 0 => add(etc, Path::new("/data/home")),
         ["list"] => answer(Value::Array(accounts::people(etc).iter().map(|p| json!({"name": p.name, "full": p.full, "uid": p.uid, "admin": accounts::group("wheel").is_some_and(|w| p.groups.contains(&w))})).collect()), 0),
         ["signin"] => match accounts::sign_in(etc) {
             Some(s) => answer(json!({"mode": s.mode, "user": s.user}), 0),
@@ -133,7 +167,7 @@ fn main() {
             }
         }
         _ => {
-            eprintln!("usage: hearth-people first [--disk ETC] | list | signin | signin-from-mark");
+            eprintln!("usage: hearth-people first [--disk ETC] | add | list | signin | signin-from-mark");
             exit(2)
         }
     }
