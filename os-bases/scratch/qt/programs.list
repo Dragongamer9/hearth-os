@@ -111,7 +111,7 @@ gst-inspect-1.0 apps
 gst-launch-1.0 apps
 kdialog have hearth-ask-file (qt/answers): Hearth Files' own window
 zenity missing kdialog is asked first
-secret-tool missing saved sign-ins of online accounts (needs a keyring service)
+secret-tool have saved sign-ins of online accounts (parts.d/55-keyring.sh)
 udisksctl services
 eject missing discs
 hunspell missing spelling suggestions in search

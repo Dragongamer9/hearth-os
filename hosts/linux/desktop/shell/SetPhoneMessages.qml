@@ -32,7 +32,7 @@ SetPage {
     function when(ms) {
         if (!ms) return "";
         const d = new Date(ms), now = new Date();
-        return d.toDateString() === now.toDateString() ? Qt.formatTime(d, "hh:mm") : Qt.formatDate(d, "d MMM");
+        return d.toDateString() === now.toDateString() ? Settings.timeOfDay(d) : Qt.formatDate(d, "d MMM");
     }
     // `hearth-settings phone-messages:<thread>` opens at that conversation.
     function takeAnchor() { if (/^\d+$/.test(SettingsNav.pageAnchor)) { open = parseInt(SettingsNav.pageAnchor); anchorClear.restart(); messages = []; refresh(); } }

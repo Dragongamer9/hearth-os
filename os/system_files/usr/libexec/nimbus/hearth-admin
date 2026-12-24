@@ -232,7 +232,39 @@ def password():
     r = subprocess.run(['chpasswd'], input=f'{user.pw_name}:{new}\n'.encode(), capture_output=True)
     if r.returncode != 0:
         fail(r.stderr.decode(errors='replace').strip() or 'couldn\'t change the password')
-    print(json.dumps({'ok': True}))
+    print(json.dumps({'ok': True, 'keyring': keyring_follow(user, old, new)}))
+
+
+# GNOME Keyring's own question "change the login keyring's password" (its control socket, as its PAM module asks it): 4 bytes
+# of length, 4 of what's asked, then each text with its length. Run as the person: it answers nobody else.
+KEYRING_CHANGE = r"""
+import json, socket, struct, sys
+path, old, new = json.load(sys.stdin)
+part = lambda t: struct.pack('>I', len(t.encode())) + t.encode()
+body = struct.pack('>I', 2) + part(old) + part(new)
+s = socket.socket(socket.AF_UNIX); s.settimeout(20); s.connect(path)
+s.sendall(b'\0'); s.sendall(struct.pack('>I', len(body) + 4) + body)
+got = b''
+while len(got) < 8:
+    d = s.recv(8 - len(got))
+    if not d: sys.exit(3)
+    got += d
+sys.exit(0 if struct.unpack('>II', got) == (8, 0) else 4)
+"""
+
+
+def keyring_follow(user, old, new):
+    """Your saved passwords open with your sign-in password, so they get the new one too: True, or False when they stay on
+    the one before (nothing is lost: they ask for it at the next sign-in), None when there are none running."""
+    sock = '/run/user/%d/keyring/control' % user.pw_uid
+    if not os.path.exists(sock):
+        return None
+    try:
+        r = subprocess.run([sys.executable, '-I', '-c', KEYRING_CHANGE], input=json.dumps([sock, old, new]).encode(),
+                           capture_output=True, timeout=30, user=user.pw_uid, group=user.pw_gid, extra_groups=[])
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
 
 
 def from_scratch():

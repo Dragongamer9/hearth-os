@@ -945,7 +945,7 @@ fn wago(t_: f64) -> String {
     let d = hearth_ui::time::local(t_ as i64);
     let now = hearth_ui::time::local(hearth_ui::time::now());
     let y = hearth_ui::time::local(hearth_ui::time::now() - 86_400);
-    let hm = format!("{:02}:{:02}", d.hour, d.min);
+    let hm = hearth_ui::time::clock(t_ as i64);
     if d.year == now.year && d.mon == now.mon && d.day == now.day {
         format!("today {hm}")
     } else if d.year == y.year && d.mon == y.mon && d.day == y.day {

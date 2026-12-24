@@ -18,6 +18,16 @@ class TwelveHour(unittest.TestCase):
                         bad.append('%s:%d' % (os.path.basename(f), n))
         self.assertEqual(bad, [])
 
+    def test_lists_follow_the_setting(self):
+        """Files, phone messages and Home server's apps always said 21:40, whatever the clock setting."""
+        bad = []
+        for f in glob.glob(os.path.join(SHELL, '**', '*.qml'), recursive=True):
+            with open(f, encoding='utf-8') as h:
+                for n, line in enumerate(h, 1):
+                    if re.search(r'format(Date)?Time\([^;]*"[^"]*hh:mm', line):
+                        bad.append('%s:%d' % (os.path.basename(f), n))
+        self.assertEqual(bad, [])
+
     def test_the_lock_screen_follows_the_setting(self):
         with open(os.path.join(SHELL, 'Lock.qml'), encoding='utf-8') as h:
             self.assertEqual(h.read().count('Settings.clockTime(new Date())'), 2)
