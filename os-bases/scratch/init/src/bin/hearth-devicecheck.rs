@@ -335,12 +335,18 @@ fn named_rights(path: &Path) -> Vec<(u32, u16)> {
 }
 
 /// hearth-devicecheck access NUMBER yes|no: whether the devices for whoever is at the PC are that person's now, by name (udev's
-/// uaccess and logind), and that a disk and the keyboard never are.
+/// uaccess and logind), and that a disk and a keyboard never are.
 fn access(who: u32, want: bool) -> i32 {
     let mut bad = 0;
     let has = |p: &Path| named_rights(p).iter().any(|(id, r)| *id == who && r & 6 == 6);
     let in_dir = |d: &str, starts: &[&str]| -> Vec<PathBuf> { list(d).iter().filter(|n| starts.iter().any(|s| n.starts_with(s))).map(|n| Path::new(d).join(n)).collect() };
-    let mut theirs = in_dir("/dev/dri", &["card", "renderD"]);
+    // The card's drawing side has no screen to look at: it's for the group "render", which people here are in, and nobody else.
+    for p in in_dir("/dev/dri", &["renderD"]) {
+        let ok = fs::metadata(&p).is_ok_and(|m| Some(m.gid()) == group("render") && m.mode() & 0o777 == 0o660);
+        println!("{} {} is for the group render", if ok { "ok" } else { "WRONG" }, p.display());
+        bad += i32::from(!ok);
+    }
+    let mut theirs = in_dir("/dev/dri", &["card"]);
     theirs.extend(in_dir("/dev/snd", &["control", "pcm"]));
     theirs.push("/dev/uinput".into());
     for p in &theirs {
@@ -354,7 +360,8 @@ fn access(who: u32, want: bool) -> i32 {
     }
     for p in in_dir("/dev", &["vd", "sd", "nvme", "mem", "kmsg"]).into_iter().chain(in_dir("/dev/input", &["event"])) {
         let info = out("/bin/udevadm", &["info", "--query=property", &format!("--name={}", p.display())]);
-        if has(&p) && !info.contains("ID_INPUT_JOYSTICK=1") && !info.contains("ID_INPUT_ACCELEROMETER=1") {
+        // (pads, and buttons that aren't a keyboard's, are theirs: 70-hearth-buttons.rules)
+        if has(&p) && (!p.starts_with("/dev/input") || info.contains("ID_INPUT_KEYBOARD=1")) {
             println!("WRONG {} is handed to whoever is at the PC", p.display());
             bad += 1;
         }
