@@ -779,11 +779,12 @@ impl RunUser {
         let mut by_u = false;
         let mut i = 0;
         while i < args.len() {
+            let word = args[i].as_str();
             let mut value = |what: &str| {
                 i += 1;
                 args.get(i).cloned().ok_or(format!("{what} needs a value"))
             };
-            match args[i].as_str() {
+            match word {
                 "-u" | "--user" => (r.user, by_u) = (value("-u")?, true),
                 "-c" | "--command" => r.command = Some(value("-c")?),
                 "-s" | "--shell" => r.shell = Some(value("-s")?),
