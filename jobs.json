@@ -1102,10 +1102,16 @@
    "cmd": "id; uptime; echo \"== prop\"; getprop | grep -i -E 'navigationbar|navbar|qemu.hw|mainkeys'; echo \"== keeper\"; ps -A -o PID,PPID,USER,ELAPSED,ARGS 2>/dev/null | grep -i -E 'navigationbar|KEEPER|hearthos' | grep -v grep | cut -c1-200; echo \"== ui\"; ps -A -o PID,ELAPSED,ARGS | grep -i -E 'systemui|eventcenter|customerui|btsuite' | cut -c1-160; dumpsys window windows 2>/dev/null | grep -E 'Window #.*(Navigation|StatusBar|Taskbar|bar)' | cut -c1-160; dumpsys window displays 2>/dev/null | grep -i -E 'navigationBars|mHasNavigationBar|init=' | head -8 | cut -c1-220; echo \"== eventcenter\"; dumpsys package $(pm list packages -f 2>/dev/null | grep EventCenter.apk | sed 's/.*=//') 2>/dev/null | grep -i -E 'versionName|userId|sharedUser|BOOT|SHUTDOWN|ACC|Action:' | head -40; echo \"== who\"; logcat -d -b all 2>/dev/null | grep -i -E 'show_navigationbar|navigationbar|NavigationBar.*(add|create|remove)' | cut -c1-240 | tail -40; echo \"== rc\"; grep -r -l -i navigationbar /system/etc/init /vendor/etc/init /product/etc/init /system_ext/etc/init /vendor/bin/*.sh /system/bin/*.sh 2>/dev/null; echo \"== boot\"; logcat -d -b events 2>/dev/null | grep -i -E 'boot_progress|sysui' | head -20 | cut -c1-160"
   },
   {
-   "id": "eventcenter-apk",
-   "do": "file",
-   "path": "/product/app/EventCenter/EventCenter.apk",
-   "timeout": 300
+   "id": "stop-eventcenter-copy",
+   "do": "app",
+   "timeout": 30,
+   "cmd": "cd /data/data/dev.hearthos.truck/files/bridge-outbox && n=0; for f in *.txt; do if head -c 400 \"$f\" | grep -q 'job eventcenter-apk: file'; then rm -f \"$f\"; n=$((n+1)); fi; done; echo \"dropped $n waiting pieces\"; ls | wc -l"
+  },
+  {
+   "id": "eventcenter-words",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "A=/product/app/EventCenter/EventCenter.apk; for x in $(unzip -l $A 'classes*.dex' | awk '{print $4}' | grep dex); do unzip -p $A $x | strings -n 6 2>/dev/null | grep -i -E 'navi.?gation.?bar|navibar|bottom.?bar|SYS_NAVI|hidebar|showbar' | sort -u | cut -c1-160 | head -60; done; echo '== stored'; ls -l /data/data/com.szchoiceway.eventcenter/shared_prefs /data/data/com.szchoiceway.eventcenter/databases 2>/dev/null | head -30; content query --uri content://com.szchoiceway.eventcenter.SysVarProvider/SysVar 2>/dev/null | grep -i -E 'navi|bar' | cut -c1-200 | head -30"
   }
  ]
 }
