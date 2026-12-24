@@ -198,7 +198,7 @@
     },
     'Updates': function (s) {
       var u = T.quick.update;
-      says('Version', 'You pick the version number for each release', 'info', 'Hearth TV ' + (T.n('version') || '1.0'));
+      says('Version', 'On this TV now', 'info', 'Hearth TV ' + (T.n('version') || '1.0'));
       button('Check for updates', ST.asking ? 'Asking GitHub…' : u ? (u.error ? u.error : u.newer ? 'Hearth TV ' + u.latest + ' is ready' : 'You have the newest Hearth TV') : 'Hearth TV updates itself from inside the app', 'download', ST.asking ? 'Checking…' : u && u.newer ? 'Install' : u && u.error ? 'Try again' : u ? 'Up to date' : 'Check', function () {
         if (u && u.newer) { T.installUpdate(); return; }
         ST.asking = true; T.quick.checkUpdate().then(function () { ST.asking = false; redraw(); });
