@@ -89,6 +89,7 @@ fn field_of(name: &str) -> Option<F> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Using {
     Keys,
+    Mouse,
     Pad,
     Finger,
 }
@@ -107,6 +108,8 @@ pub enum Msg {
     Heard(Event, bool),
     Set(F, String),
     Enter,
+    /// The keyboard on the screen, asked for with the mouse (F2 with a real keyboard).
+    Board,
     Pad(Pad),
     PadStill,
     Begin,
@@ -243,6 +246,7 @@ impl App {
         self.still = true;
         self.using = match app::arg("--using").as_deref() {
             Some("pad") => Using::Pad,
+            Some("mouse") => Using::Mouse,
             Some("finger") => Using::Finger,
             _ => Using::Keys,
         };
@@ -532,8 +536,13 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Set(f, v) => a.set(f, v),
         Msg::Enter => return press(a),
+        Msg::Board => {
+            if a.osk.is_none() && a.at == At::You && a.modal.is_none() {
+                a.open_osk(field_of(&a.focus).unwrap_or(F::Full));
+            }
+        }
         Msg::Touch(Touch::Down(n, finger)) => {
-            using(a, if finger { Using::Finger } else { Using::Keys });
+            using(a, if finger { Using::Finger } else { Using::Mouse });
             focus(a, &n);
             if stops::kind(&n) == Some(Kind::Hold) {
                 a.hold = Some((Instant::now(), a.using));
@@ -689,7 +698,7 @@ fn heard(a: &mut App, e: Event, used: bool) -> Task<Msg> {
             }
         }
         Event::Keyboard(KEvent::KeyReleased { key: Key::Named(Named::Enter | Named::Space), .. }) if a.hold.is_some_and(|h| h.1 == Using::Keys) => return let_go(a),
-        Event::Mouse(mouse::Event::ButtonReleased(_)) if a.hold.is_some_and(|h| h.1 == Using::Keys) => return let_go(a),
+        Event::Mouse(mouse::Event::ButtonReleased(_)) if a.hold.is_some_and(|h| h.1 == Using::Mouse) => return let_go(a),
         Event::Touch(touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. }) if a.hold.is_some_and(|h| h.1 == Using::Finger) => return let_go(a),
         _ => {}
     }
@@ -935,6 +944,7 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
             return Task::perform(pc::beside(move || pc::rotate(t)), Msg::Turned);
         }
         "off" => a.open_modal(Box_::TurnOff),
+        "m-osk" => a.open_osk(F::Wifi),
         "look" => a.open_picker(),
         "mode" => {
             let m = if a.mode == "light" { "dark" } else { "light" };
@@ -949,8 +959,15 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
             }
             None => {}
         },
-        "rescan" | "wifion" => return scan(a),
-        "redisks" => return to(a, At::Drive),
+        "rescan" => return scan(a),
+        "wifion" => {
+            a.scanning = true;
+            return Task::perform(pc::beside(pc::wifi_on), Msg::Nets);
+        }
+        "redisks" => {
+            a.drives = None;
+            return to(a, At::Drive);
+        }
         "use" | "free" => {
             if let Some(i) = a.looked_at() {
                 a.pick = Some((i, n == "free"));
@@ -1007,6 +1024,10 @@ fn subscription(a: &App) -> Subscription<Msg> {
                 println!("finger {t:?} {s:?}");
                 Some(Msg::Heard(e, s == event::Status::Captured))
             }
+            Event::Mouse(mouse::Event::ButtonReleased(_)) if stops::telling() => {
+                println!("mouse released");
+                Some(Msg::Heard(e, s == event::Status::Captured))
+            }
             Event::Keyboard(_) | Event::Window(window::Event::Opened { .. } | window::Event::Resized(_)) | Event::Touch(touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. }) | Event::Mouse(mouse::Event::ButtonReleased(_)) => Some(Msg::Heard(e, s == event::Status::Captured)),
             _ => None,
         }),
@@ -1034,7 +1055,7 @@ fn theme(a: &App) -> iced::Theme {
 }
 
 fn main() -> iced::Result {
-    if app::handle_cli("hearth-install-app", "Install Hearth OS (from the Hearth USB stick).\n  --show SCREEN  open on a screen (pictures); --look NAME, --light, --using pad|finger with it") {
+    if app::handle_cli("hearth-install-app", "Install Hearth OS (from the Hearth USB stick).\n  --show SCREEN  open on a screen (pictures); --look NAME, --light, --using pad|mouse|finger with it") {
         return Ok(());
     }
     let mut w = app::window("hearth-install", (1280.0, 800.0), (640.0, 480.0));
@@ -1166,5 +1187,163 @@ mod tests {
         a.open_picker();
         see(&a);
         assert!(stops::names().contains(&a.over) && !stops::names().contains(&"next".to_string()));
+    }
+
+    // ---- the real page, laid out and used without a screen
+    use iced::advanced::renderer::Headless;
+    use iced::{Point, Rectangle};
+    use iced_runtime::user_interface::{Cache, UserInterface};
+
+    struct Hand {
+        a: App,
+        cache: Option<Cache>,
+        r: iced::Renderer,
+    }
+    impl Hand {
+        fn new(at: At, w: f32, h: f32) -> Hand {
+            let mut a = app();
+            a.go(at);
+            a.size = Size::new(w, h);
+            let r = futures::executor::block_on(<iced::Renderer as Headless>::new(app::INTER, iced::Pixels(16.0), Some("tiny-skia"))).expect("a renderer");
+            let mut s = Hand { a, cache: Some(Cache::new()), r };
+            s.look();
+            s
+        }
+        /// What came in while one picture was drawn, all handed on at once, with the mouse's or finger's place at the end of it.
+        fn came(&mut self, events: &[Event], last: Point) {
+            let mut said = Vec::new();
+            let mut ui = UserInterface::build(pages::view(&self.a), self.a.size, self.cache.take().unwrap_or_default(), &mut self.r);
+            let _ = ui.update(events, mouse::Cursor::Available(last), &mut self.r, &mut iced::advanced::clipboard::Null, &mut said);
+            self.cache = Some(ui.into_cache());
+            for m in said {
+                let _ = update(&mut self.a, m);
+            }
+        }
+        /// Where everything is now is noted.
+        fn look(&mut self) {
+            for _ in 0..2 {
+                self.came(&[Event::Window(window::Event::RedrawRequested(Instant::now()))], Point::ORIGIN);
+            }
+        }
+        fn slide(&mut self, from: Point, to: Point) {
+            let id = touch::Finger(0);
+            let mid = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0);
+            self.came(&[Event::Touch(touch::Event::FingerPressed { id, position: from }), Event::Touch(touch::Event::FingerMoved { id, position: mid }), Event::Touch(touch::Event::FingerMoved { id, position: to }), Event::Touch(touch::Event::FingerLifted { id, position: to })], to);
+            self.look();
+        }
+        fn tap(&mut self, p: Point) {
+            let id = touch::Finger(0);
+            self.came(&[Event::Touch(touch::Event::FingerPressed { id, position: p }), Event::Touch(touch::Event::FingerLifted { id, position: p })], p);
+            self.look();
+        }
+        /// A finger alone on a control, slid into sight first.
+        fn finger(&mut self, name: &str) -> bool {
+            for _ in 0..80 {
+                let Some((s, Some(b))) = stops::place(name) else { return false };
+                let c = s.center();
+                if c.y > b.y + 10.0 && c.y < b.y + b.height - 10.0 {
+                    self.tap(c);
+                    return true;
+                }
+                let by = (b.height * 0.7).min((c.y - b.center().y).abs().max(30.0)) / 2.0 * if c.y > b.center().y { 1.0 } else { -1.0 };
+                self.slide(Point::new(b.center().x, b.center().y + by), Point::new(b.center().x, b.center().y - by));
+            }
+            false
+        }
+    }
+
+    #[test]
+    fn every_region_and_city_is_reached_by_a_finger_on_a_slow_screen() {
+        let mut h = Hand::new(At::Time, 1366.0, 768.0);
+        h.a.zones = ["America", "Europe", "Pacific"].iter().flat_map(|r| (0..60).map(move |i| format!("{r}/City_{i}"))).chain(["UTC".to_string()]).collect();
+        (h.a.zone, h.a.region, h.a.all) = ("America/City_30".into(), "America".into(), true);
+        h.look();
+        for z in ["Europe/City_0", "Europe/City_31", "Europe/City_59", "Pacific/City_59", "America/City_45", "UTC"] {
+            let r = z.split('/').next().unwrap();
+            assert!(h.finger(&format!("rg-{r}")), "{r}");
+            assert_eq!(h.a.region, r);
+            assert!(h.finger(&format!("tz-{z}")), "{z}");
+            assert_eq!((h.a.zone.as_str(), h.a.focus.as_str()), (z, "next"));
+        }
+        assert!(h.finger("kb-jp") && h.a.layout == "jp", "the keyboards under the list");
+        assert!(h.finger("tzmore") && !h.a.all);
+    }
+
+    #[test]
+    fn a_click_counts_where_it_was_not_where_the_mouse_is_by_now() {
+        let mut h = Hand::new(At::Time, 1366.0, 768.0);
+        let p = stops::place("kb-de").unwrap().0.center();
+        let far = Point::new(5.0, 5.0);
+        let button = |e| Event::Mouse(e);
+        h.came(&[button(mouse::Event::CursorMoved { position: p }), button(mouse::Event::ButtonPressed(mouse::Button::Left)), button(mouse::Event::ButtonReleased(mouse::Button::Left)), button(mouse::Event::CursorMoved { position: far })], far);
+        assert_eq!((h.a.layout, h.a.using), ("de", Using::Mouse));
+    }
+
+    #[test]
+    fn everything_fits_or_slides_into_sight() {
+        for (w, ht) in [(1366.0, 768.0), (1280.0, 800.0), (1280.0, 720.0), (1920.0, 1080.0), (800.0, 1280.0)] {
+            let all = Rectangle::with_size(Size::new(w, ht));
+            for at in [At::Welcome, At::Wifi, At::Drive, At::Confirm, At::You, At::Time, At::Review, At::Done, At::Failed] {
+                let mut h = Hand::new(at, w, ht);
+                for over in ["", "box", "keyboard", "looks"] {
+                    match over {
+                        "box" => h.a.open_modal(if at == At::Wifi { Box_::Password(Net { name: "Casa".into(), signal: 90, locked: true, here: false }) } else { Box_::TurnOff }),
+                        "keyboard" if at == At::You => h.a.open_osk(F::Pw),
+                        "looks" if at == At::Welcome => h.a.open_picker(),
+                        "" => {}
+                        _ => continue,
+                    }
+                    h.look();
+                    for n in stops::names() {
+                        let (s, b) = stops::place(&n).unwrap_or_else(|| panic!("{at:?} {over} at {w}x{ht}: {n} is nowhere"));
+                        let inside = |b: &Rectangle, tall: bool| s.x >= b.x - 1.0 && s.x + s.width <= b.x + b.width + 1.0 && (!tall || (s.y >= b.y - 1.0 && s.y + s.height <= b.y + b.height + 1.0));
+                        assert!(s.width > 1.0 && s.height > 1.0, "{at:?} {over} at {w}x{ht}: {n} has no size: {s:?}");
+                        match b {
+                            // (the drives slide across, everything else up and down)
+                            Some(b) if n.starts_with("disk-") => assert!(s.y >= b.y - 1.0 && s.y + s.height <= b.y + b.height + 1.0, "{at:?} at {w}x{ht}: {n} {s:?} in {b:?}"),
+                            Some(b) => assert!(b.height > 60.0 && inside(&b, false), "{at:?} {over} at {w}x{ht}: {n} {s:?} in {b:?}"),
+                            None => assert!(inside(&all, true), "{at:?} {over} at {w}x{ht}: {n} is cut off: {s:?}"),
+                        }
+                    }
+                    (h.a.modal, h.a.osk, h.a.picker) = (None, None, false);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_page_leaves_you_stuck() {
+        // only a drive that's too small: another one can be looked for
+        let mut h = Hand::new(At::Drive, 1366.0, 768.0);
+        h.a.drives = Some(Ok(json!({"efi": true, "disks": [{"dev": "/dev/sdb", "id": "x", "size": 8e9, "model": "Stick", "tran": "usb", "tooSmall": true}]})));
+        h.look();
+        assert!(stops::names().contains(&"redisks".to_string()));
+        let _ = act(&mut h.a, "redisks");
+        assert!(h.a.drives.is_none(), "it says it's looking");
+        // the mouse alone can type: on the page, and a network's password
+        h.a.go(At::You);
+        let _ = update(&mut h.a, Msg::Board);
+        assert_eq!(h.a.osk, Some(F::Full));
+        h.a.go(At::Wifi);
+        h.a.open_modal(Box_::Password(Net { name: "Casa".into(), signal: 90, locked: true, here: false }));
+        let _ = act(&mut h.a, "m-osk");
+        assert_eq!(h.a.osk, Some(F::Wifi));
+        let _ = act(&mut h.a, "osk-1-0");
+        assert_eq!(h.a.wifi_pw, "q");
+    }
+
+    #[test]
+    fn an_ordinary_wheel_goes_through_the_drives() {
+        let mut h = Hand::new(At::Drive, 1366.0, 768.0);
+        let d: Vec<Value> = (0..5).map(|i| json!({"dev": format!("/dev/sd{i}"), "id": "x", "size": 1e12, "model": "Drive", "tran": "sata"})).collect();
+        h.a.drives = Some(Ok(json!({"efi": true, "disks": d})));
+        h.look();
+        let (was, b) = stops::place("disk-4").map(|p| (p.0, p.1.unwrap())).unwrap();
+        assert!(was.x > b.x + b.width, "the last one is out of sight");
+        let p = b.center();
+        h.came(&[Event::Mouse(mouse::Event::CursorMoved { position: p }), Event::Mouse(mouse::Event::WheelScrolled { delta: mouse::ScrollDelta::Lines { x: 0.0, y: -20.0 } })], p);
+        h.look();
+        let now = stops::place("disk-4").unwrap().0;
+        assert!(now.x + now.width <= b.x + b.width + 1.0, "{now:?} in {b:?}");
     }
 }
