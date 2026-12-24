@@ -25,6 +25,11 @@ jobs:
           [ ! -e /dev/kvm ] || sudo chmod 666 /dev/kvm
       - run: os-bases/scratch/toolchain.sh out | tail -2
       - run: os-bases/scratch/cbase.sh out > cbase.log 2>&1 || { tail -60 cbase.log; exit 1; }
+      - name: Nothing is left from before the compiler was mended
+        run: |
+          grep -a "flac" cbase.log | tail -5; s=out/sysroot/usr/lib; ls -la $s/libFLAC.so*
+          if ! grep -qs __stack_chk_guard $s/libFLAC.so.14*; then echo "FLAC is right"; exit 0; fi
+          echo "::error::libFLAC asks for a __stack_chk_guard that is not there (recipes/patches/flac.sh)"; exit 1
       - run: os-bases/scratch/build.sh out > build.log 2>&1 || { tail -80 build.log; exit 1; }
       - if: ${{ !cancelled() }}
         run: grep -a "::notice\|::warning" build.log | cut -c1-900 | sed 's/^::/  /' || true
@@ -44,3 +49,4 @@ jobs:
 # 4
 # 5
 # 6
+# 8

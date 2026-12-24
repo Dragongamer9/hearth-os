@@ -106,7 +106,8 @@ def libraries():
             wrong[f] = miss
     for f in glob.glob('/usr/lib/*.so.*'):
         with open(f, 'rb') as h:
-            if not os.path.islink(f) and b'__stack_chk_guard' in h.read():
+            # (libssp is where GCC itself keeps that name)
+            if not os.path.islink(f) and '/libssp.' not in f and b'__stack_chk_guard' in h.read():
                 wrong[f] = ['__stack_chk_guard: made before the compiler was mended (toolchain.sh), it has to be built again']
     for f, miss in list(wrong.items())[:25]:
         print('     %s needs %s' % (f, ' '.join(miss)))
