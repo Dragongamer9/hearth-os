@@ -221,7 +221,7 @@ def files():
                 pc.key('ctrl-v')
                 check('a file is copied from the stick', there(HOME + '/Documents/Shopping list.txt', 15), pc.run('ls %s/Documents' % HOME)[0])
         # ---- somebody's AppImage, from the stick, opened with a double click
-        p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
+        p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.3)
         if p:
             pc.click(*p)
             time.sleep(3)
@@ -233,14 +233,17 @@ def files():
                 shot('appimage')
                 check('it asks first', pc.shows('Run this app'), pc.words[:400])
                 pc.key('right', 'ret')       # (Cancel is the lit one, Run beside it)
-                check('the AppImage runs', there(HOME + '/appimage-ran', 10), pc.words[:500])
+                time.sleep(2)
+                shot('appimage-said')
+                check('the AppImage runs, from a copy (a stick like this can\'t run apps)', there(HOME + '/appimage-ran', 20) and there(HOME + '/Applications/DayTest.AppImage', 2),
+                      (pc.words[:300], pc.run('ls -la %s/Applications; findmnt -no OPTIONS /run/media/%s/*' % (HOME, ME))[0]))
                 shot('appimage-ran')
     # ---- taken out safely
     time.sleep(8)
-    p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
+    p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.3)
     if p:
         pc.scroll(p[0], p[1], 3)
-        p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.2) or p
+        p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.2) or p
         say('the stick is at %d %d in the list' % p)
         pc.click(p[0], p[1], 'right')
         time.sleep(1.5)
@@ -394,7 +397,10 @@ def work():
         pc.click(*p)
         time.sleep(6)
         shot('store-app')
-        g = pc.where('Get the') or pc.find('Get', left=pc.w * 0.5, top=pc.h * 0.4)
+        g = pc.where('Get the')
+        if not g:       # (white on light blue is hard to read: it's under this line)
+            c = pc.find('closest match')
+            g = c and (c[0] - 28, c[1] + 26)
         if check('it can be had', g is not None, pc.words[:500]):
             pc.click(*g)
             time.sleep(6)

@@ -1156,7 +1156,7 @@ Scope {
             return hq ? recent.filter(e => e.name.toLowerCase().indexOf(hq) >= 0) : recent;
         }
         // With the view on, your home folder shows AppData and AppData\Local shows Temp (names for other folders).
-        const extra = found === null && listing && cdriveOn ? DrivePaths.cExtras(listing.path, pathCtx, listing.entries.map(e => e.name)) : [];
+        const extra = found === null && listing && cdriveOn ? DrivePaths.cExtras(listing.path, pathCtx, listing.entries.map(e => e.name).concat(listing.away || [])) : [];
         const all = found !== null ? found : (listing ? listing.entries.concat(extra) : []);
         const q = found !== null ? "" : query.trim().toLowerCase();
         let out = q ? all.filter(e => e.name.toLowerCase().indexOf(q) >= 0) : all.slice();
@@ -1420,13 +1420,13 @@ Scope {
             say("Starting “" + e.name + "”…");
             call(["appimage-run", e.path].concat(trust ? ["--trust"] : []), (r, err) => {
                 if (err) return say(err, true);
-                say("Started “" + e.name + "”" + (r && r.fallback ? " (unpacked first: FUSE isn't available)" : ""));
+                say("Started “" + e.name + "”" + (r && r.copied ? " (a copy in Applications: apps can't run from this drive)" : r && r.fallback ? " (unpacked first: FUSE isn't available)" : ""));
                 if (trust) reload();
             });
         };
         if (e.exec) return go(false);
         ask("Run this app?", "“" + e.name + "” comes from " + parentOf(e.path).replace(home, "~")
-            + ". Only run apps you trust: an app can do anything you can. Hearth marks it as runnable, so it won't ask again.", "Run", () => go(true));
+            + ". Only run apps you trust: an app can do anything you can. " + (/^\/(run\/)?media\//.test(e.path) ? "If apps can't run from this drive, Hearth puts a copy in Applications and runs that." : "Hearth marks it as runnable, so it won't ask again."), "Run", () => go(true));
     }
     function addAppImage(e) {
         const go = trust => {

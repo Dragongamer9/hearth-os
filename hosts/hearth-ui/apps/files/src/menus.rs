@@ -883,12 +883,18 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
         "open" => return a.activate(a.cur),
         "airun" => {
             if let Some(e) = &e {
+                // (not runnable yet: it asks, as opening it does)
                 let p = e.path.clone();
-                return a.run_appimage(&p, false);
+                return if e.exec { a.run_appimage(&p, false) } else { a.activate(a.cur) };
             }
         }
         "aimenu" | "aimenurm" => {
             if let Some(e) = &e {
+                if id == "aimenu" && !e.exec {
+                    let from = parent_of(&e.path).replacen(&a.home, "~", 1);
+                    a.confirm("Add this app to your menu?", &format!("“{}” comes from {from}. Only add apps you trust. It's put in the Applications folder in your home folder and marked as runnable.", e.name), "Add", Yes::MenuAppImage(e.path.clone(), e.name.clone()));
+                    return Task::none();
+                }
                 let cmd = if id == "aimenu" { "appimage-menu-add" } else { "appimage-menu-remove" };
                 let msg = if id == "aimenu" { format!("{} is in your app menu", e.name) } else { format!("“{}” is out of the app menu (the AppImage is still here)", e.name) };
                 return Task::perform(backend::call(a_(&[cmd, &e.path]), 60), move |r| Msg::Did(Then::Reload(msg.clone()), r));
@@ -1448,6 +1454,7 @@ pub fn run_yes(a: &mut App, y: Yes) -> Task<Msg> {
             Task::none()
         }
         Yes::RunAppImage(p) => a.run_appimage(&p, true),
+        Yes::MenuAppImage(p, name) => Task::perform(backend::call(a_(&["appimage-menu-add", &p, "--trust"]), 600), move |r| Msg::Did(Then::Reload(format!("{name} is in your app menu")), r)),
         Yes::Note => Task::none(),
         Yes::Then(m) => update(a, m),
     }
