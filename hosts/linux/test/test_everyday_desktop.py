@@ -135,6 +135,11 @@ class Settings(unittest.TestCase):
             self.assertNotRegex(read(p), r"come from the Hearth app, which|i2c-dev module is missing", p)
 
 
+    def test_the_stores_words_stop_at_the_button(self):
+        """On a 1280 screen an app's line ran on under Get and out of its card."""
+        t = read('hosts/hearth-ui/apps/store/src/one.rs')
+        self.assertRegex(t[t.index('fn app_row<'):][:1200], r'let txt = container\(.*\)\.width\(Length::Fill\)\.clip\(true\);')
+
     def test_what_a_hearth_without_debian_says(self):
         """Settings offered a Debian box that can't be there, and said Bazaar installs itself every 15 minutes: not from scratch."""
         with tempfile.TemporaryDirectory() as d:
