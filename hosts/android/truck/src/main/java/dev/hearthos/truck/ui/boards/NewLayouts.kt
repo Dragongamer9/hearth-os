@@ -98,6 +98,10 @@ import dev.hearthos.truck.data.towingMpg
 import dev.hearthos.truck.ui.BoardFit
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.shape
+import dev.hearthos.truck.ui.rim
+import dev.hearthos.truck.ui.lit2
+import dev.hearthos.truck.ui.hearth
 import dev.hearthos.truck.ui.asDark
 import dev.hearthos.truck.ui.Page
 import dev.hearthos.truck.ui.bar.BarCtl
@@ -840,23 +844,26 @@ private fun Tile(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl, spot: TileSpot,
     val b = rememberBoard(app, go)
     val r = b.r
     val stock = rememberStock()
-    val ink = Color(0xFF1D1D2B)
-    val sub = Color(0xFF6B6B80)
+    // Hearth's looks: every tile is one of the look's cards in its own words (white on see-through gray couldn't be read
+    // over Arcade's black); the layout's own colors keep its light and dark tiles
+    val ink = if (l.hearth) l.text else Color(0xFF1D1D2B)
+    val sub = if (l.hearth) l.soft else Color(0xFF6B6B80)
     val green = l.good
-    val light = Color.White.copy(alpha = 0.62f)
-    val dark = Color(0xD11D1D2B)
+    val light = if (l.hearth) l.fx?.glass ?: l.panel else Color.White.copy(alpha = 0.62f)
+    val dark = if (l.hearth) light else Color(0xD11D1D2B)
+    val round = if (l.cut) l.shape(26.dp) else RoundedCornerShape(52.dp)
     @Composable fun W(bg: Color, click: (() -> Unit)?, pad: Dp = 30.dp, body: @Composable BoxScope.() -> Unit) =
-        Box(m.clip(RoundedCornerShape(52.dp)).background(bg).then(if (click != null && !editing) Modifier.clickable(onClick = click) else Modifier).padding(pad), content = body)
+        Box(m.clip(round).background(bg).then(if (l.hearth) Modifier.rim(l, round) else Modifier).then(if (click != null && !editing) Modifier.clickable(onClick = click) else Modifier).padding(pad), content = body)
     @Composable fun K(icon: String, t: String, c: Color = sub) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(icon, c, 22.dp); Text(t, color = c, fontSize = 19.sp, fontWeight = FontWeight.SemiBold) }
     @Composable fun App(icon: String, colors: List<Color>, label: String, click: () -> Unit) = Box(m) {
-        Box(Modifier.size(200.dp).align(Alignment.TopCenter).clip(RoundedCornerShape(52.dp)).background(Brush.linearGradient(colors)).then(if (!editing) Modifier.clickable(onClick = click) else Modifier), contentAlignment = Alignment.Center) { Icon(icon, Color.White, 90.dp) }
+        Box(Modifier.size(200.dp).align(Alignment.TopCenter).clip(round).background(if (l.hearth) androidx.compose.ui.graphics.SolidColor(light) else Brush.linearGradient(colors)).then(if (l.hearth) Modifier.rim(l, round) else Modifier).then(if (!editing) Modifier.clickable(onClick = click) else Modifier), contentAlignment = Alignment.Center) { Icon(icon, if (l.hearth) l.lit2 else Color.White, 90.dp) }
         Text(label, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).offset(y = 40.dp).fillMaxWidth())
     }
     when (spot.id) {
         "speed" -> W(light, { go(Page.Truck) }, 34.dp) {
             Column {
                 K("truck", "Speed")
-                Row(verticalAlignment = Alignment.Bottom) { Text(n(r.speedMph ?: r.gpsMph), color = ink, fontSize = if (spot.size == "s") 90.sp else 124.sp, fontWeight = FontWeight.SemiBold, lineHeight = 118.sp); Text(" mph", color = sub, fontSize = 36.sp, modifier = Modifier.padding(bottom = 22.dp)) }
+                Row(verticalAlignment = Alignment.Bottom) { Text(n(r.speedMph ?: r.gpsMph), color = ink, fontSize = if (spot.size == "s") 90.sp else if (l.hearth) 104.sp else 124.sp, fontWeight = FontWeight.SemiBold, lineHeight = 118.sp); Text(" mph", color = sub, fontSize = 36.sp, modifier = Modifier.padding(bottom = 22.dp)) }
                 Text(listOfNotNull(r.gear, r.rpm?.let { "%,d rpm".format(it.roundToInt()) }).joinToString(" · ").ifEmpty { "Not read yet" }, color = sub, fontSize = 19.sp)
             }
         }
@@ -868,16 +875,16 @@ private fun Tile(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl, spot: TileSpot,
             }
             Text(r.fuelPct?.let { "${it.roundToInt()}%" } ?: "--", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.offset((-6).dp, 100.dp).width(150.dp))
             Text(b.rangeMi?.let { "%,d mi left".format(it) } ?: if (!tankSet(b.s.tankGal)) "Set the tank size" else "-- mi left", color = Color.White, fontSize = 24.sp, modifier = Modifier.offset(166.dp, 66.dp).clickable(enabled = !editing) { if (!tankSet(b.s.tankGal)) openSettings(go, "tank") else go(Page.Trip) })
-            FuelUpButton(app, Modifier.offset(166.dp, 116.dp).width(310.dp), lines = 2, height = 84.dp, size = 22.sp, fill = green, fg = Color.White, edge = green, radius = 42.dp)
+            FuelUpButton(app, Modifier.offset(166.dp, 116.dp).width(310.dp), lines = 2, height = 84.dp, size = 22.sp, fill = if (l.hearth) l.accent else green, fg = if (l.hearth) l.ink else Color.White, edge = if (l.hearth) l.accent else green, radius = if (l.cut) 14.dp else 42.dp)
         }
-        "maps" -> Box(m.clip(RoundedCornerShape(52.dp))) {
+        "maps" -> Box(m.clip(round)) {
             // the map (Stock stereo right before it), the next turn over it
             DarkMap { MapsCard(app, Modifier.fillMaxSize(), buttons = false, stockWidth = 140.dp) {
                 Row(Modifier.padding(22.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = 0.92f)).clickable(enabled = !editing) { openMapsApp(app, ctx) }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TurnArrow(b.turn?.left() == true, l.accent, 40.dp)
                     Column {
-                        Text(b.turn?.let { tt -> tt.parts().let { (d, road) -> listOf(road.removePrefix("Turn ").removePrefix("turn "), d).filter { it.isNotBlank() }.joinToString(" in ") } } ?: "No directions running", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text((MAPS_CHOICES.firstOrNull { it.first == b.s.mapsApp }?.second ?: "Maps") + " · tap for full screen", color = sub, fontSize = 16.sp, maxLines = 1)
+                        Text(b.turn?.let { tt -> tt.parts().let { (d, road) -> listOf(road.removePrefix("Turn ").removePrefix("turn "), d).filter { it.isNotBlank() }.joinToString(" in ") } } ?: "No directions running", color = Color(0xFF1D1D2B), fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text((MAPS_CHOICES.firstOrNull { it.first == b.s.mapsApp }?.second ?: "Maps") + " · tap for full screen", color = Color(0xFF6B6B80), fontSize = 16.sp, maxLines = 1)
                     }
                 }
             } }

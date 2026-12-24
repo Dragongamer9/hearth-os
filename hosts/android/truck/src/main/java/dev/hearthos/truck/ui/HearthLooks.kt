@@ -71,6 +71,9 @@ fun Modifier.rim(l: Look, shape: Shape, lit: Boolean = false): Modifier =
 /** The second color (icons, plus and minus): Arcade's cyan, Glass's peach. */
 val Look.lit2: Color get() = second ?: accent
 
+/** One of Hearth's own looks (Arcade, Glass, Solid), not a layout's own colors. Their type also stands a little taller. */
+val Look.hearth: Boolean get() = font != null
+
 /** What's inside a panel (a tile on it): a step up from the panel itself. */
 val Look.card: Color get() = if (cut) panel else fx?.glass ?: panel
 

@@ -77,6 +77,7 @@ import dev.hearthos.truck.maps.LiveMaps
 import dev.hearthos.truck.maps.MapsState
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.hearth
 import dev.hearthos.truck.ui.bar.LocalPreview
 import dev.hearthos.truck.ui.mix
 import dev.hearthos.truck.ui.pages.MapsApps
@@ -375,7 +376,7 @@ fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttons
     }
     val installed = remember(pkg) { MapsApps.installed(ctx, pkg) }
     val mapsName = MAPS_CHOICES.firstOrNull { it.first == pkg }?.second ?: "Maps"
-    Box(modifier.background(Color(0xFF1D2533))) {
+    Box(modifier.background(if (l.hearth) l.fx?.glass ?: l.panel else Color(0xFF1D2533))) {
         val fallback = if (preview) null else mapsFallback(mapsName, installed, why, shizuku)
         when {
             preview -> Canvas(Modifier.fillMaxSize()) {

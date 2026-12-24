@@ -54,6 +54,7 @@ import dev.hearthos.truck.link.HearthLink
 import dev.hearthos.truck.link.LinkState
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.hearth
 import dev.hearthos.truck.ui.LocalStyle
 import dev.hearthos.truck.ui.Look
 import dev.hearthos.truck.ui.Page
@@ -98,11 +99,11 @@ fun ChipButton(text: String, prime: Boolean = false, enabled: Boolean = true, mo
     val shape = if (l.cut) l.shape(12.dp) else RoundedCornerShape(20.dp)
     Box(
         modifier.height(62.dp).clip(shape)
-            .background(if (prime) Brush.horizontalGradient(listOf(l.accent.copy(alpha = 0.25f), (l.fx?.rpmA ?: l.accent).copy(alpha = 0.25f))) else androidx.compose.ui.graphics.SolidColor(l.fx?.glass ?: l.panel))
+            .background(if (prime && l.hearth) androidx.compose.ui.graphics.SolidColor(if (enabled) l.accent else l.accent.copy(alpha = 0.25f)) else if (prime) Brush.horizontalGradient(listOf(l.accent.copy(alpha = 0.25f), (l.fx?.rpmA ?: l.accent).copy(alpha = 0.25f))) else androidx.compose.ui.graphics.SolidColor(l.fx?.glass ?: l.panel))
             .border(1.dp, if (prime) l.accent.copy(alpha = 0.6f) else (l.fx?.edge ?: l.line), shape)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 26.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (enabled) l.text else l.muted, fontSize = 23.sp) }
+    ) { Text(text, color = if (!enabled) l.muted else if (prime && l.hearth) l.ink else l.text, fontSize = 23.sp, fontWeight = if (prime && l.hearth) androidx.compose.ui.text.font.FontWeight.SemiBold else null) }
 }
 
 /** The volume slider: the real level, dragged or tapped to set it. */

@@ -37,6 +37,7 @@ import dev.hearthos.truck.TruckApp
 import dev.hearthos.truck.data.TruckSettings
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.hearth
 import dev.hearthos.truck.ui.Page
 import dev.hearthos.truck.ui.lit2
 import dev.hearthos.truck.ui.mix
@@ -91,8 +92,8 @@ fun TileCard(t: TileItem, modifier: Modifier, okSub: Boolean = false) {
     val shape = l.shape(28.dp)
     Column(
         modifier.clip(shape).background(l.fx?.glass ?: l.panel).then(if (t.hot) Modifier.border(1.5.dp, l.accent.copy(alpha = 0.55f), shape) else Modifier.rim(l, shape))
-            .clickable(onClick = t.go).padding(horizontal = 22.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clickable(onClick = t.go).padding(horizontal = 22.dp, vertical = if (l.hearth) 12.dp else 18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (l.hearth) 3.dp else 8.dp),
     ) {
         Icon(t.icon, l.lit2, 44.dp)
         Spacer(Modifier.height(2.dp))
@@ -198,7 +199,7 @@ fun DriveBoard(app: TruckApp, go: (Page) -> Unit) {
             Box(Modifier.fillMaxSize()) {
                 SpeedRing(r, 380.dp, Modifier.offset(10.dp, 5.dp))
                 TruckTopLive(app, r, Modifier.at(410, 15, 210, 360))
-                Column(Modifier.offset(650.dp, 26.dp).width(480.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                Column(Modifier.offset(650.dp, if (l.hearth) 16.dp else 26.dp).width(480.dp), verticalArrangement = Arrangement.spacedBy(if (l.hearth) 6.dp else 22.dp)) {
                     Row {
                         Reading("Coolant", n(r.coolantF), "°F", modifier = Modifier.weight(1f))
                         Reading("Transmission", n(r.transF), "°F", modifier = Modifier.weight(1f))

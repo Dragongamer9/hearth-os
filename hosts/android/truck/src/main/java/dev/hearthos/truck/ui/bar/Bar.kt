@@ -273,10 +273,11 @@ private fun BarFrameIn(style: BarStyle, ctl: BarCtl, content: @Composable () -> 
     val night = dev.hearthos.truck.ui.LocalStyle.current.layout == dev.hearthos.truck.data.Layout.Night
     val dim = Modifier.alpha(if (night) 0.85f else 1f)
     when (style) {
-        // Hearth's own bar; on its home the card has the switch itself, everywhere else it rides on the bar
+        // Hearth's own bar, as on the approved pictures: with Hearth's home, Stereo, Maps and Music are on the home's own
+        // card, so nothing rides on the bar on any page; with an older home the switch does
         BarStyle.Hearth -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            val own = ctl.here == "home" && dev.hearthos.truck.ui.LocalStyle.current.layout == dev.hearthos.truck.data.Layout.Hearth
+            val own = dev.hearthos.truck.ui.LocalStyle.current.layout == dev.hearthos.truck.data.Layout.Hearth
             Box(dim) { if (own) HearthBar(ctl) else WithRaisedSwitch(ctl, lift = 74.dp) { HearthBar(ctl) } }
         }
         BarStyle.One -> Column(Modifier.fillMaxSize()) {
