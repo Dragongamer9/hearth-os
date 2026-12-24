@@ -220,6 +220,14 @@ written for it. The window that asks for a password is GNOME's too (gcr).
   stays as NAME.keyring.broken. It only copies the encrypted files.
 - **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
   styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
+## Chromebooks (the first real PC: an HP x360, board BLOOGUARD)
+
+- **Speakers**: `modules.rs` asks for the sound processor's driver (SOF) on a Chromebook's own firmware, whoever its maker is; its firmware,
+  wiring and profiles (Dialog and Realtek headphones) are in `firmware.list` and checked by name in `firmware.sh`.
+- **Touchscreen**: `touch.rs`: several are listed on one power pin, so they're tried one at a time, at start and after a sleep.
+- **For Hearth OS on Debian**: the same as files, `devices/for-debian/`. What the board is made of: `devices/parts/hp-blooguard.txt`.
+- **Not tried on the real one yet**: all of it.
+
 ## Games (the games part)
 
 - **32-bit** (`recipes/build.d/gcc32.sh`, `i686.sh`, the `-32` lines of `recipes/list.d/40-games.list`): a second compiler with a glibc of its
@@ -233,16 +241,25 @@ written for it. The window that asks for a password is GNOME's too (gcr).
   offline and without Steam. Ready-made: it only exists that way (Steam and Nvidia's driver too).
 - **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
   Steam or gamescope can't run.
+- **gamescope goes on when nothing has the keyboard** (`recipes/patches/gamescope-no-surface.patch`): it stopped with an assert when the
+  keyboard or the pointer went to a window without a surface. `games/tests/xnosurface.c` makes that happen in the test. gamescope 3.16.22,
+  which Debian has, has the same code, and the patch fits it too; it isn't used there.
+- **The first sign-in to Steam is in Desktop Mode**: `/usr/share/nimbus/steam-sign-in-first` tells nimbus-session so. With nobody signed in,
+  Game Mode isn't started; Mantel's card says to sign in first and opens Steam. Hearth OS on Debian doesn't have that file, and signs in on
+  Steam's own big screen as before.
 - **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
 - **Nvidia's own driver**: a layer that goes on top only on a PC with a card it's for ("Real PCs" below).
 - **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
 - **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card brought by the test:
   Vulkan draws in 64-bit and 32-bit, gamescope runs an X11 program, Proton runs a 64-bit and a 32-bit Windows program that draw with
   DXVK, Steam sets itself up, updates itself and shows its sign-in window, and its big screen in gamescope), `tests.d/41-games-mode.sh`
-  (Game Mode and back with a stand-in for Steam: no Steam, gamescope failing, and a run that works: the desktop is back each time)
+  (Game Mode and back with a stand-in for Steam: no Steam, nobody signed in, gamescope failing, and two runs that work, with sound, a
+  controller and "Switch to Desktop" while Steam doesn't close: the desktop is back each time)
   and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
 - **Only a real PC can show**: gamescope on a real screen (the tests run it without one), games on radv, anv and NVK, controllers'
-  rights, and a game started from Steam (nobody signs in here).
+  rights, and a game started from Steam, its overlay in the game, cloud saves and Steam Input (all need somebody signed in; nobody signs
+  in here).
+- **Not here yet, on Debian it is**: Decky Loader with Hearth Sync, Hearth Music and Hearth Link in Steam, and MangoHud's overlay (mangoapp).
 - Build paths creep in through pkg-config's folder names (Xwayland's place in gamescope, Mesa's drivers in Xwayland): the recipes put
   `/usr` back, and gamescope's stops when it didn't work.
 - Proton needs a display: without one, the test's Windows programs hung in Direct3D until they were stopped.

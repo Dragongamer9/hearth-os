@@ -10,7 +10,7 @@ concurrency: { group: scratch-devices-try, cancel-in-progress: true }
 env:
   # KERNEL_RUN: a run of this file whose kernel is used (empty: BUILT's, built again when what it's made from changed).
   KERNEL_RUN: ''
-  TESTS: '30-session 60-devices'
+  TESTS: '61-parts-covered 30-session 60-devices'
 jobs:
   try:
     runs-on: ubuntu-24.04
@@ -21,7 +21,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
-          mkdir -p out; gh run download "$(tr -dc 0-9 < os-bases/scratch/BUILT)" -n scratch-built -D /tmp/built && tar --zstd -xf /tmp/built/built.tar.zst -C out && rm -rf /tmp/built; ls out
+          mkdir -p out; os-bases/scratch/apps/built.sh out; ls out
           if [ -n "$KERNEL_RUN" ]; then rm -rf out/modules out/kernel-devel out/nvidia-modules; gh run download "$KERNEL_RUN" -n kernel -D /tmp/k && tar --zstd -xf /tmp/k/kernel.tar.zst -C out && rm -rf /tmp/k; fi
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin dosfstools glslang-tools python3-ply python3-packaging python3-pycparser python3-pip clang-18 libclang-18-dev gawk libgmp-dev libmpfr-dev libmpc-dev gpgv gperf libglib2.0-dev-bin >/dev/null
@@ -43,6 +43,8 @@ jobs:
           echo "LIBCLANG_PATH=/usr/lib/llvm-18/lib" >> "$GITHUB_ENV"
       - name: The C groundwork (only what changed)
         run: os-bases/scratch/cbase.sh out > cbase.log 2>&1 || { tail -60 cbase.log; exit 1; }; tail -5 cbase.log
+      - name: hearth-init's own tests
+        run: cargo test -q --manifest-path os-bases/scratch/init/Cargo.toml
       - name: Build
         timeout-minutes: 60
         run: |
@@ -63,4 +65,4 @@ jobs:
       - name: What the starts said
         if: ${{ !cancelled() }}
         run: for f in out/install-test/*.txt; do echo "::group::$(basename $f)"; tail -${LINES_KEPT:-150} $f | cut -c1-400; echo "::endgroup::"; done
-# run input-rights 1
+# run the mark 1

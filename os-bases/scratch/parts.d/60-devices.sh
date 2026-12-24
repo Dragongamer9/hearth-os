@@ -19,6 +19,8 @@ cp "$here"/devices/udev/*.rules "$root/usr/lib/udev/rules.d/"
 for r in os/system_files/usr/lib/udev/rules.d/{70-hearth-backlight,70-hearth-g15} os-bases/peppermint/system_files/usr/lib/udev/rules.d/{50-hearth-handheld-wakeup,71-hearth-motion}; do
   cp "$here/../../$r.rules" "$root/usr/lib/udev/rules.d/"
 done
+# What gives the rights obeys the mark 72-hearth-only-pads.rules leaves on keyboards and mice (it says why).
+sed -i -E 's/^TAG=="uaccess", ENV\{MAJOR\}!="", /&ENV{HEARTH_NOBODYS}!="1", /' "$root/usr/lib/udev/rules.d/73-seat-late.rules"
 # Never tagged in the first place, too (72-hearth-only-pads.rules says why): the G15's ordinary keys, and a keyboard or mouse that
 # says it's a controller as well.
 sed -i '/ATTRS{idProduct}=="c221|c226"/d; /Logitech Gaming Keyboard Gaming Keys/d' "$root/usr/lib/udev/rules.d/70-hearth-g15.rules"
@@ -48,6 +50,7 @@ cp "$here"/../../os/system_files/usr/lib/modprobe.d/*.conf "$root/usr/lib/modpro
 cp "$here/devices/sysctl.conf" "$root/usr/lib/sysctl.d/50-hearth.conf"
 cp "$here/../peppermint/system_files/usr/lib/sysctl.d/60-hearth-games.conf" "$root/usr/lib/sysctl.d/"
 install -m755 "$here/devices/zram-start" "$root/usr/lib/hearth/zram-start"
+install -m755 "$here/devices/raw-types-keyboard" "$root/usr/lib/hearth/raw-types-keyboard"
 # Around every sleep, run by the session's logind.
 mkdir -p "$root/usr/lib/elogind/system-sleep"
 printf '#!/bin/sh\n# What Hearth does before and after every sleep (hearth-sleep).\nexec /bin/hearth-sleep "$@"\n' > "$root/usr/lib/elogind/system-sleep/hearth"

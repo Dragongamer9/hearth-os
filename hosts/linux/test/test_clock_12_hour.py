@@ -28,6 +28,12 @@ class TwelveHour(unittest.TestCase):
                         bad.append('%s:%d' % (os.path.basename(f), n))
         self.assertEqual(bad, [])
 
+    def test_the_login_screen(self):
+        with open(os.path.join(SHELL, '../../../../os/system_files/usr/share/hearth/greeter/Login.qml'), encoding='utf-8') as h:
+            t = h.read()
+        self.assertNotRegex(t, r'"h:mm"(?! alone)')
+        self.assertIn('Qt.locale().timeFormat(Locale.ShortFormat)', t)
+
     def test_the_lock_screen_follows_the_setting(self):
         with open(os.path.join(SHELL, 'Lock.qml'), encoding='utf-8') as h:
             self.assertEqual(h.read().count('Settings.clockTime(new Date())'), 2)

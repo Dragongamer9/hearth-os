@@ -1070,10 +1070,11 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
         }
         lab = lab.push(tm(s.word(), f(18.0), if on { tn.text } else { Pal::mix(tn.text, tn.muted, 0.35) }));
         let under = container(Space::new()).width(Length::Fill).height(Length::Fixed(2.0)).style(look::bx(if on { s.colour() } else { Color::TRANSPARENT }, 1.0, None));
-        let item = container(column![container(lab).padding(look::pad(z(10.0), z(20.0), z(8.0), z(20.0))), under]).style(look::bx(if on { Pal::a(Color::WHITE, 0.07) } else { Color::TRANSPARENT }, z(10.0), None));
+        let item = container(column![container(lab).padding(look::pad(z(10.0), z(20.0), z(8.0), z(20.0))), under]).width(Length::Shrink).style(look::bx(if on { Pal::a(Color::WHITE, 0.07) } else { Color::TRANSPARENT }, z(10.0), None));
         sw = sw.push(click(item, Some(Msg::One(M::Src(s)))));
     }
-    let switcher = container(sw).padding(z(6.0)).style(look::bx(Pal::a(Color::WHITE, 0.03), z(14.0), Some((tn.line, 1.0))));
+    // (as wide as its words: the line under each made it share the bar with the search, and at 125 % the names ran into each other)
+    let switcher = container(sw).width(Length::Shrink).padding(z(6.0)).style(look::bx(Pal::a(Color::WHITE, 0.03), z(14.0), Some((tn.line, 1.0))));
     let field = text_input("Search every store at once", &a.one.find)
         .id(FIND_ID)
         .on_input(|s| Msg::One(M::Find(s)))
@@ -1177,7 +1178,7 @@ fn lane<'a>(a: &App, src: Src, count: String, line: &str, rows: Vec<E<'a, Msg>>)
     let head = row![badge, title(src.word(), f(36.0), tn.text), Space::new().width(Length::Fill), t(count, f(16.0), tn.muted)].spacing(z(16.0)).align_y(iced::Center);
     let mut col = Column::new().spacing(z(8.0)).push(head).push(t(line.to_string(), f(16.0), tn.muted)).push(gap(1.0, z(12.0)));
     if rows.is_empty() {
-        col = col.push(t(if src == Src::Flat || src == Src::Image { "Looking it up…" } else { "Nothing here yet." }, f(15.0), tn.muted));
+        col = col.push(t(if src == Src::Flat || src == Src::Image { "Looking it up…" } else { "The newest show here once the Store has checked them. Hearth, above, has them all." }, f(15.0), tn.muted));
     }
     for r in rows {
         col = col.push(r);

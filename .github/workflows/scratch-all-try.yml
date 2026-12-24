@@ -3,29 +3,58 @@
 name: Hearth from scratch, tests again
 on:
   push:
-    branches: ['hearth/scratch-all', 'hearth/scratch-install']
+    branches: ['hearth/scratch-all']
     paths: ['.github/workflows/scratch-all-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: "scratch-all-try-${{ github.ref }}", cancel-in-progress: true }
 env:
-  RUN: "51485436451"  # (run again: 2)
+  RUN: "51591430967"  # (run again: 4)
 jobs:
   again:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { tests: ["72-install-screens"] } }
+    strategy: { fail-fast: false, matrix: { tests: ["30-session"] } }
     name: "again: ${{ matrix.tests }}"
     steps:
       - uses: actions/checkout@v4
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: GITHUB_RUN_ID="$RUN" os-bases/scratch/ci-system.sh out
-      # The installer's screens as they are now (when that's what is tried).
+      # A USB keyboard whose raw side a rule hands out, plugged in four times: who has it, when, and what udev says it did.
       - run: |
-          sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev pkg-config >/dev/null; rustup target add x86_64-unknown-linux-musl
-          cargo build -q --release --manifest-path os-bases/scratch/install/app/Cargo.toml && sudo cp os-bases/scratch/install/app/target/release/hearth-install-app out/root/bin/ && sudo rm -f out/system.sqfs
-      - env: { GH_TOKEN: "${{ github.token }}", WITH: "touch" }
+          python3 - <<'PY'
+          p = "os-bases/scratch/session/drive.py"; s = open(p).read()
+          i = s.index("# A USB keyboard whose raw side"); j = s.index("check('their runtime folder is theirs alone'")
+          look = r"""
+          out = open('raw-look.txt', 'w')
+          def note(what, cmd, limit=30):
+              t, c = pc.run('timeout 20 sh -c %s' % __import__('shlex').quote(cmd), limit)
+              out.write('== %s (%d)\n%s\n' % (what, c, t.replace(chr(13), '')[:9000])); out.flush()
+          state = 'date +%T.%N; ls -l /dev/hidraw*; getfacl -p /dev/hidraw* 2>&1 | grep -v "^#"; udevadm info --query=property --name=/dev/hidraw0 | grep -E "TAGS|SEAT|DEVPATH|INIT"'
+          note('rules', 'mkdir -p /run/udev/rules.d; echo \'KERNEL=="hidraw*", ATTRS{idVendor}=="0627", TAG+="uaccess"\' > /run/udev/rules.d/60-t-raw.rules; udevadm control --reload; tail -n 8 /usr/lib/udev/rules.d/73-seat-late.rules; ls /etc/udev/rules.d; grep -n hidraw /usr/lib/udev/rules.d/7*.rules; grep -rn "raw side" -A1 /usr/lib/udev/rules.d/72* | tail -3')
+          note('debug', 'udevadm control --log-level=debug')
+          for n in range(4):
+              pc.monitor('device_add usb-kbd,id=tkbd,bus=xhci.0', 1)
+              pc.until('ls /dev/hidraw*', 15, 0.1)
+              note('%d at once' % n, state)
+              note('%d settled' % n, 'udevadm settle -t 10; ' + state)
+              note('%d parts' % n, 'for f in bInterfaceClass bInterfaceProtocol; do cat /sys/class/hidraw/hidraw0/device/../$f; done')
+              note('%d check' % n, 'hearth-devicecheck access 1000 yes | grep -v "^ok"')
+              note('%d after the check' % n, state)
+              if n == 0:
+                  note('test', 'udevadm test --action=add /sys/class/hidraw/hidraw0 2>&1 | grep -iE "tag|uaccess|60-t|72-hearth|73-seat|error|fail" | tail -40')
+                  note('log', 'grep -ah hidraw /run/log/*.log | grep -vE "hwdb|Reading|link" | tail -40')
+              pc.monitor('device_del tkbd', 2)
+          note('quiet', 'udevadm control --log-level=info')
+          out.close()
+          finish()
+          """
+          s = s[:i] + __import__('textwrap').dedent(look) + s[j:]; open(p, "w").write(s); compile(s, p, 'exec')
+          PY
+      - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           f=0; for n in ${{ matrix.tests }}; do echo "== $n"; timeout 6000 bash os-bases/scratch/tests.d/$n.sh out $WITH 2>&1 || { echo "== FAILED: $n"; f=1; }; done; exit $f
       - if: ${{ !cancelled() }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true
+      - if: ${{ !cancelled() }}
+        run: tr -d '\r' < raw-look.txt | split -b 3500 - look-; for f in look-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::notice title=$f::/"; echo; done

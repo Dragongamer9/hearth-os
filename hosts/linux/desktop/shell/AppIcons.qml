@@ -109,7 +109,7 @@ Singleton {
     readonly property var ownIcons: ({
         "Hearth Settings": "hearth-settings", "Task Manager": "hearth-tasks", "Task Manager (always on top)": "hearth-tasks", "Files": "hearth-files",
         "Hearth Files": "hearth-files",   // Files' title in the Glass look (board 1)
-        "System Restore": "hearth-restore", "Reliability history": "hearth-reliability", "Resource Monitor": "hearth-resmon"
+        "System Restore": "hearth-restore", "Capture": "hearth-capture", "Reliability history": "hearth-reliability", "Resource Monitor": "hearth-resmon"
     })
     // The icon name of one of Hearth's own windows ("" when it isn't one of them).
     function ownName(title) {

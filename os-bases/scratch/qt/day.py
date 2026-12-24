@@ -2,7 +2,7 @@
 """An ordinary day on the desktop, one part of it at a time, in a virtual PC (tests.d/34-qt-day.sh): a mouse, a keyboard, and
 pictures to look at (hearth-scratch-day-PART-*.png). use.py goes over Mantel itself; this is what people do with a PC.
 
-  day.py OUT DATA_DISK STICK files|work|looks|people
+  day.py OUT DATA_DISK STICK files|work|looks|people|sleep
 
 files   copy, undo, trash and back, a zip, a USB stick put in and taken out, an AppImage
 work    a page written, saved and printed, the web, screenshots, the network's cable, an app from the Hearth Store (a Flatpak)
@@ -117,7 +117,7 @@ def files():
     pc.key('meta_l-e')
     time.sleep(6)
     shot('home')
-    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('ls -la ~; cat ~/.hidden; ls -la /usr/share/nimbus/desktop/shell/hearth-files; grep -c named_hidden /usr/share/nimbus/desktop/shell/hearth-files; python3 /usr/share/nimbus/desktop/shell/hearth-files prefs; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | cut -c1-500')[0])
+    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('cat ~/.hidden; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | tr , ~ | tr "~" "\\n" | grep name')[0])
     pc.run("su -s /bin/sh -c 'mkdir -p ~/Documents/Letters; printf hello > ~/Documents/Letters/one.txt; printf \"a budget\" > ~/Documents/Budget.txt' " + ME)
     # by double clicks into Documents
     p = pc.where('Documents', left=pc.w * 0.2)
@@ -186,11 +186,10 @@ def files():
                 pc.click(p[0], p[1] - 40, 'right')
                 time.sleep(1.5)
                 shot('trash-menu')
-                r = pc.find('Put back') or pc.find('Restore', 1)
-                if check('its menu can put it back', r is not None, pc.words[:400]):
-                    pc.click(*r)
-                    time.sleep(3)
-                    check('and it does', pc.run('ls %s/Documents/Budget*' % HOME)[1] == 0, pc.run('ls %s/Documents' % HOME)[0])
+                r = pc.where('Put back')
+                pc.click(*r) if r else pc.key('ret')      # (Put back is the first and the lit one)
+                time.sleep(3)
+                check('and it does', pc.run('ls %s/Documents/Budget*' % HOME)[1] == 0, pc.run('ls %s/Documents' % HOME)[0])
 
     # ---- a USB stick
     pc.monitor('drive_add 0 if=none,id=st,format=raw,file=%s' % os.path.abspath(STICK), 0.5)
@@ -222,7 +221,7 @@ def files():
                 pc.key('ctrl-v')
                 check('a file is copied from the stick', there(HOME + '/Documents/Shopping list.txt', 15), pc.run('ls %s/Documents' % HOME)[0])
         # ---- somebody's AppImage, from the stick, opened with a double click
-        p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
+        p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.3)
         if p:
             pc.click(*p)
             time.sleep(3)
@@ -232,16 +231,20 @@ def files():
                 pc.key('ret')
                 time.sleep(3)
                 shot('appimage')
-                # (its buttons are under what it says, which starts with "Run" too)
-                b = pc.where('Cancel', left=pc.w * 0.25, top=pc.h * 0.3)
-                if check('it asks first', b is not None, pc.words[:400]):
-                    pc.click(b[0] + 70, b[1])
-                check('the AppImage runs', there(HOME + '/appimage-ran', 10), pc.words[:500])
+                check('it asks first', pc.shows('Run this app'), pc.words[:400])
+                pc.key('right', 'ret')       # (Cancel is the lit one, Run beside it)
+                time.sleep(2)
+                shot('appimage-said')
+                check('the AppImage runs, from a copy (a stick like this can\'t run apps)', there(HOME + '/appimage-ran', 20) and there(HOME + '/Applications/DayTest.AppImage', 2),
+                      (pc.words[:300], pc.run('ls -la %s/Applications; findmnt -no OPTIONS /run/media/%s/*' % (HOME, ME))[0]))
                 shot('appimage-ran')
     # ---- taken out safely
     time.sleep(8)
-    p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
+    p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.3)
     if p:
+        pc.scroll(p[0], p[1], 3)
+        p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.2) or p
+        say('the stick is at %d %d in the list' % p)
         pc.click(p[0], p[1], 'right')
         time.sleep(1.5)
         shot('stick-menu')
@@ -251,7 +254,7 @@ def files():
             check('and closes it', pc.until('! findmnt -rno LABEL | grep -q HOLIDAY', 20), where)
             time.sleep(2)
             shot('ejected')
-            check('and says so', pc.shows('safe', 'take it out', 'remove', 'unplug', 'eject'), pc.words[:500])
+            check('and says so', pc.shows('safe', 'can take out', 'remove', 'unplug', 'eject'), pc.words[:500])
     pc.monitor('device_del stick', 1)
     time.sleep(6)
     shot('stick-gone')
@@ -394,21 +397,28 @@ def work():
         pc.click(*p)
         time.sleep(6)
         shot('store-app')
-        g = pc.where('Get') or pc.where('Install')
+        g = pc.where('Get the')
+        if not g:       # (white on light blue is hard to read: it's under this line)
+            c = pc.find('closest match')
+            g = c and (c[0] - 28, c[1] + 26)
         if check('it can be had', g is not None, pc.words[:500]):
             pc.click(*g)
             time.sleep(6)
             shot('store-getting')
-            for word in ('Install', 'Get', 'Continue', 'Yes', 'Just me', 'Only me'):
-                if pc.run('pgrep -f "flatpak.*install"')[1] == 0:
+            # the app's own page: Get, beside who it's for
+            # (white on light blue can't be read: it's over the line that says how much there is to download)
+            b = pc.find('MB to download', left=pc.w * 0.6, top=pc.h * 0.2, bottom=pc.h * 0.45)
+            b = b and (pc.w * 0.727, b[1] - 40)
+            if check('its page has Get', b is not None, pc.words[:500]):
+                pc.click(*b)
+                time.sleep(8)
+                shot('store-asked')
+            got = False
+            for _ in range(12 if b else 0):
+                got = pc.until(session_word('flatpak list --app --columns=application | grep -qi openttd'), 60, 10)
+                if got:
                     break
-                b = pc.where(word, top=pc.h * 0.4)
-                if b:
-                    say('pressed "%s"' % word)
-                    pc.click(*b)
-                    time.sleep(4)
-                    shot('store-asked')
-            got = pc.until(session_word('flatpak list --app --columns=application | grep -qi openttd'), 600, 10)
+                pc.scroll(pc.w * 0.4, pc.h * 0.7, 1)     # (somebody's there: the screen goes off after ten minutes without anybody)
             shot('store-got')
             if check('it\'s installed', got, session('flatpak list; ps aux | grep -i flatpak | cut -c1-150 | head -5')[0]):
                 time.sleep(4)
@@ -493,14 +503,17 @@ def looks():
         time.sleep(2)
         shot('scale-%d-list' % percent)
         o = pc.where('%d%%' % percent) or pc.where('%d %%' % percent) or pc.where(str(percent))
+        if not o:       # (further down the list, on a screen this full)
+            pc.scroll(pc.w * 0.7, pc.h * 0.6, 3)
+            o = pc.find('%d%%' % percent, left=pc.w * 0.4)
         if not check('%d %% is there to pick' % percent, o is not None, pc.words[:500]):
             pc.key('esc')
             break
         pc.click(*o)
         time.sleep(4)
         shot('scale-%d-asked' % percent)
-        k = pc.where('Keep')
-        if k:
+        k = pc.where('Keep') or pc.find('Keep', tries=6)      # (a slow machine is still fitting the window; not kept, it goes back by itself)
+        if check('it asks to keep it', k is not None, pc.words[:300]):
             pc.click(*k)
             time.sleep(2)
         t = session('wlr-randr | grep -i scale')[0]
@@ -566,38 +579,9 @@ def people():
     is_locked(True)
     time.sleep(1)
 
-    # ---- sleep, from the power menu
     pc.type(PASSWORD)
     pc.key('ret')
     is_locked(False, 20)
-    say('sleep: ' + ' '.join(pc.run('cat /sys/power/state /sys/power/mem_sleep; loginctl show -p CanSuspend 2>/dev/null; busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanSuspend')[0].split()))
-    pc.key('ctrl-alt-delete')
-    time.sleep(3)
-    shot('power')
-    p = pc.where('Sleep')
-    if p:
-        pc.click(*p)
-    else:       # (the picture's words aren't always read: Shut down is the one that's lit, Sleep two above it)
-        pc.key('up', 'up', 'ret')
-    slept = False
-    end = time.time() + 30
-    while time.time() < end and not slept:
-        slept = pc.qmp('query-status').get('return', {}).get('status') == 'suspended'
-        time.sleep(1)
-    if check('a click on it puts the PC to sleep', slept):
-        time.sleep(5)
-        pc.qmp('system_wakeup')
-    time.sleep(8)
-    ok = pc.until('true', 20)
-    check('and it wakes', ok)
-    shot('woken')
-    say('after sleep: ' + pc.run('dmesg | grep -iE "PM:|suspend|virtio" | tail -12; tail -5 /run/log/logind.log')[0])
-    if is_locked(True, 3):
-        pc.type(PASSWORD)
-        pc.key('ret')
-        check('the password opens it after sleep', is_locked(False, 20))
-    time.sleep(2)
-    shot('after-sleep')
 
     # ---- a second person, made in Settings
     session('quickshell ipc -p /usr/share/nimbus/desktop/shell call settings page users')
@@ -658,6 +642,48 @@ def people():
                         shot('second-desktop')
 
 
+# ================================================================ sleep (on its own: a virtual card forgets its pictures while asleep)
+def sleep():
+    locked = 'quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state'
+
+    def is_locked(yes, limit=15):
+        end = time.time() + limit
+        while time.time() < end:
+            if ('"locked":%s' % ('true' if yes else 'false')) in session(locked)[0].replace(' ', ''):
+                return True
+            time.sleep(1)
+        return False
+
+    say('sleep: ' + ' '.join(pc.run('cat /sys/power/state /sys/power/mem_sleep; loginctl show -p CanSuspend 2>/dev/null; busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanSuspend')[0].split()))
+    pc.key('ctrl-alt-delete')
+    time.sleep(3)
+    shot('power')
+    p = pc.where('Sleep')
+    if p:
+        pc.click(*p)
+    else:       # (the picture's words aren't always read: Shut down is the one that's lit, Sleep two above it)
+        pc.key('up', 'up', 'ret')
+    slept = False
+    end = time.time() + 30
+    while time.time() < end and not slept:
+        slept = pc.qmp('query-status').get('return', {}).get('status') == 'suspended'
+        time.sleep(1)
+    if check('a click on it puts the PC to sleep', slept):
+        time.sleep(5)
+        pc.qmp('system_wakeup')
+    time.sleep(8)
+    ok = pc.until('true', 20)
+    check('and it wakes', ok)
+    shot('woken')
+    say('after sleep: ' + pc.run('dmesg | grep -iE "PM:|suspend|virtio" | tail -12; tail -5 /run/log/logind.log')[0])
+    if is_locked(True, 3):
+        pc.type(PASSWORD)
+        pc.key('ret')
+        check('the password opens it after sleep', is_locked(False, 20))
+    time.sleep(2)
+    shot('after-sleep')
+
+
 # ================================================================ the start of the day
 if not check('it starts', pc.listen()) or not check('the first start\'s page', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
     print(open('console-day-%s.log' % PART, errors='replace').read()[-5000:])
@@ -679,7 +705,7 @@ pc.point(pc.w / 2, pc.h / 2)
 answered()
 windows_closed()
 try:
-    {'files': files, 'work': work, 'looks': looks, 'people': people}[PART]()
+    {'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep}[PART]()
 except Exception as e:      # (what was found so far is still said)
     import traceback
     traceback.print_exc()

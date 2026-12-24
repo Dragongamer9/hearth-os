@@ -140,6 +140,12 @@ class Settings(unittest.TestCase):
         t = read('hosts/hearth-ui/apps/store/src/one.rs')
         self.assertRegex(t[t.index('fn app_row<'):][:1200], r'let txt = container\(.*\)\.width\(Length::Fill\)\.clip\(true\);')
 
+    def test_the_store_never_says_it_has_nothing(self):
+        """ "122 apps and parts" and "Nothing here yet" stood in the same card while the newest ones weren't checked."""
+        t = read('hosts/hearth-ui/apps/store/src/one.rs')
+        f = t[t.index("fn lane<'a>("):]
+        self.assertNotIn('Nothing here yet', f[:f.index('\n}\n')])
+
     def test_what_a_hearth_without_debian_says(self):
         """Settings offered a Debian box that can't be there, and said Bazaar installs itself every 15 minutes: not from scratch."""
         with tempfile.TemporaryDirectory() as d:
@@ -212,6 +218,47 @@ class Mark(unittest.TestCase):
             self.assertTrue((SHELL / 'images' / n).is_file(), n)
         for f in ('Bar', 'Dock', 'Islands'):
             self.assertIn('Theme.logo', (SHELL / (f + '.qml')).read_text(), f)
+
+
+class Scale(unittest.TestCase):
+    def test_nothing_lies_over_something_else_at_150(self):
+        """At 125 and 150 % on a 1280 screen the Store's four names ran into each other and the controller's hints lay over Game
+        Mode in quick settings; Capture's hints were under its window buttons at any scale."""
+        one = read('hosts/hearth-ui/apps/store/src/one.rs')
+        bar = one[one.index("fn top_bar<'a>("):]
+        self.assertIn('let switcher = container(sw).width(Length::Shrink)', bar)
+        self.assertIn('under]).width(Length::Shrink)', bar)
+        self.assertIn('&& panel.x >= width + 32', read('hosts/linux/desktop/shell/QuickAccess.qml'))
+        self.assertIn('rightMargin: 22 + (DeskState.firebox ?', read('hosts/linux/desktop/shell/Capture.qml'))
+
+
+class AppData(unittest.TestCase):
+    def test_a_window_doesnt_put_back_what_the_folder_hides(self):
+        """Files showed AppData on Hearth from scratch: the helper hid the real one and the window added its stand-in."""
+        with tempfile.TemporaryDirectory() as t:
+            for n in ('AppData', 'Music'):
+                os.mkdir(os.path.join(t, n))
+            ask = lambda *a: json.loads(subprocess.run([sys.executable, str(SHELL / 'hearth-files'), 'list', t, *a], capture_output=True, text=True, env=dict(os.environ, HOME=t)).stdout)
+            self.assertNotIn('away', ask(), 'nothing hides it (Hearth OS on Debian): as before')
+            pathlib.Path(t, '.hidden').write_text('AppData\n')
+            r = ask()
+            self.assertEqual(([e['name'] for e in r['entries']], r['away']), (['Music'], ['AppData']))
+            self.assertIn('AppData', [e['name'] for e in ask('--hidden')['entries']])
+        self.assertIn('.concat(listing.away || [])', (SHELL / 'FileManager.qml').read_text())
+        self.assertIn('.chain(l.away.iter().cloned())', read('hosts/hearth-ui/apps/files/src/app.rs'))
+
+
+class Sticks(unittest.TestCase):
+    def test_a_drive_in_the_left_list_can_be_taken_out(self):
+        """buildNav puts the drives under This PC (section "pc"), and the menu asked for section "drives": Unmount, Safely
+        remove and Change drive letter were never there."""
+        f = (SHELL / 'FileManager.qml').read_text()
+        self.assertIn('Object.assign({}, d, { section: "pc", drive: true,', f)
+        menu = f[f.index('function openPlaceMenu()'):]
+        menu = menu[:menu.index('\n    }\n')]
+        self.assertNotIn('p.section === "drives"', menu)
+        for must in ('if (p.drive && p.path && p.removable)', '"p-eject", label: "Safely remove"', 'if (p.drive && p.key)'):
+            self.assertIn(must, menu)
 
 
 class Words(unittest.TestCase):
