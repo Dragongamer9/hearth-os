@@ -63,4 +63,4 @@ jobs:
       - name: What the starts said
         if: ${{ !cancelled() }}
         run: for f in out/install-test/*.txt; do echo "::group::$(basename $f)"; tail -${LINES_KEPT:-150} $f | cut -c1-400; echo "::endgroup::"; done
-# run r2-5
+# run r2-6
