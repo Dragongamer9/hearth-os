@@ -7,6 +7,14 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] Fixes from an HP Chromebook's logs ("Bloog", Dec 24, 2026; needs testing on that Chromebook). Mantel's network icon
+  reads a change that comes while it's still reading (a crossed-out icon stayed while Wi-Fi was connected), and knows phone
+  networks. The Store says "Session isn't used yet" with Set up sign-in… on its home, Library and Hearth parts until that
+  was pressed once, and Settings › Firebox gives the same reason and button. Set up sign-in… also sets up the speakers of
+  Gemini Lake Chromebooks (from the next restart) and asks a G2Touch touchscreen again after each start (hearth-machine-fit,
+  only where the hardware needs it). Screen power saving isn't shown on a screen that has none. Send logs names the sound
+  chips and touchscreens. Ships in Mantel, the Store app, Hearth Settings, the Session part and the Game Mode host. Tests:
+  hardware-fixes.yml, test_machine_fit.py, test_firebox_session.py, test_hearth_screen_psr.py, signin_live.rs.
 - [x] Window animations and small floating video in Firebox (the owner, Dec 23: "Spin up workers to do it all, Fire Box is our
   default maintel now"; needs testing on a device). Windows open, close, minimize, maximize, snap and change desktops with
   Mantel's own timing; Settings › Accessibility › Window animations: Off, Fast, Normal, Slow; off with Reduce motion, under a
