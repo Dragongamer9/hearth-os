@@ -172,4 +172,14 @@ class HearthLookTests {
         assertFalse(TruckSettings().quiet)
         assertEquals(16, dev.hearthos.truck.data.Brightness.clamp(16)); assertEquals(8, dev.hearthos.truck.data.Brightness.clamp(0))
     }
+
+    /** The picker draws 30 whole screens in small: all at once held the app up until Android closed it (Dec 24). */
+    @Test fun pickerPicturesComeOneByOne() {
+        val page = java.io.File("src/main/java/dev/hearthos/truck/ui/pages/StylePage.kt").readText().substringAfter("fun StylePage(").substringBefore("fun ColorsEditor(")
+        val grid = page.substringBefore("big?.let")
+        val lines = grid.lines().filter { Regex("\\bMini(Bar)?\\(").containsMatchIn(it) }
+        assertEquals(3, lines.size)
+        lines.forEach { assertTrue("drawn in its turn: $it", it.contains("later(")) }
+        assertTrue("rests between two of them", grid.contains("delay(MINI_REST_MS)"))
+    }
 }

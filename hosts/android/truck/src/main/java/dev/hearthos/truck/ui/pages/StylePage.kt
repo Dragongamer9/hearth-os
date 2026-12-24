@@ -106,6 +106,9 @@ fun Mini(width: Dp, look: Look, style: StyleNow, app: TruckApp, onPick: () -> Un
     }
 }
 
+/** The rest between two small pictures in the picker, so a tap or a scroll always gets through. */
+private const val MINI_REST_MS = 24L
+
 /** A small live picture of a bar on its own. */
 @Composable
 fun MiniBar(width: Dp, bar: BarStyle, look: Look, quick: dev.hearthos.truck.data.QuickOpts = dev.hearthos.truck.data.QuickOpts.OFF, onPick: () -> Unit) {
@@ -143,6 +146,21 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
     var big by remember { mutableStateOf<Layout?>(null) }
     var own by remember { mutableStateOf(ColorChoice.parse(s.colors) is ColorChoice.Custom) }
     fun set(f: TruckSettings.() -> TruckSettings) { failed = if (app.settings.change(f)) null else "Not saved: ${app.settings.problem ?: "the settings file couldn't be written"}. Your earlier choice is kept." }
+    // Every small picture is a whole screen, drawn live: all 30 at once held the app up for over five seconds and Android
+    // closed it (Dec 24). So the page opens at once and they fill in one by one, again after a change of color or look;
+    // taps, scrolling and Done work the whole time.
+    val drawn = remember(s.colors, s.hearthLook) { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(drawn) {
+        while (drawn.intValue < dev.hearthos.truck.data.LOOK_LAYOUTS.size + BarStyle.entries.size) {
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(MINI_REST_MS)
+            drawn.intValue++
+        }
+    }
+    @Composable fun later(k: Int, look: Look, picture: @Composable () -> Unit) {
+        val now by remember(drawn, k) { androidx.compose.runtime.derivedStateOf { drawn.intValue > k } }
+        if (now) picture() else Box(Modifier.fillMaxSize().background(look.bg))
+    }
     val dim = l.muted
     val edge = l.fx?.edge ?: l.line
     @Composable fun chip(words: String, on: Boolean, click: () -> Unit) = Box(
@@ -194,7 +212,8 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
                                 .combinedClickable(onClick = pick, onLongClick = { big = lay }).padding(6.dp),
                         ) {
                             Box(Modifier.size(115.dp, 184.dp).clip(RoundedCornerShape(9.dp))) {
-                                Mini(115.dp, styleLook(s.colors, lay, s.hearthLook), StyleNow(lay, BarStyle.of(s.bar, lay)), app, pick, onHold = { big = lay })
+                                val look = styleLook(s.colors, lay, s.hearthLook)
+                                later(dev.hearthos.truck.data.LOOK_LAYOUTS.indexOf(lay), look) { Mini(115.dp, look, StyleNow(lay, BarStyle.of(s.bar, lay)), app, pick, onHold = { big = lay }) }
                                 if (lay.isNew) Text("NEW", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF8A3D)).padding(horizontal = 8.dp, vertical = 3.dp))
                             }
                             Text(lay.short + if (on) " ✓" else "", color = if (on) l.accent else l.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
@@ -222,8 +241,9 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
                             Modifier.width(368.dp).clip(RoundedCornerShape(14.dp)).background(if (on) l.accent.copy(alpha = 0.1f) else Color.Transparent).border(2.dp, if (on) l.accent else Color.Transparent, RoundedCornerShape(14.dp)).clickable(onClick = pick).padding(6.dp),
                         ) {
                             Box(Modifier.size(352.dp, 74.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2244)), contentAlignment = Alignment.BottomCenter) {
-                                if (bar == BarStyle.Side) Box(Modifier.size(352.dp, 563.dp)) { Mini(352.dp, styleLook(s.colors, Layout.Rail, s.hearthLook), StyleNow(Layout.Rail, bar, s.sideBarLeft), app, pick) }
-                                else MiniBar(352.dp, bar, styleLook(s.colors, style.layout, s.hearthLook), dev.hearthos.truck.data.QuickSwitch.opts(s), pick)
+                                val at = dev.hearthos.truck.data.LOOK_LAYOUTS.size + bar.ordinal
+                                if (bar == BarStyle.Side) later(at, l) { Box(Modifier.size(352.dp, 563.dp)) { Mini(352.dp, styleLook(s.colors, Layout.Rail, s.hearthLook), StyleNow(Layout.Rail, bar, s.sideBarLeft), app, pick) } }
+                                else later(at, l) { MiniBar(352.dp, bar, styleLook(s.colors, style.layout, s.hearthLook), dev.hearthos.truck.data.QuickSwitch.opts(s), pick) }
                             }
                             Text(bar.pick + if (on) " ✓" else "", color = if (on) l.accent else l.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
                             Text(bar.tag, color = dim, fontSize = 14.sp)

@@ -65,9 +65,9 @@ nl() { # name page [extra am args...]
 # "[picker pictures]" in the commit's words: only the look and layout picker (every layout and bar as a small picture), the
 # heaviest page there is, in the looks it's opened from
 if [ "${SHOTS:-all}" = picker ]; then
-  WAIT=14 nl match-picker-arcade Style --ez demo true --es layout hearth --es hearth arcade
-  WAIT=14 nl match-picker-glass Style --ez demo true --es layout hearth --es hearth glass
-  WAIT=14 nl match-picker-own Style --ez demo true --es layout drive --es hearth own
+  WAIT=16 nl match-picker-arcade Style --ez demo true --es layout hearth --es hearth arcade
+  WAIT=16 nl match-picker-glass Style --ez demo true --es layout hearth --es hearth glass
+  WAIT=16 nl match-picker-own Style --ez demo true --es layout drive --es hearth own
   WAIT=14 nl match-home-glass Main --ez demo true --es layout hearth --es hearth glass
   [ "$gone" = 0 ]; exit
 fi
@@ -127,11 +127,11 @@ nl more-bar-hvac-mode Main --ez demo true --es layout trail --es panel mode
 nl more-calm-dark Main --ez demo true --es layout calm --es background dark
 nl more-towhaul-light Main --ez demo true --es layout towhaul --es background light
 nl more-towhaul-red Main --ez demo true --es layout towhaul --es colors accent:#E0322B
-WAIT=12 nl more-look-picker Style --ez demo true --es layout towhaul --es bar keys
+WAIT=16 nl more-look-picker Style --ez demo true --es layout towhaul --es bar keys
 nl climate Climate --ez demo true
 nl climate-waiting Climate
 nl quick Quick --ez demo true
-nl style Style --ez demo true
+WAIT=16 nl style Style --ez demo true
 nl apps Apps
 nl open-apps OpenApps
 for p in carbon hud daylight hearth; do nl one-bar-$p Climate --ez demo true --es colors preset:$p; done
@@ -165,7 +165,7 @@ WAIT=8 nl quick-c-side Main --ez demo true --es layout drive --es bar side --es 
 WAIT=8 nl quick-c-no-shizuku Main --ez demo true --es layout drive --es quick c --es quickwedges maps
 for bar in one curved side knobs pill slim keys tabs corners dock glass hvac; do WAIT=7 nl quick-c-bar-$bar Main --ez demo true --es layout drive --es bar $bar --es quick c --ez quickshizuku true; done
 WAIT=8 nl quick-abc Main --ez demo true --es layout drive --es quick a,b,c --ez quickshizuku true
-WAIT=8 nl quick-settings-look Style --ez demo true --ez quicklook true
+WAIT=16 nl quick-settings-look Style --ez demo true --ez quicklook true
 WAIT=8 nl quick-settings-bar Settings --ez demo true --es settings quick-switch
 # a real hold on Swap (the One bar's key after Home): the wedges come up under the finger
 adb shell am force-stop $pkg
