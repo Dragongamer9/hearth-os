@@ -89,6 +89,7 @@ button{margin-top:14px;width:100%;height:52px;border:0;border-radius:4px;backgro
                 val (code, ans) = when {
                     !okKey -> 403 to JSONObject().put("ok", false).put("error", "Scan the code on the TV again (Theater › Add a link)")
                     target.startsWith("/hello") -> 200 to JSONObject().put("ok", true).put("name", tvName())
+                    !SendToTv.allowed(TvApp.app.settings.read()) -> 403 to JSONObject().put("ok", false).put("error", "Send to TV is off on this TV (Settings › Your devices)")
                     method != "POST" -> 405 to JSONObject().put("ok", false).put("error", "Send it with POST")
                     !(url.startsWith("http://") || url.startsWith("https://")) || url.length > 4000 || url.any { it.isWhitespace() } -> 400 to JSONObject().put("ok", false).put("error", "That isn't a web link")
                     else -> {

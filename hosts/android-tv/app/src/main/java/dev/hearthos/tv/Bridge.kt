@@ -79,6 +79,8 @@ class Bridge(private val a: MainActivity) {
         val i = when (which) {
             "picture" -> Intent("android.settings.DISPLAY_SETTINGS")
             "sound" -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            "apps" -> Intent(Settings.ACTION_APPLICATION_SETTINGS)
             "bluetooth" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
             "network" -> Intent(Settings.ACTION_WIFI_SETTINGS)
             "developer" -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
@@ -177,7 +179,7 @@ class Bridge(private val a: MainActivity) {
         Regex("lladdr ([0-9a-fA-F:]{17})").find(r.out)?.groupValues?.get(1) ?: ""
     }
 
-    /** Match the video's frame rate (Settings › Picture and sound): the display mode nearest a multiple of [fps]. */
+    /** Match the video's frame rate (Settings › System): the display mode nearest a multiple of [fps]. */
     @JavascriptInterface fun frameRate(fps: Double) = a.runOnUiThread {
         val d = a.window.decorView.display ?: return@runOnUiThread
         val lp = a.window.attributes
@@ -199,6 +201,61 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun updateInstall(id: String, url: String) = later(id) {
         Updates.install(a, url) { p -> a.event(JSONObject().put("type", "updateProgress").put("pct", p)) }
     }
+
+    // Search and quick settings (quick.js): what's on now, read live.
+    @JavascriptInterface fun net(): String = Quick.net(a).toString()
+    @JavascriptInterface fun wifiName(id: String) = later(id) { Quick.wifiName() }
+    @JavascriptInterface fun bluetoothOn(): Boolean = Quick.bluetoothOn(a)
+    @JavascriptInterface fun volume(): String = Quick.volume(a).toString()
+    @JavascriptInterface fun volumeSet(level: Int): String = Quick.setVolume(a, level).toString()
+    /** {can, level 0–100}: on a TV set Android has no brightness for apps; elsewhere, this window's own. */
+    @JavascriptInterface fun brightness(): String {
+        val can = !Quick.isTvSet(a)
+        val own = a.window.attributes.screenBrightness
+        val sys = try { Settings.System.getInt(a.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f } catch (_: Exception) { 1f }
+        return JSONObject().put("can", can).put("level", Math.round((if (own >= 0) own else sys) * 100)).toString()
+    }
+    @JavascriptInterface fun brightnessSet(level: Int) = a.runOnUiThread {
+        a.window.attributes = a.window.attributes.apply { screenBrightness = level.coerceIn(5, 100) / 100f }
+    }
+    @JavascriptInterface fun sleepLeft(): Int = SleepTimer.left()
+    @JavascriptInterface fun sleepSet(min: Int): Int = SleepTimer.set(min)
+    @JavascriptInterface fun sleepCan(id: String) = later(id) { SleepTimer.can() }
+
+    // Notifications and what other apps are playing (Notices.kt).
+    @JavascriptInterface fun noticeAccess(): Boolean = NoticeListener.allowed(a)
+    /** Allowed through adb when it can be; else Android's own page for it opens ({ok, opened}). */
+    @JavascriptInterface fun noticeAllow(id: String) = later(id) {
+        if (NoticeListener.allow(a)) JSONObject().put("ok", true) else {
+            val opened = try { a.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
+            JSONObject().put("ok", false).put("opened", opened)
+        }
+    }
+    @JavascriptInterface fun notices(): String = NoticeListener.list(a).toString()
+    @JavascriptInterface fun noticeOpen(key: String): Boolean = NoticeListener.open(key)
+    @JavascriptInterface fun noticeClear(key: String) = NoticeListener.clear(key)
+    @JavascriptInterface fun playing(): String = NoticeListener.playing(a)?.toString() ?: ""
+    @JavascriptInterface fun playingPress(what: String): Boolean = NoticeListener.press(a, what)
+    @JavascriptInterface fun sentList(): String = SentItems.list().toString()
+    @JavascriptInterface fun sentPlay(key: String): Boolean = SentItems.take(key)?.let { SendToTv.deliver(it); true } ?: false
+    @JavascriptInterface fun sentClear() = SentItems.clear()
+
+    // Follow my PC, your PC's printers, its Couch room and its games (PcFollow, over Hearth Link).
+    @JavascriptInterface fun pcLook(): String = PcFollow.state(a).toString()
+    @JavascriptInterface fun pcLookAgain(id: String) = later(id) { PcFollow.again(a) }
+    @JavascriptInterface fun pcPrinters(id: String) = later(id) { PcFollow.printers(a) }
+    @JavascriptInterface fun pcPrinterWatch(id: String, printer: String, name: String) = later(id) { PcFollow.watch(a, printer, name) }
+    @JavascriptInterface fun pcRoom(id: String) = later(id) { PcFollow.room(a) }
+    @JavascriptInterface fun pcRoomWalk(id: String) = later(id) { PcFollow.walk(a) }
+    @JavascriptInterface fun pcGames(id: String) = later(id) { PcFollow.games(a) }
+    /** Starts one of its games there; then the page plays the PC here (streamPc). */
+    @JavascriptInterface fun pcGameStart(id: String, pc: String, game: String) = later(id) { Link.call(a, "peer.launch", JSONObject().put("id", pc).put("game", game), 70_000) }
+
+    // The Home button's helper (HomeButtonService): on now, and Android's page to switch it.
+    @JavascriptInterface fun homeButtonOn(): Boolean = HomeButtonService.on()
+
+    /** Settings › Text size: every word on the page a little smaller or bigger (percent). */
+    @JavascriptInterface fun textZoom(percent: Int) = a.runOnUiThread { a.web.settings.textZoom = percent.coerceIn(80, 130) }
 
     // Small things.
     @JavascriptInterface fun keepOn(on: Boolean) = a.runOnUiThread {

@@ -26,7 +26,7 @@ object Theater {
             }
             Logs.add("theater: added ${m.optString("site")} from $from")
             val ev = JSONObject().put("type", "theaterAdded").put("item", m)
-            if (play) SendToTv.deliver(ev.put("play", true).put("by", by)) else MainActivity.emit(ev)
+            if (play) SendToTv.arrive(by.ifBlank { "your PC" }, m.optString("title"), ev.put("play", true).put("by", by)) else MainActivity.emit(ev)
         }
     }
 }
