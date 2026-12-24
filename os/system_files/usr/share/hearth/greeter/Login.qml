@@ -365,7 +365,8 @@ Item {
         Text {
             Layout.alignment: Qt.AlignHCenter
             visible: !root.oskOpen || root.height > 900
-            text: Qt.formatTime(clock.date, "h:mm")
+            // (as the PC's region writes the time; "h:mm" alone counts 0 to 23: it said 14:11, and 0:38 for 12:38 AM)
+            text: /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat)) ? Qt.formatTime(clock.date, "h:mm AP").replace(/\s*[AP]M$/i, "") : Qt.formatTime(clock.date, "HH:mm")
             color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.px(root.oskOpen ? 64 : 96); font.weight: Font.DemiBold
         }
         Text {

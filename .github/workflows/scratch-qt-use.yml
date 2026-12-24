@@ -8,7 +8,7 @@ on:
     paths: ['.github/workflows/scratch-qt-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-qt-use, cancel-in-progress: true }
-env: { RUN: "51587594177" }   # try 4
+env: { RUN: "51602715018" }   # try 6
 jobs:
   use:
     runs-on: ubuntu-24.04
@@ -37,7 +37,7 @@ jobs:
           done
           s=os-bases/scratch
           cp "$over/usr/share/hearth/greeter/Login.qml" "$over/usr/share/hearth/first-start/" 2>/dev/null || { mkdir -p "$over/usr/share/hearth/first-start" && cp os/system_files/usr/share/hearth/greeter/Login.qml "$over/usr/share/hearth/first-start/"; }
-          cargo build -q --release --manifest-path $s/qt/answers/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target && mkdir -p "$over/bin" && install -m755 target/x86_64-unknown-linux-musl/release/{hearth-ask-file,runuser} "$over/bin/"
+          cargo build -q --release --manifest-path $s/qt/answers/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target && mkdir -p "$over/bin" && install -m755 target/x86_64-unknown-linux-musl/release/hearth-ask-file "$over/bin/"
           cargo build -q --release --manifest-path $s/init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target && install -m755 target/x86_64-unknown-linux-musl/release/hearth-{drives,people} "$over/bin/"
           mkdir -p "$over/etc" && sudo cat out/root/etc/bash.bashrc > "$over/etc/bash.bashrc" && root="$over" bash -c "$(sed -n "/^grep -qs 'Hearth: the prompt'/,/^P$/p" $s/parts.d/50-apps.sh)"
           (cd "$over" && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz && cat over.gz | sudo tee -a out/initramfs.cpio.gz >/dev/null && ls -la out | head -20

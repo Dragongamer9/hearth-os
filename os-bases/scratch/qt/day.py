@@ -117,7 +117,7 @@ def files():
     pc.key('meta_l-e')
     time.sleep(6)
     shot('home')
-    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('od -c ~/.hidden; grep -c named_hidden /usr/share/nimbus/desktop/shell/hearth-files; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | grep -o "\"name\": \"[A-Za-z.]*"')[0])
+    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('cat ~/.hidden; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | tr , ~ | tr "~" "\\n" | grep name')[0])
     pc.run("su -s /bin/sh -c 'mkdir -p ~/Documents/Letters; printf hello > ~/Documents/Letters/one.txt; printf \"a budget\" > ~/Documents/Budget.txt' " + ME)
     # by double clicks into Documents
     p = pc.where('Documents', left=pc.w * 0.2)
@@ -186,11 +186,10 @@ def files():
                 pc.click(p[0], p[1] - 40, 'right')
                 time.sleep(1.5)
                 shot('trash-menu')
-                r = pc.find('Put back') or pc.find('Restore', 1)
-                if check('its menu can put it back', r is not None, pc.words[:400]):
-                    pc.click(*r)
-                    time.sleep(3)
-                    check('and it does', pc.run('ls %s/Documents/Budget*' % HOME)[1] == 0, pc.run('ls %s/Documents' % HOME)[0])
+                r = pc.where('Put back')
+                pc.click(*r) if r else pc.key('ret')      # (Put back is the first and the lit one)
+                time.sleep(3)
+                check('and it does', pc.run('ls %s/Documents/Budget*' % HOME)[1] == 0, pc.run('ls %s/Documents' % HOME)[0])
 
     # ---- a USB stick
     pc.monitor('drive_add 0 if=none,id=st,format=raw,file=%s' % os.path.abspath(STICK), 0.5)
@@ -222,7 +221,7 @@ def files():
                 pc.key('ctrl-v')
                 check('a file is copied from the stick', there(HOME + '/Documents/Shopping list.txt', 15), pc.run('ls %s/Documents' % HOME)[0])
         # ---- somebody's AppImage, from the stick, opened with a double click
-        p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
+        p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.3)
         if p:
             pc.click(*p)
             time.sleep(3)
@@ -232,16 +231,20 @@ def files():
                 pc.key('ret')
                 time.sleep(3)
                 shot('appimage')
-                # (its buttons are under what it says, which starts with "Run" too)
-                b = pc.where('Cancel', left=pc.w * 0.25, top=pc.h * 0.3)
-                if check('it asks first', b is not None, pc.words[:400]):
-                    pc.click(b[0] + 70, b[1])
-                check('the AppImage runs', there(HOME + '/appimage-ran', 10), pc.words[:500])
+                check('it asks first', pc.shows('Run this app'), pc.words[:400])
+                pc.key('right', 'ret')       # (Cancel is the lit one, Run beside it)
+                time.sleep(2)
+                shot('appimage-said')
+                check('the AppImage runs, from a copy (a stick like this can\'t run apps)', there(HOME + '/appimage-ran', 20) and there(HOME + '/Applications/DayTest.AppImage', 2),
+                      (pc.words[:300], pc.run('ls -la %s/Applications; findmnt -no OPTIONS /run/media/%s/*' % (HOME, ME))[0]))
                 shot('appimage-ran')
     # ---- taken out safely
     time.sleep(8)
-    p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
+    p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.3)
     if p:
+        pc.scroll(p[0], p[1], 3)
+        p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.2) or p
+        say('the stick is at %d %d in the list' % p)
         pc.click(p[0], p[1], 'right')
         time.sleep(1.5)
         shot('stick-menu')
@@ -394,7 +397,10 @@ def work():
         pc.click(*p)
         time.sleep(6)
         shot('store-app')
-        g = pc.where('Get the') or pc.find('Get', left=pc.w * 0.5, top=pc.h * 0.4)
+        g = pc.where('Get the')
+        if not g:       # (white on light blue is hard to read: it's under this line)
+            c = pc.find('closest match')
+            g = c and (c[0] - 28, c[1] + 26)
         if check('it can be had', g is not None, pc.words[:500]):
             pc.click(*g)
             time.sleep(6)
@@ -493,6 +499,9 @@ def looks():
         time.sleep(2)
         shot('scale-%d-list' % percent)
         o = pc.where('%d%%' % percent) or pc.where('%d %%' % percent) or pc.where(str(percent))
+        if not o:       # (further down the list, on a screen this full)
+            pc.scroll(pc.w * 0.7, pc.h * 0.6, 3)
+            o = pc.find('%d%%' % percent, left=pc.w * 0.4)
         if not check('%d %% is there to pick' % percent, o is not None, pc.words[:500]):
             pc.key('esc')
             break

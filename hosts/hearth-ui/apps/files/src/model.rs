@@ -79,6 +79,8 @@ pub struct Listing {
     pub select: String,
     /// This folder is a Briefcase: its look (hearth-files list).
     pub briefcase: Value,
+    /// The names the folder's own `.hidden` file hides (none while hidden files are shown).
+    pub away: Vec<String>,
 }
 
 impl Listing {
@@ -94,6 +96,7 @@ impl Listing {
             error: String::new(),
             select: s(v, "select"),
             briefcase: v.get("briefcase").filter(|b| b.is_object()).cloned().unwrap_or(Value::Null),
+            away: v.get("away").and_then(Value::as_array).map(|a| a.iter().filter_map(|n| n.as_str().map(str::to_string)).collect()).unwrap_or_default(),
         }
     }
     pub fn page(path: &str, name: &str) -> Listing {

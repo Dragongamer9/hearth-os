@@ -197,6 +197,10 @@ impl Node {
         const FW: &str = "/usr/libexec/nimbus/hearth-link-firewall";
         if std::path::Path::new(FW).exists() && std::env::var_os("HEARTH_LINK_NO_FIREWALL").is_none() {
             std::thread::spawn(|| {
+                // That rule is for administrators only. Anybody else was asked for an administrator's password every time they
+                // signed in: nothing is asked for them (it's open already where an administrator of this PC has signed in).
+                let groups = std::process::Command::new("id").arg("-nG").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+                if !may_open_firewall(&groups) { eprintln!("hearth-link: firewall: left as it is (not an administrator)"); return; }
                 let r = std::process::Command::new("pkexec").args([FW, "open", "hearth"]).stdin(std::process::Stdio::null()).output();
                 if let Ok(o) = r { eprintln!("hearth-link: firewall: {}", String::from_utf8_lossy(&o.stdout).trim()); }
             });
@@ -1317,5 +1321,19 @@ fn rel_words(r: crate::state::Rel, side: &str) -> &'static str {
         (crate::state::Rel::Family, "helper") => " as a family member's device (it helps on this one)",
         (crate::state::Rel::Family, _) => " as a family member's device (each helps on the other)",
         _ => "",
+    }
+}
+
+/// Whether Hearth's polkit rule (49-hearth-link.rules: wheel) lets this person open the firewall without being asked.
+fn may_open_firewall(groups: &str) -> bool {
+    groups.split_whitespace().any(|g| g == "wheel")
+}
+
+#[cfg(test)]
+mod firewall_tests {
+    #[test]
+    fn only_administrators_ask_for_the_firewall() {
+        assert!(super::may_open_firewall("chris lp wheel audio\n"));
+        assert!(!super::may_open_firewall("dana audio video") && !super::may_open_firewall("") && !super::may_open_firewall("bigwheel"));
     }
 }

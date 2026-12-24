@@ -232,6 +232,22 @@ class Scale(unittest.TestCase):
         self.assertIn('rightMargin: 22 + (DeskState.firebox ?', read('hosts/linux/desktop/shell/Capture.qml'))
 
 
+class AppData(unittest.TestCase):
+    def test_a_window_doesnt_put_back_what_the_folder_hides(self):
+        """Files showed AppData on Hearth from scratch: the helper hid the real one and the window added its stand-in."""
+        with tempfile.TemporaryDirectory() as t:
+            for n in ('AppData', 'Music'):
+                os.mkdir(os.path.join(t, n))
+            ask = lambda *a: json.loads(subprocess.run([sys.executable, str(SHELL / 'hearth-files'), 'list', t, *a], capture_output=True, text=True, env=dict(os.environ, HOME=t)).stdout)
+            self.assertNotIn('away', ask(), 'nothing hides it (Hearth OS on Debian): as before')
+            pathlib.Path(t, '.hidden').write_text('AppData\n')
+            r = ask()
+            self.assertEqual(([e['name'] for e in r['entries']], r['away']), (['Music'], ['AppData']))
+            self.assertIn('AppData', [e['name'] for e in ask('--hidden')['entries']])
+        self.assertIn('.concat(listing.away || [])', (SHELL / 'FileManager.qml').read_text())
+        self.assertIn('.chain(l.away.iter().cloned())', read('hosts/hearth-ui/apps/files/src/app.rs'))
+
+
 class Words(unittest.TestCase):
     def test_how_many_pcs(self):
         """Quick settings said "0 PCs on" and the notifications "1 PC on" at the same time: the one counted this PC."""
