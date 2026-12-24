@@ -90,7 +90,7 @@ PanelWindow {
                         width: 88; height: 22; radius: 11; color: "#ff7a2f"
                         Text { anchors.centerIn: parent; text: "Game Mode"; color: "#1b1006"; font.family: Theme.font; font.pixelSize: 12; font.bold: true }
                     }
-                    Text { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: Qt.formatTime(new Date(), Settings.clock24 ? "HH:mm" : "h:mm"); color: "white"; font.family: Theme.font; font.pixelSize: 13 }
+                    Text { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: Settings.clockTime(new Date()); color: "white"; font.family: Theme.font; font.pixelSize: 13 }
                 }
                 Rectangle { anchors.centerIn: parent; width: parent.width * 0.5; height: parent.height * 0.42; radius: 8; color: "#241c18"; border.color: Qt.rgba(1, 1, 1, 0.08) }
                 Row {
