@@ -1,0 +1,27 @@
+# Hearth from scratch, everything together: some of the tests again (as they are now) on a system scratch-base.yml built before,
+# in minutes instead of the whole build. Changed by hand: which run, and which tests (a group each).
+name: Hearth from scratch, tests again
+on:
+  push:
+    branches: ['hearth/scratch-all']
+    paths: ['.github/workflows/scratch-all-try.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-all-try, cancel-in-progress: true }
+env:
+  RUN: "51473239045"
+jobs:
+  again:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { tests: ["80-everything"] } }
+    name: "again: ${{ matrix.tests }}"
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: GITHUB_RUN_ID="$RUN" os-bases/scratch/ci-system.sh out
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          f=0; for n in ${{ matrix.tests }}; do echo "== $n"; timeout 6000 bash os-bases/scratch/tests.d/$n.sh out 2>&1 || { echo "== FAILED: $n"; f=1; }; done; exit $f
+      - if: ${{ !cancelled() }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true

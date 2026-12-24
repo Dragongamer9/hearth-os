@@ -437,6 +437,9 @@ if GL:
     if check('and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
         time.sleep(12)
         pc.picture('hearth-scratch-installed-desktop')
+        if os.environ.get('EVERYTHING'):
+            from everything import use  # noqa: E402
+            use(pc, 'sam', os.environ['EVERYTHING'])
 else:
     say('no render node here: the desktop itself wasn\'t tried on the installed PC')
 finish(pc)
