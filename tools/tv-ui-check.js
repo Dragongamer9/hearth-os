@@ -22,7 +22,7 @@ function fileFor(url) {
   if (p.startsWith('/test/') && !p.includes('..')) return path.join(__dirname, 'tv-pointer', p.slice('/test/'.length));
   return null;
 }
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   const f = fileFor(req.url);
   if (!f || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
@@ -69,6 +69,8 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
     return json({});
   });
 
+  await page.route('https://api.open-meteo.com/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ current: { temperature_2m: 38.2, weather_code: 0 } }) }));
+
   // A pretend TV: what Bridge.kt answers.
   await page.addInitScript((wp) => {
     const S = { setupDone: false }, ST = { media: { shared: { app: 'jellyfin', server: 'http://jf.test', token: 't', userId: 'u', name: 'Nvidia PC', user: 'Dragongamer9' } }, profile: 'p1' };
@@ -80,6 +82,10 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
       { id: 'd', title: 'Space and astronomy', site: 'youtube.com · 24 videos', len: 'Playlist', kind: 'Playlists', image: wp + '/hearth-lanterns.jpg', url: 'https://youtube.com/playlist?list=x' }
     ];
     const later = (id, v) => setTimeout(() => window.hearthTV.done(id, v), 30);
+    // What the PC answers over Hearth Link (settings.remote): its files with the weather's place, and its 3D printer.
+    const onPc = (c) => c[0] === 'sh' ? '\n==hearth==\n' + JSON.stringify({ w1: { block: 'weather', place: 'Austin', lat: 30.27, lon: -97.74 } }) + '\n==hearth==\n{}\n==hearth==\n'
+      : c[2] === 'list' ? JSON.stringify({ ok: true, printers: [{ id: 'p', name: 'Adventurer 5M', kind: 'ad5m' }] })
+        : JSON.stringify({ ok: true, state: 'printing', stateText: 'Printing', file: 'Lantern.gcode', progress: 62.4, left: 38 * 60 });
     window.HearthTVNative = {
       settings: () => JSON.stringify(S), settingsMerge: (p) => { Object.assign(S, JSON.parse(p)); return JSON.stringify(S); }, settingsEvent: () => '',
       state: () => JSON.stringify(ST), stateMerge: (p) => { Object.assign(ST, JSON.parse(p)); return JSON.stringify(ST); },
@@ -92,8 +98,8 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
       controllers: () => JSON.stringify([{ name: 'TCL remote', pad: false }, { name: 'Xbox Wireless Controller', pad: true }]),
       theater: () => JSON.stringify(theater), theaterSave: () => {}, theaterAdd: () => {}, openViewer: () => {},
       addPage: () => JSON.stringify({ ok: false }), voice: () => true,
-      link: (id, cmd) => later(id, cmd === 'status' ? { ok: true, data: { name: 'Living room TV', peers: [{ id: '1', name: 'Nvidia-PC', online: true, lan: true }, { id: '2', name: 'ROG Ally', online: false, lastSeen: Date.now() - 3600e3 }], nearby: [] } } : cmd === 'pair.open' ? { ok: true, data: { code: '482913' } } : { ok: true, data: {} }),
-      linkAvailable: () => true, wake: () => true, findJellyfin: (id) => later(id, [{ Name: 'Nvidia-PC', Address: 'http://jf.test' }]),
+      link: (id, cmd, args) => later(id, cmd === 'status' ? { ok: true, data: { name: 'Living room TV', peers: [{ id: '1', name: 'chris-hearth', kind: 'desktop', online: true, lan: true, canWake: true }, { id: '2', name: 'ROG Ally', kind: 'handheld', online: false, canWake: true, lastSeen: Date.now() - 3600e3 }, { id: '3', name: 'Truck', kind: 'truck', online: false, lastSeen: Date.now() - 2 * 3600e3 }], nearby: [] } } : cmd === 'settings.remote' ? { ok: true, data: { code: 0, err: '', out: onPc(JSON.parse(args).cmd) } } : cmd === 'pair.open' ? { ok: true, data: { code: '482913' } } : { ok: true, data: {} }),
+      linkAvailable: () => true, streamPc: (id, name) => { window.__played = [id, name]; }, wake: () => true, findJellyfin: (id) => later(id, [{ Name: 'Nvidia-PC', Address: 'http://jf.test' }]),
       learnMac: (id) => later(id, ''), frameRate: () => {}, version: () => '1.0',
       device: () => JSON.stringify({ model: 'Smart TV Pro', maker: 'TCL', build: '[build]', android: '12', sdk: 31 }),
       updateCheck: (id) => later(id, { current: '1.0', latest: '1.0', newer: false }), updateInstall: (id) => later(id, { ok: true }),
