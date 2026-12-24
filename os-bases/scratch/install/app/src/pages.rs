@@ -402,7 +402,7 @@ fn drive_card<'a>(a: &App, d: &Value, i: usize, many: usize) -> E<'a> {
         container(words(format!("{} · {tran} · {}", gb(&d["size"]), d["dev"].as_str().unwrap_or("")), 15.0, Weight::Normal, v.muted)).clip(true), space().height(Fill),
     ];
     if small {
-        c = c.push(txt("Too small: Hearth OS needs at least 69 GB", 14.0, Weight::Normal, alpha(v.danger, 0.8)));
+        c = c.push(txt("Too small: Hearth OS needs at least 31 GB", 14.0, Weight::Normal, alpha(v.danger, 0.8)));
     } else {
         // what's on it, to scale
         let mut bar = Row::new().spacing(2.0);
@@ -446,7 +446,7 @@ fn drive<'a>(a: &'a App) -> E<'a> {
         None => one(line(a, "", None, "Looking at the drives in this PC…".into(), String::new(), none())),
         Some(Err(e)) => one(line(a, "redisks", Some(draw::DRIVE), "The drives couldn't be read".into(), e.clone(), draw::icon(draw::REFRESH, v.muted, 18.0))),
         Some(Ok(d)) if d["efi"] == false => one(line(a, "", Some(draw::POWER), "Started in legacy (BIOS) mode".into(), "Hearth OS needs UEFI. Restart, open your PC's boot menu and pick the USB stick's UEFI entry.".into(), none())),
-        Some(Ok(_)) if list.is_empty() => one(line(a, "redisks", Some(draw::DRIVE), "No drive to install on".into(), "Hearth OS needs an internal drive (or a second USB drive) of at least 69 GB.".into(), draw::icon(draw::REFRESH, v.muted, 18.0))),
+        Some(Ok(_)) if list.is_empty() => one(line(a, "redisks", Some(draw::DRIVE), "No drive to install on".into(), "Hearth OS needs an internal drive (or a second USB drive) of at least 31 GB.".into(), draw::icon(draw::REFRESH, v.muted, 18.0))),
         Some(Ok(_)) => {
             usable = a.looked_at().is_some();
             let cards = stops::inside("drives", || Row::with_children(list.iter().enumerate().map(|(i, d)| drive_card(a, d, i, list.len()))).spacing(20.0));
