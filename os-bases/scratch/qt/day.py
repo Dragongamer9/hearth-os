@@ -16,7 +16,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from hand import Hand, check, fails, say  # noqa: E402
+from hand import Hand, fails, say  # noqa: E402
+import hand  # noqa: E402
 
 OUT, DISK, STICK, PART = sys.argv[1:5]
 PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(10))
@@ -25,6 +26,11 @@ SHOT = 0
 os.makedirs('pages', exist_ok=True)
 pc = Hand('day-' + PART, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz',
                           '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+
+
+def check(what, good, more=''):
+    """(all of what there is to say on one line, for the run's notes)"""
+    return hand.check(what, good, str(more).replace('\n', ' | '))
 
 
 def session(cmd, limit=60, who=ME, uid=1000):
@@ -199,7 +205,7 @@ def files():
     windows_closed()
     pc.key('meta_l-e')
     time.sleep(6)
-    p = pc.find('HOLIDAY', right=pc.w * 0.3) or pc.find('HOLI', 1, right=pc.w * 0.3)
+    p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
     if check('it\'s in Files\' list on the left', p is not None, pc.words[:500]):
         pc.click(*p)
         time.sleep(3)
@@ -216,7 +222,7 @@ def files():
                 pc.key('ctrl-v')
                 check('a file is copied from the stick', there(HOME + '/Documents/Shopping list.txt', 15), pc.run('ls %s/Documents' % HOME)[0])
         # ---- somebody's AppImage, from the stick, opened with a double click
-        p = pc.find('HOLI', right=pc.w * 0.3)
+        p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
         if p:
             pc.click(*p)
             time.sleep(3)
@@ -226,20 +232,15 @@ def files():
                 pc.key('ret')
                 time.sleep(3)
                 shot('appimage')
-                for word in ('Run', 'Start', 'Open', 'Yes', 'Install', 'Continue'):
-                    if there(HOME + '/appimage-ran', 1):
-                        break
-                    b = pc.where(word, left=pc.w * 0.25, top=pc.h * 0.3)
-                    if b:
-                        say('pressed "%s"' % word)
-                        pc.click(*b)
-                        time.sleep(4)
-                        pc.see('pages/list')
+                # (its buttons are under what it says, which starts with "Run" too)
+                b = pc.where('Cancel', left=pc.w * 0.25, top=pc.h * 0.3)
+                if check('it asks first', b is not None, pc.words[:400]):
+                    pc.click(b[0] + 70, b[1])
                 check('the AppImage runs', there(HOME + '/appimage-ran', 10), pc.words[:500])
                 shot('appimage-ran')
     # ---- taken out safely
     time.sleep(8)
-    p = pc.find('HOLI', right=pc.w * 0.3)
+    p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
     if p:
         pc.click(p[0], p[1], 'right')
         time.sleep(1.5)
@@ -255,6 +256,14 @@ def files():
     time.sleep(6)
     shot('stick-gone')
     check('pulled out, it isn\'t in the list any more', pc.where('HOLI', right=pc.w * 0.3) is None, pc.words[:400])
+    # ---- put in again, and pulled out without a word: gone all the same, and the next time it's opened again
+    for n in (1, 2):
+        pc.monitor('drive_add 0 if=none,id=st%d,format=raw,file=%s' % (n, os.path.abspath(STICK)), 0.5)
+        pc.monitor('device_add usb-storage,id=again%d,drive=st%d,removable=on,bus=x.0,serial=DAYSTICK' % (n, n), 1)
+        check('put in again (%d), it opens' % n, pc.until('findmnt -rno TARGET | grep -q /run/media/chris/D', 25), pc.run('lsblk; cat /run/hearth/drives.json; tail -5 /run/log/drives.log')[0])
+        time.sleep(3)
+        pc.monitor('device_del again%d' % n, 1)
+        check('pulled out without Eject, it\'s gone', pc.until('! findmnt -rno TARGET | grep -q /run/media', 15), pc.run('findmnt -r | tail -3; tail -5 /run/log/drives.log')[0])
     # ---- a 7-Zip file, which this PC has no 7-Zip for
     t = session('cd ~/Documents && python3 /usr/share/nimbus/desktop/shell/hearth-files compress 7z ~/Documents/Letters.7z ~/Documents/Letters && bsdtar -tf Letters.7z')[0]
     check('a .7z can be made', 'Letters/one.txt' in t, t)
@@ -471,13 +480,13 @@ def looks():
         p = None
         for _ in range(8):
             pc.see('pages/list')
-            p = pc.where('Scale', left=pc.w * 0.3, bottom=pc.h * 0.8, exact=True)
+            p = pc.where('Change the size of', left=pc.w * 0.3, bottom=pc.h * 0.72)      # (what's under "Scale")
             if p:
                 break
             pc.scroll(pc.w * 0.6, pc.h * 0.6, 3)
         if not check('Scale is in Display (for %d %%)' % percent, p is not None, pc.words[:400]):
             break
-        pc.click(pc.w * 0.86, p[1] + 6)
+        pc.click(pc.w * 0.86, p[1] - 6)
         time.sleep(2)
         shot('scale-%d-list' % percent)
         o = pc.where('%d%%' % percent) or pc.where('%d %%' % percent) or pc.where(str(percent))
@@ -561,53 +570,53 @@ def people():
     say('sleep: ' + ' '.join(pc.run('cat /sys/power/state /sys/power/mem_sleep; loginctl show -p CanSuspend 2>/dev/null; busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanSuspend')[0].split()))
     pc.key('ctrl-alt-delete')
     time.sleep(3)
-    p = pc.find('Sleep')
-    if check('the power menu has Sleep', p is not None, pc.words[:300]):
+    shot('power')
+    p = pc.where('Sleep')
+    if p:
         pc.click(*p)
-        slept = False
-        end = time.time() + 30
-        while time.time() < end and not slept:
-            slept = pc.qmp('query-status').get('return', {}).get('status') == 'suspended'
-            time.sleep(1)
-        if check('a click on it puts the PC to sleep', slept):
-            time.sleep(5)
-            pc.qmp('system_wakeup')
-        time.sleep(8)
-        ok = pc.until('true', 20)
-        check('and it wakes', ok)
-        shot('woken')
-        say('after sleep: ' + pc.run('dmesg | grep -iE "PM:|suspend|virtio" | tail -12; tail -5 /run/log/logind.log')[0])
-        if is_locked(True, 3):
-            pc.type(PASSWORD)
-            pc.key('ret')
-            check('the password opens it after sleep', is_locked(False, 20))
-        time.sleep(2)
-        shot('after-sleep')
+    else:       # (the picture's words aren't always read: Shut down is the one that's lit, Sleep two above it)
+        pc.key('up', 'up', 'ret')
+    slept = False
+    end = time.time() + 30
+    while time.time() < end and not slept:
+        slept = pc.qmp('query-status').get('return', {}).get('status') == 'suspended'
+        time.sleep(1)
+    if check('a click on it puts the PC to sleep', slept):
+        time.sleep(5)
+        pc.qmp('system_wakeup')
+    time.sleep(8)
+    ok = pc.until('true', 20)
+    check('and it wakes', ok)
+    shot('woken')
+    say('after sleep: ' + pc.run('dmesg | grep -iE "PM:|suspend|virtio" | tail -12; tail -5 /run/log/logind.log')[0])
+    if is_locked(True, 3):
+        pc.type(PASSWORD)
+        pc.key('ret')
+        check('the password opens it after sleep', is_locked(False, 20))
+    time.sleep(2)
+    shot('after-sleep')
 
     # ---- a second person, made in Settings
     session('quickshell ipc -p /usr/share/nimbus/desktop/shell call settings page users')
     time.sleep(6)
     shot('people')
-    p = pc.scroll_to('Add', pc.w * 0.6, pc.h * 0.6)
+    p = None
+    for _ in range(8):
+        pc.see('pages/list')
+        p = pc.where('Account name', left=pc.w * 0.3, bottom=pc.h * 0.6)
+        if p:
+            break
+        pc.scroll(pc.w * 0.6, pc.h * 0.6, 3)
     if check('Settings can add somebody', p is not None, pc.words[:500]):
-        pc.click(*p)
-        time.sleep(2.5)
+        # (each box is below the one before)
+        for words, text in (('Account name', 'dana'), ('Full name', 'Dana Test'), ('Password (at', 'dana pass 1'), ('Password again', 'dana pass 1')):
+            b = pc.find(words, left=pc.w * 0.3)
+            if check('its box "%s" is there' % words, b is not None, pc.words[:400]):
+                pc.click(*b)
+                pc.type(text)
+                time.sleep(0.5)
         shot('add-person')
-        fill = pc.where('Name', left=pc.w * 0.3) or pc.where('name', left=pc.w * 0.3)
-        if fill:
-            pc.click(pc.w * 0.8, fill[1])
-        pc.type('Dana Test')
-        pc.key('tab')
-        time.sleep(0.5)
-        shot('add-person-2')
-        pc.type('dana')
-        pc.key('tab')
-        pc.type('dana pass 1')
-        pc.key('tab')
-        pc.type('dana pass 1')
-        time.sleep(1)
-        shot('add-person-3')
-        b = pc.where('Add', top=pc.h * 0.4, left=pc.w * 0.5) or pc.where('Create', left=pc.w * 0.3)
+        b = pc.find('Add account', left=pc.w * 0.3)
         if b:
             pc.click(*b)
         else:
