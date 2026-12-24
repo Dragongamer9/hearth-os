@@ -34,14 +34,14 @@
     ['games', 'browser', 'store'].forEach(function (s, i) { if (T.screens[s] && !kids) p.push(go(['games', 'globe', 'store'][i], ['Games', 'Browser', 'Hearth Store'][i], ['Your PCs, played on this TV', 'Websites with the remote', 'Hearth TV\'s updates'][i], ['play a pc remote play stream', 'internet web', 'update'][i], to(s))); });
     T.inputList().forEach(function (x) { p.push(go('input', x.name, 'Input' + (x.name === x.port ? '' : ', ' + x.port), 'hdmi input switch', function () { if (T.n('inputSwitch', x.id) === false) T.toast('The TV wouldn\'t switch to that input'); })); });
     if (!kids) {
-      R.pcs(T.data.link && T.data.link.peers).forEach(function (c) { p.push(go('desk', c.name, c.online ? 'Play this PC here' : 'Off or asleep', 'pc play', function () { if (c.online) T.n('streamPc', c.id, c.name); else { T.toast('Waking ' + c.name + '…'); T.call('link', 'peer.wake', JSON.stringify({ id: c.id })).then(function (r) { if (!r || !r.ok) T.toast((r && r.error) || c.name + ' couldn\'t be woken'); }); } })); });
+      R.pcs(T.data.link && T.data.link.peers).forEach(function (c) { p.push(go('desk', c.name, c.online ? 'Play this PC here' : 'Off or asleep', 'pc play', function () { if (c.online) T.playPc(c); else T.wakePc(c); })); });
       p.push(go('settings', 'Settings', 'Hearth TV', '', to('settings')), go('settings', 'The TV\'s own settings', 'Android\'s settings', 'google tcl system', function () { if (!T.n('openSystem', 'settings')) T.toast('The TV\'s settings couldn\'t be opened'); }));
     }
     return p;
   }
   function playGame(g) {
     T.toast('Starting ' + g.title + ' on ' + g.pcName + '…');
-    T.call('pcGameStart', g.pc, g.id).then(function (r) { if (r && r.ok) T.n('streamPc', g.pc, g.pcName); else T.toast((r && r.error) || g.pcName + ' didn\'t answer'); });
+    T.call('pcGameStart', g.pc, g.id).then(function (r) { if (r && r.ok) T.playPc({ id: g.pc, name: g.pcName }); else T.toast((r && r.error) || g.pcName + ' didn\'t answer'); });
   }
   /** Everything the words match, the best first. */
   function find(q) {

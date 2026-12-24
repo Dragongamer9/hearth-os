@@ -52,7 +52,7 @@
 [data-look=arcade] .setp { bottom: 146px; }
 .setside { position: absolute; left: 0; top: 0; bottom: 0; width: 438px; padding: 24px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
 .setside .hwell { height: 62px; padding: 0 22px; gap: 14px; font-size: 23px; font-weight: 400; flex: none; width: 100%; text-align: left; }
-.setmain { position: absolute; left: 438px; right: 0; top: 0; bottom: 0; padding: 24px 34px 34px 16px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: 18px; }
+.setmain { position: absolute; left: 410px; right: 0; top: 0; bottom: 0; padding: 24px 34px 34px 44px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: 18px; }
 .setmain > * { flex: none; }
 .settop { display: flex; align-items: center; gap: 20px; }
 .settop h1 { font-size: 40px; line-height: 1.15; font-weight: 700; }
@@ -83,3 +83,11 @@
 .accents button.at { outline: 4px solid var(--text); outline-offset: 4px; }
 [data-look=glass] .accents button { border-radius: 23px; }
 .accents button.focused { transform: scale(1.12); }
+/* TV Cleanup's rows, as big as the others */
+.setmain .srow { min-height: 76px; padding: 8px 26px; border-radius: var(--rs); }
+.setmain .srow .n { font-size: 26px; line-height: 1.2; }
+.setmain .srow .w { font-size: 21px; line-height: 1.25; }
+/* Solid (and the Hearth OS looks): a card is a step lighter than its panel, so it shows */
+[data-look=solid] .hpanel.dense .hcard, [data-look=solid] .hpanel.dense .srow, [data-look=own] .hpanel.dense .hcard, [data-look=own] .hpanel.dense .srow { background: var(--panel2); }
+[data-look=solid] .hpanel.dense .hdrop, [data-look=solid] .hpanel.dense .btn:not(.primary), [data-look=solid] .hpanel.dense .hslide, [data-look=own] .hpanel.dense .hdrop, [data-look=own] .hpanel.dense .btn:not(.primary) { background: var(--panel3); }
+[data-look=solid] .setcard > .hrow[data-f].focused, [data-look=own] .setcard > .hrow[data-f].focused { background: var(--panel3); }

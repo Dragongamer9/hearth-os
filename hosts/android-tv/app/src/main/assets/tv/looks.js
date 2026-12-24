@@ -4,7 +4,7 @@
    test/looks.test.js can check them:
    - hearthLook "arcade" | "glass" | "solid" | "own"
    - hearthMoved: Hearth's look has come up once; styleBefore: what the TV had, for the one press back
-   - followPc (on), followPcId, wallpaper "" or "look" (the look's own) | "pc" | one of the TV's own choices */
+   - followPc (on), followPcId, wallpaper "" (the PC's while Follow is on, else the look's own) | "look" | "pc" | one of the TV's own choices */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.HearthTVLooks = make(); })(this, function () {
   'use strict';
   // --bg..--danger are the names every screen already uses; --edge is a panel's edge, --cell a card inside a panel.
@@ -74,6 +74,7 @@
       if (LOOKS[pc.look]) e.look = pc.look;
       e.mode = pc.dark === false ? 'light' : 'dark';
       e.accent = pc.accent || '';
+      if (!e.wallpaper) e.wallpaper = 'pc';   // the PC's too, until one is picked here ("look": the look's own)
     }
     return e;
   }

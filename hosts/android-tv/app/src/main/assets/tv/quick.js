@@ -69,7 +69,7 @@
     var v = T.json('volume'), b = T.json('brightness');
     return {
       vol: v && !v.fixed && v.max ? { pct: v.muted ? 0 : Math.round(v.level / v.max * 100), muted: v.muted || !v.level } : { why: 'What\'s plugged in sets the volume' },
-      sun: b && b.can ? { pct: b.level } : { why: 'In the TV\'s own picture settings' }
+      sun: b && b.can ? { pct: b.level } : { why: 'Brightness is in the TV\'s picture settings' }
     };
   };
   Q.playing = function () {
