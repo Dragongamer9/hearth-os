@@ -8,7 +8,7 @@ srel="$out/target/x86_64-unknown-linux-musl/release"
 mkdir -p "$root"/{var/{log,cache,spool,tmp},opt,usr/local,usr/lib/hearth,usr/libexec/hearth,usr/share/hearth,etc/{hearth,pam.d,sudoers.d,security,polkit-1/rules.d,nimbus},dev/{pts,shm}}
 # --- Hearth's own (init/src/bin): the login screen's runner, what's around your desktop, accounts, systemctl's shape
 for b in hearth-ctl hearth-login hearth-session hearth-people hearth-syslog; do install -m755 "$srel/$b" "$root/bin/$b"; done
-for n in systemctl journalctl systemd-run systemd-cat; do ln -sf hearth-ctl "$root/bin/$n"; done
+for n in systemctl journalctl systemd-run systemd-cat runuser; do ln -sf hearth-ctl "$root/bin/$n"; done
 for n in poweroff reboot halt shutdown; do ln -sf ../bin/hearth-ctl "$root/sbin/$n"; ln -sf hearth-ctl "$root/bin/$n"; ln -sf /bin/hearth-ctl "$root/usr/lib/hearth/$n"; done
 
 # --- programs from the C groundwork
@@ -50,7 +50,7 @@ add_user greeter 46 "The login screen" /var/lib/hearth-greeter; add_group greete
 add_user nobody 65534 Nobody; add_group nogroup 65534
 for g in tty:5 disk:6 lp:7 mem:8 kmem:9 dialout:18 cdrom:24 tape:26 sgx:108 kvm:36 render:105 plugdev:46 seat:45 users:100 utmp:43 shadow:42; do n="${g%:*}"; i="${g#*:}"; while grep -q "^[^:]*:[^:]*:$i:" "$root/etc/group" && ! grep -q "^$n:" "$root/etc/group"; do i=$((i + 200)); done; add_group "$n" "$i"; done
 for g in render lp plugdev users kvm seat dialout; do sed -i "s/^\($g:[^:]*:[^:]*\):\$/\1:hearth/" "$root/etc/group"; done
-sed -i -E 's/^((video|render|input):[^:]*:[^:]*:)(.*)$/\1\3,greeter/; s/:,greeter$/:greeter/' "$root/etc/group"
+sed -i -E 's/^((video|render):[^:]*:[^:]*:)(.*)$/\1\3,greeter/; s/:,greeter$/:greeter/' "$root/etc/group"
 # nobody here has a password: root's and the stand-in's are locked
 awk -F: '{print $1":!:20000::::::"}' "$root/etc/passwd" > "$root/etc/shadow"; chmod 600 "$root/etc/shadow"
 awk -F: 'seen[$1]++{print "error: two accounts called " $1; bad=1} id[$3]++{print "error: two accounts with number " $3; bad=1} END{exit bad}' "$root/etc/passwd"

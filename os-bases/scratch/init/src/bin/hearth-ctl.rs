@@ -716,12 +716,111 @@ fn journalctl(args: &[String]) -> ! {
     exit(0)
 }
 
+/// runuser, as util-linux's: root runs something as somebody else, no password asked (Hearth's helpers do it to check a password or
+/// to show you a notification). `runuser -u NAME [--] PROGRAM...`, or `runuser [-l] [-s SHELL] [NAME] -c "COMMAND"`.
+fn runuser(args: &[String]) -> ! {
+    let r = match RunUser::read(args) {
+        Ok(r) => r,
+        Err(e) => fail(&format!("runuser: {e}"), 1),
+    };
+    if !root() {
+        fail("runuser: only root can do this", 1);
+    }
+    let Some(p) = hearth_init::accounts::lookup(&r.user) else { fail(&format!("runuser: nobody here is called {}", r.user), 1) };
+    let shell = r.shell.clone().unwrap_or(if p.shell.is_empty() { "/bin/sh".into() } else { p.shell.clone() });
+    let mut c = match (&r.program[..], &r.command) {
+        ([prog, rest @ ..], None) => {
+            let mut c = Command::new(prog);
+            c.args(rest);
+            c
+        }
+        (rest, command) => {
+            let mut c = Command::new(&shell);
+            if r.login {
+                c.arg("-l");
+            }
+            if let Some(x) = command {
+                c.arg("-c").arg(x);
+            }
+            c.args(rest);
+            c
+        }
+    };
+    if r.login {
+        let keep = std::env::var("TERM").unwrap_or_default();
+        c.env_clear().env("TERM", keep).env("PATH", "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin").current_dir(&p.home);
+    }
+    if r.login || r.program.is_empty() {
+        c.env("HOME", &p.home).env("SHELL", &shell).env("USER", &p.name).env("LOGNAME", &p.name);
+    }
+    // Their groups, then their group, then them: after that there's no way back to root.
+    let groups: Vec<libc::gid_t> = p.groups.iter().map(|g| *g as libc::gid_t).collect();
+    let done = unsafe { libc::setgroups(groups.len() as _, groups.as_ptr()) == 0 && libc::setgid(p.gid) == 0 && libc::setuid(p.uid) == 0 };
+    if !done {
+        fail(&format!("runuser: couldn't become {}: {}", p.name, std::io::Error::last_os_error()), 1);
+    }
+    let e = c.exec();
+    let code = if e.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 };
+    fail(&format!("runuser: {e}"), code)
+}
+
+#[derive(Default, Debug, PartialEq)]
+struct RunUser {
+    user: String,
+    shell: Option<String>,
+    login: bool,
+    command: Option<String>,
+    program: Vec<String>,
+}
+
+impl RunUser {
+    fn read(args: &[String]) -> Result<RunUser, String> {
+        let mut r = RunUser { user: String::new(), ..Default::default() };
+        let mut by_u = false;
+        let mut i = 0;
+        while i < args.len() {
+            let word = args[i].as_str();
+            let mut value = |what: &str| {
+                i += 1;
+                args.get(i).cloned().ok_or(format!("{what} needs a value"))
+            };
+            match word {
+                "-u" | "--user" => (r.user, by_u) = (value("-u")?, true),
+                "-c" | "--command" => r.command = Some(value("-c")?),
+                "-s" | "--shell" => r.shell = Some(value("-s")?),
+                "-l" | "-" | "--login" => r.login = true,
+                "--" => {
+                    r.program.extend_from_slice(&args[i + 1..]);
+                    break;
+                }
+                a if a.starts_with('-') => return Err(format!("it doesn't know {a}")),
+                a if !by_u && r.user.is_empty() => r.user = a.into(),
+                _ => {
+                    r.program.extend_from_slice(&args[i..]);
+                    break;
+                }
+            }
+            i += 1;
+        }
+        if !by_u && r.user.is_empty() {
+            r.user = "root".into();
+        }
+        if by_u && r.program.is_empty() {
+            return Err("nothing to run".into());
+        }
+        Ok(r)
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut name = args.first().and_then(|a| a.rsplit('/').next()).unwrap_or("").to_string();
     let mut rest = args[1..].to_vec();
     if name == "hearth-ctl" && !rest.is_empty() {
         name = rest.remove(0);
+    }
+    if name == "runuser" {
+        runuser(&rest);
     }
     if rest.iter().any(|a| a == "--version") {
         // Programs look for a number here; what they use of it is in this file.
@@ -756,5 +855,22 @@ fn main() {
             }
         }
         other => fail(&format!("hearth-ctl doesn't do \"{other}\""), 1),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runuser_reads_what_the_helpers_write() {
+        let r = |s: &str| RunUser::read(&s.split(' ').map(String::from).collect::<Vec<_>>());
+        let a = r("-u sam -- /usr/sbin/unix_chkpwd sam nullok").unwrap();
+        assert_eq!((a.user.as_str(), a.program.join(" ").as_str()), ("sam", "/usr/sbin/unix_chkpwd sam nullok"));
+        let a = r("-u sam env -i A=b id -u").unwrap();
+        assert_eq!(a.program, ["env", "-i", "A=b", "id", "-u"]);
+        let a = r("-l sam -c whoami").unwrap();
+        assert!(a.login && a.user == "sam" && a.command.as_deref() == Some("whoami") && a.program.is_empty());
+        assert!(r("-u").is_err() && r("-u sam").is_err() && r("--nonsense sam").is_err());
     }
 }

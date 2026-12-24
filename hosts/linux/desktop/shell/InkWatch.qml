@@ -26,7 +26,8 @@ Scope {
     function check() { if (Settings.inkNotify && !look.running) look.running = true; }   // told unread yet = nothing told
     Process {
         id: look
-        command: ["python3", iw.helper, "levels"]
+        // (where CUPS sleeps until it's asked, a PC with no printer doesn't wake it for this)
+        command: ["sh", "-c", "[ -s /etc/cups/printers.conf ] || pgrep -x cupsd >/dev/null || exit 0; exec python3 \"$0\" levels", iw.helper]
         stdout: StdioCollector {
             onStreamFinished: {
                 let r = null;

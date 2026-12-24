@@ -35,7 +35,8 @@ jobs:
         run: grep -a "::notice\|::warning" build.log | cut -c1-900 | sed 's/^::/  /' || true
       - name: The apps' test
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: bash os-bases/scratch/tests.d/50-apps.sh out
+        run: |
+          bash os-bases/scratch/tests.d/50-apps.sh out
       - if: ${{ !cancelled() }}
         run: rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -A | grep -vxE 'root|target|target-c|initramfs.cpio.gz|src|src-session|downloads|.*\.log') && ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
@@ -49,4 +50,4 @@ jobs:
 # 4
 # 5
 # 6
-# 8
+# 10

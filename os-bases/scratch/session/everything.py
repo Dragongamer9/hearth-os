@@ -15,7 +15,8 @@ APPS = [('hearth-settings-app', 'settings', 'Personalization', 'System'), ('hear
 def use(pc, me, size):
     def as_me(cmd):
         e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus HOME=/home/%s; e=/proc/$(pgrep -u %s -x quickshell | head -1)/environ; for v in PATH WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_CURRENT_DESKTOP XDG_DATA_DIRS LANG; do x=$(tr "\\0" "\\n" < $e | grep "^$v="); [ -z "$x" ] || export "$x"; done; ' % (me, me)
-        return "su -s /bin/sh -c '%s' %s" % ((e + cmd).replace("'", "'\\''"), me)
+        # (never for ever: a program that hangs would keep the test's only shell)
+        return "timeout -k 3 50 su -s /bin/sh -c '%s' %s" % ((e + cmd).replace("'", "'\\''"), me)
 
     def shot(name):
         return pc.picture('hearth-scratch-all-' + name)
@@ -32,6 +33,7 @@ def use(pc, me, size):
         d = [y - x for x, y in zip(a, b)]
         return 100 * (1 - (d[3] + d[4]) / max(sum(d), 1))
 
+    pc.run('stty cols 200; export TERM=dumb')
     who = pc.run('ps -eo user=,comm=')[0]
     check('Mantel is on Firebox, both the person\'s', re.search(r'^%s +firebox' % me, who, re.M) and re.search(r'^%s +quickshell' % me, who, re.M), pc.run('cat /run/user/1000/firebox-fallback; tail -5 /home/%s/.local/share/nimbus/session.log' % me)[0])
     shot('1-desktop')
@@ -57,9 +59,9 @@ def use(pc, me, size):
     say('SIZE: the system %s MB as it is on the disk; the drive: %s' % (size, ' '.join(pc.run('df -m /data | tail -1; du -sm /data 2>/dev/null | tail -1')[0].split())))
 
     # ---- the dock, the network's icon, Settings' first page: as on any other Hearth PC
-    t = pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-desk state 2>/dev/null || cat ~/.config/nimbus/desk.json'))[0]
+    t = pc.run(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call launcher pinned'))[0]
     check('somebody new has apps on their dock', all('hearth-' + a in t for a in ('files', 'browser', 'store', 'settings')), t[:300])
-    t = pc.run(as_me('nmcli -t -f TYPE,STATE device'))[0]
+    t = pc.run(as_me('nmcli --colors no -t -f TYPE,STATE device'))[0]
     say('network devices: ' + ' '.join(t.split()))
     pc.run('for a in hearth-files hearth-browser hearth-store hearth-settings hearth-terminal hearth-text; do f=/usr/share/applications/$a.desktop; [ -f $f ] || { echo "$a: no entry"; continue; }; i=$(sed -n "s/^Icon=//p" $f | head -1); case "$i" in /*) [ -f "$i" ] || echo "$a: no picture $i";; *) [ -n "$(find /usr/share/icons /usr/share/pixmaps -name "$i.*" 2>/dev/null | head -1)" ] || echo "$a: no picture $i";; esac; done > /tmp/icons')
     t = pc.run('cat /tmp/icons')[0]
@@ -70,6 +72,8 @@ def use(pc, me, size):
     shot('1-terminal-key')
     pc.run('pkill -u %s -f hearth-terminal; pkill -u %s -x foot' % (me, me))
 
+    check('nothing on a new person\'s desktop says something failed', not pc.shows('Couldn\'t', 'isn\'t running'), pc.words[:400])
+
     # ---- every service came up, and nothing keeps falling over
     t = pc.run('for f in /etc/hearth/services/*.service; do n=$(basename $f .service); echo "$n $(systemctl is-active $n 2>/dev/null)"; done; dmesg --level=emerg,alert,crit 2>/dev/null | tail -5')[0]
     say('services: ' + ' · '.join(t.split('\n')))
@@ -78,14 +82,18 @@ def use(pc, me, size):
     say('crashes kept: ' + (t or 'none'))
 
     # ---- the network
-    t = pc.run(as_me('nmcli -t -f STATE,CONNECTIVITY general; nmcli -t -f DEVICE,TYPE,STATE device'))
+    t = pc.run(as_me('nmcli --colors no -t -f STATE,CONNECTIVITY general; nmcli --colors no -t -f DEVICE,TYPE,STATE device'))
     check('NetworkManager is connected', t[1] == 0 and re.search(r'^connected', t[0], re.M), t[0])
     t = pc.run(as_me('curl -fsS -m 40 -o /dev/null -w "%{http_code} %{ssl_verify_result}" https://github.com/'), 60)
     check('a secure page is reached by name', t[0].strip().endswith('200 0'), t[0])
 
-    # ---- sound: really playing, not only a program that says so
-    t = pc.run(as_me('wpctl inspect @DEFAULT_AUDIO_SINK@ | grep -E "node.(name|description)"; python3 -c "import math,struct,wave;w=wave.open(\\"/tmp/tone.wav\\",\\"wb\\");w.setparams((2,2,48000,0,\\"NONE\\",\\"\\"));w.writeframes(b\\"\\".join(struct.pack(\\"<hh\\",*[int(9000*math.sin(i/17))]*2) for i in range(240000)))"; pw-play /tmp/tone.wav & sleep 2; cat /proc/asound/card*/pcm*p/sub*/status | grep state; wait; rm -f /tmp/tone.wav'), 40)[0]
-    check('sound plays on the PC\'s own sound card', 'state: RUNNING' in t and 'auto_null' not in t, t)
+    # ---- sound: really playing, to the end
+    make = 'import math,struct,wave;w=wave.open("/tmp/tone.wav","wb");w.setparams((2,2,48000,0,"NONE",""));w.writeframes(b"".join(struct.pack("<hh",*[int(9000*math.sin(i/17))]*2) for i in range(192000)))'
+    pc.run("python3 -c '%s'; chmod 644 /tmp/tone.wav" % make)
+    t = pc.run(as_me('wpctl inspect @DEFAULT_AUDIO_SINK@ | grep -E "node.(name|description)"; { timeout 20 pw-play /tmp/tone.wav; echo "ended with $?"; } & sleep 2; cat /proc/asound/card*/pcm*p/sub*/status | grep -E "state|hw_ptr"; sleep 1; cat /proc/asound/card*/pcm*p/sub*/status | grep hw_ptr; wait'), 40)[0]
+    at = [int(x) for x in re.findall(r'hw_ptr *: *(\d+)', t)]
+    check('sound plays on the PC\'s own sound card, to its end', 'state: RUNNING' in t and 'auto_null' not in t and len(at) > 1 and at[-1] > at[0] and 'ended with 0' in t, t)
+    check('no notice\'s sound is still playing', pc.run('sleep 3; pgrep -x pw-play')[1] != 0, pc.run('ps -eo etimes,args | grep "[p]w-play"')[0])
 
     # ---- the apps, opened the way Mantel opens them
     for program, name, a, b in APPS:

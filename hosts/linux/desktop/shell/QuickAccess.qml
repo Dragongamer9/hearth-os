@@ -302,7 +302,8 @@ PanelWindow {
     }
     Process {
         id: prRead   // printers (CUPS), for Printer camera
-        command: ["sh", "-c", "command -v lpstat >/dev/null || exit 3; lpstat -e 2>/dev/null | wc -l"]
+        // (where CUPS sleeps until it's asked, a PC with no printer doesn't wake it for this)
+        command: ["sh", "-c", "command -v lpstat >/dev/null || exit 3; [ -s /etc/cups/printers.conf ] || pgrep -x cupsd >/dev/null || { echo 0; exit 0; }; lpstat -e 2>/dev/null | wc -l"]
         stdout: StdioCollector { onStreamFinished: root.printers = parseInt(text.trim()) || 0 }
         onExited: code => { if (code !== 0) root.printers = -1; }
     }

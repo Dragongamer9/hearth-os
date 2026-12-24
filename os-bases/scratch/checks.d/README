@@ -2,3 +2,4 @@ NN-name.sh: run inside the started system by the build machines; exit 0 = right.
 # (the session part's first full run)
 # (the devices part's second round: a full run)
 # (the devices part's second round: a full run, 2)
+# (the devices part's second round: a full run, 3)

@@ -363,5 +363,8 @@ Singleton {
         onLoaded: {
             try { root.apply(JSON.parse(text())); } catch (e) {}
         }
+        // Somebody new has no desk.json yet: the apps a new dock starts with (hearth-desk's default pins). Before, the dock
+        // stayed empty until something else saved the file.
+        onLoadFailed: root.call(["state"], r => { if (r && !root.deskPins.length) root.apply(r); })
     }
 }
