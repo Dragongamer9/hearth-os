@@ -75,7 +75,7 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
 
 **The disk** (GPT): `HEARTH-ESP` (hearth-boot, each start-up entry's kernel), `HEARTH-SYSTEM-A` and `-B` (the system,
 squashfs, read-only) and `HEARTH-DATA` (ext4, everything of yours; why ext4: disk.sh). `hearth-install` makes them on a PC (1 GiB, 2 x
-12 GiB or 8 on a small drive, the rest); `disk.sh` makes the test disks and the USB stick, whose data partition fills the stick
+12 GiB, 8 on a drive under 120 GiB or 4 on a 32 GB one, the rest); `disk.sh` makes the test disks and the USB stick, whose data partition fills the stick
 at its first start (only because the stick's EFI partition has `\hearth\grow`). Hearth's partitions are always looked up on the
 disk it started from, so a stick and a PC with Hearth on both are never mixed up.
 
@@ -196,7 +196,7 @@ because it uses the session part's PAM and polkit).
 - **The quick way to try a change to Mantel** (`.github/workflows/scratch-qt-use.yml`, branch hearth/scratch-qt only): lays this branch's Mantel
   over a finished run's system and runs that test, without building anything.
 - **"Which file?"** (`qt/answers`, Rust): Mantel's pages ask `kdialog`; here that name opens Hearth Files' own picker.
-- **`runuser`** (`qt/answers`, Rust): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
+- **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
 - **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd), fingerprints

@@ -44,6 +44,14 @@ NOT_YET = ('Bazaar isn\'t installed yet. Hearth OS installs it for everyone when
            'the first start or an update; it keeps trying every 15 minutes).')
 
 
+# Hearth from scratch puts no Bazaar in: the Hearth Store has Flathub's apps.
+FROM_STORE = 'Get apps from Flathub in the Hearth Store. The ones you have are listed here.'
+
+
+def from_scratch():
+    return bool(shutil.which('hearth-update')) and not shutil.which('bootc')
+
+
 class Fail(Exception):
     pass
 
@@ -249,7 +257,7 @@ def status():
             'userWritable': not problems, 'userProblems': problems, 'userProblem': problem_text(problems),
             'repair': REPAIR, 'installTo': ('user' if user_usable() else 'system' if REMOTE in sys_r else ''),
             'bazaar': bool(where), 'bazaarId': BAZAAR, 'bazaarInstallation': where, 'bazaarCommand': BAZAAR_CMD,
-            'bazaarMissing': '' if where else NOT_YET, 'setup': setup_state(), 'time': int(time.time())}
+            'bazaarMissing': '' if where else FROM_STORE if from_scratch() else NOT_YET, 'noBazaar': not where and from_scratch(), 'setup': setup_state(), 'time': int(time.time())}
 
 
 USAGE = 'usage: hearth-flatpak status | installed | remove ID [--delete-data] | open-bazaar'

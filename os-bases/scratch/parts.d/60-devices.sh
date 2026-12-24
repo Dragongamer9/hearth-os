@@ -34,7 +34,7 @@ grep -qs 'uaccess' "$root/usr/lib/udev/rules.d/70-uaccess.rules" && {
   || { echo "error: udev has no rules that hand devices to whoever is signed in (70-uaccess, 73-seat-late): $(grep -rhs uaccess-command "$root/usr/lib/udev/rules.d/") $(ls "$root/usr/lib/elogind")"; exit 1; }
 cp -a "$sys"/usr/lib/lib{udev,cap,acl,attr,blkid,mount,uuid,fdisk,smartcols,crypt}.so* "$root/usr/lib/"
 # The disks' tools (services puts some in too: the same files).
-for b in blkid blkdiscard blockdev chrt dmesg fallocate findmnt flock fsck fsfreeze fstrim hwclock ionice lsblk lscpu losetup mkswap mount mountpoint nsenter partx prlimit rfkill rtcwake sfdisk swapoff swapon taskset umount unshare wipefs; do
+for b in blkid blkdiscard blockdev chrt dmesg fallocate findmnt flock fsck fsfreeze fstrim hwclock ionice lsblk lscpu losetup mkswap mount mountpoint nsenter partx prlimit renice rfkill rtcwake setsid sfdisk swapoff swapon taskset umount unshare wipefs; do
   [ -x "$sys/usr/bin/$b" ] && { install -m755 "$sys/usr/bin/$b" "$root/bin/$b"; "$strip" "$root/bin/$b"; }
 done
 # Groups udev gives devices to (Debian's numbers), and the person in the ones a desktop needs.

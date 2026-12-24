@@ -658,6 +658,45 @@ class StartInSteamGameMode(unittest.TestCase):
         # Steam's own screens sign in (as on SteamOS): no sign-in is no reason to stay out of Steam Game Mode.
         self.assertEqual(self.start({'STEAM_DEFAULT_GOOD_SECS': '0'})['start'], 'steam')
 
+    def sign_in_first(self):
+        """A system that asks for the first sign-in in Desktop Mode (Hearth from scratch has this file)."""
+        f = os.path.join(self.tmp, 'steam-sign-in-first')
+        open(f, 'w').close()
+        return {'HEARTH_STEAM_SIGN_IN_FIRST': f}
+
+    def test_nobody_signed_in_opens_desktop_mode_where_a_system_asks_for_it(self):
+        # Dec 24, 2026: the first Game Mode on a new PC, nobody signed in to Steam yet, ended on a text screen.
+        env = self.sign_in_first()
+        self.assertEqual(self.start(env)['start'], 'desktop')
+        self.assertIn('Nobody is signed in to Steam', self.note())
+        for _ in range(3):      # Game Mode picked again before signing in: the same answer, and never the pause
+            r = self.start(env, explicit=True)
+            self.assertEqual(r['next'], 'desktop')
+            self.assertIn('sign in once, then switch to Game Mode', self.note())
+        self.assertFalse(self.ran(), 'gamescope is never started')
+        self.assertEqual(self.fails(), [], 'nothing was tried, so nothing failed')
+        self.assertIsNone(self.paused())
+        # Steam has run, its list of accounts is empty: still nobody. Then somebody (a made-up number).
+        d = os.path.join(self.home, '.local/share/Steam/config')
+        os.makedirs(d)
+        with open(os.path.join(d, 'loginusers.vdf'), 'w') as f:
+            f.write('"users"\n{\n}\n')
+        self.assertEqual(self.start(env)['start'], 'desktop')
+        with open(os.path.join(d, 'loginusers.vdf'), 'w') as f:
+            f.write('"users"\n{\n\t"70000000000000001"\n\t{\n\t}\n}\n')
+        self.assertEqual(self.start(env)['start'], 'steam')
+        self.assertTrue(self.ran())
+
+    def test_the_card_says_sign_in_and_opens_steam(self):
+        qml = (ROOT / 'hosts/linux/desktop/shell/SteamFallback.qml').read_text()
+        first = re.compile(re.search(r'firstTime: /(.*?)/\.test\(reason\)', qml).group(1))
+        self.start(self.sign_in_first())
+        self.assertTrue(first.search(self.note()), 'the card knows the session\'s own words')
+        self.assertTrue(first.search(re.search(r'echo "(Steam isn\'t set up[^"]*)"', block()).group(1)))
+        for other in ("Steam or gamescope isn't installed", 'Steam ended right away (code 134)'):
+            self.assertFalse(first.search(other))
+        self.assertIn('if (c === "open-steam") Quickshell.execDetached(["steam"]);', qml)
+
     def test_switch_asked_for_is_followed_and_not_a_failure(self):
         self.fake('gamescope', 'echo desktop >"$RUN_DIR/nimbus-next"; exit 0')
         r = self.start()

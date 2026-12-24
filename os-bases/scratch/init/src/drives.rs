@@ -372,6 +372,14 @@ pub fn detach(d: &Drive) {
     let _ = std::fs::remove_dir(&d.path);
 }
 
+/// Takes the drives that were pulled out of `here`; they're the caller's to detach. (A stick pulled out without Eject stayed open:
+/// it was in Files for ever, under another letter, and the next stick, given the same device name, was never opened.)
+pub fn gone(here: &mut Vec<Drive>, found: &[String], formatting: &str) -> Vec<Drive> {
+    let (stay, left) = std::mem::take(here).into_iter().partition(|d| found.contains(&d.dev) || busy(formatting, &d.dev));
+    *here = stay;
+    left
+}
+
 /// The list for Hearth Files and Mantel.
 pub fn list_json(drives: &[Drive]) -> String {
     let items: Vec<serde_json::Value> = drives
@@ -444,6 +452,15 @@ mod tests {
         assert_eq!(mount_options("ext4", 1001, 1002), "", "Linux's own file systems keep their owners");
         assert!(busy("sdb\n", "/dev/sdb1") && busy("sdb", "/dev/sdb") && busy("nvme1n1", "/dev/nvme1n1p2") && busy("mmcblk0\n", "/dev/mmcblk0p1"));
         assert!(!busy("sdb", "/dev/sdba") && !busy("sdb", "/dev/sda1") && !busy("", "/dev/sda1"));
+    }
+
+    #[test]
+    fn a_stick_pulled_out_is_let_go() {
+        let d = |dev: &str| Drive { letter: 'D', dev: dev.into(), kind: "vfat", cat: "usb", id: "1".into(), label: "HOLIDAY".into(), path: "/run/media/chris/D".into(), read_only: false };
+        let mut here = vec![d("/dev/sda1"), d("/dev/sdb1"), d("/dev/sdc1")];
+        let left = gone(&mut here, &["/dev/sdb1".to_string()], "sdc\n");
+        assert_eq!(left, vec![d("/dev/sda1")]);
+        assert_eq!(here, vec![d("/dev/sdb1"), d("/dev/sdc1")], "one still in, and one whose partitions are being made anew");
     }
 
     #[test]

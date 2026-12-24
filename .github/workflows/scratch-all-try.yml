@@ -3,29 +3,35 @@
 name: Hearth from scratch, tests again
 on:
   push:
-    branches: ['hearth/scratch-all', 'hearth/scratch-install']
+    branches: ['hearth/scratch-all']
     paths: ['.github/workflows/scratch-all-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: "scratch-all-try-${{ github.ref }}", cancel-in-progress: true }
 env:
-  RUN: "51485436451"  # (run again: 2)
+  RUN: "51591430967"  # (run again: 3)
 jobs:
   again:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { tests: ["72-install-screens"] } }
+    strategy: { fail-fast: false, matrix: { tests: ["30-session"] } }
     name: "again: ${{ matrix.tests }}"
     steps:
       - uses: actions/checkout@v4
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: GITHUB_RUN_ID="$RUN" os-bases/scratch/ci-system.sh out
-      # The installer's screens as they are now (when that's what is tried).
+      # What udev says about the keyboard whose raw side a rule hands out (60-t-raw.rules in session/drive.py).
       - run: |
-          sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev pkg-config >/dev/null; rustup target add x86_64-unknown-linux-musl
-          cargo build -q --release --manifest-path os-bases/scratch/install/app/Cargo.toml && sudo cp os-bases/scratch/install/app/target/release/hearth-install-app out/root/bin/ && sudo rm -f out/system.sqfs
-      - env: { GH_TOKEN: "${{ github.token }}", WITH: "touch" }
+          python3 - <<'PY'
+          p = "os-bases/scratch/session/drive.py"; s = open(p).read()
+          a = "pc.monitor('device_del tkbd', 1)\n"; assert s.count(a) == 1
+          look = "for h in /dev/hidraw*; do ls -l $h; getfacl -p $h; udevadm info $h; udevadm test --action=add /sys/class/hidraw/${h##*/} 2>&1 | grep -iE 'tag|uaccess|acl|72-|73-|60-t|run|mode' | tail -30; done; ls -l /run/udev/tags/uaccess; cat /usr/lib/udev/rules.d/73-seat-late.rules | tail -9; ls /usr/lib/udev/rules.d /etc/udev/rules.d; grep -c . /run/udev/rules.d/*; cat /run/log/devices.log | tail"
+          s = s.replace(a, "open('raw-look.txt', 'w').write(pc.run(%r)[0])\n" % look + a); open(p, "w").write(s)
+          PY
+      - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           f=0; for n in ${{ matrix.tests }}; do echo "== $n"; timeout 6000 bash os-bases/scratch/tests.d/$n.sh out $WITH 2>&1 || { echo "== FAILED: $n"; f=1; }; done; exit $f
       - if: ${{ !cancelled() }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true
+      - if: ${{ !cancelled() }}
+        run: awk 'BEGIN{ORS="%0A"} {print}' raw-look.txt | cut -c1-60000 | sed 's/^/::notice title=The raw side::/'; echo

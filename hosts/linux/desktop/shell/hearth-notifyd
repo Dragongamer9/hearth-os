@@ -248,6 +248,49 @@ def parse_lsblk(text):
     return out
 
 
+class AskPrinting:
+    """When to ask CUPS for its jobs. Where it's always running (Debian): every time. Where it sleeps until somebody asks
+    (Hearth from scratch: printing.service), asking would wake it and keep it awake for ever: only while it's awake, and then
+    just after it woke, while it prints or has jobs, and otherwise so seldom that it can go back to sleep (it does after a
+    minute)."""
+    SLEEPS = '/etc/hearth/services/printing.service'
+    SELDOM = 75
+
+    def __init__(self, sleeps=None, pids=None, clock=time.monotonic):
+        self.sleeps = os.path.exists(self.SLEEPS) if sleeps is None else sleeps
+        self.pids, self.clock = pids or self.cupsd, clock
+        self.pid, self.fresh, self.last, self.jobs = None, 0, 0.0, False
+
+    @staticmethod
+    def cupsd():
+        """cupsd's process number (None: asleep), and whether it has something going (a filter or a printer's own program)."""
+        def ask(*a):
+            return subprocess.run(['pgrep', *a], capture_output=True, text=True, timeout=5).stdout.split()
+        try:
+            p = ask('-x', 'cupsd')
+            return (p[0], bool(ask('-P', p[0]))) if p else (None, False)
+        except (OSError, subprocess.SubprocessError):
+            return None, False
+
+    def asleep(self):
+        return self.sleeps and self.pid is None
+
+    def now(self):
+        if not self.sleeps:
+            return True
+        pid, busy = self.pids()
+        if pid is None:
+            self.pid, self.jobs = None, False
+            return False
+        if pid != self.pid:
+            self.pid, self.fresh = pid, 3
+        ask = self.fresh > 0 or busy or self.jobs or self.clock() - self.last >= self.SELDOM
+        self.fresh = max(0, self.fresh - 1)
+        if ask:
+            self.last = self.clock()
+        return ask
+
+
 def parse_lpstat(text):
     """lpstat -o → print jobs: [{job, printer, user, size}] (printer-123 user 1024 date…)."""
     jobs = []
@@ -329,6 +372,7 @@ class Hub:
         self.seq = 0
         self.conn = None
         self.node = Gio.DBusNodeInfo.new_for_xml(JOB_XML)
+        self.ask_printing = AskPrinting()
         self.last = {}
         self.kwin_layouts = None
 
@@ -525,12 +569,16 @@ class Hub:
         f = fixture('printers.json')
         if f is not None:
             self.send_once('printers', {'t': 'printers', 'jobs': f.get('jobs', [])})
-        elif shutil.which('lpstat'):
+        elif shutil.which('lpstat') and self.ask_printing.now():
             try:
                 out = subprocess.run(['lpstat', '-o'], capture_output=True, text=True, timeout=5).stdout
-                self.send_once('printers', {'t': 'printers', 'jobs': parse_lpstat(out)})
+                jobs = parse_lpstat(out)
+                self.ask_printing.jobs = bool(jobs)
+                self.send_once('printers', {'t': 'printers', 'jobs': jobs})
             except (OSError, subprocess.SubprocessError):
                 pass
+        elif self.ask_printing.asleep():
+            self.send_once('printers', {'t': 'printers', 'jobs': []})
         f = fixture('camera.json')
         self.send_once('camera', {'t': 'camera', 'apps': f.get('apps', []) if f is not None else camera_users()})
         if not self.kwin_layouts:

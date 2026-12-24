@@ -102,10 +102,16 @@ class InputRights(unittest.TestCase):
         self.assertTrue(self.stopped('50-x.rules', 'SUBSYSTEM=="input", KERNEL=="event*", MODE="0664"'))
         self.assertTrue(self.stopped('50-x.rules', 'SUBSYSTEM=="input", KERNEL=="js[0-9]*", MODE="0666"'))
 
+        # a keyboard's raw side, after 72-hearth-only-pads.rules could take it back, or to everybody
+        self.assertTrue(self.stopped('83-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
+        self.assertTrue(self.stopped('60-x.rules', 'KERNEL=="hidraw*", MODE="0666"'))
+        with open(HERE + '/udev/72-hearth-only-pads.rules') as f:
+            self.assertIn('KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess"\n', f.read())
+
     def test_what_is_all_right(self):
-        # udev's own, and a controller's raw side after ours
+        # udev's own, and a controller's raw side before ours (ours takes a typing keyboard's back)
         self.assertFalse(self.stopped('50-udev-default.rules', 'SUBSYSTEM=="input", GROUP="input"\nSUBSYSTEM=="input", KERNEL=="js[0-9]*", MODE="0664"'))
-        self.assertFalse(self.stopped('83-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
+        self.assertFalse(self.stopped('60-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
 
 
 class ForDebian(unittest.TestCase):

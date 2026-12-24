@@ -52,8 +52,11 @@ SCREENS = [
 LOOKS = [('welcome-%s%s' % (l, '-light' if light else ''), 'welcome', ['--look', l] + (['--light'] if light else []), "S.look='%s';S.mode='%s';applyLook();go('welcome');%s" % (l, 'light' if light else 'dark', PAIRED))
          for l, light in [('hearth', True), ('steam', False), ('gaming', False), ('zen', False), ('glass', False), ('synthwave', False), ('cabin', False), ('console', False)]]
 JOBS = [(n, n, more, js) for n, more, js in SCREENS] + LOOKS
+# the same screens as somebody with only a finger, a controller or a mouse sees them (the page has no words of its own for a mouse)
+HANDS = [('%s-%s' % (n, using), n, ['--using', using], "S.input='%s';%s" % (theirs, dict((s[0], s[2]) for s in SCREENS)[n]))
+         for using, theirs in [('finger', 'touch'), ('pad', 'pad'), ('mouse', 'keys')] for n in ('drive', 'erase', 'you', 'keyboard', 'time-all', 'wifi-password')]
 #        name, screen in real dots, and how big things are drawn
-SIZES = [('1280x800', 1280, 800, 1.0), ('1920x1080', 1920, 1080, 1.0), ('1920x1080-150', 1920, 1080, 1.5)]
+SIZES = [('1280x800', 1280, 800, 1.0), ('1366x768', 1366, 768, 1.0), ('1920x1080', 1920, 1080, 1.0), ('1920x1080-150', 1920, 1080, 1.5)]
 
 
 def app(name, screen, more, w, h, scale):
@@ -86,7 +89,7 @@ bad = []
 with sync_playwright() as pw:
     b = pw.chromium.launch()
     for size, w, h, scale in SIZES:
-        for name, screen, more, js in (JOBS if size == '1280x800' else [(n, n, m, j) for n, m, j in SCREENS]):
+        for name, screen, more, js in ({'1280x800': JOBS, '1366x768': JOBS[:len(SCREENS)] + HANDS}.get(size, JOBS[:len(SCREENS)])):
             mine, theirs, both = (os.path.join(OUT, '%s-%s.png' % (name, x)) for x in ('app', 'page', size))
             if not app(mine, screen, more, w, h, scale):
                 bad.append('%s at %s' % (name, size))

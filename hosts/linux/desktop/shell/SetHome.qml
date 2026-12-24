@@ -20,6 +20,7 @@ SetPage {
     property string ssid: ""
     property bool wired: false
     property string btText: ""
+    property bool hasWifi: true
     property var btDevices: []        // [{mac, name, connected, battery}]
     property var updates: null        // hearth-admin update-status
     property var link: null           // hearth-link-settings status
@@ -73,16 +74,17 @@ SetPage {
     }
     Process {
         id: wifi
-        command: ["sh", "-c", "nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null | sed -n 's/^yes:/ssid=/p' | head -1; nmcli -t -f TYPE,STATE dev 2>/dev/null | grep -q '^ethernet:connected' && echo wired=1"]
-        stdout: StdioCollector { onStreamFinished: { const m = /^ssid=(.*)$/m.exec(text); page.ssid = m ? m[1].trim() : ""; page.wired = /^wired=1$/m.test(text); } }
+        command: ["sh", "-c", "nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null | sed -n 's/^yes:/ssid=/p' | head -1; nmcli -t -f TYPE,STATE dev 2>/dev/null | grep -q '^ethernet:connected' && echo wired=1; nmcli -t -f TYPE dev 2>/dev/null | grep -qx wifi || echo nowifi=1"]
+        stdout: StdioCollector { onStreamFinished: { const m = /^ssid=(.*)$/m.exec(text); page.ssid = m ? m[1].trim() : ""; page.wired = /^wired=1$/m.test(text); page.hasWifi = !/^nowifi=1$/m.test(text); } }
     }
     Process {
         id: bt
-        command: ["sh", "-c", "bluetoothctl --timeout 3 show 2>/dev/null | grep -q 'Powered: yes' && echo on || echo off; echo ---; bluetoothctl --timeout 3 devices Paired 2>/dev/null; echo ---; "
+        command: ["sh", "-c", "ls /sys/class/bluetooth 2>/dev/null | grep -q hci || { echo none; exit 0; }; bluetoothctl --timeout 3 show 2>/dev/null | grep -q 'Powered: yes' && echo on || echo off; echo ---; bluetoothctl --timeout 3 devices Paired 2>/dev/null; echo ---; "
             + "bluetoothctl --timeout 3 devices Connected 2>/dev/null | while read -r _ mac _; do b=$(bluetoothctl --timeout 2 info \"$mac\" 2>/dev/null | sed -n 's/.*Battery Percentage:.*(\\([0-9]*\\)).*/\\1/p'); echo \"$mac $b\"; done"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const parts = text.split("---\n");
+                if (parts[0].trim() === "none") { page.btText = "None on this PC"; page.replaceList("btDevices", []); return; }   // (bluetoothctl would wait for one)
                 const on = (parts[0] || "").trim() === "on";
                 const conn = {};
                 for (const l of (parts[2] || "").split("\n")) { const m = /^([0-9A-F:]{17}) ?(\d*)$/i.exec(l.trim()); if (m) conn[m[1]] = m[2] || "-"; }
@@ -227,7 +229,7 @@ SetPage {
             Layout.preferredWidth: 4
             columns: 2
             columnSpacing: 10; rowSpacing: 10
-            Tile { icon: "wifi"; label: "Wi-Fi"; status: page.ssid || (page.wired ? "Wired" : "Not connected"); target: "wifi" }
+            Tile { icon: "wifi"; label: "Wi-Fi"; status: page.ssid || (page.wired ? "Wired" : page.hasWifi ? "Not connected" : "None on this PC"); target: "wifi" }
             Tile { icon: "bt"; label: "Bluetooth"; status: page.btText || "…"; target: "bluetooth" }
             Tile { icon: "update"; label: "Updates"; status: page.updText; target: "updates"; warn: !!page.updates && (!!page.updates.available || !!page.updates.staged) }
             Tile { icon: "desktops"; label: "Hearth Link"; status: page.linkText; target: "link" }
@@ -273,7 +275,7 @@ SetPage {
                 }
                 SetRow {
                     flat: true; visible: page.btDevices.length === 0
-                    icon: "plus"; title: "Pair a device"; sub: page.btText === "Off" ? "Bluetooth is off" : "Headphones, controllers, keyboards"
+                    icon: "plus"; title: "Pair a device"; sub: page.btText === "Off" ? "Bluetooth is off" : page.btText === "None on this PC" ? "This PC has no Bluetooth" : "Headphones, controllers, keyboards"
                     chevron: true
                     onActivated: SettingsNav.openPage("bluetooth")
                 }
