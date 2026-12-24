@@ -2,7 +2,7 @@
 """An ordinary day on the desktop, one part of it at a time, in a virtual PC (tests.d/34-qt-day.sh): a mouse, a keyboard, and
 pictures to look at (hearth-scratch-day-PART-*.png). use.py goes over Mantel itself; this is what people do with a PC.
 
-  day.py OUT DATA_DISK STICK files|work|looks|people
+  day.py OUT DATA_DISK STICK files|work|looks|people|sleep
 
 files   copy, undo, trash and back, a zip, a USB stick put in and taken out, an AppImage
 work    a page written, saved and printed, the web, screenshots, the network's cable, an app from the Hearth Store (a Flatpak)
@@ -117,7 +117,7 @@ def files():
     pc.key('meta_l-e')
     time.sleep(6)
     shot('home')
-    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('ls -la ~; cat ~/.hidden; ls -la /usr/share/nimbus/desktop/shell/hearth-files; grep -c named_hidden /usr/share/nimbus/desktop/shell/hearth-files; python3 /usr/share/nimbus/desktop/shell/hearth-files prefs; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | cut -c1-500')[0])
+    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('od -c ~/.hidden; grep -c named_hidden /usr/share/nimbus/desktop/shell/hearth-files; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | grep -o "\"name\": \"[A-Za-z.]*"')[0])
     pc.run("su -s /bin/sh -c 'mkdir -p ~/Documents/Letters; printf hello > ~/Documents/Letters/one.txt; printf \"a budget\" > ~/Documents/Budget.txt' " + ME)
     # by double clicks into Documents
     p = pc.where('Documents', left=pc.w * 0.2)
@@ -394,7 +394,7 @@ def work():
         pc.click(*p)
         time.sleep(6)
         shot('store-app')
-        g = pc.where('Get') or pc.where('Install')
+        g = pc.where('Get the') or pc.find('Get', left=pc.w * 0.5, top=pc.h * 0.4)
         if check('it can be had', g is not None, pc.words[:500]):
             pc.click(*g)
             time.sleep(6)
@@ -566,38 +566,9 @@ def people():
     is_locked(True)
     time.sleep(1)
 
-    # ---- sleep, from the power menu
     pc.type(PASSWORD)
     pc.key('ret')
     is_locked(False, 20)
-    say('sleep: ' + ' '.join(pc.run('cat /sys/power/state /sys/power/mem_sleep; loginctl show -p CanSuspend 2>/dev/null; busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanSuspend')[0].split()))
-    pc.key('ctrl-alt-delete')
-    time.sleep(3)
-    shot('power')
-    p = pc.where('Sleep')
-    if p:
-        pc.click(*p)
-    else:       # (the picture's words aren't always read: Shut down is the one that's lit, Sleep two above it)
-        pc.key('up', 'up', 'ret')
-    slept = False
-    end = time.time() + 30
-    while time.time() < end and not slept:
-        slept = pc.qmp('query-status').get('return', {}).get('status') == 'suspended'
-        time.sleep(1)
-    if check('a click on it puts the PC to sleep', slept):
-        time.sleep(5)
-        pc.qmp('system_wakeup')
-    time.sleep(8)
-    ok = pc.until('true', 20)
-    check('and it wakes', ok)
-    shot('woken')
-    say('after sleep: ' + pc.run('dmesg | grep -iE "PM:|suspend|virtio" | tail -12; tail -5 /run/log/logind.log')[0])
-    if is_locked(True, 3):
-        pc.type(PASSWORD)
-        pc.key('ret')
-        check('the password opens it after sleep', is_locked(False, 20))
-    time.sleep(2)
-    shot('after-sleep')
 
     # ---- a second person, made in Settings
     session('quickshell ipc -p /usr/share/nimbus/desktop/shell call settings page users')
@@ -658,6 +629,48 @@ def people():
                         shot('second-desktop')
 
 
+# ================================================================ sleep (on its own: a virtual card forgets its pictures while asleep)
+def sleep():
+    locked = 'quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state'
+
+    def is_locked(yes, limit=15):
+        end = time.time() + limit
+        while time.time() < end:
+            if ('"locked":%s' % ('true' if yes else 'false')) in session(locked)[0].replace(' ', ''):
+                return True
+            time.sleep(1)
+        return False
+
+    say('sleep: ' + ' '.join(pc.run('cat /sys/power/state /sys/power/mem_sleep; loginctl show -p CanSuspend 2>/dev/null; busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanSuspend')[0].split()))
+    pc.key('ctrl-alt-delete')
+    time.sleep(3)
+    shot('power')
+    p = pc.where('Sleep')
+    if p:
+        pc.click(*p)
+    else:       # (the picture's words aren't always read: Shut down is the one that's lit, Sleep two above it)
+        pc.key('up', 'up', 'ret')
+    slept = False
+    end = time.time() + 30
+    while time.time() < end and not slept:
+        slept = pc.qmp('query-status').get('return', {}).get('status') == 'suspended'
+        time.sleep(1)
+    if check('a click on it puts the PC to sleep', slept):
+        time.sleep(5)
+        pc.qmp('system_wakeup')
+    time.sleep(8)
+    ok = pc.until('true', 20)
+    check('and it wakes', ok)
+    shot('woken')
+    say('after sleep: ' + pc.run('dmesg | grep -iE "PM:|suspend|virtio" | tail -12; tail -5 /run/log/logind.log')[0])
+    if is_locked(True, 3):
+        pc.type(PASSWORD)
+        pc.key('ret')
+        check('the password opens it after sleep', is_locked(False, 20))
+    time.sleep(2)
+    shot('after-sleep')
+
+
 # ================================================================ the start of the day
 if not check('it starts', pc.listen()) or not check('the first start\'s page', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
     print(open('console-day-%s.log' % PART, errors='replace').read()[-5000:])
@@ -679,7 +692,7 @@ pc.point(pc.w / 2, pc.h / 2)
 answered()
 windows_closed()
 try:
-    {'files': files, 'work': work, 'looks': looks, 'people': people}[PART]()
+    {'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep}[PART]()
 except Exception as e:      # (what was found so far is still said)
     import traceback
     traceback.print_exc()

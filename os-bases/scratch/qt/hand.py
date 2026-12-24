@@ -109,7 +109,7 @@ class Hand(Pc):
     def where(self, words, left=0, top=0, right=9999, bottom=9999, exact=False):
         """The middle of these words on the last picture (its first place in this part of the screen), or None. exact: whole words
         in the same letters, not part of a longer one."""
-        for how in ('cat', 'ppmtopgm | pnminvert | pnmnorm -bpercent 2 -wpercent 40 2>/dev/null', 'ppmtopgm | pnmnorm -bpercent 40 -wpercent 2 2>/dev/null'):
+        for how in ('cat', 'ppmtopgm | pnminvert | pnmnorm -bpercent 2 -wpercent 40 2>/dev/null', 'ppmtopgm | pnmnorm -bpercent 40 -wpercent 2 2>/dev/null', 'ppmtopgm | pamthreshold -simple -threshold=0.35 | pamtopnm'):
             p = self.read(words, how, left, top, right, bottom, exact)
             if p:
                 return p

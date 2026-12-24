@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # An ordinary day on the desktop, in virtual PCs, with pictures (qt/day.py): files and a USB stick, the web, printing and a Store app,
-# light and dark at every scale, sleep, a second person.   34-qt-day.sh OUT [files|work|looks|people ...]
+# light and dark at every scale, sleep, a second person.   34-qt-day.sh OUT [files|work|looks|people|sleep ...]
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; shift
-[ $# -gt 0 ] || set -- ${DAY_PARTS:-files work looks people}
+[ $# -gt 0 ] || set -- ${DAY_PARTS:-files work looks people sleep}
 for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr cups-ipp-utils mtools squashfs-tools imagemagick; do
   sudo apt-get install -y -qq "$p" >/dev/null 2>apt.err || echo "couldn't install $p: $(grep '^E:' apt.err | head -2)"; done
 sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle 2>/dev/null || true; sudo chmod 666 /dev/dri/* 2>/dev/null
