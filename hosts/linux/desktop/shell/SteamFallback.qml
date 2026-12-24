@@ -20,13 +20,18 @@ PanelWindow {
     property string hearthReason: ""   // Hearth Game Mode's, when you picked it and it didn't start
     property int sel: 0
     readonly property string gmHelper: decodeURIComponent(Qt.resolvedUrl("hearth-game-mode").toString().replace(/^file:\/\//, ""))
-    readonly property var items: (reason !== "" ? [{ icon: "pad", label: "Try Steam Game Mode again", sub: "Steam's gamepad screens, like SteamOS", cmd: "steam" }] : [])
+    // Steam is here, only not set up or signed in to yet (nimbus-session's steam_cant_reason): nothing went wrong, so
+    // the card says what to do and opens Steam.
+    readonly property bool firstTime: /^(Nobody is signed in to Steam|Steam isn't set up)/.test(reason)
+    readonly property var items: (firstTime ? [{ icon: "pad", label: "Open Steam", sub: "Sign in once, then pick Game Mode on the taskbar or the power menu", cmd: "open-steam" }] : [])
+        .concat(reason !== "" ? [{ icon: "pad", label: "Try Steam Game Mode again", sub: "Steam's gamepad screens, like SteamOS", cmd: "steam" }] : [])
         .concat(hearthReason !== "" ? [{ icon: "pad", label: "Try Hearth Game Mode again", sub: "Hearth's own Game Mode, the one you picked", cmd: "hearth" }] : [])
         .concat([{ icon: "close", label: "Stay in Desktop Mode", sub: "Game Mode on the taskbar or the power menu tries again any time", cmd: "" }])
     function pick(i) {
         shown = false;
         const c = items[i] ? items[i].cmd : "";
-        if (c !== "") Quickshell.execDetached(["nimbus-mode", c]);
+        if (c === "open-steam") Quickshell.execDetached(["steam"]);
+        else if (c !== "") Quickshell.execDetached(["nimbus-mode", c]);
     }
     // Once, a few seconds after Mantel starts (after the live USB's welcome, which never has this note).
     Process {
@@ -73,8 +78,8 @@ PanelWindow {
             ColumnLayout {
                 spacing: 4
                 Layout.bottomMargin: 6
-                Text { text: root.reason !== "" ? "Steam Game Mode didn't start" : "Hearth Game Mode didn't start"; color: Theme.text; font.family: Theme.font; font.pixelSize: 26; font.weight: Font.DemiBold }
-                Text { visible: root.reason !== ""; Layout.fillWidth: true; text: "Why: " + root.reason + ". You're in Desktop Mode, so you can fix it here (install or update Steam, connect to the internet) and try again."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                Text { text: root.firstTime ? "Sign in to Steam first" : root.reason !== "" ? "Steam Game Mode didn't start" : "Hearth Game Mode didn't start"; color: Theme.text; font.family: Theme.font; font.pixelSize: 26; font.weight: Font.DemiBold }
+                Text { visible: root.reason !== ""; Layout.fillWidth: true; text: root.firstTime ? root.reason + ". Your games are in Game Mode after that." : "Why: " + root.reason + ". You're in Desktop Mode, so you can fix it here (install or update Steam, connect to the internet) and try again."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap }
                 Text { visible: root.hearthReason !== ""; Layout.fillWidth: true; text: (root.reason !== "" ? "Hearth Game Mode, the one you picked, didn't start before that either: " : "Why: ") + root.hearthReason + ". Your choice is still Hearth Game Mode (Settings › Gaming › Game Mode)."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap }
             }
             Repeater {
