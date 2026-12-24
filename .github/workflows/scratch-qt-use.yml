@@ -8,7 +8,7 @@ on:
     paths: ['.github/workflows/scratch-qt-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-qt-use, cancel-in-progress: true }
-env: { RUN: "51517655579" }   # try 1
+env: { RUN: "51517655579" }   # try 2
 jobs:
   use:
     runs-on: ubuntu-24.04
