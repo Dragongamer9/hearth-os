@@ -54,7 +54,7 @@ jobs:
           at=$(jq -r '[.[]|select((.draft or .prerelease)|not)][0].tag_name // empty' list.json)
           [ -n "$at" ] || { echo "::error::no public release among the 15 newest"; exit 1; }
           gh release upload "$at" "$f" --clobber --repo "$GITHUB_REPOSITORY"
-          sleep 5
+          sleep 75 # the public list is kept for a minute
           curl -sSf "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=15" \
             | jq -e --arg f "$f" 'any(.[]; ((.draft or .prerelease)|not) and any(.assets[]; .name==$f))' > /dev/null \
             || { echo "::error::an older Hearth TV still wouldn't see $f"; exit 1; }
