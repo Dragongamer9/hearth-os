@@ -1905,7 +1905,7 @@ Scope {
         { id: "cut", label: "Cut", icon: "cut" }, { id: "copy", label: "Copy", icon: "copy" }, { id: "paste", label: "Paste", icon: "clipboard" },
         { id: "rename", label: "Rename", icon: "edit" }, { id: "copypath", label: "Copy path", icon: "link" }, { id: "delete", label: "Delete", icon: "trash" },
         { id: "sort", label: "Sort", icon: "menu" }, { id: "view", label: "View", icon: "grid" }, { id: "hidden", label: "Show", icon: "eye" },
-        { id: "undo", label: "Undo", icon: "undo" }, { id: "redo", label: "Redo", icon: "sync" }, { id: "details", label: "Details pane", icon: "info" },
+        { id: "undo", label: "Undo", icon: "undo" }, { id: "redo", label: "Redo", icon: "redo" }, { id: "details", label: "Details pane", icon: "info" },
         { id: "refresh", label: "Refresh", icon: "sync" }, { id: "back", label: "Back", icon: "back" }, { id: "forward", label: "Forward", icon: "forward" },
         { id: "up", label: "Up a folder", icon: "chevu" }, { id: "home", label: "Home", icon: "home" }, { id: "newtab", label: "New tab", icon: "plus" },
         { id: "markall", label: "Select all", icon: "check" }, { id: "invert", label: "Invert selection", icon: "check" },
@@ -4123,7 +4123,7 @@ Scope {
                         Repeater {
                             model: [
                                 { t: "new", icon: "plus", label: "New", more: true }, { sep: true },
-                                { t: "cut", icon: "", label: "Cut" }, { t: "copy", icon: "file", label: "Copy" },
+                                { t: "cut", icon: "cut", label: "Cut" }, { t: "copy", icon: "file", label: "Copy" },
                                 { t: "paste", icon: "clipboard", label: "Paste" }, { t: "rename", icon: "edit", label: "Rename" },
                                 { t: "copypath", icon: "link", label: "Copy path" }, { t: "delete", icon: "trash", label: "Delete" },
                                 { sep: true },
@@ -4135,7 +4135,7 @@ Scope {
                                 { fill: true },
                                 // Sort my Downloads (only in Downloads; accent while anything is loose)
                                 { t: "sortdl", icon: "", label: "✦  Sort my Downloads" }, { sep: true, sortdl: true },
-                                { t: "undo", icon: "undo", label: "Undo" }, { t: "redo", icon: "", label: "Redo" },
+                                { t: "undo", icon: "undo", label: "Undo" }, { t: "redo", icon: "redo", label: "Redo" },
                                 { sep: true }, { t: "details", icon: "info", label: "Details" }
                             ]
                             delegate: Item {

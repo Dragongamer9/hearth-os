@@ -116,6 +116,14 @@ Singleton {
         const t = String(title || "");
         return ownIcons[t] || (/ – Files$/.test(t) ? "hearth-files" : "");
     }
+    // The pinned app one of Hearth's own windows belongs to (its button lights up, not a second one beside it), or "".
+    // PINNED: the buttons so far, by app id ({entry, pinned}).
+    function ownPin(title, pinned) {
+        const name = ownName(title);
+        if (!name) return "";
+        if (pinned[name] && pinned[name].pinned) return name;
+        return Object.keys(pinned).find(k => pinned[k].pinned && pinned[k].entry && pinned[k].entry.icon === name) || "";
+    }
     function own(title) {
         const name = ownName(title);
         // (Glass: the coloured glass picture, through fromIcon)

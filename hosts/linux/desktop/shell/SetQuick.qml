@@ -60,6 +60,7 @@ SetPage {
     Process {
         id: read
         command: ["sh", "-c", "nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi 2>/dev/null | sed -n 's/^yes:/ssid=/p' | head -1; nmcli radio wifi 2>/dev/null | sed 's/^/radio=/'; "
+            + "ls /sys/class/bluetooth 2>/dev/null | grep -q hci || { echo bt=none; brightnessctl -m -c backlight 2>/dev/null | sed 's/^/bl=/'; exit 0; }; "
             + "bluetoothctl --timeout 3 show 2>/dev/null | grep -q 'Powered: yes' && echo bt=on || echo bt=off; "
             + "bluetoothctl --timeout 3 devices Connected 2>/dev/null | sed -n 's/^Device [0-9A-F:]* /dev=/p'; brightnessctl -m -c backlight 2>/dev/null | sed 's/^/bl=/'"]
         stdout: StdioCollector {
@@ -69,7 +70,7 @@ SetPage {
                 page.wifiOn = !/^radio=disabled/m.test(text);
                 page.btOn = /^bt=on$/m.test(text);
                 const devs = text.split("\n").filter(l => l.indexOf("dev=") === 0).map(l => l.slice(4).trim());
-                page.btText = !page.btOn ? "Off" : devs.length ? devs.slice(0, 2).join(", ") + (devs.length > 2 ? " +" + (devs.length - 2) : "") : "On · nothing connected";
+                page.btText = /^bt=none$/m.test(text) ? "None on this PC" : !page.btOn ? "Off" : devs.length ? devs.slice(0, 2).join(", ") + (devs.length > 2 ? " +" + (devs.length - 2) : "") : "On · nothing connected";
                 const b = /^bl=(.*)$/m.exec(text);
                 const f = b ? b[1].split(",") : [];
                 page.brightness = f.length >= 4 ? parseInt(f[3]) : -1;
