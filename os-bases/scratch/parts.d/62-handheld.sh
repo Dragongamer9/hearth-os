@@ -20,9 +20,12 @@ else
   [ -x "$root/bin/hhd" ] || { echo "error: Handheld Daemon has no hhd command"; exit 1; }
   h="$hw/src/usr"
   for f in "$h"/lib/udev/rules.d/*.rules; do [ -f "$f" ] && install -Dm644 "$f" "$root/usr/lib/udev/rules.d/$(basename "$f")"; done
-  # Its rules open /dev/uinput (and others) to every program: any of them could type for you. It runs as root and doesn't need
-  # that; whoever is at the PC gets uinput and pads through 70-hearth-parts.rules.
-  sed -i 's/MODE="06[0-9]6"/MODE="0660"/g; s/MODE:="06[0-9]6"/MODE:="0660"/g' "$root"/usr/lib/udev/rules.d/*hhd*.rules
+  # Its rules open /dev/uinput, controllers' raw side and more to every program, and 83-hhd-user.rules (for running it without
+  # root) every PC's built-in keyboard and mouse: any program could read a password as it's typed. It runs as root here and needs
+  # none of that; whoever is at the PC gets controllers through Hearth's rules (72-hearth-only-pads, 60-hearth-controllers).
+  rm -f "$root/usr/lib/udev/rules.d/83-hhd-user.rules"
+  sed -i -E 's/MODE(:?)="06[0-9]6"/MODE\1="0660"/g; s/, *TAG\+="uaccess"//g' "$root"/usr/lib/udev/rules.d/*hhd*.rules
+  if grep -nE 'TAG\+="uaccess"|isa0060|0666|0777' "$root"/usr/lib/udev/rules.d/*hhd*.rules; then echo "error: Handheld Daemon's rules still open things to every program"; exit 1; fi
   for f in "$h"/share/dbus-1/system.d/*.conf; do [ -f "$f" ] && install -Dm644 "$f" "$root/usr/share/dbus-1/system.d/$(basename "$f")"; done
   mkdir -p "$root/usr/share" && basename "$(ls -d "$site"/hhd-*.dist-info)" .dist-info | sed 's/^hhd-//' > "$root/usr/share/hearth-hhd-version"
   # The battery's charge limit, the processor's turbo and the power mode for plugged in and on battery, as you set them in
