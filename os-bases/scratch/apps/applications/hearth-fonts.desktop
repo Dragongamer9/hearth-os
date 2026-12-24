@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Fonts
+GenericName=Font Viewer
+Comment=See your fonts, and install or remove fonts
+Exec=/usr/bin/hearth-fonts %f
+Icon=hearth-fonts
+Type=Application
+Categories=Utility;
+MimeType=font/ttf;font/otf;font/collection;font/sfnt;application/x-font-ttf;application/x-font-otf;application/vnd.ms-opentype;
+Keywords=font;fonts;typeface;ttf;otf;install;
+StartupWMClass=hearth-fonts

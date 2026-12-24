@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Hearth Games
+GenericName=Game Store
+Comment=Your GOG, Epic Games and Battle.net games: sign in, install, play and uninstall
+Exec=/usr/bin/hearth-gamestore
+TryExec=/usr/bin/hearth-gamestore
+Icon=hearth-gamestore
+Type=Application
+Categories=Game;Utility;
+Keywords=gog;epic;epic games;battle.net;battlenet;blizzard;store;games;library;install;heroic;
+StartupNotify=true
+StartupWMClass=hearth-gamestore

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Mods
+GenericName=Mod Manager
+Comment=Install mods for your games, turn them on and off, and choose their order
+Exec=/usr/bin/hearth-mods
+TryExec=/usr/bin/hearth-mods
+Icon=hearth-mods
+Type=Application
+Categories=Game;Utility;
+Keywords=mod;mods;modding;manager;nexus;game;
+StartupNotify=true
+StartupWMClass=hearth-mods

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Saves
+GenericName=Game Save Backup
+Comment=Back up and restore your games' saves, and move them to another PC
+Exec=/usr/bin/hearth-saves
+TryExec=/usr/bin/hearth-saves
+Icon=hearth-saves
+Type=Application
+Categories=Game;Utility;
+Keywords=save;saves;backup;restore;game;steam;proton;usb;
+StartupNotify=true
+StartupWMClass=hearth-saves

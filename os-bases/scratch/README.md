@@ -231,6 +231,17 @@ yours to write on, format and rename, and the drive Hearth runs from can't be er
 sound recorded back, the firewall from another network), `checks.d/24-services-printing.sh` (a pretend printer), `tests.d/20-services.sh` (a
 restart keeps all of it) and `tests.d/24-services-person.sh` (a normal person, not root, uses all of it).
 
+## Apps (the apps part)
+
+- **Hearth's own apps** (`apps/apps.list`, the table in `apps/README.md`): the same built-in ones as on Debian, each with the Hearth Store's
+  two-line start, its menu entry, icon and file types; one that can't find a library is left out with its entry.
+- **Hearth Browser** is Mozilla's own Firefox (ready-made: checked against Mozilla's signature and the sha256 in `apps/firefox`) with Hearth's settings, on GTK 3 built here.
+- **WebKitGTK** (Terminal, Text, Photos, Player, Clock and the other web-view apps) takes hours: `scratch-apps.yml` builds it in a job of its own, `BUILT` brings it.
+- **Sound and video**: FFmpeg and GStreamer with their own free decoders (H.264, H.265, AV1, VP9, AAC, MP3, Opus, FLAC), hardware decoding through VA-API and Vulkan.
+- **AppImages** open from Files (FUSE 2 and 3; unpack-and-run otherwise); **Flatpak** with Flathub, for you or for everyone; the portals use Hearth Files as the file chooser.
+- **Checked** by `checks.d/50-apps.sh` (in the started system) and `tests.d/50-apps.sh` (each app's window with a picture, an https page and a video in the browser, an AppImage, a Flatpak app).
+- `BUILT` can name several runs, one a line, each with the name of its files when that isn't `scratch-built`; the newer copy of a file wins (`apps/built.sh`).
+
 ## What's Rust
 
 Everything Hearth writes, and the Rust versions of standard parts where they're good: uutils coreutils, sudo-rs.
