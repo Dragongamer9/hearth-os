@@ -568,7 +568,9 @@ fn main() {
     for p in problems {
         say(&format!("services: {p}"));
     }
-    let mut manager = services::Manager::new(list);
+    // The heartbeat only shows the build machines that services are started and started again: no PC needs it every second.
+    let testing = read("/proc/cmdline").split_whitespace().any(|w| w == "hearth.test=1");
+    let mut manager = services::Manager::new(list.into_iter().filter(|s| testing || s.name != "heartbeat").collect());
     // Your files: Users, Program Files and Games on the data partition (layout.rs).
     let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));
     for l in said {
