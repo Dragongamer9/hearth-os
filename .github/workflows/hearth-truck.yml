@@ -225,7 +225,14 @@ jobs:
           mkdir out && cp apk/hearth-truck.apk out/
           (cd out && sha256sum hearth-truck.apk > SHA256SUMS.txt)
           if [ "$CHANNEL" = test ]; then
-            gh release create "truck-$V-test.$GITHUB_RUN_NUMBER" out/* --prerelease --latest=false --target "$GITHUB_SHA" --title "Hearth Truck $V (test $GITHUB_RUN_NUMBER)" --notes "Test build of Hearth Truck $V. Settings › Updates › Test gets it."
+            # GitHub now and then refuses a release with a 403 and takes it a moment later (Hearth TV, Dec 24): the next tries
+            # put the tag on main; the notes name the commit it was built from
+            for n in 1 2 3 4 5; do
+              at="$GITHUB_SHA"; [ "$n" -gt 1 ] && at=main
+              if gh release create "truck-$V-test.$GITHUB_RUN_NUMBER" out/* --prerelease --latest=false --target "$at" --title "Hearth Truck $V (test $GITHUB_RUN_NUMBER)" --notes "Test build of Hearth Truck $V. Settings › Updates › Test gets it. Built from $GITHUB_SHA."; then break; fi
+              [ "$n" = 5 ] && { echo "::error title=Its release::GitHub refused it 5 times"; exit 1; }
+              sleep $((n * 15))
+            done
             # The page pictures go with test builds, for checking against the mockups.
             (cd pictures && zip -qr ../hearth-truck-pictures.zip .) && gh release upload "truck-$V-test.$GITHUB_RUN_NUMBER" hearth-truck-pictures.zip
           else

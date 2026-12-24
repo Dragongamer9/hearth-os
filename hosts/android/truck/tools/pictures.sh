@@ -36,6 +36,16 @@ fi
 adb shell wm size 1200x1920
 # Android shows "Viewing full screen" once when an app first hides the bars; it isn't the app's page, so CI says it's seen
 adb shell settings put secure immersive_mode_confirmations confirmed || true
+# the app must still be running when its picture is taken: a crash is reported with its own words, and the run fails at
+# the end (Dec 24: Glass's home came out as a picture of the emulator's launcher, and nothing said so)
+gone=0
+running() { # name
+  adb shell pidof $pkg >/dev/null 2>&1 && return 0
+  local why; why=$(adb logcat -b crash -d 2>/dev/null | grep -v "^-----" | tail -40 | tr -d '\r' | cut -c1-220 | tr '\n' '|' | sed 's/%/%25/g; s/|/%0A/g')
+  echo "::error title=Hearth Truck wasn't running ($1)::${why:-no crash written: the system closed it}"
+  adb logcat -b crash -c 2>/dev/null || true
+  gone=$((gone + 1)); return 1
+}
 nl() { # name page [extra am args...]
   local name="$1" page="$2"; shift 2
   adb shell am force-stop $pkg
@@ -44,6 +54,7 @@ nl() { # name page [extra am args...]
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
   sleep 1
   adb exec-out screencap -p > "$out/new-$name.png"
+  running "$name" || true
   echo "new-$name: $(stat -c %s "$out/new-$name.png") bytes"
 }
 # Hearth's own look (docs/mockups/hearth-truck-match-hearth): the home, search and quick settings, and Settings in each
@@ -60,7 +71,7 @@ WAIT=10 nl match-page-Truck Truck --ez demo true --es layout hearth --es hearth 
 for lay in drive map cockpit night cards orbit rail lanes outrun rugged towhaul calm copilot tiles glass trail; do WAIT=8 nl match-$lay-arcade Main --ez demo true --es layout $lay --es hearth arcade; done
 for lay in drive cockpit cards rugged tiles; do WAIT=8 nl match-$lay-glass Main --ez demo true --es layout $lay --es hearth glass; done
 WAIT=8 nl match-drive-hearth-bar Main --ez demo true --es layout drive --es bar hearth --es hearth arcade
-[ "${SHOTS:-all}" = match ] && exit 0
+[ "${SHOTS:-all}" = match ] && { [ "$gone" = 0 ]; exit; }
 WAIT=14 nl main-drive Main --ez demo true --es layout drive
 nl main-drive-music Main --ez demo true --es layout drive --es card music
 nl main-drive-stock Main --ez demo true --es layout drive --es card stock
@@ -175,3 +186,5 @@ if grep -q "FATAL EXCEPTION" "$out/crashes.txt"; then
   grep -A8 "FATAL EXCEPTION" "$out/crashes.txt" | head -20 | sed 's/^/::error::/'
   exit 1
 fi
+# a page that wasn't running when its picture was taken fails the run (after every picture is taken)
+[ "$gone" = 0 ]

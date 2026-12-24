@@ -259,7 +259,7 @@ fun MusicCard(modifier: Modifier) {
             }
             Box(Modifier.size(80.dp).clickable(enabled = n != null) { Music.next() }, contentAlignment = Alignment.Center) { MediaIcon("next", l.text, 50.dp) }
         }
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 44.dp, end = 40.dp, bottom = 30.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.BottomStart).padding(start = if (l.hearth && why != null) 490.dp else 44.dp, end = 40.dp, bottom = 30.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (why != null) dev.hearthos.truck.ui.pages.ChipButton("Allow it", prime = true) { openNotificationAccess(ctx) }
             else {
                 dev.hearthos.truck.ui.pages.ChipButton(n?.let { "Open ${it.app}" } ?: "Open a player", prime = true, enabled = n != null || Music.choices(ctx).isNotEmpty()) {
