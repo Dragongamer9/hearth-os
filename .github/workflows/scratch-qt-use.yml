@@ -8,12 +8,23 @@ on:
     paths: ['.github/workflows/scratch-qt-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-qt-use, cancel-in-progress: true }
-env: { RUN: "51602715018" }   # try 6
+env: { RUN: "51602715018" }   # try 7 (people and sleep passed in 51602489011: put them back when their files change)
 jobs:
+  files-app:
+    name: "Hearth Files' own app builds, and its tests pass"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -o pipefail
+          sudo apt-get update -qq && sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null
+          cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-files-app 2>&1 | tee files-app.log || { grep -aE -A8 '^error|panicked|FAILED|failed' files-app.log | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=files app::/'; exit 1; }
+          grep -a 'test result' files-app.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=files app::/'
   use:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
-    strategy: { fail-fast: false, matrix: { what: ["34-qt-day files", "34-qt-day work", "34-qt-day looks", "34-qt-day people", "34-qt-day sleep"] } }
+    strategy: { fail-fast: false, matrix: { what: ["34-qt-day files", "34-qt-day work", "34-qt-day looks"] } }
     name: "use: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
