@@ -140,6 +140,12 @@ class Settings(unittest.TestCase):
         t = read('hosts/hearth-ui/apps/store/src/one.rs')
         self.assertRegex(t[t.index('fn app_row<'):][:1200], r'let txt = container\(.*\)\.width\(Length::Fill\)\.clip\(true\);')
 
+    def test_the_store_never_says_it_has_nothing(self):
+        """ "122 apps and parts" and "Nothing here yet" stood in the same card while the newest ones weren't checked."""
+        t = read('hosts/hearth-ui/apps/store/src/one.rs')
+        f = t[t.index("fn lane<'a>("):]
+        self.assertNotIn('Nothing here yet', f[:f.index('\n}\n')])
+
     def test_what_a_hearth_without_debian_says(self):
         """Settings offered a Debian box that can't be there, and said Bazaar installs itself every 15 minutes: not from scratch."""
         with tempfile.TemporaryDirectory() as d:
@@ -212,6 +218,18 @@ class Mark(unittest.TestCase):
             self.assertTrue((SHELL / 'images' / n).is_file(), n)
         for f in ('Bar', 'Dock', 'Islands'):
             self.assertIn('Theme.logo', (SHELL / (f + '.qml')).read_text(), f)
+
+
+class Scale(unittest.TestCase):
+    def test_nothing_lies_over_something_else_at_150(self):
+        """At 125 and 150 % on a 1280 screen the Store's four names ran into each other and the controller's hints lay over Game
+        Mode in quick settings; Capture's hints were under its window buttons at any scale."""
+        one = read('hosts/hearth-ui/apps/store/src/one.rs')
+        bar = one[one.index("fn top_bar<'a>("):]
+        self.assertIn('let switcher = container(sw).width(Length::Shrink)', bar)
+        self.assertIn('under]).width(Length::Shrink)', bar)
+        self.assertIn('&& panel.x >= width + 32', read('hosts/linux/desktop/shell/QuickAccess.qml'))
+        self.assertIn('rightMargin: 22 + (DeskState.firebox ?', read('hosts/linux/desktop/shell/Capture.qml'))
 
 
 class Words(unittest.TestCase):

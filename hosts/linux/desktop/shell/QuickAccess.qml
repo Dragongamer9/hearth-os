@@ -979,6 +979,7 @@ PanelWindow {
     Rectangle {
         id: hints
         visible: root.shown && !root.closingNow && (root.compact || SettingsNav.input === "pad")
+                 && panel.x >= width + 32        // (no room beside the panel, at 150 % on a laptop: never over its buttons)
         readonly property var list: root.editing ? [["A", root.galFocus ? "add" : root.holding ? "put down" : "pick up", "#3fae5a"], ["D-pad", "move", "#ffffff"], ["LB RB", "size", "#ffffff"], ["X", "take out", "#3b82f6"], ["Y", "add", "#d9a521"], ["View", "undo", "#ffffff"], ["B", "done", "#d9483b"]]
                                                  : [["D-pad", "move", "#ffffff"], ["A", "switch", "#3fae5a"], ["◀▶", "change", "#ffffff"], ["X", "its list", "#3b82f6"], ["B", "close", "#d9483b"]]
         width: hintRow.implicitWidth + 36; height: 48; radius: 24

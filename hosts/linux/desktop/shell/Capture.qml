@@ -504,7 +504,8 @@ Scope {
                 EditLayoutButton { id: capEdit; anchors { right: capHint.left; rightMargin: 14; verticalCenter: parent.verticalCenter } blocks: capBlocks }
                 Text {
                     id: capHint
-                    anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter }
+                    // (beside the window's own minimize, maximize and close on Firebox, not under them)
+                    anchors { right: parent.right; rightMargin: 22 + (DeskState.firebox ? 3 * 38 + 16 : 0); verticalCenter: parent.verticalCenter }
                     text: cap.page === "edit" ? "Ctrl+Z undo  ·  Ctrl+C copy  ·  Ctrl+S save" : "A choose  ·  B close"
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
                 }
