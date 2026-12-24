@@ -1,0 +1,7 @@
+# Asks before an administrator's things (polkit), with Hearth's own password window (Mantel).
+if = /usr/lib/polkit-1/polkitd
+needs = dbus
+after = logind
+run = /usr/lib/polkit-1/polkitd --no-debug
+ready = bus org.freedesktop.PolicyKit1
+restart = always

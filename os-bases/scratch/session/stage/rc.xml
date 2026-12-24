@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- hearth-stage: one full-screen program and no way out of it (no menus, no keys of the window manager's). -->
+<labwc_config>
+  <core><decoration>client</decoration><gap>0</gap></core>
+  <focus><followMouse>no</followMouse></focus>
+  <keyboard><keybind key="W-F24"><action name="None"/></keybind></keyboard>
+  <mouse><context name="Client"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind></context></mouse>
+  <!-- Maximize, not ToggleFullscreen: that one takes full screen away again from a program that asked for it itself. With no bars and no
+       frames here, maximized is the whole screen. -->
+  <windowRules><windowRule identifier="*" serverDecoration="no"><action name="Maximize" direction="both"/></windowRule></windowRules>
+  <libinput><device category="default"><tap>yes</tap></device></libinput>
+</labwc_config>

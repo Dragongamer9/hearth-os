@@ -1,0 +1,37 @@
+# Hearth from scratch, signing in: its Rust built and tested on its own, and the sha256 of each download its list
+# doesn't have one for yet, in a few minutes (scratch-base.yml builds the whole system and starts it in virtual PCs).
+name: Hearth from scratch, signing in (quick)
+on:
+  push:
+    branches: ['hearth/scratch-session']
+    paths: ['os-bases/scratch/init/**', 'os-bases/scratch/recipes/list.d/30-session.list', '.github/workflows/scratch-session-quick.yml']
+permissions: { contents: read }
+concurrency: { group: scratch-session-quick, cancel-in-progress: true }
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-unknown-linux-musl && sudo apt-get install -y -qq musl-tools >/dev/null
+      - name: Tests, and the programs
+        run: |
+          cd os-bases/scratch; f=0
+          cargo test --manifest-path init/Cargo.toml > test.log 2>&1 || f=1; tail -170 test.log
+          cargo build --release --manifest-path splash/Cargo.toml --target x86_64-unknown-linux-musl > splash.log 2>&1 || f=1; tail -60 splash.log
+          cargo build --release --manifest-path init/Cargo.toml --target x86_64-unknown-linux-musl > build.log 2>&1 || f=1; tail -120 build.log
+          ls -la init/target/x86_64-unknown-linux-musl/release/hearth-*; exit $f
+  sums:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          awk '!/^#/ && $4=="first"{print $1, $3}' os-bases/scratch/recipes/list.d/30-session.list > want
+          while read -r n u; do
+            f=$(basename "$u"); curl -fsSL --retry 3 -o "$f" "$u" </dev/null || { echo "SUM $n FAILED $u"; continue; }
+            pub=""
+            case "$u" in *kernel.org/pub/linux*) pub=$(curl -fsSL "$(dirname "$u")/sha256sums.asc" </dev/null | grep -F " $f" || true) ;; esac
+            echo "SUM $n $(sha256sum "$f" | cut -d' ' -f1) published: $pub"
+          done < want
+# (run again by changing this line: 5)

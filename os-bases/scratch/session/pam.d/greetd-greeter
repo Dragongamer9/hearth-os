@@ -1,0 +1,5 @@
+# The login screen itself, as its own account (greeter): nobody signs in here.
+auth       required   pam_permit.so
+account    required   pam_permit.so
+session    optional   pam_limits.so
+-session   optional   pam_elogind.so

@@ -1,0 +1,5 @@
+# Files sent over Bluetooth (obexd), only where there's Bluetooth.
+if = /usr/libexec/bluetooth/obexd
+after = dbus
+run = /bin/sh -c "until [ -d /sys/class/bluetooth ]; do sleep 5; done; exec /usr/libexec/bluetooth/obexd --nodetach"
+restart = always

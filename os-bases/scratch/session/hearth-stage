@@ -1,0 +1,8 @@
+#!/bin/sh
+# One program, full screen, with nothing else (the login screen, the first start, the installer): labwc with settings of its own
+# that ends when the program does. Called the way cage is (hearth-greeter): hearth-stage [cage's options] -- PROGRAM...
+while [ $# -gt 0 ]; do a="$1"; shift; [ "$a" = -- ] && break; done
+line=""
+for a in "$@"; do line="$line '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"; done
+wm=labwc; command -v labwc >/dev/null 2>&1 || wm=/usr/libexec/hearth/firebox
+exec "$wm" -C /usr/share/hearth/stage -S "$line"

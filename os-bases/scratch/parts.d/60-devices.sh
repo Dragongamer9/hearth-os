@@ -22,8 +22,11 @@ done
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/systemd-hwdb" --usr --root="$root" update
 [ -s "$root/usr/lib/udev/hwdb.bin" ] || { echo "error: the hardware database wasn't made"; exit 1; }
 rm -rf "$root/usr/lib/udev/hwdb.d"; mkdir -p "$root/usr/lib/udev/hwdb.d"
-grep -rqs 'uaccess' "$root/usr/lib/udev/rules.d/70-uaccess.rules" && grep -rqs 'RUN{builtin}+="uaccess"' "$root/usr/lib/udev/rules.d/" \
-  || { echo "error: udev has no rules that hand devices to whoever is signed in (70-uaccess, 73-seat-late)"; exit 1; }
+# (udev's own way, or logind's program for it, elogind's 73-seat-late: whichever was put in last)
+grep -qs 'uaccess' "$root/usr/lib/udev/rules.d/70-uaccess.rules" && {
+  grep -rqs 'RUN{builtin}+="uaccess"' "$root/usr/lib/udev/rules.d/" || {
+    x="$(grep -rhos '[^"]*elogind-uaccess-command' "$root/usr/lib/udev/rules.d/" | head -1)"; [ -n "$x" ] && [ -x "$root$x" ]; }; } \
+  || { echo "error: udev has no rules that hand devices to whoever is signed in (70-uaccess, 73-seat-late): $(grep -rhs uaccess-command "$root/usr/lib/udev/rules.d/") $(ls "$root/usr/lib/elogind")"; exit 1; }
 cp -a "$sys"/usr/lib/lib{udev,cap,acl,attr,blkid,mount,uuid,fdisk,smartcols,crypt}.so* "$root/usr/lib/"
 # The disks' tools (services puts some in too: the same files).
 for b in blkid blkdiscard blockdev chrt dmesg fallocate findmnt flock fsck fsfreeze fstrim hwclock ionice lsblk lscpu losetup mkswap mount mountpoint nsenter partx prlimit rfkill rtcwake sfdisk swapoff swapon taskset umount unshare wipefs; do

@@ -38,10 +38,11 @@ D_START=$((B_START + SLOT_SIZE)); D_SIZE=$((${DATA_MIB:-256} * MIB))
 TOTAL=$((D_START + D_SIZE + MIB))
 
 # The system (from the start-up image's root), read-only. Kept between calls: packing it takes minutes.
-system="${SYSTEM:-$out/system.sqfs}"
+# The start and update tests go without the built-in Proton (1.4 GB each time); a real PC's disk has it.
+system="${SYSTEM:-$out/system${real:+-real}.sqfs}"; without=(); [ -n "$real" ] || without=(-wildcards -e 'usr/share/hearth/proton/GE-*')
 if [ -z "${SYSTEM:-}" ] && ! [ "$system" -nt "$out/initramfs.cpio.gz" ]; then
   rm -f "${system:?}"
-  mksquashfs "$out/root" "$system" -all-root -comp xz -noappend -quiet
+  mksquashfs "$out/root" "$system" -all-root -comp xz -noappend -quiet "${without[@]}"
 fi
 if [ "$(stat -c %s "$system")" -gt $((SLOT_SIZE * 512)) ]; then
   echo "error: the system is $(($(stat -c %s "$system") >> 20)) MB and a slot holds $((SLOT_SIZE / 2048)) MB" >&2; exit 1
