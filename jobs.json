@@ -1076,6 +1076,18 @@
    "do": "app",
    "timeout": 40,
    "cmd": "F=/data/user/0/dev.hearthos.truck/files\necho \"== time\"; date; cat /proc/uptime\necho \"== version\"; dumpsys package dev.hearthos.truck 2>/dev/null | grep -m2 -E 'versionName|versionCode'\necho \"== props\"; for p in persist.sys.show_navigationbar persist.adb.tcp.port service.adb.tcp.port init.svc.adbd ro.adb.secure; do echo \"$p=$(getprop $p)\"; done\necho \"== adb\"; settings get global adb_enabled; settings get global adb_wifi_enabled\necho \"== settings\"; tr ',' '\\n' < $F/settings.json | grep -E 'overlayBar|stockBars|hideStockBars|shizukuNoWifi|wirelessDebugAtStart|homeScreen'\necho \"== key made\"; ls /data/user/0/dev.hearthos.truck/no_backup/adb 2>&1 | wc -l\necho \"== log\"; grep -h -i -E 'stock bars|shizuku|fix for good|hearth truck [0-9]' $F/logs/truck.log.1 $F/logs/truck.log 2>/dev/null | grep -v -i -E 'own wifi link|token|secret|password|psk' | tail -n 80 | cut -c1-240\n"
+  },
+  {
+   "id": "bars-src1",
+   "do": "app",
+   "timeout": 240,
+   "cmd": "echo '== init'; grep -rl show_navigationbar /system/etc /system_ext/etc /vendor/etc /product/etc /odm/etc /system/build.prop /vendor/build.prop /product/etc/build.prop 2>/dev/null; echo '== apks'; for a in $(find /system/app /system/priv-app /system_ext/app /system_ext/priv-app /product/app /product/priv-app /vendor/app -name '*.apk' 2>/dev/null); do for x in $(unzip -l $a 'classes*.dex' 2>/dev/null | awk '{print $4}' | grep dex); do n=$(unzip -p $a $x 2>/dev/null | grep -a -c show_navigationbar); [ \"$n\" != 0 ] && echo \"$a $x $n\"; done; done; echo '== jars'; for j in /system/framework/services.jar /system/framework/framework.jar; do for x in $(unzip -l $j 'classes*.dex' 2>/dev/null | awk '{print $4}' | grep dex); do n=$(unzip -p $j $x 2>/dev/null | grep -a -c show_navigationbar); [ \"$n\" != 0 ] && echo \"$j $x $n\"; done; done; echo '== oat'; grep -l -a show_navigationbar /system/framework/oat/arm64/services.odex /system/framework/oat/arm64/services.vdex 2>/dev/null; echo done"
+  },
+  {
+   "id": "bars-src2",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "id; echo '== prop'; getprop | grep -i -E 'navigationbar|navbar|nav_bar|mainkeys|bottom.?bar'; ls -l --time-style=full-iso /data/property 2>/dev/null; for t in system secure global; do echo \"== $t\"; settings list $t | grep -i -E 'nav|bar|bottom' | cut -c1-200; done; echo '== overlays'; cmd overlay list | grep -i -E 'nav' | head -20; echo '== config'; cmd overlay lookup android android:bool/config_showNavigationBar 2>&1 | head -3; echo '== who'; logcat -d -b all 2>/dev/null | grep -i -E 'show_navigationbar|navigationbar' | cut -c1-240 | tail -30"
   }
  ]
 }
