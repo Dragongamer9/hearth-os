@@ -218,9 +218,16 @@ because it uses the session part's PAM and polkit).
 - **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
 - **Nvidia's own driver**: a layer that goes on top only on a PC with a card it's for ("Real PCs" below).
 - **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
-- **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card: Vulkan, gamescope,
-  Proton, Steam to its sign-in window) and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
-## The system's services (part 20)
+- **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card brought by the test:
+  Vulkan draws in 64-bit and 32-bit, gamescope runs an X11 program, Proton runs a 64-bit and a 32-bit Windows program that draw with
+  DXVK, Steam sets itself up, updates itself and shows its sign-in window, and its big screen in gamescope), `tests.d/41-games-mode.sh`
+  (Game Mode and back with a stand-in for Steam: no Steam, gamescope failing, and a run that works: the desktop is back each time)
+  and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
+- **Only a real PC can show**: gamescope on a real screen (the tests run it without one), games on radv, anv and NVK, controllers'
+  rights, and a game started from Steam (nobody signs in here).
+- Build paths creep in through pkg-config's folder names (Xwayland's place in gamescope, Mesa's drivers in Xwayland): the recipes put
+  `/usr` back, and gamescope's stops when it didn't work.
+- Proton needs a display: without one a Windows program hangs in Direct3D instead of failing.
 
 What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
 Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
