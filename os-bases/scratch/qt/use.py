@@ -9,15 +9,14 @@ import json
 import os
 import random
 import re
-import socket
 import string
 import subprocess
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'session'))
-from pc import Pc, check, fails, say  # noqa: E402
+sys.path.insert(0, HERE)
+from hand import Hand, check, fails, say  # noqa: E402
 
 SHELL = os.path.join(HERE, '../../../hosts/linux/desktop/shell')
 OUT, DISK = sys.argv[1:3]
@@ -26,129 +25,20 @@ ME = 'chris'
 os.makedirs('pages', exist_ok=True)
 
 
-class Hand(Pc):
-    """The virtual PC with a mouse: QEMU's tablet, told where to point (QMP), by place or by what's written there."""
-
-    def connect(self, path):
-        s = super().connect(path)
-        if path == 'sh.sock':
-            self.q = super().connect('qmp.sock')
-            self.qf = self.q.makefile('rw')
-            self.qf.readline()
-            self.qmp('qmp_capabilities')
-        return s
-
-    def qmp(self, what, **args):
-        self.qf.write(json.dumps({'execute': what, **({'arguments': args} if args else {})}) + '\n')
-        self.qf.flush()
-        while True:
-            a = json.loads(self.qf.readline())
-            if 'error' in a:
-                say('QMP: %s' % a['error'])
-            if 'return' in a or 'error' in a:
-                return a
-
-    def take_mouse(self):
-        """The clicks go to the tablet too, not to the PC's old PS/2 mouse port (which would eat them)."""
-        mice = self.monitor('info mice', 0.3)
-        m = re.search(r'Mouse #(\d+): [^\r\n]*[Tt]ablet', mice)
-        if m:
-            self.monitor('mouse_set ' + m[1], 0.2)
-        say('the mouse: ' + ' '.join(self.monitor('info mice', 0.3).split())[-220:])
-
-    def point(self, x, y):
-        self.qmp('input-send-event', events=[{'type': 'abs', 'data': {'axis': a, 'value': int(v * 32767 / m)}} for a, v, m in (('x', x, self.w), ('y', y, self.h))])
-        time.sleep(0.05)
-
-    def button(self, down, which='left'):
-        self.qmp('input-send-event', events=[{'type': 'btn', 'data': {'down': down, 'button': which}}])
-        time.sleep(0.08)
-
-    def click(self, x, y, which='left'):
-        self.point(x - 3, y - 2)
-        self.point(x, y)
-        self.button(True, which)
-        self.button(False, which)
-        time.sleep(0.6)
-
-    def hold(self, key, down):
-        self.qmp('input-send-event', events=[{'type': 'key', 'data': {'down': down, 'key': {'type': 'qcode', 'data': key}}}])
-        time.sleep(0.15)
-
-    def scroll(self, x, y, steps):
-        self.point(x, y)
-        for _ in range(abs(steps)):
-            self.button(True, 'wheel-down' if steps > 0 else 'wheel-up')
-            self.button(False, 'wheel-down' if steps > 0 else 'wheel-up')
-        time.sleep(0.8)
-
-    def scroll_to(self, words, x, y, tries=8):
-        """Turns the wheel over X Y until these words are on the screen; where they are."""
-        for _ in range(tries):
-            self.see('pages/list')
-            p = self.where(words, left=self.w * 0.3, bottom=self.h * 0.82)
-            if p:
-                return p
-            self.scroll(x, y, 4)
-        return None
-
-    def drag(self, x, y, x2, y2):
-        self.point(x, y)
-        self.button(True)
-        for i in range(1, 21):
-            self.point(x + (x2 - x) * i / 20, y + (y2 - y) * i / 20)
-        time.sleep(0.3)
-        self.button(False)
-        time.sleep(0.6)
-
-    def see(self, name):
-        for _ in range(3):
-            before = len(fails)
-            n = self.picture(name)
-            if os.path.exists(name + '.png'):
-                break
-            del fails[before:]
-            time.sleep(5)
-        if not os.path.exists(name + '.png'):
-            check('the screen can still be pictured (%s)' % name, False)
-            t = pc_state(self)
-            print(t[-6000:], flush=True)
-            finish()
-        with open(name + '.png', 'rb') as f:
-            b = f.read(24)
-        self.w, self.h = int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
-        self.last = name
-        return n
-
-    def where(self, words, left=0, top=0, right=9999, bottom=9999):
-        """The middle of these words on the last picture (its first place in this part of the screen), or None."""
-        t = subprocess.run('pngtopnm %s.png | pnmscale 2 | tesseract stdin stdout --psm 11 tsv 2>/dev/null' % self.last, shell=True, capture_output=True, text=True).stdout
-        rows = [r.split('\t') for r in t.split('\n')[1:]]
-        rows = [(r[11].strip().lower(), *[int(v) / 2 for v in r[6:10]]) for r in rows if len(r) > 11 and r[11].strip()]
-        want = words.lower().split()
-        for i in range(len(rows)):
-            part = rows[i:i + len(want)]
-            if len(part) == len(want) and all(w in p[0] for w, p in zip(want, part)):
-                x, y = part[0][1], part[0][2]
-                x2, y2 = part[-1][1] + part[-1][3], part[-1][2] + part[-1][4]
-                if left <= x <= right and top <= y <= bottom and abs(part[-1][2] - y) < 20:
-                    return (x + x2) / 2, (y + y2) / 2
-        return None
-
-    def press(self, words, **part):
-        """Clicks what these words are on, on the last picture."""
-        p = self.where(words, **part)
-        if p:
-            self.click(*p)
-        return bool(p)
-
-
 def pc_state(p):
     """What there is to say when the desktop has gone: memory, programs, the kernel's last words."""
     return p.run('free -m; ps -eo rss=,user=,args= --sort=-rss | cut -c1-140 | head -25; dmesg | tail -15; tail -20 /home/chris/.local/share/nimbus/session.log; cat /run/user/1000/firebox-fallback', 60)[0]
 
 
 pc = Hand('use', ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+
+
+def lost():
+    print(pc_state(pc)[-6000:], flush=True)
+    finish()
+
+
+pc.lost = lost
 
 
 def as_me(cmd):

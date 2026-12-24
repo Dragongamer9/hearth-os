@@ -1,5 +1,6 @@
-# The qt part of Hearth from scratch: Mantel used by mouse and keyboard (tests.d/32-qt-desktop.sh) on a system another run built (FROM), with
-# this branch's Mantel put over it. Minutes instead of an hour. Only on this branch.
+# The qt part of Hearth from scratch, used: Mantel by mouse and keyboard (tests.d/32-qt-desktop.sh) or an ordinary day (34-qt-day.sh), on
+# the system a run of scratch-base.yml built (RUN), with what changed here since put over it. Minutes instead of an hour; the
+# Rust apps are the ones RUN built. Only on this branch; scratch-base.yml is what counts.
 name: Hearth from scratch, Mantel used
 on:
   push:
@@ -7,37 +8,50 @@ on:
     paths: ['.github/workflows/scratch-qt-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-qt-use, cancel-in-progress: true }
-env: { FROM: "51437969689" }   # try 10
+env: { RUN: "51517655579" }   # try 2
 jobs:
   use:
     runs-on: ubuntu-24.04
-    timeout-minutes: 80
+    timeout-minutes: 100
+    strategy: { fail-fast: false, matrix: { what: ["34-qt-day files", "34-qt-day work", "34-qt-day looks", "34-qt-day people"] } }
+    name: "use: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
-      - name: The system, and this branch's Mantel over it
+      - name: The system RUN built
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-          gh run download "$FROM" -n hearth-scratch -D got && ls got got/out 2>/dev/null
-          mkdir -p out; cp "$(find got -name bzImage)" "$(find got -name initramfs.cpio.gz)" out/
-          over=$PWD/over; d=$over/usr/share/nimbus/desktop; mkdir -p $d $over/bin $over/usr/libexec
-          cp -a hosts/linux/desktop/shell hosts/linux/desktop/theme hosts/linux/desktop/open.sh hosts/linux/desktop/labwc $d/
-          cp -a os/system_files/usr/bin/. $over/bin/; cp -a os/system_files/usr/libexec/. $over/usr/libexec/
-          bash os-bases/scratch/qt/fonts.sh fonts-kept $over/usr/share/fonts/hearth
-          grep -rlE '^#!' $d $over/bin $over/usr/libexec | xargs chmod 755
-          (cd $over && find . -type f | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz && cat over.gz >> out/initramfs.cpio.gz && ls -la out
-      - name: Tools
+          GITHUB_RUN_ID="$RUN" os-bases/scratch/ci-system.sh out
+          echo "FROM=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha)" >> "$GITHUB_ENV"
+      - name: What changed here since, over it
         run: |
-          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 netpbm e2fsprogs fdisk imagemagick >/dev/null
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Mantel, used
-        env: { USE_CPU: "1", USE_EVERY_PAGE: "1" }
-        run: bash os-bases/scratch/tests.d/32-qt-desktop.sh out
+          git fetch -q --depth=1 origin "$FROM"; over=$PWD/over; mkdir -p "$over"
+          git diff --name-only --diff-filter=d "$FROM" HEAD | while read -r f; do
+            case "$f" in
+              hosts/linux/desktop/shell/*|hosts/linux/desktop/theme/*|hosts/linux/desktop/labwc/*|hosts/linux/desktop/open.sh) to="usr/share/nimbus/desktop/${f#hosts/linux/desktop/}" ;;
+              hosts/linux/session/nimbus-*) to="bin/$(basename "$f")" ;;
+              os/system_files/usr/bin/*) to="bin/$(basename "$f")" ;;
+              os/system_files/usr/*) to="${f#os/system_files/}" ;;
+              *) continue ;;
+            esac
+            mkdir -p "$over/$(dirname "$to")"; cp "$f" "$over/$to"; head -c2 "$f" | grep -q '^#!' && chmod 755 "$over/$to"; echo "$to"
+          done
+          s=os-bases/scratch
+          cp "$over/usr/share/hearth/greeter/Login.qml" "$over/usr/share/hearth/first-start/" 2>/dev/null || { mkdir -p "$over/usr/share/hearth/first-start" && cp os/system_files/usr/share/hearth/greeter/Login.qml "$over/usr/share/hearth/first-start/"; }
+          cargo build -q --release --manifest-path $s/qt/answers/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target && mkdir -p "$over/bin" && install -m755 target/x86_64-unknown-linux-musl/release/{hearth-ask-file,runuser} "$over/bin/"
+          mkdir -p "$over/etc" && sudo cat out/root/etc/bash.bashrc > "$over/etc/bash.bashrc" && root="$over" bash -c "$(sed -n "/^grep -qs 'Hearth: the prompt'/,/^P$/p" $s/parts.d/50-apps.sh)"
+          (cd "$over" && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz && cat over.gz | sudo tee -a out/initramfs.cpio.gz >/dev/null && ls -la out | head -20
+      - name: Used
+        env: { WHAT: "${{ matrix.what }}" }
+        run: |
+          set -- $WHAT; t="$1"; shift; c=0
+          timeout 5400 bash os-bases/scratch/tests.d/$t.sh out "$@" > used.log 2>&1 || c=1
+          tail -c 300000 used.log | sed 's/^::/ ::/'
+          note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
+          grep -aE '^\[ *[0-9]+ s\] WRONG|^WRONG|Traceback|Error' used.log | cut -c1-900 | head -40 | note error "wrong"
+          grep -aE '^\[ *[0-9]+ s\]' used.log | grep -av ' picture ' | cut -c1-420 | head -90 | note notice "what happened"
+          grep -aE '^  MANTEL|^day,' used.log | cut -c1-300 | head -50 | note notice "Mantel said"
+          exit $c
       - name: The pictures, on the draft release hearth-scratch-pictures
-        if: always()
+        if: ${{ !cancelled() }}
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          rm -f pages/list.png; n=0
-          ls pages/*.png | xargs -n 6 | while read -r set; do n=$((n+1)); montage $set -tile 2x3 -geometry 960x600+4+4 -set label '%t' -background '#222' -fill white "hearth-scratch-use-pages-$(printf %02d $n).png"; done
-          gh release upload hearth-scratch-pictures hearth-scratch-use-*.png --clobber
+        run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true

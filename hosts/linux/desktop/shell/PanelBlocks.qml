@@ -64,7 +64,7 @@ Item {
         PBtn {
             tip: "Apps"
             onClicked: root.ipc("launcher", "toggle")
-            Image { anchors.centerIn: parent; width: parent.side * 0.62; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
+            Image { anchors.centerIn: parent; width: parent.side * 0.62; height: width; source: Theme.logo; smooth: true; mipmap: true }
         }
     }
     Component {

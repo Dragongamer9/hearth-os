@@ -338,7 +338,10 @@ fn spellcheck(a: &App) -> El<'_> {
     }
     let dicts: Vec<(String, String)> = va(sp, "dictionaries").iter().map(|d| (vs(d, "id"), vs(d, "name"))).collect();
     if dicts.is_empty() {
-        c = c.push(card(&p, column![ts("No dictionaries on this system", sz(15.0), p.text), t("Spell checking needs a Hunspell dictionary for your language", sz(13.0), p.muted)].spacing(4.0)));
+        // Nothing below would do anything without one: how to get one instead.
+        c = c.push(card(&p, column![ts("No dictionary on this PC yet", sz(15.0), p.text), t("Spell check needs one for your language", sz(13.0), p.muted)].spacing(4.0)));
+        c = c.push(link_row(&p, G::Update, "Get a dictionary", "Translations & dictionaries downloads them for your languages", Msg::Go("language-packs")));
+        return c.into();
     }
     let set = |ch: Value| Msg::Exec(Ex::new(py("hearth-region", &["spell-set"])).input(ch.to_string()).store("spell").fail("Couldn't save spell check"));
     c = c.push(head(&p, "Checking"));
@@ -434,7 +437,7 @@ fn input_methods(a: &App) -> El<'_> {
     let kwin = vb(im, "kwin") || plasma();
     let mut c = crate::widgets::Secs::on(a, 0).spacing(10.0);
     if !kwin {
-        c = c.push(card(&p, column![ts("Works with KWin", sz(15.0), p.text), t("fcitx5 types into apps through KWin (KDE Plasma's window manager).", sz(13.0), p.muted)].spacing(4.0)));
+        c = c.push(card(&p, column![ts("Not on Hearth's desktop yet", sz(15.0), p.text), t("Typing Chinese, Japanese and Korean works in KDE Plasma sessions only for now.", sz(13.0), p.muted)].spacing(4.0)));
     }
     if let Some(w) = waiting(a, "im", "the input methods") {
         c = c.push(w);
@@ -442,7 +445,7 @@ fn input_methods(a: &App) -> El<'_> {
     c = c.push(head(&p, "Input methods (fcitx5)"));
     if st.has("im") && !vb(im, "installed") {
         let busy = !st.busy.is_empty();
-        c = c.push(act_row(&p, G::Update, if busy { "Downloading…" } else { "Get Chinese, Japanese and Korean typing" }, "fcitx5 from Flathub, with Mozc (Japanese), Pinyin (Chinese) and Hangul (Korean). About 150 MB, for you only", "Get it", if busy { None } else { Some(Msg::Exec(Ex::new(py("hearth-region", &["im-install"])).store("im").ok("Installed. Turn it on below.").fail("Couldn't get it").secs(1800))) }));
+        c = c.push(act_row(&p, G::Update, if busy { "Downloading…" } else { "Get Chinese, Japanese and Korean typing" }, "fcitx5 from Flathub, with Mozc (Japanese), Pinyin (Chinese) and Hangul (Korean). About 150 MB, for you only", "Get it", if busy || !kwin { None } else { Some(Msg::Exec(Ex::new(py("hearth-region", &["im-install"])).store("im").ok("Installed. Turn it on below.").fail("Couldn't get it").secs(1800))) }));
     }
     if vb(im, "installed") {
         let on = vb(im, "on");

@@ -290,7 +290,7 @@ PanelWindow {
                     tip: "Apps (Super)"
                     onClicked: dock.launcherRequested()
                     onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(dock.screen, startMenuBtn, "bottom")   // the Super+X menu
-                    Image { anchors.centerIn: parent; width: 28; height: 28; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
+                    Image { anchors.centerIn: parent; width: 28; height: 28; source: Theme.logo; smooth: true; mipmap: true }
                 }
                 DockButton {   // Task view (KWin): the Overview; right-click for Present windows and the Desktop grid
                     id: taskViewBtn

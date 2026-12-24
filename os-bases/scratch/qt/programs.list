@@ -76,6 +76,7 @@ losetup services
 flock services
 logger services
 lscpu services
+bootc missing the Debian edition's updater (hearth-update here); asked for only to tell the two apart
 setsid have
 renice have
 env have

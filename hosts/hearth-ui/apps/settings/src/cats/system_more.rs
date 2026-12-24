@@ -434,7 +434,8 @@ fn storage(a: &App) -> El<'_> {
             c = c.push(r);
         }
         if st.read("disk") {
-            c = c.push(line(&p, format!("Games by size and Clean up come from the Hearth app, which didn't answer{}.", if vs(st.j("disk"), "error").is_empty() { String::new() } else { format!(": {}", vs(st.j("disk"), "error")) })));
+            let why = vs(st.j("disk"), "error");
+            c = c.push(line(&p, format!("Your games' sizes and Clean up can't be shown right now{}. Disk Usage shows what's using the space.", if why.is_empty() { String::new() } else { format!(" ({why})") })));
         }
         c = c.push(link_row(&p, G::Drive, "Disk Usage", "What's using the space, folder by folder", Msg::App(sv(&["hearth-disk-usage"]))));
         return c.into();

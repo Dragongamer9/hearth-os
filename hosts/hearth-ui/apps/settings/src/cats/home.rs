@@ -68,6 +68,8 @@ pub struct State {
     pub sent: String,
     /// Start in's list is open (Windows 11's drop-down, settings-windows-11 home.png).
     pub start_open: bool,
+    /// Wi-Fi and Bluetooth are read again while Home is open (a cable pulled out shows).
+    pub live: crate::cats::net::kit::Live,
 }
 
 #[derive(Debug, Clone)]
@@ -93,6 +95,7 @@ pub enum Msg {
     Vol(f32),
     VolSet,
     Vals(run::Output),
+    Tick,
     Later,
     Store,
     /// A Quick switch through hearth-settings-values set (Wi-Fi: nmcli, Bluetooth: bluetoothctl).
@@ -203,8 +206,19 @@ pub fn open(_sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
             }
             Task::batch([Src::Wifi, Src::Bt, Src::Display, Src::Updates, Src::Hs, Src::Dnd, Src::Bright, Src::Sound, Src::Power].map(read))
         }
-        _ => Task::batch([Src::Dnd, Src::Bright, Src::Sound].map(read).into_iter().chain([load_vals()])),
+        _ => {
+            st.live.start("home");
+            Task::batch(HOME_READS.map(read).into_iter().chain([load_vals()]))
+        }
     }
+}
+
+/// What Home's tiles and switches show. (Wi-Fi and Bluetooth weren't in it: their tiles said "…" for as long as Home was open.)
+const HOME_READS: [Src; 6] = [Src::Wifi, Src::Bt, Src::Hs, Src::Dnd, Src::Bright, Src::Sound];
+
+/// "Up to date" only once it's known: `vals` is empty until hearth-settings-values has answered.
+fn updates_text(st: &State, waiting: usize) -> String {
+    if st.vals.is_empty() { "…".into() } else if waiting == 0 { "Up to date".into() } else { format!("{waiting} waiting") }
 }
 
 pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
@@ -234,6 +248,11 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             Src::Power => st.profile = data::power(&o.out).profile,
             Src::History => st.history = o.json().unwrap_or(Value::Array(Vec::new())),
         },
+        Msg::Tick => {
+            if st.live.still(15) {
+                return Task::batch([read(Src::Wifi), read(Src::Bt)]);
+            }
+        }
         Msg::Did(what, o) => {
             sh.result(what, &o);
             return Task::batch([read(Src::Hs), read(Src::Dnd), read(Src::History), load_vals()]);
@@ -451,7 +470,7 @@ fn home_view<'a>(a: &'a App) -> Element<'a, Msg> {
         Some(_) => small("On".into(), v(st, "bt_connected")),
         None => "…".into(),
     };
-    let upd_line = if needs.is_empty() { "Up to date".to_string() } else { format!("{} waiting", needs.len()) };
+    let upd_line = updates_text(st, needs.len());
     let tiles = row![
         container(tile(&p, G::Wifi, "Wi-Fi", wifi_text(st), Msg::Go("wifi"))).width(Length::FillPortion(1)),
         container(tile(&p, G::Update, "Updates", upd_line, Msg::Go("updates"))).width(Length::FillPortion(1)),
@@ -758,8 +777,8 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     }
 }
 
-pub fn subscription(_st: &State) -> Subscription<Msg> {
-    Subscription::none()
+pub fn subscription(st: &State) -> Subscription<Msg> {
+    if st.live.running("home") { iced::time::every(std::time::Duration::from_secs(15)).map(|_| Msg::Tick) } else { Subscription::none() }
 }
 
 pub fn dialog<'a>(_a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
@@ -773,6 +792,17 @@ pub fn back(st: &mut State) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn homes_tiles_are_read() {
+        for s in [Src::Wifi, Src::Bt] {
+            assert!(HOME_READS.contains(&s), "{s:?}'s tile says … for ever");
+        }
+        let mut st = State::default();
+        assert_eq!(updates_text(&st, 0), "…");
+        st.vals.insert("host".into(), json!("hearth"));
+        assert_eq!((updates_text(&st, 0), updates_text(&st, 2)), ("Up to date".into(), "2 waiting".into()));
+    }
+
     #[test]
     fn plasma_dnd_and_words() {
         let now = hearth_ui::time::Tm { year: 2026, mon: 10, day: 18, hour: 21, min: 0, sec: 0, wday: 3 };

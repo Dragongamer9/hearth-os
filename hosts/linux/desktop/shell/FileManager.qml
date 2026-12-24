@@ -342,10 +342,12 @@ Scope {
     }
     readonly property string pickAcceptLabel: {
         if (!picking) return "";
-        if (pick.kind !== "open") return pick.accept;
+        // (never a button with nothing on it, whoever asks)
+        const word = pick.accept || (pick.kind !== "open" ? "Save" : pick.directory ? "Choose" : "Open");
+        if (pick.kind !== "open") return word;
         const t = pickTargets();
-        if (pick.directory) return pick.accept + (t.length === 1 ? " “" + base(t[0]) + "”" : t.length > 1 ? " (" + t.length + ")" : "");
-        return pick.accept + (t.length > 1 ? " (" + t.length + ")" : "");
+        if (pick.directory) return word + (t.length === 1 ? " “" + base(t[0]) + "”" : t.length > 1 ? " (" + t.length + ")" : "");
+        return word + (t.length > 1 ? " (" + t.length + ")" : "");
     }
     // The bar's controls in order, for the keyboard and the controller.
     readonly property var pickItems: {
@@ -1271,6 +1273,7 @@ Scope {
         if (!p || p === homePage) return "Home";
         if (p === thisPcPage) return "This PC";
         if (p === appsPage) return "Installed apps";
+        if (rawPlaces.some(q => q.kind === "trash" && q.path === p)) return "Trash";     // (its folder is called "files")
         if (DrivePaths.isCPath(p)) {
             const pg = DrivePaths.cPage(p, pathCtx);
             return pg === "root" ? (rawPlaces.find(q => q.key === "system") || { label: "Hearth (C:)" }).label : base(p);
@@ -2596,7 +2599,7 @@ Scope {
             break;
         case "compress": {
             const name = (t.length === 1 ? base(t[0]).replace(/\.[^.\/]+$/, "") || base(t[0]) : (listing ? listing.name : "Archive")) + ".zip";
-            askText("Compress (end the name with .zip, .7z, .tar.gz or .tar.xz)", name, "Compress", name.length - 4, text => {
+            askText("Compress to .zip, .7z or .tar.gz", name, "Compress", name.length - 4, text => {
                 const fmt = /\.tar\.gz$|\.tgz$/i.test(text) ? "tar.gz" : /\.tar\.xz$|\.txz$/i.test(text) ? "tar.xz" : /\.tar$/i.test(text) ? "tar" : /\.7z$/i.test(text) ? "7z" : "zip";
                 const fileName = fmt === "zip" && !/\.zip$/i.test(text) ? text + ".zip" : text;
                 app.startJob({ verb: "compress", paths: t, fmt: fmt, archive: app.listing.path + "/" + fileName, dest: app.listing.path });

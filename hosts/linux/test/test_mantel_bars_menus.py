@@ -579,7 +579,7 @@ class FiveAppMenus(unittest.TestCase):
             self.assertNotRegex(t, r'(?i)\b(windows?\s?(7|8|10|11|logo)|microsoft|win(7|8|10|11)\b)', f)
         i = read('Islands.qml')
         self.assertIn('objectName: "appMenuButton"', i)
-        self.assertIn('images/hearth-logo.png', block(code(i), 'objectName: "appMenuButton"'))
+        self.assertIn('source: Theme.logo', block(code(i), 'objectName: "appMenuButton"'))   # (the mark, for a light or a dark bar)
 
     def test_live_tiles_sizes_and_plain_fallback(self):
         mt = code(read('MenuTile.qml'))
