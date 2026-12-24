@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 321,
+  "serial": 322,
   "apps": [
     {
       "id": "command-center",
@@ -1067,14 +1067,15 @@
       "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-link",
-        "version": "1.18.19",
+        "version": "1.18.20",
         "os": "1.18",
         "path": "hearth-link",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.19/hearth-link-1.18.19.tar.gz",
-        "sha256": "eb8a6a7b35ee2ec215a5ab7e14f4b2dedc3e5c1ffd5a4ef1a3c023f946596f9f",
-        "size": 12186526,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.20/hearth-link-1.18.20.tar.gz",
+        "sha256": "af5b5e75b660c18e2abad686c3d550652ad47ef4feb0601b906e980d70901b4d",
+        "size": 11933051,
         "notes": [
-          "Remote play: this PC tells the one you play from when a game has the mouse"
+          "Remote play no longer says its ports are in use when you try again right after a try",
+          "What it writes no longer lands on the screen when you sign out"
         ]
       }
     },
