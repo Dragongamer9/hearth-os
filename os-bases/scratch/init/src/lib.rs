@@ -20,6 +20,7 @@ pub mod services;
 pub mod slots;
 pub mod state;
 pub mod timers;
+pub mod touch;
 pub mod units;
 pub mod update;
 pub mod watchdog;

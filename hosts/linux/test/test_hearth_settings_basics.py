@@ -138,6 +138,19 @@ class Accounts(AdminBase):
         self.assertNotIn('pw-1234', out)                       # the password never shows
         self.assertEqual(json.loads(out.strip().splitlines()[-1]), {'ok': True, 'user': 'alex', 'admin': True})
 
+    def test_on_hearth_from_scratch_its_own_program_makes_them(self):
+        """useradd gave a second person no graphics or sound group, no folders, and a start in Game Mode."""
+        self.a.from_scratch, self.a.shutil = (lambda: True), type('S', (), {'which': staticmethod(lambda n: '/bin/' + n)})
+        self.run.answers[('hearth-people',)] = (0, '{"ok": true, "user": "alex", "said": []}')
+        code, out = self.call(self.a.user_add, 'alex', 'standard', stdin=json.dumps({'password': 'pw-1234', 'fullname': 'Alex'}) + '\n')
+        self.assertEqual(code, 0, out)
+        self.assertEqual([c for c, _ in self.run.calls], [['hearth-people', 'add']])
+        self.assertEqual(json.loads(self.run.calls[0][1]), {'name': 'alex', 'full': 'Alex', 'password': 'pw-1234', 'admin': False})
+        self.assertNotIn('pw-1234', out)
+        self.run.answers[('hearth-people',)] = (1, '{"error": "There\'s already a folder called alex in Users."}')
+        code, out = self.call(self.a.user_add, 'alex', 'standard', stdin='{"password": "pw-1234"}\n')
+        self.assertEqual((code, 'already a folder' in out), (1, True), out)
+
     def test_standard_account_isnt_in_wheel(self):
         code, out = self.call(self.a.user_add, 'alex', 'standard', stdin=json.dumps({'password': 'pw-1234'}) + '\n')
         self.assertEqual(code, 0, out)

@@ -39,6 +39,17 @@ class TheLockScreen(unittest.TestCase):
         self.assertIn('unix_chkpwd', command_of('chk'))
         self.assertRegex(QML, r'onExited: \(code, status\) => \{\s*if \(code === 0 && root\.me !== ""\) \{[^}]*root\.locked = false;[^}]*\}\s*else pam\.start\(\);')
 
+    def test_the_saved_passwords_open_with_it_and_never_hold_the_lock(self):
+        """Dec 24, 2026: after signing in by itself, unlocking left the saved passwords shut (the helper doesn't tell PAM)."""
+        self.assertRegex(QML, r'if \(code === 0 && root\.me !== ""\) \{ root\.openPasswords\(root\.asked\);[^}]*root\.locked = false;')
+        part = QML[QML.index('function openPasswords('):QML.index('id: keyringLate;') + 200]
+        part = part[:part.index('// Whether this account')]
+        self.assertIn('if (word === "") return;', part)
+        self.assertIn('keyringPam.respond(', part)
+        self.assertIn('keyringPam.abort()', part)
+        for never in ('root.locked', 'root.busy', 'root.message'):
+            self.assertNotIn(never, part, 'what the keyring says never touches the lock')
+
     def test_logind_unlock_unlocks(self):
         self.assertIn('.Session.Unlock (', QML)
 
@@ -56,6 +67,11 @@ class OnTheSystem(unittest.TestCase):
             subprocess.run(['useradd', '-m', name], check=True)
         subprocess.run(['passwd', '-d', 'nopass'], check=True, capture_output=True)
         subprocess.run(['chpasswd'], input=b'withpass:right-one\n', check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        for name in ('nopass', 'withpass'):
+            subprocess.run(['userdel', '-r', name], capture_output=True)
 
     def check(self, user, typed, process='chk'):
         return subprocess.run(['runuser', '-u', user, '--', 'sh', '-c', command_of(process), user], input=(typed + '\0').encode() if process == 'chk' else b'', capture_output=True)

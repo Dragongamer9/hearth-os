@@ -3,7 +3,12 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; out="$(realpath "$1")"
 w="${out:?}/install-test"; mkdir -p "$w"
-fail() { echo "FAILED: $*"; for l in "$w"/*.txt; do [ -f "$l" ] && { echo "--- $(basename "$l")"; tail -25 "$l"; }; done; echo "FAILED: $*"; exit 1; }
+# (the log that was written last, the one that matters, comes last: only the end is seen in a run's notes)
+fail() {
+  echo "FAILED: $*"; local l
+  ls -tr "$w"/*.txt 2>/dev/null | while read -r l; do echo "--- $(basename "$l")"; tail -30 "$l" | cut -c1-400; done
+  echo "FAILED: $*"; exit 1
+}
 
 # The system the tests start: Hearth as built, with a key made here in place of the owner's (nothing signed here can ever
 # be used by a real Hearth, and the owner's key is never near this).

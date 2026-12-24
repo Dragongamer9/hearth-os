@@ -34,12 +34,13 @@ printf 'wrong horse\0' | unix_chkpwd tess nullok && no "a wrong password was tak
 [ "$(printf 'right horse\n' | su -s /bin/sh -c 'sudo -S -k id -u' tess 2>/dev/null)" = 0 ] || no "sudo for an administrator: $(printf 'right horse\n' | su -s /bin/sh -c 'sudo -S -k id -u' tess 2>&1)"
 [ "$(su -s /bin/sh -c 'sudo -n id -u' tess 2>/dev/null)" = 0 ] && no "sudo without a password"
 echo 'tess:left horse' | chpasswd && printf 'left horse\0' | unix_chkpwd tess nullok || no "changing a password"
-[ "$(runuser -u tess -- id -un)" = tess ] && [ "$(runuser -u tess -- id -G)" = "$(id -G tess)" ] || no "runuser: $(runuser -u tess -- id 2>&1)"
+[ "$(runuser -u tess -- id -un)" = tess ] && [ "$(runuser -u tess -- id -G | tr ' ' '\n' | sort -n)" = "$(id -G tess | tr ' ' '\n' | sort -n)" ] || no "runuser: $(runuser -u tess -- id 2>&1), not $(id tess)"   # (the kernel sorts them)
 su -s /bin/sh -c 'runuser -u root -- id -u' tess 2>/dev/null | grep -qx 0 && no "runuser let somebody who isn't root become root"
 u=$(id -u tess); echo '{"old":"not it","new":"new horse"}' | PKEXEC_UID=$u /usr/libexec/nimbus/hearth-admin password 2>&1 | grep -q incorrect || no "Settings' password change took a wrong old one"
 o="$(echo '{"old":"left horse","new":"new horse"}' | PKEXEC_UID=$u /usr/libexec/nimbus/hearth-admin password 2>&1)"; printf 'new horse\0' | unix_chkpwd tess nullok || no "Settings' password change: $o"
 useradd -m -c "Second One" second && usermod -aG audio second && id -nG second | grep -qw audio && userdel -r second || no "useradd, usermod, userdel"
 cp -a /run/t-etc/passwd /run/t-etc/group /run/t-etc/shadow /etc/; rm -f /etc/hearth/signin.json /etc/hearth/signin.json.bak; [ -d /home/hearth ] || mv /home/tess /home/hearth; chown -R 1000:1000 /home/hearth
+setsid -w sh -c 'exit 3'; [ $? = 3 ] || no "setsid (Game Mode's switch, Files and Settings opened from Mantel, Bazaar use it)"
 for b in sudo su pkexec passwd unix_chkpwd; do [ "$(stat -c '%u %a' $(readlink -f $(command -v $b)))" = "0 4755" ] || no "$b's rights: $(stat -c '%u %a' $(readlink -f $(command -v $b)))"; done
 # --- every program has its libraries
 for b in greetd agreety sudo labwc Xwayland xkbcomp loginctl pkexec bash; do ldd_out=$(/lib64/ld-linux-x86-64.so.2 --list "$(readlink -f "$(command -v $b)")" 2>&1) || no "$b: $ldd_out"; case "$ldd_out" in *"not found"*) no "$b: $(echo "$ldd_out" | grep 'not found')" ;; esac; done

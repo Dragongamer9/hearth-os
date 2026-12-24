@@ -116,7 +116,6 @@ mkdir -p "$root/usr/share/hearth/qt" && cp "$here/qt/programs.list" "$here/qt/ch
 cargo test -q --manifest-path "$here/qt/answers/Cargo.toml" --target-dir "$out/target"
 cargo build --release --manifest-path "$here/qt/answers/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
 install -m755 "$out/target/x86_64-unknown-linux-musl/release/hearth-ask-file" "$root/bin/hearth-ask-file"
-install -m755 "$out/target/x86_64-unknown-linux-musl/release/runuser" "$root/bin/runuser"
 [ -e "$root/bin/kdialog" ] || ln -s hearth-ask-file "$root/bin/kdialog"
 
 # --- strip everything new, and the font list made ahead, so the first program doesn't wait for it

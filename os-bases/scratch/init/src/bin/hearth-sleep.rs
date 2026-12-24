@@ -4,7 +4,7 @@
 //!   hearth-sleep now [--wake SECONDS]     sleeps now, with the same around it; --wake sets the PC's clock to wake it (the
 //!                                         tests do)
 
-use hearth_init::{files, hardware, modules, watchdog};
+use hearth_init::{files, hardware, modules, touch, watchdog};
 
 fn read(p: &str) -> String {
     std::fs::read_to_string(p).unwrap_or_default().trim().to_string()
@@ -30,6 +30,9 @@ fn after() {
         if !r.loaded.is_empty() {
             println!("[hearth-sleep] loaded {}", r.loaded.join(", "));
         }
+    }
+    for l in touch::start_again(std::path::Path::new("/")) {
+        println!("[hearth-sleep] touchscreen: {l}");
     }
     let _ = std::process::Command::new("/bin/udevadm").args(["trigger", "--action=change", "--subsystem-match=power_supply", "--subsystem-match=drm"]).status();
 }

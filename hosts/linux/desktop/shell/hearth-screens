@@ -1080,7 +1080,7 @@ def ddc_list():
     if fixture('ddc.json') is not None:
         return json.loads(fixture('ddc.json'))
     if not have('ddcutil') or not glob.glob('/dev/i2c-*'):
-        return {'available': False, 'why': 'ddcutil or the i2c-dev module is missing', 'screens': []}
+        return {'available': False, 'why': 'Hearth can\'t change it on this system (ddcutil isn\'t here)', 'screens': []}
     rc, out, err = RUN(['ddcutil', 'detect', '--terse'], timeout=15)
     if rc != 0:
         return {'available': False, 'why': (err or out).strip().splitlines()[-1][:160] if (err or out).strip() else 'ddcutil found no screens', 'screens': []}

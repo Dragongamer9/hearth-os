@@ -27,8 +27,9 @@ use crate::{drives, layers, layout, slots};
 
 const GIB: u64 = 1 << 30;
 const MIB: u64 = 1 << 20;
-/// The smallest place Hearth goes on (the same as the Debian edition's): sold as 69 GB.
-pub const MIN: u64 = 64 * GIB;
+/// The smallest place Hearth goes on: drives sold as 32 GB, which hold 29 GiB or a little more (the owner, Dec 24: "Hearth
+/// should not take more then 32gb"; his Chromebook's drive). The system is about 1.3 GB, twice.
+pub const MIN: u64 = 28 * GIB;
 /// A folder for each partition while installing.
 const AT: &str = "/run/hearth/install";
 /// The disk being installed on: hearth-drives leaves it alone while this is here.
@@ -46,10 +47,20 @@ fn sys(disk: &str, f: &str) -> String {
 
 // ------------------------------------------------------------------ the drives
 
+/// What a drive calls itself. Built-in storage (eMMC) and SD cards say it in a file of their own.
+fn model(disk: &str) -> String {
+    ["device/model", "device/name"].iter().map(|f| sys(disk, f)).find(|s| !s.is_empty()).unwrap_or_default()
+}
+
+/// Never a place to put Hearth: not a drive, or one of the small ones inside built-in storage (mmcblk0boot0, mmcblk0rpmb).
+fn not_a_drive(name: &str) -> bool {
+    ["loop", "ram", "zram", "sr", "dm-", "md", "fd", "mtdblock"].iter().any(|p| name.starts_with(p)) || name.contains("boot") || name.contains("rpmb")
+}
+
 /// What makes a drive the same drive: what it's called, its serial number and its size.
 fn id_of(disk: &str) -> String {
     let serial = ["device/serial", "serial", "device/wwid", "wwid"].iter().map(|f| sys(disk, f)).find(|s| !s.is_empty()).unwrap_or_default();
-    format!("{}|{}|{}", sys(disk, "device/model"), serial, sys(disk, "size"))
+    format!("{}|{}|{}", model(disk), serial, sys(disk, "size"))
 }
 
 fn transport(disk: &str) -> &'static str {
@@ -84,7 +95,7 @@ pub fn disks() -> Value {
     names.sort();
     let mut out = Vec::new();
     for d in names {
-        if ["loop", "ram", "zram", "sr", "dm-", "md", "fd", "mtdblock"].iter().any(|p| d.starts_with(p)) || d.contains("boot") || d.contains("rpmb") {
+        if not_a_drive(&d) {
             continue;
         }
         let size = sys(&d, "size").parse::<u64>().unwrap_or(0) * 512;
@@ -115,7 +126,7 @@ pub fn disks() -> Value {
             systems.push(json!({"kind": "linux", "name": "Linux", "part": p["dev"]}));
         }
         let free = table.as_ref().and_then(|t| t.free().first().map(|r| r.1 * t.sector)).unwrap_or(0);
-        let model = sys(&d, "device/model");
+        let model = model(&d);
         out.push(json!({"dev": dev, "id": id_of(&d), "size": size, "model": if model.is_empty() { "Drive".to_string() } else { model }, "tran": transport(&d),
             "removable": sys(&d, "removable") == "1", "live": ours.as_deref() == Some(d.as_str()), "parts": parts, "windows": systems.iter().any(|s| s["kind"] == "windows"),
             "systems": systems, "tooSmall": size < MIN, "free": free, "beside": !table.as_ref().is_none_or(|t| t.parts().is_empty()) && free >= MIN}));
@@ -219,11 +230,15 @@ pub fn check_plan(v: &Value) -> R<Plan> {
 pub fn divide(room: u64, system: u64) -> R<(u64, u64, u64)> {
     let esp = GIB;
     // room to grow: the slots are never made bigger later
-    let slot = if room >= 120 * GIB { 12 * GIB } else { 8 * GIB };
+    let slot = match room {
+        r if r >= 120 * GIB => 12 * GIB,
+        r if r >= 64 * GIB => 8 * GIB,
+        _ => 4 * GIB,
+    };
     if system * 3 / 2 > slot {
         return Err("the system is too big for its place on the drive".into());
     }
-    let data = room.checked_sub(esp + 2 * slot + 4 * MIB).filter(|d| *d >= 32 * GIB).ok_or("there isn't room for Hearth: it needs at least 69 GB")?;
+    let data = room.checked_sub(esp + 2 * slot + 4 * MIB).filter(|d| *d >= 16 * GIB).ok_or("there isn't room for Hearth: it needs at least 31 GB")?;
     Ok((esp, slot, data / MIB * MIB))
 }
 
@@ -482,9 +497,10 @@ fn set_up(p: &Plan, src: &Source, data: &Path) -> R<()> {
     write(&upper.join("hostname"), &format!("{}\n", p.host), 0o644)?;
     write(&upper.join("hosts"), &format!("127.0.0.1 localhost\n127.0.1.1 {}\n::1 localhost ip6-localhost\n", p.host), 0o644)?;
     write(&upper.join("timezone"), &format!("{}\n", p.timezone), 0o644)?;
-    if from.join("usr/share/zoneinfo").join(&p.timezone).is_file() {
-        std::os::unix::fs::symlink(format!("../usr/share/zoneinfo/{}", p.timezone), upper.join("localtime")).map_err(e2s)?;
+    if !zone_known(&from.join("usr/share/zoneinfo"), &p.timezone) {
+        return Err(format!("the system doesn't have the time zone {}", p.timezone));
     }
+    std::os::unix::fs::symlink(format!("../usr/share/zoneinfo/{}", p.timezone), upper.join("localtime")).map_err(e2s)?;
     write(&upper.join("default/keyboard"), &format!("XKBMODEL=\"pc105\"\nXKBLAYOUT=\"{}\"\nXKBVARIANT=\"{}\"\nXKBOPTIONS=\"\"\n", p.layout, p.variant), 0o644)?;
     write(&upper.join("hearth/signin.json"), &(json!({"mode": p.signin, "user": p.name}).to_string() + "\n"), 0o644)?;
     // The Wi-Fi networks joined here come along.
@@ -529,6 +545,10 @@ pub fn look_changes(look: &Value) -> Value {
     Value::Object(m)
 }
 
+fn zone_known(zoneinfo: &Path, zone: &str) -> bool {
+    std::fs::read(zoneinfo.join(zone)).is_ok_and(|b| b.starts_with(b"TZif"))
+}
+
 /// Runs the whole plan. The result, for the screens.
 pub fn run(v: &Value) -> R<Value> {
     let p = check_plan(v)?;
@@ -544,7 +564,11 @@ pub fn run(v: &Value) -> R<Value> {
     }
     let size = sys(&name, "size").parse::<u64>().unwrap_or(0) * 512;
     if size < MIN {
-        return Err("that drive is too small: Hearth needs at least 69 GB".into());
+        return Err("that drive is too small: Hearth needs at least 31 GB".into());
+    }
+    // What's installed is what's running, so its time zones are here. Without this one the clock would quietly be in UTC.
+    if !zone_known(Path::new("/usr/share/zoneinfo"), &p.timezone) {
+        return Err(format!("this Hearth doesn't know the time zone {}. Nothing was changed: pick another one", p.timezone));
     }
     let src = source()?;
     let _ = std::fs::write(BUSY, &name);
@@ -723,8 +747,13 @@ mod tests {
         let (e, s, d) = divide(1000 * GIB, 2 * GIB).unwrap();
         assert_eq!((e, s), (GIB, 12 * GIB));
         assert!(d > 970 * GIB && e + 2 * s + d < 1000 * GIB);
-        assert_eq!(divide(MIN, 2 * GIB).unwrap().1, 8 * GIB);
-        assert!(divide(40 * GIB, 2 * GIB).is_err());
+        assert_eq!(divide(64 * GIB, 2 * GIB).unwrap().1, 8 * GIB);
+        // a drive sold as 32 GB (this many bytes on real ones), and the smallest place allowed
+        let (_, s, d) = divide(31_268_536_320, 1300 * MIB).unwrap();
+        assert!(s == 4 * GIB && d > 20 * GIB, "{d}");
+        assert!(divide(MIN, 1300 * MIB).unwrap().2 > 18 * GIB);
+        assert!(divide(24 * GIB, 1300 * MIB).is_err());
+        assert!(divide(MIN, 3 * GIB).is_err());
         assert!(divide(100 * GIB, 7 * GIB).is_err());
     }
 
@@ -771,6 +800,27 @@ mod tests {
             assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
         }
         std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn built_in_storage_is_a_drive_and_its_small_parts_are_not() {
+        assert!(!not_a_drive("mmcblk0") && !not_a_drive("nvme0n1") && !not_a_drive("sda"));
+        assert!(not_a_drive("mmcblk0boot0") && not_a_drive("mmcblk0boot1") && not_a_drive("mmcblk0rpmb") && not_a_drive("loop0"));
+        assert_eq!((gpt::part_dev("/dev/mmcblk0", 1), gpt::part_dev("/dev/sda", 1)), ("/dev/mmcblk0p1".to_string(), "/dev/sda1".to_string()));
+        let mut x = plan();
+        x["disk"] = json!("/dev/mmcblk0");
+        assert_eq!(check_plan(&x).unwrap().disk, "/dev/mmcblk0");
+    }
+
+    #[test]
+    fn a_time_zone_is_one_with_its_data() {
+        let d = std::env::temp_dir().join(format!("hearth-zones-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("America")).unwrap();
+        std::fs::write(d.join("America/Chicago"), b"TZif2...").unwrap();
+        std::fs::write(d.join("zone.tab"), "US").unwrap();
+        assert!(zone_known(&d, "America/Chicago"));
+        assert!(!zone_known(&d, "America/Nowhere") && !zone_known(&d, "America") && !zone_known(&d, "zone.tab"));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

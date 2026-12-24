@@ -10,6 +10,8 @@ wireless-regdb 2026.09.03 b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94e
 intel-ucode 20261110 989a5cd345808babee491da69ed80ae5741697bc87743a71d0ba611f3fd6afa5
 # How each PC's speakers, headphones and microphones are wired up (ALSA's use case manager)
 alsa-ucm-conf 1.2.16.1 cbfa3c34add2b22375536362a42a36b1488c1ee82503117730d62524ff653aa0
+# The same for Chromebooks that ALSA's own list doesn't have (github.com/WeirdTreeThing/alsa-ucm-conf-cros, BSD): by commit
+alsa-ucm-cros 109a49349d5a9cd1a3a3e42c88da67453bc35ce9 d83d7553a0763b002c814015d31a786c653e46a143bfe28d7c2c201f8a5345c6
 
 # Graphics: AMD, Intel, Nvidia (GTX 16 / RTX 20 and newer: their GSP; older ones' small files)
 amdgpu
@@ -60,6 +62,8 @@ rtw88
 rtw89
 rtlwifi
 rtl_bt
+ar3k
+ath3k-1.fw
 # Wired network
 rtl_nic
 tigon

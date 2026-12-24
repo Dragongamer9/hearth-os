@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pc import Pc, check, fails, say  # noqa: E402
 
 DISK, VARS = sys.argv[1:3]
-MOST_MB = 1500      # everything together, with the graphics' own
-MOST_CPU = 6.0      # % of one processor, everything together
+MOST_MB = 1000      # everything together, with the graphics' own
+MOST_CPU = 3.0      # % of one processor, everything together
 PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(12))
 LOOK = r'''
 import os, time
@@ -84,5 +84,5 @@ say('at rest:\n' + t)
 num = {w[0]: float(w[1]) for w in (x.split() for x in t.splitlines()) if len(w) == 2 and w[0] in ('USED', 'BUSY')}
 check('everything together stays under %d MB' % MOST_MB, 0 < num.get('USED', 0) < MOST_MB, num)
 check('and under %.0f %% of one processor' % MOST_CPU, num.get('BUSY', 100) < MOST_CPU, num)
-check('printing sleeps: nothing asked for a printer', pc.run('pgrep -x cupsd')[1] != 0, pc.run('tail -5 /run/log/printing.log')[0])
+check('printing sleeps: nothing asked for a printer', pc.run('pgrep -x cupsd')[1] != 0, pc.run('tail -5 /run/log/printing.log; tail -5 /var/log/cups/access_log')[0])
 finish()

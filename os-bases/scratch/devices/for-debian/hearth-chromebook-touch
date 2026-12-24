@@ -1,0 +1,27 @@
+#!/bin/bash
+# A Chromebook's firmware lists every touchscreen its model was ever made with, all on the same power pin. The kernel looks for each;
+# giving up on one that isn't there switches off the one that is. So once it's done looking, they're tried one at a time, stopping
+# at the first that answers. Runs at start, and after a sleep (systemd calls it with "post"). ROOT is for the test.
+r="${ROOT:-}"
+[ "${1:-post}" = post ] || exit 0
+grep -qs '^Google_' "$r/sys/class/dmi/id/bios_version" "$r/sys/class/dmi/id/product_family" || exit 0
+declare -A bus
+for d in "$r"/sys/bus/i2c/devices/*; do
+  real="$(readlink -f "$d")"
+  [ -e "$real/new_device" ] && continue
+  [ -n "$(ls -A "$real/firmware_node/power_resources_D0" 2>/dev/null)" ] && bus["$(dirname "$real")"]+="$real "
+done
+for b in "${!bus[@]}"; do
+  read -ra all <<< "${bus[$b]}"
+  [ ${#all[@]} -gt 1 ] || continue
+  with=(); without=()
+  for p in "${all[@]}"; do if [ -e "$p/driver" ]; then with+=("$p"); else without+=("$p"); fi; done
+  [ ${#with[@]} -le 1 ] || continue     # two that work are two parts
+  for p in "${with[@]}" "${without[@]}"; do
+    n="$(basename "$p")"
+    [ -e "$p/driver" ] && echo "$n" > "$p/driver/unbind"
+    echo "$n" > "$r/sys/bus/i2c/drivers_probe" 2>/dev/null
+    if [ -e "$p/driver" ]; then echo "touchscreen: $n answers"; break; fi
+  done
+done
+exit 0

@@ -141,7 +141,8 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     let b = &st.boxst;
     let mut deb: Vec<E<M>> = Vec::new();
     let limits = gs(b, "limits");
-    deb.push(r(G::Store, "Hearth's Debian box", if limits.is_empty() { box_line(b) } else { format!("{}\n{limits}", box_line(b)) }).view(&p));
+    // (never: this Hearth isn't made from Debian and has no box: why, and where to look instead)
+    deb.push(r(G::Store, if gb(b, "never") { "Not on this Hearth" } else { "Hearth's Debian box" }, if limits.is_empty() || gb(b, "never") { box_line(b) } else { format!("{}\n{limits}", box_line(b)) }).view(&p));
     opt(&mut deb, busy_view(&p, &st.busy, "Working…"));
     opt(&mut deb, say_view(&p, &st.say));
     for pk in &st.packages {
@@ -155,7 +156,9 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
             deb.push(r(G::Close, format!("Remove {name}"), "Its apps leave your menu; your files stay").danger().indent().on(M::Work(vec!["remove".into(), name.clone()], format!("{name} was removed."))).view(&p));
         }
     }
-    deb.push(r(G::Folder, "Install a .deb file", "Open it in Files (double-click, or right-click › Install). Downloads opens now.").chev().on(M::Downloads).view(&p));
+    if !gb(b, "never") {
+        deb.push(r(G::Folder, "Install a .deb file", "Open it in Files (double-click, or right-click › Install). Downloads opens now.").chev().on(M::Downloads).view(&p));
+    }
     let made = gb(b, "box");
     if made && st.confirm != "reset" {
         deb.push(r(G::Update, "Reset the Debian box…", "A fresh, empty box: everything installed in it is removed").on(M::Confirm("reset".into())).view(&p));
@@ -177,9 +180,13 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     let mut fl: Vec<E<M>> = Vec::new();
     let bazaar = gb(f, "bazaar");
     let sub = if f.is_null() { "Looking…".to_string() } else if bazaar { "Hearth OS's app store: find, install and update apps from Flathub".into() } else { gs(f, "bazaarMissing") };
-    fl.push(r(G::Store, "Bazaar", sub).value(if bazaar { "Open" } else { "" }).on(M::Bazaar).view(&p));
+    if gb(f, "noBazaar") {
+        fl.push(r(G::Store, "Apps from Flathub", sub).view(&p));
+    } else {
+        fl.push(r(G::Store, "Bazaar", sub).value(if bazaar { "Open" } else { "" }).on(M::Bazaar).view(&p));
+    }
     let setup = go(f, "setup");
-    if !f.is_null() && !bazaar && !setup.is_null() {
+    if !f.is_null() && !bazaar && !setup.is_null() && !gb(f, "noBazaar") {
         let when = hearth_ui::time::when(gn(setup, "time") as i64);
         fl.push(r(G::Info, if gb(setup, "ok") { "Bazaar's install" } else { "Bazaar's install: not done yet" }, format!("{} ({when})", gs(setup, "message"))).view(&p));
     }

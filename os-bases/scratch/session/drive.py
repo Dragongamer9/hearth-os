@@ -10,6 +10,7 @@ an app opens, lock and unlock, sudo and polkit, Firebox crashing, signing out, a
 screen, restart (the account is still there) and shut down, all from Mantel's own power menu."""
 import os
 import random
+import re
 import string
 import subprocess
 import sys
@@ -24,7 +25,7 @@ NO3D = '--no-3d' in sys.argv
 TAG = 'plain' if NO3D else 'desktop'
 PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(9)) + str(random.randint(10, 99))
 
-pc = Pc(TAG, ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK], gl=not NO3D)
+pc = Pc(TAG, ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1', '-device', 'qemu-xhci,id=xhci'], [DISK], gl=not NO3D)
 me = 'chris'
 
 
@@ -111,7 +112,15 @@ check('logind knows who is at the PC', 'Name=' + me in s and 'Seat=seat0' in s a
 g = pc.run('id -Gn ' + me)[0]
 check('the person\'s groups', all(x in g.split() for x in ('wheel', 'video', 'audio', 'render')) and 'input' not in g.split(), g)
 acl = pc.run('udevadm settle -t 10; hearth-devicecheck access 1000 yes')
-check('the graphics, sound and pads are handed to them by name (udev and logind), and no disk or keyboard is', acl[1] == 0, acl[0])
+check('the graphics, sound and pads are handed to them by name (udev and logind), and no disk, keyboard or mouse is', acl[1] == 0, acl[0])
+# A USB keyboard whose raw side a rule hands out by its maker's number (as a G510's was): it stays nobody's.
+pc.run('mkdir -p /run/udev/rules.d; echo \'KERNEL=="hidraw*", ATTRS{idVendor}=="0627", TAG+="uaccess"\' > /run/udev/rules.d/60-t-raw.rules; udevadm control --reload')
+pc.monitor('device_add usb-kbd,id=tkbd,bus=xhci.0', 1)
+pc.until('ls /dev/hidraw*', 15)
+raw = pc.run('udevadm settle -t 10; for h in /dev/hidraw*; do udevadm info --query=property --name=$h | grep TAGS; done; hearth-devicecheck access 1000 yes')
+check('a USB keyboard\'s raw side isn\'t theirs, even when a rule asks for it', raw[1] == 0 and re.search(r'^TAGS=.*:uaccess:', raw[0], re.M) and not re.search(r'^CURRENT_TAGS=.*:uaccess:', raw[0], re.M), raw[0])
+pc.monitor('device_del tkbd', 1)
+pc.run('rm -f /run/udev/rules.d/60-t-raw.rules; udevadm control --reload; udevadm settle -t 10')
 check('their runtime folder is theirs alone', pc.run('stat -c "%U %a" /run/user/1000')[0] == me + ' 700')
 check('X11 programs have a server when they ask (Xwayland)', pc.run(as_me('d=$(tr "\\0" "\\n" < /proc/$(pgrep -u %s -x quickshell | head -1)/environ | grep ^DISPLAY=); echo $d; [ -n "$d" ]' % me))[1] == 0)
 snd = pc.run(as_me('wpctl status | head -5; pw-cli info 0 >/dev/null'))

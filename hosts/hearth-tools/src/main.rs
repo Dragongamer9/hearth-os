@@ -72,6 +72,13 @@ fn main() {
     let mut ctx = tauri::generate_context!();
     // Each tool its own app id (Wayland), so the taskbar tells them apart; the .desktop files' StartupWMClass match.
     ctx.config_mut().identifier = format!("io.github.dragongamer9.hearth.{}", id.replace('-', ""));
+    // GTK names a window on Wayland by the program's name, not by that: set too, before GTK starts (as hearth-time does). Without
+    // it every tool was "hearth-tools", and Welcome & Tips had the printers' picture on the dock.
+    #[cfg(target_os = "linux")]
+    {
+        extern "C" { fn g_set_prgname(name: *const std::ffi::c_char); }
+        if let Ok(c) = std::ffi::CString::new(ctx.config().identifier.clone()) { unsafe { g_set_prgname(c.as_ptr()); } }
+    }
     let (w, h) = match id { "system-info" => (1000.0, 760.0), "welcome" => (1060.0, 720.0), "passwords" => (1060.0, 720.0), "benchmark" => (1180.0, 760.0), _ => (1240.0, 800.0) };
     tauri::Builder::default().plugin(apptheme::plugin())
         .invoke_handler(tauri::generate_handler![call, start, cancel])

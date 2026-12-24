@@ -2229,7 +2229,8 @@ fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
     match key.as_ref() {
         Key::Named(Named::PageUp) if ctrl => page_step(a, -1),
         Key::Named(Named::PageDown) if ctrl => page_step(a, 1),
-        Key::Character("f") if ctrl => update(a, Msg::SearchFocus),
+        // (the box itself says Ctrl K)
+        Key::Character("f" | "k") if ctrl => update(a, Msg::SearchFocus),
         Key::Named(Named::Escape) => {
             if !a.search.is_empty() {
                 a.search.clear();

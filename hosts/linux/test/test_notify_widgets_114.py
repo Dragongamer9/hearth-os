@@ -222,6 +222,26 @@ class NotifyHelper(unittest.TestCase):
         jobs = d.parse_lpstat('Office-12 me 1024 Mon 16 Nov 2026 10:00:00\nOffice-13 me 2048 Mon 16 Nov\nnonsense\n')
         self.assertEqual([(j['job'], j['printer'], j['size']) for j in jobs], [('Office-12', 'Office', '1024'), ('Office-13', 'Office', '2048')])
 
+    def test_asking_for_print_jobs_never_wakes_or_holds_up_a_printing_service_that_sleeps(self):
+        clock, cups = [1000.0], [(None, False)]
+        a = self.d.AskPrinting(sleeps=True, pids=lambda: cups[0], clock=lambda: clock[0])
+        def polls(n, every=5):
+            got = []
+            for _ in range(n):
+                got.append(a.now()); clock[0] += every
+            return got
+        self.assertEqual(polls(50), [False] * 50)            # asleep: never asked
+        self.assertTrue(a.asleep())
+        cups[0] = ('77', False)
+        self.assertEqual(polls(12), [True] * 3 + [False] * 9)  # just woken: looked at, then left alone for its minute
+        cups[0] = ('77', True)
+        self.assertEqual(polls(4), [True] * 4)               # printing
+        cups[0], a.jobs = ('77', False), True
+        self.assertEqual(polls(4), [True] * 4)               # jobs waiting
+        a.jobs = False
+        self.assertEqual(sum(polls(30)), 2)                  # 150 s: once every 75
+        self.assertEqual([self.d.AskPrinting(sleeps=False, pids=lambda: (None, False)).now() for _ in range(3)], [True] * 3)   # Debian: as before
+
     def test_never_writes_a_setting_and_asks_safely(self):
         t = (SHELL / 'hearth-notifyd').read_text()
         self.assertNotRegex(t, r"open\([^)]*['\"]w['\"]")   # only its log (append) under the runtime folder

@@ -58,7 +58,8 @@ mesa             25.3.2  https://archive.mesa3d.org/mesa-25.3.2.tar.xz          
 # What other people's apps stand on (README: "Other people's apps", step 1): sound (ALSA's library, PipeWire and its
 # session manager WirePlumber), the message bus (D-Bus), fonts (FreeType, Fontconfig), GLib (WirePlumber, and later
 # Flatpak and gamescope need it).
-alsa-lib         1.2.13  https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.13.tar.bz2                                     8c4ff37553cbe89618e187e4c779f71a9bb2a8b27b91f87ed40987cc9233d8f6  autotools --disable-static --disable-python
+# (alsa-lib is as new as alsa-ucm-conf in firmware.list, or newer: 1.2.13 couldn't read its profiles for USB sound and SoundWire laptops)
+alsa-lib         1.2.16.1 https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2                                  f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e  autotools --disable-static --disable-python
 dbus             1.16.2  https://dbus.freedesktop.org/releases/dbus/dbus-1.16.2.tar.xz                                          0ba2a1a4b16afe7bceb2c07e9ce99a8c2c3508e5dec290dbb643384bd6beb7e2  meson -Dsystemd=disabled -Dx11_autolaunch=disabled -Dmodular_tests=disabled -Ddoxygen_docs=disabled -Dxml_docs=disabled -Dducktype_docs=disabled -Dqt_help=disabled -Dselinux=disabled -Dapparmor=disabled -Dlibaudit=disabled
 freetype         2.13.3  https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz                             0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289  meson -Dharfbuzz=disabled -Dpng=disabled -Dbrotli=disabled -Dbzip2=disabled -Dzlib=system
 fontconfig       2.15.0  https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz                       63a0658d0e06e0fa886106452b58ef04f21f58202ea02a94c39de0d3335d7c0e  meson -Ddoc=disabled -Dtests=disabled -Dnls=disabled -Dcache-build=disabled

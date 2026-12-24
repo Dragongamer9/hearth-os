@@ -48,7 +48,7 @@ Item {
                 color: Qt.rgba(1, 1, 1, 0.06); border.width: 1; border.color: pw.message ? "#ff6b6b" : Qt.rgba(1, 1, 1, 0.22)
                 Text {
                     anchors { left: parent.left; leftMargin: 18; right: arrow.left; verticalCenter: parent.verticalCenter }
-                    text: pw.busy ? "Checking…" : pw.dots.length ? pw.dots : "Password"; elide: Text.ElideRight
+                    text: pw.busy && !pw.dots.length ? "Checking…" : pw.dots.length ? pw.dots : "Password"; elide: Text.ElideRight
                     color: pw.dots.length ? (pw.st.text || pw.ink) : Qt.rgba(1, 1, 1, 0.45); font.family: pw.fontName; font.pixelSize: pw.dots.length ? 24 : 17; font.letterSpacing: pw.dots.length ? 2 : 0
                 }
                 MouseArea { anchors.fill: parent; enabled: !pw.preview; onClicked: pw.keys() }
@@ -97,7 +97,7 @@ Item {
             Text { text: pw.message || "Type your password to unlock this PC."; color: pw.message ? "#a00000" : "#000000"; font.family: "Inter"; font.pixelSize: 18; width: parent.width; elide: Text.ElideRight }
             Rectangle {
                 width: parent.width; height: 34; color: "white"; border.width: 2; border.color: "#404040"
-                Text { anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } text: pw.busy ? "Checking…" : pw.dots; color: "#000000"; font.pixelSize: 20 }
+                Text { anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } text: pw.busy && !pw.dots.length ? "Checking…" : pw.dots; color: "#000000"; font.pixelSize: 20 }
                 MouseArea { anchors.fill: parent; enabled: !pw.preview; onClicked: pw.keys() }
             }
             Row {

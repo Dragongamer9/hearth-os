@@ -120,6 +120,15 @@ pub fn kind(name: &str) -> Option<Kind> {
     R.with_borrow(|r| r.list.iter().find(|s| s.name == name && s.layer == r.layer).map(|s| s.kind))
 }
 
+/// Where a stop is, and the scrolling area it's in.
+#[cfg(test)]
+pub fn place(name: &str) -> Option<(Rectangle, Option<Rectangle>)> {
+    R.with_borrow(|r| {
+        let s = r.list.iter().find(|s| s.name == name && s.layer == r.layer)?;
+        Some((*r.at.get(name)?, s.scroll.and_then(|id| r.boxes.get(id).copied())))
+    })
+}
+
 /// The nearest stop that way from `from` (the page's rule: how far along, and twice how far aside).
 pub fn next(from: &str, dir: Dir) -> Option<String> {
     R.with_borrow(|r| {
@@ -176,9 +185,80 @@ pub fn stop<'a>(el: impl Into<Element<'a, Msg>>, name: impl Into<String>, kind: 
     Element::new(Mark { inner: el.into(), name, scroll, area: false, layer })
 }
 
+/// Notes where something is that only the mouse uses (a test finds it by its name); no key or controller goes to it.
+pub fn noted<'a>(el: impl Into<Element<'a, Msg>>, name: &str) -> Element<'a, Msg> {
+    Element::new(Mark { inner: el.into(), name: name.into(), scroll: None, area: false, layer: u8::MAX })
+}
+
 /// Notes where a scrolling area is.
 pub fn area<'a>(el: impl Into<Element<'a, Msg>>, id: &'static str) -> Element<'a, Msg> {
     Element::new(Mark { inner: el.into(), name: String::new(), scroll: Some(id), area: true, layer: 0 })
+}
+
+/// Goes around everything: each event is handled where the mouse or the finger was when it happened. iced hands on what came in
+/// while a picture was drawn all at once, with the place of the last of it: on a PC that draws slowly a whole slide of a
+/// finger came as one, all of it where the finger ended, and nothing moved.
+pub fn hands<'a>(el: impl Into<Element<'a, Msg>>) -> Element<'a, Msg> {
+    Element::new(Hands(el.into()))
+}
+
+struct Hands<'a>(Element<'a, Msg>);
+
+/// Where the mouse went last.
+#[derive(Default)]
+struct Mouse(Option<Point>);
+
+impl Widget<Msg, Theme, Renderer> for Hands<'_> {
+    fn size(&self) -> Size<Length> {
+        self.0.as_widget().size()
+    }
+    fn size_hint(&self) -> Size<Length> {
+        self.0.as_widget().size_hint()
+    }
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<Mouse>()
+    }
+    fn state(&self) -> tree::State {
+        tree::State::new(Mouse::default())
+    }
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.0)]
+    }
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.0));
+    }
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        self.0.as_widget_mut().layout(&mut tree.children[0], renderer, limits)
+    }
+    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, op: &mut dyn Operation) {
+        self.0.as_widget_mut().operate(&mut tree.children[0], layout, renderer, op);
+    }
+    fn draw(&self, tree: &Tree, renderer: &mut Renderer, theme: &Theme, style: &renderer::Style, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle) {
+        self.0.as_widget().draw(&tree.children[0], renderer, theme, style, layout, cursor, viewport);
+    }
+    fn update(&mut self, tree: &mut Tree, event: &Event, layout: Layout<'_>, cursor: mouse::Cursor, renderer: &Renderer, clipboard: &mut dyn Clipboard, shell: &mut Shell<'_, Msg>, viewport: &Rectangle) {
+        let last = tree.state.downcast_mut::<Mouse>();
+        let at = match event {
+            Event::Touch(touch::Event::FingerPressed { position, .. } | touch::Event::FingerMoved { position, .. } | touch::Event::FingerLifted { position, .. } | touch::Event::FingerLost { position, .. }) => Some(*position),
+            Event::Mouse(e) => {
+                match e {
+                    mouse::Event::CursorMoved { position } => last.0 = Some(*position),
+                    mouse::Event::CursorLeft => last.0 = None,
+                    _ => {}
+                }
+                last.0
+            }
+            _ => None,
+        };
+        let cursor = at.map_or(cursor, mouse::Cursor::Available);
+        self.0.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
+    }
+    fn mouse_interaction(&self, tree: &Tree, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle, renderer: &Renderer) -> mouse::Interaction {
+        self.0.as_widget().mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
+    }
+    fn overlay<'b>(&'b mut self, tree: &'b mut Tree, layout: Layout<'b>, renderer: &Renderer, viewport: &Rectangle, translation: Vector) -> Option<overlay::Element<'b, Msg, Theme, Renderer>> {
+        self.0.as_widget_mut().overlay(&mut tree.children[0], layout, renderer, viewport, translation)
+    }
 }
 
 struct Mark<'a> {
@@ -224,6 +304,17 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
     }
     fn update(&mut self, tree: &mut Tree, event: &Event, layout: Layout<'_>, cursor: mouse::Cursor, renderer: &Renderer, clipboard: &mut dyn Clipboard, shell: &mut Shell<'_, Msg>, viewport: &Rectangle) {
         note(&self.name, self.area, self.scroll, layout.bounds(), viewport);
+        // The drives are beside each other: an ordinary mouse's wheel goes through them too.
+        let across = match event {
+            Event::Mouse(mouse::Event::WheelScrolled { delta }) if self.area && self.scroll == Some("drives") => match *delta {
+                mouse::ScrollDelta::Lines { x: 0.0, y } => Some(mouse::ScrollDelta::Lines { x: y, y: 0.0 }),
+                mouse::ScrollDelta::Pixels { x: 0.0, y } => Some(mouse::ScrollDelta::Pixels { x: y, y: 0.0 }),
+                _ => None,
+            },
+            _ => None,
+        }
+        .map(|delta| Event::Mouse(mouse::Event::WheelScrolled { delta }));
+        let event = across.as_ref().unwrap_or(event);
         self.inner.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
         if self.area || R.with_borrow(|r| r.layer != self.layer) {
             return;

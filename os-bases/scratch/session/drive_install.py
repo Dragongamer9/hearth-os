@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Installs Hearth from its USB stick in a virtual PC the way a person does (tests.d/72-install-screens.sh), with one thing in their
-hands and nothing else: a keyboard, a controller, or a finger on the screen. The stick starts, the installer is on the screen,
-every screen is used, Hearth is really installed on the drive; with the keyboard, the PC then starts from it to the sign-in.
+hands and nothing else: a keyboard, a controller, a mouse, or a finger on the screen. The stick starts, the installer is on the screen,
+every screen is used, Hearth is really installed on the drive; with the keyboard, the PC then starts from it to the sign-in. (With the mouse it stops before the install: that's the same for all.)
 
-  drive_install.py keys|pad|touch STICK DRIVE FIRMWARE_SETTINGS HANDS
+  drive_install.py keys|pad|touch|mouse STICK DRIVE FIRMWARE_SETTINGS HANDS
 
 It steers by what the installer says of itself in a test's virtual PC (/run/log/installer.log): "at SCREEN focus NAME", which
 controls can be reached ("here ..."), and where each one is ("stop NAME x y width height area")."""
@@ -30,6 +30,7 @@ class Installer:
         self.line, self.at, self.focus = 1, '', ''
         self.here, self.stops, self.boxes, self.size = [], {}, {}, (1280, 800)
         self.lifted, self.slowest = 0, 0.0
+        self.points = how in ('touch', 'mouse')     # goes straight to a spot, not from control to control
 
     def read(self):
         """What it said since; whether there was anything."""
@@ -40,7 +41,7 @@ class Installer:
             w = l.split()
             if m := re.match(r'at (\S+) focus (\S+)$', l):
                 self.at, self.focus = m[1], m[2]
-            elif l.startswith('finger FingerLifted'):
+            elif l.startswith('finger FingerLifted') or l == 'mouse released':
                 self.lifted += 1
             elif w[:1] == ['here']:
                 self.here = w[1:]
@@ -75,13 +76,13 @@ class Installer:
         """To the pretend controller or finger."""
         self.pc.run('echo "%s %d" >&9' % (' '.join(str(x) for x in w[:2]), ms) if len(w) < 4 else 'echo "%d %d %d %d %d" >&9' % (w[0], w[1], ms, w[2], w[3]))
         time.sleep(ms / 1000 + (0.15 if len(w) == 4 else 0.02))
-        if self.how == 'touch':     # until the installer has had it (without a graphics card a big screen takes it a while)
+        if self.points and not (self.how == 'mouse' and len(w) == 4):     # until the installer has had it (without a graphics card a big screen takes it a while)
             begun, had = time.time(), self.lifted
             while self.lifted == had and time.time() - begun < 12:
                 self.read()
             self.slowest = max(self.slowest, time.time() - begun)
             if self.lifted == had:
-                say('a finger never reached the installer: %s' % (w,))
+                say('a %s never reached the installer: %s' % (self.how, w))
         else:
             time.sleep(0.06)
 
@@ -164,6 +165,10 @@ class Installer:
                 return self.unit(x + w / 2, y + h / 2)
             by = min(tall * 0.6, abs(y + h / 2 - top - tall / 2))
             x0, mid = self.boxes[area][0] + 5, top + tall / 2
+            if self.how == 'mouse':     # its wheel: a notch is 60 dots
+                n = max(1, round(by / 60))
+                self.hand(*self.unit(x0 + 40, mid), 0, -n if y > top else n, ms=n * 25)
+                continue
             a, b = (mid + by / 2, mid - by / 2) if y > top else (mid - by / 2, mid + by / 2)
             self.hand(*self.unit(x0, a), *self.unit(x0, b), ms=300)
         return None
@@ -173,7 +178,7 @@ class Installer:
 
     def do(self, name, ms=60):
         """Uses the control `name`."""
-        if self.how == 'touch':
+        if self.points:
             p = self.spot(name)
             good = p is not None and name in self.here
             if good:
@@ -183,13 +188,13 @@ class Installer:
             if good:
                 self.press('ok', ms)
         if not good:
-            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]) + (' · it is at %s, the screen %s, fingers: %s' % (self.stops.get(name), self.size, self.pc.run("grep '^finger' /run/log/installer.log | tail -6")[0]) if self.how == 'touch' else ''))
+            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]) + (' · it is at %s, the screen %s, fingers: %s' % (self.stops.get(name), self.size, self.pc.run("grep -E '^(finger|wheel|mouse)' /run/log/installer.log | tail -6")[0]) if self.points else ''))
         self.settle(2)
         return good
 
     def everything(self, what, skip=()):
         """Every control of this screen can be reached with arrows alone, and the focus is seen going there."""
-        if self.how == 'touch':
+        if self.points:
             return
         self.settle()
         start = self.focus
@@ -204,6 +209,9 @@ class Installer:
             self.pc.type(text)
             return
         self.do(field)
+        if self.how == 'mouse':     # there may be no keyboard at all: "F2 Keyboard" at the bottom is pressed with the mouse
+            x, y, w, h, _ = self.stops.get('board', (0, 0, 0, 0, ''))
+            self.hand(*self.unit(x + w / 2, y + h / 2))
         self.wait(self.at.split('+')[0] + '+keyboard', 8)
         if not check('its own keyboard comes up for %s' % field, self.at.endswith('+keyboard'), self.at):
             return
@@ -219,7 +227,7 @@ class Installer:
         check('and goes away again', not self.at.endswith('+keyboard'), self.at)
 
     def back(self):
-        self.do('back') if self.how == 'touch' else self.press('back')
+        self.do('back') if self.points else self.press('back')
 
 
 def finish(pc):
@@ -240,9 +248,9 @@ def must(pc, what, good, more=''):
 
 HOW, STICK, DRIVE, VARS, HANDS = sys.argv[1:6]
 password = ''.join(random.choice(string.ascii_lowercase) for _ in range(9 if HOW == 'keys' else 6)) + str(random.randint(10, 99))
-ZONE = {'keys': 'America/Chicago', 'pad': 'Europe/Andorra', 'touch': 'Europe/Vienna'}[HOW]
-LAYOUT = {'keys': 'us', 'pad': 'de', 'touch': 'gb'}[HOW]
-SIZE = {'keys': (1280, 800), 'pad': (1280, 720), 'touch': (1920, 1080)}[HOW]
+ZONE = {'keys': 'America/Chicago', 'pad': 'Europe/Andorra', 'touch': 'Europe/Vienna', 'mouse': 'Europe/Vienna'}[HOW]
+LAYOUT = {'keys': 'us', 'pad': 'de', 'touch': 'gb', 'mouse': 'fr'}[HOW]
+SIZE = {'keys': (1280, 800), 'pad': (1280, 720), 'touch': (1920, 1080), 'mouse': (1366, 768)}[HOW]
 FIRMWARE = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + VARS]
 GL = os.path.exists('/dev/dri/renderD128')
 
@@ -269,7 +277,7 @@ else:
 app = Installer(pc, HOW)
 must(pc, 'the installer starts on Welcome', app.wait('welcome', 30), app.at)
 app.settle(4)
-check('it fills the screen', app.size == SIZE, app.size)
+check('it fills the screen', app.size == SIZE or (HOW == 'mouse' and app.size == (1360, 768)), app.size)     # (a width in eights, on some)
 check('it has something on it', shot('1-welcome') > 8)
 if HOW == 'pad':
     check('the controller that was plugged in is there by itself', pc.shows('X-Box 360', 'connected'))
@@ -355,7 +363,7 @@ app.everything('You')
 app.do('sw-nopass')
 app.do('sw-nopass')
 app.do('sw-ask')
-if HOW == 'touch':
+if app.points:
     app.do('sw-ask')
 shot('5-you')
 app.do('next')
@@ -373,7 +381,7 @@ check('all the time zones come', sum(n.startswith('tz-') for n in app.here) > 40
 app.do('rg-Europe')
 app.do('tz-Europe/Andorra')
 shot('6-time-all')
-if HOW == 'touch':       # far down the list: slid there with the finger, and that very row is picked
+if app.points:       # far down the list: slid there, and that very row is picked
     app.do('tz-Europe/Vienna')
     shot('6-time-slid')
 app.do('tzmore')
@@ -387,6 +395,8 @@ must(pc, 'the last look comes', app.wait('review'), app.at)
 shot('7-review')
 app.everything('The last look')
 check('nothing was written to the drive so far', subprocess.run(['cmp', '-n', '67108864', DRIVE, '/dev/zero']).returncode == 0)
+if HOW == 'mouse':
+    finish(pc)
 app.back()
 check('and it can still be changed', app.wait('time'), app.at)
 app.do('next')
@@ -442,6 +452,9 @@ time.sleep(4)
 check('which has something on it', pc.picture('hearth-scratch-installed-sign-in') > 8)
 check('the person is there, with a hashed password', pc.run('grep "^sam:x:1000:" /etc/passwd && grep "^sam:.6." /etc/shadow')[1] == 0)
 check('their password is nowhere in what was written about it', pc.run('grep -rl %s /etc /run/log /var/log /run/hearth 2>/dev/null' % password)[0] == '')
+clock = pc.run('date +%z; readlink /etc/localtime; python3 -c "import time; print(time.strftime(\'%z\'))"')[0].split()
+zone = subprocess.run(['date', '+%z'], capture_output=True, text=True, env=dict(os.environ, TZ=ZONE)).stdout.strip()
+check('its clock is in the time zone that was picked', len(clock) == 3 and clock[0] == clock[2] == zone and clock[1].endswith('/zoneinfo/' + ZONE), '%s, not %s' % (clock, zone))
 pc.type('notright')
 pc.key('ret')
 time.sleep(7)

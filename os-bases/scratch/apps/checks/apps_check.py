@@ -112,6 +112,8 @@ def libraries():
     for f, miss in list(wrong.items())[:25]:
         print('     %s needs %s' % (f, ' '.join(miss)))
     say(n > 20 and not wrong, 'libraries', '%d programs and plugins looked at, %d without all of theirs' % (n, len(wrong)))
+    # (their Print window only had "Print to File" once: GTK's part for printers wasn't built)
+    say(bool(glob.glob('/usr/lib/gtk-3.0/*/printbackends/libprintbackend-cups.so')), 'printing', 'GTK programs, Hearth\'s web-view apps among them, can print to a printer')
 
 
 def entries():

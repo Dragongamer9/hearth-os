@@ -28,6 +28,15 @@ pub const PERSON: [&str; 6] = ["Desktop", "Documents", "Downloads", "Music", "Pi
 /// AppData's folders, and the Linux names that lead into them (made once, in each person's folder).
 pub const APPDATA: [(&str, &str); 3] = [("AppData/Roaming", ".config"), ("AppData/Local", ".local/share"), ("AppData/Local/Temp", ".cache")];
 
+/// xdg-user-dirs' file for the folders in PERSON (Linux's two that Windows doesn't have are the home folder, as it does itself).
+pub fn user_dirs() -> String {
+    let named = |k: &str, d: &str| format!("XDG_{k}_DIR=\"$HOME/{d}\"\n");
+    [("DESKTOP", "Desktop"), ("DOWNLOAD", "Downloads"), ("TEMPLATES", ""), ("PUBLICSHARE", ""), ("DOCUMENTS", "Documents"), ("MUSIC", "Music"), ("PICTURES", "Pictures"), ("VIDEOS", "Videos")]
+        .iter()
+        .map(|(k, d)| named(k, d))
+        .collect()
+}
+
 /// Makes `person`'s Windows folders: the six you see, and AppData with Linux's names leading into it (an existing
 /// real folder of the same Linux name is left as it is: nothing of yours is moved or replaced).
 pub fn person_folders(person: &Path) -> Vec<String> {
@@ -49,6 +58,12 @@ pub fn person_folders(person: &Path) -> Vec<String> {
                 said.push(format!("couldn't lead {linux} into {win}: {e}"));
             }
         }
+    }
+    // Which folder is which, for every program that asks (xdg-user-dir): without it Pictures was the home folder itself, and
+    // screenshots went beside your folders instead of in Pictures.
+    let dirs = person.join(".config/user-dirs.dirs");
+    if std::fs::symlink_metadata(&dirs).is_err() {
+        let _ = std::fs::write(&dirs, user_dirs());
     }
     // Interactive shells read Hearth's own settings (the terminal speaks C:\), unless you have your own .bashrc.
     if std::fs::symlink_metadata(person.join(".bashrc")).is_err() {
@@ -225,6 +240,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         assert!(person_folders(&p).is_empty());
+        let dirs = std::fs::read_to_string(p.join(".config/user-dirs.dirs")).unwrap();
+        assert!(dirs.contains("XDG_PICTURES_DIR=\"$HOME/Pictures\"\n") && PERSON.iter().all(|d| dirs.contains(&format!("$HOME/{d}\""))), "{dirs}");
         std::fs::write(p.join(".config/app.json"), "{}").unwrap();
         assert!(p.join("AppData/Roaming/app.json").exists(), ".config is AppData\\Roaming");
         std::fs::write(p.join(".local/share/notes.txt"), "x").unwrap();

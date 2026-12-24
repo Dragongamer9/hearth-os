@@ -68,5 +68,80 @@ class Coverage(unittest.TestCase):
                     self.assertTrue(what, alias)
 
 
+class Sound(unittest.TestCase):
+    def test_the_sound_library_can_read_its_profiles(self):
+        # 1.2.13 with 1.2.16.1's profiles ("Syntax 8"): USB sound cards and SoundWire laptops had none
+        def version(path, name):
+            with open(os.path.join(HERE, '..', path)) as f:
+                return tuple(int(n) for n in [l.split()[1] for l in f if l.split()[:1] == [name]][0].split('.'))
+        self.assertGreaterEqual(version('recipes/list', 'alsa-lib'), version('firmware.list', 'alsa-ucm-conf'))
+
+
+class InputRights(unittest.TestCase):
+    """parts.d/98-input-rights.sh: which rules stop the build."""
+
+    def stopped(self, name, rule):
+        with tempfile.TemporaryDirectory() as r:
+            d = r + '/usr/lib/udev/rules.d'
+            os.makedirs(d)
+            for n, text in (('72-hearth-only-pads.rules', '# ours'), (name, rule)):
+                with open(d + '/' + n, 'w') as f:
+                    f.write(text + '\n')
+            p = subprocess.run(['bash', '-euo', 'pipefail', '-c', '. "$1"', 'x', HERE + '/../parts.d/98-input-rights.sh'], env=dict(os.environ, root=r), stdout=subprocess.PIPE)
+            return p.returncode != 0
+
+    def test_what_hands_a_keyboard_to_programs(self):
+        # Handheld Daemon's, which did (83-hhd-user.rules: every PC's built-in keyboard and mouse)
+        self.assertTrue(self.stopped('83-hhd-user.rules', 'KERNELS=="input[0-9]*", SUBSYSTEMS=="input", ATTRS{phys}=="isa0060*", MODE="0666", TAG+="uaccess"'))
+        self.assertTrue(self.stopped('83-x.rules', 'SUBSYSTEM=="input", KERNEL=="event*", TAG+="uaccess"'))
+        self.assertTrue(self.stopped('50-x.rules', 'SUBSYSTEM=="input", KERNEL=="event*", MODE="0664"'))
+        self.assertTrue(self.stopped('50-x.rules', 'SUBSYSTEM=="input", KERNEL=="js[0-9]*", MODE="0666"'))
+
+        # a keyboard's raw side, after 72-hearth-only-pads.rules could take it back, or to everybody
+        self.assertTrue(self.stopped('83-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
+        self.assertTrue(self.stopped('60-x.rules', 'KERNEL=="hidraw*", MODE="0666"'))
+        with open(HERE + '/udev/72-hearth-only-pads.rules') as f:
+            self.assertIn('KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess"\n', f.read())
+
+    def test_what_is_all_right(self):
+        # udev's own, and a controller's raw side before ours (ours takes a typing keyboard's back)
+        self.assertFalse(self.stopped('50-udev-default.rules', 'SUBSYSTEM=="input", GROUP="input"\nSUBSYSTEM=="input", KERNEL=="js[0-9]*", MODE="0664"'))
+        self.assertFalse(self.stopped('60-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
+
+
+class ForDebian(unittest.TestCase):
+    """for-debian/: the same as init/src/touch.rs and modules.rs, which have tests of their own."""
+
+    def touch(self, bios, arg=()):
+        with tempfile.TemporaryDirectory() as r:
+            os.makedirs(r + '/sys/class/dmi/id')
+            os.makedirs(r + '/sys/bus/i2c/devices')
+            with open(r + '/sys/class/dmi/id/bios_version', 'w') as f:
+                f.write(bios + '\n')
+            for bus, part, switch in (('i2c-7', 'i2c-ELAN0001:00', True), ('i2c-7', 'i2c-GTCH7503:00', True), ('i2c-6', 'i2c-ELAN0000:00', True), ('i2c-5', 'i2c-DLGS7219:00', False), ('i2c-5', 'i2c-10EC5682:00', False)):
+                real = '%s/sys/devices/%s/%s' % (r, bus, part)
+                os.makedirs(real + '/firmware_node' + ('/power_resources_D0/LNXPOWER:01' if switch else ''))
+                os.symlink(real, r + '/sys/bus/i2c/devices/' + part)
+            subprocess.run(['bash', HERE + '/for-debian/hearth-chromebook-touch', *arg], env=dict(os.environ, ROOT=r), check=True, stderr=subprocess.DEVNULL)
+            try:
+                with open(r + '/sys/bus/i2c/drivers_probe') as f:
+                    return f.read().split()
+            except FileNotFoundError:
+                return []
+
+    def test_only_a_chromebooks_shared_touchscreens_are_tried(self):
+        # (each write replaces the one before in this pretend folder: the last one tried is what's left)
+        self.assertEqual(self.touch('Google_Bloog.11297.349.0'), ['i2c-GTCH7503:00'])
+        self.assertEqual(self.touch('Google_Bloog.11297.349.0', ['pre', 'suspend']), [])
+        self.assertEqual(self.touch('F.42'), [])
+
+    def test_the_same_sound_chips_as_in_rust(self):
+        with open(HERE + '/for-debian/50-hearth-chromebook-sound.rules') as f:
+            rule = [l for l in f if not l.startswith('#')][0]
+        with open(HERE + '/../init/src/modules.rs') as f:
+            rust = f.read().split('SOF_CHROMEBOOKS: &[&str] = &[')[1].split('];')[0]
+        self.assertEqual(rule.split('ATTR{device}=="')[1].split('"')[0].split('|'), [w.strip(' "') for w in rust.replace('\n', '').split(',') if w.strip()])
+
+
 if __name__ == '__main__':
     unittest.main()

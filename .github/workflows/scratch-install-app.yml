@@ -1,5 +1,5 @@
 # Hearth from scratch: the installer's screens built on their own, and a picture of each beside the approved page
-# (ui/installer.html), at 1280x800, 1920x1080 and 1920x1080 at 150 % (a pretend PC's drives: nothing is installed).
+# (ui/installer.html), at 1280x800, 1366x768, 1920x1080 and 1920x1080 at 150 % (a pretend PC's drives: nothing is installed).
 name: Hearth from scratch, the installer's screens
 on:
   workflow_dispatch:

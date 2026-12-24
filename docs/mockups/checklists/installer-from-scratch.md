@@ -5,12 +5,14 @@ Release: later
 
 The picture is the approved page itself, photographed screen by screen. The from-scratch system's stick has no web page engine,
 so the same page is drawn by `os-bases/scratch/install/app`. The run "Hearth from scratch, the installer's screens" puts each
-screen beside the page at 1280x800, 1920x1080 and 1920x1080 at 150 % (draft release hearth-scratch-pictures,
+screen beside the page at 1280x800, 1366x768, 1920x1080 and 1920x1080 at 150 % (draft release hearth-scratch-pictures,
 hearth-scratch-installer-*). "The installer used" goes through all of it with a keyboard, a controller and a finger, each alone.
 
 What is different on purpose, and why:
 - Added: only a drive's free space can be used (the page takes the whole drive), a keyboard layout to pick, and its line on the last look.
 - "First start" says Your desktop or Your sign-in screen, and the last page says to sign in to Steam in Hearth OS: this system doesn't start in Steam Game Mode by itself yet.
+- Added, so a mouse alone is enough: the keyboard button in the Wi-Fi password box, a click on "F2 Keyboard" at the bottom, "Press and hold" on the
+  button that erases, and an ordinary wheel through the drives. "Look again" when every drive is too small. A finger isn't told about keys.
 - "Turn off" on the last page says Hearth OS is installed.
 
 ## Everywhere
