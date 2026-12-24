@@ -11,7 +11,9 @@ apt-get install -y -qq --no-install-recommends kmod >/dev/null
 img=$(apt-cache depends linux-image-amd64/trixie-backports | grep -o 'linux-image-[0-9][^ ]*' | head -1)
 # the kernel's modules can be in the image package or one it needs (linux-modules-…)
 more=$(apt-cache depends "$img" | grep -oE 'linux-(modules|base|binary)-[0-9][^ ]*' | sort -u)
-apt-get download "$img" $more firmware-sof-signed/trixie-backports alsa-ucm-conf 2>&1 | tail -3
+for q in "$img" $more firmware-sof-signed alsa-ucm-conf; do
+  apt-get -t trixie-backports download "$q" > /tmp/dl.log 2>&1 || { echo "::error title=Chromebook::couldn't get $q: $(tail -2 /tmp/dl.log | tr '\n' ' ')"; exit 1; }
+done
 for d in *.deb; do dpkg-deb -x "$d" x; done
 ls -1 ./*.deb
 bad=0

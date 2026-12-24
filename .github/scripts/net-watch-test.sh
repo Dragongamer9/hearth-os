@@ -14,8 +14,8 @@ import QtQuick
 import Quickshell
 ShellRoot {
     readonly property string now: NetBtWatch.netKind + "|" + NetBtWatch.netName
-    onNowChanged: console.log("NET=" + now + "=")
-    Component.onCompleted: console.log("NET=" + now + "=")
+    onNowChanged: console.info("NET=" + now + "=")
+    Component.onCompleted: console.info("NET=" + now + "=")
 }
 Q
   cat > "$W/bin/nmcli" <<N
