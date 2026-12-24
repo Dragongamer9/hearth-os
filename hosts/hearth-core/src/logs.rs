@@ -406,6 +406,7 @@ pub fn report(version: &str) -> String {
                       // Steam Game Mode's gamescope (nimbus-session keeps its own messages here; the owner's Dec 9, 2026
                       // report: gamescope crashed at once and nothing said why).
                       (data.join("gamescope.log"), "Steam Game Mode's gamescope (its own messages)"),
+                      (data.join("console.log"), "What the session's programs printed (kept off the screen)"),
                       // 1.14: Mantel on KWin (nimbus-session's run_kwin), and the bridge between them.
                       (data.join("kwin.log"), "Desktop Mode compositor (KWin)"),
                       // 2.0 preview on 1.14: Firehold's compositor (nimbus-session's run_firehold).

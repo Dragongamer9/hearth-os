@@ -288,7 +288,7 @@ class Session(unittest.TestCase):
     def test_session_writes_the_mode(self):
         text = (self.ROOT / 'session' / 'nimbus-session').read_text(encoding='utf-8')
         self.assertIn('echo "$mode" >"$RUN/nimbus-mode-now"', text)
-        self.assertIn('rm -f "$RUN/nimbus-mode-now"; exit 0', text)
+        self.assertRegex(text, r'rm -f "\$RUN/nimbus-mode-now";[^\n]*\bexit 0')
         self.assertIn('nimbus-mode-now', SCRIPT.read_text())
 
 
