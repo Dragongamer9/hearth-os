@@ -185,6 +185,11 @@ pub fn stop<'a>(el: impl Into<Element<'a, Msg>>, name: impl Into<String>, kind: 
     Element::new(Mark { inner: el.into(), name, scroll, area: false, layer })
 }
 
+/// Notes where something is that only the mouse uses (a test finds it by its name); no key or controller goes to it.
+pub fn noted<'a>(el: impl Into<Element<'a, Msg>>, name: &str) -> Element<'a, Msg> {
+    Element::new(Mark { inner: el.into(), name: name.into(), scroll: None, area: false, layer: u8::MAX })
+}
+
 /// Notes where a scrolling area is.
 pub fn area<'a>(el: impl Into<Element<'a, Msg>>, id: &'static str) -> Element<'a, Msg> {
     Element::new(Mark { inner: el.into(), name: String::new(), scroll: Some(id), area: true, layer: 0 })

@@ -1,4 +1,4 @@
-# Hearth from scratch: the installer used in virtual PCs, with a keyboard, a controller and a finger, each alone
+# Hearth from scratch: the installer used in virtual PCs, with a keyboard, a controller, a finger and a mouse, each alone
 # (tests.d/72-install-screens.sh), quickly: a system an earlier run built, with this branch's programs and the session
 # worker's newest put over it (merged only here, never pushed). scratch-base.yml is what counts.
 name: Hearth from scratch, the installer used
@@ -15,7 +15,7 @@ jobs:
   use:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { how: [keys, pad, touch] } }
+    strategy: { fail-fast: false, matrix: { how: [keys, pad, touch, mouse] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

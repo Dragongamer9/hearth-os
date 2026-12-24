@@ -797,7 +797,7 @@ fn hints<'a>(a: &'a App) -> E<'a> {
                 if at == At::You {
                     // (pressed with the mouse it opens too: there may be no keyboard at all)
                     let board = k(if pad_ { "Ⓨ" } else { "F2" }, "Keyboard");
-                    h.push(iced::widget::mouse_area(board).on_press(Msg::Board).interaction(iced::mouse::Interaction::Pointer).into());
+                    h.push(stops::noted(iced::widget::mouse_area(board).on_press(Msg::Board).interaction(iced::mouse::Interaction::Pointer), "board"));
                 }
                 if at.before().is_some() {
                     h.push(k(if pad_ { "Ⓑ" } else { "Esc" }, "Back"));
