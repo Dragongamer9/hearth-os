@@ -174,6 +174,8 @@ Singleton {
     onPointerSpeedChanged: save("pointerSpeed")
     onLockOnWakeChanged: save("lockOnWake")
     onClock24Changed: save("clock24")
+    // A clock without AM and PM ("12:38" or "00:38"). Qt's "h:mm" alone counts 0 to 23, so 12-hour time asks for AM/PM and drops it.
+    function clockTime(d) { return clock24 ? Qt.formatTime(d, "HH:mm") : Qt.formatTime(d, "h:mm AP").replace(/\s*[AP]M$/i, ""); }
     onClipboardHistoryChanged: save("clipboardHistory")
     onScreenOffMinutesChanged: save("screenOffMinutes")
     onSleepMinutesChanged: save("sleepMinutes")

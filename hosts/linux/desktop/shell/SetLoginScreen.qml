@@ -53,7 +53,7 @@ SetPage {
             Column {
                 anchors.centerIn: parent
                 spacing: 4
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatTime(new Date(), Settings.clock24 ? "HH:mm" : "h:mm"); color: "#f4ece3"; font.family: Theme.font; font.pixelSize: 44; font.weight: Font.DemiBold }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Settings.clockTime(new Date()); color: "#f4ece3"; font.family: Theme.font; font.pixelSize: 44; font.weight: Font.DemiBold }
                 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDate(new Date(), "dddd, MMMM d"); color: "#a69484"; font.family: Theme.font; font.pixelSize: 14 }
             }
         }

@@ -623,9 +623,8 @@ pub fn appearance(a: &App) -> E<'_> {
     if st.wall_open {
         let list = wall_list(st, plasma);
         let chosen = sh.d_str("wallpaper");
-        let mut g = Column::new().spacing(10.0);
         let mut r = Row::new().spacing(10.0);
-        for (i, f) in list.iter().enumerate() {
+        for f in &list {
             let lit = *f == chosen;
             let bgc = kit::name_colour(&p, if f.is_empty() { &cur_look } else { f });
             let anim = MOVING.contains(&f.as_str()) && !f.is_empty();
@@ -639,13 +638,9 @@ pub fn appearance(a: &App) -> E<'_> {
                 .on_press(Msg::Wall(f.clone()))
                 .interaction(mouse::Interaction::Pointer);
             r = r.push(tile);
-            if i % 4 == 3 {
-                g = g.push(r);
-                r = Row::new().spacing(10.0);
-            }
         }
-        g = g.push(r);
-        let mut inner = column![g].spacing(10.0);
+        // As many in a row as fit the window; the rest go on the next row.
+        let mut inner = column![E::from(r.wrap())].spacing(10.0);
         if plasma {
             inner = inner.push(small(&p, "KDE Plasma shows still pictures: an animated wallpaper is the Hearth picture closest to it."));
         }

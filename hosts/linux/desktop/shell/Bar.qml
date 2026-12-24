@@ -498,7 +498,7 @@ PanelWindow {
                     Text {
                         anchors.horizontalCenter: bar.portrait ? parent.horizontalCenter : undefined
                         anchors.right: bar.portrait ? undefined : parent.right
-                        text: Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : bar.portrait ? "h:mm" : "h:mm AP")
+                        text: bar.portrait ? Settings.clockTime(clock.date) : Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm AP")
                         color: Theme.text; font.pixelSize: bar.portrait ? 13 : 14; font.bold: true; font.family: Theme.font
                     }
                     Text {
