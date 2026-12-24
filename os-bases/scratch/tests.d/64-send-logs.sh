@@ -14,7 +14,7 @@ echo '{"code": "TEST-CODE"}'
 S
 cat > "$w/fake/notify-send" <<'S'
 #!/bin/bash
-echo "$@" >> /tmp/told; cat /tmp/answer 2>/dev/null
+echo "$@" >> /tmp/told; cat /tmp/answer 2>/dev/null || true
 S
 chmod 755 "$w"/fake/*
 steps logs "$w/fake" < <(cat <<'S'

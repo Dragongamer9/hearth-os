@@ -10,7 +10,7 @@ rm -f "$w/nv.sqfs"; mksquashfs "$out/root" "$w/nv.sqfs" -all-root -comp zstd -Xc
 SYSTEM="$w/nv.sqfs" DATA_MIB=1024 "$here/disk.sh" "$out" "$w/nv.img" 'good=a' empty >/dev/null
 mcopy -n -i "$w/nv.img@@$((2048 * 512))" ::/hearth/a/cmdline "$w/cmdline.0"
 line() { # the start line: the usual one without the checks, and more
-  sed "s/ hearth.test=1//; s/\$/ $1/" "$w/cmdline.0" | tr -d '\n' > "$w/cmdline"; echo >> "$w/cmdline"
+  sed "s/ hearth.test=1//; s|\$| $1|" "$w/cmdline.0" | tr -d '\n' > "$w/cmdline"; echo >> "$w/cmdline"
   mcopy -o -i "$w/nv.img@@$((2048 * 512))" "$w/cmdline" ::/hearth/a/cmdline
 }
 run() { "$here/run-disk.sh" "$w/nv.img" "$w/$1" "$w/$1.steps" -m 4096 || fail "$1"; }
