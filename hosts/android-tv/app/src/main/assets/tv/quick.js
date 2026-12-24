@@ -68,7 +68,7 @@
   Q.sliders = function () {
     var v = T.json('volume'), b = T.json('brightness');
     return {
-      vol: v && !v.fixed && v.max ? { pct: v.muted ? 0 : Math.round(v.level / v.max * 100), muted: v.muted || !v.level } : { why: 'What\'s plugged in sets the volume' },
+      vol: v && !v.fixed && v.max ? { pct: v.muted ? 0 : Math.round(v.level / v.max * 100), muted: v.muted || !v.level } : { why: v ? 'What\'s plugged in sets the volume' : 'The TV didn\'t say its volume' },
       sun: b && b.can ? { pct: b.level } : { why: 'Brightness is in the TV\'s picture settings' }
     };
   };

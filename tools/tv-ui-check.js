@@ -145,17 +145,18 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
     await shot('8-settings-' + p.toLowerCase().replace(/ /g, '-'), 900);
   }
   // Settings › Remote and controllers › Pointer on websites, the Pointer size row chosen.
-  await ev("hearthTV.go('settings', 'Remote and controllers'); hearthTV.screens.settings.act('page', 'Remote and controllers')"); await page.waitForTimeout(400);
-  await ev("(function(){var b=[].slice.call(document.querySelectorAll('.srow')).filter(function(x){return /Pointer size/.test(x.textContent)})[0]; if(!b) throw new Error('no Pointer size row'); hearthTV.render(b.getAttribute('data-key'))})()");
+  await ev("hearthTV.go('settings', 'Theater')"); await page.waitForTimeout(400);
+  await ev("(function(){var b=[].slice.call(document.querySelectorAll('.setmain .hrow')).filter(function(x){return /Pointer size/.test(x.textContent)})[0]; if(!b) throw new Error('no Pointer size row'); hearthTV.render(b.getAttribute('data-key'))})()");
   await shot('10-pointer-settings');
   for (const want of ['Pointer on websites', 'Start websites in pointer mode', 'Pointer speed', 'Pointer size']) {
     if (!(await ev(`document.body.textContent.includes(${JSON.stringify(want)})`))) errors.push('settings: no "' + want + '"');
   }
-  await ev("hearthTV.screens.settings.act('row', [].slice.call(document.querySelectorAll('.srow')).filter(function(x){return /Pointer speed/.test(x.textContent)})[0].getAttribute('data-arg'))"); await page.waitForTimeout(200);
-  if (!(await ev("hearthTV.settings.pointer.speed === 'fast'"))) errors.push('settings: Pointer speed did not go Normal › Fast');
-  await ev("hearthTV.screens.settings.act('row', [].slice.call(document.querySelectorAll('.srow')).filter(function(x){return /Pointer speed/.test(x.textContent)})[0].getAttribute('data-arg'))");
-  await ev("hearthTV.screens.settings.act('row', [].slice.call(document.querySelectorAll('.srow')).filter(function(x){return /Pointer speed/.test(x.textContent)})[0].getAttribute('data-arg'))");
-  if (!(await ev("hearthTV.settings.pointer.speed === 'normal'"))) errors.push('settings: Pointer speed did not come back to Normal');
+  // Pointer speed is a drop-down: Fast, then Normal again, with the remote.
+  for (const [name, val] of [['Fast', 'fast'], ['Normal', 'normal']]) {
+    await ev("hearthTV.focus('s-pointer-speed')"); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+    await ev(`hearthTV.focus([].slice.call(document.querySelectorAll('#layer [data-f]')).filter(function(x){return x.textContent.indexOf('${name}') === 0})[0].getAttribute('data-key'))`); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+    if (!(await ev(`hearthTV.settings.pointer.speed === '${val}'`))) errors.push(`settings: Pointer speed did not go to ${name}`);
+  }
   // Opening a website hands the viewer the look's colours for the pointer.
   await ev("window.__viewer = null; HearthTVNative.openViewer = function (u, t, l) { window.__viewer = [u, t, l]; }; hearthTV.theaterPlay(hearthTV.json('theater')[1])");
   const viewer = await ev('window.__viewer');

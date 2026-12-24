@@ -458,7 +458,7 @@
             '<span style="font-size:22px;font-weight:700">' + T.esc(x.name) + '</span><span class="muted" style="font-size:19px;font-weight:400">' + T.esc(x.port) + '</span>' +
             '<span style="display:flex;align-items:center;gap:8px;font-size:19px;font-weight:600;color:' + (on ? 'var(--ok)' : 'var(--muted)') + '"><span class="dot' + (on ? '' : ' off') + '" style="width:9px;height:9px"></span>' + sig + '</span></button>';
         });
-        h += '</div><div style="display:flex;align-items:center;gap:16px"><span class="muted" style="flex:1;font-size:19px">Rename inputs, hide the ones you don\'t use, and turn on automatic switching in Settings › TV inputs.</span>' +
+        h += '</div><div style="display:flex;align-items:center;gap:16px"><span class="muted" style="flex:1;font-size:19px">Rename inputs, hide the ones you don\'t use, and turn on automatic switching in Settings › TV, inputs & remote.</span>' +
           (T.kids() ? '' : '<button class="btn small" data-f data-key="inSettings" data-act="inSettings">Input settings</button>') + '<button class="btn small" data-f data-key="inBack" data-act="close">↩ Back</button></div></div></div>';
         return h;
       },

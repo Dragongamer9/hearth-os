@@ -12,7 +12,7 @@ checklist docs/mockups/checklists/hearth-tv.md; matched to Hearth (Dec 24): docs
   the APK as the `hearth-tv-<version>` artifact, every screen photographed by `tools/tv-ui-check.js` onto the branch
   `ci/tv-shots-<branch>`. Hearth TV has releases of its own (Nov 21: "it should not depend on Hearth OS"): `tv-v<version>`, never
   marked latest, made on main or by hand with release ticked (the owner's okay), with `hearth-tv-<version>.apk`, where
-  Hearth TV's own updates (Settings › About) find it.
+  Hearth TV's own updates (Settings › Updates) find it.
 
 ## Looks
 
@@ -21,7 +21,7 @@ Hearth's own looks, the same as on the PC and in the truck: **Arcade** (what com
 in `assets/tv/look`, so nothing is blurred or moving on the TV; the fonts in `assets/tv/fonts`, OFL). On a TV that had
 another look Arcade comes up once, with a note: one press keeps it, one press goes back (also later, from the flame on the
 bar). Setting ids: `hearthLook` (`arcade`, `glass`, `solid`, `own`), `hearthMoved`, `styleBefore` (what it had),
-`followPc`, `followPcId`, `wallpaper` (`""` or `look`, `pc`, or a picture).
+`followPc`, `followPcId`, `wallpaper` (`""`: the PC's while Follow is on, else the look's own; `look`, `pc`, or a picture).
 
 **Hearth's bar** is along the bottom of every page: the flame (Hearth Store, Browser, screensaver, who's watching,
 settings), Home, Apps, My Media, Theater, Games, Inputs, Search, Wi-Fi, settings, the clock and the profile. Back on Home
@@ -30,6 +30,11 @@ watching; Your apps, Recently added and Theater are further down. The card shows
 on, or off or asleep with when it was last on; the printers are the ones your PC knows (`hearth_printers.py`, every two
 minutes while Home shows); the weather is Open-Meteo's for the place your PC's weather has. `places.js` has Games (your
 PCs, played with Hearth Stream), Browser and the TV's Hearth Store.
+
+**Follow my PC** (Settings › Personalization, on by default) shows the look, accent, dark or light and wallpaper of one of
+your own PCs (`PcFollow.kt`, the same as Hearth Truck's): its `desktop.json` read over Hearth Link every few minutes, the
+last answer kept for when the PC is off. The TV's own choices are never changed by it; picking your own turns Follow off
+and says so. A PC wearing a look the TV doesn't have gives only its colors.
 
 With `hearthLook` `own`, Hearth TV has every Hearth OS look: `hosts/linux/desktop/theme/palettes.json` (looks, sub-themes, the Black set and the
 accents) and Hearth OS's wallpapers are copied into the APK when it's built (`CopyHearthLooks` in
@@ -53,6 +58,20 @@ more to allow debugging, this time for Hearth TV itself.
 
 Put everything back: `tools/hearth-tv/restore.sh <TV address> [--uninstall]`.
 
+## Search, quick settings and Settings
+
+- **Search** (`search.js`) looks through your PC's library, Theater, the apps, your PC's games, every setting and every
+  place the TV opens, the best first. **Quick settings** (`quick.js`) are beside it, also from the bar's Wi-Fi and settings
+  buttons: tiles read live each time (`Quick.kt`), volume, brightness, what's playing, notifications. Other apps'
+  notifications and music need **Allow** once (`NoticeListener`, through the TV's network debugging or Android's page);
+  they're only shown, never kept or sent.
+- **Quiet**: what's sent to the TV waits in Notifications instead of coming up. **Sleep timer**: turns the TV off through
+  the Home button helper or network debugging. **Couch room**: walks into that room on your PC, or back to its Desk.
+- **Settings** (`settings.js`) has the PC's section names (`rules.js`); each row says its own control, and
+  `T.settingsIndex()` makes search from the same rows, so a new row is found by itself.
+- Tests: `test/rules.test.js`, `QuickTest.kt`, and `tools/tv-quick-check.js` (the remote's keys only, in Arcade, Glass and
+  Solid: every control reached, no setting lost, nothing cut off).
+
 ## TV Cleanup
 
 Groups in `assets/tv/cleanup.json`: ads and sponsored rows, screen tracking (ACR), TCL's channel and extras, Google
@@ -70,7 +89,7 @@ If the TV restarts, network debugging may go off; TV Cleanup then says so, and w
 Something you're looking at on a Hearth PC or your phone plays on the TV, in Hearth TV (it comes to the front from
 whatever app is on).
 
-- **From a Hearth PC**, through Hearth Link (the TV paired with the PC: on the TV, Settings › Hearth Link › Pair a
+- **From a Hearth PC**, through Hearth Link (the TV paired with the PC: on the TV, Settings › Your devices › Pair a
   device). Right-click a link in Hearth Browser › **Send to TV** (on a video, the video; elsewhere, the page); in
   Hearth Files right-click a video or a song › **Send to TV**; in Mantel's clipboard, a copied link's More ›
   **Send to TV**; in Hearth Theater, a site's or a title's options › **Send to TV** (a Jellyfin title goes as its id
@@ -104,7 +123,7 @@ A website from Theater (any saved link that isn't YouTube: it opens full screen 
 gets a mouse pointer you move with the remote's D-pad, because most websites are made for a mouse or a finger, not
 arrow keys.
 
-- **Pointer mode** (how websites start, unless Settings › Remote and controllers › Start websites in pointer mode is
+- **Pointer mode** (how websites start, unless Settings › Theater › Start websites in pointer mode is
   off): the pointer shows at the centre. ▲▼◀▶ move it, slowly at first for small steps and faster the longer you
   hold a button. OK clicks at the pointer, and holding OK is a right-click (a long-press, like holding a finger on
   it: the site's own menu); a ring around the tip fills while you hold it. CH +/− (or Page up/down, or the number
@@ -122,7 +141,7 @@ arrow keys.
   a text field, the TV's own keyboard opens.
 - **Looks**: the pointer is in your look's accent colour with a white edge and a soft shadow, so it shows on light and
   dark pages; the hint uses the look's colours.
-- **Settings** (Settings › Remote and controllers › Pointer on websites): Start websites in pointer mode (on), Pointer
+- **Settings** (Settings › Theater › Pointer on websites): Start websites in pointer mode (on), Pointer
   speed (Slow, Normal, Fast), Pointer size (Small, Medium, Large), saved in settings.json's `pointer` like every
   setting (merged, atomic, .bak); nothing is written until you change one.
 - Nothing runs while the pointer stands still: it's only redrawn while a button is held.

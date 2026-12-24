@@ -11,7 +11,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Hearth TV updating itself from inside the app (Settings › About). Each version is a GitHub release of its own in Hearth
+ * Hearth TV updating itself from inside the app (Settings › Updates). Each version is a GitHub release of its own in Hearth
  * OS's repo, tagged tv-v<version>, with hearth-tv-<version>.apk (android-tv.yml makes it). It's found by its tag: the repo
  * gets a dozen Store releases a day, so 1.18.1 (Dec 11, 2026) was far below the 15 newest and no TV ever saw it. With adb reachable the update installs by itself (Install
  * updates by themselves on); otherwise Android's own install screen asks.

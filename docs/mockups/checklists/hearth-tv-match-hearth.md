@@ -36,22 +36,28 @@ Everything here needs testing on a device (the TV).
 - [x] Games and Play a PC open your PCs, played on the TV with Hearth Stream — hosts/android-tv/app/src/main/assets/tv/places.js: "T.playPc = function (p)"
 
 ## Search and quick settings (TVArcade2, TVGlass2)
-- [ ] The search box with what you type
-- [ ] Best match, lit, with OK
-- [ ] Everywhere else: My Media, Music, games on your PC, Settings
-- [ ] Quick settings beside it, with All settings
-- [ ] Eight tiles: Wi-Fi, Bluetooth, Hearth Link, Night light, Quiet, Couch room, Sleep timer, Dark
-- [ ] Volume
-- [ ] Brightness
-- [ ] What's playing: art, title, last, pause, next
+- [x] The search box with what you type — hosts/android-tv/app/src/main/assets/tv/search.js: "aria-label=\"Search box\""
+- [x] Best match (the picture has it as a plain card, with nothing lit) — hosts/android-tv/app/src/main/assets/tv/search.js: "<b>Best match</b>"
+- [x] Everywhere else: My Media, music and playlists, games on your PC, Settings; also Theater, apps, inputs and your PCs (picture albums aren't: My Media has no pictures page) — hosts/android-tv/app/src/main/assets/tv/search.js: "<b>Everywhere else</b>"
+- [x] Quick settings beside it, with All settings — hosts/android-tv/app/src/main/assets/tv/quick.js: "All settings</button>"
+- [x] Eight tiles: Wi-Fi, Bluetooth, Hearth Link, Night light, Quiet, Couch room, Sleep timer, Dark (Night light warms Hearth TV's own pages and videos, not other apps; Couch room is the room on your PC) — hosts/android-tv/app/src/main/assets/tv/quick.js: "['sleep', 'clock', 'Sleep timer'"
+- [x] Volume (when the TV leaves it to a soundbar, the bar says so) — hosts/android-tv/app/src/main/assets/tv/quick.js: "slide('vol', 'volume', 'Volume'"
+- [x] Brightness (Android gives apps no brightness on a TV set, so on a TV the bar says it's in the TV's picture settings and opens them; it slides on other devices) — hosts/android-tv/app/src/main/assets/tv/quick.js: "Brightness is in the TV"
+- [x] What's playing: art, title, last, pause, next (My Media's music, and other apps' once you press Allow; their art isn't shown) — hosts/android-tv/app/src/main/assets/tv/quick.js: "class=\"qart\""
 
 ## Settings (TVArcade3, TVGlass3)
-- [ ] Find a setting
-- [ ] The PC's sections down the side: System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Accessibility, Updates
-- [ ] Hearth's own under Hearth: TV, inputs & remote, My Media, Theater, Your devices, Help & logs
-- [ ] Personalization: Follow my PC
-- [ ] Look: Arcade, Glass, Solid as pictures
-- [ ] Accent: the six colors
-- [ ] Home page: what's on it and in which order
-- [ ] Text size
-- [ ] Screensaver
+- [x] Find a setting — hosts/android-tv/app/src/main/assets/tv/settings.js: "aria-label=\"Find a setting\""
+- [x] The PC's sections down the side: System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Accessibility, Updates — hosts/android-tv/app/src/main/assets/tv/rules.js: "{ id: 'Bluetooth & devices', icon: 'bt'"
+- [x] Hearth's own under Hearth: TV, inputs & remote, My Media, Theater, Your devices, Help & logs — hosts/android-tv/app/src/main/assets/tv/rules.js: "{ id: 'TV, inputs & remote', icon: 'couch'"
+- [x] Personalization: Follow my PC — hosts/android-tv/app/src/main/java/dev/hearthos/tv/PcFollow.kt: "object PcFollow"
+- [x] Look: Arcade, Glass, Solid as pictures — hosts/android-tv/app/src/main/assets/tv/settings.js: "function looksHtml()"
+- [x] Accent: the six colors — hosts/android-tv/app/src/main/assets/tv/rules.js: "R.ACCENTS = "
+- [x] Home page: what's on it and in which order (the order is your apps'; the banner, tiles and rows keep their places) — hosts/android-tv/app/src/main/assets/tv/settings.js: "'Which apps, and their order'"
+- [x] Text size — hosts/android-tv/app/src/main/assets/tv/settings.js: "pick('Text size', 'For the couch'"
+- [x] Screensaver — hosts/android-tv/app/src/main/assets/tv/settings.js: "button('Screensaver'"
+
+## Beside the pictures (asked for with them)
+- [x] Notifications under quick settings: an update, a 3D print with Watch, what your devices sent, other apps' once allowed, Clear all — hosts/android-tv/app/src/main/assets/tv/quick.js: "Clear all"
+- [x] The remote's keyboard under the search box while you type, voice, and search in another app — hosts/android-tv/app/src/main/assets/tv/search.js: "in another app"
+- [x] Every setting the TV had is in one of the sections, and the Hearth OS looks are still there — tools/tv-quick-check.js: "a setting got lost"
+- [x] Wallpaper, and Go back to how it was — hosts/android-tv/app/src/main/assets/tv/settings.js: "Go back to how it was"

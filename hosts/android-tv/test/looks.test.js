@@ -38,7 +38,9 @@ test('a look picked by hand stays; an unknown one is Arcade', () => {
 
 test('Follow my PC wears the PC\'s look and colors; off, or never read, the TV\'s own', () => {
   const pc = { look: 'glass', dark: false, accent: '#23d3ee' }, s = { hearthLook: 'solid', accent: '#ff8a2e', mode: 'dark' };
-  assert.deepEqual(L.effective(s, pc), { look: 'glass', mode: 'light', accent: '#23d3ee', wallpaper: '' });
+  assert.deepEqual(L.effective(s, pc), { look: 'glass', mode: 'light', accent: '#23d3ee', wallpaper: 'pc' }, 'its wallpaper too, until one is picked here');
+  assert.equal(L.effective({ ...s, wallpaper: 'look' }, pc).wallpaper, 'look');
+  assert.equal(L.effective({ ...s, followPc: false }, pc).wallpaper, '');
   assert.equal(L.effective({ ...s, followPc: false }, pc).look, 'solid');
   assert.equal(L.effective(s, null).accent, '#ff8a2e');
   assert.equal(L.effective(s, { look: null, dark: true, accent: '#23d3ee' }).look, 'solid', 'a look the TV doesn\'t have: its colors only');

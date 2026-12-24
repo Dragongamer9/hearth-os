@@ -179,7 +179,7 @@ class Bridge(private val a: MainActivity) {
         Regex("lladdr ([0-9a-fA-F:]{17})").find(r.out)?.groupValues?.get(1) ?: ""
     }
 
-    /** Match the video's frame rate (Settings › Picture and sound): the display mode nearest a multiple of [fps]. */
+    /** Match the video's frame rate (Settings › System): the display mode nearest a multiple of [fps]. */
     @JavascriptInterface fun frameRate(fps: Double) = a.runOnUiThread {
         val d = a.window.decorView.display ?: return@runOnUiThread
         val lp = a.window.attributes
