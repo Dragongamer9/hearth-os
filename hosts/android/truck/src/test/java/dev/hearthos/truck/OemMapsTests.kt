@@ -110,7 +110,7 @@ class OemMapsTests {
     // ---- 4. links open Settings at their row (the owner, Dec 12, 5:39 am)
 
     @Test fun everySettingsLinkHasItsRow() {
-        val settings = src("ui/pages/Settings.kt")
+        val settings = src("ui/pages/Settings.kt") + src("ui/pages/HearthSettings.kt")
         val used = mutableSetOf<String>()
         for (f in sources()) {
             val t = f.readText()
@@ -128,7 +128,7 @@ class OemMapsTests {
             f.readLines().forEachIndexed { i, line ->
                 if (line.contains("go(Page.Settings)") || line.contains("page = Page.Settings")) {
                     assertTrue("${f.name}:${i + 1} opens Settings at the top: use openSettings(go, key)\n$line",
-                        line.contains("\"All settings ›\"") || line.contains("Pill(\"Settings\")") || line.contains("\"Back to Settings\""))
+                        line.contains("\"All settings") || line.contains("Pill(\"Settings\")") || line.contains("\"Back to Settings\""))
                 }
             }
         }

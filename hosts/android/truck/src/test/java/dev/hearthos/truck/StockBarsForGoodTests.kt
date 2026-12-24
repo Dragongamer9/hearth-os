@@ -77,7 +77,7 @@ class StockBarsForGoodTests {
         assertTrue(StockBars.WONT_OPEN_HELP.contains(StockBars.BY_HAND))
         val settings = src("ui/pages/Settings.kt")
         assertTrue(settings.contains("Bring the stock bars back") && settings.contains("StockBars.WONT_OPEN_HELP") && settings.contains("StockBars.bringBack("))
-        assertTrue(src("ui/pages/QuickPage.kt").contains("Stock bars: off for good"))
+        assertTrue(src("ui/pages/HearthQuick.kt").contains("\"Stereo's bars\", if (s.stockBarsForGood) \"Off for good\""))
         // his tap is a person's restore (it works with off for good on)
         val bars = src("data/StockBars.kt")
         assertTrue(bars.substring(bars.indexOf("fun bringBack(")).substring(0, 500).contains("forGood = false"))

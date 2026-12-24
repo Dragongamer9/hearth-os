@@ -49,6 +49,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.hearthos.truck.MainActivity
 import dev.hearthos.truck.TruckApp
+import dev.hearthos.truck.data.followed
 import dev.hearthos.truck.data.BarStyle
 import dev.hearthos.truck.data.ClimateDriver
 import dev.hearthos.truck.data.ClimateSender
@@ -117,6 +118,7 @@ object OverlayBar {
             setViewTreeSavedStateRegistryOwner(o)
             setContent {
                 val st by app.settings.value.collectAsState()
+                val fl = st.followed(dev.hearthos.truck.data.PcFollow.now.collectAsState().value)
                 val r by TruckData.readings.collectAsState()
                 val vol by StereoVolume.now.collectAsState()
                 val layout = Layout.of(st.layout)
@@ -153,7 +155,7 @@ object OverlayBar {
                 )
                 val k = resources.displayMetrics.widthPixels / 1200f
                 CompositionLocalProvider(
-                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), dev.hearthos.truck.data.Sun.isNight(app.place.value, System.currentTimeMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)), st.hearthLook), LocalStyle provides StyleNow(layout, bar, st.sideBarLeft), LocalOverlay provides true,
+                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(fl.colors, layout, dev.hearthos.truck.data.BgMode.of(fl.background), dev.hearthos.truck.data.Sun.isNight(app.place.value, System.currentTimeMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)), fl.hearthLook), LocalStyle provides StyleNow(layout, bar, st.sideBarLeft), LocalOverlay provides true,
                 ) {
                     val side = bar == BarStyle.Side
                     // "Apps go full screen": our bar hides (by hand, or while the app in front is full screen); a thin
@@ -287,10 +289,11 @@ object QuickOverlay {
             setViewTreeSavedStateRegistryOwner(o)
             setContent {
                 val st by app.settings.value.collectAsState()
+                val fl = st.followed(dev.hearthos.truck.data.PcFollow.now.collectAsState().value)
                 val layout = Layout.of(st.layout)
                 val k = resources.displayMetrics.widthPixels / 1200f
                 CompositionLocalProvider(
-                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), false, st.hearthLook), LocalOverlay provides true,
+                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(fl.colors, layout, dev.hearthos.truck.data.BgMode.of(fl.background), false, fl.hearthLook), LocalOverlay provides true,
                 ) { body() }
             }
         }
@@ -319,6 +322,7 @@ object QuickOverlay {
             if (rail && right != s.sideBarLeft) lp.x = railPx
             add(app, if (right) "tab-right" else "tab-left", lp) {
                 val st by app.settings.value.collectAsState()
+                val fl = st.followed(dev.hearthos.truck.data.PcFollow.now.collectAsState().value)
                 val front by dev.hearthos.truck.data.QuickSwitch.front.collectAsState()
                 val opts = dev.hearthos.truck.data.QuickSwitch.opts(st)
                 val (before, after) = dev.hearthos.truck.data.neighbors(front)
@@ -334,6 +338,7 @@ object QuickOverlay {
             add(app, "wedges", params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.START)) {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                     val st by app.settings.value.collectAsState()
+                    val fl = st.followed(dev.hearthos.truck.data.PcFollow.now.collectAsState().value)
                     val c = androidx.compose.ui.geometry.Offset(constraints.maxWidth / 2f, constraints.maxHeight * wedgeHubY(BarStyle.of(st.bar, Layout.of(st.layout)) == BarStyle.Side))
                     Wedges(c, dev.hearthos.truck.data.QuickSwitch.demoHover, emptySet(), { a -> remove(app, "wedges"); QuickGo.overApps(app, a) }) { remove(app, "wedges") }
                 }

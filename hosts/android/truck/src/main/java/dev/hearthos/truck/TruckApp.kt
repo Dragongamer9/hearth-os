@@ -98,7 +98,7 @@ class TruckApp : Application() {
         val f = dev.hearthos.truck.data.FillUp(d.at, d.gallons, 0.0, d.session.odometerMi ?: TruckData.readings.value.odometerMi, place = d.session.place ?: place.value, button = true)
         val res = logbook.addFillUp(f)
         fuelSheet.value = FuelSheet(d, saved = res.isSuccess, error = res.exceptionOrNull()?.let { "Couldn't save the fill-up: ${it.message}" })
-        if (res.isSuccess && settings.value.value.speakWarnings) say("Fill-up saved, %.0f gallons.".format(d.gallons))
+        if (res.isSuccess && settings.value.value.speakWarnings && !settings.value.value.quiet) say("Fill-up saved, %.0f gallons.".format(d.gallons))
     }
     val canFound = MutableStateFlow<CanProbe.Found?>(null)
     val codes = MutableStateFlow<List<String>?>(null)
@@ -160,6 +160,8 @@ class TruckApp : Application() {
         recorder = Recorder(java.io.File(filesDir, "recordings"))
         laptop = dev.hearthos.truck.stream.Laptop(this)
         // Hearth Link (kind "truck"): Hearth Stream from your PCs, and PC Remote Play's My PCs › Your truck.
+        // Follow my PC (Settings › Personalization): your PC's look over Hearth Link
+        dev.hearthos.truck.data.PcFollow.start(this, scope)
         runCatching { dev.hearthos.truck.link.HearthLink.start(this) }.onFailure { dev.hearthos.truck.data.TruckLog.log("hearth link: ${it.message}") }
         updater = Updater(this, BuildConfig.VERSION_NAME.substringBefore("-"), BuildConfig.BUILD_NUMBER)
         // Look for the CAN box once at start (and again from Find truck data).
@@ -295,14 +297,14 @@ class TruckApp : Application() {
                             val gal = pct / 100 * tank
                             logbook.addFillUp(dev.hearthos.truck.data.FillUp(r.fuelAt, gal, 0.0, r.odometerMi, auto = true, place = place.value))
                             dev.hearthos.truck.data.TruckLog.log("fill-up saved by itself: %.1f gal".format(gal))
-                            if (settings.value.value.speakWarnings) say("Fill-up saved, %.0f gallons. Add the price on the Trip page.".format(gal))
+                            if (settings.value.value.speakWarnings && !settings.value.value.quiet) say("Fill-up saved, %.0f gallons. Add the price on the Trip page.".format(gal))
                         } else dev.hearthos.truck.data.TruckLog.log("fill-up seen (%.0f points) but the tank size isn't set".format(pct))
                     }
                 }
                 synchronized(meter) { meter.step(r.updatedAt, r.speedMph, r.fuelGph, place.value) }?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
                 val s = settings.value.value
                 val now = warnings(r, s, logbook.activeTrailer.value.isNotEmpty())
-                if (s.speakWarnings) now.filter { it.key !in spoken }.forEach { say(it.title) }
+                if (s.speakWarnings) now.filter { it.key !in spoken && (!s.quiet || it.serious) }.forEach { say(it.title) }
                 spoken.retainAll(now.map { it.key }.toSet()); spoken.addAll(now.map { it.key })
             }
         }

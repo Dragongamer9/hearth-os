@@ -210,7 +210,7 @@ fun musicWhyNot(): String? {
     val ctx = LocalContext.current
     var ok by remember { mutableStateOf(Music.allowed(ctx)) }
     LaunchedEffect(Unit) { while (!ok) { delay(3000); ok = Music.allowed(ctx) } }
-    return if (ok) null else "Music needs Android's notification access for Hearth Truck (once); it reads only what's playing and the next turn."
+    return if (ok) null else "Music needs Android's notification access for Hearth Truck (once); it reads what's playing, the next turn, and the notifications it lists for you. Nothing is saved or sent."
 }
 
 fun openNotificationAccess(ctx: android.content.Context) = runCatching {

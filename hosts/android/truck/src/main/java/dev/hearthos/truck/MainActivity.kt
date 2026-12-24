@@ -8,6 +8,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import dev.hearthos.truck.data.backToBefore
+import dev.hearthos.truck.data.followed
 import dev.hearthos.truck.ui.family
 import androidx.lifecycle.lifecycleScope
 import androidx.activity.ComponentActivity
@@ -195,9 +196,12 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
     // Settings › Look › Background: Day & night draws a light layout dark after sunset (where the truck is)
     val placeNow by app.place.collectAsState()
     val nightNow = dev.hearthos.truck.data.Sun.isNight(placeNow, dev.hearthos.truck.ui.boards.nowMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
+    // Follow my PC: the PC's look over his own settings, which stay as they are
+    val pcLook by dev.hearthos.truck.data.PcFollow.now.collectAsState()
+    val shown = settings.followed(pcLook)
     val look = when {
         o.look != null -> lookFor(o.look)
-        else -> dev.hearthos.truck.ui.pageLook(o.colors ?: settings.colors, layout, dev.hearthos.truck.data.BgMode.of(o.background ?: settings.background), nightNow && !o.noDim, o.hearth ?: settings.hearthLook)
+        else -> dev.hearthos.truck.ui.pageLook(o.colors ?: shown.colors, layout, dev.hearthos.truck.data.BgMode.of(o.background ?: shown.background), nightNow && !o.noDim, o.hearth ?: shown.hearthLook)
     }
     var page by remember { mutableStateOf(start ?: if (settings.setupDone) Page.Main else Page.FirstStart) }
     val readings by TruckData.readings.collectAsState()
@@ -290,7 +294,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
         music = { dev.hearthos.truck.ui.boards.openPlayerApp(context) },
         stock = { dev.hearthos.truck.ui.bar.openStockNow(app) },
         outsideF = readings.outsideF,
-        here = when (page) { Page.Main -> "home"; Page.Apps, Page.OpenApps -> "apps"; Page.Climate -> "climate"; Page.Quick -> "quick"; else -> "" },
+        here = when (page) { Page.Main -> "home"; Page.Apps, Page.OpenApps -> "apps"; Page.Climate -> "climate"; Page.Quick, Page.Settings, Page.Style -> "quick"; else -> "" },
         openQuick = { page = Page.Quick }, search = { dev.hearthos.truck.data.QuickSearch.ask.value = true; page = Page.Quick },
         quick = qOpts, showing = qShowing, pick = qPick, swapTo = qSwapTo, swap = { qPick(qSwapTo) },
         swapHold = { dev.hearthos.truck.data.QuickSwitch.finger.value = null; dev.hearthos.truck.data.QuickSwitch.wedges.value = true },
@@ -298,6 +302,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
     )
     CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = look.family()), LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle, settings.sideBarLeft), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
         Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
+            if (look.fx != null) dev.hearthos.truck.ui.pages.WallpaperLayer(app, settings)
             dev.hearthos.truck.ui.DesignUnits(dev.hearthos.truck.data.TextSize.of(settings.textSize).scale) {
                 // the stock Chevy screen expanded from its card fills the main area (Shrink, Home or another page ends it)
                 val consoleBig by dev.hearthos.truck.maps.LiveConsole.expanded.collectAsState()
@@ -337,6 +342,7 @@ private fun NewPage(app: TruckApp, page: Page, go: (Page) -> Unit, ctl: dev.hear
         Page.Climate -> dev.hearthos.truck.ui.pages.ClimatePage(ctl) { go(Page.Main) }
         Page.Quick -> dev.hearthos.truck.ui.pages.QuickPage(app, go, ctl)
         Page.Style -> dev.hearthos.truck.ui.pages.StylePage(app, go)
+        Page.Settings -> dev.hearthos.truck.ui.pages.SettingsPage(app, go)
         Page.Apps -> dev.hearthos.truck.ui.pages.AppsPage(go)
         Page.OpenApps -> dev.hearthos.truck.ui.pages.OpenAppsPage(go)
         Page.Truck -> dev.hearthos.truck.ui.boards.TruckNewPage(app, go)
@@ -377,7 +383,6 @@ private fun OldPage(app: TruckApp, page: Page, go: (Page) -> Unit, back: () -> U
                     Page.Truck3D -> TruckPage(app, go)
                     Page.Codes -> CodesPage(app, go)
                     Page.TripLog -> TripPage(app, go)
-                    Page.Settings -> SettingsPage(app, go)
                     Page.FindData -> FindDataPage(app, go)
                     Page.AllData -> TruckDataPage(app, go)
                     Page.FirstStart -> FirstStartPage(app, go)

@@ -34,6 +34,7 @@ object SettingsSpot {
     val KEYS = setOf(
         "tank", "truck-data", "internet", "style", "door-popup", "stock-bars", "stock-bars-restart", "warnings",
         "home-screen", "shizuku-boot", "shizuku-no-wifi", "stock-bars-back", "updates", "claude", "logs", "hide-bars", "night", "open-on-start", "bar-room", "obd-pause", "theater", "quick-switch",
+        "look", "bluetooth", "devices", "follow-pc", "wallpaper", "text-size", "brightness", "permissions", "store", "apps", "clock", "accounts",
     )
 
     /** The row to open at (taken by the Settings page once it has scrolled there). */

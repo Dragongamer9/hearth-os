@@ -139,13 +139,19 @@ fun Bar(share: Float?, color: Color? = null) {
 fun Row2(name: String, about: String = "", spot: String? = null, control: @Composable RowScope.() -> Unit) {
     val l = LocalLook.current
     // `spot`: the row's key, so a link can open Settings right here (dev.hearthos.truck.ui.pages.openSettings)
-    Row((if (spot != null) Modifier.spot(spot) else Modifier).fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Words(name, 15.sp)
-            if (about.isNotEmpty()) Label(about)
+    // a control that would take more than half the row goes under the words instead of squeezing them into a sliver
+    androidx.compose.ui.layout.Layout({
+        Column { Words(name, 15.sp); if (about.isNotEmpty()) Label(about) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = control)
+    }, (if (spot != null) Modifier.spot(spot) else Modifier).fillMaxWidth().padding(vertical = 10.dp)) { (words, ctl), c ->
+        val gap = 10.dp.roundToPx()
+        val k = ctl.measure(c.copy(minWidth = 0, minHeight = 0))
+        val under = k.width > c.maxWidth / 2
+        val t = words.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = if (under || k.width == 0) c.maxWidth else (c.maxWidth - k.width - gap).coerceAtLeast(0)))
+        val h = if (under) t.height + gap + k.height else maxOf(t.height, k.height)
+        layout(c.maxWidth, h) {
+            if (under) { t.place(0, 0); k.place(0, t.height + gap) } else { t.place(0, (h - t.height) / 2); k.place(c.maxWidth - k.width, (h - k.height) / 2) }
         }
-        Spacer(Modifier.width(10.dp))
-        control()
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(l.line.copy(alpha = 0.5f)))
 }

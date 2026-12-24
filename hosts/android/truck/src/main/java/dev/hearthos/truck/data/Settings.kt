@@ -114,6 +114,13 @@ data class TruckSettings(
     val hearthMoved: Boolean = false,
     /** The layout, bar and colors from before that ("" when there were none); Go back to how it was brings them back. */
     val styleBefore: String = "",
+    /** Follow my PC: the look, colors and wallpaper of one of your PCs (PcFollow); `followPcId`: which ("": the first that's on). */
+    val followPc: Boolean = true,
+    val followPcId: String = "",
+    /** The picture behind everything: "pc" (your PC's, when it has one), "look" (the look's own), "mine" (his own picture). */
+    val wallpaper: String = "pc",
+    /** Quiet: Hearth Truck only says serious warnings out loud. */
+    val quiet: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -131,6 +138,7 @@ data class TruckSettings(
         put("quickBar", quickBar); put("quickPages", quickPages); put("quickSwap", quickSwap)
         put("stockBarsForGood", stockBarsForGood); put("shizukuNoWifi", shizukuNoWifi)
         put("hearthLook", hearthLook); put("hearthMoved", hearthMoved); put("styleBefore", styleBefore)
+        put("followPc", followPc); put("followPcId", followPcId); put("wallpaper", wallpaper); put("quiet", quiet)
     }
 
     companion object {
@@ -171,6 +179,7 @@ data class TruckSettings(
                 quickBar = j.optBoolean("quickBar", d.quickBar), quickPages = j.optBoolean("quickPages", d.quickPages), quickSwap = j.optBoolean("quickSwap", d.quickSwap),
                 stockBarsForGood = j.optBoolean("stockBarsForGood", d.stockBarsForGood), shizukuNoWifi = j.optBoolean("shizukuNoWifi", d.shizukuNoWifi),
                 hearthLook = j.optString("hearthLook", d.hearthLook), hearthMoved = j.optBoolean("hearthMoved", d.hearthMoved), styleBefore = j.optString("styleBefore", d.styleBefore),
+                followPc = j.optBoolean("followPc", d.followPc), followPcId = j.optString("followPcId", d.followPcId), wallpaper = j.optString("wallpaper", d.wallpaper), quiet = j.optBoolean("quiet", d.quiet),
             )
         }
     }
@@ -182,7 +191,7 @@ fun TruckSettings.movedToHearth(): TruckSettings? = if (hearthMoved) null else c
 )
 
 /** One tap: the layout, bar and colors from before Hearth's look, each layout in its own colors again. */
-fun TruckSettings.backToBefore(): TruckSettings = StyleBefore.parse(styleBefore)?.let { copy(layout = it.layout, bar = it.bar, colors = it.colors, hearthLook = "own", styleBefore = "") } ?: this
+fun TruckSettings.backToBefore(): TruckSettings = StyleBefore.parse(styleBefore)?.let { copy(layout = it.layout, bar = it.bar, colors = it.colors, hearthLook = "own", styleBefore = "", followPc = false) } ?: this
 
 /** The settings, kept in `settings.json` the safe way (see [SafeFile]). */
 class SettingsStore(dir: File) {
