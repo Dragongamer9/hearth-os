@@ -193,6 +193,9 @@ pub enum Msg {
     Details,
     /// Quick updates (parts.rs): update, back to the built-in one, try a copy that failed again, and when it's done.
     PartUpdate(String),
+    /// The "Session isn't used yet" card's button, and `--show signin`: Session's page with the question open.
+    SigninOpen,
+    FitSeen(signin_live::Fit),
     SigninAsk,
     SigninCancel,
     SigninConfirm,
@@ -281,6 +284,8 @@ pub struct App {
     pub dlg: Option<Uninst>,
     pub signin_confirm: Option<bool>,
     pub signin_busy: bool,
+    /// What a Chromebook's speakers and touchscreen need (hearth-machine-fit status), looked at when the Store opens.
+    pub fit: signin_live::Fit,
     pub boot_confirm: Option<bool>,
     pub boot_busy: bool,
     pub shown_new: BTreeSet<String>,
@@ -424,6 +429,7 @@ impl App {
             dlg: None,
             signin_confirm: None,
             signin_busy: false,
+            fit: signin_live::Fit::default(),
             boot_confirm: None,
             boot_busy: false,
             shown_new: BTreeSet::new(),
@@ -464,7 +470,7 @@ impl App {
         };
         pad::PAD_LOOK.store(a.pad, std::sync::atomic::Ordering::Relaxed);
         a.read_installed();
-        let mut tasks = vec![a.reconcile(), Task::done(Msg::SysLook(false)), Task::perform(net::off(parts::decky_status), |m| Msg::DeckySeen(m.unwrap_or_default()))];
+        let mut tasks = vec![a.reconcile(), look_fit(), Task::done(Msg::SysLook(false)), Task::perform(net::off(parts::decky_status), |m| Msg::DeckySeen(m.unwrap_or_default()))];
         // Flathub's and AppImageHub's lists and what's installed from them, in the background (one.rs)
         a.one.prefs = prefs::sources();
         a.one.verified_only = a.one.prefs.verified_only;
@@ -524,6 +530,7 @@ impl App {
                 a.menu = true;
                 a.menu_at = 0;
             }
+            Some("signin") => tasks.push(update(&mut a, Msg::SigninOpen)),
             Some(x) if x.starts_with("uninstall:") => tasks.push(update(&mut a, Msg::AskUninstall(x[10..].to_string()))),
             _ => {}
         }
@@ -969,7 +976,11 @@ pub fn done_line(e: &Entry, secs: Option<u64>) -> String {
     if pid == "hearth-session" {
         // Red flag 14: an update that needs signing out says so, before (its page, "Updating…") and after; nothing
         // signs you out by itself.
-        "Installed · check Session updates at sign-in on its Store page".into()
+        if signin_waits() {
+            "Installed, not used yet · press Set up sign-in… once".into()
+        } else {
+            "Installed · used from your next sign-in; nothing signs you out".into()
+        }
     } else if pid == boot_checks::PART {
         // Red flag 14: used from the next restart, after it's turned on (or updated) on its page; nothing restarts.
         "Downloaded · turn it on (or update it) on its Store page; used from your next restart".into()
@@ -1052,38 +1063,64 @@ pub fn signin_installed() -> bool {
 }
 
 /// The live sign-in facts the Session page shows, read again at most every 2 s (a page draws far more often than
-/// that; red flag 19's no CPU at rest): (outdated helper, crash guard on, (all good, the card's line)).
-fn signin_facts() -> (bool, bool, (bool, String)) {
-    static CACHE: Mutex<Option<(std::time::Instant, (bool, bool, (bool, String)))>> = Mutex::new(None);
-    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+/// that; red flag 19's no CPU at rest).
+#[derive(Clone)]
+struct SigninFacts {
+    outdated: bool,
+    blocked: bool,
+    /// All good, and the card's line.
+    line: (bool, String),
+    /// The Store's Session is here and nothing uses it until Set up sign-in… (signin_live::waits).
+    waits: bool,
+}
+static SIGNIN_FACTS: Mutex<Option<(std::time::Instant, SigninFacts)>> = Mutex::new(None);
+
+/// Something just changed (an install, Set up sign-in): the next draw reads it again.
+fn signin_look_again() {
+    *SIGNIN_FACTS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+fn look_fit() -> Task<Msg> {
+    Task::perform(net::off(|| signin_live::fit(parts::copy_dir("hearth-session"))), |f| Msg::FitSeen(f.unwrap_or_default()))
+}
+
+fn signin_facts() -> SigninFacts {
+    let mut c = SIGNIN_FACTS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((at, v)) = c.as_ref() {
         if at.elapsed() < std::time::Duration::from_secs(2) {
             return v.clone();
         }
     }
     let blocked = signin_live::blocked();
-    let v = (
-        signin_installed() && signin_live::outdated(parts::copy_dir("hearth-session").as_deref()),
+    let (now, next) = (signin_live::now(), signin_live::next());
+    let v = SigninFacts {
+        outdated: signin_installed() && signin_live::outdated(parts::copy_dir("hearth-session").as_deref()),
         blocked,
-        signin_live::summary(&signin_live::now(), signin_live::helper_note().as_deref(), &signin_live::next(), blocked),
-    );
+        line: signin_live::summary(&now, signin_live::helper_note().as_deref(), &next, blocked),
+        waits: signin_live::waits(signin_package().is_some(), signin_installed(), &now, &next, signin_live::hands_over()),
+    };
     *c = Some((std::time::Instant::now(), v.clone()));
     v
 }
 
 /// The installed sign-in helper is older than the Session update's (red flag 18: compared live, file to file).
 pub fn signin_outdated() -> bool {
-    signin_facts().0
+    signin_facts().outdated
 }
 
 /// The Store's Session stopped twice at sign-in, so the sign-in helper uses the built-in one (its crash guard).
 pub fn signin_blocked() -> bool {
-    signin_facts().1
+    signin_facts().blocked
 }
 
 /// This sign-in and the next, read live (signin_live.rs): (all good, the plain line for the card).
 pub fn signin_live_line() -> (bool, String) {
-    signin_facts().2
+    signin_facts().line
+}
+
+/// The Store's Session is on this PC, and signing in doesn't use it until Set up sign-in… is pressed once.
+pub fn signin_waits() -> bool {
+    signin_facts().waits
 }
 
 pub fn signin_available() -> bool {
@@ -1251,6 +1288,19 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.say(format!("{} isn't on this PC yet: Get it here.", e.name), true);
             }
         }
+        Msg::FitSeen(f) => a.fit = f,
+        Msg::SigninOpen => {
+            let Some(id) = a.cat.apps.iter().find(|e| !e.test && e.part.as_ref().is_some_and(|p| p.id == "hearth-session")).map(|e| e.id.clone()) else {
+                a.say("Session isn't in the Store's list right now: look for updates, then try again.", true);
+                return Task::none();
+            };
+            let t = a.go(Page::App(id));
+            if !a.signin_busy && signin_available() && !signin_installed() && !signin_locked() {
+                a.signin_confirm = Some(true);
+                a.focus = "signin-confirm".into();
+            }
+            return t;
+        }
         Msg::SigninAsk => {
             if !a.signin_busy && signin_available() && !signin_locked() {
                 a.signin_confirm = Some(!signin_installed());
@@ -1286,6 +1336,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         },
         Msg::SigninDone(result) => {
             a.signin_busy = false;
+            signin_look_again();
             if matches!(&a.page, Page::App(id) if a.entry(id).and_then(|e| e.part.as_ref()).is_some_and(|p| p.id == "hearth-session")) {
                 a.focus = if signin_locked() { "signin-unlock" } else { "signin-action" }.into();
             }
@@ -1294,6 +1345,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Ok(false) => a.say("Your previous sign-in setup will be used the next time you sign in.", false),
                 Err(why) => a.say(why, true),
             }
+            return look_fit();
         }
         Msg::BootAsk(enable) => {
             let can = if enable { boot_checks::copy().is_some() && !boot_checks::built_in() && !boot_checks::foreign() } else { boot_checks::on() };
@@ -1339,7 +1391,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.say(format!("Updating {} to {}…", e.name, pt.version), false);
             }
             let done = if pt.id == "hearth-session" {
-                format!("{} {} was downloaded. On this PC, check Session updates at sign-in before signing out.", e.name, pt.version)
+                format!("{} {} is on this PC: it's used from your next sign-in; nothing signs you out.", e.name, pt.version)
             } else if pt.id == boot_checks::PART {
                 format!("{} {} was downloaded. Turn it on (or update it) below; it's used from your next restart.", e.name, pt.version)
             } else if pt.id == "mantel" {
@@ -1361,6 +1413,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         let v = a.part_version(&e);
                         system::add_history(&format!("{} {v}", e.short), files::now());
                         a.done_now.retain(|d| d.id != id);
+                        signin_look_again();
                         a.done_now.push(DoneNow { id: id.clone(), title: format!("{} {v}", e.short), line: done_line(&e, secs) });
                     }
                     return update(a, Msg::PartDone(id, Ok(said)));
@@ -1579,9 +1632,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::PartDone(id, r) => {
             a.part_busy.remove(&id);
             a.read_installed();
+            signin_look_again();
+            let session = a.entry(&id).and_then(|e| e.part.as_ref()).is_some_and(|p| p.id == "hearth-session");
             match r {
+                Ok(_) if session && signin_waits() => a.say("Session is on this PC, but it isn't used yet: press Set up sign-in… once.", false),
                 Ok(s) => a.say(s, false),
                 Err(s) => a.say(s, true),
+            }
+            if session {
+                return look_fit();
             }
         }
         Msg::Start(id, kind) => {

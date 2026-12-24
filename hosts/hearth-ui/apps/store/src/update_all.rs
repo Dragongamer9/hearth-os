@@ -72,6 +72,7 @@ pub fn run() -> i32 {
                 updated += 1;
                 let note = match e.id.as_str() {
                     "mantel" | "mantel-rust" => "Used from your next sign-in",
+                    "hearth-session" if crate::signin_waits() => "Installed, not used yet: press Set up sign-in… once on its Store page",
                     "hearth-link" | "hearth-session" => "Used after the next restart",
                     "hearth-boot-checks" => "Downloaded: turn it on on its Store page (then used from the next restart)",
                     _ => "Used from its next start",

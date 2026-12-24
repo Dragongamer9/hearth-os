@@ -2145,6 +2145,7 @@ pub fn pad_frame(a: &App) -> E<'_, Msg> {
         Page::Find(w) => find(a, w),
         _ => home(a),
     };
+    let body = view::with_signin_strip(a, body);
     // Looking for updates and every update under way, on top (as with the mouse).
     let body: E<Msg> = match crate::w11::updating_strip(a) {
         Some(strip) => column![container(strip).padding(look::pad(0.0, 0.0, z(16.0), 0.0)), body].into(),

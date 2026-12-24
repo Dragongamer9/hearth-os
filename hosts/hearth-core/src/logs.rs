@@ -213,6 +213,29 @@ tail -n 5 /var/lib/hearth/memory/guard.log 2>/dev/null
 true
 "##;
 
+/// The sound chips, their drivers and the touchscreens, and whether this account can read the system's log at all. An HP
+/// Chromebook's log (Dec 24, 2026) had no speakers and a dead touchscreen, and nothing said which chips it has; its
+/// kernel messages were all "No entries", which was the account not being allowed to read them. ($SYS: tests.)
+const HARDWARE_SH: &str = r##"
+SYS=${SYS:-/sys}
+echo "maker: $(cat "$SYS/class/dmi/id/sys_vendor" 2>/dev/null) | model: $(cat "$SYS/class/dmi/id/product_name" 2>/dev/null) | family: $(cat "$SYS/class/dmi/id/product_family" 2>/dev/null) | firmware: $(cat "$SYS/class/dmi/id/bios_vendor" "$SYS/class/dmi/id/bios_version" 2>/dev/null | tr '\n' ' ')"
+echo "--- sound cards"; cat /proc/asound/cards 2>/dev/null || echo "none"
+for d in "$SYS"/bus/pci/devices/*; do
+  case "$(cat "$d/class" 2>/dev/null)" in 0x0401*|0x0403*|0x0480*) echo "sound chip ${d##*/}: $(cat "$d/vendor"):$(cat "$d/device"), driver $(basename "$(readlink "$d/driver" 2>/dev/null)")";; esac
+done
+for i in DLGS7219 10EC5682 RTL5682 10134242 MX98357A MX98360A RTL1015 RTL1019 NAU88 ESSX83 CSC35 TIAS; do
+  for d in "$SYS"/bus/acpi/devices/$i*; do [ -e "$d" ] && echo "amplifier or headphone chip: ${d##*/} (status $(cat "$d/status" 2>/dev/null))"; done
+done
+grep -hsE 'snd|sof' /etc/modprobe.d/*.conf | sed 's/^/option: /'
+echo "--- touchscreens and touchpads (I2C)"
+for d in "$SYS"/bus/i2c/devices/i2c-*:*; do [ -e "$d" ] && echo "${d##*/}: driver $([ -e "$d/driver" ] && basename "$(readlink -f "$d/driver")" || echo 'none: nothing runs it')"; done
+echo "--- the kernel's words about them (this boot)"
+k=$(journalctl -k -b --no-pager -o short 2>/dev/null | grep -v '^-- ')
+if [ -n "$k" ]; then echo "$k" | grep -iE 'snd|sof-|sound|hdaudio|i2c_hid|elants|raydium|goodix|touch' | tail -60
+else echo "this account can't read the system's log, so the kernel's messages above and below are missing (groups: $(id -Gn); the log's folder: $(ls -ldn /var/log/journal/*/ 2>&1 | head -3 | tr '\n' ';'); systemd-journal is group $(getent group systemd-journal | cut -d: -f3))"; fi
+true
+"##;
+
 /// Sleep: whether the device really sleeps (and reaches the processor's deepest state, s0i3 on AMD, where the fans
 /// stop and the battery barely drops) or only turns the screen off; who handles the power button (logind, Hearth,
 /// Handheld Daemon's powerbuttond, Steam's); who holds sleep off; what can wake it and what did; the last sleeps
@@ -664,6 +687,7 @@ pub fn report(version: &str) -> String {
         echo; echo '--- outputs'; pactl list short sinks 2>&1; echo; echo '--- what is playing'; pactl list short sink-inputs 2>&1; \
         echo; echo '--- priority of the sound programs'; ps -eLo pid,cls,rtprio,ni,comm 2>/dev/null | grep -E 'pipewire|wireplumber|data-loop' | head -12; \
         echo; echo '--- sound messages (this boot)'; journalctl --user -b --no-pager -o short -u pipewire -u pipewire-pulse -u wireplumber 2>&1 | grep -viE 'SEND_OBJECT_MESSAGE' | tail -40"));
+    section("Sound and touch hardware", sh(&format!("{{ {HARDWARE_SH} }}")));
     section("Bluetooth", sh("bluetoothctl devices; bluetoothctl show | grep -E 'Powered|Discoverable|Pairable'"));
     section("System journal: controllers, power, display (this boot)", cap(&sh("journalctl -b --no-pager -n 400 -u inputplumber -u hhd -u steamos-manager -u powerstation -u bluetooth -u tuned -u tuned-ppd"), 80_000));
     section("System journal: errors (this boot)", cap(&without_dump_details(&sh("journalctl -b --no-pager -p err -n 400")), 80_000));
@@ -872,6 +896,25 @@ mod tests {
         let o = without_dump_details(j);
         assert!(o.contains("dumped core") && o.contains("#0 a") && o.contains("something else"));
         assert!(!o.contains("Module libz") && o.contains("2 lines of the crash dump left out"));
+    }
+    #[test]
+    fn logs_name_the_sound_chips_and_dead_touchscreens() {
+        let d = tempfile::tempdir().unwrap();
+        let put = |p: &str, t: &str| {
+            let f = d.path().join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, t).unwrap();
+        };
+        put("class/dmi/id/sys_vendor", "HP\n");
+        for (k, v) in [("class", "0x040100"), ("vendor", "0x8086"), ("device", "0x3198")] {
+            put(&format!("bus/pci/devices/0000:00:0e.0/{k}"), v);
+        }
+        put("bus/acpi/devices/DLGS7219:00/status", "15\n");
+        put("bus/i2c/devices/i2c-GTCH7503:00/name", "x");
+        let out = sh(&format!("SYS='{}'; {HARDWARE_SH}", d.path().display()));
+        for want in ["maker: HP", "0000:00:0e.0: 0x8086:0x3198", "DLGS7219:00 (status 15)", "i2c-GTCH7503:00: driver none"] {
+            assert!(out.contains(want), "{want} not in {out}");
+        }
     }
     #[test]
     fn fits_without_losing_hearths_log() {
