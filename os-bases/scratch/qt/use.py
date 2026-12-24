@@ -349,7 +349,7 @@ if check('the looks are there to pick', p is not None, pc.words[:300]):
 p = pc.scroll_to('Accent colour', pc.w * 0.6, pc.h * 0.6)
 pc.see('hearth-scratch-use-09a-accent')
 if check('the accent and the wallpapers are there to pick', p is not None, pc.words[:400]):
-    for what, spots in (('accent', [(pc.w * x, p[1] + 10) for x in (0.78, 0.81, 0.84, 0.75, 0.87)]), ('wallpaper', [(pc.w * x, p[1] - dy) for dy in (90, 130, 60) for x in (0.45, 0.58)])):
+    def picks(what, spots):
         before = after = pc.run(kept)[0]
         for x, y in spots:
             pc.click(x, y)
@@ -359,6 +359,15 @@ if check('the accent and the wallpapers are there to pick', p is not None, pc.wo
                 break
         check('a click picks another %s, and it\'s kept' % what, after != before and '"%s"' % what in after, after[:300])
         pc.see('hearth-scratch-use-09a-' + what)
+    picks('accent', [(pc.w * x, p[1] + 10) for x in (0.78, 0.81, 0.84, 0.75, 0.87)])
+    # The Wallpaper row (just above the accent) opens its pictures below it.
+    pc.click(pc.w * 0.6, p[1] - 68)
+    time.sleep(3)
+    pc.see('pages/walls')
+    w = pc.where('show up here too', left=pc.w * 0.3)
+    check('the wallpapers open under their row', w is not None, pc.words[:400])
+    if w:
+        picks('wallpaper', [(pc.w * x, w[1] + dy) for dy in (90, 200) for x in (0.58, 0.72, 0.44)])
 pc.key('alt-f4')
 time.sleep(2)
 pc.see('hearth-scratch-use-09c-new-look')
