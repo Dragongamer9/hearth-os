@@ -115,10 +115,16 @@ acl = pc.run('udevadm settle -t 10; hearth-devicecheck access 1000 yes')
 check('the graphics, sound and pads are handed to them by name (udev and logind), and no disk, keyboard or mouse is', acl[1] == 0, acl[0])
 # A USB keyboard whose raw side a rule hands out by its maker's number (as a G510's was): it stays nobody's.
 pc.run('mkdir -p /run/udev/rules.d; echo \'KERNEL=="hidraw*", ATTRS{idVendor}=="0627", TAG+="uaccess"\' > /run/udev/rules.d/60-t-raw.rules; udevadm control --reload')
-pc.monitor('device_add usb-kbd,id=tkbd,bus=xhci.0', 1)
-pc.until('ls /dev/hidraw*', 15)
-# (and again when udev looks at it a second time: then it gave the rights by a tag that had been taken away)
-raw = pc.run('udevadm settle -t 10; for i in 1 2 3; do udevadm trigger --action=add --subsystem-match=hidraw --subsystem-match=input; udevadm settle -t 10; done; for h in /dev/hidraw*; do udevadm info --query=property --name=$h | grep TAGS; done; hearth-devicecheck access 1000 yes')
+# Twelve times over: udev got it wrong one time in three, on a device it had no record of.
+raw = ('it never showed up', 1)
+for _ in range(12):
+    pc.monitor('device_add usb-kbd,id=tkbd,bus=xhci.0', 0.3)
+    pc.until('ls /dev/hidraw*', 15, 0.2)
+    raw = pc.run('udevadm settle -t 10; for h in /dev/hidraw*; do udevadm info --query=property --name=$h | grep TAGS; done; hearth-devicecheck access 1000 yes')
+    if raw[1] or not re.search(r'^TAGS=.*:uaccess:', raw[0], re.M):
+        break
+    pc.monitor('device_del tkbd', 0.3)
+    pc.until('! ls /dev/hidraw*', 15, 0.2)
 check('a USB keyboard\'s raw side isn\'t theirs, even when a rule asks for it', raw[1] == 0 and re.search(r'^TAGS=.*:uaccess:', raw[0], re.M) and not re.search(r'^CURRENT_TAGS=.*:uaccess:', raw[0], re.M), raw[0])
 pc.monitor('device_del tkbd', 1)
 pc.run('rm -f /run/udev/rules.d/60-t-raw.rules; udevadm control --reload; udevadm settle -t 10')

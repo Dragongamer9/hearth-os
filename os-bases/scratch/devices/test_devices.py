@@ -85,13 +85,11 @@ class Sound(unittest.TestCase):
 class InputRights(unittest.TestCase):
     """parts.d/98-input-rights.sh: which rules stop the build."""
 
-    SEAT = 'TAG=="uaccess", ENV{HEARTH_NOBODYS}!="1", ENV{MAJOR}!="", RUN{program}+="/usr/lib/elogind/elogind-uaccess-command %N $env{ID_SEAT}"'
-
     def stopped(self, name, rule):
         with tempfile.TemporaryDirectory() as r:
             d = r + '/usr/lib/udev/rules.d'
             os.makedirs(d)
-            for n, text in (('72-hearth-only-pads.rules', '# ours'), ('73-seat-late.rules', self.SEAT), (name, rule)):
+            for n, text in (('72-hearth-only-pads.rules', '# ours'), (name, rule)):
                 with open(d + '/' + n, 'w') as f:
                     f.write(text + '\n')
             p = subprocess.run(['bash', '-euo', 'pipefail', '-c', '. "$1"', 'x', HERE + '/../parts.d/98-input-rights.sh'], env=dict(os.environ, root=r), stdout=subprocess.PIPE)
@@ -108,10 +106,21 @@ class InputRights(unittest.TestCase):
         self.assertTrue(self.stopped('83-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
         self.assertTrue(self.stopped('60-x.rules', 'KERNEL=="hidraw*", MODE="0666"'))
         with open(HERE + '/udev/72-hearth-only-pads.rules') as f:
-            self.assertIn('KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess", ENV{HEARTH_NOBODYS}="1"\n', f.read())
-        # rights given by a tag alone, which udev can still see after it was taken away (Dec 24, 2026)
-        self.assertTrue(self.stopped('73-seat-late.rules', self.SEAT.replace('ENV{HEARTH_NOBODYS}!="1", ', '')))
-        self.assertTrue(self.stopped('73-seat-late.rules', '# nothing'))
+            self.assertIn('KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess"', f.read())
+
+    def test_what_gives_the_rights_obeys_the_mark(self):
+        rule = 'TAG=="uaccess", ENV{MAJOR}!="", RUN{program}+="/usr/lib/elogind/elogind-uaccess-command %N $env{ID_SEAT}"'
+        self.assertTrue(self.stopped('73-seat-late.rules', rule))
+        with open(HERE + '/../parts.d/60-devices.sh') as f:
+            sed = [l.split("'")[1] for l in f if l.startswith('sed') and 'HEARTH_NOBODYS' in l][0]
+        for r in (rule, 'TAG=="uaccess", ENV{MAJOR}!="", RUN{builtin}+="uaccess"'):
+            made = subprocess.run(['sed', '-E', sed], input=r, stdout=subprocess.PIPE, text=True).stdout
+            self.assertIn('ENV{HEARTH_NOBODYS}!="1", RUN{', made)
+            self.assertFalse(self.stopped('73-seat-late.rules', made))
+        with open(HERE + '/udev/72-hearth-only-pads.rules') as f:
+            for l in f:
+                if 'TAG-="uaccess"' in l and not l.startswith('#'):
+                    self.assertIn('ENV{HEARTH_NOBODYS}="1"', l)
 
     def raw(self, says, number='0003:00002DC8:00005200'):
         """What raw-types-keyboard answers about a device with this descriptor."""

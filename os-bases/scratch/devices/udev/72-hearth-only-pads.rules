@@ -2,10 +2,9 @@
 # type or click on: a program that can read a keyboard's or a mouse's device can read a password as it's typed. The window
 # manager gets those from logind, for the screen in front only. After every rule that hands something out, before 73-seat-late
 # gives the rights. A device that is several things at once (a keyboard that says it's a controller too) counts as a keyboard.
-# Taking the tag back isn't enough: udev's own TAG=="uaccess" can still see a tag that was taken away (systemd 257: it looks at every
-# tag a device ever had when it hasn't read its record), and 73-seat-late then gave the rights anyway. So it's marked too
-# (HEARTH_NOBODYS), and 73-seat-late gives nothing to what is marked (parts.d/60-devices.sh; 98-input-rights.sh makes sure).
 # The power and volume buttons reach Mantel through the window manager's own keys.
+# Taking the tag away isn't enough: for a device it has no record of yet, udev goes by the tags it ever had, and gave a keyboard's
+# rights anyway 14 times in 40. So it's marked HEARTH_NOBODYS too, and 73-seat-late looks at that (parts.d/60-devices.sh).
 # The raw side (hidraw) of a keyboard you type on is nobody's either, whoever made it: a G510 is its keys, its G-keys and its screen
 # under one number (70-hearth-g15), and some controllers' makers (60-hearth-controllers) are in keyboards too. Such a part says
 # it's a keyboard itself (USB's "boot keyboard", protocol 1); the G-keys, the screen and controllers are other parts.

@@ -19,6 +19,8 @@ cp "$here"/devices/udev/*.rules "$root/usr/lib/udev/rules.d/"
 for r in os/system_files/usr/lib/udev/rules.d/{70-hearth-backlight,70-hearth-g15} os-bases/peppermint/system_files/usr/lib/udev/rules.d/{50-hearth-handheld-wakeup,71-hearth-motion}; do
   cp "$here/../../$r.rules" "$root/usr/lib/udev/rules.d/"
 done
+# What gives the rights obeys the mark 72-hearth-only-pads.rules leaves on keyboards and mice (it says why).
+sed -i -E 's/^TAG=="uaccess", ENV\{MAJOR\}!="", /&ENV{HEARTH_NOBODYS}!="1", /' "$root/usr/lib/udev/rules.d/73-seat-late.rules"
 # Never tagged in the first place, too (72-hearth-only-pads.rules says why): the G15's ordinary keys, and a keyboard or mouse that
 # says it's a controller as well.
 sed -i '/ATTRS{idProduct}=="c221|c226"/d; /Logitech Gaming Keyboard Gaming Keys/d' "$root/usr/lib/udev/rules.d/70-hearth-g15.rules"
@@ -27,8 +29,6 @@ grep -q 'ID_INPUT_KEYBOARD' "$root/usr/lib/udev/rules.d/70-uaccess.rules" || { e
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/systemd-hwdb" --usr --root="$root" update
 [ -s "$root/usr/lib/udev/hwdb.bin" ] || { echo "error: the hardware database wasn't made"; exit 1; }
 rm -rf "$root/usr/lib/udev/hwdb.d"; mkdir -p "$root/usr/lib/udev/hwdb.d"
-# What 72-hearth-only-pads.rules marked as nobody's (keyboards, mice, their raw side) gets no rights, whatever its tags say.
-sed -i 's/^TAG=="uaccess", ENV{MAJOR}/TAG=="uaccess", ENV{HEARTH_NOBODYS}!="1", ENV{MAJOR}/' "$root/usr/lib/udev/rules.d/73-seat-late.rules"
 # (udev's own way, or logind's program for it, elogind's 73-seat-late: whichever was put in last)
 grep -qs 'uaccess' "$root/usr/lib/udev/rules.d/70-uaccess.rules" && {
   grep -rqs 'RUN{builtin}+="uaccess"' "$root/usr/lib/udev/rules.d/" || {
