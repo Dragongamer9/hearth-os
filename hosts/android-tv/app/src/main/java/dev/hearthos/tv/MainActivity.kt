@@ -31,7 +31,13 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .addPathHandler("/appicon/", AppIcons.Handler(this)).build()
+            .addPathHandler("/appicon/", AppIcons.Handler(this))
+            // Follow my PC: the PC's wallpaper, and the printer camera's picture (PcFollow).
+            .addPathHandler("/pc/") { path ->
+                val f = PcFollow.file(this, path.substringBefore('?').trim('/'))
+                if (f == null) WebResourceResponse("image/jpeg", null, 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                else WebResourceResponse("image/jpeg", null, java.io.ByteArrayInputStream(f.readBytes()))
+            }.build()
         web = WebView(this)
         web.setBackgroundColor(0xFF171A21.toInt())
         web.isFocusable = true
