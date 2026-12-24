@@ -493,6 +493,9 @@ def looks():
         time.sleep(2)
         shot('scale-%d-list' % percent)
         o = pc.where('%d%%' % percent) or pc.where('%d %%' % percent) or pc.where(str(percent))
+        if not o:       # (further down the list, on a screen this full)
+            pc.scroll(pc.w * 0.7, pc.h * 0.6, 3)
+            o = pc.find('%d%%' % percent, left=pc.w * 0.4)
         if not check('%d %% is there to pick' % percent, o is not None, pc.words[:500]):
             pc.key('esc')
             break
