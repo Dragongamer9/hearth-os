@@ -76,6 +76,9 @@ losetup services
 flock services
 logger services
 lscpu services
+setsid have
+renice have
+env have
 pactl services
 paplay services PulseAudio's player; Mantel uses pw-play first
 pw-play services

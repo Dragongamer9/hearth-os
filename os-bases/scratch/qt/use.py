@@ -600,7 +600,10 @@ if restart():
     pc.see('hearth-scratch-use-21-by-itself')
     check('and no window asks for a password', pc.run('pgrep -f gcr-prompter')[1] != 0 and not pc.shows('keyring', 'Unlock'), pc.words[:300])
     check('the lock screen opens after it', unlock(NEW))
-    check('and the saved passwords with it', saved() == SECRET, saved())
+    # (asked without opening its window; the screen opens first, then they do: working out the key takes a moment)
+    OPEN = as_me('busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/login org.freedesktop.Secret.Collection Locked | grep -q false')
+    check('and the saved passwords with it', pc.until(OPEN, 15), pc.run('grep -h gkr-pam /run/log/*.log | tail -5; ps -u %s -o args= | grep keyring' % ME)[0])
+    check('an app gets what it saved', saved() == SECRET, saved())
     # ---- a keyring that's stuck doesn't keep them out: at the lock screen, then at the login screen
     pc.run('pkill -STOP -u %s -f gnome-keyring-daemon' % ME)
     check('a stuck keyring: the lock screen still opens', unlock(NEW))

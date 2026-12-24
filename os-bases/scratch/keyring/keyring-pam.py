@@ -101,10 +101,24 @@ def daemon(*how, password=None):
         raise SystemExit('WRONG: the keyring didn\'t start: ' + str(os.listdir(RUN)))
 
 
+def whole():
+    """Whether the keyring's file is there with all of its start (its name, times, settings and rounds)."""
+    try:
+        with open(FILE, 'rb') as f:
+            b = f.read()
+    except OSError:
+        return False
+    return b.startswith(b'GnomeKeyring\n\r\0\n') and len(b) > 24 and len(b) >= 20 + 4 + int.from_bytes(b[20:24], 'big') + 24 + 12
+
+
 def well():
     daemon('--unlock', password=RIGHT)
-    if not os.path.exists(FILE):
-        raise SystemExit('WRONG: no login.keyring was made')
+    # (the daemon says it's up, makes an empty file to hold the name, works out its key, and only then writes it)
+    end = time.time() + 30
+    while time.time() < end and not whole():
+        time.sleep(0.1)
+    if not whole():
+        raise SystemExit('WRONG: no whole login.keyring was made in 30 s: ' + (str(os.path.getsize(FILE)) + ' bytes' if os.path.exists(FILE) else 'no file'))
 
 
 def stuck():

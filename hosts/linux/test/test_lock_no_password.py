@@ -39,6 +39,17 @@ class TheLockScreen(unittest.TestCase):
         self.assertIn('unix_chkpwd', command_of('chk'))
         self.assertRegex(QML, r'onExited: \(code, status\) => \{\s*if \(code === 0 && root\.me !== ""\) \{[^}]*root\.locked = false;[^}]*\}\s*else pam\.start\(\);')
 
+    def test_the_saved_passwords_open_with_it_and_never_hold_the_lock(self):
+        """Dec 24, 2026: after signing in by itself, unlocking left the saved passwords shut (the helper doesn't tell PAM)."""
+        self.assertRegex(QML, r'if \(code === 0 && root\.me !== ""\) \{ root\.openPasswords\(root\.typed\);[^}]*root\.locked = false;')
+        part = QML[QML.index('function openPasswords('):QML.index('id: keyringLate;') + 200]
+        part = part[:part.index('// Whether this account')]
+        self.assertIn('if (word === "") return;', part)
+        self.assertIn('keyringPam.respond(', part)
+        self.assertIn('keyringPam.abort()', part)
+        for never in ('root.locked', 'root.busy', 'root.message'):
+            self.assertNotIn(never, part, 'what the keyring says never touches the lock')
+
     def test_logind_unlock_unlocks(self):
         self.assertIn('.Session.Unlock (', QML)
 

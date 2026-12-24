@@ -11,7 +11,7 @@ import re
 import sys
 
 RUNS = {"run", "Popen", "check_output", "check_call", "call", "sh", "_run", "run_cmd", "out", "execvp", "execvpe", "which", "have", "_which", "has"}
-QML = re.compile(r'(?:command:|execDetached\(|exec\()\s*\[\s*"([^"]+)"')
+QML = re.compile(r'(?:command\s*[:=]|execDetached\(|exec\()\s*\[\s*"([^"]+)"')
 SH = re.compile(r"command -v ([\w.+-]+)")
 
 

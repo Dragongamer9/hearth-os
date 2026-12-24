@@ -156,10 +156,27 @@ Scope {
         command: ["sh", "-c", "for c in /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/libexec/unix_chkpwd; do [ -x \"$c\" ] && exec \"$c\" \"$0\" nullok; done; cat >/dev/null; exit 9", root.me]
         onStarted: { chk.write(chk.payload + "\u0000"); chk.payload = ""; chk.stdinEnabled = false; }
         onExited: (code, status) => {
-            if (code === 0 && root.me !== "") { root.busy = false; root.locked = false; root.typed = ""; }
+            if (code === 0 && root.me !== "") { root.openPasswords(root.typed); root.busy = false; root.locked = false; root.typed = ""; }
             else pam.start();
         }
     }
+    // The helper above only says yes or no, so the saved passwords (GNOME Keyring, which PAM's "login" opens) never heard the
+    // password: after signing in by itself they stayed shut however often you unlocked, and every app waited on them. PAM hears
+    // it now, after the screen is open already: whatever it answers, or if it never does, changes nothing about the lock.
+    function openPasswords(word) {
+        if (word === "") return;
+        if (keyringPam.active) keyringPam.abort();
+        keyringPam.word = word;
+        if (keyringPam.start()) keyringLate.restart(); else keyringPam.word = "";
+    }
+    PamContext {
+        id: keyringPam
+        property string word: ""
+        onPamMessage: { if (keyringPam.responseRequired) { const w = keyringPam.word; keyringPam.word = ""; keyringPam.respond(w); } }
+        onCompleted: { keyringPam.word = ""; keyringLate.stop(); }
+        onError: { keyringPam.word = ""; keyringLate.stop(); }
+    }
+    Timer { id: keyringLate; interval: 20000; onTriggered: { keyringPam.word = ""; if (keyringPam.active) keyringPam.abort(); } }
     // Whether this account has a password at all (an empty one passes the helper): when it doesn't, the lock screen
     // says "No password: press Enter" instead of asking for one.
     property bool noPassword: false
