@@ -514,7 +514,8 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Nothing => {}
         Msg::Begin => {
             a.go(At::Welcome);
-            return welcome(a);
+            let full = if app::flag("--window") { Task::none() } else { window::latest().and_then(|id| window::set_mode(id, window::Mode::Fullscreen)) };
+            return Task::batch([full, welcome(a)]);
         }
         // The full list opens at the zone that's picked.
         Msg::ToZone => {
@@ -647,7 +648,12 @@ fn scan(a: &mut App) -> Task<Msg> {
 
 fn heard(a: &mut App, e: Event, used: bool) -> Task<Msg> {
     match e {
-        Event::Window(window::Event::Opened { size, .. } | window::Event::Resized(size)) => a.size = size,
+        Event::Window(window::Event::Opened { size, .. } | window::Event::Resized(size)) => {
+            a.size = size;
+            if stops::telling() {
+                println!("size {:.0} {:.0}", size.width, size.height);
+            }
+        }
         Event::Keyboard(KEvent::KeyPressed { key, modifiers, repeat, text, .. }) => {
             a.using = Using::Keys;
             if a.at == At::Splash {
@@ -1024,8 +1030,10 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let mut w = app::window("hearth-install", (1280.0, 800.0), (640.0, 480.0));
-    // the only thing on the installer's screen
-    w.fullscreen = !app::flag("--window");
+    // The only thing on the installer's screen. There the window manager's own rule fills the screen by switching: a window that
+    // asked for it itself before was switched back to a small one. So it's asked for once it's up (Msg::Begin), which can only
+    // turn it on. Pictures ask at once.
+    w.fullscreen = app::arg("--show").is_some() && !app::flag("--window");
     iced::application(App::new, update, pages::view).title("Install Hearth OS").subscription(subscription).theme(theme).window(w).default_font(app::INTER).run()
 }
 
