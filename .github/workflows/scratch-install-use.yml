@@ -1,6 +1,6 @@
 # Hearth from scratch: the installer used in virtual PCs, with a keyboard, a controller, a finger and a mouse, each alone
-# (tests.d/72-install-screens.sh), quickly: a system an earlier run built, with this branch's programs and the session
-# worker's newest put over it (merged only here, never pushed). scratch-base.yml is what counts.
+# (tests.d/72-install-screens.sh), quickly: a system an earlier run built, with this branch's
+# programs put over it. scratch-base.yml is what counts.
 name: Hearth from scratch, the installer used
 on:
   workflow_dispatch:
@@ -9,8 +9,6 @@ on:
     paths: ['os-bases/scratch/install/app/src/**', 'os-bases/scratch/install/test/**', 'os-bases/scratch/session/drive_install.py', 'os-bases/scratch/tests.d/72-install-screens.sh', '.github/workflows/scratch-install-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-install-use, cancel-in-progress: true }
-env:
-  RUN: "51420151393"
 jobs:
   use:
     runs-on: ubuntu-24.04
@@ -18,47 +16,21 @@ jobs:
     strategy: { fail-fast: false, matrix: { how: [keys, pad, touch, mouse] } }
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - name: With the session worker's newest
-        run: |
-          git config user.name test; git config user.email test@example.invalid; mine=$(git rev-parse HEAD)
-          git merge -q -X ours origin/hearth/scratch-session -m "only in this test" || { git status --short | grep -E '^(U|.U|AA|DD)' || true; git checkout -q --ours . ; }
-          git checkout -q "$mine" -- os-bases/scratch/install os-bases/scratch/session/drive_install.py os-bases/scratch/tests.d/72-install-screens.sh
-          git log --oneline -1 origin/hearth/scratch-session; grep -rl '^<<<<<<<' os-bases/scratch || true
-      - name: Tools
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
-          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm cpio musl-tools dosfstools libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter >/dev/null
-          rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: actions/cache/restore@v4
-        with: { path: os-bases/scratch/install/app/target, key: "install-app-none", restore-keys: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-" }
-      - name: The system, with today's programs in it
+      - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh run download "$RUN" -n hearth-scratch -D got; [ -d got/out ] && mv got/out out || mv got out; ls -la out
-          s=os-bases/scratch; r=out/root; mkdir -p $r out/boot
-          (cd $r && gzip -dc ../initramfs.cpio.gz | sudo cpio -id --quiet -u 2>/dev/null || true); rm -f out/initramfs.cpio.gz; sudo chown "$USER" $r; ls $r
+          SYSTEM_RUN="$(tr -dc 0-9 < os-bases/scratch/install/SYSTEM-FROM)" os-bases/scratch/ci-system.sh out
+          rustup target add x86_64-unknown-uefi; s=os-bases/scratch; r=out/root; t=target/x86_64-unknown-linux-musl/release
           cargo build -q --release --manifest-path $s/init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target
           cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
-          cargo build -q --release --manifest-path $s/install/app/Cargo.toml
-          t=target/x86_64-unknown-linux-musl/release; cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI
-          sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -e "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/"; fi; done
-          sudo cp $s/install/app/target/release/hearth-install-app $r/bin/
-          sudo mkdir -p $r/usr/libexec/{hearth,nimbus} $r/usr/share/hearth/{stage,first-start,greeter} $r/etc/{pam.d,hearth/services,elogind}
-          sudo install -m755 $s/session/{hearth-greeter-start,hearth-stage} $r/usr/libexec/hearth/; sudo install -m755 $s/session/nimbus-autologin $r/usr/libexec/nimbus/
-          sudo cp -a $s/session/stage/. $r/usr/share/hearth/stage/; sudo cp $s/session/first-start/*.qml $r/usr/share/hearth/first-start/
-          for d in greeter first-start; do sudo cp os/system_files/usr/share/hearth/greeter/Login.qml $r/usr/share/hearth/$d/; done
-          sudo install -m644 $s/session/pam.d/* $r/etc/pam.d/; sudo install -m644 $s/session/logind.conf $r/etc/elogind/
-          for f in $s/services/{dbus,logind,polkit,login,syslog}.service; do sudo install -m644 "$f" $r/etc/hearth/services/; done
-          sudo install -m755 hosts/linux/session/nimbus-session hosts/linux/session/nimbus-mode $r/bin/
-          grep -q XKB_CONFIG_ROOT $r/usr/libexec/hearth/hearth-greeter-start || sudo sed -i '2i export XKB_CONFIG_ROOT=/usr/share/X11/xkb' $r/usr/libexec/hearth/hearth-greeter-start $r/bin/nimbus-session
-          # (the Mantel part's newest has Inter with a file for each weight; the system of that run has the one file)
-          v=$(find $r/usr/share/fonts -name 'Inter-opsz_wght.ttf'); [ -z "$v" ] || { fc-list | grep -i '/inter' | cut -d: -f1 | sort -u | xargs -r -I{} sudo cp {} "$(dirname "$v")/"; sudo rm "$v"; ls "$(dirname "$v")" | grep -ci inter; }
-          sudo mksquashfs $r system.sqfs -all-root -comp zstd -Xcompression-level 5 -noappend -quiet; sudo chown "$USER" system.sqfs; ls -la system.sqfs; sudo rm -rf "${r:?}"; df -h . | tail -1
+          sudo apt-get install -y -qq libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config >/dev/null
+          cargo build -q --release --manifest-path $s/install/app/Cargo.toml; sudo cp $s/install/app/target/release/hearth-install-app $r/bin/
+          sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -e "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
+          cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; touch out/initramfs.cpio.gz; df -h . | tail -1
       - name: Used
-        run: SYSTEM="$PWD/system.sqfs" bash os-bases/scratch/tests.d/72-install-screens.sh out ${{ matrix.how }}
+        run: |
+          if bash os-bases/scratch/tests.d/72-install-screens.sh out ${{ matrix.how }} > used.log 2>&1; then echo "::notice title=${{ matrix.how }}::$(tail -1 used.log)"; grep 'answered every' used.log || true
+          else cat used.log; { grep -a WRONG used.log; tail -25 used.log; } | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=${{ matrix.how }}::/"; echo; exit 1; fi
       - name: On the draft release hearth-scratch-pictures
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
