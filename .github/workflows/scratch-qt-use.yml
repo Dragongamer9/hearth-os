@@ -8,12 +8,12 @@ on:
     paths: ['.github/workflows/scratch-qt-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-qt-use, cancel-in-progress: true }
-env: { RUN: "51602715018" }   # try 9 (files passed in 51620972182, people and sleep in 51602489011: put them back when their files change)
+env: { RUN: "51635336125" }   # try 10 (files, work, people and sleep passed in 51635336125: put them back when their files change)
 jobs:
   use:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
-    strategy: { fail-fast: false, matrix: { what: ["34-qt-day work", "34-qt-day looks"] } }
+    strategy: { fail-fast: false, matrix: { what: ["34-qt-day looks"] } }
     name: "use: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +40,12 @@ jobs:
           cargo build -q --release --manifest-path $s/qt/answers/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target && mkdir -p "$over/bin" && install -m755 target/x86_64-unknown-linux-musl/release/hearth-ask-file "$over/bin/"
           cargo build -q --release --manifest-path $s/init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target && install -m755 target/x86_64-unknown-linux-musl/release/hearth-{drives,people} "$over/bin/"
           mkdir -p "$over/etc" && sudo cat out/root/etc/bash.bashrc > "$over/etc/bash.bashrc" && root="$over" bash -c "$(sed -n "/^grep -qs 'Hearth: the prompt'/,/^P$/p" $s/parts.d/50-apps.sh)"
+          # Hearth Settings, changed here too (Ubuntu's glibc is Hearth's version)
+          sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null
+          set -o pipefail
+          { cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings-app --target-dir target-ui && cargo build --release --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings-app --target-dir target-ui; } > app.log 2>&1 || { grep -aE -A9 '^error|panicked|FAILED' app.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=settings::/'; exit 1; }
+          grep -a 'test result' app.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=settings::/'
+          mkdir -p "$over/usr/libexec/hearth/apps"; install -m755 target-ui/release/hearth-settings-app "$over/usr/libexec/hearth/apps/"; rm -rf target-ui
           (cd "$over" && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz && cat over.gz | sudo tee -a out/initramfs.cpio.gz >/dev/null && ls -la out | head -20
       - name: Used
         env: { WHAT: "${{ matrix.what }}" }
