@@ -1094,6 +1094,18 @@
    "do": "app",
    "timeout": 40,
    "cmd": "echo \"== who\"; id; date; uptime; echo \"== props\"; getprop | grep -i -E 'adb|debuggable|usb.config|navigationbar'; echo \"== settings\"; settings get global adb_enabled; settings get global adb_wifi_enabled; echo \"== port\"; cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | grep -i ':15B3' | head; (echo | nc -w 2 127.0.0.1 5555 >/dev/null 2>&1 && echo open || echo shut-or-no-nc); echo \"== key\"; D=/data/data/dev.hearthos.truck/files; ls -l $D $D/adb* 2>/dev/null | head -40; echo \"== settings kept\"; grep -o -h -E '\"(shizukuNoWifi|shizukuAtStart|stockBarsForGood|stockBarsOffAtRestart|overlayBar|hearthLook|layout)\" *: *[^,}]*' $D/*.json 2>/dev/null; echo \"== log\"; cat $D/*/truck.log.1 $D/truck.log.1 $D/*/truck.log $D/truck.log 2>/dev/null | grep -i -E 'shizuku|fix for good|stock bars|adb|started|CRASH' | cut -c1-260 | tail -60"
+  },
+  {
+   "id": "bars-src3",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "id; uptime; echo \"== prop\"; getprop | grep -i -E 'navigationbar|navbar|qemu.hw|mainkeys'; echo \"== keeper\"; ps -A -o PID,PPID,USER,ELAPSED,ARGS 2>/dev/null | grep -i -E 'navigationbar|KEEPER|hearthos' | grep -v grep | cut -c1-200; echo \"== ui\"; ps -A -o PID,ELAPSED,ARGS | grep -i -E 'systemui|eventcenter|customerui|btsuite' | cut -c1-160; dumpsys window windows 2>/dev/null | grep -E 'Window #.*(Navigation|StatusBar|Taskbar|bar)' | cut -c1-160; dumpsys window displays 2>/dev/null | grep -i -E 'navigationBars|mHasNavigationBar|init=' | head -8 | cut -c1-220; echo \"== eventcenter\"; dumpsys package $(pm list packages -f 2>/dev/null | grep EventCenter.apk | sed 's/.*=//') 2>/dev/null | grep -i -E 'versionName|userId|sharedUser|BOOT|SHUTDOWN|ACC|Action:' | head -40; echo \"== who\"; logcat -d -b all 2>/dev/null | grep -i -E 'show_navigationbar|navigationbar|NavigationBar.*(add|create|remove)' | cut -c1-240 | tail -40; echo \"== rc\"; grep -r -l -i navigationbar /system/etc/init /vendor/etc/init /product/etc/init /system_ext/etc/init /vendor/bin/*.sh /system/bin/*.sh 2>/dev/null; echo \"== boot\"; logcat -d -b events 2>/dev/null | grep -i -E 'boot_progress|sysui' | head -20 | cut -c1-160"
+  },
+  {
+   "id": "eventcenter-apk",
+   "do": "file",
+   "path": "/product/app/EventCenter/EventCenter.apk",
+   "timeout": 300
   }
  ]
 }
