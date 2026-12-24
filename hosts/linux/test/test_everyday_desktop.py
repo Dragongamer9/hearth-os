@@ -140,6 +140,12 @@ class Settings(unittest.TestCase):
         t = read('hosts/hearth-ui/apps/store/src/one.rs')
         self.assertRegex(t[t.index('fn app_row<'):][:1200], r'let txt = container\(.*\)\.width\(Length::Fill\)\.clip\(true\);')
 
+    def test_the_store_never_says_it_has_nothing(self):
+        """ "122 apps and parts" and "Nothing here yet" stood in the same card while the newest ones weren't checked."""
+        t = read('hosts/hearth-ui/apps/store/src/one.rs')
+        f = t[t.index("fn lane<'a>("):]
+        self.assertNotIn('Nothing here yet', f[:f.index('\n}\n')])
+
     def test_what_a_hearth_without_debian_says(self):
         """Settings offered a Debian box that can't be there, and said Bazaar installs itself every 15 minutes: not from scratch."""
         with tempfile.TemporaryDirectory() as d:

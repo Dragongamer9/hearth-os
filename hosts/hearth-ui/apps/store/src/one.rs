@@ -1177,7 +1177,7 @@ fn lane<'a>(a: &App, src: Src, count: String, line: &str, rows: Vec<E<'a, Msg>>)
     let head = row![badge, title(src.word(), f(36.0), tn.text), Space::new().width(Length::Fill), t(count, f(16.0), tn.muted)].spacing(z(16.0)).align_y(iced::Center);
     let mut col = Column::new().spacing(z(8.0)).push(head).push(t(line.to_string(), f(16.0), tn.muted)).push(gap(1.0, z(12.0)));
     if rows.is_empty() {
-        col = col.push(t(if src == Src::Flat || src == Src::Image { "Looking it up…" } else { "Nothing here yet." }, f(15.0), tn.muted));
+        col = col.push(t(if src == Src::Flat || src == Src::Image { "Looking it up…" } else { "The newest show here once the Store has checked them. Hearth, above, has them all." }, f(15.0), tn.muted));
     }
     for r in rows {
         col = col.push(r);
