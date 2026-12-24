@@ -7,6 +7,10 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] The Hearth Store's top bar fits at any scale (red flag 16): at 150 % on 1280 x 800 its tabs were piled on each other. Every
+  text is measured; the search box becomes its icon first, then the tabs get a full-width row of their own, then one button.
+  Ctrl K, which the box always named, works now too. Ships in the Store app. Tests: bar.rs (1280, 1366 and 1920 wide at 100,
+  125, 150 and 200 %, every text size, and every width in between); pictures store-bar.sh. (needs testing on a device)
 - [x] Fixes from an HP Chromebook's logs ("Bloog", Dec 24, 2026; needs testing on that Chromebook). Mantel's network icon
   reads a change that comes while it's still reading (a crossed-out icon stayed while Wi-Fi was connected), and knows phone
   networks. The Store says "Session isn't used yet" with Set up sign-in… on its home, Library and Hearth parts until that

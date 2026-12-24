@@ -15,6 +15,7 @@ mod boot_checks;
 mod look;
 mod one;
 mod pad;
+mod bar;
 mod signin_live;
 mod update_all;
 mod view;
@@ -530,6 +531,7 @@ impl App {
                 a.menu = true;
                 a.menu_at = 0;
             }
+            Some("find") => a.one.find_open = true,
             Some("signin") => tasks.push(update(&mut a, Msg::SigninOpen)),
             Some(x) if x.starts_with("uninstall:") => tasks.push(update(&mut a, Msg::AskUninstall(x[10..].to_string()))),
             _ => {}
@@ -2025,7 +2027,11 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.trail.clear();
             }
         }
-        Msg::SearchFocus => return operation::focus(one::FIND_ID),
+        Msg::SearchFocus => {
+            // (a narrow bar has only the icon: its box opens first)
+            a.one.find_open = a.one.find_icon.get();
+            return operation::focus(one::FIND_ID);
+        }
         Msg::SetDaily(on) => return set_pref(a, "daily", on),
         Msg::SetFlag(k, on) => return set_pref(a, k, on),
         // Flathub's apps are the Store's own Flatpak section (Settings' App store page came out, Dec 22, 2026)
@@ -2288,8 +2294,13 @@ fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
     match key.as_ref() {
         Key::Named(Named::PageUp) if ctrl => page_step(a, -1),
         Key::Named(Named::PageDown) if ctrl => page_step(a, 1),
-        Key::Character("f") if ctrl => update(a, Msg::SearchFocus),
+        Key::Character("f" | "k") if ctrl => update(a, Msg::SearchFocus),
         Key::Named(Named::Escape) => {
+            if a.one.src_open || (a.one.find_open && a.one.find_icon.get()) {
+                a.one.src_open = false;
+                a.one.find_open = false;
+                return Task::none();
+            }
             if !a.search.is_empty() {
                 a.search.clear();
                 return Task::none();

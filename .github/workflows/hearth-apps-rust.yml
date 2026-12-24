@@ -37,7 +37,7 @@ jobs:
     steps:
       - name: Rust and the libraries iced uses
         run: |
-          dnf -y install git tar zstd gcc pkgconf-pkg-config rust cargo libxkbcommon-devel wayland-devel fontconfig-devel freetype-devel python3 >/dev/null
+          dnf -y install git tar zstd gcc pkgconf-pkg-config rust cargo libxkbcommon-devel wayland-devel fontconfig-devel freetype-devel python3 rsms-inter-fonts google-noto-sans-fonts >/dev/null
           echo "::notice title=toolchain::$(rustc --version) · $(cargo --version) · $(. /etc/os-release; echo $PRETTY_NAME)"
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

@@ -105,6 +105,11 @@ pub struct One {
     pub hub_new: BTreeMap<String, Option<Pick>>,
     pub hub_have: Vec<(String, String)>,
     pub find: String,
+    /// The bar's search box opened from its icon, and whether the bar has only the icon now (bar.rs, as last drawn).
+    pub find_open: bool,
+    pub find_icon: std::cell::Cell<bool>,
+    /// The tabs as one button (a very narrow window): its four are shown under it.
+    pub src_open: bool,
     pub find_filter: String,
     pub lib_filter: String,
     pub work: BTreeMap<String, Work>,
@@ -126,6 +131,8 @@ pub struct One {
 #[derive(Debug, Clone)]
 pub enum M {
     Src(Src),
+    SrcMenu,
+    FindOpen,
     Load,
     FlatPopular(Vec<FlatApp>),
     FlatCat(String),
@@ -332,8 +339,17 @@ pub fn plain_error(e: &str) -> String {
 
 pub fn update(a: &mut App, m: M) -> Task<Msg> {
     match m {
+        M::SrcMenu => a.one.src_open = !a.one.src_open,
+        M::FindOpen => {
+            a.one.find_open = !a.one.find_open;
+            if a.one.find_open {
+                return iced::widget::operation::focus(FIND_ID);
+            }
+        }
         M::Src(s) => {
             a.one.src = s;
+            a.one.src_open = false;
+            a.one.find_open = false;
             let p = match s {
                 Src::All => Page::Home,
                 Src::Hearth => Page::Apps,
@@ -557,6 +573,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
                 a.one.find.clear();
                 return open_target(a, tg);
             }
+            a.one.find_open = false;
             go(a, Page::Find(w.clone()));
             a.one.find_filter.clear();
             a.search = w.clone();
@@ -840,7 +857,7 @@ fn source_surface(p: Pal, tint: Color, ink: Color, radius: f32, line: Option<(Co
     glow_box(tint, radius, line, None, Some((p, ink)))
 }
 
-fn search_style(p: Pal, accent: Color) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
+pub fn search_style(p: Pal, accent: Color) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
     move |theme, status| {
         if p.glass_alpha().is_some() {
             let mut style = ui::field_style(p)(theme, status);
@@ -1035,7 +1052,7 @@ pub fn frame<'a>(a: &'a App, body: E<'a, Msg>) -> E<'a, Msg> {
     let page = scrollable(container(body).padding(look::pad(z(20.0), z(56.0), z(40.0), z(56.0))).width(Length::Fill)).height(Length::Fill);
     // its two parts (view::BLOCKS "front"), and the Store's panes where they were dragged in
     crate::view::studio_values(a);
-    let mut items: Vec<(&'static str, E<'a, Msg>)> = vec![("bar", hearth_ui::studio::made(&a.describe, "front", "bar", || top_bar(a))), ("page", page.into())];
+    let mut items: Vec<(&'static str, E<'a, Msg>)> = vec![("bar", hearth_ui::studio::made(&a.describe, "front", "bar", || crate::bar::top_bar(a))), ("page", page.into())];
     for (id, which) in [("pane:updates", "updates"), ("pane:yours", "yours"), ("pane:new", "new")] {
         if a.describe.wants_pane(which) {
             items.push((id, crate::view::store_pane(a, which)));
@@ -1053,75 +1070,6 @@ pub fn here_src(a: &App) -> Src {
         Page::Apps | Page::App(_) | Page::Tests | Page::BuiltIn => Src::Hearth,
         _ => Src::All,
     }
-}
-
-fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
-    let p = a.p;
-    let tn = tone(&p);
-    let here = here_src(a);
-    let mark = row![look::mark(z(44.0)), title2("Hearth Store", f(24.0), tn.text)].spacing(z(14.0)).align_y(iced::Center);
-    let mut sw = Row::new().spacing(z(4.0)).align_y(iced::Center);
-    for s in [Src::All, Src::Hearth, Src::Flat, Src::Image] {
-        let on = s == here;
-        let mut lab = Row::new().spacing(z(9.0)).align_y(iced::Center);
-        if s != Src::All {
-            lab = lab.push(container(Space::new()).width(Length::Fixed(z(10.0))).height(Length::Fixed(z(10.0))).style(look::bx(s.colour(), z(5.0), None)));
-        }
-        lab = lab.push(tm(s.word(), f(18.0), if on { tn.text } else { Pal::mix(tn.text, tn.muted, 0.35) }));
-        let under = container(Space::new()).width(Length::Fill).height(Length::Fixed(2.0)).style(look::bx(if on { s.colour() } else { Color::TRANSPARENT }, 1.0, None));
-        let item = container(column![container(lab).padding(look::pad(z(10.0), z(20.0), z(8.0), z(20.0))), under]).style(look::bx(if on { Pal::a(Color::WHITE, 0.07) } else { Color::TRANSPARENT }, z(10.0), None));
-        sw = sw.push(click(item, Some(Msg::One(M::Src(s)))));
-    }
-    let switcher = container(sw).padding(z(6.0)).style(look::bx(Pal::a(Color::WHITE, 0.03), z(14.0), Some((tn.line, 1.0))));
-    let field = text_input("Search every store at once", &a.one.find)
-        .id(FIND_ID)
-        .on_input(|s| Msg::One(M::Find(s)))
-        .on_submit(Msg::One(M::FindGo))
-        .size(f(17.0))
-        .padding(0.0)
-        .style(search_style(a.p, accent()));
-    let key = container(t("Ctrl K", f(13.0), tn.muted)).padding(look::pad(1.0, z(8.0), 1.0, z(8.0))).style(look::bx(Color::TRANSPARENT, 4.0, Some((Pal::mix(tn.line, tn.text, 0.12), 1.0))));
-    let search = container(row![ui::glyph(G::Search, tn.muted, z(16.0), 1.6), field.width(Length::Fill), key].spacing(z(12.0)).align_y(iced::Center))
-        .padding(look::pad(z(13.0), z(18.0), z(13.0), z(18.0)))
-        .width(Length::Fill)
-        .style(ui::surface(a.p, Pal::a(Color::WHITE, 0.04), z(12.0), Some((tn.line, 1.0))));
-    let n = updates_count(a);
-    let mut lib = Row::new().spacing(z(10.0)).align_y(iced::Center).push(ui::glyph(G::List, tn.text, z(18.0), 1.6)).push(tm("Library", f(18.0), tn.text));
-    if n > 0 {
-        lib = lib.push(container(tb(n.to_string(), f(13.0), look::ink())).center_x(Length::Fixed(z(26.0))).center_y(Length::Fixed(z(26.0))).style(look::bx(look::accent(), z(13.0), None)));
-    }
-    let lib = click(container(lib).padding(look::pad(z(8.0), z(10.0), z(8.0), z(10.0))), Some(Msg::One(M::Library)));
-    let gear = click(container(ui::glyph(G::Gear, tn.text, z(18.0), 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(Msg::Go(Page::Settings)));
-    let editing = a.describe.open || a.describe.studio_editing();
-    let edit: E<'a, Msg> = if editing {
-        hearth_ui::describe::editing::<Msg>(&p)
-    } else {
-        click(container(ui::glyph(G::Pencil, tn.muted, z(16.0), 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(Msg::EditAt("front", None)))
-    };
-    let wbtn = |g: G, m: Msg| -> E<'static, Msg> { click(container(ui::glyph(g, tn.muted, 10.0, 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(m)) };
-    let drag = |e: E<'a, Msg>| -> E<'a, Msg> { mouse_area(e).on_press(Msg::Drag).on_double_click(Msg::Maximize).into() };
-    // the whole band moves the window (its empty parts: the gaps and around the controls), not only the name
-    let band = container(
-        row![
-            drag(container(mark).padding(look::pad(0.0, z(18.0), 0.0, 0.0)).into()),
-            switcher,
-            gap(z(26.0), 1.0),
-            search,
-            gap(z(36.0), 1.0),
-            lib,
-            gap(z(30.0), 1.0),
-            gear,
-            edit,
-            gap(z(28.0), 1.0),
-            wbtn(G::Minimize, Msg::Minimize),
-            wbtn(G::Maximize, Msg::Maximize),
-            wbtn(G::Close, Msg::Close),
-        ]
-        .align_y(iced::Center),
-    )
-    .padding(look::pad(z(16.0), z(30.0), z(16.0), z(30.0)))
-    .width(Length::Fill);
-    ui::drag_band(band, Msg::Drag, Msg::Maximize)
 }
 
 // ------------------------------------------------------------------ 1. Home
@@ -2160,7 +2108,7 @@ pub fn pad_frame(a: &App) -> E<'_, Msg> {
     let hints = look::hints(&p, vec![look::hint(&p, "A", first), look::hint(&p, "B", "Back"), look::hint(&p, "X", "About it"), look::hint(&p, "Y", "Search")], vec![look::hint2(&p, "LB", "RB", "Everything, Hearth, Flatpak, AppImage")]);
     let col = here_src(a).colour();
     let page = scrollable(container(body).padding(look::pad(z(20.0), z(56.0), z(40.0), z(56.0))).width(Length::Fill)).height(Length::Fill);
-    container(with_glow(col, column![top_bar(a), page, hints].into())).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()
+    container(with_glow(col, column![crate::bar::top_bar(a), page, hints].into())).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()
 }
 
 fn flatpak_pad(a: &App) -> E<'_, Msg> {
