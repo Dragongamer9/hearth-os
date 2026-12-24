@@ -319,7 +319,7 @@ private fun BarFrameIn(style: BarStyle, ctl: BarCtl, content: @Composable () -> 
 }
 
 /** A short message over the bar (why a button can't work, a button not tried on the truck yet), with a button when there's something to do. */
-data class Note(val text: String, val action: String? = null, val run: (() -> Unit)? = null, val at: Long = System.currentTimeMillis())
+data class Note(val text: String, val action: String? = null, val run: (() -> Unit)? = null, val at: Long = System.currentTimeMillis(), /** stays until it's tapped */ val stay: Boolean = false)
 
 /** Presses a climate button: says why when it can't, and says so when its code hasn't been tried on the truck yet. */
 fun pressClimate(ctx: android.content.Context, k: ClimateKey, whyNot: String?, climate: Climate?): Note? {
@@ -337,7 +337,7 @@ fun pressClimate(ctx: android.content.Context, k: ClimateKey, whyNot: String?, c
 @Composable
 fun NoteBanner(n: Note, close: () -> Unit) {
     val l = LocalLook.current
-    androidx.compose.runtime.LaunchedEffect(n.at) { delay(6000); close() }
+    androidx.compose.runtime.LaunchedEffect(n.at) { if (!n.stay) { delay(6000); close() } }
     Box(Modifier.fillMaxSize().padding(bottom = 190.dp, start = 40.dp, end = 40.dp), contentAlignment = Alignment.BottomCenter) {
         Row(
             Modifier.clip(RoundedCornerShape(26.dp)).background(mix(l.bg, l.text, 0.08f).copy(alpha = 0.97f)).border(1.dp, l.warn.copy(alpha = 0.6f), RoundedCornerShape(26.dp)).clickable(onClick = close).padding(horizontal = 28.dp, vertical = 20.dp),

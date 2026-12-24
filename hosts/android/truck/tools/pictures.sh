@@ -59,6 +59,11 @@ WAIT=8 nl fueling-gallons-sheet Main --ez demo true --es layout drive --es fueli
 # Settings opened at a row from a link (the Fueling sheet's Set the tank size; the owner, Dec 12)
 WAIT=8 nl settings-at-tank Settings --ez demo true --es settings tank
 WAIT=8 nl settings-at-shizuku-boot Settings --ez demo true --es settings shizuku-boot
+# Dec 19: the stereo's bars off for good (the choice, Bring them back, the help line) and Shizuku starting with no Wi-Fi
+WAIT=8 nl settings-at-stock-bars Settings --ez demo true --es settings stock-bars-restart
+WAIT=8 nl settings-at-shizuku-no-wifi Settings --ez demo true --es settings shizuku-no-wifi
+# Dec 24: Shizuku by itself and the bars off for good, offered in one tap
+WAIT=10 nl quick-fix-offer Main --ez demo true --ez fixoffer true
 WAIT=14 nl your-truck Truck --ez demo true
 WAIT=14 nl truck-3d Truck3D --ez demo true
 nl trip-fuel Trip --ez demo true

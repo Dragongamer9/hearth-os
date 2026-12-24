@@ -82,6 +82,7 @@ import dev.hearthos.truck.ui.mix
 import dev.hearthos.truck.ui.pages.MapsApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -310,8 +311,28 @@ fun mapsFallback(mapsName: String, installed: Boolean, why: String?, shizuku: St
     )
 }
 
-/** Opens the Shizuku app (where Start is), or its download page when it isn't on the stereo. */
+/**
+ * Start Shizuku: when starting by itself is set up, Hearth Truck starts it right here (no Wi-Fi, no other app); if that
+ * doesn't work, or it isn't set up, the Shizuku app opens (where Start is).
+ */
 fun openShizuku(ctx: android.content.Context) {
+    val app = ctx.applicationContext as? dev.hearthos.truck.TruckApp
+    val installed = ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") != null
+    if (app == null || !installed || !app.settings.value.value.shizukuNoWifi || !dev.hearthos.truck.data.ShizukuStart.keyMade(app)) { openShizukuApp(ctx); return }
+    if (dev.hearthos.truck.data.ShizukuStart.trying.value) return // already starting
+    android.widget.Toast.makeText(ctx, "Starting Shizuku…", android.widget.Toast.LENGTH_LONG).show()
+    app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val o = dev.hearthos.truck.data.ShizukuStart.tryOnce(app, app.settings.value.value, 0, "Start Shizuku tapped")
+        if (o != dev.hearthos.truck.data.ShizukuStart.Outcome.Started && o != dev.hearthos.truck.data.ShizukuStart.Outcome.AlreadyRunning) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            android.widget.Toast.makeText(ctx, o.words, android.widget.Toast.LENGTH_LONG).show()
+            // the stereo is asking on screen to allow Hearth Truck: leave that question in front
+            if (o != dev.hearthos.truck.data.ShizukuStart.Outcome.NotAllowed) openShizukuApp(ctx)
+        }
+    }
+}
+
+/** Opens the Shizuku app (where Start is), or its download page when it isn't on the stereo. */
+fun openShizukuApp(ctx: android.content.Context) {
     val open = ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
     runCatching { ctx.startActivity((open ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases/latest"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { android.widget.Toast.makeText(ctx, "Couldn't open Shizuku: ${it.message}", android.widget.Toast.LENGTH_LONG).show() }

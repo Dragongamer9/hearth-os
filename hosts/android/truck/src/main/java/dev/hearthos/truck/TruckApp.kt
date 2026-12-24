@@ -181,12 +181,25 @@ class TruckApp : Application() {
         }
         // our bar's service (it holds the bar over other apps even when Hearth Truck is swiped away)
         dev.hearthos.truck.ui.bar.BarService.start(this)
-        // Wireless debugging on when the truck starts (his switch), so Start Shizuku is one tap; once per start
-        scope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(8_000)
-            val why = dev.hearthos.truck.data.ShizukuBoot.atStart(this@TruckApp, settings.value.value.wirelessDebugAtStart, dev.hearthos.truck.bridge.Bridge.shizuku() == "Ready")
-            dev.hearthos.truck.data.TruckLog.log("wireless debugging at start: ${why ?: "turned on"}")
-        }
+        // Shizuku by itself when the truck starts (the owner, Dec 19: "it can't start because there's no Wi-Fi"): the
+        // stereo's own adb on 127.0.0.1 when he set that up, else Wireless debugging once a Wi-Fi is joined (his older
+        // switch); a few tries, each logged once, then it stops (ShizukuStart)
+        scope.launch(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuStart.atBoot(this@TruckApp) { settings.value.value } }
+        // The stereo's bars off for good (the owner, Dec 19): the switch every automatic restore and the watchdog look at
+        dev.hearthos.truck.data.StockBars.forGood = settings.value.value.stockBarsForGood
+        scope.launch { settings.value.map { it.stockBarsForGood }.distinctUntilChanged().collect { dev.hearthos.truck.data.StockBars.forGood = it } }
+        // and kept off: whenever the screen goes off or the stereo shuts down, the setting is put back to 0 if anything
+        // (the stereo itself does at start) turned it on; never the other way
+        runCatching {
+            val keep = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    if (!dev.hearthos.truck.data.StockBars.forGood) return
+                    val r = goAsync()
+                    scope.launch(Dispatchers.IO) { try { dev.hearthos.truck.data.StockBars.keepOffNow(if (i.action == Intent.ACTION_SHUTDOWN) "at shutdown" else "when the screen went off") } finally { r.finish() } }
+                }
+            }
+            registerReceiver(keep, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN) })
+        }.onFailure { dev.hearthos.truck.data.TruckLog.log("stock bars: couldn't listen for screen off (${it.message})") }
         // The stereo's own CAN app (ZXW): its speed, rpm and doors become readings.
         dev.hearthos.truck.data.StereoFeed.start(this)
         // The stereo's own bars, hidden in every app (StockBars): back by themselves the moment they may not stay hidden
@@ -197,6 +210,8 @@ class TruckApp : Application() {
             var dog = false
             while (true) {
                 kotlinx.coroutines.delay(5000)
+                // off for good: this loop never brings anything back (only his tap does)
+                if (dev.hearthos.truck.data.StockBars.forGood) { dog = false; continue }
                 val st = dev.hearthos.truck.data.StockBars.load(filesDir)
                 val s = settings.value.value
                 val ok = dev.hearthos.truck.data.StockBars.allowed(s.overlayBar && s.hideStockBarsEverywhere, dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp), dev.hearthos.truck.ui.bar.OverlayBar.showing, MainActivity.inFront)
@@ -217,7 +232,7 @@ class TruckApp : Application() {
             kotlinx.coroutines.delay(20_000)
             dev.hearthos.truck.bridge.ShizukuWatch.whenReady()
             val s = settings.value.value
-            val (d, words) = dev.hearthos.truck.data.StockBars.startupCheck(filesDir, s.stockBarsOffAtRestart, s.overlayBar && dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp))
+            val (d, words) = dev.hearthos.truck.data.StockBars.startupCheck(filesDir, s.stockBarsOffAtRestart, s.overlayBar && dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp), s.stockBarsForGood)
             if (d == dev.hearthos.truck.data.StockBars.Startup.PutBack) settings.change { copy(stockBarsOffAtRestart = false) }
             if (words != null) stockBars.value = words
         }

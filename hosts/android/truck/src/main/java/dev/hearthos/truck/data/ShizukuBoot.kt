@@ -31,7 +31,7 @@ object ShizukuBoot {
         class StartFirst : Plan("Allowing this needs Shizuku running once: start it in Shizuku, then tap Allow it here.", "Allow it", enabled = false)
         class Allow : Plan("This stereo's Shizuku can only start itself on rooted phones. Hearth Truck can turn on Wireless debugging when the truck starts, so starting Shizuku is one tap on Start. One tap here allows that (Android's \"write secure settings\" for Hearth Truck).", "Allow it")
         class Allowed(on: Boolean, wireless: Boolean) : Plan(
-            (if (on) "On: when the truck starts, Hearth Truck turns on Wireless debugging (it needs a Wi-Fi network), then Start Shizuku is one tap. " else "Off: start Shizuku as before. ") +
+            (if (on) "On: when the truck starts and any Wi-Fi is joined (the OBD adapter's counts), Hearth Truck turns on Wireless debugging, then Start in Shizuku is one tap. Used when starting with no Wi-Fi (above) isn't set up or the stereo's adb doesn't answer. " else "Off: the fallback if starting with no Wi-Fi (above) can't. ") +
                 "Wireless debugging is ${if (wireless) "on" else "off"} now.",
             null,
         )
