@@ -1,0 +1,16 @@
+[Desktop Entry]
+Name=Recorder
+GenericName=Screen Recorder
+Comment=Record the screen, a game or your voice, and keep instant replays of games
+Exec=/usr/bin/hearth-recorder
+Icon=hearth-recorder
+Type=Application
+Categories=AudioVideo;Video;Recorder;
+Keywords=record;screen;recording;video;capture;replay;clip;game;microphone;voice;sound;
+StartupNotify=true
+StartupWMClass=hearth-recorder
+Actions=sound;
+
+[Desktop Action sound]
+Name=Sound recorder
+Exec=/usr/bin/hearth-recorder --sound

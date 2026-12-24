@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Hearth Settings
+Comment=Wi-Fi, Bluetooth, sound, display, controllers, accounts and updates
+Exec=/usr/bin/hearth-settings
+Icon=hearth-settings
+Type=Application
+Categories=Settings;
+Keywords=wifi;bluetooth;sound;display;controller;update;

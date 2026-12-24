@@ -8,6 +8,8 @@ me() { chroot --userspec=1000:1000 --groups=1000,29,44,104 / /usr/bin/env HOME=/
 # 32-bit programs, C and C++
 o="$($t/hello32 2>&1)" && echo "$o" || no "a 32-bit C program: $o"
 o="$($t/hello32pp 2>&1)" && echo "$o" || no "a 32-bit C++ program: $o"
+# ldd knows both kinds (Steam asks it which libraries are missing)
+for p in $t/hello32 /bin/bash; do o="$(ldd $p 2>&1)"; case "$o" in *"not found"*) no "ldd $p: $o" ;; *"libc.so.6 => /"*) echo "ldd reads $p" ;; *) no "ldd $p: $o" ;; esac; done
 # a real bash, as Valve's scripts expect
 o="$(/bin/bash -c 'declare -A a=([x]=y); shopt -s extglob; [[ abc == @(abc|d) ]] && printf "%s %s\n" "${a[x]}" "${BASH_VERSINFO[0]}"' 2>&1)"
 case "$o" in "y 5") echo "bash is GNU's, version 5" ;; *) no "/bin/bash: $o" ;; esac

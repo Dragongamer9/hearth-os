@@ -367,7 +367,7 @@ Scope {
     function exact(n) { return Number(n || 0).toLocaleString(Qt.locale(), "f", 0); }
     function fmtWhen(s) {
         if (!s) return "Unknown";
-        return Qt.formatDateTime(new Date(s * 1000), "ddd d MMM yyyy, hh:mm:ss");
+        return Qt.formatDateTime(new Date(s * 1000), "ddd d MMM yyyy, " + (Settings.clock24 ? "HH:mm:ss" : "h:mm:ss AP"));
     }
     function fmtDuration(sec) {
         if (!sec) return "";

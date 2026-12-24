@@ -262,9 +262,9 @@ Scope {
                     visible: !surface.blocksOn
                     Layout.alignment: Qt.AlignHCenter
                     color: Theme.text; font.family: Theme.font; font.pixelSize: 84; font.weight: Font.DemiBold
-                    text: Qt.formatTime(new Date(), "h:mm")
+                    text: Settings.clockTime(new Date())
                     Timer { interval: 5000; running: root.locked; repeat: true; triggeredOnStart: true
-                        onTriggered: { clock.text = Qt.formatTime(new Date(), "h:mm"); date.text = Qt.formatDate(new Date(), "dddd, MMMM d"); } }
+                        onTriggered: { clock.text = Settings.clockTime(new Date()); date.text = Qt.formatDate(new Date(), "dddd, MMMM d"); } }
                 }
                 Text { id: date; visible: !surface.blocksOn; Layout.alignment: Qt.AlignHCenter; color: Theme.muted; font.family: Theme.font; font.pixelSize: 20 }
                 // Notifications from apps you let show here (Settings › Notifications, 1.14; none unless you turn it on

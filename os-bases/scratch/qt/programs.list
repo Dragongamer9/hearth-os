@@ -87,7 +87,7 @@ nvidia-smi devices only with Nvidia's own driver
 loginctl session
 pkexec session
 labwc session stock labwc, Firebox's fallback
-systemctl session no systemd here: sleep, restart and shut down need the session part's own answer to this name
+systemctl session hearth-ctl, answered by hearth-init
 gamescope games
 steam games
 vulkaninfo games
@@ -109,10 +109,10 @@ ffmpeg apps
 ffprobe apps
 gst-inspect-1.0 apps
 gst-launch-1.0 apps
-kdialog missing Hearth's own file window is used when neither this nor zenity is there
-zenity missing Hearth's own file window is used when neither this nor kdialog is there
-secret-tool missing saved sign-ins of online accounts (needs a keyring service)
-udisksctl missing opening and ejecting drives from Files (hearth-drives opens them by itself)
+kdialog have hearth-ask-file (qt/answers): Hearth Files' own window
+zenity missing kdialog is asked first
+secret-tool have saved sign-ins of online accounts (parts.d/55-keyring.sh)
+udisksctl services
 eject missing discs
 hunspell missing spelling suggestions in search
 tesseract missing Read text in a screenshot
@@ -123,15 +123,15 @@ pdftotext missing PDFs found by their words
 7z missing 7-Zip files (bsdtar opens most)
 7za missing 7-Zip files (bsdtar opens most)
 7zz missing 7-Zip files (bsdtar opens most)
-lp missing printers (CUPS)
-lpq missing printers (CUPS)
-lpstat missing printers (CUPS)
-cancel missing printers (CUPS)
+lp services
+lpq services
+lpstat services
+cancel services
 system-config-printer missing printers (CUPS)
 scanimage missing scanners
 ddcutil missing brightness of screens on a cable
 cec-ctl missing turning the TV on and off over HDMI
-avahi-browse missing finding other PCs' shared folders
+avahi-browse services
 wsdd missing finding Windows PCs' shared folders
 smbstatus missing shared folders
 gocryptfs missing vaults (locked folders)
@@ -139,9 +139,9 @@ fprintd-enroll missing fingerprints
 fprintd-list missing fingerprints
 fwupdmgr missing firmware updates
 boltctl missing Thunderbolt approval
-powerprofilesctl missing power modes (hearth-power sets them itself where it can)
+powerprofilesctl services
 usbguard missing blocking USB devices
-ufw missing the firewall is the services part's nftables
+ufw services
 firewall-cmd missing the firewall is the services part's nftables
 tailscale missing a Store part
 syncthing missing a Store part
@@ -170,12 +170,12 @@ rpm2cpio missing unpacking .rpm downloads
 gpg2 missing the same as gpg
 aplay missing PipeWire's pw-play is used
 arecord missing PipeWire's pw-record is used
-timedatectl missing no systemd here: the clock's page needs the services part's answer
-localectl missing no systemd here
-resolvectl missing no systemd here
-journalctl missing no systemd here: logs are in /run/log
-systemd-run missing no systemd here
-systemd-inhibit missing no systemd here
+timedatectl services
+localectl services
+resolvectl services
+journalctl session
+systemd-run session
+systemd-inhibit session
 systemd-analyze missing no systemd here
 apt-cache missing not Debian
 dpkg-deb missing not Debian

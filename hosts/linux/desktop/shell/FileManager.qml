@@ -1346,7 +1346,7 @@ Scope {
     function fmtDate(s) {
         if (!s) return "";
         const d = new Date(s * 1000), now = new Date();
-        const t = Qt.formatTime(d, "hh:mm");
+        const t = Settings.timeOfDay(d);
         const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
         if (d.getTime() >= day) return "Today, " + t;
         if (d.getTime() >= day - 86400000) return "Yesterday, " + t;

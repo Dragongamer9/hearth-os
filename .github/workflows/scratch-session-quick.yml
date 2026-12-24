@@ -4,7 +4,7 @@ name: Hearth from scratch, signing in (quick)
 on:
   push:
     branches: ['hearth/scratch-session']
-    paths: ['os-bases/scratch/init/**', 'os-bases/scratch/recipes/list.d/30-session.list', '.github/workflows/scratch-session-quick.yml']
+    paths: ['os-bases/scratch/init/**', 'os-bases/scratch/install/app/src/**', 'os-bases/scratch/recipes/list.d/30-session.list', '.github/workflows/scratch-session-quick.yml']
 permissions: { contents: read }
 concurrency: { group: scratch-session-quick, cancel-in-progress: true }
 jobs:
@@ -21,6 +21,15 @@ jobs:
           cargo build --release --manifest-path splash/Cargo.toml --target x86_64-unknown-linux-musl > splash.log 2>&1 || f=1; tail -60 splash.log
           cargo build --release --manifest-path init/Cargo.toml --target x86_64-unknown-linux-musl > build.log 2>&1 || f=1; tail -120 build.log
           ls -la init/target/x86_64-unknown-linux-musl/release/hearth-*; exit $f
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter fonts-noto-core tzdata >/dev/null
+      - name: The installer app's own tests
+        shell: bash
+        run: set -o pipefail; cargo test --release --manifest-path os-bases/scratch/install/app/Cargo.toml 2>&1 | tail -80
   sums:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -34,4 +43,4 @@ jobs:
             case "$u" in *kernel.org/pub/linux*) pub=$(curl -fsSL "$(dirname "$u")/sha256sums.asc" </dev/null | grep -F " $f" || true) ;; esac
             echo "SUM $n $(sha256sum "$f" | cut -d' ' -f1) published: $pub"
           done < want
-# (run again by changing this line: 5)
+# (run again by changing this line: 7)

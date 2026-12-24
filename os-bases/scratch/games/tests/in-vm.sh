@@ -70,6 +70,8 @@ hearth-steam run -shutdown; n=0; while [ \$n -lt 20 ] && kill -0 \$p 2>/dev/null
 S
   me DISPLAY=$X timeout 800 /bin/sh /tmp/steam-try.sh "Sign in to Steam" steam-sign-in > $D/back/steam-try.log 2>&1
   grep -q '^SHOWN Sign in to Steam' $D/back/steam-try.log; judge "Steam updates itself and reaches its sign-in window" $? $D/back/steam-try.log
+  # Steam looks for missing 32-bit libraries at each start; a complaint is a window in the way of whoever starts it
+  L=$H/.local/share/Steam/logs/console-linux.txt; { [ -s $L ] && ! grep -A2 'missing the following' $L; } > $D/back/steam-libraries.log 2>&1; judge "Steam misses no library" $? $D/back/steam-libraries.log
   me timeout 800 gamescope --backend headless -W 1280 -H 800 --xwayland-count 2 -e -- /bin/sh /tmp/steam-try.sh "Steam Big Picture Mode" steam-big-picture -gamepadui > $D/back/steam-gamescope.log 2>&1
   grep -q '^SHOWN Steam Big Picture Mode' $D/back/steam-gamescope.log; judge "Steam's big screen in gamescope (Game Mode)" $? $D/back/steam-gamescope.log
   echo "its windows:"; cat $D/back/windows-*.txt; tail -40 $D/back/steam.log | cut -c1-250; cp $H/.local/share/Steam/logs/*.txt $D/back/ 2>/dev/null

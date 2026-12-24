@@ -367,6 +367,7 @@ fn wifi_text(st: &State) -> String {
         Some(w) if !w.wired.is_empty() => "Wired · connected".into(),
         Some(w) => match w.nets.iter().find(|n| n.active) {
             Some(n) => format!("{} · {}", n.ssid, data::signal_word(n.signal)),
+            None if !w.has => "None on this PC".into(),
             None if w.on => "Not connected".into(),
             None => "Off".into(),
         },

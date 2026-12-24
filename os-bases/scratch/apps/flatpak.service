@@ -1,0 +1,4 @@
+# Flatpak's folder for everyone and Flathub in it (hearth-flatpak-setup). Nothing waits for it, and offline is fine.
+after = dbus
+run = /usr/libexec/nimbus/hearth-flatpak-setup --no-bazaar
+restart = never

@@ -29,6 +29,7 @@ class Installer:
         self.pc, self.how = pc, how
         self.line, self.at, self.focus = 1, '', ''
         self.here, self.stops, self.boxes, self.size = [], {}, {}, (1280, 800)
+        self.lifted, self.slowest = 0, 0.0
 
     def read(self):
         """What it said since; whether there was anything."""
@@ -39,6 +40,8 @@ class Installer:
             w = l.split()
             if m := re.match(r'at (\S+) focus (\S+)$', l):
                 self.at, self.focus = m[1], m[2]
+            elif l.startswith('finger FingerLifted'):
+                self.lifted += 1
             elif w[:1] == ['here']:
                 self.here = w[1:]
             elif re.match(r'size \d+ \d+$', l):
@@ -71,7 +74,16 @@ class Installer:
     def hand(self, *w, ms=60):
         """To the pretend controller or finger."""
         self.pc.run('echo "%s %d" >&9' % (' '.join(str(x) for x in w[:2]), ms) if len(w) < 4 else 'echo "%d %d %d %d %d" >&9' % (w[0], w[1], ms, w[2], w[3]))
-        time.sleep(ms / 1000 + (0.35 if len(w) == 4 else 0.08))
+        time.sleep(ms / 1000 + (0.15 if len(w) == 4 else 0.02))
+        if self.how == 'touch':     # until the installer has had it (without a graphics card a big screen takes it a while)
+            begun, had = time.time(), self.lifted
+            while self.lifted == had and time.time() - begun < 12:
+                self.read()
+            self.slowest = max(self.slowest, time.time() - begun)
+            if self.lifted == had:
+                say('a finger never reached the installer: %s' % (w,))
+        else:
+            time.sleep(0.06)
 
     def press(self, what, ms=60):
         """A button or key: ok, back, up, down, left, right."""
@@ -171,7 +183,7 @@ class Installer:
             if good:
                 self.press('ok', ms)
         if not good:
-            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]))
+            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]) + (' · it is at %s, the screen %s, fingers: %s' % (self.stops.get(name), self.size, self.pc.run("grep '^finger' /run/log/installer.log | tail -6")[0]) if self.how == 'touch' else ''))
         self.settle(2)
         return good
 
@@ -228,7 +240,7 @@ def must(pc, what, good, more=''):
 
 HOW, STICK, DRIVE, VARS, HANDS = sys.argv[1:6]
 password = ''.join(random.choice(string.ascii_lowercase) for _ in range(9 if HOW == 'keys' else 6)) + str(random.randint(10, 99))
-ZONE = {'keys': 'America/Chicago', 'pad': 'Europe/Andorra', 'touch': 'America/Denver'}[HOW]
+ZONE = {'keys': 'America/Chicago', 'pad': 'Europe/Andorra', 'touch': 'Europe/Vienna'}[HOW]
 LAYOUT = {'keys': 'us', 'pad': 'de', 'touch': 'gb'}[HOW]
 SIZE = {'keys': (1280, 800), 'pad': (1280, 720), 'touch': (1920, 1080)}[HOW]
 FIRMWARE = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + VARS]
@@ -361,8 +373,11 @@ check('all the time zones come', sum(n.startswith('tz-') for n in app.here) > 40
 app.do('rg-Europe')
 app.do('tz-Europe/Andorra')
 shot('6-time-all')
+if HOW == 'touch':       # far down the list: slid there with the finger, and that very row is picked
+    app.do('tz-Europe/Vienna')
+    shot('6-time-slid')
 app.do('tzmore')
-if HOW != 'pad':
+if HOW == 'keys':
     app.do('q-' + ZONE)
 app.do('kb-' + LAYOUT)
 time.sleep(1)
@@ -385,6 +400,8 @@ shot('8-installing')
 must(pc, 'the install ends', app.wait('done', 1200), app.at)
 shot('9-done')
 app.everything('Done')
+if HOW == 'touch':
+    say('the installer answered every finger within %.1f s (1920x1080, drawn by the processor)' % app.slowest)
 t = pc.run('mkdir -p /run/look; for p in /dev/vdb?*; do mount -o ro $p /run/look 2>/dev/null || continue; grep -rhoa "^sam:.6.[^:]*" /run/look --include=shadow; find /run/look -name timezone -path "*etc*" -exec cat {} +; grep -rl %s /run/look --include="*.json" --include="*.log" --include="*.txt"; umount /run/look; done' % password, 200)[0]
 m = re.search(r'sam:(\$6\$([^$\s]+)\$\S+)', t)
 hashed = m and subprocess.run(['openssl', 'passwd', '-6', '-salt', m[2], password], capture_output=True, text=True).stdout.strip()
@@ -437,6 +454,9 @@ if GL:
     if check('and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
         time.sleep(12)
         pc.picture('hearth-scratch-installed-desktop')
+        if os.environ.get('EVERYTHING'):
+            from everything import use  # noqa: E402
+            use(pc, 'sam', os.environ['EVERYTHING'])
 else:
     say('no render node here: the desktop itself wasn\'t tried on the installed PC')
 finish(pc)

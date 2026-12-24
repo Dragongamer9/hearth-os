@@ -843,8 +843,12 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                     let right = if n.get("connected").and_then(Value::as_bool) == Some(true) { sec_chip(&p, "connected", true) } else { value_chev(&p, "") };
                     l.push(vrow(&p, &name, &line, right, Some(Msg::Go("wifi")), false));
                 }
-                let o = on(v, "wifi_on");
-                l.push(vrow(&p, "Wi-Fi", "", switch(&p, o, Some(Msg::Switch("wifi_on", "wifi", !o))), None, true));
+                if v.get("wifi_on").and_then(Value::as_str) == Some("none") {
+                    l.push(vrow(&p, "Wi-Fi", "This PC has no Wi-Fi", value_chev(&p, ""), None, true));
+                } else {
+                    let o = on(v, "wifi_on");
+                    l.push(vrow(&p, "Wi-Fi", "", switch(&p, o, Some(Msg::Switch("wifi_on", "wifi", !o))), None, true));
+                }
             }
             ("apps", "App settings") => l = app_rows(&p),
             ("accounts", "Online accounts") => {

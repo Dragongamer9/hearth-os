@@ -800,7 +800,7 @@ PanelWindow {
                 spacing: 0
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: (Settings.clockAt === "end-one" && !isl.vertical && Theme.lookBar.mark !== "dot" ? Qt.formatDate(clock.date, "ddd d MMM") + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : (isl.vertical ? "h:mm" : "h:mm AP"))
+                    text: (Settings.clockAt === "end-one" && !isl.vertical && Theme.lookBar.mark !== "dot" ? Qt.formatDate(clock.date, "ddd d MMM") + "  " : "") + (isl.vertical ? Settings.clockTime(clock.date) : Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm AP"))
                     color: Theme.text; font.family: Theme.font; font.weight: Font.DemiBold
                     font.pixelSize: Math.round((isl.vertical ? 14 : (isl.ownH > 40 ? 14 : 13)) * isl.sizeK)
                 }
@@ -903,7 +903,7 @@ PanelWindow {
             spacing: 6
             Text {
                 id: bigClock
-                text: Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm")
+                text: Settings.clockTime(clock.date)
                 color: Theme.text; font.family: Theme.font; font.pixelSize: 38; font.weight: Font.DemiBold
             }
             Text {

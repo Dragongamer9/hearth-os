@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Documents
+GenericName=Document Viewer
+Comment=Read PDFs, e-books and comic books
+Exec=/usr/bin/hearth-documents %U
+TryExec=/usr/bin/hearth-documents
+Icon=hearth-documents
+Type=Application
+Categories=Office;Viewer;Graphics;
+MimeType=application/pdf;application/x-pdf;application/epub+zip;application/vnd.comicbook+zip;application/x-cbz;
+Keywords=pdf;document;viewer;reader;ebook;epub;book;comic;cbz;
+StartupNotify=true
+StartupWMClass=hearth-documents

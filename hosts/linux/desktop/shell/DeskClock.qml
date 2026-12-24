@@ -23,7 +23,7 @@ Item {
     // the glass board's clock card (board 1) belongs to the Liquid Glass layout, on any look (the glass/layout split)
     readonly property bool liquid: Theme.liquid
     readonly property real k: Math.max(0.6, Math.min(1.3, height / 1080))
-    readonly property string timeText: Qt.formatTime(clock.date, Settings.clock24 || look === "gaming" ? "HH:mm" : "h:mm")
+    readonly property string timeText: look === "gaming" ? Qt.formatTime(clock.date, "HH:mm") : Settings.clockTime(clock.date)
     readonly property string dateText: Qt.formatDate(clock.date, "dddd, d MMMM") + (weather.line ? "   ·   " + weather.line : "")
     // The glass card's temperature, in the unit Hearth Weather gives (the person's own choice there; °F on a US PC).
     // Nothing is made up: no place chosen, no temperature.

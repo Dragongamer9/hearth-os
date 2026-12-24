@@ -910,7 +910,7 @@ PanelWindow {
             visible: dash.screenState === "dim"
             anchors.centerIn: parent
             spacing: 26 * dash.k
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatTime(new Date(dash.nowMs), "h:mm"); color: "#8a6a3e"; font.family: Theme.font; font.pixelSize: 230 * dash.k; font.weight: Font.Light }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: Settings.clockTime(new Date(dash.nowMs)); color: "#8a6a3e"; font.family: Theme.font; font.pixelSize: 230 * dash.k; font.weight: Font.Light }
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDate(new Date(dash.nowMs), "dddd d MMMM"); color: "#5a4424"; font.family: Theme.font; font.pixelSize: 30 * dash.k }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter; spacing: 34 * dash.k

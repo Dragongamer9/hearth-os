@@ -834,6 +834,8 @@ ShellRoot {
         function sheetEdit(on: bool): void { if (launcher.styled && launcher.styleItem.editing !== undefined) launcher.styleItem.editing = on; }
         // For checks (CI's Desktop Mode test): the ids of the apps it lists, one per line.
         function listed(): string { return launcher.apps.map(a => a.id).join("\n"); }
+        // the apps pinned to the dock, as it has them now
+        function pinned(): string { return DeskState.pins.join("\n"); }
         // The search with this text typed (the Hearth menu; the other menus get their search field focused), and,
         // for checks, what the search plugins answer for a text (search/runners.js) as JSON.
         function query(text: string): void { launcher.searchFor(text); }

@@ -33,11 +33,15 @@ for t in x/xterm x/xterm-256color l/linux v/vt100 d/dumb s/screen s/screen-256co
   [ -e "$sys/usr/share/terminfo/$t" ] && mkdir -p "$root/usr/share/terminfo/${t%/*}" && cp -aL "$sys/usr/share/terminfo/$t" "$root/usr/share/terminfo/$t"
 done
 
+# Accents typed with two keys (´ then e), and what each language's keyboard composes: libX11's tables, which Qt and xkbcommon read.
+[ -d "$sys/usr/share/X11/locale" ] && mkdir -p "$root/usr/share/X11" && cp -a "$sys/usr/share/X11/locale" "$root/usr/share/X11/"
+
 # --- Python: its library without tests, the parts for building and drawing windows, and compiled ahead (/usr can't be written later)
 rm -rf "$root/usr/lib/python3.13"; cp -a "$sys/usr/lib/python3.13" "$root/usr/lib/"
 (cd "$root/usr/lib/python3.13" && rm -rf test idlelib tkinter turtledemo turtle.py ensurepip lib2to3 pydoc_data config-3.13* && find . -name __pycache__ -prune -exec rm -rf {} + && find . -name '*.a' -delete)
 cp -a "$sys/usr/bin/python3.13" "$root/bin/"; ln -sf python3.13 "$root/bin/python3"; ln -sf python3.13 "$root/bin/python"
 "$out/host/python/bin/python3" -m compileall -q -j"$jobs" --invalidation-mode unchecked-hash -s "$root" "$root/usr/lib/python3.13" >/dev/null || echo "::warning title=The qt part::some of Python's library didn't compile ahead"
+chmod -R a+rX "$root/usr/lib/python3.13"
 mkdir -p "$root/usr/lib/girepository-1.0" && cp -a "$sys"/usr/lib/girepository-1.0/*.typelib "$root/usr/lib/girepository-1.0/"
 [ -d "$sys/usr/lib/gio" ] && mkdir -p "$root/usr/lib/gio" && cp -a "$sys/usr/lib/gio/." "$root/usr/lib/gio/"
 
@@ -64,13 +68,7 @@ I18NPATH="$sys/usr/share/i18n" localedef --no-archive -c -i C -f UTF-8 "$root/us
 [ -f "$root/usr/lib/locale/C.utf8/LC_CTYPE" ] || echo "::warning title=The qt part::no C.UTF-8 locale"
 
 # --- fonts (qt/fonts.list, each checked), kept with the build machine's tools between runs
-fonts="$out/host/fonts"; mkdir -p "$fonts" "$root/usr/share/fonts/hearth"
-while read -r f url sha; do
-  case "$f" in ''|'#'*) continue ;; esac
-  [ "$(sha256sum "$fonts/$f" 2>/dev/null | cut -d' ' -f1)" = "$sha" ] || curl -fsSL --retry 3 -o "$fonts/$f" "$url"
-  [ "$(sha256sum "$fonts/$f" | cut -d' ' -f1)" = "$sha" ] || { echo "error: the font $f isn't what was recorded"; exit 1; }
-  cp "$fonts/$f" "$root/usr/share/fonts/hearth/"
-done < "$here/qt/fonts.list"
+bash "$here/qt/fonts.sh" "$out/host/fonts" "$root/usr/share/fonts/hearth"
 # Font names Mantel and apps ask for that go by another name here.
 mkdir -p "$root/etc/fonts/conf.d"
 cat > "$root/etc/fonts/conf.d/50-hearth.conf" <<'C'
@@ -113,6 +111,13 @@ ln -sfn /usr/share/nimbus/desktop/shell/hearth_accounts.py "$root/bin/hearth-acc
 # Hearth's Greeter uses Mantel's keyboard.
 mkdir -p "$root/usr/share/hearth/greeter/osk"; cp "$d"/shell/OskBoard.qml "$d"/shell/OskKey.qml "$root/usr/share/hearth/greeter/"; cp "$d/shell/osk/hearth-osk.js" "$root/usr/share/hearth/greeter/osk/"
 mkdir -p "$root/usr/share/hearth/qt" && cp "$here/qt/programs.list" "$here/qt/check.qml" "$here/qt/desk.py" "$root/usr/share/hearth/qt/"
+
+# --- "which file?" for Mantel's pages, in Hearth Files' own window, by the name they call (qt/answers)
+cargo test -q --manifest-path "$here/qt/answers/Cargo.toml" --target-dir "$out/target"
+cargo build --release --manifest-path "$here/qt/answers/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
+install -m755 "$out/target/x86_64-unknown-linux-musl/release/hearth-ask-file" "$root/bin/hearth-ask-file"
+install -m755 "$out/target/x86_64-unknown-linux-musl/release/runuser" "$root/bin/runuser"
+[ -e "$root/bin/kdialog" ] || ln -s hearth-ask-file "$root/bin/kdialog"
 
 # --- strip everything new, and the font list made ahead, so the first program doesn't wait for it
 find "$root/bin" "$root/usr/lib" -type f \( -name '*.so*' -o -perm -u+x \) ! -path '*/firmware/*' ! -path '*/modules/*' -print0 | xargs -0 -r -n 50 "$strip" --strip-unneeded 2>/dev/null || true

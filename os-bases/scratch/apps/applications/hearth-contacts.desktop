@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Contacts
+GenericName=Address Book
+Comment=Names, numbers, emails and addresses, kept in step with Nextcloud, iCloud or Fastmail if you like
+Exec=/usr/bin/hearth-contacts %f
+Icon=hearth-contacts
+Type=Application
+Categories=Office;ContactManagement;
+MimeType=text/vcard;text/x-vcard;text/directory;
+Keywords=contacts;address;book;people;phone;email;vcard;vcf;carddav;
+StartupWMClass=hearth-contacts

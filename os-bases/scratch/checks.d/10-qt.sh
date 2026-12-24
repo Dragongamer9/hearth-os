@@ -48,6 +48,9 @@ import evdev; assert evdev.ecodes.KEY_A == 30
 import yaml; assert yaml.safe_load("a: [1, 2]") == {"a": [1, 2]}
 print("gi", gi.__version__, "· dbus", dbus.__version__, "· evdev · yaml", yaml.__version__)
 P
+# As a person, not only as root (Dec 23: evdev's files were for root's eyes only, and no controller worked on the desktop).
+unread=$(find /usr/lib/python3.13 /usr/lib/qt6 /usr/share/nimbus /usr/share/fonts /usr/share/icons /usr/lib/girepository-1.0 ! -type l \( -type d ! -perm -005 -o -type f ! -perm -004 \) | head -5)
+[ -z "$unread" ] || no "only root can read: $unread"
 # Each helper is Python this Python understands.
 python3 - $d <<'P' || no "a helper isn't understood by this Python"
 import ast, os, sys, warnings

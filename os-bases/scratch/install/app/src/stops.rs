@@ -229,7 +229,10 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
             return;
         }
         let held = tree.state.downcast_mut::<Held>();
+        // A finger's place is on the screen; inside a scrolling area everything else is counted in what's scrolled.
+        let moved = self.scroll.and_then(|id| R.with_borrow(|r| r.boxes.get(id).copied())).map(|a| Vector::new(viewport.x - a.x, viewport.y - a.y)).unwrap_or(Vector::ZERO);
         let over = |p: &Point| layout.bounds().contains(*p) && viewport.contains(*p);
+        let touched = |p: &Point| over(&(*p + moved));
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 if let Some(p) = cursor.position().filter(over) {
@@ -237,7 +240,7 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
                     shell.publish(Msg::Touch(Touch::Down(self.name.clone(), false)));
                 }
             }
-            Event::Touch(touch::Event::FingerPressed { position, .. }) if over(position) => {
+            Event::Touch(touch::Event::FingerPressed { position, .. }) if touched(position) => {
                 held.0 = Some((*position, true));
                 shell.publish(Msg::Touch(Touch::Down(self.name.clone(), true)));
             }
@@ -253,7 +256,7 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
                 }
             }
             Event::Touch(touch::Event::FingerLifted { position, .. }) => {
-                if held.0.take().is_some_and(|h| h.1) && over(position) {
+                if held.0.take().is_some_and(|h| h.1) && touched(position) {
                     shell.publish(Msg::Touch(Touch::Click(self.name.clone(), true)));
                 }
             }

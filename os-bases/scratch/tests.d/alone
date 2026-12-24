@@ -2,9 +2,13 @@
 20-services
 24-services-person
 30-session
+32-qt-desktop
+33-session-at-rest
 40-games
 70-install
 71-updates
 72-install-screens
 63-nvidia
 41-games-mode
+50-apps
+80-everything

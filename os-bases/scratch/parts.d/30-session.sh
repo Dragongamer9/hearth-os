@@ -8,7 +8,7 @@ srel="$out/target/x86_64-unknown-linux-musl/release"
 mkdir -p "$root"/{var/{log,cache,spool,tmp},opt,usr/local,usr/lib/hearth,usr/libexec/hearth,usr/share/hearth,etc/{hearth,pam.d,sudoers.d,security,polkit-1/rules.d,nimbus},dev/{pts,shm}}
 # --- Hearth's own (init/src/bin): the login screen's runner, what's around your desktop, accounts, systemctl's shape
 for b in hearth-ctl hearth-login hearth-session hearth-people hearth-syslog; do install -m755 "$srel/$b" "$root/bin/$b"; done
-for n in systemctl journalctl systemd-run systemd-cat; do ln -sf hearth-ctl "$root/bin/$n"; done
+for n in systemctl journalctl systemd-run systemd-cat runuser; do ln -sf hearth-ctl "$root/bin/$n"; done
 for n in poweroff reboot halt shutdown; do ln -sf ../bin/hearth-ctl "$root/sbin/$n"; ln -sf hearth-ctl "$root/bin/$n"; ln -sf /bin/hearth-ctl "$root/usr/lib/hearth/$n"; done
 
 # --- programs from the C groundwork

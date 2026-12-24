@@ -297,7 +297,7 @@ pub fn default_name(ts: i64) -> String {
     format!("Screenshot {}-{}-{} {}-{}-{}.png", t.year, p2(t.mon as i32 + 1), p2(t.day), p2(t.hour), p2(t.min), p2(t.sec))
 }
 
-/// "Just now", "5 min ago", "Today 21:04", "Nov 12" for the recent list.
+/// "Just now", "5 min ago", "Today 9:04 PM", "Nov 12" for the recent list.
 pub fn when(t: i64, now: i64) -> String {
     let s = (now - t).max(0);
     if s < 60 {
@@ -309,7 +309,7 @@ pub fn when(t: i64, now: i64) -> String {
     let d = hearth_ui::time::local(t);
     let n = hearth_ui::time::local(now);
     if d.year == n.year && d.mon == n.mon && d.day == n.day {
-        return format!("Today {}:{}", p2(d.hour), p2(d.min));
+        return format!("Today {}", hearth_ui::time::clock(t));
     }
     format!("{} {}", hearth_ui::time::month(d.mon), d.day)
 }

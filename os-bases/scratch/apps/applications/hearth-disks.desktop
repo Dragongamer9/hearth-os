@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Disks
+GenericName=Disk Manager
+Comment=See your drives and their health, format USB drives and SD cards, and set up drives for games
+Exec=/usr/bin/hearth-disks
+Icon=hearth-disks
+Type=Application
+Categories=System;Utility;
+Keywords=disk;drive;partition;format;usb;sd;card;mount;eject;storage;steam;library;

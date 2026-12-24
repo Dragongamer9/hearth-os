@@ -189,7 +189,31 @@ because it uses the session part's PAM and polkit).
 - **Checked** in the started system (`checks.d/10-qt.sh`): the programs run, Python has what the helpers import, all of Mantel's QML files (but the one
   that wants QtMultimedia) load, a window is drawn with OpenGL, and Mantel itself comes up (picture: hearth-scratch-mantel.png). `qt/desk.py` starts the
   desktop for it: labwc without a screen, or Firehold until that's gone. Drawn in software on a virtual PC; no real graphics card yet.
-- **`recipes/list.d/89-qt-needs.list`** repeats lines of 30-session so this part builds by itself: delete it where 30-session.list is in.
+- **Used like a person would** (`tests.d/32-qt-desktop.sh`, `qt/use.py`): signs up, then with a mouse and a keyboard: the app menu and its
+  search, quick settings, the volume, notifications, Settings and its pages (every 7th; all of them with `USE_EVERY_PAGE=1`), the look, the
+  accent, the wallpaper, a new folder in Files, a terminal, snapping, lock and unlock, and Shut down. It fails on a raw error on a page, and
+  prints every warning Mantel gave. Pictures: hearth-scratch-use-*.png.
+- **The quick way to try a change to Mantel** (`.github/workflows/scratch-qt-use.yml`, branch hearth/scratch-qt only): lays this branch's Mantel
+  over a finished run's system and runs that test, without building anything.
+- **"Which file?"** (`qt/answers`, Rust): Mantel's pages ask `kdialog`; here that name opens Hearth Files' own picker.
+- **`runuser`** (`qt/answers`, Rust): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
+- **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
+- **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
+- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd), fingerprints
+  (fprintd).
+
+### Saved passwords (part 55, `keyring/`)
+
+Browsers, Flatpak apps and Hearth's apps keep sign-ins through org.freedesktop.secrets. It's **GNOME Keyring**, not one of Hearth's own:
+it has been looked at and used for many years, Hearth OS on Debian has the same one, and Settings' Passwords page and the session are
+written for it. The window that asks for a password is GNOME's too (gcr).
+
+- **Encrypted with your sign-in password**: signing in opens it (`session/pam.d/system-login`), signing out shuts it. Signing in by itself
+  leaves it locked until you unlock the screen or answer its window. Nothing is kept unprotected unless you choose an empty password for it.
+- **A copied file is slower to guess at** than GNOME's own: 400,000 rounds or more (`recipes/patches/gnome-keyring.sh`).
+- **A new password** goes to it too (Settings, or `passwd`). When an administrator sets one, its window asks for the one before.
+- **`hearth-keyring`** (Rust) keeps NAME.keyring.bak beside each file and puts it back at sign-in when the file is broken; the broken one
+  stays as NAME.keyring.broken. It only copies the encrypted files.
 - **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
   styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
 ## Games (the games part)
@@ -198,7 +222,7 @@ because it uses the session part's PAM and polkit).
   own, so the 64-bit one is never built again for it; libraries in `/usr/lib32`, the loader at `/lib/ld-linux.so.2`. Mesa (radv, anv,
   NVK, zink, iris), the Vulkan loader, libglvnd, X11, Wayland, ALSA, PulseAudio's and PipeWire's client libraries.
 - **OpenGL and Vulkan for both kinds of window**: Mesa is built for X11 and Wayland behind libglvnd, so Nvidia's own driver can sit beside it.
-- **Steam is never in the system** (red flag 15): `hearth-steam get` (what the Hearth Store's Steam page runs) downloads Valve's launcher from
+- **Steam is never in the system** (red flag 15): `hearth-steam get` (for the Hearth Store's Steam page to run: that page isn't wired to it yet) downloads Valve's launcher from
   Valve, checks it and sets it up in the person's folder; `run`, `status`, `check` and `remove` (games and saves stay) are the rest. Hearth
   never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it.
 - **Proton**: the GE-Proton Hearth OS has built in, the same release and checksum (`games/versions.conf`), started by hearth-proton-run:
@@ -208,9 +232,16 @@ because it uses the session part's PAM and polkit).
 - **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
 - **Nvidia's own driver**: a layer that goes on top only on a PC with a card it's for ("Real PCs" below).
 - **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
-- **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card: Vulkan, gamescope,
-  Proton, Steam to its sign-in window) and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
-## The system's services (part 20)
+- **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card brought by the test:
+  Vulkan draws in 64-bit and 32-bit, gamescope runs an X11 program, Proton runs a 64-bit and a 32-bit Windows program that draw with
+  DXVK, Steam sets itself up, updates itself and shows its sign-in window, and its big screen in gamescope), `tests.d/41-games-mode.sh`
+  (Game Mode and back with a stand-in for Steam: no Steam, gamescope failing, and a run that works: the desktop is back each time)
+  and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
+- **Only a real PC can show**: gamescope on a real screen (the tests run it without one), games on radv, anv and NVK, controllers'
+  rights, and a game started from Steam (nobody signs in here).
+- Build paths creep in through pkg-config's folder names (Xwayland's place in gamescope, Mesa's drivers in Xwayland): the recipes put
+  `/usr` back, and gamescope's stops when it didn't work.
+- Proton needs a display: without one, the test's Windows programs hung in Direct3D until they were stopped.
 
 What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
 Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
@@ -220,6 +251,17 @@ yours to write on, format and rename, and the drive Hearth runs from can't be er
 `checks.d/20-services.sh` (inside the system: wired, https and a refused certificate, Wi-Fi and Bluetooth with the kernel's pretend cards,
 sound recorded back, the firewall from another network), `checks.d/24-services-printing.sh` (a pretend printer), `tests.d/20-services.sh` (a
 restart keeps all of it) and `tests.d/24-services-person.sh` (a normal person, not root, uses all of it).
+
+## Apps (the apps part)
+
+- **Hearth's own apps** (`apps/apps.list`, the table in `apps/README.md`): the same built-in ones as on Debian, each with the Hearth Store's
+  two-line start, its menu entry, icon and file types; one that can't find a library is left out with its entry.
+- **Hearth Browser** is Mozilla's own Firefox (ready-made: checked against Mozilla's signature and the sha256 in `apps/firefox`) with Hearth's settings, on GTK 3 built here.
+- **WebKitGTK** (Terminal, Text, Photos, Player, Clock and the other web-view apps) takes hours: `scratch-apps.yml` builds it in a job of its own, `BUILT` brings it.
+- **Sound and video**: FFmpeg and GStreamer with their own free decoders (H.264, H.265, AV1, VP9, AAC, MP3, Opus, FLAC), hardware decoding through VA-API and Vulkan.
+- **AppImages** open from Files (FUSE 2 and 3; unpack-and-run otherwise); **Flatpak** with Flathub, for you or for everyone; the portals use Hearth Files as the file chooser.
+- **Checked** by `checks.d/50-apps.sh` (in the started system) and `tests.d/50-apps.sh` (each app's window with a picture, an https page and a video in the browser, an AppImage, a Flatpak app).
+- `BUILT` can name several runs, one a line, each with the name of its files when that isn't `scratch-built`; the newer copy of a file wins (`apps/built.sh`).
 
 ## What's Rust
 

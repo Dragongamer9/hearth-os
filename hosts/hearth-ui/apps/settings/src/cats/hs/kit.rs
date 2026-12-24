@@ -211,6 +211,10 @@ pub fn why(o: &run::Output) -> String {
     if let Some(l) = o.out.lines().rev().find(|l| l.starts_with("error: ")) {
         return l.trim_start_matches("error: ").trim().to_string();
     }
+    // A program that isn't there (127 from a timeout or a shell) is not a missing permission.
+    if o.err.contains("No such file") || o.err.to_lowercase().contains("not found") {
+        return "The part of Hearth that does this isn't on this PC".into();
+    }
     if o.code == 126 || o.code == 127 {
         return "Not allowed (Hearth's polkit rule is missing).".into();
     }

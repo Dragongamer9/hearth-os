@@ -294,7 +294,7 @@ pub fn fmt_space(n: u64) -> String {
 
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/// Nov 11, 21:40 (this year), Nov 11, 2025 (before), Today 02:10, Yesterday 21:17 (`relative`: the Home page's).
+/// Nov 11, 9:40 PM (this year), Nov 11, 2025 (before), Today 2:10 AM, Yesterday 9:17 PM (`relative`: the Home page's).
 pub fn fmt_date(ts: i64, relative: bool) -> String {
     if ts <= 0 {
         return String::new();
@@ -302,7 +302,7 @@ pub fn fmt_date(ts: i64, relative: bool) -> String {
     let t = hearth_ui::time::local(ts);
     let n = hearth_ui::time::local(hearth_ui::time::now());
     let y = hearth_ui::time::local(hearth_ui::time::now() - 86_400);
-    let hm = format!("{:02}:{:02}", t.hour, t.min);
+    let hm = hearth_ui::time::clock(ts);
     if relative {
         if t.year == n.year && t.mon == n.mon && t.day == n.day {
             return format!("Today {hm}");
@@ -318,13 +318,13 @@ pub fn fmt_date(ts: i64, relative: bool) -> String {
     }
 }
 
-/// Nov 12, 2026, 18:02 (Properties).
+/// Nov 12, 2026, 6:02 PM (Properties).
 pub fn fmt_full(ts: i64) -> String {
     if ts <= 0 {
         return String::new();
     }
     let t = hearth_ui::time::local(ts);
-    format!("{} {}, {}, {:02}:{:02}", MONTHS[t.mon], t.day, t.year, t.hour, t.min)
+    format!("{} {}, {}, {}", MONTHS[t.mon], t.day, t.year, hearth_ui::time::clock(ts))
 }
 
 /// "2026-11-18T02:10:00Z" (recently-used.xbel) → seconds.

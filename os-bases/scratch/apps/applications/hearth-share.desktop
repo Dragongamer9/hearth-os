@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Share Screen
+GenericName=Screen Sharing
+Comment=Show this screen on a TV, phone or another computer (web browser or Moonlight)
+Exec=/usr/bin/hearth-share
+Icon=hearth-share
+Type=Application
+Categories=Network;AudioVideo;
+Keywords=share;screen;cast;mirror;tv;stream;moonlight;miracast;chromecast;browser;
+StartupNotify=true
+StartupWMClass=hearth-share
