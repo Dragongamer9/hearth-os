@@ -73,7 +73,7 @@ PanelWindow {
             if (SettingsNav.activityShows) { try { if (!SettingsNav.activityShows(t)) continue; } catch (e) {} }
             const own = ownWindow(t);
             const entry = own ? null : AppIcons.entryFor(t.appId);
-            const key = own ? "own:" + t.title : entry ? entry.id : "app:" + (t.appId || t.title);
+            const key = own ? AppIcons.ownPin(t.title, byKey) || "own:" + t.title : entry ? entry.id : "app:" + (t.appId || t.title);
             if (!byKey[key]) {
                 byKey[key] = { key: key, id: entry ? entry.id : "", entry: entry, pinned: false, own: own, windows: [] };
                 out.push(byKey[key]);
