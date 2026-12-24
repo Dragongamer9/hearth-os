@@ -14,7 +14,7 @@ import re
 import shutil
 import sys
 
-SETTINGS = {'version', 'sof-bin', 'wireless-regdb', 'intel-ucode', 'alsa-ucm-conf'}
+SETTINGS = {'version', 'sof-bin', 'wireless-regdb', 'intel-ucode', 'alsa-ucm-conf', 'alsa-ucm-cros'}
 
 
 def wanted(text):

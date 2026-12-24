@@ -69,6 +69,11 @@ class Coverage(unittest.TestCase):
 
 
 class Sound(unittest.TestCase):
+    def test_what_has_a_checksum_isnt_taken_for_a_folder_of_firmware(self):
+        with open(os.path.join(HERE, '..', 'firmware.list')) as f:
+            pinned = {l.split()[0] for l in f if len(l.split()) == 3 and len(l.split()[2]) == 64}
+        self.assertEqual(pinned, pick.SETTINGS)
+
     def test_the_sound_library_can_read_its_profiles(self):
         # 1.2.13 with 1.2.16.1's profiles ("Syntax 8"): USB sound cards and SoundWire laptops had none
         def version(path, name):

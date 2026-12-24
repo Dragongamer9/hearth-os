@@ -216,6 +216,14 @@ written for it. The window that asks for a password is GNOME's too (gcr).
   stays as NAME.keyring.broken. It only copies the encrypted files.
 - **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
   styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
+## Chromebooks (the first real PC: an HP x360, board BLOOGUARD)
+
+- **Speakers**: `modules.rs` asks for the sound processor's driver (SOF) on a Chromebook's own firmware, whoever its maker is; its firmware,
+  wiring and profiles (Dialog and Realtek headphones) are in `firmware.list` and checked by name in `firmware.sh`.
+- **Touchscreen**: `touch.rs`: several are listed on one power pin, so they're tried one at a time, at start and after a sleep.
+- **For Hearth OS on Debian**: the same as files, `devices/for-debian/`. What the board is made of: `devices/parts/hp-blooguard.txt`.
+- **Not tried on the real one yet**: all of it.
+
 ## Games (the games part)
 
 - **32-bit** (`recipes/build.d/gcc32.sh`, `i686.sh`, the `-32` lines of `recipes/list.d/40-games.list`): a second compiler with a glibc of its
