@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 318,
+  "serial": 319,
   "apps": [
     {
       "id": "command-center",
@@ -43,6 +43,7 @@
       "to": "#6d28d9",
       "github": "Hearth-Organization/Hearth-AI",
       "asset": "x86_64.AppImage",
+      "deb": {"package": "hearth-ai", "asset": "amd64.deb", "exe": "/opt/Hearth AI/hearth-ai"},
       "sums": "SHA256SUMS.txt",
       "file": "Hearth-AI.AppImage",
       "data": [
@@ -56,9 +57,9 @@
       "reopenNote": "Hearth AI opens where you left her",
       "updateNote": "Her memories and settings stay as they are. Hearth AI closes for the update and opens again after.",
       "pictures": [
-        "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v0.6/docs/mockups/ithil-0.6/1-talk.png",
-        "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v0.6/docs/mockups/ithil-0.6/3-mind.png",
-        "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v0.6/docs/mockups/ithil-0.6/9-settings.png"
+        "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v1.18.1/docs/mockups/ithil-0.6/1-talk.png",
+        "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v1.18.1/docs/mockups/ithil-0.6/3-mind.png",
+        "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v1.18.1/docs/mockups/ithil-0.6/9-settings.png"
       ]
     },
     {
