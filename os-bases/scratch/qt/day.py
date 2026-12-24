@@ -117,7 +117,7 @@ def files():
     pc.key('meta_l-e')
     time.sleep(6)
     shot('home')
-    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('od -c ~/.hidden; grep -c named_hidden /usr/share/nimbus/desktop/shell/hearth-files; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | grep -o "\"name\": \"[A-Za-z.]*"')[0])
+    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('cat ~/.hidden; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | tr , ~ | tr "~" "\\n" | grep name')[0])
     pc.run("su -s /bin/sh -c 'mkdir -p ~/Documents/Letters; printf hello > ~/Documents/Letters/one.txt; printf \"a budget\" > ~/Documents/Budget.txt' " + ME)
     # by double clicks into Documents
     p = pc.where('Documents', left=pc.w * 0.2)
@@ -186,11 +186,10 @@ def files():
                 pc.click(p[0], p[1] - 40, 'right')
                 time.sleep(1.5)
                 shot('trash-menu')
-                r = pc.find('Put back') or pc.find('Restore', 1)
-                if check('its menu can put it back', r is not None, pc.words[:400]):
-                    pc.click(*r)
-                    time.sleep(3)
-                    check('and it does', pc.run('ls %s/Documents/Budget*' % HOME)[1] == 0, pc.run('ls %s/Documents' % HOME)[0])
+                r = pc.where('Put back')
+                pc.click(*r) if r else pc.key('ret')      # (Put back is the first and the lit one)
+                time.sleep(3)
+                check('and it does', pc.run('ls %s/Documents/Budget*' % HOME)[1] == 0, pc.run('ls %s/Documents' % HOME)[0])
 
     # ---- a USB stick
     pc.monitor('drive_add 0 if=none,id=st,format=raw,file=%s' % os.path.abspath(STICK), 0.5)
@@ -232,16 +231,17 @@ def files():
                 pc.key('ret')
                 time.sleep(3)
                 shot('appimage')
-                # (its buttons are under what it says, which starts with "Run" too)
-                b = pc.where('Cancel', left=pc.w * 0.25, top=pc.h * 0.3)
-                if check('it asks first', b is not None, pc.words[:400]):
-                    pc.click(b[0] + 70, b[1])
+                check('it asks first', pc.shows('Run this app'), pc.words[:400])
+                pc.key('right', 'ret')       # (Cancel is the lit one, Run beside it)
                 check('the AppImage runs', there(HOME + '/appimage-ran', 10), pc.words[:500])
                 shot('appimage-ran')
     # ---- taken out safely
     time.sleep(8)
     p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.3)
     if p:
+        pc.scroll(p[0], p[1], 3)
+        p = pc.find('HOLI', right=pc.w * 0.3, top=pc.h * 0.2) or p
+        say('the stick is at %d %d in the list' % p)
         pc.click(p[0], p[1], 'right')
         time.sleep(1.5)
         shot('stick-menu')

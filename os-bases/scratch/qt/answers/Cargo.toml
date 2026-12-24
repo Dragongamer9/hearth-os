@@ -10,12 +10,7 @@ publish = false
 name = "hearth-ask-file"
 path = "src/main.rs"
 
-[[bin]]
-name = "runuser"
-path = "src/runuser.rs"
-
 [workspace]
 
 [dependencies]
-libc = "0.2"
 serde_json = "1"
