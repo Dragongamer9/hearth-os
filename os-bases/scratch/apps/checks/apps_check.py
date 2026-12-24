@@ -321,8 +321,9 @@ class Desk:
         if self.sock:
             time.sleep(1)
             self.windows = Windows(self.sock)
-            # No graphics card here: apps draw in software, as they do on a PC whose card has no driver.
-            self.env.update(WAYLAND_DISPLAY=os.path.basename(self.sock), LIBGL_ALWAYS_SOFTWARE='1', ICED_BACKEND='tiny-skia', GDK_BACKEND='wayland', MOZ_ENABLE_WAYLAND='1',
+            # No graphics card here: Mesa draws in software, as on a PC whose card has no driver. Hearth's Rust apps pick how they draw by
+            # themselves, as in a real session (hosts/hearth-ui/src/app.rs): nothing here picks for them.
+            self.env.update(WAYLAND_DISPLAY=os.path.basename(self.sock), LIBGL_ALWAYS_SOFTWARE='1', GDK_BACKEND='wayland', MOZ_ENABLE_WAYLAND='1',
                             WEBKIT_DISABLE_DMABUF_RENDERER='1', WEBKIT_DISABLE_COMPOSITING_MODE='1', QT_QPA_PLATFORM='wayland', QT_QUICK_BACKEND='software')
             # What Hearth's session tells the message bus (nimbus-session), so what the bus starts finds the screen; and sound.
             keys = ('WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP', 'XDG_SESSION_TYPE', 'XDG_DATA_DIRS', 'LIBGL_ALWAYS_SOFTWARE', 'QT_QUICK_BACKEND', 'QT_QPA_PLATFORM')
@@ -613,6 +614,21 @@ def portals(desk):
     desk.stop(p)
 
 
+def link(desk):
+    """Hearth Link answers once it runs; before that, asking it which TVs there are says nothing on the screen."""
+    ask = ['hearth-send-to-tv', '--list']
+    code, text = run(ask, 30, person=True, env=desk.env)
+    say(code == 1 and '"tvs": []' in text, 'Send to TV without Hearth Link only answers', last(text, 1))
+    say(os.path.exists('/usr/lib/systemd/user/default.target.wants/hearth-link.service'), 'Hearth Link starts with every sign-in')
+    p = desk.start('hearth-link', ['hearth-link', 'serve'])
+    for _ in range(40):
+        code, text = run(ask, 30, person=True, env=desk.env)
+        if code == 0 or p.poll() is not None:
+            break
+        time.sleep(0.5)
+    say(code == 0 and 'tvs' in text and p.poll() is None, 'Hearth Link runs and answers', last(text, 1) if p.poll() is None else 'it closed: ' + last(open(p.log, errors='replace').read()))
+
+
 def mount(dev, to):
     os.makedirs(to, exist_ok=True)
     if os.path.ismount(to):
@@ -633,7 +649,7 @@ def full(folder):
     desk = Desk(folder)
     if not say(bool(desk.sock) and bool(desk.windows.manager), 'a compositor without a screen', desk.name + ('' if desk.sock else ': it did not start: ' + (last(open(desk.comp.log, errors='replace').read()) if desk.name != 'none' else 'there is none'))):
         return
-    for part in (app_windows, browser, appimage, flatpak, portals):
+    for part in (app_windows, browser, appimage, flatpak, portals, link):
         try:
             part(desk)
         except Exception as e:  # one part that breaks doesn't hide the others

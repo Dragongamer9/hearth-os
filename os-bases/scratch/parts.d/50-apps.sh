@@ -180,6 +180,12 @@ if [ -e "$root/bin/hearth-time" ]; then
   ln -sfn ../hearth-time.service "$ap_u/default.target.wants/hearth-time.service"
 fi
 
+# Hearth Link (your devices paired, sync, Send to TV), with every sign-in as on Debian: the same service (os-bases/peppermint/build.sh).
+if [ -x "$root/bin/hearth-link" ]; then
+  printf '[Unit]\nDescription=Hearth Link (your Hearth devices: sync and game copies)\n\n[Service]\nExecStart=/usr/bin/hearth-link serve\nRestart=on-failure\nRestartSec=3\nNice=10\nCPUWeight=20\nIOWeight=20\nIOSchedulingClass=best-effort\nIOSchedulingPriority=7\n\n[Install]\nWantedBy=default.target\n' > "$ap_u/hearth-link.service"
+  ln -sfn ../hearth-link.service "$ap_u/default.target.wants/hearth-link.service"
+fi
+
 # ---- 5. The portals: files through Hearth Files, pictures of the screen and screen sharing through wlroots' own, the rest GTK's.
 mkdir -p "$root/usr/share/xdg-desktop-portal/portals" "$root/usr/share/dbus-1/services"
 cp "$ap_repo"/os/system_files/usr/share/xdg-desktop-portal/portals/*.portal "$root/usr/share/xdg-desktop-portal/portals/"
