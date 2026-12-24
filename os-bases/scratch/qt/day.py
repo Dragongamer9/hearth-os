@@ -405,16 +405,21 @@ def work():
             pc.click(*g)
             time.sleep(6)
             shot('store-getting')
-            for word in ('Install', 'Get', 'Continue', 'Yes', 'Just me', 'Only me'):
-                if pc.run('pgrep -f "flatpak.*install"')[1] == 0:
+            # the app's own page: Get, beside who it's for
+            b = pc.where('Get', left=pc.w * 0.6, top=pc.h * 0.15, bottom=pc.h * 0.4)
+            if not b:
+                b = pc.where('For me', left=pc.w * 0.6, top=pc.h * 0.15, bottom=pc.h * 0.4)
+                b = b and (b[0] - 86, b[1])
+            if check('its page has Get', b is not None, pc.words[:500]):
+                pc.click(*b)
+                time.sleep(8)
+                shot('store-asked')
+            got = False
+            for _ in range(12):
+                got = pc.until(session_word('flatpak list --app --columns=application | grep -qi openttd'), 60, 10)
+                if got:
                     break
-                b = pc.where(word, top=pc.h * 0.4)
-                if b:
-                    say('pressed "%s"' % word)
-                    pc.click(*b)
-                    time.sleep(4)
-                    shot('store-asked')
-            got = pc.until(session_word('flatpak list --app --columns=application | grep -qi openttd'), 600, 10)
+                pc.scroll(pc.w * 0.4, pc.h * 0.7, 1)     # (somebody's there: the screen goes off after ten minutes without anybody)
             shot('store-got')
             if check('it\'s installed', got, session('flatpak list; ps aux | grep -i flatpak | cut -c1-150 | head -5')[0]):
                 time.sleep(4)

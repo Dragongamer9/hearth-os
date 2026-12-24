@@ -248,6 +248,19 @@ class AppData(unittest.TestCase):
         self.assertIn('.chain(l.away.iter().cloned())', read('hosts/hearth-ui/apps/files/src/app.rs'))
 
 
+class Sticks(unittest.TestCase):
+    def test_a_drive_in_the_left_list_can_be_taken_out(self):
+        """buildNav puts the drives under This PC (section "pc"), and the menu asked for section "drives": Unmount, Safely
+        remove and Change drive letter were never there."""
+        f = (SHELL / 'FileManager.qml').read_text()
+        self.assertIn('Object.assign({}, d, { section: "pc", drive: true,', f)
+        menu = f[f.index('function openPlaceMenu()'):]
+        menu = menu[:menu.index('\n    }\n')]
+        self.assertNotIn('p.section === "drives"', menu)
+        for must in ('if (p.drive && p.path && p.removable)', '"p-eject", label: "Safely remove"', 'if (p.drive && p.key)'):
+            self.assertIn(must, menu)
+
+
 class Words(unittest.TestCase):
     def test_how_many_pcs(self):
         """Quick settings said "0 PCs on" and the notifications "1 PC on" at the same time: the one counted this PC."""
