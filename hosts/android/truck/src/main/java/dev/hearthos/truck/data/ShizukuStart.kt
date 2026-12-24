@@ -155,6 +155,9 @@ object ShizukuStart {
     private fun privKey(ctx: Context) = File(keyDir(ctx), "adbkey")
     private fun pubKey(ctx: Context) = File(keyDir(ctx), "adbkey.pub")
 
+    /** Hearth Truck's own adb key is there (made when this was set up). */
+    fun keyMade(ctx: Context): Boolean = privKey(ctx).exists() && pubKey(ctx).exists()
+
     fun portOpen(): Boolean = runCatching { Socket().use { it.connect(InetSocketAddress(HOST, PORT), 400); true } }.getOrDefault(false)
 
     private fun wifiJoined(ctx: Context): Boolean = runCatching {
@@ -170,7 +173,7 @@ object ShizukuStart {
             running = ping,
             ready = ping && dev.hearthos.truck.bridge.Bridge.shizuku() == "Ready",
             noWifiOn = s.shizukuNoWifi,
-            keyMade = privKey(ctx).exists() && pubKey(ctx).exists(),
+            keyMade = keyMade(ctx),
             portOpen = portOpen(),
             wirelessOn = s.wirelessDebugAtStart,
             mayWriteSecure = b.mayWriteSecure,

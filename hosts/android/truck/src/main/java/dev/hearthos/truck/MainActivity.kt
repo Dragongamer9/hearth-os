@@ -106,6 +106,8 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent.getStringExtra("fueling")?.let { demoFueling(app, it) }
         // CI's pictures of Theater: example sites and titles in memory only (never saved), the truck parked or moving
         if (BuildConfig.DEBUG && intent.getBooleanExtra("theaterdemo", false)) dev.hearthos.truck.ui.theater.TheaterDemo.fill(app, intent.getStringExtra("drive") ?: "parked", intent.getBooleanExtra("theaternote", false), lifecycleScope)
+        // CI's picture of the one-tap offer (nothing is changed unless it's tapped)
+        demoFix = BuildConfig.DEBUG && intent.getBooleanExtra("fixoffer", false)
         // Settings opened at one row (a link's deep link: &settings=tank; the owner, Dec 12), with screen=Settings
         intent.getStringExtra("settings")?.let { k -> if (k in dev.hearthos.truck.ui.pages.SettingsSpot.KEYS) dev.hearthos.truck.ui.pages.SettingsSpot.target.value = k }
         dev.hearthos.truck.data.StereoVolume.start(this)
@@ -161,6 +163,8 @@ class MainActivity : ComponentActivity() {
         @Volatile var inFront = false
         /** A page asked for from outside (the bar over other apps). */
         val goTo = MutableStateFlow<Page?>(null)
+        /** CI's picture of the one-tap offer (debug builds). */
+        @Volatile var demoFix = false
     }
 }
 
@@ -217,6 +221,26 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
             note = dev.hearthos.truck.ui.bar.Note("Our bar over every app needs Android's \"Display over other apps\" for Hearth Truck.", "Allow it", run = {
                 runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             })
+    }
+    // Shizuku by itself and the stereo's bars off for good, offered in one tap once each start while Shizuku is running
+    // and they aren't set up (the owner, Dec 24); a tap on the words puts it away
+    val shizukuNow by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
+    var fixOffered by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(shizukuNow, settings.setupDone, page) {
+        if (fixOffered || page != Page.Main) return@LaunchedEffect
+        val demo = MainActivity.demoFix
+        val words = if (demo) dev.hearthos.truck.data.FixForGood.offer(true, true, dev.hearthos.truck.data.FixForGood.todo(false, false, false, null))
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.hearthos.truck.data.FixForGood.offer(settings.setupDone, shizukuNow == "Ready", dev.hearthos.truck.data.FixForGood.now(app)) }
+        if (words == null) return@LaunchedEffect
+        // never over another message that's up
+        while (note != null) kotlinx.coroutines.delay(500)
+        fixOffered = true
+        note = dev.hearthos.truck.ui.bar.Note(words, dev.hearthos.truck.data.FixForGood.BUTTON, stay = true, run = {
+            app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val said = dev.hearthos.truck.data.FixForGood.run(app)
+                main.post { note = dev.hearthos.truck.ui.bar.Note(said, "OK", stay = true, run = {}) }
+            }
+        })
     }
     val climateWhyNot = remember(page) { dev.hearthos.truck.data.ClimateSender.whyNot(context) }
     // the quick switch (Stereo, Maps, Music; data/QuickSwitch.kt): the Drive card is where they go in Hearth Truck

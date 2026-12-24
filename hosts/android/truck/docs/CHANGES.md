@@ -2,6 +2,12 @@
 
 ## 1.18.3
 
+One button for both (test builds; the owner, Dec 24: the bottom bars and "open Shizuku" still showed up). The two are
+one problem: the stereo turns its bars back on at every start, and Hearth Truck needs Shizuku to turn them off again.
+Whenever Shizuku is running and that isn't set up yet, the home screen offers "Fix it for good": Shizuku starts by
+itself from then on with no Wi-Fi, and the stereo's bars are off for good. Then restart the stereo once. Start Shizuku
+now starts it right there once that's set up, and only opens the Shizuku app when that didn't work.
+
 The stereo's two bottom bars off for good (test builds; the owner, Dec 19: "we need to disable the stock bottom bars
 completely because they just keep coming back"). Settings › Other apps and our bar › The stereo's bottom bars now has
 three choices: Showing, Off while our bar is up (the older way, with its safety check that brings them back when

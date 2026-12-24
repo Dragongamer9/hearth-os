@@ -50,7 +50,8 @@ network is needed.
 ## The owner's one-time taps on the stereo
 
 1. Join any Wi-Fi once (his phone's hotspot) and start Shizuku in the Shizuku app as before.
-2. Hearth Truck › Settings › Starting › Shizuku: starts by itself › **Set it up**.
+2. Open Hearth Truck's home screen and tap **Fix it for good** (`FixForGood.kt`: this and the bars off for good in one
+   tap; Settings › Starting › Shizuku: starts by itself › Set it up does only this part).
 3. Restart the stereo once. If it asks "Allow USB debugging?", tick **Always allow from this computer** and tap
    **Allow** (only if the key couldn't be added in step 2).
 4. Settings should now say "On: Shizuku is running, and it starts by itself …". From then on no Wi-Fi is needed.
