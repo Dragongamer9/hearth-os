@@ -236,6 +236,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
         while (note != null) kotlinx.coroutines.delay(500)
         fixOffered = true
         note = dev.hearthos.truck.ui.bar.Note(words, dev.hearthos.truck.data.FixForGood.BUTTON, stay = true, run = {
+            main.post { note = dev.hearthos.truck.ui.bar.Note("Setting it up…", stay = true) } // after this message closes
             app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 val said = dev.hearthos.truck.data.FixForGood.run(app)
                 main.post { note = dev.hearthos.truck.ui.bar.Note(said, "OK", stay = true, run = {}) }
