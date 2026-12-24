@@ -7,4 +7,7 @@ late="$(cd "$root/usr/lib/udev/rules.d" && for f in *.rules; do
   if [[ "$f" > 72-hearth-only-pads.rules ]]; then grep -HnE '^[^#]*TAG\+="uaccess"' "$f" | grep -vE 'KERNEL=="(uinput|udmabuf|video|media|snd|card|controlC|iio)|SUBSYSTEM=="(usb|sound|video4linux|media|drm|misc|iio)"' || true; fi
   grep -HnE '^[^#]*(SUBSYSTEMS?=="input"|KERNELS?=="(event|input|mouse|mice|js|hidraw)).*MODE:?="0?[0-7]{2}[1-7]"' "$f" | grep -vE 'KERNEL=="js[^"]*".*MODE:?="0?[0-7]{2}[45]"' || true
 done)"
+# What gives the rights obeys 72's mark, wherever it is.
+gives="$(cd "$root/usr/lib/udev/rules.d" && grep -HnE '^[^#]*RUN.*uaccess' *.rules | grep -v 'ENV{HEARTH_NOBODYS}!="1"' || true)"
+if [ -n "$gives" ]; then echo "error: this gives rights without looking at HEARTH_NOBODYS: $gives"; exit 1; fi
 if [ -n "$late" ]; then echo "error: rules that could hand a keyboard to every program: $late"; exit 1; fi

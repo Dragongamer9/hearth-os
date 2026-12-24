@@ -3,10 +3,12 @@
 # manager gets those from logind, for the screen in front only. After every rule that hands something out, before 73-seat-late
 # gives the rights. A device that is several things at once (a keyboard that says it's a controller too) counts as a keyboard.
 # The power and volume buttons reach Mantel through the window manager's own keys.
+# Taking the tag away isn't enough: for a device it has no record of yet, udev goes by the tags it ever had, and gave a keyboard's
+# rights anyway 14 times in 40. So it's marked HEARTH_NOBODYS too, and 73-seat-late looks at that (parts.d/60-devices.sh).
 # The raw side (hidraw) of a keyboard you type on is nobody's either, whoever made it: a G510 is its keys, its G-keys and its screen
 # under one number (70-hearth-g15), and some controllers' makers (60-hearth-controllers) are in keyboards too. Such a part says
 # it's a keyboard itself (USB's "boot keyboard", protocol 1); the G-keys, the screen and controllers are other parts.
-KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess"
+KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess", ENV{HEARTH_NOBODYS}="1"
 SUBSYSTEM!="input", GOTO="hearth_pads_end"
 KERNEL!="event*|js*|mouse*|mice", GOTO="hearth_pads_end"
 ENV{ID_INPUT_KEYBOARD}=="?*", GOTO="hearth_pads_no"
@@ -16,5 +18,5 @@ ENV{ID_INPUT_ACCELEROMETER}=="?*", TAG+="uaccess", GOTO="hearth_pads_end"
 # a controller's touchpad: Sony, Valve
 ENV{ID_INPUT_TOUCHPAD}=="?*", ATTRS{id/vendor}=="054c|28de", TAG+="uaccess", GOTO="hearth_pads_end"
 LABEL="hearth_pads_no"
-TAG-="uaccess"
+TAG-="uaccess", ENV{HEARTH_NOBODYS}="1"
 LABEL="hearth_pads_end"

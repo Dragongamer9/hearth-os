@@ -19,6 +19,8 @@ cp "$here"/devices/udev/*.rules "$root/usr/lib/udev/rules.d/"
 for r in os/system_files/usr/lib/udev/rules.d/{70-hearth-backlight,70-hearth-g15} os-bases/peppermint/system_files/usr/lib/udev/rules.d/{50-hearth-handheld-wakeup,71-hearth-motion}; do
   cp "$here/../../$r.rules" "$root/usr/lib/udev/rules.d/"
 done
+# What gives the rights obeys the mark 72-hearth-only-pads.rules leaves on keyboards and mice (it says why).
+sed -i -E 's/^TAG=="uaccess", ENV\{MAJOR\}!="", /&ENV{HEARTH_NOBODYS}!="1", /' "$root/usr/lib/udev/rules.d/73-seat-late.rules"
 # Never tagged in the first place, too (72-hearth-only-pads.rules says why): the G15's ordinary keys, and a keyboard or mouse that
 # says it's a controller as well.
 sed -i '/ATTRS{idProduct}=="c221|c226"/d; /Logitech Gaming Keyboard Gaming Keys/d' "$root/usr/lib/udev/rules.d/70-hearth-g15.rules"

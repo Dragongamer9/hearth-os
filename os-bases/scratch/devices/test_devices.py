@@ -106,7 +106,21 @@ class InputRights(unittest.TestCase):
         self.assertTrue(self.stopped('83-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
         self.assertTrue(self.stopped('60-x.rules', 'KERNEL=="hidraw*", MODE="0666"'))
         with open(HERE + '/udev/72-hearth-only-pads.rules') as f:
-            self.assertIn('KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess"\n', f.read())
+            self.assertIn('KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess"', f.read())
+
+    def test_what_gives_the_rights_obeys_the_mark(self):
+        rule = 'TAG=="uaccess", ENV{MAJOR}!="", RUN{program}+="/usr/lib/elogind/elogind-uaccess-command %N $env{ID_SEAT}"'
+        self.assertTrue(self.stopped('73-seat-late.rules', rule))
+        with open(HERE + '/../parts.d/60-devices.sh') as f:
+            sed = [l.split("'")[1] for l in f if l.startswith('sed') and 'HEARTH_NOBODYS' in l][0]
+        for r in (rule, 'TAG=="uaccess", ENV{MAJOR}!="", RUN{builtin}+="uaccess"'):
+            made = subprocess.run(['sed', '-E', sed], input=r, stdout=subprocess.PIPE, text=True).stdout
+            self.assertIn('ENV{HEARTH_NOBODYS}!="1", RUN{', made)
+            self.assertFalse(self.stopped('73-seat-late.rules', made))
+        with open(HERE + '/udev/72-hearth-only-pads.rules') as f:
+            for l in f:
+                if 'TAG-="uaccess"' in l and not l.startswith('#'):
+                    self.assertIn('ENV{HEARTH_NOBODYS}="1"', l)
 
     def test_what_is_all_right(self):
         # udev's own, and a controller's raw side before ours (ours takes a typing keyboard's back)
