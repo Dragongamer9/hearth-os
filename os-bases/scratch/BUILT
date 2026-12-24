@@ -1,4 +1,2 @@
-# (devices: one kernel only; the session's own parts are built on top)
+# One run only: two put together can mix their files (elogind's and udev's 73-seat-late.rules have the same name).
 51431509399
-# (services: printing, making drives, certificates)
-51461837467
