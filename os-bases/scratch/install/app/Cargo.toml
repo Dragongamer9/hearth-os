@@ -17,6 +17,10 @@ serde_json = "1"
 futures = "0.3"
 libc = "0.2"
 
+# (the tests lay the pages out and use them without a screen)
+[dev-dependencies]
+iced_runtime = "0.14"
+
 [patch.crates-io]
 softbuffer = { path = "../../../../hosts/hearth-ui/vendor/softbuffer" }
 

@@ -124,6 +124,14 @@ pub fn wifi() -> Wifi {
     Wifi::Nets(o.map(|o| nets(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default())
 }
 
+/// Switches Wi-Fi on, and looks. (Off with a switch or key of the PC's own, it stays off, and the page says so again.)
+pub fn wifi_on() -> Wifi {
+    let _ = Command::new("nmcli").args(["radio", "wifi", "on"]).status();
+    // the card wakes up, then hears the networks around it
+    std::thread::sleep(std::time::Duration::from_secs(4));
+    wifi()
+}
+
 /// Joins a network. The password goes in through nmcli's question, never on a command line others can read.
 pub fn join(name: String, password: Option<String>) -> Result<(), String> {
     let mut c = Command::new("nmcli");

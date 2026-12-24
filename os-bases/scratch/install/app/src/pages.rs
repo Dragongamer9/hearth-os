@@ -157,7 +157,8 @@ fn scroll<'a>(a: &App, inner: E<'a>) -> E<'a> {
     let s = scrollable(container(inner).padding(pad(6.0, BAR, 16.0, BAR)).width(Fill)).id("page").height(Fill).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(8.0).scroller_width(8.0))).style(move |t: &Theme, s| {
         let mut st = scrollable::default(t, s);
         st.vertical_rail.background = None;
-        st.vertical_rail.scroller.background = v.panel3.into();
+        // (plain to see: on a small laptop there's more under the fold)
+        st.vertical_rail.scroller.background = alpha(v.muted, 0.6).into();
         st.vertical_rail.scroller.border.radius = 4.0.into();
         st
     });
@@ -350,7 +351,7 @@ fn internet<'a>(a: &'a App) -> E<'a> {
     match &a.wifi {
         None => c = c.push(line(a, "", None, "Looking for Wi-Fi…".into(), String::new(), words(""))),
         Some(crate::Wifi::None) => c = c.push(line(a, "", Some(draw::WIRED), "No Wi-Fi on this PC".into(), "A network cable works if you want the internet. You don't need it: everything to install Hearth OS is on this USB stick.".into(), words(""))),
-        Some(crate::Wifi::Off) => c = c.push(line(a, "wifion", Some(draw::wifi(0)), "Wi-Fi is off".into(), "Turn on Wi-Fi with the switch or keys on your PC, then look again".into(), draw::icon(draw::REFRESH, v.muted, 18.0))),
+        Some(crate::Wifi::Off) => c = c.push(line(a, "wifion", Some(draw::wifi(0)), if a.scanning { "Turning Wi-Fi on…" } else { "Wi-Fi is off" }.into(), "Turn on Wi-Fi with the switch or keys on your PC, then look again".into(), draw::icon(draw::REFRESH, v.muted, 18.0))),
         Some(crate::Wifi::Nets(l)) => {
             let bars = |s: u32| match s { 75.. => 4, 50.. => 3, 30.. => 2, _ => 1 };
             for n in l.iter().filter(|n| n.here) {
@@ -454,13 +455,16 @@ fn drive<'a>(a: &'a App) -> E<'a> {
             stops::area(s, "drives")
         }
     };
-    let lead = format!("{}Hearth OS takes the whole drive you pick, or only its free space. Nothing changes until the last step.", if list.len() > 1 { "Use ◀ ▶ to look through your drives. " } else { "" });
+    let lead = format!("{}Hearth OS takes the whole drive you pick, or only its free space. Nothing changes until the last step.", if list.len() < 2 { "" } else if a.using == Using::Finger { "Slide to look through your drives. " } else { "Use ◀ ▶ to look through your drives. " });
     let mut b = vec![btn(a, "back", "Back", None, B::Ghost, false, false)];
     if usable {
         if let Some(d) = a.looked_at().and_then(|i| list.get(i)).filter(|d| d["beside"] == true) {
             b.push(btn(a, "free", &format!("Use only its {} of free space", gb(&d["free"])), None, B::Plain, false, false));
         }
         b.push(btn(a, "use", "Use this drive", None, B::Main, false, false));
+    } else if !list.is_empty() {
+        // (all of them too small: another one can be plugged in)
+        b.push(btn(a, "redisks", "Look again", None, B::Plain, false, false));
     }
     screen(column![head(a, "Where should Hearth OS go?", lead), gap(1.0, 18.0), container(body).padding([0.0, BAR]).height(Fill), container(acts(b)).padding([0.0, BAR])], 1140.0)
 }
@@ -510,7 +514,7 @@ fn stops_named<'a>(a: &App, name: &str, label: &str) -> E<'a> {
 fn hold<'a>(a: &App) -> E<'a> {
     let v = &a.v;
     let on = a.now() == "erase";
-    let words = match a.using { Using::Pad => "Hold A to erase this drive", Using::Finger => "Press and hold to erase this drive", Using::Keys => "Hold Enter to erase this drive" };
+    let words = match a.using { Using::Pad => "Hold A to erase this drive", Using::Finger | Using::Mouse => "Press and hold to erase this drive", Using::Keys => "Hold Enter to erase this drive" };
     let h = if v.big { 66.0 } else { 62.0 };
     let r = (v.r * 1.9).min(h / 2.0);
     let done = a.hold.map(|(t, _)| (t.elapsed().as_secs_f32() / 1.5).min(1.0)).unwrap_or(0.0);
@@ -712,12 +716,12 @@ fn modal<'a>(a: &'a App, b: &'a Box_) -> E<'a> {
     let h2 = |s: String| txt(s, 24.0, Weight::Bold, v.text);
     let c = match b {
         Box_::TurnOff => column![
-            h2("Turn off this PC?".into()), gap(1.0, 6.0), txt(if a.at == At::Done { "Hearth OS is installed: it starts the next time you turn it on." } else { "Nothing was changed on it." }, 16.0, Weight::Normal, v.muted), gap(1.0, 16.0),
+            h2("Turn off this PC?".into()), gap(1.0, 6.0), txt(match a.at { At::Done => "Hearth OS is installed: it starts the next time you turn it on.", At::Failed => "Hearth OS isn't installed yet: start from this USB stick again to go on.", _ => "Nothing was changed on it." }, 16.0, Weight::Normal, v.muted), gap(1.0, 16.0),
             acts(vec![btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Turn off", None, B::Main, false, false)]),
         ],
         Box_::Password(n) => column![
             h2(format!("Password for {}", n.name)), gap(1.0, 6.0), txt("The network's Wi-Fi password.", 15.0, Weight::Normal, v.muted), gap(1.0, 14.0), input(a, F::Wifi, "", ""),
-            acts(vec![btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Connect", None, B::Main, false, false)]),
+            acts(vec![btn(a, "m-osk", "", Some(draw::KEYS), B::Ghost, false, false), btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Connect", None, B::Main, false, false)]),
         ],
     };
     let box_ = container(c).padding([26.0, 28.0]).width(640.0_f32.min(a.size.width * 0.9)).style(style(over(v.bg2, v.bg), v.r, Some((v.line, 1.0)), Shadow { color: alpha(Color::BLACK, 0.6), offset: Vector::new(0.0, 20.0), blur_radius: 60.0 }));
@@ -784,7 +788,7 @@ fn hints<'a>(a: &'a App) -> E<'a> {
             at => {
                 let mut h = Vec::new();
                 if at == At::You {
-                    left = if pad_ { "Ⓨ opens the on-screen keyboard" } else { "F2 opens the on-screen keyboard" };
+                    left = match a.using { Using::Pad => "Ⓨ opens the on-screen keyboard", Using::Finger => "Tap a box to type in it", _ => "F2 opens the on-screen keyboard" };
                 }
                 if at == At::Drive && a.list().len() > 1 {
                     h.push(k(if pad_ { "◀ ▶" } else { "← →" }, "Browse"));
@@ -792,7 +796,9 @@ fn hints<'a>(a: &'a App) -> E<'a> {
                 let erase = at == At::Confirm && a.pick.is_some_and(|p| !p.1);
                 h.push(k(if pad_ { "Ⓐ" } else { "Enter" }, if erase { "Hold to erase" } else if at == At::You && pad_ { "Type" } else { "Select" }));
                 if at == At::You {
-                    h.push(k(if pad_ { "Ⓨ" } else { "F2" }, "Keyboard"));
+                    // (pressed with the mouse it opens too: there may be no keyboard at all)
+                    let board = k(if pad_ { "Ⓨ" } else { "F2" }, "Keyboard");
+                    h.push(stops::noted(iced::widget::mouse_area(board).on_press(Msg::Board).interaction(iced::mouse::Interaction::Pointer), "board"));
                 }
                 if at.before().is_some() {
                     h.push(k(if pad_ { "Ⓑ" } else { "Esc" }, "Back"));
@@ -801,6 +807,8 @@ fn hints<'a>(a: &'a App) -> E<'a> {
             }
         }
     };
+    // A finger has no keys to be told about.
+    let h = if a.using == Using::Finger { Vec::new() } else { h };
     let mut r = Row::new().spacing(22.0).align_y(Center).push(txt(left, size, Weight::Normal, v.muted).width(Fill));
     for x in h {
         r = r.push(x);
@@ -871,5 +879,5 @@ pub fn view(a: &App) -> E<'_> {
         all = all.push(column![space().height(Fill), container(c).center_x(Fill), gap(1.0, 76.0)]);
     }
     stops::made();
-    all.into()
+    stops::hands(all)
 }

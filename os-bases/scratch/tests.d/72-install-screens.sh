@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The USB stick in a virtual PC, used the way a person does: it starts, the installer is on the screen, and Hearth is really
-# installed onto an empty drive by using the installer itself: with a controller alone, and with a finger alone. (With a keyboard
-# alone, and then that drive started, signed in to and used: 80-everything.sh.)   72-install-screens.sh OUT [keys pad touch]
+# installed onto an empty drive by using the installer itself: with a controller alone, with a finger alone, and up to the
+# install with a mouse alone on a small laptop's screen, 1366x768. (With a keyboard
+# alone, and then that drive started, signed in to and used: 80-everything.sh.)   72-install-screens.sh OUT [keys pad touch mouse]
 set -uo pipefail
-out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; shift; [ $# -gt 0 ] || set -- pad touch
+out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; shift; [ $# -gt 0 ] || set -- pad touch mouse
 if [ -d "$out/root" ] && [ ! -e "$out/root/usr/libexec/hearth/hearth-stage" ]; then
   echo "::warning title=The installer wasn't used::this build has no screen for it (session/hearth-stage, the session part): 72-install-screens was SKIPPED"; exit 0
 fi

@@ -3,6 +3,8 @@
 //!   hands pad      BUTTON MS          a b x y lb rb view menu up down left right
 //!   hands touch    X Y MS             a finger on a spot (0 to 32767 across and down)
 //!                  X Y MS X2 Y2       ... that slides to another
+//!   hands mouse    X Y MS             a click there (0 to 32767 across and down), held that long
+//!                  X Y MS 0 N         its wheel there, N notches (up; less than 0: down)
 
 use std::io::{BufRead, Write};
 use std::os::fd::AsRawFd;
@@ -17,9 +19,12 @@ const fn iow(nr: u32, size: u32) -> i32 {
     ((1 << 30) | (size << 16) | (0x55 << 8) | nr) as i32
 }
 const EV_KEY: u16 = 1;
+const EV_REL: u16 = 2;
 const EV_ABS: u16 = 3;
 const PAD: [(&str, u16); 8] = [("a", 0x130), ("b", 0x131), ("x", 0x133), ("y", 0x134), ("lb", 0x136), ("rb", 0x137), ("view", 0x13a), ("menu", 0x13b)];
 const FINGER: u16 = 0x14a;
+const LEFT: u16 = 0x110;
+const WHEEL: u16 = 8;
 
 struct Dev(std::fs::File);
 
@@ -27,11 +32,15 @@ impl Dev {
     fn set(&self, nr: u32, v: i32) {
         assert!(unsafe { ioctl(self.0.as_raw_fd(), iow(nr, 4), v) } >= 0, "uinput {nr} {v}: {}", std::io::Error::last_os_error());
     }
-    fn new(name: &str, id: [u16; 4], keys: &[u16], abs: &[(u16, i32, i32)], direct: bool) -> Dev {
+    fn new(name: &str, id: [u16; 4], keys: &[u16], abs: &[(u16, i32, i32)], direct: bool, wheel: bool) -> Dev {
         let d = Dev(std::fs::OpenOptions::new().write(true).open("/dev/uinput").expect("/dev/uinput"));
         d.set(100, EV_KEY.into());
         d.set(100, EV_ABS.into());
         keys.iter().for_each(|k| d.set(101, (*k).into()));
+        if wheel {
+            d.set(100, EV_REL.into());
+            d.set(102, WHEEL.into());
+        }
         if direct {
             d.set(110, 1); // INPUT_PROP_DIRECT: a screen, not a touchpad
         }
@@ -63,12 +72,16 @@ impl Dev {
 }
 
 fn main() {
-    let pad = std::env::args().nth(1).as_deref() == Some("pad");
+    let what = std::env::args().nth(1).unwrap_or_default();
+    let (pad, mouse) = (what == "pad", what == "mouse");
     let mut d = if pad {
         // a wired Xbox pad (0x03: USB)
-        Dev::new("Microsoft X-Box 360 pad", [3, 0x045e, 0x028e, 0x0114], &PAD.map(|p| p.1), &[(0, -32768, 32767), (1, -32768, 32767), (0x10, -1, 1), (0x11, -1, 1)], false)
+        Dev::new("Microsoft X-Box 360 pad", [3, 0x045e, 0x028e, 0x0114], &PAD.map(|p| p.1), &[(0, -32768, 32767), (1, -32768, 32767), (0x10, -1, 1), (0x11, -1, 1)], false, false)
+    } else if mouse {
+        // one that says where it is, as a virtual PC's does: a test can put it on a spot
+        Dev::new("Mouse", [3, 0x1234, 0x0002, 1], &[LEFT, 0x111, 0x112], &[(0, 0, 32767), (1, 0, 32767)], false, true)
     } else {
-        Dev::new("Touchscreen", [3, 0x1234, 0x0001, 1], &[FINGER], &[(0, 0, 32767), (1, 0, 32767), (0x2f, 0, 9), (0x35, 0, 32767), (0x36, 0, 32767), (0x39, 0, 65535)], true)
+        Dev::new("Touchscreen", [3, 0x1234, 0x0001, 1], &[FINGER], &[(0, 0, 32767), (1, 0, 32767), (0x2f, 0, 9), (0x35, 0, 32767), (0x36, 0, 32767), (0x39, 0, 65535)], true, false)
     };
     println!("ready");
     let mut n = 0;
@@ -91,6 +104,20 @@ fn main() {
             d.send(&[down]);
             wait(ms);
             d.send(&[up]);
+        } else if mouse {
+            let (Some(x), Some(y), Some(ms)) = (num(0), num(1), num(2)) else { continue };
+            d.send(&[(EV_ABS, 0, x), (EV_ABS, 1, y)]);
+            wait(40);
+            if let Some(n) = num(4) {
+                for _ in 0..n.abs() {
+                    d.send(&[(EV_REL, WHEEL, n.signum())]);
+                    wait(20);
+                }
+            } else {
+                d.send(&[(EV_KEY, LEFT, 1)]);
+                wait(ms);
+                d.send(&[(EV_KEY, LEFT, 0)]);
+            }
         } else {
             let (Some(x), Some(y), Some(ms)) = (num(0), num(1), num(2)) else { continue };
             n += 1;
