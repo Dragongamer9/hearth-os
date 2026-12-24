@@ -233,7 +233,7 @@ if [ -x "$rel/hearth-win" ]; then
 fi
 # Users: root and the person (hearth).
 printf 'root:x:0:0:root:/root:/bin/sh\nmessagebus:x:18:18:D-Bus:/run/dbus:/bin/false\nhearth:x:1000:1000:Hearth:/home/hearth:/bin/sh\n' > "$root/etc/passwd"
-printf 'root:x:0:\nwheel:x:10:hearth\nmessagebus:x:18:\naudio:x:29:hearth\nvideo:x:44:hearth\ninput:x:104:hearth\nhearth:x:1000:\n' > "$root/etc/group"
+printf 'root:x:0:\nwheel:x:10:hearth\nmessagebus:x:18:\naudio:x:29:hearth\nvideo:x:44:hearth\ninput:x:104:\nhearth:x:1000:\n' > "$root/etc/group"
 # The network: the kernel asks for an address (ip=dhcp); QEMU's names server.
 printf 'nameserver 10.0.2.3\n' > "$root/etc/resolv.conf"
 printf '127.0.0.1 localhost\n127.0.1.1 hearth\n' > "$root/etc/hosts"

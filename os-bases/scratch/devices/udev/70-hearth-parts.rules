@@ -2,15 +2,8 @@
 # Virtual keyboards, mice and pads (Hearth's own, Steam's) and pads' raw side: for whoever is at the PC.
 KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"
 KERNEL=="uhid", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uhid"
-# Pads over USB and Bluetooth: Sony, Nintendo, Valve, Microsoft, 8BitDo, Asus (ROG Ally), Lenovo (Legion Go), QinHeng (Go S)
-KERNEL=="hidraw*", KERNELS=="*054C:*", TAG+="uaccess"
-KERNEL=="hidraw*", KERNELS=="*057E:*", TAG+="uaccess"
-KERNEL=="hidraw*", KERNELS=="*28DE:*", TAG+="uaccess"
-KERNEL=="hidraw*", KERNELS=="*045E:*", TAG+="uaccess"
-KERNEL=="hidraw*", KERNELS=="*2DC8:*", TAG+="uaccess"
-KERNEL=="hidraw*", KERNELS=="*0B05:*", TAG+="uaccess"
-KERNEL=="hidraw*", KERNELS=="*17EF:*", TAG+="uaccess"
-KERNEL=="hidraw*", KERNELS=="*1A86:*", TAG+="uaccess"
+# (Controllers' raw side: 60-hearth-controllers.rules, by the controllers' own numbers. Never by maker alone: Microsoft, Asus and
+# Lenovo make keyboards too.)
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"
 # Proton's faster waiting (ntsync)
 KERNEL=="ntsync", MODE="0666"

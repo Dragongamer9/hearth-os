@@ -153,7 +153,8 @@ fn input(c: &mut Check) {
             tag: "ID_INPUT_JOYSTICK=1",
         },
         Kind { name: "Hearth test gyro", bus: 3, ids: (0x054c, 0x0ce6), keys: vec![], rel: &[], abs: &[(0, -8, 8, 0), (1, -8, 8, 0), (2, -8, 8, 0)], props: &[6], tag: "ID_INPUT_ACCELEROMETER=1" },
-        // a power button, which Mantel's button helper reads
+        // a keyboard that says it's a pad too, as some for games do
+        Kind { name: "Hearth test keyboard and pad", bus: 3, ids: (0x045e, 0x0999), keys: (1..=88).chain([0x130, 0x131, 0x133, 0x134]).collect(), rel: &[], abs: &[(0, -128, 127, 0), (1, -128, 127, 0)], props: &[], tag: "ID_INPUT_KEYBOARD=1" },
         Kind { name: "Hearth test power button", bus: 0x19, ids: (0, 1), keys: vec![116], rel: &[], abs: &[], props: &[], tag: "ID_INPUT_KEY=1" },
     ];
     let mut made = Vec::new();
@@ -171,13 +172,14 @@ fn input(c: &mut Check) {
         c.is(info.lines().any(|l| l == k.tag), &format!("udev knows {} is what it is ({})", k.name, tags.join(" ")));
         // the wrong names would send it to the wrong place in libinput
         for wrong in ["ID_INPUT_TOUCHPAD=1", "ID_INPUT_TABLET=1", "ID_INPUT_TOUCHSCREEN=1", "ID_INPUT_JOYSTICK=1", "ID_INPUT_KEYBOARD=1", "ID_INPUT_MOUSE=1"] {
-            if wrong != k.tag && info.lines().any(|l| l == wrong) {
+            if wrong != k.tag && !k.name.ends_with("and pad") && info.lines().any(|l| l == wrong) {
                 c.is(false, &format!("{} isn't also {wrong}", k.name));
             }
         }
-        if k.tag == "ID_INPUT_JOYSTICK=1" {
-            c.is(info.contains(":uaccess:"), "a pad goes to whoever is at the PC (uaccess)");
-        }
+        let theirs = ["ID_INPUT_JOYSTICK=1", "ID_INPUT_ACCELEROMETER=1"].contains(&k.tag);
+        // (TAGS keeps what was ever said about it, CURRENT_TAGS what is now: a keyboard is in neither)
+        let said = info.lines().any(|l| (l.starts_with("CURRENT_TAGS=") || (!theirs && l.starts_with("TAGS="))) && l.contains(":uaccess:"));
+        c.is(said == theirs, &format!("{} {} whoever is at the PC (uaccess)", k.name, if theirs { "goes to" } else { "doesn't go to" }));
         let m = fs::metadata(&node);
         c.is(m.as_ref().is_ok_and(|m| Some(m.gid()) == group("input") && m.mode() & 0o777 == 0o660), &format!("{node} belongs to the input group"));
     }
@@ -360,11 +362,19 @@ fn access(who: u32, want: bool) -> i32 {
     }
     for p in in_dir("/dev", &["vd", "sd", "nvme", "mem", "kmsg"]).into_iter().chain(in_dir("/dev/input", &["event"])) {
         let info = out("/bin/udevadm", &["info", "--query=property", &format!("--name={}", p.display())]);
-        // (pads, and buttons that aren't a keyboard's, are theirs: 70-hearth-buttons.rules)
-        if has(&p) && (!p.starts_with("/dev/input") || info.contains("ID_INPUT_KEYBOARD=1")) {
-            println!("WRONG {} is handed to whoever is at the PC", p.display());
+        let is = |k: &str| info.lines().any(|l| l == format!("ID_INPUT_{k}=1"));
+        let pad = (is("JOYSTICK") || is("ACCELEROMETER") || is("TOUCHPAD")) && !is("KEYBOARD") && !is("MOUSE");
+        if !named_rights(&p).is_empty() && !pad {
+            let what: Vec<&str> = info.lines().filter(|l| l.starts_with("ID_INPUT") || l.contains("TAGS")).collect();
+            println!("WRONG {} is handed to whoever is at the PC: {} {}", p.display(), read(format!("/sys/class/input/{}/device/name", p.file_name().unwrap_or_default().to_string_lossy())), what.join(" "));
             bad += 1;
         }
+    }
+    // Nor through a group: everything under /dev/input is the group input's, so nobody who signs in may be in it.
+    let in_it = read("/etc/group").lines().find(|l| l.starts_with("input:")).and_then(|l| l.rsplit(':').next().map(str::to_string)).unwrap_or_default();
+    if !in_it.is_empty() {
+        println!("WRONG {in_it} can read every keyboard (group input)");
+        bad += 1;
     }
     i32::from(bad > 0)
 }

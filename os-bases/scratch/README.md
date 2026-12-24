@@ -296,6 +296,11 @@ release is from 2023 and its hardware lists don't know newer PCs. `hearth-device
 side by side; it reads `/usr/lib/modprobe.d` and `/etc/modprobe.d` as modprobe does. `/run/hearth/devices-ready` is there when a PC's
 parts are ready; `hearth-devices wait` waits for it. Network cards have predictable names (`wlp2s0`), as on the Debian edition.
 
+**Who may read what's typed**: only the window manager, through logind. Whoever is at the PC gets controllers, their motion sensors and
+touchpads (`devices/udev/72-hearth-only-pads.rules`), never a keyboard, a mouse or a power button, also when a device is several of
+these at once; and nobody is in the group `input`, which could read them all. The power and volume buttons reach Mantel through the
+window manager's keys. The G15's screen works; its G-keys and macros need a helper of their own first.
+
 **Kept by hearth-devices** (`/var/lib/hearth/hardware-state`): each screen's brightness (never put back darker than a twentieth),
 the keyboard light, Bluetooth, Wi-Fi and mobile data turned off.
 

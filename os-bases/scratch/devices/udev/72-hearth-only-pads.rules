@@ -1,0 +1,16 @@
+# Whoever is at the PC gets controllers, controllers' motion sensors and their touchpads to read ("uaccess"), nothing else they
+# type or click on: a program that can read a keyboard's or a mouse's device can read a password as it's typed. The window
+# manager gets those from logind, for the screen in front only. After every rule that hands something out, before 73-seat-late
+# gives the rights. A device that is several things at once (a keyboard that says it's a controller too) counts as a keyboard.
+# The power and volume buttons reach Mantel through the window manager's own keys.
+SUBSYSTEM!="input", GOTO="hearth_pads_end"
+KERNEL!="event*|js*|mouse*|mice", GOTO="hearth_pads_end"
+ENV{ID_INPUT_KEYBOARD}=="?*", GOTO="hearth_pads_no"
+ENV{ID_INPUT_MOUSE}=="?*", GOTO="hearth_pads_no"
+ENV{ID_INPUT_JOYSTICK}=="?*", TAG+="uaccess", GOTO="hearth_pads_end"
+ENV{ID_INPUT_ACCELEROMETER}=="?*", TAG+="uaccess", GOTO="hearth_pads_end"
+# a controller's touchpad: Sony, Valve
+ENV{ID_INPUT_TOUCHPAD}=="?*", ATTRS{id/vendor}=="054c|28de", TAG+="uaccess", GOTO="hearth_pads_end"
+LABEL="hearth_pads_no"
+TAG-="uaccess"
+LABEL="hearth_pads_end"

@@ -16,9 +16,14 @@ install -Dm644 "$sys/usr/lib/udev/network/99-default.link" "$root/usr/lib/system
 for f in "$root"/usr/lib/udev/*; do [ -f "$f" ] && "$strip" "$f" 2>/dev/null || true; done
 cp "$here"/devices/udev/*.rules "$root/usr/lib/udev/rules.d/"
 # The same rules Hearth's Debian edition has for handhelds, buttons, brightness and motion sensors.
-for r in os/system_files/usr/lib/udev/rules.d/{70-hearth-buttons,70-hearth-backlight,70-hearth-g15} os-bases/peppermint/system_files/usr/lib/udev/rules.d/{50-hearth-handheld-wakeup,71-hearth-motion}; do
+for r in os/system_files/usr/lib/udev/rules.d/{70-hearth-backlight,70-hearth-g15} os-bases/peppermint/system_files/usr/lib/udev/rules.d/{50-hearth-handheld-wakeup,71-hearth-motion}; do
   cp "$here/../../$r.rules" "$root/usr/lib/udev/rules.d/"
 done
+# Never tagged in the first place, too (72-hearth-only-pads.rules says why): the G15's ordinary keys, and a keyboard or mouse that
+# says it's a controller as well.
+sed -i '/ATTRS{idProduct}=="c221|c226"/d; /Logitech Gaming Keyboard Gaming Keys/d' "$root/usr/lib/udev/rules.d/70-hearth-g15.rules"
+sed -i -E 's/(ENV\{ID_INPUT_JOYSTICK\}=="\?\*",)( *TAG\+="uaccess")/\1 ENV{ID_INPUT_KEYBOARD}!="?*", ENV{ID_INPUT_MOUSE}!="?*",\2/' "$root/usr/lib/udev/rules.d/70-uaccess.rules"
+grep -q 'ID_INPUT_KEYBOARD' "$root/usr/lib/udev/rules.d/70-uaccess.rules" || { echo "error: udev's rule for controllers changed"; exit 1; }
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/systemd-hwdb" --usr --root="$root" update
 [ -s "$root/usr/lib/udev/hwdb.bin" ] || { echo "error: the hardware database wasn't made"; exit 1; }
 rm -rf "$root/usr/lib/udev/hwdb.d"; mkdir -p "$root/usr/lib/udev/hwdb.d"
