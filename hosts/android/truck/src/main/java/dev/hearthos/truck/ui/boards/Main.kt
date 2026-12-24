@@ -25,6 +25,7 @@ fun MainBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
     val style = LocalStyle.current
     val r by TruckData.readings.collectAsState()
     when (style.layout) {
+        dev.hearthos.truck.data.Layout.Hearth -> HearthBoard(app, go)
         dev.hearthos.truck.data.Layout.Drive -> DriveBoard(app, go)
         dev.hearthos.truck.data.Layout.MapFirst -> MapFirstBoard(app, go)
         dev.hearthos.truck.data.Layout.Cockpit -> CockpitBoard(app, go)

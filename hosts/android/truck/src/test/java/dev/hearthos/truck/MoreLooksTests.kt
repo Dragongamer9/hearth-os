@@ -62,7 +62,7 @@ class MoreLooksTests {
     // ---- registered
 
     @Test fun everyLayoutIsRegisteredOnceAndDrawn() {
-        assertEquals(16, Layout.entries.size)
+        assertEquals(17, Layout.entries.size)
         assertEquals(Layout.entries.size, Layout.entries.map { it.id }.toSet().size)
         assertEquals(Layout.entries.toSet(), LOOK_LAYOUTS.toSet())
         assertEquals(LOOK_LAYOUTS.size, LOOK_LAYOUTS.toSet().size)
@@ -73,12 +73,12 @@ class MoreLooksTests {
             assertTrue("${lay.name}'s own bar is one of the six more", BarStyle.of("auto", lay) in newBars)
         }
         assertEquals(newLayouts, filterLayouts(LayoutFilter.New) { false })
-        // the order in the picker: the ten from Dec 11, then the six new
-        assertEquals(newLayouts, LOOK_LAYOUTS.drop(10))
+        // the order in the picker: Hearth's own, the ten from Dec 11, then the six new
+        assertEquals(newLayouts, LOOK_LAYOUTS.drop(11))
     }
 
     @Test fun everyBarIsRegisteredAndWorksOnPagesAndOverOtherApps() {
-        assertEquals(12, BarStyle.entries.size)
+        assertEquals(13, BarStyle.entries.size)
         assertEquals(BarStyle.entries.size, BarStyle.entries.map { it.id }.toSet().size)
         val bar = src("ui/bar/Bar.kt")
         val frame = bar.substring(bar.indexOf("fun BarFrame("), bar.indexOf("data class Note("))

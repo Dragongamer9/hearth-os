@@ -40,7 +40,7 @@ data class TruckSettings(
     val bridge: Boolean = false,
     /** The new look (Settings › Style): the main screen's layout (Layout ids), the bottom bar ("auto" = the layout's own,
      *  or a BarStyle id), and the colors (ColorChoice: "" the layout's own, "preset:<look>", "custom:…"). */
-    val layout: String = "drive",
+    val layout: String = "hearth",
     val bar: String = "auto",
     val colors: String = "",
     /** Hide the stereo's own two bottom bars (its Android navigation bar) while Hearth Truck is in front. */
@@ -108,6 +108,12 @@ data class TruckSettings(
     val stockBarsForGood: Boolean = false,
     /** Shizuku starts by itself with no Wi-Fi (ShizukuStart): the stereo's own adb on 127.0.0.1:5555, set up once by his tap. */
     val shizukuNoWifi: Boolean = false,
+    /** Hearth's look on every layout (HearthLook ids: "arcade", "glass", "solid"; "own": each layout's own colors). */
+    val hearthLook: String = "arcade",
+    /** Hearth's look and home have come up once (the owner, Dec 24: "Build both, start on Arcade"); never again by itself. */
+    val hearthMoved: Boolean = false,
+    /** The layout, bar and colors from before that ("" when there were none); Go back to how it was brings them back. */
+    val styleBefore: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -124,6 +130,7 @@ data class TruckSettings(
         put("theaterPauseWhileDriving", theaterPauseWhileDriving); put("theaterDrivingNoteShown", theaterDrivingNoteShown); put("theaterAdBlock", theaterAdBlock)
         put("quickBar", quickBar); put("quickPages", quickPages); put("quickSwap", quickSwap)
         put("stockBarsForGood", stockBarsForGood); put("shizukuNoWifi", shizukuNoWifi)
+        put("hearthLook", hearthLook); put("hearthMoved", hearthMoved); put("styleBefore", styleBefore)
     }
 
     companion object {
@@ -141,7 +148,8 @@ data class TruckSettings(
                 homeScreen = j.optBoolean("homeScreen", d.homeScreen), updates = j.optString("updates", d.updates),
                 updateOnWifiOnly = j.optBoolean("updateOnWifiOnly", d.updateOnWifiOnly), setupDone = j.optBoolean("setupDone", d.setupDone),
                 obdAddress = j.optString("obdAddress", d.obdAddress), obdWifi = j.optString("obdWifi", d.obdWifi), obdSsid = j.optString("obdSsid", d.obdSsid), obdPass = j.optString("obdPass", d.obdPass), speedFrom = j.optString("speedFrom", d.speedFrom), bridge = j.optBoolean("bridge", d.bridge),
-                layout = j.optString("layout", d.layout), bar = j.optString("bar", d.bar),
+                // a file from before Hearth's own home had Drive as its unsaved layout
+                layout = j.optString("layout", if (j.has("hearthMoved")) d.layout else "drive"), bar = j.optString("bar", d.bar),
                 // A look he picked before the new look (Settings › Looks) carries on as his colors, so nothing he had
                 // is lost; he never picked one (no "look" in the file): the layout's own colors.
                 colors = if (j.has("colors")) j.optString("colors", d.colors) else if (j.has("look")) "preset:" + j.optString("look", d.look) else d.colors,
@@ -162,10 +170,19 @@ data class TruckSettings(
                 theaterAdBlock = j.optBoolean("theaterAdBlock", d.theaterAdBlock),
                 quickBar = j.optBoolean("quickBar", d.quickBar), quickPages = j.optBoolean("quickPages", d.quickPages), quickSwap = j.optBoolean("quickSwap", d.quickSwap),
                 stockBarsForGood = j.optBoolean("stockBarsForGood", d.stockBarsForGood), shizukuNoWifi = j.optBoolean("shizukuNoWifi", d.shizukuNoWifi),
+                hearthLook = j.optString("hearthLook", d.hearthLook), hearthMoved = j.optBoolean("hearthMoved", d.hearthMoved), styleBefore = j.optString("styleBefore", d.styleBefore),
             )
         }
     }
 }
+
+/** Hearth's look and home come up once (his choice, Dec 24), keeping what he had; null when that's done already. */
+fun TruckSettings.movedToHearth(): TruckSettings? = if (hearthMoved) null else copy(
+    styleBefore = if (setupDone) StyleBefore(layout, bar, colors).encode() else "", layout = "hearth", bar = "auto", colors = "", hearthLook = "arcade", hearthMoved = true,
+)
+
+/** One tap: the layout, bar and colors from before Hearth's look, each layout in its own colors again. */
+fun TruckSettings.backToBefore(): TruckSettings = StyleBefore.parse(styleBefore)?.let { copy(layout = it.layout, bar = it.bar, colors = it.colors, hearthLook = "own", styleBefore = "") } ?: this
 
 /** The settings, kept in `settings.json` the safe way (see [SafeFile]). */
 class SettingsStore(dir: File) {

@@ -20,6 +20,7 @@ import dev.hearthos.truck.data.ObdLink
 import dev.hearthos.truck.data.Readings
 import dev.hearthos.truck.data.Recorder
 import dev.hearthos.truck.data.SettingsStore
+import dev.hearthos.truck.data.movedToHearth
 import dev.hearthos.truck.data.TripMeter
 import dev.hearthos.truck.data.TruckData
 import dev.hearthos.truck.data.TruckSettings
@@ -129,6 +130,9 @@ class TruckApp : Application() {
     /** What hiding the stereo's bars everywhere did last (Settings shows it). */
     val stockBars = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
+    /** Hearth's look just replaced the one he had (this start only): the home page says so, with the way back. */
+    var justMoved = false
+
     /** What the stereo's door pop-up setting did last (Settings shows it); null until it's been tried. */
     val doorPopup = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
@@ -138,6 +142,11 @@ class TruckApp : Application() {
         dev.hearthos.truck.data.TruckLog.catchCrashes()
         dev.hearthos.truck.data.TruckLog.log("Hearth Truck ${BuildConfig.VERSION_NAME} started on ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
         settings = SettingsStore(filesDir)
+        // Hearth's look and home come up once (his choice, Dec 24); what he had is kept and one tap brings it back
+        settings.value.value.movedToHearth()?.let { moved ->
+            val had = settings.value.value.setupDone
+            justMoved = settings.problem == null && settings.change { moved } && had
+        }
         // Theater (docs/THEATER.md, "The truck"): its sites and titles, and the parts shared with Hearth TV writing here
         theater = dev.hearthos.truck.data.TheaterStore(java.io.File(filesDir, "theater"))
         dev.hearthos.theater.TheaterLog.sink = { dev.hearthos.truck.data.TruckLog.log(it) }

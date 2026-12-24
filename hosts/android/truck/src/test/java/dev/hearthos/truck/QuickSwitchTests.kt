@@ -194,7 +194,9 @@ class QuickSwitchTests {
 
     @Test fun everyBarHasTheSwitchAndTheSwapKey() {
         val bar = src("ui/bar/Bar.kt"); val bars = src("ui/bar/Bars.kt"); val nb = src("ui/bar/NewBars.kt")
+        val hb = src("ui/bar/HearthBar.kt")
         val funs = mapOf(
+            BarStyle.Hearth to hb,
             BarStyle.One to body(bar, "OneBar"), BarStyle.Curved to body(bars, "CurvedBar"), BarStyle.Side to body(bars, "SideBar"),
             BarStyle.Knobs to body(bars, "KnobsBar"), BarStyle.Pill to body(bars, "PillBar"), BarStyle.Slim to body(bars, "SlimBar"),
             BarStyle.Keys to body(nb, "KeysBar") + body(nb, "QuickHardKeys"), BarStyle.Tabs to body(nb, "TabsBar"), BarStyle.Corners to body(nb, "CornersBar"),
@@ -204,11 +206,11 @@ class QuickSwitchTests {
         for ((b, f) in funs) {
             assertTrue("${b.name} has C's Swap key", f.contains("SwapKey(ctl") || f.contains("swapGesture(ctl"))
             val a = f.contains("ctl.pick(") || f.contains("quickTap(ctl") || f.contains("RaisedSwitch(ctl")
-            val raised = b in listOf(BarStyle.One, BarStyle.Knobs, BarStyle.Slim)
+            val raised = b in listOf(BarStyle.One, BarStyle.Knobs, BarStyle.Slim, BarStyle.Hearth)
             assertTrue("${b.name} has A's switch", a || raised)
         }
         // the One bar, Knobs and Slim carry the raised tab, on pages and over other apps
-        for (b in listOf("OneBar(ctl)", "KnobsBar(ctl)", "SlimBar(ctl)")) {
+        for (b in listOf("OneBar(ctl)", "KnobsBar(ctl)", "SlimBar(ctl)", "HearthBar(ctl)")) {
             assertTrue(b, Regex("WithRaisedSwitch\\(ctl[^)]*\\) \\{ [^\\n]*" + Regex.escape(b)).containsMatchIn(bar.substring(bar.indexOf("fun BarFrame("))))
         }
         // Stock moves into the switch (the boards): the One bar's Stock key only without A

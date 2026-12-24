@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import dev.hearthos.truck.data.BarStyle
 import dev.hearthos.truck.data.ColorChoice
 import dev.hearthos.truck.data.Colors5
+import dev.hearthos.truck.data.HearthLook
 import dev.hearthos.truck.data.Layout
 
 /** The style in use: the main screen's layout and the bar (Settings › Style). */
@@ -56,17 +57,22 @@ fun Look.withColors(c: Colors5): Look {
 }
 
 /** The look for a color choice on a layout: the layout's own, a preset (any look), or your own colors over one. */
-fun styleLook(colors: String, layout: Layout): Look = when (val ch = ColorChoice.parse(colors)) {
-    ColorChoice.Style -> lookFor(layout.palette)
-    is ColorChoice.Accent -> lookFor(layout.palette).withAccent(Color(ch.argb))
-    is ColorChoice.Preset -> lookFor(ch.id)
-    is ColorChoice.Custom -> lookFor(ch.base.ifBlank { layout.palette }).withColors(ch.colors)
+fun styleLook(colors: String, layout: Layout, hearth: String = HearthLook.Own.id): Look {
+    // Hearth's look (Arcade, Glass, Solid) on every layout, or each layout's own colors
+    val own = HearthLook.of(hearth).palette ?: layout.palette
+    return when (val ch = ColorChoice.parse(colors)) {
+        ColorChoice.Style -> lookFor(own)
+        is ColorChoice.Accent -> lookFor(own).withAccent(Color(ch.argb))
+        is ColorChoice.Preset -> lookFor(ch.id)
+        is ColorChoice.Custom -> lookFor(ch.base.ifBlank { own }).withColors(ch.colors)
+    }
 }
 
 /** The look with one of Settings › Look's accents: only the lit color (buttons, lights, needles) changes. */
 fun Look.withAccent(acc: Color): Look {
     val inkOn = if (acc.red * 0.3f + acc.green * 0.59f + acc.blue * 0.11f > 0.55f) Color(0xFF101010) else Color.White
-    return copy(ember = acc, flame = mix(acc, Color.White, 0.3f), ink = inkOn, fx = fx?.let { f -> f.copy(glow = acc, glow2 = acc, rpmA = acc, halo = if (f.halo.alpha > 0f) acc.copy(alpha = f.halo.alpha) else f.halo) })
+    return copy(ember = acc, flame = mix(acc, Color.White, 0.3f), ink = inkOn, rim = if (cut) rim?.dropLast(1)?.plus(acc) else rim,
+        fx = fx?.let { f -> f.copy(glow = acc, glow2 = acc, rpmA = if (second != null) f.rpmA else acc, halo = if (f.halo.alpha > 0f) acc.copy(alpha = f.halo.alpha) else f.halo) })
 }
 
 /** The look drawn dark (a light layout at night, or Background › Dark): its accent kept, the page dark. */
@@ -91,8 +97,8 @@ fun Look.asLight(): Look {
  * The look a page is drawn in: the colors chosen, then Settings › Look › Background (Dark, Light, or Day & night: the
  * layout's own by day and dark after sunset).
  */
-fun pageLook(colors: String, layout: Layout, bg: dev.hearthos.truck.data.BgMode, night: Boolean): Look {
-    val l = styleLook(colors, layout)
+fun pageLook(colors: String, layout: Layout, bg: dev.hearthos.truck.data.BgMode, night: Boolean, hearth: String = HearthLook.Own.id): Look {
+    val l = styleLook(colors, layout, hearth)
     val dark = dev.hearthos.truck.data.drawDark(bg, l.light, night)
     return if (dark) l.asDark() else l.asLight()
 }
@@ -128,11 +134,12 @@ private val parsed = HashMap<String, List<androidx.compose.ui.graphics.Path>>()
 /** One of the mockups' icons (ICONS), drawn in lines like theirs. */
 @Composable
 fun Icon(name: String, color: Color, size: Dp = 44.dp, stroke: Float = 1.9f, modifier: Modifier = Modifier) {
-    val paths = remember(name) { parsed.getOrPut(name) { ICONS[name].orEmpty().map { PathParser().parsePathString(it).toPath() } } }
+    val paths = remember(name) { parsed.getOrPut(name) { ICONS[name].orEmpty().map { PathParser().parsePathString(it.removePrefix("!")).toPath() } } }
+    val solid = remember(name) { ICONS[name].orEmpty().map { it.startsWith("!") } }
     Canvas(modifier.size(size)) {
         val k = this.size.width / 24f
         scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) {
-            paths.forEach { drawPath(it, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+            paths.forEachIndexed { i, p -> if (solid[i]) drawPath(p, color) else drawPath(p, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
         }
     }
 }

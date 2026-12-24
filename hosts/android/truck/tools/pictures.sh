@@ -17,6 +17,7 @@ shot() { # page look [wait] [name]
   adb exec-out screencap -p > "$out/$name.png"
   echo "$name: $(stat -c %s "$out/$name.png") bytes"
 }
+if [ "${SHOTS:-all}" = all ]; then
 for p in Gauges Truck Codes Trip Settings FindData FirstStart Towing Upkeep Map Recordings Laptop Xbox Home RemoteStart; do
   wait=4; [ "$p" = Truck ] && wait=10
   shot "$p" hearth "$wait"
@@ -29,6 +30,7 @@ shot Maps hearth
 adb shell wm size 1920x1080
 for p in Gauges Truck Codes Trip Maps; do wait=4; [ "$p" = Truck ] && wait=10; shot "$p" aurora "$wait" "$p-aurora-wide"; done
 adb shell wm size reset
+fi
 # The new look (docs/mockups/hearth-truck-new-look), at the head unit's own size (1200 × 1920) so each picture lies
 # beside its mockup; example readings (debug build only) so the numbers match the mockups' too.
 adb shell wm size 1200x1920
@@ -44,6 +46,21 @@ nl() { # name page [extra am args...]
   adb exec-out screencap -p > "$out/new-$name.png"
   echo "new-$name: $(stat -c %s "$out/new-$name.png") bytes"
 }
+# Hearth's own look (docs/mockups/hearth-truck-match-hearth): the home, search and quick settings, and Settings in each
+# look, then every older layout in Arcade and Glass, and Hearth's bar over an older layout
+for k in arcade glass solid; do
+  WAIT=14 nl match-home-$k Main --ez demo true --es layout hearth --es hearth $k
+  WAIT=8 nl match-quick-$k Quick --ez demo true --es layout hearth --es hearth $k
+  WAIT=8 nl match-settings-$k Settings --ez demo true --es layout hearth --es hearth $k --es settings look
+done
+WAIT=8 nl match-home-music Main --ez demo true --es layout hearth --es hearth arcade --es card music
+WAIT=8 nl match-home-waiting Main --es layout hearth --es hearth arcade
+for p in Climate Apps Trip Codes Laptop Recordings Towing Theater Claude; do WAIT=6 nl match-page-$p "$p" --ez demo true --es layout hearth --es hearth arcade; done
+WAIT=10 nl match-page-Truck Truck --ez demo true --es layout hearth --es hearth arcade
+for lay in drive map cockpit night cards orbit rail lanes outrun rugged towhaul calm copilot tiles glass trail; do WAIT=8 nl match-$lay-arcade Main --ez demo true --es layout $lay --es hearth arcade; done
+for lay in drive cockpit cards rugged tiles; do WAIT=8 nl match-$lay-glass Main --ez demo true --es layout $lay --es hearth glass; done
+WAIT=8 nl match-drive-hearth-bar Main --ez demo true --es layout drive --es bar hearth --es hearth arcade
+[ "${SHOTS:-all}" = match ] && exit 0
 WAIT=14 nl main-drive Main --ez demo true --es layout drive
 nl main-drive-music Main --ez demo true --es layout drive --es card music
 nl main-drive-stock Main --ez demo true --es layout drive --es card stock

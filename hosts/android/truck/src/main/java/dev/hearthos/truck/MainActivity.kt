@@ -7,6 +7,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import dev.hearthos.truck.data.backToBefore
+import dev.hearthos.truck.ui.family
 import androidx.lifecycle.lifecycleScope
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -84,7 +86,7 @@ class MainActivity : ComponentActivity() {
         // pick a layout, a bar and colors (&layout=cockpit &bar=pill &colors=preset:rail), and debug builds can be
         // given example readings (&demo=true) so a picture can be laid beside its mockup.
         val start = intent.getStringExtra("screen")?.let { s -> Page.entries.firstOrNull { it.name.equals(s, true) } }
-        val o = Overrides(intent.getStringExtra("look"), intent.getStringExtra("layout"), intent.getStringExtra("bar"), intent.getStringExtra("colors"), intent.getBooleanExtra("nodim", false), intent.getStringExtra("background"))
+        val o = Overrides(intent.getStringExtra("look"), intent.getStringExtra("layout"), intent.getStringExtra("bar"), intent.getStringExtra("colors"), intent.getBooleanExtra("nodim", false), intent.getStringExtra("background"), intent.getStringExtra("hearth"))
         if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) dev.hearthos.truck.data.Demo.fill()
         if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false) && intent.getStringExtra("layout") == "towhaul") dev.hearthos.truck.data.Demo.towing()
         // CI's pictures of a bar's panel (the Tab bar's climate, Split corners' open apps, the players, HVAC's mode)
@@ -183,7 +185,7 @@ private fun demoFueling(app: TruckApp, what: String) {
 }
 
 /** CI's choices for a picture (never saved). */
-data class Overrides(val look: String?, val layout: String?, val bar: String?, val colors: String?, val noDim: Boolean = false, val background: String? = null)
+data class Overrides(val look: String?, val layout: String?, val bar: String?, val colors: String?, val noDim: Boolean = false, val background: String? = null, val hearth: String? = null)
 
 @Composable
 fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentActivity) {
@@ -195,7 +197,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
     val nightNow = dev.hearthos.truck.data.Sun.isNight(placeNow, dev.hearthos.truck.ui.boards.nowMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
     val look = when {
         o.look != null -> lookFor(o.look)
-        else -> dev.hearthos.truck.ui.pageLook(o.colors ?: settings.colors, layout, dev.hearthos.truck.data.BgMode.of(o.background ?: settings.background), nightNow && !o.noDim)
+        else -> dev.hearthos.truck.ui.pageLook(o.colors ?: settings.colors, layout, dev.hearthos.truck.data.BgMode.of(o.background ?: settings.background), nightNow && !o.noDim, o.hearth ?: settings.hearthLook)
     }
     var page by remember { mutableStateOf(start ?: if (settings.setupDone) Page.Main else Page.FirstStart) }
     val readings by TruckData.readings.collectAsState()
@@ -243,6 +245,13 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
             }
         })
     }
+    // Hearth's look just came up over the one he had (once): the way back is right there (red flag 9)
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!app.justMoved || settings.styleBefore.isEmpty()) return@LaunchedEffect
+        app.justMoved = false
+        while (note != null) kotlinx.coroutines.delay(500)
+        note = dev.hearthos.truck.ui.bar.Note("Hearth Truck now looks like Hearth on your PC. Change it in Settings › Personalization.", "Go back to how it was", stay = true, run = { app.settings.change { backToBefore() } })
+    }
     val climateWhyNot = remember(page) { dev.hearthos.truck.data.ClimateSender.whyNot(context) }
     // the quick switch (Stereo, Maps, Music; data/QuickSwitch.kt): the Drive card is where they go in Hearth Truck
     val qOpts = dev.hearthos.truck.data.QuickSwitch.opts(settings)
@@ -251,7 +260,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
     val qLast by app.quick.last.collectAsState()
     val qShizukuNow by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
     val qShizuku = remember(qShizukuNow) { dev.hearthos.truck.ui.bar.QuickGo.shizuku() }
-    val qHasCard = layout == dev.hearthos.truck.data.Layout.Drive || layout == dev.hearthos.truck.data.Layout.Rugged
+    val qHasCard = layout == dev.hearthos.truck.data.Layout.Drive || layout == dev.hearthos.truck.data.Layout.Rugged || layout == dev.hearthos.truck.data.Layout.Hearth
     val qShowing = if (page == Page.Main && qHasCard) qCard else null
     val qPick: (dev.hearthos.truck.data.QApp) -> Unit = { a -> dev.hearthos.truck.ui.bar.QuickGo.inApp(app, a, qHasCard, page == Page.Main) { page = Page.Main } }
     val qSwapTo = dev.hearthos.truck.data.flipTarget(qShowing ?: qCur, qLast)
@@ -281,12 +290,13 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
         music = { dev.hearthos.truck.ui.boards.openPlayerApp(context) },
         stock = { dev.hearthos.truck.ui.bar.openStockNow(app) },
         outsideF = readings.outsideF,
-        here = when (page) { Page.Main -> "home"; Page.Apps, Page.OpenApps -> "apps"; Page.Climate -> "climate"; else -> "" },
+        here = when (page) { Page.Main -> "home"; Page.Apps, Page.OpenApps -> "apps"; Page.Climate -> "climate"; Page.Quick -> "quick"; else -> "" },
+        openQuick = { page = Page.Quick }, search = { dev.hearthos.truck.data.QuickSearch.ask.value = true; page = Page.Quick },
         quick = qOpts, showing = qShowing, pick = qPick, swapTo = qSwapTo, swap = { qPick(qSwapTo) },
         swapHold = { dev.hearthos.truck.data.QuickSwitch.finger.value = null; dev.hearthos.truck.data.QuickSwitch.wedges.value = true },
         marks = if (qHasCard) dev.hearthos.truck.ui.bar.QuickGo.marks(qShizuku) else emptySet(),
     )
-    CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle, settings.sideBarLeft), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
+    CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = look.family()), LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle, settings.sideBarLeft), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
         Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
             dev.hearthos.truck.ui.DesignUnits(dev.hearthos.truck.data.TextSize.of(settings.textSize).scale) {
                 // the stock Chevy screen expanded from its card fills the main area (Shrink, Home or another page ends it)

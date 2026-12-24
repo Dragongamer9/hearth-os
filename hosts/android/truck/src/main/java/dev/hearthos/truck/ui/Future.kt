@@ -69,7 +69,9 @@ import kotlin.math.sin
 fun Modifier.futureBackground(fx: Fx): Modifier = this
     .background(Brush.verticalGradient(listOf(fx.bgTop, fx.bgMid, fx.bgBot)))
     .drawBehind {
-        drawCircle(Brush.radialGradient(listOf(fx.halo, Color.Transparent), center = Offset(size.width / 2, size.height * 0.28f), radius = size.width * 0.8f), radius = size.width * 0.8f, center = Offset(size.width / 2, size.height * 0.28f))
+        if (fx.rays) arcadeRays(fx.glow2, fx.rpmA)
+        if (fx.spots) glassSpots()
+        if (fx.halo.alpha > 0f) drawCircle(Brush.radialGradient(listOf(fx.halo, Color.Transparent), center = Offset(size.width / 2, size.height * 0.28f), radius = size.width * 0.8f), radius = size.width * 0.8f, center = Offset(size.width / 2, size.height * 0.28f))
         if (fx.carbon) {
             val step = 12.dp.toPx()
             var x = -size.height
@@ -99,8 +101,8 @@ fun Modifier.futureBackground(fx: Fx): Modifier = this
 fun Glass(modifier: Modifier = Modifier, edge: Color? = null, pad: Int = 18, content: @Composable () -> Unit) {
     val l = LocalLook.current
     val fx = l.fx ?: return Card(modifier, pad = pad) { content() }
-    val shape = RoundedCornerShape(l.radius.dp)
-    Box(modifier.clip(shape).background(fx.glass).border(1.dp, edge ?: fx.edge, shape).padding(pad.dp)) { content() }
+    val shape = l.shape(l.radius.dp)
+    Box(modifier.clip(shape).background(fx.glass).then(if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier.rim(l, shape)).padding(pad.dp)) { content() }
 }
 
 /** Numbers in the look's own type: thin, monospace for the HUD, italic and bold for carbon. */

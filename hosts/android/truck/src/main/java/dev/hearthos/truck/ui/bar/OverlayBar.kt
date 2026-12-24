@@ -147,12 +147,13 @@ object OverlayBar {
                     music = { dev.hearthos.truck.ui.boards.openPlayerApp(app) },
                     stock = { openStockNow(app) },
                     outsideF = r.outsideF,
+                    openQuick = { open(app, "Quick") }, search = { dev.hearthos.truck.data.QuickSearch.ask.value = true; open(app, "Quick") },
                     quick = qOpts, showing = qFront, pick = { a -> QuickGo.overApps(app, a) }, swapTo = qSwapTo,
                     swap = { QuickGo.overApps(app, qSwapTo) }, swapHold = { QuickOverlay.showWedges(app) },
                 )
                 val k = resources.displayMetrics.widthPixels / 1200f
                 CompositionLocalProvider(
-                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), dev.hearthos.truck.data.Sun.isNight(app.place.value, System.currentTimeMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))), LocalStyle provides StyleNow(layout, bar, st.sideBarLeft), LocalOverlay provides true,
+                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), dev.hearthos.truck.data.Sun.isNight(app.place.value, System.currentTimeMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)), st.hearthLook), LocalStyle provides StyleNow(layout, bar, st.sideBarLeft), LocalOverlay provides true,
                 ) {
                     val side = bar == BarStyle.Side
                     // "Apps go full screen": our bar hides (by hand, or while the app in front is full screen); a thin
@@ -289,7 +290,7 @@ object QuickOverlay {
                 val layout = Layout.of(st.layout)
                 val k = resources.displayMetrics.widthPixels / 1200f
                 CompositionLocalProvider(
-                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), false), LocalOverlay provides true,
+                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), false, st.hearthLook), LocalOverlay provides true,
                 ) { body() }
             }
         }

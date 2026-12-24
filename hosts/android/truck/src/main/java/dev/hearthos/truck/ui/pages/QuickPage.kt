@@ -65,6 +65,7 @@ import dev.hearthos.truck.ui.boards.Lab
 import dev.hearthos.truck.ui.boards.TopStrip
 import dev.hearthos.truck.ui.lookFor
 import dev.hearthos.truck.ui.mix
+import dev.hearthos.truck.ui.shape
 import dev.hearthos.truck.ui.styleLook
 import dev.hearthos.truck.update.UpdateState
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +126,7 @@ fun QuickTile(icon: String?, name: String, about: String, modifier: Modifier, on
 @Composable
 fun ChipButton(text: String, prime: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val l = LocalLook.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = if (l.cut) l.shape(12.dp) else RoundedCornerShape(20.dp)
     Box(
         modifier.height(62.dp).clip(shape)
             .background(if (prime) Brush.horizontalGradient(listOf(l.accent.copy(alpha = 0.25f), (l.fx?.rpmA ?: l.accent).copy(alpha = 0.25f))) else androidx.compose.ui.graphics.SolidColor(l.fx?.glass ?: l.panel))
@@ -260,7 +261,7 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
             presets.chunked(13).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 14.dp)) {
                     row.forEach { p ->
-                        if (p == null) Swatch(styleLook("", style.layout), choice is ColorChoice.Style) { set { copy(colors = "") } }
+                        if (p == null) Swatch(styleLook("", style.layout, s.hearthLook), choice is ColorChoice.Style) { set { copy(colors = "") } }
                         else Swatch(p, (choice as? ColorChoice.Preset)?.id == p.id) { set { copy(colors = ColorChoice.Preset(p.id).encode()) } }
                     }
                 }

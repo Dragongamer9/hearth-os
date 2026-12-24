@@ -38,7 +38,10 @@ import dev.hearthos.truck.data.TruckSettings
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
 import dev.hearthos.truck.ui.Page
+import dev.hearthos.truck.ui.lit2
 import dev.hearthos.truck.ui.mix
+import dev.hearthos.truck.ui.rim
+import dev.hearthos.truck.ui.shape
 import kotlinx.coroutines.launch
 
 /** A big reading: its name over the number and unit ("Coolant", "196 °F"). */
@@ -85,13 +88,13 @@ fun WarnStrip(b: Board, modifier: Modifier, icons: Boolean = true, size: TextUni
 @Composable
 fun TileCard(t: TileItem, modifier: Modifier, okSub: Boolean = false) {
     val l = LocalLook.current
-    val shape = RoundedCornerShape(28.dp)
+    val shape = l.shape(28.dp)
     Column(
-        modifier.clip(shape).background(l.fx?.glass ?: l.panel).border(if (t.hot) 1.5.dp else 1.dp, if (t.hot) l.accent.copy(alpha = 0.55f) else (l.fx?.edge ?: l.line), shape)
+        modifier.clip(shape).background(l.fx?.glass ?: l.panel).then(if (t.hot) Modifier.border(1.5.dp, l.accent.copy(alpha = 0.55f), shape) else Modifier.rim(l, shape))
             .clickable(onClick = t.go).padding(horizontal = 22.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(t.icon, l.accent, 44.dp)
+        Icon(t.icon, l.lit2, 44.dp)
         Spacer(Modifier.height(2.dp))
         Text(t.title, color = l.text, fontSize = 25.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,12 +153,12 @@ fun TopCard(app: TruckApp, card: Modifier, dots: Modifier) {
     // the quick switch (QuickSwitch.kt): a pick turns the card; Expand and back keep the page it was on
     val pager = rememberPagerState(initialPage = cardStart(dev.hearthos.truck.data.QuickSwitch.cardAsk.value?.first, dev.hearthos.truck.data.QuickSwitch.card.value, startPage(startOnMusic, startOnStock))) { TOP_CARDS.size }
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(34.dp)
+    val shape = l.shape(34.dp)
     val st by app.settings.value.collectAsState()
     val pages = dev.hearthos.truck.data.QuickSwitch.opts(st).pages
     // the small pictures in Settings › Look draw this card too: only the real one tells and takes picks
     if (!dev.hearthos.truck.ui.bar.LocalPreview.current) QuickCardSync(app, pager)
-    Box(card.clip(shape).border(1.dp, l.fx?.edge ?: l.line, shape)) {
+    Box(card.clip(shape).rim(l, shape)) {
         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = TOP_CARDS[pager.currentPage] == "music") { p ->
             when (TOP_CARDS[p]) { "maps" -> MapsCard(app, Modifier.fillMaxSize(), stock = false); "stock" -> LiveStockCard(Modifier.fillMaxSize()); else -> MusicCard(Modifier.fillMaxSize()) }
         }

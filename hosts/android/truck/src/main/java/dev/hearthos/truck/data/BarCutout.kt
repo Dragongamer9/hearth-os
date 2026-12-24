@@ -73,6 +73,7 @@ object BarCutout {
         BarStyle.Side -> 0
         BarStyle.Knobs -> 240
         BarStyle.Pill -> 245     // the floating pill and the space under it
+        BarStyle.Hearth -> 286   // Arcade's is 268, the floating one with its margins 286
         BarStyle.Slim -> 300     // big when touched (96 while driving)
         else -> style.height.takeIf { it > 0 } ?: 182
     }

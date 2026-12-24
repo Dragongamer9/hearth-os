@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.Constraints
 @Composable
 fun cardShape(): Shape {
     val l = LocalLook.current
-    return if (l.chamfer) CutCornerShape(12.dp) else RoundedCornerShape(l.radius.dp)
+    return if (l.chamfer) CutCornerShape(12.dp) else l.shape(l.radius.dp)
 }
 
 /** A card: the look's panel, its line, its corners. */
@@ -52,7 +52,7 @@ fun Card(modifier: Modifier = Modifier, border: Color? = null, fill: Color? = nu
     val l = LocalLook.current
     val shape = cardShape()
     Column(
-        modifier.clip(shape).background(fill ?: l.fx?.glass ?: l.panel).border(1.dp, border ?: l.fx?.edge ?: l.line.copy(alpha = 0.6f), shape).padding(pad.dp),
+        modifier.clip(shape).background(fill ?: l.fx?.glass ?: l.panel).then(if (border != null) Modifier.border(1.dp, border, shape) else if (l.rim != null) Modifier.rim(l, shape) else Modifier.border(1.dp, l.fx?.edge ?: l.line.copy(alpha = 0.6f), shape)).padding(pad.dp),
         content = content,
     )
 }
@@ -99,8 +99,9 @@ fun Pill(text: String, ember: Boolean = false, enabled: Boolean = true, modifier
         ember -> l.ink
         else -> l.text
     }
+    val shape = if (l.cut) l.shape(10.dp) else RoundedCornerShape(99.dp)
     Box(
-        modifier.clip(RoundedCornerShape(99.dp)).background(fill).border(1.dp, if (ember && enabled) fill else l.line.copy(alpha = 0.7f), RoundedCornerShape(99.dp))
+        modifier.clip(shape).background(fill).border(1.dp, if (ember && enabled) fill else l.line.copy(alpha = 0.7f), shape)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
@@ -119,9 +120,9 @@ fun Chip(text: String, color: Color) {
 fun Toggle(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val l = LocalLook.current
     Box(
-        Modifier.size(40.dp, 23.dp).clip(RoundedCornerShape(99.dp)).background(if (on) l.ember else l.panel3).clickable(enabled = enabled) { onChange(!on) }.padding(3.dp),
+        Modifier.size(40.dp, 23.dp).clip(if (l.cut) RoundedCornerShape(2.dp, 7.dp, 2.dp, 7.dp) else RoundedCornerShape(99.dp)).background(if (on) l.ember else l.panel3).clickable(enabled = enabled) { onChange(!on) }.padding(3.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-    ) { Box(Modifier.size(17.dp).clip(RoundedCornerShape(99.dp)).background(if (on) Color.White else l.muted)) }
+    ) { Box(Modifier.size(17.dp).clip(if (l.cut) RoundedCornerShape(1.dp, 5.dp, 1.dp, 5.dp) else RoundedCornerShape(99.dp)).background(if (on) Color.White else l.muted)) }
 }
 
 /** A thin bar filled to `share` (0..1). */
