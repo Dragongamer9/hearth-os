@@ -5,6 +5,7 @@
 //!   built into Hearth OS, plus the private list on the owner's own devices;
 //! * [`release`]: an app's newest release on GitHub (its AppImage, SHA256SUMS.txt, what's new);
 //! * [`files`]: installing, updating (one swap), checking and repairing, uninstalling (settings kept, or to the Trash);
+//! * [`deb`]: apps that come only as a .deb: installed on the system with the admin password, read live from dpkg;
 //! * [`net`]: downloads through curl, with time limits, that can be cancelled;
 //! * [`parts`]: quick updates for Hearth's own apps and Mantel (hearth-part does the work);
 //! * [`flathub`]: Flatpak apps: Flathub's list and the flatpak command (install, updates, permissions);
@@ -15,6 +16,7 @@
 pub mod appimagehub;
 pub mod catalog;
 pub mod check;
+pub mod deb;
 pub mod files;
 pub mod flathub;
 pub mod net;
