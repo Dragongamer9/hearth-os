@@ -30,6 +30,7 @@ class Pc:
         """gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
         self.tag = tag
         self.inside = False
+        self.red = 0
         self.words = ''
         for f in ('mon.sock', 'sh.sock'):
             if os.path.exists(f):
@@ -121,9 +122,12 @@ class Pc:
             open(png, 'wb').write(raw)
             with open(ppm, 'wb') as f:
                 subprocess.run(['pngtopnm', png], stdout=f, stderr=subprocess.DEVNULL)
-        data = open(ppm, 'rb').read()[20:]
+        data = open(ppm, 'rb').read()
+        data = data[re.match(rb'P6\s+\d+\s+\d+\s+\d+\s', data).end():]
         os.remove(ppm)
         colours = len(set(data[i:i + 3] for i in range(0, len(data) - 3, 3001 * 3)))
+        # How much of it is the red Hearth says what's wrong in.
+        self.red = sum(1 for i in range(0, len(data) - 2, 3) if data[i] > 190 and data[i + 1] < 140 and data[i + 2] < 140 and data[i] - data[i + 1] > 70)
         self.words = ''
         if shutil.which('tesseract'):
             # as it is, and as dark letters on white (light or red ones on dark are missed otherwise)
@@ -133,7 +137,7 @@ class Pc:
                 how += [c + ' | pnmscale 4 | ' + e for c in ('pamcut -left 380 -top 180 -width 520 -height 330', 'pamcut -left 380 -top 420 -width 520 -height 330') for e in ('cat', red)]
             big = ''.join(subprocess.run('pngtopnm %s 2>/dev/null | %s 2>/dev/null | tesseract stdin stdout --psm 11 2>/dev/null' % (png, h), shell=True, capture_output=True, text=True).stdout + ' / ' for h in how)
             self.words = ' '.join(big.split())
-        say('picture %s.png (%d different colours looked at); on it: %s' % (name, colours, self.words[:2600 if close else 700]))
+        say('picture %s.png (%d different colours looked at, %d dots of red); on it: %s' % (name, colours, self.red, self.words[:2600 if close else 700]))
         return colours
 
     def shows(self, *words):

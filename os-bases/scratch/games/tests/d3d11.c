@@ -1,5 +1,5 @@
 /* A small Windows program that draws with Direct3D 11 (DXVK, through Proton) without a window, looks at what it drew and
- * saves it as a picture: d3d11.exe OUT_BMP. A full-screen triangle whose shader paints the left half orange, the right blue. */
+ * saves it as a picture: d3d11.exe OUT_BMP. (Clockwise, as Direct3D draws only front sides.) A full-screen triangle whose shader paints the left half orange, the right blue. */
 #define COBJMACROS
 #include <windows.h>
 #include <d3d11.h>
@@ -7,7 +7,7 @@
 #include <stdio.h>
 enum { W = 320, H = 180 };
 static const char SH[] =
-  "float4 vs(uint i : SV_VertexID) : SV_Position { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1); }\n"
+  "float4 vs(uint i : SV_VertexID) : SV_Position { return float4(i == 2 ? 3 : -1, i == 1 ? 3 : -1, 0, 1); }\n"
   "float4 ps(float4 p : SV_Position) : SV_Target { return p.x < 160 ? float4(1, 0.4, 0, 1) : float4(0, 0.4, 1, 1); }\n";
 static FILE *out; /* OUT_BMP.txt too: a program started by Proton's launcher may have no console to print to */
 static int fail(const char *w, HRESULT h) { printf("d3d11: %s: 0x%08lx\n", w, (unsigned long)h); if (out) { fprintf(out, "d3d11: %s: 0x%08lx\n", w, (unsigned long)h); fclose(out); } return 1; }
@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
       fclose(f);
     }
   }
-  char line[512]; snprintf(line, sizeof line, "d3d11: %d-bit, on %s, level %x: left %u %u %u, right %u %u %u, %s", (int)sizeof(void *) * 8, name, (unsigned)fl, l[2], l[1], l[0], r[2], r[1], r[0], good ? "right" : "WRONG");
+  char line[512]; snprintf(line, sizeof line, "d3d11: %d-bit, on %s, level %x: left %u %u %u, right %u %u %u, %s", (int)sizeof(void *) * 8, name, (unsigned)fl, l[2], l[1], l[0], r[2], r[1], r[0], good ? "as painted" : "WRONG");
   puts(line); if (out) { fprintf(out, "%s\n", line); fclose(out); }
   fflush(stdout);
   return good ? 0 : 1;
