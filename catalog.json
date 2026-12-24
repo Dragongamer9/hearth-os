@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 316,
+  "serial": 317,
   "apps": [
     {
       "id": "command-center",
@@ -1739,18 +1739,16 @@
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
-        "version": "1.18.16",
+        "version": "1.18.17",
         "os": "1.18",
         "path": "hearth-pc-remote-play",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.16/hearth-pc-remote-play-1.18.16.tar.gz",
-        "sha256": "ace2622e01285775747146a762b41a832a9066a216073f1c5f27dbbcfdb1c934",
-        "size": 10507307,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.17/hearth-pc-remote-play-1.18.17.tar.gz",
+        "sha256": "b4b355c05217d4b49a7e474222f8f77db2fb33ddc8ce081125ce605a038f89f2",
+        "size": 10561995,
         "notes": [
-          "A stream no longer ends right after it starts, and Try again works",
-          "If it does end, it says the real reason",
-          "Starting a game no longer runs out of time while the game is loading",
-          "Edit layout is the new Blocks editor",
-          "Update Hearth Link on both PCs too"
+          "Your mouse shows while the guide is open",
+          "Mouse on Auto switches between the desktop and a game by itself",
+          "Games hold the mouse, so turning doesn't stop at the edge of the screen"
         ]
       },
       "group": "apps",
