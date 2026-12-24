@@ -12,6 +12,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { test: [70-install, 71-updates] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
@@ -25,9 +26,9 @@ jobs:
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; touch out/initramfs.cpio.gz; df -h . | tail -1
       - name: In virtual PCs
         run: |
-          f=0; for n in 70-install 71-updates; do
+          f=0; for n in ${{ matrix.test }}; do
             if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-600)"
             else f=1; cat "$n.log"; tail -45 "$n.log" | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; done; exit $f
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: install-tests, path: 'out/install-test/*.txt', if-no-files-found: ignore }
+        with: { name: "install-tests-${{ matrix.test }}", path: 'out/install-test/*.txt', if-no-files-found: ignore }
