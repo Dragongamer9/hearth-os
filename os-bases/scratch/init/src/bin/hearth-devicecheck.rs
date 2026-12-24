@@ -360,7 +360,32 @@ fn access(who: u32, want: bool) -> i32 {
         println!("WRONG only {} devices to look at", theirs.len());
         bad += 1;
     }
-    for p in in_dir("/dev", &["vd", "sd", "nvme", "mem", "kmsg"]).into_iter().chain(in_dir("/dev/input", &["event"])) {
+    // Plugged in just now: a controller becomes theirs (or doesn't, when they aren't at the PC); a keyboard and a mouse never do.
+    let axes = [(0, -32768, 32767, 0), (1, -32768, 32767, 0), (3, -32768, 32767, 0), (4, -32768, 32767, 0), (16, -1, 1, 0), (17, -1, 1, 0)];
+    let kinds = [
+        Kind { name: "Hearth test pad", bus: 3, ids: (0x045e, 0x028e), keys: vec![0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x13a, 0x13b], rel: &[], abs: &axes, props: &[], tag: "" },
+        Kind { name: "Hearth test keyboard", bus: 0x11, ids: (1, 1), keys: (1..=88).collect(), rel: &[], abs: &[], props: &[], tag: "" },
+        Kind { name: "Hearth test mouse", bus: 0x11, ids: (2, 1), keys: vec![0x110, 0x111, 0x112], rel: &[0, 1, 8], abs: &[], props: &[], tag: "" },
+    ];
+    let mut made = Vec::new();
+    for (k, pad) in kinds.iter().zip([true, false, false]) {
+        match pretend(k) {
+            Ok(p) => made.push((k.name, pad, Path::new("/dev/input").join(&p.event), p)),
+            Err(e) => {
+                println!("WRONG a pretend {} couldn't be made: {e}", k.name);
+                bad += 1;
+            }
+        }
+    }
+    out("/bin/udevadm", &["settle", "--timeout=10"]);
+    for (name, pad, node, _) in &made {
+        let should = *pad && want;
+        // (the rights come a moment after the device)
+        let ok = if should { until(10, || has(node)) } else { !has(node) };
+        println!("{} {name}, plugged in now, {} account {who}'s", if ok { "ok" } else { "WRONG" }, if has(node) { "is" } else { "isn't" });
+        bad += i32::from(!ok);
+    }
+    for p in in_dir("/dev", &["vd", "sd", "nvme", "mem", "kmsg"]).into_iter().chain(in_dir("/dev/input", &["event", "mouse", "mice", "js"])) {
         let info = out("/bin/udevadm", &["info", "--query=property", &format!("--name={}", p.display())]);
         let is = |k: &str| info.lines().any(|l| l == format!("ID_INPUT_{k}=1"));
         let pad = (is("JOYSTICK") || is("ACCELEROMETER") || is("TOUCHPAD")) && !is("KEYBOARD") && !is("MOUSE");

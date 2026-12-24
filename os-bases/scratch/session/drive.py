@@ -111,7 +111,7 @@ check('logind knows who is at the PC', 'Name=' + me in s and 'Seat=seat0' in s a
 g = pc.run('id -Gn ' + me)[0]
 check('the person\'s groups', all(x in g.split() for x in ('wheel', 'video', 'audio', 'render')) and 'input' not in g.split(), g)
 acl = pc.run('udevadm settle -t 10; hearth-devicecheck access 1000 yes')
-check('the graphics, sound and pads are handed to them by name (udev and logind), and no disk or keyboard is', acl[1] == 0, acl[0])
+check('the graphics, sound and pads are handed to them by name (udev and logind), and no disk, keyboard or mouse is', acl[1] == 0, acl[0])
 check('their runtime folder is theirs alone', pc.run('stat -c "%U %a" /run/user/1000')[0] == me + ' 700')
 check('X11 programs have a server when they ask (Xwayland)', pc.run(as_me('d=$(tr "\\0" "\\n" < /proc/$(pgrep -u %s -x quickshell | head -1)/environ | grep ^DISPLAY=); echo $d; [ -n "$d" ]' % me))[1] == 0)
 snd = pc.run(as_me('wpctl status | head -5; pw-cli info 0 >/dev/null'))
