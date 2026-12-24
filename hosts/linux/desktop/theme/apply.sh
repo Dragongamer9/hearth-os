@@ -87,6 +87,8 @@ if command -v flatpak >/dev/null 2>&1; then
   fi
 fi
 
+GTK3_THEME=Adwaita-dark; [ -d /usr/share/themes/adw-gtk3-dark ] && GTK3_THEME=adw-gtk3-dark
+if [ "$HEARTH_SCHEME" = light ]; then GTK3_THEME=Adwaita; [ -d /usr/share/themes/adw-gtk3 ] && GTK3_THEME=adw-gtk3; fi
 if command -v gsettings >/dev/null 2>&1; then
   gsettings set org.gnome.desktop.interface color-scheme "prefer-$HEARTH_SCHEME" 2>/dev/null
   if [ "$HEARTH_APPS_FOLLOW" = 0 ]; then
@@ -95,12 +97,16 @@ if command -v gsettings >/dev/null 2>&1; then
     gsettings set org.gnome.desktop.interface accent-color "$HEARTH_GNOME_ACCENT" 2>/dev/null   # GNOME 47+ apps
   fi
   gsettings set org.gnome.desktop.interface cursor-theme breeze_cursors 2>/dev/null
-  # GTK 3 apps: the libadwaita-like style when it's installed (Bazzite ships adw-gtk3), which reads gtk.css colours.
-  if [ "$HEARTH_SCHEME" = light ]; then
-    [ -d /usr/share/themes/adw-gtk3 ] && gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3 2>/dev/null
-  else
-    [ -d /usr/share/themes/adw-gtk3-dark ] && gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark 2>/dev/null
-  fi
+  # GTK 3 apps: the libadwaita-like style when it's installed (Bazzite ships adw-gtk3), which reads gtk.css colours; else
+  # GTK's own, dark or light with your look.
+  gsettings set org.gnome.desktop.interface gtk-theme "$GTK3_THEME" 2>/dev/null
+fi
+# X11 GTK programs, and any without gsettings, read this file instead (only while it carries Hearth's mark).
+f="$CONF/gtk-3.0/settings.ini"
+if [ ! -e "$f" ] || head -n 1 "$f" | grep -qF "$MARK"; then
+  mkdir -p "$CONF/gtk-3.0"
+  printf '%s\n[Settings]\ngtk-theme-name=%s\ngtk-application-prefer-dark-theme=%s\n' "$MARK" "$GTK3_THEME" "$( [ "$HEARTH_SCHEME" = light ] && echo 0 || echo 1 )" >"$f.new" 2>/dev/null \
+    && mv -f "$f.new" "$f"
 fi
 # Your fonts, cursor and icon theme (Settings › Personalization › Fonts, cursor & icons): handed on again over what's
 # above, so a look change never undoes them. Nothing happens when you chose none.

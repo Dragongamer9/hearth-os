@@ -6,8 +6,8 @@ QT_QPA_PLATFORM=wayland;xcb
 ELECTRON_OZONE_PLATFORM_HINT=auto
 SDL_VIDEODRIVER=wayland,x11
 _JAVA_AWT_WM_NONREPARENTING=1
-# The Hearth look for apps (see theme/apply.sh): Qt/KDE apps through qt6ct/qt5ct, GTK apps dark.
+# The Hearth look for apps (see theme/apply.sh): Qt/KDE apps through qt6ct/qt5ct. GTK apps' dark or light is set there too
+# (GTK_THEME here kept them dark in a light look, and programs the message bus starts never saw it).
 QT_QPA_PLATFORMTHEME=qt6ct
-GTK_THEME=Adwaita:dark
 XCURSOR_THEME=breeze_cursors
 XCURSOR_SIZE=24

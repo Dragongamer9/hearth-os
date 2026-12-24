@@ -342,10 +342,12 @@ Scope {
     }
     readonly property string pickAcceptLabel: {
         if (!picking) return "";
-        if (pick.kind !== "open") return pick.accept;
+        // (never a button with nothing on it, whoever asks)
+        const word = pick.accept || (pick.kind !== "open" ? "Save" : pick.directory ? "Choose" : "Open");
+        if (pick.kind !== "open") return word;
         const t = pickTargets();
-        if (pick.directory) return pick.accept + (t.length === 1 ? " “" + base(t[0]) + "”" : t.length > 1 ? " (" + t.length + ")" : "");
-        return pick.accept + (t.length > 1 ? " (" + t.length + ")" : "");
+        if (pick.directory) return word + (t.length === 1 ? " “" + base(t[0]) + "”" : t.length > 1 ? " (" + t.length + ")" : "");
+        return word + (t.length > 1 ? " (" + t.length + ")" : "");
     }
     // The bar's controls in order, for the keyboard and the controller.
     readonly property var pickItems: {

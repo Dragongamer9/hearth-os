@@ -98,6 +98,11 @@ if [ -x "$root/bin/hearth-win" ]; then
   install -Dm644 "$ap_repo/os/system_files/usr/share/hearth/shell/windows-commands.bash" "$root/usr/share/hearth/shell/windows-commands.bash"
   grep -qs windows-commands "$root/etc/bash.bashrc" || printf '%s\n' '# Hearth from scratch: every interactive shell' '[ -r /usr/share/hearth/shell/windows-commands.bash ] && . /usr/share/hearth/shell/windows-commands.bash' >> "$root/etc/bash.bashrc"
 fi
+# Whose terminal it is and where it is (bash's own says only its version). Yours, in ~/.bashrc, comes after it.
+grep -qs 'Hearth: the prompt' "$root/etc/bash.bashrc" || cat >> "$root/etc/bash.bashrc" <<'P'
+# Hearth: the prompt
+case "${PS1:-}" in '\s-\v\$ ') PS1='\[\e[1;33m\]\u@\h\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ ' ;; esac
+P
 # One program, several apps.
 [ -x "$root/bin/hearth-time" ] && for a in clock calendar notes weather; do ln -sfn hearth-time "$root/bin/hearth-$a"; done
 if [ -x "$root/bin/hearth-office" ]; then DESTDIR="$root" sh -c 'mkdir -p "$1" && cp "$2" "$3" "$1/" && sh "$1/install.sh"' - "$out/office" "$ap_kept/hearth-office" "$ap_repo/hosts/hearth-office/linux/install.sh" | tail -1; fi

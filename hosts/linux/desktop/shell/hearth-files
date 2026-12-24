@@ -577,6 +577,17 @@ def entry(path, name):
     return e
 
 
+def named_hidden(folder):
+    """The names a folder's own `.hidden` file hides, one a line, as other file managers follow it (Hearth from scratch: AppData)."""
+    if folder.startswith(GVFS_PREFIX):
+        return frozenset()
+    try:
+        with open(os.path.join(folder, '.hidden'), encoding='utf-8', errors='replace') as f:
+            return frozenset(x.strip() for x in f.read(65536).split('\n') if x.strip())
+    except OSError:
+        return frozenset()
+
+
 def list_dir(path, hidden=False):
     p = os.path.abspath(os.path.expanduser(path or home()))
     select = None
@@ -593,12 +604,15 @@ def list_dir(path, hidden=False):
         raise Fail(friendly(e))
     entries = []
     trash_view = os.path.realpath(p) == os.path.realpath(os.path.join(home_trash(), 'files'))
+    away = named_hidden(p)
     for name in names:
-        if not hidden and name.startswith('.') and name != select:
+        tucked = name.startswith('.') or name in away
+        if not hidden and tucked and name != select:
             continue
         e = entry(os.path.join(p, name), name)
         if not e:
             continue
+        e['hidden'] = tucked
         if trash_view:
             orig, when = read_trash_info(*trash_info_for(e['path']))
             e['origPath'] = orig
@@ -2429,11 +2443,12 @@ def search(path, query, hidden=False, limit=5000):
                 return {'ok': True, 'count': n, 'truncated': True, 'indexed': True}
     try:
         for d, dirs, files in (step for start in starts for step in os.walk(start, followlinks=False)):
+            away = frozenset() if hidden else named_hidden(d)
             if not hidden:
-                dirs[:] = [x for x in dirs if not x.startswith('.')]
+                dirs[:] = [x for x in dirs if not x.startswith('.') and x not in away]
             dirs.sort()
             for name in dirs + sorted(files):
-                if not hidden and name.startswith('.'):
+                if not hidden and (name.startswith('.') or name in away):
                     continue
                 low = name.lower()
                 if not (fnmatch.fnmatch(low, q) if glob else q in low):
