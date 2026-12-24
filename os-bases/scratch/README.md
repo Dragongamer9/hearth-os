@@ -208,7 +208,7 @@ because it uses the session part's PAM and polkit).
   own, so the 64-bit one is never built again for it; libraries in `/usr/lib32`, the loader at `/lib/ld-linux.so.2`. Mesa (radv, anv,
   NVK, zink, iris), the Vulkan loader, libglvnd, X11, Wayland, ALSA, PulseAudio's and PipeWire's client libraries.
 - **OpenGL and Vulkan for both kinds of window**: Mesa is built for X11 and Wayland behind libglvnd, so Nvidia's own driver can sit beside it.
-- **Steam is never in the system** (red flag 15): `hearth-steam get` (what the Hearth Store's Steam page runs) downloads Valve's launcher from
+- **Steam is never in the system** (red flag 15): `hearth-steam get` (for the Hearth Store's Steam page to run: that page isn't wired to it yet) downloads Valve's launcher from
   Valve, checks it and sets it up in the person's folder; `run`, `status`, `check` and `remove` (games and saves stay) are the rest. Hearth
   never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it.
 - **Proton**: the GE-Proton Hearth OS has built in, the same release and checksum (`games/versions.conf`), started by hearth-proton-run:
@@ -227,7 +227,7 @@ because it uses the session part's PAM and polkit).
   rights, and a game started from Steam (nobody signs in here).
 - Build paths creep in through pkg-config's folder names (Xwayland's place in gamescope, Mesa's drivers in Xwayland): the recipes put
   `/usr` back, and gamescope's stops when it didn't work.
-- Proton needs a display: without one a Windows program hangs in Direct3D instead of failing.
+- Proton needs a display: without one, the test's Windows programs hung in Direct3D until they were stopped.
 
 What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
 Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
