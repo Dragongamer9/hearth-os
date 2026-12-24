@@ -233,7 +233,8 @@ password_store() {
     printf '[keyring]\ndisplay-name=Hearth\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' >"$kr/hearth.keyring"
     chmod 600 "$kr/hearth.keyring"; printf 'hearth' >"$kr/default"
   fi
-  eval "$(gnome-keyring-daemon --start --components=secrets 2>/dev/null)" && export GNOME_KEYRING_CONTROL 2>/dev/null
+  # (a stuck keyring never holds up the desktop: 8 seconds, then on without it)
+  eval "$(timeout -k 2 8 gnome-keyring-daemon --start --components=secrets 2>/dev/null)" && export GNOME_KEYRING_CONTROL 2>/dev/null
 }
 password_store
 

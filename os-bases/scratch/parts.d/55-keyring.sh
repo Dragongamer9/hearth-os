@@ -23,4 +23,5 @@ grep -q '^org.freedesktop.impl.portal.Secret=' "$kr_p" || printf 'org.freedeskto
 cargo test -q --manifest-path "$here/keyring/Cargo.toml" --target-dir "$out/target"
 cargo build --release --manifest-path "$here/keyring/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
 install -m755 "$out/target/x86_64-unknown-linux-musl/release/hearth-keyring" "$root/usr/libexec/hearth/hearth-keyring"
+install -Dm644 "$here/keyring/keyring-pam.py" "$root/usr/share/hearth/checks/keyring-pam.py"
 install -Dm644 "$here/keyring/passwords.service" "$root/etc/hearth/user-services/passwords.service"

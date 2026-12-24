@@ -18,5 +18,8 @@ if [ -n "$who" ] && [ ! -e "$k" ]; then
   [ "$(stat -c %u:%a "$k/login.keyring")" = 1000:600 ] || no "the file that came back is $(stat -c %u:%a "$k/login.keyring")"
   rm -rf "$k"; [ "$had" = yes ] || rm -rf "$h"
 fi
+# Signing in goes on whatever the keyring does: PAM asked as the login screen and the lock screen ask it, with the keyring well, gone,
+# failing, stuck, and with a broken file. A wrong password is refused every time.
+python3 /usr/share/hearth/checks/keyring-pam.py || bad=1
 [ $bad = 0 ] && echo "saved passwords: everything worked"
 exit $bad

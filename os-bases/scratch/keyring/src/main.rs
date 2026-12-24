@@ -173,6 +173,9 @@ fn main() {
     }
     let Some(home) = become_person() else { exit(if what == "check" { 0 } else { 1 }) };
     let dir = home.join(".local/share/keyrings");
+    if what == "check" {
+        unsafe { libc::alarm(5) }; // somebody is waiting to sign in: a drive that doesn't answer ends this, not that
+    }
     let r = if what == "keep" {
         keep(&dir)
     } else {
