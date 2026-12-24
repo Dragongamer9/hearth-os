@@ -13,7 +13,8 @@
       .catch(function (e) { L.loading = false; L.error = M.error === 'signedOut' ? 'My Media signed out: sign in again in Settings › My Media' : 'Your PC didn\'t answer (' + e.message + '). Is it on?'; if (T.cur === 'media') T.render(); });
   }
   function shown() {
-    var list = L.items.filter(function (x) { return L.kind === 'All' || (L.kind === 'Shows' && x.kind === 'show') || (L.kind === 'Movies' && x.kind === 'movie') || (L.kind === 'Music' && x.kind === 'album'); });
+    var libs = T.settings.media.libraries || {}, KIND = { show: 'Shows', movie: 'Movies', album: 'Music' };
+    var list = L.items.filter(function (x) { return libs[KIND[x.kind]] !== false; }).filter(function (x) { return L.kind === 'All' || (L.kind === 'Shows' && x.kind === 'show') || (L.kind === 'Movies' && x.kind === 'movie') || (L.kind === 'Music' && x.kind === 'album'); });
     if (L.sort === 'A to Z') list = list.slice().sort(function (a, b) { return a.title.localeCompare(b.title); });
     else if (L.sort === 'Unwatched') list = list.filter(function (x) { return !x.played && (x.kind !== 'show' || x.unplayed > 0); });
     return list;
@@ -239,7 +240,7 @@
   var PL = T.player = { item: null, list: null, at: 0, pb: null, timer: null, chrome: true };
   T.play = function (item, opts) {
     opts = opts || {};
-    PL.item = item; PL.list = opts.list || null; PL.at = opts.at || 0; PL.pb = null; PL.from = opts.from;
+    M.lower = ''; PL.stops = []; PL.item = item; PL.list = opts.list || null; PL.at = opts.at || 0; PL.pb = null; PL.from = opts.from;
     M.wake();
     T.go('player');
   };
@@ -292,6 +293,17 @@
       PL.srcNode.connect(PL.eq); PL.eq.connect(PL.comp); PL.comp.connect(PL.ac.destination);
     } catch (e) { T.log('audio fx: ' + e.message); }
   };
+  /** Settings › My Media › Lower quality when Wi-Fi is weak: three stops to load within two minutes, and it goes on from
+      there one step smaller (this video only; the quality you picked stays). */
+  PL.stall = function (now) {
+    PL.stops = (PL.stops || []).filter(function (t) { return now - t < 120000; }); PL.stops.push(now);
+    var q = M.lower || T.settings.media.quality, next = { original: '1080p', '1080p': '720p' }[q];
+    if (!T.settings.media.autoQuality || PL.stops.length < 3 || !next || !PL.item || PL.item.direct) return false;
+    M.lower = next; PL.stops = [];
+    var v = document.getElementById('pv'), at = PL.pos(), d = v && isFinite(v.duration) ? v.duration : PL.item.mins * 60;
+    PL.item = Object.assign({}, PL.item, { pct: d ? at / d * 100 : 0 }); PL.from = undefined;
+    T.toast('It kept stopping to load, so it plays in ' + next + ' now'); loadPlayback(); return true;
+  };
   function fmt(s) { s = Math.max(0, Math.floor(s || 0)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
   function stopPlayback() {
     var v = document.getElementById('pv'); clearInterval(PL.timer); clearTimeout(PL.hide);
@@ -333,6 +345,7 @@
       });
       v.addEventListener('pause', function () { var b = document.querySelector('[data-pp]'); if (b) { b.innerHTML = T.ICON.play.replace('22', '30').replace('22', '30'); b.setAttribute('aria-label', 'Play'); } showChrome(); });
       v.addEventListener('play', function () { var b = document.querySelector('[data-pp]'); if (b) { b.innerHTML = T.ICON.pause; b.setAttribute('aria-label', 'Pause'); } showChrome(); });
+      v.addEventListener('waiting', function () { if (v.currentTime > 3 && !v.seeking) PL.stall(Date.now()); });
       v.addEventListener('ended', function () { if (PL.list && PL.at < PL.list.length - 1) next(); else T.back(); });
       v.addEventListener('error', function () { T.toast(PL.item && PL.item.direct ? 'This file didn\'t play on the TV: its kind of video may not be one the TV plays' : 'This file didn\'t play on the TV. Try a lower quality in Settings › My Media.'); });
       showChrome();
@@ -369,6 +382,7 @@
       MU.album = x; MU.tracks = ts; MU.i = 0; startTrack(); T.toast('Playing ' + x.title); T.render();
     }).catch(function (e) { T.toast('Couldn\'t play: ' + e.message); });
   }
+  T.playAlbum = playAlbum;
   function startTrack() {
     if (!MU.audio) { MU.audio = new Audio(); MU.audio.addEventListener('ended', function () { if (MU.i < MU.tracks.length - 1) { MU.i++; startTrack(); if (T.cur === 'media') T.render(); } }); }
     MU.audio.src = M.audioUrl(MU.tracks[MU.i].id); MU.audio.play().catch(function () {});

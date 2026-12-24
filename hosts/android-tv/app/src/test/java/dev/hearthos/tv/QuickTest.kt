@@ -84,6 +84,12 @@ class QuickTest {
         assertFalse("still going on", f.worthShowing(false, "Casting", 0, null, true))
     }
 
+    /** The switch did nothing before Dec 24, 2026. */
+    @Test fun sendToTvCanBeTurnedOff() {
+        assertTrue(SendToTv.allowed(JSONObject())); assertTrue(SendToTv.allowed(JSONObject("""{"link":{"friends":true}}""")))
+        assertFalse(SendToTv.allowed(JSONObject("""{"link":{"sendTo":false}}""")))
+    }
+
     @Test fun whatWasSentWaitsUntilYouPlayItOnce() {
         SentItems.clear()
         SentItems.add("chris-hearth", "Holiday 2026.mp4", true, JSONObject("""{"type":"sent","item":{"url":"http://127.0.0.1/secret"}}"""))

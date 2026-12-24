@@ -35,6 +35,7 @@ object SendToTv {
 
     fun handle(ctx: Context, it: JSONObject) {
         val kind = it.optString("kind"); val from = it.optString("from").ifBlank { "your PC" }
+        if (!allowed(TvApp.app.settings.read())) { Logs.add("send to tv: a $kind from $from, not taken (Send to TV is off)"); return }
         Logs.add("send to tv: a $kind from $from")
         when (kind) {
             "link" -> Theater.add(ctx, it.optString("url"), "pc", play = true, by = from, title = it.optString("title"))
@@ -49,6 +50,9 @@ object SendToTv {
         }
         front(ctx)
     }
+
+    /** Settings › Your devices › Allow "Send to TV" (on unless turned off). */
+    fun allowed(settings: JSONObject): Boolean = settings.optJSONObject("link")?.optBoolean("sendTo", true) ?: true
 
     /** Quick settings' Quiet: what's sent waits in Notifications, nothing comes to the front by itself. */
     fun quiet(): Boolean = TvApp.app.settings.read().optBoolean("quiet", false)

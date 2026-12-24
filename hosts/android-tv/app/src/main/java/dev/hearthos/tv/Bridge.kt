@@ -254,6 +254,9 @@ class Bridge(private val a: MainActivity) {
     // The Home button's helper (HomeButtonService): on now, and Android's page to switch it.
     @JavascriptInterface fun homeButtonOn(): Boolean = HomeButtonService.on()
 
+    /** Settings › Text size: every word on the page a little smaller or bigger (percent). */
+    @JavascriptInterface fun textZoom(percent: Int) = a.runOnUiThread { a.web.settings.textZoom = percent.coerceIn(80, 130) }
+
     // Small things.
     @JavascriptInterface fun keepOn(on: Boolean) = a.runOnUiThread {
         if (on) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
