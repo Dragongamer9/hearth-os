@@ -75,7 +75,7 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
 
 **The disk** (GPT): `HEARTH-ESP` (hearth-boot, each start-up entry's kernel), `HEARTH-SYSTEM-A` and `-B` (the system,
 squashfs, read-only) and `HEARTH-DATA` (ext4, everything of yours; why ext4: disk.sh). `hearth-install` makes them on a PC (1 GiB, 2 x
-12 GiB or 8 on a small drive, the rest); `disk.sh` makes the test disks and the USB stick, whose data partition fills the stick
+12 GiB, 8 on a drive under 120 GiB or 4 on a 32 GB one, the rest); `disk.sh` makes the test disks and the USB stick, whose data partition fills the stick
 at its first start (only because the stick's EFI partition has `\hearth\grow`). Hearth's partitions are always looked up on the
 disk it started from, so a stick and a PC with Hearth on both are never mixed up.
 

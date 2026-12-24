@@ -27,8 +27,9 @@ use crate::{drives, layers, layout, slots};
 
 const GIB: u64 = 1 << 30;
 const MIB: u64 = 1 << 20;
-/// The smallest place Hearth goes on (the same as the Debian edition's): sold as 69 GB.
-pub const MIN: u64 = 64 * GIB;
+/// The smallest place Hearth goes on: drives sold as 32 GB, which hold 29 GiB or a little more (the owner, Dec 24: "Hearth
+/// should not take more then 32gb"; his Chromebook's drive). The system is about 1.3 GB, twice.
+pub const MIN: u64 = 28 * GIB;
 /// A folder for each partition while installing.
 const AT: &str = "/run/hearth/install";
 /// The disk being installed on: hearth-drives leaves it alone while this is here.
@@ -219,11 +220,15 @@ pub fn check_plan(v: &Value) -> R<Plan> {
 pub fn divide(room: u64, system: u64) -> R<(u64, u64, u64)> {
     let esp = GIB;
     // room to grow: the slots are never made bigger later
-    let slot = if room >= 120 * GIB { 12 * GIB } else { 8 * GIB };
+    let slot = match room {
+        r if r >= 120 * GIB => 12 * GIB,
+        r if r >= 64 * GIB => 8 * GIB,
+        _ => 4 * GIB,
+    };
     if system * 3 / 2 > slot {
         return Err("the system is too big for its place on the drive".into());
     }
-    let data = room.checked_sub(esp + 2 * slot + 4 * MIB).filter(|d| *d >= 32 * GIB).ok_or("there isn't room for Hearth: it needs at least 69 GB")?;
+    let data = room.checked_sub(esp + 2 * slot + 4 * MIB).filter(|d| *d >= 16 * GIB).ok_or("there isn't room for Hearth: it needs at least 31 GB")?;
     Ok((esp, slot, data / MIB * MIB))
 }
 
@@ -544,7 +549,7 @@ pub fn run(v: &Value) -> R<Value> {
     }
     let size = sys(&name, "size").parse::<u64>().unwrap_or(0) * 512;
     if size < MIN {
-        return Err("that drive is too small: Hearth needs at least 69 GB".into());
+        return Err("that drive is too small: Hearth needs at least 31 GB".into());
     }
     let src = source()?;
     let _ = std::fs::write(BUSY, &name);
@@ -723,8 +728,13 @@ mod tests {
         let (e, s, d) = divide(1000 * GIB, 2 * GIB).unwrap();
         assert_eq!((e, s), (GIB, 12 * GIB));
         assert!(d > 970 * GIB && e + 2 * s + d < 1000 * GIB);
-        assert_eq!(divide(MIN, 2 * GIB).unwrap().1, 8 * GIB);
-        assert!(divide(40 * GIB, 2 * GIB).is_err());
+        assert_eq!(divide(64 * GIB, 2 * GIB).unwrap().1, 8 * GIB);
+        // a drive sold as 32 GB (this many bytes on real ones), and the smallest place allowed
+        let (_, s, d) = divide(31_268_536_320, 1300 * MIB).unwrap();
+        assert!(s == 4 * GIB && d > 20 * GIB, "{d}");
+        assert!(divide(MIN, 1300 * MIB).unwrap().2 > 18 * GIB);
+        assert!(divide(24 * GIB, 1300 * MIB).is_err());
+        assert!(divide(MIN, 3 * GIB).is_err());
         assert!(divide(100 * GIB, 7 * GIB).is_err());
     }
 
