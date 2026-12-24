@@ -182,7 +182,7 @@ fn run() {
             let _ = std::fs::write(READY, format!("{}\n", since_start_ms()));
             mark("devices ready");
             println!("[hearth-devices] ready");
-            for l in hearth_init::touch::start_again(std::path::Path::new("/")) {
+            for l in hearth_init::touch::start_again(std::path::Path::new("/"), true) {
                 println!("[hearth-devices] touchscreen: {l}");
             }
             state.follow_radios();

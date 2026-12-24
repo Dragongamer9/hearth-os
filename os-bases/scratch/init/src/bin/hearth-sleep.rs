@@ -31,7 +31,7 @@ fn after() {
             println!("[hearth-sleep] loaded {}", r.loaded.join(", "));
         }
     }
-    for l in touch::start_again(std::path::Path::new("/")) {
+    for l in touch::start_again(std::path::Path::new("/"), false) {
         println!("[hearth-sleep] touchscreen: {l}");
     }
     let _ = std::process::Command::new("/bin/udevadm").args(["trigger", "--action=change", "--subsystem-match=power_supply", "--subsystem-match=drm"]).status();

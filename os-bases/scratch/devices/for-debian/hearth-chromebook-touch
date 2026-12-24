@@ -14,6 +14,8 @@ done
 for b in "${!bus[@]}"; do
   read -ra all <<< "${bus[$b]}"
   [ ${#all[@]} -gt 1 ] || continue
+  # (one still being tried looks as if it has a driver: at start, up to 10 seconds for that to end)
+  [ -n "${1:-}" ] || for _ in {1..100}; do n=0; for p in "${all[@]}"; do [ -e "$p/driver" ] && n=$((n + 1)); done; [ $n -gt 1 ] || break; sleep 0.1; done
   with=(); without=()
   for p in "${all[@]}"; do if [ -e "$p/driver" ]; then with+=("$p"); else without+=("$p"); fi; done
   [ ${#with[@]} -le 1 ] || continue     # two that work are two parts
