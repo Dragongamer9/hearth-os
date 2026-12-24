@@ -22,8 +22,9 @@ pub struct Person {
 /// Where the first start's page asks for the first account (hearth-login answers).
 pub const FIRST_SOCKET: &str = "/run/hearth/first-start";
 
-/// The groups a person's account gets: sound, the screen, pads, printers and drives. wheel is the administrators.
-pub const GROUPS: [&str; 8] = ["audio", "video", "render", "input", "lp", "plugdev", "netdev", "users"];
+/// The groups a person's account gets: sound, the screen, printers and drives. wheel is the administrators. Never "input": every
+/// program of theirs could read the keyboard. Controllers are handed over by udev and logind.
+pub const GROUPS: [&str; 7] = ["audio", "video", "render", "lp", "plugdev", "netdev", "users"];
 
 fn text(etc: &Path, file: &str) -> String {
     std::fs::read_to_string(etc.join(file)).unwrap_or_default()

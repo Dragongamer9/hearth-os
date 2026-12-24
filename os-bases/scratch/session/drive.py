@@ -109,7 +109,7 @@ check('nothing of the desktop runs as root', root_things == '', root_things)
 s = pc.run('loginctl show-session $(loginctl list-sessions --no-legend | awk \'$3=="%s"{print $1; exit}\') -p Name -p Active -p State -p Seat -p Type -p Class' % me)[0]
 check('logind knows who is at the PC', 'Name=' + me in s and 'Seat=seat0' in s and 'Active=yes' in s, s)
 g = pc.run('id -Gn ' + me)[0]
-check('the person\'s groups', all(x in g.split() for x in ('wheel', 'video', 'audio', 'render', 'input')), g)
+check('the person\'s groups', all(x in g.split() for x in ('wheel', 'video', 'audio', 'render')) and 'input' not in g.split(), g)
 acl = pc.run('udevadm settle -t 10; hearth-devicecheck access 1000 yes')
 check('the graphics, sound and pads are handed to them by name (udev and logind), and no disk or keyboard is', acl[1] == 0, acl[0])
 check('their runtime folder is theirs alone', pc.run('stat -c "%U %a" /run/user/1000')[0] == me + ' 700')
