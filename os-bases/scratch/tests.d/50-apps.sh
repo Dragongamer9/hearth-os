@@ -60,5 +60,8 @@ if ls "$w"/back/pictures/*.png >/dev/null 2>&1; then
 fi
 cat "$top/test-50-apps-full.log" 2>/dev/null || { echo "the checks didn't finish:"; tr -d '\r' < "$top/test-50-apps-boot.log" | tail -30; exit 1; }
 cp "$w/back/system.log" "$top/test-50-apps-system.log" 2>/dev/null || true
-if grep -E '^BAD' "$top/test-50-apps-full.log"; then echo "--- the programs' own logs"; tail -c 24000 "$top/test-50-apps-logs.log"; exit 1; fi
+if grep -q '^BAD' "$top/test-50-apps-full.log"; then
+  echo "--- the programs' own logs"; tail -c 12000 "$top/test-50-apps-logs.log"
+  echo "--- what went wrong"; grep -E '^BAD|^ .*(internet|picture)' "$top/test-50-apps-full.log" | cut -c1-600; exit 1
+fi
 [ "$(grep -c '^all right' "$top/test-50-apps-full.log")" = 2 ]
