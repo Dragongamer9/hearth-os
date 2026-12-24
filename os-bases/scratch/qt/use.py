@@ -71,6 +71,10 @@ class Hand(Pc):
         self.button(False, which)
         time.sleep(0.6)
 
+    def hold(self, key, down):
+        self.qmp('input-send-event', events=[{'type': 'key', 'data': {'down': down, 'key': {'type': 'qcode', 'data': key}}}])
+        time.sleep(0.15)
+
     def scroll(self, x, y, steps):
         self.point(x, y)
         for _ in range(abs(steps)):
@@ -247,6 +251,27 @@ if os.environ.get('USE_CPU'):      # (a system built before hearth-ui knew a vir
 time.sleep(45)
 settle()
 
+# ---- saved passwords: made and opened by signing in, encrypted, never in a log
+RINGS = '/home/%s/.local/share/keyrings' % ME
+SECRET = 'a-word-only-the-test-knows'
+
+
+def saved(limit=15):
+    """What an app gets back for what the test saved."""
+    return pc.run(as_me('timeout %d secret-tool lookup test hearth' % limit), limit + 15)[0].strip().split('\n')[-1]
+
+
+check('signing in made an encrypted place for passwords', pc.until('head -c 12 %s/login.keyring | grep -q GnomeKeyring' % RINGS, 10), pc.run('ls -la %s; grep -h gkr-pam /run/log/*.log | tail -5; ps -u %s -o args= | grep keyring' % (RINGS, ME))[0])
+t = pc.run(as_me('printf %s | timeout 20 secret-tool store --label="From the test" test hearth' % SECRET), 40)
+check('an app can save a password', t[1] == 0, t)
+check('and gets it back', saved() == SECRET, saved())
+check('the file doesn\'t show it, and is only theirs', pc.run('grep -c %s %s/login.keyring; stat -c %%a %s/login.keyring' % (SECRET, RINGS, RINGS))[0].split() == ['0', '600'], pc.run('ls -la ' + RINGS)[0])
+check('its second copy is made', pc.until('cmp -s %s/login.keyring %s/login.keyring.bak' % (RINGS, RINGS), 10), pc.run('ls -la ' + RINGS)[0])
+t = pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-secrets status; python3 /usr/share/nimbus/desktop/shell/hearth-secrets list'), 40)[0]
+check('Settings\' Passwords page can list it', '"running": true' in t and 'From the test' in t and '"protected": true' in t, t)
+t = pc.run(as_me('busctl --user get-property org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.Secret version'), 40)[0]
+check('Flatpak apps can ask for theirs', re.search(r'u \d', t), t)
+
 # ---- the app menu and its search
 pc.key('meta_l')
 check('the Windows key opens the app menu', pc.until(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call focus state | grep -q "launcher..{.shown.:true"'), 10), state('focus'))
@@ -372,6 +397,68 @@ pc.key('alt-f4')
 time.sleep(2)
 pc.see('hearth-scratch-use-09c-new-look')
 
+# ---- a file picked in an app's own "which file?" window
+pc.run(as_me('mkdir -p ~/Pictures; cp "$(find /usr/share/nimbus /usr/share/hearth -name "*.png" -size +20k | head -1)" ~/Pictures/pickme.png'))
+ipc('settings page appearance')
+time.sleep(3)
+p = pc.scroll_to('Accent colour', pc.w * 0.6, pc.h * 0.6)
+if p:
+    pc.click(pc.w * 0.6, p[1] - 68)
+    time.sleep(2)
+p = pc.scroll_to('Choose a picture', pc.w * 0.6, pc.h * 0.6)
+if check('"Choose a picture" is under the wallpapers', p is not None, pc.words[:400]):
+    pc.click(*p)
+    time.sleep(5)
+    pc.see('hearth-scratch-use-16-picker')
+    if check('it opens the picker, on Pictures', pc.shows('pickme'), pc.words[:400]):
+        p = pc.where('pickme')
+        if p:
+            pc.click(p[0], p[1] - 30)
+            time.sleep(1)
+            pc.see('hearth-scratch-use-16b-picked')
+            pc.key('ret')
+        check('the picture picked is the wallpaper', pc.until(kept + ' | grep -q pickme.png', 10), pc.run(kept)[0][:400])
+time.sleep(2)
+
+# ---- windows with the mouse: moved by the title bar, made smaller at the edge; Alt+Tab
+pc.see('pages/list')
+a = pc.where('Hearth Settings', bottom=pc.h * 0.3)
+if check('Settings has a title bar', a is not None, pc.words[:200]):
+    pc.drag(a[0] + 200, a[1], a[0] + 260, a[1] + 60)
+    time.sleep(1)
+    pc.see('hearth-scratch-use-17-moved')
+    b = pc.where('Hearth Settings')
+    check('dragging the title bar moves the window', b is not None and 40 <= b[0] - a[0] <= 80 and 40 <= b[1] - a[1] <= 80, (a, b))
+    b = b or a
+    n = pc.where('Find a setting') or (0, 0)
+    # (its left edge is 24 dots left of the picture beside the title)
+    for off in (22, 23, 21, 24, 20):
+        edge = b[0] - (pc.w * 0.075) - off + 22
+        pc.drag(edge, pc.h * 0.5, edge + 120, pc.h * 0.5)
+        pc.see('hearth-scratch-use-18-resized')
+        m = pc.where('Find a setting') or (0, 0)
+        if m[0] - n[0] > 60:
+            break
+    check('dragging its edge makes it smaller', 60 < m[0] - n[0] < 180, (n, m))
+pc.key('meta_l-e')
+time.sleep(6)
+pc.see('pages/list')
+check('Files is in front', pc.shows('Downloads') and not pc.shows('Personalization'), pc.words[:300])
+pc.hold('alt', True)
+pc.hold('tab', True)
+pc.hold('tab', False)
+time.sleep(1)
+pc.see('hearth-scratch-use-19-alt-tab')
+pc.hold('alt', False)
+time.sleep(1.5)
+pc.see('hearth-scratch-use-19b-switched')
+check('Alt+Tab brings the window before to the front', pc.shows('Personalization'), pc.words[:300])
+pc.key('alt-f4')
+time.sleep(1.5)
+pc.see('pages/list')
+pc.key('alt-f4')
+time.sleep(1.5)
+
 # ---- Files and a terminal
 pc.key('meta_l-e')
 time.sleep(6)
@@ -397,20 +484,46 @@ pc.key('meta_l-left')
 time.sleep(1.5)
 pc.see('hearth-scratch-use-12-snapped')
 
-# ---- lock and unlock, and turning off with the mouse
+# ---- a new sign-in password: the saved passwords open with it too
+NEW = 'other horse 8'
+t = pc.run("""printf '{"old": "%s", "new": "%s"}\\n' | PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-admin password""" % (PASSWORD, NEW), 60)[0]
+check('Settings\' way to change the password works, saved passwords too', '"keyring": true' in t, t)
+check('and they\'re still open', saved() == SECRET, saved())
+
+# ---- lock and unlock
 pc.key('meta_l-l')
 check('Win+L locks', pc.until(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "locked.:true"'), 15))
 time.sleep(3)
 pc.see('hearth-scratch-use-13-locked')
-pc.type(PASSWORD)
+pc.type(NEW)
 pc.key('ret')
 check('the password unlocks', pc.until(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "locked.:false"'), 20))
 time.sleep(1)
-pc.key('ctrl-alt-delete')
-time.sleep(3)
-pc.see('hearth-scratch-use-14-power')
-p = pc.where('Shut down')
-if check('the power menu has Shut down', p is not None, pc.words[:300]):
+
+
+def power(word):
+    """The power menu, and a click on one of its words."""
+    pc.key('ctrl-alt-delete')
+    time.sleep(3)
+    pc.see('hearth-scratch-use-14-power')
+    p = pc.where(word)
+    if check('the power menu has ' + word, p is not None, pc.words[:300]):
+        pc.click(*p)
+        time.sleep(3)
+    return bool(p)
+
+
+def sign_in(password):
+    time.sleep(5)
+    pc.type(password)
+    pc.key('ret')
+    if not check('signed in again', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120), pc.run('tail -5 /run/log/greeter.log')[0]):
+        pc.see('hearth-scratch-use-nothing')
+        finish()
+    time.sleep(12)
+
+
+def mantel_said():
     log = pc.run('cat /run/user/1000/nimbus-shell.log', 60)[0]
     open('mantel.log', 'w').write(log)
     warn = {}
@@ -421,7 +534,44 @@ if check('the power menu has Shut down', p is not None, pc.words[:300]):
     say('Mantel said %d different warnings:' % len(warn))
     for x, n in sorted(warn.items(), key=lambda v: -v[1])[:150]:
         print('  MANTEL %dx %s' % (n, x[:420]), flush=True)
-    pc.click(*p)
+
+
+mantel_said()
+# ---- signed out: the saved passwords are shut; a file a bad drive broke comes back at the next sign-in
+if power('Log out'):
+    pc.see('pages/log-out')
+    pc.key('ret')
+    if check('Log out ends at the login screen', pc.until('[ ! -e /run/user/1000/hearth-shell-up ] && ls /run/user/*/hearth-greeter-ready', 60)):
+        check('the saved passwords are shut', pc.until('! pgrep -u %s -f gnome-keyring-daemon' % ME, 15), pc.run('ps -u %s -o args=' % ME)[0])
+        check('they\'re in no log', pc.run('grep -rlE "%s|%s|%s" /run/log /var/log /home/%s/.local/share/nimbus 2>/dev/null' % (SECRET, PASSWORD, NEW, ME))[0] == '', pc.run('grep -rlE "%s|%s|%s" /run/log /var/log /home/%s/.local/share/nimbus' % (SECRET, PASSWORD, NEW, ME))[0])
+        pc.run('truncate -s 90 %s/login.keyring' % RINGS)
+        sign_in(NEW)
+        check('the new password opens them, from the second copy of a broken file', saved() == SECRET, (saved(), pc.run('ls -la ' + RINGS)[0]))
+        check('the broken one is set aside', pc.run('ls %s/login.keyring.broken' % RINGS)[1] == 0)
+
+# ---- an administrator gives them another password: nothing is lost, they're asked for the one before
+LAST = 'third horse 9'
+pc.run('echo "%s:%s" | chpasswd' % (ME, LAST))
+mark = os.path.getsize('console-use.log')
+if power('Restart'):
+    end = time.time() + 90
+    again = False
+    while time.time() < end and not again:
+        again = b'is up' in open('console-use.log', 'rb').read()[mark:]
+        time.sleep(1)
+    if check('Restart restarts the PC', again, open('console-use.log', errors='replace').read()[-1500:]) and pc.listen():
+        check('the login screen is there again', pc.until('ls /run/user/*/hearth-greeter-ready', 150))
+        sign_in(LAST)
+        pc.take_mouse()
+        pc.run(as_me('(secret-tool lookup test hearth > /tmp/asked 2>&1 &)'))
+        time.sleep(6)
+        pc.see('hearth-scratch-use-20-keyring-asks')
+        check('a window asks for the password before', pc.shows('password', 'keyring', 'Unlock'), pc.words[:400])
+        pc.type(NEW)
+        pc.key('ret')
+        check('and with it everything is still there', pc.until('grep -q %s /tmp/asked' % SECRET, 15), pc.run('cat /tmp/asked')[0])
+        time.sleep(1)
+if power('Shut down'):
     try:
         pc.p.wait(90)
         check('a click on it turns the PC off', True)

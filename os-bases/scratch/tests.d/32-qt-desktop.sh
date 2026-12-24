@@ -9,5 +9,5 @@ sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle 2>/dev/null || true;
 d=qt-disk.img; rm -f $d; truncate -s 40G $d
 printf 'label: gpt\nstart=2048, size=83881984, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"\n' | sfdisk -q $d
 mkfs.ext4 -q -F -L HEARTH-DATA -E offset=1048576 $d 41940992k
-timeout 3000 python3 "$here/qt/use.py" "$out" $d; c=$?
+timeout 3600 python3 "$here/qt/use.py" "$out" $d; c=$?
 rm -f $d; exit $c

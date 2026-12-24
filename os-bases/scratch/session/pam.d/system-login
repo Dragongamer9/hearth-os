@@ -1,8 +1,13 @@
 # Signing in: what system-auth checks, then a session with logind (your runtime folder, the screen, the pads).
-auth       include    system-auth
+# (substack: a right password ends system-auth's checks, not this file's, so what follows still runs)
+auth       substack   system-auth
+-auth      optional   pam_gnome_keyring.so
 account    include    system-auth
 password   include    system-auth
 session    optional   pam_loginuid.so
 session    optional   pam_keyinit.so force revoke
 session    include    system-auth
 -session   optional   pam_elogind.so
+# Your saved passwords open with the password you signed in with (parts.d/55-keyring.sh); after logind's runtime folder is there.
+-session   optional   pam_exec.so quiet /usr/libexec/hearth/hearth-keyring check
+-session   optional   pam_gnome_keyring.so auto_start

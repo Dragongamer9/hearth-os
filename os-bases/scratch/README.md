@@ -199,7 +199,20 @@ because it uses the session part's PAM and polkit).
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
 - **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd), fingerprints
-  (fprintd), a place for apps to keep passwords (a secret service).
+  (fprintd).
+
+### Saved passwords (part 55, `keyring/`)
+
+Browsers, Flatpak apps and Hearth's apps keep sign-ins through org.freedesktop.secrets. It's **GNOME Keyring**, not one of Hearth's own:
+it has been looked at and used for many years, Hearth OS on Debian has the same one, and Settings' Passwords page and the session are
+written for it. The window that asks for a password is GNOME's too (gcr).
+
+- **Encrypted with your sign-in password**: signing in opens it (`session/pam.d/system-login`), signing out shuts it. Signing in by itself
+  leaves it locked until you unlock the screen or answer its window. Nothing is kept unprotected unless you choose an empty password for it.
+- **A copied file is slower to guess at** than GNOME's own: 400,000 rounds or more (`recipes/patches/gnome-keyring.sh`).
+- **A new password** goes to it too (Settings, or `passwd`). When an administrator sets one, its window asks for the one before.
+- **`hearth-keyring`** (Rust) keeps NAME.keyring.bak beside each file and puts it back at sign-in when the file is broken; the broken one
+  stays as NAME.keyring.broken. It only copies the encrypted files.
 - **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
   styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
 ## Games (the games part)
