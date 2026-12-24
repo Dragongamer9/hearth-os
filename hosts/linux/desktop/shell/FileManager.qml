@@ -342,10 +342,12 @@ Scope {
     }
     readonly property string pickAcceptLabel: {
         if (!picking) return "";
-        if (pick.kind !== "open") return pick.accept;
+        // (never a button with nothing on it, whoever asks)
+        const word = pick.accept || (pick.kind !== "open" ? "Save" : pick.directory ? "Choose" : "Open");
+        if (pick.kind !== "open") return word;
         const t = pickTargets();
-        if (pick.directory) return pick.accept + (t.length === 1 ? " “" + base(t[0]) + "”" : t.length > 1 ? " (" + t.length + ")" : "");
-        return pick.accept + (t.length > 1 ? " (" + t.length + ")" : "");
+        if (pick.directory) return word + (t.length === 1 ? " “" + base(t[0]) + "”" : t.length > 1 ? " (" + t.length + ")" : "");
+        return word + (t.length > 1 ? " (" + t.length + ")" : "");
     }
     // The bar's controls in order, for the keyboard and the controller.
     readonly property var pickItems: {
@@ -1271,6 +1273,7 @@ Scope {
         if (!p || p === homePage) return "Home";
         if (p === thisPcPage) return "This PC";
         if (p === appsPage) return "Installed apps";
+        if (rawPlaces.some(q => q.kind === "trash" && q.path === p)) return "Trash";     // (its folder is called "files")
         if (DrivePaths.isCPath(p)) {
             const pg = DrivePaths.cPage(p, pathCtx);
             return pg === "root" ? (rawPlaces.find(q => q.key === "system") || { label: "Hearth (C:)" }).label : base(p);
@@ -1905,7 +1908,7 @@ Scope {
         { id: "cut", label: "Cut", icon: "cut" }, { id: "copy", label: "Copy", icon: "copy" }, { id: "paste", label: "Paste", icon: "clipboard" },
         { id: "rename", label: "Rename", icon: "edit" }, { id: "copypath", label: "Copy path", icon: "link" }, { id: "delete", label: "Delete", icon: "trash" },
         { id: "sort", label: "Sort", icon: "menu" }, { id: "view", label: "View", icon: "grid" }, { id: "hidden", label: "Show", icon: "eye" },
-        { id: "undo", label: "Undo", icon: "undo" }, { id: "redo", label: "Redo", icon: "sync" }, { id: "details", label: "Details pane", icon: "info" },
+        { id: "undo", label: "Undo", icon: "undo" }, { id: "redo", label: "Redo", icon: "redo" }, { id: "details", label: "Details pane", icon: "info" },
         { id: "refresh", label: "Refresh", icon: "sync" }, { id: "back", label: "Back", icon: "back" }, { id: "forward", label: "Forward", icon: "forward" },
         { id: "up", label: "Up a folder", icon: "chevu" }, { id: "home", label: "Home", icon: "home" }, { id: "newtab", label: "New tab", icon: "plus" },
         { id: "markall", label: "Select all", icon: "check" }, { id: "invert", label: "Invert selection", icon: "check" },
@@ -2596,7 +2599,7 @@ Scope {
             break;
         case "compress": {
             const name = (t.length === 1 ? base(t[0]).replace(/\.[^.\/]+$/, "") || base(t[0]) : (listing ? listing.name : "Archive")) + ".zip";
-            askText("Compress (end the name with .zip, .7z, .tar.gz or .tar.xz)", name, "Compress", name.length - 4, text => {
+            askText("Compress to .zip, .7z or .tar.gz", name, "Compress", name.length - 4, text => {
                 const fmt = /\.tar\.gz$|\.tgz$/i.test(text) ? "tar.gz" : /\.tar\.xz$|\.txz$/i.test(text) ? "tar.xz" : /\.tar$/i.test(text) ? "tar" : /\.7z$/i.test(text) ? "7z" : "zip";
                 const fileName = fmt === "zip" && !/\.zip$/i.test(text) ? text + ".zip" : text;
                 app.startJob({ verb: "compress", paths: t, fmt: fmt, archive: app.listing.path + "/" + fileName, dest: app.listing.path });
@@ -4123,7 +4126,7 @@ Scope {
                         Repeater {
                             model: [
                                 { t: "new", icon: "plus", label: "New", more: true }, { sep: true },
-                                { t: "cut", icon: "", label: "Cut" }, { t: "copy", icon: "file", label: "Copy" },
+                                { t: "cut", icon: "cut", label: "Cut" }, { t: "copy", icon: "file", label: "Copy" },
                                 { t: "paste", icon: "clipboard", label: "Paste" }, { t: "rename", icon: "edit", label: "Rename" },
                                 { t: "copypath", icon: "link", label: "Copy path" }, { t: "delete", icon: "trash", label: "Delete" },
                                 { sep: true },
@@ -4135,7 +4138,7 @@ Scope {
                                 { fill: true },
                                 // Sort my Downloads (only in Downloads; accent while anything is loose)
                                 { t: "sortdl", icon: "", label: "✦  Sort my Downloads" }, { sep: true, sortdl: true },
-                                { t: "undo", icon: "undo", label: "Undo" }, { t: "redo", icon: "", label: "Redo" },
+                                { t: "undo", icon: "undo", label: "Undo" }, { t: "redo", icon: "redo", label: "Redo" },
                                 { sep: true }, { t: "details", icon: "info", label: "Details" }
                             ]
                             delegate: Item {

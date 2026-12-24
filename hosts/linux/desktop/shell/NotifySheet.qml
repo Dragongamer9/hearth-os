@@ -738,7 +738,7 @@ PanelWindow {
             Repeater {
                 model: [{ i: "calendar", t: root.nextEvent ? root.nextEvent.title + "  " + root.clock(root.nextEvent.start) : "" },
                         { i: "cloud", t: root.weather.line || "" }, { i: "headphones", t: mediaNow.title },
-                        { i: "display", t: root.pcsOn > 0 ? root.pcsOn + (root.pcsOn === 1 ? " PC on" : " PCs on") : "" }].filter(x => !!x.t)
+                        { i: "display", t: root.pcsOn > 1 ? root.pcsOn + " PCs on" : "" }].filter(x => !!x.t)
                 delegate: Row {
                     required property var modelData
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined

@@ -194,12 +194,12 @@ class Pc:
         self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
         buf = b''
         try:
-            while not re.search(mark.encode() + rb'=\d+', buf):
+            while not re.search(mark.encode() + rb'=\d+\r?\n', buf):      # (the whole number: half of one left the rest for the next answer)
                 buf += self.sh.recv(65536)
         except socket.timeout:
             return buf.decode(errors='replace'), 124
         t = buf.decode(errors='replace').replace('\r', '')
-        m = re.search(mark + r'=(\d+)', t)
+        m = re.search(mark + r'=(\d+)\n', t)
         return t[:m.start()].strip(), int(m[1])
 
     def until(self, cmd, limit, every=1.0):

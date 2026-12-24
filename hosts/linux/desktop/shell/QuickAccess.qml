@@ -354,7 +354,7 @@ PanelWindow {
         switch (id) {
         case "wifi": return !wifiKnown ? { d: "Not available", why: "No Wi-Fi here" } : { d: wifiOn ? (wifiSsid || "On") : "Off", lit: wifiOn };
         case "bluetooth": return !btPresent ? { d: "No adapter", why: "This PC has no Bluetooth" } : { d: !btPowered ? "Off" : btConnected.length ? btConnected.join(", ") : "On", lit: btPowered };
-        case "link": return { d: linkOnline < 0 ? "Not running" : linkOnline === 1 ? "1 PC on" : linkOnline + " PCs on", lit: linkOnline > 0 };
+        case "link": return { d: linkOnline < 0 ? "Not running" : linkOnline === 0 ? "No other PC on" : linkOnline === 1 ? "1 PC on" : linkOnline + " PCs on", lit: linkOnline > 0 };
         case "hotspot": return !wifiKnown ? { d: "Not available", why: "No Wi-Fi here" } : { d: hotspotOn ? "On" : "Off", lit: hotspotOn };
         case "vpn": return !netKnown ? { d: "Not available", why: "NetworkManager isn't running" } : { d: vpnName || "Off", lit: vpnName !== "" };
         case "flight": return !wifiKnown && !btPresent ? { d: "Not available", why: "No radios to turn off" } : { d: flight ? "On" : "Off", lit: flight };

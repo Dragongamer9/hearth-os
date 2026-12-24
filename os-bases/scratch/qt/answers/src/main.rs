@@ -59,7 +59,7 @@ fn request(args: &[String], is_dir: &dyn Fn(&str) -> bool) -> Option<Value> {
                 };
                 let filters: Vec<Value> = args.get(i + 2).and_then(|f| filter(f)).into_iter().collect();
                 return Some(json!({
-                    "kind": if save { "save" } else { "open" }, "title": if title.is_empty() { "Choose" } else { &title }, "accept": "", "multiple": false, "directory": dir,
+                    "kind": if save { "save" } else { "open" }, "title": if title.is_empty() { "Choose" } else { &title }, "accept": if save { "Save" } else if dir { "Choose" } else { "Open" }, "multiple": false, "directory": dir,
                     "filters": if dir { vec![] } else { filters }, "filter": 0, "folder": folder.trim_end_matches('/'), "name": name, "files": [], "choices": [], "app": "",
                 }));
             }
@@ -114,6 +114,8 @@ mod tests {
         let r = ask(&["--title", "Choose a wallpaper", "--getopenfilename", "/home/me/Pictures", "image/jpeg image/png"]).unwrap();
         assert_eq!((r["kind"].as_str(), r["title"].as_str(), r["folder"].as_str()), (Some("open"), Some("Choose a wallpaper"), Some("/home/me/Pictures")));
         assert_eq!(r["filters"][0], json!({ "name": "Pictures", "globs": [], "mimes": ["image/jpeg", "image/png"] }));
+        // (its yellow button had nothing on it)
+        assert_eq!(r["accept"], "Open");
     }
 
     #[test]

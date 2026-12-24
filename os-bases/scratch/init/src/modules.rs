@@ -178,7 +178,11 @@ impl Index {
             return None;
         }
         let rel = unsafe { std::ffi::CStr::from_ptr(u.release.as_ptr()) }.to_string_lossy().into_owned();
-        Self::from_dir(&Path::new("/lib/modules").join(rel))
+        let mut ix = Self::from_dir(&Path::new("/lib/modules").join(rel))?;
+        if let Some(o) = chromebook_sound(Path::new("/"), ix.rules.options.get("snd_intel_dspcfg").map_or("", String::as_str)) {
+            ix.rules.read(&format!("options snd_intel_dspcfg {o}"));
+        }
+        Some(ix)
     }
 
     pub fn from_dir(dir: &Path) -> Option<Index> {
@@ -271,6 +275,27 @@ impl Index {
     pub fn device_files(&self) -> Vec<(String, bool, u32, u32)> {
         parse_devname(&std::fs::read_to_string(self.dir.join("modules.devname")).unwrap_or_default())
     }
+}
+
+/// Intel's sound chips whose Chromebooks need the sound processor's driver (SOF): Gemini Lake to Panther Lake
+/// (sound/hda/core/intel-dsp-config.c, the ones marked "Google Chromebooks"; older ones have another driver).
+const SOF_CHROMEBOOKS: &[&str] = &[
+    "0x3198", "0x9dc8", "0x02c8", "0x06c8", "0x34c8", "0x4dc8", "0xa0c8", "0x51c8", "0x51c9", "0x51ca", "0x51cb", "0x51cc", "0x51cd", "0x54c8", "0x7e28", "0xa828", "0xe428",
+];
+
+/// A Chromebook's speakers hang off the sound processor. The kernel only sees that it's one when the maker is "Google", and
+/// HP's own firmware says "HP": then the plain driver took the chip, and there was HDMI and nothing else (the BLOOGUARD's log,
+/// Dec 24, 2026). Hearth looks at the firmware's name instead. What somebody set themselves (`set`) stays.
+pub fn chromebook_sound(root: &Path, set: &str) -> Option<&'static str> {
+    if set.contains("dsp_driver") || !crate::touch::chromebook(root) {
+        return None;
+    }
+    let read = |p: PathBuf| std::fs::read_to_string(p).unwrap_or_default().trim().to_string();
+    std::fs::read_dir(root.join("sys/bus/pci/devices"))
+        .ok()?
+        .flatten()
+        .any(|d| read(d.path().join("vendor")) == "0x8086" && SOF_CHROMEBOOKS.contains(&read(d.path().join("device")).as_str()))
+        .then_some("dsp_driver=3")
 }
 
 /// modules.devname's lines: "tun net/tun c10:200".
@@ -583,6 +608,30 @@ mod tests {
         assert_eq!(r.options["snd_hda_intel"], "power_save=1");
         assert!(["pcspkr", "nouveau", "radeon", "xe"].iter().all(|m| r.blacklist.contains(*m)));
         assert!(!r.options.contains_key("root"));
+    }
+
+    #[test]
+    fn a_chromebook_gets_the_sound_processors_driver_whoever_made_it() {
+        let d = std::env::temp_dir().join(format!("hearth-cros-sound-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let put = |p: &str, t: &str| {
+            std::fs::create_dir_all(d.join(p).parent().unwrap()).unwrap();
+            std::fs::write(d.join(p), t).unwrap();
+        };
+        // HP's Gemini Lake Chromebook, as its own firmware describes it
+        put("sys/class/dmi/id/sys_vendor", "HP\n");
+        put("sys/class/dmi/id/bios_version", "Google_Bloog.11297.349.0\n");
+        put("sys/bus/pci/devices/0000:00:0e.0/vendor", "0x8086\n");
+        put("sys/bus/pci/devices/0000:00:0e.0/device", "0x3198\n");
+        assert_eq!(chromebook_sound(&d, ""), Some("dsp_driver=3"));
+        assert_eq!(chromebook_sound(&d, "dsp_driver=1"), None);
+        // the same chip in an ordinary laptop, and an older Chromebook's
+        put("sys/class/dmi/id/bios_version", "F.42\n");
+        assert_eq!(chromebook_sound(&d, ""), None);
+        put("sys/class/dmi/id/bios_version", "Google_Coral.10068.113.0\n");
+        put("sys/bus/pci/devices/0000:00:0e.0/device", "0x5a98\n");
+        assert_eq!(chromebook_sound(&d, ""), None);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

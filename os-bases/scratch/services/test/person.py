@@ -183,7 +183,7 @@ check('a stick is closed and turned off without a password', t[1] == 0 and place
 time.sleep(4)
 check('and doesn\'t open again by itself', place(stick + '1') == '')
 pc.monitor('device_del stick')
-check('pulled out, it\'s gone from the list', pc.until('! grep -q \'"%s1\\?"\' /run/hearth/drives.json' % stick, 20) and pc.run('ls -d "%s"' % at)[1] != 0, pc.run('cat /run/hearth/drives.json')[0])
+check('pulled out, it\'s gone from the list', pc.until('! grep -q "/dev/%s" /run/hearth/drives.json' % stick, 20) and pc.run('ls -d "%s"' % at)[1] != 0, pc.run('cat /run/hearth/drives.json')[0])
 
 # ---------------------------------------------------------------- what needs a password asks for one
 for what, cmd in (('a new name for this PC', 'hostnamectl hostname Den-PC'), ('another language for everybody', 'localectl set-locale LANG=es_US.UTF-8'), ('another person\'s account', 'pkexec /usr/libexec/nimbus/hearth-admin user-add eve admin'), ('turning the firewall off', 'pkexec /usr/libexec/nimbus/hearth-admin firewall-off'), ('a root shell', 'pkexec /bin/id -u')):
