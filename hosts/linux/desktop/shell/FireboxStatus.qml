@@ -3,7 +3,7 @@
 // flag 18), and when it's on stock labwc, why (this sign-in's reason from nimbus-session: firebox-fallback). Wherever
 // it fell back there's a way on (red flag 20): Try Firebox again (the safe start's count forgotten; your setting isn't
 // written) and, from Desktop Mode, Try it now (Desktop Mode starts again: open windows close, so it says so first), or
-// Get the Session update when Firebox isn't on this PC. `desk` is the status; `job` the page's SetJob.
+// Get the Session update when Firebox isn't on this PC, or Set up sign-in… when it is but signing in doesn't use it. `desk` is the status; `job` the page's SetJob.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -22,6 +22,8 @@ ColumnLayout {
     readonly property string now: !desk ? "" : (desk.wmNow || "")
     readonly property var fb: desk ? desk.fireboxFallback : null
     readonly property string kind: fb ? fb.kind : ""
+    // This sign-in runs the session built into Hearth OS (hearth-your-desktop's sessionSetup, live): "setup" or "get"
+    readonly property string setup: desk && now === "labwc" && kind === "" && desk.sessionSetup ? desk.sessionSetup : ""
     readonly property bool canRetry: !!desk && desk.firebox && desk.fireboxHere
         && (desk.fireboxPaused || now === "labwc" && ["failed", "twice", "crashed", "gpu", "software"].indexOf(kind) >= 0)
     readonly property string title: !desk ? "Checking…"
@@ -37,6 +39,8 @@ ColumnLayout {
             : kind === "failed" ? "Because Firebox didn't start this sign-in. Next time Hearth tries it again."
             : kind === "twice" ? "Because Firebox didn't start twice in a row. It stays on labwc until you try Firebox again."
             : kind === "crashed" ? "Because Firebox stopped twice within a few minutes this sign-in. Next time Hearth tries it again."
+            : setup === "setup" ? "Because this PC still signs in with the session built into Hearth OS, which has no Firebox. The Hearth Store's Session is on this PC, but it isn't used until you press Set up sign-in… once."
+            : setup === "get" ? "Because this PC signs in with the session built into Hearth OS, which has no Firebox: Firebox comes with the Session update in the Hearth Store."
             : "This sign-in's session didn't try Firebox (the built-in session is in use). Sign out and in again to try it.")
         : desk.firebox ? "Desktop Mode starts on Firebox" + (desk.fireboxPaused ? " once you try it again." : ", and on stock labwc if it can't.") : "Desktop Mode starts on stock labwc: you turned Firebox off."
 
@@ -59,8 +63,14 @@ ColumnLayout {
         sub: "Your open windows close: save your work first"
         onActivated: Quickshell.execDetached(["nimbus-mode", "desktop"])
     }
+    SetRow {   // here, but signing in doesn't use it yet: the Store's page with the question open (your password once)
+        visible: fs.setup === "setup"
+        icon: "store"; title: "Set up sign-in…"; chevron: true
+        sub: "Opens Session in the Hearth Store: your password once, used from your next sign-in"
+        onActivated: Quickshell.execDetached(["hearth-store-app", "--app", "part-hearth-session", "--show", "signin"])
+    }
     SetRow {   // not on this PC: where to get it
-        visible: !!fs.desk && fs.kind === "missing" && fs.now === "labwc"
+        visible: !!fs.desk && (fs.kind === "missing" && fs.now === "labwc" || fs.setup === "get")
         icon: "store"; title: "Get the Session update"; chevron: true
         sub: "Firebox comes with it, in the Hearth Store"
         onActivated: Quickshell.execDetached(["hearth-store-app", "--app", "part-hearth-session"])

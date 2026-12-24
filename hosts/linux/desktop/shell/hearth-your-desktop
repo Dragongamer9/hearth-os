@@ -329,14 +329,51 @@ def firebox_here():
     if any(os.access(p, os.X_OK) for p in FIREBOX_PATHS):
         return True
     # It comes with the Session part (next to the Store's nimbus-session, which starts it)
+    p = store_session()
+    f = os.path.join(os.path.dirname(p), 'firebox')
+    return bool(p) and os.path.isfile(f) and os.access(f, os.X_OK)
+
+
+BUILTIN_SESSION = E('HEARTH_BUILTIN_SESSION') or '/usr/bin/nimbus-session'
+SIGNIN_HELPER = E('HEARTH_SIGNIN_HELPER') or '/usr/local/libexec/hearth/hearth-signin-setup.py'
+
+
+def store_session():
+    """The Hearth Store's Session on this PC (its nimbus-session), '' when there's none."""
     try:
         import subprocess
         r = subprocess.run([PART_TOOL, 'path', 'hearth-session', '/usr/bin/nimbus-session'], capture_output=True, text=True, timeout=10)
         p = r.stdout.strip()
-        f = os.path.join(os.path.dirname(p), 'firebox') if p and p != '/usr/bin/nimbus-session' else ''
-        return bool(f) and os.path.isfile(f) and os.access(f, os.X_OK)
+        return p if p.startswith('/') and p != '/usr/bin/nimbus-session' else ''
     except Exception:  # noqa: BLE001 - not there, or the tool can't run: not here
-        return False
+        return ''
+
+
+def session_setup():
+    """Why this sign-in runs the session built into Hearth OS, which has no Firebox, read live: 'setup' (the Store's
+    Session is here, but signing in only uses it after "Set up sign-in…" was pressed once on its Store page), 'get' (it
+    isn't here yet), or '' (the Store's Session runs, or something else decides). An HP Chromebook had Session 1.18.14
+    for a night and nothing said it wasn't used (Dec 24, 2026)."""
+    if E('HEARTH_SESSION_FROM_STORE') or firebox_fallback():
+        return ''
+    proc = E('HEARTH_PROC', '/proc')
+    try:
+        for n in os.listdir(proc):
+            if n.isdigit() and proc_name(n) == 'nimbus-session' and os.stat(os.path.join(proc, n)).st_uid == os.getuid():
+                with open(os.path.join(proc, n, 'cmdline'), 'rb') as f:
+                    if b'/parts/hearth-session/' in f.read():
+                        return ''
+    except OSError:
+        pass
+    if not store_session():
+        return 'get'
+    try:
+        with open(BUILTIN_SESSION, encoding='utf-8', errors='replace') as f:
+            if '\nsession_part "$@"' in f.read():      # a newer image's own session starts the Store's by itself
+                return ''
+    except OSError:
+        pass
+    return '' if os.path.exists(SIGNIN_HELPER) else 'setup'
 
 
 def firebox_pref():
@@ -498,7 +535,7 @@ def status():
             'labwcHere': bool(shutil.which('labwc')),
             'firebox': firebox_on(), 'fireboxPref': firebox_pref(), 'fireboxHere': firebox_here(),
             'fireboxFails': kwin_fails('firebox'), 'fireboxPaused': firebox_on() and kwin_fails('firebox') >= 2,
-            'fireboxFallback': firebox_fallback(), 'fireboxLight': firebox_light(),
+            'fireboxFallback': firebox_fallback(), 'fireboxLight': firebox_light(), 'sessionSetup': session_setup(),
             'safeGraphics': os.path.exists(E('HEARTH_SAFE_FLAG') or '/run/hearth/safe-graphics')}
 
 

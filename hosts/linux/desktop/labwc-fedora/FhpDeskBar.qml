@@ -149,7 +149,7 @@ PanelWindow {
         });
     }
     Connections { target: DeskState; function onIdleChanged() { if (!DeskState.idle) bar.askCards(true); } }
-    readonly property string net: NetBtWatch.netKind === "wifi" ? "Wi-Fi" : NetBtWatch.netKind === "ethernet" ? "Wired" : "Offline"
+    readonly property string net: NetBtWatch.netKind === "wifi" ? "Wi-Fi" : NetBtWatch.netKind === "ethernet" ? "Wired" : NetBtWatch.netKind === "mobile" ? "Mobile" : "Offline"
     Row {
         anchors { right: parent.right; rightMargin: 14 * bar.k; verticalCenter: parent.verticalCenter }
         spacing: 6 * bar.k

@@ -126,7 +126,51 @@ fn pad_rows(a: &App) -> (Option<(Entry, State)>, Vec<Entry>, Vec<Entry>) {
     (hero, top, more)
 }
 
+/// "Session isn't used yet", over the Store's main pages until Set up sign-in… was pressed once: the Store's Session
+/// (Game Mode, Desktop Mode, Firebox) does nothing before that. Never pressed by itself (the owner's rule 2).
+pub fn signin_strip(a: &App) -> Option<E<'_, Msg>> {
+    if !signin_strip_here(a) {
+        return None;
+    }
+    let p = a.p;
+    let tn = tone(&p);
+    let mut words = column![
+        ts("Session isn't used yet", f(19.0), tn.text),
+        t("The Store's Game Mode, Desktop Mode and Firebox are on this PC, but signing in still uses the ones built into Hearth OS. Set it up once with your password; it's used from your next sign-in, and nothing signs you out.", f(15.0), tn.muted),
+    ]
+    .spacing(z(4.0))
+    .width(Length::Fill);
+    if let Some(l) = crate::signin_live::fit_line(a.fit, Some("Set up sign-in…")) {
+        words = words.push(t(l, f(15.0), tn.muted));
+    }
+    let go = btn(&p, "Set up sign-in…", B::Primary, false, lit(a, "signin-strip"), Some(Msg::SigninOpen));
+    Some(container(row![words, go].spacing(z(24.0)).align_y(iced::Center)).padding(look::pad(z(16.0), z(20.0), z(16.0), z(20.0))).width(Length::Fill).style(look::bx(tn.card, 10.0, Some((accent(), 1.0)))).into())
+}
+
+fn signin_strip_here(a: &App) -> bool {
+    matches!(a.page, Page::Home | Page::Updates | Page::Yours | Page::BuiltIn | Page::System | Page::Library) && !a.signin_busy && crate::signin_waits()
+}
+
+/// A page with what's on top of it: "Session isn't used yet".
+pub fn with_signin_strip<'a>(a: &'a App, body: E<'a, Msg>) -> E<'a, Msg> {
+    match signin_strip(a) {
+        Some(s) => column![container(s).padding(look::pad(0.0, 0.0, z(16.0), 0.0)), body].into(),
+        None => body,
+    }
+}
+
 pub fn targets(a: &App) -> Vec<Target> {
+    let mut v = page_targets(a);
+    if signin_strip_here(a) {
+        for t in &mut v {
+            t.row += 1;
+        }
+        v.insert(0, tg("signin-strip", 0, Some(Msg::SigninOpen)));
+    }
+    v
+}
+
+fn page_targets(a: &App) -> Vec<Target> {
     let mut v = Vec::new();
     // the new window's Home and Store settings (hearth-store-one-store): their own targets
     if matches!(a.page, Page::Home | Page::Settings) {
@@ -282,7 +326,8 @@ pub fn targets(a: &App) -> Vec<Target> {
 }
 
 pub fn first_target(a: &App) -> String {
-    targets(a).first().map(|t| t.id.clone()).unwrap_or_default()
+    // (a page starts where it always did; Up goes to "Session isn't used yet")
+    targets(a).iter().find(|t| t.id != "signin-strip").map(|t| t.id.clone()).unwrap_or_default()
 }
 
 /// A download's size, worded as the mockups word it: "about 120 MB" for an app the Store installs and updates,
@@ -518,6 +563,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
         },
         _ => page_body(a),
     };
+    let body = with_signin_strip(a, body);
     // Looking for updates and every update under way, on top of whatever page you're on (Update all stays here).
     let body: E<Msg> = match w11::updating_strip(a).filter(|_| !matches!(a.page, Page::Work)) {
         Some(strip) => column![container(strip).padding(look::pad(0.0, 0.0, z(16.0), 0.0)), body].into(),
@@ -1146,11 +1192,18 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     if confirmation.is_none() {
         let (good, line) = crate::signin_live_line();
         body = body.push(t(line, f(15.0), if good { tn.muted } else { Color::from_rgb8(0xf0, 0x8a, 0x7a) }));
+        let button = if crate::signin_waits() { Some("Set up sign-in…") } else if on && crate::signin_outdated() { Some("Update sign-in…") } else { None };
+        if let Some(l) = crate::signin_live::fit_line(a.fit, button) {
+            body = body.push(t(l, f(15.0), tn.text));
+        }
         if on && crate::signin_outdated() {
             body = body.push(t("The sign-in helper on this PC is older than this Session update's: Update sign-in… puts the new one in (your password once).", f(15.0), tn.muted));
         }
     }
     if let Some(enable) = confirmation {
+        if let Some(l) = crate::signin_live::fit_line(a.fit, enable.then_some("This")) {
+            body = body.push(t(l, f(15.0), tn.text));
+        }
         body = body.push(t("Administrator approval is required. You can sign out when you're ready.", f(15.0), tn.muted));
         body = body.push(row![
             btn(&p, "Cancel", B::Normal, false, lit(a, "signin-cancel"), Some(Msg::SigninCancel)),
@@ -1864,6 +1917,7 @@ fn pad_frame(a: &App) -> E<'_, Msg> {
             overlays(a, b)
         }
     };
+    let body = with_signin_strip(a, body);
     let body = container(scrollable(container(body).padding(look::pad(z(16.0), z(70.0), z(30.0), z(70.0))).width(Length::Fill)).id(iced::widget::Id::new(PAD_PAGE)).height(Length::Fill)).height(Length::Fill);
     let hints: E<Msg> = match &a.page {
         Page::Home => look::hints(&p, vec![hint(&p, "A", "Update"), hint(&p, "Y", "What's new"), hint(&p, "≡", "More (repair, uninstall)"), hint(&p, "X", "Update all"), hint(&p, "B", "Back")], vec![hint2(&p, "LB", "RB", "Pages"), hint(&p, "⧉", "Close")]),
