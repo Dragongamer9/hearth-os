@@ -505,7 +505,7 @@ def looks():
         o = pc.where('%d%%' % percent) or pc.where('%d %%' % percent) or pc.where(str(percent))
         if not o:       # (further down the list, on a screen this full)
             pc.scroll(pc.w * 0.7, pc.h * 0.6, 3)
-            o = pc.find('%d%%' % percent, left=pc.w * 0.4)
+            o = pc.find('%d%%' % percent, left=pc.w * 0.35)      # (the list's words start 0.39 across)
         if not check('%d %% is there to pick' % percent, o is not None, pc.words[:500]):
             pc.key('esc')
             break
@@ -516,8 +516,10 @@ def looks():
         if check('it asks to keep it', k is not None, pc.words[:300]):
             pc.click(*k)
             time.sleep(2)
+        time.sleep(26)      # (longer than an unkept one lasts)
         t = session('wlr-randr | grep -i scale')[0]
-        check('the screen is at %d %%' % percent, ('%.2f' % (percent / 100)) in t, t)
+        check('the screen stays at %d %%' % percent, ('%.2f' % (percent / 100)) in t, t)
+        shot('scale-%d-kept' % percent)
         windows_closed()
         tour('scale-%d' % percent)
         pc.key('meta_l-a')
