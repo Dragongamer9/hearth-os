@@ -202,18 +202,18 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             val shown = dev.hearthos.truck.data.filterLayouts(filter) { styleLook(s.colors, it, s.hearthLook).light }
-            shown.chunked(8).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+            shown.chunked(9).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(11.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                     row.forEach { lay ->
                         val on = lay == style.layout
                         val pick = { set { copy(layout = lay.id) } }
                         Column(
-                            Modifier.width(131.dp).clip(RoundedCornerShape(14.dp)).background(if (on) l.accent.copy(alpha = 0.1f) else Color.Transparent).border(2.dp, if (on) l.accent else Color.Transparent, RoundedCornerShape(14.dp))
+                            Modifier.width(115.dp).clip(RoundedCornerShape(14.dp)).background(if (on) l.accent.copy(alpha = 0.1f) else Color.Transparent).border(2.dp, if (on) l.accent else Color.Transparent, RoundedCornerShape(14.dp))
                                 .combinedClickable(onClick = pick, onLongClick = { big = lay }).padding(6.dp),
                         ) {
-                            Box(Modifier.size(115.dp, 184.dp).clip(RoundedCornerShape(9.dp))) {
+                            Box(Modifier.size(99.dp, 158.dp).clip(RoundedCornerShape(9.dp))) {
                                 val look = styleLook(s.colors, lay, s.hearthLook)
-                                later(dev.hearthos.truck.data.LOOK_LAYOUTS.indexOf(lay), look) { Mini(115.dp, look, StyleNow(lay, BarStyle.of(s.bar, lay)), app, pick, onHold = { big = lay }) }
+                                later(dev.hearthos.truck.data.LOOK_LAYOUTS.indexOf(lay), look) { Mini(99.dp, look, StyleNow(lay, BarStyle.of(s.bar, lay)), app, pick, onHold = { big = lay }) }
                                 if (lay.isNew) Text("NEW", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF8A3D)).padding(horizontal = 8.dp, vertical = 3.dp))
                             }
                             Text(lay.short + if (on) " ✓" else "", color = if (on) l.accent else l.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
