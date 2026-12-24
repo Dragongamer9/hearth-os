@@ -209,6 +209,8 @@ private fun Tiles(app: TruckApp, s: TruckSettings, go: (Page) -> Unit) {
     val link by HearthLink.state.collectAsState()
     val fueling by app.fueling.active.collectAsState()
     val said by app.stockBars.collectAsState()
+    // checked live: the stereo can keep its bars up whatever was asked
+    val kept by dev.hearthos.truck.MainActivity.stereoBarsShowing.collectAsState()
     var bt by remember { mutableStateOf("…" to false) }
     LaunchedEffect(Unit) { while (true) { bt = withContext(Dispatchers.IO) { bluetoothWords(ctx) }; delay(3000) } }
     LaunchedEffect(Unit) { while (true) { withContext(Dispatchers.IO) { HearthLink.refresh(ctx.applicationContext) }; delay(4000) } }
@@ -226,7 +228,7 @@ private fun Tiles(app: TruckApp, s: TruckSettings, go: (Page) -> Unit) {
         { m -> QTile("h-volume", "Say warnings", if (s.speakWarnings) "On" else "Off", s.speakWarnings, m, { openSettings(go, "warnings") }) { set { copy(speakWarnings = !speakWarnings) } } },
         { m ->
             // off for good, or back: only his tap changes it (the owner, Dec 19); anything in the way opens its settings, which say what
-            QTile("h-stereo", "Stereo's bars", if (s.stockBarsForGood) "Off for good" else if (said?.startsWith("Couldn") == true) "Tap to see why" else "Showing", s.stockBarsForGood, m, { openSettings(go, "stock-bars-restart") }) {
+            QTile("h-stereo", "Stereo's bars", if (s.stockBarsForGood) "Off for good" else if (kept == true && s.hideStereoBars) "The stereo kept them" else if (said?.startsWith("Couldn") == true) "Tap to see why" else "Showing", s.stockBarsForGood, m, { openSettings(go, "stock-bars-restart") }) {
                 if (!s.stockBarsForGood && (whyNot != null || said?.startsWith("Couldn") == true)) { openSettings(go, "stock-bars-restart"); return@QTile }
                 app.scope.launch(Dispatchers.IO) {
                     if (!s.stockBarsForGood) {

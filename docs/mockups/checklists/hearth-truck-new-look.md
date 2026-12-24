@@ -12,10 +12,10 @@ Release: next
 Everything here still needs testing on the stereo (the climate codes, the stereo's bars hiding, live Maps).
 
 ## Settings › Style (the owner's menu), and Colors
-- [x] Settings has a Style section (not the old looks picker): layout, bar and colors, each its own — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Settings.kt: "Row2(\"Layout, bar and colors\""
+- [x] Settings has a Style section (not the old looks picker): layout, bar and colors, each its own (in Settings › Personalization since Dec 24, as on the PC) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/HearthSettings.kt: "HearthRow(\"h-truck\", \"Home layout\""
 - [x] Style page: the Layout, each with a small live picture of the real screen — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/StylePage.kt: "fun Mini(width: Dp, look: Look, style: StyleNow"
 - [x] Style page: the Bottom bar picked on its own (or the layout's own), each with a small live picture — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/StylePage.kt: "fun MiniBar("
-- [x] Style in Quick settings too (layout, bar, colors and the color swatches) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "ChipButton(\"Layout: ${style.layout.label} ›\""
+- [x] Style in Quick settings too (layout, bar, colors and the color swatches) (in Settings › Personalization since Dec 24, as on the PC) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/HearthSettings.kt: "val HEARTH_ACCENTS"
 - [x] Color presets: each style's own colors, then the 17 looks from before — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "val COLOR_PRESETS: List<Look>"
 - [x] Your own colors: accent, background, cards, text, warning — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Style.kt: "listOf(\"Accent\", \"Background\", \"Cards\", \"Text\", \"Warning\")"
 - [x] A color wheel and brightness, swatches, and hex entry — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/StylePage.kt: "fun ColorWheel("
@@ -38,7 +38,7 @@ Everything here still needs testing on the stereo (the climate codes, the stereo
 - [x] In every look (Carbon & ember, Night HUD, Daylight glass, Hearth and the rest) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "fun barBrush(l: Look): Brush"
 - [x] On every Hearth Truck page — hosts/android/truck/src/main/java/dev/hearthos/truck/MainActivity.kt: "dev.hearthos.truck.ui.bar.BarFrame(barStyle, ctl) { body() }"
 - [x] The stereo's own two bars hidden while Hearth Truck is in front (Hide the stereo's bars, on) — hosts/android/truck/src/main/java/dev/hearthos/truck/MainActivity.kt: "c.hide(WindowInsetsCompat.Type.systemBars())"
-- [x] Checked live: says when the stereo kept its bars — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "The stereo kept its bars showing"
+- [x] Checked live: says when the stereo kept its bars — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/HearthQuick.kt: "\"The stereo kept them\""
 - [x] The climate buttons press the truck's own (the stereo's broadcast and GM key codes) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/ClimateKeys.kt: "const val ACTION = \"UI_NUM_CHWY_UI4_NAVI_sendCarAirKey\""
 
 ## Board 3: the climate page (as the owner's truck has it: his decisions, Dec 11, after trying test 89)
@@ -58,13 +58,13 @@ MODE back are no longer buttons (used inside the toggles only).
 
 ## Board 4: Quick settings
 - [x] The top: time, date, where the readings come from, Quick — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Common.kt: "fun TopStrip("
-- [x] Quick settings and All settings › — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "ChipButton(\"All settings ›\")"
-- [x] Hide the stereo's bars, Darker at night, Say warnings out loud, Open when the truck starts — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "SwitchCard(\"power\", \"Open when the truck starts\""
+- [x] Quick settings and All settings › — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/HearthQuick.kt: "HearthButton(\"All settings\", \"h-settings\")"
+- [x] Hide the stereo's bars, Darker at night, Say warnings out loud, Open when the truck starts (Open when the truck starts is in Settings › System since Dec 24) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/HearthQuick.kt: "QTile(\"h-moon\", \"Darker at night\""
 - [x] Darker at night really dims after sunset — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Sun.kt: "fun isNight("
 - [x] The look swatches (now the color presets) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "fun Swatch(look: Look"
 - [x] Volume: the slider at the real level, the number, Mute — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "fun VolumeSlider("
 - [x] Play a PC · Hearth Stream: each PC with Play, or Wake when asleep — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "fun PcsBlock("
-- [x] Updates, Send logs, Talk to Claude, Find truck data, Warnings, Your truck — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "QuickTile(null, \"Find truck data\""
+- [x] Updates, Send logs, Talk to Claude, Find truck data, Warnings, Your truck (found by the search box since Dec 24) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/HearthQuick.kt: "rank(SETTINGS, w"
 - [x] Screenshot and Split screen only while Shizuku is running (Apps) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/AppsPage.kt: "only while Shizuku is running"
 
 ## Board 1: Drive (the first new-look board)
