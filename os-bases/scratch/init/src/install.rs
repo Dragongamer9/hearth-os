@@ -416,6 +416,16 @@ fn format_esp(dev: &str, sector: u64) -> R<()> {
     File::open(dev).and_then(|f| f.sync_all()).map_err(e2s)
 }
 
+/// How the partition for your files is made. An SSD is told first that all of it is free; built-in storage (eMMC) and SD cards
+/// aren't: many erase piece by piece when they're told, and "Preparing the drive" would stand still for a very long time.
+fn ext4_options(disk: &str) -> Vec<&'static str> {
+    let mut v = vec!["-t", "ext4", "-F", "-q", "-m", "1", "-L", "HEARTH-DATA"];
+    if disk.starts_with("/dev/mmcblk") {
+        v.extend(["-E", "nodiscard"]);
+    }
+    v
+}
+
 fn write(to: &Path, text: &str, mode: u32) -> R<()> {
     if let Some(d) = to.parent() {
         std::fs::create_dir_all(d).map_err(e2s)?;
@@ -614,7 +624,8 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
     stage("format", 4.0, "Preparing the drive");
     format_esp(&dev(&at.esp), sector)?;
     let out = Command::new("/bin/mke2fs")
-        .args(["-t", "ext4", "-F", "-q", "-m", "1", "-L", "HEARTH-DATA", &dev(&at.data)])
+        .args(ext4_options(&p.disk))
+        .arg(dev(&at.data))
         .output()
         .map_err(|e| format!("the partition for your files can't be made: {e}"))?;
     if !out.status.success() {
@@ -810,6 +821,7 @@ mod tests {
         let mut x = plan();
         x["disk"] = json!("/dev/mmcblk0");
         assert_eq!(check_plan(&x).unwrap().disk, "/dev/mmcblk0");
+        assert!(ext4_options("/dev/mmcblk0").contains(&"nodiscard") && !ext4_options("/dev/nvme0n1").contains(&"nodiscard"));
     }
 
     #[test]
