@@ -57,6 +57,11 @@ class Base(unittest.TestCase):
 
 
 class Pins(Base):
+    def test_mantel_asks_for_the_first_pins(self):
+        # (Dec 24, 2026: a new person's dock was empty, because Mantel only ever read desk.json, which they don't have)
+        q = (PATH.parent / 'DeskState.qml').read_text(encoding='utf-8')
+        self.assertRegex(q, r'onLoadFailed: root\.call\(\["state"\]')
+
     def test_defaults_without_a_file(self):
         self.assertEqual(self.hd.public(self.hd.load()), {'pins': [], 'desktopIcons': True, 'dnd': False,
                                                           'autoArrange': False, 'sortBy': 'name', 'muted': [], 'recent': [], 'recentAt': {}})

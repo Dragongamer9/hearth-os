@@ -59,7 +59,7 @@ def use(pc, me, size):
     say('SIZE: the system %s MB as it is on the disk; the drive: %s' % (size, ' '.join(pc.run('df -m /data | tail -1; du -sm /data 2>/dev/null | tail -1')[0].split())))
 
     # ---- the dock, the network's icon, Settings' first page: as on any other Hearth PC
-    t = pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-desk state 2>/dev/null || cat ~/.config/nimbus/desk.json'))[0]
+    t = pc.run(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call launcher pinned'))[0]
     check('somebody new has apps on their dock', all('hearth-' + a in t for a in ('files', 'browser', 'store', 'settings')), t[:300])
     t = pc.run(as_me('nmcli --colors no -t -f TYPE,STATE device'))[0]
     say('network devices: ' + ' '.join(t.split()))
