@@ -193,7 +193,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls pictures/new-theater-*.png pictures/new-quick-* pictures/new-match-* >/dev/null 2>&1 || exit 0
+          compgen -G 'pictures/new-*' >/dev/null || exit 0
           to="ci/truck-shots-$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
           # Theater's and the quick switch's (docs/mockups/hearth-truck-quick-switch) pictures
           mkdir shots && cp pictures/new-match-* pictures/new-theater-*.png pictures/new-quick-* pictures/new-settings-at-stock-bars.png pictures/new-settings-at-shizuku-no-wifi.png pictures/new-quick.png shots/ 2>/dev/null || true; cd shots && git init -q -b "$to" && git add -A
