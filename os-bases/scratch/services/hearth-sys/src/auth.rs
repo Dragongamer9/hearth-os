@@ -54,12 +54,14 @@ pub async fn check(conn: &Connection, hdr: &Header<'_>, action: &str, ask: bool,
             .await;
         match r.and_then(|m| m.body().deserialize::<(bool, bool, std::collections::HashMap<String, String>)>()) {
             Ok((true, _, _)) => return Ok(()),
-            Ok(_) => return Err(fdo::Error::AccessDenied("Not allowed (an administrator's password is needed)".into())),
+            // ("Not authorized": the words Hearth Disks knows from udisks.)
+            Ok((_, _, d)) if d.contains_key("polkit.dismissed") => return Err(fdo::Error::AccessDenied("Not authorized: cancelled".into())),
+            Ok(_) => return Err(fdo::Error::AccessDenied("Not authorized: an administrator's password is needed".into())),
             Err(e) => eprintln!("polkit didn't answer about {action}: {e}"),
         }
     }
     if wheel_ok && in_group(uid, "wheel") {
         return Ok(());
     }
-    Err(fdo::Error::AccessDenied("Not allowed (an administrator is needed)".into()))
+    Err(fdo::Error::AccessDenied("Not authorized: an administrator is needed".into()))
 }
