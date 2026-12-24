@@ -48,14 +48,27 @@ fn one_answers(parts: &[(String, bool)], stop: &mut dyn FnMut(&str), start: &mut
     None
 }
 
-/// Every such bus, for real. What to say about each.
-pub fn start_again(root: &Path) -> Vec<String> {
+/// Waits until at most one of them has a driver (`most` times at most): while the kernel is still trying a part, it looks as if
+/// it has one, and two being tried at once would pass for two real parts.
+fn settled(most: u32, with_driver: &mut dyn FnMut() -> usize, pause: &mut dyn FnMut()) -> bool {
+    for _ in 0..most {
+        if with_driver() <= 1 {
+            return true;
+        }
+        pause();
+    }
+    with_driver() <= 1
+}
+
+/// Every such bus, for real. What to say about each. `starting`: the kernel may still be trying them (at start, not after a sleep).
+pub fn start_again(root: &Path, starting: bool) -> Vec<String> {
     if !chromebook(root) {
         return Vec::new();
     }
     let mut said = Vec::new();
     for g in groups(root) {
         let name = |p: &Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        settled(if starting { 100 } else { 0 }, &mut || g.iter().filter(|p| p.join("driver").exists()).count(), &mut || std::thread::sleep(std::time::Duration::from_millis(100)));
         let parts: Vec<(String, bool)> = g.iter().map(|p| (name(p), p.join("driver").exists())).collect();
         let at = |n: &str| g.iter().find(|p| name(p) == n).cloned().unwrap_or_default();
         let mut stop = |n: &str| {
@@ -112,7 +125,7 @@ mod tests {
     fn nothing_is_touched_on_any_other_pc() {
         let d = tree("other", "F.42\n");
         assert!(!chromebook(&d));
-        assert!(start_again(&d).is_empty());
+        assert!(start_again(&d, true).is_empty());
         assert!(!d.join("sys/bus/i2c/drivers_probe").exists());
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -125,6 +138,25 @@ mod tests {
             n == there
         });
         (r, log.into_inner())
+    }
+
+    #[test]
+    fn two_still_being_tried_arent_two_parts() {
+        let run = |most, mut left: usize| {
+            let pauses = std::cell::Cell::new(0);
+            let left = std::cell::RefCell::new(&mut left);
+            let ok = settled(most, &mut || **left.borrow(), &mut || {
+                pauses.set(pauses.get() + 1);
+                if pauses.get() == 3 {
+                    **left.borrow_mut() = 1;
+                }
+            });
+            (ok, pauses.get())
+        };
+        assert_eq!(run(100, 2), (true, 3));
+        assert_eq!(run(100, 1), (true, 0));
+        assert_eq!(run(2, 2), (false, 2));
+        assert_eq!(run(0, 2), (false, 0));
     }
 
     #[test]
