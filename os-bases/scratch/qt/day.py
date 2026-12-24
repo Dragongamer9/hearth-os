@@ -510,22 +510,18 @@ def looks():
             pc.key('esc')
             break
         pc.click(*o)
+        # The mouse off the dock (what it says about the icon under it is over the words at the bottom), then one picture, read
+        # once, and pressed: reading takes seconds here, and the question lasts 15. What it said is checked after.
+        pc.point(pc.w * 0.5, pc.h * 0.12)
         time.sleep(4)
         shot('scale-%d-asked' % percent)
-        # The button's own words (the question over it says "Keep these display settings?"), or the same at the bottom
-        # (dark on blue, it isn't always read: then X, which the bottom says does the same). The mouse off the dock first: what
-        # it says about the icon under it is over those words.
-        pc.point(pc.w * 0.5, pc.h * 0.12)
-        time.sleep(1)
-        k = pc.find('Keep these settings', tries=2)
-        asked = k or pc.where('Keep these display') or pc.where('Going back to')
-        if check('it asks to keep it', asked is not None, pc.words[:300]):
-            say('kept with ' + ('the mouse' if k else 'X'))
-            if k:
-                pc.click(*k)
-            else:
-                pc.key('x')
-            time.sleep(2)
+        k = pc.read('Keep these settings', 'cat', 0, 0, 9999, 9999, False)      # (not the question's own "Keep these display settings?")
+        if k:
+            pc.click(*k)
+        else:
+            pc.key('x')     # (the bottom says so: X Keep these settings)
+        say('kept with ' + ('the mouse' if k else 'X'))
+        check('it asks to keep it', (k or pc.where('Keep these display') or pc.where('Going back to')) is not None, pc.words[:300])
         time.sleep(26)      # (longer than an unkept one lasts)
         t = session('wlr-randr | grep -i scale')[0]
         check('the screen stays at %d %%' % percent, ('%.2f' % (percent / 100)) in t, t)
