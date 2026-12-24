@@ -1,0 +1,5 @@
+# Nvidia's Dynamic Boost: on a laptop, power moves between the processor and the graphics card (nvidia-powerd).
+if = /bin/nvidia-powerd
+needs = dbus
+run = /bin/sh -c "for b in /sys/class/power_supply/BAT*; do if [ -e $b ]; then exec /bin/nvidia-powerd; fi; done"
+restart = never

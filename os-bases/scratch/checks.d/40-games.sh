@@ -1,7 +1,8 @@
 #!/bin/sh
 # Games: what Steam, Proton and Game Mode stand on, in the started system. Drawing on a graphics card is tests.d/40-games.sh
 # (there's no Vulkan driver for a virtual PC's screen in here).
-t=/usr/share/hearth/checks.d/games; bad=0
+[ "$(ulimit -Hn)" -ge 524288 ] 2>/dev/null || { echo "wrong: a program may only open $(ulimit -Hn) files"; early=1; }
+t=/usr/share/hearth/checks.d/games; bad=${early:-0}
 no() { echo "wrong: $*"; bad=1; }
 me() { chroot --userspec=1000:1000 --groups=1000,29,44,104 / /usr/bin/env HOME=/home/hearth USER=hearth LANG=en_US.UTF-8 "$@"; }
 # 32-bit programs, C and C++

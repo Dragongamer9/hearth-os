@@ -118,7 +118,7 @@ pub fn parse_wifi(out: &str) -> Wifi {
     let ip = parts.next().unwrap_or("").to_string();
     let active = parts.next().unwrap_or("").trim().to_string();
     let dev = sec("dev");
-    let wired = dev.lines().map(data::nm_fields).find(|f| f.first().map(|t| t == "ethernet").unwrap_or(false) && f.get(1).map(|s| s == "connected").unwrap_or(false)).and_then(|f| f.get(2).cloned()).unwrap_or_default();
+    let wired = dev.lines().map(data::nm_fields).find(|f| f.first().map(|t| t == "ethernet").unwrap_or(false) && f.get(1).map(|s| s.starts_with("connected")).unwrap_or(false)).and_then(|f| f.get(2).cloned()).unwrap_or_default();
     Wifi { has: dev.lines().any(|l| l.starts_with("wifi:")), on: sec("radio").trim() == "enabled", nets, saved, device, ip, active, wired }
 }
 

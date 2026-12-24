@@ -44,6 +44,7 @@ pub mod http;
 pub mod importer;
 pub mod input_map;
 pub mod inputplumber;
+pub mod lastlogs;   // Send logs: how the last start ended (the from-scratch Hearth)
 pub mod logs;
 pub mod xodus;
 pub mod library;

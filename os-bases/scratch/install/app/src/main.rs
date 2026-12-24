@@ -999,6 +999,11 @@ fn subscription(a: &App) -> Subscription<Msg> {
     let mut v = vec![
         Subscription::run(hearth_ui::pad::presses).map(Msg::Pad),
         event::listen_with(|e, s, _| match e {
+            // (a test's virtual PC only: where a finger went, and whether anything took it)
+            Event::Touch(t) if stops::telling() && !matches!(t, touch::Event::FingerMoved { .. }) => {
+                println!("finger {t:?} {s:?}");
+                Some(Msg::Heard(e, s == event::Status::Captured))
+            }
             Event::Keyboard(_) | Event::Window(window::Event::Opened { .. } | window::Event::Resized(_)) | Event::Touch(touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. }) | Event::Mouse(mouse::Event::ButtonReleased(_)) => Some(Msg::Heard(e, s == event::Status::Captured)),
             _ => None,
         }),

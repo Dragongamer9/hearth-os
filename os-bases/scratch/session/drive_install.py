@@ -171,7 +171,7 @@ class Installer:
             if good:
                 self.press('ok', ms)
         if not good:
-            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]))
+            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]) + (' · it is at %s, the screen %s, fingers: %s' % (self.stops.get(name), self.size, self.pc.run("grep '^finger' /run/log/installer.log | tail -6")[0]) if self.how == 'touch' else ''))
         self.settle(2)
         return good
 
@@ -228,7 +228,7 @@ def must(pc, what, good, more=''):
 
 HOW, STICK, DRIVE, VARS, HANDS = sys.argv[1:6]
 password = ''.join(random.choice(string.ascii_lowercase) for _ in range(9 if HOW == 'keys' else 6)) + str(random.randint(10, 99))
-ZONE = {'keys': 'America/Chicago', 'pad': 'Europe/Andorra', 'touch': 'America/Denver'}[HOW]
+ZONE = {'keys': 'America/Chicago', 'pad': 'Europe/Andorra', 'touch': 'Europe/Vienna'}[HOW]
 LAYOUT = {'keys': 'us', 'pad': 'de', 'touch': 'gb'}[HOW]
 SIZE = {'keys': (1280, 800), 'pad': (1280, 720), 'touch': (1920, 1080)}[HOW]
 FIRMWARE = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + VARS]
@@ -361,8 +361,11 @@ check('all the time zones come', sum(n.startswith('tz-') for n in app.here) > 40
 app.do('rg-Europe')
 app.do('tz-Europe/Andorra')
 shot('6-time-all')
+if HOW == 'touch':       # far down the list: slid there with the finger, and that very row is picked
+    app.do('tz-Europe/Vienna')
+    shot('6-time-slid')
 app.do('tzmore')
-if HOW != 'pad':
+if HOW == 'keys':
     app.do('q-' + ZONE)
 app.do('kb-' + LAYOUT)
 time.sleep(1)
@@ -437,6 +440,9 @@ if GL:
     if check('and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
         time.sleep(12)
         pc.picture('hearth-scratch-installed-desktop')
+        if os.environ.get('EVERYTHING'):
+            from everything import use  # noqa: E402
+            use(pc, 'sam', os.environ['EVERYTHING'])
 else:
     say('no render node here: the desktop itself wasn\'t tried on the installed PC')
 finish(pc)

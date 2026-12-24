@@ -1,0 +1,18 @@
+[Desktop Entry]
+Name=Photos
+GenericName=Picture Viewer
+Comment=Look through your pictures, and crop, straighten or brighten them
+Exec=/usr/bin/hearth-photos %U
+TryExec=/usr/bin/hearth-photos
+Icon=hearth-photos
+Type=Application
+Categories=Graphics;Viewer;RasterGraphics;2DGraphics;Photography;
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/bmp;image/x-bmp;image/x-ms-bmp;image/tiff;image/svg+xml;image/avif;image/heic;image/heif;image/jxl;image/x-icon;image/vnd.microsoft.icon;image/apng;
+Keywords=photo;picture;image;viewer;gallery;slideshow;crop;rotate;edit;
+StartupNotify=true
+StartupWMClass=hearth-photos
+Actions=slideshow;
+
+[Desktop Action slideshow]
+Name=Slideshow of your Pictures
+Exec=/usr/bin/hearth-photos --slideshow

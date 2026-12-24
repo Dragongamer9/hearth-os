@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Hearth (game invites)
+NoDisplay=true
+Exec=python3 /usr/share/nimbus/desktop/shell/hearth-discord join --link %u
+MimeType=x-scheme-handler/hearth;

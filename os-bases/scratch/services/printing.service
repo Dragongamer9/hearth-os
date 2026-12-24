@@ -1,0 +1,7 @@
+# Printing (CUPS), only while somebody prints or looks at the printers: hearth-sys holds its socket, starts it when somebody
+# asks, and it ends by itself a minute after the last. It has no door to the network.
+if = /bin/cupsd
+before-run = /bin/sh -c "mkdir -p /var/spool/cups/tmp /var/cache/cups /var/log/cups /run/cups"
+run = /bin/hearth-sys run root chown,dac_override,fowner,kill,setuid,setgid,net_bind_service -- /bin/hearth-sys wait-for /run/cups/cups.sock --jobs /var/spool/cups -- /bin/cupsd -l
+ready = path /run/cups/cups.sock
+restart = always

@@ -1,8 +1,13 @@
 # Tests that take long: each runs on a machine of its own (scratch-base.yml). The others run together on one.
 20-services
+24-services-person
 30-session
 32-qt-desktop
 40-games
 70-install
 71-updates
 72-install-screens
+63-nvidia
+41-games-mode
+50-apps
+80-everything

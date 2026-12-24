@@ -72,6 +72,18 @@ class Pins(Base):
         s = self.hd.load(); s['pins'] = []; self.hd.save(s)
         self.assertEqual(self.hd.load()['pins'], [])
 
+    def test_a_system_brings_its_own_pins(self):
+        share = os.path.join(self.tmp, 'share')
+        os.environ['XDG_DATA_DIRS'] = share
+        os.makedirs(os.path.join(share, 'applications'))
+        for a in ('hearth-files', 'hearth-store', 'beacon'):
+            with open(os.path.join(share, 'applications', a + '.desktop'), 'w', encoding='utf-8') as f:
+                f.write('[Desktop Entry]\nType=Application\nName=x\nExec=x\n')
+        self.hd.EDITION_PINS = os.path.join(self.tmp, 'pins')
+        with open(self.hd.EDITION_PINS, 'w', encoding='utf-8') as f:
+            f.write('# first ones\nhearth-files\nhearth-browser\nhearth-store\n')
+        self.assertEqual(self.hd.load()['pins'], ['hearth-files', 'hearth-store'])
+
     def test_xodus_nexus_pinned_once_like_beacon(self):
         self.hd.SYSTEM_EXPORTS = os.path.join(self.tmp, 'no-exports')
         share = os.path.join(self.tmp, 'share-xodus')

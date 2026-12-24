@@ -3,4 +3,5 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 python3 "$here/devices/test_devices.py"
-python3 "$here/devices/coverage.py" "$(ls -d "$1"/modules/lib/modules/*/)" "$here/devices/parts"
+python3 "$here/devices/coverage.py" "$1/modules/lib/modules/$(cat "$1/kernel-version")" "$here/devices/parts"
+python3 "$here/devices/microcode.py" "$1/ucode.img"

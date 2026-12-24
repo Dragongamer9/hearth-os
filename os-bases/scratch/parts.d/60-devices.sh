@@ -1,7 +1,7 @@
 # Real PCs (devices/): udev and its rules, the disks' tools, drivers' settings, the kernel's settings, sleep. Sourced by
 # build.sh with $root (the system's folder), $sys (the C groundwork), $out, $here.
 rel_static="$out/target/x86_64-unknown-linux-musl/release"
-install -m755 "$rel_static/hearth-sleep" "$rel_static/hearth-devicecheck" "$root/bin/"
+install -m755 "$rel_static/hearth-sleep" "$rel_static/hearth-devicecheck" "$rel_static/hearth-graphics" "$root/bin/"
 strip="$out/toolchain/bin/x86_64-hearth-linux-gnu-strip"
 [ -e "$root/usr/bin" ] || ln -sfn ../bin "$root/usr/bin"
 # udev: the program, its helpers, its rules, Hearth's, and the hardware database made into the one file it reads.

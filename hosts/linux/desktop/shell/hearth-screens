@@ -34,6 +34,7 @@ kde_output_management) and KWin's own D-Bus (Night Light's settings, tearing, sc
   hearth-screens ddc | ddc-set SCREEN PCT
                                      external screens' brightness over DDC/CI (ddcutil; nothing saved: the screen keeps it)
   hearth-screens brightness SCREEN PCT   a screen newer KWin controls itself (kscreen-doctor brightness)
+  hearth-screens autorotate          turns the built-in screen the way the PC is held, while that's on (the shell starts it)
   hearth-screens light | autobright  the light sensor (iio-sensor-proxy's, else the kernel's); auto-brightness's
                                      loop (while screens.json says so; a brightness set by hand pauses it until the
                                      light changes)
@@ -527,6 +528,7 @@ def saved():
     return {'outputs': outs, 'tearing': data.get('tearing'), 'desktopsMainOnly': bool(data.get('desktopsMainOnly')),
             'autoBrightness': bool(data.get('autoBrightness')), 'autoBrightnessOffset': clamp_offset(data.get('autoBrightnessOffset', 0)),
             'reconnectRestore': data.get('reconnectRestore') is not False,
+            'autoRotate': data['autoRotate'] if isinstance(data.get('autoRotate'), bool) else held_pc(),
             'gamesScreen': data.get('gamesScreen') if isinstance(data.get('gamesScreen'), dict) else None}
 
 
@@ -568,6 +570,7 @@ def save_entries(entries, extra=None):
     and display.sh (those screens' lines replaced, every other line kept). display.sh first, so screens.json is the
     newer of the two."""
     os.makedirs(NIMBUS, exist_ok=True)
+    entries = without_turn(entries)
     full = {}
 
     def change(d):
@@ -1210,6 +1213,112 @@ class SysfsLight:
         return sysfs_lux()
 
 
+# ------------------------------------------------------------------ auto-rotation (an accelerometer)
+# iio-sensor-proxy says which edge is up; the built-in screen is turned to match, from the way round you saved it (what
+# "normal" is on this PC). Never saved: a turned screen isn't a setting.
+
+TURNS = ('normal', 'left', 'inverted', 'right')         # quarter turns, as Settings names them
+TURN_FOR = {'normal': 0, 'left-up': 1, 'bottom-up': 2, 'right-up': 3}
+TURNED = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-autorotate.json')
+CHASSIS = os.environ.get('HEARTH_SCREENS_CHASSIS', '/sys/class/dmi/id/chassis_type')
+
+
+def held_pc():
+    """A tablet, or a laptop that turns into one (the firmware's own word for it): auto-rotation is on by itself there,
+    as on Windows. Anywhere else (a handheld for games too) it's off until you turn it on."""
+    try:
+        return _text(CHASSIS).strip() in ('30', '31', '32')
+    except OSError:
+        return False
+
+
+def built_in(live):
+    return next((o for o in live if o.get('enabled') and str(o.get('name') or '').startswith(('eDP', 'LVDS', 'DSI'))), None)
+
+
+def rotation_for(orientation, base):
+    """The rotation for the edge that's up, from the saved one; None: lying flat or not known (left as it is)."""
+    if orientation not in TURN_FOR:
+        return None
+    return TURNS[(TURNS.index(base if base in TURNS else 'normal') + TURN_FOR[orientation]) % 4]
+
+
+def turned():
+    try:
+        d = json.loads(_text(TURNED))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def without_turn(entries):
+    """Entries about to be kept, with the built-in screen the way round you saved it, not how it's held right now."""
+    t = turned()
+    e = entries.get(t.get('name'))
+    if isinstance(e, dict) and e.get('rotation') == t.get('rotation') and t.get('rotation') != t.get('base'):
+        entries = dict(entries)
+        entries[t['name']] = dict(e, rotation=t['base'])
+    return entries
+
+
+def rotate_to(orientation):
+    """Turns the built-in screen for the edge that's up. Returns the rotation it has now, or None."""
+    o = built_in(read(wm()))
+    if not o:
+        return None
+    base = (saved()['outputs'].get(o['name']) or {}).get('rotation') or 'normal'
+    want = rotation_for(orientation, base)
+    if want is None or want == (o.get('rotation') or 'normal'):
+        return o.get('rotation')
+    io.write_json(TURNED, {'name': o['name'], 'base': base, 'rotation': want})
+    change = {o['name']: {'rotation': want}}
+    if o.get('wm') == 'kwin':
+        rc, out, err = RUN(['kscreen-doctor'] + ops_kwin([o], change), timeout=10, env=kscreen_env())
+    else:
+        rc, out, err = RUN(ops_labwc([o], change), timeout=10)
+    if rc != 0:
+        io.log_event("auto-rotation: the screen wasn't turned: %s" % ((err or out).strip()[:160] or rc))
+        return None
+    return want
+
+
+def autorotate():
+    """Runs while auto-rotation is on (the shell starts it and stops it). Asleep until the sensor says something new: a
+    turn counts once it has stayed for half a second."""
+    p = ProxyLight()
+    why = None
+    if not saved()['autoRotate']:
+        why = "it's off"
+    elif p.prop('HasAccelerometer') is not True:
+        why = 'this PC has no sensor for how it is held'
+    elif p._call(PROXY[2], 'ClaimAccelerometer') is None:
+        why = "the sensor couldn't be claimed"
+    if why:
+        return {'running': False, 'why': why}
+    GLib = p.GLib
+    wait = {'id': 0}
+
+    def settle():
+        wait['id'] = 0
+        rotate_to(p.prop('AccelerometerOrientation'))
+        return False
+
+    def news(_bus, _who, _path, _iface, _signal, args):
+        if 'AccelerometerOrientation' in args.unpack()[1]:
+            if wait['id']:
+                GLib.source_remove(wait['id'])
+            wait['id'] = GLib.timeout_add(500, settle)
+    p.bus.signal_subscribe(PROXY[0], 'org.freedesktop.DBus.Properties', 'PropertiesChanged', PROXY[1], None, p.Gio.DBusSignalFlags.NONE, news)
+    settle()
+    GLib.MainLoop().run()
+    return {'running': False}
+
+
+def rotate_status(sv, live):
+    """Settings › Display's Auto-rotation row: shown only with the sensor and a built-in screen."""
+    return {'capable': built_in(live) is not None and ProxyLight().prop('HasAccelerometer') is True, 'on': sv['autoRotate']}
+
+
 def light_source():
     """The light sensor to read ('proxy' first), or (None, None): no sensor and the rows stay hidden."""
     p = ProxyLight()
@@ -1445,6 +1554,7 @@ def info(wmname=None, live=None):
         'barrier': barrier_status(wmname),
         'desktops': desktops_status(wmname, sv),
         'autoBrightness': auto_status(sv),
+        'autoRotate': rotate_status(sv, live),
         'reconnectRestore': sv.get('reconnectRestore', True),
         'switch': switch_state(live),
     }
@@ -1921,7 +2031,7 @@ def main(argv):
             print(json.dumps({'mode': mode, 'changes': {'outputs': ch}, 'prev': {'outputs': prev}, 'names': sorted(ch)}))
         elif cmd == 'option':
             # Settings › Display's own switches that aren't a screen's: {"x11Scale": bool, "barrier": {px, corner},
-            # "desktopsMainOnly": bool, "autoBrightness": bool, "autoBrightnessOffset": int, "reconnectRestore": bool}. screens.json keeps Hearth's, KDE's files KDE's.
+            # "desktopsMainOnly": bool, "autoBrightness": bool, "autoBrightnessOffset": int, "autoRotate": bool, "reconnectRestore": bool}. screens.json keeps Hearth's, KDE's files KDE's.
             o = json.loads(arg or '{}')
             wmname = wm()
             extra = {}
@@ -1941,6 +2051,16 @@ def main(argv):
                 extra['autoBrightness'] = bool(o['autoBrightness'])
             if 'autoBrightnessOffset' in o:
                 extra['autoBrightnessOffset'] = clamp_offset(o['autoBrightnessOffset'])
+            if 'autoRotate' in o:
+                if o['autoRotate'] and ProxyLight().prop('HasAccelerometer') is not True:
+                    raise Refused("This PC can't tell which way it's held.")
+                extra['autoRotate'] = bool(o['autoRotate'])
+                if not o['autoRotate']:
+                    # The screen stays the way it is now, and from here on how it's turned is yours to say.
+                    try:
+                        os.remove(TURNED)
+                    except OSError:
+                        pass
             if 'reconnectRestore' in o:
                 # Mantel puts the kept settings back on a screen that comes back (shell.qml reconnect); on by default.
                 extra['reconnectRestore'] = bool(o['reconnectRestore'])
@@ -1957,6 +2077,8 @@ def main(argv):
         elif cmd == 'light':
             name, src = light_source()
             print(json.dumps({'sensor': src is not None, 'source': name, 'lux': src.read() if src else None}))
+        elif cmd == 'autorotate':
+            print(json.dumps(autorotate()))
         elif cmd == 'autobright':
             print(json.dumps(autobright()))
         elif cmd == 'shot':

@@ -61,7 +61,7 @@ pub fn last_start_json(how: &str, dir: &Path, kept: &[String]) -> String {
 }
 
 /// Is something mounted on this very folder?
-fn mounted(place: &str) -> bool {
+pub fn mounted(place: &str) -> bool {
     std::fs::read_to_string("/proc/self/mounts").unwrap_or_default().lines().any(|l| l.split(' ').nth(1) == Some(place))
 }
 

@@ -321,7 +321,54 @@ fn tell_console(text: &str) {
     }
 }
 
+/// Who a device's list of rights (its ACL) lets in by name, with what: (account number, rights).
+fn named_rights(path: &Path) -> Vec<(u32, u16)> {
+    let (Ok(p), name) = (std::ffi::CString::new(path.to_string_lossy().as_bytes()), c"system.posix_acl_access") else { return Vec::new() };
+    let mut b = vec![0u8; 4096];
+    let n = unsafe { libc::getxattr(p.as_ptr(), name.as_ptr(), b.as_mut_ptr().cast(), b.len()) };
+    if n < 4 {
+        return Vec::new();
+    }
+    // a version, then (kind, rights, id) for each; kind 2 is a person by number
+    let two = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
+    (4..n as usize).step_by(8).filter(|i| i + 8 <= n as usize && two(*i) == 2).map(|i| (u32::from_le_bytes([b[i + 4], b[i + 5], b[i + 6], b[i + 7]]), two(i + 2))).collect()
+}
+
+/// hearth-devicecheck access NUMBER yes|no: whether the devices for whoever is at the PC are that person's now, by name (udev's
+/// uaccess and logind), and that a disk and the keyboard never are.
+fn access(who: u32, want: bool) -> i32 {
+    let mut bad = 0;
+    let has = |p: &Path| named_rights(p).iter().any(|(id, r)| *id == who && r & 6 == 6);
+    let in_dir = |d: &str, starts: &[&str]| -> Vec<PathBuf> { list(d).iter().filter(|n| starts.iter().any(|s| n.starts_with(s))).map(|n| Path::new(d).join(n)).collect() };
+    let mut theirs = in_dir("/dev/dri", &["card", "renderD"]);
+    theirs.extend(in_dir("/dev/snd", &["control", "pcm"]));
+    theirs.push("/dev/uinput".into());
+    for p in &theirs {
+        let ok = has(p) == want;
+        println!("{} {} {} account {who}'s", if ok { "ok" } else { "WRONG" }, p.display(), if has(p) { "is" } else { "isn't" });
+        bad += i32::from(!ok);
+    }
+    if theirs.len() < 4 {
+        println!("WRONG only {} devices to look at", theirs.len());
+        bad += 1;
+    }
+    for p in in_dir("/dev", &["vd", "sd", "nvme", "mem", "kmsg"]).into_iter().chain(in_dir("/dev/input", &["event"])) {
+        let info = out("/bin/udevadm", &["info", "--query=property", &format!("--name={}", p.display())]);
+        if has(&p) && !info.contains("ID_INPUT_JOYSTICK=1") && !info.contains("ID_INPUT_ACCELEROMETER=1") {
+            println!("WRONG {} is handed to whoever is at the PC", p.display());
+            bad += 1;
+        }
+    }
+    i32::from(bad > 0)
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if let [_, a, who, yes] = args.as_slice() {
+        if a == "access" {
+            std::process::exit(access(who.parse().unwrap_or(1000), yes == "yes"));
+        }
+    }
     let cmd = read("/proc/cmdline");
     let has = |w: &str| cmd.split_whitespace().any(|x| x == w);
     let mut c = Check { bad: Vec::new(), right: Vec::new() };

@@ -1,0 +1,31 @@
+# Hearth from scratch, everything together: some of the tests again (as they are now) on a system scratch-base.yml built before,
+# in minutes instead of the whole build. Changed by hand: which run, and which tests (a group each).
+name: Hearth from scratch, tests again
+on:
+  push:
+    branches: ['hearth/scratch-all']
+    paths: ['.github/workflows/scratch-all-try.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-all-try, cancel-in-progress: true }
+env:
+  RUN: "51485436451"
+jobs:
+  again:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { tests: ["72-install-screens"] } }
+    name: "again: ${{ matrix.tests }}"
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: GITHUB_RUN_ID="$RUN" os-bases/scratch/ci-system.sh out
+      # The installer's screens as they are now (when that's what is tried).
+      - run: |
+          sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev pkg-config >/dev/null; rustup target add x86_64-unknown-linux-musl
+          cargo build -q --release --manifest-path os-bases/scratch/install/app/Cargo.toml && sudo cp os-bases/scratch/install/app/target/release/hearth-install-app out/root/bin/ && sudo rm -f out/system.sqfs
+      - env: { GH_TOKEN: "${{ github.token }}", WITH: "touch" }
+        run: |
+          f=0; for n in ${{ matrix.tests }}; do echo "== $n"; timeout 6000 bash os-bases/scratch/tests.d/$n.sh out $WITH 2>&1 || { echo "== FAILED: $n"; f=1; }; done; exit $f
+      - if: ${{ !cancelled() }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true

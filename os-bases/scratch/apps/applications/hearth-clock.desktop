@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Clock
+Comment=Alarms, timers, a stopwatch and world clocks
+Exec=/usr/bin/hearth-clock
+TryExec=/usr/bin/hearth-time
+Icon=hearth-clock
+Type=Application
+Categories=Utility;Clock;
+Keywords=alarm;timer;stopwatch;world;clock;time;
+StartupNotify=true
+StartupWMClass=io.github.dragongamer9.hearth.clock

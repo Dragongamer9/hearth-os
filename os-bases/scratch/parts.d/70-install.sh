@@ -4,7 +4,7 @@ rs="$out/target/x86_64-unknown-linux-musl/release"
 cp "$rs/hearth-install" "$rs/hearth-part" "$root/bin/"
 for p in e2fsck mke2fs tune2fs resize2fs; do cp "$sys/usr/libexec/hearth-disk/$p" "$root/bin/$p"; done
 cp "$sys/usr/libexec/hearth-disk/mke2fs.conf" "$root/etc/mke2fs.conf"
-mkdir -p "$root/usr/share" && cp -a "$sys/usr/share/zoneinfo" "$root/usr/share/zoneinfo"
+mkdir -p "$root/usr/share/zoneinfo" && cp -a "$sys/usr/share/zoneinfo/." "$root/usr/share/zoneinfo/"
 [ -e "$root/etc/localtime" ] || [ -L "$root/etc/localtime" ] || ln -s ../usr/share/zoneinfo/UTC "$root/etc/localtime"
 # Where Hearth's own apps and the installer screens look for these two on the Debian edition.
 mkdir -p "$root/usr/libexec/hearth" "$root/usr/libexec/nimbus"

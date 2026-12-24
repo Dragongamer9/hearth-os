@@ -8,8 +8,8 @@ on:
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-session-drive, cancel-in-progress: true }
 env:
-  RUN: "51437969689"
-  TESTS: "30-session"
+  RUN: "51473333599"
+  TESTS: "62-start-picture 30-session"
 jobs:
   use:
     runs-on: ubuntu-24.04
@@ -43,7 +43,7 @@ jobs:
           sed -i '2i export XKB_CONFIG_ROOT=/usr/share/X11/xkb' $r/usr/libexec/hearth/hearth-greeter-start $r/bin/nimbus-session
           [ -d $s/session/overlay ] && cp -a $s/session/overlay/. $r/ || true
           (cd $r && find . | cpio -o -H newc -R 0:0 --quiet | gzip) >> out/initramfs.cpio.gz
-          case "$TESTS" in *install*) mkdir -p out/root; (cd out/root && gzip -dc ../initramfs.cpio.gz > ../all.cpio; sudo cpio -id --quiet -u < ../all.cpio || true; rm ../all.cpio; sudo cp -a "$GITHUB_WORKSPACE/$r/." .; sudo chown -R "$USER" .; chmod -R u+rwX .) ;; esac
+          case "$TESTS" in *install*|*picture*) mkdir -p out/root; (cd out/root && gzip -dc ../initramfs.cpio.gz > ../all.cpio; sudo cpio -id --quiet -u < ../all.cpio || true; rm ../all.cpio; sudo cp -a "$GITHUB_WORKSPACE/$r/." .; sudo chown -R "$USER" .; chmod -R u+rwX .) ;; esac
       - name: Used
         run: |
           fail=0
@@ -52,4 +52,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: session-pictures, path: "hearth-scratch-*.png\n*.log", if-no-files-found: ignore }
-# (run again by changing this line: 14)
+# (run again by changing this line: 15)

@@ -12,7 +12,8 @@ BRUSH="${BRUSH:-}"
 jobs="$(nproc)"
 
 echo "::group::Kernel $KERNEL"
-want="$(cat "$here/kernel.config" "$here/devices/kernel-config.sh" | sha256sum | cut -c1-16)"
+# (Nvidia's own modules are part of it: they're signed with the key this kernel is made with.)
+want="$({ cat "$here/kernel.config" "$here/devices/kernel-config.sh" "$here/devices/nvidia-modules.sh"; grep -E '^nvidia\.(version|source) ' "$here/games/versions.conf"; } | sha256sum | cut -c1-16)"
 if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" != "$want" ]; then
   major="${KERNEL%%.*}"
   cd "$out"
@@ -37,6 +38,8 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" !=
     find "$out/kernel-devel" -name '*.pem' -delete
     echo "::notice title=Kernel::kernel-devel for drivers built apart: $(du -sh "$out/kernel-devel" | cut -f1)"
   else echo "::warning title=Kernel::no kernel-devel: $(tail -3 "$out/kernel-devel.log" | tr '\n' ' ')"; rm -rf "$out/kernel-devel"; fi
+  rm -rf "$out/nvidia-modules"
+  if [ -d "$out/kernel-devel" ]; then "$here/devices/nvidia-modules.sh" "$PWD" "$out" || { echo "::warning title=Nvidia::its open kernel modules weren't made: nouveau is what there is"; rm -rf "$out/nvidia-modules"; }; fi
   echo "$KERNEL" > "$out/kernel-version"
   echo "$want" > "$out/kernel-built-from"
   cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz"
@@ -101,18 +104,7 @@ echo "::endgroup::"
 
 echo "::group::Hearth's apps"
 if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
-  # Hearth Files (iced) and its file work in Rust (hearth-files-rs: the Python one's twin; there's no Python here).
-  cbuild "$here/../../hosts/hearth-files-rs/Cargo.toml"
-  if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app > "$out/files-app.log" 2>&1; then
-    { grep -B2 -A14 -E '^error' "$out/files-app.log" || tail -30 "$out/files-app.log"; } | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::warning title=Hearth Files didn'"'"'t build::/'; echo
-  fi
-  # Hearth's other apps in Rust (the owner, Dec 7, after starting it on his laptop: "no apps"). Each that builds goes
-  # in; one that doesn't is said and left out.
-  for app in hearth-settings-app hearth-task-manager hearth-notes hearth-resmon-app hearth-store hearth-capture-app; do
-    if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p "$app" > "$out/app-$app.log" 2>&1; then
-      { grep -B2 -A14 -E '^error' "$out/app-$app.log" || tail -30 "$out/app-$app.log"; } | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::warning title=$app didn't build::/"; echo
-    fi
-  done
+  : # (Hearth's apps are built by parts.d/50-apps.sh, once, and kept.)
 else
   echo "::warning title=Hearth's apps::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi
@@ -200,7 +192,8 @@ if [ -x "$sys/usr/bin/pipewire" ] || [ -x "$sys/usr/bin/dbus-daemon" ]; then
 fi
 # The drivers hearth-init loads by itself (init/src/modules.rs) and hearth-devices for what's plugged in later.
 if [ -d "$out/modules/lib/modules" ]; then
-  mkdir -p "$root/lib/modules" && cp -a "$out"/modules/lib/modules/* "$root/lib/modules/"
+  for d in "$out"/modules/lib/modules/*; do [ "${d##*/}" = "$KERNEL" ] || rm -rf "${d:?}"; done  # an older kernel's, from BUILT
+  mkdir -p "$root/lib/modules" && cp -a "$out/modules/lib/modules/$KERNEL" "$root/lib/modules/"  # only this kernel's: an older one's may still be beside it
 fi
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-devices" "$root/bin/hearth-devices"
 # The kernel asks for some drivers itself (request_module: the sound card's codec, file systems) through
@@ -254,7 +247,7 @@ done
 if compgen -G "$here/checks.d/*.sh" >/dev/null; then
   mkdir -p "$root/usr/share/hearth/checks.d" && cp "$here"/checks.d/*.sh "$root/usr/share/hearth/checks.d/" && chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
 fi
-# (Not the built-in Proton: 1.4 GB that would sit in memory; a real disk has it, parts.d/40-games.sh.)
-(cd "$root" && find . -path "./usr/share/hearth/proton/GE-*" -prune -o -print | cpio -o -H newc --quiet -R 0:0 | gzip -6) > "$out/initramfs.cpio.gz"
+# (Not the built-in Proton or Nvidia's driver: 2 GB that would sit in memory; a real disk has them, parts.d/40-games.sh, 97-nvidia.sh.)
+(cd "$root" && find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | cpio -o -H newc --quiet -R 0:0 | gzip -6) > "$out/initramfs.cpio.gz"
 ls -la "$out/bzImage" "$out/initramfs.cpio.gz"
 echo "::endgroup::"

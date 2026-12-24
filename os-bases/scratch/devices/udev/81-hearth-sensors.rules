@@ -1,0 +1,4 @@
+# A controller's motion sensor (DualSense, Joy-Con, Handheld Daemon's pretend pads) isn't how the PC is held: picking up the
+# controller must never turn the screen. Only a sensor of the PC's own counts.
+SUBSYSTEM=="input", ENV{ID_INPUT_ACCELEROMETER}=="1", SUBSYSTEMS=="usb|bluetooth|hid", ENV{IIO_SENSOR_PROXY_TYPE}=""
+SUBSYSTEM=="input", ENV{ID_INPUT_ACCELEROMETER}=="1", DEVPATH=="/devices/virtual/*", ENV{IIO_SENSOR_PROXY_TYPE}=""

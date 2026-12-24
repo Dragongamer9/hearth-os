@@ -1,0 +1,21 @@
+[Desktop Entry]
+Name=Hearth Browser
+GenericName=Web Browser
+Comment=Browse the web: Firefox with Hearth's settings
+Exec=/usr/bin/hearth-browser %U
+Icon=hearth-browser
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=hearth-browser
+StartupNotify=true
+Actions=new-window;private-window;
+Keywords=web;internet;browser;firefox;
+
+[Desktop Action new-window]
+Name=New window
+Exec=/usr/bin/hearth-browser
+
+[Desktop Action private-window]
+Name=New private window
+Exec=/usr/bin/hearth-browser --private-window

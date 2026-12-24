@@ -645,14 +645,24 @@ ShellRoot {
     Scope {
         id: autoBright
         property bool on: false
+        property var rotate: undefined
+        property bool read: false       // the file has been looked at
         FileView {
             path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/nimbus/screens.json"
             watchChanges: true
             onFileChanged: reload()
-            onLoaded: { try { autoBright.on = JSON.parse(text()).autoBrightness === true; } catch (e) { autoBright.on = false; } }
-            onLoadFailed: autoBright.on = false
+            onLoaded: {
+                try { const s = JSON.parse(text()); autoBright.on = s.autoBrightness === true; autoBright.rotate = s.autoRotate; } catch (e) { autoBright.on = false; }
+                autoBright.read = true;
+            }
+            onLoadFailed: { autoBright.on = false; autoBright.read = true; }
         }
         Process { running: autoBright.on; command: ["python3", Quickshell.shellDir + "/hearth-screens", "autobright"] }
+        // Auto-rotation: the same file. Not chosen yet: on for a tablet or a laptop that turns into one (hearth-screens
+        // held_pc). It ends by itself on a PC without the sensor.
+        FileView { id: chassis; path: "/sys/class/dmi/id/chassis_type"; printErrors: false }
+        readonly property bool held: ["30", "31", "32"].includes((chassis.text() || "").trim())
+        Process { running: autoBright.read && (autoBright.rotate === undefined ? autoBright.held : autoBright.rotate === true); command: ["python3", Quickshell.shellDir + "/hearth-screens", "autorotate"] }
     }
 
     // A screen that comes back (the owner's TV, Nov 27: it sleeps or changes input, comes back at its own 4K 60 Hz and his

@@ -1,0 +1,16 @@
+[package]
+name = "hearth-send-logs"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "Send logs on the from-scratch Hearth: the same as Settings' button"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+hearth-core = { path = "../../../../hosts/hearth-core" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

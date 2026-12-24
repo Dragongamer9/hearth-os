@@ -5,7 +5,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{control, crash, early, files, graphics, layout, modules, services, slots, state, watchdog};
+use hearth_init::{control, crash, early, files, gpu, graphics, layout, modules, services, slots, state, watchdog};
 
 use std::ffi::CString;
 use std::io::Write;
@@ -185,6 +185,7 @@ fn load_drivers() {
     for p in &r.problems {
         say(&format!("drivers: couldn't load {p}"));
     }
+    gpu::after_drivers(&ix, &say);
 }
 
 fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
@@ -529,6 +530,9 @@ fn part_checks(cmdline: &str, manager: &mut services::Manager, server: Option<&c
 }
 
 fn main() {
+    // Games and Proton open many files at once: every program may raise its own limit to 524288, as on other Linux
+    // systems (the kernel's 4096 isn't enough); what a program starts with stays 1024.
+    unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &libc::rlimit { rlim_cur: 1024, rlim_max: 524288 }) };
     if std::process::id() != 1 {
         say("not started by the kernel (I'm not PID 1): running the checks only");
     }

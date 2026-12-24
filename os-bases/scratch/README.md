@@ -216,19 +216,38 @@ because it uses the session part's PAM and polkit).
 - **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
   Steam or gamescope can't run.
 - **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
-- **Nvidia's own driver** (`games/nvidia-layer.sh`): a layer of its own to pick, never in the system: Nvidia's open kernel modules built against
-  this kernel, and its driver unmodified with its license, which allows passing it on with an open source kernel (1.1 d). NVK is what runs without it.
+- **Nvidia's own driver**: a layer that goes on top only on a PC with a card it's for ("Real PCs" below).
 - **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
-- **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card: Vulkan, gamescope,
-  Proton, Steam to its sign-in window) and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
-## The system's services (part 20)
+- **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card brought by the test:
+  Vulkan draws in 64-bit and 32-bit, gamescope runs an X11 program, Proton runs a 64-bit and a 32-bit Windows program that draw with
+  DXVK, Steam sets itself up, updates itself and shows its sign-in window, and its big screen in gamescope), `tests.d/41-games-mode.sh`
+  (Game Mode and back with a stand-in for Steam: no Steam, gamescope failing, and a run that works: the desktop is back each time)
+  and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
+- **Only a real PC can show**: gamescope on a real screen (the tests run it without one), games on radv, anv and NVK, controllers'
+  rights, and a game started from Steam (nobody signs in here).
+- Build paths creep in through pkg-config's folder names (Xwayland's place in gamescope, Mesa's drivers in Xwayland): the recipes put
+  `/usr` back, and gamescope's stops when it didn't work.
+- Proton needs a display: without one a Windows program hangs in Direct3D instead of failing.
 
 What runs behind the desktop (`services/README.md`): NetworkManager with wpa_supplicant, BlueZ, UPower, sound's own programs (PipeWire with
 Bluetooth sound, pactl, pw-play), the certificates, time zones and languages, a firewall that's on from the first start, and **hearth-sys**
 (Rust), which answers to the names systemd's small services, power-profiles-daemon, rtkit and udisks have, so Settings, Files and Mantel find
-what they ask for. What you choose is kept in `/var/lib/hearth/system` and `/var/lib/NetworkManager`, on the data partition. Checked by
+what they ask for. Printers on the network work without a driver (CUPS, only while somebody prints), `.local` names are found, sticks are
+yours to write on, format and rename, and the drive Hearth runs from can't be erased by anybody. What you choose is kept in `/etc`, `/var/lib/hearth/system` and `/var/lib/NetworkManager`, on the data partition. Checked by
 `checks.d/20-services.sh` (inside the system: wired, https and a refused certificate, Wi-Fi and Bluetooth with the kernel's pretend cards,
-sound recorded back, the firewall from another network) and `tests.d/20-services.sh` (a restart keeps all of it).
+sound recorded back, the firewall from another network), `checks.d/24-services-printing.sh` (a pretend printer), `tests.d/20-services.sh` (a
+restart keeps all of it) and `tests.d/24-services-person.sh` (a normal person, not root, uses all of it).
+
+## Apps (the apps part)
+
+- **Hearth's own apps** (`apps/apps.list`, the table in `apps/README.md`): the same built-in ones as on Debian, each with the Hearth Store's
+  two-line start, its menu entry, icon and file types; one that can't find a library is left out with its entry.
+- **Hearth Browser** is Mozilla's own Firefox (ready-made: checked against Mozilla's signature and the sha256 in `apps/firefox`) with Hearth's settings, on GTK 3 built here.
+- **WebKitGTK** (Terminal, Text, Photos, Player, Clock and the other web-view apps) takes hours: `scratch-apps.yml` builds it in a job of its own, `BUILT` brings it.
+- **Sound and video**: FFmpeg and GStreamer with their own free decoders (H.264, H.265, AV1, VP9, AAC, MP3, Opus, FLAC), hardware decoding through VA-API and Vulkan.
+- **AppImages** open from Files (FUSE 2 and 3; unpack-and-run otherwise); **Flatpak** with Flathub, for you or for everyone; the portals use Hearth Files as the file chooser.
+- **Checked** by `checks.d/50-apps.sh` (in the started system) and `tests.d/50-apps.sh` (each app's window with a picture, an https page and a video in the browser, an AppImage, a Flatpak app).
+- `BUILT` can name several runs, one a line, each with the name of its files when that isn't `scratch-built`; the newer copy of a file wins (`apps/built.sh`).
 
 ## What's Rust
 
@@ -275,6 +294,29 @@ the series announced as the 2026 longterm one. What's on, for the other parts:
 
 `devices/kernel-config.sh` stops the build when something Hearth can't be without is missing, and the run says every switch
 that didn't take. `kernel-devel` in the build is for a driver built apart (Nvidia's own).
+
+**Nvidia** (`games/nvidia-layer.sh`, `devices/nvidia*`, `init/src/gpu.rs`): Nvidia's own driver is in the system as a layer of its own
+(`/usr/share/hearth/layers`) that goes on top only on a PC with a card it's for (GTX 16, RTX 20 and newer: Nvidia's list of cards for
+its open modules, `/usr/share/hearth/nvidia-cards`). Its kernel modules are built from their source and signed with the kernel's
+own key. The rest (OpenGL, Vulkan, Wayland's EGL and GBM, video, CUDA, DLSS, `nvidia-smi`, 64-bit and 32-bit, the card's own
+firmware) only exists prebuilt: byte for byte Nvidia's, as its license asks (`/usr/share/licenses/nvidia/LICENSE`; a new driver
+version means reading the license again). Everywhere else, and when it goes wrong, the card runs on nouveau and Mesa's NVK:
+
+- its driver doesn't load or gives no screen: nouveau is loaded in the same start;
+- nothing gets to the screen (a start that never reaches the sign-in or the desktop): the next start goes without it, then it's
+  tried once more, then left off until another version comes or a person asks. The power going at that moment counts as one too.
+
+It's said on the desktop, with a button to try again. `hearth-graphics` (what's used and why), `hearth-graphics again`, `hearth-graphics
+open` (nouveau from the next start); `hearth.nvidia=0` on the start line leaves it out once. A driver from the Hearth Store takes
+the built-in one's place when it's made for the running kernel. That it draws on a real card has to be tried on one.
+
+**Sensors** (`services/sensors.service`, iio-sensor-proxy): only on a PC with one. Settings › Display › "Turn the screen by itself"
+is on by itself on a tablet or a laptop that turns into one, off elsewhere; auto-brightness is off until turned on. A
+controller's motion sensor never turns the screen.
+
+**Send logs** (`devices/sendlogs`, `hosts/hearth-core/src/lastlogs.rs`): with the usual report goes how the last start ended, the
+kernel's last words, and this start's and the last one's logs, personal details taken out. After a kernel crash the desktop asks once;
+nothing is sent unless "Send logs" is pressed.
 
 **udev** is systemd's own, version 257, only that part of it, built alone (`recipes/build.d/dev-udev.sh`). libudev-zero gave libinput
 too little (no touchpad, tablet or pad tags), no `/dev/disk/by-*`, no rights for whoever is signed in; eudev does all that but its last
