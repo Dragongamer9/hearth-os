@@ -512,7 +512,8 @@ def looks():
         pc.click(*o)
         time.sleep(4)
         shot('scale-%d-asked' % percent)
-        k = pc.where('Keep') or pc.find('Keep', tries=6)      # (a slow machine is still fitting the window; not kept, it goes back by itself)
+        # The button's own words (the question over it says "Keep these display settings?"), or the same at the bottom
+        k = pc.where('Keep these settings') or pc.find('Keep these settings', tries=4)
         if check('it asks to keep it', k is not None, pc.words[:300]):
             pc.click(*k)
             time.sleep(2)
