@@ -35,7 +35,7 @@ mkdir -p "$root/usr/share/dbus-1/system.d" "$root/usr/share/polkit-1/actions" "$
 [ -e "$root/usr/sbin" ] || ln -sfn ../bin "$root/usr/sbin"
 
 strip="$out/toolchain/bin/x86_64-hearth-linux-gnu-strip"
-for b in openssl curl nft ip ss iw ping tracepath nmcli NetworkManager wpa_supplicant wpa_cli dnsmasq bluetoothctl upower \
+for b in openssl curl nft ip ss iw ping tracepath nmcli nm-online NetworkManager wpa_supplicant wpa_cli dnsmasq bluetoothctl upower \
   pactl pacat pw-cat pw-metadata pw-mon pw-link pw-loopback spa-inspect locale getent gdbus lsblk blkid findmnt losetup rfkill mount umount fsck wipefs sfdisk hwclock dmesg logger partx blockdev \
   mkfs.fat fsck.fat fatlabel mkfs.exfat fsck.exfat exfatlabel mkntfs ntfslabel ntfsfix btrfs mkfs.btrfs smartctl \
   cupsd lp lpstat cancel lpadmin lpinfo lpoptions lpq lpr lprm cupsaccept cupsreject cupsenable cupsdisable cupsctl cupsfilter ippeveprinter ipptool; do
