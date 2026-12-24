@@ -265,6 +265,11 @@ var ENTRIES = [
 "i": "motion"
 },
 {
+"t": "Window animations",
+"p": "accessibility",
+"i": "motion"
+},
+{
 "t": "Emoji and symbols",
 "p": "accessibility",
 "d": "Super+. opens the picker, in any app",

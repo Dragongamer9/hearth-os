@@ -52,6 +52,7 @@ Singleton {
     // The main bar's size (Settings › Personalization › Bar and dock › Bar size): its height in px at 100 %, 32–72;
     // 0 = Medium (the layout's own, 1.18.21's bar). Missing = 0, never written by itself.
     property int barSize: 0
+    property string windowAnimations: "normal"   // Accessibility › Motion › Window animations: off | fast | normal | slow (FireboxLink.qml)
     property string fireboxQuality: "auto"   // Settings › Hearth › Firebox › Blur quality: auto | full | light (FireboxLink.qml)
     property bool reduceSeeThrough: false   // Accessibility: no see-through at all, in every look (Solid surfaces)
     property bool sunset: false          // Mode "Sunset": light by day, dark by night on your times. OFF unless you turn it on
@@ -158,7 +159,7 @@ Singleton {
         .concat(["netSpeed"])
         .concat(["layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"])
         .concat(["glassClear", "glassBlur", "glassTint", "glassBattery", "reduceSeeThrough"])
-        .concat(["fireboxQuality"])
+        .concat(["fireboxQuality", "windowAnimations"])
         .concat(["glassMaterial", "barSize"])
     onNightLightChanged: save("nightLight")
     onNightTempChanged: save("nightTemp")
@@ -195,6 +196,7 @@ Singleton {
     onGlassBlurChanged: save("glassBlur")
     onGlassTintChanged: save("glassTint")
     onFireboxQualityChanged: save("fireboxQuality")
+    onWindowAnimationsChanged: save("windowAnimations")
     onGlassBatteryChanged: save("glassBattery")
     onReduceSeeThroughChanged: save("reduceSeeThrough")
     onGlassMaterialChanged: save("glassMaterial")

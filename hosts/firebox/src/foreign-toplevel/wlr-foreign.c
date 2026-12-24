@@ -4,6 +4,7 @@
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include "common/macros.h"
 #include "labwc.h"
+#include "motion.h"
 #include "output.h"
 #include "view.h"
 
@@ -59,6 +60,19 @@ handle_request_close(struct wl_listener *listener, void *data)
 	view_close(wlr_toplevel->view);
 }
 
+/* Firebox: where the bar has this window's button, for minimizing to it (motion.c) */
+static void
+handle_set_rectangle(struct wl_listener *listener, void *data)
+{
+	struct wlr_foreign_toplevel *wlr_toplevel =
+		wl_container_of(listener, wlr_toplevel, on.set_rectangle);
+	struct wlr_foreign_toplevel_handle_v1_set_rectangle_event *event = data;
+
+	motion_set_icon_box(wlr_toplevel->view, event->surface, (struct wlr_box){
+		.x = event->x, .y = event->y, .width = event->width, .height = event->height,
+	});
+}
+
 static void
 handle_handle_destroy(struct wl_listener *listener, void *data)
 {
@@ -71,6 +85,7 @@ handle_handle_destroy(struct wl_listener *listener, void *data)
 	wl_list_remove(&wlr_toplevel->on.request_fullscreen.link);
 	wl_list_remove(&wlr_toplevel->on.request_activate.link);
 	wl_list_remove(&wlr_toplevel->on.request_close.link);
+	wl_list_remove(&wlr_toplevel->on.set_rectangle.link);
 	wl_list_remove(&wlr_toplevel->on.handle_destroy.link);
 
 	/* Compositor side state changes */
@@ -211,6 +226,7 @@ wlr_foreign_toplevel_init(struct wlr_foreign_toplevel *wlr_toplevel,
 	CONNECT_SIGNAL(wlr_toplevel->handle, &wlr_toplevel->on, request_fullscreen);
 	CONNECT_SIGNAL(wlr_toplevel->handle, &wlr_toplevel->on, request_activate);
 	CONNECT_SIGNAL(wlr_toplevel->handle, &wlr_toplevel->on, request_close);
+	CONNECT_SIGNAL(wlr_toplevel->handle, &wlr_toplevel->on, set_rectangle);
 	wlr_toplevel->on.handle_destroy.notify = handle_handle_destroy;
 	wl_signal_add(&wlr_toplevel->handle->events.destroy, &wlr_toplevel->on.handle_destroy);
 
