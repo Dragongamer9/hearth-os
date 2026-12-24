@@ -137,7 +137,7 @@ fn stream(a: &App) -> E<'_, Msg> {
     let lat = s.lat.total().map(|t| format!("{} ms latency · ", prp::stream::ms_words(t))).unwrap_or_default();
     let info = format!("{lat}{} ms round trip · {} {} · {} Mbps · {}", s.rtt_ms.unwrap_or(0), s.size(), s.fps, s.kbps / 1000, s.path().to_lowercase());
     let picture: E<'_, Msg> = container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into();
-    let mut layers: Vec<E<'_, Msg>> = vec![crate::desk::over_picture(picture, a.mouse_on)];
+    let mut layers: Vec<E<'_, Msg>> = vec![crate::desk::over_picture(picture, a.mouse_on && !a.menu && !a.bar_asked)];
     if a.stats_on && !a.menu {
         let mut lines = column![one(t(info.clone(), 14.0, TX))].spacing(3.0);
         if let Some(st) = s.lat.stages() {
