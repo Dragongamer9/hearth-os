@@ -33,7 +33,7 @@ Scope {
     readonly property var batt: UPower.displayDevice
     readonly property string status: [net, batt && batt.isLaptopBattery ? Math.round(batt.percentage * 100) + "%" : ""].filter(Boolean).join(" · ")
     // 1.16: from NetBtWatch.qml, when the network changes (no polling).
-    readonly property string net: NetBtWatch.netKind === "wifi" ? "Wi-Fi" : NetBtWatch.netKind === "ethernet" ? "Wired" : "Offline"
+    readonly property string net: NetBtWatch.netKind === "wifi" ? "Wi-Fi" : NetBtWatch.netKind === "ethernet" ? "Wired" : NetBtWatch.netKind === "mobile" ? "Mobile" : "Offline"
 
     component T: Text { color: F.C.text; font.family: F.font(Theme.font); textFormat: Text.PlainText; elide: Text.ElideRight }
 

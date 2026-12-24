@@ -320,7 +320,7 @@ PanelWindow {
     readonly property string battery: batt && batt.isLaptopBattery ? Math.round(batt.percentage * 100) + "%" : ""
     readonly property string initial: (Quickshell.env("USER") || "H").charAt(0).toUpperCase()
     // 1.16: from NetBtWatch.qml, when the network changes (no polling).
-    readonly property string net: NetBtWatch.netKind === "wifi" ? "Wi-Fi" : NetBtWatch.netKind === "ethernet" ? "Wired" : "Offline"
+    readonly property string net: NetBtWatch.netKind === "wifi" ? "Wi-Fi" : NetBtWatch.netKind === "ethernet" ? "Wired" : NetBtWatch.netKind === "mobile" ? "Mobile" : "Offline"
 
     // ================================================================== Home
     readonly property var recentList: F.recent(fh.library, 7, hero.game ? hero.game.id : "")

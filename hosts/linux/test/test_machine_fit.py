@@ -123,6 +123,67 @@ class Fit(unittest.TestCase):
         have = subprocess.run(['dpkg-deb', '-c', str(out)], capture_output=True, text=True, check=True).stdout
         self.assertIn('/usr/libexec/hearth-signin-bootstrap/hearth-machine-fit', have)
 
+    # The HP Chromebook "Bloog" (Celeron N4120), Dec 24, 2026: only a dummy sound output, and touch failing with -121.
+    def chromebook(self, vendor='HP', codec='DLGS7219', files=True):
+        self.pc(vendor=vendor, name='Bloog', family='Google_Octopus')
+        self.put('sys/bus/pci/devices/0000:00:0e.0/vendor', '0x8086\n')
+        self.put('sys/bus/pci/devices/0000:00:0e.0/device', '0x3198\n')
+        self.put('sys/bus/acpi/devices/%s:00/hid' % codec, codec + '\n')
+        self.put('sys/bus/acpi/devices/MX98357A:00/status', '15\n')
+        if files:
+            self.put('usr/lib/firmware/intel/sof/sof-glk.ri.xz', 'x')
+            self.put('usr/lib/firmware/intel/sof-tplg/sof-glk-da7219.tplg', 'x')
+        self.put('sys/bus/i2c/devices/i2c-GTCH7503:00/name', 'GTCH7503:00\n')
+
+    SOUND = 'etc/modprobe.d/hearth-chromebook-sound.conf'
+    WANTS = 'etc/systemd/system/multi-user.target.wants/hearth-touch-again.service'
+
+    def test_a_chromebook_gets_its_speakers_and_touch(self):
+        self.chromebook()
+        st = json.loads(self.run_fit('status'))
+        self.assertTrue(st['sound']['needed'] and not st['sound']['on'], st)
+        self.assertTrue(st['touch']['needed'], st)
+        self.assertFalse((self.r / self.SOUND).exists(), 'looking writes nothing')
+        self.assertIn('next restart', self.run_fit())
+        self.assertIn('\noptions snd-intel-dspcfg dsp_driver=3\n', (self.r / self.SOUND).read_text())
+        unit = (self.r / self.WANTS).read_text()          # (the link leads to the unit)
+        self.assertIn('Type=simple', unit)
+        self.assertNotIn('Before=', unit, 'nothing in the start waits for it')
+        self.assertIn('start --no-block hearth-touch-again.service', self.calls.read_text())
+        self.assertTrue(json.loads(self.run_fit('status'))['sound']['on'])
+        self.run_fit()                                     # an update puts the package in again
+        (self.r / self.SOUND).unlink()
+        (self.r / self.WANTS).unlink()
+        self.run_fit()
+        self.assertFalse((self.r / self.SOUND).exists(), 'taken out by the person: it stays out')
+        self.assertFalse((self.r / self.WANTS).is_symlink())
+        self.run_fit('undo')
+        self.run_fit()
+        self.run_fit('undo')
+        for f in (self.SOUND, self.WANTS, 'etc/systemd/system/hearth-touch-again.service'):
+            self.assertFalse(os.path.lexists(self.r / f), f)
+
+    def test_no_other_pc_gets_the_chromebook_parts(self):
+        def google(): self.chromebook(vendor='Google')
+        def no_files(): self.chromebook(files=False)
+        def plain_laptop(): self.pc()
+        def ordinary_speakers(): self.chromebook(codec='10EC0236')
+        def own_choice():
+            self.chromebook()
+            self.put('etc/modprobe.d/mine.conf', 'options snd-intel-dspcfg dsp_driver=1\n')
+        for make in (google, no_files, plain_laptop, ordinary_speakers, own_choice):
+            with self.subTest(make.__name__):
+                for d in ('etc', 'var', 'usr', 'sys'):
+                    shutil.rmtree(self.r / d, ignore_errors=True)
+                make()
+                out = self.run_fit()
+                self.assertFalse((self.r / self.SOUND).exists(), out)
+        shutil.rmtree(self.r / 'etc')
+        shutil.rmtree(self.r / 'var')
+        self.put('sys/bus/i2c/devices/i2c-GTCH7503:00/driver/x', '')    # its driver has it: touch works
+        self.run_fit()
+        self.assertFalse((self.r / self.WANTS).is_symlink())
+
 
 if __name__ == '__main__':
     unittest.main()
