@@ -10,7 +10,7 @@ concurrency: { group: scratch-devices-try, cancel-in-progress: true }
 env:
   # KERNEL_RUN: a run of this file whose kernel is used (empty: BUILT's, built again when what it's made from changed).
   KERNEL_RUN: ''
-  TESTS: '30-session 60-devices'
+  TESTS: '61-parts-covered 60-devices 30-session'
 jobs:
   try:
     runs-on: ubuntu-24.04
@@ -43,6 +43,8 @@ jobs:
           echo "LIBCLANG_PATH=/usr/lib/llvm-18/lib" >> "$GITHUB_ENV"
       - name: The C groundwork (only what changed)
         run: os-bases/scratch/cbase.sh out > cbase.log 2>&1 || { tail -60 cbase.log; exit 1; }; tail -5 cbase.log
+      - name: hearth-init's own tests
+        run: cargo test -q --manifest-path os-bases/scratch/init/Cargo.toml
       - name: Build
         timeout-minutes: 60
         run: |
@@ -63,4 +65,4 @@ jobs:
       - name: What the starts said
         if: ${{ !cancelled() }}
         run: for f in out/install-test/*.txt; do echo "::group::$(basename $f)"; tail -${LINES_KEPT:-150} $f | cut -c1-400; echo "::endgroup::"; done
-# run input-rights 1
+# run touch 1
