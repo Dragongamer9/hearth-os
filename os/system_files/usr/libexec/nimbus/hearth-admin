@@ -2957,6 +2957,16 @@ def user_add(name, kind):
         fail('there\'s already an account called %s' % name)
     if name in group_names():
         fail('%s is already used by the system' % name)
+    if from_scratch() and shutil.which('hearth-people'):
+        # Hearth from scratch makes its people itself: their groups (graphics, sound, printing), their folders and AppData.
+        code, out = admin_run(['hearth-people', 'add'], input=json.dumps({'name': name, 'full': fullname, 'password': password_, 'admin': admin}) + '\n')
+        try:
+            said = json.loads(out.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            said = {}
+        if code != 0 or said.get('ok') is not True:
+            fail(said.get('error') or 'couldn\'t create the account')
+        return print(json.dumps({'ok': True, 'user': name, 'admin': admin}))
     base = '/var/home' if os.path.isdir('/var/home') else '/home'
     cmd = ['useradd', '--create-home', '--home-dir', os.path.join(base, name), '--shell', '/bin/bash', '--user-group']
     if fullname:
