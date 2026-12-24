@@ -37,7 +37,7 @@ install -Dm644 "$here/../devices/nvidia/modprobe.conf" "$L/usr/lib/modprobe.d/60
 install -Dm644 "$here/../devices/nvidia/udev.rules" "$L/usr/lib/udev/rules.d/71-hearth-nvidia.rules"
 install -Dm644 "$here/../devices/nvidia/powerd.service" "$L/etc/hearth/services/nvidia-powerd.service"
 # every setting in modprobe.conf is one the driver has
-while read -r _ mod set; do for s in $set; do modinfo -p "$m/$mod.ko.xz" | grep -q "^${s%%=*}:" || { echo "$mod has no setting ${s%%=*}"; exit 1; }; done; done < <(grep '^options ' "$here/../devices/nvidia/modprobe.conf")
+while read -r _ mod set; do for s in $set; do modinfo -p "$m/$mod.ko.xz" > "$w/settings"; grep -q "^${s%%=*}:" "$w/settings" || { echo "$mod has no setting ${s%%=*}"; exit 1; }; done; done < <(grep '^options ' "$here/../devices/nvidia/modprobe.conf")
 
 # --- the programs' side, from Nvidia's own installer, only unpacked
 sh "$run" --extract-only --target "$w/run" >/dev/null; n="$w/run"
@@ -52,7 +52,7 @@ done; done
 mkdir -p "$w/all/etc" "$w/all/usr/lib" "$w/all/usr/lib32" "$L/etc"
 for r in "$root" "$L"; do for d in lib lib32; do find "$r/usr/$d" -maxdepth 1 -name '*.so*' -print0 | xargs -0 -r cp -al -t "$w/all/usr/$d/"; done; done
 cp "$root/etc/ld.so.conf" "$w/all/etc/"; /sbin/ldconfig -r "$w/all" -C /etc/ld.so.cache -f /etc/ld.so.conf 2>/dev/null; cp "$w/all/etc/ld.so.cache" "$L/etc/"
-/sbin/ldconfig -r "$w/all" -C /etc/ld.so.cache -p | grep -q libGLX_nvidia.so.0
+/sbin/ldconfig -r "$w/all" -C /etc/ld.so.cache -p > "$w/libs"; grep -q libGLX_nvidia.so.0 "$w/libs"
 
 # A folder of the layer where the system has a link (/usr/bin) would hide everything behind the link.
 (cd "$L" && find . -mindepth 1 -type d) | while read -r d; do if [ -L "$root/$d" ]; then echo "the layer has a folder $d where the system has a link"; exit 1; fi; done
