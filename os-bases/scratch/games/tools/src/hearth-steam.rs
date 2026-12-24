@@ -71,7 +71,7 @@ fn link(to: &Path, at: &Path) -> std::io::Result<()> {
 }
 
 fn tar(archive: &Path, into: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(into).map_err(|e| format!("There's no room to set Steam up in your folder: {e}"))?;
+    std::fs::create_dir_all(into).map_err(|e| format!("Steam couldn't be set up in your folder: {e}"))?;
     let s = Command::new("tar").arg("-xf").arg(archive).arg("-C").arg(into).arg("--no-same-owner").status();
     if s.is_ok_and(|s| s.success()) {
         Ok(())
@@ -105,7 +105,7 @@ fn get() -> Result<(), String> {
     }
     let url = setting(VERSIONS, "steam.url").unwrap_or_default();
     let work = home().join(".cache/hearth/steam");
-    std::fs::create_dir_all(&work).map_err(|e| format!("There's no room in your folder: {e}"))?;
+    std::fs::create_dir_all(&work).map_err(|e| format!("Steam couldn't be downloaded into your folder: {e}"))?;
     progress(5, "Downloading Steam's launcher from Valve");
     let file = work.join("steam-launcher.tar.gz");
     download(&url, &file, &sha, "Steam")?;

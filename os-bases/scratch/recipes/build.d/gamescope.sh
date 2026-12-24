@@ -37,8 +37,12 @@ fi
 if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR meson setup build --cross-file "$cross" --prefix=/usr --libdir=lib --buildtype=release --force-fallback-for=wlroots,libliftoff,vkroots $args > setup.log 2>&1; then
   echo "error: gamescope's meson setup failed:"; tail -30 setup.log; tail -25 build/meson-logs/meson-log.txt; exit 1
 fi
+# What pkg-config said about Hearth's folders has the build machine's in front of it (where Xwayland is, monitor makers'
+# names): in the finished system they're at their usual places.
+grep -rlF "$sys/usr" build --include='*.h' --include='*.c' --include='*.cpp' --include='*.hpp' | xargs -r sed -i "s#$sys/usr#/usr#g"
 if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR ninja -C build > ninja.log 2>&1; then
   echo "error: gamescope didn't build:"; grep -E -A8 'error:|FAILED:|undefined reference' ninja.log | grep -vE '^/.*hearth-g(cc|\+\+) ' | head -70; exit 1
 fi
 DESTDIR="$sys" meson install -C build --skip-subprojects --no-rebuild > install.log 2>&1 || { echo "error: gamescope didn't install:"; tail -20 install.log; exit 1; }
 test -x "$sys/usr/bin/gamescope"
+if grep -qaF "$sys/usr/bin/Xwayland" "$sys/usr/bin/gamescope" || ! grep -qaF /usr/bin/Xwayland "$sys/usr/bin/gamescope"; then echo "error: gamescope doesn't look for Xwayland at /usr/bin/Xwayland"; exit 1; fi

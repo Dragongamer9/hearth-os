@@ -529,6 +529,9 @@ fn part_checks(cmdline: &str, manager: &mut services::Manager, server: Option<&c
 }
 
 fn main() {
+    // Games and Proton open many files at once: every program may raise its own limit to 524288, as on other Linux
+    // systems (the kernel's 4096 isn't enough); what a program starts with stays 1024.
+    unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &libc::rlimit { rlim_cur: 1024, rlim_max: 524288 }) };
     if std::process::id() != 1 {
         say("not started by the kernel (I'm not PID 1): running the checks only");
     }
