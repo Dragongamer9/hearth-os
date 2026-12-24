@@ -90,6 +90,82 @@ class Api(unittest.TestCase):
         self.assertFalse(hh.tdp_info(st)['enabled'])
 
 
+# The Legion Go S and Legion Go as HHD 4.1.12 answers for them (device/legion_go/slim/controller.yml, tablet/controllers.yml,
+# plugins/outputs.yml): the emulation mode is under xinput, not controller_mode. The owner's Legion Go S, Dec 24: Settings
+# said "Handheld Daemon doesn't manage a controller here", and its controller type, layout and back buttons did nothing.
+_OUT = {'uinput': {'type': 'container', 'title': 'Xbox', 'children': {
+            'paddles_as': {'type': 'multiple', 'options': {'steam_input': 'Steam Input (Elite)', 'noob': 'Keyboard/Overlay', 'disabled': 'Disabled'}}}},
+        'dualsense': {'type': 'container', 'title': 'Dualsense', 'children': {
+            'paddles_as': {'type': 'multiple', 'options': {'steam_input': 'Steam Input (Edge)', 'touchpad': 'Touchpad Clicks'}}}}}
+_XIN = {'mode': 'uinput', 'uinput': {'paddles_as': 'noob'}, 'dualsense': {'paddles_as': 'steam_input'}}
+GOS_STATE = {'controllers': {'legion_gos': {
+    'xinput': _XIN, 'mapping': {'mode': 'windows', 'windows': {'turbo': 'disabled'}}, 'touchpad': 'disabled', 'freq': '500hz',
+    'swap_legion': False, 'nintendo_mode': False, 'select_reboots': True, 'shortcuts': True}}}
+GOS_SETTINGS = {'controllers': {'legion_gos': {'type': 'container', 'title': 'Legion Controller', 'children': {
+    'xinput': {'type': 'mode', 'title': 'Emulation Mode (X-Input)', 'modes': _OUT},
+    'swap_legion': {'type': 'bool'}, 'nintendo_mode': {'type': 'bool'}}}}}
+GO_STATE = {'controllers': {'legion_go': {'xinput': _XIN, 'imu': {'mode': 'right'}, 'swap_legion_v2': False, 'nintendo_mode': False}}}
+GO_SETTINGS = {'controllers': {'legion_go': {'type': 'container', 'title': 'Legion Controllers', 'children': {
+    'xinput': {'type': 'mode', 'modes': _OUT}, 'swap_legion_v2': {'type': 'bool'}, 'nintendo_mode': {'type': 'bool'},
+    'imu': {'type': 'mode', 'modes': {'disabled': {'title': 'Disabled'}, 'left': {'title': 'Left'}, 'right': {'title': 'Right'}, 'both': {'title': 'Both'}}}}}}}
+
+
+class LegionGo(unittest.TestCase):
+    def test_its_controller_is_found(self):
+        for st, sets, key in ((GOS_STATE, GOS_SETTINGS, 'legion_gos'), (GO_STATE, GO_SETTINGS, 'legion_go')):
+            c = hh.controllers(st, sets)
+            self.assertEqual([(d['key'], d['modeKey'], d['mode'], d['modes']) for d in c], [(key, 'xinput', 'uinput', ['uinput', 'dualsense'])])
+            self.assertIs(c[0]['nintendo'], False)
+            self.assertIn('paddles_as', c[0]['children']['dualsense'])
+            self.assertEqual(hh.page(st, sets, {})['controllers'], [c[0]['name']])
+
+    def test_settings_controller_page_works_on_it(self):
+        fake = mock.Mock(wraps=hh)
+        fake.state, fake.settings = (lambda: GOS_STATE), (lambda: GOS_SETTINGS)
+        with mock.patch.object(hc, 'hhd', lambda: fake):
+            st = hc.hhd_status()
+        self.assertTrue(st['available'])
+        self.assertIsNone(st['error'])
+        self.assertFalse(st['nintendo'])   # the layout is off now
+        self.assertIn('ds5', [t['id'] for t in st['types']])
+
+    def test_changes_go_to_its_own_keys(self):
+        d = hh.controllers(GOS_STATE, GOS_SETTINGS)[0]
+        ch = hc.hhd_changes(d, {'target': 'ds5', 'map': dict(hc.NINTENDO)}, hh.unroll(GOS_STATE), None)
+        self.assertEqual(ch, {'controllers.legion_gos.xinput.mode': 'dualsense', 'controllers.legion_gos.xinput.dualsense.paddles_as': 'touchpad',
+                              'controllers.legion_gos.nintendo_mode': True})
+        for k in ch:   # every one is a setting this device's HHD really has
+            self.assertIsNotNone(hh.setting_node(GOS_SETTINGS, k), k)
+        now = json.loads(json.dumps(GOS_STATE))
+        now['controllers']['legion_gos']['xinput']['mode'] = 'dualsense'
+        self.assertEqual(hc.hhd_changes(hh.controllers(now, GOS_SETTINGS)[0], {}, hh.unroll(now), 'uinput'), {'controllers.legion_gos.xinput.mode': 'uinput'})
+
+    def test_choosing_a_type_reaches_hhd_and_automatic_goes_back(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, {'XDG_STATE_HOME': t}):
+            fake, sent, now = mock.Mock(wraps=hh), [], json.loads(json.dumps(GOS_STATE))
+
+            def put(ch):
+                sent.append(ch)
+                for k, v in ch.items():
+                    node = now
+                    for part in k.split('.')[:-1]:
+                        node = node[part]
+                    node[k.split('.')[-1]] = v
+            fake.state, fake.settings, fake.set_state = (lambda: now), (lambda: GOS_SETTINGS), put
+            with mock.patch.object(hc, 'hhd', lambda: fake):
+                hc.hhd_apply({'target': 'ds5', 'map': {}})
+                self.assertEqual(hc.hhd_originals(), {'legion_gos': 'uinput'})
+                hc.hhd_apply({'target': '', 'map': {}})
+            self.assertEqual(now['controllers']['legion_gos']['xinput']['mode'], 'uinput')
+            self.assertEqual(len(sent), 2)
+
+    def test_back_buttons_gyro_and_legion_buttons_are_offered(self):
+        self.assertEqual([c['key'] for c in hh.extras(GOS_STATE, GOS_SETTINGS)],
+                         ['controllers.legion_gos.xinput.uinput.paddles_as', 'controllers.legion_gos.swap_legion'])
+        self.assertEqual([c['key'] for c in hh.extras(GO_STATE, GO_SETTINGS)],
+                         ['controllers.legion_go.imu.mode', 'controllers.legion_go.xinput.uinput.paddles_as', 'controllers.legion_go.swap_legion_v2'])
+
+
 class Extras(unittest.TestCase):
     def test_setting_node(self):
         self.assertEqual(hh.setting_node(SETTINGS, 'controllers.rog_ally.imu')['type'], 'bool')
