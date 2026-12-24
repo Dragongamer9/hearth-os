@@ -398,7 +398,7 @@ fn access(who: u32, want: bool) -> i32 {
     // Nor a typing keyboard's raw side, whoever made it.
     for p in in_dir("/dev", &["hidraw"]) {
         let part = format!("/sys/class/hidraw/{}/device/..", p.file_name().unwrap_or_default().to_string_lossy());
-        if read(format!("{part}/bInterfaceProtocol")).trim() == "01" && !named_rights(&p).is_empty() {
+        if read(format!("{part}/bInterfaceProtocol")).trim() == "01" && (!named_rights(&p).is_empty() || fs::metadata(&p).is_ok_and(|m| m.mode() & 0o007 != 0)) {
             println!("WRONG {} is a keyboard's raw side, and it's handed to whoever is at the PC", p.display());
             bad += 1;
         }
