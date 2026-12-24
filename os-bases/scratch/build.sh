@@ -200,6 +200,7 @@ if [ -x "$sys/usr/bin/pipewire" ] || [ -x "$sys/usr/bin/dbus-daemon" ]; then
 fi
 # The drivers hearth-init loads by itself (init/src/modules.rs) and hearth-devices for what's plugged in later.
 if [ -d "$out/modules/lib/modules" ]; then
+  for d in "$out"/modules/lib/modules/*; do [ "${d##*/}" = "$KERNEL" ] || rm -rf "${d:?}"; done  # an older kernel's, from BUILT
   mkdir -p "$root/lib/modules" && cp -a "$out/modules/lib/modules/$KERNEL" "$root/lib/modules/"  # only this kernel's: an older one's may still be beside it
 fi
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-devices" "$root/bin/hearth-devices"
