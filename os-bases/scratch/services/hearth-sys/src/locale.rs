@@ -1,5 +1,5 @@
 //! org.freedesktop.locale1: the system's language and formats (locale.conf) and the keyboard (vconsole.conf), read by the
-//! session at sign-in. /etc/locale.conf, /etc/default/locale and /etc/vconsole.conf lead to them.
+//! session at sign-in, in /etc.
 
 use crate::{auth, store};
 use zbus::message::Header;
