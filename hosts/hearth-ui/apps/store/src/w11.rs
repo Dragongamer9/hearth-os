@@ -313,7 +313,7 @@ fn side_tile<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let from = look::hex(&e.from, accent());
     let to = look::hex(&e.to, accent());
     let kicker: E<'a, Msg> = if e.test { chip_test() } else { ts(if e.tagline.is_empty() { category(e).to_uppercase() } else { e.tagline.split([':', ',', '.']).next().unwrap_or("").trim().to_uppercase() }, f(12.0), Pal::mix(Color::WHITE, from, 0.3)).into() };
-    let ver = a.seen.rel(&e.id).map(|r| format!(" {}", hearth_store::short_version(&r.version))).or_else(|| a.inst.get(&e.id).map(|i| format!(" {}", hearth_store::short_version(&i.version)))).unwrap_or_default();
+    let ver = a.seen.rel_of(e).map(|r| format!(" {}", hearth_store::short_version(&r.version))).or_else(|| a.inst.get(&e.id).map(|i| format!(" {}", hearth_store::short_version(&i.version)))).unwrap_or_default();
     let name = if e.test { e.short.trim_end_matches(" (test)").to_string() } else { format!("{}{ver}", e.short) };
     let words = column![Space::new().height(Length::Fill), kicker, tb(name, f(20.0), Color::WHITE)].spacing(z(6.0));
     let art = iced::widget::canvas(Pic { kind: pic_of(e), from, to }).width(Length::Fill).height(Length::Fill);
@@ -832,7 +832,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let st = a.state(e);
     let rel = match &st {
         State::Get(r) | State::Ready(_, r) => Some(r.clone()),
-        _ => a.seen.rel(&e.id),
+        _ => a.seen.rel_of(e),
     };
     // The card on the left
     let mut l = Column::new().push(app_icon(e, z(112.0))).push(gap(1.0, z(18.0)));
@@ -906,7 +906,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     words = words.push(ts("Description", f(18.0), tn.text)).push(t(if e.about.is_empty() { e.card.clone() } else { e.about.clone() }, f(14.0), Pal::mix(tn.text, tn.muted, 0.15)));
     let info_kv = |k: &str, v: String| -> E<'a, Msg> { column![t(k.to_string(), f(13.0), tn.muted), t(v, f(14.0), tn.text)].spacing(z(2.0)).width(Length::FillPortion(1)).into() };
     let date = rel.as_ref().map(|r| view::released(&r.date)).unwrap_or_default();
-    let mut needs = format!("{} · no password", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) });
+    let mut needs = format!("{} · {}", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) }, if e.deb.is_some() { "your admin password" } else { "no password" });
     if e.part.as_ref().map(|p| p.id == "hearth-session").unwrap_or(false) {
         needs.push_str(" · used from your next sign-in");
     }

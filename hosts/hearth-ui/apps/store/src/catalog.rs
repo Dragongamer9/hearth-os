@@ -50,6 +50,9 @@ pub struct Entry {
     pub github: String,
     pub asset: String,
     pub sums: String,
+    /// It comes only as a .deb (deb.rs). The list says so beside `asset`, which goes on naming the AppImage, so a Store
+    /// from before finds nothing to install instead of taking the .deb for one.
+    pub deb: Option<Deb>,
     /// What the AppImage is called in its folder (no version in it: an app's own updater replaces it in place).
     pub file: String,
     /// The app updates itself (Command Center): the Store installs it once and never replaces its files.
@@ -158,6 +161,27 @@ pub struct Part {
     pub system: bool,
 }
 
+/// The list's "deb": {"package": "hearth-ai", "asset": "amd64.deb", "exe": "/opt/Hearth AI/hearth-ai"}.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Deb {
+    pub package: String,
+    /// The .deb's name in the release ends with this.
+    pub asset: String,
+    /// The program it installs.
+    pub exe: String,
+}
+
+impl Deb {
+    fn from_json(v: &Value) -> Option<Deb> {
+        let (package, asset, exe) = (s(v, "package"), s(v, "asset"), s(v, "exe"));
+        let name = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '+' | '-' | '.');
+        let ok = package.len() >= 2 && package.len() <= 100 && package.chars().all(name) && package.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && asset.ends_with(".deb") && !asset.contains('/')
+            && (exe.starts_with("/opt/") || exe.starts_with("/usr/")) && !exe.ends_with('/') && !exe.split('/').any(|x| x == "..") && !exe.contains('\0');
+        ok.then_some(Deb { package, asset, exe })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pin {
     pub version: String,
@@ -248,6 +272,7 @@ impl Entry {
             kind,
             github: s(v, "github"),
             asset: { let a = s(v, "asset"); if a.is_empty() { "x86_64.AppImage".into() } else { a } },
+            deb: if kind == Kind::Install { v.get("deb").and_then(Deb::from_json) } else { None },
             sums: { let a = s(v, "sums"); if a.is_empty() { "SHA256SUMS.txt".into() } else { a } },
             file,
             self_updates: v.get("selfUpdates").and_then(Value::as_bool).unwrap_or(false),

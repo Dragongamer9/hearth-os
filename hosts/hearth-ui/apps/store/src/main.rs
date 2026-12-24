@@ -23,6 +23,7 @@ mod w11;
 
 use hearth_store::catalog::{self, Catalog, Entry, Kind};
 use hearth_store::check;
+use hearth_store::deb;
 use hearth_store::files::{self, Check, Installed};
 use hearth_store::net::{self, Cancel, Fail};
 use hearth_store::parts;
@@ -582,7 +583,7 @@ impl App {
                 None => State::Coming,
             },
             Kind::Install => {
-                let rel = self.seen.rel(&e.id);
+                let rel = self.seen.rel_of(e);
                 match (self.inst.get(&e.id), rel) {
                     (Some(i), Some(r)) if app_newer(&r.version, &i.version, &e.old_numbers_up_to) => State::Ready(i.clone(), r),
                     (Some(i), _) => State::UpToDate(i.clone()),
@@ -730,6 +731,14 @@ impl App {
         let mut tasks = Vec::new();
         for e in self.cat.apps.iter().filter(|e| e.kind == Kind::Install) {
             let Some(i) = self.inst.get(&e.id).cloned() else { continue };
+            if i.deb {
+                // A .deb whose old AppImage stayed (it hadn't opened yet when it was installed): it goes once it's open.
+                if deb::old_here(e) {
+                    let e2 = e.clone();
+                    tasks.push(Task::perform(net::off(move || deb::drop_old(&e2)), |_| Msg::Tick));
+                }
+                continue;
+            }
             if files::previous_file(e).exists() {
                 let e2 = e.clone();
                 tasks.push(Task::perform(net::off(move || {
@@ -741,7 +750,7 @@ impl App {
             if !files::changed_since(e, &i) {
                 continue;
             }
-            let (e2, rel) = (e.clone(), self.seen.rel(&e.id));
+            let (e2, rel) = (e.clone(), self.seen.rel_of(e));
             let id = e.id.clone();
             tasks.push(Task::perform(
                 net::off(move || {
@@ -878,7 +887,7 @@ impl App {
 
     fn demo_job(&mut self, id: &str, frac: f32) {
         let Some(e) = self.entry(id).cloned() else { return };
-        let rel = self.seen.rel(id).unwrap_or_default();
+        let rel = self.seen.rel_of(&e).unwrap_or_default();
         let total = rel.size.max(1);
         let from = self.inst.get(id).map(|i| i.version.clone()).unwrap_or_default();
         self.job = Some(Job {
@@ -913,7 +922,7 @@ impl App {
         if e.kind == Kind::Store {
             return Task::done(Msg::PartGet(id.to_string()));
         }
-        let Some(rel) = self.seen.rel(id) else {
+        let Some(rel) = self.seen.rel_of(&e) else {
             self.say(format!("{} has no release to install yet.", e.name), true);
             return Task::none();
         };
@@ -923,6 +932,10 @@ impl App {
         }
         if rel.sha256.len() != 64 {
             self.say(format!("{} {}'s release has no SHA-256 list, so the Store won't install it.", e.name, rel.version), true);
+            return Task::none();
+        }
+        if e.deb.is_some() && signin_locked() {
+            self.say(SIGNIN_LOCKED, true);
             return Task::none();
         }
         let from = self.inst.get(id).map(|i| i.version.clone()).unwrap_or_default();
@@ -1810,6 +1823,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let e2 = e.clone();
             return Task::perform(
                 net::off(move || -> Result<bool, String> {
+                    if e2.deb.is_some() {
+                        return deb::install(&e2, &j.rel);
+                    }
                     let kept = files::put_in_place(&e2, &files::part_file(&e2)).map_err(|x| format!("Couldn't put it in place ({x}). The version before is still there."))?;
                     files::record(&e2, &j.rel.version, &j.rel.sha256, j.rel.size, &j.rel.url, &j.rel.page).map_err(|x| x.to_string())?;
                     files::write_menu(&e2).map_err(|x| format!("Installed, but its menu entry couldn't be written ({x}). Check and repair can write it."))?;
@@ -1828,7 +1844,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         j.step = 4;
                         j.kept = kept;
                     }
-                    if j.was_running {
+                    // A .deb taking over from its AppImage is opened to see that it works: only then does the old one go.
+                    if j.was_running || (e.deb.is_some() && kept) {
                         files::start(&e);
                         // It has started fine when it's still running after 8 s: then the version before goes.
                         let e2 = e.clone();
@@ -1836,6 +1853,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                             async move {
                                 run::after(8000).await;
                                 net::off(move || {
+                                    if e2.deb.is_some() {
+                                        return if deb::old_here(&e2) { deb::drop_old(&e2) } else { !files::running(&e2).is_empty() };
+                                    }
                                     let ok = !files::running(&e2).is_empty();
                                     if ok {
                                         files::drop_previous(&e2);
@@ -1852,9 +1872,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 }
             }
         }
-        Msg::Started(_) => {
+        Msg::Started(ok) => {
+            let kept = a.job.as_ref().map(|j| j.kept).unwrap_or(false);
             if let Some(j) = a.job.as_mut() {
                 j.step = 5;
+                // the one from before went once the new one stayed open
+                j.kept = kept && !ok;
+            }
+            if let Some((_, e)) = a.job_entry().filter(|(_, e)| kept && !ok && e.deb.is_some()) {
+                a.say(format!("{} is installed, but it didn't stay open. The version from before is still here: open {} again, and the old one goes once it works.", e.name, e.name), true);
             }
             a.focus = "open".into();
             // Update all: the next one.
@@ -1891,6 +1917,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.say("You're offline: the repair downloads the same version again, so it waits until you're back online.", true);
                 return Task::none();
             }
+            if i.deb && signin_locked() {
+                a.say(SIGNIN_LOCKED, true);
+                return Task::none();
+            }
             if let Some(r) = a.repair.as_mut() {
                 r.fixing = true;
                 r.said.clear();
@@ -1906,6 +1936,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         let part = files::part_file(&e);
                         net::download(&i.url, &part, &cancel).map_err(|f| format!("The download stopped: {} Nothing was changed.", f.words()))?;
                         files::check_download(&part, &i.sha256)?;
+                        if e.deb.is_some() && i.deb {
+                            let rel = Rel { version: i.version.clone(), url: i.url.clone(), size: i.size, sha256: i.sha256.clone(), page: i.page.clone(), ..Default::default() };
+                            if !files::close(&e, 20) {
+                                let _ = std::fs::remove_file(&part);
+                                return Err(format!("{} didn't close, so nothing was changed. Close it and try again.", e.name));
+                            }
+                            deb::install(&e, &rel)?;
+                            return Ok(format!("{} {} is put back as it was released. Its settings weren't touched.", e.name, i.version));
+                        }
                         files::put_in_place(&e, &part).map_err(|x| x.to_string())?;
                         files::drop_previous(&e);
                         files::record(&e, &i.version, &i.sha256, i.size, &i.url, &i.page).map_err(|x| x.to_string())?;
@@ -1965,6 +2004,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let Some(d) = a.dlg.take() else { return Task::none() };
             let Some(e) = a.entry(&d.id).cloned() else { return Task::none() };
             let id = d.id.clone();
+            if a.inst.get(&id).map(|i| i.deb).unwrap_or(false) && signin_locked() {
+                a.say(SIGNIN_LOCKED, true);
+                return Task::none();
+            }
             if e.kind == Kind::Store {
                 return Task::perform(net::off(move || parts::store_uninstall(&e, d.keep).map(|v| v.len())), move |r| Msg::Uninstalled(id.clone(), r.unwrap_or(Err("it stopped".into()))));
             }
@@ -1983,6 +2026,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             match r {
                 Ok(0) => a.say(format!("{name} was uninstalled. Its settings and data are still in your home folder."), false),
                 Ok(_) => a.say(format!("{name} was uninstalled, and its settings and data are in the Trash."), false),
+                Err(s) if a.inst.get(&id).map(|i| i.deb).unwrap_or(false) => a.say(format!("{name} wasn't uninstalled: {s}"), true),
                 Err(s) => a.say(format!("{name} couldn't be uninstalled completely: {s}"), true),
             }
             return t;
@@ -1994,12 +2038,13 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::ShowFiles(id) => {
             a.menu = false;
             let store = a.entry(&id).filter(|e| e.kind == Kind::Store).and_then(|e| e.part.as_ref()).and_then(|p| parts::copy_dir(&p.id));
-            let d = store.unwrap_or_else(|| paths::app_dir(&id));
+            let system = a.entry(&id).filter(|_| a.inst.get(&id).map(|i| i.deb).unwrap_or(false)).and_then(|e| e.deb.as_ref()).and_then(|d| deb::program(d).parent().map(|p| p.to_path_buf()));
+            let d = store.or(system).unwrap_or_else(|| paths::app_dir(&id));
             run::detached(&["xdg-open", &d.to_string_lossy()]);
         }
         Msg::ReleasePage(id) => {
             a.menu = false;
-            let page = a.inst.get(&id).map(|i| i.page.clone()).filter(|p| !p.is_empty()).or_else(|| a.seen.rel(&id).map(|r| r.page).filter(|p| !p.is_empty()));
+            let page = a.inst.get(&id).map(|i| i.page.clone()).filter(|p| !p.is_empty()).or_else(|| a.entry(&id).and_then(|e| a.seen.rel_of(e)).map(|r| r.page).filter(|p| !p.is_empty()));
             let gh = a.entry(&id).map(|e| e.github.clone()).unwrap_or_default();
             // A Store app's release is its part's (…/releases/download/<tag>/<file> → …/releases/tag/<tag>).
             let part_page = a.entry(&id).filter(|e| e.kind == Kind::Store).and_then(|e| e.part.as_ref()).and_then(|p| {
