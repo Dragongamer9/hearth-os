@@ -182,7 +182,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -skin 1080x1920
           disable-animations: true
           # "[match pictures]" in the commit's words: only Hearth's own look's (a few minutes instead of half an hour)
-          script: SHOTS="${{ contains(github.event.head_commit.message, '[match pictures]') && 'match' || 'all' }}" bash hosts/android/truck/tools/pictures.sh apk/hearth-truck-debug.apk pictures
+          script: SHOTS="${{ contains(github.event.head_commit.message, '[picker pictures]') && 'picker' || contains(github.event.head_commit.message, '[match pictures]') && 'match' || 'all' }}" bash hosts/android/truck/tools/pictures.sh apk/hearth-truck-debug.apk pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: hearth-truck-pictures, path: pictures }

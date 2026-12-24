@@ -41,8 +41,13 @@ adb shell settings put secure immersive_mode_confirmations confirmed || true
 gone=0
 running() { # name
   adb shell pidof $pkg >/dev/null 2>&1 && return 0
-  local why; why=$(adb logcat -b crash -d 2>/dev/null | grep -v "^-----" | tail -40 | tr -d '\r' | cut -c1-220 | tr '\n' '|' | sed 's/%/%25/g; s/|/%0A/g')
-  echo "::error title=Hearth Truck wasn't running ($1)::${why:-no crash written: the system closed it}"
+  # Android's own reason (too slow, out of memory, a crash) and, when it was stuck, where the app's main thread was
+  local why; why=$( { adb shell dumpsys activity exit-info $pkg 2>/dev/null | grep -E "reason=|description=|pss=" | grep -v "FORCE STOP\|USER REQUESTED" | head -4
+      adb logcat -b crash -d 2>/dev/null | grep -v "^-----" | tail -25
+      adb logcat -b events -d 2>/dev/null | grep -E "am_anr|am_kill|am_crash|am_proc_died" | grep "$pkg" | tail -4
+      adb root >/dev/null 2>&1; adb wait-for-device; adb shell 'f=$(ls -t /data/anr/* 2>/dev/null | head -1); [ -n "$f" ] && grep -A45 "\"main\" prio" "$f" | grep -E "main|  at "' 2>/dev/null | head -45
+    } | tr -d '\r' | cut -c1-190 | head -90 | tr '\n' '|' | sed 's/%/%25/g; s/|/%0A/g')
+  echo "::error title=Hearth Truck wasn't running ($1)::${why:-no reason written}"
   adb logcat -b crash -c 2>/dev/null || true
   gone=$((gone + 1)); return 1
 }
@@ -57,6 +62,15 @@ nl() { # name page [extra am args...]
   running "$name" || true
   echo "new-$name: $(stat -c %s "$out/new-$name.png") bytes"
 }
+# "[picker pictures]" in the commit's words: only the look and layout picker (every layout and bar as a small picture), the
+# heaviest page there is, in the looks it's opened from
+if [ "${SHOTS:-all}" = picker ]; then
+  WAIT=14 nl match-picker-arcade Style --ez demo true --es layout hearth --es hearth arcade
+  WAIT=14 nl match-picker-glass Style --ez demo true --es layout hearth --es hearth glass
+  WAIT=14 nl match-picker-own Style --ez demo true --es layout drive --es hearth own
+  WAIT=14 nl match-home-glass Main --ez demo true --es layout hearth --es hearth glass
+  [ "$gone" = 0 ]; exit
+fi
 # Hearth's own look (docs/mockups/hearth-truck-match-hearth): the home, search and quick settings, and Settings in each
 # look, then every older layout in Arcade and Glass, and Hearth's bar over an older layout
 for k in arcade glass solid; do
