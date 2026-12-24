@@ -326,8 +326,8 @@ fn page_targets(a: &App) -> Vec<Target> {
 }
 
 pub fn first_target(a: &App) -> String {
-    // (with the mouse and keyboard, a page starts where it always did; with a controller, on what needs you)
-    targets(a).iter().find(|t| a.pad || t.id != "signin-strip").map(|t| t.id.clone()).unwrap_or_default()
+    // (a page starts where it always did; Up goes to "Session isn't used yet")
+    targets(a).iter().find(|t| t.id != "signin-strip").map(|t| t.id.clone()).unwrap_or_default()
 }
 
 /// A download's size, worded as the mockups word it: "about 120 MB" for an app the Store installs and updates,

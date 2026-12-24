@@ -1,6 +1,6 @@
 # "Session isn't used yet" (Dec 24, 2026: an HP Chromebook had the Store's Session for a night, never used it, and nothing
-# said why): the Store's home, updates and Hearth parts with Session on this PC and sign-in not set up, with the mouse and
-# the controller, at 100 % and 150 %; its page with the question open; the same PC without Session (no card). The
+# said why): the Store's home, updates and Hearth parts with Session on this PC and sign-in not set up, with the card's
+# button picked (as a controller or the keyboard does), at 100 % and 150 %; its page with the question open; the same PC without Session (no card). The
 # pretend Session says this Chromebook's speakers and touchscreen need setting up. Nothing here is released.
 SF=/tmp/store-fixture
 [ -f "$SF/catalog.json" ] || python3 "$ROOT/.github/scripts/hearth-store-fixture.py" "$SF" "$ROOT/os/system_files/usr/share/hearth/store/catalog.json" || echo "::error title=store fixture::it couldn't be made"
@@ -45,8 +45,7 @@ run store-session-2-updates hearth-store 0 "$BIN/hearth-store-app" --page update
 run store-session-3-parts hearth-store 0 "$BIN/hearth-store-app" --page parts
 run store-session-4-question hearth-store 0 "$BIN/hearth-store-app" --app part-hearth-session --show signin
 run store-session-5-page hearth-store 0 "$BIN/hearth-store-app" --app part-hearth-session
-run store-session-6-controller hearth-store 0 "$BIN/hearth-store-app" --controller
-run store-session-7-controller-updates hearth-store 0 "$BIN/hearth-store-app" --controller --page updates
+run store-session-6-focus hearth-store 0 "$BIN/hearth-store-app" --page updates --focus signin-strip
 swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
 run store-session-8-updates-150 hearth-store 0 "$BIN/hearth-store-app" --page updates
 swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.3
