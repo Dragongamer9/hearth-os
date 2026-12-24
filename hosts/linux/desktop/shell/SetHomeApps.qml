@@ -24,7 +24,7 @@ SetPage {
     property string rolling: ""       // "<id>/<file>" while Roll back asks to be pressed again
     function ago(t) {
         const d = new Date(t * 1000), n = new Date();
-        const hm = Qt.formatTime(d, "hh:mm");
+        const hm = Settings.timeOfDay(d);
         if (d.toDateString() === n.toDateString()) return "today " + hm;
         const y = new Date(n.getTime() - 86400000);
         if (d.toDateString() === y.toDateString()) return "last night " + hm;

@@ -42,11 +42,41 @@ fn same_day(a: Tm, b: Tm) -> bool {
     a.year == b.year && a.mon == b.mon && a.day == b.day
 }
 
-/// 3:42 PM
+/// The person's 24-hour clock (Settings › Date & time, desktop.json `clock24`), looked at again every 2 seconds.
+fn clock24() -> bool {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static SEEN: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, on)) = seen.filter(|(at, _)| at.elapsed() < Duration::from_secs(2)) {
+        return on;
+    }
+    let on = std::fs::read(crate::theme::desktop_json()).ok().map(|b| wants24(&b)).unwrap_or(false);
+    *seen = Some((Instant::now(), on));
+    on
+}
+
+fn wants24(desktop: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(desktop).ok().and_then(|v| v.get("clock24")?.as_bool()).unwrap_or(false)
+}
+
+/// 3:42 PM, or 15:42 with the 24-hour clock
 pub fn clock(ts: i64) -> String {
     let t = local(ts);
-    let h = if t.hour % 12 == 0 { 12 } else { t.hour % 12 };
-    format!("{}:{:02} {}", h, t.min, if t.hour < 12 { "AM" } else { "PM" })
+    clock_at(t.hour, t.min)
+}
+
+/// The same for an hour (0-23) and a minute that are known already.
+pub fn clock_at(hour: i32, min: i32) -> String {
+    clock_as(hour, min, clock24())
+}
+
+fn clock_as(hour: i32, min: i32, h24: bool) -> String {
+    if h24 {
+        return format!("{hour:02}:{min:02}");
+    }
+    let h = if hour % 12 == 0 { 12 } else { hour % 12 };
+    format!("{}:{:02} {}", h, min, if hour < 12 { "AM" } else { "PM" })
 }
 
 /// Nov 12
@@ -99,4 +129,24 @@ pub fn month(m: usize) -> &'static str {
 pub fn hms(secs: f64) -> String {
     let s = secs.max(0.0) as u64;
     format!("{}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn twelve_and_twenty_four_hours() {
+        assert_eq!(clock_as(0, 38, false), "12:38 AM");
+        assert_eq!(clock_as(12, 5, false), "12:05 PM");
+        assert_eq!(clock_as(21, 40, false), "9:40 PM");
+        assert_eq!(clock_as(0, 38, true), "00:38");
+        assert_eq!(clock_as(21, 40, true), "21:40");
+    }
+
+    #[test]
+    fn the_setting_or_12_hours() {
+        assert!(wants24(br#"{"clock24": true}"#));
+        assert!(!wants24(br#"{"clock24": false}"#) && !wants24(b"{}") && !wants24(b"{ broken"));
+    }
 }

@@ -49,7 +49,7 @@ pub fn load(paths: Vec<(String, i64)>, max: u32) -> impl Future<Output = Vec<Thu
     async move { rx.await.unwrap_or_default() }
 }
 
-/// "Nov 10, 23:55" from a JPEG's EXIF date ("2026:11:10 23:55:01"), or "".
+/// "Nov 10, 11:55 PM" from a JPEG's EXIF date ("2026:11:10 23:55:01"), or "".
 pub fn exif_taken(path: &str) -> String {
     let low = path.to_lowercase();
     if !(low.ends_with(".jpg") || low.ends_with(".jpeg")) {
@@ -77,7 +77,7 @@ pub fn exif_taken(path: &str) -> String {
             let y = num(0, 4) as i32;
             let this_year = hearth_ui::time::local(hearth_ui::time::now()).year;
             return if y == this_year {
-                format!("{} {}, {}:{}", months[m - 1], num(8, 2), &s[11..13], &s[14..16])
+                format!("{} {}, {}", months[m - 1], num(8, 2), hearth_ui::time::clock_at(num(11, 2) as i32, num(14, 2) as i32))
             } else {
                 format!("{} {}, {}", months[m - 1], num(8, 2), y)
             };
