@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 313,
+  "serial": 314,
   "apps": [
     {
       "id": "command-center",
@@ -1776,17 +1776,18 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.13",
+        "version": "1.18.14",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.13/hearth-session-1.18.13.tar.gz",
-        "sha256": "d22954411452bb82006a2fecc322a0de89e2a0e9ad72ff85e11afbf4f5442352",
-        "size": 2820539,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.14/hearth-session-1.18.14.tar.gz",
+        "sha256": "b08ff4b7cc7c820f9c5169e905d67e26371bce4ef562fea3a547d6cd4d12a8f5",
+        "size": 2833988,
         "notes": [
-          "Dwell click works on Hearth's desktop: rest the pointer and it clicks (Settings › Accessibility)",
-          "Extra mouse buttons can be another click, a key or a shortcut (Settings › Mouse & touchpad)",
-          "Handheld Daemon goes off by itself on a PC that isn't a handheld, saving about 4% of the processor: Store › Session › Update sign-in",
-          "Sign out and in again to use it"
+          "Windows open, close, minimize, maximize and snap with smooth animations when Firebox is on",
+          "Float any window on top as a small video: right-click its title bar, or Super+Shift+V",
+          "A browser's picture-in-picture floats on top by itself",
+          "Animations are off during full-screen games and without a graphics card",
+          "Sign out and back in to start it"
         ]
       },
       "group": "gamemode",
