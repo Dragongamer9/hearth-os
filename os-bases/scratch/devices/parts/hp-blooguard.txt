@@ -1,0 +1,17 @@
+# HP Chromebook x360 14a/14b (board BLOOGUARD, Google "octopus"), Intel Celeron N4120 (Gemini Lake), 4 GB, eMMC: a friend of the
+# owner's. "log" is hearth-logs DPDY-UW96-25 (Dec 24, 2026); "coreboot" is what its firmware's source says this board can have.
+pci:v00008086d00003185sv00000000sd00000000bc03sc00i00 | Intel UHD Graphics 600 (i915) | log
+pci:v00008086d00003198sv00000000sd00000000bc04sc01i00 | sound processor (snd_sof_pci_intel_apl) | coreboot; at 00:0e.0 in the log
+acpi:MX98357A: | speakers' amplifier (snd_soc_max98357a) | coreboot
+acpi:DLGS7219: | headphones, Dialog (snd_soc_da7219), or the next one | coreboot
+acpi:10EC5682: | headphones, Realtek (snd_soc_rt5682_i2c) | coreboot
+acpi:GTCH7503:PNP0C50: | touchscreen, G2Touch (i2c_hid_acpi) | log (answered, then failed)
+acpi:GDIX0000:PNP0C50: | touchscreen, Goodix: listed, not in every one (i2c_hid_acpi) | coreboot
+acpi:ELAN0001: | touchscreen, Elan: listed, not in this one (elants_i2c) | log
+acpi:ELAN0000: | touchpad, Elan (elan_i2c) | coreboot
+pci:v00008086d000031CCsv00000000sd00000000bc08sc05i01 | its drive, eMMC (sdhci-pci) | model
+pci:v00008086d000031DCsv00008086sd00000034bc02sc80i00 | Wi-Fi, Intel 9560 (iwlwifi) | model
+usb:v8087p0AAAd0002dcE0dsc01dp01icE0isc01ip01in00 | Bluetooth, Intel (btusb) | model
+acpi:GOOG0004: | the small processor: battery, USB-C, sensors (cros_ec_lpcs) | model
+acpi:GOOG0002: | the keyboard's light (cros_kbd_led_backlight) | model
+acpi:GOOG0006: | folded over to a tablet (chromeos_tbmc) | model

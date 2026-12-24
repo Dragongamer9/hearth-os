@@ -24,7 +24,8 @@ if [ ! -d "$keep" ] || [ ! -s "$out/ucode.img" ]; then
   v="$(get wireless-regdb 2)"; fetch "https://cdn.kernel.org/pub/software/network/wireless-regdb/wireless-regdb-$v.tar.xz" "$(get wireless-regdb 3)" regdb.txz
   v="$(get intel-ucode 2)"; fetch "https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files/archive/refs/tags/microcode-$v.tar.gz" "$(get intel-ucode 3)" ucode.tgz
   v="$(get alsa-ucm-conf 2)"; fetch "https://github.com/alsa-project/alsa-ucm-conf/archive/refs/tags/v$v.tar.gz" "$(get alsa-ucm-conf 3)" ucm.tgz
-  for a in sof regdb ucode ucm; do mkdir -p "x-$a"; tar xf $a.t?z -C "x-$a" --strip-components=1; done
+  v="$(get alsa-ucm-cros 2)"; fetch "https://github.com/WeirdTreeThing/alsa-ucm-conf-cros/archive/$v.tar.gz" "$(get alsa-ucm-cros 3)" cros.tgz
+  for a in sof regdb ucode ucm cros; do mkdir -p "x-$a"; tar xf $a.t?z -C "x-$a" --strip-components=1; done
   # What this kernel's drivers ask for by name, so that of Intel's Wi-Fi only the versions it can use are carried.
   find "$out/modules" -name 'iwl*.ko*' -print0 | xargs -0 -r -n1 modinfo -F firmware 2>/dev/null | sort -u > asked || true
   python3 -I "$here/devices/firmware-pick.py" "$work/linux-firmware-$ver" "$here/firmware.list" "$keep.part" asked
@@ -40,6 +41,9 @@ if [ ! -d "$keep" ] || [ ! -s "$out/ucode.img" ]; then
   done
   find "$keep.part" -xtype l -print -delete | sed "s,^$keep.part/,left out a link to nothing: ," | head -20
   mkdir -p "$keep.part/.ucm"; cp -a x-ucm/ucm2 "$keep.part/.ucm/"; cp x-ucm/LICENSE "$keep.part/.ucm/" 2>/dev/null || true
+  # Chromebooks' own: what ALSA doesn't have, and a Gemini Lake one's microphones, which are two, not four.
+  cp -a x-cros/ucm2/. "$keep.part/.ucm/ucm2/"; cp x-cros/LICENSE "$keep.part/.ucm/ucm2/LICENSE.cros"
+  rm -rf "$keep.part/.ucm/ucm2/conf.d/sof-glkda7219ma"; cp -a x-cros/overrides/sof-glkda7219ma "$keep.part/.ucm/ucm2/conf.d/"
   # The processors' fixes, the way the kernel looks for them in the first start-up image. Intel's for servers are left out.
   m="$work/early/kernel/x86/microcode"; mkdir -p "$m"
   for f in x-ucode/intel-ucode/*; do
@@ -55,4 +59,11 @@ cp -a "$keep"/. "$dest/"
 # The sound cards' wiring goes where ALSA reads it.
 root="$(cd "$dest/../.." && pwd)"
 mkdir -p "$root/usr/share/alsa" && rm -rf "$root/usr/share/alsa/ucm2" && mv "$dest/.ucm/ucm2" "$root/usr/share/alsa/ucm2" && rm -rf "$dest/.ucm"
+# A Gemini Lake Chromebook's speakers (the first real PC, an HP BLOOGUARD): each file its driver asks for, by name.
+for f in intel/sof/community/sof-glk.ri intel/sof-tplg/sof-glk-da7219.tplg intel/sof-tplg/sof-glk-rt5682.tplg; do
+  [ -s "$dest/$f.xz" ] || { echo "::error title=Firmware::$f is missing"; exit 1; }
+done
+for f in sof-glkda7219ma sof-glkrt5682ma; do
+  [ -s "$root/usr/share/alsa/ucm2/conf.d/$f/$f.conf" ] || { echo "::error title=Firmware::the sound profile $f is missing"; exit 1; }
+done
 echo "::notice title=Firmware::linux-firmware $ver and SOF $(get sof-bin 2): $(find "$dest" -type f | wc -l) files, $(du -sh "$dest" | cut -f1) (biggest: $(du -s --block-size=M "$dest"/* | sort -rn | head -8 | awk '{n=split($2,a,"/"); printf "%s %s, ", a[n], $1}')); processors' fixes $(du -h "$out/ucode.img" | cut -f1)"

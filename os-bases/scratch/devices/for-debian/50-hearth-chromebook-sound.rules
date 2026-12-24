@@ -1,0 +1,4 @@
+# Chromebooks: the speakers hang off Intel's sound processor (SOF). The kernel knows a Chromebook by its maker being "Google"; HP's
+# firmware says "HP", so the plain driver took the chip and only HDMI was left. The setting has to be there before 80-drivers.rules
+# loads the sound driver. Gemini Lake to Panther Lake, on a Chromebook's own firmware only.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x3198|0x9dc8|0x02c8|0x06c8|0x34c8|0x4dc8|0xa0c8|0x51c8|0x51c9|0x51ca|0x51cb|0x51cc|0x51cd|0x54c8|0x7e28|0xa828|0xe428", ATTR{[dmi/id]bios_version}=="Google_*", RUN+="/sbin/modprobe snd_intel_dspcfg dsp_driver=3"
