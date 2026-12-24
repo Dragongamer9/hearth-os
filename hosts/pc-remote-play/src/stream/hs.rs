@@ -383,6 +383,7 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
     // What the PC says while playing.
     {
         let ended = ended.clone();
+        let ptx = tx.clone();
         std::thread::Builder::new().name("hs-control".into()).spawn(move || {
             let _ = reader.get_ref().set_read_timeout(None);
             loop {
@@ -409,7 +410,7 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
                             break;
                         }
                     }
-                    Ok(Some(Msg::Pointer { game })) => tx.send(Event::Pointer(game)),
+                    Ok(Some(Msg::Pointer { game })) => ptx.send(Event::Pointer(game)),
                     Ok(Some(Msg::Bitrate { kbps })) => crate::log(&format!("Hearth Stream: the PC moved to {kbps} kbps")),
                     Ok(Some(Msg::Bye)) => {
                         over(&ended, Over::Bye);
