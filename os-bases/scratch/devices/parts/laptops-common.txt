@@ -1,0 +1,16 @@
+# Parts many laptops and handhelds have that the owner's own lists don't name
+acpi:CSC3551: | two Cirrus amplifiers in one (ROG Ally, Legion, ROG, HP: serial_multi_instantiate) | model
+acpi:PNP0C0D: | lid | model
+acpi:PNP0C0A: | battery | model
+acpi:PNP0C14: | makers' own keys and settings over WMI | model
+wmi:603E9613-EF25-4338-A3D0-C46177516DB7 | screen brightness with two graphics cards (nvidia_wmi_ec_backlight) | model
+acpi:HPQ6001: | airplane-mode key (wireless_hotkey) | model
+pci:v00008086d00002725sv00008086sd00000024bc02sc80i00 | Wi-Fi 6E, Intel AX210 (iwlwifi) | model
+pci:v00008086d0000272Bsv00008086sd000000F4bc02sc80i00 | Wi-Fi 7, Intel BE200 (iwlwifi) | model
+pci:v000014C3d00000616sv000014C3sd00000000bc02sc80i00 | Wi-Fi 6E, MediaTek MT7922 (mt7921e) | model
+pci:v000014C3d00007925sv000014C3sd00000000bc02sc80i00 | Wi-Fi 7, MediaTek MT7925 (mt7925e) | model
+pci:v000010ECd0000C852sv000010ECsd00000000bc02sc80i00 | Wi-Fi 6E, Realtek RTL8852CE (rtw89_8852ce) | model
+pci:v000010ECd0000C822sv000010ECsd00000000bc02sc80i00 | Wi-Fi 5, Realtek RTL8822CE (rtw88_8822ce) | model
+pci:v000017CBd00001103sv000017CBsd00000000bc02sc80i00 | Wi-Fi 6E, Qualcomm WCN6855 (ath11k_pci) | model
+usb:v8087p0032d0000dcE0dsc01dp01icE0isc01ip01in00 | Bluetooth, Intel AX210 (btusb) | model
+usb:v0489pE0CDd0000dcEFdsc02dp01icE0isc01ip01in00 | Bluetooth, MediaTek MT7922 (btusb) | model

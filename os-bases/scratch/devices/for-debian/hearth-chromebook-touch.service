@@ -1,0 +1,13 @@
+[Unit]
+Description=Hearth: a Chromebook's touchscreen
+ConditionPathExists=/sys/bus/i2c/drivers_probe
+# Once the drivers have looked for their parts. Nothing waits for it.
+After=systemd-udev-settle.service multi-user.target
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/nimbus/hearth-chromebook-touch
+
+[Install]
+WantedBy=graphical.target

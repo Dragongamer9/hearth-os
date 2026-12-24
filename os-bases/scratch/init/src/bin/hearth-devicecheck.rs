@@ -233,7 +233,7 @@ fn kernel(c: &mut Check) {
     let taint = read("/proc/sys/kernel/tainted").parse::<u64>().unwrap_or(u64::MAX);
     c.is(taint & ((1 << 13) | (1 << 7) | (1 << 9)) == 0, &format!("no driver without a signature, no kernel trouble (tainted: {taint})"));
     c.is(Path::new("/proc/config.gz").exists(), "the kernel tells how it was made");
-    for m in ["zram", "tun", "wireguard", "nf_tables", "mac80211_hwsim", "hci_vhci", "xpad", "hid_playstation", "ntfs3", "xfs", "cifs", "nfs", "kvm", "snd_sof_pci_intel_tgl", "amdgpu", "nouveau", "xe"] {
+    for m in ["zram", "tun", "wireguard", "nf_tables", "mac80211_hwsim", "hci_vhci", "xpad", "hid_playstation", "ntfs3", "xfs", "cifs", "nfs", "kvm", "snd_sof_pci_intel_tgl", "snd_sof_pci_intel_apl", "snd_soc_sof_da7219", "snd_soc_sof_rt5682", "elants_i2c", "cros_ec_lpcs", "serial_multi_instantiate", "nvidia_wmi_ec_backlight", "amdgpu", "nouveau", "xe"] {
         let there = Path::new("/sys/module").join(m).exists() || out("/sbin/modprobe", &["--check", m]).contains("is here");
         c.is(there, &format!("the driver {m} is in this kernel"));
     }
