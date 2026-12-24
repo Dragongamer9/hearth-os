@@ -25,6 +25,15 @@ jobs:
           [ ! -e /dev/kvm ] || sudo chmod 666 /dev/kvm
       - run: os-bases/scratch/toolchain.sh out | tail -2
       - run: os-bases/scratch/cbase.sh out > cbase.log 2>&1 || { tail -60 cbase.log; exit 1; }
+      - name: Nothing is left from before the compiler was mended
+        run: |
+          grep -a "flac" cbase.log | tail -5; s=out/sysroot/usr/lib; ls -la $s/libFLAC.so*
+          if ! grep -qs __stack_chk_guard $s/libFLAC.so.14*; then echo "FLAC is right"; exit 0; fi
+          printf '#include <string.h>\nint f(char *v){char b[64]; strcpy(b, v); return b[0];}\n' > t.c
+          for o in "-O2" "-O2 -fstack-protector-strong" "-O2 -fstack-protector-strong -fPIC" "-O2 -fstack-protector-strong -mavx2 -fPIC"; do out/bin/hearth-gcc $o -S t.c -o t.s; echo "$o: $(grep -c 'fs:40' t.s) through the thread, $(grep -c __stack_chk_guard t.s) through the name"; done
+          curl -fsSL https://downloads.xiph.org/releases/flac/flac-1.5.0.tar.xz | tar -xJ; cd flac-1.5.0
+          PATH=$GITHUB_WORKSPACE/out/toolchain/bin:$PATH CC=$GITHUB_WORKSPACE/out/bin/hearth-gcc CXX=$GITHUB_WORKSPACE/out/bin/hearth-g++ ./configure --host=x86_64-hearth-linux-gnu --disable-static --disable-programs --disable-examples --disable-cpplibs --disable-doxygen-docs | grep -iE "stack|ssp|guard"
+          make -j4 V=1 > m.log 2>&1 || tail -5 m.log; grep -m1 -E 'hearth-gcc.* -c ' m.log | cut -c1-900; for f in $(find . -name '*.o'); do grep -qs __stack_chk_guard $f && echo "$f has it"; done; grep -E 'libFLAC.la|shared' m.log | tail -3 | cut -c1-1200; exit 1
       - run: os-bases/scratch/build.sh out > build.log 2>&1 || { tail -80 build.log; exit 1; }
       - if: ${{ !cancelled() }}
         run: grep -a "::notice\|::warning" build.log | cut -c1-900 | sed 's/^::/  /' || true
@@ -44,3 +53,4 @@ jobs:
 # 4
 # 5
 # 6
+# 7
