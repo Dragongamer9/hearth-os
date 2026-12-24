@@ -5,6 +5,9 @@
 //!   hearth-splash until                 the start: on the screen the PC's firmware set up at first, then on the graphics
 //!                                       card when its own driver has loaded, until the desktop puts up its own picture
 //!                                       (2 minutes at most). The screen is never let go of in between, so it doesn't flash.
+//!   hearth-splash desktop SOCKET        behind what a window manager shows, until that's up (wayland.rs)
+
+mod wayland;
 
 use std::os::unix::io::{AsFd, BorrowedFd};
 use std::time::{Duration, Instant};
@@ -292,6 +295,13 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "until") {
         return until();
+    }
+    if let (Some("desktop"), Some(socket)) = (args.first().map(String::as_str), args.get(1)) {
+        if let Err(e) = wayland::behind(socket) {
+            eprintln!("[hearth-splash] {e}");
+            std::process::exit(1);
+        }
+        return;
     }
     let secs: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(5);
     let mut lines: Vec<String> = args.iter().skip(1).cloned().collect();
