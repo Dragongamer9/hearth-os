@@ -50,7 +50,7 @@ jobs:
           ( while sleep 5; do d=$(df --output=avail -m / | tail -1); m=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
               echo "$(date +%T) $d MB on the disk, $m MB of memory, $(grep -a '^::group::' build.log | tail -1)" >> room.log
               if [ "$d" -lt 2500 ] || [ "$m" -lt 700 ]; then { tail -3 room.log; ps -eo rss,etime,args --sort=-rss | head -12 | cut -c1-200; du -xm --max-depth=2 out | sort -rn | head -25; } > why.log; pkill -f build.sh; pkill -f nvidia-layer; pkill mksquashfs; break; fi; done ) &
-          os-bases/scratch/build.sh out > build.log 2>&1 && r=0 || r=$?; cat why.log 2>/dev/null; awk 'NR%12==1' room.log | tail -40; grep -vE '^ +(Compiling|Downloaded|Adding)|^warning|^ +[|=]|^ +-->' build.log | tail -150; exit $r
+          os-bases/scratch/build.sh out > build.log 2>&1 && r=0 || r=$?; cat why.log 2>/dev/null || true; awk 'NR%12==1' room.log | tail -40; grep -vE '^ +(Compiling|Downloaded|Adding)|^warning|^ +[|=]|^ +-->' build.log | tail -150; exit $r
       - name: Keep the kernel
         if: ${{ !cancelled() }}
         run: cd out; tar --zstd -cf ../kernel.tar.zst bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules nvidia-modules; ls -la ../kernel.tar.zst
@@ -63,4 +63,4 @@ jobs:
       - name: What the starts said
         if: ${{ !cancelled() }}
         run: for f in out/install-test/*.txt; do echo "::group::$(basename $f)"; tail -${LINES_KEPT:-150} $f | cut -c1-400; echo "::endgroup::"; done
-# run r2-4
+# run r2-5
