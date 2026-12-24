@@ -28,7 +28,7 @@ Everything here still needs testing on the stereo.
 - [x] Your sites: tiles with letter, name, shelf and titles, and Add a site — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/theater/TheaterHome.kt: "RowHead(\"Your sites\", \"${shown.size} on this screen\")"
 - [x] Tap a card for its page, hold it for its options; swipe rows — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/theater/TheaterParts.kt: "combinedClickable(onLongClick = hold, onClick = tap)"
 - [x] Opened from Apps in the bar — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/AppsPage.kt: "ChipButton(\"Theater\", prime = true) { go(Page.Theater) }"
-- [x] Opened from Quick settings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "QuickTile(\"theater\", \"Theater\""
+- [x] Opened from Quick settings: its search finds Theater (the tile moved to Hearth's home when quick settings became the PC's, approved Dec 24) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/HearthQuick.kt: "Page.Theater, Page.Claude"
 - [x] Theater tile on the Tiles layout and card on the Cards layout — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewLayouts.kt: "\"theater\" -> App(\"theater\""
 - [x] Theater tile on the default Drive main screen, in Laptop & Xbox's place (the owner, Dec 12: "replace laptop and xbox with theater") — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "TileItem(\"theater\", \"Theater\", \"Theater\", theaterLine("
 
