@@ -188,7 +188,17 @@ because it uses the session part's PAM and polkit).
 - **Checked** in the started system (`checks.d/10-qt.sh`): the programs run, Python has what the helpers import, all of Mantel's QML files (but the one
   that wants QtMultimedia) load, a window is drawn with OpenGL, and Mantel itself comes up (picture: hearth-scratch-mantel.png). `qt/desk.py` starts the
   desktop for it: labwc without a screen, or Firehold until that's gone. Drawn in software on a virtual PC; no real graphics card yet.
-- **`recipes/list.d/89-qt-needs.list`** repeats lines of 30-session so this part builds by itself: delete it where 30-session.list is in.
+- **Used like a person would** (`tests.d/32-qt-desktop.sh`, `qt/use.py`): signs up, then with a mouse and a keyboard: the app menu and its
+  search, quick settings, the volume, notifications, Settings and its pages (every 7th; all of them with `USE_EVERY_PAGE=1`), the look, the
+  accent, the wallpaper, a new folder in Files, a terminal, snapping, lock and unlock, and Shut down. It fails on a raw error on a page, and
+  prints every warning Mantel gave. Pictures: hearth-scratch-use-*.png.
+- **The quick way to try a change to Mantel** (`.github/workflows/scratch-qt-use.yml`, branch hearth/scratch-qt only): lays this branch's Mantel
+  over a finished run's system and runs that test, without building anything.
+- **"Which file?"** (`qt/answers`, Rust): Mantel's pages ask `kdialog`; here that name opens Hearth Files' own picker.
+- **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
+- **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
+- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd), fingerprints
+  (fprintd), a place for apps to keep passwords (a secret service).
 - **Left out**: QtMultimedia (one page of Settings, Boot & startup's full video, which goes on without it), Qt's Material, Universal and other
   styles, and the parts of Mantel's folder that are only for KDE, GNOME and COSMIC.
 ## Games (the games part)
