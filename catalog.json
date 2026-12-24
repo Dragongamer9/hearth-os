@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 323,
+  "serial": 324,
   "apps": [
     {
       "id": "command-center",
@@ -971,14 +971,14 @@
       "about": "Hearth's own Game Mode, first-time setup. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-game-mode",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "nimbus",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-game-mode-1.18.5/hearth-game-mode-1.18.5.tar.gz",
-        "sha256": "e475d8f060454d0abba756b44067bca093df76b7890ec30963375e91ed78bdbc",
-        "size": 8676982,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-game-mode-1.18.6/hearth-game-mode-1.18.6.tar.gz",
+        "sha256": "e20308f7cbbff55cbfef128302338097ee6cd38d15d4cd81d80b665a07f49365",
+        "size": 8598983,
         "notes": [
-          "Game Mode opens Theater's Store copy when you have it"
+          "Screen power saving is hidden on screens that don't have it, instead of a switch that does nothing"
         ]
       }
     },
