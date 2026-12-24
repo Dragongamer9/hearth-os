@@ -101,6 +101,10 @@ list's signature and each file's size and SHA-256 are checked; all of them need 
 (`apply`), and Store updates newer than what it comes with stay on top. `/usr/share/hearth/parts.json` says what the system came
 with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so nothing built for Debian is ever put in.
 
+**A PC whose firmware keeps no start-up list** (a Chromebook with MrChromebox's RW_LEGACY): the install goes on without an entry of its own, and the
+firmware finds `EFI\BOOT\BOOTX64.EFI` on the drive by itself. Built-in storage (`/dev/mmcblk0`) is a drive like any other, but isn't erased
+piece by piece first. Both are tried in `tests.d/70-install.sh`, in a virtual PC.
+
 **The installer**: the stick starts `hearth-install-app` (`install/app`, the approved screens drawn in Rust) through the session
 part's stage; "Try Hearth OS from this USB stick" is in its start menu. It's the approved page (`ui/installer.html`) with its looks,
 screen rotation, Bluetooth controllers paired by themselves, the language button and hold to erase; what's added or still open is in
@@ -112,7 +116,7 @@ starting); a page in the Store and Settings for system parts (hearth-update give
 layers (nothing is published); Recovery (put Hearth back, keeping your files).
 
 Tests: `tests.d/70-install.sh`, `tests.d/71-updates.sh` (virtual PCs, `install/vm.sh`); `tests.d/72-install-screens.sh`, which installs by
-using the installer with a keyboard, a controller and a finger, each alone (`session/drive_install.py`, `install/test/hands.rs`); and the
+using the installer with a keyboard, a controller, a finger and a mouse, each alone (`session/drive_install.py`, `install/test/hands.rs`); and the
 quick workflows `scratch-install-quick.yml`, `scratch-install-app.yml` (pictures beside the page) and `scratch-install-use.yml`.
 
 ## Steps

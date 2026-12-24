@@ -6,7 +6,7 @@ Release: later
 The picture is the approved page itself, photographed screen by screen. The from-scratch system's stick has no web page engine,
 so the same page is drawn by `os-bases/scratch/install/app`. The run "Hearth from scratch, the installer's screens" puts each
 screen beside the page at 1280x800, 1366x768, 1920x1080 and 1920x1080 at 150 % (draft release hearth-scratch-pictures,
-hearth-scratch-installer-*). "The installer used" goes through all of it with a keyboard, a controller and a finger, each alone.
+hearth-scratch-installer-*). "The installer used" goes through all of it with a keyboard, a controller, a finger and a mouse, each alone.
 
 What is different on purpose, and why:
 - Added: only a drive's free space can be used (the page takes the whole drive), a keyboard layout to pick, and its line on the last look.
