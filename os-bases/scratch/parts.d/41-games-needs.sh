@@ -11,5 +11,8 @@ if [ -e "$root/bin/python3.13" ] && [ ! -e "$root/bin/python3" ]; then
 fi
 # getopt: Steam's runtime reads its options with it
 if [ ! -e "$root/bin/getopt" ] && [ -e "$sys/usr/bin/getopt" ]; then cp -a "$sys/usr/bin/getopt" "$root/bin/"; fi
+# setsid: Steam's "Switch to Desktop" closes Steam and then gamescope from a process of its own (nimbus-mode); without it
+# nothing happened, and Game Mode stayed.
+if [ ! -e "$root/bin/setsid" ]; then cp -a "$sys/usr/bin/setsid" "$root/bin/"; fi
 # a certificate list for Proton's and Steam's own downloads where the services part hasn't put one in
 if [ ! -e "$root/etc/ssl/certs/ca-certificates.crt" ]; then mkdir -p "$root/etc/ssl/certs"; cp /etc/ssl/certs/ca-certificates.crt "$root/etc/ssl/certs/"; fi

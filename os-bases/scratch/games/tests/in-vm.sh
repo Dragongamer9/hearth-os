@@ -20,7 +20,7 @@ me() { chroot --userspec=$U:$G --groups=$G,29,44,104 / /usr/bin/env -i PATH=$H/.
 me dbus-daemon --session --nofork --nopidfile --address=unix:path=$R/bus > $D/back/bus.log 2>&1 &
 say() { echo "GAMES $*"; }
 judge() { # name, exit code, log
-  if [ "$2" = 0 ]; then say "GOOD $1: $(grep -v '^$' "$3" | tail -1 | cut -c1-300)"; else say "BAD $1 (ended with $2)"; tail -25 "$3" | cut -c1-300 | sed 's/^/   /'; fi
+  if [ "$2" = 0 ]; then say "GOOD $1: $(grep -v '^$' "$3" | tail -1 | cut -c1-300)"; else say "BAD $1 (ended with $2): $(grep -aiE 'assert|abort|gone|WRONG|not inside|gamescope_xwayland' "$3" | tail -1 | cut -c1-300)"; tail -25 "$3" | cut -c1-300 | sed 's/^/   /'; fi
 }
 C=/usr/share/hearth/checks.d/games
 for b in 64 32; do me $C/vkdraw$b > $D/back/vkdraw$b.log 2>&1; judge "Vulkan draws, $b-bit" $? $D/back/vkdraw$b.log; done
@@ -48,6 +48,11 @@ if [ -x /bin/python3 ]; then
     c=$?; echo "proton ended with $c after $(( $(cut -d. -f1 /proc/uptime) - t0 )) s"; [ $c = 0 ] || ps -eo pid,etimes,args 2>/dev/null | grep -iE 'wine|\.exe|proton' | cut -c1-200 | head -20
     cat $D/back/d3d11-$b.bmp.txt >> $D/back/proton$b.log 2>/dev/null
     grep -q 'as painted' $D/back/d3d11-$b.bmp.txt 2>/dev/null && ! grep -q WRONG $D/back/d3d11-$b.bmp.txt; judge "Proton runs a $b-bit Windows program that draws (DXVK)" $? $D/back/proton$b.log
+    pkill -9 -f wineserver; pkill -9 -f '\.exe'; sleep 2
+    # The same in Game Mode: in gamescope, its second display for the game as Steam does it, and gamescope's own Vulkan layer on.
+    me timeout 330 gamescope --backend headless -W 1280 -H 720 --xwayland-count 2 -- /usr/bin/env ENABLE_GAMESCOPE_WSI=1 WINEPREFIX=$H/proton-test$b WINEDEBUG=err+all,fixme-all PROTON_LOG=1 PROTON_LOG_DIR=$D/back timeout 300 hearth-proton-run $D/t/d3d11-$b.exe "Z:\\run\\games\\back\\d3d11-gm$b.bmp" > $D/back/proton-gm$b.log 2>&1
+    cat $D/back/d3d11-gm$b.bmp.txt >> $D/back/proton-gm$b.log 2>/dev/null
+    grep -q 'as painted' $D/back/d3d11-gm$b.bmp.txt 2>/dev/null && ! grep -q WRONG $D/back/d3d11-gm$b.bmp.txt; judge "Proton runs it in gamescope too, $b-bit (Game Mode)" $? $D/back/proton-gm$b.log
     pkill -9 -f wineserver; pkill -9 -f '\.exe'; sleep 2
   done
 else say "SKIP Proton: no Python in this system (the qt part)"; fi

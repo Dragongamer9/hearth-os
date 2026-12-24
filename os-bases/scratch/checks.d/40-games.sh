@@ -27,5 +27,7 @@ o="$(me /usr/bin/bwrap --unshare-all --uid 0 --ro-bind / / --proc /proc --dev /d
 # gamescope starts (its version), Steam's helper says what's there
 o="$(me /usr/bin/gamescope --version 2>&1)" && echo "gamescope: $(echo "$o" | tail -1)" || no "gamescope: $o"
 o="$(me /bin/hearth-steam check 2>&1)" && echo "$o" || no "hearth-steam check: $o"
+# what nimbus-session and nimbus-mode call to go into Game Mode and out of it
+for p in setsid timeout pgrep pkill ps sed tail tr wc cut readlink dirname find nm-online python3; do command -v $p >/dev/null 2>&1 || no "Game Mode needs $p, which isn't here"; done
 [ -e /home/hearth/.local/share/Steam ] && no "Steam is here without anyone getting it"
 exit $bad
