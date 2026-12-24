@@ -77,17 +77,18 @@ list's signature and each file's size and SHA-256 are checked; all of them need 
 with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so nothing built for Debian is ever put in.
 
 **The installer**: the stick starts `hearth-install-app` (`install/app`, the approved screens drawn in Rust) through the session
-part's stage; "Try Hearth OS from this USB stick" is in its start menu. It differs from the approved page: a drive's free space can
-be picked, erasing is asked with two presses instead of a hold, the keyboard is picked with the time zone; and it has no screen
-rotation, no Bluetooth pairing of controllers and no language button (only English exists). Making Windows smaller isn't in it: it
-uses space that's free already.
+part's stage; "Try Hearth OS from this USB stick" is in its start menu. It's the approved page (`ui/installer.html`) with its looks,
+screen rotation, Bluetooth controllers paired by themselves, the language button and hold to erase; what's added or still open is in
+`docs/mockups/checklists/installer-from-scratch.md`. Making Windows smaller isn't in it: it uses space that's free already. In a
+test's virtual PC only, it also says in its log where its controls are (`stops.rs`, `telling`).
 
 **Not done**: updating hearth-boot itself (it needs a try of its own through the firmware's BootNext, or a bad one could stop a PC
 starting); a page in the Store and Settings for system parts (hearth-update gives them the JSON); building and publishing
 layers (nothing is published); Recovery (put Hearth back, keeping your files).
 
-Tests: `tests.d/70-install.sh`, `tests.d/71-updates.sh` (virtual PCs, `install/vm.sh`), and two quick workflows, `scratch-install-quick.yml` and
-`scratch-install-app.yml`.
+Tests: `tests.d/70-install.sh`, `tests.d/71-updates.sh` (virtual PCs, `install/vm.sh`); `tests.d/72-install-screens.sh`, which installs by
+using the installer with a keyboard, a controller and a finger, each alone (`session/drive_install.py`, `install/test/hands.rs`); and the
+quick workflows `scratch-install-quick.yml`, `scratch-install-app.yml` (pictures beside the page) and `scratch-install-use.yml`.
 
 ## Steps
 
