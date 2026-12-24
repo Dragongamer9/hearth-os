@@ -24,7 +24,7 @@ ME, HOME = 'chris', '/home/chris'
 SHOT = 0
 os.makedirs('pages', exist_ok=True)
 pc = Hand('day-' + PART, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz',
-                          '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+                          '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'], [DISK])
 
 
 def session(cmd, limit=60, who=ME, uid=1000):
@@ -283,8 +283,8 @@ def work():
     check('Settings doesn\'t say it\'s connected with the cable out', not re.search(r'Wired\W{0,4}connected|\bConnected\b', pc.words), pc.words[:500])
     for n in links:
         pc.qmp('set_link', name=n, up=True)
-    check('the cable back in, it\'s connected again by itself', pc.until('nmcli --colors no -t -f STATE general | grep -qx connected', 40), pc.run('nmcli --colors no device')[0])
-    time.sleep(6)
+    check('the cable back in, it\'s connected again by itself', pc.until('nmcli --colors no -t -f STATE general | grep -qx connected', 40), pc.run('nmcli --colors no -t device; nmcli --colors no -t connection')[0].replace('\n', ' | '))
+    time.sleep(18)      # (Home looks again every 15 seconds)
     shot('cable-back')
     check('and Settings says so', pc.shows('Wired'), pc.words[:500])
     windows_closed()
@@ -312,11 +312,14 @@ def work():
     time.sleep(5)
     shot('print')
     check('Ctrl+P asks how to print', pc.shows('Print'), pc.words[:500])
-    b = pc.where('Print', top=pc.h * 0.55) or pc.where('Print', left=pc.w * 0.5)
+    d = pc.find('Den', exact=True)
+    check('with the printer in its list', d is not None, pc.words[:500])
+    if d:
+        pc.click(*d)
+        time.sleep(1)
+    b = pc.where('Print', left=pc.w * 0.6, bottom=pc.h * 0.35, exact=True)
     if b:
         pc.click(*b)
-    else:
-        pc.key('ret')
     time.sleep(12)
     shot('printed')
     say('the printer got: ' + ' '.join(os.listdir('day-printed') if os.path.isdir('day-printed') else ['(nothing: no folder)']))
@@ -331,15 +334,20 @@ def work():
 
     # ---- screenshots
     pc.key('print')
-    check('Print Screen saves a picture', pc.until('ls %s/Pictures/Screenshots/*.png' % HOME, 10))
-    time.sleep(1.5)
+    if not check('Print Screen saves a picture', pc.until('ls %s/Pictures/Screenshots/*.png' % HOME, 6)):
+        say('what it says: ' + session('sh -x $NIMBUS_SHARE/desktop/open.sh screenshot; echo "ended $?"; ls -la ~/Pictures ~/Pictures/Screenshots; ls -ld ~/Pictures')[0][:1500].replace('\n', ' | '))
     shot('screenshot-said')
     check('and says so', pc.shows('Screenshot'), pc.words[:300])
     pc.key('meta_l-shift-s')
     time.sleep(2.5)
     shot('area')
     pc.drag(300, 250, 700, 500)
-    time.sleep(3)
+    time.sleep(2)
+    shot('area-picked')
+    k = pc.where('Take', top=pc.h * 0.3)
+    if check('the area can be taken', k is not None, pc.words[:300]):
+        pc.click(*k)
+        time.sleep(4)
     shot('area-taken')
     pc.key('esc', 'esc')
     windows_closed()
@@ -362,10 +370,9 @@ def work():
     check('the Hearth Store opens', running('hearth-store-app'), pc.words[:300])
     time.sleep(15)
     shot('store')
-    pc.key('ctrl-f')
-    s = pc.where('Search')
-    if s:
-        pc.click(*s)
+    say('Flathub: ' + session('curl -sS -m 15 -o /dev/null -w "%{http_code} %{time_total}" https://flathub.org/api/v2/stats; cat /etc/resolv.conf')[0].replace('\n', ' | '))
+    pc.key('ctrl-k')
+    time.sleep(1)
     pc.type('openttd')
     pc.key('ret')
     time.sleep(12)
