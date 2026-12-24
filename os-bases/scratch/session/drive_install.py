@@ -188,7 +188,7 @@ class Installer:
             if good:
                 self.press('ok', ms)
         if not good:
-            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]) + (' · it is at %s, the screen %s, fingers: %s' % (self.stops.get(name), self.size, self.pc.run("grep '^finger' /run/log/installer.log | tail -6")[0]) if self.points else ''))
+            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:300]) + (' · it is at %s, the screen %s, fingers: %s' % (self.stops.get(name), self.size, self.pc.run("grep -E '^(finger|wheel|mouse)' /run/log/installer.log | tail -6")[0]) if self.points else ''))
         self.settle(2)
         return good
 

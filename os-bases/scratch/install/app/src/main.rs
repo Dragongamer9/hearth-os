@@ -421,6 +421,8 @@ impl App {
             At::Splash | At::Install => "",
             At::Welcome | At::Wifi | At::Time => "next",
             At::Drive => "",
+            // (only the free space: nothing is erased, and that button has a name of its own)
+            At::Confirm if self.pick.is_some_and(|p| p.1) => "use-free",
             At::Confirm => "erase",
             At::You => "in-full",
             At::Review => "install",
@@ -1024,6 +1026,10 @@ fn subscription(a: &App) -> Subscription<Msg> {
                 println!("finger {t:?} {s:?}");
                 Some(Msg::Heard(e, s == event::Status::Captured))
             }
+            Event::Mouse(mouse::Event::WheelScrolled { delta }) if stops::telling() => {
+                println!("wheel {delta:?} {s:?}");
+                None
+            }
             Event::Mouse(mouse::Event::ButtonReleased(_)) if stops::telling() => {
                 println!("mouse released");
                 Some(Msg::Heard(e, s == event::Status::Captured))
@@ -1183,6 +1189,13 @@ mod tests {
             see(&a);
             assert!(stops::names().contains(&a.focus), "{at:?}: {} isn't in {:?}", a.focus, stops::names());
         }
+        // only the free space: Enter goes on, it doesn't go back
+        a.pick = Some((0, true));
+        a.go(At::Confirm);
+        see(&a);
+        assert!(a.focus == "use-free" && stops::names().contains(&a.focus), "{:?}", stops::names());
+        key(&mut a, Named::Enter, true);
+        assert_eq!(a.at, At::You);
         a.go(At::Welcome);
         a.open_picker();
         see(&a);
@@ -1330,6 +1343,19 @@ mod tests {
         assert_eq!(h.a.osk, Some(F::Wifi));
         let _ = act(&mut h.a, "osk-1-0");
         assert_eq!(h.a.wifi_pw, "q");
+    }
+
+    #[test]
+    fn the_wheel_goes_through_the_page() {
+        let mut h = Hand::new(At::Time, 1366.0, 768.0);
+        h.a.zones = (0..60).map(|i| format!("Europe/City_{i:02}")).collect();
+        (h.a.region, h.a.all) = ("Europe".into(), true);
+        h.look();
+        let (was, b) = stops::place("tz-Europe/City_40").map(|p| (p.0, p.1.unwrap())).unwrap();
+        let p = b.center();
+        h.came(&[Event::Mouse(mouse::Event::CursorMoved { position: p }), Event::Mouse(mouse::Event::WheelScrolled { delta: mouse::ScrollDelta::Lines { x: 0.0, y: -4.0 } })], p);
+        h.look();
+        assert!((was.y - stops::place("tz-Europe/City_40").unwrap().0.y - 240.0).abs() < 2.0);
     }
 
     #[test]

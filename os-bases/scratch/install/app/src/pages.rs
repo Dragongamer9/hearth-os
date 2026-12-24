@@ -157,7 +157,8 @@ fn scroll<'a>(a: &App, inner: E<'a>) -> E<'a> {
     let s = scrollable(container(inner).padding(pad(6.0, BAR, 16.0, BAR)).width(Fill)).id("page").height(Fill).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(8.0).scroller_width(8.0))).style(move |t: &Theme, s| {
         let mut st = scrollable::default(t, s);
         st.vertical_rail.background = None;
-        st.vertical_rail.scroller.background = v.panel3.into();
+        // (plain to see: on a small laptop there's more under the fold)
+        st.vertical_rail.scroller.background = alpha(v.muted, 0.6).into();
         st.vertical_rail.scroller.border.radius = 4.0.into();
         st
     });

@@ -25,6 +25,19 @@ def check(what, good, more=''):
     return good
 
 
+def straight(ppm):
+    """QEMU fills each row of its picture up to four bytes, which a PPM doesn't have: at 1366 across, every row stood a little
+    further along than the one before, and all its colours were gone."""
+    data = open(ppm, 'rb').read()
+    m = re.match(rb'P6\s+(\d+)\s+(\d+)\s+\d+\s', data)
+    if not m:
+        return
+    row, tall = int(m[1]) * 3, int(m[2])
+    full = (row + 3) // 4 * 4
+    if full != row and len(data) - m.end() == full * tall:
+        open(ppm, 'wb').write(data[:m.end()] + b''.join(data[m.end() + i * full:m.end() + i * full + row] for i in range(tall)))
+
+
 class Pc:
     def __init__(self, tag, boot, drives, gl=True, memory=9216):
         """gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
@@ -97,6 +110,7 @@ class Pc:
             time.sleep(0.1)
         time.sleep(0.5)
         if os.path.exists(ppm):
+            straight(ppm)
             with open(png, 'wb') as f:
                 subprocess.run(['pnmtopng', ppm], stdout=f, stderr=subprocess.DEVNULL)
         else:
