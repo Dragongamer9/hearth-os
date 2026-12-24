@@ -68,6 +68,9 @@ cp "$repo"/hosts/linux/desktop/shell/hearth_proton.py "$repo"/hosts/linux/deskto
 cp "$repo/os/system_files/usr/bin/hearth-proton-run" "$root/bin/" && chmod 755 "$root/bin/hearth-proton-run"
 if [ -f "$repo/os/system_files/usr/share/hearth/proton-rules.json" ]; then cp "$repo/os/system_files/usr/share/hearth/proton-rules.json" "$root/usr/share/hearth/"; fi
 
+# --- the first sign-in to Steam is in Desktop Mode (nimbus-session reads this: steam_nobody_signed_in)
+mkdir -p "$root/usr/share/nimbus"; echo "Nobody signed in to Steam yet: Desktop Mode first, where Steam's sign-in window opens (nimbus-session)" > "$root/usr/share/nimbus/steam-sign-in-first"
+
 # --- hearth-steam (Rust), a static program like the start-up tools
 cargo test -q --manifest-path "$here/games/tools/Cargo.toml" --target-dir "$out/target"
 cargo build --release --manifest-path "$here/games/tools/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
@@ -82,4 +85,5 @@ if [ -x "$sys/.i686/toolchain/bin/i686-hearth-linux-gnu-gcc" ]; then
 fi
 "$out/bin/hearth-gcc" -O2 -s -o "$t/vkdraw64" "$here/games/tests/vkdraw.c" -lvulkan
 for p in xnames xwin xshot; do "$out/bin/hearth-gcc" -O2 -s -o "$t/$p" "$here/games/tests/$p.c" -lX11; done
+"$out/bin/hearth-gcc" -O2 -s -o "$t/xnosurface" "$here/games/tests/xnosurface.c" -lX11 -lwayland-client
 echo "::notice title=Games::$pv $(du -sh "$pd" | cut -f1), gamescope $(du -h "$root/bin/gamescope" 2>/dev/null | cut -f1), hearth-steam $(du -h "$root/bin/hearth-steam" | cut -f1)"

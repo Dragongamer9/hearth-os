@@ -1628,10 +1628,24 @@ steam_not_set_up() {
   done
   return 0
 }
+# Nobody has signed in to Steam in this account yet: on a system that says so with STEAM_SIGN_IN_FIRST (Hearth from
+# scratch), you sign in once in Desktop Mode, where Steam's window, its codes and the keyboard work like any other's.
+# Only whether an account is listed is looked at. A Steam that was signed in before starts as always, also when it asks
+# for the password again.
+STEAM_SIGN_IN_FIRST="${HEARTH_STEAM_SIGN_IN_FIRST:-/usr/share/nimbus/steam-sign-in-first}"
+steam_nobody_signed_in() {
+  [ -e "$STEAM_SIGN_IN_FIRST" ] || return 1
+  for d in "$HOME/.local/share/Steam" "$HOME/.steam/debian-installation" "$HOME/.steam/steam" "$HOME/.steam/root" \
+           "$HOME/.var/app/$STEAM_FLATPAK/.local/share/Steam" "$HOME/.var/app/$STEAM_FLATPAK/data/Steam"; do
+    grep -Eq '"[0-9]{17}"' "$d/config/loginusers.vdf" 2>/dev/null && return 1
+  done
+  return 0
+}
 steam_cant_reason() {
   if ! can_steam_mode; then echo "Steam or gamescope isn't installed"
   elif [ -f "${HEARTH_SAFE_FLAG:-/run/hearth/safe-graphics}" ]; then echo "safe graphics are on this time"
   elif steam_not_set_up; then echo "Steam isn't set up on this device yet. Open Steam here in Desktop Mode once, answer its questions and sign in, then switch to Game Mode"
+  elif steam_nobody_signed_in; then echo "Nobody is signed in to Steam on this PC yet. Open Steam here in Desktop Mode and sign in once, then switch to Game Mode"
   fi
 }
 # Decky Loader, built into Hearth OS (hearth-decky@.service, docs/STEAM-GAME-MODE.md): its root service runs only while
@@ -1730,7 +1744,7 @@ run_steam_mode() {
   log "steam game mode"
   rm -f "$SM_FAILED"
   started=$(date +%s); next_now=""
-  why="$(steam_cant_reason)"
+  why="$(steam_cant_reason)"; STEAM_NOT_TRIED="$why"
   if [ -n "$why" ]; then steam_mode_failed "$why"; return 0; fi
   NIMBUS_GAMESCOPE_ARGS="$ENV_GAMESCOPE_ARGS"
   # shellcheck source=/dev/null
@@ -1983,6 +1997,12 @@ steam_auto_before() {
 # After it: uses run_steam_mode's own started / next_now and its failure note. Two failures: paused, Desktop Mode.
 steam_auto_after() {
   [ -n "$SD_TIMER" ] && kill "$SD_TIMER" 2>/dev/null; SD_TIMER=""
+  # It never started (no Steam yet, nobody signed in, safe graphics): nothing failed, so nothing counts toward the pause.
+  if [ -n "${STEAM_NOT_TRIED:-}" ]; then
+    STEAM_NOT_TRIED=""
+    [ -f "$SD_FAILS" ] && { sed '$d' "$SD_FAILS" >"$SD_FAILS.new" && mv -f "$SD_FAILS.new" "$SD_FAILS"; }
+    return 0
+  fi
   n=$(steam_recent_fails | grep -c .)
   if [ -s "$RUN/hearth-steam-mode-failed" ]; then
     [ "$n" -ge 2 ] && steam_pause "$(cat "$RUN/hearth-steam-mode-failed") (twice within $(( STEAM_DEFAULT_WINDOW / 60 )) minutes)"

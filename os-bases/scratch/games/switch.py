@@ -23,7 +23,7 @@ LOG = '/home/%s/.local/share/nimbus/session.log' % ME
 STAND_IN = r'''#!/bin/sh
 # stands in for Steam (a test): a window, then what Steam's "Switch to Desktop" runs
 echo "stand-in $*" >> $HOME/steam-calls
-case "$*" in *-shutdown*) exit 0 ;; esac
+case "$*" in *-gamepadui*) ;; *) exit 0 ;; esac
 /usr/share/hearth/checks.d/games/xwin & w=$!
 sleep 6; /usr/share/hearth/checks.d/games/xnames >> $HOME/steam-calls
 sleep 24; steamos-session-select desktop; kill $w; sleep 2
@@ -91,6 +91,20 @@ check('without Steam: Mantel is told why', "isn't installed" in why, why)
 check('without Steam: gamescope was never started', 'gamescope' not in pc.run('ps -eo comm=')[0])
 
 pc.run("mkdir -p /home/%s/.local/bin && cat > /home/%s/.local/bin/steam <<'S'\n%sS\nchmod 755 /home/%s/.local/bin/steam; chown -R %s:%s /home/%s/.local/bin" % (ME, ME, STAND_IN, ME, ME, ME, ME))
+# Steam is here, nobody has signed in to it: Desktop Mode says so, opens Steam, and asking again and again never pauses Game Mode.
+for again in ('nobody signed in', 'nobody signed in, again', 'nobody signed in, a third time'):
+    why, log = switch(again, 90)
+    check(again + ': Mantel is told, in plain words', 'Nobody is signed in to Steam' in why and 'sign in once' in why, why)
+check('nobody signed in: gamescope was never started', 'gamescope -e' not in pc.run('cat /home/%s/.local/share/nimbus/gamescope.log 2>/dev/null' % ME)[0])
+check('nobody signed in: Game Mode isn\'t paused for it', pc.run('ls /home/%s/.local/state/nimbus/steam-default-off' % ME)[1] != 0)
+pc.picture('hearth-scratch-games-sign-in', close=True)
+check('nobody signed in: the card says to sign in', pc.shows('Sign in to Steam first', 'Open Steam'), pc.words)
+pc.run('rm -f /home/%s/steam-calls' % ME)
+pc.key('ret')
+check('nobody signed in: Enter on the card opens Steam', pc.until('grep -q stand-in /home/%s/steam-calls' % ME, 20))
+# Somebody signs in: Steam's list has an account from then on (a made-up number; nobody signs in here).
+pc.run("""mkdir -p /home/%s/.local/share/Steam/config && printf '"users"\\n{\\n\\t"70000000000000001"\\n\\t{\\n\\t}\\n}\\n' > /home/%s/.local/share/Steam/config/loginusers.vdf; chown -R %s:%s /home/%s/.local/share/Steam; rm -f /home/%s/steam-calls""" % (ME, ME, ME, ME, ME, ME))
+
 why, log = switch('gamescope cannot draw', 150)
 say('why: ' + why)
 check('gamescope cannot draw: Steam in ~/.local/bin was found', "isn't installed" not in why, why)

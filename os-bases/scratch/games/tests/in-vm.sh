@@ -30,6 +30,12 @@ chmod 666 /dev/udmabuf
 if [ -x /bin/Xwayland ]; then
   me timeout 90 gamescope --backend headless -W 1280 -H 720 -- /bin/sh -c "$C/xnames > /dev/null && echo inside; $C/xwin & sleep 8; $C/xnames; gamescopectl screenshot $D/back/gamescope.png; sleep 5; kill %1; echo finished" > $D/back/gamescope.log 2>&1
   grep -q '^inside' $D/back/gamescope.log && grep -q 'shown Hearth in gamescope' $D/back/gamescope.log; judge "gamescope runs an X11 program" $? $D/back/gamescope.log
+  # A window whose surface is gone while the keyboard or the pointer goes to it: gamescope goes on (it stopped with an assert, and
+  # Game Mode with it: Dec 24, 2026; recipes/patches/gamescope-no-surface.patch).
+  for k in pointer keyboard; do
+    me timeout 90 gamescope --backend headless -W 1280 -H 720 -- $C/xnosurface $k > $D/back/gamescope-no-surface-$k.log 2>&1
+    grep -q '^still here' $D/back/gamescope-no-surface-$k.log; judge "gamescope goes on when the $k goes to a window without a surface" $? $D/back/gamescope-no-surface-$k.log
+  done
   # A plain desktop too (labwc without a screen, which starts Xwayland), so Proton and Steam are tried whatever gamescope said.
   me WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 labwc -C /nonexistent -s "/bin/sh -c 'echo \$DISPLAY > $R/display; exec sleep 100000'" > $D/back/labwc.log 2>&1 &
   sleep 10; X=$(cat $R/display 2>/dev/null); me DISPLAY=$X $C/xnames > /dev/null 2>&1 && say "GOOD a plain X display ($X)" || { say "BAD a plain X display ($X)"; tail -15 $D/back/labwc.log; }
