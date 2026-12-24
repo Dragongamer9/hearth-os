@@ -164,7 +164,10 @@ class Look(unittest.TestCase):
         self.assertNotIn('\nGTK_THEME=', read('hosts/linux/desktop/labwc/environment'))
         with tempfile.TemporaryDirectory() as home:
             said, ini = self.apply(home, 'dark')
-            self.assertRegex(said, r'gtk-theme (Adwaita|adw-gtk3)-dark\n')
+            # (GTK 3 has no "Adwaita-dark" inside: named so, the Print window was white in a dark look)
+            self.assertRegex(said, r'gtk-theme (Adwaita|adw-gtk3-dark)\n')
+            self.assertIn("button-layout appmenu:minimize,maximize,close", said)
+            self.assertIn('gtk-decoration-layout=menu:minimize,maximize,close', ini.read_text())
             self.assertIn('color-scheme prefer-dark', said)
             self.assertIn('gtk-application-prefer-dark-theme=1', ini.read_text())
             os.remove(os.path.join(home, 'said'))
