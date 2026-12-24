@@ -3,10 +3,10 @@
 name: Hearth from scratch, tests again
 on:
   push:
-    branches: ['hearth/scratch-all']
+    branches: ['hearth/scratch-all', 'hearth/scratch-install']
     paths: ['.github/workflows/scratch-all-try.yml']
 permissions: { contents: write, actions: read }
-concurrency: { group: scratch-all-try, cancel-in-progress: true }
+concurrency: { group: "scratch-all-try-${{ github.ref }}", cancel-in-progress: true }
 env:
   RUN: "51485436451"  # (run again: 2)
 jobs:
