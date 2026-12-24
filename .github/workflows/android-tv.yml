@@ -181,8 +181,21 @@ jobs:
             gh release upload "$tag" "out/hearth-tv-$V.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
             printf 'Hearth TV %s for the TCL Google TV (docs/HEARTH-TV.md). Settings › About on the TV finds it, or install it with tools/hearth-tv/install.sh.\n' "$V" > /tmp/tv-notes.md
-            gh release create "$tag" "out/hearth-tv-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
-              --title "Hearth TV $V" --notes-file /tmp/tv-notes.md
+            # GitHub now and then refuses this with a 403 (Hearth TV 1.18.2, Dec 24; the Store's parts, Dec 21 and 22), so
+            # it's tried again as quick-update.yml does: the next tries put the tag on main, and the notes name the
+            # commit it was built from. Only a half-made draft is taken away, never a published release.
+            printf 'Built from %s.\n' "$GITHUB_SHA" >> /tmp/tv-notes.md
+            for n in 1 2 3 4 5 6; do
+              at="$GITHUB_SHA"; [ "$n" -gt 1 ] && at=main
+              if gh release create "$tag" "out/hearth-tv-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$at" --latest=false \
+                --title "Hearth TV $V" --notes-file /tmp/tv-notes.md 2>/tmp/tv-release.err; then break; fi
+              [ "$n" = 6 ] && { echo "::error title=Hearth TV's release::GitHub refused it 6 times: $(tr '\n' ' ' < /tmp/tv-release.err | cut -c1-500)"; exit 1; }
+              echo "::warning title=Hearth TV's release::GitHub refused it, try $n of 6: $(tr '\n' ' ' < /tmp/tv-release.err | cut -c1-300)"
+              sleep $((n * 15))
+              for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq ".[]|select(.draft and .tag_name==\"$tag\")|.id"); do
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
+              done
+            done
           fi
           echo "::notice title=Released::hearth-tv-$V.apk on $tag"
       - uses: actions/upload-artifact@v4
