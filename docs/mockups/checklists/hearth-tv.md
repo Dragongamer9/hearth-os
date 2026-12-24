@@ -6,7 +6,7 @@ Release: 1.16
 Hearth TV has its own version (hosts/android-tv/VERSION, 1.0, picked by the owner); "next" until it's on his TV.
 
 - [x] Setup: Welcome, Your PC, Apps, Clean up, Done — hosts/android-tv/app/src/main/assets/tv/setup.js: "Welcome to Hearth TV"
-- [x] Home: the featured banner (Pick up where you left off, Resume, All episodes, Pin) — hosts/android-tv/app/src/main/assets/tv/home.js: "Pick up where you left off"
+- [x] Home: the featured banner (Pick up where you left off, now "Keep watching, from your PC": Resume, All episodes, Pin) — hosts/android-tv/app/src/main/assets/tv/home.js: "Keep watching, from your PC"
 - [x] Home: Your apps row with See all apps — hosts/android-tv/app/src/main/assets/tv/home.js: "See all apps"
 - [x] Home: Keep watching (your PC and Theater), Recently added, Theater rows — hosts/android-tv/app/src/main/assets/tv/home.js: "Keep watching"
 - [x] Home: Inputs picker (HDMI, antenna, AV) — hosts/android-tv/app/src/main/assets/tv/tv.js: "showInputs"

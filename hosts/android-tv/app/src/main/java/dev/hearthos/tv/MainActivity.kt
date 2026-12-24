@@ -39,7 +39,7 @@ class MainActivity : Activity() {
                 else WebResourceResponse("image/jpeg", null, java.io.ByteArrayInputStream(f.readBytes()))
             }.build()
         web = WebView(this)
-        web.setBackgroundColor(0xFF171A21.toInt())
+        web.setBackgroundColor(0xFF0D0B16.toInt())
         web.isFocusable = true
         web.isFocusableInTouchMode = true
         with(web.settings) {

@@ -36,6 +36,7 @@
     first: 'k0',
     enter: function (arg) {
       L.detail = arg && arg.detail ? arg.detail : null;
+      if (arg && arg.kind) L.kind = arg.kind;   // Home's Music tile
       if (!L.items.length || !(arg && arg.detail)) loadLibrary();
     },
     back: function () { if (L.detail) { L.detail = null; T.render(); return true; } return false; },
@@ -44,15 +45,15 @@
       if (L.detail) return detailHtml(L.detail);
       var out = '<div class="screen">' + T.header('media');
       out += '<div style="flex:1;display:flex;flex-direction:column;gap:22px;padding:16px 64px 0;min-height:0"><div style="display:flex;align-items:center;gap:10px">';
-      ['All', 'Shows', 'Movies', 'Music'].forEach(function (k, i) { out += '<button class="chip' + (L.kind === k ? ' on' : '') + '" style="height:48px;padding:0 24px;border-radius:24px;font-size:19px" data-f data-key="k' + i + '" data-act="kind" data-arg="' + k + '">' + k + '</button>'; });
+      ['All', 'Shows', 'Movies', 'Music'].forEach(function (k, i) { out += '<button class="chip' + (L.kind === k ? ' on' : '') + '" style="height:48px;padding:0 24px;font-size:20px" data-f data-key="k' + i + '" data-act="kind" data-arg="' + k + '">' + k + '</button>'; });
       out += '<div style="flex:1"></div><span class="muted" style="font-size:18px;padding-right:8px">Sort</span>';
-      ['Recently added', 'A to Z', 'Unwatched'].forEach(function (k, i) { out += '<button data-f data-key="s' + i + '" data-act="sort" data-arg="' + k + '" style="height:44px;padding:0 18px;border-radius:var(--r);font-size:17px;' + (L.sort === k ? 'background:var(--panel2);font-weight:600' : 'color:var(--muted)') + '">' + k + '</button>'; });
+      ['Recently added', 'A to Z', 'Unwatched'].forEach(function (k, i) { out += '<button data-f data-key="s' + i + '" data-act="sort" data-arg="' + k + '" style="height:44px;padding:0 18px;border-radius:var(--r);font-size:18px;' + (L.sort === k ? 'background:var(--panel2);font-weight:600' : 'color:var(--muted)') + '">' + k + '</button>'; });
       out += '</div>';
       if (!M.ready) out += emptyHtml('My Media isn\'t connected yet', 'Sign in to your PC\'s Jellyfin (Hearth Server) or Plex to see your shows, movies and music here.', 'Connect My Media', 'setup');
       else if (L.error) out += emptyHtml('Can\'t reach your library', L.error, 'Try again', 'retry');
       else if (L.loading && !L.items.length) out += '<span class="muted" style="font-size:22px;padding-top:40px">Loading your library…</span>';
       else {
-        out += '<div data-scrolly style="flex:1;overflow:hidden;min-height:0;padding:8px;margin:-8px"><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 24px;padding-bottom:40px">';
+        out += '<div data-scrolly style="flex:1;overflow:hidden;min-height:0;padding:18px;margin:-18px"><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 24px;padding-bottom:40px">';
         var list = shown();
         if (!list.length) out += '<span class="muted" style="font-size:20px;grid-column:1/-1">Nothing here' + (L.sort === 'Unwatched' ? ' that you haven\'t watched' : '') + '.</span>';
         list.forEach(function (x, i) {
@@ -60,12 +61,12 @@
           out += '<button class="card" style="min-width:0" data-f data-key="' + k + '" data-act="open" data-arg="' + k + '" data-menu="' + k + '"><span class="pic" style="width:100%;aspect-ratio:16/9">' +
             (x.img ? '<img class="art" src="' + E(x.img) + '" alt="" loading="lazy">' : '<span class="notart" style="background:' + TINTS[i % 6] + '"><b>' + E(x.title) + '</b><i>' + (x.kind === 'album' ? 'No album art in the files' : 'No artwork in your library yet') + '</i></span>') +
             ((x.pct > 0 || x.played) && x.kind !== 'album' ? '<span class="bar"><span style="width:' + (x.played ? 100 : Math.round(x.pct)) + '%"></span></span>' : '') +
-            '<span class="badge r" style="font-size:14px">' + E(badge(x)) + '</span></span><span class="t" style="font-size:20px">' + E(x.title) + '</span><span class="s">' + E(sub(x)) + '</span></button>';
+            '<span class="badge r" style="font-size:18px">' + E(badge(x)) + '</span></span><span class="t" style="font-size:20px">' + E(x.title) + '</span><span class="s">' + E(sub(x)) + '</span></button>';
         });
         out += '</div></div>';
       }
       out += '</div>' + musicBar();
-      out += T.footer([['OK', 'Open'], ['☰', 'Mark watched or pin'], ['↩', 'Back to Home', 'go', 'home']], L.items.length ? L.items.length + ' items on your PC · new files show up here by themselves' : '') + '</div>';
+      out += T.footer([['OK', 'Open'], ['☰', 'Mark watched'], ['↩', 'Back to Home', 'go', 'home']], L.items.length ? L.items.length + ' items on your PC · new files show up here by themselves' : '') + '</div>';
       return out;
     },
     act: function (act, arg) {
@@ -103,13 +104,13 @@
     return '<div class="screen" style="background:#10131a">' + (d.backdrop ? '<img class="art" src="' + E(d.backdrop) + '" alt="" style="opacity:.75">' : '') +
       '<div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,18,26,.96) 0%,rgba(14,18,26,.7) 45%,rgba(14,18,26,.1) 100%)"></div>' +
       '<div style="position:absolute;left:96px;top:140px;width:900px;display:flex;flex-direction:column;gap:18px">' +
-      '<span style="font-size:18px;font-weight:600;color:var(--focus);text-transform:uppercase;letter-spacing:.08em">' + (d.kind === 'show' ? 'Show' : 'Movie') + ' · From your PC</span>' +
+      '<span style="font-size:18px;font-weight:600;color:var(--focus);">' + (d.kind === 'show' ? 'Show' : 'Movie') + ', from your PC</span>' +
       '<span style="font-size:76px;font-weight:700;line-height:1.02;letter-spacing:-.02em;color:#f2f6fa">' + E(d.title) + '</span>' +
       '<span style="font-size:22px;color:#c3ccd4">' + E([d.year, d.genre, d.mins ? T.mins(d.mins) : '', (d.tags || []).join(' ')].filter(Boolean).join(' · ')) + '</span>' +
       '<p style="margin:0;font-size:21px;line-height:1.5;color:#c3ccd4;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden">' + E(d.overview || 'No summary in your library.') + '</p>' +
       '<div style="display:flex;gap:14px;padding-top:12px"><button class="btn primary" style="height:62px" data-f data-key="dPlay" data-act="dPlay">' + T.ICON.play + (d.pct > 0 && !d.played ? 'Resume' : 'Play') + '</button>' +
       '<button class="btn" style="height:62px" data-f data-key="dWatched" data-act="dWatched">' + (d.played ? 'Mark unwatched' : 'Mark watched') + '</button>' +
-      '<button class="btn" style="height:62px" data-f data-key="dBack" data-act="dBack">↩ Back</button></div>' + credit + '</div></div>';
+      '<button class="btn" style="height:62px" data-f data-key="dBack" data-act="dBack">↩ Back</button></div>' + credit + '</div><div style="flex:1"></div>' + T.footer() + '</div>';
   }
 
   // ---------------- A show (mockup 5) ----------------
@@ -146,30 +147,28 @@
       var x = S.show || { title: S.loading ? 'Loading…' : (S.error || ''), backdrop: '' }, cur = S.eps[S.ep];
       var pinnedNow = (function () { var all = (T.settings.pins || {})[T.currentProfile().id] || []; return all.some(function (p) { return p.id === S.id; }); })();
       var out = '<div class="screen" style="display:block">' +
-        '<div style="position:absolute;right:0;top:0;width:1300px;height:730px;overflow:hidden">' + (x.backdrop ? '<img class="art" src="' + E(x.backdrop) + '" alt="" style="object-position:center 30%">' : '') + '</div>' +
-        '<div style="position:absolute;right:0;top:0;width:1300px;height:730px;background:linear-gradient(90deg,var(--bg) 0%,rgba(23,26,33,.7) 30%,rgba(23,26,33,0) 65%)"></div>' +
-        '<div style="position:absolute;left:0;right:0;top:450px;height:280px;background:linear-gradient(180deg,rgba(23,26,33,0) 0%,var(--bg) 100%)"></div>' +
+        '<div class="showpic">' + (x.backdrop ? '<img class="art" src="' + E(x.backdrop) + '" alt="" style="object-position:center 30%">' : '') + '</div>' +
         '<div style="position:relative;display:flex;flex-direction:column;height:1080px;box-sizing:border-box">' +
-        '<header style="height:100px;flex:none;display:flex;align-items:center;gap:14px;padding:0 64px;font-size:19px;color:var(--muted)"><button data-act="go" data-arg="home">Home</button><span>›</span><button data-act="go" data-arg="media">My Media</button><span>›</span><span>Shows</span><span>›</span><span style="color:var(--text);font-weight:600">' + E(x.title) + '</span><div style="flex:1"></div>' +
-        '<span style="display:flex;align-items:center;gap:8px;font-size:17px"><span class="dot"></span>Streaming from Nvidia PC · ' + E(M.kind === 'plex' ? 'Plex' : 'Hearth Server') + '</span></header>' +
-        '<section style="padding:36px 64px 0;display:flex;flex-direction:column;gap:16px;width:980px;flex:none">' +
+        '<header style="height:84px;flex:none;display:flex;align-items:center;gap:14px;padding:0 64px;font-size:21px;color:var(--soft)"><button data-act="go" data-arg="home">Home</button><span>›</span><button data-act="go" data-arg="media">My Media</button><span>›</span><span>Shows</span><span>›</span><span style="color:var(--text);font-weight:600">' + E(x.title) + '</span><div style="flex:1"></div>' +
+        '<span style="display:flex;align-items:center;gap:8px;font-size:18px"><span class="dot"></span>Streaming from ' + E(M.name || 'your PC') + ' · ' + E(M.kind === 'plex' ? 'Plex' : 'Hearth Server') + '</span></header>' +
+        '<section style="padding:14px 64px 0;display:flex;flex-direction:column;gap:14px;width:1100px;flex:none">' +
         '<span style="font-size:76px;font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--text)">' + E(x.title) + '</span>' +
         '<div style="display:flex;gap:18px;align-items:center;font-size:20px;color:var(--soft)">' + [x.year, x.genre, S.seasons.length ? (S.seasons.length === 1 ? S.eps.length + ' episodes on your PC' : S.seasons.length + ' seasons') : ''].filter(Boolean).map(E).join('<span>·</span>') +
-        (x.tags || []).map(function (t) { return '<span style="border:1.5px solid var(--muted);border-radius:3px;padding:1px 8px;font-size:16px;font-weight:600">' + E(t) + '</span>'; }).join('') + '</div>' +
+        (x.tags || []).map(function (t) { return '<span style="border:1.5px solid var(--muted);border-radius:3px;padding:1px 8px;font-size:18px;font-weight:600">' + E(t) + '</span>'; }).join('') + '</div>' +
         '<p style="margin:0;font-size:21px;line-height:1.5;color:var(--soft);max-width:780px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">' + E(x.overview || '') + '</p>' +
         '<div style="display:flex;gap:14px;padding-top:14px">' +
         '<button class="btn primary" style="height:62px" data-f data-key="resume" data-act="play">' + T.ICON.play + E(resumeLabel(cur)) + '</button>' +
         '<button class="btn" style="height:62px" data-f data-key="over" data-act="startOver">' + T.ICON.restart + 'Start over</button>' +
         '<button class="btn square" aria-label="' + (pinnedNow ? 'Unpin from Home' : 'Pin to Home') + '" data-f data-key="pin" data-act="pin">' + T.ICON.star(pinnedNow) + '</button>' +
         '<button class="btn square" aria-label="Subtitles and audio" data-f data-key="subs" data-act="subs">' + T.ICON.subs + '</button></div></section>' +
-        '<section style="padding:50px 64px 0;display:flex;flex-direction:column;gap:18px;flex:none"><div style="display:flex;gap:10px">';
-      S.seasons.forEach(function (se, i) { out += '<button data-f data-key="t' + i + '" data-act="season" data-arg="' + i + '" style="height:46px;padding:0 22px;border-radius:var(--r);font-size:19px;' + (i === S.tab ? 'background:var(--text);color:var(--bg);font-weight:700' : 'color:var(--muted)') + '">' + E(se.title) + '</button>'; });
-      out += '<button data-f data-key="tMore" data-act="season" data-arg="more" style="height:46px;padding:0 22px;border-radius:var(--r);font-size:19px;' + (S.tab === 'more' ? 'background:var(--text);color:var(--bg);font-weight:700' : 'color:var(--muted)') + '">More like this</button></div><div class="row-scroll" style="gap:22px">';
+        '<section style="padding:36px 64px 0;display:flex;flex-direction:column;gap:18px;flex:none"><div style="display:flex;gap:10px">';
+      S.seasons.forEach(function (se, i) { out += '<button data-f data-key="t' + i + '" data-act="season" data-arg="' + i + '" style="height:46px;padding:0 22px;border-radius:var(--r);font-size:19px;' + (i === S.tab ? 'background:var(--acc);color:var(--ink);font-weight:700' : 'color:var(--muted)') + '">' + E(se.title) + '</button>'; });
+      out += '<button data-f data-key="tMore" data-act="season" data-arg="more" style="height:46px;padding:0 22px;border-radius:var(--r);font-size:19px;' + (S.tab === 'more' ? 'background:var(--acc);color:var(--ink);font-weight:700' : 'color:var(--muted)') + '">More like this</button></div><div class="row-scroll" style="gap:22px">';
       var cards = S.tab === 'more' ? S.more : S.eps;
       cards.forEach(function (e, i) {
         var isEp = S.tab !== 'more', left = Math.round(e.mins * (100 - e.pct) / 100);
-        out += '<button class="card" style="width:400px" data-f data-key="e' + i + '" data-act="' + (isEp ? 'ep' : 'more') + '" data-arg="' + i + '"><span class="pic" style="width:400px;height:225px' + (isEp && i === S.ep ? ';box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--focus)' : '') + '">' +
-          (e.img ? '<img class="art" src="' + E(e.img) + '" alt="" loading="lazy">' : '<span class="notart" style="background:var(--panel3)"><b>' + E(e.title) + '</b></span>') +
+        out += '<button class="card" style="width:400px" data-f data-key="e' + i + '" data-act="' + (isEp ? 'ep' : 'more') + '" data-arg="' + i + '"><span class="pic" style="width:400px;height:225px' + (isEp && i === S.ep ? ';box-shadow:0 0 0 3px var(--focus)' : '') + '">' +
+          (e.img ? '<img class="art" src="' + E(e.img) + '" alt="" loading="lazy">' : '<span class="notart" style="background:var(--panel3);color:var(--text)"><b>' + E(e.title) + '</b></span>') +
           (e.played ? '<span class="badge r" style="width:32px;height:32px;padding:0;border-radius:16px;display:flex;align-items:center;justify-content:center">' + T.ICON.check + '</span>' : '') +
           '<span class="bar" style="background:rgba(220,229,237,.2)"><span style="width:' + (e.played ? 100 : Math.round(e.pct)) + '%"></span></span></span>' +
           '<span class="t" style="font-size:20px">' + E(isEp ? 'E' + (e.index || i + 1) + ' · ' + e.title : e.title) + '</span><span class="s">' + E(isEp ? Math.round(e.mins) + ' min · ' + (e.played ? 'Watched' : e.pct > 0 ? left + ' min left' : 'Not started') : sub(e)) + '</span></button>';
@@ -213,13 +212,13 @@
     T.open({
       id: 'subs', first: 'so0',
       render: function () {
-        var h = '<div style="position:absolute;inset:0;background:rgba(10,12,16,.55)"></div><aside class="on-panel" aria-label="Subtitles and audio" style="position:absolute;right:0;top:0;bottom:0;width:560px;background:var(--panel);border-left:1px solid var(--line);padding:48px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">' +
+        var h = '<div style="position:absolute;inset:0;background:rgba(6,3,14,.55)"></div><aside class="on-panel hpanel dense" aria-label="Subtitles and audio" style="position:absolute;right:0;top:0;bottom:0;width:560px;padding:48px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">' +
           '<span style="font-size:30px;font-weight:700;padding-bottom:10px">Subtitles and audio</span><span class="h3">Subtitles</span>';
         subOpts.forEach(function (o, i) { h += opt('so' + i, 'sub', o, o.toLowerCase() === String(curSub).toLowerCase()); });
         h += '<span class="h3" style="padding-top:12px">Audio</span>';
         audOpts.forEach(function (o, i) { h += opt('ao' + i, 'aud', o, o === curAud); });
         h += '<span class="h3" style="padding-top:12px">Subtitle size</span><div style="display:flex;gap:10px">';
-        [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].forEach(function (z) { h += '<button data-f data-key="z' + z[0] + '" data-act="size" data-arg="' + z[0] + '" style="flex:1;height:52px;border-radius:var(--r);font-size:18px;' + (size === z[0] ? 'background:var(--panel3);font-weight:700' : 'background:var(--panel2)') + '">' + z[1] + '</button>'; });
+        [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].forEach(function (z) { h += '<button data-f data-key="z' + z[0] + '" data-act="size" data-arg="' + z[0] + '" style="flex:1;height:52px;text-align:center;border-radius:var(--r);font-size:20px;' + (size === z[0] ? 'background:var(--panel3);font-weight:700' : 'background:var(--panel2)') + '">' + z[1] + '</button>'; });
         return h + '</div><div style="flex:1"></div><button class="btn primary" style="height:58px" data-f data-key="subsDone" data-act="done">Done</button></aside>';
       },
       act: function (act, arg) {
@@ -329,12 +328,12 @@
         '<div style="position:absolute;left:80px;right:80px;bottom:64px;display:flex;flex-direction:column;gap:22px">' +
         '<div style="display:flex;align-items:center;gap:22px;font-size:20px;font-variant-numeric:tabular-nums"><span data-pos>0:00</span><div style="flex:1;height:8px;border-radius:4px;background:rgba(220,229,237,.25);position:relative"><div data-prog style="width:0%;height:8px;border-radius:4px;background:var(--acc)"></div></div><span data-len style="color:#c3ccd4">' + fmt(it.mins * 60) + '</span></div>' +
         '<div style="display:flex;align-items:center;gap:16px">' +
-        '<button class="round" aria-label="Back 1 minute" data-f data-key="rew" data-act="seek" data-arg="-60" style="width:64px;height:64px;background:rgba(36,48,63,.9);font-size:15px;font-weight:700">−1m</button>' +
-        '<button class="round" aria-label="Pause" data-f data-key="pp" data-act="pp" style="width:80px;height:80px;background:#dce5ed;color:#171a21" data-pp>' + T.ICON.pause + '</button>' +
-        '<button class="round" aria-label="Forward 1 minute" data-f data-key="fwd" data-act="seek" data-arg="60" style="width:64px;height:64px;background:rgba(36,48,63,.9);font-size:15px;font-weight:700">+1m</button>' +
-        '<div style="flex:1"></div><button class="btn small" style="background:rgba(36,48,63,.9)" data-f data-key="psubs" data-act="subs">Subtitles and audio</button>' +
-        (PL.list && PL.at < PL.list.length - 1 ? '<button class="btn small" style="background:rgba(36,48,63,.9)" data-f data-key="pnext" data-act="next">Next episode</button>' : '') +
-        '<button class="btn small" style="background:rgba(36,48,63,.9)" data-f data-key="pback" data-act="back">↩ Back</button></div></div></div></div>';
+        '<button class="round" aria-label="Back 1 minute" data-f data-key="rew" data-act="seek" data-arg="-60" style="width:64px;height:64px;background:rgba(28,22,44,.9);color:#f4f1ff;font-size:18px;font-weight:700">−1m</button>' +
+        '<button class="round" aria-label="Pause" data-f data-key="pp" data-act="pp" style="width:80px;height:80px;background:var(--acc);color:var(--ink)" data-pp>' + T.ICON.pause + '</button>' +
+        '<button class="round" aria-label="Forward 1 minute" data-f data-key="fwd" data-act="seek" data-arg="60" style="width:64px;height:64px;background:rgba(28,22,44,.9);color:#f4f1ff;font-size:18px;font-weight:700">+1m</button>' +
+        '<div style="flex:1"></div><button class="btn small" style="background:rgba(28,22,44,.9);color:#f4f1ff" data-f data-key="psubs" data-act="subs">Subtitles and audio</button>' +
+        (PL.list && PL.at < PL.list.length - 1 ? '<button class="btn small" style="background:rgba(28,22,44,.9);color:#f4f1ff" data-f data-key="pnext" data-act="next">Next episode</button>' : '') +
+        '<button class="btn small" style="background:rgba(28,22,44,.9);color:#f4f1ff" data-f data-key="pback" data-act="back">↩ Back</button></div></div></div></div>';
     },
     after: function () {
       var v = document.getElementById('pv');
@@ -343,7 +342,7 @@
         var a = document.querySelector('[data-pos]'), b = document.querySelector('[data-prog]'), c = document.querySelector('[data-len]');
         if (a) a.textContent = fmt(p); if (b) b.style.width = Math.min(100, p / d * 100) + '%'; if (c) c.textContent = fmt(d);
       });
-      v.addEventListener('pause', function () { var b = document.querySelector('[data-pp]'); if (b) { b.innerHTML = T.ICON.play.replace('22', '30').replace('22', '30'); b.setAttribute('aria-label', 'Play'); } showChrome(); });
+      v.addEventListener('pause', function () { var b = document.querySelector('[data-pp]'); if (b) { b.innerHTML = T.ic('play', 36); b.setAttribute('aria-label', 'Play'); } showChrome(); });
       v.addEventListener('play', function () { var b = document.querySelector('[data-pp]'); if (b) { b.innerHTML = T.ICON.pause; b.setAttribute('aria-label', 'Pause'); } showChrome(); });
       v.addEventListener('waiting', function () { if (v.currentTime > 3 && !v.seeking) PL.stall(Date.now()); });
       v.addEventListener('ended', function () { if (PL.list && PL.at < PL.list.length - 1) next(); else T.back(); });
@@ -392,11 +391,11 @@
     var t = MU.tracks[MU.i] || {}, paused = MU.audio && MU.audio.paused;
     return '<div class="panel" style="height:92px;flex:none;margin:0 64px 16px;display:flex;align-items:center;gap:22px;padding:0 24px">' +
       '<span style="width:60px;height:60px;border-radius:var(--r);background:var(--panel3);flex:none;position:relative;overflow:hidden">' + (MU.album.poster ? '<img class="art" src="' + E(MU.album.poster) + '" alt="">' : '') + '</span>' +
-      '<span style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0"><span style="font-size:20px;font-weight:600">' + E(t.title) + '</span><span class="muted" style="font-size:16px">' + E(MU.album.title + (MU.album.artist ? ' · ' + MU.album.artist : '')) + '</span></span>' +
-      '<button class="round" aria-label="Previous track" data-f data-key="mPrev" data-act="mPrev" style="width:52px;height:52px;background:var(--panel2);font-size:18px">⏮</button>' +
-      '<button class="round" aria-label="' + (paused ? 'Play' : 'Pause') + '" data-f data-key="mPP" data-act="mPP" style="width:60px;height:60px;background:#dce5ed;color:#171a21;font-size:22px;font-weight:700">' + (paused ? '▶' : 'II') + '</button>' +
-      '<button class="round" aria-label="Next track" data-f data-key="mNext" data-act="mNext" style="width:52px;height:52px;background:var(--panel2);font-size:18px">⏭</button>' +
-      '<span class="muted" style="font-size:16px;width:260px;text-align:right">Keeps playing while you browse</span></div>';
+      '<span style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0"><span style="font-size:20px;font-weight:600">' + E(t.title) + '</span><span class="muted" style="font-size:18px">' + E(MU.album.title + (MU.album.artist ? ' · ' + MU.album.artist : '')) + '</span></span>' +
+      '<button class="round" aria-label="Previous track" data-f data-key="mPrev" data-act="mPrev" style="width:52px;height:52px;background:var(--panel2);">' + T.ic('prev', 28) + '</button>' +
+      '<button class="round" aria-label="' + (paused ? 'Play' : 'Pause') + '" data-f data-key="mPP" data-act="mPP" style="width:60px;height:60px;background:var(--acc);color:var(--ink)">' + T.ic(paused ? 'play' : 'pause', 30, 2.4) + '</button>' +
+      '<button class="round" aria-label="Next track" data-f data-key="mNext" data-act="mNext" style="width:52px;height:52px;background:var(--panel2);">' + T.ic('next', 28) + '</button>' +
+      '<span class="muted" style="font-size:18px;width:260px;text-align:right">Keeps playing while you browse</span></div>';
   }
   function musicAct(act) {
     if (!MU.album) return false;

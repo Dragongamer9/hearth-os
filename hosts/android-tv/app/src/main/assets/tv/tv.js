@@ -274,7 +274,7 @@
   T.lineUp = function (one) {
     if (!T.settingsLook || T.settingsLook.look !== 'glass') return;
     var st = document.getElementById('stage').getBoundingClientRect(), k = stageScale();
-    [].forEach.call(one ? [one] : document.querySelectorAll('.hpanel, .dialog'), function (e) { var b = e.getBoundingClientRect(); e.style.setProperty('--gx', -Math.round((b.left - st.left) / k) + 'px'); e.style.setProperty('--gy', -Math.round((b.top - st.top) / k) + 'px'); });
+    [].forEach.call(one ? [one] : document.querySelectorAll('.hpanel, .dialog, .atile'), function (e) { var b = e.getBoundingClientRect(); e.style.setProperty('--gx', -Math.round((b.left - st.left) / k) + 'px'); e.style.setProperty('--gy', -Math.round((b.top - st.top) / k) + 'px'); });
   };
   /** Re-draws only the pop-up layer (dialogs over a screen). */
   T.renderLayer = function (focusKey) {
@@ -302,7 +302,7 @@
     if (row) { var r = el.getBoundingClientRect(), rr = row.getBoundingClientRect(), sc = stageScale(); if (r.right > rr.right - 40 * sc) row.scrollLeft += (r.right - rr.right) / sc + 80; if (r.left < rr.left + 10 * sc) row.scrollLeft -= (rr.left - r.left) / sc + 80; }
     var col = el.closest('[data-scrolly]');
     if (col && el.closest('[data-totop]')) col.scrollTop = 0;
-    else if (col) { var a = el.getBoundingClientRect(), c = col.getBoundingClientRect(), k = stageScale(); if (a.bottom > c.bottom - 20 * k) col.scrollTop += (a.bottom - c.bottom) / k + 60; if (a.top < c.top + 20 * k) col.scrollTop -= (c.top - a.top) / k + 60; }
+    else if (col) { var a = el.getBoundingClientRect(), c = col.getBoundingClientRect(), k = stageScale(); if (a.bottom > c.bottom - 20 * k) col.scrollTop += (a.bottom - c.bottom) / k + (el.closest('.lowrow') ? 26 : 60); if (a.top < c.top + 20 * k) col.scrollTop -= (c.top - a.top) / k + 60; }
     var h = el.getAttribute('data-hover'); if (h && T.hover) T.hover(h, el);
     if (el.tagName === 'INPUT') el.focus(); else if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     return true;
@@ -453,12 +453,12 @@
         ins.forEach(function (x, i) {
           var on = x.state === 'signal', short = x.kind === 'tuner' ? 'TV' : x.kind === 'hdmi' ? 'H' + ((x.port.match(/\d/) || [''])[0]) : x.kind === 'av' ? 'AV' : '•';
           var sig = x.kind === 'tuner' ? 'Channels' : on ? 'Signal' : x.state === 'standby' ? 'Standby' : 'No signal';
-          h += '<button class="tile" data-f data-key="in' + i + '" data-act="input" data-arg="' + T.esc(x.id) + '" style="height:230px;border-radius:6px;background:var(--panel2);flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px;padding:22px;box-sizing:border-box;text-align:left;color:var(--text)">' +
-            '<span style="width:56px;height:56px;border-radius:28px;background:' + (on ? 'var(--panel3)' : 'var(--line)') + ';display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700">' + short + '</span>' +
-            '<span style="font-size:22px;font-weight:700">' + T.esc(x.name) + '</span><span class="muted" style="font-size:16px;font-weight:400">' + T.esc(x.port) + '</span>' +
-            '<span style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:' + (on ? 'var(--ok)' : 'var(--muted)') + '"><span class="dot' + (on ? '' : ' off') + '" style="width:9px;height:9px"></span>' + sig + '</span></button>';
+          h += '<button class="tile" data-f data-key="in' + i + '" data-act="input" data-arg="' + T.esc(x.id) + '" style="height:240px;border-radius:var(--rs);border:1px solid var(--line);background:var(--panel2);flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px;padding:22px;box-sizing:border-box;text-align:left;color:var(--text)">' +
+            '<span style="display:flex;align-items:center;gap:12px;font-size:21px;font-weight:700">' + T.ic(x.kind === 'tuner' ? 'info' : 'input', 46, 1.7, 'color:' + (on ? 'var(--focus)' : 'var(--muted)')) + short + '</span>' +
+            '<span style="font-size:22px;font-weight:700">' + T.esc(x.name) + '</span><span class="muted" style="font-size:19px;font-weight:400">' + T.esc(x.port) + '</span>' +
+            '<span style="display:flex;align-items:center;gap:8px;font-size:19px;font-weight:600;color:' + (on ? 'var(--ok)' : 'var(--muted)') + '"><span class="dot' + (on ? '' : ' off') + '" style="width:9px;height:9px"></span>' + sig + '</span></button>';
         });
-        h += '</div><div style="display:flex;align-items:center;gap:16px"><span class="muted" style="flex:1;font-size:17px">Rename inputs, hide the ones you don\'t use, and turn on automatic switching in Settings › TV inputs.</span>' +
+        h += '</div><div style="display:flex;align-items:center;gap:16px"><span class="muted" style="flex:1;font-size:19px">Rename inputs, hide the ones you don\'t use, and turn on automatic switching in Settings › TV inputs.</span>' +
           (T.kids() ? '' : '<button class="btn small" data-f data-key="inSettings" data-act="inSettings">Input settings</button>') + '<button class="btn small" data-f data-key="inBack" data-act="close">↩ Back</button></div></div></div>';
         return h;
       },
@@ -477,12 +477,12 @@
     T.open({
       id: 'profiles', first: 'pp0',
       render: function () {
-        var h = '<div class="dim" style="background:rgba(10,12,16,.9);flex-direction:column;gap:48px"><span style="font-size:44px;font-weight:700">Who\'s watching?</span><div style="display:flex;gap:40px">';
+        var h = '<div class="dim" style="background:rgba(6,3,14,.93);color:#f4f1ff;flex-direction:column;gap:48px"><span style="font-size:44px;font-weight:700">Who\'s watching?</span><div style="display:flex;gap:40px">';
         ps.forEach(function (p, i) {
-          h += '<button data-f data-key="pp' + i + '" data-act="pick" data-arg="' + T.esc(p.id) + '" style="display:flex;flex-direction:column;align-items:center;gap:16px;border-radius:80px"><span style="width:160px;height:160px;border-radius:80px;background:' + T.esc(p.color && p.color[0] === '#' ? p.color : T.PROFILE_COLORS[i % 6]) + ';display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700">' + T.esc((p.name || '?').slice(0, 1).toUpperCase()) + '</span><span style="font-size:22px;font-weight:600">' + T.esc(p.name) + (p.kids ? ' (kids)' : '') + '</span></button>';
+          h += '<button data-f data-key="pp' + i + '" data-act="pick" data-arg="' + T.esc(p.id) + '" class="who" style="display:flex;flex-direction:column;align-items:center;gap:16px;border-radius:80px"><span style="width:160px;height:160px;border-radius:80px;background:' + T.esc(p.color && p.color[0] === '#' ? p.color : T.PROFILE_COLORS[i % 6]) + ';display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700">' + T.esc((p.name || '?').slice(0, 1).toUpperCase()) + '</span><span style="font-size:22px;font-weight:600">' + T.esc(p.name) + (p.kids ? ' (kids)' : '') + '</span></button>';
         });
-        if (!T.kids()) h += '<button data-f data-key="ppAdd" data-act="add" style="display:flex;flex-direction:column;align-items:center;gap:16px;border-radius:80px"><span style="width:160px;height:160px;border-radius:80px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700">+</span><span style="font-size:22px;font-weight:600">Add profile</span></button>';
-        return h + '</div><span class="muted" style="font-size:17px">Each profile keeps its own Keep watching row, pinned shows and apps</span></div>';
+        if (!T.kids()) h += '<button data-f data-key="ppAdd" data-act="add" class="who" style="display:flex;flex-direction:column;align-items:center;gap:16px;border-radius:80px"><span style="width:160px;height:160px;border-radius:80px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700">+</span><span style="font-size:22px;font-weight:600">Add profile</span></button>';
+        return h + '</div><span class="muted" style="font-size:19px">Each profile keeps its own Keep watching row, pinned shows and apps</span></div>';
       },
       act: function (act, arg) {
         if (act === 'pick') {
