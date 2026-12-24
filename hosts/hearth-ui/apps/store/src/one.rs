@@ -1000,7 +1000,8 @@ fn app_row<'a>(a: &App, ic: E<'a, Msg>, name: String, verified: bool, line: Stri
     if verified {
         nm = nm.push(tick());
     }
-    let txt = column![nm, t1(line, f(15.0), tn.muted)].spacing(z(3.0)).width(Length::Fill);
+    // (cut off at its own edge: a long line went on under the button and out of the card on a small window)
+    let txt = container(column![nm, t1(line, f(15.0), tn.muted)].spacing(z(3.0))).width(Length::Fill).clip(true);
     let body = mouse_area(row![ic, txt].spacing(z(18.0)).align_y(iced::Center)).on_press(open).interaction(iced::mouse::Interaction::Pointer);
     let r = row![body, end].spacing(z(14.0)).align_y(iced::Center);
     let pad = if tall { z(22.0) } else { z(12.0) };
