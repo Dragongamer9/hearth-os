@@ -612,7 +612,10 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Guess(z) => {
             if let (Some(Some(z)), false) = (z, a.zone_picked) {
-                a.region = z.split('/').next().unwrap_or("").into();
+                // (Somebody already looking through the whole list stays where they are in it.)
+                if !a.all {
+                    a.region = z.split('/').next().unwrap_or("").into();
+                }
                 (a.zone, a.found) = (z, true);
             }
         }
@@ -1064,6 +1067,17 @@ mod tests {
             KEvent::KeyReleased { key: Key::Named(k), modified_key: Key::Named(k), physical_key: iced::keyboard::key::Physical::Unidentified(iced::keyboard::key::NativeCode::Unidentified), location: iced::keyboard::Location::Standard, modifiers: Default::default() }
         };
         let _ = update(a, Msg::Heard(Event::Keyboard(e), false));
+    }
+
+    #[test]
+    fn a_late_answer_doesnt_turn_the_time_zones_page() {
+        let (mut a, _) = App::new();
+        (a.all, a.region) = (true, "Europe".into());
+        let _ = update(&mut a, Msg::Guess(Some(Some("America/Chicago".into()))));
+        assert_eq!((a.region.as_str(), a.zone.as_str(), a.found), ("Europe", "America/Chicago", true));
+        a.all = false;
+        let _ = update(&mut a, Msg::Guess(Some(Some("Asia/Tokyo".into()))));
+        assert_eq!(a.region, "Asia");
     }
 
     #[test]
