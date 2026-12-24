@@ -39,6 +39,9 @@ is() { [ "$2" = "$3" ] || { echo "NOT RIGHT: $1 is '$2', not '$3'"; exit 1; }; }
 is "the PC's name" "$(cat /proc/sys/kernel/hostname)" sams-pc
 is "the time zone" "$(cat /etc/timezone)" America/Chicago
 is "the time zone's data" "$([ -s /etc/localtime ] && echo there)" there
+is "the time zone's link" "$(readlink /etc/localtime)" ../usr/share/zoneinfo/America/Chicago
+is "the clock (date)" "$(date +%z)" "$(cat /run/test/zone)"
+is "the clock (every C program and Python)" "$(python3 -c 'import time; print(time.strftime("%z"))')" "$(cat /run/test/zone)"
 is "whose /home/sam is" "$(stat -c %U:%a /home/sam)" sam:700
 is "Documents" "$([ -d /home/sam/Documents ] && [ -d /home/sam/AppData/Roaming ] && echo there)" there
 is "the placeholder's folder" "$([ -d /home/hearth ] && echo there)" ""
@@ -54,6 +57,7 @@ echo "Dear Mom" > /home/sam/Documents/letter.txt; echo mine > /etc/motd; cat /ru
 sync; exit 10
 S
 )
+TZ=America/Chicago date +%z > "$w/first.d/zone"; pack first
 VARS="$w/pc.vars" "$here/run-disk.sh" "$w/pc.img" "$w/first" "$w/first.steps" || fail "starting the installed Hearth"
 has first PASSWORD-HASHED; has first SECOND-START-KEPT-EVERYTHING
 has first 'running slot a (the main one)'
@@ -78,6 +82,49 @@ S
 VARS="$w/small.vars" "$here/run-disk.sh" "$w/small.img" "$w/small" "$w/small.steps" || fail "starting from the 32 GB drive"
 has small SMALL-DRIVE-HAS-ROOM; echo "$(said small | grep -ao 'SMALL-DRIVE-FREE.*' | tail -1)"
 rm -f "$w/small.img"
+
+# ---- a Chromebook: built-in storage (/dev/mmcblk0), and firmware that won't have anything written in its start-up list. Nothing
+# in the firmware knows Hearth afterwards: it finds EFI/BOOT/BOOTX64.EFI on the drive by itself.
+rm -f "${w:?}/mmc.img" "${w:?}/mmc.vars"; truncate -s 64G "$w/mmc.img"
+esp="$w/usb.img@@1M"
+mcopy -n -i "$esp" ::/hearth/a/cmdline "$w/line.was"
+echo "$(tr -d '\0\n' < "$w/line.was") efi=noruntime" > "$w/line.new"; mcopy -o -i "$esp" "$w/line.new" ::/hearth/a/cmdline
+steps put-mmc < <(cat <<'S'
+hearth-install disks > /run/disks.json; cat /run/disks.json
+id="$(jq -r '.disks[] | select(.dev == "/dev/mmcblk0") | .id' /run/disks.json)"
+echo "MMC-DRIVE: $id"
+[ "$(jq '[.disks[] | select(.dev | test("boot|rpmb"))] | length' /run/disks.json)" = 0 ] || exit 1
+jq -c --arg id "$id" '.id = $id' /run/test/plan.json > /run/plan.json
+jq -c '.timezone = "America/Nowhere"' /run/plan.json > /run/nowhere.json
+hearth-install run < /run/nowhere.json && exit 1
+echo "UNKNOWN-ZONE-REFUSED"
+hearth-install run < /run/plan.json || exit 1
+S
+)
+plan whole /dev/mmcblk0 "" | sed 's#America/Chicago#Australia/Adelaide#' > "$w/put-mmc.d/plan.json"; pack put-mmc
+SECONDS_MOST=1200 VARS="$w/mmc.vars" "$here/run-disk.sh" "$w/usb.img" "$w/put-mmc" "$w/put-mmc.steps" -device sdhci-pci -drive file="$w/mmc.img",format=raw,if=none,id=mmc -device sd-card,drive=mmc || fail "installing on built-in storage"
+has put-mmc UNKNOWN-ZONE-REFUSED; has put-mmc "the PC's start-up list wasn't changed"
+has put-mmc '"disk":"/dev/mmcblk0","entry":false'
+mcopy -o -i "$esp" "$w/line.was" ::/hearth/a/cmdline
+sfdisk --verify "$w/mmc.img" | grep -q 'No errors' || fail "the built-in storage's partition table"
+for f in EFI/BOOT/BOOTX64.EFI EFI/Hearth/hearth-boot.efi hearth/a/linux.efi hearth/a/cmdline; do
+  mcopy -n -i "$w/mmc.img@@1M" "::/$f" "$w/mmc-$(basename "$f")" || fail "$f isn't on the drive"; done
+cmp "$w/mmc-BOOTX64.EFI" "$out/boot/BOOTX64.EFI" || fail "the start-up program where firmware looks by itself isn't ours"
+steps mmc < <(cat <<'S'
+[ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] && [ -d /home/sam ] || exit 1
+[ "$(date +%z)" = "$(cat /run/test/zone)" ] || { echo "NOT RIGHT: the clock is $(date)"; exit 1; }
+echo "STARTED-FROM: $(cat /run/hearth/disk)"
+S
+)
+TZ=Australia/Adelaide date +%z > "$w/mmc.d/zone"; pack mmc
+# from it as built-in storage (what hearth-boot would start, since QEMU's firmware can't read this kind of drive)
+MMC=1 KERNEL="$w/mmc-linux.efi" APPEND="$(tr -d '\0\n' < "$w/mmc-cmdline") hearth.slot=a hearth.entry=a" "$here/run-disk.sh" "$w/mmc.img" "$w/mmc" "$w/mmc.steps" || fail "starting from built-in storage"
+has mmc "STARTED-FROM: mmcblk0"
+# the same drive through firmware that has never heard of Hearth (new settings, nothing in its list)
+rm -f "${w:?}/mmc.vars"
+VARS="$w/mmc.vars" "$here/run-disk.sh" "$w/mmc.img" "$w/unlisted" "$w/mmc.steps" || fail "starting with nothing in the PC's start-up list"
+has unlisted "[hearth-boot] Hearth's boot loader"; has unlisted "STARTED-FROM: vda"
+rm -f "${w:?}/mmc.img" "${w:?}"/mmc-*
 
 # ---- next to Windows: its EFI partition, reserved one, C: and recovery, with a stretch of free space before recovery
 win="$w/win.img"; rm -f "${w:?}/win.img" "${w:?}/win.vars"; truncate -s 110G "$win"
@@ -125,4 +172,4 @@ marks > "$w/win.after"; diff "$w/win.before" "$w/win.after" || fail "Windows' pa
 has menu 'what should start'; has menu 'as it was before the last update'; has menu 'safe graphics'; has menu 'Windows'
 has menu 'picked: Turn off'; hasnt menu 'starting slot'
 rm -f "${w:?}/pc.img" "${w:?}/win.img" "${w:?}/usb.img" "${w:?}"/*.steps
-echo "installed on an empty disk and started without the stick (files, settings and the PC's number kept across starts); next to Windows with its partitions byte for byte the same; the wrong drive and its own drive refused; the start menu lists Windows"
+echo "installed on an empty disk and started without the stick (files, settings and the PC's number kept across starts); with the time zone that was picked; on built-in storage, with firmware that keeps no start-up list; next to Windows with its partitions byte for byte the same; the wrong drive and its own drive refused; the start menu lists Windows"
