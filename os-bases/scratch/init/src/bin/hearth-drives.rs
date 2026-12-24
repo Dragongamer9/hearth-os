@@ -71,6 +71,10 @@ fn main() {
         }
         let busy = std::fs::read_to_string(drives::BUSY).unwrap_or_default();
         let found = drives::candidates(&skip);
+        for d in drives::gone(&mut here, &found, &busy) {
+            println!("[hearth-drives] {} ({}:) was taken out", if d.label.is_empty() { "a drive" } else { &d.label }, d.letter);
+            drives::detach(&d);
+        }
         // One that isn't open any more: closed, or formatted (then it's a new drive).
         let formatted = |d: &Drive| drives::read_start(&d.dev).as_deref().and_then(drives::probe).is_none_or(|f| f.id != d.id);
         closed.retain_mut(|(d, written)| {
