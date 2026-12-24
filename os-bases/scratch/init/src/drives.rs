@@ -288,22 +288,74 @@ pub fn read_start(dev: &str) -> Option<Vec<u8>> {
     Some(b)
 }
 
-fn mount(dev: &str, dir: &Path, kind: &str, flags: libc::c_ulong) -> std::io::Result<()> {
+/// How a file system is opened for a person. Windows' and cameras' file systems don't know Linux's owners, so everything
+/// on them is that person's (others may read); Linux's own keep the owners written on them.
+pub fn mount_options(kind: &str, uid: u32, gid: u32) -> String {
+    match kind {
+        "vfat" => format!("uid={uid},gid={gid},fmask=0133,dmask=0022,utf8=1,flush"),
+        "exfat" | "ntfs3" => format!("uid={uid},gid={gid},fmask=0133,dmask=0022"),
+        "udf" | "iso9660" => format!("uid={uid},gid={gid}"),
+        _ => String::new(),
+    }
+}
+
+/// The devices one Btrfs is on, this one too (one alone is the usual). Nothing when it holds no open Btrfs.
+pub fn btrfs_with(name: &str) -> Vec<String> {
+    let names = |p: &Path| -> Vec<String> { std::fs::read_dir(p.join("devices")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect() };
+    std::fs::read_dir("/sys/fs/btrfs").into_iter().flatten().flatten().map(|e| names(&e.path())).find(|v| v.iter().any(|n| n == name)).unwrap_or_default()
+}
+
+/// Where a device is open, from /proc/self/mountinfo: by its number ("8:1"); Btrfs says a number of its own there, so by the
+/// name of a device it's on (`with`: btrfs_with).
+pub fn open_at(info: &str, number: &str, with: &[String]) -> Vec<String> {
+    info.lines().filter_map(|l| {
+        let (first, second) = l.split_once(" - ")?;
+        let f: Vec<&str> = first.split(' ').collect();
+        let mut s = second.split(' ');
+        let mut by_name = || s.next() == Some("btrfs") && s.next().is_some_and(|d| {
+            let real = std::fs::canonicalize(d).unwrap_or(d.into());
+            with.iter().any(|w| real == Path::new("/dev").join(w))
+        });
+        (!number.is_empty() && f.get(2) == Some(&number) || by_name()).then(|| f.get(4).unwrap_or(&"").to_string())
+    }).collect()
+}
+
+/// Is a device open somewhere now?
+pub fn is_open(dev: &str) -> bool {
+    let name = dev.trim_start_matches("/dev/");
+    let number = std::fs::read_to_string(format!("/sys/class/block/{name}/dev")).unwrap_or_default();
+    !open_at(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default(), number.trim(), &btrfs_with(name)).is_empty()
+}
+
+/// How much has been written to a device since the PC started (sectors): says whether it changed without reading it.
+pub fn written(dev: &str) -> u64 {
+    std::fs::read_to_string(format!("/sys/class/block/{}/stat", dev.trim_start_matches("/dev/"))).unwrap_or_default().split_whitespace().nth(6).and_then(|n| n.parse().ok()).unwrap_or(0)
+}
+
+/// The disks hearth-sys is formatting now (names, one a line): they're left alone until it's done.
+pub const BUSY: &str = "/run/hearth/drives-busy";
+pub fn busy(list: &str, dev: &str) -> bool {
+    let name = dev.trim_start_matches("/dev/");
+    list.lines().map(str::trim).filter(|l| !l.is_empty()).any(|d| name.strip_prefix(d).is_some_and(|rest| rest.is_empty() || rest.trim_start_matches('p').bytes().all(|b| b.is_ascii_digit())))
+}
+
+fn mount(dev: &str, dir: &Path, kind: &str, flags: libc::c_ulong, options: &str) -> std::io::Result<()> {
     let c = |s: &str| std::ffi::CString::new(s).unwrap();
-    let (d, t, k) = (c(dev), c(&dir.to_string_lossy()), c(kind));
-    let r = unsafe { libc::mount(d.as_ptr(), t.as_ptr(), k.as_ptr(), flags | libc::MS_NOSUID | libc::MS_NODEV, std::ptr::null()) };
+    let (d, t, k, o) = (c(dev), c(&dir.to_string_lossy()), c(kind), c(options));
+    let r = unsafe { libc::mount(d.as_ptr(), t.as_ptr(), k.as_ptr(), flags | libc::MS_NOSUID | libc::MS_NODEV, o.as_ptr().cast()) };
     if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }
 
-/// Mounts `dev` as its letter (writable, else read-only for a locked SD card or a CD).
-pub fn attach(dev: &str, f: &Found, letter: char, media: &Path) -> Result<Drive, String> {
+/// Mounts `dev` as its letter, for the person whose PC it is (writable, else read-only for a locked SD card or a CD).
+pub fn attach(dev: &str, f: &Found, letter: char, media: &Path, uid: u32, gid: u32) -> Result<Drive, String> {
     let dir = media.join(letter.to_string());
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let ro_kind = f.kind == "iso9660";
-    let read_only = if !ro_kind && mount(dev, &dir, f.kind, 0).is_ok() {
+    let options = mount_options(f.kind, uid, gid);
+    let read_only = if !ro_kind && mount(dev, &dir, f.kind, 0, &options).is_ok() {
         false
     } else {
-        mount(dev, &dir, f.kind, libc::MS_RDONLY).map_err(|e| {
+        mount(dev, &dir, f.kind, libc::MS_RDONLY, &options).map_err(|e| {
             let _ = std::fs::remove_dir(&dir);
             format!("couldn't open {dev} ({}): {e}", f.kind)
         })?;
@@ -335,6 +387,16 @@ pub fn list_json(drives: &[Drive]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_btrfs_drive_is_seen_as_open() {
+        let t = "40 30 0:52 / /run/media/chris/E rw,nosuid shared:9 - btrfs /dev/sdb1 rw\n41 30 8:1 / /run/media/chris/D rw - vfat /dev/sda1 rw\n";
+        assert_eq!(open_at(t, "8:17", &["sdb1".into()]), ["/run/media/chris/E"]);
+        assert_eq!(open_at(t, "8:33", &["sdc1".into(), "sdb1".into()]), ["/run/media/chris/E"], "one of the two it's on");
+        assert!(open_at(t, "8:17", &[]).is_empty());
+        assert_eq!(open_at(t, "8:1", &[]), ["/run/media/chris/D"]);
+        assert!(open_at(t, "", &[]).is_empty());
+    }
 
     #[test]
     fn letters_start_at_d_stay_with_their_drive_and_never_move() {
@@ -371,6 +433,17 @@ mod tests {
         let kept: Vec<_> = std::fs::read_dir(f.parent().unwrap()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".broken-")).collect();
         assert_eq!(std::fs::read_to_string(kept[0].path()).unwrap(), "{ broken");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_stick_is_the_persons_and_a_disk_being_formatted_is_left_alone() {
+        for k in ["vfat", "exfat", "ntfs3"] {
+            let o = mount_options(k, 1001, 1002);
+            assert!(o.contains("uid=1001,gid=1002") && o.contains("dmask=0022") && o.contains("fmask=0133"), "{k}: {o}");
+        }
+        assert_eq!(mount_options("ext4", 1001, 1002), "", "Linux's own file systems keep their owners");
+        assert!(busy("sdb\n", "/dev/sdb1") && busy("sdb", "/dev/sdb") && busy("nvme1n1", "/dev/nvme1n1p2") && busy("mmcblk0\n", "/dev/mmcblk0p1"));
+        assert!(!busy("sdb", "/dev/sdba") && !busy("sdb", "/dev/sda1") && !busy("", "/dev/sda1"));
     }
 
     #[test]
