@@ -52,6 +52,36 @@ mkdir -p "$(dirname "$LOG")"
 [ -f "$LOG" ] && [ "$(wc -c <"$LOG")" -gt 2000000 ] && mv -f "$LOG" "$LOG.old"
 log() { echo "$(date '+%F %T') $*" >>"$LOG"; }
 
+# Between one mode and the next, and at sign-out, the screen shows this console for a moment. Hearth's own login screen
+# starts this file on it, so everything the programs here printed was on it: "first shows a wall of text, same for
+# logging out" (the owner, Dec 24, on his friend's laptop). What they print goes to console.log (in Send logs), and the
+# console itself is kept black: cleared, no cursor, nothing typed shows on it. Not when run by hand in a terminal
+# (only a login on a real console: /dev/ttyN), and if anything here can't be done, all is as before.
+# >>> quiet console
+# (HEARTH_CONSOLE: the Store's newer copy of this file, started by the built-in one, whose output is already in the log)
+CONSOLE="${HEARTH_CONSOLE:-}"
+console_clear() {
+  [ -n "$CONSOLE" ] || return 0
+  { printf '\033[0m\033[2J\033[3J\033[H\033[?25l' >"$CONSOLE"; } 2>/dev/null
+  return 0
+}
+if [ -z "$CONSOLE" ] && { [ -t 1 ] || [ -t 2 ]; }; then
+  for fd in 1 2; do
+    case "$(tty <&$fd 2>/dev/null)" in /dev/tty[0-9]*) CONSOLE="$(tty <&$fd 2>/dev/null)"; break ;; esac
+  done
+  if [ -n "$CONSOLE" ]; then
+    CONSOLE_LOG="$(dirname "$LOG")/console.log"
+    [ -f "$CONSOLE_LOG" ] && [ "$(wc -c <"$CONSOLE_LOG")" -gt 1000000 ] && mv -f "$CONSOLE_LOG" "$CONSOLE_LOG.old"
+    if { echo "--- $(date '+%F %T') signed in" >>"$CONSOLE_LOG"; } 2>/dev/null; then
+      stty -echo <"$CONSOLE" 2>/dev/null
+      exec >>"$CONSOLE_LOG" 2>&1
+      HEARTH_CONSOLE="$CONSOLE"; export HEARTH_CONSOLE
+      console_clear
+    else CONSOLE=""; fi
+  fi
+fi
+# <<< quiet console
+
 # >>> session part
 # This file from the Hearth Store (the owner, Nov 29: "Add a store part, Trying to have Everything update thru the store,
 # and trying not to push major updates"): the "Session" part (hearth-session) is a newer copy of this file in your home
@@ -1430,7 +1460,7 @@ if [ -f "$SHARE/desktop/shell/hearth-portal" ] && have python3; then
   BG_PIDS="$BG_PIDS $!"
 fi
 if [ -n "$BG_PIDS" ]; then
-  trap 'kill $BG_PIDS 2>/dev/null' EXIT
+  trap 'kill $BG_PIDS 2>/dev/null; console_clear' EXIT
   trap 'exit 143' INT TERM HUP   # a signal at logout ends the script through EXIT (so the helpers stop too)
 fi
 
@@ -2675,7 +2705,7 @@ while :; do
   case "$next" in
     game|desktop|steam|server|hearth)
       to="$next"; [ -z "$HEARTH_SEAT" ] && to="$(resolve_mode "$next")"
-      log "switching to $to"; settle "$mode" "$to"; log "starting $to mode"; mode="$to" ;;
-    *) log "$mode mode ended (code $code), leaving the session"; rm -f "$RUN/nimbus-mode-now"; exit 0 ;;
+      log "switching to $to"; console_clear; settle "$mode" "$to"; log "starting $to mode"; mode="$to" ;;
+    *) log "$mode mode ended (code $code), leaving the session"; rm -f "$RUN/nimbus-mode-now"; console_clear; exit 0 ;;
   esac
 done
