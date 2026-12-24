@@ -395,6 +395,14 @@ fn access(who: u32, want: bool) -> i32 {
             bad += 1;
         }
     }
+    // Nor a typing keyboard's raw side, whoever made it.
+    for p in in_dir("/dev", &["hidraw"]) {
+        let part = format!("/sys/class/hidraw/{}/device/..", p.file_name().unwrap_or_default().to_string_lossy());
+        if read(format!("{part}/bInterfaceProtocol")).trim() == "01" && !named_rights(&p).is_empty() {
+            println!("WRONG {} is a keyboard's raw side, and it's handed to whoever is at the PC", p.display());
+            bad += 1;
+        }
+    }
     // Nor through a group: everything under /dev/input is the group input's, so nobody who signs in may be in it.
     let in_it = read("/etc/group").lines().find(|l| l.starts_with("input:")).and_then(|l| l.rsplit(':').next().map(str::to_string)).unwrap_or_default();
     if !in_it.is_empty() {
