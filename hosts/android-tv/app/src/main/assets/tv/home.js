@@ -12,7 +12,7 @@
     'com.wbd.stream': '#2a2f6a', 'com.hbo.hbonow': '#2a2f6a', 'com.peacocktv.peacockandroid': '#1c1c2a', 'com.cbs.ott': '#1b2f60', 'tv.pluto.android': '#3a3a12',
     'com.apple.atve.androidtv.appletv': '#202020', 'com.crunchyroll.crunchyroid': '#5a3010', 'com.valvesoftware.steamlink': '#1b2838', 'com.google.stadia.androidtv': '#3a1f3a'
   };
-  T.tileColor = function (pkg) { return TILE[pkg] || 'var(--panel2)'; };
+  T.tileColor = function (pkg) { return TILE[pkg] || 'var(--tile)'; };
   /** What goes inside an app's tile: the app's own banner from the TV, or its icon with the name, or just the name. */
   T.tileInner = function (a, name, size) {
     if (!a || !a.pkg || !T.N) return name;
@@ -247,7 +247,7 @@
         out += '<section class="lowrow"><h2 class="row">Your apps</h2><div class="row-scroll">';
         var tiles = H.apps.home.map(function (a) { return { name: a.label, bg: T.tileColor(a.pkg), pkg: a.pkg, app: a }; });
         if (T.kids()) tiles = tiles.filter(function (t) { return /kids/i.test(t.pkg); });
-        tiles.push({ name: 'See all apps', bg: 'var(--panel2)', go: 'apps' });
+        tiles.push({ name: 'See all apps', bg: 'var(--tile)', go: 'apps' });
         tiles.forEach(function (t, i) { out += '<button class="tile" style="width:209px;height:117px;flex:none;background:' + t.bg + ';font-size:21px" data-f data-key="app' + i + '" data-act="' + (t.go ? 'go' : 'app') + '" data-arg="' + E(t.go || t.pkg) + '" aria-label="' + E(t.name) + '">' + (t.app ? T.tileInner(t.app, E(t.name), 44) : E(t.name)) + '</button>'; });
         out += '</div></section>';
       }
@@ -277,7 +277,7 @@
       var h = H.heroes[H.hero];
       if (act === 'heroNext') { H.hero = (H.hero + 1) % H.heroes.length; T.render('heroNext'); return true; }
       if (act === 'app') { if (!T.n('appOpen', arg)) T.toast('That app couldn\'t be opened'); return true; }
-      if (act === 'music') { T.go('media', { kind: 'Music' }); return true; }
+      if (act === 'music') { T.go('media', { kind: 'Music' }, { focus: 'k3' }); return true; }
       if (act === 'input') { if (T.n('inputSwitch', arg) === false) T.toast('The TV wouldn\'t switch to that input'); return true; }
       if (act === 'setupMedia') { T.go('settings', 'My Media'); return true; }
       if (act === 'pair') { T.go('settings', 'Hearth Link'); return true; }

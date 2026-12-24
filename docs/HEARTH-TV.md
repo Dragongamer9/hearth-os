@@ -3,7 +3,7 @@
 Hearth TV is Hearth OS's home screen for a Google TV or Android TV set: a Game Mode-style home for shows, with your apps,
 your PC's library (Jellyfin or Plex), your saved links (Theater), the TV's inputs, and TV Cleanup, which switches off
 the ads and tracking the TV ships with. First made for the owner's TCL 55" Google TV. Mockups: docs/mockups/hearth-tv,
-checklist docs/mockups/checklists/hearth-tv.md.
+checklist docs/mockups/checklists/hearth-tv.md; matched to Hearth (Dec 24): docs/mockups/hearth-tv-match-hearth and the checklist of that name.
 
 - Code: `hosts/android-tv` (app id `dev.hearthos.tv`). A small Kotlin host (like Hearth for Android) with the page in
   `app/src/main/assets/tv/`; the page talks to the TV through `HearthTVNative` (Bridge.kt).
@@ -16,7 +16,22 @@ checklist docs/mockups/checklists/hearth-tv.md.
 
 ## Looks
 
-Hearth TV has every Hearth OS look: `hosts/linux/desktop/theme/palettes.json` (looks, sub-themes, the Black set and the
+Hearth's own looks, the same as on the PC and in the truck: **Arcade** (what comes up), **Glass** and **Solid**
+(`assets/tv/looks.js`; the shared classes every page uses are listed at the top of `tv.css`; the backgrounds are pictures
+in `assets/tv/look`, so nothing is blurred or moving on the TV; the fonts in `assets/tv/fonts`, OFL). On a TV that had
+another look Arcade comes up once, with a note: one press keeps it, one press goes back (also later, from the flame on the
+bar). Setting ids: `hearthLook` (`arcade`, `glass`, `solid`, `own`), `hearthMoved`, `styleBefore` (what it had),
+`followPc`, `followPcId`, `wallpaper` (`""` or `look`, `pc`, or a picture).
+
+**Hearth's bar** is along the bottom of every page: the flame (Hearth Store, Browser, screensaver, who's watching,
+settings), Home, Apps, My Media, Theater, Games, Inputs, Search, Wi-Fi, settings, the clock and the profile. Back on Home
+goes to it. **Home**: the banner, a card with the greeting, the weather and your devices, eight tiles and what you're
+watching; Your apps, Recently added and Theater are further down. The card shows only what Hearth Link knows: a device is
+on, or off or asleep with when it was last on; the printers are the ones your PC knows (`hearth_printers.py`, every two
+minutes while Home shows); the weather is Open-Meteo's for the place your PC's weather has. `places.js` has Games (your
+PCs, played with Hearth Stream), Browser and the TV's Hearth Store.
+
+With `hearthLook` `own`, Hearth TV has every Hearth OS look: `hosts/linux/desktop/theme/palettes.json` (looks, sub-themes, the Black set and the
 accents) and Hearth OS's wallpapers are copied into the APK when it's built (`CopyHearthLooks` in
 `app/build.gradle.kts`). A look added to palettes.json (the Gold look, when it lands) is in the next Hearth TV build
 without any change here.

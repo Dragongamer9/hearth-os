@@ -33,7 +33,7 @@ class MainActivity : Activity() {
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .addPathHandler("/appicon/", AppIcons.Handler(this)).build()
         web = WebView(this)
-        web.setBackgroundColor(0xFF171A21.toInt())
+        web.setBackgroundColor(0xFF0D0B16.toInt())
         web.isFocusable = true
         web.isFocusableInTouchMode = true
         with(web.settings) {
