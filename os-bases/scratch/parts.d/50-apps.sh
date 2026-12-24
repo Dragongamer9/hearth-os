@@ -163,6 +163,8 @@ for f in "$root"/usr/share/applications/*.desktop; do sed '/^TryExec=/d' "$f" > 
 PYTHONDONTWRITEBYTECODE=1 python3 "$ap_repo/hosts/linux/desktop/shell/hearth-system" defaults-system "$ap_d" > "$out/defaults.json" \
   && cp "$ap_d/etc/xdg/nimbus-mimeapps.list" "$root/etc/xdg/" && cp "$ap_d/usr/share/applications/mimeapps.list" "$root/usr/share/applications/" && echo "::notice title=Default apps::$(cut -c1-900 "$out/defaults.json")" || ap_warn "the default apps weren't written"
 cp -a "$ap_repo/os/system_files/etc/xdg/nimbus-xdg-terminals.list" "$root/etc/xdg/"
+# What's on somebody new's dock (hearth-desk).
+printf '# On the dock of somebody new, the ones that are installed (hearth-desk).\nhearth-files\nhearth-browser\nhearth-store\nhearth-settings\nhearth-terminal\n' > "$root/usr/share/hearth/default-pins"
 # The Hearth Store's list of apps.
 mkdir -p "$root/usr/share/hearth" && cp -a "$ap_repo/os/system_files/usr/share/hearth/store" "$ap_repo/os/system_files/usr/share/hearth/app-kinds.json" "$root/usr/share/hearth/"
 [ -f "$root/usr/share/nimbus/app-signing.pub" ] || install -Dm644 "$ap_repo/os/system_files/usr/share/nimbus/app-signing.pub" "$root/usr/share/nimbus/app-signing.pub"

@@ -125,7 +125,7 @@ pub struct Wifi {
     pub wired: String,
 }
 
-pub const WIFI: &str = "echo '#@radio'; nmcli -t radio wifi 2>/dev/null; echo '#@dev'; nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null; echo '#@list'; nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list 2>/dev/null; echo '#@known'; nmcli -t -f NAME,TYPE con show 2>/dev/null";
+pub const WIFI: &str = "echo '#@radio'; nmcli -t radio wifi 2>/dev/null; echo '#@dev'; nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null; echo '#@list'; nmcli -t -f TYPE dev 2>/dev/null | grep -qx wifi && nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list 2>/dev/null; echo '#@known'; nmcli -t -f NAME,TYPE con show 2>/dev/null";
 
 /// One nmcli -t line split at its unescaped colons.
 pub fn nm_fields(line: &str) -> Vec<String> {
@@ -172,7 +172,7 @@ pub fn wifi(out: &str) -> Wifi {
     }
     nets.sort_by(|a, b| b.active.cmp(&a.active).then(b.signal.cmp(&a.signal)));
     let dev = sec(&m, "dev");
-    let wired = dev.lines().map(nm_fields).find(|f| f.first().map(|t| t == "ethernet").unwrap_or(false) && f.get(1).map(|s| s == "connected").unwrap_or(false)).and_then(|f| f.get(2).cloned()).unwrap_or_default();
+    let wired = dev.lines().map(nm_fields).find(|f| f.first().map(|t| t == "ethernet").unwrap_or(false) && f.get(1).map(|s| s.starts_with("connected")).unwrap_or(false)).and_then(|f| f.get(2).cloned()).unwrap_or_default();
     Wifi { on: sec(&m, "radio").trim() == "enabled", has: dev.lines().any(|l| l.starts_with("wifi:")), nets, wired }
 }
 
@@ -201,7 +201,8 @@ pub struct Bt {
     pub devs: Vec<BtDev>,
 }
 
-pub const BT: &str = "echo '#@show'; timeout 4 bluetoothctl show 2>/dev/null; echo '#@paired'; timeout 4 bluetoothctl devices Paired 2>/dev/null || timeout 4 bluetoothctl paired-devices 2>/dev/null; echo '#@connected'; timeout 4 bluetoothctl devices Connected 2>/dev/null; echo '#@all'; timeout 4 bluetoothctl devices 2>/dev/null";
+/// (Without an adapter bluetoothctl waits for one: it isn't asked then.)
+pub const BT: &str = "echo '#@show'; ls /sys/class/bluetooth 2>/dev/null | grep -q hci || exit 0; timeout 4 bluetoothctl show 2>/dev/null; echo '#@paired'; timeout 4 bluetoothctl devices Paired 2>/dev/null || timeout 4 bluetoothctl paired-devices 2>/dev/null; echo '#@connected'; timeout 4 bluetoothctl devices Connected 2>/dev/null; echo '#@all'; timeout 4 bluetoothctl devices 2>/dev/null";
 
 fn bt_list(t: &str) -> Vec<(String, String)> {
     t.lines()
@@ -716,6 +717,9 @@ mod tests {
         assert_eq!(w.nets[0].ssid, "Home-5G");
         assert!(w.nets[0].active && w.nets[0].known && w.nets[0].signal == 82);
         assert!(!w.nets.iter().find(|n| n.ssid == "Cafe").unwrap().secure);
+        // a cable that was set up before NetworkManager started, and no Wi-Fi in the PC
+        let w = wifi("#@radio\nenabled\n#@dev\nethernet:connected (externally):eth0\nloopback:connected (externally):lo\n#@list\n#@known\n");
+        assert!(!w.has && w.wired == "eth0");
     }
 
     #[test]

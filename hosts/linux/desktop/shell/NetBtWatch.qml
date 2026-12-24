@@ -37,7 +37,8 @@ Singleton {
                 for (const line of text.split("\n")) {
                     const f = line.split(":");
                     // (nmcli -t puts a backslash before ":" in names)
-                    if (f[1] === "connected" && (f[0] === "wifi" || f[0] === "ethernet") && !k) { k = f[0]; n = f.slice(2).join(":").replace(/\\(.)/g, "$1"); }
+                    // ("connected (externally)": a cable set up before NetworkManager started)
+                    if ((f[1] || "").startsWith("connected") && (f[0] === "wifi" || f[0] === "ethernet") && !k) { k = f[0]; n = f.slice(2).join(":").replace(/\\(.)/g, "$1"); }
                 }
                 root.netKind = k; root.netName = n;
             }

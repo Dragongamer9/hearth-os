@@ -151,6 +151,7 @@ DEFAULT_PINS = ('beacon', XODUS, BAZAAR)
 # yours to keep (pinnedOnce remembers).
 PIN_ONCE = (XODUS, BAZAAR)
 SYSTEM_EXPORTS = '/var/lib/flatpak/exports/share'
+EDITION_PINS = '/usr/share/hearth/default-pins'
 
 
 def data_dirs():
@@ -168,8 +169,14 @@ def app_installed(app_id):
 
 
 def default_pins():
-    """The DEFAULT_PINS that are installed (have a .desktop file), for a taskbar nobody has changed yet."""
-    return [p for p in DEFAULT_PINS if app_installed(p)]
+    """The DEFAULT_PINS that are installed (have a .desktop file), for a taskbar nobody has changed yet. A system can bring a
+    list of its own (EDITION_PINS, an app's name a line)."""
+    try:
+        with open(EDITION_PINS, encoding='utf-8') as f:
+            pins = [x.strip() for x in f if x.strip() and not x.startswith('#')]
+    except OSError:
+        pins = DEFAULT_PINS
+    return [p for p in pins if app_installed(p)]
 
 
 def migrate(state):

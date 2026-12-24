@@ -56,6 +56,20 @@ def use(pc, me, size):
     check('nothing open takes less than 2.5 GB', 0 < ram < 2500, ram)
     say('SIZE: the system %s MB as it is on the disk; the drive: %s' % (size, ' '.join(pc.run('df -m /data | tail -1; du -sm /data 2>/dev/null | tail -1')[0].split())))
 
+    # ---- the dock, the network's icon, Settings' first page: as on any other Hearth PC
+    t = pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-desk get 2>/dev/null || cat ~/.config/nimbus/desk.json'))[0]
+    check('somebody new has apps on their dock', all('hearth-' + a in t for a in ('files', 'browser', 'store', 'settings')), t[:300])
+    t = pc.run(as_me('nmcli -t -f TYPE,STATE device'))[0]
+    say('network devices: ' + ' '.join(t.split()))
+    pc.run('for a in hearth-files hearth-browser hearth-store hearth-settings hearth-terminal hearth-text; do f=/usr/share/applications/$a.desktop; [ -f $f ] || { echo "$a: no entry"; continue; }; i=$(sed -n "s/^Icon=//p" $f | head -1); case "$i" in /*) [ -f "$i" ] || echo "$a: no picture $i";; *) [ -n "$(find /usr/share/icons /usr/share/pixmaps -name "$i.*" 2>/dev/null | head -1)" ] || echo "$a: no picture $i";; esac; done > /tmp/icons')
+    t = pc.run('cat /tmp/icons')[0]
+    check('each of them has its own picture', t.strip() == '', t)
+    pc.key('meta_l-ret')
+    check('Win+Enter opens Hearth Terminal, not a plain one', pc.until('pgrep -u %s -f hearth-terminal' % me, 12) and pc.run('pgrep -u %s -x foot' % me)[1] != 0, pc.run('ps -u %s -o args= | cut -c1-90 | tail -12' % me)[0])
+    time.sleep(6)
+    shot('1-terminal-key')
+    pc.run('pkill -u %s -f hearth-terminal; pkill -u %s -x foot' % (me, me))
+
     # ---- every service came up, and nothing keeps falling over
     t = pc.run('for f in /etc/hearth/services/*.service; do n=$(basename $f .service); echo "$n $(systemctl is-active $n 2>/dev/null)"; done; dmesg --level=emerg,alert,crit 2>/dev/null | tail -5')[0]
     say('services: ' + ' · '.join(t.split('\n')))
@@ -83,6 +97,8 @@ def use(pc, me, size):
         check('%s opens and stays open' % name, up and alive, pc.run('tail -5 /tmp/app-%s.log' % name)[0])
         if a:
             check('and shows its page', pc.shows(a, b), pc.words[:300])
+        if name == 'settings':
+            check('its first page says there\'s no Bluetooth in words, and the cable that\'s in', pc.shows('None on this PC') and pc.shows('Wired'), pc.words[:500])
         pc.run('pkill -u %s -f %s' % (me, program))
         time.sleep(1.5)
     say('with the apps closed again: %d MB' % used())
