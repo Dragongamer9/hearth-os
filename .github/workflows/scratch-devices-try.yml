@@ -9,7 +9,7 @@ permissions: { contents: read, actions: read }
 concurrency: { group: scratch-devices-try, cancel-in-progress: true }
 env:
   # KERNEL_RUN: a run of this file whose kernel is used (empty: BUILT's, built again when what it's made from changed).
-  KERNEL_RUN: '51457269795'
+  KERNEL_RUN: ''
   TESTS: '45-games-nvidia 61-parts-covered 63-nvidia 64-send-logs 62-start-picture'
 jobs:
   try:
@@ -44,7 +44,13 @@ jobs:
       - name: The C groundwork (only what changed)
         run: os-bases/scratch/cbase.sh out > cbase.log 2>&1 || { tail -60 cbase.log; exit 1; }; tail -5 cbase.log
       - name: Build
-        run: os-bases/scratch/build.sh out > build.log 2>&1 && r=0 || r=$?; grep -vE '^ +(Compiling|Downloaded|Adding)|^warning|^ +[|=]|^ +-->' build.log | tail -150; exit $r
+        timeout-minutes: 60
+        run: |
+          # A machine that runs out of room or memory dies without a word: stopped just before, saying what took it.
+          ( while sleep 5; do d=$(df --output=avail -m / | tail -1); m=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+              echo "$(date +%T) $d MB on the disk, $m MB of memory, $(grep -a '^::group::' build.log | tail -1)" >> room.log
+              if [ "$d" -lt 2500 ] || [ "$m" -lt 700 ]; then { tail -3 room.log; ps -eo rss,etime,args --sort=-rss | head -12 | cut -c1-200; du -xm --max-depth=2 out | sort -rn | head -25; } > why.log; pkill -f build.sh; pkill -f nvidia-layer; pkill mksquashfs; break; fi; done ) &
+          os-bases/scratch/build.sh out > build.log 2>&1 && r=0 || r=$?; cat why.log 2>/dev/null; awk 'NR%12==1' room.log | tail -40; grep -vE '^ +(Compiling|Downloaded|Adding)|^warning|^ +[|=]|^ +-->' build.log | tail -150; exit $r
       - name: Keep the kernel
         if: ${{ !cancelled() }}
         run: cd out; tar --zstd -cf ../kernel.tar.zst bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules nvidia-modules; ls -la ../kernel.tar.zst
@@ -57,4 +63,4 @@ jobs:
       - name: What the starts said
         if: ${{ !cancelled() }}
         run: for f in out/install-test/*.txt; do echo "::group::$(basename $f)"; tail -${LINES_KEPT:-150} $f | cut -c1-400; echo "::endgroup::"; done
-# run r2-3
+# run r2-4
