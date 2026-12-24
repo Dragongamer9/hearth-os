@@ -51,12 +51,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: session-pictures, path: "hearth-scratch-*.png\n*.log", if-no-files-found: ignore }
-# (run again by changing this line: 13)
-  look:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          for r in 51461761134 51437969689; do gh run download $r -R "$GITHUB_REPOSITORY" -n scratch-built -D b$r; mkdir o$r; tar --zstd -xf b$r/built.tar.zst -C o$r; rm -r b$r
-            echo "== $r"; ls -la --time-style=full-iso o$r/sysroot/usr/lib/udev/rules.d | grep -E "seat|uaccess|power" ; grep -rn uaccess o$r/sysroot/usr/lib/udev/rules.d | grep -v 'TAG+=' | head; ls o$r/sysroot/usr/lib/udev/rules.d | wc -l; ls o$r/modules/lib/modules o$r/kernel-devel | head -20; done
+# (run again by changing this line: 14)
