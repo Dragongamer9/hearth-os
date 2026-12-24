@@ -595,7 +595,7 @@ class Archives(Base):
     def test_7z_needs_7zip(self):
         src = self.make_tree()
         real = shutil.which
-        self.hf.shutil.which = lambda n, *a, **k: None if n.startswith('7z') else real(n, *a, **k)
+        self.hf.shutil.which = lambda n, *a, **k: None if n.startswith('7z') or n == 'bsdtar' else real(n, *a, **k)
         try:
             with self.assertRaises(self.hf.Fail):
                 self.hf.compress('7z', os.path.join(self.home, 'x.7z'), [src])

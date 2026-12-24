@@ -111,7 +111,7 @@ def files():
     pc.key('meta_l-e')
     time.sleep(6)
     shot('home')
-    check('AppData isn\'t shown in Files', not pc.shows('AppData'), pc.words[:300])
+    check('AppData isn\'t shown in Files', pc.where('AppData') is None, session('ls -la ~; cat ~/.hidden; ls -la /usr/share/nimbus/desktop/shell/hearth-files; grep -c named_hidden /usr/share/nimbus/desktop/shell/hearth-files; python3 /usr/share/nimbus/desktop/shell/hearth-files prefs; python3 /usr/share/nimbus/desktop/shell/hearth-files list ~ | cut -c1-500')[0])
     pc.run("su -s /bin/sh -c 'mkdir -p ~/Documents/Letters; printf hello > ~/Documents/Letters/one.txt; printf \"a budget\" > ~/Documents/Budget.txt' " + ME)
     # by double clicks into Documents
     p = pc.where('Documents', left=pc.w * 0.2)
@@ -180,10 +180,10 @@ def files():
                 pc.click(p[0], p[1] - 40, 'right')
                 time.sleep(1.5)
                 shot('trash-menu')
-                r = pc.where('Restore') or pc.where('Put back')
+                r = pc.find('Put back') or pc.find('Restore', 1)
                 if check('its menu can put it back', r is not None, pc.words[:400]):
                     pc.click(*r)
-                    time.sleep(2)
+                    time.sleep(3)
                     check('and it does', pc.run('ls %s/Documents/Budget*' % HOME)[1] == 0, pc.run('ls %s/Documents' % HOME)[0])
 
     # ---- a USB stick
@@ -192,13 +192,14 @@ def files():
     say('the stick goes in: ' + ' '.join(said.split())[-200:])
     check('a stick that goes in is opened', pc.until('findmnt -rno TARGET,LABEL | grep -q HOLIDAY', 25), pc.run('lsblk; findmnt -r | tail -4')[0])
     where = pc.run("findmnt -rno TARGET,LABEL | awk '$2==\"HOLIDAY\"{print $1}'")[0].strip()
+    say('its letter: ' + ' '.join(session('cat ~/.config/hearth/drive-letters.json; lsblk -o NAME,LABEL,UUID,FSTYPE; python3 /usr/share/nimbus/desktop/shell/hearth-files this-pc | grep -o "HOLIDAY[^,]*" | head -3')[0].split()))
+    pc.key('esc')
     time.sleep(3)
     shot('stick')
-    check('it\'s said, or in Files\' list', pc.shows('HOLIDAY'), pc.words[:500])
+    windows_closed()
     pc.key('meta_l-e')
-    time.sleep(5)
-    pc.see('pages/list')
-    p = pc.where('HOLIDAY', right=pc.w * 0.3)
+    time.sleep(6)
+    p = pc.find('HOLIDAY', right=pc.w * 0.3) or pc.find('HOLI', 1, right=pc.w * 0.3)
     if check('it\'s in Files\' list on the left', p is not None, pc.words[:500]):
         pc.click(*p)
         time.sleep(3)
@@ -215,13 +216,11 @@ def files():
                 pc.key('ctrl-v')
                 check('a file is copied from the stick', there(HOME + '/Documents/Shopping list.txt', 15), pc.run('ls %s/Documents' % HOME)[0])
         # ---- somebody's AppImage, from the stick, opened with a double click
-        pc.see('pages/list')
-        p = pc.where('HOLIDAY', right=pc.w * 0.3)
+        p = pc.find('HOLI', right=pc.w * 0.3)
         if p:
             pc.click(*p)
             time.sleep(3)
-            pc.see('pages/list')
-            p = pc.where('DayTest', left=pc.w * 0.2)
+            p = pc.find('DayTest', left=pc.w * 0.2)
             if check('the AppImage is on it', p is not None, pc.words[:300]):
                 pc.click(p[0], p[1] - 40)
                 pc.key('ret')
@@ -240,13 +239,12 @@ def files():
                 shot('appimage-ran')
     # ---- taken out safely
     time.sleep(8)
-    pc.see('pages/list')
-    p = pc.where('HOLIDAY', right=pc.w * 0.3)
+    p = pc.find('HOLI', right=pc.w * 0.3)
     if p:
         pc.click(p[0], p[1], 'right')
         time.sleep(1.5)
         shot('stick-menu')
-        e = pc.where('Eject') or pc.where('remove') or pc.where('Unmount')
+        e = pc.where('Eject') or pc.where('remove') or pc.where('Unmount') or pc.find('Eject')
         if check('its menu can take it out safely', e is not None, pc.words[:500]):
             pc.click(*e)
             check('and closes it', pc.until('! findmnt -rno LABEL | grep -q HOLIDAY', 20), where)
@@ -254,8 +252,12 @@ def files():
             shot('ejected')
             check('and says so', pc.shows('safe', 'take it out', 'remove', 'unplug', 'eject'), pc.words[:500])
     pc.monitor('device_del stick', 1)
-    time.sleep(3)
+    time.sleep(6)
     shot('stick-gone')
+    check('pulled out, it isn\'t in the list any more', pc.where('HOLI', right=pc.w * 0.3) is None, pc.words[:400])
+    # ---- a 7-Zip file, which this PC has no 7-Zip for
+    t = session('cd ~/Documents && python3 /usr/share/nimbus/desktop/shell/hearth-files compress 7z ~/Documents/Letters.7z ~/Documents/Letters && bsdtar -tf Letters.7z')[0]
+    check('a .7z can be made', 'Letters/one.txt' in t, t)
 
 
 # ================================================================ work
@@ -459,7 +461,13 @@ def looks():
     for percent in (125, 150, 200):
         session('quickshell ipc -p /usr/share/nimbus/desktop/shell call settings page display')
         time.sleep(6)
-        p = pc.scroll_to('Scale', pc.w * 0.6, pc.h * 0.6)
+        p = None
+        for _ in range(8):
+            pc.see('pages/list')
+            p = pc.where('Scale', left=pc.w * 0.3, bottom=pc.h * 0.8, exact=True)
+            if p:
+                break
+            pc.scroll(pc.w * 0.6, pc.h * 0.6, 3)
         if not check('Scale is in Display (for %d %%)' % percent, p is not None, pc.words[:400]):
             break
         pc.click(pc.w * 0.86, p[1] + 6)
@@ -513,6 +521,7 @@ def people():
             pc.type(PASSWORD)
             pc.key('ret')
             is_locked(False, 20)
+        time.sleep(1.5)
     pc.key('meta_l-l')
     is_locked(True)
     time.sleep(2)
@@ -545,8 +554,7 @@ def people():
     say('sleep: ' + ' '.join(pc.run('cat /sys/power/state /sys/power/mem_sleep; loginctl show -p CanSuspend 2>/dev/null; busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanSuspend')[0].split()))
     pc.key('ctrl-alt-delete')
     time.sleep(3)
-    pc.see('pages/list')
-    p = pc.where('Sleep')
+    p = pc.find('Sleep')
     if check('the power menu has Sleep', p is not None, pc.words[:300]):
         pc.click(*p)
         slept = False

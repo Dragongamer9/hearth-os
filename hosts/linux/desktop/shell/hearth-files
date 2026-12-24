@@ -2094,7 +2094,10 @@ def compress(fmt, archive, srcs):
     if fmt not in ('zip', 'tar.gz', 'tar.xz', 'tar', '7z'):
         raise Fail('Hearth Files makes .zip, .7z, .tar.gz, .tar.xz and .tar archives')
     seven = (shutil.which('7z') or shutil.which('7zz') or shutil.which('7za')) if fmt == '7z' else None
-    if fmt == '7z' and not seven:
+    folder = {os.path.dirname(norm(s)) for s in srcs}
+    # libarchive's bsdtar makes them too (Hearth from scratch has no 7-Zip); what's packed together sits in one folder.
+    libarchive = shutil.which('bsdtar') if fmt == '7z' and not seven and len(folder) == 1 else None
+    if fmt == '7z' and not seven and not libarchive:
         raise Fail('making .7z archives needs 7-Zip')
     out = check_writable(archive)
     valid_name(os.path.basename(out))
@@ -2158,8 +2161,11 @@ def compress(fmt, archive, srcs):
         elif fmt == '7z':
             # 7-Zip stores each item under its own name (a folder with what's in it), like the zip above.
             prog.file = os.path.basename(items[0]) if len(items) == 1 else ''
-            r = subprocess.run([seven, 'a', '-t7z', '-y', '-bso0', '-bsp0', '--', part] + items,
-                               capture_output=True, text=True)
+            if seven:
+                r = subprocess.run([seven, 'a', '-t7z', '-y', '-bso0', '-bsp0', '--', part] + items, capture_output=True, text=True)
+            else:       # (the names on its input: one that starts with - or @ is only a name there)
+                r = subprocess.run([libarchive, '--format=7zip', '-cf', part, '-C', folder.pop(), '--null', '-T', '-'],
+                                   input='\0'.join(os.path.basename(i) for i in items) + '\0', capture_output=True, text=True)
             if r.returncode != 0:
                 raise OSError(errno.EIO, (r.stderr or r.stdout or '7-Zip failed').strip().splitlines()[-1], part)
             prog.tick(total)
@@ -3951,12 +3957,33 @@ DRIVE_NAMES = {'drive': 'Local Disk', 'games': 'Games', 'steam': 'Games', 'usb':
                'optical': 'CD/DVD drive'}
 
 
+UDEV_DATA = '/run/udev/data'
+
+
+def udev_says(majmin):
+    """A drive's name, id and kind from udev's own notes, which everybody may read. lsblk made without udev (Hearth from
+    scratch's) can only look on the drive itself, and only as root: a stick called HOLIDAY was "D (E:)" in Files."""
+    out = {}
+    if not re.fullmatch(r'\d+:\d+', (majmin or '').strip()):
+        return out
+    try:
+        with open(os.path.join(UDEV_DATA, 'b' + majmin.strip()), encoding='utf-8', errors='replace') as f:
+            p = dict(x[2:].rstrip('\n').split('=', 1) for x in f if x.startswith('E:') and '=' in x)
+    except OSError:
+        return out
+    label = re.sub(r'(\\x[0-9a-f]{2})+', lambda m: bytes.fromhex(m.group(0).replace('\\x', '')).decode('utf-8', 'replace'), p.get('ID_FS_LABEL_ENC') or p.get('ID_FS_LABEL') or '')
+    for k, v in (('label', label.strip()), ('uuid', p.get('ID_FS_UUID')), ('fstype', p.get('ID_FS_TYPE'))):
+        if v:
+            out[k] = v
+    return out
+
+
 def lsblk_flat():
     """Every block device (lsblk), flat, each with its disk's transport (usb…) and removable flags carried down."""
     if not shutil.which('lsblk'):
         return []
     try:
-        r = subprocess.run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,LABEL,UUID,MOUNTPOINT,RM,HOTPLUG,TRAN,FSTYPE,SIZE,TYPE'],
+        r = subprocess.run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,LABEL,UUID,MOUNTPOINT,RM,HOTPLUG,TRAN,FSTYPE,SIZE,TYPE,MAJ:MIN'],
                            capture_output=True, text=True, timeout=4)
         tree = json.loads(r.stdout or '{}').get('blockdevices', [])
     except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -3967,6 +3994,8 @@ def lsblk_flat():
         for d in devs:
             rm2 = rm or d.get('rm') in (True, '1', 1) or d.get('hotplug') in (True, '1', 1)
             tran2 = d.get('tran') or tran
+            if not d.get('uuid') and not d.get('fstype'):
+                d = dict(d, **udev_says(d.get('maj:min')))
             out.append(dict(d, rm=rm2, tran=tran2))
             walk(d.get('children') or [], rm2, tran2)
     walk(tree, False, '')

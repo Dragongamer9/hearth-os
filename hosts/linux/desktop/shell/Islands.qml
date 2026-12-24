@@ -826,7 +826,7 @@ PanelWindow {
             own: isl.glassPill ? isl.rowH : 0
             onClicked: isl.launcherRequested()
             onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(isl.screen, startMenuBtn, isl.edge)   // the Super+X menu
-            Image { visible: !orb.visible; anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
+            Image { visible: !orb.visible; anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Theme.logo; smooth: true; mipmap: true }
             Item {   // Glass (boards 1 and 2): the Hearth button is a round glowing orb, a warm ember inside
                 id: orb
                 visible: Theme.lookBar.mark === "dot" && !isl.vertical

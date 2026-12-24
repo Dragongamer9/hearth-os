@@ -283,7 +283,7 @@ PanelWindow {
                 Image {
                     anchors.centerIn: parent
                     width: 32; height: 32
-                    source: Qt.resolvedUrl("images/hearth-logo.png")
+                    source: Theme.logo
                     smooth: true; mipmap: true
                 }
             }

@@ -3,6 +3,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -38,6 +39,58 @@ class Files(unittest.TestCase):
             self.assertNotIn('inside-appdata', found)
             self.assertIn('inside-appdata', self.files(home, 'search', home, 'inside', '--hidden'))
 
+    def hf(self):
+        import importlib.machinery
+        import importlib.util
+        sys.path.insert(0, str(SHELL))
+        loader = importlib.machinery.SourceFileLoader('hf_everyday', str(SHELL / 'hearth-files'))
+        m = importlib.util.module_from_spec(importlib.util.spec_from_loader('hf_everyday', loader))
+        loader.exec_module(m)
+        return m
+
+    def test_a_stick_has_its_own_name(self):
+        """A stick called HOLIDAY was "D (E:)": lsblk without udev tells a person neither its name nor its id, and its letter
+        goes by the id. udev's notes have both."""
+        hf = self.hf()
+        with tempfile.TemporaryDirectory() as d:
+            hf.UDEV_DATA = d
+            pathlib.Path(d, 'b8:1').write_text('S:disk/by-label/x\nE:ID_FS_LABEL=MY_STICK\nE:ID_FS_LABEL_ENC=MY\\x20STICK\\xc3\\xa9\nE:ID_FS_UUID=12AB-34CD\nE:ID_FS_TYPE=vfat\n')
+            self.assertEqual(hf.udev_says('8:1'), {'label': 'MY STICK\u00e9', 'uuid': '12AB-34CD', 'fstype': 'vfat'})
+            self.assertEqual((hf.udev_says('8:2'), hf.udev_says(None), hf.udev_says('../x')), ({}, {}, {}))
+            said = {'blockdevices': [{'name': 'sda', 'path': '/dev/sda', 'maj:min': '8:0', 'tran': 'usb', 'rm': True, 'children': [
+                {'name': 'sda1', 'path': '/dev/sda1', 'maj:min': '8:1', 'label': None, 'uuid': None, 'fstype': None}]}]}
+            which, run = hf.shutil.which, hf.subprocess.run
+            hf.shutil.which = lambda n, *a, **k: '/bin/' + n
+            hf.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0, json.dumps(said), '')
+            try:
+                stick = hf.lsblk_flat()[1]
+            finally:
+                hf.shutil.which, hf.subprocess.run = which, run
+            self.assertEqual((stick['label'], stick['uuid'], stick['tran']), ('MY STICK\u00e9', '12AB-34CD', 'usb'))
+
+    @unittest.skipUnless(shutil.which('bsdtar'), 'needs bsdtar')
+    def test_7z_without_7_zip(self):
+        hf = self.hf()
+        with tempfile.TemporaryDirectory() as home:
+            os.environ['HOME'], old = home, os.environ.get('HOME')
+            real = hf.shutil.which
+            hf.shutil.which = lambda n, *a, **k: None if n.startswith('7z') else real(n, *a, **k)
+            try:
+                for n in ('-one.txt', '@two.txt'):
+                    pathlib.Path(home, n).write_text(n)
+                hf.compress('7z', home + '/x.7z', [home + '/-one.txt', home + '/@two.txt'])
+            finally:
+                hf.shutil.which = real
+                os.environ['HOME'] = old or '/'
+            names = subprocess.run(['bsdtar', '-tf', home + '/x.7z'], capture_output=True, text=True).stdout.split()
+            self.assertEqual(sorted(names), ['-one.txt', '@two.txt'])
+
+    def test_the_trash_is_called_trash(self):
+        """Its tab and search box said "files", the folder's own name."""
+        t = read('hosts/linux/desktop/shell/FileManager.qml')
+        f = t[t.index('function titleOf(p) {'):][:500]
+        self.assertIn('q.kind === "trash" && q.path === p)) return "Trash"', f)
+
     def test_the_picker_s_button_always_says_something(self):
         """A yellow button with nothing on it, for a wallpaper: the one who asked had sent no word for it."""
         t = read('hosts/linux/desktop/shell/FileManager.qml')
@@ -57,6 +110,29 @@ class Windows(unittest.TestCase):
         self.assertLess(t.index('g_set_prgname(c'), t.index('tauri::Builder::default()'))
         ids = set(re.findall(r'StartupWMClass=(\S+)', ''.join(p.read_text() for p in (ROOT / 'hosts/hearth-tools/desktop').glob('*.desktop'))))
         self.assertIn('io.github.dragongamer9.hearth.welcome', ids)
+
+
+class Settings(unittest.TestCase):
+    def test_every_wallpaper_can_be_reached(self):
+        """Four in a row whatever the window's width: the fourth was cut off. They go on the next row now."""
+        t = read('hosts/hearth-ui/apps/settings/src/cats/pers/looks.rs')
+        i = t.index('let list = wall_list(st, plasma);')
+        self.assertIn('r.wrap()', t[i:i + 2500])
+        self.assertNotRegex(t[i:i + 2500], r'% *4 *==')
+
+
+    def test_no_switches_for_what_isnt_here(self):
+        """Spell check with no dictionary had a list with nothing in it and five switches that did nothing; Chinese, Japanese
+        and Korean typing could be downloaded (150 MB) and then not turned on; the storage page named programs, not the way on."""
+        lang = read('hosts/hearth-ui/apps/settings/src/cats/system_lang.rs')
+        f = lang[lang.index('fn spellcheck('):]
+        f = f[f.index('if dicts.is_empty() {'):]
+        f = f[:f.index('\n    }\n')]
+        self.assertIn('Msg::Go("language-packs")', f)
+        self.assertIn('return c.into();', f)
+        self.assertIn('if busy || !kwin { None }', lang)
+        for p in ('hosts/hearth-ui/apps/settings/src/cats/system_more.rs', 'hosts/linux/desktop/shell/hearth-screens'):
+            self.assertNotRegex(read(p), r"come from the Hearth app, which|i2c-dev module is missing", p)
 
 
 class Look(unittest.TestCase):
@@ -99,6 +175,17 @@ class Look(unittest.TestCase):
             ini.write_text('[Settings]\ngtk-theme-name=Mine\n')
             self.apply(home, 'dark')
             self.assertEqual(ini.read_text(), '[Settings]\ngtk-theme-name=Mine\n')
+
+
+class Mark(unittest.TestCase):
+    def test_the_mark_shows_on_a_light_bar(self):
+        """Its cream arch was hardly there on a white one."""
+        t = read('hosts/linux/desktop/shell/Theme.qml')
+        self.assertIn('readonly property url logo: Qt.resolvedUrl(mode === "light" ? "images/hearth-logo-light.png" : "images/hearth-logo.png")', t)
+        for n in ('hearth-logo-light.png', 'hearth-logo.png'):
+            self.assertTrue((SHELL / 'images' / n).is_file(), n)
+        for f in ('Bar', 'Dock', 'Islands'):
+            self.assertIn('Theme.logo', (SHELL / (f + '.qml')).read_text(), f)
 
 
 class Words(unittest.TestCase):

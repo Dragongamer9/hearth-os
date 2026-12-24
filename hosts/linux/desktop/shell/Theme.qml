@@ -26,6 +26,8 @@ Singleton {
         return (a <= b ? (m >= a && m < b) : (m >= a || m < b)) ? "light" : "dark";
     }
     readonly property string mode: sunsetMode !== "" ? sunsetMode : Settings.mode === "light" ? "light" : "dark"
+    // The Hearth mark for what it stands on (its arch is cream: hardly there on a light bar).
+    readonly property url logo: Qt.resolvedUrl(mode === "light" ? "images/hearth-logo-light.png" : "images/hearth-logo.png")
     readonly property bool dark: mode === "dark"
     readonly property bool steam: look === "steam"
     readonly property var lookDef: palettes[look] || ({})

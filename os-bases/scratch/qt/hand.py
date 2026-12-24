@@ -106,15 +106,33 @@ class Hand(Pc):
         self.last = name
         return n
 
-    def where(self, words, left=0, top=0, right=9999, bottom=9999):
-        """The middle of these words on the last picture (its first place in this part of the screen), or None."""
-        t = subprocess.run('pngtopnm %s.png | pnmscale 2 | tesseract stdin stdout --psm 11 tsv 2>/dev/null' % self.last, shell=True, capture_output=True, text=True).stdout
+    def where(self, words, left=0, top=0, right=9999, bottom=9999, exact=False):
+        """The middle of these words on the last picture (its first place in this part of the screen), or None. exact: whole words
+        in the same letters, not part of a longer one."""
+        for how in ('cat', 'ppmtopgm | pnminvert | pnmnorm -bpercent 2 -wpercent 40 2>/dev/null', 'ppmtopgm | pnmnorm -bpercent 40 -wpercent 2 2>/dev/null'):
+            p = self.read(words, how, left, top, right, bottom, exact)
+            if p:
+                return p
+        return None
+
+    def find(self, words, tries=3, **part):
+        """The same on pictures taken now, a few times (something that's still moving, or a letter read wrong)."""
+        for _ in range(tries):
+            self.see('pages/list')
+            p = self.where(words, **part)
+            if p:
+                return p
+            time.sleep(1.5)
+        return None
+
+    def read(self, words, how, left, top, right, bottom, exact):
+        t = subprocess.run('pngtopnm %s.png | %s | pnmscale 2 | tesseract stdin stdout --psm 11 tsv 2>/dev/null' % (self.last, how), shell=True, capture_output=True, text=True).stdout
         rows = [r.split('\t') for r in t.split('\n')[1:]]
-        rows = [(r[11].strip().lower(), *[int(v) / 2 for v in r[6:10]]) for r in rows if len(r) > 11 and r[11].strip()]
-        want = words.lower().split()
+        rows = [(r[11].strip() if exact else r[11].strip().lower(), *[int(v) / 2 for v in r[6:10]]) for r in rows if len(r) > 11 and r[11].strip()]
+        want = words.split() if exact else words.lower().split()
         for i in range(len(rows)):
             part = rows[i:i + len(want)]
-            if len(part) == len(want) and all(w in p[0] for w, p in zip(want, part)):
+            if len(part) == len(want) and all(w == p[0] if exact else w in p[0] for w, p in zip(want, part)):
                 x, y = part[0][1], part[0][2]
                 x2, y2 = part[-1][1] + part[-1][3], part[-1][2] + part[-1][4]
                 if left <= x <= right and top <= y <= bottom and abs(part[-1][2] - y) < 20:

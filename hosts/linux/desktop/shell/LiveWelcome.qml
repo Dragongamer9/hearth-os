@@ -86,7 +86,7 @@ PanelWindow {
             RowLayout {
                 spacing: 16
                 Layout.bottomMargin: 4
-                Image { source: Qt.resolvedUrl("images/hearth-logo.png"); Layout.preferredWidth: 64; Layout.preferredHeight: 64; fillMode: Image.PreserveAspectFit; smooth: true }
+                Image { source: Theme.logo; Layout.preferredWidth: 64; Layout.preferredHeight: 64; fillMode: Image.PreserveAspectFit; smooth: true }
                 ColumnLayout {
                     spacing: 2
                     Text { text: root.choosing ? "How do you want to install?" : "Welcome to Hearth"; color: Theme.text; font.family: Theme.font; font.pixelSize: 26; font.weight: Font.DemiBold }
