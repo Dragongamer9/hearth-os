@@ -8,6 +8,7 @@
 //!
 //! Nothing here writes a PIN, a key or a password to a log.
 
+pub mod grab;
 pub mod input;
 pub mod link;
 pub mod pairing;

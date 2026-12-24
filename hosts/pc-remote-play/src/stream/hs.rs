@@ -409,6 +409,7 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
                             break;
                         }
                     }
+                    Ok(Some(Msg::Pointer { game })) => tx.send(Event::Pointer(game)),
                     Ok(Some(Msg::Bitrate { kbps })) => crate::log(&format!("Hearth Stream: the PC moved to {kbps} kbps")),
                     Ok(Some(Msg::Bye)) => {
                         over(&ended, Over::Bye);
