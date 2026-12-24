@@ -23,9 +23,16 @@ jobs:
           a = "# A USB keyboard whose raw side"; assert s.count(a) == 1
           s = s[:s.index(a)] + r'''
           # every time udev hands something out: when, what, and to which start of it
-          print(pc.run("""x=$(grep -rhos '[^"]*elogind-uaccess-command' /usr/lib/udev/rules.d | head -1); mv $x $x.real; printf '#!/bin/sh\necho "$(date +%s.%N) $* act=$ACTION seq=$SEQNUM path=$DEVPATH tags=$TAGS now=$CURRENT_TAGS" >> /run/handed.log\n'"$x.real"' "$@"\n' > $x; chmod 755 $x; cat $x; tail -5 /usr/lib/udev/rules.d/73-seat-late.rules""")[0])
+          import base64
+          def put(path, text):
+              pc.run('echo %s | base64 -d > %s; chmod 755 %s' % (base64.b64encode(text.encode()).decode(), path, path))
+          x = pc.run("grep -rhos '[^\"]*elogind-uaccess-command' /usr/lib/udev/rules.d | head -1")[0].strip()
+          pc.run('mv %s %s.real' % (x, x))
+          put(x, '#!/bin/sh\necho "$(date +%%s.%%N) $* act=$ACTION seq=$SEQNUM path=$DEVPATH tags=$TAGS now=$CURRENT_TAGS" >> /run/handed.log\nexec %s.real "$@"\n' % x)
+          print(pc.run('ls -l %s*; tail -5 /usr/lib/udev/rules.d/73-seat-late.rules' % x)[0])
           pc.run("(udevadm monitor --kernel --udev --property --subsystem-match=hidraw > /run/mon.log 2>&1 &) ; sleep 1")
-          pc.run("""printf 'while :; do for h in /dev/hidraw*; do [ -e $h ] && echo "$(date +%%s.%%N) $h $(stat -c %%a $h) $(getfacl -cpn $h 2>/dev/null | tr "\\n" " ")"; done; sleep 0.02; done\n' > /run/w.sh; (sh /run/w.sh > /run/seen.log 2>&1 &)""")
+          put('/run/w.sh', 'while :; do for h in /dev/hidraw*; do [ -e $h ] && echo "$(date +%s.%N) $h $(stat -c %a $h) $(getfacl -cpn $h 2>/dev/null | tr -s "\\n" " ")"; done; sleep 0.02; done\n')
+          pc.run('(sh /run/w.sh > /run/seen.log 2>&1 &)')
           bad = 0
           for n in range(40):
               pc.run('mkdir -p /run/udev/rules.d; echo \'KERNEL=="hidraw*", ATTRS{idVendor}=="0627", TAG+="uaccess"\' > /run/udev/rules.d/60-t-raw.rules; udevadm control --reload; : > /run/handed.log; : > /run/seen.log; : > /run/mon.log')
