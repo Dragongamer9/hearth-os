@@ -58,6 +58,27 @@ VARS="$w/pc.vars" "$here/run-disk.sh" "$w/pc.img" "$w/first" "$w/first.steps" ||
 has first PASSWORD-HASHED; has first SECOND-START-KEPT-EVERYTHING
 has first 'running slot a (the main one)'
 
+# ---- a drive sold as 32 GB (31,268,536,320 bytes, like a Chromebook's): it fits, starts, and leaves room for files
+rm -f "$w/small.img" "$w/small.vars"; truncate -s 31268536320 "$w/small.img"
+steps put-small < <(cat <<'S'
+hearth-install run < /run/test/plan.json || exit 1
+S
+)
+plan whole /dev/vdc "|TARGET|$((31268536320 / 512))" > "$w/put-small.d/plan.json"
+pack put-small
+# shellcheck disable=SC2046
+VARS="$w/small.vars" "$here/run-disk.sh" "$w/usb.img" "$w/put-small" "" $(target "$w/small.img" "$w/put-small.steps") || fail "installing on a 32 GB drive"
+sfdisk --verify "$w/small.img" | grep -q 'No errors' || fail "the 32 GB drive's partition table"
+steps small < <(cat <<'S'
+[ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] || exit 1
+set -- $(df -Pk /home | tail -1); echo "SMALL-DRIVE-FREE $(($4 / 1048576)) GiB"
+[ "$4" -gt $((18 * 1048576)) ] && echo SMALL-DRIVE-HAS-ROOM
+S
+)
+VARS="$w/small.vars" "$here/run-disk.sh" "$w/small.img" "$w/small" "$w/small.steps" || fail "starting from the 32 GB drive"
+has small SMALL-DRIVE-HAS-ROOM; echo "$(said small | grep -ao 'SMALL-DRIVE-FREE.*' | tail -1)"
+rm -f "$w/small.img"
+
 # ---- next to Windows: its EFI partition, reserved one, C: and recovery, with a stretch of free space before recovery
 win="$w/win.img"; rm -f "${w:?}/win.img" "${w:?}/win.vars"; truncate -s 110G "$win"
 C=$((33 * 2097152)); REC=228589568
