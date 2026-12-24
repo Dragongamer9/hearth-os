@@ -11,7 +11,7 @@ echo '{"name":"player","full":"Test Player","password":"a test only","mode":"sta
 U=$(id -u player); G=$(id -g player); H=/home/player
 R=/run/games-run; mkdir -p $R; chown $U:$G $R; chmod 700 $R; mkdir -p $D/back; chown -R $U:$G $D/back; mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
 # (what udev and logind give the person signed in; nobody signs in here)
-chmod 666 /dev/dri/renderD* /dev/udmabuf /dev/ntsync 2>/dev/null; echo "GAMES devices: $(ls -l /dev/udmabuf /dev/ntsync 2>&1 | tr '\n' ' ')"
+udevadm settle --timeout=30 2>/dev/null; sleep 2; chmod 666 /dev/dri/renderD* /dev/udmabuf /dev/ntsync 2>/dev/null; echo "GAMES devices: $(ls -l /dev/udmabuf /dev/ntsync 2>&1 | tr '\n' ' ')"
 VK=$D/t/lvp64/lvp.json:$D/t/lvp32/lvp.json
 # as the person, with the software card
 me() { chroot --userspec=$U:$G --groups=$G,29,44,104 / /usr/bin/env -i PATH=$H/.local/bin:/usr/bin:/bin:/sbin HOME=$H USER=player LANG=en_US.UTF-8 XDG_RUNTIME_DIR=$R DBUS_SESSION_BUS_ADDRESS=unix:path=$R/bus \
@@ -26,6 +26,7 @@ C=/usr/share/hearth/checks.d/games
 for b in 64 32; do me $C/vkdraw$b > $D/back/vkdraw$b.log 2>&1; judge "Vulkan draws, $b-bit" $? $D/back/vkdraw$b.log; done
 me vulkaninfo --summary > $D/back/vulkaninfo.log 2>&1; judge "vulkaninfo" $? $D/back/vulkaninfo.log
 # gamescope with a program in it, without a screen
+chmod 666 /dev/udmabuf
 gs=1
 if [ -x /bin/Xwayland ]; then
   me timeout 90 gamescope --backend headless -W 1280 -H 720 -- /bin/sh -c "$C/xnames > /dev/null && echo inside; $C/xwin & sleep 8; $C/xnames; gamescopectl screenshot $D/back/gamescope.png; sleep 5; kill %1; echo finished" > $D/back/gamescope.log 2>&1
