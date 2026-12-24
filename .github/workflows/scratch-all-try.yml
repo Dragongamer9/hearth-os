@@ -8,7 +8,7 @@ on:
 permissions: { contents: write, actions: read }
 concurrency: { group: "scratch-all-try-${{ github.ref }}", cancel-in-progress: true }
 env:
-  RUN: "51591430967"  # (run again: 3)
+  RUN: "51591430967"  # (run again: 4)
 jobs:
   again:
     runs-on: ubuntu-24.04
@@ -19,13 +19,36 @@ jobs:
       - uses: actions/checkout@v4
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: GITHUB_RUN_ID="$RUN" os-bases/scratch/ci-system.sh out
-      # What udev says about the keyboard whose raw side a rule hands out (60-t-raw.rules in session/drive.py).
+      # A USB keyboard whose raw side a rule hands out, plugged in four times: who has it, when, and what udev says it did.
       - run: |
           python3 - <<'PY'
           p = "os-bases/scratch/session/drive.py"; s = open(p).read()
-          a = "pc.monitor('device_del tkbd', 1)\n"; assert s.count(a) == 1
-          look = "for h in /dev/hidraw*; do ls -l $h; getfacl -p $h; udevadm info $h; udevadm test --action=add /sys/class/hidraw/${h##*/} 2>&1 | grep -iE 'tag|uaccess|acl|72-|73-|60-t|run|mode' | tail -30; done; ls -l /run/udev/tags/uaccess; cat /usr/lib/udev/rules.d/73-seat-late.rules | tail -9; ls /usr/lib/udev/rules.d /etc/udev/rules.d; grep -c . /run/udev/rules.d/*; cat /run/log/devices.log | tail"
-          s = s.replace(a, "open('raw-look.txt', 'w').write(pc.run(%r)[0])\n" % look + a); open(p, "w").write(s)
+          i = s.index("# A USB keyboard whose raw side"); j = s.index("check('their runtime folder is theirs alone'")
+          look = r"""
+          out = open('raw-look.txt', 'w')
+          def note(what, cmd, limit=30):
+              t, c = pc.run('timeout 20 sh -c %s' % __import__('shlex').quote(cmd), limit)
+              out.write('== %s (%d)\n%s\n' % (what, c, t.replace(chr(13), '')[:9000])); out.flush()
+          state = 'date +%T.%N; ls -l /dev/hidraw*; getfacl -p /dev/hidraw* 2>&1 | grep -v "^#"; udevadm info --query=property --name=/dev/hidraw0 | grep -E "TAGS|SEAT|DEVPATH|INIT"'
+          note('rules', 'mkdir -p /run/udev/rules.d; echo \'KERNEL=="hidraw*", ATTRS{idVendor}=="0627", TAG+="uaccess"\' > /run/udev/rules.d/60-t-raw.rules; udevadm control --reload; tail -n 8 /usr/lib/udev/rules.d/73-seat-late.rules; ls /etc/udev/rules.d; grep -n hidraw /usr/lib/udev/rules.d/7*.rules; grep -rn "raw side" -A1 /usr/lib/udev/rules.d/72* | tail -3')
+          note('debug', 'udevadm control --log-level=debug')
+          for n in range(4):
+              pc.monitor('device_add usb-kbd,id=tkbd,bus=xhci.0', 1)
+              pc.until('ls /dev/hidraw*', 15, 0.1)
+              note('%d at once' % n, state)
+              note('%d settled' % n, 'udevadm settle -t 10; ' + state)
+              note('%d parts' % n, 'for f in bInterfaceClass bInterfaceProtocol; do cat /sys/class/hidraw/hidraw0/device/../$f; done')
+              note('%d check' % n, 'hearth-devicecheck access 1000 yes | grep -v "^ok"')
+              note('%d after the check' % n, state)
+              if n == 0:
+                  note('test', 'udevadm test --action=add /sys/class/hidraw/hidraw0 2>&1 | grep -iE "tag|uaccess|60-t|72-hearth|73-seat|error|fail" | tail -40')
+                  note('log', 'grep -ah hidraw /run/log/*.log | grep -vE "hwdb|Reading|link" | tail -40')
+              pc.monitor('device_del tkbd', 2)
+          note('quiet', 'udevadm control --log-level=info')
+          out.close()
+          finish()
+          """
+          s = s[:i] + __import__('textwrap').dedent(look) + s[j:]; open(p, "w").write(s); compile(s, p, 'exec')
           PY
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -34,4 +57,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true
       - if: ${{ !cancelled() }}
-        run: awk 'BEGIN{ORS="%0A"} {print}' raw-look.txt | cut -c1-60000 | sed 's/^/::notice title=The raw side::/'; echo
+        run: tr -d '\r' < raw-look.txt | split -b 3500 - look-; for f in look-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::notice title=$f::/"; echo; done
