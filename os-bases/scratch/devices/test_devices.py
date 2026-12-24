@@ -85,11 +85,13 @@ class Sound(unittest.TestCase):
 class InputRights(unittest.TestCase):
     """parts.d/98-input-rights.sh: which rules stop the build."""
 
+    SEAT = 'TAG=="uaccess", ENV{HEARTH_NOBODYS}!="1", ENV{MAJOR}!="", RUN{program}+="/usr/lib/elogind/elogind-uaccess-command %N $env{ID_SEAT}"'
+
     def stopped(self, name, rule):
         with tempfile.TemporaryDirectory() as r:
             d = r + '/usr/lib/udev/rules.d'
             os.makedirs(d)
-            for n, text in (('72-hearth-only-pads.rules', '# ours'), (name, rule)):
+            for n, text in (('72-hearth-only-pads.rules', '# ours'), ('73-seat-late.rules', self.SEAT), (name, rule)):
                 with open(d + '/' + n, 'w') as f:
                     f.write(text + '\n')
             p = subprocess.run(['bash', '-euo', 'pipefail', '-c', '. "$1"', 'x', HERE + '/../parts.d/98-input-rights.sh'], env=dict(os.environ, root=r), stdout=subprocess.PIPE)
@@ -106,7 +108,35 @@ class InputRights(unittest.TestCase):
         self.assertTrue(self.stopped('83-x.rules', 'KERNEL=="hidraw*", ATTRS{idVendor}=="28de", MODE="0660", TAG+="uaccess"'))
         self.assertTrue(self.stopped('60-x.rules', 'KERNEL=="hidraw*", MODE="0666"'))
         with open(HERE + '/udev/72-hearth-only-pads.rules') as f:
-            self.assertIn('KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess"\n', f.read())
+            self.assertIn('KERNEL=="hidraw*", ATTRS{bInterfaceClass}=="03", ATTRS{bInterfaceProtocol}=="01", TAG-="uaccess", ENV{HEARTH_NOBODYS}="1"\n', f.read())
+        # rights given by a tag alone, which udev can still see after it was taken away (Dec 24, 2026)
+        self.assertTrue(self.stopped('73-seat-late.rules', self.SEAT.replace('ENV{HEARTH_NOBODYS}!="1", ', '')))
+        self.assertTrue(self.stopped('73-seat-late.rules', '# nothing'))
+
+    def raw(self, says, number='0003:00002DC8:00005200'):
+        """What raw-types-keyboard answers about a device with this descriptor."""
+        with tempfile.TemporaryDirectory() as r:
+            os.makedirs(r + '/hidraw/hidraw0')
+            if says is not None:
+                with open(r + '/report_descriptor', 'wb') as f:
+                    f.write(bytes.fromhex(says))
+            with open(r + '/uevent', 'w') as f:
+                f.write('DRIVER=hid-generic\nHID_ID=%s\nHID_NAME=x\n' % number)
+            return subprocess.run([HERE + '/raw-types-keyboard', r + '/hidraw/hidraw0'], check=False).returncode == 0
+
+    def test_a_keyboards_raw_side_by_what_it_says(self):
+        keys = '05010906a101050719e029e715002501750195088102c0'
+        many = '050c0901a101850175108102c0' + keys                      # a gaming keyboard's second part: media keys, then every key
+        pad = '05010905a101093009318102c0'
+        self.assertTrue(self.raw(keys))
+        self.assertTrue(self.raw(many))
+        self.assertTrue(self.raw(None), 'one that can\'t be read counts as a keyboard')
+        self.assertFalse(self.raw(pad))
+        self.assertFalse(self.raw(pad + keys), 'a controller whose paddles are keys')
+        self.assertFalse(self.raw('0600ff0901a101c0'), 'a keyboard\'s screen')
+        self.assertFalse(self.raw(keys, '0005:000028DE:00001106'), 'Valve\'s controller over Bluetooth')
+        with open(HERE + '/udev/72-hearth-only-pads.rules') as f:
+            self.assertRegex(f.read(), r'KERNEL=="hidraw\*", TAG=="uaccess", PROGRAM=="/usr/lib/hearth/raw-types-keyboard %S%p", TAG-="uaccess", ENV\{HEARTH_NOBODYS\}="1"')
 
     def test_what_is_all_right(self):
         # udev's own, and a controller's raw side before ours (ours takes a typing keyboard's back)

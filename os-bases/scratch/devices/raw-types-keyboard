@@ -1,0 +1,14 @@
+#!/bin/sh
+# raw-types-keyboard SYSFS_FOLDER: 0 when this raw device (hidraw) is a keyboard people type on, by what it says of itself (its report
+# descriptor: a "keyboard" and no gamepad or joystick), for 72-hearth-only-pads.rules. USB and Bluetooth alike, and a gaming keyboard's
+# second part, which has the typing in it when it takes many keys at once. One that can't be read counts as a keyboard.
+PATH=/usr/bin:/bin
+# Valve's controllers type and point by themselves until Steam takes over, all in one part over Bluetooth: they stay controllers.
+grep -qi '^HID_ID=[0-9a-f]*:000028DE:' "$1/../../uevent" 2>/dev/null && exit 1
+says="$(od -An -v -tx1 "$1/../../report_descriptor" 2>/dev/null | tr -d ' \n')"
+[ -n "$says" ] || exit 0
+case "$says" in
+  *05010905*|*05010904*) exit 1 ;;     # a controller, whatever else it is (some send their paddles as keys)
+  *05010906*) exit 0 ;;
+esac
+exit 1

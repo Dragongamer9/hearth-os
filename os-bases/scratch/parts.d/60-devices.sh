@@ -27,6 +27,8 @@ grep -q 'ID_INPUT_KEYBOARD' "$root/usr/lib/udev/rules.d/70-uaccess.rules" || { e
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/systemd-hwdb" --usr --root="$root" update
 [ -s "$root/usr/lib/udev/hwdb.bin" ] || { echo "error: the hardware database wasn't made"; exit 1; }
 rm -rf "$root/usr/lib/udev/hwdb.d"; mkdir -p "$root/usr/lib/udev/hwdb.d"
+# What 72-hearth-only-pads.rules marked as nobody's (keyboards, mice, their raw side) gets no rights, whatever its tags say.
+sed -i 's/^TAG=="uaccess", ENV{MAJOR}/TAG=="uaccess", ENV{HEARTH_NOBODYS}!="1", ENV{MAJOR}/' "$root/usr/lib/udev/rules.d/73-seat-late.rules"
 # (udev's own way, or logind's program for it, elogind's 73-seat-late: whichever was put in last)
 grep -qs 'uaccess' "$root/usr/lib/udev/rules.d/70-uaccess.rules" && {
   grep -rqs 'RUN{builtin}+="uaccess"' "$root/usr/lib/udev/rules.d/" || {
@@ -48,6 +50,7 @@ cp "$here"/../../os/system_files/usr/lib/modprobe.d/*.conf "$root/usr/lib/modpro
 cp "$here/devices/sysctl.conf" "$root/usr/lib/sysctl.d/50-hearth.conf"
 cp "$here/../peppermint/system_files/usr/lib/sysctl.d/60-hearth-games.conf" "$root/usr/lib/sysctl.d/"
 install -m755 "$here/devices/zram-start" "$root/usr/lib/hearth/zram-start"
+install -m755 "$here/devices/raw-types-keyboard" "$root/usr/lib/hearth/raw-types-keyboard"
 # Around every sleep, run by the session's logind.
 mkdir -p "$root/usr/lib/elogind/system-sleep"
 printf '#!/bin/sh\n# What Hearth does before and after every sleep (hearth-sleep).\nexec /bin/hearth-sleep "$@"\n' > "$root/usr/lib/elogind/system-sleep/hearth"
