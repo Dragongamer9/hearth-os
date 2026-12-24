@@ -462,6 +462,9 @@ class FireboxSettings(unittest.TestCase):
         self.assertIn('"firebox", "retry"', status)
         self.assertIn('wmNow', status)                                     # live: what Desktop Mode is on right now
         self.assertIn('"--show", "signin"', status)                        # Set up sign-in… opens the Store's question
+        watch = (SHELL / 'FireboxWatch.qml').read_text()                    # and the notice a moment after signing in
+        self.assertIn('setup === "setup"', watch)
+        self.assertIn('"--show", "signin"', watch)
         page = (SHELL / 'SetFirebox.qml').read_text()
         for want in ('FireboxStatus', 'Blur quality', 'fireboxQuality', 'GPL', 'labwc'):
             self.assertIn(want, page)
