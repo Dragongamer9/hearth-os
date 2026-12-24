@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 322,
+  "serial": 323,
   "apps": [
     {
       "id": "command-center",
@@ -224,15 +224,15 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.40",
+        "version": "1.18.41",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.40/mantel-1.18.40.tar.gz",
-        "sha256": "afcdb92c872762518ed66065c9573d7359a43853895636c28b014fcbb0bb655d",
-        "size": 11284796,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.41/mantel-1.18.41.tar.gz",
+        "sha256": "40f99968a30a4580e58ec10dbb81d84230968eff593d4f566dcedf5578e163c7",
+        "size": 11266200,
         "notes": [
-          "Legion Go and Legion Go S: Settings finds the built-in controls again, with their mode, paddles and swap choices",
-          "Install Hearth OS: whole drives from 32 GB are no longer called too small"
+          "The network icon shows the right state when a connection changes while it's being read, and phone networks count as connected",
+          "Says when the Session update isn't used yet, with what to press"
         ]
       },
       "group": "desktop"
