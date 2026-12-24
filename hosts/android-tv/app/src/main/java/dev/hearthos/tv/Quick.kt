@@ -60,7 +60,7 @@ object Quick {
 
 /** The sleep timer: turns the TV off after a while. Kept by HearthService's process, so it runs behind other apps too. */
 object SleepTimer {
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     @Volatile private var endsAt = 0L
     private val soon = Runnable { MainActivity.emit(JSONObject().put("type", "toast").put("text", "The sleep timer turns the TV off in 1 minute")) }
     private val end = Runnable { endsAt = 0; thread(isDaemon = true) { sleep() } }
