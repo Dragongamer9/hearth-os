@@ -1070,6 +1070,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "echo \"== power\"; dumpsys power | grep -m1 mWakefulness=\necho \"== old\"; P=$(cat /data/local/tmp/hearth-truck-bars.pid 2>/dev/null); echo \"pid $P\"; [ -n \"$P\" ] && ps -o PID,ETIME,ARGS -p $P | cut -c1-200\nif dumpsys power | grep -q 'mWakefulness=Awake'; then\n  [ -n \"$P\" ] && kill $P 2>/dev/null; rm -f /data/local/tmp/hearth-truck-bars.stop\n  setsid sh -c 'echo $$ > /data/local/tmp/hearth-truck-bars.pid; rm -f /data/local/tmp/hearth-truck-bars.stop; n=0; while true; do sleep 5; [ -f /data/local/tmp/hearth-truck-bars.stop ] && { rm -f /data/local/tmp/hearth-truck-bars.stop /data/local/tmp/hearth-truck-bars.pid; exit 0; }; if pidof dev.hearthos.truck >/dev/null || pidof dev.hearthos.truck.debug >/dev/null || dumpsys window windows | grep -q -e '\\''HearthTruckBar'\\''; then n=0; elif dumpsys power | grep -q '\\''mWakefulness=Awake'\\''; then n=$((n+5)); else n=0; fi; if [ $n -ge 120 ]; then setprop persist.sys.show_navigationbar 1; pkill -f com.android.systemui; rm -f /data/local/tmp/hearth-truck-bars.pid; exit 0; fi; done' </dev/null >/dev/null 2>&1 &\n  sleep 2\n  echo \"== new\"; N=$(cat /data/local/tmp/hearth-truck-bars.pid 2>/dev/null); echo \"pid $N\"; [ -n \"$N\" ] && ps -o PID,ETIME,ARGS -p $N | cut -c1-260\nelse echo \"screen check didn't read Awake: old check left running\"; fi\necho \"== bar setting\"; getprop persist.sys.show_navigationbar\n"
+  },
+  {
+   "id": "bars-chk6",
+   "do": "app",
+   "timeout": 40,
+   "cmd": "F=/data/user/0/dev.hearthos.truck/files\necho \"== time\"; date; cat /proc/uptime\necho \"== version\"; dumpsys package dev.hearthos.truck 2>/dev/null | grep -m2 -E 'versionName|versionCode'\necho \"== props\"; for p in persist.sys.show_navigationbar persist.adb.tcp.port service.adb.tcp.port init.svc.adbd ro.adb.secure; do echo \"$p=$(getprop $p)\"; done\necho \"== adb\"; settings get global adb_enabled; settings get global adb_wifi_enabled\necho \"== settings\"; tr ',' '\\n' < $F/settings.json | grep -E 'overlayBar|stockBars|hideStockBars|shizukuNoWifi|wirelessDebugAtStart|homeScreen'\necho \"== key made\"; ls /data/user/0/dev.hearthos.truck/no_backup/adb 2>&1 | wc -l\necho \"== log\"; grep -h -i -E 'stock bars|shizuku|fix for good|hearth truck [0-9]' $F/logs/truck.log.1 $F/logs/truck.log 2>/dev/null | grep -v -i -E 'own wifi link|token|secret|password|psk' | tail -n 80 | cut -c1-240\n"
   }
  ]
 }
