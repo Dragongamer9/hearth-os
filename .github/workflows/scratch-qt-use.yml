@@ -8,12 +8,12 @@ on:
     paths: ['.github/workflows/scratch-qt-use.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-qt-use, cancel-in-progress: true }
-env: { RUN: "51602715018" }   # try 6
+env: { RUN: "51602715018" }   # try 8 (looks passed in 51613042375, people and sleep in 51602489011: put them back when their files change)
 jobs:
   use:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
-    strategy: { fail-fast: false, matrix: { what: ["34-qt-day files", "34-qt-day work", "34-qt-day looks", "34-qt-day people", "34-qt-day sleep"] } }
+    strategy: { fail-fast: false, matrix: { what: ["34-qt-day files", "34-qt-day work"] } }
     name: "use: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4

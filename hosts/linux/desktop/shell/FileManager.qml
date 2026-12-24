@@ -1007,7 +1007,7 @@ Scope {
         if (pcOpen) for (const d of drives) {
             const sys = d.key === "system" && cdriveOn;
             const cOpen = navOpen.cdrive !== false;
-            out.push(Object.assign({}, d, { section: "pc", child: true, depth: 1, kind: d.kind === "games" ? "drive" : d.kind, sub: "" },
+            out.push(Object.assign({}, d, { section: "pc", drive: true, child: true, depth: 1, kind: d.kind === "games" ? "drive" : d.kind, sub: "" },
                                    sys ? { path: cRoot, tree: "cdrive", open: cOpen } : {}));
             if (sys && cOpen) for (const f of cNavFolders) out.push(f);
         }
@@ -2447,8 +2447,9 @@ Scope {
         const items = [];
         if (p.path) items.push({ id: "p-open", label: "Open" }, { id: "p-newtab", label: "Open in new tab" });
         if (!p.path && p.device) items.push({ id: "p-mount", label: "Mount" });
-        if (p.section === "drives" && p.path && p.removable) items.push({ id: "p-unmount", label: "Unmount" }, { id: "p-eject", label: "Safely remove" });
-        if (p.section === "drives" && p.key) items.push({ id: "p-letter", label: "Change drive letter…" });
+        // (a drive in the list stands under This PC, whose section it has: without its own mark it had no way to be taken out)
+        if (p.drive && p.path && p.removable) items.push({ id: "p-unmount", label: "Unmount" }, { id: "p-eject", label: "Safely remove" });
+        if (p.drive && p.key) items.push({ id: "p-letter", label: "Change drive letter…" });
         if (p.bookmark) items.push({ id: "p-unbookmark", label: "Remove bookmark", danger: true });
         // A device's shared folder: open it now, or have it connect by itself after signing in (off until turned on).
         if (p.net && p.net.share) items.push({ id: "p-open", label: "Open" }, { id: "p-auto", label: (p.auto ? "✓  " : "     ") + "Connect automatically" });
