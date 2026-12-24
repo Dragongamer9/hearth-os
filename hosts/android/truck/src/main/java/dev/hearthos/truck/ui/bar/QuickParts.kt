@@ -57,6 +57,7 @@ import dev.hearthos.truck.data.wedgeAt
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
 import dev.hearthos.truck.ui.mix
+import dev.hearthos.truck.ui.shape
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -85,23 +86,23 @@ fun FullMark(color: Color, size: Dp = 18.dp, modifier: Modifier = Modifier) = Ic
 @Composable
 fun RaisedSwitch(ctl: BarCtl, seg: Dp = 200.dp, h: Dp = 76.dp, stacked: Boolean = false, text: TextUnit = 21.sp) {
     val l = LocalLook.current
-    val shape = RoundedCornerShape(h / 2 + 6.dp)
+    val shape = if (l.cut) l.shape(20.dp) else RoundedCornerShape(h / 2 + 6.dp)
     Row(
         Modifier.clip(shape).background(barBrush(l)).border(1.5.dp, l.fx?.edge ?: l.line, shape).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         QApp.entries.forEach { a ->
             val on = ctl.showing == a
-            val c = if (on) ON_TEXT else l.soft
-            val m = Modifier.width(seg).height(h).clip(RoundedCornerShape(h / 2)).background(if (on) l.accent else Color.Transparent)
+            val c = if (on) (if (l.rim != null) l.ink else ON_TEXT) else l.soft
+            val m = Modifier.width(seg).height(h).clip(if (l.cut) l.shape(14.dp) else RoundedCornerShape(h / 2)).background(if (on) l.accent else Color.Transparent)
                 .pointerInput(a, ctl.pick) { detectTapGestures { ctl.pick(a) } }.semantics { contentDescription = a.label + if (a in ctl.marks) ", opens full screen" else "" }
             if (stacked) Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(a.icon, c, 30.dp); if (a in ctl.marks) FullMark(c, 16.dp, Modifier.padding(start = 2.dp)) }
-                Text(a.label, color = if (on) ON_TEXT else l.text, fontSize = (text.value - 4).sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                Text(a.label, color = if (on) (if (l.rim != null) l.ink else ON_TEXT) else l.text, fontSize = (text.value - 4).sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             } else Row(m, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(a.icon, c, 34.dp)
                 Spacer(Modifier.width(10.dp))
-                Text(a.label, color = if (on) ON_TEXT else l.text, fontSize = text, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                Text(a.label, color = if (on) (if (l.rim != null) l.ink else ON_TEXT) else l.text, fontSize = text, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                 if (a in ctl.marks) FullMark(c, 18.dp, Modifier.padding(start = 6.dp))
             }
         }
@@ -236,7 +237,7 @@ fun Wedges(centerPx: Offset, hover: QApp?, marks: Set<QApp>, pick: (QApp) -> Uni
             val r = (inner + outer) / 2f
             val x = centerPx.x + r * cos(ang).toFloat()
             val y = centerPx.y + r * sin(ang).toFloat()
-            val c = if (on) ON_TEXT else l.text
+            val c = if (on) (if (l.rim != null) l.ink else ON_TEXT) else l.text
             Column(Modifier.offset((x / dens - 110f).dp, (y / dens - 70f).dp).size(220.dp, 140.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(a.icon, c, 64.dp)
                 Text(a.long, color = c, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

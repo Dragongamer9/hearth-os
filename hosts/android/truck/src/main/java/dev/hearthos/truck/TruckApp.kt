@@ -20,6 +20,7 @@ import dev.hearthos.truck.data.ObdLink
 import dev.hearthos.truck.data.Readings
 import dev.hearthos.truck.data.Recorder
 import dev.hearthos.truck.data.SettingsStore
+import dev.hearthos.truck.data.movedToHearth
 import dev.hearthos.truck.data.TripMeter
 import dev.hearthos.truck.data.TruckData
 import dev.hearthos.truck.data.TruckSettings
@@ -97,7 +98,7 @@ class TruckApp : Application() {
         val f = dev.hearthos.truck.data.FillUp(d.at, d.gallons, 0.0, d.session.odometerMi ?: TruckData.readings.value.odometerMi, place = d.session.place ?: place.value, button = true)
         val res = logbook.addFillUp(f)
         fuelSheet.value = FuelSheet(d, saved = res.isSuccess, error = res.exceptionOrNull()?.let { "Couldn't save the fill-up: ${it.message}" })
-        if (res.isSuccess && settings.value.value.speakWarnings) say("Fill-up saved, %.0f gallons.".format(d.gallons))
+        if (res.isSuccess && settings.value.value.speakWarnings && !settings.value.value.quiet) say("Fill-up saved, %.0f gallons.".format(d.gallons))
     }
     val canFound = MutableStateFlow<CanProbe.Found?>(null)
     val codes = MutableStateFlow<List<String>?>(null)
@@ -129,6 +130,9 @@ class TruckApp : Application() {
     /** What hiding the stereo's bars everywhere did last (Settings shows it). */
     val stockBars = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
+    /** Hearth's look just replaced the one he had (this start only): the home page says so, with the way back. */
+    var justMoved = false
+
     /** What the stereo's door pop-up setting did last (Settings shows it); null until it's been tried. */
     val doorPopup = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
@@ -138,6 +142,11 @@ class TruckApp : Application() {
         dev.hearthos.truck.data.TruckLog.catchCrashes()
         dev.hearthos.truck.data.TruckLog.log("Hearth Truck ${BuildConfig.VERSION_NAME} started on ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
         settings = SettingsStore(filesDir)
+        // Hearth's look and home come up once (his choice, Dec 24); what he had is kept and one tap brings it back
+        settings.value.value.movedToHearth()?.let { moved ->
+            val had = settings.value.value.setupDone
+            justMoved = settings.problem == null && settings.change { moved } && had
+        }
         // Theater (docs/THEATER.md, "The truck"): its sites and titles, and the parts shared with Hearth TV writing here
         theater = dev.hearthos.truck.data.TheaterStore(java.io.File(filesDir, "theater"))
         dev.hearthos.theater.TheaterLog.sink = { dev.hearthos.truck.data.TruckLog.log(it) }
@@ -151,6 +160,8 @@ class TruckApp : Application() {
         recorder = Recorder(java.io.File(filesDir, "recordings"))
         laptop = dev.hearthos.truck.stream.Laptop(this)
         // Hearth Link (kind "truck"): Hearth Stream from your PCs, and PC Remote Play's My PCs › Your truck.
+        // Follow my PC (Settings › Personalization): your PC's look over Hearth Link
+        dev.hearthos.truck.data.PcFollow.start(this, scope)
         runCatching { dev.hearthos.truck.link.HearthLink.start(this) }.onFailure { dev.hearthos.truck.data.TruckLog.log("hearth link: ${it.message}") }
         updater = Updater(this, BuildConfig.VERSION_NAME.substringBefore("-"), BuildConfig.BUILD_NUMBER)
         // Look for the CAN box once at start (and again from Find truck data).
@@ -181,12 +192,25 @@ class TruckApp : Application() {
         }
         // our bar's service (it holds the bar over other apps even when Hearth Truck is swiped away)
         dev.hearthos.truck.ui.bar.BarService.start(this)
-        // Wireless debugging on when the truck starts (his switch), so Start Shizuku is one tap; once per start
-        scope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(8_000)
-            val why = dev.hearthos.truck.data.ShizukuBoot.atStart(this@TruckApp, settings.value.value.wirelessDebugAtStart, dev.hearthos.truck.bridge.Bridge.shizuku() == "Ready")
-            dev.hearthos.truck.data.TruckLog.log("wireless debugging at start: ${why ?: "turned on"}")
-        }
+        // Shizuku by itself when the truck starts (the owner, Dec 19: "it can't start because there's no Wi-Fi"): the
+        // stereo's own adb on 127.0.0.1 when he set that up, else Wireless debugging once a Wi-Fi is joined (his older
+        // switch); a few tries, each logged once, then it stops (ShizukuStart)
+        scope.launch(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuStart.atBoot(this@TruckApp) { settings.value.value } }
+        // The stereo's bars off for good (the owner, Dec 19): the switch every automatic restore and the watchdog look at
+        dev.hearthos.truck.data.StockBars.forGood = settings.value.value.stockBarsForGood
+        scope.launch { settings.value.map { it.stockBarsForGood }.distinctUntilChanged().collect { dev.hearthos.truck.data.StockBars.forGood = it } }
+        // and kept off: whenever the screen goes off or the stereo shuts down, the setting is put back to 0 if anything
+        // (the stereo itself does at start) turned it on; never the other way
+        runCatching {
+            val keep = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    if (!dev.hearthos.truck.data.StockBars.forGood) return
+                    val r = goAsync()
+                    scope.launch(Dispatchers.IO) { try { dev.hearthos.truck.data.StockBars.keepOffNow(if (i.action == Intent.ACTION_SHUTDOWN) "at shutdown" else "when the screen went off") } finally { r.finish() } }
+                }
+            }
+            registerReceiver(keep, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN) })
+        }.onFailure { dev.hearthos.truck.data.TruckLog.log("stock bars: couldn't listen for screen off (${it.message})") }
         // The stereo's own CAN app (ZXW): its speed, rpm and doors become readings.
         dev.hearthos.truck.data.StereoFeed.start(this)
         // The stereo's own bars, hidden in every app (StockBars): back by themselves the moment they may not stay hidden
@@ -197,6 +221,8 @@ class TruckApp : Application() {
             var dog = false
             while (true) {
                 kotlinx.coroutines.delay(5000)
+                // off for good: this loop never brings anything back (only his tap does)
+                if (dev.hearthos.truck.data.StockBars.forGood) { dog = false; continue }
                 val st = dev.hearthos.truck.data.StockBars.load(filesDir)
                 val s = settings.value.value
                 val ok = dev.hearthos.truck.data.StockBars.allowed(s.overlayBar && s.hideStockBarsEverywhere, dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp), dev.hearthos.truck.ui.bar.OverlayBar.showing, MainActivity.inFront)
@@ -217,7 +243,7 @@ class TruckApp : Application() {
             kotlinx.coroutines.delay(20_000)
             dev.hearthos.truck.bridge.ShizukuWatch.whenReady()
             val s = settings.value.value
-            val (d, words) = dev.hearthos.truck.data.StockBars.startupCheck(filesDir, s.stockBarsOffAtRestart, s.overlayBar && dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp))
+            val (d, words) = dev.hearthos.truck.data.StockBars.startupCheck(filesDir, s.stockBarsOffAtRestart, s.overlayBar && dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp), s.stockBarsForGood)
             if (d == dev.hearthos.truck.data.StockBars.Startup.PutBack) settings.change { copy(stockBarsOffAtRestart = false) }
             if (words != null) stockBars.value = words
         }
@@ -271,14 +297,14 @@ class TruckApp : Application() {
                             val gal = pct / 100 * tank
                             logbook.addFillUp(dev.hearthos.truck.data.FillUp(r.fuelAt, gal, 0.0, r.odometerMi, auto = true, place = place.value))
                             dev.hearthos.truck.data.TruckLog.log("fill-up saved by itself: %.1f gal".format(gal))
-                            if (settings.value.value.speakWarnings) say("Fill-up saved, %.0f gallons. Add the price on the Trip page.".format(gal))
+                            if (settings.value.value.speakWarnings && !settings.value.value.quiet) say("Fill-up saved, %.0f gallons. Add the price on the Trip page.".format(gal))
                         } else dev.hearthos.truck.data.TruckLog.log("fill-up seen (%.0f points) but the tank size isn't set".format(pct))
                     }
                 }
                 synchronized(meter) { meter.step(r.updatedAt, r.speedMph, r.fuelGph, place.value) }?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
                 val s = settings.value.value
                 val now = warnings(r, s, logbook.activeTrailer.value.isNotEmpty())
-                if (s.speakWarnings) now.filter { it.key !in spoken }.forEach { say(it.title) }
+                if (s.speakWarnings) now.filter { it.key !in spoken && (!s.quiet || it.serious) }.forEach { say(it.title) }
                 spoken.retainAll(now.map { it.key }.toSet()); spoken.addAll(now.map { it.key })
             }
         }

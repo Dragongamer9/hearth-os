@@ -204,8 +204,9 @@ class FuelingTest {
     // Every main screen style has the Fueling up button, one tap away.
     @Test
     fun everyHomeStyleHasTheButton() {
-        val src = listOf("Drive.kt", "MoreBoards.kt", "StyleBoards.kt", "NewPages.kt", "NewLayouts.kt").associateWith { File("src/main/java/dev/hearthos/truck/ui/boards/$it").readText() }
+        val src = listOf("Drive.kt", "MoreBoards.kt", "StyleBoards.kt", "NewPages.kt", "NewLayouts.kt", "HearthBoard.kt").associateWith { File("src/main/java/dev/hearthos/truck/ui/boards/$it").readText() }
         val boards = mapOf(
+            Layout.Hearth to ("HearthBoard.kt" to "fun HearthBoard"),
             Layout.Drive to ("Drive.kt" to "fun DriveBoard"), Layout.MapFirst to ("MoreBoards.kt" to "fun MapFirstBoard"),
             Layout.Cockpit to ("MoreBoards.kt" to "fun CockpitBoard"), Layout.Night to ("MoreBoards.kt" to "fun NightBoard"),
             Layout.Cards to ("NewPages.kt" to "fun CardsBoard"), Layout.Orbit to ("StyleBoards.kt" to "fun OrbitBoard"),

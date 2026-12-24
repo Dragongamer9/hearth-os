@@ -44,7 +44,7 @@ class StyleTest {
 
     @Test fun newSettingsStartAsTheNewLookWithTheStereoBarsHidden() {
         val s = TruckSettings()
-        assertEquals("drive", s.layout)
+        assertEquals("hearth", s.layout)
         assertEquals("auto", s.bar)
         assertEquals("", s.colors)
         assertTrue(s.hideStereoBars)
@@ -83,8 +83,9 @@ class StyleTest {
         assertEquals(BarStyle.Pill, BarStyle.of("auto", Layout.Outrun))
         assertEquals(BarStyle.Slim, BarStyle.of("auto", Layout.Rugged))
         assertEquals(BarStyle.Pill, BarStyle.of("pill", Layout.Drive))
-        assertEquals(16, Layout.entries.size)
-        assertEquals(12, BarStyle.entries.size)
+        assertEquals(17, Layout.entries.size)
+        assertEquals(13, BarStyle.entries.size)
+        assertEquals(BarStyle.Hearth, BarStyle.of("auto", Layout.Hearth))
         assertEquals(BarStyle.Keys, BarStyle.of("auto", Layout.TowHaul))
         assertEquals(BarStyle.Hvac, BarStyle.of("auto", Layout.Trail))
         assertEquals(Layout.entries.size, Layout.entries.map { it.id }.toSet().size)

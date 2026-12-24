@@ -77,11 +77,13 @@ import dev.hearthos.truck.maps.LiveMaps
 import dev.hearthos.truck.maps.MapsState
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.hearth
 import dev.hearthos.truck.ui.bar.LocalPreview
 import dev.hearthos.truck.ui.mix
 import dev.hearthos.truck.ui.pages.MapsApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -209,7 +211,7 @@ fun musicWhyNot(): String? {
     val ctx = LocalContext.current
     var ok by remember { mutableStateOf(Music.allowed(ctx)) }
     LaunchedEffect(Unit) { while (!ok) { delay(3000); ok = Music.allowed(ctx) } }
-    return if (ok) null else "Music needs Android's notification access for Hearth Truck (once); it reads only what's playing and the next turn."
+    return if (ok) null else "Music needs Android's notification access for Hearth Truck (once); it reads what's playing, the next turn, and the notifications it lists for you. Nothing is saved or sent."
 }
 
 fun openNotificationAccess(ctx: android.content.Context) = runCatching {
@@ -257,7 +259,7 @@ fun MusicCard(modifier: Modifier) {
             }
             Box(Modifier.size(80.dp).clickable(enabled = n != null) { Music.next() }, contentAlignment = Alignment.Center) { MediaIcon("next", l.text, 50.dp) }
         }
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 44.dp, end = 40.dp, bottom = 30.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.BottomStart).padding(start = if (l.hearth && why != null) 490.dp else 44.dp, end = 40.dp, bottom = 30.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (why != null) dev.hearthos.truck.ui.pages.ChipButton("Allow it", prime = true) { openNotificationAccess(ctx) }
             else {
                 dev.hearthos.truck.ui.pages.ChipButton(n?.let { "Open ${it.app}" } ?: "Open a player", prime = true, enabled = n != null || Music.choices(ctx).isNotEmpty()) {
@@ -310,8 +312,28 @@ fun mapsFallback(mapsName: String, installed: Boolean, why: String?, shizuku: St
     )
 }
 
-/** Opens the Shizuku app (where Start is), or its download page when it isn't on the stereo. */
+/**
+ * Start Shizuku: when starting by itself is set up, Hearth Truck starts it right here (no Wi-Fi, no other app); if that
+ * doesn't work, or it isn't set up, the Shizuku app opens (where Start is).
+ */
 fun openShizuku(ctx: android.content.Context) {
+    val app = ctx.applicationContext as? dev.hearthos.truck.TruckApp
+    val installed = ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") != null
+    if (app == null || !installed || !app.settings.value.value.shizukuNoWifi || !dev.hearthos.truck.data.ShizukuStart.keyMade(app)) { openShizukuApp(ctx); return }
+    if (dev.hearthos.truck.data.ShizukuStart.trying.value) return // already starting
+    android.widget.Toast.makeText(ctx, "Starting Shizuku…", android.widget.Toast.LENGTH_LONG).show()
+    app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val o = dev.hearthos.truck.data.ShizukuStart.tryOnce(app, app.settings.value.value, 0, "Start Shizuku tapped")
+        if (o != dev.hearthos.truck.data.ShizukuStart.Outcome.Started && o != dev.hearthos.truck.data.ShizukuStart.Outcome.AlreadyRunning) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            android.widget.Toast.makeText(ctx, o.words, android.widget.Toast.LENGTH_LONG).show()
+            // the stereo is asking on screen to allow Hearth Truck: leave that question in front
+            if (o != dev.hearthos.truck.data.ShizukuStart.Outcome.NotAllowed) openShizukuApp(ctx)
+        }
+    }
+}
+
+/** Opens the Shizuku app (where Start is), or its download page when it isn't on the stereo. */
+fun openShizukuApp(ctx: android.content.Context) {
     val open = ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
     runCatching { ctx.startActivity((open ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases/latest"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { android.widget.Toast.makeText(ctx, "Couldn't open Shizuku: ${it.message}", android.widget.Toast.LENGTH_LONG).show() }
@@ -354,7 +376,7 @@ fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttons
     }
     val installed = remember(pkg) { MapsApps.installed(ctx, pkg) }
     val mapsName = MAPS_CHOICES.firstOrNull { it.first == pkg }?.second ?: "Maps"
-    Box(modifier.background(Color(0xFF1D2533))) {
+    Box(modifier.background(if (l.hearth) l.fx?.glass ?: l.panel else Color(0xFF1D2533))) {
         val fallback = if (preview) null else mapsFallback(mapsName, installed, why, shizuku)
         when {
             preview -> Canvas(Modifier.fillMaxSize()) {

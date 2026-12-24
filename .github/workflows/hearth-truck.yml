@@ -181,7 +181,8 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -skin 1080x1920
           disable-animations: true
-          script: bash hosts/android/truck/tools/pictures.sh apk/hearth-truck-debug.apk pictures
+          # "[match pictures]" in the commit's words: only Hearth's own look's (a few minutes instead of half an hour)
+          script: SHOTS="${{ contains(github.event.head_commit.message, '[picker pictures]') && 'picker' || contains(github.event.head_commit.message, '[match pictures]') && 'match' || 'all' }}" bash hosts/android/truck/tools/pictures.sh apk/hearth-truck-debug.apk pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: hearth-truck-pictures, path: pictures }
@@ -192,10 +193,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls pictures/new-theater-*.png pictures/new-quick-* >/dev/null 2>&1 || exit 0
+          compgen -G 'pictures/new-*' >/dev/null || exit 0
           to="ci/truck-shots-$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
           # Theater's and the quick switch's (docs/mockups/hearth-truck-quick-switch) pictures
-          mkdir shots && cp pictures/new-theater-*.png pictures/new-quick-* shots/ 2>/dev/null; cd shots && git init -q -b "$to" && git add -A
+          mkdir shots && cp pictures/new-match-* pictures/new-theater-*.png pictures/new-quick-* pictures/new-settings-at-stock-bars.png pictures/new-settings-at-shizuku-no-wifi.png pictures/new-quick.png shots/ 2>/dev/null || true; cd shots && git init -q -b "$to" && git add -A
           git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Hearth Truck Theater pictures ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$to"
           echo "::notice title=Pictures::branch $to ($(ls | wc -l) files)"
@@ -224,7 +225,14 @@ jobs:
           mkdir out && cp apk/hearth-truck.apk out/
           (cd out && sha256sum hearth-truck.apk > SHA256SUMS.txt)
           if [ "$CHANNEL" = test ]; then
-            gh release create "truck-$V-test.$GITHUB_RUN_NUMBER" out/* --prerelease --latest=false --target "$GITHUB_SHA" --title "Hearth Truck $V (test $GITHUB_RUN_NUMBER)" --notes "Test build of Hearth Truck $V. Settings › Updates › Test gets it."
+            # GitHub now and then refuses a release with a 403 and takes it a moment later (Hearth TV, Dec 24): the next tries
+            # put the tag on main; the notes name the commit it was built from
+            for n in 1 2 3 4 5; do
+              at="$GITHUB_SHA"; [ "$n" -gt 1 ] && at=main
+              if gh release create "truck-$V-test.$GITHUB_RUN_NUMBER" out/* --prerelease --latest=false --target "$at" --title "Hearth Truck $V (test $GITHUB_RUN_NUMBER)" --notes "Test build of Hearth Truck $V. Settings › Updates › Test gets it. Built from $GITHUB_SHA."; then break; fi
+              [ "$n" = 5 ] && { echo "::error title=Its release::GitHub refused it 5 times"; exit 1; }
+              sleep $((n * 15))
+            done
             # The page pictures go with test builds, for checking against the mockups.
             (cd pictures && zip -qr ../hearth-truck-pictures.zip .) && gh release upload "truck-$V-test.$GITHUB_RUN_NUMBER" hearth-truck-pictures.zip
           else

@@ -50,6 +50,8 @@ import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
 import dev.hearthos.truck.ui.Look
 import dev.hearthos.truck.ui.mix
+import dev.hearthos.truck.ui.rim
+import dev.hearthos.truck.ui.shape
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,6 +90,9 @@ class BarCtl(
     val outsideF: Double? = null,
     /** Where Hearth Truck is now ("home", "apps", "climate"; "" in another app), so a bar lights that key. */
     val here: String = "",
+    /** Hearth's own bar: Quick settings, and the same page with its search box ready to type in. */
+    val openQuick: () -> Unit = {},
+    val search: () -> Unit = {},
     /** The quick switch (data/QuickSwitch.kt): which ways are on (A, B, C), the one showing (lit on A), a pick, Swap
      *  (tap: `swap` to `swapTo`; held: `swapHold`), and the ones that open full screen only (no Shizuku: the mark). */
     val quick: dev.hearthos.truck.data.QuickOpts = dev.hearthos.truck.data.QuickOpts.OFF,
@@ -157,7 +162,8 @@ fun Modifier.tempGesture(onTap: () -> Unit, up: () -> Unit, down: () -> Unit): M
 
 /** The bar's glass for a look (the mockups' deep blue in Aurora, white in Daylight glass, and so on). */
 fun barBrush(l: Look): Brush =
-    if (l.light) Brush.linearGradient(listOf(Color.White.copy(alpha = 0.92f), mix(l.bg, Color.White, 0.5f).copy(alpha = 0.95f)))
+    if (l.cut) Brush.linearGradient(listOf(Color(0xFF0A0812), Color(0xFF0A0812)))
+    else if (l.light) Brush.linearGradient(listOf(Color.White.copy(alpha = 0.92f), mix(l.bg, Color.White, 0.5f).copy(alpha = 0.95f)))
     else Brush.linearGradient(listOf(mix(l.bg, l.accent, 0.20f).copy(alpha = 0.88f), mix(l.bg, Color.Black, 0.05f).copy(alpha = 0.94f)))
 
 /** A bar key: an icon over its name; lit (the look's light, a short glowing line under it) when on in the truck. */
@@ -218,9 +224,9 @@ fun BarStep(value: String, icon: String, name: String, down: () -> Unit, up: () 
 @Composable
 fun OneBar(ctl: BarCtl) {
     val l = LocalLook.current
-    val shape = RoundedCornerShape(36.dp)
+    val shape = l.shape(36.dp)
     Row(
-        Modifier.padding(16.dp).fillMaxWidth().height(150.dp).clip(shape).background(barBrush(l)).border(1.dp, l.fx?.edge ?: l.line, shape).padding(horizontal = 10.dp),
+        Modifier.padding(16.dp).fillMaxWidth().height(150.dp).clip(shape).background(barBrush(l)).rim(l, shape).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         // a long press on Home opens the stock Chevy screen; Stock opens it in one tap (the owner, Dec 12); with the
@@ -267,6 +273,13 @@ private fun BarFrameIn(style: BarStyle, ctl: BarCtl, content: @Composable () -> 
     val night = dev.hearthos.truck.ui.LocalStyle.current.layout == dev.hearthos.truck.data.Layout.Night
     val dim = Modifier.alpha(if (night) 0.85f else 1f)
     when (style) {
+        // Hearth's own bar, as on the approved pictures: with Hearth's home, Stereo, Maps and Music are on the home's own
+        // card, so nothing rides on the bar on any page; with an older home the switch does
+        BarStyle.Hearth -> Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            val own = dev.hearthos.truck.ui.LocalStyle.current.layout == dev.hearthos.truck.data.Layout.Hearth
+            Box(dim) { if (own) HearthBar(ctl) else WithRaisedSwitch(ctl, lift = 74.dp) { HearthBar(ctl) } }
+        }
         BarStyle.One -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
             // Night keeps the bar, dimmed; the quick switch's A rides on it as a raised tab
@@ -319,7 +332,7 @@ private fun BarFrameIn(style: BarStyle, ctl: BarCtl, content: @Composable () -> 
 }
 
 /** A short message over the bar (why a button can't work, a button not tried on the truck yet), with a button when there's something to do. */
-data class Note(val text: String, val action: String? = null, val run: (() -> Unit)? = null, val at: Long = System.currentTimeMillis())
+data class Note(val text: String, val action: String? = null, val run: (() -> Unit)? = null, val at: Long = System.currentTimeMillis(), /** stays until it's tapped */ val stay: Boolean = false)
 
 /** Presses a climate button: says why when it can't, and says so when its code hasn't been tried on the truck yet. */
 fun pressClimate(ctx: android.content.Context, k: ClimateKey, whyNot: String?, climate: Climate?): Note? {
@@ -337,7 +350,7 @@ fun pressClimate(ctx: android.content.Context, k: ClimateKey, whyNot: String?, c
 @Composable
 fun NoteBanner(n: Note, close: () -> Unit) {
     val l = LocalLook.current
-    androidx.compose.runtime.LaunchedEffect(n.at) { delay(6000); close() }
+    androidx.compose.runtime.LaunchedEffect(n.at) { if (!n.stay) { delay(6000); close() } }
     Box(Modifier.fillMaxSize().padding(bottom = 190.dp, start = 40.dp, end = 40.dp), contentAlignment = Alignment.BottomCenter) {
         Row(
             Modifier.clip(RoundedCornerShape(26.dp)).background(mix(l.bg, l.text, 0.08f).copy(alpha = 0.97f)).border(1.dp, l.warn.copy(alpha = 0.6f), RoundedCornerShape(26.dp)).clickable(onClick = close).padding(horizontal = 28.dp, vertical = 20.dp),
@@ -356,6 +369,7 @@ fun NoteBanner(n: Note, close: () -> Unit) {
 @Composable
 fun BarOnly(style: BarStyle, ctl: BarCtl) {
     when (style) {
+        BarStyle.Hearth -> WithRaisedSwitch(ctl, lift = 74.dp) { HearthBar(ctl) }
         BarStyle.One -> WithRaisedSwitch(ctl) { OneBar(ctl) }
         BarStyle.Curved -> CurvedBar(ctl, false) {}
         BarStyle.Side -> Box(Modifier.fillMaxHeight()) { SideBar(ctl, true, false) {} }

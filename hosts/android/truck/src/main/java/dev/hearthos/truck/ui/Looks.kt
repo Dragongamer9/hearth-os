@@ -19,6 +19,8 @@ data class Look(
     val fx: Fx? = null,
     /** Your own warning color (Settings › Style › Colors), over the look's. */
     val warnOverride: Color? = null,
+    /** Hearth's own looks (HearthLooks.kt): cut corners, a second color, the lit edge of a card, Hearth's type. */
+    val cut: Boolean = false, val second: Color? = null, val rim: List<Color>? = null, val font: String? = null,
 ) {
     val soft: Color get() = Color((muted.red + text.red) / 2f, (muted.green + text.green) / 2f, (muted.blue + text.blue) / 2f)
     val good: Color get() = fx?.good ?: Color(0xFF7FD69B)
@@ -41,6 +43,8 @@ data class Fx(
     val glass: Color, val edge: Color, val grid: Color? = null,
     val synthFloor: Boolean = false, val carbon: Boolean = false, val mono: Boolean = false, val italic: Boolean = false,
     val light: Boolean = false,
+    /** Hearth's looks behind everything: Arcade's slanted light, Glass's colors. */
+    val rays: Boolean = false, val spots: Boolean = false,
 )
 
 private fun a(hex: String, alpha: Float) = c(hex).copy(alpha = alpha)
@@ -106,7 +110,7 @@ val STYLE_LOOKS: List<Look> by lazy {
 }
 
 val LOOKS: List<Look> by lazy {
-    FUTURE_LOOKS + STYLE_LOOKS + listOf(
+    HEARTH_LOOKS + FUTURE_LOOKS + STYLE_LOOKS + listOf(
         Look("hearth", "Hearth", c("#0f0b09"), c("#17110e"), c("#1c1512"), c("#261d18"), c("#33271f"), c("#3b2e26"), c("#f4ece3"), c("#a69484"), c("#ff5d5d"), c("#ff8a3d"), c("#ffd166"), c("#2a1206"), radius = 16),
         Look("cabin", "Cabin", c("#130c08"), c("#1b120c"), c("#24170f"), c("#2f1f14"), c("#3d2819"), c("#4a321f"), c("#f6e8d6"), c("#b49a7e"), c("#ff6a5a"), c("#ff9440"), c("#ffc46b"), c("#2a1206"), radius = 12),
         Look("steam", "Steam-style", c("#171a21"), c("#1b2838"), c("#1e2633"), c("#24303f"), c("#2a475e"), c("#32404f"), c("#dce5ed"), c("#8f98a0"), c("#e5484d"), c("#1a9fff"), c("#66c0f4"), c("#06121d"), radius = 4),

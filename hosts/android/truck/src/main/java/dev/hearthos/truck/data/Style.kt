@@ -7,6 +7,8 @@ package dev.hearthos.truck.data
  * so the unit tests check it.
  */
 enum class Layout(val id: String, val label: String, val about: String, /** its own colors (a look id) */ val palette: String, /** its own bar */ val bar: String, /** built yet (the menu only offers built ones) */ val built: Boolean = true, /** its name in Settings › Look */ val short: String = label, /** marked NEW in Settings › Look (the Dec 12 six) */ val isNew: Boolean = false) {
+    // Hearth's own home (docs/mockups/hearth-match; the owner, Dec 24), the same parts as on the PC
+    Hearth("hearth", "Hearth", "Stereo, Maps or Music on top, speed, the truck and its readings, eight tiles", "arcade", "hearth"),
     Drive("drive", "Drive (classic)", "Live Maps or Music on top, speed, the truck, readings, warnings, tiles", "aurora", "one", short = "Drive"),
     MapFirst("map", "Map first", "The map takes two thirds, a slim gauge strip, tiles in a drawer", "aurora", "one"),
     Cockpit("cockpit", "Cockpit", "The truck on the road, a big speed ring, Maps and Music as small cards", "carbon", "one"),
@@ -32,6 +34,7 @@ enum class Layout(val id: String, val label: String, val about: String, /** its 
 
 /** Settings › Look's order of the layouts (the mockup's: the ten from Dec 11, then the six new). */
 val LOOK_LAYOUTS: List<Layout> = listOf(
+    Layout.Hearth,
     Layout.Drive, Layout.MapFirst, Layout.Cockpit, Layout.Night, Layout.Cards, Layout.Orbit, Layout.Rail, Layout.Lanes, Layout.Outrun, Layout.Rugged,
     Layout.TowHaul, Layout.Calm, Layout.CoPilot, Layout.Tiles, Layout.Glass, Layout.Trail,
 )
@@ -51,6 +54,7 @@ fun filterLayouts(f: LayoutFilter, light: (Layout) -> Boolean): List<Layout> = w
  * line in Settings › Look; `height` is how tall it is in the mockups' units (the bar over other apps is that tall).
  */
 enum class BarStyle(val id: String, val label: String, val about: String, val built: Boolean = true, val pick: String = label, val tag: String = "", val height: Int = 0, val isNew: Boolean = false) {
+    Hearth("hearth", "Hearth", "Hearth's own bar: the flame, Home, Back, Apps, Search, Quick and the clock, with the climate under it", tag = "like your PC", height = 286),
     One("one", "One bar", "Home, Back, Apps, the climate and volume in one bar", tag = "Dec 11"),
     Curved("curved", "Curved", "Icons curving up around a big Home; the climate fans out", tag = "raised Home"),
     Side("side", "Side", "The climate stands up the right edge", pick = "Side rails", tag = "climate on the side"),
@@ -73,6 +77,8 @@ enum class BarStyle(val id: String, val label: String, val about: String, val bu
 
 /** What every bar has one tap away (each bar's own test checks its keys against this). */
 val BAR_KEYS: Map<BarStyle, List<String>> = mapOf(
+    // the stock Chevy screen: hold Home, or Stereo in the switch right before Maps
+    BarStyle.Hearth to listOf("apps", "home", "back", "stock", "maps", "search", "quick", "clock", "driver", "defrost", "mode", "fan", "ac", "passenger"),
     BarStyle.Keys to listOf("home", "back", "apps", "stock", "maps", "music", "driver", "fan", "mode", "defrost", "passenger", "volume", "clock"),
     BarStyle.Tabs to listOf("back", "home", "stock", "maps", "music", "climate", "apps", "volume", "clock"),
     BarStyle.Corners to listOf("back", "home", "apps", "stock", "maps", "music", "climate", "volume", "clock"),
@@ -80,6 +86,24 @@ val BAR_KEYS: Map<BarStyle, List<String>> = mapOf(
     BarStyle.Glass to listOf("back", "home", "apps", "music", "stock", "maps", "climate", "volume", "clock"),
     BarStyle.Hvac to listOf("driver", "home", "back", "apps", "stock", "maps", "music", "clock", "fan", "mode", "ac", "recirc", "rdefrost", "defrost", "volume", "passenger"),
 )
+
+/**
+ * Hearth's look, on every layout (Settings › Personalization › Look), the same choices as on the PC. `palette`: the look
+ * it's drawn in (null: each layout keeps its own colors, as before Dec 24).
+ */
+enum class HearthLook(val id: String, val label: String, val palette: String?) {
+    Arcade("arcade", "Arcade", "arcade"), Glass("glass", "Glass", "hearthglass"), Solid("solid", "Solid", "hearthsolid"), Own("own", "Each layout's own", null);
+    companion object { fun of(id: String?): HearthLook = entries.firstOrNull { it.id == id } ?: Arcade }
+}
+
+/** The style he had before Hearth's look came (Dec 24), kept so one tap brings it back: layout, bar, colors. */
+data class StyleBefore(val layout: String, val bar: String, val colors: String) {
+    fun encode() = listOf(layout, bar, colors).joinToString("\n")
+    companion object { fun parse(s: String): StyleBefore? = s.split("\n").takeIf { it.size == 3 && it[0].isNotBlank() }?.let { StyleBefore(it[0], it[1], it[2]) } }
+}
+
+/** Search asked for from the bar (also over other apps): Quick opens with its search box ready to type in. */
+object QuickSearch { val ask = kotlinx.coroutines.flow.MutableStateFlow(false) }
 
 /** The eight ready-made accents in Settings › Look (the mockup's), then Your own…. */
 val ACCENTS: List<Pair<String, Int>> = listOf(

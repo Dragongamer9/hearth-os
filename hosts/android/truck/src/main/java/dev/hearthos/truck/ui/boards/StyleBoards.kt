@@ -57,6 +57,7 @@ import dev.hearthos.truck.data.Music
 import dev.hearthos.truck.ui.BoardFit
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.hearth
 import dev.hearthos.truck.ui.Page
 import dev.hearthos.truck.ui.bar.BarCtl
 import dev.hearthos.truck.ui.mix
@@ -121,7 +122,7 @@ fun OrbitBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1780) {
                 }
             }
             Text("● " + when (b.clear) { true -> "ALL CLEAR"; false -> "${b.warnings.size + (b.codes?.size ?: 0)} TO SEE"; null -> "NOT READ YET" }, color = when (b.clear) { true -> l.accent; false -> l.warn; null -> l.soft }, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, modifier = Modifier.padding(top = 18.dp))
-            Spacer(Modifier.height(64.dp))
+            Spacer(Modifier.height(if (l.hearth) 22.dp else 64.dp))
             Text("FUEL ${r.fuelPct?.roundToInt()?.let { "$it%" } ?: "--"} · ${b.rangeMi?.let { "%,d MI".format(it) } ?: "-- MI"}", color = l.soft, fontSize = 18.sp, letterSpacing = 3.sp)
         }
         // the satellites round the dial
@@ -554,9 +555,9 @@ fun RuggedBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1824) {
             }
             // the big dials' names and values, the small dials' beside them
             Column(Modifier.offset(200.dp, 300.dp).width(200.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text("MPH", color = Color(0xFF1A1A1A), fontSize = 30.sp, fontWeight = bold, letterSpacing = 3.sp); Text(n(r.speedMph ?: r.gpsMph), color = Color(0xFFD6281E), fontSize = 40.sp, fontWeight = bold) }
-            Column(Modifier.offset(722.dp, 300.dp).width(260.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text("RPM ×1000", color = Color(0xFF1A1A1A), fontSize = 30.sp, fontWeight = bold, letterSpacing = 3.sp); Text(n(r.rpm), color = Color(0xFFD6281E), fontSize = 40.sp, fontWeight = bold) }
+            Column(Modifier.offset(722.dp, 300.dp).width(260.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text("RPM ×1000", color = Color(0xFF1A1A1A), fontSize = if (l.hearth) 24.sp else 30.sp, fontWeight = bold, letterSpacing = if (l.hearth) 1.sp else 3.sp, maxLines = 1); Text(n(r.rpm), color = Color(0xFFD6281E), fontSize = 40.sp, fontWeight = bold) }
             listOf(100 to ("FUEL" to deg(r.fuelPct, "%")), 380 to ("COOLANT" to deg(r.coolantF)), 660 to ("OIL PSI" to n(r.oilPsi)), 920 to ("TRANS" to deg(r.transF))).forEach { (x, p) ->
-                Column(Modifier.offset((x + 94).dp, 500.dp)) { Text(p.first, color = LABEL, fontSize = 22.sp, fontWeight = bold, letterSpacing = 3.sp); Text(p.second, color = orange, fontSize = 38.sp, fontWeight = bold) }
+                Column(Modifier.offset((x + 94).dp, 500.dp)) { Text(p.first, color = LABEL, fontSize = if (l.hearth) 19.sp else 22.sp, fontWeight = bold, letterSpacing = if (l.hearth) 1.sp else 3.sp, maxLines = 1); Text(p.second, color = orange, fontSize = 38.sp, fontWeight = bold) }
             }
         }
         // the lamps: lit only when something's wrong; ALL CLEAR otherwise

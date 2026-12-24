@@ -4,7 +4,7 @@ package dev.hearthos.truck.ui
  * The new look's icons, the mockups' own SVG symbols (hearth-workspace hearth-truck/mockups/2026-12-11-new-look),
  * on a 24 × 24 grid, drawn as lines (see Icon). Made from the mockups by a script; circles and rectangles as paths.
  */
-val ICONS: Map<String, List<String>> = mapOf(
+val ICONS: Map<String, List<String>> = HEARTH_ICONS + mapOf(
     "apps" to listOf("M5 3h3A2 2 0 0 1 10 5v3A2 2 0 0 1 8 10h-3A2 2 0 0 1 3 8v-3A2 2 0 0 1 5 3Z", "M16 3h3A2 2 0 0 1 21 5v3A2 2 0 0 1 19 10h-3A2 2 0 0 1 14 8v-3A2 2 0 0 1 16 3Z", "M5 14h3A2 2 0 0 1 10 16v3A2 2 0 0 1 8 21h-3A2 2 0 0 1 3 19v-3A2 2 0 0 1 5 14Z", "M16 14h3A2 2 0 0 1 21 16v3A2 2 0 0 1 19 21h-3A2 2 0 0 1 14 19v-3A2 2 0 0 1 16 14Z"),
     "auto" to listOf("M5 20 12 4l7 16M8 14h8"),
     "back" to listOf("M9 6 3 12l6 6", "M3 12h12a6 6 0 0 1 0 12"),
