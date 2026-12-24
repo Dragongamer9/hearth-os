@@ -8,21 +8,12 @@ out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; top="$PWD"
 [ -s "$out/initramfs.cpio.gz" ] || { echo "the system was not put together"; exit 1; }
 conf() { sed -n "s/^$1 = //p" "$here/games/versions.conf"; }
 w="$(mktemp -d)"; trap 'rm -rf "$w"' EXIT; t="$w/drive/t"; mkdir -p "$t"
-sudo dpkg --add-architecture i386; sudo apt-get update -qq
 sudo apt-get install -y -qq gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 imagemagick >/dev/null
 # the Windows programs
 x86_64-w64-mingw32-gcc -O2 -s -o "$t/d3d11-64.exe" "$here/games/tests/d3d11.c" -ld3d11 -ldxgi -ldxguid -luuid
 i686-w64-mingw32-gcc -O2 -s -o "$t/d3d11-32.exe" "$here/games/tests/d3d11.c" -ld3d11 -ldxgi -ldxguid -luuid
-# lavapipe and what it needs, only the libraries Hearth doesn't have itself
-for a in amd64:lvp64:lib:x86_64 i386:lvp32:lib32:i686; do
-  IFS=: read -r arch dir lib cpu <<< "$a"; mkdir -p "$w/deb-$arch" "$t/$dir"
-  pk="$(apt-cache depends --recurse --no-recommends --no-suggests --no-conflicts --no-breaks --no-replaces --no-enhances "mesa-vulkan-drivers:$arch" | grep -E '^[a-z0-9]' | grep -vE '^(libc6|libc-bin|debconf|gcc-.*-base)(:|$)' | sort -u)"
-  (cd "$w/deb-$arch" && for p in $pk; do case "$p" in *:*) q="$p" ;; *) q="$p:$arch" ;; esac; apt-get download -qq "$q" >/dev/null 2>&1 || apt-get download -qq "$p" >/dev/null 2>&1 || true; done; for d in *.deb; do dpkg-deb -x "$d" x; done)
-  find "$w/deb-$arch/x" -name '*.so*' \( -type f -o -type l \) -path "*$( [ "$arch" = i386 ] && echo i386 || echo x86_64 )-linux-gnu*" ! -path '*/dri/*' ! -path '*/gconv/*' -exec cp -a --update=none {} "$t/$dir/" \;
-  for f in "$t/$dir"/*; do if [ -e "$out/root/usr/$lib/$(basename "$f")" ] || { case "$f" in */libvulkan_*) true ;; *) false ;; esac && [ "$(basename "$f")" != libvulkan_lvp.so ]; }; then rm -f "$f"; fi; done
-  test -e "$t/$dir/libvulkan_lvp.so" || { echo "no lavapipe for $arch"; exit 1; }
-  printf '{"ICD": {"api_version": "1.4.0", "library_path": "/run/games/t/%s/libvulkan_lvp.so"}, "file_format_version": "1.0.0"}\n' "$dir" > "$t/$dir/lvp.json"
-done
+# the software card (lavapipe)
+bash "$here/games/tests/lavapipe.sh" "$out" "$t"
 # Steam's launcher, from Valve
 curl -fsSL -o "$t/steam-launcher.tar.gz" "$(conf steam.url)"; got="$(sha256sum "$t/steam-launcher.tar.gz" | cut -d' ' -f1)"; want="$(conf steam.sha256)"
 if [ "$want" = first ]; then echo "::notice title=Not checked yet::Steam's launcher $(conf steam.version): sha256 $got (write it into games/versions.conf)"; elif [ "$want" != "$got" ]; then echo "Steam's launcher isn't what was recorded ($got)"; exit 1; fi
