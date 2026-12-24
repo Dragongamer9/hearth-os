@@ -7,15 +7,21 @@ sed -i 's/^Components:.*/Components: main non-free-firmware/' /etc/apt/sources.l
 echo 'deb http://deb.debian.org/debian trixie-backports main non-free-firmware' > /etc/apt/sources.list.d/bpo.list
 apt-get update -qq
 W=$(mktemp -d); cd "$W"; chmod 755 "$W"
-img=$(apt-cache depends -t trixie-backports linux-image-amd64 | grep -o 'linux-image-[0-9][^ ]*' | head -1)
-apt-get download -qq "$img/trixie-backports" firmware-sof-signed/trixie-backports alsa-ucm-conf >/dev/null 2>&1 || apt-get download "$img" firmware-sof-signed alsa-ucm-conf
+apt-get install -y -qq --no-install-recommends kmod >/dev/null
+img=$(apt-cache depends linux-image-amd64/trixie-backports | grep -o 'linux-image-[0-9][^ ]*' | head -1)
+# the kernel's modules can be in the image package or one it needs (linux-modules-…)
+more=$(apt-cache depends "$img" | grep -oE 'linux-(modules|base|binary)-[0-9][^ ]*' | sort -u)
+apt-get download "$img" $more firmware-sof-signed/trixie-backports alsa-ucm-conf 2>&1 | tail -3
 for d in *.deb; do dpkg-deb -x "$d" x; done
 ls -1 ./*.deb
-bad=0; c=$(ls x/boot/config-*)
-for o in SND_SOC_SOF_GEMINILAKE SND_SOC_INTEL_SOF_DA7219_MACH SND_SOC_INTEL_SOF_RT5682_MACH I2C_HID_ACPI; do
-  grep -qE "^CONFIG_$o=[my]" "$c" || { echo "::error title=Chromebook::WRONG: the kernel has no $o"; bad=1; }
+bad=0
+# each driver, and the option hearth-machine-fit writes
+for m in snd-sof-pci-intel-apl snd-soc-sof_da7219 snd-soc-sof_rt5682 snd-intel-dspcfg i2c-hid-acpi; do
+  n=$(echo "$m" | tr '_-' '??')
+  f=$(find x -path '*/modules/*' -name "$n.ko*" | head -1)
+  [ -n "$f" ] || { echo "::error title=Chromebook::WRONG: $img has no $m module ($(ls ./*.deb | tr '\n' ' '); $(find x -name '*.ko*' | wc -l) modules)"; bad=1; continue; }
+  case "$m" in snd-intel-dspcfg) modinfo -p "$f" | grep -q '^dsp_driver:' || { echo "::error title=Chromebook::WRONG: $m has no dsp_driver option"; bad=1; } ;; esac
 done
-grep -q '^CONFIG_SND_INTEL_DSP_CONFIG=m' "$c" || { echo "::error title=Chromebook::WRONG: the option file only works while snd-intel-dspcfg is a module: $(grep SND_INTEL_DSP_CONFIG "$c")"; bad=1; }
 for f in 'sof/sof-glk.ri*' 'sof-tplg/sof-glk-da7219.tplg*' 'sof-tplg/sof-glk-rt5682.tplg*'; do
   ls -d x/usr/lib/firmware/intel/$f x/lib/firmware/intel/$f 2>/dev/null | grep -q . || { echo "::error title=Chromebook::WRONG: no $f"; bad=1; }
 done

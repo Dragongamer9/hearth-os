@@ -46,6 +46,10 @@ SetPage {
 
     // Screen power saving (PSR) on an Intel built-in screen: read on open (nothing written), changed through pkexec.
     property var psr: null
+    // Shown only where the screen has it: Hearth OS 1.18.0's helper says "couldn't read" where the driver's answer was that
+    // no screen here has it (an HP Chromebook, Dec 24, 2026).
+    readonly property var psrRun: psr && psr.inUse ? psr.inUse : ({})
+    readonly property bool psrHere: !!psr && psr.supported && !(psrRun.problem === "couldn't read the graphics driver's switch" && psrRun.status && psrRun.status.length === 0)
     readonly property string psrBin: Quickshell.env("HEARTH_PSR_BIN") || "/usr/libexec/nimbus/hearth-screen-psr"
     SetJob { id: psrJob; helper: page.psrBin }
     SetJob { id: psrSet; helper: page.psrBin; admin: true }
@@ -802,9 +806,9 @@ SetPage {
     FileView { id: nvRead; path: page.nvFile; onLoaded: page.nvDrawing = (text().trim() || "auto"); onLoadFailed: page.nvDrawing = "auto" }
     Process { id: nvProbe; command: ["test", "-d", "/sys/module/nvidia"]; running: true; onExited: code => page.hasNvidia = code === 0 }
     property bool hasNvidia: false
-    SetHeader { id: psrHead; text: "Screen power saving"; visible: !!page.psr && page.psr.supported }
+    SetHeader { id: psrHead; text: "Screen power saving"; visible: page.psrHere }
     SetChoice {
-        visible: !!page.psr && page.psr.supported
+        visible: page.psrHere
         icon: "display"; title: "Screen power saving"
         sub: page.psr ? page.psr.line : ""
         options: [{ value: "auto", label: "Auto" }, { value: "on", label: "On" }, { value: "off", label: "Off" }]
@@ -813,7 +817,7 @@ SetPage {
                                   e => { page.problem = e; })
     }
     Text {
-        visible: !!page.psr && page.psr.supported
+        visible: page.psrHere
         Layout.fillWidth: true; wrapMode: Text.WordWrap
         text: "Lets the built-in screen keep its picture by itself while nothing moves, so the graphics chip can rest. On some Intel laptops it makes the screen freeze or lag; Auto turns it off there."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 12

@@ -25,7 +25,7 @@ echo x >> $W/reads; s=\$(cat $W/state); sleep 3; echo "\$s"
 N
   chmod +x "$W/bin/nmcli"
   echo 0 > "$W/events"; : > "$W/reads"; echo 'wifi:connected:Home' > "$W/state"
-  XDG_RUNTIME_DIR="$W/run" PATH="$W/bin:$PATH" quickshell -p "$W/shell/shell.qml" > "$W/log" 2>&1 & q=$!
+  XDG_RUNTIME_DIR="$W/run" PATH="$W/bin:$PATH" stdbuf -oL quickshell -p "$W/shell/shell.qml" > "$W/log" 2>&1 & q=$!
   sleep 12                                                   # the first readings are done
   echo 'wifi:disconnected:' > "$W/state"; echo 1 > "$W/events"
   sleep 2.5                                                  # that reading is running now (it takes 3 s), and has "off"
@@ -34,7 +34,7 @@ N
   a=$(wc -l < "$W/reads"); sleep 8; b=$(wc -l < "$W/reads")
   kill $q 2>/dev/null; wait $q 2>/dev/null
   echo "$(grep -o 'NET=[^=]*=' "$W/log" | tail -1 | tr -d '=' | sed 's/^NET//')|$a|$((b - a))"
-  [ "$1" = real ] && ! grep -q NET= "$W/log" && tail -15 "$W/log" >&2
+  grep -q NET= "$W/log" || echo "::error title=network icon ($1)::it said nothing: $(tail -12 "$W/log" | tr '\n' '|' | cut -c1-1500)" >&2
   pkill -f "$W/bin/nmcli" 2>/dev/null; rm -rf "$W"
 }
 qml="$ROOT/hosts/linux/desktop/shell/NetBtWatch.qml"

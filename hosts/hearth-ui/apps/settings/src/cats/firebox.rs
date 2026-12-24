@@ -6,7 +6,7 @@
 //! compositor's own process) and, on stock labwc, why (this sign-in's reason from nimbus-session: fireboxFallback),
 //! read when the page opens and every 5 s while it's open. Wherever it fell back there's a way on (red flag 20): Try
 //! Firebox again (`firebox retry`: the safe start's count forgotten, no setting written), then Start Desktop Mode
-//! again now (it says open windows close), or Get the Session update when Firebox isn't on this PC.
+//! again now (it says open windows close), Get the Session update when Firebox isn't on this PC, or Set up sign-in… when the Store's Session is here but unused.
 //! Use Firebox: on unless you turned it off; only changing it writes session.conf's HEARTH_FIREBOX (through
 //! hearth-your-desktop, red flag 9). Blur quality: desktop.json's fireboxQuality (auto | full | light; Automatic is the
 //! light blur on laptops, handhelds and Intel graphics), through hearth_settings_io. Opening the page writes nothing.
@@ -47,6 +47,7 @@ pub enum Msg {
     Retry,
     Now,
     Get,
+    SetUp,
     Quality(&'static str),
     Saved(run::Output),
     Glass,
@@ -115,6 +116,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::Now => run::detached(&["nimbus-mode", "desktop"]),
         Msg::Get => run::detached(&["hearth-store-app", "--app", "part-hearth-session"]),
+        Msg::SetUp => run::detached(&["hearth-store-app", "--app", "part-hearth-session", "--show", "signin"]),
         Msg::Quality(q) => {
             let cmd = sh.desktop_cmd(json!({ "fireboxQuality": q }));
             return Task::perform(run::spawn(cmd), Msg::Saved);
@@ -123,6 +125,12 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Glass => sh.go("glass"),
     }
     Task::none()
+}
+
+/// This sign-in runs the session built into Hearth OS (hearth-your-desktop's sessionSetup, live): "setup" when the Store's
+/// Session is here and only needs Set up sign-in…, "get" when it isn't here yet, "" otherwise.
+fn setup(d: &Value) -> &str {
+    if d["wmNow"] == "labwc" && !d["fireboxFallback"]["kind"].is_string() { d["sessionSetup"].as_str().unwrap_or("") } else { "" }
 }
 
 /// What Desktop Mode is on right now, and why, in the same words as FireboxStatus.qml.
@@ -143,6 +151,8 @@ pub fn now_words(d: &Value) -> (String, String) {
                 "failed" => "Because Firebox didn't start this sign-in. Next time Hearth tries it again.".into(),
                 "twice" => "Because Firebox didn't start twice in a row. It stays on labwc until you try Firebox again.".into(),
                 "crashed" => "Because Firebox stopped twice within a few minutes this sign-in. Next time Hearth tries it again.".into(),
+                _ if setup(d) == "setup" => "Because this PC still signs in with the session built into Hearth OS, which has no Firebox. The Hearth Store's Session is on this PC, but it isn't used until you press Set up sign-in… once.".into(),
+                _ if setup(d) == "get" => "Because this PC signs in with the session built into Hearth OS, which has no Firebox: Firebox comes with the Session update in the Hearth Store.".into(),
                 _ => "This sign-in's session didn't try Firebox (the built-in session is in use). Sign out and in again to try it.".into(),
             },
         ),
@@ -210,7 +220,10 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     if st.ask_now {
         c = c.push(srow(&p, G::Display, "Start Desktop Mode again now", "Your open windows close: save your work first", button(&p, "Start again", Kind::Normal, Some(Msg::Now))));
     }
-    if d["wmNow"] == "labwc" && d["fireboxFallback"]["kind"] == "missing" {
+    if setup(d) == "setup" {
+        c = c.push(srow(&p, G::Store, "Set up sign-in", "Opens Session in the Hearth Store: your password once, used from your next sign-in", button(&p, "Set up sign-in…", Kind::Primary, Some(Msg::SetUp))));
+    }
+    if (d["wmNow"] == "labwc" && d["fireboxFallback"]["kind"] == "missing") || setup(d) == "get" {
         c = c.push(link_row(&p, G::Store, "Get the Session update", "Firebox comes with it, in the Hearth Store", Msg::Get));
     }
 
@@ -281,6 +294,20 @@ mod tests {
         let on = json!({"wmNow": "firebox", "firebox": true, "fireboxHere": true, "fireboxLight": {"light": true, "why": "battery"}});
         assert!(now_words(&on).1.contains("light blur"));
         assert!(!can_retry(&on));
+    }
+
+    /// An HP Chromebook, Dec 24, 2026: Session 1.18.14 got from the Store, never used, and nothing said why.
+    #[test]
+    fn a_session_that_waits_for_set_up_says_so() {
+        let mut d = json!({"wmNow": "labwc", "firebox": true, "fireboxHere": true, "fireboxFallback": null, "sessionSetup": "setup"});
+        assert!(now_words(&d).1.contains("Set up sign-in"), "{}", now_words(&d).1);
+        assert_eq!(setup(&d), "setup");
+        d["sessionSetup"] = json!("get");
+        assert!(now_words(&d).1.contains("comes with the Session update"));
+        d["fireboxFallback"] = json!({"kind": "failed", "why": ""});
+        assert_eq!(setup(&d), "", "this sign-in's own reason wins");
+        let on = json!({"wmNow": "firebox", "firebox": true, "sessionSetup": "setup"});
+        assert_eq!(setup(&on), "");
     }
 
     #[test]

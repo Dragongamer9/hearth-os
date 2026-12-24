@@ -10,6 +10,7 @@ battery, or Intel graphics that isn't Arc) get the light blur. The session runs 
 (test_kwin_session.py's), and broken Fireboxes."""
 import sys
 sys.dont_write_bytecode = True
+import json
 import os
 import pathlib
 import shutil
@@ -395,6 +396,37 @@ class Firebox(Base):
         r, log = self.session(DEFAULT, FIREBOX_BIN='')
         self.assertIn("Firebox isn't installed; labwc instead", log)
 
+    def test_a_store_session_that_waits_for_set_up_is_said(self):
+        """An HP Chromebook, Dec 24, 2026: Session 1.18.14 got from the Store, never used, and nothing said why."""
+        part = os.path.join(self.tmp, 'parts', 'hearth-session', '1.18.14', 'nimbus-session')
+        tool, old, new, done, proc = (os.path.join(self.tmp, n) for n in ('tool', 'old', 'new', 'helper-in', 'proc'))
+        with open(tool, 'w') as f:
+            f.write('#!/bin/sh\necho %s\n' % part)
+        os.chmod(tool, 0o755)
+        pathlib.Path(old).write_text('#!/bin/sh\n')
+        pathlib.Path(new).write_text('#!/bin/sh\nsession_part "$@"\n')
+        os.makedirs(os.path.join(proc, '7'))
+        pathlib.Path(proc, '7/comm').write_text('nimbus-session\n')
+        pathlib.Path(proc, '7/cmdline').write_bytes(b'/bin/sh\0/usr/bin/nimbus-session\0')
+        fb = os.path.join(self.run_dir, 'firebox-fallback')
+        if os.path.exists(fb):
+            os.remove(fb)
+
+        def says(**kw):
+            e = {'HEARTH_PART_TOOL': tool, 'HEARTH_BUILTIN_SESSION': old, 'HEARTH_SIGNIN_HELPER': done, 'HEARTH_PROC': proc, **kw}
+            e = self.env(**e)
+            r = subprocess.run([sys.executable, str(SHELL / 'hearth-your-desktop'), 'status'], env=e, capture_output=True, text=True, timeout=30)
+            return json.loads(r.stdout)['sessionSetup']
+        self.assertEqual(says(), 'setup')
+        self.assertEqual(says(HEARTH_PART_TOOL='/none'), 'get')
+        self.assertEqual(says(HEARTH_BUILTIN_SESSION=new), '', 'that one starts the Store\'s by itself')
+        self.assertEqual(says(HEARTH_SESSION_FROM_STORE='1'), '')
+        pathlib.Path(done).write_text('')
+        self.assertEqual(says(), '', 'set up')
+        os.remove(done)
+        pathlib.Path(proc, '7/cmdline').write_bytes(b'/bin/sh\0' + part.encode() + b'\0')
+        self.assertEqual(says(), '', 'the Store\'s Session is what runs')
+
     # ---- the switch
 
     def test_the_switch_writes_only_its_line_and_retry_writes_nothing(self):
@@ -429,6 +461,7 @@ class FireboxSettings(unittest.TestCase):
         status = (SHELL / 'FireboxStatus.qml').read_text()
         self.assertIn('"firebox", "retry"', status)
         self.assertIn('wmNow', status)                                     # live: what Desktop Mode is on right now
+        self.assertIn('"--show", "signin"', status)                        # Set up sign-in… opens the Store's question
         page = (SHELL / 'SetFirebox.qml').read_text()
         for want in ('FireboxStatus', 'Blur quality', 'fireboxQuality', 'GPL', 'labwc'):
             self.assertIn(want, page)
