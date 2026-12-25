@@ -7,6 +7,10 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] Bluetooth headphones that ask to confirm pair (LEA-Sesh headphones on an HP Chromebook, Dec 24, 2026; needs testing on
+  a device). Hearth keeps its pairing agent for all of pairing and answers; a device that shows up twice is paired by its
+  ordinary Bluetooth half, the one with sound; a no is said in plain words. Ships in Mantel and Hearth Settings. Tests:
+  test_bluetooth_pairing_agent.py.
 - [x] A Chromebook that froze at every plug and unplug (an HP "Bloog" on Linux 7.3.4, Dec 24, 2026; needs testing on it).
   Very likely Linux's own crash (CVE-2026-99581, 6.19 to 7.3.4, fixed in 7.3.5): the driver that crashes is kept out on the
   Chromebooks it's about, and put back by itself once Linux is fixed. Hearth's own charger rule no longer starts a program
