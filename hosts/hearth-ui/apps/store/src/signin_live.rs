@@ -203,12 +203,15 @@ pub struct Fit {
     pub sound_now: bool,
     pub touch_needed: bool,
     pub touch_on: bool,
+    /// Plugging the charger in or out crashes this Linux on this Chromebook, and nothing keeps that out yet.
+    pub charger_needed: bool,
+    pub charger_on: bool,
 }
 
 pub fn fit_from(text: &str) -> Fit {
     let v: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
     let b = |a: &str, k: &str| v[a][k] == true;
-    Fit { sound_needed: b("sound", "needed"), sound_on: b("sound", "on"), sound_now: b("sound", "now"), touch_needed: b("touch", "needed"), touch_on: b("touch", "on") }
+    Fit { sound_needed: b("sound", "needed"), sound_on: b("sound", "on"), sound_now: b("sound", "now"), touch_needed: b("touch", "needed"), touch_on: b("touch", "on"), charger_needed: b("charger", "needed"), charger_on: b("charger", "on") }
 }
 
 pub fn fit(part_dir: Option<PathBuf>) -> Fit {

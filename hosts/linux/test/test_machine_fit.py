@@ -214,6 +214,57 @@ class Fit(unittest.TestCase):
         self.assertFalse((self.r / 'etc/hearth/firebox-is-up').exists())
         self.assertFalse(list(units.rglob('hearth-firebox-*')))
 
+    def test_a_charger_never_starts_a_program_for_every_change(self):
+        """An HP Chromebook froze at every plug and unplug (Dec 24, 2026)."""
+        rule = (ROOT / 'os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules').read_text()
+        live = [l for l in rule.splitlines() if l and not l.startswith('#')]
+        self.assertEqual(len(live), 1)
+        self.assertLess(live[0].index('grep -qsE'), live[0].index('python3'), 'looked at first: nothing starts by default')
+        self.assertIn('--no-block', live[0])
+        lib = self.r / 'lib'
+        lib.mkdir()
+        shutil.copy(FIT, lib / 'hearth-machine-fit')
+        shutil.copy(ROOT / 'os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules', lib)
+        self.pc()
+        self.put('usr/lib/udev/rules.d/70-hearth-power-plug.rules', 'SUBSYSTEM=="power_supply", RUN+="/usr/bin/python3 x plug"\n')
+        env = {**os.environ, 'HEARTH_FIT_ROOT': str(self.r), 'HEARTH_FIT_SYSTEMCTL': str(self.ctl)}
+        run = lambda w: subprocess.run([sys.executable, '-I', str(lib / 'hearth-machine-fit'), w], check=True, capture_output=True, env=env)
+        mine = self.r / 'etc/udev/rules.d/70-hearth-power-plug.rules'
+        run('apply')
+        self.assertEqual(mine.read_text(), rule)
+        run('undo')
+        self.assertFalse(mine.exists())
+        mine.write_text('# my own\n')
+        run('apply')
+        run('undo')
+        self.assertEqual(mine.read_text(), '# my own\n')
+
+    def test_a_charger_that_crashes_linux_is_kept_out_until_linux_is_fixed(self):
+        """CVE-2026-99581 on an HP Chromebook with Linux 7.3.4 (Dec 24, 2026): a hard freeze at every plug."""
+        conf = self.r / 'etc/modprobe.d/hearth-chromebook-charger.conf'
+        def pc(version, under):
+            shutil.rmtree(self.r / 'sys', ignore_errors=True)
+            self.pc()
+            self.put('proc/sys/kernel/osrelease', version + '\n')
+            d = self.r / 'sys/devices' / under / 'GOOG0003:00'
+            d.mkdir(parents=True)
+            (self.r / 'sys/bus/acpi/devices').mkdir(parents=True)
+            (self.r / 'sys/bus/acpi/devices/GOOG0003:00').symlink_to(d)
+        pc('7.3.4+deb13-amd64', 'PNP0C09:00')
+        self.assertTrue(json.loads(self.run_fit('status'))['charger']['needed'])
+        self.run_fit()
+        self.assertIn('\ninstall cros_usbpd_notify /bin/false\n', conf.read_text())
+        self.assertTrue(json.loads(self.run_fit('status'))['charger']['on'])
+        pc('7.3.8+deb13-amd64', 'PNP0C09:00')
+        self.run_fit()
+        self.assertFalse(conf.exists(), 'fixed in Linux: put back')
+        for version, under in (('7.3.4', 'GOOG0004:00'), ('6.12.63', 'PNP0C09:00'), ('7.4.0', 'PNP0C09:00')):
+            pc(version, under)
+            self.run_fit()
+            self.assertFalse(conf.exists(), (version, under))
+        self.pc()
+        self.assertFalse(json.loads(self.run_fit('status'))['charger']['needed'], 'not a Chromebook')
+
     def test_no_other_pc_gets_the_chromebook_parts(self):
         def google(): self.chromebook(vendor='Google')
         def no_files(): self.chromebook(files=False)

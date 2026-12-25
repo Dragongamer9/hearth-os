@@ -373,6 +373,79 @@ def undo_firebox():
         systemctl('daemon-reload')
 
 
+# ------------------------------------------------------------------ Chromebooks: the charger crashes Linux
+# Linux 6.19 to 7.3.4 stops dead when the charger goes in or out on Chromebooks whose charger part (GOOG0003) isn't under
+# Google's own controller (GOOG0004): cros_usbpd_notify takes another driver's data for its own (CVE-2026-99581, fixed in
+# 7.3.5; an HP Chromebook on 7.3.4, Dec 24, 2026). That driver, and the two that load it, stay out until Linux is fixed:
+# the battery and the charger are read through ACPI as always, only USB-C charger details go.
+PD = 'etc/modprobe.d/hearth-chromebook-charger.conf'
+PD_TEXT = """# Hearth: plugging in the charger crashes this Linux on this Chromebook (CVE-2026-99581, fixed in Linux 7.3.5).
+# hearth-machine-fit takes this file away again when Linux is newer.
+install cros_usbpd_notify /bin/false
+blacklist cros_usbpd_notify
+blacklist cros_usbpd_charger
+blacklist cros_ec_typec
+"""
+
+
+def charger():
+    """{'needed', 'on', 'now'}: needed: this Linux on this PC has the crash; now: the broken driver is running."""
+    v = re.match(r'(\d+)\.(\d+)(?:\.(\d+))?', read('proc/sys/kernel/osrelease'))
+    v = tuple(int(x or 0) for x in v.groups()) if v else (0, 0, 0)
+    parts = glob.glob(at('sys/bus/acpi/devices/GOOG0003:*'))
+    lone = any(not os.path.basename(os.path.dirname(os.path.realpath(p))).startswith('GOOG0004') for p in parts)
+    return {'needed': lone and (6, 19, 0) <= v < (7, 3, 5), 'on': read(PD).startswith(PD_TEXT.splitlines()[0]),
+            'now': os.path.isdir(at('sys/module/cros_usbpd_notify'))}
+
+
+def fit_charger():
+    c = charger()
+    if c['needed'] and not c['on'] and not os.path.lexists(at(PD)):
+        write(PD, PD_TEXT)
+        return 'the driver that crashes is kept out, from the next restart'
+    if c['on'] and not c['needed']:
+        os.remove(at(PD))
+        return 'Linux is fixed: the driver is back from the next restart'
+    return 'left as it is'
+
+
+def undo_charger():
+    if charger()['on']:
+        os.remove(at(PD))
+
+
+# ------------------------------------------------------------------ the charger's rule
+# Hearth OS 1.18's own rule starts a Python for every change a charger reports; the newer one (next to this program in the
+# Session part, and in newer images) goes over it from /etc, where udev looks first.
+PLUG = 'etc/udev/rules.d/70-hearth-power-plug.rules'
+PLUG_IMAGE = 'usr/lib/udev/rules.d/70-hearth-power-plug.rules'
+
+
+def fit_plug():
+    old = read(PLUG_IMAGE)
+    if not old or 'systemd-run' in old:
+        undo_plug()
+        return 'the charger rule is the newer one'
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(PLUG)), encoding='utf-8') as f:
+            new = f.read()
+    except OSError:
+        return 'left as it is'
+    have = read(PLUG)
+    if have and not have.startswith(new.splitlines()[0]):
+        return 'you have your own: left as it is'
+    if have != new.strip():
+        write(PLUG, new)
+        if ROOT == '/':
+            subprocess.run(['udevadm', 'control', '--reload'], capture_output=True, timeout=20)
+    return 'plugging in starts nothing unless you chose a power mode for it'
+
+
+def undo_plug():
+    if '(1.12, mockup tm-3)' in read(PLUG):
+        os.remove(at(PLUG))
+
+
 def undo_chromebook():
     for what in ('sound', 'touch'):
         if os.path.exists(at(DONE_CHROMEBOOK % what)):
@@ -389,6 +462,8 @@ def undo_chromebook():
 def undo():
     undo_chromebook()
     undo_firebox()
+    undo_plug()
+    undo_charger()
     if read(SWITCH).startswith(MARK):
         os.remove(at(SWITCH))
         if systemctl('is-enabled', 'hhd.service') == 'enabled':
@@ -402,7 +477,7 @@ def main(argv):
     if argv == ['status']:
         keep = why_keep()
         print(json.dumps({'handheld': bool(keep), 'why': keep, 'off': os.path.exists(at(SWITCH)),
-                          'sound': sound(), 'touch': touch(),
+                          'sound': sound(), 'touch': touch(), 'charger': charger(),
                           'names': {k: read('sys/class/dmi/id/' + k) for k in ('sys_vendor', 'product_name', 'product_family', 'bios_version')},
                           'cards': read('proc/asound/cards')}))
         return 0
@@ -416,7 +491,7 @@ def main(argv):
         undo()
         return 0
     bad = 0
-    for what, do in (('fingerprint lists made', fit_fingerprint), ('hhd', fit_hhd), ('sound', fit_sound), ('touch', fit_touch), ('Firebox', fit_firebox)):
+    for what, do in (('fingerprint lists made', fit_fingerprint), ('hhd', fit_hhd), ('sound', fit_sound), ('touch', fit_touch), ('Firebox', fit_firebox), ('charger rule', fit_plug), ('charger', fit_charger)):
         try:
             print('%s: %s' % (what, do()))
         except OSError as e:

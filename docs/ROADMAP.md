@@ -7,6 +7,10 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] A Chromebook that froze at every plug and unplug (an HP "Bloog" on Linux 7.3.4, Dec 24, 2026; needs testing on it).
+  Very likely Linux's own crash (CVE-2026-99581, 6.19 to 7.3.4, fixed in 7.3.5): the driver that crashes is kept out on the
+  Chromebooks it's about, and put back by itself once Linux is fixed. Hearth's own charger rule no longer starts a program
+  for each change either. Ships in the Session part, the Store app and the next image. Test: test_machine_fit.py.
 - [x] The Hearth Store's top bar fits at any scale (red flag 16): at 150 % on 1280 x 800 its tabs were piled on each other. Every
   text is measured; the search box becomes its icon first, then the tabs get a full-width row of their own, then one button.
   Ctrl K, which the box always named, works now too. Ships in the Store app. Tests: bar.rs (1280, 1366 and 1920 wide at 100,
