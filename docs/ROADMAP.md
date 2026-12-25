@@ -7,6 +7,10 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] Bluetooth headphones that ask to confirm pair (LEA-Sesh headphones on an HP Chromebook, Dec 24, 2026; needs testing on
+  a device). Hearth keeps its pairing agent for all of pairing and answers; a device that shows up twice is paired by its
+  ordinary Bluetooth half, the one with sound; a no is said in plain words. Ships in Mantel and Hearth Settings. Tests:
+  test_bluetooth_pairing_agent.py.
 - [x] The Hearth Store's top bar fits at any scale (red flag 16): at 150 % on 1280 x 800 its tabs were piled on each other. Every
   text is measured; the search box becomes its icon first, then the tabs get a full-width row of their own, then one button.
   Ctrl K, which the box always named, works now too. Ships in the Store app. Tests: bar.rs (1280, 1366 and 1920 wide at 100,
