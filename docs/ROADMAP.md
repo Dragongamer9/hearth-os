@@ -7,6 +7,9 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] Add icons to the desktop from its right-click menu (the owner, Dec 24, 2026; needs testing on a device). Add icons… lists
+  your folders, the Trash and every app, with a search; press one to put it on the desktop, press it again to take it off (to
+  the Trash). What's ticked is read from the Desktop folder. Ships in Mantel. Tests: test_hearth_desk.py (AddIcons).
 - [x] Bluetooth headphones that ask to confirm pair (LEA-Sesh headphones on an HP Chromebook, Dec 24, 2026; needs testing on
   a device). Hearth keeps its pairing agent for all of pairing and answers; a device that shows up twice is paired by its
   ordinary Bluetooth half, the one with sound; a no is said in plain words. Ships in Mantel and Hearth Settings. Tests:

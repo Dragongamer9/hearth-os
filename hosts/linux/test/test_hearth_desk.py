@@ -505,6 +505,50 @@ class Shortcut(Base):
             self.hd.desktop_shortcut('../etc/passwd')
 
 
+class AddIcons(Base):
+    """Right-click › Add icons… (the owner, Dec 24, 2026)."""
+    def app(self, name, text='[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox\n'):
+        share = os.path.join(self.tmp, 'share')
+        os.environ['XDG_DATA_DIRS'] = share
+        p = os.path.join(share, 'applications', name)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'w') as f:
+            f.write(text)
+
+    def test_an_app_goes_on_once_and_comes_off(self):
+        self.app('firefox.desktop')
+        self.app('kde4/old.desktop')
+        self.assertEqual(self.hd.desktop_added()['added'], [])
+        self.hd.desktop_add('firefox')
+        self.hd.desktop_add('firefox')
+        self.hd.desktop_add('kde4-old')
+        self.assertEqual(sorted(os.listdir(self.desk)), ['firefox.desktop', 'old.desktop'])
+        self.assertEqual(self.hd.desktop_added()['added'], ['firefox', 'kde4-old'])
+        self.hd.desktop_remove('firefox')
+        self.hd.desktop_remove('firefox')
+        self.assertEqual(self.hd.desktop_added()['added'], ['kde4-old'])
+        self.assertTrue(os.path.exists(os.path.join(self.home, '.local/share/Trash/files/firefox.desktop')), 'in the Trash, not gone')
+
+    def test_only_folders_that_are_there_and_they_open(self):
+        os.makedirs(os.path.join(self.home, 'Downloads'))
+        ids = [p['id'] for p in self.hd.desktop_added()['places']]
+        self.assertEqual(ids, ['place:home', 'place:downloads', 'place:trash'])
+        self.hd.desktop_add('place:downloads')
+        self.hd.desktop_add('place:trash')
+        e = {x['label']: x for x in self.hd.icons(4, 4)['entries']}
+        self.assertEqual(e['Downloads']['place'], os.path.join(self.home, 'Downloads'))
+        self.assertTrue(e['Trash']['place'].endswith('.local/share/Trash/files'))
+        with self.assertRaises(self.hd.Fail):
+            self.hd.desktop_add('place:videos')
+        os.rename(os.path.join(self.desk, 'Downloads.desktop'), os.path.join(self.desk, 'Mine.desktop'))
+        self.assertIn('place:downloads', self.hd.desktop_added()['added'], 'renamed: still that one')
+
+    def test_the_menu_has_it(self):
+        shell = PATH.parent
+        self.assertIn('label: "Add icons…"', (shell / 'Desktop.qml').read_text())
+        self.assertIn('source: "AddIcons.qml"', (shell / 'shell.qml').read_text())
+
+
 class PlaceMany(Base):
     def grid(self, r):
         return {e['name']: (e['col'], e['row']) for e in r['entries']}
