@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 331,
+  "serial": 332,
   "apps": [
     {
       "id": "command-center",
@@ -1776,17 +1776,15 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.16",
+        "version": "1.18.17",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.16/hearth-session-1.18.16.tar.gz",
-        "sha256": "b8325100b70d4583e6d035c47a2f270f850442a6ae644a43b08e77ff82048546",
-        "size": 2842206,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.17/hearth-session-1.18.17.tar.gz",
+        "sha256": "e3e044fbd89cef1bf4d7ddb074dbfd7db20066f067ec76e799acb9f133d52913",
+        "size": 2845858,
         "notes": [
-          "Game Mode no longer falls over when a window goes away while it has the keyboard: a PC where that happened uses Hearth's fixed gamescope from then on",
-          "An HP Chromebook gets the sound firmware its speakers and microphone take",
-          "A start with Firebox counts as good, so your setup is never turned off again after two good starts",
-          "A desktop never starts inside the desktop"
+          "Chromebooks: works around the Linux problem that very likely froze them when the charger went in or out",
+          "Plugging the charger in or out starts nothing by itself unless you chose a power mode for it"
         ]
       },
       "group": "gamemode",
