@@ -1208,7 +1208,7 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         if let Some(l) = crate::signin_live::fit_line(a.fit, enable.then_some("This")) {
             body = body.push(t(l, f(15.0), tn.text));
         }
-        body = body.push(t("Administrator approval is required. This PC restarts a minute after it's set up; Not now waits.", f(15.0), tn.muted));
+        body = body.push(t(if enable { "Administrator approval is required. This PC restarts a minute after it's set up; Not now waits." } else { "Administrator approval is required. You can sign out when you're ready." }, f(15.0), tn.muted));
         body = body.push(row![
             btn(&p, "Cancel", B::Normal, false, lit(a, "signin-cancel"), Some(Msg::SigninCancel)),
             btn(&p, if enable { "Set up sign-in" } else { "Restore previous setup" }, B::Primary, false, lit(a, "signin-confirm"), Some(Msg::SigninConfirm)),
