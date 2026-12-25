@@ -90,6 +90,25 @@ Scope {
     property bool keysShown: false
     property string message: ""
     property bool busy: false
+    property bool caps: false              // Caps Lock, as the letters typed show it (like the login screen)
+    // A red "isn't right" goes with the first letter of the next try.
+    onTypedChanged: if (typed !== "" && message !== "") message = ""
+    // The key that wakes a dark screen isn't part of the password, and only that one key: the screen comes on with it, a
+    // moment before the key gets here or a moment after.
+    readonly property bool dark: DeskState.screenOff
+    property bool wakeKey: false           // the next key is (or was, once wakeSeen) the one that woke it
+    property bool wakeSeen: false
+    property real litAt: 0
+    onDarkChanged: {
+        if (dark) { wakeKey = true; wakeSeen = false; }
+        else { litAt = Date.now(); if (wakeSeen) wakeKey = false; }
+    }
+    function wakes() {
+        if (!wakeKey || wakeSeen) return false;
+        if (dark) { wakeSeen = true; return true; }
+        wakeKey = false;
+        return Date.now() - litAt < 400;
+    }
     // On KWin (HEARTH_WM=kwin) there's no ext-session-lock-v1, so WlSessionLock would cover nothing: KWin's own
     // locker locks instead (fail-safe: it stays covered even if its screen crashes), showing Hearth's lock screen
     // (desktop/kwin-lock). `locked` then follows KWin's locker (org.freedesktop.ScreenSaver ActiveChanged).
@@ -98,7 +117,7 @@ Scope {
     property var lockedAt: new Date()     // when it locked (system-settings); KWin's locker: when it said so
     function lock() {
         if (onKwin) { kwinLock.running = false; kwinLock.running = true; return; }
-        if (!locked) { typed = ""; message = ""; lockedAt = new Date(); locked = true; }
+        if (!locked) { typed = ""; message = ""; again = false; caps = false; lockedAt = new Date(); locked = true; }
     }
 
     // KWin: first hearth-lockcheck (is KWin's locker there, and will it show Hearth's lock screen? If it couldn't, KWin
@@ -142,10 +161,16 @@ Scope {
     // Firehold's lock): pam_unix's own helper with nullok, so an account with no password unlocks with nothing typed,
     // whatever PAM's "login" stack says about empty passwords. Only if that says no does PAM get asked (so anything
     // else PAM allows still unlocks). Never a lock that can't be unlocked.
+    // Dec 24, 2026 ("That password isn't right" for the right one): what's being checked is put aside (asked) and the box is
+    // free at once. Before, letters typed while a wrong password (or an Enter that only woke the screen) was still being
+    // checked, a second or two, were wiped when the answer came, and the rest of the right password was then wrong too.
+    property string asked: ""
+    property bool again: false             // Enter came while it was checking: what was typed since is checked next
     function tryUnlock() {
-        if (busy) return;
-        busy = true; message = "";
-        chk.payload = typed;
+        if (busy) { again = typed !== ""; return; }
+        busy = true; message = ""; again = false;
+        asked = typed; typed = "";
+        chk.payload = asked;
         chk.stdinEnabled = true;
         chk.running = true;
     }
@@ -156,7 +181,7 @@ Scope {
         command: ["sh", "-c", "for c in /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/libexec/unix_chkpwd; do [ -x \"$c\" ] && exec \"$c\" \"$0\" nullok; done; cat >/dev/null; exit 9", root.me]
         onStarted: { chk.write(chk.payload + "\u0000"); chk.payload = ""; chk.stdinEnabled = false; }
         onExited: (code, status) => {
-            if (code === 0 && root.me !== "") { root.busy = false; root.locked = false; root.typed = ""; }
+            if (code === 0 && root.me !== "") { root.busy = false; root.locked = false; root.typed = ""; root.asked = ""; root.again = false; }
             else pam.start();
         }
     }
@@ -171,13 +196,20 @@ Scope {
 
     PamContext {
         id: pam
-        onPamMessage: { if (pam.responseRequired) pam.respond(root.typed); }
+        onPamMessage: { if (pam.responseRequired) pam.respond(root.asked); }
         onCompleted: result => {
             root.busy = false;
             if (result === PamResult.Success) { root.locked = false; root.typed = ""; }
-            else { root.message = "That password isn't right"; root.typed = ""; }
+            else root.refused(root.asked === "" ? "Type your password" : "That password isn't right");
+            root.asked = "";
         }
-        onError: { root.busy = false; root.message = "Couldn't check the password"; }
+        onError: { root.busy = false; root.asked = ""; root.refused("Couldn't check the password"); }
+    }
+
+    // Not let in: what was typed meanwhile stays (never cleared here), and is checked when its Enter came already.
+    function refused(why) {
+        message = why;
+        if (again) { again = false; Qt.callLater(tryUnlock); }
     }
 
     // Lock when going to sleep (so it's locked when the device wakes), if that's turned on.
@@ -241,7 +273,7 @@ Scope {
                     item.typed = Qt.binding(() => root.typed);
                     item.busy = Qt.binding(() => root.busy);
                     item.message = Qt.binding(() => root.message);
-                    item.hint = Qt.binding(() => root.fpInfo || (root.noPassword ? "No password on this account: press Enter" : root.fpOn ? "Fingerprint, or your password" : "Your password"));
+                    item.hint = Qt.binding(() => (root.caps && root.typed !== "" ? "Caps Lock is on" : "") || root.fpInfo || (root.noPassword ? "No password on this account: press Enter" : root.fpOn ? "Fingerprint, or your password" : "Your password"));
                     item.retro = Qt.binding(() => surface.blocksReady && blocksLoader.item.pwRetro);
                     item.st = Qt.binding(() => surface.blocksReady ? blocksLoader.item.pwBlock.style : ({}));
                     item.unlock.connect(() => root.tryUnlock());
@@ -292,11 +324,12 @@ Scope {
                     color: Theme.panel2; border.color: root.message ? Theme.danger : Theme.line; border.width: 2
                     Text {
                         anchors.centerIn: parent
-                        text: root.busy ? "Checking…" : root.typed.length ? "•".repeat(root.typed.length) : "Password"
+                        text: root.busy && !root.typed.length ? "Checking…" : root.typed.length ? "•".repeat(root.typed.length) : "Password"
                         color: root.typed.length ? Theme.text : Theme.muted; font.family: Theme.font; font.pixelSize: 22
                     }
                 }
                 Text { Layout.alignment: Qt.AlignHCenter; visible: root.message !== "" && !surface.blocksOn; text: root.message; color: Theme.danger; font.family: Theme.font; font.pixelSize: 14 }
+                Text { Layout.alignment: Qt.AlignHCenter; visible: root.caps && root.typed !== "" && !surface.blocksOn; text: "Caps Lock is on"; color: Theme.accent; font.family: Theme.font; font.pixelSize: 14 }
                 Row {
                     Layout.alignment: Qt.AlignHCenter
                     visible: root.fpInfo !== "" && !surface.blocksOn
@@ -337,6 +370,7 @@ Scope {
                         else { root.typed += label(k) === "Space" ? " " : label(k); if (upper) upper = false; }
                     }
                     Keys.onPressed: e => {
+                        if (root.wakes()) { e.accepted = true; return; }
                         if (e.key === Qt.Key_Left) c = Math.max(0, c - 1);
                         else if (e.key === Qt.Key_Right) c = Math.min(rows[r].length - 1, c + 1);
                         else if (e.key === Qt.Key_Up) r = Math.max(0, r - 1);
@@ -347,7 +381,11 @@ Scope {
                         }
                         else if (e.key === Qt.Key_Backspace) root.typed = root.typed.slice(0, -1);
                         else if (e.key === Qt.Key_Escape) root.typed = "";
-                        else if (e.text && e.text.length === 1 && e.text >= " ") root.typed += e.text;   // a real keyboard
+                        else if (e.text && e.text.length === 1 && e.text >= " ") {                   // a real keyboard
+                            const t = e.text;
+                            if (t.toLowerCase() !== t.toUpperCase()) root.caps = (t === t.toUpperCase()) !== !!(e.modifiers & Qt.ShiftModifier);
+                            root.typed += t;
+                        }
                         else return;
                         if (e.key === Qt.Key_Left || e.key === Qt.Key_Right || e.key === Qt.Key_Up || e.key === Qt.Key_Down) { navigating = true; root.keysShown = true; }
                         else if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) navigating = false;

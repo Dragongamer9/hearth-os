@@ -250,6 +250,70 @@ class CoolerGameMode(unittest.TestCase):
         self.assertIn('echo "$here/gamescope"', cool)
         self.assertNotIn('/usr/', re.sub(r'#.*', '', cool.split('cooler_gs_output()')[0]))
 
+    # ---- gamescope stopping on a window that has gone (Dec 24, 2026): Hearth's goes on, the system's doesn't
+    ASSERT = "gamescope: ../types/seat/wlr_seat_keyboard.c:407: wlr_seat_keyboard_notify_enter: Assertion \\`surface' failed."
+
+    def system(self, body):
+        self.fake(os.path.join(self.bin, 'gamescope'), 'echo "system lease=${HEARTH_GAMESCOPE_LEASE:-none}" >>%s\n%s' % (self.calls, body))
+
+    def start(self, **k):
+        nxt = os.path.join(self.run_dir, 'nimbus-next')  # (the session reads what's next and takes it away)
+        if os.path.exists(nxt):
+            os.remove(nxt)
+        self.run_mode(**k)
+
+    def fixed(self):
+        return os.path.exists(os.path.join(self.home, '.local', 'state', 'hearth', 'gamescope-no-surface'))
+
+    def who(self):
+        return [l.split()[0] + ' ' + l.split()[1] for l in open(self.calls).read().splitlines()]
+
+    def test_the_no_surface_crash_moves_this_pc_to_hearths_gamescope(self):
+        self.cooler('Nautilus LCD', 'disconnected')
+        self.start()
+        self.assertEqual(self.who(), ['system lease=none'], 'nothing changes on a PC it never happened to')
+        self.assertFalse(self.fixed())
+        self.system('echo "%s" >&2\nexit 134' % self.ASSERT)
+        self.start()
+        self.assertEqual(self.who(), ['system lease=none', 'hearth lease='], 'at once, with nothing leased')
+        self.assertTrue(self.fixed())
+        self.start()
+        self.assertEqual(self.who(), ['hearth lease='], 'and from then on')
+
+    def test_a_no_surface_crash_later_counts_for_the_next_start(self):
+        self.cooler('Nautilus LCD', 'disconnected')
+        self.system('echo "%s" >&2\nexit 134' % self.ASSERT)
+        self.start(min_secs='0')
+        self.assertEqual(self.who(), ['system lease=none'])
+        self.start()
+        self.assertEqual(self.who(), ['hearth lease='])
+
+    def test_other_crashes_and_old_words_change_nothing(self):
+        self.cooler('Nautilus LCD', 'disconnected')
+        for body in ('echo "vulkan: device lost" >&2\nexit 134', 'echo "%s" >&2\nexit 1' % self.ASSERT, 'exit 134'):
+            # (the last one: the words are still in the log, from the run before)
+            self.system(body)
+            self.start()
+            self.assertFalse(self.fixed(), body)
+            self.assertNotIn('hearth', ' '.join(self.who()))
+
+    def test_hearths_failing_there_brings_the_systems_back(self):
+        self.cooler('Nautilus LCD', 'disconnected')
+        self.system('echo "%s" >&2\nexit 134' % self.ASSERT)
+        self.start()
+        self.system('exit 0')
+        self.hearth(rc=1)
+        self.start()
+        self.assertEqual(self.who(), ['hearth lease=', 'system lease=none'])
+        self.start()
+        self.assertEqual(self.who(), ['system lease=none'], 'that copy is never tried again')
+
+    def test_the_fix_is_in_hearths_gamescope(self):
+        patch = (ROOT / 'hosts/gamescope-hearth/gamescope-no-surface.patch').read_text()
+        self.assertEqual(patch.count('notify_clear_focus( wlserver.wlr.seat )'), 2)
+        build = (ROOT / '.github/scripts/gamescope-hearth-build.sh').read_text()
+        self.assertIn('gamescope-no-surface.patch', build)
+
     def test_the_session_part_carries_it(self):
         qu = (ROOT / '.github/workflows/quick-update.yml').read_text()
         self.assertIn('gamescope-hearth-build.sh', qu)

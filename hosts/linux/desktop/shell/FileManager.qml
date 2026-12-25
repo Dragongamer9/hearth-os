@@ -1005,7 +1005,7 @@ Scope {
         if (pcOpen) for (const d of drives) {
             const sys = d.key === "system" && cdriveOn;
             const cOpen = navOpen.cdrive !== false;
-            out.push(Object.assign({}, d, { section: "pc", child: true, depth: 1, kind: d.kind === "games" ? "drive" : d.kind, sub: "" },
+            out.push(Object.assign({}, d, { section: "pc", drive: true, child: true, depth: 1, kind: d.kind === "games" ? "drive" : d.kind, sub: "" },
                                    sys ? { path: cRoot, tree: "cdrive", open: cOpen } : {}));
             if (sys && cOpen) for (const f of cNavFolders) out.push(f);
         }
@@ -1417,13 +1417,13 @@ Scope {
             say("Starting “" + e.name + "”…");
             call(["appimage-run", e.path].concat(trust ? ["--trust"] : []), (r, err) => {
                 if (err) return say(err, true);
-                say("Started “" + e.name + "”" + (r && r.fallback ? " (unpacked first: FUSE isn't available)" : ""));
+                say("Started “" + e.name + "”" + (r && r.copied ? " (a copy in Applications: apps can't run from this drive)" : r && r.fallback ? " (unpacked first: FUSE isn't available)" : ""));
                 if (trust) reload();
             });
         };
         if (e.exec) return go(false);
         ask("Run this app?", "“" + e.name + "” comes from " + parentOf(e.path).replace(home, "~")
-            + ". Only run apps you trust: an app can do anything you can. Hearth marks it as runnable, so it won't ask again.", "Run", () => go(true));
+            + ". Only run apps you trust: an app can do anything you can. " + (/^\/(run\/)?media\//.test(e.path) ? "If apps can't run from this drive, Hearth puts a copy in Applications and runs that." : "Hearth marks it as runnable, so it won't ask again."), "Run", () => go(true));
     }
     function addAppImage(e) {
         const go = trust => {
@@ -2444,8 +2444,9 @@ Scope {
         const items = [];
         if (p.path) items.push({ id: "p-open", label: "Open" }, { id: "p-newtab", label: "Open in new tab" });
         if (!p.path && p.device) items.push({ id: "p-mount", label: "Mount" });
-        if (p.section === "drives" && p.path && p.removable) items.push({ id: "p-unmount", label: "Unmount" }, { id: "p-eject", label: "Safely remove" });
-        if (p.section === "drives" && p.key) items.push({ id: "p-letter", label: "Change drive letter…" });
+        // (a drive in the list stands under This PC, whose section it has: without its own mark it had no way to be taken out)
+        if (p.drive && p.path && p.removable) items.push({ id: "p-unmount", label: "Unmount" }, { id: "p-eject", label: "Safely remove" });
+        if (p.drive && p.key) items.push({ id: "p-letter", label: "Change drive letter…" });
         if (p.bookmark) items.push({ id: "p-unbookmark", label: "Remove bookmark", danger: true });
         // A device's shared folder: open it now, or have it connect by itself after signing in (off until turned on).
         if (p.net && p.net.share) items.push({ id: "p-open", label: "Open" }, { id: "p-auto", label: (p.auto ? "✓  " : "     ") + "Connect automatically" });

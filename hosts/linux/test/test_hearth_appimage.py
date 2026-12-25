@@ -73,6 +73,43 @@ class AppImages(unittest.TestCase):
         os.environ.update(self.old)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def stick(self):
+        """A stick on which nothing can be marked as runnable (FAT), with an AppImage on it."""
+        d = os.path.join(self.tmp, 'media', 'D')
+        os.makedirs(d)
+        self.f.media_bases = lambda: [os.path.join(self.tmp, 'media')]
+        p = os.path.join(d, 'Day.AppImage')
+        shutil.copy2(self.fake('Day.AppImage'), p)
+        real = self.f.make_executable
+
+        def fat(q):
+            if q.startswith(d):
+                raise self.f.Fail("This drive can't mark files as runnable.")
+            return real(q)
+        self.f.make_executable = fat
+        return p
+
+    def test_from_a_stick_that_cant_run_apps_a_copy_runs(self):
+        """Opened from a FAT stick, the question's Run did nothing but a line saying to copy it yourself (Dec 24, 2026)."""
+        p, apps = self.stick(), os.path.join(self.home, 'Applications')
+        with self.assertRaises(self.f.Fail):
+            self.f.appimage_check(p, False, bring=True)
+        self.assertFalse(os.path.exists(apps), 'nothing is copied before the person says so')
+        c = self.f.appimage_check(p, True, bring=True)
+        self.assertEqual(c, os.path.join(apps, 'Day.AppImage'))
+        self.assertTrue(os.access(c, os.X_OK) and os.path.exists(p))
+        self.assertEqual(self.f.appimage_check(p, True, bring=True), c)
+        self.assertEqual(os.listdir(apps), ['Day.AppImage'], 'the same file is copied once')
+        with open(p, 'ab') as fh:
+            fh.write(b'newer')
+        self.assertEqual(os.path.basename(self.f.appimage_check(p, True, bring=True)), 'Day (2).AppImage', "yours is never written over")
+
+    def test_the_menu_takes_one_from_a_stick(self):
+        p = self.stick()
+        self.f.appimage_parts = lambda app: ({'Name': 'Day'}, '', tempfile.mkdtemp(dir=self.tmp))
+        r = self.f.appimage_menu_add(p, True)
+        self.assertEqual((r['path'], r['from'], r['moved']), (os.path.join(self.home, 'Applications', 'Day.AppImage'), p, True))
+
     def fake(self, name='Cool App-1.2-x86_64.AppImage', data=TYPE2, mode=0o644):
         p = os.path.join(self.home, 'Downloads', name)
         with open(p, 'wb') as fh:
