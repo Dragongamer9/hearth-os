@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 328,
+  "serial": 329,
   "apps": [
     {
       "id": "command-center",
@@ -1789,7 +1789,6 @@
         ]
       },
       "group": "gamemode",
-      "open": "hearth-session",
       "short": "Session (Game Mode and Desktop Mode)",
       "about": "Session (Game Mode and Desktop Mode).",
       "icon": "S"
