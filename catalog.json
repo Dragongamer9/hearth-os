@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 333,
+  "serial": 334,
   "apps": [
     {
       "id": "command-center",
@@ -224,17 +224,17 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.42",
+        "version": "1.18.43",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.42/mantel-1.18.42.tar.gz",
-        "sha256": "c4b4e198f0c0c122d99914e29cd4c0566682feaa2111ec646a06d757d560fac8",
-        "size": 11267785,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.43/mantel-1.18.43.tar.gz",
+        "sha256": "8e957b2be62936496e7500ea37dbab53cd5e8182ae3f4e85f32b5fefab461121",
+        "size": 11274844,
         "notes": [
-          "The lock screen keeps every letter you type while it's still checking a password, and says when Caps Lock is on",
-          "The key that wakes the screen isn't taken as part of your password",
-          "Drives in the older Files window can be unmounted, safely removed and given another letter",
-          "AppImages start from a USB stick, from a copy in Applications when the stick can't run them"
+          "Add icons… in the desktop's right-click menu: your folders, the Trash and any app",
+          "Bluetooth headphones that ask to confirm now pair",
+          "Setup that's still needed finishes by itself after you sign in",
+          "The microphone test says in plain words when no microphone is found"
         ]
       },
       "group": "desktop"
