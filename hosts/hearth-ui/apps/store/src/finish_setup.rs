@@ -105,6 +105,11 @@ fn note(dir: &std::path::Path) {
     }
 }
 
+/// On a real desktop, where the password window and the countdown can show (never in Game Mode, CI's pretend PC or a test).
+pub fn on_the_desktop() -> bool {
+    crate::paths::fixture().is_none() && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|w| !w.is_empty()) && std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_none()
+}
+
 pub fn run() -> i32 {
     let dir = crate::parts::copy_dir("hearth-session");
     if let Some(d) = &dir {

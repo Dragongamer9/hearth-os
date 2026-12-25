@@ -122,6 +122,7 @@ class Fit(unittest.TestCase):
         self.assertIn('grep -q -e --finish-setup', watch)       # an older Store would open its window instead
         store = ROOT / 'hosts/hearth-ui/apps/store/src'
         self.assertIn('app::flag("--finish-setup")', (store / 'main.rs').read_text())
+        self.assertIn('std::thread::spawn(finish_setup::run)', (store / 'main.rs').read_text())   # without a Mantel update too
         self.assertIn('signin-owner-off', (store / 'finish_setup.rs').read_text())
 
     def test_it_ships_with_the_session(self):

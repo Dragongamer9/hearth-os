@@ -2485,11 +2485,19 @@ fn main() -> iced::Result {
     if app::flag("--finish-setup") {
         std::process::exit(finish_setup::run());
     }
+    // What this PC still needs, by itself, without waiting for Mantel's own update to ask: the first look after signing in
+    // (the timer's --check, Desktop Mode only) and whenever the Store opens. Once per Session version (finish_setup.rs).
+    if app::flag("--check") && finish_setup::on_the_desktop() {
+        finish_setup::run();
+    }
     if app::flag("--check") {
         std::process::exit(check::daily());
     }
     if app::flag("--update-all") {
         std::process::exit(update_all::run());
+    }
+    if finish_setup::on_the_desktop() && app::arg("--show").is_none() {
+        std::thread::spawn(finish_setup::run);
     }
     iced::application(App::new, update, view::shown)
         .title("Hearth Store")
