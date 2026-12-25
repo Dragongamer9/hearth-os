@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 335,
+  "serial": 336,
   "apps": [
     {
       "id": "command-center",
@@ -282,14 +282,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.38",
+        "version": "1.18.39",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.38/hearth-settings-app-1.18.38.tar.gz",
-        "sha256": "daf1b24d15c373f18b76483baf87d8c009ff6cb3a128596eb1412dcf1bbc7279",
-        "size": 12987165,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.39/hearth-settings-app-1.18.39.tar.gz",
+        "sha256": "99313f9daff75dbcd0be5f5820bbe25ec36e0ceacac6365235729f7b4aade5d0",
+        "size": 12992075,
         "notes": [
-          "After you pick a bigger screen scale, the question to keep it stays in sight, and its 15 seconds count from when you can see it"
+          "Bluetooth headphones that ask to confirm now pair"
         ]
       },
       "group": "apps"
