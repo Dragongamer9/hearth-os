@@ -250,6 +250,7 @@ impl Entry {
             let p = if p.is_empty() { default_settings_page(&id, &part_id).to_string() } else { p };
             if p.len() <= 48 && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') { p } else { String::new() }
         };
+        let session = part_id == "hearth-session";
         Some(Entry {
             part_id,
             settings,
@@ -286,7 +287,9 @@ impl Entry {
             update_note: s(v, "updateNote"),
             hero: s(v, "hero"),
             hero_short: s(v, "heroShort"),
-            open: s(v, "open"),
+            // Session is what signing in starts, never an app: "Open" started a second desktop inside this one (an HP
+            // Chromebook, Dec 24, 2026: "labwc - WL-1"), whatever the list says.
+            open: if session { String::new() } else { s(v, "open") },
             pictures: list(v, "pictures").into_iter().filter(|u| u.starts_with("https://") || u.starts_with("file://")).collect(),
             private,
             pin,
@@ -388,6 +391,7 @@ pub fn default_settings_page(id: &str, pid: &str) -> &'static str {
         ("looks", _) => "my-looks",
         ("sounds", _) => "sounds",
         ("recovery", _) => "updates",
+        (_, "hearth-session") => "firebox",
         (_, p) if p.starts_with("decky-hearth-") => "steam",
         (i, _) if i.starts_with("decky-hearth-") => "steam",
         _ => "",
@@ -469,6 +473,9 @@ fn here_depth(e: &Entry, root: &Path, path: &[std::path::PathBuf], all: &[Entry]
         if let Some(c) = all.iter().find(|x| x.id != e.id && (x.id == e.with || x.part_id == e.with)) {
             return here_depth(c, root, path, all, depth + 1);
         }
+    }
+    if pid == "hearth-session" {
+        return yes(under(root, "/usr/bin/nimbus-session").is_file() || crate::parts::usable(pid));
     }
     // Boot checks (hearth-boot-checks): the image's own boot check, which the Store's copy is a fix for.
     if pid == "hearth-boot-checks" {
@@ -863,6 +870,19 @@ mod on_this_pc {
         assert_eq!(e.here, Here::Yes, "its program is here, so it's on this PC");
         assert_eq!(act(&e), Act::Settings("link".into()), "no window: its button opens its Settings page, never Open");
         assert_ne!(act(&e), Act::Open);
+    }
+
+    /// An HP Chromebook, Dec 24, 2026: "Open" on Session's page started a second desktop inside the first.
+    #[test]
+    fn session_never_opens() {
+        let _c = no_copies();
+        let root = tempfile::tempdir().unwrap();
+        file(root.path(), "/usr/bin/nimbus-session", "#!/bin/sh\n");
+        let mut e = entry(serde_json::json!({"id": "part-hearth-session", "name": "Session", "kind": "builtin", "open": "hearth-session", "partId": "hearth-session"}));
+        assert!(e.open.is_empty());
+        assert!(!e.could_be_store_app());
+        e.here = here_at(&e, root.path(), &[], &[]);
+        assert_eq!(act(&e), Act::Settings("firebox".into()));
     }
 
     #[test]

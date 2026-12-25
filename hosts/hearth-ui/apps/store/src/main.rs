@@ -12,6 +12,7 @@
 //! an app's ⋯ menu.
 
 mod boot_checks;
+mod finish_setup;
 mod look;
 mod one;
 mod pad;
@@ -1356,7 +1357,12 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.focus = if signin_locked() { "signin-unlock" } else { "signin-action" }.into();
             }
             match result {
-                Ok(true) => a.say("Store Session updates are set for your next sign-in. Sign out when you're ready.", false),
+                Ok(true) => {
+                    a.say("All set. This PC restarts in a minute to start using it; press Not now to wait.", false);
+                    if paths::fixture().is_none() {
+                        finish_setup::restart_soon();
+                    }
+                }
                 Ok(false) => a.say("Your previous sign-in setup will be used the next time you sign in.", false),
                 Err(why) => a.say(why, true),
             }
@@ -1650,7 +1656,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             signin_look_again();
             let session = a.entry(&id).and_then(|e| e.part.as_ref()).is_some_and(|p| p.id == "hearth-session");
             match r {
-                Ok(_) if session && signin_waits() => a.say("Session is on this PC, but it isn't used yet: press Set up sign-in… once.", false),
+                // You just got Session here: its one-time setup follows by itself (the password window). Cancel leaves the button.
+                Ok(_) if session && signin_waits() && !signin_locked() && !a.signin_busy => {
+                    a.say("Session is on this PC. Enter your password once to finish setting it up.", false);
+                    a.signin_busy = true;
+                    let set = Task::perform(net::off(|| signin_change(true)), |r| {
+                        Msg::SigninDone(r.unwrap_or_else(|| Err("The sign-in change stopped. Check this page before signing out.".into())))
+                    });
+                    return Task::batch([look_fit(), set]);
+                }
                 Ok(s) => a.say(s, false),
                 Err(s) => a.say(s, true),
             }
@@ -2446,7 +2460,7 @@ fn subscription(_a: &App) -> Subscription<Msg> {
 fn main() -> iced::Result {
     if app::handle_cli(
         "hearth-store-app",
-        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
+        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it)\n  --finish-setup          what a PC still needs after an update, asked for once with the password window (Mantel runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
     ) {
         return Ok(());
     }
@@ -2468,11 +2482,22 @@ fn main() -> iced::Result {
             }
         }
     }
+    if app::flag("--finish-setup") {
+        std::process::exit(finish_setup::run());
+    }
+    // What this PC still needs, by itself, without waiting for Mantel's own update to ask: the first look after signing in
+    // (the timer's --check, Desktop Mode only) and whenever the Store opens. Once per Session version (finish_setup.rs).
+    if app::flag("--check") && finish_setup::on_the_desktop() {
+        finish_setup::run();
+    }
     if app::flag("--check") {
         std::process::exit(check::daily());
     }
     if app::flag("--update-all") {
         std::process::exit(update_all::run());
+    }
+    if finish_setup::on_the_desktop() && app::arg("--show").is_none() {
+        std::thread::spawn(finish_setup::run);
     }
     iced::application(App::new, update, view::shown)
         .title("Hearth Store")

@@ -110,7 +110,22 @@ class Fit(unittest.TestCase):
         self.pc(name='ROG Ally RC71L')
         self.assertTrue(json.loads(self.run_fit('status'))['handheld'])
 
-    def test_it_ships_with_the_session_and_nothing_runs_at_start(self):
+    def test_it_all_happens_by_itself(self):
+        """The owner, Dec 24, 2026, about finding "Set up sign-in…" for a Chromebook's sound: "it should auto do it"."""
+        unit = (ROOT / 'os/system_files/usr/lib/systemd/system/hearth-machine-fit.service').read_text()
+        self.assertIn('After=multi-user.target', unit)          # after the start; nothing waits for it
+        self.assertNotIn('Before=', unit)
+        self.assertIn('ExecStart=-', unit)
+        self.assertIn('enable hearth-machine-fit.service', (ROOT / 'os-bases/peppermint/build.sh').read_text())
+        watch = (ROOT / 'hosts/linux/desktop/shell/FireboxWatch.qml').read_text()
+        self.assertIn('hearth-store-app --finish-setup', watch)
+        self.assertIn('grep -q -e --finish-setup', watch)       # an older Store would open its window instead
+        store = ROOT / 'hosts/hearth-ui/apps/store/src'
+        self.assertIn('app::flag("--finish-setup")', (store / 'main.rs').read_text())
+        self.assertIn('std::thread::spawn(finish_setup::run)', (store / 'main.rs').read_text())   # without a Mantel update too
+        self.assertIn('signin-owner-off', (store / 'finish_setup.rs').read_text())
+
+    def test_it_ships_with_the_session(self):
         deb = (ROOT / '.github/scripts/hearth-signin-deb.sh').read_text()
         self.assertIn('hearth-machine-fit apply || true', deb)
         self.assertIn('hearth-machine-fit undo || true', deb)
@@ -162,6 +177,42 @@ class Fit(unittest.TestCase):
         self.run_fit('undo')
         for f in (self.SOUND, self.WANTS, 'etc/systemd/system/hearth-touch-again.service'):
             self.assertFalse(os.path.lexists(self.r / f), f)
+
+    def test_the_sound_firmware_the_chromebook_takes(self):
+        """An HP one whose names never say Google: Linux would load the firmware signed with the wrong key."""
+        self.chromebook()
+        self.put('usr/lib/firmware/intel/sof/community/sof-glk.ri.zst', 'x')
+        self.run_fit()
+        self.assertNotIn('fw_path', (self.r / self.SOUND).read_text(), 'its family says Google: Linux picks it')
+        self.put('sys/class/dmi/id/product_family', 'HP Chromebook\n')
+        self.assertFalse(json.loads(self.run_fit('status'))['sound']['on'], 'an older setup is brought up to date')
+        self.run_fit()
+        self.assertIn('\noptions snd-sof fw_path=intel/sof/community\n', (self.r / self.SOUND).read_text())
+        self.put(self.SOUND, '# Hearth\noptions snd-intel-dspcfg dsp_driver=1\n')
+        self.run_fit()
+        self.assertIn('dsp_driver=1', (self.r / self.SOUND).read_text(), 'changed by the person: left alone')
+
+    def test_a_start_with_firebox_counts_as_good(self):
+        """Hearth OS 1.18's start-up checks don't know Firebox: two such starts would turn the setup off again."""
+        self.pc()
+        self.put('usr/bin/hearth-unlock', "UP_PROCS = ('labwc',)\nup = []\ndef cmd_watch():\n    print('watched', UP_PROCS)\n")
+        self.put('usr/libexec/nimbus/hearth-boot-guard', "UP_PROCS = ('labwc',)\n")
+        self.run_fit()
+        units = self.r / 'etc/systemd/system'
+        for u in ('hearth-firebox-packages.service', 'hearth-firebox-start.service'):
+            t = (units / 'multi-user.target.wants' / u).read_text()
+            self.assertNotIn('Before=', t)
+            self.assertIn('ExecStart=-', t)
+        self.assertIn('usr-image:/usr', (units / 'hearth-firebox-start.service').read_text())
+        self.assertNotIn('usr-image', (units / 'hearth-firebox-packages.service').read_text())
+        prog = (self.r / 'etc/hearth/firebox-is-up').read_text().replace("'/usr/bin/hearth-unlock'", repr(str(self.r / 'usr/bin/hearth-unlock')))
+        out = subprocess.run([sys.executable, '-I', '-', 'packages'], input=prog, capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "watched ('firebox',)", out.stderr)
+        self.put('usr/bin/hearth-unlock', "UP_PROCS = ('labwc', 'firebox')\n")
+        self.put('usr/libexec/nimbus/hearth-boot-guard', "UP_PROCS = ('labwc', 'firebox')\n")
+        self.run_fit()                                      # a newer Hearth OS knows it: ours goes
+        self.assertFalse((self.r / 'etc/hearth/firebox-is-up').exists())
+        self.assertFalse(list(units.rglob('hearth-firebox-*')))
 
     def test_no_other_pc_gets_the_chromebook_parts(self):
         def google(): self.chromebook(vendor='Google')

@@ -223,6 +223,16 @@ fi
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# Never a desktop inside the desktop: the Hearth Store's "Open" on Session started this whole session in a window of the
+# one running, and both then wrote the same files (an HP Chromebook, Dec 24, 2026: "labwc - WL-1"). Only when a desktop
+# of ours really started this (its process id is in what we were given, and it runs); a sign-in never has that, and
+# Hearth's own second screens and players (HEARTH_SEAT, HEARTH_SIDE) are meant to.
+if [ -n "${HEARTH_DESKTOP_PID:-}" ] && [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${HEARTH_SEAT:-}${HEARTH_SIDE:-}" ] &&
+   grep -qxE 'labwc|firebox|kwin_wayland|firehold' "/proc/$HEARTH_DESKTOP_PID/comm" 2>/dev/null; then
+  have notify-send && timeout 5 notify-send -a Hearth -i dialog-information "Session isn't an app" "It's what signing in starts. To use the newer one, press Set up sign-in in the Hearth Store." >/dev/null 2>&1
+  exit 0
+fi
+
 # ---- Every app's Open / Save dialog is Hearth Files: xdg-desktop-portal's FileChooser goes to Hearth's backend
 # (desktop/shell/hearth-portal, named in /usr/share/xdg-desktop-portal/nimbus-portals.conf), and apps that only use
 # the portal when asked are asked here, in both modes. A value you set yourself is kept.
