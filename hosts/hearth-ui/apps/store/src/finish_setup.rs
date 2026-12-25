@@ -35,14 +35,24 @@ pub fn act(waits: bool, package: bool, f: Fit, off: bool, locked: bool, asked: b
 }
 
 /// Before the password window: what it's for.
-pub fn why(f: Fit) -> String {
+pub fn why(f: Fit, no_password: bool) -> String {
     let what = match (f.sound_needed && !f.sound_on, f.touch_needed && !f.touch_on) {
         (true, true) => "This PC's speakers, microphone and touchscreen need one more step",
         (true, false) => "This PC's speakers and microphone need one more step",
         (false, true) => "This PC's touchscreen needs one more step",
         _ => "The newer Game Mode and Desktop Mode need one more step",
     };
-    format!("{what}. Enter your password once and Hearth does the rest, then restarts.")
+    if no_password {
+        format!("{what}. Hearth is doing it now, then restarts.")
+    } else {
+        format!("{what}. Enter your password once and Hearth does the rest, then restarts.")
+    }
+}
+
+/// This account has no password (the login screen's own check, as the lock screen does it): then nothing is asked.
+fn no_password() -> bool {
+    let sh = r#"for c in /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd; do [ -x "$c" ] && { printf '\0' | "$c" "$(id -un)" nullok; exit; }; done; exit 1"#;
+    std::process::Command::new("sh").args(["-c", sh]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success())
 }
 
 fn state_dir() -> Option<PathBuf> {
@@ -81,8 +91,25 @@ pub fn restart_soon() {
     crate::run::detached(&["sh", "-c", COUNTDOWN, "sh", "Restarting in 1 minute", "Hearth is set up, and it all works after a restart. Save your work, or press Not now."]);
 }
 
+/// What this PC's sound and touch are, and how the setup went, in the session log: Send logs takes that from every Hearth OS
+/// (the Chromebook's two logs of Dec 24, 2026 said neither).
+fn note(dir: &std::path::Path) {
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let facts = std::process::Command::new("python3").arg("-I").arg(dir.join("hearth-machine-fit")).arg("status").output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().replace('\n', " ")).unwrap_or_default();
+    let setup = crate::signin_status().map(|(s, m)| format!("{s}: {m}")).unwrap_or_else(|| "never pressed".into());
+    let log = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(home).join(".local/share")).join("nimbus/session.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(log) {
+        use std::io::Write;
+        let _ = writeln!(f, "setup: sign-in set up: {} ({setup}); this PC: {facts}", crate::signin_installed());
+    }
+}
+
 pub fn run() -> i32 {
     let dir = crate::parts::copy_dir("hearth-session");
+    if let Some(d) = &dir {
+        note(d);
+    }
     let version = dir.as_ref().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let f = crate::signin_live::fit(dir);
     let off = std::path::Path::new(OWNER_OFF).exists();
@@ -98,8 +125,12 @@ pub fn run() -> i32 {
                 println!("nothing");
                 return 0;
             }
-            notice("Hearth is finishing setup", &why(f));
-            match crate::signin_change(true) {
+            notice("Hearth is finishing setup", &why(f, no_password()));
+            let done = crate::signin_change(true);
+            if let Some(d) = crate::parts::copy_dir("hearth-session") {
+                note(&d);
+            }
+            match done {
                 Ok(_) => {
                     restart_soon();
                     println!("done");
@@ -147,8 +178,9 @@ mod tests {
 
     #[test]
     fn the_words_say_what_its_for() {
-        assert!(why(BLOOG).contains("microphone"));
-        assert!(!why(Fit::default()).contains("speakers"));
+        assert!(why(BLOOG, false).contains("microphone"));
+        assert!(!why(Fit::default(), false).contains("speakers"));
+        assert!(!why(BLOOG, true).contains("password"), "an account without one is never told to type it");
     }
 
     /// The countdown as sh runs it, with pretend notices: only the minute running out or Restart now restarts.

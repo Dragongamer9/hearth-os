@@ -177,6 +177,42 @@ class Fit(unittest.TestCase):
         for f in (self.SOUND, self.WANTS, 'etc/systemd/system/hearth-touch-again.service'):
             self.assertFalse(os.path.lexists(self.r / f), f)
 
+    def test_the_sound_firmware_the_chromebook_takes(self):
+        """An HP one whose names never say Google: Linux would load the firmware signed with the wrong key."""
+        self.chromebook()
+        self.put('usr/lib/firmware/intel/sof/community/sof-glk.ri.zst', 'x')
+        self.run_fit()
+        self.assertNotIn('fw_path', (self.r / self.SOUND).read_text(), 'its family says Google: Linux picks it')
+        self.put('sys/class/dmi/id/product_family', 'HP Chromebook\n')
+        self.assertFalse(json.loads(self.run_fit('status'))['sound']['on'], 'an older setup is brought up to date')
+        self.run_fit()
+        self.assertIn('\noptions snd-sof fw_path=intel/sof/community\n', (self.r / self.SOUND).read_text())
+        self.put(self.SOUND, '# Hearth\noptions snd-intel-dspcfg dsp_driver=1\n')
+        self.run_fit()
+        self.assertIn('dsp_driver=1', (self.r / self.SOUND).read_text(), 'changed by the person: left alone')
+
+    def test_a_start_with_firebox_counts_as_good(self):
+        """Hearth OS 1.18's start-up checks don't know Firebox: two such starts would turn the setup off again."""
+        self.pc()
+        self.put('usr/bin/hearth-unlock', "UP_PROCS = ('labwc',)\nup = []\ndef cmd_watch():\n    print('watched', UP_PROCS)\n")
+        self.put('usr/libexec/nimbus/hearth-boot-guard', "UP_PROCS = ('labwc',)\n")
+        self.run_fit()
+        units = self.r / 'etc/systemd/system'
+        for u in ('hearth-firebox-packages.service', 'hearth-firebox-start.service'):
+            t = (units / 'multi-user.target.wants' / u).read_text()
+            self.assertNotIn('Before=', t)
+            self.assertIn('ExecStart=-', t)
+        self.assertIn('usr-image:/usr', (units / 'hearth-firebox-start.service').read_text())
+        self.assertNotIn('usr-image', (units / 'hearth-firebox-packages.service').read_text())
+        prog = (self.r / 'etc/hearth/firebox-is-up').read_text().replace("'/usr/bin/hearth-unlock'", repr(str(self.r / 'usr/bin/hearth-unlock')))
+        out = subprocess.run([sys.executable, '-I', '-', 'packages'], input=prog, capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "watched ('firebox',)", out.stderr)
+        self.put('usr/bin/hearth-unlock', "UP_PROCS = ('labwc', 'firebox')\n")
+        self.put('usr/libexec/nimbus/hearth-boot-guard', "UP_PROCS = ('labwc', 'firebox')\n")
+        self.run_fit()                                      # a newer Hearth OS knows it: ours goes
+        self.assertFalse((self.r / 'etc/hearth/firebox-is-up').exists())
+        self.assertFalse(list(units.rglob('hearth-firebox-*')))
+
     def test_no_other_pc_gets_the_chromebook_parts(self):
         def google(): self.chromebook(vendor='Google')
         def no_files(): self.chromebook(files=False)

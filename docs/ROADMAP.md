@@ -16,7 +16,10 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   mic and touchscreen), brings up the password window itself, once per Session version, and restarts a minute later (Not now
   waits). Getting Session in the Store goes straight on to it too. New installs need nothing (hearth-machine-fit.service,
   from the next image). The microphone test says in plain words when there's no microphone. Ships in the Store app and
-  Mantel. Tests: finish_setup.rs, test_machine_fit.py, test_mic_test_words.py.
+  Mantel. Tests: finish_setup.rs, test_machine_fit.py, test_mic_test_words.py. The same evening: Session has no "Open" (it
+  started a second desktop inside the first; the session refuses that itself now, test_no_nested_session.py), a Chromebook
+  that calls itself HP gets the sound firmware it takes, and a start with Firebox counts as good for the two start-up checks,
+  so a setup is never turned off again after two good starts (test_machine_fit.py). Also in the Session part.
 - [x] Fixes from an HP Chromebook's logs ("Bloog", Dec 24, 2026; needs testing on that Chromebook). Mantel's network icon
   reads a change that comes while it's still reading (a crossed-out icon stayed while Wi-Fi was connected), and knows phone
   networks. The Store says "Session isn't used yet" with Set up sign-in… on its home, Library and Hearth parts until that

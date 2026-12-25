@@ -49,6 +49,9 @@ pub fn built_button(e: &Entry) -> Option<(&'static str, Msg)> {
         // a test version has its own Get and Remove (test_page), never one of these
         return None;
     }
+    if e.part_id == "hearth-session" && crate::signin_waits() {
+        return Some(("Set up sign-in…", Msg::SigninOpen));
+    }
     match catalog::act(e) {
         catalog::Act::Open => Some(("Open", Msg::Launch(e.id.clone()))),
         catalog::Act::Settings(_) => Some(("Settings", Msg::Launch(e.id.clone()))),
@@ -140,7 +143,7 @@ pub fn signin_strip(a: &App) -> Option<E<'_, Msg>> {
     let tn = tone(&p);
     let mut words = column![
         ts("Session isn't used yet", f(19.0), tn.text),
-        t("The Store's Game Mode, Desktop Mode and Firebox are on this PC, but signing in still uses the ones built into Hearth OS. Set it up once with your password; this PC then restarts a minute later (Not now waits).", f(15.0), tn.muted),
+        t("The Store's Game Mode, Desktop Mode and Firebox are on this PC, but signing in still uses the ones built into Hearth OS. Set it up once, and this PC restarts a minute later (Not now waits).", f(15.0), tn.muted),
     ]
     .spacing(z(4.0))
     .width(Length::Fill);
