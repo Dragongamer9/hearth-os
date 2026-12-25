@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 334,
+  "serial": 335,
   "apps": [
     {
       "id": "command-center",
@@ -1774,15 +1774,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.17",
+        "version": "1.18.18",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.17/hearth-session-1.18.17.tar.gz",
-        "sha256": "e3e044fbd89cef1bf4d7ddb074dbfd7db20066f067ec76e799acb9f133d52913",
-        "size": 2845858,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.18/hearth-session-1.18.18.tar.gz",
+        "sha256": "de0a7deeb494cf9d75f9d958d1ad9baaf9c8d7afb86083510ec4bb27973f713e",
+        "size": 2846682,
         "notes": [
-          "Chromebooks: works around the Linux problem that very likely froze them when the charger went in or out",
-          "Plugging the charger in or out starts nothing by itself unless you chose a power mode for it"
+          "Chromebooks: the charger fix now also takes the faulty Linux driver off at every start (the first one came too late, so plugging in could still freeze it)"
         ]
       },
       "group": "gamemode",
