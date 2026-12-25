@@ -239,6 +239,32 @@ class Fit(unittest.TestCase):
         run('undo')
         self.assertEqual(mine.read_text(), '# my own\n')
 
+    def test_a_charger_that_crashes_linux_is_kept_out_until_linux_is_fixed(self):
+        """CVE-2026-99581 on an HP Chromebook with Linux 7.3.4 (Dec 24, 2026): a hard freeze at every plug."""
+        conf = self.r / 'etc/modprobe.d/hearth-chromebook-charger.conf'
+        def pc(version, under):
+            shutil.rmtree(self.r / 'sys', ignore_errors=True)
+            self.pc()
+            self.put('proc/sys/kernel/osrelease', version + '\n')
+            d = self.r / 'sys/devices' / under / 'GOOG0003:00'
+            d.mkdir(parents=True)
+            (self.r / 'sys/bus/acpi/devices').mkdir(parents=True)
+            (self.r / 'sys/bus/acpi/devices/GOOG0003:00').symlink_to(d)
+        pc('7.3.4+deb13-amd64', 'PNP0C09:00')
+        self.assertTrue(json.loads(self.run_fit('status'))['charger']['needed'])
+        self.run_fit()
+        self.assertIn('\ninstall cros_usbpd_notify /bin/false\n', conf.read_text())
+        self.assertTrue(json.loads(self.run_fit('status'))['charger']['on'])
+        pc('7.3.8+deb13-amd64', 'PNP0C09:00')
+        self.run_fit()
+        self.assertFalse(conf.exists(), 'fixed in Linux: put back')
+        for version, under in (('7.3.4', 'GOOG0004:00'), ('6.12.63', 'PNP0C09:00'), ('7.4.0', 'PNP0C09:00')):
+            pc(version, under)
+            self.run_fit()
+            self.assertFalse(conf.exists(), (version, under))
+        self.pc()
+        self.assertFalse(json.loads(self.run_fit('status'))['charger']['needed'], 'not a Chromebook')
+
     def test_no_other_pc_gets_the_chromebook_parts(self):
         def google(): self.chromebook(vendor='Google')
         def no_files(): self.chromebook(files=False)

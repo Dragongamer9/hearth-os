@@ -24,7 +24,7 @@ pub enum Act {
 
 /// What there is to do. `waits`: the Store's Session isn't used yet. `package`: Session's sign-in package is here.
 pub fn act(waits: bool, package: bool, f: Fit, off: bool, locked: bool, asked: bool, told: bool) -> Act {
-    let hardware = (f.sound_needed && !f.sound_on) || (f.touch_needed && !f.touch_on);
+    let hardware = (f.sound_needed && !f.sound_on) || (f.touch_needed && !f.touch_on) || (f.charger_needed && !f.charger_on);
     if (waits || hardware) && package && !off && !locked && !asked {
         return Act::Ask;
     }
@@ -40,6 +40,7 @@ pub fn why(f: Fit, no_password: bool) -> String {
         (true, true) => "This PC's speakers, microphone and touchscreen need one more step",
         (true, false) => "This PC's speakers and microphone need one more step",
         (false, true) => "This PC's touchscreen needs one more step",
+        _ if f.charger_needed && !f.charger_on => "This PC can freeze when you plug in the charger. Stopping that needs one more step",
         _ => "The newer Game Mode and Desktop Mode need one more step",
     };
     if no_password {
@@ -154,7 +155,7 @@ pub fn run() -> i32 {
 mod tests {
     use super::*;
 
-    const BLOOG: Fit = Fit { sound_needed: true, sound_on: false, sound_now: false, touch_needed: true, touch_on: false };
+    const BLOOG: Fit = Fit { sound_needed: true, sound_on: false, sound_now: false, touch_needed: true, touch_on: false, charger_needed: false, charger_on: false };
 
     /// The HP Chromebook of Dec 24, 2026: Session was there all day, and nobody had pressed the button.
     #[test]
@@ -163,6 +164,15 @@ mod tests {
         assert_eq!(act(true, true, BLOOG, false, false, true, false), Act::Nothing, "asked already: Cancel means not now");
         assert_eq!(act(true, true, Fit::default(), false, false, false, false), Act::Ask, "an ordinary PC too");
         assert_eq!(act(false, true, BLOOG, false, false, false, false), Act::Ask, "signs in the new way, but no sound yet");
+    }
+
+    /// The same Chromebook froze at every plug: that alone asks too, on a PC whose sound is already set up.
+    #[test]
+    fn a_charger_that_freezes_it_asks_too() {
+        let f = Fit { charger_needed: true, ..Fit::default() };
+        assert_eq!(act(false, true, f, false, false, false, false), Act::Ask);
+        assert_eq!(act(false, true, Fit { charger_on: true, ..f }, false, false, false, false), Act::Nothing);
+        assert!(why(f, false).contains("charger"));
     }
 
     #[test]
