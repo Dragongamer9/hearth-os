@@ -13,3 +13,4 @@ hh-ai-open=addicons open
 hh-ai-close=addicons close
 hd-ai-open=addicons open
 hd-ai-close=addicons close
+# solid card, Hearth's own Trash

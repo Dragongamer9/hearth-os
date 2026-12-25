@@ -37,6 +37,8 @@ Singleton {
         // made by branding/icons/make-icons.py). Other looks, and every other app, keep the installed icon.
         // (Liquid Glass layout only: the classic bar keeps the installed icons, as in 1.18.21, glass or not)
         if (Theme.liquid && GlassIcons.names[i]) return Qt.resolvedUrl("images/glass-icons/" + i + ".svg");
+        // The Trash in Hearth's own look (Breeze's is drawn with a black box behind it here).
+        if (i === "user-trash") return Qt.resolvedUrl("images/place-trash.svg");
         const t = themed(i);
         if (t) return t;
         const bare = i.replace(/\.(png|svg|svgz|xpm|ico|jpe?g)$/i, "");

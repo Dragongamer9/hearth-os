@@ -65,7 +65,7 @@ PanelWindow {
         width: Math.min(parent.width - 32, 760)
         height: Math.min(parent.height - 32, 640)
         radius: Theme.radius + 6
-        color: Theme.glass
+        color: Theme.panel                 // solid: what's behind never shows through the names
         border.color: Theme.line
         MouseArea { anchors.fill: parent }
 
@@ -181,7 +181,7 @@ PanelWindow {
                     }
                 }
             }
-            Text { Layout.fillWidth: true; text: "For a file or folder of yours: drag it here from Files, or copy it and paste it on the desktop."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap }
+            Text { Layout.fillWidth: true; text: "For a file or folder of yours: drag it from Files onto the desktop, or copy it and paste it there."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap }
         }
     }
 }
