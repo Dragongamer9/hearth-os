@@ -388,30 +388,74 @@ blacklist cros_ec_typec
 """
 
 
+# Linux loads it before it reads that file, from its own start-up files (the same Chromebook's log of Dec 25, 2026: the file was
+# there, the driver ran, it froze again). So at each start the driver is also taken off the charger part: then Linux tells
+# it nothing any more. Nothing waits for this, and it works at once, without a restart.
+PD_BOUND = 'sys/bus/platform/drivers/cros-usbpd-notify-acpi'
+PD_UNIT = 'hearth-chromebook-charger.service'
+PD_WANT = UNITS + 'sysinit.target.wants/' + PD_UNIT
+PD_UNIT_TEXT = """# Hearth: plugging in the charger crashes this Linux on this Chromebook (CVE-2026-99581, fixed in Linux 7.3.5).
+# hearth-machine-fit takes this file away again when Linux is newer.
+[Unit]
+Description=Hearth: the charger driver that crashes this Chromebook stays off
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/sys/bus/platform/drivers
+
+[Service]
+Type=simple
+ExecStart=-/bin/sh -c 'for n in 1 2 3 4 5 6 7 8 9 10; do cd /sys/bus/platform/drivers/cros-usbpd-notify-acpi 2>/dev/null && for p in GOOG0003:*; do [ -e "$$p" ] && echo "$$p" >unbind && echo "taken off $$p"; done; sleep 2; done'
+
+[Install]
+WantedBy=sysinit.target
+"""
+
+
 def charger():
-    """{'needed', 'on', 'now'}: needed: this Linux on this PC has the crash; now: the broken driver is running."""
+    """{'needed', 'on', 'now'}: needed: this Linux on this PC has the crash; on: it's kept out and taken off at each start;
+    now: the broken driver has the charger part."""
     v = re.match(r'(\d+)\.(\d+)(?:\.(\d+))?', read('proc/sys/kernel/osrelease'))
     v = tuple(int(x or 0) for x in v.groups()) if v else (0, 0, 0)
     parts = glob.glob(at('sys/bus/acpi/devices/GOOG0003:*'))
     lone = any(not os.path.basename(os.path.dirname(os.path.realpath(p))).startswith('GOOG0004') for p in parts)
-    return {'needed': lone and (6, 19, 0) <= v < (7, 3, 5), 'on': read(PD).startswith(PD_TEXT.splitlines()[0]),
-            'now': os.path.isdir(at('sys/module/cros_usbpd_notify'))}
+    return {'needed': lone and (6, 19, 0) <= v < (7, 3, 5),
+            'on': read(PD).startswith(PD_TEXT.splitlines()[0]) and read(UNITS + PD_UNIT) == PD_UNIT_TEXT.strip() and os.path.lexists(at(PD_WANT)),
+            'now': bool(glob.glob(at(PD_BOUND + '/GOOG0003:*')))}
 
 
 def fit_charger():
     c = charger()
-    if c['needed'] and not c['on'] and not os.path.lexists(at(PD)):
-        write(PD, PD_TEXT)
-        return 'the driver that crashes is kept out, from the next restart'
-    if c['on'] and not c['needed']:
-        os.remove(at(PD))
+    mine = read(PD).startswith(PD_TEXT.splitlines()[0])
+    if c['needed']:
+        if os.path.lexists(at(PD)) and not mine:
+            return 'you have your own: left as it is'
+        if not c['on']:
+            write(PD, PD_TEXT)
+            write(UNITS + PD_UNIT, PD_UNIT_TEXT)
+            if not os.path.lexists(at(PD_WANT)):
+                os.makedirs(os.path.dirname(at(PD_WANT)), mode=0o755, exist_ok=True)
+                os.symlink('../' + PD_UNIT, at(PD_WANT))
+            systemctl('daemon-reload')
+        if c['now'] or not c['on']:
+            systemctl('restart', '--no-block', PD_UNIT)
+        return 'the driver that crashes is kept off'
+    if mine:
+        undo_charger()
         return 'Linux is fixed: the driver is back from the next restart'
     return 'left as it is'
 
 
 def undo_charger():
-    if charger()['on']:
+    gone = False
+    if read(PD).startswith(PD_TEXT.splitlines()[0]):
         os.remove(at(PD))
+    for p in (PD_WANT, UNITS + PD_UNIT):
+        if os.path.lexists(at(p)):
+            os.remove(at(p))
+            gone = True
+    if gone:
+        systemctl('daemon-reload')
 
 
 # ------------------------------------------------------------------ the charger's rule

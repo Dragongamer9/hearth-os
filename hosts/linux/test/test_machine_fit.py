@@ -265,6 +265,40 @@ class Fit(unittest.TestCase):
         self.pc()
         self.assertFalse(json.loads(self.run_fit('status'))['charger']['needed'], 'not a Chromebook')
 
+    def test_the_charger_driver_linux_loads_early_is_taken_off_at_every_start(self):
+        """The same Chromebook's log KSUJ-XB3H-ZB (Dec 25, 2026): the file was in place, the driver ran all the same, it froze."""
+        self.pc()
+        self.put('proc/sys/kernel/osrelease', '7.3.4+deb13-amd64\n')
+        d = self.r / 'sys/devices/PNP0C09:00/GOOG0003:00'
+        d.mkdir(parents=True)
+        (self.r / 'sys/bus/acpi/devices').mkdir(parents=True)
+        (self.r / 'sys/bus/acpi/devices/GOOG0003:00').symlink_to(d)
+        drv = self.r / 'sys/bus/platform/drivers/cros-usbpd-notify-acpi'
+        drv.mkdir(parents=True)
+        (drv / 'GOOG0003:00').symlink_to(d)
+        # what 1.18.17 left behind: the file alone
+        self.put('etc/modprobe.d/hearth-chromebook-charger.conf',
+                 '# Hearth: plugging in the charger crashes this Linux on this Chromebook (CVE-2026-99581, fixed in Linux 7.3.5).\n')
+        c = json.loads(self.run_fit('status'))['charger']
+        self.assertEqual((c['needed'], c['on'], c['now']), (True, False, True), 'the file alone is not enough: the Store asks again')
+        self.run_fit()
+        self.assertTrue(json.loads(self.run_fit('status'))['charger']['on'])
+        unit = self.r / 'etc/systemd/system/hearth-chromebook-charger.service'
+        want = self.r / 'etc/systemd/system/sysinit.target.wants/hearth-chromebook-charger.service'
+        self.assertEqual(want.resolve(), unit.resolve())
+        self.assertIn('restart --no-block hearth-chromebook-charger.service', self.calls.read_text(), 'works without a restart')
+        # what the unit runs, as systemd hands it over ($$ is $), against the pretend driver
+        line = next(x for x in unit.read_text().splitlines() if x.startswith('ExecStart='))
+        sh = line.split("'", 1)[1].rsplit("'", 1)[0].replace('$$', '$').replace('/sys/', str(self.r) + '/sys/').replace('sleep 2', ':')
+        self.assertIn('taken off GOOG0003:00', subprocess.run(['sh', '-c', sh], capture_output=True, text=True).stdout)
+        self.assertEqual((drv / 'unbind').read_text(), 'GOOG0003:00\n')
+        shutil.rmtree(drv)
+        self.assertEqual(subprocess.run(['sh', '-c', sh], capture_output=True, text=True).stdout, '', 'nothing to take off')
+        self.assertFalse(json.loads(self.run_fit('status'))['charger']['now'])
+        self.put('proc/sys/kernel/osrelease', '7.3.8+deb13-amd64\n')
+        self.run_fit()
+        self.assertFalse(unit.exists() or os.path.lexists(want), 'fixed in Linux: gone')
+
     def test_no_other_pc_gets_the_chromebook_parts(self):
         def google(): self.chromebook(vendor='Google')
         def no_files(): self.chromebook(files=False)
