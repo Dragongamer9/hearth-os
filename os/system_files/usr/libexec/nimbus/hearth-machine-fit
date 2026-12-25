@@ -373,6 +373,38 @@ def undo_firebox():
         systemctl('daemon-reload')
 
 
+# ------------------------------------------------------------------ the charger
+# Hearth OS 1.18's own rule starts a Python for every change a charger reports; the newer one (next to this program in the
+# Session part, and in newer images) goes over it from /etc, where udev looks first.
+PLUG = 'etc/udev/rules.d/70-hearth-power-plug.rules'
+PLUG_IMAGE = 'usr/lib/udev/rules.d/70-hearth-power-plug.rules'
+
+
+def fit_plug():
+    old = read(PLUG_IMAGE)
+    if not old or 'systemd-run' in old:
+        undo_plug()
+        return 'the charger rule is the newer one'
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(PLUG)), encoding='utf-8') as f:
+            new = f.read()
+    except OSError:
+        return 'left as it is'
+    have = read(PLUG)
+    if have and not have.startswith(new.splitlines()[0]):
+        return 'you have your own: left as it is'
+    if have != new.strip():
+        write(PLUG, new)
+        if ROOT == '/':
+            subprocess.run(['udevadm', 'control', '--reload'], capture_output=True, timeout=20)
+    return 'plugging in starts nothing unless you chose a power mode for it'
+
+
+def undo_plug():
+    if '(1.12, mockup tm-3)' in read(PLUG):
+        os.remove(at(PLUG))
+
+
 def undo_chromebook():
     for what in ('sound', 'touch'):
         if os.path.exists(at(DONE_CHROMEBOOK % what)):
@@ -389,6 +421,7 @@ def undo_chromebook():
 def undo():
     undo_chromebook()
     undo_firebox()
+    undo_plug()
     if read(SWITCH).startswith(MARK):
         os.remove(at(SWITCH))
         if systemctl('is-enabled', 'hhd.service') == 'enabled':
@@ -416,7 +449,7 @@ def main(argv):
         undo()
         return 0
     bad = 0
-    for what, do in (('fingerprint lists made', fit_fingerprint), ('hhd', fit_hhd), ('sound', fit_sound), ('touch', fit_touch), ('Firebox', fit_firebox)):
+    for what, do in (('fingerprint lists made', fit_fingerprint), ('hhd', fit_hhd), ('sound', fit_sound), ('touch', fit_touch), ('Firebox', fit_firebox), ('charger', fit_plug)):
         try:
             print('%s: %s' % (what, do()))
         except OSError as e:

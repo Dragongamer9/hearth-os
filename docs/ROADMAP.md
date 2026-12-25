@@ -7,6 +7,9 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] Plugging the charger in or out starts nothing by itself (an HP Chromebook freezes at each plug, Dec 24, 2026; a likely
+  cause, not proven: needs testing on that Chromebook). A small program used to start for every change the charger reported.
+  Ships in the Session part and the next image. Test: test_machine_fit.py.
 - [x] The Hearth Store's top bar fits at any scale (red flag 16): at 150 % on 1280 x 800 its tabs were piled on each other. Every
   text is measured; the search box becomes its icon first, then the tabs get a full-width row of their own, then one button.
   Ctrl K, which the box always named, works now too. Ships in the Store app. Tests: bar.rs (1280, 1366 and 1920 wide at 100,

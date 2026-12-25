@@ -214,6 +214,31 @@ class Fit(unittest.TestCase):
         self.assertFalse((self.r / 'etc/hearth/firebox-is-up').exists())
         self.assertFalse(list(units.rglob('hearth-firebox-*')))
 
+    def test_a_charger_never_starts_a_program_for_every_change(self):
+        """An HP Chromebook froze at every plug and unplug (Dec 24, 2026)."""
+        rule = (ROOT / 'os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules').read_text()
+        live = [l for l in rule.splitlines() if l and not l.startswith('#')]
+        self.assertEqual(len(live), 1)
+        self.assertLess(live[0].index('grep -qsE'), live[0].index('python3'), 'looked at first: nothing starts by default')
+        self.assertIn('--no-block', live[0])
+        lib = self.r / 'lib'
+        lib.mkdir()
+        shutil.copy(FIT, lib / 'hearth-machine-fit')
+        shutil.copy(ROOT / 'os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules', lib)
+        self.pc()
+        self.put('usr/lib/udev/rules.d/70-hearth-power-plug.rules', 'SUBSYSTEM=="power_supply", RUN+="/usr/bin/python3 x plug"\n')
+        env = {**os.environ, 'HEARTH_FIT_ROOT': str(self.r), 'HEARTH_FIT_SYSTEMCTL': str(self.ctl)}
+        run = lambda w: subprocess.run([sys.executable, '-I', str(lib / 'hearth-machine-fit'), w], check=True, capture_output=True, env=env)
+        mine = self.r / 'etc/udev/rules.d/70-hearth-power-plug.rules'
+        run('apply')
+        self.assertEqual(mine.read_text(), rule)
+        run('undo')
+        self.assertFalse(mine.exists())
+        mine.write_text('# my own\n')
+        run('apply')
+        run('undo')
+        self.assertEqual(mine.read_text(), '# my own\n')
+
     def test_no_other_pc_gets_the_chromebook_parts(self):
         def google(): self.chromebook(vendor='Google')
         def no_files(): self.chromebook(files=False)
