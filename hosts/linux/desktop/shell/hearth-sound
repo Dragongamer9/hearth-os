@@ -129,6 +129,10 @@ def mic_test(seconds=4):
         raise Fail('2 to 8 seconds')
     if not shutil.which('pw-record'):
         raise Fail("pw-record isn't on this system")
+    code, out, _ = run(['pactl', 'list', 'short', 'sources'], timeout=10)
+    names = [l.split('\t')[1] for l in out.splitlines() if l.count('\t') >= 1]
+    if code == 0 and not [n for n in names if not n.endswith('.monitor')]:
+        raise Fail("Hearth can't find a microphone on this PC. Plug one in, or restart if this PC has one built in")
     try:
         os.remove(TEST)
     except OSError:
@@ -142,7 +146,10 @@ def mic_test(seconds=4):
         raise Fail(str(e))
     if not os.path.isfile(TEST) or os.path.getsize(TEST) < 100:
         raise Fail("nothing came from the microphone (is one plugged in and picked?)")
-    peak, rms, level, secs = levels(TEST)
+    try:
+        peak, rms, level, secs = levels(TEST)
+    except (wave.Error, EOFError, ValueError):      # pw-record stopped before any sound came (an HP Chromebook, Dec 24, 2026)
+        raise Fail("nothing came from the microphone (is one plugged in and picked?)")
     return {'peak': peak, 'rms': rms, 'level': level, 'seconds': secs, 'file': TEST}
 
 

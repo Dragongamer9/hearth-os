@@ -49,6 +49,9 @@ pub fn built_button(e: &Entry) -> Option<(&'static str, Msg)> {
         // a test version has its own Get and Remove (test_page), never one of these
         return None;
     }
+    if e.part_id == "hearth-session" && crate::signin_waits() {
+        return Some(("Set up sign-in…", Msg::SigninOpen));
+    }
     match catalog::act(e) {
         catalog::Act::Open => Some(("Open", Msg::Launch(e.id.clone()))),
         catalog::Act::Settings(_) => Some(("Settings", Msg::Launch(e.id.clone()))),
@@ -140,7 +143,7 @@ pub fn signin_strip(a: &App) -> Option<E<'_, Msg>> {
     let tn = tone(&p);
     let mut words = column![
         ts("Session isn't used yet", f(19.0), tn.text),
-        t("The Store's Game Mode, Desktop Mode and Firebox are on this PC, but signing in still uses the ones built into Hearth OS. Set it up once with your password; it's used from your next sign-in, and nothing signs you out.", f(15.0), tn.muted),
+        t("The Store's Game Mode, Desktop Mode and Firebox are on this PC, but signing in still uses the ones built into Hearth OS. Set it up once, and this PC restarts a minute later (Not now waits).", f(15.0), tn.muted),
     ]
     .spacing(z(4.0))
     .width(Length::Fill);
@@ -1208,7 +1211,7 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         if let Some(l) = crate::signin_live::fit_line(a.fit, enable.then_some("This")) {
             body = body.push(t(l, f(15.0), tn.text));
         }
-        body = body.push(t("Administrator approval is required. You can sign out when you're ready.", f(15.0), tn.muted));
+        body = body.push(t(if enable { "Administrator approval is required. This PC restarts a minute after it's set up; Not now waits." } else { "Administrator approval is required. You can sign out when you're ready." }, f(15.0), tn.muted));
         body = body.push(row![
             btn(&p, "Cancel", B::Normal, false, lit(a, "signin-cancel"), Some(Msg::SigninCancel)),
             btn(&p, if enable { "Set up sign-in" } else { "Restore previous setup" }, B::Primary, false, lit(a, "signin-confirm"), Some(Msg::SigninConfirm)),

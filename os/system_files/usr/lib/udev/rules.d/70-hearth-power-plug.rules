@@ -1,4 +1,5 @@
 # Task Manager › CPU › When plugged in (1.12, mockup tm-3): the power mode you chose when the charger goes in or out.
-# hearth-hwset plug does nothing unless you chose one (power.plugged / power.unplugged in /etc/hearth/hardware.json).
-SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ACTION=="change", RUN+="/usr/bin/python3 /usr/libexec/nimbus/hearth-hwset plug"
-SUBSYSTEM=="power_supply", ATTR{type}=="USB", ACTION=="change", RUN+="/usr/bin/python3 /usr/libexec/nimbus/hearth-hwset plug"
+# Nothing starts unless you chose one (power.plugged / power.unplugged in /etc/hearth/hardware.json), and then once for
+# all the changes a charger sends in a row: a USB-C one sends many, and each started a Python (an HP Chromebook that froze
+# at every plug, Dec 24, 2026). The timer has one name, so another start while it waits does nothing.
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains|USB", ACTION=="change", RUN+="/bin/sh -c 'grep -qsE power[.](un)?plugged /etc/hearth/hardware.json && exec systemd-run --quiet --collect --no-block --unit=hearth-plug --on-active=2 /usr/bin/python3 /usr/libexec/nimbus/hearth-hwset plug 2>/dev/null; exit 0'"
