@@ -10,6 +10,10 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 - [x] Add icons to the desktop from its right-click menu (the owner, Dec 24, 2026; needs testing on a device). Add icons… lists
   your folders, the Trash and every app, with a search; press one to put it on the desktop, press it again to take it off (to
   the Trash). What's ticked is read from the Desktop folder. Ships in Mantel. Tests: test_hearth_desk.py (AddIcons).
+- [x] Bluetooth headphones that ask to confirm pair (LEA-Sesh headphones on an HP Chromebook, Dec 24, 2026; needs testing on
+  a device). Hearth keeps its pairing agent for all of pairing and answers; a device that shows up twice is paired by its
+  ordinary Bluetooth half, the one with sound; a no is said in plain words. Ships in Mantel and Hearth Settings. Tests:
+  test_bluetooth_pairing_agent.py.
 - [x] A Chromebook that froze at every plug and unplug (an HP "Bloog" on Linux 7.3.4, Dec 24, 2026; needs testing on it).
   Very likely Linux's own crash (CVE-2026-99581, 6.19 to 7.3.4, fixed in 7.3.5): the driver that crashes is kept out on the
   Chromebooks it's about, and put back by itself once Linux is fixed. Hearth's own charger rule no longer starts a program
