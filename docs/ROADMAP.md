@@ -11,10 +11,23 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   a device). Hearth keeps its pairing agent for all of pairing and answers; a device that shows up twice is paired by its
   ordinary Bluetooth half, the one with sound; a no is said in plain words. Ships in Mantel and Hearth Settings. Tests:
   test_bluetooth_pairing_agent.py.
+- [x] A Chromebook that froze at every plug and unplug (an HP "Bloog" on Linux 7.3.4, Dec 24, 2026; needs testing on it).
+  Very likely Linux's own crash (CVE-2026-99581, 6.19 to 7.3.4, fixed in 7.3.5): the driver that crashes is kept out on the
+  Chromebooks it's about, and put back by itself once Linux is fixed. Hearth's own charger rule no longer starts a program
+  for each change either. Ships in the Session part, the Store app and the next image. Test: test_machine_fit.py.
 - [x] The Hearth Store's top bar fits at any scale (red flag 16): at 150 % on 1280 x 800 its tabs were piled on each other. Every
   text is measured; the search box becomes its icon first, then the tabs get a full-width row of their own, then one button.
   Ctrl K, which the box always named, works now too. Ships in the Store app. Tests: bar.rs (1280, 1366 and 1920 wide at 100,
   125, 150 and 200 %, every text size, and every width in between); pictures store-bar.sh. (needs testing on a device)
+- [x] Setup finishes by itself (the owner, Dec 24, 2026: "Should not have to do this, it should auto do it"; needs testing
+  on a device). A moment after signing in, Hearth says what a PC still needs (the Store's Session, a Chromebook's speakers,
+  mic and touchscreen), brings up the password window itself, once per Session version, and restarts a minute later (Not now
+  waits). Getting Session in the Store goes straight on to it too. New installs need nothing (hearth-machine-fit.service,
+  from the next image). The microphone test says in plain words when there's no microphone. Ships in the Store app and
+  Mantel. Tests: finish_setup.rs, test_machine_fit.py, test_mic_test_words.py. The same evening: Session has no "Open" (it
+  started a second desktop inside the first; the session refuses that itself now, test_no_nested_session.py), a Chromebook
+  that calls itself HP gets the sound firmware it takes, and a start with Firebox counts as good for the two start-up checks,
+  so a setup is never turned off again after two good starts (test_machine_fit.py). Also in the Session part.
 - [x] Fixes from an HP Chromebook's logs ("Bloog", Dec 24, 2026; needs testing on that Chromebook). Mantel's network icon
   reads a change that comes while it's still reading (a crossed-out icon stayed while Wi-Fi was connected), and knows phone
   networks. The Store says "Session isn't used yet" with Set up sign-in… on its home, Library and Hearth parts until that
