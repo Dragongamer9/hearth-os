@@ -110,7 +110,21 @@ class Fit(unittest.TestCase):
         self.pc(name='ROG Ally RC71L')
         self.assertTrue(json.loads(self.run_fit('status'))['handheld'])
 
-    def test_it_ships_with_the_session_and_nothing_runs_at_start(self):
+    def test_it_all_happens_by_itself(self):
+        """The owner, Dec 24, 2026, about finding "Set up sign-in…" for a Chromebook's sound: "it should auto do it"."""
+        unit = (ROOT / 'os/system_files/usr/lib/systemd/system/hearth-machine-fit.service').read_text()
+        self.assertIn('After=multi-user.target', unit)          # after the start; nothing waits for it
+        self.assertNotIn('Before=', unit)
+        self.assertIn('ExecStart=-', unit)
+        self.assertIn('enable hearth-machine-fit.service', (ROOT / 'os-bases/peppermint/build.sh').read_text())
+        watch = (ROOT / 'hosts/linux/desktop/shell/FireboxWatch.qml').read_text()
+        self.assertIn('hearth-store-app --finish-setup', watch)
+        self.assertIn('grep -q -e --finish-setup', watch)       # an older Store would open its window instead
+        store = ROOT / 'hosts/hearth-ui/apps/store/src'
+        self.assertIn('app::flag("--finish-setup")', (store / 'main.rs').read_text())
+        self.assertIn('signin-owner-off', (store / 'finish_setup.rs').read_text())
+
+    def test_it_ships_with_the_session(self):
         deb = (ROOT / '.github/scripts/hearth-signin-deb.sh').read_text()
         self.assertIn('hearth-machine-fit apply || true', deb)
         self.assertIn('hearth-machine-fit undo || true', deb)

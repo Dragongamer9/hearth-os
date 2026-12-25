@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """hearth-machine-fit: Hearth's system parts fitted to this PC, once. Root; run by the Session's sign-in package
-(hearth-signin-deb.sh) when it goes in or out, never while the PC starts, and it never stops anything from starting.
+(hearth-signin-deb.sh) when it goes in or out, and by a new install itself once it has started (hearth-machine-fit.service:
+nothing waits for it, so it never stops anything from starting).
 
   hearth-machine-fit apply    Handheld Daemon off when this clearly isn't a handheld; the fingerprint lists there; a
                               Chromebook's speakers and touchscreen (below)
