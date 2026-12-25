@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 332,
+  "serial": 333,
   "apps": [
     {
       "id": "command-center",
@@ -504,16 +504,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.18",
+        "version": "1.18.19",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.18/hearth-store-app-1.18.18.tar.gz",
-        "sha256": "55b62b1cf8833caa0952d6b0cd3144bf4ee80334984a83b7f1c8cce6573facdf",
-        "size": 8427144,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.19/hearth-store-app-1.18.19.tar.gz",
+        "sha256": "241a638a43d123b80ed95977959fc2a9321372694eee948e2ec3bb659895cf5b",
+        "size": 8429562,
         "notes": [
-          "What a PC still needs is set up by itself when the Store opens, then it restarts after a minute (Not now waits)",
-          "A Chromebook's speakers and microphone are set up this way",
-          "Session has no Open any more: it started a second desktop inside the first"
+          "On a Chromebook the charger fix is set up by itself when the Store opens, then it restarts after a minute (Not now is there)"
         ]
       },
       "open": "hearth-store-app",
