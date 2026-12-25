@@ -211,6 +211,7 @@ pub enum Yes {
     PickFinish(Vec<String>),
     Wallpaper(String),
     RunAppImage(String),
+    MenuAppImage(String, String),
     Note,
     /// Anything else: the message to act on.
     Then(Msg),
@@ -2125,7 +2126,7 @@ impl App {
             if e.exec {
                 return self.run_appimage(&e.path, false);
             }
-            self.confirm("Run this app?", &format!("“{}” comes from {}. Only run apps you trust: an app can do anything you can. Hearth marks it as runnable, so it won't ask again.", e.name, parent_of(&e.path).replacen(&self.home, "~", 1)), "Run", Yes::RunAppImage(e.path.clone()));
+            self.confirm("Run this app?", &format!("“{}” comes from {}. Only run apps you trust: an app can do anything you can. {}", e.name, parent_of(&e.path).replacen(&self.home, "~", 1), if e.path.starts_with("/run/media/") || e.path.starts_with("/media/") { "If apps can't run from this drive, Hearth puts a copy in Applications and runs that." } else { "Hearth marks it as runnable, so it won't ask again." }), "Run", Yes::RunAppImage(e.path.clone()));
             if let Some(Overlay::Confirm(c)) = &mut self.overlay {
                 c.danger = false;
             }
@@ -2149,7 +2150,7 @@ impl App {
         }
         let name = base(path);
         let t = self.say(&format!("Starting “{name}”…"), false);
-        Task::batch(vec![t, Task::perform(backend::call(args, 30), move |r| Msg::Did(Then::Say(format!("Started “{name}”")), r))])
+        Task::batch(vec![t, Task::perform(backend::call(args, 600), move |r| Msg::Did(Then::Say(format!("Started “{name}”{}", if r.get("copied").is_string() { " (a copy in Applications: apps can't run from this drive)" } else { "" })), r))])
     }
 
     fn open_pc_item(&mut self, e: &Entry) -> Task<Msg> {

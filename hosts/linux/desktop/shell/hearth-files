@@ -3261,7 +3261,37 @@ def make_executable(p):
     return True
 
 
-def appimage_check(path, trust):
+def applications_copy(p):
+    """An AppImage where nothing can be marked as runnable (a FAT or exFAT stick): the copy of it in ~/Applications, the
+    one made last time when it's the same file."""
+    apps, st = applications_dir(), os.stat(p)
+    os.makedirs(apps, exist_ok=True)
+    stem, ext = os.path.splitext(os.path.basename(p))
+    for n in os.listdir(apps):
+        if n == stem + ext or re.fullmatch(re.escape(stem) + r' \(\d+\)' + re.escape(ext), n):
+            c = os.path.join(apps, n)
+            if os.path.isfile(c) and not os.path.islink(c) and os.path.getsize(c) == st.st_size and abs(os.path.getmtime(c) - st.st_mtime) < 3:
+                make_executable(c)
+                return c
+    if shutil.disk_usage(apps).free < st.st_size + (64 << 20):
+        raise Fail("Apps can't run from this drive, and there isn't enough room on this PC to copy it here")
+    dest = unique(os.path.join(apps, stem + ext))
+    part = os.path.join(apps, '.' + os.path.basename(dest) + '.part')
+    try:
+        shutil.copy2(p, part)
+        make_executable(part)
+        os.rename(part, dest)
+    except OSError as e:
+        raise Fail("Couldn't copy it to Applications: " + friendly(e, p))
+    finally:
+        if lexists(part):
+            os.remove(part)
+    return dest
+
+
+def appimage_check(path, trust, bring=False):
+    """The AppImage to start, made runnable (trust: after "Run this app?"). bring: from a drive where apps can't be made
+    runnable it's copied to ~/Applications, and that copy is the answer."""
     p = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(p):
         raise Fail('“' + os.path.basename(p) + "” isn't there any more")
@@ -3270,7 +3300,13 @@ def appimage_check(path, trust):
     if not os.access(p, os.X_OK):
         if not trust:
             raise Fail('confirm: “' + os.path.basename(p) + '” isn\'t marked as runnable yet')
-        make_executable(p)
+        if bring and any(inside(p, b) for b in media_bases()):
+            try:
+                make_executable(p)
+            except Fail:
+                return applications_copy(p)
+        else:
+            make_executable(p)
     return p
 
 
@@ -3286,7 +3322,8 @@ def appimage_run(path, trust=False, wait=3.0):
     """Starts it; if it stops at once because it can't mount itself (no FUSE), starts it again unpacked
     (APPIMAGE_EXTRACT_AND_RUN=1). {ok, fallback}."""
     import tempfile
-    p = appimage_check(path, trust)
+    p = appimage_check(path, trust, bring=True)
+    copied = p != os.path.abspath(os.path.expanduser(path))
     env = dict(os.environ)
     fallback = not fuse2_available()
     if fallback:
@@ -3319,7 +3356,7 @@ def appimage_run(path, trust=False, wait=3.0):
         err.seek(0)
         lines = [l for l in err.read(65536).decode('utf-8', 'replace').splitlines() if l.strip()]
         raise Fail('It stopped straight away' + (': ' + lines[-1][:200] if lines else ' (exit code %d)' % code))
-    return {'ok': True, 'fallback': fallback}
+    return dict({'ok': True, 'fallback': fallback}, **({'copied': p} if copied else {}))
 
 
 def inside(path, root):
@@ -3386,10 +3423,11 @@ def appimage_parts(app):
 
 
 def appimage_menu_add(path, trust=False):
-    p = appimage_check(path, trust)
+    p = appimage_check(path, trust, bring=True)
     # Moved into ~/Applications (copied when it can't be moved: a USB drive, somewhere you can't change).
     apps = applications_dir()
-    moved, dest = False, p
+    was = os.path.abspath(os.path.expanduser(path))
+    moved, dest = p != was, p
     if not inside(p, apps):
         os.makedirs(apps, exist_ok=True)
         dest = unique(os.path.join(apps, os.path.basename(p)))
@@ -3426,7 +3464,7 @@ def appimage_menu_add(path, trust=False):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     name = desktop_value(fields.get('Name')) or APPIMAGE_NAME.sub('', os.path.basename(dest))
-    return {'ok': True, 'path': dest, 'moved': moved, 'from': p if moved else '', 'desktop': entry_file, 'name': name,
+    return {'ok': True, 'path': dest, 'moved': moved, 'from': was if moved else '', 'desktop': entry_file, 'name': name,
             'icon': icon}
 
 

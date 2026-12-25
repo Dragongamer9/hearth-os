@@ -57,6 +57,11 @@ class OnTheSystem(unittest.TestCase):
         subprocess.run(['passwd', '-d', 'nopass'], check=True, capture_output=True)
         subprocess.run(['chpasswd'], input=b'withpass:right-one\n', check=True)
 
+    @classmethod
+    def tearDownClass(cls):
+        for name in ('nopass', 'withpass'):
+            subprocess.run(['userdel', '-r', name], capture_output=True)
+
     def check(self, user, typed, process='chk'):
         return subprocess.run(['runuser', '-u', user, '--', 'sh', '-c', command_of(process), user], input=(typed + '\0').encode() if process == 'chk' else b'', capture_output=True)
 

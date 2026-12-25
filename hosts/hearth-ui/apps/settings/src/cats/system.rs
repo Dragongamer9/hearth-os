@@ -108,11 +108,36 @@ impl Ex {
 }
 
 /// A display change waiting to be kept (the mockup's "X Keep these settings"): what to go back to, the screens it's
-/// for, and the seconds left.
+/// for, and the seconds left. They count from when the question can be seen (`shown`), not from the change: a bigger
+/// scale can leave this window larger than the screen, with the question out of sight until it's fitted again.
 pub struct Keep {
     pub prev: Value,
     pub names: Vec<String>,
     pub left: u32,
+    pub shown: bool,
+    /// Seconds waited for that. Never more than LOOK: on a screen gone dark nobody sees anything, and it has to go back.
+    pub waited: u32,
+    /// This window was made to fill the screen for it: going back undoes that too.
+    pub grown: bool,
+}
+
+impl Keep {
+    pub const LOOK: u32 = 10;
+
+    pub fn new(prev: Value, names: Vec<String>) -> Self {
+        Keep { prev, names, left: 15, shown: false, waited: 0, grown: false }
+    }
+
+    /// A second went by: true when it's time to go back.
+    pub fn second(&mut self) -> bool {
+        if !self.shown {
+            self.waited += 1;
+            self.shown = self.waited >= Self::LOOK;
+            return false;
+        }
+        self.left = self.left.saturating_sub(1);
+        self.left == 0
+    }
 }
 
 #[derive(Default)]
@@ -207,6 +232,10 @@ pub enum Msg {
     Keep,
     Revert,
     Tick,
+    /// The display change is on: fit this window to the screen as it is now.
+    Look,
+    /// It fits the screen (so the question can be seen); it had to be made to fill it.
+    Fits(bool, bool),
     Settle,
     Live,
     // About
@@ -675,7 +704,7 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
         let leak = |s: &str| -> &'static str { Box::leak(s.to_string().into_boxed_str()) };
         for part in show.split(',').filter(|x| !x.is_empty()) {
             if part == "keep" {
-                st.keep = Some(Keep { prev: serde_json::json!({"outputs": {}}), names: vec![], left: 15 });
+                st.keep = Some(Keep::new(serde_json::json!({"outputs": {}}), vec![]));
             } else if let Some(k) = part.strip_prefix("open:") {
                 st.open = k.to_string();
             } else if let Some(k) = part.strip_prefix("flag:") {
@@ -836,15 +865,22 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Keep => return display::keep(st),
         Msg::Revert => return display::revert(sh, st, false),
         Msg::Tick => {
-            let done = match st.keep.as_mut() {
-                Some(k) => {
-                    k.left = k.left.saturating_sub(1);
-                    k.left == 0
-                }
-                None => false,
-            };
+            let done = st.keep.as_mut().is_some_and(Keep::second);
             if done {
                 return display::revert(sh, st, true);
+            }
+            if st.keep.as_ref().is_some_and(|k| !k.shown && k.waited > 1) {
+                return display::look();
+            }
+        }
+        Msg::Look => return if st.keep.is_some() { display::look() } else { Task::none() },
+        Msg::Fits(fits, grown) => {
+            if let Some(k) = st.keep.as_mut() {
+                k.grown |= grown;
+                if !k.shown {
+                    k.shown = fits;
+                    return display::to_question();
+                }
             }
         }
         Msg::Settle => {
@@ -1396,6 +1432,22 @@ pub fn mode_name(m: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_seconds_to_keep_a_display_change_count_from_when_the_question_shows() {
+        // 125 % in Settings (Dec 24, 2026): the question was out of sight, and the 15 seconds ran out on it
+        let mut k = Keep::new(serde_json::json!({}), vec![]);
+        for _ in 0..4 {
+            assert!(!k.second());
+        }
+        assert_eq!(k.left, 15);
+        k.shown = true;
+        assert_eq!((0..15).map(|_| k.second()).filter(|x| *x).count(), 1);
+        assert_eq!(k.left, 0);
+        // a screen gone dark: nothing ever shows, and it still goes back by itself
+        let mut k = Keep::new(serde_json::json!({}), vec![]);
+        assert_eq!((0..60).position(|_| k.second()), Some(Keep::LOOK as usize + 14));
+    }
 
     #[test]
     fn the_schedule_is_changed_as_setstartup_does() {

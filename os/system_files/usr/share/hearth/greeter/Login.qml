@@ -39,6 +39,7 @@ Item {
     property string messageKind: ""        // wrong | locked | info | error
     property string prompt: ""             // a second question from PAM (a code, a new password)
     property bool answering: false
+    property bool again: false             // Enter came while a password was being checked: what was typed since is tried next
     property var pendingSecret: null
     property string sessionId: "hearth"
     property bool screenReader: false
@@ -133,8 +134,16 @@ Item {
         view = "users"; closeOsk();
         Nav.current = null; Qt.callLater(() => Nav.ensure(root));
     }
+    // Letters typed while a password is still being checked are the start of the next one (Dec 24, 2026: they were dropped, and
+    // the rest of the right password was then "not right").
+    Timer { id: nextTry; interval: 300; onTriggered: if (!root.busy && root.password !== "") root.signIn() }
+    function refused() {
+        busy = false; pendingSecret = null; answering = false; prompt = "";
+        if (again) { again = false; nextTry.restart(); }
+    }
     function signIn() {
-        if (busy || !user) return;
+        if (busy) { again = password !== ""; return; }
+        if (!user) return;
         if (preview) { say("This is a preview: signing in is off here.", "info"); return; }
         if (answering) {            // PAM asked something more (a code): this answers it
             answering = false; busy = true;
@@ -162,7 +171,7 @@ Item {
                     const s = root.pendingSecret; root.pendingSecret = null;
                     Greetd.respond(s);
                 } else {
-                    root.busy = false; root.answering = true; root.prompt = message; root.showPassword = echoResponse;
+                    root.busy = false; root.again = false; root.password = ""; root.answering = true; root.prompt = message; root.showPassword = echoResponse;
                 }
             } else if (error) {
                 const f = root.friendly(message);
@@ -172,14 +181,17 @@ Item {
             }
         }
         function onAuthFailure(message) {
-            root.busy = false; root.pendingSecret = null; root.password = ""; root.answering = false; root.prompt = "";
+            root.refused();
             const f = root.friendly(message);
             if (root.messageKind === "locked") return;        // keep PAM's lock message
             if (f) root.say(f.text, f.kind);
             else root.say("That password isn't right. Try again.", "wrong");
         }
         function onError(error) {
-            root.busy = false; root.pendingSecret = null; root.password = "";
+            root.refused();
+            // greetd closes a try whose password was wrong by itself and then says it can't be cancelled: what's on the
+            // screen already ("That password isn't right") is the answer.
+            if (root.messageKind === "wrong" || root.messageKind === "locked") return;
             root.say("Couldn't sign in: " + error, "error");
             Greetd.cancelSession();
         }
@@ -224,7 +236,6 @@ Item {
     function closeMenu() { menu = ""; Nav.setLayer(oskOpen ? "osk" : "main", root); }
     function typeText(t) {
         if (view !== "password") { choose(userIndex); }
-        if (busy) return;
         password += t;
         if (messageKind === "wrong") say("");
         if (t.length === 1 && t.toLowerCase() !== t.toUpperCase()) capsLater.restart();

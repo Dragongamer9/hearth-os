@@ -416,6 +416,16 @@ drop_main_output() {
 # again; a newer Session part tries its own), and Steam Game Mode starts at once with the system's gamescope. Hearth
 # Cooler Screen shows the reason, with Try again (which removes the mark). Nothing here changes a setting.
 CGS_FAILED="${XDG_STATE_HOME:-$HOME/.local/state}/hearth/cooler-gamescope-failed"
+# Hearth's gamescope has one more fix: the system's stops ("Assertion `surface' failed") when the keyboard or the pointer
+# goes to a window that has just gone, and Game Mode falls over (Dec 24, 2026). A PC keeps the system's gamescope until
+# that very thing happens to it; from then on (this file) it uses Hearth's, with or without a cooler's screen, by the same
+# rules as above: one that doesn't start or crashes is never used again and the system's comes back at once.
+CGS_FIXED="${XDG_STATE_HOME:-$HOME/.local/state}/hearth/gamescope-no-surface"
+# gamescope ended with code $1: was it that? Reads only what this run wrote ($2: the log's size when it started).
+gs_no_surface_crash() {
+  [ "$1" = 134 ] && [ -f "$GS_LOG" ] || return 1
+  tail -c "+$(( ${2:-0} + 1 ))" "$GS_LOG" 2>/dev/null | tail -n 60 | grep -q -E "wlr_seat_(keyboard|pointer)[a-z_]*: Assertion .*surface"
+}
 cooler_gs_dir() {
   if [ -n "${HEARTH_COOLER_GS_DIR:-}" ]; then echo "$HEARTH_COOLER_GS_DIR"; return 0; fi
   here=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
@@ -458,9 +468,10 @@ cooler_gs_pick() {
   [ -z "${HEARTH_SEAT:-}" ] || return 1
   [ ! -e "${HEARTH_SAFE_GRAPHICS:-/run/hearth/safe-graphics}" ] || return 1
   out="$(cooler_gs_output)"
-  case "$out" in ''|*[!A-Za-z0-9-]*) return 1 ;; esac
+  case "$out" in ''|*[!A-Za-z0-9-]*) out=""; [ -s "$CGS_FIXED" ] || return 1 ;; esac
   dir="$(cooler_gs_dir)"
   if [ ! -x "$dir/gamescope" ] || [ ! -x "$dir/gamescopereaper" ] || [ ! -x "$dir/hearth-cooler-kms" ]; then
+    [ -n "$out" ] || return 1
     log "cooler screen: $out is connected, but Hearth's gamescope isn't here yet (it comes with the Session update); it stays dark in Game Mode"
     return 1
   fi
@@ -473,7 +484,8 @@ cooler_gs_pick() {
     return 1
   fi
   cgs_bin="$dir/gamescope"; cgs_dir="$dir"; cgs_out="$out"
-  log "cooler screen: Hearth's gamescope, with $out leased to the cooler's screen"
+  if [ -n "$out" ]; then log "cooler screen: Hearth's gamescope, with $out leased to the cooler's screen"
+  else log "steam game mode: Hearth's gamescope (the system's stopped here before when a window went away)"; fi
   return 0
 }
 # Hearth's gamescope stopped Game Mode (code $1, what happened $2): never used again (this copy), said for the app.
@@ -1852,6 +1864,7 @@ SHIM
   s_retry=1
   while :; do
   started=$(date +%s)
+  gs_from=$(wc -c <"$GS_LOG" 2>/dev/null || echo 0)
   # What gamescope-session-steam (SteamOS, Bazzite, ChimeraOS) tells Steam, in a subshell so nothing stays for later modes.
   # shellcheck disable=SC2086
   (
@@ -1884,7 +1897,9 @@ SHIM
     fi
     if [ -n "$cgs_bin" ]; then
       # Hearth's gamescope: it leases $cgs_out to the helper; its reaper from the same folder (Steam's PATH is set above)
-      export HEARTH_GAMESCOPE_LEASE="$cgs_out" HEARTH_GAMESCOPE_LEASE_CMD="$cgs_dir/hearth-cooler-kms" PATH="$cgs_dir:$PATH"
+      # (no cooler's screen: nothing is leased)
+      [ -n "$cgs_out" ] && export HEARTH_GAMESCOPE_LEASE="$cgs_out" HEARTH_GAMESCOPE_LEASE_CMD="$cgs_dir/hearth-cooler-kms"
+      export PATH="$cgs_dir:$PATH"
       exec "$cgs_bin" -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg 2>>"$GS_LOG"
     fi
     exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg 2>>"$GS_LOG"
@@ -1893,6 +1908,14 @@ SHIM
   if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
     gsaid="$(tail -n 4 "$GS_LOG" 2>/dev/null | grep -v '^--- ' | tr '\n' ' ' | cut -c1-400)"
     [ -n "$gsaid" ] && log "steam game mode: gamescope's last words: $gsaid"
+  fi
+  # The system's gamescope stopped on a window that had gone: Hearth's, which doesn't, from now on (at once when that was
+  # right away; otherwise Steam Game Mode starts again below, as after any other end).
+  if [ -z "$cgs_bin" ] && [ -z "$shost" ] && command -v gs_no_surface_crash >/dev/null 2>&1 && [ ! -s "$CGS_FIXED" ] && gs_no_surface_crash "$rc" "$gs_from"; then
+    mkdir -p "$(dirname "$CGS_FIXED")" 2>/dev/null
+    date '+%b %-d %Y, %-I:%M %p' >"$CGS_FIXED" 2>/dev/null
+    log "steam game mode: gamescope stopped on a window that had gone; Hearth's gamescope, which goes on, from now on"
+    if [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] && [ -z "$sseat" ] && cooler_gs_pick; then continue; fi
   fi
   # Hearth's gamescope ended with an error right away (its last words are logged just above), or crashed later (an abort or a fault): marked failed, and
   # (when it was right away) Steam Game Mode again at once with the system's gamescope, before anything else is tried.
