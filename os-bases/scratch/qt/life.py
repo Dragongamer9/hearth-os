@@ -655,13 +655,26 @@ def forget():
         pc.click(*b)
         time.sleep(1.5)
         shot('forget-asked-' + name.split()[0])
-        c = pc.find('Cancel', tries=2, left=pc.w * 0.5, top=b[1] + 20, bottom=b[1] + 130)
-        again = c and (c[0] - 78, c[1])      # (Forget is left of it; white on blue isn't always read)
+        # (its buttons aren't always read; the red Forget is a little left of and under the first one, on both pages)
+        again = (b[0] - 73, b[1] + 60) if pc.shows("won't join it", 'won’t join it', 'need its password again') else None
         if check('and it asks once more', again is not None and name in pc.run(SAVED)[0], pc.words[:600]):
             pc.click(*again)
             check('%s is gone' % name, pc.until('! { %s | grep -q "%s"; }' % (SAVED, name), 15), pc.run(SAVED)[0])
             time.sleep(4)
             shot('forgotten-' + name.split()[0])
+
+
+def forgetrust():
+    near()
+    pc.run('nmcli connection add type wifi ifname "*" con-name "Hearth Test" ssid "Hearth Test" autoconnect no wifi-sec.key-mgmt wpa-psk wifi-sec.psk "some old one"')
+    forget()
+
+
+def forgetqml():
+    pc.run('mount --bind /dev/null /bin/hearth-settings-app; pkill -u %s -x quickshell' % ME)
+    time.sleep(23)
+    pc.until('pgrep -u %s -x quickshell' % ME, 40)
+    forgetrust()
 
 
 def baredit():
@@ -1506,7 +1519,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiraw': wifiraw, 'baredit': baredit, 'wifiout': wifiout, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiraw': wifiraw, 'baredit': baredit, 'forgetrust': forgetrust, 'forgetqml': forgetqml, 'wifiout': wifiout, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
