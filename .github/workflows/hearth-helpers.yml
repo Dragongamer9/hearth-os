@@ -56,6 +56,11 @@ jobs:
           w=$(grep -cE '^warning: (unused|function|constant|field|method)' /tmp/build.log || true)
           echo "::notice title=built::$(du -k /tmp/hh/hearth-helpers | cut -f1) KB, $(rustc --version), $w warnings: $(grep -A1 '^warning' /tmp/build.log | grep -vE '^--' | tr '\n' ' ' | cut -c1-1500)"
           ! ldd /tmp/hh/hearth-helpers 2>/dev/null | grep '=>' || { echo "::error title=built::it needs the system's libraries"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-helpers
+          path: /tmp/hh
+          retention-days: 7
       - name: Its own tests
         shell: bash
         run: |
@@ -70,15 +75,10 @@ jobs:
           useradd -m tester; chmod -R a+rX /tmp/hh . ; chmod a+rx "$(dirname "$PWD")"; git config --global --add safe.directory "$PWD"
           mkdir -p /run/user && install -d -o tester -m 700 /run/user/tester
           runuser -u tester -- env PATH=/usr/bin:/bin HOME=/home/tester HEARTH_HELPERS_BIN="$HEARTH_HELPERS_BIN" HEARTH_HELPERS_CRASH_BIN="$HEARTH_HELPERS_CRASH_BIN" PYTHONDONTWRITEBYTECODE=1 \
-            python3 -m unittest discover -s hosts/hearth-helpers/test -p 'test_*.py' -v > /tmp/pair.log 2>&1; rc=$?
-          cat /tmp/pair.log; grep '^::notice' /tmp/pair.log
+            python3 -m unittest discover -s hosts/hearth-helpers/test -p 'test_*.py' -v > /tmp/pair.log 2>&1 && rc=0 || rc=$?
+          cat /tmp/pair.log; grep '^::notice' /tmp/pair.log || true
           if [ $rc != 0 ]; then awk '/^(ERROR|FAIL):/{if (b) print b; b=$0; n=0; next} b && n++<45 {b=b "%0A" $0} END{print b}' /tmp/pair.log | head -40 | while IFS= read -r l; do printf '::error title=side by side::%s\n' "$(printf %s "$l" | cut -c1-3800)"; done; exit 1; fi
           echo "::notice title=side by side::$(tail -3 /tmp/pair.log | tr '\n' ' ')"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hearth-helpers
-          path: /tmp/hh
-          retention-days: 7
 
   # A real kernel's /dev/uinput: keyboards, mice and controllers are made, and both programs read them.
   devices:
@@ -99,8 +99,8 @@ jobs:
         shell: bash
         run: |
           sudo env HEARTH_HELPERS_BIN="$HEARTH_HELPERS_BIN" HEARTH_HELPERS_CRASH_BIN="$HEARTH_HELPERS_CRASH_BIN" PYTHONDONTWRITEBYTECODE=1 \
-            /usr/bin/python3 -m unittest discover -s hosts/hearth-helpers/test -p 'devices_*.py' -v > /tmp/dev.log 2>&1; rc=$?
-          cat /tmp/dev.log; grep '^::notice' /tmp/dev.log
+            /usr/bin/python3 -m unittest discover -s hosts/hearth-helpers/test -p 'devices_*.py' -v > /tmp/dev.log 2>&1 && rc=0 || rc=$?
+          cat /tmp/dev.log; grep '^::notice' /tmp/dev.log || true
           if [ $rc != 0 ]; then awk '/^(ERROR|FAIL):/{if (b) print b; b=$0; n=0; next} b && n++<45 {b=b "%0A" $0} END{print b}' /tmp/dev.log | head -40 | while IFS= read -r l; do printf '::error title=devices::%s\n' "$(printf %s "$l" | cut -c1-3800)"; done; exit 1; fi
           echo "::notice title=devices::$(tail -3 /tmp/dev.log | tr '\n' ' ')"
       - name: Memory, start time, processor at rest
