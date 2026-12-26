@@ -92,6 +92,27 @@ class SteamModeSession(unittest.TestCase):
         self.assertEqual(self.read('nimbus-next'), 'desktop', "Desktop Mode, never Hearth's archived Game Mode")
         self.assertIn("isn't installed", self.read('hearth-steam-mode-failed'))
 
+    def test_no_steam_says_to_get_it_where_the_store_has_it(self):
+        # Hearth from scratch: Steam isn't in the system, the Hearth Store's Steam page gets it from Valve. Debian keeps its words.
+        f = os.path.join(self.tmp, 'steam-from-valve')
+        open(f, 'w').close()
+        env = {'HEARTH_STEAM_FROM_STORE': f}
+        self.run_mode(env)
+        self.assertIn("isn't installed", self.read('hearth-steam-mode-failed'), 'no gamescope either: getting Steam would not help')
+        self.fake('gamescope', 'exit 0')
+        self.run_mode(env)
+        self.assertEqual(self.read('nimbus-next'), 'desktop')
+        said = self.read('hearth-steam-mode-failed')
+        self.assertIn('Get it in the Hearth Store', said)
+        qml = (ROOT / 'hosts/linux/desktop/shell/SteamFallback.qml').read_text()
+        self.assertTrue(re.search(re.search(r'noSteam: /(.*?)/\.test\(reason\)', qml).group(1), said), "the card knows the session's own words")
+        self.assertIn('Quickshell.execDetached(["hearth-store-app", "--app", "steam"])', qml)
+        ran = os.path.join(self.tmp, 'ran')
+        self.fake('gamescope', 'echo yes >%s' % ran)
+        self.fake('steam', 'exit 0')
+        self.run_mode(env)
+        self.assertTrue(os.path.exists(ran), 'got since: Game Mode starts')
+
     def test_no_gamescope_falls_back(self):
         self.fake('steam', 'exit 0')
         self.run_mode()

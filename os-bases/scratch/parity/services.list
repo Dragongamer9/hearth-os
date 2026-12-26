@@ -1,0 +1,156 @@
+# Hearth's own services and timers, as Hearth OS on Debian has them (os/system_files and os-bases/peppermint/build.sh, read by units.py),
+# and what becomes of each here. Put in by ../parts.d/59-hearth-services.sh; one that isn't on this list stops ../../../hosts/linux/test/test_scratch_parity.py.
+#   on NAME      put in, and starts by itself, as on Debian
+#   there NAME   put in, and starts when something asks for it (a switch in Settings, the desktop, the G15 being plugged in)
+#   part NN NAME another part puts it in (../parts.d/NN-*.sh, maybe on another helper's branch still)
+#   no NAME      not here: why
+#   stick NAME   besides: never when Hearth runs from the USB stick, and why (../PARITY.md, "From the USB stick")
+# The PC's own (as root)
+on hearth-memory.service          Settings › Memory: your choice of packed memory, swap file and how early it starts, at every start
+on hearth-memguard.service        a program that takes all the memory is stopped before the PC freezes
+on hearth-diskguard.service       2 GB set aside, given back when the drive is full
+on hearth-gamecores.service       processor cores kept for games, only when you chose that
+on hearth-app-rules.service       a program's limits (Task Manager), only when you set one
+on hearth-screen-psr.service      Settings › Display › Screen power saving (Intel laptops)
+no hearth-hwset.service           hardware-settings (part 60) does the same
+no hearth-bluetooth-labels.service      Fedora's (SELinux)
+no hearth-boot-first.service      hearth-boot and hearth-install look after the PC's start-up list
+no hearth-boot-good.service       hearth-init keeps an update only once the desktop is on the screen
+no hearth-boot-guard.service      hearth-boot goes back by itself
+no hearth-boot-guard-refresh.service    the same
+no hearth-boot-guard-refresh.path       the same
+no hearth-bls-grub.service        GRUB; hearth-boot here
+no hearth-bls-grub-refresh.service      the same
+no hearth-bls-grub-refresh.path         the same
+no hearth-clean-install.service   moving from Debian is hearth-install's
+no hearth-flatpak-setup.service   flatpak (part 50) does the same
+no hearth-game-card@.service      hearth-drives opens the card and has Steam told
+no hearth-greeter-pad.service     hearth-stage starts it with the login screen
+no hearth-greetd.service          login (part 30)
+no hearth-login-fallback.service  hearth-login has its own ways back
+no hearth-login-select.service    the same
+no hearth-login-wait.service      the same
+no hearth-login-watch.service     the same
+no hearth-groups.service          hearth-people gives a new person their groups
+no hearth-home-repair.service     a fault of Debian's image updates; the home folder is on a partition of its own here
+no hearth-hosts.service           hearth-sys writes the PC's name
+no hearth-hosts.path              the same
+no hearth-machine-fit.service      hearth-init and hearth-devices do a Chromebook's sound and touch (part 60), and Handheld Daemon starts on a handheld only
+no hearth-oem-account.service     the first start's page makes the account
+no hearth-recovery.service        Recovery is hearth-boot's menu here
+no hearth-scrub.service           Btrfs only; the data partition is ext4 here, checked at every start
+no hearth-scrub.timer             the same
+no hearth-snapshots.service       Btrfs only: snapshots of your files aren't here (restore points and backups are)
+no hearth-snapshots.timer         the same
+no hearth-seat@.service           several players' own screens: archived on Debian too
+no hearth-seat@.path              the same
+no hearth-side-game@.service      a game for a second person beside yours: not here yet
+no hearth-unlock.service          Debian packages over the system
+no hearth-unlock-good.service     the same
+no hearth-unlock-ldcache.service  the same
+no hearth-unlock-reapply.service  the same
+no hearth-unlock-units.service    the same
+no hearth-update-mirror.socket    bootc's downloads
+no hearth-update-mirror@.service  the same
+no nimbus-autologin.service       hearth-login reads /etc/hearth/signin.json
+part 52 hearth-decky@.service
+part 57 hearth-ai-share-firewall.service
+part 57 hearth-ai-share-firewall.timer
+part 57 hearth-dns-client.service
+part 57 hearth-home-server-alerts.service
+part 57 hearth-home-server-alerts.timer
+part 57 hearth-home-server-backup.service
+part 57 hearth-home-server-backup.timer
+part 57 hearth-home-server-power.service
+part 57 hearth-home-server-power.timer
+part 57 hearth-home-server-receive.service
+part 57 hearth-home-server-receive.timer
+part 57 hearth-home-server-services.service
+part 57 hearth-home-server-services.timer
+part 57 hearth-home-server-snapshots.service
+part 57 hearth-home-server-snapshots.timer
+part 57 hearth-home-server-wake.service
+part 57 hearth-home-server-wake.timer
+part 57 hearth-jellyfin.service
+part 57 hearth-jellyfin.timer
+part 57 hearth-lancache.service
+part 57 hearth-ollama.service
+part 57 hearth-ollama.timer
+part 57 hearth-remote-desktop-firewall.service
+part 57 hearth-server-dns-start.service
+part 57 hearth-server-dns-watch.service
+part 57 hearth-server-dns.service
+part 57 hearth-server-dns.timer
+part 57 hearth-server-rules-fans.service
+part 57 hearth-server-rules.service
+part 57 hearth-server-rules.timer
+# Yours, once you're signed in
+there hearth-app-history.service
+on hearth-app-history.timer       Task Manager › App history
+there hearth-net-today.service
+on hearth-net-today.timer         how much you downloaded today
+there hearth-restore-points.service
+on hearth-restore-points.timer    a restore point after an update, and weekly
+there hearth-claude-update.service
+on hearth-claude-update.timer     Claude Desktop's updates, once it's here
+there hearth-counter.service
+on hearth-counter.timer           Settings › About › Privacy › Count me in the player count
+there hearth-files-autoconnect.service
+on hearth-files-autoconnect.timer Files' shared folders that connect by themselves
+there hearth-disks-health.service
+on hearth-disks-health.timer      Disks tells you when a drive starts to fail
+there hearth-saves-auto.service
+on hearth-saves-auto.timer        Saves' backup, when you set one
+on hearth-connect.service         Phone link, once it's on
+on hearth-mods-remount.service    your mods over their games again after a restart
+on hearth-disc-notify.service     a DVD or CD put in
+there hearth-search.service       the file index behind the app menu's search
+there hearth-briefcase-sync.service
+there hearth-g15.service
+there hearth-remap.service
+there hearth-mouse.service
+there hearth-lights.service
+there hearth-openrgb.service
+no hearth-oem-notice.service      the first start's page
+no hearth-login-notice.service    Debian's login screen going back to SDDM
+no hearth-seat-sunshine.service   several players' own screens: archived
+part 50 hearth-link.service
+part 50 hearth-time.service
+part 50 hearth-store-check.service
+part 50 hearth-store-check.timer
+part 52 hearth-plugin-updates.service
+part 52 hearth-plugin-updates.timer
+part 57 hearth-ai-share.service
+part 57 hearth-colibri.service
+part 57 hearth-colibri.timer
+part 57 hearth-comfyui.service
+part 57 hearth-comfyui.timer
+part 57 hearth-home-assistant.service
+part 57 hearth-home-assistant.timer
+part 57 hearth-home-server-web.service
+part 57 hearth-kokoro.service
+part 57 hearth-kokoro.timer
+part 57 hearth-nextcloud.service
+part 57 hearth-nextcloud.timer
+part 57 hearth-server-mode-web.service
+part 57 hearth-taildrop.service
+part 57 hearth-vaultwarden.service
+part 57 hearth-vaultwarden.timer
+part 57 hearth-vnc.service
+part 57 hearth-voice-studio.service
+part 57 hearth-voice-studio.timer
+# From the USB stick: nothing that writes, makes a swap file, opens, trims, checks or repairs anything by itself
+stick hearth-memory.service             it can turn on a swap file; every start makes packed memory anyway (zram-start)
+stick hearth-memguard.service           it makes a swap file to pause a program
+stick hearth-diskguard.service          it sets 2 GB aside on the drive
+stick fstrim.service                    it tells a drive what's free
+stick hearth-disks-health.service       it asks drives how they are
+stick hearth-saves-auto.service         it writes backups, to another drive too
+stick hearth-restore-points.service     it writes restore points
+stick hearth-files-autoconnect.service  it opens other PCs' folders
+stick hearth-mods-remount.service       it lays files over a game's folder, wherever that is
+stick hearth-briefcase-sync.service     it writes to the other copy, wherever that is
+stick hearth-search.service             it reads every file and writes an index
+stick hearth-app-history.service        it writes every 5 minutes
+stick hearth-net-today.service          it writes every minute
+stick hearth-claude-update.service      it downloads

@@ -16,7 +16,7 @@ mkdir -p "$root"/usr/{libexec/hearth,lib/tmpfiles.d,lib/systemd/system,lib/udev/
 cargo test -q --manifest-path "$pr/handy/Cargo.toml" --target-dir "$out/target-test" -- --test-threads=1
 cargo build --release --manifest-path "$pr/handy/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
 install -m755 "$out/target/x86_64-unknown-linux-musl/release/hearth-handy" "$root/bin/hearth-handy"
-for n in ddcutil cec-ctl boltctl usbguard lsusb scanimage zbarimg hunspell wrestool icotool gcore mokutil dmidecode ethtool hdparm orca; do ln -sfn hearth-handy "$root/bin/$n"; done
+for n in ddcutil cec-ctl boltctl usbguard lsusb scanimage zbarimg heif-dec heif-convert hunspell wrestool icotool gcore mokutil dmidecode ethtool hdparm orca; do ln -sfn hearth-handy "$root/bin/$n"; done
 install -m644 "$pr/data/60-hearth-programs.rules" "$root/usr/lib/udev/rules.d/"
 install -m644 "$pr/data/usb-printers.service" "$root/etc/hearth/services/"
 pr_size "small ones"

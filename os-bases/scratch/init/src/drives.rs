@@ -294,6 +294,12 @@ pub fn read_start(dev: &str) -> Option<Vec<u8>> {
     Some(b)
 }
 
+/// A memory card in the PC's own reader (a handheld's microSD card), not storage that's built in the same way.
+pub fn is_card(dev: &str) -> bool {
+    let name = dev.trim_start_matches("/dev/");
+    name.starts_with("mmcblk") && name.contains('p') && std::fs::read_to_string(format!("/sys/class/block/{name}/../device/type")).is_ok_and(|t| t.trim() == "SD")
+}
+
 /// How a file system is opened for a person. Windows' and cameras' file systems don't know Linux's owners, so everything
 /// on them is that person's (others may read); Linux's own keep the owners written on them.
 pub fn mount_options(kind: &str, uid: u32, gid: u32) -> String {

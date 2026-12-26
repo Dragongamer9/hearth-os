@@ -2,3 +2,6 @@
 after = dbus, pipewire
 run = /bin/wireplumber
 restart = always
+# (it only watches files of its own; asking GVfs for that kept two more programs running)
+env = GIO_USE_VFS=local
+env = GIO_MODULE_DIR=/usr/share/empty

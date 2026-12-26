@@ -260,7 +260,12 @@ def files():
     p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.3)
     if p:
         pc.scroll(p[0], p[1], 3)
-        p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.2) or p
+        # (the list still moves after the wheel, and it was clicked where the stick had been: Program Files' menu came. Where it is twice.)
+        for _ in range(6):
+            was, p = p, pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.2) or p
+            if abs(p[1] - was[1]) < 4:
+                break
+            time.sleep(1)
         say('the stick is at %d %d in the list' % p)
         pc.click(p[0], p[1], 'right')
         time.sleep(1.5)

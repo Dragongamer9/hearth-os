@@ -78,6 +78,10 @@ pub fn person_folders(person: &Path) -> Vec<String> {
         if std::fs::write(&new, "NIMBUS_START_MODE=desktop\n").is_ok() {
             let _ = std::fs::rename(&new, hearths.join("session.conf"));
         }
+        let file = person.join(MANTELS);
+        if !file.exists() && file.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) {
+            let _ = std::fs::write(file, FIRST);
+        }
     }
     // AppData is hidden, as on Windows (shown with hidden files on).
     if !person.join(".hidden").exists() {
@@ -86,12 +90,18 @@ pub fn person_folders(person: &Path) -> Vec<String> {
     said
 }
 
+/// Mantel's settings file, and what somebody new starts with: the same as on Debian (os/system_files/etc/skel). Keeping what you copy is off
+/// until you turn it on.
+const MANTELS: &str = ".local/share/nimbus/desktop.json";
+const FIRST: &str = include_str!("../../../../os/system_files/etc/skel/.local/share/nimbus/desktop.json");
+
 /// "Ask, and when it wakes up too" picked while making the account: Mantel's own setting for it (Settings, Signing in), in a
-/// settings file nobody has yet. One that's there is never touched.
+/// settings file nobody has changed yet. Any other is never touched.
 pub fn lock_on_wake(person: &Path) {
-    let file = person.join(".local/share/nimbus/desktop.json");
-    if !file.exists() && file.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) {
-        let _ = std::fs::write(file, "{\n  \"lockOnWake\": true\n}\n");
+    let file = person.join(MANTELS);
+    let first = std::fs::read_to_string(&file).map_or(!file.exists(), |t| t == FIRST);
+    if first && file.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) {
+        let _ = std::fs::write(file, FIRST.replacen('{', "{\n  \"lockOnWake\": true,", 1));
     }
 }
 
@@ -257,9 +267,11 @@ mod tests {
         std::fs::write(&conf, "NIMBUS_START_MODE=game\n").unwrap();
         person_folders(&p);
         assert_eq!(std::fs::read_to_string(&conf).unwrap(), "NIMBUS_START_MODE=game\n", "what you picked stays");
-        lock_on_wake(&p);
         let mine = p.join(".local/share/nimbus/desktop.json");
-        assert_eq!(serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&mine).unwrap()).unwrap()["lockOnWake"], true);
+        let said = || serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&mine).unwrap()).unwrap();
+        assert!(said()["clipboardHistory"] == false && said()["defaults"] == 2, "as on Debian");
+        lock_on_wake(&p);
+        assert!(said()["clipboardHistory"] == false && said()["lockOnWake"] == true);
         std::fs::write(&mine, "not json").unwrap();
         lock_on_wake(&p);
         assert_eq!(std::fs::read_to_string(&mine).unwrap(), "not json", "a settings file that's there is left alone");

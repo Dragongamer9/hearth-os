@@ -45,7 +45,7 @@ fn asked() -> Value {
     let stdin = std::io::stdin().as_fd().try_clone_to_owned().map(std::fs::File::from).ok();
     match stdin.and_then(|f| typed(f, Duration::from_secs(20))) {
         Some(v) => v,
-        None => answer(json!({"error": NOTHING_CAME}), 1),
+        None => answer(json!({"error": NOTHING_CAME, "lost": true}), 1),
     }
 }
 
@@ -103,6 +103,10 @@ fn first(etc: &Path, users: &Path) -> ! {
         mode = "start".into();
     }
     let new = New { name: s("name"), full: s("full").trim().to_string(), password: s("password"), admin: true };
+    // (the first page and the installer never send one without a name: then it isn't the person's to put right)
+    if new.name.is_empty() {
+        answer(json!({"error": NOTHING_CAME, "lost": true}), 1);
+    }
     let p = match accounts::add(etc, &new) {
         Ok(p) => p,
         Err(e) => answer(json!({"error": e}), 1),

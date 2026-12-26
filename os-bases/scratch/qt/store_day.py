@@ -305,6 +305,8 @@ def store_parts(d):
         t, c = d.session('hearth-part install hearth-task-manager %s "%s" %s %s %s' % (op['version'], op['url'], op['sha256'], op['os'], op['path']), 200)
         now = 'cat %s/hearth-task-manager/part.json' % APPS
         d.check('the older one is in', c == 0 and op['version'] in root(d, now)[0], t[-300:])
+        # (Hearth Link in the system is often newer than the live list's; here it counts as an old one, so there's always one to bring)
+        root(d, """sed 's/"hearth-link": *"[0-9.]*"/"hearth-link": "1.18.1"/' /usr/share/hearth/store/also-for.json > /tmp/also.json; chmod 644 /tmp/also.json; mount --bind /tmp/also.json /usr/share/hearth/store/also-for.json""")
         pc.point(pc.w * 0.3, pc.h * 0.5)
         t, c = d.session('hearth-store-app --update-all', 500)
         pc.point(pc.w * 0.5, pc.h * 0.5)

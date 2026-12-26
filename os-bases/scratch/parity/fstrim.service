@@ -1,0 +1,8 @@
+[Unit]
+Description=Tells an SSD which space is free
+
+[Service]
+Type=oneshot
+# (only Hearth's own files' partition: another system's drive is never touched by itself)
+ExecStart=-/bin/fstrim --quiet-unsupported --verbose /data
+Nice=19

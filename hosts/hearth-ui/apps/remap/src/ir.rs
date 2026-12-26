@@ -565,6 +565,24 @@ pub fn write_preset(device: &str, preset: &str, maps: Vec<Value>, kept: &[Value]
     hearth_ui::settings_file::write_bytes(&p, &bytes, is_array).map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// The names of keys (X's: "Return", "Shift_L") and their numbers, where they are on a US keyboard.
+const KEYS: &str = include_str!("../keys.json");
+
+/// What Input Remapper's own window makes the first time it's opened, and its service needs. config.json: without it every start was refused,
+/// and its control said "Done" all the same. xmodmap.json: without it no key had a name, so nothing typed anything. Made once; what's there
+/// is never touched.
+fn known_to_the_service() -> Result<(), String> {
+    std::fs::create_dir_all(ir_dir()).map_err(|e| e.to_string())?;
+    let keys: Value = serde_json::from_str(KEYS).map_err(|e| e.to_string())?;
+    for (name, v) in [("config.json", json!({"version": "2.1.1", "autoload": {}})), ("xmodmap.json", keys)] {
+        let f = ir_dir().join(name);
+        if std::fs::symlink_metadata(&f).is_err() {
+            hearth_ui::settings_file::write_json(&f, &v).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
 /// Input Remapper's own keystroke time (its config.json, macros.keystroke_sleep_ms; 10 ms when it isn't set).
 pub fn keystroke_ms() -> u32 {
     let v: Value = std::fs::read(ir_dir().join("config.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
@@ -609,7 +627,24 @@ pub fn control(args: &[&str]) -> Result<(), String> {
     if o.ok { Ok(()) } else { Err(o.why()) }
 }
 pub fn start(device: &str, preset: &str) -> Result<(), String> {
-    control(&["--command", "start", "--device", device, "--preset", preset])
+    if std::env::var("HEARTH_REMAP_FIXTURE").is_ok() {
+        return Ok(());
+    }
+    known_to_the_service()?;
+    control(&["--command", "start", "--device", device, "--preset", preset])?;
+    // (its control says "Done" whatever came of it: what it really does is asked)
+    let mut now = String::new();
+    for _ in 0..30 {
+        now = state(device);
+        if now == "RUNNING" {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Err(match now.as_str() {
+        "NO_GRAB" => format!("another program holds {device}: close it and turn the profile on again"),
+        _ => format!("Input Remapper didn't turn {preset} on for {device}: unplug it, plug it in again and try once more"),
+    })
 }
 pub fn stop(device: &str) -> Result<(), String> {
     control(&["--command", "stop", "--device", device])
@@ -717,6 +752,17 @@ mod tests {
         }
         assert_eq!(out_words(&ch[4].out, |_| String::new()), "Ctrl + 1 · 2 · 3 · 4");
         assert_eq!(out_words(&ch[5].out, |_| String::new()), "F12 (screenshot)");
+        // Its service knows the person's folder only by this file, and one that's there stays as it is.
+        known_to_the_service().unwrap();
+        let conf = dir.join("input-remapper-2/config.json");
+        assert!(serde_json::from_slice::<Value>(&std::fs::read(&conf).unwrap()).unwrap()["version"].is_string());
+        let keys: Value = serde_json::from_slice(&std::fs::read(dir.join("input-remapper-2/xmodmap.json")).unwrap()).unwrap();
+        for k in ["Return", "Shift_L", "Control_L", "F12", "a", "1", "slash", "space", "BackSpace", "Super_L"] {
+            assert!(keys[k].is_u64(), "{k} has a number");
+        }
+        std::fs::write(&conf, "{\"macros\": {\"keystroke_sleep_ms\": 20}}").unwrap();
+        known_to_the_service().unwrap();
+        assert_eq!(keystroke_ms(), 20);
         let _ = std::fs::remove_dir_all(dir);
     }
 

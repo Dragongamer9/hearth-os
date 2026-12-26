@@ -25,6 +25,18 @@ judge() { # name, exit code, log
 C=/usr/share/hearth/checks.d/games
 for b in 64 32; do me $C/vkdraw$b > $D/back/vkdraw$b.log 2>&1; judge "Vulkan draws, $b-bit" $? $D/back/vkdraw$b.log; done
 me vulkaninfo --summary > $D/back/vulkaninfo.log 2>&1; judge "vulkaninfo" $? $D/back/vulkaninfo.log
+# MangoHud's layer goes into a program that asks for it, of both kinds, and its preload for OpenGL finds the right one by itself
+for b in 64 32; do
+  me MANGOHUD=1 MANGOHUD_CONFIG=fps_only VK_LOADER_DEBUG=layer $C/vkdraw$b > $D/back/mangohud$b.log 2>&1; c=$?
+  [ $c = 0 ] && grep -q "Insert instance layer.*[Mm]ango[Hh]ud" $D/back/mangohud$b.log && grep -q "/usr/lib$([ $b = 32 ] && echo 32)/mangohud/libMangoHud.so" $D/back/mangohud$b.log; judge "MangoHud is in a $b-bit Vulkan program" $? $D/back/mangohud$b.log
+done
+for p in $C/hello32 /bin/true; do me mangohud $p > $D/back/mangohud-gl.log 2>&1; [ $? = 0 ] && ! grep -q "cannot be preloaded" $D/back/mangohud-gl.log; judge "mangohud $(basename $p)" $? $D/back/mangohud-gl.log; done
+# GameMode: your message bus starts it when a game asks, and it knows the game is gone afterwards
+# (a program that uses the system's C library, as games do: Hearth's own sleep and sh are whole by themselves, nothing can be put into them)
+me gamemoderun python3 -c 'import time; time.sleep(8)' > $D/back/gamemode-run.log 2>&1 & g=$!
+sleep 3; { me gamemoded -s; me gamemodelist; cat $D/back/gamemode-run.log; } > $D/back/gamemode.log 2>&1; grep -q 'gamemode is active' $D/back/gamemode.log; judge "GameMode is on while a game runs" $? $D/back/gamemode.log; wait $g
+sleep 1; me gamemoded -s > $D/back/gamemode-after.log 2>&1; grep -q 'gamemode is inactive' $D/back/gamemode-after.log; judge "and off after it" $? $D/back/gamemode-after.log
+me LD_PRELOAD=libgamemodeauto.so.0 $C/hello32 > $D/back/gamemode32.log 2>&1; [ $? = 0 ] && ! grep -q 'cannot be preloaded' $D/back/gamemode32.log; judge "GameMode's 32-bit half" $? $D/back/gamemode32.log
 # gamescope with a program in it, without a screen
 chmod 666 /dev/udmabuf
 if [ -x /bin/Xwayland ]; then
@@ -64,6 +76,7 @@ getent hosts client-update.steamstatic.com > $D/back/network.log 2>&1; judge "th
 if [ -x /bin/Xwayland ] && [ -x /bin/tar ]; then
   me mkdir -p $H/.cache/hearth/steam; me cp $D/t/steam-launcher.tar.gz $H/.cache/hearth/steam/
   me hearth-steam get > $D/back/steam-get.log 2>&1; judge "Steam is set up (hearth-steam get)" $? $D/back/steam-get.log
+  grep -q '"percent": 100' $D/back/steam-get.log; judge "and it says how far it is" $? $D/back/steam-get.log
   # $1: the window waited for, $2: its picture's name, the rest: Steam's options
   cat > /tmp/steam-try.sh <<S
 # (no graphics card with Vulkan for Steam in here, which its box would have to bring along: gamescope's Vulkan layer stays out)
@@ -73,18 +86,29 @@ picture() { if [ -n "\$GAMESCOPE_WAYLAND_DISPLAY" ]; then gamescopectl screensho
 hearth-steam run -cef-disable-gpu -nobreakpad "\$@" >> $D/back/steam.log 2>&1 & p=\$!
 s=0; while [ \$s -lt 60 ]; do sleep 10; s=\$((s+1)); $C/xnames > $D/back/windows-\$pic.txt 2>&1
   { echo "-- \$pic \$((s*10)) s"; cat $D/back/windows-\$pic.txt; } >> $D/back/steam-steps.log
-  if grep -q "shown \$want" $D/back/windows-\$pic.txt; then sleep 30; picture \$pic; echo "SHOWN \$want after \$((s*10)) s"; break; fi
+  if grep -q "shown \$want" $D/back/windows-\$pic.txt; then hearth-steam status > $D/back/status-open.txt; sleep 30; picture \$pic; echo "SHOWN \$want after \$((s*10)) s"; break; fi
   kill -0 \$p 2>/dev/null || { echo "Steam ended by itself after \$((s*10)) s"; break; }
 done
 [ -e $D/back/\$pic.ppm ] || [ -e $D/back/\$pic.png ] || picture \$pic-at-the-end
 hearth-steam run -shutdown; n=0; while [ \$n -lt 20 ] && kill -0 \$p 2>/dev/null; do sleep 1; n=\$((n+1)); done
 S
+  # Decky Loader beside the real Steam, as in Game Mode (nimbus-session starts it the same way, and Steam's flag for it is set first):
+  # Steam has to come up the same.
+  me mkdir -p $H/homebrew; me touch $H/.steam/steam/.cef-enable-remote-debugging; systemctl start hearth-decky@player.service
   me DISPLAY=$X timeout 800 /bin/sh /tmp/steam-try.sh "Sign in to Steam" steam-sign-in > $D/back/steam-try.log 2>&1
   grep -q '^SHOWN Sign in to Steam' $D/back/steam-try.log; judge "Steam updates itself and reaches its sign-in window" $? $D/back/steam-try.log
+  grep -q '"running": true' $D/back/status-open.txt; judge "hearth-steam says Steam is open while it is" $? $D/back/status-open.txt
+  systemctl is-active hearth-decky@player.service > $D/back/decky.log 2>&1; c=$?; cat /run/log/hearth-decky@player.log >> $D/back/decky.log; judge "Decky Loader runs beside Steam" $c $D/back/decky.log
+  grep -iE 'inject|connect|sharedjs|tab' $D/back/decky.log | tail -5 | cut -c1-250 | sed 's/^/GAMES said by Decky: /'
+  # Every 32-bit file of Steam's and Proton's: is what it's linked to here?
+  python3 /usr/share/hearth/libs32.py $H/.local/share/Steam /usr/share/hearth/proton > $D/back/libs32.log 2>&1; judge "the 32-bit libraries Steam and Proton are linked to are all here" $? $D/back/libs32.log; sed 's/^/GAMES libs32: /' $D/back/libs32.log | cut -c1-1500
   # Steam looks for missing 32-bit libraries at each start; a complaint is a window in the way of whoever starts it
   L=$H/.local/share/Steam/logs/console-linux.txt; { [ -s $L ] && ! grep -A2 'missing the following' $L; } > $D/back/steam-libraries.log 2>&1; judge "Steam misses no library" $? $D/back/steam-libraries.log
   me timeout 800 gamescope --backend headless -W 1280 -H 800 --xwayland-count 2 -e -- /bin/sh /tmp/steam-try.sh "Steam Big Picture Mode" steam-big-picture -gamepadui > $D/back/steam-gamescope.log 2>&1
   grep -q '^SHOWN Steam Big Picture Mode' $D/back/steam-gamescope.log; judge "Steam's big screen in gamescope (Game Mode)" $? $D/back/steam-gamescope.log
+  # Off again: Steam goes, what's yours stays (never while it's open).
+  me mkdir -p $H/.local/share/Steam/steamapps; me touch $H/.local/share/Steam/steamapps/mine; systemctl stop hearth-decky@player.service
+  me hearth-steam remove > $D/back/steam-remove.log 2>&1; c=$?; [ $c = 0 ] && [ ! -e $H/.local/share/Steam/steam.sh ] && [ -e $H/.local/share/Steam/steamapps/mine ] && me hearth-steam status | grep -q '"installed": false'; judge "hearth-steam remove takes Steam off and leaves the games" $? $D/back/steam-remove.log
   echo "its windows:"; cat $D/back/windows-*.txt; tail -40 $D/back/steam.log | cut -c1-250; cp $H/.local/share/Steam/logs/*.txt $D/back/ 2>/dev/null
   ls $H/.local/share/Steam/config/loginusers.vdf 2>/dev/null && say "BAD a Steam account is here: there must never be one"
 else say "SKIP Steam: this system has no Xwayland or tar yet"; fi

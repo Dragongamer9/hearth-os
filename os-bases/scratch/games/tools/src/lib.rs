@@ -5,10 +5,11 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// One line for whoever shows it (the Hearth Store's page), as JSON: {"percent": 40, "text": "..."}.
+/// One line for whoever shows it (the Hearth Store's page), as JSON: {"percent": 40, "text": "..."}. Nobody reading any more (the
+/// Store was closed) stops nothing: println! would end the program there, with Steam half set up.
 pub fn progress(percent: u32, text: &str) {
-    println!("{{\"percent\": {percent}, \"text\": \"{}\"}}", escape(text));
-    let _ = std::io::stdout().flush();
+    let mut o = std::io::stdout();
+    let _ = writeln!(o, "{{\"percent\": {percent}, \"text\": \"{}\"}}", escape(text)).and_then(|_| o.flush());
 }
 
 pub fn escape(s: &str) -> String {
@@ -25,22 +26,46 @@ pub fn escape(s: &str) -> String {
     o
 }
 
-/// Downloads `url` to `to`, going on from where an earlier try stopped, and checks it. The error is in plain words.
-pub fn download(url: &str, to: &Path, sha256: &str, what: &str) -> Result<(), String> {
+/// Downloads `url` to `to`, going on from where an earlier try stopped, and checks it. The error is in plain words. `far`: told how
+/// many bytes are here, while it goes.
+pub fn download(url: &str, to: &Path, sha256: &str, what: &str, far: impl Fn(u64)) -> Result<(), String> {
     if sha256_of(to).as_deref() == Some(sha256) {
         return Ok(());
     }
     let part = to.with_extension("part");
-    let ok = Command::new("curl")
+    let mut curl = Command::new("curl")
         .args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--retry", "3", "--connect-timeout", "30", "-C", "-", "-o"])
         .arg(&part)
         .arg(url)
         .stdin(Stdio::null())
-        .status()
-        .map_err(|e| format!("{what} can't be downloaded: this system has no curl ({e})"))?
-        .success();
-    if !ok {
-        return Err(format!("{what} couldn't be downloaded. Check that you're online, then try again."));
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("{what} can't be downloaded: this system has no curl ({e})"))?;
+    let mut said = 0;
+    let ended = loop {
+        match curl.try_wait() {
+            Ok(Some(s)) => break s,
+            Ok(None) => {}
+            Err(e) => return Err(format!("{what}'s download stopped ({e}). Try again.")),
+        }
+        let here = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+        if here != said {
+            said = here;
+            far(here);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    };
+    if !ended.success() {
+        return Err(match ended.code() {
+            Some(23) => format!("{what} couldn't be saved: there isn't enough space on this PC. Free some up, then try again."),
+            // A server that can't go on from the middle: what's here is dropped, so the next try starts over.
+            Some(33 | 36) => {
+                let _ = std::fs::remove_file(&part);
+                format!("{what}'s download couldn't go on from where it stopped. Try again.")
+            }
+            Some(22) => format!("Valve's server doesn't have {what}'s download right now. Try again later."),
+            _ => format!("{what} couldn't be downloaded. Check that you're online, then try again."),
+        });
     }
     match sha256_of(&part) {
         Some(got) if got == sha256 => std::fs::rename(&part, to).map_err(|e| format!("{what} couldn't be saved: {e}")),
@@ -108,8 +133,8 @@ mod tests {
         std::fs::write(&f, "hello").unwrap();
         // already there and right: nothing is downloaded (the address isn't one)
         let right = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
-        assert!(download("https://invalid.invalid/x", &f, right, "x").is_ok());
-        assert!(download("https://invalid.invalid/x", &d.join("y.bin"), right, "y").is_err());
+        assert!(download("https://invalid.invalid/x", &f, right, "x", |_| {}).is_ok());
+        assert!(download("https://invalid.invalid/x", &d.join("y.bin"), right, "y", |_| {}).is_err());
         assert!(!d.join("y.bin").exists());
         std::fs::remove_dir_all(&d).unwrap();
     }

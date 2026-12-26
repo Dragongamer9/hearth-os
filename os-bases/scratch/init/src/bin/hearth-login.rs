@@ -5,7 +5,10 @@
 //! It never leaves the PC without a way in. The login screen says when it's really on the screen; if it doesn't within
 //! a minute, or the screen stays empty, or greetd keeps ending, the next way is tried: the card's own driver, then drawing on the processor, then
 //! a text sign-in. /run/hearth/started-ok is made only for a login screen or a desktop that's really there: it's what
-//! makes an update being tried the one that's kept (hearth-init), so a text prompt never counts.
+//! makes an update being tried the one that's kept (hearth-init), so a text prompt never counts. A PC that starts straight
+//! into Steam's Game Mode counts the same way: gamescope's own picture is looked at (game_screen). gamescope shows nothing, and gives no
+//! picture, until Steam has a window, which can take long the first time (it downloads itself): so a Game Mode that has stood for a
+//! minute without a break (gamescope running, its display answering, Steam's own program there) counts too (Standing).
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -107,8 +110,28 @@ fn shown() -> Option<(String, PathBuf)> {
                 return Some((what.into(), e.path()));
             }
         }
+        // Steam's Game Mode, which has no desktop to say so: nimbus-session is in it, and gamescope runs.
+        if e.path().join("hearth-steam-mode.pid").exists() && game_screen(&e.path()).is_some() {
+            return Some((GAME_MODE.into(), e.path()));
+        }
     }
     None
+}
+
+const GAME_MODE: &str = "Game Mode";
+
+/// gamescope's own socket (gamescope-0) in somebody's runtime folder.
+fn game_screen(runtime: &Path) -> Option<String> {
+    let mut v: Vec<String> = std::fs::read_dir(runtime)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| std::os::unix::fs::FileTypeExt::is_socket(&t)))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.strip_prefix("gamescope-").is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_digit())))
+        .collect();
+    v.sort();
+    v.pop()
 }
 
 /// What a look at the screen itself says.
@@ -138,6 +161,177 @@ fn look(runtime: &Path) -> Look {
         }
     }
     found
+}
+
+/// How long Game Mode has to have stood, without a break, to count when its picture can't be seen.
+const STANDS: Duration = Duration::from_secs(60);
+
+/// Game Mode without a picture of it: the same gamescope running, its display answering and Steam there, at every look.
+#[derive(Default)]
+struct Standing(Option<(u32, Instant)>);
+
+impl Standing {
+    /// One look at it: gamescope's process, whether its display answered, whether Steam is there, and what the picture said. True once
+    /// it has stood for STANDS. A picture that's black is something seen: that never counts as standing.
+    fn stood(&mut self, now: Instant, gamescope: Option<u32>, answers: bool, steam: bool, seen: Look) -> bool {
+        let Some(pid) = gamescope.filter(|_| answers && steam && seen != Look::Empty) else {
+            self.0 = None;
+            return false;
+        };
+        match self.0 {
+            Some((p, since)) if p == pid => now.duration_since(since) >= STANDS,
+            _ => {
+                self.0 = Some((pid, now));
+                false
+            }
+        }
+    }
+}
+
+/// gamescope and Steam among somebody's running programs (ended ones that are still listed don't count): gamescope's number, and
+/// whether Steam is there, as its start script or as itself.
+fn game_programs(proc: &Path, uid: u32) -> (Option<u32>, bool) {
+    use std::os::unix::fs::MetadataExt;
+    let (mut gamescope, mut steam) = (None, false);
+    for e in std::fs::read_dir(proc).into_iter().flatten().flatten() {
+        let Ok(pid) = e.file_name().to_string_lossy().parse::<u32>() else { continue };
+        if !e.metadata().is_ok_and(|m| m.uid() == uid) {
+            continue;
+        }
+        // "123 (name) S ...": the name can have anything in it, the state comes after its last bracket.
+        let Ok(stat) = std::fs::read_to_string(e.path().join("stat")) else { continue };
+        let Some((name, rest)) = stat.split_once('(').and_then(|(_, r)| r.rsplit_once(')')) else { continue };
+        if matches!(rest.trim_start().chars().next(), None | Some('Z' | 'X')) {
+            continue;
+        }
+        match name {
+            "gamescope" | "gamescope-wl" => gamescope = Some(gamescope.map_or(pid, |g: u32| g.min(pid))),
+            "steam" | "steam.sh" => steam = true,
+            _ => {}
+        }
+    }
+    (gamescope, steam)
+}
+
+/// The same for Game Mode: gamescope doesn't hand its picture to other programs, it writes one itself when asked. And whether its
+/// display answered at all.
+fn look_at_game(runtime: &Path) -> (Look, bool) {
+    let Some(socket) = game_screen(runtime) else { return (Look::Unknown, false) };
+    let file = runtime.join("hearth-look.png");
+    // gamescope takes it the next time something on the screen changes: one asked for the last time may have come since.
+    let late = std::fs::symlink_metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d < Duration::from_secs(10));
+    let before = late.then(|| read_theirs(&file).map(|b| look_at_png(&b))).flatten().unwrap_or(Look::Unknown);
+    let _ = std::fs::remove_file(&file);
+    if before == Look::Drawn {
+        return (before, true);
+    }
+    // (and it draws once more right away: it takes the picture when it draws, and a screen where nothing moves isn't drawn)
+    let ctl = |words: &[&std::ffi::OsStr]| Command::new("/bin/timeout").args(["10", "/usr/bin/gamescopectl"]).args(words).env("XDG_RUNTIME_DIR", runtime).env("GAMESCOPE_WAYLAND_DISPLAY", &socket).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    let asked = ctl(&["screenshot".as_ref(), file.as_os_str()]).and_then(|_| ctl(&["debug_force_repaint".as_ref()]));
+    if !asked.is_ok_and(|s| s.success()) {
+        return (Look::Unknown, false);
+    }
+    // It's written a moment later, by gamescope.
+    let begun = Instant::now();
+    let mut found = Look::Unknown;
+    while begun.elapsed() < Duration::from_secs(5) && found == Look::Unknown {
+        std::thread::sleep(Duration::from_millis(200));
+        found = read_theirs(&file).map(|b| look_at_png(&b)).unwrap_or(Look::Unknown);
+    }
+    let _ = std::fs::remove_file(&file);
+    (found, true)
+}
+
+/// A file in somebody's own folder, read by root: only a plain file (never a link or a pipe), and not a huge one.
+fn read_theirs(p: &Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let f = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(p).ok()?;
+    let m = f.metadata().ok()?;
+    if !m.is_file() || m.len() > 64 << 20 {
+        return None;
+    }
+    let mut b = Vec::new();
+    f.take(64 << 20).read_to_end(&mut b).ok()?;
+    Some(b)
+}
+
+/// A PNG as gamescope writes it (8 bits a colour, RGB or RGBA, not interlaced): its colours counted as in look_at. One that
+/// isn't whole yet, or isn't like that, can't be judged.
+fn look_at_png(png: &[u8]) -> Look {
+    use std::io::Read;
+    if !png.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Look::Unknown;
+    }
+    let (mut i, mut head, mut packed, mut whole) = (8, None, Vec::new(), false);
+    while i + 12 <= png.len() {
+        let n = u32::from_be_bytes([png[i], png[i + 1], png[i + 2], png[i + 3]]) as usize;
+        let Some(data) = png.get(i + 8..i + 8 + n) else { return Look::Unknown };
+        match &png[i + 4..i + 8] {
+            b"IHDR" if n == 13 => {
+                let at = |k: usize| u32::from_be_bytes([data[k], data[k + 1], data[k + 2], data[k + 3]]) as usize;
+                let dots = match (data[8], data[9], data[12]) {
+                    (8, 2, 0) => 3,
+                    (8, 6, 0) => 4,
+                    _ => return Look::Unknown,
+                };
+                head = Some((at(0), at(4), dots));
+            }
+            b"IDAT" => packed.extend_from_slice(data),
+            b"IEND" => {
+                whole = true;
+                break;
+            }
+            _ => {}
+        }
+        i += 12 + n;
+    }
+    let Some((w, h, dots)) = head.filter(|(w, h, _)| whole && (1..=16384).contains(w) && (1..=16384).contains(h)) else { return Look::Unknown };
+    let row = w * dots;
+    let mut rows = flate2::read::ZlibDecoder::new(&packed[..]);
+    let (mut before, mut line, mut seen) = (vec![0u8; row], vec![0u8; row + 1], Vec::<[u8; 3]>::new());
+    let mut k = 0;
+    for _ in 0..h {
+        if rows.read_exact(&mut line).is_err() {
+            return Look::Unknown;
+        }
+        let (filter, now) = line.split_at_mut(1);
+        for x in 0..row {
+            let left = if x >= dots { now[x - dots] } else { 0 };
+            let up = before[x];
+            let corner = if x >= dots { before[x - dots] } else { 0 };
+            let guess = match filter[0] {
+                0 => 0,
+                1 => left,
+                2 => up,
+                3 => ((left as u16 + up as u16) / 2) as u8,
+                4 => {
+                    let p = left as i32 + up as i32 - corner as i32;
+                    let (a, b, c) = ((p - left as i32).abs(), (p - up as i32).abs(), (p - corner as i32).abs());
+                    if a <= b && a <= c {
+                        left
+                    } else if b <= c {
+                        up
+                    } else {
+                        corner
+                    }
+                }
+                _ => return Look::Unknown,
+            };
+            now[x] = now[x].wrapping_add(guess);
+        }
+        for d in now.chunks_exact(dots) {
+            k += 1;
+            if k % 101 == 0 && !seen.iter().any(|s| s[..] == d[..3]) {
+                seen.push([d[0], d[1], d[2]]);
+                if seen.len() >= 8 {
+                    return Look::Drawn;
+                }
+            }
+        }
+        before.copy_from_slice(now);
+    }
+    Look::Empty
 }
 
 /// A picture (PPM) with fewer than eight colours is a black, or empty, screen: the login screen's background alone has more.
@@ -415,6 +609,8 @@ fn main() {
         let mut app = if installer && way != Way::Text { installer_app(&env) } else { None };
         // up: there, and nothing says otherwise. looked: the screen itself has been seen to have something on it.
         let (mut up, mut looked, mut empty_since) = (false, Path::new(OK).exists(), None::<Instant>);
+        let mut standing = Standing::default();
+        let mut there = begun; // the last time something said it's on the screen
         let why = loop {
             if let Ok(Some(st)) = child.try_wait() {
                 break format!("greetd ended ({st})");
@@ -428,6 +624,7 @@ fn main() {
             }
             if way != Way::Text && (!up || !looked) {
                 if let Some((what, runtime)) = shown() {
+                    there = Instant::now();
                     if !up {
                         up = true;
                         quick = 0;
@@ -435,7 +632,23 @@ fn main() {
                     }
                     if !looked {
                         behind.clear(); // what's looked at is what's there, not the picture behind it
-                        match look(&runtime) {
+                        let game = what == GAME_MODE;
+                        let (seen, answers) = if game { look_at_game(&runtime) } else { (look(&runtime), true) };
+                        if game && seen != Look::Drawn {
+                            use std::os::unix::fs::MetadataExt;
+                            let (gamescope, steam) = std::fs::metadata(&runtime).map(|m| game_programs(Path::new("/proc"), m.uid())).unwrap_or((None, false));
+                            if standing.stood(Instant::now(), gamescope, answers, steam, seen) {
+                                looked = true;
+                                say(&format!("{what} has stood for {} s with Steam in it, though its picture couldn't be seen: this start counts", STANDS.as_secs()));
+                                write(OK, &format!("{what}, running for {} s, not seen\n", STANDS.as_secs()));
+                                continue;
+                            }
+                        }
+                        if game && seen != Look::Drawn {
+                            // (each look has gamescope write a picture: not four a second while Steam loads)
+                            std::thread::sleep(Duration::from_secs(2));
+                        }
+                        match seen {
                             Look::Drawn => {
                                 looked = true;
                                 say(&format!("{what} is on the screen after {} s", begun.elapsed().as_secs()));
@@ -457,7 +670,7 @@ fn main() {
                             }
                         }
                     }
-                } else if begun.elapsed() > Duration::from_secs(if signed_in() { 150 } else { 60 }) {
+                } else if nothing_too_long(there.elapsed(), signed_in()) {
                     stop(child);
                     break "nothing was on the screen in time".into();
                 }
@@ -491,6 +704,12 @@ fn main() {
     }
 }
 
+/// Nothing has been on the screen for so long that this way of drawing doesn't work. Counted from when something last was: going from Game
+/// Mode to the desktop leaves the screen empty for a few seconds, however long ago the start was.
+fn nothing_too_long(empty: Duration, signed_in: bool) -> bool {
+    empty > Duration::from_secs(if signed_in { 150 } else { 60 })
+}
+
 fn tail(p: &str, n: usize) -> Vec<String> {
     let t = String::from_utf8_lossy(&std::fs::read(p).unwrap_or_default()).into_owned();
     let l: Vec<&str> = t.lines().collect();
@@ -505,6 +724,64 @@ mod tests {
     fn it_always_gets_to_a_way_in() {
         assert_eq!(Way::Card.next().next(), Way::Text);
         assert_eq!(Way::Text.next(), Way::Text);
+    }
+
+    #[test]
+    fn game_mode_counts_when_it_stands_and_only_then() {
+        let t = Instant::now();
+        let at = |s: u64| t + Duration::from_secs(s);
+        let u = Look::Unknown;
+        // Steam downloading itself for minutes, nothing to see yet
+        let mut g = Standing::default();
+        assert!(!g.stood(at(0), Some(7), true, true, u) && !g.stood(at(59), Some(7), true, true, u));
+        assert!(g.stood(at(60), Some(7), true, true, u));
+        // no Steam, a display that doesn't answer, no gamescope: never, however long
+        for (pid, answers, steam) in [(Some(7), true, false), (Some(7), false, true), (None, true, true)] {
+            let mut g = Standing::default();
+            assert!((0..100).all(|i| !g.stood(at(i * 10), pid, answers, steam, u)), "{pid:?} {answers} {steam}");
+        }
+        // a black picture was seen: that isn't "couldn't be seen"
+        let mut g = Standing::default();
+        assert!((0..100).all(|i| !g.stood(at(i * 10), Some(7), true, true, Look::Empty)));
+        // gamescope starting again and again, and any break, begin the minute again
+        let mut g = Standing::default();
+        assert!((0..100).all(|i| !g.stood(at(i * 10), Some(7 + i as u32 / 5), true, true, u)));
+        let mut g = Standing::default();
+        assert!(!g.stood(at(0), Some(7), true, true, u) && !g.stood(at(50), Some(7), false, true, u));
+        assert!(!g.stood(at(61), Some(7), true, true, u) && !g.stood(at(120), Some(7), true, true, u) && g.stood(at(121), Some(7), true, true, u));
+    }
+
+    #[test]
+    fn gamescope_and_steam_among_the_programs() {
+        use std::os::unix::fs::MetadataExt;
+        let d = std::env::temp_dir().join(format!("hearth-login-proc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let put = |pid: u32, stat: &str| {
+            std::fs::create_dir_all(d.join(pid.to_string())).unwrap();
+            std::fs::write(d.join(pid.to_string()).join("stat"), stat).unwrap();
+        };
+        put(1, "1 (sh) S 0");
+        put(30, "30 (gamescopereaper) S 1");
+        put(31, "31 (hearth-steam) S 1");
+        let me = std::fs::metadata(&d).unwrap().uid();
+        assert_eq!(game_programs(&d, me), (None, false), "gamescope's helper isn't gamescope, Hearth's isn't Steam");
+        put(40, "40 (gamescope-wl) S 1");
+        put(41, "41 (steam) Z 40");
+        assert_eq!(game_programs(&d, me), (Some(40), false), "a Steam that ended isn't there");
+        put(42, "42 (steam.sh) S 40");
+        assert_eq!(game_programs(&d, me), (Some(40), true));
+        assert_eq!(game_programs(&d, me + 1), (None, false), "somebody else's don't count");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn leaving_game_mode_isnt_an_empty_screen() {
+        // Ten minutes of Game Mode, then two seconds before the desktop is up: never the end of the session.
+        let start = Instant::now();
+        let there = start + Duration::from_secs(600);
+        assert!(!nothing_too_long((there + Duration::from_secs(2)).duration_since(there), true));
+        assert!(nothing_too_long((there + Duration::from_secs(2)).duration_since(start), true), "what counting from the start did");
+        assert!(nothing_too_long(Duration::from_secs(61), false) && !nothing_too_long(Duration::from_secs(61), true));
     }
 
     #[test]
@@ -554,6 +831,69 @@ mod tests {
         assert_eq!(look_at(&pic(&|i| (i / 64) as u8)), Look::Drawn);
         assert_eq!(look_at(b""), Look::Unknown);
         assert_eq!(look_at(b"not a picture at all"), Look::Unknown);
+    }
+
+    /// A PNG of `w` x `h` with a filter kind on every row, made the way the format says.
+    fn png(w: usize, h: usize, dots: usize, filter: u8, f: &dyn Fn(usize, usize) -> u8) -> Vec<u8> {
+        use std::io::Write;
+        let raw: Vec<Vec<u8>> = (0..h).map(|y| (0..w).flat_map(|x| vec![f(x, y); dots]).collect()).collect();
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        for y in 0..h {
+            z.write_all(&[filter]).unwrap();
+            for x in 0..w * dots {
+                let left = if x >= dots { raw[y][x - dots] } else { 0 };
+                let up = if y > 0 { raw[y - 1][x] } else { 0 };
+                let corner = if x >= dots && y > 0 { raw[y - 1][x - dots] } else { 0 };
+                let paeth = {
+                    let p = left as i32 + up as i32 - corner as i32;
+                    [left, up, corner].into_iter().min_by_key(|v| (p - *v as i32).abs()).unwrap()
+                };
+                let guess = [0, left, up, ((left as u16 + up as u16) / 2) as u8, paeth][filter as usize];
+                z.write_all(&[raw[y][x].wrapping_sub(guess)]).unwrap();
+            }
+        }
+        let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut part = |kind: &[u8], data: &[u8]| {
+            out.extend((data.len() as u32).to_be_bytes());
+            out.extend(kind);
+            out.extend(data);
+            out.extend([0u8; 4]);
+        };
+        part(b"IHDR", &[&(w as u32).to_be_bytes()[..], &(h as u32).to_be_bytes()[..], &[8, if dots == 4 { 6 } else { 2 }, 0, 0, 0]].concat());
+        part(b"IDAT", &z.finish().unwrap());
+        part(b"IEND", &[]);
+        out
+    }
+
+    #[test]
+    fn game_modes_picture_is_looked_at() {
+        for filter in 0..5 {
+            for dots in [3, 4] {
+                assert_eq!(look_at_png(&png(64, 64, dots, filter, &|_, _| 7)), Look::Empty, "one colour, filter {filter}");
+                assert_eq!(look_at_png(&png(64, 64, dots, filter, &|x, _| if x > 30 { 200 } else { 0 })), Look::Empty, "two, filter {filter}");
+                assert_eq!(look_at_png(&png(64, 64, dots, filter, &|x, y| (x * 3 + y) as u8)), Look::Drawn, "many, filter {filter}");
+            }
+        }
+        let p = png(64, 64, 4, 1, &|x, y| (x * 3 + y) as u8);
+        assert_eq!(look_at_png(&p[..p.len() / 2]), Look::Unknown, "half written");
+        assert_eq!(look_at_png(b""), Look::Unknown);
+    }
+
+    #[test]
+    fn only_gamescopes_own_socket_is_game_mode() {
+        let d = std::env::temp_dir().join(format!("hearth-login-game-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("gamescope-0"), "a file").unwrap();
+        std::fs::write(d.join("gamescope-0.lock"), "").unwrap();
+        let _w = std::os::unix::net::UnixListener::bind(d.join("wayland-0")).unwrap();
+        assert_eq!(game_screen(&d), None);
+        let _g = std::os::unix::net::UnixListener::bind(d.join("gamescope-1")).unwrap();
+        assert_eq!(game_screen(&d).as_deref(), Some("gamescope-1"));
+        let link = d.join("link.png");
+        std::os::unix::fs::symlink("/etc/passwd", &link).unwrap();
+        assert!(read_theirs(&link).is_none(), "a link isn't followed");
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

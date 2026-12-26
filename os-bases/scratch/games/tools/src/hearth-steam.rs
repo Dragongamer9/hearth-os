@@ -2,7 +2,7 @@
 //!
 //!   hearth-steam get          downloads Valve's launcher from Valve, checks it, and sets Steam up in your own folder
 //!   hearth-steam run [...]    starts Steam (what its menu entry and the command `steam` do); Steam updates itself
-//!   hearth-steam status       {"installed": true, "ready": true, "missing": []}
+//!   hearth-steam status       {"installed": true, "running": false, "ready": true, "missing": []}
 //!   hearth-steam remove       takes Steam off; your games, saves and sign-in settings in its folder stay
 //!   hearth-steam check        what this system needs for Steam, one line each; 0 when it's all there
 //!
@@ -57,6 +57,21 @@ fn installed() -> bool {
     steam_dir().join("steam.sh").is_file()
 }
 
+/// Whether Steam is open now: the process whose number Steam itself keeps in ~/.steam/steam.pid is there, is this person's and
+/// is Steam (the number may be somebody else's since).
+fn running() -> bool {
+    running_at(&home().join(".steam/steam.pid"), Path::new("/proc"), unsafe { libc::getuid() })
+}
+
+fn running_at(pid: &Path, proc: &Path, me: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Some(n) = std::fs::read_to_string(pid).ok().and_then(|t| t.trim().parse::<u32>().ok()) else { return false };
+    let p = proc.join(n.to_string());
+    std::fs::metadata(&p).is_ok_and(|m| m.uid() == me) && std::fs::read_to_string(p.join("comm")).is_ok_and(|c| c.trim().starts_with("steam"))
+}
+
+const OPEN: &str = "Steam is open. Close it (Steam › Exit), then try again.";
+
 fn link(to: &Path, at: &Path) -> std::io::Result<()> {
     if let Some(d) = at.parent() {
         std::fs::create_dir_all(d)?;
@@ -99,6 +114,9 @@ fn get() -> Result<(), String> {
     if unsafe { libc::getuid() } == 0 {
         return Err("Steam goes in your own folder: get it signed in as yourself, not as the administrator.".into());
     }
+    if installed() && running() {
+        return Err(OPEN.into());
+    }
     let sha = std::env::var("HEARTH_STEAM_SHA256").ok().or_else(|| setting(VERSIONS, "steam.sha256")).unwrap_or_default();
     if sha.len() != 64 {
         return Err("This Hearth hasn't got the checksum of Valve's launcher yet, so it can't check the download. Update Hearth, then try again.".into());
@@ -108,7 +126,13 @@ fn get() -> Result<(), String> {
     std::fs::create_dir_all(&work).map_err(|e| format!("Steam couldn't be downloaded into your folder: {e}"))?;
     progress(5, "Downloading Steam's launcher from Valve");
     let file = work.join("steam-launcher.tar.gz");
-    download(&url, &file, &sha, "Steam")?;
+    let size = setting(VERSIONS, "steam.size").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+    download(&url, &file, &sha, "Steam", |here| {
+        if size > 0 {
+            let here = here.min(size);
+            progress(5 + (35 * here / size) as u32, &format!("Downloading Steam's launcher from Valve · {} of {} MB", here / 1_000_000, size / 1_000_000));
+        }
+    })?;
     progress(40, "Unpacking");
     let un = work.join("unpacked");
     let _ = std::fs::remove_dir_all(&un);
@@ -116,10 +140,25 @@ fn get() -> Result<(), String> {
     let boot = find(&un, "bootstraplinux_ubuntu12_32.tar.xz").ok_or("Valve's launcher has changed: Hearth can't find Steam in it. Update Hearth, then try again.")?;
     let dir = steam_dir();
     progress(60, "Setting Steam up");
-    tar(&boot, &dir)?;
-    if !installed() {
+    // Unpacked beside it first, and steam.sh (what says Steam is here) goes in last, whole: a PC turned off or a full disk halfway
+    // leaves "not installed", never a Steam that can't start.
+    let new = work.join("steam");
+    let _ = std::fs::remove_dir_all(&new);
+    tar(&boot, &new)?;
+    let start = new.join("steam.sh");
+    if !start.is_file() {
         return Err("Valve's launcher has changed: Steam's own start (steam.sh) isn't in it. Update Hearth, then try again.".into());
     }
+    let aside = work.join("steam.sh");
+    let full = |e: std::io::Error| format!("Steam couldn't be set up in your folder (is the disk full?): {e}");
+    std::fs::rename(&start, &aside).and_then(|_| std::fs::create_dir_all(&dir)).map_err(full)?;
+    progress(75, "Setting Steam up");
+    let put = Command::new("cp").arg("-a").arg(new.join(".")).arg(&dir).stdin(Stdio::null()).status();
+    if !put.is_ok_and(|s| s.success()) {
+        return Err("Steam couldn't be put in your folder (is the disk full?). Free some space up, then try again.".into());
+    }
+    std::fs::rename(&aside, dir.join("steam.sh")).map_err(full)?;
+    let _ = std::fs::remove_dir_all(&new);
     // Where Steam and games look for it.
     let dot = home().join(".steam");
     let e = |e: std::io::Error| format!("Steam couldn't be set up in your folder: {e}");
@@ -144,6 +183,7 @@ fn get() -> Result<(), String> {
     )
     .map_err(e)?;
     let _ = std::fs::remove_dir_all(&un);
+    let _ = std::fs::remove_file(&file);
     progress(100, "Steam is ready. It finishes updating itself the first time you open it.");
     Ok(())
 }
@@ -168,19 +208,24 @@ fn run(args: &[String]) -> Result<(), String> {
 
 fn remove() -> Result<(), String> {
     let dir = steam_dir();
-    // Steam closes first, on its own terms.
-    if installed() {
-        let _ = Command::new(dir.join("steam.sh")).arg("-shutdown").stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|mut c| {
-            for _ in 0..40 {
-                if matches!(c.try_wait(), Ok(Some(_))) {
-                    return;
+    // Steam closes first, on its own terms. While it's open nothing is taken away from under it.
+    if installed() && running() {
+        let _ = Command::new(dir.join("steam.sh")).arg("-shutdown").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|mut c| {
+            for _ in 0..120 {
+                if !running() {
+                    break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(250));
             }
             let _ = c.kill();
             let _ = c.wait();
         });
+        if running() {
+            return Err(OPEN.into());
+        }
     }
+    // What says Steam is here goes first, so one that's half gone is never shown as installed.
+    let _ = std::fs::remove_file(dir.join("steam.sh"));
     for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
         if YOURS.contains(&e.file_name().to_string_lossy().as_ref()) {
             continue;
@@ -226,7 +271,7 @@ fn main() {
         }
         "status" => {
             let miss: Vec<String> = needs().into_iter().filter(|(_, ok)| !ok).map(|(n, _)| format!("\"{}\"", escape(n))).collect();
-            println!("{{\"installed\": {}, \"ready\": {}, \"missing\": [{}]}}", installed(), miss.is_empty(), miss.join(", "));
+            println!("{{\"installed\": {}, \"running\": {}, \"ready\": {}, \"missing\": [{}]}}", installed(), running(), miss.is_empty(), miss.join(", "));
             Ok(())
         }
         _ => {
@@ -235,10 +280,56 @@ fn main() {
         }
     };
     if let Err(e) = r {
-        if word == "get" {
+        if matches!(word, "get" | "remove") {
             println!("{{\"error\": \"{}\"}}", escape(&e));
         }
         eprintln!("hearth-steam: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_is_steams_own_process_only() {
+        let d = std::env::temp_dir().join(format!("hearth-steam-open-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("proc/41")).unwrap();
+        std::fs::create_dir_all(d.join("proc/42")).unwrap();
+        std::fs::write(d.join("proc/41/comm"), "steam\n").unwrap();
+        std::fs::write(d.join("proc/42/comm"), "bash\n").unwrap();
+        let me = unsafe { libc::getuid() };
+        let is = |text: &str, who: u32| {
+            std::fs::write(d.join("steam.pid"), text).unwrap();
+            running_at(&d.join("steam.pid"), &d.join("proc"), who)
+        };
+        assert!(is("41\n", me));
+        assert!(!is("41\n", me + 1), "somebody else's");
+        assert!(!is("42\n", me), "the number is another program's now");
+        assert!(!is("43\n", me) && !is("", me) && !is("x", me));
+        assert!(!running_at(&d.join("none"), &d.join("proc"), me));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_link_never_replaces_your_own_folder() {
+        let d = std::env::temp_dir().join(format!("hearth-steam-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("yours")).unwrap();
+        link(Path::new("/x"), &d.join("yours")).unwrap();
+        assert!(d.join("yours").is_dir());
+        link(Path::new("/x"), &d.join("new")).unwrap();
+        link(Path::new("/y"), &d.join("new")).unwrap();
+        assert_eq!(std::fs::read_link(d.join("new")).unwrap(), Path::new("/y"));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn what_valves_launcher_is_is_recorded_whole() {
+        assert!(setting(VERSIONS, "steam.url").is_some_and(|u| u.starts_with("https://repo.steampowered.com/")));
+        assert_eq!(setting(VERSIONS, "steam.sha256").map(|s| s.len()), Some(64));
+        assert!(setting(VERSIONS, "steam.size").and_then(|s| s.parse::<u64>().ok()).is_some_and(|n| n > 1_000_000));
     }
 }

@@ -47,9 +47,12 @@ SYS = os.environ.get('HEARTH_SYS', '/sys')
 SYSCTL_DIRS = ['/etc/sysctl.d', '/run/sysctl.d', '/usr/local/lib/sysctl.d', '/usr/lib/sysctl.d']
 TEST_SYSCTL = '/etc/sysctl.d/99-hearth-memory-test.conf'
 TEST_ZRAM = '/etc/systemd/system/hearth-zram-test.service'
-SWAPFILE = '/var/swap/swapfile'
-HIBERNATE_FILE = '/var/swap/hearth-hibernate'
-CHECKPOINT_SWAP = '/var/swap/hearth-checkpoint'   # made only when a frozen program needs room; removed when it's done
+# Where big files of the system's go: /var; on Hearth from scratch only /var/lib of it is on the drive (the rest is in memory).
+ON_DRIVE = os.environ.get('HEARTH_MEMORY_ON_DRIVE') or ('/var/lib' if os.path.exists('/usr/bin/hearth-update') and not os.path.exists('/usr/bin/bootc') else '/var')
+FROM_STICK = os.environ.get('HEARTH_FROM_STICK', '/run/hearth/from-stick')     # Hearth from scratch, started from its USB stick
+SWAPFILE = ON_DRIVE + '/swap/swapfile'
+HIBERNATE_FILE = ON_DRIVE + '/swap/hearth-hibernate'
+CHECKPOINT_SWAP = ON_DRIVE + '/swap/hearth-checkpoint'   # made only when a frozen program needs room; removed when it's done
 CHECKPOINT_PRIO = 5
 GIB = 1024 ** 3
 KEEP_FREE_ON_C = 20 * GIB
@@ -277,6 +280,13 @@ def recommended(mem, cpu=None):
             'keep': {'mode': 'auto'},
             'swappiness': AUTO_SWAPPINESS,
             'guard': {'level': 'gentle', 'never': list(DEFAULT_NEVER), 'extra': [], 'checkpoint': []}}
+
+
+def from_stick():
+    """Started from the USB stick: never a swap file, wherever it would go."""
+    if os.path.exists(FROM_STICK):
+        return True
+    return any(w in ('hearth.stick=1', 'hearth.installer=1') for w in read(os.path.join(PROC, 'cmdline')).split())
 
 
 def limits(mem, var_free):
@@ -524,6 +534,8 @@ def zram_off(log):
 
 def swapfile_on(everyday, log):
     """Your drive swap file in use (priority 10, after zram), never made here; off for everyday = hibernation only."""
+    if from_stick():
+        return
     active = {sw['path'] for sw in swaps()}
     for p in (SWAPFILE,):
         if not os.path.isfile(p):
@@ -581,7 +593,7 @@ def migrate_once(mem):
 
 def set_settings(changes, try_only=False):
     mem = meminfo().get('MemTotal', 0)
-    clean = valid(changes, mem, free_on('/var'))
+    clean = valid(changes, mem, free_on(ON_DRIVE))
     if try_only:
         return dict(apply(merged_saved_with(clean), mem), tried=True)
     sio = _settings_io()
@@ -682,6 +694,8 @@ def handover(etc='/etc/sysctl.d'):
 # ------------------------------------------------------------------ the drive swap file
 def make_swapfile(path, gb, prio):
     """A swap file of gb GB at path, turned on at prio (btrfs's own mkswapfile, else fallocate + mkswap)."""
+    if from_stick():
+        raise Fail('Hearth runs from the USB stick: it never makes a swap file then')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     code, out, err = run(['btrfs', 'filesystem', 'mkswapfile', '--size', '%dg' % gb, path], 1800) \
         if run(['stat', '-f', '-c', '%T', os.path.dirname(path)], 10)[1].strip() == 'btrfs' else (1, '', 'not btrfs')
@@ -701,8 +715,10 @@ def swapfile_size(gb):
     gb = int(gb)
     if gb < 0 or gb > SWAPFILE_MAX_GB:
         raise Fail('The swap file can be 0 to %d GB' % SWAPFILE_MAX_GB)
+    if gb and from_stick():
+        raise Fail('Hearth runs from the USB stick: it never makes a swap file then')
     cur = os.path.getsize(SWAPFILE) if os.path.isfile(SWAPFILE) else 0
-    room = free_on('/var') + cur - KEEP_FREE_ON_C
+    room = free_on(ON_DRIVE) + cur - KEEP_FREE_ON_C
     if gb * GIB > room:
         raise Fail('Not enough room: C: always keeps 20 GB free, so at most %d GB here' % max(0, room // GIB))
     if os.path.isfile(SWAPFILE):
@@ -782,7 +798,7 @@ def status():
                                   'hibernate': os.path.isfile(HIBERNATE_FILE)},
         'vm': vm_now(), 'watermarks': watermarks(), 'hibernateChecked': hibernate_checked(), 'noHibernate': no_hibernate(), 'setBy': owners, 'overridden': managed_overrides(owners), 'pressure': dict(p, word=pressure_word(p)),
         'settings': merged(saved, mem), 'saved': bool(saved) and not broken, 'broken': broken,
-        'from': saved.get('_from', ''), 'recommended': recommended(mem), 'limits': limits(mem, free_on('/var')),
+        'from': saved.get('_from', ''), 'recommended': recommended(mem), 'limits': limits(mem, 0 if from_stick() else free_on(ON_DRIVE)),
         'algos': kernel_algos(), 'testFiles': test_files(), 'neverLabels': NEVER_LABEL, 'lastClosed': last,
         'frozen': frozen_now(proc_list()),
     }
@@ -981,7 +997,7 @@ def room_for(need):
     if free >= need:
         return True
     gb = int((need - free) / GIB) + 1
-    if gb * GIB > free_on('/var') - KEEP_FREE_ON_C:
+    if gb * GIB > free_on(ON_DRIVE) - KEEP_FREE_ON_C:
         return False
     try:
         if os.path.exists(CHECKPOINT_SWAP):

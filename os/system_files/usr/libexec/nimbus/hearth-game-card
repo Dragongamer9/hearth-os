@@ -9,7 +9,9 @@ Where: /run/media/<the person signed in>/<the card's name> (its UUID when it has
 mounting uses too. ext4 and btrfs keep their own owners (a SteamOS card's files are uid 1000's, the first account's);
 exFAT, FAT and NTFS cards are mounted as the person. Steam is told with steam://addlibraryfolder (as SteamOS's
 sdcard-mount does) once it runs, for up to 10 minutes. Anything wrong is logged and nothing else changes: this never
-runs at the PC's start (only when the card is there) and never stops anything starting."""
+runs at the PC's start (only when the card is there) and never stops anything starting.
+(Hearth from scratch: hearth-drives opens the card, under its drive letter, and runs `mount` after, which then only tells Steam;
+Steam's command is in the person's own ~/.local/bin there.)"""
 import json
 import os
 import pwd
@@ -89,7 +91,7 @@ def tell_steam(user, path):
     env = {'HOME': user.pw_dir, 'USER': user.pw_name, 'XDG_RUNTIME_DIR': '/run/user/%d' % user.pw_uid, 'PATH': '/usr/bin:/bin'}
     code, _ = run(['systemd-run', '--quiet', '--collect', '--uid=%d' % user.pw_uid, '--gid=%d' % user.pw_gid,
                    '--setenv=HOME=%s' % env['HOME'], '--setenv=XDG_RUNTIME_DIR=%s' % env['XDG_RUNTIME_DIR'],
-                   '/bin/sh', '-c', 'i=0; while [ $i -lt 600 ]; do pgrep -u "$(id -u)" -x steam >/dev/null && { sleep 5; steam -ifrunning "$1"; exit 0; }; sleep 1; i=$((i+1)); done', 'sh', url], 15)
+                   '/bin/sh', '-c', 'i=0; while [ $i -lt 600 ]; do pgrep -u "$(id -u)" -x steam >/dev/null && { sleep 5; PATH="$HOME/.local/bin:$PATH" steam -ifrunning "$1"; exit 0; }; sleep 1; i=$((i+1)); done', 'sh', url], 15)
     if code != 0:
         log('couldn\'t ask Steam to add %s (it can be added in Steam › Settings › Storage)' % path)
 

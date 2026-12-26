@@ -27,7 +27,9 @@ Scope {
     property int warnPct: 90
     // Not on a drive that's mostly empty: a small one (Hearth from scratch on a USB stick) has under 10 GB, or under 3, from the start, and it
     // said "nearly full, 7% used" at the first sign-in. On a drive of 20 GB or more under 10 GB free is always over half.
-    function levelOf(free, pct) {
+    function levelOf(free, pct, stick) {
+        // (tried from the USB stick there's no drive of the PC's to warn about: only when the stick is really full)
+        if (stick) return free < 5e8 ? 2 : 0;
         if (pct < 50 && free > 5e8) return 0;
         if (free < 3e9) return 2;
         if ((warnPct > 0 && pct >= warnPct) || free < 10e9) return 1;
@@ -99,7 +101,7 @@ Scope {
         let d;
         try { d = JSON.parse(text); } catch (e) { return; }
         if (!d || !d.size) return;
-        const lv = levelOf(d.free, d.pct);
+        const lv = levelOf(d.free, d.pct, !!d.stick);
         if (lv === 0) { level = 0; return; }
         const now = Date.now();
         if (lv <= level && now - shownAt < again) return;
@@ -110,6 +112,10 @@ Scope {
     }
 
     function show(lv, d, freed) {
+        if (d.stick) {
+            Quickshell.execDetached(["notify-send", "-a", "Hearth", "-i", "drive-harddisk", "The USB stick is nearly full", gb(d.free) + " free. What you do while trying Hearth is kept on the stick. This PC's own drives aren't touched."]);
+            return;
+        }
         const title = lv === 2 ? "Your main drive is nearly full" : "Your main drive is almost full";
         let msg = Math.round(d.pct) + "% used, " + gb(d.free) + " free.\n\n"
             + "If the drive Hearth OS starts from fills up, your PC might not start properly. "
