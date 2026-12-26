@@ -509,6 +509,29 @@ while time.time() - t < 25:
 '''
 
 
+def packed():
+    """The browser from the same drive, packed as a real PC's system is (xz), packed with zstd, and not packed at all (as on Debian)."""
+    put('/tmp/open.py', OPEN)
+    ff, cold = '/usr/lib/hearth-browser/firefox', 'sync; echo 3 > /proc/sys/vm/drop_caches'
+    say('this system is packed with (1 gzip, 4 xz, 5 lz4, 6 zstd): ' + pc.run('for d in /dev/vda2 /dev/vda3; do dd if=$d bs=1 skip=20 count=2 2>/dev/null | od -An -tu2; done; nproc; cat /sys/block/vda/queue/read_ahead_kb')[0])
+    say(pc.run('mkdir -p /run/xz /run/zstd; for n in "b xz" "c zstd"; do set -- $n; mount -t squashfs -o ro /dev/vd$1 /run/$2; done; ls /run/xz | head -3; cp -a %s /data/ff-plain 2>/dev/null || cp -a %s /home/ff-plain; ls -d /data/ff-plain /home/ff-plain 2>/dev/null' % (ff, ff), 200)[0])
+    plain = pc.run('ls -d /data/ff-plain /home/ff-plain 2>/dev/null | head -1')[0].strip()
+    say('the drive itself: ' + pc.run(cold + '; dd if=/dev/vdb of=/dev/null bs=1M 2>&1 | tail -1; ' + cold + '; dd if=/dev/vdc of=/dev/null bs=1M 2>&1 | tail -1', 120)[0])
+    for name, at in (('xz', '/run/xz'), ('zstd', '/run/zstd'), ('plain', plain), ('the system', ff)):
+        t = pc.run(cold + '; time cat $(find %s -type f) > /dev/null' % at, 200)[0]
+        say('READ %-10s %s' % (name, ' '.join(t.split())))
+    session('hearth-browser about:blank & sleep 15', 60)      # (the profile is made, and the libraries it needs have been used once)
+    windows_closed()
+    for turn in (1, 2):
+        for name, at in (('xz', '/run/xz'), ('zstd', '/run/zstd'), ('plain', plain), ('the system', ff)):
+            pc.until('! pgrep -f hearth-browser/firefox/firefox', 20)
+            pc.run('pkill firefox; sleep 1; ' + cold, 60)
+            a = tell('open env HEARTH_FIREFOX_DIR=%s hearth-browser' % at)
+            say('START %-10s %s ms' % (name, a.get('ms')))
+            time.sleep(2)
+            windows_closed()
+
+
 def unheard():
     """Restarted while nobody reads the second serial line: hearth-boot once stopped in a loop of panics there."""
     log = lambda: open('console-day-unheard.log', errors='replace').read()
@@ -1028,7 +1051,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A first day in a virtual PC that starts from its own drive at 1920x1080 (qt/life.py says what each part does).
-#   life.sh OUT first|apps|kinds|settings|changes|hands|full|web|store|crash|rest|browser|unheard|rows|basics ...
+#   life.sh OUT first|apps|kinds|settings|changes|hands|full|web|store|crash|rest|browser|unheard|rows|basics|packed ...
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; shift
 for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr imagemagick; do
@@ -22,6 +22,7 @@ for part in "$@"; do
   cp /usr/share/OVMF/OVMF_VARS_4M.fd life.vars
   case "$part" in
     hands|rows) rustc --edition 2024 -O --target x86_64-unknown-linux-musl -o life-hands.img "$here/install/test/hands.rs" && truncate -s 8M life-hands.img || exit 1; more=life-hands.img ;;
+    packed) for c in xz zstd; do rm -f "life-$c.img"; mksquashfs "$out/root/usr/lib/hearth-browser/firefox" "life-$c.img" -all-root -comp $c -noappend -quiet -no-progress || exit 1; ls -la "life-$c.img"; done; more="life-xz.img life-zstd.img" ;;
     web) command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1
       rm -rf life-web; mkdir life-web; python3 "$here/qt/life-web.py" life-web 8900 > life-web.log 2>&1 & web=$!; sleep 15 ;;
   esac
