@@ -6,7 +6,7 @@ import os
 import re
 import unittest
 
-from pair import ROOT, Pair
+from pair import CRASH_BIN, ROOT, Pair
 
 REAL = os.path.join(ROOT, 'os', 'system_files', 'usr', 'libexec', 'nimbus', 'hearth-home-server-helper')
 SET = '.config/nimbus/home-server.json'
@@ -233,6 +233,32 @@ class HomeServer(Pair):
             r = self.same(*c, files={SET: json.dumps(settings(voices={'on': True}, pictures={'on': True}))})
             self.assertFalse([a for a in self.asked(r) if a[0] in ('podman', 'docker')], c)
             self.assertFalse([a for a in self.asked(r) if a[0] == 'systemctl' and re.search('stop|disable|restart|mask', str(a))], c)
+
+    def crashed(self, *args, files=None, env=None):
+        """Only the Rust one, in the build that breaks once the root helper has answered."""
+        self.binary = CRASH_BIN
+        try:
+            r, took = self.one(True, args, files, dict(env or {}, HEARTH_HELPERS_CRASH='answer'), None, None, None, 60)
+        finally:
+            del self.binary
+        self.assertTrue(took)
+        self.assertIn('asked to, after the answer', r['err'], 'it never broke')
+        return r, [a for a in self.asked(r) if a[0] == 'root']
+
+    def test_a_crash_after_root_was_asked_never_does_it_twice(self):
+        for c, stdin in ((['format'], '{"device": "/dev/sdz"}'), (['receive-add', 'ally'], ''), (['person-add', 'sam'], 'made-up words'), (['backup-remove', J], ''), (['apply'], ''),
+                         (['share-remove', A], ''), (['set', 'tsOnly', 'on'], ''), (['guard-reset'], ''), (['backup-restore', J, 'abc', '/x'], '')):
+            with self.subTest(' '.join(c)):
+                r, root = self.crashed(*c, files={SET: json.dumps(settings())}, env={'HEARTH_INPUT': stdin})
+                self.assertEqual(len(root), 1, 'root was asked again')
+                self.assertNotIn('takes over', r['err'])
+                self.assertEqual(r['out'], 'error: That stopped before it finished. Look at the page again to see what was done before you try again\n')
+                self.assertNotEqual(r['exit'], 0)
+        # One that only looks is simply answered by the Python one.
+        r, root = self.crashed('drives')
+        self.assertEqual((r['exit'], len(root)), (0, 2))
+        self.assertIn('takes over', r['err'])
+        self.assertTrue(self.json(r)['ok'])
 
 
 if __name__ == '__main__':

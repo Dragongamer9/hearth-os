@@ -41,6 +41,8 @@ def tree(d):
 class Pair(unittest.TestCase):
     maxDiff = None
     program = ''
+    # The Rust build it runs (CRASH_BIN: the one that breaks when asked).
+    binary = BIN
     # What can't be the same twice: (pattern, instead), on printed text, file names and contents.
     fuzzy = ()
 
@@ -48,6 +50,9 @@ class Pair(unittest.TestCase):
     def setUpClass(cls):
         if not os.access(BIN, os.X_OK):
             raise AssertionError('no Rust build to compare with: ' + BIN)
+
+    def start(self):
+        return start(self.program)
 
     def clean(self, text, home):
         text = text.replace(home, '~')
@@ -75,9 +80,9 @@ class Pair(unittest.TestCase):
             if setup:
                 setup(home)
             e = {'PATH': bindir + ':/usr/bin:/bin', 'HOME': home, 'XDG_RUNTIME_DIR': run, 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
-                 'HEARTH_HELPERS': 'rust' if rust else 'python', 'HEARTH_HELPERS_BIN': BIN}
+                 'HEARTH_HELPERS': 'rust' if rust else 'python', 'HEARTH_HELPERS_BIN': self.binary}
             e.update({k: v.replace('~', home) for k, v in (env or {}).items()})
-            r = subprocess.run(start(self.program) + [a.replace('~', home) for a in args], env=e, cwd=home,
+            r = subprocess.run(self.start() + [a.replace('~', home) for a in args], env=e, cwd=home,
                                input=stdin, capture_output=True, text=True, timeout=timeout)
             left = tree(home)
             took = os.path.exists(os.path.join(run, 'hearth', 'helpers-rust', 'checked')) or os.geteuid() == 0

@@ -25,6 +25,8 @@ pub fn root(args: &[&str], stdin: &str) -> Res<Obj> {
     // From here something may really have been done: if this program broke now, asking again could do it twice.
     if !["drives", "format-plan", "ups-status", "backup-snapshots", "app-log"].contains(&args[0]) { crate::switch::done_once(); }
     let o = run_with(&c, 900.0, Some(stdin.as_bytes()), env).map_err(|e| Fail(format!("Couldn't ask for permission ({e})")))?;
+    #[cfg(feature = "test-crash")]
+    crate::switch::crash_after_answer();
     let v = o.out.trim().lines().filter(|l| l.starts_with('{')).last().and_then(|l| serde_json::from_str::<Value>(l).ok()).and_then(|v| v.as_object().cloned());
     let Some(v) = v else {
         return fail(if o.code == 126 || o.code == 127 { "Not allowed (Hearth's polkit rule is missing, or it was cancelled)" } else { "That didn't work" });

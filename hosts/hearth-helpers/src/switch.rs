@@ -193,6 +193,10 @@ fn keep() {
     }
 }
 
+/// CI's own build only: HEARTH_HELPERS_CRASH=answer breaks it when the root helper has just answered.
+#[cfg(feature = "test-crash")]
+pub fn crash_after_answer() { if std::env::var("HEARTH_HELPERS_CRASH").as_deref() == Ok("answer") { panic!("asked to, after the answer"); } }
+
 /// CI's own build only: HEARTH_HELPERS_CRASH=panic|abort|stuck breaks the program right where it starts.
 #[cfg(feature = "test-crash")]
 pub fn crash_when_asked() {
