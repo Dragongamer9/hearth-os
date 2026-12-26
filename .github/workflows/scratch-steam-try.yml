@@ -1,5 +1,5 @@
 # Hearth from scratch, gaming: only that part, tried with what an earlier run built (BUILT): the system is put together and the games
-# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798280182)
+# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798282932)
 name: Hearth from scratch, gaming tried
 on:
   push:
@@ -25,7 +25,9 @@ jobs:
           t hearth-library cargo build --manifest-path os-bases/scratch/games/library/Cargo.toml
           t hearth-store cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store -- --test-threads=1
           t session python3 -m unittest hosts/linux/test/test_hearth_steam_mode.py hosts/linux/test/test_hearth_game_mode_choice.py
-          (cd hosts/decky-hearth-sync/tests && t sync python3 -m unittest test_main); exit $f
+          (cd hosts/decky-hearth-sync/tests && python3 -m unittest test_main) || f=1
+          t plugins bash -ec 'sudo npm install -g pnpm@9; for p in sync link music; do (cd hosts/decky-hearth-$p && pnpm install --no-frozen-lockfile && pnpm build && ./package.sh /tmp/decky); done; ls /tmp/decky'
+          exit $f
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
