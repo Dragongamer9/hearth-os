@@ -9,7 +9,7 @@ sudo install -m755 "$root/hosts/linux/test/move-cards/fake-move" /bin/hearth-mov
 export HEARTH_MOVE_ROOT=/tmp/pc HOME=/tmp/h XDG_RUNTIME_DIR=/tmp/h/run ICED_BACKEND=tiny-skia DISPLAY=:78 PATH="/usr/local/bin:$PATH"; unset WAYLAND_DISPLAY; mkdir -p /tmp/pc "$XDG_RUNTIME_DIR" "$HOME/.local/share/nimbus"; chmod 700 "$XDG_RUNTIME_DIR"
 echo '{"look": "hearth", "mode": "dark", "defaults": 2}' > "$HOME/.local/share/nimbus/desktop.json"; bad=0
 for z in "100 1" "150 1.5"; do read -r n s <<<"$z"
-  Xvfb :78 -screen 0 1920x1080x24 -nolisten tcp 2>/dev/null & x=$!; sleep 1; openbox --sm-disable >/dev/null 2>&1 & m=$!
+  Xvfb :78 -screen 0 1920x1080x24 -nolisten tcp 2>/dev/null & x=$!; sleep 1; openbox --sm-disable >/dev/null 2>&1 & m=$!; sleep 2     # (a window that comes while the window manager does is never shown)
   for page in updates hs-overview; do
     WINIT_X11_SCALE_FACTOR=$s "$app" --page $page --layout a > "$o/settings-$page-$n.log" 2>&1 & p=$!; sleep 9
     kill -0 $p || { echo "::error title=Settings::$page at $n ended: $(tail -3 "$o/settings-$page-$n.log" | tr '\n' ' ')"; bad=1; }; import -window root "$o/settings-rust-$page-$n.png"

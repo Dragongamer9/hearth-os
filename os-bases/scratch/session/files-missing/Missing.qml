@@ -27,7 +27,7 @@ Item {
         onLoaded: {
             // "Your files can't be opened: REASON. Hearth hasn't changed them. ..."
             // (what the kernel called it is for the log, not for here)
-            const m = /^Your files can't be opened: ([\s\S]*?)\. Hearth hasn't changed them/.exec(text().replace(/doesn't open \([^)]*(\([^)]*\))?[^)]*\)/, "doesn't open"));
+            const m = /^Your files can't be opened: ([\s\S]*?)\. Hearth hasn't changed them/.exec(text().replace(/doesn't open \(.*\)(?=\. Hearth)/, "doesn't open"));
             root.why = m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : "";
         }
     }
