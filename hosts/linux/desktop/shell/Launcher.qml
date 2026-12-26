@@ -81,6 +81,15 @@ PanelWindow {
     // window: QQuickItemPrivate::addToDirtyList). Nothing is drawn or clickable in that time.
     visible: ScreenBack.here && (shown || linger.running)
     Timer { id: linger; interval: 20000 }
+    // Open when the screen went: open again on the new one (ScreenBack.qml), with the keyboard.
+    Connections {
+        target: ScreenBack
+        function onHereChanged() {
+            if (!ScreenBack.here || !root.shown) return;
+            if (!root.styled) search.forceActiveFocus();
+            else if (typeof styleLoader.item.focusSearch === "function") styleLoader.item.focusSearch();
+        }
+    }
     mask: Region { item: root.shown ? hitAll : null }
     Item { id: hitAll; anchors.fill: parent }
     contentItem.visible: root.shown
