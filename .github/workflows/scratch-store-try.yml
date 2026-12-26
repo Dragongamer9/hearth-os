@@ -7,8 +7,8 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
-# try 8. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
-env: { RUN: "51684522956", MADE: "51927564987", APPS: "" }
+# try 9. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+env: { RUN: "51684522956", MADE: "51927564987", APPS: "51952016497" }
 jobs:
   units:
     runs-on: ubuntu-24.04
@@ -62,11 +62,23 @@ jobs:
           cp t/release/hearth-store-app t/release/hearth-settings-app apps/; strip apps/*
       - uses: actions/upload-artifact@v4
         with: { name: store-apps, path: apps, retention-days: 14 }
+  signature:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out >/dev/null; r=$PWD/out/root; sudo mkdir -p $r/tmp/g $r/tmp/h $r/dev $r/proc; sudo mount --bind /dev $r/dev; sudo mount -t proc p $r/proc
+          b=https://downloads.claude.ai/claude-desktop; mkdir g h; chmod 700 h; sudo chmod 700 $r/tmp/h
+          curl -fsS $b/key.asc -o g/key; curl -fsS $b/apt/stable/dists/stable/InRelease -o g/in; sudo cp g/* $r/tmp/g/
+          t() { echo "== $1"; shift; "$@" --version | head -2; for a in "--import @/g/key" "--status-fd 1 --output @/g/out --decrypt @/g/in"; do "$@" --batch --no-tty --homedir H --no-auto-key-retrieve $a 2>&1; echo "code $?"; done; }
+          { t host sh -c 'exec gpg $(echo "$@" | sed "s#@/#$PWD/#g; s#homedir H#homedir $PWD/h#")' x; t ours sudo chroot $r /bin/sh -c 'exec gpg $(echo "$@" | sed "s#@/#/tmp/#g; s#homedir H#homedir /tmp/h#")' x; ls $r/usr/bin/gpg* $r/usr/libexec/gpg* $r/usr/libexec/keyboxd; head -c 600 g/in; } > log 2>&1 || true
+          cut -c1-300 log | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::notice title=$f::/"; echo; done
   used:
     needs: [made, apps]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
-    strategy: { fail-fast: false, matrix: { what: ["store", "store-parts", "store-claude"] } }
+    strategy: { fail-fast: false, matrix: { what: ["store"] } }
     name: "used: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
