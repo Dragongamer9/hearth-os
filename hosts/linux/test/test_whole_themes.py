@@ -218,6 +218,19 @@ console.log(JSON.stringify([barLook({autoHide: "dodge", floats: "on", seeWhen: "
         self.assertIn('DeskState.bottomInset + 24', (D / 'shell/ThemeQuestion.qml').read_text(), 'over the dock, not on it')
         self.assertIn('up: DeskState.menuShown || DeskState.overlayShown', (D / 'shell/ThemeQuestion.qml').read_text())
 
+    def test_personalization_in_the_taskbar_theme(self):
+        """The same six sets and accents in both Settings apps, and every set's wallpaper is there."""
+        q = (D / 'shell' / "PersonalSets.qml").read_text(encoding="utf-8")
+        r = (D.parents[1] / "hearth-ui/apps/settings/src/cats/pers/win.rs").read_text(encoding="utf-8")
+        sets = re.findall(r'\["(cabin-\w+)", "(\w+)", "([^"]+)"\]', q)
+        self.assertEqual(len(sets), 6)
+        self.assertEqual(sets, re.findall(r'\("(cabin-\w+)", "(\w+)", "([^"]+)"\)', r))
+        for w, _, _ in sets:
+            self.assertTrue((D / 'shell' / "images/wallpapers" / (w + ".jpg")).exists(), w)
+        acc = re.findall(r'\["(#\w{6})", "(\w+)"\]', q)
+        self.assertEqual(len(acc), 11)
+        self.assertEqual(acc, re.findall(r'\("(#\w{6})", "(\w+)"\)', r))
+
 
 if __name__ == '__main__':
     unittest.main()

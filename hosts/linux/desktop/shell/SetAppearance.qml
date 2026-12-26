@@ -91,8 +91,11 @@ SetPage {
                      dots: [pd.ember, pd.flame].concat(pd.third ? [pd.third] : []).filter(c => !!c),
                      head: i === 0 ? "Colours" : (s.group === "black" && a[i - 1].group !== "black" ? "Black" : "") };
         })
-    SetHeader { text: "Look"; Layout.topMargin: 0 }
+    // The Windows 11 style's own page, above everything else here (PersonalSets.qml)
+    Loader { active: Theme.taskbarTheme; visible: active; source: active ? "PersonalSets.qml" : ""; Layout.fillWidth: true }
+    SetHeader { visible: !Theme.taskbarTheme; text: "Look"; Layout.topMargin: 0 }
     SetDropdown {
+        visible: !Theme.taskbarTheme   // a whole theme has its own look; Themes switches it
         icon: "window"
         title: "Look"
         sub: "The shape and style: corners, bar, frames and fonts"
@@ -102,6 +105,7 @@ SetPage {
     }
     SetDropdown {
         id: subPick
+        visible: !Theme.taskbarTheme
         icon: "palette"
         title: "Sub theme"
         sub: Theme.subThemes.length ? "The colours of " + Theme.lookLabel + ", each with its own wallpaper" : Theme.lookLabel + " has one set of colours"

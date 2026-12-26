@@ -121,6 +121,7 @@ t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
 PY
       sleep 2; ipc launcher toggle; sleep 3; shot "themes-14-$t-folder"; ipc launcher toggle; sleep 1
     fi
+    [ "$t" = windows11 ] && { ipc settings page appearance; sleep 5; shot "themes-21-$t-personalization"; ipc settings close; sleep 1; }
     [ "$t" = windows11 ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc snap toggle; sleep 2; shot "themes-9-$t-snap"; ipc snap toggle; pkill -x foot; sleep 1; }
     ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1; ipc quick edit; sleep 3; shot "themes-17-$t-quick-edit"; ipc quick toggle; sleep 1
     case "$t" in windows11 | plasma) m=bar ;; macos) m=dock ;; *) m=desktop ;; esac
