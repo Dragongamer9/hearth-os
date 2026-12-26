@@ -124,7 +124,8 @@ part_crash() { cp kept/settled.fd vars.fd; use crash stick.img vars.fd; same "a 
 part_noswitch() {
   cp kept/settled.fd vars.fd; line 's/ pstore.backend=none//; s/ efi_pstore.pstore_disable=1//' ''; ! grep -q pstore line.new || wrong "the switch is still on the line"
   use crash stick.img vars.fd; same "a kernel crash without its switch"; variables vars.fd > v.after; variables kept/settled.fd > v.before
-  if diff v.before v.after | grep -q dump-type0; then echo "without the switch a crash does show in the UEFI variables"; else red "without its switch a crash left nothing in the UEFI variables: this test can't tell"; fi
+  diff v.before v.after > v.diff || true; echo "the crash left $(grep -c '^> .*dump-type0' v.diff || true) notes in the UEFI variables"
+  if grep -q '^> .*dump-type0' v.diff; then echo "without the switch a crash does show in the UEFI variables"; else red "without its switch a crash left nothing in the UEFI variables: this test can't tell"; fi
 }
 part_install() { cp kept/settled.fd vars.fd; rm -f target.img; truncate -s 40G target.img; use install stick.img vars.fd target.img; same "installed on another drive"; }
 part_installed() {

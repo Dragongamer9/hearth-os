@@ -152,10 +152,11 @@ def calm():
 def write(flags, into, name):
     try:
         fd = os.open(part, flags, 0o644)
-    except FileNotFoundError:
-        into['missing'] += 1
-        return
     except OSError as e:
+        # nothing was opened, so nothing is written: the name isn't there, or it is and the kernel has no such partition at that moment
+        if e.errno in (errno.ENOENT, errno.ENXIO):
+            into['missing'] += 1
+            return
         into['other error'] += 1
         shown.append('%s: opening: %s' % (name, e))
         return
@@ -210,8 +211,8 @@ def hunt(pc, drive):
     for l in t.split('\n'):
         say('EXPLAIN ' + l[:400])
     n = lambda who, what: int((re.search(r"%s .*'%s': (\d+)" % (who, what), t) or [0, -1])[1])
-    check('not one write reached the partition, the careful way or the old one', n('CAREFUL', 'WROTE TO THE PARTITION') == 0 and n('OLD', 'WROTE TO THE PARTITION') == 0 and n('CAREFUL', 'not the partition') == 0, t[-600:])
-    check('the careful way the kernel refused them, or the name was gone', n('CAREFUL', 'refused') > 0 and n('CAREFUL', 'other error') == 0, t[-600:])
+    check('not one write reached the partition, the careful way or the old one', n('CAREFUL', 'WROTE TO THE PARTITION') == 0 and n('OLD', 'WROTE TO THE PARTITION') == 0 and n('CAREFUL', 'not the partition') == 0, t[-600:].replace('\n', ' | '))
+    check('the careful way the kernel refused them, or the name was gone', n('CAREFUL', 'refused') > 0 and n('CAREFUL', 'other error') == 0, t[-600:].replace('\n', ' | '))
     say('EXPLAIN the write that "worked" in 51939444226 is ' + ('EXPLAINED: the name was gone for a moment, and dd made an ordinary file in memory' if n('OLD', 'an ordinary file') > 0 else 'NOT EXPLAINED: it did not happen again'))
 
 
