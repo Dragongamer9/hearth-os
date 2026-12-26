@@ -7,41 +7,93 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
-env: { RUN: "51684522956" }   # try 2
+# try 3. MADE: a run of this workflow whose recipes and apps are used again ("" makes them).
+env: { RUN: "51684522956", MADE: "" }
 jobs:
-  newest:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          mkdir k; python3 os-bases/scratch/apps/extras_newest.py k > n.txt 2>&1 || true
-          note() { awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=$1::/"; echo; }
-          note newest < n.txt
-          cd k; tar tzf tailscale-*.tgz | note tailscale; tar tzvf podman-*.tar.gz | awk '{print $1,$3,$6}' | head -70 | note podman; tar tzf ludusavi-*.tar.gz | note ludusavi; tar tzf syncthing-*.tar.gz | head -40 | note syncthing
-          tar tJf 7zip-*.tar.xz | note 7zip; unzip -l rclone-*.zip | note rclone
-          mkdir l && tar xzf ludusavi-*.tar.gz -C l; readelf -d l/ludusavi | grep NEEDED | note ludusavi-needs
   units:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: |
-          cargo test --manifest-path os-bases/scratch/init/Cargo.toml > t.log 2>&1 || { grep -aE -A12 '^error|^warning: unused|panicked|FAILED' t.log | head -150 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=init $f::/"; echo; done; exit 1; }
-          grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=init::/'
-      - run: |
-          sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null
-          cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store > t.log 2>&1 || { grep -aE -A12 '^error|panicked|FAILED' t.log | head -150 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=store $f::/"; echo; done; exit 1; }
-          grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=store::/'
-  recipes:
+          sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config libarchive-tools >/dev/null
+          said() { grep -aE -A12 '^error|panicked|FAILED|^(ERROR|FAIL):|Error:' "$1" | head -150 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=$2 $f::/"; echo; done; rm -f e-*; }
+          c=0
+          cargo test --manifest-path os-bases/scratch/init/Cargo.toml > t.log 2>&1 || { said t.log init; c=1; }
+          grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=init::/'; echo
+          grep -aA6 '^warning' t.log | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=init warnings::/'; echo
+          python3 -W ignore hosts/linux/test/test_scratch_store.py > p.log 2>&1 || { said p.log helpers; c=1; }; tail -3 p.log | tr '\n' ' ' | sed 's/^/::notice title=helpers::/'; echo
+          for t in test_hearth_debbox test_chrome_option test_hearth_discord test_store_extras test_store_parts test_hearth_system_part test_scratch_updates; do python3 -W ignore hosts/linux/test/$t.py > p.log 2>&1 || { said p.log $t; c=1; }; done
+          cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store > t.log 2>&1 || { said t.log store; c=1; }
+          grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=store::/'; echo; exit $c
+  made:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - name: What the earlier try made
+        if: ${{ env.MADE != '' }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download "$MADE" -n store-made -D made
+      - if: ${{ env.MADE == '' }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out >/dev/null; sudo apt-get install -yqq gyp ninja-build libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null
+          printf '' > os-bases/scratch/recipes/list; ls -d os-bases/scratch/recipes/list.d/*.list | grep -v 58-store | xargs rm
+          said() { grep -v 'hearth-gcc -o' "$1" | tail -60 | cut -c1-400 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=$2 $f::/"; echo; done; exit 1; }
+          touch before; sleep 1
+          os-bases/scratch/cbase.sh out > c.log 2>&1 || said c.log recipes
+          grep -a '^::notice' c.log
+          mkdir -p made/sys made/apps; (cd out/sysroot && find usr/bin usr/lib usr/libexec usr/share -newer ../../before \( -type f -o -type l \) | grep -vE '\.(a|h)$' | tar -cf - -T - | tar -C ../../made/sys -xf -)
+          { cargo build --release --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store -p hearth-settings-app --target-dir t; } > b.log 2>&1 || said b.log apps
+          cp t/release/hearth-store-app t/release/hearth-settings-app made/apps/; strip made/apps/*
+          find made -type f | wc -l; du -sh made; ls made/sys/usr/lib made/sys/usr/bin | tr '\n' ' ' | sed 's/^/::notice title=made::/'; echo
+      - uses: actions/upload-artifact@v4
+        with: { name: store-made, path: made, retention-days: 14 }
+  used:
+    needs: made
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy: { fail-fast: false, matrix: { what: ["store", "store-parts", "store-bad"] } }
+    name: "used: ${{ matrix.what }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: store-made, path: made }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out >/dev/null
-          printf '' > os-bases/scratch/recipes/list; ls -d os-bases/scratch/recipes/list.d/*.list | grep -v 58-store | xargs rm
-          sudo apt-get install -yqq gyp ninja-build >/dev/null || true
-          os-bases/scratch/cbase.sh out > c.log 2>&1 || { tail -90 c.log | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=recipes $f::/"; echo; done; exit 1; }
-          grep -a '^::notice' c.log; s=out/sysroot/usr; ls -la $s/lib/lib{nss,nspr,smime,ssl3,softokn,freebl}* $s/bin/git | awk '{print $5,$9,$11}' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=made::/'; echo
-          du -sh $s/libexec/git-core $s/share/git-core | tr '\n' ' ' | sed 's/^/::notice title=git::/'
+          echo "FROM=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha)" >> "$GITHUB_ENV"
+      - name: What changed here since, over it
+        run: |
+          git fetch -q --depth=1 origin "$FROM"; over=$PWD/over; s=os-bases/scratch; mkdir -p "$over/bin" "$over/usr/share/applications" "$over/usr/lib"
+          git diff --name-only --diff-filter=d "$FROM" HEAD | while read -r f; do
+            case "$f" in
+              hosts/linux/desktop/shell/*) to="usr/share/nimbus/desktop/${f#hosts/linux/desktop/}" ;;
+              os/system_files/usr/bin/*) to="bin/$(basename "$f")" ;;
+              os/system_files/usr/*) to="${f#os/system_files/}" ;;
+              *) continue ;;
+            esac
+            mkdir -p "$over/$(dirname "$to")"; cp "$f" "$over/$to"; head -c2 "$f" | grep -q '^#!' && chmod 755 "$over/$to"; echo "$to"
+          done
+          cargo build -q --release --manifest-path $s/init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir out/target
+          t=out/target/x86_64-unknown-linux-musl/release; install -m755 $t/hearth-init "$over/init"; for b in ctl session people part update login; do install -m755 $t/hearth-$b "$over/bin/"; done
+          mkdir -p "$over/usr/libexec/hearth/apps"; chmod 755 made/apps/* made/sys/usr/bin/* made/sys/usr/libexec/git-core/*; cp made/apps/* "$over/usr/libexec/hearth/apps/"
+          cp -a made/sys/usr/lib/*.so* made/sys/usr/lib/*.chk "$over/usr/lib/" 2>/dev/null; sudo cp out/root/usr/share/applications/hearth-install-package.desktop "$over/usr/share/applications/" && sudo chown -R "$(id -u)" "$over"
+          # the part itself, exactly as build.sh runs it
+          (set -e; here=$PWD/$s; out=$PWD/out; root=$over; sys=$PWD/made/sys; . $s/parts.d/57-store.sh)
+          (cd "$over" && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz && cat over.gz | sudo tee -a out/initramfs.cpio.gz >/dev/null; (cd "$over" && find . -type f -o -type l | head -400 | wc -l)
+      - env: { WHAT: "${{ matrix.what }}" }
+        run: |
+          c=0; timeout 6000 bash os-bases/scratch/tests.d/52-store.sh out "$WHAT" > used.log 2>&1 || c=1
+          tail -c 200000 used.log | sed 's/^::/ ::/'
+          note() { cut -c1-900 | split -C 3500 - n-; for f in n-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::$1 title=$2 $f::/"; echo; done; rm -f n-*; }
+          grep -aE '^\[ *[0-9]+ s\] WRONG|^WRONG|Traceback|Error' used.log | head -40 | note error wrong
+          grep -aE '^\[ *[0-9]+ s\]' used.log | grep -av ' picture ' | head -110 | note notice happened
+          [ $c = 0 ] || tail -40 used.log | note notice end
+          exit $c
+      - if: ${{ !cancelled() }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-${{ matrix.what }}", path: "hearth-scratch-*.png", retention-days: 5, if-no-files-found: ignore }
