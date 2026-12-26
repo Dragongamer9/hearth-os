@@ -50,7 +50,7 @@ PanelWindow {
     // 1.14: Settings › Startup › "Default leave option" is what's picked when it opens ("": the first, Lock).
     onShownChanged: if (shown && Settings.leaveDefault !== "") { const i = items.findIndex(x => x.label === Settings.leaveDefault); if (i >= 0) sel = i; }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: -1

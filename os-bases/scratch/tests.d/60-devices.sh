@@ -7,7 +7,7 @@ out="$(realpath "$1")"
 work="$(mktemp -d)"
 # KEEP: a folder for the logs (the try-out's).
 trap '[ -n "${KEEP:-}" ] && mkdir -p "$KEEP" && cp "$work"/*.log "$KEEP/"; rm -rf "$work"' EXIT
-accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+[ ! -e /dev/kvm ] || [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm; accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 clean() { tr -d '\r' < "$1" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g'; }
 bad=0
 fail() { bad=1; echo "WRONG: $1"; [ -n "${2:-}" ] && clean "$2" | grep -aE '60-devices: (WRONG|DEVICES)|\[hearth-|panic|BUG|Call Trace|suspend|PM:' | tail -45; }
@@ -23,7 +23,8 @@ PY
 truncate -s 256M "$work"/{nvme,sata,stick,uas}.img
 mkfs.ext4 -q "$work/nvme.img"; mkfs.ext4 -q "$work/sata.img"; mkfs.vfat -F 32 -n HEARTHTEST "$work/stick.img" >/dev/null; mkfs.ext4 -q "$work/uas.img"
 log="$work/full.log"
-timeout 700 qemu-system-x86_64 -M q35 "${accel[@]}" -m 6144 -smp 4 -display none -vga none -global ICH9-LPC.disable_s3=0 -device virtio-gpu-pci \
+mem="$("$here/in-memory.sh" "$out" 6144)" || exit 1
+timeout 700 qemu-system-x86_64 -M q35 "${accel[@]}" -m "$mem" -smp 4 -display none -vga none -global ICH9-LPC.disable_s3=0 -device virtio-gpu-pci \
   -serial stdio -monitor "unix:$work/mon,server,nowait" -no-reboot \
   -drive "file=$work/nvme.img,format=raw,if=none,id=n1" -device nvme,serial=HEARTHNVME,drive=n1 \
   -drive "file=$work/sata.img,format=raw,if=none,id=s1" -device ide-hd,drive=s1,serial=HEARTHSATA \

@@ -147,6 +147,26 @@ fn list() {
     for (d, n) in out {
         println!("device `{d}' is a {}", n.replace(['\n', '\r'], " "));
     }
+    print!("{}", with_a_driver());
+}
+
+/// SANE's own scanimage, for scanners that need a driver of theirs (recipes/build.d/pr-sane.sh).
+const SANE: &str = "/usr/libexec/hearth/sane/scanimage";
+
+/// Its lines for the scanners it finds. Asked only when one of those is plugged in (udev marks it), since looking means trying every driver;
+/// SANE_CONFIG_DIR: a test says itself which.
+fn with_a_driver() -> String {
+    let marked = std::fs::read_dir("/run/udev/data").into_iter().flatten().flatten().any(|e| {
+        e.file_name().to_string_lossy().starts_with("c189:") && std::fs::read_to_string(e.path()).is_ok_and(|t| t.lines().any(|l| l == "E:HEARTH_SCANNER=1"))
+    });
+    if !marked && std::env::var_os("SANE_CONFIG_DIR").is_none() {
+        return String::new();
+    }
+    let o = std::process::Command::new(SANE).arg("-L").stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
+    o.map(|o| only_devices(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
+}
+fn only_devices(said: &str) -> String {
+    said.lines().filter(|l| l.starts_with("device `")).map(|l| format!("{l}\n")).collect()
 }
 
 /// Pages until there are no more: each given to `page`, how many there were.
@@ -211,6 +231,10 @@ pub fn command(args: &[String]) -> R {
         return Ok(());
     }
     let device = option(args, &["-d", "--device-name", "--device"]).ok_or("scanimage -L, or -d DEVICE [-A | --resolution N --mode M --source S --format=png|jpeg -o FILE | --batch=FILE%03d]")?;
+    if !device.starts_with("escl:") && std::path::Path::new(SANE).exists() {
+        use std::os::unix::process::CommandExt;
+        return Err(format!("the scanner's driver doesn't start: {}", std::process::Command::new(SANE).args(args).exec()).into());
+    }
     let a = address(&device)?;
     let c = capabilities(a, 20)?;
     if args.iter().any(|a| a == "-A" || a == "--all-options") {
@@ -276,6 +300,8 @@ mod tests {
         let w = wish(&c.sources[1], "Gray", 300);
         assert!(w.contains("<pwg:InputSource>Feeder<") && w.contains("Grayscale8") && w.contains("<pwg:Height>4200<"));
         assert_eq!(numbered("/r/feed-1-%03d.jpg", 7), "/r/feed-1-007.jpg");
+        let said = "device `epson2:libusb:001:004' is a Epson GT-1500 flatbed scanner\n\nNo scanners were identified. If you were expecting something\n";
+        assert_eq!(only_devices(said), "device `epson2:libusb:001:004' is a Epson GT-1500 flatbed scanner\n");
         assert!(address("file:///etc/passwd").is_err() && address("escl:file:///etc/passwd").is_err());
     }
 

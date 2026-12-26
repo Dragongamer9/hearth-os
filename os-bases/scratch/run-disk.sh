@@ -28,7 +28,7 @@ if [ -n "${ONLY:-}" ]; then
   # shellcheck disable=SC2206
   first=($ONLY -drive file="$e",format=raw,if=virtio)
 fi
-accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+[ ! -e /dev/kvm ] || [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm; accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 timeout "${SECONDS_MOST:-420}" qemu-system-x86_64 "${accel[@]}" -m "${MEM:-2048}" -smp 2 -nographic \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file="$vars" \

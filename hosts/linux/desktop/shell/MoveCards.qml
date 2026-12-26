@@ -12,8 +12,9 @@ PanelWindow {
     id: w
     property string page: ""                 // "" | keep | kept | finish
     readonly property bool shown: page !== ""
-    property bool ring: true
-    visible: shown
+    // Still to be asked, or not known yet: Mantel's other first questions wait for it (SettingsNav.firstStartDue).
+    readonly property bool due: shown || waiting !== "" || !move.known || seen.running
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-move"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

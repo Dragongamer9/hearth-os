@@ -16,7 +16,7 @@ PanelWindow {
     // 0 = Hearth OS Mantel; 1-6 = a ready-made desktop; 7 = start from nothing
     property int sel: 0
     readonly property var tiles: ["console", "iconrow", "cockpit", "cabin", "retro"].map(id => ScreenLayout.readyMade.find(r => r.id === id))
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-first-start"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -140,7 +140,7 @@ PanelWindow {
                         width: gal.tw; height: index < 3 ? gal.tw * 0.47 : gal.tw * 0.63
                         radius: 6
                         gradient: nothing ? null : g
-                        color: nothing ? "transparent" : "transparent"
+                        color: nothing ? "transparent" : tl.from   // (Qt leaves out a see-through box, gradient and all)
                         border.width: fs.sel === index + 1 ? 3 : (nothing ? 2 : 0)
                         border.color: fs.sel === index + 1 ? "white" : "#ff7a2f"
                         Gradient { id: g; GradientStop { position: 0; color: tl ? tl.from : "black" } GradientStop { position: 1; color: tl ? tl.to : "black" } }

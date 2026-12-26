@@ -4,7 +4,7 @@
 set -uo pipefail
 out="$1"; s="$(cd "$(dirname "$0")/.." && pwd)"
 "$s/disk.sh" "$out" services.img 'good=a' empty 'hearth.test.parts=1 hearth.test.services=kept' || exit 1
-accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+[ ! -e /dev/kvm ] || [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm; accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 vars="$(mktemp)"; cp /usr/share/OVMF/OVMF_VARS_4M.fd "$vars"
 for n in 1 2; do
   timeout 900 qemu-system-x86_64 "${accel[@]}" -m 4096 -smp 2 -nographic -no-reboot \

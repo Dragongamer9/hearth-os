@@ -43,24 +43,32 @@ Scope {
         if (!seenRead || version === "" || shortVer === seen || Quickshell.env("HEARTH_SEAT")) return;
         // Once per version after an update; a new install (nothing recorded yet) is only recorded, not shown.
         if (firstEver || !Settings.welcomeAfterUpdates) { seen = shortVer; writer.merge({ seen: shortVer }); return; }
-        shown = true;
+        waiting = true;
     }
+    // Never over an open app or another question (SettingsNav.calm), and after the browser's; one that's in the way when a window opens steps
+    // aside, not marked as seen.
+    property bool waiting: false
+    property bool byItself: false
+    readonly property bool aside: SettingsNav.windowsOpen || SettingsNav.firstStartDue
+    onAsideChanged: if (aside && shown && byItself) { shown = false; waiting = true; }
+    onShownChanged: SettingsNav.welcomeShown = shown
+    Timer { interval: 4000; running: wl.waiting && !wl.shown && SettingsNav.calm && !SettingsNav.tourDue && !SettingsNav.browserPickWaiting; onTriggered: { wl.waiting = false; wl.byItself = true; wl.shown = true; } }
     function close() {
-        shown = false;
+        shown = false; waiting = false;
         if (forceVer !== "") { forceVer = ""; return; }      // a preview: nothing recorded
         if (version !== "" && seen !== shortVer) { seen = shortVer; writer.merge({ seen: shortVer }); }
     }
     function go(page) { close(); if (settings) settings.open(page); }
     IpcHandler {
         target: "welcome"
-        function open(): void { wl.shown = true; }
+        function open(): void { wl.byItself = false; wl.shown = true; }
         // A version's page shown as it would be (Desktop Mode test's picture); doesn't mark anything as seen until closed.
-        function preview(v: string): void { wl.forceVer = v; wl.shown = true; }
+        function preview(v: string): void { wl.byItself = false; wl.forceVer = v; wl.shown = true; }
         function close(): void { wl.close(); }
     }
 
     PanelWindow {
-        visible: wl.shown
+        visible: ScreenBack.here && wl.shown
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-welcome"
         WlrLayershell.keyboardFocus: wl.shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None

@@ -317,10 +317,15 @@ def scratch_status(offers=None):
     """hearth-update's view, in the words bootc_status() uses, so Settings and the Store read either."""
     st = json.loads(scratch_run('status', '--json')[-1])
     newer = [o for o in offers or [] if o.get('newer')]
-    waiting = st.get('waiting')
+    waiting, before = st.get('waiting'), st.get('before')
+    # The one before, asked for again (hearth-update back), waits like an update does. bootc calls that a queued rollback and not an update;
+    # System Restore asks for exactly that, and said "Nothing was changed" while the older one was going to start.
+    back = bool(waiting and before and waiting.get('entry') and waiting.get('entry') == before.get('entry'))
+    if back:
+        waiting = None
     return {'booted': scratch_version(st.get('running')), 'staged': scratch_version(waiting),
             'available': {'version': ', '.join('%s %s' % (o.get('name') or o.get('id'), o.get('version')) for o in newer), 'timestamp': None} if newer and not waiting else None,
-            'rollback': scratch_version(st.get('before')), 'rollbackQueued': False, 'channel': None}
+            'rollback': scratch_version(before), 'rollbackQueued': back, 'channel': None}
 
 
 def scratch_updates():

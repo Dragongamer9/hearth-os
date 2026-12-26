@@ -42,6 +42,17 @@ class GameCard(unittest.TestCase):
         self.assertIn('steam://addlibraryfolder//run/media/chris/E', told[-1])
         self.assertIn('.local/bin', ' '.join(told[-1]))
 
+    def test_tell_only_tells(self):
+        """From scratch it raced hearth-drives and mounted the card a second time: then nobody closed it when it was taken out."""
+        told = []
+        with mock.patch.object(gc, 'person', lambda: U), mock.patch.object(gc, 'tell_steam', lambda u, p: told.append(p)), \
+                mock.patch.object(gc.os.path, 'isdir', lambda p: p.endswith('/E')), mock.patch.object(gc, 'run', lambda *a, **k: self.fail('nothing is run')):
+            self.assertEqual(gc.main(['x', 'tell', 'mmcblk0p1', '/run/media/chris/E']), 0)
+            gc.main(['x', 'tell', 'mmcblk0p1', '/run/media/chris/F'])
+            gc.main(['x', 'tell', 'sda1', '/run/media/chris/E'])
+            gc.main(['x', 'tell', 'mmcblk0p1', '/etc/E'])
+        self.assertEqual(told, ['/run/media/chris/E'])
+
     def test_never_part_of_the_start(self):
         unit = (SYS / 'lib/systemd/system/hearth-game-card@.service').read_text()
         self.assertNotRegex(unit, r'(?m)^\[Install\]')

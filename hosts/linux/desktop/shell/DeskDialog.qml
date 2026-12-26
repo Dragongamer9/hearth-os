@@ -67,7 +67,7 @@ PanelWindow {
     Timer { id: justOpened; interval: 400 }
     onShownChanged: if (shown) { justOpened.restart(); tell(); }
     onFocusIndexChanged: if (shown && mode !== "info") { if (justOpened.running) tell(); else teller.say(picked() || title); }
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-dialog"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

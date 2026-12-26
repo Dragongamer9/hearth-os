@@ -6,13 +6,18 @@
   sources.py stamp             a mark of all those lists: the licenses collected carry it, and the build stops when it isn't today's
   sources.py collect OUT       on the build machines: fetches each source, checks it, and keeps its license texts in
                                OUT/sysroot/usr/share/licenses/NAME, with LIST.txt to read. Stops for a part without one
+  sources.py same FILE SHA256  whether a download that isn't the recorded file has the recorded source in it (inside.list); cbase.sh asks
   sources.py bundle OUT TO     the sources themselves, as they were fetched, with this repo's patches and recipes, SOURCES.txt and SHA256SUMS:
                                what goes up beside an image. Needs collect with KEEP=1 before it
+  sources.py check TO          whether a bundle is whole
 
 licenses.list says each part's license by its SPDX name; more.list has what's fetched outside the other lists."""
+import bz2
 import concurrent.futures
+import gzip
 import hashlib
 import json
+import lzma
 import os
 import re
 import shutil
@@ -51,7 +56,7 @@ def parts():
     lists = ['recipes/list'] + sorted('recipes/list.d/' + f for f in os.listdir(os.path.join(S, 'recipes/list.d')) if f.endswith('.list')) + ['apps/webkit.list']
     for l in lists:
         out += [Part(*w[:4]) for w in rows(l) if len(w) > 4]
-    out += [Part(*w[:4]) for w in rows('session/sources.list')]
+    out += [Part(*w[:4]) for w in rows('session/sources.list') + rows('parity/source.list')]
     for l in ('devices/handheld.list', 'parity/remap.list'):
         for f, sha, url in (w[:3] for w in rows(l)):
             n, v = re.match(r'(.+?)-(\d[\w.]*?)(?:-py|\.tar)', f).groups()
@@ -68,6 +73,8 @@ def parts():
                            ('alsa-ucm-conf', 'alsa-ucm-conf', 'https://github.com/alsa-project/alsa-ucm-conf/archive/refs/tags/v%s.tar.gz'),
                            ('alsa-ucm-conf-cros', 'alsa-ucm-cros', 'https://github.com/WeirdTreeThing/alsa-ucm-conf-cros/archive/%s.tar.gz')):
         out.append(Part(name, fw[key][0], url.replace('%s', fw[key][0]), fw[key][1]))
+    ff = dict(w for w in rows('apps/firefox') if len(w) == 2)   # (Mozilla's own build of it is what's in the system)
+    out.append(Part('firefox', ff['version'], 'https://archive.mozilla.org/pub/firefox/releases/%s/source/firefox-%s.source.tar.xz' % (ff['version'], ff['version']), 'published'))
     k = {w[0]: w[1] for w in rows('kernel.config') if len(w) > 1 and w[0] in ('version', 'sha256')}
     out.append(Part('linux', k['version'], 'https://cdn.kernel.org/pub/linux/kernel/v%s.x/linux-%s.tar.xz' % (k['version'].split('.')[0], k['version']), k['sha256']))
     for url, sha, where in re.findall(r'^sub (https\S+) (\w{64}) (\S+)', read('recipes/build.d/gamescope.sh'), re.M):
@@ -139,6 +146,28 @@ def stamp():
 
 
 # ------------------------------------------------------------------ collecting, on the build machines
+def tar_inside(f):
+    """The checksum of the tar in a packed file, however it's packed."""
+    with open(f, 'rb') as s:
+        start = s.read(6)
+    how = gzip if start[:2] == b'\x1f\x8b' else bz2 if start[:3] == b'BZh' else lzma if start == b'\xfd7zXZ\0' else None
+    if not how:
+        return ''
+    h = hashlib.sha256()
+    try:
+        with how.open(f) as s:
+            for b in iter(lambda: s.read(1 << 20), b''):
+                h.update(b)
+    except (OSError, EOFError, lzma.LZMAError):
+        return ''
+    return h.hexdigest()
+
+
+def same_source(f, sha):
+    """Isn't the recorded file, but what's in it is what was in that (inside.list)."""
+    return tar_inside(f) in {w[1] for w in rows('sources/inside.list') if w[0] == sha}
+
+
 def fetch(p, to):
     f = os.path.join(to, hashlib.sha1(p.url.encode()).hexdigest()[:8] + '-' + urllib.parse.unquote(p.url.split('/')[-1]))
     if not os.path.exists(f):
@@ -151,7 +180,10 @@ def fetch(p, to):
         for b in iter(lambda: s.read(1 << 20), b''):
             h.update(b)
     if re.fullmatch(r'[0-9a-f]{64}', p.sha) and h.hexdigest() != p.sha:
-        raise OSError("%s %s isn't what was recorded (%s)" % (p.name, p.version, h.hexdigest()))
+        if not same_source(f, p.sha):
+            with open(f, 'rb') as s:
+                raise OSError("%s %s isn't what was recorded (%s, %d bytes, starts with %r)" % (p.name, p.version, h.hexdigest(), os.path.getsize(f), s.read(8)))
+        print('%s %s came packed another way: what is in it is the recorded source' % (p.name, p.version))
     return f, h.hexdigest()
 
 
@@ -263,6 +295,9 @@ def crates(to, work):
                     continue
                 seen.add((p['name'], p['version']))
                 at = os.path.dirname(p['manifest_path'])
+                if p['source'].startswith('git+'):   # not from crates.io: as cargo fetched it, for the bundle
+                    with tarfile.open(os.path.join(work, '%s-%s.git.tar.gz' % (p['name'], p['version'])), 'w:gz') as t:
+                        t.add(at, '%s-%s' % (p['name'], p['version']), filter=lambda i: None if '/.git' in i.name or '/target/' in i.name else i)
                 files = [(n, open(os.path.join(at, n), 'rb').read()) for n in sorted(os.listdir(at)) if os.path.isfile(os.path.join(at, n)) and (TEXT.search(n) or n == p.get('license_file'))]
                 if not files and not p['license']:
                     bad.append('the Rust crate %s %s says no license' % (p['name'], p['version']))
@@ -270,7 +305,7 @@ def crates(to, work):
                     files = [('LICENSE.txt', ('%s %s is under %s. Its authors: %s. %s\nIts own package has no license text in it.\n' % (
                         p['name'], p['version'], p['license'], ', '.join(p['authors']) or 'not named', p['repository'] or '')).encode())]
                 put(os.path.join(to, 'rust', p['name']), files)
-                out.append((p['name'], p['version'], p['license'] or 'see its text', p['repository'] or ''))
+                out.append((p['name'], p['version'], p['license'] or 'see its text', p['repository'] or '', p['source']))
     return out, bad
 
 
@@ -329,7 +364,7 @@ def collect(out):
             f.write('%-28s %-16s %-44s %s\n' % (p.name, p.version, lic.get(p.name, ('?',))[0], p.url))
         f.write('\nRust parts\n\n')
         for r in sorted(rust):
-            f.write('%-28s %-16s %-44s %s\n' % r)
+            f.write('%-28s %-16s %-44s %s\n' % r[:4])
     with open(os.path.join(to, '.made-from'), 'w') as f:
         f.write(stamp() + '\n')
     with open(os.path.join(out, 'SOURCES.txt'), 'w') as f:
@@ -337,23 +372,96 @@ def collect(out):
             sha, size, looks = done.get(p[:3], ('', 0, ''))
             f.write('\t'.join([p.name, p.version, p.url, sha, str(size), lic.get(p.name, ('?',))[0], looks]) + '\n')
         for r in sorted(rust):
-            f.write('\t'.join(('crate:' + r[0], r[1], 'https://static.crates.io/crates/%s/%s-%s.crate' % (r[0], r[0], r[1]), '', '', r[2], '')) + '\n')
+            f.write('\t'.join(('crate:' + r[0], r[1], r[4] if r[4].startswith('git+') else 'https://static.crates.io/crates/%s/%s-%s.crate' % (r[0], r[0], r[1]), '', '', r[2], '')) + '\n')
     print('::notice title=Sources::%d parts, %d MB of source as fetched; %d Rust parts; %d without all they need' % (len(have), room[0] >> 20, len(rust), len(bad)))
     return bad
 
 
+README = """The source of this Hearth from scratch, everything it was built from.
+
+SOURCES.txt    every part: its name, version, where it came from, sha256, size and license
+SHA256SUMS     what each file here has to be
+hearth-os-*    Hearth's own programs, and the recipes, patches and scripts everything here is built with (os-bases/scratch: build.sh first)
+crates/        the parts of the Rust programs, as crates.io has them
+the rest       each project's own release, unchanged; its name begins with 8 letters of its address, since two can share a name
+"""
+
+
+def link(f, to):
+    if not os.path.exists(to):
+        try:
+            os.link(f, to)
+        except OSError:
+            shutil.copy2(f, to)
+
+
 def bundle(out, to):
     """The sources as fetched, and what Hearth did to them."""
-    os.makedirs(to, exist_ok=True)
-    for f in os.listdir(os.path.join(out, 'sources')):
-        shutil.copy2(os.path.join(out, 'sources', f), to)
-    head = subprocess.run(['git', '-C', REPO, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-    subprocess.run(['git', '-C', REPO, 'archive', '--format=tar.gz', '--prefix=hearth-os-%s/' % head[:9], '-o', os.path.join(to, 'hearth-os-%s.tar.gz' % head[:9]), 'HEAD'], check=True)
+    os.makedirs(os.path.join(to, 'crates'), exist_ok=True)
+    for folder in ('sources', 'crates'):   # (crates: the Rust programs that come from crates.io themselves)
+        for f in sorted(os.listdir(os.path.join(out, folder))):
+            if os.path.isfile(os.path.join(out, folder, f)):
+                link(os.path.join(out, folder, f), os.path.join(to, f))
+    kept = {}
+    for d, _, files in os.walk(os.path.expanduser('~/.cargo/registry/cache')):
+        kept.update({f: os.path.join(d, f) for f in files if f.endswith('.crate')})
+    for w in listed(os.path.join(out, 'SOURCES.txt')):
+        if w[0].startswith('crate:') and '%s-%s.crate' % (w[0][6:], w[1]) in kept:
+            f = '%s-%s.crate' % (w[0][6:], w[1])
+            link(kept[f], os.path.join(to, 'crates', f))
+    head = subprocess.run(['git', '-C', REPO, 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run(['git', '-C', REPO, 'archive', '--format=tar.gz', '--prefix=hearth-os-%s/' % head[:9], '-o', os.path.abspath(os.path.join(to, 'hearth-os-%s.tar.gz' % head[:9])), 'HEAD'], check=True)
     shutil.copy2(os.path.join(out, 'SOURCES.txt'), to)
+    with open(os.path.join(to, 'README.txt'), 'w') as f:
+        f.write(README)
     with open(os.path.join(to, 'SHA256SUMS'), 'w') as s:
-        for f in sorted(os.listdir(to)):
-            if f != 'SHA256SUMS':
-                s.write('%s  %s\n' % (hashlib.sha256(open(os.path.join(to, f), 'rb').read()).hexdigest(), f))
+        for f in inside(to):
+            s.write('%s  %s\n' % (sha256(os.path.join(to, f)), f))
+
+
+def sha256(f):
+    h = hashlib.sha256()
+    with open(f, 'rb') as s:
+        for b in iter(lambda: s.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def inside(to):
+    return sorted(os.path.relpath(os.path.join(d, f), to) for d, _, files in os.walk(to) for f in files if f != 'SHA256SUMS')
+
+
+def listed(f):
+    with open(f) as s:
+        return [l.rstrip('\n').split('\t') for l in s if l.strip()]
+
+
+def check(to, ours=None):
+    """What a bundle lacks: every file is what it should be, every part of SOURCES.txt is there, and so is everything of OURS (this repo's
+    files that build it; what git has when not said)."""
+    bad, sums = [], {}
+    with open(os.path.join(to, 'SHA256SUMS')) as s:
+        for l in s:
+            h, f = l.rstrip('\n').split('  ', 1)
+            sums[f] = h
+    here = inside(to)
+    bad += ['%s is on the list and not here' % f for f in sorted(set(sums) - set(here))] + ["%s is here and not on the list" % f for f in sorted(set(here) - set(sums))]
+    bad += ["%s isn't what the list says" % f for f in here if f in sums and sha256(os.path.join(to, f)) != sums[f]]
+    have = set(sums.values())
+    for w in listed(os.path.join(to, 'SOURCES.txt')):
+        if w[0].startswith('crate:'):
+            if ('%s-%s.git.tar.gz' if w[2].startswith('git+') else 'crates/%s-%s.crate') % (w[0][6:], w[1]) not in sums:
+                bad.append('the Rust part %s %s is missing' % (w[0][6:], w[1]))
+        elif w[3] not in have:
+            bad.append('%s %s is missing (%s)' % (w[0], w[1], w[2]))
+    ours = ours if ours is not None else subprocess.run(['git', '-C', REPO, 'ls-files', 'os-bases/scratch', 'hosts', 'os/system_files', 'ui'], capture_output=True, text=True).stdout.splitlines()
+    own = [f for f in here if re.fullmatch(r'hearth-os-[0-9a-f]+\.tar\.gz', f)]
+    if len(own) != 1:
+        return bad + ["Hearth's own source isn't here once"]
+    with tarfile.open(os.path.join(to, own[0])) as t:
+        names = {n.split('/', 1)[1] for n in t.getnames() if '/' in n}
+    lost = [f for f in ours if f not in names and not f.startswith('"')]
+    return bad + ["Hearth's own source lacks %s" % f for f in lost[:20]]
 
 
 if __name__ == '__main__':
@@ -367,7 +475,17 @@ if __name__ == '__main__':
         bad = wrong() if what == 'wrong' else collect(a[0])
         print(*bad, sep='\n')
         sys.exit(1 if bad else 0)
+    elif what == 'same':
+        yes = same_source(*a)
+        print('%s: %s' % (os.path.basename(a[0]), 'packed another way, what is in it is the recorded source' if yes else 'not the recorded source'))
+        sys.exit(0 if yes else 1)
     elif what == 'bundle':
         bundle(*a)
+    elif what == 'check':
+        bad = check(a[0])
+        print(*bad, sep='\n')
+        n = inside(a[0])
+        print('::notice title=The bundle::%d files, %d MB, %d of them Rust parts; %d wrong' % (len(n), sum(os.path.getsize(os.path.join(a[0], f)) for f in n) >> 20, sum(f.startswith('crates/') for f in n), len(bad)))
+        sys.exit(1 if bad else 0)
     else:
         sys.exit(__doc__)

@@ -29,13 +29,14 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Mantel on Firebox: bar, app menu, quick settings, notifications, snapping, looks | works | the same Mantel: `tests.d/32-qt-desktop.sh`, `tests.d/34-qt-day.sh` |
 | The app menu's search for files | works | the file index wasn't started here: `checks.d/59-hearth-services.sh` |
 | Settings | works | the same app; pages below: `tests.d/32-qt-desktop.sh` |
-| What Settings asks Hearth's own app: Storage, Library sources, Import, the installer's page | not tried | that app (`nimbus`) wasn't built here, so they said it isn't on this system. It's on the list now (`apps/apps.list`) |
+| What Settings asks Hearth's own app: Storage, Library sources, Import, the installer's page | works | Storage and Import: `tests.d/58-programs.sh`; the others come from the same app and weren't each tried |
 | Files, USB sticks, drive letters, 7-Zip, thumbnails, vaults | works | `tests.d/34-qt-day.sh`, `checks.d/58-programs.sh` |
 | Photos from an iPhone (HEIC) | works | an iPhone's own picture and two others, each beside what libheif makes of it: `tests.d/59-phone-pictures.sh`. For the owner: below |
 | Windows PCs' shared folders, and yours for them | works | `checks.d/58-programs.sh` |
-| Snapshots of your files (Btrfs) | missing | the data partition is ext4; restore points and backups are there |
-| Bringing games and files over from other drives (Import) | not tried | the same helper; its page is in Hearth's own app (`nimbus`), which wasn't built here before, so Settings' Import did nothing |
-| Giving another system's room to Hearth | missing | Debian's helper grows Btrfs; the installer uses free room only |
+| Previous versions of your files, in Files and Settings › Restore points (Btrfs snapshots) | missing | Hearth's own drive is ext4 here (the installer, the updates and going back are written for it), and ext4 can't keep a folder as it was without a second copy of everything. Btrfs for the data partition would bring it back; backups to another drive are there |
+| System Restore | differently | your settings go back, as on Debian: copies of small files, no Btrfs in it. The version doesn't go back with them, since a system here doesn't say its number yet; Updates › Go back does that |
+| Bringing games and files over from other drives (Import) | works | a Windows drive and a second one, copied and moved: `checks.d/58-programs.sh`; the page opens: `tests.d/58-programs.sh`. Epic, GOG and Lutris games weren't tried |
+| Giving another system's room to Hearth | missing | Debian's helper grows Btrfs; here it says no before touching anything (`checks.d/58-programs.sh`) |
 | The browser, web video | works | `tests.d/50-apps.sh` |
 | Hearth's apps | works | `tests.d/50-apps.sh` opens each |
 | Flatpak apps, AppImages | works | `tests.d/50-apps.sh` |
@@ -43,10 +44,10 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Steam, Proton, Game Mode and back | works | nobody signs in to Steam in a test, so no game was started from it: `tests.d/40-games.sh`, `tests.d/41-games-mode.sh` |
 | Hearth Sync, Link and Music in Steam (Decky) | missing | on hearth/scratch-steam |
 | MangoHud's overlay | missing | on hearth/scratch-steam |
-| A handheld's microSD card in Steam by itself | not tried | hearth-drives opens it and tells Steam, once Steam runs |
+| A handheld's microSD card in Steam by itself | not tried | hearth-drives opens it and tells Steam, once Steam runs; being proven on hearth/scratch-steam-2 |
 | Nvidia's own driver | works | on a pretended card only: `tests.d/63-nvidia.sh` |
 | Recording and sharing the screen with an Nvidia card's encoder | not tried | FFmpeg and GStreamer have it now (`checks.d/58-programs.sh`), and x264 for a PC without one; only a real card can show it |
-| Instant replay (gpu-screen-recorder) | missing | Recorder says so |
+| Instant replay (gpu-screen-recorder) | not tried | the version Debian's edition has is here and starts (`checks.d/58-programs.sh`); recording takes a real card |
 | Playing on another device (PC Remote Play's host) | not tried | the encoders and pieces it needs are here now; the app is on hearth/scratch-store. Sunshine isn't here |
 | Remote desktop (VNC) | missing | its service is on hearth/scratch-store |
 | Send to TV, Hearth Link, sync | not tried | its program and service are here; no two devices were tried together |
@@ -58,7 +59,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Bluetooth: headphones, controllers, files | works | a pretend card: `checks.d/20-services.sh`. No AAC sound (its license) |
 | Sound: speakers, microphone, per app | works | `checks.d/23-services-sound.sh` |
 | Printing | works | printers that need no driver, on the network or a cable: `checks.d/24-services-printing.sh`, `checks.d/58-programs.sh` |
-| Older scanners that need a driver of their own | missing | SANE's drivers aren't here; the page says so |
+| Older scanners that need a driver of their own | works | SANE's 85 drivers, 1,361 kinds of scanner; tried with SANE's own pretend one: `checks.d/58-programs.sh` |
 | Printers that need their maker's driver | missing | Debian's edition has none built in either, but a person can add one there with a `.deb`; here nothing can be added |
 | Scanning | works | `checks.d/58-programs.sh` |
 | Home server, server mode, AI engines | missing | its services and Podman are on hearth/scratch-store |
@@ -68,13 +69,14 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Hibernating | not needed | would risk the data partition: `programs/README.md` |
 | Brightness, night light, screens and scale | works | `tests.d/32-qt-desktop.sh`; a screen over its cable: only a real one can show |
 | Screen colour profiles (ICC) | not needed | Mantel's window manager never used them on Debian either; the page says colord isn't there |
-| OpenCL | missing | Info center says so; few apps want it |
+| OpenCL | not needed | Debian's edition doesn't have it either; Info center says so. Flatpak apps bring their own |
 | Fingerprints | works | a pretend reader: `checks.d/58-programs.sh` |
 | Saved passwords | works | `checks.d/55-keyring.sh` |
 | The screen reader | differently | Hearth's own, small: `tests.d/58-programs.sh`. Settings, Files and the Store say nothing to it (nor to Orca on Debian) |
 | Magnifier, colour filters, bigger text, sticky keys | works | in Firebox and Mantel, the same |
 | Languages and keyboards | works | `checks.d/20-services.sh`; 33 languages' formats here, 47 on Debian |
 | Chinese, Japanese and Korean typing | not needed | fcitx5 from Flathub, only on KWin: it doesn't type on Mantel's window manager on Debian either. Worth making for both |
+| A game kept to the processor cores chosen for it | not tried | `systemctl set-property AllowedCPUs`: being made on hearth/scratch-steam-2 |
 | Making a USB stick for Linux | not tried | the same helper |
 | Making a USB stick for Windows | not tried | Windows' big file is split and put together again (`checks.d/58-programs.sh`); no whole stick was made |
 | DVDs and CDs | differently | films that aren't locked play; "Add DVD decoding" can't add it here |
@@ -82,7 +84,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Remap | works | a pretend controller's button types a key; off until it's turned on: `checks.d/58-programs.sh` |
 | Mouse | not tried | its helper starts when it's asked (`checks.d/58-programs.sh`); no gaming mouse was there |
 | Lights | missing | OpenRGB can come from Flathub. Lights on a cable inside the PC could work; USB ones need a right that would open keyboards to every program: the owner's decision |
-| Tuning the graphics card (LACT) | missing | the page doesn't show |
+| Tuning the graphics card (LACT) | not tried | its helper is here, off until it's used, and answers the page (`checks.d/58-programs.sh`); no card was there to tune |
 | Firmware updates | missing | on hearth/scratch-firmware |
 | Send logs | works | `tests.d/64-send-logs.sh` |
 | `ssh`, `rsync` in the terminal, `nano`, a phone's files by sshfs | works | `checks.d/58-programs.sh`; `sshd` isn't here, so nobody gets in that way |
@@ -120,7 +122,7 @@ and the player count. None of them writes to a drive. The Home server's and the 
   best with somebody who knows the law; they can also be left out, or be something people Get.
 - **License texts and the source.** `sources/sources.py` collects both for everything that's fetched and every Rust part, and the build stops
   without them (`parts.d/97-licenses.sh`). People read them in `/usr/share/licenses` (`LIST.txt` first); no page of Settings shows them, on
-  Debian neither, so that would need a picture first. The source can go up beside an image, or be promised in writing for three years:
+  Debian neither, so that would need a picture first. `sources.py bundle` makes one folder of all of it and `check` says whether it's whole. The source can go up beside an image, or be promised in writing for three years:
   the owner's to choose with the first publishing. Beside it is simpler, and nobody has to answer a letter.
 - **Lights on a USB cable**: OpenRGB needs the right to talk to any such device, a keyboard among them, for every program the person runs. Hearth
   from scratch gives nobody that (`devices/udev`, rule 72). A helper of Hearth's own that only sets lights would be the way.
@@ -132,7 +134,7 @@ Looked up on Dec 26, 2026. The project on GitHub is public.
 | What | Who can get it |
 | --- | --- |
 | The recipes, this file, every branch | everybody |
-| What a run keeps: the whole system (`scratch-system`, 3 days), what it's built from (`scratch-built`, 14 days), the start-up files (`hearth-scratch`, 90 days: 178 copies there now), a USB image (14 days) | anybody signed in to GitHub, whoever they are. Nvidia's driver and Proton are inside |
+| What a run keeps: the whole system (`scratch-system`, 2 days), what it's built from (`scratch-built`, 14 days: `BUILT` needs it), the start-up files (`hearth-scratch`, 7 days; 178 older copies are there for up to 90), a USB image (14 days) | anybody signed in to GitHub, whoever they are. Nvidia's driver and Proton are inside |
 | What a run says (its log and notes) | the short notes everybody, the whole log anybody signed in |
 | The pictures and lists of `hearth-scratch-pictures` | only who may write to the project: it's a draft |
 | A release, the Store's list | nothing of Hearth from scratch is there |
@@ -236,11 +238,12 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - works · `tests.d/71-updates.sh` · update update-check update-status rollback
 - works · `tests.d/32-qt-desktop.sh` · write-file journal-read login-background
 - differently · Handheld Daemon and the makers' own switches (`checks.d/62-handheld.sh`); `ryzenadj` isn't here · tdp tdp-info
-- not tried · the same Python as on Debian · usb-check usb-raw usb-prepare usb-ventoy usb-finish system-part-install system-part-remove system-part-retry
+- not tried · the same Python as on Debian · usb-check usb-raw usb-prepare usb-ventoy usb-finish system-part-install system-part-remove system-part-retry system-part-back system-part-erase
 - missing · on hearth/scratch-steam · decky-install decky-remove decky-start decky-stop
 - missing · on hearth/scratch-firmware · firmware-refresh firmware-update
 - missing · only for Fedora · dvd-decoding-add dvd-decoding-remove
-- missing · made for a Btrfs drive · import-scan import-run import-unmount takeover-plan takeover-run space-status space-grow space-clear-journal
+- works · `checks.d/58-programs.sh` · import-scan import-run import-unmount
+- missing · made for a Btrfs drive; they say no here · takeover-plan takeover-run space-status space-grow space-clear-journal
 - missing · hearth-splash has one picture · boot-splash
 - missing · there's no Recovery page to restart into · recovery-next-start
 - missing · updates are only ever got when you ask · auto-update update-pause

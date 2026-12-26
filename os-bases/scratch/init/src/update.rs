@@ -506,8 +506,23 @@ pub fn get(system: &Path, o: &Offer, from: &From, at: impl FnMut(u64)) -> R<()> 
 
 /// Whether `need` more bytes fit, with some left over for everything else that's running.
 fn room(dir: &Path, need: u64, name: &str) -> R<()> {
+    room_with(dir, need, name, crate::layout::free_bytes(&dir.to_string_lossy()), Path::new(RESERVE))
+}
+
+/// 2 GB set aside so that a full drive still starts (hearth-diskguard). An update that only fits with them gets them: it's set aside again by
+/// itself at a start with plenty of room. Given up only when that's enough, so a drive that's too full anyway keeps them.
+const RESERVE: &str = "/var/lib/hearth/space-reserve";
+
+fn room_with(dir: &Path, need: u64, name: &str, free: Option<u64>, reserve: &Path) -> R<()> {
+    use std::os::unix::fs::MetadataExt;
     const SPARE: u64 = 64 << 20;
-    match crate::layout::free_bytes(&dir.to_string_lossy()) {
+    if let (Some(f), Ok(r), Ok(d)) = (free, std::fs::metadata(reserve), std::fs::metadata(dir)) {
+        if f < need + SPARE && r.dev() == d.dev() && f + r.blocks() * 512 >= need + SPARE && std::fs::remove_file(reserve).is_ok() {
+            println!("[hearth-update] the {} MB kept for a full drive make room for {name}", (r.blocks() * 512) >> 20);
+            return Ok(());
+        }
+    }
+    match free {
         Some(free) if free < need + SPARE => Err(format!("there isn't room for {name}: {} MB are needed and {} MB are free. Make room and try again; nothing was changed", (need + SPARE) >> 20, free >> 20)),
         _ => Ok(()),
     }
@@ -628,6 +643,27 @@ mod tests {
             notes: vec![],
             needs: needs.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
         }
+    }
+
+    #[test]
+    fn what_is_kept_for_a_full_drive_makes_room_for_an_update_when_thats_enough() {
+        let d = std::env::temp_dir().join(format!("hearth-room-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let kept = d.join("space-reserve");
+        let set_aside = || std::fs::write(&kept, vec![1u8; 4 << 20]).unwrap();
+        let mb = |n: u64| Some(n << 20);
+        set_aside();
+        // plenty: it stays
+        assert!(room_with(&d, 100 << 20, "x", mb(1000), &kept).is_ok() && kept.exists());
+        // too little even with it: said, and it stays
+        let e = room_with(&d, 100 << 20, "x", mb(100), &kept).unwrap_err();
+        assert!(e.contains("there isn't room for x") && kept.exists(), "{e}");
+        // enough with it (100 MB and the 64 for everything else, 161 free)
+        assert!(room_with(&d, 100 << 20, "x", mb(161), &kept).is_ok());
+        assert!(!kept.exists());
+        assert!(room_with(&d, 100 << 20, "x", mb(161), &kept).is_err(), "nothing kept, no room");
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

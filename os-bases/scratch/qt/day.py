@@ -104,6 +104,8 @@ def answered():
             pc.key('ret')
             time.sleep(2)
             return
+        if pc.shows('Welcome & Tips'):      # (the first-run tour comes before it, and it waits for that)
+            pc.key('alt-f4')
         time.sleep(5)
 
 
@@ -743,6 +745,7 @@ def begin(slowly=False):
     shot('desktop')
     pc.take_mouse()
     pc.point(pc.w / 2, pc.h / 2)
+    pc.first_question()
     answered()
     windows_closed()
 

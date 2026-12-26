@@ -5,6 +5,7 @@ account made, five minutes on the desktop, then what each program holds in memor
   atrest.py DISK FIRMWARE_SETTINGS"""
 import os
 import random
+import re
 import string
 import sys
 import time
@@ -44,7 +45,12 @@ new = [c[0][:80] for p, c in b.items() if p not in a]
 print('started in that minute and still there: %s' % new)
 m = {l.split(':')[0]: int(l.split()[1]) // 1024 for l in open('/proc/meminfo')}
 print('meminfo ' + ' '.join('%s=%d' % (k, m[k]) for k in ('MemTotal', 'MemFree', 'MemAvailable', 'Cached', 'Shmem', 'AnonPages', 'Slab', 'SUnreclaim', 'PageTables', 'KernelStack')))
-print('USED %d' % (m['MemTotal'] - m['MemAvailable']))
+# In use the way Task Manager counts it (hearth-memory's in_use): not what's kept free. "Available" leaves out what the kernel keeps free as well,
+# and Hearth's memory settings have it keep much more: that isn't used by anything.
+print('USED %d' % (m['MemTotal'] - m['MemFree'] - max(0, m['Cached'] + m['Buffers'] + m['SReclaimable'] - m['Shmem'])))
+print('NOT-AVAILABLE %d' % (m['MemTotal'] - m['MemAvailable']))
+vm = lambda k: open('/proc/sys/vm/' + k).read().strip()
+print('kept free by the kernel: min_free_kbytes %s, watermark_scale_factor %s; ' % (vm('min_free_kbytes'), vm('watermark_scale_factor')) + ' '.join('%s=%d' % (k, m.get(k, 0)) for k in ('Buffers', 'SReclaimable', 'SwapTotal', 'SwapFree', 'Zswap', 'VmallocUsed', 'Percpu', 'Hugetlb')))
 busy = [int(y) - int(x) for x, y in zip(ca, cb)]
 print('BUSY %.1f' % (100 * (sum(busy) - busy[3] - busy[4]) / os.sysconf('SC_CLK_TCK') / d))
 '''
@@ -75,8 +81,9 @@ pc.type(PASSWORD)
 pc.key('ret')
 if not check('signed in, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
     finish()
-time.sleep(80)
-pc.key('esc')           # Mantel's question about the browser
+time.sleep(10)
+pc.first_question()     # (a person at rest has answered it)
+pc.other_questions()
 time.sleep(220)         # what Mantel looks at three minutes in has been looked at
 pc.run("cat > /tmp/look.py <<'HEARTH-END'\n%s\nHEARTH-END" % LOOK)
 t = pc.run('python3 /tmp/look.py', 120)[0]
@@ -88,6 +95,15 @@ helpers = pc.run("ps -u chris -o rss=,comm= | grep -E 'gvfsd|at-spi' || echo non
 say('of files on other PCs and the screen reader, now running: ' + helpers.replace('\n', '; '))
 num = {w[0]: float(w[1]) for w in (x.split() for x in t.splitlines()) if len(w) == 2 and w[0] in ('USED', 'BUSY')}
 check('everything together stays under %d MB' % MOST_MB, 0 < num.get('USED', 0) < MOST_MB, num)
+# (The first-run tour is an app of Hearth's: an app asks the portal for the colors, and the portal wakes the file and screen-reader helpers. They
+# have to stay asleep only on a desktop where no app was opened.)
+tour = re.search(r"portal\.Desktop' requested by [^\n]*hearth-tools", woken) is not None
+say('the helpers of files and of the screen reader were woken by the first-run tour: %s' % tour)
+not_used = r'steam|gamescope|gamemoded|mangoapp|decky|smbd|nmbd|orca|tailscale|podman|containerd|cupsd|fprintd|openrgb|input-remapper|ratbagd|wayvnc|sunshine|hearth-(lights|mouse|remap|g15|vnc|sunshine|home-server|briefcase|taildrop)'
+if not tour:
+    not_used += '|gvfsd|at-spi'
+runs = [l for l in t.split('\n') if re.match(r'\s*\d+\s+\d+\s+\d+\s+[\d.]+\s+\d+\s', l) and re.search(not_used, l.split(None, 5)[5], re.I)]
+check('nothing runs of what this person has never used (Steam, sharing, remote play, lights...)', not runs, runs)
 check('and under %.0f %% of one processor' % MOST_CPU, num.get('BUSY', 100) < MOST_CPU, num)
 check('printing sleeps: nothing asked for a printer', pc.run('pgrep -x cupsd')[1] != 0, pc.run('tail -5 /run/log/printing.log; tail -5 /var/log/cups/access_log')[0])
 finish()

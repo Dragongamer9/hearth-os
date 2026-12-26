@@ -14,16 +14,16 @@ SHELL = '/usr/share/nimbus/desktop/shell'
 
 
 def as_sam(pc, cmd, wait=20):
-    e = 'export XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/sam DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; '
+    e = 'export LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/sam DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; '
     return pc.run("timeout -k 3 %d su -s /bin/sh -c '%s' sam" % (wait, (e + cmd).replace("'", "'\\''")), wait + 20)
 
 
 def said_by(pc, page):
     """The page's own state: "card" (as sam) or "missing" (as the login screen's account)."""
     if page == 'card':
-        t = as_sam(pc, 'quickshell ipc -p %s call move state' % SHELL)
+        t = as_sam(pc, 'quickshell ipc --any-display -p %s call move state' % SHELL)
     else:
-        t = pc.run("d=$(ls -d /run/user/*/ | head -1); su -s /bin/sh -c \"XDG_RUNTIME_DIR=$d quickshell ipc -p /usr/share/hearth/files-missing call missing state\" greeter")
+        t = pc.run("d=$(ls -d /run/user/*/ | head -1); su -s /bin/sh -c \"LANG=C.UTF-8 XDG_RUNTIME_DIR=$d quickshell ipc --any-display -p /usr/share/hearth/files-missing call missing state\" greeter")
     s = [x for x in t[0].split('\n') if x.startswith('{')]
     try:
         return json.loads(s[-1]) if s else {}
@@ -57,7 +57,7 @@ def card(pc, want, limit):
     """Until the card's own state (s) is what's wanted."""
     end, t = time.time() + limit, ('', 1)
     while time.time() < end:
-        t = as_sam(pc, 'quickshell ipc -p %s call move state' % SHELL)
+        t = as_sam(pc, 'quickshell ipc --any-display -p %s call move state' % SHELL)
         s = [x for x in t[0].split('\n') if x.startswith('{')]
         try:
             if s and eval(want, {'s': json.loads(s[-1])}):
@@ -77,7 +77,7 @@ def key(pc, *keys):
 
 def debian_again(pc):
     """"Go back" on the card, as somebody presses it: this very PC starts Debian."""
-    as_sam(pc, 'quickshell ipc -p %s call move show keep' % SHELL)
+    as_sam(pc, 'quickshell ipc --any-display -p %s call move show keep' % SHELL)
     check('the card again', card(pc, "s['page'] == 'keep'", 20))
     key(pc, 'left')
     check('Go back is marked', card(pc, "s['focus'] == 'Go back'", 10))
@@ -123,7 +123,7 @@ def main():
         h = Hands(pc)
         h.finger('card', 'Look around first')
         check('a finger on Look around first: the desktop, and nothing is chosen', card(pc, "s['page'] == ''", 20) and '"first":false' in pc.run('hearth-move status')[0])
-        as_sam(pc, 'quickshell ipc -p %s call move show keep' % SHELL)
+        as_sam(pc, 'quickshell ipc --any-display -p %s call move show keep' % SHELL)
         card(pc, "s['page'] == 'keep' and s['focus'] == 'Look around first'", 20)
         h.pad('left', 'left')
         check('the controller goes to Keep using this one', card(pc, "s['focus'] == 'Keep using this one'", 10))
@@ -148,6 +148,8 @@ def main():
                 h.pad('right')
                 check('the controller goes to Start the Hearth from before', said_by(pc, 'missing').get('at') == 1, said_by(pc, 'missing'))
                 h.pad('a')
+                time.sleep(4)
+                say('the page then: %s' % said_by(pc, 'missing').get('error', 'gone'))
                 check('"Start the Hearth from before" starts Debian', pc.said('DEBIAN-STARTED', 200) or pc.said('DESKTOP-SETTINGS-WRITTEN', 5), pc.console()[-900:])
     stop(pc)
     print('moved pages: %s' % ('everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))

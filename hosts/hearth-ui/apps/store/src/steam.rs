@@ -119,6 +119,12 @@ fn run(word: &str, mut told: impl FnMut(&Value)) -> Result<(), String> {
     }
 }
 
+/// Steam's own picture, the one Valve's launcher brought (hearth-steam keeps it there): only while Steam is here.
+pub fn icon() -> Option<PathBuf> {
+    let p = hearth_ui::paths::home().join(".local/share/icons/hicolor/256x256/apps/steam.png");
+    (installed().is_some() && p.is_file()).then_some(p)
+}
+
 /// What Steam needs that this PC hasn't got (`hearth-steam status`), in words. Empty: it's all here, or it couldn't be asked.
 pub fn missing() -> Vec<String> {
     let h = helper().to_string_lossy().to_string();

@@ -151,7 +151,7 @@ PanelWindow {
         return Qt.formatTime(d, Settings.clock24 ? "HH:mm" : "h:mm AP");
     }
 
-    visible: shown || closing.running
+    visible: ScreenBack.here && (shown || closing.running)
     Timer { id: closing; interval: Theme.calm + 60 }
     onShownChanged: { if (!shown) closing.restart(); else if (BarLayout.clockZones.length && !zoneRead.running) zoneRead.running = true; }
     WlrLayershell.layer: WlrLayer.Overlay

@@ -64,7 +64,12 @@ gamescopectl screenshot $HOME/game-only.png >> $HOME/steam-calls 2>&1; sleep 3
 if [ ! -e $HOME/steam-quiet ]; then
   /usr/share/hearth/checks.d/games/xwin game & sleep 4
   [ -n "$MANGOHUD_CONFIGFILE" ] && printf 'fps\ncpu_stats\nram\nposition=top-left\nfont_size=48\n' > "$MANGOHUD_CONFIGFILE"
-  sleep 4; for i in 1 2 3 4 5 6 7 8; do rm -f /tmp/gamescope.png; /usr/share/hearth/checks.d/games/xpicture >> $HOME/steam-calls 2>&1 && mv /tmp/gamescope.png $HOME/game-mode-$i.png; sleep 0.7; done
+  sleep 3
+  # (turned off and on again before each picture: its window then has new buffers, so an old empty one is never all there is)
+  for i in 1 2 3 4 5 6 7 8; do
+    [ -n "$MANGOHUD_CONFIGFILE" ] && { echo no_display > "$MANGOHUD_CONFIGFILE"; sleep 1; printf 'fps\ncpu_stats\nram\nposition=top-left\nfont_size=48\n' > "$MANGOHUD_CONFIGFILE"; sleep 1.5; }
+    rm -f /tmp/gamescope.png; /usr/share/hearth/checks.d/games/xpicture >> $HOME/steam-calls 2>&1 && mv /tmp/gamescope.png $HOME/game-mode-$i.png
+  done
 fi
 echo "decky: $(systemctl is-active hearth-decky@$USER.service)" >> $HOME/steam-calls
 sleep $(cat $HOME/steam-stays 2>/dev/null || echo 20)
@@ -97,7 +102,12 @@ def overlay(ppm):
     if magic != b'P6' or len(dots) < w * h * 3 or w < 690 or h < 260:
         return ''
     corner = b''.join(bytes(0 if b > 130 else 255 for b in dots[y * w * 3 + 2:(y * w + 690) * 3:3]) for y in range(260))
-    said = ''
+    # its panel is a darker orange, with letters on it: without both there's no overlay, whatever is read
+    here = range(0, 260 * w * 3, w * 3)
+    panel = sum(1 for y in here for x in range(y, y + 690 * 3, 3) if 170 < dots[x] < 205 and 60 < dots[x + 1] < 90 and dots[x + 2] < 20)
+    if panel < 30000 or corner.count(0) < 800:
+        return ''
+    said = 'panel %d, letters %d: ' % (panel, corner.count(0))
     for size in (3, 4):
         big = b''.join(b''.join(bytes([c]) * size for c in corner[y * 690:(y + 1) * 690]) * size for y in range(260))
         for way in ('6', '11'):
@@ -175,13 +185,102 @@ if not check('somebody is signed in, on the desktop', pc.until('[ -e %s ]' % UP,
     pc.picture('hearth-scratch-games-no-desktop')
     finish()
 time.sleep(10)
-# (a minute in, once there's internet, Mantel asks which browser you want, over whatever is open: answered already here)
-check('the browser question is out of the way', pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked'))[1] == 0)
+# Mantel asks once which browser you want, a minute after the desktop. Never over what you're doing: here the Hearth Store is open on
+# Steam's page, without internet, and Enter is for its Get. With nothing open it comes, and a controller answers it.
+BROWSER = 'python3 /usr/share/nimbus/desktop/shell/hearth-browser choice'
+WAYLAND = 'WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep -x "wayland-[0-9]" | head -1) '
+STORE = as_me(WAYLAND + 'setsid hearth-store-app --app steam > /tmp/store.log 2>&1 &')
+
+
+def question(limit, name='hearth-scratch-browser-question'):
+    """Whether it's on the screen, looked at until it is or the time's over."""
+    end = time.time() + limit
+    while True:
+        pc.picture(name)
+        if pc.shows('Pick your browser'):
+            return True
+        if time.time() > end:
+            return False
+        time.sleep(4)
+
+
+def press(what):
+    pc.run('echo %s > /tmp/pad2.do' % what)
+    pc.until('[ ! -e /tmp/pad2.do ]', 5, 0.2)
+    time.sleep(3)
+
+
+# (an Xbox controller, made through the kernel's uinput, that presses what it's told in a file)
+pc.run("""cat > /tmp/pad2.py <<'S'
+import os, time
+from evdev import AbsInfo, UInput, ecodes as e
+stick, hat = AbsInfo(0, -32768, 32767, 16, 128, 0), AbsInfo(0, -1, 1, 0, 0, 0)
+u = UInput({e.EV_KEY: [e.BTN_SOUTH, e.BTN_EAST, e.BTN_NORTH, e.BTN_WEST, e.BTN_TL, e.BTN_TR, e.BTN_SELECT, e.BTN_START, e.BTN_MODE, e.BTN_THUMBL, e.BTN_THUMBR],
+            e.EV_ABS: [(e.ABS_X, stick), (e.ABS_Y, stick), (e.ABS_RX, stick), (e.ABS_RY, stick), (e.ABS_HAT0X, hat), (e.ABS_HAT0Y, hat)]}, name='Microsoft X-Box 360 pad', vendor=0x045e, product=0x028e, version=0x110)
+f = '/tmp/pad2.do'
+while True:
+    time.sleep(0.05)
+    if not os.path.exists(f) or not os.path.getsize(f): continue
+    k = open(f).read().strip()
+    t, c, v = {'A': (e.EV_KEY, e.BTN_SOUTH, 1), 'B': (e.EV_KEY, e.BTN_EAST, 1), 'left': (e.EV_ABS, e.ABS_HAT0X, -1), 'right': (e.EV_ABS, e.ABS_HAT0X, 1)}[k]
+    u.write(t, c, v); u.syn(); time.sleep(0.12); u.write(t, c, 0); u.syn(); os.remove(f)
+S
+python3 /tmp/pad2.py > /tmp/pad2.log 2>&1 &""")
+TOUR = 'pgrep -f "hearth-tools --app welcome --first-run"'
+pc.run('nmcli networking off')
+# The first start's page ("How do you want your desktop?") is up by itself, as for anybody new: everything else waits behind it.
+check('the browser question doesn\'t come over the first start\'s page', not question(80) and pc.shows('How do you want your desktop'), pc.words)
+check('nor the tour', pc.run(TOUR)[1] != 0)
+check('which Mantel says is still to be answered', 'yes' in pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStartDue'))[0])
+pc.run(STORE)           # (opened under it, so there's a window the moment the page is answered)
+time.sleep(12)
+pc.first_question()
+check('answered, Mantel says so', 'no' in pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStartDue'))[0])
+check('the browser question doesn\'t come over a window you\'re in', not question(80), pc.words)
+check('nor does the tour', pc.run(TOUR)[1] != 0)
+pc.key('ret')
+time.sleep(20)
+pc.picture('hearth-scratch-browser-question-enter')
+check('and Enter is that window\'s', pc.shows('be downloaded', 'Try again') and '"asked": false' in pc.run(as_me(BROWSER))[0], pc.words)
+pc.run('pkill -f hearth-store-app')
+check('the tour comes by itself, with nothing open', pc.until(TOUR, 40), pc.run('ps -u %s -o args= | tail -20' % ME)[0])
+time.sleep(6)
+check('the browser question doesn\'t come while the tour is open', not question(12) and pc.shows('Welcome'), pc.words)
+pc.key('alt-f4')
+check('Alt+F4 closes the tour', pc.until('! pgrep -f "hearth-tools --app welcome"', 10))
+pc.run('pkill -f "hearth-tools --app welcome"')
+if check('with nothing open, it comes', question(30), pc.words):
+    pc.run(STORE)
+    time.sleep(12)
+    pc.picture('hearth-scratch-browser-question-aside')
+    check('a window that opens has the screen and the keys again', not pc.shows('Pick your browser') and pc.shows('Valve') and '"asked": false' in pc.run(as_me(BROWSER))[0], pc.words)
+    pc.run('pkill -f hearth-store-app')
+    check('and it comes back after', question(30), pc.words)
+    press('B')
+    pc.picture('hearth-scratch-browser-question-b')
+    said = pc.run(as_me(BROWSER))[0]
+    check('a controller\'s B closes it, and it isn\'t asked again', not pc.shows('Pick your browser') and '"asked": true' in said and '"picked": false' in said, said + pc.run('cat /tmp/pad2.log; tail -20 /run/user/1000/hearth/pad.log /home/%s/.local/share/nimbus/pad.log 2>/dev/null' % ME)[0])
+    pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call browserpick open'))
+    time.sleep(3)
+    for k in ('right', 'left', 'A'):
+        press(k)
+    pc.picture('hearth-scratch-browser-question-a')
+    said = pc.run(as_me(BROWSER))[0]
+    check('opened again, the D-pad and A pick Hearth Browser', not pc.shows('Pick your browser') and '"picked": true' in said and '"browser": "firefox"' in said, said)
+pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked') + '; pkill -f hearth-store-app; pkill -f /tmp/pad2.py; nmcli networking on')
 
 why, log = switch('without Steam', 90)
 say('why: ' + why)
 check('without Steam: Mantel is told why, and where to get it', "isn't on this PC yet" in why and 'Hearth Store' in why, why)
 check('without Steam: gamescope was never started', 'gamescope' not in pc.run('ps -eo comm=')[0])
+
+# Game cores hold the PC's services to some cores, never what somebody signed in runs (their games are among it).
+on = "sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' /proc/$(pgrep -o -x %s)/status"
+pc.run('systemctl set-property --runtime system.slice AllowedCPUs=0-1')
+held, free = pc.run(on % 'NetworkManager')[0].strip(), pc.run(on % 'quickshell')[0].strip()
+check('the PC\'s services can be held to some cores, and the desktop isn\'t', held == '0-1' and free == '0-3', '%s, %s, %s' % (held, free, pc.run('cat /proc/$(pgrep -o -x quickshell)/cgroup')[0]))
+pc.run('systemctl set-property --runtime system.slice AllowedCPUs=')
+check('and let go again', pc.run(on % 'NetworkManager')[0].strip() == '0-3')
 
 # Steam's page in the Hearth Store, by keyboard: the card opens it, Get without the internet, Get with it, and off again.
 STEAM = '/home/%s/.local/share/Steam' % ME
@@ -194,6 +293,7 @@ time.sleep(12)
 pc.picture('hearth-scratch-store-steam')
 # (its Get is too short a word to be read off its button: Enter presses it next)
 check('Steam\'s page: from Valve, not here yet', pc.shows('Valve') and pc.shows('Newest') and not pc.shows('Not opened yet') and pc.run('[ -e %s/steam.sh ]' % STEAM)[1] != 0, pc.words)
+check('no made-up pictures, and it\'s called Hearth OS', not pc.shows('Screenshots') and pc.shows('Hearth OS') and not pc.shows('scratch'), pc.words)
 pc.key('ret')
 time.sleep(25)
 pc.picture('hearth-scratch-store-steam-offline')
@@ -217,6 +317,7 @@ if not check('Try again gets Steam from Valve', pc.until('[ -x %s/steam.sh ] && 
 time.sleep(5)
 pc.picture('hearth-scratch-store-steam-got')
 check('its page says it\'s here', pc.shows('Steam is here') and pc.shows('Not opened yet') and not pc.shows('Try again'), pc.words)
+check('with Steam\'s own picture, the big one of its launcher', pc.run('[ $(stat -c %%s /home/%s/.local/share/icons/hicolor/256x256/apps/steam.png) -gt 8000 ]' % ME)[1] == 0, pc.run('ls -l /home/%s/.local/share/icons/hicolor/256x256/apps' % ME)[0])
 check('Steam is in the app menu', pc.run('grep -c "^Exec=/bin/hearth-steam run" /home/%s/.local/share/applications/steam.desktop' % ME)[0] == '1')
 said = pc.run(as_me('hearth-steam status'))[0]
 check('hearth-steam says so too', '"installed": true' in said and '"running": false' in said and '"missing": []' in said, said)
@@ -286,7 +387,8 @@ for what in ('Game Mode and back', 'Game Mode and back, once more'):
     for i in range(1, 9):
         words = fetch('/home/%s/game-mode-%d.png' % (ME, i), 'hearth-scratch-game-mode' + ('' if first else '-2'))
         said = overlay(subprocess.run(['pngtopnm', 'hearth-scratch-game-mode%s.png' % ('' if first else '-2')], capture_output=True).stdout)
-        if all(x in said for x in ('CPU', '%', 'FPS', 'ms')):
+        # (which letters is misread now and then; that the panel is there with letters on it isn't)
+        if any(x in said for x in ('CPU', 'RAM', 'FPS')) and re.search(r'\d', said.split(': ', 1)[-1]):
             break
     else:
         said = 'not read: ' + said

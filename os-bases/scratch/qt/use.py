@@ -76,6 +76,8 @@ def settle():
         if pc.shows('Pick your browser'):
             say('"Pick your browser" is asked: Hearth Browser')
             pc.click(pc.w * 0.34, pc.h * 0.55)      # (its card, on the left)
+        elif pc.shows('Welcome & Tips'):
+            pc.key('alt-f4')
         elif pc.shows('nearly full'):
             pc.press('Cancel') or pc.click(pc.w * 0.524, pc.h * 0.614)
         else:
@@ -122,6 +124,7 @@ if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up 
     pc.picture('hearth-scratch-use-nothing')
     finish()
 time.sleep(12)
+pc.first_question()
 pc.see('hearth-scratch-use-01-desktop')
 say('screen %dx%d; warnings so far %d' % (pc.w, pc.h, warnings()))
 say('its settings: ' + pc.run(as_me('tr "\\0" "\\n" < /proc/$(pgrep -u %s -x quickshell | head -1)/environ | grep -E "^(LANG|LC_|XDG_|QT_|HEARTH|NIMBUS|PATH|XCURSOR|GTK)" | sort | tr "\\n" " "' % ME))[0])
