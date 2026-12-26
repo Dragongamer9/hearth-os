@@ -292,6 +292,7 @@ PanelWindow {
 
             SayBox {
                 id: sayBox
+                onLeft: keys.forceActiveFocus()
                 Layout.fillWidth: true
                 hint: "“move the bar to the top” · “the weather in the middle” · “hide the dock”"
                 context: () => root.sayContext()

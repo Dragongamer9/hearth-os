@@ -841,6 +841,7 @@ PanelWindow {
                 // Describe it: a change to what's here, or "✨ Describe a block that isn't here" and your AI makes it, boxed in
                 SayBox {
                     id: sayBox
+                    onLeft: keys.forceActiveFocus()
                     Layout.fillWidth: true
                     hint: ed.surf === "lock" ? "“put the weather under the clock and hide my notifications”" : ed.scr ? "“make the hero tile bigger and add my printer's camera in the corner”" : "“the weather top right and a bigger clock” · or a block that isn't here: “a countdown to Christmas”"
                     // a whole screen is changed whole (its background and look too), or made from a sketch

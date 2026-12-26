@@ -74,6 +74,14 @@ class Sheet(unittest.TestCase):
         self.assertIn('label: "Edit the bar and dock…"', ISL)
         self.assertIn('source: "BarDockEdit.qml"', SHELLQ)
 
+    def test_esc_works_again_after_the_say_box(self):
+        """Esc in "Say what you'd like changed" left nobody with the keys, so Esc never closed the editor (Dec 26, 2026)."""
+        self.assertIn('else { focus = false; sb.left(); }', (SHELL / 'SayBox.qml').read_text())
+        users = [f for f in SHELL.glob('*.qml') if 'SayBox {' in f.read_text()]
+        self.assertGreaterEqual(len(users), 4)
+        for f in users:
+            self.assertRegex(f.read_text().split('SayBox {', 1)[1][:200], r'onLeft: .*(forceActiveFocus|focusEditKeys)', f.name)
+
 
 if __name__ == '__main__':
     unittest.main()
