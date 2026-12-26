@@ -114,7 +114,8 @@ nobody has explained fails it.
 | Empty lock files, sound's cookie, a timer's date | the settings code, the sound programs, this Hearth's timers | nothing to mind |
 | The browser's profile | nobody: this Hearth uses its own copy | untouched |
 
-| A home server (in a test only: the move says no to one until every row of `apps/HOME-SERVER.md` was tried) | `tests.d/86` | a shared folder opens with the password from before; people who only share keep their numbers; Debian's files the same; undone. No server in a container was tried |
+| A home server (in a test only: the move says no to one until every row of `apps/HOME-SERVER.md` was tried) | `tests.d/86` | a shared folder opens with the password from before; people who only share keep their numbers; Debian's files the same; undone |
+| Vaultwarden, with a vault it made before the move | `tests.d/87` | got again by itself after signing in; it answers with the account from before, from this Hearth's own copy; open to nobody new |
 
 ## A home server
 
@@ -126,9 +127,17 @@ nobody has explained fails it.
 - When such a folder is really on another drive (a link), the move says no: there's no copy to make there.
 - Other drives: their places come along when they're written down by the drive's own number, and are named and left out when it's by order (/dev/sdb1). UrBackup's
   backups can be on such a drive; both systems then write there, and the look says so.
-- Not done: after a move the home server's own switches have to be applied once (`hearth-home-server apply`, with a password), and its programs got from the Store.
+- What's left after the move this Hearth does by itself (`init/src/finish.rs`, `services/server-finish.service`): AI sharing's firewall rule and the server rules
+  first, then the switches from the person's settings, then the programs from the Hearth Store that were used (Tailscale, Podman, Syncthing, restic, rclone), and
+  after somebody has signed in the images of the servers in containers. The yes to the move is the yes for this; the look says so before it (`serverStarts`).
+  Without internet it tries for half an hour at each start. `hearth-move finish --state` says how far each step is; no page shows it yet (a board waits for the
+  owner's okay).
+- It opens nothing to the network that wasn't open on Debian (`no_wider`): that's compared with what Debian's helper had really made, not with the settings. With a
+  firewall added to Debian the switches wait for a person. What somebody changes in Settings here isn't narrowed again. A server that was there but off stays off.
+- Some server apps are got in their newest version, so an app here can be newer than Debian's. Debian's data isn't touched by that.
+- Not tried: Nextcloud, Home Assistant, Immich and the other server apps after a move, Jellyfin and the AI models, the DNS and game cache, server rules.
 
-Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; a home server's containers; games and Proton's folders in Steam.
+Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; most servers in containers (below); games and Proton's folders in Steam.
 
 ## The owner's to decide
 
