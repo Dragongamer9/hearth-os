@@ -7,7 +7,7 @@
 #   MMC=1     the disk is built-in storage (/dev/mmcblk0) instead of a virtual PC's own kind of disk. QEMU's firmware can't start
 #             from that, so KERNEL (a file) and APPEND (its start line) say what starts.
 #   WRITES=FILE  every write the virtual PC makes to the disk is kept there, in order (install/powercut.py reads it).
-#   SECONDS_MOST=N  how long it may take (420).
+#   SECONDS_MOST=N  how long it may take (420).   MEM=N  its memory in MB (2048).
 set -uo pipefail
 disk="$1"; log="$2"; second=()
 [ -n "${3:-}" ] && second=(-drive file="$3",format=raw,if=virtio,readonly=on)
@@ -28,7 +28,7 @@ if [ -n "${ONLY:-}" ]; then
   first=($ONLY -drive file="$e",format=raw,if=virtio)
 fi
 accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
-timeout "${SECONDS_MOST:-420}" qemu-system-x86_64 "${accel[@]}" -m 2048 -smp 2 -nographic \
+timeout "${SECONDS_MOST:-420}" qemu-system-x86_64 "${accel[@]}" -m "${MEM:-2048}" -smp 2 -nographic \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file="$vars" \
   "${first[@]}" "${second[@]}" "${@:4}" \

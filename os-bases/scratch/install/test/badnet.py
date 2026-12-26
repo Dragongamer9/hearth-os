@@ -3,6 +3,7 @@
 connections are cut off, stand still, are refused for a moment, and one server can't go on from the middle.
   badnet.py FOLDER CERT KEY PORT LOG
 What each address does the first times it's asked: FOLDER/trouble.json, {"/path": ["cut", "still", "503", "norange", "slow"...]}, then it works.
+FOLDER/moved.json, {"/a/": "https://other/b/"}: what's under the first is sent on to the second (as GitHub does with a release's files).
 Every answer is a line in LOG: PATH FROM SENT WHAT"""
 import json
 import os
@@ -33,6 +34,19 @@ class One(BaseHTTPRequestHandler):
             n = asked[path] = asked.get(path, 0) + 1
         how = what[n - 1] if n <= len(what) else 'fine'
         file = os.path.join(FOLDER, path.lstrip('/'))
+        try:
+            with open(os.path.join(FOLDER, 'moved.json')) as f:
+                to = next((b + path[len(a):] for a, b in json.load(f).items() if path.startswith(a)), None)
+        except (OSError, ValueError):
+            to = None
+        if to:
+            self.send_response(302)
+            self.send_header('Location', to)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            with lock, open(LOG, 'a') as f:
+                f.write('%s 0 0 sent-on\n' % path)
+            return
         start, sent, close = 0, 0, True
         try:
             if how == '503' or '..' in path or not os.path.isfile(file):
