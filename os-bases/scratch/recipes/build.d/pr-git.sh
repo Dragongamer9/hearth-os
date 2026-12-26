@@ -6,3 +6,5 @@ gitmake() {
 gitmake all > make.log 2>&1 || { echo "error: $name didn't build:"; grep -E -A8 'error:|Error [0-9]|undefined reference|cannot find' make.log | head -60; exit 1; }
 gitmake install DESTDIR="$sys" > install.log 2>&1 || { echo "error: $name didn't install:"; tail -20 install.log; exit 1; }
 test -x "$sys/usr/bin/git" && test -x "$sys/usr/libexec/git-core/git-remote-http"
+# Not kept: the big one for whole forests of projects, a server, and sending mail.
+rm -f "$sys/usr/bin/scalar" "$sys/usr/bin/git-shell" "$sys/usr/bin/git-cvsserver" "$sys"/usr/libexec/git-core/git-{http-push,http-fetch,imap-send,daemon,http-backend,sh-i18n--envsubst,shell}

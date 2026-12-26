@@ -6,6 +6,8 @@
 //!                                  UDisks2 and Hearth's own fun.hearth.System1 on the system's message bus
 //!   hearth-sys run USER CAPS -- PROGRAM ...   starts a program as USER with only those rights (rights.rs)
 //!   hearth-sys wait-for SOCKET -- PROGRAM ...  starts a program when somebody talks to its socket (ondemand.rs)
+//!   hearth-sys plugged KIND PLACE  udev: a Thunderbolt or USB device was plugged in (plugged.rs)
+//!   hearth-sys share-name PIDFILE  this PC's name on the home network while it shares folders (mdns.rs)
 //!   timedatectl, localectl, hostnamectl, powerprofilesctl, brightnessctl, udisksctl, ufw, busctl,
 //!   resolvectl, avahi-browse, hearth-find (CUPS's printer finder)
 //!                                  the tools Settings and Mantel call: the same program by another name (cli.rs...)
@@ -24,6 +26,7 @@ mod hostname;
 mod locale;
 mod mdns;
 mod ondemand;
+mod plugged;
 mod power;
 mod realtime;
 mod rights;
@@ -54,8 +57,10 @@ fn main() {
         "resolvectl" => cli::resolvectl(&rest),
         "avahi-browse" => mdns::avahi_browse(&rest),
         "hearth-find" => mdns::cups_backend(&rest),
+        "share-name" => mdns::share_name(&rest),
         "pretend-printer" => mdns::pretend(&rest),
         "wait-for" => ondemand::wait_for(&rest),
+        "plugged" => plugged::plugged(&rest),
         _ => Err("usage: hearth-sys serve | run USER CAPS -- PROGRAM... | timedatectl | localectl | hostnamectl | powerprofilesctl | brightnessctl | udisksctl | ufw | busctl".into()),
     };
     if let Err(e) = r {

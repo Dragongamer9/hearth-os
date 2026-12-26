@@ -8,7 +8,7 @@ if ! CC="$out/bin/hearth-gcc" CXX="$out/bin/hearth-g++" AR="$T-ar" RANLIB="$T-ra
     --without-quotas --without-utmp --without-automount --without-fam --without-dmapi --without-regedit --without-winexe --without-gpgme --without-lttng \
     --disable-avahi --disable-cups --disable-iprint --disable-glusterfs --disable-cephfs --disable-spotlight --disable-wsp --disable-rpath-install --with-acl-support --with-json \
     --bundled-libraries=ALL --with-static-modules='!auth_winbind,!vfs_snapper' > configure.log 2>&1 </dev/null; then
-  echo "error: $name's configure failed:"; tail -40 configure.log; tail -60 bin/config.log | cut -c1-300; exit 1
+  echo "error: $name's configure failed:"; tail -8 configure.log; tail -40 bin/config.log | cut -c1-300; exit 1
 fi
 if ! make -j"$jobs" > make.log 2>&1 </dev/null; then echo "error: $name didn't build:"; grep -E -B1 -A8 'error:|Error [0-9]|undefined reference|not found|Traceback' make.log | cut -c1-400 | head -70; tail -20 make.log | cut -c1-400; exit 1; fi
 make install DESTDIR="$sys" > install.log 2>&1 </dev/null || { echo "error: $name didn't install:"; tail -20 install.log; exit 1; }
