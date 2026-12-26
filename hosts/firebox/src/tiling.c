@@ -19,6 +19,7 @@
 #include <unistd.h>
 #include <wayland-server-core.h>
 #include <wlr/types/wlr_output.h>
+#include "common/border.h"
 #include "common/macros.h"
 #include "config/types.h"
 #include "labwc.h"

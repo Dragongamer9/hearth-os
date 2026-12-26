@@ -24,6 +24,9 @@ Item {
     readonly property string animations: ["off", "fast", "slow"].indexOf(Settings.windowAnimations) >= 0 ? Settings.windowAnimations : "normal"
     readonly property bool still: Settings.reduceMotion
     onAnimationsChanged: if (blur >= 0) later.restart()
+    // The Mac theme: a minimized window pours into the dock
+    readonly property bool pour: Settings.theme === "macos"
+    onPourChanged: if (blur >= 0) later.restart()
     onStillChanged: if (blur >= 0) later.restart()
     onBlurChanged: if (blur >= 0) later.restart()
     onQualityChanged: if (blur >= 0) later.restart()
@@ -39,10 +42,10 @@ Item {
     Timer { id: later; interval: 400; onTriggered: { send.running = false; send.running = true; } }
     Process {
         id: send
-        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s\\nown_frames=org.quickshell\\nring=%s\\nanimations=%s\\nreduce_motion=%s" "$1" "$2" "$4" "$5" "$6"); '
+        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s\\nown_frames=org.quickshell\\nring=%s\\nanimations=%s\\nreduce_motion=%s" "$1" "$2" "$4" "$5" "$6"); [ "$7" = 1 ] && want="$want$(printf "\\nminimize=pour")"; '
             + '[ "$(cat "$f" 2>/dev/null)" = "$want" ] && exit 0; '
             + 'mkdir -p "$d" && printf "%s\\n" "$want" > "$f.tmp" && mv -f "$f.tmp" "$f" || exit 1; '
             + 'if [ "$3" = 1 ] && [ -n "$HEARTH_DESKTOP_PID" ]; then kill -HUP "$HEARTH_DESKTOP_PID"; fi',
-            "sh", String(fl.blur), fl.quality, DeskState.firebox ? "1" : "0", fl.ring, fl.animations, fl.still ? "1" : "0"]
+            "sh", String(fl.blur), fl.quality, DeskState.firebox ? "1" : "0", fl.ring, fl.animations, fl.still ? "1" : "0", fl.pour ? "1" : "0"]
     }
 }

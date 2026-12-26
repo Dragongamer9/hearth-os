@@ -115,6 +115,7 @@ static struct {
 	bool ready;                     /* between motion_init() and motion_finish() */
 	bool on;
 	double speed;                   /* 1 = normal, 2 = twice the time */
+	bool pour;                      /* a minimized window pours into the dock (the Mac style) */
 	bool software;                  /* no graphics card: no animations */
 	bool force;                     /* CI: animate on a software renderer, however slow */
 	double test_factor;
@@ -217,6 +218,7 @@ read_settings(void)
 {
 	state.on = true;
 	state.speed = 1.0;
+	state.pour = false;
 
 	char path[4096];
 	const char *xdg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
@@ -240,6 +242,8 @@ read_settings(void)
 					state.speed = 0.6;
 				}
 				/* anything else is normal */
+			} else if (sscanf(line, " minimize = %31[a-z]", value) == 1) {
+				state.pour = !strcmp(value, "pour");
 			} else if (sscanf(line, " reduce_motion = %31[0-9a-z]", value) == 1) {
 				reduce_said = true;
 				reduce = !strcmp(value, "1") || !strcmp(value, "on") || !strcmp(value, "true");
@@ -1140,6 +1144,38 @@ motion_switch_end(struct workspace *to)
 
 /* ---------------------------------------------------------------- each frame */
 
+/* One end of the window for "pour": the edge nearest the dock runs ahead, the far one follows */
+static void
+pour_axis(double from, double size, double to, double to_size, double t, double *pos, double *len)
+{
+	bool down = to + to_size / 2 > from + size / 2;
+	double lead = ease(CLAMP(t * 1.7, 0, 1)), late = ease(CLAMP((t - 0.3) / 0.7, 0, 1));
+	double a = mix(from, to, down ? late : lead);
+	double b = mix(from + size, to + to_size, down ? lead : late);
+	*pos = a;
+	*len = MAX(b - a, 1);
+}
+
+/* The window on its way into the dock (t 0) or in it (t 1): long and thin in between, as it's poured */
+static struct wlr_fbox
+pour(struct wlr_fbox from, struct wlr_fbox to, double t)
+{
+	struct wlr_fbox box;
+	double dx = fabs(to.x + to.width / 2 - from.x - from.width / 2);
+	double dy = fabs(to.y + to.height / 2 - from.y - from.height / 2);
+	double k = ease(t);
+	if (dy >= dx * 0.6) {
+		pour_axis(from.y, from.height, to.y, to.height, t, &box.y, &box.height);
+		box.x = mix(from.x, to.x, k);
+		box.width = mix(from.width, to.width, k);
+	} else {
+		pour_axis(from.x, from.width, to.x, to.width, t, &box.x, &box.width);
+		box.y = mix(from.y, to.y, k);
+		box.height = mix(from.height, to.height, k);
+	}
+	return box;
+}
+
 /* Sets the animation's nodes for this moment; false when it's over */
 static bool
 motion_step(struct motion *m, int64_t now)
@@ -1187,6 +1223,11 @@ motion_step(struct motion *m, int64_t now)
 			mix(from.width, end.width, k), mix(from.height, end.height, k),
 		};
 		alpha = mix(m->from_alpha, 1, k);
+		if (state.pour && m->kind == MOTION_RESTORE) {
+			/* the same way back out */
+			box = pour(end, from, 1 - t);
+			alpha = mix(m->from_alpha, 1, CLAMP(t * 4, 0, 1));
+		}
 		break;
 	}
 	case MOTION_CLOSE:
@@ -1196,6 +1237,11 @@ motion_step(struct motion *m, int64_t now)
 			mix(m->from.width, m->to.width, k), mix(m->from.height, m->to.height, k),
 		};
 		alpha = mix(m->from_alpha, 0, k);
+		if (state.pour && m->kind == MOTION_MINIMIZE) {
+			box = pour(m->from, m->to, t);
+			/* seen all the way down, gone as it lands */
+			alpha = mix(m->from_alpha, 0, CLAMP((t - 0.8) / 0.2, 0, 1));
+		}
 		break;
 	case MOTION_GLIDE: {
 		/* To where it's going, before the app has drawn itself at that size */

@@ -307,6 +307,22 @@ def looks():
         time.sleep(1)
         settle()
 
+    # ---- the Mac theme: a minimized window pours into the dock (long and thin on its way), and back out
+    conf('blur=0\nanimations=normal\nminimize=pour\n')
+    start = picture('pour-before').find(BLUE)
+    t = now()
+    key('F1')
+    mid = middle('minimize', t, 'pour-middle')
+    settle()
+    say(picture('pour-end').find(BLUE) is None, 'pour-end', 'nothing left')
+    if mid and start:
+        m = mid.find(BLUE)
+        say(bool(m) and m[2] < start[2] - 10 and m[3] / m[2] > start[3] / start[2] * 1.15, 'pour', 'start %s, middle %s' % (start, m))
+    key('Insert')
+    settle()
+    say(picture('pour-back').find(BLUE) == start, 'pour-back', 'where it was')
+    conf('blur=0\nanimations=normal\n')
+
     # ---- the slide between desktops
     key('F4')
     time.sleep(0.3)

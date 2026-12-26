@@ -37,6 +37,11 @@ class Animations(unittest.TestCase):
         got = self.link('25', 'auto', '0', '#ff8a3c', 'fast', '1')
         self.assertEqual(got, ['blur=25', 'quality=auto', 'own_frames=org.quickshell', 'ring=#ff8a3c', 'animations=fast', 'reduce_motion=1'])
 
+    def test_the_mac_theme_pours_into_the_dock(self):
+        got = self.link('25', 'auto', '0', '#ff8a3c', 'normal', '0', '1')
+        self.assertEqual(got[-2:], ['reduce_motion=0', 'minimize=pour'])
+        self.assertIn('" minimize = ', read(ROOT / 'hosts/firebox/src/motion.c'))
+
     def test_firebox_reads_the_same_words(self):
         c = read(ROOT / 'hosts/firebox/src/motion.c')
         for want in ('" animations = ', '" reduce_motion = ', '"off"', '"slow"', '"fast"'):
