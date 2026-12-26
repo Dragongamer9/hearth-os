@@ -15,7 +15,16 @@ Item {
     property int perPage: 18
     property int cols: 6
     property int cellH: 88
-    readonly property var apps: menu ? menu.roomPins : []
+    property int iconSize: 36
+    // GNOME's app grid (MenuGrid.qml) gives its own apps and keeps their order itself, opens a folder in a card of its
+    // own (popFolders), and draws that card's apps with a second one of these (the folder in "open", no head)
+    property var apps: menu ? menu.roomPins : []
+    property var keepOrder: l => Activities.setMenuPins(Activities.current, l)
+    property bool popFolders: false
+    property bool heads: true
+    property bool pins: true                   // these are pins: Unpin in their menu
+    signal folderPicked(string id)
+    readonly property int headH: inside && heads ? head.height + 8 : 0
     readonly property var ids: apps.map(a => a.id)
     readonly property var folders: P.foldersOf((Settings.startMenu || {}).folders)
     readonly property var all: P.shown(ids, folders)
@@ -28,17 +37,20 @@ Item {
     property point dragAt: Qt.point(0, 0)
     property string overKey: ""
     property string how: ""                    // before | on | after
-    implicitHeight: (inside ? head.height + 8 : 0) + Math.max(1, Math.ceil(cells.length / cols)) * (cellH + 4) - 4
-    onInsideChanged: if (!inside) open = ""
+    implicitHeight: headH + Math.max(1, Math.ceil(cells.length / cols)) * (cellH + 4) - 4
+    onInsideChanged: if (!inside && heads) open = ""
 
     function appOf(id) { return apps.find(a => a.id === id) || null; }
     function setMenu(ch) { Settings.startMenu = Object.assign({}, Settings.startMenu || {}, ch); }
-    function run(i) { const c = cells[i]; if (!c) return; if (c.folder) { open = c.folder.id; cur = 0; } else menu.launch(appOf(c.app)); }
+    function run(i) { const c = cells[i]; if (!c) return; if (c.folder) { if (popFolders) folderPicked(c.folder.id); else { open = c.folder.id; cur = 0; } } else menu.launch(appOf(c.app)); }
     function back() { if (open === "") return false; open = ""; cur = 0; return true; }
     function put(key, to, where) {
         if (key === to || key === "" || to === "") return;
         if (where === "on" && !inside) setMenu({ folders: P.together(ids, folders, key, to, "f" + Date.now().toString(36)) });
-        else Activities.setMenuPins(Activities.current, P.move(ids, folders, key, to, where === "after"));
+        else if (inside) {   // the order in a folder is the folder's own
+            const l = P.move(inside.items, [], key, to, where === "after");
+            setMenu({ folders: folders.map(f => f.id === inside.id ? { id: f.id, name: f.name, items: l.concat(f.items.filter(x => l.indexOf(x) < 0)) } : f) });
+        } else keepOrder(P.move(ids, folders, key, to, where === "after"));
     }
     function options(i) {
         const c = cells[i], it = cellRep.itemAt(i); if (!c || !it) return;
@@ -53,8 +65,8 @@ Item {
             const p = it.mapToItem(null, it.width / 2, it.height / 2);
             menu.popMenu.popup(menu.screen, p.x, p.y, { title: c.folder.name }, list);
         } else {
-            list.push({ separator: true });
-            list.push({ label: "Unpin", icon: "unpin", run: () => Activities.setMenuPin(c.app, false) });
+            if (pins) list.push({ separator: true });
+            if (pins) list.push({ label: "Unpin", icon: "unpin", run: () => Activities.setMenuPin(c.app, false) });
             menu.rowMenu({ kind: "app", item: appOf(c.app) }, it, list);
         }
     }
@@ -62,7 +74,7 @@ Item {
     // ---- a folder that's open: back, its name (press it to change it)
     RowLayout {
         id: head
-        visible: !!sp.inside
+        visible: !!sp.inside && sp.heads
         width: parent.width; height: 34
         spacing: 8
         Rectangle {
@@ -96,7 +108,7 @@ Item {
             readonly property bool held: sp.dragKey === modelData.key
             readonly property bool under: sp.overKey === modelData.key && !held
             readonly property real cw: (sp.width - (sp.cols - 1) * 4) / sp.cols
-            readonly property point home: Qt.point((index % sp.cols) * (cw + 4), (sp.inside ? head.height + 8 : 0) + Math.floor(index / sp.cols) * (sp.cellH + 4))
+            readonly property point home: Qt.point((index % sp.cols) * (cw + 4), sp.headH + Math.floor(index / sp.cols) * (sp.cellH + 4))
             x: held ? sp.dragAt.x - width / 2 : home.x
             y: held ? sp.dragAt.y - height / 2 : home.y
             z: held ? 5 : 0
@@ -115,11 +127,11 @@ Item {
             Column {
                 anchors.centerIn: parent; spacing: 8
                 Item {
-                    anchors.horizontalCenter: parent.horizontalCenter; width: 36; height: 36
-                    AppIcon { visible: !!c.app; anchors.fill: parent; size: 36; icon: c.app ? c.app.icon || "" : ""; appId: c.app ? c.app.id || "" : "" }
+                    anchors.horizontalCenter: parent.horizontalCenter; width: sp.iconSize; height: sp.iconSize
+                    AppIcon { visible: !!c.app; anchors.fill: parent; size: sp.iconSize; icon: c.app ? c.app.icon || "" : ""; appId: c.app ? c.app.id || "" : "" }
                     Grid {
                         visible: !!c.modelData.folder; anchors.centerIn: parent; columns: 2; spacing: 3
-                        Repeater { model: c.modelData.folder ? c.modelData.folder.items.slice(0, 4) : []; delegate: AppIcon { required property var modelData; readonly property var a: sp.appOf(modelData); size: 16; icon: a ? a.icon || "" : ""; appId: a ? a.id || "" : "" } }
+                        Repeater { model: c.modelData.folder ? c.modelData.folder.items.slice(0, 4) : []; delegate: AppIcon { required property var modelData; readonly property var a: sp.appOf(modelData); size: Math.round(sp.iconSize * 0.44); icon: a ? a.icon || "" : ""; appId: a ? a.id || "" : "" } }
                     }
                 }
                 Text { width: c.width - 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: c.modelData.folder ? c.modelData.folder.name : c.app ? c.app.name : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }

@@ -174,7 +174,7 @@ Singleton {
     // Tiles, Start screen or Classic. Not chosen: Hearth, except Start screen on a handheld that was installed with
     // a Hearth OS that has the five menus (/etc/nimbus/installed.json "appMenus", written by the installer). The
     // default is only worked out here, when read; it's never written, so existing devices keep the Hearth menu.
-    readonly property var appMenus: ["hearth", "centred", "tiles", "start", "classic", "kickoff", "spot"]
+    readonly property var appMenus: ["hearth", "centred", "tiles", "start", "classic", "kickoff", "spot", "appgrid"]
     property bool handheld: false            // a handheld PC, by name (as hearth-link's device_kind)
     property bool installedWithMenus: false
     // A look may name its own menu (theme/palettes.json "bar": {menu}; Mantel refreshed, board 12: Centred); only a default.

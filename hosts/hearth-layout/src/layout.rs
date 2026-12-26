@@ -23,7 +23,7 @@ pub const DESKTOP_KEYS: &[(&str, &[&str])] = &[
     // "none": no dock and no apps in the bar (GNOME-style: your apps are in the overview's dash)
     ("dockFloat", &["", "on", "off", "none"]),
     ("dockMode", &["", "shown", "autohide"]),
-    ("appMenu", &["", "hearth", "centred", "tiles", "start", "classic", "kickoff", "spot"]),
+    ("appMenu", &["", "hearth", "centred", "tiles", "start", "classic", "kickoff", "spot", "appgrid"]),
     ("menuStyle", &["", "today", "windows", "compact", "tiles"]),
     ("barStyle", &["", "floating", "bar"]),
     // Game Mode in the main bar: last (""), first ("start": Windows 11-style) or before the status island (macOS-style)

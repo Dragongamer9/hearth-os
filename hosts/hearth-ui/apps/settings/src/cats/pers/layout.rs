@@ -479,7 +479,7 @@ fn panel_card<'a>(p: &Pal, st: &Lay, d: &Layout) -> E<'a> {
 
 fn whole_card<'a>(p: &Pal, _st: &Lay, d: &Layout) -> E<'a> {
     let am = dstr(d, "appMenu");
-    let menus = [("", "Hearth"), ("start", "Start menu"), ("centred", "Centred"), ("tiles", "Tiles"), ("classic", "Classic"), ("kickoff", "Categories"), ("spot", "Search")];
+    let menus = [("", "Hearth"), ("start", "Start menu"), ("centred", "Centred"), ("tiles", "Tiles"), ("classic", "Classic"), ("kickoff", "Categories"), ("spot", "Search"), ("appgrid", "App grid")];
     let dock = if !d.dock_on() { "none" } else if dstr(d, "dockMode") == "autohide" { "hide" } else { "floating" };
     let wb = d.window_buttons.clone().unwrap_or(WindowButtons { side: "right".into(), buttons: buttons("right", true) });
     let all = wb.buttons.len() > 1;

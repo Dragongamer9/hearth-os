@@ -10,6 +10,7 @@
     "about": "Like GNOME: a thin bar along the top with the time in the middle, and the overview for your windows and apps.",
     "desktop": {
       "barLayout": "one",
+      "appMenu": "appgrid",
       "barEdge": "top",
       "dockFloat": "none",
       "barStyle": "bar",

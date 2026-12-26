@@ -66,7 +66,7 @@ Singleton {
     property string barLayout: ""        // "" or "split" (top bar + floating dock) | "one" (one main bar on barEdge) | "liquid" (Liquid Glass, Theme.liquid)
     property string barEdge: ""          // the one main bar's edge: "" (bottom) | "bottom" | "top" | "left" | "right"
     property string dockFloat: ""        // the floating dock (app menu button + apps): "" (on) | "on" | "off" (in the main bar)
-    property string appMenu: ""          // "" (the default: Hearth; Start screen on a handheld installed with this) | "hearth" | "centred" | "tiles" | "start" | "classic" | "kickoff" | "spot"
+    property string appMenu: ""          // "" (the default: Hearth; Start screen on a handheld installed with this) | "hearth" | "centred" | "tiles" | "start" | "classic" | "kickoff" | "spot" | "appgrid"
     // Settings › Hearth Link: your paired devices may see this device's status (Your devices). On is only the default
     // read when the key is missing (it only reaches devices paired with this one); never written by itself.
     property bool shareStatus: true

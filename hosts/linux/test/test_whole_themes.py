@@ -87,7 +87,7 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
     def test_every_icon_it_names_is_there(self):
         have = (D / 'shell/icon-data.js').read_text()
         names = re.findall(r'icon: "([\w-]+)"', (D / 'shell/quick-themes.js').read_text())
-        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'PlasmaEdit.qml', 'MacEdit.qml', 'ThemeMenus.qml', 'StartPins.qml', 'start-pins.js'):
+        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'MenuGrid.qml', 'GnomeTools.qml', 'PlasmaEdit.qml', 'MacEdit.qml', 'ThemeMenus.qml', 'StartPins.qml', 'start-pins.js'):
             names += re.findall(r'(?:name|icon): "([a-z][\w-]*)"', (D / 'shell' / f).read_text())
         for n in names:
             self.assertIn('"%s"' % n, have, n)

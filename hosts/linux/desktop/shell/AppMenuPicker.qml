@@ -20,7 +20,8 @@ ColumnLayout {
         { value: "start", label: "Start screen", desc: "Full-screen live tiles; easiest with a controller" },
         { value: "classic", label: "Classic", desc: "Two columns with your places; glassy, from the corner" },
         { value: "kickoff", label: "Categories", desc: "Your apps by kind, with places and power along the bottom" },
-        { value: "spot", label: "Search", desc: "One sheet in the middle: type to find anything" }
+        { value: "spot", label: "Search", desc: "One sheet in the middle: type to find anything" },
+        { value: "appgrid", label: "App grid", desc: "Every app across the screen, with folders you make" }
     ]
     function choose(v) {
         Settings.appMenu = v;
@@ -142,6 +143,10 @@ ColumnLayout {
                 Rectangle { x: 22; y: 10; width: 40; height: 4; radius: 2; color: Theme.text }
                 Rectangle { x: 6; y: 23; width: parent.width - 12; height: 10; radius: 3; color: Theme.accent }
                 Column { x: 8; y: 39; spacing: 5; Repeater { model: 2; delegate: Rectangle { width: 52; height: 4; radius: 2; color: Theme.panel3 } } } }
+            // App grid: every app across the screen
+            Rectangle { visible: card.v === "appgrid"; anchors.fill: parent; color: Theme.panel2
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 7; width: 60; height: 8; radius: 4; color: Theme.panel3 }
+                Grid { anchors.horizontalCenter: parent.horizontalCenter; y: 24; columns: 6; spacing: 8; Repeater { model: 18; delegate: Rectangle { width: 12; height: 12; radius: 3; color: Theme.accent; opacity: 0.4 + (index % 3) * 0.2 } } } }
             // Classic: two columns, glassy
             Rectangle { visible: card.v === "classic"; x: 4; y: 14; width: parent.width * 0.55; height: parent.height - 26; radius: 4
                 gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) } GradientStop { position: 1; color: Theme.panel2 } }

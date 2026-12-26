@@ -156,7 +156,7 @@ PanelWindow {
     // The Hearth menu itself is the overhaul's one sheet (MenuSheet.qml, desk-08); this window's own grid below is what
     // shows if a style can't load.
     readonly property var styleFiles: ({ hearth: "MenuSheet.qml", centred: "MenuCentred.qml", tiles: "MenuTiles.qml", start: "MenuStart.qml", classic: "MenuClassic.qml",
-        kickoff: "MenuKickoff.qml", spot: "MenuSpot.qml" })
+        kickoff: "MenuKickoff.qml", spot: "MenuSpot.qml", appgrid: "MenuGrid.qml" })
     readonly property bool styled: styleFiles[style] !== undefined && styleLoader.status === Loader.Ready && styleLoader.item !== null
     readonly property var styleItem: styled ? styleLoader.item : null
     readonly property string menuHelper: decodeURIComponent(Qt.resolvedUrl("hearth-appmenu").toString().replace(/^file:\/\//, ""))
