@@ -11,6 +11,8 @@ cap="$(fetch "$capurl" "$capsha" | tail -1)"; [ -d "$cap" ] || { echo "error: $n
 for step in all install; do
   make -s -C "$cap/libcap" CC="$w/gcc" AR="$T32-ar" RANLIB="$T32-ranlib" OBJCOPY="$T32-objcopy" BUILD_CC=gcc GOLANG=no prefix=/usr lib=lib32 SHARED=yes DESTDIR="$w/cap" $step > "$w/cap-$step.log" 2>&1 || { echo "error: $name: libcap for 32-bit: $(tail -5 "$w/cap-$step.log")"; exit 1; }
 done
+# (only its header is read, by parts of systemd that don't end up in libudev)
+cp "$(find "$sys/usr/include" -name libmount.h | head -1)" "$w/cap/usr/include/" || { echo "error: $name: no libmount.h"; exit 1; }
 mkdir -p "$w/pc"; printf 'Name: libcap\nDescription: capabilities\nVersion: 2.73\nLibs: -L%s/cap/usr/lib32 -lcap\nCflags: -I%s/cap/usr/include\n' "$w" "$w" > "$w/pc/libcap.pc"
 cat > "$w/meson.ini" <<INI
 [binaries]
@@ -32,7 +34,7 @@ INI
 sed -i "s/libcrypt = cc.find_library('crypt')/libcrypt = cc.find_library('crypt', required : false)/" meson.build
 perl -0pi -e "s/(libmount = dependency\('mount',\s*version : [^\n]*?)\)/\$1, required : false)/" meson.build
 if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR meson setup b32 --cross-file "$w/meson.ini" --prefix=/usr --libdir=lib32 --buildtype=release --auto-features=disabled \
-    -Dmode=release -Dman=disabled -Dtests=false -Dlogind=false -Dvconsole=false -Dgshadow=false -Dldconfig=false -Dkmod=disabled -Dblkid=disabled -Dacl=disabled $args > "$w/setup.log" 2>&1; then
+    -Dmode=release -Dlink-udev-shared=false -Dman=disabled -Dtests=false -Dlogind=false -Dvconsole=false -Dgshadow=false -Dldconfig=false -Dkmod=disabled -Dblkid=disabled -Dacl=disabled $args > "$w/setup.log" 2>&1; then
   echo "error: $name's meson setup failed:"; tail -30 "$w/setup.log"; grep -n "libmount = " -A4 meson.build; exit 1
 fi
 l="$(ninja -C b32 -t targets all | sed 's/: .*//' | grep -E '^libudev\.so\.[0-9.]+$' | sort | tail -1)"
