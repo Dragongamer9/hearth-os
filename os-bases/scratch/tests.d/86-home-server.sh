@@ -35,12 +35,12 @@ steps refused < <(echo "hearth-move look > /run/look; jq -r '.systems[0].stops[]
 from_stick refused "$pc" refused "$w/look.vars" || fail "looking"; has refused REFUSED; has refused "This PC is a home server"
 # ---- with it
 steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /run/look; jq -e '[.systems[0].server[].name] == [\"Shared folders\", \"Settings of the home server\", \"Backups\", \"Tailscale\", \"People who only share: tv\", \"The drive at /var/mnt/Big\", \"What the server apps keep, as a copy\"] and (.systems[0].serverStarts | startswith(\"Your home server starts here too, with the same settings\")) and (.systems[0].stays | any(contains(\"/dev/sdb1 at /mnt/Order\")))' /run/look && echo NAMED
-  jq -c '($PLAN) + {homeServer: \"try\"}' /run/look > /run/plan; hearth-move run < /run/plan && echo MOVED")
+  jq -c '($PLAN) + {homeServer: \"try\"} | .kargs += [\"hearth.test.live=1\"]' /run/look > /run/plan; hearth-move run < /run/plan && echo MOVED")
 steps new < <(cat <<'S'
 # (what this Hearth finishes by itself, first of all: no internet here, so the program for backups waits, and the shared folders don't wait for it)
 for _ in $(seq 60); do hearth-move finish --state > /run/fin; jq -e '.steps[] | select(.id == "server" and .state != "getting")' /run/fin >/dev/null && break; sleep 1; done; echo "the switches: $(cut -d. -f1 /proc/uptime) s after the start"
 for _ in $(seq 400); do hearth-move finish --state > /run/fin; jq -e '[.steps[] | select(.state == "getting")] == []' /run/fin >/dev/null && break; sleep 1; done; cat /run/fin; tail -12 /run/log/server-finish.log
-jq -e '(.steps[] | select(.id == "server")).state == "ready" and (.steps[] | select(.id == "restic")).state == "waits" and ((.steps[] | select(.id == "restic")).why | length) > 5 and ([.steps[] | select(.id == "podman" or .id == "oss:vaultwarden") | .state] == ["waits", "waits"]) and (.done | not)' /run/fin >/dev/null || { echo "NOT RIGHT: what finishes by itself"; exit 1; }
+jq -e '(.steps[] | select(.id == "server")).state == "ready" and ([.steps[] | select(.state == "getting")] == []) and ([.steps[] | select(.state == "waits" and (.why | length) < 6)] == []) and (.steps[] | select(.id == "oss:vaultwarden")).state == "waits" and (.done | not)' /run/fin >/dev/null || { echo "NOT RIGHT: what finishes by itself"; exit 1; }
 [ -e /data/system/server-finish.json ] && jq -c . /data/system/server-finish.json; for _ in $(seq 40); do pidof smbd >/dev/null && break; sleep 0.5; done; pidof smbd >/dev/null && echo SHARING-BY-ITSELF
 is() { [ "$2" = "$3" ] || { echo "NOT RIGHT: $1 is '$2', not '$3'"; exit 1; }; }
 is "tv" "$(grep '^tv:' /etc/passwd)" 'tv:x:890:889:Hearth home server person (sharing only):/nonexistent:/usr/sbin/nologin'

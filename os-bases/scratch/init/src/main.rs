@@ -638,6 +638,26 @@ fn main() {
         // A test's own steps, on a second disk (tests.d): run.sh ends with 0 (right), 10 (restart, then go on) or wrong.
         if let Some(dev) = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.run=")) {
             mount(dev, "/run/test", "ext4", libc::MS_RDONLY);
+            // hearth.test.live=1: beside everything else, as on somebody's PC: the services go on (they stand still otherwise).
+            if cmdline.split_whitespace().any(|w| w == "hearth.test.live=1") {
+                std::thread::spawn(|| {
+                    // (its end is written down: PID 1 collects every child that ends, so there may be nothing left to ask)
+                    let _ = Command::new("/bin/sh").args(["-c", "/bin/sh /run/test/run.sh; echo $? > /run/test-ended.new; mv /run/test-ended.new /run/test-ended"]).spawn();
+                    let code = loop {
+                        std::thread::sleep(std::time::Duration::from_millis(300));
+                        if let Ok(t) = std::fs::read_to_string("/run/test-ended") {
+                            break t.trim().to_string();
+                        }
+                    };
+                    match code.as_str() {
+                        "0" => say("HEARTH-BOOT-OK"),
+                        "10" => restart(),
+                        c => say(&format!("HEARTH-BOOT-FAILED (the test's steps ended with {c})")),
+                    }
+                    power_off();
+                });
+                return keep_going(&mut manager, server, &cmdline);
+            }
             match Command::new("/bin/sh").arg("/run/test/run.sh").status().ok().and_then(|s| s.code()) {
                 Some(0) => say("HEARTH-BOOT-OK"),
                 Some(10) => restart(),
