@@ -1,0 +1,814 @@
+//! A PC moves here from Hearth OS on Debian (../../MOVE-FROM-DEBIAN.md): this Hearth goes beside it on the same drive, both use the same
+//! home folders where they lie, and Debian goes on being what starts until the person says otherwise. hearth-move's commands:
+//!
+//!   look   what's there, what comes along, what doesn't, and what's in the way. Changes nothing.
+//!   run    makes room at the end of Debian's btrfs, puts this Hearth there, and has the PC start it once (from the USB stick)
+//!   keep   this Hearth starts first from now on;  back: Debian does again (from this Hearth)
+//!   undo   takes this Hearth out again and gives Debian its room back (from the stick, or from Debian)
+//!
+//! How far a move got is never written down and believed: it's read from the drive each time (is the snapshot there, how big are the
+//! file system and its partition, are Hearth's partitions finished). So `run` after a power cut goes on, and `undo` works from anywhere.
+//! At every moment in between Debian starts: what's its own is only ever moved by btrfs itself (which can lose the power at any time),
+//! and a partition that's bigger than the file system in it is harmless. The file system always gets smaller first, and bigger last.
+
+use std::fs::File;
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Value};
+
+use crate::early::mount;
+use crate::gpt::{self, Gpt, Part};
+use crate::home::{self, Elsewhere};
+use crate::install::{self, e2s, Account, R, UNFINISHED};
+use crate::update::stage;
+use crate::{btrfs, keep, slots};
+
+const GIB: u64 = 1 << 30;
+const MIB: u64 = 1 << 20;
+/// Room for what isn't in the home folders: programs from the Store, updates, logs.
+pub const FILES: u64 = 8 * GIB;
+/// The room this Hearth is given beside the other, and the least it can do with.
+const ROOM: u64 = 34 * GIB;
+const LEAST: u64 = 18 * GIB;
+/// What Debian's file system keeps free after that.
+const LEFT: u64 = 10 * GIB;
+
+const AT: &str = "/run/hearth/move";
+/// At the top of the btrfs, where neither system looks: the picture of the home folders from before, and how the drive was.
+const OURS: &str = ".hearth-move";
+const BEFORE: &str = "before.json";
+const HOME_BEFORE: &str = "home-before";
+/// This Hearth's own copy of the apps from Flathub that were on Debian (they share their blocks with Debian's).
+const FLATPAK: &str = "hearth-flatpak";
+const DEPLOY: &str = "root/ostree/deploy/default";
+
+// ------------------------------------------------------------------ finding it
+
+/// Hearth OS on Debian on one of the PC's drives.
+struct Old {
+    /// "nvme0n1", and its partition's device.
+    disk: String,
+    dev: String,
+    part: Part,
+    table: Gpt,
+    sup: btrfs::Super,
+    /// The partition with its kernels.
+    boot: Option<String>,
+}
+
+fn olds() -> Vec<Old> {
+    let mut names: Vec<String> = std::fs::read_dir("/sys/block").into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|d| !install::not_a_drive(d)).collect();
+    names.sort();
+    let mut out = Vec::new();
+    for disk in names {
+        let path = format!("/dev/{disk}");
+        let Some(table) = File::open(&path).ok().and_then(|f| Gpt::read(&f).ok()) else { continue };
+        let parts = table.parts();
+        let on = |p: &Part| gpt::part_dev(&path, p.number);
+        for part in parts.iter().filter(|p| p.name == "hearth") {
+            let dev = on(part);
+            let Some(sup) = btrfs::superblock(&dev) else { continue };
+            let boot = parts.iter().find(|p| p.name == "boot").map(on);
+            out.push(Old { disk: disk.clone(), dev, part: part.clone(), table: table.clone(), sup, boot });
+        }
+    }
+    out
+}
+
+/// Where a device is already open, if it is (when this runs on the system that's on it).
+fn opened(dev: &str) -> Option<String> {
+    let real = |d: &str| std::fs::canonicalize(d).unwrap_or_else(|_| d.into());
+    let mounts = std::fs::read_to_string("/proc/self/mounts").ok()?;
+    mounts.lines().map(|l| l.split(' ').collect::<Vec<_>>()).find(|f| f.len() > 2 && f[0].starts_with("/dev/") && real(f[0]) == real(dev)).map(|f| f[1].replace("\\040", " "))
+}
+
+/// A file system opened for as long as this is kept.
+struct Open(PathBuf, bool);
+
+impl Drop for Open {
+    fn drop(&mut self) {
+        if self.1 {
+            if let Ok(c) = std::ffi::CString::new(self.0.to_string_lossy().as_bytes()) {
+                unsafe { libc::umount2(c.as_ptr(), 0) };
+            }
+        }
+    }
+}
+
+impl Open {
+    /// All of the btrfs, from its top. `write`: to change it; otherwise in a way that changes nothing.
+    fn top(dev: &str, write: bool) -> R<Open> {
+        let at = Path::new(AT).join("top");
+        std::fs::create_dir_all(&at).map_err(e2s)?;
+        let to = at.to_string_lossy();
+        let r = match (write, opened(dev).is_some()) {
+            (true, _) => mount(dev, &to, "btrfs", libc::MS_NOATIME | libc::MS_NODEV | libc::MS_NOSUID, "subvolid=5"),
+            (false, true) => mount(dev, &to, "btrfs", libc::MS_RDONLY, "subvolid=5"),
+            (false, false) => mount(dev, &to, "btrfs", libc::MS_RDONLY, &format!("subvolid=5,{}", keep::leave_alone("btrfs"))),
+        };
+        r.map_err(|e| format!("the drive Hearth OS is on can't be opened ({e})"))?;
+        Ok(Open(at, true))
+    }
+
+    fn boot(dev: &str) -> R<Open> {
+        if let Some(at) = opened(dev) {
+            return Ok(Open(at.into(), false));
+        }
+        let at = Path::new(AT).join("boot");
+        std::fs::create_dir_all(&at).map_err(e2s)?;
+        mount(dev, &at.to_string_lossy(), "ext4", libc::MS_RDONLY, keep::leave_alone("ext4")).map_err(|e| format!("the partition with Debian's kernels can't be opened ({e})"))?;
+        Ok(Open(at, true))
+    }
+}
+
+/// The folder (from the btrfs' top) of the version of Debian's system that starts: what the newest of its start-up entries says.
+fn running_version(boot: &Path, top: &Path) -> R<PathBuf> {
+    let mut best: Option<(u32, String)> = None;
+    for e in std::fs::read_dir(boot.join("loader/entries")).map_err(|_| "Debian's list of its versions isn't there")?.flatten() {
+        let t = std::fs::read_to_string(e.path()).unwrap_or_default();
+        let word = |k: &str| t.lines().find_map(|l| l.trim().strip_prefix(k).filter(|r| r.starts_with([' ', '\t']))).map(str::trim);
+        let Some(o) = word("options").and_then(|o| o.split_whitespace().find_map(|w| w.strip_prefix("ostree=/"))) else { continue };
+        let n = word("version").and_then(|v| v.parse().ok()).unwrap_or(0);
+        if best.as_ref().is_none_or(|b| n > b.0) {
+            best = Some((n, o.to_string()));
+        }
+    }
+    let (_, link) = best.ok_or("Debian's list of its versions can't be read")?;
+    let root = std::fs::canonicalize(top.join("root")).map_err(e2s)?;
+    let dep = std::fs::canonicalize(root.join(&link)).map_err(|_| "the version of Debian that starts can't be found")?;
+    if !dep.starts_with(&root) || !dep.join("etc/passwd").is_file() {
+        return Err("the version of Debian that starts can't be found".into());
+    }
+    Ok(dep)
+}
+
+// ------------------------------------------------------------------ what comes along
+
+/// What's brought over once from Debian. It's read only, and this list is all of it: nothing else sneaks in.
+#[derive(Clone, Debug, Default)]
+pub struct Brought {
+    pub people: Vec<Account>,
+    pub host: String,
+    pub timezone: String,
+    pub signin: String,
+    keyboard: Option<String>,
+    /// Files for this Hearth's /etc and /var/lib (from the data partition's top), with their permissions and group.
+    files: Vec<(PathBuf, Vec<u8>, u32, &'static str)>,
+    home: Option<Elsewhere>,
+    wifi: usize,
+    bluetooth: usize,
+    printers: usize,
+}
+
+fn lines(etc: &Path, f: &str) -> R<Vec<Vec<String>>> {
+    let t = std::fs::read_to_string(etc.join(f)).map_err(|_| format!("Debian's accounts can't be read ({f})"))?;
+    Ok(t.lines().map(|l| l.split(':').map(str::to_string).collect()).collect())
+}
+
+/// Debian's people, as accounts here: the same name, number, password and containers' numbers.
+fn people(etc: &Path) -> R<Vec<Account>> {
+    let (passwd, shadow, group) = (lines(etc, "passwd")?, lines(etc, "shadow")?, lines(etc, "group")?);
+    let sub = |f: &str, n: &str| lines(etc, f).ok().and_then(|v| v.into_iter().find(|l| l.len() == 3 && l[0] == n)).map(|l| format!("{}:{}", l[1], l[2]));
+    let mut out = Vec::new();
+    for l in passwd.iter().filter(|l| l.len() >= 7) {
+        let (Ok(uid), Ok(gid)) = (l[2].parse::<u32>(), l[3].parse::<u32>()) else { continue };
+        if !(1000..60000).contains(&uid) || l[6].ends_with("nologin") || l[6].ends_with("/false") {
+            continue;
+        }
+        let name = l[0].clone();
+        if name == crate::accounts::STAND_IN {
+            return Err("somebody's account here is called \"hearth\", which this Hearth uses itself".into());
+        }
+        if l[5] != format!("/var/home/{name}") && l[5] != format!("/home/{name}") {
+            return Err(format!("{name}'s folder isn't in the usual place ({})", l[5]));
+        }
+        let secret = shadow.iter().find(|s| s[0] == name).map(|s| s[1..].join(":")).ok_or_else(|| format!("{name}'s password can't be read"))?;
+        let admin = group.iter().any(|g| g.len() > 3 && ["wheel", "sudo"].contains(&g[0].as_str()) && g[3].split(',').any(|m| m == name));
+        let own = |f| sub(f, &name).unwrap_or_else(|| format!("{}:65536", 524288 + (uid as u64 - 1000) * 65536));
+        out.push(Account { sub: [own("subuid"), own("subgid")], full: l[4].split(',').next().unwrap_or("").to_string(), name, uid, gid, secret, admin });
+    }
+    if out.is_empty() {
+        return Err("there's nobody with an account on it".into());
+    }
+    Ok(out)
+}
+
+fn files_in(dir: &Path) -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        match e.file_type() {
+            Ok(t) if t.is_dir() => v.extend(files_in(&e.path())),
+            Ok(t) if t.is_file() => v.push(e.path()),
+            _ => {}
+        }
+    }
+    v.sort();
+    v
+}
+
+/// Reads all of it. `dep`: Debian's system, `var`: its /var.
+fn bring(dep: &Path, var: &Path, home: Elsewhere) -> R<Brought> {
+    let etc = dep.join("etc");
+    let text = |f: &str| std::fs::read_to_string(etc.join(f)).unwrap_or_default();
+    let people = people(&etc)?;
+    let host = Some(text("hostname").trim().to_string()).filter(|h| !h.is_empty()).unwrap_or("hearth".into());
+    let timezone = std::fs::read_link(etc.join("localtime")).ok().and_then(|l| l.to_string_lossy().split_once("zoneinfo/").map(|z| z.1.to_string())).unwrap_or("UTC".into());
+    let first = people.iter().find(|p| p.uid == 1000).unwrap_or(&people[0]).name.clone();
+    let mode = if etc.join("nimbus/no-autologin").exists() { "start" } else { "auto" };
+    let mut b = Brought { signin: json!({"mode": mode, "user": first}).to_string() + "\n", people, host, timezone, home: Some(home), ..Default::default() };
+    b.keyboard = Some(text("default/keyboard")).filter(|t| t.contains("XKBLAYOUT"));
+    let up = Path::new("system/etc/upper");
+    let mut take = |from: &Path, to: PathBuf, mode: u32, group: &'static str| -> R<bool> {
+        match std::fs::read(from) {
+            Ok(t) => {
+                b.files.push((to, t, mode, group));
+                Ok(true)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(format!("{} can't be read ({e})", from.display())),
+        }
+    };
+    let (mut wifi, mut bluetooth, mut printers) = (0, 0, 0);
+    for f in files_in(&etc.join("NetworkManager/system-connections")).iter().filter(|f| f.extension().is_some_and(|x| x == "nmconnection")) {
+        let to = up.join("NetworkManager/system-connections").join(f.file_name().unwrap_or_default());
+        wifi += take(f, to, 0o600, "root")? as usize;
+    }
+    // A folder for each Bluetooth part of the PC, and in it one for each device with the key they agreed on.
+    for f in files_in(&var.join("lib/bluetooth")) {
+        bluetooth += (take(&f, Path::new("programdata/bluetooth").join(f.strip_prefix(var.join("lib/bluetooth")).map_err(e2s)?), 0o600, "root")? && f.ends_with("info")) as usize;
+    }
+    let list = text("cups/printers.conf");
+    if take(&etc.join("cups/printers.conf"), up.join("cups/printers.conf"), 0o600, "lp")? {
+        printers = list.lines().filter(|l| l.starts_with("<Printer ") || l.starts_with("<DefaultPrinter ")).count();
+        for f in files_in(&etc.join("cups/ppd")).iter().filter(|f| f.extension().is_some_and(|x| x == "ppd")) {
+            take(f, up.join("cups/ppd").join(f.file_name().unwrap_or_default()), 0o640, "lp")?;
+        }
+    }
+    (b.wifi, b.bluetooth, b.printers) = (wifi, bluetooth, printers);
+    Ok(b)
+}
+
+impl Brought {
+    /// Writes it on the new data partition. `groups`: this system's own group file.
+    pub fn put(&self, data: &Path, groups: &str) -> R<()> {
+        use std::os::unix::fs::{chown, PermissionsExt};
+        let upper = data.join("system/etc/upper");
+        let folder = |p: &Path, mode: u32| std::fs::create_dir_all(p).and_then(|()| std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode))).map_err(e2s);
+        for (d, mode) in [("NetworkManager", 0o755), ("NetworkManager/system-connections", 0o700), ("hearth", 0o755), ("default", 0o755), ("cups", 0o755), ("cups/ppd", 0o755)] {
+            folder(&upper.join(d), mode)?;
+        }
+        let mut write = |to: &Path, t: &[u8], mode: u32, group: &str| -> R<()> {
+            if let Some(d) = to.parent().filter(|d| !d.is_dir()) {
+                folder(d, 0o700)?;
+            }
+            std::fs::write(to, t).and_then(|()| std::fs::set_permissions(to, std::fs::Permissions::from_mode(mode))).map_err(|e| format!("can't write {}: {e}", to.display()))?;
+            let gid = groups.lines().map(|l| l.split(':').collect::<Vec<_>>()).find(|g| g[0] == group).and_then(|g| g.get(2)?.parse().ok()).unwrap_or(0);
+            chown(to, Some(0), Some(gid)).map_err(e2s)
+        };
+        for (to, t, mode, group) in &self.files {
+            write(&data.join(to), t, *mode, group)?;
+        }
+        if let Some(k) = &self.keyboard {
+            write(&upper.join("default/keyboard"), k.as_bytes(), 0o644, "root")?;
+        }
+        write(&upper.join("hearth/signin.json"), self.signin.as_bytes(), 0o644, "root")?;
+        let home = self.home.as_ref().ok_or("where the home folders are isn't known")?;
+        write(&data.join("system/home.json"), (home.json().to_string() + "\n").as_bytes(), 0o644, "root")
+    }
+}
+
+// ------------------------------------------------------------------ the look
+
+/// Things on it that this Hearth has nothing for yet, as (what's in the way, what only doesn't come along).
+fn what_stays(top: &Path, dep: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>) {
+    let (mut stops, mut stays) = (Vec::new(), Vec::new());
+    let some = |p: PathBuf| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
+    let mut server = Vec::new();
+    for p in &b.people {
+        let h = top.join("home").join(&p.name);
+        if some(h.join(".config/containers/systemd")) || h.join(".local/share/containers/storage/overlay-containers/containers.json").metadata().is_ok_and(|m| m.len() > 2) {
+            server.push(format!("server apps in containers ({})", p.name));
+        }
+        if some(h.join(".local/share/containers/storage/overlay-images")) && server.is_empty() {
+            stays.push(format!("{}'s containers (their files stay, nothing here runs them)", p.name));
+        }
+    }
+    if some(var.join("lib/containers/storage/overlay-containers")) {
+        server.push("containers of the whole PC".into());
+    }
+    if some(var.join("lib/hearth/apps")) || var.join("lib/hearth/home-server-backups.json").exists() {
+        server.push("the home server (shared folders, backups, its apps)".into());
+    }
+    if !server.is_empty() {
+        stops.push(format!("This PC is a home server: {}. This Hearth can't run that yet, so it would stop working while this Hearth is on.", server.join(", ")));
+    }
+    if some(var.join("lib/fprint")) {
+        stays.push("fingerprints".into());
+    }
+    if b.people.iter().any(|p| top.join("home").join(&p.name).join("homebrew/plugins").is_dir()) {
+        stays.push("Decky and its plugins".into());
+    }
+    if some(dep.join("var/lib/dpkg-extra")) || some(var.join("lib/hearth/unlock")) {
+        stays.push("packages added to Debian's own system (.deb)".into());
+    }
+    stays.push("apps from the Hearth Store that aren't built in: get them again (their settings are there)".into());
+    (stops, stays)
+}
+
+/// How much of the file system's end is asked for. None: there isn't enough room.
+pub fn how_much(free: u64) -> Option<u64> {
+    match free.checked_sub(LEFT)? {
+        r if r >= ROOM => Some(ROOM),
+        r if r >= LEAST => Some(r / GIB * GIB),
+        _ => None,
+    }
+}
+
+/// How far a move got, from what's on the drive.
+fn how_far(o: &Old, top: &Path) -> &'static str {
+    let parts = o.table.parts();
+    match () {
+        _ if parts.iter().any(|p| p.name == "HEARTH-DATA") => "beside",
+        _ if parts.iter().any(|p| p.name.starts_with(UNFINISHED)) => "stopped",
+        _ if top.join(OURS).join(BEFORE).exists() => "stopped",
+        _ => "new",
+    }
+}
+
+/// Bytes at the end of its partition that the file system doesn't use.
+fn slack(o: &Old) -> u64 {
+    (o.part.sectors() * o.table.sector).saturating_sub(o.sup.total)
+}
+
+/// The biggest stretch of the drive that no partition uses, with what an unfinished move left out of the way.
+fn free_beside(o: &Old) -> u64 {
+    let mut t = o.table.clone();
+    for p in t.parts().iter().filter(|p| p.name.starts_with(UNFINISHED)) {
+        t.remove(p.number);
+    }
+    t.free().first().map_or(0, |r| r.1 * t.sector)
+}
+
+fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
+    let mut v = json!({"disk": format!("/dev/{}", o.disk), "id": install::id_of(&o.disk), "part": o.dev, "uuid": o.sup.uuid, "size": o.part.sectors() * o.table.sector});
+    let (mut stops, mut stays): (Vec<String>, Vec<String>) = Default::default();
+    let mut brought = Err("not looked at".to_string());
+    if o.sup.devices != 1 {
+        stops.push("Hearth OS is spread over more than one drive there.".into());
+    }
+    if o.boot.is_none() {
+        stops.push("The partition with Debian's kernels isn't on the same drive.".into());
+    }
+    if !Path::new("/sys/firmware/efi").is_dir() {
+        stops.push("This PC started in legacy (BIOS) mode: this Hearth needs UEFI.".into());
+    } else if install::secure_boot() {
+        stops.push("Secure Boot is on: this Hearth can't start with it yet. It can be turned off in the PC's own settings (BIOS).".into());
+    }
+    match Open::top(&o.dev, false) {
+        Err(e) => stops.push(format!("{}{}.", e[..1].to_uppercase(), &e[1..])),
+        Ok(top) => {
+            let at = top.0.as_path();
+            v["state"] = how_far(o, at).into();
+            if home::asleep(at) {
+                stops.push("Hearth OS on it is asleep, with what's open kept on the drive. Start it, and turn it off (not sleep).".into());
+            }
+            match btrfs::faults(at) {
+                Ok(0) => {}
+                Ok(n) => stops.push(format!("The drive has made {n} mistakes reading or writing so far. Back up what matters: a new drive comes first.")),
+                Err(e) => stops.push(format!("The drive's mistakes can't be counted ({e}).")),
+            }
+            if all && stops.is_empty() {
+                match btrfs::read_all(at) {
+                    Ok(0) => v["readAll"] = true.into(),
+                    Ok(n) => stops.push(format!("{n} pieces of what's on the drive are damaged. Back up what matters: a new drive comes first.")),
+                    Err(e) => stops.push(format!("Not all of the drive can be read ({e}).")),
+                }
+            }
+            let free = crate::layout::free_bytes(&at.to_string_lossy()).unwrap_or(0);
+            let there = free_beside(o).max(slack(o));
+            v["free"] = free.into();
+            v["take"] = match (there >= LEAST, how_much(free)) {
+                (true, _) => 0u64.into(),
+                (_, Some(n)) => n.into(),
+                _ => {
+                    stops.push(format!("There isn't enough room: {} GB more has to be free on it.", (LEAST + LEFT).saturating_sub(free).div_ceil(1_000_000_000)));
+                    Value::Null
+                }
+            };
+            let var = at.join(DEPLOY).join("var");
+            let elsewhere = Elsewhere { uuid: o.sup.uuid.clone(), folder: "home".into(), flatpak: var.join("lib/flatpak/repo").is_dir().then(|| FLATPAK.to_string()) };
+            let got = o.boot.as_deref().ok_or("no kernels".to_string()).and_then(Open::boot).and_then(|boot| running_version(&boot.0, at)).and_then(|dep| {
+                let b = bring(&dep, &var, elsewhere)?;
+                let (st, sy) = what_stays(at, &dep, &var, &b);
+                stops.extend(st);
+                stays.extend(sy);
+                for p in &b.people {
+                    if !at.join("home").join(&p.name).is_dir() {
+                        return Err(format!("{}'s folder isn't there", p.name));
+                    }
+                }
+                Ok(b)
+            });
+            match &got {
+                Ok(b) => {
+                    v["people"] = b.people.iter().map(|p| json!({"name": p.name, "full": p.full, "admin": p.admin})).collect();
+                    v["comes"] = json!({"name": b.host, "timezone": b.timezone, "networks": b.wifi, "bluetooth": b.bluetooth, "printers": b.printers, "flathub": b.home.as_ref().is_some_and(|h| h.flatpak.is_some()), "files": true});
+                }
+                Err(e) => stops.push(format!("{}{}.", e[..1].to_uppercase(), &e[1..])),
+            }
+            brought = got;
+        }
+    }
+    v["stops"] = stops.into();
+    v["stays"] = stays.into();
+    (v, brought)
+}
+
+/// Every Hearth OS on Debian on this PC, and what a move of it would be. `all`: also reads the whole drive (minutes).
+pub fn look(all: bool) -> Value {
+    json!({"needs": LEAST, "systems": olds().iter().map(|o| look_at(o, all).0).collect::<Vec<_>>()})
+}
+
+// ------------------------------------------------------------------ the move
+
+/// The one that's meant: by its drive's id and its file system's number, as `look` said them.
+fn the_one(v: &Value) -> R<Old> {
+    let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+    let o = olds().into_iter().find(|o| format!("/dev/{}", o.disk) == s("disk") && o.sup.uuid == s("uuid"));
+    o.filter(|o| !s("id").is_empty() && install::id_of(&o.disk) == s("id")).ok_or("that Hearth OS isn't there any more (was a drive plugged in or taken out?). Nothing was changed: look again".into())
+}
+
+fn whole_disk(o: &Old) -> R<File> {
+    File::options().read(true).write(true).open(format!("/dev/{}", o.disk)).map_err(|e| format!("the drive can't be written to ({e})"))
+}
+
+/// Marks a folder's change as done on the drive.
+fn done(dir: &Path) -> R<()> {
+    btrfs::sync(&File::open(dir).map_err(e2s)?).map_err(e2s)
+}
+
+/// What only has to be there: the picture of the home folders, how the drive was, and this Hearth's copy of the apps from Flathub.
+fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<()> {
+    let ours = top.join(OURS);
+    std::fs::create_dir_all(&ours).map_err(e2s)?;
+    let note = ours.join(BEFORE);
+    if !note.exists() {
+        let had: Vec<String> = o.table.parts().into_iter().filter(|p| !p.name.starts_with(UNFINISHED)).map(|p| p.id).collect();
+        let text = json!({"part": o.part.id, "first": o.part.first, "last": o.part.last, "had": had}).to_string() + "\n";
+        crate::etc::replace(&note, &text, 0o600).map_err(e2s)?;
+        done(&ours)?;
+    }
+    let was = ours.join(HOME_BEFORE);
+    if !was.exists() {
+        stage("snapshot", 2.0, "Keeping your files as they are now");
+        btrfs::snapshot(&top.join("home"), &was).map_err(|e| format!("a picture of the home folders can't be made ({e})"))?;
+    }
+    let apps = top.join(FLATPAK);
+    if flatpak && !apps.exists() {
+        stage("apps", 4.0, "Bringing your apps from Flathub");
+        // Under another name until all of it is there: a power cut leaves half of one.
+        let half = top.join(format!("{FLATPAK}.half"));
+        if half.exists() {
+            btrfs::destroy(&half).map_err(e2s)?;
+        }
+        btrfs::create(&half).map_err(e2s)?;
+        btrfs::copy_tree(&top.join(DEPLOY).join("var/lib/flatpak"), &half).map_err(|e| format!("the apps from Flathub can't be brought along ({e})"))?;
+        done(&half)?;
+        std::fs::rename(&half, &apps).map_err(e2s)?;
+    }
+    done(top)
+}
+
+/// Makes room at the end of Debian's partition. The file system gets smaller first, then its partition.
+fn make_room(o: &Old, top: Open) -> R<()> {
+    let (ss, mut total) = (o.table.sector, o.sup.total);
+    if free_beside(o) >= LEAST {
+        return Ok(());
+    }
+    if slack(o) < LEAST {
+        let free = crate::layout::free_bytes(&top.0.to_string_lossy()).unwrap_or(0);
+        let mut take = how_much(free).ok_or("there isn't enough room on the drive")?;
+        stage("room", 8.0, "Making room beside Hearth OS on Debian");
+        loop {
+            let to = (total - take) / MIB * MIB;
+            match btrfs::resize(&top.0, Some(to)) {
+                Ok(()) => {
+                    total = to;
+                    break;
+                }
+                // What's at the end doesn't fit in front of it: with less asked for, it may.
+                Err(e) if e.raw_os_error() == Some(libc::ENOSPC) && take > LEAST => take = LEAST.max(take - 4 * GIB),
+                Err(e) if e.raw_os_error() == Some(libc::ENOSPC) => return Err("what's on the drive can't be moved together enough to make room. Nothing of yours was changed; with more free space on it, it works".into()),
+                Err(e) => return Err(format!("room can't be made on the drive ({e}). Nothing of yours was changed")),
+            }
+        }
+    }
+    drop(top);
+    if opened(&o.dev).is_some() {
+        return Err("Hearth OS' drive is still in use".into());
+    }
+    let sup = btrfs::superblock(&o.dev).ok_or("the drive can't be read again")?;
+    if sup.total != total {
+        return Err(format!("the file system says it's {} bytes big, not {total}: its partition stays as it is", sup.total));
+    }
+    let f = whole_disk(o)?;
+    let mut g = Gpt::read(&f).map_err(e2s)?;
+    let p = g.ends_at(o.part.number, o.part.first + total.div_ceil(MIB) * MIB / ss - 1).map_err(e2s)?;
+    g.write(&f, false).map_err(|e| format!("the drive's partitions can't be written: {e}"))?;
+    gpt::tell_kernel(&f, gpt::Tell::Resize, ss, &p).map_err(|e| format!("the drive's partitions can't be used yet ({e}): restart and try again"))
+}
+
+/// The whole move, from the USB stick. `v`: "disk", "id" and "uuid" as `look` said them.
+pub fn run(v: &Value) -> R<Value> {
+    if !Path::new("/sys/firmware/efi").is_dir() {
+        return Err("this PC started in legacy (BIOS) mode: pick the USB stick's UEFI entry in the PC's boot menu".into());
+    }
+    let o = the_one(v)?;
+    if slots::our_disk().is_none_or(|d| d == o.disk) {
+        return Err("a move is started from the Hearth USB stick".into());
+    }
+    let src = install::source()?;
+    let _ = std::fs::write(install::BUSY, &o.disk);
+    let r = keep::Unlocked::new(&o.disk).map_err(|e| format!("that drive can't be unlocked ({e}). Nothing was changed")).and_then(|_open| {
+        let r = go(&o, v, &src);
+        install::close_all();
+        unsafe { libc::sync() };
+        r
+    });
+    let _ = std::fs::remove_file(install::BUSY);
+    r
+}
+
+fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
+    // hearth-drives looks every second: give it the time to notice it's to leave this drive alone
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let disk = format!("/dev/{}", o.disk);
+    install::release(&disk)?;
+    let (seen, brought) = look_at(o, false);
+    if seen["state"] == "beside" {
+        return once_more(o);
+    }
+    if let Some(s) = seen["stops"].as_array().and_then(|s| s.first()) {
+        return Err(s.as_str().unwrap_or_default().trim_end_matches('.').to_string());
+    }
+    let b = brought?;
+    // The installer's own checks, with what Debian says instead of a person's answers.
+    let first = &b.people[0];
+    let plan = json!({"mode": "beside", "disk": disk, "id": v["id"], "user": {"name": first.name, "full": first.full, "nopassword": true}, "hostname": b.host, "timezone": b.timezone, "kargs": v["kargs"]});
+    let mut p = install::check_plan(&plan)?;
+    if !Path::new("/usr/share/zoneinfo").join(&p.timezone).is_file() {
+        return Err(format!("this Hearth doesn't know the time zone {}. Nothing was changed", p.timezone));
+    }
+    install::divide(LEAST, src.size, FILES)?;
+    {
+        let _held = install::hold(&disk);
+        let top = Open::top(&o.dev, true)?;
+        put_aside(o, &top.0, b.home.as_ref().is_some_and(|h| h.flatpak.is_some()))?;
+        make_room(o, top)?;
+    }
+    p.from = Some(b);
+    install::put_on(&p, src)
+}
+
+/// It's all there already (the power went at the very end, or the person wants to try it again): the next start is this Hearth's.
+fn once_more(o: &Old) -> R<Value> {
+    let esp = o.table.parts().into_iter().find(|p| p.name == "HEARTH-ESP").ok_or("this Hearth's start-up partition can't be found")?;
+    let id = gpt::guid(&esp.id).ok_or("its number can't be read")?;
+    let entry = match install::entries_on(&id).first() {
+        None => install::boot_entry(&esp, &id, o.table.sector, true),
+        Some(n) => install::firmware_open().and_then(|()| install::firmware_set("BootNext", &n.to_le_bytes())),
+    };
+    if let Err(e) = &entry {
+        println!("log: the PC's start-up list wasn't changed: {e}");
+    }
+    Ok(json!({"disk": format!("/dev/{}", o.disk), "again": true, "entry": entry.is_ok()}))
+}
+
+// ------------------------------------------------------------------ which one starts
+
+/// The number (GUID) of this Hearth's start-up partition.
+fn our_esp() -> R<[u8; 16]> {
+    let disk = slots::our_disk().ok_or("this Hearth didn't start from a drive")?;
+    let g = File::open(format!("/dev/{disk}")).and_then(|f| Gpt::read(&f)).map_err(e2s)?;
+    let p = g.parts().into_iter().find(|p| p.name == "HEARTH-ESP").ok_or("this Hearth's start-up partition can't be found")?;
+    gpt::guid(&p.id).ok_or("its number can't be read".into())
+}
+
+/// The order with ours first, or last.
+pub fn ordered(order: &[u16], ours: &[u16], first: bool) -> Vec<u16> {
+    let rest = order.iter().copied().filter(|n| !ours.contains(n));
+    if first { ours.iter().copied().chain(rest).collect() } else { rest.chain(ours.iter().copied()).collect() }
+}
+
+/// Is this a Hearth beside another one, and which of the two starts first? As the PC's own list says it now.
+pub fn status() -> Value {
+    let both = matches!(home::read(Path::new(home::FILE)), Ok(Some(_)) | Err(_));
+    let first = our_esp().ok().map(|id| install::entries_on(&id)).and_then(|ours| install::boot_order().first().map(|n| ours.contains(n)));
+    json!({"beside": both && !keep::from_stick(), "first": first, "homes": !Path::new(home::MISSING).exists()})
+}
+
+/// `first`: this Hearth starts from now on. Otherwise the one from before does again.
+pub fn put_first(first: bool) -> R<()> {
+    if keep::from_stick() {
+        return Err("this is for the Hearth on the PC, not the USB stick".into());
+    }
+    if home::read(Path::new(home::FILE)).is_ok_and(|h| h.is_none()) {
+        return Err("there's no other Hearth beside this one".into());
+    }
+    if first && Path::new(home::MISSING).exists() {
+        return Err("your files can't be opened from this Hearth right now, so the one from before stays first".into());
+    }
+    install::firmware_open()?;
+    let ours = install::entries_on(&our_esp()?);
+    if ours.is_empty() {
+        return Err("this Hearth isn't in the PC's own start-up list. Pick what starts first in the PC's own settings (BIOS)".into());
+    }
+    let order = install::boot_order();
+    let want = ordered(&order, &ours, first);
+    if !first && want.first().is_none_or(|n| ours.contains(n)) {
+        return Err("the Hearth from before isn't in the PC's own start-up list. Pick it in the PC's own start menu".into());
+    }
+    if want != order {
+        install::set_boot_order(&want)?;
+    }
+    if install::boot_order() == want { Ok(()) } else { Err("the PC didn't keep the new order. Pick what starts first in the PC's own settings (BIOS)".into()) }
+}
+
+// ------------------------------------------------------------------ and all of it back
+
+/// Takes out what a move put on the drive, from wherever it got to, and gives Debian its room back. Home folders aren't touched:
+/// what was made or changed in them since then stays.
+pub fn undo(v: &Value) -> R<Value> {
+    let o = the_one(v)?;
+    if slots::our_disk().as_deref() == Some(o.disk.as_str()) {
+        return Err("this Hearth can't take itself out while it's running: start the one from before, or the USB stick".into());
+    }
+    let _ = std::fs::write(install::BUSY, &o.disk);
+    let r = keep::Unlocked::new(&o.disk).map_err(|e| format!("that drive can't be unlocked ({e}). Nothing was changed")).and_then(|_open| {
+        let r = take_back(&o);
+        unsafe { libc::sync() };
+        r
+    });
+    let _ = std::fs::remove_file(install::BUSY);
+    r
+}
+
+fn take_back(o: &Old) -> R<Value> {
+    let disk = format!("/dev/{}", o.disk);
+    // (on Debian its own partition is open, of course)
+    let own = opened(&o.dev).is_some() && slots::our_disk().is_none();
+    if !own {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        install::release(&disk)?;
+    }
+    let top = Open::top(&o.dev, true)?;
+    if home::asleep(&top.0) && !own {
+        return Err("Hearth OS on it is asleep. Start it, and turn it off (not sleep)".into());
+    }
+    let ours = top.0.join(OURS);
+    let was: Value = std::fs::read(ours.join(BEFORE)).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or("nothing was moved on this drive, or the note of how it was is damaged. Nothing was changed")?;
+    let had: Vec<&str> = was["had"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let last = was["last"].as_u64().filter(|_| was["part"] == o.part.id.as_str() && was["first"] == o.part.first).ok_or("the note of how the drive was is about another partition. Nothing was changed")?;
+    let _held = if own { None } else { install::hold(&disk) };
+    let f = whole_disk(o)?;
+    let mut g = Gpt::read(&f).map_err(e2s)?;
+    let out: Vec<Part> = g.parts().into_iter().filter(|p| p.name.starts_with("HEARTH-") && !had.contains(&p.id.as_str())).collect();
+    if let Some(p) = out.iter().find(|p| opened(&gpt::part_dev(&disk, p.number)).is_some()) {
+        return Err(format!("{} is in use: close what's open from it and try again. Nothing was changed", p.name));
+    }
+    stage("undo", 10.0, "Taking this Hearth out");
+    // The PC's own list first: nothing may be started from partitions that are about to go.
+    let list = install::firmware_open().and_then(|()| {
+        let gone: Vec<u16> = out.iter().filter(|p| p.kind == gpt::ESP).filter_map(|p| gpt::guid(&p.id)).flat_map(|id| install::entries_on(&id)).collect();
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let order: Vec<u16> = install::boot_order().into_iter().filter(|n| !gone.contains(n)).collect();
+        install::set_boot_order(&order)?;
+        if install::firmware_get("BootNext").is_some_and(|b| install::numbers(&b).iter().any(|n| gone.contains(n))) {
+            install::firmware_forget("BootNext");
+        }
+        gone.iter().for_each(|n| install::firmware_forget(&format!("Boot{n:04X}")));
+        Ok(())
+    });
+    if let Err(e) = &list {
+        println!("log: the PC's start-up list wasn't changed: {e}");
+    }
+    for p in &out {
+        g.remove(p.number);
+    }
+    let p = g.ends_at(o.part.number, last.max(o.part.last)).map_err(|e| format!("Debian's partition can't have its room back ({e}). Nothing was changed"))?;
+    if !out.is_empty() || p.last != o.part.last {
+        g.write(&f, false).map_err(|e| format!("the drive's partitions can't be written: {e}"))?;
+        for q in &out {
+            let _ = gpt::tell_kernel(&f, gpt::Tell::Remove, g.sector, q);
+        }
+        gpt::tell_kernel(&f, gpt::Tell::Resize, g.sector, &p).map_err(|e| format!("Debian has its partition back, but not its room yet ({e}): restart, and undo once more"))?;
+    }
+    stage("undo", 60.0, "Giving Hearth OS on Debian its room back");
+    btrfs::resize(&top.0, None).map_err(|e| format!("Debian's file system can't have its room back yet ({e}): undo once more"))?;
+    for s in [top.0.join(FLATPAK), top.0.join(format!("{FLATPAK}.half")), ours.join(HOME_BEFORE)] {
+        if btrfs::is_subvolume(&s) {
+            btrfs::destroy(&s).map_err(|e| format!("{} can't be taken out ({e}): undo once more", s.display()))?;
+        }
+    }
+    // The note last: until it's gone, this can be done again.
+    std::fs::remove_dir_all(&ours).map_err(e2s)?;
+    done(&top.0)?;
+    stage("done", 100.0, "Everything is as it was");
+    Ok(json!({"disk": disk, "took": out.len()}))
+}
+
+/// Which Hearth OS on Debian is this PC's, for the commands that aren't told: the only one there is.
+pub fn only_one() -> R<Value> {
+    let v = olds();
+    match v.as_slice() {
+        [o] => Ok(json!({"disk": format!("/dev/{}", o.disk), "id": install::id_of(&o.disk), "uuid": o.sup.uuid})),
+        [] => Err("there's no Hearth OS on Debian on this PC".into()),
+        _ => Err("there's more than one Hearth OS on Debian on this PC: say which".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("hearth-move-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+    fn put(d: &Path, f: &str, t: &str) {
+        std::fs::create_dir_all(d.join(f).parent().unwrap()).unwrap();
+        std::fs::write(d.join(f), t).unwrap();
+    }
+
+    #[test]
+    fn the_newest_version_of_debian_is_the_one_that_starts() {
+        let d = folder("version");
+        for (n, sum) in [(1, "old"), (2, "new")] {
+            put(&d, &format!("boot/loader/entries/ostree-{n}.conf"), &format!("title x\nversion {n}\noptions root=UUID=1 rw ostree=/ostree/boot.1/default/{sum}/0 quiet\n"));
+            put(&d, &format!("root/ostree/deploy/default/deploy/{sum}.0/etc/passwd"), "x");
+            std::fs::create_dir_all(d.join(format!("root/ostree/boot.1/default/{sum}"))).unwrap();
+            std::os::unix::fs::symlink(format!("../../../deploy/default/deploy/{sum}.0"), d.join(format!("root/ostree/boot.1/default/{sum}/0"))).unwrap();
+        }
+        assert!(running_version(&d.join("boot"), &d).unwrap().ends_with("deploy/new.0"));
+        std::fs::remove_file(d.join("root/ostree/boot.1/default/new/0")).unwrap();
+        assert!(running_version(&d.join("boot"), &d).is_err(), "never another version instead");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn people_keep_their_number_password_and_containers() {
+        let d = folder("people");
+        put(&d, "passwd", "root:x:0:0::/root:/bin/bash\nsam:x:1000:1000:Sam Smith,,,:/var/home/sam:/bin/bash\nkid:x:1003:1004::/home/kid:/bin/bash\nnobody:x:65534:65534::/:/usr/sbin/nologin\n");
+        put(&d, "shadow", "root:!:1::::::\nsam:$y$j9T$a$b:20000:0:99999:7:::\nkid::20000:0:99999:7:::\n");
+        put(&d, "group", "wheel:x:10:sam\nsam:x:1000:\nkid:x:1004:\n");
+        put(&d, "subuid", "sam:600000:65536\n");
+        let p = people(&d).unwrap();
+        assert_eq!(p.len(), 2);
+        assert_eq!((p[0].name.as_str(), p[0].full.as_str(), p[0].admin, p[0].sub[0].as_str()), ("sam", "Sam Smith", true, "600000:65536"));
+        assert_eq!(p[0].secret, "$y$j9T$a$b:20000:0:99999:7:::");
+        assert_eq!((p[1].uid, p[1].gid, p[1].admin, p[1].secret.as_str()), (1003, 1004, false, ":20000:0:99999:7:::"));
+        let etc = std::collections::BTreeMap::from([("passwd", "root:x:0:0::/root:/bin/sh\nhearth:x:1000:1000::/home/hearth:/bin/hsh\n".to_string()), ("group", "video:x:44:hearth\nwheel:x:10:hearth\n".into()), ("shadow", "root:!:1::::::\n".into())]);
+        let out = install::accounts_of(&p, &etc, 20001);
+        let f = |n: &str| out.iter().find(|x| x.0 == n).unwrap().1.clone();
+        assert!(f("passwd").contains("sam:x:1000:1000:Sam Smith:/home/sam:/bin/hsh\nkid:x:1003:1004::/home/kid:/bin/hsh\n"));
+        assert!(f("group").contains("video:x:44:sam,kid\nwheel:x:10:sam\n"), "{}", f("group"));
+        assert!(f("shadow").contains("sam:$y$j9T$a$b:20000:0:99999:7:::\nkid::20000:"));
+        put(&d, "passwd", "hearth:x:1000:1000::/var/home/hearth:/bin/bash\n");
+        assert!(people(&d).is_err());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn room_is_asked_for_only_when_debian_keeps_enough() {
+        assert_eq!(how_much(500 * GIB), Some(ROOM));
+        assert_eq!(how_much(LEFT + LEAST), Some(LEAST));
+        assert_eq!(how_much(LEFT + LEAST - 1), None);
+        assert_eq!(how_much(0), None);
+        install::divide(LEAST, 1300 * MIB, FILES).unwrap();
+        install::divide(ROOM, 1300 * MIB, FILES).unwrap();
+    }
+
+    #[test]
+    fn the_order_only_changes_where_ours_are() {
+        assert_eq!(ordered(&[1, 0, 5, 2], &[5], true), [5, 1, 0, 2]);
+        assert_eq!(ordered(&[5, 1, 0, 2], &[5], false), [1, 0, 2, 5]);
+        assert_eq!(ordered(&[1, 5], &[5], false), [1, 5]);
+        assert_eq!(ordered(&[1], &[5], true), [5, 1], "one the list had forgotten");
+    }
+
+    #[test]
+    fn a_partition_gets_smaller_and_its_size_back() {
+        let mut g = Gpt::new(512, 100 << 30).unwrap();
+        let p = g.add(2048, 1 << 20, gpt::LINUX, [3; 16], "hearth").unwrap();
+        let q = g.add(2048 + (1 << 20), 4096, gpt::LINUX, [4; 16], "after").unwrap();
+        assert!(g.ends_at(p.number, q.first).is_err(), "never over the next one");
+        let s = g.ends_at(p.number, p.last - 8192).unwrap();
+        assert_eq!((s.first, s.id.as_str(), s.name.as_str()), (p.first, p.id.as_str(), "hearth"));
+        assert_eq!(g.ends_at(p.number, p.last).unwrap(), p);
+        assert_eq!(g.parts(), [p, q]);
+    }
+}

@@ -16,30 +16,7 @@ sudo umount "$m"; uuid="$(sudo blkid -s UUID -o value "$b")"
 theirs() { sudo mount -o loop,ro "$1" "$m"; sudo bash -c "cd '$m' && find . -printf '%p %y %U:%G %m %s %T@ %l\n' | sort; find . -type f -exec sha256sum {} +  | sort"; sudo umount "$m"; }
 theirs "$b" > "$w/theirs.before"
 # ---- used where they are
-cat > "$w/signin.py" <<'P'
-"""Signs in the way the login screen does (PAM's "greetd"), with a password: what it's told, and whether it's let in."""
-import ctypes, sys
-from ctypes import POINTER, CFUNCTYPE, Structure, c_char_p, c_int, c_void_p, cast
-pam, libc = ctypes.CDLL('libpam.so.0'), ctypes.CDLL(None)
-libc.calloc.restype = libc.strdup.restype = c_void_p
-class Msg(Structure): _fields_ = [('style', c_int), ('msg', c_char_p)]
-class Resp(Structure): _fields_ = [('resp', c_void_p), ('code', c_int)]
-CONV = CFUNCTYPE(c_int, c_int, POINTER(POINTER(Msg)), POINTER(POINTER(Resp)), c_void_p)
-class Conv(Structure): _fields_ = [('conv', CONV), ('data', c_void_p)]
-@CONV
-def conv(n, msgs, resp, _):
-    r = cast(libc.calloc(n, ctypes.sizeof(Resp)), POINTER(Resp))
-    for i in range(n):
-        m = msgs[i].contents
-        if m.style in (1, 2): r[i].resp = libc.strdup(sys.argv[2].encode())
-        else: print('TOLD:', m.msg.decode())
-    resp[0] = r
-    return 0
-h = c_void_p(); c = Conv(conv, None)
-pam.pam_start(b'greetd', sys.argv[1].encode(), ctypes.byref(c), ctypes.byref(h))
-r = pam.pam_authenticate(h, 0) or pam.pam_acct_mgmt(h, 0)
-print('LET-IN' if r == 0 else 'NOT-LET-IN')
-P
+cp "$here/install/test/signin.py" "$w/signin.py"
 echo "{\"fs\": \"btrfs\", \"uuid\": \"$uuid\", \"folder\": \"home\"}" > "$w/home.json"
 steps he "$w/home.json" "$w/signin.py" < <(cat <<'S'
 n="$(cat /data/system/step 2>/dev/null || echo 0)"; next() { echo $((n + 1)) > /data/system/step; sync; exit 10; }

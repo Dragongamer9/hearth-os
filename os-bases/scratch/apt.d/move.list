@@ -1,2 +1,5 @@
 # For the tests of a PC that moves here from Hearth OS on Debian (tests.d/78-*): its btrfs partition is made and looked at with these.
 btrfs-progs
+grub-efi-amd64-bin
+grub-common
+busybox-static

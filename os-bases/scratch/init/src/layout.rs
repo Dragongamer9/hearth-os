@@ -153,8 +153,11 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     if !mount("/data/programdata", "/var/lib", "", libc::MS_BIND) {
         said.push("couldn't put ProgramData at /var/lib".into());
     }
-    // Users in Linux's own place too (/home), for programs that look there.
-    if !mount("/data/home", "/home", "", libc::MS_BIND) {
+    if elsewhere == Some(true) {
+        crate::home::apps(&mut said);
+    }
+    // Users in Linux's own place too (/home), for programs that look there (with what lies over it: home.rs).
+    if !mount("/data/home", "/home", "", libc::MS_BIND | libc::MS_REC) {
         said.push("couldn't put Users at /home".into());
     }
     if let (Kept::Disk(_), Some(free)) = (&kept, free_bytes("/data")) {

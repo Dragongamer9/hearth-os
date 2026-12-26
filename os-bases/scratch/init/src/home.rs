@@ -30,18 +30,24 @@ pub struct Elsewhere {
     pub uuid: String,
     /// The folder of it (a btrfs subvolume) with people's folders in it.
     pub folder: String,
+    /// Another folder of it, with this system's own copy of the apps from Flathub that were there (moving.rs).
+    pub flatpak: Option<String>,
 }
 
 impl Elsewhere {
     pub fn from_json(v: &Value) -> Option<Elsewhere> {
         let s = |k: &str| v[k].as_str().map(str::to_string).filter(|s| !s.is_empty());
-        let e = Elsewhere { uuid: s("uuid")?.to_lowercase(), folder: s("folder")? };
+        let e = Elsewhere { uuid: s("uuid")?.to_lowercase(), folder: s("folder")?, flatpak: s("flatpak") };
         let plain = |t: &str| t.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_@.".contains(&c));
-        (v["fs"] == "btrfs" && plain(&e.uuid) && plain(&e.folder) && !e.folder.contains("..")).then_some(e)
+        (v["fs"] == "btrfs" && plain(&e.uuid) && [Some(&e.folder), e.flatpak.as_ref()].into_iter().flatten().all(|f| plain(f) && !f.contains(".."))).then_some(e)
     }
 
     pub fn json(&self) -> Value {
-        json!({"fs": "btrfs", "uuid": self.uuid, "folder": self.folder})
+        let mut v = json!({"fs": "btrfs", "uuid": self.uuid, "folder": self.folder});
+        if let Some(f) = &self.flatpak {
+            v["flatpak"] = f.as_str().into();
+        }
+        v
     }
 }
 
@@ -84,7 +90,7 @@ fn first_page(p: &Path) -> Vec<u8> {
 
 /// Is a Linux on this PC asleep with its drives open? `top`: the btrfs, opened read-only at its top. Its swap files are looked at where
 /// the Debian edition makes them, and every partition of the PC.
-fn asleep(top: &Path) -> bool {
+pub fn asleep(top: &Path) -> bool {
     let mut looked: Vec<std::path::PathBuf> = std::fs::read_dir("/sys/class/block").into_iter().flatten().flatten().filter(|e| e.path().join("partition").exists()).map(|e| Path::new("/dev").join(e.file_name())).collect();
     for root in ["root", "root/ostree/deploy/default"] {
         looked.extend(std::fs::read_dir(top.join(root).join("var/swap")).into_iter().flatten().flatten().map(|e| e.path()));
@@ -152,6 +158,17 @@ pub fn setup(at: &str, people: &[etc::Person], said: &mut Vec<String>) -> Option
     Some(false)
 }
 
+/// The apps from Flathub that came along, in their place (once /var/lib is there). Without them the PC only has fewer apps.
+pub fn apps(said: &mut Vec<String>) {
+    let Ok(Some(Elsewhere { flatpak: Some(f), .. })) = read(Path::new(FILE)) else { return };
+    let Some(dev) = device() else { return };
+    let at = "/var/lib/flatpak";
+    let r = std::fs::create_dir_all(at).and_then(|()| early::mount(&dev, at, "btrfs", libc::MS_NOATIME | libc::MS_NOSUID | libc::MS_NODEV, &format!("subvol=/{f},compress=zstd:1")));
+    if let Err(e) = r {
+        said.push(format!("the apps from Flathub that came along can't be opened: {e}"));
+    }
+}
+
 /// This system's own copies in a person's folder, over the other system's.
 fn own(homes: &Path, p: &etc::Person) -> Vec<String> {
     let mut said = Vec::new();
@@ -200,7 +217,7 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("home.json");
         assert_eq!(read(&f), Ok(None));
-        let e = Elsewhere { uuid: "0f0e-11".into(), folder: "home".into() };
+        let e = Elsewhere { uuid: "0f0e-11".into(), folder: "home".into(), flatpak: Some("hearth-flatpak".into()) };
         std::fs::write(&f, e.json().to_string()).unwrap();
         assert_eq!(read(&f), Ok(Some(e)));
         for t in ["", "{", "{}", "\0\0\0", r#"{"fs":"btrfs","uuid":"a","folder":"../x"}"#, r#"{"fs":"btrfs","uuid":"a","folder":"home,ro"}"#, r#"{"fs":"ext4","uuid":"a","folder":"home"}"#] {

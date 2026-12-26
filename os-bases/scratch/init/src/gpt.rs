@@ -226,6 +226,18 @@ impl Gpt {
         }
     }
 
+    /// Gives a partition another last sector; where it starts, its number and all else stay. Refuses one that would touch another.
+    pub fn ends_at(&mut self, number: u32, last: u64) -> std::io::Result<Part> {
+        let parts = self.parts();
+        let Some(p) = parts.iter().find(|p| p.number == number) else { return bad("that partition isn't there") };
+        if last <= p.first || last > self.last_usable || parts.iter().any(|o| o.number != number && p.first <= o.last && last >= o.first) {
+            return bad("that part of the disk is in use");
+        }
+        let i = (number as usize - 1) * ENTRY;
+        self.entries[i + 40..i + 48].copy_from_slice(&last.to_le_bytes());
+        Ok(Part { last, ..p.clone() })
+    }
+
     /// Takes one partition out of the table.
     pub fn remove(&mut self, number: u32) {
         let i = number as usize - 1;

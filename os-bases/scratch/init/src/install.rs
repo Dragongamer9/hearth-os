@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use crate::early::mount;
 use crate::gpt::{self, Gpt, Part};
 use crate::update::{copy_checked, copy_onto, stage};
-use crate::{drives, keep, layers, layout, slots};
+use crate::{drives, keep, layers, layout, moving, slots};
 
 const GIB: u64 = 1 << 30;
 const MIB: u64 = 1 << 20;
@@ -31,17 +31,17 @@ const MIB: u64 = 1 << 20;
 /// should not take more then 32gb"; his Chromebook's drive). The system is about 1.3 GB, twice.
 pub const MIN: u64 = 28 * GIB;
 /// A folder for each partition while installing.
-const AT: &str = "/run/hearth/install";
+pub(crate) const AT: &str = "/run/hearth/install";
 /// The disk being installed on: hearth-drives leaves it alone while this is here.
 pub const BUSY: &str = "/run/hearth/installing";
 
-type R<T> = Result<T, String>;
+pub(crate) type R<T> = Result<T, String>;
 
-fn e2s(e: impl std::fmt::Display) -> String {
+pub(crate) fn e2s(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-fn sys(disk: &str, f: &str) -> String {
+pub(crate) fn sys(disk: &str, f: &str) -> String {
     std::fs::read_to_string(format!("/sys/block/{disk}/{f}")).unwrap_or_default().trim().to_string()
 }
 
@@ -53,14 +53,14 @@ fn model(disk: &str) -> String {
 }
 
 /// Never a place to put Hearth: not a drive, or one of the small ones inside built-in storage (mmcblk0boot0, mmcblk0rpmb).
-fn not_a_drive(name: &str) -> bool {
+pub(crate) fn not_a_drive(name: &str) -> bool {
     ["loop", "ram", "zram", "sr", "dm-", "md", "fd", "mtdblock"].iter().any(|p| name.starts_with(p)) || name.contains("boot") || name.contains("rpmb")
 }
 
 /// What makes a drive the same drive: what it's called, its serial number and its size. One without a serial number (many USB
 /// sticks and card readers), or with the same one as another drive that's plugged in, also by where it's plugged in and what
 /// its first sectors hold: two that look the same are never mixed up.
-fn id_of(disk: &str) -> String {
+pub(crate) fn id_of(disk: &str) -> String {
     let base = |d: &str| {
         let serial = ["device/serial", "serial", "device/wwid", "wwid"].iter().map(|f| sys(d, f)).find(|s| !s.is_empty()).unwrap_or_default();
         (format!("{}|{}|{}", model(d), serial, sys(d, "size")), serial.is_empty())
@@ -88,7 +88,7 @@ fn transport(disk: &str) -> &'static str {
     }
 }
 
-fn partitions(disk: &str) -> Vec<String> {
+pub(crate) fn partitions(disk: &str) -> Vec<String> {
     let mut v: Vec<(u32, String)> = std::fs::read_dir(format!("/sys/block/{disk}"))
         .into_iter()
         .flatten()
@@ -101,7 +101,7 @@ fn partitions(disk: &str) -> Vec<String> {
 
 /// What Hearth's new partitions are called until everything on them is there. An install that was stopped halfway (the power went)
 /// leaves these: there has never been anything of anybody's on them, so the next one may take their place.
-const UNFINISHED: &str = "HEARTH-UNFINISHED-";
+pub(crate) const UNFINISHED: &str = "HEARTH-UNFINISHED-";
 const LABELS: [&str; 4] = ["HEARTH-ESP", "HEARTH-SYSTEM-A", "HEARTH-SYSTEM-B", "HEARTH-DATA"];
 
 /// Takes what an unfinished install left out of a table (not yet on the disk). Which partitions they were.
@@ -165,7 +165,7 @@ pub fn disks() -> Value {
     json!({"edition": "scratch", "offline": true, "efi": Path::new("/sys/firmware/efi").is_dir(), "secureBoot": secure_boot(), "needs": MIN, "disks": out})
 }
 
-fn secure_boot() -> bool {
+pub(crate) fn secure_boot() -> bool {
     efivars();
     std::fs::read("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c").is_ok_and(|b| b.last() == Some(&1))
 }
@@ -189,6 +189,8 @@ pub struct Plan {
     pub look: Value,
     pub firmware: bool,
     pub kargs: Vec<String>,
+    /// A PC that moves here from Hearth OS on Debian: its people and settings (moving.rs). Their folders stay where they are.
+    pub from: Option<moving::Brought>,
 }
 
 const RESERVED: &str = "root bin daemon adm lp sync shutdown halt mail operator games ftp nobody liveuser admin system systemd dbus polkitd sddm gdm wheel users audio video input render kvm tty disk dialout plugdev sudo utmp sys cdrom sshd nogroup kmem mem floppy tape messagebus hearth";
@@ -254,11 +256,15 @@ pub fn check_plan(v: &Value) -> R<Plan> {
         look: v["look"].clone(),
         firmware: v["firmware"].as_bool().unwrap_or(true),
         kargs,
+        from: None,
     })
 }
 
-/// How the space is divided, in bytes: the EFI partition, each system slot, and your files (the rest).
-pub fn divide(room: u64, system: u64) -> R<(u64, u64, u64)> {
+/// The least that's kept for your files.
+pub const FILES: u64 = 16 * GIB;
+
+/// How the space is divided, in bytes: the EFI partition, each system slot, and your files (the rest, `least` or more).
+pub fn divide(room: u64, system: u64, least: u64) -> R<(u64, u64, u64)> {
     let esp = GIB;
     // room to grow: the slots are never made bigger later
     let slot = match room {
@@ -269,17 +275,17 @@ pub fn divide(room: u64, system: u64) -> R<(u64, u64, u64)> {
     if system * 3 / 2 > slot {
         return Err("the system is too big for its place on the drive".into());
     }
-    let data = room.checked_sub(esp + 2 * slot + 4 * MIB).filter(|d| *d >= 16 * GIB).ok_or("there isn't room for Hearth: it needs at least 31 GB")?;
+    let data = room.checked_sub(esp + 2 * slot + 4 * MIB).filter(|d| *d >= least).ok_or("there isn't room for Hearth: it needs at least 31 GB")?;
     Ok((esp, slot, data / MIB * MIB))
 }
 
 // ------------------------------------------------------------------ installing
 
-struct Source {
+pub(crate) struct Source {
     /// The running system's partition, how much of it is the system, and its start-up files.
     system: File,
     dev: String,
-    size: u64,
+    pub(crate) size: u64,
     kernel: PathBuf,
     ucode: Option<PathBuf>,
     /// The system's number, when it has one (hearth-update's system_version).
@@ -288,7 +294,7 @@ struct Source {
 }
 
 /// What gets installed is what's running: the system on the USB stick (without Store updates on top, if it has any).
-fn source() -> R<Source> {
+pub(crate) fn source() -> R<Source> {
     let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
     let slot = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.slot=")).ok_or("Hearth didn't start from a disk, so there's nothing to copy")?;
     let dev = slots::partition_named(&format!("HEARTH-SYSTEM-{}", slot.to_uppercase())).ok_or("can't find the system on this drive")?;
@@ -310,7 +316,7 @@ fn source() -> R<Source> {
 }
 
 /// Closes everything open on a drive (hearth-drives opens what it finds). An error when something stays in use.
-fn release(disk: &str) -> R<()> {
+pub(crate) fn release(disk: &str) -> R<()> {
     let name = disk.trim_start_matches("/dev/");
     let mine: Vec<String> = partitions(name).iter().map(|p| format!("/dev/{p}")).chain([disk.to_string()]).collect();
     for _ in 0..3 {
@@ -354,7 +360,7 @@ fn make_partitions(p: &Plan, system: u64) -> R<(Places, u64)> {
     };
     let left = without_unfinished(&mut g);
     let (start, n) = *g.free().first().ok_or("there's no free space on that drive. Nothing was changed")?;
-    let (esp, slot, data) = divide(n * sector, system).map_err(|e| format!("{e}. Nothing was changed"))?;
+    let (esp, slot, data) = divide(n * sector, system, if p.from.is_some() { moving::FILES } else { FILES }).map_err(|e| format!("{e}. Nothing was changed"))?;
     let ids = [gpt::new_guid(), gpt::new_guid(), gpt::new_guid(), gpt::new_guid()].map(|g| g.map_err(e2s));
     let [i0, i1, i2, i3] = ids;
     let ids = [i0?, i1?, i2?, i3?];
@@ -440,7 +446,7 @@ fn open_at(dev: &str, name: &str, kind: &str, data: &str) -> R<PathBuf> {
     Ok(at)
 }
 
-fn close_all() {
+pub(crate) fn close_all() {
     for n in ["esp", "data", "from"] {
         if let Ok(c) = std::ffi::CString::new(format!("{AT}/{n}")) {
             unsafe { libc::umount2(c.as_ptr(), 0) };
@@ -481,14 +487,34 @@ fn write(to: &Path, text: &str, mode: u32) -> R<()> {
     crate::etc::replace(to, text, mode).map_err(|e| format!("can't write {}: {e}", to.display()))
 }
 
+/// Somebody who gets an account on the new PC.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Account {
+    pub name: String,
+    pub full: String,
+    pub uid: u32,
+    pub gid: u32,
+    /// shadow's part after the name: the hashed password, and how old it may get.
+    pub secret: String,
+    /// May change the system.
+    pub admin: bool,
+    /// The numbers their containers use, as "first:how many".
+    pub sub: [String; 2],
+}
+
 /// The account files for the new PC, from the system's own (`etc`) and the plan: the image's placeholder person
 /// becomes the person installing, in the same groups. (file name, text, permissions)
 pub fn accounts(p: &Plan, hash: &str, etc: &BTreeMap<&str, String>, days: u64) -> Vec<(&'static str, String, u32)> {
+    let sub = "524288:65536".to_string();
+    accounts_of(&[Account { name: p.name.clone(), full: p.full.clone(), uid: 1000, gid: 1000, secret: format!("{hash}:{days}:0:99999:7:::"), admin: true, sub: [sub.clone(), sub] }], etc, days)
+}
+
+pub fn accounts_of(people: &[Account], etc: &BTreeMap<&str, String>, days: u64) -> Vec<(&'static str, String, u32)> {
     let get = |n: &str| etc.get(n).cloned().unwrap_or_default();
     let not_hearth = |l: &&str| l.split(':').next() != Some("hearth") && !l.is_empty();
     let shell = get("passwd").lines().find(|l| l.starts_with("hearth:")).and_then(|l| l.rsplit(':').next().map(str::to_string)).unwrap_or("/bin/sh".into());
     let mut passwd: Vec<String> = get("passwd").lines().filter(not_hearth).map(str::to_string).collect();
-    passwd.push(format!("{0}:x:1000:1000:{1}:/home/{0}:{shell}", p.name, p.full));
+    passwd.extend(people.iter().map(|p| format!("{0}:x:{1}:{2}:{3}:/home/{0}:{shell}", p.name, p.uid, p.gid, p.full)));
     let mut wheel = false;
     let mut group: Vec<String> = get("group")
         .lines()
@@ -496,32 +522,30 @@ pub fn accounts(p: &Plan, hash: &str, etc: &BTreeMap<&str, String>, days: u64) -
         .map(|l| {
             let mut f: Vec<&str> = l.split(':').collect();
             let mut m: Vec<&str> = f.get(3).map(|m| m.split(',').filter(|m| !m.is_empty()).collect()).unwrap_or_default();
-            let had = m.contains(&"hearth");
+            let (had, admins) = (m.contains(&"hearth"), f[0] == "wheel");
             m.retain(|x| *x != "hearth");
-            if had || f[0] == "wheel" {
-                m.push(&p.name);
-            }
-            wheel |= f[0] == "wheel";
+            m.extend(people.iter().filter(|p| if admins { p.admin } else { had }).map(|p| p.name.as_str()));
+            wheel |= admins;
             let members = m.join(",");
             f.truncate(3);
             format!("{}:{members}", f.join(":"))
         })
         .collect();
     if !wheel {
-        group.push(format!("wheel:x:10:{}", p.name));
+        group.push(format!("wheel:x:10:{}", people.iter().filter(|p| p.admin).map(|p| p.name.as_str()).collect::<Vec<_>>().join(",")));
     }
-    group.push(format!("{}:x:1000:", p.name));
+    group.extend(people.iter().map(|p| format!("{}:x:{}:", p.name, p.gid)));
     let mut shadow: Vec<String> = get("shadow").lines().filter(not_hearth).map(str::to_string).collect();
     for l in &passwd {
         let n = l.split(':').next().unwrap_or("");
-        if n != p.name && !shadow.iter().any(|s| s.split(':').next() == Some(n)) {
+        if !people.iter().any(|p| p.name == n) && !shadow.iter().any(|s| s.split(':').next() == Some(n)) {
             shadow.push(format!("{n}:!*:{days}::::::"));
         }
     }
-    shadow.push(format!("{}:{hash}:{days}:0:99999:7:::", p.name));
+    shadow.extend(people.iter().map(|p| format!("{}:{}", p.name, p.secret)));
     let mut v = vec![("passwd", passwd.join("\n") + "\n", 0o644), ("group", group.join("\n") + "\n", 0o644), ("shadow", shadow.join("\n") + "\n", 0o600)];
-    for n in ["subuid", "subgid"] {
-        v.push((n, format!("{}:524288:65536\n", p.name), 0o644));
+    for (i, n) in ["subuid", "subgid"].into_iter().enumerate() {
+        v.push((n, people.iter().map(|p| format!("{}:{}\n", p.name, p.sub[i])).collect(), 0o644));
     }
     v
 }
@@ -549,7 +573,11 @@ fn set_up(p: &Plan, src: &Source, data: &Path) -> R<()> {
         None => String::new(),
     };
     let days = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86400).unwrap_or(0);
-    for (n, text, mode) in accounts(p, &hash, &own, days) {
+    let files = match &p.from {
+        Some(b) => accounts_of(&b.people, &own, days),
+        None => accounts(p, &hash, &own, days),
+    };
+    for (n, text, mode) in files {
         write(&upper.join(n), &text, mode)?;
     }
     write(&upper.join("hostname"), &format!("{}\n", p.host), 0o644)?;
@@ -559,6 +587,11 @@ fn set_up(p: &Plan, src: &Source, data: &Path) -> R<()> {
         return Err(format!("the system doesn't have the time zone {}", p.timezone));
     }
     std::os::unix::fs::symlink(format!("../usr/share/zoneinfo/{}", p.timezone), upper.join("localtime")).map_err(e2s)?;
+    if let Some(b) = &p.from {
+        // Their folders stay where they are, and nothing is made in them.
+        b.put(data, &own["group"])?;
+        return write(&data.join("system/install.json"), &(json!({"mode": "moved", "edition": "scratch", "disk": p.disk, "days": days}).to_string() + "\n"), 0o644);
+    }
     write(&upper.join("default/keyboard"), &format!("XKBMODEL=\"pc105\"\nXKBLAYOUT=\"{}\"\nXKBVARIANT=\"{}\"\nXKBOPTIONS=\"\"\n", p.layout, p.variant), 0o644)?;
     write(&upper.join("hearth/signin.json"), &(json!({"mode": p.signin, "user": p.name}).to_string() + "\n"), 0o644)?;
     // The Wi-Fi networks joined here come along.
@@ -644,7 +677,7 @@ pub fn run(v: &Value) -> R<Value> {
 /// Tells udev to leave the drive alone until this is dropped (a lock on the whole drive, systemd's own rule for it). Without
 /// it udev reads the partition table again whenever the drive was written to, and the partitions' files are gone for a moment
 /// just as they're needed.
-fn hold(disk: &str) -> Option<File> {
+pub(crate) fn hold(disk: &str) -> Option<File> {
     let f = File::open(disk).ok()?;
     for _ in 0..50 {
         if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
@@ -657,7 +690,7 @@ fn hold(disk: &str) -> Option<File> {
     Some(f)
 }
 
-fn put_on(p: &Plan, src: &Source) -> R<Value> {
+pub(crate) fn put_on(p: &Plan, src: &Source) -> R<Value> {
     // hearth-drives looks every second: give it the time to notice it's to leave this drive alone
     std::thread::sleep(std::time::Duration::from_millis(1500));
     release(&p.disk)?;
@@ -729,7 +762,7 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
     }
     finished(p, at)?;
     // The PC still starts from the drive without its own entry (EFI/BOOT/BOOTX64.EFI is where firmware looks by itself).
-    let entry = if p.firmware { boot_entry(at, sector, "\\EFI\\Hearth\\hearth-boot.efi").map_err(|e| println!("log: the PC's start-up list wasn't changed: {e}")).is_ok() } else { false };
+    let entry = if p.firmware { boot_entry(&at.esp, &at.ids[0], sector, p.from.is_some()).map_err(|e| println!("log: the PC's start-up list wasn't changed: {e}")).is_ok() } else { false };
     unsafe { libc::sync() };
     stage("done", 100.0, "Hearth OS is installed");
     Ok(json!({"disk": p.disk, "user": p.name, "hostname": p.host, "entry": entry}))
@@ -768,8 +801,40 @@ pub fn load_option(title: &str, part: &Part, id: &[u8; 16], sector: u64, file: &
     b
 }
 
-/// Adds "Hearth OS" to the firmware's list and puts it first. The other entries stay, in their order.
-fn boot_entry(at: &Places, sector: u64, file: &str) -> R<()> {
+fn var(n: &str) -> String {
+    format!("{VARS}/{n}-{GLOBAL}")
+}
+
+/// One of the firmware's own settings, without the kernel's four bytes in front. None: it doesn't have it.
+pub(crate) fn firmware_get(n: &str) -> Option<Vec<u8>> {
+    std::fs::read(var(n)).ok().filter(|b| b.len() > 4).map(|b| b[4..].to_vec())
+}
+
+pub(crate) fn firmware_set(n: &str, data: &[u8]) -> R<()> {
+    let mut b = 7u32.to_le_bytes().to_vec(); // kept, and usable before and after the system starts
+    b.extend(data);
+    std::fs::write(var(n), b).map_err(|e| format!("{n}: {e}"))
+}
+
+pub(crate) fn firmware_forget(n: &str) {
+    let _ = std::fs::remove_file(var(n));
+}
+
+/// The numbers of a list like BootOrder.
+pub(crate) fn numbers(b: &[u8]) -> Vec<u16> {
+    b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect()
+}
+
+pub(crate) fn boot_order() -> Vec<u16> {
+    firmware_get("BootOrder").map(|b| numbers(&b)).unwrap_or_default()
+}
+
+pub(crate) fn set_boot_order(o: &[u16]) -> R<()> {
+    firmware_set("BootOrder", &o.iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<u8>>())
+}
+
+/// Opens the firmware's settings, to be changed.
+pub(crate) fn firmware_open() -> R<()> {
     efivars();
     if keep::from_stick() {
         // read-only until now
@@ -777,17 +842,39 @@ fn boot_entry(at: &Places, sector: u64, file: &str) -> R<()> {
         unsafe { libc::umount2(c.as_ptr(), 0) };
         mount("efivarfs", VARS, "efivarfs", 0, "").map_err(e2s)?;
     }
-    let var = |n: &str| format!("{VARS}/{n}-{GLOBAL}");
-    let set = |n: &str, data: &[u8]| {
-        let mut b = 7u32.to_le_bytes().to_vec(); // kept, and usable before and after the system starts
-        b.extend(data);
-        std::fs::write(var(n), b).map_err(|e| format!("{n}: {e}"))
-    };
-    let order: Vec<u16> = std::fs::read(var("BootOrder")).map(|b| b[4.min(b.len())..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect()).unwrap_or_default();
+    Ok(())
+}
+
+/// The entries in the firmware's list that start something from the partition with this number (its GUID).
+pub(crate) fn entries_on(id: &[u8; 16]) -> Vec<u16> {
+    efivars();
+    let mut v: Vec<u16> = std::fs::read_dir(VARS)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let n = e.file_name().to_string_lossy().strip_suffix(GLOBAL)?.strip_prefix("Boot")?.trim_end_matches('-').to_string();
+            (n.len() == 4).then(|| u16::from_str_radix(&n, 16).ok())?
+        })
+        .filter(|n| firmware_get(&format!("Boot{n:04X}")).is_some_and(|b| b.windows(16).any(|w| w == id)))
+        .collect();
+    v.sort();
+    v
+}
+
+/// Adds "Hearth OS" to the firmware's list and puts it first; the other entries stay, in their order. `once`: it goes last, and only the
+/// next start is Hearth's: what started first until now goes on doing so.
+pub(crate) fn boot_entry(esp: &Part, id: &[u8; 16], sector: u64, once: bool) -> R<()> {
+    firmware_open()?;
+    let order = boot_order();
     let n = (0..=u16::MAX).find(|n| !Path::new(&var(&format!("Boot{n:04X}"))).exists()).ok_or("the list is full")?;
-    set(&format!("Boot{n:04X}"), &load_option("Hearth OS", &at.esp, &at.ids[0], sector, file))?;
-    let new: Vec<u8> = std::iter::once(n).chain(order.into_iter().filter(|o| *o != n)).flat_map(|n| n.to_le_bytes()).collect();
-    set("BootOrder", &new)
+    firmware_set(&format!("Boot{n:04X}"), &load_option("Hearth OS", esp, id, sector, "\\EFI\\Hearth\\hearth-boot.efi"))?;
+    let rest = order.into_iter().filter(|o| *o != n);
+    if once {
+        set_boot_order(&rest.chain([n]).collect::<Vec<_>>())?;
+        return firmware_set("BootNext", &n.to_le_bytes());
+    }
+    set_boot_order(&std::iter::once(n).chain(rest).collect::<Vec<_>>())
 }
 
 /// Has the drive's own cache written out, for a restart right after.
@@ -823,17 +910,17 @@ mod tests {
 
     #[test]
     fn the_space_is_divided_with_room_to_grow() {
-        let (e, s, d) = divide(1000 * GIB, 2 * GIB).unwrap();
+        let (e, s, d) = divide(1000 * GIB, 2 * GIB, FILES).unwrap();
         assert_eq!((e, s), (GIB, 12 * GIB));
         assert!(d > 970 * GIB && e + 2 * s + d < 1000 * GIB);
-        assert_eq!(divide(64 * GIB, 2 * GIB).unwrap().1, 8 * GIB);
+        assert_eq!(divide(64 * GIB, 2 * GIB, FILES).unwrap().1, 8 * GIB);
         // a drive sold as 32 GB (this many bytes on real ones), and the smallest place allowed
-        let (_, s, d) = divide(31_268_536_320, 1300 * MIB).unwrap();
+        let (_, s, d) = divide(31_268_536_320, 1300 * MIB, FILES).unwrap();
         assert!(s == 4 * GIB && d > 20 * GIB, "{d}");
-        assert!(divide(MIN, 1300 * MIB).unwrap().2 > 18 * GIB);
-        assert!(divide(24 * GIB, 1300 * MIB).is_err());
-        assert!(divide(MIN, 3 * GIB).is_err());
-        assert!(divide(100 * GIB, 7 * GIB).is_err());
+        assert!(divide(MIN, 1300 * MIB, FILES).unwrap().2 > 18 * GIB);
+        assert!(divide(24 * GIB, 1300 * MIB, FILES).is_err());
+        assert!(divide(MIN, 3 * GIB, FILES).is_err());
+        assert!(divide(100 * GIB, 7 * GIB, FILES).is_err());
     }
 
     #[test]
