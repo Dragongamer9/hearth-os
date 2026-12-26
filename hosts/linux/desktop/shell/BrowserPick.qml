@@ -22,7 +22,7 @@ Scope {
     onAsideChanged: if (aside && shown && !opened && !busy) { shown = false; waiting = true; }
     onShownChanged: SettingsNav.browserPickShown = shown
     onWaitingChanged: SettingsNav.browserPickWaiting = waiting
-    Timer { interval: 4000; running: bp.waiting && !bp.shown && SettingsNav.calm; onTriggered: { bp.waiting = false; bp.opened = false; bp.shown = true; } }
+    Timer { interval: 4000; running: bp.waiting && !bp.shown && SettingsNav.calm && !SettingsNav.tourDue; onTriggered: { bp.waiting = false; bp.opened = false; bp.shown = true; } }
     property int pick: 0
     property bool busy: false
     property string line: ""

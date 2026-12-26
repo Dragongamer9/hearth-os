@@ -83,8 +83,10 @@ Singleton {
     property bool forceCloseShown: false   // ForceClose.qml's "Force close it?" (KWin): the controller types keys
     property var discord: null        // Discord (Discord.qml): the bar's Discord button toggles its small window
     // What Mantel asks or shows by itself comes one after another, never on top of each other and never over an open app: "How do you
-    // want your desktop?" (FirstStart.qml), then "Pick your browser" (BrowserPick.qml), then what's new (Welcome.qml). Each waits for this.
-    property bool firstStartDue: false      // still to be answered, or on the screen (shell.qml)
+    // want your desktop?" (FirstStart.qml), the tour (FirstTour.qml), "Pick your browser" (BrowserPick.qml), what's new (Welcome.qml). Each
+    // waits for this, and for the ones before it.
+    property bool firstStartDue: true       // not known yet, still to be answered, or on the screen (shell.qml)
+    property bool tourDue: false            // still to be shown, or its window is on its way
     property bool browserPickShown: false
     property bool browserPickWaiting: false
     property bool welcomeShown: false
