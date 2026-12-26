@@ -228,6 +228,11 @@ time.sleep(4)
 pc.key('alt-f4')        # Welcome & Tips, open on a first desktop: it's a window too
 time.sleep(2)
 pc.run('pkill -x hearth-tools; pkill -x hearth-welcome')
+# the first start's page ("How do you want your desktop?") is up: the question waits behind it, then comes
+pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStart'))
+check('it doesn\'t come over the first start\'s page', not question(20) and pc.shows('How do you want your desktop'), pc.words)
+check('which Mantel says is still to be answered', 'yes' in pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStartDue'))[0])
+pc.key('esc')
 if check('with nothing open, it comes', question(30), pc.words):
     pc.run(STORE)
     time.sleep(12)
