@@ -1233,7 +1233,9 @@ impl<B: Backend + 'static> HearthState<B> {
         }
         let infos = self.toplevel_infos();
         let dh = self.display_handle.clone();
+        self.window_list_tick(&infos);
         self.foreign_toplevel_state.refresh::<B>(&dh, infos);
+        self.desktops_protocol_tick();
         self.ipc_tick();
         if self.autostart.is_some() && self.started_at.elapsed().as_secs() >= 6 {
             self.start_autostart("XWayland wasn't ready after 6 s");

@@ -37,10 +37,15 @@ A step counts only when its state, place and picture all match.
 | Run | Commit | Steps wholly the same | Single comparisons the same |
 |---|---|---|---|
 | 51926998494 | 5d1a615 (test), 99cd94c (program) | 1 of 71 | 87 of 339 |
+| 51929227485 | c11e31a | not measured | not measured: it built, its 65 unit tests passed, then the run was cancelled before the Rust side started |
+
+So nothing marked **written** below has been seen running yet. The protocols marked **written, not compiled** came after
+that build.
 
 ## The list
 
-**Same**: the side by side run shows it. **Written**: in the code, not shown to match yet. **To do**: not there.
+**Offered, same version**: the first side by side run shows it. **Written**: in the code, built and unit-tested where it says
+so, not shown to match yet. **To do**: not there.
 
 ### What apps and Mantel can ask for (each protocol today's offers, read from the running program)
 
@@ -50,7 +55,7 @@ A step counts only when its state, place and picture all match.
 | wl_compositor | every app | offered at 5, today's is 6 |
 | xdg_wm_base, xdg_activation_v1, zxdg_decoration_manager_v1, zxdg_output_manager_v1, zxdg_exporter/importer_v2 | windows | offered, same version |
 | zwlr_layer_shell_v1 | Mantel's bar, dock, wallpaper, menus | offered; Mantel itself not run on it yet |
-| zwlr_foreign_toplevel_manager_v1 | the taskbar | offered; titles, app ids and states match in the steps run |
+| zwlr_foreign_toplevel_manager_v1 | the taskbar | offered; titles and app ids matched, states only in the steps where no key was needed |
 | ext_session_lock_manager_v1 | the lock screen | offered; to be compared |
 | ext_idle_notifier_v1, zwp_idle_inhibit_manager_v1 | screen off and sleep timers, videos | offered; to be compared |
 | zwlr_screencopy_manager_v1, ext_image_copy_capture_manager_v1, ext_output_image_capture_source_manager_v1 | pictures, recording, sharing | offered; grim works |
@@ -63,13 +68,16 @@ A step counts only when its state, place and picture all match.
 | wp_fractional_scale_manager_v1, wp_security_context_manager_v1, wp_tearing_control_manager_v1 | scaling, sandboxed apps, games | offered, same version |
 | zwp_linux_dmabuf_v1, wl_drm, wp_drm_lease_device_v1 | graphics cards, VR | on a card only; not compared yet |
 | ext_background_effect_manager_v1 | the blur behind glass | to do |
-| ext_workspace_manager_v1 | the desktop buttons | to do |
-| ext_foreign_toplevel_list_v1, ext_foreign_toplevel_image_capture_source_manager_v1 | pictures of one window | to do |
+| ext_workspace_manager_v1 | the desktop buttons | written, not compiled |
+| ext_foreign_toplevel_list_v1 | the list of windows newer programs read | written, not compiled |
+| ext_foreign_toplevel_image_capture_source_manager_v1 | pictures of one window | to do |
 | zwlr_output_power_manager_v1 | screens off | to do |
 | zwlr_export_dmabuf_manager_v1 | recording without copies | to do |
-| wp_cursor_shape_manager_v1, wp_alpha_modifier_v1, wp_color_representation_manager_v1, wl_fixes | newer apps | to do |
-| org_kde_kwin_server_decoration_manager, zxdg_exporter/importer_v1 | older apps | to do |
-| xdg_toplevel_icon_manager_v1, xdg_wm_dialog_v1 | icons, dialogs | to do |
+| wp_cursor_shape_manager_v1, wp_alpha_modifier_v1 | newer apps | written, not compiled |
+| wp_color_representation_manager_v1, wl_fixes | newer apps | to do |
+| org_kde_kwin_server_decoration_manager | older KDE apps | written, not compiled |
+| zxdg_exporter/importer_v1 | older apps | to do |
+| xdg_toplevel_icon_manager_v1, xdg_wm_dialog_v1 | icons, dialogs | offered to apps: written, not compiled; the icons are not drawn yet |
 
 HDR: today's asks for it only with a renderer that has it; its own (SceneFX, GLES) doesn't, so `wp_color_manager_v1` isn't
 offered today and there is nothing to match yet.

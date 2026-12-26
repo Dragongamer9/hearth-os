@@ -52,7 +52,7 @@ use crate::{
     actions::Edge,
     shell::WindowElement,
     state::{Backend, HearthState},
-    wm::{desktop_of, title_and_app_id, window_id},
+    wm::{desktop_of, window_id},
 };
 
 #[derive(Debug)]

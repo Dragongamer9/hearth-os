@@ -198,6 +198,8 @@ pub struct HearthState<BackendData: Backend + 'static> {
     /// The real keyboards' keys between press and release; each typing program has its own (virtual_keyboard.rs).
     pub held: crate::keybinds::Held,
     pub virtual_keyboards: crate::virtual_keyboard::VirtualKeyboards,
+    pub desktops_protocol: crate::desktops_protocol::DesktopsProtocol,
+    pub more_protocols: crate::more_protocols::MoreProtocols,
     /// Another console was asked for (Ctrl+Alt+F1..F12); the screens' backend goes there.
     pub vt_wanted: Option<i32>,
     /// The room each screen left for windows the last time it was looked at.
@@ -732,6 +734,8 @@ impl<BackendData: Backend + 'static> HearthState<BackendData> {
         InputMethodManagerState::new::<Self, _>(&dh, |_client| true);
         VirtualKeyboardManagerState::new::<Self, _>(&dh, |_client| true);
         crate::virtual_pointer::init::<BackendData>(&dh);
+        crate::desktops_protocol::init::<BackendData>(&dh);
+        let more_protocols = crate::more_protocols::MoreProtocols::new::<BackendData>(&dh);
         // Expose global only if backend supports relative motion events
         if BackendData::HAS_RELATIVE_MOTION {
             RelativePointerManagerState::new::<Self>(&dh);
@@ -854,6 +858,8 @@ impl<BackendData: Backend + 'static> HearthState<BackendData> {
             held: Default::default(),
             virtual_keyboards: Default::default(),
             vt_wanted: None,
+            desktops_protocol: Default::default(),
+            more_protocols,
             rooms: Vec::new(),
             lock,
             captures,

@@ -17,7 +17,6 @@ use smithay::{
     desktop::WindowSurface,
     input::{pointer::ButtonEvent, Seat},
     utils::{IsAlive, Logical, Point, Rectangle, Serial, Transform},
-    wayland::shell::xdg::XdgShellHandler,
 };
 
 use std::{

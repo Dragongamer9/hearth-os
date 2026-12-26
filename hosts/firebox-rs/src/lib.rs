@@ -11,6 +11,7 @@ pub mod actions;
 pub mod config;
 #[cfg(any(feature = "udev", feature = "xwayland"))]
 pub mod cursor;
+pub mod desktops_protocol;
 pub mod drawing;
 pub mod edid;
 pub mod firebox_conf;
@@ -26,6 +27,7 @@ pub mod ipc;
 pub mod keybinds;
 pub mod layout;
 pub mod lock;
+pub mod more_protocols;
 pub mod options;
 pub mod png;
 pub mod output_management;

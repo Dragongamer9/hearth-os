@@ -263,7 +263,7 @@ impl<BackendData: Backend> XdgShellHandler for HearthState<BackendData> {
                     .state
                     .decoration_mode
                     .map(|mode| mode == Mode::ServerSide)
-                    .unwrap_or(false)
+                    .unwrap_or_else(|| self.more_protocols.kde_framed.contains(&surface))
                     && !configure.state.states.contains(xdg_toplevel::State::Fullscreen);
                 window.set_ssd(is_ssd);
             }

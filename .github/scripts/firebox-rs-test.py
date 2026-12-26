@@ -164,6 +164,41 @@ class Taskbar(Wire):
         self.sync()
 
 
+class Desktops(Wire):
+    """What Mantel's desktop buttons are told (ext-workspace-v1)"""
+    def __init__(self, env):
+        super().__init__(env)
+        self.desktops = {}
+        self.manager = self.bind('ext_workspace_manager_v1', 1, self._manager)
+        self.sync()
+        self.sync()
+
+    def _manager(self, op, body):
+        if op != 1:
+            return
+        i = struct.unpack('<I', body[:4])[0]
+        d = self.desktops[i] = {'name': '', 'active': False, 'gone': False}
+
+        def handle(op, body, d=d):
+            if op == 1:
+                d['name'] = read_text(body)[0]
+            elif op == 3:
+                d['active'] = bool(struct.unpack('<I', body[:4])[0] & 1)
+            elif op == 5:
+                d['gone'] = True
+        self.on[i] = handle
+
+    def list(self):
+        return [(d['name'], d['active']) for d in self.desktops.values() if not d['gone']]
+
+    def go(self, name):
+        for i, d in self.desktops.items():
+            if d['name'] == name:
+                self.send(i, 1)
+        self.send(self.manager, 0)
+        self.sync()
+
+
 # --------------------------------------------------------------------------------------------------- pictures
 
 class Picture:
@@ -386,6 +421,12 @@ class Side:
             t.close()
         except (OSError, KeyError) as e:
             s['taskbar'] = 'no: %r' % e
+        try:
+            d = Desktops(self.env)
+            s['desktops'] = d.list()
+            d.close()
+        except (OSError, KeyError) as e:
+            s['desktops'] = 'no: %r' % e
         path = self.picture(name)
         if path:
             p = Picture(path)
@@ -499,6 +540,11 @@ def part_desktops(me):
     t.close()
     time.sleep(0.6)
     me.see('desktop-by-taskbar')
+    d = Desktops(me.env)
+    d.go('Desktop 2')
+    d.close()
+    time.sleep(0.5)
+    me.see('desktop-by-button')
     me.key('W-C-1')
     me.close_all()
 
@@ -670,12 +716,19 @@ def close(a, b, slack=2):
     return all(abs(p - q) <= slack for p, q in zip(a, b))
 
 
+# the steps that change desktops: what the desktop buttons are told is counted there (elsewhere only when it's wrong)
+DESKTOP_STEPS = ('desktop-2', 'desktop-1-back', 'desktop-no-wrap', 'desktop-go-2', 'desktop-take-along', 'desktop-4-empty', 'desktop-by-button')
+
+
 def compare_state(name, t, r):
     if t['taskbar'] == r['taskbar'] == []:
         skip(name + ' (state)', 'no windows on either')
     else:
         ok = isinstance(t['taskbar'], list) and t['taskbar'] == r['taskbar']
         say(ok, name + ' (state)', json.dumps(t['taskbar']) if ok else 'today %s, Rust %s' % (json.dumps(t['taskbar']), json.dumps(r['taskbar'])))
+    if t['desktops'] != r['desktops'] or name in DESKTOP_STEPS:
+        say(isinstance(t['desktops'], list) and t['desktops'] == r['desktops'], name + ' (desktops)',
+            'today %s, Rust %s' % (json.dumps(t['desktops']), json.dumps(r['desktops'])))
     tb, rb = t['boxes'], r['boxes']
     if isinstance(tb, dict) and isinstance(rb, dict) and not any(tb.values()) and not any(rb.values()):
         skip(name + ' (place)', 'no window to be seen on either')
@@ -789,7 +842,7 @@ def main():
         # a step counts when everything about it is the same: a state alone can match because nothing happened at all
         steps = {}
         for ok, name, _ in results:
-            m = re.fullmatch(r'(.*) \((state|place|picture)\)', name)
+            m = re.fullmatch(r'(.*) \((state|place|picture|desktops)\)', name)
             if m:
                 steps[m.group(1)] = steps.get(m.group(1), True) and ok
         f.write('%d of %d steps are wholly the same: %s\n' % (sum(steps.values()), len(steps), ', '.join(n for n, ok in steps.items() if ok) or 'none'))
