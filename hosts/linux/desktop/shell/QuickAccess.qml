@@ -592,6 +592,7 @@ PanelWindow {
                 }
                 SayBox {
                     id: sayBox
+                    onEscaped: keys.forceActiveFocus()
                     Layout.fillWidth: true
                     hint: "“add the VPN and take out night light” · “volume at the top”"
                     context: () => Q.sayContext(root.draft)

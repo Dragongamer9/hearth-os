@@ -74,6 +74,24 @@ class Sheet(unittest.TestCase):
         self.assertIn('label: "Edit the bar and dock…"', ISL)
         self.assertIn('source: "BarDockEdit.qml"', SHELLQ)
 
+    def test_esc_works_again_after_the_say_box(self):
+        """Esc in "Say what you'd like changed" left nobody with the keys, so Esc never closed the editor (Dec 26, 2026)."""
+        self.assertIn('else { focus = false; sb.escaped(); }', (SHELL / 'SayBox.qml').read_text())
+        users = [f for f in SHELL.glob('*.qml') if 'SayBox {' in f.read_text()]
+        self.assertGreaterEqual(len(users), 4)
+        for f in users:
+            self.assertRegex(f.read_text().split('SayBox {', 1)[1][:200], r'onEscaped: .*(forceActiveFocus|focusEditKeys)', f.name)
+
+    def test_the_editor_has_the_keys_while_it_is_open(self):
+        """Opened from Settings, the keys stayed in Settings behind it: Esc didn't close it and Enter changed settings nobody saw."""
+        self.assertIn('WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive', ED)
+
+    def test_nothing_takes_a_name_qml_keeps_for_itself(self):
+        """A signal called "left" in SayBox (Dec 26, 2026) stopped all of Mantel from loading: Item's own is final."""
+        kept = r'(left|right|top|bottom|horizontalCenter|verticalCenter|baseline|anchors)'
+        for f in SHELL.rglob('*.qml'):
+            self.assertNotRegex(f.read_text(), r'(?m)^\s*signal %s\b' % kept, f.name)
+
 
 if __name__ == '__main__':
     unittest.main()
