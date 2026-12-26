@@ -668,6 +668,7 @@ def wifiraw():
     """What nmcli itself says and when, for a wrong and the right password, and NetworkManager's state meanwhile (as root)."""
     near()
     put('/tmp/raw.py', RAW)
+    pc.until('nmcli device wifi rescan; sleep 3; nmcli -t -f SSID device wifi list | grep -q "Hearth Test"', 60)
     print('RAW ' + pc.run('python3 -I /tmp/raw.py 2>&1', 150)[0], flush=True)
 
 
@@ -686,6 +687,7 @@ for pw in ('wrong word 1', 'correct horse'):
     print('ended', p.poll()); p.kill(); time.sleep(0.3)
     for x in said[:40]: print('   said at', x[0], repr(x[1])[:300])
     subprocess.run(['nmcli', 'connection', 'delete', 'Hearth Test'])
+    time.sleep(8); subprocess.run('nmcli device wifi list --rescan yes >/dev/null', shell=True)
 '''
 
 
