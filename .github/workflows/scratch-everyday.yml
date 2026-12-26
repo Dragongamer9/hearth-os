@@ -7,7 +7,7 @@ on:
     branches: ['hearth/scratch-everyday']
     paths: ['.github/workflows/scratch-everyday.yml']
 permissions: { contents: write, actions: read }
-env: { RUN: "51926250046", OVER_RUN: "51946847613" }   # 9: the caught-up system, with this branch's fixes over it
+env: { RUN: "51926250046", OVER_RUN: "" }   # 10: the caught-up system, with this branch's fixes over it
 jobs:
   over:
     runs-on: ubuntu-24.04
@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        what: ["basics"]
+        what: ["basics", "first web", "changes full", "store crash", "browser", "rows doubles", "unheard unheard unheard", "unheard unheard unheard new-boot"]
     name: "day: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
