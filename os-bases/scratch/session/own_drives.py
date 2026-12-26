@@ -139,15 +139,6 @@ def try_stick():
     must(pc, 'signed up, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 200), pc.run('tail -20 /run/log/login.log')[0])
     time.sleep(12)
     me = pc.run('sed -n "s/^\\([^:]*\\):x:1000:.*/\\1/p" /etc/passwd')[0]
-    # Hearth's own services (parity/services.list): the ones that write, swap, trim or check stay off here, asked for by hand too.
-    off = [l.split()[1] for l in pc.run('grep "^stick " /usr/share/hearth/checks/services.list')[0].splitlines()]
-    if check('the list of services that stay off here is in the system', len(off) > 10, off):
-        t = pc.run('for u in %s; do if [ -e /usr/lib/systemd/system/$u ]; then echo "$u $(systemctl is-active $u)"; systemctl start $u; sleep 0.5; echo "$u $(systemctl is-active $u) $(systemctl is-failed $u)"; fi; done; hearth-diskguard status 2>/dev/null; '
-                   'python3 /usr/libexec/nimbus/hearth-memory swapfile 1; ls /var/lib/swap /var/lib/hearth/space-reserve 2>&1' % ' '.join(off), 120)[0]
-        t += pc.run(as_me('for u in %s; do if [ -e /usr/lib/systemd/user/$u ]; then echo "$u $(systemctl --user is-active $u)"; systemctl --user start $u; sleep 0.5; echo "$u $(systemctl --user is-active $u) $(systemctl --user is-failed $u)"; fi; done' % ' '.join(off)), 120)[0]
-        said = [l.split() for l in t.splitlines() if '.service ' in l]
-        check('and none of them runs from the stick, asked for or not', len(said) == 2 * len(off) and all(w[1] == 'inactive' and 'failed' not in w for w in said), t)
-        check('nor is there a swap file, or room set aside', 'USB stick' in t and 'swapfile' not in pc.run('ls /var/lib/swap')[0] and pc.run('test -e /var/lib/hearth/space-reserve')[1] != 0 and '/swap' not in pc.run('cat /proc/swaps')[0], t)
     d = table(pc)
     check('all seven drives with files are there, read-only, and it says why', len(d) == 7 and all(x['readOnly'] and x['why'] == STICK for x in d.values()), d)
     nothing_started(pc)
@@ -157,6 +148,15 @@ def try_stick():
     check('files on them can be read, not written or deleted', 'WROTE' not in t[0] and 'GONE' not in t[0], t[0])
     e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus HOME=/home/%s; for v in PATH WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_DATA_DIRS LANG; do x=$(tr "\\0" "\\n" < /proc/$(pgrep -x quickshell | head -1)/environ | grep "^$v="); [ -z "$x" ] || export "$x"; done; ' % me
     as_me = lambda c: "timeout -k 3 50 su -s /bin/sh -c '%s' %s" % ((e + c).replace("'", "'\\''"), me)
+    # Hearth's own services (parity/services.list): the ones that write, swap, trim or check stay off here, asked for by hand too.
+    off = [l.split()[1] for l in pc.run('grep "^stick " /usr/share/hearth/checks/services.list')[0].splitlines()]
+    if check('the list of services that stay off here is in the system', len(off) > 10, off):
+        t = pc.run('for u in %s; do if [ -e /usr/lib/systemd/system/$u ]; then echo "$u $(systemctl is-active $u)"; systemctl start $u; sleep 0.5; echo "$u $(systemctl is-active $u) $(systemctl is-failed $u)"; fi; done; hearth-diskguard status 2>/dev/null; '
+                   'python3 /usr/libexec/nimbus/hearth-memory swapfile 1; ls /var/lib/swap /var/lib/hearth/space-reserve 2>&1' % ' '.join(off), 120)[0]
+        t += pc.run(as_me('for u in %s; do if [ -e /usr/lib/systemd/user/$u ]; then echo "$u $(systemctl --user is-active $u)"; systemctl --user start $u; sleep 0.5; echo "$u $(systemctl --user is-active $u) $(systemctl --user is-failed $u)"; fi; done' % ' '.join(off)), 120)[0]
+        said = [l.split() for l in t.splitlines() if '.service ' in l]
+        check('and none of them runs from the stick, asked for or not', len(said) == 2 * len(off) and all(w[1] == 'inactive' and 'failed' not in w for w in said), t)
+        check('nor is there a swap file, or room set aside', 'USB stick' in t and 'swapfile' not in pc.run('ls /var/lib/swap')[0] and pc.run('test -e /var/lib/hearth/space-reserve')[1] != 0 and '/swap' not in pc.run('cat /proc/swaps')[0], t)
     # Closed and opened by hand (what Files and Settings do): the same rules.
     for name, x in d.items():
         a = pc.run('udisksctl unmount -b %s' % x['device'])
