@@ -87,7 +87,7 @@ jobs:
             printf '[global]\nserver role = standalone server\nsmb ports = 4455\ninterfaces = lo\nbind interfaces only = yes\nmap to guest = Bad User\nguest account = %s\nprivate dir = %s/private\nlock directory = %s\nstate directory = %s\ncache directory = %s\npid directory = %s\nncalrpc dir = %s/ncalrpc\nload printers = no\nprinting = bsd\nrpc start on demand helpers = no\n[s]\npath = %s/share\nguest ok = yes\nread only = no\n' "$me" "$w/smb" "$w/smb" "$w/smb" "$w/smb" "$w/smb" "$w/smb" "$w" > "$w/smb.conf"
             run bin/testparm -s "$w/smb.conf" > "$w/log" 2>&1 && ok "testparm" || wrong testparm
             (run sbin/smbd -F --no-process-group --debug-stdout -s "$w/smb.conf" > "$w/smbd.log" 2>&1 &) ; sleep 4
-            (cd "$w" && run bin/smbclient -s "$w/smb.conf" -N -p 4455 //127.0.0.1/s -c 'get a.txt b.txt; put a.txt c.txt' > "$w/log" 2>&1); cmp -s "$w/share/a.txt" "$w/b.txt" && cmp -s "$w/share/a.txt" "$w/share/c.txt" && ok "smbd shared a folder, smbclient read and wrote in it" || { tail -8 "$w/smbd.log" >> "$w/log"; wrong samba; }
+            (cd "$w" && run bin/smbclient -s "$w/smb.conf" -N -p 4455 //127.0.0.1/s -c 'get a.txt b.txt; put b.txt c.txt' > "$w/log" 2>&1); cmp -s "$w/share/a.txt" "$w/b.txt" && cmp -s "$w/share/a.txt" "$w/share/c.txt" && ok "smbd shared a folder, smbclient read and wrote in it" || { tail -8 "$w/smbd.log" >> "$w/log"; wrong samba; }
           fi
           for p in eglinfo glxinfo; do [ -e "$s/usr/bin/$p" ] || continue; run bin/$p -h > "$w/log" 2>&1; grep -qi 'usage' "$w/log" && ok "$p starts" || wrong $p; done
           echo "::notice title=they run::$said"; exit $f
