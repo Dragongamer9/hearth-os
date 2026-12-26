@@ -69,11 +69,11 @@ pub struct Theme {
 
 /// Hearth's own themes, each with its layout. In the program, so a Mantel from the Store brings its themes with it.
 const BUILT_IN: &[&str] = &[
-    include_str!("../../linux/desktop/themes/hearth.json"),
-    include_str!("../../linux/desktop/themes/windows11.json"),
-    include_str!("../../linux/desktop/themes/macos.json"),
-    include_str!("../../linux/desktop/themes/gnome.json"),
-    include_str!("../../linux/desktop/themes/plasma.json"),
+    include_str!("../themes/hearth.json"),
+    include_str!("../themes/windows11.json"),
+    include_str!("../themes/macos.json"),
+    include_str!("../themes/gnome.json"),
+    include_str!("../themes/plasma.json"),
 ];
 
 fn dir() -> PathBuf {

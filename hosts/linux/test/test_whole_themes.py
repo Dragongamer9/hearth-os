@@ -7,7 +7,7 @@ import unittest
 
 D = pathlib.Path(__file__).resolve().parents[1] / 'desktop'
 PAL = json.loads((D / 'theme/palettes.json').read_text())
-THEMES = {p.stem: json.loads(p.read_text()) for p in sorted((D / 'themes').glob('*.json'))}
+THEMES = {p.stem: json.loads(p.read_text()) for p in sorted((D.parents[1] / 'hearth-layout/themes').glob('*.json'))}
 
 
 def lum(h):
@@ -47,7 +47,7 @@ class WholeThemes(unittest.TestCase):
 
     def test_the_core_carries_every_theme(self):
         core = (D.parents[1] / 'hearth-layout/src/theme.rs').read_text()
-        self.assertEqual(sorted(re.findall(r'desktop/themes/([\w-]+)\.json', core)), sorted(THEMES))
+        self.assertEqual(sorted(re.findall(r'\.\./themes/([\w-]+)\.json', core)), sorted(THEMES))
 
 
     def test_the_bar_is_that_desktops(self):
