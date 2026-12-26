@@ -9,11 +9,14 @@
 //! hand-over in the Python file, a side-by-side test in test/. Rules every module keeps: test/README.md.
 
 mod common;
+mod py;
 mod switch;
 
+mod files;
 mod kbd_lights;
 mod posture;
 mod screen_power;
+mod settings_io;
 
 pub struct Program {
     pub name: &'static str,
@@ -30,9 +33,12 @@ fn never(_: &[String]) -> bool { false }
 /// One line a program, in alphabetical order.
 #[rustfmt::skip]
 const PROGRAMS: &[Program] = &[
+    Program { name: "hearth-files", run: files::main, stays: never },
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },
+    Program { name: "hearth_drive_letters", run: files::letters::main, stays: never },
+    Program { name: "hearth_settings_io", run: settings_io::main, stays: never },
 ];
 
 fn base(p: &str) -> &str { p.rsplit('/').next().unwrap_or(p) }

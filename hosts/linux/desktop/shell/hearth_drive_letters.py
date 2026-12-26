@@ -29,6 +29,12 @@ C: stays the prefix's own drive (map_prefix never touches c:).
   hearth_drive_letters.py map-steam [--dry-run]  the same for every Steam game's prefix (One C:, at each sign-in)
   hearth_drive_letters.py c-path TEXT          what a C:\\ form stands for with the view on (JSON: {path} or {error})
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth_drive_letters')
+    except ImportError:
+        pass
 import glob
 import json
 import os

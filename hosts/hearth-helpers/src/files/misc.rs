@@ -96,7 +96,7 @@ fn icon_names(mime: &str, dir: bool) -> (String, &'static str) {
     (mime.replace('/', "-"), g)
 }
 /// When the file was made, if the drive keeps that.
-fn birth_time(p: &str) -> Option<i64> { std::fs::metadata(py::p(p)).ok()?; lstat(p).ok()?.created().ok()?.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs() as i64).filter(|t| *t > 0) }
+fn birth_time(p: &str) -> Option<i64> { lstat(p).ok()?.created().ok()?.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs() as i64).filter(|t| *t > 0) }
 /// (width, height) from a picture's header (PNG, GIF, JPEG, BMP, WebP). No decoding.
 pub fn image_size(p: &str) -> Option<(i64, i64)> {
     use std::io::{Read, Seek, SeekFrom};
@@ -152,9 +152,10 @@ pub fn props(paths: &[String]) -> Res {
     let parent = same(&|i| dirname(i.get("path").s()).to_string());
     let mime = same(&|i| i.get("mime").s().to_string()).unwrap_or_default();
     let dirs = items.iter().filter(|i| i.get("dir").truthy()).count();
+    let n = items.len();
     let (free, total) = free_space(&first);
-    Ok(obj! {"multi" => true, "count" => items.len(), "files" => items.len() - dirs, "folders" => dirs, "items" => J::Arr(items), "parent" => parent,
-        "desc" => mime_comment(&mime), "mime" => mime, "free" => free, "total" => total})
+    Ok(obj! {"multi" => true, "count" => n, "items" => J::Arr(items), "parent" => parent, "files" => n - dirs, "folders" => dirs,
+        "mime" => &mime, "desc" => mime_comment(&mime), "free" => free, "total" => total})
 }
 fn props_one(path: &str) -> Res {
     let p = full(path);
@@ -328,18 +329,15 @@ fn signature(p: &str) -> Option<Vec<(std::ffi::OsString, i64, i64)>> {
     v.sort();
     Some(v)
 }
-/// Is there something to read on fd within ms? (Waiting doesn't count as being stuck: common/busy.rs.)
+/// Is there something to read on fd within ms?
 fn ready(fd: i32, events: i16, ms: i32) -> bool {
     let mut p = libc::pollfd { fd, events, revents: 0 };
-    crate::common::busy::idle();
     // SAFETY: one pollfd.
-    let n = unsafe { libc::poll(&mut p, 1, ms) };
-    crate::common::busy::busy();
-    n > 0
+    unsafe { libc::poll(&mut p, 1, ms) > 0 }
 }
 pub fn watch(path: &str, once: bool) -> i32 {
     crate::common::out::release();
-    // Ends when Files does: the kernel says so at once (our keeper passes it on), and it's looked at too.
+    // Ends when Files does. (No keeper: a watch that crashes simply becomes the Python one, and holds nothing.)
     let parent = unsafe { libc::getppid() };           // SAFETY: only asks
     let alive = || unsafe { libc::getppid() } == parent;
     let say = |w: &str| { py::say(w); if once { crate::common::out::finish(0); } };
@@ -358,8 +356,7 @@ pub fn watch(path: &str, once: bool) -> i32 {
     if !isdir(&p) { say("gone"); return 0; }
     let kind = fs_type(&p);
     if !(REMOTE_FS.contains(&kind.as_str()) || kind == "9p" || under(&p, &gvfs_root())) && notify(&p, &alive, &say) { return 0; }
-    // A network folder can't tell: looked at every few seconds. The waiting and the looking may take as long as the network does.
-    crate::common::busy::idle();
+    // A network folder can't tell: looked at every few seconds.
     let mut last = signature(&p);
     while alive() {
         std::thread::sleep(Duration::from_secs(3));

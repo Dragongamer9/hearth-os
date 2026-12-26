@@ -97,6 +97,12 @@ your home folder, on USB drives and SD cards (/run/media/$USER, /media/$USER) an
 reading and copying *from* anywhere is fine. copy/move stop cleanly on SIGTERM (the Cancel button):
 the half-copied item is removed and the final line is {"cancelled": true, ...}.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-files')
+    except ImportError:
+        pass
 import errno
 import json
 import mimetypes

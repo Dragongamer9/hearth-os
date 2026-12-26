@@ -25,6 +25,12 @@ Used from Python (import it: the shell's helpers sit next to it, /usr/share/nimb
 
 Python standard library only.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth_settings_io')
+    except ImportError:
+        pass
 import contextlib
 import fcntl
 import hashlib

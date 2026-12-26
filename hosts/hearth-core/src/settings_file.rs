@@ -57,13 +57,19 @@ fn atomic_opt(path: &Path, bytes: &[u8], mode: Option<u32>, sync: bool) -> std::
 pub fn valid_json_object(b: &[u8]) -> bool { serde_json::from_slice::<Value>(b).map(|v| v.is_object()).unwrap_or(false) }
 fn valid_text(b: &[u8]) -> bool { std::str::from_utf8(b).is_ok() && !b.iter().all(u8::is_ascii_whitespace) }
 
+/// The file's bytes, None when there's no such file. One that's there but can't be read (a drive error, permissions) is an
+/// error, never "no settings yet": it isn't written over.
+fn there(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    match std::fs::read(path) { Ok(b) => Ok(Some(b)), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None), Err(e) => Err(e) }
+}
+
 /// Atomic write with FILE.bak: the current file is kept as .bak first when `valid` says it's good. Unchanged: no write.
 pub fn write_bytes(path: &Path, bytes: &[u8], valid: fn(&[u8]) -> bool) -> std::io::Result<bool> { write_bytes_opt(path, bytes, valid, true) }
 /// `sync` false: no fsync (still atomic, with .bak). Only for library.json, written with the bridge held, where an
 /// fsync could wait seconds behind a big download (ext4 and btrfs put a file's data on the drive before a rename
 /// that replaces it, and the .bak covers the rest).
 pub fn write_bytes_opt(path: &Path, bytes: &[u8], valid: fn(&[u8]) -> bool, sync: bool) -> std::io::Result<bool> {
-    let cur = std::fs::read(path).ok();
+    let cur = there(path)?;
     if cur.as_deref() == Some(bytes) { return Ok(false); }
     if let Some(c) = cur.as_deref().filter(|c| valid(c)) { atomic_opt(&bak_path(path), c, Some(0o600), sync)?; }
     atomic_opt(path, bytes, None, sync)?;
@@ -163,7 +169,7 @@ pub fn update_json<T>(path: &Path, change: impl FnOnce(&mut Map<String, Value>) 
 }
 pub fn update_json_opt<T>(path: &Path, sync: bool, change: impl FnOnce(&mut Map<String, Value>) -> T) -> std::io::Result<(Map<String, Value>, T)> {
     let _l = lock(path)?;
-    let raw = std::fs::read(path).ok();
+    let raw = there(path)?;
     let mut m = match &raw {
         None => Map::new(),
         Some(b) => match serde_json::from_slice::<Value>(b) { Ok(Value::Object(m)) => m, _ => repair_locked(path, b).unwrap_or_default() },
@@ -183,7 +189,8 @@ pub fn merge_json(path: &Path, changes: &Map<String, Value>) -> std::io::Result<
 /// A text settings file (session.conf) changed under the same lock, with .bak; unchanged text isn't written.
 pub fn update_text(path: &Path, change: impl FnOnce(&str) -> String) -> std::io::Result<String> {
     let _l = lock(path)?;
-    let text = std::fs::read_to_string(path).unwrap_or_default();
+    // Not text we can read: left alone (it used to count as empty, and only the changed line was left of it).
+    let text = String::from_utf8(there(path)?.unwrap_or_default()).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
     let new = change(&text);
     if new != text { write_text(path, &new)?; }
     Ok(new)
@@ -268,6 +275,20 @@ mod tests {
         let mut m = obj(json!({"steamBackground": false, "sources": {"xbox": false}}));
         with_defaults(&mut m, &obj(json!({"steamBackground": true, "autoUpdateCheck": true, "sources": {"xbox": true, "steam": true}})));
         assert_eq!(Value::Object(m), json!({"steamBackground": false, "autoUpdateCheck": true, "sources": {"xbox": false, "steam": true}}));
+    }
+
+    #[test]
+    fn a_file_that_cant_be_read_is_never_written_over() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("desktop.json");
+        std::fs::create_dir(&f).unwrap();                             // reading it fails, and not because it isn't there
+        assert!(merge_json(&f, &obj(json!({"look": "steam"}))).is_err());
+        assert!(write_json(&f, &json!({})).is_err());
+        assert!(f.is_dir() && !bak_path(&f).exists());
+        let c = d.path().join("session.conf");
+        std::fs::write(&c, b"A=1\n# caf\xe9\n").unwrap();
+        assert!(update_text(&c, |t| t.replace("A=1", "A=2")).is_err());
+        assert_eq!(std::fs::read(&c).unwrap(), b"A=1\n# caf\xe9\n");
     }
 
     #[test]

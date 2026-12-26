@@ -71,7 +71,9 @@ class Pair(unittest.TestCase):
             e = {'PATH': bindir + ':/usr/bin:/bin', 'HOME': home, 'XDG_RUNTIME_DIR': run, 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
                  'HEARTH_HELPERS': 'rust' if rust else 'python', 'HEARTH_HELPERS_BIN': BIN}
             e.update({k: v.replace('~', home) for k, v in (env or {}).items()})
-            r = subprocess.run([os.path.join(SHELL, self.program)] + [a.replace('~', home) for a in args], env=e, cwd=home,
+            prog = os.path.join(SHELL, self.program)
+            # Some are started as `python3 …/hearth_x.py`, as their callers do.
+            r = subprocess.run((['python3', prog] if prog.endswith('.py') else [prog]) + [a.replace('~', home) for a in args], env=e, cwd=home,
                                input=stdin, capture_output=True, text=True, timeout=timeout)
             left = tree(home)
             took = os.path.exists(os.path.join(run, 'hearth', 'helpers-rust', 'checked')) or os.geteuid() == 0

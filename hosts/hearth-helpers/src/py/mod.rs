@@ -4,6 +4,8 @@
 //! Strings: a file's name on Linux is any bytes, not always UTF-8. Python keeps such a byte as a lone surrogate
 //! (`surrogateescape`, "\udcff" in JSON). A Rust String can't hold one, so here each surrogate U+D800+n is kept as the
 //! private character U+10F800+n: `from_os` and `to_os` go both ways without losing anything, whatever the name is.
+#![allow(dead_code)]
+#[macro_use]
 pub mod json;
 pub mod mimes;
 pub mod path;
