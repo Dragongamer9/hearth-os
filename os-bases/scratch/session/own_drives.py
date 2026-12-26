@@ -124,21 +124,32 @@ def every_write(pc, ours):
     check('the kernel refused to write to each of them ("Operation not permitted")', all('Operation not permitted' in l for l in lines), [l[:200] for l in lines if 'Operation not permitted' not in l])
 
 
-def what_was_written(pc, ours):
-    """An earlier run (51939444226) said a write to "a partition" had worked, though no drive changed. The same steps with the same names,
-    looked at closely: which name it was, and what that name is before and after."""
-    t = pc.run('''for d in /sys/block/sd*; do for p in $d/sd*; do grep -q "PARTNAME=HEARTH-DATA" $p/uevent && basename $d; done; done | head -1''')[0]
-    other = t if t != ours else pc.run('for d in /sys/block/sd*; do [ $(basename $d) = %s ] && continue; grep -qs PARTNAME=HEARTH- $d/sd*/uevent && basename $d; done' % ours)[0]
-    usb = pc.run('for d in /sys/block/sd*; do echo "$(basename $d) $(readlink -f $d | grep -c /usb)"; done')[0]
-    disk = [l.split()[0] for l in usb.split('\n') if l.endswith(' 0') and l.split()[0] != other][:1]
-    say('EXPLAIN: the stick is %r, that step took %r for the other Hearth\'s drive and %r for the PC\'s own; on USB: %r' % (ours, other, disk, usb))
-    if not disk:
-        return check('that step had a drive to write to', False, usb)
-    look = 'ls -l /dev/%s* 2>&1; for f in /dev/%s*; do stat -c "%%n is a %%F, %%t:%%T, %%s bytes" $f; done; grep %s /proc/partitions; ls /sys/block/%s | grep %s' % ((disk[0],) * 5)
-    say('EXPLAIN before: ' + pc.run(look)[0].replace('\n', ' | '))
-    c = pc.run('blockdev --rereadpt /dev/%s; echo "reread: $?"; sleep 1; dd if=/dev/zero of=/dev/%s2 bs=4096 count=1 conv=fsync; echo "write there: $?"; dd if=/dev/zero of=/dev/%s2 bs=4096 count=1 conv=fsync; echo "write here: $?"' % (other, other, disk[0]))
-    say('EXPLAIN the writes: ' + c[0].replace('\n', ' | '))
-    say('EXPLAIN after: ' + pc.run(look)[0].replace('\n', ' | '))
+def hunt(pc, drive):
+    """An earlier run (51939444226) said a write to "a partition", /dev/sda2, had worked, and yet no drive had changed. What's looked for
+    here is why: when a drive was opened for writing udev reads its partitions anew, their names are gone for a moment, and a program that
+    makes the file it writes to (dd does, unless told not to) then makes an ordinary file in memory with that name. The same write
+    over and over, with each one that "works" looked at: what is that name now, and what does the kernel say the partition is?"""
+    pc.run("""cat > /tmp/hunt.sh <<'E'
+d=$1; n=0; ok=0; real=0; refused=0; gone=0; first=
+while [ $n -lt 1500 ] && [ $ok -lt 3 ]; do n=$((n + 1))
+  dd if=/dev/zero of=/dev/$d bs=4096 count=1 conv=fsync,nocreat 2>/dev/null
+  t=$(dd if=/dev/zero of=/dev/${d}2 bs=4096 count=1 conv=fsync 2>&1); c=$?
+  if [ $c = 0 ]; then
+    ok=$((ok + 1)); what=$(stat -c '%n is a %F, device %t:%T, %s bytes, on %m' /dev/${d}2 2>&1)
+    [ -b /dev/${d}2 ] && real=$((real + 1))
+    echo "write $n worked: $what; the kernel's own: $(cat /sys/class/block/${d}2/dev 2>&1)"
+    [ -f /dev/${d}2 ] && rm -f /dev/${d}2
+    udevadm settle -t 10; blockdev --rereadpt /dev/$d; udevadm settle -t 10
+  else case "$t" in *"not permitted"*) refused=$((refused + 1));; *) gone=$((gone + 1)); first="${first:-$t}";; esac; fi
+done
+echo "HUNT $n writes: $refused refused by the kernel, $ok worked, $real of those to a real partition, $gone other: $first"
+E""")
+    t = pc.run('sh /tmp/hunt.sh %s' % drive, 280)[0]
+    for l in t.split('\n'):
+        say('EXPLAIN ' + l[:500])
+    m = re.search(r'HUNT (\d+) writes: (\d+) refused by the kernel, (\d+) worked, (\d+) of those to a real partition', t)
+    check('not one of the writes reached a real partition', m and int(m[2]) > 0 and m[4] == '0', t[-400:])
+    say('EXPLAIN the write that "worked": ' + ('an ordinary file in memory, made because the name was gone for a moment' if m and m[3] != '0' else 'it did not happen again here'))
 
 
 def try_stick():
@@ -173,7 +184,6 @@ def try_stick():
         """The kernel says no; a name that isn't a drive's doesn't count."""
         c = pc.run(cmd)
         check('root can\'t write either: ' + what, c[1] != 0 and 'No such file' not in c[0], c)
-    what_was_written(pc, ours)
     every_write(pc, ours)
     pc.run('blockdev --rereadpt /dev/%s; udevadm settle -t 10' % other)
     say('and again, after the other Hearth\'s partitions were read anew:')
@@ -249,6 +259,7 @@ def try_stick():
     pc.until('grep -q LATER /run/hearth/drives.json', 20)
     x = table(pc).get('LATER', {})
     check('a stick plugged in for the first time is read-only too', x and x['readOnly'] and pc.run('echo hi > %s/hi.txt' % x['path'])[1] != 0, x)
+    hunt(pc, other)
     pc.run('for d in /run/media/%s/*; do fuser -k $d; done 2>/dev/null; pkill -f hearth-files-app' % me)
     off(pc)
     finish(pc)

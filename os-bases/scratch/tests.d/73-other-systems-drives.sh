@@ -86,10 +86,20 @@ timeout 1500 python3 "$here/session/own_drives.py" stick stick.img nvme.img sata
 same "tried from the USB stick"
 variables vars.fd.before > vars.1; variables vars.fd > vars.2; diff vars.1 vars.2 || wrong "the PC's settings (UEFI variables) CHANGED"
 echo "the PC's $(wc -l < vars.1) settings (UEFI variables) are what they were"
+# Two of the firmware's own notes hold a number that's new each time it writes them: the network's number for this PC has the time in it
+# (DHCPv6's DUID-LLT, bytes 6 to 9 of ClientId), and its address settings a random number and a checksum over it (the first 6 bytes of the
+# one named after the network card). Between two PCs those bytes, and nothing else, are left out.
+without_time() { python3 -c '
+import ast, sys
+for l in sys.stdin:
+    n, g, a, d = ast.literal_eval(l)
+    if n == "ClientId" and d.startswith("0e0000010001"): d = d[:12] + "TIME" + d[20:]
+    if n == "525400123456": d = "NUMBER" + d[12:]
+    print((n, g, a, d))'; }
 more() { # MODE WHAT [SETTINGS EXPECTED]: another start from the stick, and nothing changed by it either
-  local v="${3:-vars.fd}"; variables "${4:-$v}" > vars.0
+  local v="${3:-vars.fd}" like=cat; [ -z "${4:-}" ] || like=without_time; variables "${4:-$v}" | $like > vars.0
   timeout 900 python3 "$here/session/own_drives.py" "$1" stick.img nvme.img sata.img "$v" || fail=1
-  same "$2"; variables "$v" > vars.3; diff vars.0 vars.3 || wrong "$2: the PC's settings (UEFI variables) CHANGED"
+  same "$2"; variables "$v" | $like > vars.3; diff vars.0 vars.3 || wrong "$2: the PC's settings (UEFI variables) CHANGED"
 }
 # Safe graphics are tried on a PC with an ordinary screen, and firmware writes down which screen a PC has. So the very same PC starts first
 # with no Hearth in it at all (the firmware makers' shell, which turns it off): what that leaves is what Hearth's start has to leave too.
