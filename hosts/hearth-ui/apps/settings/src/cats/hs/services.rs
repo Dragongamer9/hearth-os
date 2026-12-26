@@ -38,7 +38,7 @@ pub fn live(page: &str, st: &St) -> bool {
     match page {
         "hs-services" => {
             let sv_ = st.get("sv");
-            ["media", "ai", "pictures", "voices", "studio"].iter().any(|k| b(sv_, &format!("{k}.installing"))) || b(sv_, "pictures.video.installing")
+            ["media", "ai", "pictures", "voices", "studio"].iter().any(|k| b(sv_, &format!("{k}.installing"))) || b(sv_, "pictures.video.installing") || b(sv_, "pictures.ltx.installing")
         }
         "hs-ai" => {
             let ai = st.get("ai");
@@ -347,7 +347,7 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             if b(video, "installing") {
                 inner.push(r("film", format!("Getting Wan 2.2 video… {}%", n(video, "progress"))).sub(format!("{}. It carries on where it stopped if it's interrupted", if s(video, "step").is_empty() { "starting".into() } else { s(video, "step") })).el(p));
             } else if !b(video, "installed") {
-                inner.push(r("film", "Add video (Wan 2.2)").badge("New").sub(format!("{}Text to video and picture to video in ComfyUI: the GGUF loader and Wan 2.2 14B, sized for this graphics card (12 GB or more: the bigger files, 8 to 11 GB: smaller ones; under 8 GB it won't fit). About 45 GB, each file checked before it's used. Nothing starts by itself", if b(video, "error") { format!("Didn't finish: {}. ", s(video, "error")) } else { String::new() })).on(act(H::Hs, &["video-install"]).ok("Getting Wan 2.2… it's a big download").secs(60).msg()).el(p));
+                inner.push(r("film", "Add video (Wan 2.2)").badge("New").sub(format!("{}Text to video and picture to video in ComfyUI: the GGUF loader and Wan 2.2 14B, sized for this graphics card (12 GB or more: the bigger files, 8 to 11 GB: smaller ones; under 8 GB it won't fit). About 45 GB, each file checked before it's used. Nothing starts by itself", if s(video, "error").is_empty() { String::new() } else { format!("Didn't finish: {}. ", s(video, "error")) })).on(act(H::Hs, &["video-install"]).ok("Getting Wan 2.2… it's a big download").secs(60).msg()).el(p));
                 inner.push(r("image", "Add only picture to video (Wan 2.2)").sub("The same, without text to video: about 25 GB").on(act(H::Hs, &["video-install", "i2v-only"]).ok("Getting Wan 2.2 (picture to video)…").secs(60).msg()).el(p));
             } else {
                 inner.push(r("film", format!("Video: Wan 2.2 14B ({})", s(video, "quant"))).sub(format!("{}. In ComfyUI: Workflow › Browse Templates › Video › Wan 2.2 14B, with the Unet Loader (GGUF) for the two models. Other LoRAs can be added by hand in ~/ComfyUI/models/loras", if b(video, "i2vOnly") { "Picture to video" } else { "Text to video and picture to video" })).el(p));
