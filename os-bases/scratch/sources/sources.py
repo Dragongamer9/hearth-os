@@ -99,7 +99,7 @@ class Licenses(dict):
 
 def licenses():
     """{part: (SPDX name, the file that says it, when it isn't an ordinary one; ** for those of everything inside it too)}"""
-    return Licenses(w[0]: (' '.join(w[1:]).split(' | ')[0], (' '.join(w[1:]).split(' | ') + [''])[1]) for w in rows('sources/licenses.list')})
+    return Licenses({w[0]: (' '.join(w[1:]).split(' | ')[0], (' '.join(w[1:]).split(' | ') + [''])[1]) for w in rows('sources/licenses.list')})
 
 
 def tracked():
@@ -119,7 +119,8 @@ def wrong():
         if f.endswith(('.md', '.list', '.qml')) or '/test' in f or '/sources/' in f or '/target/' in f:
             continue
         try:
-            text = open(os.path.join(REPO, f), encoding='utf-8').read()
+            with open(os.path.join(REPO, f), encoding='utf-8') as s:
+                text = s.read()
         except (UnicodeDecodeError, OSError):
             continue
         for u in sorted({m.group(0) for m in ARCHIVE.finditer(text)}):
