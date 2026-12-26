@@ -8,6 +8,7 @@
 //! hearth-screenshot does): hearth-system then puts the keyboard and the mouse in KWin's kxkbrc / kcminputrc
 //! (hearth-kwin-settings) instead of labwc's files.
 
+use crate::nav;
 use crate::widgets::*;
 use hearth_ui::run::{self, Output};
 use hearth_ui::ui::{self, glyph, t, t1, tm, Kind, G};
@@ -278,8 +279,16 @@ pub fn chipk<'a, M: 'a>(p: &Pal, label: impl Into<String>, kind: &str) -> E<'a, 
 /// Mantel's SetRow: its icon, name (red for one that removes something), the line under it, what's on the right, and
 /// pressing it sends `msg`. A row without a message is only shown.
 pub fn xrow<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<String>, sub: impl Into<String>, right: Option<E<'a, M>>, danger: bool, msg: Option<M>) -> E<'a, M> {
-    let sub: String = sub.into();
-    let mut w = Column::new().spacing(3.0).push(tm(title.into(), sz(15.0), if danger { p.danger } else { p.text }));
+    let (title, sub): (String, String) = (title.into(), sub.into());
+    // a button or a box drawn before it is a place of its own; the row itself is one when it can be pressed, so the
+    // arrows and a controller get to it as the mouse does (Wi-Fi's networks weren't reachable: Dec 26, 2026)
+    let place = msg.as_ref().map(|m| {
+        nav::flush();
+        nav::control(nav::Kind::Open, vec![act(m.clone())], Vec::new(), Vec::new(), String::new(), String::new());
+        nav::item(&title, &sub, false)
+    });
+    let lit = place.as_ref().is_some_and(|x| x.lit);
+    let mut w = Column::new().spacing(3.0).push(tm(title, sz(15.0), if danger { p.danger } else { p.text }));
     if !sub.is_empty() {
         w = w.push(t(sub, sz(13.0), p.muted));
     }
@@ -287,7 +296,10 @@ pub fn xrow<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<Strin
     if let Some(x) = right {
         r = r.push(x);
     }
-    let c = container(r).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None));
+    let mut c = container(r).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(row_style(*p, p.panel, p.r(10.0), lit));
+    if let Some(x) = place {
+        c = c.id(x.key);
+    }
     match msg {
         Some(m) => mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => c.into(),
@@ -348,16 +360,21 @@ pub fn dropdown<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<S
     let cur = container(row![t1(current.into(), sz(13.0), p.text), glyph(G::Down, if open { p.accent } else { p.muted }, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
         .padding(Padding { top: sz(6.0), right: 12.0, bottom: sz(6.0), left: 14.0 })
         .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))));
+    nav::flush();
+    nav::control(nav::Kind::Open, vec![act(toggle.clone())], Vec::new(), Vec::new(), String::new(), String::new());
     let mut c = Column::new().spacing(6.0).push(srow(p, g, title, sub, mouse_area(cur).on_press(toggle).interaction(mouse::Interaction::Pointer).into()));
     if open {
         let mut l = Column::new().spacing(4.0);
         for (label, on, m) in opts {
             let fg = if on { pp.accent } else { pp.text };
+            nav::control(nav::Kind::Press, vec![act(m.clone())], Vec::new(), Vec::new(), String::new(), String::new());
+            let place = nav::item(&label, "", false);
             l = l.push(
                 mouse_area(container(row![t(label, sz(14.0), fg).width(Length::Fill), if on { glyph(G::Check, pp.accent, 14.0, 2.2) } else { Space::new().width(Length::Fixed(14.0)).into() }].align_y(iced::Center))
                     .padding(Padding { top: 8.0, right: 14.0, bottom: 8.0, left: 14.0 })
+                    .id(place.key)
                     .width(Length::Fill)
-                    .style(crate::widgets::surface(pp.to_owned(), if on { Pal::mix(pp.panel, pp.accent, 0.08) } else { pp.panel }, pp.r(8.0), None)))
+                    .style(row_style(pp, if on { Pal::mix(pp.panel, pp.accent, 0.08) } else { pp.panel }, pp.r(8.0), place.lit)))
                 .on_press(m)
                 .interaction(mouse::Interaction::Pointer),
             );
