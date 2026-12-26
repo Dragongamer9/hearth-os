@@ -321,7 +321,18 @@ def secrets_read():
 def secret_set(aid, key, value):
     os.makedirs(os.path.dirname(SECRETS), exist_ok=True)
     with sio.locked(SECRETS):
-        d = secrets_read()
+        # A damaged file is never started over: the other apps' passwords, and Immich's key to its own database, are in it.
+        try:
+            with open(SECRETS, encoding='utf-8') as f:
+                d = json.load(f)
+        except FileNotFoundError:
+            d = {}
+        except ValueError:
+            d = None
+        except OSError:
+            raise Fail('Your server apps\' passwords can\'t be read right now, so nothing was changed')
+        if not isinstance(d, dict):
+            raise Fail('Your server apps\' passwords are damaged on this PC, so nothing was changed (the last good copy is server-apps-secrets.json.bak)')
         cur = dict(d.get(aid)) if isinstance(d.get(aid), dict) else {}
         if value:
             cur[key] = value
