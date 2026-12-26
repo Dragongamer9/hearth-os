@@ -1,7 +1,14 @@
-# Every program Mantel and its helpers start (qt/programs.py reads them from their source): a new one has to be put here.
-#   have     in the system: checks.d/10-qt.sh fails when it isn't there
-#   <part>   another part's (services, session, games, apps, devices, install): said when it isn't there, not a failure
-#   missing  not in Hearth from scratch, and what that means for the person
+# Every program Mantel, Settings, Files, Capture, the Task Manager and root's helpers start (qt/programs.py reads them from their source,
+# QML, JavaScript, Python, shell and Rust): a new one has to be put here. tests.d/10-qt.sh fails when one isn't, or when what's said here
+# isn't so; checks.d/58-programs.sh fails when one that should be in the started system isn't.
+#   have                      in the system
+#   <part>                    in the system, put there by that part (services, session, games, apps, devices, programs, install)
+#   other NAME                not here, and not needed: NAME is asked instead, and does it
+#   own FILE "WORDS"          not here, and not needed: the helper does it itself, with that line of that file
+#   says FILE "WORDS"         not here: the control says so, with these words (they have to be in that file of the repo)
+#   hidden FILE "WORDS"       not here: the control isn't shown without it, by this line of that file
+#   elsewhere WHY             only asked on another system (KDE, GNOME, COSMIC, X11, Debian, Fedora)
+#   word                      a name or a word of a helper's own, not a program
 sh have
 bash have
 cat have
@@ -61,6 +68,11 @@ xdg-user-dirs-update have
 xmllint have
 gdk-pixbuf-query-loaders have
 rsvg-convert have
+setsid have
+renice have
+env have
+kdialog have (hearth-ask-file (qt/answers): Hearth Files' own window)
+secret-tool have (saved sign-ins of online accounts (parts.d/55-keyring.sh))
 curl services
 openssl services
 ip services
@@ -76,35 +88,26 @@ losetup services
 flock services
 logger services
 lscpu services
-bootc missing the Debian edition's updater (hearth-update here); asked for only to tell the two apart
-setsid have
-renice have
-env have
 pactl services
-paplay services PulseAudio's player; Mantel uses pw-play first
+paplay services (PulseAudio's player; Mantel uses pw-play first)
 pw-play services
 pw-record services
 pw-metadata services
 udevadm devices
-sensors devices
-nvidia-smi devices only with Nvidia's own driver
 loginctl session
 pkexec session
-labwc session stock labwc, Firebox's fallback
-systemctl session hearth-ctl, answered by hearth-init
+labwc session (stock labwc, Firebox's fallback)
+systemctl session (hearth-ctl, answered by hearth-init)
 gamescope games
-steam games
 vulkaninfo games
-glxinfo games
-eglinfo games
 flatpak apps
 fusermount apps
 fusermount3 apps
 bsdtar apps
 gpg apps
 gpgv apps
-busctl apps basu's busctl
-notify-send apps libnotify's
+busctl apps (basu's busctl)
+notify-send apps (libnotify's)
 update-desktop-database apps
 update-mime-database apps
 gtk-launch apps
@@ -113,112 +116,200 @@ ffmpeg apps
 ffprobe apps
 gst-inspect-1.0 apps
 gst-launch-1.0 apps
-kdialog have hearth-ask-file (qt/answers): Hearth Files' own window
-zenity missing kdialog is asked first
-secret-tool have saved sign-ins of online accounts (parts.d/55-keyring.sh)
 udisksctl services
-eject missing discs
-hunspell missing spelling suggestions in search
-tesseract missing Read text in a screenshot
-zbarimg missing QR codes in a screenshot
-ffmpegthumbnailer missing video thumbnails (ffmpeg makes them)
-pdftoppm missing PDF thumbnails
-pdftotext missing PDFs found by their words
-7z missing 7-Zip files (bsdtar opens most)
-7za missing 7-Zip files (bsdtar opens most)
-7zz missing 7-Zip files (bsdtar opens most)
 lp services
 lpq services
 lpstat services
 cancel services
-system-config-printer missing printers (CUPS)
-scanimage missing scanners
-ddcutil missing brightness of screens on a cable
-cec-ctl missing turning the TV on and off over HDMI
 avahi-browse services
-wsdd missing finding Windows PCs' shared folders
-smbstatus missing shared folders
-gocryptfs missing vaults (locked folders)
-fprintd-enroll missing fingerprints
-fprintd-list missing fingerprints
-fwupdmgr missing firmware updates
-boltctl missing Thunderbolt approval
 powerprofilesctl services
-usbguard missing blocking USB devices
 ufw services
-firewall-cmd missing the firewall is the services part's nftables
-tailscale missing a Store part
-syncthing missing a Store part
-podman missing server apps
-distrobox missing .deb files' box
-openrgb missing keyboard lights
-orca missing the screen reader
-ludusavi missing game saves (a Store part)
-moonlight missing remote play (a Store part)
-kdeconnect-cli missing the phone (Hearth Connect does this)
-git missing Files' Git marks
-lsusb missing names of USB devices in Device info
-vainfo missing what the graphics card plays, on the info page
-clinfo missing OpenCL, on the info page
-wayland-info missing on the info page
-colormgr missing screens' color profiles
-mokutil missing Secure Boot's keys, on the info page
-locale missing the languages page's list (locales are in /usr/lib/locale)
-ldd missing a check of downloaded programs
-gcore missing Task Manager's memory dump
-wrestool missing Windows programs' own icons
-icotool missing Windows programs' own icons
-cpio missing unpacking .rpm downloads
-rpm2archive missing unpacking .rpm downloads
-rpm2cpio missing unpacking .rpm downloads
-gpg2 missing the same as gpg
-aplay missing PipeWire's pw-play is used
-arecord missing PipeWire's pw-record is used
 timedatectl services
 localectl services
 resolvectl services
 journalctl session
 systemd-run session
 systemd-inhibit session
-systemd-analyze missing no systemd here
-apt-cache missing not Debian
-dpkg-deb missing not Debian
-dpkg-query missing not Debian
-bazaar missing the Hearth Store is used
-claude-desktop missing an app people get
-firefox missing an app people get
-discord missing an app people get
-dorion missing an app people get
-c++ missing building the voice engine on the PC
-g++ missing building the voice engine on the PC
-nvcc missing building the voice engine on the PC
-kpackagetool6 missing only on KDE
-kscreen-doctor missing only on KDE
-kwin_wayland missing only on KDE
-kwriteconfig6 missing only on KDE
-qdbus6 missing only on KDE
-systemsettings missing only on KDE
-cosmic-settings missing only on COSMIC
-plymouth-set-default-theme missing hearth-splash is the start-up picture here
-setxkbmap missing only on X11
-xdotool missing only on X11
-xdpyinfo missing only on X11
-xprop missing only on X11
-# Not programs: names the Resource Monitor looks for in what a game has loaded, words of a helper's own, and Python's own modules
-d3d9.dll missing a name, not a program
-d3d11.dll missing a name, not a program
-d3d12.dll missing a name, not a program
-dxvk missing a name, not a program
-vkd3d missing a name, not a program
-libEGL missing a name, not a program
-libGL.so missing a name, not a program
-libGLX missing a name, not a program
-libva-drm missing a name, not a program
-libva.so missing a name, not a program
-libvulkan missing a name, not a program
-backup missing a name, not a program
-restore missing a name, not a program
-demucs missing a name, not a program
-faster_whisper missing a name, not a program
-omnivoice missing a name, not a program
-speechbrain missing a name, not a program
+
+# The programs part (programs/README.md)
+hunspell programs
+tesseract programs
+zbarimg programs
+pdftoppm programs
+pdftotext programs
+eject programs
+scanimage programs
+ddcutil programs
+cec-ctl programs
+wsdd programs
+smbd programs
+smbpasswd programs
+smbstatus programs
+testparm programs
+gocryptfs programs
+fprintd-enroll programs
+fprintd-list programs
+fprintd-delete programs
+boltctl programs
+usbguard programs
+orca programs
+git programs
+lsusb programs
+vainfo programs
+wayland-info programs
+glxinfo programs
+eglinfo programs
+mokutil programs
+gcore programs
+wrestool programs
+icotool programs
+ldd programs
+dmidecode programs
+ethtool programs
+hdparm programs
+parted programs
+e4defrag install
+# More of what's in
+locale services
+blkid services
+blockdev services
+btrfs services
+chown have
+chpasswd session
+dbus-run-session session
+du have
+fc-match have
+findmnt services
+fstrim devices
+getent services
+gnome-keyring-daemon session
+groupadd session
+hostnamectl services
+mkfs.vfat services
+mount services
+nft services
+ntfsfix services
+ostree apps
+partx services
+passwd session
+resize2fs install
+runuser session
+setfacl session
+sfdisk services
+smartctl services
+swapoff devices
+swapon devices
+sysctl have
+timeout have
+umount services
+unix_chkpwd session
+useradd session
+userdel session
+usermod session
+wipefs services
+# Another program does it
+ffmpegthumbnailer other ffmpeg
+7z other bsdtar
+7za other bsdtar
+7zz other bsdtar
+zenity other kdialog
+gpg2 other gpg
+aplay other pw-play
+arecord other pw-record
+cpio other bsdtar
+rpm2cpio other bsdtar
+rpm2archive other bsdtar
+sensors own hosts/linux/desktop/shell/hearth-info "chips = hwmon()"
+firewall-cmd other ufw
+kdeconnect-cli other hearth-connect
+driverless other lpinfo
+partprobe other partx
+umu-run other hearth-proton-run
+xrandr other wlr-randr
+ntfs-3g.probe other ntfsfix
+modprobe other hearth-devices
+# Not here, and the control says so
+tailscale says hosts/linux/desktop/shell/SetHomeSetup.qml "Tailscale isn't on this PC yet"
+tailscaled says hosts/linux/desktop/shell/SetHomeSetup.qml "Tailscale isn't on this PC yet"
+syncthing says hosts/linux/desktop/shell/SetHomeBackups.qml "Syncthing (folder sync) isn't on this PC yet"
+podman says hosts/linux/desktop/shell/SetHomeApps.qml "Podman isn't on this PC"
+distrobox says hosts/linux/desktop/shell/hearth-debbox "so the Debian box can\'t be made"
+ludusavi says hosts/linux/desktop/shell/SetSavedGames.qml "Ludusavi isn't on this Hearth"
+moonlight says hosts/hearth-ui/apps/settings/src/cats/gaming/family.rs "Moonlight isn't installed"
+fwupdmgr says hosts/linux/desktop/shell/hearth-firmware "fwupd isn't on this system"
+steam says hosts/linux/desktop/shell/hearth-game-mode "Steam isn't installed"
+openrgb says hosts/linux/desktop/shell/SetAppearance.qml "No coloured keyboard found here (OpenRGB, or a laptop keyboard with coloured lights)"
+clinfo says hosts/linux/desktop/shell/hearth-kde-settings "['OpenCL', 'Not on this system']"
+colormgr says hosts/linux/desktop/shell/hearth-kde-settings "Colour management (colord) is not installed"
+discord says hosts/linux/desktop/shell/hearth-discord "Discord isn't installed. Pick one in the bar's Discord button"
+dorion says hosts/linux/desktop/shell/hearth-discord "Discord isn't installed. Pick one in the bar's Discord button"
+c++ says hosts/linux/desktop/shell/hearth-listen-install "building whisper.cpp needs:"
+g++ says hosts/linux/desktop/shell/hearth-listen-install "building whisper.cpp needs:"
+rclone says hosts/linux/desktop/shell/SetHomeBackups.qml "restic (backups) isn't on this PC yet"
+upsmon says hosts/linux/desktop/shell/SetHomeAlerts.qml "NUT isn't on this PC yet"
+upsc says hosts/linux/desktop/shell/SetHomeAlerts.qml "NUT isn't on this PC yet"
+fuse-overlayfs says os/system_files/usr/libexec/nimbus/hearth-coop "fuse-overlayfs is missing: games that save into their own folder may fail."
+ryzenadj says os/system_files/usr/libexec/nimbus/hearth-admin "this device's power limit can't be set"
+# Not here, and the control isn't shown without it
+system-config-printer hidden hosts/linux/desktop/shell/SetPrinters.qml "visible: !!page.st && page.st.configTool"
+nvidia-smi hidden hosts/linux/desktop/shell/hearth-info "if code == 0:"
+bazaar hidden hosts/linux/desktop/shell/hearth-flatpak "shutil.which('bazaar')"
+claude-desktop hidden hosts/linux/desktop/shell/hearth-claude "ours_installed()"
+firefox other hearth-browser
+nvcc hidden hosts/linux/desktop/shell/hearth-listen-install "command -v nvcc >/dev/null 2>&1 && cuda=ON"
+systemd-analyze hidden hosts/linux/desktop/shell/hearth-tasks "if not shutil.which('systemd-analyze'):"
+xdotool hidden hosts/linux/desktop/shell/hearth-discord "xd = xdotool or which('xdotool')"
+xprop hidden hosts/linux/desktop/shell/hearth-access "or not shutil.which('xprop'):"
+xdpyinfo hidden hosts/linux/desktop/shell/hearth-kde-settings "if shutil.which('xdpyinfo') and os.environ.get('DISPLAY'):"
+efibootmgr hidden os/system_files/usr/libexec/nimbus/hearth-boot-first "efibootmgr is missing: the boot order is left as it is"
+# Only asked on another system
+bootc elsewhere the Debian edition's updater (hearth-update here); asked for only to tell the two apart
+filefrag elsewhere making room for hibernating, which isn't offered here (programs/README.md)
+apt-get elsewhere Debian
+apt-cache elsewhere Debian
+dpkg elsewhere Debian
+dpkg-deb elsewhere Debian
+dpkg-query elsewhere Debian
+pacman elsewhere Arch
+rpm-ostree elsewhere Fedora
+getenforce elsewhere Fedora (SELinux)
+setsebool elsewhere Fedora (SELinux)
+restorecon elsewhere Fedora (SELinux)
+chcon elsewhere Fedora (SELinux)
+kpackagetool6 elsewhere KDE
+kscreen-doctor elsewhere KDE
+kwin_wayland elsewhere KDE
+kwriteconfig6 elsewhere KDE
+kreadconfig6 elsewhere KDE
+qdbus6 elsewhere KDE
+systemsettings elsewhere KDE
+konsole elsewhere KDE
+ksecretd elsewhere KDE
+kwalletd6 elsewhere KDE
+ksplashqml elsewhere KDE
+cosmic-settings elsewhere COSMIC
+plymouth elsewhere hearth-splash is the start-up picture here
+plymouth-set-default-theme elsewhere hearth-splash is the start-up picture here
+setxkbmap elsewhere X11
+chvt elsewhere the Debian edition's Recovery
+setfont elsewhere the Debian edition's Recovery
+# Names the Resource Monitor looks for in what a game has loaded, words of a helper's own, and Python's own modules
+d3d9.dll word
+d3d11.dll word
+d3d12.dll word
+dxvk word
+vkd3d word
+libEGL word
+libGL.so word
+libGLX word
+libva-drm word
+libva.so word
+libvulkan word
+backup word
+restore word
+demucs word
+faster_whisper word
+omnivoice word
+speechbrain word
+lib word
+usr word

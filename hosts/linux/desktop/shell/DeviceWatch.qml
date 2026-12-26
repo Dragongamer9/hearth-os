@@ -100,7 +100,7 @@ Scope {
             onStreamFinished: {
                 if (text.trim() !== "0" || !dw.dialog) return;
                 const nm = guardCheck.name, vp = guardCheck.vp;
-                dw.dialog.confirm(null, "Allow " + nm + "?", "USBGuard blocked this USB device. Allow it if you plugged it in yourself; it can be allowed for good in Settings › USB devices.",
+                dw.dialog.confirm(null, "Allow " + nm + "?", "This USB device is blocked. Allow it if you plugged it in yourself; it can be allowed for good in Settings › USB devices.",
                     "Allow", () => { allow.vp = vp; allow.running = true; });
             }
         }

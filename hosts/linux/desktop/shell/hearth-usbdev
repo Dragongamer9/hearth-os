@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """hearth-usbdev: Hearth Settings › Bluetooth & devices › USB devices (1.14, KDE's USB devices page and device prompts),
 as you (no root). The USB devices plugged in now (sysfs: name, maker, kind, speed), and, where USBGuard runs, which are
-allowed or blocked, with Allow / Block for one (usbguard's own commands; Hearth never installs or turns on USBGuard, and
+allowed or blocked, with Allow / Block for one (usbguard's own commands, or Hearth's own by that name on Hearth from
+scratch, "own"; Hearth never installs or turns on USBGuard, and
 never blocks anything by itself: a keyboard or mouse blocked by mistake could lock you out).
 
   hearth-usbdev list                 JSON: {devices: [{path, vendor, product, name, maker, kind, speed, guard}],
@@ -89,7 +90,9 @@ def guard_state():
         p = subprocess.run(['usbguard', 'list-devices'], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return {'present': True, 'running': False}, []
-    return {'present': True, 'running': p.returncode == 0}, parse_guard(p.stdout) if p.returncode == 0 else []
+    # Hearth from scratch: the same command is Hearth's own (hearth-handy): nothing is blocked until you choose it.
+    own = os.path.basename(os.path.realpath(shutil.which('usbguard') or '')).startswith('hearth')
+    return {'present': True, 'running': p.returncode == 0, 'own': own}, parse_guard(p.stdout) if p.returncode == 0 else []
 
 
 def listing():

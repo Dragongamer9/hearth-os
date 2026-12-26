@@ -262,18 +262,20 @@ fn memory(a: &App) -> El<'_> {
     sizes.sort();
     sizes.dedup();
     let custom = st.on("swapcustom");
+    // A system that can't hibernate at all says why (Hearth from scratch).
+    let no_hib = vs(m, "noHibernate");
     let mut sb = Column::new();
-    sb = sb.push(mline("Use for everyday overflow", "off = only for hibernation", sw(&p, everyday, draft("swapfile.everyday", json!(!everyday)))));
+    sb = sb.push(mline("Use for everyday overflow", if no_hib.is_empty() { "off = only for hibernation" } else { "off = the file is kept but not used" }, sw(&p, everyday, draft("swapfile.everyday", json!(!everyday)))));
     let mut size_opts: Vec<(String, bool, Msg)> = sizes.iter().map(|v| (if *v == 0 { "Off".to_string() } else { format!("{v} GB") }, !custom && swap_gb == *v, draft("swapGb", json!(v)))).collect();
     size_opts.push(("Custom".into(), custom, Msg::Flag("swapcustom", !custom)));
-    sb = sb.push(mline("Size", &format!("on C: (/var/swap) · hibernation needs at least your memory size · C: always keeps 20 GB free · at most {max} GB here"), choice(&p, size_opts)));
+    sb = sb.push(mline("Size", &format!("on C: (/var/swap) · {}C: always keeps 20 GB free · at most {max} GB here", if no_hib.is_empty() { "hibernation needs at least your memory size · " } else { "" }), choice(&p, size_opts)));
     if custom {
         sb = sb.push(mline("Custom size", &format!("{} GB · 1 GB up to {max} GB", swap_gb.max(1)), slider_f32(swap_gb.max(1) as f32, 1.0..=(max.max(2) as f32), 1.0, |v| draft("swapGb", json!(v.round() as i64)), Msg::Text("noop", String::new()))));
     }
     sb = sb.push(line(&p, if vb(m, "swapfile.hibernate") { "Hibernation has its own space (/var/swap/hearth-hibernate), left as it is." } else { "Changing the size makes the file again when you press Save (it can take a minute)." }));
     let hib = vf(m, "hibernateChecked", 0.0);
-    sb = sb.push(mline("Hibernation", if hib > 0.0 { "works on this laptop" } else { "not tried on this PC yet" }, t1(if hib > 0.0 { "ready" } else { "" }, sz(12.0), p.good).into()));
-    c = c.push(mcard("Drive swap file", "The slow overflow on your drive (C:, /var/swap). Used only when zram is full, and for hibernation.", false, sb));
+    sb = sb.push(mline("Hibernation", if !no_hib.is_empty() { no_hib.as_str() } else if hib > 0.0 { "works on this laptop" } else { "not tried on this PC yet" }, t1(if hib > 0.0 { "ready" } else { "" }, sz(12.0), p.good).into()));
+    c = c.push(mcard("Drive swap file", if no_hib.is_empty() { "The slow overflow on your drive (C:, /var/swap). Used only when zram is full, and for hibernation." } else { "The slow overflow on your drive (C:, /var/swap). Used only when zram is full." }, false, sb));
 
     // When memory runs out (the memory guard)
     let level = mval(st, "guard", "level").as_str().unwrap_or("gentle").to_string();

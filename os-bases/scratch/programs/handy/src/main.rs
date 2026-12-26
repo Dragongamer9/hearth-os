@@ -13,6 +13,7 @@
 //!   wrestool, icotool   a Windows program's own icon (icons.rs)
 //!   gcore          a program's memory in a file, for looking into a crash (dump.rs)
 //!   mokutil        whether Secure Boot is on (below)
+//!   dmidecode, ethtool, hdparm   the memory slots, waking over the network, a hard drive's rest (small.rs)
 //!   orca           the screen reader (reader.rs)
 //!
 //! Nothing of it runs unless something asks. What needs root (allowing a device) is asked of hearth-sys, which asks polkit.
@@ -28,6 +29,7 @@ mod mdns;
 mod qr;
 mod reader;
 mod scan;
+mod small;
 mod spell;
 mod usb;
 mod usbprint;
@@ -113,8 +115,11 @@ fn main() {
         "icotool" => icons::icotool(&rest),
         "gcore" => dump::command(&rest),
         "mokutil" => secure_boot("/sys/firmware/efi/efivars"),
+        "dmidecode" => small::dmidecode(&rest),
+        "ethtool" => small::ethtool(&rest),
+        "hdparm" => small::hdparm(&rest),
         "orca" => reader::command(&rest),
-        _ => Err("usage: hearth-handy ddcutil | cec-ctl | boltctl | usbguard | lsusb | scanimage | usb-printers | zbarimg | hunspell | wrestool | icotool | gcore | mokutil | orca ...".into()),
+        _ => Err("usage: hearth-handy ddcutil | cec-ctl | boltctl | usbguard | lsusb | scanimage | usb-printers | zbarimg | hunspell | wrestool | icotool | gcore | mokutil | dmidecode | ethtool | hdparm | orca ...".into()),
     };
     if let Err(Bad(code, why)) = r {
         if !why.is_empty() {

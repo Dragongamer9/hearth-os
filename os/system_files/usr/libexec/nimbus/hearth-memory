@@ -736,6 +736,15 @@ def watermarks(root=None):
     return {'low': low * page, 'high': high * page}
 
 
+def no_hibernate():
+    """Why this system can't hibernate at all, in one sentence ('' where it can: Hearth OS on Debian)."""
+    try:
+        with open(os.environ.get('HEARTH_NO_HIBERNATE', '/usr/share/nimbus/no-hibernate')) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
 def hibernate_checked():
     """When a hibernation last came back on this PC (hearth-resumed's record), or None."""
     p = '/var/lib/hearth/hibernate-proven'
@@ -771,7 +780,7 @@ def status():
         'swaps': sw, 'swapfile': {'path': SWAPFILE, 'exists': os.path.isfile(SWAPFILE),
                                   'gb': round(os.path.getsize(SWAPFILE) / GIB) if os.path.isfile(SWAPFILE) else 0,
                                   'hibernate': os.path.isfile(HIBERNATE_FILE)},
-        'vm': vm_now(), 'watermarks': watermarks(), 'hibernateChecked': hibernate_checked(), 'setBy': owners, 'overridden': managed_overrides(owners), 'pressure': dict(p, word=pressure_word(p)),
+        'vm': vm_now(), 'watermarks': watermarks(), 'hibernateChecked': hibernate_checked(), 'noHibernate': no_hibernate(), 'setBy': owners, 'overridden': managed_overrides(owners), 'pressure': dict(p, word=pressure_word(p)),
         'settings': merged(saved, mem), 'saved': bool(saved) and not broken, 'broken': broken,
         'from': saved.get('_from', ''), 'recommended': recommended(mem), 'limits': limits(mem, free_on('/var')),
         'algos': kernel_algos(), 'testFiles': test_files(), 'neverLabels': NEVER_LABEL, 'lastClosed': last,

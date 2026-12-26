@@ -1,0 +1,4 @@
+#!/bin/sh
+# Finds Windows PCs on the home network, for Files (GVfs starts it while something looks). Asks from port 3703: the only one the
+# firewall lets the answers in to (hearth-sys: firewall.rs).
+exec /bin/python3 /usr/libexec/hearth/wsdd.py --source-port 3703 "$@"

@@ -27,7 +27,7 @@ jobs:
           mkdir -p t; for n in lsusb usbguard scanimage orca mokutil; do ln -sf $PWD/$b t/$n; done; t/lsusb; t/usbguard list-devices; t/mokutil --sb-state || true; timeout 20 t/scanimage -L
   recipes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 200
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
       - name: Room, tools, what was built before
@@ -71,4 +71,4 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: programs-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
       - run: '[ -z "$LOST" ] || { echo "::error::failed: $LOST"; exit 1; }'
-# try 2
+# try 3

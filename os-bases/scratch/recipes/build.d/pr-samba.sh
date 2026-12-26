@@ -1,7 +1,7 @@
 # Samba, file sharing only: sharing this PC's folders and opening another's (libsmbclient). No domain server, no printers, no
 # Python. Hearth's glibc is the build machine's version, so the small programs it makes for itself run here, and it isn't told
 # it's a cross build. Its own libraries stay in a folder of their own.
-if ! CC="$out/bin/hearth-gcc" CXX="$out/bin/hearth-g++" AR="$T-ar" RANLIB="$T-ranlib" PYTHONHASHSEED=1 WAF_MAKE=1 ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libexecdir=/usr/libexec \
+if ! CC="$out/bin/hearth-gcc" CXX="$out/bin/hearth-g++" AR="$T-ar" RANLIB="$T-ranlib" PYTHONHASHSEED=1 WAF_MAKE=1 ./configure --enable-fhs --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libexecdir=/usr/libexec \
     --libdir=/usr/lib --with-modulesdir=/usr/lib/samba --with-privatelibdir=/usr/lib/samba --with-configdir=/etc/samba --with-statedir=/var/lib/samba --with-privatedir=/var/lib/samba/private \
     --with-lockdir=/run/samba --with-piddir=/run/samba --with-sockets-dir=/run/samba --with-cachedir=/var/cache/samba --with-logfilebase=/var/log/samba \
     --disable-python --without-ad-dc --without-ads --without-ldap --without-winbind --without-pam --without-libarchive --without-systemd --without-ldb-lmdb --without-gettext \
