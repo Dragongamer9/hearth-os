@@ -32,6 +32,9 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 | hearth-powerset | 307 | Settings › Power | Rust written, not built or tested yet | |
 | hearth-gputune | 290 | Task Manager › GPU › Tuning | Rust written, not built or tested yet | |
 | hearth-stats | 263 | Mantel's dashboard and performance island | Rust written, not built or tested yet | |
+| hearth-hhd | 611 | SetHandheld.qml, hearth-core hhd.rs, hearth-controller, hearth-power | Rust written, not built or tested yet | |
+| hearth-controller | 556 | SetController.qml, hearth-core guide.rs, nimbus-session (`watch`) | Rust written, not built or tested yet | |
+| hearth-power | 439 | Quick Access, Settings › Power, hearth-core, the Hearth Link plugin | Rust written, not built or tested yet | |
 
 ## Not moved, and why
 
@@ -40,5 +43,6 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 | hearth-dwell | Only for Mantel on KWin, which is retired; Firebox has its own dwell click (hosts/firebox/src/input/dwell.c) |
 | hearth-type | On Firebox and labwc it only becomes `wtype`; the rest (its own typing service) is for KWin, which is retired |
 | hearth-overlay | A shell script that sets up Hearth Overlay's programs, not Python; its app is already Rust (hosts/hearth-ui/apps/overlay) |
+| hearth-controller with InputPlumber | Not on Hearth OS any more (Handheld Daemon is); where it does run, the Rust one hands over to the Python one |
 | hearth-ptt on KWin | KWin is retired; the Rust one hands that back to the Python one |
 | hearth-pad's `--plasma`, `--osk`, `--gnome` and `--cosmic` | KDE Plasma, GNOME and COSMIC are retired; those modes stay in the Python file, which runs them itself |

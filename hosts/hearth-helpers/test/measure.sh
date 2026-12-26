@@ -10,3 +10,7 @@ python3 measure.py hearth-gputune status
 python3 measure.py hearth-ptt keys
 python3 measure.py --stays hearth-buttons
 python3 measure.py --stays hearth-stats --watch 2
+python3 measure.py hearth-hhd status
+python3 measure.py hearth-power status
+python3 measure.py hearth-controller status
+python3 measure.py --stays hearth-controller watch

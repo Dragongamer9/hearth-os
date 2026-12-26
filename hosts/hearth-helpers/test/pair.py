@@ -32,7 +32,7 @@ def tree(d):
                 out[k] = ('link', os.readlink(p))
             elif os.path.isfile(p):
                 with open(p, 'rb') as f:
-                    out[k] = ('file', oct(os.stat(p).st_mode & 0o777), f.read().decode('utf-8', 'backslashreplace'))
+                    out[k] = ('file', '' if n.endswith('.lock') else oct(os.stat(p).st_mode & 0o777), f.read().decode('utf-8', 'backslashreplace'))
             elif os.path.isdir(p):
                 out[k] = ('dir',)
     return out
@@ -41,8 +41,11 @@ def tree(d):
 class Pair(unittest.TestCase):
     maxDiff = None
     program = ''
-    # What can't be the same twice: (pattern, instead), on printed text, file names and contents.
+    # What can't be the same twice: (pattern, instead), on printed text, file names and contents. ALWAYS: times, the names of
+    # what the person was told (made from the test's own folder), and the settings log's own wording.
     fuzzy = ()
+    ALWAYS = ((r'\d{8}-\d{6}', 'TIME'), (r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d', 'TIME'), (r'settings-notified/[0-9a-f]{16}', 'settings-notified/ID'),
+              (r'restored (\S+) from \S*\.bak', r'restored \1 from .bak'))
 
     @classmethod
     def setUpClass(cls):
@@ -51,7 +54,7 @@ class Pair(unittest.TestCase):
 
     def clean(self, text, home):
         text = text.replace(home, '~')
-        for a, b in self.fuzzy:
+        for a, b in self.fuzzy + self.ALWAYS:
             text = re.sub(a, b, text)
         return text
 

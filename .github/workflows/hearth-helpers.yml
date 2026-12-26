@@ -69,6 +69,9 @@ jobs:
         # As an ordinary person: that's who runs nearly all of them.
         shell: bash
         run: |
+          mkdir -p /usr/libexec/nimbus    # a stand-in for hearth-admin (test_handheld.py): answers with the test's own file
+          printf '#!/bin/sh\necho "$@" >> "$HOME/admin-asked"\ncat "$HOME/admin-$1" 2>/dev/null || { echo "no answer" >&2; exit 1; }\n' > /usr/libexec/nimbus/hearth-admin
+          chmod 755 /usr/libexec/nimbus/hearth-admin
           useradd -m tester; chmod -R a+rX /tmp/hh . ; chmod a+rx "$(dirname "$PWD")"; git config --global --add safe.directory "$PWD"
           mkdir -p /run/user && install -d -o tester -m 700 /run/user/tester
           runuser -u tester -- env PATH=/usr/bin:/bin HOME=/home/tester HEARTH_HELPERS_BIN="$HEARTH_HELPERS_BIN" HEARTH_HELPERS_CRASH_BIN="$HEARTH_HELPERS_CRASH_BIN" PYTHONDONTWRITEBYTECODE=1 \
