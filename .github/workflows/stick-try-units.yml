@@ -18,7 +18,7 @@ jobs:
           one() { cargo test "${@:2}" -- --test-threads=1 > t.log 2>&1 || { c=1; grep -aB2 -A14 -E '^error|panicked' t.log | head -110 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s#^#::error title=$1::#"; echo; done; rm -f e-*; }; echo "::notice title=$1::$(grep -a 'test result' t.log | grep -oE '[0-9]+ (passed|failed)' | sort | uniq -c | tr '\n' ' ')"; }
           one init --manifest-path os-bases/scratch/init/Cargo.toml; one hearth-sys --manifest-path os-bases/scratch/services/hearth-sys/Cargo.toml
           for d in $(find os-bases/scratch/programs os-bases/scratch/keyring os-bases/scratch/games -name Cargo.toml -not -path '*/target/*'); do one "$d" --manifest-path $d; done
-          one store --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store; one settings --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings
+          one store --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store; one settings --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings-app
           exit $c
   licenses:
     runs-on: ubuntu-24.04
