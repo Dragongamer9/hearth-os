@@ -22,4 +22,5 @@ jobs:
           accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
           timeout 1500 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci -serial stdio -no-reboot -nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -nic user,model=e1000e -kernel out/bzImage -initrd out/initramfs.cpio.gz -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 || true
           grep -a 'CHECK-' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Checks::/'; echo
-          grep -aE '58-programs: ' boot.log | tr -d '\r' | grep -avE ': ok:|: -- ' | cut -c1-1500 | head -c 3800 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Wrong::/'; echo
+          grep -aE '5[89]-[a-z-]*: ' boot.log | tr -d '\r' | grep -avE ': ok:|: -- ' | cut -c1-1500 | head -c 3900 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Wrong::/'; echo
+# (try 3)
