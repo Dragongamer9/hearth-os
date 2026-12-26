@@ -115,11 +115,27 @@ and the player count. None of them writes to a drive. The Home server's and the 
   program it is, and an open source license doesn't settle that. Hearth OS on Debian installs the same abilities from Debian (`ffmpeg`,
   `libheif-examples`, `libheif-plugin-libde265`, `gstreamer1.0-plugins-ugly`); here Hearth would hand them out itself. The owner's to decide,
   best with somebody who knows the law; they can also be left out, or be something people Get.
-- **The other license texts.** Only the recipes that say `keep-license` keep theirs, about 30 of the 319 here; the rest of the system ships
-  without them, and nothing offers the source yet. Both have to be right before anything is published. `cbase.sh` could do it for every
-  recipe at once, which makes the whole groundwork again (hours), so it belongs in a full build.
+- **License texts and the source.** `sources/sources.py` collects both for everything that's fetched and every Rust part, and the build stops
+  without them (`parts.d/97-licenses.sh`). People read them in `/usr/share/licenses` (`LIST.txt` first); no page of Settings shows them, on
+  Debian neither, so that would need a picture first. The source can go up beside an image, or be promised in writing for three years:
+  the owner's to choose with the first publishing. Beside it is simpler, and nobody has to answer a letter.
 - **Lights on a USB cable**: OpenRGB needs the right to talk to any such device, a keyboard among them, for every program the person runs. Hearth
   from scratch gives nobody that (`devices/udev`, rule 72). A helper of Hearth's own that only sets lights would be the way.
+
+## Who can get at it today
+
+Looked up on Dec 26, 2026. The project on GitHub is public.
+
+| What | Who can get it |
+| --- | --- |
+| The recipes, this file, every branch | everybody |
+| What a run keeps: the whole system (`scratch-system`, 3 days), what it's built from (`scratch-built`, 14 days), the start-up files (`hearth-scratch`, 90 days: 178 copies there now), a USB image (14 days) | anybody signed in to GitHub, whoever they are. Nvidia's driver and Proton are inside |
+| What a run says (its log and notes) | the short notes everybody, the whole log anybody signed in |
+| The pictures and lists of `hearth-scratch-pictures` | only who may write to the project: it's a draft |
+| A release, the Store's list | nothing of Hearth from scratch is there |
+
+So copies of it can be had already, though nobody was told of them, and those before `parts.d/97-licenses.sh` don't have every license text.
+Whether to make the project's runs private, keep them for a shorter time or delete the old ones is the owner's decision.
 
 ## The owner's PCs
 
