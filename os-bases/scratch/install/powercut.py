@@ -274,9 +274,9 @@ def main():
     kept, waiting = {}, []          # what's really on the disk, and what the drive may still lose: [(sector, bytes)]
     seen, tried, ends, bad = 0, 0, {}, []
     lo, hi = ESP_AT // SECTOR, (ESP_AT + ESP_LEN) // SECTOR
+    ours = lambda k: lo <= k < hi or (RULE == 'install' and k < 34)
     chosen = []                     # disks to start for real: (index of the write, which waiting sectors arrived)
     for i, (at, data, count, flush) in enumerate(writes(log)):
-        ours = lambda k: lo <= k < hi or (RULE == 'install' and k < 34)
         esp = data is not None and ((at < hi and at + count > lo) or (RULE == 'install' and at < 34))
         if data:
             new = [(at + k, data[k * SECTOR:(k + 1) * SECTOR]) for k in range(count)]
@@ -311,15 +311,22 @@ def main():
         with open(to, 'r+b') as f:
             held = []
             for i, (at, data, count, flush) in enumerate(writes(log)):
-                if data and (lo <= at < hi or (RULE == 'install' and at < 34)):
-                    held += [(at + k, data[k * SECTOR:(k + 1) * SECTOR]) for k in range(count)]
+                # (the very same sectors in the same order as above: WHICH are their places in that list)
+                mine = [k for k in range(count) if ours(at + k)] if data else []
+                held += [(at + k, data[k * SECTOR:(k + 1) * SECTOR]) for k in mine]
+                if data and len(mine) == count:
+                    pass
                 elif data is None:
                     f.seek(at * SECTOR)
                     # (a discard: what was there is of no use to anybody; zeros are what most drives give)
                     f.write(bytes(min(count, 1 << 15) * SECTOR))
-                elif data:
+                elif data and not mine:
                     f.seek(at * SECTOR)
                     f.write(data)
+                elif data:
+                    for k in sorted(set(range(count)) - set(mine)):
+                        f.seek((at + k) * SECTOR)
+                        f.write(data[k * SECTOR:(k + 1) * SECTOR])
                 if i == stop:
                     break
                 if flush:
