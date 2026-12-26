@@ -184,6 +184,9 @@ fn serial_ok(s: &str) -> bool {
 
 // ------------------------------------------------------------------ the picture in the panel
 
+/// Where scrcpy's small program sits on the phone while its screen shows; taken away after.
+const FAR: &str = "/data/local/tmp/hearth-scrcpy-server.jar";
+
 struct Stream {
     server: Child,
     port: u16,
@@ -194,7 +197,6 @@ fn scid() -> u32 {
     u32::from_be_bytes(b) & 0x7fff_ffff
 }
 fn start(t: &Tools, serial: &str) -> Result<(Stream, TcpStream, TcpStream), &'static str> {
-    const FAR: &str = "/data/local/tmp/hearth-scrcpy-server.jar";
     let gone = "The phone isn't connected any more.";
     output(t.on(serial).arg("push").arg(&t.server).arg(FAR)).ok_or(gone)?;
     let id = scid();
@@ -224,8 +226,13 @@ fn start(t: &Tools, serial: &str) -> Result<(Stream, TcpStream, TcpStream), &'st
     }
     let _ = s.server.kill();
     let _ = s.server.wait();
-    let _ = output(t.on(serial).args(["forward", "--remove", &format!("tcp:{port}")]));
+    tidy(t, serial, port);
     Err("The phone didn't start sending its screen. Unlock it and try again.")
+}
+
+fn tidy(t: &Tools, serial: &str, port: u16) {
+    let _ = output(t.on(serial).args(["shell", "rm", "-f", FAR]));
+    let _ = output(t.on(serial).args(["forward", "--remove", &format!("tcp:{port}")]));
 }
 
 /// Lines out: {frame, w, h} for each new picture. Lines in: {t: "down" | "move" | "up", x, y} (0 to 1), {wheel, x, y},
@@ -291,7 +298,7 @@ pub fn screen(serial: &str) -> Value {
     }
     let _ = s.server.kill();
     let _ = s.server.wait();
-    let _ = output(t.on(serial).args(["forward", "--remove", &format!("tcp:{}", s.port)]));
+    tidy(&t, serial, s.port);
     files.iter().for_each(|f| drop(std::fs::remove_file(f)));
     if why.is_empty() { json!({ "ok": true, "ended": true }) } else { no(why) }
 }

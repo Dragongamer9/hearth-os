@@ -267,6 +267,7 @@ class Work(unittest.TestCase):
         self.assertIn('01000000026869', got)
         self.assertTrue(got.endswith('00000000040000000000000000' + '0001000000040000000000000000'), got[-60:])
         self.assertEqual(list((self.t / 'run/hearth-side').iterdir()), [], 'no picture of the phone is left')
+        self.assertEqual(self.log('adb rm'), ['adb rm /data/local/tmp/hearth-scrcpy-server.jar'], 'nor anything on the phone')
 
     def test_pairing_a_phone(self):
         (self.d / 'unpaired').touch()

@@ -19,7 +19,7 @@ Item {
     readonly property bool fresh: got !== "" && gotFor === key
     readonly property bool hearing: !!sp && sp.earFor === "translate" && sp.earState !== ""
     function begin() { words.text = sp.words; got = sp.lastGot; gotFor = sp.lastGotFor; words.forceActiveFocus(); check(); }
-    function check() { sp.run(["ready"], null, r => { pg.has = r.ok ? r : null; if (r.ok && r.engine.ok === false) pg.trouble(r.engine.error, "engine"); else if (pg.fix === "engine") pg.trouble("", ""); }); }
+    function check() { sp.run(["ready"], null, r => { pg.has = r.ok ? r : null; if (r.ok && r.engine && r.engine.ok === false) pg.trouble(r.engine.error, "engine"); else if (pg.fix === "engine") pg.trouble("", ""); }); }
     Component.onDestruction: if (sp) { sp.words = words.text; sp.lastGot = got; sp.lastGotFor = gotFor; sp.stop(working); sp.stop(speaking); }
     function back() { if (choosing !== "") { choosing = ""; words.forceActiveFocus(); return true; } if (hearing) { sp.stop(sp.ear); sp.ear = null; sp.earState = ""; return true; } return false; }
     function put(what, text) { if (what === "langs") { const l = text.split(","); sp.speak(l[0], l[1]); } else if (what === "listen") listen(); else if (what === "copy") copy(); else { words.text = text; now(); } }

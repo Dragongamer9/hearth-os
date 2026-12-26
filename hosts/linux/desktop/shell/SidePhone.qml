@@ -31,7 +31,7 @@ Item {
     function tellMe(t) { said = t; }
 
     // ---------------------------------------------------------------- Hearth Connect's service
-    function look() { sp.helper(["hearth-phone", "state"], v => { if (!pg) return; pg.link = v; if (v && v.state) pg.st = v.state; sock.connected = !!v && v.running; if (pg.can.live && pg.near) pg.lookTools(true); }); }
+    function look() { sp.helper(["hearth-phone", "state"], v => { if (!pg) return; pg.link = v; if (v && v.state) pg.st = v.state; sock.connected = !!v && v.running === true; if (pg.can.live && pg.near) pg.lookTools(true); }); }
     property int seq: 0
     property var waiting: ({})
     Socket {

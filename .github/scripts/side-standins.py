@@ -224,6 +224,7 @@ BIN = {
     'adb': '''case " $* " in
   *" devices "*) echo "List of devices attached"; [ -e "$D/unpaired" ] || echo "10.77.0.9:5555 device product:husky model:Pixel_8 device:husky transport_id:1" ;;
   *" forward tcp:0 "*) cat "$D/phone.port" ;;
+  *" shell rm -f "*) echo "adb rm $6" >> "$D/log" ;;
   *" shell "*) exec sleep 600 ;;
   *" pair "*) read -r c; [ "$c" = 482913 ] && { rm -f "$D/unpaired"; echo "Successfully paired to $2"; } || echo "Failed: Wrong password" ;;
   *" mdns services "*) echo "List of discovered mdns services"; echo "adb-1A2B-x	_adb-tls-connect._tcp	192.168.1.20:41555" ;;
