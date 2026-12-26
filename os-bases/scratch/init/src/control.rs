@@ -204,7 +204,7 @@ fn act(m: &mut Manager, ask: &Value, allowed: bool) -> (Value, Option<Power>) {
             let name = Manager::short(ask["name"].as_str().unwrap_or("run-once"));
             let mut s = Service::new(&name);
             s.description = ask["description"].as_str().map(str::to_string).unwrap_or_else(|| argv.join(" "));
-            s.run = vec![Exec { argv, ignore: false }];
+            s.run = vec![Exec { argv, ignore: false, full: false }];
             s.autostart = false;
             s.dir = ask["dir"].as_str().unwrap_or("").into();
             s.user = ask["user"].as_str().unwrap_or("").into();

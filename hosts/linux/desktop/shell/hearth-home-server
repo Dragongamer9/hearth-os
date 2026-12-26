@@ -75,6 +75,7 @@ everything again.
   hearth-home-server link-add (JSON on stdin {path, for, days, password, max}) | link-remove ID
   hearth-home-server dropoff on|off | dropoff-path PATH
   hearth-home-server folder-share games|family  a Games folder for your Hearth devices, or a Family folder for everyone
+  hearth-home-server serve-always on|off|status    your servers in containers without you signed in (Hearth from scratch)
   hearth-home-server gaming | family | cameras-scan | safety | fix ID | fix-undo ID | guard-reset
   ---- AI pictures (ComfyUI) and AI voices (Kokoro-FastAPI): your own user services, off until you turn them on
   hearth-home-server set KEY VALUE              also: picturesOn, picturesPause, voicesOn, voicesPause (on|off)
@@ -1796,6 +1797,7 @@ APP_STATE = os.environ.get('HEARTH_HOME_SERVER_APP_STATE', '/var/lib/hearth/home
 SERVICES_STATE = os.environ.get('HEARTH_HOME_SERVER_SERVICES_STATE', '/run/hearth/home-server-services.json')
 SEEN_SYS = os.environ.get('HEARTH_HOME_SERVER_SEEN_SYS', '/var/lib/hearth/home-server-seen.json')
 GUARD_STATE = os.environ.get('HEARTH_HOME_SERVER_GUARD_STATE', '/var/lib/hearth/home-server-guard.json')
+GUARD_CHECK = os.environ.get('HEARTH_HOME_SERVER_GUARD_CHECK', '/var/lib/hearth/home-server-guard-check.json')
 APPS_DIR = '/var/lib/hearth/apps'
 CACHE_HOME = os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache')
 LINKS_STATE = os.path.join(STATE_HOME, 'nimbus', 'home-server-links.json')       # link tokens, password hashes, counts (0600)
@@ -2735,8 +2737,9 @@ def start_job(name, args):
 def pip(d, args, timeout):
     """pip in ComfyUI's own venv. pip checks every file against the hash its index lists (download.pytorch.org,
     pypi.org), over https."""
-    return cmd([os.path.join(d, 'venv', 'bin', 'python'), '-m', 'pip', '--disable-pip-version-check', '--no-input',
-                '--no-cache-dir', '--progress-bar', 'off'] + args, timeout, cwd=d)
+    if args[0] == 'install':        # (pip itself has no such option, only its install: it stopped before it did anything)
+        args = ['install', '--progress-bar', 'off'] + args[1:]
+    return cmd([os.path.join(d, 'venv', 'bin', 'python'), '-m', 'pip', '--disable-pip-version-check', '--no-input', '--no-cache-dir'] + args, timeout, cwd=d)
 
 
 def comfy_job(update=False):
@@ -4116,6 +4119,8 @@ def safety_view():
     jobs = backups_state(data)
     last_ok = max([(j.get('state') or {}).get('lastOk') or 0 for j in jobs] or [0])
     guard = sio.load_json(GUARD_STATE, {}, repair=False) if os.path.exists(GUARD_STATE) else {}
+    look = sio.load_json(GUARD_CHECK, {}, repair=False) if os.path.exists(GUARD_CHECK) else {}
+    blind = str(look.get('why') or '')[:200] if data['guard'].get('on') and look.get('ok') is False else ''
     smb = smb_hardened()
     any_snap = any(s.get('snapshots') for s in shares) and data['snapshots']
     applied = sio.load_json(APPLIED, {}, repair=False)
@@ -4135,6 +4140,8 @@ def safety_view():
         f('backup', 'warn', 'No backup yet', 'A second copy on another drive or device keeps your files safe from a broken drive or a fire', page='hs-backups')
     if shares and not data['guard'].get('on'):
         f('guard', 'info', 'The ransomware guard is off', 'It turns your shares read only when far too many files change at once', 'Turn on the ransomware guard')
+    if blind:
+        f('guard-blind', 'warn', 'The ransomware guard can\'t see changes right now', blind[0].upper() + blind[1:] + '. It looks again every 10 minutes', page='hs-shares')
     if smb.get('known') and not (smb.get('smb3') and smb.get('noGuests')):
         f('smb', 'warn', 'Samba allows older connections or guests', 'Something changed /etc/samba/smb.conf: Hearth\'s own shares stay SMB3 and no guests')
     if m.get('on') and m.get('reach') != 'tailscale' and not data['tsOnly']:
@@ -4143,7 +4150,7 @@ def safety_view():
         f('firewall', 'warn', 'The Tailscale-only rule didn\'t load', 'Samba\'s own address check still keeps others out; see Tailscale', page='hs-tailscale')
     fixes = sio.load_json(FIXES, {}, repair=False) if os.path.exists(FIXES) else {}
     return {'reach': reach, 'ports': listening(), 'tsOnly': data['tsOnly'], 'tailscale': tss.get('state', ''), 'firewall': fw,
-            'lastBackup': int(last_ok), 'backups': len(jobs), 'smb': smb, 'snapshots': any_snap, 'guard': dict(data['guard'], tripped=guard.get('tripped', 0), count=guard.get('count', 0)),
+            'lastBackup': int(last_ok), 'backups': len(jobs), 'smb': smb, 'snapshots': any_snap, 'guard': dict(data['guard'], tripped=guard.get('tripped', 0), count=guard.get('count', 0), blind=blind),
             'findings': findings, 'done': fixes.get('done') or []}
 
 
@@ -4501,6 +4508,8 @@ def main(argv):
             res = fix_undo(a[1])
         elif a == ['guard-reset']:
             res = guard_reset()
+        elif len(a) == 2 and a[0] == 'serve-always' and a[1] in ('on', 'off', 'status'):
+            res = root(a)
         # ---- AI pictures (ComfyUI) and AI voices (Kokoro-FastAPI)
         elif a == ['home-ai']:
             res = home_ai_view()

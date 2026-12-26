@@ -55,11 +55,12 @@ pub enum Ready {
     Notify,
 }
 
-/// One command of a service; `ignore`: it may fail.
+/// One command of a service; `ignore`: it may fail; `full`: as root, whoever the service runs as (systemd's "+").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Exec {
     pub argv: Vec<String>,
     pub ignore: bool,
+    pub full: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -188,7 +189,7 @@ fn exec(v: &str) -> Exec {
         Some(r) => (true, r),
         None => (false, v),
     };
-    Exec { argv: words(v.trim()), ignore }
+    Exec { argv: words(v.trim()), ignore, full: false }
 }
 
 /// Reads a service file of Hearth's own kind.
@@ -254,8 +255,10 @@ pub fn parse(name: &str, text: &str) -> Result<Service, String> {
             "dir" => s.dir = v.into(),
             "if" => s.conditions.push(format!("ConditionPathExists={v}")),
             "nice" => s.nice = v.parse().unwrap_or(0),
+            // seconds it gets to end by itself before it's made to
+            "stop-wait" => s.stop_wait = Duration::from_secs(v.parse::<u64>().ok().filter(|n| *n <= 90).ok_or(format!("{name}: stop-wait is seconds, 90 at most, not \"{v}\""))?),
             "autostart" => s.autostart = !matches!(v, "no" | "false" | "off"),
-            other => return Err(format!("{name}: \"{other}\" isn't a setting (run, before-run, after-run, stop, reload, restart, kind, after, needs, wants, ready, user, group, env, env-file, dir, if, nice, autostart)")),
+            other => return Err(format!("{name}: \"{other}\" isn't a setting (run, before-run, after-run, stop, reload, restart, kind, after, needs, wants, ready, user, group, env, env-file, dir, if, nice, stop-wait, autostart)")),
         }
     }
     if s.run.first().is_none_or(|r| r.argv.is_empty()) {
@@ -1061,7 +1064,8 @@ impl Manager {
     // ------------------------------------------------------------------ timers
 
     fn start_timer(&mut self, unit: &str) -> Result<(), String> {
-        let path = self.unit_file(unit).ok_or(format!("Unit {unit} could not be found."))?;
+        // (hearth-app@ntfy.timer is made from hearth-app@.timer, as services are)
+        let path = self.unit_file(unit).or_else(|| self.unit_file(&format!("{}@.timer", unit.split_once('@')?.0))).ok_or(format!("Unit {unit} could not be found."))?;
         if Self::masked(&path) {
             return Err(format!("Unit {unit} is masked."));
         }
@@ -1122,7 +1126,7 @@ impl Manager {
     fn spawn(&self, s: &Service, e: &Exec) -> Result<Child, String> {
         let mut env: BTreeMap<String, String> = self.env.clone();
         env.entry("PATH".into()).or_insert_with(|| "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin".into());
-        let who = if s.user.is_empty() || !self.scope.system { None } else { Some(accounts::lookup(&s.user).ok_or(format!("there's no account called {}", s.user))?) };
+        let who = if s.user.is_empty() || !self.scope.system || e.full { None } else { Some(accounts::lookup(&s.user).ok_or(format!("there's no account called {}", s.user))?) };
         if let Some(w) = &who {
             env.insert("HOME".into(), w.home.clone());
             env.insert("USER".into(), w.name.clone());
@@ -1164,7 +1168,7 @@ impl Manager {
         if !s.dir.is_empty() {
             cmd.current_dir(s.dir.trim_start_matches('-'));
         }
-        let gid = if s.group.is_empty() { None } else { accounts::group(&s.group) };
+        let gid = if s.group.is_empty() || e.full { None } else { accounts::group(&s.group) };
         let nice = s.nice;
         // Everything the child needs is worked out here: after fork only plain system calls are safe.
         let more: Vec<u32> = s.groups.iter().filter_map(|g| accounts::group(g)).collect();
@@ -1773,6 +1777,8 @@ mod tests {
         assert!(parse("x", "colour = red\nrun = /bin/true").is_err());
         assert!(parse("x", "run = /bin/true\nready = soon").is_err());
         assert_eq!(words("a 'b c' \"\" d"), ["a", "b c", "", "d"]);
+        assert_eq!(parse("x", "run = /bin/x\nstop-wait = 30").unwrap().stop_wait, Duration::from_secs(30));
+        assert!(parse("x", "run = /bin/x\nstop-wait = soon").is_err() && parse("x", "run = /bin/x\nstop-wait = 900").is_err());
         let s = parse("nm", "run = /bin/nm\nafter = dbus, udev\nneeds = dbus.service\nready = bus org.nm\nkind = oneshot\nenv = A=b c").unwrap();
         assert_eq!((s.after, s.needs, s.ready, s.kind, s.restart), (vec!["dbus".into(), "udev".into()], vec!["dbus".into()], Ready::Bus("org.nm".into()), Kind::Oneshot, Restart::Never));
         assert_eq!(s.env, [("A".to_string(), "b c".to_string())]);
@@ -1897,6 +1903,26 @@ mod tests {
     }
 
     #[test]
+    fn a_timer_made_from_a_template_starts_its_own_service() {
+        // Home server's apps (hearth-app@ntfy.timer): enabled, but after a restart none of them was found
+        let d = place("template-timer");
+        std::fs::write(d.join("usr/app@.service"), format!("[Service]\nType=oneshot\nExecStart=/bin/sh -c 'echo %i >> {}'\n", d.join("ran").display())).unwrap();
+        std::fs::write(d.join("usr/app@.timer"), "[Timer]\nOnStartupSec=1s\n[Install]\nWantedBy=timers.target\n").unwrap();
+        let mut m = manager(&d);
+        m.enable("app@ntfy.timer", true).unwrap();
+        assert!(m.start_unit("nothing@x.timer").is_err());
+        m.start_all();
+        assert_eq!(m.info("app@ntfy.timer").state, State::On);
+        let begun = Instant::now();
+        while !d.join("ran").exists() && begun.elapsed() < Duration::from_secs(8) {
+            m.tick();
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(std::fs::read_to_string(d.join("ran")).unwrap(), "ntfy\n");
+        m.stop_all(Duration::from_secs(5));
+    }
+
+    #[test]
     fn enable_makes_systemds_links_and_hearths_own_can_be_turned_off() {
         let d = place("enable");
         std::fs::write(d.join("usr/x.service"), "[Service]\nExecStart=/bin/sleep 60\n[Install]\nWantedBy=default.target\n").unwrap();
@@ -1928,7 +1954,7 @@ mod tests {
         let mut m = manager(&d);
         let make = |name: &str| {
             let mut s = Service::new(name);
-            s.run = vec![Exec { argv: vec!["/bin/sh".into(), "-c".into(), format!("echo x >> {}/{name}", d.display())], ignore: false }];
+            s.run = vec![Exec { argv: vec!["/bin/sh".into(), "-c".into(), format!("echo x >> {}/{name}", d.display())], ignore: false, full: false }];
             s.autostart = false;
             s
         };

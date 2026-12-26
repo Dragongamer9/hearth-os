@@ -226,6 +226,44 @@ fn last_lines(p: &PathBuf, n: usize) -> Vec<String> {
     l[l.len().saturating_sub(n)..].iter().map(|s| s.to_string()).collect()
 }
 
+/// --since's words in seconds: "@1798300000", or "5 min ago" and its like. 0: no limit (words it doesn't know too).
+fn since_when(w: &str, now: u64) -> u64 {
+    let w = w.trim();
+    if let Ok(t) = w.trim_start_matches('@').parse() {
+        return t;
+    }
+    let mut p = w.split_whitespace();
+    let (Some(n), Some(unit), Some("ago")) = (p.next().and_then(|n| n.parse::<u64>().ok()), p.next(), p.next()) else { return 0 };
+    let each = match unit.trim_end_matches('s') {
+        "" | "sec" | "second" => 1,
+        "m" | "min" | "minute" => 60,
+        "h" | "hour" => 3600,
+        "d" | "day" => 86400,
+        _ => return 0,
+    };
+    now.saturating_sub(n * each)
+}
+
+/// What one program told the system's log (hearth-syslog's lines: "2026-12-26 17:39:03 smbd_audit[812]: words"), since then ("" or
+/// that moment written the same way). (the whole line, its words)
+fn told<'a>(log: &'a str, who: &str, since: &str) -> Vec<(&'a str, &'a str)> {
+    log.lines().filter_map(|l| {
+        let (at, rest) = (l.get(..19)?, l.get(20..)?);
+        let (name, words) = rest.split_once(": ")?;
+        (name.split('[').next() == Some(who) && at >= since).then_some((l, words))
+    }).collect()
+}
+
+fn as_the_log_writes(t: u64) -> String {
+    let mut b = [0u8; 32];
+    let n = unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        libc::localtime_r(&(t as libc::time_t), &mut tm);
+        libc::strftime(b.as_mut_ptr() as *mut libc::c_char, 32, c"%Y-%m-%d %H:%M:%S".as_ptr(), &tm)
+    };
+    String::from_utf8_lossy(&b[..n]).into_owned()
+}
+
 fn systemctl(args: &[String]) -> ! {
     let o = opts(args);
     let verb = o.words.first().map(String::as_str).unwrap_or(if o.failed { "list-units" } else { "list-units" }).to_string();
@@ -684,6 +722,7 @@ fn journalctl(args: &[String]) -> ! {
     let (mut n, mut kernel, mut json_out, mut follow, mut grep) = (None::<usize>, false, false, false, None::<String>);
     let (mut message, mut since) = (None::<String>, 0u64);
     let (mut only, mut field) = (None::<String>, None::<String>);
+    let (mut words_only, mut quiet) = (false, false);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let (k, v) = match a.split_once('=') {
@@ -701,7 +740,7 @@ fn journalctl(args: &[String]) -> ! {
                 exit(0);
             }
             _ if a.starts_with("MESSAGE_ID=") => message = Some(a["MESSAGE_ID=".len()..].to_string()),
-            "--since" | "-S" => since = value().trim_start_matches('@').parse().unwrap_or(0),
+            "--since" | "-S" => since = since_when(&value(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())),
             "-t" | "--identifier" => only = Some(value()),
             "-F" | "--field" => field = Some(value()),
             "--user" => user = true,
@@ -712,7 +751,11 @@ fn journalctl(args: &[String]) -> ! {
             }
             "-n" | "--lines" => n = value().trim_start_matches('+').parse().ok(),
             "-k" | "--dmesg" => kernel = true,
-            "-o" | "--output" => json_out = value().starts_with("json"),
+            "-o" | "--output" => {
+                let v = value();
+                (json_out, words_only) = (v.starts_with("json"), v == "cat");
+            }
+            "-q" | "--quiet" => quiet = true,
             "-f" | "--follow" => follow = true,
             "-g" | "--grep" => grep = Some(value().to_lowercase()),
             "--until" | "-U" | "-p" | "--priority" | "--vacuum-size" | "--vacuum-time" => {
@@ -752,6 +795,19 @@ fn journalctl(args: &[String]) -> ! {
     files.extend(units.iter().map(|u| (u.trim_end_matches(".service").to_string(), log_of(user, u))));
     if let Some(o) = &only {
         files.retain(|(n, _)| n == o);
+        if files.is_empty() && !user && field.is_none() {
+            // Not a service of that name: a program that writes to the system's log (Samba's list of changed files).
+            let all: String = ["/run/log/syslog.log.1", "/run/log/syslog.log"].iter().map(|f| String::from_utf8_lossy(&std::fs::read(f).unwrap_or_default()).into_owned()).collect();
+            let mut l = told(&all, o, &if since > 0 { as_the_log_writes(since) } else { String::new() });
+            l.retain(|(l, _)| grep.as_ref().is_none_or(|g| l.to_lowercase().contains(g)));
+            for (line, words) in &l[l.len().saturating_sub(n.unwrap_or(usize::MAX))..] {
+                if json_out { println!("{}", json!({"MESSAGE": words, "SYSLOG_IDENTIFIER": o})) } else { println!("{}", if words_only { words } else { line }) }
+            }
+            if l.is_empty() && !json_out && !quiet {
+                println!("-- No entries --");
+            }
+            exit(0);
+        }
     }
     if let Some(f) = &field {
         // which services wrote something (Logs' list of apps)
@@ -779,7 +835,7 @@ fn journalctl(args: &[String]) -> ! {
             fail(&e.to_string(), 1);
         }
     }
-    if !any && !json_out {
+    if !any && !json_out && !quiet {
         println!("-- No entries --");
     }
     exit(0)
@@ -930,6 +986,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_a_program_told_the_systems_log_since_then() {
+        assert_eq!((since_when("@1700", 9000), since_when("5 min ago", 9000), since_when("2 hours ago", 9000), since_when("1 day ago", 9000), since_when("yesterday", 9000)), (1700, 8700, 1800, 0, 0));
+        assert_eq!((since_when("30 sec ago", 9000), since_when("30 seconds ago", 9000), since_when("30 s ago", 9000)), (8970, 8970, 8970));
+        let log = "2026-12-26 17:30:00 smbd_audit[8]: Films|unlinkat|ok|a\n2026-12-26 17:39:03 sudo[2]: smbd_audit: no\nbroken\n2026-12-26 17:39:04 smbd_audit: Films|unlinkat|ok|b: c\n";
+        assert_eq!(told(log, "smbd_audit", "").len(), 2);
+        assert_eq!(told(log, "smbd_audit", "2026-12-26 17:35:00").iter().map(|x| x.1).collect::<Vec<_>>(), vec!["Films|unlinkat|ok|b: c"]);
+        assert_eq!(as_the_log_writes(1_000_000_000).len(), 19);
+    }
 
     #[test]
     fn crashed_programs_are_found_by_their_number() {

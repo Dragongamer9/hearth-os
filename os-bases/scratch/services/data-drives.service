@@ -1,0 +1,5 @@
+# Drives with a place of their own on this PC (Settings > Home server > Add a drive: /etc/fstab, /var/mnt). Nothing waits for them.
+if = /etc/fstab
+run = /bin/hearth-drives kept
+kind = oneshot
+restart = never

@@ -170,6 +170,11 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     if elsewhere == Some(true) {
         crate::home::apps(&mut said);
     }
+    // Where Home server's own drives have their places (/etc/fstab, hearth-drives kept).
+    let _ = std::fs::create_dir_all("/data/mnt");
+    if !mount("/data/mnt", "/var/mnt", "", libc::MS_BIND) {
+        said.push("couldn't make a place for this PC's extra drives (/var/mnt)".into());
+    }
     // Users in Linux's own place too (/home), for programs that look there (with what lies over it: home.rs).
     if !mount("/data/home", "/home", "", libc::MS_BIND | libc::MS_REC) {
         said.push("couldn't put Users at /home".into());

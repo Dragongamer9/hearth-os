@@ -55,6 +55,7 @@ Storage's shares in /etc/samba/hearth-storage.conf, the home server's in /etc/sa
                         noted when it uses the AI service, the ransomware guard, the Tailscale-only rule kept loaded;
                         also Light mode for AI pictures (ComfyUI), AI voices (Kokoro) and Voice Studio, your own user services
                         (stopped while you play when you chose that, started again after)
+  serve-always on|off|status    your servers in containers run before you sign in and after you sign out too (Hearth from scratch)
   guard-reset           your shares writable again after the ransomware guard turned them read only
   ---- Server mode (docs/SERVER-MODE.md; hearth-server-mode runs these, as the person at the device)
   svc stop|start|restart ollama|jellyfin   the dashboard's pause, resume and restart for the AI service and the media
@@ -321,6 +322,8 @@ RESERVED = ('global', 'homes', 'printers', 'print$', 'ipc$')
 FORBIDDEN = ('/etc', '/usr', '/boot', '/sysroot', '/ostree', '/proc', '/sys', '/dev', '/root', '/bin', '/sbin',
              '/lib', '/lib64', '/opt', '/srv', '/var/lib', '/var/log', '/var/cache', '/var/roothome')
 SYSTEM_MOUNTS = ('/sysroot', '/', '/boot', '/boot/efi', '/efi', '/usr', '/var', '/var/home', '/etc')
+if os.path.isdir('/data/system'):       # Hearth from scratch: / is a file on this drive, so it's told by where everything that's kept lies
+    SYSTEM_MOUNTS += ('/data', '/home', '/var/lib')
 KEEP_MAX = {'hourly': 168, 'daily': 90, 'weekly': 104}
 KEEP_DEFAULT = {'hourly': 24, 'daily': 14, 'weekly': 8}
 INTERVAL = {'hourly': 3600, 'daily': 86400, 'weekly': 7 * 86400}
@@ -1190,8 +1193,22 @@ def disk_name(d):
 
 
 def confirm_text(d):
-    """What formatting asks you to confirm: the drive's name and size, as shown."""
-    return '%s · %s' % (disk_name(d), size_text(int(d.get('size') or 0)))
+    """What formatting asks you to confirm: the drive's name and size, as shown, and what's on it now."""
+    return '%s · %s%s' % (disk_name(d), size_text(int(d.get('size') or 0)), what_is_on(d))
+
+
+def what_is_on(d):
+    """", with "Photos" (ntfs) on it": every file system on a drive and its parts, or '' for an empty one."""
+    found, todo = [], [d]
+    while todo:
+        x = todo.pop(0)
+        if x.get('fstype'):
+            label = re.sub(r'[^\w .\-]', '', str(x.get('label') or '')).strip()[:24]
+            found.append('"%s" (%s)' % (label, x['fstype']) if label else str(x['fstype']))
+        todo += x.get('children') or []
+    if not found:
+        return ', with something on it Hearth can\'t read' if d.get('children') else ''
+    return ', with %s%s on it' % (', '.join(found[:3]), ' and more' if len(found) > 3 else '')
 
 
 def token(d):
@@ -1205,6 +1222,26 @@ def mounts_of(d):
     for c in d.get('children') or []:
         out += mounts_of(c)
     return out
+
+
+def held(d, sys_root='/sys'):
+    """A drive that's in use without being open anywhere itself: the second drive of a mirror (Btrfs shows only the first), or one
+    that's under something else (a RAID, LVM, an unlocked drive)."""
+    names, todo = set(), [d]
+    while todo:
+        x = todo.pop()
+        if x.get('name'):
+            names.add(x['name'])
+        todo += [c for c in x.get('children') or [] if c.get('type') in (None, 'part')]
+    for n in names:
+        try:
+            if os.listdir(os.path.join(sys_root, 'class/block', n, 'holders')):
+                return True
+        except OSError:
+            pass
+        if __import__('glob').glob(os.path.join(sys_root, 'fs/btrfs/*/devices', n)):
+            return True
+    return False
 
 
 def drives():
@@ -1264,8 +1301,9 @@ def part_path(dev):
     return dev + ('p1' if re.search(r'\d$', dev) else '1')
 
 
-def format_plan(dev, use='storage', label='', target='', user='', d=None, sys_disks=None):
-    """What formatting would do: the checks and the commands, without running anything."""
+def format_plan(dev, use='storage', label='', target='', user='', d=None, sys_disks=None, look=False):
+    """What formatting would do: the checks and the commands, without running anything. LOOK: only the drive that was picked and
+    whether it can be used at all (Settings asks this first, before there's a name for it; its steps come with the dry run)."""
     d = d or find_disk(dev)
     disks = system_disks() if sys_disks is None else sys_disks
     plan = {'ok': True, 'device': dev, 'name': disk_name(d), 'size': int(d.get('size') or 0), 'sizeText': size_text(int(d.get('size') or 0)),
@@ -1275,6 +1313,11 @@ def format_plan(dev, use='storage', label='', target='', user='', d=None, sys_di
         return plan
     if mounts_of(d):
         plan.update(canFormat=False, why='It\'s in use (%s). Eject it in Hearth Files first' % ', '.join(mounts_of(d)[:3]))
+        return plan
+    if held(d):
+        plan.update(canFormat=False, why='It\'s in use together with another drive (a mirror, or an unlocked drive), so it can\'t be erased')
+        return plan
+    if look:
         return plan
     if use not in ('storage', 'backup', 'mirror'):
         raise Fail('use it as storage, backup or mirror')
@@ -3819,6 +3862,10 @@ def services_run(now=None):
     st['at'] = int(now)
     if guard['on']:
         st['guard'] = guard_check(plan, guard, now)
+        if not st['guard'].get('tripped'):
+            guard_look(plan, now)
+    else:
+        remove(GUARD_CHECK)      # (turned on again, it looks at once)
     if nft_refresh():
         did.append('your devices on the Hearth network let in by the firewall rule (it was Tailscale only)')
     if os.path.exists(NFT_FILE) and which('nft') and run(['nft', 'list', 'table', 'inet', NFT_TABLE])[0] != 0:
@@ -3989,12 +4036,67 @@ def guard_tripped():
     return bool(state_read(GUARD_STATE).get('tripped'))
 
 
-def guard_count():
-    """Files renamed or deleted on your shares (through Samba) in the last 5 minutes, from full_audit's journal lines."""
-    code, out = run(['journalctl', '-q', '-o', 'cat', '-t', 'smbd_audit', '--since', GUARD_WINDOW, '--no-pager'], timeout=30)
+def guard_count(now=None):
+    """Files renamed or deleted on your shares (through Samba) in the last 5 minutes, from full_audit's journal lines. After you said it
+    was you ("Make them writable again"), only what came later: the same deletes turned the shares read only again a minute after."""
+    now = time.time() if now is None else now
+    since = state_read(GUARD_STATE).get('resetAt') or 0
+    code, out = run(['journalctl', '-q', '-o', 'cat', '-t', 'smbd_audit', '--since', '@%d' % (since + 1) if now - 300 < since <= now else GUARD_WINDOW, '--no-pager'], timeout=30)
     if code != 0:
         return 0
     return sum(1 for l in out.splitlines() if 'renameat' in l or 'unlinkat' in l)
+
+
+GUARD_CHECK = '/var/lib/hearth/home-server-guard-check.json'     # whether the guard could see changes when it last looked (state)
+
+
+def guard_mark(word):
+    """A line of the guard's own, sent to the system's log the way Samba sends its. Tests replace this."""
+    import syslog
+    syslog.openlog('smbd_audit', 0, syslog.LOG_LOCAL5)
+    syslog.syslog(syslog.LOG_NOTICE, 'hearth-check|' + word)
+    syslog.closelog()
+
+
+def guard_blind(tries=6):
+    """Why the guard couldn't see an attack right now, or '' when it can: a line of its own has to be heard where Samba's are, and
+    every share that can be written to has to tell of its changes in what Samba itself says its settings are."""
+    word = os.urandom(8).hex()
+    guard_mark(word)
+    for i in range(tries):
+        code, out = run(['journalctl', '-q', '-o', 'cat', '-t', 'smbd_audit', '--since', GUARD_WINDOW, '--no-pager'], timeout=30)
+        if code == 0 and word in out:
+            break
+        time.sleep(0.5)
+    else:
+        return "the system's log doesn't pass on what Samba writes to it"
+    if not which('testparm') or not os.path.exists(OUR_CONF):
+        return ''
+    ours = {m.lower() for m in re.findall(r'^\[([^\]]+)\]', read(OUR_CONF), re.M)} - {'global'}
+    code, out = run(['testparm', '-s', SMB_CONF], timeout=30)
+    if code != 0:
+        return "Samba's settings can't be read"
+    for part in re.split(r'^\[', out, flags=re.M)[1:]:
+        name, _, body = part.partition(']')
+        if name.lower() in ours and re.search(r'^\s*read only\s*=\s*no\s*$', body, re.M | re.I) and not re.search(r'^\s*vfs objects\s*=.*\bfull_audit\b', body, re.M | re.I):
+            return 'Samba doesn\'t report changes in "%s"' % name
+    return ''
+
+
+def guard_look(plan, now):
+    """The guard tries itself: when it's turned on, then once an hour (every 10 minutes while it's blind). You're told once."""
+    st = state_read(GUARD_CHECK)
+    if st and 0 <= now - (st.get('at') or 0) < (3600 if st.get('ok') else 600):
+        return st
+    why = guard_blind()
+    new = {'at': int(now), 'ok': not why, 'why': why}
+    ensure_dir(os.path.dirname(GUARD_CHECK), 0o755)
+    state_write(GUARD_CHECK, new)
+    user = plan.get('user') if isinstance(plan.get('user'), str) else ''
+    if why and user and (not st or st.get('ok')):
+        notify(user, 'The ransomware guard is on, but it can\'t see changes on your shares right now: %s. Settings › Home server › Safety shows '
+                     'when it can again.' % why, urgent=True)
+    return new
 
 
 def guard_lock_text(text):
@@ -4008,7 +4110,7 @@ def guard_check(plan, guard, now):
     st = state_read(GUARD_STATE)
     if st.get('tripped'):
         return {'tripped': st['tripped'], 'count': st.get('count', 0)}
-    n = guard_count()
+    n = guard_count(now)
     if n < guard['limit']:
         return {'watching': True, 'count': n}
     st = {'tripped': int(now), 'count': n}
@@ -4029,10 +4131,43 @@ def guard_check(plan, guard, now):
     return st
 
 
+SERVE_UNIT = '/etc/hearth/services/home-servers.service'      # Hearth from scratch's (os-bases/scratch/init/src/serve.rs)
+SERVE_LIST = '/etc/hearth/serve-always'
+
+
+def serve_always(on=None):
+    """Your servers in containers without anybody signed in, so a home server that comes back after a power cut serves again. ON None:
+    how it is. Only on Hearth from scratch for now; Debian's says so."""
+    user, _ = caller()
+    if not os.path.exists(SERVE_UNIT):
+        if on:
+            raise Fail('On this Hearth OS your servers start a minute after you sign in, not before')
+        return {'ok': True, 'can': False, 'on': False}
+    try:
+        names = [l.strip() for l in read(SERVE_LIST).splitlines() if l.strip()]
+    except OSError:
+        names = []
+    if on is None or on == (user in names):
+        return {'ok': True, 'can': True, 'on': user in names}
+    names = names + [user] if on else [n for n in names if n != user]
+    # logind keeps /run/user there before a sign-in and after signing out: Podman needs it to be the same one
+    code, out = run(['loginctl', 'enable-linger' if on else 'disable-linger', user], timeout=30)
+    if code != 0 and on:
+        raise Fail('Couldn\'t be turned on: %s' % out.strip()[-200:])
+    if names:
+        write(SERVE_LIST, '\n'.join(names) + '\n')
+        run(['systemctl', 'start', 'home-servers'], timeout=30)
+    else:
+        remove(SERVE_LIST)
+        run(['systemctl', 'stop', 'home-servers'], timeout=60)
+    return {'ok': True, 'can': True, 'on': on}
+
+
 def guard_reset():
     """Your shares writable again after the guard tripped (you looked and it was you). apply() writes Samba's config."""
     caller()
-    had = remove(GUARD_STATE)
+    had = guard_tripped()
+    state_write(GUARD_STATE, {'resetAt': int(time.time())})
     return {'ok': True, 'reset': had}
 
 
@@ -4063,7 +4198,7 @@ def main(argv):
             res = drives()
         elif len(a) == 2 and a[0] == 'format-plan':
             caller()
-            res = format_plan(a[1])
+            res = format_plan(a[1], look=True)
         elif a == ['format']:
             res = format_drive(stdin_json())
         elif a == ['snapshot', 'run']:
@@ -4144,6 +4279,8 @@ def main(argv):
             res = gpu_limit(a[1])
         elif a == ['guard-reset']:
             res = guard_reset()
+        elif len(a) == 2 and a[0] == 'serve-always' and a[1] in ('on', 'off', 'status'):
+            res = serve_always(None if a[1] == 'status' else a[1] == 'on')
         elif len(a) in (2, 3) and a[0] == 'remote-fw' and a[1] in ('tailscale', 'local', 'off', 'load'):
             if a[1] == 'load' and os.environ.get('PKEXEC_UID'):
                 raise Fail('remote-fw load is for the boot unit only')
@@ -4155,7 +4292,7 @@ def main(argv):
                        'snapshot run | tailscale start|stop | exit-node on|off | wol IFACE | person-add | person-password | '
                        'person-remove NAME | person-folder | backup-secret ID | backup-forget ID | backup run [--now ID] | '
                        'backup-now ID | backup-snapshots ID | backup-restore | receive-add NAME | receive-remove USER | '
-                       'alerts run|test | power run | ups-status | app-install NAME | app-remove NAME | app-fix NAME | app-log NAME | services run | guard-reset | '
+                       'alerts run|test | power run | ups-status | app-install NAME | app-remove NAME | app-fix NAME | app-log NAME | services run | guard-reset | serve-always on|off|status | '
                        'svc stop|start|restart ollama|jellyfin | gpu-limit WATTS|reset | '
                        'remote-fw tailscale|local [PORT]|off|load')
         print(json.dumps(res))
