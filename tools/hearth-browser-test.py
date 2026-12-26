@@ -205,8 +205,10 @@ def run_mode(ff, out, mode, extras, port):
         m.context('chrome')
         info = m.js(CHROME_INFO, timeout=60)
         report['chrome'] = info
-        name = m.js('return [document.title, document.documentElement.getAttribute("data-title-default") || "", document.documentElement.getAttribute("data-content-title-default") || ""];')
-        ok('Hearth Browser' in name[0] and 'Firefox' not in ' '.join(name), '[%s] the window has the browser\'s own name: %s' % (mode, name))
+        name = m.js('return document.title;')
+        ok(name.endswith('Hearth Browser') and 'Firefox' not in name, "[%s] the window has the browser's own name: %s" % (mode, name))
+        name = m.js('const was = document.title; document.title = "About Mozilla Firefox — Mozilla Firefox"; const got = document.title; document.title = was; return got;')
+        ok(name == 'About Mozilla Firefox — Hearth Browser', "[%s] a page's own words stay in the title: %s" % (mode, name))
         print(json.dumps(info, indent=2), flush=True)
         if os.environ.get('GITHUB_ACTIONS'):
             print('::notice title=Hearth Browser %s::%s' % (mode, json.dumps(info)[:3000]), flush=True)
