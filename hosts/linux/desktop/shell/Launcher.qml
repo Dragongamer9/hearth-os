@@ -1,7 +1,7 @@
 // App launcher (Mantel 2026: a large centred panel over the darkened desktop): search, a grid of installed apps,
 // plus power actions. This is the "Hearth" app menu; Settings › Appearance › Bar and dock › App menu can pick one of
 // four others instead (Centred, Tiles, Start screen, Classic: MenuCentred.qml, MenuTiles.qml, MenuStart.qml,
-// MenuClassic.qml), drawn by file name over this window with the lists, search and actions below; if one can't
+// MenuClassic.qml; and the whole themes' own: Categories, MenuKickoff.qml, and Search, MenuSpot.qml), drawn by file name over this window with the lists, search and actions below; if one can't
 // load, this Hearth menu shows instead. Searching in Apps also finds Settings pages and your games; Recent can hold all three.
 // Opens with Super, the Nimbus button on the taskbar, or `quickshell ipc ... call launcher toggle`.
 // Type to search, arrows to move, Enter to open, Esc to close.
@@ -155,7 +155,8 @@ PanelWindow {
     readonly property string style: Theme.appMenu
     // The Hearth menu itself is the overhaul's one sheet (MenuSheet.qml, desk-08); this window's own grid below is what
     // shows if a style can't load.
-    readonly property var styleFiles: ({ hearth: "MenuSheet.qml", centred: "MenuCentred.qml", tiles: "MenuTiles.qml", start: "MenuStart.qml", classic: "MenuClassic.qml" })
+    readonly property var styleFiles: ({ hearth: "MenuSheet.qml", centred: "MenuCentred.qml", tiles: "MenuTiles.qml", start: "MenuStart.qml", classic: "MenuClassic.qml",
+        kickoff: "MenuKickoff.qml", spot: "MenuSpot.qml" })
     readonly property bool styled: styleFiles[style] !== undefined && styleLoader.status === Loader.Ready && styleLoader.item !== null
     readonly property var styleItem: styled ? styleLoader.item : null
     readonly property string menuHelper: decodeURIComponent(Qt.resolvedUrl("hearth-appmenu").toString().replace(/^file:\/\//, ""))

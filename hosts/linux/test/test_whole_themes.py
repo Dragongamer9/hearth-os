@@ -87,8 +87,8 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
     def test_every_icon_it_names_is_there(self):
         have = (D / 'shell/icon-data.js').read_text()
         names = re.findall(r'icon: "([\w-]+)"', (D / 'shell/quick-themes.js').read_text())
-        for f in ('QuickThemed.qml', 'SetThemes.qml'):
-            names += re.findall(r'(?:name|icon): "([\w-]+)"', (D / 'shell' / f).read_text())
+        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml'):
+            names += re.findall(r'(?:name|icon): "([a-z][\w-]*)"', (D / 'shell' / f).read_text())
         for n in names:
             self.assertIn('"%s"' % n, have, n)
 
@@ -100,6 +100,20 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
             self.assertIn(words, rust)
             self.assertIn(words, qml)
         self.assertIn('Themes need the newest Mantel', rust, 'the app and Mantel update separately')
+
+    def test_every_app_menu_is_known_everywhere(self):
+        shell = D / 'shell'
+        ids = set(json.loads(re.search(r'appMenus: (\[[^\]]*\])', (shell / 'Theme.qml').read_text())[1]))
+        files = dict(re.findall(r'(\w+): "(Menu\w+\.qml)"', (shell / 'Launcher.qml').read_text()))
+        self.assertEqual(set(files), ids)
+        core = (D.parents[1] / 'hearth-layout/src/layout.rs').read_text()
+        self.assertEqual(set(json.loads('[' + re.search(r'"appMenu", &\[([^\]]*)\]', core)[1] + ']')), ids | {''})
+        for f in files.values():
+            self.assertTrue((shell / f).is_file(), f)
+        for t in THEMES.values():
+            self.assertIn(t['layout']['desktop'].get('appMenu', ''), ids | {''})
+        for v in ids:
+            self.assertIn('value: "%s"' % v, (shell / 'AppMenuPicker.qml').read_text())
 
     def test_the_question_is_never_covered(self):
         self.assertIn('DeskState.bottomInset + 24', (D / 'shell/ThemeQuestion.qml').read_text(), 'over the dock, not on it')

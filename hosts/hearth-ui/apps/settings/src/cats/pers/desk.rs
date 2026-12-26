@@ -434,11 +434,11 @@ pub fn bar_dock(a: &App) -> E<'_> {
                 let swap = SWAP_LAUNCHER_JS.replace("__NEW__", &kit::js_str(id));
                 c = c.push(irow(&p, Ic::Menu, *label, *sub, if on { t1("In use", sz(13.0), p.accent).into() } else { btn(&p, "Use", ui::Kind::Normal, false, Some(Msg::Js(swap))) }));
             }
-            // Hearth's app menus (Mantel's five, org.hearthos.appmenu) in the same place; the style is Hearth's appMenu.
+            // Hearth's app menus (Mantel's, org.hearthos.appmenu) in the same place; the style is Hearth's appMenu.
             let am = sh.d_str("appMenu");
             let hearth_on = has_widget(&pn, "org.hearthos.appmenu");
             let swap = SWAP_LAUNCHER_JS.replace("__NEW__", &kit::js_str("org.hearthos.appmenu"));
-            for (v, l, d) in [("hearth", "Hearth", "Big centred panel with Apps and Games tabs"), ("centred", "Centred", "Pinned apps and Recommended, above the centred dock"), ("tiles", "Tiles", "App list and live tiles in the corner"), ("start", "Start screen", "Full-screen live tiles; easiest with a controller"), ("classic", "Classic", "Two columns with your places; glassy, from the corner")] {
+            for (v, l, d) in [("hearth", "Hearth", "Big centred panel with Apps and Games tabs"), ("centred", "Centred", "Pinned apps and Recommended, above the centred dock"), ("tiles", "Tiles", "App list and live tiles in the corner"), ("start", "Start screen", "Full-screen live tiles; easiest with a controller"), ("classic", "Classic", "Two columns with your places; glassy, from the corner"), ("kickoff", "Categories", "Your apps by kind, with places and power along the bottom"), ("spot", "Search", "One sheet in the middle: type to find anything")] {
                 let on = hearth_on && (am == v || (am.is_empty() && v == "hearth"));
                 let act = if hearth_on { Msg::Set(json!({"appMenu": v})) } else { Msg::JsSet(swap.clone(), json!({"appMenu": v})) };
                 c = c.push(irow(&p, Ic::Menu, format!("Hearth's menu: {l}"), d, if on { t1("In use", sz(13.0), p.accent).into() } else { btn(&p, "Use", ui::Kind::Normal, false, Some(act)) }));
@@ -477,7 +477,7 @@ pub fn bar_dock(a: &App) -> E<'_> {
         c = c.push(irow(&p, Ic::Wave, "Network speed in the bar", "How fast things download and upload right now, next to the network icon", switch(&p, ns, Some(Msg::Set(json!({"netSpeed": !ns}))))));
         c = c.push(head(&p, "App menu"));
         let am = sh.d_str("appMenu");
-        for (v, l, d) in [("hearth", "Hearth", "Big centred panel with Apps and Games tabs"), ("centred", "Centred", "Pinned apps and Recommended, above the centred dock"), ("tiles", "Tiles", "App list and live tiles in the corner of a full-width bar"), ("start", "Start screen", "Full-screen live tiles; easiest with a controller"), ("classic", "Classic", "Two columns with your places; glassy, from the corner")] {
+        for (v, l, d) in [("hearth", "Hearth", "Big centred panel with Apps and Games tabs"), ("centred", "Centred", "Pinned apps and Recommended, above the centred dock"), ("tiles", "Tiles", "App list and live tiles in the corner of a full-width bar"), ("start", "Start screen", "Full-screen live tiles; easiest with a controller"), ("classic", "Classic", "Two columns with your places; glassy, from the corner"), ("kickoff", "Categories", "Your apps by kind, with places and power along the bottom"), ("spot", "Search", "One sheet in the middle: type to find anything")] {
             let on = am == v || (am.is_empty() && v == "hearth");
             c = c.push(irow(&p, Ic::Menu, l, d, if on { t1("In use", sz(13.0), p.accent).into() } else { btn(&p, "Use", ui::Kind::Normal, false, Some(Msg::Set(json!({"appMenu": v})))) }));
         }

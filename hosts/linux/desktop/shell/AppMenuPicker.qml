@@ -1,4 +1,4 @@
-// Settings › Appearance › Bar and dock › App menu: the five app menus as picture cards (Hearth, Centred, Tiles,
+// Settings › Appearance › Bar and dock › App menu: the app menus as picture cards (Hearth, Centred, Tiles,
 // Start screen, Classic). What opens with the Hearth flame, the Super key or the controller's Home button; search,
 // pins and recent items carry over. A component of its own so the coming Settings redesign can move it as it is.
 // Picking one writes only Settings.appMenu. Tiles and Classic are drawn for one full-width bar at the bottom, so
@@ -18,7 +18,9 @@ ColumnLayout {
         { value: "centred", label: "Centred", desc: "Pinned apps and Recommended, above the centred dock" },
         { value: "tiles", label: "Tiles", desc: "App list and live tiles in the corner of a full-width bar" },
         { value: "start", label: "Start screen", desc: "Full-screen live tiles; easiest with a controller" },
-        { value: "classic", label: "Classic", desc: "Two columns with your places; glassy, from the corner" }
+        { value: "classic", label: "Classic", desc: "Two columns with your places; glassy, from the corner" },
+        { value: "kickoff", label: "Categories", desc: "Your apps by kind, with places and power along the bottom" },
+        { value: "spot", label: "Search", desc: "One sheet in the middle: type to find anything" }
     ]
     function choose(v) {
         Settings.appMenu = v;
@@ -38,7 +40,7 @@ ColumnLayout {
     }
     GridLayout {
         Layout.fillWidth: true
-        columns: amp.width > 760 ? 5 : amp.width > 480 ? 3 : 2
+        columns: amp.width > 760 ? 4 : amp.width > 480 ? 3 : 2
         columnSpacing: 10
         rowSpacing: 10
         Repeater {
@@ -119,7 +121,7 @@ ColumnLayout {
                 Column { x: 7; y: 44; spacing: 3; Repeater { model: 2; delegate: Rectangle { width: 44; height: 4; radius: 2; color: Theme.panel3 } } } }
             Rectangle { visible: card.v === "centred"; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 4 } width: 56; height: 9; radius: 4; color: Theme.panel3 }
             // Tiles: rail + list + tiles from the corner of a bottom bar
-            Rectangle { visible: card.v === "tiles" || card.v === "classic"; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 9; color: Theme.panel3
+            Rectangle { visible: card.v === "tiles" || card.v === "classic" || card.v === "kickoff"; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 9; color: Theme.panel3
                 Rectangle { x: 2; y: 1.5; width: 6; height: 6; radius: 3; color: Theme.flame } }
             Rectangle { visible: card.v === "tiles"; x: 4; y: 10; width: parent.width * 0.7; height: parent.height - 22; radius: 3; color: Theme.panel2
                 Column { x: 5; y: 6; spacing: 4; Repeater { model: 6; delegate: Rectangle { width: 22; height: 4; radius: 2; color: Theme.panel3 } } }
@@ -128,6 +130,18 @@ ColumnLayout {
             Grid { visible: card.v === "start"; x: 8; y: 18; columns: 7; spacing: 3
                 Repeater { model: 21; delegate: Rectangle { width: 16; height: 16; color: ["#d9702a", "#2f7fbf", "#6b4fc8", "#1f9a8a", "#c8414b", "#2f9e57", "#c99316"][(index * 3) % 7] } } }
             Text { visible: card.v === "start"; x: 8; y: 3; text: "Start"; color: Theme.text; font.family: Theme.font; font.pixelSize: 10 }
+            // Categories: the kinds down the left, a grid beside them, a row along the bottom
+            Rectangle { visible: card.v === "kickoff"; x: 4; y: 12; width: parent.width * 0.62; height: parent.height - 24; radius: 4; color: Theme.panel2
+                Rectangle { x: 5; y: 5; width: parent.width - 10; height: 6; radius: 3; color: Theme.panel3 }
+                Column { x: 5; y: 17; spacing: 4; Repeater { model: 5; delegate: Rectangle { width: 24; height: 4; radius: 2; color: index === 0 ? Theme.accent : Theme.panel3 } } }
+                Grid { x: 38; y: 17; columns: 4; spacing: 4; Repeater { model: 12; delegate: Rectangle { width: 9; height: 9; radius: 2; color: Theme.accent; opacity: 0.4 + (index % 3) * 0.2 } } }
+                Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 5 } height: 5; radius: 2; color: Theme.panel3 } }
+            // Search: one sheet in the middle
+            Rectangle { visible: card.v === "spot"; anchors.centerIn: parent; width: parent.width * 0.7; height: parent.height * 0.62; radius: 8; color: Theme.panel2
+                Rectangle { x: 8; y: 8; width: 8; height: 8; radius: 4; color: "transparent"; border.color: Theme.text; border.width: 1.5 }
+                Rectangle { x: 22; y: 10; width: 40; height: 4; radius: 2; color: Theme.text }
+                Rectangle { x: 6; y: 23; width: parent.width - 12; height: 10; radius: 3; color: Theme.accent }
+                Column { x: 8; y: 39; spacing: 5; Repeater { model: 2; delegate: Rectangle { width: 52; height: 4; radius: 2; color: Theme.panel3 } } } }
             // Classic: two columns, glassy
             Rectangle { visible: card.v === "classic"; x: 4; y: 14; width: parent.width * 0.55; height: parent.height - 26; radius: 4
                 gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) } GradientStop { position: 1; color: Theme.panel2 } }

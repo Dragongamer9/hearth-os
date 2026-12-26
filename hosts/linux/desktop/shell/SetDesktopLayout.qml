@@ -288,7 +288,7 @@ SetPage {
                 title: "The whole desktop"
                 SetDropdown {
                     inset: true; title: "App menu"; boxWidth: 170
-                    options: [{ value: "", label: "Hearth" }, { value: "start", label: "Start menu" }, { value: "centred", label: "Centred" }, { value: "tiles", label: "Tiles" }, { value: "classic", label: "Classic" }]
+                    options: [{ value: "", label: "Hearth" }, { value: "start", label: "Start menu" }, { value: "centred", label: "Centred" }, { value: "tiles", label: "Tiles" }, { value: "classic", label: "Classic" }, { value: "kickoff", label: "Categories" }, { value: "spot", label: "Search" }]
                     current: page.d.appMenu || ""
                     onChosen: v => page.change(dd => { dd.desktop = dd.desktop || {}; dd.desktop.appMenu = v; })
                 }

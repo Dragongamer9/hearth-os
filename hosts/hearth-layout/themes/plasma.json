@@ -12,7 +12,7 @@
       "barLayout": "one",
       "barEdge": "bottom",
       "dockFloat": "off",
-      "appMenu": "classic",
+      "appMenu": "kickoff",
       "barStyle": "bar",
       "clockAt": "end"
     },

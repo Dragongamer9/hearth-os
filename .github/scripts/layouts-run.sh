@@ -108,7 +108,12 @@ run_themes() {
   for t in windows11 macos gnome plasma; do
     hearth-layout theme try "$t" >/dev/null 2>&1 || err "themes: try $t failed"
     sleep 6; shot "themes-2-$t"
-    ipc launcher toggle; sleep 3; shot "themes-4-$t-menu"; ipc launcher toggle; sleep 1; ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1
+    ipc launcher toggle; sleep 3; shot "themes-4-$t-menu"
+    case "$t" in macos | plasma) wtype "no" 2>/dev/null; sleep 3; shot "themes-7-$t-search"; wtype -k Escape 2>/dev/null; sleep 1 ;; esac
+    ipc launcher toggle; sleep 1
+    [ "$t" = gnome ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc overview toggle; sleep 4; shot "themes-8-$t-overview"; ipc overview toggle; pkill -x foot; sleep 1; }
+    [ "$t" = windows11 ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc snap toggle; sleep 2; shot "themes-9-$t-snap"; ipc snap toggle; pkill -x foot; sleep 1; }
+    ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1
     [ "$t" = windows11 ] && { hearth-layout theme keep >/dev/null 2>&1; ipc settings page bar-dock; sleep 5; shot "themes-5-$t-window"; ipc settings close; sleep 1; hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; }
     [ "$t" = plasma ] && sleep 20 || hearth-layout theme back >/dev/null 2>&1
     sleep 3
@@ -120,7 +125,7 @@ run_themes() {
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes' "$OUT/themes-shell.log" | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|MenuKickoff|MenuSpot|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image

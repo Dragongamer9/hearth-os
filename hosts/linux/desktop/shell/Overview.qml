@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 
 PanelWindow {
     id: ov
@@ -36,13 +37,29 @@ PanelWindow {
     readonly property var wins: (WinList.toplevels ? WinList.toplevels.values : [])
         .filter(t => !/quickshell|hearth-(launcher|overview)/i.test(t.appId || "") && (t.title || t.appId))
     readonly property var shownWins: query === "" ? wins : wins.filter(t => (String(t.title || "") + " " + String(t.appId || "")).toLowerCase().indexOf(query.toLowerCase()) >= 0)
+    // The GNOME theme (docs/mockups/whole-themes/gnome-1-overview): the desktop with its own wallpaper, the next and the
+    // previous one at the sides, each window with its app's icon on its lower edge; a plain grey behind it all.
+    readonly property bool gnome: Settings.theme === "gnome"
+    readonly property string wall: {
+        const f = Theme.wall;
+        return f.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + f.slice(8) + ".jpg") : f.startsWith("/") ? "file://" + f : "";
+    }
+    component Wall: Item {
+        property real rad: 26
+        anchors.fill: parent
+        visible: ov.gnome && ov.wall !== ""
+        ClippingRectangle {
+            anchors.fill: parent; radius: parent.rad; color: Theme.bg2
+            Image { anchors.fill: parent; source: ov.gnome && ov.shown ? ov.wall : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1600 }
+        }
+    }
     readonly property var dash: (DeskState.pins || []).slice(0, 10).map(id => AppIcons.entryFor(id)).filter(e => !!e)
 
     Loader { id: deskData; active: ov.shown; visible: false; source: "DeskSwitcher.qml" }
     readonly property int deskCount: deskData.item ? deskData.item.sets.length : 1
     readonly property int deskAt: deskData.item ? Math.max(0, deskData.item.activeIndex) : 0
 
-    Rectangle { anchors.fill: parent; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.98) }
+    Rectangle { anchors.fill: parent; color: ov.gnome ? (Theme.dark ? "#2c2c30" : "#d8d8dc") : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.98) }
     MouseArea { anchors.fill: parent; onClicked: ov.close() }
 
     Item {
@@ -65,8 +82,8 @@ PanelWindow {
     // ---- "Type to search"
     Rectangle {
         id: search
-        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 66 }
-        width: Math.min(600, parent.width - 80); height: 46
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: ov.gnome ? 18 : 66 }
+        width: Math.min(ov.gnome ? 440 : 600, parent.width - 80); height: 46
         radius: Theme.r(23)
         color: Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.9)
         border.color: ov.query !== "" ? Theme.accent : Theme.line
@@ -81,26 +98,29 @@ PanelWindow {
     // ---- the previous and the next desktops, at the sides
     Rectangle {
         visible: ov.deskAt > 0
-        anchors { right: stage.left; rightMargin: 30; verticalCenter: stage.verticalCenter }
-        width: 220; height: stage.height * 0.8; radius: Theme.r(18)
+        anchors { right: stage.left; rightMargin: ov.gnome ? 105 : 30; verticalCenter: stage.verticalCenter }
+        width: ov.gnome ? stage.width : 220; height: stage.height * (ov.gnome ? 1 : 0.8); radius: ov.gnome ? 26 : Theme.r(18)
         color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.35)
+        Wall {}
         MouseArea { anchors.fill: parent; onClicked: if (deskData.item) deskData.item.go(ov.deskAt - 1) }
     }
     Rectangle {
         visible: ov.deskAt < ov.deskCount - 1
-        anchors { left: stage.right; leftMargin: 30; verticalCenter: stage.verticalCenter }
-        width: 220; height: stage.height * 0.8; radius: Theme.r(18)
+        anchors { left: stage.right; leftMargin: ov.gnome ? 105 : 30; verticalCenter: stage.verticalCenter }
+        width: ov.gnome ? stage.width : 220; height: stage.height * (ov.gnome ? 1 : 0.8); radius: ov.gnome ? 26 : Theme.r(18)
         color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.35)
+        Wall {}
         MouseArea { anchors.fill: parent; onClicked: if (deskData.item) deskData.item.go(ov.deskAt + 1) }
     }
 
     // ---- the desktop you're on, shrunk: its windows side by side, their names under them
     Rectangle {
         id: stage
-        anchors { horizontalCenter: parent.horizontalCenter; top: search.bottom; topMargin: 40; bottom: dashBox.top; bottomMargin: 30 }
-        width: Math.min(parent.width - 500, height * 1.6)
-        radius: Theme.r(24)
+        anchors { horizontalCenter: parent.horizontalCenter; top: search.bottom; topMargin: ov.gnome ? 52 : 40; bottom: dashBox.top; bottomMargin: ov.gnome ? 90 : 30 }
+        width: ov.gnome && ov.screen ? Math.min(parent.width - 420, height * ov.screen.width / ov.screen.height) : Math.min(parent.width - 500, height * 1.6)
+        radius: ov.gnome ? 26 : Theme.r(24)
         color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.45)
+        Wall {}
         MouseArea { anchors.fill: parent; onClicked: ov.close() }
         Flow {
             id: flow
@@ -127,10 +147,20 @@ PanelWindow {
                             color: Theme.panel
                             Text { anchors.centerIn: parent; width: parent.width - 30; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: card.modelData.title || ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
                         }
-                        AppIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: 20; size: 64; appId: card.modelData.appId || ""; icon: "" }
+                        // the window itself, where the compositor can give its picture (Firebox)
+                        Loader {
+                            anchors { fill: parent; margins: 1 }
+                            active: ov.shown && !WinList.bridged
+                            sourceComponent: ScreencopyView { captureSource: card.modelData; live: false; constraintSize: Qt.size(flow.cardW, flow.cardW * 0.66) }
+                            id: pic
+                            readonly property bool shows: !!item && item.hasContent === true
+                            visible: shows
+                        }
+                        AppIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: ov.gnome ? parent.height / 2 - 4 : 20; visible: ov.gnome || !pic.shows; size: ov.gnome ? 56 : 64; appId: card.modelData.appId || ""; icon: "" }
                         MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { card.modelData.activate(); ov.close(); } }
                     }
                     Text {
+                        visible: !ov.gnome
                         readonly property var e: AppIcons.entryFor(card.modelData.appId)
                         text: e ? String(e.name) : String(card.modelData.appId || card.modelData.title || "")
                         color: Theme.muted; font.family: Theme.font; font.pixelSize: 14
@@ -145,27 +175,29 @@ PanelWindow {
     Rectangle {
         id: dashBox
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 26 }
-        width: dashRow.implicitWidth + 24; height: 76
-        radius: Theme.r(20)
-        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.85)
-        border.color: Theme.line
+        width: dashRow.implicitWidth + (ov.gnome ? 36 : 24); height: ov.gnome ? 88 : 76
+        radius: ov.gnome ? 30 : Theme.r(20)
+        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, ov.gnome ? 1 : 0.85)
+        border.width: ov.gnome ? 0 : 1; border.color: Theme.line
         Row {
             id: dashRow
             anchors.centerIn: parent
-            spacing: 8
+            spacing: ov.gnome ? 15 : 8
             Repeater {
                 model: ov.dash
                 Rectangle {
                     required property var modelData
-                    width: 56; height: 56; radius: Theme.r(14)
+                    width: ov.gnome ? 64 : 56; height: width; radius: Theme.r(14)
                     color: da.containsMouse ? Theme.panel3 : "transparent"
-                    AppIcon { anchors.centerIn: parent; size: 44; appId: parent.modelData.id || ""; icon: parent.modelData.icon || "" }
+                    readonly property bool open: ov.wins.some(t => { const e = AppIcons.entryFor(t.appId); return !!e && e.id === modelData.id; })
+                    Rectangle { visible: ov.gnome && parent.open; anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 4 } width: 5; height: 5; radius: 2.5; color: Theme.text }
+                    AppIcon { anchors.centerIn: parent; size: ov.gnome ? 60 : 44; appId: parent.modelData.id || ""; icon: parent.modelData.icon || "" }
                     MouseArea { id: da; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { parent.modelData.execute(); ov.close(); } }
                 }
             }
             Rectangle { visible: ov.dash.length > 0; width: 1; height: 44; color: Theme.line; anchors.verticalCenter: parent.verticalCenter }
             Rectangle {
-                width: 56; height: 56; radius: Theme.r(14)
+                width: ov.gnome ? 64 : 56; height: width; radius: Theme.r(14)
                 color: ga.containsMouse ? Theme.panel3 : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06)
                 Icon { anchors.centerIn: parent; name: "grid"; size: 26 }
                 MouseArea { id: ga; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ov.close(); ov.searchRequested(""); } }
