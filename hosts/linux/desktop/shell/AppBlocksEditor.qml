@@ -577,7 +577,7 @@ Item {
                     spacing: 10
                     SayBox {
                         id: sayBox
-                        onLeft: if (ed.ab) ed.ab.focusEditKeys()
+                        onEscaped: if (ed.ab) ed.ab.focusEditKeys()
                         width: parent.width; height: implicitHeight
                         hint: "“make the sidebar wider” · “take the status bar away”"
                         context: () => L.sayContext(ed.ab.appName, ed.canvasList().filter(q => !q.pane), ed.lib.map(b => { const pn = b.id.indexOf("pane:") === 0 ? ed.ab.paneOf(b.id.slice(5)) : null; return Object.assign({ part: pn && pn.part ? pn.part : "" }, b); }), ed.ew, ed.eh)
