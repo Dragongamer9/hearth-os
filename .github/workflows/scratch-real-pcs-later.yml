@@ -12,8 +12,8 @@ jobs:
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 170
-    strategy: { fail-fast: false, matrix: { test: [79-screen-back], mantel: [today, before] } }
-    name: "${{ matrix.test }}, Mantel ${{ matrix.mantel }}"
+    strategy: { fail-fast: false, matrix: { test: [79-screen-back], tries: ['std', 'virtio', 'std:windows'] } }
+    name: "${{ matrix.test }}, ${{ matrix.tries }}"
     steps:
       - uses: actions/checkout@v4
       - name: That run's system, with this branch's own programs in it
@@ -25,8 +25,8 @@ jobs:
           for m in init services/hearth-sys devices/sendlogs; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target; done
           cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
           sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
-          # Mantel as it is on this branch; and as it was before, where the screen test has to notice what was wrong.
-          [ ${{ matrix.mantel }} = before ] || sudo cp hosts/linux/desktop/shell/*.qml $r/usr/share/nimbus/desktop/shell/
+          # Mantel as it is on this branch (run 51973371143 had it as it was before, too: 23 things wrong).
+          sudo cp hosts/linux/desktop/shell/*.qml $r/usr/share/nimbus/desktop/shell/
           sudo install -m644 $s/devices/stick-logs.service $r/etc/hearth/services/
           sudo install -m755 $s/session/hearth-stage $s/session/hearth-stage-screens $s/session/hearth-greeter-start $r/usr/libexec/hearth/
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI
@@ -36,13 +36,13 @@ jobs:
           sudo install -Dm644 tp/test_power.ko "$r/lib/modules/$rel/extra/test_power.ko"; echo 'extra/test_power.ko:' | sudo tee -a "$r/lib/modules/$rel/modules.dep" >/dev/null
           (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; df -h . | tail -1
       - name: In virtual PCs
-        env: { SOAK_ROUNDS: '6', SCREEN_TRIES: "${{ matrix.mantel == 'before' && 'std:windows' || 'std virtio std:windows' }}" }
+        env: { SOAK_ROUNDS: '6', SCREEN_TRIES: "${{ matrix.tries }}" }
         run: |
           n=${{ matrix.test }}
           if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-900)"; else touch failed; cat "$n.log"; grep -E 'WRONG|FAILED|NO DRIVER' "$n.log" | cut -c1-900 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; grep -aE -A14 'Directory for|bytes, beginning' "$n.log" | cat -v | cut -c1-300 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, the log::/"; echo; tail -45 "$n.log" | cat -v | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
-          grep -aE 'black|back|WRONG|----|launcher opened|not counted|stands still|STILL|differs|: ' "$n.log" | grep -avE 'on it:|made ' | cat -v | cut -c1-420 > look.txt; split -l 22 look.txt look-; for f in look-*; do awk 'BEGIN{ORS="%0A"} {print}' "$f" | sed "s/^/::notice title=The screen::/"; echo; done
+          grep -aE 'black|back|WRONG|----|launcher opened|not counted|stands still|STILL|differs|: ' "$n.log" | grep -aE '^\[ *[0-9]+ s\]|screen back' | grep -avE 'on it:|made |QEMU has no' | cat -v | cut -c1-420 > look.txt; split -l 34 look.txt look-; for f in look-*; do awk 'BEGIN{ORS="%0A"} {print}' "$f" | sed "s/^/::notice title=The screen::/"; echo; done
           grep -E '^\[ *[0-9]+ s\]' "$n.log" | grep -v picture | cut -c1-420 | tail -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo; [ ! -e failed ]
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "real-pcs-later-${{ matrix.test }}-${{ matrix.mantel }}", path: "*.log\n*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 9)
+        with: { name: "real-pcs-later-${{ matrix.test }}-${{ strategy.job-index }}", path: "*.log\n*.png", if-no-files-found: ignore, retention-days: 7 }
+# (tried again by changing this number: 10)

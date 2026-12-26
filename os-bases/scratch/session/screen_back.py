@@ -89,6 +89,31 @@ def why_still(name):
     time.sleep(1)
 
 
+def ipc(words):
+    return pc.run(as_me('LC_ALL=C.UTF-8 timeout 8 hearth-mantel-ipc call ' + words + ' 2>/dev/null'))[0].strip()
+
+
+def menu_open():
+    return '"launcher":{"shown":true' in ipc('focus state').replace(' ', '')
+
+
+def esc(name):
+    """Esc closes the menu. When it doesn't: was it slow, or does the menu not have the keyboard?"""
+    pc.key('esc')
+    t = time.time()
+    while time.time() - t < 8 and menu_open():
+        time.sleep(0.3)
+    took, still = time.time() - t, menu_open()
+    if still:
+        pc.type('q')
+        time.sleep(3)
+        say('  STILL %s: a letter typed then: %s' % (name, ipc('focus state')))
+    check('%s: Esc closes the menu (%.1f s)' % (name, took), not still)
+    if still:
+        ipc('launcher close')
+    time.sleep(1.5)
+
+
 def lit(name, limit=20):
     """How many seconds until the desktop is on the screen and alive: the launcher opens there. A card that kept its memory may show
     an old picture that nobody draws any more. None when it stays black or still."""
@@ -100,10 +125,13 @@ def lit(name, limit=20):
             pc.key('meta_l')
             time.sleep(2.5)
             b = look(name + '-launcher')[1]
-            pc.key('esc')
-            time.sleep(1.5)
             moved = differ(a, b)
             say('  %s: %.0f %% of the screen changed when the launcher opened' % (name, moved * 100))
+            if moved > 0.03:
+                esc(name)
+            else:
+                pc.key('esc')
+                time.sleep(1.5)
             if moved > 0.03:
                 return took
             why = 'a picture that stands still'
@@ -179,10 +207,6 @@ def asleep(wm, n):
     return True
 
 
-def ipc(words):
-    return pc.run(as_me('LC_ALL=C.UTF-8 timeout 8 hearth-mantel-ipc call ' + words + ' 2>/dev/null'))[0].strip()
-
-
 def locked():
     return '"locked":true' in ipc('lock state').replace(' ', '')
 
@@ -228,7 +252,7 @@ def mantel():
 
 
 KINDS = (  # what, how it's opened, how it's closed
-    ('the menu', lambda: pc.key('meta_l'), lambda: pc.key('esc')),
+    ('the menu', lambda: pc.key('meta_l'), lambda: esc('the menu')),
     ('quick settings', lambda: ipc('quick toggle'), lambda: ipc('quick toggle')),
     ('the power menu', lambda: pc.key('ctrl-alt-delete'), lambda: pc.key('esc')),
     ('a notification', lambda: pc.run(as_me('notify-send -u critical -t 0 -a Test "Still here" "A message that stays until it is read"')), lambda: ipc('notify unpopAll')),
