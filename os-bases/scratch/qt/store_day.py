@@ -147,23 +147,25 @@ def electron(d):
         run = 'pgrep -u chris -f mount_.*type=renderer'
         d.pc.key('ret')
         d.check('its Open opens it', pc.until(run, 60, 2), root(d, 'ps -u chris -o args= | tail -8')[0])
-        root(d, 'pkill -u chris -f hearth-store-app; sleep 1')      # (the Store's own page names it too)
+        own = ('New chat', 'Reverse Eng', 'Habitat', 'Agent Desktop')      # (words of its own: the Store's page behind it names it too)
         seen = False
         for _ in range(8):
             time.sleep(6)
             pc.see('pages/cc')
-            seen = pc.shows('Command Center', 'Claude', 'ChatGPT', 'team') and not pc.shows('failed to start', 'ERR_')
-            if pc.words.strip() and (seen or pc.shows('failed to start')):
+            seen = pc.shows(*own)
+            if seen or pc.shows('failed to start'):
                 break
         d.shot('command-center-open')
         if not seen:      # what it says itself, and which way of opening it shows its window
             d.say('the PC then: ' + root(d, 'free -m | sed -n 2p; df -h /tmp /dev/shm /home | tail -3; ls -la /home/chris/.config | tail -5')[0].replace('\n', ' / '))
-            for n, w in (('wayland', '--enable-logging=stderr --v=0'), ('x11', '--ozone-platform=x11'), ('no-gpu', '--disable-gpu')):
-                root(d, 'pkill -u chris -f mount_; sleep 4')
-                d.opened('sh', '-c', '"ELECTRON_ENABLE_LOGGING=1 exec %s/*.AppImage %s > /tmp/cc-%s.log 2>&1"' % (f, w, n))
+            root(d, 'cd /tmp && rm -rf squashfs-root && %s/*.AppImage --appimage-extract >/dev/null 2>&1; sed "s/show: false,/show: true ,/g" -i squashfs-root/resources/app.asar; chmod -R a+rX squashfs-root' % f, 200)
+            for n, w in (('again', f + '/*.AppImage'), ('x11', f + '/*.AppImage --ozone-platform=x11'), ('shown-at-once', '/tmp/squashfs-root/AppRun')):
+                root(d, 'pkill -u chris -f mount_; pkill -u chris -f squashfs-root; sleep 4')
+                d.opened('sh', '-c', '"ELECTRON_ENABLE_LOGGING=1 exec %s > /tmp/cc-%s.log 2>&1"' % (w, n))
                 time.sleep(30)
                 d.shot('command-center-' + n)
-                d.say('%s: its window shows: %s | %s' % (n, pc.shows('Command Center', 'Claude', 'ChatGPT', 'team'), root(d, 'grep -vE "GetVSync|dbus/" /tmp/cc-%s.log | tail -c 800' % n)[0].replace('\n', ' ')))
+                d.say('%s: its window shows: %s | %s' % (n, pc.shows(*own), root(d, 'grep -vE "GetVSync|dbus/|Content Security" /tmp/cc-%s.log | cut -c1-300 | tail -c 700' % n)[0].replace('\n', ' ')))
+            root(d, 'pkill -u chris -f squashfs-root')
         d.check('with its window', seen, pc.words[:300])
         root(d, 'pkill -u chris -f mount_')
 
