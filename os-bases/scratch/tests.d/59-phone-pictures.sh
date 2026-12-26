@@ -3,7 +3,7 @@
 # file: the same size, the same way up, the same picture. The pictures are other projects' own test files, fetched for this.   59-phone-pictures.sh OUT
 set -euo pipefail
 out="$(realpath "$1")"; r="$out/root"; w="$(mktemp -d)"
-sudo apt-get install -y -qq libheif-examples python3-pil >/dev/null
+sudo apt-get install -y -qq libheif-examples libheif-plugin-libde265 python3-pil >/dev/null
 get() { curl -fsSL --retry 3 -o "$w/$1" "$2" && echo "$3  $w/$1" | sha256sum -c --quiet -; }
 get phone.heic https://raw.githubusercontent.com/drewnoakes/metadata-extractor-images/main/heic/IMG_1034.heic f40b97f76a281c56e90b502762ef66ff9d34ea61696c8350257b5dc6a8797e0d
 get pug.heic https://raw.githubusercontent.com/bigcat88/pillow_heif/master/tests/images/heif_other/pug.heic 1ddce96766efbfa0f6bdf634bdab26bdeff831393df8d67f4cdc7b7a7afebc67

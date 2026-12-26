@@ -240,6 +240,18 @@ fn follow(say: &Sender<Say>) -> Result<(), String> {
         let _ = say.send(Say { text, cuts });
     };
     tell("Screen reader on".into(), false);
+    // Programs that were open already (the desktop itself) join only now. Qt asks once what is listened for and only then starts listening for
+    // changes (6.8.3, AtSpiAdaptor's constructor): what was asked for in between it never hears of, and it stays silent for good. Asked for
+    // again a little later, it looks again. (Asking twice sends nothing twice.)
+    let again = bus.0.clone();
+    std::thread::spawn(move || {
+        for wait in [1, 2, 5] {
+            std::thread::sleep(Duration::from_secs(wait));
+            if again.call_method(Some("org.a11y.atspi.Registry"), "/org/a11y/atspi/registry", Some("org.a11y.atspi.Registry"), "RegisterEvent", &("focus:", Vec::<String>::new(), "")).is_err() {
+                let _ = again.call_method(Some("org.a11y.atspi.Registry"), "/org/a11y/atspi/registry", Some("org.a11y.atspi.Registry"), "RegisterEvent", &("focus:",));
+            }
+        }
+    });
     // Who has the keyboard: (program, place, what it is), and where its text cursor was.
     let mut focus = (String::new(), String::new(), String::new());
     let (mut at, mut typed, mut last) = (0i32, Instant::now(), String::new());

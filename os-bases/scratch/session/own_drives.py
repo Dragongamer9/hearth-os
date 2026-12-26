@@ -275,7 +275,7 @@ def try_stick():
     quiet = [l.split()[1] for l in pc.run('grep "^stick " /usr/share/hearth/checks/services.list')[0].splitlines()]
     if check('the list of services that stay off here is in the system', len(quiet) > 10, quiet):
         t = pc.run('for u in %s; do if [ -e /usr/lib/systemd/system/$u ]; then echo "$u $(systemctl is-active $u)"; systemctl start $u; sleep 0.5; echo "$u $(systemctl is-active $u) $(systemctl is-failed $u)"; fi; done; hearth-diskguard status 2>/dev/null; '
-                   'python3 /usr/libexec/nimbus/hearth-memory swapfile 1; ls /var/lib/swap /var/lib/hearth/space-reserve 2>&1' % ' '.join(quiet), 120)[0]
+                   'python3 /usr/libexec/nimbus/hearth-memory swapfile 1; ls /var/lib/swap /var/lib/hearth/space-reserve 2>&1' % ' '.join(quiet), 120)[0] + '\n'
         t += pc.run(as_me('for u in %s; do if [ -e /usr/lib/systemd/user/$u ]; then echo "$u $(systemctl --user is-active $u)"; systemctl --user start $u; sleep 0.5; echo "$u $(systemctl --user is-active $u) $(systemctl --user is-failed $u)"; fi; done' % ' '.join(quiet)), 120)[0]
         said = [l.split() for l in t.splitlines() if '.service ' in l]
         check('and none of them runs from the stick, asked for or not', len(said) == 2 * len(quiet) and all(w[1] == 'inactive' and 'failed' not in w for w in said), t.replace('\n', ' | '))
