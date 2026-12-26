@@ -44,6 +44,8 @@ pub enum Msg {
     Did(run::Output),
     K(KMsg),
     ReduceMotion(bool),
+    /// Firebox's window animations: off | fast | normal | slow
+    WindowAnimations(&'static str),
     Emoji,
 }
 
@@ -151,6 +153,10 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::ReduceMotion(on) => {
             let cmd = sh.desktop_cmd(json!({"reduceMotion": on}));
+            return Task::perform(run::spawn(cmd), Msg::Did);
+        }
+        Msg::WindowAnimations(v) => {
+            let cmd = sh.desktop_cmd(json!({"windowAnimations": v}));
             return Task::perform(run::spawn(cmd), Msg::Did);
         }
         Msg::Emoji => run::detached(&["hearth-emoji"]),
@@ -327,6 +333,19 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
     c = c.push(head(&p, "Motion"));
     let rm = a.sh.d_bool("reduceMotion", false);
     c = c.push(irow(&p, Ic::Motion, "Reduce motion", "Still wallpapers and fewer animations (animated ones also hold still on battery and behind fullscreen games)", switch(&p, rm, Some(Msg::ReduceMotion(!rm)))));
+    // Firebox's own (hosts/firebox/src/motion.c); an older Firebox and stock labwc have none
+    let anim_here = std::env::var("FIREBOX_MOTION").is_ok_and(|v| v == "1");
+    let wa = a.sh.d_str("windowAnimations");
+    let wa = if ["off", "fast", "slow"].contains(&wa.as_str()) { wa } else { "normal".to_string() };
+    let wsub = if !anim_here {
+        "Needs the newest Firebox: update Session in the Hearth Store, then sign out and in"
+    } else if rm {
+        "Off while Reduce motion is on. Your choice here is kept"
+    } else {
+        "How windows open, close, minimize and snap into place"
+    };
+    let wcan = anim_here && !rm;
+    c = c.push(irow_if(&p, wcan, Ic::Motion, "Window animations", wsub, seg(&p, [("Off", "off"), ("Fast", "fast"), ("Normal", "normal"), ("Slow", "slow")].iter().map(|(l, v)| (l.to_string(), wa == *v, wcan.then_some(Msg::WindowAnimations(*v)))).collect())));
     c = c.push(head(&p, "More"));
     // Controller look in Settings: gone with the controller look (the owner, Dec 5, 2026: "remove the controller look
     // from all the apps they just suck"); a controller still moves around this look.

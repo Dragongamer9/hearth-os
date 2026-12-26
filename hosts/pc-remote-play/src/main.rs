@@ -181,6 +181,12 @@ pub struct App {
     pub still: Option<image::Handle>,
     pub stats: Stats,
     pub bar: bool,
+    /// The bar was asked for (Guide, or Ctrl+Alt+Shift+Q): this device's mouse is let go and shown until it closes.
+    pub bar_asked: bool,
+    /// What the PC says about its pointer (stream::Event::Pointer).
+    pub pc_game: Option<bool>,
+    /// What's played is the PC's desktop (Auto starts as Desktop there, as Games in a game).
+    pub desktop: bool,
     pub bar_gen: u64,
     pub stats_on: bool,
     pub menu: bool,
@@ -258,6 +264,7 @@ pub enum Msg {
     SearchToggle,
     Keyboard,
     MouseToggle,
+    MousePlace(Option<prp::grab::Place>),
     MicToggle,
     StatsToggle,
     TouchToggle,
@@ -474,6 +481,9 @@ impl App {
             stats: Stats::default(),
             bar: true,
             bar_gen: 0,
+            bar_asked: false,
+            pc_game: None,
+            desktop: true,
             stats_on: false,
             menu: false,
             menu_focus: 0,
@@ -729,6 +739,37 @@ fn step_tab(a: &mut App, d: i32) -> Task<Msg> {
     go(a, order[n])
 }
 
+/// The mouse plays as in a game now: Games always, Auto while a game has the mouse on the PC (or, when the PC can't
+/// tell, whenever a game was started rather than the desktop), Desktop never.
+fn games_mouse(pref: &str, pc_game: Option<bool>, desktop: bool) -> bool {
+    match pref {
+        "games" => true,
+        "desktop" => false,
+        _ => pc_game.unwrap_or(!desktop),
+    }
+}
+
+fn games_now(a: &App) -> bool {
+    games_mouse(&a.prefs.mouse, a.pc_game, a.desktop)
+}
+
+/// update(), then the mouse is held or let go to match (a game, the guide, the bar, the stream's end).
+fn update_and_mouse(a: &mut App, m: Msg) -> Task<Msg> {
+    let t = update(a, m);
+    let on = a.page == Page::Stream && a.mouse_on && !a.menu && !a.bar_asked;
+    prp::grab::hold(on && games_now(a));
+    if on && prp::grab::ask_once() {
+        return Task::batch([t, window::latest().and_then(|id| window::run(id, |w| prp::grab::place_of(w))).map(Msg::MousePlace)]);
+    }
+    t
+}
+
+/// The bar, asked for: this device's mouse comes with it, and it stays while the mouse moves.
+fn ask_bar(a: &mut App) -> Task<Msg> {
+    a.bar_asked = true;
+    show_bar(a)
+}
+
 fn show_bar(a: &mut App) -> Task<Msg> {
     a.bar = true;
     a.bar_gen += 1;
@@ -768,6 +809,8 @@ fn play(a: &mut App, what: What, full: bool) -> Task<Msg> {
         prefer_builtin: a.ally,
     };
     a.conn = Some(Conn { pc: d.name.clone(), game, lan: d.lan, waking: asleep, found: None, paired: None, pin: None, starting: 0, picture: None, since: Instant::now() });
+    a.desktop = ask.what == What::Desktop;
+    a.pc_game = None;
     a.ask = Some(ask.clone());
     a.stats = Stats::default();
     a.frame = None;
@@ -891,8 +934,14 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
             }
             Task::none()
         }
+        SEv::Pointer(g) => {
+            a.pc_game = g;
+            Task::none()
+        }
         SEv::Started => {
             a.page = Page::Stream;
+            a.bar_asked = false;
+            a.last_pos = None;
             a.menu = false;
             if a.ally {
                 Task::none()
@@ -947,7 +996,9 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
                     a.menu_focus = 0;
                     stream::set_menu_open(a.menu);
                     if !a.ally {
-                        return show_bar(a);
+                        a.menu = false;
+                        stream::set_menu_open(false);
+                        return update(a, Msg::Menu);
                     }
                 }
                 Nav::Up if a.menu => a.menu_focus = a.menu_focus.saturating_sub(1),
@@ -1012,16 +1063,30 @@ fn forward(a: &mut App, e: iced::Event) -> Task<Msg> {
         return Task::none();
     }
     let (w, h) = (a.size.0.max(1.0), a.size.1.max(1.0));
+    // The bar he asked for: the mouse is his here. Moving keeps the bar; a click on the picture goes back to the game.
+    if a.bar_asked && matches!(e, iced::Event::Mouse(_)) {
+        return match e {
+            iced::Event::Mouse(M::CursorMoved { position }) => {
+                a.last_pos = Some((position.x, position.y));
+                show_bar(a)
+            }
+            iced::Event::Mouse(M::ButtonReleased(_)) if a.last_pos.map(|p| p.1 < h - 150.0).unwrap_or(false) => update(a, Msg::Menu),
+            _ => Task::none(),
+        };
+    }
     let at = |x: f32, y: f32| S::MouseAt { x: x.clamp(0.0, w) as i16, y: y.clamp(0.0, h) as i16, w: w as i16, h: h as i16 };
     match e {
         iced::Event::Mouse(M::CursorMoved { position }) => {
             if !a.ally && position.y < 90.0 && !a.bar {
                 let t = show_bar(a);
-                if a.mouse_on { stream::send(at(position.x, position.y)); }
+                if a.mouse_on && !games_now(a) { stream::send(at(position.x, position.y)); }
+                a.last_pos = Some((position.x, position.y));
                 return t;
             }
             if a.mouse_on {
-                if a.prefs.mouse == "games" {
+                if prp::grab::held() {
+                    // its movement already goes to the PC (grab.rs)
+                } else if games_now(a) {
                     if let Some((lx, ly)) = a.last_pos {
                         stream::send(S::MouseMove { dx: (position.x - lx) as i16, dy: (position.y - ly) as i16 });
                     }
@@ -1534,6 +1599,12 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             hearth_ui::run::open_keyboard();
             Task::none()
         }
+        Msg::MousePlace(p) => {
+            if let Some(p) = p {
+                prp::grab::start(p);
+            }
+            Task::none()
+        }
         Msg::MouseToggle => {
             a.mouse_on = !a.mouse_on;
             Task::none()
@@ -1565,11 +1636,12 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.menu_focus = 0;
                 stream::set_menu_open(a.menu);
                 Task::none()
-            } else if a.bar {
+            } else if a.bar_asked {
+                a.bar_asked = false;
                 a.bar = false;
                 Task::none()
             } else {
-                show_bar(a)
+                ask_bar(a)
             }
         }
         Msg::FullScreen => {
@@ -1577,8 +1649,11 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             set_full(a, on)
         }
         Msg::BarHide(g) => {
-            if g == a.bar_gen && !a.stats_on {
-                a.bar = false;
+            if g == a.bar_gen {
+                a.bar_asked = false;
+                if !a.stats_on {
+                    a.bar = false;
+                }
             }
             Task::none()
         }
@@ -1716,7 +1791,7 @@ fn main() -> iced::Result {
     if ally {
         w.fullscreen = true;
     }
-    iced::application(App::new, update, view)
+    iced::application(App::new, update_and_mouse, view)
         .title("Hearth PC Remote Play")
         .subscription(subscription)
         .theme(theme)
@@ -1728,13 +1803,27 @@ fn main() -> iced::Result {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn auto_follows_what_the_pc_is_doing() {
+        // The owner, Dec 24: "the auto switch on the mouse dosnt work for desktop and game" (it was always the desktop's).
+        use super::games_mouse as g;
+        assert!(!g("auto", None, true), "the desktop: moves as on the PC");
+        assert!(g("auto", None, false), "a game was started, and the PC can't tell");
+        assert!(g("auto", Some(true), true), "a game opened from the desktop took the mouse");
+        assert!(!g("auto", Some(false), false), "the game's menu shows the pointer");
+        assert!(g("games", Some(false), true) && !g("desktop", Some(true), false), "his own choice always wins");
+        let src = include_str!("main.rs");
+        assert!(src.contains("prp::grab::hold(on && games_now(a));") && src.contains("a.mouse_on && !a.menu && !a.bar_asked"));
+    }
+
+    #[test]
     fn this_devices_pointer_hides_over_the_picture_while_the_mouse_plays() {
         // The owner, Dec 11: two pointers (the laptop's and the PC's in the picture).
         assert!(crate::desk::hide_pointer(true));
         assert!(!crate::desk::hide_pointer(false));
         let src = include_str!("desk.rs");
-        assert!(src.contains("vec![over_picture(picture, a.mouse_on)]"));
-        assert!(include_str!("ally.rs").contains("crate::desk::over_picture(picture, a.mouse_on)"));
+        // and comes back while the guide (or the bar he asked for) is open (the owner, Dec 24)
+        assert!(src.contains("vec![over_picture(picture, a.mouse_on && !a.menu && !a.bar_asked)]"));
+        assert!(include_str!("ally.rs").contains("crate::desk::over_picture(picture, a.mouse_on && !a.menu && !a.bar_asked)"));
     }
 
     #[test]

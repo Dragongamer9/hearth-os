@@ -15,7 +15,7 @@ home has "Looking for other apps? Open App store").
 
 ## How an app is installed
 
-On every app's page: **Installs as: AppImage in your home folder**. No password, no restart, nothing on the system.
+On its page: **Installs as: AppImage in your home folder** (a .deb app: below). No password, no restart, nothing on the system.
 
 | What | Where |
 |---|---|
@@ -42,6 +42,29 @@ On every app's page: **Installs as: AppImage in your home folder**. No password,
 Why AppImages and not .rpm, system extensions or Flatpaks: rpm-ostree / bootc layering makes a new boot entry and
 needs a restart, and a systemd-sysext is merged at every start and needs root (both touch starting, which is a red
 flag); the apps make no Flatpaks, and Command Center's own updater only knows the AppImage.
+
+## Apps that come as a .deb (Hearth AI from 1.18.1)
+
+The owner uses only the .deb, and Hearth AI is released as nothing else. In the list such an app has, beside its usual words:
+
+`"asset": "x86_64.AppImage", "deb": {"package": "hearth-ai", "asset": "amd64.deb", "exe": "/opt/Hearth AI/hearth-ai"}`
+
+- **Install and update**: the release's .deb is downloaded and checked against `SHA256SUMS.txt` (checked again right
+  before it goes in), then `hearth-admin deb-install` installs it with the admin password, the same way as Session's
+  sign-in and Boot checks. hearth-unlock keeps it across Hearth OS updates. No password: nothing changes. A locked
+  system is said before anything downloads.
+- **What's installed is read live from dpkg**, so the app's own updater, Settings and apt can change it too.
+  `deb.json` in the app's folder only remembers which release it came from.
+- **Moving over from the AppImage**: the next Update puts the .deb in and opens it. Only once it has stayed open for 8
+  seconds do the AppImage, its menu entry and its icon go; if it doesn't, both stay, the Store says so, and the old
+  one goes the next time the Store sees the new one open. The app's own folders (`~/HearthAI`,
+  `~/.config/Hearth AI`) are never touched, so she keeps her memories.
+- **Check and repair**: `dpkg -V` for the app's files, that it may run, its menu entry and icon. Repair downloads the
+  same version, takes it off and puts it in again (the password twice: apt leaves a version it already has as it is).
+- **Uninstall**: `hearth-admin deb-remove` first; refused, nothing else goes. Keep my settings and data works as before.
+- **Older Stores**: they don't read `"deb"`. They look for the AppImage `asset` names, find none in the release and
+  show the app as Coming (or the AppImage they installed as up to date): nothing is downloaded or replaced. So
+  `asset` must go on naming the AppImage (`tools/store-check.py` refuses a list where it doesn't).
 
 ## Store apps: Hearth's apps that aren't built in
 

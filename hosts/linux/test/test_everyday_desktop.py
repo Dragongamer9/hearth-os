@@ -225,9 +225,10 @@ class Scale(unittest.TestCase):
         """At 125 and 150 % on a 1280 screen the Store's four names ran into each other and the controller's hints lay over Game
         Mode in quick settings; Capture's hints were under its window buttons at any scale."""
         one = read('hosts/hearth-ui/apps/store/src/one.rs')
-        bar = one[one.index("fn top_bar<'a>("):]
-        self.assertIn('let switcher = container(sw).width(Length::Shrink)', bar)
-        self.assertIn('under]).width(Length::Shrink)', bar)
+        # the Store's bar gives each thing its measured width (bar.rs, whose own tests try every width and scale), and is the only one
+        self.assertIn('crate::bar::top_bar(a)', one)
+        self.assertNotIn('fn top_bar', one)
+        self.assertIn('fn the_bar_fits_at_every_scale()', read('hosts/hearth-ui/apps/store/src/bar.rs'))
         self.assertIn('&& panel.x >= width + 32', read('hosts/linux/desktop/shell/QuickAccess.qml'))
         self.assertIn('rightMargin: 22 + (DeskState.firebox ?', read('hosts/linux/desktop/shell/Capture.qml'))
 

@@ -15,6 +15,7 @@ struct wlr_foreign_toplevel {
 		struct wl_listener request_fullscreen;
 		struct wl_listener request_activate;
 		struct wl_listener request_close;
+		struct wl_listener set_rectangle;
 		struct wl_listener handle_destroy;
 	} on;
 

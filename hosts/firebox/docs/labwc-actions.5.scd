@@ -262,6 +262,11 @@ Actions are used in menus and keyboard/mouse bindings.
 	Toggle omnipresent (visible on all workspaces / sticky) for the focused
 	window.
 
+*<action name="ToggleFloatingVideo" />*
+	Firebox only. Make the window a small one in a corner of the screen,
+	above the others and on every desktop (picture in picture), or put it
+	back as it was. Moved, it settles in the nearest corner.
+
 *<action name="ToggleKeybinds" />*
 	Stop handling keybinds/mousebinds other than ToggleKeybinds itself.
 	This can be used to allow A-Tab and similar keybinds/mousebinds to be

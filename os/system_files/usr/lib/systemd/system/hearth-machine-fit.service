@@ -1,0 +1,16 @@
+# A Chromebook's speakers, microphone and touchscreen set up by themselves on a new install (hearth-machine-fit), so
+# nobody has to press anything (the owner, Dec 24, 2026). It runs after the PC has started; nothing waits for it, and
+# when it fails nothing else does. Each thing is done once: what you change afterwards stays yours.
+[Unit]
+Description=Hearth: this PC's sound, touch and controller parts
+After=multi-user.target
+ConditionPathExists=/usr/libexec/nimbus/hearth-machine-fit
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/python3 -I /usr/libexec/nimbus/hearth-machine-fit apply
+TimeoutStartSec=2min
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

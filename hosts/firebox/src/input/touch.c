@@ -15,6 +15,7 @@
 #include "config/touch.h"
 #include "idle.h"
 #include "labwc.h"
+#include "motion.h"
 #include "ssd.h"
 #include "view.h"
 
@@ -63,7 +64,7 @@ touch_get_coords(struct seat *seat, struct wlr_touch *touch, double x, double y,
 
 	double sx, sy;
 	struct wlr_scene_node *node =
-		wlr_scene_node_at(&server.scene->tree.node, lx, ly, &sx, &sy);
+		motion_node_at(lx, ly, &sx, &sy);
 
 	*x_offset = lx - sx;
 	*y_offset = ly - sy;

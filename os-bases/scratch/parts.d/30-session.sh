@@ -80,7 +80,7 @@ mkdir -p "$root/etc/hearth/user-services" "$root/usr/lib/tmpfiles.d"
 cp "$here"/services/user/dbus.service "$root/etc/hearth/user-services/"
 # The rest of what starts with your session comes after its message bus.
 for f in "$root"/etc/hearth/user-services/*.service; do [ "$(basename "$f")" = dbus.service ] || grep -q '^after *=' "$f" || printf 'after = dbus\n' >> "$f"; done
-printf 'd /var/lib/hearth-greeter 0750 greeter greeter -\nd /var/lib/polkit 0700 polkitd polkitd -\nd /run/lock 1777 root root -\nd /tmp/.X11-unix 1777 root root -\nd /tmp/.ICE-unix 1777 root root -\n' > "$root/usr/lib/tmpfiles.d/hearth-session.conf"
+printf 'd /var/lib/hearth-greeter 0750 greeter greeter -\nd /var/lib/polkit 0700 polkitd polkitd -\nd /run/lock 1777 root root -\nd /tmp/.X11-unix 1777 root root -\nd /tmp/.ICE-unix 1777 root root -\n' > "$root/usr/lib/tmpfiles.d/hearth-signin.conf"
 
 # --- bash is /bin/bash and /bin/sh: nimbus-session, Mantel's helpers and Steam's scripts are written for it. brush stays as brush.
 ln -sf bash "$root/bin/sh"

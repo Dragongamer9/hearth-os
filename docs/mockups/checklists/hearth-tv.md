@@ -6,7 +6,7 @@ Release: 1.16
 Hearth TV has its own version (hosts/android-tv/VERSION, 1.0, picked by the owner); "next" until it's on his TV.
 
 - [x] Setup: Welcome, Your PC, Apps, Clean up, Done — hosts/android-tv/app/src/main/assets/tv/setup.js: "Welcome to Hearth TV"
-- [x] Home: the featured banner (Pick up where you left off, Resume, All episodes, Pin) — hosts/android-tv/app/src/main/assets/tv/home.js: "Pick up where you left off"
+- [x] Home: the featured banner (Pick up where you left off, now "Keep watching, from your PC": Resume, All episodes, Pin) — hosts/android-tv/app/src/main/assets/tv/home.js: "Keep watching, from your PC"
 - [x] Home: Your apps row with See all apps — hosts/android-tv/app/src/main/assets/tv/home.js: "See all apps"
 - [x] Home: Keep watching (your PC and Theater), Recently added, Theater rows — hosts/android-tv/app/src/main/assets/tv/home.js: "Keep watching"
 - [x] Home: Inputs picker (HDMI, antenna, AV) — hosts/android-tv/app/src/main/assets/tv/tv.js: "showInputs"
@@ -32,7 +32,7 @@ Hearth TV has its own version (hosts/android-tv/VERSION, 1.0, picked by the owne
 - [x] Settings › Home screen: every Hearth OS look, its sub-themes, dark or light, accent, background (from palettes.json, so new looks such as Gold come by themselves) — hosts/android-tv/app/src/main/assets/tv/settings.js: "Every Hearth OS look"
 - [x] Hearth OS's palettes and wallpapers built into the APK — hosts/android-tv/app/build.gradle.kts: "class CopyHearthLooks"
 - [x] Settings › TV inputs: turn on with, come back to Hearth, HDMI-CEC — hosts/android-tv/app/src/main/assets/tv/settings.js: "HDMI-CEC"
-- [x] Settings › Profiles — hosts/android-tv/app/src/main/assets/tv/settings.js: "Profiles"
+- [x] Settings › Profiles — hosts/android-tv/app/src/main/assets/tv/settings.js: "Who uses this TV"
 - [x] Settings › My Media: sign in, Wake the PC — hosts/android-tv/app/src/main/assets/tv/settings.js: "Wake the PC"
 - [x] Settings › Hearth Link: pair a device — hosts/android-tv/app/src/main/assets/tv/settings.js: "Pair a device"
 - [x] Settings › Screensaver and the screensaver itself — hosts/android-tv/app/src/main/assets/tv/screensaver.js: "Press any button to wake up"

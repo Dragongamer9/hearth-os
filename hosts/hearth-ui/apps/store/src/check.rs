@@ -56,10 +56,10 @@ pub fn check_all(cat: &Catalog, test: bool) -> Seen {
         asked += 1;
         match latest(e, test) {
             Ok(Some(r)) => {
-                seen.apps.insert(e.id.clone(), release::to_json(&r));
+                seen.put(e, &r);
             }
             Ok(None) => {
-                seen.apps.remove(&e.id);
+                seen.forget(e);
             }
             Err(Fail::Offline) => offline += 1,
             Err(_) => {}
@@ -88,7 +88,7 @@ pub fn refresh_catalog(cat: &Catalog) -> bool {
 pub fn ready(cat: &Catalog, seen: &Seen) -> Vec<(String, String, bool)> {
     let mut v = Vec::new();
     for e in cat.apps.iter().filter(|e| e.kind == Kind::Install) {
-        let (Some(i), Some(r)) = (crate::files::installed_here(e).ok(), seen.rel(&e.id)) else { continue };
+        let (Some(i), Some(r)) = (crate::files::installed_here(e).ok(), seen.rel_of(e)) else { continue };
         if crate::app_newer(&r.version, &i.version, &e.old_numbers_up_to) {
             v.push((e.name.clone(), r.version.clone(), e.self_updates));
         }

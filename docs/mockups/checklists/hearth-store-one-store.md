@@ -15,7 +15,7 @@ Release: next
 - [x] Every app icon sits on a soft glow in its source's colour — hosts/hearth-ui/apps/store/src/one.rs: "/// An app's icon on a soft glow in its source's colour"
 - [x] Get buttons in the source's colour with a soft shadow; Update and Installed chips — hosts/hearth-ui/apps/store/src/one.rs: "fn get_btn"
 - [x] Titles in Bricolage Grotesque (bundled, SIL OFL); everything else in Inter — hosts/hearth-ui/apps/store/src/one.rs: "pub const FONT_XB"
-- [x] Top bar: the Hearth Store mark, the switcher (Everything, Hearth, Flatpak, AppImage, each with its coloured dot; the one you're on raised with an underline in its colour), "Search every store at once" with Ctrl K, Library with its count, Settings, window buttons — hosts/hearth-ui/apps/store/src/one.rs: "Search every store at once"
+- [x] Top bar: the Hearth Store mark, the switcher (Everything, Hearth, Flatpak, AppImage, each with its coloured dot; the one you're on raised with an underline in its colour), "Search every store at once" with Ctrl K, Library with its count, Settings, window buttons — hosts/hearth-ui/apps/store/src/bar.rs: "Search every store at once"
 - [x] The from-badge (a glowing dot and Hearth / Flatpak / AppImage) wherever an app's source is shown — hosts/hearth-ui/apps/store/src/one.rs: "fn from_badge"
 - [x] The verified tick on Flathub apps whose makers Flathub has checked — hosts/hearth-ui/apps/store/src/one.rs: "/// Flathub's verified tick."
 

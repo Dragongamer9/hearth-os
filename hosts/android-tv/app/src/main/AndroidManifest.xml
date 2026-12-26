@@ -113,6 +113,11 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_button" />
         </service>
+        <!-- Other apps' notifications and what they're playing, in search and quick settings; off until you allow it there. -->
+        <service android:name=".NoticeListener" android:exported="true" android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

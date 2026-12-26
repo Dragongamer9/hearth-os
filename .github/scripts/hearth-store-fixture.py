@@ -109,6 +109,8 @@ def pictures():
 pics = pictures()
 cat = json.load(open(catalog))
 for e in cat['apps']:
+    # These worlds are the approved mockups', where Hearth AI was an AppImage; as a .deb it's in store-deb.sh's own world.
+    e.pop('deb', None)
     if e['id'] in ('command-center', 'hearth-ai'):
         e['pictures'] = ['file://' + pics[(e['id'], i)] for i in range(1, 4) if (e['id'], i) in pics]
 json.dump(cat, open(os.path.join(out, 'catalog.json'), 'w'), indent=1)
