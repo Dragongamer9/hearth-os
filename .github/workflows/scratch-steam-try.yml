@@ -1,23 +1,16 @@
 # Hearth from scratch, gaming: only that part, tried with what an earlier run built (BUILT): the system is put together and the games
-# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1)
+# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798278617)
 name: Hearth from scratch, gaming tried
 on:
   push:
     branches: ['hearth/scratch-steam']
     paths: ['.github/workflows/scratch-steam-try.yml']
 permissions: { contents: write, actions: read }
+env:
+  # SYSTEM_RUN: a run of this file whose system the tests use as it is (empty: it's built here first).
+  SYSTEM_RUN: ''
 concurrency: { group: scratch-steam-try, cancel-in-progress: true }
 jobs:
-  look:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          say() { awk 'BEGIN{ORS="%0A"} {print}' "$2" | cut -c1-60000 | sed "s/^/::notice title=$1::/"; echo; }
-          curl -fsSLO https://repo.steampowered.com/steam/archive/stable/steam_1.0.0.87.tar.gz; mkdir st; tar xf steam_1.0.0.87.tar.gz -C st --strip-components=1
-          sed -n '/^Package: steam-libs/,/^Description/p' st/debian/control > a.txt; say "what Steam asks of a system" a.txt
-          grep -v '^#' st/subprojects/steam-devices/60-steam-input.rules | grep . > b.txt; say "Valve's controllers" b.txt
   store:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -30,16 +23,19 @@ jobs:
           t hearth-init cargo test --manifest-path os-bases/scratch/init/Cargo.toml
           t hearth-steam cargo test --manifest-path os-bases/scratch/games/tools/Cargo.toml
           t hearth-library cargo build --manifest-path os-bases/scratch/games/library/Cargo.toml
-          t hearth-store cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store
+          t hearth-store cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store -- --test-threads=1
           t session python3 -m unittest hosts/linux/test/test_hearth_steam_mode.py hosts/linux/test/test_hearth_game_mode_choice.py
           (cd hosts/decky-hearth-sync/tests && t sync python3 -m unittest test_main); exit $f
-  try:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
-    env: { TESTS: "40-games 41-games-mode" }
+    outputs: { system: "${{ steps.which.outputs.system }}" }
     steps:
+      - id: which
+        run: echo "system=${SYSTEM_RUN:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - name: Room, tools, what was built before
+        if: ${{ env.SYSTEM_RUN == '' }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
@@ -61,22 +57,49 @@ jobs:
           sudo chmod 666 /dev/kvm || true
           echo "LIBCLANG_PATH=/usr/lib/llvm-18/lib" >> "$GITHUB_ENV"
       - name: The C groundwork (only what changed)
+        if: ${{ env.SYSTEM_RUN == '' }}
         run: |
           os-bases/scratch/cbase.sh out > cbase.log 2>&1 || { { grep -B2 -A40 -E '^error' cbase.log || tail -60 cbase.log; } | head -140 | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=C groundwork::/'; echo; exit 1; }
           grep '^::group' cbase.log | grep -v 'header' | sed 's/::group:://' | tr '\n' ',' | sed 's/^/::notice title=Built now::/'; echo
       - name: Build
+        if: ${{ env.SYSTEM_RUN == '' }}
         run: |
           os-bases/scratch/build.sh out > build.log 2>&1 && r=0 || r=$?
           grep -E '^::(notice|warning)' build.log | grep -iE 'games|overlay|decky|32-bit|apps' || true
           [ $r = 0 ] || { { grep -B3 -A14 -E '^error' build.log || tail -50 build.log; } | head -120 | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Build::/'; echo; }; exit $r
-      - name: The tests
+      # As scratch-base.yml keeps them: for the tests below, and for SYSTEM_RUN and BUILT.
+      - name: Keep what was built
+        if: ${{ !cancelled() && env.SYSTEM_RUN == '' }}
         run: |
-          f=0; for n in $TESTS; do timeout 7200 bash os-bases/scratch/tests.d/$n.sh out > "test-$n.log" 2>&1 && w=notice || { w=error; f=1; }
-            grep -E '^\[ *[0-9]+ s\]|^GAMES|^   |^switch:' "test-$n.log" | grep -v 'picture ' | cut -c1-900 | split -C 3800 - part-$n-; i=0; for p in part-$n-*; do i=$((i+1)); awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$w title=$n ($i)::/"; echo; done | head -24
-          done; exit $f
+          rm -rf out/src; cd out; tar --zstd -cf ../built.tar.zst $(ls -d toolchain sysroot bin meson-cross.ini cmake-cross.cmake bzImage kernel-version kernel-built-from kernel-devel kernel-switches modules nvidia-modules firmware-* ucode.img uutils uutils-version brush brush-version rust-tools mesa-clc host ses-bin 2>/dev/null)
+      - name: And the system
+        if: ${{ env.SYSTEM_RUN == '' }}
+        run: |
+          cd out; sudo tar --zstd --numeric-owner --xattrs --xattrs-include='*' -cf ../system.tar.zst $(ls -A | grep -vxE 'src|src-.*|downloads|parts|target.*|.*\.log|toolchain|sysroot|bin|meson-cross.ini|cmake-cross.cmake|kernel-devel|uutils|brush|rust-tools|mesa-clc|host|session-.*'); sudo chown "$(id -u)" ../system.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && env.SYSTEM_RUN == '' }}
+        with: { name: scratch-built, path: built.tar.zst, retention-days: 14, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.SYSTEM_RUN == '' }}
+        with: { name: scratch-system, path: system.tar.zst, retention-days: 5, compression-level: 0 }
+  tests:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { n: [40-games, 41-games-mode] } }
+    name: "tests: ${{ matrix.n }}"
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "${{ needs.build.outputs.system }}" }
+        run: os-bases/scratch/ci-system.sh out
+      - name: The test
+        run: |
+          n=${{ matrix.n }}; w=notice; f=0; timeout 6600 bash os-bases/scratch/tests.d/$n.sh out > "test-$n.log" 2>&1 || { w=error; f=1; }
+          { grep -E '^\[ *[0-9]+ s\]|^GAMES|^   |^switch:|^WRONG|^Valve|^error' "test-$n.log" | grep -v 'picture ' || tail -40 "test-$n.log"; } | cut -c1-900 > said.txt
+          split -C 3800 said.txt part-; i=0; for p in part-*; do i=$((i+1)); [ $i -gt 9 ] && break; awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$w title=$n ($i)::/"; echo; done; exit $f
       - if: ${{ !cancelled() }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: gaming-tests, path: "test-*.log\nhearth-scratch-*.png", retention-days: 7, if-no-files-found: ignore }
+        with: { name: "gaming-${{ matrix.n }}", path: "test-*.log\nhearth-scratch-*.png", retention-days: 7, if-no-files-found: ignore }
