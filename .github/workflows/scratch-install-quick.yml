@@ -4,7 +4,7 @@ name: Hearth from scratch, start-up and installer (quick)
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update', 'hearth/scratch-replace-debian']
     paths: ['os-bases/scratch/init/**', 'os-bases/scratch/state/**', 'os-bases/scratch/boot/**', '.github/workflows/scratch-install-quick.yml']
 permissions: { contents: read }
 concurrency: { group: "scratch-install-quick-${{ github.ref }}", cancel-in-progress: true }
@@ -27,3 +27,4 @@ jobs:
 # 2
 # 3
 # 4
+# 5
