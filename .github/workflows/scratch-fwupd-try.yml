@@ -1,5 +1,5 @@
 # Hearth from scratch: firmware updates' own pieces (recipes/list.d/75-firmware.list), looked up and built with what an earlier run
-# built (BUILT), without the rest of the system. Free machine. (try: 1798326948)
+# built (BUILT), without the rest of the system. Free machine. (try: 1798327871)
 name: Hearth from scratch, firmware updates tried
 on:
   push:
@@ -73,5 +73,5 @@ jobs:
       - run: |
           os-bases/scratch/ci-system.sh out && command -v convert || sudo apt-get install -y -qq imagemagick >/dev/null
           timeout 6600 bash os-bases/scratch/tests.d/40-games.sh out > g.log 2>&1 || { grep -E '^GAMES BAD|^error' g.log | cut -c1-300 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=games::/'; echo; }
-          { tail -25 g.log; tr -d '\r' < test-40-games-boot.log | grep -a '^GAMES' | tail -25; } 2>&1 | cut -c1-140 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=how the games test ended::/'; echo
+          { grep -aE "no picture|^convert|xshot" g.log; ls -la hearth-scratch-*.png; tr -d '\r' < test-40-games-boot.log | grep -a '^GAMES' | tail -25; } 2>&1 | cut -c1-140 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=how the games test ended::/'; echo
           identify hearth-scratch-steam-sign-in.png | sed 's/^/::notice title=The picture::/'; gh release upload hearth-scratch-pictures hearth-scratch-steam-sign-in.png --clobber
