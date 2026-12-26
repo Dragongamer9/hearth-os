@@ -384,9 +384,11 @@ def store_claude(d):
     o = 'o=$(wlr-randr | head -1 | cut -d" " -f1); wlr-randr --output $o '
     old = d.session('wlr-randr | grep current')[0]
     d.session(o + '--custom-mode 1920x1080')
+    root(d, 'pkill -u chris -f opt/claude-desktop; sleep 4')      # (it looks for a tray when it starts)
+    d.opened(d.HOME + '/.local/bin/claude-desktop')
     tray = 'busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems'
     for _ in range(10):
-        time.sleep(3)
+        time.sleep(4)
         t, c = d.session(tray)
         if c == 0 and not t.strip().endswith(' 0'):
             break
@@ -407,7 +409,7 @@ def store_claude(d):
         b = pc.find('Open Link')      # (it asks whether this page may open Claude)
         if not b:
             b = pc.find('Always allow')      # (its button is right under this line)
-            b = b and (b[0] + 247, b[1] + 46)
+            b = b and (b[0] + 348, b[1] + 46)
         if d.check('the browser asks to open Claude, by its name', b and pc.shows('with Claude'), pc.words[:300]):
             pc.click(*b)
         d.check('its link comes back to Claude', pc.until('grep -q claude://hearth-test /tmp/claude-args', 15, 1), root(d, 'cat /tmp/claude-args')[0] + pc.words[:300])
