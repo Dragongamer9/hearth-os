@@ -46,7 +46,7 @@ jobs:
         run: |
           pc() { sudo podman exec -i pc "$@"; }
           pc bash -s <<'S' > /tmp/s 2>&1
-          cp /d/ca.pem /usr/local/share/ca-certificates/work-test.crt; cp /d/ca.pem /etc/ssl/certs/work-test.pem; update-ca-certificates 2>&1 | tail -1
+          mkdir -p /usr/local/share/ca-certificates; cp /d/ca.pem /usr/local/share/ca-certificates/work-test.crt; update-ca-certificates 2>&1 | tail -1; grep -c BEGIN /etc/ssl/certs/ca-certificates.crt; curl -sS -m 5 -o /dev/null https://10.90.0.2/ && echo 'the test CA is trusted'
           nmcli connection add type ethernet ifname eth0 con-name cable ipv4.method manual ipv4.addresses 10.90.0.3/24 ipv4.gateway 10.90.0.1 ipv6.method disabled | tail -1; nmcli device set eth0 managed yes; nmcli connection up cable 2>&1 | tail -1
           nmcli device | head -4
           h=$(find /usr /opt -xdev -name hearth-network -type f 2>/dev/null | head -1); echo "helper: $h"
@@ -70,10 +70,23 @@ jobs:
           python3 - <<'P'
           t = open('/tmp/s').read(); print('::notice title=OpenConnect by its own program::' + t[-3800:].replace('%', '%25').replace('\n', '%0A'))
           P
+      - name: What it would take
+        run: |
+          sudo podman exec -i pc bash -s <<'S' > /tmp/s 2>&1
+          h=/usr/share/nimbus/desktop/shell/hearth-network
+          echo "== PPTP with 128 bits asked for"
+          sed "s/'require-mppe': 'yes'/'require-mppe-128': 'yes'/" $h > /tmp/hn1; cp /usr/share/nimbus/desktop/shell/*.py /tmp/ 2>/dev/null; python3 /vpn/try.py 10.90.0.2 /tmp/hn1 pptp
+          echo "== IPsec with a name, with strongSwan's extra parts"
+          apt-get update -qq 2>&1 | tail -1; apt-get install -y -qq --no-install-recommends libcharon-extra-plugins 2>&1 | tail -2; pkill charon-nm; sleep 1
+          python3 /vpn/try.py 10.90.0.2 $h ipsec | cut -c1-200 | tail -12
+          S
+          python3 - <<'P'
+          t = open('/tmp/s').read(); print('::notice title=What it would take::' + t[-3900:].replace('%', '%25').replace('\n', '%0A'))
+          P
       - name: What the servers saw
         if: always()
         run: |
-          for f in charon xl2tpd ppp-l2tp ppp-pptp ocserv pptpd; do echo "== $f"; sudo tail -c 900 srv/$f.log 2>/dev/null | cut -c1-180; done > /tmp/s 2>&1; python3 - <<'P'
+          for f in charon xl2tpd ppp-l2tp ppp-pptp ocserv sstpd ppp-sstp; do echo "== $f"; sudo tail -c 900 srv/$f.log 2>/dev/null | cut -c1-180; done > /tmp/s 2>&1; python3 - <<'P'
           t = open('/tmp/s', errors='replace').read(); print('::notice title=What the servers saw::' + t[-3900:].replace('%', '%25').replace('\n', '%0A'))
           P
-# (try 1)
+# (try 2)
