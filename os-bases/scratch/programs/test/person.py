@@ -72,6 +72,8 @@ pc.key('ret')
 if not check('the account is made and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 180)):
     pc.picture('hearth-scratch-programs-no-desktop')
     finish()
+mantels = said(pc.run('tr -d "\\n" < /home/chris/.local/share/nimbus/desktop.json')[0])
+check("Mantel's first settings are Debian's: what you copy isn't kept until you say so", mantels.get('clipboardHistory') is False and mantels.get('defaults') == 2, mantels)
 time.sleep(25)
 
 # ---------------------------------------------------------------- nothing of it runs when it isn't used

@@ -18,6 +18,9 @@ pr_size "OpenVPN"
 pr_bin ssh scp sftp ssh-add ssh-agent ssh-keygen ssh-keyscan rsync sshfs
 install -m755 "$sys/usr/bin/ssh-copy-id" "$root/bin/ssh-copy-id"; install -Dm644 "$sys/etc/ssh/ssh_config" "$root/etc/ssh/ssh_config"
 pr_size "ssh, rsync, sshfs"
+# What you install for yourself in ~/.local/bin is found by its name, in every terminal.
+install -Dm644 "$here/../../os/system_files/etc/profile.d/hearth-local-bin.sh" "$root/etc/profile.d/hearth-local-bin.sh"
+grep -qs hearth-local-bin "$root/etc/bash.bashrc" || printf '%s\n' '[ -r /etc/profile.d/hearth-local-bin.sh ] && . /etc/profile.d/hearth-local-bin.sh' >> "$root/etc/bash.bashrc"
 pr_miss=""; for f in "$root"/bin/{wimlib-imagex,openvpn,ssh,sftp,ssh-keygen,rsync,sshfs} "$root/usr/libexec/nm-openvpn-service" "$root/usr/lib/NetworkManager/libnm-vpn-plugin-openvpn.so"; do
   for l in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do [ -e "$root/usr/lib/$l" ] || pr_miss+=" $l ($(basename "$f"))"; done; done
 [ -z "$pr_miss" ] || { echo "error: libraries that aren't there:$pr_miss"; exit 1; }

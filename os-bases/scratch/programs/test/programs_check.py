@@ -494,10 +494,15 @@ def more():
     code, out = run(['rsync', '-a', big + '/', T + '/copy/'])
     check('rsync copies', code == 0 and os.path.getsize(T + '/copy/a.bin') == 6 << 20, out)
     check('a phone\'s files can be a folder (sshfs)', run(['sshfs', '-V'])[0] == 0)
+    code, out = person('mkdir -p ~/.local/bin; printf "#!/bin/sh\\necho mine" > ~/.local/bin/of-my-own; chmod +x ~/.local/bin/of-my-own; bash -lc of-my-own; [ -e ~/.bashrc ] || echo ". /etc/bash.bashrc" > ~/.bashrc; bash -ic of-my-own')
+    check('what you put in ~/.local/bin is found by its name', out.split().count('mine') == 2, out)
     code, out = run(['ffmpeg', '-hide_banner', '-encoders'])
     check("FFmpeg knows an Nvidia card's encoder", all(e in out for e in ('h264_nvenc', 'hevc_nvenc', 'av1_nvenc')), out[-300:])
     code, out = run(['gst-inspect-1.0', 'nvcodec'], timeout=90)
     check("and so does GStreamer", code == 0 and 'libgstnvcodec' in out, out[-300:])
+    # (what PC Remote Play and Recorder put together; a card's own encoders show up only where such a card is)
+    gone = [e for e in ('pipewiresrc', 'videoconvert', 'videoconvertscale', 'x264enc', 'h264parse', 'h265parse', 'opusenc', 'mp4mux', 'appsink') if run(['gst-inspect-1.0', '--exists', e], timeout=60)[0] != 0]
+    check('the pieces PC Remote Play and Recorder put together are here', not gone, gone)
     code, out = run(['gst-launch-1.0', '-q', 'videotestsrc', 'num-buffers=30', '!', 'video/x-raw,width=640,height=360', '!', 'x264enc', 'tune=zerolatency', '!', 'h264parse', '!', 'mp4mux', '!', 'filesink', 'location=' + T + '/x.mp4'], timeout=90)
     check('and without one, the processor does it (x264)', code == 0 and os.path.getsize(T + '/x.mp4') > 5000 and 'codec_name=h264' in run(['ffprobe', '-v', 'error', '-show_streams', T + '/x.mp4'])[1], out)
 
