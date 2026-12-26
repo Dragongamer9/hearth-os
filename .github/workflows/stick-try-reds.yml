@@ -11,7 +11,7 @@ jobs:
   again:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { test: [73-other-systems-drives, 77-updates-whole, 33-session-at-rest, 35-first-day, 34-qt-day, 32-qt-desktop] } }
+    strategy: { fail-fast: false, matrix: { test: [73-other-systems-drives, 77-updates-whole, 33-session-at-rest, 35-first-day, 34-qt-day, 32-qt-desktop, 41-games-mode] } }
     name: "again: ${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
