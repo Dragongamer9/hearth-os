@@ -12,7 +12,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    strategy: { fail-fast: false, matrix: { test: [after-session] } }
+    strategy: { fail-fast: false, matrix: { test: [real-debian, after-session] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
@@ -33,6 +33,7 @@ jobs:
         if: always()
         with: { name: "move-${{ matrix.test }}", path: "/mnt/out/install-test/*.txt\n/mnt/out/*.png", if-no-files-found: ignore }
 # run 1
+# run
 # run
 # run
 # run
