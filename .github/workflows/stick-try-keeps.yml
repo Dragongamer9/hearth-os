@@ -1,0 +1,47 @@
+# What a PC keeps besides its drives, before two hours of building: the new programs' own tests, the first part of 73 on an earlier run's system
+# with them laid in, and what the kernel's laptop drivers and UPower write by themselves, read in the very sources that are built.
+name: Hearth from scratch, what the stick leaves alone
+on:
+  push:
+    branches: ['hearth/stick-try']
+    paths: ['.github/workflows/stick-try-keeps.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: stick-try-keeps, cancel-in-progress: true }
+env: { RUN: "51956352834" }
+jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read them
+        run: |
+          line=$(grep '^upower ' os-bases/scratch/recipes/list.d/20-services.list); set -- $line; curl -fsSL --retry 5 -o up.tgz "$3"; echo "$4  up.tgz" | sha256sum -c; mkdir up; tar xzf up.tgz -C up --strip-components=1
+          v=7.3.11; curl -fsSL --retry 5 "https://cdn.kernel.org/pub/linux/kernel/v${v%%.*}.x/linux-$v.tar.xz" | tar xJ --wildcards "linux-$v/drivers/platform/x86" "linux-$v/kernel/time" "linux-$v/net/bluetooth" "linux-$v/drivers/platform/wmi" 2>/dev/null || true; mv "linux-$v" k; ls k/drivers/platform/x86 | wc -l
+          say() { cut -c1-230 | head -75 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=$1::/"; echo; }
+          grep -rnE 'charge.?(threshold|limit)|charge_control|charge_types' up/src --include=*.c | grep -vE 'test|\.h:' | say "UPower"
+          grep -rnE 'open.*O_(RDWR|WRONLY)|g_file_set_contents|sysfs_attr.*set|set_sysfs' up/src --include=*.c | say "UPower writes"
+          cd k/drivers/platform/x86
+          grep -nE 'threshold|throttle_thermal_policy_(set_default|write)|fan_boost_mode_(write|set)|only reset when' $(find . -name asus-wmi.c) | say "asus-wmi"
+          for f in $(grep -rlE 'platform_profile|charge_control|charge_type|battery_charge' . --include=*.c); do echo "== $f"; awk '/^(static |int |__init|void ).*(_init|_probe|_setup|_add|_register|_resume|_activate|_new)[a-z_]*\(/{fn=$0} /^}/{fn=""} fn!="" && /(set|write|SET|WRITE|reset|RESET|evaluate_method|enable|call)[A-Za-z_]*\(/ && !/dev_set|i2c_set|platform_set|set_bit|input_set|drvdata|device_init_wakeup/{print FNR": "$0}' "$f" | tr -s ' \t' ' ' | cut -c1-120 | head -14; done > /tmp/all; split -l 70 /tmp/all /tmp/part.; for p in /tmp/part.*; do say "Drivers, at their start" < $p; done
+          cd ../../..; { grep -nE 'STA_UNSYNC|ntp_synced|sync_hw_clock' kernel/time/ntp.c kernel/time/timekeeping.c; grep -nE 'DELETE_STORED_LINK_KEY|WRITE_LOCAL_NAME' net/bluetooth/hci_sync.c; } | say "Clock and Bluetooth"
+  tries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Their own tests
+        run: |
+          rustup target add x86_64-unknown-linux-musl; sudo apt-get install -y -qq musl-tools >/dev/null
+          for d in init services/hearth-sys; do cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir /tmp/t -- --test-threads=1 2>&1 | tee t.log; test ${PIPESTATUS[0]} -eq 0 || { grep -B2 -A20 -E 'panicked|^error' t.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$d::/"; echo; exit 1; }; echo "::notice title=$d::$(grep -c 'test result: ok' t.log) sets right, $(grep -oE '[0-9]+ passed' t.log | tr '\n' ' ')"; done
+          for d in init services/hearth-sys; do cargo build -q --release --manifest-path os-bases/scratch/$d/Cargo.toml --target x86_64-unknown-linux-musl --target-dir /tmp/t; done
+      - name: That run's system, with them in it
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out; r=out/root; b=/tmp/t/x86_64-unknown-linux-musl/release
+          sudo install -m755 $b/hearth-init $r/init; sudo install -m755 $b/hearth-sys $r/bin/hearth-sys; sudo install -m755 os-bases/scratch/devices/handheld-start $r/usr/lib/hearth/handheld-start
+          sudo install -m755 os/system_files/usr/libexec/nimbus/hearth-diskguard $r/usr/libexec/nimbus/
+      - name: The first part of 73
+        run: |
+          c=0; PARTS=try bash os-bases/scratch/tests.d/73-other-systems-drives.sh out > t.log 2>&1 || c=1; sed 's/^::/ ::/' t.log | tail -c 150000
+          grep -aE 'ok  |WRONG|every byte|settings \(' t.log | cut -c1-330 | tail -75 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=try ended $c::/"; echo; exit $c
