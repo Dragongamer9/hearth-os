@@ -186,8 +186,16 @@ fn installer_app(env: &str) -> Option<Child> {
     let own = "/run/hearth/installer";
     let _ = std::fs::create_dir_all(own);
     let _ = std::fs::set_permissions(own, std::os::unix::fs::PermissionsExt::from_mode(0o700));
-    let mut c = Command::new("/bin/hearth-install-app");
+    // Hearth Recovery's screen (os/recovery/src/ui) in its place, with this Hearth's own engine (hearth-recovery).
+    let recovery = std::fs::read_to_string("/proc/cmdline").unwrap_or_default().split_whitespace().any(|w| w == "hearth.recovery=1");
+    let mut c = Command::new(if recovery { "/bin/quickshell" } else { "/bin/hearth-install-app" });
+    if recovery {
+        c.args(["-p", "/usr/share/hearth-recovery/ui"]);
+    }
     c.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin").env("HOME", own).env("LANG", "en_US.UTF-8").env("XDG_RUNTIME_DIR", own).env("WAYLAND_DISPLAY", runtime.join(display)).env("XDG_SESSION_TYPE", "wayland").env("HEARTH_SOUND", &runtime).stdin(Stdio::null());
+    if recovery {
+        c.env("HEARTH_RECOVERY_BIN", "/bin/hearth-recovery").env("QT_QPA_PLATFORM", "wayland").env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1").env("QT_QUICK_BACKEND", "software");
+    }
     for (k, v) in env.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('=')) {
         c.env(k, v);
     }
@@ -352,7 +360,7 @@ fn main() {
         return;
     };
     let _ = std::fs::create_dir_all("/run/hearth");
-    let installer = has("hearth.installer=1");
+    let installer = has("hearth.installer=1") || has("hearth.recovery=1");
     let card = card();
     let driver = card.as_ref().map(|c| c.1.clone()).unwrap_or_default();
     let mut way = match &card {

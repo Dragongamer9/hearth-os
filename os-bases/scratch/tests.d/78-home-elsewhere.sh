@@ -40,7 +40,7 @@ has he USED-WHERE-THEY-ARE; has he NOTHING-ELSE-MADE
 theirs "$b" > "$w/theirs.after"
 # (only the folders the bind mounts sit on were made: .local/state/hearth/parts, and the times of the folders they're in)
 diff <(sed -E 's/ [0-9.]+ $/ /; s/ [0-9.]+( [^ ]*)$/\1/' "$w/theirs.before") <(sed -E 's/ [0-9.]+ $/ /; s/ [0-9.]+( [^ ]*)$/\1/' "$w/theirs.after") > "$w/theirs.diff" || true
-grep '^[<>]' "$w/theirs.diff" | grep -vE '\./home/hearth/\.local(/state(/hearth(/parts)?)?)? d ' && { cat "$w/theirs.diff"; fail "a start changed something in their folders"; }
+grep '^[<>]' "$w/theirs.diff" | grep -vE '\./home/hearth/\.local(/state(/hearth(/parts)?)?)? d ' && fail "a start changed something in their folders: $(grep '^[<>]' "$w/theirs.diff" | head -12 | tr '\n' '|')"
 echo "their folders after three starts: only the empty .local/state/hearth/parts is new"
 # ---- and when it can't be used
 steps no "$w/signin.py" < <(cat <<'S'

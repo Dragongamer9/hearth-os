@@ -35,7 +35,7 @@ fn cmdline_has(word: &str) -> bool {
 
 fn main() {
     // From the USB stick this PC's own drives are locked first (keep.rs). While the installer is up nothing is opened at all.
-    if cmdline_has("hearth.installer=1") {
+    if cmdline_has("hearth.installer=1") || cmdline_has("hearth.recovery=1") {
         loop {
             for l in keep::lock_others() {
                 println!("[hearth-drives] {l}");

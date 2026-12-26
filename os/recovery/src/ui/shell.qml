@@ -110,7 +110,7 @@ ShellRoot {
             items.push({ label: "Send logs to the developer", icon: "help", act: "logs",
                          sub: "The installed system's logs from its last starts. You get a code to share" + (net.online ? "" : " · needs Wi-Fi") });
             items.push({ label: "Reinstall Hearth OS, keeping my files", icon: "update", act: "update",
-                         sub: "Puts the newest " + (s ? s.editionLabel : "Hearth OS") + " on the drive. Keeps your games, files, settings and the versions already there" + (net.online ? "" : " · needs Wi-Fi") });
+                         sub: s && s.offline ? "Puts the Hearth OS on this USB stick on the drive. Keeps your games, files and settings" : "Puts the newest " + (s ? s.editionLabel : "Hearth OS") + " on the drive. Keeps your games, files, settings and the versions already there" + (net.online ? "" : " · needs Wi-Fi") });
             items.push({ label: "Copy my files off this device", icon: "folder", act: "copy", sub: "Your home folder (not games), onto a USB drive or another drive" });
             items.push({ label: "Wi-Fi", icon: "wifi", act: "wifi", sub: net.online ? "Connected" + (net.connection ? " to " + net.connection : "") : "Not connected" });
             items.push({ label: "Factory reset", icon: "trash", act: "factory", danger: true, sub: "Erases Hearth OS and everything in it, then installs it again. Other systems on the drive stay" });
@@ -156,6 +156,7 @@ ShellRoot {
                     const bk = done.filter(u => u.backup);
                     body = !done.length ? "Nothing was changed: no account's home folder could be found on that drive.\n\n" + lines.join("\n") : (work.kind === "desktop" ? "Hearth starts in Desktop Mode from now on. Once it works again, Settings › Sign-in › Start in › Game Mode switches back.\n\n" : "Game Mode's display settings are back to automatic.\n\n") + lines.join("\n") + (bk.length ? "\n\nThe old files are in " + bk[0].backup + " (" + bk.map(u => u.user).join(", ") + ")" : "");
                 }
+                else if (work.kind === "update" && r["new"] && r["new"].edition === "scratch") body = "Hearth OS from this USB stick is on the drive and starts next time." + (r.repaired ? " Your files' partition was checked and repaired." : "") + (r.kept ? " The version that was there stays too: Start the previous version brings it back." : "");
                 else if (work.kind === "update") body = (r.same ? "The newest " + r.image + " is the version you already had; it was installed again fresh and starts next time." : "Installed " + depName(r["new"]) + (r["new"].builtText ? " (built " + r["new"].builtText + ")" : "") + ". It starts next time.")
                     + " The " + (r.kept === 1 ? "version that was there stays" : r.kept + " versions that were there stay") + " on the drive: Start the previous version brings one back." + (r.lost ? " (" + r.lost + " older version" + (r.lost === 1 ? " was" : "s were") + " removed by ostree.)" : "");
                 else if (work.kind === "copy") body = "Copied " + (r.bytes ? gb(r.bytes) + " " : "") + "to the folder " + r.folder + " on " + (r.drive || "the drive") + "." + (r.partial ? " Some files couldn't be copied (names the drive can't hold, or files that changed)." : "") + " Games, caches and Steam's folders were left out.";
@@ -164,7 +165,7 @@ ShellRoot {
             }
             items.push({ label: "Back to the menu", icon: "back", act: "menu", sub: "" });
             if (ok && ["previous", "desktop", "resetdisplay", "update", "factory"].indexOf(work.kind) >= 0) items.unshift({ label: "Restart now", icon: "restart", act: "restart", sub: "Into the Hearth OS on the drive" });
-            if (!ok && (work.kind === "logs" || work.kind === "update" || work.kind === "factory") && !net.online) items.unshift({ label: "Wi-Fi", icon: "wifi", act: "wifi", sub: "Not connected" });
+            if (!ok && (work.kind === "logs" || (!(sys && sys.offline) && (work.kind === "update" || work.kind === "factory"))) && !net.online) items.unshift({ label: "Wi-Fi", icon: "wifi", act: "wifi", sub: "Not connected" });
             items.push({ label: "Power off", icon: "power", act: "poweroff", sub: "" });
             return { title: ok ? (work.doneTitle || "Done") : "That didn't work", body: body, big: big, items: items, good: ok, bad: !ok };
         }
@@ -274,7 +275,7 @@ ShellRoot {
             body: "Sends the installed Hearth OS's system journal from its last three starts and Hearth's own logs. Names, e-mail addresses, passwords and sign-in tokens are taken out first. You get a code to share." + (net.online ? "" : "\n\nConnect to Wi-Fi first (Wi-Fi on the main screen)."),
             run: ["send-logs", sys.id, "Sent from Hearth Recovery"] });
         else if (a === "update") ask({ kind: "update", title: "Reinstall Hearth OS, keeping your files?", confirm: "Reinstall Hearth OS", doneTitle: "Hearth OS reinstalled",
-            body: "Downloads the newest " + sys.editionLabel + " and installs it fresh on " + sys.model + " as the version that starts next. Your games, files, accounts and settings stay (they're kept apart from the system). Every version already on the drive stays too, so Start the previous version can still bring one back. This needs Wi-Fi and takes a while (a few GB)." + (net.online ? "" : "\n\nConnect to Wi-Fi first."),
+            body: sys.offline ? "Puts the Hearth OS on this USB stick fresh on " + sys.model + ", checks your files' partition, and sets up starting up again. Your games, files, accounts and settings stay (they're kept apart from the system). No internet is needed; it takes a few minutes." : "Downloads the newest " + sys.editionLabel + " and installs it fresh on " + sys.model + " as the version that starts next. Your games, files, accounts and settings stay (they're kept apart from the system). Every version already on the drive stays too, so Start the previous version can still bring one back. This needs Wi-Fi and takes a while (a few GB)." + (net.online ? "" : "\n\nConnect to Wi-Fi first."),
             run: ["update", sys.id] });
         else if (a === "copy") {
             if (sys.users.length === 1) { pickUser = sys.users[0].name; go("drives"); driveScan(); }
@@ -319,9 +320,9 @@ ShellRoot {
             body: "Everything in this Hearth OS is deleted for good: games, saves that aren't in the cloud, files, accounts, settings and every version on the drive. This can't be undone.\n\nHold A for 3 seconds to erase " + erase + " and install " + (f.editionLabel || "Hearth OS") + " again.",
             run: ["factory-reset", sys.id, f.mode] };
         ask({ kind: "factory", title: "Erase Hearth OS and start over?", confirm: "Continue", danger: true, next: second,
-              body: "Erases " + erase + ", then downloads " + (f.editionLabel || "Hearth OS") + " and installs it again (needs Wi-Fi). The account is made again as " + f.user + " with no password."
+              body: "Erases " + erase + (sys.offline ? ", then installs the Hearth OS on this USB stick" : ", then downloads " + (f.editionLabel || "Hearth OS") + " and installs it again (needs Wi-Fi)") + ". The account is made again as " + f.user + " with no password."
                     + (whole ? " Nothing else is on this drive." : "\n\nThese stay as they are: " + f.others.join(" · ") + ".")
-                    + "\n\nCopy your files off first (Copy my files off this device) if you need them." + (net.online ? "" : "\n\nConnect to Wi-Fi first.") });
+                    + "\n\nCopy your files off first (Copy my files off this device) if you need them." + (net.online || sys.offline ? "" : "\n\nConnect to Wi-Fi first.") });
     }
 
     // ---------------------------------------------------------------- running hearth-recovery

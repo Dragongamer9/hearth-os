@@ -27,3 +27,8 @@ echo "::notice title=Parts::$(cat "$root/usr/share/hearth/parts.json")"
 # The installer's screens (the USB stick's start: hearth.installer=1).
 cbuild "$here/install/app/Cargo.toml"
 cp "$out/target-c/$CT/release/hearth-install-app" "$root/bin/"
+
+# Hearth Recovery on the stick (hearth.recovery=1): the Debian edition's own screen, driven by this Hearth's engine (init/src/recovery.rs).
+mkdir -p "$root/usr/share/hearth-recovery" "$root/usr/libexec/hearth-recovery"; rm -rf "$root/usr/share/hearth-recovery/ui"
+cp -r "$here/../../os/recovery/src/ui" "$root/usr/share/hearth-recovery/"; install -m755 "$here/../../os/recovery/src/recovery-pad" "$root/usr/libexec/hearth-recovery/"
+ln -sfn /bin/hearth-recovery "$root/usr/libexec/hearth-recovery/hearth-recovery"
