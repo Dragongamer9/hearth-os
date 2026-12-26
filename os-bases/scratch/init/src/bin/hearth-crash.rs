@@ -4,7 +4,7 @@
 //!
 //! It writes one line for the person whose program it was (/var/lib/hearth/crashes/UID.jsonl, only theirs to read, the
 //! newest 100), which `journalctl MESSAGE_ID=...` (hearth-ctl) gives to Reliability history as Debian's journal does. When it was an
-//! app with an entry in the app menu it says so on their screen, once a minute at most for the same app.
+//! app with an entry in the app menu it says so on their screen, once in five minutes at most for the same app.
 
 use std::io::Write;
 use std::os::unix::fs::{chown, DirBuilderExt, OpenOptionsExt};
@@ -69,11 +69,11 @@ fn record(pid: u32, uid: u32, sig: u32, time: u64, comm: &str, exe: &str) -> Val
     })
 }
 
-/// The lines with this one added, and whether the same program crashed less than a minute before.
+/// The lines with this one added, and whether the same program crashed less than five minutes before.
 fn added(old: &str, new: &Value) -> (String, bool) {
     let mut l: Vec<String> = old.lines().filter(|x| x.starts_with('{')).map(str::to_string).collect();
     let us = |v: &Value| v["__REALTIME_TIMESTAMP"].as_str().and_then(|t| t.parse::<u64>().ok()).unwrap_or(0);
-    let again = l.iter().rev().filter_map(|x| serde_json::from_str::<Value>(x).ok()).any(|v| v["COREDUMP_EXE"] == new["COREDUMP_EXE"] && us(new).saturating_sub(us(&v)) < 60_000_000);
+    let again = l.iter().rev().filter_map(|x| serde_json::from_str::<Value>(x).ok()).any(|v| v["COREDUMP_EXE"] == new["COREDUMP_EXE"] && us(new).saturating_sub(us(&v)) < 300_000_000);
     l.push(new.to_string());
     let from = l.len().saturating_sub(MOST);
     (l[from..].join("\n") + "\n", again)
@@ -154,7 +154,7 @@ mod tests {
         assert!(!again && one.contains("SIGABRT") && one.contains("\"1700000000000000\""));
         let (_, again) = added(&one, &record(8, 1000, 11, 1_700_000_030, "hearth-text", "/usr/bin/hearth-text"));
         assert!(again);
-        let (_, again) = added(&one, &record(8, 1000, 11, 1_700_000_090, "hearth-text", "/usr/bin/hearth-text"));
+        let (_, again) = added(&one, &record(8, 1000, 11, 1_700_000_400, "hearth-text", "/usr/bin/hearth-text"));
         assert!(!again);
         let many = (0..150).fold(String::new(), |t, n| added(&t, &record(n, 1000, 11, 1_700_000_000 + n as u64 * 100, "x", "/x")).0);
         assert_eq!(many.lines().count(), MOST);
