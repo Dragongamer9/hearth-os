@@ -554,6 +554,7 @@ fn main() {
         let mut app = if installer && way != Way::Text { installer_app(&env) } else { None };
         // up: there, and nothing says otherwise. looked: the screen itself has been seen to have something on it.
         let (mut up, mut looked, mut empty_since) = (false, Path::new(OK).exists(), None::<Instant>);
+        let mut there = begun; // the last time something said it's on the screen
         let why = loop {
             if let Ok(Some(st)) = child.try_wait() {
                 break format!("greetd ended ({st})");
@@ -567,6 +568,7 @@ fn main() {
             }
             if way != Way::Text && (!up || !looked) {
                 if let Some((what, runtime)) = shown() {
+                    there = Instant::now();
                     if !up {
                         up = true;
                         quick = 0;
@@ -602,7 +604,7 @@ fn main() {
                             }
                         }
                     }
-                } else if begun.elapsed() > Duration::from_secs(if signed_in() { 150 } else { 60 }) {
+                } else if nothing_too_long(there.elapsed(), signed_in()) {
                     stop(child);
                     break "nothing was on the screen in time".into();
                 }
@@ -636,6 +638,12 @@ fn main() {
     }
 }
 
+/// Nothing has been on the screen for so long that this way of drawing doesn't work. Counted from when something last was: going from Game
+/// Mode to the desktop leaves the screen empty for a few seconds, however long ago the start was.
+fn nothing_too_long(empty: Duration, signed_in: bool) -> bool {
+    empty > Duration::from_secs(if signed_in { 150 } else { 60 })
+}
+
 fn tail(p: &str, n: usize) -> Vec<String> {
     let t = String::from_utf8_lossy(&std::fs::read(p).unwrap_or_default()).into_owned();
     let l: Vec<&str> = t.lines().collect();
@@ -650,6 +658,16 @@ mod tests {
     fn it_always_gets_to_a_way_in() {
         assert_eq!(Way::Card.next().next(), Way::Text);
         assert_eq!(Way::Text.next(), Way::Text);
+    }
+
+    #[test]
+    fn leaving_game_mode_isnt_an_empty_screen() {
+        // Ten minutes of Game Mode, then two seconds before the desktop is up: never the end of the session.
+        let start = Instant::now();
+        let there = start + Duration::from_secs(600);
+        assert!(!nothing_too_long((there + Duration::from_secs(2)).duration_since(there), true));
+        assert!(nothing_too_long((there + Duration::from_secs(2)).duration_since(start), true), "what counting from the start did");
+        assert!(nothing_too_long(Duration::from_secs(61), false) && !nothing_too_long(Duration::from_secs(61), true));
     }
 
     #[test]

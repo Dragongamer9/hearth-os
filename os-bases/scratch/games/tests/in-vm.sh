@@ -32,7 +32,8 @@ for b in 64 32; do
 done
 for p in $C/hello32 /bin/true; do me mangohud $p > $D/back/mangohud-gl.log 2>&1; [ $? = 0 ] && ! grep -q "cannot be preloaded" $D/back/mangohud-gl.log; judge "mangohud $(basename $p)" $? $D/back/mangohud-gl.log; done
 # GameMode: your message bus starts it when a game asks, and it knows the game is gone afterwards
-me gamemoderun sleep 8 > $D/back/gamemode-run.log 2>&1 & g=$!
+# (a program that uses the system's C library, as games do: Hearth's own sleep and sh are whole by themselves, nothing can be put into them)
+me gamemoderun python3 -c 'import time; time.sleep(8)' > $D/back/gamemode-run.log 2>&1 & g=$!
 sleep 3; { me gamemoded -s; me gamemodelist; cat $D/back/gamemode-run.log; } > $D/back/gamemode.log 2>&1; grep -q 'gamemode is active' $D/back/gamemode.log; judge "GameMode is on while a game runs" $? $D/back/gamemode.log; wait $g
 sleep 1; me gamemoded -s > $D/back/gamemode-after.log 2>&1; grep -q 'gamemode is inactive' $D/back/gamemode-after.log; judge "and off after it" $? $D/back/gamemode-after.log
 me LD_PRELOAD=libgamemodeauto.so.0 $C/hello32 > $D/back/gamemode32.log 2>&1; [ $? = 0 ] && ! grep -q 'cannot be preloaded' $D/back/gamemode32.log; judge "GameMode's 32-bit half" $? $D/back/gamemode32.log

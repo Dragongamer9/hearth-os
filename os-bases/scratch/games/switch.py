@@ -152,6 +152,8 @@ if not check('somebody is signed in, on the desktop', pc.until('[ -e %s ]' % UP,
     pc.picture('hearth-scratch-games-no-desktop')
     finish()
 time.sleep(10)
+# (a minute in, once there's internet, Mantel asks which browser you want, over whatever is open: answered already here)
+check('the browser question is out of the way', pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked'))[1] == 0)
 
 why, log = switch('without Steam', 90)
 say('why: ' + why)
@@ -179,6 +181,7 @@ pc.run('nmcli networking on')
 NET = 'curl -sSI --max-time 5 -o /dev/null https://repo.steampowered.com/'
 check('the internet is back, for the person too', pc.until(as_me(NET), 90), pc.run(as_me(NET + '; ls -lL /etc/resolv.conf; cat /etc/resolv.conf; nmcli device'))[0])
 pc.picture('hearth-scratch-store-steam-back')
+check('the Store is in front', not pc.shows('Pick your browser') and pc.shows('Try again'), pc.words)
 trying = 'pgrep -f "[h]earth-steam get" || [ -e /home/%s/.cache/hearth/steam/steam-launcher.part ] || [ -e /home/%s/.cache/hearth/steam/steam-launcher.tar.gz ]' % (ME, ME)
 pc.key('ret')
 if not check('Enter tries again', pc.until(trying, 6, 0.2), pc.run('ps -u %s -o pid,args | tail -40' % ME)[0]):
@@ -226,7 +229,9 @@ check('gamescope cannot draw: Mantel is told why', bool(why), log)
 
 pc.run('mkdir -p /run/games && mount -t ext4 $(blkid -L GAMESTEST) /run/games && chmod 666 /dev/udmabuf')
 conf = '/home/%s/.config/nimbus/session.conf' % ME
-pc.run("mkdir -p $(dirname %s); cp -a %s /tmp/conf 2>/dev/null; printf 'export VK_DRIVER_FILES=/run/games/t/lvp64/lvp.json LD_LIBRARY_PATH=/run/games/t/lvp64\\nNIMBUS_GAMESCOPE_ARGS=\"--backend headless -W 1280 -H 720\"\\n' >> %s; chown -R %s:%s /home/%s/.config/nimbus" % (conf, conf, conf, ME, ME, ME))
+# (XWAYLAND_NO_GLAMOR: gamescope draws on the processor here and the windows would draw on the virtual PC's own card, whose pictures
+# the other can't read; a real PC has one card for both)
+pc.run("mkdir -p $(dirname %s); cp -a %s /tmp/conf 2>/dev/null; printf 'export XWAYLAND_NO_GLAMOR=1 VK_DRIVER_FILES=/run/games/t/lvp64/lvp.json LD_LIBRARY_PATH=/run/games/t/lvp64\\nNIMBUS_GAMESCOPE_ARGS=\"--backend headless -W 1280 -H 720\"\\n' >> %s; chown -R %s:%s /home/%s/.config/nimbus" % (conf, conf, conf, ME, ME, ME))
 # A controller plugged in (made through the kernel's own uinput, named as an Xbox one).
 pc.run("""cat > /tmp/pad.py <<'S'
 import time
