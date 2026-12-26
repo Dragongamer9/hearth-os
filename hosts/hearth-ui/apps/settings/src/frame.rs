@@ -16,6 +16,7 @@ use crate::registry::{self, CATEGORIES, PAGES, TABS};
 use crate::widgets::*;
 use crate::{App, Msg};
 use hearth_ui::ui::{self, glyph, hline, t, t1, tb, ts, TitleMsgs, G};
+use hearth_ui::theme::Os;
 use hearth_ui::Pal;
 use iced::widget::{column, container, mouse_area, row, scrollable, stack, text_input, Column, Row, Space};
 use iced::{mouse, Background, Color, Element, Length, Padding};
@@ -452,6 +453,10 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
                 .interaction(mouse::Interaction::Pointer),
         );
     }
+    // the desktop you picked has its own list on the left (os_rail.rs); every section is in it too
+    if let Some(l) = crate::os_rail::list(a, rail_bg, ring) {
+        cats = l;
+    }
     // Your picture and name over the search, as in Windows 11 (settings-windows-11; the Nov 23 cleanup had Hearth's flame).
     let brand: Element<'_, Msg> = row![avatar, who].spacing(14.0).align_y(iced::Center).into();
     // its blocks (WINDOW), each a right-click away from Edit layout (that part picked); as it was when nothing is
@@ -462,7 +467,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         edit("brand", brand),
         edit("search", search.into()),
         edit("cats", scrollable(cats).id(RAIL).height(Length::Fill).into()),
-        edit("title", hearth_ui::studio::made(&a.describe, "window", "title", || crumbs(a))),
+        edit("title", hearth_ui::studio::made(&a.describe, "window", "title", || crate::os_rail::title(a).unwrap_or_else(|| crumbs(a)))),
         ("page", page_column(a, true).into()),
     ];
     // drag and drop: Settings' panes where they were dragged in
@@ -481,6 +486,28 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         "window",
         items,
         move |ps| {
+            // a Mac has the search over you, GNOME and Plasma have no name on the left (you're under Users)
+            let os = hearth_ui::theme::os();
+            if matches!(os, Os::Mac | Os::Gnome | Os::Plasma) {
+                let search = ps.take("search");
+                let brand = ps.take("brand");
+                let mut c = Column::new().push(search).push(Space::new().height(Length::Fixed(10.0)));
+                if os == Os::Mac {
+                    c = c.push(brand).push(Space::new().height(Length::Fixed(10.0)));
+                }
+                c = c.push(crate::pcs::picker(a)).push(Space::new().height(Length::Fixed(8.0))).push(ps.take("cats"));
+                let rail = container(c)
+                    .padding(Padding { top: if os == Os::Plasma { 14.0 } else { 4.0 }, right: 12.0, bottom: 10.0, left: 12.0 })
+                    .width(Length::Fixed(crate::os_rail::WIDTH))
+                    .height(Length::Fill)
+                    .style(surface(p, rail_bg, 0.0, None));
+                let mut main = Column::new();
+                if os == Os::Plasma {
+                    main = main.push(ps.take("title")).push(Space::new().height(Length::Fixed(14.0)));
+                }
+                let main = container(main.push(ps.take("page"))).padding(Padding { top: 14.0, right: 30.0, bottom: 0.0, left: 30.0 }).width(Length::Fill).height(Length::Fill);
+                return row![rail, main].height(Length::Fill).into();
+            }
             let rail = container(column![ps.take("brand"), Space::new().height(Length::Fixed(12.0)), crate::pcs::picker(a), Space::new().height(Length::Fixed(10.0)), ps.take("search"), Space::new().height(Length::Fixed(14.0)), ps.take("cats")])
                 .padding(Padding { top: 20.0, right: 18.0, bottom: 12.0, left: 18.0 })
                 .width(Length::Fixed(320.0))
@@ -493,7 +520,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         Msg::Describe,
     );
 
-    let titlebar = hearth_ui::describe::title_bar(&p, &a.describe, G::Gear, "Hearth Settings", None, TitleMsgs { drag: Msg::Drag, maximize: Msg::Maximize, minimize: Some(Msg::Minimize), close: Msg::Close }, p.glass_surface(rail_bg, p.text), Msg::Describe(hearth_ui::describe::DMsg::Open));
+    let titlebar = crate::os_rail::bar(a, rail_bg).unwrap_or_else(|| hearth_ui::describe::title_bar(&p, &a.describe, G::Gear, "Hearth Settings", None, TitleMsgs { drag: Msg::Drag, maximize: Msg::Maximize, minimize: Some(Msg::Minimize), close: Msg::Close }, p.glass_surface(rail_bg, p.text), Msg::Describe(hearth_ui::describe::DMsg::Open)));
     // The controller's buttons along the bottom again (settings-windows-11: A Select, B Back, Y Find a setting, LB / RB
     // between sections, ☰ Close).
     let page = column![titlebar, body, hints(a)];

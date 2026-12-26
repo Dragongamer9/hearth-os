@@ -39,6 +39,6 @@ d["windowButtons"] = l + ":" if side == "left" else ":" + l
 n = p + ".new"; json.dump(d, open(n, "w")); os.replace(n, p)
 PY
   [ -x "$FI" ] && run "themes-04-${t%%:*}-files" hearth-files 0 "$FI" "$HOME/Documents"
-  run "themes-05-${t%%:*}-settings" hearth-settings 0 "$S" --page sound
+  run "themes-05-${t%%:*}-settings" hearth-settings 0 "$S" --page appearance
 done
 cp /tmp/themes-desktop-before.json "$HOME/.local/share/nimbus/desktop.json"

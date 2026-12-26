@@ -25,6 +25,7 @@ mod frame;
 mod identify;
 mod look;
 mod nav;
+mod os_rail;
 mod pad;
 mod pages_list;
 mod pcs;
