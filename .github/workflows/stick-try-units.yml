@@ -1,0 +1,30 @@
+# hearth-init's and hearth-sys's own tests, minutes instead of a whole build; and whether what a window hands to a program is ever lost. Only on this branch.
+name: Hearth from scratch, own tests early
+on:
+  push:
+    branches: ['hearth/stick-try']
+    paths: ['.github/workflows/stick-try-units.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: stick-try-units, cancel-in-progress: true }
+jobs:
+  units:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for d in init services/hearth-sys; do cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir /tmp/t -- --test-threads=1 2>&1 | tee t.log; test ${PIPESTATUS[0]} -eq 0 || { grep -B2 -A20 -E 'panicked|^error' t.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::error title=$d::#"; echo; exit 1; }; echo "::notice title=$d::$(grep -oE '[0-9]+ passed' t.log | tr '\n' ' ') $(grep -c '^warning' t.log) warnings"; done
+  sends:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: The next version's system
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: SYSTEM_RUN=51977313570 os-bases/scratch/ci-system.sh out
+      - name: What's handed over, many times, busy and not
+        run: |
+          r=out/root; sudo mkdir -p $r/run/sends $r/tmp $r/dev $r/proc; sudo cp os-bases/scratch/qt/sends/shell.qml $r/run/sends/; sudo mount --bind /dev $r/dev; sudo mount -t proc proc $r/proc
+          try() { sudo timeout 700 chroot $r /bin/env -i PATH=/usr/bin:/bin:/sbin HOME=/tmp LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/sends QT_QPA_PLATFORM=offscreen SENDS=$1 "${@:2}" /usr/bin/quickshell -p /run/sends/shell.qml 2>&1; }
+          { echo "== quiet"; try 300; for i in $(seq 40); do (while :; do :; done) & done; echo "== 40 busy programs beside it"; try 300; echo "== and at the lowest priority"; try 150 nice -n 19; kill $(jobs -p); } > s.log 2>&1 || true
+          tail -60 s.log | cut -c1-400; grep -aE '==|SENDS|rror|WARN' s.log | cut -c1-400 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Handed over::/'; echo
