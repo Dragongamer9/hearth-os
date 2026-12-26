@@ -1,0 +1,171 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[\                                                           ]   600/39499   1%[===========================================================|] 39499/39499 100%
+made life.img (slot b: empty)
+[  10 s] ok    it starts
+[  11 s] ok    the first start's page
+[  30 s] ok    the desktop is up
+[  44 s] QEMU has no picture of this card (h-os/hearth-scratch-day-unheard-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-unheard-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  56 s] picture hearth-scratch-day-unheard-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 1:45 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  57 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  70 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:45 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  88 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:46 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[ 103 s] picture pages/list.png (154 different colours looked at, 433 dots of red); on it: 1:46 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 1:46PM Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @ 
+[ 125 s] the shell answers again: True
+[ 125 s] ok    it starts again with a serial line nobody reads at first
+[    2.196183] kvm_amd: Nested Paging enabled
+[    2.196211] kvm_amd: Virtual VMLOAD VMSAVE supported
+[    2.196213] kvm_amd: PMU virtualization is disabled
+[    2.346980] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.346987] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.347017] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.347020] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.347021] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.347023] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.461504] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.548985] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.563325] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    3.058248] hearth-people (314) used greatest stack depth: 11616 bytes left
+[    3.883326] clocksource: Watchdog remote CPU 2 read timed out
+[    4.564573] nmcli (428) used greatest stack depth: 11200 bytes left
+2026-12-26 13:45:10 desktop mode
+2026-12-26 13:45:11 desktop mode: Hearth Classic
+2026-12-26 13:45:11 desktop: labwc
+2026-12-26 13:45:11 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:45:12 desktop mode: running after 2s
+2026-12-26 13:45:21 firebox: Mantel up after 10s
+steam warm: no Steam here
+105184 greeter /usr/bin/quickshell -p /usr/share/hearth/greeter
+52120 greeter  labwc -C /usr/share/hearth/stage -S  '/usr/bin/quickshell' '-p' '/usr/share/hearth/greeter'
+23840 greeter  /usr/libexec/xdg-desktop-portal-gtk
+16196 root     /bin/NetworkManager --no-daemon
+11880 greeter  /usr/libexec/xdg-desktop-portal
+ 9700 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+ 7980 root     /usr/libexec/nm-dispatcher
+ 7480 greeter  /usr/libexec/at-spi-bus-launcher
+ 6308 greeter  /usr/libexec/xdg-document-portal
+ 6068 root     /usr/libexec/upowerd
+ 5644 greeter  /usr/libexec/xdg-permission-store
+ 5636 greeter  /usr/libexec/at-spi2-registryd --use-gnome-session
+ 5488 root     (udev-worker)
+ 5276 root     /bin/wpa_supplicant -u -s -O /run/wpa_supplicant
+ 5240 root     (udev-worker)
+ 5232 root     (udev-worker)
+ 5120 root     /bin/udevd
+ 5068 ntp      /bin/ntp-daemon --config /etc/ntpd-rs/ntp.toml
+ 5008 root     (udev-worker)
+ 4972 root     (udev-worker)
+day, unheard: everything worked
+unheard took 133 s
+made life.img (slot b: empty)
+[   9 s] ok    it starts
+[  10 s] ok    the first start's page
+[  30 s] ok    the desktop is up
+[  44 s] QEMU has no picture of this card (h-os/hearth-scratch-day-unheard-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-unheard-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  56 s] picture hearth-scratch-day-unheard-01-desktop.png (351 different colours looked at, 3221 dots of red); on it: 1:47 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po xa » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  57 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  70 s] picture pages/list.png (351 different colours looked at, 3221 dots of red); on it: 1:47 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po xa » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  88 s] picture pages/list.png (351 different colours looked at, 3221 dots of red); on it: 1:48 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po xa » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[ 103 s] picture pages/list.png (153 different colours looked at, 433 dots of red); on it: 1:48 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / 1:48PM Sat 26 Dec @ GS Desk ~ ‘HE Welcome & Tips Foun Aa o x Welcome & Tips Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @ 
+[ 125 s] the shell answers again: True
+[ 125 s] ok    it starts again with a serial line nobody reads at first
+[    2.124251] kvm_amd: Virtual VMLOAD VMSAVE supported
+[    2.124252] kvm_amd: PMU virtualization is disabled
+[    2.162705] Adding 9153588k swap on /dev/zram0.  Priority:100 extents:1 across:9153588k SS
+[    2.173918] grep (164) used greatest stack depth: 11592 bytes left
+[    2.280051] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.280060] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.280063] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.280067] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.280069] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.280072] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.389567] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.403558] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.471795] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    3.765582] systemctl (366) used greatest stack depth: 11528 bytes left
+[    5.405410] clocksource: Watchdog remote CPU 1 read timed out
+2026-12-26 13:47:19 desktop mode
+2026-12-26 13:47:20 desktop mode: Hearth Classic
+2026-12-26 13:47:20 desktop: labwc
+2026-12-26 13:47:20 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:47:21 desktop mode: running after 2s
+2026-12-26 13:47:30 firebox: Mantel up after 9s
+steam warm: no Steam here
+105180 greeter /usr/bin/quickshell -p /usr/share/hearth/greeter
+58648 greeter  labwc -C /usr/share/hearth/stage -S  '/usr/bin/quickshell' '-p' '/usr/share/hearth/greeter'
+24144 greeter  /usr/libexec/xdg-desktop-portal-gtk
+16008 root     /bin/NetworkManager --no-daemon
+12012 greeter  /usr/libexec/xdg-desktop-portal
+ 9636 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+ 8052 root     /usr/libexec/nm-dispatcher
+ 7624 greeter  /usr/libexec/at-spi-bus-launcher
+ 6184 greeter  /usr/libexec/xdg-document-portal
+ 5932 root     /usr/libexec/upowerd
+ 5760 greeter  /usr/libexec/at-spi2-registryd --use-gnome-session
+ 5724 greeter  /usr/libexec/xdg-permission-store
+ 5284 root     /bin/wpa_supplicant -u -s -O /run/wpa_supplicant
+ 5260 ntp      /bin/ntp-daemon --config /etc/ntpd-rs/ntp.toml
+ 5156 root     (udev-worker)
+ 5148 root     /bin/udevd
+ 5076 root     (udev-worker)
+ 5024 root     (udev-worker)
+ 5016 root     (udev-worker)
+ 5012 root     (udev-worker)
+day, unheard: everything worked
+unheard took 130 s
+made life.img (slot b: empty)
+[  10 s] ok    it starts
+[  10 s] ok    the first start's page
+[  30 s] ok    the desktop is up
+[  44 s] QEMU has no picture of this card (h-os/hearth-scratch-day-unheard-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-unheard-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  57 s] picture hearth-scratch-day-unheard-01-desktop.png (351 different colours looked at, 3221 dots of red); on it: 1:49 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  57 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  70 s] picture pages/list.png (351 different colours looked at, 3221 dots of red); on it: 1:50 PM _ Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from t
+[  89 s] picture pages/list.png (351 different colours looked at, 3221 dots of red); on it: 1:50 PM _ Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from t
+[ 103 s] picture pages/list.png (158 different colours looked at, 433 dots of red); on it: 1:50 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / 1:50 PM = Sat 26 Dec @ GS Desk ~ ‘HE Welcome & Tips Foun Aa o x Welcome & Tips Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @
+[ 125 s] the shell answers again: True
+[ 125 s] ok    it starts again with a serial line nobody reads at first
+[    2.061076] kvm_amd: Nested Paging enabled
+[    2.061100] kvm_amd: Virtual VMLOAD VMSAVE supported
+[    2.061101] kvm_amd: PMU virtualization is disabled
+[    2.091921] Adding 9153588k swap on /dev/zram0.  Priority:100 extents:1 across:9153588k SS
+[    2.173600] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.173606] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.173609] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.173642] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.173643] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.173645] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.359894] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.378509] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.379112] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    2.963686] hearth-people (313) used greatest stack depth: 11648 bytes left
+[    4.344315] nmcli (424) used greatest stack depth: 11616 bytes left
+2026-12-26 13:49:29 desktop mode
+2026-12-26 13:49:29 desktop mode: Hearth Classic
+2026-12-26 13:49:30 desktop: labwc
+2026-12-26 13:49:30 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:49:30 desktop mode: running after 1s
+2026-12-26 13:49:39 firebox: Mantel up after 9s
+steam warm: no Steam here
+105248 greeter /usr/bin/quickshell -p /usr/share/hearth/greeter
+52188 greeter  labwc -C /usr/share/hearth/stage -S  '/usr/bin/quickshell' '-p' '/usr/share/hearth/greeter'
+23780 greeter  /usr/libexec/xdg-desktop-portal-gtk
+16220 root     /bin/NetworkManager --no-daemon
+11880 greeter  /usr/libexec/xdg-desktop-portal
+ 9700 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+ 7908 root     /usr/libexec/nm-dispatcher
+ 7640 greeter  /usr/libexec/at-spi-bus-launcher
+ 6184 greeter  /usr/libexec/xdg-document-portal
+ 5964 root     /usr/libexec/upowerd
+ 5820 root     (udev-worker)
+ 5740 greeter  /usr/libexec/xdg-permission-store
+ 5692 greeter  /usr/libexec/at-spi2-registryd --use-gnome-session
+ 5596 root     (udev-worker)
+ 5508 root     (udev-worker)
+ 5440 root     /bin/wpa_supplicant -u -s -O /run/wpa_supplicant
+ 5236 root     (udev-worker)
+ 5228 root     (udev-worker)
+ 5184 root     /bin/udevd
+ 5116 root     (udev-worker)
+day, unheard: everything worked
+unheard took 130 s
