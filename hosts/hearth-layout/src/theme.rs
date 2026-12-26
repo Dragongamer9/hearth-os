@@ -458,7 +458,7 @@ mod tests {
         assert_eq!(d["layout"], "windows11");
         assert_eq!(d["look"], "steam", "colors were left out");
         assert_eq!(d["wallpaper"], "/home/me/cat.png");
-        assert!(switch("macos", &["lock".into()]).is_err(), "nothing it has was picked");
+        assert!(switch("macos", &["nothing-like-it".into()]).is_err(), "nothing it has was picked");
     }
 
     #[test]

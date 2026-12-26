@@ -41,22 +41,22 @@ Release: later
 - [x] Start menu: Recommended with More — hosts/linux/desktop/shell/MenuCentred.qml: "\"‹ Back\" : \"More ›\""
 - [ ] Files: tabs, address bar with back, forward, up and refresh, the command bar, the sidebar, details columns, the status bar
 - [ ] Settings: you at the top, Find a setting, the category list with its accent mark, cards
-- [ ] Snap choices over the maximize button
+- [x] Snap choices over the maximize button — hosts/firebox/src/input/snap-hover.c: "hearth-mantel-ipc call snap restOpen"
 - [x] Quick settings: six tiles, brightness, volume, battery, pen and gear, with the music card over it — hosts/linux/desktop/shell/QuickThemed.qml: "component WinTile"
 - [ ] Window buttons on the right, square, full height
-- [ ] Its shortcuts (Start+E, Start+D, Start+arrows, Alt+Tab…)
+- [x] Its shortcuts (Start+E, Start+D, Start+arrows, Alt+Tab…) — hosts/linux/desktop/shell/hearth-system: "THEME_KEYS = {"
 - [ ] Its icon set, font, pointer, sounds and animations, drawn by Hearth
 - [ ] Its lock screen
 
 ## 5. Mac style (mac-1-desktop, mac-2-settings)
-- [ ] Menu bar: the flame, the app in front with its menus, status icons, date and time
+- [x] Menu bar: the flame, the app in front with its menus, status icons, date and time — hosts/linux/desktop/shell/mac-menus.js: "Keyboard shortcuts"
 - [x] Dock: icons that grow under the pointer, the name over it, dots for open apps, a line, Downloads and the trash — hosts/linux/desktop/shell/Dock.qml: "function swell(slot, x)"
 - [ ] Files: the buttons in the sidebar, favorites, places and tags, columns with a preview, the path at the foot
 - [x] Control panel: the Wi-Fi, Bluetooth and Hearth Link card, Focus, Night light, Display, Sound, music — hosts/linux/desktop/shell/QuickThemed.qml: "component MacRow"
 - [ ] Settings: search, you, the colored icon list, grouped rows
 - [ ] Search in the middle of the screen: the top hit, files, what's on your other PCs (built; still to come: your other PCs' files)
 - [ ] Window buttons on the left, round
-- [ ] Its shortcuts
+- [x] Its shortcuts — hosts/linux/desktop/shell/hearth-system: "THEME_KEYS = {"
 - [ ] Its icon set, font, pointer, sounds and animations (minimize pours into the dock), drawn by Hearth
 - [ ] Its lock screen
 
@@ -66,7 +66,7 @@ Release: later
 - [ ] Files and every app with header bars: only a round close button
 - [ ] Settings: the sidebar, Appearance with Default and Dark, accent colors, backgrounds
 - [x] Quick settings: battery, the four round buttons, volume, brightness, six pills with their arrows — hosts/linux/desktop/shell/QuickThemed.qml: "component GnomePill"
-- [ ] Its shortcuts
+- [x] Its shortcuts — hosts/linux/desktop/shell/hearth-system: "THEME_KEYS = {"
 - [ ] Its real icon set, font, pointer, sounds and animations, with their credit
 - [ ] Its lock screen
 
@@ -78,7 +78,7 @@ Release: later
 - [ ] Title bars with their three buttons
 - [ ] Settings: grouped list, Global theme with its cards, Get new and Edit
 - [x] Status and notifications: eight buttons, volume, brightness, music — hosts/linux/desktop/shell/QuickThemed.qml: "component KdeTile"
-- [ ] Its shortcuts
+- [x] Its shortcuts — hosts/linux/desktop/shell/hearth-system: "THEME_KEYS = {"
 - [ ] Its real icon set, font, pointer, sounds and animations, with their credit
 - [ ] Its lock screen
 
@@ -95,12 +95,12 @@ Mac style (mac-3-yours)
 - [x] Widgets on the desktop with a minus on each while editing, and where one would land — hosts/linux/desktop/shell/MacEdit.qml: "Drop it here"
 - [x] The widget gallery: search, kinds, drag one onto the desktop, Done — hosts/linux/desktop/shell/MacEdit.qml: "Drag a widget onto the desktop"
 - [ ] Edit the control panel in place: Add a control, Done
-- [ ] The dock's right-click menu: Keep in the dock, Open when I sign in, Turn off growing, Hide by itself, Where it sits, Dock settings (built; still to come: Where it sits)
+- [x] The dock's right-click menu: Keep in the dock, Open when I sign in, Turn off growing, Hide by itself, Where it sits, Dock settings — hosts/linux/desktop/shell/ThemeMenus.qml: "Where it sits"
 GNOME (gnome-3-yours)
-- [ ] Tweaks: Fonts, Appearance (cursor, icons, older apps), Sound, Mouse and touchpad, Keyboard, Windows, Window title bars (minimize, maximize, side), Startup apps
+- [x] Tweaks: Fonts, Appearance (cursor, icons, older apps), Sound, Mouse and touchpad, Keyboard, Windows, Window title bars (minimize, maximize, side), Startup apps — hosts/linux/desktop/shell/GnomeTools.qml: "Startup apps"
 - [ ] Extensions: Use extensions, each with its switch and settings, Get more in the Hearth Store
-- [ ] App folders in the grid, with a name you can change
-- [ ] Right-click the desktop: Change the background, Display settings, Settings
+- [x] App folders in the grid, with a name you can change — hosts/linux/desktop/shell/MenuGrid.qml: "folder"
+- [x] Right-click the desktop: Change the background, Display settings, Settings — hosts/linux/desktop/shell/ThemeMenus.qml: "Change the background…"
 KDE Plasma (kde-3-yours)
 - [x] Edit Mode's bar: Add widgets, Add panel, Manage desktops, Wallpaper, Global theme, Done — hosts/linux/desktop/shell/PlasmaEdit.qml: "Manage desktops…"
 - [x] Widgets: search, how many of each are in use, drag one onto the desktop, a 3D printer among them — hosts/linux/desktop/shell/BlockFace.qml: "id: printerFace"
