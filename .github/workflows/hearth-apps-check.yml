@@ -1,0 +1,49 @@
+# Hearth's Rust apps, only checked (cargo check, no pictures): says what doesn't compile a few minutes after a push to a
+# hearth/** branch, before the long build (hearth-apps-rust.yml). Every error is an annotation.
+name: Hearth apps (quick check)
+
+on:
+  push:
+    branches: ['hearth/**']
+    paths: ['hosts/hearth-ui/**', '.github/workflows/hearth-apps-check.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hearth-apps-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - name: Rust and the libraries iced uses
+        run: dnf -y install git tar zstd gcc pkgconf-pkg-config rust cargo libxkbcommon-devel wayland-devel fontconfig-devel freetype-devel python3 >/dev/null
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hosts/hearth-ui/target
+          key: hearth-check-f45-${{ hashFiles('hosts/hearth-ui/**/Cargo.toml') }}-${{ github.sha }}
+          restore-keys: |
+            hearth-check-f45-${{ hashFiles('hosts/hearth-ui/**/Cargo.toml') }}-
+            hearth-check-f45-
+      - name: Check
+        run: |
+          set -o pipefail
+          cd hosts/hearth-ui
+          if ! cargo check --workspace --tests --keep-going 2>&1 | tee ../../check.log | tail -3; then
+            grep -E '^error' -A14 ../../check.log | grep -v '^--$' | head -500 \
+              | awk '/^error/{if (b) print b; b=$0; next} {b=b "|" $0} END{print b}' | grep -v 'could not compile' | head -40 \
+              | while read -r l; do echo "::error title=cargo check::$(echo "$l" | cut -c1-1500)"; done
+            exit 1
+          fi
