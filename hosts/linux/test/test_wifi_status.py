@@ -43,11 +43,11 @@ class WifiStatus(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d, "nmcli")
             p.write_text("""#!/bin/sh
-if [ "$1" = -t ]; then echo ethernet:connected; cat %(d)s/state; exit; fi
 if [ "$2" = edit ]; then cat > %(d)s/edit; exit; fi
 if [ "$2" = up ]; then echo "up $4"; exit; fi
-read pw; echo "wifi:connecting (configuring)" > %(d)s/state
-case "$pw" in right) echo "joined $5 $6" ;; *) echo "wifi:connecting (need authentication)" > %(d)s/state; exec sleep 50 ;; esac
+read pw; echo "Password (802-11-wireless-security.psk): *****"
+case "$pw" in right) echo "Passwords or encryption keys are required to access"; echo "joined $5 $6" ;; far) echo "Error: No network with SSID 'x' found." >&2; exit 10 ;;
+*) for i in 1 2 3 4 5 6 7 8 9; do echo "Passwords or encryption keys are required to access"; echo "Password (802-11-wireless-security.psk): *****"; sleep 3; done ;; esac
 """ % {"d": d})
             p.chmod(0o755)
             go = lambda pw: subprocess.run(["sh", str(QML.parent / "hearth-wifi-join"), 'My "net" $x', "hidden", "yes"], input=pw + "\n",
@@ -61,7 +61,9 @@ case "$pw" in right) echo "joined $5 $6" ;; *) echo "wifi:connecting (need authe
             self.assertEqual(pathlib.Path(d, "edit").read_text(), "set 802-11-wireless-security.psk new %s \\\\ pass\nsave persistent\nquit\n")
             t = time.time()
             r = go("wrong")
-            self.assertTrue(r.returncode != 0 and "Secrets were required" in r.stdout and time.time() - t < 15, r)
+            self.assertTrue(r.returncode != 0 and r.stdout == "Error: Secrets were required, but not provided.\n" and time.time() - t < 10, r)
+            r = go("far")
+            self.assertEqual((r.returncode, r.stdout), (10, "Error: No network with SSID 'x' found.\n"))
 
 
 if __name__ == "__main__":

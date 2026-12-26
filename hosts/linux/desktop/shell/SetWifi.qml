@@ -191,8 +191,8 @@ SetPage {
     Process {
         id: drop
         property string ssid: ""
-        // By the network's own name and only while it isn't in use: another connection may have the same one.
-        command: ["sh", "-c", 'nmcli -t -f UUID,TYPE,ACTIVE connection show | while IFS=: read -r u t a; do case "$t:$a" in *wireless*:no) [ "$(nmcli -g 802-11-wireless.ssid connection show uuid "$u" 2>/dev/null)" = "$1" ] && nmcli connection delete uuid "$u" ;; esac; done', "drop", ssid]
+        // By the network's own name and only while it isn't joined (NetworkManager may still be trying it): another connection may have the same one.
+        command: ["sh", "-c", 'nmcli -t -f UUID,TYPE,STATE connection show | while IFS=: read -r u t a; do case "$t:$a" in *wireless*:activated) ;; *wireless*) [ "$(nmcli -g 802-11-wireless.ssid connection show uuid "$u" 2>/dev/null)" = "$1" ] && nmcli connection delete uuid "$u" ;; esac; done', "drop", ssid]
         onExited: page.refresh()
     }
     function run(cmd, okText, psk, who) { if (action.running) return; action.joining = who || ""; action.typed = !!psk; action.wasSaved = saved.includes(who || ""); action.okText = okText; action.psk = psk || ""; action.command = cmd; action.running = true; }

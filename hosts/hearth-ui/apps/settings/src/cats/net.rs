@@ -694,7 +694,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("hearth-join-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let at = d.display();
-        std::fs::write(d.join("nmcli"), format!("#!/bin/sh\nif [ \"$1\" = -t ]; then echo ethernet:connected; cat {at}/state; exit; fi\nread pw; echo \"wifi:connecting (configuring)\" > {at}/state\ncase \"$pw\" in right) echo \"joined $5\" ;; far) echo \"Error: No network with SSID 'x' found.\" >&2; exit 10 ;; *) echo \"wifi:connecting (need authentication)\" > {at}/state; exec sleep 50 ;; esac\n")).unwrap();
+        std::fs::write(d.join("nmcli"), "#!/bin/sh\nread pw; echo 'Password (802-11-wireless-security.psk): *****'\ncase \"$pw\" in right) echo \"joined $5\" ;; far) echo \"Error: No network with SSID 'x' found.\" >&2; exit 10 ;; *) for i in 1 2 3 4 5 6 7 8 9; do echo 'Passwords or encryption keys are required to access'; sleep 3; done ;; esac\n").unwrap();
         std::fs::set_permissions(d.join("nmcli"), std::fs::Permissions::from_mode(0o755)).unwrap();
         let try_it = |pw: &str| {
             let t = std::time::Instant::now();

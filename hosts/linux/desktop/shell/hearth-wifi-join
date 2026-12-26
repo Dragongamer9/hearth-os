@@ -2,20 +2,24 @@
 # hearth-wifi-join SSID [hidden yes]: joins a Wi-Fi network with the password on stdin (both Settings apps use it).
 # hearth-wifi-join --saved UUID: the same for one that's saved already, with this password from now on. (nmcli's "device wifi
 # connect" goes on with the saved one, so the right password typed after a wrong one never counted: Dec 26, 2026.)
-# When it's wrong, NetworkManager asks for another one and waits, and nmcli with it: the page said "Connecting..." for a whole
-# minute. Asked for four seconds on end, it was wrong. (English, as the pages read the reason.)
+# When it's wrong, NetworkManager asks again every few seconds and nmcli gives the same one each time: the page said
+# "Connecting..." for a whole minute. Asked again twice, it was wrong. (English, as the pages read the reason. What nmcli says has
+# stars for the password; what it asked isn't passed on.)
 export LC_ALL=C.UTF-8; exec 3<&0
+out=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/hearth-join.XXXXXX") || exit 1
+trap 'rm -f "$out"' EXIT
+again() { grep -c '^Passwords or encryption keys are required' "$out"; }
 if [ "$1" = --saved ]; then
   IFS= read -r pw <&3
   printf 'set 802-11-wireless-security.psk %s\nsave persistent\nquit\n' "$pw" | nmcli connection edit uuid "$2" >/dev/null || { echo "Error: The new password couldn't be kept."; exit 1; }
-  pw=; nmcli connection up uuid "$2" </dev/null & p=$!
+  pw=; nmcli connection up uuid "$2" </dev/null >"$out" 2>&1 & p=$!
 else
-  nmcli --ask device wifi connect "$@" <&3 & p=$!
+  nmcli --ask device wifi connect "$@" <&3 >"$out" 2>&1 & p=$!
 fi
-exec 3<&-; n=0
-while kill -0 $p 2>/dev/null; do
-  sleep 1
-  case "$(nmcli -t -f TYPE,STATE device 2>/dev/null </dev/null | grep '^wifi:')" in *'need authentication'*) n=$((n + 1)) ;; *) n=0 ;; esac
-  if [ $n -ge 4 ]; then kill $p 2>/dev/null; wait $p 2>/dev/null; echo 'Error: Secrets were required, but not provided.'; exit 4; fi
-done
-wait $p
+exec 3<&-
+while kill -0 $p 2>/dev/null && [ "$(again)" -lt 2 ]; do sleep 0.5; done
+kill $p 2>/dev/null && wrong=1; wait $p 2>/dev/null; code=$?
+grep -v '^Password (\|^Push of the WPS button\|^Passwords or encryption keys are required' "$out"
+[ "$code" = 0 ] && exit 0
+[ -z "$wrong" ] && [ "$(again)" = 0 ] || echo 'Error: Secrets were required, but not provided.'
+exit "$code"
