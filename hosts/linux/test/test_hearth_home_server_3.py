@@ -473,6 +473,28 @@ class Guard(Stage3):
                 mock.patch.object(hh, 'which', lambda n: '/usr/bin/' + n), mock.patch.object(hh.time, 'sleep', lambda s: None), mock.patch.object(hh, 'notify', lambda u, t, urgent=False: told.append(t)):
             return hh.guard_look(plan or {'user': 'chris'}, now), told, said
 
+    def test_what_was_you_does_not_trip_it_again(self):
+        """After "Make them writable again" the same deletes were still in the last 5 minutes, so a minute later the shares were read only
+        again (found by the home server test on Hearth from scratch, Dec 26, 2026)."""
+        os.makedirs(os.path.dirname(hh.OUR_CONF), exist_ok=True)
+        open(hh.OUR_CONF, 'w').write('[Games]\n   read only = no\n')
+        orig, asked, at, plan, guard = self.rec.run, [], int(time.time()) - 40, {'user': USER}, {'on': True, 'limit': 500}
+
+        def run(cmd, stdin=None, timeout=60):
+            if cmd[:1] != ['journalctl']:
+                return orig(cmd, stdin, timeout)
+            since = cmd[cmd.index('--since') + 1]
+            asked.append(since)
+            return 0, '' if since.startswith('@') and int(since[1:]) > at else 'Games|unlinkat|ok|a\n' * 600
+        hh.run = run
+        self.assertTrue(hh.guard_check(plan, guard, at + 10).get('tripped'))
+        self.assertTrue(hh.guard_reset()['reset'])
+        self.assertFalse(hh.guard_tripped())
+        r = hh.guard_check(plan, guard, time.time() + 60)
+        self.assertEqual((r.get('tripped'), r['count']), (None, 0))
+        self.assertTrue(asked[-1].startswith('@'))
+        self.assertTrue(hh.guard_check(plan, guard, time.time() + 400).get('tripped'), 'later it counts the last 5 minutes as ever')
+
     def test_the_guard_tries_whether_it_can_see(self):
         """It said "Watching" whether it heard Samba or not (Hearth from scratch, Dec 26, 2026)."""
         r, told, said = self.look(True, 'full_audit recycle', 1000)

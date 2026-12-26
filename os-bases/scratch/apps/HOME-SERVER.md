@@ -57,3 +57,30 @@ use the card.**
 | Voices (Kokoro) | container, on the processor | 8880 | nothing to keep | no | yes | not tried |
 | Voice Studio | Python in its own folder | 8890 | `~/.local/share/nimbus/voice-studio` | voices, finished work | yes | not tried |
 | Colibri | its own program | 11440 | `~/.local/share/hearth/colibri` | models | yes | not tried |
+
+## After a power cut, with nobody there
+
+Shared folders, Jellyfin, Ollama, backups, alerts, Lancache and the home's DNS are the system's: they start with the PC. **The servers in containers, ComfyUI and Voice
+Studio are the person's own**: they start a minute after that person signs in, on Debian and here. Two cases:
+
+1. **"Sign in automatically" is on** (it is unless somebody turned it off, on Debian too): the PC signs in by itself after a power cut, and the servers follow.
+   Nothing else is needed, except that the PC turns on by itself when the power is back, which is a setting in its firmware.
+2. **It's off** (somebody wants a password on that PC), or the person signed out: those servers are off until somebody signs in.
+
+**Here** (`init/src/serve.rs`, off until an administrator turns it on): `hearth-home-server serve-always on`. While that person isn't signed in, a small service manager runs
+as them with their servers only, never before the screen is up. Signing in waits for nothing: it lets go at once, and the desktop's own timers start the servers again,
+so they're away for about a minute then, and the same after signing out. It has no switch in Settings yet: that needs a picture and the owner's okay.
+
+**On Debian** (not built; the owner's choice) it would be `loginctl enable-linger NAME`: systemd then starts that person's whole service manager with the PC and
+never ends it. What could go wrong, from reading `os-bases/peppermint/build.sh` and the services:
+
+- Everything that's switched on for the person starts at boot, not only servers: Hearth Link, Connect, the clock, disc notices, the mods folder, sound, and every timer
+  (the Store's checks, the counter, saves). Harmless each, but they start without a screen, and what they learned then (no display) stays with them when somebody
+  signs in later. Those that show something would have to be started again at sign-in, or be told to wait for the desktop.
+- Signing out no longer ends the person's services, so something stuck stays stuck until a restart. Today signing out and in mends it.
+- Saved passwords aren't open before a sign-in: a server that asks for one fails until then. None of Hearth's own does (their passwords are in files only the person can read).
+- A drive that's encrypted asks for its password before anything starts, so such a PC doesn't come back alone at all. A locked home folder (Hearth has none) would be the same.
+- A cleaner way there: a system service like the one here, with linger only to keep `/run/user`, that starts just the servers' timers. But systemd starts the
+  person's manager as soon as linger is on, so it would need each other service held back (`ConditionPathExists` on a file the desktop makes): many files touched, on PCs that work today.
+- **What to say to the owner**: on his home server, leaving "Sign in automatically" on gives him this today, with nothing changed. With a lock on the screen
+  after a start, it could even stay private; that isn't there yet.
