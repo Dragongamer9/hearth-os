@@ -652,12 +652,19 @@ fn this_start(id: &str, stat: &str, now: u64) -> Value {
     json!([{"index": 0, "boot_id": id.trim().replace('-', ""), "first_entry": began, "last_entry": now}])
 }
 
+/// The kept lines with this number, since then (seconds).
+fn crashed(kept: &str, id: &str, since: u64) -> Vec<Value> {
+    let at = |v: &Value| v["__REALTIME_TIMESTAMP"].as_str().and_then(|t| t.parse::<u64>().ok()).unwrap_or(0) / 1_000_000;
+    kept.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter(|v| v["MESSAGE_ID"] == id && at(v) >= since).collect()
+}
+
 /// journalctl: a service's log, or the kernel's messages. Hearth's logs are plain files, one a service, without a time
 /// on each line, so --since and the boot numbers can't be told apart: the newest lines are what's shown.
 fn journalctl(args: &[String]) -> ! {
     let mut user = false;
     let mut units: Vec<String> = Vec::new();
     let (mut n, mut kernel, mut json_out, mut follow, mut grep) = (None::<usize>, false, false, false, None::<String>);
+    let (mut message, mut since) = (None::<String>, 0u64);
     let (mut only, mut field) = (None::<String>, None::<String>);
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -675,6 +682,8 @@ fn journalctl(args: &[String]) -> ! {
                 println!("{}", this_start(&id, &stat, now));
                 exit(0);
             }
+            _ if a.starts_with("MESSAGE_ID=") => message = Some(a["MESSAGE_ID=".len()..].to_string()),
+            "--since" | "-S" => since = value().trim_start_matches('@').parse().unwrap_or(0),
             "-t" | "--identifier" => only = Some(value()),
             "-F" | "--field" => field = Some(value()),
             "--user" => user = true,
@@ -688,7 +697,7 @@ fn journalctl(args: &[String]) -> ! {
             "-o" | "--output" => json_out = value().starts_with("json"),
             "-f" | "--follow" => follow = true,
             "-g" | "--grep" => grep = Some(value().to_lowercase()),
-            "--since" | "-S" | "--until" | "-U" | "-p" | "--priority" | "--vacuum-size" | "--vacuum-time" => {
+            "--until" | "-U" | "-p" | "--priority" | "--vacuum-size" | "--vacuum-time" => {
                 value();
                 if k.starts_with("--vacuum") {
                     exit(0);
@@ -698,6 +707,14 @@ fn journalctl(args: &[String]) -> ! {
             _ if a.starts_with("-n") => n = a[2..].parse().ok(),
             _ => {}
         }
+    }
+    if let Some(id) = message {
+        // Asked for by its number: programs that crashed (hearth-crash keeps them, each person's own). No other kind is kept here.
+        let f = format!("/var/lib/hearth/crashes/{}.jsonl", unsafe { libc::getuid() });
+        for l in crashed(&std::fs::read_to_string(f).unwrap_or_default(), &id, since) {
+            println!("{}", if json_out { l.to_string() } else { l["MESSAGE"].as_str().unwrap_or_default().to_string() });
+        }
+        exit(0);
     }
     let mut files: Vec<(String, PathBuf)> = Vec::new();
     if kernel {
@@ -895,6 +912,12 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crashed_programs_are_found_by_their_number() {
+        let kept = "{\"MESSAGE_ID\":\"aa\",\"__REALTIME_TIMESTAMP\":\"5000000\"}\nbroken\n{\"MESSAGE_ID\":\"aa\",\"__REALTIME_TIMESTAMP\":\"9000000\"}\n";
+        assert_eq!((crashed(kept, "aa", 0).len(), crashed(kept, "aa", 6).len(), crashed(kept, "bb", 0).len()), (2, 1, 0));
+    }
 
     #[test]
     fn logs_know_the_start_that_is_running() {

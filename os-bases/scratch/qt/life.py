@@ -1177,7 +1177,9 @@ def crash():
     pc.run('pkill -ABRT -u %s -f "hearth-text"' % ME)
     time.sleep(5)
     shot('app-crashed')
-    check('an app that crashed is said to have', pc.shows('stopped', 'crash', 'closed', 'unexpected'), pc.words[:400])
+    check('an app that crashed is said to have', pc.shows('stopped working', 'closed by itself'), pc.words[:400])
+    t = session('python3 /usr/share/nimbus/desktop/shell/hearth_reliability.py summary; journalctl -o json --since=@1 MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1; cat /proc/sys/kernel/core_pattern')[0]
+    check('and Reliability history has it', 'closed unexpectedly' in t, t[-900:])
     pc.key('esc')
     session('gtk-launch hearth-text')
     time.sleep(8)
