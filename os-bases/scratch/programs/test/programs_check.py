@@ -479,7 +479,7 @@ def more():
         there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.88.0.1'])[0] == 0, 15)
         ways = '' if there else 'to it: %s | routes: %s | with 10.88: %s | firewall: %s | the other side: %s' % (run(['ip', 'route', 'get', '10.88.0.1'])[1], run(['ip', 'route'])[1][:350], ' '.join(l for l in run(['ip', '-o', 'addr'])[1].split('\n') if '10.88' in l or 'tun' in l)[:300],
                                       run(['sh', '-c', 'nft list ruleset | grep -E "^table|10.88|policy drop|tun" | tr "\\n" ";"'])[1][:400], run(ns('sh', '-c', 'ip -o addr show tun9; ping -c 1 -W 1 10.88.0.2 | tail -2; ip -s link show tun9 | tail -4'))[1][:400])
-        check('and connects: the other side answers through it', code == 0 and there, ways + out[-300:] + open(d + '/server.log').read()[-200:])
+        check('and connects: the other side answers through it', code == 0 and there, out[-150:] + open(d + '/server.log').read()[-100:] + ways[:800])
         check('once connected it is nobody any more', run(['ps', '-o', 'user=', '-C', 'openvpn'])[1].split().count('nm-openvpn') == 1, run(['ps', '-eo', 'user,args'])[1][-600:])
         run(['nmcli', 'connection', 'down', 'uuid', r['uuid']])
         check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.88.0.') == 0, 10), run(['ip', 'addr'])[1])
