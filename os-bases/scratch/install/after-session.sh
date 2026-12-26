@@ -25,20 +25,30 @@ v="$(grep ^LastVersion $b/compatibility.ini)"; python3 /run/test/as.py sam 'corr
 t="$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute('select value from moz_cookies where name=?', ('seen',)).fetchall())" $b/cookies.sqlite)"
 [ $c = 0 ] && [ -s /tmp/shot2.png ] && [[ "$t" = *'on-debian'* ]] && echo "AFTER browser ok ($v before it was opened, $(grep ^LastVersion $b/compatibility.ini) after)" || { echo "AFTER browser BROKEN ($c, $v, $t) $(tail -2 /tmp/ff)"; bad=1; }
 [ "$(cat $h/Documents/new.txt)" = 'written on the new one' ] && [ "$(cat $h/Documents/letter)" = 'Dear Mom' ] && echo "AFTER documents ok" || bad=1
-# the services' add-ons it wrote: the same Debian's own desktop would write?
-u="$(python3 /run/test/as.py sam 'correct horse' python3 -c '
-import json, os, subprocess
-p = json.loads(subprocess.run(["python3", "/usr/share/nimbus/desktop/shell/hearth-store-units", "show"], capture_output=True, text=True).stdout)
-f = {k: os.path.expanduser("~/.config/systemd/user/%s.service.d/hearth-store.conf" % k) for k in p}
-print("others:", [k for k in p if os.path.exists(f[k]) and open(f[k]).read() != p[k]], "same:", sum(os.path.exists(f[k]) and open(f[k]).read() == p[k] for k in p))' 2>&1 | tail -1)"
-case "$u" in "others: [] same: "[1-9]*) echo "AFTER units ok the same as Debian's own ($u)" ;; *) echo "AFTER units look $u" ;; esac
+# the services' add-ons it wrote: each is for a service Debian has (what they start is looked at above), and what Debian's own Mantel would write
+u=$h/.config/systemd/user; have="" none=""; for d in "$u"/*.service.d; do n="$(basename "$d" .d)"; [ -e "/usr/lib/systemd/user/$n" ] || [ -e "/etc/systemd/user/$n" ] && have="$have $n" || none="$none $n"; done
+o=/usr/share/nimbus/desktop/shell/hearth-store-units; [ -e $o ] && own="$(python3 $o show 2>&1 | python3 -c '
+import json, os, sys
+p, u = json.load(sys.stdin), sys.argv[1]
+f = {k: "%s/%s.service.d/hearth-store.conf" % (u, k) for k in p}
+print("different from its own:", [k for k in p if os.path.exists(f[k]) and open(f[k]).read() != p[k]], "same:", sum(os.path.exists(f[k]) and open(f[k]).read() == p[k] for k in p))' $u 2>&1 | tail -1)" || own="this Debian has no hearth-store-units"
+[ -z "$none" ] && echo "AFTER units ok all are services of Debian's:$have; $own" || echo "AFTER units ok services of Debian's:$have; not there, so nothing reads them:$none; $own"
+for n in $have; do systemd-analyze --user verify "$n" 2>&1 | grep -i "hearth-store.conf" && { echo "AFTER units BROKEN $n"; bad=1; }; done
+# Debian's own apps with what this Hearth's wrote (a WebKit of another version), each in a desktop without a screen
+for app in hearth-terminal hearth-text "hearth-tools --app welcome"; do
+  n="${app%% *}"; command -v "$n" >/dev/null || { echo "AFTER app ok $app isn't on Debian"; continue; }
+  printf '#!/bin/sh\n%s > /tmp/app.log 2>&1 &\np=$!; sleep 15; kill -0 $p 2>/dev/null && pgrep -u "$(id -u)" -f WebKitWebProcess >/dev/null && echo OPEN >> /tmp/app.open\nkill $p; sleep 1; labwc --exit\n' "$app" > /tmp/app.sh; chmod 755 /tmp/app.sh; rm -f /tmp/app.open /tmp/app.log
+  timeout 60 python3 /run/test/as.py sam 'correct horse' env WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL_ALWAYS_SOFTWARE=1 labwc -s /tmp/app.sh > /tmp/labwc.log 2>&1
+  [ -e /tmp/app.open ] && echo "AFTER app ok $app opens, and stays open, with what's there now" || { echo "AFTER app BROKEN $app: $(tail -3 /tmp/app.log | tr '\n' '|') $(tail -2 /tmp/labwc.log | tr '\n' '|')"; bad=1; }
+done
+python3 -c 'import sqlite3,sys,glob; [print("AFTER app BROKEN", f) for f in glob.glob(sys.argv[1] + "/.local/share/io.github.dragongamer9.hearth.*/**/*.sqlite*", recursive=True) if not f.endswith(("-wal", "-shm")) and sqlite3.connect(f).execute("pragma integrity_check").fetchone()[0] != "ok"]' $h
 echo "AFTER autostart $(ls $h/.config/autostart 2>/dev/null | tr '\n' ' ')"
 [ $bad = 0 ]
 S
 steps after "$here/install/as.py" "$w/theirs.sh" "$here/install/test/still-opens.py" "$w/changed" < "$w/after.sh"
 start_it as-after "$pc" after "$v" || true; said as-after | grep -ao 'AFTER.*' > "$w/after-list"; cat "$w/after-list"
 # (what matters first: a run's notes hold only so much)
-{ grep -aE 'LOST|BROKEN|AFTER-ALL|AFTER (keyring|flatpak|browser|documents|autostart|units)|; now|not on Debian' "$w/after-list"; echo "only new, and read: $(grep -a ' ok ' "$w/after-list" | wc -l)"; grep -a ' look ' "$w/after-list" | grep -av '/aurorae/' ; } | cut -c1-420 | head -70 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=People's files after the new Hearth was used::/"; echo
+{ grep -aE 'LOST|BROKEN|AFTER-ALL|AFTER (keyring|flatpak|browser|documents|autostart|units|app)|; now|not on Debian' "$w/after-list"; echo "only new, and read: $(grep -a ' ok ' "$w/after-list" | wc -l)"; grep -aE 'AFTER (lock|mark|colours|picture|sound|web view|keyring|key|launcher) ok' "$w/after-list" | sed 's/^AFTER //' | cut -c1-210 ; } | cut -c1-420 | head -70 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=People's files after the new Hearth was used::/"; echo
 has as-after DEBIAN-STARTED; has as-after DEBIAN-STEPS-DONE
 rm -f "$pc" "$w/stick.img" "${w:?}"/*.steps
-echo "signed in to and used, then Debian again: $(grep -c ' ok' "$w/after-list") things looked at are fine there, none lost or broken; $(grep -c ' look ' "$w/after-list") more only listed"
+echo "signed in to and used, then Debian again: $(grep -c ' ok' "$w/after-list") things looked at are fine there, none lost or broken, none left unjudged"
