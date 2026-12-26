@@ -4036,9 +4036,12 @@ def guard_tripped():
     return bool(state_read(GUARD_STATE).get('tripped'))
 
 
-def guard_count():
-    """Files renamed or deleted on your shares (through Samba) in the last 5 minutes, from full_audit's journal lines."""
-    code, out = run(['journalctl', '-q', '-o', 'cat', '-t', 'smbd_audit', '--since', GUARD_WINDOW, '--no-pager'], timeout=30)
+def guard_count(now=None):
+    """Files renamed or deleted on your shares (through Samba) in the last 5 minutes, from full_audit's journal lines. After you said it
+    was you ("Make them writable again"), only what came later: the same deletes turned the shares read only again a minute after."""
+    now = time.time() if now is None else now
+    since = state_read(GUARD_STATE).get('resetAt') or 0
+    code, out = run(['journalctl', '-q', '-o', 'cat', '-t', 'smbd_audit', '--since', '@%d' % (since + 1) if now - 300 < since <= now else GUARD_WINDOW, '--no-pager'], timeout=30)
     if code != 0:
         return 0
     return sum(1 for l in out.splitlines() if 'renameat' in l or 'unlinkat' in l)
@@ -4107,7 +4110,7 @@ def guard_check(plan, guard, now):
     st = state_read(GUARD_STATE)
     if st.get('tripped'):
         return {'tripped': st['tripped'], 'count': st.get('count', 0)}
-    n = guard_count()
+    n = guard_count(now)
     if n < guard['limit']:
         return {'watching': True, 'count': n}
     st = {'tripped': int(now), 'count': n}
@@ -4163,7 +4166,8 @@ def serve_always(on=None):
 def guard_reset():
     """Your shares writable again after the guard tripped (you looked and it was you). apply() writes Samba's config."""
     caller()
-    had = remove(GUARD_STATE)
+    had = guard_tripped()
+    state_write(GUARD_STATE, {'resetAt': int(time.time())})
     return {'ok': True, 'reset': had}
 
 
