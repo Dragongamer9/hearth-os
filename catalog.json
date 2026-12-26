@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 336,
+  "serial": 337,
   "apps": [
     {
       "id": "command-center",
@@ -224,17 +224,14 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.43",
+        "version": "1.18.44",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.43/mantel-1.18.43.tar.gz",
-        "sha256": "8e957b2be62936496e7500ea37dbab53cd5e8182ae3f4e85f32b5fefab461121",
-        "size": 11274844,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.44/mantel-1.18.44.tar.gz",
+        "sha256": "1f38cf1644087c433da4cb355298400edb790f16135421006e7e594e20bf354b",
+        "size": 11277761,
         "notes": [
-          "Add icons… in the desktop's right-click menu: your folders, the Trash and any app",
-          "Bluetooth headphones that ask to confirm now pair",
-          "Setup that's still needed finishes by itself after you sign in",
-          "The microphone test says in plain words when no microphone is found"
+          "Home server: LTX-2.5, a new AI that makes videos with sound, for Nvidia cards with 12 GB or more. It needs your own free Hugging Face key, because its makers ask you to accept their terms first."
         ]
       },
       "group": "desktop"
