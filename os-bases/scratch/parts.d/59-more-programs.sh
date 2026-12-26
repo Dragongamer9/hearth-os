@@ -18,6 +18,15 @@ pr_size "OpenVPN"
 pr_bin ssh scp sftp ssh-add ssh-agent ssh-keygen ssh-keyscan rsync sshfs nano
 install -m755 "$sys/usr/bin/ssh-copy-id" "$root/bin/ssh-copy-id"; install -Dm644 "$sys/etc/ssh/ssh_config" "$root/etc/ssh/ssh_config"
 pr_size "ssh, rsync, sshfs, nano"
+# Older scanners: SANE's drivers, its scanimage where only hearth-handy's looks for it, and the rule that lets the person at the PC use one.
+mkdir -p "$root/usr/libexec/hearth/sane" "$root/usr/lib/sane" "$root/etc/sane.d"
+install -m755 "$sys/usr/bin/scanimage" "$root/usr/libexec/hearth/sane/scanimage"; cp -a "$sys"/usr/lib/libsane.so.* "$root/usr/lib/"; cp -a "$sys"/usr/lib/sane/libsane-*.so.1* "$root/usr/lib/sane/"
+"$pr_strip" --strip-unneeded "$root/usr/libexec/hearth/sane/scanimage" "$root"/usr/lib/libsane.so.1 $(find "$root/usr/lib/sane" -type f)
+cp -a "$sys/etc/sane.d/." "$root/etc/sane.d/"
+# (not the pretend one, nor the network's: hearth-handy finds those itself)
+sed -i -E 's/^(test|net|escl|v4l|pint|dc210|dc240|dc25)$/#\1/' "$root/etc/sane.d/dll.conf"; if grep -qE '^(test|net)$' "$root/etc/sane.d/dll.conf"; then echo "error: SANE's list of drivers changed"; exit 1; fi
+cp "$sys/usr/share/hearth-sane/60-hearth-scanners.rules" "$root/usr/lib/udev/rules.d/"
+pr_size "scanners (SANE)"
 # What you install for yourself in ~/.local/bin is found by its name, in every terminal.
 install -Dm644 "$here/../../os/system_files/etc/profile.d/hearth-local-bin.sh" "$root/etc/profile.d/hearth-local-bin.sh"
 grep -qs hearth-local-bin "$root/etc/bash.bashrc" || printf '%s\n' '[ -r /etc/profile.d/hearth-local-bin.sh ] && . /etc/profile.d/hearth-local-bin.sh' >> "$root/etc/bash.bashrc"
@@ -45,7 +54,7 @@ done
 exec /usr/libexec/hearth/flatpak "$@"
 W
 chmod 755 "$root/bin/gsettings" "$root/bin/flatpak"
-pr_miss=""; for f in "$root"/bin/{wimlib-imagex,openvpn,ssh,sftp,ssh-keygen,rsync,sshfs,nano} "$root/usr/libexec/nm-openvpn-service" "$root/usr/lib/NetworkManager/libnm-vpn-plugin-openvpn.so"; do
+pr_miss=""; for f in "$root"/bin/{wimlib-imagex,openvpn,ssh,sftp,ssh-keygen,rsync,sshfs,nano} "$root/usr/libexec/nm-openvpn-service" "$root/usr/libexec/hearth/sane/scanimage" "$root"/usr/lib/sane/*.so.1 "$root/usr/lib/NetworkManager/libnm-vpn-plugin-openvpn.so"; do
   for l in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do [ -e "$root/usr/lib/$l" ] || pr_miss+=" $l ($(basename "$f"))"; done; done
 [ -z "$pr_miss" ] || { echo "error: libraries that aren't there:$pr_miss"; exit 1; }
 echo "::notice title=More programs::${pr_said% · }"

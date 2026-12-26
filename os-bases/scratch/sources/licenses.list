@@ -259,6 +259,7 @@ readline GPL-3.0-or-later
 rich MIT
 rsync GPL-3.0-or-later
 samba GPL-3.0-or-later
+sane-backends GPL-2.0-or-later WITH SANE-exception
 sbc LGPL-2.1-or-later
 seatd MIT
 sed GPL-3.0-or-later

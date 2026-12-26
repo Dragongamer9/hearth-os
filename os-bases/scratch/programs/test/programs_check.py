@@ -291,6 +291,23 @@ def scanners():
     s.kill()
     a.kill()
     code, out = run(['scanimage', '-d', d, '-A'], timeout=40)
+    # One that needs a driver: SANE's own pretend scanner, the way a real one goes (hearth-handy's scanimage hands it on).
+    os.makedirs(T + '/sane', exist_ok=True)
+    put('sane/dll.conf', 'test\n')
+    put('sane/test.conf', 'number_of_devices 1\n')
+    env = {'XDG_RUNTIME_DIR': T + '/sanerun', 'HOME': T, 'SANE_CONFIG_DIR': T + '/sane'}
+    os.makedirs(T + '/sanerun', exist_ok=True)
+    r = helper('hearth-printq', 'scanners', env=env, timeout=90)
+    dev = next((x['device'] for x in r.get('scanners', []) if x['device'].startswith('test')), '')
+    check('a scanner that needs a driver is found', dev == 'test:0', r)
+    r = helper('hearth-scan', 'options', 'test:0', env=env)
+    check('what that one can do', 'Gray' in r.get('modes', []) and len(r.get('resolutions', [])) > 1 and 'Flatbed' in r.get('sources', []), r)
+    r = helper('hearth-scan', 'page', 'test:0', '75', 'Gray', 'Flatbed', env=env, timeout=90)
+    check('and it scans', len(r.get('pages') or []) == 1 and os.path.getsize(r['pages'][0]['path']) > 1000, r)
+    rules = open('/usr/lib/udev/rules.d/60-hearth-scanners.rules').read()
+    check('whoever is at the PC may use one', rules.count('TAG+="uaccess"') > 20 and 'ATTR{idVendor}=="04b8"' in rules)
+    c2, o2 = run(['/usr/libexec/hearth/sane/scanimage', '-L'], timeout=90)
+    check('and the pretend one is never offered', c2 in (0, 1) and "`test" not in o2, o2)
     check('one that is off says so in words', code != 0 and 'curl' not in out and out.strip(), out)
 
 
