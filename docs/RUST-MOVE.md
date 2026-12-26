@@ -37,5 +37,8 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 
 | Program | Why |
 |---|---|
+| hearth-dwell | Only for Mantel on KWin, which is retired; Firebox has its own dwell click (hosts/firebox/src/input/dwell.c) |
+| hearth-type | On Firebox and labwc it only becomes `wtype`; the rest (its own typing service) is for KWin, which is retired |
+| hearth-overlay | A shell script that sets up Hearth Overlay's programs, not Python; its app is already Rust (hosts/hearth-ui/apps/overlay) |
 | hearth-ptt on KWin | KWin is retired; the Rust one hands that back to the Python one |
 | hearth-pad's `--plasma`, `--osk`, `--gnome` and `--cosmic` | KDE Plasma, GNOME and COSMIC are retired; those modes stay in the Python file, which runs them itself |

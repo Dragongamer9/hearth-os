@@ -22,6 +22,12 @@ Buttons and keys are InputPlumber's names (South = A, East = B, West = X, North 
 button ...). Unmapped buttons keep InputPlumber's own default profile. Talks to InputPlumber with busctl;
 its polkit rule lets the wheel group (the Hearth account) do this without a prompt.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-controller')
+    except ImportError:
+        pass
 import glob
 import json
 import os

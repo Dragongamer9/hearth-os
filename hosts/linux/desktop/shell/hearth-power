@@ -20,6 +20,12 @@ While Handheld Daemon runs with a power plugin (a tdp.<plugin>.tdp power mode in
 Hearth never falls back to writing it itself (ryzenadj, firmware files, PowerStation), which HHD would undo.
 Output is one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-power')
+    except ImportError:
+        pass
 import json
 import os
 import shutil

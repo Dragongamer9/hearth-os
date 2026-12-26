@@ -52,3 +52,45 @@ pub fn repr(s: &str) -> String {
     o.push(q);
     o
 }
+
+/// str(x)
+pub fn py_str(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => "None".into(),
+        Value::Bool(b) => if *b { "True" } else { "False" }.into(),
+        v => super::json::dumps(v),
+    }
+}
+
+/// A number, and not true or false.
+pub fn num(v: &Value) -> Option<f64> { if v.is_number() { v.as_f64() } else { None } }
+
+/// "rog_ally 2x" → "Rog_Ally 2X", as text.title() does it.
+pub fn title_case(s: &str) -> String {
+    let mut in_word = false;
+    s.chars().map(|c| {
+        let up = !in_word;
+        in_word = c.is_alphabetic();
+        if up { c.to_uppercase().to_string() } else { c.to_lowercase().to_string() }
+    }).collect()
+}
+
+/// text.capitalize()
+pub fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().to_string() + &c.as_str().to_lowercase()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn as_python_reads_and_writes_them() {
+        assert_eq!((title_case("legion gos"), title_case("a1b c"), capitalize("tdp MODE")), ("Legion Gos".into(), "A1B C".into(), "Tdp mode".into()));
+        assert_eq!((py_str(&json!(true)), py_str(&json!(1.0)), py_str(&json!("x"))), ("True".into(), "1.0".into(), "x".into()));
+        assert_eq!((text(&json!(null)), text(&json!(0)), text(&json!(5))), (String::new(), String::new(), "5".into()));
+        assert_eq!(repr("it's"), "\"it's\"");
+    }
+}

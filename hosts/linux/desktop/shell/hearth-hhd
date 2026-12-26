@@ -37,6 +37,12 @@ custom; src/hhd/plugins/settings.py), GET /api/v1/state (?poll waits for the nex
 
 Python standard library only. Output is one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-hhd')
+    except ImportError:
+        pass
 import http.client
 import json
 import os
