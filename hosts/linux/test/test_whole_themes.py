@@ -87,7 +87,7 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
     def test_every_icon_it_names_is_there(self):
         have = (D / 'shell/icon-data.js').read_text()
         names = re.findall(r'icon: "([\w-]+)"', (D / 'shell/quick-themes.js').read_text())
-        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml'):
+        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'PlasmaEdit.qml'):
             names += re.findall(r'(?:name|icon): "([a-z][\w-]*)"', (D / 'shell' / f).read_text())
         for n in names:
             self.assertIn('"%s"' % n, have, n)
@@ -114,6 +114,32 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
             self.assertIn(t['layout']['desktop'].get('appMenu', ''), ids | {''})
         for v in ids:
             self.assertIn('value: "%s"' % v, (shell / 'AppMenuPicker.qml').read_text())
+
+    def test_plasmas_edit_mode(self):
+        shell = D / 'shell'
+        q = (shell / 'PlasmaEdit.qml').read_text()
+        for words in ('Add widgets…', 'Add panel…', 'Manage desktops…', 'Wallpaper…', 'Global theme…', 'Where it sits', 'How long',
+                      'Hiding', 'Always there', 'Auto hide', 'Dodge windows', 'Height', 'Floating', 'See-through', 'When no window touches'):
+            self.assertIn(words, q)
+        self.assertIn('BlockStore.keep(', q, 'the same desktop as every other editor')
+        self.assertIn('t.minimized = false', q, 'the windows it put away come back')
+        blocks = (shell / 'Blocks.qml').read_text()
+        self.assertIn('root.plasmaFailed = true', blocks, "if it can't load, Hearth's own editor opens")
+
+    @unittest.skipUnless(shutil.which('node'), 'node is needed')
+    def test_a_panel_that_dodges_and_sees_through(self):
+        js = (D / 'shell/widget-tools.js').read_text().replace('.pragma library', '')
+        js = '\n'.join(x for x in js.splitlines() if not x.startswith('.import'))
+        r = subprocess.run(['node', '-e', js + """
+console.log(JSON.stringify([barLook({autoHide: "dodge", floats: "on", seeWhen: "free"}), barLook({}), barLook({floats: "x", seeWhen: 3}),
+  panelOf("a", {autoHide: "dodge", items: []}), seeNow(12, "free", true), seeNow(12, "free", false), seeNow(0, "always", true), seeNow(20, "", true), seeNow(20, "never", false)]));"""],
+                           capture_output=True, text=True, check=True)
+        o = json.loads(r.stdout)
+        self.assertEqual((o[0]['autoHide'], o[0]['floats'], o[0]['seeWhen']), ('dodge', 'on', 'free'))
+        self.assertEqual((o[1]['autoHide'], o[1]['floats'], o[1]['seeWhen']), ('', '', ''), "nothing set: as it always was")
+        self.assertEqual((o[2]['floats'], o[2]['seeWhen']), ('', ''))
+        self.assertEqual((o[3]['autoHide'], o[3]['dodge']), (False, True))
+        self.assertEqual(o[4:], [0, 12, 35, 20, 0])
 
     def test_the_question_is_never_covered(self):
         self.assertIn('DeskState.bottomInset + 24', (D / 'shell/ThemeQuestion.qml').read_text(), 'over the dock, not on it')

@@ -1271,8 +1271,10 @@
       "tiles": true,
       "lift": 8,
       "own": {
-        "len": "pct",
-        "lenV": 99,
+        "len": "full",
+        "floats": "on",
+        "seeWhen": "free",
+        "see": 12,
         "thick": 50,
         "corners": 9
       }

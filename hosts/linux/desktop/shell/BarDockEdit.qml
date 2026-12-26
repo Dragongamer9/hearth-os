@@ -38,6 +38,8 @@ PanelWindow {
     mask: Region { item: root.dragging !== "" || grip.held ? whole : sheet; Region { item: grip.visible ? grip : null } Region { item: addTop.visible ? addTop : null } Region { item: addBottom.visible ? addBottom : null } Region { item: addLeft.visible ? addLeft : null } Region { item: addRight.visible ? addRight : null } }
     Item { id: whole; anchors.fill: parent }
 
+    // the KDE Plasma theme's own Edit Mode, at PANEL's settings (PlasmaEdit.qml, through Blocks.qml); false: here
+    function plasma(panel) { return !shown && !!SettingsNav.blocks && SettingsNav.blocks.plasmaEdit("", "", panel) === true; }
     property string view: "layout"        // layout | items
     function open(v) {
         if (!shown) { undoList = []; redoList = []; draft.unpick(); sheet.moved = false; }
@@ -624,9 +626,9 @@ PanelWindow {
     IpcHandler {
         target: "bardock"
         function say(text: string): void { root.sayOpen(text); }   // Describe it, here
-        function open(): void { root.open(""); }
+        function open(): void { if (!root.plasma("main")) root.open(""); }
         function items(): void { root.open("items"); draft.unpick(); }     // the bar's right-click › How its items look…
-        function panels(id: string): void { root.openPanels(id); }          // a panel's right-click, Add a panel…
+        function panels(id: string): void { if (!root.plasma(BarLayout.panels.some(p => p.id === id) ? id : "main")) root.openPanels(id); }          // a panel's right-click, Add a panel…
         function addPanel(): string { root.open("items"); return draft.addPanel(["menu", "windows", "spacer", "clock", "spacer", "status", "notifications"]); }
         function close(): void { root.close(); }
         function undo(): void { root.undo(); }

@@ -70,11 +70,17 @@ PanelWindow {
     readonly property var mb: BarLayout.mainBar
     readonly property bool free: mb.edge === "free"
     readonly property bool onThisScreen: T.onScreen(mb.screen, screen ? screen.name : "", Quickshell.screens.map(s => s.name))
-    readonly property bool fullLength: !free && mb.len === "full"
-    readonly property bool centredAlong: !free && !fullLength && mb.offset < 0
+    // floating along its whole edge, a gap all round (the KDE Plasma theme; Panel settings › Floating)
+    readonly property bool floatsFull: !free && mb.floats === "on" && mb.len === "full" && style === "bar"
+    readonly property bool fullLength: !free && mb.len === "full" && !floatsFull
+    // a window fills the screen: "Dodge windows" hides the bar then, "When no window touches" makes it solid
+    readonly property bool filled: WinList.toplevels.values.some(t => !t.minimized && (t.maximized || t.fullscreen)
+        && (!t.screens || t.screens.length === 0 || t.screens.indexOf(isl.screen) >= 0) && (!SettingsNav.activityShows || SettingsNav.activityShows(t)))
+    readonly property int see: T.seeNow(mb.see, mb.seeWhen, filled)
+    readonly property bool centredAlong: !free && !fullLength && (floatsFull || mb.offset < 0)
     readonly property real screenAlong: screen ? (vertical ? screen.height : screen.width) : 1920
     readonly property real fitLength: (vertical ? mainRow.implicitHeight : mainRow.implicitWidth) + (pillCentred ? pill.width + 24 : 0) + (centred ? centreIsland.width + 24 : 0) + inner.along * 2 + 16
-    readonly property real alongLen: T.lengthOf(mb.len === "full" && free ? "fit" : mb.len, mb.lenV, screenAlong, fitLength)
+    readonly property real alongLen: floatsFull ? screenAlong - 16 : T.lengthOf(mb.len === "full" && free ? "fit" : mb.len, mb.lenV, screenAlong, fitLength)
     readonly property string style: mb.islands === "islands" ? "floating" : mb.islands === "strip" ? "bar"
         : vertical && Theme.mainStyle === "shelf" ? "bar" : tvBig && !vertical ? "shelf" : Theme.mainStyle   // floating | bar | shelf
     readonly property bool floating: style === "floating"
@@ -113,7 +119,7 @@ PanelWindow {
     readonly property int shadowRoom: glassPill && lift > 0 ? 14 : 0
     // A look's one bar may float above its edge (Theme.lookBar.lift, Mantel refreshed): only a bar that isn't full
     // length, along the top or bottom, and not one you placed yourself.
-    readonly property int lift: style === "bar" && !free && !vertical && !fullLength && Theme.lookBar.lift > 0 ? Math.min(40, Math.round(Theme.lookBar.lift)) : 0
+    readonly property int lift: mb.floats === "off" ? 0 : mb.floats === "on" ? (style === "bar" && !free ? 8 : 0) : style === "bar" && !free && !vertical && !fullLength && Theme.lookBar.lift > 0 ? Math.min(40, Math.round(Theme.lookBar.lift)) : 0
     readonly property int gapOut: floating ? 10 : shelf ? 18 : lift   // from the screen's edge
     readonly property int gapIn: floating ? 6 : shelf ? 10 : lift > 0 ? 6 : 0   // toward the windows
     readonly property int gapTop: gapOut                                // (the old name, kept for the look's parts)
@@ -130,9 +136,9 @@ PanelWindow {
     readonly property bool centred: !vertical && !shelf && !glassPill && (BarLayout.layout.centre || []).length > 0
 
     // ---- auto-hide
-    readonly property bool autoHide: ((mb.autoHide === "on" || (mb.autoHide === "" && Theme.barAutoHide)) && !shelf) || DeskState.gameFront   // a game in front: out of its way
+    readonly property bool autoHide: ((mb.autoHide === "on" || (mb.autoHide === "dodge" && filled) || (mb.autoHide === "" && Theme.barAutoHide)) && !shelf) || DeskState.gameFront   // a game in front: out of its way
     readonly property bool hiddenNow: autoHide && !hov.hovered && !DeskState.dockPeek && !holdOpen.running && !quickOpen && !calendarOpen && !DeskState.overlayShown
-    readonly property int reserved: autoHide || free || mb.over || !onThisScreen ? 0 : band
+    readonly property int reserved: autoHide || mb.autoHide === "dodge" || free || mb.over || !onThisScreen ? 0 : band
     Timer { id: holdOpen; interval: 700 }
 
     // on its edge, full length or shorter at an offset (or centred); anywhere: from the top-left corner
@@ -315,8 +321,9 @@ PanelWindow {
                 visible: isl.style === "bar"
                 Component.onCompleted: isl.glassStrip = strip
                 // its fill, see-through and corners (the bar's own settings), else the look's
-                color: isl.mb.fill !== "" ? BL.argb(isl.mb.fill, 1 - isl.mb.see / 100)
-                    : isl.mb.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100)
+                color: isl.mb.fill !== "" ? BL.argb(isl.mb.fill, 1 - isl.see / 100)
+                    : isl.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.see / 100)
+                    : isl.mb.seeWhen !== "" ? Theme.panel
                     : Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.glass   // (Liquid Glass draws the bar itself)
                 radius: isl.mb.corners >= 99 ? Math.min(width, height) / 2 : isl.mb.corners >= 0 ? isl.mb.corners : (isl.free || !isl.fullLength ? Theme.r(10) : 0)
                 Loader { z: -1; anchors.fill: parent; active: isl.mb.blur && isl.style === "bar" && !DeskState.firebox; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => strip.radius) }
@@ -328,7 +335,7 @@ PanelWindow {
                     x: isl.edge === "left" ? parent.width - 1 : 0
                     y: isl.edge === "top" ? parent.height - 1 : 0
                 }
-                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && isl.mb.fill === "" && (!isl.mb.blur || DeskState.firebox); source: "Frame.qml"; onLoaded: { item.firebox = Qt.binding(() => DeskState.firebox); item.rad = Qt.binding(() => strip.radius); item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
+                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && isl.mb.fill === "" && isl.mb.seeWhen === "" && (!isl.mb.blur || DeskState.firebox); source: "Frame.qml"; onLoaded: { item.firebox = Qt.binding(() => DeskState.firebox); item.rad = Qt.binding(() => strip.radius); item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
             }
 
             GridLayout {
@@ -695,6 +702,7 @@ PanelWindow {
         Layout.fillWidth: wantsFill && !isl.vertical
         Layout.fillHeight: wantsFill && isl.vertical
         visible: shownNow && slotLd.status === Loader.Ready && !!slotLd.item && slotLd.item.wanted !== false
+            && !(modelData === "menu" && Settings.theme === "gnome" && !BarLayout.editing && BarLayout.shown("overview"))   // (GNOME: the desktops pill; your apps are behind it)
         Loader {
             id: slotLd
             sourceComponent: isl.compFor(slot.modelData)
@@ -1215,7 +1223,7 @@ PanelWindow {
         property bool grows: false             // a block in it is set to Fill: it takes the room the bar has
         readonly property bool framed: isl.floating || pill
         // the bar's own fill, see-through or blur (drag and drop board 2) instead of the look's frame
-        readonly property bool ownFill: isl.mb.fill !== "" || isl.mb.see > 0 || isl.mb.blur
+        readonly property bool ownFill: isl.mb.fill !== "" || isl.see > 0 || isl.mb.blur
         // (on Firebox each one asks for the blur behind it: the window's list of glass, glassShapes)
         Component.onCompleted: isl.glassAdd(this)
         Component.onDestruction: isl.glassRemove(this)
@@ -1232,7 +1240,7 @@ PanelWindow {
             anchors.fill: parent
             visible: parent.ownFill && parent.framed
             radius: parent.pill && !isl.floating ? Theme.r(height / 2) : parent.rad
-            color: isl.mb.fill !== "" ? BL.argb(isl.mb.fill, 1 - isl.mb.see / 100) : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100)
+            color: isl.mb.fill !== "" ? BL.argb(isl.mb.fill, 1 - isl.see / 100) : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.see / 100)
             border.width: 1
             border.color: parent.lit ? Theme.accent : Theme.line
             Loader { z: -1; anchors.fill: parent; active: isl.mb.blur && ownIsland.visible && !DeskState.firebox; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => ownIsland.radius) }

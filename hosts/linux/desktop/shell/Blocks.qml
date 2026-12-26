@@ -42,7 +42,18 @@ Scope {
     property var powerMenu: null
     property var editGiven: null                     // {screen, title}: a whole-screen layout to start from (nothing kept until Keep this)
     // The desktop you're on is what opens: the room's blocks, or a whole-screen one (Build anything) while that's in use
+    // The KDE Plasma theme edits the desktop its own way (PlasmaEdit.qml): on the desktop itself, never a copy of it.
+    property string plasmaOn: ""
+    property string plasmaPanel: ""
+    property bool plasmaFailed: false
+    function plasmaEdit(scrName, pick, panel) {
+        if (Settings.theme !== "plasma" || plasmaFailed || !BlockStore.ownsDesktop) return false;
+        editPick = pick || ""; plasmaPanel = panel || "";
+        plasmaOn = scrName || MainScreen.name;
+        return true;
+    }
     function startEdit(scrName, pick, room, surf) {
+        if (!editSay && !room && (!surf || surf === "desktop") && !(ScreenLayout.on && !ScreenLayout.failed) && plasmaEdit(scrName, pick, "")) return;
         editPick = pick || "";
         editRoom = room || "";
         editSurf = surf || (!room && ScreenLayout.on && !ScreenLayout.failed ? "screen" : "");
@@ -52,7 +63,7 @@ Scope {
     property bool editSay: false
     property string editAsk: ""
     function say(text, surf) { editSay = true; editAsk = text || ""; const e = SettingsNav.blockEditor; if (e) { e.saying = false; e.saying = true; if (editAsk) e.sayText(editAsk); editSay = false; return; } startEdit("", "", "", surf); }
-    function stopEdit() { editOn = ""; editSay = false; editAsk = ""; editGiven = null; }
+    function stopEdit() { editOn = ""; plasmaOn = ""; editSay = false; editAsk = ""; editGiven = null; }
     // A whole-screen desktop: yours as it is (no layout), or LAYOUT to start from, called TITLE; say: Describe it ready to type in
     function editScreen(layout, title, say) {
         const e = SettingsNav.blockEditor;
@@ -166,6 +177,12 @@ Scope {
         }
     }
 
+    Loader {
+        active: root.plasmaOn !== ""
+        source: "PlasmaEdit.qml"
+        onLoaded: { item.blocks = root; item.screenName = root.plasmaOn; item.start(root.editPick, root.plasmaPanel); }
+        onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: Plasma's Edit Mode (PlasmaEdit.qml) couldn't load"); root.plasmaFailed = true; root.plasmaOn = ""; root.startEdit("", ""); }
+    }
     // the editor (desk-03, desk-04, hand-3), on the screen it was opened on
     Loader {
         active: root.editOn !== ""

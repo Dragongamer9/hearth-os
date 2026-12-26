@@ -87,7 +87,7 @@ run_themes() {
   printf '{"look":"hearth","mode":"dark","screenOffMinutes":0,"dockIconSize":40}\n' >"$HOME/.local/share/nimbus/desktop.json"
   mkdir -p "$HOME/.local/share/applications" "$HOME/Documents"; local n pins=
   for n in "Files:system-file-manager" "Browser:web-browser" "Games:applications-games" "Store:system-software-install" "Settings:preferences-system" "Notes:accessories-text-editor" "Music:multimedia-audio-player" "Forge:applications-graphics" "Photos:image-x-generic" "Calendar:x-office-calendar" "Mail:mail-unread" "Disks:drive-harddisk"; do
-    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=foot\nIcon=%s\n' "${n%%:*}" "${n#*:}" >"$HOME/.local/share/applications/t-${n%%:*}.desktop"; pins="$pins,\"t-${n%%:*}\""
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=foot\nIcon=%s\nCategories=%s;\n' "${n%%:*}" "${n#*:}" "$(case "${n%%:*}" in Games) echo Game ;; Forge | Photos) echo Graphics ;; Browser | Mail) echo Network ;; Music) echo AudioVideo ;; Notes | Calendar) echo Office ;; Settings) echo Settings ;; Store | Disks) echo System ;; *) echo Utility ;; esac)" >"$HOME/.local/share/applications/t-${n%%:*}.desktop"; pins="$pins,\"t-${n%%:*}\""
   done
   printf '{"pins":[%s]}\n' "${pins#,}" >"$HOME/.config/nimbus/desk.json"
   mkdir -p /tmp/rc-themes && cp /tmp/rc-hearth/rc.xml /tmp/rc-themes/rc.xml
@@ -115,6 +115,17 @@ run_themes() {
     [ "$t" = windows11 ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc snap toggle; sleep 2; shot "themes-9-$t-snap"; ipc snap toggle; pkill -x foot; sleep 1; }
     ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1
     [ "$t" = windows11 ] && { hearth-layout theme keep >/dev/null 2>&1; ipc settings page bar-dock; sleep 5; shot "themes-5-$t-window"; ipc settings close; sleep 1; hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; }
+    if [ "$t" = plasma ]; then   # Edit Mode, then its panel settings doing what they say; what was changed goes back with the theme
+      hearth-layout theme keep >/dev/null 2>&1; pe() { timeout 20 quickshell ipc -p "$SH" call plasmaedit "$@" 2>/dev/null; }
+      ipc blocks edit; sleep 4; pe add clock; sleep 1; pe add thispc; sleep 1; pe add note; sleep 3; shot "themes-10-$t-edit"
+      note "edit mode: $(pe state)"; pe state | grep -q '"blocks":[3-9]' || err "edit mode: the widgets aren't on the desktop: $(pe state)"
+      pe undo; sleep 1; pe hide on; sleep 1; pe state | grep -q '"hide":"on"' || err "edit mode: Auto hide didn't take: $(pe state)"
+      pe undo; sleep 1; pe state | grep -q '"hide":"off"' || err "edit mode: undo didn't put hiding back: $(pe state)"
+      pe edge left; sleep 3; shot "themes-11-$t-edit-left"; pe undo; sleep 2; pe done; sleep 2
+      ipc bardock open; sleep 4; shot "themes-12-$t-panel"; pe done; sleep 1
+      hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; sleep 2
+      hearth-layout theme try "$t" >/dev/null 2>&1; sleep 2
+    fi
     [ "$t" = plasma ] && sleep 20 || hearth-layout theme back >/dev/null 2>&1
     sleep 3
     [ "$(desk)" = " hearth 40" ] || err "themes: $t didn't go back: $(desk)"
@@ -125,7 +136,7 @@ run_themes() {
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|MenuKickoff|MenuSpot|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v 'File does not exist' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image

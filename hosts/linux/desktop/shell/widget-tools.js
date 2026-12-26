@@ -267,6 +267,7 @@ function panelOf(id, rec) {
     return { id: id, screen: typeof rec.screen === "string" ? rec.screen : "", edge: edge, items: items,
              size: typeof rec.size === "number" && rec.size >= 28 && rec.size <= 96 ? Math.round(rec.size) : 44,
              autoHide: rec.autoHide === true,
+             dodge: rec.autoHide === "dodge",          // out of the way only while a window fills the screen
              // desktop layouts: "" full width, "floating" (off the edge, rounded), "centred" (only as long as it holds)
              style: rec.style === "floating" || rec.style === "centred" ? rec.style : "",
              // anywhere on the screen (drag and drop, the owner Nov 26: "dont want them locked to just 4 sides"):
@@ -285,6 +286,7 @@ function panelOf(id, rec) {
              corners: num(rec.corners, -1, 99, -1),
              fill: hexOr(rec.fill),
              see: num(rec.see, 0, 100, 0),
+             seeWhen: SEE_WHEN.indexOf(rec.seeWhen) >= 0 ? rec.seeWhen : "",
              blur: rec.blur === true,
              gap: num(rec.gap, -1, 60, -1),
              lineup: LINEUPS.indexOf(rec.lineup) >= 0 ? rec.lineup : "spread",
@@ -293,6 +295,9 @@ function panelOf(id, rec) {
              layer: rec.layer === "bottom" ? "bottom" : "top",
              inside: typeof rec.inside === "string" && /^[a-z0-9]{1,24}$/.test(rec.inside) ? rec.inside : "" };
 }
+// When a bar is see-through: always, only while no window fills the screen ("free"), never; "": just its "see" number.
+var SEE_WHEN = ["always", "free", "never"];
+function seeNow(see, when, filled) { return when === "never" || (when === "free" && filled) ? 0 : when === "" ? see : see > 0 ? see : 35; }
 var LINEUPS = ["start", "centre", "end", "spread"];
 function num(v, lo, hi, def) { return typeof v === "number" && isFinite(v) && v >= lo && v <= hi ? Math.round(v) : def; }
 function hexOr(v) { return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : ""; }
@@ -306,11 +311,13 @@ function barLook(rec) {
              fx: clamp01(r.fx), fy: clamp01(r.fy), orient: r.orient === "down" ? "down" : "across",
              len: lenMode(r, "full"), lenV: num(r.lenV, 1, 8000, 0), offset: num(r.offset, -1, 8000, -1),
              thick: num(r.thick, 0, 120, 0),
-             corners: num(r.corners, -1, 99, -1), fill: hexOr(r.fill), see: num(r.see, 0, 100, 0), blur: r.blur === true,
+             // off its edge and round, or on it ("": as the look has it)
+             floats: r.floats === "on" || r.floats === "off" ? r.floats : "",
+             corners: num(r.corners, -1, 99, -1), fill: hexOr(r.fill), see: num(r.see, 0, 100, 0), seeWhen: SEE_WHEN.indexOf(r.seeWhen) >= 0 ? r.seeWhen : "", blur: r.blur === true,
              gap: num(r.gap, -1, 60, -1),
              lineup: LINEUPS.indexOf(r.lineup) >= 0 ? r.lineup : "spread",
              islands: r.islands === "islands" || r.islands === "strip" ? r.islands : "",
-             autoHide: r.autoHide === "on" || r.autoHide === "off" ? r.autoHide : "",
+             autoHide: ["on", "off", "dodge"].indexOf(r.autoHide) >= 0 ? r.autoHide : "",
              over: r.over === true, layer: r.layer === "bottom" ? "bottom" : "top",
              screen: typeof r.screen === "string" ? r.screen : "" };
 }

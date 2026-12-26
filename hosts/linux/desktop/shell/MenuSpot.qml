@@ -60,10 +60,10 @@ Item {
                     Keys.onPressed: e => st.key(e)
                 }
                 AppIcon {
-                    readonly property var top: results.rows[0] || null
-                    visible: st.searching && !!top && top.kind === "app"
+                    readonly property var hit: results.rows[0] || null
+                    visible: st.searching && !!hit && hit.kind === "app"
                     anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                    size: 34; icon: visible ? top.item.icon || "" : ""; appId: visible ? top.item.id || "" : ""
+                    size: 34; icon: visible ? hit.item.icon || "" : ""; appId: visible ? hit.item.id || "" : ""
                 }
                 Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.line }
             }

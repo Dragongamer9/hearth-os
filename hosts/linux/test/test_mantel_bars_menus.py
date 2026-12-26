@@ -488,7 +488,7 @@ class BarOnEveryEdge(unittest.TestCase):
         self.assertIn('implicitHeight: vertical ? (fullLength ? 0 : alongLen) : band', i)
         self.assertIn('implicitWidth: vertical ? band : (fullLength ? 0 : alongLen)', i)
         self.assertIn('exclusiveZone: reserved', i)
-        self.assertIn('readonly property int reserved: autoHide || free || mb.over || !onThisScreen ? 0 : band', i)
+        self.assertIn('readonly property int reserved: autoHide || mb.autoHide === "dodge" || free || mb.over || !onThisScreen ? 0 : band', i)
         for e, k in (('top', 'barTop'), ('bottom', 'barBottom'), ('left', 'barLeft'), ('right', 'barRight')):
             self.assertIn('DeskState.%s = edge === "%s" ? reserved : 0;' % (k, e), i)
 

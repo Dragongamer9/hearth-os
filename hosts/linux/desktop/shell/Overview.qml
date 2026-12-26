@@ -8,7 +8,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Widgets
 
 PanelWindow {
     id: ov
@@ -40,6 +39,7 @@ PanelWindow {
     // The GNOME theme (docs/mockups/whole-themes/gnome-1-overview): the desktop with its own wallpaper, the next and the
     // previous one at the sides, each window with its app's icon on its lower edge; a plain grey behind it all.
     readonly property bool gnome: Settings.theme === "gnome"
+    readonly property color back: Theme.dark ? "#2c2c30" : "#d8d8dc"
     readonly property string wall: {
         const f = Theme.wall;
         return f.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + f.slice(8) + ".jpg") : f.startsWith("/") ? "file://" + f : "";
@@ -48,10 +48,9 @@ PanelWindow {
         property real rad: 26
         anchors.fill: parent
         visible: ov.gnome && ov.wall !== ""
-        ClippingRectangle {
-            anchors.fill: parent; radius: parent.rad; color: Theme.bg2
-            Image { anchors.fill: parent; source: ov.gnome && ov.shown ? ov.wall : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1600 }
-        }
+        // round corners without a shader: a ring in the backdrop's colour over the picture's square corners
+        Image { anchors.fill: parent; source: ov.gnome && ov.shown ? ov.wall : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1600; clip: true }
+        Rectangle { anchors { fill: parent; margins: -12 } color: "transparent"; border.width: 12; border.color: ov.back; radius: parent.rad + 12 }
     }
     readonly property var dash: (DeskState.pins || []).slice(0, 10).map(id => AppIcons.entryFor(id)).filter(e => !!e)
 
@@ -59,7 +58,7 @@ PanelWindow {
     readonly property int deskCount: deskData.item ? deskData.item.sets.length : 1
     readonly property int deskAt: deskData.item ? Math.max(0, deskData.item.activeIndex) : 0
 
-    Rectangle { anchors.fill: parent; color: ov.gnome ? (Theme.dark ? "#2c2c30" : "#d8d8dc") : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.98) }
+    Rectangle { anchors.fill: parent; color: ov.gnome ? ov.back : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.98) }
     MouseArea { anchors.fill: parent; onClicked: ov.close() }
 
     Item {
@@ -84,13 +83,14 @@ PanelWindow {
         id: search
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: ov.gnome ? 18 : 66 }
         width: Math.min(ov.gnome ? 440 : 600, parent.width - 80); height: 46
-        radius: Theme.r(23)
-        color: Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.9)
+        radius: ov.gnome ? 23 : Theme.r(23)
+        color: ov.gnome ? Theme.panel3 : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.9)
+        border.width: ov.gnome && ov.query === "" ? 0 : 1
         border.color: ov.query !== "" ? Theme.accent : Theme.line
         Row {
             anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
             spacing: 12
-            Icon { name: "search"; size: 18; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            Icon { name: "search"; size: 18; color: ov.gnome ? Theme.text : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
             Text { text: ov.query === "" ? "Type to search" : ov.query; color: ov.query === "" ? Theme.muted : Theme.text; font.family: Theme.font; font.pixelSize: 15; anchors.verticalCenter: parent.verticalCenter }
         }
     }
@@ -140,10 +140,10 @@ PanelWindow {
                         width: flow.cardW; height: flow.cardW * 0.66
                         radius: Theme.r(10)
                         color: Theme.bg2
-                        border.color: card.lit || card.modelData.activated ? Theme.accent : Theme.line
-                        border.width: card.lit ? 2 : 1
+                        border.color: card.lit || card.modelData.activated && !ov.gnome ? Theme.accent : Theme.line
+                        border.width: card.lit ? ov.gnome ? 3 : 2 : 1
                         Rectangle {   // its title bar
-                            width: parent.width; height: 40; radius: parent.radius
+                            x: parent.border.width; y: x; width: parent.width - 2 * x; height: 40; radius: parent.radius - x
                             color: Theme.panel
                             Text { anchors.centerIn: parent; width: parent.width - 30; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: card.modelData.title || ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
                         }
@@ -177,7 +177,7 @@ PanelWindow {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 26 }
         width: dashRow.implicitWidth + (ov.gnome ? 36 : 24); height: ov.gnome ? 88 : 76
         radius: ov.gnome ? 30 : Theme.r(20)
-        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, ov.gnome ? 1 : 0.85)
+        color: ov.gnome ? Qt.lighter(ov.back, Theme.dark ? 1.28 : 1.06) : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.85)
         border.width: ov.gnome ? 0 : 1; border.color: Theme.line
         Row {
             id: dashRow

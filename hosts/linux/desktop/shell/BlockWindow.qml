@@ -18,7 +18,7 @@ PanelWindow {
     readonly property var block: { void BlockStore.rev; return BlockStore.find(win.room, "desktop", win.bid); }
     property var placed: []                   // where it's drawn on this screen (Blocks.qml: fitLayout)
     readonly property var drawn: placed.find(b => b.id === bid) || block
-    readonly property var at: drawn && grid ? B.rect(drawn, grid) : { x: 0, y: 0, w: 10, h: 10 }
+    readonly property var at: BlockStore.moving && BlockStore.moving.id === bid ? BlockStore.moving : drawn && grid ? B.rect(drawn, grid) : { x: 0, y: 0, w: 10, h: 10 }
 
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "hearth-block"

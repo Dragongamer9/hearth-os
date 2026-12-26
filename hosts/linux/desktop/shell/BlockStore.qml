@@ -30,6 +30,8 @@ Singleton {
     property var pageOf: ({})
     // what's being edited, by Blocks.qml's editor (shown dimmed under the editor, never written until a change)
     property string editing: ""
+    // the block being dragged or sized on the desktop itself (PlasmaEdit.qml): {id, x, y, w, h}, never written
+    property var moving: null
 
     function surface(room, surf) { void rev; return B.surface(parsed, room, surf); }
     // The blocks shown on ROOM's SURF, page PAGE: the room's own and those on every room ("*").

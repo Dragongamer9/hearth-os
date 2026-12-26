@@ -59,7 +59,11 @@ Scope {
                     : T.lengthOf(p.len, p.lenV, alongScreen - gap * 2, body.want)
                 // Hide until pointed at: a thin handle at its edge brings it back
                 property bool peek: false
-                readonly property bool hiddenNow: p.autoHide && !peek && !hov.hovered
+                // a window fills the screen: "Dodge windows" hides it then, "When no window touches" makes it solid
+                readonly property bool filled: WinList.toplevels.values.some(t => !t.minimized && (t.maximized || t.fullscreen)
+                    && (!t.screens || t.screens.length === 0 || t.screens.indexOf(pw.screen) >= 0))
+                readonly property int see: T.seeNow(p.see, p.seeWhen, filled)
+                readonly property bool hiddenNow: (p.autoHide || (p.dodge && filled)) && !peek && !hov.hovered
                 screen: root.screenFor(p.screen || root.mainScreen)
                 anchors { top: p.free || p.edge !== "bottom"; bottom: !p.free && p.edge !== "top"; left: p.free || p.edge !== "right"; right: !p.free && p.edge !== "left" }
                 margins.left: p.free && screen ? Math.round(p.fx * Math.max(0, screen.width - implicitWidth)) : 0
@@ -67,7 +71,7 @@ Scope {
                 implicitHeight: p.free ? (vertical ? bodyLen : size) : vertical ? 0 : size + gap * 2
                 implicitWidth: p.free ? (vertical ? size : bodyLen) : vertical ? size + gap * 2 : 0
                 // above windows (over them) or keeping their space; hidden until pointed at keeps none
-                exclusiveZone: p.free || p.over || p.autoHide ? 0 : size + gap * 2
+                exclusiveZone: p.free || p.over || p.autoHide || p.dodge ? 0 : size + gap * 2
                 // only the panel itself takes clicks (a centred one's empty sides don't)
                 mask: Region { item: pw.hiddenNow ? handle : body }
                 color: "transparent"
@@ -115,8 +119,8 @@ Scope {
                     border.color: Theme.line
                     // its fill and see-through (islands: each block has its own, the panel none)
                     color: pw.p.islands ? "transparent"
-                        : pw.p.fill !== "" ? BL.argb(pw.p.fill, 1 - pw.p.see / 100)
-                        : pw.p.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - pw.p.see / 100) : Theme.glass
+                        : pw.p.fill !== "" ? BL.argb(pw.p.fill, 1 - pw.see / 100)
+                        : pw.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - pw.see / 100) : pw.p.seeWhen !== "" ? Theme.panel : Theme.glass
                     HoverHandler { id: hov }
                     // blur behind it: the wallpaper, blurred (Frost.qml), under its fill. On Firebox the real windows
                     // show through instead (the Frame below, and one FireboxBlur for this window).
