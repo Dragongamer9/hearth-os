@@ -12,7 +12,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { test: [78-home-elsewhere, 79-move-from-debian, 82-move-power-cuts] } }
+    strategy: { fail-fast: false, matrix: { test: [78-home-elsewhere, 79-move-from-debian, 82-move-power-cuts, 83-recovery] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
@@ -24,7 +24,7 @@ jobs:
           cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
           sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -e "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
           for f in "$s"/session/pam.d/*; do sudo install -m644 "$f" "$r/etc/pam.d/$(basename "$f")"; done; sudo mkdir -p $r/var; [ -e $r/var/home ] || sudo ln -sfn ../home $r/var/home
-          for b in hearth-move; do [ -x "$t/$b" ] && sudo cp "$t/$b" "$r/bin/$b" || true; done
+          for b in hearth-move hearth-recovery; do [ -x "$t/$b" ] && sudo cp "$t/$b" "$r/bin/$b" || true; done
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; touch out/initramfs.cpio.gz; df -h . | tail -1
       - name: In virtual PCs
         run: |
@@ -42,4 +42,5 @@ jobs:
 # run 7
 # run 8
 # run 9
+# run
 # run
