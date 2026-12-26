@@ -38,7 +38,7 @@ pub fn live(page: &str, st: &St) -> bool {
     match page {
         "hs-services" => {
             let sv_ = st.get("sv");
-            ["media", "ai", "pictures", "voices", "studio"].iter().any(|k| b(sv_, &format!("{k}.installing"))) || b(sv_, "pictures.video.installing")
+            ["media", "ai", "pictures", "voices", "studio"].iter().any(|k| b(sv_, &format!("{k}.installing"))) || b(sv_, "pictures.video.installing") || b(sv_, "pictures.ltx.installing")
         }
         "hs-ai" => {
             let ai = st.get("ai");
@@ -347,11 +347,26 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             if b(video, "installing") {
                 inner.push(r("film", format!("Getting Wan 2.2 video… {}%", n(video, "progress"))).sub(format!("{}. It carries on where it stopped if it's interrupted", if s(video, "step").is_empty() { "starting".into() } else { s(video, "step") })).el(p));
             } else if !b(video, "installed") {
-                inner.push(r("film", "Add video (Wan 2.2)").badge("New").sub(format!("{}Text to video and picture to video in ComfyUI: the GGUF loader and Wan 2.2 14B, sized for this graphics card (12 GB or more: the bigger files, 8 to 11 GB: smaller ones; under 8 GB it won't fit). About 45 GB, each file checked before it's used. Nothing starts by itself", if b(video, "error") { format!("Didn't finish: {}. ", s(video, "error")) } else { String::new() })).on(act(H::Hs, &["video-install"]).ok("Getting Wan 2.2… it's a big download").secs(60).msg()).el(p));
+                inner.push(r("film", "Add video (Wan 2.2)").badge("New").sub(format!("{}Text to video and picture to video in ComfyUI: the GGUF loader and Wan 2.2 14B, sized for this graphics card (12 GB or more: the bigger files, 8 to 11 GB: smaller ones; under 8 GB it won't fit). About 45 GB, each file checked before it's used. Nothing starts by itself", if s(video, "error").is_empty() { String::new() } else { format!("Didn't finish: {}. ", s(video, "error")) })).on(act(H::Hs, &["video-install"]).ok("Getting Wan 2.2… it's a big download").secs(60).msg()).el(p));
                 inner.push(r("image", "Add only picture to video (Wan 2.2)").sub("The same, without text to video: about 25 GB").on(act(H::Hs, &["video-install", "i2v-only"]).ok("Getting Wan 2.2 (picture to video)…").secs(60).msg()).el(p));
             } else {
                 inner.push(r("film", format!("Video: Wan 2.2 14B ({})", s(video, "quant"))).sub(format!("{}. In ComfyUI: Workflow › Browse Templates › Video › Wan 2.2 14B, with the Unet Loader (GGUF) for the two models. Other LoRAs can be added by hand in ~/ComfyUI/models/loras", if b(video, "i2vOnly") { "Picture to video" } else { "Text to video and picture to video" })).el(p));
                 inner.push(r("trash", "Remove video (Wan 2.2)").sub("Only what Hearth downloaded for it goes (and the GGUF loader, if Hearth got it). Your own models, LoRAs and pictures stay").on(act(H::Hs, &["video-remove"]).ok("Wan 2.2 removed").msg()).el(p));
+            }
+        }
+        // LTX-2.5, beside Wan 2.2 (the owner, Dec 25, 2026): video with its sound. An older Mantel's helper has no "ltx".
+        let ltx = at(pic, "ltx");
+        if ltx.is_object() && b(pic, "installed") {
+            if b(ltx, "installing") {
+                inner.push(r("film", format!("Getting LTX-2.5 video… {}%", n(ltx, "progress"))).sub(format!("{}. It carries on where it stopped if it's interrupted", if s(ltx, "step").is_empty() { "starting".into() } else { s(ltx, "step") })).el(p));
+            } else if b(ltx, "installed") {
+                inner.push(r("film", "Video with sound: LTX-2.5").sub("Text to video and picture to video. In ComfyUI: Workflow › Browse Templates › Video › LTX-2.5, and pick the file ending in nvfp4 in Load Diffusion Model. Short clips at 960 × 512 first: longer and bigger ones take much longer").el(p));
+                inner.push(r("trash", "Remove video with sound (LTX-2.5)").sub("Only what Hearth downloaded for it goes. Wan 2.2, your own models and your videos stay").on(act(H::Hs, &["ltx-remove"]).ok("LTX-2.5 removed").msg()).el(p));
+            } else if !s(ltx, "cant").is_empty() {
+                inner.push(r("film", "Video with sound (LTX-2.5) won't run here").sub(s(ltx, "cant")).el(p));
+            } else {
+                inner.push(r("film", "Add video with sound (LTX-2.5)").badge("New").sub(format!("{}Text to video and picture to video in ComfyUI, with speech and sound. About 37 GB, each file checked before it's used. It's bigger than a 12 GB card, so it also uses about 20 GB of the PC's memory while it works. Nothing starts by itself", if s(ltx, "error").is_empty() { String::new() } else { format!("Didn't finish: {}. ", s(ltx, "error")) })).on(act(H::Hs, &["ltx-install"]).ok("Getting LTX-2.5… it's a big download").secs(60).msg()).el(p));
+                inner.push(r("open", "LTX-2.5's terms").sub("Its makers ask you to accept these on Hugging Face before it downloads from them. Free unless a company makes $10 million a year or more. A copy in your own bucket needs nothing").on(Msg::Open(s(ltx, "page"))).el(p));
             }
         }
         let pause = b(pic, "pause");

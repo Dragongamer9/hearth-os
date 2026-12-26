@@ -188,9 +188,22 @@ def hf_tree(repo, rev):
 
 
 def video_items(want, skipped):
-    if not want('video'):
+    if not want('video') and not want('video:ltx-2.5'):
         return
     hs = load_source('hearth_home_server', os.path.join(SHELL, 'hearth-home-server'))
+    try:
+        def ltx(repo, folder, got=[]):
+            got.append(got[0] if got else hf_listing(repo, 'main')[1])
+            return [f for f in got[0] if f['path'].startswith(folder + '/')]
+        files = hs.ltx_files(ltx) if want('video:ltx-2.5') else []
+    except Exception as e:  # noqa: BLE001
+        files = []
+        skipped.append({'group': 'video:ltx-2.5', 'repo': hs.LTX_REPO, 'why': str(e)[:200]})
+    for f in files:
+        yield {'group': 'video:ltx-2.5', 'key': 'hf/%s/main/%s' % (f['repo'], f['path']), 'size': f['size'], 'sha256': f['sha256'],
+               'auth': 'hf', 'url': 'https://huggingface.co/%s/resolve/main/%s' % (f['repo'], f['path'])}
+    if not want('video'):
+        return
     for quant in ('Q4_K_M', 'Q3_K_M'):
         try:
             files = hs.video_files(quant)
@@ -237,10 +250,10 @@ def ollama_items(want, skipped):
 
 
 # `imagine`: the picture and film models Hearth itself knows for ComfyUI (Hearth Imagine's engine): AI pictures' video
-# (Wan 2.2 14B) and Hearth Forge's Wan 2.2 5B. Hearth never downloads a picture model (checkpoints, LoRAs… are put in
+# (Wan 2.2 14B, LTX-2.5) and Hearth Forge's Wan 2.2 5B. Hearth never downloads a picture model (checkpoints, LoRAs… are put in
 # ComfyUI's models folders by hand, docs/HOME-SERVER.md), so those have no maker to copy from: they go to the bucket
 # from the PC (Upload what this PC has, under their SHA-256) and come back with Put them on this PC.
-IMAGINE = {'imagine': ('video', 'forge:wan-2-2')}
+IMAGINE = {'imagine': ('video', 'video:ltx-2.5', 'forge:wan-2-2')}
 
 PARTS = (forge_items, listen_items, colibri_items, video_items, voices_items, ollama_items)
 
