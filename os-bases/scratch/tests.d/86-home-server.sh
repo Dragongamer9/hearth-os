@@ -23,7 +23,7 @@ echo '{"pretend": true}' > "$sv/var/lib/tailscale/tailscaled.state"; chmod 700 "
 for n in big mine; do rm -f "$w/$n.img"; truncate -s 2G "$w/$n.img"; mkfs.btrfs -q -L "$n" "$w/$n.img"; done; id="$(sudo blkid -s UUID -o value "$w/big.img")"
 printf 'UUID=%s /var/mnt/Big btrfs defaults,nofail,noatime,x-systemd.device-timeout=10s 0 0 # hearth-home-server\n/dev/sdb1 /mnt/Order btrfs defaults 0 0\n' "$id" > "$sv/etc/fstab"
 l="$(sudo losetup -f --show "$w/big.img")"; mkdir -p "$w/at"; sudo mount "$l" "$w/at"; echo 'on the big drive' | sudo tee "$w/at/theirs" >/dev/null; sudo mkdir "$w/at/Media"; sudo umount "$w/at"; sudo losetup -d "$l"
-drives() { echo "-drive file=$w/$1.img,format=raw,if=none,id=e1 -device virtio-blk-pci,drive=e1,serial=EXTRA$1 -drive file=$w/$2.img,format=raw,if=none,id=e2 -device virtio-blk-pci,drive=e2,serial=EXTRA$2"; }
+drives() { echo "-drive file=$w/$1.img,format=raw,if=none,id=e1 -device virtio-blk-pci,drive=e1,serial=EXTRA$1,addr=0x1d -drive file=$w/$2.img,format=raw,if=none,id=e2 -device virtio-blk-pci,drive=e2,serial=EXTRA$2,addr=0x1e"; }
 on_big() { local l; l="$(sudo losetup -r -f --show "$w/big.img")"; sudo mount -o ro "$l" "$w/at"; sudo bash -c "cd '$w/at' && find . ! -path . -printf '%p %y %U:%G %m %s\\n' | sort; sha256sum theirs"; sudo umount "$w/at"; sudo losetup -d "$l"; }
 on_big > "$w/big.before"
 sudo chmod 700 "$sv/var/lib/samba/private"; SERVER="$sv" "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"
