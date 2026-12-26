@@ -373,7 +373,9 @@ pub fn view(a: &App) -> El<'_> {
         if let Some(r) = bar {
             items.push(bar_part(a, "toolbar", r));
         }
-        items.push(("panes", column![hline(p.line), body].into()));
+        // (no line across a Mac's side list: it reaches the top)
+        let body: El = if mac_side(a) { body } else { column![hline(p.line), body].into() };
+        items.push(("panes", body));
         if show_status {
             items.push(bar_part(a, "status", status_bar(a)));
         }
@@ -591,6 +593,14 @@ fn win_button<'a>(a: &'a App, id: &str) -> El<'a> {
     }
 }
 
+/// The Mac style's side list, its own shade up to the top of the window.
+fn mac_side(a: &App) -> bool {
+    hearth_ui::theme::os() == Os::Mac && a.nav_shown() && !a.picking() && a.describe.knob("sidebar").is_empty() && a.describe.laid("bars").is_none() && a.describe.laid("window").is_none()
+}
+fn side_tint(p: &Pal) -> Color {
+    Pal::mix(p.bg, p.text, 0.06)
+}
+
 /// The window's own bar (titlebar zone): the tabs, New tab, the folder's name, the window's buttons and empty space
 /// that moves the window, in Describe it's order (the owner, Nov 22: "even the top bar were the minimise maximise and
 /// the close button, The entire APP"). Other pieces put here are drawn as in any bar.
@@ -616,6 +626,8 @@ fn zone_titlebar(a: &App) -> El<'_> {
         let el: El<'_> = match i.as_str() {
             "tabs" => container(tabs_row(a)).height(Length::Fixed(40.0)).align_bottom(Length::Fixed(40.0)).into(),
             "newtab" => container(flat(&p, ico(Ic::Plus, p.muted, 15.0), Some(Msg::NewTab), pad(6.0, 8.0, 6.0, 8.0))).padding(pad(0.0, 0.0, 0.0, 4.0)).into(),
+            "title" if matches!(hearth_ui::theme::os(), Os::Mac | Os::Gnome) => container(tb(a.title_of(&a.path), 14.5, p.text).wrapping(text::Wrapping::None)).padding(pad(0.0, 8.0, 0.0, 8.0)).into(),
+            "title" if hearth_ui::theme::os() == Os::Plasma => container(t1(format!("{}, Files", a.title_of(&a.path)), 13.0, p.text)).padding(pad(0.0, 8.0, 0.0, 8.0)).into(),
             "title" => container(t1(format!("{} — Hearth Files", a.title_of(&a.path)), 13.0, p.text)).padding(pad(0.0, 8.0, 0.0, 6.0)).into(),
             "minimize" | "maximize" | "close" => win_button(a, i),
             "spacer" => {
@@ -647,9 +659,21 @@ fn zone_titlebar(a: &App) -> El<'_> {
     }
     if themed {
         let (left, right) = ui::frame_buttons(&p, Some(Msg::Minimize), Msg::Maximize, Msg::Close, 40.0, Space::new().into());
+        // a Mac's window buttons sit on its side list, which reaches the top of the window
+        let left: El<'_> = if mac_side(a) {
+            row![
+                mouse_area(container(left).width(Length::Fixed(a.nav_w)).height(Length::Fixed(40.0)).style(pane(p, side_tint(&p), 0.0, None))).on_press(Msg::Drag).on_double_click(Msg::Maximize),
+                container(vline::<Msg>(p.line)).height(Length::Fixed(40.0))
+            ]
+            .into()
+        } else {
+            left
+        };
         r = Row::new().push(left).push(r).push(right).align_y(iced::Center);
     }
-    let bar = container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(pane(p, Pal::mix(p.bg, Color::BLACK, if p.dark { 0.3 } else { 0.06 }), 0.0, None));
+    // one with the window in the Mac and GNOME styles, a strip of its own in the others
+    let tint = if themed && matches!(hearth_ui::theme::os(), Os::Mac | Os::Gnome) { p.bg } else { Pal::mix(p.bg, Color::BLACK, if p.dark { 0.3 } else { 0.06 }) };
+    let bar = container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(pane(p, tint, 0.0, None));
     // every empty part of the tab row moves the window (ui::drag_band), not only the space after the tabs
     hearth_ui::describe::outline(&p, a.describe.zone_changing("titlebar") || a.describe.changing("winbuttons") || a.describe.changing("tabs"), ui::drag_band(bar, Msg::Drag, Msg::Maximize))
 }
@@ -758,11 +782,23 @@ pub fn zone_items(a: &App, zone: &str) -> Vec<String> {
         return z;
     }
     let placed = a.describe.placed();
-    let own: &[&str] = match zone {
+    // each desktop's own bars (docs/mockups/whole-themes): a Mac's one row, GNOME's header bar, Plasma's toolbar
+    let tabs = a.tabs.len() > 1;
+    let own: &[&str] = match (zone, hearth_ui::theme::os()) {
+        ("titlebar", Os::Mac) => &["back", "forward", "title", "spacer", "views", "share", "search", "more"],
+        ("titlebar", Os::Gnome) => &["back", "forward", "address", "search", "views", "more"],
+        ("titlebar", Os::Plasma) => &["spacer", "title", "spacer"],
+        ("top", Os::Plasma) => &["back", "forward", "up", "views", "spacer", "search", "new", "more"],
+        ("bar", Os::Plasma) if tabs => &["tabs", "newtab"],
+        ("bar", Os::Plasma) => &["address"],
+        ("bar", Os::Mac | Os::Gnome) if tabs => &["tabs", "newtab"],
+        ("top" | "bar", Os::Mac | Os::Gnome) => &[],
+        _ => match zone {
         "titlebar" => TITLEBAR,
         "top" => TOP,
         "bar" => BAR,
         _ => &[],
+        },
     };
     let v: Vec<String> = own.iter().filter(|i| **i == "sep" || **i == "spacer" || !placed.iter().any(|x| x == *i)).map(|i| i.to_string()).collect();
     // a piece an answer took out of its own zone without putting it anywhere (not even "hidden") stays where it was:
@@ -831,6 +867,33 @@ fn piece<'a>(a: &'a App, id: &str) -> Option<El<'a>> {
             flat(&p, r.push(ico(Ic::Pane, c, 16.0)).into(), Some(Msg::Cmd("details")), pad(6.0, 10.0, 6.0, 10.0))
         }
         "more" => ib(Ic::Dots, true, "more"),
+        // How the folder's shown, one press each: a Mac's three, GNOME's two, Plasma's with their names and Split
+        "views" => {
+            let now = a.shown_view();
+            let on = |v: View| if v == View::Grid { matches!(now, View::XLarge | View::Large | View::Grid | View::Small | View::Tiles) } else { v == now };
+            let list: &[(View, Ic, &'static str)] = match hearth_ui::theme::os() {
+                Os::Mac => &[(View::Grid, Ic::Grid, ""), (View::Details, Ic::ViewList, ""), (View::Columns, Ic::Columns, "")],
+                Os::Plasma => &[(View::Grid, Ic::Grid, "Icons"), (View::Details, Ic::ViewList, "Details")],
+                _ => &[(View::Grid, Ic::Grid, ""), (View::Details, Ic::ViewList, "")],
+            };
+            let one = |ic: Ic, label: &'static str, lit: bool, msg: Msg| -> El<'static> {
+                let c = if lit { p.text } else { p.muted };
+                let mut r = Row::new().spacing(7.0).align_y(iced::Center).push(ico(ic, c, 15.0));
+                if !label.is_empty() {
+                    r = r.push(t1(label, 13.5, p.text));
+                }
+                let bg = if lit { Pal::a(p.text, 0.1) } else { Color::TRANSPARENT };
+                mouse_area(container(r).padding(pad(6.0, 9.0, 6.0, 9.0)).style(ui::boxed(bg, p.r(6.0), None))).on_press(msg).interaction(mouse::Interaction::Pointer).into()
+            };
+            let mut r = Row::new().spacing(3.0).align_y(iced::Center);
+            for (v, ic, label) in list {
+                r = r.push(one(*ic, *label, on(*v), Msg::SetView(*v)));
+            }
+            if hearth_ui::theme::os() == Os::Plasma {
+                r = r.push(one(Ic::Pane, "Split", a.split.is_some(), Msg::Split(crate::split::SMsg::Toggle)));
+            }
+            container(r).padding(pad(0.0, 6.0, 0.0, 6.0)).into()
+        }
         "sep" => container(vline::<Msg>(p.line)).height(Length::Fixed(20.0)).padding(pad(0.0, 6.0, 0.0, 6.0)).into(),
         "spacer" => Space::new().width(Length::Fill).into(),
         "minimize" | "maximize" | "close" => win_button(a, id),
@@ -896,7 +959,7 @@ fn piece_name(id: &str) -> (&'static str, &'static str) {
         ("new", "New"), ("cut", "Cut"), ("copy", "Copy"), ("paste", "Paste"), ("rename", "Rename"), ("share", "Share"), ("delete", "Delete"),
         ("sort", "Sort"), ("view", "View"), ("tools", "the Briefcase's buttons"), ("sortdl", "Sort my Downloads"), ("features", "your features"),
         ("details", "Details"), ("more", "More"), ("sep", "the divider"), ("spacer", "the space"), ("tabs", "the tabs"), ("newtab", "New tab"),
-        ("title", "the folder's name"), ("minimize", "Minimize"), ("maximize", "Maximize"), ("close", "Close"),
+        ("title", "the folder's name"), ("views", "how it's shown"), ("minimize", "Minimize"), ("maximize", "Maximize"), ("close", "Close"),
     ];
     NAMES.iter().copied().find(|x| x.0 == id).unwrap_or(("piece", "it"))
 }
@@ -1018,7 +1081,9 @@ fn nav_pane(a: &App) -> El<'_> {
         col = col.push(drop_on(a, &tgt, mouse_area(cell).on_press(Msg::Place(i)).on_right_press(Msg::PlaceRight(i)).on_middle_press(Msg::PlaceMiddle(i)).interaction(mouse::Interaction::Pointer).into()));
     }
     let mut side = container(scrollable(col).height(Length::Fill)).width(Length::Fixed(if icons_only { 64.0 } else { a.nav_w })).height(Length::Fill);
-    if p.glass_alpha().is_some() {
+    if mac_side(a) {
+        side = side.style(pane(p, side_tint(&p), 0.0, None));
+    } else if p.glass_alpha().is_some() {
         side = side.style(pane(p, Pal::mix(p.bg, p.panel, 0.35), 0.0, None));
     }
     side.into()
@@ -1049,6 +1114,9 @@ fn main_area(a: &App) -> El<'_> {
     if a.on_apps() {
         return apps_page(a);
     }
+    if a.shown_view() == View::Columns && a.search.is_none() && a.found.is_none() {
+        return crate::columns::view(a);
+    }
     if a.entries.is_empty() {
         let msg = if a.loading {
             String::new()
@@ -1067,8 +1135,23 @@ fn main_area(a: &App) -> El<'_> {
     match a.shown_view() {
         View::Details => details_list(a),
         View::Compact => compact_list(a),
+        // (what a search found has no columns)
+        View::Columns => details_list(a),
         v => icon_grid(a, v),
     }
+}
+
+/// An entry's small picture, a column's own item (pressed, dragged, dropped on as in every view) and its scroller
+/// (columns.rs).
+pub fn small_icon<'a>(a: &'a App, e: &Entry) -> El<'a> {
+    entry_icon(a, e, 16.0)
+}
+pub fn column_item<'a>(a: &'a App, e: &Entry, i: usize, el: El<'a>) -> El<'a> {
+    let el = clickable(el, i);
+    if e.dir { drop_on(a, &e.path, el) } else { el }
+}
+pub fn column_scroller<'a>(a: &'a App, inner: El<'a>) -> El<'a> {
+    scroller(bg_area(a, container(inner).width(Length::Fill).into()))
 }
 
 /// The scrollable every long view sits in (its offset is kept for drawing only the rows on screen).
@@ -1758,6 +1841,19 @@ fn status_bar(a: &App) -> El<'_> {
         }
     };
     let letter = drive::drive_for(&a.path, &a.ctx()).map(|d| d.letter.clone()).unwrap_or_else(|| "C".into());
+    // a Mac's: where you are at the left, what's in here and what's free at the right
+    if hearth_ui::theme::os() == Os::Mac && a.note.is_empty() && a.marked.is_empty() && a.path.starts_with('/') && a.search.is_none() {
+        let end = match free {
+            Some(f) => format!("{}, {} free", model::plural(n, "item", "items"), model::fmt_space(f)),
+            None => model::plural(n, "item", "items"),
+        };
+        return container(row![crate::columns::path_line(a), Space::new().width(Length::Fill), t1(end, 13.0, p.muted)].align_y(iced::Center))
+            .padding(pad(0.0, 16.0, 0.0, 16.0))
+            .height(Length::Fixed(28.0))
+            .center_y(Length::Fixed(28.0))
+            .width(Length::Fill)
+            .into();
+    }
     let right = match (free, total) {
         (Some(f), Some(t)) if t > 0 => format!("{letter}: {} free of {}", model::fmt_space(f), model::fmt_space(t)),
         _ => String::new(),

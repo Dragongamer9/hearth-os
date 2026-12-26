@@ -73,6 +73,7 @@ pub enum Ic {
     Search,
     Grid,
     ListRows,
+    Columns,
     Compact,
     Minimize,
     Maximize,
@@ -487,6 +488,11 @@ impl Draw {
                 for (x, y) in [(4.0f32, 4.0f32), (13.0, 4.0), (4.0, 13.0), (13.0, 13.0)] {
                     p.rect(x, y, 7.0, 7.0, 0.8, c);
                 }
+            }
+            Ic::Columns => {
+                p.line(&[(3.0, 5.0), (21.0, 5.0), (21.0, 19.0), (3.0, 19.0), (3.0, 5.0)], lw, c);
+                p.line(&[(9.0, 5.0), (9.0, 19.0)], lw, c);
+                p.line(&[(15.0, 5.0), (15.0, 19.0)], lw, c);
             }
             Ic::ListRows => {
                 for y in [5.0f32, 10.5, 16.0] {

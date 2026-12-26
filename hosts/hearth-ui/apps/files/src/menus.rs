@@ -418,6 +418,7 @@ impl App {
                 (View::Tiles, "Tiles", "Ctrl+6", Ic::Grid),
                 (View::Compact, "List", "Ctrl+2", Ic::ListRows),
                 (View::Details, "Details", "Ctrl+3", Ic::ViewList),
+                (View::Columns, "Columns", "", Ic::Columns),
             ] {
                 items.push(MenuItem::new(&format!("view:{}", v.id()), l).key(k).check(self.view == v).icon(ic));
             }
@@ -2079,7 +2080,7 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
     // The folder.
     let count = a.entries.len();
     let v = a.shown_view();
-    let c = if matches!(v, View::Details) || a.on_cview() || a.on_apps() { 1 } else { a.cols.get().max(1) };
+    let c = if matches!(v, View::Details | View::Columns) || a.on_cview() || a.on_apps() { 1 } else { a.cols.get().max(1) };
     let i = a.cur;
     let go = |a: &mut App, n: i64| -> Task<Msg> {
         if count == 0 {
@@ -2097,6 +2098,9 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
         Task::batch(vec![a.show_current(), a.details_lookups()])
     };
     match named {
+        // Columns: left is the folder this one is in, right is into the folder that's picked
+        Some(Named::ArrowLeft) if v == View::Columns && !shift && a.path != a.home && a.path != "/" => return Task::done(Msg::Up),
+        Some(Named::ArrowRight) if v == View::Columns => return if a.current().is_some_and(|e| e.dir) { a.activate(i) } else { Task::none() },
         Some(Named::ArrowLeft) => {
             if c == 1 || i % c == 0 {
                 if !shift && a.nav_shown() {

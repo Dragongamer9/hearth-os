@@ -9,6 +9,7 @@
 pub mod app;
 pub mod backend;
 pub mod briefcase;
+pub mod columns;
 pub mod dnd;
 pub mod dragout;
 pub mod drive;

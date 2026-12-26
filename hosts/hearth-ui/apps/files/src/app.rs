@@ -26,6 +26,7 @@ pub enum View {
     Tiles,
     Compact,
     Details,
+    Columns,
 }
 
 impl View {
@@ -38,6 +39,19 @@ impl View {
             View::Tiles => "tiles",
             View::Compact => "compact",
             View::Details => "details",
+            View::Columns => "columns",
+        }
+    }
+    /// The view a folder opens with in the desktop you picked, until you pick one; and the name it's kept under: each
+    /// theme remembers its own.
+    pub fn of_theme() -> (View, &'static str) {
+        use hearth_ui::theme::Os;
+        match hearth_ui::theme::os() {
+            Os::Hearth => (View::Grid, "view"),
+            Os::Windows => (View::Details, "view-windows11"),
+            Os::Mac => (View::Columns, "view-macos"),
+            Os::Gnome => (View::Grid, "view-gnome"),
+            Os::Plasma => (View::Grid, "view-plasma"),
         }
     }
     pub fn from(s: &str) -> Option<View> {
@@ -49,6 +63,7 @@ impl View {
             "tiles" => View::Tiles,
             "compact" => View::Compact,
             "details" | "list" => View::Details,
+            "columns" => View::Columns,
             _ => return None,
         })
     }
@@ -62,6 +77,7 @@ impl View {
             View::Tiles => (260.0, 58.0),
             View::Compact => (230.0, 26.0),
             View::Details => (0.0, ROW_H),
+            View::Columns => (crate::columns::COL_W, ROW_H),
         }
     }
 }
@@ -491,6 +507,8 @@ pub enum Msg {
     // the terminal panel, split view, extras, the Briefcase, the controller in the Open / Save window, drag and drop
     Term(crate::terminal::TMsg),
     Split(crate::split::SMsg),
+    Columns(crate::columns::CMsg),
+    SetView(View),
     Fx(crate::extras::XMsg),
     Bc(crate::briefcase::BMsg),
     Pad(crate::pad::PMsg),
@@ -632,6 +650,8 @@ pub struct App {
     pub saved_games: usize,
     pub term: crate::terminal::Term,
     pub split: Option<crate::split::Split>,
+    /// The Columns view's other columns (columns.rs)
+    pub columns: crate::columns::Columns,
     pub fx: crate::extras::Fx,
     pub bc: crate::briefcase::Bc,
     pub pad: crate::pad::Pad,
@@ -771,6 +791,7 @@ impl App {
             saved_games: 0,
             term: Default::default(),
             split: None,
+            columns: Default::default(),
             fx: Default::default(),
             bc: Default::default(),
             pad: Default::default(),
@@ -1220,6 +1241,11 @@ impl App {
                     k += 1;
                 }
             }
+            View::Columns => {
+                for i in 0..self.entries.len() {
+                    out.push((i, iced::Rectangle { x: 6.0, y: 6.0 + i as f32 * ROW_H, width: (w - 12.0).max(1.0), height: ROW_H }));
+                }
+            }
             View::Compact => {
                 let per = ((h - 12.0) / ROW_H).floor().max(1.0) as usize;
                 for i in 0..self.entries.len() {
@@ -1497,7 +1523,8 @@ impl App {
 
     fn apply_folder_view(&mut self, p: &str) {
         let f = self.prefs.get("folders").and_then(|f| f.get(p)).and_then(Value::as_object).cloned().unwrap_or_else(|| self.prefs.clone());
-        self.view = f.get("view").and_then(Value::as_str).and_then(View::from).unwrap_or(View::Grid);
+        let (first, key) = View::of_theme();
+        self.view = f.get(key).or_else(|| self.prefs.get(key)).and_then(Value::as_str).and_then(View::from).unwrap_or(first);
         // CI's pictures ask for a view (--view): shown, never saved.
         if let Some(v) = happ::arg("--view").and_then(|v| View::from(&v)) {
             self.view = v;
@@ -1511,7 +1538,13 @@ impl App {
 
     /// Only what you changed goes to the file (hearth-files prefs-set merges it, one folder's view at a time).
     pub fn remember_view(&mut self) -> Task<Msg> {
-        let v = json!({ "view": self.view.id(), "sort": self.sort, "desc": self.desc, "group": self.group });
+        let key = View::of_theme().1;
+        // (what the other themes have for this folder stays)
+        let mut v = self.prefs.get("folders").and_then(|f| f.get(&self.path)).filter(|f| f.is_object()).cloned().unwrap_or_else(|| json!({}));
+        let now = json!({ key: self.view.id(), "sort": self.sort, "desc": self.desc, "group": self.group });
+        if let (Some(o), Some(n)) = (v.as_object_mut(), now.as_object()) {
+            o.extend(n.clone());
+        }
         let mut ch = Map::new();
         if !self.path.is_empty() && !self.on_home() && !self.on_special() && self.path.starts_with('/') {
             let mut fo = Map::new();
@@ -1523,7 +1556,7 @@ impl App {
             self.prefs.insert("folders".into(), Value::Object(all));
         }
         for (k, val) in [
-            ("view", json!(self.view.id())),
+            (key, json!(self.view.id())),
             ("sort", json!(self.sort)),
             ("desc", json!(self.desc)),
             ("group", json!(self.group)),
@@ -1979,6 +2012,7 @@ impl App {
         let (row, rh, top) = match v {
             View::Details => (self.cur, ROW_H, if self.on_home() { self.home_top() } else { 30.0 }),
             View::Compact => (self.cur % self.rows_per_col(), ROW_H, 8.0),
+            View::Columns => (self.cur, ROW_H, 6.0),
             _ => (self.cur / cols, v.cell().1 + 8.0, 8.0),
         };
         if self.on_this_pc() || v == View::Compact {
@@ -2716,13 +2750,27 @@ fn write_result(v: &Value) {
 
 // ------------------------------------------------------------------ update
 pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
+    let read = matches!(m, Msg::Listed(..));
     let t = update_inner(a, m);
-    t
+    if read {
+        a.columns.again();
+    }
+    // Columns: the folders beside this one, read when they come into view (nothing in any other view)
+    let c = crate::columns::sync(a);
+    Task::batch([t, c])
 }
 
 fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
     match m {
-        Msg::Theme => app.p = hearth_ui::theme::load(),
+        Msg::Theme => {
+            let was = hearth_ui::theme::os();
+            app.p = hearth_ui::theme::load();
+            // another theme: this folder as you left it there
+            if was != hearth_ui::theme::os() {
+                let p = app.path.clone();
+                app.apply_folder_view(&p);
+            }
+        }
         Msg::Drag => return win::drag(),
         Msg::Maximize => return win::toggle_maximize(),
         Msg::Minimize => return win::minimize(),
@@ -3279,6 +3327,12 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Term(m) => return crate::terminal::update(app, m),
         Msg::Split(m) => return crate::split::update(app, m),
+        Msg::Columns(m) => return crate::columns::update(app, m),
+        Msg::SetView(v) => {
+            app.view = v;
+            let keep = app.remember_view();
+            return Task::batch([keep, app.want_thumbs()]);
+        }
         Msg::Fx(m) => return crate::extras::update(app, m),
         Msg::Bc(m) => return crate::briefcase::update(app, m),
         Msg::Pad(m) => return crate::pad::update(app, m),
