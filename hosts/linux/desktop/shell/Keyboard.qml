@@ -111,7 +111,7 @@ PanelWindow {
     // It follows the text box: placed again a moment after typing stops
     Timer { id: relocate; interval: 700; onTriggered: if (root.open && root.floating) root.locate() }
 
-    visible: open
+    visible: ScreenBack.here && open
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-keyboard"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None       // typing goes to the window you're in

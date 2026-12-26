@@ -144,13 +144,15 @@ Scope {
         active: pk.active
         PanelWindow {
             id: win
-            screen: pk.promptScreen || MainScreen.screen
+            screen: (ScreenBack.here ? pk.promptScreen : null) || MainScreen.screen
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "hearth-password"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
             color: "#b3060809"
+            visible: ScreenBack.here              // up when the screen goes: up again, with the keyboard, when it is back
+            onVisibleChanged: if (visible) focusLater.restart()
             Component.onCompleted: focusLater.start()
             Timer { id: focusLater; interval: 50; onTriggered: field.forceActiveFocus() }
             Connections { target: pk; function onClearField() { field.text = ""; field.forceActiveFocus(); } }

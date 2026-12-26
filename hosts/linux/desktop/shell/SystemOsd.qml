@@ -21,7 +21,7 @@ PanelWindow {
     property string detail: ""
     property bool alert: false
     property bool showing: false
-    visible: showing || card.opacity > 0
+    visible: ScreenBack.here && (showing || card.opacity > 0)
     color: "transparent"
     anchors { top: true }
     margins.top: Math.max(28, DeskState.topInset + 16)
