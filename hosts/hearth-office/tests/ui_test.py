@@ -228,6 +228,16 @@ def test_write(browser, base, files, shots, tmp):
     a.js('() => { H.app.newDoc("blank"); H.doc = { name: "Untitled", used: false }; }')
     a.js('() => H.recover(H.mock.recovery["write-test1"].meta)')
     check('Recover me please' in a.js('() => H.app.ed.innerText') and a.js('() => H.doc.dirty'), 'write: the recovery copy opens again (and still needs saving)')
+    # The same file opened again after a crash: it's offered, and nothing is saved by itself.
+    a.js('() => { H.info.recovery = [{ id: "write-lost", app: "write", title: "sample.docx", path: "/docs/sample.docx", ext: "docx", time: Date.now() / 1000 - 60 }]; '
+         'H.mock.recovery["write-lost"] = { meta: H.info.recovery[0], body: H.mock.recovery["write-test1"].body }; H.doc.dirty = false; }')
+    a.js('() => H.openPath("/docs/sample.docx", { here: true })')
+    a.page.wait_for_selector('.dlg button[data-v="back"]')
+    a.shot('closed-before-you-saved')
+    a.page.click('.dlg button[data-v="back"]')
+    a.page.wait_for_timeout(500)
+    check('Recover me please' in a.js('() => H.app.ed.innerText') and a.js('() => H.doc.dirty && H.doc.path === "/docs/sample.docx"'), 'write: a file opened again after a crash brings its unsaved changes back')
+    a.js('() => { H.info.recovery = []; }')
     check(any(r['path'] == '/docs/sample.docx' for r in a.js('() => H.mock.recent')), 'write: opened files are in the recent list')
     a.js('() => H.showStart()')
     a.page.wait_for_timeout(300)
