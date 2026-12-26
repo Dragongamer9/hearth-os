@@ -401,6 +401,16 @@ for wm in ('firebox', 'labwc'):
         lines += ['export WLR_RENDERER_ALLOW_SOFTWARE=1'] + (['export FIREBOX_BIN=/tmp/firebox-soft', 'export FIREBOX_SYS=/tmp/fs'] if wm == 'firebox' else [])
     check('%s: signed out' % wm, sign_out())
     pc.run("mkdir -p $(dirname %s); printf '%%s\\n' %s > %s; chown -R %s: /home/%s/.config" % (CONF, ' '.join("'%s'" % x for x in lines), CONF, ME, ME))
+    # The moving wallpaper (it only moves on a card that draws in 3D) starts from its first place on a screen that comes back: with
+    # Reduce motion it holds still, and the desktop has to come back the same, dot for dot.
+    pc.run('''su -s /bin/sh -c "python3 - /home/%s/.local/share/nimbus/desktop.json" %s <<'E'
+import json, os, sys
+p = sys.argv[1]
+d = json.load(open(p)) if os.path.exists(p) else {}
+d['reduceMotion'] = True
+os.makedirs(os.path.dirname(p), exist_ok=True)
+json.dump(d, open(p, 'w'))
+E''' % (ME, ME))
     if not check('%s: signed in' % wm, sign_in()):
         break
     if not check('%s is what runs' % wm, pc.run('pgrep -x %s' % wm)[1] == 0, state()):
@@ -419,15 +429,7 @@ for wm in ('firebox', 'labwc'):
 
     # ---- the cable, by itself
     whole, words = settle('%s-%s-0-whole' % (CARD, wm)), pc.words
-    # The wallpaper moves by itself on a card that draws in 3D (Wallpaper.qml): how much, with nobody touching the screen. Then what's
-    # written on the bar and the dock is compared, and not every dot.
-    moves, t0 = 0, time.time()
-    for k in range(1 if CARD == 'std' else 5):
-        time.sleep(20)
-        now = look('%s-%s-0-later%d' % (CARD, wm, k))[1]
-        moves = max(moves, differ(whole, now))
-        far = [abs(a - b) for a, b in zip(whole[::300], now[::300])]
-        say('  drift: untouched for %.0f s, %.1f %% of the screen differs (on average %.1f of 255)' % (time.time() - t0, differ(whole, now) * 100, sum(far) / max(len(far), 1)))
+    t0 = time.time()
     for n in (1, 2):
         screen_is('off')
         time.sleep(3)
@@ -439,11 +441,7 @@ for wm in ('firebox', 'labwc'):
         same = differ(whole, now)
         far = [abs(a - b) for a, b in zip(whole[::300], now[::300])]
         say('  drift: %.0f s after the first picture, with the screen gone in between, %.1f %% differs (on average %.1f of 255)' % (time.time() - t0, same * 100, sum(far) / max(len(far), 1)))
-        if moves < 0.005:
-            check('%s: the whole desktop is there again as it was (%d), %.1f %% of it differs' % (wm, n, same * 100), same < 0.03, 'it said: %s · now: %s' % (words[:300], pc.words[:300]))
-        else:
-            clock = r'\b\d{1,2}:\d\d ?[AP]M'
-            check('%s: the bar is there again with the desktop\'s name and the time (%d; the wallpaper moves)' % (wm, n), all('Desk' in w and re.search(clock, w) for w in (words, pc.words)), 'it said: %s · now: %s' % (words[:300], pc.words[:300]))
+        check('%s: the whole desktop is there again as it was (%d), %.1f %% of it differs' % (wm, n, same * 100), same < 0.03, 'it said: %s · now: %s' % (words[:300], pc.words[:300]))
         t = lit('%s-%s-%d-plugged' % (CARD, wm, n))
         check('%s: the picture is back after the screen was unplugged (%d)' % (wm, n), t is not None, state())
         if t is not None:
