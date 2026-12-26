@@ -17,6 +17,7 @@ if [ "$1" = make ]; then
     esac
     mkdir -p "$over/$(dirname "$to")"; cp "$f" "$over/$to"; if head -c2 "$f" | grep -q '^#!'; then chmod 755 "$over/$to"; fi; echo "$to"
   done <<< "$changed"
+  sudo apt-get update -qq
   if grep -q '^os-bases/scratch/init/' <<< "$changed"; then
     m=os-bases/scratch/init/Cargo.toml; sudo apt-get install -yqq musl-tools >/dev/null; rustup target add x86_64-unknown-linux-musl
     cargo test -q --manifest-path $m --target-dir target; cargo build -q --release --manifest-path $m --target x86_64-unknown-linux-musl --target-dir target
@@ -29,7 +30,7 @@ if [ "$1" = make ]; then
     mkdir -p "$over/bin"; install -m755 target-tools/release/hearth-tools "$over/bin/"; echo bin/hearth-tools
   fi
   if grep -qE '^hosts/hearth-ui/(src|apps/settings)/' <<< "$changed"; then
-    sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null
+    sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null
     cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings-app --target-dir target-ui
     cargo build --release --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings-app --target-dir target-ui
     mkdir -p "$over/usr/libexec/hearth/apps"; install -m755 target-ui/release/hearth-settings-app "$over/usr/libexec/hearth/apps/"
