@@ -718,7 +718,7 @@ function movesPassword(before, after, id) {
 
 // ---- a ready-made first desktop for a room (only when Start from / a copy is asked for; never by itself)
 var READY = {
-    plasma: [["clock", 12, 0, 4, 2], ["thispc", 12, 2, 4, 3]],
+    plasma: [["clock", 12, 0, 3, 2], ["thispc", 12, 2, 3, 2]],
     desk: [["clock", 0, 0, 4, 2], ["calendar", 0, 2, 4, 2], ["media", 0, 4, 4, 1], ["downloads", 0, 5, 4, 2], ["pcs", 12, 0, 4, 2], ["thispc", 12, 2, 4, 2], ["fixlist", 12, 4, 4, 2]],
     // Today (desk-07): the month with the next event, weather, a timer, now playing, Your PCs; 4 across
     today: [["calendar", 0, 0, 2, 4], ["weather", 2, 0, 2, 2], ["timer", 2, 2, 2, 2], ["media", 0, 4, 4, 1], ["pcs", 0, 5, 4, 2]],
