@@ -67,6 +67,18 @@ for(const a of l){if(a.x<0||a.x+a.w>g.cols||a.y+a.h>g.rows)o.push([w,h,a.kind]);
         self.assertIn('for d in theme sounds pointers fonts;', (ROOT / '.github/workflows/quick-update.yml').read_text(), 'the Store\'s Mantel has them too')
         self.assertIn('Hearth Soft', (ROOT / 'hosts/linux/desktop/fonts/LICENSES.md').read_text())
 
+    def test_drawing_on_the_screen(self):
+        r = js('''let s={t:"pen",c:"#fff",w:12,pts:[0,0]};add(s,1,1);add(s,50,0);add(s,100,0);const a={t:"arrow",c:"#fff",w:12,pts:[0,100,40,100,100,100]},b={t:"box",c:"#fff",w:12,pts:[200,200]};add(b,300,300);add(b,320,280);
+console.log(JSON.stringify([s.pts,worth({t:"box",pts:[1,1,3,3]}),worth(a),head(a.pts,40).map(Math.round),b.pts,erase([s,a,b],100,102,10).map(x=>x.t),erase([s,a,b],260,240,10).length,erase([s,a,b],200,240,10).length]))''', 'rise-draw.js')
+        self.assertEqual(r[0], [0, 0, 50, 0, 100, 0], 'a hand that hardly moved adds nothing')
+        self.assertEqual(r[1:3], [False, True])
+        self.assertEqual((r[3][2], r[3][3]), (100, 100), "the arrow's point is where the line ends")
+        self.assertTrue(r[3][0] < 100 and r[3][4] < 100)
+        self.assertEqual(r[4], [200, 200, 320, 280])
+        self.assertEqual(r[5:], [['pen', 'box'], 3, 2], 'the eraser takes what it touches, not what a box is round')
+        keys = (SH / 'hearth-system').read_text()
+        self.assertEqual(keys.count("('W-S-d', _ipc('draw toggle'))"), 2)
+
     def test_a_problem_in_it_leaves_a_working_bar(self):
         sh = (SH / 'shell.qml').read_text()
         self.assertIn('Qt.createComponent(Rise.on && !Theme.barVertical ? "RiseBar.qml" : "Islands.qml")', sh)

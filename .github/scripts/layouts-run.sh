@@ -169,6 +169,9 @@ PY
       rs swell volume '{"v":0.62}'; sleep 1; shot "themes-32-$t-volume"; sleep 3; rs state | grep -q '"up":0' || err "rise: the volume stayed up: $(rs state)"
       rs swell headphones '{"name":"LEA-Sesh ANC","pct":84}'; sleep 1; shot "themes-33-$t-headphones"; sleep 5
       rs swell charger '{"pct":82,"sec":2880}'; sleep 1; shot "themes-34-$t-charger"; sleep 5
+      dw() { timeout 20 quickshell ipc -p "$SH" call draw "$@" 2>/dev/null; }
+      dw open; sleep 3; dw strokes '[{"t":"box","c":"#ffb598","w":12,"pts":[640,310,890,440]},{"t":"arrow","c":"#cfbcff","w":12,"pts":[892,420,940,458,1000,480,1060,474,1130,452]},{"t":"pen","c":"#ffe08a","w":12,"pts":[640,640,900,632,1160,642]}]'; dw light 1330 250; sleep 2; shot "themes-37-$t-draw"
+      dw state | grep -q '"strokes":3' || err "draw: $(dw state)"; dw close; sleep 2
       for g in bar colors lock; do timeout 20 quickshell ipc -p "$SH" call riselook open $g; sleep 5; shot "themes-36-$t-look-$g"; done; timeout 20 quickshell ipc -p "$SH" call riselook close; sleep 1
       for w in morning pines heather; do
         python3 - "$w" <<'PY'

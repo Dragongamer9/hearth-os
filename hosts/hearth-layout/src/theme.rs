@@ -38,7 +38,7 @@ const LOOK_KEYS: &[(&str, &str, Kind)] = &[
     // how every Hearth app draws its window (hearth_ui theme::os)
     ("appSet", "apps", Kind::One(&["", "rise", "android", "windows11", "macos", "gnome", "plasma"])),
     ("lockSet", "lock", Kind::One(&["", "rise", "android", "windows11", "macos", "gnome", "plasma"])),
-    ("keySet", "shortcuts", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
+    ("keySet", "shortcuts", Kind::One(&["", "rise", "android", "windows11", "macos", "gnome", "plasma"])),
     ("look", "colors", Kind::Text),
     ("mode", "colors", Kind::One(&["dark", "light"])),
     ("accent", "colors", Kind::Text),

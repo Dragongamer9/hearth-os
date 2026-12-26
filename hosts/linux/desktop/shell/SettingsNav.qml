@@ -79,6 +79,7 @@ Singleton {
     property string pttProblem: ""     // push to talk couldn't start (PushToTalk.qml), shown in Settings › Sound › Push to talk
     property bool mixerShown: false
     property var snap: null
+    property var riseDraw: null          // RiseDraw.qml: drawing on the screen
     property var riseLook: null          // RiseLook.qml: the new Hearth look's and the Android style's own settings window
     property bool snapShown: false
     property bool forceCloseShown: false   // ForceClose.qml's "Force close it?" (KWin): the controller types keys

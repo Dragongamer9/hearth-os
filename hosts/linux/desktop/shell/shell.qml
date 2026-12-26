@@ -521,6 +521,7 @@ ShellRoot {
     // either only loses that window. IPC targets "restore" and "reliability" (hearth-restore, hearth-reliability).
     Loader { source: "Restore.qml" }
     Loader { source: "Reliability.qml" }
+    Loader { source: "RiseDraw.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: drawing on the screen (RiseDraw.qml) couldn't load") }
     Loader { source: "RiseLook.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the new Hearth look's settings (RiseLook.qml) couldn't load") }
     Loader { source: "GnomeTools.qml" }          // the GNOME theme's Tweaks and Extensions
     // 1.14: Hearth Capture (Hearth's own screenshot tool, in place of Spectacle) and Hearth's own password prompt (its
@@ -760,6 +761,7 @@ ShellRoot {
         target: "rise"
         function open(): void { if (DeskState.riseBar) DeskState.riseBar.show(); }
         function close(): void { if (DeskState.riseBar) DeskState.riseBar.hide(); }
+        function toggle(): void { if (DeskState.riseBar) DeskState.riseBar.toggleDash(); }
         function swell(kind: string, json: string): void { let o = {}; try { o = JSON.parse(json || "{}"); } catch (e) {} if (DeskState.riseBar) { DeskState.riseBar.started = true; DeskState.riseBar.swellFor(kind, o); } }
         function state(): string { const b = DeskState.riseBar; return JSON.stringify(b ? { open: b.open, swell: b.swell, up: Math.round(b.up), colors: Rise.c, wall: Rise.wall } : {}); }
     }

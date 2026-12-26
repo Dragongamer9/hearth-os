@@ -56,13 +56,17 @@ PanelWindow {
     // ---- how far it has risen, and to what
     property bool open: false            // the dashboard
     property bool byPoint: false         // opened by pointing: leaving it closes it
-    readonly property string swell: open ? "" : R.shown(({ song: hold.song, volume: hold.volume, timer: !!Rise.timer, job: job !== null, headphones: hold.headphones, charger: hold.charger }), Rise.swellOff, NotifyHub.quiet || DeskState.gameFront, true)
+    readonly property string swell: open ? "" : drawing ? (drawTools ? "draw" : "") : R.shown(({ song: hold.song, volume: hold.volume, timer: !!Rise.timer, job: job !== null, headphones: hold.headphones, charger: hold.charger }), Rise.swellOff, NotifyHub.quiet || DeskState.gameFront, true)
+    // drawing on the screen (RiseDraw.qml): the bar holds its tools, and steps aside while a picture of it is taken
+    readonly property bool drawing: primary && !!SettingsNav.riseDraw && SettingsNav.riseDraw.on
+    readonly property bool drawTools: drawing && !SettingsNav.riseDraw.picture
+    onDrawingChanged: if (drawing) hide()
     property string shownSwell: ""       // kept while it settles back
     onSwellChanged: if (swell !== "") shownSwell = swell
-    readonly property int panelW: Math.round(open || goal === 0 && lastDash ? dashW : (shownSwell === "timer" ? 560 : 520) * u)
+    readonly property int panelW: Math.round(open || goal === 0 && lastDash ? dashW : (shownSwell === "draw" ? 980 : shownSwell === "timer" ? 560 : 520) * u)
     readonly property int dashW: Math.min(sw - 2 * side - 120 * fit, Math.round(1200 * fit))
     readonly property int dashH: Math.min(sh - barH - gap - 40 * fit, Math.round(744 * fit))
-    readonly property int goal: open ? dashH : swell !== "" ? Math.round(96 * u) : 0
+    readonly property int goal: open ? dashH : swell !== "" ? Math.round((swell === "draw" ? 108 : 96) * u) : 0
     property bool lastDash: false
     onOpenChanged: if (open) lastDash = true
     property real up: 0                  // pixels above the bar now
@@ -84,14 +88,14 @@ PanelWindow {
     exclusiveZone: reserved
     color: "transparent"
     WlrLayershell.namespace: "hearth-islands"
-    WlrLayershell.layer: open ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: open || drawing ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: open && !byPoint ? WlrKeyboardFocus.Exclusive : open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     property bool settingsReady: Settings.loaded
     Timer { interval: 4000; running: !bar.settingsReady; onTriggered: bar.settingsReady = true }
     visible: settingsReady && !SettingsNav.fireholdDesk && !SettingsNav.fireholdCouch
 
     // ---- hidden (auto-hide, or a game in front): a thin edge brings it back
-    readonly property bool hiddenNow: autoHide && !hov.hovered && !quickOpen && !calendarOpen && !open && swell === "" && !DeskState.dockPeek && !DeskState.overlayShown
+    readonly property bool hiddenNow: autoHide && !hov.hovered && !quickOpen && !calendarOpen && !open && swell === "" && !drawing && !DeskState.dockPeek && !DeskState.overlayShown
     // Only the bar and what it swelled into take clicks; with the dashboard open on purpose, a click anywhere else closes it
     mask: Region { item: bar.open && !bar.byPoint ? everywhere : bar.hiddenNow ? lip : barBox
         Region { item: bar.tall && !(bar.open && !bar.byPoint) ? riseBox : null } }
@@ -222,7 +226,14 @@ PanelWindow {
                 onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: the dashboard (RiseDash.qml) couldn't load"); bar.hide(); }
             }
             Loader {
-                active: !bar.lastDash && bar.shownSwell !== "" && bar.up > 1
+                active: bar.shownSwell === "draw" && bar.up > 1
+                source: "RiseDrawTools.qml"
+                transformOrigin: Item.Center; scale: bar.u
+                x: (parent.width - width) / 2; y: (bar.topSide ? bar.up - 108 * bar.u : 0) + (108 * bar.u - height) / 2
+                onLoaded: item.draw = Qt.binding(() => SettingsNav.riseDraw)
+            }
+            Loader {
+                active: !bar.lastDash && bar.shownSwell !== "" && bar.shownSwell !== "draw" && bar.up > 1
                 width: Math.round(520 * bar.u); height: Math.round(96 * bar.u); x: (parent.width - width) / 2; y: bar.topSide ? bar.up - height : 0
                 sourceComponent: Item {
                     // a print or a download can take hours: a press puts it back into the bar until the next one
@@ -418,7 +429,7 @@ PanelWindow {
         menu.popup(screen, Math.max(8, Math.min(sw - 300, p.x - menu.cardWidth / 2)), topSide ? p.y + item.height * u + 8 : sh - height + p.y - 6, { title: title, above: !topSide }, list);
     }
     function clockMenu() { menuAt(middle, Qt.formatDate(clock.date, "dddd, MMMM d"), [
-        { label: "The dashboard", icon: "grid", run: () => bar.show() }, { label: "Notifications and calendar", icon: "bell", run: () => bar.calendarRequested() },
+        { label: "The dashboard", icon: "grid", run: () => bar.show() }, { label: "Draw on the screen", icon: "edit", run: () => { if (SettingsNav.riseDraw) SettingsNav.riseDraw.open(); } }, { label: "Notifications and calendar", icon: "bell", run: () => bar.calendarRequested() },
         { separator: true }, { label: "Date and time settings", icon: "gear", run: () => bar.settingsRequested("datetime") }]); }
     function statusMenu() { menuAt(status, "Quick settings", [
         { label: "Wi-Fi settings", icon: "wifi", run: () => bar.settingsRequested("wifi") }, { label: "Bluetooth settings", icon: "bt", run: () => bar.settingsRequested("bluetooth") },

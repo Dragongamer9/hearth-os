@@ -34,6 +34,7 @@
     "mode": "dark",
     "accent": "",
     "subTheme": "",
-    "wallpaper": "builtin:rise-dusk"
+    "wallpaper": "builtin:rise-dusk",
+    "keySet": "android"
   }
 }

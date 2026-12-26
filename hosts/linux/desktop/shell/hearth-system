@@ -777,6 +777,8 @@ THEME_KEYS = {
               ('A-F2', _ipc('run toggle')), ('W-Tab', _NEXT), ('W-S-Tab', _PREV), ('W-Prior', '<action name="GoToDesktop" to="left" wrap="no" />'),
               ('W-Next', '<action name="GoToDesktop" to="right" wrap="no" />'), ('W-S-Prior', '<action name="SendToDesktop" to="left" wrap="no" />'),
               ('W-S-Next', '<action name="SendToDesktop" to="right" wrap="no" />')],
+    'rise': [('W-d', _ipc('rise toggle')), ('W-S-d', _ipc('draw toggle'))],
+    'android': [('W-d', _ipc('rise toggle')), ('W-S-d', _ipc('draw toggle'))],
     'plasma': [('W-w', _ipc('overview toggle')), ('C-F8', _ipc('overview toggle')), ('C-F10', _ipc('overview toggle')), ('W-Prior', _MAX), ('W-Next', _MIN),
                ('W-t', _ipc('snap toggle')), ('C-A-l', _ipc('lock lock')), ('W-A-p', _ipc('blocks edit')),
                ('C-F1', '<action name="GoToDesktop" to="1" />'), ('C-F2', '<action name="GoToDesktop" to="2" />'),
@@ -1096,7 +1098,7 @@ ACTION_WORDS = {
     'ToggleShowDesktop': 'Show the desktop, or the windows again',
 }
 COMMAND_WORDS = [
-    (r'call overview toggle', 'All your windows and desktops'), (r'call blocks edit', 'Edit the desktop'), (r'hearth-emoji', 'Emoji'), (r'open\.sh capture-region', 'Screenshot or record an area'),
+    (r'call overview toggle', 'All your windows and desktops'), (r'call blocks edit', 'Edit the desktop'), (r'call rise toggle', 'The dashboard'), (r'call draw toggle', 'Draw on the screen'), (r'hearth-emoji', 'Emoji'), (r'open\.sh capture-region', 'Screenshot or record an area'),
     (r'call launcher toggle', 'Open or close the app launcher'), (r'call launcher open', 'Search apps'),
     (r'open\.sh terminal', 'Open a terminal'), (r'open\.sh files', 'Open Files'),
     # Hearth Recorder (rc.xml's Super+Alt+R / Super+Alt+Shift+R / Super+Alt+G)
