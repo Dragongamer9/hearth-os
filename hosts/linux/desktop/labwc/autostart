@@ -225,18 +225,4 @@ fi
 # Settings › Search has indexing off, and nothing here waits for it or fails with it. Not for a second player's seat.
 [ -z "$HEARTH_SEAT" ] && command -v systemctl >/dev/null 2>&1 && systemctl --user start --no-block hearth-search.service >/dev/null 2>&1 &
 
-# ---- Welcome & Tips (hosts/hearth-tools): the first-run tour, the first time Desktop Mode starts on this account.
-# hearth-tools remembers it was shown (~/.local/share/nimbus/welcome-done) and does nothing after that. Not on a live
-# USB (the installer has its own welcome) or a second player's seat.
-if [ -z "$HEARTH_SEAT" ] && [ ! -e /etc/hearth-live ] && command -v hearth-tools >/dev/null 2>&1 \
-   && [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/nimbus/welcome-done" ]; then
-  # After the first start's "How do you want your desktop?", never under or over it: Mantel says when it's answered. One that can't
-  # say (an older one, or not up in half a minute) holds nothing up.
-  (sleep 6; n=0; dumb=0
-   while [ $n -lt 720 ] && [ $dumb -lt 6 ]; do
-     case "$(timeout 5 hearth-mantel-ipc call screen firstStartDue 2>/dev/null)" in yes) dumb=0 ;; no) break ;; *) dumb=$((dumb+1)) ;; esac
-     n=$((n+1)); sleep 5
-   done
-   hearth-tools --app welcome --first-run >/dev/null 2>&1) &
-fi
-# ---- end Welcome & Tips
+# (Welcome & Tips, the first-run tour, is started by Mantel: desktop/shell/FirstTour.qml)
