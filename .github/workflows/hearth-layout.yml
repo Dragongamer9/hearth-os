@@ -57,7 +57,7 @@ jobs:
       - name: Tests
         run: |
           cd hosts/hearth-layout
-          cargo test --release -- --test-threads=1 > ../../test.log 2>&1 || { grep -E "^test .* FAILED|panicked at|^error" ../../test.log | head -10 | while read -r l; do echo "::error title=cargo test::$l"; done; exit 1; }
+          cargo test --release -- --test-threads=1 > ../../test.log 2>&1 || { { grep -E -A3 "^test .* FAILED|panicked at|^error" ../../test.log; tail -4 ../../test.log; } | head -24 | while read -r l; do echo "::error title=cargo test::$l"; done; exit 1; }
           echo "::notice title=cargo test::$(grep -E '^test result' ../../test.log | tr '\n' ' ' | cut -c1-300)"
       - name: The side panel's work, against stand-ins
         run: |
