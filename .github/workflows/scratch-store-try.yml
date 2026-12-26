@@ -7,7 +7,7 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: 'scratch-store-try-${{ github.ref_name }}', cancel-in-progress: true }
-# home 4. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+# home 5. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
 env: { RUN: "51977313570", MADE: "51927564987", APPS: "" }
 jobs:
   units:
@@ -66,7 +66,7 @@ jobs:
     needs: [made, apps]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
-    strategy: { fail-fast: false, max-parallel: 1, matrix: { what: ["store-home-ai", "store-home", "store-home-apps"] } }
+    strategy: { fail-fast: false, max-parallel: 1, matrix: { what: ["store-home", "store-home-apps", "store-home-ai"] } }
     name: "used: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +96,7 @@ jobs:
           t=out/target/x86_64-unknown-linux-musl/release; install -m755 $t/hearth-init "$over/init"; for b in ctl session people part update login drives; do install -m755 $t/hearth-$b "$over/bin/"; done
           mkdir -p "$over/usr/libexec/hearth/apps"; chmod 755 made/apps/* made/sys/usr/bin/* made/sys/usr/libexec/git-core/*; cp made/apps/* "$over/usr/libexec/hearth/apps/"
           cp -a made/sys/usr/lib/*.so* made/sys/usr/lib/*.chk "$over/usr/lib/" 2>/dev/null; sudo cp out/root/usr/share/applications/hearth-install-package.desktop "$over/usr/share/applications/" && sudo chown -R "$(id -u)" "$over"
-          mkdir -p "$over/etc/hearth/services" "$over/usr/lib/python3.13"; cp $s/services/data-drives.service "$over/etc/hearth/services/"
+          mkdir -p "$over/etc/hearth/services" "$over/usr/lib/python3.13"; cp $s/services/{data-drives,home-servers}.service "$over/etc/hearth/services/"
           e=$(sudo find out -type d -path '*python3.13/ensurepip' | head -1); [ -z "$e" ] || sudo cp -a "$e" "$over/usr/lib/python3.13/"; echo "::notice title=over::ensurepip from ${e:-nowhere}"
           # the part itself, exactly as build.sh runs it
           (set -e; here=$PWD/$s; out=$PWD/out; root=$over; sys=$PWD/made/sys; . $s/parts.d/57-store.sh)
