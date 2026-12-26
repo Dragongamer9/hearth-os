@@ -50,7 +50,7 @@ PanelWindow {
     }
     Timer { interval: 1500; running: true; onTriggered: check.running = true }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: -1

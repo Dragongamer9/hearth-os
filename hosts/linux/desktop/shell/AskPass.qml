@@ -76,13 +76,15 @@ Scope {
         active: ap.active
         PanelWindow {
             id: win
-            screen: ap.promptScreen || MainScreen.screen
+            screen: (ScreenBack.here ? ap.promptScreen : null) || MainScreen.screen
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "hearth-askpass"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
             color: "#b3060809"
+            visible: ScreenBack.here              // up when the screen goes: up again, with the keyboard, when it is back
+            onVisibleChanged: if (visible) focusLater.restart()
             Component.onCompleted: focusLater.start()
             Timer { id: focusLater; interval: 50; onTriggered: { if (ap.asksText) field.forceActiveFocus(); else okBtn.forceActiveFocus(); } }
             Connections { target: ap; function onClearField() { field.text = ""; showBtn.reveal = false; focusLater.restart(); } }
