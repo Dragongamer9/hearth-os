@@ -83,7 +83,8 @@ if command -v flatpak >/dev/null 2>&1; then
   # One-time: let Flatpak apps (Bazaar is one) see those files.
   stamp="$CONF/nimbus/.flatpak-gtk-theme"
   if [ ! -e "$stamp" ]; then
-    flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro 2>/dev/null && { mkdir -p "$CONF/nimbus"; touch "$stamp"; }
+    # (GIO_MODULE_DIR: this only writes a file of its own; with GLib's extras it would start GVfs, which then stays)
+    GIO_MODULE_DIR=/usr/share/empty flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro 2>/dev/null && { mkdir -p "$CONF/nimbus"; touch "$stamp"; }
   fi
 fi
 

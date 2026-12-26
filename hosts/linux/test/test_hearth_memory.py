@@ -238,7 +238,7 @@ class KeepRunning(unittest.TestCase):
         self.assertIn('signal.SIGSTOP', f)
         self.assertNotIn('SIGKILL', f)
         self.assertNotIn('SIGTERM', f)
-        self.assertIn("free_on('/var') - KEEP_FREE_ON_C", src[src.index('def room_for('):src.index('def _pageout(')])
+        self.assertIn("free_on(ON_DRIVE) - KEEP_FREE_ON_C", src[src.index('def room_for('):src.index('def _pageout(')])
 
 
 class Reading(unittest.TestCase):

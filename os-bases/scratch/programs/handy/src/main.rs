@@ -9,6 +9,7 @@
 //!   scanimage      scanners that need no driver, on the network or a cable (scan.rs)
 //!   usb-printers   printers and scanners on a USB cable, for CUPS and scanimage (usbprint.rs; root, only while one is plugged in)
 //!   zbarimg        QR codes in a picture (qr.rs)
+//!   heif-dec       an iPhone's picture (HEIC) as PNG or JPEG, with FFmpeg (heif.rs)
 //!   hunspell       spelling, with Hunspell's dictionaries (spell.rs)
 //!   wrestool, icotool   a Windows program's own icon (icons.rs)
 //!   gcore          a program's memory in a file, for looking into a crash (dump.rs)
@@ -22,6 +23,7 @@ mod bolt;
 mod cec;
 mod ddc;
 mod dump;
+mod heif;
 mod icons;
 #[allow(dead_code)]
 #[path = "../../../services/hearth-sys/src/mdns.rs"]
@@ -110,6 +112,7 @@ fn main() {
         "scanimage" => scan::command(&rest),
         "usb-printers" => usbprint::serve(),
         "zbarimg" => qr::command(&rest),
+        "heif-dec" | "heif-convert" => heif::main(&rest),
         "hunspell" => spell::command(&rest),
         "wrestool" => icons::wrestool(&rest),
         "icotool" => icons::icotool(&rest),

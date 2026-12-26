@@ -93,6 +93,13 @@ class Popup(unittest.TestCase):
         self.assertIn('if ((warnPct > 0 && pct >= warnPct) || free < 10e9) return 1;', self.QML)
         self.assertIn('property int warnPct: 90', self.QML)          # Warn when C: is over (Task Manager › Disk, 1.12)
 
+    def test_from_the_stick(self):
+        """Tried from the USB stick, a normal stick said "Your main drive is nearly full" over whatever was open (Dec 26)."""
+        self.assertIn('if (stick) return free < 5e8 ? 2 : 0;', self.QML)
+        self.assertIn('levelOf(d.free, d.pct, !!d.stick)', self.QML)
+        self.assertLess(self.QML.index('if (d.stick) {'), self.QML.index('Your main drive is nearly full'))
+        self.assertIs(dg.status()['stick'], False)
+
     def test_loaded_by_the_shell(self):
         shell = open(os.path.join(SHELL, 'shell.qml')).read()
         self.assertIn('Loader { source: "SpaceWatch.qml"', shell)

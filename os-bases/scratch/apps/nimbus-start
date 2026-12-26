@@ -1,0 +1,4 @@
+#!/bin/sh
+# Hearth's own app: the Hearth Store's newer copy when one is installed (hearth-part), else the built-in one.
+[ -n "$HOME" ] && [ -e "$HOME/.local/share/hearth/parts/hearth-game-mode/part.json" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run hearth-game-mode /usr/lib/nimbus/nimbus "$@"
+exec /usr/lib/nimbus/nimbus "$@"
