@@ -65,7 +65,8 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
     def test_only_the_settings_controls_write_them(self):
         allowed = {'BarLayoutPicker.qml': {'barLayout', 'barEdge', 'dockFloat', 'dockMode'},
                    'AppMenuPicker.qml': {'appMenu', 'barLayout', 'barEdge', 'dockFloat'},
-                   'Launcher.qml': {'menuTiles'}}
+                   'Launcher.qml': {'menuTiles'},
+                   'ThemeMenus.qml': {'barEdge'}}   # Windows 11 style: right-click the taskbar, Move the taskbar
         for f in sorted(SHELL.glob('*.qml')):
             hits = set(re.findall(r'\bSettings\.(barLayout|barEdge|dockFloat|appMenu|menuTiles)\s*=(?!=)', code(f.read_text())))
             self.assertTrue(hits <= allowed.get(f.name, set()), '%s writes %s' % (f.name, hits))

@@ -87,7 +87,7 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
     def test_every_icon_it_names_is_there(self):
         have = (D / 'shell/icon-data.js').read_text()
         names = re.findall(r'icon: "([\w-]+)"', (D / 'shell/quick-themes.js').read_text())
-        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'PlasmaEdit.qml'):
+        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'PlasmaEdit.qml', 'ThemeMenus.qml'):
             names += re.findall(r'(?:name|icon): "([a-z][\w-]*)"', (D / 'shell' / f).read_text())
         for n in names:
             self.assertIn('"%s"' % n, have, n)
@@ -114,6 +114,15 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
             self.assertIn(t['layout']['desktop'].get('appMenu', ''), ids | {''})
         for v in ids:
             self.assertIn('value: "%s"' % v, (shell / 'AppMenuPicker.qml').read_text())
+
+    def test_right_click_menus_are_that_desktops(self):
+        shell = D / 'shell'
+        q = (shell / 'ThemeMenus.qml').read_text()
+        for words in ('Task Manager', 'Move the taskbar', 'Icon size', 'Taskbar settings', 'Keep in the dock', 'Open when I sign in',
+                      'Turn off growing', 'Hide by itself', 'Dock settings…', 'Change the background…', 'Display settings'):
+            self.assertIn(words, q)
+        for f, call in (('Islands.qml', 'ThemeMenus.bar()'), ('Dock.qml', 'ThemeMenus.dock('), ('Desktop.qml', 'ThemeMenus.desktop()')):
+            self.assertIn(call, (shell / f).read_text())
 
     def test_plasmas_edit_mode(self):
         shell = D / 'shell'

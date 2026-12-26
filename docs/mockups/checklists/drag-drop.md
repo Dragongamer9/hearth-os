@@ -55,7 +55,7 @@ nothing made here can stop the desktop or an app from starting.
 - [x] The bar's Length (full, fit to its blocks, any % or px) and Offset from the corner — hosts/linux/desktop/shell/widget-tools.js: "function lengthOf(len, lenV, along, want) {"
 - [x] The bar's Thickness, Corners, Fill, see-through, blur, Gap between blocks — hosts/linux/desktop/shell/Islands.qml: "rowSpacing: isl.mb.gap >= 0 ? isl.mb.gap : isl.floating ? 10 : 6"
 - [x] The bar's line-up: start · centre · end · spread · Islands or one strip — hosts/linux/desktop/shell/ExtraPanels.qml: "model: T.lineup(pw.p.items, pw.p.lineup)"
-- [x] The bar's Hide until pointed at, Above windows or keep their space, Which screen — hosts/linux/desktop/shell/ExtraPanels.qml: "exclusiveZone: p.free || p.over || p.autoHide ? 0 : size + gap * 2"
+- [x] The bar's Hide until pointed at, Above windows or keep their space, Which screen — hosts/linux/desktop/shell/ExtraPanels.qml: "exclusiveZone: p.free || p.over || p.autoHide || p.dodge ? 0 : size + gap * 2"
 - [x] More than one panel on any edge, panels inside panels — hosts/linux/desktop/shell/NestedPanel.qml: "readonly property bool wanted: !!p && depth <= 3 && pid !== \"\""
 - [x] While a block is picked: Undo, Redo, Put it all back, Done, in the same place — hosts/linux/desktop/shell/BarDockEdit.qml: "Pill { label: \"↶ Undo\"; enabled: root.undoList.length > 0;"
 

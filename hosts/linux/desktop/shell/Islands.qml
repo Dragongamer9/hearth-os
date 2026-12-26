@@ -305,7 +305,7 @@ PanelWindow {
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
-                onClicked: mouse => isl.statusMenu(inner, "The bar", [
+                onClicked: mouse => isl.statusMenu(inner, Theme.taskbarTheme ? "Taskbar" : "The bar", ThemeMenus.bar() || [
                     { label: "Edit the bar and dock…", icon: "edit", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "open"]) },
                     { label: "How its items look…", icon: "palette", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "items"]) },
                     { label: "Add a panel…", icon: "plus", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "panels", "all"]) },

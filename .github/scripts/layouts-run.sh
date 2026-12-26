@@ -115,6 +115,8 @@ run_themes() {
     [ "$t" = windows11 ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc snap toggle; sleep 2; shot "themes-9-$t-snap"; ipc snap toggle; pkill -x foot; sleep 1; }
     ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1
     [ "$t" = windows11 ] && { hearth-layout theme keep >/dev/null 2>&1; ipc settings page bar-dock; sleep 5; shot "themes-5-$t-window"; ipc settings close; sleep 1; hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; }
+    case "$t" in windows11 | plasma) m=bar ;; macos) m=dock ;; *) m=desktop ;; esac
+    note "$t menu: $(timeout 20 quickshell ipc -p "$SH" call thememenu show "$m" 2>&1 | tail -1)"; sleep 2; shot "themes-13-$t-rightclick"; ipc thememenu hide; sleep 1
     if [ "$t" = plasma ]; then   # Edit Mode, then its panel settings doing what they say; what was changed goes back with the theme
       hearth-layout theme keep >/dev/null 2>&1; pe() { timeout 20 quickshell ipc -p "$SH" call plasmaedit "$@" 2>/dev/null; }
       ipc blocks edit; sleep 4; pe add clock; sleep 1; pe add thispc; sleep 1; pe add note; sleep 3; shot "themes-10-$t-edit"
@@ -136,7 +138,7 @@ run_themes() {
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v 'File does not exist' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v 'File does not exist' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image

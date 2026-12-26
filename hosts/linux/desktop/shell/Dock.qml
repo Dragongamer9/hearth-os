@@ -238,6 +238,9 @@ PanelWindow {
             if (ws.length > 1) list.push({ label: "Close all " + ws.length + " windows", short: "Close all", icon: "close", danger: true, quick: true, run: () => ws.forEach(w => w.close()) });
             else list.push({ label: "Close window", short: "Close", icon: "close", danger: true, quick: true, run: () => win.close() });
         }
+        // a whole theme's own dock rows (ThemeMenus.qml: Mac's) instead of Pin to dock
+        const own = ThemeMenus.dock(it.entry && !it.own ? it.entry : null, !!it.entry && !it.own && DeskState.isPinned(it.entry.id));
+        if (own) { const i = list.findIndex(x => /to dock$|from dock$/.test(x.label || "")); if (i >= 0) list.splice(i, 1); if (list.length && !list[list.length - 1].separator) list.push({ separator: true }); list.push(...own); ThemeMenus.readStarts(); }
         popupAt(btn, appName(it), list);
     }
     function statusLine(it) {
