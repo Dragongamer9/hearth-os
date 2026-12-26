@@ -179,8 +179,11 @@ fn gamescope_args(set: Option<&str>) -> String {
     // All at once, under session.conf's lock, every other line kept (settings_file): the session reads this file when
     // Game Mode starts, right after a change restarts it.
     let mut args = String::new();
-    let _ = crate::settings_file::update_text(&file, |text| { let (a, out) = gamescope_args_text(text, set); args = a; out });
-    args
+    match crate::settings_file::update_text(&file, |text| { let (a, out) = gamescope_args_text(text, set); args = a; out }) {
+        Ok(_) => args,
+        // Not kept (the person is told by settings_file), but what was picked still goes to the screen now.
+        Err(_) => gamescope_args_text("", set).0,
+    }
 }
 /// The -W/-H options in gamescope's options, as they are ("-W 1280 -H 800"), without -r.
 pub fn size_flags(args: &str) -> String {
@@ -319,7 +322,10 @@ pub fn revert() -> bool {
     let file = crate::admin::session_conf();
     // Put back exactly what was there (our own options removed first, then the old ones of them added back).
     let old_ours: Vec<String> = regex::Regex::new(r"(^|\s)-(W|H|r)\s+\S+").unwrap().find_iter(&before).map(|m| m.as_str().trim().to_string()).collect();
-    let _ = crate::settings_file::update_text(&file, |text| gamescope_args_text(text, Some(&old_ours.join(" "))).1);
+    if let Err(e) = crate::settings_file::update_text(&file, |text| gamescope_args_text(text, Some(&old_ours.join(" "))).1) {
+        crate::bridge::log(&format!("display: the old mode couldn't be put back yet: {e}"));
+        return false;      // still pending: tried again the next time
+    }
     keep();
     crate::bridge::log(&format!("display: the new mode wasn't kept; back to \"{}\"", before));
     true

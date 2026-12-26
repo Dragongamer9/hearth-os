@@ -153,14 +153,36 @@ def _valid_text(data):
     return len(data.strip()) > 0
 
 
+class CantRead(OSError):
+    """A settings file that's there but can't be read. Its text is for the person."""
+
+    def __init__(self, path, e):
+        why = 'it belongs to another account' if isinstance(e, PermissionError) else 'it or its drive may be damaged'
+        super().__init__(e.errno, '%s can\'t be read right now (%s), so nothing was changed' % (os.path.basename(path), why))
+
+    def __str__(self):
+        return self.strerror
+
+
+def there(path):
+    """PATH's bytes, None when there's no such file yet. One that's there but can't be read raises CantRead: it's never
+    taken for "no settings yet", so nothing is written over it. The person is told once."""
+    try:
+        with open(path, 'rb') as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        log_event('could not read %s: %s (nothing changed)' % (path, e))
+        said = CantRead(path, e)
+        notice('unreadable:%s' % path, '%s. Changes to it can\'t be saved until it can be read again.' % said)
+        raise said from e
+
+
 def write_bytes(path, data, valid=None, mode=None):
     """Atomic write with FILE.bak: the current file goes to .bak first when it is good (VALID says so)."""
     valid = valid or (lambda b: len(b.strip()) > 0)
-    try:
-        with open(path, 'rb') as f:
-            cur = f.read()
-    except OSError:
-        cur = None
+    cur = there(path)
     if cur is not None and cur == data:
         return False
     if cur is not None and valid(cur):
@@ -258,11 +280,7 @@ def with_defaults(data, defaults):
 def update_json(path, change, indent=2):
     """Read the latest PATH under the lock, CHANGE(dict) in place (or return a new dict), write it if it changed."""
     with locked(path):
-        try:
-            with open(path, 'rb') as f:
-                raw = f.read()
-        except FileNotFoundError:
-            raw = None
+        raw = there(path)
         if raw is None:
             data = {}
         elif _valid_json_object(raw):
@@ -377,11 +395,7 @@ def conf_strip_text(text, key, pattern):
 
 def update_text(path, change):
     with locked(path):
-        try:
-            with open(path, encoding='utf-8', errors='surrogateescape') as f:
-                text = f.read()
-        except FileNotFoundError:
-            text = ''
+        text = (there(path) or b'').decode('utf-8', 'surrogateescape')
         new = change(text)
         if new != text:
             write_text(path, new)
@@ -441,4 +455,8 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv))
+    try:
+        sys.exit(main(sys.argv))
+    except CantRead as said:
+        print('error: %s' % said, file=sys.stderr)
+        sys.exit(1)
