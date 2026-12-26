@@ -1,0 +1,107 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[===========================================================-] 39512/39512 100%
+made life.img (slot b: empty)
+[  11 s] ok    it starts
+[  12 s] ok    the first start's page
+[  33 s] ok    the desktop is up
+[  47 s] QEMU has no picture of this card (/hearth-os/hearth-scratch-day-cold-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-cold-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  57 s] picture hearth-scratch-day-cold-01-desktop.png (349 different colours looked at, 3221 dots of red); on it: 3:18PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea se Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any ti
+[  58 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  69 s] picture pages/list.png (349 different colours looked at, 3221 dots of red); on it: 3:18PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea se Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any ti
+[  84 s] picture pages/list.png (349 different colours looked at, 3221 dots of red); on it: 3:19PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea se Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any ti
+[  98 s] picture pages/list.png (153 different colours looked at, 433 dots of red); on it: 3:19 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 3:19PM Sat 26 Dec Foeeus wv A @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs 
+[ 106 s] COLD the system: /dev/vda2 on / type squashfs (ro,relatime,errors=continue)
+/dev/vda4 on /usr/local type ext4 (rw,noatime)
+8192
+     12 128
+      1 8192
+-rw-r--r-- 1 root root 83651744 Dec 26 11:49 /usr/lib/libwebkit2gtk-4.1.so.0.17.10
+-rwxr-xr-x 1 root root 32498824 Dec 26 11:49 /usr/lib/libgallium-25.3.2.so
+-rwxr-xr-x 1 root root 31904472 Dec 26 11:49 /usr/lib/libicudata.so.77.1
+-rw-r--r-- 1 root root 31349008 Dec 26 11:49 /usr/lib/libjavascriptcoregtk-4.1.so.0.8.8
+-rwxr-xr-x 1 root root 22689320 Dec 26 11:49 /usr/lib/libvulkan_intel.so
+-rwxr-xr-x 1 root root 18189472 Dec 26 11:49 /usr/lib/libvulkan_radeon.so
+-rwxr-xr-x 1 root root 15988728 Dec 26 11:49 /usr/lib/libvulkan_nouveau.so
+-rwxr-xr-x 1 root root 15337952 Dec 26 11:49 /usr/lib/libavcodec.so.61.19.101
+-rwxr-xr-x 1 root root 34931992 Dec 26 14:39 /usr/libexec/hearth/apps/hearth-settings-app
+CONFIG_SQUASHFS=y
+# CONFIG_SQUASHFS_FILE_CACHE is not set
+CONFIG_SQUASHFS_FILE_DIRECT=y
+CONFIG_SQUASHFS_DECOMP_MULTI_PERCPU=y
+# CONFIG_SQUASHFS_CHOICE_DECOMP_BY_MOUNT is not set
+# CONFIG_SQUASHFS_COMPILE_DECOMP_SINGLE is not set
+# CONFIG_SQUASHFS_COMPILE_DECOMP_MULTI is not set
+CONFIG_SQUASHFS_COMPILE_DECOMP_MULTI_PERCPU=y
+CONFIG_SQUASHFS_XATTR=y
+# CONFIG_SQUASHFS_COMP_CACHE_FULL is not set
+CONFIG_SQUASHFS_ZLIB=y
+CONFIG_SQUASHFS_LZ4=y
+CONFIG_SQUASHFS_LZO=y
+CONFIG_SQUASHFS_XZ=y
+CONFIG_SQUASHFS_ZSTD=y
+# CONFIG_SQUASHFS_4K_DEVBLK_SIZE is not set
+# CONFIG_SQUASHFS_EMBEDDED is not set
+CONFIG_SQUASHFS_FRAGMENT_CACHE_SIZE=3
+[ 118 s] COLD  128 KB ahead, libxul.so: 183 MB every 4 KB: 9.98 s
+[ 122 s] COLD  128 KB ahead, libxul.so: 183 MB every 1024 KB: 3.34 s
+[ 134 s] COLD  128 KB ahead, Settings   5503 ms; read 56 MB in 4076 goes, waited for the drive 541 times
+[ 161 s] COLD  128 KB ahead, Settings   14360 ms; read 57 MB in 4680 goes, waited for the drive 540 times
+[ 182 s] COLD  128 KB ahead, Calculator 9462 ms; read 34 MB in 1826 goes, waited for the drive 439 times
+[ 218 s] COLD  128 KB ahead, browser    24603 ms; read 95 MB in 3736 goes, waited for the drive 953 times
+[ 239 s] COLD 1024 KB ahead, libxul.so: 183 MB every 4 KB: 12.63 s
+[ 245 s] COLD 1024 KB ahead, libxul.so: 183 MB every 1024 KB: 5.13 s
+[ 254 s] COLD 1024 KB ahead, Settings   2556 ms; read 72 MB in 4613 goes, waited for the drive 363 times
+[ 284 s] COLD 1024 KB ahead, Settings   15686 ms; read 71 MB in 4754 goes, waited for the drive 361 times
+[ 308 s] COLD 1024 KB ahead, Calculator 11186 ms; read 57 MB in 2356 goes, waited for the drive 309 times
+[ 344 s] COLD 1024 KB ahead, browser    22952 ms; read 142 MB in 4451 goes, waited for the drive 486 times
+[ 364 s] COLD 4096 KB ahead, libxul.so: 183 MB every 4 KB: 11.95 s
+[ 377 s] COLD 4096 KB ahead, libxul.so: 183 MB every 1024 KB: 11.46 s
+[ 381 s] COLD 4096 KB ahead, Settings   1263 ms; read 82 MB in 4670 goes, waited for the drive 307 times
+[ 410 s] COLD 4096 KB ahead, Settings   17057 ms; read 85 MB in 5022 goes, waited for the drive 315 times
+[ 437 s] COLD 4096 KB ahead, Calculator 13110 ms; read 78 MB in 2816 goes, waited for the drive 238 times
+[ 472 s] COLD 4096 KB ahead, browser    22396 ms; read 165 MB in 5017 goes, waited for the drive 313 times
+[  183.849181] awk (3868) used greatest stack depth: 11264 bytes left
+[  218.967758] sh (138): drop_caches: 3
+[  233.209333] sh (138): drop_caches: 3
+[  233.958846] sleep (4831) used greatest stack depth: 11144 bytes left
+[  240.666496] sh (138): drop_caches: 3
+[  255.922144] sh (138): drop_caches: 3
+[  285.562416] sh (138): drop_caches: 3
+[  309.530123] sh (138): drop_caches: 3
+[  344.763152] sh (138): drop_caches: 3
+[  358.703694] python3 (7113) used greatest stack depth: 11088 bytes left
+[  358.821604] sh (138): drop_caches: 3
+[  372.866290] sh (138): drop_caches: 3
+[  382.171676] sh (138): drop_caches: 3
+[  411.815901] sh (138): drop_caches: 3
+[  438.169502] sh (138): drop_caches: 3
+2026-12-26 15:18:07 desktop mode
+2026-12-26 15:18:08 desktop mode: Hearth Classic
+2026-12-26 15:18:08 desktop: labwc
+2026-12-26 15:18:08 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 15:18:09 desktop mode: running after 2s
+2026-12-26 15:18:18 firebox: Mantel up after 10s
+steam warm: no Steam here
+265836 chris   quickshell -p /usr/share/nimbus/desktop/shell
+59536 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+36440 chris    /usr/bin/hearth-time --service
+35844 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33276 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+31648 chris    /usr/bin/hearth-link serve
+30652 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28324 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24108 chris    /usr/libexec/xdg-desktop-portal-gtk
+22488 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20436 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+20352 chris    /bin/wireplumber
+16088 root     /bin/NetworkManager --no-daemon
+14068 chris    /usr/libexec/xdg-desktop-portal
+12352 chris    /bin/pipewire
+12068 chris    /usr/libexec/xdg-desktop-portal-wlr
+10376 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10328 chris    nmcli monitor
+ 8516 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+ 7856 chris    /usr/libexec/at-spi-bus-launcher
+day, cold: everything worked
+cold took 490 s
