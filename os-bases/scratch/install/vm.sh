@@ -10,6 +10,9 @@ fail() {
   echo "FAILED: $*"; exit 1
 }
 
+# A command that fails without a word: which one, and where (the last line is what a run's notes show).
+set -E; trap 'c=$?; echo; echo "STOPPED ($c) at $(basename "${BASH_SOURCE[0]}") line $LINENO: $BASH_COMMAND"' ERR
+
 # The system the tests start: Hearth as built, with a key made here in place of the owner's (nothing signed here can ever
 # be used by a real Hearth, and the owner's key is never near this).
 test_system() {
