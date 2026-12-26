@@ -37,6 +37,9 @@ U
 sudo ln -sf /etc/systemd/system/hearth-ci.service "$dep/etc/systemd/system/multi-user.target.wants/hearth-ci.service"
 for u in display-manager sddm hearth-greetd greetd nimbus-autologin; do sudo ln -sfn /dev/null "$dep/etc/systemd/system/$u.service"; done
 sync; sudo umount "$m"; sudo losetup -d "$loop"
+SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
+read -r s_first s_size s_id < <(sfdisk -J "$w/stick.img" | python3 -c 'import json,sys; p=next(p for p in json.load(sys.stdin)["partitiontable"]["partitions"] if p["name"]=="HEARTH-ESP"); print(p["start"], p["size"], p["uuid"])')
+stick_next="python3 /run/test/next-stick.py $s_id $s_first $s_size"; cp "$here/install/test/next-stick.py" "$w/"
 # ---- used by Sam; and what's compared from then on
 cat > "$w/theirs.sh" <<'S'
 # (what Sam has, by its content; `home` is where it is) theirs HOME
@@ -47,21 +50,21 @@ all_there() { # HOME: their files, the saved password, the app
   a="$(python3 /run/test/as.py sam 'correct horse' flatpak run fun.hearthos.Test 2>&1)"; case "$a" in *THE-APP-RUNS*) ;; *) echo "NOT RIGHT: the app says '$a'"; return 1 ;; esac
   echo ALL-OF-SAMS-THERE; }
 S
-steps real-first "$here/install/as.py" "$w/theirs.sh" "$w/flatpak-repo" < <(cat <<'S'
+steps real-first "$here/install/as.py" "$w/theirs.sh" "$w/flatpak-repo" "$w/next-stick.py" < <(cat <<'S'
 . /run/test/theirs.sh; h=/var/home/sam; g="$h/.local/share/Steam/steamapps/common/Pretend"
 mkdir -p $h/Documents "$g" $h/.config/nimbus; echo 'Dear Mom' > $h/Documents/letter; head -c 200000000 /dev/urandom > "$g/data"; echo '{"mine": 1}' > $h/.config/nimbus/mine.json; ln -sfn $h/Documents $h/Papers; chown -R 1000:1000 $h
 nmcli connection add type wifi con-name Home ssid Home wifi-sec.key-mgmt wpa-psk wifi-sec.psk 'not a real one' >/dev/null || exit 1
 flatpak --system remote-add --if-not-exists --no-gpg-verify test file:///run/test/flatpak-repo && flatpak --system install -y --noninteractive test fun.hearthos.Test || exit 1
 printf 'a saved word' | python3 /run/test/as.py sam 'correct horse' secret-tool store --label=Test app test || exit 1
-sleep 2; theirs $h > $h/.was; all_there $h
+sleep 2; theirs $h > $h/.was; all_there $h || exit 1
 S
-)
-steps real-deb "$here/install/as.py" "$w/theirs.sh" < <(echo '. /run/test/theirs.sh; all_there /var/home/sam || exit 1')
+echo "$stick_next")
+steps real-deb "$here/install/as.py" "$w/theirs.sh" "$w/next-stick.py" < <(echo ". /run/test/theirs.sh; all_there /var/home/sam || exit 1; $stick_next")
 start_it real-first "$pc" real-first "$v" || true; has real-first ALL-OF-SAMS-THERE; has real-first DEBIAN-STEPS-DONE
 deb() { start_it "$1" "$pc" "${2:-real-deb}" "$v" || true; has "$1" DEBIAN-STEPS-DONE; has "$1" ALL-OF-SAMS-THERE; }
 sfdisk -d "$pc" | grep -v '^device' | sed "s#$pc##" > "$w/table.before"
 # ---- the move
-SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'; move_steps
+move_steps
 steps real-new "$here/install/as.py" "$w/theirs.sh" "$here/install/test/signin.py" < <(cat <<'S'
 . /run/test/theirs.sh; hearth-move status; [ "$(cat /proc/sys/kernel/hostname)" = sams-tower ] && [ "$(readlink /etc/localtime)" = ../usr/share/zoneinfo/Europe/Berlin ] || { echo "NOT RIGHT: its name or time zone"; exit 1; }
 python3 /run/test/signin.py sam 'correct horse' | grep -q '^LET-IN' || { echo "NOT RIGHT: the password"; exit 1; }
