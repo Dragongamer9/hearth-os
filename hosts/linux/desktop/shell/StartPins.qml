@@ -23,7 +23,7 @@ Item {
     readonly property var inside: { const f = all.find(x => x.folder && x.folder.id === open); return f ? f.folder : null; }
     readonly property var cells: inside ? inside.items.map(id => ({ key: id, app: id })) : all.slice(page * perPage, page * perPage + perPage)
     readonly property int pages: inside ? 1 : Math.max(1, Math.ceil(all.length / perPage))
-    readonly property alias rep: cellRep
+    property alias rep: cellRep
     property string dragKey: ""
     property point dragAt: Qt.point(0, 0)
     property string overKey: ""

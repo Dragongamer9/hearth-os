@@ -21,7 +21,6 @@ PanelWindow {
     property var blocks: null              // Blocks.qml
     property string screenName: ""
     property string panelId: "main"
-    readonly property string room: Activities.blocksRoom
     screen: Quickshell.screens.find(s => s.name === screenName) || MainScreen.screen
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-plasma-edit"
@@ -41,63 +40,19 @@ PanelWindow {
     property bool holding: false
     property string dragKind: ""           // a widget being dragged in from the list
     property point dragAt: Qt.point(0, 0)
-    property var minimized: []             // the windows put away while editing, back when it's done
 
-    // ---- the desktop's widgets
-    readonly property var grid: blocks && screen ? blocks.gridFor(screen) : B.fit(1920, 1080, "snug", {}, null)
-    readonly property int page: BlockStore.page(room)
-    readonly property var all: { void BlockStore.rev; return BlockStore.surface(room, "desktop").blocks; }
-    readonly property var here: B.onPage(B.fitLayout(all, grid.cols, grid.rows), page)
+    // ---- the desktop's widgets (DeskBlocks.qml: what's there and every change to it)
+    DeskBlocks {
+        id: desk
+        blocks: pe.blocks; screen: pe.screen
+        nameOf: k => pe.nameOf(k)
+        onGone: id => { if (pe.picked === id) { pe.picked = ""; pe.holding = false; } }
+        onAdded: id => pe.picked = id
+        undoer: st => { if (st.raw) BarLayout.put(st.raw); else Settings[st.key] = st.value; }
+    }
+    property alias grid: desk.grid
+    property alias here: desk.here
     readonly property var cur: here.find(b => b.id === picked) || null
-    readonly property string hereKey: here.map(b => b.id).join("|")
-    function keep(list, pages) {
-        const was = BlockStore.surface(room, "desktop");
-        const before = { blocks: B.clone(was.blocks), pages: was.pages };
-        if (BlockStore.keep(room, "desktop", list, { pages: Math.max(pages || 1, was.pages), density: was.density }) === false) return false;
-        remember(before);
-        return true;
-    }
-    // each of them with its place here, so a change to one never moves the rest back to another screen's places
-    function drawn() { return B.fitLayout(all, grid.cols, grid.rows).map(b => { const o = Object.assign({}, b); delete o.moved; return o; }); }
-    // a new one goes where you'd look for it: down the right side first, clear of the bar across the top and the list
-    function free(l, w, h) {
-        for (let x = grid.cols - w; x >= 0; x--) for (let y = 1; y + h <= grid.rows; y++) if (B.free(l, { page: page, x: x, y: y, w: w, h: h })) return { page: page, x: x, y: y, newPage: false };
-        return null;
-    }
-    function add(kind, at) {
-        const t = B.info(kind); if (!t) return;
-        const l = drawn(), s = t.sizes[0], n = BlockStore.pages(room, "desktop");
-        const spot = at ? { page: page, x: Math.min(at.x, grid.cols - s.w), y: Math.min(at.y, grid.rows - s.h) } : free(l, s.w, s.h) || B.findSpot(l, s.w, s.h, grid.cols, grid.rows, page, n);
-        const b = { id: B.newId(Date.now(), Math.random()), kind: kind, page: spot.page, x: Math.max(0, spot.x), y: Math.max(0, spot.y), w: s.w, h: s.h, float: false, items: [], cfg: {}, from: null };
-        if (!keep(B.makeRoom(l.concat([b]), b.id, grid.cols, grid.rows).blocks, spot.page + 1)) return;
-        if (spot.page !== page) BlockStore.setPage(room, spot.page);
-        picked = b.id;
-        SettingsNav.toast(nameOf(kind) + (spot.newPage ? " is on a new page of the desktop: this one is full" : " is on the desktop"));
-    }
-    function move(id, x, y) { keep(B.moveTo(drawn(), id, x, y, grid.cols, grid.rows).blocks); }
-    function size(id, w, h) { keep(B.resize(drawn(), id, w, h, grid.cols, grid.rows).blocks); }
-    function nextSize(b) {
-        const t = B.info(b.kind), l = t ? t.sizes : [], i = l.findIndex(s => s.w === b.w && s.h === b.h), s = l[(i + 1) % Math.max(1, l.length)];
-        if (s && l.length > 1) size(b.id, s.w, s.h); else SettingsNav.toast(nameOf(b.kind) + " has one size here: drag the handle for your own");
-    }
-    function takeOut(id) {
-        const b = all.find(x => x.id === id); if (!b) return;
-        if (keep(drawn().filter(x => x.id !== id))) SettingsNav.toast(nameOf(b.kind) + " is taken out. Ctrl+Z brings it back");
-        if (picked === id) { picked = ""; holding = false; }
-    }
-    function setOne(id, ch) { keep(drawn().map(b => b.id === id ? Object.assign({}, b, ch) : b)); }
-    function settingsOf(b, item) {
-        if (!b || !DeskState.popMenu) return;
-        const t = B.info(b.kind), p = item.mapToItem(null, 0, item.height + 4), n = BlockStore.pages(room, "desktop");
-        const l = (t ? t.sizes : []).map(s => ({ label: B.sizeLabel(b.kind, s.w, s.h), checked: s.w === b.w && s.h === b.h, run: () => size(b.id, s.w, s.h) }));
-        if (b.kind === "stack") l.push({ label: b.cfg.turns === false ? "Take turns by itself" : "Stop taking turns", run: () => setOne(b.id, { cfg: Object.assign({}, b.cfg, { turns: b.cfg.turns === false }) }) });
-        l.push({ separator: true });
-        l.push({ label: "May sit over others", checked: b.float === true, run: () => setOne(b.id, { float: !b.float }) });
-        if (n > 1) l.push({ label: "Move to page " + ((b.page + 1) % n + 1), run: () => setOne(b.id, { page: (b.page + 1) % n }) });
-        l.push({ separator: true });
-        l.push({ label: "Take out", icon: "trash", danger: true, run: () => takeOut(b.id) });
-        DeskState.popMenu.popup(screen, p.x, p.y, { title: nameOf(b.kind) }, l);
-    }
 
     // ---- the widgets there are, by the names Plasma's people know
     readonly property var kdeName: ({ clock: "Digital clock", thispc: "System monitor", weather: "Weather", note: "Sticky note", folder: "Folder view", media: "Media player",
@@ -111,7 +66,6 @@ PanelWindow {
         const o = first.map(id => l.find(t => t.id === id)).filter(t => !!t);
         return o.concat(l.filter(t => first.indexOf(t.id) < 0)).filter(t => !q || (nameOf(t.id) + " " + t.name + " " + t.line).toLowerCase().indexOf(q) >= 0);
     }
-    function used(kind) { return all.filter(b => b.kind === kind).length; }
 
     // ---- the panel
     BarDraft {
@@ -119,7 +73,7 @@ PanelWindow {
         sw: pe.width; sh: pe.height
         screen: pe.screen
         scrName: pe.screen ? pe.screen.name : ""
-        setSetting: (k, v) => { if (Settings[k] !== v) { pe.remember({ key: k, value: Settings[k] }); Settings[k] = v; } }
+        setSetting: (k, v) => { if (Settings[k] !== v) { desk.remember({ key: k, value: Settings[k] }); Settings[k] = v; } }
         // something in the real panel was pressed: its panel is the one Panel settings is about
         onPicking: pe.panelShown = true
         onPickedChanged: { if (blk) pe.panelId = blk.from.kind === "panel" ? blk.from.id : "main"; else if (barPicked !== "") pe.panelId = barPicked; }
@@ -148,42 +102,23 @@ PanelWindow {
     function setFloats(on) { onPanel(() => mainPanel ? draft.setBarKey("floats", on ? "on" : "off") : draft.setBarKey("style", on ? "floating" : "")); }
     function setLen(v) { onPanel(() => draft.setBarLen(v === "own" ? "pct" : v)); }
 
-    // ---- the last change taken back, whichever it was
-    property var undoList: []
-    property bool undoing: false
-    function remember(step) { if (!undoing) undoList = undoList.concat([step]).slice(-200); }
+    // ---- the panel's changes go in the same Undo
     Connections {
         target: BarLayout
         function onChangedFrom(before, run) {
-            const last = pe.undoList[pe.undoList.length - 1];
+            const last = desk.undoList[desk.undoList.length - 1];
             if (run && last && last.run === run && Date.now() - last.at < 1500) { last.at = Date.now(); return; }
-            pe.remember({ raw: before, run: run, at: Date.now() });
+            desk.remember({ raw: before, run: run, at: Date.now() });
         }
     }
-    function undo() {
-        const st = undoList[undoList.length - 1]; if (!st) { SettingsNav.toast("Nothing to take back"); return; }
-        undoList = undoList.slice(0, -1); undoing = true;
-        if (st.raw) BarLayout.put(st.raw);
-        else if (st.blocks) BlockStore.keep(room, "desktop", st.blocks, { pages: st.pages });
-        else Settings[st.key] = st.value;
-        undoing = false;
-    }
-
     // PICK: the widget it was opened on; PANEL: opened from a panel, so Panel settings is what you see
     function start(pick, panel) { picked = pick; listShown = panel === ""; if (panel !== "") panelId = panel; }
     Component.onCompleted: {
-        // your windows step aside, so the desktop is what you see
-        minimized = WinList.toplevels.values.filter(t => !t.minimized);
-        for (const t of minimized) t.minimized = true;
         BarLayout.editing = true; BarLayout.editor = draft;
         keys.forceActiveFocus();
     }
     Component.onDestruction: {
-        BlockStore.moving = null;
         if (BarLayout.editor === draft) { BarLayout.editing = false; BarLayout.editor = null; }
-        const still = WinList.toplevels.values, front = minimized.find(t => t.activated);
-        for (const t of minimized) if (still.indexOf(t) >= 0) t.minimized = false;
-        if (front && still.indexOf(front) >= 0) front.activate();
     }
     function finish() { if (blocks) blocks.stopEdit(); }
     function page_(id) { finish(); SettingsNav.openPage(id); }
@@ -245,14 +180,14 @@ PanelWindow {
             const d = { [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1] }[e.key];
             const b = pe.cur, onIt = !!pe.at && !!pe.at.block && !!b;
             if (d) {
-                if (onIt && (e.modifiers & Qt.ShiftModifier)) pe.size(b.id, Math.max(1, b.w + d[0]), Math.max(1, b.h + d[1]));
-                else if (onIt && pe.holding) pe.move(b.id, b.x + d[0], b.y + d[1]);
+                if (onIt && (e.modifiers & Qt.ShiftModifier)) desk.size(b.id, Math.max(1, b.w + d[0]), Math.max(1, b.h + d[1]));
+                else if (onIt && pe.holding) desk.move(b.id, b.x + d[0], b.y + d[1]);
                 else pe.go(d[0], d[1]);
             }
-            else if (e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) pe.undo();
+            else if (e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) desk.undo();
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (onIt) pe.holding = !pe.holding; else if (pe.at) pe.at.picked(); }
-            else if (e.key === Qt.Key_Menu && onIt) pe.settingsOf(b, pe.at);
-            else if (e.key === Qt.Key_Delete && onIt) pe.takeOut(b.id);
+            else if (e.key === Qt.Key_Menu && onIt) desk.settingsOf(b, pe.at);
+            else if (e.key === Qt.Key_Delete && onIt) desk.takeOut(b.id);
             else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { const l = pe.hots.filter(i => i.visible), i = l.indexOf(pe.at); if (l.length) { pe.at = l[(i + (e.key === Qt.Key_Tab ? 1 : l.length - 1)) % l.length]; pe.see(); } }
             else if (e.key === Qt.Key_Backspace) pe.query = pe.query.slice(0, -1);
             else if (e.key === Qt.Key_Escape) { if (pe.holding) pe.holding = false; else if (pe.query !== "") pe.query = ""; else pe.finish(); }
@@ -264,7 +199,7 @@ PanelWindow {
 
     // ---- each widget: a frame, and its handle beside it
     Repeater {
-        model: pe.hereKey === "" ? [] : pe.hereKey.split("|")
+        model: desk.hereKey === "" ? [] : desk.hereKey.split("|")
         delegate: Item {
             id: bx
             required property string modelData
@@ -296,10 +231,10 @@ PanelWindow {
                     bx.live = { x: Math.round(bx.x + m.x - from.x), y: Math.round(bx.y + m.y - from.y), w: bx.r.w, h: bx.r.h };
                 }
                 onReleased: m => {
-                    if (!bx.live) { if (m.button === Qt.RightButton) pe.settingsOf(bx.block, bx); return; }
+                    if (!bx.live) { if (m.button === Qt.RightButton) desk.settingsOf(bx.block, bx); return; }
                     const s = pe.grid.cell + pe.grid.gap, x = Math.round((bx.live.x - pe.grid.x0) / s), y = Math.round((bx.live.y - pe.grid.y0) / s);
                     bx.live = null;
-                    pe.move(bx.modelData, x, y);
+                    desk.move(bx.modelData, x, y);
                 }
                 onCanceled: bx.live = null
             }
@@ -312,7 +247,7 @@ PanelWindow {
                     anchors.centerIn: parent; spacing: 1
                     Hot {
                         width: 32; height: 30; tip: "Size: drag it, or press for its next size"
-                        onPicked: if (bx.block) pe.nextSize(bx.block)
+                        onPicked: if (bx.block) desk.nextSize(bx.block)
                         Rectangle { anchors.centerIn: parent; width: 11; height: 11; radius: 2; color: "transparent"; border.width: 1.6; border.color: Theme.text }
                         MouseArea {
                             anchors.fill: parent
@@ -325,13 +260,13 @@ PanelWindow {
                                 if (!bx.live) { parent.picked(); return; }
                                 const s = pe.grid.cell + pe.grid.gap, w = Math.round((bx.live.w + pe.grid.gap) / s), h = Math.round((bx.live.h + pe.grid.gap) / s), m = B.minSize(bx.block.kind);
                                 bx.live = null;
-                                pe.size(bx.modelData, Math.max(m.w, w), Math.max(m.h, h));
+                                desk.size(bx.modelData, Math.max(m.w, w), Math.max(m.h, h));
                             }
                             onCanceled: bx.live = null
                         }
                     }
-                    Hot { id: gearB; width: 32; height: 30; tip: "Its settings"; onPicked: { pe.picked = bx.modelData; pe.settingsOf(bx.block, gearB); } Icon { anchors.centerIn: parent; name: "tune"; size: 17; color: Theme.text } }
-                    Hot { width: 32; height: 30; tip: "Take it out"; onPicked: pe.takeOut(bx.modelData); Cross { anchors.centerIn: parent } }
+                    Hot { id: gearB; width: 32; height: 30; tip: "Its settings"; onPicked: { pe.picked = bx.modelData; desk.settingsOf(bx.block, gearB); } Icon { anchors.centerIn: parent; name: "tune"; size: 17; color: Theme.text } }
+                    Hot { width: 32; height: 30; tip: "Take it out"; onPicked: desk.takeOut(bx.modelData); Cross { anchors.centerIn: parent } }
                 }
             }
         }
@@ -423,13 +358,13 @@ PanelWindow {
                             id: cd
                             required property var modelData
                             required property int index
-                            readonly property int n: pe.used(modelData.id)
+                            readonly property int n: desk.used(modelData.id)
                             inList: true
                             tip: pe.nameOf(modelData.id) + ": " + modelData.line
                             width: (flick.width - 8) / 2; height: 102
                             color: cma.containsMouse ? Theme.panel3 : Theme.panel2
                             border.width: 1; border.color: pe.dragKind === modelData.id ? Theme.accent : Theme.line
-                            onPicked: pe.add(modelData.id)
+                            onPicked: desk.add(modelData.id)
                             Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter; y: 15; width: 46; height: 46; radius: Theme.r(7)
                                 readonly property color c: pe.tints[Math.max(0, pe.first.indexOf(cd.modelData.id) >= 0 ? pe.first.indexOf(cd.modelData.id) : cd.index) % pe.tints.length]
@@ -456,7 +391,7 @@ PanelWindow {
                                     const k = pe.dragKind; pe.dragKind = "";
                                     if (k === "") { cd.picked(); return; }
                                     if (pe.dragAt.x < 344 && pe.dragAt.y > topBar.height) return;    // let go over the list: nothing
-                                    pe.add(k, B.cellAt(pe.dragAt.x - ghost.width / 2 + pe.grid.cell / 2, pe.dragAt.y - ghost.height / 2 + pe.grid.cell / 2, pe.grid));
+                                    desk.add(k, B.cellAt(pe.dragAt.x - ghost.width / 2 + pe.grid.cell / 2, pe.dragAt.y - ghost.height / 2 + pe.grid.cell / 2, pe.grid));
                                 }
                                 onCanceled: pe.dragKind = ""
                             }
@@ -613,11 +548,11 @@ PanelWindow {
 
     IpcHandler {
         target: "plasmaedit"
-        function state(): string { return JSON.stringify({ blocks: pe.here.length, picked: pe.picked, list: pe.list.length, panel: pe.panelNow, edge: pe.edgeNow, len: pe.lenNow, hide: pe.hideNow, high: pe.highNow, floats: pe.floatsNow, see: pe.seeNow, undo: pe.undoList.length, box: [pe.panelBox.x, pe.panelBox.y, pe.panelBox.width, pe.panelBox.height] }); }
-        function add(kind: string): void { pe.add(kind); }
+        function state(): string { return JSON.stringify({ blocks: pe.here.length, picked: pe.picked, list: pe.list.length, panel: pe.panelNow, edge: pe.edgeNow, len: pe.lenNow, hide: pe.hideNow, high: pe.highNow, floats: pe.floatsNow, see: pe.seeNow, undo: desk.undoList.length, box: [pe.panelBox.x, pe.panelBox.y, pe.panelBox.width, pe.panelBox.height] }); }
+        function add(kind: string): void { desk.add(kind); }
         function hide(v: string): void { pe.setHide(v); }
         function edge(v: string): void { pe.onPanel(() => draft.setBarEdge(v)); }
-        function undo(): void { pe.undo(); }
+        function undo(): void { desk.undo(); }
         function done(): void { pe.finish(); }
     }
 }

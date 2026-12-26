@@ -126,6 +126,15 @@ PY
     [ "$t" = windows11 ] && { hearth-layout theme keep >/dev/null 2>&1; ipc settings page bar-dock; sleep 5; shot "themes-5-$t-window"; ipc settings close; sleep 1; hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; }
     case "$t" in windows11 | plasma) m=bar ;; macos) m=dock ;; *) m=desktop ;; esac
     note "$t menu: $(timeout 20 quickshell ipc -p "$SH" call thememenu show "$m" 2>&1 | tail -1)"; sleep 2; shot "themes-13-$t-rightclick"; ipc thememenu hide; sleep 1
+    if [ "$t" = macos ]; then   # the widget gallery, one on its way to the desktop, and one taken back
+      hearth-layout theme keep >/dev/null 2>&1; mc() { timeout 20 quickshell ipc -p "$SH" call macedit "$@" 2>/dev/null; }
+      ipc blocks edit; sleep 4; mc add calendar; sleep 1; mc add weather; sleep 1; mc add battery; sleep 3; shot "themes-15-$t-gallery"
+      note "gallery: $(mc state)"; mc state | grep -q '"blocks":3' || err "gallery: the widgets aren't on the desktop: $(mc state)"
+      mc hold fixlist 400 370; sleep 2; shot "themes-16-$t-drop"; mc drop; sleep 1; mc state | grep -q '"blocks":4' || err "gallery: dropping one didn't put it there: $(mc state)"
+      for n in 1 2 3 4; do mc undo; sleep 1; done; mc state | grep -q '"blocks":0' || err "gallery: undo didn't take them back: $(mc state)"
+      mc "done"; sleep 2
+      hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; sleep 2; hearth-layout theme try "$t" >/dev/null 2>&1; sleep 2
+    fi
     if [ "$t" = plasma ]; then   # Edit Mode, then its panel settings doing what they say; what was changed goes back with the theme
       hearth-layout theme keep >/dev/null 2>&1; pe() { timeout 20 quickshell ipc -p "$SH" call plasmaedit "$@" 2>/dev/null; }
       ipc blocks edit; sleep 4; pe add clock; sleep 1; pe add thispc; sleep 1; pe add note; sleep 3; shot "themes-10-$t-edit"
@@ -147,7 +156,7 @@ PY
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v 'File does not exist' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v 'File does not exist' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image

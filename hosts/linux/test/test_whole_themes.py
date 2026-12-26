@@ -87,7 +87,7 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
     def test_every_icon_it_names_is_there(self):
         have = (D / 'shell/icon-data.js').read_text()
         names = re.findall(r'icon: "([\w-]+)"', (D / 'shell/quick-themes.js').read_text())
-        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'PlasmaEdit.qml', 'ThemeMenus.qml', 'StartPins.qml', 'start-pins.js'):
+        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'PlasmaEdit.qml', 'MacEdit.qml', 'ThemeMenus.qml', 'StartPins.qml', 'start-pins.js'):
             names += re.findall(r'(?:name|icon): "([a-z][\w-]*)"', (D / 'shell' / f).read_text())
         for n in names:
             self.assertIn('"%s"' % n, have, n)
@@ -140,6 +140,13 @@ console.log(JSON.stringify({ one: shown(ids, one).map(x => x.key), three: three[
         self.assertEqual(o['drop'], ['before', 'on', 'after'])
         self.assertEqual(o['places'], [['files', 'settings'], ['files', 'settings', 'music'], [], []])
 
+    def test_the_macs_widget_gallery(self):
+        q = (D / 'shell/MacEdit.qml').read_text()
+        for words in ('Drag a widget onto the desktop', 'Drop it here', 'All widgets', 'Search widgets', 'text: "Done"'):
+            self.assertIn(words, q)
+        b = (D / 'shell/Blocks.qml').read_text()
+        self.assertIn('Settings.theme === "macos" ? "MacEdit.qml"', b)
+
     def test_the_macs_dock(self):
         q = (D / 'shell/Dock.qml').read_text()
         self.assertIn('visible: !dock.shelf && Settings.theme !== "macos"', q, 'the flame is in the menu bar')
@@ -162,8 +169,9 @@ console.log(JSON.stringify({ one: shown(ids, one).map(x => x.key), three: three[
         for words in ('Add widgets…', 'Add panel…', 'Manage desktops…', 'Wallpaper…', 'Global theme…', 'Where it sits', 'How long',
                       'Hiding', 'Always there', 'Auto hide', 'Dodge windows', 'Height', 'Floating', 'See-through', 'When no window touches'):
             self.assertIn(words, q)
-        self.assertIn('BlockStore.keep(', q, 'the same desktop as every other editor')
-        self.assertIn('t.minimized = false', q, 'the windows it put away come back')
+        q2 = (shell / 'DeskBlocks.qml').read_text()
+        self.assertIn('BlockStore.keep(', q2, 'the same desktop as every other editor')
+        self.assertIn('t.minimized = false', q2, 'the windows it put away come back')
         blocks = (shell / 'Blocks.qml').read_text()
         self.assertIn('root.plasmaFailed = true', blocks, "if it can't load, Hearth's own editor opens")
 

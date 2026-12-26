@@ -43,11 +43,12 @@ Scope {
     property var editGiven: null                     // {screen, title}: a whole-screen layout to start from (nothing kept until Keep this)
     // The desktop you're on is what opens: the room's blocks, or a whole-screen one (Build anything) while that's in use
     // The KDE Plasma theme edits the desktop its own way (PlasmaEdit.qml): on the desktop itself, never a copy of it.
-    property string plasmaOn: ""
+    property string plasmaOn: ""             // …and so does the Mac theme, with its widget gallery (MacEdit.qml)
+    readonly property string themeEditor: Settings.theme === "plasma" ? "PlasmaEdit.qml" : Settings.theme === "macos" ? "MacEdit.qml" : ""
     property string plasmaPanel: ""
     property bool plasmaFailed: false
     function plasmaEdit(scrName, pick, panel) {
-        if (Settings.theme !== "plasma" || plasmaFailed || !BlockStore.ownsDesktop) return false;
+        if (themeEditor === "" || (panel && Settings.theme !== "plasma") || plasmaFailed || !BlockStore.ownsDesktop) return false;
         editPick = pick || ""; plasmaPanel = panel || "";
         plasmaOn = scrName || MainScreen.name;
         return true;
@@ -179,9 +180,9 @@ Scope {
 
     Loader {
         active: root.plasmaOn !== ""
-        source: "PlasmaEdit.qml"
+        source: active ? root.themeEditor : ""
         onLoaded: { item.blocks = root; item.screenName = root.plasmaOn; item.start(root.editPick, root.plasmaPanel); }
-        onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: Plasma's Edit Mode (PlasmaEdit.qml) couldn't load"); root.plasmaFailed = true; root.plasmaOn = ""; root.startEdit("", ""); }
+        onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: the theme's own editor (" + root.themeEditor + ") couldn't load"); root.plasmaFailed = true; root.plasmaOn = ""; root.startEdit("", ""); }
     }
     // the editor (desk-03, desk-04, hand-3), on the screen it was opened on
     Loader {
