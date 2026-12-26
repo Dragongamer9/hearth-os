@@ -40,6 +40,25 @@ def straight(ppm):
         open(ppm, 'wb').write(data[:m.end()] + b''.join(data[m.end() + i * full:m.end() + i * full + row] for i in range(tall)))
 
 
+def room(boot, memory):
+    """A PC started from the start-up image keeps the whole system in memory, and the kernel gives it half of that: too little, and it starts
+    with the end of the system missing and says so in one line of the kernel's (run 51992279194: no drive was opened, and nobody knew why).
+    So it's measured, said, given what it needs, and it stops here when this machine hasn't got that."""
+    if '-initrd' not in boot:
+        return memory
+    root = os.path.join(os.path.dirname(boot[boot.index('-initrd') + 1]), 'root')
+    if not os.path.isdir(root):
+        return memory
+    t = subprocess.run(['sudo', 'du', '-sm', '--exclude=GE-*', '--exclude=layers', root], capture_output=True, text=True).stdout.split()
+    size = int(t[0]) if t and t[0].isdigit() else 0
+    needs = 2 * size + 2048
+    have = next(int(l.split()[1]) >> 10 for l in open('/proc/meminfo') if l.startswith('MemTotal'))
+    say('the system is %d MB, all of it in the virtual PC\'s memory: it gets %d MB' % (size, max(memory, needs)))
+    if max(memory, needs) > have - 1024:
+        raise SystemExit('WRONG: the system is %d MB and a virtual PC that keeps it in memory needs %d MB: this machine has %d. This part has to start from a drive instead' % (size, needs, have))
+    return max(memory, needs)
+
+
 class Pc:
     def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False, sound='none,id=snd'):
         """plain: an ordinary screen that needs no driver of its own. deaf: and nobody reads what's said there. typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
@@ -52,6 +71,7 @@ class Pc:
         for f in ('mon.sock', 'sh.sock', 'con.sock'):
             if os.path.exists(f):
                 os.remove(f)
+        memory = room(boot, memory)
         accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
         # (PC_SIZE=1920x1080 in the environment: the screen's own size, instead of QEMU's 1280x800)
         size = ',xres=%s,yres=%s' % tuple(os.environ['PC_SIZE'].split('x')) if os.environ.get('PC_SIZE') else ''
@@ -192,12 +212,47 @@ class Pc:
         say('picture %s.png (%d different colours looked at, %d dots of red); on it: %s' % (name, colours, self.red, self.words[:2600 if close else 700]))
         return colours
 
+    def first_question(self, name='hearth-scratch-first-question', limit=60):
+        """Somebody new is asked "How do you want your desktop?" (FirstStart.qml, as on Debian): answered with Enter, Hearth OS Mantel."""
+        end = time.time() + limit
+        there = False
+        while time.time() < end and not there:
+            self.picture(name)
+            there = self.shows('want your desktop')
+            if not there:
+                time.sleep(3)
+        if not check('somebody new is asked how they want their desktop', there, self.words[:300]):
+            return
+        self.key('ret')
+        time.sleep(2)
+        self.picture('first-answered')
+        gone = not shutil.which('tesseract') or 'want your desktop' not in self.words.lower()
+        check('Enter picks Hearth OS Mantel, and the desktop is there', gone, self.words[:300])
+
+    def browser_question(self, limit=100):
+        """Then, a while later, "Pick your browser": closed as it is, before anything is opened under it."""
+        end = time.time() + limit
+        while time.time() < end:
+            self.picture('second-question')
+            if self.shows('Pick your browser'):
+                self.key('esc')
+                time.sleep(2)
+                return
+            time.sleep(5)
+
     def shows(self, *words):
         """Whether the last picture has one of these words on it."""
         return not shutil.which('tesseract') or any(w.lower() in self.words.lower() for w in words)
 
     def listen(self):
         """The shell answers (again): after a start or a restart."""
+        ok = self.answers()
+        if os.path.exists('console-%s.log' % self.tag) and 'Initramfs unpacking failed' in self.console():
+            check('the whole system fits in the virtual PC\'s memory', False, 'the kernel: Initramfs unpacking failed. The end of the system is missing, so nothing after this means anything')
+            return False
+        return ok
+
+    def answers(self):
         if self.idle:
             self.idle = False
             self.idler.join()

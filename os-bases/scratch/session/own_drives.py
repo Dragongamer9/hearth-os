@@ -287,6 +287,8 @@ def try_stick():
     pc.key('ret')
     must(pc, 'signed up, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 200), pc.run('tail -20 /run/log/login.log')[0])
     time.sleep(12)
+    pc.first_question()
+    pc.browser_question()
     me = pc.run('sed -n "s/^\\([^:]*\\):x:1000:.*/\\1/p" /etc/passwd')[0]
     d = table(pc)
     check('all seven drives with files are there, read-only, and it says why', len(d) == 7 and all(x['readOnly'] and x['why'] == STICK for x in d.values()), d)
@@ -531,6 +533,7 @@ def install():
 def installed():
     out, data, nvme, sata = A
     line = 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'
+    # (the system is all in this PC's memory: pc.py measures it and gives it enough)
     start = lambda tag, n, s: Pc(tag, ['-kernel', out + '/bzImage', '-initrd', out + '/initramfs.cpio.gz', '-append', line, '-no-reboot'] + own(n, s), [data], gl=False, memory=6144, typed=True)
     pc = start('own1', nvme, sata)
     must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
