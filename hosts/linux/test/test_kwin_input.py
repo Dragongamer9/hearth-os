@@ -591,7 +591,10 @@ class Wiring(unittest.TestCase):
         self.assertIn('typeCmd.concat(["-M", "ctrl", "v", "-m", "ctrl"])', kb)
 
     def test_paste_and_magnifier(self):
-        self.assertIn("os.environ.get('HEARTH_WM') == 'kwin'", read('hosts/linux/desktop/shell/hearth-clipboard'))
+        # the clipboard list pastes with hearth-type's own V key everywhere (wtype's isn't taken by web windows), wtype only off KWin
+        clip = read('hosts/linux/desktop/shell/hearth-clipboard')
+        self.assertIn("env=dict(os.environ, HEARTH_TYPE_ROUTE='kwin')", clip)
+        self.assertIn("os.environ.get('HEARTH_WM') != 'kwin' and shutil.which('wtype')", clip)
         self.assertIn("'hearth-type'", read('hosts/linux/desktop/shell/hearth-access'))
         self.assertIn('HEARTH_TYPE', read('hosts/hearth-emoji/src/lib.rs'))
         self.assertIn('hearth-type', read('hosts/hearth-connect/src/desktop.rs'))
