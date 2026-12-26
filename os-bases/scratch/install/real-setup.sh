@@ -55,11 +55,11 @@ nmcli connection add type wifi con-name Home ssid Home wifi-sec.key-mgmt wpa-psk
 flatpak --system remote-add --if-not-exists --no-gpg-verify test file:///run/test/flatpak-repo && flatpak --system install -y --noninteractive test fun.hearthos.Test || exit 1
 printf 'a saved word' | python3 /run/test/as.py sam 'correct horse' secret-tool store --label=Test app test || exit 1
 # the browser, by itself, and a page it remembers
-b=$h/.local/share/nimbus/hearth-browser; python3 /run/test/as.py sam 'correct horse' timeout 90 /usr/lib/hearth-browser/firefox/firefox --headless --profile $b --screenshot /tmp/shot.png about:blank >/dev/null 2>&1
-echo "BROWSER-HERE $(grep ^LastVersion $b/compatibility.ini)"; python3 - $b/places.sqlite <<'P' || exit 1
+b=$h/.local/share/nimbus/hearth-browser; install -d -o 1000 -g 1000 -m 700 $b; python3 /run/test/as.py sam 'correct horse' timeout 90 /usr/lib/hearth-browser/firefox/firefox --headless --profile $b --screenshot /tmp/shot.png about:blank >/dev/null 2>&1
+ls $b | tr '\n' ' '; echo "BROWSER-HERE $(grep ^LastVersion $b/compatibility.ini)"; python3 - $b/places.sqlite <<'P' || exit 1
 import sqlite3, sys
-d = sqlite3.connect(sys.argv[1]); d.execute("insert into moz_origins (prefix, host, frecency, recalc_frecency, recalc_alt_frecency) values ('https://', 'debian.example', 1, 0, 0)")
-d.execute("insert into moz_places (url, title, rev_host, visit_count, guid, url_hash, origin_id) values ('https://debian.example/', 'Seen on Debian', 'elpmaxe.naibed.', 1, 'debianguid12', 12345, last_insert_rowid())"); d.commit()
+d = sqlite3.connect(sys.argv[1]); print('the browser remembers', d.execute('select count(*) from moz_places').fetchone())
+d.execute("insert into moz_places (url, title, rev_host, visit_count, guid, url_hash) values ('https://debian.example/', 'Seen on Debian', 'elpmaxe.naibed.', 1, 'debianguid12', 12345)"); d.commit()
 P
 chown -R 1000:1000 $b
 sleep 2; theirs $h > $h/.was; all_there $h || exit 1
