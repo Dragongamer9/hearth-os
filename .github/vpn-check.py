@@ -474,12 +474,12 @@ def more():
         run(['nmcli', 'device', 'set', 'far0', 'managed', 'yes'])
         net = run(['nmcli', 'connection', 'add', 'type', 'ethernet', 'ifname', 'far0', 'con-name', 'to-far', 'ipv4.method', 'manual', 'ipv4.addresses', '10.79.0.1/24', 'ipv4.gateway', '10.79.0.2', 'ipv6.method', 'disabled'])[1]
         net += run(['nmcli', '--wait', '30', 'connection', 'up', 'to-far'], timeout=45)[1]
-        code, out = run(['nmcli', '--wait', '40', 'connection', 'up', 'uuid', r['uuid']], timeout=60)
+        code, out = run(['nmcli', '--wait', '40', 'connection', 'up', 'uuid', r['uuid'], 'ifname', 'far0'], timeout=60)
         out = net + out
         there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.99.0.1'])[0] == 0, 15)
-        ways = '' if there else 'to it: %s | routes: %s | with 10.99: %s | firewall: %s | the other side: %s' % (run(['ip', 'route', 'get', '10.99.0.1'])[1], run(['ip', 'route'])[1][:350], ' '.join(l for l in run(['ip', '-o', 'addr'])[1].split('\n') if '10.99' in l or 'tun' in l)[:300],
+        ways = '' if there else 'to the server: ' + run(['ip', 'route', 'get', '10.79.0.2'])[1] + 'to it: %s | routes: %s | with 10.99: %s | firewall: %s | the other side: %s' % (run(['ip', 'route', 'get', '10.99.0.1'])[1], run(['ip', 'route'])[1][:350], ' '.join(l for l in run(['ip', '-o', 'addr'])[1].split('\n') if '10.99' in l or 'tun' in l)[:300],
                                       run(['sh', '-c', 'nft list ruleset | grep -E "^table|10.99|policy drop|tun" | tr "\\n" ";"'])[1][:400], run(ns('sh', '-c', 'ip -o addr show tun9; ping -c 1 -W 1 10.99.0.2 | tail -2; ip -s link show tun9 | tail -4'))[1][:400])
-        check('and connects: the other side answers through it', code == 0 and there, out[-150:] + open(d + '/server.log').read()[-100:] + ways[:800])
+        check('and connects: the other side answers through it', code == 0 and there, out[-150:] + open(d + '/server.log').read()[-100:] + ways[:900])
         check('once connected it is nobody any more', run(['ps', '-o', 'user=', '-C', 'openvpn'])[1].split().count('nm-openvpn') == 1, run(['ps', '-eo', 'user,args'])[1][-600:])
         run(['nmcli', 'connection', 'down', 'uuid', r['uuid']])
         check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.99.0.') == 0, 10), run(['ip', 'addr'])[1])

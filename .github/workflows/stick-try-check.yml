@@ -25,3 +25,4 @@ jobs:
           grep -aE '5[89]-[a-z-]*: ' boot.log | tr -d '\r' | grep -avE ': ok:|: -- ' | cut -c1-1500 | head -c 3900 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Wrong::/'; echo
 # (try 3)
 # (try 4: another range of addresses)
+# (try 5: over far0)
