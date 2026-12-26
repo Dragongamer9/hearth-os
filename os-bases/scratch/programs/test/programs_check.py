@@ -236,8 +236,10 @@ cat "$XDG_RUNTIME_DIR"/gvfs/*/hello.txt; echo; gio list smb://10.79.0.1/ ; d=$(e
     pc = subprocess.Popen(ns('python3', '/usr/libexec/hearth/wsdd.py', '--hostname', 'WINPC', '-i', 'far1', '-4', '-s'), stdout=subprocess.DEVNULL, stderr=open(T + '/winpc.log', 'w'))
     door = subprocess.Popen(ns('python3', '-c', 'import socket;s=socket.create_server(("0.0.0.0",445));\nwhile True: s.accept()[0].close()'))
     time.sleep(3)
-    code, out = person('''cd %s; for i in 1 2 3; do python3 -c 'import json,hearth_netshares as n; print(json.dumps(n.windows_servers()))' | tee /tmp/58-programs/run/w; grep -q WINPC /tmp/58-programs/run/w && break; sleep 2; done; sleep 5; pgrep -af 'wsdd.py --source-port' && echo STILL-LOOKING; timeout 15 gio list -d -a standard::display-name,standard::target-uri wsdd:///; echo "code $?"; ls -la "$XDG_RUNTIME_DIR"/gvfsd; pkill -u hearth gvfsd; true''' % SHELL, session=True)
+    code, out = person('''cd %s; for i in 1 2 3; do python3 -c 'import json,hearth_netshares as n; print(json.dumps(n.windows_servers()))' | tee /tmp/58-programs/run/w; grep -q WINPC /tmp/58-programs/run/w && break; sleep 2; done; sleep 5; pgrep -af 'wsdd.py --source-port' && echo STILL-LOOKING; grep -q WINPC /tmp/58-programs/run/w || for i in 1 2 3 4; do timeout 15 gio list -a standard::display-name,standard::target-uri wsdd:///; echo "code $?"; sleep 2; done; ls -la "$XDG_RUNTIME_DIR"/gvfsd; pkill -u hearth gvfsd; true''' % SHELL, session=True)
     check('a Windows PC is found by itself', '"name": "WINPC"' in out, out[-1500:] + open(T + '/winpc.log').read()[-300:])
+    if '"name": "WINPC"' not in out:
+        print('looking by hand: ' + run(['timeout', '8', 'python3', '/usr/libexec/hearth/wsdd.py', '--source-port', '3703', '--no-host', '--discovery', '-vv'])[1][-1500:].replace('\n', ' | '))
     pc.kill()
     door.kill()
     check('and nothing looks for them afterwards', 'STILL-LOOKING' not in out and until(lambda: not run(['pgrep', '-f', 'wsdd.py'])[1].strip(), 15), run(['pgrep', '-af', 'wsdd.py'])[1])

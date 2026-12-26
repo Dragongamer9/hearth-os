@@ -113,7 +113,7 @@ def _wsdd_running():
     return [int(p) for p in r.stdout.split() if p.isdigit()]
 
 
-def windows_servers(timeout=12, probe=None):
+def windows_servers(timeout=12, probe=None, look=9):
     """Windows PCs on the home network. Only with wsdd here: without it gvfs's own look only writes an error. Listed only
     when they answer."""
     if not shutil.which('wsdd') or not shutil.which('gio'):
@@ -121,25 +121,30 @@ def windows_servers(timeout=12, probe=None):
     # GVfs's own list of them (wsdd:///) first: network:/// also asks the old Windows way, which can take minutes. Its two programs
     # end again after the look, unless they were there before it: Files keeps what was found.
     before = _wsdd_running()
-    r = None
-    for uri in ('wsdd:///', 'network:///'):
+    # The list is empty at first: the PCs answer within a few seconds of being asked, so it's read again until one is there.
+    r, found, until = None, [], time.monotonic() + look
+    uri = 'wsdd:///'
+    while not found:
         try:
             r = subprocess.run(['gio', 'list', '-a', 'standard::display-name,standard::target-uri', uri],
                                capture_output=True, text=True, timeout=timeout, env=gio_env())
         except (OSError, subprocess.TimeoutExpired):
             r = None
+        if (r is None or r.returncode != 0) and uri == 'wsdd:///':
+            uri = 'network:///'
             continue
-        if r.returncode == 0:
+        found = parse_gio_network(r.stdout) if r is not None else []
+        if time.monotonic() > until or r is None:
             break
+        if not found:
+            time.sleep(1)
     if not before:
         for pid in _wsdd_running():
             try:
                 os.kill(pid, signal.SIGTERM)
             except OSError:
                 pass
-    if r is None:
-        return []
-    return [s for s in parse_gio_network(r.stdout) if (probe or answers_smb)(s['host'])]
+    return [s for s in found if (probe or answers_smb)(s['host'])]
 
 
 def tailscale_state():

@@ -116,6 +116,17 @@ class Finding(unittest.TestCase):
                 self.assertEqual([x['host'] for x in ns.windows_servers(probe=lambda h: True)], ['DADS-PC'])
                 self.assertEqual(ns.windows_servers(probe=lambda h: False), [])     # one that's off isn't listed
 
+    def test_a_windows_pc_that_answers_late_is_found(self):
+        late = 'wsdd-1\t0\t(mountable)\tstandard::display-name=DADS PC standard::target-uri=smb://DADS-PC/'
+        ran = mock.Mock(side_effect=[mock.Mock(returncode=0, stdout=''), mock.Mock(returncode=0, stdout=late)])
+        with mock.patch.object(ns.subprocess, 'run', ran), mock.patch.object(ns.time, 'sleep'), \
+                mock.patch.object(ns, '_wsdd_running', lambda: []), mock.patch.object(ns.shutil, 'which', lambda n: '/usr/bin/' + n):
+            self.assertEqual([x['host'] for x in ns.windows_servers(probe=lambda h: True)], ['DADS-PC'])
+        none = mock.Mock(return_value=mock.Mock(returncode=0, stdout=''))
+        with mock.patch.object(ns.subprocess, 'run', none), mock.patch.object(ns, '_wsdd_running', lambda: []), \
+                mock.patch.object(ns.shutil, 'which', lambda n: '/usr/bin/' + n):
+            self.assertEqual(ns.windows_servers(probe=lambda h: True, look=0), [])     # nobody there: it ends
+
     def test_hearth_devices_from_their_status(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
