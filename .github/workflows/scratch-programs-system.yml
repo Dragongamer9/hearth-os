@@ -55,4 +55,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 2
+# try 3
