@@ -7,8 +7,8 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
-# try 6. MADE: a run of this workflow whose recipes and apps are used again ("" makes them).
-env: { RUN: "51684522956", MADE: "51927564987" }
+# try 7. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+env: { RUN: "51684522956", MADE: "51927564987", APPS: "51929304946" }
 jobs:
   units:
     runs-on: ubuntu-24.04
@@ -52,7 +52,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - if: ${{ env.APPS != '' }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download "$APPS" -n store-apps -D apps
+      - if: ${{ env.APPS == '' }}
+        run: |
           sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null; mkdir apps
           cargo build --release --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store -p hearth-settings-app --target-dir t > b.log 2>&1 || { grep -A12 '^error' b.log | head -90 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=apps $f::/"; echo; done; exit 1; }
           cp t/release/hearth-store-app t/release/hearth-settings-app apps/; strip apps/*
