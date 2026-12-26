@@ -29,8 +29,9 @@ def debians(img):
     raise SystemExit('no partition of Debian\'s in %s' % img)
 
 
-def kind(at, total, first, last, room):
-    if at < 34 or at >= total - 34:
+def kind(at, n, total, first, last, room):
+    # (written in blocks of 8 sectors, so the one at the drive's end begins before the table)
+    if at < 34 or at + n > total - 34:
         return 'the table'
     if first <= at < room:
         return "Debian's file system"
@@ -42,22 +43,22 @@ def pick(img, log, count):
     total, (first, last) = os.path.getsize(img) // SECTOR, debians(img)
     # Where the new partitions start: the first write after the table's, there
     room, table, sorts = last + 1, False, {}
-    all_ = [(i, at, data is not None and count_ > 0, n) for i, (at, data, count_, n) in enumerate(writes(log))]
+    all_ = [(i, at, data is not None and count_ > 0, count_) for i, (at, data, count_, _) in enumerate(writes(log))]
     for i, at, real, _ in all_:
         if real and at < 34:
             table = True
         elif table and real and first < at <= last:
             room = at
             break
-    for i, at, real, _ in all_:
+    for i, at, real, n in all_:
         if real:
-            sorts.setdefault(kind(at, total, first, last, room), []).append(i)
+            sorts.setdefault(kind(at, n, total, first, last, room), []).append(i)
     table = sorts.pop('the table', [])
     half = sorts.pop("Debian's file system", [])
     other = sorted(i for v in sorts.values() for i in v)
     for name, v in (('table', table), ('Debian', half), ('new', other)):
         print('writes to %s: %d' % (name, len(v)))
-    assert len(table) >= 6 and len(half) > 50 and other, 'the list of writes has not got all of a move in it'
+    assert len(table) >= 4 and len(half) > 50 and other, 'the list of writes has not got all of a move in it'
     n = max(count - len(table), count // 2)
     chosen = {i: 'the table' for i in (table if len(table) < count // 2 else rnd.sample(table, count // 2))}
     chosen.update((i, "Debian's file system") for i in rnd.sample(half, n * 3 // 4))

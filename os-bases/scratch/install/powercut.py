@@ -311,7 +311,7 @@ def main():
         with open(to, 'r+b') as f:
             held = []
             for i, (at, data, count, flush) in enumerate(writes(log)):
-                if data and lo <= at < hi:
+                if data and (lo <= at < hi or (RULE == 'install' and at < 34)):
                     held += [(at + k, data[k * SECTOR:(k + 1) * SECTOR]) for k in range(count)]
                 elif data is None:
                     f.seek(at * SECTOR)

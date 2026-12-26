@@ -33,6 +33,8 @@ After=multi-user.target
 ExecStart=/bin/bash /var/lib/hearth-ci/job.sh
 U
 sudo ln -sf /etc/systemd/system/hearth-ci.service "$dep/etc/systemd/system/multi-user.target.wants/hearth-ci.service"
+# (a sign-in on the serial line would cut off the job that writes there)
+sudo ln -sfn /dev/null "$dep/etc/systemd/system/serial-getty@ttyS0.service"
 for u in display-manager sddm hearth-greetd greetd nimbus-autologin; do sudo ln -sfn /dev/null "$dep/etc/systemd/system/$u.service"; done
 sync; sudo umount "$m"; sudo losetup -d "$loop"
 SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
@@ -40,10 +42,10 @@ read -r s_first s_size s_id < <(sfdisk -J "$w/stick.img" | python3 -c 'import js
 stick_next="python3 /run/test/next-stick.py $s_id $s_first $s_size"; cp "$here/install/test/next-stick.py" "$w/"
 # ---- used by Sam; and what's compared from then on
 cat > "$w/theirs.sh" <<'S'
-# (what Sam has, by its content; `home` is where it is) theirs HOME
-theirs() { ( cd "$1" && find . -type f \( -path './Documents/*' -o -path './.config/*' -o -path './.local/share/nimbus/desktop.json' -o -path './.local/share/Steam/*' -o -path './.var/*' \) ! -path '*/pulse/*' ! -path '*/dconf/*' ! -path '*/hearth-ci/*' ! -name '*.log' ! -name 'cookie' | sort | while read -r f; do sha256sum "$f"; stat -c '%n %u:%g:%a' "$f"; done ) | sha256sum; }
+# (what Sam has, by its content; the drives' letters are both systems' and may get more: tests.d/78) theirs HOME
+theirs() { ( cd "$1" && find . -type f \( -path './Documents/*' -o -path './.config/*' -o -path './.local/share/nimbus/desktop.json' -o -path './.local/share/Steam/*' -o -path './.var/*' \) ! -path '*/pulse/*' ! -path '*/dconf/*' ! -name '*.log' ! -name 'cookie' ! -name 'drive-letters.json*' | sort | while read -r f; do echo "$(sha256sum < "$f" | cut -c1-16) $(stat -c '%u:%g:%a' "$f") $f"; done ); }
 all_there() { # HOME: their files, the saved password, the app
-  [ "$(theirs "$1")" = "$(cat "$1/.was")" ] || { echo "NOT RIGHT: something of theirs changed"; return 1; }
+  theirs "$1" > /run/theirs.now; diff "$1/.was" /run/theirs.now > /run/theirs.diff || { echo "NOT RIGHT: something of theirs changed: $(grep '^[<>]' /run/theirs.diff | head -12 | tr '\n' '|')"; return 1; }
   s="$(python3 /run/test/as.py sam 'correct horse' secret-tool lookup app test)"; [ "$s" = 'a saved word' ] || { echo "NOT RIGHT: the saved password is '$s'"; return 1; }
   a="$(python3 /run/test/as.py sam 'correct horse' flatpak run fun.hearthos.Test 2>&1)"; case "$a" in *THE-APP-RUNS*) ;; *) echo "NOT RIGHT: the app says '$a'"; return 1 ;; esac
   echo ALL-OF-SAMS-THERE; }
