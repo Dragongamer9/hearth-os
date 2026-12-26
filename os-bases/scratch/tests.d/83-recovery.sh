@@ -20,10 +20,16 @@ windows() { dd if="$pc" bs=1M skip=1 count=4096 status=none | sha256sum; }; wind
 echo '{"mode":"beside","disk":"/dev/vdc","id":"|THEPC|134217728","user":{"name":"sam","full":"Sam Smith","password":"correct horse"},"hostname":"sams-pc","timezone":"America/Chicago","signin":"start","kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}' > "$w/plan.json"
 LIST="$v" stick rec-put "$w/plan.json" < <(echo 'hearth-install run < /run/test/plan.json') || fail "installing"
 S=/dev/vdc5
+# (a start line Recovery made is an ordinary PC's: the test adds its own words, or it couldn't see or do anything)
+tests_words() {
+  local s e; e="$pc@@$(( $(at HEARTH-ESP) * 512 ))"
+  for s in a b; do mcopy -n -i "$e" "::/hearth/$s/cmdline" "$w/line" 2>/dev/null || continue; grep -q 'root=PARTUUID=.*init=/init' "$w/line" || fail "system $s's start line: $(tr -d '\0' < "$w/line")"
+    if ! grep -q hearth.test.run "$w/line"; then echo "$(tr -d '\0\n' < "$w/line") console=ttyS0 hearth.test=1 hearth.test.run=/dev/vdb loglevel=4" > "$w/line2"; mcopy -o -i "$e" "$w/line2" "::/hearth/$s/cmdline"; echo "(system $s starts as an ordinary PC does; the test's words added)"; fi; rm -f "$w/line"; done; }
+at() { sfdisk -J "$pc" | python3 -c 'import json,sys; print(next(p["start"] for p in json.load(sys.stdin)["partitiontable"]["partitions"] if p["name"] == sys.argv[1]))' "$1"; }
 starts() { # NAME: by itself, and sam's letter is there
   steps "$1" < <(echo 'f=/home/sam/Documents/letter; [ -e $f ] || [ ! -e /run/test/first ] || echo "Dear Mom" > $f; [ "$(cat $f)" = "Dear Mom" ] && [ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] && sync && echo STARTED-WITH-THE-LETTER; hearth-update status | head -4')
   [ "$1" != rec-first ] || { touch "$w/$1.d/first"; pack "$1"; }
-  SECONDS_MOST=600 VARS="$v" "$here/run-disk.sh" "$pc" "$w/$1" "$w/$1.steps" || fail "$1: it doesn't start"; has "$1" STARTED-WITH-THE-LETTER; }
+  tests_words; SECONDS_MOST=600 VARS="$v" "$here/run-disk.sh" "$pc" "$w/$1" "$w/$1.steps" || fail "$1: it doesn't start"; has "$1" STARTED-WITH-THE-LETTER; }
 starts rec-first
 steps rec-more < <(echo 'mkdir -p /home/sam/.config/nimbus /home/sam/.cache; echo old > /home/sam/.cache/x; printf "NIMBUS_START_MODE=game\nNIMBUS_GAMESCOPE_ARGS=\"-W 1 -H 2 --hdr-enabled\"\n" > /home/sam/.config/nimbus/session.conf; echo qt > /home/sam/.config/nimbus/renderer; echo x > /home/sam/.config/nimbus/renderer-once; sync')
 VARS="$v" "$here/run-disk.sh" "$pc" "$w/rec-more" "$w/rec-more.steps" || fail "settings"
@@ -76,7 +82,6 @@ has rec-back OTHER-VERSION; starts rec-b; has rec-b 'running slot b'
 
 # ---- damage. Each: made, seen, put right, started
 esp="$pc@@$(( $(sfdisk -J "$pc" | python3 -c 'import json,sys; print(next(p["start"] for p in json.load(sys.stdin)["partitiontable"]["partitions"] if p["name"] == "HEARTH-ESP"))') * 512 ))"
-at() { sfdisk -J "$pc" | python3 -c 'import json,sys; print(next(p["start"] for p in json.load(sys.stdin)["partitiontable"]["partitions"] if p["name"] == sys.argv[1]))' "$1"; }
 cat > "$w/mend.sh" <<'E2'
 S=/dev/vdc5; hearth-recovery health $S > /run/h; cat /run/h; jq -e '.fix.act == "update" and .title == "We found what'"'"'s wrong"' /run/h || { echo "NOT RIGHT: it isn't seen"; exit 1; }
 hearth-recovery update $S || exit 1; hearth-recovery health $S | jq -e '[.checks[] | select(.id != "starts" and .state == "bad")] == []' && echo PUT-RIGHT

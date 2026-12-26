@@ -606,7 +606,14 @@ pub fn update(id: &str) -> R<Value> {
         let mut from = src.system.try_clone().map_err(e2s)?;
         let n = targets.len() as f64;
         for (k, i) in targets.iter().enumerate() {
-            copy_onto(&mut from, src.size, &s.dev(&s.slots[*i]), |done| stage("copy", 6.0 + 84.0 * (k as f64 + done as f64 / src.size as f64) / n, "Putting Hearth OS on the drive"))?;
+            let mut told = 0;
+            copy_onto(&mut from, src.size, &s.dev(&s.slots[*i]), |done| {
+                let pct = 6.0 + 84.0 * (k as f64 + done as f64 / src.size as f64) / n;
+                if pct as u32 != told {
+                    told = pct as u32;
+                    stage("copy", pct, "Putting Hearth OS on the drive");
+                }
+            })?;
             let to = dir.join(["a", "b"][*i]);
             std::fs::create_dir_all(&to).map_err(e2s)?;
             src.put_boot(&to)?;

@@ -6,6 +6,7 @@
 //!   hearth-move undo                the same on stdin, from the stick or from Debian: all of it taken out again
 //!   hearth-move keep | back         in the new Hearth: it starts first from now on | the one from before does again
 //!   hearth-move changed             JSON: every file in people's folders that isn't what it was before the move
+//!   hearth-move restore PERSON/FILE one of those as it was before; the newer one is kept beside it
 //!   hearth-move status              JSON: is there another Hearth beside this one, and which starts first now
 //!
 //! `run` and `undo` with --only take the one Hearth OS on Debian there is, instead of being told on stdin.
@@ -36,9 +37,10 @@ fn main() {
         Some("changed") => moving::changed().map(|v| println!("{v}")),
         Some("run") => told(&args).and_then(|v| moving::run(&v)).map(|r| println!("result: {r}")),
         Some("undo") => told(&args).and_then(|v| moving::undo(&v)).map(|r| println!("result: {r}")),
-        Some("keep") => moving::put_first(true),
-        Some("back") => moving::put_first(false),
-        _ => Err("hearth-move look [--read-all] | run | undo | keep | back | status | changed".into()),
+        Some("restore") => moving::restore(args.get(1).map_or("", String::as_str)).map(|r| println!("result: {r}")),
+        Some("keep") => moving::put_first(true).map(|r| println!("result: {r}")),
+        Some("back") => moving::put_first(false).map(|r| println!("result: {r}")),
+        _ => Err("hearth-move look [--read-all] | run | undo | keep | back | status | changed | restore PERSON/FILE".into()),
     };
     if let Err(e) = r {
         println!("error: {e}");

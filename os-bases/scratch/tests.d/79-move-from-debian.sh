@@ -46,7 +46,7 @@ S
 )
 echo 'hearth-move keep && hearth-move status | jq -e .first && echo KEPT' > "$w/new.d/then"; cp -r "$w/new.d" "$w/keep.d"; pack keep
 echo 'hearth-move status | jq -e ".first | not"' > "$w/new.d/then"; pack new
-steps back < <(echo 'hearth-move status | jq -e .first && hearth-move back && hearth-move status | jq -e ".first | not" && echo BACK')
+steps back < <(echo 'hearth-move status | jq -e .first && hearth-move back > /run/b && cat /run/b && sed "s/^result: //" /run/b | jq -e ".changed > 0 and (.staysHere | length) == 3" && hearth-move changed | jq -e ".changed | index(\"+sam/Documents/from-the-new-one\")" && echo changed > /home/sam/Documents/letter && hearth-move restore sam/Documents/letter && [ "$(cat /home/sam/Documents/letter)" = "Dear Mom" ] && [ "$(cat /home/sam/Documents/letter.from-the-new-hearth)" = changed ] && rm /home/sam/Documents/letter.from-the-new-hearth && hearth-move status | jq -e ".first | not" && echo BACK')
 steps from-debian < <(echo '[ -s /h/sam/Documents/from-the-new-one ] || exit 1; hearth-move look; hearth-move undo --only && echo UNDONE-FROM-DEBIAN')
 
 for n in 1 2 3; do

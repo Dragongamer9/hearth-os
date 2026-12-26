@@ -662,7 +662,9 @@ pub fn status() -> Value {
 }
 
 /// `first`: this Hearth starts from now on. Otherwise the one from before does again.
-pub fn put_first(first: bool) -> R<()> {
+/// Going back says what happens to what was done here: how many files both use were changed (`hearth-move changed` names them, `restore`
+/// puts one back as it was), and what stays in this Hearth only.
+pub fn put_first(first: bool) -> R<Value> {
     if keep::from_stick() {
         return Err("this is for the Hearth on the PC, not the USB stick".into());
     }
@@ -685,7 +687,14 @@ pub fn put_first(first: bool) -> R<()> {
     if want != order {
         install::set_boot_order(&want)?;
     }
-    if install::boot_order() == want { Ok(()) } else { Err("the PC didn't keep the new order. Pick what starts first in the PC's own settings (BIOS)".into()) }
+    let said = || {
+        if first {
+            return json!({"first": true});
+        }
+        let n = changed().ok().and_then(|v| v["changed"].as_array().map(Vec::len));
+        json!({"first": false, "changed": n, "staysHere": ["the browser's own: pages, bookmarks and passwords from here", "apps got from the Hearth Store or Flathub here", "the system's settings made here (networks, printers, accounts)"]})
+    };
+    if install::boot_order() == want { Ok(said()) } else { Err("the PC didn't keep the new order. Pick what starts first in the PC's own settings (BIOS)".into()) }
 }
 
 // ------------------------------------------------------------------ what changed in people's folders since
@@ -725,6 +734,52 @@ pub fn changed() -> R<Value> {
     let mut out = Vec::new();
     differences(&top.0.join(OURS).join(HOME_BEFORE), &top.0.join("home"), "", &mut out);
     Ok(json!({"changed": out}))
+}
+
+/// A file or folder of somebody's as it was before the move ("sam/.config/x"), back in its place. What's there now isn't lost: it stays
+/// beside it, with a name that says where it's from.
+pub fn restore(rel: &str) -> R<Value> {
+    let plain = !rel.is_empty() && rel.contains('/') && rel.split('/').all(|p| !p.is_empty() && p != "." && p != "..");
+    if !plain {
+        return Err("which file? As \"sam/.config/x\"".into());
+    }
+    if keep::from_stick() {
+        return Err("this is for the PC's own systems, not the USB stick".into());
+    }
+    let o = olds().into_iter().find(|o| Open::top(&o.dev, false).is_ok_and(|t| t.0.join(OURS).join(HOME_BEFORE).is_dir())).ok_or("nothing was moved on this PC, or how the folders were then isn't kept any more")?;
+    let top = Open::top(&o.dev, true)?;
+    put_back(&top.0.join(OURS).join(HOME_BEFORE), &top.0.join("home"), rel)
+}
+
+fn put_back(was: &Path, now: &Path, rel: &str) -> R<Value> {
+    // Never through a link somebody made: root would write where it leads.
+    let mut at = now.to_path_buf();
+    for p in Path::new(rel).parent().into_iter().flat_map(|p| p.components()) {
+        at.push(p);
+        if !std::fs::symlink_metadata(&at).is_ok_and(|m| m.is_dir()) {
+            return Err(format!("{} isn't a folder there", at.strip_prefix(now).unwrap_or(&at).display()));
+        }
+    }
+    let (from, to) = (was.join(rel), now.join(rel));
+    if from.symlink_metadata().is_err() {
+        return Err("that wasn't there before the move".into());
+    }
+    let name = to.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let new = to.with_file_name(format!(".{name}.being-put-back"));
+    let gone = |p: &Path| if p.symlink_metadata().is_ok_and(|m| m.is_dir()) { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) };
+    if new.symlink_metadata().is_ok() {
+        gone(&new).map_err(e2s)?;
+    }
+    btrfs::copy_tree(&from, &new).map_err(|e| format!("it can't be put back ({e}). Nothing was changed"))?;
+    let mut kept = Value::Null;
+    if to.symlink_metadata().is_ok() {
+        let aside = (1..).map(|n| to.with_file_name(format!("{name}.from-the-new-hearth{}", if n == 1 { String::new() } else { format!("-{n}") }))).find(|p| p.symlink_metadata().is_err()).unwrap_or(to.clone());
+        std::fs::rename(&to, &aside).map_err(e2s)?;
+        kept = aside.strip_prefix(now).unwrap_or(&aside).display().to_string().into();
+    }
+    std::fs::rename(&new, &to).map_err(e2s)?;
+    done(now)?;
+    Ok(json!({"back": rel, "kept": kept}))
 }
 
 // ------------------------------------------------------------------ and all of it back
@@ -872,6 +927,25 @@ mod tests {
         assert!(f("shadow").contains("sam:$y$j9T$a$b:20000:0:99999:7:::\nkid::20000:"));
         put(&d, "passwd", "hearth:x:1000:1000::/var/home/hearth:/bin/bash\n");
         assert!(people(&d).is_err());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_file_goes_back_and_the_newer_one_is_kept() {
+        let d = folder("restore");
+        put(&d, "was/sam/.config/a.json", "old");
+        put(&d, "now/sam/.config/a.json", "new");
+        let r = put_back(&d.join("was"), &d.join("now"), "sam/.config/a.json").unwrap();
+        assert_eq!(r["kept"], "sam/.config/a.json.from-the-new-hearth");
+        let t = |f: &str| std::fs::read_to_string(d.join("now/sam/.config").join(f)).unwrap();
+        assert_eq!((t("a.json").as_str(), t("a.json.from-the-new-hearth").as_str()), ("old", "new"));
+        put_back(&d.join("was"), &d.join("now"), "sam/.config/a.json").unwrap();
+        assert_eq!(t("a.json.from-the-new-hearth-2"), "old", "never over one that's kept");
+        assert!(put_back(&d.join("was"), &d.join("now"), "sam/.config/b").is_err());
+        std::fs::remove_dir_all(d.join("now/sam/.config")).unwrap();
+        std::os::unix::fs::symlink("/tmp", d.join("now/sam/.config")).unwrap();
+        assert!(put_back(&d.join("was"), &d.join("now"), "sam/.config/a.json").is_err(), "never through a link");
+        assert!(restore("../etc/passwd").is_err() && restore("sam").is_err());
         std::fs::remove_dir_all(d).unwrap();
     }
 
