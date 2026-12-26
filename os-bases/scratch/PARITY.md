@@ -236,7 +236,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - works · `tests.d/71-updates.sh` · update update-check update-status rollback
 - works · `tests.d/32-qt-desktop.sh` · write-file journal-read login-background
 - differently · Handheld Daemon and the makers' own switches (`checks.d/62-handheld.sh`); `ryzenadj` isn't here · tdp tdp-info
-- not tried · the same Python as on Debian · usb-check usb-raw usb-prepare usb-ventoy usb-finish system-part-install system-part-remove system-part-retry
+- not tried · the same Python as on Debian · usb-check usb-raw usb-prepare usb-ventoy usb-finish system-part-install system-part-remove system-part-retry system-part-back system-part-erase
 - missing · on hearth/scratch-steam · decky-install decky-remove decky-start decky-stop
 - missing · on hearth/scratch-firmware · firmware-refresh firmware-update
 - missing · only for Fedora · dvd-decoding-add dvd-decoding-remove
