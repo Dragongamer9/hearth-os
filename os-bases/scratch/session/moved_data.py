@@ -45,7 +45,8 @@ if check('the new Hearth starts, and its shell answers', pc.listen()) and sign_i
         a = pc.run('curl -fsS -m 60 -H "Authorization: Bearer %s" http://127.0.0.1:2283/api/assets/%s/original | sha256sum' % (token, PHOTO))
         check('with the photo from Debian, dot for dot', a[0].startswith(SUM), a)
     l = pc.run(STATE)[0]
-    check('the page says both are on, with their data', l.count('"text":"With its data"') == 2, l)
+    on = [x['title'] for x in json.loads(l or '{}').get('lines', []) if x['value'] == 'On' and x['text'] == 'With its data']
+    check('the page says both are on, with their data', {'Nextcloud', 'Immich'} <= set(on), l)
     m = pc.run('grep " /home/sam/" /proc/mounts')[0]
     check('their data is this Hearth\'s own copy', all('/home/sam/%s btrfs' % x in m and 'hearth-server' in m for x in ('.local/share/hearth/nextcloud', 'Server\\040apps')), m)
     o = pc.run('cat /proc/net/tcp /proc/net/tcp6')[0]
