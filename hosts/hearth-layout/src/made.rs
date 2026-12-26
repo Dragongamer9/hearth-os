@@ -439,6 +439,11 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
 /// `once`: you said Just this once (for this look only).
 pub fn run(id: &str, once: bool) -> Value {
     box_in();
+    look(id, once)
+}
+/// The look itself. The tests call this one: the limits are for the whole program and can't be taken off again, so boxed in
+/// by one test, every test after it had 256 MB and 2 s of processor to share.
+fn look(id: &str, once: bool) -> Value {
     let Some(m) = get(id) else { return json!({ "ok": false, "error": "That block isn't here any more." }) };
     if !m.on {
         return json!({ "ok": false, "off": true, "error": "Off in Settings › Your desktop › Your blocks." });
@@ -708,13 +713,16 @@ mod tests {
         std::env::set_var("XDG_CONFIG_HOME", d.path());
         let m = parse(&printer()).unwrap();
         keep(&m).unwrap();
-        let r = run("printer-camera", false);
+        let r = look("printer-camera", false);
         assert!(r.get("asks").is_some(), "{r}");
         allow("printer-camera", "no").unwrap();
-        assert_eq!(run("printer-camera", false)["no"], true);
+        assert_eq!(look("printer-camera", false)["no"], true);
         set_on("printer-camera", false).unwrap();
-        assert_eq!(run("printer-camera", false)["off"], true);
+        assert_eq!(look("printer-camera", false)["off"], true);
         assert_eq!(mine()[0]["allowed"], "no");
         std::env::remove_var("XDG_CONFIG_HOME");
+        let mut mem: libc::rlimit = unsafe { std::mem::zeroed() };
+        unsafe { libc::getrlimit(libc::RLIMIT_AS, &mut mem) };
+        assert!(mem.rlim_cur > 256 << 20, "the tests' own program isn't boxed in");
     }
 }

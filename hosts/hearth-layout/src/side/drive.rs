@@ -316,7 +316,9 @@ mod tests {
     use super::*;
     fn put(p: &Path, mb: usize) {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, vec![7u8; mb << 20]).unwrap();
+        use std::io::Write;
+        let (mut f, piece) = (std::fs::File::create(p).unwrap(), vec![7u8; 1 << 20]);
+        (0..mb).for_each(|_| f.write_all(&piece).unwrap());
     }
     #[test]
     fn numbers_in_a_name() {

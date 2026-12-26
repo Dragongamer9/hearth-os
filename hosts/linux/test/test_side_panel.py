@@ -99,6 +99,11 @@ class Rules(unittest.TestCase):
         for t in js('S.TABS'):
             self.assertIn(t['icon'], icons)
 
+    def test_a_made_block_is_still_boxed_in(self):
+        rs = (ROOT / 'hosts/hearth-layout/src/made.rs').read_text()
+        self.assertIn('pub fn run(id: &str, once: bool) -> Value {\n    box_in();\n    look(id, once)\n}', rs)
+        self.assertIn('hearth_layout::made::run(', (ROOT / 'hosts/hearth-layout/src/main.rs').read_text())
+
     def test_her_key_stays_with_her(self):
         rs = (ROOT / 'hosts/hearth-layout/src/side/ithil.rs').read_text()
         self.assertEqual(rs.count('"token"'), 1, 'read in one place')

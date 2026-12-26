@@ -57,7 +57,14 @@ jobs:
       - name: Tests
         run: |
           cd hosts/hearth-layout
-          cargo test --release -- --test-threads=1 > ../../test.log 2>&1 || { { grep -E -A3 "^test .* FAILED|panicked at|^error" ../../test.log; tail -4 ../../test.log; } | head -24 | while read -r l; do echo "::error title=cargo test::$l"; done; exit 1; }
+cargo test --release -- --test-threads=1 > ../../test.log 2>&1 || {
+            # one note (a step shows ten at most): the test it was in when it stopped, what failed and why, and the log's end
+            { echo "last test: $(grep -aE '^test ' ../../test.log | tail -1 | cut -c1-300)"
+              grep -aE -A3 'FAILED|panicked at|memory allocation|overflowed its stack|fatal runtime|aborting' ../../test.log | head -40
+              echo '--- the end:'; tail -12 ../../test.log; } | cut -c1-400 > ../../why.txt
+            echo "::error title=cargo test::$(python3 -c 'import sys; print(open(sys.argv[1], errors="replace").read()[:6000].replace("%", "%25").replace("\r", "").replace("\n", "%0A"))' ../../why.txt)"
+            exit 1
+          }
           echo "::notice title=cargo test::$(grep -E '^test result' ../../test.log | tr '\n' ' ' | cut -c1-300)"
       - name: The side panel's work, against stand-ins
         run: |
