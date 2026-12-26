@@ -1,0 +1,90 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[================/                                           ] 11300/39507  28%[==================================\                         ] 23200/39507  58%[===========================================================\] 39507/39507 100%
+made life.img (slot b: empty)
+[  10 s] ok    it starts
+[  14 s] ok    the first start's page
+[  32 s] ok    the desktop is up
+[  46 s] QEMU has no picture of this card (earth-os/hearth-scratch-day-speed-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-speed-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  55 s] picture hearth-scratch-day-speed-01-desktop.png (335 different colours looked at, 3221 dots of red); on it: 2:13 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox wv Aa = o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea N Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[  56 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  66 s] picture pages/list.png (335 different colours looked at, 3221 dots of red); on it: 2:13 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox wv Aa = o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea N Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[  80 s] picture pages/list.png (335 different colours looked at, 3221 dots of red); on it: 2:13 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox wv Aa = o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea N Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[  95 s] picture pages/list.png (335 different colours looked at, 3221 dots of red); on it: 2:13 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox wv Aa = o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea N Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[ 108 s] picture pages/list.png (149 different colours looked at, 433 dots of red); on it: 2:13 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 2:13 PM = Sat 26 Dec Fox Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ 
+[ 115 s] SPEED packed with xz; memory: Mem:            8939         939        7587         142         797        7999
+[ 119 s] SPEED the drive: 1000 MB in 3.1 s
+[ 179 s] SPEED Files                843 ms
+[ 215 s] SPEED Settings             19441 ms
+[ 255 s] SPEED browser              23847 ms
+[ 292 s] SPEED browser, read first  20176 ms
+[ 312 s] SPEED Files                3080 ms
+[ 346 s] SPEED Settings             18060 ms
+[ 385 s] SPEED browser              22992 ms
+[ 422 s] SPEED browser, read first  20107 ms
+[ 441 s] SPEED Files                3157 ms
+[ 477 s] SPEED Settings             18432 ms
+[ 516 s] SPEED browser              22526 ms
+[ 553 s] SPEED browser, read first  20244 ms
+[ 578 s] ok    it restarts
+[ 579 s] ok    to the login screen
+[ 579 s] SPEED boot loader to login screen  10.0 s
+[ 594 s] ok    and signs in
+[ 594 s] SPEED password to desktop          10.3 s
+[ 622 s] ok    it restarts
+[ 623 s] ok    to the login screen
+[ 623 s] SPEED boot loader to login screen  9.8 s
+[ 638 s] ok    and signs in
+[ 638 s] SPEED password to desktop          10.5 s
+[    2.046251] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.046482] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    2.136454] zram: Added device: zram0
+[    2.140050] zram0: detected capacity change from 0 to 18307176
+[    2.204303] Adding 9153584k swap on /dev/zram0.  Priority:100 extents:1 across:9153584k SS
+[    2.259701] mkdir (124) used greatest stack depth: 11312 bytes left
+[    2.262289] rm (115) used greatest stack depth: 11200 bytes left
+[    2.396075] virtio_net virtio0 enp0s1: renamed from eth0
+[    6.749819] hearth-splash (105) used greatest stack depth: 11152 bytes left
+[    9.864291] clocksource: Watchdog remote CPU 2 read timed out
+[   14.593538] fbcon: Taking over console
+[   14.600265] Console: switching to colour frame buffer device 240x67
+[   15.241935] ip (568) used greatest stack depth: 11128 bytes left
+[   19.365129] input: Hearth controller pointer as /devices/virtual/input/input6
+[   21.420913] input: Hearth controller keyboard as /devices/virtual/input/input7
+2026-12-26 14:12:43 desktop mode: running after 2s
+2026-12-26 14:12:51 firebox: Mantel up after 9s
+steam warm: no Steam here
+2026-12-26 14:22:03 desktop mode
+2026-12-26 14:22:03 desktop mode: Hearth Classic
+2026-12-26 14:22:03 desktop: labwc
+2026-12-26 14:22:03 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 14:22:04 desktop mode: running after 1s
+2026-12-26 14:22:12 firebox: Mantel up after 9s
+2026-12-26 14:22:46 desktop mode
+2026-12-26 14:22:47 desktop mode: Hearth Classic
+2026-12-26 14:22:47 desktop: labwc
+2026-12-26 14:22:47 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 14:22:48 desktop mode: running after 2s
+2026-12-26 14:22:56 firebox: Mantel up after 9s
+253556 chris   quickshell -p /usr/share/nimbus/desktop/shell
+57772 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+37508 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filechooser
+36188 chris    /usr/bin/hearth-time --service
+34736 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+32888 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+30464 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+29748 chris    /usr/bin/hearth-link serve
+28216 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24356 chris    /usr/libexec/xdg-desktop-portal-gtk
+22648 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20464 chris    /bin/wireplumber
+20272 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+16060 root     /bin/NetworkManager --no-daemon
+13800 chris    /usr/libexec/xdg-desktop-portal
+12472 chris    /bin/pipewire
+12272 chris    /usr/libexec/xdg-desktop-portal-wlr
+10488 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10480 chris    nmcli monitor
+ 8440 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+day, speed: everything worked
+speed took 653 s
