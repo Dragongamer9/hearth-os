@@ -8,6 +8,7 @@ Each by itself, on Firebox and on stock labwc, on two virtual graphics cards:
 import os
 import random
 import string
+import subprocess
 import sys
 import time
 
@@ -40,13 +41,38 @@ def up():
     return pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)
 
 
+def look(name):
+    """What the screen itself shows, as dots. Never the window manager's own copy (Pc.picture falls back to that): it's whole
+    while the screen is black."""
+    pc.inside = False
+    colours = pc.picture(name)
+    if pc.inside:
+        say('  (the card gave no picture, only the window manager did: %s is not counted)' % name)
+        pc.inside = False
+        return 0, b''
+    return colours, subprocess.run(['pngtopnm', name + '.png'], capture_output=True).stdout
+
+
 def lit(name, limit=20):
-    """How many seconds until something is on the screen; None when it stays black."""
-    t = time.time()
+    """How many seconds until the desktop is on the screen and alive: the launcher opens there. A card that kept its memory may show
+    an old picture that nobody draws any more. None when it stays black or still."""
+    t, why = time.time(), 'black'
     while time.time() - t < limit:
-        if pc.picture(name) > 8:
-            return time.time() - t
+        colours, a = look(name)
+        if colours > 8:
+            took = time.time() - t
+            pc.key('meta_l')
+            time.sleep(2.5)
+            b = look(name + '-launcher')[1]
+            pc.key('esc')
+            time.sleep(1.5)
+            moved = sum(1 for i in range(0, min(len(a), len(b)) - 3, 300) if abs(a[i] - b[i]) > 12) / max(len(a) / 300, 1)
+            say('  %s: %.0f %% of the screen changed when the launcher opened' % (name, moved * 100))
+            if len(a) == len(b) and moved > 0.03:
+                return took
+            why = 'a picture that stands still'
         time.sleep(2)
+    say('  %s: %s' % (name, why))
     return None
 
 
@@ -73,6 +99,46 @@ def sign_in():
 def sign_out():
     pc.run(as_me('nimbus-mode logout'))
     return pc.until('[ ! -e /run/user/1000/hearth-shell-up ] && ls /run/user/*/hearth-greeter-ready', 60)
+
+
+def asleep(wm, n):
+    """One sleep, and what the screen shows after it; False when it can't go on."""
+    pc.run('(sleep 1; loginctl suspend) &')
+    end, slept = time.time() + 60, False
+    while time.time() < end and not slept:
+        slept = 'suspended' in pc.monitor('info status', 0.4)
+        time.sleep(0.4)
+    check('%s: it sleeps (%d)' % (wm, n), slept)
+    time.sleep(2)
+    pc.monitor('system_wakeup')
+    if not check('%s: it wakes up (%d)' % (wm, n), pc.listen()):
+        return False
+    if pc.run(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "\\"locked\\":true"'))[1] == 0:
+        pc.type(PASSWORD)
+        pc.key('ret')
+        time.sleep(2)
+    t = lit('%s-%s-4-awake-%d' % (CARD, wm, n))
+    if CARD == 'std':
+        check('%s: the picture is back after sleeping (%d)' % (wm, n), t is not None, state())
+    else:
+        say('%s: after sleeping on the card that is emptied: %s' % (wm, 'black. ' + state() if t is None else 'the picture is back'))
+    if t is None:
+        # ways out a person has, the smallest first
+        out = pc.run(as_me('wlr-randr | sed -n "s/^\\([A-Za-z0-9-]*\\) .*/\\1/p" | head -1'))[0].strip()
+        pc.run(as_me('wlr-randr --output %s --off; sleep 1; wlr-randr --output %s --on' % (out, out)))
+        say('  the screen off and on for the window manager: %s' % ('black' if lit('%s-%s-5-offon-%d' % (CARD, wm, n), 8) is None else 'back'))
+        screen_is('off')
+        time.sleep(3)
+        screen_is('on')
+        say('  its cable out and in: %s' % ('black' if lit('%s-%s-6-cable-%d' % (CARD, wm, n), 8) is None else 'back'))
+        screen_is('detect')
+        check('%s: signing out from there' % wm, sign_out())
+        time.sleep(4)
+        check('%s: signing out from there brings the sign-in page to the screen' % wm, look('%s-%s-7-signout-%d' % (CARD, wm, n))[0] > 8)
+        if not check('%s: and in again' % wm, sign_in()):
+            return False
+        check('%s: signed in again, the desktop is on the screen' % wm, lit('%s-%s-8-signin-%d' % (CARD, wm, n)) is not None, state())
+    return True
 
 
 if not check('it starts from its drive', pc.listen()) or not check('the first page is on the screen', pc.until('[ -e /run/hearth/started-ok ] && ls /run/user/*/hearth-greeter-ready', 120)):
@@ -108,6 +174,10 @@ for wm in ('firebox', 'labwc'):
     if not check('%s: there is a picture to begin with' % wm, lit('%s-%s-0-before' % (CARD, wm)) is not None, state()):
         continue
 
+    # ---- sleeping, by itself, before anything else has happened to the screen
+    if not asleep(wm, 1):
+        break
+
     # ---- the cable, by itself
     for n in (1, 2):
         screen_is('off')
@@ -123,34 +193,6 @@ for wm in ('firebox', 'labwc'):
     time.sleep(3)
     check('%s: still there, asked properly' % wm, lit('%s-%s-3-detect' % (CARD, wm)) is not None, state())
 
-    # ---- sleeping, by itself
-    pc.run('(sleep 1; loginctl suspend) &')
-    end, slept = time.time() + 60, False
-    while time.time() < end and not slept:
-        slept = 'suspended' in pc.monitor('info status', 0.4)
-        time.sleep(0.4)
-    check('%s: it sleeps' % wm, slept)
-    time.sleep(2)
-    pc.monitor('system_wakeup')
-    if not check('%s: it wakes up' % wm, pc.listen()):
+    if not asleep(wm, 2):
         break
-    t = lit('%s-%s-4-awake' % (CARD, wm))
-    if CARD == 'std':
-        check('%s: the picture is back after sleeping' % wm, t is not None, state())
-    else:
-        say('%s: after sleeping on the card that is emptied: %s' % (wm, 'black. ' + state() if t is None else 'the picture is back'))
-    if t is None:
-        # ways out a person has, the smallest first
-        out = pc.run(as_me('wlr-randr | sed -n "s/^\\([A-Za-z0-9-]*\\) .*/\\1/p" | head -1'))[0].strip()
-        pc.run(as_me('wlr-randr --output %s --off; sleep 1; wlr-randr --output %s --on' % (out, out)))
-        say('  the screen off and on for the window manager: %s' % ('black' if lit('%s-%s-5-offon' % (CARD, wm), 8) is None else 'back'))
-        screen_is('off')
-        time.sleep(3)
-        screen_is('on')
-        say('  its cable out and in: %s' % ('black' if lit('%s-%s-6-cable' % (CARD, wm), 8) is None else 'back'))
-        screen_is('detect')
-        check('%s: signing out from there' % wm, sign_out())
-        check('%s: signing out always brings the picture back' % wm, lit('%s-%s-7-signout' % (CARD, wm)) is not None, state())
-        if not check('%s: and in again' % wm, sign_in()):
-            break
 finish()
