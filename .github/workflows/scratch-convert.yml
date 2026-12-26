@@ -61,6 +61,7 @@ jobs:
           mb = lambda n: '%d MB' % round((n or 0) / 1e6)
           for r in json.load(open('result.json')):
               a = r['answer']; v = a.get('result') or {}; f = v.get('found', {}); l = ['%d s, code %s' % (r['seconds'], r['code'])]
+              if v.get('kind') == 'neither': l.append('needs: ' + str(f.get('needs'))[:600])
               if a.get('error') or v.get('why'): l.append(str(a.get('error') or v.get('why')))
               l.append('found: ' + ', '.join('%s %s' % (k, f[k]) for k in ('version', 'commands', 'services', 'user_services', 'setuid_taken_off', 'cant_come') if f.get(k)) + ' scripts: %s' % {k: x for k, x in (f.get('scripts') or {}).items() if k != 'lines'})
               for k in ('light', 'own'):
@@ -76,4 +77,4 @@ jobs:
         run: |
           mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img || true; sudo mount -o loop,ro tools.img at; }
           for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; ls -la hearth-scratch-convert-*.png && gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png --clobber || true
-# (try 5)
+# (try 6)
