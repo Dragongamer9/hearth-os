@@ -478,6 +478,12 @@ on the **AI** page next to the chat models. Both are **your own user services** 
   `~/ComfyUI/models` (`loras`, `unet`…). **Remove video** takes away only what Hearth downloaded (and the node if Hearth
   got it); your own files stay. Progress and what was placed are state (`home-ai.json`, `comfyvideo`), never a setting.
   Tests: `hosts/linux/test/test_hearth_home_ai_video.py`.
+- **AI video with sound (LTX-2.5)** (the owner, Dec 25, 2026; beside Wan 2.2: **Add video with sound**): `hearth-home-server
+  ltx-install` gets five files from Lightricks' own repository (the NVFP4 video model, its text encoder, the picture and
+  sound VAEs and the 2x upscaler), about 37 GB, checked the same way. For Nvidia cards with 12 GB or more and a PC with about
+  32 GB of memory; anything less says why instead. Its makers' terms have to be accepted on Hugging Face first: your bucket's
+  copy needs nothing, else Hearth Forge's Hugging Face key is used, sent only to huggingface.co. ComfyUI needs no extra node
+  (0.32 or newer). In ComfyUI: Browse Templates › Video › LTX-2.5, then pick the nvfp4 file in Load Diffusion Model.
 - **What's verified, honestly**: ComfyUI's code is checked against the **commit Hearth pins** (git's own content
   hashes). PyTorch's wheels and the requirements are checked by pip against the **SHA-256 their index lists**
   (download.pytorch.org and pypi.org both publish one per file, over https): that catches a broken or swapped download

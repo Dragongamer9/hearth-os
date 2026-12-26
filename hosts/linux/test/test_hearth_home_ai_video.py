@@ -161,6 +161,86 @@ class Video(unittest.TestCase):
         self.assertTrue(all('Q3_K_M' in f['name'] for f in fetch.got if f['name'].endswith('.gguf')))
 
 
+def ltx_listing(repo, folder):
+    out = []
+    for path, _f in hs.LTX_FILES + (('diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors', ''),):
+        if path.startswith(folder + '/'):
+            b = blob(path)
+            out.append({'path': path, 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()})
+    return out
+
+
+class Ltx(unittest.TestCase):
+    """LTX-2.5, video with sound, beside Wan 2.2 (the owner, Dec 25, 2026)."""
+    make_comfy = ai.MantelAI.make_comfy
+    files_in = Video.files_in
+
+    def setUp(self):
+        Video.setUp(self)
+        for k in ('have', 'memory_gb', 'hf_key', 'fetch_file'):
+            self.saved.setdefault(k, getattr(hs, k))
+        real = hs.have
+        hs.have = lambda n: True if n == 'nvidia-smi' else real(n)
+        hs.memory_gb = lambda: 31.2
+        hs.hf_key = lambda: ''
+
+    def test_it_puts_the_five_files_in_place_and_starts_nothing(self):
+        self.assertEqual(hs.ltx_view(self.cd)['cant'], '')
+        self.assertEqual(hs.ltx_job(ltx_listing, FakeFetch()), {'installed': True})
+        self.assertEqual(self.files_in('diffusion_models'), ['ltx-2.5-22b-distilled-transformer-nvfp4.safetensors'])
+        self.assertEqual(len(self.files_in('vae')), 2)
+        self.assertEqual(len(self.files_in('latent_upscale_models')), 1)
+        self.assertTrue(hs.ltx_view(self.cd)['installed'])
+        self.assertFalse(self.c.ran('systemctl', '--user', 'restart'))
+        self.assertFalse(hs.video_view(self.cd)['installed'], 'Wan 2.2 is its own')
+
+    def test_removing_one_leaves_the_other_and_your_own(self):
+        hs.video_job(False, listing_for(), FakeFetch())
+        mine = os.path.join(self.cd, 'models', 'vae', 'ltx-2.5-audio-vae-bf16.safetensors')
+        open(mine, 'w').write('the owner\'s own')
+        hs.ltx_job(ltx_listing, FakeFetch())
+        self.assertEqual(hs.ltx_remove()['removed'], 4)
+        self.assertTrue(os.path.exists(mine))
+        self.assertTrue(hs.video_view(self.cd)['installed'])
+        hs.ltx_job(ltx_listing, FakeFetch())
+        hs.video_remove()
+        self.assertTrue(hs.ltx_view(self.cd)['installed'])
+
+    def test_it_says_why_it_cant(self):
+        hs.gpu_vram_gb = lambda: 8.0
+        with self.assertRaisesRegex(hs.Fail, 'at least 12 GB'):
+            hs.ltx_job(ltx_listing, FakeFetch())
+        hs.gpu_vram_gb = lambda: 12.0
+        hs.memory_gb = lambda: 15.5
+        self.assertIn('32 GB of memory', hs.ltx_view(self.cd)['cant'])
+        hs.memory_gb = lambda: 31.2
+        with open(os.path.join(self.cd, 'comfyui_version.py'), 'w') as f:
+            f.write('__version__ = "0.31.0"\n')
+        self.assertIn('Update ComfyUI', hs.ltx_view(self.cd)['cant'])
+        with open(os.path.join(self.cd, 'comfyui_version.py'), 'w') as f:
+            f.write('__version__ = "0.43.2"\n')
+        self.assertEqual(hs.ltx_view(self.cd)['cant'], '')
+        hs.have = lambda n: False
+        self.assertIn('Nvidia', hs.ltx_view(self.cd)['cant'])
+
+    def test_a_listing_that_changed_downloads_nothing(self):
+        with self.assertRaisesRegex(hs.Fail, 'nothing was downloaded'):
+            hs.ltx_files(lambda r, f: [x for x in ltx_listing(r, f) if 'nvfp4' not in x['path']])
+
+    def test_terms_not_accepted_are_said_in_plain_words(self):
+        import urllib.error
+
+        def no(*a):
+            raise urllib.error.HTTPError('https://huggingface.co', 403, 'no', {}, None)
+        hs.fetch_file = no
+        with self.assertRaisesRegex(hs.Fail, 'accept their terms.*add your Hugging Face key'):
+            hs.ltx_job(ltx_listing)
+        hs.hf_key = lambda: 'hf_test_value'
+        with self.assertRaisesRegex(hs.Fail, 'let in yet') as e:
+            hs.ltx_job(ltx_listing)
+        self.assertNotIn('hf_test_value', str(e.exception) + json.dumps(hs.ai_state()))
+
+
 class Resp(io.BytesIO):
     def __init__(self, data, status):
         super().__init__(data)
@@ -204,6 +284,18 @@ class Fetch(unittest.TestCase):
         self.assertFalse(os.path.exists(self.dest))
         self.assertFalse(os.path.exists(self.dest + '.part'))
 
+    def test_the_key_never_follows_a_redirect(self):
+        import urllib.request
+        seen = []
+
+        def opener(req, timeout=0):
+            seen.append(req)
+            return Resp(self.data, 200)
+        hs.fetch_file(dict(self.f, key='hf_test_value'), self.dest, opener=opener)
+        self.assertEqual(seen[0].get_header('Authorization'), 'Bearer hf_test_value')
+        on = urllib.request.HTTPRedirectHandler().redirect_request(seen[0], None, 302, '', {}, 'https://cdn.example/x')
+        self.assertIsNone(on.get_header('Authorization'))
+
     def test_only_from_hugging_face(self):
         urls = []
 
@@ -220,6 +312,9 @@ class Wiring(unittest.TestCase):
         self.assertIn('act.run(["video-install"]', q)
         self.assertIn('act.run(["video-install", "i2v-only"]', q)
         self.assertIn('act.run(["video-remove"]', q)
+        for a in ('ltx-install', 'ltx-remove'):
+            self.assertIn('act.run(["%s"]' % a, q)
+            self.assertIn('&["%s"]' % a, (SHELL.parents[2] / 'hearth-ui/apps/settings/src/cats/hs/services.rs').read_text())
         src = (SHELL / 'hearth-home-server').read_text()
         self.assertIn("elif a in (['video-install'], ['video-install', 'i2v-only']):", src)
         code = src.split('# ------------------------------------------------------------------ AI video')[1].split('def video_view')[0]

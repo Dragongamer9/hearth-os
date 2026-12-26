@@ -7,6 +7,9 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] LTX-2.5, video with sound, beside Wan 2.2 in Settings › Home server › AI pictures (the owner, Dec 25, 2026; needs testing
+  on a device). About 37 GB, for 12 GB Nvidia cards and up; says why when a PC can't. The model mirror knows it (video:ltx-2.5).
+  Ships in Mantel and Hearth Settings. Tests: test_hearth_home_ai_video.py (Ltx).
 - [x] Add icons to the desktop from its right-click menu (the owner, Dec 24, 2026; needs testing on a device). Add icons… lists
   your folders, the Trash and every app, with a search; press one to put it on the desktop, press it again to take it off (to
   the Trash). What's ticked is read from the Desktop folder. Ships in Mantel. Tests: test_hearth_desk.py (AddIcons).

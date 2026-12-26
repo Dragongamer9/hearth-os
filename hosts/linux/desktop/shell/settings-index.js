@@ -2746,6 +2746,34 @@ var ENTRIES = [
 "i": "trash"
 },
 {
+"t": "Add video with sound (LTX-2.5)",
+"p": "hs-services",
+"i": "film"
+},
+{
+"t": "LTX-2.5's terms",
+"p": "hs-services",
+"d": "Its makers ask you to accept these on Hugging Face before it downloads from them. Free unless a company makes $10 million a year or more. A copy in your own bucket needs nothing",
+"i": "open"
+},
+{
+"t": "Video with sound (LTX-2.5) won't run here",
+"p": "hs-services",
+"i": "film"
+},
+{
+"t": "Video with sound: LTX-2.5",
+"p": "hs-services",
+"d": "Text to video and picture to video. In ComfyUI: Workflow › Browse Templates › Video › LTX-2.5, and pick the file ending in nvfp4 in Load Diffusion Model. Short clips at 960 × 512 first: longer and bigger ones take much longer",
+"i": "film"
+},
+{
+"t": "Remove video with sound (LTX-2.5)",
+"p": "hs-services",
+"d": "Only what Hearth downloaded for it goes. Wan 2.2, your own models and your videos stay",
+"i": "trash"
+},
+{
 "t": "Stop it while I play",
 "p": "hs-services",
 "d": "ComfyUI holds graphics memory: with Light mode on it stops when Game Mode or a game starts and starts again after. Off: it keeps the memory while you play",
