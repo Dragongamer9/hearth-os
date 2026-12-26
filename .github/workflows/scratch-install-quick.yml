@@ -19,7 +19,7 @@ jobs:
         run: |
           cd os-bases/scratch; f=0
           cargo test --manifest-path state/Cargo.toml 2>&1 | tail -40 || f=1
-          cargo test --manifest-path init/Cargo.toml 2>&1 | tail -150 || f=1
+          cargo test --manifest-path init/Cargo.toml > t.log 2>&1 || { f=1; grep -E -A9 '^(error|warning: unused)|panicked|^failures' t.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=init tests::/'; echo; }; tail -150 t.log
           cargo build --release --manifest-path init/Cargo.toml --target x86_64-unknown-linux-musl 2>&1 | tail -60 || f=1
           cargo build --release --manifest-path boot/Cargo.toml --target x86_64-unknown-uefi 2>&1 | tail -120 || f=1
           ls -la init/target/x86_64-unknown-linux-musl/release/hearth-* boot/target/x86_64-unknown-uefi/release/*.efi; exit $f
@@ -28,3 +28,4 @@ jobs:
 # 3
 # 4
 # 5
+# run
