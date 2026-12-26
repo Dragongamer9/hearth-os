@@ -7,7 +7,7 @@ on:
     branches: ['hearth/scratch-everyday']
     paths: ['.github/workflows/scratch-everyday.yml']
 permissions: { contents: write, actions: read }
-env: { RUN: "51942019392", OVER_RUN: "51950864229" }   # 13: the caught-up system, with this branch's fixes over it
+env: { RUN: "51942019392", OVER_FROM: "7170f4e88", OVER_RUN: "" }   # 14: the caught-up system, with this branch's fixes over it
 jobs:
   over:
     runs-on: ubuntu-24.04
@@ -19,7 +19,7 @@ jobs:
         run: |
           # (OVER_RUN: the fixes as another run of this workflow built them, when only the test changed since)
           [ -z "$OVER_RUN" ] || { gh run download "$OVER_RUN" -n everyday-over; ls -la over.tar; exit 0; }
-          from="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha)"
+          from="$(gh api "repos/$GITHUB_REPOSITORY/commits/$OVER_FROM" -q .sha)"   # (where this branch left the system RUN built)
           bash os-bases/scratch/qt/life-over.sh make "$from" over > over.log 2>&1 || { { grep -aE -A9 '^error|panicked|FAILED|rror:' over.log | tail -60; echo; tail -8 over.log; } | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=over::/'; exit 1; }
           grep -aE 'test result|^(bin|usr)/' over.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=over::/'; mkdir -p over; tar -cf over.tar over
       - uses: actions/upload-artifact@v4
@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        what: ["plain wifi", "plain wifiwrong"]
+        what: ["wifi wifiwrong", "clip", "speed", "speed xz"]
     name: "day: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +48,7 @@ jobs:
         env: { WHAT: "${{ matrix.what }}", LIFE_SECONDS: "17000" }
         run: |
           WHAT="${WHAT#plain }"
+          [ "${WHAT% xz}" = "$WHAT" ] || { WHAT="${WHAT% xz}"; export PACK="-comp xz"; }   # packed as the stick was
           # new-boot: hearth-boot as hearth/scratch-boot-update has it, tried in the case that made it stop
           [ "${WHAT% new-boot}" = "$WHAT" ] || { WHAT="${WHAT% new-boot}"; git fetch -q --depth=1 origin a2b388ab20a71e9c4496306547c9a03c06c07358; mkdir newer; git archive FETCH_HEAD os-bases/scratch | tar -x -C newer
             rustup target add x86_64-unknown-uefi; cargo build -q --release --manifest-path newer/os-bases/scratch/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir newer/target; export BOOT_EFI="$PWD/newer/target/x86_64-unknown-uefi/release/hearth-boot.efi"; ls -la "$BOOT_EFI"; }
