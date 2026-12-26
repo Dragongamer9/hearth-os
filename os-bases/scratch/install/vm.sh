@@ -43,10 +43,12 @@ tiny_system() {
   [ -s "$w/tiny.sqfs" ] && [ "$w/tiny.sqfs" -nt "$out/initramfs.cpio.gz" ] && return
   rm -f "${w:?}/tiny.sqfs"
   find "$out/root" -xdev -type f -size +1M ! -path '*/bin/*' ! -path "$out/root/init" ! \( -name '*.so*' -size -5M \) ! -name 'libc.so*' ! -name 'libcrypto*' ! -name 'libpython*' ! -name 'libstdc*' ! -path '*/python3*' -printf '%P\n' > "$w/big"
-  find "$out/root/bin/" "$out/root/usr/bin/" -maxdepth 1 -type f -size +12M ! -name 'python*' ! -name 'hearth-*' -printf '%p\n' 2>/dev/null | sed "s#^$out/root/##" >> "$w/big"
+  find "$out/root/bin/" "$out/root/usr/bin/" -maxdepth 1 -type f -size +12M ! -name 'python*' ! -name 'hearth-*' ! -name coreutils ! -name brush -printf '%p\n' 2>/dev/null | sed "s#^$out/root/##" >> "$w/big"
   for d in usr/lib/firmware usr/lib32 usr/lib/qt6 usr/lib/hearth-browser usr/share/icons usr/share/fonts usr/share/nimbus usr/share/hearth/proton usr/share/hearth/layers usr/share/locale usr/lib/locale usr/share/doc usr/share/licenses usr/lib/dri usr/lib/gtk-3.0 usr/share/X11 usr/lib/gstreamer-1.0; do
     [ ! -e "$out/root/$d" ] || (cd "$out/root" && find "$d" -mindepth 1 -maxdepth 1) >> "$w/big"; done
   sort -u -o "$w/big" "$w/big"
+  # (cat, sync and all the ordinary commands are one big program: without it a test's steps go wrong in silence)
+  ! grep -qxE '(usr/)?bin/(coreutils|brush|jq|sh)' "$w/big" || { echo "FAILED: the small system would miss $(grep -xE '(usr/)?bin/(coreutils|brush|jq|sh)' "$w/big" | tr '\n' ' ')"; exit 1; }
   mksquashfs "$out/root" "$w/tiny.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -ef "$w/big"
   echo "a system of $(du -m "$w/tiny.sqfs" | cut -f1) MB for what keeps every write"
 }

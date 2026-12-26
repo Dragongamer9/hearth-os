@@ -12,7 +12,7 @@ stick() { # NAME WRITES: from the stick, every write to the PC's drive kept
   : > "$2"; SECONDS_MOST=1200 VARS="$w/sp-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" \
     -blockdev "driver=blklogwrites,node-name=t,file.driver=file,file.filename=$pc,log.driver=file,log.filename=$2,log-sector-size=512" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c,request-merging=off; }
 rm -f "$w/sp-stick.vars"
-steps started < <(echo 'hearth-update status; [ -d /home/sam ] && [ "$(cat /home/sam/mine 2>/dev/null || echo mine)" = mine ] && echo STARTED-AFTER-A-CUT')
+steps started < <(echo '[ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] || exit 1; hearth-update status; [ -d /home/sam ] && [ "$(cat /home/sam/mine 2>/dev/null || echo mine)" = mine ] && echo STARTED-AFTER-A-CUT')
 try_cuts() { # NAME: starts the drives powercut.py made
   local d n=0; for d in "$w"/cut-*.img; do [ -e "$d" ] || continue
     "$here/run-disk.sh" "$d" "$w/$1-cut" "$w/started.steps" || fail "$1: it didn't start after a power cut ($(basename "$d"))"; has "$1-cut" STARTED-AFTER-A-CUT; n=$((n + 1)); rm -f "$d"; done
