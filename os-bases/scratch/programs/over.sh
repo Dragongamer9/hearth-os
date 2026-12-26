@@ -28,6 +28,10 @@ for b in "$out"/target/x86_64-unknown-linux-musl/release/hearth-*; do n="$(basen
 cp "$here"/services/user/*.service "$root/etc/hearth/user-services/"; for f in "$root"/etc/hearth/user-services/*.service; do [ "$(basename "$f")" = dbus.service ] || grep -q '^after *=' "$f" || printf 'after = dbus\n' >> "$f"; done
 cp "$here/services/data/fun.hearth.System1.policy" "$root/usr/share/polkit-1/actions/"; cp "$here/qt/programs.list" "$root/usr/share/hearth/qt/"
 eval "$(sed -n '/^svc_get() {/,/^}/p' "$here/parts.d/20-services.sh")"
+# The apps built here since that run (parts.d/50-apps.sh puts them in).
+for f in "$sys"/.apps/hearth*; do b="$(basename "$f")"; [ -x "$f" ] && [ "${b%.from}" = "$b" ] || continue
+  if [ "$b" = hearth ]; then install -Dm755 "$f" "$root/usr/lib/nimbus/nimbus"; install -m755 "$here/apps/nimbus-start" "$root/bin/nimbus"; grep -qs '^nimbus ' "$root/usr/share/hearth/checks/apps.txt" || echo "nimbus web" >> "$root/usr/share/hearth/checks/apps.txt"
+  elif [ -f "$root/usr/libexec/hearth/apps/$b" ]; then install -m755 "$f" "$root/usr/libexec/hearth/apps/$b"; fi; done
 # shellcheck disable=SC1091
 . "$here/parts.d/58-programs.sh"; . "$here/parts.d/59-hearth-services.sh"; . "$here/parts.d/59-more-programs.sh"; . "$here/parts.d/59-remap-mouse.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/97-licenses.sh"; . "$here/parts.d/98-input-rights.sh"
 rm -rf "$root"/usr/share/hearth/checks.d/*; cp "$here"/checks.d/{58-programs,59-hearth-services}.sh "$root/usr/share/hearth/checks.d/"; chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
