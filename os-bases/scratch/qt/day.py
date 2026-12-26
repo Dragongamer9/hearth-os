@@ -2,13 +2,13 @@
 """An ordinary day on the desktop, one part of it at a time, in a virtual PC (tests.d/34-qt-day.sh): a mouse, a keyboard, and
 pictures to look at (hearth-scratch-day-PART-*.png). use.py goes over Mantel itself; this is what people do with a PC.
 
-  day.py OUT DATA_DISK STICK files|work|looks|people|sleep|store|store-parts|store-bad
+  day.py OUT DATA_DISK STICK files|work|looks|people|sleep|store|store-parts|store-bad|store-server
 
 files   copy, undo, trash and back, a zip, a USB stick put in and taken out, an AppImage
 work    a page written, saved and printed, the web, screenshots, the network's cable, an app from the Hearth Store (a Flatpak)
 looks   light and dark, with Hearth's own windows and somebody else's; 100 to 200 percent
 people  a slip at the lock screen and the right password straight after, sleep, a second person
-store, store-parts, store-bad   the Hearth Store's items (store_day.py)"""
+store, store-parts, store-bad, store-server   the Hearth Store's items (store_day.py)"""
 import os
 import random
 import re

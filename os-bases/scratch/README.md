@@ -99,7 +99,7 @@ listed in the Store's signed list under `"layers"` (`id`, `name`, `version`, `os
 list's signature and each file's size and SHA-256 are checked; all of them need a restart, which is never done by itself.
 `hearth-update updates | install | remove | back | cancel | status --json`. A whole new system goes into the other slot
 (`apply`), and Store updates newer than what it comes with stay on top. `/usr/share/hearth/parts.json` says what the system came
-with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so nothing built for Debian is ever put in.
+with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so no part of the system built for Debian is ever put in.
 
 **A PC whose firmware keeps no start-up list** (a Chromebook with MrChromebox's RW_LEGACY): the install goes on without an entry of its own, and the
 firmware finds `EFI\BOOT\BOOTX64.EFI` on the drive by itself. Built-in storage (`/dev/mmcblk0`) is a drive like any other, but isn't erased
@@ -283,6 +283,26 @@ restart keeps all of it) and `tests.d/24-services-person.sh` (a normal person, n
 - **AppImages** open from Files (FUSE 2 and 3; unpack-and-run otherwise); **Flatpak** with Flathub, for you or for everyone; the portals use Hearth Files as the file chooser.
 - **Checked** by `checks.d/50-apps.sh` (in the started system) and `tests.d/50-apps.sh` (each app's window with a picture, an https page and a video in the browser, an AppImage, a Flatpak app).
 - `BUILT` can name several runs, one a line, each with the name of its files when that isn't `scratch-built`; the newer copy of a file wins (`apps/built.sh`).
+
+## The Hearth Store (the store part, `apps/STORE.md`)
+
+Every item in the live list, how it's put in here, and what it lacked, is in `apps/STORE.md`. In short:
+
+- **Hearth's apps from the Store** (`hearth-part`, your home folder): the copies made for Hearth OS on Debian are used here too, but only after
+  every library and version they ask for was looked up in this system (`init/src/elf.rs`). One that can't start is refused with the reason, isn't
+  offered again, and what was there stays. `apps/also-for.json` says which Hearth OS versions count, what the built-in copies are as new
+  as (**bring that up to date with every merge from bughunt**), what a copy must know to work here, and what can't work here with what to use instead.
+- **Programs for the whole PC** (`hearth-extra`, `init/src/extras.rs`, `apps/extras.json`): what Debian has in its image or gets with apt, and
+  isn't here: Tailscale, Podman, Syncthing, Ludusavi, restic, rclone, and Hearth AI from its `.deb`. They go *beside* the read-only system
+  (`/data/system/extras`), with the administrator's password, through the same `hearth-admin system-part-install` the Store has for system parts.
+  Nothing of them is used before the screen is up, none can take the place of a program the system has, and one that stops the PC
+  within a minute, two starts in a row, is left off and said. System updates leave them alone and ask again whether they can run.
+  Taking one off leaves nothing (`remove`), and `back` is the version before.
+- **`.deb` and `.rpm` files**: opening one says it's for another system, and what to use instead. There's no button to install it.
+- **Home server** (Ollama, Jellyfin, Podman's apps, the AI engines): their services are in, off until turned on. Sharing folders with Windows
+  PCs (Samba), drive health (smartctl) and UPSes (nut) aren't here yet.
+- **`.hearth`**, Hearth's own package: designed on `hearth-extra` in `apps/HEARTH-PACKAGE.md`, not built (the owner wants pictures first).
+- **Tried** by `checks.d/57-store.sh` and `tests.d/52-store.sh`: real items from the live list, over the internet, in the started system.
 
 ## What's Rust
 

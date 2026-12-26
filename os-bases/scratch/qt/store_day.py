@@ -3,7 +3,8 @@ opened, updated and removed in the started system, over the real internet, the w
 the Store runs. What each part covers is in apps/STORE.md.
 
 store        by mouse: a program for the whole PC (Tailscale) with the administrator's password, an app of Hearth's, AppImages, one that
-             can't work here; a .deb and an .rpm opened from Files; then Podman, Syncthing, Ludusavi, restic, rclone and Hearth AI, used
+             can't work here; a .deb and an .rpm opened from Files; then Syncthing, Ludusavi, restic, rclone and Hearth AI, used, and a restart
+store-server Podman as an ordinary person, and one of Home server's apps (Vaultwarden) got, answering and off again
 store-parts  every one of Hearth's apps in the live list: got and opened; Update all; the version before, and removed with its files kept
 store-bad    a program that stops the PC dead whenever it's used: the PC starts, and leaves it off by the third start; taken away,
              everything else as it was, across restarts and with another system under it"""
@@ -139,20 +140,9 @@ def electron(d):
 
 def others(d):
     pc = d.pc
-    for i in ('podman', 'syncthing', 'ludusavi', 'restic', 'rclone', 'hearth-ai'):
+    for i in ('syncthing', 'ludusavi', 'restic', 'rclone', 'hearth-ai'):
         t, c = admin(d, 'system-part-install', i)
         d.check('%s is put in' % i, c == 0 and extra_version(d, i), t)
-    # ---- Podman: as the person, a container that runs, one of Home server's apps answering, and gone again
-    t, c = d.session('podman run --rm quay.io/podman/hello', 240)
-    d.check('a container runs as the person', c == 0 and 'Hello Podman World' in t, t[-900:])
-    d.check('and Podman is nobody\'s root', d.session('podman info -f "{{.Host.Security.Rootless}} {{.Store.GraphDriverName}} {{.Host.NetworkBackend}}"')[0].strip().startswith('true'), t[-300:])
-    t, c = d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server install vaultwarden', 500)
-    d.check('Home server\'s Vaultwarden is got', c == 0, t[-700:])
-    t, c = d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server on vaultwarden', 90)
-    port = root(d, "sed -n \"s/.*'vaultwarden'.*'port': \\([0-9]*\\).*/\\1/p\" /usr/share/nimbus/desktop/shell/hearth-oss-server | head -1")[0].strip() or '8222'
-    up = pc.until('curl -fsS -m 3 -o /dev/null http://127.0.0.1:%s/alive' % port, 90, 3)
-    d.check('and answers on its port (%s)' % port, up, t[-300:] + d.session('systemctl --user status hearth-vaultwarden; tail -12 ~/.local/state/hearth/log/hearth-vaultwarden.log; podman ps -a')[0][-900:])
-    d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server off vaultwarden', 90)
     # ---- Syncthing, turned on as Settings does
     d.session('systemctl --user enable --now syncthing.service', 40)
     d.check('Syncthing runs and answers', pc.until('curl -sS -m 3 http://127.0.0.1:8384/rest/noauth/health | grep -q OK', 60, 2), d.session('systemctl --user status syncthing; tail -8 ~/.local/state/hearth/log/syncthing.log')[0][-700:])
@@ -171,16 +161,35 @@ def others(d):
     d.shot('hearth-ai-open')
     root(d, 'pkill -u chris -f hearth-ai')
     # ---- taken away: nothing of it is left, what the person made is
-    for i, gone in (('podman', '/usr/bin/podman'), ('hearth-ai', '/usr/local/share/applications/hearth-ai.desktop')):
+    for i, gone in (('hearth-ai', '/usr/local/share/applications/hearth-ai.desktop'),):
         t, c = admin(d, 'system-part-remove', i)
         d.check('%s comes off completely' % i, c == 0 and root(d, 'ls -d %s /data/system/extras/%s /run/hearth/extras/at/%s 2>/dev/null | wc -l' % (gone, i, i))[0].strip() == '0', t)
-    d.check('what the person made is still there', d.session('cat ~/Papers/a; ls -d ~/.local/share/containers')[0].count('\n') >= 1)
+    d.check('what the person made is still there', d.session('cat ~/Papers/a')[0].strip() == 'mine')
     before = root(d, 'cat /data/system/extras/state.json')[0]
     # ---- a restart: Tailscale (turned on) and Syncthing are there again, by themselves
     d.check('Tailscale was turned on for good', root(d, 'systemctl enable tailscaled.service; systemctl is-enabled tailscaled.service')[0].strip().endswith('enabled'))
     again(d)
     d.check('after a restart it\'s all still there', d.pc.until('[ -x /usr/bin/tailscale ] && [ -x /usr/bin/syncthing ] && systemctl is-active --quiet tailscaled', 60, 2), root(d, 'cat /run/log/extras.log; hearth-extra status; systemctl status tailscaled; ls -la /run/hearth/extras/bin')[0])
     d.check('and nothing else changed', json.loads(before).keys() == json.loads(root(d, 'cat /data/system/extras/state.json')[0]).keys())
+
+
+def store_server(d):
+    pc = d.pc
+    t, c = admin(d, 'system-part-install', 'podman')
+    d.check('podman is put in', c == 0 and extra_version(d, 'podman'), t)
+    # ---- Podman: as the person, a container that runs, one of Home server's apps answering, and gone again
+    t, c = d.session('podman run --rm quay.io/podman/hello', 240)
+    d.check('a container runs as the person', c == 0 and 'Hello Podman World' in t, t[-900:])
+    d.check('and Podman is nobody\'s root', d.session('podman info -f "{{.Host.Security.Rootless}} {{.Store.GraphDriverName}} {{.Host.NetworkBackend}}"')[0].strip().startswith('true'), t[-300:])
+    t, c = d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server install vaultwarden', 500)
+    d.check('Home server\'s Vaultwarden is got', c == 0, t[-700:])
+    t, c = d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server on vaultwarden', 90)
+    port = root(d, "sed -n \"s/.*'vaultwarden'.*'port': \\([0-9]*\\).*/\\1/p\" /usr/share/nimbus/desktop/shell/hearth-oss-server | head -1")[0].strip() or '8222'
+    up = pc.until('curl -fsS -m 3 -o /dev/null http://127.0.0.1:%s/alive' % port, 90, 3)
+    d.check('and answers on its port (%s)' % port, up, t[-300:] + d.session('systemctl --user status hearth-vaultwarden; tail -12 ~/.local/state/hearth/log/hearth-vaultwarden.log; podman ps -a')[0][-900:])
+    d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server off vaultwarden', 90)
+    t, c = admin(d, 'system-part-remove', 'podman')
+    d.check('Podman comes off completely, the app\'s data stays', c == 0 and root(d, 'ls -d /usr/bin/podman /data/system/extras/podman 2>/dev/null | grep -c extras; [ -e /usr/bin/podman ] && echo there')[0].strip() == '0' and d.session('ls -d ~/.local/share/containers')[1] == 0, t)
 
 
 def again(d, off=True, extra=None):
@@ -227,6 +236,22 @@ def store_parts(d):
         d.shot('app-' + i)
         root(d, 'pkill -u chris -f "parts/%s/"; sleep 1' % i)
     d.say('PARTS: %d got, %d open, of %d' % (len(got), len(opens), len(todo)))
+    # ---- test versions, from the list's own part
+    for e in CATALOG.get('tests', []):
+        p = e.get('part') or {}
+        if p.get('system') or p.get('id') in also['mustHave'] or p.get('os') not in also['os']:
+            continue
+        d.session('hearth-part remove ' + p['id'])
+        t, c = d.session('hearth-part install %s %s "%s" %s %s %s' % (p['id'], p['version'], p['url'], p['sha256'], p['os'], p['path']), 240)
+        d.check('the test version %s %s is got, and is the one that\'s used' % (p['id'], p['version']), c == 0 and p['version'] in d.session('hearth-part path %s /usr/libexec/hearth/apps/%s' % (p['id'], p['id']))[0], t[-300:])
+        d.session('hearth-part remove ' + p['id'])
+    # ---- one of Hearth's helpers that run as root, from the signed list, and back
+    i = 'hearth-home-server-helper'
+    t, c = admin(d, 'system-part-install', i, limit=200)
+    got_it = json.loads(root(d, '/usr/libexec/hearth/hearth-system-part status')[0] or '{}').get(i, {})
+    d.check('a system part made for Debian is put in and used', c == 0 and got_it.get('version') and '/var/lib/hearth/system-parts' in root(d, '/usr/libexec/hearth/hearth-system-part path %s /usr/libexec/nimbus/%s' % (i, i))[0], t + str(got_it))
+    t, c = admin(d, 'system-part-remove', i)
+    d.check('and the built-in one is back', c == 0 and root(d, '/usr/libexec/hearth/hearth-system-part path %s /usr/libexec/nimbus/%s' % (i, i))[0].strip().startswith('/usr/libexec/nimbus'), t)
     # ---- ones that must not be put in say why, and what's here stays
     for i in also['mustHave']:
         p = live.get(i, {}).get('part')
@@ -255,6 +280,11 @@ def store_parts(d):
         d.check('Update all brings the newest', have['version'] == np['version'], str(have)[:300])
         bad = [x for x in said if x.get('state') == 'error' and 'can\'t run on this Hearth' not in x.get('note', '')]
         d.check('and nothing in it went wrong', bool(said) and not bad, str(bad)[:600])
+        # remote play: Hearth Link is a service, so its newer copy is the one that runs from its next start
+        v = root(d, 'sed -n "s/.*\\"version\\": *\\"\\([0-9.]*\\)\\".*/\\1/p" %s/hearth-link/part.json' % APPS)[0].strip()
+        d.check('Hearth Link was updated too', v == live['hearth-link']['part']['version'], v)
+        d.session('systemctl --user daemon-reload; systemctl --user restart hearth-link', 30)
+        d.check('and its new copy is what runs, and goes on running', pc.until('sleep 8; pgrep -u chris -f "parts/hearth-link/%s/hearth-link serve"' % v, 60, 2), d.session('systemctl --user cat hearth-link; systemctl --user status hearth-link; tail -8 ~/.local/state/hearth/log/hearth-link.log')[0][-900:])
         t, c = d.session('hearth-store-app --update-all', 300)
         d.check('a second time there\'s nothing left to do', c == 0 and '"updated":0' in t.replace(' ', '') and '"failed":0' in t.replace(' ', ''), t[-400:])
         t, c = d.session('hearth-part previous hearth-task-manager')
@@ -314,4 +344,4 @@ mount --bind /tmp/extras.json /usr/share/hearth/store/extras.json''')
 
 def run(day):
     d = Day(day)
-    {'store': store, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)
+    {'store': store, 'store-server': store_server, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)

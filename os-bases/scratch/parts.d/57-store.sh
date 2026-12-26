@@ -19,7 +19,7 @@ for f in "$st_repo"/os/system_files/usr/lib/systemd/system/hearth-{ollama,jellyf
 for f in "$st_repo"/os/system_files/usr/lib/systemd/user/hearth-{ai-share,home-assistant,home-server-web,vaultwarden,nextcloud,taildrop,server-mode-web,comfyui,kokoro,colibri,voice-studio,vnc}*.{service,timer}; do [ -f "$f" ] && cp "$f" "$root/usr/lib/systemd/user/"; done
 # git (recipes/list.d/58-store.list), for Hearth Notes and Files.
 if [ -x "$sys/usr/bin/git" ]; then
-  cp -a "$sys"/usr/bin/git* "$root/bin/"; mkdir -p "$root/usr/libexec" "$root/usr/share"; cp -a "$sys/usr/libexec/git-core" "$root/usr/libexec/"; cp -a "$sys/usr/share/git-core" "$root/usr/share/"
+  cp -a "$sys"/usr/bin/git* "$root/bin/"; rm -f "$root/bin/git-cvsserver"; mkdir -p "$root/usr/libexec" "$root/usr/share"; cp -a "$sys/usr/libexec/git-core" "$root/usr/libexec/"; cp -a "$sys/usr/share/git-core" "$root/usr/share/"
   find "$root/bin" "$root/usr/libexec/git-core" -maxdepth 1 -type f -name 'git*' -print0 | xargs -0 "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" --strip-unneeded 2>/dev/null || true
 else echo "::warning title=The Store::git isn't built: Hearth Notes can't keep notes in step with GitHub"; fi
 # An .rpm opened from anywhere gets the same plain words as a .deb.

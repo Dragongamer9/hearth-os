@@ -565,7 +565,7 @@ mod store_apps {
         let own = std::fs::read(here.join("extras.json")).unwrap();
         let (_, mut apps) = parse(br#"{"serial": 1, "apps": [{"id": "hearth-ai", "name": "Hearth AI", "github": "a/b"}, {"id": "beacon", "name": "Beacon", "kind": "builtin", "open": "beacon-app"},
             {"id": "x", "name": "X", "kind": "builtin", "partId": "hearth-session"}, {"id": "console-remote-play", "name": "C", "github": "a/b"}]}"#).unwrap();
-        let newer = br#"{"extras": [{"id": "restic", "name": "restic", "kind": "app", "part": {"id": "restic", "version": "99.1", "os": "scratch", "path": "restic", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}},
+        let newer = br#"{"extras": [{"id": "restic", "name": "restic", "kind": "app", "settings": "hs-backups", "part": {"id": "restic", "version": "99.1", "os": "scratch", "path": "restic", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}},
             {"id": "rclone", "name": "rclone", "kind": "app", "part": {"id": "rclone", "version": "99.1", "os": "1.18", "path": "rclone", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}}]}"#;
         add_extras(&mut apps, &own, Some(newer), "scratch");
         settle(&mut apps, |_| false);
