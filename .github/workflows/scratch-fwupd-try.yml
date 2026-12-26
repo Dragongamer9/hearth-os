@@ -33,6 +33,22 @@ jobs:
           cp -a out/sysroot/usr/libexec/fwupd /tmp/ && ls -la /tmp/fwupd
           { cd out/sysroot; find . -newer "$GITHUB_WORKSPACE/try.log" -prune -o -path '*fwupd*' -print | grep -v '/include/' | head -80; cat usr/share/dbus-1/system-services/org.freedesktop.fwupd.service; ls -la usr/bin/fwupd* usr/libexec/fwupd; cat etc/fwupd/fwupd.conf
           for f in usr/libexec/fwupd/fwupd usr/bin/fwupdmgr usr/lib/libfwupd.so.? usr/lib/fwupd-*/*.so; do echo "$f: $(../toolchain/bin/x86_64-hearth-linux-gnu-readelf -d $f | grep NEEDED | sed 's/.*\[//;s/\]//' | tr '\n' ' ')"; done; } 2>&1 | cut -c1-220 | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=built::/'
-# 3
-# 4
-# 6
+      - name: In the system, in a virtual PC (its own check, checks.d/75-firmware.sh)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          rm -rf out/{modules,kernel-devel,nvidia-modules,host,mesa-clc,rust-tools,uutils,brush} out/src
+          SYSTEM_RUN="$(tr -dc 0-9 < os-bases/scratch/install/SYSTEM-FROM)" os-bases/scratch/ci-system.sh whole; df -h / | tail -1
+          { export here="$PWD/os-bases/scratch" out="$PWD/out" sys="$PWD/out/sysroot" root="$PWD/whole/root"
+            sudo chown "$(id -u)" "$root" "$root"/{bin,etc,etc/pki,usr,usr/lib,usr/libexec,usr/share,usr/share/dbus-1,usr/share/dbus-1/*,usr/share/polkit-1,usr/share/polkit-1/*,var,var/lib,var/cache} 2>/dev/null || true
+            sudo -E bash -c 'set -euo pipefail; . "$here/parts.d/75-firmware.sh"'
+            cat > /tmp/try.sh <<'T'
+          . os-bases/scratch/install/vm.sh "$PWD/whole"
+          touch "$out/initramfs.cpio.gz"; test_system
+          SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/fw.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
+          steps fw "$here/checks.d/75-firmware.sh" < <(echo 'for _ in $(seq 60); do [ -S /run/dbus/system_bus_socket ] && break; sleep 0.5; done; sleep 5; exec bash /run/test/75-firmware.sh')
+          "$here/run-disk.sh" "$w/fw.img" "$w/fw" "$w/fw.steps" || fail "firmware updates"
+          said fw | grep -a '75-firmware'
+          T
+            bash /tmp/try.sh; } > fw.log 2>&1 || { tr "\r" "\n" < fw.log | tail -45 | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=in the system::/'; echo; exit 1; }
+          grep -a '75-firmware' fw.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=in the system::/'; echo
+# 7
