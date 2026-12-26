@@ -44,6 +44,8 @@ class WifiStatus(unittest.TestCase):
             p = pathlib.Path(d, "nmcli")
             p.write_text("""#!/bin/sh
 if [ "$1" = -t ]; then echo ethernet:connected; cat %(d)s/state; exit; fi
+if [ "$2" = edit ]; then cat > %(d)s/edit; exit; fi
+if [ "$2" = up ]; then echo "up $4"; exit; fi
 read pw; echo "wifi:connecting (configuring)" > %(d)s/state
 case "$pw" in right) echo "joined $5 $6" ;; *) echo "wifi:connecting (need authentication)" > %(d)s/state; exec sleep 50 ;; esac
 """ % {"d": d})
@@ -52,6 +54,11 @@ case "$pw" in right) echo "joined $5 $6" ;; *) echo "wifi:connecting (need authe
                                            capture_output=True, text=True, env=dict(os.environ, PATH=d + ":" + os.environ["PATH"]))
             r = go("right")
             self.assertEqual((r.returncode, r.stdout), (0, 'joined My "net" $x hidden\n'))
+            # one that's saved gets the new password (never on a command line), then it's joined
+            r = subprocess.run(["sh", str(QML.parent / "hearth-wifi-join"), "--saved", "11-aa"], input="new %s \\\\ pass\n", capture_output=True, text=True,
+                               env=dict(os.environ, PATH=d + ":" + os.environ["PATH"]))
+            self.assertEqual((r.returncode, r.stdout), (0, "up 11-aa\n"))
+            self.assertEqual(pathlib.Path(d, "edit").read_text(), "set 802-11-wireless-security.psk new %s \\\\ pass\nsave persistent\nquit\n")
             t = time.time()
             r = go("wrong")
             self.assertTrue(r.returncode != 0 and "Secrets were required" in r.stdout and time.time() - t < 15, r)
