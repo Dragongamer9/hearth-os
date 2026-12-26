@@ -10,7 +10,7 @@
 //! got to the screen) goes back to the one before it too. So an update can never leave the computer unable to start.
 //!
 //! **The start menu** shows only when a key is held while the computer starts (any arrow, Space or Esc; the volume
-//! buttons on a handheld), when Settings asked for it, or when a start failed: Hearth, Hearth as it was before the
+//! buttons on a handheld), always on the USB stick (for 15 seconds, then the installer), when Settings asked for it, or when a start failed: Hearth, Hearth as it was before the
 //! last update, safe graphics, each slot on its own, the other systems on this computer (Windows...), the firmware's
 //! own settings, and turning off.
 //!
@@ -298,6 +298,7 @@ fn choices(root: &mut Directory, s: &State, installer: bool) -> Vec<(String, Act
     if installer {
         v.push(("Install Hearth OS".into(), Act::Start(s.good.clone(), INSTALLER)));
         v.push(("Try Hearth OS from this USB stick (nothing is installed)".into(), Act::Start(s.good.clone(), "")));
+        v.push(("Try it with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), SAFE)));
         v.push(("Install with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), " hearth.installer=1 nomodeset hearth.safe=1")));
     } else {
         v.push(("Hearth OS".into(), Act::Start(s.good.clone(), "")));
@@ -439,12 +440,13 @@ fn main() -> Status {
     }
     write_state(&mut root, &mut state);
     let held = key_held();
-    if held || asked || !told.is_empty() {
+    // The USB stick always asks: installing isn't the only thing it's for.
+    if held || asked || installer || !told.is_empty() {
         let mut why = told.clone();
         loop {
             let items = choices(&mut root, &state, installer);
             // After a failed start it goes on by itself; opened by hand, it waits.
-            let n = menu(&items, &why, if held || asked { 0 } else { 5 });
+            let n = menu(&items, &why, if held || asked { 0 } else if installer { 15 } else { 5 });
             println!("[hearth-boot] picked: {}", items[n].0);
             match items[n].1.clone() {
                 Act::Start(e, m) => {

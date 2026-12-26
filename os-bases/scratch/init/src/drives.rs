@@ -11,6 +11,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::keep;
+
 /// A filesystem found on a partition or disk.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Found {
@@ -199,6 +201,8 @@ pub struct Drive {
     pub label: String,
     pub path: PathBuf,
     pub read_only: bool,
+    /// Why it's read-only, when it could have been otherwise (keep.rs).
+    pub why: String,
 }
 
 /// The partitions and disks that may be drives: everything in /sys/class/block but Hearth's own partitions
@@ -339,29 +343,16 @@ pub fn busy(list: &str, dev: &str) -> bool {
     list.lines().map(str::trim).filter(|l| !l.is_empty()).any(|d| name.strip_prefix(d).is_some_and(|rest| rest.is_empty() || rest.trim_start_matches('p').bytes().all(|b| b.is_ascii_digit())))
 }
 
-fn mount(dev: &str, dir: &Path, kind: &str, flags: libc::c_ulong, options: &str) -> std::io::Result<()> {
-    let c = |s: &str| std::ffi::CString::new(s).unwrap();
-    let (d, t, k, o) = (c(dev), c(&dir.to_string_lossy()), c(kind), c(options));
-    let r = unsafe { libc::mount(d.as_ptr(), t.as_ptr(), k.as_ptr(), flags | libc::MS_NOSUID | libc::MS_NODEV, o.as_ptr().cast()) };
-    if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
-}
-
-/// Mounts `dev` as its letter, for the person whose PC it is (writable, else read-only for a locked SD card or a CD).
+/// Mounts `dev` as its letter, for the person whose PC it is: writable, or read-only for a locked SD card, a CD, or a drive
+/// that has to stay as it is (keep.rs).
 pub fn attach(dev: &str, f: &Found, letter: char, media: &Path, uid: u32, gid: u32) -> Result<Drive, String> {
     let dir = media.join(letter.to_string());
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let ro_kind = f.kind == "iso9660";
-    let options = mount_options(f.kind, uid, gid);
-    let read_only = if !ro_kind && mount(dev, &dir, f.kind, 0, &options).is_ok() {
-        false
-    } else {
-        mount(dev, &dir, f.kind, libc::MS_RDONLY, &options).map_err(|e| {
-            let _ = std::fs::remove_dir(&dir);
-            format!("couldn't open {dev} ({}): {e}", f.kind)
-        })?;
-        true
-    };
-    Ok(Drive { letter, dev: dev.to_string(), kind: f.kind, cat: kind_of(dev), id: f.id.clone(), label: f.label.clone(), path: dir, read_only })
+    let o = keep::open(dev, f.kind, &f.id, &dir.to_string_lossy(), &mount_options(f.kind, uid, gid), false, false).map_err(|e| {
+        let _ = std::fs::remove_dir(&dir);
+        format!("couldn't open {dev} ({}): {e}", f.kind)
+    })?;
+    Ok(Drive { letter, dev: dev.to_string(), kind: f.kind, cat: kind_of(dev), id: f.id.clone(), label: f.label.clone(), path: dir, read_only: o.read_only, why: o.why })
 }
 
 pub fn detach(d: &Drive) {
@@ -386,7 +377,7 @@ pub fn list_json(drives: &[Drive]) -> String {
         .iter()
         .map(|d| {
             serde_json::json!({"letter": d.letter.to_string(), "key": format!("uuid:{}", d.id), "name": d.label, "path": d.path,
-                "device": d.dev, "fs": d.kind, "cat": d.cat, "readOnly": d.read_only})
+                "device": d.dev, "fs": d.kind, "cat": d.cat, "readOnly": d.read_only, "why": d.why})
         })
         .collect();
     serde_json::to_string_pretty(&items).unwrap_or_default() + "\n"
@@ -456,7 +447,7 @@ mod tests {
 
     #[test]
     fn a_stick_pulled_out_is_let_go() {
-        let d = |dev: &str| Drive { letter: 'D', dev: dev.into(), kind: "vfat", cat: "usb", id: "1".into(), label: "HOLIDAY".into(), path: "/run/media/chris/D".into(), read_only: false };
+        let d = |dev: &str| Drive { letter: 'D', dev: dev.into(), kind: "vfat", cat: "usb", id: "1".into(), label: "HOLIDAY".into(), path: "/run/media/chris/D".into(), read_only: false, why: String::new() };
         let mut here = vec![d("/dev/sda1"), d("/dev/sdb1"), d("/dev/sdc1")];
         let left = gone(&mut here, &["/dev/sdb1".to_string()], "sdc\n");
         assert_eq!(left, vec![d("/dev/sda1")]);

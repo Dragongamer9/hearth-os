@@ -15,7 +15,7 @@ use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::process::Command;
 
-use crate::{etc, gpt, gpu, layers, layout, slots};
+use crate::{etc, gpt, gpu, keep, layers, layout, slots};
 
 /// Set for the second hearth-init, the one started from the updated system.
 const SECOND: &str = "HEARTH_UPDATED_ROOT";
@@ -56,6 +56,13 @@ pub fn begin(say: Say) {
     if let Some(esp) = slots::partition_named("HEARTH-ESP") {
         if let Err(e) = mount(&esp, "/boot/efi", "vfat", 0, "umask=0077") {
             problem(say, &format!("couldn't open the EFI partition {esp}: {e}"));
+        }
+    }
+    // From the USB stick: this PC's own drives are locked before anything could open one.
+    if keep::at_start(Path::new("/boot/efi"), crate::crash::mounted("/boot/efi")) {
+        say("started from the USB stick: this PC's own drives and its start-up list are left as they are");
+        for l in keep::lock_others() {
+            say(&l);
         }
     }
     if let Some(dev) = slots::partition_named("HEARTH-DATA") {

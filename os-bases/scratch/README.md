@@ -294,8 +294,20 @@ Tried on this branch on Nov 29, then put on the roadmap's Later list; it waits o
 
 ## Real PCs (part 60, `devices/`)
 
-**Trying it on a PC from a USB stick** (nothing on the PC's own disk is touched; 16 GB stick or bigger, everything on the
-stick is erased):
+**Other systems' drives** (`init/src/keep.rs`, the only place a drive is opened): from the stick, every drive the PC has is locked
+(BLKROSET), one that shows up late too; only a USB drive plugged in once Hearth is on the screen can be written to. The installer
+unlocks the one drive that was picked, after it was confirmed, while it installs. Installed, a drive is opened writable only when it was
+closed properly: a Windows that's asleep (Fast Startup is that too; its other drives count as well), a dirty NTFS, an ext4 or Btrfs with a
+journal to play back, and another system's own drive open read-only, with the reason in Files (`why` in `/run/hearth/drives.json`), and
+without playing the journal back. One Hearth itself had open when the power went is its own to put right. Start-up, recovery and swap
+partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. `tests.d/73-other-systems-drives.sh`
+compares every byte of a PC's two drives and its UEFI variables. Known limits: an XFS or F2FS drive opened by hand isn't checked for how it was
+left; a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.
+
+**Trying it on a PC from a USB stick** (16 GB stick or bigger, everything on the stick is erased). The PC's own drives are locked by
+the kernel before anything else runs (`init/src/keep.rs`): files on them can be opened and copied, and nothing, root neither, can
+write to them; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (run 51671333714 and older) did **not** do
+that: they opened every drive for writing. Don't use those on a PC with something on it.
 
 1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
    It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
@@ -304,9 +316,10 @@ stick is erased):
 3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,
    **F11** or **F12** on the desktop, **Volume down** held on the ROG Ally. Pick the stick (its name, or "UEFI: ...").
    If the PC says the stick isn't allowed, turn Secure Boot off in its settings (Hearth from scratch isn't signed yet).
-4. The stick opens the installer by itself. **Don't install**: turn the PC off again, start from the stick once more and hold a
-   key (the space bar; a volume button on the ROG Ally) while it starts, and pick **Try Hearth OS from this USB stick** in the
-   start menu. The flame shows, then the desktop. Your PC's own disk is only touched if you go through the installer.
+4. The stick asks what should start. Press the Down arrow once, to **Try Hearth OS from this USB stick (nothing is installed)**, and
+   Enter. Left alone for 15 seconds the installer opens instead: it writes nothing until a drive is picked and confirmed; turn
+   the PC off to get out of it. The flame shows, then a page to make an account (on the stick), then the desktop. If the screen
+   stays black, hold the power button until the PC is off, start again and pick **Try it with safe graphics**.
    Take the stick out only after turning off.
 5. To go back: turn off, take the stick out, turn on. The PC starts what it had.
 

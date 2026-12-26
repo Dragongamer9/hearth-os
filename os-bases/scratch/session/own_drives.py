@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""A PC that has other systems on its drives, and Hearth (tests.d/73-other-systems-drives.sh). Its two drives hold a Windows that's
+asleep, a Linux that's asleep (journals to play back), start-up, swap, LVM, RAID and bcache partitions, and ones that were closed properly.
+
+  own_drives.py stick STICK NVME SATA VARS       tried from the USB stick: signed up, Files, sleep, off. Not a byte may change.
+  own_drives.py install STICK NVME SATA VARS TARGET    installed from the stick on another drive: only that one can be written to.
+  own_drives.py installed OUT DATA NVME SATA     Hearth on a drive of its own: what may be written to, and what stays read-only."""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pc import Pc, check, fails, say  # noqa: E402
+
+HOW, A = sys.argv[1], sys.argv[2:]
+STICK = 'Hearth is running from the USB stick'
+GL = os.path.exists('/dev/dri/renderD128')
+PASSWORD = 'quietriver42'
+
+
+def own(nvme, sata):
+    """The PC's own two drives."""
+    return (['-drive', 'file=%s,format=raw,if=none,id=n1,cache=writethrough' % nvme, '-device', 'nvme,serial=PCNVME,drive=n1,bootindex=5'] if nvme else []) + [
+        '-drive', 'file=%s,format=raw,if=none,id=s1,cache=writethrough' % sata, '-device', 'ide-hd,drive=s1,serial=PCSATA,bootindex=6']
+
+
+def stick(img, vars_):
+    return ['-global', 'ICH9-LPC.disable_s3=0', '-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + vars_,
+            '-device', 'qemu-xhci,id=xhci', '-drive', 'file=%s,format=raw,if=none,id=u1' % img, '-device', 'usb-storage,bus=xhci.0,drive=u1,serial=HEARTHSTICK,removable=on,bootindex=0', '-no-reboot']
+
+
+def finish(pc):
+    if pc.p.poll() is None:
+        for f in ('hearth-init.log', 'drives.log', 'login.log'):
+            print('\n===== ' + f + '\n' + pc.run('tail -n 60 /run/log/' + f)[0][-6000:], flush=True)
+        pc.p.kill()
+        pc.p.wait()
+    elif fails:
+        print(pc.console()[-5000:])
+    print('own_drives %s: %s' % (HOW, 'everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
+    sys.exit(1 if fails else 0)
+
+
+def must(pc, what, good, more=''):
+    if not check(what, good, more):
+        if pc.p.poll() is None:
+            pc.picture('hearth-scratch-own-%s-stuck' % HOW)
+        finish(pc)
+
+
+def off(pc):
+    pc.run('sync; (sleep 1; poweroff) &')
+    try:
+        pc.p.wait(120)
+        check('it turns off', True)
+    except subprocess.TimeoutExpired:
+        check('it turns off', False)
+
+
+def pick(pc, downs, name):
+    """hearth-boot's menu, which the stick always shows."""
+    must(pc, 'the stick asks what should start, with nothing held', pc.said('what should start', 90), pc.console()[-1500:])
+    time.sleep(1.5)
+    for _ in range(abs(downs)):
+        pc.serial('\x1b[B' if downs > 0 else '\x1b[A')
+        time.sleep(0.6)
+    pc.serial('\r')
+    must(pc, '"%s" is picked' % name, pc.said('picked: ' + name, 20), pc.console()[-1500:])
+
+
+def drives(pc):
+    t = pc.run('cat /run/hearth/drives.json')[0]
+    try:
+        return json.loads(t)
+    except ValueError:
+        return []
+
+
+def table(pc):
+    for l in ['%-16s %-6s %-9s %s %s' % (d['device'], d['fs'], d['name'], 'read-only' if d['readOnly'] else 'WRITABLE', d['why']) for d in drives(pc)]:
+        say('  ' + l)
+    return {d['name'] or d['fs'] + ' on ' + d['device'][5:]: d for d in drives(pc)}
+
+
+def nothing_started(pc):
+    t = pc.run('cat /proc/swaps | tail -n +2; ls /sys/block')[0]
+    check('no swap, LVM, RAID or bcache of the PC\'s was started', not re.search(r'nvme|/dev/sd|^(md|dm-|bcache)', t, re.M), t)
+    t = pc.run('cat /proc/self/mountinfo')[0]
+    check('its start-up partition isn\'t open', 'WINESP' not in t and 'nvme0n1p1 ' not in t, t)
+
+
+def try_stick():
+    img, nvme, sata, vars_ = A
+    # Once to the menu and off: the firmware has written down what it found in this PC, before the variables are compared.
+    pc = Pc('first', stick(img, vars_) + own(nvme, sata), [], gl=GL, memory=6144, typed=True)
+    pick(pc, -1, 'Turn off')
+    pc.p.wait(60)
+    subprocess.run(['cp', vars_, vars_ + '.before'], check=True)
+
+    pc = Pc('try', stick(img, vars_) + own(nvme, sata), [], gl=GL, memory=6144, typed=True)
+    pick(pc, 1, 'Try Hearth OS from this USB stick')
+    must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
+    must(pc, 'the first start\'s page is on the screen, not the installer', pc.until('[ -e /run/hearth/started-ok ] && ls /run/user/*/hearth-greeter-ready', 200), pc.run('tail -20 /run/log/login.log')[0])
+    check('it knows it runs from the stick', pc.run('cat /run/hearth/from-stick')[1] == 0)
+    t = pc.run('for d in nvme0n1 $(cd /sys/block && ls -d sd*); do echo "$d $(cat /sys/block/$d/ro) $(cat /sys/block/$d/device/vendor /sys/block/$d/device/model 2>/dev/null | tr "\\n" " ") $(readlink -f /sys/block/$d | grep -c /usb)"; done; cat /run/hearth/locked-drives')[0]
+    say(t.replace('\n', ' | '))
+    ro = {l.split()[0]: (l.split()[1], l.split()[-1]) for l in t.split('\n') if len(l.split()) > 2}
+    check('both of the PC\'s drives are locked by the kernel, and the stick isn\'t', len(ro) == 3 and all(r == ('0' if usb == '1' else '1') for r, usb in ro.values()), t)
+    disk = [d for d, (r, usb) in ro.items() if usb == '0' and d.startswith('sd')][0]
+    for what, cmd in (('a whole drive', 'dd if=/dev/zero of=/dev/nvme0n1 bs=4096 count=1 conv=fsync'), ('a partition', 'dd if=/dev/zero of=/dev/%s2 bs=4096 count=1 conv=fsync' % disk),
+                      ('erasing', 'blkdiscard -f /dev/nvme0n1'), ('swap', 'swapon /dev/nvme0n1p6'), ('a file system, opened for writing', 'mkdir -p /run/x; mount -t ext4 -o rw /dev/%s2 /run/x && touch /run/x/y' % disk),
+                      ('the start-up list', 'printf "\\007\\000\\000\\000x" > /sys/firmware/efi/efivars/HearthTest-8be4df61-93ca-11d2-aa0d-00e098032b8c')):
+        c = pc.run(cmd)
+        check('root can\'t write either: ' + what, c[1] != 0, c)
+    pc.run('umount /run/x')
+
+    pc.type('Sam Test')
+    pc.key('ret', 'ret')
+    pc.type(PASSWORD)
+    pc.key('ret')
+    pc.type(PASSWORD)
+    time.sleep(1)
+    pc.key('ret')
+    must(pc, 'signed up, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 200), pc.run('tail -20 /run/log/login.log')[0])
+    time.sleep(12)
+    me = pc.run('sed -n "s/^\\([^:]*\\):x:1000:.*/\\1/p" /etc/passwd')[0]
+    d = table(pc)
+    check('all six drives with files are there, read-only, and it says why', len(d) == 6 and all(x['readOnly'] and x['why'] == STICK for x in d.values()), d)
+    nothing_started(pc)
+    # Every file on them read, as the person would, and written to, as nobody can.
+    t = pc.run('for d in /run/media/%s/*; do find $d -type f -exec cat {} + > /dev/null 2>&1; ls -laR $d > /dev/null; touch $d/new && echo "WROTE $d"; rm -rf $d/hello.txt; [ -e $d/hello.txt ] || echo "GONE $d"; done; sync' % me, 120)
+    check('files on them can be read, not written or deleted', 'WROTE' not in t[0] and 'GONE' not in t[0], t[0])
+    e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus HOME=/home/%s; for v in PATH WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_DATA_DIRS LANG; do x=$(tr "\\0" "\\n" < /proc/$(pgrep -x quickshell | head -1)/environ | grep "^$v="); [ -z "$x" ] || export "$x"; done; ' % me
+    as_me = lambda c: "timeout -k 3 50 su -s /bin/sh -c '%s' %s" % ((e + c).replace("'", "'\\''"), me)
+    # Closed and opened by hand (what Files and Settings do): the same rules.
+    for name, x in d.items():
+        a = pc.run('udisksctl unmount -b %s' % x['device'])
+        b = pc.run('udisksctl mount -b %s; grep %s /proc/self/mountinfo' % (x['device'], x['device']))
+        check('%s closed and opened again by hand: read-only' % name, a[1] == 0 and re.search(r' ro,', b[0]) and not re.search(r' - \S+ \S+ rw', b[0]), (a, b))
+    pc.key('esc')
+    pc.run(as_me('setsid /usr/bin/hearth-files-app "%s" >/tmp/files.log 2>&1 &' % d.get('GAMES', {}).get('path', '')))
+    time.sleep(12)
+    pc.picture('hearth-scratch-own-files', close=True)
+    check('Files has the drive open and says it\'s read-only, and why', pc.shows('hello') and pc.shows('read-only', 'USB stick'), pc.words[:500])
+
+    for n in (1, 2):
+        pc.run('(sleep 1; loginctl suspend) &')
+        end, slept = time.time() + 60, False
+        while time.time() < end and not slept:
+            slept = 'suspended' in pc.monitor('info status', 0.4)
+            time.sleep(0.5)
+        check('sleep %d: it sleeps' % n, slept)
+        time.sleep(3)
+        pc.monitor('system_wakeup')
+        time.sleep(6)
+        must(pc, 'and wakes up', pc.until('true', 60) or pc.listen())
+        check('the drives are still locked', pc.run('cat /sys/block/nvme0n1/ro /sys/block/%s/ro | tr -d "\\n"' % disk)[0] == '11')
+    t = pc.run('dmesg | grep -iE "write to read-only|recovery|replay"')[0]
+    check('the kernel never tried to write to one', 'write to read-only' not in t, t)
+    # A USB drive that's plugged in now is there to be used.
+    open('later.img', 'wb').truncate(64 << 20)
+    subprocess.run(['mkfs.vfat', '-n', 'LATER', 'later.img'], check=True, stdout=subprocess.DEVNULL)
+    pc.monitor('drive_add 0 file=later.img,format=raw,if=none,id=u2', 1)
+    pc.monitor('device_add usb-storage,bus=xhci.0,drive=u2,id=later,removable=on', 1)
+    pc.until('grep -q LATER /run/hearth/drives.json', 20)
+    x = table(pc).get('LATER', {})
+    check('a stick plugged in later can be written to', x and not x['readOnly'] and pc.run('echo hi > %s/hi.txt && sync' % x['path'])[1] == 0, x)
+    pc.run('for d in /run/media/%s/*; do fuser -k $d; done 2>/dev/null; pkill -f hearth-files-app' % me)
+    off(pc)
+    finish(pc)
+
+
+def install():
+    img, nvme, sata, vars_, target = A
+    pc = Pc('put', stick(img, vars_) + own(nvme, sata) + ['-drive', 'file=%s,format=raw,if=none,id=t,discard=unmap' % target, '-device', 'virtio-blk-pci,drive=t,serial=TARGET'], [], gl=False, memory=4096, typed=True)
+    must(pc, 'the stick asks what should start', pc.said('what should start', 90))
+    must(pc, 'left alone, the installer starts by itself', pc.listen() and pc.until('grep -q installer /run/hearth/started-ok', 150), pc.console()[-3000:])
+    check('nothing was picked for them but installing', 'picked: Install Hearth OS' in pc.console())
+    check('no drive is open while it asks', pc.run('grep /run/media/ /proc/self/mountinfo')[1] != 0)
+    got = json.loads(pc.run('hearth-install disks')[0])
+    own_ = {x['dev'] for x in got['disks'] if not x['live']}
+    say('drives it offers: ' + ', '.join(sorted(own_)))
+    check('every drive can be picked', len(own_) == 3 and '/dev/vda' in own_ and '/dev/nvme0n1' in own_, own_)
+    check('all of them are locked until one is', pc.run('for d in %s; do cat /sys/block/$d/ro; done | sort -u | tr -d "\\n"' % ' '.join(x[5:] for x in own_))[0] == '1')
+    plan = {'mode': 'whole', 'disk': '/dev/vda', 'id': [x['id'] for x in got['disks'] if x['dev'] == '/dev/vda'][0], 'user': {'name': 'sam', 'full': 'Sam', 'password': PASSWORD}, 'hostname': 'sams-pc', 'timezone': 'America/Chicago', 'keyboard': {'layout': 'us'}, 'signin': 'start'}
+    others = ' '.join(x[5:] for x in own_ if x != '/dev/vda')
+    pc.run("cat > /run/plan.json <<'E'\n%s\nE\nsed 's/|TARGET|/|ANOTHER|/' /run/plan.json > /run/wrong.json" % json.dumps(plan))
+    t = pc.run('hearth-install run < /run/wrong.json; cat /sys/block/vda/ro')
+    check('a plan for another drive unlocks nothing', "isn't the one you picked" in t[0] and t[0].endswith('1'), t)
+    t = pc.run('(while :; do for d in %s; do cat /sys/block/$d/ro; done; cat /sys/block/vda/ro | sed s/^/T/; sleep 0.5; done > /run/seen) & w=$!; hearth-install run < /run/plan.json | tail -3; kill $w; sort /run/seen | uniq -c' % others, 900)
+    check('it installs', '"disk":"/dev/vda"' in t[0], t[0][-1500:])
+    check('its start-up entry is in the PC\'s list', '"entry":true' in t[0], t[0][-800:])
+    check('the picked drive was unlocked, and the others never were', re.search(r'\d T0', t[0]) and not re.search(r'\d 0$', t[0], re.M), t[0][-400:])
+    check('and it\'s locked again after', pc.run('cat /sys/block/vda/ro')[0] == '1')
+    off(pc)
+    finish(pc)
+
+
+def installed():
+    out, data, nvme, sata = A
+    line = 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'
+    start = lambda tag, n, s: Pc(tag, ['-kernel', out + '/bzImage', '-initrd', out + '/initramfs.cpio.gz', '-append', line, '-no-reboot'] + own(n, s), [data], gl=False, memory=6144, typed=True)
+    pc = start('own1', nvme, sata)
+    must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
+    pc.until('[ $(grep -c device /run/hearth/drives.json) = 6 ]', 60)
+    d = table(pc)
+    nothing_started(pc)
+    ntfs = [x for x in drives(pc) if x['fs'] == 'ntfs3']
+    check('Windows is asleep: both of its drives are read-only', len(ntfs) == 2 and all(x['readOnly'] and 'Windows is asleep' in x['why'] for x in ntfs), ntfs)
+    for n in ('LINUX', 'BTRFS'):
+        check('%s, which wasn\'t closed: read-only, its journal left alone' % n, n in d and d[n]['readOnly'] and "another system didn't close it" in d[n]['why'], d.get(n))
+    free = [x for x in drives(pc) if x['name'] == 'GAMES' or x['fs'] == 'exfat']
+    check('GAMES and the shared drive, closed properly: can be written to', len(free) == 2 and not any(x['readOnly'] for x in free), d)
+    # The power goes while GAMES is being written to: it's Hearth's own to put right.
+    if 'GAMES' in d:
+        pc.run('echo one > %s/kept.txt; sync; (while :; do date >> %s/busy.txt; sync; done) & sleep 3' % (d['GAMES']['path'], d['GAMES']['path']))
+    pc.p.kill()
+    pc.p.wait()
+    pc = start('own2', None, sata)
+    must(pc, 'it starts after the power went', pc.listen(), pc.console()[-3000:])
+    pc.until('[ $(grep -c device /run/hearth/drives.json) = 3 ]', 60)
+    d = table(pc)
+    x = d.get('GAMES')
+    check('GAMES, which Hearth itself had open, can be written to again', x and not x['readOnly'] and pc.run('cat %s/kept.txt' % x['path'])[0] == 'one', x)
+    ntfs = [x for x in drives(pc) if x['fs'] == 'ntfs3']
+    check('without a sleeping Windows, its other drive can be written to', len(ntfs) == 1 and not ntfs[0]['readOnly'] and pc.run('echo hi > %s/hi.txt && sync' % ntfs[0]['path'])[1] == 0, ntfs)
+    off(pc)
+    finish(pc)
+
+
+{'stick': try_stick, 'install': install, 'installed': installed}[HOW]()

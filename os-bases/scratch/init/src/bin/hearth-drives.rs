@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use hearth_init::drives::{self, Drive, Letters};
-use hearth_init::etc;
+use hearth_init::{etc, keep};
 
 /// Whose drives they are: the person signed in at this PC's screen; until somebody is, this PC's first person. While the
 /// one before is still signed in too, they stay theirs.
@@ -29,7 +29,20 @@ fn stand_in() -> etc::Person {
     etc::Person { name: "hearth".into(), uid: 1000, gid: 1000 }
 }
 
+fn cmdline_has(word: &str) -> bool {
+    std::fs::read_to_string("/proc/cmdline").unwrap_or_default().split_whitespace().any(|w| w == word)
+}
+
 fn main() {
+    // From the USB stick this PC's own drives are locked first (keep.rs). While the installer is up nothing is opened at all.
+    if cmdline_has("hearth.installer=1") {
+        loop {
+            for l in keep::lock_others() {
+                println!("[hearth-drives] {l}");
+            }
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+    }
     let once = std::env::args().nth(1).as_deref() == Some("once");
     let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
     // The test's update disk is read by hearth-update itself.
@@ -68,6 +81,9 @@ fn main() {
             if let Some(s) = said {
                 println!("[hearth-drives] {s}");
             }
+        }
+        for l in keep::lock_others() {
+            println!("[hearth-drives] {l}");
         }
         let busy = std::fs::read_to_string(drives::BUSY).unwrap_or_default();
         let found = drives::candidates(&skip);
@@ -108,7 +124,7 @@ fn main() {
                 continue;
             }
             blank.retain(|(d, _)| d != dev);
-            let Some(f) = drives::read_start(dev).as_deref().and_then(drives::probe) else {
+            let Some(f) = drives::read_start(dev).as_deref().and_then(drives::probe).filter(|_| !keep::not_for_people(dev)) else {
                 blank.push((dev.clone(), written));
                 continue;
             };
@@ -126,7 +142,7 @@ fn main() {
                 Ok(d) => {
                     let place = d.path.display().to_string();
                     changed |= letters.assign(&key, &name, &place, cat).1 || had.is_none();
-                    println!("[hearth-drives] {name} ({letter}:) opened{}{}", if d.read_only { ", read-only" } else { "" }, if had.is_some() { ", the letter it had before" } else { "" });
+                    println!("[hearth-drives] {name} ({letter}:) opened{}{}", match (d.read_only, d.why.as_str()) { (false, _) => String::new(), (_, "") => ", read-only".into(), (_, w) => format!(", read-only: {w}") }, if had.is_some() { ", the letter it had before" } else { "" });
                     here.push(d);
                 }
                 Err(e) => {
