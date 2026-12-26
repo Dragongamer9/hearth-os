@@ -1,0 +1,13 @@
+[Unit]
+Description=UPS: turns this PC off cleanly when the battery is low
+After=nut-server.service
+ConditionPathExists=/etc/nut/upsmon.conf
+
+[Service]
+ExecStart=/usr/sbin/upsmon -F
+ExecReload=/usr/sbin/upsmon -c reload
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

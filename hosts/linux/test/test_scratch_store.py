@@ -1,5 +1,6 @@
 """The Hearth Store's side of Hearth from scratch, where there's no apt and no dpkg (os-bases/scratch/apps/STORE.md): what the
 helpers say and do there, and that Hearth OS on Debian keeps doing what it did."""
+import hashlib
 import importlib.machinery
 import importlib.util
 import io
@@ -185,6 +186,66 @@ class Lists(unittest.TestCase):
         self.assertFalse(m.fits('1.18', 'scratch'))
         with mock.patch.dict(os.environ, {'HEARTH_ALSO_FOR': os.path.join(SCRATCH, 'apps/also-for.json')}):
             self.assertTrue(m.fits('1.18', 'scratch') and m.fits('scratch', 'scratch') and not m.fits('2.0', 'scratch'))
+
+
+    def test_a_helper_marked_for_it_fits_there_and_debian_doesnt_care(self):
+        m = load('os/system_files/usr/libexec/hearth/hearth-system-part', 'part')
+        self.assertEqual(m.runs_here({'os': '1.19', 'runsOn': {'scratch': 1}}), '')
+        with mock.patch.dict(os.environ, {'HEARTH_ALSO_FOR': os.path.join(SCRATCH, 'apps/also-for.json')}):
+            self.assertEqual(m.runs_here({'os': '1.19', 'runsOn': {'scratch': 1}}), 'scratch')
+            for no in ({}, {'runsOn': {'scratch': 99}}, {'runsOn': {'scratch': 'x'}}, {'runsOn': {'other': 1}}, {'runsOn': 1}):
+                self.assertEqual(m.runs_here(no), '', no)
+
+
+class RunsOn(unittest.TestCase):
+    """tools/store-runs-on.py: which updates are marked for Hearth from scratch."""
+
+    def setUp(self):
+        self.m = load('tools/store-runs-on.py', 'runs_on')
+        self.system, self.also = self.m.rules()
+        self.t = tempfile.TemporaryDirectory()
+        self.addCleanup(self.t.cleanup)
+
+    def copy(self, code='int main(void){return 0;}', name='app', *flags):
+        """A program made here and packed as a part."""
+        d = os.path.join(self.t.name, 'copy')
+        shutil.rmtree(d, ignore_errors=True)
+        os.mkdir(d)
+        subprocess.run(['gcc', '-x', 'c', '-', '-o', os.path.join(d, name), *flags], input=code.encode(), check=True)
+        f = os.path.join(self.t.name, 'f.tar.gz')
+        with tarfile.open(f, 'w:gz') as t:
+            t.add(d, '.')
+        return d, f
+
+    def test_its_numbers_agree(self):
+        self.assertEqual(self.also['runs'], {'scratch': self.system['base']})
+        self.assertIn('libc.so.6', self.system['libs'])
+
+    def test_what_stands_in_the_way(self):
+        d, _ = self.copy()
+        self.assertEqual(self.m.look(d, 'x', {**self.system, 'libs': ['libc.so.6']}, self.also), [])
+        self.assertIn('asks for libc.so.6', self.m.look(d, 'x', {**self.system, 'libs': []}, self.also)[0])
+        self.assertIn('GLIBC', self.m.look(d, 'x', {**self.system, 'glibc': '2.1'}, self.also)[0])
+        self.assertIn("isn't for", self.m.look(d, 'hearth-session', self.system, self.also)[0])
+        self.assertIn("doesn't know", self.m.look(d, 'mantel', self.system, self.also)[0])
+
+    def test_only_whats_new_and_right_is_marked(self):
+        _, f = self.copy()
+        sha = hashlib.sha256(open(f, 'rb').read()).hexdigest()
+        part = lambda i, **k: {'id': i, 'name': i, 'part': {'id': i, 'version': '1', 'os': '1.18', 'path': 'app', 'url': 'https://x/f', 'sha256': sha, **k}}
+        before = {'apps': [part('old')]}
+        lst = {'serial': 1, 'apps': [part('old'), part('new'), part('hearth-session', runsOn={'scratch': 1}), part('other', sha256='0' * 64)]}
+        said = self.m.mark(lst, before, {**self.system, 'libs': ['libc.so.6']}, self.also, lambda _u, to: shutil.copy(f, to))
+        self.assertEqual([a['part'].get('runsOn') for a in lst['apps']], [None, {'scratch': self.system['base']}, None, None])
+        self.assertEqual(len(said), 3)
+        check = load('tools/store-check.py', 'store_check')
+        self.assertEqual(check.problems(lst), [])
+        lst['apps'][1]['part']['runsOn'] = {'scratch': '1'}
+        self.assertEqual(len(check.problems(lst)), 1)
+
+    def test_every_send_marks_before_the_list_is_checked(self):
+        w = open(os.path.join(ROOT, '.github/workflows/quick-update.yml'), encoding='utf-8').read()
+        self.assertEqual(w.count('tools/store-runs-on.py" mark catalog.json'), w.count('tools/store-check.py" catalog.json'))
 
 
 class HomeServer(unittest.TestCase):

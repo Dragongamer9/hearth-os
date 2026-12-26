@@ -87,6 +87,8 @@ def problems(lst, built=None):
                 out.append(f"{who}'s quick update needs an id, version, os, path, url and sha256")
             elif not (part["url"].startswith("https://") and re.fullmatch(r"[0-9a-f]{64}", part["sha256"]) and ".." not in part["path"].split("/")):
                 out.append(f"{who}'s quick update needs an https link, a 64-character SHA-256 and a path inside it")
+            elif "runsOn" in part and not (isinstance(part["runsOn"], dict) and part["runsOn"] and all(re.fullmatch(r"[a-z][a-z0-9-]{0,31}", k) and isinstance(n, int) and not isinstance(n, bool) and n > 0 for k, n in part["runsOn"].items())):
+                out.append(f"{who}'s \"runsOn\" has to say which systems, each with a whole number (tools/store-runs-on.py writes it)")
         deb = a.get("deb")
         if deb is not None:
             import re

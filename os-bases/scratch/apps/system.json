@@ -1,0 +1,8 @@
+{
+ "_comment": "What Hearth from scratch promises an update from the Store, whatever changes in the system: this glibc and these libraries at least. An update that asks for no more is marked for it when it's sent (tools/store-runs-on.py, os-bases/scratch/OUT.md); tests.d/53-store-promises.sh keeps the system to it. New libraries are added here. Taking one away: base + 1, and the same number in also-for.json's \"runs\".",
+ "base": 1,
+ "glibc": "2.39",
+ "glibcxx": "3.4.33",
+ "cxxabi": "1.3.15",
+ "libs": ["libc.so.6", "libm.so.6", "libgcc_s.so.1"]
+}

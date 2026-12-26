@@ -9,6 +9,7 @@ store-parts  every one of Hearth's apps in the live list: got and opened; Update
 store-claude Claude Desktop from Anthropic, its sign-in page, its sandbox, its link, its daily update, Claude Code, Hearth Helper; removed
 store-bad    a program that stops the PC dead whenever it's used: the PC starts, and leaves it off by the third start; taken away,
              everything else as it was, across restarts and with another system under it"""
+import base64
 import json
 import os
 import subprocess
@@ -169,6 +170,53 @@ def electron(d):
             root(d, 'pkill -u chris -f squashfs-root')
         d.check('with its window', seen, pc.words[:300])
         root(d, 'pkill -u chris -f mount_')
+
+
+def store_open(d):
+    """An app opened from the Store right after Get, and the Store closed at once ("failed to start", twice, Dec 25). First what does it:
+    whatever started the app ends, and what's left in its group is ended with it. Then the Store itself."""
+    pc = d.pc
+    f = d.HOME + '/.local/share/hearth/store/apps/command-center'
+    if not page(d, 'command-center', 'command-center') or not main_button(d, 'ls -A %s | grep -q .' % f):
+        return
+    if not d.check('the AI Command Center is got', pc.until('ls %s/*.AppImage' % f, 400, 5), root(d, 'ls -la %s' % f)[0]):
+        return
+    time.sleep(8)
+    run = 'pgrep -u chris -f mount_.*type=renderer'
+    own = ('New chat', 'Reverse Eng', 'Habitat', 'Agent Desktop')
+
+    def shown(name):
+        for _ in range(8):
+            time.sleep(6)
+            pc.see('pages/cc')
+            if pc.shows(*own) or pc.shows('failed to start'):
+                break
+        d.shot(name)
+        good = pc.shows(*own) and not pc.shows('failed to start')
+        said = pc.words[:300]
+        root(d, 'pkill -u chris -f mount_; sleep 5')
+        return good, said
+    # what did it, and what it takes: the same app from a service that ends as soon as its page is being made
+    for name, first in (('same-group', ''), ('own-group', 'setsid ')):
+        words = '#!/bin/sh\n%s%s/*.AppImage --ozone-platform=x11 >/tmp/cc-%s.log 2>&1 &\nuntil pgrep -f mount_.*type=renderer >/dev/null; do sleep 0.1; done\n' % (first, f, name)
+        root(d, 'echo %s | base64 -d > /tmp/open-%s; chmod 755 /tmp/open-%s; rm -f /tmp/cc-%s.log' % (base64.b64encode(words.encode()).decode(), name, name, name))
+        d.session('systemd-run --user --quiet /tmp/open-' + name, 20)
+        good, said = shown('opened-by-one-that-ends-' + name)
+        d.say('opened by something that ends at once, %s: %s | %s' % (name, 'its window is there' if good else 'NO window', said[:160]))
+        if name == 'own-group':
+            d.check('in its own group an app outlives what opened it', good, said + root(d, 'tail -5 /tmp/cc-%s.log' % name)[0])
+    # the Store: Open, and closed the moment the app is on its way
+    for how, end in (('closed', None), ('ended', 'pkill -u chris hearth-store-app')):
+        root(d, 'pkill -u chris hearth-store-app; sleep 2')
+        if not page(d, 'command-center', 'command-center-' + how) or not main_button(d, run):
+            return
+        if end:
+            root(d, end)
+        else:
+            pc.key('alt-f4')      # as anybody would
+            d.check('the Store is closed', pc.until('! pgrep -u chris hearth-store-app', 8, 1))
+        good, said = shown('store-' + how)
+        d.check('the Store %s right after Open: the app is there' % how, good, said)
 
 
 def others(d):
@@ -506,4 +554,4 @@ mount --bind /tmp/extras.json /usr/share/hearth/store/extras.json''')
 def run(day):
     d = Day(day)
     import home_day
-    {**home_day.PARTS, 'store': store, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)
+    {**home_day.PARTS, 'store': store, 'store-open': store_open, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)
