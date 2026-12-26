@@ -63,6 +63,15 @@ class RecoveryNextStart(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('error: No GRUB menu found', out)
 
+    def test_hearth_from_scratch_says_it_cant_and_both_settings_apps_grey_it_out(self):
+        with mock.patch.object(self.ha.shutil, 'which', side_effect=lambda n: '/bin/' + n if n == 'hearth-update' else None):
+            code, out, calls = self.run_main(['hearth-admin', 'recovery-next-start'])
+        self.assertEqual((code, calls), (1, []))
+        self.assertIn('no Recovery menu', out)
+        hosts = ADMIN.parents[5] / 'hosts'
+        for f in ('linux/desktop/shell/hearth-settings-values', 'linux/desktop/shell/SetCategory.qml', 'hearth-ui/apps/settings/src/cats/sections.rs'):
+            self.assertIn('safe_start_off', (hosts / f).read_text(), f)
+
     def test_takes_no_arguments(self):
         code, _, calls = self.run_main(['hearth-admin', 'recovery-next-start', '--show'])
         self.assertNotEqual(code, 0)

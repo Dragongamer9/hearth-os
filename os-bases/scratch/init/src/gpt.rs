@@ -152,6 +152,11 @@ impl Gpt {
         Gpt::read_at(f, sector, total, 1).or_else(|e| Gpt::read_at(f, sector, total, total - 1).map_err(|_| e))
     }
 
+    /// Whether both copies of the table are whole and say the same. After a power cut between the two they don't.
+    pub fn both_same(&self, f: &File) -> bool {
+        [1, self.total - 1].iter().all(|at| Gpt::read_at(f, self.sector, self.total, *at).is_ok_and(|g| g.entries == self.entries))
+    }
+
     fn slot(&self, i: usize) -> &[u8] {
         &self.entries[i * ENTRY..(i + 1) * ENTRY]
     }
@@ -224,6 +229,18 @@ impl Gpt {
         for (j, c) in name.encode_utf16().take(36).enumerate() {
             e[j * 2..j * 2 + 2].copy_from_slice(&c.to_le_bytes());
         }
+    }
+
+    /// Gives a partition another last sector; where it starts, its number and all else stay. Refuses one that would touch another.
+    pub fn ends_at(&mut self, number: u32, last: u64) -> std::io::Result<Part> {
+        let parts = self.parts();
+        let Some(p) = parts.iter().find(|p| p.number == number) else { return bad("that partition isn't there") };
+        if last <= p.first || last > self.last_usable || parts.iter().any(|o| o.number != number && p.first <= o.last && last >= o.first) {
+            return bad("that part of the disk is in use");
+        }
+        let i = (number as usize - 1) * ENTRY;
+        self.entries[i + 40..i + 48].copy_from_slice(&last.to_le_bytes());
+        Ok(Part { last, ..p.clone() })
     }
 
     /// Takes one partition out of the table.
@@ -431,6 +448,28 @@ mod tests {
         assert_eq!(g.parts()[1].sectors(), n);
         assert_eq!(g.grow_last(2), None, "done once");
         std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn copies_that_differ_are_noticed_and_written_again() {
+        let (path, f) = image("copies", 64);
+        let mut g = Gpt::new(512, 64 << 20).unwrap();
+        g.add(2048, 2048, ESP, new_guid().unwrap(), "one").unwrap();
+        g.write(&f, true).unwrap();
+        assert!(g.both_same(&f));
+        // the power went after the spare copy was written, before the main one
+        let mut main = vec![0u8; 34 * 512];
+        f.read_exact_at(&mut main, 0).unwrap();
+        let mut more = Gpt::read(&f).unwrap();
+        more.add(4096, 2048, ESP, new_guid().unwrap(), "two").unwrap();
+        more.write(&f, false).unwrap();
+        f.write_all_at(&main, 0).unwrap();
+        let now = Gpt::read(&f).unwrap();
+        assert_eq!(now.parts().len(), 1);
+        assert!(!now.both_same(&f));
+        now.write(&f, false).unwrap();
+        assert!(now.both_same(&f));
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

@@ -134,22 +134,24 @@ class Offered(unittest.TestCase):
         by_itself = q[q.index('id: chk'):q.index('id: act')]
         self.assertIn('bp.waiting = true;', by_itself)
         self.assertNotIn('shown = true', by_itself)
-        self.assertRegex(q, r'Timer \{ interval: 4000; running: bp\.waiting && !bp\.shown && SettingsNav\.calm;')
+        self.assertRegex(q, r'Timer \{ interval: 4000; running: bp\.waiting && !bp\.shown && SettingsNav\.calm && !SettingsNav\.tourDue;')
         self.assertIn('if (aside && shown && !opened && !busy) { shown = false; waiting = true; }', q)
         pad = self.read('hosts/linux/desktop/shell/Pad.qml')
         self.assertIn('readonly property bool keysContext: SettingsNav.browserPickShown ||', pad)
 
     def test_the_first_questions_come_one_after_another(self):
-        """How do you want your desktop, then the browser, then what's new: each waits for the one before and for no window open."""
+        """How do you want your desktop, then the tour, then the browser, then what's new: each waits for the one before and for no window open."""
         nav = self.read('hosts/linux/desktop/shell/SettingsNav.qml')
         self.assertIn('readonly property bool calm: !firstStartDue && !browserPickShown && !welcomeShown && !menuKeys && !windowsOpen', nav)
-        self.assertIn('value: firstStart.due || firstStart.shown', self.read('hosts/linux/desktop/shell/shell.qml'))
+        self.assertIn('value: !ScreenLayout.loaded || !Settings.loaded || firstStart.due || firstStart.shown', self.read('hosts/linux/desktop/shell/shell.qml'))
         w = self.read('hosts/linux/desktop/shell/Welcome.qml')
-        self.assertIn('running: wl.waiting && !wl.shown && SettingsNav.calm && !SettingsNav.browserPickWaiting;', w)
+        self.assertIn('running: wl.waiting && !wl.shown && SettingsNav.calm && !SettingsNav.tourDue && !SettingsNav.browserPickWaiting;', w)
         by_itself = w[w.index('function maybe()'):w.index('function close()')]
         self.assertEqual(by_itself.count('shown = true'), 1, 'only the timer that waits for a calm moment opens it')
-        start = self.read('hosts/linux/desktop/labwc/autostart')
-        self.assertLess(start.index('call screen firstStartDue'), start.index('hearth-tools --app welcome --first-run'))
+        tour = self.read('hosts/linux/desktop/shell/FirstTour.qml')
+        self.assertIn('running: tour.waiting && SettingsNav.calm', tour)
+        self.assertEqual(tour.count('execDetached'), 1)
+        self.assertNotIn('hearth-tools --app welcome', self.read('hosts/linux/desktop/labwc/autostart'), 'Mantel starts it, nobody else')
 
     def test_everywhere_with_the_red_note(self):
         for f in ('hosts/linux/desktop/shell/SetBrowser.qml', 'hosts/linux/desktop/shell/BrowserPick.qml', 'ui/index.html'):

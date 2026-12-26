@@ -1,4 +1,4 @@
-//! Welcome & Tips: the first-run tour (shown once per account: Desktop Mode's autostart runs
+//! Welcome & Tips: the first-run tour (shown once per account: Mantel's FirstTour.qml runs
 //! `hearth-tools --app welcome --first-run`, which does nothing once you've seen it) and the searchable help,
 //! which is ui/help.json, made from the website's docs at build time (build.rs, tools/build-docs.py).
 

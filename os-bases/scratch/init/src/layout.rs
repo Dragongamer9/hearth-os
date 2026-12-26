@@ -146,7 +146,9 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     if people.is_empty() {
         people.push(crate::etc::Person { name: "hearth".into(), uid: 1000, gid: 1000 });
     }
-    for p in &people {
+    // On another partition (home.rs): then nothing there is made or changed here, and without it there's nothing to make.
+    let elsewhere = if matches!(kept, Kept::Disk(_)) { crate::home::setup("/data/home", &people, &mut said) } else { None };
+    for p in people.iter().filter(|_| elsewhere.is_none()) {
         let home = Path::new("/data/home").join(&p.name);
         let new = !home.exists();
         said.extend(person_folders(&home));
@@ -165,11 +167,20 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     if !mount("/data/programdata", "/var/lib", "", libc::MS_BIND) {
         said.push("couldn't put ProgramData at /var/lib".into());
     }
-    // Users in Linux's own place too (/home), for programs that look there.
-    if !mount("/data/home", "/home", "", libc::MS_BIND) {
+    if elsewhere == Some(true) {
+        crate::home::apps(&mut said);
+    }
+    // Users in Linux's own place too (/home), for programs that look there (with what lies over it: home.rs).
+    if !mount("/data/home", "/home", "", libc::MS_BIND | libc::MS_REC) {
         said.push("couldn't put Users at /home".into());
     }
     if let (Kept::Disk(_), Some(free)) = (&kept, free_bytes("/data")) {
+        if free < 1 << 30 {
+            said.push(format!("DISK-NEARLY-FULL: {} MB left for your files", free >> 20));
+            let _ = std::fs::write("/run/hearth/disk-nearly-full", format!("{free}\n"));
+        }
+    }
+    if let (Some(true), Some(free)) = (elsewhere, free_bytes("/data/home")) {
         if free < 1 << 30 {
             said.push(format!("DISK-NEARLY-FULL: {} MB left for your files", free >> 20));
             let _ = std::fs::write("/run/hearth/disk-nearly-full", format!("{free}\n"));

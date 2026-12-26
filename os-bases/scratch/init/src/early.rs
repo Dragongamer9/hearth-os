@@ -370,6 +370,8 @@ fn logs() -> Vec<String> {
 /// Watches (in the background) for Hearth to be on the screen, and then makes this start count: a tried update is the
 /// main one from then on. The sign-in screen or the desktop says so by making /run/hearth/started-ok.
 pub fn confirm_when_up(entry: String, now: bool, say: impl Fn(&str) + Send + 'static) {
+    // Kept with this start's logs, for Hearth Recovery (recovery.rs): which one started, and that it got to the screen.
+    let _ = std::fs::write("/run/log/entry", format!("{entry}\n"));
     let watch = move || {
         let begun = std::time::Instant::now();
         let dir = Path::new("/boot/efi/hearth");
@@ -388,6 +390,7 @@ pub fn confirm_when_up(entry: String, now: bool, say: impl Fn(&str) + Send + 'st
             }
         }
         gpu::came_up();
+        let _ = std::fs::write("/run/log/up", "");
         for l in crate::loader::confirm(dir, &std::fs::read_to_string("/proc/cmdline").unwrap_or_default()) {
             say(&l);
         }

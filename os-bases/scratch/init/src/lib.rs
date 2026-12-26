@@ -1,5 +1,6 @@
 //! hearth-init's parts, shared with hearth-update: the service manager, the first moments of a start, the system slots and the updates.
 pub mod accounts;
+pub mod btrfs;
 pub mod cgroup;
 pub mod control;
 pub mod crash;
@@ -14,6 +15,8 @@ pub mod gpt;
 pub mod gpu;
 pub mod graphics;
 pub mod hardware;
+pub mod home;
+pub mod moving;
 pub mod install;
 pub mod keep;
 pub mod layers;
@@ -21,6 +24,8 @@ pub mod layout;
 pub mod loader;
 pub mod modules;
 pub mod parts;
+pub mod recovery;
+pub mod server;
 pub mod services;
 pub mod slots;
 pub mod state;

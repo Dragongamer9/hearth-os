@@ -64,7 +64,12 @@ gamescopectl screenshot $HOME/game-only.png >> $HOME/steam-calls 2>&1; sleep 3
 if [ ! -e $HOME/steam-quiet ]; then
   /usr/share/hearth/checks.d/games/xwin game & sleep 4
   [ -n "$MANGOHUD_CONFIGFILE" ] && printf 'fps\ncpu_stats\nram\nposition=top-left\nfont_size=48\n' > "$MANGOHUD_CONFIGFILE"
-  sleep 4; for i in 1 2 3 4 5 6 7 8; do rm -f /tmp/gamescope.png; /usr/share/hearth/checks.d/games/xpicture >> $HOME/steam-calls 2>&1 && mv /tmp/gamescope.png $HOME/game-mode-$i.png; sleep 0.7; done
+  sleep 3
+  # (turned off and on again before each picture: its window then has new buffers, so an old empty one is never all there is)
+  for i in 1 2 3 4 5 6 7 8; do
+    [ -n "$MANGOHUD_CONFIGFILE" ] && { echo no_display > "$MANGOHUD_CONFIGFILE"; sleep 1; printf 'fps\ncpu_stats\nram\nposition=top-left\nfont_size=48\n' > "$MANGOHUD_CONFIGFILE"; sleep 1.5; }
+    rm -f /tmp/gamescope.png; /usr/share/hearth/checks.d/games/xpicture >> $HOME/steam-calls 2>&1 && mv /tmp/gamescope.png $HOME/game-mode-$i.png
+  done
 fi
 echo "decky: $(systemctl is-active hearth-decky@$USER.service)" >> $HOME/steam-calls
 sleep $(cat $HOME/steam-stays 2>/dev/null || echo 20)
@@ -97,7 +102,12 @@ def overlay(ppm):
     if magic != b'P6' or len(dots) < w * h * 3 or w < 690 or h < 260:
         return ''
     corner = b''.join(bytes(0 if b > 130 else 255 for b in dots[y * w * 3 + 2:(y * w + 690) * 3:3]) for y in range(260))
-    said = ''
+    # its panel is a darker orange, with letters on it: without both there's no overlay, whatever is read
+    here = range(0, 260 * w * 3, w * 3)
+    panel = sum(1 for y in here for x in range(y, y + 690 * 3, 3) if 170 < dots[x] < 205 and 60 < dots[x + 1] < 90 and dots[x + 2] < 20)
+    if panel < 30000 or corner.count(0) < 800:
+        return ''
+    said = 'panel %d, letters %d: ' % (panel, corner.count(0))
     for size in (3, 4):
         big = b''.join(b''.join(bytes([c]) * size for c in corner[y * 690:(y + 1) * 690]) * size for y in range(260))
         for way in ('6', '11'):
@@ -216,27 +226,29 @@ while True:
     u.write(t, c, v); u.syn(); time.sleep(0.12); u.write(t, c, 0); u.syn(); os.remove(f)
 S
 python3 /tmp/pad2.py > /tmp/pad2.log 2>&1 &""")
+TOUR = 'pgrep -f "hearth-tools --app welcome --first-run"'
 pc.run('nmcli networking off')
-# The first start's page ("How do you want your desktop?") is up by itself, as for anybody new: the other question waits behind it.
-check('it doesn\'t come over the first start\'s page', not question(80) and pc.shows('How do you want your desktop'), pc.words)
+# The first start's page ("How do you want your desktop?") is up by itself, as for anybody new: everything else waits behind it.
+check('the browser question doesn\'t come over the first start\'s page', not question(80) and pc.shows('How do you want your desktop'), pc.words)
+check('nor the tour', pc.run(TOUR)[1] != 0)
 check('which Mantel says is still to be answered', 'yes' in pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStartDue'))[0])
 pc.run(STORE)           # (opened under it, so there's a window the moment the page is answered)
 time.sleep(12)
 pc.first_question()
-time.sleep(20)          # (the first-run tour comes then, over it: put away here, its own turn is looked at below)
-pc.run('pkill -x hearth-tools; pkill -x hearth-welcome')
-time.sleep(3)
 check('answered, Mantel says so', 'no' in pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStartDue'))[0])
 check('the browser question doesn\'t come over a window you\'re in', not question(80), pc.words)
+check('nor does the tour', pc.run(TOUR)[1] != 0)
 pc.key('ret')
 time.sleep(20)
 pc.picture('hearth-scratch-browser-question-enter')
 check('and Enter is that window\'s', pc.shows('be downloaded', 'Try again') and '"asked": false' in pc.run(as_me(BROWSER))[0], pc.words)
 pc.run('pkill -f hearth-store-app')
-time.sleep(4)
-pc.key('alt-f4')        # Welcome & Tips, open on a first desktop: it's a window too
-time.sleep(2)
-pc.run('pkill -x hearth-tools; pkill -x hearth-welcome')
+check('the tour comes by itself, with nothing open', pc.until(TOUR, 40), pc.run('ps -u %s -o args= | tail -20' % ME)[0])
+time.sleep(6)
+check('the browser question doesn\'t come while the tour is open', not question(12) and pc.shows('Welcome'), pc.words)
+pc.key('alt-f4')
+check('Alt+F4 closes the tour', pc.until('! pgrep -f "hearth-tools --app welcome"', 10))
+pc.run('pkill -f "hearth-tools --app welcome"')
 if check('with nothing open, it comes', question(30), pc.words):
     pc.run(STORE)
     time.sleep(12)
@@ -375,8 +387,8 @@ for what in ('Game Mode and back', 'Game Mode and back, once more'):
     for i in range(1, 9):
         words = fetch('/home/%s/game-mode-%d.png' % (ME, i), 'hearth-scratch-game-mode' + ('' if first else '-2'))
         said = overlay(subprocess.run(['pngtopnm', 'hearth-scratch-game-mode%s.png' % ('' if first else '-2')], capture_output=True).stdout)
-        # (a % or a digit is misread now and then; without the overlay nothing at all is read)
-        if all(x in said for x in ('CPU', 'FPS')) and re.search(r'\dms', said):
+        # (which letters is misread now and then; that the panel is there with letters on it isn't)
+        if any(x in said for x in ('CPU', 'RAM', 'FPS')) and re.search(r'\d', said.split(': ', 1)[-1]):
             break
     else:
         said = 'not read: ' + said

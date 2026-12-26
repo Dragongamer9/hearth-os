@@ -295,7 +295,7 @@ impl Here {
                 look_inside(&f, |root| {
                     for (from, to) in [("boot/linux.efi", "linux.efi"), ("boot/ucode.img", "ucode.img")] {
                         if root.join(from).exists() {
-                            copy_checked(&root.join(from), &dir.join(to))?;
+                            if to == "linux.efi" { put_kernel(&root.join(from), &dir)? } else { copy_checked(&root.join(from), &dir.join(to))? };
                         }
                     }
                     if l.id == "kernel" && !dir.join("linux.efi").exists() {
@@ -387,7 +387,9 @@ pub fn write_file(to: &Path, data: &[u8]) -> R<()> {
     f.write_all(data).and_then(|_| f.sync_all()).map_err(|e| format!("can't write {}: {e}", to.display()))
 }
 
-/// Copies a file and reads the copy back from the disk.
+/// Copies a file and reads the copy back from the disk. It's really there when this returns: on the start-up partition (FAT) a file that was
+/// just moved to its name has no size on the drive until its own entry is written, and a power cut then leaves it empty. **In the moment
+/// between, the name may stand for nothing**: never use this on the only good copy of something a PC starts from (`replace_starter`).
 pub fn copy_checked(from: &Path, to: &Path) -> R<()> {
     let data = std::fs::read(from).map_err(|e| format!("can't read {}: {e}", from.display()))?;
     let need = data.len() as u64 + (1 << 20);
@@ -405,7 +407,49 @@ pub fn copy_checked(from: &Path, to: &Path) -> R<()> {
         let _ = std::fs::remove_file(&tmp);
         return Err(format!("{} doesn't hold what was written (a bad disk?)", to.display()));
     }
-    std::fs::rename(&tmp, to).map_err(|e| format!("can't put {} in place: {e}", to.display()))
+    std::fs::rename(&tmp, to).map_err(|e| format!("can't put {} in place: {e}", to.display()))?;
+    settled(to).map_err(|e| format!("can't put {} in place: {e}", to.display()))
+}
+
+/// Puts a kernel in a system's or an update's folder, with its size and sum beside it: hearth-boot looks at them before it starts it. Only for
+/// one nothing is to start until this is done.
+pub fn put_kernel(from: &Path, dir: &Path) -> R<()> {
+    let sum = dir.join("linux.sum");
+    match std::fs::remove_file(&sum) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("can't change {}: {e}", sum.display())),
+        _ => {}
+    }
+    copy_checked(from, &dir.join("linux.efi"))?;
+    let k = std::fs::read(from).map_err(|e| format!("can't read {}: {e}", from.display()))?;
+    write_file(&sum, hearth_bootstate::loader_sum(&k).as_bytes())
+}
+
+/// A file under its new name, the folder it's in, and everything before them are on the drive itself.
+fn settled(f: &Path) -> std::io::Result<()> {
+    let h = std::fs::File::open(f)?;
+    h.sync_all()?;
+    if unsafe { libc::syncfs(h.as_raw_fd()) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    std::fs::File::open(f.parent().unwrap_or(Path::new("/")))?.sync_all()
+}
+
+/// The program a PC starts from is on the start-up partition twice (where Hearth's entry in the firmware's list points, and where firmware
+/// looks by itself). Each is only written when it isn't right already, and never both at once: one of them is whole at every moment.
+pub fn replace_starter(from: &Path, places: [&Path; 2]) -> R<()> {
+    let want = std::fs::read(from).map_err(|e| format!("can't read {}: {e}", from.display()))?;
+    let right = |p: &Path| std::fs::read(p).is_ok_and(|b| b == want);
+    // (one that's missing or spoiled first: the other may be the only one that works)
+    let mut order = places;
+    let starts = |p: &Path| std::fs::read(p).is_ok_and(|b| b.starts_with(b"MZ"));
+    if starts(order[0]) && !starts(order[1]) {
+        order.swap(0, 1);
+    }
+    for p in order.into_iter().filter(|p| !right(p)) {
+        std::fs::create_dir_all(p.parent().unwrap_or(p)).map_err(e2s)?;
+        copy_checked(from, p)?;
+    }
+    Ok(())
 }
 
 /// Opens a squashfs for a moment.
@@ -620,6 +664,23 @@ mod tests {
         assert!(!kept.exists());
         assert!(room_with(&d, 100 << 20, "x", mb(161), &kept).is_err(), "nothing kept, no room");
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn the_start_program_is_put_right_one_place_at_a_time() {
+        let d = std::env::temp_dir().join(format!("hearth-starter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("x")).unwrap();
+        let (from, a, b) = (d.join("from"), d.join("x/a"), d.join("y/b"));
+        std::fs::write(&from, b"MZ new").unwrap();
+        std::fs::write(&a, b"MZ old").unwrap();
+        replace_starter(&from, [&a, &b]).unwrap();
+        assert!([&a, &b].iter().all(|p| std::fs::read(p).unwrap() == b"MZ new"));
+        // right already: not written to again
+        let ro = std::fs::metadata(&a).unwrap().modified().unwrap();
+        replace_starter(&from, [&a, &b]).unwrap();
+        assert_eq!(std::fs::metadata(&a).unwrap().modified().unwrap(), ro);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]
