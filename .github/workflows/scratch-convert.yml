@@ -1,0 +1,73 @@
+# Other systems' packages (.deb, .rpm, Arch, Nix) made into Hearth's own, for real, in a virtual PC with Hearth from scratch in it
+# (os-bases/scratch/convert): a proof, nothing of it is in the system. Free machines.
+name: Hearth from scratch, packages converted
+on:
+  push:
+    branches: ['hearth/scratch-convert']
+    paths: ['.github/workflows/scratch-convert.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-convert, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Its own tests, and the program
+        run: |
+          set -o pipefail
+          rustup target add x86_64-unknown-linux-musl; sudo apt-get update -qq; sudo apt-get install -y -qq musl-tools > /dev/null
+          cd os-bases/scratch/convert
+          { cargo test 2>&1 && cargo build --release --target x86_64-unknown-linux-musl 2>&1; } > log || { { grep -E -A12 '^error|panicked' log | cut -c1-260 | head -110; } | split -C 3600 - /tmp/e.; for f in /tmp/e.*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed 's/^/::error title=convert::/'; echo; done; exit 1; }
+          grep -E '^test result|^warning: unused|never' -A3 log | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=convert::/'; echo
+          cp target/x86_64-unknown-linux-musl/release/hearth-convert /tmp/; ls -la /tmp/hearth-convert
+      - uses: actions/upload-artifact@v4
+        with: { name: hearth-convert, path: /tmp/hearth-convert, retention-days: 7 }
+  real:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { k: deb, what: "deb:htop|https://update.code.visualstudio.com/latest/linux-deb-x64/stable|https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb|deb:transmission-daemon|deb:gnome-calculator|deb:openrgb|deb:linux-image-amd64" }
+          - { k: rpm, what: "rpm:htop|rpm:mediawriter|rpm:gnome-calculator" }
+          - { k: arch, what: "arch:helix|arch:ghostty|arch:gnome-calculator" }
+          - { k: nix, what: "nix:ripgrep|nix:gnome-calculator|nix:mesa-demos|nix:vscodium|nix:vscode" }
+    name: "${{ matrix.k }}"
+    env: { RUN: "51956352834" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The system
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out | tail -3
+          for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1; do sudo apt-get install -y -qq "$p" >/dev/null 2>&1 || echo "couldn't install $p"; done
+          sudo modprobe vgem; sudo udevadm settle; sudo chmod 666 /dev/dri/*; sudo chmod 666 /dev/kvm
+      - uses: actions/download-artifact@v4
+        with: { name: hearth-convert, path: tools }
+      - name: Converted, and tried
+        env: { WHAT: "${{ matrix.what }}" }
+        run: |
+          chmod 755 tools/hearth-convert; truncate -s 2G tools.img; mkfs.ext4 -q -L TOOLS -d tools tools.img
+          truncate -s 60G data.img; printf 'label: gpt\nstart=2048, size=125825024, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"\n' | sfdisk -q data.img
+          mkfs.ext4 -q -F -L HEARTH-DATA -E offset=1048576 data.img 62912512k
+          IFS='|' read -ra w <<< "$WHAT"; timeout 8400 python3 os-bases/scratch/convert/test/convert.py out data.img tools.img result.json "${w[@]}" > said.log 2>&1 || true
+          grep -aE '^\[ *[0-9]+ s\]' said.log | head -8 | cut -c1-700 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=the PC::/'; echo
+          python3 - <<'P'
+          import json
+          e = lambda s: s.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+          for r in json.load(open('result.json')):
+              a = r['answer']; v = a.get('result') or {}
+              t = json.dumps({'code': r['code'], 'seconds': r['seconds'], **({'error': a.get('error')} if a.get('error') else {}), **v}, indent=1) if a else r['text']
+              print('::notice title=%s: %s::%s' % (r['what'].split('/')[-1][:60], v.get('kind', 'no answer'), e(t[:3900])))
+          P
+          [ -s result.json ] || { tail -40 said.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=the end::/'; echo; exit 1; }
+      - name: The pictures, on the draft release hearth-scratch-pictures
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img; sudo mount -o loop,ro tools.img at; }
+          for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; ls -la hearth-scratch-convert-*.png && gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png --clobber || true
+# (try 1)
