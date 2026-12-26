@@ -270,6 +270,12 @@ fn person(user: &str) -> R<(u32, u32, String)> {
     Ok((l[2].parse().map_err(e2s)?, l[3].parse().map_err(e2s)?, l[5].to_string()))
 }
 
+/// The person's settings as they are now, to see whether they changed (a sum, not what's in them).
+fn settings(user: &str) -> String {
+    let b = person(user).ok().and_then(|p| std::fs::read(Path::new(&p.2).join(SETTINGS)).ok());
+    b.map_or("none".into(), |b| format!("{:08x} {}", hearth_bootstate::crc32(&b), b.len()))
+}
+
 /// Goes on with it until all is done, or half an hour has gone by.
 pub fn run() -> R<()> {
     let file = Path::new(NOTE);
@@ -279,52 +285,56 @@ pub fn run() -> R<()> {
     }
     let keep = |n: &Value| crate::etc::replace(file, &(n.to_string() + "\n"), 0o644).map_err(e2s);
     let user = note["user"].as_str().unwrap_or_default().to_string();
-    let set = |n: &mut Value, id: &str, r: &R<()>| match r {
-        Ok(()) => {
-            if let Some(f) = n["failed"].as_object_mut() {
-                f.remove(id);
+    // Each step is written down as soon as it's done: the page shows it, and a download may take long.
+    let set = |n: &mut Value, id: &str, r: &R<()>| {
+        let was = n["failed"][id].clone();
+        match r {
+            Ok(()) => {
+                if let Some(f) = n["failed"].as_object_mut() {
+                    f.remove(id);
+                }
             }
+            Err(e) => n["failed"][id] = e.as_str().into(),
         }
-        Err(e) => n["failed"][id] = e.as_str().into(),
+        if r.is_ok() || n["failed"][id] != was {
+            println!("[hearth-move] the home server, {id}: {}", r.as_ref().err().map_or("done", String::as_str));
+            return keep(n);
+        }
+        Ok(())
     };
     let mut minute = 0;
     loop {
-        let was = note.clone();
         let mut waiting = false;
         if note["rules"] != true {
             let r = rules(&note["was"]);
             note["rules"] = r.is_ok().into();
-            set(&mut note, "rules", &r);
+            set(&mut note, "rules", &r)?;
+        }
+        // The switches first, with what's there: shared folders don't wait for a download.
+        if note["applied"] != true {
+            let now = settings(&user);
+            let r = apply(&user, &note["was"]);
+            note["applied"] = r.is_ok().into();
+            note["settings"] = now.into();
+            set(&mut note, "server", &r)?;
         }
         let mut new = false;
         for p in is_there(&note, there).1 {
-            println!("[hearth-move] the home server needs {p}: getting it");
             let o = Command::new("/bin/hearth-extra").args(["install", &p]).stdin(Stdio::null()).output().map_err(e2s)?;
-            if o.status.success() && there(&p) {
-                new = true;
-                if let Some(f) = note["failed"].as_object_mut() {
-                    f.remove(&p);
-                }
-            } else {
-                note["failed"][&p] = last_line(if o.stdout.is_empty() { &o.stderr } else { &o.stdout }).into();
-            }
+            let r = if o.status.success() && there(&p) { Ok(()) } else { Err(last_line(if o.stdout.is_empty() { &o.stderr } else { &o.stdout })) };
+            new |= r.is_ok();
+            set(&mut note, &p, &r)?;
         }
-        // (once with what's there: shared folders don't wait for a download; and again when a program came)
-        if note["applied"] != true || new {
-            match apply(&user, &note["was"]) {
-                Ok(()) => {
-                    note["applied"] = true.into();
-                    if let Some(f) = note["failed"].as_object_mut() {
-                        f.remove("server");
-                    }
-                }
-                Err(e) => note["failed"]["server"] = e.into(),
-            }
+        // Again when a program came that some of them were for. Not when the person has changed the settings since: that made them true already, and
+        // what they opened here themselves stays open.
+        if new && note["applied"] == true && note["settings"] == settings(&user) {
+            let r = apply(&user, &note["was"]);
+            set(&mut note, "server", &r)?;
         }
         if names(&note["was"]["timers"]).contains(&"hearth-server-dns.timer") && note["dns"] != true && there("podman") {
             let r = dns();
             note["dns"] = r.is_ok().into();
-            set(&mut note, "dns", &r);
+            set(&mut note, "dns", &r)?;
         }
         let todo: Vec<String> = names(&note["containers"]).into_iter().filter(|c| !names(&note["got"]).contains(c)).map(str::to_string).collect();
         if !todo.is_empty() && there("podman") {
@@ -332,16 +342,15 @@ pub fn run() -> R<()> {
             waiting = !Path::new(&format!("/run/user/{uid}/bus")).exists();
             for c in todo {
                 let r = if waiting { Err("it starts once you've signed in".into()) } else { container(&user, uid, gid, &home, &c) };
-                set(&mut note, &c, &r);
                 if r.is_ok() {
-                    note["got"].as_array_mut().ok_or("the note is damaged")?.push(c.into());
+                    note["got"].as_array_mut().ok_or("the note is damaged")?.push(c.as_str().into());
                 }
+                set(&mut note, &c, &r)?;
             }
         }
         note["done"] = steps(&note, there, false)["done"].clone();
-        if note != was {
+        if note["done"] == true {
             keep(&note)?;
-            println!("[hearth-move] the home server: {}", steps(&note, there, false));
         }
         // (a minute at which nobody had signed in yet isn't one of the tries)
         minute += u32::from(!waiting);
