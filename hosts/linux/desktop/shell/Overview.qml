@@ -14,7 +14,7 @@ PanelWindow {
     property bool shown: false
     property string query: ""
     signal searchRequested(string text)
-    visible: shown
+    visible: ScreenBack.here && shown
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     // under the main bar, which stays (GNOME-style: the bar shows over the overview)
@@ -127,7 +127,7 @@ PanelWindow {
                             color: Theme.panel
                             Text { anchors.centerIn: parent; width: parent.width - 30; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: card.modelData.title || ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
                         }
-                        AppIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: 20; size: 64; appId: card.modelData.appId || ""; icon: "" }
+                        AppIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: 20; size: 64; appId: card.modelData.appId || ""; icon: ""; source: AppIcons.ofWindow(card.modelData) }
                         MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { card.modelData.activate(); ov.close(); } }
                     }
                     Text {

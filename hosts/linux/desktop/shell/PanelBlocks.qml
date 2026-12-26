@@ -96,7 +96,7 @@ Item {
                     tip: modelData.title || modelData.appId || ""
                     lit: modelData.activated
                     onClicked: { if (modelData.activated && !modelData.minimized) { if (modelData.setMinimized) modelData.setMinimized(true); else modelData.minimized = true; } else modelData.activate(); }
-                    AppIcon { anchors.centerIn: parent; size: wb.side * 0.62; appId: wb.modelData.appId || ""; icon: "" }
+                    AppIcon { anchors.centerIn: parent; size: wb.side * 0.62; appId: wb.modelData.appId || ""; icon: ""; source: AppIcons.ofWindow(wb.modelData) }
                 }
             }
         }

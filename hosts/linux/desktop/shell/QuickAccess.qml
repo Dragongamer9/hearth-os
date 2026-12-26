@@ -43,7 +43,7 @@ PanelWindow {
         closingNow = true; menu = ""; morph.close();
     }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-quick"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -592,6 +592,7 @@ PanelWindow {
                 }
                 SayBox {
                     id: sayBox
+                    onEscaped: keys.forceActiveFocus()
                     Layout.fillWidth: true
                     hint: "“add the VPN and take out night light” · “volume at the top”"
                     context: () => Q.sayContext(root.draft)

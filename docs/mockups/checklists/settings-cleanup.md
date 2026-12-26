@@ -56,7 +56,7 @@ Release: 1.18
 
 ## 06. Personalization
 - [x] Banner: the look, mode and accent with its swatch, your desktop and wallpaper; My looks, Change the look — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "b(1, \"Change the look\", true)"
-- [x] Accent swatches in a row (the picked one ringed) and Light / Dark — hosts/hearth-ui/apps/settings/src/cats/sections.rs: ".on_press(Msg::Accent(name))"
+- [x] Accent swatches in a row (the picked one ringed) and Light / Dark — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "sw, Msg::Accent(name))"
 - [x] Your desktop: Desktop layout, Bar and dock, Wallpaper, My looks (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Windows: Window effects, Virtual desktops, Tiling, Screen edges, Window behaviour, Task switcher (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"
 - [x] Text and frames: Fonts cursor & icons, Window frames, Sign-in splash (changed Dec 22, 2026 by the approved settings-rework) — docs/mockups/checklists/settings-rework.md: "28 sections to 18"

@@ -90,6 +90,16 @@ class Labwc(unittest.TestCase):
                      'QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1'):
             self.assertIn(line + '\n', e)
 
+    def test_signing_in_keeps_the_pointer_size_you_picked(self):
+        for picked, large, want in ((32, False, '32'), (None, False, '24'), (32, True, '48'), ('x', False, '24')):
+            with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': d}), mock.patch.object(A, 'gsettings') as g:
+                os.makedirs(os.path.join(d, 'nimbus'))
+                if picked is not None:
+                    with open(os.path.join(d, 'nimbus', 'fonts-cursor-icons.json'), 'w') as f:
+                        json.dump({'cursorSize': picked}, f)
+                A.apply_desktop_look(A.clean({'largePointer': large}))
+                self.assertIn(mock.call('org.gnome.desktop.interface', 'cursor-size', want), g.mock_calls)
+
     def test_hearth_system_folder_has_it(self):
         system = load(SHELL / 'hearth-system', 'hearth_system_access_test')
         with tempfile.TemporaryDirectory() as d:

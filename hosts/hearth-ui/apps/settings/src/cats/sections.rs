@@ -10,8 +10,8 @@ use crate::App;
 use hearth_ui::run;
 use hearth_ui::ui::{t, tb, Kind as BtnKind, G};
 use hearth_ui::Pal;
-use iced::widget::{column, container, mouse_area, row, Column, Row, Space};
-use iced::{mouse, Color, Element, Length, Padding, Subscription, Task};
+use iced::widget::{column, container, row, Column, Row, Space};
+use iced::{Color, Element, Length, Padding, Subscription, Task};
 use serde_json::{Map, Value};
 
 /// Not a Settings page: the Hearth Store app (hearth-store-app), Hearth's own apps and parts with their updates.
@@ -823,7 +823,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         for &(name, (cr, cg, cb)) in ACCENTS {
             let picked = cur == name || (cur.is_empty() && name == "#ff7a33");
             let sw = container(Space::new()).width(Length::Fixed(40.0)).height(Length::Fixed(40.0)).style(hearth_ui::ui::boxed(Color::from_rgb(cr, cg, cb), 10.0, if picked { Some((Color::WHITE, 3.0)) } else { None }));
-            r = r.push(mouse_area(sw).on_press(Msg::Accent(name)).interaction(mouse::Interaction::Pointer));
+            r = r.push(crate::widgets::tappable(&p, 10.0, name, "", true, sw, Msg::Accent(name)));
         }
         r = r.push(Space::new().width(Length::Fill)).push(btn(&p, if s(v, "mode") == "light" { "Light ▾" } else { "Dark ▾" }, BtnKind::Normal, false, Some(Msg::Go("appearance"))));
         c = c.push(r);

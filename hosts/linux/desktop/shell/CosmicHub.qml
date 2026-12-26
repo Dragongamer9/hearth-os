@@ -26,7 +26,7 @@ PanelWindow {
     function open(which) { section = which || "link"; shown = true; }
     function toggle(which) { if (shown && section === (which || "link")) shown = false; else open(which); }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     onShownChanged: if (shown) { message = ""; sel = 0; refresh(); keys.forceActiveFocus(); }
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-cosmic-hub"
