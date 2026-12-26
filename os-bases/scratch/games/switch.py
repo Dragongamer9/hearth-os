@@ -89,6 +89,22 @@ def finish():
     sys.exit(1 if fails else 0)
 
 
+def overlay(ppm):
+    """What the performance overlay in the picture's top left corner says. The stand-in's window is orange, which has no blue in it, and
+    every one of the overlay's letters has: they come out black on white. Read a few ways: small letters are misread now and then."""
+    magic, w, h, _, dots = ppm.split(maxsplit=4) if ppm[:2] == b'P6' else (b'', 0, 0, 0, b'')
+    w, h = int(w), int(h)
+    if magic != b'P6' or len(dots) < w * h * 3 or w < 690 or h < 260:
+        return ''
+    corner = b''.join(bytes(0 if b > 130 else 255 for b in dots[y * w * 3 + 2:(y * w + 690) * 3:3]) for y in range(260))
+    said = ''
+    for size in (3, 4):
+        big = b''.join(b''.join(bytes([c]) * size for c in corner[y * 690:(y + 1) * 690]) * size for y in range(260))
+        for way in ('6', '11'):
+            said += subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', way], input=b'P5 %d %d 255\n' % (690 * size, 260 * size) + big, capture_output=True).stdout.decode(errors='replace') + ' | '
+    return ' '.join(said.split())
+
+
 def fetch(path, name):
     """A picture made inside, brought out as NAME.png (the line drops a letter now and then: its sum tells), and what's written on it."""
     raw = b''
@@ -237,7 +253,6 @@ check('gamescope cannot draw: Mantel is told why', bool(why), log)
 pc.run('mkdir -p /run/games && mount -t ext4 $(blkid -L GAMESTEST) /run/games && chmod 666 /dev/udmabuf')
 conf = '/home/%s/.config/nimbus/session.conf' % ME
 pc.run("mkdir -p $(dirname %s); cp -a %s /tmp/conf 2>/dev/null; printf 'export VK_DRIVER_FILES=/run/games/t/lvp64/lvp.json LD_LIBRARY_PATH=/run/games/t/lvp64\\nNIMBUS_GAMESCOPE_ARGS=\"--backend headless -W 1280 -H 720\"\\n' >> %s; chown -R %s:%s /home/%s/.config/nimbus" % (conf, conf, conf, ME, ME, ME))
-pc.run('cp /run/games/t/xwin /run/games/t/xpicture /usr/share/hearth/checks.d/games/')  # DEBUG
 # A controller plugged in (made through the kernel's own uinput, named as an Xbox one).
 pc.run("""cat > /tmp/pad.py <<'S'
 import time
@@ -270,9 +285,13 @@ for what in ('Game Mode and back', 'Game Mode and back, once more'):
     words = ''
     for i in range(1, 9):
         words = fetch('/home/%s/game-mode-%d.png' % (ME, i), 'hearth-scratch-game-mode' + ('' if first else '-2'))
-        if 'FPS' in words and 'CPU' in words:
+        said = overlay(subprocess.run(['pngtopnm', 'hearth-scratch-game-mode%s.png' % ('' if first else '-2')], capture_output=True).stdout)
+        if all(x in said for x in ('CPU', '%', 'FPS', 'ms')):
             break
-    check(what + ': and its numbers are on the screen, over a game', 'FPS' in words and 'CPU' in words, words)
+    else:
+        said = 'not read: ' + said
+    say('the overlay says: ' + said)
+    check(what + ': and its numbers are on the screen, over a game', not said.startswith('not read'), said)
     if first:
         check(what + ': Decky Loader runs', 'decky: active' in calls and 'decky, later: active' in calls, pc.run('tail -40 /run/log/hearth-decky@%s.log' % ME)[0])
         check(what + ': Hearth Sync, Hearth Link and Hearth Music are loaded in it', all('decky-hearth-%s/hearth-loaded.json' % n in calls for n in ('sync', 'link', 'music')), calls[-300:] + pc.run('ls /home/%s/homebrew/*; tail -60 /run/log/hearth-decky@%s.log' % (ME, ME))[0])
