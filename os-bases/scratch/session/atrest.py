@@ -96,7 +96,13 @@ helpers = pc.run("ps -u chris -o rss=,comm= | grep -E 'gvfsd|at-spi' || echo non
 say('of files on other PCs and the screen reader, now running: ' + helpers.replace('\n', '; '))
 num = {w[0]: float(w[1]) for w in (x.split() for x in t.splitlines()) if len(w) == 2 and w[0] in ('USED', 'BUSY')}
 check('everything together stays under %d MB' % MOST_MB, 0 < num.get('USED', 0) < MOST_MB, num)
-not_used = r'steam|gamescope|gamemoded|mangoapp|decky|smbd|nmbd|gvfsd|at-spi|orca|tailscale|podman|containerd|cupsd|fprintd|openrgb|input-remapper|ratbagd|wayvnc|sunshine|hearth-(lights|mouse|remap|g15|vnc|sunshine|home-server|briefcase|taildrop)'
+# (The first-run tour is an app of Hearth's: an app asks the portal for the colors, and the portal wakes the file and screen-reader helpers. They
+# have to stay asleep only on a desktop where no app was opened.)
+tour = re.search(r"portal\.Desktop' requested by [^\n]*hearth-tools", woken) is not None
+say('the helpers of files and of the screen reader were woken by the first-run tour: %s' % tour)
+not_used = r'steam|gamescope|gamemoded|mangoapp|decky|smbd|nmbd|orca|tailscale|podman|containerd|cupsd|fprintd|openrgb|input-remapper|ratbagd|wayvnc|sunshine|hearth-(lights|mouse|remap|g15|vnc|sunshine|home-server|briefcase|taildrop)'
+if not tour:
+    not_used += '|gvfsd|at-spi'
 runs = [l for l in t.split('\n') if re.match(r'\s*\d+\s+\d+\s+\d+\s+[\d.]+\s+\d+\s', l) and re.search(not_used, l.split(None, 5)[5], re.I)]
 check('nothing runs of what this person has never used (Steam, sharing, remote play, lights...)', not runs, runs)
 check('and under %.0f %% of one processor' % MOST_CPU, num.get('BUSY', 100) < MOST_CPU, num)

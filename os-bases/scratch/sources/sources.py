@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tarfile
 import threading
+import time
 import urllib.parse
 import zipfile
 from collections import namedtuple
@@ -144,18 +145,22 @@ def stamp():
 # ------------------------------------------------------------------ collecting, on the build machines
 def fetch(p, to):
     f = os.path.join(to, hashlib.sha1(p.url.encode()).hexdigest()[:8] + '-' + urllib.parse.unquote(p.url.split('/')[-1]))
-    if not os.path.exists(f):
-        r = subprocess.run(['curl', '-fsSL', '--retry', '5', '--retry-all-errors', '-o', f + '.part', p.url], capture_output=True, text=True)
-        if r.returncode:
-            raise OSError("%s %s didn't download: %s" % (p.name, p.version, r.stderr.strip()[-200:]))
-        os.rename(f + '.part', f)
-    h = hashlib.sha256()
-    with open(f, 'rb') as s:
-        for b in iter(lambda: s.read(1 << 20), b''):
-            h.update(b)
-    if re.fullmatch(r'[0-9a-f]{64}', p.sha) and h.hexdigest() != p.sha:
-        raise OSError("%s %s isn't what was recorded (%s)" % (p.name, p.version, h.hexdigest()))
-    return f, h.hexdigest()
+    # (a busy server sends a page of its own instead of the file now and then: asked again, never taken)
+    for wait in (0, 30, 90):
+        time.sleep(wait)
+        if not os.path.exists(f):
+            r = subprocess.run(['curl', '-fsSL', '--retry', '5', '--retry-all-errors', '-o', f + '.part', p.url], capture_output=True, text=True)
+            if r.returncode:
+                raise OSError("%s %s didn't download: %s" % (p.name, p.version, r.stderr.strip()[-200:]))
+            os.rename(f + '.part', f)
+        h, size = hashlib.sha256(), os.path.getsize(f)
+        with open(f, 'rb') as s:
+            for b in iter(lambda: s.read(1 << 20), b''):
+                h.update(b)
+        if not re.fullmatch(r'[0-9a-f]{64}', p.sha) or h.hexdigest() == p.sha:
+            return f, h.hexdigest()
+        os.remove(f)
+    raise OSError("%s %s isn't what was recorded (%s, %d bytes)" % (p.name, p.version, h.hexdigest(), size))
 
 
 def texts(f, also=()):
