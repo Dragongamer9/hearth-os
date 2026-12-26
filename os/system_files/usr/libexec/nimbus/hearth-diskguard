@@ -33,8 +33,10 @@ def log(msg):
     print('hearth-diskguard: ' + msg, file=sys.stderr, flush=True)
 
 
-def drive(path='/var'):
-    """(size, free, used percent) of the file system holding `path` (free = what a normal user can still use)."""
+def drive(path='/var/lib'):
+    """(size, free, used percent) of the file system holding `path` (free = what a normal user can still use).
+    /var/lib, not /var: on Hearth from scratch only that is on the drive (/var itself is in the running system, which never
+    fills), and on Debian they're the same drive."""
     st = os.statvfs(path)
     size = st.f_blocks * st.f_frsize
     free = st.f_bavail * st.f_frsize

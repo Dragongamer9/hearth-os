@@ -646,12 +646,19 @@ fn systemd_run(args: &[String]) -> ! {
     exit(0)
 }
 
+/// `journalctl --list-boots -o json`: the start that's running, from the kernel's own id and clock.
+fn this_start(id: &str, stat: &str, now: u64) -> Value {
+    let began = stat.lines().find_map(|l| l.strip_prefix("btime ")).and_then(|t| t.trim().parse::<u64>().ok()).unwrap_or(0) * 1_000_000;
+    json!([{"index": 0, "boot_id": id.trim().replace('-', ""), "first_entry": began, "last_entry": now}])
+}
+
 /// journalctl: a service's log, or the kernel's messages. Hearth's logs are plain files, one a service, without a time
 /// on each line, so --since and the boot numbers can't be told apart: the newest lines are what's shown.
 fn journalctl(args: &[String]) -> ! {
     let mut user = false;
     let mut units: Vec<String> = Vec::new();
     let (mut n, mut kernel, mut json_out, mut follow, mut grep) = (None::<usize>, false, false, false, None::<String>);
+    let (mut only, mut field) = (None::<String>, None::<String>);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let (k, v) = match a.split_once('=') {
@@ -660,6 +667,16 @@ fn journalctl(args: &[String]) -> ! {
         };
         let mut value = || v.clone().or_else(|| it.next().cloned()).unwrap_or_default();
         match k {
+            "--list-boots" => {
+                // Only this start is known: the logs aren't kept apart by start.
+                let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default();
+                let stat = std::fs::read_to_string("/proc/stat").unwrap_or_default();
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_micros() as u64);
+                println!("{}", this_start(&id, &stat, now));
+                exit(0);
+            }
+            "-t" | "--identifier" => only = Some(value()),
+            "-F" | "--field" => field = Some(value()),
             "--user" => user = true,
             "-u" | "--unit" => units.push(value()),
             "--user-unit" => {
@@ -671,7 +688,7 @@ fn journalctl(args: &[String]) -> ! {
             "-o" | "--output" => json_out = value().starts_with("json"),
             "-f" | "--follow" => follow = true,
             "-g" | "--grep" => grep = Some(value().to_lowercase()),
-            "--since" | "-S" | "--until" | "-U" | "-p" | "--priority" | "-t" | "--identifier" | "--vacuum-size" | "--vacuum-time" => {
+            "--since" | "-S" | "--until" | "-U" | "-p" | "--priority" | "--vacuum-size" | "--vacuum-time" => {
                 value();
                 if k.starts_with("--vacuum") {
                     exit(0);
@@ -698,6 +715,16 @@ fn journalctl(args: &[String]) -> ! {
         files.extend(all.into_iter().map(|p| (p.file_stem().unwrap_or_default().to_string_lossy().into_owned(), p)));
     }
     files.extend(units.iter().map(|u| (u.trim_end_matches(".service").to_string(), log_of(user, u))));
+    if let Some(o) = &only {
+        files.retain(|(n, _)| n == o);
+    }
+    if let Some(f) = &field {
+        // which services wrote something (Logs' list of apps)
+        for (name, _) in files.iter().filter(|(_, p)| f == "SYSLOG_IDENTIFIER" && p.metadata().is_ok_and(|m| m.len() > 0)) {
+            println!("{name}");
+        }
+        exit(0);
+    }
     let mut any = false;
     for (name, p) in &files {
         for l in last_lines(p, n.unwrap_or(1000)).iter().filter(|l| grep.as_ref().is_none_or(|g| l.to_lowercase().contains(g))) {
@@ -868,6 +895,12 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logs_know_the_start_that_is_running() {
+        let v = this_start("01234567-89ab-cdef-0123-456789abcdef\n", "cpu 1 2\nbtime 1700000000\n", 1_700_000_009_000_000);
+        assert_eq!(v, json!([{"index": 0, "boot_id": "0123456789abcdef0123456789abcdef", "first_entry": 1_700_000_000_000_000u64, "last_entry": 1_700_000_009_000_000u64}]));
+    }
 
     #[test]
     fn runuser_reads_what_the_helpers_write() {

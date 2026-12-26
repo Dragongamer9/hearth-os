@@ -11,7 +11,9 @@ use std::path::PathBuf;
 /// One journal entry for the page: when (ms), how serious (0 = emergency ... 7 = debug), which app, the message.
 pub fn entry(v: &Value) -> Option<Value> {
     let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("");
-    let t: u64 = s("__REALTIME_TIMESTAMP").parse().ok()?;
+    // Hearth from scratch keeps plain logs, some lines without a time: shown without one (t 0), not left out.
+    let t: u64 = s("__REALTIME_TIMESTAMP").parse().unwrap_or(0);
+    if t == 0 && v.get("MESSAGE").is_none() { return None; }
     // A message that isn't valid UTF-8 comes as an array of bytes.
     let msg = match v.get("MESSAGE") {
         Some(Value::String(m)) => m.clone(),
@@ -230,7 +232,8 @@ mod tests {
         assert_eq!((e["t"].as_u64(), e["p"].as_u64(), e["app"].as_str()), (Some(1761130000123), Some(3), Some("kernel")));
         let b: Value = serde_json::from_str(r#"{"__REALTIME_TIMESTAMP":"1","MESSAGE":[104,105,255],"_COMM":"x"}"#).unwrap();
         assert!(entry(&b).unwrap()["msg"].as_str().unwrap().starts_with("hi"));
-        assert!(entry(&json!({"MESSAGE": "no time"})).is_none());
+        assert_eq!(entry(&json!({"MESSAGE": "no time", "SYSLOG_IDENTIFIER": "sound"})).unwrap()["t"], 0);
+        assert!(entry(&json!({"_PID": "1"})).is_none());
     }
 
     #[test]

@@ -250,6 +250,7 @@ class ClipboardActions(Env):
 
     def test_the_popup_and_settings_page(self):
         q = code((SHELL / 'Clipboard.qml').read_text())
+        self.assertIn('if (cb.fresh && cb.current < 0 && cb.items.length) cb.current = 0;', q)   # the newest is lit, not the switch
         # Two watchers, the selection's only when you asked, and with your choices.
         self.assertIn('"wl-paste", "--primary", "--watch", "python3", cb.helper, "store", "--primary"', q)
         self.assertIn('readonly property bool selWanted: wanted && prefsRead && (selectionOn || syncOn)', q)
