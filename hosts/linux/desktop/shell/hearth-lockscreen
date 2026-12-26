@@ -36,7 +36,7 @@ BLOCKS = {
     'downloads': 'Downloads', 'battery': 'Battery', 'calendar': 'Calendar', 'picture': 'Picture', 'text': 'Words',
     'friends': 'Friends online', 'icons': 'Desktop icons', 'bar': 'Locked bar', 'password': 'Password and fingerprint',
 }
-STYLE_KEYS = {'colour', 'background', 'text', 'corners', 'seeThrough', 'font', 'weight', 'size', 'animation'}
+STYLE_KEYS = {'plain', 'underline', 'fieldRadius', 'align', 'colour', 'background', 'text', 'corners', 'seeThrough', 'font', 'weight', 'size', 'animation'}
 BACKGROUNDS = {'', 'gradient', 'colour', 'paper', 'picture', 'wallpaper', 'none'}
 ICON_ITEMS = {'home', 'bin', 'files', 'games', 'store', 'music', 'notes', 'settings'}
 PRIVACY_NOTES = ('names', 'messages', 'count', 'none')
@@ -84,7 +84,10 @@ def _style(st, problems, name):
         if k in ('colour', 'background', 'text'):
             if isinstance(v, str) and COLOUR.match(v):
                 out[k] = v
-        elif k in ('corners', 'size'):
+        elif k in ('plain', 'underline'):
+            if isinstance(v, bool):
+                out[k] = v
+        elif k in ('corners', 'size', 'fieldRadius'):
             out[k] = _int(v, 0, 200, 0)
         elif k == 'seeThrough':
             out[k] = _int(v, 0, 100, 0)
@@ -109,6 +112,8 @@ def sanitize(v):
     for k in ('from', 'to'):
         if isinstance(bg.get(k), str) and COLOUR.match(bg[k]):
             out_bg[k] = bg[k]
+    if isinstance(bg.get('dim'), (int, float)) and not isinstance(bg.get('dim'), bool):
+        out_bg['dim'] = max(0.0, min(0.9, round(float(bg['dim']), 2)))
     if kind == 'picture' and isinstance(bg.get('value'), str):
         out_bg['value'] = _text(bg['value'], 500)
     look = v.get('look') if isinstance(v.get('look'), dict) else {}

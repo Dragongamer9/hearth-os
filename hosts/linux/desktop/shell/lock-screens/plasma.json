@@ -1,0 +1,84 @@
+{
+ "name": "KDE Plasma",
+ "grid": {
+  "cols": 24,
+  "rows": 14
+ },
+ "background": {
+  "kind": "wallpaper",
+  "dim": 0.35
+ },
+ "look": {
+  "text": "#ffffff",
+  "font": "Noto Sans",
+  "accent": "#3daee9"
+ },
+ "privacy": {
+  "notifications": "names",
+  "media": true
+ },
+ "line": false,
+ "blocks": [
+  {
+   "id": "clock",
+   "block": "clock",
+   "x": 5,
+   "y": 1,
+   "w": 14,
+   "h": 3,
+   "style": {
+    "size": 140,
+    "weight": 400,
+    "align": "center"
+   }
+  },
+  {
+   "id": "date",
+   "block": "date",
+   "x": 6,
+   "y": 4,
+   "w": 12,
+   "h": 1,
+   "style": {
+    "size": 30,
+    "align": "center"
+   }
+  },
+  {
+   "id": "password",
+   "block": "password",
+   "x": 8,
+   "y": 6,
+   "w": 8,
+   "h": 5,
+   "style": {
+    "plain": true,
+    "fieldRadius": 5
+   }
+  },
+  {
+   "id": "media",
+   "block": "media",
+   "x": 9,
+   "y": 11,
+   "w": 6,
+   "h": 2,
+   "style": {
+    "colour": "#2a2e32",
+    "seeThrough": 30,
+    "corners": 6
+   }
+  },
+  {
+   "id": "battery",
+   "block": "battery",
+   "x": 20,
+   "y": 13,
+   "w": 4,
+   "h": 1,
+   "style": {
+    "colour": "#00000000"
+   }
+  }
+ ]
+}

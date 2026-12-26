@@ -23,29 +23,31 @@ Item {
     readonly property string userName: { const n = Quickshell.env("USER") || "you"; return n.charAt(0).toUpperCase() + n.slice(1); }
     readonly property string dots: preview ? "•••••••" : "•".repeat(typed.length)
     property bool askShutDown: false
+    readonly property bool plain: st.plain === true      // a whole theme's lock screen: your picture, name and field, no card round them
 
     // ---- Hearth's own card
     Rectangle {
         visible: !pw.retro
         anchors.fill: parent
         radius: pw.st.corners !== undefined ? pw.st.corners : 22
-        color: pw.st.colour || Qt.rgba(0.1, 0.07, 0.06, 0.82)
-        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.1)
+        color: pw.plain ? "transparent" : pw.st.colour || Qt.rgba(0.1, 0.07, 0.06, 0.82)
+        border.width: pw.plain ? 0 : 1; border.color: Qt.rgba(1, 1, 1, 0.1)
         Column {
             anchors.centerIn: parent
-            width: parent.width - 48
+            width: pw.plain ? Math.min(360, parent.width - 48) : parent.width - 48
             spacing: Math.max(6, parent.height * 0.03)
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(104, pw.height * 0.28); height: width; radius: width / 2; clip: true
+                width: Math.min(pw.plain ? 132 : 104, pw.height * (pw.plain ? 0.34 : 0.28)); height: width; radius: width / 2; clip: true
                 gradient: Gradient { GradientStop { position: 0; color: "#5b8cff" } GradientStop { position: 1; color: "#b07cff" } }
                 Text { anchors.centerIn: parent; text: pw.userName.charAt(0); color: "white"; font.family: pw.fontName; font.pixelSize: parent.width * 0.42; font.weight: Font.DemiBold }
                 Image { anchors.fill: parent; source: "file://" + Quickshell.env("HOME") + "/.face"; fillMode: Image.PreserveAspectCrop; asynchronous: true; visible: status === Image.Ready }
             }
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: pw.userName; color: pw.st.text || pw.ink; font.family: pw.fontName; font.pixelSize: 26; font.weight: Font.DemiBold }
             Rectangle {
-                width: parent.width; height: 54; radius: 12
-                color: Qt.rgba(1, 1, 1, 0.06); border.width: 1; border.color: pw.message ? "#ff6b6b" : Qt.rgba(1, 1, 1, 0.22)
+                width: parent.width; height: pw.plain ? 46 : 54; radius: pw.st.fieldRadius !== undefined ? Math.min(23, pw.st.fieldRadius) : 12
+                Rectangle { visible: pw.st.underline === true; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 } height: 2; radius: 1; color: Theme.accent }
+                color: pw.plain ? Qt.rgba(0, 0, 0, 0.32) : Qt.rgba(1, 1, 1, 0.06); border.width: 1; border.color: pw.message ? "#ff6b6b" : Qt.rgba(1, 1, 1, 0.22)
                 Text {
                     anchors { left: parent.left; leftMargin: 18; right: arrow.left; verticalCenter: parent.verticalCenter }
                     text: pw.busy && !pw.dots.length ? "Checking…" : pw.dots.length ? pw.dots : "Password"; elide: Text.ElideRight
@@ -63,6 +65,7 @@ Item {
             Text { anchors.horizontalCenter: parent.horizontalCenter; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                    text: pw.message || pw.hint; color: pw.message ? "#ff8a8a" : Qt.rgba(1, 1, 1, 0.75); font.family: pw.fontName; font.pixelSize: 16 }
             Rectangle {
+                visible: !pw.plain
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: tagT.implicitWidth + 26; height: 26; radius: 13; color: Qt.rgba(1, 0.48, 0.18, 0.12); border.width: 1; border.color: Qt.rgba(1, 0.48, 0.18, 0.55)
                 Text { id: tagT; anchors.centerIn: parent; text: "always on top · can't be removed"; color: "#ffb27a"; font.family: pw.fontName; font.pixelSize: 13 }

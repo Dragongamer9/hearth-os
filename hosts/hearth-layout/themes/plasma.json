@@ -44,6 +44,7 @@
     "fontFamily": "Noto Sans",
     "iconSet": "plasma",
     "keySet": "plasma",
+    "lockSet": "plasma",
     "soundSet": "freedesktop",
     "look": "_plasma",
     "mode": "light",

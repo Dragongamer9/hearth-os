@@ -180,8 +180,20 @@ PY
   [ "$(desk | cut -d' ' -f1)" = macos ] || err "themes: a kept theme went away: $(desk)"
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
+  # each theme's lock screen: locked once, the set changed under it (the run ends locked: nothing is unlocked here)
+  ipc lock lock; sleep 3
+  for t in windows11 macos gnome plasma; do
+    python3 - "$t" "$SH" <<'PY'
+import json, os, sys
+p = os.path.expanduser("~/.local/share/nimbus/desktop.json"); d = json.load(open(p)); d["lockSet"] = sys.argv[1]
+d["wallpaper"] = json.load(open(sys.argv[2] + "/../theme/palettes.json"))["_" + sys.argv[1]]["wallpaper"]
+t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
+PY
+    sleep 4; shot "themes-24-$t-lock"
+  done
+  timeout 20 quickshell ipc -p "$SH" call lock state 2>/dev/null | grep -q '"locked":true' || err "themes: the lock screen: $(timeout 20 quickshell ipc -p "$SH" call lock state 2>&1 | tail -1)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|MenuGrid|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|LockBlocks|LockPassword|LayoutBlock|Dock.qml|BlockFace|PersonalSets|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|MenuGrid|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image

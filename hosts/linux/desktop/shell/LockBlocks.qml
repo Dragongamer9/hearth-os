@@ -48,8 +48,11 @@ Item {
     }
     readonly property var own: fromBlocks || mine
     readonly property var readyIds: ["hearth", "console", "iconrow", "cockpit", "cabin", "notebook", "retro"]
+    // a whole theme's own lock screen (Settings.lockSet; Settings › Personalization › Themes), unless you made one yourself
+    readonly property var themeSets: ["windows11", "macos", "gnome", "plasma"]
     readonly property string readyId: {
         if (preview || tried) return "";
+        if (!own && themeSets.indexOf(Settings.lockSet) >= 0) return Settings.lockSet;
         if (own && own.on === true && own.match === true) return desk && desk.on === true && readyIds.indexOf(desk.from) >= 0 ? desk.from : "hearth";
         if (!own && desk && desk.on === true) return readyIds.indexOf(desk.from) >= 0 ? desk.from : "hearth";
         return "";
@@ -127,6 +130,20 @@ Item {
         }
     }
 
+    // your wallpaper behind the blocks (a theme's lock screen), a little darker; Hearth's plain one stays if it can't be read
+    readonly property string wall: {
+        if (bg.kind !== "wallpaper") return "";
+        const w = Settings.wallpaper !== "" && !Settings.wallpaper.startsWith("anim:") ? Settings.wallpaper : Theme.ownWall;
+        return w.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + w.slice(8) + ".jpg") : w.startsWith("/") ? "file://" + w.split("/").map(encodeURIComponent).join("/") : "";
+    }
+    Image {
+        anchors.fill: parent
+        visible: lb.ready && lb.wall !== "" && status === Image.Ready
+        source: lb.wall
+        fillMode: Image.PreserveAspectCrop; asynchronous: true
+        Rectangle { anchors.fill: parent; color: "#000000"; opacity: lb.bg.dim || 0 }
+    }
+
     // ---- the blocks (all but the password block, which Lock.qml draws on top)
     Repeater {
         model: lb.ready ? (lb.lay.blocks || []).filter(b => b && b.block !== "password") : []
@@ -188,10 +205,10 @@ Item {
             Ink {
                 anchors.fill: parent
                 // 12-hour without AM / PM ("7:58"), or 24-hour when that's your choice (Settings › Date & time)
-                text: ck.blk.block === "date" ? Qt.formatDate(lb.now, "dddd, d MMMM") : Settings.clock24 || ck.ring ? Qt.formatTime(lb.now, "HH:mm") : Qt.formatTime(lb.now, "h:mm AP").replace(/\s*[AP]M$/i, "")
+                text: ck.blk.block === "date" ? Qt.formatDate(lb.now, Theme.usDates ? "dddd, MMMM d" : "dddd, d MMMM") : Settings.clock24 || ck.ring ? Qt.formatTime(lb.now, "HH:mm") : Qt.formatTime(lb.now, "h:mm AP").replace(/\s*[AP]M$/i, "")
                 font.pixelSize: ck.st.size || (ck.blk.block === "date" ? 28 : 120); font.weight: ck.st.weight || Font.Normal; font.family: lb.fontFor(ck.st.font)
                 color: ck.st.text || lb.ink
-                horizontalAlignment: ck.ring ? Text.AlignHCenter : (ck.blk.x || 0) > lb.cols / 2 ? Text.AlignRight : Text.AlignLeft
+                horizontalAlignment: ck.ring || ck.st.align === "center" ? Text.AlignHCenter : (ck.blk.x || 0) > lb.cols / 2 ? Text.AlignRight : Text.AlignLeft
                 verticalAlignment: ck.blk.block === "date" ? Text.AlignTop : Text.AlignVCenter
             }
         }

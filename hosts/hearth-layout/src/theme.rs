@@ -35,6 +35,7 @@ const LOOK_KEYS: &[(&str, &str, Kind)] = &[
     ("soundSet", "sounds", Kind::One(&["", "hearth", "soft", "glass", "freedesktop", "off"])),
     // each whole theme's own app icons (theme-icons.js), keyboard shortcuts (hearth-system) and lock screen (Lock.qml)
     ("iconSet", "type", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
+    ("lockSet", "lock", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
     ("keySet", "shortcuts", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
     ("look", "colors", Kind::Text),
     ("mode", "colors", Kind::One(&["dark", "light"])),

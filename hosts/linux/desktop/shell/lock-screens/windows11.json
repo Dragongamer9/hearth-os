@@ -1,0 +1,99 @@
+{
+ "name": "Windows 11 style",
+ "grid": {
+  "cols": 24,
+  "rows": 14
+ },
+ "background": {
+  "kind": "wallpaper",
+  "dim": 0.25
+ },
+ "look": {
+  "text": "#ffffff",
+  "font": "",
+  "accent": "#ff9a57"
+ },
+ "privacy": {
+  "notifications": "names",
+  "media": true
+ },
+ "line": false,
+ "blocks": [
+  {
+   "id": "clock",
+   "block": "clock",
+   "x": 6,
+   "y": 1,
+   "w": 12,
+   "h": 3,
+   "style": {
+    "size": 150,
+    "weight": 600,
+    "align": "center"
+   }
+  },
+  {
+   "id": "date",
+   "block": "date",
+   "x": 6,
+   "y": 4,
+   "w": 12,
+   "h": 1,
+   "style": {
+    "size": 30,
+    "align": "center"
+   }
+  },
+  {
+   "id": "password",
+   "block": "password",
+   "x": 8,
+   "y": 5,
+   "w": 8,
+   "h": 6,
+   "style": {
+    "plain": true,
+    "fieldRadius": 6,
+    "underline": true
+   }
+  },
+  {
+   "id": "weather",
+   "block": "weather",
+   "x": 7,
+   "y": 11,
+   "w": 5,
+   "h": 2,
+   "tonight": true,
+   "style": {
+    "colour": "#17141f",
+    "seeThrough": 45,
+    "corners": 8
+   }
+  },
+  {
+   "id": "media",
+   "block": "media",
+   "x": 12,
+   "y": 11,
+   "w": 5,
+   "h": 2,
+   "style": {
+    "colour": "#17141f",
+    "seeThrough": 45,
+    "corners": 8
+   }
+  },
+  {
+   "id": "battery",
+   "block": "battery",
+   "x": 20,
+   "y": 13,
+   "w": 4,
+   "h": 1,
+   "style": {
+    "colour": "#00000000"
+   }
+  }
+ ]
+}

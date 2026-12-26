@@ -1,0 +1,73 @@
+{
+ "name": "GNOME",
+ "grid": {
+  "cols": 24,
+  "rows": 14
+ },
+ "background": {
+  "kind": "wallpaper",
+  "dim": 0.5
+ },
+ "look": {
+  "text": "#ffffff",
+  "font": "Inter",
+  "accent": "#8fdcb8"
+ },
+ "privacy": {
+  "notifications": "names",
+  "media": true
+ },
+ "line": false,
+ "blocks": [
+  {
+   "id": "clock",
+   "block": "clock",
+   "x": 5,
+   "y": 1,
+   "w": 14,
+   "h": 3,
+   "style": {
+    "size": 150,
+    "weight": 300,
+    "align": "center"
+   }
+  },
+  {
+   "id": "date",
+   "block": "date",
+   "x": 6,
+   "y": 4,
+   "w": 12,
+   "h": 1,
+   "style": {
+    "size": 28,
+    "align": "center"
+   }
+  },
+  {
+   "id": "notifications",
+   "block": "notifications",
+   "x": 8,
+   "y": 5,
+   "w": 8,
+   "h": 2,
+   "style": {
+    "colour": "#36363a",
+    "seeThrough": 20,
+    "corners": 16
+   }
+  },
+  {
+   "id": "password",
+   "block": "password",
+   "x": 8,
+   "y": 8,
+   "w": 8,
+   "h": 5,
+   "style": {
+    "plain": true,
+    "fieldRadius": 27
+   }
+  }
+ ]
+}

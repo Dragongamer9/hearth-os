@@ -51,6 +51,7 @@
     "fontFamily": "Inter",
     "iconSet": "macos",
     "keySet": "macos",
+    "lockSet": "macos",
     "soundSet": "glass",
     "look": "_macos",
     "mode": "light",

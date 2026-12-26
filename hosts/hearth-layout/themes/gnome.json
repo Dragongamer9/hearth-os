@@ -51,6 +51,7 @@
     "fontFamily": "Inter",
     "iconSet": "gnome",
     "keySet": "gnome",
+    "lockSet": "gnome",
     "soundSet": "freedesktop",
     "look": "_gnome",
     "mode": "dark",

@@ -1,0 +1,85 @@
+{
+ "name": "Mac style",
+ "grid": {
+  "cols": 24,
+  "rows": 14
+ },
+ "background": {
+  "kind": "wallpaper",
+  "dim": 0.08
+ },
+ "look": {
+  "text": "#ffffff",
+  "font": "Inter",
+  "accent": "#ff8a4a"
+ },
+ "privacy": {
+  "notifications": "names",
+  "media": true
+ },
+ "line": false,
+ "blocks": [
+  {
+   "id": "date",
+   "block": "date",
+   "x": 6,
+   "y": 1,
+   "w": 12,
+   "h": 1,
+   "style": {
+    "size": 32,
+    "weight": 600,
+    "align": "center"
+   }
+  },
+  {
+   "id": "clock",
+   "block": "clock",
+   "x": 5,
+   "y": 2,
+   "w": 14,
+   "h": 3,
+   "style": {
+    "size": 180,
+    "weight": 700,
+    "align": "center"
+   }
+  },
+  {
+   "id": "notifications",
+   "block": "notifications",
+   "x": 8,
+   "y": 6,
+   "w": 8,
+   "h": 2,
+   "style": {
+    "colour": "#ffffff",
+    "seeThrough": 85,
+    "corners": 22
+   }
+  },
+  {
+   "id": "password",
+   "block": "password",
+   "x": 8,
+   "y": 9,
+   "w": 8,
+   "h": 5,
+   "style": {
+    "plain": true,
+    "fieldRadius": 27
+   }
+  },
+  {
+   "id": "battery",
+   "block": "battery",
+   "x": 20,
+   "y": 0,
+   "w": 4,
+   "h": 1,
+   "style": {
+    "colour": "#00000000"
+   }
+  }
+ ]
+}
