@@ -98,8 +98,7 @@ fn stick_text(up: bool, pc: &str, sections: &[(&str, String)], early: &str) -> S
     logs::redact(&t, "", "").replace("\r\n", "\n").replace('\n', "\r\n")
 }
 
-/// Written anew every few seconds until Hearth is on the screen: whatever stops the PC, the last one is there. Whole each time: the
-/// new one is written beside it first.
+/// Written anew every few seconds until Hearth is on the screen: whatever stops the PC, the last one is there.
 fn stick() -> i32 {
     let dir = Path::new(STICK);
     let names: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
@@ -114,8 +113,16 @@ fn stick() -> i32 {
         let up = Path::new("/run/hearth/started-ok").exists();
         let sections = hearth_core::lastlogs::sections(Path::new("/run/hearth"), Path::new("/data/system/log"));
         let text = stick_text(up, &pc, &sections, &read("/run/log/hearth-init.log"));
-        let new = dir.join("new.tmp");
-        let done = std::fs::File::create(&new).and_then(|mut f| std::io::Write::write_all(&mut f, text.as_bytes()).and_then(|()| f.sync_all())).and_then(|()| std::fs::rename(&new, dir.join(&file))).and_then(|()| std::fs::File::open(dir)?.sync_all());
+        // Written over in place, never moved into place: on a stick's file system (FAT) a file that was just moved has no size until later,
+        // and a power cut then leaves it empty (the test's find).
+        let write = || -> std::io::Result<()> {
+            let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(dir.join(&file))?;
+            std::io::Write::write_all(&mut f, text.as_bytes())?;
+            f.set_len(text.len() as u64)?;
+            f.sync_all()?;
+            std::fs::File::open(dir)?.sync_all()
+        };
+        let done = write();
         if let Err(e) = done {
             println!("the logs couldn't be put on the stick: {e}");
             return 1;
