@@ -118,6 +118,9 @@ Singleton {
         const t = String(title || "");
         return ownIcons[t] || (/ – Files$/.test(t) ? "hearth-files" : "");
     }
+    // The picture of a window that's one of Hearth's own (`source` for AppIcon), "" for any other: by app id they're all
+    // Quickshell's, whose own picture (a green one) showed for Files.
+    function ofWindow(t) { return t && /quickshell/i.test(t.appId || "") ? own(t.title || "") : ""; }
     function own(title) {
         const name = ownName(title);
         // (Glass: the coloured glass picture, through fromIcon)

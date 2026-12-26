@@ -55,6 +55,8 @@ fn screen_off(a: &App, battery: bool) -> i64 {
     }
     a.sh.d_num(if battery { "screenOffBattery" } else { "screenOffMinutes" }, if battery { -1.0 } else { 10.0 }) as i64
 }
+/// Never, until somebody picks a time: what Mantel does (Settings.qml's sleepMinutes, which IdlePower.qml goes by).
+const SLEEP_UNSET: f64 = 0.0;
 fn sleep_after(a: &App, battery: bool) -> i64 {
     let st = &a.system;
     let pre = if battery { "bat" } else { "ac" };
@@ -64,7 +66,7 @@ fn sleep_after(a: &App, battery: bool) -> i64 {
         }
         return (vf(st.j("k-power"), &format!("{pre}_sleep"), 0.0) / 60.0).round() as i64;
     }
-    a.sh.d_num(if battery { "sleepBattery" } else { "sleepMinutes" }, if battery { -1.0 } else { 30.0 }) as i64
+    a.sh.d_num(if battery { "sleepBattery" } else { "sleepMinutes" }, if battery { -1.0 } else { SLEEP_UNSET }) as i64
 }
 
 /// Saving a time: Hearth's key, and on Plasma PowerDevil's for that profile (on battery "As plugged in" copies the
@@ -561,6 +563,14 @@ pub fn upower_devices(text: &str) -> Vec<(String, String, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Nothing picked yet: the page says what Mantel really does, not a time of its own (it said 30 minutes, and the PC never slept).
+    #[test]
+    fn unset_sleep_is_what_mantel_does() {
+        let qml = include_str!("../../../../../linux/desktop/shell/Settings.qml");
+        let unset = |key: &str| -> f64 { qml.split(&format!("property int {key}:")).nth(1).unwrap().trim_start().split(|c: char| !c.is_ascii_digit()).next().unwrap().parse().unwrap() };
+        assert_eq!(unset("sleepMinutes"), SLEEP_UNSET);
+        assert_eq!(unset("screenOffMinutes"), 10.0);
+    }
     #[test]
     fn upower_dump() {
         let t = "Device: /org/freedesktop/UPower/devices/battery_BAT0\n  native-path: BAT0\n  battery\n    percentage: 80%\nDevice: /org/freedesktop/UPower/devices/mouse_hidpp_battery_0\n  model: MX Master 3\n  mouse\n    percentage: 12%\nDevice: /org/freedesktop/UPower/devices/DisplayDevice\n    percentage: 80%\n";

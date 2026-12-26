@@ -937,7 +937,10 @@ PanelWindow {
         RowLayout {   // the window in front (across the top or bottom, without your apps in the bar)
             readonly property bool wanted: !isl.compact && !isl.shelf && !isl.vertical && !isl.holdsApps && isl.front !== null && (isl.front.title || "") !== ""
             spacing: 8
-            AppIcon { size: Math.round(20 * isl.sizeK); appId: isl.front ? (isl.front.appId || "") : ""; icon: "" }
+            AppIcon {
+                size: Math.round(20 * isl.sizeK); icon: ""; appId: isl.front ? (isl.front.appId || "") : ""
+                source: AppIcons.ofWindow(isl.front)
+            }
             Text {
                 Layout.maximumWidth: 260
                 text: isl.front ? (isl.front.title || "") : ""
