@@ -94,7 +94,7 @@ SetPage {
                 { icon: "info", title: "Problem history", sub: "What went wrong and when", exec: ["hearth-reliability"] }] },
             { head: "Getting Hearth back", rows: [
                 { icon: "update", title: "Previous version", sub: "Start the version before this one", key: "os_prev", page: "updates" },
-                { icon: "power", title: "Restart without your system changes", sub: "One start without what you installed: pick it in Hearth Recovery at the next start", exec: ["pkexec", "/usr/libexec/nimbus/hearth-admin", "recovery-next-start"], toast: "Hearth Recovery opens at the next start" },
+                { icon: "power", title: "Restart without your system changes", sub: "One start without what you installed: pick it in Hearth Recovery at the next start", exec: ["pkexec", "/usr/libexec/nimbus/hearth-admin", "recovery-next-start"], toast: "Hearth Recovery opens at the next start", off: "safe_start_off" },
                 { icon: "drive", title: "Install Hearth or make a Recovery USB", sub: "Next to Windows, on its own, or on a USB stick", page: "install" }] }]
     })
     Process {
@@ -225,7 +225,9 @@ SetPage {
                     Component {
                         id: rowC
                         SetRow {
-                            icon: rl.modelData.icon; title: rl.modelData.title; sub: rl.modelData.sub
+                            readonly property string whyNot: rl.modelData.off ? (page.vals[rl.modelData.off] || "") : ""
+                            icon: rl.modelData.icon; title: rl.modelData.title; sub: whyNot || rl.modelData.sub
+                            enabled: !whyNot; opacity: whyNot ? 0.55 : 1
                             value: rl.modelData.key ? (page.vals[rl.modelData.key] || "") : ""
                             chevron: !!rl.modelData.page || !!rl.modelData.exec
                             onActivated: {

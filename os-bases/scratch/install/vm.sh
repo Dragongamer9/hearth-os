@@ -2,7 +2,11 @@
 # build folder.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; out="$(realpath "$1")"
-w="${out:?}/install-test"; mkdir -p "$w"
+# BIG=1: a test that keeps whole drives and every write to them. On the build machine's second drive, where there's room.
+free_on() { df -Pk "$1" 2>/dev/null | awk 'NR==2{print $4}'; }
+if [ -n "${BIG:-}" ] && [ ! -e "${out:?}/install-test" ] && [ -d /mnt ] && [ "$(free_on /mnt)" -gt "$(free_on "$out")" ]; then
+  sudo mkdir -p /mnt/install-test; sudo chown "$(id -u):$(id -g)" /mnt/install-test; ln -s /mnt/install-test "$out/install-test"; fi
+w="${out:?}/install-test"; mkdir -p "$w"; echo "$(($(free_on "$w") >> 20)) GB free for this test"
 # (the log that was written last, the one that matters, comes last: only the end is seen in a run's notes)
 fail() {
   echo "FAILED: $*"; local l
@@ -32,6 +36,21 @@ little_system() {
   find "$out/root/bin/" "$out/root/usr/bin/" -maxdepth 1 -type f -size +25M ! -name 'python*' -printf '%p\n' 2>/dev/null | sed "s#^$out/root/##" >> "$w/big"
   mksquashfs "$out/root" "$w/little.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -ef "$w/big"
   echo "a system of $(du -m "$w/little.sqfs" | cut -f1) MB for what's slow here"
+}
+
+# Smaller still, for the tests that keep every write a virtual PC makes: only what starting, installing, updating and mending need: $w/tiny.sqfs.
+tiny_system() {
+  [ -s "$w/tiny.sqfs" ] && [ "$w/tiny.sqfs" -nt "$out/initramfs.cpio.gz" ] && return
+  rm -f "${w:?}/tiny.sqfs"
+  find "$out/root" -xdev -type f -size +1M ! -path '*/bin/*' ! -path "$out/root/init" ! \( -name '*.so*' -size -5M \) ! -name 'libc.so*' ! -name 'libcrypto*' ! -name 'libpython*' ! -name 'libstdc*' ! -path '*/python3*' -printf '%P\n' > "$w/big"
+  find "$out/root/bin/" "$out/root/usr/bin/" -maxdepth 1 -type f -size +12M ! -name 'python*' ! -name 'hearth-*' ! -name coreutils ! -name brush -printf '%p\n' 2>/dev/null | sed "s#^$out/root/##" >> "$w/big"
+  for d in usr/lib/firmware usr/lib32 usr/lib/qt6 usr/lib/hearth-browser usr/share/icons usr/share/fonts usr/share/nimbus usr/share/hearth/proton usr/share/hearth/layers usr/share/locale usr/lib/locale usr/share/doc usr/share/licenses usr/lib/dri usr/lib/gtk-3.0 usr/share/X11 usr/lib/gstreamer-1.0; do
+    [ ! -e "$out/root/$d" ] || (cd "$out/root" && find "$d" -mindepth 1 -maxdepth 1) >> "$w/big"; done
+  sort -u -o "$w/big" "$w/big"
+  # (cat, sync and all the ordinary commands are one big program: without it a test's steps go wrong in silence)
+  ! grep -qxE '(usr/)?bin/(coreutils|brush|jq|sh)' "$w/big" || { echo "FAILED: the small system would miss $(grep -xE '(usr/)?bin/(coreutils|brush|jq|sh)' "$w/big" | tr '\n' ' ')"; exit 1; }
+  mksquashfs "$out/root" "$w/tiny.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -ef "$w/big"
+  echo "a system of $(du -m "$w/tiny.sqfs" | cut -f1) MB for what keeps every write"
 }
 
 pack() { # NAME: $w/NAME.d as a small disk, $w/NAME.steps

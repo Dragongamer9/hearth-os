@@ -1,4 +1,20 @@
-# Moving a PC from Hearth OS on Debian to this one (a plan; nothing of it is built)
+# Moving a PC from Hearth OS on Debian to this one
+
+The engine is `hearth-move` (`init/src/moving.rs`, `home.rs`, `btrfs.rs`). No page or button leads to it: they wait for the owner's okay on their
+pictures (hearth-workspace, `hearth/mockups/2026-12-26-replace-debian`). It has never been on a real PC. What was tried, and how it went, is in
+"What was tried" below; what isn't there isn't tried.
+
+| Command | Where | What |
+| --- | --- | --- |
+| `look` | the stick, or Debian | what's there, what comes along, what doesn't, what's in the way. Changes nothing (`--read-all` also reads the whole drive) |
+| `run` | the stick | makes room, puts this Hearth beside Debian, and has the PC start it once |
+| `keep`, `back` | this Hearth | which of the two starts first from now on; `back` also says what was changed and what stays here |
+| `changed`, `restore PERSON/FILE` | either | every file in people's folders that isn't what it was before; one of them back as it was, the newer kept beside it |
+| `undo` | the stick, or Debian | takes this Hearth out and gives Debian its room back |
+| `status` | this Hearth | is another Hearth beside it, and which starts first, as the PC's own list says now |
+
+How far a move got is never written down and believed: it's read from the drive each time, so `run` goes on after a power cut and `undo` works from
+anywhere.
 
 The rule: **the PC can always start the Hearth it has now**, and nobody's files are copied, moved or converted until they say the old
 one can go. So the new system goes *beside* the old one on the same drive, both use the same home folder where it lies, and going back
@@ -48,20 +64,57 @@ is picking the old one. Nothing here happens by itself or with an update: a pers
 ## What doesn't come along, and has to be said in step 1
 
 - `.deb` packages and everything unlocked into Debian's system (this one has no packages); programs from a Debian box.
-- Fingerprints, scanners, vaults, Decky and its plugins, MangoHud's overlay, until this system has them (README, "Not here yet").
+- What this system hasn't got. The look reads that from the system itself, never from a list made by hand (`what_stays` in `moving.rs`): Decky (its
+  plugins are in the shared home, so they're simply there once Decky Loader is), fingerprints (put in again), and the Hearth Store's apps this
+  Hearth doesn't come with, counted and by name. For the rest see README, "Not here yet".
 - Fortnite (its anti-cheat wants a kernel it knows). Secure Boot stays off until the README's part on it is done.
 - What a home server kept in Debian's `/var` (containers, shared folders): its own plan, or the PC stays on Debian.
 
-## In what order to build and prove it
+## People's files, with two systems using them
 
-1. `/home` on another partition, with a clear message when it isn't there. Test: start with it gone, damaged, full.
-2. The look of step 1, from a running Debian edition (useful alone, changes nothing).
-3. A disk image as the Debian installer makes it (`os/live`'s own tests have one) with a person, settings, a Flatpak app, a Steam library with a pretend
-   game and a saved password. Then the whole move in a virtual PC, and after each step: Debian still starts; every file in `home` and every byte of Debian's
-   partitions is what it was (`tests.d/75-install-drives.sh` has the way of looking).
-4. The power cut at every step (`install/powercut.py` has the way), a full drive, a drive with errors, firmware without BootNext.
-5. There and back three times, with the desktop used in between, comparing every setting.
-6. A spare PC of the owner's, with a full backup. Then his others, one at a time, each only when he says so.
+Both systems use the same folders. Until "Keep using this one", Debian has to be able to open everything this one wrote. Risk by risk:
+
+| What | Done about it |
+| --- | --- |
+| Hearth's apps from the Store (`.local/share/hearth/parts`) | each system has its own, laid over the other's (`home.rs`, `OWN`) |
+| Hearth Browser's profile | a Firefox refuses a profile a newer Firefox used. This Hearth goes on with a copy of its own from its first start (`COPIED`); Debian's is never written to. What's done in the browser here isn't on Debian, and `back` says so |
+| The drives' letters | one file, the same form in both |
+| Everything else (settings, keyring, Steam, Flatpak's data) | shared. The folders as they were are kept (a snapshot, until `undo`), `changed` names what's different, `restore` puts one back |
+
+An app from Flathub that's updated here may use its data in a newer form than Debian's copy of the app reads. So the apps that came along keep the
+version they have until somebody has chosen "keep" (`hold` in `moving.rs`); after that they update as always. Holding them needs no
+internet; if Flatpak doesn't answer in 30 seconds the move says so and goes on, and `status` lists only what's really held. Not solved: an app that's got here and
+not on Debian, or one updated after "keep" and used on Debian again later.
+
+## What was tried
+
+All in virtual PCs, none on a real one.
+
+| What | How | Result |
+| --- | --- | --- |
+| Beside a made-up Hearth OS on Debian and back three times | `tests.d/79` | every file the same each time; Debian starts after every step; nothing left on the drive; a home server, a sleeping Debian and a full drive refused with nothing written |
+| Beside the released Hearth OS on Debian and back three times | `install/real-debian.sh` | files, settings, passwords, network and a Flatpak app the same in both, each time; the app waits with its update until "keep" |
+| The power going at 24 moments of the move | `tests.d/82` | Debian's drive readable and every file the same each time; eight of those drives really started, then the move finished or undone; both copies of the partition table right after an undo (`sgdisk -v` and byte for byte) |
+| The power going at any write to the start-up partition: installing, a new system and back, Recovery | `tests.d/85` | no drive that couldn't start |
+| The new Hearth signed in to and used, then Debian again | `install/after-session.sh` | the table below |
+
+What the new Hearth writes in a person's folder, and whether Debian minds. Every file it changes is judged by the test on Debian (`install/test/still-opens.py`); one
+nobody has explained fails it.
+
+| File | Who writes it | On Debian afterwards |
+| --- | --- | --- |
+| The keyring (`keyrings/login.keyring`, and its copy) | both systems, one file | the password from before the move, the one added in the new Hearth and one added on Debian since are all there |
+| Hearth Link's key (`link/identity.key`) | whichever system first runs Hearth Link; a key that's there is never replaced (`hosts/hearth-link/src/state.rs`) | the same key, so paired devices stay paired |
+| Settings (JSON, ini) | Hearth's apps and Mantel, the same code on both | read, nothing gone |
+| The theme (colours, window pictures) | Mantel, when it starts | the same files Debian's Mantel makes |
+| Add-ons to Hearth's own services (`systemd/user/*.d/hearth-store.conf`) | Mantel (`hearth-store-units`, `hearth-search`) | they start helpers that are in Debian's Mantel too; the ones for services an older Debian doesn't have are read by nothing there |
+| Default apps, the Store's launcher | the Hearth Store | the apps they name are there |
+| Terminal's, Text's and Welcome's web view | WebKit | Debian's own apps open with it |
+| "Welcome was shown" | Welcome | Debian doesn't show it again |
+| Empty lock files, sound's cookie, a timer's date | the settings code, the sound programs, this Hearth's timers | nothing to mind |
+| The browser's profile | nobody: this Hearth uses its own copy | untouched |
+
+Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; a home server; games and Proton's folders in Steam.
 
 ## The owner's to decide
 

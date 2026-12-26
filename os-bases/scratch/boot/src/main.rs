@@ -35,7 +35,7 @@ use core::fmt::Write as _;
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use core::time::Duration;
-use hearth_bootstate::{LOADER, LOADER_WORD, State, Why, is_entry, loader_sum, loader_told};
+use hearth_bootstate::{kernel_whole, LOADER, LOADER_WORD, State, Why, is_entry, loader_sum, loader_told};
 use uefi::boot::{self, LoadImageSource};
 use uefi::prelude::*;
 use uefi::proto::BootPolicy;
@@ -196,7 +196,8 @@ struct Entry {
 }
 
 /// An entry's kernel and command line, read from the EFI partition.
-fn read_entry(root: &mut Directory, name: &str, more: &str) -> Result<Entry, String> {
+/// `strict`: a kernel that isn't the one its `linux.sum` is about (cut off by a power cut, a worn drive) counts as not there.
+fn read_entry(root: &mut Directory, name: &str, more: &str, strict: bool) -> Result<Entry, String> {
     let own = |f: &str| format!("\\hearth\\{name}\\{f}");
     let line = text(root, &own("cmdline")).filter(|t| !t.is_empty()).ok_or_else(|| format!("{name} has no command line"))?;
     let slot = if name.len() == 1 { name.to_string() } else {
@@ -210,6 +211,10 @@ fn read_entry(root: &mut Directory, name: &str, more: &str) -> Result<Entry, Str
     };
     let (kernel_at, ucode_at) = (place("linux.efi"), place("ucode.img"));
     let kernel = read(root, &kernel_at).filter(|k| k.starts_with(b"MZ")).ok_or_else(|| format!("no kernel for {name}"))?;
+    let sum = text_raw(root, &kernel_at.replace("linux.efi", "linux.sum"));
+    if strict && !kernel_whole(&kernel, sum.as_deref()) {
+        return Err(format!("{name}'s kernel isn't whole"));
+    }
     let mut cmdline = line.clone();
     if there(root, &ucode_at) {
         cmdline = format!("initrd={ucode_at} {cmdline}");
@@ -603,7 +608,7 @@ fn main() -> Status {
     }
     // A slot whose kernel isn't even there counts as a failed update straight away.
     if let Why::Try(_) = why {
-        if let Err(e) = read_entry(&mut root, &pick, "") {
+        if let Err(e) = read_entry(&mut root, &pick, "", true) {
             println!("[hearth-boot] {e}: the update can't be tried");
             state.cannot_start(&pick);
             pick = state.good.clone();
@@ -663,22 +668,29 @@ fn main() -> Status {
     // The one picked, then every other one there is: the computer starts as long as anything on it can.
     let mut order = vec![pick.clone()];
     order.extend([Some(state.good.clone()), state.before.clone(), Some("a".into()), Some("b".into())].into_iter().flatten());
-    let mut done: Vec<String> = Vec::new();
-    for name in order {
-        if done.contains(&name) || !is_entry(&name) {
+    order.retain(|n| is_entry(n));
+    let mut done: Vec<(String, bool)> = Vec::new();
+    // What isn't whole comes last: when nothing else starts, it can't make anything worse.
+    for (name, strict) in order.iter().map(|n| (n, true)).chain(order.iter().map(|n| (n, false))) {
+        if done.iter().any(|d| d.0 == *name && (d.1 || strict)) {
             continue;
         }
         // Every start from the stick says so: hearth-init then locks this PC's own drives, or doesn't start (init/src/keep.rs).
         let more = format!("{more}{} {LOADER_WORD}{me}", if installer { " hearth.stick=1" } else { "" });
-        match read_entry(&mut root, &name, &more) {
+        // (tried: it was there and whole, or this was its last chance)
+        let tried = match read_entry(&mut root, name, &more, strict) {
             Ok(e) => {
                 if let Err(x) = start(&e, esp) {
                     println!("[hearth-boot] {x}");
                 }
+                true
             }
-            Err(x) => println!("[hearth-boot] {x}"),
-        }
-        done.push(name);
+            Err(x) => {
+                println!("[hearth-boot] {x}");
+                !strict
+            }
+        };
+        done.push((name.clone(), tried));
     }
     println!("[hearth-boot] nothing on this disk can start. Start from the Hearth USB stick to put Hearth back (your files are kept on the disk).");
     boot::stall(Duration::from_secs(30));

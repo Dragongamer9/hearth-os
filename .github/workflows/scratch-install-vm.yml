@@ -4,31 +4,27 @@ name: Hearth from scratch, installing and updates in virtual PCs
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update', 'hearth/scratch-replace-debian', 'hearth/scratch-replace-next']
     paths: ['.github/workflows/scratch-install-vm.yml']
 permissions: { contents: read, actions: read }
-concurrency: { group: "scratch-install-vm-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "scratch-install-vm-${{ github.sha }}" }
 jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { test: [76-start-program] } }
+    strategy: { fail-fast: false, matrix: { test: [79-move-from-debian] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           SYSTEM_RUN="$(tr -dc 0-9 < os-bases/scratch/install/SYSTEM-FROM)" os-bases/scratch/ci-system.sh out
-          rustup target add x86_64-unknown-uefi; s=os-bases/scratch; r=out/root; t=target/x86_64-unknown-linux-musl/release
-          cargo build -q --release --manifest-path $s/init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target
-          cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
-          sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -e "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
-          cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; touch out/initramfs.cpio.gz; df -h . | tail -1
+          bash os-bases/scratch/install/todays-programs.sh out
       - name: In virtual PCs
         run: |
           f=0; for n in ${{ matrix.test }}; do
             if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-600)"
-            else f=1; tr "\r" "\n" < "$n.log" > n.log; cat n.log; echo; tail -45 n.log | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; done; exit $f
+            else f=1; tr "\r" "\n" < "$n.log" > n.log; cat n.log; echo; tail -120 n.log | grep -avE '"stage": ?"(download|copy)"|BdsDxe|drivers:' | tail -42 | cut -c1-420 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; done; exit $f
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "install-tests-${{ matrix.test }}", retention-days: 7, path: 'out/install-test/*.txt', if-no-files-found: ignore }
@@ -39,3 +35,28 @@ jobs:
 # run 6
 # run 7
 # run 8
+# run 9
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run

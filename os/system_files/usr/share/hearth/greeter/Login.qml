@@ -183,7 +183,7 @@ Item {
         function onAuthFailure(message) {
             root.refused();
             const f = root.friendly(message);
-            if (root.messageKind === "locked") return;        // keep PAM's lock message
+            if (root.messageKind === "locked" || root.messageKind === "error") return;   // keep PAM's own reason
             if (f) root.say(f.text, f.kind);
             else root.say("That password isn't right. Try again.", "wrong");
         }
