@@ -32,7 +32,7 @@ H=/usr/share/nimbus/desktop/shell/hearth-firmware
 ask() { python3 $H $1 2>&1 | tail -1 | python3 -c "import json,sys; d=json.load(sys.stdin); print($2)"; }
 webcam="next((x for x in d['devices'] if 'Webcam' in x['name']), {})"
 pretend() { # DELAY in ms: the pretend webcam, how long writing to it takes, and where its updates come from
-  for p in $(pgrep -x fwupd); do kill $p; done; sleep 1
+  for p in $(pgrep -x fwupd); do kill $p; done; for _ in $(seq 40); do pgrep -x fwupd >/dev/null || break; sleep 0.5; done
   printf '[fwupd]\nIdleTimeout=600\nEspLocation=/boot/efi\nTestDevices=true\nOnlyTrusted=false\n[test]\nWriteSupported=true\nWriteDelay=%s\n' "$1" > /etc/fwupd/fwupd.conf
   mkdir -p /tmp/cabs; cp /run/test/cab/pretend-$2.cab /tmp/cabs/
   printf '[fwupd Remote]\nEnabled=true\nTitle=Pretend\nMetadataURI=file:///tmp/cabs\nReportURI=http://127.0.0.1:8099/report\nAutomaticReports=false\nApprovalRequired=false\n' > /etc/fwupd/remotes.d/pretend.conf

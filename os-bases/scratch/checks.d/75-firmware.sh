@@ -31,7 +31,7 @@ timeout 60 python3 $H history > /tmp/fw.history 2>&1 && grep -q '"history"' /tmp
 runuser -u hearth -- env HOME=/tmp timeout 60 fwupdmgr get-devices --json >/tmp/fw.person 2>&1 || wrong "a normal person can't look: $(tail -3 /tmp/fw.person)"
 # without a network: said, not hung
 ip route show default 2>/dev/null | grep -q . || { timeout 120 fwupdmgr refresh --force > /tmp/fw.refresh 2>&1 && wrong "the list was refreshed without a network"; }
-for p in $(pgrep -x fwupd); do kill $p; done
+for p in $(pgrep -x fwupd); do kill $p; done; for _ in $(seq 40); do pgrep -x fwupd >/dev/null || break; sleep 0.5; done   # (it puts its things away first)
 L=/etc/fwupd/remotes.d/lvfs.conf; grep -q '^Enabled=true' $L || wrong "the LVFS isn't set up"
 for k in AutomaticReports AutomaticSecurityReports; do grep -q "^$k=false" $L || wrong "$k isn't off: something about this PC would be sent by itself"; done
 ls /etc/systemd/system/timers.target.wants /usr/lib/systemd/system /etc/hearth/services 2>/dev/null | grep -i fwupd && wrong "something looks for firmware by itself"
