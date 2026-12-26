@@ -450,11 +450,63 @@ def sleeping():
         os.remove(swap)
 
 
+def more():
+    """What 59-more-programs has: OpenVPN to a server in the other PC's network, a Windows stick's big file, ssh and rsync, video encoders."""
+    d = T + '/vpn'
+    os.makedirs(d)
+    ca = ['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj', '/CN=Test CA', '-keyout', d + '/ca.key', '-out', d + '/ca.crt', '-addext', 'basicConstraints=critical,CA:TRUE']
+    said = run(ca)[1]
+    for who, use in (('server', 'serverAuth'), ('chris', 'clientAuth')):
+        put('vpn/%s.ext' % who, 'extendedKeyUsage=%s\nkeyUsage=digitalSignature\n' % use)
+        said += run(['openssl', 'req', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-subj', '/CN=' + who, '-keyout', '%s/%s.key' % (d, who), '-out', '%s/%s.csr' % (d, who)])[1]
+        said += run(['openssl', 'x509', '-req', '-days', '2', '-in', '%s/%s.csr' % (d, who), '-CA', d + '/ca.crt', '-CAkey', d + '/ca.key', '-CAcreateserial', '-extfile', '%s/%s.ext' % (d, who), '-out', '%s/%s.crt' % (d, who)])[1]
+    log = open(d + '/server.log', 'w')
+    run(ns('mkdir', '-p', '/dev/net'))
+    server = subprocess.Popen(ns('openvpn', '--dev', 'tun9', '--dev-type', 'tun', '--server', '10.88.0.0', '255.255.255.0', '--topology', 'subnet', '--port', '1194', '--dh', 'none', '--ca', d + '/ca.crt',
+                                 '--cert', d + '/server.crt', '--key', d + '/server.key', '--keepalive', '5', '20'), stdout=log, stderr=log)
+    text = open(d + '/ca.crt').read()
+    inline = '\n'.join('<%s>\n%s</%s>' % (k, open(d + '/' + f).read(), k) for k, f in (('ca', 'ca.crt'), ('cert', 'chris.crt'), ('key', 'chris.key')))
+    path = put('vpn/work.ovpn', 'client\ndev tun\nproto udp\nremote 10.79.0.2 1194\nnobind\nremote-cert-tls server\n' + inline + '\n')
+    r = helper('hearth-network', 'vpn-import', path)
+    check('Settings takes an OpenVPN file', r.get('kind') == 'openvpn' and r.get('uuid') and 'BEGIN' in text, [r, said[-300:]])
+    if r.get('uuid'):
+        code, out = run(['nmcli', '--wait', '40', 'connection', 'up', 'uuid', r['uuid']], timeout=60)
+        there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.88.0.1'])[0] == 0, 15)
+        check('and connects: the other side answers through it', code == 0 and there, out + open(d + '/server.log').read()[-500:] + run(['journalctl', '-u', 'network', '-n', '12'])[1])
+        check('once connected it is nobody any more', run(['ps', '-o', 'user=', '-C', 'openvpn'])[1].split().count('nm-openvpn') == 1, run(['ps', '-eo', 'user,args'])[1][-600:])
+        run(['nmcli', 'connection', 'down', 'uuid', r['uuid']])
+        check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.88.0.') == 0, 10), run(['ip', 'addr'])[1])
+        run(['nmcli', 'connection', 'delete', 'uuid', r['uuid']])
+    server.terminate()
+    # Windows' install.wim is too big for a stick's FAT: split, as Disks does it, and whole again.
+    big = T + '/windows'
+    os.makedirs(big)
+    with open(big + '/a.bin', 'wb') as f:
+        f.write(os.urandom(6 << 20))
+    code, out = run(['wimlib-imagex', 'capture', big, T + '/install.wim', '--compress=none'])
+    code2, out2 = run(['wimlib-imagex', 'split', T + '/install.wim', T + '/install.swm', '2'])
+    parts = [f for f in os.listdir(T) if f.endswith('.swm')]
+    code3, out3 = run(['wimlib-imagex', 'apply', T + '/install.swm', '1', T + '/back', '--ref=' + T + '/install*.swm'])
+    check("Windows' big file is split for a stick and whole again", code == code2 == code3 == 0 and len(parts) >= 1 and open(big + '/a.bin', 'rb').read() == open(T + '/back/a.bin', 'rb').read(), out[-200:] + out2[-300:] + out3[-300:])
+    code, out = run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', T + '/key'])
+    code2, out2 = run(['ssh', '-V'])
+    check('ssh makes a key', code == 0 and code2 == 0 and open(T + '/key.pub').read().startswith('ssh-ed25519 ') and not shutil.which('sshd'), out + out2)
+    code, out = run(['rsync', '-a', big + '/', T + '/copy/'])
+    check('rsync copies', code == 0 and os.path.getsize(T + '/copy/a.bin') == 6 << 20, out)
+    check('a phone\'s files can be a folder (sshfs)', run(['sshfs', '-V'])[0] == 0)
+    code, out = run(['ffmpeg', '-hide_banner', '-encoders'])
+    check("FFmpeg knows an Nvidia card's encoder", all(e in out for e in ('h264_nvenc', 'hevc_nvenc', 'av1_nvenc')), out[-300:])
+    code, out = run(['gst-inspect-1.0', 'nvcodec'], timeout=90)
+    check("and so does GStreamer", code == 0 and 'libgstnvcodec' in out, out[-300:])
+    code, out = run(['gst-launch-1.0', '-q', 'videotestsrc', 'num-buffers=30', '!', 'video/x-raw,width=640,height=360', '!', 'x264enc', 'tune=zerolatency', '!', 'h264parse', '!', 'mp4mux', '!', 'filesink', 'location=' + T + '/x.mp4'], timeout=90)
+    check('and without one, the processor does it (x264)', code == 0 and os.path.getsize(T + '/x.mp4') > 5000 and 'codec_name=h264' in run(['ffprobe', '-v', 'error', '-show_streams', T + '/x.mp4'])[1], out)
+
+
 def main():
     shutil.rmtree(T, ignore_errors=True)
     os.makedirs(T)
     os.chmod(T, 0o755)
-    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping):
+    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more):
         begun = time.time()
         try:
             part()
