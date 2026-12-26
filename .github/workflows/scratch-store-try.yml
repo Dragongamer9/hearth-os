@@ -7,18 +7,41 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
-env: { RUN: "51684522956" }   # try 1
+env: { RUN: "51684522956" }   # try 2
 jobs:
-  audit:
+  newest:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir k; python3 os-bases/scratch/apps/extras_newest.py k > n.txt 2>&1 || true
+          note() { awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=$1::/"; echo; }
+          note newest < n.txt
+          cd k; tar tzf tailscale-*.tgz | note tailscale; tar tzvf podman-*.tar.gz | awk '{print $1,$3,$6}' | head -70 | note podman; tar tzf ludusavi-*.tar.gz | note ludusavi; tar tzf syncthing-*.tar.gz | head -40 | note syncthing
+          tar tJf 7zip-*.tar.xz | note 7zip; unzip -l rclone-*.zip | note rclone
+          mkdir l && tar xzf ludusavi-*.tar.gz -C l; readelf -d l/ludusavi | grep NEEDED | note ludusavi-needs
+  units:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cargo test --manifest-path os-bases/scratch/init/Cargo.toml > t.log 2>&1 || { grep -aE -A12 '^error|^warning: unused|panicked|FAILED' t.log | head -150 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=init $f::/"; echo; done; exit 1; }
+          grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=init::/'
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null
+          cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store > t.log 2>&1 || { grep -aE -A12 '^error|panicked|FAILED' t.log | head -150 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=store $f::/"; echo; done; exit 1; }
+          grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=store::/'
+  recipes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out >/dev/null
-          git fetch -q --depth=1 origin store && git show FETCH_HEAD:catalog.json > /tmp/catalog.json
-          sudo chmod -R a+rX out/root 2>/dev/null || true
-          python3 os-bases/scratch/apps/store_audit.py /tmp/catalog.json out/root /tmp/w > audit.txt 2>&1 || true
-          cat audit.txt; split -C 30000 audit.txt a-; for f in a-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::notice title=audit $f::/"; echo; done
-          { ls out/root/usr/lib | grep -E '^lib(nss3|nspr4|cups|asound|gbm|atk|Xss|appindicator|ayatana|secret|fuse|jq|crypt)' | tr '\n' ' '; echo; cat out/root/usr/share/nimbus/version out/root/usr/share/hearth/parts.json; ls -la out/root/usr/libexec/hearth; ls out/root/usr/lib/systemd/system out/root/usr/lib/systemd/user; ls out/root/bin | wc -l; } 2>&1 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=here::/'
+          printf '' > os-bases/scratch/recipes/list; ls -d os-bases/scratch/recipes/list.d/*.list | grep -v 58-store | xargs rm
+          sudo apt-get install -yqq gyp ninja-build >/dev/null || true
+          os-bases/scratch/cbase.sh out > c.log 2>&1 || { tail -90 c.log | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=recipes $f::/"; echo; done; exit 1; }
+          grep -a '^::notice' c.log; s=out/sysroot/usr; ls -la $s/lib/lib{nss,nspr,smime,ssl3,softokn,freebl}* $s/bin/git | awk '{print $5,$9,$11}' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=made::/'; echo
+          du -sh $s/libexec/git-core $s/share/git-core | tr '\n' ' ' | sed 's/^/::notice title=git::/'
