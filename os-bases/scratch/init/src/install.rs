@@ -597,7 +597,7 @@ fn set_up(p: &Plan, src: &Source, data: &Path) -> R<()> {
     };
     let days = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86400).unwrap_or(0);
     let files = match &p.from {
-        Some(b) => accounts_of(&b.people, &own, days),
+        Some(b) => b.accounts(&own, days)?,
         None => accounts(p, &hash, &own, days),
     };
     for (n, text, mode) in files {

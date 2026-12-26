@@ -23,6 +23,7 @@ pub mod loader;
 pub mod modules;
 pub mod parts;
 pub mod recovery;
+pub mod server;
 pub mod services;
 pub mod slots;
 pub mod state;
