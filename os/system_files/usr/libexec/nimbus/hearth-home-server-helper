@@ -3861,6 +3861,10 @@ def services_run(now=None):
     st['at'] = int(now)
     if guard['on']:
         st['guard'] = guard_check(plan, guard, now)
+        if not st['guard'].get('tripped'):
+            guard_look(plan, now)
+    else:
+        remove(GUARD_CHECK)      # (turned on again, it looks at once)
     if nft_refresh():
         did.append('your devices on the Hearth network let in by the firewall rule (it was Tailscale only)')
     if os.path.exists(NFT_FILE) and which('nft') and run(['nft', 'list', 'table', 'inet', NFT_TABLE])[0] != 0:
@@ -4037,6 +4041,58 @@ def guard_count():
     if code != 0:
         return 0
     return sum(1 for l in out.splitlines() if 'renameat' in l or 'unlinkat' in l)
+
+
+GUARD_CHECK = '/var/lib/hearth/home-server-guard-check.json'     # whether the guard could see changes when it last looked (state)
+
+
+def guard_mark(word):
+    """A line of the guard's own, sent to the system's log the way Samba sends its. Tests replace this."""
+    import syslog
+    syslog.openlog('smbd_audit', 0, syslog.LOG_LOCAL5)
+    syslog.syslog(syslog.LOG_NOTICE, 'hearth-check|' + word)
+    syslog.closelog()
+
+
+def guard_blind(tries=6):
+    """Why the guard couldn't see an attack right now, or '' when it can: a line of its own has to be heard where Samba's are, and
+    every share that can be written to has to tell of its changes in what Samba itself says its settings are."""
+    word = os.urandom(8).hex()
+    guard_mark(word)
+    for i in range(tries):
+        code, out = run(['journalctl', '-q', '-o', 'cat', '-t', 'smbd_audit', '--since', GUARD_WINDOW, '--no-pager'], timeout=30)
+        if code == 0 and word in out:
+            break
+        time.sleep(0.5)
+    else:
+        return "the system's log doesn't pass on what Samba writes to it"
+    if not which('testparm') or not os.path.exists(OUR_CONF):
+        return ''
+    ours = {m.lower() for m in re.findall(r'^\[([^\]]+)\]', read(OUR_CONF), re.M)} - {'global'}
+    code, out = run(['testparm', '-s', SMB_CONF], timeout=30)
+    if code != 0:
+        return "Samba's settings can't be read"
+    for part in re.split(r'^\[', out, flags=re.M)[1:]:
+        name, _, body = part.partition(']')
+        if name.lower() in ours and re.search(r'^\s*read only\s*=\s*no\s*$', body, re.M | re.I) and not re.search(r'^\s*vfs objects\s*=.*\bfull_audit\b', body, re.M | re.I):
+            return 'Samba doesn\'t report changes in "%s"' % name
+    return ''
+
+
+def guard_look(plan, now):
+    """The guard tries itself: when it's turned on, then once an hour (every 10 minutes while it's blind). You're told once."""
+    st = state_read(GUARD_CHECK)
+    if st and 0 <= now - (st.get('at') or 0) < (3600 if st.get('ok') else 600):
+        return st
+    why = guard_blind()
+    new = {'at': int(now), 'ok': not why, 'why': why}
+    ensure_dir(os.path.dirname(GUARD_CHECK), 0o755)
+    state_write(GUARD_CHECK, new)
+    user = plan.get('user') if isinstance(plan.get('user'), str) else ''
+    if why and user and (not st or st.get('ok')):
+        notify(user, 'The ransomware guard is on, but it can\'t see changes on your shares right now: %s. Settings › Home server › Safety shows '
+                     'when it can again.' % why, urgent=True)
+    return new
 
 
 def guard_lock_text(text):

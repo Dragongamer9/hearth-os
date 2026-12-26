@@ -127,7 +127,7 @@ def home(d):
     root(d, 'for i in $(seq 1 520); do echo $i > /var/mnt/Big/Films/g$i; done; chown chris: /var/mnt/Big/Films/g*')
     ok(d, 'the ransomware guard counts from 500', 'set guardLimit 500')
     time.sleep(2)
-    smb('chris', 'Films', 'prompt OFF; mask g*; mdel g*')
+    smb('chris', 'Films', 'del g*')
     root(d, 'systemctl start hearth-home-server-services.service', 60)
     time.sleep(4)
     t = smb('chris', 'Films', 'put /tmp/afar.txt after.txt')
