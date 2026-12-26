@@ -80,6 +80,9 @@ mount -t ext4 /dev/vda2 /b || bad "its kernels' partition doesn't open"
 # Somebody used the desktop in the new Hearth: its settings file is the one both use, and it's fine when all that was in it still is (vm-move.sh's
 # debian_starts takes that only from a test in which somebody did).
 d=/h/sam/.local/share/nimbus/desktop.json; if grep -q 'nimbus/desktop.json: FAILED' /run/wrong && grep -q '"look": *"glass"' $d && grep -q '"mode": *"dark"' $d; then say "DESKTOP-SETTINGS-WRITTEN: $(tr -d '\n' < $d | cut -c1-300)"; sed -i '/nimbus\/desktop.json: FAILED/d; /WARNING: 1 of .* did NOT match/d' /run/wrong; fi
+# ... and the servers' own services, which Hearth's helper writes anew for whichever system turns one on: with the path that Debian's has too.
+u=/h/sam/.config/systemd/user; for f in 'hearth-app@.service' 'hearth-app@.timer'; do if grep -qF "systemd/user/$f: FAILED" /run/wrong && ! grep -h ^Exec "$u/$f" | grep -qv '/usr/share/nimbus/desktop/shell/hearth-server-apps '; then say "DESKTOP-SETTINGS-WRITTEN: $f"; grep -vF "systemd/user/$f: FAILED" /run/wrong | grep -v 'WARNING: 1 of .* did NOT match' > /run/w2; mv /run/w2 /run/wrong; fi; done
+[ "$(grep -c FAILED /run/wrong)" = 0 ] && : > /run/wrong
 [ -s /run/wrong ] && { cat /run/wrong; bad "files aren't what they were"; }
 say "DEBIAN-STARTED: $(wc -l < /b/files) files are what they were"; df -k /h | tail -1
 [ -b /dev/vdb ] && mount -t ext4 -o ro /dev/vdb /t 2>/dev/null && [ -f /t/run.sh ] && { sh /t/run.sh || bad "the steps"; say DEBIAN-STEPS-DONE; }

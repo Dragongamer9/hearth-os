@@ -82,7 +82,7 @@ def debian_again(pc):
     key(pc, 'left')
     check('Go back is marked', card(pc, "s['focus'] == 'Go back'", 10))
     key(pc, 'ret')
-    check('"Go back" restarts into Hearth OS on Debian', pc.said('DEBIAN-STARTED', 200) or pc.said('DESKTOP-SETTINGS-WRITTEN', 5), pc.console()[-900:])
+    check('"Go back" restarts into Hearth OS on Debian', pc.said('DEBIAN-STARTED', 200), pc.console()[-900:])
     stop(pc)
 
 
@@ -151,7 +151,7 @@ def main():
                 time.sleep(4)
                 if e := said_by(pc, 'missing').get('error'):
                     say('the page then: %s · %s' % (e, pc.run('grep "hearth-move back" -A4 /run/log/greeter.log')[0][-600:]))
-                check('"Start the Hearth from before" starts Debian', pc.said('DEBIAN-STARTED', 200) or pc.said('DESKTOP-SETTINGS-WRITTEN', 5), pc.console()[-900:])
+                check('"Start the Hearth from before" starts Debian', pc.said('DEBIAN-STARTED', 200), pc.console()[-900:])
     stop(pc)
     print('moved pages: %s' % ('everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
     sys.exit(1 if fails else 0)
