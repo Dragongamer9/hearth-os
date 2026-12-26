@@ -234,9 +234,12 @@ written for it. The window that asks for a password is GNOME's too (gcr).
   own, so the 64-bit one is never built again for it; libraries in `/usr/lib32`, the loader at `/lib/ld-linux.so.2`. Mesa (radv, anv,
   NVK, zink, iris), the Vulkan loader, libglvnd, X11, Wayland, ALSA, PulseAudio's and PipeWire's client libraries.
 - **OpenGL and Vulkan for both kinds of window**: Mesa is built for X11 and Wayland behind libglvnd, so Nvidia's own driver can sit beside it.
-- **Steam is never in the system** (red flag 15): `hearth-steam get` (for the Hearth Store's Steam page to run: that page isn't wired to it yet) downloads Valve's launcher from
-  Valve, checks it and sets it up in the person's folder; `run`, `status`, `check` and `remove` (games and saves stay) are the rest. Hearth
-  never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it.
+- **Steam is never in the system** (red flag 15). Its page is in the Hearth Store (`hosts/hearth-ui/apps/store/src/steam.rs`), only on a system
+  with `/usr/share/hearth/steam-from-valve` (this one; Hearth OS on Debian comes with Steam and shows no such page). **Get** runs
+  `hearth-steam get`: Valve's launcher from Valve, checked, set up in the person's folder, with how far it is; what goes wrong is said in
+  plain words, with Try again. `steam.sh` goes in last, so a Steam that's half there never counts as installed. `run`, `status`, `check` and
+  `remove` are the rest: uninstalling closes Steam first and leaves games, saves and Steam's settings. Hearth never signs in to it.
+  `/bin/bash` is GNU's, because Valve's scripts are written for it.
 - **Proton**: the GE-Proton Hearth OS has built in, the same release and checksum (`games/versions.conf`), started by hearth-proton-run:
   offline and without Steam. Ready-made: it only exists that way (Steam and Nvidia's driver too).
 - **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
@@ -245,21 +248,41 @@ written for it. The window that asks for a password is GNOME's too (gcr).
   keyboard or the pointer went to a window without a surface. `games/tests/xnosurface.c` makes that happen in the test. gamescope 3.16.22,
   which Debian has, has the same code, and the patch fits it too; it isn't used there.
 - **The first sign-in to Steam is in Desktop Mode**: `/usr/share/nimbus/steam-sign-in-first` tells nimbus-session so. With nobody signed in,
-  Game Mode isn't started; Mantel's card says to sign in first and opens Steam. Hearth OS on Debian doesn't have that file, and signs in on
-  Steam's own big screen as before.
-- **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
+  Game Mode isn't started; Mantel's card says to sign in first and opens Steam (or, without Steam, opens its page in the Store). Hearth OS on
+  Debian doesn't have that file, and signs in on Steam's own big screen as before.
+- **Starting straight into Game Mode**: Settings' "Start in", the same line of `session.conf` as on Debian (`NIMBUS_START_MODE`); here it's
+  Desktop Mode until you pick it. No Steam, nobody signed in, or gamescope failing: the desktop, with the reason. `hearth-login` looks at
+  gamescope's own picture, so such a start counts as a good one (an update being tried is kept) and isn't taken for an empty screen, which
+  it ended after 150 seconds before.
+- **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's. Every
+  controller in Valve's own rules (in Steam's launcher) is in it: `games/tests/pads.py` compares them. A handheld's buttons are Handheld
+  Daemon's, the same version as on Debian.
 - **Nvidia's own driver**: a layer that goes on top only on a PC with a card it's for ("Real PCs" below).
-- **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
+- **MangoHud with mangoapp, and GameMode** (`recipes/list.d/52-games-overlay.list`, `parts.d/51-games-overlay.sh`), 64-bit and 32-bit.
+  nimbus-session starts gamescope with mangoapp when it's there: that's Steam's performance overlay in Game Mode. MangoHud goes into a
+  game only when it's asked (`MANGOHUD=1`, `mangohud`); GameMode is started by the message bus when a game asks for it.
+- **Decky Loader with Hearth Sync, Hearth Link and Hearth Music** (`parts.d/52-decky.sh`): the same release and checksum as on Debian, the same
+  service (`hearth-decky@NAME`), run only while Steam's Game Mode is. A person may start and stop their own, and nothing else of the PC's,
+  without a password while they're in front of it (`init/src/control.rs`, the same rule as `49-hearth-decky.rules`). When it doesn't start,
+  Steam goes on without it. It only exists ready-made; it runs as root, as it does on Debian.
+- **`hearth-library`** (`games/library`, Rust): Hearth's own list of your games for Hearth Sync, which `nimbus` answers on Debian. Cloud games
+  aren't on it: they need Hearth's older Game Mode, which isn't here.
+- **The 32-bit libraries** are those Valve's own list asks of a system (`steam-libs-i386`, checked in `checks.d/40-games.sh`), but
+  NetworkManager's; `games/tests/libs32.py` reads every 32-bit file of Steam's and Proton's for what it's linked to.
 - **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card brought by the test:
   Vulkan draws in 64-bit and 32-bit, gamescope runs an X11 program, Proton runs a 64-bit and a 32-bit Windows program that draw with
-  DXVK, Steam sets itself up, updates itself and shows its sign-in window, and its big screen in gamescope), `tests.d/41-games-mode.sh`
-  (Game Mode and back with a stand-in for Steam: no Steam, nobody signed in, gamescope failing, and two runs that work, with sound, a
-  controller and "Switch to Desktop" while Steam doesn't close: the desktop is back each time)
+  DXVK, MangoHud and GameMode with both kinds of program, Steam sets itself up, updates itself and shows its sign-in window with Decky Loader
+  beside it, its big screen in gamescope, and it's taken off again), `tests.d/41-games-mode.sh`
+  (Steam's page in the Store with the keyboard: offline, Try again, got from Valve, uninstalled; then Game Mode and back with a stand-in for
+  Steam: no Steam, nobody signed in, gamescope failing, and two runs that work, with sound, a controller, the overlay's numbers on the
+  screen, Decky Loader with the three plugins loaded and then one that doesn't start, and "Switch to Desktop" while Steam doesn't close:
+  the desktop is back each time; then a PC that starts straight into Game Mode, and the starts where it can't)
   and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
 - **Only a real PC can show**: gamescope on a real screen (the tests run it without one), games on radv, anv and NVK, controllers'
-  rights, and a game started from Steam, its overlay in the game, cloud saves and Steam Input (all need somebody signed in; nobody signs
-  in here).
-- **Not here yet, on Debian it is**: Decky Loader with Hearth Sync, Hearth Music and Hearth Link in Steam, and MangoHud's overlay (mangoapp).
+  rights, and a game started from Steam, its overlay in the game, cloud saves, Steam Input, and what Decky's plugins show inside Steam (all need
+  somebody signed in; nobody signs in here).
+- **Not here yet, on Debian it is**: a handheld's memory card is opened as a drive, but isn't given to Steam as a library by itself
+  (`hearth-game-card`).
 - Build paths creep in through pkg-config's folder names (Xwayland's place in gamescope, Mesa's drivers in Xwayland): the recipes put
   `/usr` back, and gamescope's stops when it didn't work.
 - Proton needs a display: without one, the test's Windows programs hung in Direct3D until they were stopped.

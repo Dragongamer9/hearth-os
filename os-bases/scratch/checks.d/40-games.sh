@@ -18,6 +18,12 @@ l="$(/sbin/ldconfig -p 2>&1)"
 for n in libGL.so.1 libEGL.so.1 libvulkan.so.1 libGLX_mesa.so.0 libEGL_mesa.so.0 libX11.so.6 libxcb.so.1 libwayland-client.so.0 libasound.so.2; do
   for d in /usr/lib/ /usr/lib32/; do case "$l" in *"=> $d$n"*) ;; *) no "$n isn't listed in $d" ;; esac; done
 done
+# what Valve's own list for Steam asks of a system (steam-libs-amd64 and -i386 in its launcher), and what it recommends. Not here:
+# NSS (64-bit; Steam brings its own) and NetworkManager's library for 32-bit programs.
+for n in libc.so.6 libcrypt.so.1 libEGL.so.1 libgbm.so.1 libGL.so.1 libgcc_s.so.1 libgpg-error.so.0 libstdc++.so.6 libudev.so.1 libxcb-dri3.so.0 libxcb.so.1 libXinerama.so.1 libX11.so.6 \
+  libfontconfig.so.1 libfreetype.so.6 libxkbcommon-x11.so.0 libva.so.2 libva-drm.so.2 libva-x11.so.2 libXss.so.1 libdbus-1.so.3 libpulse.so.0; do
+  for d in /usr/lib/ /usr/lib32/; do case "$l" in *"=> $d$n"*) ;; *) no "Steam asks for $n, which isn't in $d" ;; esac; done
+done
 # Vulkan's loader and every driver open, 64-bit and 32-bit (2: no card for them here, which is right in a virtual PC)
 for b in 64 32; do o="$($t/vkdraw$b 2>&1)"; c=$?; echo "$o"; [ $c = 0 ] || [ $c = 2 ] || no "vkdraw$b ended with $c"; done
 ls /usr/share/vulkan/icd.d/*x86_64* >/dev/null 2>&1 && ls /usr/share/vulkan/icd.d/*i686* >/dev/null 2>&1 || no "Vulkan's driver lists aren't both there"

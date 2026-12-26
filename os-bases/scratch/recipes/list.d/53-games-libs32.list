@@ -1,0 +1,9 @@
+# What Valve's own list for Steam (steam-libs-amd64 and steam-libs-i386, in its launcher) asks of a system and the lists before this one
+# don't have: 32-bit encryption of passwords' library, GnuPG's errors, udev's, video decoding's, X's screen saver and keyboard maps.
+libxcrypt-32     4.4.38  https://github.com/besser82/libxcrypt/releases/download/v4.4.38/libxcrypt-4.4.38.tar.xz 80304b9c306ea799327f01d9a7549bdb28317789182631f1b54f4511b4206dd6 i686 x11 --enable-hashes=strong,glibc --enable-obsolete-api=glibc --disable-failure-tokens --disable-xcrypt-compat-files
+libgpg-error-32  1.51    https://www.gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.51.tar.bz2 be0f1b2db6b93eed55369cdf79f19f72750c8c7c39fc20b577e724545427e6b2 i686 x11 --disable-doc --disable-tests --disable-languages
+libudev-32       257.13  https://github.com/systemd/systemd/archive/refs/tags/v257.13.tar.gz 1eb7d5f9ff8a426ff880a3cded9ce819613ba8003ac5ddde9eca162f14ddabe7 udev32
+libXScrnSaver    1.2.4   https://www.x.org/releases/individual/lib/libXScrnSaver-1.2.4.tar.xz first x11
+libXScrnSaver-32 1.2.4   https://www.x.org/releases/individual/lib/libXScrnSaver-1.2.4.tar.xz first i686 x11
+libva-32         2.22.0  https://github.com/intel/libva/releases/download/2.22.0/libva-2.22.0.tar.bz2 e3da2250654c8d52b3f59f8cb3f3d8e7fb1a2ee64378dbc400fbc5663de7edb8 i686 meson -Dwith_x11=yes -Dwith_glx=no -Dwith_wayland=yes -Denable_docs=false
+libxkbcommon     1.7.0   https://xkbcommon.org/download/libxkbcommon-1.7.0.tar.xz 65782f0a10a4b455af9c6baab7040e2f537520caa2ec2092805cdfd36863b247 meson -Denable-x11=true -Denable-wayland=false -Denable-docs=false -Denable-tools=false -Denable-xkbregistry=false -Dxkb-config-root=/usr/share/X11/xkb

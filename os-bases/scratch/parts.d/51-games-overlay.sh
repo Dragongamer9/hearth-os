@@ -23,9 +23,10 @@ cp "$sys"/usr/share/polkit-1/actions/com.feralinteractive.GameMode.policy "$root
 if [ -f "$sys/usr/share/polkit-1/rules.d/gamemode.rules" ]; then cp "$sys/usr/share/polkit-1/rules.d/gamemode.rules" "$root/usr/share/polkit-1/rules.d/"; fi
 for f in "$root/usr/share/dbus-1/services/com.feralinteractive.GameMode.service" "$root/usr/share/polkit-1/actions/com.feralinteractive.GameMode.policy"; do if grep -qF "$out" "$f"; then echo "error: $f names the build machine's folder"; exit 1; fi; done
 # Their licenses (MIT, BSD-3-Clause, zlib).
-for n in MangoHud:LICENSE gamemode:LICENSE.txt glfw:LICENSE.md; do
-  f="$(ls -d "$out"/src/${n%%:*}*/"${n#*:}" 2>/dev/null | head -1)"; d="$sys/usr/share/licenses/$(echo "${n%%:*}" | tr A-Z a-z)"
-  if [ -n "$f" ]; then mkdir -p "$d" && cp "$f" "$d/"; fi   # (kept with the built parts: the source isn't there the next time)
+for n in mangohud:MangoHud-v0.8.2-Source/LICENSE gamemode:gamemode-1.8.2/LICENSE.txt glfw:3.4/LICENSE.md; do
+  f="$out/src/${n#*:}"; d="$sys/usr/share/licenses/${n%%:*}"
+  if [ -f "$f" ]; then mkdir -p "$d" && cp "$f" "$d/"; fi   # (kept with the built parts: the source isn't there the next time)
+  [ -d "$d" ] || { echo "error: ${n%%:*}'s license isn't in $f"; exit 1; }
   mkdir -p "$root/usr/share/licenses" && cp -a "$d" "$root/usr/share/licenses/"
 done
 echo "::notice title=Overlay and GameMode::MangoHud $("$root/bin/mangohud" --version 2>/dev/null | tail -1), $(du -ch "$root/usr/lib/mangohud" "$root/usr/lib32/mangohud" "$root/bin/mangoapp" | tail -1 | cut -f1); lists: $(ls "$root/usr/share/vulkan/implicit_layer.d" | tr '\n' ' ')"

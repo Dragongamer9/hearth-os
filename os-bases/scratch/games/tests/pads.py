@@ -25,15 +25,20 @@ def rules(path):
                     out.add(('usb', maker.lower(), product.lower()))
         k = re.search(r'KERNELS=="([^"]*)"', line)
         for one in k.group(1).split('|') if k else []:
-            m = re.match(r'(\*|[0-9A-Fa-f*]{1,4}):?([0-9A-Fa-f]{4}):([0-9A-Fa-f*]{1,4})', one)
+            m = re.match(r'(\*|[0-9A-Fa-f*]{1,4}):?([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4}|\*|[0-9A-Fa-f]{1,3}(?=[\[*]))', one)
             if m:
                 bus = m.group(1).strip(':')
-                out.add((bus if bus and bus != '*' else '*', m.group(2).lower(), m.group(3).lower()))
+                rest = one[m.end():]
+                last = re.match(r'\[([0-9A-Fa-f]+)\]', rest)          # ("200[67]": 2006 and 2007)
+                for product in [m.group(3) + x for x in last.group(1)] if last else [m.group(3)]:
+                    out.add((bus if bus and bus != '*' else '*', m.group(2).lower(), product.lower()))
     return out
 
 
 def covered(want, have):
     how, maker, product = want
+    if how == '*':      # ("*054C:0268*": however it's connected)
+        return covered(('usb', maker, product), have) and covered(('0005', maker, product), have)
     for h, m, p in have:
         if m == maker and (fnmatch.fnmatch(product, p) or p == '*') and (h == how or h == '*'):
             return True
