@@ -102,6 +102,17 @@ def nothing_started(pc):
     check('its start-up partition isn\'t open', 'WINESP' not in t and 'nvme0n1p1 ' not in t, t)
 
 
+def only_whats_needed(pc):
+    """What the Store and the other programs could start waits until somebody turns it on: nothing of it may run by itself from the stick."""
+    t = pc.run('ps -eo comm=')[0].split('\n')
+    extra = sorted({x.strip() for x in t} & {'tailscaled', 'podman', 'conmon', 'syncthing', 'restic', 'rclone', 'ludusavi', 'ollama', 'jellyfin', 'smbd', 'wsdd', 'fprintd', 'fwupd', 'hearth-ai'})
+    check('nothing of the Store\'s, of sharing or of backups runs by itself', not extra, extra)
+    t = pc.run('[ ! -x /bin/hearth-extra ] || hearth-extra status')[0].strip()
+    check('no program beside the system is there', t in ('', '{}'), t)
+    say('running services: ' + pc.run('systemctl list-units --type=service --state=running --no-legend --plain | cut -d" " -f1')[0].replace('\n', ' '))
+    say('timers: ' + pc.run('systemctl list-timers --no-legend 2>/dev/null')[0].replace('\n', ' | ')[:900])
+
+
 def settle():
     """Once to the menu and off: the firmware has written down what it found in this PC, before the variables are compared."""
     img, nvme, sata, vars_ = A
@@ -265,6 +276,7 @@ def try_stick():
     d = table(pc)
     check('all seven drives with files are there, read-only, and it says why', len(d) == 7 and all(x['readOnly'] and x['why'] == STICK for x in d.values()), d)
     nothing_started(pc)
+    only_whats_needed(pc)
     check('two with the same number have a letter and a folder each', len({x['path'] for x in d.values()}) == 7 and len([x for x in d.values() if x['fs'] == 'ntfs3']) == 2, d)
     # Every file on them read, as the person would, and written to, as nobody can.
     t = pc.run('for d in /run/media/%s/*; do find $d -type f -exec cat {} + > /dev/null 2>&1; ls -laR $d > /dev/null; touch $d/new && echo "WROTE $d"; rm -rf $d/hello.txt; [ -e $d/hello.txt ] || echo "GONE $d"; done; sync' % me, 120)
