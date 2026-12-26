@@ -1,0 +1,10 @@
+# What the small programs controls start need of the hardware (../README.md). Before 72-hearth-only-pads.rules and 73-seat-late.
+# A screen's own brightness, over its cable: the graphics cards' buses only, never the PC's own parts' (memory, sensors).
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-[0-9]*", ATTRS{class}=="0x030000|0x030200|0x038000", TAG+="uaccess"
+# The TV on and off over HDMI.
+SUBSYSTEM=="cec", KERNEL=="cec[0-9]*", TAG+="uaccess"
+# Thunderbolt and USB4 devices that are always allowed, and USB devices that are kept blocked: only when there's such a list.
+ACTION=="add", SUBSYSTEM=="thunderbolt", ENV{DEVTYPE}=="thunderbolt_device", ATTR{authorized}=="0", TEST=="/var/lib/hearth/system/thunderbolt.json", RUN+="/bin/hearth-sys plugged thunderbolt %p"
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", TEST=="/var/lib/hearth/system/usb-blocked.json", RUN+="/bin/hearth-sys plugged usb %p"
+# A printer or scanner on a cable that needs no driver ("IPP over USB"): its door on this PC opens.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:070104:*", RUN+="/bin/systemctl --no-block start usb-printers"

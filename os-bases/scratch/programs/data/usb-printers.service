@@ -1,0 +1,5 @@
+# Printers and scanners on a USB cable that need no driver (programs/handy: usbprint.rs), for CUPS and scanimage. Started by udev when one
+# is plugged in (60-hearth-programs.rules); ends by itself when the last one is gone.
+run = /bin/hearth-handy usb-printers
+restart = on-failure
+autostart = no

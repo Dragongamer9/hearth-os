@@ -1,0 +1,7 @@
+[Unit]
+Description=This PC's name on the home network, while it shares folders
+
+[Service]
+Type=simple
+ExecStart=/bin/hearth-sys share-name /run/samba/smbd.pid
+Restart=no

@@ -83,8 +83,8 @@ squashfs, read-only) and `HEARTH-DATA` (ext4, everything of yours; why ext4: dis
 at its first start (only because the stick's EFI partition has `\hearth\grow`). Hearth's partitions are always looked up on the
 disk it started from, so a stick and a PC with Hearth on both are never mixed up.
 
-**How it's packed** (`pack.sh`, one place for the drive, the stick and the Store): zstd since Dec 26, 2026, xz before. Programs start two to three times sooner from
-a drive, for about 7 % more room. A PC with an xz system updates to it and goes back (`tests.d/77`); `disk.sh` stops when the system wouldn't fit a 32 GB drive.
+**How it's packed** (`pack.sh`, one place for the drive, the stick and the Store): zstd since Dec 26, 2026, xz before. In a virtual PC, reading the
+browser's files once from a drive took 0.9 s in place of 17.5 s, and its first window 20 to 23 s in place of more than 25, for about 7 % more room. A PC with an xz system updates to it and goes back (`tests.d/77`); `disk.sh` stops when the system wouldn't fit a 32 GB drive.
 
 **Starting**: hearth-boot (`boot/`) starts an *entry*, a folder in `\hearth`: `a`, `b`, or `g1`, `g2`... (a slot with Store updates on
 top, with its own kernel when an update brought one). What starts next is in `\hearth\state` (`state/`, shared by hearth-boot,
@@ -212,8 +212,8 @@ because it uses the session part's PAM and polkit).
 - **`out/bin/hearth-python3`** runs Hearth's own Python on the build machine (Hearth's glibc is the build machine's version): use it to build
   Python modules.
 - **Quickshell** has the Debian edition's options (no Hyprland, no i3, no crash handler), and no X11.
-- **Programs**: `qt/programs.list` has every program Mantel and its helpers start: there (`have`), another part's, or missing and what that
-  means. `qt/programs.py` reads them from the source; the test fails when Mantel starts using one that isn't on the list.
+- **Programs**: `qt/programs.list` has every program Mantel, Settings, Files and their helpers start, and what's true of it: in the system,
+  done by another, or not there and said so by the control. `programs/README.md` (part 58).
 - **Fonts**: `qt/fonts.list` (font files as their makers release them, pinned and checked). Prebuilt: fonts are drawn, not compiled.
 - **Checked** in the started system (`checks.d/10-qt.sh`): the programs run, Python has what the helpers import, all of Mantel's QML files (but the one
   that wants QtMultimedia) load, a window is drawn with OpenGL, and Mantel itself comes up (picture: hearth-scratch-mantel.png). `qt/desk.py` starts the
@@ -228,8 +228,8 @@ because it uses the session part's PAM and polkit).
 - **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
-- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd: begun on
-  the branch hearth/scratch-firmware), fingerprints (fprintd).
+- **Not here yet**, and Settings says so where it matters: firmware updates (fwupd: begun on the branch hearth/scratch-firmware).
+  Hibernating isn't offered (`programs/README.md` says why).
 
 ### Saved passwords (part 55, `keyring/`)
 
@@ -446,7 +446,7 @@ project. These only exist prebuilt, from their makers. The processors' own fixes
 that hearth-boot hands the kernel first. ALSA's use case files (which speaker is wired where) are in `/usr/share/alsa/ucm2`.
 
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
-without logind. Turning off for good while keeping what's open (hibernating) isn't done.
+without logind. Hibernating isn't offered (`programs/README.md`).
 
 **When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in the tests); its last words are kept in the PC's own
 memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and

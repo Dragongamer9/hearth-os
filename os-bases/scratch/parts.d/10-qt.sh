@@ -105,8 +105,8 @@ mkdir -p "$root/usr/share/color-schemes" && cp "$repo/hosts/linux/desktop/theme/
 o="$repo/os/system_files/usr"
 cp -a "$o"/bin/* "$root/bin/"
 mkdir -p "$root/usr/libexec" && cp -a "$o/libexec/." "$root/usr/libexec/"
-# (some are kept without the right to run)
-grep -rlIE '^#!' "$root/usr/libexec/nimbus" "$root/usr/libexec/hearth" 2>/dev/null | xargs -r chmod 755
+# (some are kept without the right to run in the repo, and pkexec refused them: sharing a folder said "Not allowed")
+grep -rlIE '^#!' "$root/usr/libexec/nimbus" "$root/usr/libexec/hearth" 2>/dev/null | while read -r f; do head -c2 "$f" | grep -q '^#!' && chmod 755 "$f"; done || true
 for s in hearth hearth-browser nimbus icons; do [ -d "$o/share/$s" ] && mkdir -p "$root/usr/share/$s" && cp -a "$o/share/$s/." "$root/usr/share/$s/"; done
 for l in hearth-debbox hearth-ai-check; do ln -sfn "/usr/share/nimbus/desktop/shell/$l" "$root/bin/$l"; done
 ln -sfn /usr/share/nimbus/desktop/shell/hearth_accounts.py "$root/bin/hearth-accounts"

@@ -7,14 +7,14 @@ bad=0
 no() { echo "WRONG: $*"; bad=1; }
 q=/usr/share/hearth/qt; d=/usr/share/nimbus/desktop/shell
 
-# Programs: the list's own (have) must be there; others' are said.
+# Programs: the list's own (have) must be there; the other parts' are 58-programs.sh's.
 gone=""
 while read -r n kind why; do
   case "$n" in ''|'#'*) continue ;; esac
   [ -x "/bin/$n" ] && continue
   case "$kind" in
     have) no "$n isn't here" ;;
-    missing) ;;
+    other|own|says|hidden|elsewhere|word) ;;
     *) gone="$gone $n($kind)" ;;
   esac
 done < $q/programs.list

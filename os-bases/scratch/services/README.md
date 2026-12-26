@@ -28,5 +28,4 @@ drives, the firewall. `*.service` are what hearth-init starts; `user/*.service` 
   license (Fraunhofer's fdk-aac) isn't compatible with the GPL.
 - **Not a program, taken as it comes**: Mozilla's list of certificate authorities, as curl.se packs it.
 - **Left out**: thermald (the processor and firmware protect themselves; it's for a few older Intel laptops), firmware updates
-  (fwupd: begun on the branch hearth/scratch-firmware), changing a partition's size, a drive's own long self-test, printers that only work by a USB cable and
-  need a driver or `ipp-usb`, PostScript-only printers, sharing this PC's printer.
+  (fwupd: begun on the branch hearth/scratch-firmware), changing a partition's size, a drive's own long self-test, printers that need a driver of their maker's, sharing this PC's printer.
