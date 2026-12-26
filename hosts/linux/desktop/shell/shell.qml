@@ -357,14 +357,14 @@ ShellRoot {
         readonly property bool due: ScreenLayout.loaded && Settings.loaded && !ScreenLayout.chosen && !ScreenLayout.unreadable && Settings.defaultsGen === 2
         onDueChanged: if (due) open()
         // (the other questions wait for this one)
-        Binding { target: SettingsNav; property: "firstStartDue"; value: firstStart.due || firstStart.shown }
+        Binding { target: SettingsNav; property: "firstStartDue"; value: !ScreenLayout.loaded || !Settings.loaded || firstStart.due || firstStart.shown }
     }
     IpcHandler {
         target: "screen"
         function use(name: string): void { ScreenLayout.use(name); }
         function mantel(): void { ScreenLayout.useMantel(); }
         function firstStart(): void { firstStart.open(); }
-        // yes: it's still to be answered; no; later: not known yet (labwc/autostart: Welcome & Tips waits for it)
+        // yes: it's still to be answered; no; later: not known yet
         function firstStartDue(): string { return !ScreenLayout.loaded || !Settings.loaded ? "later" : SettingsNav.firstStartDue ? "yes" : "no"; }
         function guide(): void { ScreenLayout.guideAsk++; }
         // the Blocks editor on it: your desktop as it is, a ready-made one, or nothing
@@ -501,6 +501,7 @@ ShellRoot {
     // separately like MediaKeys, so a problem in it only loses Discord, never the shell.
     Loader { source: "Discord.qml" }
     // "Pick your browser" (1.12): once after updating, Hearth Browser or Google Chrome. Loaded by file name like Discord.
+    Loader { source: "FirstTour.qml" }
     Loader { source: "BrowserPick.qml" }
     // ---- end Apps / clipboard
     TaskManager { id: tasks }
