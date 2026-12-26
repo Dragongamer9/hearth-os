@@ -19,7 +19,8 @@ printf '{"default": [{"type": "insecureAcceptAnything"}]}\n' > "$root/etc/contai
 printf 'unqualified-search-registries = ["docker.io"]\n' > "$root/etc/containers/registries.conf"
 # People's containers are kept in a place of this Hearth's own. Podman here is newer than Debian's, and the two use one home folder on a PC
 # that has both (MOVE-FROM-DEBIAN.md): an older Podman mustn't find lists a newer one has written. What the apps keep isn't in there.
-printf '[storage]\ndriver = "overlay"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\nrootless_storage_path = "$HOME/.local/share/hearth/containers/storage"\n' > "$root/etc/containers/storage.conf"
+mkdir -p "$root/etc/containers/storage.rootless.conf.d"
+printf '[storage]\ngraphroot = "$HOME/.local/share/hearth/containers/storage"\n' > "$root/etc/containers/storage.rootless.conf.d/50-hearth.conf"
 # Home server's own drives open under here (layout.rs, hearth-drives kept).
 mkdir -p "$root/var/mnt"
 # Services that start only when a person turns them on in Settings, as on Debian: Home server, its apps, the AI engines, remote play.

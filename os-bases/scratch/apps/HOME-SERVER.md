@@ -40,7 +40,7 @@ people, snapshots, backups, alerts), `store-home-apps` (the servers), `store-hom
 
 - **Passwords and keys**: `~/.local/state/nimbus/server-apps-secrets.json` and what's in each app's folder. Never printed, never in a log.
 - **Containers' files belong to numbers from `/etc/subuid` and `/etc/subgid`**: the person's lines have to be Debian's exactly.
-- **Podman's own store is this Hearth's own** (`~/.local/share/hearth/containers`, `/etc/containers/storage.conf`): Podman here is 6.2, Debian's is 5.4, and
+- **Podman's own store is this Hearth's own** (`~/.local/share/hearth/containers`, `/etc/containers/storage.rootless.conf.d`): Podman here is 6.2, Debian's is 5.4, and
   an older one mustn't find lists a newer one wrote. So the images are downloaded again here, once; what the apps keep isn't in there. Containers
   and named volumes somebody made by hand with Podman stay with Debian and have to be named in the look before a move.
 

@@ -66,14 +66,15 @@ def home(d):
     films = ok(d, 'a folder on that drive is shared', 'share-add /var/mnt/Big/Films Films').get('share', {}).get('id', '')
     papers = ok(d, 'one in the person\'s own files too', 'share-add /home/chris/Papers Papers').get('share', {}).get('id', '')
     ok(d, 'the sharing password is set', 'smb-password', WORDS)
+    root(d, 'echo from afar > /tmp/afar.txt')
     smb = lambda who, share, words: root(d, "smbclient //127.0.0.1/%s -U '%s%%%s' -m SMB3 -c '%s'" % (share, who, WORDS, words), 40)[0]
     d.check('Samba runs', pc.until('pgrep -x smbd', 30), log(d, 'smbd'))
     time.sleep(3)
-    t = smb('chris', 'Films', 'get film.txt /tmp/film; put /etc/hostname no.txt')
+    t = smb('chris', 'Films', 'get film.txt /tmp/film; put /tmp/afar.txt no.txt')
     d.check('another PC can read it, and not write', root(d, 'cat /tmp/film')[0].strip() == 'a film' and 'DENIED' in t.upper(), t)
     ok(d, 'writing is turned on', 'share-set %s write on' % films, more=lambda v: v.get('changed'))
     time.sleep(2)
-    t = smb('chris', 'Films', 'put /etc/hostname new.txt')
+    t = smb('chris', 'Films', 'put /tmp/afar.txt new.txt')
     d.check('then it can write, and the file is the person\'s', root(d, 'stat -c %U /var/mnt/Big/Films/new.txt')[0].strip() == 'chris', t)
     smb('chris', 'Films', 'del new.txt')
     d.check('what\'s deleted from there is in the recycle bin', '1' == root(d, 'find /var/mnt/Big/Films/.hearth-recycle -name new.txt | wc -l')[0].strip(), root(d, 'find /var/mnt/Big/Films')[0])
@@ -83,7 +84,7 @@ def home(d):
     ok(d, 'a person is added', 'person-add dad', WORDS)
     ok(d, 'and let in to one folder', 'person-access dad %s read' % films)
     time.sleep(2)
-    t = smb('dad', 'Films', 'get film.txt /tmp/film2; put /etc/hostname dads.txt') + smb('dad', 'Papers', 'ls')
+    t = smb('dad', 'Films', 'get film.txt /tmp/film2; put /tmp/afar.txt dads.txt') + smb('dad', 'Papers', 'ls')
     d.check('they can read that one, not write, and not open the other', root(d, 'cat /tmp/film2')[0].strip() == 'a film' and root(d, 'ls /var/mnt/Big/Films/dads.txt')[1] != 0 and 'letter.txt' not in t, t)
     d.check('they can\'t sign in to the PC', root(d, 'getent passwd dad | cut -d: -f7')[0].strip().endswith(('nologin', 'false')))
     # ---- snapshots (a Btrfs drive)
@@ -129,8 +130,8 @@ def home(d):
     smb('chris', 'Films', 'prompt OFF; mask g*; mdel g*')
     root(d, 'systemctl start hearth-home-server-services.service', 60)
     time.sleep(4)
-    t = smb('chris', 'Films', 'put /etc/hostname after.txt')
-    d.check('500 deletes in a moment make the shares read only', 'DENIED' in t.upper(), t + root(d, 'cat /var/lib/hearth/home-server-guard.json; journalctl -q -o cat -t smbd_audit --since "5 min ago" --no-pager | wc -l; journalctl -q -t smbd_audit --no-pager | tail -3')[0])
+    t = smb('chris', 'Films', 'put /tmp/afar.txt after.txt')
+    d.check('500 deletes in a moment make the shares read only', 'DENIED' in t.upper(), t + root(d, 'cat /var/lib/hearth/home-server-guard.json; journalctl -q -o cat -t smbd_audit --since "5 min ago" --no-pager | wc -l; journalctl -q -t smbd_audit --no-pager | tail -3; ls /var/mnt/Big/Films | wc -l; grep -c audit /run/log/syslog.log')[0])
     ok(d, 'until the person says otherwise', 'guard-reset')
     v, said = ask(d, 'safety')
     d.check('the Safety page has its answers', v, said[-500:])
@@ -166,12 +167,14 @@ def apps(d):
         d.check('Jellyfin answers', answers(d, 8096, '/health', 150), log(d, 'hearth-jellyfin') + root(d, 'cat /etc/systemd/system/hearth-jellyfin.service.d/hearth.conf')[0])
         d.check('not as root', root(d, 'ps -o user= -p $(pgrep -f apps/jellyfin | head -1)')[0].strip() not in ('', 'root'))
     # ---- the ones with a page of their own in Hearth's apps
+    came = []
     for name, path, limit in OSS:
         v, said = ask(d, 'install ' + name, limit=limit, tool='hearth-oss-server')
         if d.check('%s is got' % name, v.get('ok', True) and 'error:' not in said and v, said[-500:]):
             ask(d, 'on ' + name, tool='hearth-oss-server')
             v, _said = ask(d, 'status', tool='hearth-oss-server')
-            d.check('%s answers' % name, answers(d, v.get(name, {}).get('port', 1), path, 240), log(d, 'hearth-' + {'homeassistant': 'home-assistant'}.get(name, name), True))
+            if d.check('%s answers' % name, answers(d, v.get(name, {}).get('port', 1), path, 240), log(d, 'hearth-' + {'homeassistant': 'home-assistant'}.get(name, name), True)):
+                came.append((name, v[name]['port'], path))
     # ---- three from the list of server apps: one alone, one with your music, one made of three
     for name, port, path in APPS:
         ask(d, 'install ' + name, tool='hearth-server-apps')
@@ -183,12 +186,13 @@ def apps(d):
                 break
         if d.check('%s is got' % name, a.get('installed'), json.dumps(a)[:500]):
             v, said = ask(d, 'set %s on' % name, tool='hearth-server-apps')
-            d.check('%s answers' % name, answers(d, port, path, 240), said[-300:] + log(d, 'hearth-app@' + name, True))
+            if d.check('%s answers' % name, answers(d, port, path, 240), said[-300:] + log(d, 'hearth-app@' + name, True)):
+                came.append((name, port, path))
     v, said = ask(d, 'sync-id', limit=60)
     d.check('folder sync has this PC\'s ID', len(v.get('id') or '') > 50, said[-300:] + log(d, 'syncthing', True))
     d.say('room taken: ' + ' '.join(root(d, 'du -sh /home/chris/.local/share/hearth/containers /var/lib/hearth/apps; free -m | sed -n 2p')[0].split()))
     if again(d):
-        for name, port, path in (('Jellyfin', 8096, '/health'), ('vaultwarden', 8222, '/alive'), ('nextcloud', 8090, '/status.php'), ('homeassistant', 8123, '/manifest.json')) + APPS:
+        for name, port, path in [('Jellyfin', 8096, '/health')] + came:
             d.check('%s is there again by itself' % name, answers(d, port, path, 260))
 
 
