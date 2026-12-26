@@ -152,17 +152,18 @@ def electron(d):
         for _ in range(8):
             time.sleep(6)
             pc.see('pages/cc')
-            seen = pc.shows('Command Center', 'Claude', 'ChatGPT', 'team')
-            if seen:
+            seen = pc.shows('Command Center', 'Claude', 'ChatGPT', 'team') and not pc.shows('failed to start', 'ERR_')
+            if pc.words.strip() and (seen or pc.shows('failed to start')):
                 break
         d.shot('command-center-open')
         if not seen:      # what it says itself, and which way of opening it shows its window
-            for n, w in (('wayland', ''), ('x11', '--ozone-platform=x11'), ('no-gpu', '--disable-gpu')):
+            d.say('the PC then: ' + root(d, 'free -m | sed -n 2p; df -h /tmp /dev/shm /home | tail -3; ls -la /home/chris/.config | tail -5')[0].replace('\n', ' / '))
+            for n, w in (('wayland', '--enable-logging=stderr --v=0'), ('x11', '--ozone-platform=x11'), ('no-gpu', '--disable-gpu')):
                 root(d, 'pkill -u chris -f mount_; sleep 4')
                 d.opened('sh', '-c', '"ELECTRON_ENABLE_LOGGING=1 exec %s/*.AppImage %s > /tmp/cc-%s.log 2>&1"' % (f, w, n))
                 time.sleep(30)
                 d.shot('command-center-' + n)
-                d.say('%s: its window shows: %s | %s' % (n, pc.shows('Command Center', 'Claude', 'ChatGPT', 'team'), root(d, 'tail -c 700 /tmp/cc-%s.log' % n)[0].replace('\n', ' ')))
+                d.say('%s: its window shows: %s | %s' % (n, pc.shows('Command Center', 'Claude', 'ChatGPT', 'team'), root(d, 'grep -vE "GetVSync|dbus/" /tmp/cc-%s.log | tail -c 800' % n)[0].replace('\n', ' ')))
         d.check('with its window', seen, pc.words[:300])
         root(d, 'pkill -u chris -f mount_')
 
