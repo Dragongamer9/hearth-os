@@ -18,3 +18,4 @@ jobs:
           one init --manifest-path os-bases/scratch/init/Cargo.toml; one hearth-sys --manifest-path os-bases/scratch/services/hearth-sys/Cargo.toml; one handy --manifest-path os-bases/scratch/programs/handy/Cargo.toml; one games --manifest-path os-bases/scratch/games/tools/Cargo.toml
           for a in store settings remap; do one $a --manifest-path hosts/hearth-ui/Cargo.toml -p "$(sed -n 's/^name = "\(.*\)"/\1/p' hosts/hearth-ui/apps/$a/Cargo.toml | head -1)"; done
           exit $c
+# (962d9509c)
