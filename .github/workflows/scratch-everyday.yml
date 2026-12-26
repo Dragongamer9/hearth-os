@@ -7,7 +7,7 @@ on:
     branches: ['hearth/scratch-everyday']
     paths: ['.github/workflows/scratch-everyday.yml']
 permissions: { contents: write, actions: read }
-env: { RUN: "51926250046" }   # 5: the caught-up system, with this branch's fixes over it
+env: { RUN: "51926250046" }   # 6: the caught-up system, with this branch's fixes over it
 jobs:
   over:
     runs-on: ubuntu-24.04
@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        what: ["first web", "changes full", "store crash"]
+        what: ["first web", "changes full", "store crash", "rows doubles", "browser", "unheard unheard unheard", "unheard unheard unheard new-boot"]
     name: "day: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +43,9 @@ jobs:
       - name: Used
         env: { WHAT: "${{ matrix.what }}", LIFE_SECONDS: "17000" }
         run: |
+          # new-boot: hearth-boot as hearth/scratch-boot-update has it, tried in the case that made it stop
+          [ "${WHAT% new-boot}" = "$WHAT" ] || { WHAT="${WHAT% new-boot}"; git fetch -q --depth=1 origin a2b388ab20a71e9c4496306547c9a03c06c07358; mkdir newer; git archive FETCH_HEAD os-bases/scratch | tar -x -C newer
+            rustup target add x86_64-unknown-uefi; cargo build -q --release --manifest-path newer/os-bases/scratch/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir newer/target; export BOOT_EFI="$PWD/newer/target/x86_64-unknown-uefi/release/hearth-boot.efi"; ls -la "$BOOT_EFI"; }
           c=0; bash os-bases/scratch/qt/life.sh out $WHAT > used.log 2>&1 || c=1
           tail -c 400000 used.log | sed 's/^::/ ::/'
           note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
