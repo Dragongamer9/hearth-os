@@ -152,7 +152,7 @@ if os.environ.get('QT_READ', '1') == '1':
 else:
     say('NOT TRIED: what it hears of Mantel (this system\'s Qt was made without that)')
 busy = pc.run('p=$(pgrep -x orca | head -1); a=$(awk "{print \\$14+\\$15}" /proc/$p/stat); sleep 10; b=$(awk "{print \\$14+\\$15}" /proc/$p/stat); echo $((b - a)); awk "/VmRSS/{print \\$2}" /proc/$p/status')[0].split()
-check('waiting, it uses no processor (%s)' % busy, len(busy) > 1 and int(busy[0]) <= 3 and int(busy[1]) < 30000, busy)
+check('waiting, it uses no processor (%s)' % busy, len(busy) == 2 and busy[0].isdigit() and int(busy[0]) <= 3 and int(busy[1]) < 30000, busy)
 t = me('python3 %shearth-access screen-reader off' % SHELL)
 check('and off again', t[1] == 0 and pc.until('! pgrep -x orca', 10), t)
 finish()

@@ -88,6 +88,9 @@ def listed():
             if 'not found' in out:
                 broken.append(w[0] + ': ' + out[-200:])
     check('every program the list says is here is', not gone, ', '.join(gone))
+    stuck = [f for f in glob.glob(ADMIN + '*') + glob.glob('/usr/libexec/hearth/*') if os.path.isfile(f) and open(f, 'rb').read(2) == b'#!' and not os.access(f, os.X_OK)]
+    stuck += [f for f in glob.glob(ADMIN + '*') if os.path.isfile(f) and open(f, 'rb').read(2) == b'#!' and os.stat(f).st_mode & 0o111 != 0o111]
+    check("every helper of root's can be started (pkexec refuses one that can't)", not stuck, sorted(set(stuck)))
     check('and none misses a library', not broken, '; '.join(broken))
 
 

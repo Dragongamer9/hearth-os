@@ -17,6 +17,7 @@ cp "$sys"/usr/lib/udev/rules.d/*{libfprint,fprint,mtp}* "$root/usr/lib/udev/rule
 git -C "$repo" diff --name-only --diff-filter=d "$2" HEAD | while read -r f; do
   case "$f" in hosts/linux/desktop/shell/*) to="usr/share/nimbus/desktop/${f#hosts/linux/desktop/}" ;; os/system_files/usr/*) to="${f#os/system_files/}" ;; *) continue ;; esac
   cp "$repo/$f" "$root/$to"; if head -c2 "$repo/$f" | grep -q '^#!'; then chmod 755 "$root/$to"; fi; echo "over: $to"; done
+grep -rlIE '^#!' "$root/usr/libexec/nimbus" | while read -r f; do head -c2 "$f" | grep -q '^#!' && chmod 755 "$f"; done || true   # (as 10-qt.sh does)
 cargo build --release --manifest-path "$here/services/hearth-sys/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target" 2>&1 | tail -1
 install -m755 "$out/target/x86_64-unknown-linux-musl/release/hearth-sys" "$root/bin/hearth-sys"
 cp "$here/services/data/fun.hearth.System1.policy" "$root/usr/share/polkit-1/actions/"; cp "$here/qt/programs.list" "$root/usr/share/hearth/qt/"

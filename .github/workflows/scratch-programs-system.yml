@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: The system RUN built, with the programs over it
+        id: over
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
@@ -33,7 +34,7 @@ jobs:
           grep -aE '58-programs' boot.log | tr -d '\r' | cut -c1-900 > c.log || true; grep -aE 'WRONG|Error|Traceback' c.log | note error "wrong inside"; grep -a ' ok: \|-- ' c.log | cut -c1-200 | note notice "right inside"
           grep -aq 'CHECK-OK 58-programs' boot.log || { tail -15 boot.log | tr -d '\r' | cut -c1-300 | note error "the end of the start"; exit 1; }
       - name: A person using them
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.over.outcome == 'success' }}
         env: { QT_READ: "0" }
         run: |
           note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
