@@ -133,11 +133,20 @@ fn join_names(v: &Value) -> String { list(Some(v)).iter().map(s).collect::<Vec<_
 /// most every 30 minutes.
 fn drive_record(now: f64) -> Value {
     let rec = Some(rjson(Path::new("/var/lib/hearth/home-server-drives.json"))).filter(Value::is_object).unwrap_or(json!({}));
-    let mark = rt("drive-look");
-    if now - n(&rec["at"]) > 6.0 * 3600.0 && mtime(&mark).is_none_or(|t| now - t > 1800.0) && write_now(&mark, &json!(now as i64)).is_ok() {
-        let _ = detach(&helper("hearth-home-server", &["drives"]));
-    }
+    if now - n(&rec["at"]) > 6.0 * 3600.0 && look_due(now) { let _ = detach(&helper("hearth-home-server", &["drives"])); }
     rec
+}
+/// Whether a look at the drives may start now, whoever asks (the Python one takes the same lock and mark). When that can't
+/// be noted down, none starts.
+fn look_due(now: f64) -> bool {
+    use std::io::Write;
+    use std::os::fd::AsRawFd;
+    let mark = rt("drive-look");
+    let Ok(mut f) = make_private(&rt("")).and_then(|_| std::fs::OpenOptions::new().append(true).create(true).open(&mark).map_err(Fail::from)) else { return false };
+    // SAFETY: a lock on a file we hold open until we return.
+    if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 { return false; }
+    let before = f.metadata().is_ok_and(|m| m.len() > 0) && mtime(&mark).is_some_and(|t| (0.0..=1800.0).contains(&(now - t)));
+    !before && f.write_all(b".").is_ok()
 }
 fn age(hours: &Value) -> String {
     let Some(h) = hours.as_i64().filter(|h| *h > 0) else { return String::new() };
@@ -299,11 +308,9 @@ fn colibri_tile(co: &Value, st: &str, pauses: &Value) -> Value {
         "rows": [["Model", if model.is_empty() { "none picked" } else { model }], ["Speed", tps.map_or("not measured yet".into(), |x| format!("{} tokens/s", plain(x)))], ["Address", "127.0.0.1:11440/v1 and Tailscale"],
             ["While you play", if pauses["colibri"] == "stop" { "Stops, starts again after" } else { "Keeps running" }]], "model": model, "tokensPerSecond": co["tps"], "actions": ["restart", "pause"]})
 }
-/// Server apps that are on, in short; {} when there are none or it can't say.
+/// Server apps that are on, in short; {} when there are none.
 fn server_apps() -> Value {
-    if !home_server::config_home().join("nimbus/server-apps.json").exists() { return json!({}); }
-    let (code, out, _) = go_run(&strs(&helper("hearth-server-apps", &["quick"])), 8.0);
-    if code == 0 { serde_json::from_str::<Value>(&out).ok().filter(|v| v["apps"].is_array()).unwrap_or(json!({})) } else { json!({}) }
+    if home_server::config_home().join("nimbus/server-apps.json").exists() { crate::server_apps::quick() } else { json!({}) }
 }
 fn team(today: &Value, who: &[Value], engines: &[Value], making: bool, queue: usize, pauses: &Value, sharing: bool, host: &str, now: f64) -> Value {
     let or = |v: &Value, d: &str| if t(v) { v.clone() } else { d.into() };
@@ -481,7 +488,7 @@ pub fn dash() -> Value {
         "sub": if r_on { "Connect with Moonlight or Hearth Link to use this PC from anywhere" } else { "Settings › Gaming › Remote play" }, "rows": [], "actions": if r_on { json!(["restart"]) } else { json!([]) }}));
     // ---- Server apps
     let apps: Vec<&Value> = list(sa.get("apps")).iter().filter(|a| a.is_object()).collect();
-    let up_apps: Vec<&str> = apps.iter().filter(|a| a["state"] == "active" || a["state"] == "running").map(|a| s(&a["name"])).collect();
+    let up_apps: Vec<&str> = apps.iter().filter(|a| a["state"] == "active").map(|a| s(&a["name"])).collect();
     let apps_state = if !t(&sa["on"]) { "off" } else if t(&sa["failed"]) { "stopped" } else { "running" };
     tiles.insert(2, voices);
     tiles.push(json!({"id": "apps", "title": "Server apps", "engine": if apps.is_empty() { "None added".into() } else { format!("{} on", apps.len()) }, "icon": "grid", "state": apps_state,

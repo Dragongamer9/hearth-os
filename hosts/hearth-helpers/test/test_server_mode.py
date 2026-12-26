@@ -22,7 +22,7 @@ HS = '.config/nimbus/home-server.json'
 CONF = '.config/nimbus/session.conf'
 RT = 'run/hearth-server/'
 ST = '.local/state/nimbus/'
-COPIED = ('hearth-server-mode', 'hearth-home-server', 'hearth-remote-desktop', 'hearth_rust.py', 'hearth_settings_io.py', 'hearth_ithil.py', 'hearth_net.py')
+COPIED = ('hearth-server-mode', 'hearth-home-server', 'hearth-server-apps', 'hearth-remote-desktop', 'hearth_rust.py', 'hearth_settings_io.py', 'hearth_ithil.py', 'hearth_net.py')
 SAYS = 'said = os.environ.get("SAYS_" + %r)\nif said is not None:\n    print(said)\nsys.exit(int(os.environ.get("EXIT_" + %r, "0")))\n'
 TOOLS = {
     'pkexec': LOG + 'note("pkexec", [os.path.basename(a[0])] + a[1:])\n' + SAYS % ('PKEXEC', 'PKEXEC'),
@@ -31,7 +31,7 @@ TOOLS = {
 w = [x for x in a if not x.startswith("-")]
 if w[0] == "is-active":
     if "--quiet" not in a:
-        print("active" if w[1] in os.environ.get("RUNNING", "").split() else "inactive")
+        print("active" if w[1] in os.environ.get("RUNNING", "").split() else "failed" if "ntfy" in w[1] else "inactive")
     sys.exit(0 if w[1] in os.environ.get("RUNNING", "").split() else 3)
 if w[0] in ("show", "list-units"):
     print("LoadState=not-found"); sys.exit(0)
@@ -45,9 +45,9 @@ sys.exit(int(os.environ.get("EXIT_CTL", "0")))
     'tailscale': LOG + 'if a[0] == "status":\n    print(json.dumps(%r))\n' % (TS,), 'hearth-link': LOG + 'print(json.dumps(%r))\n' % (LINK,),
 }
 BARE = {k: v for k, v in TOOLS.items() if k in ('pkexec', 'systemctl', 'nimbus-mode', 'ss', 'pgrep', 'podman', 'findmnt')}
-APPS = {'apps': [{'id': 'minecraft', 'name': 'Minecraft', 'kind': 'game', 'state': 'active'}, {'id': 'ntfy', 'name': 'ntfy', 'kind': 'app', 'state': 'failed'}], 'on': 2, 'running': 1, 'failed': ['ntfy']}
+APPS = {'apps': {'minecraft': {'on': True}, 'ntfy': {'on': True}}}
 BESIDE = {'hearth-power': LOG + 'if a == ["status"]:\n    print(json.dumps({"mode": {"current": os.environ.get("POWER_NOW", "balanced")}}))\nelse:\n    note("hearth-power", a)\n    sys.exit(int(os.environ.get("EXIT_POWER", "0")))\n',
-          'hearth-server-apps': '#!/usr/bin/python3\nprint(%r)\n' % json.dumps(APPS), 'hearth-screen-power': 'echo "[\\"screens\\", \\"$1\\"]" >> "$HOME/asked"\n'}
+          'hearth-screen-power': 'echo "[\\"screens\\", \\"$1\\"]" >> "$HOME/asked"\n'}
 DNS = {'cache': {'on': True, 'running': True, 'sizeGB': 500, 'view': {'savedWeek': 25.5e9, 'used': 3.2e9, 'now': [{'device': 'Ally', 'what': 'Portal', 'from': 'cache', 'rate': 52.5e6}, {'device': 'x', 'what': 'y', 'from': 'internet', 'rate': 900}]}},
        'ads': {'on': True, 'running': True, 'devices': {'10.77.0.2': {'on': False}}, 'view': {'today': {'percent': 12.7, 'blocked': 1234567}, 'top': [{'name': 'ads.example', 'count': 4321}],
                'devices': [{'id': 'pc', 'name': 'chris (this PC)'}, {'id': 'ally.tail1.ts.net', 'name': 'ally'}, {'id': 'zed', 'name': 'zed'}, {'id': 'lan', 'name': 'Home Wi-Fi'}]}}}
@@ -171,12 +171,12 @@ class ServerMode(Pair):
     def test_the_dashboard(self):
         now = time.time()
         full = dict(her(now), **{SET: json.dumps({'on': True, 'web': {'on': True}, 'schedule': {'on': True, 'weekday': [{'at': '18:00', 'mode': 'game'}], 'weekend': [{'at': '18:00', 'mode': 'game'}]}}), HS: json.dumps(ON), 'dns.json': json.dumps(dict(DNS, at=now)),
-                                 'services.json': json.dumps({'paused': ['jellyfin']}), '.config/nimbus/server-apps.json': '{}', '.config/nimbus/ai-engines.json': '{"colibri": {"model": "big"}}', 'run/hearth-steam-mode-failed': 'no Steam\n', 'run/nimbus-mode-now': 'server\n',
+                                 'services.json': json.dumps({'paused': ['jellyfin']}), '.config/nimbus/server-apps.json': json.dumps(APPS), '.config/nimbus/ai-engines.json': '{"colibri": {"model": "big"}}', 'run/hearth-steam-mode-failed': 'no Steam\n', 'run/nimbus-mode-now': 'server\n',
                                  ST + 'ai-team.json': json.dumps({'day': time.strftime('%Y-%m-%d'), 'total': 9, 'here': 5, 'sent': {'Ally|voice': 2, 'Zed|chat': 4}, 'senders': {'Zed': {'n': 4, 'last': 'hi', 'at': int(now)}, 'Web page': {'n': 9, 'kind': 'web'}},
                                                                   'lastEvent': {'who': 'Claude', 'via': 'Command Center', 'kind': 'chat', 'model': 'qwen3:30b', 'at': int(now)}}),
                                  ST + 'server-mode-events.json': json.dumps([{'at': 5, 'text': 'old'}, 7, {'text': 'Zed opened the web page', 'at': int(now)}])})
         ss = 'ESTAB 0 0 100.64.0.1:11434 100.64.0.3:5000\nESTAB 0 0 [::ffff:10.0.0.1]:8096 [fd7a::9]:1\nESTAB 0 0 127.0.0.1:8188 127.0.0.1:1\nESTAB 0 0 1.1.1.1:22 2.2.2.2:5\nshort\n'
-        env = {'SS': ss, 'RUNNING': 'hearth-ollama.service hearth-comfyui.service hearth-colibri.service hearth-voice-studio.service hearth-ai-share.service', 'HER_APP': '0', 'RULES': json.dumps(RULES)}
+        env = {'SS': ss, 'RUNNING': 'hearth-app@minecraft.service hearth-ollama.service hearth-comfyui.service hearth-colibri.service hearth-voice-studio.service hearth-ai-share.service', 'HER_APP': '0', 'RULES': json.dumps(RULES)}
         for c in ('dash', 'summary'):
             self.same(c, files=full, env=env, check=lambda r: self.assertEqual(self.json(r)['status']['title'], 'Needs a look'))
         r = self.json(self.same('dash', files=full, env=env))

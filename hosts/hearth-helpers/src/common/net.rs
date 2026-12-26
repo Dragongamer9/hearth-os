@@ -73,6 +73,14 @@ pub fn me() -> Obj {
     let Some(me) = t.get("Self").and_then(Value::as_object).filter(|m| !m.is_empty() && s_of(t.get("BackendState")) == "Running") else { return Obj::new() };
     obj_or_empty(Some(&json!({"name": st(me.get("HostName")), "host": st(me.get("DNSName")).trim_end_matches('.'), "address": st(list(me.get("TailscaleIPs")).first()), "via": "tailscale"})))
 }
+/// This PC's own Hearth network address, or "" when the network isn't running here.
+pub fn hearth_ip4() -> String {
+    let s = hearth_status();
+    let ip = st(s.get("address"));
+    if is_true(s.get("running")) && matches!(ip.parse::<IpAddr>(), Ok(IpAddr::V4(a)) if a.octets()[..2] == [10, 77]) { ip } else { String::new() }
+}
+/// This PC's .hearth name while the Hearth network runs here, or "".
+pub fn hearth_host() -> String { let s = hearth_status(); if is_true(s.get("running")) { st(s.get("host")).trim_end_matches('.').to_lowercase() } else { String::new() } }
 /// This PC on the Hearth network: (its .hearth name, its 10.77 address), or two empty texts.
 pub fn hearth_me() -> (String, String) {
     let s = hearth_status();

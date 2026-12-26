@@ -20,6 +20,7 @@ mod home_server;
 mod kbd_lights;
 mod posture;
 mod screen_power;
+mod server_apps;
 mod server_mode;
 mod store_units;
 
@@ -44,6 +45,7 @@ const PROGRAMS: &[Program] = &[
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },
+    Program { name: "hearth-server-apps", run: server_apps::run, stays: never },
     Program { name: "hearth-server-mode", run: server_mode::run, stays: server_mode::stays },
     Program { name: "hearth-store-units", run: store_units::run, stays: never },
 ];

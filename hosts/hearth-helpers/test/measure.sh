@@ -9,3 +9,4 @@ python3 measure.py hearth-home-server status
 python3 measure.py hearth-server-mode dash
 python3 measure.py hearth-server-mode countdown
 python3 measure.py --stays hearth-server-mode agent
+python3 measure.py hearth-server-apps quick

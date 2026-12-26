@@ -21,7 +21,7 @@ pub fn helper(name: &str, args: &[&str]) -> Vec<String> {
 pub fn strs(v: &[String]) -> Vec<&str> { v.iter().map(String::as_str).collect() }
 /// This helper again, on its own (never waited on).
 fn spawn(args: &[&str]) { let _ = detach(&helper("hearth-server-mode", args)); }
-fn make_private(d: &Path) -> Res<()> { std::fs::DirBuilder::new().recursive(true).mode(0o700).create(d).map_err(Fail::from) }
+pub fn make_private(d: &Path) -> Res<()> { std::fs::DirBuilder::new().recursive(true).mode(0o700).create(d).map_err(Fail::from) }
 /// A runtime file, all at once.
 pub fn write_now(p: &Path, v: &Value) -> Res<()> {
     if let Some(d) = p.parent() { make_private(d)?; }

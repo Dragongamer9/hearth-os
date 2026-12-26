@@ -50,6 +50,12 @@ settings, handed to Podman in a 0600 env file in your runtime folder (never on a
   hearth-server-apps ntfy-forward            what hearth-server-ntfy.service runs: send what's new
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-server-apps')
+    except ImportError:
+        pass
 import json
 import os
 import re
