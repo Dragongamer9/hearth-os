@@ -34,7 +34,7 @@ debian_starts deb0 "$pc" "$v"
 steps refused < <(echo "hearth-move look > /run/look; jq -r '.systems[0].stops[]' /run/look; jq -c '$PLAN' /run/look > /run/plan; hearth-move run < /run/plan || echo REFUSED")
 from_stick refused "$pc" refused "$w/look.vars" || fail "looking"; has refused REFUSED; has refused "This PC is a home server"
 # ---- with it
-steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /run/look; jq -e '[.systems[0].server[].name] == [\"Shared folders\", \"Settings of the home server\", \"Backups\", \"Tailscale\", \"People who only share: tv\", \"The drive at /var/mnt/Big\", \"What the server apps keep, as a copy\"] and (.systems[0].serverStarts | startswith(\"Your home server starts here too, with the same settings\")) and (.systems[0].stays | any(contains(\"/dev/sdb1 at /mnt/Order\")))' /run/look && echo NAMED
+steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /run/look; jq -e '[.systems[0].server[].name] == [\"Shared folders\", \"Settings of the home server\", \"Backups\", \"Tailscale\", \"People who only share: tv\", \"The drive at /var/mnt/Big\", \"What the server apps keep, as a copy\"] and (.systems[0].serverStarts | startswith(\"Your home server starts here too, with the same settings\")) and (.systems[0].stays | any(.title | contains(\"/dev/sdb1 at /mnt/Order\")))' /run/look && echo NAMED
   jq -c '($PLAN) + {homeServer: \"try\"} | .kargs += [\"hearth.test.live=1\"]' /run/look > /run/plan; hearth-move run < /run/plan && echo MOVED")
 steps new < <(cat <<'S'
 # (what this Hearth finishes by itself, first of all: no internet here, so the program for backups waits, and the shared folders don't wait for it)

@@ -48,7 +48,7 @@ pub(crate) fn sys(disk: &str, f: &str) -> String {
 // ------------------------------------------------------------------ the drives
 
 /// What a drive calls itself. Built-in storage (eMMC) and SD cards say it in a file of their own.
-fn model(disk: &str) -> String {
+pub(crate) fn model(disk: &str) -> String {
     ["device/model", "device/name"].iter().map(|f| sys(disk, f)).find(|s| !s.is_empty()).unwrap_or_default()
 }
 

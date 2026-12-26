@@ -49,7 +49,8 @@ Item {
         width: size; height: size
         sourceSize: Qt.size(Math.ceil(size * 2), Math.ceil(size * 2))
     }
-    component Eye: Text {
+    component Words: Text { font.family: "Inter" }
+    component Eye: Words {
         color: board.warm
         font.pixelSize: 17 * board.u; font.weight: Font.Bold; font.letterSpacing: 2.7 * board.u
     }
@@ -66,7 +67,7 @@ Item {
             anchors.centerIn: parent
             spacing: 10 * board.u
             Ico { name: pill.icon; size: 25 * board.u; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: pill.label; color: board.app.text; font.pixelSize: 19 * board.u; anchors.verticalCenter: parent.verticalCenter }
+            Words { text: pill.label; color: board.app.text; font.pixelSize: 19 * board.u; anchors.verticalCenter: parent.verticalCenter }
         }
     }
     component Hint: Row {
@@ -76,9 +77,9 @@ Item {
         spacing: 8 * board.u
         Rectangle {
             width: 34 * board.u; height: width; radius: width / 2; color: Qt.rgba(1, 1, 1, 0.1)
-            Text { anchors.centerIn: parent; text: hint.key; color: board.app.text; font.pixelSize: 16 * board.u; font.weight: Font.Bold }
+            Words { anchors.centerIn: parent; text: hint.key; color: board.app.text; font.pixelSize: 16 * board.u; font.weight: Font.Bold }
         }
-        Text { text: hint.label; color: board.app.muted; font.pixelSize: 19 * board.u; anchors.verticalCenter: parent.verticalCenter }
+        Words { text: hint.label; color: board.app.muted; font.pixelSize: 19 * board.u; anchors.verticalCenter: parent.verticalCenter }
     }
 
     Rectangle {
@@ -93,15 +94,15 @@ Item {
 
     // ---- the top line
     Row {
-        id: top
+        id: topRow
         anchors { left: parent.left; leftMargin: 70 * board.u; top: parent.top; topMargin: 34 * board.u }
         spacing: 16 * board.u
-        Image { source: "file:///usr/share/pixmaps/hearth.png"; width: 46 * board.u; height: width; sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2)); fillMode: Image.PreserveAspectFit }
-        Text { text: "Hearth Recovery"; color: board.app.text; font.pixelSize: 25 * board.u; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
-        Text { text: "Repair the Hearth OS on this PC"; color: board.app.muted; font.pixelSize: 20 * board.u; anchors.verticalCenter: parent.verticalCenter }
+        Image { source: Qt.resolvedUrl("icons/mark.svg"); width: 46 * board.u; height: width; sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2)); fillMode: Image.PreserveAspectFit }
+        Words { text: "Hearth Recovery"; color: board.app.text; font.pixelSize: 25 * board.u; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
+        Words { text: "Repair the Hearth OS on this PC"; color: board.app.muted; font.pixelSize: 20 * board.u; anchors.verticalCenter: parent.verticalCenter }
     }
     Row {
-        anchors { right: parent.right; rightMargin: 70 * board.u; verticalCenter: top.verticalCenter }
+        anchors { right: parent.right; rightMargin: 70 * board.u; verticalCenter: topRow.verticalCenter }
         spacing: 12 * board.u
         Pill { icon: "usb"; label: "No internet needed" }
         Pill { icon: "pad"; label: board.app.pads > 1 ? board.app.pads + " controllers" : board.app.pads === 1 ? "Controller" : "No controller" }
@@ -109,17 +110,17 @@ Item {
 
     // ---- left: what was found
     Column {
-        id: left
+        id: leftCol
         x: 88 * board.u; y: 138 * board.u
         width: (board.width - 176 * board.u) * 0.453
         Eye { text: "HEALTH CHECK" }
         Item { width: 1; height: 12 * board.u }
-        Text {
+        Words {
             width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.05
             text: !board.app.health ? "Checking this PC…" : board.app.health.error ? "The check couldn't finish" : board.app.health.title
             color: board.app.text; font.pixelSize: 52 * board.u; font.weight: Font.Bold; font.letterSpacing: -1.2 * board.u
         }
-        Text {
+        Words {
             width: parent.width; wrapMode: Text.WordWrap; topPadding: 12 * board.u
             visible: !board.app.health || !!board.app.health.error
             text: !board.app.health ? "Looking at the drive and the last starts. Nothing is changed." : board.app.health.error ? board.app.health.error.charAt(0).toUpperCase() + board.app.health.error.slice(1) + ". The tools on the right still work." : ""
@@ -132,7 +133,7 @@ Item {
                 id: chk
                 required property var modelData
                 required property int index
-                width: left.width
+                width: leftCol.width
                 height: Math.max(36 * board.u, words.implicitHeight) + 27 * board.u
                 readonly property color tint: modelData.state === "ok" ? board.okay : modelData.state === "bad" ? board.no : modelData.state === "warn" ? board.warm : board.app.muted
                 Rectangle {
@@ -145,8 +146,8 @@ Item {
                     id: words
                     anchors { left: parent.left; leftMargin: 54 * board.u; right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: 3 * board.u
-                    Text { width: parent.width; text: chk.modelData.title; color: board.app.text; font.pixelSize: 20 * board.u; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    Text { width: parent.width; text: chk.modelData.detail || ""; visible: text !== ""; color: board.app.muted; font.pixelSize: 17 * board.u; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+                    Words { width: parent.width; text: chk.modelData.title; color: board.app.text; font.pixelSize: 20 * board.u; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Words { width: parent.width; text: chk.modelData.detail || ""; visible: text !== ""; color: board.app.muted; font.pixelSize: 17 * board.u; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                 }
                 Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; visible: chk.index < board.checks.length - 1; color: Qt.rgba(1, 1, 1, 0.06) }
             }
@@ -155,9 +156,9 @@ Item {
     // What the new tool is for; when another tool has the ring, what that one does.
     Rectangle {
         id: about
-        anchors { left: left.left; right: left.right; bottom: parent.bottom; bottomMargin: 88 * board.u }
+        anchors { left: leftCol.left; right: leftCol.right; bottom: parent.bottom; bottomMargin: 88 * board.u }
         height: aboutCol.implicitHeight + 56 * board.u
-        visible: y > left.y + left.height + 8 * board.u
+        visible: y > leftCol.y + leftCol.height + 8 * board.u
         radius: 22 * board.u
         color: Qt.rgba(0.149, 0.114, 0.094, 0.78)
         border.color: Qt.rgba(1, 0.54, 0.24, 0.12)
@@ -166,8 +167,8 @@ Item {
             anchors { left: parent.left; right: parent.right; margins: 32 * board.u; verticalCenter: parent.verticalCenter }
             spacing: 8 * board.u
             readonly property var it: board.focused && board.focused.act !== "resetsystem" ? board.focused : null
-            Text { width: parent.width; text: aboutCol.it ? aboutCol.it.label : "New: Put the system settings back"; color: board.app.text; font.pixelSize: 20 * board.u; font.weight: Font.DemiBold; elide: Text.ElideRight }
-            Text {
+            Words { width: parent.width; text: aboutCol.it ? aboutCol.it.label : "New: Put the system settings back"; color: board.app.text; font.pixelSize: 20 * board.u; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            Words {
                 width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.25
                 text: aboutCol.it ? (aboutCol.it.sub || "") : "For a PC that broke after changing something in the system. Accounts, passwords, Wi-Fi and the PC's name stay; everything else in the system's own settings goes back to how Hearth comes. A copy is kept. Files and apps aren't touched."
                 visible: text !== ""
@@ -178,7 +179,7 @@ Item {
 
     // ---- right: the suggested fix, and the tools
     Column {
-        id: right
+        id: rightCol
         anchors { right: parent.right; rightMargin: 88 * board.u }
         y: 138 * board.u
         width: (board.width - 176 * board.u) * 0.4954
@@ -194,8 +195,8 @@ Item {
                 anchors { left: parent.left; right: parent.right; margins: 40 * board.u; verticalCenter: parent.verticalCenter }
                 Eye { text: board.fx ? "SUGGESTED FIX" : "NOTHING TO FIX"; color: board.fx ? board.warm : board.okay }
                 Item { width: 1; height: 12 * board.u }
-                Text { width: parent.width; wrapMode: Text.WordWrap; text: board.fx ? board.fx.title : "Hearth OS looks fine from here"; color: board.app.text; font.pixelSize: 36 * board.u; font.weight: Font.Bold; font.letterSpacing: -0.5 * board.u }
-                Text { width: parent.width; wrapMode: Text.WordWrap; topPadding: 12 * board.u; lineHeight: 1.25; text: board.fx ? board.fx.body : "If something still isn't right, send the logs or try one of the tools below."; color: board.app.muted; font.pixelSize: 20 * board.u }
+                Words { width: parent.width; wrapMode: Text.WordWrap; text: board.fx ? board.fx.title : "Hearth OS looks fine from here"; color: board.app.text; font.pixelSize: 36 * board.u; font.weight: Font.Bold; font.letterSpacing: -0.5 * board.u }
+                Words { width: parent.width; wrapMode: Text.WordWrap; topPadding: 12 * board.u; lineHeight: 1.25; text: board.fx ? board.fx.body : "If something still isn't right, send the logs or try one of the tools below."; color: board.app.muted; font.pixelSize: 20 * board.u }
                 Item { width: 1; height: board.fx ? 26 * board.u : 0 }
                 Item {
                     visible: !!board.fx
@@ -209,7 +210,7 @@ Item {
                             GradientStop { position: 0; color: "#ff7a2e" }
                             GradientStop { position: 1; color: "#ffa34b" }
                         }
-                        Text { id: goText; anchors.centerIn: parent; text: board.fx ? board.fx.button : ""; color: "#2a1206"; font.pixelSize: 23 * board.u; font.weight: Font.Bold }
+                        Words { id: goText; anchors.centerIn: parent; text: board.fx ? board.fx.button : ""; color: "#2a1206"; font.pixelSize: 23 * board.u; font.weight: Font.Bold }
                         MouseArea { anchors.fill: parent; onClicked: board.app.activate(0) }
                     }
                 }
@@ -229,7 +230,7 @@ Item {
                     required property int index
                     readonly property bool lit: board.app.sel === index
                     visible: !modelData.fix
-                    width: (right.width - 12 * board.u) / 2; height: 78 * board.u
+                    width: (rightCol.width - 12 * board.u) / 2; height: 78 * board.u
                     radius: 16 * board.u
                     opacity: modelData.off ? 0.45 : 1
                     color: Qt.rgba(0.188, 0.129, 0.098, 0.7)
@@ -241,7 +242,7 @@ Item {
                         width: 46 * board.u; height: width; radius: 14 * board.u; color: Qt.rgba(1, 0.54, 0.24, 0.14)
                         Ico { anchors.centerIn: parent; name: tool.modelData.board || tool.modelData.icon; size: 27 * board.u }
                     }
-                    Text {
+                    Words {
                         anchors { left: chip.right; leftMargin: 18 * board.u; right: parent.right; rightMargin: 16 * board.u; verticalCenter: parent.verticalCenter }
                         text: tool.modelData.short || tool.modelData.label
                         color: tool.modelData.danger ? "#ff8a80" : board.app.text
@@ -254,7 +255,7 @@ Item {
     }
 
     // ---- what the buttons do
-    Text {
+    Words {
         anchors { left: parent.left; leftMargin: 88 * board.u; bottom: parent.bottom; bottomMargin: 37 * board.u; right: hints.left; rightMargin: 40 * board.u }
         text: board.app.padProblem ? board.app.padProblem : board.app.pads === 0 ? "No controller? Volume buttons move, Power selects. Touch works too." : ""
         color: board.app.muted; font.pixelSize: 17 * board.u; elide: Text.ElideRight

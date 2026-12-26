@@ -23,8 +23,31 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pages-recovery, path: shots, if-no-files-found: ignore }
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter fonts-noto-core tzdata >/dev/null
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/install/app/target, key: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-${{ github.sha }}", restore-keys: "install-app-" }
+      - shell: bash
+        run: |
+          set -o pipefail; cd os-bases/scratch/install/app
+          cargo test --release 2>&1 | tee /tmp/t.log | tail -60 || { python3 - <<'E'
+          import re
+          t = open('/tmp/t.log').read()
+          e = [x for x in re.split(r'\n(?=error|---- |warning)', t) if x.startswith(('error', '----'))]
+          for x in e[:9]: print('::error title=installer::' + x[:900].replace('%', '%25').replace('\n', '%0A'))
+          E
+          exit 1; }
+          cargo build --release 2>&1 | tail -3
+      - run: python3 os-bases/scratch/install/app/pictures-look.py os-bases/scratch/install/app/target/release/hearth-install-app shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages-installer, path: shots, if-no-files-found: ignore }
   pictures:
-    needs: [recovery]
+    needs: [recovery, installer]
     if: always()
     runs-on: ubuntu-latest
     steps:

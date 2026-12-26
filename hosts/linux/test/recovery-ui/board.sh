@@ -16,10 +16,21 @@ state() { ipc state; }
 want() { # WHAT PYTHON (s: the screen's state)
   state | python3 -c "import json,sys; s=json.loads(sys.stdin.read()); sys.exit(0 if ($2) else 1)" || no "$1: $(state | cut -c1-500)"; }
 start() { HEARTH_FAKE_CASE="$1" quickshell -p "$ui" > "$o/recovery-$2.log" 2>&1 & qs=$!; for _ in $(seq 40); do state | grep -q '"checks"' && break; sleep 0.5; done; sleep 1.5; }
+# something bright (words, icons) where the checks and the tools are, not only the background
+seen() { python3 - "$1" <<'PY' || no "$1: a part of the page is empty"
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('L').resize((1920, 1080)); bad = 0
+for what, box in (('what was found', (140, 250, 870, 560)), ('the tools, left', (980, 560, 1390, 900)), ('the tools, right', (1420, 560, 1830, 900))):
+    n = sum(1 for p in im.crop(box).getdata() if p > 150)
+    print(what, n); bad |= n < 1200
+sys.exit(bad)
+PY
+}
 stop() { kill $qs; wait $qs 2>/dev/null; grep -E 'ReferenceError|TypeError|Unable to assign|is not defined|Cannot read|failed to load|is not a type|unavailable|Cannot open' "$o/recovery-$1.log" | sort -u | head -5 | while read -r l; do no "$1: $l"; done; grep -qE 'ReferenceError|TypeError|Unable to assign|is not defined|is not a type|unavailable' "$o/recovery-$1.log" && bad=1; }
 for s in "1080 1920x1080 1" "150 1920x1080 1.5" "200 3840x2160 2" "hand 1280x800 1"; do
   read -r n size scale <<<"$s"; wlr-randr --output HEADLESS-1 --custom-mode "$size" --scale "$scale" || no "no screen of $size"; sleep 1
-  start scratch "$n"; grim "$o/recovery-$n.png"
+  start scratch "$n"; grim "$o/recovery-$n.png"; [ "$n" = hand ] || seen "$o/recovery-$n.png"
   want "$n: the board is shown, with the fix first" "s['board'] and s['screen'] == 'home' and s['items'][0] == 'Reinstall, keeping my files'"
   if [ "$n" = 1080 ]; then
     want "every tool, in the board's order" "s['items'][1:9] == ['Start the previous version', 'Start in Desktop Mode', \"Reset Game Mode's display settings\", 'Put the system settings back', 'Copy my files off this device', 'Send logs to the developer', 'Wi-Fi', 'Factory reset'] and s['items'][-2:] == ['Restart', 'Power off']"
