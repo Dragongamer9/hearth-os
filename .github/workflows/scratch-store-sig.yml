@@ -17,7 +17,7 @@ jobs:
           COPY helpers/ /usr/libexec/nimbus/
           CMD ["/sbin/init"]
           D
-          sed -i 's/^          //' x/Dockerfile; docker build -t t x > b.log 2>&1 || { tail -c 1500 b.log | tr '\n' ' ' | sed 's/^/::error::/'; echo; exit 1; }; docker run -d --name t --privileged --tmpfs /run --tmpfs /tmp t > r.log 2>&1 || { tail -c 900 r.log | tr '\n' ' ' | sed 's/^/::error::/'; echo; exit 1; }; sleep 8
+          sed -i 's/^          //' x/Dockerfile; docker build -t t x > b.log 2>&1 || { tail -c 1500 b.log | tr '\n' ' ' | sed 's/^/::error::/'; echo; exit 1; }; docker run -d --name deb --privileged --tmpfs /run --tmpfs /tmp t > r.log 2>&1 || { tail -c 900 r.log | tr '\n' ' ' | sed 's/^/::error::/'; echo; exit 1; }; sleep 8
           cat > try.sh <<'S'
           H=/usr/libexec/nimbus/hearth-home-server-helper; export PKEXEC_UID=$(id -u chris)
           smbd --version; systemctl is-system-running; mkdir -p /home/chris/Films; for i in $(seq 1 520); do echo $i > /home/chris/Films/g$i; done; chown -R chris: /home/chris/Films
@@ -29,5 +29,5 @@ jobs:
           journalctl -t smbd_audit --no-pager | tail -2; journalctl -q -o cat -t smbd_audit --since "5 min ago" --no-pager | wc -l
           python3 $H services run | tail -c 500; echo; cat /var/lib/hearth/home-server-guard.json; echo; sleep 2; echo x > /tmp/after.txt; s 'put /tmp/after.txt after.txt'
           S
-          docker cp try.sh t:/try.sh; docker exec t bash /try.sh > log 2>&1 || true
+          docker cp try.sh deb:/try.sh; docker exec deb bash /try.sh > log 2>&1 || true
           tr -d '\r' < log | cut -c1-900 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' | cut -c1-3900 | sed 's/^/::notice title=debian::/'; echo
