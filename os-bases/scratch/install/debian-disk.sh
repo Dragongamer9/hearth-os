@@ -37,6 +37,9 @@ setfattr -n user.ostreemeta -v kept $v/lib/flatpak/repo/objects/ab/cd.file
 truncate -s 64M $v/swap/swapfile
 h=home/sam; g="$h/.local/share/Steam/steamapps"; mkdir -p $h/{Documents,Pictures,.config/nimbus,.config/hearth,.local/share/{nimbus,keyrings,hearth/parts/mantel},.var/app/org.example.App} "$g/common/Pretend Game"
 echo 'Dear Mom' > $h/Documents/letter; echo '{"look": "glass", "mode": "dark"}' > $h/.local/share/nimbus/desktop.json; echo '{"of": "debian"}' > $h/.local/share/hearth/parts/mantel/part.json
+# (two of the Hearth Store's apps: one this Hearth has too, one it can't have; and a plugin of Decky's)
+for a in hearth-text hearth-pretend; do p=$h/.local/share/hearth/parts/$a; mkdir -p $p/9/share/applications; echo '{"version": "9", "path": "'$a'"}' > $p/part.json; echo x > $p/9/$a; echo "Name=Pretend App" > $p/9/share/applications/$a.desktop; done
+mkdir -p $h/homebrew/plugins/pretend; echo '{}' > $h/homebrew/plugins/pretend/plugin.json
 echo '{"keep": 1}' > $h/.config/nimbus/settings.json; ln -s /var/home/sam/Documents $h/Papers
 printf '"AppState"\n{\n\t"appid"\t"12345"\n\t"name"\t"Pretend Game"\n\t"installdir"\t"Pretend Game"\n}\n' > "$g/appmanifest_12345.acf"
 printf '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t"/var/home/sam/.local/share/Steam"\n\t}\n}\n' > "$g/libraryfolders.vdf"

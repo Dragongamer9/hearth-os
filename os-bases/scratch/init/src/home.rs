@@ -24,7 +24,7 @@ const NOLOGIN: &str = "/run/nologin";
 /// Where each person's own-to-this-system folders are really kept.
 const KEPT: &str = "/data/system/home-own";
 /// In each person's folder: made for the system that's running, not for whoever's files they are.
-const OWN: [&str; 2] = [".local/share/hearth/parts", ".local/state/hearth/parts"];
+pub(crate) const OWN: [&str; 2] = [".local/share/hearth/parts", ".local/state/hearth/parts"];
 /// ... and what the older of two versions of a program refuses once the newer has had it: each system goes on with a copy of its own from
 /// the first start on. Hearth Browser's profile: a Firefox won't open one a newer Firefox used.
 const COPIED: [&str; 1] = [".local/share/nimbus/hearth-browser"];
