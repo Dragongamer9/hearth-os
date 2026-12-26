@@ -11,3 +11,5 @@ for f in "$s"/session/pam.d/*; do sudo install -m644 "$f" "$r/etc/pam.d/$(basena
 sudo mkdir -p "$r/var" "$r/usr/share/hearth-recovery" "$r/usr/libexec/hearth-recovery"; [ -e "$r/var/home" ] || sudo ln -sfn ../home "$r/var/home"
 sudo cp -r "$s/../../os/recovery/src/ui" "$r/usr/share/hearth-recovery/"; sudo install -m755 "$s/../../os/recovery/src/recovery-pad" "$r/usr/libexec/hearth-recovery/"
 cp target/x86_64-unknown-uefi/release/hearth-boot.efi "$out/boot/BOOTX64.EFI"; touch "$out/initramfs.cpio.gz"; df -h . | tail -1
+for b in hearth-move hearth-recovery hearth-install hearth-update; do
+  [ -x "$r/bin/$b" ] || { echo "::error title=Today's programs::$b isn't in the system: built: $(ls $t | grep '^hearth-' | grep -v '\.d$' | tr '\n' ' '); bin: $(ls -ld "$r/bin")"; exit 1; }; done

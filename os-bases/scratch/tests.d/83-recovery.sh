@@ -5,9 +5,10 @@
 . "$(dirname "$0")/../install/vm.sh"
 little_system
 SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
-pc="$w/rec.img" v="$w/rec.vars"; rm -f "$pc" "$v"; truncate -s 64G "$pc"
+pc="$w/rec.img" v="$w/rec.vars"; rm -f "$pc" "$v" "$w/rec-stick.vars"; truncate -s 64G "$pc"
+# (a person picks the stick in the PC's own start menu; here the stick is started by firmware with a list of its own, so the PC's list in $v stays)
 stick() { # NAME (steps on stdin) [FILES]: from the stick, with the PC's drive as vdc
-  steps "$1" "${@:2}"; SECONDS_MOST=900 VARS="$v" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" -drive "file=$pc,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c ${MORE:-}; }
+  steps "$1" "${@:2}"; SECONDS_MOST=900 VARS="${LIST:-$w/rec-stick.vars}" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" -drive "file=$pc,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c ${MORE:-}; }
 S=/dev/vdc4
 # Windows' partition first, then Hearth in the rest
 sfdisk -q "$pc" <<'P'
@@ -17,7 +18,7 @@ P
 { printf '\xeb\x52\x90NTFS    '; head -c 50000000 /dev/urandom; } | dd of="$pc" bs=1M seek=1 conv=notrunc iflag=fullblock status=none
 windows() { dd if="$pc" bs=1M skip=1 count=4096 status=none | sha256sum; }; windows > "$w/win.before"
 echo '{"mode":"beside","disk":"/dev/vdc","id":"|THEPC|134217728","user":{"name":"sam","full":"Sam Smith","password":"correct horse"},"hostname":"sams-pc","timezone":"America/Chicago","signin":"start","kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}' > "$w/plan.json"
-stick rec-put "$w/plan.json" < <(echo 'hearth-install run < /run/test/plan.json') || fail "installing"
+LIST="$v" stick rec-put "$w/plan.json" < <(echo 'hearth-install run < /run/test/plan.json') || fail "installing"
 S=/dev/vdc5
 starts() { # NAME: by itself, and sam's letter is there
   steps "$1" < <(echo 'f=/home/sam/Documents/letter; [ -e $f ] || [ ! -e /run/test/first ] || echo "Dear Mom" > $f; [ "$(cat $f)" = "Dear Mom" ] && [ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] && sync && echo STARTED-WITH-THE-LETTER; hearth-update status | head -4')
@@ -82,11 +83,11 @@ dd if=/dev/zero of="$pc" bs=512 seek="$(at HEARTH-ESP)" count=60000 conv=notrunc
 dd if=/dev/zero of="$pc" bs=512 seek="$(( $(at HEARTH-DATA) + 2 ))" count=2 conv=notrunc status=none; broken rec-data
 # the start of the partition table gone (its copy at the drive's end is there), and the PC's own list forgotten
 dd if=/dev/zero of="$pc" bs=512 seek=1 count=8 conv=notrunc status=none; rm -f "$v"
-stick rec-table < <(echo 'S=/dev/vdc5; hearth-recovery scan | jq -e ".systems | length == 1" && hearth-recovery update $S && echo PUT-RIGHT') || fail "the partition table"
+LIST="$v" stick rec-table < <(echo 'S=/dev/vdc5; hearth-recovery scan | jq -e ".systems | length == 1" && hearth-recovery update $S && echo PUT-RIGHT') || fail "the partition table"
 has rec-table PUT-RIGHT; sfdisk --verify "$pc" 2>&1 | grep -q 'No errors' || fail "the partition table"; starts rec-table-start
 
 # ---- a factory reset: Hearth's own partitions only
-stick rec-reset < <(echo 'S=/dev/vdc5; hearth-recovery factory-reset $S whole && exit 1; hearth-recovery factory-reset $S hearth && hearth-recovery scan | jq -e ".systems | length == 1" && echo RESET') || fail "the factory reset"
+rm -f "$v"; LIST="$v" stick rec-reset < <(echo 'S=/dev/vdc5; hearth-recovery factory-reset $S whole && exit 1; hearth-recovery factory-reset $S hearth && hearth-recovery scan | jq -e ".systems | length == 1" && echo RESET') || fail "the factory reset"
 has rec-reset RESET; windows | cmp - "$w/win.before" || fail "the factory reset changed Windows' partition"
 steps rec-new < <(echo '[ ! -e /home/sam/Documents/letter ] && [ -d /home/sam/Documents ] && [ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] && echo NEW-AGAIN')
 VARS="$v" "$here/run-disk.sh" "$pc" "$w/rec-new" "$w/rec-new.steps" || fail "after the factory reset"; has rec-new NEW-AGAIN
