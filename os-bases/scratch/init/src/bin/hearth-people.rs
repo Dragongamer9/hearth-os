@@ -13,8 +13,10 @@
 //! Answers with JSON: {"ok": true, "user": "chris"} or {"error": "why, in plain words"}.
 
 use std::io::Read;
+use std::os::fd::{AsFd, AsRawFd};
 use std::path::{Path, PathBuf};
 use std::process::exit;
+use std::time::{Duration, Instant};
 
 use hearth_init::accounts::{self, New, SignIn};
 use hearth_init::layout;
@@ -34,13 +36,34 @@ fn own(p: &Path, uid: u32, gid: u32) {
     }
 }
 
-/// What was typed, on stdin.
+const NOTHING_CAME: &str = "What you typed didn't arrive. Try again.";
+
+/// What was typed: one line on stdin (whoever sends it needn't close it). Nothing there, or half of it, is said as that: it was called
+/// "Type a name for the account." with the name typed (Dec 26, 2026, a slow PC).
 fn asked() -> Value {
-    let mut t = String::new();
-    if std::io::stdin().take(64 << 10).read_to_string(&mut t).is_err() {
-        answer(json!({"error": "Couldn't read what was typed."}), 1);
+    // (the file itself: std's stdin keeps a buffer that poll knows nothing of)
+    let stdin = std::io::stdin().as_fd().try_clone_to_owned().map(std::fs::File::from).ok();
+    match stdin.and_then(|f| typed(f, Duration::from_secs(20))) {
+        Some(v) => v,
+        None => answer(json!({"error": NOTHING_CAME}), 1),
     }
-    serde_json::from_str(&t).unwrap_or(Value::Null)
+}
+
+fn typed(mut from: impl Read + AsRawFd, limit: Duration) -> Option<Value> {
+    let begun = Instant::now();
+    let (mut t, mut b) = (Vec::new(), [0u8; 4096]);
+    while !t.contains(&b'\n') && t.len() < 64 << 10 {
+        let mut p = libc::pollfd { fd: from.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        let left = limit.saturating_sub(begun.elapsed()).as_millis() as i32;
+        if unsafe { libc::poll(&mut p, 1, left) } < 1 {
+            break;
+        }
+        match from.read(&mut b) {
+            Ok(n) if n > 0 => t.extend_from_slice(&b[..n]),
+            _ => break,
+        }
+    }
+    serde_json::from_slice::<Value>(t.split(|c| *c == b'\n').next()?).ok().filter(Value::is_object)
 }
 
 /// Another person on a PC that has one: useradd made an account with none of the groups for graphics, sound and printing,
@@ -115,11 +138,10 @@ fn first(etc: &Path, users: &Path) -> ! {
 /// socket only the greeter can open, and only while this PC has no account.
 fn through_login() -> ! {
     use std::io::{BufRead, BufReader, Write};
-    let mut t = String::new();
-    let _ = std::io::stdin().take(64 << 10).read_to_string(&mut t);
+    let t = asked().to_string();
     let r = std::os::unix::net::UnixStream::connect(accounts::FIRST_SOCKET).and_then(|mut s| {
         s.set_read_timeout(Some(std::time::Duration::from_secs(60)))?;
-        s.write_all(format!("{}\n", t.replace('\n', " ")).as_bytes())?;
+        s.write_all(format!("{t}\n").as_bytes())?;
         let mut l = String::new();
         BufReader::new(s).read_line(&mut l)?;
         Ok(l)
@@ -170,5 +192,42 @@ fn main() {
             eprintln!("usage: hearth-people first [--disk ETC] | add | list | signin | signin-from-mark");
             exit(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::os::unix::net::UnixStream;
+
+    #[test]
+    fn what_was_typed_is_one_line_and_nothing_is_not_a_name() {
+        let short = Duration::from_millis(200);
+        // (sent in two pieces, and not closed after)
+        let (mut a, b) = UnixStream::pair().unwrap();
+        a.write_all(b"{\"name\": \"sam\", ").unwrap();
+        let mut a2 = a.try_clone().unwrap();
+        let later = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            a2.write_all(b"\"password\": \"x\"}\nmore").unwrap();
+        });
+        assert_eq!(typed(b, Duration::from_secs(5)).unwrap()["name"], "sam");
+        later.join().unwrap();
+        // Closed without a line's end: that's all of it.
+        let (mut a, b) = UnixStream::pair().unwrap();
+        a.write_all(b"{\"name\": \"sam\"}").unwrap();
+        drop(a);
+        assert_eq!(typed(b, short).unwrap()["name"], "sam");
+        // Nothing, half of it, and nobody there.
+        let (a, b) = UnixStream::pair().unwrap();
+        drop(a);
+        assert!(typed(b, short).is_none());
+        let (mut a, b) = UnixStream::pair().unwrap();
+        a.write_all(b"{\"name\": \"sa").unwrap();
+        drop(a);
+        assert!(typed(b, short).is_none());
+        let (_a, b) = UnixStream::pair().unwrap();
+        assert!(typed(b, short).is_none());
     }
 }
