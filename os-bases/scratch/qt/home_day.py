@@ -155,9 +155,10 @@ def home(d):
         d.session('quickshell ipc -p /usr/share/nimbus/desktop/shell call notify unpopAll')
         d.opened('hearth-settings-app', '--page', 'hs-safety')
         time.sleep(14)
+        d.shot(name + '-top')
         for _ in range(8):
             pc.see('pages/safety')
-            if pc.shows('Ransomware guard'):
+            if pc.shows('Turn shares read only', 'shares read only after'):      # (the line right under the guard's)
                 break
             pc.scroll(pc.w * 0.6, pc.h * 0.6, 4)
             time.sleep(1)
@@ -251,10 +252,12 @@ def without_anybody(d, came):
         time.sleep(60)
         for name, port, path in came:
             d.check('%s is there for the desktop too' % name, answers(d, port, path, 200))
-        d.session('quickshell ipc -p /usr/share/nimbus/desktop/shell call leave logout')
-        time.sleep(2)
+        d.windows_closed()
+        said = d.session('quickshell ipc -p /usr/share/nimbus/desktop/shell call leave logout')
+        time.sleep(3)
+        d.shot('sign-out')
         d.pc.key('ret')
-        if d.check('signing out works', d.pc.until('! ' + up, 60)):
+        if d.check('signing out works', d.pc.until('! ' + up, 60), '%s | %s' % (said, d.pc.words[:400])):
             time.sleep(60)
             for name, port, path in came:
                 d.check('%s goes on after signing out' % name, answers(d, port, path, 240), root(d, 'tail -20 /home/chris/.local/state/hearth/log/servers.log')[0][-700:])
