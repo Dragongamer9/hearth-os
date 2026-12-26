@@ -4,7 +4,7 @@
 # times; and what's in the way is said before anything changes.   79-move-from-debian.sh OUT
 . "$(dirname "$0")/../install/vm.sh"; . "$(dirname "$0")/../install/vm-move.sh"
 test_system
-SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
+SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
 "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"
 move_steps
 table() { sfdisk -d "$1" | grep -v '^device' | sed "s#$1##"; }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The power going at any moment of the move beside Hearth OS on Debian (init/src/moving.rs): at each of them the drive can be read, every
 # file of Debian's and everybody's is what it was, and Debian starts; from there the move goes on to its end, or is undone.   82-move-power-cuts.sh OUT
+BIG=1
 . "$(dirname "$0")/../install/vm.sh"; . "$(dirname "$0")/../install/vm-move.sh"
 if [ "${2:-}" = look ]; then # (movecut.py asks this for every moment)   82-move-power-cuts.sh OUT look IMG NUMBER WORDS
   img="$3" n="$4"; mkdir -p "$w/at"; l="$(sudo losetup -fP --show "$img")"; ok=0
@@ -24,7 +25,7 @@ if [ "${2:-}" = look ]; then # (movecut.py asks this for every moment)   82-move
   exit 0
 fi
 little_system
-SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
+SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
 "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"
 move_steps; steps new < <(echo '[ "$(cat /home/sam/Documents/letter)" = "Dear Mom" ] && [ "$(cat /proc/sys/kernel/hostname)" = sams-tower ] && echo NEW-STARTED')
 sfdisk -d "$pc" | grep -v '^device' | sed "s#$pc##" > "$w/table.before"

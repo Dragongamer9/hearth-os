@@ -3,9 +3,10 @@
 # while a whole new system is put on, tried and gone back from, and while Hearth Recovery puts it right. On FAT a file that was just moved to
 # its name is empty until its entry is written (found on the stick's log). So at every moment, with what was still on its way to the drive there,
 # not there or partly there: what's to be started is whole, by size and by content; and some of those drives are started for real.   85-start-partition-cuts.sh OUT
+BIG=1
 . "$(dirname "$0")/../install/vm.sh"
 little_system
-SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
+SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
 pc="$w/sp.img" v="$w/sp.vars"; rm -f "$pc" "$v" "$w"/cut-*.img; truncate -s 64G "$pc"
 stick() { # NAME WRITES: from the stick, every write to the PC's drive kept
   : > "$2"; SECONDS_MOST=1200 VARS="$w/sp-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" \

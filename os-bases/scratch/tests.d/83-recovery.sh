@@ -4,7 +4,7 @@
 # logs, and a factory reset next to Windows, whose partition stays byte for byte the same.   83-recovery.sh OUT
 . "$(dirname "$0")/../install/vm.sh"
 little_system
-SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
+SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
 pc="$w/rec.img" v="$w/rec.vars"; rm -f "$pc" "$v" "$w/rec-stick.vars"; truncate -s 64G "$pc"
 # (a person picks the stick in the PC's own start menu; here the stick is started by firmware with a list of its own, so the PC's list in $v stays)
 stick() { # NAME (steps on stdin) [FILES]: from the stick, with the PC's drive as vdc
@@ -35,7 +35,7 @@ MORE="-drive file=$w/usb-drive.img,format=raw,if=none,id=u -device virtio-blk-pc
 S=/dev/vdc5; hearth-recovery scan > /run/s; cat /run/s; jq -e --arg s $S '.systems | length == 1 and .[0].id == $s and .[0].hostname == "sams-pc" and .[0].users[0].name == "sam" and (.[0].deployments | length) == 2' /run/s || exit 1
 hearth-recovery health $S > /run/h; cat /run/h; jq -e '.fix == null and (.checks[] | select(.id == "starts") | .state) == "ok" and (.checks[] | select(.id == "system") | .state) == "ok"' /run/h || exit 1
 hearth-recovery factory-check $S | jq -e '.mode == "hearth" and (.others | length) == 1 and .user == "sam"' || exit 1
-hearth-recovery copy-targets $S > /run/t; cat /run/t; [ "$(jq -r '.drives[].part' /run/t | tr '\n' ' ')" = '/dev/vdd ' ] || exit 1
+hearth-recovery copy-targets $S > /run/t; cat /run/t; [ "$(jq -r '.drives[0].part' /run/t)" = /dev/vdd ] && jq -e '[.drives[] | select(.part | test("vda|vdc"))] == []' /run/t || exit 1  # (vdb is the test's own)
 echo LOOKED
 E2
 ) || fail "looking"

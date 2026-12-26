@@ -61,7 +61,7 @@ start_it real-first "$pc" real-first "$v" || true; has real-first ALL-OF-SAMS-TH
 deb() { start_it "$1" "$pc" "${2:-real-deb}" "$v" || true; has "$1" DEBIAN-STEPS-DONE; has "$1" ALL-OF-SAMS-THERE; }
 sfdisk -d "$pc" | grep -v '^device' | sed "s#$pc##" > "$w/table.before"
 # ---- the move
-SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'; move_steps
+SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'; move_steps
 steps real-new "$here/install/as.py" "$w/theirs.sh" "$here/install/test/signin.py" < <(cat <<'S'
 . /run/test/theirs.sh; hearth-move status; [ "$(cat /proc/sys/kernel/hostname)" = sams-tower ] && [ "$(readlink /etc/localtime)" = ../usr/share/zoneinfo/Europe/Berlin ] || { echo "NOT RIGHT: its name or time zone"; exit 1; }
 python3 /run/test/signin.py sam 'correct horse' | grep -q '^LET-IN' || { echo "NOT RIGHT: the password"; exit 1; }

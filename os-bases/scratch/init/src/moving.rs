@@ -76,7 +76,7 @@ fn olds() -> Vec<Old> {
 }
 
 /// Where a device is already open, if it is (when this runs on the system that's on it).
-fn opened(dev: &str) -> Option<String> {
+pub(crate) fn opened(dev: &str) -> Option<String> {
     let real = |d: &str| std::fs::canonicalize(d).unwrap_or_else(|_| d.into());
     let mounts = std::fs::read_to_string("/proc/self/mounts").ok()?;
     mounts.lines().map(|l| l.split(' ').collect::<Vec<_>>()).find(|f| f.len() > 2 && f[0].starts_with("/dev/") && real(f[0]) == real(dev)).map(|f| f[1].replace("\\040", " "))

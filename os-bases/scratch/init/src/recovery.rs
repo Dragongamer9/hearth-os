@@ -760,11 +760,18 @@ pub fn copy_targets(id: Option<&str>) -> R<Value> {
             }
             let dev = format!("/dev/{p}");
             let Some(f) = drives::read_start(&dev).as_deref().and_then(drives::probe).filter(|f| f.kind != "iso9660") else { continue };
-            let Ok(m) = open(&dev, "peek", f.kind, false, "") else { continue };
-            if has_a_system(&m.0) {
+            // (one that's open already, on a stick that's being tried out, can't be opened a second time another way)
+            let (at, _m) = match crate::moving::opened(&dev) {
+                Some(at) => (PathBuf::from(at), None),
+                None => match open(&dev, "peek", f.kind, false, "") {
+                    Ok(m) => (m.0.clone(), Some(m)),
+                    Err(_) => continue,
+                },
+            };
+            if has_a_system(&at) {
                 continue;
             }
-            let free = layout::free_bytes(&m.0.to_string_lossy()).unwrap_or(0);
+            let free = layout::free_bytes(&at.to_string_lossy()).unwrap_or(0);
             let usb = keep::on_usb(&d) || install::sys(&d, "removable") == "1";
             let size = install::sys(&d, &if number > 0 { format!("{p}/size") } else { "size".into() }).parse::<u64>().unwrap_or(0) * 512;
             out.push(json!({"part": dev, "label": if f.label.is_empty() { model(&d) } else { f.label.clone() }, "model": model(&d), "fstype": if f.kind == "ntfs3" { "ntfs" } else { f.kind }, "size": size, "free": free, "kind": if usb { "usb" } else { "internal" }, "sameDrive": own.as_ref() == Some(&d)}));

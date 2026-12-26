@@ -2,7 +2,11 @@
 # build folder.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; out="$(realpath "$1")"
-w="${out:?}/install-test"; mkdir -p "$w"
+# BIG=1: a test that keeps whole drives and every write to them. On the build machine's second drive, where there's room.
+free_on() { df -Pk "$1" 2>/dev/null | awk 'NR==2{print $4}'; }
+if [ -n "${BIG:-}" ] && [ ! -e "${out:?}/install-test" ] && [ -d /mnt ] && [ "$(free_on /mnt)" -gt "$(free_on "$out")" ]; then
+  sudo mkdir -p /mnt/install-test; sudo chown "$(id -u):$(id -g)" /mnt/install-test; ln -s /mnt/install-test "$out/install-test"; fi
+w="${out:?}/install-test"; mkdir -p "$w"; echo "$(($(free_on "$w") >> 20)) GB free for this test"
 # (the log that was written last, the one that matters, comes last: only the end is seen in a run's notes)
 fail() {
   echo "FAILED: $*"; local l
