@@ -84,6 +84,10 @@ PanelWindow {
     mask: Region { item: root.shown ? hitAll : null }
     Item { id: hitAll; anchors.fill: parent }
     contentItem.visible: root.shown
+    // For the screen reader: the app that's picked, as typing and the arrows move it (the keyboard stays in the search).
+    readonly property string picked: !shown ? "" : styled ? "App menu" : tabFocus ? (tab === "apps" ? "Apps" : "Games") : String((matches[grid.currentIndex] || {}).name || (matches[grid.currentIndex] || {}).title || "")
+    onPickedChanged: teller.say(picked)
+    Teller { id: teller }
     onShownChanged: {
         if (shown) freshRates();
         if (!shown) { linger.restart(); fileHits = []; return; }

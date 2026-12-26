@@ -83,6 +83,9 @@ squashfs, read-only) and `HEARTH-DATA` (ext4, everything of yours; why ext4: dis
 at its first start (only because the stick's EFI partition has `\hearth\grow`). Hearth's partitions are always looked up on the
 disk it started from, so a stick and a PC with Hearth on both are never mixed up.
 
+**How it's packed** (`pack.sh`, one place for the drive, the stick and the Store): zstd since Dec 26, 2026, xz before. In a virtual PC, reading the
+browser's files once from a drive took 0.9 s in place of 17.5 s, and its first window 20 to 23 s in place of more than 25, for about 7 % more room. A PC with an xz system updates to it and goes back (`tests.d/77`); `disk.sh` stops when the system wouldn't fit a 32 GB drive.
+
 **Starting**: hearth-boot (`boot/`) starts an *entry*, a folder in `\hearth`: `a`, `b`, or `g1`, `g2`... (a slot with Store updates on
 top, with its own kernel when an update brought one). What starts next is in `\hearth\state` (`state/`, shared by hearth-boot,
 hearth-init and hearth-update): one disk sector with a sum, written over in place, the backup first, so a power cut leaves one
@@ -111,7 +114,7 @@ listed in the Store's signed list under `"layers"` (`id`, `name`, `version`, `os
 list's signature and each file's size and SHA-256 are checked; all of them need a restart, which is never done by itself.
 `hearth-update updates | install | remove | back | cancel | status --json`. A whole new system goes into the other slot
 (`apply`), and Store updates newer than what it comes with stay on top. `/usr/share/hearth/parts.json` says what the system came
-with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so nothing built for Debian is ever put in.
+with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so no part of the system built for Debian is ever put in.
 
 **A PC whose firmware keeps no start-up list** (a Chromebook with MrChromebox's RW_LEGACY): the install goes on without an entry of its own, and the
 firmware finds `EFI\BOOT\BOOTX64.EFI` on the drive by itself. Built-in storage (`/dev/mmcblk0`) is a drive like any other, but isn't erased
@@ -209,8 +212,8 @@ because it uses the session part's PAM and polkit).
 - **`out/bin/hearth-python3`** runs Hearth's own Python on the build machine (Hearth's glibc is the build machine's version): use it to build
   Python modules.
 - **Quickshell** has the Debian edition's options (no Hyprland, no i3, no crash handler), and no X11.
-- **Programs**: `qt/programs.list` has every program Mantel and its helpers start: there (`have`), another part's, or missing and what that
-  means. `qt/programs.py` reads them from the source; the test fails when Mantel starts using one that isn't on the list.
+- **Programs**: `qt/programs.list` has every program Mantel, Settings, Files and their helpers start, and what's true of it: in the system,
+  done by another, or not there and said so by the control. `programs/README.md` (part 58).
 - **Fonts**: `qt/fonts.list` (font files as their makers release them, pinned and checked). Prebuilt: fonts are drawn, not compiled.
 - **Checked** in the started system (`checks.d/10-qt.sh`): the programs run, Python has what the helpers import, all of Mantel's QML files (but the one
   that wants QtMultimedia) load, a window is drawn with OpenGL, and Mantel itself comes up (picture: hearth-scratch-mantel.png). `qt/desk.py` starts the
@@ -225,8 +228,8 @@ because it uses the session part's PAM and polkit).
 - **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
-- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd: begun on
-  the branch hearth/scratch-firmware), fingerprints (fprintd).
+- **Not here yet**, and Settings says so where it matters: firmware updates (fwupd: begun on the branch hearth/scratch-firmware).
+  Hibernating isn't offered (`programs/README.md` says why).
 
 ### Saved passwords (part 55, `keyring/`)
 
@@ -307,6 +310,26 @@ restart keeps all of it) and `tests.d/24-services-person.sh` (a normal person, n
 - **AppImages** open from Files (FUSE 2 and 3; unpack-and-run otherwise); **Flatpak** with Flathub, for you or for everyone; the portals use Hearth Files as the file chooser.
 - **Checked** by `checks.d/50-apps.sh` (in the started system) and `tests.d/50-apps.sh` (each app's window with a picture, an https page and a video in the browser, an AppImage, a Flatpak app).
 - `BUILT` can name several runs, one a line, each with the name of its files when that isn't `scratch-built`; the newer copy of a file wins (`apps/built.sh`).
+
+## The Hearth Store (the store part, `apps/STORE.md`)
+
+Every item in the live list, how it's put in here, and what it lacked, is in `apps/STORE.md`. In short:
+
+- **Hearth's apps from the Store** (`hearth-part`, your home folder): the copies made for Hearth OS on Debian are used here too, but only after
+  every library and version they ask for was looked up in this system (`init/src/elf.rs`). One that can't start is refused with the reason, isn't
+  offered again, and what was there stays. `apps/also-for.json` says which Hearth OS versions count, what the built-in copies are as new
+  as (**bring that up to date with every merge from bughunt**), what a copy must know to work here, and what can't work here with what to use instead.
+- **Programs for the whole PC** (`hearth-extra`, `init/src/extras.rs`, `apps/extras.json`): what Debian has in its image or gets with apt, and
+  isn't here: Tailscale, Podman, Syncthing, Ludusavi, restic, rclone, and Hearth AI from its `.deb`. They go *beside* the read-only system
+  (`/data/system/extras`), with the administrator's password, through the same `hearth-admin system-part-install` the Store has for system parts.
+  Nothing of them is used before the screen is up, none can take the place of a program the system has, and one that stops the PC
+  within a minute, two starts in a row, is left off and said. System updates leave them alone and ask again whether they can run.
+  Taking one off leaves nothing (`remove`), and `back` is the version before.
+- **`.deb` and `.rpm` files**: opening one says it's for another system, and what to use instead. There's no button to install it.
+- **Home server** (Ollama, Jellyfin, Podman's apps, the AI engines): their services are in, off until turned on. Sharing folders with Windows
+  PCs is the programs part's (Samba); drive health (smartctl) and UPSes (nut) aren't here yet.
+- **`.hearth`**, Hearth's own package: designed on `hearth-extra` in `apps/HEARTH-PACKAGE.md`, not built (the owner wants pictures first).
+- **Tried** by `checks.d/57-store.sh` and `tests.d/52-store.sh`: real items from the live list, over the internet, in the started system.
 
 ## Secure Boot (not done: what it would take, Dec 26, 2026)
 
@@ -450,7 +473,7 @@ project. These only exist prebuilt, from their makers. The processors' own fixes
 that hearth-boot hands the kernel first. ALSA's use case files (which speaker is wired where) are in `/usr/share/alsa/ucm2`.
 
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
-without logind. Turning off for good while keeping what's open (hibernating) isn't done.
+without logind. Hibernating isn't offered (`programs/README.md`).
 
 **When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in the tests); its last words are kept in the PC's own
 memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and

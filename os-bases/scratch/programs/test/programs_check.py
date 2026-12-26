@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""checks.d/58-programs.sh: the programs controls in Mantel, Settings and Files start, asked the way Hearth's helpers ask them, inside the
+started system as root (and as a person where a person's helper does it). Each group goes on when one before it was wrong."""
+import ctypes
+import glob
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+SHELL = '/usr/share/nimbus/desktop/shell/'
+ADMIN = '/usr/libexec/nimbus/'
+T = '/tmp/58-programs'
+bad = []
+
+
+def check(what, good, more=''):
+    print(('ok: ' if good else 'WRONG: ') + what + ('' if good or more == '' else ' · ' + re.sub(r'\s+', ' ', str(more))[-1100:]), flush=True)
+    if not good:
+        bad.append(what)
+    return bool(good)
+
+
+def run(cmd, input=None, timeout=60, env=None, cwd=None):
+    try:
+        p = subprocess.run(cmd, input=input, capture_output=True, text=True, timeout=timeout, env=dict(os.environ, **(env or {})), cwd=cwd, errors='replace')
+        return p.returncode, p.stdout + p.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+
+
+def last(out):
+    try:
+        return json.loads(out.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {}
+
+
+def helper(name, *args, **k):
+    code, out = run(['python3', SHELL + name, *args], **k)
+    return last(out) or {'_said': out, '_code': code}
+
+
+def put(name, text):
+    with open(os.path.join(T, name), 'w') as f:
+        f.write(text)
+    return os.path.join(T, name)
+
+
+def pid_of(name):
+    for p in glob.glob('/proc/[0-9]*/comm'):
+        try:
+            if open(p).read().strip() == name:
+                return int(p.split('/')[2])
+        except OSError:
+            pass
+    return 0
+
+
+def until(what, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        r = what()
+        if r:
+            return r
+        time.sleep(0.5)
+    return what()
+
+
+def listed():
+    """Everything the list says is in the system is, and starts (a library that isn't there says so)."""
+    parts = {'have', 'services', 'session', 'games', 'apps', 'devices', 'programs', 'install'}
+    gone, broken = [], []
+    for line in open('/usr/share/hearth/qt/programs.list'):
+        w = line.split()
+        if not w or line.startswith('#') or w[1] not in parts:
+            continue
+        p = shutil.which(w[0])
+        if not p:
+            gone.append('%s (%s)' % (w[0], w[1]))
+        elif open(p, 'rb').read(4) == b'\x7fELF':
+            code, out = run(['ldd', p], timeout=20)
+            if 'not found' in out:
+                broken.append(w[0] + ': ' + out[-200:])
+    check('every program the list says is here is', not gone, ', '.join(gone))
+    stuck = [f for f in glob.glob(ADMIN + '*') + glob.glob('/usr/libexec/hearth/*') if os.path.isfile(f) and open(f, 'rb').read(2) == b'#!' and not os.access(f, os.X_OK)]
+    stuck += [f for f in glob.glob(ADMIN + '*') if os.path.isfile(f) and open(f, 'rb').read(2) == b'#!' and os.stat(f).st_mode & 0o111 != 0o111]
+    check("every helper of root's can be started (pkexec refuses one that can't)", not stuck, sorted(set(stuck)))
+    check('and none misses a library', not broken, '; '.join(broken))
+
+
+def words():
+    r = helper('hearth-search-sources', 'spell', 'recieve')
+    check('spelling: "recieve" is wrong, "receive" is offered', r.get('correct') is False and 'receive' in r.get('suggestions', []), r)
+    r = helper('hearth-search-sources', 'spell', 'hearth')
+    check('spelling: "hearth" is right', r.get('correct') is True, r)
+    svg = put('page.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200"><rect width="900" height="200" fill="#fff"/><text x="30" y="110" font-family="Inter" font-size="54">Warm fires and quiet nights</text></svg>')
+    run(['rsvg-convert', svg, '-o', T + '/page.png'])
+    r = helper('hearth-capture-helper', 'ocr', T + '/page.png', timeout=90)
+    check('the words in a screenshot are read', 'warm fires and quiet nights' in r.get('text', '').lower(), r)
+    run(['qrencode', '-s', '5', '-o', T + '/qr.png', 'https://hearthos.fun/?a=1&b=2'])
+    r = helper('hearth-capture-helper', 'qr', T + '/qr.png')
+    check('a QR code in a screenshot is read', r.get('codes') == ['https://hearthos.fun/?a=1&b=2'], r)
+    r = helper('hearth-capture-helper', 'qr', T + '/page.png')
+    check('and none is said when there is none', r.get('ok') is True and r.get('codes') == [], r)
+    # A small PDF with words in it.
+    text = 'BT /F1 24 Tf 72 700 Td (The hearthside almanac) Tj ET'
+    objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            '<< /Length %d >>\nstream\n%s\nendstream' % (len(text), text), '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+    body, at = '%PDF-1.4\n', []
+    for i, o in enumerate(objs):
+        at.append(len(body))
+        body += '%d 0 obj\n%s\nendobj\n' % (i + 1, o)
+    start = len(body)
+    body += 'xref\n0 6\n0000000000 65535 f \n' + ''.join('%010d 00000 n \n' % a for a in at) + 'trailer << /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % start
+    pdf = put('almanac.pdf', body)
+    code, out = run(['pdftotext', '-l', '20', '-enc', 'UTF-8', pdf, '-'])
+    check('a PDF is found by its words', 'hearthside almanac' in out, out)
+    r = helper('hearth-files', 'thumbs', pdf, env={'XDG_CACHE_HOME': T + '/cache'})
+    check("a PDF's first page is its picture in Files", r.get('made') == [pdf], r)
+    run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=duration=5:size=320x180:rate=10', '-c:v', 'mpeg4', T + '/clip.mp4'])
+    r = helper('hearth-files', 'thumbs', T + '/clip.mp4', env={'XDG_CACHE_HOME': T + '/cache'})
+    check("a video's picture in Files", r.get('made') == [T + '/clip.mp4'], r)
+
+
+def files():
+    os.makedirs(T + '/pack', exist_ok=True)
+    put('pack/a.txt', 'one\n' * 500)
+    code, out = run(['python3', SHELL + 'hearth-files', 'compress', '7z', T + '/pack.7z', T + '/pack'])
+    head = open(T + '/pack.7z', 'rb').read(6) if os.path.exists(T + '/pack.7z') else b''
+    check('a .7z is made', head == b"7z\xbc\xaf'\x1c", out)
+    os.makedirs(T + '/out', exist_ok=True)
+    code, out = run(['bsdtar', '-xf', T + '/pack.7z', '-C', T + '/out'])
+    check('and opened', os.path.exists(T + '/out/pack/a.txt') and open(T + '/out/pack/a.txt').read() == 'one\n' * 500, out)
+    g = T + '/repo'
+    env = {'HOME': T, 'GIT_AUTHOR_NAME': 'Test', 'GIT_AUTHOR_EMAIL': 't@example.com', 'GIT_COMMITTER_NAME': 'Test', 'GIT_COMMITTER_EMAIL': 't@example.com'}
+    run(['git', 'init', '-q', g], env=env)
+    for n in ('same', 'changed'):
+        put('repo/' + n, n)
+    run(['git', '-C', g, 'add', '.'], env=env)
+    code, out = run(['git', '-C', g, 'commit', '-qm', 'first'], env=env)
+    put('repo/changed', 'other')
+    put('repo/new', 'x')
+    r = helper('hearth-files', 'git-status', g, env=env)
+    check("Files' Git marks", r.get('status') == {'same': 'clean', 'changed': 'modified', 'new': 'untracked'}, str(r) + out)
+
+
+def person(script, timeout=90, session=False):
+    """A script as the person "hearth", with a runtime folder of their own."""
+    path = put('as-person.sh', 'export HOME=%s/home XDG_RUNTIME_DIR=%s/run USER=hearth LOGNAME=hearth GIO_USE_VOLUME_MONITOR=unix\ncd "$HOME"\n%s\n' % (T, T, script))
+    os.chmod(path, 0o755)
+    for d in ('home', 'run'):
+        os.makedirs(T + '/' + d, exist_ok=True)
+        os.chown(T + '/' + d, 1000, 1000)
+        os.chmod(T + '/' + d, 0o700)
+    mine = ['env', 'HOME=%s/home' % T, 'XDG_RUNTIME_DIR=%s/run' % T, 'USER=hearth', 'LOGNAME=hearth']   # (for the message bus and what it starts, too)
+    go = ['runuser', '-u', 'hearth', '--'] + mine + ['timeout', '-k', '3', str(timeout)] + (['dbus-run-session', '--'] if session else []) + ['bash', path]
+    return run(go, timeout=timeout + 20)
+
+
+def vaults():
+    code, out = person('''h=%shearth-vaults
+echo '{"name":"Papers","password":"a long one","backend":"gocryptfs"}' | python3 $h create
+echo secret > "$HOME/Vaults/Papers/note.txt"; id=$(ls "$HOME/.local/share/hearth-vaults")
+python3 $h lock $id; ls "$HOME/Vaults/Papers" 2>/dev/null; echo "--locked"
+grep -rl secret "$HOME/.local/share/hearth-vaults" && echo "--readable"
+echo '{"password":"wrong"}' | python3 $h unlock $id; echo "--wrong"
+echo '{"password":"a long one"}' | python3 $h unlock $id >/dev/null; echo "--open"; cat "$HOME/Vaults/Papers/note.txt"; python3 $h lock $id >/dev/null; python3 $h list''' % SHELL)
+    a, _, rest = out.partition('--locked')
+    check('a vault is made and locks: nothing of it can be read', 'note.txt' not in a.split('}')[-1] and rest and '--readable' not in out, out)
+    check('the wrong password is refused', 'error' in out.partition('--locked')[2].partition('--wrong')[0].lower(), out)
+    check('the right one opens it, with its files', 'secret' in out.partition('--open')[2], out)
+    check('it says it is locked again', '"open": false' in out.rpartition('{"vaults"')[2], out[-300:])
+
+
+def ns(*cmd):
+    return ['ip', 'netns', 'exec', 'far'] + list(cmd)
+
+
+def sharing():
+    """Both ways: another PC (a network of its own, "far", 10.79.0.2) reads and writes this one's shared folder; this one opens it too."""
+    run(['modprobe', 'veth'])
+    run(['ip', 'netns', 'add', 'far'])
+    code, out = run(['ip', 'link', 'add', 'far0', 'type', 'veth', 'peer', 'name', 'far1', 'netns', 'far'])
+    run(['nmcli', 'device', 'set', 'far0', 'managed', 'no'])
+    time.sleep(1)
+    for c in (['ip', 'addr', 'add', '10.79.0.1/24', 'dev', 'far0'], ['ip', 'link', 'set', 'far0', 'up'], ns('ip', 'link', 'set', 'lo', 'up'),
+              ns('ip', 'addr', 'add', '10.79.0.2/24', 'dev', 'far1'), ns('ip', 'link', 'set', 'far1', 'up'), ns('ip', 'route', 'add', 'default', 'via', '10.79.0.1')):
+        run(c)
+    check('Samba is off until a folder is shared', not pid_of('smbd'))
+    home = '/home/hearth'
+    os.makedirs(home + '/Shared', exist_ok=True)
+    with open(home + '/Shared/hello.txt', 'w') as f:
+        f.write('from the living room')
+    for d in (home, home + '/Shared', home + '/Shared/hello.txt'):
+        os.chown(d, 1000, 1000)
+    me = {'PKEXEC_UID': '1000'}
+    share = {'shares': [{'id': 'a1b2c3d4e5f6', 'name': 'Shared', 'path': home + '/Shared', 'write': True, 'on': True}]}
+    code, out = run(['python3', ADMIN + 'hearth-home-server-helper', 'apply'], input=json.dumps(share), env=me, timeout=120)
+    r = last(out)
+    check('a folder is shared', r.get('ok') is True and r.get('samba') == 'on', out)
+    code, out = run(['python3', ADMIN + 'hearth-home-server-helper', 'smb-password'], input='sharing words\n', env=me)
+    check('with a password for it', last(out).get('ok') is True, out)
+    code, out = run(['testparm', '-s', '/etc/samba/smb.conf'])
+    check('Samba takes its settings, older letters too', code == 0 and 'unavailable' not in out, out)
+    check('Samba runs', until(lambda: pid_of('smbd'), 20), run(['systemctl', 'status', 'smbd'])[1] + run(['tail', '-5', '/run/log/smbd.log'])[1])
+    put('up.txt', 'from the other PC')
+    far = lambda words, pw='sharing words': run(ns('smbclient', '//10.79.0.1/Shared', '-U', 'hearth%' + pw, '-m', 'SMB3', '-c', words), timeout=40)
+    ok = until(lambda: far('ls')[0] == 0, 20)
+    code, out = far('get hello.txt %s/got.txt; put %s/up.txt up.txt; ls' % (T, T))
+    check('another PC opens it, through the firewall, reads and writes', ok and code == 0 and open(T + '/got.txt').read() == 'from the living room' and os.path.exists(home + '/Shared/up.txt'),
+          out + run(['ufw', 'status'])[1] + r.get('lanFirewall', ''))
+    check('what it wrote is yours', os.path.exists(home + '/Shared/up.txt') and os.stat(home + '/Shared/up.txt').st_uid == 1000)
+    code, out = far('ls', 'wrong')
+    check('the wrong password is refused', code != 0 and 'LOGON_FAILURE' in out, out)
+    code, out = run(ns('smbclient', '-L', '//10.79.0.1', '-N', '-m', 'SMB3'), timeout=40)
+    check('nobody without a password sees anything', 'Shared' not in out, out)
+    code, out = run(ns('smbclient', '-L', '//10.79.0.1', '-U', 'hearth%sharing words', '-m', 'SMB3'), timeout=40)
+    check('you see the list of what is shared', 'Shared' in out, out)
+    host = open('/proc/sys/kernel/hostname').read().strip()
+    code, out = run(ns('avahi-browse', '-rtp', '_smb._tcp'), timeout=20)
+    check('other PCs find this one by its name', host + '.local' in out and '10.79.0.1' in out, out + run(['cat', '/run/log/hearth-share-name.log'])[1])
+    code, out = run(['smbstatus', '-b'], timeout=20)
+    check('who is connected can be asked', code == 0, out)
+    # This PC opens a shared folder in Files (GVfs), as a person.
+    code, out = person('''printf 'hearth\\nWORKGROUP\\nsharing words\\n' | gio mount smb://10.79.0.1/Shared; for i in 1 2 3 4 5 6 7 8; do ls "$XDG_RUNTIME_DIR"/gvfs/*/hello.txt 2>/dev/null && break; sleep 1; done
+cat "$XDG_RUNTIME_DIR"/gvfs/*/hello.txt; echo; gio list smb://10.79.0.1/ ; d=$(echo "$XDG_RUNTIME_DIR"/gvfs/*); echo hi > "$d/mine.txt"; gio mount -u smb://10.79.0.1/Shared; pkill -u hearth gvfsd; true''', session=True)
+    check("another PC's shared folder opens in Files", 'from the living room' in out and os.path.exists(home + '/Shared/mine.txt'), out)
+    # A Windows PC says it's there in its own way (WS-Discovery), and answers for shared folders.
+    pc = subprocess.Popen(ns('python3', '/usr/libexec/hearth/wsdd.py', '--hostname', 'WINPC', '-i', 'far1', '-4', '-s'), stdout=subprocess.DEVNULL, stderr=open(T + '/winpc.log', 'w'))
+    door = subprocess.Popen(ns('python3', '-c', 'import socket;s=socket.create_server(("0.0.0.0",445));\nwhile True: s.accept()[0].close()'))
+    time.sleep(3)
+    code, out = person('''cd %s; for i in 1 2 3; do python3 -c 'import json,hearth_netshares as n; print(json.dumps(n.windows_servers()))' | tee /tmp/58-programs/run/w; grep -q WINPC /tmp/58-programs/run/w && break; sleep 2; done; sleep 5; pgrep -af 'wsdd.py --source-port' && echo STILL-LOOKING; python3 -c "import hearth_netshares as n; print(n.wsdd_look())"; pkill -u hearth gvfsd; true''' % SHELL, session=True)
+    check('a Windows PC is found by itself', '"name": "WINPC"' in out, out[-1500:] + open(T + '/winpc.log').read()[-300:])
+    if '"name": "WINPC"' not in out:
+        print('[hearth-init]   58-programs: WRONG: looking by hand: ' + run(['timeout', '8', 'python3', '/usr/libexec/hearth/wsdd.py', '--source-port', '3703', '--no-host', '--discovery', '-vv'])[1][-1500:].replace('\n', ' | '))
+    pc.kill()
+    door.kill()
+    check('and nothing looks for them afterwards', 'STILL-LOOKING' not in out and until(lambda: not run(['pgrep', '-f', 'wsdd.py'])[1].strip(), 15), run(['pgrep', '-af', 'wsdd.py'])[1])
+    code, out = run(['python3', ADMIN + 'hearth-home-server-helper', 'apply'], input='{"shares": []}', env=me, timeout=120)
+    check('sharing goes off again, and Samba with it', last(out).get('samba') == 'off' and until(lambda: not pid_of('smbd'), 20), out)
+    check('and nothing answers to its name any more', until(lambda: not run(['pgrep', '-f', 'share-name'])[1].strip(), 45))
+
+
+CAPS = '''<?xml version="1.0"?><scan:ScannerCapabilities xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03" xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm"><pwg:Version>2.63</pwg:Version><pwg:MakeAndModel>Pretend Scan 3</pwg:MakeAndModel><scan:Platen><scan:PlatenInputCaps><scan:MaxWidth>2550</scan:MaxWidth><scan:MaxHeight>3300</scan:MaxHeight><scan:ColorMode>RGB24</scan:ColorMode><scan:ColorMode>Grayscale8</scan:ColorMode><scan:XResolution>75</scan:XResolution><scan:XResolution>300</scan:XResolution></scan:PlatenInputCaps></scan:Platen></scan:ScannerCapabilities>'''
+SCANNER = '''import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    left = 0
+    def say(self, code, body=b"", **h):
+        self.send_response(code)
+        for k, v in h.items(): self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def do_GET(self):
+        if self.path.endswith("ScannerCapabilities"): return self.say(200, CAPS)
+        if self.path.endswith("NextDocument") and H.left: H.left -= 1; return self.say(200, open(sys.argv[1], "rb").read())
+        self.say(404)
+    def do_POST(self):
+        asked = self.rfile.read(int(self.headers["Content-Length"]))
+        H.left = 1; print(asked.decode(), flush=True)
+        self.say(201, Location="http://street-scanner.local:8080/eSCL/ScanJobs/1")
+    def do_DELETE(self): self.say(200)
+CAPS = open(sys.argv[2], "rb").read()
+http.server.HTTPServer(("0.0.0.0", 8080), H).serve_forever()
+'''
+
+
+def scanners():
+    run(['ffmpeg', '-v', 'error', '-y', '-i', T + '/page.png', T + '/page.jpg'])
+    put('caps.xml', CAPS)
+    s = subprocess.Popen(ns('python3', put('scanner.py', SCANNER), T + '/page.jpg', T + '/caps.xml'), stdout=open(T + '/scanner.log', 'w'), stderr=subprocess.STDOUT)
+    a = subprocess.Popen(ns('hearth-sys', 'pretend-printer', 'Den Scanner', '8080', '_uscan._tcp'))
+    time.sleep(2)
+    r = helper('hearth-printq', 'scanners')
+    dev = (r.get('scanners') or [{}])[0]
+    check('a scanner on the network is found without a driver', dev.get('device') == 'escl:http://10.79.0.2:8080/eSCL' and 'Pretend Scan 3' in dev.get('name', ''), r)
+    d = dev.get('device') or 'escl:http://10.79.0.2:8080/eSCL'
+    r = helper('hearth-scan', 'options', d)
+    check('what it can do', r.get('modes') == ['Color', 'Gray'] and r.get('resolutions') == [75, 300] and r.get('sources') == ['Flatbed'], r)
+    env = {'XDG_RUNTIME_DIR': T + '/scanrun', 'HOME': T}
+    os.makedirs(T + '/scanrun', exist_ok=True)
+    r = helper('hearth-scan', 'page', d, '300', 'Gray', 'Flatbed', env=env)
+    check('a page is scanned, as asked', len(r.get('pages') or []) == 1 and 'Grayscale8' in open(T + '/scanner.log').read(), str(r) + open(T + '/scanner.log').read()[-300:])
+    r = helper('hearth-scan', 'save', 'Letter', env=env)
+    check('and saved as a PDF', os.path.exists(r.get('file', '')) and open(r['file'], 'rb').read(5) == b'%PDF-', r)
+    s.kill()
+    a.kill()
+    code, out = run(['scanimage', '-d', d, '-A'], timeout=40)
+    check('one that is off says so in words', code != 0 and 'curl' not in out and out.strip(), out)
+
+
+class Pam(ctypes.Structure):
+    _fields_ = [('conv', ctypes.c_void_p), ('data', ctypes.c_void_p)]
+
+
+class Msg(ctypes.Structure):
+    _fields_ = [('style', ctypes.c_int), ('msg', ctypes.c_char_p)]
+
+
+class Resp(ctypes.Structure):
+    _fields_ = [('resp', ctypes.c_void_p), ('code', ctypes.c_int)]
+
+
+def pam(service, user, password):
+    """Whether PAM lets USER in for SERVICE with a password, and the seconds it took."""
+    lib, libc = ctypes.CDLL('libpam.so.0'), ctypes.CDLL('libc.so.6')
+    libc.calloc.restype = libc.strdup.restype = ctypes.c_void_p
+    F = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.POINTER(Msg)), ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p)
+
+    def answer(n, msgs, out, _):
+        r = libc.calloc(n, ctypes.sizeof(Resp))
+        for i in range(n):
+            if msgs[i].contents.style in (1, 2):
+                Resp.from_address(r + i * ctypes.sizeof(Resp)).resp = libc.strdup(password.encode())
+        out[0] = r
+        return 0
+    f = F(answer)
+    h = ctypes.c_void_p()
+    begun = time.time()
+    if lib.pam_start(service.encode(), user.encode(), ctypes.byref(Pam(ctypes.cast(f, ctypes.c_void_p), None)), ctypes.byref(h)):
+        return None, 0
+    r = lib.pam_authenticate(h, 0)
+    lib.pam_end(h, r)
+    return r == 0, time.time() - begun
+
+
+def fingers():
+    """libfprint's own pretend reader (only there when FP_VIRTUAL_DEVICE says so), through fprintd and Hearth's helper."""
+    r = helper('hearth-fingerprint', 'status', env={'USER': 'hearth'})
+    check('fingerprints: asked, it says there is no reader here', r.get('fprintd') is True and r.get('reader') is False and r.get('pam') == {'lock': True, 'polkit': True}, r)
+    until(lambda: not pid_of('fprintd'), 45)
+    sock = T + '/finger'
+    env = dict(os.environ, FP_VIRTUAL_DEVICE=sock)
+    log = open(T + '/fprintd.log', 'w')
+    d = subprocess.Popen(['/usr/libexec/fprintd', '-t'], env=env, stdout=log, stderr=log)
+    time.sleep(2)
+    check('fprintd with a pretend reader', d.poll() is None, open(T + '/fprintd.log').read())
+
+    def touch(finger, times=1, wait=0.0):
+        time.sleep(wait)
+        for _ in range(times):
+            try:
+                with socket.socket(socket.AF_UNIX) as s:
+                    s.connect(sock)
+                    s.sendall(('SCAN ' + finger).encode())
+            except OSError:
+                pass
+            time.sleep(0.4)
+    t = threading.Thread(target=touch, args=('right', 14, 1.5), daemon=True)
+    t.start()
+    code, out = run(['python3', SHELL + 'hearth-fingerprint', 'enroll', 'right-index-finger'], env={'USER': 'hearth'}, timeout=60)
+    check('a finger is saved', last(out).get('fingers') == ['right-index-finger'], out + open(T + '/fprintd.log').read()[-300:])
+    t.join(20)
+    # A person with a password of their own, and the finger on for administrator prompts.
+    run(['useradd', '-m', 'fingertest'])
+    run(['chpasswd'], input='fingertest:knock knock\n')
+    r = run(['python3', ADMIN + 'hearth-fingerprint-pam', 'places-set', 'fingertest'], input='{"lock": true, "polkit": true}')
+    check('it is turned on for a person', last(r[1]) == {'lock': True, 'polkit': True}, r)
+    r = run(['python3', ADMIN + 'hearth-fingerprint-pam', 'check'])
+    check('and the password lines are still there', last(r[1]).get('ok') is True, r)
+    # RED FLAG: the password always works: with the reader there and no finger of theirs, with it gone, and without fprintd at all.
+    good, took = pam('polkit-1', 'fingertest', 'knock knock')
+    check('the password works with fingerprints on (%d s)' % took, good and took < 15)
+    good, took = pam('polkit-1', 'fingertest', 'wrong')
+    check('a wrong password does not', good is False)
+    t = threading.Thread(target=touch, args=('fresh', 14, 1.5), daemon=True)
+    t.start()
+    code, out = run(['fprintd-enroll', '-f', 'left-thumb', 'fingertest'], timeout=60)
+    t.join(20)
+    threading.Thread(target=touch, args=('fresh', 1, 2.0), daemon=True).start()
+    good, took = pam('hearth-fingerprint', 'fingertest', '')
+    check('their finger opens the lock screen', good, out[-300:] + open(T + '/fprintd.log').read()[-400:])
+    threading.Thread(target=touch, args=('somebody-else', 6, 1.5), daemon=True).start()
+    good, took = pam('hearth-fingerprint', 'fingertest', '')
+    check("somebody else's finger does not", good is False)
+    good, took = pam('hearth-fingerprint', 'hearth', '')
+    check('and for who has it off nothing is asked', good is False and took < 12, took)
+    r = helper('hearth-fingerprint', 'delete', 'all', env={'USER': 'hearth'})
+    check('fingers can be forgotten', r.get('fingers') == [], r)
+    d.terminate()
+    d.wait()
+    good, took = pam('polkit-1', 'fingertest', 'knock knock')
+    check('the password works without the reader (%d s)' % took, good and took < 15)
+    for s in ('login', 'sudo', 'greetd'):
+        good, took = pam(s, 'fingertest', 'knock knock')
+        check('%s asks only for the password' % s, good and took < 4, took)
+    run(['userdel', '-r', 'fingertest'])
+
+
+def hardware():
+    r = helper('hearth-info', 'usb')
+    code, out = run(['lsusb'])
+    check('Device info: USB devices by name', code == 0 and isinstance(r.get('items'), list), str(r) + out)
+    r = helper('hearth-usbdev', 'list')
+    check('USB devices can be blocked, and it says whose doing that is', r.get('usbguard') == {'present': True, 'running': True, 'own': True}, r)
+    r = helper('hearth-thunderbolt', 'status')
+    check('Thunderbolt: none in this PC, said', r.get('available') is False and 'no Thunderbolt' in r.get('why', ''), r)
+    r = helper('hearth-screens', 'ddc')
+    check("no screen on a cable here, said", r.get('screens') == [] and (r.get('why') or r.get('_said')), r)
+    code, out = run(['cec-ctl', '--playback', '--to', '0', '--standby'])
+    check('no HDMI-CEC here, said', code == 1 and 'HDMI-CEC' in out, out)
+    code, out = run(['vainfo', '--display', 'drm'], timeout=20)
+    check('vainfo starts', 'error while loading' not in out and ('vainfo' in out or 'libva' in out), out)
+    code, out = run(['python3', ADMIN + 'hearth-hwset', 'memory-info'])
+    check('the memory slots are read', isinstance(last(out).get('slots'), int) and last(out)['slots'] >= 1 and last(out)['used'] >= 1, out + run(['dmidecode', '-t', 'memory'])[1][:300])
+    card = next((n for n in sorted(os.listdir('/sys/class/net')) if os.path.exists('/sys/class/net/%s/device' % n)), '')
+    code, out = run(['ethtool', card])
+    check('a network card says how it can be woken', 'Supports Wake-on:' in out or 'not supported' in out.lower(), card + ' ' + out)
+    p = subprocess.Popen(['sleep', '60'])
+    code, out = run(['gcore', '-o', T + '/sleep.dmp', str(p.pid)])
+    f = T + '/sleep.dmp.%d' % p.pid
+    check("the Task Manager's dump file is made, and the program goes on", os.path.exists(f) and open(f, 'rb').read(4) == b'\x7fELF' and p.poll() is None, out)
+    p.kill()
+    r = helper('hearth-kbd-lights', 'status')
+    check('keyboard lights: what can color them here', r.get('way') in ('none', 'kernel') and 'leds' in r, r)
+    run(['modprobe', 'thunderbolt'])
+    rules = open('/usr/lib/udev/rules.d/60-hearth-programs.rules').read()
+    check('the rules that let a person set their screen are in', 'i2c-dev' in rules and 'uaccess' in rules)
+
+
+def voice():
+    code, out = run(['sh', '-c', 'echo Hello from the hearth | espeak-ng -v en-us --stdin --stdout > %s/say.wav' % T])
+    n = os.path.getsize(T + '/say.wav') if os.path.exists(T + '/say.wav') else 0
+    d = open(T + '/say.wav', 'rb').read()[44:] if n else b''
+    loud = max((abs(int.from_bytes(d[i:i + 2], 'little', signed=True)) for i in range(0, len(d) - 1, 50)), default=0)
+    check("the screen reader's voice says something (%d KB, loudest %d)" % (n // 1024, loud), n > 20000 and loud > 3000, out)
+    for v in ('es', 'fr', 'de', 'ja', 'ru', 'cmn'):
+        code, out = run(['sh', '-c', 'echo test | espeak-ng -v %s --stdin --stdout | wc -c' % v])
+        check('and speaks ' + v, (out.split() or ['0'])[0].isdigit() and int(out.split()[0]) > 3000, out)
+
+
+def sleeping():
+    """Hibernating is never offered, not even with a swap file big enough: it would lose what's open."""
+    swap = '/data/swap-test'
+    code, out = run(['sh', '-c', 'mkdir -p /data; dd if=/dev/zero of=%s bs=1M count=64 2>/dev/null; chmod 600 %s; mkswap %s >/dev/null; swapon %s 2>&1' % ((swap,) * 4)])
+    for m in ('CanHibernate', 'CanHybridSleep', 'CanSuspendThenHibernate'):
+        code, out = run(['busctl', 'call', 'org.freedesktop.login1', '/org/freedesktop/login1', 'org.freedesktop.login1.Manager', m])
+        check('logind says no: ' + m, code == 0 and '"yes"' not in out and '"challenge"' not in out, out)
+    r = helper('hearth-powerset', 'status').get('hibernate') or {}
+    check('Settings says why, in words', r.get('can') is False and "can't hibernate yet" in r.get('why', ''), r)
+    r = helper('hearth-session-actions', 'can')
+    check("and it isn't in the power menu", r.get('hibernate') is False, r)
+    run(['swapoff', swap])
+    if os.path.exists(swap):
+        os.remove(swap)
+
+
+def main():
+    shutil.rmtree(T, ignore_errors=True)
+    os.makedirs(T)
+    os.chmod(T, 0o755)
+    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping):
+        begun = time.time()
+        try:
+            part()
+        except Exception as e:   # one group that breaks doesn't hide the others
+            import traceback
+            traceback.print_exc()
+            check(part.__name__ + ' went through', False, repr(e))
+        print('-- %s: %d s' % (part.__name__, time.time() - begun), flush=True)
+    run(['ip', 'netns', 'del', 'far'])
+    run(['ip', 'link', 'del', 'far0'])
+    print('all right' if not bad else '%d wrong' % len(bad))
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

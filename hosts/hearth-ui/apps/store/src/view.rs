@@ -29,13 +29,18 @@ fn lit(a: &App, id: &str) -> bool {
     a.focus == id && a.dlg.is_none() && !a.menu
 }
 
+/// A program for the whole PC (Hearth from scratch: Tailscale, Podman...), not an app with a window.
+pub fn whole_pc(e: &Entry) -> bool {
+    e.kind == Kind::Store && e.part.as_ref().is_some_and(|p| p.system)
+}
+
 /// How it's kept on this PC: an AppImage, or a Hearth app's files (a Store app: its Store copy, not part of Hearth OS).
 pub fn installs_as(e: &Entry) -> &'static str {
-    if e.kind == Kind::Store { "Hearth app files in your home folder" } else if e.deb.is_some() { "A .deb, with your admin password" } else { "AppImage in your home folder" }
+    if whole_pc(e) { "For everyone on this PC, beside the system" } else if e.kind == Kind::Store { "Hearth app files in your home folder" } else if e.deb.is_some() { "A .deb, with your admin password" } else { "AppImage in your home folder" }
 }
 /// Under "Installs as" and "Needs": what it asks of you.
 pub fn asks(e: &Entry) -> &'static str {
-    if e.deb.is_some() { "asks for your admin password, no restart" } else { "no password, no restart" }
+    if whole_pc(e) { "asks for an administrator's password, no restart" } else if e.deb.is_some() { "asks for your admin password, no restart" } else { "no password, no restart" }
 }
 fn kind_word(e: &Entry) -> &'static str {
     if e.kind == Kind::Store { "Hearth app" } else if e.deb.is_some() { ".deb" } else { "AppImage" }
@@ -565,7 +570,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
         Page::Settings => crate::one::settings(a),
         Page::App(id) if a.dlg.is_none() => match a.entry(id) {
             Some(e) if e.test => w11::test_page(a, e),
-            Some(e) if e.part.is_none() || e.kind == Kind::Store => w11::app_page(a, e),
+            Some(e) if e.part.is_none() || e.kind == Kind::Store || !e.cant.is_empty() => w11::app_page(a, e),
             _ => page_body(a),
         },
         _ => page_body(a),
@@ -761,7 +766,7 @@ fn status_chip<'a>(a: &App, e: &Entry, st: &State, focused_btn: bool) -> E<'a, M
         State::Ready(..) => click(chip(&p, if e.self_updates { "Open to update" } else { "Update" }, Chip::Up), primary(e, st)),
         State::BuiltIn if e.test => chip(&p, "TEST", Chip::Test),
         State::BuiltIn => chip(&p, built_word(e), Chip::Built),
-        State::Coming => look::dashed(chip(&p, "Coming", Chip::Coming), 13.0, tone(&p).line),
+        State::Coming => look::dashed(chip(&p, coming_word(e), Chip::Coming), 13.0, tone(&p).line),
         State::Get(_) => btn(&p, a.get_word(e, "Install"), B::Normal, false, focused_btn, if a.offline() { None } else { primary(e, st) }),
     }
 }
@@ -774,6 +779,7 @@ fn tile_sub(a: &App, e: &Entry, st: &State) -> String {
     match st {
         State::BuiltIn if e.here == catalog::Here::No => "Not on this PC".into(),
         State::BuiltIn => "Comes with Hearth OS".into(),
+        State::Coming if !e.cant.is_empty() => "Not on this Hearth".into(),
         State::Coming => "Not out yet".into(),
         State::Get(r) | State::Ready(_, r) => format!("{} · {}", kind_word(e), dl_size(e, r.size)),
         State::UpToDate(i) => format!("{} · {}", kind_word(e), mb(i.size, false)),
@@ -1026,7 +1032,7 @@ fn app_chips<'a>(a: &App, e: &Entry, st: &State) -> E<'a, Msg> {
         State::Ready(i, _) => r = r.push(chip(&p, format!("Installed · {}", i.version), Chip::Ok)).push(chip(&p, "Update ready", Chip::Up)),
         State::BuiltIn if e.test => r = r.push(chip(&p, "TEST", Chip::Test)),
         State::BuiltIn => r = r.push(chip(&p, built_word(e), Chip::Built)),
-        State::Coming => r = r.push(look::dashed(chip(&p, "Coming", Chip::Coming), 13.0, tone(&p).line)),
+        State::Coming => r = r.push(look::dashed(chip(&p, coming_word(e), Chip::Coming), 13.0, tone(&p).line)),
         // what's left of it is here but it can't run: not installed, it needs repair (red flag 18)
         State::Get(_) if a.broken_copy(e) => r = r.push(chip(&p, "Needs repair", Chip::Up)),
         State::Get(_) => {}
@@ -1047,13 +1053,19 @@ fn app_chips<'a>(a: &App, e: &Entry, st: &State) -> E<'a, Msg> {
     r.into()
 }
 
+/// The word for something that can't be got: not out yet, or not for this Hearth (its page says why).
+pub fn coming_word(e: &Entry) -> &'static str {
+    if e.cant.is_empty() { "Coming" } else { "Not here" }
+}
+
 pub fn open_label(e: &Entry, st: &State) -> &'static str {
     match st {
         State::Get(_) => "Install",
         State::Ready(..) if e.self_updates => "Open to update",
         State::Ready(..) => "Update",
-        State::Coming => "Coming",
+        State::Coming => coming_word(e),
         State::BuiltIn => built_button(e).map(|(l, _)| l).unwrap_or("Open"),
+        _ if whole_pc(e) && e.open.is_empty() => "Settings",
         _ => "Open",
     }
 }
@@ -1401,7 +1413,7 @@ fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             facts = facts.push(kv(&p, "Updates", "With Hearth OS (Settings › Updates & recovery)", None, true));
         }
         State::Coming => {
-            facts = facts.push(kv(&p, "Version", "Not out yet", None, false));
+            facts = facts.push(kv(&p, "Version", if e.cant.is_empty() { "Not out yet".to_string() } else { e.cant.clone() }, None, false));
             facts = facts.push(kv(&p, "Installs as", installs_as(e), Some(pc_line), true));
         }
         _ => {
@@ -1999,7 +2011,7 @@ fn pad_home(a: &App) -> E<'_, Msg> {
             State::UpToDate(i) => format!("{} · Installed", i.version),
             State::Ready(i, r) => format!("{} → {}", i.version, r.version),
             State::BuiltIn => built_word(e).into(),
-            State::Coming => "Coming".into(),
+            State::Coming => coming_word(e).into(),
             State::Get(r) => format!("{} · Install", r.version),
         };
         let from = look::hex(&e.from, accent());
@@ -2018,7 +2030,7 @@ fn pad_home(a: &App) -> E<'_, Msg> {
         let st = a.state(e);
         let line = match &st {
             State::BuiltIn => built_word(e).to_string(),
-            State::Coming => "Coming".into(),
+            State::Coming => coming_word(e).into(),
             State::UpToDate(_) => "Installed".into(),
             State::Ready(..) => "Update ready".into(),
             State::Get(_) => "Install".into(),

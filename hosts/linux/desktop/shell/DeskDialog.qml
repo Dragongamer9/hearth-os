@@ -59,6 +59,10 @@ PanelWindow {
     }
     function cancel() { shown = false; }
 
+    // For the screen reader: the question, then which button is picked.
+    Teller { id: teller }
+    onShownChanged: if (shown) teller.say([title, mode === "confirm" ? message : mode === "info" ? rows.map(r => r.join(" ")).join(", ") : ""].filter(x => x).join(". "))
+    onFocusIndexChanged: if (shown && mode !== "info") teller.say(focusIndex === 1 ? okLabel + ", button" : focusIndex === 2 ? "Cancel, button" : title)
     visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-dialog"

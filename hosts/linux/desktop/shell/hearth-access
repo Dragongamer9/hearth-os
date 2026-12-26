@@ -597,6 +597,8 @@ def available():
         'kwinVersion': '.'.join(map(str, kv)) if kv else '',
         'kwinFilters': kwin_filters(kv),
         'orca': bool(shutil.which('orca')),
+        # Hearth from scratch: the reader of that name is Hearth's own (hearth-handy).
+        'ownReader': os.path.basename(os.path.realpath(shutil.which('orca') or '')).startswith('hearth'),
         'wtype': bool(shutil.which('wtype')),
         'gamma': bool(gamma_tool()),
         'xprop': bool(shutil.which('xprop')),

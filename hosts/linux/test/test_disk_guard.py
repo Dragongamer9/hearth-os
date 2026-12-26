@@ -86,6 +86,10 @@ class Popup(unittest.TestCase):
 
     def test_levels(self):
         self.assertIn('if (free < 3e9) return 2;', self.QML)
+        # A small drive that's nearly empty isn't nearly full (the first sign-in from a USB stick: 7% used).
+        small = 'if (pct < 50 && free > 5e8) return 0;'
+        self.assertIn(small, self.QML)
+        self.assertLess(self.QML.index(small), self.QML.index('if (free < 3e9) return 2;'))
         self.assertIn('if ((warnPct > 0 && pct >= warnPct) || free < 10e9) return 1;', self.QML)
         self.assertIn('property int warnPct: 90', self.QML)          # Warn when C: is over (Task Manager › Disk, 1.12)
 

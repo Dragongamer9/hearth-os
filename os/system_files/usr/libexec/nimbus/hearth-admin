@@ -434,6 +434,8 @@ UNLOCK_ACTIONS = {'on': '--unlock', 'off': '--lock', 'resume': '--resume', 'dism
 
 def unlock(args):
     """Peppermint's writable system: everything is hearth-unlock's own (it checks its input too)."""
+    if from_scratch():
+        fail('this Hearth isn\'t made from Debian, so Debian packages don\'t go on it. Look for it in the Hearth Store, which has Flatpak apps and AppImages too')
     if not os.access(UNLOCK, os.X_OK):
         fail('this edition is always locked (Hearth OS, Fedora edition is the immutable one)')
     os.execv(UNLOCK, [UNLOCK] + args)
@@ -1053,9 +1055,42 @@ SYSTEM_PART = '/usr/libexec/hearth/hearth-system-part'
 SYSTEM_PART_ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 
 
+EXTRA = '/usr/bin/hearth-extra'
+EXTRAS = '/usr/share/hearth/store/extras.json'
+
+
+def extra_part(pid):
+    """Hearth from scratch: a program for the whole PC that its image doesn't have (Tailscale, Podman...), which the Store gets
+    like a system part and hearth-extra puts beside the read-only system."""
+    if not from_scratch() or not os.access(EXTRA, os.X_OK):
+        return False
+    try:
+        with open(EXTRAS, encoding='utf-8') as f:
+            return any((e.get('part') or {}).get('id') == pid for e in json.load(f).get('extras', []))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def extra(cmd, pid):
+    args = {'erase': ['remove', pid, '--data']}.get(cmd, [cmd, pid])
+    p = subprocess.Popen([EXTRA, *args], stdin=None if cmd == 'install' and not sys.stdin.isatty() else subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+    why = ''
+    for line in p.stdout:
+        if line.startswith('error: '):
+            why = line[len('error: '):].strip()
+        else:
+            print(line, end='', flush=True)
+    if p.wait() != 0:
+        fail(why or 'it didn\'t say why')
+
+
 def system_part(cmd, pid, test=False):
     if not SYSTEM_PART_ID.fullmatch(pid or ''):
         fail('a bad name')
+    if extra_part(pid):
+        return extra(cmd, pid)
+    if cmd in ('back', 'erase'):
+        cmd = 'remove'
     if not os.access(SYSTEM_PART, os.X_OK):
         fail('this Hearth OS has no system parts yet')
     data = sys.stdin.buffer.read(4 << 20) if cmd == 'install' and not sys.stdin.isatty() else b''
@@ -3497,7 +3532,7 @@ def main(argv):
         update_pause()
     elif cmd == 'auto-update' and len(argv) == 3 and argv[2] in ('on', 'off', 'status'):
         auto_update(argv[2])
-    elif cmd in ('system-part-install', 'system-part-remove', 'system-part-retry') and len(argv) == 3:
+    elif cmd in ('system-part-install', 'system-part-remove', 'system-part-retry', 'system-part-erase', 'system-part-back') and len(argv) == 3:
         system_part(cmd[len('system-part-'):], argv[2])
     elif cmd == 'system-part-install' and len(argv) == 4 and argv[3] == 'test':
         system_part('install', argv[2], test=True)

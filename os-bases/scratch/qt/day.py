@@ -2,12 +2,13 @@
 """An ordinary day on the desktop, one part of it at a time, in a virtual PC (tests.d/34-qt-day.sh): a mouse, a keyboard, and
 pictures to look at (hearth-scratch-day-PART-*.png). use.py goes over Mantel itself; this is what people do with a PC.
 
-  day.py OUT DATA_DISK STICK files|work|looks|people|sleep
+  day.py OUT DATA_DISK STICK files|work|looks|people|sleep|store|store-parts|store-bad|store-server|store-claude
 
 files   copy, undo, trash and back, a zip, a USB stick put in and taken out, an AppImage
 work    a page written, saved and printed, the web, screenshots, the network's cable, an app from the Hearth Store (a Flatpak)
 looks   light and dark, with Hearth's own windows and somebody else's; 100 to 200 percent
-people  a slip at the lock screen and the right password straight after, sleep, a second person"""
+people  a slip at the lock screen and the right password straight after, sleep, a second person
+store, store-parts, store-bad, store-server   the Hearth Store's items (store_day.py)"""
 import os
 import random
 import re
@@ -24,10 +25,24 @@ PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(10))
 ME, HOME = 'chris', '/home/chris'
 SHOT = 0
 os.makedirs('pages', exist_ok=True)
-# (DAY_VARS in the environment: DISK is a whole Hearth drive, started from by its firmware as a real PC is, with its settings in that file)
-boot = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + os.environ['DAY_VARS']] if os.environ.get('DAY_VARS') else [
-    '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1']
-pc = Hand('day-' + PART, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x'] + boot, [DISK] + [d for d in os.environ.get('DAY_MORE', '').split() if d])
+
+
+def start(tag, more=None):
+    """The PC turned on. more: a packed folder laid over its system.
+    (DAY_VARS in the environment: DISK is a whole Hearth drive, started from by its firmware as a real PC is, with its settings in that file)"""
+    first = OUT + '/initramfs.cpio.gz'
+    if more:
+        with open('first.gz', 'wb') as f:
+            for p in (first, more):
+                f.write(open(p, 'rb').read())
+        first = 'first.gz'
+    boot = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + os.environ['DAY_VARS']] if os.environ.get('DAY_VARS') else [
+        '-kernel', OUT + '/bzImage', '-initrd', first, '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1']
+    return Hand(tag, (['-no-reboot'] if PART.startswith('store') and not os.environ.get('DAY_VARS') else []) + ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x'] + boot,
+                [DISK] + [d for d in os.environ.get('DAY_MORE', '').split() if d])
+
+
+pc = start('day-' + PART)
 
 
 def check(what, good, more=''):
@@ -737,5 +752,10 @@ def go(parts):
     finish()
 
 
+def stores():
+    import store_day
+    store_day.run(sys.modules['__main__'])
+
+
 if __name__ == '__main__':
-    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep})
+    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep, **{p: stores for p in ('store', 'store-claude', 'store-parts', 'store-bad', 'store-server')}})

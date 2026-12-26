@@ -1,0 +1,52 @@
+# Hearth from scratch, the programs controls need, in a running system: what scratch-programs-try.yml built, put over a finished run's
+# system (os-bases/scratch/programs/over.sh), checked inside it and used by a person. The whole build is scratch-base.yml. Free machine.
+name: Hearth from scratch, programs used
+on:
+  push:
+    branches: ['hearth/scratch-programs']
+    paths: ['.github/workflows/scratch-programs-system.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-programs-system, cancel-in-progress: true }
+jobs:
+  # The programs in a running system: put over the one RUN built (programs/over.sh), the check inside it, and a person using them.
+  system:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env: { RUN: "51671333714", PROGRAMS_RUN: "51931086988", QT_RUN: "51927781140", PR_MAY_MISS: "" }   # PROGRAMS_RUN: the run of scratch-programs-try.yml whose programs are used; PR_MAY_MISS: ones still being made
+    steps:
+      - uses: actions/checkout@v4
+      - name: The system RUN built, with the programs over it
+        id: over
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+          gh run download "$PROGRAMS_RUN" -n programs-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
+          gh run download "$QT_RUN" -n qt-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
+          FROM=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha); git fetch -q --depth=1 origin "$FROM"; git config --global --add safe.directory "$PWD"; sudo git config --global --add safe.directory "$PWD"
+          sudo env "PATH=$PATH" "HOME=$HOME" "PR_MAY_MISS=$PR_MAY_MISS" bash os-bases/scratch/programs/over.sh out "$FROM" > over.log 2>&1 || { tail -40 over.log | note error "over"; exit 1; }
+          grep -o 'title=Programs::.*' over.log | note notice "sizes"
+      - name: The check inside it
+        run: |
+          note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
+          accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+          timeout 1500 qemu-system-x86_64 "${accel[@]}" -m 12288 -smp 4 -display none -vga none -device virtio-gpu-pci -serial stdio -no-reboot -nic user,model=virtio-net-pci -kernel out/bzImage -initrd out/initramfs.cpio.gz \
+            -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.parts=1" > boot.log 2>&1 || true
+          grep -aE '58-programs' boot.log | tr -d '\r' | cut -c1-900 > c.log || true; grep -aE 'WRONG|Error|Traceback' c.log | note error "wrong inside"; grep -a ' ok: \|-- ' c.log | cut -c1-200 | note notice "right inside"
+          grep -aq 'CHECK-OK 58-programs' boot.log || { tail -15 boot.log | tr -d '\r' | cut -c1-300 | note error "the end of the start"; exit 1; }
+      - name: A person using them
+        if: ${{ !cancelled() && steps.over.outcome == 'success' }}
+        env: { QT_READ: "1" }
+        run: |
+          note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
+          c=0; timeout 2400 bash os-bases/scratch/tests.d/58-programs.sh out > used.log 2>&1 || c=1
+          grep -aE 'WRONG|^FAIL|^ERROR|Traceback|Error:' used.log | cut -c1-900 | note error "wrong for a person"; grep -aE '^\[ *[0-9]+ s\]' used.log | cut -c1-600 | note notice "a person"
+          [ $c = 0 ] || tail -60 used.log | cut -c1-300 | note notice "the end"; exit $c
+      - name: The pictures, on the draft release hearth-scratch-pictures
+        if: ${{ !cancelled() }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
+# try 9   (Settings' own tests: 51934223260)

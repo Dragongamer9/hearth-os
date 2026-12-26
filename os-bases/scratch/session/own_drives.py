@@ -102,6 +102,17 @@ def nothing_started(pc):
     check('its start-up partition isn\'t open', 'WINESP' not in t and 'nvme0n1p1 ' not in t, t)
 
 
+def only_whats_needed(pc):
+    """What the Store and the other programs could start waits until somebody turns it on: nothing of it may run by itself from the stick."""
+    t = pc.run('ps -eo comm=')[0].split('\n')
+    extra = sorted({x.strip() for x in t} & {'tailscaled', 'podman', 'conmon', 'syncthing', 'restic', 'rclone', 'ludusavi', 'ollama', 'jellyfin', 'smbd', 'wsdd', 'fprintd', 'fwupd', 'hearth-ai'})
+    check('nothing of the Store\'s, of sharing or of backups runs by itself', not extra, extra)
+    t = pc.run('[ ! -x /bin/hearth-extra ] || hearth-extra status')[0].strip()
+    check('no program beside the system is there', t in ('', '{}'), t)
+    say('running services: ' + pc.run('systemctl list-units --type=service --state=running --no-legend --plain | cut -d" " -f1')[0].replace('\n', ' '))
+    say('timers: ' + pc.run('systemctl list-timers --no-legend 2>/dev/null')[0].replace('\n', ' | ')[:900])
+
+
 def settle():
     """Once to the menu and off: the firmware has written down what it found in this PC, before the variables are compared."""
     img, nvme, sata, vars_ = A
@@ -280,6 +291,7 @@ def try_stick():
     d = table(pc)
     check('all seven drives with files are there, read-only, and it says why', len(d) == 7 and all(x['readOnly'] and x['why'] == STICK for x in d.values()), d)
     nothing_started(pc)
+    only_whats_needed(pc)
     # What a PC keeps besides its drives: its own clock, its power mode, a handheld's buttons.
     end = time.time() + 240
     while time.time() < end and not (clocks(pc) and abs(clocks(pc)[0]) < 5):
@@ -306,6 +318,7 @@ def try_stick():
     pc.run(as_me('setsid /usr/bin/hearth-files-app "%s" >/tmp/files.log 2>&1 &' % d.get('GAMES', {}).get('path', '')))
     time.sleep(12)
     pc.picture('hearth-scratch-own-files', close=True)
+    check('nothing says the stick is full: it isn\'t', 'full' not in pc.words.lower().split() and 'nearly' not in pc.words.lower(), pc.words[:1500])
     check('Files has the drive open and says it\'s read-only, and why', pc.shows('hello') and pc.shows('read-only') and pc.shows('running from the USB'), pc.words[:1500])
 
     for n in (1, 2):

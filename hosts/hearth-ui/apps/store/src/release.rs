@@ -103,6 +103,20 @@ pub fn from_pin(e: &Entry) -> Option<Rel> {
     Some(Rel { version: p.version.clone(), asset: p.url.rsplit('/').next().unwrap_or("").to_string(), url: p.url.clone(), size: p.size, sha256: p.sha256.clone(), ..Default::default() })
 }
 
+/// From a release's checksums' list alone ("<sha256>  <file>" a line): the file this app is got as.
+pub fn from_sums(e: &Entry, tag: &str, sums: &str) -> Option<Rel> {
+    let asset = sums.lines().filter_map(|l| l.split_whitespace().nth(1)).map(|n| n.trim_start_matches('*')).find(|n| n.ends_with(e.deb.as_ref().map(|d| &d.asset).unwrap_or(&e.asset)) && !n.contains('/'))?.to_string();
+    let version = tag.trim_start_matches(['v', 'V']).to_string(); // (as from_github)
+    Some(Rel {
+        version,
+        url: format!("https://github.com/{}/releases/download/{tag}/{asset}", e.github),
+        sha256: sum_for(sums, &asset)?,
+        page: format!("https://github.com/{}/releases/tag/{tag}", e.github),
+        asset,
+        ..Default::default()
+    })
+}
+
 /// The GitHub API's address for this app's newest release (stable), or its list (with test versions).
 pub fn api_url(e: &Entry, test: bool) -> String {
     if test {
@@ -205,6 +219,20 @@ mod tests {
 
     fn cc() -> Entry {
         crate::catalog::Entry::from_json(&json!({"id": "command-center", "name": "Hearth AI Command Center", "github": "Hearth-Organization/hearth-ai-command-center"}), false).unwrap()
+    }
+
+    #[test]
+    fn a_release_is_read_off_its_checksums_when_github_wont_say() {
+        let h = "ab".repeat(32);
+        let sums = format!("{h}  Hearth-AI-Command-Center-1.18.4-amd64.deb\n{h} *Hearth-AI-Command-Center-1.18.4-x86_64.AppImage\n");
+        let r = from_sums(&cc(), "v1.18.4", &sums).unwrap();
+        assert_eq!((r.version.as_str(), r.asset.as_str(), r.sha256.as_str()), ("1.18.4", "Hearth-AI-Command-Center-1.18.4-x86_64.AppImage", h.as_str()));
+        assert_eq!(r.url, "https://github.com/Hearth-Organization/hearth-ai-command-center/releases/download/v1.18.4/Hearth-AI-Command-Center-1.18.4-x86_64.AppImage");
+        assert!(from_sums(&cc(), "v1.18.4", &format!("{h}  only.deb\n")).is_none(), "no AppImage in it");
+        let mut ai = cc();
+        ai.deb = Some(crate::catalog::Deb { package: "hearth-ai".into(), asset: "amd64.deb".into(), exe: "/opt/Hearth AI/hearth-ai".into() });
+        assert!(from_sums(&ai, "v1.18.4", &sums).unwrap().url.ends_with("amd64.deb"), "an app that comes as a .deb is got as one");
+        assert!(from_sums(&cc(), "v1.18.4", "not a checksum  x-x86_64.AppImage\n").is_none());
     }
 
     fn release(tag: &str, pre: bool, draft: bool) -> Value {

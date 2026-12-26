@@ -59,6 +59,14 @@ impl Wifi {
     pub fn uuid(&self, ssid: &str) -> Option<&str> {
         self.saved.iter().find(|s| s.0 == ssid).map(|s| s.1.as_str())
     }
+    /// Saved networks that no access point nearby says.
+    pub fn away(&self) -> Vec<String> {
+        let here = self.current().map(|n| n.ssid);
+        let mut v: Vec<String> = self.saved.iter().map(|s| s.0.clone()).filter(|s| here.as_ref() != Some(s) && !self.nets.iter().any(|n| n.ssid == *s)).collect();
+        v.sort_by_key(|s| s.to_lowercase());
+        v.dedup();
+        v
+    }
     /// The network you're on: the scan's IN-USE mark, else NetworkManager's active connection on the Wi-Fi device (a
     /// mesh lists one name under several access points, and right after start-up the scan can lag the link).
     pub fn current(&self) -> Option<Net> {
@@ -179,12 +187,18 @@ pub struct State {
     pub read: bool,
     pub scanning: bool,
     pub busy: String,
+    /// A password went with this try, and whether the network was saved before it.
+    pub typed: bool,
+    pub was_saved: bool,
+    /// A network that never joined: NetworkManager's copy of it (with the wrong password) goes away.
+    pub drop: Option<String>,
     pub asking: Option<String>,
     pub pw: String,
     pub show_all: bool,
     pub show_props: bool,
     pub props: Vec<(String, String)>,
-    pub forget_ask: bool,
+    /// The saved network Forget asks about once more.
+    pub forget_ask: Option<String>,
     pub hidden_open: bool,
     pub hidden_name: String,
     pub hidden_pw: String,
@@ -206,10 +220,12 @@ pub enum Msg {
     On(bool),
     Look,
     Pick(String),
+    /// The password's box is drawn now: the typing goes there.
+    PwBox,
     Pw(String),
     Join,
     Disconnect(String),
-    ForgetAsk(bool),
+    ForgetAsk(Option<String>),
     Forget(String),
     ShowProps,
     ShowAll,
@@ -250,7 +266,7 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
     // Folds closed again each time the page opens (Mantel: when you leave it).
     st.show_all = false;
     st.show_props = false;
-    st.forget_ask = false;
+    st.forget_ask = None;
     st.hidden_open = part == "hidden";
     st.asking = None;
     st.pw.clear();
@@ -270,18 +286,39 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.wifi = parse_wifi(&o.out);
             st.read = true;
             st.scanning = false;
+            if let Some(ssid) = st.drop.take().filter(|s| st.wifi.current().is_none_or(|n| n.ssid != *s)) {
+                if let Some(u) = st.wifi.uuid(&ssid).map(str::to_string) {
+                    st.wifi.saved.retain(|s| s.1 != u);
+                    return Task::perform(exec(kit::a(&["nmcli", "connection", "delete", "uuid", &u]), String::new(), 15), |_| Msg::Look);
+                }
+            }
             if st.show_props && st.props.is_empty() {
                 return props(st);
             }
         }
         Msg::Props(o) => st.props = parse_props(&o.out),
         Msg::Did(ok, o) => {
-            st.busy.clear();
+            let who = std::mem::take(&mut st.busy);
+            let typed = std::mem::take(&mut st.typed);
             if o.ok {
                 st.say.ok(ok);
             } else {
-                let why = o.why();
-                st.say.bad(if why.is_empty() { "That didn't work".to_string() } else { why });
+                let (why, again) = join_failed(&run::plain(&format!("{}\n{}", o.out, o.err)), typed);
+                st.say.bad(why);
+                if typed && !st.was_saved {
+                    st.drop = Some(who.clone());
+                }
+                if again && st.wifi.nets.iter().any(|n| n.ssid == who && n.secure) {
+                    // asked again right away: a wrong password kept by mistake would fail the same way every time
+                    st.pw.clear();
+                    st.asking = Some(who);
+                    return Task::batch([read(), Task::perform(run::after(60), |_| Msg::PwBox)]);
+                }
+                if again {
+                    // one that doesn't show its name: its boxes come back, with the name still in them
+                    st.hidden_open = true;
+                    st.hidden_name = who;
+                }
             }
             st.scanning = true;
             return read();
@@ -302,9 +339,17 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             if n.secure && st.wifi.uuid(&n.ssid).is_none() {
                 st.pw.clear();
                 st.asking = if st.asking.as_deref() == Some(ssid.as_str()) { None } else { Some(ssid) };
+                if st.asking.is_some() {
+                    return Task::perform(run::after(60), |_| Msg::PwBox);
+                }
                 return Task::none();
             }
             return connect(st, &n.ssid, String::new());
+        }
+        Msg::PwBox => {
+            if let Some(id) = st.asking.as_ref().and_then(|s| crate::nav::field_called(&format!("Password for {s}"))) {
+                return iced::widget::operation::focus(id);
+            }
         }
         Msg::Pw(p) => st.pw = p,
         Msg::Join => {
@@ -314,9 +359,9 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Disconnect(ssid) => return disconnect(st, &ssid),
-        Msg::ForgetAsk(on) => st.forget_ask = on,
+        Msg::ForgetAsk(who) => st.forget_ask = who,
         Msg::Forget(ssid) => {
-            st.forget_ask = false;
+            st.forget_ask = None;
             st.show_props = false;
             let cmd = match st.wifi.uuid(&ssid) {
                 Some(u) => kit::a(&["nmcli", "connection", "delete", "uuid", u]),
@@ -345,11 +390,12 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.busy = name.clone();
             st.say.clear();
             st.hidden_open = false;
-            let mut cmd = vec!["nmcli".to_string()];
-            if !pw.is_empty() {
-                cmd.push("--ask".into());
+            st.typed = !pw.is_empty();
+            st.was_saved = st.wifi.uuid(&name).is_some();
+            if st.typed && st.was_saved {
+                return connect(st, &name, pw);      // (saved already: its password is changed)
             }
-            cmd.extend(["device", "wifi", "connect"].iter().map(|s| s.to_string()));
+            let mut cmd: Vec<String> = if pw.is_empty() { kit::a(&["nmcli", "device", "wifi", "connect"]) } else { kit::a(&["sh", "-c", JOIN, "join"]) };
             cmd.push(name.clone());
             cmd.extend(["hidden".to_string(), "yes".to_string()]);
             return nm(cmd, if pw.is_empty() { String::new() } else { format!("{pw}\n") }, format!("Connected to {name}"));
@@ -373,20 +419,49 @@ fn props(st: &State) -> Task<Msg> {
     Task::perform(exec(vec!["nmcli".into(), "-t".into(), "-f".into(), "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,GENERAL.HWADDR".into(), "device".into(), "show".into(), dev], String::new(), 10), Msg::Props)
 }
 
+/// Joining with the password on stdin (Mantel's Settings runs the same file).
+const JOIN: &str = include_str!("../../../../../linux/desktop/shell/hearth-wifi-join");
+
 fn connect(st: &mut State, ssid: &str, pw: String) -> Task<Msg> {
     st.busy = ssid.to_string();
     st.asking = None;
     st.say.clear();
+    st.typed = !pw.is_empty();
+    st.was_saved = st.wifi.uuid(ssid).is_some();
     let ok = format!("Connected to {ssid}");
     // The password goes to nmcli on its input (it asks for it with --ask): on its command line every account on the
     // device could see it.
     if !pw.is_empty() {
-        return nm(vec!["nmcli".into(), "--ask".into(), "device".into(), "wifi".into(), "connect".into(), ssid.to_string()], format!("{pw}\n"), ok);
+        let mut cmd = kit::a(&["sh", "-c", JOIN, "join"]);
+        match st.wifi.uuid(ssid) {
+            Some(u) => cmd.extend(["--saved".to_string(), u.to_string()]),
+            None => cmd.push(ssid.to_string()),
+        }
+        return nm(cmd, format!("{pw}\n"), ok);
     }
     if let Some(u) = st.wifi.uuid(ssid) {
         return nm(kit::a(&["nmcli", "connection", "up", "uuid", u]), String::new(), ok);
     }
     nm(vec!["nmcli".into(), "device".into(), "wifi".into(), "connect".into(), ssid.to_string()], String::new(), ok)
+}
+
+/// NetworkManager's reason (all it said) in plain words, and whether it's the password that has to be typed again.
+fn join_failed(said: &str, typed: bool) -> (String, bool) {
+    let l = said.to_lowercase();
+    let why = said.lines().rev().find_map(|x| x.trim().strip_prefix("Error: ")).or(said.lines().last()).unwrap_or("").trim();
+    if l.contains("no network with ssid") || l.contains("network could not be found") {
+        ("That network isn't in reach right now. Move closer, or look again in a moment.".into(), false)
+    } else if l.contains("ip configuration could not be reserved") {
+        ("The network let this PC in but gave it no address. Try again, or restart the router.".into(), false)
+    } else if l.contains("secrets were required") || l.contains("802-11-wireless-security") || l.contains("no secrets") || l.contains("passwords or encryption keys are required") {
+        ("That password didn't work. Type it again.".into(), true)
+    } else if typed {
+        ("Couldn't join. Check the password and type it again.".into(), true)
+    } else if why.is_empty() {
+        ("That didn't work. Try again in a moment.".into(), false)
+    } else {
+        (why.to_string(), false)
+    }
 }
 
 fn disconnect(st: &mut State, ssid: &str) -> Task<Msg> {
@@ -407,6 +482,18 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         "net-details" => Some(details::view(&a.sh, &st.det).map(Msg::Det)),
         _ => None,
     }
+}
+
+/// Forget, asked once more.
+fn forget_line<'a>(p: &Pal, ssid: &str) -> Element<'a, Msg> {
+    row![
+        t(format!("Forget {ssid}? This device won't join it by itself any more, and you'll need its password again."), sz(13.0), p.text).width(Length::Fill),
+        btn(p, "Forget", Kind::Primary, false, Some(Msg::Forget(ssid.to_string()))),
+        btn(p, "Cancel", Kind::Normal, false, Some(Msg::ForgetAsk(None)))
+    ]
+    .spacing(8.0)
+    .align_y(iced::Center)
+    .into()
 }
 
 fn wifi(a: &App) -> Element<'_, Msg> {
@@ -436,15 +523,11 @@ fn wifi(a: &App) -> Element<'_, Msg> {
         let ic = container(glyph(G::Wifi, p.accent, sz(28.0), 2.0)).center_x(Length::Fixed(sz(56.0))).center_y(Length::Fixed(sz(56.0))).style(hearth_ui::ui::boxed(Pal::a(p.accent, 0.18), p.r(10.0), None));
         let mut acts = Row::new().spacing(8.0).push(btn(&p, if st.show_props { "Hide properties" } else { "Properties" }, Kind::Normal, false, Some(Msg::ShowProps))).push(btn(&p, "Disconnect", Kind::Normal, false, Some(Msg::Disconnect(n.ssid.clone()))));
         if w.uuid(&n.ssid).is_some() {
-            acts = acts.push(btn(&p, "Forget", Kind::Normal, false, Some(Msg::ForgetAsk(true))));
+            acts = acts.push(btn(&p, "Forget", Kind::Normal, false, Some(Msg::ForgetAsk(Some(n.ssid.clone())))));
         }
         let mut inner = Column::new().spacing(12.0).push(row![ic, column![tb(n.ssid.clone(), sz(20.0), p.text), t(line, sz(13.0), p.muted)].spacing(2.0).width(Length::Fill), acts].spacing(16.0).align_y(iced::Center));
-        if st.forget_ask {
-            inner = inner.push(row![
-                t(format!("Forget {}? This device won't join it by itself any more, and you'll need its password again.", n.ssid), sz(13.0), p.text).width(Length::Fill),
-                btn(&p, "Forget", Kind::Primary, false, Some(Msg::Forget(n.ssid.clone()))),
-                btn(&p, "Cancel", Kind::Normal, false, Some(Msg::ForgetAsk(false)))
-            ].spacing(8.0).align_y(iced::Center));
+        if st.forget_ask.as_deref() == Some(n.ssid.as_str()) {
+            inner = inner.push(forget_line(&p, &n.ssid));
         }
         if st.show_props {
             let pr = |k: &str| st.props.iter().find(|x| x.0 == k).map(|x| x.1.clone()).unwrap_or_default();
@@ -498,7 +581,13 @@ fn wifi(a: &App) -> Element<'_, Msg> {
             if n.secure {
                 right = right.push(glyph(G::Shield, p.muted, 14.0, 1.8));
             }
+            if saved && !n.in_use && st.busy != n.ssid {
+                right = right.push(btn(&p, "Forget", Kind::Normal, false, Some(Msg::ForgetAsk(Some(n.ssid.clone())))));
+            }
             c = c.push(xrow(&p, G::Wifi, n.ssid.clone(), sub, Some(right.into()), false, Some(Msg::Pick(n.ssid.clone()))));
+            if !n.in_use && st.forget_ask.as_deref() == Some(n.ssid.as_str()) {
+                c = c.push(indent(forget_line(&p, &n.ssid)));
+            }
             if st.asking.as_deref() == Some(n.ssid.as_str()) {
                 c = c.push(indent(row![
                     input(&p, &format!("Password for {}", n.ssid), &st.pw, true, Msg::Pw, Some(Msg::Join)),
@@ -512,6 +601,17 @@ fn wifi(a: &App) -> Element<'_, Msg> {
         let more_n = w.nets.len().saturating_sub(shown.len());
         if st.show_all && others.len() > room || !st.show_all && more_n > 0 {
             c = c.push(press(&p, G::Wifi, if st.show_all { "Show fewer networks".to_string() } else { format!("Show all networks ({more_n} more)") }, "", Some(Msg::ShowAll)));
+        }
+        // ---- saved ones that aren't in reach: they can be forgotten too
+        let away = w.away();
+        if !away.is_empty() {
+            c = c.push(head(&p, "Saved networks not in reach"));
+            for s in away {
+                c = c.push(xrow(&p, G::Wifi, s.clone(), "Saved", Some(btn(&p, "Forget", Kind::Normal, false, Some(Msg::ForgetAsk(Some(s.clone()))))), false, None));
+                if st.forget_ask.as_deref() == Some(s.as_str()) {
+                    c = c.push(indent(forget_line(&p, &s)));
+                }
+            }
         }
         // ---- a network that doesn't say its name
         c = c.push(expander(&p, G::Plus, "Add a hidden network", "A network that doesn't show its name: type it and its password", "", None, st.hidden_open, Msg::Hidden, Some(column![
@@ -563,8 +663,7 @@ pub fn back(st: &mut State) -> bool {
         if st.asking.take().is_some() {
             return true;
         }
-        if st.forget_ask {
-            st.forget_ask = false;
+        if st.forget_ask.take().is_some() {
             return true;
         }
     }
@@ -574,6 +673,43 @@ pub fn back(st: &mut State) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A wrong password asks again, in plain words (NetworkManager's were shown as they came).
+    #[test]
+    fn a_wrong_password_is_asked_again() {
+        let (w, again) = join_failed("Error: Connection activation failed: Secrets were required, but not provided.", true);
+        assert!(again && w.contains("password"));
+        assert!(!join_failed("Error: No network with SSID 'Home' found.", true).1);
+        assert_eq!(join_failed("Something else", false).0, "Something else");
+        assert_eq!(join_failed("asking\nError: It was busy.\nhint", false).0, "It was busy.");
+        assert!(join_failed("", true).1 && !join_failed("", false).0.is_empty());
+        // its spinner, as it comes
+        assert_eq!(run::plain("\u{1b}[32m\r|\r\u{1b}[KError: no\u{8}\n\n"), "|\nError: no");
+    }
+
+    /// JOIN with a pretend nmcli: the right password joins, a wrong one is noticed in seconds, another reason comes through.
+    #[cfg(unix)]
+    #[test]
+    fn a_wrong_password_is_noticed_soon() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("hearth-join-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let at = d.display();
+        std::fs::write(d.join("nmcli"), "#!/bin/sh\nread pw; echo 'Password (802-11-wireless-security.psk): *****'\ncase \"$pw\" in right) echo \"joined $5\" ;; far) echo \"Error: No network with SSID 'x' found.\" >&2; exit 10 ;; *) for i in 1 2 3 4 5 6 7 8 9; do echo 'Passwords or encryption keys are required to access'; sleep 3; done ;; esac\n").unwrap();
+        std::fs::set_permissions(d.join("nmcli"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let try_it = |pw: &str| {
+            let t = std::time::Instant::now();
+            let o = kit::exec_blocking(&["env".to_string(), format!("PATH={at}:/usr/bin:/bin"), "sh".into(), "-c".into(), JOIN.into(), "join".into(), "My \"net\" $x".into()], &format!("{pw}\n"), 40);
+            (o.ok, format!("{}{}", o.out, o.err), t.elapsed().as_secs())
+        };
+        let (ok, said, _) = try_it("right");
+        assert!(ok && said.contains("joined My \"net\" $x"), "{said}");
+        let (ok, said, took) = try_it("wrong");
+        assert!(!ok && join_failed(&said, true).0.contains("password didn't work") && took < 15, "{said} {took}");
+        let (ok, said, _) = try_it("far");
+        assert!(!ok && !join_failed(&said, true).1, "{said}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn reads_wifi() {
         let out = "#@radio\nenabled\n#@saved\n1111-aa:Home-5G\n#@list\n:Cafe:40:--:2412 MHz\n*:Home-5G:82:WPA2:5180 MHz\n:Home-5G:60:WPA2:2437 MHz\n#@addr\nwlan0\t192.168.1.20\tHome-5G\n#@dev\nwifi:connected:Home-5G\nethernet:unavailable:\n";
@@ -584,6 +720,10 @@ mod tests {
         assert_eq!(w.nets[0].freq, 5180);
         assert!(!w.nets[1].secure);
         assert_eq!(w.uuid("Home-5G"), Some("1111-aa"));
+        // every saved network can be forgotten: the ones nearby in the list, the others under it
+        assert!(w.away().is_empty());
+        let far = parse_wifi(&out.replace("1111-aa:Home-5G\n", "1111-aa:Home-5G\n2222-bb:Work\n3333-cc:Cafe\n"));
+        assert_eq!(far.away(), ["Work"]);
         assert_eq!(w.ip, "192.168.1.20");
         assert_eq!(w.current().map(|n| n.ssid), Some("Home-5G".to_string()));
         assert_eq!(band(5180), "5 GHz");

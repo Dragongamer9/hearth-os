@@ -180,6 +180,8 @@ impl Firewall {
         s += "    icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert, mld-listener-query } accept\n";
         s += "    udp sport 67 udp dport 68 accept\n    ip6 saddr fe80::/10 udp dport 546 accept\n";
         s += "    ip daddr 224.0.0.251 udp dport 5353 accept\n    ip6 daddr ff02::fb udp dport 5353 accept\n    ip daddr 239.255.255.250 udp dport 1900 accept\n";
+        // Windows PCs answering "who's there?" (WS-Discovery): only to the one port wsdd asks from (programs/wsdd).
+        s += "    ip daddr 239.255.255.250 udp dport 3702 accept\n    udp sport 3702 udp dport 3703 accept\n";
         // A hotspot this PC makes: NetworkManager's own table (nm-shared-...) can't let in what this one drops.
         s += "    ip daddr 10.42.0.0/16 udp dport { 53, 67 } accept\n    ip daddr 10.42.0.0/16 tcp dport 53 accept\n    udp sport 68 udp dport 67 ip daddr 255.255.255.255 fib daddr type broadcast accept\n";
         for r in &self.rules {

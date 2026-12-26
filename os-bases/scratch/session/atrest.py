@@ -81,6 +81,11 @@ time.sleep(220)         # what Mantel looks at three minutes in has been looked 
 pc.run("cat > /tmp/look.py <<'HEARTH-END'\n%s\nHEARTH-END" % LOOK)
 t = pc.run('python3 /tmp/look.py', 120)[0]
 say('at rest:\n' + t)
+# Who woke what: the message bus says which program asked for each service it started (red flag 19: a helper runs when something needs it).
+woken = pc.run("grep -h 'Activating service' /home/chris/.local/state/hearth/log/dbus.log /run/log/dbus.log | sed 's/.*Activating service //' | cut -c1-220")[0]
+say('started because something asked:\n' + woken)
+helpers = pc.run("ps -u chris -o rss=,comm= | grep -E 'gvfsd|at-spi' || echo none")[0]
+say('of files on other PCs and the screen reader, now running: ' + helpers.replace('\n', '; '))
 num = {w[0]: float(w[1]) for w in (x.split() for x in t.splitlines()) if len(w) == 2 and w[0] in ('USED', 'BUSY')}
 check('everything together stays under %d MB' % MOST_MB, 0 < num.get('USED', 0) < MOST_MB, num)
 check('and under %.0f %% of one processor' % MOST_CPU, num.get('BUSY', 100) < MOST_CPU, num)

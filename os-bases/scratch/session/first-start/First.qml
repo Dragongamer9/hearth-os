@@ -52,7 +52,7 @@ Item {
         stdinEnabled: true
         onStarted: {
             write(JSON.stringify({ full: full.text.trim(), name: name.text, password: pass.text, mode: root.mode }) + "\n");
-            stdinEnabled = false;
+            // (left open: hearth-people reads one line. Closed right after writing, nothing had arrived once on a slow PC.)
         }
         stdout: StdioCollector { id: out }
         onExited: code => {

@@ -144,11 +144,6 @@ var ENTRIES = [
 "i": "palette"
 },
 {
-"t": "Screen reader (Orca)",
-"p": "accessibility",
-"i": "vol"
-},
-{
 "t": "Sticky keys",
 "p": "accessibility",
 "i": "kbd"
@@ -5601,12 +5596,6 @@ var ENTRIES = [
 "p": "usb-devices",
 "d": "Its name and what kind it is, once per device",
 "i": "bell"
-},
-{
-"t": "USBGuard is on",
-"p": "usb-devices",
-"d": "A device it blocks asks you first: Allow once or Allow always below",
-"i": "shield"
 },
 {
 "t": "Zoom",

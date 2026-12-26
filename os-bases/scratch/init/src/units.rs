@@ -288,6 +288,7 @@ pub fn service(name: &str, text: &str, ctx: &Ctx) -> Result<Service, String> {
     s.remain = matches!(sec.one("Service", "RemainAfterExit").as_deref(), Some("yes" | "true" | "1" | "on"));
     s.user = sec.one("Service", "User").map(|v| sp(&v)).unwrap_or_default();
     s.group = sec.one("Service", "Group").map(|v| sp(&v)).unwrap_or_default();
+    s.groups = list(&sec.all("Service", "SupplementaryGroups"));
     if matches!(sec.one("Service", "DynamicUser").as_deref(), Some("yes" | "true")) && s.user.is_empty() {
         s.user = "nobody".into();
     }

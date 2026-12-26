@@ -280,7 +280,7 @@ fn foot<'a>(a: &App, e: &Entry) -> E<'a, Msg> {
         State::Ready(..) => chip(&p, "Update", Chip::Up),
         State::BuiltIn if e.test => chip(&p, "TEST", Chip::Test),
         State::BuiltIn => chip(&p, view::built_word(e), Chip::Built),
-        State::Coming => chip(&p, "Coming", Chip::Coming),
+        State::Coming => chip(&p, view::coming_word(e), Chip::Coming),
         State::Get(_) if a.broken_copy(e) => chip(&p, "Needs repair", Chip::Up),
         State::Get(_) => chip(&p, "Get", Chip::Plain),
     }
@@ -450,7 +450,7 @@ fn button_for<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         State::UpToDate(_) => btn(&p, "Open", B::Normal, false, false, Some(Msg::Launch(e.id.clone()))),
         State::BuiltIn if e.test => btn(&p, "See it", B::Normal, false, false, Some(Msg::OpenApp(e.id.clone()))),
         State::BuiltIn => chip(&p, view::built_word(e), Chip::Built),
-        State::Coming => chip(&p, "Coming", Chip::Coming),
+        State::Coming => chip(&p, view::coming_word(e), Chip::Coming),
     }
 }
 
@@ -845,7 +845,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             Some((label, m)) => wide(a, label, B::Primary, Some(m)),
             None => note_line(&tn, G::Shield, "Works in the background: nothing to open"),
         },
-        State::Coming => wide(a, "Coming", B::Normal, None),
+        State::Coming => wide(a, view::coming_word(e), B::Normal, None),
         _ => wide(a, match &st { State::Get(_) => a.get_word(e, "Get"), _ => view::open_label(e, &st) }, B::Primary, if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { view::primary(e, &st) }),
     };
     l = l.push(main).push(gap(1.0, z(10.0)));
@@ -859,6 +859,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         (State::BuiltIn, _) if e.here == catalog::Here::No => ("Not here".into(), "On this PC", 0),
         (State::BuiltIn, _) => (if a.hearth.is_empty() { "Hearth OS".into() } else { a.hearth.clone() }, "Comes with Hearth OS", 0),
         (_, Some(r)) => (r.version.clone(), "Newest", r.size),
+        _ if !e.cant.is_empty() => ("Not here".into(), "On this Hearth", 0),
         _ => ("Not out yet".into(), "Version", 0),
     };
     let test_rel = rel.as_ref().map(|r| r.test).unwrap_or(false);
@@ -869,6 +870,9 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     stats = stats.push(stat(&tn, if test_rel { "Test".into() } else { "Stable".into() }, "Channel"));
     l = l.push(stats).push(gap(1.0, z(14.0)));
     match &st {
+        State::Coming if !e.cant.is_empty() => {
+            l = l.push(note_line(&tn, G::Info, e.cant.clone()));
+        }
         State::BuiltIn if e.here == catalog::Here::No => {
             l = l.push(note_line(&tn, G::Shield, "Part of Hearth OS, but not on this PC")).push(gap(1.0, z(6.0))).push(note_line(&tn, G::Sync, "Hearth OS updates bring it"));
         }
@@ -879,6 +883,9 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             l = l.push(note_line(&tn, G::Shield, if e.kind == Kind::Store { "Checked with the SHA-256 in the signed list" } else if e.pin.is_some() { "Checked with the SHA-256 in Hearth OS's list" } else { "Checked with the release's SHA-256 list" }));
             if e.self_updates {
                 l = l.push(gap(1.0, z(6.0))).push(note_line(&tn, G::Sync, "Updates itself, from its own release"));
+            }
+            if view::whole_pc(e) && a.sys_parts.get(e.part_id.as_str()).is_some_and(|h| h.gave_up()) {
+                l = l.push(gap(1.0, z(6.0))).push(note_line(&tn, G::Info, "Left off: the PC stopped twice right after using it, or it can't run on this Hearth. Check and repair tries it again"));
             }
         }
     }
@@ -906,11 +913,12 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     words = words.push(ts("Description", f(18.0), tn.text)).push(t(if e.about.is_empty() { e.card.clone() } else { e.about.clone() }, f(14.0), Pal::mix(tn.text, tn.muted, 0.15)));
     let info_kv = |k: &str, v: String| -> E<'a, Msg> { column![t(k.to_string(), f(13.0), tn.muted), t(v, f(14.0), tn.text)].spacing(z(2.0)).width(Length::FillPortion(1)).into() };
     let date = rel.as_ref().map(|r| view::released(&r.date)).unwrap_or_default();
-    let mut needs = format!("{} · {}", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) }, if e.deb.is_some() { "your admin password" } else { "no password" });
+    let mut needs = format!("{} · {}", if a.hearth.starts_with(|c: char| c.is_ascii_digit()) { format!("Hearth OS {}", a.hearth) } else { "Hearth OS".to_string() }, if view::whole_pc(e) { "an administrator's password" } else if e.deb.is_some() { "your admin password" } else { "no password" });
     if e.part.as_ref().map(|p| p.id == "hearth-session").unwrap_or(false) {
         needs.push_str(" · used from your next sign-in");
     }
     let (installs, updates, source) = match &st {
+        State::Coming if !e.cant.is_empty() => ("Not on this Hearth".to_string(), "—".to_string(), "—".to_string()),
         State::BuiltIn if e.here == catalog::Here::No => ("Not on this PC".to_string(), "With Hearth OS".to_string(), "Hearth OS".to_string()),
         State::BuiltIn => ("Part of Hearth OS".to_string(), "With Hearth OS".to_string(), "Hearth OS".to_string()),
         _ => (view::installs_as(e).to_string(), if e.self_updates { "By itself".to_string() } else { "From the Store, when you say so".to_string() }, if e.kind == Kind::Store { "The signed list from hearthos.fun".to_string() } else if e.pin.is_some() { "Hearth OS's list".to_string() } else { "GitHub release".to_string() }),
