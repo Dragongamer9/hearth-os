@@ -72,7 +72,7 @@ PanelWindow {
     // After SteamFallback's check (1.5 s), so two cards never ask at the same moment.
     Timer { interval: 4000; running: true; onTriggered: check.running = true }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: -1

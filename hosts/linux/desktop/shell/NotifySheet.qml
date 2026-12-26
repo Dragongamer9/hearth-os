@@ -59,7 +59,7 @@ PanelWindow {
         if (showWaited) DeskState.waitSeen = Date.now();
         closingNow = true; menu = ""; morph.close();
     }
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-calendar"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

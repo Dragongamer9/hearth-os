@@ -12,7 +12,7 @@ PanelWindow {
     function toggle() { shown = !shown; }
     function toast(text) { message = text; toastTimer.restart(); }
 
-    visible: shown || message !== ""
+    visible: ScreenBack.here && (shown || message !== "")
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-help"
     // Never takes the keyboard (or a WebKit app's controller) from the window in front: docs/CONTROLLER-FOCUS.md

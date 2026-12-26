@@ -287,7 +287,7 @@ Scope {
 
     PanelWindow {
         id: win
-        visible: cb.shown
+        visible: ScreenBack.here && cb.shown
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-clipboard"
         WlrLayershell.keyboardFocus: cb.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

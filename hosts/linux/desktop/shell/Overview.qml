@@ -14,7 +14,7 @@ PanelWindow {
     property bool shown: false
     property string query: ""
     signal searchRequested(string text)
-    visible: shown
+    visible: ScreenBack.here && shown
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     // under the main bar, which stays (GNOME-style: the bar shows over the overview)

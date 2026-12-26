@@ -54,7 +54,7 @@ PanelWindow {
         onExited: code => { root.live = code === 0; root.shown = root.live && !root.handoff; }
     }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: -1

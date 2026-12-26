@@ -60,7 +60,7 @@ Scope {
     }
 
     PanelWindow {
-        visible: wl.shown
+        visible: ScreenBack.here && wl.shown
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-welcome"
         WlrLayershell.keyboardFocus: wl.shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None

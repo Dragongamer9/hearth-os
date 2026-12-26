@@ -250,7 +250,7 @@ PanelWindow {
         else if (m.turn) turn(m.turn);
     }
 
-    visible: open || closing.running
+    visible: ScreenBack.here && (open || closing.running)
     Timer { id: closing; interval: Theme.calm + 60 }
     onVisibleChanged: if (!visible) { ring = "main"; trail = []; query = ""; }
     Connections { target: root; function onOpenChanged() { if (!root.open) closing.restart(); } }

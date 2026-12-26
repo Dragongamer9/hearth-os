@@ -12,7 +12,7 @@ PanelWindow {
     property bool muted: false
     property bool showing: false
     property bool bright: false          // showing the brightness, not the volume
-    visible: showing || card.opacity > 0
+    visible: ScreenBack.here && (showing || card.opacity > 0)
     color: "transparent"
     anchors { top: true }
     margins.top: 28

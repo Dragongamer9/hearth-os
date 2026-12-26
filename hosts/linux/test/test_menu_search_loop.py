@@ -38,7 +38,7 @@ class MenuWindowLingers(unittest.TestCase):
     while its icons were still loading crashed Quickshell (the owner's dad's PC, Nov 21, 2026)."""
     def test_lingers_click_through(self):
         src = open(os.path.join(SHELL, 'Launcher.qml'), encoding='utf-8').read()
-        self.assertIn('visible: shown || linger.running', src)
+        self.assertIn('visible: ScreenBack.here && (shown || linger.running)', src)
         self.assertIn('mask: Region { item: root.shown ? hitAll : null }', src)
         self.assertIn('contentItem.visible: root.shown', src)
         self.assertIn('linger.restart()', src)

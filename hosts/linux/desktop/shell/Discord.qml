@@ -223,7 +223,7 @@ Scope {
 
     PanelWindow {
         id: chooserWin
-        visible: dc.chooserShown
+        visible: ScreenBack.here && dc.chooserShown
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-discord"
         WlrLayershell.keyboardFocus: dc.chooserShown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

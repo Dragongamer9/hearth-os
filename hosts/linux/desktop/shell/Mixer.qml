@@ -390,7 +390,7 @@ Scope {
     PanelWindow {
         id: panel
         visible: mx.shown
-        screen: mx.atScreen || (MainScreen.screen)
+        screen: (ScreenBack.here ? mx.atScreen : null) || (MainScreen.screen)
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-mixer"
         WlrLayershell.keyboardFocus: mx.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

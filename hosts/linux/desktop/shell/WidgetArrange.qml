@@ -19,7 +19,7 @@ PanelWindow {
     property var ids: []
     signal doneRequested()
     signal addRequested()
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "hearth-widget-arrange"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

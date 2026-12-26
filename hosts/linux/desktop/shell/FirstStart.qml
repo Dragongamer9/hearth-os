@@ -16,7 +16,7 @@ PanelWindow {
     // 0 = Hearth OS Mantel; 1-6 = a ready-made desktop; 7 = start from nothing
     property int sel: 0
     readonly property var tiles: ["console", "iconrow", "cockpit", "cabin", "retro"].map(id => ScreenLayout.readyMade.find(r => r.id === id))
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-first-start"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
