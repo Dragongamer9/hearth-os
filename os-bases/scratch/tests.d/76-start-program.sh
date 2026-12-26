@@ -14,6 +14,53 @@ same() { # DISK: what the firmware starts is what the installer put there
   local f; for f in EFI/BOOT/BOOTX64.EFI; do rm -f "$w/now.efi"; mcopy -n -i "$1@@1M" "::/$f" "$w/now.efi"; cmp "$w/now.efi" "$out/boot/BOOTX64.EFI" || fail "$f isn't what it was"; done
 }
 
+# ---- a second serial line that's plugged in and nobody reads: the firmware writes there too and can't, and that never keeps the PC from starting
+DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
+# (that line is filled up by the running Hearth first, until nothing more goes in: the next start has it full from its first letter)
+fill='stty -F /dev/ttyS1 115200 2>/dev/null; timeout 8 head -c 3000000 /dev/zero > /dev/ttyS1; [ $? = 124 ] && echo THE-LINE-IS-FULL || { echo "NOT RIGHT: the second line still takes words"; exit 1; }'
+steps deaf < <(echo "[ -f /home/hearth/again ] && { echo STARTED-UNHEARD; exit 0; }; $fill; : > /home/hearth/again; sync; exit 10")
+unheard() { # NAME DISK STEPS: started with that second serial line; run-disk.sh's answer
+  # (with room for a few signs only: the usual 200 KB took everything hearth-boot said, so nothing was ever refused and this showed nothing)
+  local nobody r=0 room; rm -f "$w/deaf.sock"; room="$(sysctl -n net.core.wmem_default)"; sudo sysctl -qw net.core.wmem_default=4608
+  python3 - "$w/deaf.sock" <<'P' &
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+for _ in range(600):
+    try: s.connect(sys.argv[1]); break
+    except OSError: time.sleep(0.02)
+time.sleep(400)
+P
+  nobody=$!
+  SECONDS_MOST=900 "$here/run-disk.sh" "$2" "$w/$1" "$3" -serial mon:stdio -chardev "socket,id=deaf,path=$w/deaf.sock,server=on,wait=off" -serial chardev:deaf || r=$?
+  sudo sysctl -qw net.core.wmem_default="$room"; kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true; return $r
+}
+unheard deaf "$w/sp.img" "$w/deaf.steps" || fail "a serial line nobody reads kept it from starting"
+has deaf THE-LINE-IS-FULL; has deaf STARTED-UNHEARD; hasnt deaf PANIC; hasnt deaf 'a mistake of its own'
+# ... and one that panics there says nothing through the line that refused (not even on the one that's read), and still gives way. (Its
+# silence is also what shows that the line really refused: it speaks when nothing did, as in the steps further down.)
+echo newer > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic
+steps mute "$w/panics.efi" < <(echo "[ -f /home/hearth/put ] || { $fill; }"; cat <<'S'
+if [ ! -f /home/hearth/put ]; then hearth-update boot /run/test/panics.efi || exit 1; : > /home/hearth/put; sync; exit 10; fi
+[ "$(hearth-update status --json | jq -r '.startProgram | [.running, .failed] | join(" ")')" = "a g1" ] && echo GAVE-WAY-UNHEARD || exit 1
+S
+)
+unheard mute "$w/sp.img" "$w/mute.steps" || fail "a start program that panics with a serial line nobody reads"
+has mute GAVE-WAY-UNHEARD; has mute 'trying the newer start program g1'; has mute THE-LINE-IS-FULL; hasnt mute 'a mistake of its own'
+
+# ---- the firmware's own start program panics at every start: a few tries (the other system gets its turn), then the PC is off, never a loop
+starts() { said "$1" | grep -c "Hearth's boot loader" || true; }
+off_after() { # NAME PLACE STARTS: how often it starts before the PC is off
+  local t=$SECONDS; echo "$2" > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic
+  SECONDS_MOST=400 "$here/run-disk.sh" "$w/sp.img" "$w/$1" && fail "$1: it started, though it panics"
+  [ $((SECONDS - t)) -lt 390 ] || fail "$1: it never turned the PC off"
+  [ "$(starts "$1")" = "$3" ] || fail "$1: it started $(starts "$1") times before the PC was off, not $3"
+  has "$1" 'a mistake of its own'; has "$1" 'turning this PC off'; hasnt "$1" '[hearth-init]'; echo "$1: started $3 times, then off"
+}
+DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a\nbefore=b' good >/dev/null; mcopy -o -i "$w/sp.img@@1M" "$w/panics.efi" ::/EFI/BOOT/BOOTX64.EFI
+off_after always-late late 3; has always-late "slot a didn't start twice: back to slot b"
+off_after always-late-again late 1
+off_after always-early early 1
+
 # ---- a newer one, then one after the other that doesn't work
 DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4'
 echo newer > "$w/panic"; mcopy -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic      # (only the one made to panic reads it)
@@ -68,51 +115,6 @@ done
 "$here/run-disk.sh" "$w/sp.img" "$w/after-menu" "$w/one.steps" || fail "after turning off from the start menu three times it isn't the same Hearth any more"
 has after-menu STILL-THE-SAME-ONES; hasnt after-menu 'back to'
 echo "turned off from the start menu three times: still the same start program and system"
-
-# ---- a second serial line that's plugged in and nobody reads: the firmware writes there too and can't, and that never keeps the PC from starting
-DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
-steps deaf < <(echo 'echo STARTED-UNHEARD')
-unheard() { # NAME DISK STEPS: started with that second serial line; run-disk.sh's answer
-  # (with room for a few signs only: the usual 200 KB took everything hearth-boot said, so nothing was ever refused and this showed nothing)
-  local nobody r=0 room; rm -f "$w/deaf.sock"; room="$(sysctl -n net.core.wmem_default)"; sudo sysctl -qw net.core.wmem_default=4608
-  python3 - "$w/deaf.sock" <<'P' &
-import socket, sys, time
-s = socket.socket(socket.AF_UNIX)
-for _ in range(600):
-    try: s.connect(sys.argv[1]); break
-    except OSError: time.sleep(0.02)
-time.sleep(400)
-P
-  nobody=$!
-  "$here/run-disk.sh" "$2" "$w/$1" "$3" -serial mon:stdio -chardev "socket,id=deaf,path=$w/deaf.sock,server=on,wait=off" -serial chardev:deaf || r=$?
-  sudo sysctl -qw net.core.wmem_default="$room"; kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true; return $r
-}
-unheard deaf "$w/sp.img" "$w/deaf.steps" || fail "a serial line nobody reads kept it from starting"
-has deaf STARTED-UNHEARD; hasnt deaf PANIC; hasnt deaf 'a mistake of its own'
-# ... and one that panics there says nothing through the line that refused (not even on the one that's read), and still gives way. (Its
-# silence is also what shows that the line really refused: it speaks when nothing did, as in the steps above.)
-echo newer > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic
-steps mute "$w/panics.efi" < <(cat <<'S'
-if [ ! -f /home/hearth/put ]; then hearth-update boot /run/test/panics.efi || exit 1; : > /home/hearth/put; sync; exit 10; fi
-[ "$(hearth-update status --json | jq -r '.startProgram | [.running, .failed] | join(" ")')" = "a g1" ] && echo GAVE-WAY-UNHEARD || exit 1
-S
-)
-unheard mute "$w/sp.img" "$w/mute.steps" || fail "a start program that panics with a serial line nobody reads"
-has mute GAVE-WAY-UNHEARD; has mute 'trying the newer start program g1'; hasnt mute 'a mistake of its own'
-
-# ---- the firmware's own start program panics at every start: a few tries (the other system gets its turn), then the PC is off, never a loop
-starts() { said "$1" | grep -c "Hearth's boot loader" || true; }
-off_after() { # NAME PLACE STARTS: how often it starts before the PC is off
-  local t=$SECONDS; echo "$2" > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic
-  SECONDS_MOST=400 "$here/run-disk.sh" "$w/sp.img" "$w/$1" && fail "$1: it started, though it panics"
-  [ $((SECONDS - t)) -lt 390 ] || fail "$1: it never turned the PC off"
-  [ "$(starts "$1")" = "$3" ] || fail "$1: it started $(starts "$1") times before the PC was off, not $3"
-  has "$1" 'a mistake of its own'; has "$1" 'turning this PC off'; hasnt "$1" '[hearth-init]'; echo "$1: started $3 times, then off"
-}
-DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a\nbefore=b' good >/dev/null; mcopy -o -i "$w/sp.img@@1M" "$w/panics.efi" ::/EFI/BOOT/BOOTX64.EFI
-off_after always-late late 3; has always-late "slot a didn't start twice: back to slot b"
-off_after always-late-again late 1
-off_after always-early early 1
 
 # ---- the power goes at any moment while it's put in and tried, together with a system update: the virtual PC's every write is
 # kept, and the disk is put together as each cut could have left it, also when the drive lost what it hadn't written yet
