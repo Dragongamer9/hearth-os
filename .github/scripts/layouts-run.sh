@@ -81,6 +81,36 @@ done
 
 # Whole themes (docs/mockups/checklists/whole-themes.md): Settings' Themes page; each theme tried on a running Mantel,
 # pictured with its question, then put back by Go back, by running out of time, and by Mantel starting again.
+# The side panel (board 9): each tab against stand-ins (.github/scripts/side-standins.py), and nothing left running after
+sp() { timeout 20 quickshell ipc -p "$SH" call side "$@" 2>/dev/null; }
+sp_wait() { for i in $(seq 40); do sp state | grep -q "$1" && return 0; sleep 0.5; done; err "side: $2: $(sp state | cut -c1-900)"; return 1; }
+side_panel() {
+  local t=$1 n; mkdir -p "$HOME/Iron Horizon"; rm -f /tmp/side/*.off /tmp/side/iphone; echo 80 >/tmp/side/bright
+  for n in 1 2 3 4 5; do fallocate -l 40M "$HOME/Iron Horizon/build-$n.tar"; touch -d "2026-11-0$n" "$HOME/Iron Horizon/build-$n.tar"; done
+  printf '[Desktop Entry]\nType=Application\nName=Hearth Music\nExec=hearth-player\nIcon=multimedia-audio-player\n' >"$HOME/.local/share/applications/hearth-player.desktop"; sleep 3
+  sp forget; sp ask "What's filling my drive?"; sp_wait '"Build, 1 to 4"' "the drive's answer has no card"
+  sp ask "Turn the screen down and play something quiet"; sp_wait 'Brightness is at 40%, and Constellation is playing' "turning it down and playing"; sleep 1; shot "themes-40-$t-side-ithil"
+  sp ask "What's filling my drive?"; sleep 1; sp_wait '"busy":false' "the drive again"; sp press move; sleep 1; shot "themes-41-$t-side-move"
+  sp state | grep -q '"asking":true' || err "side: moving didn't ask first: $(sp state)"; [ -e "$HOME/Iron Horizon/build-1.tar" ] || err "side: it moved before a yes"
+  sp yes; sp_wait 'is on chris-hearth now' "the move"; [ "$(ls "$HOME/Iron Horizon")" = build-5.tar ] || err "side: after the move: $(ls "$HOME/Iron Horizon" | tr '\n' ' ')"
+  sp ask "How are the trains?"; sp_wait 'Quiet night' "Ithil's answer"
+  touch /tmp/side/ithil.off; sp ask "Are you there?"; sp_wait "Ithil isn't running" "Ithil being off"; sleep 1; shot "themes-42-$t-side-off"; rm -f /tmp/side/ithil.off
+  sp open translate; sleep 2; sp put text "Can you bring the truck around to silo four?"; sp_wait '"fresh":true' "the translation"; sleep 1; shot "themes-43-$t-side-translate"
+  sp put listen ""; sleep 3; grep -q '^voices ef_dora' /tmp/side/log || err "side: it wasn't read out: $(sp state)"
+  sp open phone; sp_wait '"w":472' "the phone's screen"; sleep 1; sp put press 0.5,0.5; sp put type hi; sleep 1; shot "themes-44-$t-side-phone"
+  grep -q '^phone 0200' /tmp/side/log && grep -q '01000000026869' /tmp/side/log || err "side: pressing and typing didn't reach the phone"
+  sp put reply "Glad to hear it"; sleep 1; grep -q '^connect reply .*"replyId": "r1", "message": "Glad to hear it"' /tmp/side/log || err "side: the answer didn't go: $(grep ^connect /tmp/side/log | tail -2)"
+  sp put sheet notes; sleep 1; shot "themes-45-$t-side-notes"; sp put sheet setup; sleep 1; shot "themes-46-$t-side-setup"
+  sp close; sleep 4; note "side: $(sp state | cut -c1-300)"
+  pgrep -fa 'hearth-layout side' && err "side: closed, and still running: $(pgrep -fa 'hearth-layout side' | tr '\n' ' ')"
+  touch /tmp/side/iphone; sp open phone; sp_wait "Chris's iPhone" "an iPhone"; sleep 1; shot "themes-47-$t-side-iphone"; sp state | grep -q '"live":false' || err "side: a live screen on an iPhone"; sp close; rm -f /tmp/side/iphone
+  if [ "$t" = rise ]; then   # at 150 %: nothing cut off
+    wlr-randr --output HEADLESS-1 --scale 1.5 >/dev/null 2>&1; sleep 4
+    for n in ithil translate phone; do sp open $n; sleep 4; shot "themes-48-$t-side-150-$n"; done; sp close; wlr-randr --output HEADLESS-1 --scale 1 >/dev/null 2>&1; sleep 4
+  fi
+  pkill -f /tmp/side/bin/hearth-player; rm -rf "$HOME/.local/share/applications/hearth-player.desktop" "$HOME/Iron Horizon" /tmp/side/there; sleep 1
+}
+
 run_themes() {
   export XDG_RUNTIME_DIR=/tmp/xdg-themes HOME=/tmp/home-themes
   rm -rf "$XDG_RUNTIME_DIR" "$HOME"; mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/nimbus" "$HOME/.config/nimbus"; chmod 700 "$XDG_RUNTIME_DIR"
@@ -106,6 +136,12 @@ elif sys.argv[1:2] == ["--events"]:
     print(json.dumps({"events": [{"title": "Back up Dad's PC", "start": t.isoformat() + "T23:59:00", "date": t.isoformat()}, {"title": "Change the truck's oil", "date": d(1).isoformat(), "allDay": True}]}))
 PY
   chmod +x /tmp/themebin/hearth-time; export PATH=/tmp/themebin:$PATH
+  # what the side panel talks to: stand-ins (Ithil, an AI engine, voices, Hearth Link, a phone, scrcpy)
+  rm -rf /tmp/side; mkdir -p /tmp/side "$HOME/Music/Ambient"; echo x >"$HOME/Music/Ambient/Constellation.ogg"
+  python3 .github/scripts/side-standins.py /tmp/side --fixed >"$OUT/side-standins.log" 2>&1 &
+  local ss=$!
+  for i in $(seq 40); do [ -e /tmp/side/ports.json ] && break; sleep 0.25; done
+  export PATH=/tmp/side/bin:$PATH
   # one nobody kept, left from before a crash: Mantel's start puts it back
   hearth-layout theme try windows11 >/dev/null 2>&1 || err "themes: try windows11 failed"
   labwc -C /tmp/rc-themes >"$OUT/labwc-themes.log" 2>&1 &
@@ -185,6 +221,7 @@ PY
       note "routines: $(ro state)"; ro state | grep -q '"n":5' || err "routines: they weren't kept: $(ro state)"; ro state | grep -q '"k":"waitwifi"' || err "routines: the sentence didn't become one: $(ro state)"
       python3 -c 'import json,os;d=json.load(open(os.path.expanduser("~/.local/share/nimbus/routines.json")));assert len(d["list"])==5' || err "routines: the file doesn't hold them"
       ro wipe; sleep 2; ro close; sleep 1
+      side_panel "$t"
       for g in bar colors lock; do timeout 20 quickshell ipc -p "$SH" call riselook open $g; sleep 5; shot "themes-36-$t-look-$g"; done; timeout 20 quickshell ipc -p "$SH" call riselook close; sleep 1
       for w in morning pines heather; do
         python3 - "$w" <<'PY'
@@ -239,9 +276,9 @@ PY
   done
   timeout 20 quickshell ipc -p "$SH" call lock state 2>/dev/null | grep -q '"locked":true' || err "themes: the lock screen: $(timeout 20 quickshell ipc -p "$SH" call lock state 2>&1 | tail -1)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|LockBlocks|LockPassword|LayoutBlock|Dock.qml|Rise[A-Z]?[a-zA-Z]*.qml|BlockFace|PersonalSets|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|MenuGrid|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|LockBlocks|LockPassword|LayoutBlock|Dock.qml|Rise[A-Z]?[a-zA-Z]*.qml|Side[A-Z][a-zA-Z]*.qml|side.js|BlockFace|PersonalSets|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|MenuGrid|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
-  kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
+  kill "$lw" "$ss" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image
 for f in glob.glob(sys.argv[1]+"/themes-*.png"): Image.open(f).convert("RGB").save(f[:-4]+".jpg",quality=92)' "$OUT"
 }

@@ -39,6 +39,7 @@ Scope {
         || SettingsNav.clipShown || SettingsNav.mixerShown || SettingsNav.snapShown || SettingsNav.forceCloseShown || SettingsNav.discordShown || (SettingsNav.appsShown && active !== null && active.title === "Apps")   // clipboard history, Apps
         || (SettingsNav.debShown && active !== null && active.title === "Install Package")   // the .deb installer
         || (active !== null && active.title === "Resource Monitor")   // ResourceMonitor.qml (LB / RB switch its tabs: hearth-pad)
+        || SettingsNav.sideShown   // the side panel (SidePanel.qml)
         || DeskState.overlayShown   // right-click menus, the desktop's dialogs, the clock's panel
         || SettingsNav.captureShown || SettingsNav.polkitShown   // 1.14: Capture's pages and area picker, the password prompt
         || (active !== null && (active.title === "System Restore" || active.title === "Reliability history"))   // docs/SYSTEM-RESTORE.md
@@ -71,6 +72,7 @@ Scope {
         if (SettingsNav.discordShown) return "Discord chooser";
         if (SettingsNav.winxShown) return "Super+X menu";
         if (SettingsNav.searchBarShown) return "search bar";
+        if (SettingsNav.sideShown) return "side panel";
         if (DeskState.overlayShown) return "desktop menu";
         if (SettingsNav.polkitShown) return "password prompt";
         if (SettingsNav.captureShown) return "Capture";
@@ -96,7 +98,7 @@ Scope {
     // Hearth's menus that take the keyboard (Quick Access, the launcher, the power menu, the clipboard, Discord's chooser, the
     // desktop's menus): when one closes, the window that was in front gets the keyboard (and so the controller: a
     // WebKit app only reads it while its window is focused) back, unless something else came to the front meanwhile.
-    readonly property bool menuOpen: launcher.shown || quick.shown || powerMenu.shown || SettingsNav.clipShown || SettingsNav.mixerShown || SettingsNav.snapShown || SettingsNav.discordShown || SettingsNav.widgetsShown || DeskState.overlayShown
+    readonly property bool menuOpen: launcher.shown || quick.shown || powerMenu.shown || SettingsNav.clipShown || SettingsNav.mixerShown || SettingsNav.snapShown || SettingsNav.discordShown || SettingsNav.widgetsShown || SettingsNav.sideShown || DeskState.overlayShown
         || SettingsNav.winxShown || SettingsNav.searchBarShown
     property var beforeMenu: null
     onMenuOpenChanged: {

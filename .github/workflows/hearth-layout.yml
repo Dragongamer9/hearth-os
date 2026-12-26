@@ -9,7 +9,8 @@ on:
   push:
     branches: ['feature/desktop-layouts', 'bughunt']
     paths: ['hosts/hearth-layout/**', 'hosts/linux/desktop/layouts/**', 'hosts/hearth-core/src/settings_file.rs',
-            'hosts/linux/desktop/shell/**', '.github/workflows/hearth-layout.yml', '.github/scripts/layouts-run.sh']
+            'hosts/linux/desktop/shell/**', '.github/workflows/hearth-layout.yml', '.github/scripts/layouts-run.sh',
+            '.github/scripts/side-standins.py', 'hosts/linux/test/test_side_panel.py']
   workflow_dispatch:
     inputs:
       only:
@@ -34,7 +35,7 @@ jobs:
     steps:
       - name: Rust
         run: |
-          dnf -y install git tar zstd gcc rust cargo python3 >/dev/null
+          dnf -y install git tar zstd gcc rust cargo python3 nodejs curl file procps-ng >/dev/null
           echo "::notice title=toolchain::$(rustc --version)"
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -58,6 +59,18 @@ jobs:
           cd hosts/hearth-layout
           cargo test --release -- --test-threads=1 > ../../test.log 2>&1 || { grep -E "^test .* FAILED|panicked at|^error" ../../test.log | head -10 | while read -r l; do echo "::error title=cargo test::$l"; done; exit 1; }
           echo "::notice title=cargo test::$(grep -E '^test result' ../../test.log | tr '\n' ' ' | cut -c1-300)"
+      - name: The side panel's work, against stand-ins
+        run: |
+          export HEARTH_LAYOUT_BIN=$PWD/hosts/hearth-layout/target/release/hearth-layout
+          python3 -m unittest -v hosts/linux/test/test_side_panel.py > side.log 2>&1 || { grep -E "^(FAIL|ERROR|[A-Za-z]*Error)" side.log | head -10 | while read -r l; do echo "::error title=side panel::$l"; done; grep -c . side.log; exit 1; }
+          grep -q skipped side.log && { echo "::error title=side panel::tests were skipped"; exit 1; }
+          echo "::notice title=side panel::$(grep ^Ran side.log)"
+          # the real scrcpy, from its own page: exactly the file Hearth checked, and its programs start
+          export HOME=$(mktemp -d); unset XDG_DATA_HOME
+          out=$($HEARTH_LAYOUT_BIN side phone-get | tail -1); d=$HOME/.local/share/hearth/phone-screen
+          v=$("$d/scrcpy" --version 2>&1 | head -1); a=$("$d/adb" version 2>&1 | head -1)
+          echo "::notice title=scrcpy::$out · $v · $a · $(ls "$d" 2>/dev/null | tr '\n' ' ')"
+          case "$v" in "scrcpy 3.3.4"*) ;; *) echo "::error title=scrcpy::it doesn't start here: $v ($out)"; exit 1 ;; esac
       - name: The ready-made layouts, as the command line shows them
         run: |
           export HOME=$(mktemp -d) NIMBUS_SHARE=$PWD/hosts/linux
@@ -116,7 +129,7 @@ jobs:
       - name: labwc, as the image has it
         run: |
           tar -C / -xzf /tmp/qsa/quickshell.tgz
-          dnf5 -y install git python3 wlr-randr mesa-vulkan-drivers vulkan-loader python3-pillow procps-ng dbus-daemon dbus-tools findutils foot google-noto-sans-fonts rsms-inter-fonts wtype shadow-utils >/dev/null 2>&1 || true
+          dnf5 -y install git python3 wlr-randr mesa-vulkan-drivers vulkan-loader python3-pillow procps-ng dbus-daemon dbus-tools findutils foot google-noto-sans-fonts rsms-inter-fonts wtype shadow-utils python3-dbus python3-gobject-base wl-clipboard >/dev/null 2>&1 || true
           bash os-bases/anatase/labwc-install.sh 2>&1 | grep -E '::|^Error' || true
           mkdir -p /usr/share/nimbus && cp -a hosts/linux/desktop /usr/share/nimbus/desktop
           install -Dm755 /tmp/hl/hearth-layout /usr/local/bin/hearth-layout
