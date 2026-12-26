@@ -193,7 +193,7 @@ def look(disk, was):
             return None, 'not finished: nothing looks for a Hearth on it'
         f = Fat(disk)
         if RULE != 'main':
-            if not any(f.same(n, was['starter']) for n in STARTERS):
+            if not any(f.same(n, x) for n in STARTERS for x in was['starters']):
                 return 'the start program is whole in neither of its places', ''
             s = pick(f, 'state')
             if not s:
@@ -264,11 +264,14 @@ def main():
         assert all(was.values()), 'the disk before is not whole'
     else:
         f = Fat(after)
-        was = {'starter': f.file(STARTERS[1]), 'kernels': [k for k in (f.file('hearth/%s/linux.efi' % s) for s in 'ab') if k], 'state': None}
-        assert was['starter'] and was['kernels'], 'the disk after is not whole'
+        was = {'starters': [f.file(STARTERS[1])], 'kernels': [k for k in (f.file('hearth/%s/linux.efi' % s) for s in 'ab') if k], 'state': None}
+        assert was['starters'][0] and was['kernels'], 'the disk after is not whole'
         if RULE == 'mend':
             try:
                 was['state'] = pick(Fat(d), 'state')
+                # (the PC started with what it had before: that's as good as the new one, when all of it is there)
+                was['starters'] += [x for x in (Fat(d).file(n) for n in STARTERS) if x and x[:2] == b'MZ' and x not in was['starters']]
+                was['kernels'] += [x for x in (Fat(d).file('hearth/%s/linux.efi' % e) for e in 'ab') if x and x not in was['kernels']]
             except (ValueError, struct.error, AssertionError, IndexError):
                 pass
     kept, waiting = {}, []          # what's really on the disk, and what the drive may still lose: [(sector, bytes)]
