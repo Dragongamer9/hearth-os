@@ -472,12 +472,14 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
     size_opts.push(("custom".into(), "Custom".into()));
     let sgb = swap_gb(a);
     let everyday = val(a, "swapfile", "everyday", Value::Bool(true)) == Value::Bool(true);
+    // Hearth from scratch can't hibernate, and says why (hearth-memory's noHibernate): nothing here promises it then.
+    let no_hib = s_of(at(st, "noHibernate"));
     let mut df = vec![
-        w::line(&p, "Use for everyday overflow", "off = only for hibernation", w::toggle(&p, everyday, Some(Msg::Pick("mem.swapfile.everyday".into(), if everyday { "off".into() } else { "on".into() })))),
+        w::line(&p, "Use for everyday overflow", if no_hib.is_empty() { "off = only for hibernation" } else { "off = it isn't used" }, w::toggle(&p, everyday, Some(Msg::Pick("mem.swapfile.everyday".into(), if everyday { "off".into() } else { "on".into() })))),
         w::line(
             &p,
             "Size",
-            format!("on C: (/var/swap) · hibernation needs at least your memory size · C: always keeps 20 GB free · at most {max} GB here"),
+            format!("on C: (/var/swap) · {}C: always keeps 20 GB free · at most {max} GB here", if no_hib.is_empty() { "hibernation needs at least your memory size · " } else { "" }),
             // a list with ▾, as the mockup draws it (Mantel: the same sizes side by side)
             w::dropdown(&p, "mem.swapGb", size_opts, &if a.swap_custom { "custom".to_string() } else { format!("{sgb}") }),
         ),
@@ -489,12 +491,13 @@ pub fn settings<'a>(a: &'a App) -> E<'a> {
     df.push(t(if at(st, "swapfile.hibernate") == &Value::Bool(true) { "Hibernation has its own space (/var/swap/hearth-hibernate), left as it is." } else { "Changing the size makes the file again when you press Save (it can take a minute)." }, 11.0, p.muted).into());
     let checked = f_of(at(st, "hibernateChecked")).filter(|x| *x > 0.0);
     let hib_sub = match checked {
+        _ if !no_hib.is_empty() => no_hib.clone(),
         Some(t0) => format!("works on this laptop · last checked {}", hearth_ui::time::when(t0 as i64)),
         None if at(st, "swapfile.hibernate") == &Value::Bool(true) => "set up, not tested on this PC yet".into(),
         None => "not set up".into(),
     };
-    df.push(w::line(&p, "Hibernation", hib_sub, if checked.is_some() { container(t1("ready", 12.0, w::green())).padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 }).style(ui::boxed(p.glass_surface(Pal::a(w::green(), 0.15), w::green()), 3.0, None)).into() } else { Space::new().into() }));
-    let drive = w::card(&p, "Drive swap file", "The slow overflow on your drive (C:, /var/swap). Used only when zram is full, and for hibernation.", false, df);
+    df.push(w::line(&p, "Hibernation", hib_sub, if checked.is_some() && no_hib.is_empty() { container(t1("ready", 12.0, w::green())).padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 }).style(ui::boxed(p.glass_surface(Pal::a(w::green(), 0.15), w::green()), 3.0, None)).into() } else { Space::new().into() }));
+    let drive = w::card(&p, "Drive swap file", if no_hib.is_empty() { "The slow overflow on your drive (C:, /var/swap). Used only when zram is full, and for hibernation." } else { "The slow overflow on your drive (C:). Used only when zram is full." }, false, df);
 
     // When memory runs out
     let never: Vec<String> = val(a, "guard", "never", json!([])).as_array().map(|l| l.iter().map(s_of).collect()).unwrap_or_default();

@@ -1,0 +1,7 @@
+[Unit]
+Description=Tells an SSD which space is free
+
+[Service]
+Type=oneshot
+ExecStart=/bin/fstrim --listed-in /proc/self/mountinfo --quiet-unsupported --verbose
+Nice=19

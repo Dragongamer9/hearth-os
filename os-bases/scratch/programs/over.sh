@@ -21,9 +21,13 @@ git -C "$repo" diff --name-only --diff-filter=d "$2" HEAD | while read -r f; do
 grep -rlIE '^#!' "$root/usr/libexec/nimbus" | while read -r f; do head -c2 "$f" | grep -q '^#!' && chmod 755 "$f"; done || true   # (as 10-qt.sh does)
 cargo build --release --manifest-path "$here/services/hearth-sys/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target" 2>&1 | tail -1
 install -m755 "$out/target/x86_64-unknown-linux-musl/release/hearth-sys" "$root/bin/hearth-sys"
+cargo build --release --manifest-path "$here/init/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target" 2>&1 | tail -1
+install -m755 "$out/target/x86_64-unknown-linux-musl/release/hearth-init" "$root/init"
+for b in "$out"/target/x86_64-unknown-linux-musl/release/hearth-*; do n="$(basename "$b")"; if [ -f "$b" ] && [ -x "$b" ] && [ ! -L "$root/bin/$n" ] && [ -f "$root/bin/$n" ] && [ "$n" != hearth-sys ]; then install -m755 "$b" "$root/bin/$n"; fi; done
+cp "$here"/services/user/*.service "$root/etc/hearth/user-services/"; for f in "$root"/etc/hearth/user-services/*.service; do [ "$(basename "$f")" = dbus.service ] || grep -q '^after *=' "$f" || printf 'after = dbus\n' >> "$f"; done
 cp "$here/services/data/fun.hearth.System1.policy" "$root/usr/share/polkit-1/actions/"; cp "$here/qt/programs.list" "$root/usr/share/hearth/qt/"
 eval "$(sed -n '/^svc_get() {/,/^}/p' "$here/parts.d/20-services.sh")"
 # shellcheck disable=SC1091
-. "$here/parts.d/58-programs.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/98-input-rights.sh"
-rm -rf "$root"/usr/share/hearth/checks.d/*; cp "$here/checks.d/58-programs.sh" "$root/usr/share/hearth/checks.d/"; chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
+. "$here/parts.d/58-programs.sh"; . "$here/parts.d/59-hearth-services.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/98-input-rights.sh"
+rm -rf "$root"/usr/share/hearth/checks.d/*; cp "$here"/checks.d/{58-programs,59-hearth-services}.sh "$root/usr/share/hearth/checks.d/"; chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
 (cd "$root" && find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | cpio -o -H newc --quiet -R 0:0 | gzip -1) > "$out/initramfs.cpio.gz"; ls -la "$out/initramfs.cpio.gz"
