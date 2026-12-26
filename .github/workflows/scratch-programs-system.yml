@@ -33,7 +33,7 @@ jobs:
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
           gh run download "$PROGRAMS_RUN" -n programs-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
           gh run download "$QT_RUN" -n qt-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
-          for a in 1 2; do gh run download 51956402085 -n recipe-built-$a -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p; done
+          for a in 51956402085:1 51956402085:2 51957819998:0; do gh run download ${a%:*} -n recipe-built-${a#*:} -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p; done
           FROM=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha); git fetch -q --depth=1 origin "$FROM"; git config --global --add safe.directory "$PWD"; sudo git config --global --add safe.directory "$PWD"
           sudo env "PATH=$PATH" "HOME=$HOME" "PR_MAY_MISS=$PR_MAY_MISS" bash os-bases/scratch/programs/over.sh out "$FROM" > over.log 2>&1 || { tail -40 over.log | note error "over"; exit 1; }
           grep -o 'title=Programs::.*' over.log | note notice "sizes"
@@ -43,7 +43,7 @@ jobs:
           accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
           timeout 1500 qemu-system-x86_64 "${accel[@]}" -m 12288 -smp 4 -display none -vga none -device virtio-gpu-pci -serial stdio -no-reboot -nic user,model=virtio-net-pci -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.parts=1" > boot.log 2>&1 || true
-          grep -aE '58-programs|59-hearth-services' boot.log | tr -d '\r' | cut -c1-900 > c.log || true; grep -aE 'WRONG|Error|Traceback' c.log | sed 's/^\[hearth-init\] *//' | note error "wrong inside"; for n in 58 59; do grep -a " $n-.* ok: \| $n-.*-- " c.log | sed 's/^.*[0-9]-[a-z-]*: //' | cut -c1-150 | head -c 3900 | note notice "right inside $n"; done
+          grep -aE '58-programs|59-hearth-services' boot.log | tr -d '\r' | cut -c1-900 > c.log || true; tail -c 3500 c.log | note notice "the last of it"; sed -n 's/^.*-- \([a-z]*: [0-9]* s\).*/\1/p' c.log | tr '\n' ' ' | note notice "how long each took"; grep -aE 'WRONG|Error|Traceback' c.log | sed 's/^\[hearth-init\] *//' | note error "wrong inside"; for n in 58 59; do grep -a " $n-.* ok: \| $n-.*-- " c.log | sed 's/^.*[0-9]-[a-z-]*: //' | cut -c1-150 | head -c 3900 | note notice "right inside $n"; done
           grep -aq 'CHECK-OK 58-programs' boot.log && grep -aq 'CHECK-OK 59-hearth-services' boot.log || { tail -15 boot.log | tr -d '\r' | cut -c1-300 | note error "the end of the start"; exit 1; }
       - name: An iPhone's pictures
         if: ${{ !cancelled() && steps.over.outcome == 'success' }}
@@ -65,4 +65,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 12   (Settings' own tests: 51934223260)
+# try 13   (Settings' own tests: 51934223260)
