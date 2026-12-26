@@ -7,6 +7,7 @@
 //!   hearth-move keep | back         in the new Hearth: it starts first from now on | the one from before does again
 //!   hearth-move changed             JSON: every file in people's folders that isn't what it was before the move
 //!   hearth-move restore PERSON/FILE one of those as it was before; the newer one is kept beside it
+//!   hearth-move finish [--state]    a home server's last steps after a move (src/finish.rs; a service runs it) | how far each is, as JSON
 //!   hearth-move status              JSON: is there another Hearth beside this one, and which starts first now
 //!
 //! `run` and `undo` with --only take the one Hearth OS on Debian there is, instead of being told on stdin.
@@ -34,6 +35,11 @@ fn main() {
             println!("{}", moving::status());
             Ok(())
         }
+        Some("finish") if args.iter().any(|a| a == "--state") => {
+            println!("{}", hearth_init::finish::state());
+            Ok(())
+        }
+        Some("finish") => hearth_init::finish::run(),
         Some("changed") => moving::changed().map(|v| println!("{v}")),
         Some("run") => told(&args).and_then(|v| moving::run(&v)).map(|r| println!("result: {r}")),
         Some("undo") => told(&args).and_then(|v| moving::undo(&v)).map(|r| println!("result: {r}")),

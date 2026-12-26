@@ -164,6 +164,8 @@ pub struct Brought {
     home: Option<Elsewhere>,
     /// A home server's own things, and the partition they're on.
     server: Server,
+    /// What it still needs at the first start.
+    finish: Option<Value>,
     dev: String,
     wifi: usize,
     bluetooth: usize,
@@ -302,6 +304,9 @@ impl Brought {
             stage("server", 90.0, "Bringing the home server's own files");
             let top = Open::top(&self.dev, false)?;
             self.server.put(&top.0, data)?;
+        }
+        if let Some(f) = &self.finish {
+            write(&data.join(crate::finish::NOTE.trim_start_matches("/data/")), (f.to_string() + "\n").as_bytes(), 0o644, "root")?;
         }
         let home = self.home.as_ref().ok_or("where the home folders are isn't known")?;
         write(&data.join("system/home.json"), (home.json().to_string() + "\n").as_bytes(), 0o644, "root")
@@ -584,10 +589,16 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                     if let Some(h) = &mut b.home {
                         h.server = Some(SERVER.into());
                     }
+                    let first = b.people[0].name.clone();
+                    let programs = crate::finish::programs(&at.join("home").join(&first), b.server.has("Tailscale"));
+                    v["programs"] = json!(programs);
+                    b.finish = Some(crate::finish::note(&first, &programs));
                     let homes: Vec<PathBuf> = b.people.iter().map(|p| at.join("home").join(&p.name)).collect();
                     let (kept, away) = server_data(&homes);
                     if let (false, Some(l)) = (kept.is_empty(), v["server"].as_array_mut()) {
-                        l.push(json!({"name": "What the server apps keep, as a copy", "bytes": 0, "why": "What they save here isn't on Hearth OS on Debian if you go back, until you keep this one"}));
+                        let bytes: u64 = kept.iter().map(|(h, f)| crate::server::size(&h.join(f)).unwrap_or(0)).sum();
+                        let why = format!("It takes hardly any room at first, and up to {} GB more as it changes. What's saved here isn't on Hearth OS on Debian if you go back", bytes.div_ceil(1_000_000_000));
+                        l.push(json!({"name": "What the server apps keep, as a copy", "bytes": bytes, "why": why}));
                     }
                     stops.extend(away.iter().map(|(f, to)| format!("What the server apps keep ({f}) is on another drive ({to}), and two systems can't share a database.")));
                     sy_more.extend(homes.iter().filter_map(|h| backups_elsewhere(h)));

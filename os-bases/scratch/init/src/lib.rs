@@ -10,6 +10,7 @@ pub mod elf;
 pub mod etc;
 pub mod extras;
 pub mod fetch;
+pub mod finish;
 pub mod files;
 pub mod gpt;
 pub mod gpu;

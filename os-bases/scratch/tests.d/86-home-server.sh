@@ -17,7 +17,7 @@ printf 'tv:x:890:889:Hearth home server person (sharing only):/nonexistent:/usr/
 printf 'hearth-share:x:888:tv\ntv:x:889:\n' > "$sv/add/group"; printf 'tv:!:20100::::::\n' > "$sv/add/shadow"
 printf '[global]\n   workgroup = WORKGROUP\n   passdb backend = tdbsam\n   include = /etc/samba/hearth-home-server.conf\n' > "$sv/etc/samba/smb.conf"
 printf '[Films]\n   path = /var/home/sam/Films\n   valid users = tv\n   force user = sam\n   read only = no\n' > "$sv/etc/samba/hearth-home-server.conf"; touch "$sv/etc/samba/.hearth-home-server-started"
-echo '{"version": 1}' > "$sv/etc/hearth/home-server.json"; echo 'a pretend one' > "$sv/etc/hearth/backup/password"; chmod 600 "$sv/etc/hearth/backup/password"
+echo '{}' > "$sv/etc/hearth/home-server.json"; echo 'a pretend one' > "$sv/etc/hearth/backup/password"; chmod 600 "$sv/etc/hearth/backup/password"
 echo '{"pretend": true}' > "$sv/var/lib/tailscale/tailscaled.state"; chmod 700 "$sv/var/lib/tailscale"; echo '{}' > "$sv/var/lib/hearth/home-server-backups.json"
 # two more drives of the PC's: one Hearth's home server gave a place by its number, one written down by its order
 for n in big mine; do rm -f "$w/$n.img"; truncate -s 2G "$w/$n.img"; mkfs.btrfs -q -L "$n" "$w/$n.img"; done; id="$(sudo blkid -s UUID -o value "$w/big.img")"
@@ -37,6 +37,10 @@ from_stick refused "$pc" refused "$w/look.vars" || fail "looking"; has refused R
 steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /run/look; jq -e '[.systems[0].server[].name] == [\"Shared folders\", \"Settings of the home server\", \"Backups\", \"Tailscale\", \"People who only share: tv\", \"The drive at /var/mnt/Big\", \"What the server apps keep, as a copy\"] and (.systems[0].stays | any(contains(\"/dev/sdb1 at /mnt/Order\")))' /run/look && echo NAMED
   jq -c '($PLAN) + {homeServer: \"try\"}' /run/look > /run/plan; hearth-move run < /run/plan && echo MOVED")
 steps new < <(cat <<'S'
+# (what this Hearth finishes by itself, first of all: no internet here, so the program for backups waits, and the shared folders don't wait for it)
+for _ in $(seq 120); do hearth-move finish --state > /run/fin; jq -e '.steps[] | select(.id == "server" and .state != "getting")' /run/fin >/dev/null && break; sleep 1; done; cat /run/fin; echo
+jq -e '(.steps[] | select(.id == "server")).state == "ready" and (.steps[] | select(.id == "restic")).state == "waits" and ((.steps[] | select(.id == "restic")).why | length) > 5 and (.done | not)' /run/fin >/dev/null || { echo "NOT RIGHT: what finishes by itself"; exit 1; }
+[ -e /data/system/server-finish.json ] && jq -c . /data/system/server-finish.json; for _ in $(seq 40); do pidof smbd >/dev/null && break; sleep 0.5; done; pidof smbd >/dev/null && echo SHARING-BY-ITSELF
 is() { [ "$2" = "$3" ] || { echo "NOT RIGHT: $1 is '$2', not '$3'"; exit 1; }; }
 is "tv" "$(grep '^tv:' /etc/passwd)" 'tv:x:890:889:Hearth home server person (sharing only):/nonexistent:/usr/sbin/nologin'
 is "the group of people" "$(grep '^hearth-share:' /etc/group)" hearth-share:x:888:tv
@@ -55,7 +59,7 @@ is "the passwords' folder" "$(stat -c %a:%u /var/lib/samba/private)" 700:0
 ip link set lo up; for d in /sys/class/net/*; do d="$(basename "$d")"; [ "$d" = lo ] || { ip link set "$d" up; ip addr add 192.0.2.5/24 dev "$d" 2>/dev/null; break; }; done; mkdir -p /run/samba /var/cache/samba /var/log/samba
 testparm -s 2>/dev/null | grep -q '^\[Films\]' || { echo "NOT RIGHT: the shared folder isn't in Samba's settings"; exit 1; }
 pdbedit -L 2>/dev/null | grep -q '^tv:890:' || { echo "NOT RIGHT: Samba doesn't know tv: $(pdbedit -L 2>&1 | tail -3)"; exit 1; }
-pidof smbd >/dev/null || smbd -D; for _ in $(seq 40); do smbclient -N -L 127.0.0.1 >/dev/null 2>&1 && break; sleep 0.5; done
+for _ in $(seq 40); do smbclient -N -L 127.0.0.1 >/dev/null 2>&1 && break; sleep 0.5; done
 is "the film, with tv's password from before" "$(cd /tmp && rm -f film && smbclient //127.0.0.1/Films -U 'tv%words of tv' -c 'get film' >/run/smb 2>&1; cat /tmp/film 2>/dev/null || tail -3 /run/smb)" 'a film'
 smbclient //127.0.0.1/Films -U 'tv%other words' -c ls >/dev/null 2>&1 && { echo "NOT RIGHT: any password opens it"; exit 1; }
 echo SERVER-THERE
@@ -64,11 +68,11 @@ S
 from_stick move "$pc" try "$v" || fail "the move of a home server"; has move NAMED; has move MOVED
 # (its drives in another order than before)
 # shellcheck disable=SC2046
-SECONDS_MOST=900 VARS="$v" "$here/run-disk.sh" "$pc" "$w/new" "$w/new.steps" $(drives mine big) || fail "this Hearth with the home server's things"; has new SERVER-THERE
+SECONDS_MOST=900 VARS="$v" "$here/run-disk.sh" "$pc" "$w/new" "$w/new.steps" $(drives mine big) || fail "this Hearth with the home server's things"; has new SHARING-BY-ITSELF; has new SERVER-THERE
 debian_starts deb1 "$pc" "$v"
 on_big > "$w/big.after"; diff "$w/big.before" "$w/big.after" || fail "something was written to the big drive"
 from_stick undo "$pc" undo "$v" || fail "undoing"; has undo UNDONE
 table "$pc" | diff "$w/table.before" - || fail "the partitions aren't what they were"; table_right "$pc" "after undoing"
 debian_starts deb2 "$pc" "$v"
 rm -f "${w:?}"/{pc,stick,big,mine}.img "${w:?}"/*.steps; sudo rm -rf "${sv:?}"
-echo "a home server moved beside Debian, in a test only (the move still says no to one): a shared folder opened with the password from before, a wrong one refused; people, settings, backups' password, Tailscale's name and a drive's place (by its number, in another order) there with their rights, nothing written on that drive; what a server app keeps is a copy, changed here and not on Debian; Debian's files the same before and after; undone. No server in a container was tried"
+echo "a home server moved beside Debian, in a test only (the move still says no to one): a shared folder opened with the password from before, a wrong one refused; people, settings, backups' password, Tailscale's name and a drive's place (by its number, in another order) there with their rights, nothing written on that drive; what a server app keeps is a copy, changed here and not on Debian; Debian's files the same before and after; its sharing goes on by itself after the move, and what needs the internet waits and says so; undone. No server in a container was tried"
