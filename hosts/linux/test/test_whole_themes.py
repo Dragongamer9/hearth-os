@@ -147,6 +147,18 @@ console.log(JSON.stringify({ one: shown(ids, one).map(x => x.key), three: three[
         b = (D / 'shell/Blocks.qml').read_text()
         self.assertIn('Settings.theme === "macos" ? "MacEdit.qml"', b)
 
+    @unittest.skipUnless(shutil.which('node'), 'node is needed')
+    def test_quick_settings_edited_in_place(self):
+        js = (D / 'shell/quick-themes.js').read_text().replace('.pragma library', '')
+        r = subprocess.run(['node', '-e', js + '''
+const l = ["a", "b", "c"];
+console.log(JSON.stringify([moved(l, "c", 0), moved(l, "a", 9), moved(l, "x", 0), without(l, "b"), without(["a"], "a"), withOne(l, "b"), withOne(l, "d"),
+  rows("macos", null, false, true).slice(-1)[0], rows("macos", null, false, false).slice(-1)[0]]));'''], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(r.stdout), [['c', 'a', 'b'], ['b', 'c', 'a'], ['a', 'b', 'c'], ['a', 'c'], ['a'], ['a', 'b', 'c'], ['a', 'b', 'c', 'd'],
+                                                ['addone', 'edit'], ['edit', 'settings']])
+        q = (D / 'shell/QuickAccess.qml').read_text()
+        self.assertIn('Settings.themeQuick = o', q, 'what you change in one theme stays in that theme')
+
     def test_the_macs_dock(self):
         q = (D / 'shell/Dock.qml').read_text()
         self.assertIn('visible: !dock.shelf && Settings.theme !== "macos"', q, 'the flame is in the menu bar')

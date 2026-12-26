@@ -3,6 +3,17 @@
 // made with Edit is used in every theme, in that theme's shapes. Kept apart from Qt so the tests can run it with node.
 .pragma library
 
+// Changing them in place (each theme keeps its own list: Settings.themeQuick): one moved to where another is, one taken
+// out, one put in at the end. At least one stays.
+function moved(list, id, to) {
+    var l = list.filter(function (x) { return x !== id; });
+    if (l.length === list.length) return list.slice();
+    l.splice(Math.max(0, Math.min(l.length, to)), 0, id);
+    return l;
+}
+function without(list, id) { return list.length > 1 ? list.filter(function (x) { return x !== id; }) : list.slice(); }
+function withOne(list, id) { return list.indexOf(id) >= 0 || list.length >= 16 ? list.slice() : list.concat([id]); }
+
 // tiles: Hearth's set for the theme; cols: how many side by side; head, foot: the buttons above and below them.
 var SETS = {
     windows11: { tiles: ["wifi", "bluetooth", "link", "performance", "night", "access"], cols: 3, head: [], sliders: ["brightness", "volume"], foot: ["edit", "settings"] },
@@ -23,7 +34,7 @@ function tiles(theme, own) {
     return l.slice(0, 16);
 }
 // The rows the arrows walk: the Mac's first three tiles are one card down its left side, the others beside them.
-function rows(theme, own, media) {
+function rows(theme, own, media, arranging) {
     var s = setOf(theme), t = tiles(theme, own), out = [];
     if (s.head.length) out.push(s.head.slice());
     var tileRows = [];
@@ -39,7 +50,7 @@ function rows(theme, own, media) {
     var slides = s.sliders.map(function (x) { return [x]; });
     out = theme === "gnome" ? out.concat(slides, tileRows) : out.concat(tileRows, slides);
     if (media) out.push(["media"]);
-    if (s.foot.length) out.push(s.foot.slice());
+    if (arranging) out.push(["addone", "edit"]); else if (s.foot.length) out.push(s.foot.slice());
     return out;
 }
-if (typeof module !== "undefined") module.exports = { SETS: SETS, EXTRA: EXTRA, tiles: tiles, rows: rows };
+if (typeof module !== "undefined") module.exports = { moved: moved, without: without, withOne: withOne, SETS: SETS, EXTRA: EXTRA, tiles: tiles, rows: rows };

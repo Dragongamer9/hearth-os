@@ -16,13 +16,32 @@ Item {
     readonly property bool gnome: theme === "gnome"
     readonly property bool kde: theme === "plasma"
     readonly property var set: T.setOf(theme)
-    readonly property var tiles: T.tiles(theme, q ? q.ownIds : null)
+    readonly property var tiles: T.tiles(theme, q ? q.themeIds : null)
     readonly property bool atTop: DeskState.barEdge !== "bottom" || DeskState.classicBar
     readonly property int pad: mac ? 13 : kde ? 13 : gnome ? 20 : 22
     // what Firebox blurs behind it
     readonly property var glassShapes: [{ item: sheet, radius: sheet.rad }].concat(win && media.has ? [{ item: mediaSheet, radius: mediaSheet.rad }] : [])
     function info(id) { return T.EXTRA[id] || Q.info(id) || { name: id, icon: "tune" }; }
     function lit(id) { return q.current === id; }
+    // ---- Edit, in place: a minus on each button, drag them about, Add a control and Done along the foot
+    readonly property bool arranging: !!q && q.arranging
+    property var spots: []                     // the buttons as they're drawn now
+    property string dragId: ""
+    component Spot: Item {
+        id: spot
+        property string cid: ""
+        anchors.fill: parent
+        z: 5
+        Component.onCompleted: th.spots = th.spots.concat([spot])
+        Component.onDestruction: th.spots = th.spots.filter(x => x !== spot)
+        Rectangle { visible: th.arranging && (th.dragId === spot.cid || th.q.lifted === spot.cid); anchors { fill: parent; margins: -4 } radius: 14; color: "transparent"; border.width: 2; border.color: Theme.accent }
+        Rectangle {
+            visible: th.arranging
+            x: -7; y: -7; width: 22; height: 22; radius: 11; color: "white"; border.width: 1; border.color: "#30000000"
+            Accessible.role: Accessible.Button; Accessible.name: "Take out " + th.info(spot.cid).name
+            Rectangle { anchors.centerIn: parent; width: 9; height: 2; radius: 1; color: "#1c1c1e" }
+        }
+    }
 
     component Sheet: Rectangle {
         property real rad: th.gnome ? 34 : th.mac ? 20 : 9
@@ -129,6 +148,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: th.info(wt.cid).name + ", " + (wt.st.d || "")
             Icon { anchors.centerIn: parent; name: th.info(wt.cid).icon; size: 20; color: wt.st.lit ? Theme.accentInk : Theme.text }
+            Spot { cid: wt.cid }
             Ring { cid: wt.cid }
             Press { id: wma; anchors.fill: parent; cid: wt.cid }
         }
@@ -152,6 +172,7 @@ Item {
             Icon { anchors.horizontalCenter: parent.horizontalCenter; name: th.info(kt.cid).icon; size: 23; color: Theme.text }
             Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: kt.cid === "wifi" ? "Networks" : th.info(kt.cid).name; color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
         }
+        Spot { cid: kt.cid }
         Ring { cid: kt.cid }
         Press { id: kma; anchors.fill: parent; cid: kt.cid }
     }
@@ -185,6 +206,7 @@ Item {
             Icon { anchors.centerIn: parent; name: "chev"; size: 15; color: gp.ink }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: th.q.list(gp.cid) }
         }
+        Spot { cid: gp.cid }
         Ring { cid: gp.cid }
     }
     component MacRow: Item {
@@ -212,6 +234,7 @@ Item {
             }
         }
         Press { anchors.fill: parent; cid: mr.cid }
+        Spot { cid: mr.cid }
     }
     component MacCard: Rectangle {
         radius: 13; color: Theme.tile
@@ -235,18 +258,41 @@ Item {
         color: th.win ? "transparent" : Theme.tile
     }
 
+    Rectangle { visible: th.arranging; anchors { fill: sheet; margins: -6 } radius: sheet.radius + 6; color: "transparent"; border.width: 3; border.color: Theme.accent }
     Sheet {
         id: sheet
         width: Math.min(th.width - 24, th.kde ? 420 : th.gnome ? 424 : th.mac ? 348 : 358)
         height: Math.min(th.height - DeskState.topInset - DeskState.bottomInset - 24, col.implicitHeight + th.pad * 2)
         x: DeskState.barEdge === "left" ? DeskState.leftInset + 12 : th.width - width - 12 - DeskState.rightInset
         y: th.atTop ? DeskState.topInset + 10 : th.height - DeskState.bottomInset - height - 12
-        clip: true
         Flickable {
             anchors { fill: parent; margins: th.pad }
             contentHeight: col.implicitHeight
-            interactive: contentHeight > height + 1
-            clip: interactive
+            interactive: contentHeight > height + 1 && th.dragId === ""
+            clip: contentHeight > height + 1
+            // Edit: one place takes every press on the buttons (they're drawn again as they make room, so it can't be theirs)
+            MouseArea {
+                z: 9
+                width: parent.width; height: col.implicitHeight
+                enabled: th.arranging; visible: enabled
+                preventStealing: th.dragId !== ""
+                cursorShape: th.dragId !== "" ? Qt.ClosedHandCursor : Qt.ArrowCursor
+                function under(x, y, grow) { return th.spots.find(p => { const q = mapToItem(p, x, y); return p.visible && q.x >= -grow && q.y >= -grow && q.x <= p.width && q.y <= p.height; }) || null; }
+                onPressed: m => {
+                    const p = under(m.x, m.y, 9);
+                    if (!p) { m.accepted = false; return; }
+                    const q = mapToItem(p, m.x, m.y);
+                    if (q.x < 17 && q.y < 17) { th.q.tileOut(p.cid); return; }
+                    th.dragId = p.cid;
+                }
+                onPositionChanged: m => {
+                    if (th.dragId === "") return;
+                    const p = under(m.x, m.y, 0);
+                    if (p && p.cid !== th.dragId) th.q.tileTo(th.dragId, th.tiles.indexOf(p.cid));
+                }
+                onReleased: th.dragId = ""
+                onCanceled: th.dragId = ""
+            }
             ColumnLayout {
                 id: col
                 width: parent.width
@@ -337,13 +383,35 @@ Item {
                 // ---- the foot: the battery, Edit and Settings
                 Rectangle { visible: th.win; Layout.fillWidth: true; Layout.leftMargin: -th.pad; Layout.rightMargin: -th.pad; Layout.bottomMargin: -12; implicitHeight: 1; color: Theme.line }
                 RowLayout {
-                    visible: th.set.foot.length > 0
+                    visible: th.set.foot.length > 0 && !th.arranging
                     Layout.fillWidth: true
                     Layout.bottomMargin: th.win ? -12 : 0
                     Icon { visible: th.win && th.q.hasBatt; name: "batt"; size: 18; color: Theme.text }
                     Text { visible: th.win && th.q.hasBatt; text: th.q.battLine; color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
                     Item { Layout.fillWidth: true }
                     Repeater { model: th.set.foot; delegate: IconBtn { required property string modelData; cid: modelData } }
+                }
+                RowLayout {
+                    visible: th.arranging
+                    Layout.fillWidth: true
+                    Rectangle {
+                        id: addB
+                        implicitWidth: addR.implicitWidth + 20; implicitHeight: 32; radius: Theme.r(8); color: addMa.containsMouse ? Theme.panel3 : "transparent"
+                        Accessible.role: Accessible.Button; Accessible.name: "Add a control"
+                        Row { id: addR; anchors.centerIn: parent; spacing: 10
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: "plus"; size: 17; color: Theme.text }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "Add a control"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold } }
+                        Ring { cid: "addone" }
+                        MouseArea { id: addMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: th.q.addTile(addB) }
+                    }
+                    Item { Layout.fillWidth: true }
+                    Rectangle {
+                        implicitWidth: 70; implicitHeight: 31; radius: Theme.r(9); color: Theme.accent
+                        Accessible.role: Accessible.Button; Accessible.name: "Done"
+                        Text { anchors.centerIn: parent; text: "Done"; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+                        Ring { cid: "edit" }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: th.q.activate("edit") }
+                    }
                 }
             }
         }

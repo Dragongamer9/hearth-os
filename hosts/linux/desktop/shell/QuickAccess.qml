@@ -52,7 +52,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
 
-    onShownChanged: if (shown) { closingNow = false; morph.open(); refresh(); r = 1; c = 0; menu = ""; keysUsed = false; keys.forceActiveFocus(); }   // (also when Pad.qml or the edge swipe set shown)
+    onShownChanged: if (shown) { closingNow = false; arranging = false; lifted = ""; morph.open(); refresh(); r = 1; c = 0; menu = ""; keysUsed = false; keys.forceActiveFocus(); }   // (also when Pad.qml or the edge swipe set shown)
 
     // A handheld (hand-4): a tall sheet, ✎ Edit in the header and Game Mode, Settings, Power along the bottom.
     readonly property bool compact: Theme.handheld || (height <= 820 && width <= 1300)
@@ -76,6 +76,24 @@ PanelWindow {
     // handheld's tall sheet, are Hearth's own in every theme
     readonly property bool themed: Theme.whole && !editing && !compact && themedLoader.status !== Loader.Error
     readonly property var ownIds: picked.from === "hearth" ? null : visibleList.map(x => x.id)
+    // Edit in a whole theme: in place, in that theme's own shapes; what you change there stays in that theme
+    property bool arranging: false
+    property string lifted: ""             // the button picked up with the keys
+    readonly property var themeIds: { const l = (Settings.themeQuick || {})[Settings.theme]; return Array.isArray(l) && l.length ? l.filter(x => typeof x === "string" && (Q.info(x) || QT.EXTRA[x])) : ownIds; }
+    readonly property var themeTiles: QT.tiles(Settings.theme, themeIds)
+    onThemedChanged: if (!themed) { arranging = false; lifted = ""; }
+    function keepTiles(l) { const o = Object.assign({}, Settings.themeQuick || {}); if (l) o[Settings.theme] = l; else delete o[Settings.theme]; Settings.themeQuick = o; }
+    function tileOut(id) { if (themeTiles.length < 2) { SettingsNav.toast("One button always stays"); return; } keepTiles(QT.without(themeTiles, id)); if (lifted === id) lifted = ""; }
+    function tileTo(id, i) { const l = QT.moved(themeTiles, id, i); if (JSON.stringify(l) !== JSON.stringify(themeTiles)) keepTiles(l); }
+    function addTile(item) {
+        const p = item ? item.mapToItem(null, 0, 0) : Qt.point(width - 330, height / 2), now = themeTiles;
+        const l = Q.CONTROLS.concat(Object.keys(QT.EXTRA).map(k => ({ id: k, name: QT.EXTRA[k].name, icon: QT.EXTRA[k].icon })))
+            .filter(g => now.indexOf(g.id) < 0 && ["volume", "brightness", "media"].indexOf(g.id) < 0 && (!Q.info(g.id) || !Q.info(g.id).device || has(g.id)))
+            .map(g => ({ label: g.name, icon: g.icon, run: () => keepTiles(QT.withOne(themeTiles, g.id)) }));
+        if (!DeskState.popMenu) return;
+        const own = Array.isArray((Settings.themeQuick || {})[Settings.theme]);
+        DeskState.popMenu.popup(screen, p.x, p.y, { title: "Add a control", above: p.y > height / 2 }, l.concat(own ? [{ separator: true }, { label: "Put back this theme's own", icon: "undo", run: () => keepTiles(null) }] : []));
+    }
     function has(id) { return id === "tdp" ? tdp.supported : id === "fan" ? fanKey !== "" : true; }
 
     function startEdit() {
@@ -396,6 +414,8 @@ PanelWindow {
     }
     function activate(id) {
         if (editing) { if (Q.info(id)) picked2 = id; else header(id); return; }
+        if (arranging && id !== "edit" && id !== "addone") { if (themeTiles.indexOf(id) >= 0) lifted = lifted === id ? "" : id; return; }
+        if (id === "addone") { addTile(null); return; }
         const s = stateOf(id);
         if (s.why) { SettingsNav.toast(s.why); return; }
         switch (id) {
@@ -435,7 +455,7 @@ PanelWindow {
     function header(id) {
         switch (id) {
         case "roomchip": menu = menu === "rooms" ? "" : "rooms"; break;
-        case "edit": if (editing) finishEdit(); else startEdit(); break;
+        case "edit": if (themed) { arranging = !arranging; lifted = ""; } else if (editing) finishEdit(); else startEdit(); break;
         case "undo": undo(); break;
         case "redo": redo(); break;
         case "settings": case "allsettings": close(); root.settingsRequested(); break;
@@ -464,7 +484,7 @@ PanelWindow {
     readonly property var headRow: editing ? ["roomchip", "undo", "redo", "edit"] : compact ? ["roomchip", "edit"] : ["roomchip", "edit", "settings", "lock", "power"]
     readonly property var footRow: editing ? [] : compact ? ["gmbig", "settings", "power"] : (profile !== "" ? ["perf", "allsettings"] : ["allsettings"])
     readonly property var navRows: {
-        if (themed) return QT.rows(Settings.theme, ownIds, mediaOn);
+        if (themed) return QT.rows(Settings.theme, themeIds, mediaOn, arranging);
         const g = [headRow].concat(Q.rows(placed));
         if (!compact && !editing && setList.some(x => x.id === "volume") && sinks.length > 1) {
             for (const row of g) if (row.length === 1 && row[0] === "volume") row.push("speakers");
@@ -508,15 +528,26 @@ PanelWindow {
                 if (k === Qt.Key_Escape && root.holding) { root.holding = false; return; }
                 if (k === Qt.Key_Z && shift && (event.modifiers & Qt.ControlModifier) || k === Qt.Key_Y && (event.modifiers & Qt.ControlModifier)) { root.redo(); return; }
             }
+            if (root.arranging && root.lifted !== "") {   // picked up: the arrows move it, and the ring goes with it
+                const s = { [Qt.Key_Up]: -QT.setOf(Settings.theme).cols, [Qt.Key_Down]: QT.setOf(Settings.theme).cols, [Qt.Key_Left]: -1, [Qt.Key_Right]: 1 }[event.key];
+                if (s) {
+                    const id = root.lifted, l = root.themeTiles;
+                    root.tileTo(id, Math.max(0, Math.min(l.length - 1, l.indexOf(id) + s)));
+                    const nr = root.navRows.findIndex(x => x.indexOf(id) >= 0);
+                    if (nr >= 0) { root.r = nr; root.c = root.navRows[nr].indexOf(id); }
+                    event.accepted = true; return;
+                }
+            }
             switch (event.key) {
             case Qt.Key_Up: root.move(-1, 0); break;
             case Qt.Key_Down: root.move(1, 0); break;
             case Qt.Key_Left: root.move(0, -1); break;
             case Qt.Key_Right: root.move(0, 1); break;
             case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.activate(root.at_); break;
-            case Qt.Key_Escape: if (root.editing) root.finishEdit(); else root.close(); break;
+            case Qt.Key_Escape: if (root.lifted !== "") root.lifted = ""; else if (root.arranging) root.arranging = false; else if (root.editing) root.finishEdit(); else root.close(); break;
             case Qt.Key_Menu: case Qt.Key_Delete:
-                if (root.editing) root.takeOut(root.at_);
+                if (root.arranging) { if (root.themeTiles.indexOf(root.at_) >= 0) root.tileOut(root.at_); }
+                else if (root.editing) root.takeOut(root.at_);
                 else if (root.at_ === "volume") root.header("speakers");
                 else root.list(root.at_);
                 break;

@@ -858,7 +858,7 @@ ShellRoot {
     IpcHandler {
         target: "quick"
         function toggle(): void { quick.toggle(); }
-        function edit(): void { quick.openIt(); quick.startEdit(); }   // Settings › Desktop layout
+        function edit(): void { quick.openIt(); if (quick.themed) quick.arranging = true; else quick.startEdit(); }   // Settings › Desktop layout
     }
     IpcHandler {
         target: "keyboard"

@@ -566,7 +566,7 @@ fn name_of(key: &str) -> String {
 
 /// The changes worth showing (settings-changes.js HIDDEN: keys that change with another one).
 fn shown_changes(h: &Value) -> Vec<&Value> {
-    let hidden = ["accentFrom", "wallSwatches", "menuTiles", "startMenu", "nightLat", "nightLon"];
+    let hidden = ["accentFrom", "wallSwatches", "menuTiles", "startMenu", "themeQuick", "nightLat", "nightLon"];
     kit::arr(h, "").iter().filter(|c| c.is_object() && !hidden.contains(&kit::s(c, "key").as_str())).collect()
 }
 

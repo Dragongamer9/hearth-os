@@ -122,7 +122,7 @@ PY
       sleep 2; ipc launcher toggle; sleep 3; shot "themes-14-$t-folder"; ipc launcher toggle; sleep 1
     fi
     [ "$t" = windows11 ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc snap toggle; sleep 2; shot "themes-9-$t-snap"; ipc snap toggle; pkill -x foot; sleep 1; }
-    ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1
+    ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1; ipc quick edit; sleep 3; shot "themes-17-$t-quick-edit"; ipc quick toggle; sleep 1
     case "$t" in windows11 | plasma) m=bar ;; macos) m=dock ;; *) m=desktop ;; esac
     note "$t menu: $(timeout 20 quickshell ipc -p "$SH" call thememenu popup "$m" 2>&1 | tail -1)"; sleep 2; shot "themes-13-$t-rightclick"; ipc thememenu hide; sleep 1
     if [ "$t" = macos ]; then   # the widget gallery, one on its way to the desktop, and one taken back

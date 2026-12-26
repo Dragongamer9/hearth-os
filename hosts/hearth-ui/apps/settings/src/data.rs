@@ -639,7 +639,7 @@ pub fn changes(v: &Value) -> Vec<Change> {
     v.as_array()
         .map(|a| {
             a.iter()
-                .filter(|c| !matches!(c.get("key").and_then(Value::as_str), Some("accentFrom" | "wallSwatches" | "menuTiles" | "startMenu" | "nightLat" | "nightLon")))
+                .filter(|c| !matches!(c.get("key").and_then(Value::as_str), Some("accentFrom" | "wallSwatches" | "menuTiles" | "startMenu" | "themeQuick" | "nightLat" | "nightLon")))
                 .map(|c| Change {
                     id: c.get("id").and_then(Value::as_i64).unwrap_or(0),
                     key: c.get("key").and_then(Value::as_str).unwrap_or("").to_string(),
