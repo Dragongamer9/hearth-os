@@ -209,8 +209,10 @@ def grow(how, way, after):
         code, said = sh('btrfs filesystem resize +512M %s && btrfs filesystem sync %s' % (AT, AT), False)
         if not code:
             try:
+                # Folders: they need records only. (A file, however tiny, first gets room for what's in it: it took the whole step for files.)
                 for i in range(200):
-                    small(1000)('%s/.room-%d' % (AT, i))
+                    os.mkdir('%s/.room-%d' % (AT, i))
+                    os.rmdir('%s/.room-%d' % (AT, i))
                 os.sync()
                 say('  the first step: %s' % told(usage()))
             except OSError as e:
@@ -221,7 +223,7 @@ def grow(how, way, after):
                 big(1 << 20, True)(AT + '/.room-files')
             except OSError as e:
                 wrong('%s, %s: the second step gave no room for files: %s' % (how, way, e))
-            sh('rm -f %s/.room-*' % AT)
+            os.remove(AT + '/.room-files')
             os.sync()
     if code:
         wrong('%s, %s: IT DOES NOT GROW: %s' % (how, way, said))
