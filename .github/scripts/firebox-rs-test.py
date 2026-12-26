@@ -21,6 +21,7 @@ import subprocess
 import sys
 import time
 import traceback
+import zlib
 import xml.etree.ElementTree as ET
 
 OUT = sys.argv[1]
@@ -187,6 +188,14 @@ class Picture:
                 z = row.rfind(want, 0, z + 2)
             x1, y1, x2, y2 = min(x1, a // 3), min(y1, y), max(x2, z // 3), y
         return [x1, y1, x2 - x1 + 1, y2 - y1 + 1] if x2 >= 0 else None
+
+    def save_png(self, path):
+        line = self.w * 3
+        rows = b''.join(b'\0' + self.px[y * line:(y + 1) * line] for y in range(self.h))
+        part = lambda kind, body: struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
+        with open(path, 'wb') as f:
+            f.write(b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', self.w, self.h, 8, 2, 0, 0, 0))
+                    + part(b'IDAT', zlib.compress(rows, 6)) + part(b'IEND', b''))
 
     def apart(self, other):
         """How much two pictures differ: the share of pixels off by more than 24 of 255 in some color"""
@@ -698,6 +707,10 @@ def main():
     compare(*sides)
     with open(OUT + '/states.json', 'w') as f:
         json.dump({s.name: s.states for s in sides}, f, indent=1)
+    for f in sorted(os.listdir(OUT)):
+        if f.endswith('.ppm'):
+            Picture(OUT + '/' + f).save_png(OUT + '/' + f[:-4] + '.png')
+            os.unlink(OUT + '/' + f)
     good = sum(1 for r in results if r[0])
     with open(OUT + '/results.txt', 'a') as f:
         f.write('%d of %d checks pass\n' % (good, len(results)))

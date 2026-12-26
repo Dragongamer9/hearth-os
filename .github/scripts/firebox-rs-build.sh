@@ -10,7 +10,7 @@ part_tools libudev-dev libseat-dev libinput-dev libgbm-dev libdrm-dev libegl-dev
   libpixman-1-dev libxkbcommon-dev git python3 fonts-inter fonts-dejavu-core xkb-data binutils
 export CARGO_TARGET_DIR=/tmp/w/target
 [ -d /cache ] && { mkdir -p /cache/cargo /cache/target; export CARGO_TARGET_DIR=/cache/target; ln -sfn /cache/cargo/registry "$CARGO_HOME/registry"; mkdir -p /cache/cargo/registry; }
-work=$(mktemp -d); cp -a "$src/hosts/firebox-rs/." "$work/"; cd "$work" || exit 1
+work=$(mktemp -d); cp -rL "$src/hosts/firebox-rs/." "$work/"; cd "$work" || exit 1
 mkdir -p "$out/build"; export CARGO_TERM_COLOR=never
 # a Cargo.lock in the crate is kept to; without one, the one made here is handed out to be put in
 locked=(); [ -f Cargo.lock ] && locked=(--locked)

@@ -31,6 +31,7 @@ jobs:
         with:
           sparse-checkout: |
             hosts/firebox-rs
+            hosts/linux/desktop/labwc
             .github/scripts
       - uses: actions/cache@v4
         with:
@@ -104,14 +105,13 @@ jobs:
         shell: bash
         run: |
           set +e +o pipefail
-          sudo apt-get install -y -qq netpbm "linux-modules-extra-$(uname -r)" >/dev/null 2>&1
+          sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1
           sudo modprobe vkms; sudo modprobe vgem
           chmod +x fb/*; mkdir -p shots
           sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb:ro" -v "$PWD/shots:/shots" -v "$PWD/.github/scripts:/scripts:ro" \
             -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/hosts/firebox/hearth:/demos:ro" --user root --entrypoint python3 \
             ghcr.io/dragongamer9/hearth-peppermint:testing -B /scripts/firebox-rs-test.py /shots; code=$?
           sudo chown -R "$(id -u)" shots
-          (cd shots && for f in *.ppm; do [ -f "$f" ] || continue; pnmtopng -compression 9 "$f" > "${f%.ppm}.png" 2>/dev/null; rm -f "$f"; done)
           echo "::notice title=Side by side::$(tail -1 shots/results.txt)"
           grep '^FAIL' shots/results.txt | head -9 | while read -r l; do echo "::error title=Side by side::$l"; done
           exit $code
