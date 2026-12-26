@@ -18,6 +18,7 @@ rest      left alone (REST_HOURS): memory and the processor over time"""
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
