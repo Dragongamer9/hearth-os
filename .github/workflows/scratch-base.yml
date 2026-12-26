@@ -296,7 +296,7 @@ jobs:
           fail=0
           for n in $TESTS; do t=os-bases/scratch/tests.d/$n.sh
             if timeout 7200 bash "$t" out > "test-$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "test-$n.log" | cut -c1-400)"
-            else fail=1; echo "::group::$n, all of its log"; tail -c 200000 "test-$n.log" | sed 's/^::/ ::/'; echo "::endgroup::"; tail -40 "test-$n.log" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
+            else fail=1; grep -aE 'WRONG|^BAD|Traceback|wrong:' "test-$n.log" | cut -c1-500 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; echo "::group::$n, all of its log"; tail -c 200000 "test-$n.log" | sed 's/^::/ ::/'; echo "::endgroup::"; tail -40 "test-$n.log" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
           done; exit $fail
       - name: The pictures, on the draft release hearth-scratch-pictures
         if: ${{ !cancelled() }}
