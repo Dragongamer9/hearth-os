@@ -184,7 +184,9 @@ PanelWindow {
         function close(): void { w.next(); }
         function state(): string {
             const f = w.buttons(card).find(b => b.activeFocus);
-            return JSON.stringify({ page: w.page, focus: f ? f.text : "", buttons: w.buttons(card).filter(b => b.off === "").map(b => b.text), error: move.error, going: move.going, busy: move.busy,
+            return JSON.stringify({ page: w.page, focus: f ? f.text : "", buttons: w.buttons(card).filter(b => b.off === "").map(b => b.text),
+                // (where each is, as a part of the screen: for a test's pretend finger)
+                spots: w.buttons(card).map(b => { const p = b.mapToItem(null, b.width / 2, b.height / 2); return [b.text, p.x / w.width, p.y / w.height]; }), error: move.error, going: move.going, busy: move.busy,
                 there: move.there, server: move.server, kept: move.kept, lines: lines.lines.map(l => l.title), link: !!lines.login, said: lines.said, fit: card.fit, w: w.width, h: w.height, ch: card.height });
         }
     }

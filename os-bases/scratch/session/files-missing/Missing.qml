@@ -178,7 +178,7 @@ Item {
     }
     IpcHandler {
         target: "missing"
-        function state(): string { return JSON.stringify({ at: root.at, why: root.why, error: root.error, busy: root.busy, fits: card.y >= 0 && card.y + card.height <= root.height && card.y + card.height <= off.y + (card.x + card.width < off.x ? 9999 : 0), w: root.width, h: root.height }); }
+        function state(): string { return JSON.stringify({ at: root.at, spots: root.picks.map(b => { const p = b.mapToItem(null, b.width / 2, b.height / 2); return [b.text, p.x / root.width, p.y / root.height]; }), why: root.why, error: root.error, busy: root.busy, fits: card.y >= 0 && card.y + card.height <= root.height && card.y + card.height <= off.y + (card.x + card.width < off.x ? 9999 : 0), w: root.width, h: root.height }); }
         function key(k: string): void { if (k === "a") root.press(root.at); else root.at = Math.max(0, Math.min(2, root.at + (k === "right" || k === "down" ? 1 : -1))); }
     }
 }
