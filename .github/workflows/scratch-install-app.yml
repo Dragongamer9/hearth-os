@@ -4,11 +4,11 @@ name: Hearth from scratch, the installer's screens
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
     paths: ['os-bases/scratch/install/app/**', '.github/workflows/scratch-install-app.yml']
 # write: the pictures go to the draft release hearth-scratch-pictures, as scratch-base.yml's do (never a release)
 permissions: { contents: write }
-concurrency: { group: scratch-install-app, cancel-in-progress: true }
+concurrency: { group: "scratch-install-app-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   app:
     runs-on: ubuntu-24.04

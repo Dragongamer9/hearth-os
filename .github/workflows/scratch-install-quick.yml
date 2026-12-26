@@ -4,10 +4,10 @@ name: Hearth from scratch, start-up and installer (quick)
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
     paths: ['os-bases/scratch/init/**', 'os-bases/scratch/state/**', 'os-bases/scratch/boot/**', '.github/workflows/scratch-install-quick.yml']
 permissions: { contents: read }
-concurrency: { group: scratch-install-quick, cancel-in-progress: true }
+concurrency: { group: "scratch-install-quick-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   rust:
     runs-on: ubuntu-24.04
