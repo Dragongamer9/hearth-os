@@ -27,10 +27,6 @@ cp -a "$sys/etc/sane.d/." "$root/etc/sane.d/"
 sed -i -E 's/^(test|net|escl|v4l|pint|dc210|dc240|dc25)$/#\1/' "$root/etc/sane.d/dll.conf"; if grep -qE '^(test|net)$' "$root/etc/sane.d/dll.conf"; then echo "error: SANE's list of drivers changed"; exit 1; fi
 cp "$sys/usr/share/hearth-sane/60-hearth-scanners.rules" "$root/usr/lib/udev/rules.d/"
 pr_size "scanners (SANE)"
-# Recorder's best way to record: straight from the graphics card, with the last minutes kept for instant replay. Its small helper reads the
-# screen from the kernel, which takes a right of its own (CAP_SYS_ADMIN, as on Debian); without it, it asks for a password each time.
-pr_bin gpu-screen-recorder gsr-kms-server; setcap cap_sys_admin+ep "$root/bin/gsr-kms-server"
-pr_size "recording from the graphics card"
 # What you install for yourself in ~/.local/bin is found by its name, in every terminal.
 install -Dm644 "$here/../../os/system_files/etc/profile.d/hearth-local-bin.sh" "$root/etc/profile.d/hearth-local-bin.sh"
 grep -qs hearth-local-bin "$root/etc/bash.bashrc" || printf '%s\n' '[ -r /etc/profile.d/hearth-local-bin.sh ] && . /etc/profile.d/hearth-local-bin.sh' >> "$root/etc/bash.bashrc"

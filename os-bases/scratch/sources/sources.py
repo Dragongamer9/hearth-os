@@ -52,7 +52,7 @@ def parts():
     lists = ['recipes/list'] + sorted('recipes/list.d/' + f for f in os.listdir(os.path.join(S, 'recipes/list.d')) if f.endswith('.list')) + ['apps/webkit.list']
     for l in lists:
         out += [Part(*w[:4]) for w in rows(l) if len(w) > 4]
-    out += [Part(*w[:4]) for w in rows('session/sources.list') + rows('parity/rust.list')]
+    out += [Part(*w[:4]) for w in rows('session/sources.list') + rows('parity/source.list')]
     for l in ('devices/handheld.list', 'parity/remap.list'):
         for f, sha, url in (w[:3] for w in rows(l)):
             n, v = re.match(r'(.+?)-(\d[\w.]*?)(?:-py|\.tar)', f).groups()

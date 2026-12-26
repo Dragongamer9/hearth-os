@@ -7,6 +7,8 @@ rm -f "$sys"/usr/lib/*.la
 CC="$out/bin/hearth-gcc" CXX="$out/bin/hearth-g++" CC_FOR_BUILD=gcc CFLAGS="-O2 -ffile-prefix-map=$PWD=/usr/src" ./configure --host="$T" --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libexecdir=/usr/libexec \
   --disable-static --enable-shared --disable-locking --disable-nls --with-usb --without-snmp --without-gphoto2 --without-v4l --without-avahi --without-poppler-glib --without-libcurl > configure.log 2>&1 \
   || { echo "error: $name's configure failed:"; tail -30 configure.log; exit 1; }
+# (libtool writes this machine's folder of the C++ library into the drivers made with C++)
+sed -i -E 's/^(hardcode_libdir_flag_spec|runpath_var)=.*/\1=""/' libtool
 for d in lib include sanei backend frontend; do   # (not its papers: they're made by a program built for Hearth, which this machine doesn't start)
   if [ -f "$d/Makefile" ] && ! make -C "$d" -j"$jobs" > make.log 2>&1; then echo "error: $name's $d didn't build:"; grep -E -A8 'error:|Error [0-9]|undefined reference|cannot find' make.log | head -60; exit 1; fi
 done

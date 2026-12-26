@@ -1,6 +1,6 @@
 # LACT (MIT), a graphics card's fans, power and clocks: only its helper, without its window, since Task Manager's Tuning page talks to it
 # (hearth-gputune). Off until somebody changes something there, with a password. After 58-programs. Sourced by build.sh.
-read -r _ tu_v tu_u tu_s < <(grep '^lact ' "$here/parity/rust.list")
+read -r _ tu_v tu_u tu_s < <(grep '^lact ' "$here/parity/source.list")
 if [ ! -x "$sys/usr/bin/lact" ] || [ "$(cat "$sys/.built-lact-by-part" 2>/dev/null)" != "$tu_v $tu_s" ]; then
   mkdir -p "$out/downloads"; f="$out/downloads/lact-$tu_v.tar.gz"; [ -f "$f" ] || curl -fsSL --retry 5 --retry-all-errors -o "$f" "$tu_u"
   echo "$tu_s  $f" | sha256sum -c --quiet - || { echo "error: LACT isn't what was recorded"; exit 1; }
