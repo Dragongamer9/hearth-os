@@ -1,0 +1,89 @@
+couldn't install linux-modules-extra-7.0.0-1018-aws: E: Unable to locate package linux-modules-extra-7.0.0-1018-aws
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1018-aws'
+[===========================================================|] 39515/39515 100%
+made life.img (slot b: empty)
+[  16 s] ok    it starts
+[  16 s] ok    the first start's page
+[  34 s] ok    the desktop is up
+[  48 s] QEMU has no picture of this card (/hearth-scratch-day-wifiwrong-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-wifiwrong-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  59 s] picture hearth-scratch-day-wifiwrong-01-desktop.png (346 different colours looked at, 3221 dots of red); on it: 2:02 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[  60 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  71 s] picture pages/list.png (346 different colours looked at, 3221 dots of red); on it: 2:03 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[  87 s] picture pages/list.png (346 different colours looked at, 3221 dots of red); on it: 2:03 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[ 101 s] picture pages/list.png (152 different colours looked at, 433 dots of red); on it: 2:03 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / 2:03PM Sat 26 Dec @ GS Desk ~ ‘HE Welcome & Tips Foun Aa o x Welcome & Tips Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @ 
+[ 109 s] ok    (a pretend access point)
+[ 133 s] picture pages/list.png (290 different colours looked at, 1311 dots of red); on it: 2:04 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Bluetooth & devices Networks nearby Network & internet No networks found. Look again in a moment. Personalization Add a hidden network Apps A network that doesn't show its name: type it and its password Accounts Time & language iS Look again Gaming & Game Mode Accessibility More network settings Privacy & security Tailscale % ~ Updates Reach your devices from anywhere, privately Hearth VPN & Your devices Gg WireGuard and OpenVPN from their file, IPsec
+[ 151 s] picture pages/list.png (289 different colours looked at, 1311 dots of red); on it: 2:04 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Bluetooth & devices Networks nearby Network & internet No networks found. Look again in a moment. Personalization Add a hidden network Apps A network that doesn't show its name: type it and its password Accounts Time & language iS Look again Gaming & Game Mode Accessibility More network settings Privacy & security Tailscale % ~ Updates Reach your devices from anywhere, privately Hearth VPN & Your devices Gg WireGuard and OpenVPN from their file, IPsec
+[ 169 s] picture pages/list.png (287 different colours looked at, 1311 dots of red); on it: 2:04 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth ea) Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Bluetooth & devices Networks nearby Network & internet Hearth Test J = ie) Personalization Secured Apps Add a hidden network Accounts A network that doesn't show its name: type it and its password Time & language Gaming & Game Mode iS Look again Accessibility Privacy & security More network settings Updates » Tailscale Hearth S Reach your devices from anywhere, privately & Your devices TO RNaenantea wala ime) VPN (@) Select Back @) Find a setting @®) Pick a PC Previous
+[ 170 s] ok    Settings lists the network
+[ 185 s] picture pages/list.png (287 different colours looked at, 1311 dots of red); on it: 2:05PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth ea) Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Bluetooth & devices Networks nearby Network & internet Hearth Test J = ie) Personalization Secured Apps Password for Hearth Test Connect Accounts Time & language Add a hidden network Gaming & Game Mode A network that doesn't show its name: type it and its password Accessibility Privacy & security iS Look again Updates Hearth More network settings & Your devices » Tailscale TO RNaenantea wala Reach your devices from anywhere, privately (@) Select Back @) Find a setting )
+[ 186 s] ok    it asks for the password
+[ 249 s] it gave up after 60 s
+[ 263 s] picture hearth-scratch-day-wifiwrong-02-wrong.png (285 different colours looked at, 1686 dots of red); on it: 2:06 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System DOQRGRBRBOBRBIK Bluetooth & devices Network & internet Networks nearby Personalization = Hearth Test Saved = fe) Apps Accounts Time & language Add a hidden network A network that doesn't show its name: type it and its password Gaming & Game Mode Accessibility iS Look again Privacy & security Updates More network settings Hearth Tailscale & Your devices % ~ Reach your devices from anywhere, privately TO RNaenantea wala (@) Select Previous / next sectio
+[ 263 s] NetworkManager has now: NAME                TYPE     
+Wired connection 1  ethernet 
+lo                  loopback 
+Hearth Test         wifi     
+DEVICE         TYPE      STATE                   CONNECTION         
+enp0s1         ethernet  connected               Wired connection 1 
+lo             loopback  connected (externally)  lo                 
+wlan0          wifi      disconnected            --                 
+p2p-dev-wlan0  wifi-p2p  disconnected            --                 
+hwsim0         unknown   unmanaged               --
+[ 263 s] WRONG it says the password was wrong, in words · 2:06 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System DOQRGRBRBOBRBIK Bluetooth & devices Network & internet Networks nearby Personalization = Hearth Test Saved = fe) Apps Accounts Time & language Add a hidden network A network that doesn't show its name: type it and its password Gaming & Game Mode Accessibility iS Look again Privacy & security Updates More network settings Hearth Tailscale & Your devices 
+[ 275 s] picture pages/list.png (286 different colours looked at, 1686 dots of red); on it: 2:06 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System DOQRGRBRBOBRBIK Bluetooth & devices Network & internet Networks nearby Personalization = Hearth Test Saved = fe) Apps Accounts Time & language Add a hidden network A network that doesn't show its name: type it and its password Gaming & Game Mode Accessibility iS Look again Privacy & security Updates More network settings Hearth Tailscale & Your devices % ~ Reach your devices from anywhere, privately TO RNaenantea wala (@) Select Previous / next sectio
+[ 281 s] WRONG and asks again by itself
+[ 299 s] picture hearth-scratch-day-wifiwrong-03-picked-again.png (287 different colours looked at, 2100 dots of red); on it: 2:06 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Passwords or encryption keys are required to access the wireless network ‘Hearth Test’. Bluetooth & devices Network & internet Networks nearby Personalization = Hearth Test Saved = fe) Apps Accounts Time & language Add a hidden network A network that doesn't show its name: type it and its password Gaming & Game Mode Accessibility iS Look again Privacy & security Updates More network settings Hearth Tailscale & Your devices % ~ Reach your devices from 
+[ 311 s] picture pages/list.png (287 different colours looked at, 2100 dots of red); on it: 2:07 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Passwords or encryption keys are required to access the wireless network ‘Hearth Test’. Bluetooth & devices Network & internet Networks nearby Personalization = Hearth Test Saved = fe) Apps Accounts Time & language Add a hidden network A network that doesn't show its name: type it and its password Gaming & Game Mode Accessibility iS Look again Privacy & security Updates More network settings Hearth Tailscale & Your devices % ~ Reach your devices from 
+[ 328 s] picture pages/list.png (287 different colours looked at, 2100 dots of red); on it: 2:07 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Passwords or encryption keys are required to access the wireless network ‘Hearth Test’. Bluetooth & devices Network & internet Networks nearby Personalization = Hearth Test Saved = fe) Apps Accounts Time & language Add a hidden network A network that doesn't show its name: type it and its password Gaming & Game Mode Accessibility iS Look again Privacy & security Updates More network settings Hearth Tailscale & Your devices % ~ Reach your devices from 
+[ 334 s] WRONG or when the network is picked again · 2:07 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Passwords or encryption keys are required to access the wireless network ‘Hearth Test’. Bluetooth & devices Network & internet Networks nearby Personalization = Hearth Test Saved = fe) Apps Accounts Time & language Add a hidden network A network that doesn't show its name: type it and its password Gaming & Game Mode Accessibility iS Look again Privacy &
+[ 409 s] WRONG the right password joins it · DEVICE         TYPE      STATE                   CONNECTION          | enp0s1         ethernet  connected               Wired connection 1  | lo             loopback  connected (externally)  lo                  | wlan0          wifi      disconnected            --                  | p2p-dev-wlan0  wifi-p2p  disconnected            --                  | hwsim0         unknown   unmanaged               --
+[ 426 s] picture hearth-scratch-day-wifiwrong-04-joined-after-all.png (286 different colours looked at, 2100 dots of red); on it: 2:09 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Beaeawa G Game Mode Qo x x: Hearth Settings Chris Test Wi-Fi Administrator - hearth © This PC Ethernet o hearth e Connected - Wired connection 1 Q Find a setting Wi-Fi — — Not connected » System Passwords or encryption keys are required to access the wireless network ‘Hearth Test’. Bluetooth & devices Network & internet Networks nearby Personalization = Hearth Test Saved = fe) Apps Accounts Time & language Add a hidden network A network that doesn't show its name: type it and its password Gaming & Game Mode Accessibility iS Look again Privacy & security Updates More network settings Hearth Tailscale & Your devices % ~ Reach your devices from 
+[ 429 s] nmcli says: 4 '' "Error: polkit agent failed: The PolicyKit setuid helper 'polkit-agent-helper-1' has not been found\nError: Failed to add/activate new connection: Not authorized to control networking.\n"
+[ 429 s] and keeps: NAME                TYPE     
+Wired connection 1  ethernet 
+lo                  loopback
+[  235.234498] wlan0: deauthenticated from 02:00:00:00:01:00 (Reason: 15=4WAY_HANDSHAKE_TIMEOUT)
+[  241.689885] wlan0: authenticate with 02:00:00:00:01:00 (local address=02:00:00:00:00:00)
+[  241.689892] wlan0: send auth to 02:00:00:00:01:00 (try 1/3)
+[  241.690110] wlan0: authenticated
+[  241.692091] wlan0: associate with 02:00:00:00:01:00 (try 1/3)
+[  241.692242] wlan0: RX AssocResp from 02:00:00:00:01:00 (capab=0x411 status=0 aid=1)
+[  241.692269] wlan0: associated
+[  244.926056] wlan0: deauthenticated from 02:00:00:00:01:00 (Reason: 15=4WAY_HANDSHAKE_TIMEOUT)
+[  272.262488] wlan0: authenticate with 02:00:00:00:01:00 (local address=02:00:00:00:00:00)
+[  272.262492] wlan0: send auth to 02:00:00:00:01:00 (try 1/3)
+[  272.262667] wlan0: authenticated
+[  272.263781] wlan0: associate with 02:00:00:00:01:00 (try 1/3)
+[  272.263904] wlan0: RX AssocResp from 02:00:00:00:01:00 (capab=0x411 status=0 aid=1)
+[  272.263941] wlan0: associated
+[  275.368275] wlan0: deauthenticated from 02:00:00:00:01:00 (Reason: 15=4WAY_HANDSHAKE_TIMEOUT)
+2026-12-26 14:02:35 desktop mode
+2026-12-26 14:02:35 desktop mode: Hearth Classic
+2026-12-26 14:02:36 desktop: labwc
+2026-12-26 14:02:36 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 14:02:37 desktop mode: running after 2s
+2026-12-26 14:02:44 firebox: Mantel up after 8s
+steam warm: no Steam here
+262428 chris   quickshell -p /usr/share/nimbus/desktop/shell
+66608 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+36900 chris    /usr/bin/hearth-time --service
+36528 chris    /usr/libexec/hearth/apps/hearth-settings-app --page wifi
+34812 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33120 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+33116 chris    /usr/bin/hearth-link serve
+30724 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28432 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+23904 chris    /usr/libexec/xdg-desktop-portal-gtk
+22408 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20536 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+19908 chris    /bin/wireplumber
+16588 root     /bin/NetworkManager --no-daemon
+13360 chris    /usr/libexec/xdg-desktop-portal
+12092 chris    /bin/pipewire
+11876 chris    /usr/libexec/xdg-desktop-portal-wlr
+11000 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10468 root     /bin/wpa_supplicant -u -s -O /run/wpa_supplicant
+10200 chris    nmcli monitor
+day, wifiwrong: 4 wrong: it says the password was wrong, in words; and asks again by itself; or when the network is picked again; the right password joins it
+wifiwrong took 436 s
