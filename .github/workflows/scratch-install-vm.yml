@@ -12,7 +12,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { test: [75-install-drives] } }
+    strategy: { fail-fast: false, matrix: { test: [76-start-program] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
