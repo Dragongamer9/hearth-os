@@ -7,8 +7,8 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: 'scratch-store-try-${{ github.ref_name }}', cancel-in-progress: true }
-# home 8. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
-env: { RUN: "51977313570", MADE: "51927564987", APPS: "52005927065" }
+# home 9. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+env: { RUN: "51977313570", MADE: "", APPS: "" }
 jobs:
   units:
     runs-on: ubuntu-24.04
@@ -43,7 +43,7 @@ jobs:
           touch before; sleep 1
           os-bases/scratch/cbase.sh out > c.log 2>&1 || said c.log recipes
           grep -a '^::notice' c.log
-          mkdir -p made/sys; (cd out/sysroot && find usr/bin usr/lib usr/libexec usr/share -newer ../../before \( -type f -o -type l \) | grep -vE '\.(a|h)$' | tar -cf - -T - | tar -C ../../made/sys -xf -)
+          mkdir -p made/sys; (cd out/sysroot && find usr/bin usr/sbin usr/lib usr/libexec usr/share -newer ../../before \( -type f -o -type l \) | grep -vE '\.(a|h)$' | tar -cf - -T - | tar -C ../../made/sys -xf -)
           find made -type f | wc -l; du -sh made; ls made/sys/usr/lib made/sys/usr/bin | tr '\n' ' ' | sed 's/^/::notice title=made::/'; echo
       - uses: actions/upload-artifact@v4
         with: { name: store-made, path: made, retention-days: 14 }
@@ -66,7 +66,7 @@ jobs:
     needs: [made, apps]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
-    strategy: { fail-fast: false, max-parallel: 1, matrix: { what: ["store-home-apps"] } }
+    strategy: { fail-fast: false, max-parallel: 1, matrix: { what: ["store-home-more", "store-open"] } }
     name: "used: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
@@ -94,10 +94,12 @@ jobs:
           done
           cargo build -q --release --manifest-path $s/init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir out/target
           t=out/target/x86_64-unknown-linux-musl/release; install -m755 $t/hearth-init "$over/init"; for b in ctl session people part update login drives; do install -m755 $t/hearth-$b "$over/bin/"; done
-          mkdir -p "$over/usr/libexec/hearth/apps"; chmod 755 made/apps/* made/sys/usr/bin/* made/sys/usr/libexec/git-core/*; cp made/apps/* "$over/usr/libexec/hearth/apps/"
-          cp -a made/sys/usr/lib/*.so* made/sys/usr/lib/*.chk "$over/usr/lib/" 2>/dev/null; sudo cp out/root/usr/share/applications/hearth-install-package.desktop "$over/usr/share/applications/" && sudo chown -R "$(id -u)" "$over"
+          mkdir -p "$over/usr/libexec/hearth/apps"; chmod 755 made/apps/* made/sys/usr/bin/* made/sys/usr/sbin/* made/sys/usr/lib/nut/* made/sys/usr/libexec/git-core/*; cp made/apps/* "$over/usr/libexec/hearth/apps/"
+          cp -a made/sys/usr/lib/*.so* made/sys/usr/lib/*.chk "$over/usr/lib/" 2>/dev/null; sudo cp out/root/usr/share/applications/hearth-install-package.desktop "$over/usr/share/applications/" && mkdir -p "$over/etc" && sudo cp out/root/etc/passwd out/root/etc/group "$over/etc/" && sudo chown -R "$(id -u)" "$over"
           mkdir -p "$over/etc/hearth/services" "$over/usr/lib/python3.13"; cp $s/services/{data-drives,home-servers}.service "$over/etc/hearth/services/"
           e=$(sudo find out -type d -path '*python3.13/ensurepip' | head -1); [ -z "$e" ] || sudo cp -a "$e" "$over/usr/lib/python3.13/"; echo "::notice title=over::ensurepip from ${e:-nowhere}"
+          python3 tools/store-runs-on.py promise out/root | tr -d ' \n' | split -C 3400 - pr-; for f in pr-*; do sed "s/^/::notice title=promise $f::/" $f; echo; done
+          bash $s/tests.d/53-store-promises.sh out || true
           # the part itself, exactly as build.sh runs it
           (set -e; here=$PWD/$s; out=$PWD/out; root=$over; sys=$PWD/made/sys; . $s/parts.d/57-store.sh)
           (cd "$over" && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz && cat over.gz | sudo tee -a out/initramfs.cpio.gz >/dev/null; (cd "$over" && find . -type f -o -type l | head -400 | wc -l)
