@@ -7,7 +7,7 @@ for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-syste
   sudo apt-get install -y -qq "$p" >/dev/null 2>apt.err || echo "couldn't install $p: $(grep '^E:' apt.err | head -2)"; done
 sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle 2>/dev/null || true; sudo chmod 666 /dev/dri/* 2>/dev/null
 [ -e /dev/dri/renderD128 ] || { echo "WRONG: no render node on this machine: the desktop couldn't be tried"; exit 1; }
-[ -s "$out/system.sqfs" ] || { sudo mksquashfs "$out/root" "$out/system.sqfs" -all-root -comp zstd -Xcompression-level 6 -noappend -quiet -wildcards -e 'usr/share/hearth/proton/GE-*' 'usr/share/hearth/layers/*'; sudo chown "$(id -u)" "$out/system.sqfs"; }
+[ -s "$out/system.sqfs" ] || { sudo mksquashfs "$out/root" "$out/system.sqfs" -all-root ${PACK:--comp zstd -Xcompression-level 6} -noappend -quiet -wildcards -e 'usr/share/hearth/proton/GE-*' 'usr/share/hearth/layers/*'; sudo chown "$(id -u)" "$out/system.sqfs"; }
 export SYSTEM="$out/system.sqfs" PC_SIZE="${PC_SIZE:-1920x1080}"
 bad=0
 for part in "$@"; do

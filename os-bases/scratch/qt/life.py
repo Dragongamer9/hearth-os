@@ -293,7 +293,7 @@ if what == 'open':
     had = {w['id'] for w in wins()}; before = mine(); t = time.time()
     subprocess.Popen(sys.argv[2:], stdout=open('/tmp/app.log', 'w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     new = []
-    while time.time() - t < 25 and not new:
+    while time.time() - t < 80 and not new:
         new = [w for w in wins() if w['id'] not in had]
         time.sleep(0.05)
     ms = int((time.time() - t) * 1000)
@@ -314,7 +314,7 @@ elif what == 'left':
 '''
 
 
-def tell(cmd, limit=40):
+def tell(cmd, limit=95):
     t = session('python3 -I /tmp/open.py ' + cmd, limit)[0]
     try:
         return json.loads(t.strip().split('\n')[-1])
@@ -612,6 +612,95 @@ def wifiwrong():
     put('/tmp/nm.py', "import subprocess\nr = subprocess.run(['nmcli', '--ask', 'device', 'wifi', 'connect', 'Hearth Test'], input='wrong word 1\\n', capture_output=True, text=True)\nprint(r.returncode, repr(r.stdout[-900:]), repr(r.stderr[-900:]))")
     say('nmcli says: ' + session('python3 -I /tmp/nm.py', 100)[0])
     say('and keeps: ' + pc.run('nmcli -c no -f NAME,TYPE connection')[0])
+
+
+def clip():
+    """Pasting from the clipboard list, taken apart."""
+    h = 'python3 /usr/share/nimbus/desktop/shell/hearth-clipboard '
+    session('printf "first thing copied" | wl-copy; sleep 1; printf "second thing copied" | wl-copy; sleep 1')
+    listed = session(h + 'list')[0]
+    say('the list: ' + listed[:700])
+    by_name('text')
+    time.sleep(7)
+    pc.key('a', 'b')
+    time.sleep(1)
+    shot('typed-by-hand')
+    for name, cmd in (('wtype-word', 'wtype hello'), ('wtype-ctrl-v', 'wtype -M ctrl -k v -m ctrl'), ('wtype-ctrl-v-slow', 'wtype -s 200 -M ctrl -s 50 -k v -s 50 -m ctrl'), ('hand-ctrl-v', None)):
+        if cmd:
+            say('%s: %s' % (name, session(cmd + '; echo "ended $?"')))
+        else:
+            pc.key('ctrl-v')
+        time.sleep(1.5)
+        shot(name)
+    try:
+        first = [x for x in json.loads(listed.strip().split('\n')[-1]).get('items', []) if 'first' in json.dumps(x)]
+    except ValueError:
+        first = []
+    if first:
+        say('the helper pastes: %s' % (session(h + 'paste ' + str(first[0]['id'])),))
+        time.sleep(1.5)
+        shot('helper-paste')
+        say('now to paste: ' + session('timeout 5 wl-paste')[0])
+    pc.key('meta_l-v')
+    time.sleep(2.5)
+    pc.key('down')
+    time.sleep(0.5)
+    shot('list')
+    pc.key('ret')
+    time.sleep(3)
+    shot('from-the-list')
+    say('now to paste: ' + session('timeout 5 wl-paste')[0])
+    windows_closed()
+
+
+def speed():
+    """How long things take to open when nothing of them is in memory, neither here nor on the machine this PC is pretended on; and
+    from power on to the desktop. With the browser's files read first and not (PACK in the environment: how the system is packed)."""
+    put('/tmp/open.py', OPEN)
+    ff = '/usr/lib/hearth-browser/firefox'
+    put('/tmp/read-first.sh', '#!/bin/sh\ncat %s/libxul.so %s/omni.ja %s/browser/omni.ja > /dev/null &\nexec gtk-launch hearth-browser' % (ff, ff, ff))
+
+    def cold():
+        pc.run('sync; echo 3 > /proc/sys/vm/drop_caches', 60)
+        subprocess.run(['sudo', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches'])
+
+    how = pc.run('dd if=/dev/vda2 bs=1 skip=20 count=2 2>/dev/null | od -An -tu2')[0].strip()
+    say('SPEED packed with %s; memory: %s' % ({'4': 'xz', '6': 'zstd'}.get(how, how), pc.run('free -m | sed -n 2p')[0]))
+    cold()
+    t = time.time()
+    pc.run('dd if=/dev/vda2 of=/dev/null bs=1M count=1000', 200)
+    say('SPEED the drive: 1000 MB in %.1f s' % (time.time() - t))
+    session('hearth-browser about:blank & sleep 25', 60)      # (its profile is made)
+    windows_closed()
+    for turn in (1, 2, 3):
+        for name, cmd in (('Files', 'gtk-launch hearth-files'), ('Settings', 'gtk-launch hearth-settings'), ('browser', 'gtk-launch hearth-browser'), ('browser, read first', 'sh /tmp/read-first.sh')):
+            pc.until('! pgrep -f hearth-browser/firefox/firefox', 20)
+            pc.run('pkill firefox; sleep 1')
+            cold()
+            a = tell('open ' + cmd)
+            say('SPEED %-20s %s ms' % (name, a.get('ms')))
+            time.sleep(3)
+            windows_closed()
+    log = lambda: open('console-day-speed.log', errors='replace').read()
+    for turn in (1, 2):
+        n = len(log())
+        pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+        pc.let_it(4)
+        while "Hearth's boot loader" not in log()[n:]:
+            pc.let_it(0.2)
+        subprocess.run(['sudo', 'sh', '-c', 'echo 3 > /proc/sys/vm/drop_caches'])
+        t = time.time()
+        pc.let_it(8)
+        if not check('it restarts', pc.listen()) or not check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150, 0.3)):
+            return
+        say('SPEED boot loader to login screen  %.1f s' % (time.time() - t))
+        time.sleep(3)
+        pc.type(PASSWORD)
+        pc.key('ret')
+        t = time.time()
+        check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120, 0.3))
+        say('SPEED password to desktop          %.1f s' % (time.time() - t))
+        time.sleep(10)
 
 
 def packed():
@@ -1166,7 +1255,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'wifi': wifi, 'wifiwrong': wifiwrong, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
