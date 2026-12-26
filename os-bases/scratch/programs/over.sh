@@ -6,6 +6,8 @@ here="$(cd "$(dirname "$0")/.." && pwd)"; repo="$(cd "$here/../.." && pwd)"; out
 CT=x86_64-unknown-linux-gnu; eval "$(sed -n '/^cbuild() {/,/^}/p' "$here/build.sh")"
 # What the other parts copy of everything in the groundwork (10-qt, 30-session, 50-apps, 60-devices).
 cp -a "$sys"/usr/lib/*.so* "$root/usr/lib/"
+install -m755 "$sys/usr/bin/quickshell" "$root/bin/quickshell"; "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" "$root/bin/quickshell"
+for d in plugins qml; do cp -a "$sys/usr/lib/qt6/$d/." "$root/usr/lib/qt6/$d/"; done
 for d in security gio; do cp -a "$sys/usr/lib/$d/." "$root/usr/lib/$d/"; done
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/gio-querymodules" "$root/usr/lib/gio/modules"
 cp "$sys"/usr/share/dbus-1/system-services/net.reactivated.* "$root/usr/share/dbus-1/system-services/"; cp "$sys"/usr/share/dbus-1/system.d/net.reactivated.* "$root/usr/share/dbus-1/system.d/"
