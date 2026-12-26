@@ -1,0 +1,24 @@
+# The same start with the system as it was before the fix (its hearth-sys starts ntp-daemon): the check on the PC's own clock has to say WRONG.
+name: Hearth from scratch, would the clock's check notice
+on:
+  push:
+    branches: ['hearth/stick-try']
+    paths: ['.github/workflows/stick-try-control.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: stick-try-control, cancel-in-progress: true }
+env: { RUN: "51956352834" }
+jobs:
+  tries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: That run's system, with them in it
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+          sudo install -m755 os/system_files/usr/libexec/nimbus/hearth-diskguard out/root/usr/libexec/nimbus/
+      - name: The first part of 73
+        run: |
+          c=0; PARTS=try bash os-bases/scratch/tests.d/73-other-systems-drives.sh out > t.log 2>&1 || c=1; sed 's/^::/ ::/' t.log | tail -c 150000
+          grep -aE 'ok  |WRONG|every byte|settings \(' t.log | cut -c1-330 | tail -75 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=try ended $c::/"; echo; grep -aq "WRONG and: the PC.s own clock\|WRONG after two sleeps" t.log
