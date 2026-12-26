@@ -508,6 +508,9 @@ def more():
     check("FFmpeg knows an Nvidia card's encoder", all(e in out for e in ('h264_nvenc', 'hevc_nvenc', 'av1_nvenc')), out[-300:])
     code, out = run(['gst-inspect-1.0', 'nvcodec'], timeout=90)
     check("and so does GStreamer", code == 0 and 'libgstnvcodec' in out, out[-300:])
+    lic = '/usr/share/licenses/'
+    said = open(lic + 'LIST.txt').read() if os.path.exists(lic + 'LIST.txt') else ''
+    check('every part has its license to read, in a list', all(re.search(r'^%s +\S+ +%s' % (re.escape(n), l), said, re.M) and os.listdir(lic + n) for n, l in (('ffmpeg', 'GPL-3.0'), ('x264', 'GPL-2.0'), ('linux', 'GPL-2.0'), ('qtbase', 'LGPL-3.0'), ('nvidia', 'LicenseRef'))) and len(os.listdir(lic + 'rust')) > 900, said[:300])
     # (what PC Remote Play and Recorder put together; a card's own encoders show up only where such a card is)
     gone = [e for e in ('pipewiresrc', 'videoconvert', 'videoconvertscale', 'x264enc', 'h264parse', 'h265parse', 'opusenc', 'mp4mux', 'appsink') if run(['gst-inspect-1.0', '--exists', e], timeout=60)[0] != 0]
     check('the pieces PC Remote Play and Recorder put together are here', not gone, gone)
