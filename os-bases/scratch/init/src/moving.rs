@@ -590,11 +590,15 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                         h.server = Some(SERVER.into());
                     }
                     let first = b.people[0].name.clone();
-                    let programs = crate::finish::programs(&at.join("home").join(&first), b.server.has("Tailscale"));
+                    let mut programs = crate::finish::programs(&at.join("home").join(&first), b.server.has("Tailscale"));
+                    let was = crate::finish::open_on_debian(&dep.join("etc"))?;
+                    if was["timers"].as_array().is_some_and(|t| t.iter().any(|t| t == "hearth-server-dns.timer")) && !programs.contains(&"podman") {
+                        programs.push("podman");
+                    }
                     v["programs"] = json!(programs);
                     // (said before the yes that also is the yes for this: finish.rs)
                     v["serverStarts"] = "Your home server starts here too, with the same settings. Nothing is open to your network that isn't open now.".into();
-                    b.finish = Some(crate::finish::note(&first, &programs, crate::finish::open_on_debian(&dep.join("etc"))?));
+                    b.finish = Some(crate::finish::note(&first, &programs, &crate::finish::containers(&at.join("home").join(&first)), was));
                     let homes: Vec<PathBuf> = b.people.iter().map(|p| at.join("home").join(&p.name)).collect();
                     let (kept, away) = server_data(&homes);
                     if let (false, Some(l)) = (kept.is_empty(), v["server"].as_array_mut()) {

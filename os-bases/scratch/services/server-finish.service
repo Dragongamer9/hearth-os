@@ -2,6 +2,6 @@
 # Nothing waits for it; without the move's note it isn't there.
 if = /data/system/server-finish.json
 run = /bin/hearth-move finish
-after = network, dbus
+after = dbus
 kind = oneshot
 restart = never

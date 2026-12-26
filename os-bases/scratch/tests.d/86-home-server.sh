@@ -39,7 +39,7 @@ steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /ru
 steps new < <(cat <<'S'
 # (what this Hearth finishes by itself, first of all: no internet here, so the program for backups waits, and the shared folders don't wait for it)
 for _ in $(seq 120); do hearth-move finish --state > /run/fin; jq -e '.steps[] | select(.id == "server" and .state != "getting")' /run/fin >/dev/null && break; sleep 1; done; cat /run/fin; echo
-jq -e '(.steps[] | select(.id == "server")).state == "ready" and (.steps[] | select(.id == "restic")).state == "waits" and ((.steps[] | select(.id == "restic")).why | length) > 5 and (.done | not)' /run/fin >/dev/null || { echo "NOT RIGHT: what finishes by itself"; exit 1; }
+jq -e '(.steps[] | select(.id == "server")).state == "ready" and (.steps[] | select(.id == "restic")).state == "waits" and ((.steps[] | select(.id == "restic")).why | length) > 5 and ([.steps[] | select(.id == "podman" or .id == "oss:vaultwarden") | .state] == ["waits", "waits"]) and (.done | not)' /run/fin >/dev/null || { echo "NOT RIGHT: what finishes by itself"; exit 1; }
 [ -e /data/system/server-finish.json ] && jq -c . /data/system/server-finish.json; for _ in $(seq 40); do pidof smbd >/dev/null && break; sleep 0.5; done; pidof smbd >/dev/null && echo SHARING-BY-ITSELF
 is() { [ "$2" = "$3" ] || { echo "NOT RIGHT: $1 is '$2', not '$3'"; exit 1; }; }
 is "tv" "$(grep '^tv:' /etc/passwd)" 'tv:x:890:889:Hearth home server person (sharing only):/nonexistent:/usr/sbin/nologin'
@@ -53,6 +53,7 @@ grep -q ' /mnt/Order ' /proc/mounts && { echo "NOT RIGHT: a place given by a dri
 a="/home/sam/Server apps/Vaultwarden/data"; is "the vault" "$(cat "$a/db.sqlite3") $(stat -c %u:%g:%a "$a/db.sqlite3")" 'the vault 600032:600032:600'
 grep -q 'Server.040apps ' /proc/mounts || { echo "NOT RIGHT: it isn't a copy: $(grep -i server /proc/mounts)"; exit 1; }
 is "who may look in the copy's folder" "$(stat -c %u:%a "/home/sam/Server apps") $(stat -c %u:%a /home/sam/.local/share/hearth/nextcloud)" '1000:755 1000:700'
+s=/home/sam/.local/state/nimbus/oss-server; [ -e $s/vaultwarden.ready ] || { echo "NOT RIGHT: the servers' states aren't here"; exit 1; }; echo '{"digest": "of the new one"}' > $s/vaultwarden.json
 echo 'changed in the new one' > "$a/db.sqlite3"; echo new > "$a/more"; sync; is "the vault, changed here" "$(cat "$a/db.sqlite3")" 'changed in the new one'
 is "the passwords' folder" "$(stat -c %a:%u /var/lib/samba/private)" 700:0
 # (Samba's programs want an address to be there)

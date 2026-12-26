@@ -15,6 +15,7 @@ use crate::install::{e2s, R};
 
 pub const NOTE: &str = "/data/system/server-finish.json";
 const HELPER: &str = "/usr/libexec/nimbus/hearth-home-server-helper";
+const OSS: [&str; 3] = ["vaultwarden", "nextcloud", "homeassistant"];
 const SETTINGS: &str = ".config/nimbus/home-server.json";
 /// Without internet it tries again every minute, for this many; then at the next start.
 const MINUTES: u32 = 30;
@@ -30,7 +31,7 @@ pub fn programs(home: &Path, tailscale: bool) -> Vec<&'static str> {
     let on = |k: &str| s[k]["on"] == true;
     let kinds: Vec<&str> = s["backups"].as_array().into_iter().flatten().filter_map(|b| b["target"]["kind"].as_str()).collect();
     let apps = read(&home.join(".config/nimbus/server-apps.json")).is_some_and(|a| a["apps"].as_object().is_some_and(|m| m.values().any(|x| x["on"] == true)));
-    let own = ["vaultwarden", "nextcloud", "homeassistant"].iter().any(|n| home.join(format!(".local/state/nimbus/oss-server/{n}.ready")).exists());
+    let own = OSS.iter().any(|n| home.join(format!(".local/state/nimbus/oss-server/{n}.ready")).exists());
     let mut v = Vec::new();
     v.extend(tailscale.then_some("tailscale"));
     v.extend((apps || own || on("voices")).then_some("podman"));
@@ -40,9 +41,19 @@ pub fn programs(home: &Path, tailscale: bool) -> Vec<&'static str> {
     v
 }
 
+/// The servers in containers that somebody had: "oss:NAME" (Hearth's open-source servers) and "app:ID" (Settings' Server apps that are on). Their images
+/// aren't brought along: this Hearth's Podman gets them again.
+pub fn containers(home: &Path) -> Vec<String> {
+    let mut v: Vec<String> = OSS.iter().filter(|n| home.join(format!(".local/state/nimbus/oss-server/{n}.ready")).exists()).map(|n| format!("oss:{n}")).collect();
+    let apps = read(&home.join(".config/nimbus/server-apps.json")).unwrap_or_default();
+    let plain = |k: &str| !k.is_empty() && k.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-');
+    v.extend(apps["apps"].as_object().into_iter().flatten().filter(|(k, a)| a["on"] == true && plain(k)).map(|(k, _)| format!("app:{k}")));
+    v
+}
+
 /// What the move writes down for it. `was`: what was open to the network on Debian (`open_on_debian`).
-pub fn note(user: &str, programs: &[&str], was: Value) -> Value {
-    json!({"user": user, "programs": programs, "was": was, "failed": {}, "applied": false, "done": false})
+pub fn note(user: &str, programs: &[&str], containers: &[String], was: Value) -> Value {
+    json!({"user": user, "programs": programs, "containers": containers, "got": [], "rules": false, "was": was, "failed": {}, "applied": false, "done": false})
 }
 
 /// What Debian's home server really let others at, from the files its helper made (not from the settings, which may say something that was
@@ -74,7 +85,19 @@ pub fn open_on_debian(etc: &Path) -> R<Value> {
     }
     let plan: Value = serde_json::from_str(&text("hearth/home-server.json")?).unwrap_or_default();
     let firewall = text("ufw/ufw.conf")?.lines().any(|l| l.trim() == "ENABLED=yes") || etc.join("systemd/system/multi-user.target.wants/firewalld.service").symlink_metadata().is_ok();
-    Ok(json!({"shares": shares, "media": plan["media"], "ai": plan["ai"], "receive": etc.join("hearth/backup-receiver").is_dir(), "firewall": firewall}))
+    Ok(json!({"shares": shares, "media": plan["media"], "ai": plan["ai"], "receive": etc.join("hearth/backup-receiver").is_dir(), "timers": timers(etc),
+        "aiRule": etc.join("hearth/ai-share.nft").exists() && !etc.join("hearth/ai-share.off").exists(), "firewall": firewall}))
+}
+
+/// Hearth's own timers that were switched on.
+fn timers(etc: &Path) -> Vec<String> {
+    let mut v = Vec::new();
+    for d in std::fs::read_dir(etc.join("systemd/system")).into_iter().flatten().flatten().filter(|d| d.file_name().to_string_lossy().ends_with(".wants")) {
+        v.extend(std::fs::read_dir(d.path()).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("hearth-") && n.ends_with(".timer")));
+    }
+    v.sort();
+    v.dedup();
+    v
 }
 
 fn names(v: &Value) -> Vec<&str> {
@@ -133,6 +156,7 @@ fn is_there(note: &Value, there: impl Fn(&str) -> bool) -> (Vec<String>, Vec<Str
 
 /// The steps, for a page: each with what it's doing now. "ready" | "getting" | "waits" (with why) | "you" (only a person can).
 pub fn steps(note: &Value, have: impl Fn(&str) -> bool, sign_in: bool) -> Value {
+    let podman = have("podman");
     let (ready, missing) = is_there(note, have);
     let mut v: Vec<Value> = ready.iter().map(|p| json!({"id": p, "state": "ready"})).collect();
     v.extend(missing.iter().map(|p| match note["failed"][p].as_str() {
@@ -144,8 +168,17 @@ pub fn steps(note: &Value, have: impl Fn(&str) -> bool, sign_in: bool) -> Value 
         (true, _) => json!({"id": "server", "state": "ready"}),
         _ => json!({"id": "server", "state": "getting"}),
     });
+    v.extend(names(&note["containers"]).iter().map(|c| match note["failed"][c].as_str() {
+        _ if names(&note["got"]).contains(c) => json!({"id": c, "state": "ready"}),
+        Some(why) => json!({"id": c, "state": "waits", "why": why}),
+        None if !podman => json!({"id": c, "state": "waits", "why": "it needs Podman, which isn't here yet"}),
+        None => json!({"id": c, "state": "getting"}),
+    }));
     if sign_in {
         v.push(json!({"id": "tailscale-sign-in", "state": "you"}));
+    }
+    for id in ["rules", "dns"] {
+        v.extend(note["failed"][id].as_str().map(|why| json!({"id": id, "state": "waits", "why": why})));
     }
     let done = v.iter().all(|s| s["state"] == "ready");
     json!({"steps": v, "done": done})
@@ -168,9 +201,8 @@ fn apply(user: &str, was: &Value) -> R<()> {
     if was["firewall"] == true {
         return Err("a firewall was added to Hearth OS on Debian, and its rules aren't here: turn the home server on in Settings when you've looked at what may be open".into());
     }
-    let passwd = std::fs::read_to_string("/etc/passwd").map_err(e2s)?;
-    let l: Vec<&str> = passwd.lines().map(|l| l.split(':').collect::<Vec<_>>()).find(|l| l.len() > 6 && l[0] == user).ok_or("there's no such person")?;
-    let (uid, gid, home): (u32, u32, &str) = (l[2].parse().map_err(e2s)?, l[3].parse().map_err(e2s)?, l[5]);
+    let (uid, gid, home) = person(user)?;
+    let home = home.as_str();
     // Never the defaults (everything off) in place of settings that can't be read.
     match std::fs::read(Path::new(home).join(SETTINGS)) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -189,6 +221,55 @@ fn apply(user: &str, was: &Value) -> R<()> {
     if said["ok"] == true { Ok(()) } else { Err(said["error"].as_str().unwrap_or("it didn't say why").to_string()) }
 }
 
+fn ran(c: &mut Command) -> R<()> {
+    let o = c.stdin(Stdio::null()).output().map_err(e2s)?;
+    if o.status.success() { Ok(()) } else { Err(last_line(if o.stdout.is_empty() { &o.stderr } else { &o.stdout })) }
+}
+
+/// First of all, before anybody signs in: the rule that keeps AI sharing to the person's own devices, and the server rules' timer. Both only where
+/// they were on.
+fn rules(was: &Value) -> R<()> {
+    let on = |t: &str| names(&was["timers"]).contains(&t);
+    if was["aiRule"] == true || on("hearth-ai-share-firewall.timer") {
+        ran(Command::new("/usr/libexec/nimbus/hearth-ai-share-helper").arg("firewall-default"))?;
+        ran(Command::new("/usr/bin/systemctl").args(["enable", "hearth-ai-share-firewall.timer"]))?;
+    }
+    if on("hearth-server-rules.timer") {
+        ran(Command::new("/usr/bin/systemctl").args(["enable", "--now", "hearth-server-rules.timer"]))?;
+    }
+    Ok(())
+}
+
+/// The home's DNS and game cache, which runs Podman as root and gets its images itself.
+fn dns() -> R<()> {
+    ran(Command::new("/usr/libexec/nimbus/hearth-server-dns").arg("start"))?;
+    ran(Command::new("/usr/bin/systemctl").args(["enable", "hearth-server-dns.timer"]))
+}
+
+/// One server in a container: its image again, and on. As the person, with what their session has.
+fn container(user: &str, uid: u32, gid: u32, home: &str, what: &str) -> R<()> {
+    let shell = "/usr/share/nimbus/desktop/shell";
+    let run = |c: &mut Command| {
+        ran(c.uid(uid).gid(gid).current_dir("/").env_clear().env("HOME", home).env("USER", user).env("LOGNAME", user).env("LANG", "C.UTF-8")
+            .env("PATH", "/run/hearth/extras/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin").env("XDG_RUNTIME_DIR", format!("/run/user/{uid}")).env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path=/run/user/{uid}/bus")))
+    };
+    let (kind, id) = what.split_once(':').ok_or("it isn't one of the servers")?;
+    let python = |tool: &str, args: [&str; 2]| run(Command::new("/usr/bin/python3").arg(format!("{shell}/{tool}")).args(args));
+    if kind == "oss" {
+        python("hearth-oss-server", ["install", id])?;
+        python("hearth-oss-server", ["on", id])
+    } else {
+        python("hearth-server-apps", ["job", id])?;
+        run(Command::new("/usr/bin/systemctl").args(["--user", "start", &format!("hearth-app@{id}.service")]))
+    }
+}
+
+fn person(user: &str) -> R<(u32, u32, String)> {
+    let passwd = std::fs::read_to_string("/etc/passwd").map_err(e2s)?;
+    let l: Vec<&str> = passwd.lines().map(|l| l.split(':').collect::<Vec<_>>()).find(|l| l.len() > 6 && l[0] == user).ok_or("there's no such person")?;
+    Ok((l[2].parse().map_err(e2s)?, l[3].parse().map_err(e2s)?, l[5].to_string()))
+}
+
 /// Goes on with it until all is done, or half an hour has gone by.
 pub fn run() -> R<()> {
     let file = Path::new(NOTE);
@@ -198,11 +279,23 @@ pub fn run() -> R<()> {
     }
     let keep = |n: &Value| crate::etc::replace(file, &(n.to_string() + "\n"), 0o644).map_err(e2s);
     let user = note["user"].as_str().unwrap_or_default().to_string();
-    for minute in 0..=MINUTES {
-        if minute > 0 {
-            std::thread::sleep(Duration::from_secs(60));
+    let set = |n: &mut Value, id: &str, r: &R<()>| match r {
+        Ok(()) => {
+            if let Some(f) = n["failed"].as_object_mut() {
+                f.remove(id);
+            }
         }
+        Err(e) => n["failed"][id] = e.as_str().into(),
+    };
+    let mut minute = 0;
+    loop {
         let was = note.clone();
+        let mut waiting = false;
+        if note["rules"] != true {
+            let r = rules(&note["was"]);
+            note["rules"] = r.is_ok().into();
+            set(&mut note, "rules", &r);
+        }
         let mut new = false;
         for p in is_there(&note, there).1 {
             println!("[hearth-move] the home server needs {p}: getting it");
@@ -228,16 +321,35 @@ pub fn run() -> R<()> {
                 Err(e) => note["failed"]["server"] = e.into(),
             }
         }
+        if names(&note["was"]["timers"]).contains(&"hearth-server-dns.timer") && note["dns"] != true && there("podman") {
+            let r = dns();
+            note["dns"] = r.is_ok().into();
+            set(&mut note, "dns", &r);
+        }
+        let todo: Vec<String> = names(&note["containers"]).into_iter().filter(|c| !names(&note["got"]).contains(c)).map(str::to_string).collect();
+        if !todo.is_empty() && there("podman") {
+            let (uid, gid, home) = person(&user)?;
+            waiting = !Path::new(&format!("/run/user/{uid}/bus")).exists();
+            for c in todo {
+                let r = if waiting { Err("it starts once you've signed in".into()) } else { container(&user, uid, gid, &home, &c) };
+                set(&mut note, &c, &r);
+                if r.is_ok() {
+                    note["got"].as_array_mut().ok_or("the note is damaged")?.push(c.into());
+                }
+            }
+        }
         note["done"] = steps(&note, there, false)["done"].clone();
         if note != was {
             keep(&note)?;
             println!("[hearth-move] the home server: {}", steps(&note, there, false));
         }
-        if note["done"] == true {
+        // (a minute at which nobody had signed in yet isn't one of the tries)
+        minute += u32::from(!waiting);
+        if note["done"] == true || minute > MINUTES {
             return Ok(());
         }
+        std::thread::sleep(Duration::from_secs(if waiting { 10 } else { 60 }));
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -260,6 +372,9 @@ mod tests {
         assert!(programs(&d, false).is_empty());
         std::fs::write(d.join(".config/nimbus/server-apps.json"), r#"{"apps": {"immich": {"on": true}}}"#).unwrap();
         assert_eq!(programs(&d, false), ["podman"]);
+        std::fs::create_dir_all(d.join(".local/state/nimbus/oss-server")).unwrap();
+        std::fs::write(d.join(".local/state/nimbus/oss-server/nextcloud.ready"), "").unwrap();
+        assert_eq!(containers(&d), ["oss:nextcloud", "app:immich"]);
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -289,6 +404,11 @@ mod tests {
         assert_eq!((&got["media"]["reach"], &got["ai"]["on"], &got["receive"]["on"], &got["keep"]), (&json!("tailscale"), &json!(false), &json!(false), &json!(1)));
         // nothing was shared there: nothing is here
         assert_eq!(no_wider(json!({"shares": [{"name": "Films", "path": "/home/sam/Films"}]}), &json!({"shares": {}}))["shares"], json!([]));
+        std::fs::create_dir_all(d.join("systemd/system/timers.target.wants")).unwrap();
+        for t in ["hearth-server-dns.timer", "apt-daily.timer"] {
+            std::os::unix::fs::symlink("/usr/lib/systemd/system/x", d.join("systemd/system/timers.target.wants").join(t)).unwrap();
+        }
+        assert_eq!(open_on_debian(&d).unwrap()["timers"], json!(["hearth-server-dns.timer"]));
         std::fs::write(d.join("ufw/ufw.conf"), "ENABLED=yes\n").unwrap();
         assert_eq!(open_on_debian(&d).unwrap()["firewall"], true);
         assert!(apply("sam", &open_on_debian(&d).unwrap()).unwrap_err().contains("firewall"));
@@ -297,9 +417,12 @@ mod tests {
 
     #[test]
     fn a_step_is_only_ready_when_it_is() {
-        let mut n = note("sam", &["podman", "restic"], json!({}));
+        let mut n = note("sam", &["podman", "restic"], &["oss:vaultwarden".to_string()], json!({}));
+        n["got"] = json!(["oss:vaultwarden"]);
+        assert_eq!(steps(&note("sam", &[], &["app:immich".into()], json!({})), |_| true, false)["steps"][1], json!({"id": "app:immich", "state": "getting"}));
+        assert_eq!(steps(&note("sam", &[], &["app:immich".into()], json!({})), |_| false, false)["steps"][1]["state"], "waits");
         let s = steps(&n, |p| p == "restic", false);
-        assert_eq!((s["steps"].as_array().unwrap().len(), &s["done"]), (3, &json!(false)));
+        assert_eq!((s["steps"].as_array().unwrap().len(), &s["done"]), (4, &json!(false)));
         assert_eq!(s["steps"][0], json!({"id": "restic", "state": "ready"}));
         assert_eq!(s["steps"][1], json!({"id": "podman", "state": "getting"}));
         n["failed"]["podman"] = "no internet".into();

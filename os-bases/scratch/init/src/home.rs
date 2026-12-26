@@ -31,8 +31,9 @@ const COPIED: [&str; 1] = [".local/share/nimbus/hearth-browser"];
 
 /// What a home server's apps keep in a person's folder: databases, that one system's program at a time may write and an older one may not be able
 /// to read once a newer one had them. So each system has its own from the move on, made while nothing ran (moving.rs), and Debian's are never
-/// written to from here. Podman's own store too: this system's is newer than Debian's.
-pub const SERVER_DATA: [&str; 5] = ["Server apps", ".local/share/hearth/vaultwarden", ".local/share/hearth/nextcloud", ".local/share/hearth/homeassistant", ".local/share/hearth/containers"];
+/// written to from here. Podman's own store too: this system's is newer than Debian's. And the helpers' states (never settings): which image of a
+/// container is the right one is written there, and Debian's would refuse its own after an install here.
+pub const SERVER_DATA: [&str; 6] = [".local/state/nimbus", "Server apps", ".local/share/hearth/vaultwarden", ".local/share/hearth/nextcloud", ".local/share/hearth/homeassistant", ".local/share/hearth/containers"];
 const SERVER_AT: &str = "/run/hearth-server-data";
 
 #[derive(Clone, Debug, PartialEq)]
