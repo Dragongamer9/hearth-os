@@ -25,7 +25,9 @@ pr_ppp="$(basename "$(dirname "$(ls "$sys"/usr/lib/pppd/*/pppol2tp.so | sort -V 
 cp "$sys/usr/lib/pppd/$pr_ppp"/{pppol2tp,nm-l2tp-pppd-plugin}.so "$root/usr/lib/pppd/$pr_ppp/"
 "$pr_strip" --strip-unneeded "$root"/usr/lib/ipsec/lib*.so.*.* "$root"/usr/lib/ipsec/plugins/*.so "$root"/usr/libexec/ipsec/* "$root/usr/libexec/nm-l2tp-service" "$root/usr/lib/pppd/$pr_ppp"/*.so "$root/usr/lib/NetworkManager/libnm-vpn-plugin-l2tp.so"
 cp "$sys/usr/lib/NetworkManager/VPN/nm-l2tp-service.name" "$here/programs/data/nm-strongswan-service.name" "$root/usr/lib/NetworkManager/VPN/"
-for f in nm-l2tp-service nm-strongswan-service; do cp "$(find "$sys/usr/share/dbus-1/system.d" "$sys/etc/dbus-1/system.d" -name "$f.conf" 2>/dev/null | head -1)" "$root/usr/share/dbus-1/system.d/"; done
+# (strongSwan puts its one in a folder of the groundwork's own name, as fprintd does: looked for, not guessed)
+for f in nm-l2tp-service nm-strongswan-service; do at="$(find "$sys" -name "$f.conf" -type f -print -quit)"; [ -n "$at" ] || { echo "error: $f.conf isn't in the C groundwork: $(find "$sys" -iname '*strongswan*' | head | tr '\n' ' ')"; exit 1; }
+  cp "$at" "$root/usr/share/dbus-1/system.d/"; done
 install -m644 "$here/programs/data/strongswan.conf" "$root/etc/strongswan.conf"
 [ -f "$root/etc/ipsec.secrets" ] || printf '# (the key of a VPN is only in here while it is connected: NetworkManager keeps it)\ninclude ipsec.d/ipsec.nm-l2tp.secrets\n' > "$root/etc/ipsec.secrets"
 chmod 600 "$root/etc/ipsec.secrets"; chmod 700 "$root/etc/ipsec.d/private"
