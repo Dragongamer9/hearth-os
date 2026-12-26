@@ -9,7 +9,8 @@ tiny_system
 SYSTEM="$w/tiny.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
 pc="$w/sp.img" v="$w/sp.vars"; rm -f "$pc" "$v" "$w"/cut-*.img; truncate -s 64G "$pc"
 stick() { # NAME WRITES: from the stick, every write to the PC's drive kept
-  : > "$2"; SECONDS_MOST=1200 VARS="$w/sp-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" \
+  # (a start-up list of its own: the one an installing wrote starts the PC's drive, not the stick)
+  : > "$2"; rm -f "$w/sp-stick.vars"; SECONDS_MOST=1200 VARS="$w/sp-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" \
     -blockdev "driver=blklogwrites,node-name=t,file.driver=file,file.filename=$pc,log.driver=file,log.filename=$2,log-sector-size=512" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c,request-merging=off; }
 rm -f "$w/sp-stick.vars"
 steps started < <(echo '[ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] || exit 1; hearth-update status; [ -d /home/sam ] && [ "$(cat /home/sam/mine 2>/dev/null || echo mine)" = mine ] && echo STARTED-AFTER-A-CUT')
@@ -49,7 +50,7 @@ look updating main "$w/before.img" "$w/writes.log" "$pc" 5; try_cuts updating 3;
 steps sp-mend < <(echo 'hearth-recovery update /dev/vdc4 && echo MENDED')
 # (an older start program in both places, so that it's written)
 printf 'x' > "$w/x"; for f in EFI/BOOT/BOOTX64.EFI EFI/Hearth/hearth-boot.efi; do mcopy -n -i "$pc@@1M" "::/$f" "$w/older.efi" 2>/dev/null; cat "$w/x" >> "$w/older.efi"; mcopy -o -i "$pc@@1M" "$w/older.efi" "::/$f"; rm -f "$w/older.efi"; done
-cp --sparse=always "$pc" "$w/before.img"; stick sp-mend "$w/writes.log" || fail "Recovery"; has sp-mend MENDED
+cp --sparse=always "$pc" "$w/before.img"; stick sp-mend "$w/writes.log" || fail "Recovery"; has sp-mend "started from the USB stick"; has sp-mend MENDED
 look mending mend "$w/before.img" "$w/writes.log" "$pc" 4; try_cuts mending 1
 "$here/run-disk.sh" "$pc" "$w/sp-last" "$w/started.steps" || fail "after Recovery"; has sp-last STARTED-AFTER-A-CUT
 # ---- a kernel cut off in the middle (it still begins right), in one system, then in the other: seen, and the other one starts; in both: still tried
