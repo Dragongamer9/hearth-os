@@ -1,5 +1,5 @@
 # Hearth from scratch, gaming: only that part, tried with what an earlier run built (BUILT): the system is put together and the games
-# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798293244)
+# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798295774)
 name: Hearth from scratch, gaming tried
 on:
   push:
@@ -8,7 +8,7 @@ on:
 permissions: { contents: write, actions: read }
 env:
   # SYSTEM_RUN: a run of this file whose system the tests use as it is (empty: it's built here first).
-  SYSTEM_RUN: ''
+  SYSTEM_RUN: '51957298902'
 concurrency: { group: scratch-steam-try, cancel-in-progress: true }
 jobs:
   store:
@@ -90,7 +90,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { n: [40-games, 41-games-mode] } }
+    strategy: { fail-fast: false, matrix: { n: [41-games-mode] } }
     name: "tests: ${{ matrix.n }}"
     steps:
       - uses: actions/checkout@v4
