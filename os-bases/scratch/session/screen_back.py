@@ -387,6 +387,8 @@ if not check('signed in, and the desktop is up', up()):
     finish()
 time.sleep(40)
 pc.key('esc')
+# "Pick your browser" opens by itself a minute after signing in, over everything, and takes the next Esc: answered beforehand.
+check('the browser question is answered', '"asked": true' in pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked; python3 /usr/share/nimbus/desktop/shell/hearth-browser choice'))[0])
 pc.run('mkdir -p /run/udev/rules.d; echo \'ACTION=="change", SUBSYSTEM=="drm", ENV{SYNTH_ARG_HOTPLUG}=="1", ENV{HOTPLUG}="1"\' > /run/udev/rules.d/01-test.rules; udevadm control --reload')
 # (Firebox asks for a card that draws in 3D: for this test it's let on the one that keeps its memory, drawn in software.)
 pc.run("mkdir -p /tmp/fs/class/drm/renderD128; printf '%s\\n' '#!/bin/sh' 'case \"$*\" in *--check-gpu*) echo \"firebox-check: ok\"; exit 0;; esac' 'exec /usr/libexec/hearth/firebox \"$@\"' > /tmp/firebox-soft; chmod 755 /tmp/firebox-soft; chmod -R a+rX /tmp/fs")

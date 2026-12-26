@@ -12,7 +12,7 @@ jobs:
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 170
-    strategy: { fail-fast: false, matrix: { test: [79-screen-back], tries: ['std', 'virtio', 'std:windows'] } }
+    strategy: { fail-fast: false, matrix: { include: [{ test: 79-screen-back, tries: 'std' }, { test: 79-screen-back, tries: 'virtio' }, { test: 79-screen-back, tries: 'std:windows' }, { test: 78-soak, tries: '' }] } }
     name: "${{ matrix.test }}, ${{ matrix.tries }}"
     steps:
       - uses: actions/checkout@v4
@@ -45,4 +45,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-later-${{ matrix.test }}-${{ strategy.job-index }}", path: "*.log\n*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 10)
+# (tried again by changing this number: 11)
