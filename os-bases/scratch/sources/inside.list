@@ -1,7 +1,7 @@
 # GitLab packs the archive of a tag when it's asked for, and now and then it sends one packed another way (a file named .tar.gz that wasn't
 # gzip, Dec 26, 2026): another checksum, the same source. So for those: the recorded checksum, then the one of the tar inside, made from the tag itself with git on a build
 # machine that day (all of them were the recorded file's own too, but libinput's, which was being sent the other way then). Unpacked and equal to it, it's
-# taken (sources.py, cbase.sh).
+# taken (sources.py).
 fa635e2bdb25147b1384007c83e15de44c589582bb3b9a53fc1579cb9d74b695 d76d5f0f5cf6d40f47e6bcfcb0e096ea70f53fbfcc1b197a7b59c64ed3a1d090 dav1d-1.5.1
 cd71a7515b0e9a012e1ac9b1f8415bebcaf6fc97d4db32286642ac4c0fbe24f9 df62afece4eecef8ddf196f115dfec6e936a21b04ec2117a0f4e412de29b20e5 x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55
 9e72a98f7621b1f5741b405b8dbd447acf7d300ddb12667ec526db1ce6154eaa e116bd3f16dedec3f4e34d749e48048da8ba8da0e73d3e35884d97032caea321 grim-v1.5.0
