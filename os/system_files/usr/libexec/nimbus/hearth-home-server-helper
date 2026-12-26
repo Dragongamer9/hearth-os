@@ -1266,8 +1266,9 @@ def part_path(dev):
     return dev + ('p1' if re.search(r'\d$', dev) else '1')
 
 
-def format_plan(dev, use='storage', label='', target='', user='', d=None, sys_disks=None):
-    """What formatting would do: the checks and the commands, without running anything."""
+def format_plan(dev, use='storage', label='', target='', user='', d=None, sys_disks=None, look=False):
+    """What formatting would do: the checks and the commands, without running anything. LOOK: only the drive that was picked and
+    whether it can be used at all (Settings asks this first, before there's a name for it; its steps come with the dry run)."""
     d = d or find_disk(dev)
     disks = system_disks() if sys_disks is None else sys_disks
     plan = {'ok': True, 'device': dev, 'name': disk_name(d), 'size': int(d.get('size') or 0), 'sizeText': size_text(int(d.get('size') or 0)),
@@ -1277,6 +1278,8 @@ def format_plan(dev, use='storage', label='', target='', user='', d=None, sys_di
         return plan
     if mounts_of(d):
         plan.update(canFormat=False, why='It\'s in use (%s). Eject it in Hearth Files first' % ', '.join(mounts_of(d)[:3]))
+        return plan
+    if look:
         return plan
     if use not in ('storage', 'backup', 'mirror'):
         raise Fail('use it as storage, backup or mirror')
@@ -4065,7 +4068,7 @@ def main(argv):
             res = drives()
         elif len(a) == 2 and a[0] == 'format-plan':
             caller()
-            res = format_plan(a[1])
+            res = format_plan(a[1], look=True)
         elif a == ['format']:
             res = format_drive(stdin_json())
         elif a == ['snapshot', 'run']:

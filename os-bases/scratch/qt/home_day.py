@@ -54,10 +54,11 @@ def home(d):
     disk = root(d, 'lsblk -dnbo NAME,SIZE | awk "\\$2==8589934592 {print \\$1; exit}"')[0].strip()
     if not d.check('the PC has a second, empty drive', disk):
         return
-    p = ok(d, 'what setting it up would do is said first', 'format-plan /dev/' + disk, more=lambda v: v.get('canFormat'))
+    p = ok(d, 'it can be picked', 'format-plan /dev/' + disk, more=lambda v: v.get('canFormat'))
     own = root(d, 'findmnt -no SOURCE /var/lib | sed "s#\\[.*##; s#^/dev/##; s#[0-9]*\\$##"')[0].strip()
     v, said = ask(d, 'format-plan /dev/' + own)
     d.check('the PC\'s own drive can\'t be picked', v.get('canFormat') is False, '%s %s' % (own, said))
+    v = ok(d, 'what setting it up would do is said first', 'format', json.dumps({'device': '/dev/' + disk, 'use': 'storage', 'label': 'Big', 'token': p.get('token'), 'confirm1': True, 'confirm2': p.get('confirm'), 'dryRun': True}), more=lambda v: v.get('dryRun') and len(v.get('steps') or []) > 5)
     ok(d, 'the drive is set up', 'format', json.dumps({'device': '/dev/' + disk, 'use': 'storage', 'label': 'Big', 'token': p.get('token'), 'confirm1': True, 'confirm2': p.get('confirm')}), more=lambda v: v.get('done'))
     d.check('and has its place', pc.until('findmnt -n /var/mnt/Big | grep btrfs', 20), root(d, 'cat /etc/fstab; findmnt | tail -20')[0])
     # ---- shared folders

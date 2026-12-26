@@ -6,6 +6,7 @@ import sys
 sys.dont_write_bytecode = True
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -14,6 +15,7 @@ import re
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 os.environ['XDG_STATE_HOME'] = tempfile.mkdtemp()
 os.environ['XDG_CONFIG_HOME'] = tempfile.mkdtemp()
@@ -485,6 +487,20 @@ class Format(Base):
         self.assertEqual(p['confirm'], 'Seagate BarraCuda · 8 TB')
         self.assertEqual(p['steps'][0], ['wipefs', '-a', '/dev/sdb'])
         self.assertIn(['mkfs.btrfs', '-f', '-L', 'Big', '/dev/sdb1'], p['steps'])
+
+    def test_a_drive_can_be_picked_before_it_has_a_name(self):
+        """What Settings asks when a drive is picked (format-plan DEV), before there's a name: until Dec 26, 2026 that was always
+        refused for the missing name, so no drive could be added."""
+        import contextlib
+        said = io.StringIO()
+        with mock.patch.object(hh, 'caller', lambda: (USER, '/home/x')), mock.patch.object(hh, 'system_disks', lambda: {'nvme0n1'}), contextlib.redirect_stdout(said):
+            hh.main(['helper', 'format-plan', '/dev/sdb'])
+            hh.main(['helper', 'format-plan', '/dev/nvme0n1'])
+        free, own = [json.loads(l) for l in said.getvalue().splitlines()]
+        self.assertEqual((free['canFormat'], free['steps'], free['token'], free['confirm']), (True, [], self.req()['token'], 'Seagate BarraCuda · 8 TB'))
+        self.assertFalse(own['canFormat'])
+        with self.assertRaises(hh.Fail):
+            hh.format_plan('/dev/sdb', 'storage', '', '', USER, sys_disks={'nvme0n1'})      # (formatting itself still needs one)
 
     def test_the_system_drive_can_never_be_formatted(self):
         p = hh.format_plan('/dev/nvme0n1', 'storage', 'X', '', USER, sys_disks={'nvme0n1'})
