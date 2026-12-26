@@ -4,7 +4,7 @@
 name: Hearth from scratch, one recipe tried
 on:
   push:
-    branches: ['hearth/scratch-recipes']
+    branches: ['hearth/scratch-recipes', 'hearth/scratch-parity']
     paths: ['.github/workflows/scratch-recipe-try.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-recipe-try, cancel-in-progress: true }
@@ -16,8 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { recipes: "leptonica tesseract" }
-          - { recipes: "mesa-demos" }
+          - { recipes: "nv-codec-headers ffmpeg gst-plugins-bad gst-plugins-ugly" }
+          - { recipes: "wimlib rsync openssh sshfs" }
+          - { recipes: "libcap-ng openvpn networkmanager-openvpn" }
     name: "${{ matrix.recipes }}"
     steps:
       - uses: actions/checkout@v4
@@ -69,3 +70,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: "try-${{ strategy.job-index }}", path: "try.log\nout/src/*/bin/config.log\nout/src/*/*.log", retention-days: 3, if-no-files-found: ignore }
+# (parity 1)
