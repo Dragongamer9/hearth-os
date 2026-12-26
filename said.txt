@@ -1,0 +1,174 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[===========================================================-] 39499/39499 100%
+made life.img (slot b: empty)
+[  11 s] ok    it starts
+[  11 s] ok    the first start's page
+[  30 s] ok    the desktop is up
+[  44 s] QEMU has no picture of this card (earth-os/hearth-scratch-day-store-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-store-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  55 s] picture hearth-scratch-day-store-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 1:22 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[  56 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  67 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:22 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[  82 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:23 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[  96 s] picture pages/list.png (155 different colours looked at, 433 dots of red); on it: 1:23 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 1:23PM Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @ 
+[ 130 s] picture hearth-scratch-day-store-02-front.png (344 different colours looked at, 10145 dots of red); on it: 1:23 PM Sat 26 Dec f@) GD Desk ~ © Hearth Store Everything ® Hearth ® Flatpak * Applmage @ Search every store at once Ctr K = Library # Fi o x Fs | Hearth Store What do you want on this PC? Hearth's own apps, every Flatpak on Flathub and the Applmages on ApplmageHub, searched together. Get it with one button; every update comes back here. @ Try a game launcher, a video editor, a browser... People here look for Minecraft Discord OBS Studio Heroic a 3D printer slicer if 122 apps and parts 3,000+ on Flathub Searched online | @® Hearth @ Flatpak ® Appimage Made for Hearth by Dragongamer9. Fixes arrive the day Sandboxed apps from Flathub. They only reach what you One file straight from the people
+[ 143 s] STORE has no "Updates"
+[ 156 s] STORE has no "Installed"
+[ 180 s] picture hearth-scratch-day-store-03-page-library.png (295 different colours looked at, 3156 dots of red); on it: 1:24 PM Sat 26 Dec @ Game Mode 0) EBRRR 0 vor see Poe x » Aa =— Everything © Hearth « Flatpak {Ctrl K ] = Library Ht o Oo x Fs | Hearth Store * Applmage @ Search every store at once Library ( Check now } 0 apps, 0 updates, checked just now. U ( Everything 0 ( Hearth 0 dt Flatpak 0 ( Appimage oO) Everything's up to date. Space used SS EE eee @® Hearth OMB ® Flatpak OMB ® Appimage OMB “ [ Free unused shared parts ! Flatpaks and Applmages you had before are listed here too, with their updates. Nothing was moved. a =» @e®@O 2 r= / 1:24PM Sat 26 Dec Fe & w A @ Godesk vy & Hearth store = Library we oF oO x fa] Upe Space used EE EEE eee @Hearth OMB @Flatpak OMB ® Appimage OMB Flatpaks and Appimages
+[ 180 s] STORE Library: 1:24 PM Sat 26 Dec @ Game Mode 0) EBRRR 0 vor see Poe x » Aa =— Everything © Hearth « Flatpak {Ctrl K ] = Library Ht o Oo x Fs | Hearth Store * Applmage @ Search every store at once Library ( Check now } 0 apps, 0 updates, checked just now. U ( Everything 0 ( Hearth 0 dt Flatpak 0 ( Appimage oO) Everything's up to date. Space used SS EE eee @® Hearth OMB ® Flatpak OMB ® Appimage OMB “ [ Free unused shared parts ! Flatpaks and Applmages you had before are listed here too, with their updates. Nothing was moved. a =» @e®@O 2 r= / 1:24PM Sat 26 Dec Fe & w A @ Godesk vy & Hearth store = Library we oF oO x fa] Upe Space used EE EEE eee @Hearth OMB @Flatpak OMB ® Appimage OMB Flatpaks and Appimages you had before are listed here too, with their updates. Nothing was moved. a|\e OB F =| /
+[ 188 s] picture pages/list.png (295 different colours looked at, 3156 dots of red); on it: 1:25PM Sat 26 Dec @ Game Mode 0) EBRRR 0 vor see Poe x » Aa =— Everything © Hearth « Flatpak {Ctrl K ] = Library Ht o Oo x Fs | Hearth Store * Applmage @ Search every store at once Library ( Check now } 0 apps, 0 updates, checked just now. U ( Everything 0 ( Hearth 0 dt Flatpak 0 ( Appimage oO) Everything's up to date. Space used SS EE eee @® Hearth OMB ® Flatpak OMB ® Appimage OMB “ [ Free unused shared parts ! Flatpaks and Applmages you had before are listed here too, with their updates. Nothing was moved. a =» @e®@O 2 r= / 1:25 PM Sat 26 Dec Fe & w A @ Godesk vy & Hearth store = Library we oF oO x fa] Upe Space used EE EEE eee @Hearth OMB @Flatpak OMB ® Appimage OMB Flatpaks and Appimages
+[ 196 s] STORE has no "Games"
+[ 203 s] STORE has no "Apps"
+[ 211 s] STORE has no "Settings"
+[ 218 s] STORE has no "Featured"
+[ 219 s] system parts: {"before":null,"failed":null,"main":{"entry":"a","made":0,"parts":[],"slot":"a","title":""},"running":{"entry":"a","made":0,"parts":[],"slot":"a","title":""},"versions":{"glibc":"2.39","kernel":"7.3.11","mesa":"25.3.2"},"waiting":null} | []
+[    1.833893] Adding 9153588k swap on /dev/zram0.  Priority:100 extents:1 across:9153588k SS
+[    1.869239] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    1.869244] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    1.869246] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    1.869248] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    1.869249] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    1.869250] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.025603] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.028286] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.060733] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    3.323648] clocksource: Watchdog remote CPU 1 read timed out
+[   13.931442] fbcon: Taking over console
+[   13.941665] Console: switching to colour frame buffer device 240x67
+[   18.588952] input: Hearth controller pointer as /devices/virtual/input/input6
+[   20.656198] input: Hearth controller keyboard as /devices/virtual/input/input7
+2026-12-26 13:22:19 desktop mode
+2026-12-26 13:22:20 desktop mode: Hearth Classic
+2026-12-26 13:22:20 desktop: labwc
+2026-12-26 13:22:20 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:22:21 desktop mode: running after 2s
+2026-12-26 13:22:28 firebox: Mantel up after 8s
+steam warm: no Steam here
+264292 chris   quickshell -p /usr/share/nimbus/desktop/shell
+59472 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+37620 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filechooser
+36612 chris    /usr/bin/hearth-time --service
+34756 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33120 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+32088 chris    /usr/bin/hearth-link serve
+30668 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28264 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24092 chris    /usr/libexec/xdg-desktop-portal-gtk
+22660 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20504 chris    /bin/wireplumber
+20392 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+15904 root     /bin/NetworkManager --no-daemon
+14008 chris    /usr/libexec/xdg-desktop-portal
+12556 chris    /bin/pipewire
+11936 chris    /usr/libexec/xdg-desktop-portal-wlr
+10496 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10468 chris    nmcli monitor
+ 8512 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+day, store: everything worked
+store took 233 s
+made life.img (slot b: empty)
+[  11 s] ok    it starts
+[  11 s] ok    the first start's page
+[  29 s] ok    the desktop is up
+[  43 s] QEMU has no picture of this card (earth-os/hearth-scratch-day-crash-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-crash-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  54 s] picture hearth-scratch-day-crash-01-desktop.png (349 different colours looked at, 3221 dots of red); on it: 1:26 PM _ Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe xz » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time
+[  54 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  65 s] picture pages/list.png (349 different colours looked at, 3221 dots of red); on it: 1:26 PM _ Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe xz » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time
+[  80 s] picture pages/list.png (349 different colours looked at, 3221 dots of red); on it: 1:27 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe xz » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time f
+[  94 s] picture pages/list.png (157 different colours looked at, 433 dots of red); on it: 1:27 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 1:27 PM_ Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ 
+[ 130 s] picture hearth-scratch-day-crash-02-app-crashed.png (519 different colours looked at, 1309 dots of red); on it: 1:27PM Sat 26 Dec Be ws fay (@) @ Desk ~ @ >= » ® @6 « / @ © Desk ~ 1:27PM Sat 26 Dec Peo az vw A — — a\? eg? | /
+[ 130 s] WRONG an app that crashed is said to have · 1:27PM Sat 26 Dec Be ws fay (@) @ Desk ~ @ >= » ® @6 « / @ © Desk ~ 1:27PM Sat 26 Dec Peo az vw A — — a\? eg? | /
+[ 147 s] picture hearth-scratch-day-crash-03-app-opened-again.png (316 different colours looked at, 1328 dots of red); on it: 1:28 PM = Sat 26 Dec Bo a » A @ Game Mode @ GD Desk ~ = Untitled — Text 3 Untitled — Text o x —_— Untitled x + oO BS CC Q — Hearth Text Start typing, or open a file. Open a file... Ln i, Col 1 Plain text Spaces: 4 UTF-8 LF 100% >. ® =» © OB Ol / @ Desk ~ — 60 8S ee @ CE . Ln 1, Col 1 Plain text Spaces: 4 UTF-& LF 100% — Sar ——— Se /
+[ 167 s] picture hearth-scratch-day-crash-04-mantel-crashed.png (44 different colours looked at, 6 dots of red); on it: / /
+[ 167 s] ok    Mantel comes back by itself
+[ 188 s] picture hearth-scratch-day-crash-05-mantel-back.png (347 different colours looked at, 1343 dots of red); on it: 1:28 PM = Sat 26 Dec @ GD Desk ~ @ Calculator = Untitled — Text oa x Untitled =< Calculator o x Standard Scientific Programmer Converter o 4 Cad =) 0 There's no history yet. Mc MR M+ M- MS CE % x Vx | | | _ {| | (@Press (@)Delete GQ Clear @HEquals (BRB Mode View History Plain text UTF-& LF 100% Ln i, Col 1 Spaces: 4 a , ® »@ © Qs >. a / 1:28PM Sat 26 Dec Pe &# vw A @ Godesk ~ W Calculator Untited — Text = Calculator ome Scientific Programmer Converter e- oy iD U 0 There's no histery yet. Mc MR M+ M= MS of} | | ft | | ft | | | _ {| | @Press @elete @Clear Equus GBHMode QBPHstory Ln 1, Col 1 Plain text Spaces: 4 UTF-& LF 100% aj\@egeeeo fi /
+[ 188 s] ok    and the windows are still there
+[ 201 s] picture hearth-scratch-day-crash-06-menu-after.png (297 different colours looked at, 4732 dots of red); on it: 1:29 PM Sat 26 Dec f@) | Desk ~ f Calculator = Untitled — Text oa x Q |Search apps, games, files, settings and the web Edit All apps A-Z¥ Pinned in A 9) Accessibility = @ 5 >- © c A Calculator Files Hearth Browser Hearth Store Hearth Settings Terminal | Calendar a Camera rn) cw a Capture © Clock Contacts Controller Lab c Disk Usage Disks Documents Emoji & Symbols Family and friends & Lock © Sleep © Powery¥ rc) chris hearth a »s ® 6 « r= “7 / @ calculator 29 PM Sat 26 Dec Fe & w Aa @ © Desk ~ as Untitied — Text oa x ve Pinned in u ““Allapps 0 @ a@ Accessibility 7 Go Ff ® c @ Calculator a Files Hearth Browser Hearth Stora Hearth Settings Terminal Calendar vx Camera Capture Clock Contacts Contr
+[ 210 s] picture hearth-scratch-day-crash-07-window-manager-crashed.png (122 different colours looked at, 0 dots of red); on it: HEARTH / HEARTH /
+[ 238 s] picture hearth-scratch-day-crash-08-after-window-manager.png (349 different colours looked at, 0 dots of red); on it: 1:29 PM a fay () @ Desk ~ Firebox stopped and started again Firebox, the compositor Mantel runs on, stopped unexpectedly, so the desktop started again and windows that were open closed. If it stops again within a few minutes, Mantel uses stock labwe for the rest of this sign-in. Got it Mantel is back on Firebox Open Firebox in Settings Settings » Hearth > Firebox: what Mantel is on, and why > @ » ® 6 « / 1:29PM Sat 26 Dec Fe & » A @ © Desk ~ Got it Mantel is back on Firebox ra OC ee S /
+[ 238 s] ok    the window manager gone: a desktop or the login screen comes back
+[ 238 s] 1 at-spi-bus-laun       1 at-spi2-registr       2 dbus-daemon       1 firebox       6 gdbus       1 gnome-keyring-d       1 hearth-keyring       1 hearth-link       1 hearth-session       1 hearth-time       2 nimbus-session       3 nmcli       1 pipewire       1 pipewire-pulse       7 python3       1 quickshell       3 sh       4 sleep       1 systemd-inhibit       3 udevadm       1 wireplumber       1 wl-paste       1 xdg-desktop-por       1 xdg-document-po       1 xdg-permission- 2026-12-26 13:26:10 desktop mode
+2026-12-26 13:26:10 desktop mode: Hearth Classic
+2026-12-26 13:26:11 desktop: labwc
+2026-12-26 13:26:11 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:26:12 desktop mode: running after 2s
+2026-12-26 13:26:19 firebox: Mantel up after 8s
+steam warm: no Steam here
+2026-12-26 13:29:12 firebox crashed after 181s (code 139); starting it again
+2026-12-26 13:29:12 firebox: its own last lines (/home/chris/.local/share/nimbus/firebox.log):
+firebox| 00:00:00.041 [ERROR] [../src/config/rcxml.c:1375] <windowSwitcher show="" /> is deprecated. Use <windowSwitcher><osd show="" />
+firebox| 00:00:00.041 [ERROR] [../src/config/rcxml.c:1383] <windowSwitcher style="" /> is deprecated. Use <windowSwitcher><osd style="" />
+firebox| 00:00:00.041 [ERROR] [../src/config/rcxml.c:1399] <windowSwitcher allWorkspaces="" /> is deprecated. Use <action name="NextWindow" workspace=""> instead.
+firebox| 00:00:03.664 [ERROR] [../src/config/rcxml.c:1375] <windowSwitcher show="" /> is deprecated. Use <windowSwitcher><osd show="" />
+firebox| 00:00:03.664 [ERROR] [../src/config/rcxml.c:1383] <windowSwitcher style="" /> is deprecated. Use <windowSwitcher><osd style="" />
+firebox| 00:00:03.664 [ERROR] [../src/config/rcxml.c:1399] <windowSwitcher allWorkspaces="" /> is deprecated. Use <action name="NextWindow" workspace=""> instead.
+firebox| 00:00:04.527 [ERROR] [../src/config/rcxml.c:1375] <windowSwitcher show="" /> is deprecated. Use <windowSwitcher><osd show="" />
+firebox| 00:00:04.527 [ERROR] [../src/config/rcxml.c:1383] <windowSwitcher style="" /> is deprecated. Use <windowSwitcher><osd style="" />
+firebox| 00:00:04.527 [ERROR] [../src/config/rcxml.c:1399] <windowSwitcher allWorkspaces="" /> is deprecated. Use <action name="NextWindow" workspace=""> instead.
+firebox| /run/user/1000/hearth-labwc/autostart: line 167:  1220 Segmentation fault      quickshell -p "$pick" >> "$SHELL_LOG" 2>&1
+2026-12-26 13:29:13 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:29:24 firebox: Mantel up after 11s
+ls: cannot access '/var/lib/hearth/crashes': No such file or directory
+ls: cannot access '/home/chris/.local/state/hearth/crashes': No such file or directory
+[ 412 s] picture hearth-scratch-day-crash-09-memory-eaten.png (356 different colours looked at, 0 dots of red); on it: 1:29 PM Be ws® wv oO () @ Desk ~ Firebox stopped and started again Firebox, the compositor Mantel runs on, stopped unexpectedly, so the desktop started again and windows that were open closed. If it stops again within a few minutes, Mantel uses stock labwe for the rest of this sign-in. Got it Mantel is back on Firebox Open Firebox in Settings Settings » Hearth > Firebox: what Mantel is on, and why > @) » ® 6 «s / 1:29PM Sat 26 Dec Fe e& wm A @ © Desk ~ Got it Mantel is back on Firebox OC ee S /
+[ 412 s] ok    a program that eats all the memory doesn't take the desktop with it
+[ 412 s] [  396.368114]  oom_kill_process+0xb6/0x1d0
+[  396.368299] [  pid  ]   uid  tgid total_vm      rss rss_anon rss_file rss_shmem pgtables_bytes swapents oom_score_adj name
+[  396.372895] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/,task=python3,pid=4573,uid=1000
+[  396.372907] Out of memory: Killed process 4573 (python3) total-vm:17429748kB, anon-rss:8518792kB, file-rss:1948kB, shmem-rss:0kB, UID:1000 pgtables:34060kB oom_score_adj:0
+               total        used        free      shared  buff/cache   available
+Mem:            8939        1007        7918         176         431        7931
+Swap:           8939         243        8695
+tail: cannot open '/run/log/*oom*' for reading: No such file or directory
+[  396.372838] [   4157]  1000  4157    53128      401       24      377         0    81920       74             0 gdbus
+[  396.372841] [   4158]  1000  4158    90413      507       72      435         0   114688      290             0 nmcli
+[  396.372844] [   4228]  1000  4228      649      371        9      362         0    45056       29             0 wl-paste
+[  396.372847] [   4272]  1000  4272    22166     1804     1255      549         0   126976     4563             0 python3
+[  396.372867] [   4573]  1000  4573  4357437  2130185  2129698      487         0 34877440  2212481             0 python3
+[  396.372871] [   4607]  1000  4607     3270       97       97        0         0    36864       21             0 sleep
+[  396.372875] [   4610]     0  4610     3319       56       56        0         0    57344      103             0 rm
+[  396.372879] [   4612]  1000  4612    13434      174       25      149         0    53248       63             0 sh
+[  396.372882] [   4613]  1000  4613     3318       49       49        0         0    57344      106             0 head
+[  396.372885] [   4614]  1000  4614     3326       26       26        0         0    65536      141             0 tr
+[  396.372889] [   4618]     0  4618     3276      103      103        0         0    53248       19             0 sleep
+[  396.372892] [   4621]  1000  4621     3269        2        2        0         0    24576        1             0 sleep
+[  396.372895] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/,task=python3,pid=4573,uid=1000
+[  396.372907] Out of memory: Killed process 4573 (python3) total-vm:17429748kB, anon-rss:8518792kB, file-rss:1948kB, shmem-rss:0kB, UID:1000 pgtables:34060kB oom_score_adj:0
+[  396.480700] head (4613) used greatest stack depth: 9400 bytes left
+steam warm: no Steam here
+2026-12-26 13:29:12 firebox crashed after 181s (code 139); starting it again
+2026-12-26 13:29:12 firebox: its own last lines (/home/chris/.local/share/nimbus/firebox.log):
+firebox| 00:00:00.041 [ERROR] [../src/config/rcxml.c:1375] <windowSwitcher show="" /> is deprecated. Use <windowSwitcher><osd show="" />
+firebox| 00:00:00.041 [ERROR] [../src/config/rcxml.c:1383] <windowSwitcher style="" /> is deprecated. Use <windowSwitcher><osd style="" />
+firebox| 00:00:00.041 [ERROR] [../src/config/rcxml.c:1399] <windowSwitcher allWorkspaces="" /> is deprecated. Use <action name="NextWindow" workspace=""> instead.
+firebox| 00:00:03.664 [ERROR] [../src/config/rcxml.c:1375] <windowSwitcher show="" /> is deprecated. Use <windowSwitcher><osd show="" />
+firebox| 00:00:03.664 [ERROR] [../src/config/rcxml.c:1383] <windowSwitcher style="" /> is deprecated. Use <windowSwitcher><osd style="" />
+firebox| 00:00:03.664 [ERROR] [../src/config/rcxml.c:1399] <windowSwitcher allWorkspaces="" /> is deprecated. Use <action name="NextWindow" workspace=""> instead.
+firebox| 00:00:04.527 [ERROR] [../src/config/rcxml.c:1375] <windowSwitcher show="" /> is deprecated. Use <windowSwitcher><osd show="" />
+firebox| 00:00:04.527 [ERROR] [../src/config/rcxml.c:1383] <windowSwitcher style="" /> is deprecated. Use <windowSwitcher><osd style="" />
+firebox| 00:00:04.527 [ERROR] [../src/config/rcxml.c:1399] <windowSwitcher allWorkspaces="" /> is deprecated. Use <action name="NextWindow" workspace=""> instead.
+firebox| /run/user/1000/hearth-labwc/autostart: line 167:  1220 Segmentation fault      quickshell -p "$pick" >> "$SHELL_LOG" 2>&1
+2026-12-26 13:29:13 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:29:24 firebox: Mantel up after 11s
+120704 chris   quickshell -p /usr/share/nimbus/desktop/shell
+26496 chris    /usr/bin/hearth-link serve
+14228 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+12580 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+10188 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+ 9192 chris    /bin/wireplumber
+ 8388 chris    /bin/pipewire
+ 8364 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+ 8228 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+ 8152 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+ 8080 root     /bin/NetworkManager --no-daemon
+ 6660 chris    /usr/libexec/xdg-desktop-portal
+ 5392 root     /bin/greetd --session-worker 12
+ 5036 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+ 4496 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+ 4436 root     head -20
+ 4408 chris    /usr/bin/hearth-time --service
+ 4312 chris    sleep 5
+ 4264 root     cut -c1-120
+ 4240 chris    /usr/libexec/xdg-document-portal
+day, crash: 1 wrong: an app that crashed is said to have
+crash took 420 s
