@@ -794,6 +794,38 @@ def speed():
         time.sleep(10)
 
 
+def cold():
+    """Why a first start is slow: what's read from the drive and waited for, with different read-ahead."""
+    put('/tmp/open.py', OPEN)
+    put('/tmp/map.py', "import mmap, os, sys, time\nf = open(sys.argv[1], 'rb'); m = mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ); t = time.time(); n = len(m); s = 0\nstep = int(sys.argv[2])\nfor i in range(0, n, step): s += m[i]\nprint('%s: %d MB every %d KB: %.2f s' % (os.path.basename(sys.argv[1]), n >> 20, step >> 10, time.time() - t))")
+
+    def drop():
+        pc.run('sync; echo 3 > /proc/sys/vm/drop_caches', 60)
+        subprocess.run(['sudo', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches'])
+    say('COLD the system: ' + pc.run('mount | grep -E " / | /usr" ; cat /sys/block/vda/queue/read_ahead_kb; cat /sys/class/bdi/*/read_ahead_kb | sort | uniq -c; ls -laS /usr/lib/*.so* | head -8; ls -la /usr/libexec/hearth/apps/hearth-settings-app; zcat /proc/config.gz 2>/dev/null | grep SQUASHFS')[0])
+    big = pc.run('ls -S /usr/lib/libLLVM*.so* /usr/lib/hearth-browser/firefox/libxul.so 2>/dev/null | head -2')[0].split()
+    count = "awk '{print $6/2048}' /sys/block/vda/stat | true; read a b c d e < /sys/block/vda/stat; echo $((c / 2048)) $a; grep pgmajfault /proc/vmstat"
+    for ra in (128, 1024, 4096):
+        pc.run('for f in /sys/block/vda/queue/read_ahead_kb /sys/class/bdi/*/read_ahead_kb; do echo %d > $f; done' % ra)
+        for b in big:
+            for step in (4096, 1 << 20):
+                drop()
+                say('COLD %4d KB ahead, %s' % (ra, pc.run('python3 -I /tmp/map.py %s %d' % (b, step), 200)[0].strip()))
+        for name, cmd in (('Settings', 'gtk-launch hearth-settings'), ('Settings', 'gtk-launch hearth-settings'), ('Calculator', 'gtk-launch hearth-calculator'), ('browser', 'gtk-launch hearth-browser')):
+            pc.run('pkill firefox; sleep 1')
+            drop()
+            was = pc.run(count)[0].split()
+            a = tell('open ' + cmd)
+            now = pc.run(count)[0].split()
+            try:
+                read = 'read %d MB in %d goes, waited for the drive %d times' % (int(now[0]) - int(was[0]), int(now[1]) - int(was[1]), int(now[3]) - int(was[3]))
+            except (ValueError, IndexError):
+                read = '%s %s' % (was, now)
+            say('COLD %4d KB ahead, %-10s %s ms; %s' % (ra, name, a.get('ms'), read))
+            time.sleep(2)
+            windows_closed()
+
+
 def packed():
     """The browser from the same drive, packed as a real PC's system is (xz), packed with zstd, and not packed at all (as on Debian)."""
     put('/tmp/open.py', OPEN)
@@ -1357,7 +1389,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiout': wifiout, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiout': wifiout, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
