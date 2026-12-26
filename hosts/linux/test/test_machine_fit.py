@@ -219,7 +219,7 @@ class Fit(unittest.TestCase):
         rule = (ROOT / 'os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules').read_text()
         live = [l for l in rule.splitlines() if l and not l.startswith('#')]
         self.assertEqual(len(live), 1)
-        self.assertLess(live[0].index('grep -qsE'), live[0].index('python3'), 'looked at first: nothing starts by default')
+        self.assertLess(live[0].index('grep -qs '), live[0].index('python3'), 'looked at first: nothing starts by default')
         self.assertIn('--no-block', live[0])
         lib = self.r / 'lib'
         lib.mkdir()
@@ -238,6 +238,27 @@ class Fit(unittest.TestCase):
         run('apply')
         run('undo')
         self.assertEqual(mine.read_text(), '# my own\n')
+
+    def test_the_chargers_rule_runs_in_a_shell(self):
+        """Its words weren't a command a shell could read ("power[.](un)?plugged" without quotes), so the power mode you chose
+        for plugged in was never set (found Dec 26, 2026, by Hearth from scratch's check)."""
+        rule = (ROOT / 'os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules').read_text().splitlines()[-1]
+        words = rule.split("/bin/sh -c '", 1)[1].rsplit("'", 1)[0]
+        conf, log, fake = self.r / 'hardware.json', self.r / 'started', self.r / 'fake'
+        fake.mkdir()
+        (fake / 'systemd-run').write_text('#!/bin/sh\necho "$*" >> %s\n' % log)
+        (fake / 'systemd-run').chmod(0o755)
+        self.assertIn('/etc/hearth/hardware.json', words)
+
+        def plug(text):
+            log.unlink(missing_ok=True)
+            conf.write_text(text)
+            r = subprocess.run(['/bin/sh', '-c', words.replace('/etc/hearth/hardware.json', str(conf))], capture_output=True, text=True, env={**os.environ, 'PATH': '%s:%s' % (fake, os.environ['PATH'])})
+            self.assertEqual((r.returncode, r.stderr), (0, ''))
+            return log.read_text() if log.exists() else ''
+        self.assertEqual(plug('{"charge.limit": 80}'), '', 'nothing chosen: nothing starts')
+        for k in ('power.plugged', 'power.unplugged'):
+            self.assertIn('hearth-hwset plug', plug('{"%s": "balanced"}' % k))
 
     def test_a_charger_that_crashes_linux_is_kept_out_until_linux_is_fixed(self):
         """CVE-2026-99581 on an HP Chromebook with Linux 7.3.4 (Dec 24, 2026): a hard freeze at every plug."""
