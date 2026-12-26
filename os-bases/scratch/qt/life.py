@@ -664,6 +664,40 @@ def forget():
             shot('forgotten-' + name.split()[0])
 
 
+def baredit():
+    """The bar and dock editor, opened from Settings with the keyboard: it has the keys, and Esc closes it."""
+    shown = lambda: '"shown":true' in ipc('bardock state').replace(' ', '')
+    settings_page('desktop-layout')
+    time.sleep(4)
+    ipc('bardock open')
+    time.sleep(2)
+    shot('open')
+    check('the editor opens', shown())
+    before = state()
+    pc.key('down', 'ret', 'down', 'ret', wait=0.4)
+    check('Enter and the arrows change nothing in the window behind it', state() == before)
+    pc.key('esc')
+    time.sleep(1)
+    check('Esc closes it', not shown(), ipc('bardock state')[:200])
+    ipc('bardock close')
+    p = pc.find('Bar and dock', tries=2, left=pc.w * 0.35)
+    if p:
+        ipc('bardock say ""')
+        time.sleep(2)
+        pc.type('ab')
+        time.sleep(0.5)
+        shot('typed-in-it')
+        pc.key('esc')
+        time.sleep(0.6)
+        first = shown()
+        pc.key('esc')
+        time.sleep(0.6)
+        pc.key('esc')
+        time.sleep(1)
+        check('and after typing in "Say what you\'d like changed": Esc empties it, leaves it, closes the editor', first and not shown(), ipc('bardock state')[:200])
+        shot('closed')
+
+
 def wifiraw():
     """What nmcli itself says and when, for a wrong and the right password, and NetworkManager's state meanwhile (as root)."""
     near()
@@ -1101,6 +1135,7 @@ def changes():
         if page == 'accessibility':
             pc.key('meta_l-esc')         # (its first setting is the magnifier)
         if page == 'desktop-layout':
+            pc.key('esc')                # (the first one left "Say what you'd like changed", where the typing is)
             time.sleep(1)
             check('Esc closes the bar and dock editor opened from Settings', '"shown":true' not in ipc('bardock state').replace(' ', ''), ipc('bardock state')[:300])
             ipc('bardock close')
@@ -1466,7 +1501,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiraw': wifiraw, 'wifiout': wifiout, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiraw': wifiraw, 'baredit': baredit, 'wifiout': wifiout, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
