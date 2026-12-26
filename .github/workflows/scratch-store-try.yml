@@ -8,7 +8,7 @@ on:
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
 # try 8. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
-env: { RUN: "51684522956", MADE: "51927564987", APPS: "" }
+env: { RUN: "51684522956", MADE: "51927564987", APPS: "51934713890" }
 jobs:
   units:
     runs-on: ubuntu-24.04
@@ -66,7 +66,7 @@ jobs:
     needs: [made, apps]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
-    strategy: { fail-fast: false, matrix: { what: ["store", "store-parts", "store-bad", "store-server"] } }
+    strategy: { fail-fast: false, matrix: { what: ["store", "store-parts"] } }
     name: "used: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
