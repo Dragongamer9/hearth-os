@@ -216,27 +216,29 @@ while True:
     u.write(t, c, v); u.syn(); time.sleep(0.12); u.write(t, c, 0); u.syn(); os.remove(f)
 S
 python3 /tmp/pad2.py > /tmp/pad2.log 2>&1 &""")
+TOUR = 'pgrep -f "hearth-tools --app welcome --first-run"'
 pc.run('nmcli networking off')
-# The first start's page ("How do you want your desktop?") is up by itself, as for anybody new: the other question waits behind it.
-check('it doesn\'t come over the first start\'s page', not question(80) and pc.shows('How do you want your desktop'), pc.words)
+# The first start's page ("How do you want your desktop?") is up by itself, as for anybody new: everything else waits behind it.
+check('the browser question doesn\'t come over the first start\'s page', not question(80) and pc.shows('How do you want your desktop'), pc.words)
+check('nor the tour', pc.run(TOUR)[1] != 0)
 check('which Mantel says is still to be answered', 'yes' in pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStartDue'))[0])
 pc.run(STORE)           # (opened under it, so there's a window the moment the page is answered)
 time.sleep(12)
 pc.first_question()
-time.sleep(20)          # (the first-run tour comes then, over it: put away here, its own turn is looked at below)
-pc.run('pkill -x hearth-tools; pkill -x hearth-welcome')
-time.sleep(3)
 check('answered, Mantel says so', 'no' in pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStartDue'))[0])
 check('the browser question doesn\'t come over a window you\'re in', not question(80), pc.words)
+check('nor does the tour', pc.run(TOUR)[1] != 0)
 pc.key('ret')
 time.sleep(20)
 pc.picture('hearth-scratch-browser-question-enter')
 check('and Enter is that window\'s', pc.shows('be downloaded', 'Try again') and '"asked": false' in pc.run(as_me(BROWSER))[0], pc.words)
 pc.run('pkill -f hearth-store-app')
-time.sleep(4)
-pc.key('alt-f4')        # Welcome & Tips, open on a first desktop: it's a window too
-time.sleep(2)
-pc.run('pkill -x hearth-tools; pkill -x hearth-welcome')
+check('the tour comes by itself, with nothing open', pc.until(TOUR, 40), pc.run('ps -u %s -o args= | tail -20' % ME)[0])
+time.sleep(6)
+check('the browser question doesn\'t come while the tour is open', not question(12) and pc.shows('Welcome'), pc.words)
+pc.key('alt-f4')
+check('Alt+F4 closes the tour', pc.until('! pgrep -f "hearth-tools --app welcome"', 10))
+pc.run('pkill -f "hearth-tools --app welcome"')
 if check('with nothing open, it comes', question(30), pc.words):
     pc.run(STORE)
     time.sleep(12)

@@ -52,7 +52,7 @@ Scope {
     readonly property bool aside: SettingsNav.windowsOpen || SettingsNav.firstStartDue
     onAsideChanged: if (aside && shown && byItself) { shown = false; waiting = true; }
     onShownChanged: SettingsNav.welcomeShown = shown
-    Timer { interval: 4000; running: wl.waiting && !wl.shown && SettingsNav.calm && !SettingsNav.browserPickWaiting; onTriggered: { wl.waiting = false; wl.byItself = true; wl.shown = true; } }
+    Timer { interval: 4000; running: wl.waiting && !wl.shown && SettingsNav.calm && !SettingsNav.tourDue && !SettingsNav.browserPickWaiting; onTriggered: { wl.waiting = false; wl.byItself = true; wl.shown = true; } }
     function close() {
         shown = false; waiting = false;
         if (forceVer !== "") { forceVer = ""; return; }      // a preview: nothing recorded
