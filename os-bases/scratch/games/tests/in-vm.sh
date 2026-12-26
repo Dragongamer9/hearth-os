@@ -35,9 +35,16 @@ me mkdir -p $H/.local/bin; printf '#!/bin/sh\n[ "$1" = -ifrunning ] && { echo "$
 sleep 3; [ ! -e $H/card-calls ]; judge "Steam isn't running: the card waits" $? /dev/null
 me $H/.local/bin/steam & cards; judge "a card that was in at the start goes to Steam (ext4, Btrfs, exFAT)" $? $D/back/card.log
 for p in 1 3; do at="$(findmnt -n -o TARGET --source /dev/mmcblk0p$p)"; me /bin/sh -c "echo a game > '$at/mine' && cat '$at/mine'"; done > $D/back/card-write.log 2>&1; [ "$(grep -c '^a game$' $D/back/card-write.log)" = 2 ]; judge "the person can put games on it" $? $D/back/card-write.log
-c="$(ls /sys/bus/mmc/drivers/mmcblk | grep '^mmc')"; echo "$c" > /sys/bus/mmc/drivers/mmcblk/unbind; n=0; while [ $n -lt 20 ] && findmnt -n -t ext4,btrfs,exfat | grep -q mmcblk; do sleep 1; n=$((n+1)); done
-{ findmnt -n -t ext4,btrfs,exfat | grep mmcblk; echo "the reader: $c, the card's parts here: $(ls /sys/class/block | grep mmcblk | tr '\n' ' ')"; ls /run/media/*; tail -5 /run/log/drives.log; dmesg | grep -i mmc | tail -5; } > $D/back/card-out.log 2>&1; ! findmnt -n -t ext4,btrfs,exfat | grep -q mmcblk && ! ls -d /run/media/*/[D-Y] 2>/dev/null | grep -q .; judge "taken out, it's closed and its folders are gone" $? $D/back/card-out.log
-rm -f $H/card-calls; echo "$c" > /sys/bus/mmc/drivers/mmcblk/bind; cards; judge "put in again, Steam is told again" $? $D/back/card.log
+# (three times: a card is pulled out at any moment, also just after something was written)
+c="$(ls /sys/bus/mmc/drivers/mmcblk | grep '^mmc')"; out=0; in=0
+for r in 1 2 3; do
+  echo "$c" > /sys/bus/mmc/drivers/mmcblk/unbind; n=0; while [ $n -lt 20 ] && findmnt -n -t ext4,btrfs,exfat | grep -q mmcblk; do sleep 1; n=$((n+1)); done; sleep 1
+  { echo "-- $r: the reader: $c, the card's parts here: $(ls /sys/class/block | grep mmcblk | tr '\n' ' ')"; findmnt -n -t ext4,btrfs,exfat | grep mmcblk; ls -d /run/media/*/*; tail -5 /run/log/drives.log; } >> $D/back/card-out.log 2>&1
+  findmnt -n -t ext4,btrfs,exfat | grep -q mmcblk || ls -d /run/media/*/[D-Y] 2>/dev/null | grep -q . || out=$((out+1))
+  rm -f $H/card-calls; echo "$c" > /sys/bus/mmc/drivers/mmcblk/bind; cards && in=$((in+1)); sleep 7
+done
+say "said: card out $out, in $in of 3; last: $(tail -1 $D/back/card-out.log)"
+[ $out = 3 ]; judge "taken out, it's closed and its folders are gone" $? $D/back/card-out.log; [ $in = 3 ]; judge "put in again, Steam is told again" $? $D/back/card.log
 at="$(findmnt -n -o TARGET --source /dev/mmcblk0p1)"; [ "$(cat "$at/mine")" = 'a game' ] && [ "$(empty)" = 0 ] && [ -z "$(blkid -s TYPE -o value /dev/mmcblk0p4)" ]; judge "what was on it is still there, and the empty part was never formatted" $? $D/back/card.log
 pkill -x steam; rm -f $H/.local/bin/steam $H/card-calls
 # Game cores (Task Manager's): while a game runs it has cores of its own and the PC's services the others; after it, or when what
@@ -53,6 +60,7 @@ systemd-run --quiet --unit=t-gamecores --property=Restart=no python3 /usr/libexe
 { echo "service $S on $(on $S)"; me HEARTH_GAME=1 python3 -c 'import time; time.sleep(3000)' & } >> $D/back/cores.log 2>&1; sleep 1; GM=$(pgrep -n -u player -x python3)
 until_on $S 0-1 && until_on $GM 2-3; c=$?; systemd-run --quiet --unit=t-later sleep 3000; sleep 1; L=$(systemctl show -p MainPID --value t-later)
 { echo "game $GM on $(on $GM), service on $(on $S), one started now on $(on $L), Hearth itself on $(on 1), this one on $(on $$)"; tail -5 /run/log/t-gamecores.log; } >> $D/back/cores.log 2>&1
+say "said: $(grep '^game ' $D/back/cores.log)"
 [ $c = 0 ] && [ "$(on $L)" = 0-1 ] && [ "$(on 1)" = 0-3 ]; judge "a game has its own cores, the PC's services the others" $? $D/back/cores.log
 kill $GM; until_on $S 0-3 && until_on $L 0-3; judge "after the game every service has every core again" $? $D/back/cores.log
 me HEARTH_GAME=1 python3 -c 'import time; time.sleep(3000)' & sleep 1; GM=$(pgrep -n -u player -x python3); until_on $S 0-1; c=$?; kill -9 $(systemctl show -p MainPID --value t-gamecores); until_on $S 0-3; c=$c$?; echo "$c: service on $(on $S)" >> $D/back/cores.log; [ $c = 00 ]; judge "and when Game cores itself is killed in the middle of a game" $? $D/back/cores.log

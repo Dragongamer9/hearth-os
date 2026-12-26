@@ -224,6 +224,10 @@ time.sleep(20)
 pc.picture('hearth-scratch-browser-question-enter')
 check('and Enter is that window\'s', pc.shows('be downloaded', 'Try again') and '"asked": false' in pc.run(as_me(BROWSER))[0], pc.words)
 pc.run('pkill -f hearth-store-app')
+time.sleep(4)
+pc.key('alt-f4')        # Welcome & Tips, open on a first desktop: it's a window too
+time.sleep(2)
+pc.run('pkill -x hearth-tools; pkill -x hearth-welcome')
 if check('with nothing open, it comes', question(30), pc.words):
     pc.run(STORE)
     time.sleep(12)
