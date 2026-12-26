@@ -277,6 +277,15 @@ pub fn want(title: &str) {
     nav().want = title.to_string();
 }
 
+/// The text box called `label` on the frame that's shown (its placeholder), with the focus put on it: what to give the typing to.
+pub fn field_called(label: &str) -> Option<Id> {
+    let mut n = nav();
+    let i = n.items.iter().position(|x| x.field.is_some() && x.title == label)?;
+    n.focus = i;
+    n.in_page = true;
+    n.items[i].field.clone()
+}
+
 /// Up / Down: the focus to the place before or after (staying in the dialog in front). Whether it moved.
 pub fn step(d: i32) -> bool {
     let mut n = nav();
@@ -571,6 +580,18 @@ mod tests {
         item("Page row", "", false);
         end();
         assert_eq!(focus(), 0);
+
+        // picking a network asks for its password: what's typed goes there (Dec 26, 2026: it went nowhere, and Enter
+        // turned Wi-Fi off). In this test, as the places are one list for the whole app.
+        begin();
+        item("Wi-Fi", "", false);
+        let slot = control(Kind::Field, Vec::new(), Vec::new(), Vec::new(), "Password for Home".into(), String::new());
+        flush();
+        item("Add a hidden network", "", false);
+        end();
+        assert_eq!(field_called("Password for Work"), None);
+        assert_eq!(field_called("Password for Home"), Some(field_id(slot)));
+        assert_eq!(focused().unwrap().title, "Password for Home");
     }
 
     #[test]

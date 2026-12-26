@@ -206,6 +206,8 @@ pub enum Msg {
     On(bool),
     Look,
     Pick(String),
+    /// The password's box is drawn now: the typing goes there.
+    PwBox,
     Pw(String),
     Join,
     Disconnect(String),
@@ -276,12 +278,18 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::Props(o) => st.props = parse_props(&o.out),
         Msg::Did(ok, o) => {
-            st.busy.clear();
+            let who = std::mem::take(&mut st.busy);
             if o.ok {
                 st.say.ok(ok);
             } else {
-                let why = o.why();
-                st.say.bad(if why.is_empty() { "That didn't work".to_string() } else { why });
+                let (why, again) = join_failed(&o.why());
+                st.say.bad(why);
+                if again && st.wifi.nets.iter().any(|n| n.ssid == who && n.secure) {
+                    // asked again right away: a wrong password kept by mistake would fail the same way every time
+                    st.pw.clear();
+                    st.asking = Some(who);
+                    return Task::perform(run::after(60), |_| Msg::PwBox);
+                }
             }
             st.scanning = true;
             return read();
@@ -302,9 +310,17 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             if n.secure && st.wifi.uuid(&n.ssid).is_none() {
                 st.pw.clear();
                 st.asking = if st.asking.as_deref() == Some(ssid.as_str()) { None } else { Some(ssid) };
+                if st.asking.is_some() {
+                    return Task::perform(run::after(60), |_| Msg::PwBox);
+                }
                 return Task::none();
             }
             return connect(st, &n.ssid, String::new());
+        }
+        Msg::PwBox => {
+            if let Some(id) = st.asking.as_ref().and_then(|s| crate::nav::field_called(&format!("Password for {s}"))) {
+                return iced::widget::operation::focus(id);
+            }
         }
         Msg::Pw(p) => st.pw = p,
         Msg::Join => {
@@ -387,6 +403,22 @@ fn connect(st: &mut State, ssid: &str, pw: String) -> Task<Msg> {
         return nm(kit::a(&["nmcli", "connection", "up", "uuid", u]), String::new(), ok);
     }
     nm(vec!["nmcli".into(), "device".into(), "wifi".into(), "connect".into(), ssid.to_string()], String::new(), ok)
+}
+
+/// NetworkManager's reason in plain words, and whether it's the password that has to be typed again.
+fn join_failed(why: &str) -> (String, bool) {
+    let l = why.to_lowercase();
+    if l.contains("secrets were required") || l.contains("802-11-wireless-security") || l.contains("no secrets") || l.contains("passwords or encryption keys are required") {
+        ("That password didn't work. Type it again.".into(), true)
+    } else if l.contains("no network with ssid") || l.contains("network could not be found") {
+        ("That network isn't in reach right now. Move closer, or look again in a moment.".into(), false)
+    } else if l.contains("ip configuration could not be reserved") {
+        ("The network let this PC in but gave it no address. Try again, or restart the router.".into(), false)
+    } else if why.is_empty() {
+        ("That didn't work. Try again in a moment.".into(), false)
+    } else {
+        (why.to_string(), false)
+    }
 }
 
 fn disconnect(st: &mut State, ssid: &str) -> Task<Msg> {
@@ -574,6 +606,16 @@ pub fn back(st: &mut State) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A wrong password asks again, in plain words (NetworkManager's were shown as they came).
+    #[test]
+    fn a_wrong_password_is_asked_again() {
+        let (w, again) = join_failed("Error: Connection activation failed: Secrets were required, but not provided.");
+        assert!(again && w.contains("password"));
+        assert!(!join_failed("Error: No network with SSID 'Home' found.").1);
+        assert_eq!(join_failed("Something else").0, "Something else");
+        assert!(!join_failed("").0.is_empty());
+    }
+
     #[test]
     fn reads_wifi() {
         let out = "#@radio\nenabled\n#@saved\n1111-aa:Home-5G\n#@list\n:Cafe:40:--:2412 MHz\n*:Home-5G:82:WPA2:5180 MHz\n:Home-5G:60:WPA2:2437 MHz\n#@addr\nwlan0\t192.168.1.20\tHome-5G\n#@dev\nwifi:connected:Home-5G\nethernet:unavailable:\n";
