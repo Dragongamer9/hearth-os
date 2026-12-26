@@ -1626,7 +1626,7 @@ fn send_side(a: &App) -> Element<'_, Msg> {
         k::target(&p, "Hearth 3D", "open and keep working", Msg::Send("hearth3d")),
         k::target(&p, "Godot · Gravesleep", ".glb", Msg::Send("godot")),
         k::target(&p, "Noclip Protocol (O3DE)", ".fbx", Msg::Send("o3de")),
-        k::target(&p, print::cad_label(&a.pr.list), ".stl", Msg::Send("cad")),
+        k::target(&p, &print::cad_label(&a.pr.list), ".stl", Msg::Send("cad")),
     ]
     .spacing(8.0);
     // your network printers (Settings › Hearth › 3D printers), next to Hearth CAD's, each with its live state
