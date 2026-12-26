@@ -1,0 +1,24 @@
+[package]
+name = "hearth-convert"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "Makes other systems' packages (.deb, .rpm, Arch, Nix) into Hearth's own: a proof, no page leads to it"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+sha2 = "0.10"
+flate2 = "1"
+ruzstd = "0.7"
+lzma-rs = "0.3"
+tar = { version = "0.4", default-features = false, features = ["xattr"] }
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+
+[profile.release]
+opt-level = "s"
+strip = true
+
+[workspace]
