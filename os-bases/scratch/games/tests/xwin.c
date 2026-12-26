@@ -1,5 +1,5 @@
 /* A window for the build machine's picture of gamescope: Hearth's orange with a band of its shades, a blue square in the middle, a
-   line of text. "xwin steam": it says it's Steam's big screen, the way Steam's own does (gamescope -e shows that one), and
+   line of text. "xwin steam": it says it's Steam's big screen and asks gamescope to show it, the way Steam does (gamescope -e shows nothing before that), and
    something on it always moves, as on Steam's (gamescope only draws, and only takes its picture, when something changes). */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -13,6 +13,7 @@ int main(int n, char **a) {
     unsigned long one = 1, app = 769;
     XChangeProperty(d, x, XInternAtom(d, "STEAM_BIGPICTURE", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&one, 1);
     XChangeProperty(d, x, XInternAtom(d, "STEAM_GAME", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&app, 1);
+    XChangeProperty(d, RootWindow(d, s), XInternAtom(d, "GAMESCOPECTRL_BASELAYER_APPID", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&app, 1);
   }
   XStoreName(d, x, "Hearth in gamescope"); XSelectInput(d, x, ExposureMask); XMapWindow(d, x);
   GC g = XCreateGC(d, x, 0, NULL); XEvent e; const char *t = "HEARTH IN GAMESCOPE";

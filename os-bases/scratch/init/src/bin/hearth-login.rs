@@ -172,7 +172,9 @@ fn look_at_game(runtime: &Path) -> Look {
     if before == Look::Drawn {
         return before;
     }
-    let asked = Command::new("/bin/timeout").args(["10", "/usr/bin/gamescopectl", "screenshot"]).arg(&file).env("XDG_RUNTIME_DIR", runtime).env("GAMESCOPE_WAYLAND_DISPLAY", socket).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    // (and it draws once more right away: it takes the picture when it draws, and a screen where nothing moves isn't drawn)
+    let ctl = |words: &[&std::ffi::OsStr]| Command::new("/bin/timeout").args(["10", "/usr/bin/gamescopectl"]).args(words).env("XDG_RUNTIME_DIR", runtime).env("GAMESCOPE_WAYLAND_DISPLAY", &socket).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    let asked = ctl(&["screenshot".as_ref(), file.as_os_str()]).and_then(|_| ctl(&["debug_force_repaint".as_ref()]));
     if !asked.is_ok_and(|s| s.success()) {
         return Look::Unknown;
     }
