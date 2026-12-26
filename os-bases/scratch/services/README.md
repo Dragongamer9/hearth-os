@@ -27,6 +27,5 @@ drives, the firewall. `*.service` are what hearth-init starts; `user/*.service` 
 - **Sound over Bluetooth**: SBC, aptX (libfreeaptx), LDAC (its sending side) and LC3. Not AAC: the only good encoder's
   license (Fraunhofer's fdk-aac) isn't compatible with the GPL.
 - **Not a program, taken as it comes**: Mozilla's list of certificate authorities, as curl.se packs it.
-- **Left out**: thermald (the processor and firmware protect themselves; it's for a few older Intel laptops), firmware updates
-  (fwupd: a Hearth Store part later), changing a partition's size, a drive's own long self-test, printers that only work by a USB cable and
+- **Left out**: thermald (the processor and firmware protect themselves; it's for a few older Intel laptops), changing a partition's size, a drive's own long self-test, printers that only work by a USB cable and
   need a driver or `ipp-usb`, PostScript-only printers, sharing this PC's printer.

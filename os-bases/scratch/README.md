@@ -85,7 +85,14 @@ hearth-init and hearth-update): one disk sector with a sum, written over in plac
 whole copy. An update gets one try. It's kept only when something makes `/run/hearth/started-ok` (the sign-in screen or the
 desktop is really on the screen); otherwise the next start goes back. A main one that doesn't get to the screen twice goes back to
 the one before it. The start menu shows when a key is held, when asked for (`hearth-update menu`), or after a failed start.
-**Secure Boot has to be off**: nothing here is signed with a key firmware knows.
+**Secure Boot has to be off**: nothing here is signed with a key firmware knows ("Secure Boot" below says what it would take).
+Opening the start menu says nothing about Hearth: Windows started from it, or the PC turned off there, isn't a start that failed.
+
+**hearth-boot updates itself** by the same rules (`init/src/loader.rs`, `newer_one` in `boot/`). The one the installer put where the firmware
+looks is **never written over**. A newer one goes beside it (`\hearth\boot\g1.efi`, with its size and CRC), and the first one starts it in its place: one try,
+kept once Hearth is on the screen, back to the one before when it's damaged, ends, hangs (the firmware's watchdog restarts the PC after a minute) or
+never gets there. Which one is in `\hearth\loader`, written the way `\hearth\state` is. It needs nothing of the firmware (no BootNext), so it's the same on a
+Chromebook. The price: the first one stays for good, so what it does is little and must stay right. `hearth-update boot FILE | back`, or the Store's part `hearth-boot`.
 
 **Before anything else runs** (`init/src/early.rs`): the data partition is checked and repaired (e2fsck) and opened, this start's
 updates go on top of the slot (overlay) and hearth-init starts again from there; then `/etc` with this PC's changes on top
@@ -111,11 +118,21 @@ screen rotation, Bluetooth controllers paired by themselves, the language button
 `docs/mockups/checklists/installer-from-scratch.md`. Making Windows smaller isn't in it: it uses space that's free already. In a
 test's virtual PC only, it also says in its log where its controls are (`stops.rs`, `telling`).
 
-**Not done**: updating hearth-boot itself (it needs a try of its own through the firmware's BootNext, or a bad one could stop a PC
-starting); a page in the Store and Settings for system parts (hearth-update gives them the JSON); building and publishing
-layers (nothing is published); Recovery (put Hearth back, keeping your files).
+**An install that was stopped halfway** (the power) leaves partitions named `HEARTH-UNFINISHED-...`; the next install takes their place, and nothing takes
+them for a Hearth. Two drives that look the same (no serial number) are told apart by where they're plugged in and what's on them, and a drive that's picked stays
+that drive when the list changes on the screen.
 
-Tests: `tests.d/70-install.sh`, `tests.d/71-updates.sh` (virtual PCs, `install/vm.sh`); `tests.d/72-install-screens.sh`, which installs by
+**Publishing an update**: `.github/workflows/scratch-publish.yml`, by hand, from a whole run that passed, with the owner's number. Without "publish" it only makes
+the files and what would go into the list (`publish/publish.py`, checked by `tools/store-check.py`). With it, only from main: a GitHub release, the `store` branch's
+list, and the website's workflow signs it, as for every other quick update. **Never run yet**: nothing for this system is published, so a real PC finds no updates.
+
+**Not done**: a page in the Store and Settings for system parts (hearth-update gives them the JSON); parts other than `hearth-boot` made ready one by one (kernel,
+Mesa...: today that's a whole system); Recovery (put Hearth back, keeping your files).
+
+Tests, in virtual PCs (`install/vm.sh`): `tests.d/70-install.sh`; `71-updates.sh` (parts, power cuts); `73-start-program.sh` (hearth-boot: newer ones that
+don't work; every moment the power can go, on a drive that loses what it hadn't written: `install/powercut.py`); `74-updates-whole.sh` (from an older system to a newer
+one and back from a pretend hearthos.fun on a bad line, looking at everything of the person's each time); `75-install-drives.sh` (beside another Linux on NVMe, SATA, USB and
+eMMC, its partitions byte for byte the same, and every refusal); `tests.d/72-install-screens.sh`, which installs by
 using the installer with a keyboard, a controller, a finger and a mouse, each alone (`session/drive_install.py`, `install/test/hands.rs`); and the
 quick workflows `scratch-install-quick.yml`, `scratch-install-app.yml` (pictures beside the page) and `scratch-install-use.yml`.
 
@@ -203,8 +220,7 @@ because it uses the session part's PAM and polkit).
 - **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
-- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd), fingerprints
-  (fprintd).
+- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), fingerprints (fprintd).
 
 ### Saved passwords (part 55, `keyring/`)
 
@@ -283,6 +299,37 @@ restart keeps all of it) and `tests.d/24-services-person.sh` (a normal person, n
 - **AppImages** open from Files (FUSE 2 and 3; unpack-and-run otherwise); **Flatpak** with Flathub, for you or for everyone; the portals use Hearth Files as the file chooser.
 - **Checked** by `checks.d/50-apps.sh` (in the started system) and `tests.d/50-apps.sh` (each app's window with a picture, an https page and a video in the browser, an AppImage, a Flatpak app).
 - `BUILT` can name several runs, one a line, each with the name of its files when that isn't `scratch-built`; the newer copy of a file wins (`apps/built.sh`).
+
+## Secure Boot (not done: what it would take, Dec 26, 2026)
+
+Today it has to be off. The firmware only starts what's signed with a key it knows, and it knows Microsoft's. Nobody has made or handled any key for this.
+
+**Way 1, for everybody: Microsoft signs a small first program (shim).** What a PC in a shop needs.
+1. The owner registers a company or himself with Microsoft's Hardware Dev Center. That takes an **EV code signing certificate** in his name (from a certificate company,
+   on a hardware token or in a cloud key store; paid each year) and proof of who he is. Only he can do this.
+2. He makes **Hearth's own signing key**, kept offline on a hardware token (a YubiKey or an HSM), and says where it lives and who can use it. The certificate that goes
+   with it is built into shim. This key is the crown: whoever has it can sign something every such PC starts.
+3. shim (its source, unchanged, built so others get the same bytes) goes to the **shim review board** (rhboot/shim-review), with answers about how the key is kept, which
+   kernel and patches, and how bad ones are taken back (SBAT). Expect questions and weeks. Then Microsoft signs it.
+   Since the end of June 2026 that's only with its newer certificate (Microsoft UEFI CA 2023), so a PC whose firmware never got that one won't start it: a check
+   to make before anybody moves. (Sources: [Microsoft's page on submitting UEFI files](https://learn.microsoft.com/windows-hardware/drivers/dashboard/file-signing-reqs),
+   [Debian on the new certificates](https://wiki.debian.org/SecureBoot/CAChanges).)
+4. `EFI\BOOT\BOOTX64.EFI` becomes shim, and hearth-boot the program it starts (`grubx64.efi` to it).
+
+**Way 2, for his own PCs: his own key in the firmware.** No Microsoft, no money: he makes the three keys (PK, KEK, db) on his PC, and puts them in each PC's firmware settings by hand
+("setup mode"). Microsoft's stay beside them, or Windows and some graphics cards' own firmware stop working. A step a person has to do at each PC; not for others.
+
+**What has to be built, for either** (none of it is there):
+- hearth-boot signed, and checking what *it* starts: today it hands the kernel to the firmware from memory, which refuses an unsigned one; with shim it has to ask shim's
+  protocol (`MokManager` for people's own keys), also for a newer hearth-boot (`\hearth\boot\g1.efi`).
+- Each kernel signed, and hearth-boot's start line and microcode covered too (a unified image: kernel, line and microcode in one signed file), or somebody could change the line.
+- The kernel then in lockdown, so every driver signed: ours are (a key made in each build), Nvidia's too. A Store kernel brings its own.
+- The system itself checked at start (dm-verity over the slot and each layer, its root hash in the signed file), or signing the kernel protects little.
+- An SBAT number in each signed file, and a plan for taking a bad one back.
+- **Signing on a machine that isn't GitHub's**, or with a hosted key that only signs when the owner says so: the key must never be a repository secret a branch can read.
+- Tests: OVMF with Secure Boot on and *test* keys made in the run: ours starts, a changed byte anywhere doesn't, a taken-back one doesn't, and the fallbacks still work.
+
+**What the owner would have to decide**: way 1, way 2 or neither for now; and for way 1, the certificate, where the key lives, and who may ask for a signature.
 
 ## What's Rust
 
@@ -379,5 +426,9 @@ memory (pstore) and put with that start's logs. The PC's watchdog restarts it wh
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 
 **Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`).
+
+**Firmware updates** (fwupd, `parts.d/75-firmware.sh`): Settings' Firmware & device security, as on Debian: docks, mice, SSDs and the like, from the LVFS. It runs only
+while something asks and ends ten minutes after. The PC's own firmware (UEFI) is only shown: Hearth doesn't put that in on Debian either. The tests only use fwupd's
+pretend device: nothing's firmware was ever written.
 
 **The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.
