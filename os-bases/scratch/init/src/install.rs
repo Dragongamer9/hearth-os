@@ -283,14 +283,37 @@ pub fn divide(room: u64, system: u64, least: u64) -> R<(u64, u64, u64)> {
 
 pub(crate) struct Source {
     /// The running system's partition, how much of it is the system, and its start-up files.
-    system: File,
+    pub(crate) system: File,
     dev: String,
     pub(crate) size: u64,
     kernel: PathBuf,
     ucode: Option<PathBuf>,
     /// The system's number, when it has one (hearth-update's system_version).
     version: Option<String>,
-    loader: PathBuf,
+    pub(crate) loader: PathBuf,
+}
+
+impl Source {
+    /// A slot's own start-up files beside its start line: the kernel, the processors' fixes, and the system's number.
+    pub(crate) fn put_boot(&self, dir: &Path) -> R<()> {
+        copy_checked(&self.kernel, &dir.join("linux.efi"))?;
+        if let Some(u) = &self.ucode {
+            copy_checked(u, &dir.join("ucode.img"))?;
+        }
+        match &self.version {
+            Some(v) => crate::update::write_file(&dir.join("version"), format!("{v}\n").as_bytes()),
+            None => {
+                let _ = std::fs::remove_file(dir.join("version"));
+                Ok(())
+            }
+        }
+    }
+}
+
+/// What a slot is started with. `screen`: a test's words for where to say things.
+pub(crate) fn start_line(screen: &str, id: &[u8; 16]) -> String {
+    let screen = if screen.is_empty() { "console=tty0 quiet loglevel=3 vt.global_cursor_default=0" } else { screen };
+    format!("{screen} root=PARTUUID={} rootfstype=squashfs ro rootwait init=/init panic=10", gpt::guid_text(id).to_lowercase())
 }
 
 /// What gets installed is what's running: the system on the USB stick (without Store updates on top, if it has any).
@@ -454,7 +477,7 @@ pub(crate) fn close_all() {
     }
 }
 
-fn format_esp(dev: &str, sector: u64) -> R<()> {
+pub(crate) fn format_esp(dev: &str, sector: u64) -> R<()> {
     let f = File::options().read(true).write(true).open(dev).map_err(e2s)?;
     let (_, bytes) = gpt::geometry(&f).map_err(e2s)?;
     let mut b = fscommon::BufStream::new(f);
@@ -737,16 +760,8 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
     copy_checked(&src.loader, &esp.join("EFI/Hearth/hearth-boot.efi"))?;
     for (slot, id) in [("a", at.ids[1]), ("b", at.ids[2])] {
         let dir = esp.join("hearth").join(slot);
-        copy_checked(&src.kernel, &dir.join("linux.efi"))?;
-        if let Some(u) = &src.ucode {
-            copy_checked(u, &dir.join("ucode.img"))?;
-        }
-        if let Some(v) = &src.version {
-            crate::update::write_file(&dir.join("version"), format!("{v}\n").as_bytes())?;
-        }
-        let screen = if p.kargs.is_empty() { "console=tty0 quiet loglevel=3 vt.global_cursor_default=0".to_string() } else { p.kargs.join(" ") };
-        let line = format!("{screen} root=PARTUUID={} rootfstype=squashfs ro rootwait init=/init panic=10\n", gpt::guid_text(&id).to_lowercase());
-        std::fs::write(dir.join("cmdline"), line).map_err(e2s)?;
+        src.put_boot(&dir)?;
+        std::fs::write(dir.join("cmdline"), start_line(&p.kargs.join(" "), &id) + "\n").map_err(e2s)?;
     }
     let mut state = slots::State::new("a");
     state.before = Some("b".into());

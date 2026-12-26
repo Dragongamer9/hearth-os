@@ -22,6 +22,9 @@ fatfs = { version = "0.3", default-features = false, features = ["std"] }
 fscommon = "0.1"
 sha-crypt = { version = "0.5", features = ["simple"] }
 
+# Hearth Recovery: personal details taken out of logs before they're sent.
+regex-lite = "0.1"
+
 [profile.release]
 opt-level = "s"
 lto = true
