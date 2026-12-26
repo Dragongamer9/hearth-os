@@ -57,7 +57,9 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   own off (`/etc/hearth/services-off`). One that fails is said and holds nothing up.
 - **Signing in**: Linux-PAM (`session/pam.d`), greetd, Hearth's login screen on stock labwc (`hearth-stage`), as its own account
   (`greeter`). `hearth-login` runs it: with the card's own driver, else drawn on the processor, else a text sign-in; `/run/hearth/started-ok` is made
-  only once the login screen or the desktop is really there: it says so, and a look at the screen itself (grim) finds more than one color on it. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
+  only once the login screen or the desktop is really there: it says so, and a look at the screen itself (grim) finds more than one color on it. A start
+  straight into Game Mode counts when gamescope's own picture has something on it, or, when there's no picture yet (Steam downloading itself),
+  once gamescope has run for a minute without a break with its display answering and Steam's program there. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
 - **The installer** (`hearth.installer=1`, the USB stick) opens in place of the login screen: its window manager is the `greeter` account's, the app
   itself root's, because it writes disks.
 - **Accounts** are the usual `/etc` files, kept on the data partition. With none yet, the first start's page (`session/first-start`) makes one, through a

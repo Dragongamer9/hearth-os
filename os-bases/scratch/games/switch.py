@@ -46,7 +46,8 @@ STAND_IN = r'''#!/bin/sh
 # runs. It doesn't end by itself, as Steam doesn't when it hangs: Hearth has to get everybody back to the desktop.
 echo "stand-in $*" >> $HOME/steam-calls
 case "$*" in *-gamepadui*) ;; *) exit 0 ;; esac
-/usr/share/hearth/checks.d/games/xwin steam &
+# (a Steam that's still downloading itself has no window; gamescope then has nothing to show)
+[ -e $HOME/steam-quiet ] || /usr/share/hearth/checks.d/games/xwin steam &
 echo "overlay: $(pgrep -x mangoapp >/dev/null && echo running || echo no), its settings: $MANGOHUD_CONFIGFILE" >> $HOME/steam-calls
 # what Steam writes when the performance overlay is turned on in Quick Access
 [ -n "$MANGOHUD_CONFIGFILE" ] && printf 'fps\ncpu_stats\nram\nposition=top-left\nfont_size=48\n' > "$MANGOHUD_CONFIGFILE"
@@ -286,17 +287,39 @@ pc.run('rm -f /home/%s/steam-calls; echo 260 > /home/%s/steam-stays' % (ME, ME))
 if restart():
     check('started into Game Mode: Steam runs in gamescope', pc.until('grep -q gamepadui /home/%s/steam-calls' % ME, 150), pc.run('tail -30 %s; tail -20 /run/log/login.log' % LOG)[0])
     check('started into Game Mode: and no desktop', pc.run('[ -e %s ] || pgrep -x quickshell' % UP)[1] != 0)
-    check('started into Game Mode: it counts as a good start', pc.until('grep -q "Game Mode" /run/hearth/started-ok', 90), pc.run('cat /run/hearth/started-ok; tail -20 /run/log/login.log')[0])
+    check('started into Game Mode: it counts as a good start, seen on the screen', pc.until('grep -qx "Game Mode" /run/hearth/started-ok', 90), pc.run('cat /run/hearth/started-ok; tail -20 /run/log/login.log')[0])
     # The sign-in program gives up on a start with nothing on the screen after 150 seconds: Game Mode isn't nothing.
     pid = pc.run('pgrep -o -x gamescope || pgrep -o -x gamescope-wl')[0]
     time.sleep(170)
     check('started into Game Mode: it\'s left alone', pid != '' and pc.run('[ -d /proc/%s ]' % (pid or '0'))[1] == 0 and 'another way' not in pc.run('cat /run/log/login.log')[0], pc.run('tail -20 /run/log/login.log')[0])
     check('started into Game Mode: "Switch to Desktop" opens the desktop', pc.until('[ -e %s ]' % UP, 150), pc.run('tail -30 ' + LOG)[0])
     check('the choice is still there', 'NIMBUS_START_MODE=game' in pc.run('cat ' + conf)[0].replace('"', '').replace("'", ''))
+# A start that hangs, then one that's only slow: gamescope stopped dead (Steam's program is there, the display answers nobody) never
+# counts; going on, with a Steam that has no window yet, it does after a minute.
+OK, HELD = '/run/hearth/started-ok', 'pgrep -x gamescope || pgrep -x gamescope-wl'
+pc.run('touch /home/%s/steam-quiet; rm -f /home/%s/steam-calls; echo 600 > /home/%s/steam-stays' % (ME, ME, ME))
+if restart():
+    check('a slow Steam: Game Mode starts', pc.until('grep -q gamepadui /home/%s/steam-calls' % ME, 150, 0.2), pc.run('tail -30 ' + LOG)[0])
+    pc.run('kill -STOP $(%s)' % HELD)
+    early = pc.run('cat ' + OK)[0]
+    time.sleep(110)
+    check('gamescope hangs: that never counts as a good start', pc.run('[ -e %s ]' % OK)[1] != 0 and pc.run('pgrep -x steam')[1] == 0, early + pc.run('cat %s; tail -20 /run/log/login.log; ps -eo pid,stat,comm | grep -E "steam|gamescope"' % OK)[0])
+    pc.run('kill -CONT $(%s)' % HELD)
+    begun = time.time()
+    check('a slow Steam: it counts as a good start without a picture', pc.until('grep -q "Game Mode, running" ' + OK, 150), pc.run('cat %s; tail -20 /run/log/login.log; ps -eo pid,stat,comm | grep -E "steam|gamescope"' % OK)[0])
+    check('a slow Steam: after a minute, not at once', time.time() - begun > 45, '%d s' % (time.time() - begun))
+# gamescope runs, and Steam isn't in it: not a good start either.
+pc.run("cp -a /home/%s/.local/bin/steam /home/player/steam-kept; printf '#!/bin/sh\\necho gone -gamepadui >> $HOME/steam-calls\\nexec python3 -c \"import time; time.sleep(600)\"\\n' > /home/%s/.local/bin/steam; rm -f /home/%s/steam-calls; sync" % (ME, ME, ME))
+if restart():
+    check('no Steam in it: Game Mode starts', pc.until('grep -q gamepadui /home/%s/steam-calls' % ME, 150), pc.run('tail -30 ' + LOG)[0])
+    time.sleep(110)
+    check('no Steam in it: that never counts as a good start', pc.run('[ -e %s ]' % OK)[1] != 0 and pc.run(HELD)[1] == 0, pc.run('cat %s; tail -20 /run/log/login.log; ps -eo pid,stat,comm | grep -E "steam|gamescope"' % OK)[0])
+pc.run('cp -a /home/player/steam-kept /home/%s/.local/bin/steam 2>/dev/null; rm -f /home/%s/steam-quiet' % (ME, ME))
 # gamescope can't draw on this start: the desktop.
 pc.run("cp -a %s /tmp/conf2; sed -i '/VK_DRIVER_FILES/d; /GAMESCOPE_ARGS/d' %s; rm -f /home/%s/.local/state/nimbus/steam-default-*" % (conf, conf, ME))
 if restart():
     check('started into Game Mode, and gamescope can\'t: the desktop comes', pc.until('[ -e %s ]' % UP, 200), pc.run('tail -40 ' + LOG)[0])
+    check('and what counts then is the desktop', pc.until('grep -qx "the desktop" ' + OK, 60), pc.run('cat %s; tail -20 /run/log/login.log' % OK)[0])
     check('and says why', bool(pc.run('cat ' + WHY)[0].strip()), pc.run('tail -30 ' + LOG)[0])
 # Nobody is signed in to Steam any more: the desktop, at once.
 pc.run('rm -f %s/config/loginusers.vdf /home/%s/.local/state/nimbus/steam-default-*' % (STEAM, ME))
