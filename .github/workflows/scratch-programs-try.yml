@@ -71,4 +71,4 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: programs-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
       - run: '[ -z "$LOST" ] || { echo "::error::failed: $LOST"; exit 1; }'
-# try 3
+# try 3b
