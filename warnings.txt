@@ -1,0 +1,15 @@
+warning: unused import: `title_and_app_id`
+  --> src/ipc.rs:55:22
+   |
+55 |     wm::{desktop_of, title_and_app_id, window_id},
+   |                      ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+
+warning: unused import: `wayland::shell::xdg::XdgShellHandler`
+  --> src/shell/ssd.rs:20:5
+   |
+20 |     wayland::shell::xdg::XdgShellHandler,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+

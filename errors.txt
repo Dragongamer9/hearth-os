@@ -1,0 +1,11 @@
+   Compiling firebox-rs v0.0.0 (/tmp/tmp.gaOj9zhnzF)
+warning: unused dependency `image`
+  --> Cargo.toml:28:1
+   |
+28 | image = { version = "0.25.1", default-features = false, optional = true, features = ["png"] }
+   | ^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `image`
+warning: `firebox-rs` (manifest) generated 1 warning
+    Finished `release` profile [optimized + debuginfo] target(s) in 40.53s
