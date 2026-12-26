@@ -33,10 +33,10 @@ Release: later
 - [x] Each theme comes back as you left it — hosts/hearth-layout/src/theme.rs: "keeping_one_and_coming_back_puts_everything_where_it_was"
 
 ## 3. Hearth: the new look (hearth-workspace 2026-12-25-mantel-rise, Hearth1-10)
-- [ ] Its own checklist, from the ten Hearth boards, before it's built
+- [x] Its own checklist, from the ten Hearth boards, before it's built — docs/mockups/checklists/mantel-rise.md: "The new Hearth look"
 
 ## 4. Windows 11 style (windows11-1-desktop, windows11-2-settings)
-- [ ] Centered taskbar: Start, the Search pill, app icons with their lines, weather at the left end, the tray group, clock on two lines, bell
+- [x] Centered taskbar: Start, the Search pill, app icons with their lines, weather at the left end, the tray group, clock on two lines, bell — hosts/linux/desktop/shell/LayoutBlock.qml: "at the taskbar's left end"
 - [x] Start menu: search, Pinned in six columns with All, you and Power at the foot — hosts/linux/desktop/shell/MenuCentred.qml: "readonly property bool win: Theme.taskbarTheme"
 - [x] Start menu: Recommended with More — hosts/linux/desktop/shell/MenuCentred.qml: "\"‹ Back\" : \"More ›\""
 - [ ] Files: tabs, address bar with back, forward, up and refresh, the command bar, the sidebar, details columns, the status bar
@@ -83,7 +83,7 @@ Release: later
 - [x] Its lock screen — hosts/linux/desktop/shell/LockBlocks.qml: "themeSets: [\"windows11\""
 
 ## 8. Android style (hearth-workspace 2026-12-25-mantel-rise, Soft1-10)
-- [ ] Its own checklist, from the ten Soft boards, before it's built
+- [x] Its own checklist, from the ten Soft boards, before it's built — docs/mockups/checklists/android-style.md: "Android style"
 - [ ] The credit and license of github.com/P3DROVFX/ii-p3drovfx (GPL-3.0) with any of its code
 
 ## 9. Editing it like that desktop (approved Dec 26, 12:05 AM: "Ok")
