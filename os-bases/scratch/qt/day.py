@@ -24,8 +24,10 @@ PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(10))
 ME, HOME = 'chris', '/home/chris'
 SHOT = 0
 os.makedirs('pages', exist_ok=True)
-pc = Hand('day-' + PART, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz',
-                          '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+# (DAY_VARS in the environment: DISK is a whole Hearth drive, started from by its firmware as a real PC is, with its settings in that file)
+boot = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + os.environ['DAY_VARS']] if os.environ.get('DAY_VARS') else [
+    '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1']
+pc = Hand('day-' + PART, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x'] + boot, [DISK] + [d for d in os.environ.get('DAY_MORE', '').split() if d])
 
 
 def check(what, good, more=''):
@@ -693,29 +695,47 @@ def sleep():
 
 
 # ================================================================ the start of the day
-if not check('it starts', pc.listen()) or not check('the first start\'s page', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
-    print(open('console-day-%s.log' % PART, errors='replace').read()[-5000:])
+def begin(slowly=False):
+    """The first start's page filled in, to a desktop with nothing on it. slowly: a picture of each step."""
+    if not check('it starts', pc.listen()) or not check('the first start\'s page', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+        print(open('console-day-%s.log' % PART, errors='replace').read()[-5000:])
+        finish()
+    time.sleep(4)
+    step = (lambda name: (time.sleep(1), shot('signup-' + name))) if slowly else (lambda name: None)
+    step('page')
+    pc.type('Chris Test')
+    step('name')
+    pc.key('ret', 'ret')
+    step('next')
+    pc.type(PASSWORD)
+    pc.key('ret')
+    pc.type(PASSWORD)
+    step('password')
+    pc.key('ret')
+    if slowly:
+        time.sleep(1.5)
+        shot('signup-going')
+    if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
+        shot('nothing')
+        finish()
+    time.sleep(10)
+    shot('desktop')
+    pc.take_mouse()
+    pc.point(pc.w / 2, pc.h / 2)
+    answered()
+    windows_closed()
+
+
+def go(parts):
+    begin()
+    try:
+        parts[PART]()
+    except Exception as e:      # (what was found so far is still said)
+        import traceback
+        traceback.print_exc()
+        check('the test itself', False, repr(e))
     finish()
-time.sleep(4)
-pc.type('Chris Test')
-pc.key('ret', 'ret')
-pc.type(PASSWORD)
-pc.key('ret')
-pc.type(PASSWORD)
-pc.key('ret')
-if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
-    shot('nothing')
-    finish()
-time.sleep(10)
-shot('desktop')
-pc.take_mouse()
-pc.point(pc.w / 2, pc.h / 2)
-answered()
-windows_closed()
-try:
-    {'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep}[PART]()
-except Exception as e:      # (what was found so far is still said)
-    import traceback
-    traceback.print_exc()
-    check('the test itself', False, repr(e))
-finish()
+
+
+if __name__ == '__main__':
+    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep})

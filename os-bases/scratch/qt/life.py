@@ -1,0 +1,835 @@
+#!/usr/bin/env python3
+"""A first day, and the hours after it, on a PC that started from its own drive (qt/life.sh): what day.py and use.py leave out.
+
+  life.py OUT DRIVE - first|apps|kinds|settings|changes|hands|full|web|store|crash|rest
+
+first     signing up step by step, Wi-Fi and Bluetooth, sound, the clipboard, another password, a restart
+apps      every app in the menu: how fast it opens, what it takes with nobody touching it, that it closes
+kinds     one file of each kind, opened the way a double click opens it
+settings  every page of Settings
+changes   settings changed with the keyboard, signed out and in: still so
+hands     a finger alone, then a controller alone
+full      a drive with nothing left on it, and room again
+web       pages, a video, a download, and the network pulled in the middle of one
+store     the Hearth Store's pages, and what it says is installed held against what is
+crash     an app, Mantel and the window manager, each killed
+rest      left alone (REST_HOURS): memory and the processor over time"""
+import json
+import os
+import re
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import day  # noqa: E402
+from day import HOME, ME, PASSWORD, by_name, check, pc, say, session, shot, windows_closed  # noqa: E402
+
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..')
+IPC = 'quickshell ipc -p /usr/share/nimbus/desktop/shell call '
+
+
+def note(*a):
+    say('NOTE', *a)
+
+
+def ipc(words, limit=20):
+    return session(IPC + words, limit)[0]
+
+
+def windows():
+    t = ipc('winlist state')
+    try:
+        return json.loads(t[t.index('{'):])['windows']
+    except (ValueError, KeyError):
+        return []
+
+
+def put(path, text):
+    """A small file inside, anybody's to read."""
+    pc.run("cat > %s <<'HEARTH-END'\n%s\nHEARTH-END\nchmod 755 %s" % (path, text, path))
+
+
+def settings_page(page):
+    ipc('settings page ' + page)
+
+
+def log_out_and_in(password=PASSWORD, name='signed-in-again'):
+    ipc('leave logout')
+    time.sleep(2)
+    pc.key('ret')
+    if not check('Log out ends at the login screen', pc.until('[ ! -e /run/user/1000/hearth-shell-up ] && ls /run/user/*/hearth-greeter-ready', 60)):
+        shot('no-login-screen')
+        return False
+    time.sleep(5)
+    shot('login-screen')
+    pc.type(password)
+    pc.key('ret')
+    ok = check('signed in again', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120), pc.run('tail -5 /run/log/greeter.log')[0])
+    time.sleep(10)
+    shot(name)
+    return ok
+
+
+# ================================================================ first
+def first():
+    # ---- the pages for somebody with no Wi-Fi and no Bluetooth, then with both
+    for page in ('wifi', 'bluetooth'):
+        settings_page(page)
+        time.sleep(6)
+        shot('none-' + page)
+    windows_closed()
+    street = pc.run('T=/tmp/street; mkdir -p $T; . /usr/lib/hearth-test/street.sh; street_up', 90)
+    check('(a pretend access point)', street[1] == 0, street)
+    pc.run('/sbin/modprobe hci_vhci; /usr/lib/hearth-test/btvirt -l1 >/tmp/bt.log 2>&1 &')
+    pc.until('bluetoothctl show | grep -q Controller', 40)
+    settings_page('wifi')
+    time.sleep(12)
+    p = pc.find('Hearth Test', tries=6, left=pc.w * 0.25)
+    shot('wifi')
+    if check('Settings lists the Wi-Fi network', p is not None, pc.words[:600]):
+        pc.click(*p)
+        time.sleep(3)
+        shot('wifi-picked')
+        if pc.shows('Password', 'password'):
+            pc.type('wrong word 1')
+            pc.key('ret')
+            time.sleep(25)
+            shot('wifi-wrong')
+            check('a wrong password is said to be', pc.shows('password', 'Password', "Couldn't", 'wrong'), pc.words[:600])
+            b = pc.where('Hearth Test', left=pc.w * 0.25)
+            if b and not pc.shows('Password'):
+                pc.click(*b)
+                time.sleep(3)
+            pc.key('ctrl-a')
+            pc.type('correct horse')
+            pc.key('ret')
+        check('joined with the password typed in Settings', pc.until('nmcli -t -f DEVICE,STATE device | grep -q "^wlan0:connected"', 45), pc.run('nmcli device; nmcli connection')[0])
+        time.sleep(8)
+        shot('wifi-joined')
+    settings_page('bluetooth')
+    time.sleep(12)
+    shot('bluetooth')
+    pc.key('meta_l-a')
+    time.sleep(3)
+    shot('quick-with-radios')
+    pc.key('esc')
+    windows_closed()
+
+    # ---- sound
+    settings_page('sound')
+    time.sleep(6)
+    shot('sound')
+    p = pc.find('Test', left=pc.w * 0.3, exact=True)
+    if p:
+        pc.click(*p)
+        time.sleep(1.5)
+        shot('sound-test')
+    windows_closed()
+    pc.key('volumeup')
+    time.sleep(0.7)
+    shot('volume-key')
+    pc.key('audiomute')
+    time.sleep(0.7)
+    shot('mute-key')
+    check('the mute key mutes', 'MUTED' in session('wpctl get-volume @DEFAULT_AUDIO_SINK@')[0])
+    pc.key('audiomute')
+
+    # ---- the app menu and its search, as people type
+    pc.key('meta_l')
+    time.sleep(2.5)
+    shot('menu')
+    pc.key('esc')
+    for word in ('wifi', 'calculator', '12*12', 'bluetooth', 'wallpaper', 'uninstall', 'printer', 'letter', 'shut down'):
+        pc.key('meta_l')
+        time.sleep(1.5)
+        for c in word:
+            pc.key({' ': 'spc', '*': 'shift-8'}.get(c, c), wait=0.07)
+        time.sleep(3)
+        shot('search-' + re.sub(r'\W+', '-', word))
+        pc.key('esc', 'esc')
+        time.sleep(1)
+        ipc('launcher close')
+
+    # ---- the clipboard
+    session('printf "first thing copied" | wl-copy; sleep 1; printf "second thing copied" | wl-copy')
+    by_name('text')
+    time.sleep(7)
+    pc.key('meta_l-v')
+    time.sleep(2.5)
+    shot('clipboard')
+    check('Win+V shows what was copied', pc.shows('first thing') and pc.shows('second thing'), pc.words[:500])
+    pc.key('down', 'ret')
+    time.sleep(2)
+    shot('clipboard-pasted')
+    check('and pastes the one that was picked', pc.shows('first thing copied'), pc.words[:300])
+    windows_closed()
+    time.sleep(1)
+    shot('text-closed')
+    pc.key('esc')
+
+    # ---- the desktop itself: right click, a drag, the bar's own things
+    for where, name in (((0.6, 0.45), 'desktop-menu'), ((0.98, 0.985), 'bar-end-menu')):
+        pc.click(pc.w * where[0], pc.h * where[1], 'right')
+        time.sleep(1.5)
+        shot(name)
+        pc.key('esc')
+        time.sleep(0.5)
+    pc.key('meta_l-n')
+    time.sleep(2.5)
+    shot('calendar-and-notices')
+    pc.key('esc')
+    pc.key('meta_l-tab')
+    time.sleep(2.5)
+    shot('rooms-switcher')
+    pc.key('esc')
+    pc.key('ctrl-shift-esc')
+    time.sleep(6)
+    shot('task-manager-key')
+    windows_closed()
+
+    # ---- another password, in Settings, typed by hand
+    settings_page('signin')
+    time.sleep(6)
+    shot('sign-in-options')
+    p = pc.scroll_to('Change password', pc.w * 0.6, pc.h * 0.6) or pc.where('Password', left=pc.w * 0.3)
+    word = PASSWORD
+    if check('Settings can change the password', p is not None, pc.words[:600]):
+        pc.click(*p)
+        time.sleep(2)
+        shot('password-asked')
+        for words, text in (('Current password', PASSWORD), ('New password', 'other horse 8'), ('again', 'other horse 8')):
+            b = pc.find(words, left=pc.w * 0.3)
+            if b:
+                pc.click(*b)
+                pc.type(text)
+                time.sleep(0.5)
+        shot('password-typed')
+        pc.key('ret')
+        time.sleep(6)
+        shot('password-changed')
+        said = pc.run("printf '%s' | timeout 10 /sbin/unix_chkpwd %s nullok </dev/null; grep ^%s: /etc/shadow | cut -d: -f3" % ('', ME, ME))
+        say('shadow says: ' + said[0])
+    windows_closed()
+
+    # ---- restarted from the power menu, and signed in with whichever password is the account's
+    pc.run('sync')
+    pc.key('ctrl-alt-delete')
+    time.sleep(3)
+    shot('power-menu')
+    p = pc.where('Restart')
+    if check('the power menu has Restart', p is not None, pc.words[:300]):
+        pc.click(*p)
+        time.sleep(1.5)
+        shot('restarting')
+        mark = time.time()
+        if check('it starts again', time.sleep(15) or pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+            say('back at the login screen %d s after the click' % (time.time() - mark))
+            time.sleep(4)
+            shot('after-restart')
+            for w in ('other horse 8', word):
+                pc.type(w)
+                pc.key('ret')
+                if pc.until('[ -e /run/user/1000/hearth-shell-up ]', 45):
+                    say('signed in with the %s password' % ('new' if w != word else 'OLD'))
+                    check('the new password is the one that signs in', w != word)
+                    break
+                shot('not-signed-in')
+            time.sleep(12)
+            shot('desktop-after-restart')
+            check('Wi-Fi is remembered after a restart', pc.run('ls /var/lib/NetworkManager/system-connections/ /etc/NetworkManager/system-connections/ | grep -q "Hearth Test"')[1] == 0)
+            pc.take_mouse()
+
+
+# ================================================================ apps
+OPEN = r'''#!/usr/bin/env python3
+# opens an app by its entry, as its owner; says how long until a window is there, what it holds, and how busy it is after
+import json, os, subprocess, sys, time
+IPC = ['quickshell', 'ipc', '-p', '/usr/share/nimbus/desktop/shell', 'call']
+def wins():
+    t = subprocess.run(IPC + ['winlist', 'state'], capture_output=True, text=True).stdout
+    try: return json.loads(t[t.index('{'):])['windows']
+    except Exception: return []
+def mine():
+    r = {}
+    for p in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            if os.stat('/proc/' + p).st_uid != os.getuid(): continue
+            s = open('/proc/%s/stat' % p).read(); f = s[s.rindex(')') + 2:].split()
+            r[p] = ((int(f[11]) + int(f[12])) / os.sysconf('SC_CLK_TCK'), open('/proc/%s/cmdline' % p).read().replace('\0', ' ')[:90])
+        except OSError: pass
+    return r
+what = sys.argv[1]
+if what == 'open':
+    had = {w['id'] for w in wins()}; before = mine(); t = time.time()
+    subprocess.Popen(sys.argv[2:], stdout=open('/tmp/app.log', 'w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    new = []
+    while time.time() - t < 25 and not new:
+        new = [w for w in wins() if w['id'] not in had]
+        time.sleep(0.05)
+    ms = int((time.time() - t) * 1000)
+    json.dump(list(before), open('/tmp/app-before', 'w'))
+    print(json.dumps({'ms': ms if new else None, 'windows': [{'title': w['title'], 'app': w['appId']} for w in new]}))
+elif what == 'rest':
+    a = mine(); time.sleep(4); b = mine(); old = set(json.load(open('/tmp/app-before')))
+    rows = []; mb = 0
+    for p in b:
+        if p in a and b[p][0] - a[p][0] > 0.10: rows.append('%.0f%% %s' % ((b[p][0] - a[p][0]) * 25, b[p][1]))
+        if p not in old:
+            try: mb += next(int(l.split()[1]) for l in open('/proc/%s/smaps_rollup' % p) if l.startswith('Pss:')) / 1024
+            except (OSError, StopIteration): pass
+    print(json.dumps({'busy': rows, 'mb': int(mb)}))
+elif what == 'left':
+    old = set(json.load(open('/tmp/app-before')))
+    print(json.dumps([c for p, (_, c) in mine().items() if p not in old and 'winlist' not in c and '/tmp/open.py' not in c and c.strip()]))
+'''
+
+
+def tell(cmd, limit=40):
+    t = session('python3 -I /tmp/open.py ' + cmd, limit)[0]
+    try:
+        return json.loads(t.strip().split('\n')[-1])
+    except ValueError:
+        return {'said': t[-300:]}
+
+
+def apps():
+    put('/tmp/open.py', OPEN)
+    ids = [x.strip() for x in ipc('launcher listed').split('\n') if x.strip()]
+    say('%d apps in the menu: %s' % (len(ids), ' '.join(ids)))
+    check('the menu has apps', len(ids) > 20, ids)
+    slow, never, stay, busy, table = [], [], [], [], []
+    half = os.environ.get('APPS_HALF')
+    if half:
+        ids = ids[int(half)::2]
+    for i in ids:
+        a = tell('open gtk-launch ' + i)
+        name = re.sub(r'\W+', '-', i)
+        time.sleep(3)
+        r = tell('rest')
+        pc.point(pc.w / 2 + len(table) % 9, pc.h * 0.5)
+        shot(name)
+        w = a.get('windows') or []
+        table.append('%-28s %6s ms  %4s MB  %s%s' % (i, a.get('ms'), r.get('mb'), ', '.join(x['title'] for x in w)[:60], '  BUSY ' + '; '.join(r['busy'])[:160] if r.get('busy') else ''))
+        if not w:
+            never.append(i)
+            note('%s opened no window: %s · %s' % (i, session('cat /tmp/app.log')[0][-400:].replace('\n', ' | '), pc.words[:300]))
+        elif a['ms'] > 2500:
+            slow.append('%s %d ms' % (i, a['ms']))
+        own = [b for b in r.get('busy') or [] if 'quickshell' not in b and 'firebox' not in b]
+        if own:
+            busy.append('%s: %s' % (i, '; '.join(own)[:160]))
+        for _ in range(3):
+            pc.key('alt-f4')
+            time.sleep(1.2)
+            if not windows():
+                break
+        still = windows()
+        if still:
+            shot(name + '-not-closed')
+            note('%s: Alt+F4 left %s' % (i, [x['title'] for x in still]))
+            stay.append(i)
+            session("%s winlist act '%s' close" % (IPC.replace(' call ', ' call'), still[0]['title'].replace("'", '')))
+            session('pkill -KILL -f "^/usr/libexec/hearth/apps/|^/usr/bin/hearth-|^/bin/hearth-" -u 1000; true')
+            time.sleep(1)
+        left = tell('left')
+        if isinstance(left, list) and left:
+            table[-1] += '  STILL RUNNING ' + ' ; '.join(left)[:200]
+    print('\n'.join('  APP ' + t for t in table), flush=True)
+    check('every app in the menu opens a window', not never, never)
+    check('in under two and a half seconds (in a virtual PC)', not slow, slow)
+    check('and closes with Alt+F4', not stay, stay)
+    check('and none is busy with nobody touching it', not busy, ' || '.join(busy))
+
+
+# ================================================================ kinds
+MAKE = r'''cd ~/Documents && mkdir -p kinds && cd kinds
+printf 'Hello, a text file.\n' > note.txt; printf '# A heading\n\nSome *words*.\n' > read.md; printf 'name,age\nChris,40\nDana,38\n' > table.csv; printf '{"a": 1}\n' > data.json
+printf '<!doctype html><title>A page</title><h1>A page on this PC</h1>' > page.html
+printf '#!/bin/sh\necho hello\n' > script.sh; chmod 755 script.sh
+ffmpeg -loglevel error -y -f lavfi -i testsrc=s=1280x720:d=12:r=30 -f lavfi -i sine=440:d=12 -c:v libx264 -pix_fmt yuv420p -c:a aac film.mp4 2>&1 | tail -2
+ffmpeg -loglevel error -y -f lavfi -i testsrc=s=1280x720:d=12:r=30 -f lavfi -i sine=440:d=12 -c:v libvpx-vp9 -c:a libopus film.webm 2>&1 | tail -2
+ffmpeg -loglevel error -y -f lavfi -i testsrc=s=1280x720:d=5:r=30 -c:v mpeg4 film.mkv 2>&1 | tail -2
+ffmpeg -loglevel error -y -f lavfi -i sine=440:d=12 song.mp3 2>&1 | tail -2; ffmpeg -loglevel error -y -f lavfi -i sine=440:d=12 song.flac 2>&1 | tail -2; ffmpeg -loglevel error -y -f lavfi -i sine=440:d=5 song.wav 2>&1 | tail -2
+ffmpeg -loglevel error -y -f lavfi -i testsrc=s=1600x900 -frames:v 1 photo.png; ffmpeg -loglevel error -y -f lavfi -i testsrc=s=1600x900 -frames:v 1 photo.jpg; ffmpeg -loglevel error -y -f lavfi -i testsrc=s=320x200:d=1 moving.gif
+ffmpeg -loglevel error -y -f lavfi -i testsrc=s=1600x900 -frames:v 1 photo.webp 2>&1 | tail -1
+printf '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><circle cx="150" cy="100" r="80" fill="orange"/></svg>' > drawing.svg
+python3 -I - <<'P'
+import zipfile
+def pdf():
+    o = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>", "<</Length 52>>stream\nBT /F 32 Tf 72 680 Td (A page of a PDF file) Tj ET   \nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    b = b"%PDF-1.4\n"; at = []
+    for i, x in enumerate(o): at.append(len(b)); b += ("%d 0 obj%s\nendobj\n" % (i + 1, x)).encode()
+    n = len(b); b += ("xref\n0 6\n0000000000 65535 f \n" + "".join("%010d 00000 n \n" % a for a in at) + "trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % n).encode()
+    open("paper.pdf", "wb").write(b)
+pdf()
+T = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+with zipfile.ZipFile("letter.docx", "w") as z:
+    z.writestr("[Content_Types].xml", T + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+    z.writestr("_rels/.rels", T + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+    z.writestr("word/document.xml", T + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>A letter made in Word</w:t></w:r></w:p></w:body></w:document>')
+with zipfile.ZipFile("packed.zip", "w") as z:
+    z.writestr("inside/one.txt", "one"); z.writestr("two.txt", "two")
+open("setup.exe", "wb").write(b"MZ" + b"\0" * 58 + b"\x40\0\0\0" + b"PE\0\0" + b"\0" * 200)
+open("program.deb", "wb").write(b"!<arch>\ndebian-binary   0           0     0     100644  4         `\n2.0\n")
+P
+tar -czf packed.tar.gz note.txt read.md; ls -la'''
+
+
+def kinds():
+    put('/tmp/open.py', OPEN)
+    put('/tmp/make.sh', MAKE)
+    say('made: ' + session('sh /tmp/make.sh', 200)[0].replace('\n', ' | ')[-2500:])
+    files = [x for x in session('ls ~/Documents/kinds')[0].split() if '.' in x]
+    check('a file of each kind was made', len(files) > 18, files)
+    none = []
+    for f in files:
+        a = tell('open xdg-open %s/Documents/kinds/%s' % (HOME, f))
+        time.sleep(5)
+        shot(f.replace('.', '-'))
+        w = a.get('windows') or []
+        say('KIND %-14s %6s ms  %s  (%s)' % (f, a.get('ms'), [(x['app'], x['title']) for x in w], session('xdg-mime query default $(xdg-mime query filetype %s/Documents/kinds/%s)' % (HOME, f))[0].strip()))
+        if not w and not pc.shows('Run', 'Open', 'app'):
+            none.append(f)
+        for _ in range(3):
+            if not windows():
+                break
+            pc.key('alt-f4')
+            time.sleep(1.2)
+        pc.key('esc')
+        if windows():
+            session('pkill -KILL -f "^/usr/libexec/hearth/apps/|^/usr/bin/hearth-|^/bin/hearth-|firefox" -u 1000; true')
+    check('every kind of file opens in something, or says why not', not none, none)
+    # ---- the folder with them all, as Files shows it
+    session('sh $NIMBUS_SHARE/desktop/open.sh files %s/Documents/kinds' % HOME)
+    time.sleep(8)
+    shot('in-files')
+    windows_closed()
+
+
+# ================================================================ settings
+SAFE = ('notifications sounds sound power power-profiles clipboard search mouse keyboard accessibility appearance glass bar-dock desktop-layout windows fonts look-more datetime region spellcheck '
+        'recent-files controller usb-devices drives startup privacy gameperf kde-trash wallpaper-more memory boot devices autostart login-screen').split()
+
+
+def pages():
+    t = open(os.path.join(REPO, 'hosts/hearth-ui/apps/settings/src/pages_list.rs')).read()
+    return re.findall(r'Page \{ id: "([^"]+)", cat: "[^"]+", label: "([^"]+)"', t)
+
+
+def state():
+    """Every setting there is, as files say it."""
+    t = session('for f in ~/.local/share/nimbus/desktop.json ~/.config/hearth/*.json ~/.config/hearth/*.conf ~/.config/nimbus/*; do [ -f "$f" ] && echo "== $f" && cat "$f"; done; echo "== gsettings"; gsettings list-recursively | grep -E "org.gnome.desktop.(interface|sound|privacy|input|a11y)"', 60)[0]
+    out = {}
+    for part in t.split('\n== ' if '\n== ' in t else '== '):
+        name, _, body = part.partition('\n')
+        try:
+            d = json.loads(body)
+        except ValueError:
+            d = dict(enumerate(body.split('\n')))
+        for k, v in (d.items() if isinstance(d, dict) else [('', d)]):
+            out['%s · %s' % (name.replace('== ', ''), k)] = v
+    return out
+
+
+def settings():
+    bad = []
+    everything = pages()
+    say('%d pages' % len(everything))
+    half = os.environ.get('PAGES')      # A:B of them
+    if half:
+        a, b = half.split(':')
+        everything = everything[int(a):int(b)]
+    for n, (page, label) in enumerate(everything):
+        pc.point(pc.w / 2 + n % 7, pc.h - 4)
+        settings_page(page)
+        time.sleep(3.5)
+        shot('page-' + page)
+        raw = re.search(r'.{0,60}(Errno|Traceback|No such file|Error:|undefined|\bnull\b|\bNaN\b|command not found|not provided|exit code).{0,80}', pc.words)
+        if raw:
+            bad.append('%s: %s' % (page, raw[0]))
+        if len(pc.words) < 60:
+            bad.append(page + ': nothing on it')
+        if pgrep('hearth-settings-app') == 0:
+            bad.append(page + ': Settings is gone')
+    windows_closed()
+    check('no page says something a person can\'t read, or nothing', not bad, ' || '.join(bad))
+
+
+def pgrep(what):
+    return len(pc.run('pgrep -u %s -f %s' % (ME, what))[0].split())
+
+
+def changes():
+    """The first control of each page used with the keyboard alone, then signed out: still so?"""
+    start = state()
+    for page in SAFE:
+        before = state()
+        ipc('settings page ' + page)
+        time.sleep(3)
+        pc.key('down', wait=0.3)
+        shot('at-' + page)
+        pc.key('ret')
+        time.sleep(1.5)
+        shot('used-' + page)
+        after = state()
+        d = ['%s: %s → %s' % (k.split('/')[-1], json.dumps(before.get(k))[:60], json.dumps(after.get(k))[:60]) for k in after if after.get(k) != before.get(k)]
+        say('CHANGED on %s: %s' % (page, ' ; '.join(d)[:500] or 'nothing'))
+        pc.key('esc')
+        if pc.run('pgrep -u %s -f "hearth-browser|firefox"' % ME)[1] == 0:
+            pc.run('pkill -u %s -f firefox' % ME)
+    windows_closed()
+    time.sleep(3)
+    mine = state()
+    say('%d settings differ from a new account\'s' % sum(1 for k in mine if mine[k] != start.get(k)))
+    settings_page('changes')
+    time.sleep(5)
+    shot('all-changes')
+    windows_closed()
+    if log_out_and_in():
+        then = state()
+        lost = ['%s: %s → %s' % (k, json.dumps(mine[k])[:80], json.dumps(then.get(k))[:80]) for k in mine if then.get(k) != mine[k]]
+        check('signed out and in, every setting is as it was left', not lost, ' || '.join(lost)[:3000])
+
+
+# ================================================================ hands
+def hands():
+    dev = pc.run("for d in /dev/vd?; do head -c 4 $d | grep -q ELF && echo $d; done")[0].strip()
+    t = pc.run('cp %s /run/hands && chmod 755 /run/hands; for h in touch pad; do mkfifo /run/$h.in; done; '
+               '{ /run/hands touch < /run/touch.in > /run/touch.out 2>&1 & }; exec 8> /run/touch.in; { /run/hands pad < /run/pad.in > /run/pad.out 2>&1 & }; exec 9> /run/pad.in; sleep 3; cat /run/*.out' % dev)[0]
+    if not check('a pretend touch screen and controller are plugged in', t.count('ready') == 2, t):
+        return
+    time.sleep(3)
+    shot('plugged-in')
+
+    def tap(x, y, ms=80, x2=None, y2=None):
+        k = lambda v, m: int(v * 32767 / m)
+        pc.run('echo %d %d %d %s >&8' % (k(x, pc.w), k(y, pc.h), ms, '' if x2 is None else '%d %d' % (k(x2, pc.w), k(y2, pc.h))))
+        time.sleep(0.4 + ms / 1000)
+
+    def touch_word(words, **part):
+        p = pc.find(words, **part)
+        if p:
+            tap(*p)
+        return bool(p)
+
+    def pad(*buttons, ms=90, wait=0.35):
+        for b in buttons:
+            pc.run('echo %s %d >&9' % (b, ms))
+            time.sleep(wait + ms / 1000)
+
+    # ---- a finger
+    tap(pc.w * 0.5, pc.h * 0.4, 1200)
+    time.sleep(1.5)
+    shot('touch-held-on-the-desktop')
+    pc.key('esc')
+    for name, a in (('from-bottom', (0.5, 0.999, 0.5, 0.6)), ('from-left', (0.001, 0.5, 0.35, 0.5)), ('from-right', (0.999, 0.5, 0.65, 0.5)), ('from-top', (0.5, 0.001, 0.5, 0.4))):
+        tap(pc.w * a[0], pc.h * a[1], 300, pc.w * a[2], pc.h * a[3])
+        time.sleep(2)
+        shot('touch-' + name)
+        pc.key('esc', 'esc')
+        ipc('launcher close')
+        time.sleep(1)
+    session('sh $NIMBUS_SHARE/desktop/open.sh files')
+    time.sleep(7)
+    if check('a finger opens a folder in Files', touch_word('Documents', left=pc.w * 0.2) and True):
+        time.sleep(2)
+    shot('touch-files')
+    windows_closed()
+    settings_page('home')
+    time.sleep(6)
+    check('a finger opens a page of Settings', touch_word('Personalization', right=pc.w * 0.4))
+    time.sleep(2.5)
+    shot('touch-settings')
+    tap(pc.w * 0.6, pc.h * 0.75, 400, pc.w * 0.6, pc.h * 0.3)
+    time.sleep(1.5)
+    shot('touch-settings-slid')
+    if touch_word('Find a setting'):
+        time.sleep(3)
+        shot('touch-keyboard')
+        check('the on-screen keyboard comes for a text box', '"open":true' in ipc('keyboard state').replace(' ', '') or pc.shows('qwert'), ipc('keyboard state')[:300])
+    windows_closed()
+    ipc('keyboard close')
+
+    # ---- a controller
+    pad('a')
+    time.sleep(2)
+    shot('pad-first')
+    pad('menu')
+    time.sleep(2)
+    shot('pad-menu-button')
+    pad('b', 'b')
+    pad('view')
+    time.sleep(2)
+    shot('pad-view-button')
+    pad('b', 'b')
+    settings_page('home')
+    time.sleep(6)
+    pad('down', 'down')
+    time.sleep(1)
+    shot('pad-settings')
+    pad('a')
+    time.sleep(1.5)
+    shot('pad-settings-a')
+    pad('rb')
+    time.sleep(1.5)
+    shot('pad-settings-rb')
+    pad('down', 'down', 'down', 'right', 'a')
+    time.sleep(1.5)
+    shot('pad-settings-down')
+    windows_closed()
+    ipc('launcher open')
+    time.sleep(2)
+    pad('down', 'right')
+    time.sleep(1)
+    shot('pad-app-menu')
+    pad('a')
+    time.sleep(6)
+    shot('pad-app-opened')
+    check('a controller opens an app from the menu', bool(windows()), pc.words[:300])
+    windows_closed()
+    for word in ('files', 'store', 'task-manager', 'text'):
+        session('sh $NIMBUS_SHARE/desktop/open.sh %s' % word if word == 'files' else 'gtk-launch hearth-' + word)
+        time.sleep(8)
+        pad('down', 'down', 'right')
+        shot('pad-in-' + word)
+        pad('b')
+        windows_closed()
+
+
+# ================================================================ full
+def full():
+    session('mkdir -p ~/Documents; printf "keep me" > ~/Documents/keep.txt')
+    before = state()
+    say('room before: ' + pc.run('df -h /data | tail -1')[0])
+    pc.run('chown %s /home/%s; su -s /bin/sh -c "head -c 100G /dev/zero > ~/Videos/big.bin" %s; sync' % (ME, ME, ME), 400)
+    say('room now: ' + pc.run('df -B1 /data | tail -1')[0])
+    time.sleep(40)
+    shot('full')
+    check('it says the drive is full', pc.shows('full', 'space', 'Storage'), pc.words[:400])
+    pc.key('esc')
+    settings_page('storage')
+    time.sleep(8)
+    shot('full-storage')
+    windows_closed()
+    # ---- things people do then
+    by_name('text')
+    time.sleep(7)
+    pc.type('no room for this')
+    pc.key('ctrl-s')
+    time.sleep(4)
+    pc.key('ctrl-a')
+    pc.type('norm.txt')
+    pc.key('ret')
+    time.sleep(3)
+    shot('full-saving')
+    left = session('ls -la ~/Documents ~/norm.txt; cat ~/Documents/norm.txt | wc -c')[0]
+    say('saved on a full drive: ' + left.replace('\n', ' | '))
+    windows_closed()
+    pc.key('esc', 'ret')
+    ipc('settings set mode light')
+    time.sleep(3)
+    say('a setting changed on a full drive: ' + str([k for k, v in state().items() if before.get(k) != v])[:600])
+    session('gtk-launch hearth-files')
+    time.sleep(8)
+    shot('full-files')
+    windows_closed()
+    if log_out_and_in(name='full-signed-in'):
+        then = state()
+        lost = ['%s: %s → %s' % (k, json.dumps(v)[:60], json.dumps(then.get(k))[:60]) for k, v in before.items() if then.get(k) != v and 'mode' not in k]
+        check('a full drive loses no setting', not lost, ' || '.join(lost)[:2500])
+    check('nor a file', 'keep me' in session('cat ~/Documents/keep.txt')[0])
+    # ---- restarted while it's full
+    pc.run('sync; reboot')
+    time.sleep(15)
+    if check('a full PC starts again', pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150), pc.run('df -h; tail -20 /run/log/login.log')[0]):
+        time.sleep(4)
+        shot('full-restarted')
+        pc.type(PASSWORD)
+        pc.key('ret')
+        check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120), pc.run('tail -5 /run/log/greeter.log')[0])
+        time.sleep(15)
+        shot('full-desktop')
+        pc.take_mouse()
+        session('rm ~/Videos/big.bin')
+        time.sleep(3)
+        ipc('settings set mode dark')
+        time.sleep(4)
+        check('with room again, settings are saved again', '"mode": "dark"' in session('cat ~/.local/share/nimbus/desktop.json')[0].replace('":"', '": "'), session('cat ~/.local/share/nimbus/desktop.json; cat ~/.local/state/nimbus/settings-events.log')[0][:500])
+        shot('room-again')
+
+
+# ================================================================ web
+def web():
+    here = 'http://10.0.2.2:8900/'
+    title = lambda: ' '.join(w['title'] for w in windows())
+
+    def go(url, wait=8):
+        pc.key('ctrl-l', wait=0.4)
+        for c in url:
+            pc.key({'.': 'dot', '/': 'slash', ':': 'shift-semicolon', '-': 'minus', '?': 'shift-slash', '=': 'equal'}.get(c, c), wait=0.06)
+        pc.key('ret')
+        time.sleep(wait)
+
+    by_name('browser')
+    time.sleep(12)
+    shot('browser')
+    go(here + 'media.html', 14)
+    shot('media')
+    t = title()
+    say('the page says: ' + t)
+    for kind in ('mp4', 'webm', 'mp3'):
+        check('the browser plays %s' % kind, kind + ':plays' in t, t)
+    go('https://www.wikipedia.org', 12)
+    shot('wikipedia')
+    go('https://www.youtube.com', 15)
+    shot('youtube')
+    # ---- a download that takes half a minute, with the cable pulled in the middle
+    go(here + 'slow.bin', 5)
+    shot('downloading')
+    links = re.findall(r'(\S+): index=0,type=nic', pc.monitor('info network', 0.4)) or ['virtio-net-pci.0']
+    say('partly there: ' + session('ls -la ~/Downloads')[0].replace('\n', ' | '))
+    for n in links:
+        pc.qmp('set_link', name=n, up=False)
+    time.sleep(20)
+    shot('cable-out-downloading')
+    go('https://example.com', 6)
+    shot('cable-out-page')
+    session('gtk-launch hearth-store')
+    time.sleep(12)
+    shot('cable-out-store')
+    pc.key('alt-f4')
+    for n in links:
+        pc.qmp('set_link', name=n, up=True)
+    check('the cable back in, it\'s connected again', pc.until('nmcli --colors no -t -f STATE general | grep -qx connected', 40))
+    go('https://example.com', 10)
+    shot('cable-back-page')
+    go(here + 'quick.zip', 6)
+    shot('downloaded')
+    got = session('cd ~/Downloads && ls -la && sha256sum *.zip')[0]
+    check('a download is in Downloads, whole', open('web.sha').read().split()[0] in got, got)
+    windows_closed()
+    pc.key('ret')
+    time.sleep(1)
+
+
+# ================================================================ store
+def store():
+    session('gtk-launch hearth-store')
+    time.sleep(15)
+    shot('front')
+    for word in ('Updates', 'Installed', 'Library', 'Games', 'Apps', 'Settings', 'Featured'):
+        p = pc.where(word, right=pc.w * 0.35, exact=True) or pc.where(word, bottom=pc.h * 0.2, exact=True)
+        if p:
+            pc.click(*p)
+            time.sleep(7)
+            shot('page-' + word.lower())
+            say('STORE %s: %s' % (word, pc.words[:900]))
+            pc.see('pages/list')
+        else:
+            say('STORE has no "%s"' % word)
+    say('system parts: ' + pc.run('hearth-update status --json; hearth-update updates')[0][:1500].replace('\n', ' | '))
+    windows_closed()
+
+
+# ================================================================ crash
+def crash():
+    session('gtk-launch hearth-text')
+    time.sleep(7)
+    pc.type('words not saved yet')
+    time.sleep(3)
+    pc.run('pkill -SEGV -u %s -f "hearth-text"' % ME)
+    time.sleep(5)
+    shot('app-crashed')
+    check('an app that crashed is said to have', pc.shows('stopped', 'crash', 'closed', 'unexpected'), pc.words[:400])
+    pc.key('esc')
+    session('gtk-launch hearth-text')
+    time.sleep(8)
+    shot('app-opened-again')
+    windows_closed()
+    session('gtk-launch hearth-files; sleep 1; gtk-launch hearth-calculator')
+    time.sleep(8)
+    old = pc.run('pgrep -u %s -x quickshell' % ME)[0].split()
+    pc.run('pkill -SEGV -u %s -x quickshell' % ME)
+    time.sleep(2)
+    shot('mantel-crashed')
+    back = pc.until('p=$(pgrep -u %s -x quickshell | head -1); [ -n "$p" ] && [ "$p" != "%s" ]' % (ME, (old or [''])[0]), 40)
+    check('Mantel comes back by itself', back, pc.run('tail -20 %s/.local/share/nimbus/session.log' % HOME)[0])
+    time.sleep(10)
+    shot('mantel-back')
+    check('and the windows are still there', len(windows()) >= 2, [w['title'] for w in windows()])
+    pc.key('meta_l')
+    time.sleep(2)
+    shot('menu-after')
+    pc.key('esc')
+    pc.run('pkill -SEGV -u %s -x firebox' % ME)
+    time.sleep(3)
+    shot('window-manager-crashed')
+    ok = pc.until('ls /run/user/*/hearth-greeter-ready || { p=$(pgrep -u %s -x quickshell | head -1); [ -n "$p" ]; }' % ME, 90)
+    time.sleep(15)
+    shot('after-window-manager')
+    check('the window manager gone: a desktop or the login screen comes back', ok and pc.shows('Chris', 'Password', 'Files', 'Hearth'), pc.words[:400])
+    say(pc.run('ps -u %s -o comm= | sort | uniq -c | tr "\\n" " "; tail -25 %s/.local/share/nimbus/session.log; ls -la /var/lib/hearth/crashes %s/.local/state/hearth/crashes' % (ME, HOME, HOME))[0][-3000:])
+    # ---- a program that eats all the memory
+    if pc.run('[ -e /run/user/1000/hearth-shell-up ]')[1] == 0 and pc.run('pgrep -u %s -x quickshell' % ME)[1] == 0:
+        session("systemd-run --user --quiet python3 -c 'b=[]\nwhile True: b.append(bytearray(64<<20))'")
+        time.sleep(40)
+        shot('memory-eaten')
+        check('a program that eats all the memory doesn\'t take the desktop with it', pc.run('pgrep -u %s -x quickshell && pgrep -u %s "firebox|labwc"' % (ME, ME))[1] == 0, pc.run('dmesg | tail -10')[0])
+        say(pc.run('dmesg | grep -iE "out of memory|oom" | tail -4; free -m; tail -5 /run/log/*oom*')[0][-1500:])
+
+
+# ================================================================ rest
+def rest():
+    hours = float(os.environ.get('REST_HOURS', '3'))
+    pc.run("cat > /tmp/rest.py <<'HEARTH-END'\n%s\nHEARTH-END" % r'''
+import os, time
+def procs():
+    r = {}
+    for p in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            s = open(f'/proc/{p}/stat').read(); f = s[s.rindex(')') + 2:].split(); c = open(f'/proc/{p}/cmdline').read().replace('\0', ' ').strip()
+            if c: r[p] = (c[:70], (int(f[11]) + int(f[12])) / os.sysconf('SC_CLK_TCK'), next((int(l.split()[1]) for l in open(f'/proc/{p}/smaps_rollup') if l.startswith('Pss:')), 0) // 1024, len(os.listdir(f'/proc/{p}/fd')))
+        except (OSError, StopIteration): pass
+    return r
+a = procs(); x = open('/proc/stat').readline().split()[1:9]; time.sleep(60); b = procs(); y = open('/proc/stat').readline().split()[1:9]
+d = [int(j) - int(i) for i, j in zip(x, y)]
+m = {l.split(':')[0]: int(l.split()[1]) // 1024 for l in open('/proc/meminfo')}
+print('USED %d BUSY %.1f PROGRAMS %d' % (m['MemTotal'] - m['MemAvailable'], (sum(d) - d[3] - d[4]) / os.sysconf('SC_CLK_TCK') / 60 * 100, len(b)))
+for p, r in sorted(b.items(), key=lambda v: -v[1][2])[:12]: print('  %4d MB %4d files %5.1f%% %s' % (r[2], r[3], (r[1] - a[p][1]) / 0.6 if p in a else 0, r[0]))
+print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0]) for p in sorted((q for q in b if q in a), key=lambda q: a[q][1] - b[q][1])[:4]))
+''')
+    for a in ('files', 'text', 'settings'):
+        session('gtk-launch hearth-' + a)
+        time.sleep(5)
+    shot('left-alone')
+    rows, end = [], time.time() + hours * 3600
+    while time.time() < end:
+        t = pc.run('python3 /tmp/rest.py', 120)[0]
+        m = re.search(r'USED (\d+) BUSY ([\d.]+)', t)
+        if m:
+            rows.append((int(m[1]), float(m[2])))
+        say('REST ' + t)
+        time.sleep(540)
+    pc.key('shift')
+    time.sleep(5)
+    shot('hours-later')
+    say('memory: ' + ' '.join(str(r[0]) for r in rows) + ' MB; busy: ' + ' '.join('%.0f' % r[1] for r in rows) + ' %')
+    if len(rows) > 4:
+        early, late = rows[2][0], rows[-1][0]
+        check('memory stays flat over %.1f hours' % hours, late < early + 80, (early, late))
+        check('and the processor idle', max(r[1] for r in rows[2:]) < 8, [r[1] for r in rows])
+    if '"locked":true' in ipc('lock state').replace(' ', ''):
+        pc.type(PASSWORD)
+        pc.key('ret')
+        time.sleep(4)
+    shot('hours-later-desktop')
+    logs = pc.run('du -sh /run/log /data/system/log %s/.local/share/nimbus %s/.local/state 2>/dev/null; ls -laS /run/log | head -6' % (HOME, HOME))[0]
+    say('logs: ' + logs)
+
+
+if __name__ == '__main__':
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest}
+    if day.PART == 'first':
+        begin = day.begin
+        day.begin = lambda: begin(slowly=True)
+    day.go(PARTS)
