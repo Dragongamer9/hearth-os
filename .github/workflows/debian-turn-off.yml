@@ -1,0 +1,23 @@
+# How long the released Hearth OS (Debian) takes to turn off and restart, in a virtual PC, and what it waits for. Reads only; publishes nothing. Free machines.
+name: Hearth OS turned off, how long it takes
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/fast-turn-off']
+    paths: ['.github/scripts/debian-turn-off-vm.sh', '.github/scripts/turn-off-watch.py', '.github/workflows/debian-turn-off.yml']
+permissions: { contents: read, packages: read }
+concurrency: { group: debian-turn-off, cancel-in-progress: true }
+jobs:
+  off:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Six starts
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / /mnt | tail -2
+          echo "${{ github.token }}" | sudo skopeo login ghcr.io -u "${{ github.actor }}" --password-stdin
+          bash .github/scripts/debian-turn-off-vm.sh ghcr.io/dragongamer9/hearth-peppermint:testing "$PWD/turn-off"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: turn-off, path: turn-off, retention-days: 7 }
