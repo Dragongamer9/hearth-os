@@ -119,8 +119,12 @@ class Fallback(unittest.TestCase):
         session.kill()
         session.wait()
         p.wait(5)
-        self.assertTrue(wait_for(lambda: not os.path.exists('/proc/%d' % agent_pid) or
-                                 pathlib.Path('/proc/%d/stat' % agent_pid).read_text().split()[2] == 'Z', 4))
+        def gone():
+            try:
+                return pathlib.Path('/proc/%d/stat' % agent_pid).read_text().split()[2] == 'Z'
+            except OSError:      # it can go between looking and reading (ProcessLookupError)
+                return True
+        self.assertTrue(wait_for(gone, 4))
 
     def test_classic_switch(self):
         self.fake_quickshell()
