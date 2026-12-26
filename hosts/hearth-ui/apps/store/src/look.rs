@@ -330,6 +330,12 @@ pub fn bullets<'a, M: 'a>(p: &Pal, lines: &[String], size: f32) -> E<'a, M> {
 // ------------------------------------------------------------------ the apps' icons
 /// An app's icon (`.app`): its two colours, rounded (22 %), with its letters or its picture (☾ moon, ☺ buddy, ⬡ CAD).
 pub fn app_icon<'a, M: 'a>(e: &Entry, size: f32) -> E<'a, M> {
+    // Steam's own, once Valve's launcher has brought it; the letter before that
+    if e.kind == hearth_store::catalog::Kind::Steam {
+        if let Some(p) = hearth_store::steam::icon() {
+            return iced::widget::image(iced::widget::image::Handle::from_path(p)).width(Length::Fixed(size)).height(Length::Fixed(size)).into();
+        }
+    }
     let from = hex(&e.from, accent());
     let to = hex(&e.to, Color::from_rgb8(0xd9, 0x53, 0x1e));
     let r = (size * 0.22).round();

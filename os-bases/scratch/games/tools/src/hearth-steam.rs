@@ -95,6 +95,19 @@ fn tar(archive: &Path, into: &Path) -> Result<(), String> {
     }
 }
 
+const ICON: &str = ".local/share/icons/hicolor/256x256/apps/steam.png";
+
+/// Every file of this name in a folder and the ones in it, with its size.
+fn find_all(dir: &Path, name: &str, into: &mut Vec<(u64, PathBuf)>) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        match e.metadata() {
+            Ok(m) if m.is_dir() => find_all(&e.path(), name, into),
+            Ok(m) if m.is_file() && e.file_name().to_string_lossy() == name => into.push((m.len(), e.path())),
+            _ => {}
+        }
+    }
+}
+
 fn find(dir: &Path, name: &str) -> Option<PathBuf> {
     for e in std::fs::read_dir(dir).ok()?.flatten() {
         let p = e.path();
@@ -168,13 +181,14 @@ fn get() -> Result<(), String> {
     // place for the system's; nothing in Steam's settings is changed).
     link(Path::new("/bin/hearth-steam"), &home().join(".local/bin/steam")).map_err(e)?;
     let mut icon = "steam".to_string();
-    for n in ["steam_tray_mono.png", "steam.png", "steam_256.png"] {
-        if let Some(p) = find(&un, n).filter(|_| n != "steam_tray_mono.png") {
-            let to = home().join(".local/share/icons/hicolor/256x256/apps/steam.png");
-            let _ = std::fs::create_dir_all(to.parent().unwrap());
-            if std::fs::copy(&p, &to).is_ok() {
-                icon = to.display().to_string();
-            }
+    // (the launcher has its picture in several sizes, all of one name)
+    let mut pictures = Vec::new();
+    find_all(&un, "steam.png", &mut pictures);
+    if let Some((_, p)) = pictures.into_iter().max() {
+        let to = home().join(ICON);
+        let _ = std::fs::create_dir_all(to.parent().unwrap());
+        if std::fs::copy(&p, &to).is_ok() {
+            icon = to.display().to_string();
         }
     }
     write_whole(
@@ -291,6 +305,21 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_biggest_of_the_launchers_pictures_is_taken() {
+        let d = std::env::temp_dir().join(format!("hearth-steam-icons-{}", std::process::id()));
+        for (f, n) in [("icons/16", 10), ("icons/256", 900), ("icons/48", 90)] {
+            std::fs::create_dir_all(d.join(f)).unwrap();
+            std::fs::write(d.join(f).join("steam.png"), vec![0; n]).unwrap();
+        }
+        std::fs::write(d.join("icons/other.png"), [0; 5000]).unwrap();
+        let mut v = Vec::new();
+        super::find_all(&d, "steam.png", &mut v);
+        assert_eq!(v.len(), 3);
+        assert!(v.into_iter().max().unwrap().1.ends_with("256/steam.png"));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn open_is_steams_own_process_only() {

@@ -103,6 +103,8 @@ def answered():
             pc.key('ret')
             time.sleep(2)
             return
+        if pc.shows('Welcome & Tips'):      # (the first-run tour comes before it, and it waits for that)
+            pc.key('alt-f4')
         time.sleep(5)
 
 

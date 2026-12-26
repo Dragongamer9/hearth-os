@@ -83,8 +83,7 @@ if not check('signed in, and the desktop is up', pc.until('[ -e /run/user/1000/h
     finish()
 time.sleep(10)
 pc.first_question()     # (a person at rest has answered it)
-time.sleep(70)
-pc.key('esc')           # Mantel's question about the browser
+pc.other_questions()
 time.sleep(220)         # what Mantel looks at three minutes in has been looked at
 pc.run("cat > /tmp/look.py <<'HEARTH-END'\n%s\nHEARTH-END" % LOOK)
 t = pc.run('python3 /tmp/look.py', 120)[0]

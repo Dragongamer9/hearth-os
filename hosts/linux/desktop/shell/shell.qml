@@ -360,12 +360,16 @@ ShellRoot {
         settingsApp: settings
         readonly property bool due: ScreenLayout.loaded && Settings.loaded && !ScreenLayout.chosen && !ScreenLayout.unreadable && Settings.defaultsGen === 2
         onDueChanged: if (due) open()
+        // (the other questions wait for this one)
+        Binding { target: SettingsNav; property: "firstStartDue"; value: firstStart.due || firstStart.shown }
     }
     IpcHandler {
         target: "screen"
         function use(name: string): void { ScreenLayout.use(name); }
         function mantel(): void { ScreenLayout.useMantel(); }
         function firstStart(): void { firstStart.open(); }
+        // yes: it's still to be answered; no; later: not known yet (labwc/autostart: Welcome & Tips waits for it)
+        function firstStartDue(): string { return !ScreenLayout.loaded || !Settings.loaded ? "later" : SettingsNav.firstStartDue ? "yes" : "no"; }
         function guide(): void { ScreenLayout.guideAsk++; }
         // the Blocks editor on it: your desktop as it is, a ready-made one, or nothing
         function edit(): void { if (SettingsNav.blocks) SettingsNav.blocks.editScreen(null, "", false); }

@@ -76,6 +76,8 @@ def settle():
         if pc.shows('Pick your browser'):
             say('"Pick your browser" is asked: Hearth Browser')
             pc.click(pc.w * 0.34, pc.h * 0.55)      # (its card, on the left)
+        elif pc.shows('Welcome & Tips'):
+            pc.key('alt-f4')
         elif pc.shows('nearly full'):
             pc.press('Cancel') or pc.click(pc.w * 0.524, pc.h * 0.614)
         else:
