@@ -256,7 +256,8 @@ def without_anybody(d, came):
         said = d.session('quickshell ipc -p /usr/share/nimbus/desktop/shell call leave logout')
         time.sleep(3)
         d.shot('sign-out')
-        d.pc.key('ret')
+        if d.pc.until(up, 1):
+            d.pc.key('ret')      # (it asks first when something is open)
         if d.check('signing out works', d.pc.until('! ' + up, 60), '%s | %s' % (said, d.pc.words[:400])):
             time.sleep(60)
             for name, port, path in came:
