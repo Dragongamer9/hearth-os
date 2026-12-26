@@ -437,16 +437,17 @@ def basics():
     put('/tmp/make.sh', MAKE)
     session('sh /tmp/make.sh', 200)
     kinds = HOME + '/Documents/kinds/'
-    for what, app in (('gtk-launch hearth-calculator', 'hearth-calculator'), ('gtk-launch hearth-settings', ''), ('xdg-open %snote.txt' % kinds, 'hearth-text'),
+    for what, app in (('gtk-launch hearth-calculator', 'hearth-calculator'), ('gtk-launch hearth-settings', 'hearth-settings'), ('xdg-open %snote.txt' % kinds, 'hearth-text'),
                       ('xdg-open %sphoto.png' % kinds, 'hearth-photos'), ('xdg-open %ssong.mp3' % kinds, 'hearth-player'), ('xdg-open %spaper.pdf' % kinds, 'hearth-documents')):
         a = tell('open ' + what)
         w = a.get('windows') or []
-        check('%s opens it' % what, w and (not app or any(x['app'] == app for x in w)), a)
+        check('%s opens it' % what, w and (not app or any(x['app'].startswith(app) for x in w)), a)
         time.sleep(1)
         shot(re.sub(r'\W+', '-', what.split('/')[-1]))
         windows_closed()
     log = lambda: open('console-day-basics.log', errors='replace').read()
     n = len(log())
+    session('echo "kept over a restart" > ~/Documents/kept.txt')
     pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
     pc.let_it(20)
     if check('it restarts', pc.listen() and '[hearth-init]' in log()[n:], log()[n:][-1500:]) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
@@ -454,6 +455,7 @@ def basics():
         pc.type(PASSWORD)
         pc.key('ret')
         check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120), pc.run('tail -5 /run/log/greeter.log')[0])
+        check('with the files from before', 'kept over a restart' in session('cat ~/Documents/kept.txt')[0] and '%PDF' in session('head -c 8 ~/Documents/kinds/paper.pdf')[0])
         time.sleep(8)
         shot('after-the-restart')
 
