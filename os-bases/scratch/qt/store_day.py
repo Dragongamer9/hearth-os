@@ -357,7 +357,8 @@ def store_claude(d):
     t = d.session('busctl --user list')[0]
     d.check('saved passwords and notifications are there for it', 'org.freedesktop.secrets' in t and 'org.freedesktop.Notifications' in t, t[-900:])
     # its menu entry, as a person: the sign-in page on the screen (nobody signs in)
-    root(d, 'sed -i "s#^exec #echo \\"\\$*\\" >> /tmp/claude-args; exec #" %s/.local/bin/claude-desktop; cat %s/.local/bin/claude-desktop' % (d.HOME, d.HOME))
+    root(d, ': > %s/claude-args; chown chris: %s/claude-args' % (d.HOME, d.HOME))
+    root(d, 'sed -i "s#^exec #echo \\"\\$*\\" >> %s/claude-args; exec #" %s/.local/bin/claude-desktop; cat %s/.local/bin/claude-desktop' % (d.HOME, d.HOME, d.HOME))
     pc.point(pc.w * 0.4, pc.h * 0.4)
     # (the menu looks through the apps again a moment after one was put in: how long that took is said)
     for n in range(1, 6):
@@ -411,7 +412,7 @@ def store_claude(d):
     time.sleep(4)
     # ---- the link that browser sign-in comes back with
     d.check('claude:// is its', 'laude' in d.session('xdg-mime query default x-scheme-handler/claude')[0])
-    root(d, 'printf "<title>back</title><body style=margin:0><a href=claude://hearth-test style=\'display:block;font:60px sans-serif;padding:200px\'>Back to Claude</a>" > %s/link.html; chown chris: %s/link.html; : > /tmp/claude-args; chown chris: /tmp/claude-args' % (d.HOME, d.HOME))
+    root(d, 'printf "<title>back</title><body style=margin:0><a href=claude://hearth-test style=\'display:block;font:60px sans-serif;padding:200px\'>Back to Claude</a>" > %s/link.html; chown chris: %s/link.html; : > %s/claude-args; chown chris: %s/claude-args' % (d.HOME, d.HOME, d.HOME, d.HOME))
     d.opened('hearth-browser', 'file://%s/link.html' % d.HOME)
     time.sleep(14)
     p = pc.find('Back to Claude')
@@ -427,7 +428,8 @@ def store_claude(d):
             pc.click(*b)
             time.sleep(3)
             d.shot('claude-link-pressed')
-        d.check('its link comes back to Claude', pc.until('grep -q claude://hearth-test /tmp/claude-args', 15, 1), root(d, 'cat /tmp/claude-args')[0] + pc.words[:300])
+        d.check('its link comes back to Claude', pc.until('grep -q claude://hearth-test %s/claude-args' % d.HOME, 15, 1), root(d, 'cat %s/claude-args' % d.HOME)[0] + pc.words[:300])
+        d.say('asked for without the browser: ' + d.session('ls -la /usr/libexec/gio-launch-desktop /usr/lib/gio-launch-desktop; grep -n Exec ~/.local/share/applications/com.anthropic.Claude.desktop; timeout 10 gio open claude://hearth-direct; echo "code $?"; sleep 3; cat ~/claude-args; cat ~/.local/bin/claude-desktop', 40)[0][-900:])
     # ---- the daily update: an older one is made of it, and the timer's own service brings the newest
     root(d, 'pkill -u chris -f opt/claude-desktop; pkill -u chris firefox; sleep 4')
     d.check('the daily look is on', 'hearth-claude-update' in d.session('systemctl --user list-timers --all')[0], d.session('systemctl --user list-timers --all')[0])
