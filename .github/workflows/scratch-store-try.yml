@@ -7,7 +7,7 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
-# try 10. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+# try 11. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
 env: { RUN: "51684522956", MADE: "51927564987", APPS: "51952016497" }
 jobs:
   units:
@@ -80,7 +80,7 @@ jobs:
     needs: [made, apps]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
-    strategy: { fail-fast: false, matrix: { what: [] } }
+    strategy: { fail-fast: false, matrix: { what: ["store"] } }
     name: "used: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
