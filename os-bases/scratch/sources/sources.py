@@ -145,11 +145,12 @@ def stamp():
 # ------------------------------------------------------------------ collecting, on the build machines
 def fetch(p, to):
     f = os.path.join(to, hashlib.sha1(p.url.encode()).hexdigest()[:8] + '-' + urllib.parse.unquote(p.url.split('/')[-1]))
-    # (a busy server sends a page of its own instead of the file now and then: asked again, never taken)
-    for wait in (0, 30, 90):
+    # (gitlab.freedesktop.org packs an archive when it's asked for, on one of several machines, and now and then one packs it another way: the same
+    # name, another checksum, kept there for a while. Never taken: asked for again, under an address nobody has kept yet)
+    for n, wait in enumerate((0, 10, 30, 60, 60, 120)):
         time.sleep(wait)
         if not os.path.exists(f):
-            r = subprocess.run(['curl', '-fsSL', '--retry', '5', '--retry-all-errors', '-o', f + '.part', p.url], capture_output=True, text=True)
+            r = subprocess.run(['curl', '-fsSL', '--retry', '5', '--retry-all-errors', '-o', f + '.part', p.url + ('?again=%d' % (time.time() + n) if n and '/-/archive/' in p.url else '')], capture_output=True, text=True)
             if r.returncode:
                 raise OSError("%s %s didn't download: %s" % (p.name, p.version, r.stderr.strip()[-200:]))
             os.rename(f + '.part', f)
