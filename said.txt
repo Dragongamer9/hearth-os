@@ -1,0 +1,325 @@
+couldn't install linux-modules-extra-7.0.0-1018-aws: E: Unable to locate package linux-modules-extra-7.0.0-1018-aws
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1018-aws'
+[===========================================================|] 39501/39501 100%
+made life.img (slot b: empty)
+[  14 s] ok    it starts
+[  14 s] ok    the first start's page
+[  32 s] ok    the desktop is up
+[  46 s] QEMU has no picture of this card (/hearth-os/hearth-scratch-day-rest-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-rest-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  58 s] picture hearth-scratch-day-rest-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 11:50 AM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[  58 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  70 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 11:50 AM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[  86 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 11:51 AM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[ 100 s] picture pages/list.png (155 different colours looked at, 433 dots of red); on it: 11:51 AM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 11:51AM Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ 
+[ 133 s] picture hearth-scratch-day-rest-02-left-alone.png (277 different colours looked at, 1342 dots of red); on it: 11:51AM Sat 26 Dec a) GD Desk ~ % Hearth Settings eo,eoo FEI = Untitled — Text chr U x Hearth Settings Qo x —— Chris Test Home Administrator - hearth 6 Hon oO This PC hearth hearth Bm Gall Intel Xeon € Q Find a setting “a O Tra: About this PC Des | a Home Doc o System — Wi-Fi Bluetooth Dov % Bluetooth & devices Wired - connected fo Updates None on this PC Pict — = Network & internet Be Vide Personalization Recommended settings Bm Mu: Apps Night light ~ This Accounts iS of @ Warmer colours from sunset to sunrise ~¥@MH Time & language = Gaming & Game Mode Light mod: Big home server jobs wait until your game ends oo © = Accessibility a8 9g Privacy & security Start in 10) Desktop Mode ~ Cl What 
+[ 193 s] REST USED 1084 BUSY 5.5 PROGRAMS 69
+   256 MB  147 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  111 files   0.1% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    29 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    24 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    21 MB   10 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filecho
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.3% /bin/hearth-login; 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% quickshell -p /usr/share/nimbus/desktop/shell; 0.1% /bin/dbus-daemon --system --nofork --nopidfile
+[ 793 s] REST USED 1050 BUSY 5.2 PROGRAMS 68
+   258 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.3% /bin/hearth-login; 0.3% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad; 0.1% quickshell -p /usr/share/nimbus/desktop/shell
+[1393 s] REST USED 1059 BUSY 5.1 PROGRAMS 67
+   256 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   16 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.3% /bin/hearth-login; 0.3% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad; 0.1% /usr/bin/hearth-link serve
+[1993 s] REST USED 1071 BUSY 5.1 PROGRAMS 68
+   258 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% /bin/hearth-login; 0.1% /usr/bin/hearth-link serve; 0.1% quickshell -p /usr/share/nimbus/desktop/shell
+[2594 s] REST USED 1060 BUSY 4.9 PROGRAMS 68
+   256 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% /bin/hearth-login; 0.1% /usr/bin/hearth-link serve; 0.1% quickshell -p /usr/share/nimbus/desktop/shell
+[3194 s] REST USED 1067 BUSY 5.0 PROGRAMS 68
+   256 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.2% /bin/hearth-login; 0.1% /usr/bin/hearth-link serve; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+[3794 s] REST USED 1058 BUSY 4.9 PROGRAMS 66
+   257 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /bin/hearth-login; 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad; 0.1% /usr/bin/hearth-link serve
+[4394 s] REST USED 1057 BUSY 5.0 PROGRAMS 66
+   256 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.3% /bin/hearth-login; 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% quickshell -p /usr/share/nimbus/desktop/shell; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+[4994 s] REST USED 1057 BUSY 4.6 PROGRAMS 66
+   257 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.0% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% /bin/hearth-login; 0.1% quickshell -p /usr/share/nimbus/desktop/shell; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+[5594 s] REST USED 1057 BUSY 4.7 PROGRAMS 66
+   256 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.2% /bin/hearth-login; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad; 0.1% quickshell -p /usr/share/nimbus/desktop/shell
+[6194 s] REST USED 1062 BUSY 4.7 PROGRAMS 66
+   259 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.2% /bin/hearth-login; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad; 0.1% quickshell -p /usr/share/nimbus/desktop/shell
+[6794 s] REST USED 1067 BUSY 4.7 PROGRAMS 66
+   257 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.2% /bin/hearth-login; 0.1% quickshell -p /usr/share/nimbus/desktop/shell; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+[7394 s] REST USED 1071 BUSY 4.7 PROGRAMS 66
+   257 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.2% /bin/hearth-login; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad; 0.1% /usr/bin/hearth-link serve
+[7994 s] REST USED 1059 BUSY 4.6 PROGRAMS 66
+   257 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.2% /bin/hearth-login; 0.1% quickshell -p /usr/share/nimbus/desktop/shell; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+[8594 s] REST USED 1053 BUSY 4.9 PROGRAMS 66
+   257 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /bin/hearth-login; 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad; 0.1% /usr/bin/hearth-link serve
+[9194 s] REST USED 1057 BUSY 4.8 PROGRAMS 66
+   257 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.2% /bin/hearth-login; 0.1% quickshell -p /usr/share/nimbus/desktop/shell; 0.1% /usr/bin/hearth-link serve
+[9794 s] REST USED 1058 BUSY 4.7 PROGRAMS 66
+   257 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.2% /bin/hearth-login; 0.1% /usr/bin/hearth-link serve; 0.1% quickshell -p /usr/share/nimbus/desktop/shell
+[10395 s] REST USED 1066 BUSY 5.0 PROGRAMS 66
+   258 MB  148 files   0.1% quickshell -p /usr/share/nimbus/desktop/shell
+    83 MB   27 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+    47 MB   39 files   0.0% /usr/bin/hearth-text
+    44 MB  106 files   0.0% /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+    30 MB   15 files   0.1% /usr/bin/hearth-link serve
+    25 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    25 MB   22 files   0.0% /usr/libexec/hearth/apps/hearth-settings-app --page home
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /h
+    23 MB    4 files   0.0% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --
+    18 MB   10 files   0.0% python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --r
+    18 MB    6 files   0.1% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+    18 MB   22 files   0.0% /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+  busiest: 0.3% /bin/hearth-login; 0.2% /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve ; 0.1% /usr/bin/hearth-link serve; 0.1% quickshell -p /usr/share/nimbus/desktop/shell
+[10951 s] picture hearth-scratch-day-rest-03-hours-later.png (277 different colours looked at, 1342 dots of red); on it: 2:52 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings eo,eoo FEI = Untitled — Text chr U x Hearth Settings Qo x —— Chris Test Home Administrator - hearth 6 Hon oO This PC hearth hearth Bm Gall Q Find a setting Aa scratch - Red Hat, Inc. Virtio 1.0 GPU (rev 01) - Intel Xeon 6975P-C O Tra: About this PC Des | a Home Doc o System — Wi-Fi Updates Bluetooth Dov % Bluetooth & devices Wired - connected & None on this PC Up to date Pict — = Network & internet Be Vide Personalization Recommended settings Bm Mu: Apps Night light ~ This Accounts iS of @ Warmer colours from sunset to sunrise ~¥@MH Time & language = Gaming & Game Mode Light mode while you play Big home server jobs wait until your game ends o
+[10951 s] memory: 1084 1050 1059 1071 1060 1067 1058 1057 1057 1057 1062 1067 1071 1059 1053 1057 1058 1066 MB; busy: 6 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 %
+[10951 s] ok    memory stays flat over 3.0 hours
+[10951 s] ok    and the processor idle
+[10962 s] picture hearth-scratch-day-rest-04-hours-later-desktop.png (277 different colours looked at, 1342 dots of red); on it: 2:52 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings eo,eoo FEI = Untitled — Text chr U x Hearth Settings Qo x —— Chris Test Home Administrator - hearth 6 Hon oO This PC hearth hearth Bm Gall Q Find a setting a scratch - Red Hat, Inc. Virtio 1.0 GPU (rev 01) - Intel Xeon 6975P-C O Tra: About this PC Des | a Home Doc o System — Wi-Fi Updates Bluetooth Dov % Bluetooth & devices Wired - connected & None on this PC Up to date Pict — = Network & internet Be Vide Personalization Recommended settings Bm Mu: Apps Night light ~ This Accounts iS of @ Warmer colours from sunset to sunrise ~¥@MH Time & language = Gaming & Game Mode Light mod: Big home server jobs wait until your game ends oo © = Accessibil
+[10962 s] logs: 128K	/run/log
+4.0K	/data/system/log
+60K	/home/chris/.local/share/nimbus
+64K	/home/chris/.local/state
+total 128
+-rw-r--r--  1 root    root    40352 Dec 26 11:50 kernel.log
+-rw-r--r--  1 root    root    11951 Dec 26 14:52 syslog.log
+-rw-r--r--  1 greeter greeter  8457 Dec 26 11:50 greeter.log
+drwxr-xr-x  2 root    root     4096 Dec 26 11:49 .
+-rw-r--r--  1 root    root     2798 Dec 26 11:49 parts.txt
+[    2.040303] grep (190) used greatest stack depth: 11456 bytes left
+[    2.083277] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.106579] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    2.134436] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.148900] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.148904] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.148905] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.148906] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.148908] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.148909] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[   14.070285] fbcon: Taking over console
+[   14.077051] Console: switching to colour frame buffer device 240x67
+[   14.229411] ip (535) used greatest stack depth: 11160 bytes left
+[   18.840268] input: Hearth controller pointer as /devices/virtual/input/input6
+[   20.961289] input: Hearth controller keyboard as /devices/virtual/input/input7
+2026-12-26 11:50:12 desktop mode
+2026-12-26 11:50:13 desktop mode: Hearth Classic
+2026-12-26 11:50:13 desktop: labwc
+2026-12-26 11:50:13 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 11:50:14 desktop mode: running after 2s
+2026-12-26 11:50:21 firebox: Mantel up after 8s
+steam warm: no Steam here
+295688 chris   quickshell -p /usr/share/nimbus/desktop/shell
+128664 chris   /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 21 27
+95152 chris    /usr/bin/hearth-text
+69604 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+48484 chris    /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 21 23
+36496 chris    /usr/bin/hearth-time --service
+35784 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris
+34736 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+34512 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch --mounts
+34332 chris    /usr/libexec/hearth/apps/hearth-settings-app --page home
+33284 chris    /usr/bin/hearth-link serve
+32916 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+31184 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28456 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+23764 chris    /usr/libexec/xdg-desktop-portal-gtk
+22428 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20740 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+20020 chris    /bin/wireplumber
+16400 root     /bin/NetworkManager --no-daemon
+13580 chris    /usr/libexec/xdg-desktop-portal
+day, rest: everything worked
+rest took 10971 s
