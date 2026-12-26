@@ -1,4 +1,5 @@
-# hearth-init's and hearth-sys's own tests, minutes instead of a whole build; and whether what a window hands to a program is ever lost. Only on this branch.
+# Minutes instead of a whole build: the merged Rust programs' own tests, and the licenses of all parts collected anew (sources/sources.py: the build
+# stops without today's). Only on this branch.
 name: Hearth from scratch, own tests early
 on:
   push:
@@ -9,22 +10,27 @@ concurrency: { group: stick-try-units, cancel-in-progress: true }
 jobs:
   units:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: |
-          for d in init services/hearth-sys; do cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir /tmp/t -- --test-threads=1 2>&1 | tee t.log; test ${PIPESTATUS[0]} -eq 0 || { grep -B2 -A20 -E 'panicked|^error' t.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::error title=$d::#"; echo; exit 1; }; echo "::notice title=$d::$(grep -oE '[0-9]+ passed' t.log | tr '\n' ' ') $(grep -c '^warning' t.log) warnings"; done
-  sends:
+          sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config libarchive-tools >/dev/null; c=0
+          one() { cargo test "${@:2}" -- --test-threads=1 > t.log 2>&1 || { c=1; grep -aB2 -A14 -E '^error|panicked' t.log | head -110 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s#^#::error title=$1::#"; echo; done; rm -f e-*; }; echo "::notice title=$1::$(grep -a 'test result' t.log | grep -oE '[0-9]+ (passed|failed)' | sort | uniq -c | tr '\n' ' ')"; }
+          one init --manifest-path os-bases/scratch/init/Cargo.toml; one hearth-sys --manifest-path os-bases/scratch/services/hearth-sys/Cargo.toml
+          for d in $(find os-bases/scratch/programs os-bases/scratch/keyring os-bases/scratch/games -name Cargo.toml -not -path '*/target/*'); do one "$d" --manifest-path $d; done
+          one store --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store; one settings --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings
+          exit $c
+  licenses:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: The next version's system
+      - run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          c=0; PYTHONUNBUFFERED=1 python3 -B os-bases/scratch/sources/sources.py collect out > l.log 2>&1 || c=1
+          grep '^::' l.log || true; [ $c = 0 ] || { grep -v '^::' l.log | tail -c 9000 | split -C 3700 -d - /tmp/p.; for p in /tmp/p.*; do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::error title=sources::/"; echo; done; }
+          echo "::notice title=The licenses::$(du -sm out/sysroot/usr/share/licenses | cut -f1) MB, $(find out/sysroot/usr/share/licenses -type f | wc -l) files, $(cat out/sysroot/usr/share/licenses/.made-from)"
+          tar --zstd -cf built.tar.zst -C out sysroot/usr/share/licenses; exit $c
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: SYSTEM_RUN=51977313570 os-bases/scratch/ci-system.sh out
-      - name: What's handed over, many times, busy and not
-        run: |
-          r=out/root; sudo mkdir -p $r/run/sends $r/tmp $r/dev $r/proc; sudo cp os-bases/scratch/qt/sends/shell.qml $r/run/sends/; sudo mount --bind /dev $r/dev; sudo mount -t proc proc $r/proc
-          try() { sudo timeout 700 chroot $r /bin/env -i PATH=/usr/bin:/bin:/sbin HOME=/tmp LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/sends QT_QPA_PLATFORM=offscreen SENDS=$1 "${@:2}" /usr/bin/quickshell -p /run/sends/shell.qml 2>&1; }
-          { echo "== quiet"; try 300; for i in $(seq 40); do (while :; do :; done) & done; echo "== 40 busy programs beside it"; try 300; echo "== and at the lowest priority"; try 150 nice -n 19; kill $(jobs -p); } > s.log 2>&1 || true
-          tail -60 s.log | cut -c1-400; grep -aE '==|SENDS|rror|WARN' s.log | cut -c1-400 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Handed over::/'; echo
+      - uses: actions/upload-artifact@v4
+        with: { name: licenses-built, path: built.tar.zst, retention-days: 30, compression-level: 0 }
