@@ -502,11 +502,49 @@ def more():
     check('and without one, the processor does it (x264)', code == 0 and os.path.getsize(T + '/x.mp4') > 5000 and 'codec_name=h264' in run(['ffprobe', '-v', 'error', '-show_streams', T + '/x.mp4'])[1], out)
 
 
+def buttons():
+    """Remap's service: a pretend controller's A types Enter, once a person has turned it on. Mouse's: the bus starts it when it's asked."""
+    import evdev
+    from evdev import ecodes as e
+    check('Input Remapper is off until it is turned on', run(['systemctl', 'is-enabled', 'input-remapper'])[1].strip() == 'disabled' and not run(['pgrep', '-f', 'input-remapper-service'])[1].strip())
+    run(['modprobe', 'uinput'])
+    pad = evdev.UInput({e.EV_KEY: [e.BTN_SOUTH, e.BTN_EAST, e.BTN_NORTH, e.BTN_WEST, e.BTN_START], e.EV_ABS: [(e.ABS_X, evdev.AbsInfo(0, -32768, 32767, 0, 0, 0)), (e.ABS_Y, evdev.AbsInfo(0, -32768, 32767, 0, 0, 0))]}, name='Pretend Pad')
+    time.sleep(2)
+    code, out = run(['systemctl', 'enable', '--now', 'input-remapper'])
+    up = check('turned on, it runs', code == 0 and until(lambda: run(['systemctl', 'is-active', 'input-remapper'])[1].strip() == 'active', 25), out + run(['journalctl', '-u', 'input-remapper', '-n', '25'])[1])
+    conf = T + '/home/.config/input-remapper-2'
+    os.makedirs(conf + '/presets/Pretend Pad', exist_ok=True)
+    # as Hearth Remap writes it (hosts/hearth-ui/apps/remap/src/ir.rs)
+    json.dump([{'input_combination': [{'type': 1, 'code': e.BTN_SOUTH}], 'target_uinput': 'keyboard', 'output_symbol': 'Return', 'mapping_type': 'key_macro'}], open(conf + '/presets/Pretend Pad/Desktop.json', 'w'))
+    run(['chown', '-R', '1000:1000', T + '/home'])
+    if up:
+        code, out = person('input-remapper-control --command start --device "Pretend Pad" --preset Desktop')
+        state = lambda: run(['busctl', '--system', 'call', 'inputremapper.Control', '/inputremapper/Control', 'inputremapper.Control', 'get_state', 's', 'Pretend Pad'])[1]
+        on = until(lambda: 'RUNNING' in state(), 15)
+        heard = []
+        for path in evdev.list_devices():
+            d = evdev.InputDevice(path)
+            if d.name == 'input-remapper keyboard':
+                pad.write(e.EV_KEY, e.BTN_SOUTH, 1); pad.syn(); time.sleep(0.3); pad.write(e.EV_KEY, e.BTN_SOUTH, 0); pad.syn(); time.sleep(0.7)
+                try:
+                    heard = [(x.code, x.value) for x in d.read() if x.type == e.EV_KEY]
+                except BlockingIOError:
+                    pass
+        check("a controller's button types a key", on and (e.KEY_ENTER, 1) in heard and (e.KEY_ENTER, 0) in heard, [out, state(), heard, run(['journalctl', '-u', 'input-remapper', '-n', '25'])[1][-900:]])
+        person('input-remapper-control --command stop-all')
+    run(['systemctl', 'disable', '--now', 'input-remapper'])
+    check('and off again nothing of it stays', until(lambda: not run(['pgrep', '-f', 'input-remapper-service'])[1].strip(), 15))
+    pad.close()
+    code, out = person('busctl --system get-property org.freedesktop.ratbag1 /org/freedesktop/ratbag1 org.freedesktop.ratbag1.Manager APIVersion; busctl --system get-property org.freedesktop.ratbag1 /org/freedesktop/ratbag1 org.freedesktop.ratbag1.Manager Devices')
+    check("the mice's helper starts when Mouse asks, and says there is none here", 'i 2' in out and 'ao 0' in out, out)
+    run(['pkill', 'ratbagd'])
+
+
 def main():
     shutil.rmtree(T, ignore_errors=True)
     os.makedirs(T)
     os.chmod(T, 0o755)
-    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more):
+    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons):
         begun = time.time()
         try:
             part()

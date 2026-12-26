@@ -29,6 +29,6 @@ cp "$here"/services/user/*.service "$root/etc/hearth/user-services/"; for f in "
 cp "$here/services/data/fun.hearth.System1.policy" "$root/usr/share/polkit-1/actions/"; cp "$here/qt/programs.list" "$root/usr/share/hearth/qt/"
 eval "$(sed -n '/^svc_get() {/,/^}/p' "$here/parts.d/20-services.sh")"
 # shellcheck disable=SC1091
-. "$here/parts.d/58-programs.sh"; . "$here/parts.d/59-hearth-services.sh"; . "$here/parts.d/59-more-programs.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/98-input-rights.sh"
+. "$here/parts.d/58-programs.sh"; . "$here/parts.d/59-hearth-services.sh"; . "$here/parts.d/59-more-programs.sh"; . "$here/parts.d/59-remap-mouse.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/98-input-rights.sh"
 rm -rf "$root"/usr/share/hearth/checks.d/*; cp "$here"/checks.d/{58-programs,59-hearth-services}.sh "$root/usr/share/hearth/checks.d/"; chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
 (cd "$root" && find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | cpio -o -H newc --quiet -R 0:0 | gzip -1) > "$out/initramfs.cpio.gz"; ls -la "$out/initramfs.cpio.gz"
