@@ -15,7 +15,8 @@ use crate::install::{e2s, R};
 
 pub const NOTE: &str = "/data/system/server-finish.json";
 const HELPER: &str = "/usr/libexec/nimbus/hearth-home-server-helper";
-const OSS: [&str; 3] = ["vaultwarden", "nextcloud", "homeassistant"];
+/// Hearth's open-source servers, and the timer that's on when one is.
+const OSS: [(&str, &str); 3] = [("vaultwarden", "hearth-vaultwarden.timer"), ("nextcloud", "hearth-nextcloud.timer"), ("homeassistant", "hearth-home-assistant.timer")];
 const SETTINGS: &str = ".config/nimbus/home-server.json";
 /// Without internet it tries again every minute, for this many; then at the next start.
 const MINUTES: u32 = 30;
@@ -31,7 +32,7 @@ pub fn programs(home: &Path, tailscale: bool) -> Vec<&'static str> {
     let on = |k: &str| s[k]["on"] == true;
     let kinds: Vec<&str> = s["backups"].as_array().into_iter().flatten().filter_map(|b| b["target"]["kind"].as_str()).collect();
     let apps = read(&home.join(".config/nimbus/server-apps.json")).is_some_and(|a| a["apps"].as_object().is_some_and(|m| m.values().any(|x| x["on"] == true)));
-    let own = OSS.iter().any(|n| home.join(format!(".local/state/nimbus/oss-server/{n}.ready")).exists());
+    let own = OSS.iter().any(|(n, _)| home.join(format!(".local/state/nimbus/oss-server/{n}.ready")).exists());
     let mut v = Vec::new();
     v.extend(tailscale.then_some("tailscale"));
     v.extend((apps || own || on("voices")).then_some("podman"));
@@ -41,10 +42,13 @@ pub fn programs(home: &Path, tailscale: bool) -> Vec<&'static str> {
     v
 }
 
-/// The servers in containers that somebody had: "oss:NAME" (Hearth's open-source servers) and "app:ID" (Settings' Server apps that are on). Their images
+/// The servers in containers that somebody had: "oss:NAME" (Hearth's open-source servers; "oss-off:NAME" when it was there but switched off: it's
+/// got again, and stays off) and "app:ID" (Settings' Server apps that are on). Their images
 /// aren't brought along: this Hearth's Podman gets them again.
 pub fn containers(home: &Path) -> Vec<String> {
-    let mut v: Vec<String> = OSS.iter().filter(|n| home.join(format!(".local/state/nimbus/oss-server/{n}.ready")).exists()).map(|n| format!("oss:{n}")).collect();
+    let units = home.join(".config/systemd/user");
+    let on = |unit: &str| std::fs::read_dir(&units).into_iter().flatten().flatten().any(|d| d.file_name().to_string_lossy().ends_with(".wants") && d.path().join(unit).symlink_metadata().is_ok());
+    let mut v: Vec<String> = OSS.iter().filter(|(n, _)| home.join(format!(".local/state/nimbus/oss-server/{n}.ready")).exists()).map(|(n, unit)| format!("{}:{n}", if on(unit) { "oss" } else { "oss-off" })).collect();
     let apps = read(&home.join(".config/nimbus/server-apps.json")).unwrap_or_default();
     let plain = |k: &str| !k.is_empty() && k.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-');
     v.extend(apps["apps"].as_object().into_iter().flatten().filter(|(k, a)| a["on"] == true && plain(k)).map(|(k, _)| format!("app:{k}")));
@@ -276,7 +280,9 @@ fn container(user: &str, uid: u32, gid: u32, home: &str, what: &str) -> R<()> {
     };
     let (kind, id) = what.split_once(':').ok_or("it isn't one of the servers")?;
     let python = |tool: &str, args: [&str; 2]| run(Command::new("/usr/bin/python3").arg(format!("{shell}/{tool}")).args(args));
-    if kind == "oss" {
+    if kind == "oss-off" {
+        python("hearth-oss-server", ["install", id])
+    } else if kind == "oss" {
         python("hearth-oss-server", ["install", id])?;
         python("hearth-oss-server", ["on", id])
     } else {
@@ -410,6 +416,9 @@ mod tests {
         assert_eq!(programs(&d, false), ["podman"]);
         std::fs::create_dir_all(d.join(".local/state/nimbus/oss-server")).unwrap();
         std::fs::write(d.join(".local/state/nimbus/oss-server/nextcloud.ready"), "").unwrap();
+        assert_eq!(containers(&d), ["oss-off:nextcloud", "app:immich"]);
+        std::fs::create_dir_all(d.join(".config/systemd/user/timers.target.wants")).unwrap();
+        std::os::unix::fs::symlink("/usr/lib/systemd/user/hearth-nextcloud.timer", d.join(".config/systemd/user/timers.target.wants/hearth-nextcloud.timer")).unwrap();
         assert_eq!(containers(&d), ["oss:nextcloud", "app:immich"]);
         std::fs::remove_dir_all(d).unwrap();
     }
