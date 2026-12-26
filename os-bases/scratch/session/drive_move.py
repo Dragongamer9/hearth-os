@@ -92,12 +92,11 @@ app.do('restart')
 off(pc, 'Restart now restarts')
 if HOW == 'pad':
     # the stick is out: the new Hearth once, as the page said, then Debian again
-    pc = Pc('look-new', FIRMWARE, [], gl=os.path.exists('/dev/dri/renderD128'), memory=6144)
+    pc = Pc('look-new', FIRMWARE, [], gl=False, memory=6144)     # (a card QEMU itself has a picture of: nothing in there answers a test)
     time.sleep(60)
     for _ in range(12):
         time.sleep(8)
-        pc.inside = False
-        if pc.monitor('screendump look.ppm', 1.5) is not None and pc.picture('hearth-scratch-look-new') > 8 and pc.shows('Password', 'password'):
+        if pc.picture('hearth-scratch-look-new') > 8 and pc.shows('Password'):
             break
     check('the new Hearth starts once, up to its sign-in, with Sam on it', pc.shows('Sam Smith', 'Sam'), pc.words[:300])
     pc.p.kill()
