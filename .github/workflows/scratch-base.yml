@@ -334,8 +334,8 @@ jobs:
         run: |
           [ "$NAME" = hearth-scratch-usb ] || exit 0
           sudo rm -rf out/root out/sysroot out/toolchain out/host; mkdir -p tried; df -h / | tail -1
-          if STICK_IMG="$PWD/$NAME.img" PARTS=try timeout 6000 bash os-bases/scratch/tests.d/73-other-systems-drives.sh out > tried/usb.log 2>&1; then echo "::notice title=The image itself::$(tail -1 tried/usb.log | cut -c1-500)"; c=0; else c=1; fi
-          grep -E 'ok  |WRONG|every byte|settings \(' tried/usb.log | cut -c1-260 | head -70 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=The image itself::/"; echo
+          if STICK_IMG="$PWD/$NAME.img" PARTS="try safe stopped cut crash noswitch install" timeout 6000 bash os-bases/scratch/tests.d/73-other-systems-drives.sh out > tried/usb.log 2>&1; then echo "::notice title=The image itself::$(tail -1 tried/usb.log | cut -c1-500)"; c=0; else c=1; fi
+          grep -E 'ok  |WRONG|every byte|settings \(' tried/usb.log | cut -c1-200 > said; split -C 3700 said said.; for f in said.*; do awk 'BEGIN{ORS="%0A"} {print}' "$f" | sed "s/^/::notice title=The image itself::/"; echo; done
           [ $c = 0 ] || { grep -E 'WRONG' tried/usb.log | cut -c1-900 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=The image itself::/"; echo; tail -30 tried/usb.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=The image itself::/"; echo; }
           cp hearth-scratch-own-*.png tried/ 2>/dev/null || true; exit $c
       - uses: actions/upload-artifact@v4
