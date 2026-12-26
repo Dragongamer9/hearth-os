@@ -107,7 +107,7 @@ jobs:
 
   pictures:
     needs: build
-    if: inputs.only != 'motion'
+    if: ${{ !cancelled() && inputs.only != 'motion' && (needs.build.result == 'success' || inputs.built != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -118,9 +118,7 @@ jobs:
             hosts/linux/desktop
             .github/scripts
       - uses: actions/download-artifact@v4
-        with:
-          name: firebox
-          path: fb
+        with: { name: firebox, path: fb, run-id: "${{ inputs.built || github.run_id }}", github-token: "${{ github.token }}" }
       - name: A virtual screen (vkms) for Mesa's software OpenGL
         run: |
           sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
