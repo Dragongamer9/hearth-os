@@ -1,0 +1,234 @@
+//! People's folders on another partition of the PC, where they were before Hearth from scratch came: a PC that moved here from Hearth
+//! OS on Debian keeps them in that system's `home` (btrfs), and both use the same ones (../../MOVE-FROM-DEBIAN.md).
+//!
+//! `/data/system/home.json` says where: `{"fs": "btrfs", "uuid": "...", "folder": "home"}`. Without it they're on Hearth's own data
+//! partition, as always. With it:
+//!  * nothing in those folders is made, moved or changed by a start (no AppData, no new owner: layout.rs does that for its own only);
+//!  * when it can't be opened, **nobody can sign in** and the login screen says why (`MISSING`, `/run/nologin`): an empty home would look
+//!    like lost files, and what's changed in it would be in the wrong place. Restarting tries again;
+//!  * a system that's asleep (hibernated) has that partition open in its memory: it isn't opened then either;
+//!  * what's made for one of the two systems only is each system's own, in the same place: the Store's copies of Hearth's apps
+//!    (`OWN`), kept on Hearth's data partition and laid over the other's.
+
+use std::path::Path;
+
+use serde_json::{json, Value};
+
+use crate::{drives, early, etc, keep};
+
+pub const FILE: &str = "/data/system/home.json";
+/// Why people's folders aren't there, in words for them; the file isn't there when they are.
+pub const MISSING: &str = "/run/hearth/home-missing";
+const NOLOGIN: &str = "/run/nologin";
+/// Where each person's own-to-this-system folders are really kept.
+const KEPT: &str = "/data/system/home-own";
+/// In each person's folder: made for the system that's running, not for whoever's files they are.
+const OWN: [&str; 2] = [".local/share/hearth/parts", ".local/state/hearth/parts"];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Elsewhere {
+    pub uuid: String,
+    /// The folder of it (a btrfs subvolume) with people's folders in it.
+    pub folder: String,
+}
+
+impl Elsewhere {
+    pub fn from_json(v: &Value) -> Option<Elsewhere> {
+        let s = |k: &str| v[k].as_str().map(str::to_string).filter(|s| !s.is_empty());
+        let e = Elsewhere { uuid: s("uuid")?.to_lowercase(), folder: s("folder")? };
+        let plain = |t: &str| t.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_@.".contains(&c));
+        (v["fs"] == "btrfs" && plain(&e.uuid) && plain(&e.folder) && !e.folder.contains("..")).then_some(e)
+    }
+
+    pub fn json(&self) -> Value {
+        json!({"fs": "btrfs", "uuid": self.uuid, "folder": self.folder})
+    }
+}
+
+/// Where people's folders are: None on Hearth's own partition. A file that's there but can't be read is an error, never "here".
+pub fn read(file: &Path) -> Result<Option<Elsewhere>, String> {
+    let bad = || "Hearth's note of where they are is damaged".to_string();
+    match std::fs::read(file) {
+        Ok(b) => serde_json::from_slice(&b).ok().and_then(|v| Elsewhere::from_json(&v)).map(Some).ok_or_else(bad),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(bad()),
+    }
+}
+
+/// The partition people's folders are on, when that's another one: not a drive to give a letter to (hearth-drives).
+pub fn device() -> Option<String> {
+    let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+    mounts.lines().map(|l| l.split(' ').collect::<Vec<_>>()).find(|f| f.get(1) == Some(&"/data/home") && f.get(2) == Some(&"btrfs")).map(|f| f[0].to_string())
+}
+
+/// The partition with this btrfs on it.
+pub fn find(uuid: &str) -> Option<String> {
+    let mut names: Vec<String> = std::fs::read_dir("/sys/class/block").ok()?.flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !["loop", "ram", "zram", "sr"].iter().any(|p| n.starts_with(p))).collect();
+    names.sort();
+    names.into_iter().map(|n| format!("/dev/{n}")).find(|d| drives::read_start(d).as_deref().and_then(drives::probe).is_some_and(|f| f.kind == "btrfs" && f.id == uuid))
+}
+
+/// A swap file or partition with a sleeping Linux in it: the kernel's mark at the end of its first page.
+pub fn holds_a_sleeper(page: &[u8]) -> bool {
+    page.get(4086..4096).is_some_and(|m| m.starts_with(b"S1SUSPEND") || m.starts_with(b"S2SUSPEND") || m.starts_with(b"ULSUSPEND") || m.starts_with(b"LINHIB0001"))
+}
+
+fn first_page(p: &Path) -> Vec<u8> {
+    use std::io::Read;
+    let mut b = Vec::new();
+    if let Ok(f) = std::fs::File::open(p) {
+        let _ = f.take(4096).read_to_end(&mut b);
+    }
+    b
+}
+
+/// Is a Linux on this PC asleep with its drives open? `top`: the btrfs, opened read-only at its top. Its swap files are looked at where
+/// the Debian edition makes them, and every partition of the PC.
+fn asleep(top: &Path) -> bool {
+    let mut looked: Vec<std::path::PathBuf> = std::fs::read_dir("/sys/class/block").into_iter().flatten().flatten().filter(|e| e.path().join("partition").exists()).map(|e| Path::new("/dev").join(e.file_name())).collect();
+    for root in ["root", "root/ostree/deploy/default"] {
+        looked.extend(std::fs::read_dir(top.join(root).join("var/swap")).into_iter().flatten().flatten().map(|e| e.path()));
+    }
+    looked.iter().any(|p| holds_a_sleeper(&first_page(p)))
+}
+
+/// Opens it at `at`. What's wrong otherwise, in words that follow "Your files can't be opened: ".
+fn open(e: &Elsewhere, at: &str) -> Result<String, String> {
+    // A drive may take a moment to show up.
+    let dev = (0..40).find_map(|n| {
+        if n > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        find(&e.uuid)
+    });
+    let dev = dev.ok_or("the part of the drive they're on isn't there")?;
+    let look = "/run/hearth/look-home";
+    std::fs::create_dir_all(look).map_err(|e| e.to_string())?;
+    early::mount(&dev, look, "btrfs", libc::MS_RDONLY, &format!("subvolid=5,{}", keep::leave_alone("btrfs"))).map_err(|e| format!("that part of the drive is damaged ({e})"))?;
+    let sleeping = asleep(Path::new(look));
+    let there = Path::new(look).join(&e.folder).is_dir();
+    let c = std::ffi::CString::new(look).unwrap_or_default();
+    if unsafe { libc::umount2(c.as_ptr(), 0) } != 0 {
+        return Err("that part of the drive is still in use".into());
+    }
+    if sleeping {
+        return Err("the other Hearth is asleep and still has them open (start that one, and turn it off)".into());
+    }
+    if !there {
+        return Err("the folder they were in isn't there".into());
+    }
+    early::mount(&dev, at, "btrfs", libc::MS_NOATIME | libc::MS_NOSUID | libc::MS_NODEV, &format!("subvol=/{},compress=zstd:1", e.folder)).map_err(|e| format!("that part of the drive doesn't open ({e})"))?;
+    // The kernel can open a damaged one and only let it be read.
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    let c = std::ffi::CString::new(at).unwrap_or_default();
+    if unsafe { libc::statvfs(c.as_ptr(), &mut s) } == 0 && s.f_flag & libc::ST_RDONLY != 0 {
+        unsafe { libc::umount2(c.as_ptr(), 0) };
+        return Err("that part of the drive can only be read, not written".into());
+    }
+    Ok(dev)
+}
+
+/// At a start, before anything uses people's folders. None: they're on Hearth's own partition. True: open; false: they can't be.
+pub fn setup(at: &str, people: &[etc::Person], said: &mut Vec<String>) -> Option<bool> {
+    let _ = std::fs::remove_file(MISSING);
+    let r = match read(Path::new(FILE)) {
+        Ok(None) => return None,
+        Ok(Some(e)) => open(&e, at).map(|d| said.push(format!("people's folders are on {d}, shared with the Hearth that was here before"))),
+        Err(e) => Err(e),
+    };
+    let Err(why) = r else {
+        for p in people {
+            said.extend(own(Path::new(at), p));
+        }
+        return Some(true);
+    };
+    let text = format!("Your files can't be opened: {why}. Nothing is lost. Restart this PC to try again, or pick the Hearth from before in its start menu.");
+    said.push(format!("HOME-MISSING: {text}"));
+    let _ = std::fs::write(MISSING, format!("{text}\n"));
+    // Nobody signs in to a folder that isn't theirs (PAM's own way, session/pam.d/system-login; root still can).
+    let _ = std::fs::write(NOLOGIN, format!("{text}\n"));
+    // What a program could still write there would be lost, or in the wrong place: nothing can.
+    let _ = early::mount("hearth-no-home", at, "tmpfs", libc::MS_RDONLY | libc::MS_NOSUID | libc::MS_NODEV, "size=4k,mode=755");
+    Some(false)
+}
+
+/// This system's own copies in a person's folder, over the other system's.
+fn own(homes: &Path, p: &etc::Person) -> Vec<String> {
+    let mut said = Vec::new();
+    let home = homes.join(&p.name);
+    if !home.is_dir() {
+        return said;
+    }
+    for f in OWN {
+        let (kept, at) = (Path::new(KEPT).join(&p.name).join(f), home.join(f));
+        let made = std::fs::create_dir_all(&kept).and_then(|()| give(&kept, p)).and_then(|()| folders(&home, f, p));
+        if let Err(e) = made.and_then(|()| early::mount(&kept.to_string_lossy(), &at.to_string_lossy(), "", libc::MS_BIND, "")) {
+            said.push(format!("{}: this system's own copies of Hearth's apps aren't used: {e}", p.name));
+        }
+    }
+    said
+}
+
+fn give(at: &Path, p: &etc::Person) -> std::io::Result<()> {
+    std::os::unix::fs::lchown(at, Some(p.uid), Some(p.gid))
+}
+
+/// Makes the folders down to `f` where they aren't yet, the person's own. Never follows a link out of their folder.
+fn folders(home: &Path, f: &str, p: &etc::Person) -> std::io::Result<()> {
+    let mut at = home.to_path_buf();
+    for part in f.split('/') {
+        at.push(part);
+        match std::fs::symlink_metadata(&at) {
+            Ok(m) if m.is_dir() => {}
+            Ok(_) => return Err(std::io::Error::other(format!("{} isn't a folder", at.display()))),
+            Err(_) => {
+                std::fs::create_dir(&at)?;
+                give(&at, p)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_note_that_cant_be_read_is_never_taken_for_none() {
+        let d = std::env::temp_dir().join(format!("hearth-home-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("home.json");
+        assert_eq!(read(&f), Ok(None));
+        let e = Elsewhere { uuid: "0f0e-11".into(), folder: "home".into() };
+        std::fs::write(&f, e.json().to_string()).unwrap();
+        assert_eq!(read(&f), Ok(Some(e)));
+        for t in ["", "{", "{}", "\0\0\0", r#"{"fs":"btrfs","uuid":"a","folder":"../x"}"#, r#"{"fs":"btrfs","uuid":"a","folder":"home,ro"}"#, r#"{"fs":"ext4","uuid":"a","folder":"home"}"#] {
+            std::fs::write(&f, t).unwrap();
+            assert!(read(&f).is_err(), "{t}");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_sleeping_linux_is_seen() {
+        let mut b = vec![0u8; 4096];
+        b[4086..4096].copy_from_slice(b"SWAPSPACE2");
+        assert!(!holds_a_sleeper(&b) && !holds_a_sleeper(&[]) && !holds_a_sleeper(&b[..100]));
+        b[4086..4096].copy_from_slice(b"S1SUSPEND\0");
+        assert!(holds_a_sleeper(&b));
+    }
+
+    #[test]
+    fn folders_are_made_only_inside_a_persons_own() {
+        let d = std::env::temp_dir().join(format!("hearth-home-f-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("sam/.local")).unwrap();
+        let p = etc::Person { name: "sam".into(), uid: unsafe { libc::getuid() }, gid: unsafe { libc::getgid() } };
+        folders(&d.join("sam"), OWN[0], &p).unwrap();
+        assert!(d.join("sam/.local/share/hearth/parts").is_dir());
+        std::os::unix::fs::symlink("/tmp", d.join("sam/.local/state")).unwrap();
+        assert!(folders(&d.join("sam"), OWN[1], &p).is_err(), "never through a link");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

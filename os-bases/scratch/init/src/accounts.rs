@@ -251,6 +251,10 @@ pub fn set_sign_in(etc: &Path, s: &SignIn) -> std::io::Result<()> {
 
 /// Who signs in by themselves when the PC starts, if anyone.
 pub fn auto_sign_in(etc: &Path) -> Option<Person> {
+    // (without their files nobody signs in, by itself least of all: home.rs)
+    if Path::new(crate::home::MISSING).exists() {
+        return None;
+    }
     let s = sign_in(etc).filter(|s| s.mode == "auto")?;
     people(etc).into_iter().find(|p| p.name == s.user)
 }

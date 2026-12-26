@@ -12,6 +12,7 @@ pub mod gpt;
 pub mod gpu;
 pub mod graphics;
 pub mod hardware;
+pub mod home;
 pub mod install;
 pub mod keep;
 pub mod layers;

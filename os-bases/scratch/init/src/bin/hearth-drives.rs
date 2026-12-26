@@ -46,7 +46,8 @@ fn main() {
     let once = std::env::args().nth(1).as_deref() == Some("once");
     let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
     // The test's update disk is read by hearth-update itself.
-    let skip: Vec<String> = cmdline.split_whitespace().filter_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string).collect();
+    let mut skip: Vec<String> = cmdline.split_whitespace().filter_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string).collect();
+    skip.extend(hearth_init::home::device());
     let mut me = whose(None);
     let mut file = Letters::file(&Path::new("/home").join(&me.name));
     // Where Hearth Files looks for drives (its media folder: /run/media/<you>, as on the Debian edition).

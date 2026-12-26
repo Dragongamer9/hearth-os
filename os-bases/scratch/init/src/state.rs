@@ -195,7 +195,7 @@ pub fn unmount_all() {
         }
     }
     // Still held: at least nothing more is written to it.
-    for m in ["/data", "/boot/efi"] {
+    for m in ["/data/home", "/data", "/boot/efi"] {
         let c = CString::new(m).unwrap_or_default();
         unsafe {
             libc::mount(std::ptr::null(), c.as_ptr(), std::ptr::null(), libc::MS_REMOUNT | libc::MS_RDONLY, std::ptr::null());

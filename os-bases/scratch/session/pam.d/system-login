@@ -1,5 +1,7 @@
 # Signing in: what system-auth checks, then a session with logind (your runtime folder, the screen, the pads).
 # (substack: a right password ends system-auth's checks, not this file's, so what follows still runs)
+# Nobody signs in while people's folders can't be opened: it says why instead (init/src/home.rs).
+auth       requisite  pam_nologin.so file=/run/nologin
 auth       substack   system-auth
 -auth      optional   pam_gnome_keyring.so
 account    include    system-auth
