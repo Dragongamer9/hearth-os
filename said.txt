@@ -1,0 +1,88 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[===========================================================/] 39499/39499 100%
+made life.img (slot b: empty)
+[  12 s] ok    it starts
+[  12 s] ok    the first start's page
+[  32 s] ok    the desktop is up
+[  46 s] QEMU has no picture of this card (h-os/hearth-scratch-day-browser-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-browser-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  56 s] picture hearth-scratch-day-browser-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 1:18 PM Sat 26 Dec @ Game Mode @ GD Desk ~ Bl Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea =" Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any 
+[  56 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  67 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:18 PM Sat 26 Dec @ Game Mode @ GD Desk ~ Bl Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea =" Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any 
+[  82 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:18 PM Sat 26 Dec @ Game Mode @ GD Desk ~ Bl Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea =" Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any 
+[  96 s] picture pages/list.png (152 different colours looked at, 433 dots of red); on it: 1:18 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 1:18 PM Sat 26 Dec Foeeus wv A @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs
+[ 103 s] its files: 333M	/usr/lib/hearth-browser/firefox
+total 283438
+-rwxr-xr-x 1 root root 191948840 Dec 18 16:16 libxul.so
+-rw-r--r-- 1 root root  49807082 Dec 18 16:16 omni.ja
+-rwxr-xr-x 1 root root  14458896 Dec 18 16:16 libonnxruntime.so
+-rwxr-xr-x 1 root root   9368152 Dec 18 16:16 libgkcodecs.so
+-rwxr-xr-x 1 root root   5778192 Dec 18 16:16 crashreporter
+-rw-r--r-- 1 root root 55915656 Dec 18 16:16 /usr/lib/hearth-browser/firefox/browser/omni.ja
+[ 127 s] BROWSER new-profile-cold             21190 ms
+[ 137 s] picture hearth-scratch-day-browser-02-new-profile-cold.png (176 different colours looked at, 10734 dots of red); on it: a GD Desk ~ ® New tab — Mozilla Firefox 1:19 PM Sat 26 Dec = oO GNewap =) ++ Ca O « > Cc Q-~ Search or enter address 5) oo (e) Hearth Browser Search the web or type an address > Te o LJ 7 _ YouTube Google Gmail Twitch Netflix e Ss WwW ch G Xbox Cloud Steam Store Reddit Hearth OS Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. www.reddit.com a r= »s ® 6 « / @ © Desk ~ '® New tab — Mozilla Firefox T19PM Sat 26 Dec Fe & ww A Gum) oe oO CG c ] Search or enter address (e) Hearth Browser Xx Ss S S Xbox Cloud Steam Store Reddit Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. a 8G @ F| /
+pkill: killing pid 3231 failed: Operation not permitted
+pkill: killing pid 3232 failed: Operation not permitted
+[ 146 s] BROWSER new-profile-in-memory        3473 ms
+[ 157 s] picture hearth-scratch-day-browser-03-new-profile-in-memory.png (180 different colours looked at, 10734 dots of red); on it: a GD Desk ~ ® New tab — Mozilla Firefox 1:19 PM Sat 26 Dec = oO GNewap =) ++ Ca O « > Cc Q-~ Search or enter address 5) oo (e) Hearth Browser Search the web or type an address > Te o LJ 7 _ YouTube Google Gmail Twitch Netflix e Ss WwW ch G Xbox Cloud Steam Store Reddit Hearth OS Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. www.reddit.com a r= »s ® 6 « / @ © Desk ~ '® New tab — Mozilla Firefox T19PM Sat 26 Dec Fe & ww A Gum) oe oO CG c ] Search or enter address (e) Hearth Browser Xx Ss S S Xbox Cloud Steam Store Reddit Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. a 8G @ F| /
+pkill: killing pid 3877 failed: Operation not permitted
+pkill: killing pid 3878 failed: Operation not permitted
+[ 163 s] BROWSER second-start-in-memory       1963 ms
+[ 174 s] picture hearth-scratch-day-browser-04-second-start-in-memory.png (187 different colours looked at, 10734 dots of red); on it: 1:20 PM Sat 26 Dec a GD Desk ~ ® New tab — Mozilla Firefox Ca = oO GNewap =) ++ = O « > Cc Q-~ Search with Google or enter address 5) oo = @ Open previous tabs? You can restore your previous session from the Firefox application menu =, under History. (e) Hearth Browser Search the web or type an address Ee Te o J 7 _ YouTube Gmail Twitch Netflix Google Ss WwW x 7 H Xbox Cloud Steam Store Reddit Hearth OS Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. mail.google.com @) r= »s ® 6 « / @ @ Desk ~ '® New tab — Mozilla Firefox 1:20 PM Sat 26 Dec Fee wa x | ( a New tab o¢e oC @ Search with Google or enter address @ Open previous tabs? You can restore
+pkill: killing pid 4462 failed: Operation not permitted
+pkill: killing pid 4463 failed: Operation not permitted
+[ 200 s] BROWSER second-start-cold            16764 ms
+[ 210 s] picture hearth-scratch-day-browser-05-second-start-cold.png (177 different colours looked at, 10734 dots of red); on it: a GD Desk ~ ® New tab — Mozilla Firefox 1:20 PM_ Sat 26 Dec = oO GNewap =) ++ Ca O « > Cc Q-~ Search with Google or enter address 5) oo (e) Hearth Browser Search the web or type an address > Te o LJ 7 _ YouTube Google Gmail Twitch Netflix e Ss WwW ch G Xbox Cloud Steam Store Reddit Hearth OS Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. www.reddit.com a r= »s ® 6 « / @ © Desk ~ '® New tab — Mozilla Firefox 1:20 PM Sat 26 Dec Fe & ww A Gumm —) oe oO CG c ] Search with Google or enter address (e) Hearth Browser Xx Ss S S Xbox Cloud Steam Store Reddit Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types.
+pkill: killing pid 5316 failed: Operation not permitted
+pkill: killing pid 5317 failed: Operation not permitted
+[ 219 s] BROWSER new-profile-in-memory-again  3721 ms
+[ 229 s] picture hearth-scratch-day-browser-06-new-profile-in-memory-again.png (177 different colours looked at, 10734 dots of red); on it: a GD Desk ~ ® New tab — Mozilla Firefox 1:20 PM_ Sat 26 Dec = oO GNewap =) ++ Ca O « > Cc Q-~ Search or enter address 5) oo (e) Hearth Browser Search the web or type an address > Te o LJ 7 _ YouTube Google Gmail Twitch Netflix e Ss WwW ch G Xbox Cloud Steam Store Reddit Hearth OS Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. www.reddit.com a r= »s ® 6 « / @ © Desk ~ '® New tab — Mozilla Firefox 1:20 PM Sat 26 Dec Fe & ww A Gum) oe oO CG c ] Search or enter address (e) Hearth Browser Xx Ss S S Xbox Cloud Steam Store Reddit Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. a8 Qe F| /
+pkill: killing pid 5951 failed: Operation not permitted
+pkill: killing pid 5952 failed: Operation not permitted
+[ 247 s] all its files read once: real	0m12.595s
+user	0m0.003s
+sys	0m1.033s
+[    2.080061] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.080062] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.080063] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.088300] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.160127] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.161029] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[   14.054206] fbcon: Taking over console
+[   14.064390] Console: switching to colour frame buffer device 240x67
+[   19.545307] input: Hearth controller pointer as /devices/virtual/input/input6
+[   21.597858] input: Hearth controller keyboard as /devices/virtual/input/input7
+[   96.180282] sh (135): drop_caches: 3
+[   96.898433] timeout (2331) used greatest stack depth: 11368 bytes left
+[  172.146031] sh (135): drop_caches: 3
+[  227.182628] sh (135): drop_caches: 3
+[  228.186626] busctl (6027) used greatest stack depth: 11216 bytes left
+2026-12-26 13:17:36 desktop mode
+2026-12-26 13:17:37 desktop mode: Hearth Classic
+2026-12-26 13:17:37 desktop: labwc
+2026-12-26 13:17:37 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:17:38 desktop mode: running after 2s
+2026-12-26 13:17:47 firebox: Mantel up after 10s
+steam warm: no Steam here
+265820 chris   quickshell -p /usr/share/nimbus/desktop/shell
+60028 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+37736 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filechooser
+36420 chris    /usr/bin/hearth-time --service
+34780 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33132 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+32428 chris    /usr/bin/hearth-link serve
+30488 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28264 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24208 chris    /usr/libexec/xdg-desktop-portal-gtk
+22652 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20544 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+20364 chris    /bin/wireplumber
+16172 root     /bin/NetworkManager --no-daemon
+14064 chris    /usr/libexec/xdg-desktop-portal
+12496 chris    /bin/pipewire
+12224 chris    /usr/libexec/xdg-desktop-portal-wlr
+10392 chris    nmcli monitor
+10340 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+ 8364 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+day, browser: everything worked
+browser took 257 s
