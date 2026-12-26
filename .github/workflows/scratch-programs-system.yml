@@ -33,7 +33,7 @@ jobs:
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
           gh run download "$PROGRAMS_RUN" -n programs-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
           gh run download "$QT_RUN" -n qt-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
-          for a in 51956402085:1 51956402085:2 51957819998:0; do gh run download ${a%:*} -n recipe-built-${a#*:} -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p; done
+          for a in 51956402085:1 51956402085:2 51957819998:0 51961811794:0; do gh run download ${a%:*} -n recipe-built-${a#*:} -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p; done
           FROM=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha); git fetch -q --depth=1 origin "$FROM"; git config --global --add safe.directory "$PWD"; sudo git config --global --add safe.directory "$PWD"
           sudo env "PATH=$PATH" "HOME=$HOME" "PR_MAY_MISS=$PR_MAY_MISS" bash os-bases/scratch/programs/over.sh out "$FROM" > over.log 2>&1 || { tail -40 over.log | note error "over"; exit 1; }
           grep -o 'title=Programs::.*' over.log | note notice "sizes"
@@ -65,4 +65,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 13   (Settings' own tests: 51934223260)
+# try 14   (Settings' own tests: 51934223260)
