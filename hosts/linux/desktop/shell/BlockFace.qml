@@ -9,6 +9,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import Quickshell.Services.UPower
 import "blocks.js" as B
 
 Item {
@@ -49,7 +50,8 @@ Item {
     Loader {
         id: body
         anchors { fill: parent; margins: face.kind === "own" ? 0 : face.t(18) }
-        sourceComponent: face.kind === "clock" ? clockFace : face.kind === "weather" ? weatherFace : face.kind === "calendar" ? calendarFace
+        sourceComponent: face.kind === "clock" ? clockFace : face.kind === "printer" ? printerFace : face.kind === "battery" && Theme.whole ? batteriesFace
+            : face.kind === "calendar" && Theme.whole && face.width < face.height * 1.25 ? dayFace : face.kind === "weather" ? weatherFace : face.kind === "calendar" ? calendarFace
             : face.kind === "media" ? mediaFace : face.kind === "downloads" || face.kind === "folder" ? filesFace : face.kind === "pcs" ? pcsFace
             : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "continue" || face.kind === "friends" || face.kind === "remote" ? playFace : face.kind === "jump" ? jumpFace
             : face.kind === "stack" ? stackFace : face.kind === "timer" ? timerFace : face.kind === "own" ? ownFace : face.kind === "kept" ? keptFace
@@ -152,6 +154,125 @@ Item {
                         Line { text: cal.next.length > 1 ? cal.soon(cal.next[1]) : ""; font.pixelSize: face.t(12); opacity: 0.8 }
                     }
                 }
+            }
+        }
+    }
+    // ---- The day (a small calendar in a whole theme; docs/mockups/whole-themes/mac-3-yours): the weekday, the date, what's next
+    Component {
+        id: dayFace
+        Item {
+            id: day
+            property var events: []
+            property date today: new Date()
+            Process {
+                id: dayRead
+                command: ["python3", face.shellDir + "/hearth-widgets", "events"]
+                stdout: StdioCollector { onStreamFinished: { try { day.events = JSON.parse(text.trim().split("\n").pop()).events || []; } catch (e) { day.events = []; } } }
+            }
+            Timer { interval: 300000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: { day.today = new Date(); dayRead.running = true; } }
+            readonly property var next: {
+                const d = Qt.formatDate(today, "yyyy-MM-dd");
+                return events.find(e => e.start ? Qt.formatDate(new Date(e.start), "yyyy-MM-dd") === d && new Date(e.start).getTime() > today.getTime() - 1800000 : e.date === d) || null;
+            }
+            Line { id: wd; text: Qt.formatDate(day.today, "dddd"); color: Theme.accent; font.pixelSize: Math.round(face.height * 0.1); font.weight: Font.DemiBold }
+            Line { anchors { top: wd.bottom; bottom: up.top } verticalAlignment: Text.AlignVCenter; text: day.today.getDate(); font.pixelSize: Math.round(face.height * 0.34) }
+            Muted { id: up; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } font.pixelSize: Math.round(face.height * 0.085)
+                text: !day.next ? "No plans today" : (day.next.start ? Qt.formatTime(new Date(day.next.start), Settings.clock24 ? "HH:mm" : "h:mm AP") + " " : "") + (day.next.title || "") }
+        }
+    }
+    // ---- Batteries (whole themes): this PC, what's connected to it, your other Hearth devices, each when it says
+    Component {
+        id: batteriesFace
+        Item {
+            id: bats
+            property var others: []
+            property bool asked: false
+            Process {
+                id: batRead
+                command: ["python3", face.shellDir + "/hearth-link-settings", "devices"]
+                stdout: StdioCollector { onStreamFinished: {
+                    try { bats.others = (JSON.parse(text.trim().split("\n").pop() || "{}").devices || []).filter(d => d && !d.me && d.online !== false && d.battery && typeof d.battery.percent === "number"); } catch (e) { bats.others = []; }
+                    bats.asked = true;
+                } }
+            }
+            Timer { interval: 300000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: batRead.running = true }
+            readonly property var rows: {
+                const l = [], d = UPower.displayDevice;
+                if (d && d.isLaptopBattery) l.push({ name: "This PC", icon: "display", pct: Math.round(d.percentage * 100), up: d.state === UPowerDeviceState.Charging });
+                for (const x of (UPower.devices ? UPower.devices.values : []))
+                    if (x && !x.isLaptopBattery && x.isPresent !== false && x.percentage > 0 && x.type !== UPowerDeviceType.LinePower && x.type !== UPowerDeviceType.Ups && x.type !== UPowerDeviceType.Battery)
+                        l.push({ name: x.type === UPowerDeviceType.GamingInput ? "Controller" : x.model || "Device", icon: x.type === UPowerDeviceType.GamingInput ? "pad" : "bt", pct: Math.round(x.percentage * 100), up: x.state === UPowerDeviceState.Charging });
+                return l.concat(others.map(o => ({ name: o.name || "Device", icon: "display", pct: Math.round(o.battery.percent), up: !!o.battery.charging })));
+            }
+            Line { id: bh; text: "Batteries"; font.pixelSize: face.t(16); font.weight: Font.DemiBold }
+            Muted { anchors { top: bh.bottom; topMargin: face.t(8); left: parent.left; right: parent.right } visible: bats.rows.length === 0; wrapMode: Text.Wrap; font.pixelSize: face.t(13)
+                text: "This PC runs on mains power, and nothing with a battery is connected" }
+            Column {
+                anchors { top: bh.bottom; topMargin: face.t(12); left: parent.left; right: parent.right }
+                spacing: face.t(12)
+                Repeater {
+                    model: bats.rows.slice(0, Math.max(1, Math.floor((face.height - face.t(66)) / face.t(32))))
+                    delegate: RowLayout {
+                        required property var modelData
+                        width: parent.width
+                        spacing: face.t(10)
+                        Icon { name: modelData.icon; size: face.t(18); color: Theme.text }
+                        Line { text: modelData.name; font.pixelSize: face.t(14); Layout.fillWidth: true }
+                        Icon { visible: modelData.up; name: "bolt"; size: face.t(12); color: Theme.text }
+                        Line { text: modelData.pct + "%"; font.pixelSize: face.t(14); color: modelData.pct <= 15 && !modelData.up ? Theme.danger : Theme.text }
+                    }
+                }
+            }
+        }
+    }
+    // ---- 3D printer: what it's printing now (hearth_printers.py, the same list as Settings, 3D printers): read live
+    // while it's shown, oftener while it prints; a printer that doesn't answer says so.
+    Component {
+        id: printerFace
+        Item {
+            id: pr
+            property var one: null
+            property var st: null
+            property bool none: false
+            readonly property bool busy: !!st && ["printing", "paused", "heating"].indexOf(st.state) >= 0
+            readonly property var pct: busy && typeof st.progress === "number" ? Math.round(st.progress) : null
+            function left(s) { if (typeof s !== "number") return ""; const m = Math.max(1, Math.round(s / 60)); return (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min left"; }
+            function parse(t) { try { return JSON.parse(t.trim().split("\n").pop()); } catch (e) { return null; } }
+            Process {
+                id: prList
+                command: ["python3", face.shellDir + "/hearth_printers.py", "list"]
+                stdout: StdioCollector { onStreamFinished: {
+                    const r = pr.parse(text), l = r && r.printers ? r.printers.filter(p => p.kind === "flashforge-5m") : [];
+                    pr.one = l.find(p => p.id === face.cfg.printer) || l.find(p => p.id === r.default) || l[0] || null;
+                    pr.none = pr.one === null;
+                    if (pr.one) prState.running = true;
+                } }
+            }
+            Process {
+                id: prState
+                command: ["python3", face.shellDir + "/hearth_printers.py", "state", pr.one ? pr.one.id : ""]
+                stdout: StdioCollector { onStreamFinished: pr.st = pr.parse(text) || { ok: false, error: "Couldn't read the printer" } }
+            }
+            Timer { interval: pr.busy ? 20000 : 120000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: if (!prList.running && !prState.running) prList.running = true }
+            Line { id: ph2; width: parent.width; text: pr.one ? pr.one.name || "3D printer" : "3D printer"; font.pixelSize: face.t(16); font.weight: Font.DemiBold }
+            Muted {
+                anchors { top: ph2.bottom; topMargin: face.t(10); left: parent.left; right: parent.right }
+                wrapMode: pr.busy ? Text.NoWrap : Text.Wrap; maximumLineCount: 3; font.pixelSize: face.t(14)
+                text: pr.none ? "No printer on your network yet. Add one in Settings, 3D printers" : !pr.st ? (face.preview ? "What it's printing, and how long is left" : "Looking at it…") : pr.st.ok !== true ? pr.st.error || "Couldn't read the printer"
+                    : pr.busy ? pr.st.file || pr.st.stateText : pr.st.stateText || "Ready"
+            }
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; bottom: foot.top; bottomMargin: face.t(14) }
+                visible: pr.pct !== null
+                height: face.t(6); radius: height / 2; color: Qt.alpha(Theme.text, 0.14)
+                Rectangle { height: parent.height; radius: height / 2; width: parent.width * Math.min(100, pr.pct || 0) / 100; color: Theme.accent }
+            }
+            RowLayout {
+                id: foot
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                visible: pr.busy
+                Line { text: pr.pct !== null ? pr.pct + "%" : pr.busy ? pr.st.stateText : ""; font.pixelSize: face.t(14); font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Muted { text: pr.busy ? (pr.st.state === "paused" ? "Paused" : pr.left(pr.st.left)) : ""; font.pixelSize: face.t(14) }
             }
         }
     }

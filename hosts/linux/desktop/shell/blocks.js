@@ -56,6 +56,7 @@ var CATALOG = [
     { id: "friends", name: "Friends", line: "who's playing", icon: "users", kind: "people", sizes: sz(["medium", "small", "tall"]), legacy: ["friends", "profile"] },
     { id: "remote", name: "Remote Play", line: "your PCs", icon: "tv", kind: "games", sizes: sz(["wide", "medium"]) },
     { id: "battery", name: "Battery", line: "and controllers", icon: "batt", kind: "hearth", sizes: sz(["small", "medium"]), widget: "battery", legacy: ["battery", "status"] },
+    { id: "printer", name: "3D printer", line: "what it's printing, time left", icon: "printer", kind: "hearth", sizes: sz(["medium", "small", "wide"]) },
     { id: "apps", name: "App tiles", line: "the apps you open most", icon: "grid", kind: "apps", sizes: sz(["medium", "wide", "large"]), widget: "apps", legacy: ["tabs", "guide", "dock", "bar", "windows"] },
     { id: "stack", name: "Smart stack", line: "blocks that take turns", icon: "desktops", kind: "suggested", sizes: sz(["medium", "wide", "small", "large"]) },
     { id: "news", name: "News", line: "a feed's headlines", icon: "globe", kind: "info", sizes: sz(["large", "tall", "wide"]), widget: "news" },
@@ -810,7 +811,7 @@ function blockForDrop(what) {
 // ---- Describe it in the editor (SayBox.qml, `hearth-layout say`): what there is, and its small changes put in place
 var SAY_WORDS = { clock: ["clock", "time", "date"], weather: ["weather", "forecast"], calendar: ["calendar", "events", "schedule"], pcs: ["my pcs", "pcs", "devices"], thispc: ["this pc", "system monitor", "performance"],
     media: ["music", "media", "what's playing", "now playing"], folder: ["folder"], downloads: ["downloads"], photos: ["photos", "pictures", "photo frame", "picture"], timer: ["timer"], "continue": ["games", "my games", "recent games", "continue"],
-    jump: ["jump back in", "recent"], fixlist: ["fix list", "to do list", "todo list", "to do", "list", "checklist"], note: ["note", "sticky note", "sticky", "notes"], friends: ["friends", "who's online"], remote: ["remote play"],
+    jump: ["jump back in", "recent"], printer: ["3d printer", "printer", "3d print"], fixlist: ["fix list", "to do list", "todo list", "to do", "list", "checklist"], note: ["note", "sticky note", "sticky", "notes"], friends: ["friends", "who's online"], remote: ["remote play"],
     battery: ["battery"], apps: ["apps", "app tiles", "my apps"], stack: ["stack", "smart stack"], news: ["news", "headlines"], web: ["web page", "website"], calc: ["calculator"], colour: ["color picker", "colour picker"],
     keys: ["caps lock", "keyboard indicator"], windowlist: ["window list", "open windows"], pager: ["rooms"], quick: ["quick access", "pinned folders"], drive: ["drive"], recent: ["recent files"], newpics: ["new pictures"], tagged: ["tagged files"], network: ["network places", "shares"], bin: ["bin", "trash", "recycle bin"] };
 var SAY_PLACES = [{ id: "top left", words: ["top left", "upper left", "left top"] }, { id: "top right", words: ["top right", "upper right", "right top"] }, { id: "bottom left", words: ["bottom left", "lower left", "left bottom"] },

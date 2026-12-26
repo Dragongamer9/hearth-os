@@ -103,7 +103,7 @@ GNOME (gnome-3-yours)
 - [ ] Right-click the desktop: Change the background, Display settings, Settings
 KDE Plasma (kde-3-yours)
 - [x] Edit Mode's bar: Add widgets, Add panel, Manage desktops, Wallpaper, Global theme, Done — hosts/linux/desktop/shell/PlasmaEdit.qml: "Manage desktops…"
-- [ ] Widgets: search, how many of each are in use, drag one onto the desktop (built; still to come: a 3D printer widget, as in the picture)
+- [x] Widgets: search, how many of each are in use, drag one onto the desktop, a 3D printer among them — hosts/linux/desktop/shell/BlockFace.qml: "id: printerFace"
 - [x] Each widget's handle: size, settings, take out — hosts/linux/desktop/shell/PlasmaEdit.qml: "Take it out"
 - [x] Panel settings: where it sits, how long, hiding, height, floating, see-through — hosts/linux/desktop/shell/PlasmaEdit.qml: "When no window touches"
 Android style (android-1-yours)

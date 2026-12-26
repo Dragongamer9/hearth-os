@@ -134,9 +134,9 @@ PY
     fi
     if [ "$t" = macos ]; then   # the widget gallery, one on its way to the desktop, and one taken back
       mc() { timeout 20 quickshell ipc -p "$SH" call macedit "$@" 2>/dev/null; }
-      ipc blocks edit; sleep 4; mc add calendar; sleep 1; mc add weather; sleep 1; mc add battery; sleep 3; shot "themes-15-$t-gallery"
+      ipc blocks edit; sleep 4; mc add calendar; sleep 1; mc add weather; sleep 1; mc add battery; sleep 1; mc add printer; sleep 3; shot "themes-15-$t-gallery"
       note "gallery: $(mc state)"; mc state | grep -q '"blocks":3' || err "gallery: the widgets aren't on the desktop: $(mc state)"
-      mc hold fixlist 400 370; sleep 2; shot "themes-16-$t-drop"; mc drop; sleep 1; mc state | grep -q '"blocks":4' || err "gallery: dropping one didn't put it there: $(mc state)"
+      mc hold fixlist 400 370; sleep 2; shot "themes-16-$t-drop"; mc drop; sleep 1; mc state | grep -q '"blocks":5' || err "gallery: dropping one didn't put it there: $(mc state)"
       for n in 1 2 3 4; do mc undo; sleep 1; done; mc state | grep -q '"blocks":0' || err "gallery: undo didn't take them back: $(mc state)"
       mc "done"; sleep 2
     fi

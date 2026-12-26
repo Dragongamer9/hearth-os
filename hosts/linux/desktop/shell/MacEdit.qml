@@ -29,9 +29,9 @@ PanelWindow {
     function finish() { if (blocks) blocks.stopEdit(); }
     Component.onCompleted: keys.forceActiveFocus()
 
-    readonly property var macName: ({ clock: "Clock", battery: "Batteries", pcs: "Your devices", fixlist: "Lists", note: "Notes", photos: "Photos", media: "Music", folder: "Folders", colour: "Colors", thispc: "This PC", continue: "Games" })
+    readonly property var macName: ({ clock: "Clock", battery: "Batteries", printer: "3D printers", pcs: "Your devices", fixlist: "Lists", note: "Notes", photos: "Photos", media: "Music", folder: "Folders", colour: "Colors", thispc: "This PC", continue: "Games" })
     function nameOf(k) { const t = B.info(k); return macName[k] || (t ? t.name : "Widget"); }
-    readonly property var first: ["calendar", "weather", "battery", "note", "fixlist", "pcs", "clock", "photos", "media", "thispc", "timer", "continue"]
+    readonly property var first: ["calendar", "weather", "battery", "printer", "note", "fixlist", "pcs", "clock", "photos", "media", "thispc", "timer", "continue"]
     readonly property var tints: ["#ea6a7c", "#5b9df0", "#6fb96a", "#e8c552", "#ee9a4b", "#46bfa8", "#8d7bea", "#6cbbe4", "#ee6a7c", "#93a0ab"]
     property string query: ""
     property string kind: ""               // "" = all of them
@@ -41,7 +41,7 @@ PanelWindow {
             .filter(t => !q || (nameOf(t.id) + " " + t.name + " " + t.line).toLowerCase().indexOf(q) >= 0);
     }
     // the cards: one of each, or the one kind in every size it has
-    readonly property var cards: { const t = kinds.find(x => x.id === kind); return t ? t.sizes.map(s => ({ kind: t.id, w: s.w, h: s.h })) : kinds.map(x => ({ kind: x.id, w: x.sizes[0].w, h: x.sizes[0].h })); }
+    readonly property var cards: { const t = kinds.find(x => x.id === kind); return t ? t.sizes.map(s => ({ kind: t.id, w: s.w, h: s.h })) : kinds.map(x => { const s = (x.id === "calendar" ? x.sizes.find(q => q.name === "small") : null) || (x.id === "battery" ? x.sizes.find(q => q.name === "medium") : null) || x.sizes[0]; return { kind: x.id, w: s.w, h: s.h }; }); }
 
     // ---- what the keys are on: the kinds, the cards, or the desktop's own
     property string zone: "cards"
