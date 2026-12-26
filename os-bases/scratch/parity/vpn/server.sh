@@ -100,4 +100,9 @@ if command -v pptpd >/dev/null; then
   printf 'name work\nrefuse-pap\nrefuse-chap\nrefuse-mschap\nrequire-mschap-v2\nrequire-mppe-128\nnodefaultroute\nlock\nnobsdcomp\ndebug\nlogfile %s/ppp-pptp.log\n' "$d" > /etc/ppp/options.pptp
   pptpd -f > "$d/pptpd.log" 2>&1 &
 fi
+# SSTP (a server in Python; its pppd is Debian's)
+if apt-get install -y -qq python3-venv > /tmp/apt3.txt 2>&1 && python3 -m venv /opt/v && /opt/v/bin/pip -q install sstp-server > /tmp/pip.txt 2>&1; then
+  printf 'name work\nrefuse-pap\nrefuse-chap\nrefuse-mschap\nrequire-mschap-v2\nnodefaultroute\nnoccp\nnobsdcomp\ndebug\nlogfile %s/ppp-sstp.log\n' "$d" > /etc/ppp/options.sstpd
+  /opt/v/bin/sstpd -p 4443 -c /tmp/s.pem -k /tmp/s.key --local 10.75.0.1 --remote 10.75.0.0/24 > "$d/sstpd.log" 2>&1 &
+else echo "no sstp server: $(tail -1 /tmp/pip.txt)"; fi
 sleep 2; ss -lntup 2>/dev/null | awk 'NR>1{print $1,$5,$7}' | cut -c1-90; touch "$d/ready"; wait

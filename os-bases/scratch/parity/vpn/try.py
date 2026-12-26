@@ -19,6 +19,7 @@ ways = [
     ('l2tp', {'type': 'l2tp', 'user': 'sam', 'password': 'correcthorse', 'psk': KEY}, None),
     ('ipsec, name and password', {'type': 'ipsec', 'user': 'sam', 'password': 'correct horse'}, None),
     ('ipsec, shared key', {'type': 'ipsec', 'psk': KEY}, None),
+    ('sstp', {'type': 'sstp', 'user': 'sam', 'password': 'correcthorse', 'gateway': server + ':4443'}, None),
     ('pptp', {'type': 'pptp', 'user': 'sam', 'password': 'correcthorse'}, None),
 ]
 
@@ -53,7 +54,7 @@ def one(name, req, given):
     if seen():
         return False, 'the page is seen without a VPN: the test is wrong', ''
     t = int(time.time()) - 1
-    r = ask('vpn-add', req=dict(req, name='work ' + str(t), gateway=server))
+    r = ask('vpn-add', req=dict({'gateway': server}, **dict(req, name='work ' + str(t))))
     if not r.get('uuid'):
         return False, 'not set up: %s' % r.get('error', r), ''
     u = r['uuid']
