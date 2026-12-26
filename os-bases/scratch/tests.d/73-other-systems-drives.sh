@@ -94,6 +94,12 @@ more safe "tried with safe graphics"
 more crash "the power cut, and a kernel crash"
 mcopy -n -i stick.img@@1M ::/hearth/a/cmdline line.was; echo "$(tr -d '\0\n' < line.was) hearth.test.lockfails=1" > line.new; mcopy -o -i stick.img@@1M line.new ::/hearth/a/cmdline
 more stopped "a drive that can't be locked"
+# Would it be noticed if the crash's switch went missing? Without it a crash has to show in the variables.
+sed 's/ pstore.backend=none//; s/ efi_pstore.pstore_disable=1//' line.was > line.new; ! grep -q pstore line.new && ! cmp -s line.new line.was || wrong "the stick's start line has no switch for that"
+mcopy -o -i stick.img@@1M line.new ::/hearth/a/cmdline; cp vars.fd vars.kept
+timeout 900 python3 "$here/session/own_drives.py" crash stick.img nvme.img sata.img vars.kept || fail=1
+variables vars.kept > vars.3; ! cmp -s vars.1 vars.3 || wrong "without its switch a crash left nothing in the UEFI variables: this test can't tell"
+echo "without the switch a crash does show in the UEFI variables"
 mcopy -o -i stick.img@@1M line.was ::/hearth/a/cmdline
 
 truncate -s 40G target.img
