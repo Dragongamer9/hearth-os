@@ -29,8 +29,8 @@ pub struct Package {
     pub fields: BTreeMap<String, String>,
     /// (when it would run, its text)
     pub scripts: Vec<(String, String)>,
-    files: Vec<u8>,
-    cpio: bool,
+    pub(crate) files: Vec<u8>,
+    pub(crate) cpio: bool,
 }
 
 type R<T> = Result<T, String>;
