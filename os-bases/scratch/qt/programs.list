@@ -1,6 +1,6 @@
 # Every program Mantel and its helpers start (qt/programs.py reads them from their source): a new one has to be put here.
 #   have     in the system: checks.d/10-qt.sh fails when it isn't there
-#   <part>   another part's (services, session, games, apps, devices, install): said when it isn't there, not a failure
+#   <part>   another part's (services, session, games, apps, store, devices, install): said when it isn't there, not a failure
 #   missing  not in Hearth from scratch, and what that means for the person
 sh have
 bash have
@@ -147,16 +147,16 @@ powerprofilesctl services
 usbguard missing blocking USB devices
 ufw services
 firewall-cmd missing the firewall is the services part's nftables
-tailscale missing a Store part
-syncthing missing a Store part
-podman missing server apps
+tailscale missing got in the Hearth Store (apps/extras.json)
+syncthing missing got in the Hearth Store (apps/extras.json)
+podman missing got in the Hearth Store (apps/extras.json)
 distrobox missing .deb files' box
 openrgb missing keyboard lights
 orca missing the screen reader
-ludusavi missing game saves (a Store part)
+ludusavi missing got in the Hearth Store (apps/extras.json)
 moonlight missing remote play (a Store part)
 kdeconnect-cli missing the phone (Hearth Connect does this)
-git missing Files' Git marks
+git store
 lsusb missing names of USB devices in Device info
 vainfo missing what the graphics card plays, on the info page
 clinfo missing OpenCL, on the info page

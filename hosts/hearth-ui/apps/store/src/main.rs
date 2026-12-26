@@ -582,7 +582,7 @@ impl App {
                 match (self.inst.get(&e.id), rel) {
                     (Some(i), Some(r)) if app_newer(&r.version, &i.version, &e.old_numbers_up_to) => State::Ready(i.clone(), r),
                     (Some(i), _) => State::UpToDate(i.clone()),
-                    (None, Some(r)) if parts::also().not_yet.get(&e.id).is_some_and(|(v, _)| !newer(&r.version, v)) => State::Coming,
+                    (None, Some(r)) if parts::also().not_yet.get(&e.id).is_some_and(|(v, _)| !hearth_store::newer(&r.version, v)) => State::Coming,
                     (None, Some(r)) => State::Get(r),
                     (None, None) => State::Coming,
                 }
