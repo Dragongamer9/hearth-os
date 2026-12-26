@@ -72,7 +72,8 @@ XML
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f 'hearth-mantel session' 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; pkill -x foot 2>/dev/null; sleep 1
 }
 
-for id in plasma gnome windows11 macos steam hearth; do
+ids="plasma gnome windows11 macos steam hearth"; [ "${LAYOUTS_ONLY:-}" = themes ] && ids=hearth
+for id in $ids; do
   command -v quickshell >/dev/null && run_one qml "$id"
   command -v hearth-mantel >/dev/null && run_one rust "$id"
 done
@@ -114,8 +115,11 @@ run_themes() {
   local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes' "$OUT/themes-shell.log" | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
+  python3 -c 'import glob,sys;from PIL import Image
+for f in glob.glob(sys.argv[1]+"/themes-*.png"): Image.open(f).convert("RGB").save(f[:-4]+".jpg",quality=92)' "$OUT"
 }
 command -v quickshell >/dev/null && run_themes
+[ "${LAYOUTS_ONLY:-}" = themes ] && exit $FAIL
 
 # Build anything (docs/mockups/checklists/build-anything.md): the QML Mantel with pretend games, each ready-made
 # whole-screen desktop put in place as Settings › Your desktop does (quickshell ipc call screen use ID), the first-start

@@ -11,6 +11,10 @@ on:
     paths: ['hosts/hearth-layout/**', 'hosts/linux/desktop/layouts/**', 'hosts/hearth-core/src/settings_file.rs',
             'hosts/linux/desktop/shell/**', '.github/workflows/hearth-layout.yml', '.github/scripts/layouts-run.sh']
   workflow_dispatch:
+    inputs:
+      only:
+        description: "themes: only the whole themes part"
+        default: ''
 
 permissions:
   contents: write
@@ -120,6 +124,8 @@ jobs:
           find /usr/share/nimbus/desktop/shell -maxdepth 1 -type f -name 'hearth-*' -exec chmod 755 {} +
           install -Dm755 hosts/linux/session/nimbus-mode /usr/bin/nimbus-mode
       - name: On labwc
+        env:
+          LAYOUTS_ONLY: ${{ inputs.only }}
         run: bash .github/scripts/layouts-run.sh /tmp/out
       - name: Pictures to ci/layouts-shots
         if: always()
