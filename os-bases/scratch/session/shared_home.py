@@ -58,5 +58,9 @@ b = pc.run('grep ^LastVersion /home/sam/.local/share/nimbus/hearth-browser/compa
 check('the browser here has what Debian\'s remembered', 'on-debian' in b[0], b)
 say('BROWSER-NEW ' + b[0].split('\n')[0])
 pc.picture('hearth-scratch-shared-used')
+i = as_sam('hearth-link id; cat /home/sam/.was-link; ps -o args= -C hearth-link')
+say('Hearth Link: ' + i[0])
+k = [x.strip() for x in i[0].split('\n') if x.strip().isalnum() and 50 < len(x.strip()) < 70]
+check('Hearth Link has the key Debian made', len(k) == 2 and k[0] == k[1], i)
 pc.run('echo "written on the new one" > /home/sam/Documents/new.txt; chown sam: /home/sam/Documents/new.txt')
 end()

@@ -22,7 +22,14 @@ def lost(a, b, at=''):
     """What A has and B doesn't: keys of settings, however deep."""
     if isinstance(a, dict) and isinstance(b, dict):
         return [x for k in a for x in ([at + str(k)] if k not in b else lost(a[k], b[k], at + str(k) + '.'))]
+    if isinstance(a, list) and isinstance(b, list):     # (lists of things with a name of their own: paired devices)
+        ids = {x.get('id') for x in b if isinstance(x, dict)}
+        return [at + str(x['id']) for x in a if isinstance(x, dict) and x.get('id') and x['id'] not in ids]
     return []
+
+
+def size_of(path):
+    return os.path.getsize(path)
 
 
 def ini(path):
@@ -61,7 +68,10 @@ def judged(rel, f):
     if rel == '.config/nimbus/.flatpak-gtk-theme' and not size:
         return 'mark', "Mantel's theme (theme/apply.sh): Flatpak apps may see the theme's files. The permission itself is in the shared folder too"
     if name.endswith('.colors') or name in ('kdeglobals', 'kdeglobals.bak'):
-        return ('colours', "Mantel's theme: %d sections read" % len(ini(f))) if ini(f) else None
+        # (with nothing but Mantel's own mark in it, it's the file it began with)
+        text = b.decode()
+        only = all(x[:1] == '#' or not x.strip() for x in text.splitlines()) and 'Hearth' in text
+        return ('colours', "Mantel's theme: %d sections read" % len(ini(f))) if ini(f) or only else None
     if name == 'themerc-override':
         lines = [x for x in b.decode().splitlines() if x.strip() and x[0] != '#']
         return ('colours', "Mantel's theme for the windows: %d lines read" % len(lines)) if lines and all(':' in x for x in lines) else None
@@ -125,7 +135,12 @@ for line in open(changed):
                 gone = lost(was_, new)
                 other = ['%s=%s, was %s' % (k, new[s_][k], v) for s_ in was_ for k, v in was_[s_].items() if s_ in new and new[s_].get(k, v) != v]
                 missing = not_here(rel, new)
-                res, why = ('LOST', 'gone: ' + ', '.join(gone[:8])) if gone else ('BROKEN', 'not on Debian: ' + ', '.join(missing)) if missing else ('ok', 'read')
+                unit = re.search(r'systemd/user/([^/]+\.service)\.d/', rel)
+                if unit and not any(os.path.exists(os.path.join(d, unit[1])) for d in ('/usr/lib/systemd/user', '/etc/systemd/user', home + '/.config/systemd/user')):
+                    missing, note = [], "for a service this Debian doesn't have, so nothing reads it"
+                else:
+                    note = 'read'
+                res, why = ('LOST', 'gone: ' + ', '.join(gone[:8])) if gone else ('BROKEN', 'not on Debian: ' + ', '.join(missing)) if missing else ('ok', note)
                 why += ''.join('; now ' + x for x in other[:6])
                 if f.endswith('mimeapps.list'):
                     why += '; apps not on Debian: %s' % (', '.join(apps_not_here(new)) or 'none')
@@ -134,7 +149,7 @@ for line in open(changed):
                 kind, res = 'text', 'ok'
             else:
                 got = judged(rel, f)
-                kind, res, why = (got[0], 'ok', got[1] + ', ' + why) if got else ('file', 'BROKEN', 'nobody has said what this is and whether Debian minds: ' + why)
+                kind, res, why = (got[0], 'ok', got[1] + ', ' + why) if got else ('file', 'BROKEN', 'nobody has said what this is and whether Debian minds: ' + why + ('' if size_of(f) > 300 else ', it says %r' % open(f, 'rb').read()) if 'key' not in rel else 'not as it should be: ' + why)
         except (ValueError, OSError, sqlite3.Error, xml.etree.ElementTree.ParseError) as e:
             res, why = 'BROKEN', str(e)
     bad += res in ('LOST', 'BROKEN')

@@ -19,7 +19,12 @@ said as-list | grep -ao 'CHANGED: .*' | cut -c10- > "$w/changed"; echo "$(wc -l 
 cat > "$w/after.sh" <<'S'
 . /run/test/theirs.sh; h=/var/home/sam; b=$h/.local/share/nimbus/hearth-browser; bad=0
 python3 /run/test/still-opens.py /run/test/changed $h /var/lib/hearth-ci/was || bad=1
-s="$(python3 /run/test/as.py sam 'correct horse' secret-tool lookup app test) $(python3 /run/test/as.py sam 'correct horse' secret-tool lookup app two)"; [ "$s" = 'a saved word word two' ] && echo "AFTER keyring ok both passwords (one from each system)" || { echo "AFTER keyring LOST: $s"; bad=1; }
+# the keyring, one file both systems write: what Debian saved before, what the new Hearth added, and what Debian adds now, each read back
+word() { python3 /run/test/as.py sam 'correct horse' secret-tool lookup app "$1"; }
+printf 'word three' | python3 /run/test/as.py sam 'correct horse' secret-tool store --label=Three app three
+s="$(word test)|$(word two)|$(word three)"; [ "$s" = 'a saved word|word two|word three' ] && echo "AFTER keyring ok there after going back: the password from before the move, the one added in the new Hearth, and one added on Debian since" || { echo "AFTER keyring LOST: $s"; bad=1; }
+# Hearth Link: the same key, byte for byte, as Debian made before the move
+l=.local/share/nimbus/link; l_said="$(link_same $h)" && cmp $h/$l/identity.key /var/lib/hearth-ci/was/$l/identity.key && echo "AFTER link ok this PC's key is the very one Debian made, and the paired device is still paired (${l_said##* })" || { echo "AFTER link LOST $l_said"; bad=1; }
 a="$(python3 /run/test/as.py sam 'correct horse' flatpak run fun.hearthos.Test 2>&1)"; case "$a" in *THE-APP-RUNS*) echo "AFTER flatpak ok" ;; *) echo "AFTER flatpak BROKEN $a"; bad=1 ;; esac
 v="$(grep ^LastVersion $b/compatibility.ini)"; python3 /run/test/as.py sam 'correct horse' timeout 90 /usr/lib/hearth-browser/firefox/firefox --headless --profile $b --screenshot /tmp/shot2.png about:blank > /tmp/ff 2>&1; c=$?
 t="$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute('select value from moz_cookies where name=?', ('seen',)).fetchall())" $b/cookies.sqlite)"
@@ -48,7 +53,7 @@ S
 steps after "$here/install/as.py" "$w/theirs.sh" "$here/install/test/still-opens.py" "$w/changed" < "$w/after.sh"
 start_it as-after "$pc" after "$v" || true; said as-after | grep -ao 'AFTER.*' > "$w/after-list"; cat "$w/after-list"
 # (what matters first: a run's notes hold only so much)
-{ grep -aE 'LOST|BROKEN|AFTER-ALL|AFTER (keyring|flatpak|browser|documents|autostart|units|app)|; now|not on Debian' "$w/after-list"; echo "only new, and read: $(grep -a ' ok ' "$w/after-list" | wc -l)"; grep -aE 'AFTER (lock|mark|colours|picture|sound|web view|keyring|key|launcher) ok' "$w/after-list" | sed 's/^AFTER //' | cut -c1-210 ; } | cut -c1-420 | head -70 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=People's files after the new Hearth was used::/"; echo
+{ grep -aE 'LOST|BROKEN|AFTER-ALL|AFTER (keyring|flatpak|browser|documents|autostart|units|app|link)|; now|not on Debian' "$w/after-list"; echo "only new, and read: $(grep -a ' ok ' "$w/after-list" | wc -l)"; grep -aE 'AFTER (lock|mark|colours|picture|sound|web view|keyring|key|launcher) ok' "$w/after-list" | sed 's/^AFTER //' | cut -c1-210 ; } | cut -c1-420 | head -70 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=People's files after the new Hearth was used::/"; echo
 has as-after DEBIAN-STARTED; has as-after DEBIAN-STEPS-DONE
 rm -f "$pc" "$w/stick.img" "${w:?}"/*.steps
 echo "signed in to and used, then Debian again: $(grep -c ' ok' "$w/after-list") things looked at are fine there, none lost or broken, none left unjudged"

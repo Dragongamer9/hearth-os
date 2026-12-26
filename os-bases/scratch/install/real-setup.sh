@@ -43,12 +43,20 @@ stick_next="python3 /run/test/next-stick.py $s_id $s_first $s_size"; cp "$here/i
 # ---- used by Sam; and what's compared from then on
 cat > "$w/theirs.sh" <<'S'
 # (what Sam has, by its content; the drives' letters are both systems' and may get more: tests.d/78) theirs HOME
-theirs() { ( cd "$1" && find . -type f \( -path './Documents/*' -o -path './.config/*' -o -path './.local/share/nimbus/desktop.json' -o -path './.local/share/Steam/*' -o -path './.var/*' \) ! -path '*/pulse/*' ! -path '*/dconf/*' ! -name '*.log' ! -name 'cookie' ! -name 'drive-letters.json*' | LC_ALL=C sort | while read -r f; do echo "$(sha256sum < "$f" | cut -c1-16) $(stat -c '%u:%g:%a' "$f") $f"; done ); }
+theirs() { ( cd "$1" && find . -type f \( -path './Documents/*' -o -path './.config/*' -o -path './.local/share/nimbus/desktop.json' -o -path './.local/share/nimbus/link/identity.key*' -o -path './.local/share/Steam/*' -o -path './.var/*' \) ! -path '*/pulse/*' ! -path '*/dconf/*' ! -name '*.log' ! -name 'cookie' ! -name 'drive-letters.json*' | LC_ALL=C sort | while read -r f; do echo "$(sha256sum < "$f" | cut -c1-16) $(stat -c '%u:%g:%a' "$f") $f"; done ); }
 all_there() { # HOME: their files, the saved password, the app
   theirs "$1" > /run/theirs.now; diff "$1/.was" /run/theirs.now > /run/theirs.diff || { echo "NOT RIGHT: something of theirs changed: $(grep '^[<>]' /run/theirs.diff | head -12 | tr '\n' '|')"; return 1; }
   s="$(python3 /run/test/as.py sam 'correct horse' secret-tool lookup app test)"; [ "$s" = 'a saved word' ] || { echo "NOT RIGHT: the saved password is '$s'"; return 1; }
   a="$(python3 /run/test/as.py sam 'correct horse' flatpak run fun.hearthos.Test 2>&1)"; case "$a" in *THE-APP-RUNS*) ;; *) echo "NOT RIGHT: the app says '$a'"; return 1 ;; esac
+  link_same "$1" || return 1
   echo ALL-OF-SAMS-THERE; }
+# Hearth Link's name for this PC (its key) is the one Sam's other devices know, and the device it's paired with is still there. A new key would
+# unpair them all.
+link_same() { local i; i="$(python3 /run/test/as.py sam 'correct horse' hearth-link id 2>&1 | tail -1)"
+  [ -n "$i" ] && [ "$i" = "$(cat "$1/.was-link")" ] || { echo "NOT RIGHT: Hearth Link's name for this PC is '$i', not '$(cat "$1/.was-link")'"; return 1; }
+  jq -e 'any(.[]; .name == "Sams laptop" and .id == "'"$PEER"'")' "$1/.local/share/nimbus/link/peers.json" >/dev/null || { echo "NOT RIGHT: the paired device is gone"; return 1; }
+  echo "LINK-SAME ${i:0:12}"; }
+PEER=d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a
 S
 steps real-first "$here/install/as.py" "$w/theirs.sh" "$w/flatpak-repo" "$w/next-stick.py" < <(cat <<'S'
 . /run/test/theirs.sh; h=/var/home/sam; g="$h/.local/share/Steam/steamapps/common/Pretend"
@@ -56,6 +64,9 @@ mkdir -p $h/Documents "$g" $h/.config/nimbus; echo 'Dear Mom' > $h/Documents/let
 nmcli connection add type wifi con-name Home ssid Home wifi-sec.key-mgmt wpa-psk wifi-sec.psk 'not a real one' >/dev/null || exit 1
 flatpak --system remote-add --if-not-exists --no-gpg-verify test file:///run/test/flatpak-repo && flatpak --system install -y --noninteractive test fun.hearthos.Test || exit 1
 printf 'a saved word' | python3 /run/test/as.py sam 'correct horse' secret-tool store --label=Test app test || exit 1
+# Hearth Link: Debian's own makes this PC's key; one device is paired
+python3 /run/test/as.py sam 'correct horse' hearth-link id | tail -1 > $h/.was-link; [ "$(wc -c < $h/.was-link)" -gt 40 ] || { echo "Hearth Link gives no name: $(cat $h/.was-link)"; exit 1; }
+echo '[{"id": "'$PEER'", "name": "Sams laptop", "relation": "mine", "pairedAt": 1790000000000}]' > $h/.local/share/nimbus/link/peers.json; chown 1000:1000 $h/.local/share/nimbus/link/peers.json
 # the browser, by itself, and something it remembers
 b=$h/.local/share/nimbus/hearth-browser; install -d -o 1000 -g 1000 -m 700 $b; python3 /run/test/as.py sam 'correct horse' timeout 90 /usr/lib/hearth-browser/firefox/firefox --headless --profile $b --screenshot /tmp/shot.png about:blank >/dev/null 2>&1
 ls $b | tr '\n' ' '; echo "BROWSER-HERE $(grep ^LastVersion $b/compatibility.ini)"; python3 - $b/cookies.sqlite <<'P' || exit 1

@@ -86,8 +86,31 @@ not on Debian, or one updated after "keep" and used on Debian again later.
 
 ## What was tried
 
-See the tests: `tests.d/78-home-elsewhere.sh`, `79-move-from-debian.sh`, `82-move-power-cuts.sh`, and with the released Hearth OS on Debian
-`install/real-debian.sh` and `install/after-session.sh` (`.github/workflows/scratch-move-real.yml`). RESULTS-GO-HERE
+All in virtual PCs, none on a real one.
+
+| What | How | Result |
+| --- | --- | --- |
+| Beside a made-up Hearth OS on Debian and back three times | `tests.d/79` | every file the same each time; Debian starts after every step; nothing left on the drive; a home server, a sleeping Debian and a full drive refused with nothing written |
+| Beside the released Hearth OS on Debian and back three times | `install/real-debian.sh` | files, settings, passwords, network and a Flatpak app the same in both, each time; the app waits with its update until "keep" |
+| The power going at 24 moments of the move | `tests.d/82` | Debian's drive readable and every file the same each time; eight of those drives really started, then the move finished or undone; both copies of the partition table right after an undo (`sgdisk -v` and byte for byte) |
+| The power going at any write to the start-up partition: installing, a new system and back, Recovery | `tests.d/85` | no drive that couldn't start |
+| The new Hearth signed in to and used, then Debian again | `install/after-session.sh` | the table below |
+
+What the new Hearth writes in a person's folder, and whether Debian minds. Every file it changes is judged by the test on Debian (`install/test/still-opens.py`); one
+nobody has explained fails it.
+
+| File | Who writes it | On Debian afterwards |
+| --- | --- | --- |
+| The keyring (`keyrings/login.keyring`, and its copy) | both systems, one file | the password from before the move, the one added in the new Hearth and one added on Debian since are all there |
+| Hearth Link's key (`link/identity.key`) | whichever system first runs Hearth Link; a key that's there is never replaced (`hosts/hearth-link/src/state.rs`) | the same key, so paired devices stay paired |
+| Settings (JSON, ini) | Hearth's apps and Mantel, the same code on both | read, nothing gone |
+| The theme (colours, window pictures) | Mantel, when it starts | the same files Debian's Mantel makes |
+| Add-ons to Hearth's own services (`systemd/user/*.d/hearth-store.conf`) | Mantel (`hearth-store-units`, `hearth-search`) | they start helpers that are in Debian's Mantel too; the ones for services an older Debian doesn't have are read by nothing there |
+| Default apps, the Store's launcher | the Hearth Store | the apps they name are there |
+| Terminal's, Text's and Welcome's web view | WebKit | Debian's own apps open with it |
+| "Welcome was shown" | Welcome | Debian doesn't show it again |
+| Empty lock files, sound's cookie, a timer's date | the settings code, the sound programs, this Hearth's timers | nothing to mind |
+| The browser's profile | nobody: this Hearth uses its own copy | untouched |
 
 Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; a home server; games and Proton's folders in Steam.
 
