@@ -187,5 +187,22 @@ class Lists(unittest.TestCase):
             self.assertTrue(m.fits('1.18', 'scratch') and m.fits('scratch', 'scratch') and not m.fits('2.0', 'scratch'))
 
 
+class HomeServer(unittest.TestCase):
+    """Home server's root helper on Hearth from scratch, where / is a file on the drive and not the drive."""
+    def drives(self, scratch):
+        real = os.path.isdir
+        with mock.patch.object(os.path, 'isdir', lambda p: scratch if p == '/data/system' else real(p)):
+            m = load('os/system_files/usr/libexec/nimbus/hearth-home-server-helper', 'hhs')
+        at = {'/data': '/dev/nvme0n1p4', '/home': '/dev/nvme0n1p4', '/': 'overlay', '/var/home': '/dev/sda3' if not scratch else ''}
+        with mock.patch.object(m, 'mount_source', lambda t: at.get(t, '')), mock.patch.object(m, 'disks_of', lambda dev: {'nvme0n1'} if 'nvme' in dev else {'sda'} if 'sda' in dev else set()):
+            return m.system_disks()
+
+    def test_the_pcs_own_drive_is_never_formatted(self):
+        self.assertEqual(self.drives(True), {'nvme0n1'})
+
+    def test_debian_looks_where_it_did(self):
+        self.assertEqual(self.drives(False), {'sda'})
+
+
 if __name__ == '__main__':
     unittest.main()
