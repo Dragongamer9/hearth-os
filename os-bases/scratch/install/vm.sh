@@ -24,7 +24,7 @@ test_system() {
   openssl genpkey -algorithm ed25519 -out "$w/key.pem" 2>/dev/null
   openssl pkey -in "$w/key.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 64 > "$w/key.pub"
   rm -f "${w:?}/system.sqfs"
-  mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet \
+  mksquashfs "$out/root" "$w/system.sqfs" -all-root ${TEST_PACK:--comp zstd -Xcompression-level 3} -noappend -quiet \
     -p "usr/share/hearth/store/catalog-key.pub f 644 0 0 cat $w/key.pub" -wildcards -e usr/share/hearth/store/catalog-key.pub 'usr/share/hearth/layers/*'
 }
 

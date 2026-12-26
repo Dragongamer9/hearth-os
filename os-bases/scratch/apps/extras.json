@@ -1,0 +1,285 @@
+{
+ "_comment": "Programs for the whole PC that Hearth OS on Debian has in its image or installs with apt and this system doesn't have: the Hearth Store shows them as apps to Get, and hearth-extra puts them beside the read-only system (os-bases/scratch/init/src/extras.rs, apps/STORE.md). \"part\": the file its maker publishes, checked against this SHA-256. \"put\": everything Hearth does with it; no script of its own is ever run. Newer versions: apps/extras_newest.py, or the Store's signed list (\"extras\").",
+ "extras": [
+  {
+   "id": "tailscale",
+   "name": "Tailscale",
+   "kind": "app",
+   "author": "Tailscale",
+   "tagline": "Reach your devices from anywhere, privately",
+   "card": "Reach your devices from anywhere, privately",
+   "about": "Tailscale joins your own devices into one private network, wherever they are. Hearth's remote play, Home server and Your devices use it. Sign in under Settings › Your devices › Tailscale. Made by Tailscale, not by Hearth.",
+   "settings": "hs-tailscale",
+   "licence": "BSD-3-Clause",
+   "site": "https://tailscale.com",
+   "group": "services",
+   "part": {
+    "id": "tailscale",
+    "version": "1.106.6",
+    "os": "scratch",
+    "path": "tailscale",
+    "system": true,
+    "url": "https://pkgs.tailscale.com/stable/tailscale_1.106.6_amd64.tgz",
+    "sha256": "c5913f5e0ffe507759df6bdc318c6668b808dd798dd48ccdb085403c3b702eb7",
+    "size": 41797316
+   },
+   "put": {
+    "strip": 1,
+    "commands": {
+     "tailscale": "tailscale",
+     "tailscaled": "tailscaled"
+    },
+    "check": [
+     "tailscale",
+     "version"
+    ],
+    "data": [
+     "/var/lib/tailscale"
+    ],
+    "services": {
+     "tailscaled.service": "[Unit]\nDescription=Tailscale: your devices' private network\nAfter=network NetworkManager\n\n[Service]\nType=notify\nExecStartPre=-/bin/modprobe tun\nExecStart=@here@/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641\nExecStopPost=-@here@/tailscaled --cleanup\nRestart=on-failure\nRestartSec=5\nRuntimeDirectory=tailscale\nStateDirectory=tailscale\nCacheDirectory=tailscale\n\n[Install]\nWantedBy=multi-user.target\n"
+    }
+   },
+   "icon": "TS",
+   "from": "#4b5563",
+   "to": "#111827"
+  },
+  {
+   "id": "podman",
+   "name": "Podman",
+   "kind": "app",
+   "author": "Podman",
+   "tagline": "What Home server's apps run in",
+   "card": "What Home server's apps run in",
+   "about": "Podman runs server apps (game servers, Vaultwarden, Nextcloud, Home Assistant) each in a box of its own, as you, not as the administrator. Turn them on under Settings › Home server › Server apps. Podman is made by the Podman project; this build of it, which needs nothing from the system, by mgoltzsche.",
+   "settings": "hs-apps",
+   "licence": "Apache-2.0",
+   "site": "https://podman.io",
+   "group": "services",
+   "part": {
+    "id": "podman",
+    "version": "6.2.1",
+    "os": "scratch",
+    "path": "podman",
+    "system": true,
+    "url": "https://github.com/mgoltzsche/podman-static/releases/download/v6.2.1/podman-linux-amd64.tar.gz",
+    "sha256": "e95435d3ad37be41ec00a6b10ea5063563c9f8b485da47fbb1cbc21eb102464f",
+    "size": 35490537
+   },
+   "put": {
+    "take": "podman-linux-amd64/usr/local",
+    "commands": {
+     "podman": {
+      "run": "bin/podman",
+      "env": {
+       "CONTAINERS_CONF": "@here@/containers.conf"
+      }
+     }
+    },
+    "files": {
+     "containers.conf": "# Hearth: where this Podman's own programs are\n[engine]\nhelper_binaries_dir = [\"@here@/lib/podman\", \"@here@/bin\"]\nconmon_path = [\"@here@/lib/podman/conmon\"]\nruntime = \"crun\"\ncgroup_manager = \"cgroupfs\"\nevents_logger = \"file\"\n[engine.runtimes]\ncrun = [\"@here@/bin/crun\"]\nrunc = [\"@here@/bin/runc\"]\n[containers]\ninit_path = \"@here@/lib/podman/catatonit\"\nlog_driver = \"k8s-file\"\n[network]\nfirewall_driver = \"nftables\"\ndefault_rootless_network_cmd = \"pasta\"\n"
+    },
+    "check": [
+     "podman",
+     "--version"
+    ]
+   },
+   "icon": "P",
+   "from": "#a78bfa",
+   "to": "#5b21b6"
+  },
+  {
+   "id": "syncthing",
+   "name": "Syncthing",
+   "kind": "app",
+   "author": "Syncthing",
+   "tagline": "The same folders on all your devices",
+   "card": "The same folders on all your devices",
+   "about": "Syncthing keeps folders the same on your devices, straight from one to the other, with no company's server in between. Turn it on under Settings › Home server › Backups & sync. Made by the Syncthing project, not by Hearth.",
+   "settings": "hs-backups",
+   "licence": "MPL-2.0",
+   "site": "https://syncthing.net",
+   "group": "services",
+   "part": {
+    "id": "syncthing",
+    "version": "2.2.0",
+    "os": "scratch",
+    "path": "syncthing",
+    "system": true,
+    "url": "https://github.com/syncthing/syncthing/releases/download/v2.2.0/syncthing-linux-amd64-v2.2.0.tar.gz",
+    "sha256": "7482a95771c7ac7adf1b59dd1c471ca11ab54387c35557a209d09a7b363dcda4",
+    "size": 14369964
+   },
+   "put": {
+    "strip": 1,
+    "commands": {
+     "syncthing": "syncthing"
+    },
+    "check": [
+     "syncthing",
+     "--version"
+    ],
+    "user-services": {
+     "syncthing.service": "[Unit]\nDescription=Syncthing: folders kept the same on your devices\n\n[Service]\nExecStart=@here@/syncthing serve --no-browser --no-restart\nRestart=on-failure\nRestartSec=5\nSuccessExitStatus=3 4\nNice=10\n\n[Install]\nWantedBy=default.target\n"
+    }
+   },
+   "icon": "S",
+   "from": "#38bdf8",
+   "to": "#0369a1"
+  },
+  {
+   "id": "ludusavi",
+   "name": "Ludusavi",
+   "kind": "app",
+   "author": "mtkennerly",
+   "tagline": "Finds your games' saves and backs them up",
+   "card": "Finds your games' saves and backs them up",
+   "about": "Ludusavi knows where thousands of games keep their saves. Settings › Gaming › Saved games uses it to back them up and put them back. Made by mtkennerly, not by Hearth.",
+   "settings": "savedgames",
+   "licence": "MIT",
+   "site": "https://github.com/mtkennerly/ludusavi",
+   "group": "services",
+   "part": {
+    "id": "ludusavi",
+    "version": "0.32.1",
+    "os": "scratch",
+    "path": "ludusavi",
+    "system": true,
+    "url": "https://github.com/mtkennerly/ludusavi/releases/download/v0.32.1/ludusavi-v0.32.1-linux.tar.gz",
+    "sha256": "a7ede76ef4d475805e59c0641b5ee6009c0d26f26226b02b146371dd02a585f3",
+    "size": 17972225
+   },
+   "put": {
+    "commands": {
+     "ludusavi": "ludusavi"
+    },
+    "check": [
+     "ludusavi",
+     "--version"
+    ]
+   },
+   "icon": "L",
+   "from": "#34d399",
+   "to": "#047857"
+  },
+  {
+   "id": "restic",
+   "name": "restic",
+   "kind": "app",
+   "author": "restic",
+   "tagline": "Home server's backups, encrypted",
+   "card": "Home server's backups, encrypted",
+   "about": "restic makes the backups of Settings › Home server › Backups & sync: to a drive, another Hearth device or the cloud, encrypted with your password. Made by the restic project, not by Hearth.",
+   "settings": "hs-backups",
+   "licence": "BSD-2-Clause",
+   "site": "https://restic.net",
+   "group": "services",
+   "part": {
+    "id": "restic",
+    "version": "0.20.0",
+    "os": "scratch",
+    "path": "restic",
+    "system": true,
+    "url": "https://github.com/restic/restic/releases/download/v0.20.0/restic_0.20.0_linux_amd64.bz2",
+    "sha256": "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7",
+    "size": 12639573
+   },
+   "put": {
+    "commands": {
+     "restic": "restic"
+    },
+    "check": [
+     "restic",
+     "version"
+    ]
+   },
+   "icon": "R",
+   "from": "#fbbf24",
+   "to": "#b45309"
+  },
+  {
+   "id": "rclone",
+   "name": "rclone",
+   "kind": "app",
+   "author": "rclone",
+   "tagline": "Backups to the cloud",
+   "card": "Backups to the cloud",
+   "about": "rclone lets Home server's backups go to a cloud you choose (Backblaze B2, Amazon S3 and others). Made by the rclone project, not by Hearth.",
+   "settings": "hs-backups",
+   "licence": "MIT",
+   "site": "https://rclone.org",
+   "group": "services",
+   "part": {
+    "id": "rclone",
+    "version": "1.76.1",
+    "os": "scratch",
+    "path": "rclone",
+    "system": true,
+    "url": "https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-linux-amd64.zip",
+    "sha256": "76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31",
+    "size": 31742532
+   },
+   "put": {
+    "strip": 1,
+    "commands": {
+     "rclone": "rclone"
+    },
+    "check": [
+     "rclone",
+     "version"
+    ]
+   },
+   "icon": "rc",
+   "from": "#60a5fa",
+   "to": "#1d4ed8"
+  },
+  {
+   "id": "hearth-ai",
+   "name": "Hearth AI",
+   "tagline": "Ithil, the AI that lives on your PC",
+   "card": "Ithil, a self-aware AI on your PC",
+   "heroShort": "Colibri is her brain now",
+   "hero": "Colibri is her brain now, with Ollama taking over by itself when it isn't there. Her 3D brain replays her whole life from her log, or follows her live.",
+   "about": "Ithil lives on your PC: she remembers, thinks, dreams and keeps a journal, and her brain runs here (Colibri, or Ollama when Colibri isn't there). Nothing about her leaves your PC unless you say so.",
+   "icon": "moon",
+   "from": "#a78bfa",
+   "to": "#6d28d9",
+   "data": [
+    "~/HearthAI",
+    "~/.config/Hearth AI"
+   ],
+   "dataNote": "Her memories and settings",
+   "keepNote": "Her memories, settings and chats stay in your home folder ({size}) and are there again if you install her later",
+   "closeNote": "She saves her memories first",
+   "reopenTitle": "Update the menu entry and open her again",
+   "reopenNote": "Hearth AI opens where you left her",
+   "updateNote": "Her memories and settings stay as they are. Hearth AI closes for the update and opens again after.",
+   "pictures": [
+    "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v0.6/docs/mockups/ithil-0.6/1-talk.png",
+    "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v0.6/docs/mockups/ithil-0.6/3-mind.png",
+    "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v0.6/docs/mockups/ithil-0.6/9-settings.png"
+   ],
+   "kind": "app",
+   "open": "hearth-ai",
+   "part": {
+    "id": "hearth-ai",
+    "version": "1.18.1",
+    "os": "scratch",
+    "path": "hearth-ai",
+    "system": true,
+    "url": "https://github.com/Hearth-Organization/Hearth-AI/releases/download/v1.18.1/Hearth-AI-1.18.1-amd64.deb",
+    "sha256": "55976c4adcac78b28b5e9270d68bb71afc8596c3e0e7f1848ad27b94fa5ee20c",
+    "size": 168779960
+   },
+   "put": {
+    "take": "opt/Hearth AI",
+    "commands": {
+     "hearth-ai": "hearth-ai"
+    },
+    "menu": {
+     "hearth-ai.desktop": "[Desktop Entry]\nType=Application\nName=Hearth AI\nComment=Ithil, the AI that lives on your PC\nExec=/usr/bin/hearth-ai %U\nIcon=hearth-ai\nCategories=Utility;\nStartupWMClass=Hearth AI\nTerminal=false\n"
+    }
+   }
+  }
+ ]
+}

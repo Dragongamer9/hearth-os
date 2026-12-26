@@ -208,7 +208,29 @@ pub fn add(etc: &Path, new: &New) -> Result<Person, String> {
     write_whole(&etc.join("shadow"), &shadow, 0o600).map_err(|e| e.to_string())?;
     write_whole(&etc.join("group"), &(lines.join("\n") + "\n"), 0o644).map_err(|e| e.to_string())?;
     write_whole(&etc.join("passwd"), &passwd, 0o644).map_err(|e| e.to_string())?;
+    sub_ids(etc);
     lookup_in(etc, &new.name).ok_or_else(|| "the account wasn't there after making it".into())
+}
+
+/// A range of numbers of their own for every person (/etc/subuid, /etc/subgid): what's inside a container (Podman) counts as
+/// somebody there without being anybody here. Lines that are there stay as they are.
+pub fn sub_ids(etc: &Path) {
+    for file in ["subuid", "subgid"] {
+        let old = text(etc, file);
+        let has = |n: &str, uid: u32| old.lines().any(|l| l.split(':').next().is_some_and(|x| x == n || x == uid.to_string()));
+        let mut next = old.lines().filter_map(|l| { let mut f = l.split(':').skip(1); Some(f.next()?.parse::<u64>().ok()? + f.next()?.parse::<u64>().ok()?) }).max().unwrap_or(0).max(524_288);
+        let mut new = old.clone();
+        if !new.is_empty() && !new.ends_with('\n') {
+            new.push('\n');
+        }
+        for p in people(etc).iter().filter(|p| !has(&p.name, p.uid)) {
+            new.push_str(&format!("{}:{next}:65536\n", p.name));
+            next += 65536;
+        }
+        if new != old {
+            let _ = write_whole(&etc.join(file), &new, 0o644);
+        }
+    }
 }
 
 /// How signing in goes (/etc/hearth/signin.json, the installer's and the first start's choice).
@@ -235,7 +257,11 @@ pub fn sign_in(etc: &Path) -> Option<SignIn> {
     })
 }
 
-/// Keeps the choice; anything else in the file stays, and the one before is kept as .bak.
+/// Where Settings and the desktop look for the same choice: there while the login screen asks.
+pub const ASKS: &str = "nimbus/no-autologin";
+
+/// Keeps the choice; anything else in the file stays, and the one before is kept as .bak. The mark Settings' switch reads
+/// says the same, so it shows what was picked when the account was made.
 pub fn set_sign_in(etc: &Path, s: &SignIn) -> std::io::Result<()> {
     let f = etc.join(SIGN_IN);
     std::fs::create_dir_all(etc.join("hearth"))?;
@@ -246,7 +272,19 @@ pub fn set_sign_in(etc: &Path, s: &SignIn) -> std::io::Result<()> {
     }
     v["mode"] = s.mode.clone().into();
     v["user"] = s.user.clone().into();
-    write_whole(&f, &format!("{v}\n"), 0o644)
+    write_whole(&f, &format!("{v}\n"), 0o644)?;
+    let mark = etc.join(ASKS);
+    if s.mode == "auto" {
+        match std::fs::remove_file(&mark) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    } else if mark.exists() {
+        Ok(())
+    } else {
+        std::fs::create_dir_all(etc.join("nimbus"))?;
+        write_whole(&mark, "", 0o644)
+    }
 }
 
 /// Who signs in by themselves when the PC starts, if anyone.
@@ -311,6 +349,13 @@ mod tests {
         assert_eq!(std::fs::read_to_string(d.join("group")).unwrap(), "wheel:x:10:sam\nseat:x:45:greeter,sam\nvideo:x:44:sam\nsam:x:1000:\n");
         assert!(!std::fs::read_to_string(d.join("shadow")).unwrap().contains("hearth"));
         assert!(!std::fs::read_to_string(d.join("passwd")).unwrap().contains("hearth"));
+        // numbers of their own for containers: everybody different ones, and never changed once they're there
+        assert_eq!(std::fs::read_to_string(d.join("subuid")).unwrap(), "sam:524288:65536\n");
+        add(&d, &New { name: "kim".into(), ..Default::default() }).unwrap();
+        assert_eq!(std::fs::read_to_string(d.join("subgid")).unwrap(), "sam:524288:65536\nkim:589824:65536\n");
+        std::fs::write(d.join("subuid"), "sam:100000:65536").unwrap();
+        sub_ids(&d);
+        assert_eq!(std::fs::read_to_string(d.join("subuid")).unwrap(), "sam:100000:65536\nkim:524288:65536\n");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -330,10 +375,16 @@ mod tests {
         add(&d, &New { name: "chris".into(), ..Default::default() }).unwrap();
         set("auto", "chris");
         assert_eq!(auto_sign_in(&d).unwrap().name, "chris");
+        assert!(!d.join(ASKS).exists());
         set("auto", "nobody-here");
         assert_eq!(auto_sign_in(&d), None);
         set("auto", "root");
         assert_eq!(auto_sign_in(&d), None, "never the system's own accounts");
+        set("start", "chris");
+        assert!(d.join(ASKS).exists(), "Settings' switch says it asks");
+        set("auto", "chris");
+        assert!(!d.join(ASKS).exists());
+        set("auto", "root");
         set("start", "chris");
         assert_eq!(auto_sign_in(&d), None);
         // a broken file: the one before it (never a guess that lets someone in)

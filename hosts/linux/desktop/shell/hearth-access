@@ -272,11 +272,23 @@ def gsettings(schema, key, value):
         run(['gsettings', 'set', schema, key, value])
 
 
+def picked_pointer():
+    """The pointer's size picked in Settings › Fonts, cursor & icons (hearth-lookset's file), 24 when none was: this runs at every
+    sign-in, and put a picked size back to 24 for GTK's apps."""
+    path = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config'), 'nimbus', 'fonts-cursor-icons.json')
+    try:
+        with open(path) as f:
+            n = json.load(f).get('cursorSize')
+    except (OSError, ValueError, AttributeError):
+        return 24
+    return int(n) if isinstance(n, (int, float)) and 8 <= n <= 256 else 24
+
+
 def apply_desktop_look(s):
     """What running GTK apps can pick up now: text size and the screen-reader switch (gsettings, through the portal)."""
     gsettings('org.gnome.desktop.interface', 'text-scaling-factor', '%.2f' % s['textScale'])
     gsettings('org.gnome.desktop.a11y.interface', 'high-contrast', 'true' if s['highContrast'] else 'false')
-    gsettings('org.gnome.desktop.interface', 'cursor-size', '48' if s['largePointer'] else '24')
+    gsettings('org.gnome.desktop.interface', 'cursor-size', str(48 if s['largePointer'] else picked_pointer()))
 
 
 # ---------------------------------------------------------------------- colour filters
@@ -585,6 +597,8 @@ def available():
         'kwinVersion': '.'.join(map(str, kv)) if kv else '',
         'kwinFilters': kwin_filters(kv),
         'orca': bool(shutil.which('orca')),
+        # Hearth from scratch: the reader of that name is Hearth's own (hearth-handy).
+        'ownReader': os.path.basename(os.path.realpath(shutil.which('orca') or '')).startswith('hearth'),
         'wtype': bool(shutil.which('wtype')),
         'gamma': bool(gamma_tool()),
         'xprop': bool(shutil.which('xprop')),

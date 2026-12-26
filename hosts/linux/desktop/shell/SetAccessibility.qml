@@ -173,8 +173,8 @@ SetPage {
     // ------------------------------------------------ screen reader
     SetHeader { text: "Screen reader" }
     SetSwitch {
-        icon: "vol"; title: "Screen reader (Orca)"
-        sub: !page.st ? "Checking…" : !page.av.orca ? "Orca isn't installed" : "Reads out what's on the screen and what you type. Super+Alt+S turns it on or off"
+        icon: "vol"; title: page.av.ownReader ? "Screen reader" : "Screen reader (Orca)"
+        sub: !page.st ? "Checking…" : !page.av.orca ? "Orca isn't installed" : page.av.ownReader ? "Reads out the desktop, the browser and what you type; Hearth's own apps, like this one, are still silent. Super+Alt+S turns it on or off" : "Reads out what's on the screen and what you type. Super+Alt+S turns it on or off"
         checked: !!page.s.screenReader
         onToggled: v => page.change({ screenReader: v }, true)
     }

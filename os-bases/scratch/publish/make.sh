@@ -8,7 +8,8 @@ set -euo pipefail
 what="$1" ver="$2" out="$3" url="$4" send="$5" list="$6"; here="$(cd "$(dirname "$0")" && pwd)"; t="$(mktemp -d -p "${TMP_AT:-.}")"; trap 'rm -rf "$t"' EXIT
 IFS='|' read -ra notes <<<"${7:-}"
 if [ "$what" = system ]; then
-  sudo mksquashfs "$out/root" "$t/system.sqfs" -all-root -comp "${COMP:-xz}" -noappend -quiet && sudo chown "$(id -u)" "$t/system.sqfs"
+  . "$here/../pack.sh"
+  sudo mksquashfs "$out/root" "$t/system.sqfs" -all-root "${squash[@]}" -noappend -quiet && sudo chown "$(id -u)" "$t/system.sqfs"
   u=-; [ -f "$out/ucode.img" ] && u="$out/ucode.img"
   python3 "$here/publish.py" system "$ver" "$t/system.sqfs" "$out/bzImage" "$u" "$url" "$send" "${notes[@]}"
 else

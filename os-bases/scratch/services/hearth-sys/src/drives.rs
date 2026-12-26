@@ -988,6 +988,22 @@ impl HearthSystem {
         let max: u32 = store::read(&d.join("max_brightness")).parse().map_err(|_| fdo::Error::InvalidArgs("there's no such light".into()))?;
         std::fs::write(d.join("brightness"), value.min(max).to_string()).map_err(failed)
     }
+    /// A Thunderbolt or USB4 device: "once", "always" or "forget" (plugged.rs).
+    async fn thunderbolt(&self, uuid: String, how: String, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
+        if !["once", "always", "forget"].contains(&how.as_str()) {
+            return Err(fdo::Error::InvalidArgs("once, always or forget".into()));
+        }
+        auth::check(conn, &hdr, "fun.hearth.System1.thunderbolt", true, false).await?;
+        crate::plugged::thunderbolt(&uuid, &how).map_err(fdo::Error::Failed)
+    }
+    /// A USB device: "block", "once" or "always" (plugged.rs).
+    async fn usb(&self, path: String, how: String, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
+        if !["block", "once", "always"].contains(&how.as_str()) {
+            return Err(fdo::Error::InvalidArgs("block, once or always".into()));
+        }
+        auth::check(conn, &hdr, "fun.hearth.System1.usb", true, false).await?;
+        crate::plugged::usb(&path, &how).map_err(fdo::Error::Failed)
+    }
 }
 
 

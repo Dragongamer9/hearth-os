@@ -107,6 +107,6 @@ Started in 1.11 with parts left out; finished in 1.12. Every part of every pictu
 - [x] Swap & settings — hosts/linux/desktop/shell/TaskManagerView.qml: "memory: \"Swap & settings\""
 - [x] Swap & settings: "Starts freeing below" with "then frees up to the target" — hosts/linux/desktop/shell/MemorySettings.qml: "title: \"Starts freeing below\"; sub: \"then frees up to the target\""
 - [x] Swap & settings: Target with Custom — hosts/linux/desktop/shell/MemorySettings.qml: "[\"custom\", \"Custom\"]"
-- [x] Swap & settings: Drive swap file Size "on C: (/var/swap) · hibernation needs at least your memory size" — hosts/linux/desktop/shell/MemorySettings.qml: "on C: (/var/swap) · hibernation needs at least your memory size"
+- [x] Swap & settings: Drive swap file Size "on C: (/var/swap) · hibernation needs at least your memory size" — hosts/linux/desktop/shell/MemorySettings.qml: "hibernation needs at least your memory size · "
 - [x] Swap & settings: Hibernation (works on this laptop · last checked, ready) — hosts/linux/desktop/shell/MemorySettings.qml: "works on this laptop · last checked "
 - [x] Swap & settings: Never close with + Add — hosts/linux/desktop/shell/MemorySettings.qml: "// + Add (1.12, mockup task-manager-swap-settings): any program, by its name"

@@ -2,12 +2,13 @@
 """An ordinary day on the desktop, one part of it at a time, in a virtual PC (tests.d/34-qt-day.sh): a mouse, a keyboard, and
 pictures to look at (hearth-scratch-day-PART-*.png). use.py goes over Mantel itself; this is what people do with a PC.
 
-  day.py OUT DATA_DISK STICK files|work|looks|people|sleep
+  day.py OUT DATA_DISK STICK files|work|looks|people|sleep|store|store-parts|store-bad|store-server|store-claude
 
 files   copy, undo, trash and back, a zip, a USB stick put in and taken out, an AppImage
 work    a page written, saved and printed, the web, screenshots, the network's cable, an app from the Hearth Store (a Flatpak)
 looks   light and dark, with Hearth's own windows and somebody else's; 100 to 200 percent
-people  a slip at the lock screen and the right password straight after, sleep, a second person"""
+people  a slip at the lock screen and the right password straight after, sleep, a second person
+store, store-parts, store-bad, store-server   the Hearth Store's items (store_day.py)"""
 import os
 import random
 import re
@@ -24,8 +25,24 @@ PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(10))
 ME, HOME = 'chris', '/home/chris'
 SHOT = 0
 os.makedirs('pages', exist_ok=True)
-pc = Hand('day-' + PART, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz',
-                          '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+
+
+def start(tag, more=None):
+    """The PC turned on. more: a packed folder laid over its system.
+    (DAY_VARS in the environment: DISK is a whole Hearth drive, started from by its firmware as a real PC is, with its settings in that file)"""
+    first = OUT + '/initramfs.cpio.gz'
+    if more:
+        with open('first.gz', 'wb') as f:
+            for p in (first, more):
+                f.write(open(p, 'rb').read())
+        first = 'first.gz'
+    boot = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + os.environ['DAY_VARS']] if os.environ.get('DAY_VARS') else [
+        '-kernel', OUT + '/bzImage', '-initrd', first, '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1']
+    return Hand(tag, (['-no-reboot'] if PART.startswith('store') and not os.environ.get('DAY_VARS') else []) + ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x'] + boot,
+                [DISK] + [d for d in os.environ.get('DAY_MORE', '').split() if d])
+
+
+pc = start('day-' + PART)
 
 
 def check(what, good, more=''):
@@ -693,29 +710,52 @@ def sleep():
 
 
 # ================================================================ the start of the day
-if not check('it starts', pc.listen()) or not check('the first start\'s page', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
-    print(open('console-day-%s.log' % PART, errors='replace').read()[-5000:])
+def begin(slowly=False):
+    """The first start's page filled in, to a desktop with nothing on it. slowly: a picture of each step."""
+    if not check('it starts', pc.listen()) or not check('the first start\'s page', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+        print(open('console-day-%s.log' % PART, errors='replace').read()[-5000:])
+        finish()
+    time.sleep(4)
+    step = (lambda name: (time.sleep(1), shot('signup-' + name))) if slowly else (lambda name: None)
+    step('page')
+    pc.type('Chris Test')
+    step('name')
+    pc.key('ret', 'ret')
+    step('next')
+    pc.type(PASSWORD)
+    pc.key('ret')
+    pc.type(PASSWORD)
+    step('password')
+    pc.key('ret')
+    if slowly:
+        time.sleep(1.5)
+        shot('signup-going')
+    if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
+        shot('nothing')
+        finish()
+    time.sleep(10)
+    shot('desktop')
+    pc.take_mouse()
+    pc.point(pc.w / 2, pc.h / 2)
+    answered()
+    windows_closed()
+
+
+def go(parts):
+    begin()
+    try:
+        parts[PART]()
+    except Exception as e:      # (what was found so far is still said)
+        import traceback
+        traceback.print_exc()
+        check('the test itself', False, repr(e))
     finish()
-time.sleep(4)
-pc.type('Chris Test')
-pc.key('ret', 'ret')
-pc.type(PASSWORD)
-pc.key('ret')
-pc.type(PASSWORD)
-pc.key('ret')
-if not check('the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
-    shot('nothing')
-    finish()
-time.sleep(10)
-shot('desktop')
-pc.take_mouse()
-pc.point(pc.w / 2, pc.h / 2)
-answered()
-windows_closed()
-try:
-    {'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep}[PART]()
-except Exception as e:      # (what was found so far is still said)
-    import traceback
-    traceback.print_exc()
-    check('the test itself', False, repr(e))
-finish()
+
+
+def stores():
+    import store_day
+    store_day.run(sys.modules['__main__'])
+
+
+if __name__ == '__main__':
+    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep, **{p: stores for p in ('store', 'store-claude', 'store-parts', 'store-bad', 'store-server')}})

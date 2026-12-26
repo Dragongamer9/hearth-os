@@ -5,14 +5,17 @@
 # files, settings, apps, Wi-Fi, how they sign in.   77-updates-whole.sh OUT
 # (hearthos.fun is a server on this machine with a certificate made here; nothing is published, and no real key is near this.)
 . "$(dirname "$0")/../install/vm.sh"
-test_system
+# (the older one is packed with xz, as every Hearth from scratch was until Dec 26, 2026; the newer one as they are now)
+TEST_PACK="-comp xz" test_system; . "$here/pack.sh"
 older="$w/system.sqfs"; base=(mksquashfs "$out/root")
-more=(-all-root -comp zstd -Xcompression-level 3 -noappend -quiet -p "usr/share/hearth/store/catalog-key.pub f 644 0 0 cat $w/key.pub")
+more=(-all-root "${squash[@]}" -noappend -quiet -p "usr/share/hearth/store/catalog-key.pub f 644 0 0 cat $w/key.pub")
 # The newer system: it says so, brings a system account and a setting of its own, and another standard for something the person changed.
 cp "$out/root/etc/passwd" "$w/passwd" 2>/dev/null || sudo cp "$out/root/etc/passwd" "$w/passwd"; echo 'newservice:x:490:490:New:/:/bin/false' >> "$w/passwd"
 rm -f "$w/newer.sqfs"
 "${base[@]}" "$w/newer.sqfs" "${more[@]}" -p "usr/share/hearth/which f 644 0 0 echo newer" -p "etc/passwd f 644 0 0 cat $w/passwd" -p "etc/new-setting f 644 0 0 echo new" -p "etc/motd f 644 0 0 echo newer-standard" \
   -wildcards -e usr/share/hearth/store/catalog-key.pub -e etc/passwd -e etc/motd -e 'usr/share/hearth/layers/*'
+packed_as() { od -An -tu2 -j20 -N2 "$1" | tr -d " "; }     # (4: xz, 6: zstd)
+[ "$(packed_as "$older") $(packed_as "$w/newer.sqfs")" = "4 6" ] || fail "this has to go from a system packed with xz to one packed with zstd, and back"
 # One that can't start: its first program ends at once.
 rm -rf "${w:?}/part" "${w:?}/dead.sqfs"; mkdir -p "$w/part"/{proc,sys,dev,run,etc,usr,home,data,tmp,boot/efi}; printf 'int main(void){return 1;}' > "$w/bad.c"; musl-gcc -static -o "$w/part/init" "$w/bad.c"
 head -c 30000000 /dev/urandom > "$w/part/usr/filler"; mksquashfs "$w/part" "$w/dead.sqfs" -all-root -noappend -quiet
@@ -22,7 +25,7 @@ rm -rf "${w:?}/part"; mkdir -p "$w/part/usr/share/hearth"; echo two > "$w/part/u
 web="$w/web"; rm -rf "${web:?}"; mkdir -p "$web/store" "$web/f"
 url=https://hearthos.fun/f
 make() { python3 "$here/publish/publish.py" "$@" || fail "publish.py $1"; }
-PIECE_MB=700 make system 2 "$w/newer.sqfs" "$out/bzImage" "$( [ -f "$out/ucode.img" ] && echo "$out/ucode.img" || echo - )" $url/newer "$web/f/newer" "It's newer"
+PIECE_MB=400 make system 2 "$w/newer.sqfs" "$out/bzImage" "$( [ -f "$out/ucode.img" ] && echo "$out/ucode.img" || echo - )" $url/newer "$web/f/newer" "It's newer"
 make system 3 "$w/dead.sqfs" "$out/bzImage" - $url/dead "$web/f/dead"; make part test-part 2 "$w/store/test-part-2.sqfs" $url/part "$web/f/part"
 list() { # NAME ENTRY...: a signed list
   echo '{"serial": 1, "apps": [{"id": "a", "name": "A"}]}' > "$web/store/$1"; make add "$web/store/$1" "${@:2}"

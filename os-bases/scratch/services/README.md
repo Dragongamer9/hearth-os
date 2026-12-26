@@ -12,6 +12,9 @@ drives, the firewall. `*.service` are what hearth-init starts; `user/*.service` 
   power-profiles-daemon's two, RealtimeKit1, and UDisks2 (below). It's also timedatectl, localectl, hostnamectl, powerprofilesctl,
   brightnessctl, udisksctl, busctl, ufw, and the parts of resolvectl and avahi-browse Hearth calls. Choices are kept in `/etc` (time zone, name, language, keyboard: the installer
   writes the same files) and `/var/lib/hearth/system`, both on the data partition.
+- **Power modes**: nothing is written until somebody picks one (or a program asks for one while it runs; what was there comes back after).
+  Until then the PC's own is what's shown.
+- **Time**: ntp-daemon (ntpd-rs, signed time). From the USB stick hearth-sys asks for the time itself and sets only the running clock.
 - **Firewall**: the kernel's nftables, on from the first start; only Hearth Link is let in, and only from the home network.
 - **Drives** (`hearth-sys/src/drives.rs`, `format.rs`, `smart.rs`; opened by hearth-drives): a stick opens by itself and belongs to who's
   signed in. Hearth Disks formats (FAT32, exFAT, NTFS, ext4, Btrfs), renames, checks and erases: a stick or card without a password, an
@@ -28,5 +31,4 @@ drives, the firewall. `*.service` are what hearth-init starts; `user/*.service` 
   license (Fraunhofer's fdk-aac) isn't compatible with the GPL.
 - **Not a program, taken as it comes**: Mozilla's list of certificate authorities, as curl.se packs it.
 - **Left out**: thermald (the processor and firmware protect themselves; it's for a few older Intel laptops), firmware updates
-  (fwupd: begun on the branch hearth/scratch-firmware), changing a partition's size, a drive's own long self-test, printers that only work by a USB cable and
-  need a driver or `ipp-usb`, PostScript-only printers, sharing this PC's printer.
+  (fwupd: begun on the branch hearth/scratch-firmware), changing a partition's size, a drive's own long self-test, printers that need a driver of their maker's, sharing this PC's printer.

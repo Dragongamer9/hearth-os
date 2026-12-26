@@ -31,8 +31,10 @@ pub fn latest(e: &catalog::Entry, test: bool) -> Result<Option<Rel>, Fail> {
         }
         None => match net::fetch(&release::api_url(e, test), 2_000_000, 20) {
             Ok(b) => serde_json::from_slice(&b).map_err(|_| Fail::Other("GitHub's answer couldn't be read".into()))?,
-            Err(Fail::Missing) => return Ok(None),
-            Err(x) => return Err(x),
+            Err(Fail::Offline) => return Err(Fail::Offline),
+            // GitHub answers a home's (or a dorm's) 61st question in an hour with a no, which looks like "there's none": asked
+            // again the way a browser asks, which has no such limit.
+            Err(x) => return from_site(e).unwrap_or(Err(match x { Fail::Missing => Fail::Other("GitHub didn't say".into()), x => x })),
         },
     };
     let Some(mut r) = release::pick(e, &answer, test) else { return Ok(None) };
@@ -42,6 +44,18 @@ pub fn latest(e: &catalog::Entry, test: bool) -> Result<Option<Rel>, Fail> {
         }
     }
     Ok(Some(r))
+}
+
+/// The newest release off its web page: its tag (where "latest" leads), its checksums' list, the file's size. No notes.
+/// None: the page didn't answer; Ok(None): there's no release.
+fn from_site(e: &catalog::Entry) -> Option<Result<Option<Rel>, Fail>> {
+    let to = net::run_short(20, &["curl", "-sS", "-o", "/dev/null", "-w", "%{redirect_url}", &format!("https://github.com/{}/releases/latest", e.github)])?;
+    let Some(tag) = to.trim().split_once("/releases/tag/").map(|(_, t)| t.to_string()) else { return (!to.trim().is_empty()).then_some(Ok(None)) };
+    let base = format!("https://github.com/{}/releases/download/{tag}", e.github);
+    let sums = String::from_utf8_lossy(&net::fetch(&format!("{base}/{}", e.sums), 64_000, 20).ok()?).to_string();
+    let Some(mut r) = release::from_sums(e, &tag, &sums) else { return Some(Ok(None)) };
+    r.size = net::run_short(20, &["curl", "-sSIL", "-o", "/dev/null", "-w", "%header{content-length}", &r.url]).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+    Some(Ok(Some(r)))
 }
 
 /// Every app's newest release, merged into what was seen before (an app that couldn't be asked keeps what was seen).
@@ -55,6 +69,8 @@ pub fn check_all(cat: &Catalog, test: bool) -> Seen {
         }
         asked += 1;
         match latest(e, test) {
+            // (off the web page there are no notes: the same version seen before, with them, stays)
+            Ok(Some(r)) if r.notes.is_empty() && seen.rel_of(e).is_some_and(|o| o.version == r.version && o.sha256 == r.sha256) => {}
             Ok(Some(r)) => {
                 seen.put(e, &r);
             }
@@ -75,13 +91,18 @@ pub fn check_all(cat: &Catalog, test: bool) -> Seen {
 /// The signed list from hearthos.fun, kept when it's the owner's and newer (catalog::accept_refresh). Asked only when
 /// the image has the key. True: a newer list is in use from now on.
 pub fn refresh_catalog(cat: &Catalog) -> bool {
+    ask_catalog(cat).unwrap_or(false)
+}
+
+/// The same; None: nobody answered (so what's here may be old).
+pub fn ask_catalog(cat: &Catalog) -> Option<bool> {
     if crate::paths::fixture().is_some() {
-        return false;
+        return Some(false);
     }
-    let Some(key) = catalog::built_in_key(&crate::paths::signing_key()) else { return false };
-    let Ok(text) = net::fetch(CATALOG_URL, 1_000_000, 20) else { return false };
-    let Ok(sig) = net::fetch(&format!("{CATALOG_URL}.sig"), 1_000, 20) else { return false };
-    catalog::accept_refresh(&key, &text, &String::from_utf8_lossy(&sig), cat.serial).unwrap_or(false)
+    let Some(key) = catalog::built_in_key(&crate::paths::signing_key()) else { return Some(false) };
+    let text = net::fetch(CATALOG_URL, 1_000_000, 20).ok()?;
+    let sig = net::fetch(&format!("{CATALOG_URL}.sig"), 1_000, 20).ok()?;
+    Some(catalog::accept_refresh(&key, &text, &String::from_utf8_lossy(&sig), cat.serial).unwrap_or(false))
 }
 
 /// Updates ready to tell about: (app name, version, updates itself).
@@ -141,6 +162,9 @@ pub fn daily() -> i32 {
             // (never system parts: they ask for the admin password, so only when you press Update)
             let Some(p) = e.part.as_ref().filter(|p| !p.system) else { continue };
             // A Store app (not in this Hearth OS) only updates once you've got it: never installed by itself.
+            if !e.cant.is_empty() {
+                continue; // (it can't work on this Hearth: nothing to tell about)
+            }
             let store = e.kind == crate::catalog::Kind::Store;
             let have = crate::parts::have(&p.id);
             let up = if store { crate::parts::store_offer(p, have.as_ref(), &hearth) } else { crate::parts::offer(p, have.as_ref(), &hearth) };

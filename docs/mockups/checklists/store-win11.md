@@ -23,7 +23,7 @@ Release: next
 ## 2. Apps
 - [x] Filter pills (All, AI, Gaming, Devices, Tools, Fun) and Sort — hosts/hearth-ui/apps/store/src/w11.rs: "\"Sort: Name\""
 - [x] A collection banner (Your AI team, on your own PC) — hosts/hearth-ui/apps/store/src/w11.rs: "YOUR AI TEAM, ON YOUR OWN PC"
-- [x] Every app as a card with Get / Open / Update / Built in / Coming — hosts/hearth-ui/apps/store/src/w11.rs: "State::Coming => chip(&p, \"Coming\", Chip::Coming)"
+- [x] Every app as a card with Get / Open / Update / Built in / Coming — hosts/hearth-ui/apps/store/src/w11.rs: "State::Coming => chip(&p, view::coming_word(e), Chip::Coming)"
 - [x] Looking for other apps? Open App store (Flathub's, in Settings) — hosts/hearth-ui/apps/store/src/w11.rs: "Looking for other apps?"
 
 ## 3. An app's page

@@ -178,7 +178,24 @@ def menu():
         code, text = run(['gio', 'info', '-a', 'standard::content-type', '/tmp/kinds/' + name], 20)
         if kind not in text:
             wrong.append('%s is seen as %s' % (name, last(text, 1)))
+        # ... and by xdg-open, which other people's programs open a file with (it did nothing at all without this)
+        code, text = run(['xdg-mime', 'query', 'filetype', '/tmp/kinds/' + name], 20, env=person_env(XDG_CURRENT_DESKTOP='Nimbus:wlroots'))
+        if text.strip() != kind:
+            wrong.append('xdg-open sees %s as %s' % (name, last(text, 1) or 'nothing'))
     say(not wrong, 'file kinds', '; '.join(wrong) or 'known by name and by what is inside')
+    # One program opening another with a file, by GLib's way (gtk-launch, "Open with", a browser's downloads): the app gets that very file.
+    apps, got = HOME + '/.local/share/applications', '/tmp/kinds/opened'
+    os.chmod('/tmp/kinds', 0o1777)      # (made by root, above: the person writes here now)
+    run(['sh', '-c', 'mkdir -p "$1" && printf "[Desktop Entry]\\nType=Application\\nName=Check\\nExec=cp %%f ' + got + '\\n" > "$1/hearth-check.desktop"', '-', apps], 20, person=True)
+    code, text = run(['gio', 'launch', apps + '/hearth-check.desktop', '/tmp/kinds/b.txt'], 20, person=True)
+    said = ''
+    for _ in range(30):
+        said = open(got).read() if os.path.exists(got) else ''
+        if said:
+            break
+        time.sleep(0.1)
+    say(said == 'hello', 'opening an app from a program, with a file', last(text) or ('the app got the file' if said == 'hello' else 'the app got %r' % said))
+    run(['rm', '-f', apps + '/hearth-check.desktop'], 20, person=True)
 
 
 def media():

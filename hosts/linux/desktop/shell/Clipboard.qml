@@ -40,7 +40,8 @@ Scope {
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("hearth-clipboard").toString().replace(/^file:\/\//, ""))
     ExtrasPal { id: pal }
 
-    function open() { shown = true; current = items.length ? 0 : -1; column = 0; confirmClear = false; sheet = ""; now = Date.now() / 1000; refresh(); }
+    property bool fresh: false            // just opened, nothing moved yet: the newest is the lit one as soon as the list is read
+    function open() { shown = true; fresh = true; current = items.length ? 0 : -1; column = 0; confirmClear = false; sheet = ""; now = Date.now() / 1000; refresh(); }
     function close() { shown = false; }
     function toggle() { shown ? close() : open(); }
     onShownChanged: SettingsNav.clipShown = shown
@@ -131,6 +132,9 @@ Scope {
                 } catch (e) { cb.items = []; }
                 // The item you just pinned or unpinned stays selected where it moved to.
                 if (cb.keepId !== "") { const k = cb.items.findIndex(x => x.id === cb.keepId); if (k >= 0) cb.current = k; cb.keepId = ""; }
+                // (it opened on the switch until the list came: Enter then turned the history off instead of pasting)
+                if (cb.fresh && cb.current < 0 && cb.items.length) cb.current = 0;
+                cb.fresh = false;
                 if (cb.current >= cb.items.length) cb.current = cb.items.length - 1;
             }
         }

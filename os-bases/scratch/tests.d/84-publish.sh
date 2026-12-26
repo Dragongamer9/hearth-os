@@ -8,7 +8,7 @@ web="$w/dry" at=/Dragongamer9/hearth-os/releases/download; rm -rf "${web:?}"; mk
 repo="$here/../.."; (cd "$repo" && git fetch -q --depth=1 origin store && git show FETCH_HEAD:catalog.json) > "$web/store/catalog.json" || fail "the Store's list of today"
 was="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["apps"]), d["serial"])' "$web/store/catalog.json")"
 for x in system hearth-boot; do
-  TMP_AT="$w" COMP=zstd PIECE_MB=900 "$here/publish/make.sh" $x dry-2 "$out" "https://github.com$at/scratch-$x-dry-2" "$web/files/scratch-$x-dry-2" "$web/store/catalog.json" "A dry run|Of $x" || fail "making $x ready"; done
+  TMP_AT="$w" PIECE_MB=900 "$here/publish/make.sh" $x dry-2 "$out" "https://github.com$at/scratch-$x-dry-2" "$web/files/scratch-$x-dry-2" "$web/store/catalog.json" "A dry run|Of $x" || fail "making $x ready"; done
 python3 - "$web/store/catalog.json" $was <<'P' || fail "the list isn't today's with two things more"
 import json, sys
 d = json.load(open(sys.argv[1])); assert len(d['apps']) == int(sys.argv[2]) and d['serial'] == int(sys.argv[3]) + 2

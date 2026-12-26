@@ -660,6 +660,10 @@ def cmd_run_greetd():
 
 # ------------------------------------------------------------------ Settings
 def cmd_status():
+    if not any(os.path.exists(P(d + '/sddm')) for d in ('/usr/bin', '/usr/sbin')):
+        # No SDDM (Hearth from scratch, where Hearth's login screen is the only one): nothing to choose between, and Settings
+        # leaves the choice out, instead of saying it's off while it's what you signed in with.
+        return 3
     st = read_json(STATE)
     mode = read_json(MODE)
     problem = requirements()

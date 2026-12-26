@@ -46,8 +46,8 @@ SetPage {
         }
         SetRow {
             visible: !!page.st && page.st.usbguard.running
-            interactive: false; chevron: false; icon: "shield"; title: "USBGuard is on"
-            sub: "A device it blocks asks you first: Allow once or Allow always below"
+            interactive: false; chevron: false; icon: "shield"; title: page.st && page.st.usbguard.own ? "Block a device you don't trust" : "USBGuard is on"
+            sub: page.st && page.st.usbguard.own ? "It stays blocked, also when it's plugged in again, until you allow it. Nothing is blocked by itself" : "A device it blocks asks you first: Allow once or Allow always below"
         }
     }
     SetCardGroup {
