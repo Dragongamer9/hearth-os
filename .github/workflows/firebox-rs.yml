@@ -8,7 +8,8 @@ name: Firebox in Rust
 on:
   push:
     branches: ['hearth/rust-firebox']
-    paths: ['hosts/firebox-rs/**', '.github/workflows/firebox-rs.yml', '.github/scripts/firebox-rs-*']
+    # only the program itself: when just the test changed, start it by hand with "built" (no new build)
+    paths: ['hosts/firebox-rs/**']
   workflow_dispatch:
     inputs:
       built: { description: "Use the Firebox in Rust this earlier run built (its run id), when only a test changed", default: "" }
@@ -112,7 +113,9 @@ jobs:
             -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/hosts/firebox/hearth:/demos:ro" --user root --entrypoint python3 \
             ghcr.io/dragongamer9/hearth-peppermint:testing -B /scripts/firebox-rs-test.py /shots; code=$?
           sudo chown -R "$(id -u)" shots
-          echo "::notice title=Side by side::$(tail -1 shots/results.txt)"
+          tail -2 shots/results.txt | while read -r l; do echo "::notice title=Side by side::${l:0:900}"; done
+          bad=$(find shots -name '*.png' -size -2 | wc -l); all=$(find shots -name '*.png' | wc -l)
+          [ "$bad" = 0 ] && [ "$all" -gt 0 ] || { echo "::error title=Pictures::$bad of $all picture files are empty"; code=1; }
           grep '^FAIL' shots/results.txt | head -9 | while read -r l; do echo "::error title=Side by side::$l"; done
           exit $code
       - name: Publish the pictures to a branch

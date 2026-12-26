@@ -7,8 +7,10 @@ order, what each offers, and the pictures compared. Run inside Hearth OS's image
 
 OUT gets results.txt ("ok NAME: what" and "FAIL NAME: what"; the last line is the count), states.json (all that was
 measured on both), and the pictures: NAME-today.png, NAME-rust.png.
-Nothing is told apart by hand here: today's Firebox is the answer sheet, and a check passes only when the Rust one does
-the same. A step today's itself can't do is a FAIL too ("today's didn't answer"), never a pass.
+Today's Firebox is the answer sheet, and a check passes only when the Rust one does the same. What isn't a comparison
+is never counted as one: "both sides showed nothing" is a "left out" line, starting and ending are "run" lines. A
+picture that's missing, empty or (nearly) one color is a FAIL of its own on the side it happened: there's a wallpaper
+of many colors behind everything, so no true picture is ever blank.
 """
 import json
 import os
@@ -189,6 +191,10 @@ class Picture:
             x1, y1, x2, y2 = min(x1, a // 3), min(y1, y), max(x2, z // 3), y
         return [x1, y1, x2 - x1 + 1, y2 - y1 + 1] if x2 >= 0 else None
 
+    def blank(self):
+        """Fewer than 16 colors on a grid over the whole picture: nothing was drawn"""
+        return len({self.at(x, y) for y in range(4, self.h, 24) for x in range(4, self.w, 24)}) < 16
+
     def save_png(self, path):
         line = self.w * 3
         rows = b''.join(b'\0' + self.px[y * line:(y + 1) * line] for y in range(self.h))
@@ -233,8 +239,10 @@ class Side:
         conf = conf or CONF
         ways = [None]
         if self.name == 'today':
+            # headless first, as the Rust one is; its wlroots still needs a card to get memory for pictures from. The
+            # card's own screen only when that doesn't come up, and the results say so.
             cards = ['/dev/dri/' + n for n in sorted(os.listdir('/dev/dri')) if n.startswith('card')] if os.path.isdir('/dev/dri') else []
-            ways = [self.how] if self.how is not None else cards + ['']
+            ways = [self.how] if self.how is not None else ['headless:' + c for c in cards] + ['headless:'] + ['drm:' + c for c in cards]
         for how in ways:
             if self._start(how, conf, size):
                 self.how = how
@@ -249,7 +257,11 @@ class Side:
         e = dict(self.env)
         if self.name == 'today':
             cmd = ['/fb/firebox', '-V', '-C', conf]
-            e.update(dict(WLR_BACKENDS='drm', WLR_DRM_DEVICES=how) if how else dict(WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='1'))
+            kind, card = how.split(':', 1)
+            if kind == 'drm':
+                e.update(WLR_BACKENDS='drm', WLR_DRM_DEVICES=card)
+            else:
+                e.update(WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='1', **({'WLR_RENDER_DRM_DEVICE': card} if card else {}))
         else:
             cmd = ['/fb/firebox-rs', '--headless', '--size', '%dx%d' % size, '-C', conf]
         self.log = open('%s/%s.log' % (OUT, self.name), 'a')
@@ -281,12 +293,30 @@ class Side:
             else:
                 return False
         time.sleep(0.5)
-        return self.alive()
+        return self.alive() and self.backdrop(size)
+
+    def backdrop(self, size):
+        """The wallpaper, and a real picture of it, before anything is tried"""
+        self.wallpaper = subprocess.Popen(['quickshell', '-p', HERE + '/firebox-rs-backdrop'], env=dict(self.env, QT_QUICK_BACKEND='software'),
+                                          stdout=self.log, stderr=self.log)
+        for _ in range(20):
+            time.sleep(0.5)
+            path = self.picture('start')
+            if path:
+                p = Picture(path)
+                if (p.w, p.h) == size and not p.blank():
+                    return True
+        self.log.write('---- no real picture of the wallpaper on %s\n' % self.how)
+        return False
 
     def alive(self):
         return self.proc is not None and self.proc.poll() is None
 
     def stop(self):
+        if getattr(self, 'wallpaper', None):
+            self.wallpaper.kill()
+            self.wallpaper.wait()
+            self.wallpaper = None
         if self.alive():
             self.proc.terminate()
         try:
@@ -341,7 +371,7 @@ class Side:
     def picture(self, name):
         path = '%s/%s-%s.ppm' % (OUT, name, self.name)
         self.run('grim', '-t', 'ppm', path)
-        return path if os.path.exists(path) else None
+        return path if os.path.exists(path) and os.path.getsize(path) > 100 else None
 
     def see(self, name):
         """Everything there is to compare after a step"""
@@ -600,7 +630,26 @@ PARTS = [part_offers, part_windows, part_several, part_desktops, part_mouse, par
 
 # --------------------------------------------------------------------------------------------------- comparing
 
-results = []
+results, left_out = [], []
+
+
+def note(kind, line):
+    print(kind, line, flush=True)
+    with open(OUT + '/results.txt', 'a') as f:
+        f.write('%s %s\n' % (kind, line))
+
+
+def skip(name, why):
+    left_out.append(name)
+    note('left out', '%s: %s' % (name, why))
+
+
+def run_ok(ok, what):
+    """Starting, ending: they have to work, but they compare nothing"""
+    if ok:
+        note('run', what)
+    else:
+        say(False, 'run', what)
 
 
 def say(ok, name, what=''):
@@ -618,9 +667,15 @@ def close(a, b, slack=2):
 
 
 def compare_state(name, t, r):
-    ok = isinstance(t['taskbar'], list) and t['taskbar'] == r['taskbar']
-    say(ok, name + ' (state)', json.dumps(t['taskbar']) if ok else 'today %s, Rust %s' % (json.dumps(t['taskbar']), json.dumps(r['taskbar'])))
+    if t['taskbar'] == r['taskbar'] == []:
+        skip(name + ' (state)', 'no windows on either')
+    else:
+        ok = isinstance(t['taskbar'], list) and t['taskbar'] == r['taskbar']
+        say(ok, name + ' (state)', json.dumps(t['taskbar']) if ok else 'today %s, Rust %s' % (json.dumps(t['taskbar']), json.dumps(r['taskbar'])))
     tb, rb = t['boxes'], r['boxes']
+    if isinstance(tb, dict) and isinstance(rb, dict) and not any(tb.values()) and not any(rb.values()):
+        skip(name + ' (place)', 'no window to be seen on either')
+        return
     ok = isinstance(tb, dict) and isinstance(rb, dict) and all(close(tb[c], rb[c]) for c in tb)
     say(ok, name + ' (place)', str({c: b for c, b in tb.items() if b} if isinstance(tb, dict) else tb) if ok else 'today %s, Rust %s' % (tb, rb))
 
@@ -642,11 +697,15 @@ def compare(today, rust):
         if t:
             compare_state(name, t, r)
         pt, pr = '%s/%s-today.ppm' % (OUT, name), '%s/%s-rust.ppm' % (OUT, name)
-        if os.path.exists(pt) and os.path.exists(pr):
-            off = Picture(pt).apart(Picture(pr))
-            say(off <= 0.01, name + ' (picture)', '%.2f %% of the pixels differ' % (off * 100))
+        if name == 'start':
+            continue
+        two = {side: Picture(p) if os.path.exists(p) and os.path.getsize(p) > 100 else None for side, p in (('today', pt), ('rust', pr))}
+        bad = [side + ("'s is missing" if p is None else "'s is blank") for side, p in two.items() if p is None or p.blank()]
+        if bad:
+            say(False, name + ' (picture)', ', '.join(bad))
         else:
-            say(False, name + ' (picture)', 'a picture is missing')
+            off = two['today'].apart(two['rust'])
+            say(off <= 0.01, name + ' (picture)', '%.2f %% of the pixels differ' % (off * 100))
 
 
 STANDIN = '''#!/bin/sh
@@ -686,9 +745,11 @@ def main():
         sides.append(me)
         me.conf('blur=0\nanimations=off\n')
         if not me.start():
-            say(False, name, "didn't come up")
+            run_ok(False, name + " didn't come up with a real picture on its screen")
             continue
-        say(True, name, 'up (%s)' % (me.how or 'headless'))
+        run_ok(True, '%s is up on %s' % (name, me.how or 'headless'))
+        if me.how and me.how.startswith('drm'):
+            note('run', "NOT the same kind of screen: today's is on a pretend card's screen, the Rust one is headless")
         for part in PARTS:
             label = part.__name__[5:]
             if ONLY and label not in ONLY:
@@ -703,7 +764,7 @@ def main():
                 me.start()
             me.close_all()
         code = me.stop()
-        say(code == 0, 'a clean end, ' + name, 'code %s' % code)
+        run_ok(code == 0, '%s ended, code %s' % (name, code))
     compare(*sides)
     with open(OUT + '/states.json', 'w') as f:
         json.dump({s.name: s.states for s in sides}, f, indent=1)
@@ -713,7 +774,14 @@ def main():
             os.unlink(OUT + '/' + f)
     good = sum(1 for r in results if r[0])
     with open(OUT + '/results.txt', 'a') as f:
-        f.write('%d of %d checks pass\n' % (good, len(results)))
+        # a step counts when everything about it is the same: a state alone can match because nothing happened at all
+        steps = {}
+        for ok, name, _ in results:
+            m = re.fullmatch(r'(.*) \((state|place|picture)\)', name)
+            if m:
+                steps[m.group(1)] = steps.get(m.group(1), True) and ok
+        f.write('%d of %d steps are wholly the same: %s\n' % (sum(steps.values()), len(steps), ', '.join(n for n, ok in steps.items() if ok) or 'none'))
+        f.write("%d of %d comparisons are the same (%d left out: nothing to compare)\n" % (good, len(results), len(left_out)))
     print('%d of %d' % (good, len(results)))
     return 0 if good == len(results) else 1
 
