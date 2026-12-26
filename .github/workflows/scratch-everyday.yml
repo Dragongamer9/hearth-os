@@ -7,7 +7,7 @@ on:
     branches: ['hearth/scratch-everyday']
     paths: ['.github/workflows/scratch-everyday.yml']
 permissions: { contents: write, actions: read }
-env: { RUN: "51926250046" }   # 2: the caught-up system, with this branch's fixes over it
+env: { RUN: "51926250046" }   # 3: the caught-up system, with this branch's fixes over it
 jobs:
   over:
     runs-on: ubuntu-24.04
@@ -38,7 +38,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
-          gh run download "$GITHUB_RUN_ID" -n everyday-over && tar -xf over.tar && bash os-bases/scratch/qt/life-over.sh put out over
+          gh run download "$GITHUB_RUN_ID" -n everyday-over && tar -xf over.tar
+          bash -x os-bases/scratch/qt/life-over.sh put out over > put.log 2>&1 || { tail -25 put.log | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=put::/'; exit 1; }
       - name: Used
         env: { WHAT: "${{ matrix.what }}", LIFE_SECONDS: "17000" }
         run: |
