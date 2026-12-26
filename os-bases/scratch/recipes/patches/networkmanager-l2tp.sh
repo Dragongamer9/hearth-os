@@ -13,5 +13,5 @@ gboolean crypto_init_nss(const char *db_dir, GError **error) { (void) db_dir; re
 gboolean crypto_deinit_nss(GError **error) { (void) error; return TRUE; }
 gboolean crypto_import_nss_pkcs12(const GByteArray *p12_data, GError **error) { (void) p12_data; return no(error); }
 C
-sed -i "s/FOO=`\$PKG_CONFIG --cflags --libs nss`/FOO=`true`/" configure
+sed -i 's/FOO=`$PKG_CONFIG --cflags --libs nss`/FOO=`true`/' configure
 if grep -q 'libs nss`' configure; then echo "error: networkmanager-l2tp's configure changed: it still wants NSS"; exit 1; fi
