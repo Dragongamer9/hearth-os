@@ -56,7 +56,7 @@ jobs:
         run: |
           note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
           c=0; timeout 2400 bash os-bases/scratch/tests.d/58-programs.sh out > used.log 2>&1 || c=1
-          grep -aE 'WRONG|^FAIL|^ERROR|Traceback|Error:' used.log | cut -c1-900 | note error "wrong for a person"; grep -aE '^\[ *[0-9]+ s\]' used.log | cut -c1-2500 | note notice "a person"
+          grep -aE 'WRONG|^FAIL|^ERROR|Traceback|Error:' used.log | cut -c1-900 | note error "wrong for a person"; grep -aE '^\[ *[0-9]+ s\]' used.log | cut -c1-1500 > p.log; head -c 3800 p.log | note notice "a person"; tail -c 3800 p.log | note notice "a person, the last of it"
           [ $c = 0 ] || tail -60 used.log | cut -c1-300 | note notice "the end"; exit $c
       - name: The pictures, on the draft release hearth-scratch-pictures
         if: ${{ !cancelled() }}
@@ -65,4 +65,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 14   (Settings' own tests: 51934223260)
+# try 15   (Settings' own tests: 51934223260)
