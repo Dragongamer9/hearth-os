@@ -222,7 +222,7 @@ def store_server(d):
     d.check('and answers on its port (%s)' % port, up, t[-300:] + d.session('systemctl --user status hearth-vaultwarden; tail -12 ~/.local/state/hearth/log/hearth-vaultwarden.log; podman ps -a')[0][-900:])
     d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server off vaultwarden', 90)
     t, c = admin(d, 'system-part-remove', 'podman')
-    d.check('Podman comes off completely, the app\'s data stays', c == 0 and root(d, 'ls -d /usr/bin/podman /data/system/extras/podman 2>/dev/null | grep -c extras; [ -e /usr/bin/podman ] && echo there')[0].strip() == '0' and d.session('ls -d ~/.local/share/containers')[1] == 0, t)
+    d.check('Podman comes off completely, the app\'s data stays', c == 0 and root(d, 'ls -d /usr/bin/podman /data/system/extras/podman 2>/dev/null | grep -c extras; [ -e /usr/bin/podman ] && echo there')[0].strip() == '0' and d.session('ls -d ~/.local/share/hearth/containers ~/.local/share/hearth/vaultwarden')[1] == 0, t)
 
 
 def again(d, off=True, extra=None):
@@ -503,4 +503,5 @@ mount --bind /tmp/extras.json /usr/share/hearth/store/extras.json''')
 
 def run(day):
     d = Day(day)
-    {'store': store, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)
+    import home_day
+    {**home_day.PARTS, 'store': store, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)

@@ -8,7 +8,8 @@ files   copy, undo, trash and back, a zip, a USB stick put in and taken out, an 
 work    a page written, saved and printed, the web, screenshots, the network's cable, an app from the Hearth Store (a Flatpak)
 looks   light and dark, with Hearth's own windows and somebody else's; 100 to 200 percent
 people  a slip at the lock screen and the right password straight after, sleep, a second person
-store, store-parts, store-bad, store-server   the Hearth Store's items (store_day.py)"""
+store, store-parts, store-bad, store-server   the Hearth Store's items (store_day.py)
+store-home, store-home-apps, store-home-ai   Home server (home_day.py)"""
 import os
 import random
 import re
@@ -758,4 +759,4 @@ def stores():
 
 
 if __name__ == '__main__':
-    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep, **{p: stores for p in ('store', 'store-claude', 'store-parts', 'store-bad', 'store-server')}})
+    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep, **{p: stores for p in ('store', 'store-claude', 'store-parts', 'store-bad', 'store-server', 'store-home', 'store-home-apps', 'store-home-ai')}})

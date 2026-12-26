@@ -326,6 +326,33 @@ pub fn open_at(info: &str, number: &str, with: &[String]) -> Vec<String> {
     }).collect()
 }
 
+/// A drive that has its own fixed place on this PC (Home server's "Add a drive"): a line of /etc/fstab.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Kept {
+    pub source: String,
+    pub target: String,
+    pub kind: String,
+    pub options: String,
+}
+
+/// The drives /etc/fstab gives a place under /var/mnt or /mnt, as Hearth OS on Debian writes them. Everything else in it is left alone:
+/// this system's own places aren't fstab's to change. systemd's own words (x-systemd...) and nofail say nothing to `mount`.
+pub fn kept(fstab: &str) -> Vec<Kept> {
+    fstab.lines().map(str::trim).filter(|l| !l.starts_with('#')).filter_map(|l| {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        let (source, target) = (f.first()?.to_string(), f.get(1)?.trim_end_matches('/').replace("\\040", " "));
+        let inside = target.strip_prefix("/var/mnt/").or_else(|| target.strip_prefix("/mnt/"))?;
+        if inside.is_empty() || inside.split('/').any(|p| p.is_empty() || p == "." || p == "..") {
+            return None;
+        }
+        let options: Vec<&str> = f.get(3).unwrap_or(&"defaults").split(',').filter(|o| !o.starts_with("x-") && !matches!(*o, "nofail" | "auto" | "_netdev" | "defaults")).collect();
+        if options.contains(&"noauto") {
+            return None;
+        }
+        Some(Kept { source, target, kind: f.get(2).unwrap_or(&"auto").to_string(), options: options.join(",") })
+    }).collect()
+}
+
 /// Is a device open somewhere now?
 pub fn is_open(dev: &str) -> bool {
     let name = dev.trim_start_matches("/dev/");
@@ -500,5 +527,17 @@ mod tests {
         let f = probe(&b).unwrap();
         assert_eq!((f.kind, f.id.as_str(), f.label.as_str()), ("vfat", "1234-5678", "USB STICK"));
         assert_eq!(probe(&[0u8; 4096]), None);
+    }
+
+    #[test]
+    fn a_home_servers_drives_come_back_to_their_place() {
+        let t = "# what's here\nUUID=11aa-22 /var/mnt/Big btrfs defaults,nofail,noatime,compress=zstd:1,x-systemd.device-timeout=10s 0 0 # hearth-home-server\n\
+                 UUID=33 /mnt/My\\040films ext4 defaults 0 2\nUUID=44 / btrfs defaults 0 0\nUUID=55 /var/mnt/../../etc ext4 defaults 0 0\n\
+                 UUID=66 /var/mnt/ ext4 defaults 0 0\nUUID=77 /var/mnt/Later ext4 noauto 0 0\nbroken\n";
+        let k = kept(t);
+        assert_eq!(k, vec![
+            Kept { source: "UUID=11aa-22".into(), target: "/var/mnt/Big".into(), kind: "btrfs".into(), options: "noatime,compress=zstd:1".into() },
+            Kept { source: "UUID=33".into(), target: "/mnt/My films".into(), kind: "ext4".into(), options: String::new() },
+        ]);
     }
 }

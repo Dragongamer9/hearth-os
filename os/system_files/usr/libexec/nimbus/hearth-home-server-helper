@@ -321,6 +321,8 @@ RESERVED = ('global', 'homes', 'printers', 'print$', 'ipc$')
 FORBIDDEN = ('/etc', '/usr', '/boot', '/sysroot', '/ostree', '/proc', '/sys', '/dev', '/root', '/bin', '/sbin',
              '/lib', '/lib64', '/opt', '/srv', '/var/lib', '/var/log', '/var/cache', '/var/roothome')
 SYSTEM_MOUNTS = ('/sysroot', '/', '/boot', '/boot/efi', '/efi', '/usr', '/var', '/var/home', '/etc')
+if os.path.isdir('/data/system'):       # Hearth from scratch: / is a file on this drive, so it's told by where everything that's kept lies
+    SYSTEM_MOUNTS += ('/data', '/home', '/var/lib')
 KEEP_MAX = {'hourly': 168, 'daily': 90, 'weekly': 104}
 KEEP_DEFAULT = {'hourly': 24, 'daily': 14, 'weekly': 8}
 INTERVAL = {'hourly': 3600, 'daily': 86400, 'weekly': 7 * 86400}

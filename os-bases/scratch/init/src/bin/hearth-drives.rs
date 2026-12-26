@@ -4,6 +4,7 @@
 //!
 //!   hearth-drives          keeps watching
 //!   hearth-drives once     looks once and ends (tests)
+//!   hearth-drives kept     the drives with a fixed place (/etc/fstab, /var/mnt): each opened there as soon as it's found, for up to a minute
 
 use std::path::Path;
 
@@ -33,7 +34,46 @@ fn cmdline_has(word: &str) -> bool {
     std::fs::read_to_string("/proc/cmdline").unwrap_or_default().split_whitespace().any(|w| w == word)
 }
 
+/// Home server's drives. Nothing waits for them: a slow one comes when it's there, a missing one is said and left.
+fn kept() {
+    let mut todo = drives::kept(&std::fs::read_to_string("/etc/fstab").unwrap_or_default());
+    let mut why: Vec<String> = vec!["it isn't plugged in".into(); todo.len()];
+    for second in 0..60 {
+        let mut i = 0;
+        while i < todo.len() {
+            let k = &todo[i];
+            let _ = std::fs::create_dir_all(&k.target);
+            let mut c = std::process::Command::new("/bin/mount");
+            c.args(["-t", &k.kind]);
+            if !k.options.is_empty() {
+                c.args(["-o", &k.options]);
+            }
+            match c.args([&k.source, &k.target]).output() {
+                Ok(o) if o.status.success() => {
+                    println!("[hearth-drives] {} is open after {second} s", k.target);
+                    todo.remove(i);
+                    why.remove(i);
+                    continue;
+                }
+                Ok(o) => why[i] = String::from_utf8_lossy(&o.stderr).trim().to_string(),
+                Err(e) => why[i] = e.to_string(),
+            }
+            i += 1;
+        }
+        if todo.is_empty() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    for (k, w) in todo.iter().zip(&why) {
+        println!("[hearth-drives] {} couldn't be opened: {w}", k.target);
+    }
+}
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("kept") {
+        return kept();
+    }
     // From the USB stick this PC's own drives are locked first (keep.rs). While the installer is up nothing is opened at all.
     if cmdline_has("hearth.installer=1") {
         loop {

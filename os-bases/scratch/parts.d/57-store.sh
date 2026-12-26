@@ -17,6 +17,11 @@ for f in "$st_repo"/os/system_files/usr/libexec/nimbus/*; do [ -x "$f" ] || [ "$
 # What a container may be made from, and where names without a place are looked for: the usual answers, as on Debian (Podman reads them).
 printf '{"default": [{"type": "insecureAcceptAnything"}]}\n' > "$root/etc/containers/policy.json"
 printf 'unqualified-search-registries = ["docker.io"]\n' > "$root/etc/containers/registries.conf"
+# People's containers are kept in a place of this Hearth's own. Podman here is newer than Debian's, and the two use one home folder on a PC
+# that has both (MOVE-FROM-DEBIAN.md): an older Podman mustn't find lists a newer one has written. What the apps keep isn't in there.
+printf '[storage]\ndriver = "overlay"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\nrootless_storage_path = "$HOME/.local/share/hearth/containers/storage"\n' > "$root/etc/containers/storage.conf"
+# Home server's own drives open under here (layout.rs, hearth-drives kept).
+mkdir -p "$root/var/mnt"
 # Services that start only when a person turns them on in Settings, as on Debian: Home server, its apps, the AI engines, remote play.
 for f in "$st_repo"/os/system_files/usr/lib/systemd/system/hearth-{ollama,jellyfin,home-server,ai-share,server-dns,server-rules,lancache,dns-client,remote-desktop}*.{service,timer}; do [ -f "$f" ] && cp "$f" "$root/usr/lib/systemd/system/"; done
 for f in "$st_repo"/os/system_files/usr/lib/systemd/user/hearth-{ai-share,home-assistant,home-server-web,vaultwarden,nextcloud,taildrop,server-mode-web,comfyui,kokoro,colibri,voice-studio,vnc}*.{service,timer}; do [ -f "$f" ] && cp "$f" "$root/usr/lib/systemd/user/"; done
