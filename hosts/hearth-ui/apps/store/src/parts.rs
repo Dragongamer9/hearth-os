@@ -86,8 +86,49 @@ pub fn usable(id: &str) -> bool {
 
 /// Made for this Hearth OS: "1.17" fits 1.17 and 1.17.2 (never 1.170); nothing known: no.
 pub fn fits(made_for: &str, here: &str) -> bool {
-    let here = here.trim();
-    !here.is_empty() && made_for.split(',').map(str::trim).any(|m| !m.is_empty() && (here == m || here.starts_with(&format!("{m}."))))
+    let one = |here: &str| !here.is_empty() && made_for.split(',').map(str::trim).any(|m| !m.is_empty() && (here == m || here.starts_with(&format!("{m}."))));
+    one(here.trim()) || also().os.iter().any(|o| one(o))
+}
+
+/// Hearth from scratch: what it takes besides what's made for it (the system's own also-for.json; hearth-part there checks that a
+/// copy can start before it's put in). Hearth OS on Debian has no such file, and nothing changes there.
+#[derive(Debug, Default)]
+pub struct Also {
+    pub os: Vec<String>,
+    /// The Store version the built-in copy is as new as.
+    pub built_in: std::collections::BTreeMap<String, String>,
+    /// What can't work there (by the entry's or the part's id), and what to use instead.
+    pub not_here: std::collections::BTreeMap<String, String>,
+    /// The same, up to a version (app → version, why).
+    pub not_yet: std::collections::BTreeMap<String, (String, String)>,
+}
+
+pub fn also() -> &'static Also {
+    static A: std::sync::OnceLock<Also> = std::sync::OnceLock::new();
+    A.get_or_init(|| also_from(&json(std::env::var_os("HEARTH_ALSO_FOR").map(PathBuf::from).unwrap_or_else(|| "/usr/share/hearth/store/also-for.json".into())).unwrap_or_default()))
+}
+
+pub fn also_from(v: &serde_json::Value) -> Also {
+    let map = |k: &str| v.get(k).and_then(|m| m.as_object()).map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
+    Also {
+        os: v.get("os").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(), built_in: map("builtIn"), not_here: map("notHere"),
+        not_yet: v.get("notYet").and_then(|m| m.as_object()).into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), (v.get(0)?.as_str()?.to_string(), v.get(1)?.as_str()?.to_string())))).collect(),
+    }
+}
+
+/// The version of the built-in copy of a part: Hearth OS's own, or what the system says it is.
+pub fn built_in(id: &str, hearth: &str) -> String {
+    also().built_in.get(id).cloned().unwrap_or_else(|| hearth.to_string())
+}
+
+/// A version hearth-part refused on this PC because it can't run on it (its version, why): never offered again.
+pub fn refused(id: &str) -> Option<(String, String)> {
+    if id.is_empty() || id.contains('/') {
+        return None;
+    }
+    let v = json(state_dir().join(format!("{id}.refused.json")))?;
+    let s = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_string);
+    Some((s("version")?, s("why")?))
 }
 
 /// The version that's running now: the Store's copy when it may be used, else the one built into Hearth OS (shown as
@@ -117,9 +158,11 @@ pub fn offer<'a>(p: &'a Part, h: Option<&Have>, hearth: &str) -> Option<&'a Part
     }
     // A copy whose program is gone counts as none: the built-in one runs, and the update puts the copy back.
     let h = h.filter(|h| !h.missing);
+    let own = built_in(&p.id, hearth);
     let base = match h {
-        Some(h) if fits(&h.os, hearth) && crate::newer(&h.version, hearth) => h.version.clone(),
-        _ => hearth.to_string(),
+        // (where the built-in copy's own version is known, an older copy that's in use, after going back, counts as what runs)
+        Some(h) if fits(&h.os, hearth) && (crate::newer(&h.version, &own) || (also().built_in.contains_key(&p.id) && !h.gave_up() && !h.failed_now)) => h.version.clone(),
+        _ => own,
     };
     (crate::newer(&p.version, &base) && h.map(|h| h.version != p.version).unwrap_or(true)).then_some(p)
 }
@@ -280,7 +323,8 @@ pub fn retry(id: &str) -> Result<(), String> {
 
 // ------------------------------------------------------------------ system parts (1.18: helpers that run as root)
 /// hearth-system-part's view of the system parts: id → the version in use ("" for the built-in one) and versions it
-/// gave up on. Read as you (status needs no root); the fixture's for CI's pictures.
+/// gave up on. Read as you (status needs no root); the fixture's for CI's pictures. On Hearth from scratch also the programs for
+/// the whole PC that the Store put beside the system (hearth-extra: Tailscale, Podman...), which answers in the same words.
 pub fn system_status() -> std::collections::BTreeMap<String, Have> {
     let mut out = std::collections::BTreeMap::new();
     let text = if let Some(f) = crate::paths::fixture() {
@@ -290,16 +334,21 @@ pub fn system_status() -> std::collections::BTreeMap<String, Have> {
     } else {
         String::new()
     };
-    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-    if let Some(m) = v.as_object() {
-        for (id, x) in m {
+    let extra = if crate::paths::fixture().is_none() && std::path::Path::new(EXTRA).exists() {
+        std::process::Command::new(EXTRA).arg("status").output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    for text in [text, extra] {
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+        for (id, x) in v.as_object().into_iter().flatten() {
             let s = |k: &str| x.get(k).and_then(|y| y.as_str()).unwrap_or("").to_string();
             let version = s("version");
             if version.is_empty() {
                 continue;
             }
             let bad = x.get("bad").and_then(|b| b.as_array()).map(|b| b.iter().any(|y| y.as_str() == Some(version.as_str()))).unwrap_or(false);
-            out.insert(id.clone(), Have { version, os: if x.get("fits").and_then(|f| f.as_bool()).unwrap_or(false) { "fits".into() } else { String::new() }, installed: 0, fails: if bad { 2 } else { 0 }, failed_now: false, missing: false });
+            out.insert(id.clone(), Have { version, os: if x.get("fits").and_then(|f| f.as_bool()).unwrap_or(false) { "fits".into() } else { String::new() }, installed: x.get("installed").and_then(|t| t.as_i64()).unwrap_or(0), fails: if bad { 2 } else { 0 }, failed_now: false, missing: false });
         }
     }
     out
@@ -475,7 +524,7 @@ pub fn store_desktop(e: &crate::catalog::Entry, p: &Part, shipped: Option<&str>,
 /// After Get (and each update): the app's menu entry, its icon and its command (~/.local/bin/<program>, so anything
 /// that starts it by name finds the Store's copy: red flag 13), from what came in its Store copy.
 pub fn store_menu(e: &crate::catalog::Entry) -> std::io::Result<()> {
-    let Some(p) = e.part.as_ref() else { return Ok(()) };
+    let Some(p) = e.part.as_ref().filter(|p| !p.system) else { return Ok(()) };
     let dir = copy_dir(&p.id);
     let first = |sub: &str, ext: &str| -> Option<PathBuf> {
         let d = dir.as_ref()?.join(sub);
@@ -504,10 +553,18 @@ pub fn store_menu(e: &crate::catalog::Entry) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Hearth from scratch's programs for the whole PC (os-bases/scratch/init/src/extras.rs).
+pub const EXTRA: &str = "/usr/bin/hearth-extra";
+
 /// Uninstall a Store app: its Store copy to the Trash (hearth-part remove), its menu entry, icon and command gone; with
 /// `keep` its own folders stay, else they go to the Trash too. Returns what of its own went to the Trash.
 pub fn store_uninstall(e: &crate::catalog::Entry, keep: bool) -> Result<Vec<PathBuf>, String> {
     let Some(p) = e.part.as_ref() else { return Ok(Vec::new()) };
+    if p.system {
+        system_cmd(if keep { "system-part-remove" } else { "system-part-erase" }, &p.id)?;
+        let own = if keep { Vec::new() } else { crate::files::data_dirs(e) };
+        return own.iter().map(|d| crate::files::trash(d).map_err(|x| x.to_string())).collect();
+    }
     remove(&p.id)?;
     let _ = std::fs::remove_file(crate::paths::desktop_file(&e.id));
     let _ = std::fs::remove_file(crate::paths::icon_file(&e.id));

@@ -1,0 +1,90 @@
+{
+ "_comment": "Hearth from scratch: what it takes from the Hearth Store besides what's made for it (init/src/parts.rs, the Store's parts.rs, hearth-system-part). os: Hearth OS versions whose apps it takes too, each checked before it's put in (elf.rs: every library and version it asks for). builtIn: the Store versions the built-in copies are as new as (the store branch when bughunt was last merged here: bring it up to date with every merge). mustHave: what a copy has to know to work here ([a file in it, text]). notHere: what can't work here, and what to use instead. notYet: the same up to a version.",
+ "os": [
+  "1.18"
+ ],
+ "builtIn": {
+  "hearth-calculator": "1.18.1",
+  "hearth-camera": "1.18.1",
+  "hearth-capture-app": "1.18.6",
+  "hearth-connect": "1.18.1",
+  "hearth-contacts": "1.18.1",
+  "hearth-controller-lab": "1.18.2",
+  "hearth-disks": "1.18.1",
+  "hearth-documents": "1.18.1",
+  "hearth-emoji": "1.18.1",
+  "hearth-family-app": "1.18.5",
+  "hearth-file-chooser": "1.18.2",
+  "hearth-files-app": "1.18.9",
+  "hearth-fonts": "1.18.1",
+  "hearth-g15-app": "1.18.7",
+  "hearth-gamestore": "1.18.2",
+  "hearth-ideas-app": "1.18.6",
+  "hearth-layout": "1.18.4",
+  "hearth-link": "1.18.20",
+  "hearth-maps": "1.18.1",
+  "hearth-mods": "1.18.13",
+  "hearth-nearby": "1.18.1",
+  "hearth-notes-app": "1.18.6",
+  "hearth-office": "1.18.1",
+  "hearth-pad-host": "1.18.3",
+  "hearth-paint": "1.18.1",
+  "hearth-photos": "1.18.1",
+  "hearth-player": "1.18.1",
+  "hearth-recorder": "1.18.1",
+  "hearth-reliability-history": "1.18.5",
+  "hearth-resmon-app": "1.18.7",
+  "hearth-saves": "1.18.2",
+  "hearth-server-app": "1.18.5",
+  "hearth-settings-app": "1.18.40",
+  "hearth-share": "1.18.1",
+  "hearth-store-app": "1.18.19",
+  "hearth-system-restore": "1.18.5",
+  "hearth-task-manager": "1.18.7",
+  "hearth-terminal": "1.18.1",
+  "hearth-text": "1.18.1",
+  "hearth-time": "1.18.1",
+  "hearth-tools": "1.18.1",
+  "mantel": "1.18.44"
+ },
+ "mustHave": {
+  "mantel": [
+   "shell/hearth-debbox",
+   "def from_scratch"
+  ],
+  "hearth-store-app": [
+   "hearth-store-app",
+   "also-for.json"
+  ],
+  "hearth-settings-app": [
+   "hearth-settings-app",
+   "Scanners don't work on this Hearth yet"
+  ],
+  "hearth-files-app": [
+   "hearth-files-app",
+   "Add this app to your menu?"
+  ]
+ },
+ "notHere": {
+  "hearth-session": "The session, Firebox and gamescope are part of this Hearth and come with its own updates (Settings › Updates), so there's nothing to get here.",
+  "hearth-boot-checks": "It mends how Hearth OS on Debian starts. This Hearth starts its own way, and goes back to the one before by itself when an update doesn't start.",
+  "recovery": "Hearth Recovery isn't made for this Hearth yet. Hold a key while the PC starts to pick the Hearth before the last update, or use the Hearth USB stick.",
+  "game-mode": "Hearth's own Game Mode isn't in this Hearth: its first setup is its own, and Game Mode is Steam's.",
+  "hearth-core": "It's part of Hearth's own Game Mode, which isn't in this Hearth. Game Mode is Steam's here.",
+  "decky-hearth-sync": "It's a plugin for Decky Loader, which this Hearth doesn't have yet. Settings › Your devices › Saves keeps saves in step without it.",
+  "decky-hearth-link": "It's a plugin for Decky Loader, which this Hearth doesn't have yet. Settings › Your devices does the same on the desktop.",
+  "decky-hearth-music": "It's a plugin for Decky Loader, which this Hearth doesn't have yet. Hearth Player plays music on the desktop.",
+  "beacon": "Beacon only comes as a Debian package so far, which this Hearth can't take. An AppImage of it would work here.",
+  "reader": "Reader is KDE's Okular, which needs KDE's own system parts. Hearth Documents opens PDFs and books here, and Okular itself is in the Store's Flatpak list.",
+  "hearth-overlay": "The overlay is drawn by MangoHud, which this Hearth doesn't have yet. Task Manager shows how fast a PC runs on the desktop.",
+  "hearth-remap-app": "Hearth Remap works through Input Remapper, which only comes as a Debian package for now. Controllers can be changed in Steam (Steam Input) here.",
+  "hearth-memory-app": "Its half that works as the administrator is a Debian package. This Hearth gives the memory more room by itself (packed memory, zram).",
+  "theater": "Hearth Theater's windows are drawn by Hearth's own Chromium, which isn't in this Hearth yet. Hearth Browser plays the same services."
+ },
+ "notYet": {
+  "console-remote-play": [
+   "1.0.0",
+   "Version 1.0.0 was built for a newer system than this one, and than Hearth OS on Debian 13 (it asks for glibc 2.44), so it can't start. The next version is offered when it's out."
+  ]
+ }
+}

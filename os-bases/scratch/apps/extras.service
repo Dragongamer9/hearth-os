@@ -1,0 +1,5 @@
+# Programs beside the system that the Hearth Store put there (Tailscale, Podman...: init/src/extras.rs), once the sign-in screen or
+# the desktop is really there. Nothing waits for it.
+if = /data/system/extras/state.json
+run = /bin/hearth-extra start
+restart = never

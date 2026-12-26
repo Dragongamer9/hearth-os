@@ -1314,6 +1314,16 @@ pub fn opts<M: Clone + Send + 'static>(list: &[(&str, &str, bool)], cur: &str, f
 }
 
 /// Plain words on the page (the intro under the title, a note).
+/// A program that isn't on this PC and where it comes from: the Hearth Store on Hearth from scratch (which puts it beside the
+/// system: hearth-extra), else what the page always said.
+pub fn from_store(name: &str, else_: &str) -> String {
+    from_store_at(std::path::Path::new("/usr/bin/hearth-extra").exists(), name, else_)
+}
+
+fn from_store_at(there: bool, name: &str, else_: &str) -> String {
+    if there { format!("{name} isn't on this PC yet: get it in the Hearth Store (search for {name}). What you chose here is kept.") } else { else_.to_string() }
+}
+
 pub fn words<'a, M: 'a>(p: &Pal, s: impl Into<String>) -> E<'a, M> {
     container(t(s.into(), sz(13.0), p.muted)).padding(Padding { top: 2.0, right: 4.0, bottom: 6.0, left: 4.0 }).width(Length::Fill).into()
 }

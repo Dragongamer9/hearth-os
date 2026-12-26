@@ -44,7 +44,7 @@ Wording changed from the mockups by the owner's decisions (Nov 19):
 - [x] Hearth AI's card: "0.5.0 → 0.6.0 · about 120 MB", "Update ready", Update — hosts/hearth-ui/apps/store/src/view.rs: "chip(&p, \"Update ready\", Chip::Up)"
 - [x] "Every app": eight tiles (four a row) with icon, name, line and Installed / Update / Built in / Coming — hosts/hearth-ui/apps/store/src/view.rs: "c = c.push(grid(tiles, 4, z(16.0)));"
 - [x] The apps' icons: CC, ☾, G15, B, USB, ☺, ⬡, T in their colours — hosts/hearth-ui/apps/store/src/look.rs: "\"moon\" | \"smile\" | \"hex\""
-- [x] Coming in a dashed chip — hosts/hearth-ui/apps/store/src/view.rs: "look::dashed(chip(&p, \"Coming\", Chip::Coming)"
+- [x] Coming in a dashed chip — hosts/hearth-ui/apps/store/src/view.rs: "look::dashed(chip(&p, coming_word(e), Chip::Coming)"
 - [x] Hearth OS CAD and Trains 2010 only on the owner's devices (his private list), never in the public list — hosts/hearth-ui/apps/store/src/catalog.rs: "pub fn private_apps(path: &Path)"
 - [x] "Looking for other apps?" (dashed): "Flathub's apps are in Settings › Apps › App store", "Open App store ›" — hosts/hearth-ui/apps/store/src/view.rs: "\"Flathub's apps are in Settings › Apps › App store\""
 - [x] Bar: A Select, B Back, Y Search, X Update all; LB RB Previous / next page — hosts/hearth-ui/apps/store/src/view.rs: "hint(&p, \"Y\", \"Search\"), hint(&p, \"X\", \"Update all\")"

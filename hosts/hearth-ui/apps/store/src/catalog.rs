@@ -116,6 +116,9 @@ pub struct Entry {
     pub settings: String,
     /// Whether it's really on this PC, looked at live when the list is read (`look_here`); never the list's word.
     pub here: Here,
+    /// Why it can't be got or used on this Hearth, and what to use instead (Hearth from scratch: parts::also, or a copy
+    /// hearth-part found can't run there). Empty: it can.
+    pub cant: String,
 }
 
 /// Whether a built-in entry is on this PC, looked at on this PC (red flag 18): its program, its service, its folder.
@@ -255,6 +258,7 @@ impl Entry {
             part_id,
             settings,
             here: Here::Unknown,
+            cant: String::new(),
             in_image: v.get("inImage").and_then(Value::as_bool),
             group: s(v, "group"),
             with: s(v, "with"),
@@ -587,6 +591,34 @@ mod store_apps {
     }
 
     #[test]
+    fn programs_for_the_whole_pc_are_store_apps_and_what_cant_work_says_so() {
+        // the lists of Hearth from scratch themselves
+        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../os-bases/scratch/apps");
+        let own = std::fs::read(here.join("extras.json")).unwrap();
+        let (_, mut apps) = parse(br#"{"serial": 1, "apps": [{"id": "hearth-ai", "name": "Hearth AI", "github": "a/b"}, {"id": "beacon", "name": "Beacon", "kind": "builtin", "open": "beacon-app"},
+            {"id": "x", "name": "X", "kind": "builtin", "partId": "hearth-session"}, {"id": "console-remote-play", "name": "C", "github": "a/b"}]}"#).unwrap();
+        let newer = br#"{"extras": [{"id": "restic", "name": "restic", "kind": "app", "settings": "hs-backups", "part": {"id": "restic", "version": "99.1", "os": "scratch", "path": "restic", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}},
+            {"id": "rclone", "name": "rclone", "kind": "app", "part": {"id": "rclone", "version": "99.1", "os": "1.18", "path": "rclone", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}}]}"#;
+        add_extras(&mut apps, &own, Some(newer), "scratch");
+        settle(&mut apps, |_| false);
+        let e = |id: &str| apps.iter().find(|e| e.id == id).unwrap().clone();
+        assert!(["tailscale", "podman", "syncthing", "ludusavi", "restic", "rclone"].iter().all(|i| e(i).kind == Kind::Store && e(i).part.unwrap().system && !e(i).settings.is_empty()));
+        assert_eq!((e("restic").part.unwrap().version.as_str(), e("rclone").part.unwrap().version == "99.1"), ("99.1", false), "a newer one from the signed list, for this Hearth only");
+        assert_eq!((e("hearth-ai").kind, e("hearth-ai").open.as_str()), (Kind::Store, "hearth-ai"), "in place of the Debian package");
+        let also = crate::parts::also_from(&serde_json::from_slice(&std::fs::read(here.join("also-for.json")).unwrap()).unwrap());
+        assert_eq!(also.os, ["1.18"]);
+        assert!(crate::newer(&also.built_in["hearth-store-app"], "1.18"));
+        not_here(&mut apps, &also);
+        let e = |id: &str| apps.iter().find(|e| e.id == id).unwrap().clone();
+        assert!(e("beacon").kind == Kind::Coming && e("beacon").cant.contains("Debian package"));
+        assert!(e("x").kind == Kind::Coming && !e("x").cant.is_empty(), "by its part's name");
+        assert!(e("console-remote-play").kind == Kind::Install && !e("console-remote-play").cant.is_empty(), "until a version that can");
+        assert!(e("tailscale").cant.is_empty());
+        // Hearth OS on Debian has neither file: nothing is different
+        assert!(crate::parts::also().os.is_empty() && !crate::parts::fits("1.18", "scratch"));
+    }
+
+    #[test]
     fn an_app_thats_not_in_the_image_is_a_store_app() {
         let (_, mut apps) = parse(LIST).unwrap();
         assert_eq!(kind(&apps, "game-fixer"), Kind::Store, "kind app with a part");
@@ -667,8 +699,41 @@ pub fn cached_paths() -> (std::path::PathBuf, std::path::PathBuf) {
 
 /// The list in use: the built-in one, or the cached refresh when it's signed by the built-in key and newer; then the
 /// private apps after the public ones. Reads only.
+/// Hearth from scratch: the programs for the whole PC that Debian's image has built in and that system doesn't (Tailscale, Podman,
+/// Syncthing...), to Get like an app. The list is the system's own; the signed list's "extras" brings newer versions.
+fn add_extras(apps: &mut Vec<Entry>, own: &[u8], signed: Option<&[u8]>, hearth: &str) {
+    let read = |b: &[u8]| -> Vec<Entry> {
+        let v: Value = serde_json::from_slice(b).unwrap_or(Value::Null);
+        v.get("extras").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| Entry::from_json(x, false)).filter(|e| e.kind == Kind::Store && e.part.as_ref().is_some_and(|p| p.system)).collect()).unwrap_or_default()
+    };
+    let (own, new) = (read(own), signed.map(read).unwrap_or_default());
+    for e in own {
+        let version = |e: &Entry| e.part.as_ref().map(|p| p.version.clone()).unwrap_or_default();
+        let e = new.iter().find(|n| n.id == e.id && crate::newer(&version(n), &version(&e)) && n.part.as_ref().is_some_and(|p| crate::parts::fits(&p.os, hearth))).cloned().unwrap_or(e);
+        // (Hearth AI is in the usual list too, as the Debian package this Hearth can't install)
+        match apps.iter_mut().find(|a| a.id == e.id) {
+            Some(a) => *a = e,
+            None => apps.push(e),
+        }
+    }
+}
+
+/// What can't work on this Hearth is never something to Get or Open: it says why, and what to use instead, on its page.
+pub fn not_here(apps: &mut [Entry], also: &crate::parts::Also) {
+    for e in apps.iter_mut() {
+        let pid = e.part.as_ref().map(|p| p.id.clone()).unwrap_or_else(|| e.part_id.clone());
+        if let Some(why) = also.not_here.get(&e.id).or_else(|| also.not_here.get(&pid)) {
+            e.kind = Kind::Coming;
+            e.cant = why.clone();
+        } else if let Some((_, why)) = also.not_yet.get(&e.id) {
+            e.cant = why.clone(); // (shown while its newest is that version: App::state)
+        }
+    }
+}
+
 pub fn load() -> Catalog {
     let mut cat = Catalog { source: "built-in".into(), ..Default::default() };
+    let mut signed = None;
     if let Ok(b) = std::fs::read(crate::paths::system_catalog()) {
         if let Some((serial, apps)) = parse(&b) {
             cat.serial = serial;
@@ -680,6 +745,7 @@ pub fn load() -> Catalog {
         let (cj, cs) = cached_paths();
         if let (Ok(b), Ok(sig)) = (std::fs::read(&cj), std::fs::read_to_string(&cs)) {
             if verify(&key, &b, &sig) {
+                signed = Some(b.clone());
                 if let Some((serial, apps)) = parse(&b) {
                     if serial > cat.serial && !apps.is_empty() {
                         cat.serial = serial;
@@ -698,8 +764,12 @@ pub fn load() -> Catalog {
             cat.apps.push(e);
         }
     }
+    if let Ok(own) = std::fs::read("/usr/share/hearth/store/extras.json") {
+        add_extras(&mut cat.apps, &own, signed.as_deref(), &std::fs::read_to_string("/usr/share/nimbus/version").unwrap_or_default());
+    }
     // Hearth's apps that aren't in this Hearth OS: Store apps to Get, never "built in" (the owner, Nov 27).
     settle(&mut cat.apps, in_image);
+    not_here(&mut cat.apps, crate::parts::also());
     // Each built-in one: is it really on this PC (the owner, Dec 10: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT
     // SHOW ITS INSTALLED")?
     look_here(&mut cat.apps);
