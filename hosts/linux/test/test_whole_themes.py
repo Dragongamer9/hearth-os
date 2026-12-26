@@ -159,6 +159,18 @@ console.log(JSON.stringify([moved(l, "c", 0), moved(l, "a", 9), moved(l, "x", 0)
         q = (D / 'shell/QuickAccess.qml').read_text()
         self.assertIn('Settings.themeQuick = o', q, 'what you change in one theme stays in that theme')
 
+    def test_gnomes_tweaks_and_extensions(self):
+        shell = D / 'shell'
+        q = (shell / 'GnomeTools.qml').read_text()
+        for words in ('Fonts', 'Appearance', 'Mouse and touchpad', 'Window title bars', 'Startup apps', 'Use extensions', 'Dash on the desktop',
+                      'Blur behind panels', 'Tray icons', 'Desktop icons', 'Get more in the Hearth Store'):
+            self.assertIn(words, q)
+        for f in set(re.findall(r'file: "(\w+\.qml)"', q)):
+            self.assertTrue((shell / f).is_file(), f)
+        look = (shell / 'TweaksLook.qml').read_text()
+        for words in ('Cursor', 'Icons', 'Older apps', 'Minimize', 'Maximize', 'Buttons on'):
+            self.assertIn('title: "%s"' % words, look)
+
     def test_the_macs_dock(self):
         q = (D / 'shell/Dock.qml').read_text()
         self.assertIn('visible: !dock.shelf && Settings.theme !== "macos"', q, 'the flame is in the menu bar')

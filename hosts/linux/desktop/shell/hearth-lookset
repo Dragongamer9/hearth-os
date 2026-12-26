@@ -6,12 +6,12 @@ apps (gsettings), Qt and KDE apps (qt6ct/qt5ct's files while they carry Hearth's
 and [Icons] while it carries Hearth's mark), KWin and KDE apps' cursor (kcminputrc [Mouse]), fontconfig (a file of
 Hearth's in ~/.config/fontconfig/conf.d) and programs started later (~/.config/environment.d, the cursor).
 
-  hearth-lookset status    JSON: {saved, effective, fonts, monoFonts, cursors, icons}
+  hearth-lookset status    JSON: {saved, effective, fonts, monoFonts, cursors, icons, gtkThemes}
   hearth-lookset set       stdin {"font": "Noto Sans", "fontSize": 10, "mono": "Hack", "monoSize": 10,
                            "antialias": "grayscale|rgba|none", "hinting": "none|slight|medium|full", "dpi": 96,
                            "cursor": "breeze_cursors", "cursorSize": 24, "icons": "breeze-dark", "smallFont": "Noto Sans",
                            "smallSize": 8, "titleFont": "Noto Sans", "titleSize": 10,
-                           "subpixel": "rgb|bgr|vrgb|vbgr"}; null = Hearth's default
+                           "subpixel": "rgb|bgr|vrgb|vbgr", "gtk": "Adwaita-dark"}; null = Hearth's default
   hearth-lookset room      stdin {"cursor", "cursorSize", "icons"}: the room you're in's own pointer and icon theme
                            handed on with the rest of your choices (Rooms; hearth-room-pc). Your file isn't written:
                            apply puts your own back
@@ -48,7 +48,9 @@ DEFAULTS = {'font': 'Noto Sans', 'fontSize': 10, 'mono': 'Hack', 'monoSize': 10,
             # 1.14: the small font (tooltips, captions) and the window title font (KWin's frames, KDE and GNOME apps)
             'smallFont': 'Noto Sans', 'smallSize': 8, 'titleFont': 'Noto Sans', 'titleSize': 10,
             # 1.14: the order of the screen's red, green and blue sub-pixels, used with Subpixel (LCD) smoothing
-            'subpixel': 'rgb'}
+            'subpixel': 'rgb',
+            # GNOME Tweaks' Older apps: the theme GTK 3 apps use ('': the look's own, as theme/apply.sh sets it)
+            'gtk': ''}
 SUBPIXELS = ('rgb', 'bgr', 'vrgb', 'vbgr')
 QT_MARK = '# Written by Hearth Desktop Mode; delete this line to keep your own settings.'
 KDE_MARK = '# Written by Hearth'
@@ -207,6 +209,18 @@ def icon_themes():
     return [{'id': k, 'name': v} for k, v in sorted(out.items(), key=lambda kv: kv[1].lower())]
 
 
+def gtk_themes():
+    """The themes GTK 3 apps can use: the ones on this PC, and the two that are in GTK itself."""
+    out = {'Adwaita': 'Adwaita', 'Adwaita-dark': 'Adwaita-dark'}
+    dirs = [os.path.join(DATA, 'themes'), os.path.join(HOME, '.themes')] + [os.path.join(os.path.dirname(d), 'themes') for d in ICON_DIRS[2:]]
+    for d in dirs:
+        for css in glob.glob(os.path.join(d, '*', 'gtk-3.*', 'gtk.css')):
+            n = os.path.basename(os.path.dirname(os.path.dirname(css)))
+            if NAME_RE.match(n):
+                out.setdefault(n, n)
+    return [{'id': k, 'name': v} for k, v in sorted(out.items(), key=lambda kv: kv[1].lower())]
+
+
 def status():
     s = saved()
     fonts = mono = []
@@ -216,7 +230,7 @@ def status():
         code, out = run(['fc-list', ':spacing=mono', '--format', '%{family}\\n'])
         mono = font_families(out)
     return {'saved': s, 'effective': effective(s), 'defaults': DEFAULTS, 'fonts': fonts, 'monoFonts': mono,
-            'cursors': cursor_themes(), 'icons': icon_themes()}
+            'cursors': cursor_themes(), 'icons': icon_themes(), 'gtkThemes': gtk_themes()}
 
 
 def clean(req):
@@ -227,8 +241,8 @@ def clean(req):
         if v is None:
             out[k] = None
             continue
-        if k in ('font', 'mono', 'cursor', 'icons', 'smallFont', 'titleFont'):
-            if not isinstance(v, str) or not NAME_RE.match(v) or (k in ('cursor', 'icons') and '/' in v):
+        if k in ('font', 'mono', 'cursor', 'icons', 'smallFont', 'titleFont', 'gtk'):
+            if not isinstance(v, str) or not NAME_RE.match(v) or (k in ('cursor', 'icons', 'gtk') and '/' in v):
                 raise Fail('that name has letters Hearth can\'t use')
         elif k in ('fontSize', 'monoSize', 'smallSize', 'titleSize'):
             if not isinstance(v, (int, float)) or not 6 <= v <= 32:
@@ -274,6 +288,8 @@ def gsettings_cmds(e, s):
         cmds.append([base, 'cursor-size', str(e['cursorSize'])])
     if 'icons' in s and e['icons']:
         cmds.append([base, 'icon-theme', e['icons']])
+    if 'gtk' in s and e['gtk']:
+        cmds.append([base, 'gtk-theme', e['gtk']])
     if 'titleFont' in s or 'titleSize' in s:
         cmds.append(['org.gnome.desktop.wm.preferences', 'titlebar-font', '%s Bold %s' % (e['titleFont'], e['titleSize'])])
     return cmds
@@ -435,6 +451,8 @@ def set_(req):
     apply(dict(back, **s))
     if 'icons' in back and shutil.which('gsettings'):
         run(['gsettings', 'reset', 'org.gnome.desktop.interface', 'icon-theme'], timeout=10)
+    if 'gtk' in back and shutil.which('gsettings'):
+        run(['gsettings', 'reset', 'org.gnome.desktop.interface', 'gtk-theme'], timeout=10)
     return {'saved': s, 'effective': effective(s)}
 
 

@@ -66,6 +66,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         allowed = {'BarLayoutPicker.qml': {'barLayout', 'barEdge', 'dockFloat', 'dockMode'},
                    'AppMenuPicker.qml': {'appMenu', 'barLayout', 'barEdge', 'dockFloat'},
                    'Launcher.qml': {'menuTiles'},
+                   'GnomeTools.qml': {'dockFloat'},   # Extensions: Dash on the desktop
                    'ThemeMenus.qml': {'barEdge'}}   # Windows 11 style: right-click the taskbar, Move the taskbar
         for f in sorted(SHELL.glob('*.qml')):
             hits = set(re.findall(r'\bSettings\.(barLayout|barEdge|dockFloat|appMenu|menuTiles)\s*=(?!=)', code(f.read_text())))

@@ -75,6 +75,7 @@ Singleton {
     property string menuStyle: ""
     property var menuTiles: ({})
     property var themeQuick: ({})           // each whole theme's own quick settings buttons, once you change them there: { "<theme>": [ids] }
+    property var themeExtras: ({})          // GNOME's Extensions: { off: true, was: [the ones that were on] } (GnomeTools.qml)
     property var startMenu: ({})            // the taskbar theme's Start and GNOME's app grid: { folders: [{id, name, items}], pins: "" | "more", places: [...] } (start-pins.js)
     property var quickHidden: []         // Quick settings › Edit: the tiles you hid there (ids), only changed by you
     property bool roomsOff: false        // the Mantel overhaul: rooms replace the 1 2 3 4 desktops; true = "Turn rooms off" (one desktop, the desktops back)
@@ -146,7 +147,7 @@ Singleton {
     readonly property var keys: ["nightLight", "wallpaper", "reduceMotion", "pointerSpeed", "lockOnWake", "clock24", "clipboardHistory",
         "screenOffMinutes", "sleepMinutes", "look", "mode", "accent", "countMe"]
         .concat(["barStyle", "dockMode", "deskClock", "panelGlass", "sunset", "sunsetLight", "sunsetDark", "accentFrom", "wallSwatches"])
-        .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles", "startMenu", "themeQuick"])
+        .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles", "startMenu", "themeQuick", "themeExtras"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
         .concat(["barScreens", "barTv", "dockIconSize", "dockGrow"])
@@ -220,6 +221,7 @@ Singleton {
     onMenuTilesChanged: save("menuTiles")
     onStartMenuChanged: save("startMenu")
     onThemeQuickChanged: save("themeQuick")
+    onThemeExtrasChanged: save("themeExtras")
     onQuickHiddenChanged: save("quickHidden")
     onRoomsOffChanged: save("roomsOff")
     onShareStatusChanged: save("shareStatus")

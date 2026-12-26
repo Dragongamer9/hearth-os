@@ -87,16 +87,12 @@ Singleton {
         return list;
     }
 
-    // pictures and checks: a menu where it would open
-    IpcHandler {
-        target: "thememenu"
-        function popup(kind: string): string {
-            const s = MainScreen.screen, l = kind === "bar" ? tm.bar() : kind === "desktop" ? tm.desktop() : tm.dock(AppIcons.entryFor((DeskState.pins || [])[0]), true);
-            if (!l || !DeskState.popMenu) return "Mantel's own";
-            if (kind === "desktop") DeskState.popMenu.popup(s, 1480, 470, { title: "" }, l);
-            else DeskState.popMenu.popup(s, kind === "bar" ? s.width - 330 : s.width / 2, s.height - Math.max(DeskState.bottomInset, 48), { title: "", above: true }, l);
-            return l.filter(x => !x.separator).map(x => x.label).join(", ");
-        }
-        function hide(): void { if (DeskState.popMenu) DeskState.popMenu.shown = false; }
+    // pictures and checks (shell.qml's "thememenu"): a menu where it would open
+    function popup(kind) {
+        const s = MainScreen.screen, l = kind === "bar" ? bar() : kind === "desktop" ? desktop() : dock(AppIcons.entryFor((DeskState.pins || [])[0]), true);
+        if (!l || !DeskState.popMenu) return "Mantel's own";
+        if (kind === "desktop") DeskState.popMenu.popup(s, 1480, 470, { title: "" }, l);
+        else DeskState.popMenu.popup(s, kind === "bar" ? s.width - 330 : s.width / 2, s.height - Math.max(DeskState.bottomInset, 48), { title: "", above: true }, l);
+        return l.filter(x => !x.separator).map(x => x.label).join(", ");
     }
 }

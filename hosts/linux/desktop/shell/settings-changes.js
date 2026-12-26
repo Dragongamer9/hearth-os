@@ -16,7 +16,7 @@ var NAMES = {
     savesSync: "Sync my game saves"
 };
 // Keys that change with another one and mean nothing on their own: never listed.
-var HIDDEN = { accentFrom: true, wallSwatches: true, menuTiles: true, startMenu: true, themeQuick: true, nightLat: true, nightLon: true };
+var HIDDEN = { accentFrom: true, wallSwatches: true, menuTiles: true, startMenu: true, themeQuick: true, themeExtras: true, nightLat: true, nightLon: true };
 
 function name(key) { return NAMES[key] || key; }
 function shown(c) { return !HIDDEN[c.key]; }

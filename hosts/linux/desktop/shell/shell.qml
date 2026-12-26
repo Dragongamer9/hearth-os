@@ -516,6 +516,7 @@ ShellRoot {
     // either only loses that window. IPC targets "restore" and "reliability" (hearth-restore, hearth-reliability).
     Loader { source: "Restore.qml" }
     Loader { source: "Reliability.qml" }
+    Loader { source: "GnomeTools.qml" }          // the GNOME theme's Tweaks and Extensions
     // 1.14: Hearth Capture (Hearth's own screenshot tool, in place of Spectacle) and Hearth's own password prompt (its
     // polkit agent; hearth-polkit-fallback starts the classic one when this isn't registered). Loaded by file name, so a
     // problem in either (or a Quickshell without its Polkit module) only loses that one.
@@ -793,6 +794,11 @@ ShellRoot {
         // One tap on Settings › About's version (SettingsNav.tapVersion: seven in a row unlock the hidden preview).
         function tapversion(): void { SettingsNav.tapVersion(); }
         function look(kind: string): void { if (kind === "pad") SettingsNav.padUsed(); else { SettingsNav.padAt = 0; SettingsNav.input = "mouse"; } }
+    }
+    IpcHandler {   // a whole theme's right-click menu (ThemeMenus.qml): "bar", "dock" or "desktop"
+        target: "thememenu"
+        function popup(kind: string): string { return ThemeMenus.popup(kind); }
+        function hide(): void { popMenu.shown = false; }
     }
     IpcHandler {
         target: "tasks"

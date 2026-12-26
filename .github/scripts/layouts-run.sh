@@ -125,6 +125,12 @@ PY
     ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1; ipc quick edit; sleep 3; shot "themes-17-$t-quick-edit"; ipc quick toggle; sleep 1
     case "$t" in windows11 | plasma) m=bar ;; macos) m=dock ;; *) m=desktop ;; esac
     note "$t menu: $(timeout 20 quickshell ipc -p "$SH" call thememenu popup "$m" 2>&1 | tail -1)"; sleep 2; shot "themes-13-$t-rightclick"; ipc thememenu hide; sleep 1
+    if [ "$t" = gnome ]; then   # Tweaks and Extensions
+      tk() { timeout 20 quickshell ipc -p "$SH" call tweaks "$@" 2>/dev/null; }
+      tk open look; sleep 5; shot "themes-18-$t-tweaks"; tk open titlebars; sleep 3; shot "themes-19-$t-titlebars"; tk close; sleep 1; tk extensions; sleep 3; shot "themes-20-$t-extensions"
+      local was; was=$(tk state); tk use false; sleep 2; tk state | grep -q '"on":\[\]' || err "extensions: off left some on: $(tk state)"
+      tk use true; sleep 2; [ "$(tk state)" = "$was" ] || err "extensions: on again isn't as it was: $(tk state) was $was"; tk close; sleep 1
+    fi
     if [ "$t" = macos ]; then   # the widget gallery, one on its way to the desktop, and one taken back
       mc() { timeout 20 quickshell ipc -p "$SH" call macedit "$@" 2>/dev/null; }
       ipc blocks edit; sleep 4; mc add calendar; sleep 1; mc add weather; sleep 1; mc add battery; sleep 3; shot "themes-15-$t-gallery"
@@ -157,7 +163,7 @@ PY
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image
