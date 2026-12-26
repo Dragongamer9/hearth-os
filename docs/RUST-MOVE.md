@@ -66,8 +66,8 @@ starts in (`start-in`, `start-mode`, `session-check`), the PIN, the web page (`s
 Python one's: everything that starts, stops, installs, updates, removes, backs up or restores an app (`run`, `stop`, `install`, `update`, `job`, `remove`,
 `world-backup`, `world-restore`, `worlds-run`), and `https`, `ntfy-test`, `ntfy-forward`.
 - The list of apps and their services is made from the Python one's (`catalog.json`, `units.json`); a test fails when they differ.
-- Different on purpose: when the saved passwords' file is damaged, the Rust one refuses to save a password and says so. The Python one starts the
-  file over with only the new password, which loses the other apps' passwords and Immich's database key. **Not fixed in the Python one yet.**
+- A fault found while moving it, fixed in both: when the saved passwords' file is damaged, saving one password started the file over, which lost the
+  other apps' passwords and Immich's database key. Now it says so and changes nothing.
 
 Next, by how much it would save on a PC that's always on:
 

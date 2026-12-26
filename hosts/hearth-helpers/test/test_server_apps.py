@@ -124,9 +124,9 @@ class ServerApps(Pair):
                         self.assertEqual('made-up-db-key' in r['files'][SEC][2], bool(files))
 
     def test_damaged_passwords_are_never_started_over(self):
-        """The Python one starts them over, and Immich's key to its own database goes with them: the Rust one says so and stops."""
+        """Immich's key to its own database is in there: both say so and stop, in the same words."""
         for broken in ('{"immich": {"db": "made-up-db', '[]'):
-            r, _ = self.one(True, ['password', 'valheim'], {SEC: broken}, {'HEARTH_INPUT': 'made-up new'}, None, None, None, 60)
+            r = self.same('password', 'valheim', files={SEC: broken}, env={'HEARTH_INPUT': 'made-up new'})
             self.assertEqual((r['exit'], r['files'][SEC][2]), (1, broken))
             self.assertIn('nothing was changed', r['out'])
 
