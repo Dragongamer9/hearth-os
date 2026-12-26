@@ -1316,14 +1316,7 @@ fn blue_switch<'a>(p: Pal, on: bool, m: Msg) -> E<'a, Msg> {
 fn pick_card<'a>(a: &'a App, x: &'a FlatApp) -> E<'a, Msg> {
     let tn = tone(&a.p);
     let shots = a.one.flat_details.get(&x.id).map(|d| d.screenshots.clone()).unwrap_or_default();
-    let mut pics = Row::new().spacing(z(14.0));
-    for i in 0..2 {
-        let cell: E<Msg> = match shots.get(i).and_then(|u| a.pics.get(u)) {
-            Some(h) => image(h.clone()).width(Length::Fill).height(Length::Fixed(z(260.0))).content_fit(iced::ContentFit::Cover).into(),
-            None => container(Space::new()).width(Length::Fill).height(Length::Fixed(z(260.0))).style(look::bx(Pal::a(Color::WHITE, 0.04), z(14.0), Some((tn.line, 1.0)))).into(),
-        };
-        pics = pics.push(container(cell).width(Length::FillPortion(1)));
-    }
+    let pics = crate::w11::pictures(a, &shots, 2, 260.0, 14.0).unwrap_or_else(|| gap(1.0, 1.0));
     let mut nm = Row::new().spacing(z(10.0)).align_y(iced::Center).push(title(x.name.clone(), f(44.0), tn.text));
     if x.verified {
         nm = nm.push(tick());
@@ -1393,14 +1386,7 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
     }
     let head = row![icon(a, &x.icon, &x.name, COBALT, z(150.0)), column![title(x.name.clone(), f(64.0), tn.text), by, chips].spacing(z(12.0))].spacing(z(32.0)).align_y(iced::Center);
     let shots = d.map(|d| d.screenshots.clone()).unwrap_or_default();
-    let mut pics = Row::new().spacing(z(16.0));
-    for i in 0..3 {
-        let cell: E<Msg> = match shots.get(i).and_then(|u| a.pics.get(u)) {
-            Some(h) => image(h.clone()).width(Length::Fill).height(Length::Fixed(z(262.0))).content_fit(iced::ContentFit::Cover).into(),
-            None => container(t(if d.is_some() && shots.len() <= i { "" } else { "…" }, f(14.0), tn.muted)).center_x(Length::Fill).center_y(Length::Fixed(z(262.0))).style(look::bx(Pal::a(Color::WHITE, 0.03), z(14.0), Some((tn.line, 1.0)))).into(),
-        };
-        pics = pics.push(container(cell).width(Length::FillPortion(1)));
-    }
+    let pics = crate::w11::pictures(a, &shots, 3, 262.0, 14.0).unwrap_or_else(|| gap(1.0, 1.0));
     let about = d.map(|d| d.description.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| if d.is_some() { x.summary.clone() } else { "Looking it up on Flathub…".into() });
     let mut left = column![head, gap(1.0, z(20.0)), pics, gap(1.0, z(14.0)), title2("About it", f(30.0), tn.text), t(about, f(19.0), Pal::mix(tn.text, tn.muted, 0.3))].spacing(z(14.0));
     // the same app as an AppImage, when AppImageHub has it
@@ -1632,14 +1618,7 @@ pub fn hub_app<'a>(a: &'a App, slug: &'a str) -> E<'a, Msg> {
     if let Some(fl) = flat {
         warn = warn.push(look::btn(&p, "Get the Flatpak instead", look::B::Normal, false, false, Some(Msg::One(M::OpenFlat(fl.id.clone())))));
     }
-    let mut pics = Row::new().spacing(z(16.0));
-    for i in 0..3 {
-        let cell: E<Msg> = match x.screenshots.get(i).and_then(|u| a.pics.get(u)) {
-            Some(h) => image(h.clone()).width(Length::Fill).height(Length::Fixed(z(262.0))).content_fit(iced::ContentFit::Cover).into(),
-            None => container(Space::new()).width(Length::Fill).height(Length::Fixed(z(262.0))).style(look::bx(Pal::a(Color::WHITE, 0.03), z(14.0), Some((tn.line, 1.0)))).into(),
-        };
-        pics = pics.push(container(cell).width(Length::FillPortion(1)));
-    }
+    let pics = crate::w11::pictures(a, &x.screenshots, 3, 262.0, 14.0).unwrap_or_else(|| gap(1.0, 1.0));
     let left = column![
         head,
         container(warn).padding(z(20.0)).style(look::bx(Pal::a(look::WARN, 0.06), z(14.0), Some((Pal::a(look::WARN, 0.35), 1.0)))),

@@ -55,7 +55,7 @@ Release: next
 - [x] Back to the results — hosts/hearth-ui/apps/store/src/one.rs: "Back to the results"
 - [x] Big icon, name, maker, from-badge, licence, how it updates — hosts/hearth-ui/apps/store/src/one.rs: "let how = hub_how(a, x);"
 - [x] Not sandboxed warning with Get the Flatpak instead (when there is one) — hosts/hearth-ui/apps/store/src/one.rs: "Get the Flatpak instead"
-- [x] Three pictures, About it — hosts/hearth-ui/apps/store/src/one.rs: "x.screenshots.get(i)"
+- [x] Three pictures, About it — hosts/hearth-ui/apps/store/src/one.rs: "&x.screenshots, 3"
 - [x] Get with its size and "nothing else to install" — hosts/hearth-ui/apps/store/src/one.rs: "nothing else to install."
 - [x] What happens when you get it: download from the maker, check signature and checksum, save to Applications, add to apps, menu and Game Mode (each step ticked as it happens) — hosts/hearth-ui/apps/store/src/one.rs: "What happens when you get it"
 - [x] Version and when, Updates (only the changed parts, in Library), Removing it (file goes, your projects stay), Listed at — hosts/hearth-ui/apps/store/src/one.rs: "\"Listed at\""
