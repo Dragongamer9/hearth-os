@@ -14,38 +14,40 @@ same() { # DISK: what the firmware starts is what the installer put there
   local f; for f in EFI/BOOT/BOOTX64.EFI; do rm -f "$w/now.efi"; mcopy -n -i "$1@@1M" "::/$f" "$w/now.efi"; cmp "$w/now.efi" "$out/boot/BOOTX64.EFI" || fail "$f isn't what it was"; done
 }
 
-# ---- a second serial line that's plugged in and nobody reads: the firmware writes there too and can't, and that never keeps the PC from starting
+# ---- a second serial line that's plugged in, full, and that nobody reads: the PC starts all the same
 DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
-# (that line is filled up by the running Hearth first, until nothing more goes in: the next start has it full from its first letter)
-fill='stty -F /dev/ttyS1 115200 2>/dev/null; timeout 8 head -c 3000000 /dev/zero > /dev/ttyS1; [ $? = 124 ] && echo THE-LINE-IS-FULL || { echo "NOT RIGHT: the second line still takes words"; exit 1; }'
-steps deaf < <(echo "[ -f /home/hearth/again ] && { echo STARTED-UNHEARD; exit 0; }; $fill; : > /home/hearth/again; sync; exit 10")
-unheard() { # NAME DISK STEPS: started with that second serial line; run-disk.sh's answer
-  # (with room for a few signs only: the usual 200 KB took everything hearth-boot said, so nothing was ever refused and this showed nothing)
-  local nobody r=0 room; rm -f "$w/deaf.sock"; room="$(sysctl -n net.core.wmem_default)"; sudo sysctl -qw net.core.wmem_default=4608
-  python3 - "$w/deaf.sock" <<'P' &
+steps deaf < <(cat <<'S'
+[ -f /home/hearth/again ] && { echo STARTED-UNHEARD; exit 0; }
+stty -F /dev/ttyS1 115200 2>/dev/null; timeout 60 head -c 3000000 /dev/zero > /dev/ttyS1
+[ $? = 124 ] && echo THE-LINE-IS-FULL || { echo "NOT RIGHT: the second line still takes words"; exit 1; }
+: > /home/hearth/again; sync; exit 10
+S
+)
+rm -f "$w/deaf.sock"; python3 - "$w/deaf.sock" <<'P' &
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX)
 for _ in range(600):
     try: s.connect(sys.argv[1]); break
     except OSError: time.sleep(0.02)
-time.sleep(400)
+time.sleep(900)
 P
-  nobody=$!
-  SECONDS_MOST=900 "$here/run-disk.sh" "$2" "$w/$1" "$3" -serial mon:stdio -chardev "socket,id=deaf,path=$w/deaf.sock,server=on,wait=off" -serial chardev:deaf || r=$?
-  sudo sysctl -qw net.core.wmem_default="$room"; kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true; return $r
-}
-unheard deaf "$w/sp.img" "$w/deaf.steps" || fail "a serial line nobody reads kept it from starting"
+nobody=$!; r=0
+SECONDS_MOST=900 "$here/run-disk.sh" "$w/sp.img" "$w/deaf" "$w/deaf.steps" -machine q35 -serial mon:stdio -chardev "socket,id=deaf,path=$w/deaf.sock,server=on,wait=off" -serial chardev:deaf || r=$?
+kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true
+[ $r = 0 ] || fail "a serial line nobody reads kept it from starting"
 has deaf THE-LINE-IS-FULL; has deaf STARTED-UNHEARD; hasnt deaf PANIC; hasnt deaf 'a mistake of its own'
-# ... and one that panics there says nothing through the line that refused (not even on the one that's read), and still gives way. (Its
-# silence is also what shows that the line really refused: it speaks when nothing did, as in the steps further down.)
-echo newer > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic
-steps mute "$w/panics.efi" < <(echo "[ -f /home/hearth/put ] || { $fill; }"; cat <<'S'
+
+# ---- one that panics after the console refused a line says nothing more, and still gives way. (The refusal is the test's own, inside its
+# build of hearth-boot: QEMU's firmware isn't sure to refuse on a full line. The console takes words again right after, so anything said would be seen.)
+DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
+echo newer > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/refuse
+steps mute "$w/panics.efi" < <(cat <<'S'
 if [ ! -f /home/hearth/put ]; then hearth-update boot /run/test/panics.efi || exit 1; : > /home/hearth/put; sync; exit 10; fi
 [ "$(hearth-update status --json | jq -r '.startProgram | [.running, .failed] | join(" ")')" = "a g1" ] && echo GAVE-WAY-UNHEARD || exit 1
 S
 )
-unheard mute "$w/sp.img" "$w/mute.steps" || fail "a start program that panics with a serial line nobody reads"
-has mute GAVE-WAY-UNHEARD; has mute 'trying the newer start program g1'; has mute THE-LINE-IS-FULL; hasnt mute 'a mistake of its own'
+"$here/run-disk.sh" "$w/sp.img" "$w/mute" "$w/mute.steps" || fail "a start program that panics after its console refused"
+has mute GAVE-WAY-UNHEARD; has mute 'this is the newer start program g1'; hasnt mute 'a mistake of its own'; hasnt mute 'this line is refused'
 
 # ---- the firmware's own start program panics at every start: a few tries (the other system gets its turn), then the PC is off, never a loop
 starts() { said "$1" | grep -c "Hearth's boot loader" || true; }

@@ -56,7 +56,11 @@ struct Said<'a>(&'a mut uefi::proto::console::text::Output);
 impl core::fmt::Write for Said<'_> {
     fn write_str(&mut self, s: &str) -> core::fmt::Result {
         // (a piece that didn't go through doesn't take the rest of the line with it)
-        if self.0.write_str(s).is_err() {
+        #[cfg(feature = "test-panic")]
+        let refused = TEST_REFUSES.load(Relaxed) || self.0.write_str(s).is_err();
+        #[cfg(not(feature = "test-panic"))]
+        let refused = self.0.write_str(s).is_err();
+        if refused {
             REFUSED.store(true, Relaxed);
         }
         Ok(())
@@ -95,11 +99,20 @@ fn panic(p: &core::panic::PanicInfo) -> ! {
     runtime::reset(if counted { ResetType::COLD } else { ResetType::SHUTDOWN }, Status::ABORTED, None)
 }
 
-/// (A test's own build stops here when its disk says so.)
+#[cfg(feature = "test-panic")]
+static TEST_REFUSES: AtomicBool = AtomicBool::new(false);
+
+/// (A test's own build stops here when its disk says so; after the console refused one line, when it says that too.)
 #[allow(unused_variables)]
 fn test_point(root: &mut Directory, at: &str) {
     #[cfg(feature = "test-panic")]
     if text(root, "\\hearth\\panic").as_deref() == Some(at) {
+        if there(root, "\\hearth\\refuse") {
+            TEST_REFUSES.store(true, Relaxed);
+            println!("[hearth-boot] this line is refused");
+            // it would take the next one: whatever the handler says would be seen
+            TEST_REFUSES.store(false, Relaxed);
+        }
         panic!("a test ({at})");
     }
 }
