@@ -12,7 +12,7 @@ acpi:VPC2004: | Lenovo's keys, power modes, charge limit (ideapad_laptop) | log 
 acpi:PNP0C0A: | battery | model
 acpi:PNP0C0D: | lid | model
 usb:v0000p0000d0000dcEFdsc02dp01ic0Eisc01ip00in00 | webcam (uvcvideo) | model
-? pci:v000010ECd0000B852sv000010ECsd00000000bc02sc80i00 | Wi-Fi, Realtek RTL8852BE | model
+? pci:v000010ECd0000B852sv000010ECsd00000000bc02sc80i00 | Wi-Fi, Realtek RTL8852BE | log says the rtw89 driver; which chip is the model's
 ? pci:v00008086d000054F0sv00008086sd00000000bc02sc80i00 | Wi-Fi, Intel (built into the processor) | model
 ? pci:v000014C3d00007902sv000014C3sd00000000bc02sc80i00 | Wi-Fi, MediaTek MT7902 | model
 ? pci:v000014C3d00007961sv000014C3sd00000000bc02sc80i00 | Wi-Fi, MediaTek MT7921 | model

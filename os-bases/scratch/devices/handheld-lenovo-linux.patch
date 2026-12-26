@@ -1,0 +1,428 @@
+diff -urN a/src/adjustor/core/lenovo.py b/src/adjustor/core/lenovo.py
+--- a/src/adjustor/core/lenovo.py	2026-12-26 15:01:49.173420878 -0600
++++ b/src/adjustor/core/lenovo.py	2026-12-26 15:01:49.204902640 -0600
+@@ -1,3 +1,4 @@
++from . import lenovo_wmi as wmi
+ from .acpi import call, read
+ from typing import Sequence, Literal
+ 
+@@ -180,6 +181,8 @@
+ 
+ def set_tdp_mode(mode: TdpMode):
+     logger.info(f"Setting tdp mode to '{mode}'.")
++    if wmi.enabled():
++        return wmi.set_mode(mode)
+     match mode:
+         case "quiet":
+             b = 0x01
+@@ -198,6 +201,8 @@
+ 
+ def get_tdp_mode() -> TdpMode | None:
+     logger.debug(f"Retrieving TDP Mode.")
++    if wmi.enabled():
++        return wmi.get_mode()
+     if not call(r"\_SB.GZFD.WMAA", [0, 0x2D, 0], risky=False):
+         logger.error(f"Failed retrieving TDP Mode.")
+         return None
+@@ -218,16 +223,22 @@
+ 
+ def get_steady_tdp():
+     logger.debug(f"Retrieving steady TDP.")
++    if wmi.enabled():
++        return wmi.get_limit(wmi.STEADY)
+     return get_feature(0x0102FF00)
+ 
+ 
+ def get_fast_tdp():
+     logger.debug(f"Retrieving fast TDP.")
++    if wmi.enabled():
++        return wmi.get_limit(wmi.FAST)
+     return get_feature(0x0103FF00)
+ 
+ 
+ def get_slow_tdp():
+     logger.debug(f"Retrieving slow TDP.")
++    if wmi.enabled():
++        return wmi.get_limit(wmi.SLOW)
+     return get_feature(0x0101FF00)
+ 
+ 
+@@ -243,16 +254,22 @@
+ 
+ def set_steady_tdp(val: int):
+     logger.info(f"Setting steady TDP to {val}.")
++    if wmi.enabled():
++        return wmi.set_limit(wmi.STEADY, val)
+     return set_feature(0x0102FF00, val)
+ 
+ 
+ def set_fast_tdp(val: int):
+     logger.info(f"Setting fast TDP to {val}.")
++    if wmi.enabled():
++        return wmi.set_limit(wmi.FAST, val)
+     return set_feature(0x0103FF00, val)
+ 
+ 
+ def set_slow_tdp(val: int):
+     logger.info(f"Setting slow TDP to {val}.")
++    if wmi.enabled():
++        return wmi.set_limit(wmi.SLOW, val)
+     return set_feature(0x0101FF00, val)
+ 
+ 
+diff -urN a/src/adjustor/core/lenovo_wmi.py b/src/adjustor/core/lenovo_wmi.py
+--- a/src/adjustor/core/lenovo_wmi.py	1969-12-31 18:00:00.000000000 -0600
++++ b/src/adjustor/core/lenovo_wmi.py	2026-12-26 15:01:49.183489048 -0600
+@@ -0,0 +1,110 @@
++"""Lenovo's power modes and limits through Linux's own drivers (lenovo-wmi-gamezone and lenovo-wmi-other, Linux 6.17 and newer),
++for systems without the out-of-tree acpi_call module. Same firmware features as adjustor.core.lenovo, by the kernel's names.
++Not offered by the kernel this way: the fan curve, full fan speed, the power light and the charge limit."""
++
++import glob
++import logging
++import os
++
++logger = logging.getLogger(__name__)
++
++PROFILES = "/sys/class/platform-profile/platform-profile-*"
++LIMITS = "/sys/class/firmware-attributes/lenovo-wmi-other-*/attributes"
++
++STEADY = "ppt_pl1_spl"
++SLOW = "ppt_pl2_sppt"
++FAST = "ppt_pl3_fppt"
++
++MODES = {
++    "quiet": "low-power",
++    "balanced": "balanced",
++    "performance": "performance",
++    "custom": "custom",
++}
++
++_enabled = False
++
++
++def _read(fn: str):
++    try:
++        with open(fn) as f:
++            return f.read().strip()
++    except OSError:
++        return None
++
++
++def _write(fn: str, val: str):
++    try:
++        with open(fn, "w") as f:
++            f.write(val)
++        return True
++    except OSError as e:
++        logger.error(f"Could not write '{val}' to '{fn}':\n{e}")
++        return False
++
++
++def _profile():
++    for d in sorted(glob.glob(PROFILES)):
++        if _read(os.path.join(d, "name")) == "lenovo-wmi-gamezone":
++            return d
++    return None
++
++
++def _limits():
++    for d in sorted(glob.glob(LIMITS)):
++        if all(os.path.exists(os.path.join(d, a, "current_value")) for a in (STEADY, SLOW, FAST)):
++            return d
++    return None
++
++
++def available():
++    """Both drivers are there, with the custom mode and all three limits."""
++    prof = _profile()
++    if not prof or not _limits():
++        return False
++    return set(MODES.values()) <= set((_read(os.path.join(prof, "choices")) or "").split())
++
++
++def enable():
++    global _enabled
++    _enabled = True
++
++
++def enabled():
++    return _enabled
++
++
++def set_mode(mode: str):
++    prof = _profile()
++    if not prof or mode not in MODES:
++        logger.error(f"TDP mode '{mode}' can't be set.")
++        return False
++    return _write(os.path.join(prof, "profile"), MODES[mode])
++
++
++def get_mode():
++    prof = _profile()
++    now = _read(os.path.join(prof, "profile")) if prof else None
++    for mode, name in MODES.items():
++        if name == now:
++            return mode
++    logger.error(f"TDP mode '{now}' is unknown")
++    return None
++
++
++def get_limit(attr: str):
++    d = _limits()
++    val = _read(os.path.join(d, attr, "current_value")) if d else None
++    return int(val) if val and val.isdigit() else None
++
++
++def set_limit(attr: str, val: int):
++    """The kernel refuses a value outside the firmware's own range (and any value outside the custom mode)."""
++    d = _limits()
++    if not d:
++        return False
++    for name, pick in (("min_value", max), ("max_value", min)):
++        lim = _read(os.path.join(d, attr, name))
++        if lim and lim.isdigit() and int(lim) > 0:
++            val = pick(val, int(lim))
++    return _write(os.path.join(d, attr, "current_value"), str(val))
+diff -urN a/src/adjustor/drivers/lenovo/__init__.py b/src/adjustor/drivers/lenovo/__init__.py
+--- a/src/adjustor/drivers/lenovo/__init__.py	2026-12-26 15:01:49.175989908 -0600
++++ b/src/adjustor/drivers/lenovo/__init__.py	2026-12-26 15:01:49.207010639 -0600
+@@ -5,6 +5,7 @@
+ from hhd.plugins import Context, Event, HHDPlugin, load_relative_yaml
+ from hhd.plugins.conf import Config
+ 
++from adjustor.core import lenovo_wmi
+ from adjustor.core.lenovo import (
+     MIN_CURVE,
+     TdpMode,
+@@ -46,6 +47,8 @@
+         self.sys_tdp = False
+         self.fan_curve_set = False
+         self.go_model = go_model
++        # The kernel's drivers only have the modes and the limits
++        self.wmi = lenovo_wmi.enabled()
+         if go_model == "gos":
+             # AC 40/43/53W
+             # DC 33/33/43W
+@@ -66,7 +69,7 @@
+             self.fppt_ratio = 41 / 30
+             self.performance_tdp = 20
+ 
+-        if go_model != "go":
++        if go_model != "go" or self.wmi:
+             self.power_light_v2 = False
+         else:
+             bios_version = get_bios_version()
+@@ -120,6 +123,10 @@
+                 "unit"
+             ] = f"→ 35/37W"
+ 
++        if self.wmi:
++            for k in ("ffss", "fan", "charge_limit", "power_light"):
++                del out["tdp"]["lenovo"]["children"][k]
++
+         return out
+ 
+     def open(
+@@ -147,7 +154,7 @@
+ 
+         # Initialize values so we do not query them all the time
+         tdp_reset = self.startup
+-        if self.startup:
++        if self.startup and not self.wmi:
+             conf["tdp.lenovo.ffss"] = get_full_fan_speed()
+             if self.power_light_v2:
+                 conf["tdp.lenovo.power_light"] = get_power_light(suspend=False)
+@@ -165,30 +172,31 @@
+         #
+         # Other options
+         #
+-        ffss = conf["tdp.lenovo.ffss"].to(bool)
+-        if ffss is not None and ffss != self.old_conf["ffss"].to(bool):
+-            set_full_fan_speed(ffss)
+-
+-        power_light = conf["tdp.lenovo.power_light"].to(bool)
+-        if power_light is not None and power_light != self.old_conf["power_light"].to(
+-            bool
+-        ):
+-            if self.power_light_v2:
+-                set_power_light(power_light, suspend=False)
+-            else:
+-                set_power_light_v1(power_light)
+-        if self.power_light_v2:
+-            power_light_sleep = conf["tdp.lenovo.power_light_sleep"].to(bool)
+-            if (
+-                power_light_sleep != self.old_conf["power_light_sleep"].to(bool)
+-                and power_light_sleep is not None
++        if not self.wmi:
++            ffss = conf["tdp.lenovo.ffss"].to(bool)
++            if ffss is not None and ffss != self.old_conf["ffss"].to(bool):
++                set_full_fan_speed(ffss)
++
++            power_light = conf["tdp.lenovo.power_light"].to(bool)
++            if power_light is not None and power_light != self.old_conf["power_light"].to(
++                bool
+             ):
+-                set_power_light(power_light_sleep, suspend=True)
+-
+-        charge_limit = conf.get("tdp.lenovo.charge_limit", False)
+-        if charge_limit != self.prev_charge_limit:
+-            set_charge_limit(charge_limit)
+-            self.prev_charge_limit = charge_limit
++                if self.power_light_v2:
++                    set_power_light(power_light, suspend=False)
++                else:
++                    set_power_light_v1(power_light)
++            if self.power_light_v2:
++                power_light_sleep = conf["tdp.lenovo.power_light_sleep"].to(bool)
++                if (
++                    power_light_sleep != self.old_conf["power_light_sleep"].to(bool)
++                    and power_light_sleep is not None
++                ):
++                    set_power_light(power_light_sleep, suspend=True)
++
++            charge_limit = conf.get("tdp.lenovo.charge_limit", False)
++            if charge_limit != self.prev_charge_limit:
++                set_charge_limit(charge_limit)
++                self.prev_charge_limit = charge_limit
+ 
+         #
+         # TDP
+@@ -240,14 +248,15 @@
+         # Reset fan curve on mode change
+         # Has to happen before setting the stdp, ftdp values, in case
+         # we are in custom mode
+-        fan_mode = conf["tdp.lenovo.fan.mode"].to(str)
+-        if fan_mode != self.old_conf["fan.mode"].to(str) and fan_mode != "manual":
+-            tdp_mode = get_tdp_mode()
+-            if tdp_mode:
+-                set_tdp_mode("performance")
+-                time.sleep(TDP_DELAY)
+-                set_tdp_mode(tdp_mode)
+-                tdp_reset = True
++        if not self.wmi:
++            fan_mode = conf["tdp.lenovo.fan.mode"].to(str)
++            if fan_mode != self.old_conf["fan.mode"].to(str) and fan_mode != "manual":
++                tdp_mode = get_tdp_mode()
++                if tdp_mode:
++                    set_tdp_mode("performance")
++                    time.sleep(TDP_DELAY)
++                    set_tdp_mode(tdp_mode)
++                    tdp_reset = True
+ 
+         # Handle EPP for presets
+         if tdp_reset and new_mode != "custom":
+@@ -336,46 +345,47 @@
+             # 2x to apply after tdp
+             self.queue_fan = curr + 2 * APPLY_DELAY
+ 
+-        # Handle fan curve resets
+-        if conf["tdp.lenovo.fan.manual.reset"].to(bool):
+-            conf["tdp.lenovo.fan.manual.reset"] = False
+-            for i, v in enumerate(MIN_CURVE):
+-                conf[f"tdp.lenovo.fan.manual.st{(i + 1)*10}"] = v
++        if not self.wmi:
++            # Handle fan curve resets
++            if conf["tdp.lenovo.fan.manual.reset"].to(bool):
++                conf["tdp.lenovo.fan.manual.reset"] = False
++                for i, v in enumerate(MIN_CURVE):
++                    conf[f"tdp.lenovo.fan.manual.st{(i + 1)*10}"] = v
+ 
+-        # Handle fan curve limits
+-        for i, v in enumerate(MIN_CURVE):
+-            val = conf[f"tdp.lenovo.fan.manual.st{(i + 1)*10}"].to(int)
+-            old_val = val
+-            if conf["tdp.lenovo.fan.manual.enforce_limits"].to(bool) and val < v:
+-                val = v
+-
+-            val = max(min(val, 115), 0)
+-            if old_val != val:
+-                conf[f"tdp.lenovo.fan.manual.st{(i + 1)*10}"] = val
+-
+-        # Check if fan curve has changed
+-        # Use debounce logic on these changes
+-        for i in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100):
+-            if conf[f"tdp.lenovo.fan.manual.st{i}"].to(int) != self.old_conf[
+-                f"fan.manual.st{i}"
+-            ].to(int):
+-                self.queue_fan = curr + APPLY_DELAY
+-
+-        apply_curve = (
+-            self.queue_fan and self.queue_fan < curr
+-        ) or not self.fan_curve_set
+-        if conf["tdp.lenovo.fan.mode"].to(str) == "manual" and apply_curve:
+-            try:
+-                set_fan_curve(
+-                    [
+-                        conf[f"tdp.lenovo.fan.manual.st{i}"].to(int)
+-                        for i in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+-                    ]
+-                )
+-            except Exception as e:
+-                logger.error(f"Could not set fan curve. Error:\n{e}")
+-            self.fan_curve_set = True
+-            self.queue_fan = None
++            # Handle fan curve limits
++            for i, v in enumerate(MIN_CURVE):
++                val = conf[f"tdp.lenovo.fan.manual.st{(i + 1)*10}"].to(int)
++                old_val = val
++                if conf["tdp.lenovo.fan.manual.enforce_limits"].to(bool) and val < v:
++                    val = v
++
++                val = max(min(val, 115), 0)
++                if old_val != val:
++                    conf[f"tdp.lenovo.fan.manual.st{(i + 1)*10}"] = val
++
++            # Check if fan curve has changed
++            # Use debounce logic on these changes
++            for i in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100):
++                if conf[f"tdp.lenovo.fan.manual.st{i}"].to(int) != self.old_conf[
++                    f"fan.manual.st{i}"
++                ].to(int):
++                    self.queue_fan = curr + APPLY_DELAY
++
++            apply_curve = (
++                self.queue_fan and self.queue_fan < curr
++            ) or not self.fan_curve_set
++            if conf["tdp.lenovo.fan.mode"].to(str) == "manual" and apply_curve:
++                try:
++                    set_fan_curve(
++                        [
++                            conf[f"tdp.lenovo.fan.manual.st{i}"].to(int)
++                            for i in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
++                        ]
++                    )
++                except Exception as e:
++                    logger.error(f"Could not set fan curve. Error:\n{e}")
++                self.fan_curve_set = True
++                self.queue_fan = None
+ 
+         # Show steam message
+         if self.sys_tdp:
+diff -urN a/src/adjustor/hhd.py b/src/adjustor/hhd.py
+--- a/src/adjustor/hhd.py	2026-12-26 15:01:49.171068127 -0600
++++ b/src/adjustor/hhd.py	2026-12-26 15:01:49.205560104 -0600
+@@ -8,6 +8,7 @@
+ from hhd.plugins.conf import Config
+ from hhd.plugins.plugin import Emitter
+ 
++from adjustor.core import lenovo_wmi
+ from adjustor.core.acpi import check_perms, initialize
+ from adjustor.core.const import CPU_DATA, DEV_DATA, ASUS_DATA, MSI_DATA
+ 
+@@ -280,9 +281,14 @@
+         max_tdp = 35
+ 
+     if go_model and not bool(os.environ.get("HHD_ADJ_ALLY")):
++        # Without the acpi_call module, Linux's own Lenovo drivers.
++        use_acpi_call = True
++        if lenovo_wmi.available() and not (initialize() and check_perms()):
++            logger.info("Using the kernel's Lenovo WMI drivers for TDP.")
++            lenovo_wmi.enable()
++            use_acpi_call = False
+         drivers.append(LenovoDriverPlugin(go_model = go_model))
+         drivers_matched = True
+-        use_acpi_call = True
+ 
+     for k, v in ASUS_DATA.items():
+         if k in prod:

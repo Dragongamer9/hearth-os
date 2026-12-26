@@ -503,13 +503,31 @@ the keyboard light, Bluetooth, Wi-Fi and mobile data turned off.
 project. These only exist prebuilt, from their makers. The processors' own fixes are `ucode.img`, an uncompressed start-up image
 that hearth-boot hands the kernel first. ALSA's use case files (which speaker is wired where) are in `/usr/share/alsa/ucm2`.
 
+**Logs of a start that never got to the screen**: the USB stick has a small partition any PC can read (`HEARTH-LOGS`). Each start from the
+stick writes "Hearth log N.txt" there every ten seconds until Hearth is on the screen (`hearth-send-logs --stick`), personal details
+taken out. Nothing is sent: open the stick on another PC and attach the newest file (`tests.d/65-logs-on-the-stick.sh`).
+
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
 without logind. Hibernating isn't offered (`programs/README.md`).
+
+**Written down, not built: "write here" for a clean Windows drive.** An installed Hearth opens a Windows C: read-only even when Windows was
+shut down properly. A person could choose, drive by drive, to write there: in Files, right-click the drive (and in its Properties), "Let Hearth
+write here", with a question that says what it means and a way back in the same place. What it needs: a picture the owner approves first; the
+choice kept by the drive's own number, never by its letter, and off by default; at every start and every plugging in, the same checks as now
+(`init/src/keep.rs`), so an asleep Windows (Fast Startup too), a dirty NTFS or an XFS still opens read-only and says why; never from the USB
+stick; and test 73 with it on: every byte of an asleep or unclean Windows unchanged. What the Debian edition does there hasn't been compared.
+
+**The screen goes and comes back** (a TV switched off and on, a cable): the desktop and what was open on it are there again
+(`ScreenBack.qml` in Mantel; `tests.d/68-screen-back.sh`, with sleeping, on Firebox and on labwc). Not tried: Game Mode (gamescope has no screen in
+the virtual PCs), and any real graphics card. The virtual 3D card is black after sleeping until the next sign-in; the plain one isn't.
 
 **When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in the tests); its last words are kept in the PC's own
 memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 
 **Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`), not from the USB stick.
+On a Legion Go it sets the power modes and limits through Linux's own drivers (`devices/handheld-lenovo-linux.patch`): the Debian edition uses
+`acpi_call`, a driver from outside Linux, which isn't here. The fan curve, full fan speed, the power light and the 80 % charge limit aren't
+offered that way, so its page doesn't show them. **Not tried on a real one yet.**
 
 **The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.
