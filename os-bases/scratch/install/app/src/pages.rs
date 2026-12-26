@@ -39,6 +39,8 @@ fn title_<'a>(s: impl Into<String>, size: f32, c: Color, line: f32, space: f32, 
     crate::tight::title(s, size, hearth_ui::ui::weight(Weight::ExtraBold), c, line, space, middle)
 }
 
+use crate::shade::shade;
+
 fn eyebrow<'a>(s: &str, c: Color) -> E<'a> {
     Row::with_children(s.chars().map(|x| if x == ' ' { gap(5.0, 1.0).into() } else { txt(x, 13.0, Weight::Bold, c).into() })).spacing(2.3).into()
 }
@@ -98,7 +100,7 @@ fn btn<'a>(a: &App, name: &str, label: &str, pic: Option<Icon>, how: B, lg: bool
         B::Main => {
             let bg = draw::across(alpha(v.accent, dim), alpha(v.btn_hi, dim));
             let sh = Shadow { color: v.glow, offset: Vector::new(0.0, 10.0), blur_radius: 30.0 };
-            c.style(style(bg, round, None, sh)).into()
+            shade(c.style(style(bg, round, None, Shadow::default())), round, sh)
         }
         B::Plain => c.style(style(v.panel2, round, None, Shadow::default())).into(),
         B::Ghost => c.into(),
@@ -227,7 +229,7 @@ fn pads<'a>(a: &'a App) -> E<'a> {
     for (i, (n, s)) in list.into_iter().enumerate() {
         tiles.push(match s {
             PadState::Paired => {
-                let dot = container(space().width(8.0).height(8.0)).style(style(v.ok, 4.0, None, Shadow { color: v.ok, offset: Vector::ZERO, blur_radius: 8.0 }));
+                let dot = shade(container(space().width(8.0).height(8.0)).style(style(v.ok, 4.0, None, Shadow::default())), 4.0, Shadow { color: v.ok, offset: Vector::ZERO, blur_radius: 8.0 });
                 tile(a, draw::PAD, v.accent, n, row![dot, txt("Connected", 14.0, Weight::Normal, v.ok)].spacing(6.0).align_y(Center).into())
             }
             PadState::Pairing => tile(a, draw::PAD, v.text, n, txt("Pairing…", 14.0, Weight::Normal, v.warm).into()),
@@ -344,7 +346,7 @@ fn picker<'a>(a: &'a App) -> E<'a> {
         grid = grid.push(r);
     }
     let w = 560.0_f32.min(a.size.width - 32.0);
-    let c = container(column![head, gap(1.0, 14.0), grid]).padding(18.0).width(w).style(style(v.bg2, v.r, Some((v.line, 1.0)), Shadow { color: alpha(Color::BLACK, 0.55), offset: Vector::new(0.0, 30.0), blur_radius: 80.0 }));
+    let c = shade(container(column![head, gap(1.0, 14.0), grid]).padding(18.0).width(w).style(style(v.bg2, v.r, Some((v.line, 1.0)), Shadow::default())), v.r, Shadow { color: alpha(Color::BLACK, 0.55), offset: Vector::new(0.0, 30.0), blur_radius: 80.0 });
     let place = container(container(c).align_right(Fill)).padding(pad(80.0, if a.size.width <= 860.0 { 16.0 } else { 44.0 }, 0.0, 0.0)).width(Fill).height(Fill);
     place.style(style(alpha(Color::BLACK, 0.28), 0.0, None, Shadow::default())).into()
 }
@@ -732,7 +734,7 @@ fn modal<'a>(a: &'a App, b: &'a Box_) -> E<'a> {
             acts(vec![btn(a, "m-osk", "", Some(draw::KEYS), B::Ghost, false, false), btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Connect", None, B::Main, false, false)]),
         ],
     };
-    let box_ = container(c).padding([26.0, 28.0]).width(640.0_f32.min(a.size.width * 0.9)).style(style(over(v.bg2, v.bg), v.r, Some((v.line, 1.0)), Shadow { color: alpha(Color::BLACK, 0.6), offset: Vector::new(0.0, 20.0), blur_radius: 60.0 }));
+    let box_ = shade(container(c).padding([26.0, 28.0]).width(640.0_f32.min(a.size.width * 0.9)).style(style(over(v.bg2, v.bg), v.r, Some((v.line, 1.0)), Shadow::default())), v.r, Shadow { color: alpha(Color::BLACK, 0.6), offset: Vector::new(0.0, 20.0), blur_radius: 60.0 });
     let top = if a.osk.is_some() { 0.04 } else { 0.12 };
     container(container(box_).center_x(Fill)).padding(pad(a.size.height * top, 0.0, 0.0, 0.0)).width(Fill).height(Fill).style(style(v.scrim, 0.0, None, Shadow::default())).into()
 }
@@ -883,7 +885,7 @@ pub fn view(a: &App) -> E<'_> {
         all = all.push(draw::scanlines(v.light));
     }
     if let Some((_, t)) = &a.toast {
-        let c = container(txt(t.clone(), 15.0, Weight::Medium, v.text)).padding([14.0, 22.0]).style(style(v.panel3, v.r * 0.75, None, Shadow { color: alpha(Color::BLACK, 0.45), offset: Vector::new(0.0, 10.0), blur_radius: 30.0 }));
+        let c = shade(container(txt(t.clone(), 15.0, Weight::Medium, v.text)).padding([14.0, 22.0]).style(style(v.panel3, v.r * 0.75, None, Shadow::default())), v.r * 0.75, Shadow { color: alpha(Color::BLACK, 0.45), offset: Vector::new(0.0, 10.0), blur_radius: 30.0 });
         all = all.push(column![space().height(Fill), container(c).center_x(Fill), gap(1.0, 76.0)]);
     }
     stops::made();

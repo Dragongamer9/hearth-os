@@ -14,6 +14,7 @@ mod held;
 mod looks;
 mod pages;
 mod pc;
+mod shade;
 mod sound;
 mod stops;
 mod tight;
