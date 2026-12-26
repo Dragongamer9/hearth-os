@@ -5,13 +5,13 @@ on:
     branches: ['hearth/stick-try']
     paths: ['.github/workflows/stick-try-reds.yml']
 permissions: { contents: write, actions: read }
-concurrency: { group: stick-try-reds, cancel-in-progress: true }
+concurrency: { group: stick-try-reds-2, cancel-in-progress: true }
 env: { RUN: "51992279194" }
 jobs:
   again:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { test: [73-other-systems-drives, 77-updates-whole, 33-session-at-rest, 35-first-day, 34-qt-day, 32-qt-desktop, 41-games-mode] } }
+    strategy: { fail-fast: false, matrix: { test: [73-other-systems-drives, 33-session-at-rest, 35-first-day, 34-qt-day, 32-qt-desktop, 41-games-mode] } }
     name: "again: ${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
@@ -24,8 +24,10 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out; r=out/root; b=/tmp/t/x86_64-unknown-linux-musl/release
-          sudo install -m755 $b/hearth-init $r/init; for p in hearth-update hearth-people; do [ -f $r/bin/$p ] || { echo "::error::no $p in bin"; exit 1; }; sudo install -m755 $b/$p $r/bin/$p; done
-          for f in $(sudo find $r/usr/share -name FirstStart.qml); do sudo install -m644 hosts/linux/desktop/shell/FirstStart.qml $f; done
+          [ -d $r/usr/share/nimbus/desktop/shell ] || exit 1; sudo install -m755 $b/hearth-init $r/init; for p in hearth-update hearth-people; do [ -f $r/bin/$p ] || { echo "::error::no $p in bin"; exit 1; }; sudo install -m755 $b/$p $r/bin/$p; done
+          # (every page of Mantel that changed since that system was built: one of them alone asked for another that wasn't there, and never closed)
+          git fetch -q --depth=1 origin hearth/scratch-next-2      # (still what that run was made from)
+          for f in $(git diff --name-only FETCH_HEAD HEAD -- hosts/linux/desktop/shell); do [ ! -f $f ] || sudo install -m$([ -x $f ] && echo 755 || echo 644) $f $r/usr/share/nimbus/desktop/shell/$(basename $f); echo "laid in: $f"; done
           for f in $(sudo find $r/usr/share -path '*first-start*' -name First.qml) $(sudo find $r/usr/share/hearth/first-start -name '*.qml' 2>/dev/null | grep -i first.qml); do sudo install -m644 os-bases/scratch/session/first-start/First.qml $f; done
           (cd $r && sudo find . \( -path './usr/share/hearth/proton/GE-*' -o -path './usr/share/hearth/layers/*' \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; ls -la out/initramfs.cpio.gz; sudo du -sm $r; df -h / | tail -1
       - name: The test
@@ -36,5 +38,6 @@ jobs:
           p() { cut -c1-700 | head -c 3700 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=$T $1::/"; echo; }
           grep -aE 'WRONG|^BAD|Traceback|wrong:|NOT RIGHT' t.log | sort -u | p "ended $c, wrong"
           grep -aE 'every byte|settings \(|ROOM at|KEPT-ASIDE|NO-ROOM|the system is|asked how|Enter picks|USED|NOT-AVAILABLE|meminfo|kept free by|all programs|in front' t.log | p "said"
-          [ $T != 33-session-at-rest ] || { grep -aA46 '  MB   own' t.log | cut -c1-110 | p "by program"; }
-          for f in hearth-scratch-first-question.png; do [ -f $f ] && [ $T = 35-first-day ] && gh release upload hearth-scratch-pictures $f --clobber || true; done; exit $c
+          [ $T != 33-session-at-rest ] || { grep -aA46 '  MB   own' t.log | cut -c1-110 | p "by program"; grep -aA25 'started because something asked' t.log | cut -c1-260 | p "who woke what"; }
+          mkdir -p up; for f in hearth-scratch-first-question.png hearth-scratch-own-files.png hearth-scratch-use-08-settings.png hearth-scratch-games-get-steam.png; do [ -f $f ] && cp $f up/hearth-scratch-again-${T%%-*}-${f#hearth-scratch-} || true; done
+          [ -z "$(ls up)" ] || gh release upload hearth-scratch-pictures up/*.png --clobber || true; exit $c
