@@ -610,6 +610,10 @@ def bring():
         check("Windows' own drive is as it was", os.path.exists(at + '/Users/sam/Documents/letter.txt') and os.path.exists(at + '/Program Files (x86)/Steam/steamapps/common/Hades/game.bin'))
         run(['umount', at])
     admin('import-unmount')
+    # The same page offers to remove the old system and to give Hearth its room: made for Btrfs, so here both have to say no, before touching anything.
+    before = open('/proc/partitions').read()
+    no = [admin('takeover-plan')[1], admin('space-status')[1], admin('takeover-run', input='{"remove": ["%s"], "windowsBoot": true}\n' % win)[1], run([ADMIN + 'hearth-admin', 'space-grow', '--from', 'free', '--gb', '1'], env={'PKEXEC_UID': '1000'})[1]]
+    check('removing another system and growing Hearth say no in words, and touch nothing', all('Nothing was changed' in x for x in no) and open('/proc/partitions').read() == before, no)
     for d in (win, games):
         run(['losetup', '-d', d])
 

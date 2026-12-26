@@ -29,13 +29,13 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Mantel on Firebox: bar, app menu, quick settings, notifications, snapping, looks | works | the same Mantel: `tests.d/32-qt-desktop.sh`, `tests.d/34-qt-day.sh` |
 | The app menu's search for files | works | the file index wasn't started here: `checks.d/59-hearth-services.sh` |
 | Settings | works | the same app; pages below: `tests.d/32-qt-desktop.sh` |
-| What Settings asks Hearth's own app: Storage, Library sources, Import, the installer's page | not tried | that app (`nimbus`) wasn't built here, so they said it isn't on this system. It's on the list now (`apps/apps.list`) |
+| What Settings asks Hearth's own app: Storage, Library sources, Import, the installer's page | works | Storage and Import: `tests.d/58-programs.sh`; the others come from the same app and weren't each tried |
 | Files, USB sticks, drive letters, 7-Zip, thumbnails, vaults | works | `tests.d/34-qt-day.sh`, `checks.d/58-programs.sh` |
 | Photos from an iPhone (HEIC) | works | an iPhone's own picture and two others, each beside what libheif makes of it: `tests.d/59-phone-pictures.sh`. For the owner: below |
 | Windows PCs' shared folders, and yours for them | works | `checks.d/58-programs.sh` |
 | Snapshots of your files (Btrfs) | missing | the data partition is ext4; restore points and backups are there |
-| Bringing games and files over from other drives (Import) | not tried | the same helper; its page is in Hearth's own app (`nimbus`), which wasn't built here before, so Settings' Import did nothing |
-| Giving another system's room to Hearth | missing | Debian's helper grows Btrfs; the installer uses free room only |
+| Bringing games and files over from other drives (Import) | works | a Windows drive and a second one, copied and moved: `checks.d/58-programs.sh`; the page opens: `tests.d/58-programs.sh`. Epic, GOG and Lutris games weren't tried |
+| Giving another system's room to Hearth | missing | Debian's helper grows Btrfs; here it says no before touching anything (`checks.d/58-programs.sh`) |
 | The browser, web video | works | `tests.d/50-apps.sh` |
 | Hearth's apps | works | `tests.d/50-apps.sh` opens each |
 | Flatpak apps, AppImages | works | `tests.d/50-apps.sh` |
@@ -241,7 +241,8 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - missing · on hearth/scratch-steam · decky-install decky-remove decky-start decky-stop
 - missing · on hearth/scratch-firmware · firmware-refresh firmware-update
 - missing · only for Fedora · dvd-decoding-add dvd-decoding-remove
-- missing · made for a Btrfs drive · import-scan import-run import-unmount takeover-plan takeover-run space-status space-grow space-clear-journal
+- works · `checks.d/58-programs.sh` · import-scan import-run import-unmount
+- missing · made for a Btrfs drive; they say no here · takeover-plan takeover-run space-status space-grow space-clear-journal
 - missing · hearth-splash has one picture · boot-splash
 - missing · there's no Recovery page to restart into · recovery-next-start
 - missing · updates are only ever got when you ask · auto-update update-pause
