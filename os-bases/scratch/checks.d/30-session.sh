@@ -57,6 +57,8 @@ echo 'tess:left horse' | chpasswd && printf 'left horse\0' | unix_chkpwd tess nu
 su -s /bin/sh -c 'runuser -u root -- id -u' tess 2>/dev/null | grep -qx 0 && no "runuser let somebody who isn't root become root"
 u=$(id -u tess); echo '{"old":"not it","new":"new horse"}' | PKEXEC_UID=$u /usr/libexec/nimbus/hearth-admin password 2>&1 | grep -q incorrect || no "Settings' password change took a wrong old one"
 o="$(echo '{"old":"left horse","new":"new horse"}' | PKEXEC_UID=$u /usr/libexec/nimbus/hearth-admin password 2>&1)"; printf 'new horse\0' | unix_chkpwd tess nullok || no "Settings' password change: $o"
+o="$(printf 'new horse\nown brown horse\nown brown horse\n' | su -s /bin/sh -c passwd tess 2>&1)"; printf 'own brown horse\0' | unix_chkpwd tess nullok || no "the person's own passwd: $o"
+printf 'not it\nblack horse two\nblack horse two\n' | su -s /bin/sh -c passwd tess >/dev/null 2>&1; printf 'own brown horse\0' | unix_chkpwd tess nullok || no "passwd took a wrong old password"
 useradd -m -c "Second One" second && usermod -aG audio second && id -nG second | grep -qw audio && userdel -r second || no "useradd, usermod, userdel"
 cp -a /run/t-etc/passwd /run/t-etc/group /run/t-etc/shadow /etc/; rm -f /etc/hearth/signin.json /etc/hearth/signin.json.bak; [ -d /home/hearth ] || mv /home/tess /home/hearth; chown -R 1000:1000 /home/hearth
 setsid -w sh -c 'exit 3'; [ $? = 3 ] || no "setsid (Game Mode's switch, Files and Settings opened from Mantel, Bazaar use it)"

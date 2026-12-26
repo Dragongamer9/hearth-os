@@ -11,9 +11,10 @@ for b in hearth-ctl hearth-login hearth-session hearth-people hearth-syslog hear
 for n in systemctl journalctl systemd-run systemd-cat runuser; do ln -sf hearth-ctl "$root/bin/$n"; done
 for n in poweroff reboot halt shutdown; do ln -sf ../bin/hearth-ctl "$root/sbin/$n"; ln -sf hearth-ctl "$root/bin/$n"; ln -sf /bin/hearth-ctl "$root/usr/lib/hearth/$n"; done
 
-# --- programs from the C groundwork
+# --- programs from the C groundwork (not PAM's unix_update: it's only for SELinux, which Hearth doesn't have; passwd is root's own program here and
+# writes the new password itself: checks.d/30-session.sh changes one as the person)
 for b in loginctl elogind-inhibit pkexec pkaction pkcheck pkttyagent useradd userdel usermod groupadd groupdel groupmod groupmems gpasswd passwd chpasswd chage chsh chfn newgrp \
-  newuidmap newgidmap vipw pwck grpck unix_chkpwd unix_update mkhomedir_helper pam_timestamp_check faillock getfacl setfacl Xwayland xkbcomp cvt dbus-run-session dbus-update-activation-environment dbus-launch bash seatd; do
+  newuidmap newgidmap vipw pwck grpck unix_chkpwd mkhomedir_helper pam_timestamp_check faillock getfacl setfacl Xwayland xkbcomp cvt dbus-run-session dbus-update-activation-environment dbus-launch bash seatd; do
   f=""; for d in bin sbin lib/udev libexec; do [ -f "$sys/usr/$d/$b" ] && f="$sys/usr/$d/$b" && break; done
   if [ -n "$f" ]; then rm -f "$root/bin/$b"; install -m755 "$f" "$root/bin/$b"; "$sstrip" "$root/bin/$b" 2>/dev/null || true; else echo "::warning title=Signing in::$b isn't in the C groundwork"; fi
 done
