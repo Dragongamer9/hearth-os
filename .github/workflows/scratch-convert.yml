@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { k: deb, what: "deb:htop|https://update.code.visualstudio.com/latest/linux-deb-x64/stable|https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb|deb:transmission-daemon|deb:gnome-calculator|deb:openrgb|deb:linux-image-amd64" }
+          - { k: deb, what: "deb:htop|https://update.code.visualstudio.com/latest/linux-deb-x64/stable|https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb|deb:transmission-daemon|deb:gnome-calculator|deb:piper|deb:linux-image-amd64" }
           - { k: rpm, what: "rpm:htop|rpm:mediawriter|rpm:gnome-calculator" }
           - { k: arch, what: "arch:helix|arch:ghostty|arch:gnome-calculator" }
           - { k: nix, what: "nix:ripgrep|nix:gnome-calculator|nix:mesa-demos|nix:vscodium|nix:vscode" }
@@ -59,7 +59,7 @@ jobs:
           import json
           e = lambda s: s.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
           for r in json.load(open('result.json')):
-              a = r['answer']; v = a.get('result') or {}
+              a = r['answer']; v = a.get('result') or {}; f = v.get('found', {}); (f.get('scripts') or {}).pop('lines', 0); [f.pop(k, 0) for k in ('about', 'maker_says', 'site')]
               t = json.dumps({'code': r['code'], 'seconds': r['seconds'], **({'error': a.get('error')} if a.get('error') else {}), **v}, indent=1) if a else r['text']
               print('::notice title=%s: %s::%s' % (r['what'].split('/')[-1][:60], v.get('kind', 'no answer'), e(t[:3900])))
           P
@@ -68,6 +68,6 @@ jobs:
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img; sudo mount -o loop,ro tools.img at; }
+          mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img || true; sudo mount -o loop,ro tools.img at; }
           for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; ls -la hearth-scratch-convert-*.png && gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png --clobber || true
-# (try 2)
+# (try 3)
