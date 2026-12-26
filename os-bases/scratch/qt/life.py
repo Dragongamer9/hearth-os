@@ -531,7 +531,10 @@ def pw_box(tries=3):
     """Where the password's box is: by its words, or left of its Connect button (a box that has the typing has a line in its words)."""
     b = pc.find('Password for', tries=tries, left=pc.w * 0.25)
     c = None if b else pc.where('Connect', left=pc.w * 0.4, exact=True)
-    return b or (c and (c[0] - 330, c[1]))
+    n = None if b or c else pc.where('Hearth Test', left=pc.w * 0.25)
+    # (its grey words with the typing's line in them, and a greyed Connect, can't always be read: then right under its network. Whether
+    # it was there shows in what the typing does, and in the picture.)
+    return b or (c and (c[0] - 330, c[1])) or (n and (n[0] + 60, n[1] + 72))
 
 
 ON_AIR = 'nmcli -t -f DEVICE,STATE device | grep -q "^wlan0:connected"'
@@ -652,12 +655,38 @@ def forget():
         pc.click(*b)
         time.sleep(1.5)
         shot('forget-asked-' + name.split()[0])
-        again = pc.find('Forget', tries=2, left=pc.w * 0.5, top=b[1] + 30, bottom=b[1] + 120, exact=True)
+        c = pc.find('Cancel', tries=2, left=pc.w * 0.5, top=b[1] + 20, bottom=b[1] + 130)
+        again = c and (c[0] - 78, c[1])      # (Forget is left of it; white on blue isn't always read)
         if check('and it asks once more', again is not None and name in pc.run(SAVED)[0], pc.words[:600]):
             pc.click(*again)
             check('%s is gone' % name, pc.until('! { %s | grep -q "%s"; }' % (SAVED, name), 15), pc.run(SAVED)[0])
             time.sleep(4)
             shot('forgotten-' + name.split()[0])
+
+
+def wifiraw():
+    """What nmcli itself says and when, for a wrong and the right password, and NetworkManager's state meanwhile (as root)."""
+    near()
+    put('/tmp/raw.py', RAW)
+    print('RAW ' + pc.run('python3 -I /tmp/raw.py 2>&1', 150)[0], flush=True)
+
+
+RAW = r'''import subprocess, threading, time
+for pw in ('wrong word 1', 'correct horse'):
+    t = time.time(); said = []
+    p = subprocess.Popen(['nmcli', '--ask', 'device', 'wifi', 'connect', 'Hearth Test'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    def read():
+        for b in iter(lambda: p.stdout.read1(4096), b''): said.append((round(time.time() - t, 1), b))
+    threading.Thread(target=read, daemon=True).start()
+    p.stdin.write((pw + '\n').encode()); p.stdin.close(); last = ''
+    while p.poll() is None and time.time() - t < 45:
+        s = subprocess.run("nmcli -t -f TYPE,STATE device | grep ^wifi: ; nmcli -t -f GENERAL.REASON device show wlan0", shell=True, capture_output=True, text=True).stdout.replace('\n', ' ')
+        if s != last: print('%5.1f s  %s' % (time.time() - t, s), flush=True); last = s
+        time.sleep(0.3)
+    print('ended', p.poll()); p.kill(); time.sleep(0.3)
+    for x in said[:40]: print('   said at', x[0], repr(x[1])[:300])
+    subprocess.run(['nmcli', 'connection', 'delete', 'Hearth Test'])
+'''
 
 
 def wifiqml():
@@ -1435,7 +1464,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiout': wifiout, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiraw': wifiraw, 'wifiout': wifiout, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
