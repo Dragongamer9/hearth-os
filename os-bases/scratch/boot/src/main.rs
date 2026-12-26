@@ -25,6 +25,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
+use core::fmt::Write as _;
 use core::ffi::c_void;
 use core::time::Duration;
 use hearth_bootstate::{State, Why, is_entry};
@@ -42,9 +43,17 @@ use uefi::{CStr16, CString16, system};
 
 // What's said goes to the PC's screen and serial line. One that doesn't take it (a serial line nobody reads) must never keep the PC from
 // starting: uefi's own print! stops hearth-boot, and turns the PC off, when a line can't be written.
+struct Said<'a>(&'a mut uefi::proto::console::text::Output);
+impl core::fmt::Write for Said<'_> {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        // (a piece that didn't go through doesn't take the rest of the line with it)
+        let _ = self.0.write_str(s);
+        Ok(())
+    }
+}
 macro_rules! print {
     ($($t:tt)*) => {{
-        let _ = system::with_stdout(|o| core::fmt::Write::write_fmt(o, format_args!($($t)*)));
+        let _ = system::with_stdout(|o| core::fmt::Write::write_fmt(&mut Said(o), format_args!($($t)*)));
     }};
 }
 macro_rules! println {

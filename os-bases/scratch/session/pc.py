@@ -8,7 +8,6 @@ import re
 import shutil
 import socket
 import subprocess
-import threading
 import time
 
 fails = []
@@ -54,15 +53,13 @@ class Pc:
         card = ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci'] if gl else ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci']
         disks = [w for d in drives for w in ('-drive', 'file=%s,format=raw,if=virtio,discard=unmap' % d)]
         self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', str(memory), '-smp', '4'] + card + [
-            '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci'] + (['-chardev', 'socket,id=con,path=con.sock,server=on,wait=off,logfile=console-%s.log' % tag, '-serial', 'chardev:con'] if typed else ['-serial', 'file:console-%s.log' % tag]) + [
+            '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci'] + (['-chardev', 'socket,id=con,path=con.sock,server=on,wait=off,logfile=console-%s.log' % tag, '-serial', 'chardev:con'] if deaf else ['-serial', 'stdio'] if typed else ['-serial', 'file:console-%s.log' % tag]) + [
             '-chardev', 'socket,id=sh,path=sh.sock,server=on,wait=off', '-serial', 'chardev:sh', '-monitor', 'unix:mon.sock,server,nowait',
-            '-nic', 'user,model=virtio-net-pci', '-audiodev', 'none,id=snd', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'))
+            '-nic', 'user,model=virtio-net-pci', '-audiodev', 'none,id=snd', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'), stdin=subprocess.PIPE if typed else None, stdout=open('console-%s.log' % tag, 'w') if typed and not deaf else None)
         self.mon = self.connect('mon.sock')
         self.sh = self.connect('sh.sock')
-        self.con = self.connect('con.sock') if typed else None
-        if typed and not deaf:
-            # (Read as it comes: each letter takes a place in the socket, and after a few hundred the serial line stands still.)
-            threading.Thread(target=self.drain, daemon=True).start()
+        # (Each letter takes a place in the socket: after a few hundred that nobody reads the serial line stands still.)
+        self.con = self.connect('con.sock') if deaf else None
 
     def connect(self, path):
         for _ in range(100):
@@ -76,15 +73,9 @@ class Pc:
                 time.sleep(0.2)
         raise SystemExit('no ' + path)
 
-    def drain(self):
-        try:
-            while self.con.recv(65536):
-                pass
-        except OSError:
-            pass
-
     def serial(self, keys):
-        self.con.sendall(keys.encode())
+        self.p.stdin.write(keys.encode())
+        self.p.stdin.flush()
 
     def console(self):
         """All that was said on the serial line."""
