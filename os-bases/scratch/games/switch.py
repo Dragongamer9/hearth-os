@@ -235,7 +235,7 @@ if check('with nothing open, it comes', question(30), pc.words):
     pc.picture('hearth-scratch-browser-question-b')
     said = pc.run(as_me(BROWSER))[0]
     check('a controller\'s B closes it, and it isn\'t asked again', not pc.shows('Pick your browser') and '"asked": true' in said and '"picked": false' in said, said + pc.run('cat /tmp/pad2.log; tail -20 /run/user/1000/hearth/pad.log /home/%s/.local/share/nimbus/pad.log 2>/dev/null' % ME)[0])
-    pc.run(as_me('hearth-mantel-ipc call browserpick open'))
+    pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call browserpick open'))
     time.sleep(3)
     for k in ('right', 'left', 'A'):
         press(k)
@@ -354,7 +354,8 @@ for what in ('Game Mode and back', 'Game Mode and back, once more'):
     for i in range(1, 9):
         words = fetch('/home/%s/game-mode-%d.png' % (ME, i), 'hearth-scratch-game-mode' + ('' if first else '-2'))
         said = overlay(subprocess.run(['pngtopnm', 'hearth-scratch-game-mode%s.png' % ('' if first else '-2')], capture_output=True).stdout)
-        if all(x in said for x in ('CPU', '%', 'FPS', 'ms')):
+        # (a % or a digit is misread now and then; without the overlay nothing at all is read)
+        if all(x in said for x in ('CPU', 'FPS')) and re.search(r'\dms', said):
             break
     else:
         said = 'not read: ' + said
