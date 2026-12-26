@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A signed-in PC for hours, in one: asleep and awake, the charger in and out, sticks, keyboards and sound cards plugged in and out, the screen
 unplugged, Bluetooth going and coming, signing out and in, Game Mode asked for and back; then too little memory and a full disk
-(tests.d/78-soak.sh). After every round the desktop has to answer at once, nothing may have crashed, and memory and open files may not
+(tests.d/67-soak.sh). After every round the desktop has to answer at once, nothing may have crashed, and memory and open files may not
 keep growing.   soak.py DISK FIRMWARE_SETTINGS ROUNDS"""
 import os
 import random
@@ -201,7 +201,7 @@ for n in range(1, ROUNDS + 1):
             break
         time.sleep(15)
         # Looked at here and not right after sleeping: this virtual card is emptied by sleeping and shows nothing until the desktop
-        # starts anew, whatever the window manager; the picture after sleeping is 79-screen-back's, on a card that keeps it.
+        # starts anew, whatever the window manager; the picture after sleeping is 68-screen-back's, on a card that keeps it.
         seen('round %d, signed in again' % n)
     if n % 4 == 0:
         before = pc.run('stat -c %Y.%i /run/user/1000/hearth-shell-up')[0]

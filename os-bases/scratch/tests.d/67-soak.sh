@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A long day in an hour: sleeping, plugging in and out, signing out and in, too little memory, a full disk (session/soak.py).
-#   78-soak.sh OUT      (SOAK_ROUNDS: how many rounds, 12)
+#   67-soak.sh OUT      (SOAK_ROUNDS: how many rounds, 12)
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"
 for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr netpbm; do

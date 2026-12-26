@@ -514,7 +514,7 @@ choice kept by the drive's own number, never by its letter, and off by default; 
 stick; and test 73 with it on: every byte of an asleep or unclean Windows unchanged. What the Debian edition does there hasn't been compared.
 
 **The screen goes and comes back** (a TV switched off and on, a cable): the desktop and what was open on it are there again
-(`ScreenBack.qml` in Mantel; `tests.d/79-screen-back.sh`, with sleeping, on Firebox and on labwc). Not tried: Game Mode (gamescope has no screen in
+(`ScreenBack.qml` in Mantel; `tests.d/68-screen-back.sh`, with sleeping, on Firebox and on labwc). Not tried: Game Mode (gamescope has no screen in
 the virtual PCs), and any real graphics card. The virtual 3D card is black after sleeping until the next sign-in; the plain one isn't.
 
 **When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in the tests); its last words are kept in the PC's own

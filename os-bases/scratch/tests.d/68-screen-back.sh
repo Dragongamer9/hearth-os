@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The picture is there again after sleeping and after the screen was unplugged, and so are Mantel's own windows, on Firebox and on stock labwc (session/screen_back.py).
-#   79-screen-back.sh OUT
+#   68-screen-back.sh OUT
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"
 for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr netpbm; do
