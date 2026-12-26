@@ -387,7 +387,7 @@ pub fn released(date: &str) -> String {
 }
 
 fn this_pc(a: &App) -> String {
-    let v = if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) };
+    let v = hearth_store::os_words(&a.hearth);
     if a.edition.is_empty() { v } else { format!("{v} · {}", a.edition) }
 }
 
@@ -976,7 +976,7 @@ fn built_in(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
     let mut c = Column::new().spacing(z(10.0)).push(h1(&p, "Built into Hearth", None));
-    c = c.push(container(t(format!("These come with {} and update with it (Settings › Updates & recovery). Nothing to install.", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) }), f(16.0), tn.muted)).padding(look::pad(0.0, 0.0, z(10.0), 0.0)));
+    c = c.push(container(t(format!("These come with {} and update with it (Settings › Updates & recovery). Nothing to install.", hearth_store::os_words(&a.hearth)), f(16.0), tn.muted)).padding(look::pad(0.0, 0.0, z(10.0), 0.0)));
     for e in a.cat.apps.iter().filter(|e| e.kind == Kind::BuiltIn) {
         let here = a.here.contains(&e.id);
         let id = format!("b-{}", e.id);
@@ -1163,7 +1163,7 @@ fn test_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     } else {
         buttons = buttons.push(btn(&p, if busy { "Getting…" } else { "Get" }, B::Primary, false, lit(a, "test-get"), if busy || a.offline() || !fits { None } else { Some(Msg::PartGet(e.id.clone())) }));
         if !fits {
-            buttons = buttons.push(t(format!("Not made for Hearth OS {} yet", a.hearth), f(15.0), tn.muted));
+            buttons = buttons.push(t(format!("Not made for {} yet", hearth_store::os_words(&a.hearth)), f(15.0), tn.muted));
         }
     }
     facts = facts.push(container(buttons).padding(look::pad(z(16.0), 0.0, 0.0, 0.0)));
@@ -1332,7 +1332,7 @@ fn part_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     };
     let mut facts = Column::new();
     facts = facts.push(kv(&p, "Running", run_line, None, false));
-    facts = facts.push(kv(&p, "Built into Hearth OS", if a.hearth.is_empty() { "Hearth OS".to_string() } else { a.hearth.clone() }, None, false));
+    facts = facts.push(kv(&p, "Built into Hearth OS", hearth_store::os_number(&a.hearth), None, false));
     if e.part.as_ref().is_some_and(|p| p.id == crate::boot_checks::PART) {
         facts = facts.push(kv(&p, "Installs as", "A boot check in /etc, turned on on its page", Some("admin password once, used from the next restart".into()), false));
     } else {
@@ -1393,7 +1393,7 @@ fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let pc_line = format!("This PC: {} · {}", if a.edition.is_empty() { "Hearth OS".to_string() } else { a.edition.clone() }, asks(e));
     match &st {
         State::BuiltIn => {
-            facts = facts.push(kv(&p, "Version", format!("Comes with {}", if a.hearth.is_empty() { "Hearth OS".into() } else { format!("Hearth OS {}", a.hearth) }), None, false));
+            facts = facts.push(kv(&p, "Version", format!("Comes with {}", hearth_store::os_words(&a.hearth)), None, false));
             facts = facts.push(kv(&p, "Installs as", "Part of Hearth OS", None, false));
             facts = facts.push(kv(&p, "Updates", "With Hearth OS (Settings › Updates & recovery)", None, true));
         }
@@ -1503,9 +1503,9 @@ fn updates(a: &App) -> E<'_, Msg> {
                 body = body.push(bullets(&p, &pt.notes, f(16.0)));
             }
             let note = if pt.id == "mantel" {
-                format!("Your desktop restarts in a moment to use it: open windows stay open, your settings stay as they are. If it doesn't start, the Mantel built into Hearth OS {} comes back by itself.", a.hearth)
+                format!("Your desktop restarts in a moment to use it: open windows stay open, your settings stay as they are. If it doesn't start, the Mantel built into {} comes back by itself.", hearth_store::os_words(&a.hearth))
             } else {
-                format!("Your settings stay as they are. If it doesn't start, the {} built into Hearth OS {} opens instead.", e.name, a.hearth)
+                format!("Your settings stay as they are. If it doesn't start, the {} built into {} opens instead.", e.name, hearth_store::os_words(&a.hearth))
             };
             body = body.push(container(t(note, f(15.0), tn.muted)).padding(look::pad(z(14.0), 0.0, 0.0, 0.0)));
         }
@@ -1559,7 +1559,7 @@ fn updates(a: &App) -> E<'_, Msg> {
     let up: Vec<&Entry> = a.cat.apps.iter().filter(|e| e.kind == Kind::BuiltIn && !e.test && a.part_offer(e).is_none() && !gave_up.iter().any(|g| g.id == e.id)).collect();
     if !up.is_empty() || !gave_up.is_empty() {
         c = c.push(sec(&p, "Hearth's own apps and desktops", None));
-        let os = if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) };
+        let os = hearth_store::os_words(&a.hearth);
         if let Some(first) = up.first() {
             let names: Vec<String> = up.iter().take(6).map(|e| e.name.clone()).collect();
             let mut title = names.join(" · ");
@@ -1875,7 +1875,7 @@ fn settings(a: &App) -> E<'_, Msg> {
         let (what, when) = if a.cat.source == "hearthos.fun" {
             ("hearthos.fun/store · signature checked".to_string(), a.cat.signed_at)
         } else {
-            (format!("Built into {}", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) }), a.seen.checked)
+            (format!("Built into {}", hearth_store::os_words(&a.hearth)), a.seen.checked)
         };
         let mut r = row![t(what, f(16.0), tn.text)].spacing(z(12.0)).align_y(iced::Center);
         if when > 0 {

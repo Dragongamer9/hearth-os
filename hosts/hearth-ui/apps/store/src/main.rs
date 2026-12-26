@@ -1441,7 +1441,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let store = e.kind == Kind::Store;
             let Some(pt) = e.part.clone().filter(|p| (e.test || store) && parts::test_fits(p, &a.hearth)) else {
                 if store {
-                    a.say(format!("{} isn't made for Hearth OS {} yet.", e.name, a.hearth), true);
+                    a.say(format!("{} isn't made for {} yet.", e.name, hearth_store::os_words(&a.hearth)), true);
                 }
                 return Task::none();
             };
