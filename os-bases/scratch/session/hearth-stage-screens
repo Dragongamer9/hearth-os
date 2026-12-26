@@ -1,0 +1,82 @@
+#!/usr/bin/python3
+"""Which screens the login screen, the first start's page and the installer are on (hearth-stage starts this before them): never a
+cooler's or a case's little screen while there's another one. The owner's desktop PC has one, 640x480, and it's listed first.
+
+The rule for which is a cooler's is Mantel's own (hearth_main_screen.is_cooler), and as on the desktop (hearth-screens restore) that
+screen is turned off meanwhile, so no window or pointer can get onto it. It's never the only one: with no other screen connected and
+on, it's on. A TV that shows up late, or is unplugged, is followed: the kernel's list of what's plugged in is looked at each second,
+and the window manager is only asked when that changed.
+
+  hearth-stage-screens            puts them right once, then follows until the window manager ends
+  hearth-stage-screens once       only once"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, '/usr/share/nimbus/desktop/shell')
+
+
+def plan(screens, is_cooler):
+    """wlr-randr's words for what has to change, in one go. screens: what `wlr-randr --json` lists."""
+    little = [s for s in screens if is_cooler(s.get('model'), s.get('description'), s.get('name'))]
+    others = [s for s in screens if s not in little]
+    words = []
+    for s in others:
+        if not s.get('enabled'):
+            words += ['--output', s['name'], '--on']
+    for s in little:
+        if bool(s.get('enabled')) == bool(others):
+            words += ['--output', s['name'], '--off' if others else '--on']
+    return words
+
+
+def plugged():
+    """What the kernel says is plugged in, without asking the screens anything."""
+    said = []
+    try:
+        list_ = [e.path for e in os.scandir('/sys/class/drm') if '-' in e.name]
+    except OSError:
+        return said
+    for d in list_:
+        try:
+            with open(d + '/status') as f:
+                said.append((d, f.read()))
+        except OSError:
+            pass
+    return sorted(said)
+
+
+def main(once):
+    from hearth_main_screen import is_cooler
+    # (a test's pretend screens can't be called what a cooler's is)
+    also = os.environ.get('HEARTH_TEST_COOLER', '')
+    cooler = lambda *n: is_cooler(*n) or bool(also) and also in n
+    seen, looks, lost = None, 0, 0
+    while lost < 3:
+        now = plugged()
+        # Asked again a few times after a change: a screen is listed by the kernel a moment before the window manager has it.
+        if now != seen:
+            seen, looks = now, 6
+        if looks or also:
+            looks = max(looks - 1, 0)
+            try:
+                r = subprocess.run(['wlr-randr', '--json'], capture_output=True, text=True, timeout=10)
+                words = plan(json.loads(r.stdout), cooler)
+                lost = 0
+                if words:
+                    print('screens: ' + ' '.join(words), flush=True)
+                    # (wlr-randr changes them one after the other; the ones that go on are first)
+                    subprocess.run(['wlr-randr'] + words, timeout=10)
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                lost += 1
+        if once:
+            return
+        if os.getppid() == 1:
+            return
+        time.sleep(1)
+
+
+if __name__ == '__main__':
+    main('once' in sys.argv[1:])

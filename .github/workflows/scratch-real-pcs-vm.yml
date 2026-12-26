@@ -18,27 +18,58 @@ jobs:
         run: |
           f=0; for m in init services/hearth-sys; do
             cargo test -q --manifest-path os-bases/scratch/$m/Cargo.toml --target-dir target -- --test-threads=1 > t.log 2>&1 || { f=1; cat t.log; grep -A14 -E '^error|panicked' t.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::error title=$m::#"; echo; }; done; exit $f
+  # The start menu, in a few minutes: hearth-boot alone on a stick with nothing real on it.
+  menu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: The stick's start menu
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk dosfstools netpbm >/dev/null; sudo chmod 666 /dev/kvm || true
+          rustup target add x86_64-unknown-uefi; s=os-bases/scratch; mkdir -p out/boot small w
+          cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
+          cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; cp out/boot/BOOTX64.EFI out/bzImage; echo hi > small/hi
+          mksquashfs small w/s.sqfs -quiet -noappend >/dev/null
+          SYSTEM=$PWD/w/s.sqfs HEARTH_REAL=1 $s/disk.sh out w/stick.img 'good=a' empty 'console=ttyS0'
+          for d in nvme sata; do truncate -s 200M w/$d.img; printf 'label: gpt\nstart=2048, size=204800, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B\n' | sfdisk -q w/$d.img; done
+          truncate -s 100M w/esp; mkfs.vfat -F 32 w/esp >/dev/null; mmd -i w/esp ::/EFI ::/EFI/Microsoft ::/EFI/Microsoft/Boot; echo x > w/x; mcopy -i w/esp w/x ::/EFI/Microsoft/Boot/bootmgfw.efi; dd if=w/esp of=w/nvme.img bs=1M seek=1 conv=notrunc status=none
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd w/vars.fd; cd w
+          timeout 900 python3 ../$s/session/own_drives.py menu stick.img nvme.img sata.img vars.fd > menu.log 2>&1 && r=0 || r=$?
+          cat -v menu.log | cut -c1-500 | tail -70 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=The start menu::/"; echo; exit $r
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
-    strategy: { fail-fast: false, matrix: { test: [73-other-systems-drives] } }
+    # The last one takes the lock out of keep.rs first: test 73 has to notice.
+    strategy: { fail-fast: false, matrix: { test: [73-other-systems-drives, 74-two-screens], lock: [with], include: [{ test: 73-other-systems-drives, lock: without }] } }
+    name: "${{ matrix.test }} (${{ matrix.lock }} the lock)"
     steps:
       - uses: actions/checkout@v4
       - name: That run's system, with this branch's own programs in it
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           os-bases/scratch/ci-system.sh out
+          if [ "${{ matrix.lock }}" = without ]; then
+            sed -i 's/^pub fn at_start(.*{$/&\n    if esp.exists() { return false; }/' os-bases/scratch/init/src/keep.rs; grep -A1 '^pub fn at_start' os-bases/scratch/init/src/keep.rs | grep 'return false'
+          fi
           rustup target add x86_64-unknown-uefi; s=os-bases/scratch; r=out/root; t=target/x86_64-unknown-linux-musl/release
           for m in init services/hearth-sys; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target; done
           cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
           sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
+          sudo install -m755 $s/session/hearth-stage $s/session/hearth-stage-screens $s/session/hearth-greeter-start $r/usr/libexec/hearth/
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI
           (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; df -h . | tail -1
       - name: In virtual PCs
         run: |
           n=${{ matrix.test }}
+          if [ "${{ matrix.lock }}" = without ]; then
+            bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1 && { echo "::error title=$n::it passed with the lock taken out: it proves nothing"; exit 1; }
+            grep -E 'WRONG' "$n.log" | cut -c1-300 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=Without the lock::/"; echo
+            grep -q "tried from the USB stick: the PC's own drives CHANGED" "$n.log" || { tail -60 "$n.log" | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=Without the lock::/"; echo; exit 1; }
+            exit 0
+          fi
           if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-600)"; grep -E 'ok   |WRONG|WRITABLE|read-only' "$n.log" | cut -c1-260 | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo
-          else cat "$n.log"; { grep -E 'WRONG' "$n.log" | cut -c1-900 | head -30; echo ----; tail -60 "$n.log" | cut -c1-400; } | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; exit 1; fi
+          else cat "$n.log"; grep -E 'WRONG' "$n.log" | cut -c1-900 | head -30 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; tail -40 "$n.log" | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "real-pcs-${{ matrix.test }}", path: "*.log\nhearth-scratch-*.png\nout/own-drives/*.log\nout/own-drives/*.png", if-no-files-found: ignore, retention-days: 7 }
+        with: { name: "real-pcs-${{ matrix.test }}-${{ matrix.lock }}", path: "*.log\nhearth-scratch-*.png\nout/own-drives/*.log\nout/own-drives/*.png", if-no-files-found: ignore, retention-days: 7 }

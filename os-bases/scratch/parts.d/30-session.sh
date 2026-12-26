@@ -68,7 +68,7 @@ install -m755 "$repo/hosts/linux/session/nimbus-session" "$repo/hosts/linux/sess
 mkdir -p "$root/usr/libexec/nimbus" && install -m755 "$repo/hosts/linux/session/nimbus-watchdog" "$root/usr/libexec/nimbus/"
 install -m755 "$ses/nimbus-autologin" "$root/usr/libexec/nimbus/nimbus-autologin"
 for f in hearth-greeter hearth-session-start hearth-greeter-pad hearth-admin; do [ -f "$root/usr/libexec/nimbus/$f" ] || install -m755 "$repo/os/system_files/usr/libexec/nimbus/$f" "$root/usr/libexec/nimbus/"; done
-install -m755 "$ses/hearth-greeter-start" "$ses/hearth-stage" "$root/usr/libexec/hearth/"
+install -m755 "$ses/hearth-greeter-start" "$ses/hearth-stage" "$ses/hearth-stage-screens" "$root/usr/libexec/hearth/"
 rm -rf "$root/usr/share/hearth/stage" "$root/usr/share/hearth/first-start"
 cp -a "$ses/stage" "$root/usr/share/hearth/stage"
 mkdir -p "$root/usr/share/hearth/greeter" "$root/usr/share/sddm/themes" "$root/usr/share/wayland-sessions"

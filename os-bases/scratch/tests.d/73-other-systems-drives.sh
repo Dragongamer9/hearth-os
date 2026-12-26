@@ -20,9 +20,9 @@ trap 'sudo umount "$at" 2>/dev/null || true' EXIT
 fill() { echo "Hello from $1" | sudo tee "$at/hello.txt" >/dev/null; sudo mkdir -p "$at/Photos"; head -c 3000000 /dev/urandom | sudo tee "$at/Photos/one.jpg" >/dev/null; }
 truncate -s 100M "$w/esp"; mkfs.vfat -F 32 -n WINESP "$w/esp" >/dev/null
 mmd -i "$w/esp" ::/EFI ::/EFI/Microsoft ::/EFI/Microsoft/Boot; head -c 200000 /dev/urandom > "$w/f"; mcopy -i "$w/esp" "$w/f" ::/EFI/Microsoft/Boot/bootmgfw.efi
-truncate -s 500M "$w/windows"; mkfs.ntfs -F -Q -q -L Windows "$w/windows" >/dev/null
+truncate -s 500M "$w/windows"; mkfs.ntfs -F -Q -q -L Windows "$w/windows" >/dev/null 2>&1
 sudo ntfs-3g "$w/windows" "$at"; fill Windows; sudo mkdir -p "$at/Windows/System32"; { printf 'HIBR'; head -c 2000000 /dev/urandom; } | sudo tee "$at/hiberfil.sys" >/dev/null; sudo umount "$at"
-truncate -s 300M "$w/dee"; mkfs.ntfs -F -Q -q -L Dee "$w/dee" >/dev/null; sudo ntfs-3g "$w/dee" "$at"; fill "D:"; sudo umount "$at"
+truncate -s 300M "$w/dee"; mkfs.ntfs -F -Q -q -L Dee "$w/dee" >/dev/null 2>&1; sudo ntfs-3g "$w/dee" "$at"; fill "D:"; sudo umount "$at"
 truncate -s 300M "$w/games"; mkfs.ext4 -q -L GAMES "$w/games"; sudo mount -o loop "$w/games" "$at"; fill games; sudo umount "$at"
 truncate -s 200M "$w/shared"; mkfs.exfat -q -L SHARED "$w/shared" >/dev/null; sudo mount -t exfat -o loop "$w/shared" "$at"; fill shared; sudo umount "$at"
 # Two that were in use when their system went to sleep: copied while they're open, with something in the journal.

@@ -67,6 +67,8 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   everything in order and closes the disks.
 - **The desktop**: nimbus-session, unchanged, starting in Desktop Mode; Firebox (`hosts/firebox`, wlroots and SceneFX inside), stock labwc when it can't run, Xwayland
   for X11 programs. Firehold and Mantel in Rust are out of this system.
+- **A cooler's little screen** (`session/hearth-stage-screens`, with Mantel's own rule for which one that is): the first start's page, the
+  sign-in and the installer are never on it while there's another screen, one that comes late too (`tests.d/74-two-screens.sh`).
 - **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`; the log says what's written on each picture);
   `tests.d/72-install-screens.sh` installs from the USB stick with the keyboard and starts the result (`session/drive_install.py`).
 - **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
@@ -301,8 +303,8 @@ closed properly: a Windows that's asleep (Fast Startup is that too; its other dr
 journal to play back, and another system's own drive open read-only, with the reason in Files (`why` in `/run/hearth/drives.json`), and
 without playing the journal back. One Hearth itself had open when the power went is its own to put right. Start-up, recovery and swap
 partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. `tests.d/73-other-systems-drives.sh`
-compares every byte of a PC's two drives and its UEFI variables. Known limits: an XFS or F2FS drive opened by hand isn't checked for how it was
-left; a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.
+compares every byte of a PC's two drives and its UEFI variables. An XFS drive always opens read-only (how it was
+left can't be told). Known limit: a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.
 
 **Trying it on a PC from a USB stick** (16 GB stick or bigger, everything on the stick is erased). The PC's own drives are locked by
 the kernel before anything else runs (`init/src/keep.rs`): files on them can be opened and copied, and nothing, root neither, can

@@ -3,6 +3,7 @@
 asleep, a Linux that's asleep (journals to play back), start-up, swap, LVM, RAID and bcache partitions, and ones that were closed properly.
 
   own_drives.py stick STICK NVME SATA VARS       tried from the USB stick: signed up, Files, sleep, off. Not a byte may change.
+  own_drives.py menu STICK NVME SATA VARS        only the stick's start menu (any system will do on it): asked, picked from, left alone.
   own_drives.py install STICK NVME SATA VARS TARGET    installed from the stick on another drive: only that one can be written to.
   own_drives.py installed OUT DATA NVME SATA     Hearth on a drive of its own: what may be written to, and what stays read-only."""
 import json
@@ -39,7 +40,7 @@ def finish(pc):
         pc.p.kill()
         pc.p.wait()
     elif fails:
-        print(pc.console()[-5000:])
+        print('===== QEMU ended (%s): %s\n===== the serial line\n%s' % (pc.p.returncode, open('qemu-%s.log' % pc.tag).read()[-1500:], pc.console()[-3000:]))
     print('own_drives %s: %s' % (HOW, 'everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
     sys.exit(1 if fails else 0)
 
@@ -173,6 +174,41 @@ def try_stick():
     finish(pc)
 
 
+def menu():
+    img, nvme, sata, vars_ = A
+    pc = Pc('menu1', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True)
+    must(pc, 'the stick asks what should start, with nothing held', pc.said('Starting by itself in', 90))
+    t = pc.console()
+    check('it says what there is', all(x in t for x in ('Install Hearth OS', 'Try Hearth OS from this USB stick (nothing is installed)', 'Try it with safe graphics', 'Windows', 'Turn off')))
+    time.sleep(1.5)
+    pc.serial('\x1b[B')
+    time.sleep(20)
+    check('once a key was pressed it waits', 'picked:' not in pc.console())
+    pc.serial('\x1b[A')
+    time.sleep(0.6)
+    pc.serial('\x1b[A')
+    time.sleep(0.6)
+    pc.serial('\r')
+    must(pc, 'Turn off is the last one', pc.said('picked: Turn off', 20))
+    pc.p.wait(60)
+    for downs, name, line in ((0, 'Install Hearth OS', 'hearth.installer=1'), (1, 'Try Hearth OS from this USB stick', ''), (2, 'Try it with safe graphics', 'nomodeset hearth.safe=1')):
+        pc = Pc('menu2', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True)
+        must(pc, 'it asks again', pc.said('Starting by itself in', 90))
+        time.sleep(1)
+        for _ in range(downs):
+            pc.serial('\x1b[B')
+            time.sleep(0.6)
+        if downs:
+            pc.serial('\r')
+        must(pc, '%s: %s' % ('picked' if downs else 'left alone', name), pc.said('picked: ' + name, 40))
+        pc.said('starting slot a', 30)
+        t = ''.join(l for l in pc.console().split('\n') if 'starting slot a' in l)
+        check('with the right start line', 'hearth.slot=a' in t and (line in t if line else 'installer' not in t and 'safe' not in t), t)
+        pc.p.kill()
+        pc.p.wait()
+    finish(pc)
+
+
 def install():
     img, nvme, sata, vars_, target = A
     pc = Pc('put', stick(img, vars_) + own(nvme, sata) + ['-drive', 'file=%s,format=raw,if=none,id=t,discard=unmap' % target, '-device', 'virtio-blk-pci,drive=t,serial=TARGET'], [], gl=False, memory=4096, typed=True)
@@ -231,4 +267,4 @@ def installed():
     finish(pc)
 
 
-{'stick': try_stick, 'install': install, 'installed': installed}[HOW]()
+{'menu': menu, 'stick': try_stick, 'install': install, 'installed': installed}[HOW]()

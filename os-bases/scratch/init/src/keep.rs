@@ -179,8 +179,22 @@ pub fn left(kind: &str, get: Get) -> Option<Left> {
         // a log that has to be played back
         "btrfs" => Some(Left { clean: u64_at(&get(0x10000, 4096)?, 0x60)? == 0, opened: 0 }),
         "ntfs" | "ntfs3" => Some(Left { clean: ntfs_clean(get)?, opened: 0 }),
+        "f2fs" => Some(Left { clean: f2fs_clean(get)?, opened: 0 }),
+        // its log says it only to somebody who reads all of it: opened read-only
+        "xfs" => None,
         _ => Some(Left { clean: true, opened: 0 }),
     }
+}
+
+/// F2FS keeps two checkpoints, and marks the newer one when it's closed properly (CP_UMOUNT_FLAG).
+fn f2fs_clean(get: Get) -> Option<bool> {
+    let s = get(1024, 128)?;
+    let (block, segment, at) = (u32_at(&s, 16)?, u32_at(&s, 20)?, u32_at(&s, 76)? as u64);
+    if u32_at(&s, 0)? != 0xF2F5_2010 || !(9..=16).contains(&block) || segment > 16 {
+        return None;
+    }
+    let one = |n: u64| get((at + n) << block, 512).and_then(|c| Some((u64_at(&c, 0)?, u32_at(&c, 132)? & 1 != 0)));
+    [one(0), one(1 << segment)].into_iter().flatten().max_by_key(|c| c.0).map(|c| c.1)
 }
 
 /// An NTFS record as it's meant: the last two bytes of each of its sectors are kept at its start.
@@ -560,6 +574,23 @@ mod tests {
         assert_eq!(clean(ntfs(false, Some((0, 0)))), Some(false), "still in use");
         assert_eq!(clean(ntfs(true, None)), Some(false), "marked dirty");
         assert_eq!(clean(vec![0; 512]), None);
+    }
+
+    #[test]
+    fn f2fs_says_how_it_was_left_and_xfs_cannot() {
+        let mut b = vec![0u8; 4096 * 16];
+        b[1024..1028].copy_from_slice(&0xF2F5_2010u32.to_le_bytes());
+        b[1024 + 16] = 12;
+        b[1024 + 20] = 3;
+        b[1024 + 76] = 2;
+        let clean = |b: &Vec<u8>| left("f2fs", &from(b.clone())).map(|l| l.clean);
+        (b[2 * 4096], b[2 * 4096 + 132]) = (5, 1);
+        (b[10 * 4096], b[10 * 4096 + 132]) = (4, 0);
+        assert_eq!(clean(&b), Some(true), "the newer one counts");
+        b[10 * 4096] = 6;
+        assert_eq!(clean(&b), Some(false));
+        assert_eq!(left("f2fs", &from(vec![0; 8192])), None);
+        assert_eq!(left("xfs", &from(b)), None, "opened read-only");
     }
 
     #[test]
