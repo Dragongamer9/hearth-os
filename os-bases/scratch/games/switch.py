@@ -14,14 +14,28 @@ import base64
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'session'))
-from pc import Pc, check, fails, say  # noqa: E402
+import pc as the_pc  # noqa: E402
+from pc import Pc, fails, say  # noqa: E402
 
 OUT, DISK, GAMES = sys.argv[1:4]
+if not shutil.which('tesseract'):
+    sys.exit("WRONG: tesseract isn't on this machine: nothing could be read off the pictures")
+
+
+def check(what, good, more=''):
+    """pc.py's, with everything there is to say about one that's wrong."""
+    the_pc.check(what, good)
+    if not good and str(more).strip():
+        print('\n'.join('      ' + x[:300] for x in str(more).strip()[-3000:].split('\n')), flush=True)
+    return good
+
+
 PASSWORD = 'gamestest42'
 ME = 'player'
 UP = '/run/user/1000/hearth-shell-up'
@@ -158,13 +172,13 @@ pc.picture('hearth-scratch-store-steam-offline')
 check('Get without the internet says so', pc.shows('online'), pc.words)
 check('and the button tries again', pc.shows('Try again'), pc.words)
 check('nothing is left half done', pc.run('[ -e %s/steam.sh ] || [ -e /home/%s/.local/bin/steam ]' % (STEAM, ME))[1] != 0)
-pc.run('nmcli networking on; nm-online -q -t 40')
-check('the internet is back', pc.until('getent hosts repo.steampowered.com', 60))
+pc.run('nmcli networking on')
+check('the internet is back', pc.until('curl -sI --max-time 5 -o /dev/null https://repo.steampowered.com/', 90), pc.run('nmcli device; nmcli general; cat /etc/resolv.conf')[0])
 pc.key('ret')
 check('Try again gets Steam from Valve', pc.until('[ -x %s/steam.sh ] && [ -L /home/%s/.local/bin/steam ]' % (STEAM, ME), 180, 0.5), pc.run('ls -la /home/%s/.cache/hearth/steam %s' % (ME, STEAM))[0])
 time.sleep(5)
 pc.picture('hearth-scratch-store-steam-got')
-check('its page says it\'s here', pc.shows('Open') and pc.shows('Steam is here'), pc.words)
+check('its page says it\'s here', pc.shows('Steam is here') and pc.shows('Not opened yet') and not pc.shows('Try again'), pc.words)
 check('Steam is in the app menu', pc.run('grep -c "^Exec=/bin/hearth-steam run" /home/%s/.local/share/applications/steam.desktop' % ME)[0] == '1')
 said = pc.run(as_me('hearth-steam status'))[0]
 check('hearth-steam says so too', '"installed": true' in said and '"running": false' in said and '"missing": []' in said, said)
@@ -196,7 +210,7 @@ pc.run("""mkdir -p /home/%s/.local/share/Steam/config && printf '"users"\\n{\\n\
 why, log = switch('gamescope cannot draw', 150)
 say('why: ' + why)
 check('gamescope cannot draw: Steam in ~/.local/bin was found', "isn't installed" not in why, why)
-check('gamescope cannot draw: Mantel is told why', bool(why), log[-900:])
+check('gamescope cannot draw: Mantel is told why', bool(why), log)
 
 pc.run('mkdir -p /run/games && mount -t ext4 $(blkid -L GAMESTEST) /run/games && chmod 666 /dev/udmabuf')
 conf = '/home/%s/.config/nimbus/session.conf' % ME
@@ -226,14 +240,14 @@ for what in ('Game Mode and back', 'Game Mode and back, once more'):
     check(what + ': the controller can be read, and no keyboard can', 'can read: Hearth test pad' in calls and "can't read: QEMU Virtio Keyboard" in calls, calls)
     check(what + ': Steam can make its own controller', "Steam's own controller: yes" in calls, calls)
     check(what + ': a second display for games, and enough open files', 'X1' in calls and 'files: 524288' in calls, calls)
-    check(what + ': "Switch to Desktop" is what ended it', 'desktop asked for' in log, log[-900:])
+    check(what + ': "Switch to Desktop" is what ended it', 'desktop asked for' in log, log)
     check(what + ': nothing counts as failed', why == '', why)
     check(what + ': the performance overlay runs beside Steam', 'overlay: running, its settings: /run/user/1000/hearth-steam-mangohud.conf' in calls and 'overlay: still running' in calls, calls)
     words = fetch('/home/%s/game-mode.png' % ME, 'hearth-scratch-game-mode' + ('' if first else '-2'))
     check(what + ': and its numbers are on the screen', 'FPS' in words and 'CPU' in words, words)
     if first:
         check(what + ': Decky Loader runs', 'decky: active' in calls and 'decky, later: active' in calls, pc.run('tail -40 /run/log/hearth-decky@%s.log' % ME)[0])
-        check(what + ': Hearth Sync, Hearth Link and Hearth Music are loaded in it', all('Hearth %s/hearth-loaded.json' % n in calls for n in ('Sync', 'Link', 'Music')), pc.run('ls -R /home/%s/homebrew | head -60; tail -60 /run/log/hearth-decky@%s.log' % (ME, ME))[0][-1500:])
+        check(what + ': Hearth Sync, Hearth Link and Hearth Music are loaded in it', all('decky-hearth-%s/hearth-loaded.json' % n in calls for n in ('sync', 'link', 'music')), calls[-300:] + pc.run('ls /home/%s/homebrew/*; tail -60 /run/log/hearth-decky@%s.log' % (ME, ME))[0])
         check(what + ': Steam\'s own flag for Decky is set, in the person\'s name', pc.run('stat -c %%U /home/%s/.steam/steam/.cef-enable-remote-debugging' % ME)[0] == ME)
     else:
         check(what + ': a Decky Loader that doesn\'t start changes nothing for Steam', 'decky, later: active' not in calls, calls)
@@ -251,7 +265,7 @@ pc.run(as_me('python3 %s conf-set %s NIMBUS_START_MODE game' % (io, conf)))
 check('Start in Game Mode is kept', 'NIMBUS_START_MODE=game' in pc.run('cat ' + conf)[0].replace('"', '').replace("'", ''), pc.run('cat ' + conf)[0])
 say(pc.run('PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-admin autologin on; hearth-people signin')[0])
 # (the test's software card, where the session finds it before anything else is opened)
-pc.run('cp -a /run/games/t/lvp64 /home/%s/lvp64 && sed -i "s#/run/games/t#/home/%s#" /home/%s/lvp64/lvp.json %s && chown -R %s:%s /home/%s/lvp64' % (ME, ME, ME, conf, ME, ME, ME), 200)
+pc.run('cp -a /run/games/t/lvp64 /home/%s/lvp64 && sed -i "s#/run/games/t#/home/%s#g" /home/%s/lvp64/lvp.json %s && chown -R %s:%s /home/%s/lvp64' % (ME, ME, ME, conf, ME, ME, ME), 200)
 pc.run('rm -f /home/%s/steam-calls; echo 260 > /home/%s/steam-stays' % (ME, ME))
 if restart():
     check('started into Game Mode: Steam runs in gamescope', pc.until('grep -q gamepadui /home/%s/steam-calls' % ME, 150), pc.run('tail -30 %s; tail -20 /run/log/login.log' % LOG)[0])
