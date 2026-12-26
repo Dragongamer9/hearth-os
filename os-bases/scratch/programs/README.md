@@ -33,5 +33,5 @@ espeak-ng, vainfo, wayland-info, eglinfo, glxinfo, parted.
 
 Tests: `handy`'s and `hearth-sys`'s own; `hosts/linux/test/test_scratch_programs.py`; `test/programs_check.py` in the started system (another PC
 in a network of its own reads and writes a shared folder, a pretend Windows PC, scanner and fingerprint reader); `test/person.py` on the
-desktop. `over.sh` puts this part over a finished system, for the quick run (`scratch-programs-try.yml`).
+desktop. `over.sh` puts this part over a finished system, for the quick run (`scratch-programs-system.yml`; `scratch-programs-try.yml` builds the recipes).
 **Only real parts can show**: a screen's and a TV's answers, a Thunderbolt dock, a printer on a cable, a real scanner and reader.

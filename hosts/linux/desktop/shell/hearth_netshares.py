@@ -4,7 +4,7 @@ Found by itself, read-only:
 - your paired Hearth devices' shares: each device's status over Hearth Link (hearth-device-status devices: name, Home
   or whole drive, read only or read & write, home / Tailscale reach, its names at home and through Tailscale);
 - other computers sharing on the home network (mDNS/DNS-SD `_smb._tcp`, avahi-browse when it's there);
-- Windows PCs, which don't use mDNS, through gvfs's network:/// when `wsdd` is there (Hearth Files offers to get it);
+- Windows PCs, which don't use mDNS, asked with `wsdd` when it's there (Hearth Files offers to get it);
 - your Tailscale devices that answer SMB on port 445 (a plain connect, nothing sent).
 
 What was found is kept in $XDG_STATE_HOME/nimbus/files-devices.json (state, not a setting: rebuilt any time; no
@@ -90,61 +90,79 @@ def avahi_servers(timeout=4):
     return parse_avahi(r.stdout)
 
 
-def parse_gio_network(text):
-    """`gio list -a standard::display-name,standard::target-uri network:///` lines -> [{name, host, addr, port}], only
-    the ones that are a computer sharing with SMB (smb://HOST/), once per host."""
+def parse_wsdd(text):
+    """wsdd's list (id, name, workgroup, seen, addresses, types; tabs between) -> [{name, host, addr, port}], only computers."""
     out, seen = [], set()
     for line in (text or '').splitlines():
-        m = re.search(r'standard::target-uri=smb://([A-Za-z0-9._-]{1,253})/?(?=\s+standard::|\s*$)', line)
-        if not m or m.group(1).lower() in seen:
+        f = line.split('\t')
+        if len(f) < 6 or 'Computer' not in f[5] or not re.fullmatch(r'[A-Za-z0-9._-]{1,253}', f[1]) or f[1].lower() in seen:
             continue
-        seen.add(m.group(1).lower())
-        n = re.search(r'standard::display-name=(.*?)(?=\s+standard::|$)', line)
-        out.append({'name': (n.group(1).strip() if n else '') or m.group(1), 'host': m.group(1), 'addr': '', 'port': SMB_PORT})
+        a = re.search(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', f[4])
+        seen.add(f[1].lower())
+        out.append({'name': f[1], 'host': f[1], 'addr': a.group(0) if a else '', 'port': SMB_PORT})
     return out
 
 
-def _wsdd_running():
-    """Your own gvfsd-wsdd processes."""
-    try:
-        r = subprocess.run(['pgrep', '-u', str(os.getuid()), '-x', 'gvfsd-wsdd'], capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.TimeoutExpired):
-        return []
-    return [int(p) for p in r.stdout.split() if p.isdigit()]
+def _wsdd_list(path):
+    """What a running wsdd has found so far, as it says it."""
+    with socket.socket(socket.AF_UNIX) as c:
+        c.settimeout(5)
+        c.connect(path)
+        c.sendall(b'list\n')
+        text = b''
+        while not text.endswith(b'.\n'):
+            more = c.recv(65536)
+            if not more:
+                break
+            text += more
+    return text.decode('utf-8', 'replace')
 
 
-def windows_servers(timeout=12, probe=None, look=9):
-    """Windows PCs on the home network. Only with wsdd here: without it gvfs's own look only writes an error. Listed only
-    when they answer."""
-    if not shutil.which('wsdd') or not shutil.which('gio'):
-        return []
-    # GVfs's own list of them (wsdd:///) first: network:/// also asks the old Windows way, which can take minutes. Its two programs
-    # end again after the look, unless they were there before it: Files keeps what was found.
-    before = _wsdd_running()
-    # The list is empty at first: the PCs answer within a few seconds of being asked, so it's read again until one is there.
-    r, found, until = None, [], time.monotonic() + look
-    uri = 'wsdd:///'
-    while not found:
+def wsdd_look(look=14):
+    """Asks the home network for Windows PCs with a wsdd of our own, and ends it. They answer within a few seconds (wsdd itself may
+    wait up to 3 for each network card before it asks), so it's read until one is there and a moment for the others."""
+    found, until = [], time.monotonic() + look
+    with tempfile.TemporaryDirectory(prefix='hearth-look-') as tmp:
+        path = os.path.join(tmp, 's')
         try:
-            r = subprocess.run(['gio', 'list', '-a', 'standard::display-name,standard::target-uri', uri],
-                               capture_output=True, text=True, timeout=timeout, env=gio_env())
-        except (OSError, subprocess.TimeoutExpired):
-            r = None
-        if (r is None or r.returncode != 0) and uri == 'wsdd:///':
-            uri = 'network:///'
-            continue
-        found = parse_gio_network(r.stdout) if r is not None else []
-        if time.monotonic() > until or r is None:
-            break
-        if not found:
-            time.sleep(1)
-    if not before:
-        for pid in _wsdd_running():
+            p = subprocess.Popen(['wsdd', '--no-host', '--discovery', '-4', '--listen', path], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            return []
+        try:
+            while time.monotonic() < until and p.poll() is None:
+                time.sleep(0.5)
+                try:
+                    now = parse_wsdd(_wsdd_list(path))
+                except OSError:                       # not listening yet, or busy waiting
+                    continue
+                if now and not found:
+                    until = min(until, time.monotonic() + 2)
+                found = now or found
+        finally:
             try:
-                os.kill(pid, signal.SIGTERM)
+                os.killpg(p.pid, signal.SIGTERM)
             except OSError:
                 pass
-    return [s for s in found if (probe or answers_smb)(s['host'])]
+            try:
+                p.wait(5)
+            except subprocess.TimeoutExpired:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+    return found
+
+
+def windows_servers(probe=None, look=wsdd_look):
+    """Windows PCs on the home network, by wsdd (without it: none). Listed only when they answer, by their name when that works here
+    and else by their address."""
+    if not shutil.which('wsdd'):
+        return []
+    out = []
+    for s in look():
+        host = next((h for h in (s['host'], s['addr']) if h and (probe or answers_smb)(h)), None)
+        if host:
+            out.append(dict(s, host=host))
+    return out
 
 
 def tailscale_state():
