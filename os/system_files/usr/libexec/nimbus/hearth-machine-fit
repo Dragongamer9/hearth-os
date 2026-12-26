@@ -463,11 +463,14 @@ def undo_charger():
 # Session part, and in newer images) goes over it from /etc, where udev looks first.
 PLUG = 'etc/udev/rules.d/70-hearth-power-plug.rules'
 PLUG_IMAGE = 'usr/lib/udev/rules.d/70-hearth-power-plug.rules'
+# The rule this program came with. The Store sees that a PC's sign-in package is old by this program alone, so a changed
+# rule has to change it too, or the new rule never gets there (test_machine_fit.py says what to put here).
+PLUG_SHA256 = '4141c9f30a9db30bdad4b3ee207393450a1b31dac62064ff436337aac7b843e1'
 
 
 def fit_plug():
     old = read(PLUG_IMAGE)
-    if not old or 'systemd-run' in old:
+    if not old or ('systemd-run' in old and '(un)?plugged' not in old):     # that one never ran (until Dec 26, 2026)
         undo_plug()
         return 'the charger rule is the newer one'
     try:
