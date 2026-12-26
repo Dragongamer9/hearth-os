@@ -1,0 +1,24 @@
+# The Store part of Hearth from scratch, tried on the system a run of scratch-base.yml built (RUN), with what changed here since put
+# over it: minutes instead of the whole build. Only on this branch; scratch-base.yml is what counts.
+name: Hearth from scratch, the Store tried
+on:
+  push:
+    branches: ['hearth/scratch-store']
+    paths: ['.github/workflows/scratch-store-try.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-store-try, cancel-in-progress: true }
+env: { RUN: "51684522956" }   # try 1
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out >/dev/null
+          git fetch -q --depth=1 origin store && git show FETCH_HEAD:catalog.json > /tmp/catalog.json
+          sudo chmod -R a+rX out/root 2>/dev/null || true
+          python3 os-bases/scratch/apps/store_audit.py /tmp/catalog.json out/root /tmp/w > audit.txt 2>&1 || true
+          cat audit.txt; split -C 30000 audit.txt a-; for f in a-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::notice title=audit $f::/"; echo; done
+          { ls out/root/usr/lib | grep -E '^lib(nss3|nspr4|cups|asound|gbm|atk|Xss|appindicator|ayatana|secret|fuse|jq|crypt)' | tr '\n' ' '; echo; cat out/root/usr/share/nimbus/version out/root/usr/share/hearth/parts.json; ls -la out/root/usr/libexec/hearth; ls out/root/usr/lib/systemd/system out/root/usr/lib/systemd/user; ls out/root/bin | wc -l; } 2>&1 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=here::/'
