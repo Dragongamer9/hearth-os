@@ -452,6 +452,10 @@ def menu():
     t = pc.console()
     say(repr(t[-1500:]))
     check('it says what there is', all(x in t for x in ('Install Hearth OS', 'Try Hearth OS from this USB stick (nothing is installed)', 'Repair the Hearth OS on this PC (your files stay)', 'Try it with safe graphics', 'Windows', 'Turn off')))
+    lines = ('Install Hearth OS', 'Try Hearth OS from this', 'Repair the Hearth OS on this PC', 'Try it with safe graphics (if the screen stays black)', 'Install with safe graphics (if the screen stays black)', 'Windows', "This computer's firmware (BIOS) settings", 'Turn off')
+    at = [t.find(x) for x in lines]
+    check('in this order: ' + ', '.join(x.split(' (')[0] for x in lines), -1 not in at and at == sorted(at), at)
+    check('with a word on how to use it', 'Hearth OS: what should start?' in t and 'Up and Down to choose, Enter to start.' in t)
     time.sleep(1.5)
     pc.serial('\x1b[B')
     pc.said('picked:', 20)
@@ -464,12 +468,15 @@ def menu():
     must(pc, 'Turn off is the last one', pc.said('picked: Turn off', 20))
     pc.p.wait(60)
     for downs, name, line in ((0, 'Install Hearth OS', 'hearth.installer=1'), (1, 'Try Hearth OS from this USB stick', ''), (2, 'Repair the Hearth OS on this PC (your files stay)', 'hearth.recovery=1'), (3, 'Try it with safe graphics', 'nomodeset hearth.safe=1')):
-        pc = Pc('menu2', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True)
+        pc = Pc('menu2', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True, plain=True)
         must(pc, 'it asks again', pc.said('Starting by itself in', 90))
         time.sleep(1)
         for _ in range(downs):
             pc.serial('\x1b[B')
             time.sleep(0.6)
+        if downs == 2:
+            time.sleep(1)
+            pc.picture('hearth-scratch-start-menu')
         if downs:
             pc.serial('\r')
         must(pc, '%s: %s' % ('picked' if downs else 'left alone', name), pc.said('picked: ' + name, 40))
