@@ -130,8 +130,9 @@ fn main() {
                     // A handheld's own card is given to Steam once it runs, as SteamOS does.
                     if drives::for_steam(&d, drives::is_card(dev)) {
                         let part = dev.trim_start_matches("/dev/").to_string();
+                        let at = d.path.display().to_string();
                         std::thread::spawn(move || {
-                            let _ = std::process::Command::new("/bin/python3").args(["/usr/libexec/nimbus/hearth-game-card", "mount", &part]).status();
+                            let _ = std::process::Command::new("/bin/python3").args(["/usr/libexec/nimbus/hearth-game-card", "tell", &part, &at]).status();
                         });
                     }
                     here.push(d);

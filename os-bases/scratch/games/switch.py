@@ -258,6 +258,14 @@ say('why: ' + why)
 check('without Steam: Mantel is told why, and where to get it', "isn't on this PC yet" in why and 'Hearth Store' in why, why)
 check('without Steam: gamescope was never started', 'gamescope' not in pc.run('ps -eo comm=')[0])
 
+# Game cores hold the PC's services to some cores, never what somebody signed in runs (their games are among it).
+on = "sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' /proc/$(pgrep -o -x %s)/status"
+pc.run('systemctl set-property --runtime system.slice AllowedCPUs=0-1')
+held, free = pc.run(on % 'NetworkManager')[0].strip(), pc.run(on % 'quickshell')[0].strip()
+check('the PC\'s services can be held to some cores, and the desktop isn\'t', held == '0-1' and free == '0-3', '%s, %s, %s' % (held, free, pc.run('cat /proc/$(pgrep -o -x quickshell)/cgroup')[0]))
+pc.run('systemctl set-property --runtime system.slice AllowedCPUs=')
+check('and let go again', pc.run(on % 'NetworkManager')[0].strip() == '0-3')
+
 # Steam's page in the Hearth Store, by keyboard: the card opens it, Get without the internet, Get with it, and off again.
 STEAM = '/home/%s/.local/share/Steam' % ME
 pc.picture('hearth-scratch-games-get-steam', close=True)

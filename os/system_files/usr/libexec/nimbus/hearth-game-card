@@ -3,6 +3,7 @@
 Legion Go S, Nov 28, 2026: its SteamOS card, ext4 "USD00", wasn't picked up and Steam didn't see it).
 
   hearth-game-card mount mmcblk0p1     (root, from hearth-game-card@.service) mount it, then tell Steam
+  hearth-game-card tell mmcblk0p1 FOLDER (root) it's open at FOLDER already: only tell Steam
   hearth-game-card unmount mmcblk0p1   (root) unmount it (the card was taken out, or the PC is shutting down)
 
 Where: /run/media/<the person signed in>/<the card's name> (its UUID when it has none), the place the desktop's own
@@ -10,8 +11,8 @@ mounting uses too. ext4 and btrfs keep their own owners (a SteamOS card's files 
 exFAT, FAT and NTFS cards are mounted as the person. Steam is told with steam://addlibraryfolder (as SteamOS's
 sdcard-mount does) once it runs, for up to 10 minutes. Anything wrong is logged and nothing else changes: this never
 runs at the PC's start (only when the card is there) and never stops anything starting.
-(Hearth from scratch: hearth-drives opens the card, under its drive letter, and runs `mount` after, which then only tells Steam;
-Steam's command is in the person's own ~/.local/bin there.)"""
+(Hearth from scratch: hearth-drives opens and closes the card, under its drive letter, and runs `tell` after, which only tells Steam and
+never mounts anything itself; Steam's command is in the person's own ~/.local/bin there.)"""
 import json
 import os
 import pwd
@@ -155,7 +156,17 @@ def unmount(dev_name):
     return 0
 
 
+def tell(dev_name, where):
+    """Somebody else opened it (hearth-drives) and will close it."""
+    user = person()
+    if NAME_RE.fullmatch(dev_name) and where.startswith('/run/media/') and os.path.isdir(where) and user:
+        tell_steam(user, where)
+    return 0
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] == 'tell':
+        return tell(argv[2], argv[3])
     if len(argv) != 3 or argv[1] not in ('mount', 'unmount'):
         sys.exit(__doc__)
     try:
