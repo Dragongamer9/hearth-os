@@ -36,6 +36,10 @@ if [ -d "$root/usr/lib/samba/vfs" ]; then for f in "$root"/usr/lib/samba/vfs/*.s
 find "$root/usr/lib/samba" "$root/usr/libexec/samba" -type f -exec "$pr_strip" --strip-unneeded {} + 2>/dev/null || true
 install -m644 "$pr/data/smbd.service" "$pr/data/hearth-share-name.service" "$root/usr/lib/systemd/system/"
 printf 'd /var/lib/samba 0755 root root -\nd /var/lib/samba/private 0700 root root -\nd /var/cache/samba 0755 root root -\nd /var/log/samba 0750 root root -\nd /run/samba 0755 root root -\n' > "$root/usr/lib/tmpfiles.d/hearth-samba.conf"
+# Letters as older Windows programs and files have them (glibc's converters for Europe's; Samba wants CP850).
+if [ -d "$sys/usr/lib/gconv" ]; then mkdir -p "$root/usr/lib/gconv"; cp -a "$sys"/usr/lib/gconv/gconv-modules* "$root/usr/lib/gconv/"
+  for x in ISO8859 CP125 IBM437 IBM850 IBM852 IBM866 KOI8 UTF-16 UTF-32 UTF-7; do cp -a "$sys/usr/lib/gconv/$x"*.so "$root/usr/lib/gconv/" 2>/dev/null || true; done; rm -f "$root/usr/lib/gconv/gconv-modules.cache"; "$pr_strip" "$root"/usr/lib/gconv/*.so
+else echo "error: glibc's converters aren't in the sysroot"; exit 1; fi
 pr_size "sharing (Samba)"
 mkdir -p "$root/usr/lib/gio" "$root/usr/share/gvfs"
 cp -a "$sys/usr/share/gvfs/." "$root/usr/share/gvfs/"; cp -a "$sys/usr/lib/gvfs" "$root/usr/lib/"
@@ -69,7 +73,7 @@ pr_size "fingerprints"
 pr_bin tesseract pdftotext pdftoppm git gocryptfs eject vainfo wayland-info glxinfo eglinfo parted
 [ "$(readlink -f "$sys/usr/bin/pdftotext")" ] && mkdir -p "$root/usr/share/tessdata"
 [ -d "$sys/usr/share/tessdata/configs" ] && cp -a "$sys/usr/share/tessdata/configs" "$sys/usr/share/tessdata/tessconfigs" "$root/usr/share/tessdata/"
-svc_get https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/eng.traineddata first eng.traineddata
+svc_get https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/eng.traineddata 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2 eng.traineddata
 cp "$out/downloads/eng.traineddata" "$root/usr/share/tessdata/"
 pr_size "reading pictures"
 mkdir -p "$root/usr/libexec/git-core" "$root/usr/share/git-core"; cp -a "$sys/usr/libexec/git-core/." "$root/usr/libexec/git-core/"; cp -a "$sys/usr/share/git-core/templates" "$root/usr/share/git-core/"

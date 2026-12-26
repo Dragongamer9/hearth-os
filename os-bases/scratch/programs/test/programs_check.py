@@ -207,6 +207,8 @@ def sharing():
     check('a folder is shared', r.get('ok') is True and r.get('samba') == 'on', out)
     code, out = run(['python3', ADMIN + 'hearth-home-server-helper', 'smb-password'], input='sharing words\n', env=me)
     check('with a password for it', last(out).get('ok') is True, out)
+    code, out = run(['testparm', '-s', '/etc/samba/smb.conf'])
+    check('Samba takes its settings, older letters too', code == 0 and 'unavailable' not in out, out)
     check('Samba runs', until(lambda: pid_of('smbd'), 20), run(['systemctl', 'status', 'smbd'])[1] + run(['tail', '-5', '/run/log/smbd.log'])[1])
     put('up.txt', 'from the other PC')
     far = lambda words, pw='sharing words': run(ns('smbclient', '//10.79.0.1/Shared', '-U', 'hearth%' + pw, '-m', 'SMB3', '-c', words), timeout=40)
