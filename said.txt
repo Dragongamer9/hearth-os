@@ -1,0 +1,103 @@
+couldn't install linux-modules-extra-7.0.0-1018-aws: E: Unable to locate package linux-modules-extra-7.0.0-1018-aws
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1018-aws'
+[===========================================================|] 39512/39512 100%
+made life.img (slot b: empty)
+[  15 s] ok    it starts
+[  15 s] ok    the first start's page
+[  34 s] ok    the desktop is up
+[  48 s] QEMU has no picture of this card (/hearth-os/hearth-scratch-day-idle-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-idle-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  59 s] picture hearth-scratch-day-idle-01-desktop.png (351 different colours looked at, 3221 dots of red); on it: 4:49 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox vw Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  60 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  71 s] picture pages/list.png (351 different colours looked at, 3221 dots of red); on it: 4:49 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox vw Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  87 s] picture pages/list.png (351 different colours looked at, 3221 dots of red); on it: 4:50 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox vw Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[ 101 s] picture pages/list.png (158 different colours looked at, 433 dots of red); on it: 4:50 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 4:50 PM Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @
+IDLE 600 s, 4 cores. Of ONE core: user 0.28%, nice 0.14%, system 0.41%, irq 0.00%, softirq 0.03%, steal 0.02%
+all of it: 0.89% of one core, 0.22% of the PC; without steal 0.22% of the PC. This measuring itself: 0.04% of one core. 4374 programs started, 452 interruptions a second
+programs together: 0.79% of one core
+   0.16%     5.1 wakes/s  /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+   0.13%    17.6 wakes/s  /bin/hearth-login
+   0.06%     7.2 wakes/s  /usr/bin/hearth-link serve
+   0.06%     9.0 wakes/s  quickshell -p /usr/share/nimbus/desktop/shell
+   0.05%     4.0 wakes/s  /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+   0.05%     2.0 wakes/s  /bin/sh /usr/bin/nimbus-session
+   0.04%     1.0 wakes/s  python3 -I /tmp/idle.py 600
+   0.04%     1.0 wakes/s  /bin/hearth-drives
+   0.03%    37.2 wakes/s  [rcu_preempt]
+   0.03%     2.5 wakes/s  sh /usr/share/nimbus/desktop/shell/hearth-polkit-fallback 1119
+   0.02%     4.3 wakes/s  /bin/hearth-sys serve
+   0.01%     1.3 wakes/s  /bin/dbus-daemon --system --nofork --nopidfile
+   0.01%     0.8 wakes/s  python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+   0.01%     1.3 wakes/s  /usr/lib/polkit-1/polkitd --no-debug
+woke most:
+    37.2 wakes/s   0.03%  [rcu_preempt]
+    17.6 wakes/s   0.13%  /bin/hearth-login
+     9.0 wakes/s   0.06%  quickshell -p /usr/share/nimbus/desktop/shell
+     7.2 wakes/s   0.06%  /usr/bin/hearth-link serve
+     5.1 wakes/s   0.16%  /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+     4.3 wakes/s   0.02%  /bin/hearth-sys serve
+     4.0 wakes/s   0.05%  /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+     2.8 wakes/s   0.00%  [kworker/2:1-mm_percpu_wq]
+     2.5 wakes/s   0.00%  [kworker/1:3-mm_percpu_wq]
+     2.5 wakes/s   0.03%  sh /usr/share/nimbus/desktop/shell/hearth-polkit-fallback 1119
+     2.1 wakes/s   0.00%  [kworker/0:1-events]
+     2.0 wakes/s   0.05%  /bin/sh /usr/bin/nimbus-session
+     2.0 wakes/s   0.00%  [kcompactd0]
+     1.3 wakes/s   0.01%  /bin/dbus-daemon --system --nofork --nopidfile
+came and went: 599x sleep 0.5; 599x sleep 2; 120x sleep 5; 5x python3 /usr/share/nimbus/desktop/shell/hearth-device-status sample; 4x ; 1x pgrep -x cupsd; 1x sh /usr/share/nimbus/desktop/shell/hearth-polkit-fallback 1119
+[ 921 s] WRONG a picture of the screen (hearth-scratch-day-idle-02-left-alone) · failed to create display
+sh: /tmp/t.png: No such file or directory
+sum:
+base64: /tmp/t.png: No such file or directory
+[ 986 s] WRONG a picture of the screen (hearth-scratch-day-idle-02-left-alone) · failed to create display
+sh: /tmp/t.png: No such file or directory
+sum:
+base64: /tmp/t.png: No such file or directory
+[1052 s] WRONG a picture of the screen (hearth-scratch-day-idle-02-left-alone) · failed to create display
+sh: /tmp/t.png: No such file or directory
+sum:
+base64: /tmp/t.png: No such file or directory
+[1057 s] WRONG the screen can still be pictured (hearth-scratch-day-idle-02-left-alone)
+[    2.096673] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.096674] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.096675] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.118941] zram0: detected capacity change from 0 to 18307184
+[    2.126694] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.127594] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    2.143422] Adding 9153588k swap on /dev/zram0.  Priority:100 extents:1 across:9153588k SS
+[    2.224720] modprobe (239) used greatest stack depth: 11624 bytes left
+[    2.233223] ufw (125) used greatest stack depth: 11128 bytes left
+[   14.092365] fbcon: Taking over console
+[   14.100111] Console: switching to colour frame buffer device 240x67
+[   18.772436] input: Hearth controller pointer as /devices/virtual/input/input6
+[   20.872094] input: Hearth controller keyboard as /devices/virtual/input/input7
+[   57.270620] virtio_net virtio0 enp0s1: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 5684 ms
+[   57.270626] virtio_net virtio0 enp0s1: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 5684000 usecs ago
+2026-12-26 16:49:19 desktop mode
+2026-12-26 16:49:19 desktop mode: Hearth Classic
+2026-12-26 16:49:19 desktop: labwc
+2026-12-26 16:49:19 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 16:49:20 desktop mode: running after 1s
+2026-12-26 16:49:27 firebox: Mantel up after 8s
+steam warm: no Steam here
+264612 chris   quickshell -p /usr/share/nimbus/desktop/shell
+59864 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+36964 chris    /usr/bin/hearth-time --service
+34912 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33120 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+32560 chris    /usr/bin/hearth-link serve
+30620 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28244 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24228 chris    /usr/libexec/xdg-desktop-portal-gtk
+22684 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20572 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+20264 chris    /bin/wireplumber
+16060 root     /bin/NetworkManager --no-daemon
+13868 chris    /usr/libexec/xdg-desktop-portal
+12348 chris    /bin/pipewire
+12228 chris    /usr/libexec/xdg-desktop-portal-wlr
+10504 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10384 chris    nmcli monitor
+ 8444 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+ 7908 chris    /usr/libexec/at-spi-bus-launcher
+day, idle: 1 wrong: the screen can still be pictured (hearth-scratch-day-idle-02-left-alone)
+idle took 1064 s
