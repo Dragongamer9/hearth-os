@@ -401,7 +401,7 @@ def safe():
     """The way out of a black screen: safe graphics, with only the screen the firmware set up."""
     img, nvme, sata, vars_ = A
     pc = Pc('safe', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=4096, typed=True, plain=True)
-    pick(pc, 2, 'Try it with safe graphics')
+    pick(pc, 3, 'Try it with safe graphics')
     must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
     line = pc.run('cat /proc/cmdline')[0]
     check('its whole start line', all(w in line.split() for w in ('hearth.stick=1', 'hearth.safe=1', 'nomodeset', 'pstore.backend=none', 'efi_pstore.pstore_disable=1')) and 'hearth.installer=1' not in line, line)
@@ -451,7 +451,7 @@ def menu():
     must(pc, 'the stick asks what should start, with nothing held', pc.said('Starting by itself in', 90))
     t = pc.console()
     say(repr(t[-1500:]))
-    check('it says what there is', all(x in t for x in ('Install Hearth OS', 'Try Hearth OS from this USB stick (nothing is installed)', 'Try it with safe graphics', 'Windows', 'Turn off')))
+    check('it says what there is', all(x in t for x in ('Install Hearth OS', 'Try Hearth OS from this USB stick (nothing is installed)', 'Repair the Hearth OS on this PC (your files stay)', 'Try it with safe graphics', 'Windows', 'Turn off')))
     time.sleep(1.5)
     pc.serial('\x1b[B')
     pc.said('picked:', 20)
@@ -463,7 +463,7 @@ def menu():
     pc.serial('\r')
     must(pc, 'Turn off is the last one', pc.said('picked: Turn off', 20))
     pc.p.wait(60)
-    for downs, name, line in ((0, 'Install Hearth OS', 'hearth.installer=1'), (1, 'Try Hearth OS from this USB stick', ''), (2, 'Try it with safe graphics', 'nomodeset hearth.safe=1')):
+    for downs, name, line in ((0, 'Install Hearth OS', 'hearth.installer=1'), (1, 'Try Hearth OS from this USB stick', ''), (2, 'Repair the Hearth OS on this PC (your files stay)', 'hearth.recovery=1'), (3, 'Try it with safe graphics', 'nomodeset hearth.safe=1')):
         pc = Pc('menu2', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True)
         must(pc, 'it asks again', pc.said('Starting by itself in', 90))
         time.sleep(1)
@@ -475,7 +475,7 @@ def menu():
         must(pc, '%s: %s' % ('picked' if downs else 'left alone', name), pc.said('picked: ' + name, 40))
         pc.said('hearth.stick=1', 30)
         t = ''.join(l for l in pc.console().split('\n') if 'starting slot a' in l)
-        check('with the right start line', 'hearth.slot=a' in t and 'hearth.stick=1' in t and (line in t if line else 'installer' not in t and 'safe' not in t), t)
+        check('with the right start line', 'hearth.slot=a' in t and 'hearth.stick=1' in t and (line in t if line else 'installer' not in t and 'safe' not in t and 'recovery' not in t), t)
         pc.p.kill()
         pc.p.wait()
     finish(deaf())

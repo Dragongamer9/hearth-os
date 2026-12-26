@@ -1,0 +1,36 @@
+# The approved pages of docs/mockups/move-from-debian for real, each beside its board: at 100 %, 150 %, 200 % and on a handheld, and used. The
+# pictures go to the branch ci/move-pages (never a release).
+name: Hearth from scratch, the move's pages
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch-replace-pages']
+    paths: ['.github/workflows/scratch-pages.yml']
+permissions: { contents: write }
+concurrency: { group: "scratch-pages-${{ github.sha }}" }
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          dnf -y install dnf5-plugins labwc xorg-x11-server-Xwayland qt6-qtsvg grim wlr-randr python3 python3-pillow procps-ng git rsms-inter-fonts google-noto-sans-fonts >/dev/null
+          dnf -y copr enable errornointernet/quickshell >/dev/null; dnf -y install quickshell >/dev/null
+          mkdir -p /usr/share/nimbus/desktop/shell /usr/share/pixmaps; cp -a hosts/linux/desktop/shell/icons /usr/share/nimbus/desktop/shell/; cp branding/icons/png/128x128/hearth.png /usr/share/pixmaps/hearth.png
+      - run: hosts/linux/test/recovery-ui/board.sh shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages-recovery, path: shots, if-no-files-found: ignore }
+  pictures:
+    needs: [recovery]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'pages-*', path: all, merge-multiple: true }
+      - run: |
+          cd all; rm -f *.log; git init -q; git checkout -q --orphan p; git add .; git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "The move's pages, as they are in ${GITHUB_SHA:0:9}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" p:refs/heads/ci/move-pages; ls -la
+# run

@@ -20,6 +20,7 @@ use crate::update::{self, copy_onto, stage, write_file};
 use crate::{accounts, drives, keep, layout, slots};
 
 const AT: &str = "/run/hearth/recovery";
+const REINSTALL: &str = "Puts the Hearth OS on this USB stick on the drive, and checks and repairs the part with your files. Your files, games, accounts and settings stay. No internet is needed; it takes a few minutes.";
 const GIB: u64 = 1 << 30;
 const LOGS_URL: &str = "https://hearth-counter.game305-cl.workers.dev/v1/logs";
 /// At most this much is sent.
@@ -251,13 +252,13 @@ pub fn in_words(f: &Found) -> Value {
     if f.broken.is_empty() {
         checks.push(check("system", "ok", format!("{} is there", name(0)), if f.versions.len() > 1 { format!("{} other version{} on the drive to go back to", f.versions.len() - 1, if f.versions.len() == 2 { "" } else { "s" }) } else { "no previous version on the drive".into() }));
     } else {
-        checks.push(check("system", "bad", "Hearth OS is damaged".into(), f.broken.join("; ")));
+        checks.push(check("system", "bad", "Hearth OS is damaged".into(), f.broken.join("; ").chars().enumerate().map(|(i, c)| if i == 0 { c.to_ascii_uppercase() } else { c }).collect()));
     }
     if f.starts.is_empty() {
         checks.push(check("starts", "unknown", "Its last starts".into(), "There are no logs of them on the drive".into()));
     } else if failing > 0 {
         let times: Vec<String> = f.starts[..failing].iter().take(3).map(|s| when(s.at, true)).collect();
-        checks.push(check("starts", "bad", format!("{} didn't finish starting", name(0)), format!("{} stopped before the sign-in or the desktop came up ({})", if failing == 1 { "Its last start".into() } else { format!("Its last {failing} starts") }, times.join(", "))));
+        checks.push(check("starts", "bad", "It didn't finish starting".into(), format!("{} stopped before the sign-in came up ({})", if failing == 1 { "Its last start".into() } else { format!("Its last {failing} starts") }, times.join(", "))));
     } else {
         checks.push(check("starts", "ok", "It started fine last time".into(), format!("Hearth came up {}", when(f.starts[0].at, true))));
     }
@@ -270,7 +271,7 @@ pub fn in_words(f: &Found) -> Value {
     let good = |e: &str| f.starts.iter().filter(|s| s.up && s.entry == e).count();
     let fix = |act: &str, title: &str, body: String, button: &str| json!({"act": act, "title": title, "body": body, "button": button});
     let fix = if !f.broken.is_empty() || f.files.is_some() {
-        fix("update", "Reinstall Hearth OS, keeping your files", "Part of Hearth OS on the drive can't be read. This puts the one on this USB stick there again. Your files, games and settings stay.".into(), "Reinstall, keeping my files")
+        fix("update", "Reinstall Hearth OS, keeping your files", REINSTALL.into(), "Reinstall, keeping my files")
     } else if let Some(n) = low {
         fix("desktop", "Start in Desktop Mode and free up space", format!("With only {} free, Hearth can't work properly. Uninstall a game or delete big files in Desktop Mode, then switch back.", gb(n)), "Start in Desktop Mode")
     } else if failing > 0 && f.versions.len() > 1 && good(main) == 0 {
@@ -278,7 +279,7 @@ pub fn in_words(f: &Found) -> Value {
     } else if failing > 0 && !f.trial.is_empty() {
         fix("resetdisplay", "Reset Game Mode's display settings", "Game Mode was trying a new display setting when it stopped starting. This puts the renderer, resolution and refresh rate back to automatic.".into(), "Reset display settings")
     } else if failing > 0 {
-        fix("update", "Reinstall Hearth OS, keeping your files", "It doesn't get to the screen. This puts the Hearth OS on this USB stick there. Your files, games and settings stay.".into(), "Reinstall, keeping my files")
+        fix("update", "Reinstall Hearth OS, keeping your files", REINSTALL.into(), "Reinstall, keeping my files")
     } else {
         Value::Null
     };

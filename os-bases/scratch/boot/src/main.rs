@@ -457,6 +457,7 @@ fn choices(root: &mut Directory, s: &State, installer: bool) -> Vec<(String, Act
     if installer {
         v.push(("Install Hearth OS".into(), Act::Start(s.good.clone(), INSTALLER)));
         v.push(("Try Hearth OS from this USB stick (nothing is installed)".into(), Act::Start(s.good.clone(), "")));
+        v.push(("Repair the Hearth OS on this PC (your files stay)".into(), Act::Start(s.good.clone(), REPAIR)));
         v.push(("Try it with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), SAFE)));
         v.push(("Install with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), " hearth.installer=1 nomodeset hearth.safe=1")));
     } else {
@@ -548,6 +549,8 @@ fn menu(items: &[(String, Act)], why: &str, seconds: u32) -> usize {
 }
 
 const INSTALLER: &str = " hearth.installer=1";
+/// Hearth Recovery's screen, for the Hearth OS on one of the PC's own drives.
+const REPAIR: &str = " hearth.recovery=1";
 
 #[entry]
 fn main() -> Status {
