@@ -695,6 +695,12 @@ def changes():
         say('CHANGED on %s: %s' % (page, ' ; '.join(d)[:500] or 'nothing'))
         used += bool(d)
         pc.key('esc')
+        if page == 'accessibility':
+            pc.key('meta_l-esc')         # (its first setting is the magnifier)
+        if page == 'desktop-layout':
+            time.sleep(1)
+            check('Esc closes the bar and dock editor opened from Settings', '"shown":true' not in ipc('bardock state').replace(' ', ''), ipc('bardock state')[:300])
+            ipc('bardock close')
         if pc.run('pgrep -u %s -f "hearth-browser|firefox"' % ME)[1] == 0:
             pc.run('pkill -u %s -f firefox' % ME)
     windows_closed()
@@ -854,7 +860,7 @@ def full():
     shot('full-files')
     windows_closed()
     if log_out_and_in(name='full-signed-in'):
-        check('it says the drive is nearly full, and what to do', pc.shows('nearly full') and pc.shows('Free up'), pc.words[:500])
+        check('it says the drive is nearly full, and what to do', pc.shows('nearly full') and pc.find('Free up space', tries=2) is not None, pc.words[:500])
         pc.key('esc')
         time.sleep(2)
         asked = pc.shows('Free up space')
