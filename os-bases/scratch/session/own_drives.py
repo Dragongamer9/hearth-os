@@ -216,10 +216,25 @@ def hunt(pc, drive):
     say('EXPLAIN the write that "worked" in 51939444226 is ' + ('EXPLAINED: the name was gone for a moment, and dd made an ordinary file in memory' if n('OLD', 'an ordinary file') > 0 else 'NOT EXPLAINED: it did not happen again'))
 
 
+def clocks(pc):
+    """How far the running clock and the PC's own (the one that runs while it's off) are from the real time, in seconds."""
+    t = pc.run('date +%s; cat /sys/class/rtc/rtc0/since_epoch')[0].split()
+    return [int(x) - time.time() for x in t] if len(t) == 2 and all(x.isdigit() for x in t) else None
+
+
+def own_clock(pc, when):
+    c = clocks(pc)
+    check('%s: the PC\'s own clock is as far off as it was' % when, c and abs(c[1] + CLOCK_OFF) < 60, c)
+
+
+CLOCK_OFF = 5 * 3600 + 1800     # Windows keeps a PC's own clock on local time: hours from what Hearth would write there
+
+
 def try_stick():
     img, nvme, sata, vars_ = A
 
-    pc = Pc('try', stick(img, vars_) + own(nvme, sata), [], gl=GL, memory=6144, typed=True)
+    off_by = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(time.time() - CLOCK_OFF))
+    pc = Pc('try', stick(img, vars_) + own(nvme, sata) + ['-rtc', 'base=' + off_by], [], gl=GL, memory=6144, typed=True)
     pick(pc, 1, 'Try Hearth OS from this USB stick')
     must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
     must(pc, 'the first start\'s page is on the screen, not the installer', pc.until('[ -e /run/hearth/started-ok ] && ls /run/user/*/hearth-greeter-ready', 200), pc.run('tail -20 /run/log/login.log')[0])
@@ -265,6 +280,17 @@ def try_stick():
     d = table(pc)
     check('all seven drives with files are there, read-only, and it says why', len(d) == 7 and all(x['readOnly'] and x['why'] == STICK for x in d.values()), d)
     nothing_started(pc)
+    # What a PC keeps besides its drives: its own clock, its power mode, a handheld's buttons.
+    end = time.time() + 240
+    while time.time() < end and not (clocks(pc) and abs(clocks(pc)[0]) < 5):
+        time.sleep(5)
+    c = clocks(pc)
+    check('the running clock is right, from the internet', c and abs(c[0]) < 5, (c, pc.run('timedatectl; tail -20 /run/log/system.log')[0]))
+    own_clock(pc, 'and')
+    check('ntp-daemon, which has the kernel copy the time to it, isn\'t running', pc.run('pgrep -x ntp-daemon')[1] == 1)
+    check('no power mode was set by itself', pc.run('[ ! -e /run/hearth/power-before ] && [ ! -e /run/hearth/power-picked ]')[1] == 0, pc.run('head /run/hearth/power-*')[0])
+    t = pc.run('timeout 20 /usr/lib/hearth/handheld-start --anyway; pgrep -f /bin/hhd')
+    check('Handheld Daemon doesn\'t start, on a handheld either', 'running from the USB stick' in t[0] and t[1] == 1, t)
     check('two with the same number have a letter and a folder each', len({x['path'] for x in d.values()}) == 7 and len([x for x in d.values() if x['fs'] == 'ntfs3']) == 2, d)
     # Every file on them read, as the person would, and written to, as nobody can.
     t = pc.run('for d in /run/media/%s/*; do find $d -type f -exec cat {} + > /dev/null 2>&1; ls -laR $d > /dev/null; touch $d/new && echo "WROTE $d"; rm -rf $d/hello.txt; [ -e $d/hello.txt ] || echo "GONE $d"; done; sync' % me, 120)
@@ -319,6 +345,7 @@ def try_stick():
     x = table(pc).get('LATER', {})
     check('a stick plugged in for the first time is read-only too', x and x['readOnly'] and pc.run('echo hi > %s/hi.txt' % x['path'])[1] != 0, x)
     hunt(pc, other)
+    own_clock(pc, 'after two sleeps, before it turns off')
     pc.run('for d in /run/media/%s/*; do fuser -k $d; done 2>/dev/null; pkill -f hearth-files-app' % me)
     off(pc)
     finish(pc)
