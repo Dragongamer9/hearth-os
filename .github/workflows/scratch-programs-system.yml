@@ -8,16 +8,6 @@ on:
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-programs-system, cancel-in-progress: true }
 jobs:
-  # Settings (Rust), changed here too: it builds and its own tests pass.
-  settings:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null; set -o pipefail
-          cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings-app --target-dir target-ui > app.log 2>&1 || { grep -aE -A14 '^error|panicked' app.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=settings::/'; exit 1; }
-          grep -a 'test result' app.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=settings::/'
   # The programs in a running system: put over the one RUN built (programs/over.sh), the check inside it, and a person using them.
   system:
     runs-on: ubuntu-24.04
@@ -55,4 +45,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 3
+# try 4   (Settings' own tests: 51934223260)
