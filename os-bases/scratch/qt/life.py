@@ -955,6 +955,59 @@ def firststart():
             print(session('pkill -u %s -f /tmp/watch.py; cut -c1-1500 /tmp/watch.txt | head -60; tail -20 /tmp/app.log' % ME)[0], flush=True)
 
 
+def idle():
+    """Only the desktop, nothing open, ten minutes: what each program used of one processor core, how often it woke, how many programs were
+    started, and what the machine itself spent (its own interruptions, and the time the machine under it took away: steal)."""
+    windows_closed()
+    put('/tmp/idle.py', IDLE)
+    pc.run('(sleep 90; exec python3 -I /tmp/idle.py 600) > /tmp/idle.txt 2>&1 &')
+    for _ in range(12):
+        time.sleep(62)
+    time.sleep(5)
+    print('IDLE ' + pc.run('cat /tmp/idle.txt')[0], flush=True)
+    shot('left-alone')
+
+
+IDLE = r'''import os, sys, time
+def procs():
+    r = {}
+    for p in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            s = open('/proc/%s/stat' % p).read(); f = s[s.rindex(')') + 2:].split(); c = open('/proc/%s/cmdline' % p).read().replace(chr(0), ' ').strip() or '[' + s[s.index('(') + 1:s.rindex(')')] + ']'
+            w = 0
+            for t in os.listdir('/proc/%s/task' % p):
+                w += sum(int(l.split()[1]) for l in open('/proc/%s/task/%s/status' % (p, t)) if 'ctxt_switches' in l)
+            r[p] = (c[:110], int(f[11]) + int(f[12]), w)
+        except (OSError, ValueError): pass
+    return r
+def stat():
+    t = open('/proc/stat').read().split('\n'); return [int(x) for x in t[0].split()[1:9]], next(int(l.split()[1]) for l in t if l.startswith('processes ')), next(int(l.split()[1]) for l in t if l.startswith('intr '))
+T = int(sys.argv[1]); a, x = procs(), stat(); t = time.time(); new = {}
+# (once a second, only the list of numbers: which programs came and went in between)
+seen = set(a)
+while time.time() - t < T:
+    time.sleep(1)
+    for p in filter(str.isdigit, os.listdir('/proc')):
+        if p not in seen:
+            seen.add(p)
+            try: c = open('/proc/%s/cmdline' % p).read().replace(chr(0), ' ').strip()[:90]
+            except OSError: c = '?'
+            new[c] = new.get(c, 0) + 1
+y, b = stat(), procs(); T = time.time() - t; n = os.cpu_count()
+d = [j - i for i, j in zip(x[0], y[0])]
+print('%d s, %d cores. Of ONE core: ' % (T, n) + ', '.join('%s %.2f%%' % (k, v / T) for k, v in zip('user nice system idle iowait irq softirq steal'.split(), d) if k not in ('idle', 'iowait')))
+own = [p for p in b if '/tmp/idle.py' in b[p][0]]
+busy = sum(d) - d[3] - d[4]
+print('all of it: %.2f%% of one core, %.2f%% of the PC; without steal %.2f%% of the PC. This measuring itself: %.2f%% of one core. %d programs started, %.0f interruptions a second' % (busy / T, busy / T / n, (busy - d[7]) / T / n, sum(b[p][1] - (a[p][1] if p in a else 0) for p in own) / T, y[1] - x[1], (y[2] - x[2]) / T))
+rows = sorted(((b[p][1] - a[p][1], b[p][2] - a[p][2], b[p][0]) for p in b if p in a), key=lambda r: (-r[0], -r[1]))
+print('programs together: %.2f%% of one core' % (sum(r[0] for r in rows) / T))
+for r in rows[:14]: print('  %5.2f%%  %6.1f wakes/s  %s' % (r[0] / T, r[1] / T, r[2]))
+print('woke most:')
+for r in sorted(rows, key=lambda r: -r[1])[:14]: print('  %6.1f wakes/s  %5.2f%%  %s' % (r[1] / T, r[0] / T, r[2]))
+print('came and went:', '; '.join('%dx %s' % (v, k) for k, v in sorted(new.items(), key=lambda q: -q[1])[:15]))
+'''
+
+
 def packed():
     """The browser from the same drive, packed as a real PC's system is (xz), packed with zstd, and not packed at all (as on Debian)."""
     put('/tmp/open.py', OPEN)
@@ -1519,7 +1572,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiraw': wifiraw, 'baredit': baredit, 'forgetrust': forgetrust, 'forgetqml': forgetqml, 'wifiout': wifiout, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'idle': idle, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiraw': wifiraw, 'baredit': baredit, 'forgetrust': forgetrust, 'forgetqml': forgetqml, 'wifiout': wifiout, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
