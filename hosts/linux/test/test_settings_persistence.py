@@ -161,6 +161,8 @@ ALLOWED = {
     # CI only: Firebox's window animations test runs in a container with a pretend home made for that run.
     '.github/scripts/firebox-motion-test.py',
     '.github/repro/glass-stress.sh',     # CI's Glass crash check: a throwaway HOME=/tmp/home made for that run
+    # Hearth from scratch's tests, on drives they make themselves with made-up people on them (nothing of either is in the system).
+    'os-bases/scratch/install/debian-disk.sh', 'os-bases/scratch/tests.d/83-recovery.sh',
     # The recovery menu (reached from the boot menu): a booting file, left for the owner to change.
     'os/system_files/usr/libexec/nimbus/hearth-recovery',
     'os/recovery/src/hearth-recovery',
