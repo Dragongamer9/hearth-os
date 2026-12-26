@@ -18,6 +18,7 @@ rest      left alone (REST_HOURS): memory and the processor over time"""
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -293,7 +294,7 @@ if what == 'open':
     had = {w['id'] for w in wins()}; before = mine(); t = time.time()
     subprocess.Popen(sys.argv[2:], stdout=open('/tmp/app.log', 'w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     new = []
-    while time.time() - t < 25 and not new:
+    while time.time() - t < 80 and not new:
         new = [w for w in wins() if w['id'] not in had]
         time.sleep(0.05)
     ms = int((time.time() - t) * 1000)
@@ -314,7 +315,7 @@ elif what == 'left':
 '''
 
 
-def tell(cmd, limit=40):
+def tell(cmd, limit=95):
     t = session('python3 -I /tmp/open.py ' + cmd, limit)[0]
     try:
         return json.loads(t.strip().split('\n')[-1])
@@ -509,16 +510,543 @@ while time.time() - t < 25:
 '''
 
 
+def near():
+    """The pretend access point on, and Settings' Wi-Fi page with its network on it."""
+    street = pc.run('T=/tmp/street; mkdir -p $T; . /usr/lib/hearth-test/street.sh; street_up', 90)
+    check('(a pretend access point)', street[1] == 0, street)
+
+
+def pick():
+    settings_page('wifi')
+    time.sleep(12)
+    p = pc.find('Hearth Test', tries=6, left=pc.w * 0.25)
+    if not check('Settings lists the network', p is not None, pc.words[:600]):
+        return None
+    pc.click(*p)
+    time.sleep(3)
+    return p
+
+
+def pw_box(tries=3):
+    """Where the password's box is: by its words, or left of its Connect button (a box that has the typing has a line in its words)."""
+    b = pc.find('Password for', tries=tries, left=pc.w * 0.25)
+    c = None if b else pc.where('Connect', left=pc.w * 0.4, exact=True)
+    n = None if b or c else pc.where('Hearth Test', left=pc.w * 0.25)
+    # (its grey words with the typing's line in them, and a greyed Connect, can't always be read: then right under its network. Whether
+    # it was there shows in what the typing does, and in the picture.)
+    return b or (c and (c[0] - 330, c[1])) or (n and (n[0] + 60, n[1] + 72))
+
+
+ON_AIR = 'nmcli -t -f DEVICE,STATE device | grep -q "^wlan0:connected"'
+ADDRESS = 'ip -4 -o address show wlan0 | grep -q "inet "'
+
+
+def wifi():
+    """The right password the first time, by mouse and typing; then a restart."""
+    near()
+    if not pick():
+        return
+    shot('picked')
+    b = pw_box(3)
+    if not check('it asks for the password', b is not None, pc.words[:600]):
+        return
+    pc.click(*b)
+    pc.type('correct horse')
+    time.sleep(0.5)
+    shot('typed')
+    pc.key('ret')
+    check('it joins', pc.until(ON_AIR, 60), pc.run('nmcli -c no device')[0])
+    check('and has an address', pc.until(ADDRESS, 20), pc.run('ip -4 -o address')[0])
+    time.sleep(4)
+    shot('joined')
+    check('and Settings says so', pc.shows('Connected to Hearth Test'), pc.words[:600])
+    windows_closed()
+    pc.key('meta_l-a')
+    time.sleep(3)
+    shot('quick-settings')
+    pc.key('esc')
+    pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+    pc.let_it(20)
+    if check('it restarts', pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+        near()
+        time.sleep(3)
+        pc.type(PASSWORD)
+        pc.key('ret')
+        check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120))
+        check('it joins by itself after the restart', pc.until(ON_AIR, 120), pc.run('nmcli -c no device; nmcli -c no -f NAME,TYPE,AUTOCONNECT connection')[0])
+        check('with an address', pc.until(ADDRESS, 20), pc.run('ip -4 -o address')[0])
+        settings_page('wifi')
+        time.sleep(8)
+        shot('after-the-restart')
+
+
+def wifiwrong():
+    """A wrong password first, then the right one."""
+    near()
+    if not pick():
+        return
+    b = pw_box(3)
+    if not check('it asks for the password', b is not None, pc.words[:600]):
+        return
+    pc.click(*b)
+    pc.type('wrong word 1')
+    t = time.time()
+    pc.key('ret')
+    # (NetworkManager tries for a while: until nothing asks it to join any more)
+    time.sleep(3)
+    pc.until('! pgrep -f "nmcli.*wifi connect"', 90)
+    say('it gave up after %d s' % (time.time() - t))
+    time.sleep(3)
+    shot('wrong')
+    say('NetworkManager has now: ' + pc.run('nmcli -c no -f NAME,TYPE connection; nmcli -c no device')[0])
+    said = check('it says the password was wrong, in words', pc.shows("password didn't work", 'Type it again', 'wrong password'), pc.words[:700])
+    again = pw_box(1)
+    if not check('and asks again by itself', again is not None):
+        p = pc.where('Hearth Test', left=pc.w * 0.25)
+        if p:
+            pc.click(*p)
+            time.sleep(4)
+            shot('picked-again')
+            again = pw_box(2)
+            check('or when the network is picked again', again is not None, pc.words[:600])
+    if again:
+        pc.click(*again)
+        pc.key('ctrl-a')
+        pc.type('correct horse')
+        pc.key('ret')
+    check('the right password joins it', pc.until(ON_AIR, 75) and pc.until(ADDRESS, 20), pc.run('nmcli -c no device')[0])
+    time.sleep(4)
+    shot('joined-after-all')
+    # ---- the router's password was changed: the saved one is wrong now, the right one is typed
+    pc.run("nmcli connection modify 'Hearth Test' wifi-sec.psk 'some old one'; nmcli connection down 'Hearth Test'")
+    settings_page('home')
+    time.sleep(3)
+    if pick():
+        time.sleep(45)
+        shot('saved-one-is-wrong')
+        b = pw_box(2)
+        if check('a saved password that is wrong now is asked for', b is not None, pc.words[:600]):
+            pc.click(*b)
+            pc.key('ctrl-a')
+            pc.type('correct horse')
+            pc.key('ret')
+            check('and the new one joins it', pc.until(ON_AIR, 75) and pc.until(ADDRESS, 20), pc.run('nmcli -c no device; ' + SAVED)[0])
+            time.sleep(4)
+            shot('saved-one-joined')
+    forget()
+
+
+SAVED = 'nmcli -t -f NAME,TYPE connection | grep wireless'
+
+
+def forget():
+    """Forget, for a saved network nearby that isn't connected, and for one that isn't in reach."""
+    pc.run('nmcli connection down "Hearth Test"; nmcli connection add type wifi ifname "*" con-name "Far Away" ssid "Far Away" autoconnect no')
+    settings_page('home')
+    time.sleep(3)
+    settings_page('wifi')
+    time.sleep(10)
+    shot('forget-both')
+    for name in ('Hearth Test', 'Far Away'):
+        row = pc.find(name, tries=2, left=pc.w * 0.25)
+        b = row and pc.find('Forget', tries=2, left=pc.w * 0.4, top=row[1] - 30, bottom=row[1] + 45)
+        if not check('%s can be forgotten' % name, bool(b), pc.words[:600]):
+            continue
+        pc.click(*b)
+        time.sleep(1.5)
+        shot('forget-asked-' + name.split()[0])
+        # (its buttons aren't always read; the red Forget is a little left of and under the first one, on both pages)
+        again = (b[0] - 73, b[1] + 60) if pc.shows("won't join it", 'won’t join it', 'need its password again') else None
+        if check('and it asks once more', again is not None and name in pc.run(SAVED)[0], pc.words[:600]):
+            pc.click(*again)
+            check('%s is gone' % name, pc.until('! { %s | grep -q "%s"; }' % (SAVED, name), 15), pc.run(SAVED)[0])
+            time.sleep(4)
+            shot('forgotten-' + name.split()[0])
+
+
+def forgetrust():
+    near()
+    pc.run('nmcli connection add type wifi ifname "*" con-name "Hearth Test" ssid "Hearth Test" autoconnect no wifi-sec.key-mgmt wpa-psk wifi-sec.psk "some old one"')
+    forget()
+
+
+def forgetqml():
+    pc.run('mount --bind /dev/null /bin/hearth-settings-app; pkill -u %s -x quickshell' % ME)
+    time.sleep(23)
+    pc.until('pgrep -u %s -x quickshell' % ME, 40)
+    forgetrust()
+
+
+def baredit():
+    """The bar and dock editor, opened from Settings with the keyboard: it has the keys, and Esc closes it."""
+    shown = lambda: '"shown":true' in ipc('bardock state').replace(' ', '')
+    settings_page('desktop-layout')
+    time.sleep(4)
+    ipc('bardock open')
+    time.sleep(2)
+    shot('open')
+    check('the editor opens', shown())
+    before = state()
+    pc.key('down', 'ret', 'down', 'ret', wait=0.4)
+    check('Enter and the arrows change nothing in the window behind it', state() == before)
+    pc.key('esc')
+    time.sleep(1)
+    check('Esc closes it', not shown(), ipc('bardock state')[:200])
+    ipc('bardock close')
+    p = pc.find('Bar and dock', tries=2, left=pc.w * 0.35)
+    if p:
+        ipc('bardock say ""')
+        time.sleep(2)
+        pc.type('ab')
+        time.sleep(0.5)
+        shot('typed-in-it')
+        pc.key('esc')
+        time.sleep(0.6)
+        first = shown()
+        pc.key('esc')
+        time.sleep(0.6)
+        pc.key('esc')
+        time.sleep(1)
+        check('and after typing in "Say what you\'d like changed": Esc empties it, leaves it, closes the editor', first and not shown(), ipc('bardock state')[:200])
+        shot('closed')
+
+
+def wifiraw():
+    """What nmcli itself says and when, for a wrong and the right password, and NetworkManager's state meanwhile (as root)."""
+    near()
+    put('/tmp/raw.py', RAW)
+    pc.until('nmcli device wifi rescan; sleep 3; nmcli -t -f SSID device wifi list | grep -q "Hearth Test"', 60)
+    print('RAW ' + pc.run('python3 -I /tmp/raw.py 2>&1', 150)[0], flush=True)
+
+
+RAW = r'''import subprocess, threading, time
+for pw in ('wrong word 1', 'correct horse'):
+    t = time.time(); said = []
+    p = subprocess.Popen(['nmcli', '--ask', 'device', 'wifi', 'connect', 'Hearth Test'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    def read():
+        for b in iter(lambda: p.stdout.read1(4096), b''): said.append((round(time.time() - t, 1), b))
+    threading.Thread(target=read, daemon=True).start()
+    p.stdin.write((pw + '\n').encode()); p.stdin.close(); last = ''
+    while p.poll() is None and time.time() - t < 45:
+        s = subprocess.run("nmcli -t -f TYPE,STATE device | grep ^wifi: ; nmcli -t -f GENERAL.REASON device show wlan0", shell=True, capture_output=True, text=True).stdout.replace('\n', ' ')
+        if s != last: print('%5.1f s  %s' % (time.time() - t, s), flush=True); last = s
+        time.sleep(0.3)
+    print('ended', p.poll()); p.kill(); time.sleep(0.3)
+    for x in said[:40]: print('   said at', x[0], repr(x[1])[:300])
+    subprocess.run(['nmcli', 'connection', 'delete', 'Hearth Test'])
+    time.sleep(8); subprocess.run('nmcli device wifi list --rescan yes >/dev/null', shell=True)
+'''
+
+
+def wifiqml():
+    """The same in Mantel's own Settings, which opens where the Rust one isn't."""
+    pc.run('mount --bind /dev/null /bin/hearth-settings-app; pkill -u %s -x quickshell' % ME)
+    time.sleep(15)
+    pc.until('pgrep -u %s -x quickshell' % ME, 40)
+    time.sleep(8)
+    wifiwrong()
+
+
+def wifiout():
+    """After a wrong password was kept: does a restart clear it, and is there a way out in Settings?"""
+    near()
+    if not pick():
+        return
+    b = pw_box(3)
+    if not check('it asks for the password', b is not None, pc.words[:600]):
+        return
+    pc.click(*b)
+    pc.type('wrong word 1')
+    pc.key('ret')
+    time.sleep(3)
+    pc.until('! pgrep -f "nmcli.*wifi connect"', 90)
+    say('kept after the wrong password: ' + pc.run(SAVED)[0])
+    windows_closed()
+    pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+    pc.let_it(20)
+    if not check('it restarts', pc.listen()) or not check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+        return
+    say('kept after a restart: ' + (pc.run(SAVED)[0] or 'nothing'))
+    near()
+    time.sleep(3)
+    pc.type(PASSWORD)
+    pc.key('ret')
+    check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120))
+    time.sleep(10)
+    settings_page('wifi')
+    time.sleep(12)
+    shot('after-the-restart')
+    p = pc.find('Add a hidden network', tries=3, left=pc.w * 0.25)
+    if not p:
+        return
+    pc.click(*p)
+    time.sleep(2)
+    shot('hidden')
+    a, b = pc.find('Network name', tries=2, left=pc.w * 0.25), pc.find('Password (leave', tries=1, left=pc.w * 0.25)
+    if check('the hidden network has its two boxes', a and b, pc.words[:600]):
+        pc.click(*a)
+        pc.key('shift-h')
+        pc.type('earth')
+        pc.key('spc', 'shift-t')
+        pc.type('est')
+        pc.click(*b)
+        pc.type('correct horse')
+        shot('hidden-typed')
+        pc.key('ret')
+        check('joined by typing its name as a hidden network', pc.until(ON_AIR, 75) and pc.until(ADDRESS, 20), pc.run('nmcli -c no device; ' + SAVED)[0])
+        time.sleep(4)
+        shot('hidden-joined')
+
+
+def clip():
+    """Pasting from the clipboard list, taken apart."""
+    h = 'python3 /usr/share/nimbus/desktop/shell/hearth-clipboard '
+    session('printf "first thing copied" | wl-copy; sleep 1; printf "second thing copied" | wl-copy; sleep 1')
+    listed = session(h + 'list')[0]
+    say('the list: ' + listed[:700])
+    by_name('text')
+    time.sleep(7)
+    pc.key('a', 'b')
+    time.sleep(1)
+    shot('typed-by-hand')
+    for name, cmd in (('wtype-word', 'wtype hello'), ('wtype-ctrl-v', 'wtype -M ctrl -k v -m ctrl'), ('wtype-ctrl-v-text', 'wtype -M ctrl v -m ctrl'), ('hearth-type-ctrl-v', 'HEARTH_TYPE_ROUTE=kwin python3 /usr/share/nimbus/desktop/shell/hearth-type -M ctrl -k v -m ctrl'), ('hand-ctrl-v', None)):
+        if cmd:
+            say('%s: %s' % (name, session(cmd + '; echo "ended $?"')))
+        else:
+            pc.key('ctrl-v')
+        time.sleep(1.5)
+        shot(name)
+    try:
+        first = [x for x in json.loads(listed.strip().split('\n')[-1]).get('items', []) if 'first' in json.dumps(x)]
+    except ValueError:
+        first = []
+    if first:
+        say('the helper pastes: %s' % (session(h + 'paste ' + str(first[0]['id'])),))
+        time.sleep(1.5)
+        shot('helper-paste')
+        say('now to paste: ' + session('timeout 5 wl-paste')[0])
+    pc.key('meta_l-v')
+    time.sleep(2.5)
+    pc.key('down')
+    time.sleep(0.5)
+    shot('list')
+    pc.key('ret')
+    time.sleep(3)
+    shot('from-the-list')
+    say('now to paste: ' + session('timeout 5 wl-paste')[0])
+    check('what was picked in the list is in the text', pc.words.lower().replace(' ', '').count('thingcopied') >= 3, pc.words[:400])
+    windows_closed()
+
+
+def speed():
+    """How long things take to open when nothing of them is in memory, neither here nor on the machine this PC is pretended on; and
+    from power on to the desktop. With the browser's files read first and not (PACK in the environment: how the system is packed)."""
+    put('/tmp/open.py', OPEN)
+    ff = '/usr/lib/hearth-browser/firefox'
+    put('/tmp/read-first.sh', '#!/bin/sh\ncat %s/libxul.so %s/omni.ja %s/browser/omni.ja > /dev/null &\nexec gtk-launch hearth-browser' % (ff, ff, ff))
+
+    def cold():
+        pc.run('sync; echo 3 > /proc/sys/vm/drop_caches', 60)
+        subprocess.run(['sudo', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches'])
+
+    how = pc.run('dd if=/dev/vda2 bs=1 skip=20 count=2 2>/dev/null | od -An -tu2')[0].strip()
+    say('SPEED packed with %s; memory: %s' % ({'4': 'xz', '6': 'zstd'}.get(how, how), pc.run('free -m | sed -n 2p')[0]))
+    cold()
+    t = time.time()
+    pc.run('dd if=/dev/vda2 of=/dev/null bs=1M count=1000', 200)
+    say('SPEED the drive: 1000 MB in %.1f s' % (time.time() - t))
+    session('hearth-browser about:blank & sleep 25', 60)      # (its profile is made)
+    windows_closed()
+    for turn in (1, 2, 3):
+        for name, cmd in (('Files', 'gtk-launch hearth-files'), ('Settings', 'gtk-launch hearth-settings'), ('browser', 'gtk-launch hearth-browser'), ('browser, read first', 'sh /tmp/read-first.sh')):
+            pc.until('! pgrep -f hearth-browser/firefox/firefox', 20)
+            pc.run('pkill firefox; sleep 1')
+            cold()
+            a = tell('open ' + cmd)
+            say('SPEED %-20s %s ms' % (name, a.get('ms')))
+            time.sleep(3)
+            windows_closed()
+    log = lambda: open('console-day-speed.log', errors='replace').read()
+    for turn in (1, 2):
+        n = len(log())
+        pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+        pc.let_it(4)
+        while "Hearth's boot loader" not in log()[n:]:
+            pc.let_it(0.2)
+        subprocess.run(['sudo', 'sh', '-c', 'echo 3 > /proc/sys/vm/drop_caches'])
+        t = time.time()
+        pc.let_it(8)
+        if not check('it restarts', pc.listen()) or not check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150, 0.3)):
+            return
+        say('SPEED boot loader to login screen  %.1f s' % (time.time() - t))
+        time.sleep(3)
+        pc.type(PASSWORD)
+        pc.key('ret')
+        t = time.time()
+        check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120, 0.3))
+        say('SPEED password to desktop          %.1f s' % (time.time() - t))
+        time.sleep(10)
+
+
+def cold():
+    """Why a first start is slow: what's read from the drive and waited for, with different read-ahead."""
+    put('/tmp/open.py', OPEN)
+    put('/tmp/map.py', "import mmap, os, sys, time\nf = open(sys.argv[1], 'rb'); m = mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ); t = time.time(); n = len(m); s = 0\nstep = int(sys.argv[2])\nfor i in range(0, n, step): s += m[i]\nprint('%s: %d MB every %d KB: %.2f s' % (os.path.basename(sys.argv[1]), n >> 20, step >> 10, time.time() - t))")
+
+    def drop():
+        pc.run('sync; echo 3 > /proc/sys/vm/drop_caches', 60)
+        subprocess.run(['sudo', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches'])
+    say('COLD the system: ' + pc.run('mount | grep -E " / | /usr" ; cat /sys/block/vda/queue/read_ahead_kb; cat /sys/class/bdi/*/read_ahead_kb | sort | uniq -c; ls -laS /usr/lib/*.so* | head -8; ls -la /usr/libexec/hearth/apps/hearth-settings-app; zcat /proc/config.gz 2>/dev/null | grep SQUASHFS')[0])
+    big = pc.run('ls -S /usr/lib/libLLVM*.so* /usr/lib/hearth-browser/firefox/libxul.so 2>/dev/null | head -2')[0].split()
+    count = "awk '{print $6/2048}' /sys/block/vda/stat | true; read a b c d e < /sys/block/vda/stat; echo $((c / 2048)) $a; grep pgmajfault /proc/vmstat"
+    for ra in (128, 1024, 4096):
+        pc.run('for f in /sys/block/vda/queue/read_ahead_kb /sys/class/bdi/*/read_ahead_kb; do echo %d > $f; done' % ra)
+        for b in big:
+            for step in (4096, 1 << 20):
+                drop()
+                say('COLD %4d KB ahead, %s' % (ra, pc.run('python3 -I /tmp/map.py %s %d' % (b, step), 200)[0].strip()))
+        for name, cmd in (('Settings', 'gtk-launch hearth-settings'), ('Settings', 'gtk-launch hearth-settings'), ('Calculator', 'gtk-launch hearth-calculator'), ('browser', 'gtk-launch hearth-browser')):
+            pc.run('pkill firefox; sleep 1')
+            drop()
+            was = pc.run(count)[0].split()
+            a = tell('open ' + cmd)
+            now = pc.run(count)[0].split()
+            try:
+                read = 'read %d MB in %d goes, waited for the drive %d times' % (int(now[0]) - int(was[0]), int(now[1]) - int(was[1]), int(now[3]) - int(was[3]))
+            except (ValueError, IndexError):
+                read = '%s %s' % (was, now)
+            say('COLD %4d KB ahead, %-10s %s ms; %s' % (ra, name, a.get('ms'), read))
+            time.sleep(2)
+            windows_closed()
+
+
+def firststart():
+    """The real case: the PC is turned on (nothing of it in the memory of the machine under it either), you sign in, wait for the desktop,
+    and open one app. A restart for each. And what it waited for: the drive or the processor (/proc/pressure)."""
+    session('hearth-browser about:blank & sleep 25', 60)      # (its profile is made)
+    windows_closed()
+    log = lambda: open('console-day-firststart.log', errors='replace').read()
+    for name, cmd in (('browser', 'hearth-browser'),) * 2:
+        n = len(log())
+        pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+        pc.let_it(4)
+        while "Hearth's boot loader" not in log()[n:]:
+            pc.let_it(0.2)
+        subprocess.run(['sudo', 'sh', '-c', 'echo 3 > /proc/sys/vm/drop_caches'])
+        pc.let_it(8)
+        if not check('it restarts', pc.listen()) or not check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+            return
+        time.sleep(3)
+        pc.type(PASSWORD)
+        pc.key('ret')
+        check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120))
+        time.sleep(15)
+        put('/tmp/open.py', OPEN)
+        psi = "for x in io cpu memory; do echo $x $(sed -n '/some/s/.*total=//p' /proc/pressure/$x 2>/dev/null); done; read a b c d < /sys/block/vda/stat; echo MB $((c / 2048)); free -m | sed -n 2p"
+        was = pc.run(psi)[0]
+        if name == 'browser':
+            put('/tmp/watch.py', WATCH.replace('time.sleep(0.5)', 'time.sleep(0.25)'))
+            session('python3 -I /tmp/watch.py > /tmp/watch.txt 2>&1 &')
+        a = tell('open gtk-launch ' + cmd)
+        say('FIRST %-10s %s ms after signing in | before: %s | after: %s' % (name, a.get('ms'), ' '.join(was.split()), ' '.join(pc.run(psi)[0].split())))
+        time.sleep(3)
+        shot('first-' + name)
+        if name == 'browser':
+            print(session('pkill -u %s -f /tmp/watch.py; cut -c1-1500 /tmp/watch.txt | head -60; tail -20 /tmp/app.log' % ME)[0], flush=True)
+
+
+def idle():
+    """Only the desktop, nothing open, ten minutes: what each program used of one processor core, how often it woke, how many programs were
+    started, and what the machine itself spent (its own interruptions, and the time the machine under it took away: steal)."""
+    windows_closed()
+    put('/tmp/idle.py', IDLE)
+    pc.run('(sleep 90; exec python3 -I /tmp/idle.py 600) > /tmp/idle.txt 2>&1 &')
+    for _ in range(12):
+        time.sleep(62)
+    time.sleep(5)
+    print('IDLE ' + pc.run('cat /tmp/idle.txt')[0], flush=True)
+    pc.key('shift')          # (the screen turned itself off after ten minutes)
+    time.sleep(4)
+    shot('left-alone')
+
+
+IDLE = r'''import os, sys, time
+def procs():
+    r = {}
+    for p in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            s = open('/proc/%s/stat' % p).read(); f = s[s.rindex(')') + 2:].split(); c = open('/proc/%s/cmdline' % p).read().replace(chr(0), ' ').strip() or '[' + s[s.index('(') + 1:s.rindex(')')] + ']'
+            w = 0
+            for t in os.listdir('/proc/%s/task' % p):
+                w += sum(int(l.split()[1]) for l in open('/proc/%s/task/%s/status' % (p, t)) if 'ctxt_switches' in l)
+            r[p] = (c[:110], int(f[11]) + int(f[12]), w)
+        except (OSError, ValueError): pass
+    return r
+def stat():
+    t = open('/proc/stat').read().split('\n'); return [int(x) for x in t[0].split()[1:9]], next(int(l.split()[1]) for l in t if l.startswith('processes ')), next(int(l.split()[1]) for l in t if l.startswith('intr '))
+T = int(sys.argv[1]); a, x = procs(), stat(); t = time.time(); new = {}
+# (once a second, only the list of numbers: which programs came and went in between)
+seen = set(a)
+while time.time() - t < T:
+    time.sleep(1)
+    for p in filter(str.isdigit, os.listdir('/proc')):
+        if p not in seen:
+            seen.add(p)
+            try: c = open('/proc/%s/cmdline' % p).read().replace(chr(0), ' ').strip()[:90]
+            except OSError: c = '?'
+            new[c] = new.get(c, 0) + 1
+y, b = stat(), procs(); T = time.time() - t; n = os.cpu_count()
+d = [j - i for i, j in zip(x[0], y[0])]
+print('%d s, %d cores. Of ONE core: ' % (T, n) + ', '.join('%s %.2f%%' % (k, v / T) for k, v in zip('user nice system idle iowait irq softirq steal'.split(), d) if k not in ('idle', 'iowait')))
+own = [p for p in b if '/tmp/idle.py' in b[p][0]]
+busy = sum(d) - d[3] - d[4]
+print('all of it: %.2f%% of one core, %.2f%% of the PC; without steal %.2f%% of the PC. This measuring itself: %.2f%% of one core. %d programs started, %.0f interruptions a second' % (busy / T, busy / T / n, (busy - d[7]) / T / n, sum(b[p][1] - (a[p][1] if p in a else 0) for p in own) / T, y[1] - x[1], (y[2] - x[2]) / T))
+rows = sorted(((b[p][1] - a[p][1], b[p][2] - a[p][2], b[p][0]) for p in b if p in a), key=lambda r: (-r[0], -r[1]))
+print('programs together: %.2f%% of one core' % (sum(r[0] for r in rows) / T))
+for r in rows[:14]: print('  %5.2f%%  %6.1f wakes/s  %s' % (r[0] / T, r[1] / T, r[2]))
+print('woke most:')
+for r in sorted(rows, key=lambda r: -r[1])[:14]: print('  %6.1f wakes/s  %5.2f%%  %s' % (r[1] / T, r[0] / T, r[2]))
+print('came and went:', '; '.join('%dx %s' % (v, k) for k, v in sorted(new.items(), key=lambda q: -q[1])[:15]))
+'''
+
+
+def packed():
+    """The browser from the same drive, packed as a real PC's system is (xz), packed with zstd, and not packed at all (as on Debian)."""
+    put('/tmp/open.py', OPEN)
+    ff, cold = '/usr/lib/hearth-browser/firefox', 'sync; echo 3 > /proc/sys/vm/drop_caches'
+    say('this system is packed with (1 gzip, 4 xz, 5 lz4, 6 zstd): ' + pc.run('for d in /dev/vda2 /dev/vda3; do dd if=$d bs=1 skip=20 count=2 2>/dev/null | od -An -tu2; done; nproc; cat /sys/block/vda/queue/read_ahead_kb')[0])
+    say(pc.run('mkdir -p /run/xz /run/zstd; for n in "b xz" "c zstd"; do set -- $n; mount -t squashfs -o ro /dev/vd$1 /run/$2; done; ls /run/xz | head -3; cp -a %s /data/ff-plain 2>/dev/null || cp -a %s /home/ff-plain; ls -d /data/ff-plain /home/ff-plain 2>/dev/null' % (ff, ff), 200)[0])
+    plain = pc.run('ls -d /data/ff-plain /home/ff-plain 2>/dev/null | head -1')[0].strip()
+    say('the drive itself: ' + pc.run(cold + '; dd if=/dev/vdb of=/dev/null bs=1M 2>&1 | tail -1; ' + cold + '; dd if=/dev/vdc of=/dev/null bs=1M 2>&1 | tail -1', 120)[0])
+    for name, at in (('xz', '/run/xz'), ('zstd', '/run/zstd'), ('plain', plain), ('the system', ff)):
+        t = pc.run(cold + '; time cat $(find %s -type f) > /dev/null' % at, 200)[0]
+        say('READ %-10s %s' % (name, ' '.join(t.split())))
+    session('hearth-browser about:blank & sleep 15', 60)      # (the profile is made, and the libraries it needs have been used once)
+    windows_closed()
+    for turn in (1, 2):
+        for name, at in (('xz', '/run/xz'), ('zstd', '/run/zstd'), ('plain', plain), ('the system', ff)):
+            pc.until('! pgrep -f hearth-browser/firefox/firefox', 20)
+            pc.run('pkill firefox; sleep 1; ' + cold, 60)
+            a = tell('open env HEARTH_FIREFOX_DIR=%s hearth-browser' % at)
+            say('START %-10s %s ms' % (name, a.get('ms')))
+            time.sleep(2)
+            windows_closed()
+
+
 def unheard():
     """Restarted while nobody reads the second serial line: hearth-boot once stopped in a loop of panics there."""
     log = lambda: open('console-day-unheard.log', errors='replace').read()
     n = len(log())
-    pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
-    end = time.time() + 120
+    pc.run('sync; (sleep 2; reboot) &')
+    # As it was when it stopped (ci/scratch-everyday-hands-full): nobody reads for 15 seconds, then words are typed into the line while the
+    # start program may still be at it. Only not reading didn't stop it (run 51950864229, three times out of three).
+    time.sleep(15)
+    say('the shell answers again: %s' % pc.listen())
+    end = time.time() + 60
     while time.time() < end and '[hearth-init]' not in log()[n:]:
         time.sleep(2)
     t = log()[n:]
-    check('it starts again with a serial line nobody reads', '[hearth-init]' in t and 'PANIC' not in t, t[-1500:])
+    check('it starts again with a serial line nobody reads at first', '[hearth-init]' in t and 'PANIC' not in t, t[-1500:])
 
 
 def rows():
@@ -530,6 +1058,12 @@ def rows():
         time.sleep(5)
         seen = {}
         for how in ('keys', 'controller'):
+            # (Down is in the list on the left first; Enter, or A, goes into the page)
+            if how == 'keys':
+                pc.key('ret')
+            else:
+                pc.run('echo a 90 >&9')
+            time.sleep(0.8)
             for n in range(3):
                 if how == 'keys':
                     pc.key('down')
@@ -570,11 +1104,14 @@ def doubles():
         for _ in (1, 2):
             pc.button(True)
             pc.button(False)
-        new = []
+        new, f_seen = [], set()
         while time.time() - t < 14 and not new:
             new = [w for w in windows() if (w['appId'], w['title']) not in had]
-            if not new and pc.shows(*ASKS):
-                new = [{'appId': 'files', 'title': 'a question in Files'}]
+            if not new and time.time() - t > 4 and 'asked' not in f_seen:
+                f_seen.add('asked')
+                shot(f.replace('.', '-') + '-after-4-s')
+                if pc.shows(*ASKS):
+                    new = [{'appId': 'files', 'title': 'a question in Files'}]
         took = time.time() - t
         time.sleep(3)
         shot(f.replace('.', '-'))
@@ -668,6 +1205,13 @@ def changes():
         say('CHANGED on %s: %s' % (page, ' ; '.join(d)[:500] or 'nothing'))
         used += bool(d)
         pc.key('esc')
+        if page == 'accessibility':
+            pc.key('meta_l-esc')         # (its first setting is the magnifier)
+        if page == 'desktop-layout':
+            pc.key('esc')                # (the first one left "Say what you'd like changed", where the typing is)
+            time.sleep(1)
+            check('Esc closes the bar and dock editor opened from Settings', '"shown":true' not in ipc('bardock state').replace(' ', ''), ipc('bardock state')[:300])
+            ipc('bardock close')
         if pc.run('pgrep -u %s -f "hearth-browser|firefox"' % ME)[1] == 0:
             pc.run('pkill -u %s -f firefox' % ME)
     windows_closed()
@@ -827,7 +1371,7 @@ def full():
     shot('full-files')
     windows_closed()
     if log_out_and_in(name='full-signed-in'):
-        check('it says the drive is nearly full, and what to do', pc.shows('nearly full') and pc.shows('Free up'), pc.words[:500])
+        check('it says the drive is nearly full, and what to do', pc.shows('nearly full') and pc.find('Free up space', tries=2) is not None, pc.words[:500])
         pc.key('esc')
         time.sleep(2)
         asked = pc.shows('Free up space')
@@ -1030,7 +1574,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'idle': idle, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiraw': wifiraw, 'baredit': baredit, 'forgetrust': forgetrust, 'forgetqml': forgetqml, 'wifiout': wifiout, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
