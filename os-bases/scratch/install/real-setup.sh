@@ -54,7 +54,7 @@ all_there() { # HOME: their files, the saved password, the app
 # unpair them all.
 link_same() { local i; i="$(python3 /run/test/as.py sam 'correct horse' hearth-link id 2>&1 | tail -1)"
   [ -n "$i" ] && [ "$i" = "$(cat "$1/.was-link")" ] || { echo "NOT RIGHT: Hearth Link's name for this PC is '$i', not '$(cat "$1/.was-link")'"; return 1; }
-  jq -e 'any(.[]; .name == "Sams laptop" and .id == "'"$PEER"'")' "$1/.local/share/nimbus/link/peers.json" >/dev/null || { echo "NOT RIGHT: the paired device is gone"; return 1; }
+  python3 -c 'import json,sys; sys.exit(not any(x["name"] == "Sams laptop" and x["id"] == sys.argv[2] for x in json.load(open(sys.argv[1]))))' "$1/.local/share/nimbus/link/peers.json" "$PEER" || { echo "NOT RIGHT: the paired device is gone"; return 1; }
   echo "LINK-SAME ${i:0:12}"; }
 PEER=d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a
 S

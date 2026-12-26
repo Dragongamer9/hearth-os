@@ -185,7 +185,11 @@ fn own(homes: &Path, p: &etc::Person) -> Vec<String> {
     }
     for f in OWN.into_iter().chain(COPIED) {
         let (kept, at) = (Path::new(KEPT).join(&p.name).join(f), home.join(f));
+        // (one that's made here is only theirs to look in, as the program itself makes it: Debian's browser keeps the rights it finds)
+        let private = COPIED.contains(&f);
+        let new = [&kept, &at].map(|d| private && !d.exists());
         let made = std::fs::create_dir_all(&kept).and_then(|()| give(&kept, p)).and_then(|()| folders(&home, f, p));
+        let made = made.and_then(|()| [&kept, &at].into_iter().zip(new).filter(|(_, n)| *n).try_for_each(|(d, _)| only_theirs(d)));
         if let Err(e) = made.and_then(|()| early::mount(&kept.to_string_lossy(), &at.to_string_lossy(), "", libc::MS_BIND, "")) {
             said.push(format!("{}: this system's own copies of Hearth's apps aren't used: {e}", p.name));
         }
@@ -209,6 +213,10 @@ fn copy_once(from: &Path, to: &Path) -> Option<String> {
 
 fn give(at: &Path, p: &etc::Person) -> std::io::Result<()> {
     std::os::unix::fs::lchown(at, Some(p.uid), Some(p.gid))
+}
+
+fn only_theirs(d: &Path) -> std::io::Result<()> {
+    std::fs::set_permissions(d, std::os::unix::fs::PermissionsExt::from_mode(0o700))
 }
 
 /// Makes the folders down to `f` where they aren't yet, the person's own. Never follows a link out of their folder.
@@ -280,6 +288,9 @@ mod tests {
         let p = etc::Person { name: "sam".into(), uid: unsafe { libc::getuid() }, gid: unsafe { libc::getgid() } };
         folders(&d.join("sam"), OWN[0], &p).unwrap();
         assert!(d.join("sam/.local/share/hearth/parts").is_dir());
+        folders(&d.join("sam"), COPIED[0], &p).unwrap();
+        only_theirs(&d.join("sam").join(COPIED[0])).unwrap();
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(d.join("sam").join(COPIED[0])).unwrap().permissions()) & 0o777, 0o700);
         std::os::unix::fs::symlink("/tmp", d.join("sam/.local/state")).unwrap();
         assert!(folders(&d.join("sam"), OWN[1], &p).is_err(), "never through a link");
         std::fs::remove_dir_all(&d).unwrap();
