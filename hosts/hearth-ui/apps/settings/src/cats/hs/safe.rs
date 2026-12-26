@@ -596,7 +596,7 @@ pub fn safety<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     }
     if guard.is_object() {
         let on = b(guard, "on");
-        rs.add(r("lock", "Ransomware guard").sub(if on { format!("Watching: if {} or more files are renamed or deleted on your shares within 5 minutes, they all turn read only and you're told", s(guard, "limit")) } else { "If far more files change at once than you'd ever do, your shares turn read only right away and you're told. Off until you turn it on".into() }).switch(p, on, Some(act(H::Hs, &["set", "guardOn", if on { "off" } else { "on" }]).msg())).el(p));
+        rs.add(r("lock", "Ransomware guard").sub(if on && !s(guard, "blind").is_empty() { format!("On, but it can't see changes right now: {}", s(guard, "blind")) } else if on { format!("Watching: if {} or more files are renamed or deleted on your shares within 5 minutes, they all turn read only and you're told", s(guard, "limit")) } else { "If far more files change at once than you'd ever do, your shares turn read only right away and you're told. Off until you turn it on".into() }).switch(p, on, Some(act(H::Hs, &["set", "guardOn", if on { "off" } else { "on" }]).msg())).el(p));
         if on {
             let cur = s(guard, "limit");
             rs.add(choice(p, "", "Turn shares read only after", "Files renamed or deleted through Samba within 5 minutes", opts(&[("500", "500", false), ("1000", "1,000", false), ("5000", "5,000", false)], &cur, |v| act(H::Hs, &["set", "guardLimit", v]).msg())));
