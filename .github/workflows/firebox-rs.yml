@@ -1,0 +1,124 @@
+# Firebox in Rust (hosts/firebox-rs, docs/FIREBOX-RUST.md): built on Debian trixie, unit tests, then run headless in
+# Hearth OS's own image next to today's Firebox (hosts/firebox), the same script on both
+# (.github/scripts/firebox-rs-test.py): what each offers, windows, state and pictures compared. The pictures and the
+# comparison go to the branch ci/firebox-rs-shots, the compiler's words to ci/firebox-rs-build.
+# Nothing here ships anything, and nothing starts the Rust one: today's Firebox stays what everyone runs.
+name: Firebox in Rust
+
+on:
+  push:
+    branches: ['hearth/rust-firebox']
+    paths: ['hosts/firebox-rs/**', '.github/workflows/firebox-rs.yml', '.github/scripts/firebox-rs-*']
+  workflow_dispatch:
+    inputs:
+      built: { description: "Use the Firebox in Rust this earlier run built (its run id), when only a test changed", default: "" }
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: firebox-rs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: inputs.built == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            hosts/firebox-rs
+            .github/scripts
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/rscache
+          key: firebox-rs-${{ hashFiles('hosts/firebox-rs/Cargo.toml', 'hosts/firebox-rs/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            firebox-rs-${{ hashFiles('hosts/firebox-rs/Cargo.toml', 'hosts/firebox-rs/Cargo.lock') }}-
+            firebox-rs-
+      - name: Build and unit tests
+        shell: bash
+        run: |
+          mkdir -p /tmp/rscache /tmp/out
+          docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out -v /tmp/rscache:/cache debian:trixie \
+            bash /src/.github/scripts/firebox-rs-build.sh /src /out; code=$?
+          sudo chown -R "$(id -u)" /tmp/out /tmp/rscache
+          # only this crate's own output is rebuilt every time; keep the cache to its dependencies
+          rm -rf /tmp/rscache/target/release/incremental
+          exit $code
+      - name: What the compiler said, to a branch
+        if: always()
+        shell: bash
+        run: |
+          cd /tmp/out/build 2>/dev/null || exit 0
+          git init -q -b ci/firebox-rs-build && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Firebox in Rust, build ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci/firebox-rs-build
+      - uses: actions/upload-artifact@v4
+        with: { name: firebox-rs, path: /tmp/out/firebox-rs, retention-days: 7 }
+
+  today:
+    # today's Firebox, to compare with: built once, kept until hosts/firebox changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            hosts/firebox
+            .github/scripts
+      - id: kept
+        uses: actions/cache@v4
+        with:
+          path: /tmp/fb
+          key: firebox-today-${{ hashFiles('hosts/firebox/**', '.github/scripts/firebox-build.sh') }}
+      - name: Build it
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/fb
+          docker run --rm -v "$PWD:/src:ro" -v /tmp/fb:/out debian:trixie bash /src/.github/scripts/firebox-build.sh /src /out
+          sudo chown -R "$(id -u)" /tmp/fb
+      - uses: actions/upload-artifact@v4
+        with: { name: firebox-today, path: /tmp/fb/firebox, retention-days: 7 }
+
+  side-by-side:
+    needs: [build, today]
+    if: ${{ !cancelled() && needs.today.result == 'success' && (needs.build.result == 'success' || inputs.built != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            hosts/firebox/hearth
+            hosts/linux
+            .github/scripts
+      - uses: actions/download-artifact@v4
+        with: { name: firebox-rs, path: fb, run-id: "${{ inputs.built || github.run_id }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: firebox-today, path: fb }
+      - name: The same script on both, in Hearth OS's image
+        shell: bash
+        run: |
+          set +e +o pipefail
+          sudo apt-get install -y -qq netpbm "linux-modules-extra-$(uname -r)" >/dev/null 2>&1
+          sudo modprobe vkms; sudo modprobe vgem
+          chmod +x fb/*; mkdir -p shots
+          sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb:ro" -v "$PWD/shots:/shots" -v "$PWD/.github/scripts:/scripts:ro" \
+            -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/hosts/firebox/hearth:/demos:ro" --user root --entrypoint python3 \
+            ghcr.io/dragongamer9/hearth-peppermint:testing -B /scripts/firebox-rs-test.py /shots; code=$?
+          sudo chown -R "$(id -u)" shots
+          (cd shots && for f in *.ppm; do [ -f "$f" ] || continue; pnmtopng -compression 9 "$f" > "${f%.ppm}.png" 2>/dev/null; rm -f "$f"; done)
+          echo "::notice title=Side by side::$(tail -1 shots/results.txt)"
+          grep '^FAIL' shots/results.txt | head -9 | while read -r l; do echo "::error title=Side by side::$l"; done
+          exit $code
+      - name: Publish the pictures to a branch
+        if: always()
+        shell: bash
+        run: |
+          cd shots && git init -q -b ci/firebox-rs-shots && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Firebox in Rust next to today's, ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci/firebox-rs-shots

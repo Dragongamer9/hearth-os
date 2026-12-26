@@ -1,0 +1,74 @@
+# Firebox in Rust (docs/FIREBOX-RUST.md): Hearth's window manager remade on Smithay. Nothing starts it; today's Firebox
+# (hosts/firebox, C, from labwc) stays what everyone runs until this one does everything it does.
+#
+# License: GPL-3.0-or-later, like the rest of Hearth. It started from Smithay's example compositor Anvil (MIT; its notice
+# is kept in LICENSE-SMITHAY-ANVIL.txt and covers what is left of it here). Nothing in here is labwc's: labwc is
+# GPL-2.0-only, which can't be mixed into GPL-3.0 code, so its code is never copied or translated here. What labwc does is
+# written again from its manual pages, its file formats and from watching it run (docs/FIREBOX-RUST.md, "License").
+#
+# No version line: the owner picks every version number (Cargo reads a missing one as 0.0.0).
+[package]
+name = "firebox-rs"
+edition = "2021"
+description = "Firebox in Rust: Hearth's window manager, on Smithay (being built; nothing runs it yet)"
+license = "GPL-3.0-or-later"
+publish = false
+
+[[bin]]
+name = "firebox-rs"
+path = "src/main.rs"
+
+[dependencies]
+bitflags = "2.2.1"
+tracing = { version = "0.1.37", features = ["max_level_trace", "release_max_level_debug"] }
+tracing-subscriber = { version = "0.3.16", features = ["env-filter"] }
+thiserror = "1"
+xcursor = { version = "0.3.3", optional = true }
+xkbcommon = "0.8.0"
+image = { version = "0.25.1", default-features = false, optional = true, features = ["png"] }
+smithay-drm-extras = { version = "=0.1.0", optional = true, default-features = false }
+profiling = { version = "1.0" }
+# Hearth's parts: the settings it reads (never writes), the titlebars' text, a clean end on SIGTERM.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+roxmltree = "0.20"
+fontdue = "0.9"
+signal-hook = "0.3"
+
+[dependencies.smithay]
+version = "=0.7.1"
+default-features = false
+features = ["desktop", "wayland_frontend"]
+
+[dependencies.x11rb]
+default-features = false
+features = ["composite"]
+optional = true
+version = "0.13.0"
+
+[features]
+default = ["egl", "winit", "udev", "xwayland", "headless"]
+# No screen or window: drawn into memory with EGL (surfaceless or any device), for tests and CI.
+headless = ["egl", "smithay/renderer_gl", "smithay/backend_egl"]
+egl = ["smithay/use_system_lib", "smithay/backend_egl"]
+udev = [
+  "smithay-drm-extras",
+  "smithay/backend_libinput",
+  "smithay/backend_udev",
+  "smithay/backend_drm",
+  "smithay/backend_gbm",
+  "smithay/backend_vulkan",
+  "smithay/backend_egl",
+  "smithay/backend_session_libseat",
+  "image",
+  "smithay/renderer_gl",
+  "smithay/renderer_pixman",
+  "smithay/renderer_multi",
+  "xcursor",
+]
+winit = ["smithay/backend_winit", "smithay/backend_drm"]
+xwayland = ["smithay/xwayland", "x11rb", "smithay/x11rb_event_source", "xcursor"]
+renderer_sync = []
+
+[profile.release]
+debug = 1
