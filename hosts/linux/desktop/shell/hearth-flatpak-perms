@@ -10,6 +10,12 @@ works the same in every desktop, and Reset takes your changes out. Only Flatpak'
   hearth-flatpak-perms reset APP          all your changes for APP taken out
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-flatpak-perms')
+    except ImportError:
+        pass
 import json
 import re
 import shutil

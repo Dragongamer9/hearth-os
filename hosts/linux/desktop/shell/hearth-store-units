@@ -16,6 +16,12 @@ needs no file of its own (no launcher that could go missing): the unit's own lin
 built-in copy when anything is missing, so a service always starts (red flag 2). Nothing here is a setting; nothing
 is ever turned on or off. Never raises: it can't stop Mantel's start.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-store-units')
+    except ImportError:
+        pass
 import json
 import os
 import re

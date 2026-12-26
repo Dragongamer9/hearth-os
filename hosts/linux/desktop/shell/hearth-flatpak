@@ -17,6 +17,12 @@ the parts of it the rest of Hearth still needs are here:
   hearth-flatpak open-bazaar             start Bazaar (detached); "error: ..." when it isn't installed yet
 Progress lines are "progress: <0-100> <what>"; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-flatpak')
+    except ImportError:
+        pass
 import json
 import os
 import re

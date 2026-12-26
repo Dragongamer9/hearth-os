@@ -11,10 +11,13 @@
 mod common;
 mod switch;
 
+mod flatpak;
+mod flatpak_perms;
 mod home_server;
 mod kbd_lights;
 mod posture;
 mod screen_power;
+mod store_units;
 
 pub struct Program {
     pub name: &'static str,
@@ -31,10 +34,13 @@ fn never(_: &[String]) -> bool { false }
 /// One line a program, in alphabetical order.
 #[rustfmt::skip]
 const PROGRAMS: &[Program] = &[
+    Program { name: "hearth-flatpak", run: flatpak::run, stays: never },
+    Program { name: "hearth-flatpak-perms", run: flatpak_perms::run, stays: never },
     Program { name: "hearth-home-server", run: home_server::run, stays: never },
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },
+    Program { name: "hearth-store-units", run: store_units::run, stays: never },
 ];
 
 fn base(p: &str) -> &str { p.rsplit('/').next().unwrap_or(p) }
