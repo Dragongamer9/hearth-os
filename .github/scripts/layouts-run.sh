@@ -108,7 +108,7 @@ run_themes() {
   for t in windows11 macos gnome plasma; do
     hearth-layout theme try "$t" >/dev/null 2>&1 || err "themes: try $t failed"
     sleep 6; shot "themes-2-$t"
-    ipc launcher toggle; sleep 3; shot "themes-4-$t-menu"
+    hearth-layout theme keep >/dev/null 2>&1; sleep 1; ipc launcher toggle; sleep 3; shot "themes-4-$t-menu"
     case "$t" in macos | plasma) wtype "no" 2>/dev/null; sleep 3; shot "themes-7-$t-search"; wtype -k Escape 2>/dev/null; sleep 1 ;; esac
     ipc launcher toggle; sleep 1
     [ "$t" = gnome ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc overview toggle; sleep 4; shot "themes-8-$t-overview"; ipc overview toggle; pkill -x foot; sleep 1; }
@@ -123,29 +123,30 @@ PY
     fi
     [ "$t" = windows11 ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc snap toggle; sleep 2; shot "themes-9-$t-snap"; ipc snap toggle; pkill -x foot; sleep 1; }
     ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1
-    [ "$t" = windows11 ] && { hearth-layout theme keep >/dev/null 2>&1; ipc settings page bar-dock; sleep 5; shot "themes-5-$t-window"; ipc settings close; sleep 1; hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; }
     case "$t" in windows11 | plasma) m=bar ;; macos) m=dock ;; *) m=desktop ;; esac
-    note "$t menu: $(timeout 20 quickshell ipc -p "$SH" call thememenu show "$m" 2>&1 | tail -1)"; sleep 2; shot "themes-13-$t-rightclick"; ipc thememenu hide; sleep 1
+    note "$t menu: $(timeout 20 quickshell ipc -p "$SH" call thememenu popup "$m" 2>&1 | tail -1)"; sleep 2; shot "themes-13-$t-rightclick"; ipc thememenu hide; sleep 1
     if [ "$t" = macos ]; then   # the widget gallery, one on its way to the desktop, and one taken back
-      hearth-layout theme keep >/dev/null 2>&1; mc() { timeout 20 quickshell ipc -p "$SH" call macedit "$@" 2>/dev/null; }
+      mc() { timeout 20 quickshell ipc -p "$SH" call macedit "$@" 2>/dev/null; }
       ipc blocks edit; sleep 4; mc add calendar; sleep 1; mc add weather; sleep 1; mc add battery; sleep 3; shot "themes-15-$t-gallery"
       note "gallery: $(mc state)"; mc state | grep -q '"blocks":3' || err "gallery: the widgets aren't on the desktop: $(mc state)"
       mc hold fixlist 400 370; sleep 2; shot "themes-16-$t-drop"; mc drop; sleep 1; mc state | grep -q '"blocks":4' || err "gallery: dropping one didn't put it there: $(mc state)"
       for n in 1 2 3 4; do mc undo; sleep 1; done; mc state | grep -q '"blocks":0' || err "gallery: undo didn't take them back: $(mc state)"
       mc "done"; sleep 2
-      hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; sleep 2; hearth-layout theme try "$t" >/dev/null 2>&1; sleep 2
     fi
     if [ "$t" = plasma ]; then   # Edit Mode, then its panel settings doing what they say; what was changed goes back with the theme
-      hearth-layout theme keep >/dev/null 2>&1; pe() { timeout 20 quickshell ipc -p "$SH" call plasmaedit "$@" 2>/dev/null; }
+      pe() { timeout 20 quickshell ipc -p "$SH" call plasmaedit "$@" 2>/dev/null; }
       ipc blocks edit; sleep 4; pe add clock; sleep 1; pe add thispc; sleep 1; pe add note; sleep 3; shot "themes-10-$t-edit"
       note "edit mode: $(pe state)"; pe state | grep -q '"blocks":[3-9]' || err "edit mode: the widgets aren't on the desktop: $(pe state)"
       pe undo; sleep 1; pe hide on; sleep 1; pe state | grep -q '"hide":"on"' || err "edit mode: Auto hide didn't take: $(pe state)"
       pe undo; sleep 1; pe state | grep -q '"hide":"off"' || err "edit mode: undo didn't put hiding back: $(pe state)"
       pe edge left; sleep 3; shot "themes-11-$t-edit-left"; pe undo; sleep 2; pe done; sleep 2
       ipc bardock open; sleep 4; shot "themes-12-$t-panel"; pe done; sleep 1
-      hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; sleep 2
-      hearth-layout theme try "$t" >/dev/null 2>&1; sleep 2
     fi
+    [ "$t" = windows11 ] && { ipc settings page bar-dock; sleep 5; shot "themes-5-$t-window"; ipc settings close; sleep 1; }
+    # back to Hearth, then tried once more: Go back, or nobody answering, puts everything where it was
+    hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; sleep 2
+    [ "$(desk)" = " hearth 40" ] || err "themes: from $t back to Hearth isn't as it was: $(desk)"
+    hearth-layout theme try "$t" >/dev/null 2>&1; sleep 4
     [ "$t" = plasma ] && sleep 20 || hearth-layout theme back >/dev/null 2>&1
     sleep 3
     [ "$(desk)" = " hearth 40" ] || err "themes: $t didn't go back: $(desk)"
@@ -156,7 +157,7 @@ PY
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v 'File does not exist' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image

@@ -90,7 +90,7 @@ Singleton {
     // pictures and checks: a menu where it would open
     IpcHandler {
         target: "thememenu"
-        function show(kind: string): string {
+        function popup(kind: string): string {
             const s = MainScreen.screen, l = kind === "bar" ? tm.bar() : kind === "desktop" ? tm.desktop() : tm.dock(AppIcons.entryFor((DeskState.pins || [])[0]), true);
             if (!l || !DeskState.popMenu) return "Mantel's own";
             if (kind === "desktop") DeskState.popMenu.popup(s, 1480, 470, { title: "" }, l);

@@ -375,11 +375,12 @@ PanelWindow {
                 : [{ label: "No other apps can open this", enabled: false }];
         });
     }
+    function shortMenu(x, y, list) { menu.popup(screen, x, y, { title: "" }, list); }
     function backgroundMenu(x, y) {
         if (!menu) return;
         clearPicks();
         const own = ThemeMenus.desktop();       // a whole theme's own (GNOME: three rows; its icons are Files' there)
-        if (own && !DeskState.desktopIcons) { menu.popup(screen, x, y, { title: "" }, own); return; }
+        if (own && !DeskState.desktopIcons) { shortMenu(x, y, own); return; }
         const noDir = dir === "" && iconsOn;
         const docs = [{ label: "Empty text file", icon: "file", run: () => newFile("") }];
         for (const t of templates) docs.push({ label: t.name, icon: "file", run: () => newFile(t.path) });

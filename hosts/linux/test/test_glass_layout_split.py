@@ -129,7 +129,7 @@ class TheSettings(unittest.TestCase):
             for line in f.read_text().splitlines():
                 if re.search(r'Settings\.(glassMaterial|barSize)\s*=(?!=)', line):
                     writers.append(f.name)
-        self.assertEqual(sorted(set(writers)), ['BarLayoutPicker.qml', 'SetGlass.qml'])
+        self.assertEqual(sorted(set(writers)), ['BarLayoutPicker.qml', 'SetGlass.qml', 'ThemeMenus.qml'])   # (ThemeMenus: right-click the taskbar, Icon size)
 
     def test_both_settings_apps_have_them(self):
         g = read('SetGlass.qml')
