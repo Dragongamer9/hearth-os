@@ -15,7 +15,7 @@ jobs:
       - name: That run's system
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          SYSTEM_RUN=51992279194 os-bases/scratch/ci-system.sh out; r=out/root; sudo install -m644 os-bases/scratch/programs/test/programs_check.py $r/usr/share/hearth/checks/programs_check.py
+          SYSTEM_RUN=51992279194 os-bases/scratch/ci-system.sh out; r=out/root; sudo install -m644 .github/vpn-check.py $r/usr/share/hearth/checks/programs_check.py
           (cd $r && sudo find . \( -path './usr/share/hearth/proton/GE-*' -o -path './usr/share/hearth/layers/*' \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz
       - name: Boot it
         run: |
@@ -24,3 +24,4 @@ jobs:
           grep -a 'CHECK-' boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Checks::/'; echo
           grep -aE '5[89]-[a-z-]*: ' boot.log | tr -d '\r' | grep -avE ': ok:|: -- ' | cut -c1-1500 | head -c 3900 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Wrong::/'; echo
 # (try 3)
+# (try 4: another range of addresses)
