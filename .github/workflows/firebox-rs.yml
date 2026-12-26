@@ -6,10 +6,8 @@
 name: Firebox in Rust
 
 on:
-  push:
-    branches: ['hearth/rust-firebox']
-    # only the program itself: when just the test changed, start it by hand with "built" (no new build)
-    paths: ['hosts/firebox-rs/**']
+  # By hand only, so a push never takes a place in the queue: Hearth from scratch goes first (the owner, Dec 26, 2026).
+  # Start it when nothing of hearth/scratch-* is queued; when only the test changed, give "built" and nothing is built.
   workflow_dispatch:
     inputs:
       built: { description: "Use the Firebox in Rust this earlier run built (its run id), when only a test changed", default: "" }
