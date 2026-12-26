@@ -509,6 +509,111 @@ while time.time() - t < 25:
 '''
 
 
+def near():
+    """The pretend access point on, and Settings' Wi-Fi page with its network on it."""
+    street = pc.run('T=/tmp/street; mkdir -p $T; . /usr/lib/hearth-test/street.sh; street_up', 90)
+    check('(a pretend access point)', street[1] == 0, street)
+
+
+def pick():
+    settings_page('wifi')
+    time.sleep(12)
+    p = pc.find('Hearth Test', tries=6, left=pc.w * 0.25)
+    if not check('Settings lists the network', p is not None, pc.words[:600]):
+        return None
+    pc.click(*p)
+    time.sleep(3)
+    return p
+
+
+ON_AIR = 'nmcli -t -f DEVICE,STATE device | grep -q "^wlan0:connected"'
+ADDRESS = 'ip -4 -o address show wlan0 | grep -q "inet "'
+
+
+def wifi():
+    """The right password the first time, by mouse and typing; then a restart."""
+    near()
+    if not pick():
+        return
+    shot('picked')
+    b = pc.find('Password for', tries=3, left=pc.w * 0.25)
+    if not check('it asks for the password', b is not None, pc.words[:600]):
+        return
+    pc.click(*b)
+    pc.type('correct horse')
+    time.sleep(0.5)
+    shot('typed')
+    pc.key('ret')
+    check('it joins', pc.until(ON_AIR, 60), pc.run('nmcli -c no device')[0])
+    check('and has an address', pc.until(ADDRESS, 20), pc.run('ip -4 -o address')[0])
+    time.sleep(4)
+    shot('joined')
+    check('and Settings says so', pc.shows('Connected to Hearth Test'), pc.words[:600])
+    windows_closed()
+    pc.key('meta_l-a')
+    time.sleep(3)
+    shot('quick-settings')
+    pc.key('esc')
+    pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+    pc.let_it(20)
+    if check('it restarts', pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+        near()
+        time.sleep(3)
+        pc.type(PASSWORD)
+        pc.key('ret')
+        check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120))
+        check('it joins by itself after the restart', pc.until(ON_AIR, 120), pc.run('nmcli -c no device; nmcli -c no -f NAME,TYPE,AUTOCONNECT connection')[0])
+        check('with an address', pc.until(ADDRESS, 20), pc.run('ip -4 -o address')[0])
+        settings_page('wifi')
+        time.sleep(8)
+        shot('after-the-restart')
+
+
+def wifiwrong():
+    """A wrong password first, then the right one."""
+    near()
+    if not pick():
+        return
+    b = pc.find('Password for', tries=3, left=pc.w * 0.25)
+    if not check('it asks for the password', b is not None, pc.words[:600]):
+        return
+    pc.click(*b)
+    pc.type('wrong word 1')
+    t = time.time()
+    pc.key('ret')
+    # (NetworkManager tries for a while: until nothing asks it to join any more)
+    time.sleep(3)
+    pc.until('! pgrep -f "nmcli.*wifi connect"', 90)
+    say('it gave up after %d s' % (time.time() - t))
+    time.sleep(3)
+    shot('wrong')
+    say('NetworkManager has now: ' + pc.run('nmcli -c no -f NAME,TYPE connection; nmcli -c no device')[0])
+    said = check('it says the password was wrong, in words', pc.shows("password didn't work", 'Type it again', 'wrong password'), pc.words[:700])
+    again = pc.find('Password for', tries=1, left=pc.w * 0.25)
+    if not check('and asks again by itself', again is not None):
+        p = pc.where('Hearth Test', left=pc.w * 0.25)
+        if p:
+            pc.click(*p)
+            time.sleep(4)
+            shot('picked-again')
+            again = pc.find('Password for', tries=2, left=pc.w * 0.25)
+            check('or when the network is picked again', again is not None, pc.words[:600])
+    if again:
+        pc.click(*again)
+        pc.key('ctrl-a')
+        pc.type('correct horse')
+        pc.key('ret')
+    check('the right password joins it', pc.until(ON_AIR, 75) and pc.until(ADDRESS, 20), pc.run('nmcli -c no device')[0])
+    time.sleep(4)
+    shot('joined-after-all')
+    # ---- what nmcli itself says for a wrong password, as Settings runs it (the words Settings has to understand)
+    pc.run('nmcli connection delete "Hearth Test"')
+    time.sleep(3)
+    put('/tmp/nm.py', "import subprocess\nr = subprocess.run(['nmcli', '--ask', 'device', 'wifi', 'connect', 'Hearth Test'], input='wrong word 1\\n', capture_output=True, text=True)\nprint(r.returncode, repr(r.stdout[-900:]), repr(r.stderr[-900:]))")
+    say('nmcli says: ' + session('python3 -I /tmp/nm.py', 100)[0])
+    say('and keeps: ' + pc.run('nmcli -c no -f NAME,TYPE connection')[0])
+
+
 def packed():
     """The browser from the same drive, packed as a real PC's system is (xz), packed with zstd, and not packed at all (as on Debian)."""
     put('/tmp/open.py', OPEN)
@@ -1061,7 +1166,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'wifi': wifi, 'wifiwrong': wifiwrong, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)

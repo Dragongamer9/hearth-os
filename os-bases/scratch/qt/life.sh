@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A first day in a virtual PC that starts from its own drive at 1920x1080 (qt/life.py says what each part does).
-#   life.sh OUT first|apps|kinds|settings|changes|hands|full|web|store|crash|rest|browser|unheard|rows|basics|packed ...
+#   life.sh OUT first|apps|kinds|settings|changes|hands|full|web|store|crash|rest|browser|unheard|rows|basics|packed|wifi|wifiwrong ...
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; shift
 for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr imagemagick; do
