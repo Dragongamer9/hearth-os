@@ -20,7 +20,7 @@ Started in 1.11 with parts left out; finished in 1.12. Every part of every pictu
 - [x] NEW tags on the menu's new items — hosts/linux/desktop/shell/TaskManagerView.qml: "text: \"NEW\"; color: Theme.ember"
 - [x] Right-click: Go to details shows the PID on the right — hosts/linux/desktop/shell/TaskManagerView.qml: "label: \"Go to details\", icon: \"list\", key: \"PID \" + pid"
 - [x] Apps & groups / All processes switch at the top — hosts/linux/desktop/shell/TaskManagerView.qml: "tabs: [[\"groups\", \"Apps & groups\"], [\"all\", \"All processes\"]]"
-- [x] Efficiency mode, Open file location and End task buttons at the top — hosts/linux/desktop/shell/TaskManagerView.qml: "{ id: \"where\", label: \"Open file location\", icon: \"folder\", enabled: pp.selGroup"
+- [x] Efficiency mode, Open file location and End task buttons at the top — hosts/linux/desktop/shell/TaskManagerView.qml: "{ id: \"where\", label: \"Open file location\", icon: \"folder\", brief: true, enabled: pp.selGroup"
 - [x] Tags on rows: AI (an AI job), bridge, Game · Proton, Hearth — hosts/linux/desktop/shell/TaskManagerView.qml: "tag: c.ai ? \"AI\" : c.bridge ? \"bridge\" : \"\""
 - [x] Status: Quick Resume ⏸ for a suspended game — hosts/linux/desktop/shell/TaskManagerView.qml: "\"Quick Resume \u23f8\""
 - [x] Search box: "Type a name, publisher or PID to search" (finds a PID) — hosts/linux/desktop/shell/TaskManagerView.qml: "Type a name, publisher or PID to search"

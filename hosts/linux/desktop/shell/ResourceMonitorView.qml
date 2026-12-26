@@ -591,7 +591,8 @@ FocusScope {
         Rectangle {
             id: rmTitle
             Layout.fillWidth: true
-            Layout.preferredHeight: 34
+            // (as tall as the window's own Minimize, Maximize and Close, which are in this row on Firebox: WindowChrome.qml)
+            Layout.preferredHeight: OwnFrames.on ? 44 : 34
             color: v.c.bar
             // Edit layout (AppBlocks.qml), always here
             EditLayoutButton { anchors { left: rmTitleRow.right; leftMargin: 14; verticalCenter: parent.verticalCenter } height: 26; blocks: rmBlocks }
@@ -603,7 +604,8 @@ FocusScope {
                 Text { text: v.paused ? "Paused" : v.sampleError ? "Paused: " + v.sampleError : "Live · every second"; color: v.paused || v.sampleError ? v.c.warn : v.c.muted; font.family: Theme.font; font.pixelSize: 13 }
             }
             Row {
-                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                // left of those buttons, never under them (Open Task Manager was, and pressing it closed the window)
+                anchors { right: parent.right; rightMargin: OwnFrames.on ? 146 : 14; verticalCenter: parent.verticalCenter }
                 spacing: 6
                 Text {
                     text: v.paused ? "Resume ▶" : "Pause ⏸"; color: pzm.containsMouse ? v.c.text : v.c.muted; font.family: Theme.font; font.pixelSize: 13
