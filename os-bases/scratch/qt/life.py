@@ -614,6 +614,22 @@ def wifiwrong():
     check('the right password joins it', pc.until(ON_AIR, 75) and pc.until(ADDRESS, 20), pc.run('nmcli -c no device')[0])
     time.sleep(4)
     shot('joined-after-all')
+    # ---- the router's password was changed: the saved one is wrong now, the right one is typed
+    pc.run("nmcli connection modify 'Hearth Test' wifi-sec.psk 'some old one'; nmcli connection down 'Hearth Test'")
+    settings_page('home')
+    time.sleep(3)
+    if pick():
+        time.sleep(45)
+        shot('saved-one-is-wrong')
+        b = pw_box(2)
+        if check('a saved password that is wrong now is asked for', b is not None, pc.words[:600]):
+            pc.click(*b)
+            pc.key('ctrl-a')
+            pc.type('correct horse')
+            pc.key('ret')
+            check('and the new one joins it', pc.until(ON_AIR, 75) and pc.until(ADDRESS, 20), pc.run('nmcli -c no device; ' + SAVED)[0])
+            time.sleep(4)
+            shot('saved-one-joined')
     forget()
 
 
