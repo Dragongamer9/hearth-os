@@ -113,6 +113,9 @@ pub struct Entry {
     pub settings: String,
     /// Whether it's really on this PC, looked at live when the list is read (`look_here`); never the list's word.
     pub here: Here,
+    /// Why it can't be got or used on this Hearth, and what to use instead (Hearth from scratch: parts::also, or a copy
+    /// hearth-part found can't run there). Empty: it can.
+    pub cant: String,
 }
 
 /// Whether a built-in entry is on this PC, looked at on this PC (red flag 18): its program, its service, its folder.
@@ -230,6 +233,7 @@ impl Entry {
             part_id,
             settings,
             here: Here::Unknown,
+            cant: String::new(),
             in_image: v.get("inImage").and_then(Value::as_bool),
             group: s(v, "group"),
             with: s(v, "with"),
@@ -635,8 +639,40 @@ pub fn cached_paths() -> (std::path::PathBuf, std::path::PathBuf) {
 
 /// The list in use: the built-in one, or the cached refresh when it's signed by the built-in key and newer; then the
 /// private apps after the public ones. Reads only.
+/// Hearth from scratch: the programs for the whole PC that Debian's image has built in and that system doesn't (Tailscale, Podman,
+/// Syncthing...), to Get like an app. The list is the system's own; the signed list's "extras" brings newer versions.
+fn add_extras(apps: &mut Vec<Entry>, signed: Option<&[u8]>) {
+    let f = std::env::var_os("HEARTH_STORE_EXTRAS").map(std::path::PathBuf::from).unwrap_or_else(|| "/usr/share/hearth/store/extras.json".into());
+    let read = |b: &[u8]| -> Vec<Entry> {
+        let v: Value = serde_json::from_slice(b).unwrap_or(Value::Null);
+        v.get("extras").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| Entry::from_json(x, false)).filter(|e| e.kind == Kind::Store && e.part.as_ref().is_some_and(|p| p.system)).collect()).unwrap_or_default()
+    };
+    let Ok(own) = std::fs::read(f) else { return };
+    let (own, new) = (read(&own), signed.map(read).unwrap_or_default());
+    for e in own {
+        let version = |e: &Entry| e.part.as_ref().map(|p| p.version.clone()).unwrap_or_default();
+        let hearth = std::fs::read_to_string("/usr/share/nimbus/version").unwrap_or_default();
+        let e = new.iter().find(|n| n.id == e.id && crate::newer(&version(n), &version(&e)) && n.part.as_ref().is_some_and(|p| crate::parts::fits(&p.os, &hearth))).cloned().unwrap_or(e);
+        if !apps.iter().any(|a| a.id == e.id) {
+            apps.push(e);
+        }
+    }
+}
+
+/// What can't work on this Hearth is never something to Get or Open: it says why, and what to use instead, on its page.
+pub fn not_here(apps: &mut [Entry], also: &crate::parts::Also) {
+    for e in apps.iter_mut() {
+        let pid = e.part.as_ref().map(|p| p.id.clone()).unwrap_or_else(|| e.part_id.clone());
+        if let Some(why) = also.not_here.get(&e.id).or_else(|| also.not_here.get(&pid)) {
+            e.kind = Kind::Coming;
+            e.cant = why.clone();
+        }
+    }
+}
+
 pub fn load() -> Catalog {
     let mut cat = Catalog { source: "built-in".into(), ..Default::default() };
+    let mut signed = None;
     if let Ok(b) = std::fs::read(crate::paths::system_catalog()) {
         if let Some((serial, apps)) = parse(&b) {
             cat.serial = serial;
@@ -648,6 +684,7 @@ pub fn load() -> Catalog {
         let (cj, cs) = cached_paths();
         if let (Ok(b), Ok(sig)) = (std::fs::read(&cj), std::fs::read_to_string(&cs)) {
             if verify(&key, &b, &sig) {
+                signed = Some(b.clone());
                 if let Some((serial, apps)) = parse(&b) {
                     if serial > cat.serial && !apps.is_empty() {
                         cat.serial = serial;
@@ -666,8 +703,10 @@ pub fn load() -> Catalog {
             cat.apps.push(e);
         }
     }
+    add_extras(&mut cat.apps, signed.as_deref());
     // Hearth's apps that aren't in this Hearth OS: Store apps to Get, never "built in" (the owner, Nov 27).
     settle(&mut cat.apps, in_image);
+    not_here(&mut cat.apps, crate::parts::also());
     // Each built-in one: is it really on this PC (the owner, Dec 10: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT
     // SHOW ITS INSTALLED")?
     look_here(&mut cat.apps);

@@ -326,6 +326,8 @@ pub struct App {
     pub decky: BTreeMap<String, (String, String)>,
     pub decky_busy: bool,
     pub sys_parts: BTreeMap<String, parts::Have>,
+    /// Versions hearth-part found can't run on this PC (part → version): not offered again.
+    pub refused: BTreeMap<String, String>,
     /// Flatpak and AppImage: what's on Flathub and AppImageHub, what's here, what's being done (one.rs).
     pub one: one::One,
 }
@@ -459,6 +461,7 @@ impl App {
             decky: BTreeMap::new(),
             decky_busy: false,
             sys_parts: parts::system_status(),
+            refused: BTreeMap::new(),
             one: one::One::default(),
             cat,
         };
@@ -568,6 +571,8 @@ impl App {
         match e.kind {
             Kind::BuiltIn => State::BuiltIn,
             Kind::Coming => State::Coming,
+            // (a copy that can't run here, found out when it was tried: said on its page, never a Get that fails again)
+            Kind::Store if !e.cant.is_empty() && !self.got(e) => State::Coming,
             Kind::Store => match e.part.as_ref() {
                 Some(p) => store_state(p, self.parts.get(&e.id), &self.hearth),
                 None => State::Coming,
@@ -598,7 +603,7 @@ impl App {
         if e.kind == Kind::Store {
             return None;
         }
-        e.part.as_ref().and_then(|p| {
+        e.part.as_ref().filter(|p| self.refused.get(&p.id) != Some(&p.version)).and_then(|p| {
             if p.system {
                 // A system part: what hearth-system-part has (made for this Hearth OS), else the built-in one.
                 let h = self.sys_parts.get(&p.id).filter(|h| !h.os.is_empty()).map(|h| parts::Have { os: self.hearth.clone(), ..h.clone() });
@@ -646,7 +651,8 @@ impl App {
                     return h.version.clone();
                 }
             } else {
-                return parts::running(self.parts.get(&e.id), &self.hearth);
+                let v = parts::running(self.parts.get(&e.id), &self.hearth);
+                return if v == self.hearth { parts::built_in(&p.id, &self.hearth) } else { v };
             }
         }
         if !e.with.is_empty() && e.with != "system" {
@@ -694,8 +700,20 @@ impl App {
         self.sys_parts = parts::system_status();
         self.parts.clear();
         for e in self.cat.apps.iter() {
-            if let Some(h) = e.part.as_ref().and_then(|p| parts::have(&p.id)) {
+            let have = e.part.as_ref().and_then(|p| if p.system && e.kind == Kind::Store { self.sys_parts.get(&p.id).map(|h| parts::Have { missing: h.os.is_empty(), os: p.os.clone(), ..h.clone() }) } else { parts::have(&p.id) });
+            if let Some(h) = have {
                 self.parts.insert(e.id.clone(), h);
+            }
+        }
+        self.refused.clear();
+        for e in self.cat.apps.iter_mut() {
+            let Some(p) = e.part.as_ref() else { continue };
+            let no = parts::refused(&p.id).filter(|(v, _)| *v == p.version);
+            if e.kind == Kind::Store {
+                e.cant = no.as_ref().map(|(v, why)| format!("{} {v} can't run on this Hearth: {why}. The next version is offered when it's out.", e.name)).unwrap_or_default();
+            }
+            if let Some((v, _)) = no {
+                self.refused.insert(p.id.clone(), v);
             }
         }
         self.inst.clear();
@@ -1213,6 +1231,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let Some(e) = a.entry(&id).cloned() else { return Task::none() };
             if e.kind == Kind::Store {
                 match e.part.as_ref() {
+                    // a program for the whole PC has no window of its own: its page in Settings
+                    Some(p) if a.got(&e) && p.system => return update(a, Msg::OpenSettings(e.settings.clone())),
                     Some(p) if a.got(&e) => {
                         if !parts::store_launch(p) {
                             a.say(format!("{} couldn't start. Check and repair can put it right.", e.name), true);
@@ -1389,7 +1409,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 // Its Store copy (checked against the signed list's SHA-256, made for this Hearth OS), then its menu
                 // entry, icon and command, so it's in Mantel's menus.
                 let had = a.parts.get(&id).map(|h| !h.missing).unwrap_or(false);
-                let done = if had { format!("{} is on {}: it opens with it next time.", e.name, pt.version) } else { format!("{} {} is installed: open it here or from the app menu.", e.name, pt.version) };
+                let done = if pt.system { format!("{} {} is on this PC, for everyone here.", e.name, pt.version) } else if had { format!("{} is on {}: it opens with it next time.", e.name, pt.version) } else { format!("{} {} is installed: open it here or from the app menu.", e.name, pt.version) };
                 let e2 = e.clone();
                 return Task::perform(
                     net::off(move || {
@@ -1932,7 +1952,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::ShowFiles(id) => {
             a.menu = false;
-            let store = a.entry(&id).filter(|e| e.kind == Kind::Store).and_then(|e| e.part.as_ref()).and_then(|p| parts::copy_dir(&p.id));
+            let store = a.entry(&id).filter(|e| e.kind == Kind::Store).and_then(|e| e.part.as_ref()).and_then(|p| if p.system { Some(std::path::Path::new("/data/system/extras").join(&p.id)) } else { parts::copy_dir(&p.id) });
             let d = store.unwrap_or_else(|| paths::app_dir(&id));
             run::detached(&["xdg-open", &d.to_string_lossy()]);
         }

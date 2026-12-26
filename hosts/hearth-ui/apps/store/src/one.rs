@@ -988,7 +988,7 @@ fn hearth_action<'a>(a: &App, e: &hearth_store::catalog::Entry) -> E<'a, Msg> {
         State::BuiltIn if e.here == hearth_store::catalog::Here::Yes => installed_chip(&p),
         State::BuiltIn => look::chip(&p, view::built_word(e), Chip::Built),
         State::UpToDate(_) => installed_chip(&p),
-        State::Coming => look::chip(&p, "Coming", Chip::Coming),
+        State::Coming => look::chip(&p, view::coming_word(e), Chip::Coming),
         State::Get(_) => get_btn(a.p, look::accent(), a.get_word(e, "Get"), false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
     }
 }

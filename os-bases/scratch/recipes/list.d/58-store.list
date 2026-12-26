@@ -1,0 +1,6 @@
+# Hearth from scratch: what apps from the Hearth Store ask the system for (apps/STORE.md). The same lines as ../list.
+# --- NSS: Electron apps (the AI Command Center) and Chrome check web pages' certificates with it and never bring it
+nspr             4.37    https://ftp.mozilla.org/pub/nspr/releases/v4.37/src/nspr-4.37.tar.gz                                   first st-nspr
+nss              3.112.2 https://ftp.mozilla.org/pub/security/nss/releases/NSS_3_112_2_RTM/src/nss-3.112.2.tar.gz               first st-nss
+# --- git: Hearth Notes keeps notes in step with GitHub, Files marks what changed
+git              2.51.2  https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.51.2.tar.xz                                 first st-git
