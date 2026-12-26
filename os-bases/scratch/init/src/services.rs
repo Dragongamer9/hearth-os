@@ -1822,7 +1822,7 @@ mod tests {
     fn a_service_asks_whether_its_wanted_and_gives_up_when_it_only_fails() {
         let d = place("check");
         let mut m = manager(&d);
-        let sh = |t: &str| Exec { argv: vec!["/bin/sh".into(), "-c".into(), t.replace("DIR", &d.display().to_string())], ignore: false };
+        let sh = |t: &str| Exec { argv: vec!["/bin/sh".into(), "-c".into(), t.replace("DIR", &d.display().to_string())], ignore: false, full: false };
         let mut s = Service::new("wanted");
         s.autostart = false;
         s.check = vec![sh("[ -e DIR/on ]")];

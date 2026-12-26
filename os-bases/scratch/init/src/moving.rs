@@ -284,7 +284,7 @@ impl Brought {
         for (d, mode) in [("NetworkManager", 0o755), ("NetworkManager/system-connections", 0o700), ("hearth", 0o755), ("default", 0o755), ("cups", 0o755), ("cups/ppd", 0o755)] {
             folder(&upper.join(d), mode)?;
         }
-        let mut write = |to: &Path, t: &[u8], mode: u32, group: &str| -> R<()> {
+        let write = |to: &Path, t: &[u8], mode: u32, group: &str| -> R<()> {
             if let Some(d) = to.parent().filter(|d| !d.is_dir()) {
                 folder(d, 0o700)?;
             }
