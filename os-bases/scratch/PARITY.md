@@ -107,9 +107,17 @@ and the player count. None of them writes to a drive. The Home server's and the 
 
 ## For the owner to decide
 
-- **iPhone pictures (HEIC) and HEVC video**: read by FFmpeg's own decoder (LGPL), so its license lets Hearth ship it. HEVC itself is covered by
-  patents in some countries, whoever's decoder it is. Debian ships the same; the owner's to weigh for a system of his own.
-- **x264** (GPL) records on a PC whose card can't: H.264 has the same question, and Debian ships it too.
+- **HEIC pictures, HEVC and H.264 video, before the first public release.** libheif and libde265 aren't in: FFmpeg reads HEIC itself and
+  hearth-handy puts the picture together. FFmpeg is built with its GPL parts (`--enable-gpl --enable-version3`), so as a whole it's
+  GPL-3.0-or-later; x264 is GPL-2.0-or-later, and GStreamer's x264 part (gst-plugins-ugly) is LGPL and uses it. Their license texts are kept in
+  `/usr/share/licenses` (`checks.d/58-programs.sh`). Those licenses let Hearth ship them, if the source goes with it or is offered. Patents
+  are a question of their own: HEVC (reading it is enough) and H.264 (reading and making it) are covered in some countries, whoever's
+  program it is, and an open source license doesn't settle that. Hearth OS on Debian installs the same abilities from Debian (`ffmpeg`,
+  `libheif-examples`, `libheif-plugin-libde265`, `gstreamer1.0-plugins-ugly`); here Hearth would hand them out itself. The owner's to decide,
+  best with somebody who knows the law; they can also be left out, or be something people Get.
+- **The other license texts.** Only the recipes that say `keep-license` keep theirs, about 30 of the 319 here; the rest of the system ships
+  without them, and nothing offers the source yet. Both have to be right before anything is published. `cbase.sh` could do it for every
+  recipe at once, which makes the whole groundwork again (hours), so it belongs in a full build.
 - **Lights on a USB cable**: OpenRGB needs the right to talk to any such device, a keyboard among them, for every program the person runs. Hearth
   from scratch gives nobody that (`devices/udev`, rule 72). A helper of Hearth's own that only sets lights would be the way.
 
