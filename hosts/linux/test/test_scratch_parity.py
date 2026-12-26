@@ -1,4 +1,5 @@
 """Hearth from scratch beside Hearth OS on Debian (os-bases/scratch/PARITY.md): everything Debian has is spoken for, and every proof is there."""
+import os
 import pathlib
 import re
 import subprocess
@@ -45,6 +46,33 @@ class Parity(unittest.TestCase):
             for f in root.glob('usr/lib/systemd/*/*.service'):
                 text = f.read_text()
                 self.assertFalse(re.search(r'^(StandardInput=socket|TTYPath=|PAMName=)', text, re.M), f.name)
+
+    def test_from_the_stick_nothing_writes_by_itself(self):
+        """Started from the USB stick, none of what writes, makes a swap file, opens, trims or checks starts, and hearth-memory makes none when asked."""
+        off = units.not_from_stick()
+        for n in ('hearth-memory.service', 'hearth-memguard.service', 'hearth-diskguard.service', 'fstrim.service'):
+            self.assertIn(n, off)
+        with tempfile.TemporaryDirectory() as t:
+            subprocess.run([sys.executable, '-B', str(HERE / 'units.py'), 'put', t], check=True, stdout=subprocess.DEVNULL)
+            for n in off:
+                text = next(pathlib.Path(t).glob('usr/lib/systemd/*/%s.d/20-not-from-the-stick.conf' % n)).read_text()
+                for word in ('ConditionPathExists=!/run/hearth/from-stick', 'ConditionKernelCommandLine=!hearth.stick', 'ConditionKernelCommandLine=!hearth.installer'):
+                    self.assertIn(word, text)
+            # What starts by itself and isn't turned off there: nothing of it writes to a drive.
+            left = {n for n, (what, _) in units.listed().items() if what == 'on' and n.endswith('.service')} - set(off)
+            self.assertEqual(left, {'hearth-gamecores.service', 'hearth-app-rules.service', 'hearth-screen-psr.service', 'hearth-connect.service', 'hearth-disc-notify.service'})
+            timers = {n[:-6] + '.service' for n, (what, _) in units.listed().items() if what == 'on' and n.endswith('.timer')} - set(off)
+            self.assertEqual(timers, {'hearth-counter.service'})
+            said = pathlib.Path(__file__).resolve().parents[3] / 'os-bases/scratch/PARITY.md'
+            for n in off:
+                self.assertIn('`%s`' % n.replace('.service', ''), said.read_text(), n)
+            mark = pathlib.Path(t) / 'from-stick'
+            mark.write_text('sdb\n')
+            helper = HERE.parents[2] / 'os/system_files/usr/libexec/nimbus/hearth-memory'
+            r = subprocess.run([sys.executable, '-B', str(helper), 'swapfile', '1'], capture_output=True, text=True,
+                               env=dict(os.environ, HEARTH_FROM_STICK=str(mark), HEARTH_MEMORY_ON_DRIVE=t))
+            self.assertIn('from the USB stick', r.stdout + r.stderr)
+            self.assertFalse((pathlib.Path(t) / 'swap').exists())
 
     def test_a_timer_has_its_service(self):
         listed = units.listed()

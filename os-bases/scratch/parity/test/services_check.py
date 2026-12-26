@@ -52,12 +52,14 @@ def swap_mb():
     return next((int(l.split()[2]) // 1024 for l in open('/proc/swaps') if 'zram0' in l), 0)
 
 
-listed = [l.split() for l in open('/usr/share/hearth/checks/services.list') if l.strip() and not l.startswith('#')]
+lines = [l.split() for l in open('/usr/share/hearth/checks/services.list') if l.strip() and not l.startswith('#')]
+listed = [w for w in lines if w[0] != 'stick']
+from_stick = [w[1] for w in lines if w[0] == 'stick']
 lost = [w[1] for w in listed if w[0] in ('on', 'there') and not any(os.path.exists('/usr/lib/systemd/%s/%s' % (s, w[1])) for s in ('system', 'user'))]
 check('every service on the list is here', not lost, lost)
 for u in ('hearth-memory', 'hearth-diskguard', 'hearth-memguard'):
     check('%s starts by itself' % u, run(['systemctl', 'is-enabled', u])[1].strip() == 'enabled' and until(lambda: active(u) == 'active', 30), run(['systemctl', 'status', u])[1])
-check('SSDs are told once a week which space is free', active('fstrim.timer') == 'active' and run(['/bin/fstrim', '--listed-in', '/proc/self/mountinfo', '--quiet-unsupported'])[0] == 0, run(['systemctl', 'status', 'fstrim.timer'])[1])
+check('SSDs are told once a week which space is free', active('fstrim.timer') == 'active' and '/data' in open('/usr/lib/systemd/system/fstrim.service').read(), run(['systemctl', 'status', 'fstrim.timer'])[1])
 
 # What you set in Settings › Memory is back at the next start (red flag 9): put away as a start would find it, then the service.
 was = swap_mb()
@@ -86,6 +88,24 @@ r = ask('hearth-hwset', 'set', 'game.cores', 'off')
 check('and off again it ends', r.get('ok') is True and until(lambda: active('hearth-gamecores') != 'active'), r)
 for f in ('/etc/hearth/hardware.json', '/etc/hearth/hardware.json.bak'):
     os.path.exists(f) and os.remove(f)
+
+# As if started from the USB stick: what writes, swaps, trims or checks doesn't start, whoever asks, and no swap file is made.
+mine = [u for u in from_stick if os.path.exists('/usr/lib/systemd/system/' + u)]
+run(['systemctl', 'stop'] + mine)
+made = not os.path.exists('/run/hearth/from-stick')
+if made:
+    open('/run/hearth/from-stick', 'w').write('sdz\n')
+for u in mine:
+    run(['systemctl', 'start', u])
+time.sleep(2)
+up = [u for u in mine if active(u) not in ('inactive',)]
+r = ask('hearth-memory', 'swapfile', '1')
+check('from the USB stick %d of them stay off' % len(mine), len(mine) >= 4 and not up, up)
+check('and no swap file is made there', 'USB stick' in json.dumps(r) and not os.path.exists('/var/lib/swap') and not any('/swap' in l for l in open('/proc/swaps')), r)
+if made:
+    os.remove('/run/hearth/from-stick')
+run(['systemctl', 'start', 'hearth-memory', 'hearth-memguard', 'hearth-diskguard'])
+check('and on a PC of its own they start', until(lambda: active('hearth-memguard') == 'active' and active('hearth-memory') == 'active'), '')
 
 # Yours, in a session of your own.
 shutil.rmtree(T, ignore_errors=True)

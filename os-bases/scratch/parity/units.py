@@ -26,6 +26,10 @@ MORE = {
 }
 
 
+# Not from the stick: hearth-init's own word for it (keep.rs), and what hearth-boot says on the start line. Any one of them is enough.
+NOT_FROM_STICK = '[Unit]\nConditionPathExists=!/run/hearth/from-stick\nConditionKernelCommandLine=!hearth.stick\nConditionKernelCommandLine=!hearth.installer\n'
+
+
 def written():
     """{(system|user, name): text} of the units build.sh writes: cat > FILE <<UNIT ... UNIT."""
     out = {}
@@ -52,11 +56,23 @@ def listed():
         w = line.split(None, 1)
         if not w or w[0].startswith('#'):
             continue
+        if w[0] == 'stick':
+            continue
         rest = w[1].split(None, 2 if w[0] == 'part' else 1)
         name = rest[1] if w[0] == 'part' else rest[0]
         if name in out:
             raise SystemExit('services.list has %s twice' % name)
         out[name] = (w[0], rest[0] if w[0] == 'part' else rest[1].strip() if len(rest) > 1 else '')
+    return out
+
+
+def not_from_stick():
+    """{name: why} of the ones that stay off when Hearth runs from the USB stick."""
+    out = {}
+    for line in (HERE / 'services.list').read_text().splitlines():
+        w = line.split(None, 2)
+        if w and w[0] == 'stick':
+            out[w[1]] = w[2] if len(w) > 2 else ''
     return out
 
 
@@ -72,6 +88,9 @@ def wrong():
             out.append('%s: "%s"?' % (n, what))
         if what == 'no' and not why:
             out.append('%s isn\'t here, and nobody says why' % n)
+    for n, why in not_from_stick().items():
+        if not why or not n.endswith('.service') or (n != 'fstrim.service' and names.get(n, ('',))[0] not in ('on', 'there')):
+            out.append('stick %s: why, and is it put in?' % n)
     return out
 
 
@@ -96,6 +115,10 @@ def put(root):
             if not (w / name).is_symlink():
                 (w / name).symlink_to('../' + name)
         n += 1
+    for name in not_from_stick():
+        d = root / 'usr/lib/systemd' / ('user' if (root / 'usr/lib/systemd/user' / name).exists() else 'system') / (name + '.d')
+        d.mkdir(parents=True, exist_ok=True)
+        (d / '20-not-from-the-stick.conf').write_text('# Hearth from scratch (os-bases/scratch/parity/services.list)\n' + NOT_FROM_STICK)
     print('::notice title=Hearth\'s own services::%d put in' % n)
 
 

@@ -84,6 +84,24 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Several players' own screens (multi-seat) | not needed | archived on Debian |
 | Hearth's own Game Mode, KWin, Plasma, GNOME, COSMIC | not needed | archived (`docs/ARCHIVED.md`) |
 
+## From the USB stick
+
+Hearth's own services are for a PC it's installed on. Started from the stick, these stay off, whoever asks (`parity/services.list`, `stick`):
+three marks say it's the stick, and any one is enough. `hearth-memory` also refuses to make a swap file there, asked by hand too.
+
+| Off | Why |
+| --- | --- |
+| `hearth-memory`, `hearth-memguard` | they turn on or make a swap file. Packed memory is there anyway; a program that takes all of it is only stopped by the kernel |
+| `hearth-diskguard` | sets 2 GB aside on the drive |
+| `fstrim` | tells a drive what's free. Installed, only Hearth's own files' partition is told, never another system's |
+| `hearth-disks-health` | asks drives how they are |
+| `hearth-saves-auto`, `hearth-restore-points`, `hearth-briefcase-sync` | they write copies, to another drive too |
+| `hearth-files-autoconnect`, `hearth-mods-remount` | they open other PCs' folders, and lay files over a game's |
+| `hearth-search`, `hearth-app-history`, `hearth-net-today`, `hearth-claude-update` | they write to the stick all the time, or download |
+
+Left on there: the game cores and a program's limits (only once you choose them), Screen power saving, Phone link (only once it's on), the notice for a disc,
+and the player count. None of them writes to a drive. The Home server's and the AI engines' services (hearth/scratch-store) aren't in this list.
+
 ## The owner's PCs
 
 `tests.d/61-parts-covered.sh` holds every part known from the logs he sent against this kernel's drivers. None of it has been started on a real one.

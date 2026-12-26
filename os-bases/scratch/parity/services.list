@@ -4,6 +4,7 @@
 #   there NAME   put in, and starts when something asks for it (a switch in Settings, the desktop, the G15 being plugged in)
 #   part NN NAME another part puts it in (../parts.d/NN-*.sh, maybe on another helper's branch still)
 #   no NAME      not here: why
+#   stick NAME   besides: never when Hearth runs from the USB stick, and why (../PARITY.md, "From the USB stick")
 # The PC's own (as root)
 on hearth-memory.service          Settings › Memory: your choice of packed memory, swap file and how early it starts, at every start
 on hearth-memguard.service        a program that takes all the memory is stopped before the PC freezes
@@ -137,3 +138,18 @@ part 57 hearth-vaultwarden.timer
 part 57 hearth-vnc.service
 part 57 hearth-voice-studio.service
 part 57 hearth-voice-studio.timer
+# From the USB stick: nothing that writes, makes a swap file, opens, trims, checks or repairs anything by itself
+stick hearth-memory.service             it can turn on a swap file; every start makes packed memory anyway (zram-start)
+stick hearth-memguard.service           it makes a swap file to pause a program
+stick hearth-diskguard.service          it sets 2 GB aside on the drive
+stick fstrim.service                    it tells a drive what's free
+stick hearth-disks-health.service       it asks drives how they are
+stick hearth-saves-auto.service         it writes backups, to another drive too
+stick hearth-restore-points.service     it writes restore points
+stick hearth-files-autoconnect.service  it opens other PCs' folders
+stick hearth-mods-remount.service       it lays files over a game's folder, wherever that is
+stick hearth-briefcase-sync.service     it writes to the other copy, wherever that is
+stick hearth-search.service             it reads every file and writes an index
+stick hearth-app-history.service        it writes every 5 minutes
+stick hearth-net-today.service          it writes every minute
+stick hearth-claude-update.service      it downloads
