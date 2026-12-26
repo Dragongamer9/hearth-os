@@ -1,0 +1,146 @@
+# The parts of scratch-base.yml that never ran before (the apps check that hands a file over; the USB image looked into and tried), on the system
+# of RUN, before two hours are spent on them. Only on its own branch; nothing is kept or handed out.
+name: Hearth from scratch, the stick tried early
+on:
+  push:
+    branches:
+    - hearth/stick-try
+    paths:
+    - .github/workflows/stick-try.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: stick-try
+  cancel-in-progress: true
+env:
+  RUN: '51956352834'
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v4
+    - name: Tools, and the system as it was built
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+    - name: Today's check in that system
+      run: 'r=out/root; sudo install -m644 os-bases/scratch/apps/checks/apps_check.py $r/usr/share/hearth/checks/apps_check.py; sudo install -m755 os/system_files/usr/libexec/nimbus/hearth-diskguard $r/usr/libexec/nimbus/
+
+        (cd $r && sudo find . \( -path ''./usr/share/hearth/proton/GE-*'' -o -path ''./usr/share/hearth/layers/*'' \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; ls -la out/initramfs.cpio.gz; df -h / | tail -1'
+    - name: Boot it
+      run: "accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)\n# The screen is a virtual graphics card; the console is the serial line; QEMU's monitor takes the picture.\ntimeout 900 qemu-system-x86_64 \"${accel[@]}\" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci \\\n  -serial stdio -monitor unix:qmon.sock,server,nowait -no-reboot \\\n  -nic user,model=virtio-net-pci \\\n  -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -nic user,model=e1000e \\\n  -kernel out/bzImage -initrd out/initramfs.cpio.gz \\\n  -append \"console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1\" > boot.log 2>&1 &\nqemu=$!\n# A screenshot when the start-up picture is up, and another when Firehold shows the first window.\nshot() { python3 -c \"import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'screendump $1.ppm\\n'); time.sleep(2); s.close()\"; }\nfor _ in $(seq 900); do\n  if [ ! -f splash.ppm ] && grep -q SPLASH-SHOWN boot.log; then sleep 2; shot splash; fi\n  # Win+E, the way a Windows user opens File Explorer (QEMU's monitor presses the keys)\n  if [ ! -f pressed ] && grep -q DESKTOP-READY boot.log; then\n    python3 -c \"import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'sendkey meta_l-e\\n'); time.sleep(1); s.close()\"; touch pressed\n  fi\n  if [ ! -f firehold.ppm ] && grep -q FIREHOLD-SHOWN boot.log; then sleep 1; shot firehold; fi\n  if [ ! -f mantel.ppm ] && grep -aq MANTEL-SHOWN boot.log; then shot mantel; fi\n  kill -0 $qemu 2>/dev/null || break\n  sleep 1\ndone\nwait $qemu || true\n[ -f splash.ppm ] && pnmtopng splash.ppm > hearth-scratch-splash.png && echo \"::notice title=Screen::the start-up picture was captured (hearth-scratch-splash.png)\"\n[ -f mantel.ppm ] && pnmtopng mantel.ppm > hearth-scratch-mantel.png && echo \"::notice title=Screen::Mantel was captured (hearth-scratch-mantel.png)\"\n[ -f firehold.ppm ] && pnmtopng firehold.ppm > hearth-scratch-firehold.png && echo \"::notice title=Screen::Firehold with the first window was captured (hearth-scratch-firehold.png)\"\necho \"::notice title=Built::kernel $(cat out/kernel-version), $(cat out/uutils-version), $(cat out/brush-version), start-up image $(du -h out/initramfs.cpio.gz | cut -f1)\"\ngrep '\\[hearth-' boot.log | tr -d '\\r' | head -110 | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed 's/^/::notice title=hearth-init::/'; echo\ngrep -E 'mantel:|FIREHOLD-SHOWN|firehold_comp::(shell|wm)' boot.log | tr -d '\\r' | cut -c1-300 | head -60 | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed 's/^/::notice title=Firehold and Mantel::/'; echo\ngrep -E 'drivers|hearth-devices' boot.log | tr -d '\\r' | cut -c1-600 | head -20 | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed 's/^/::notice title=Drivers::/'; echo\ngrep -a 'CHECK-OK' boot.log | tr -d '\\r' | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed 's/^/::notice title=Parts::/'; echo\ngrep -aE 'CHECK-FAIL' boot.log | tr -d '\\r' | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed 's/^\\(.\\)/::error title=Parts::\\1/'; echo\n# What a failed check said, whole.\nfor n in $(grep -aoE 'CHECK-FAIL [^ ]+' boot.log | tr -d '\\r' | cut -d' ' -f2); do grep -aF \"  $n: \" boot.log | tr -d '\\r' | cut -c1-600 | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed \"s/^/::error title=$n::/\"; echo; done\nif grep -q HEARTH-BOOT-OK boot.log; then\n  echo \"::notice title=Booted::Hearth from scratch started and passed its checks\"\nelse\n  tail -40 boot.log | tr -d '\\r' | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed 's/^/::error title=Did not boot::/'; echo\n  exit 1\nfi\n"
+    - name: 'From a disk: a broken update falls back by itself'
+      run: 's=os-bases/scratch
+
+        $s/disk.sh out fallback.img ''good=a\ntrying=b\ntries=1'' broken
+
+        ok=0; $s/run-disk.sh fallback.img fallback.log || ok=1
+
+        grep -E ''\[hearth-(boot|init)\]|Kernel panic|VFS: Unable'' fallback.log.txt | head -40 | awk ''BEGIN{ORS="%0A"} {print}'' | sed ''s/^/::notice title=Broken update::/''; echo
+
+        grep -q ''trying the update in slot b'' fallback.log.txt || { echo "::error::hearth-boot didn''t try slot b"; exit 1; }
+
+        grep -q "the update in slot b didn''t start: back to slot a" fallback.log.txt || { echo "::error::hearth-boot didn''t fall back"; exit 1; }
+
+        grep -q ''UPDATE-FELL-BACK'' fallback.log.txt || { echo "::error::hearth-init didn''t say it fell back"; exit 1; }
+
+        [ $ok -eq 0 ] || { tail -30 fallback.log.txt | awk ''BEGIN{ORS="%0A"} {print}'' | sed ''s/^/::error title=Did not finish::/''; echo; exit 1; }
+
+        echo "::notice title=Fell back::a broken update in slot b didn''t start, and Hearth went back to slot a by itself"
+
+        '
+    - name: 'From a disk: a good update is kept'
+      run: 's=os-bases/scratch
+
+        $s/disk.sh out keep.img ''good=a\ntrying=b\ntries=1'' good
+
+        $s/run-disk.sh keep.img keep1.log || { tail -30 keep1.log.txt | awk ''BEGIN{ORS="%0A"} {print}'' | sed ''s/^/::error title=First start::/''; echo; exit 1; }
+
+        grep -q "the update in slot b started fine" keep1.log.txt || { echo "::error::hearth-init didn''t keep slot b"; exit 1; }
+
+        # Started again: b is the main one now, no trying.
+
+        $s/run-disk.sh keep.img keep2.log || { tail -30 keep2.log.txt | awk ''BEGIN{ORS="%0A"} {print}'' | sed ''s/^/::error title=Second start::/''; echo; exit 1; }
+
+        grep -E ''\[hearth-(boot|init)\]'' keep1.log.txt keep2.log.txt | grep -iE ''slot|update'' | head -20 | awk ''BEGIN{ORS="%0A"} {print}'' | sed ''s/^/::notice title=Good update::/''; echo
+
+        grep -q ''running slot b (the main one)'' keep2.log.txt || { echo "::error::the second start wasn''t slot b"; exit 1; }
+
+        # Your files stay: the count in Documents (on the data partition) went up across both starts.
+
+        grep -q ''FILES-KEPT: your files have seen 2 start'' keep2.log.txt || { grep -E ''FILES-KEPT|data partition|top of the disk'' keep1.log.txt keep2.log.txt | head -8 | sed ''s/^/::error title=Files not kept::/''; exit 1; }
+
+        ! grep -q ''trying the update'' keep2.log.txt || { echo "::error::it tried the update again"; exit 1; }
+
+        echo "::notice title=Kept::a good update in slot b started, became the main one, and started again from b; your files were kept across both starts"
+
+        '
+    - name: 'From a disk: hearth-update puts a new system in the other slot, and it''s kept'
+      run: 's=os-bases/scratch
+
+        $s/disk.sh out update.img ''good=a'' space ''hearth.test.update=/dev/vdb''
+
+        # The new system, on a second disk the way a download would be in a folder.
+
+        mkdir -p upd && cp out/bzImage upd/linux.efi
+
+        mksquashfs out/root upd/system.sqfs -all-root -comp xz -noappend -quiet -wildcards -e ''usr/share/hearth/layers/*''
+
+        truncate -s 2G payload.img && mkfs.ext4 -q -d upd payload.img
+
+        $s/run-disk.sh update.img update.log payload.img || { tail -40 update.log.txt | awk ''BEGIN{ORS="%0A"} {print}'' | sed ''s/^/::error title=Update::/''; echo; exit 1; }
+
+        grep -E ''\[hearth-(boot|init|update)\]'' update.log.txt | grep -iE ''slot|update|wrote|ready|running'' | head -20 | awk ''BEGIN{ORS="%0A"} {print}'' | sed ''s/^/::notice title=hearth-update::/''; echo
+
+        grep -q ''HEARTH-UPDATE-APPLIED'' update.log.txt || { echo "::error::hearth-update didn''t finish"; exit 1; }
+
+        grep -q ''the update in slot b started fine'' update.log.txt || { echo "::error::slot b wasn''t kept"; exit 1; }
+
+        echo "::notice title=Updated::hearth-update wrote slot b from inside a running Hearth, it started, and it''s the main one"
+
+        '
+    - name: 'From a disk: a USB stick is D:, and still D: the next time'
+      run: "s=os-bases/scratch\n$s/disk.sh out drive.img 'good=a' empty 'hearth.test.drive=1'\n# A stick formatted FAT32 (as they come), with a file on it.\ntruncate -s 40M stick.img && mkfs.vfat -F 32 -n \"USB STICK\" stick.img >/dev/null\nprintf 'Hello from a USB stick' > hello.txt && mcopy -i stick.img hello.txt ::hello.txt\nfor n in 1 2; do\n  $s/run-disk.sh drive.img drive$n.log stick.img || { tail -30 drive$n.log.txt | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed \"s/^/::error title=Drive start $n::/\"; echo; exit 1; }\ndone\ngrep -hE 'DRIVE-D|hearth-drives|\"letter\"' drive1.log.txt drive2.log.txt | head -20 | awk 'BEGIN{ORS=\"%0A\"} {print}' | sed 's/^/::notice title=Drive letters::/'; echo\ngrep -q 'DRIVE-D: the stick is D:' drive1.log.txt || { echo \"::error::the stick wasn't D:\"; exit 1; }\ngrep -q 'the letter it had before' drive2.log.txt || { echo \"::error::the stick didn't keep its letter\"; exit 1; }\necho \"::notice title=Drives::a USB stick was opened as D:, and was D: again on the next start\"\n"
+  usb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+    - uses: actions/checkout@v4
+    - name: Tools, and the system as it was built
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+    - name: A USB image for a real PC
+      run: 's=os-bases/scratch
+
+        # Without the lock on the PC''s own drives (the real-PC part, whose test is 73) it''s only for the tests here: its name says so.
+
+        n=hearth-scratch-usb; [ -f $s/tests.d/73-other-systems-drives.sh ] || n=DO-NOT-USE-on-a-PC-no-drive-lock
+
+        echo "NAME=$n" >> "$GITHUB_ENV"
+
+        HEARTH_REAL=1 $s/disk.sh out $n.img ''good=a'' good
+
+        [ $n != hearth-scratch-usb ] || $s/install/usb-check.sh out $n.img
+
+        rm -f out/system-real.sqfs; xz -k -T0 -1 $n.img; df -h / | tail -1
+
+        echo "::notice title=USB image::$n.img.xz, $(du -h $n.img.xz | cut -f1) (13 GB written out): in this run''s files as $n"
+
+        '
+    - name: The image tried, before anybody gets it
+      run: '[ "$NAME" = hearth-scratch-usb ] || exit 0
+
+        sudo rm -rf out/root out/sysroot out/toolchain out/host; mkdir -p tried; df -h / | tail -1
+
+        if STICK_IMG="$PWD/$NAME.img" PARTS=try timeout 6000 bash os-bases/scratch/tests.d/73-other-systems-drives.sh out > tried/usb.log 2>&1; then echo "::notice title=The image itself::$(tail -1 tried/usb.log | cut -c1-500)"; c=0; else c=1; fi
+
+        grep -E ''ok  |WRONG|every byte|settings \('' tried/usb.log | cut -c1-260 | head -70 | awk ''BEGIN{ORS="%0A"} {print}'' | sed "s/^/::notice title=The image itself::/"; echo
+
+        [ $c = 0 ] || { grep -E ''WRONG'' tried/usb.log | cut -c1-900 | head -20 | awk ''BEGIN{ORS="%0A"} {print}'' | sed "s/^/::error title=The image itself::/"; echo; tail -30 tried/usb.log | cut -c1-300 | awk ''BEGIN{ORS="%0A"} {print}'' | sed "s/^/::error title=The image itself::/"; echo; }
+
+        cp hearth-scratch-own-*.png tried/ 2>/dev/null || true; exit $c
+
+        '
