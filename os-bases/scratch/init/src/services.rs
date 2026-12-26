@@ -246,8 +246,10 @@ pub fn parse(name: &str, text: &str) -> Result<Service, String> {
             "dir" => s.dir = v.into(),
             "if" => s.conditions.push(format!("ConditionPathExists={v}")),
             "nice" => s.nice = v.parse().unwrap_or(0),
+            // seconds it gets to end by itself before it's made to
+            "stop-wait" => s.stop_wait = Duration::from_secs(v.parse::<u64>().ok().filter(|n| *n <= 90).ok_or(format!("{name}: stop-wait is seconds, 90 at most, not \"{v}\""))?),
             "autostart" => s.autostart = !matches!(v, "no" | "false" | "off"),
-            other => return Err(format!("{name}: \"{other}\" isn't a setting (run, before-run, after-run, stop, reload, restart, kind, after, needs, wants, ready, user, group, env, env-file, dir, if, nice, autostart)")),
+            other => return Err(format!("{name}: \"{other}\" isn't a setting (run, before-run, after-run, stop, reload, restart, kind, after, needs, wants, ready, user, group, env, env-file, dir, if, nice, stop-wait, autostart)")),
         }
     }
     if s.run.first().is_none_or(|r| r.argv.is_empty()) {
@@ -1701,6 +1703,8 @@ mod tests {
         assert!(parse("x", "colour = red\nrun = /bin/true").is_err());
         assert!(parse("x", "run = /bin/true\nready = soon").is_err());
         assert_eq!(words("a 'b c' \"\" d"), ["a", "b c", "", "d"]);
+        assert_eq!(parse("x", "run = /bin/x\nstop-wait = 30").unwrap().stop_wait, Duration::from_secs(30));
+        assert!(parse("x", "run = /bin/x\nstop-wait = soon").is_err() && parse("x", "run = /bin/x\nstop-wait = 900").is_err());
         let s = parse("nm", "run = /bin/nm\nafter = dbus, udev\nneeds = dbus.service\nready = bus org.nm\nkind = oneshot\nenv = A=b c").unwrap();
         assert_eq!((s.after, s.needs, s.ready, s.kind, s.restart), (vec!["dbus".into(), "udev".into()], vec!["dbus".into()], Ready::Bus("org.nm".into()), Kind::Oneshot, Restart::Never));
         assert_eq!(s.env, [("A".to_string(), "b c".to_string())]);

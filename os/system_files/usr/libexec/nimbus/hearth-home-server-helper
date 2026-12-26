@@ -55,6 +55,7 @@ Storage's shares in /etc/samba/hearth-storage.conf, the home server's in /etc/sa
                         noted when it uses the AI service, the ransomware guard, the Tailscale-only rule kept loaded;
                         also Light mode for AI pictures (ComfyUI), AI voices (Kokoro) and Voice Studio, your own user services
                         (stopped while you play when you chose that, started again after)
+  serve-always on|off|status    your servers in containers run before you sign in and after you sign out too (Hearth from scratch)
   guard-reset           your shares writable again after the ransomware guard turned them read only
   ---- Server mode (docs/SERVER-MODE.md; hearth-server-mode runs these, as the person at the device)
   svc stop|start|restart ollama|jellyfin   the dashboard's pause, resume and restart for the AI service and the media
@@ -4127,6 +4128,38 @@ def guard_check(plan, guard, now):
     return st
 
 
+SERVE_UNIT = '/etc/hearth/services/home-servers.service'      # Hearth from scratch's (os-bases/scratch/init/src/serve.rs)
+SERVE_LIST = '/etc/hearth/serve-always'
+
+
+def serve_always(on=None):
+    """Your servers in containers without anybody signed in, so a home server that comes back after a power cut serves again. ON None:
+    how it is. Only on Hearth from scratch for now; Debian's says so."""
+    user, _ = caller()
+    if not os.path.exists(SERVE_UNIT):
+        if on:
+            raise Fail('On this Hearth OS your servers start a minute after you sign in, not before')
+        return {'ok': True, 'can': False, 'on': False}
+    try:
+        names = [l.strip() for l in read(SERVE_LIST).splitlines() if l.strip()]
+    except OSError:
+        names = []
+    if on is None or on == (user in names):
+        return {'ok': True, 'can': True, 'on': user in names}
+    names = names + [user] if on else [n for n in names if n != user]
+    # logind keeps /run/user there before a sign-in and after signing out: Podman needs it to be the same one
+    code, out = run(['loginctl', 'enable-linger' if on else 'disable-linger', user], timeout=30)
+    if code != 0 and on:
+        raise Fail('Couldn\'t be turned on: %s' % out.strip()[-200:])
+    if names:
+        write(SERVE_LIST, '\n'.join(names) + '\n')
+        run(['systemctl', 'start', 'home-servers'], timeout=30)
+    else:
+        remove(SERVE_LIST)
+        run(['systemctl', 'stop', 'home-servers'], timeout=60)
+    return {'ok': True, 'can': True, 'on': on}
+
+
 def guard_reset():
     """Your shares writable again after the guard tripped (you looked and it was you). apply() writes Samba's config."""
     caller()
@@ -4242,6 +4275,8 @@ def main(argv):
             res = gpu_limit(a[1])
         elif a == ['guard-reset']:
             res = guard_reset()
+        elif len(a) == 2 and a[0] == 'serve-always' and a[1] in ('on', 'off', 'status'):
+            res = serve_always(None if a[1] == 'status' else a[1] == 'on')
         elif len(a) in (2, 3) and a[0] == 'remote-fw' and a[1] in ('tailscale', 'local', 'off', 'load'):
             if a[1] == 'load' and os.environ.get('PKEXEC_UID'):
                 raise Fail('remote-fw load is for the boot unit only')
@@ -4253,7 +4288,7 @@ def main(argv):
                        'snapshot run | tailscale start|stop | exit-node on|off | wol IFACE | person-add | person-password | '
                        'person-remove NAME | person-folder | backup-secret ID | backup-forget ID | backup run [--now ID] | '
                        'backup-now ID | backup-snapshots ID | backup-restore | receive-add NAME | receive-remove USER | '
-                       'alerts run|test | power run | ups-status | app-install NAME | app-remove NAME | app-fix NAME | app-log NAME | services run | guard-reset | '
+                       'alerts run|test | power run | ups-status | app-install NAME | app-remove NAME | app-fix NAME | app-log NAME | services run | guard-reset | serve-always on|off|status | '
                        'svc stop|start|restart ollama|jellyfin | gpu-limit WATTS|reset | '
                        'remote-fw tailscale|local [PORT]|off|load')
         print(json.dumps(res))

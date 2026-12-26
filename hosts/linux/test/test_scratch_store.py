@@ -200,6 +200,38 @@ class HomeServer(unittest.TestCase):
     def test_the_pcs_own_drive_is_never_formatted(self):
         self.assertEqual(self.drives(True), {'nvme0n1'})
 
+    def test_servers_without_anybody_signed_in(self):
+        m = load('os/system_files/usr/libexec/nimbus/hearth-home-server-helper', 'hhs')
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        ran, linger = [], [0]
+
+        def run(cmd, stdin=None, timeout=60):
+            ran.append(' '.join(cmd))
+            return (linger[0], 'no') if cmd[0] == 'loginctl' else (0, '')
+        with mock.patch.object(m, 'caller', lambda: ('chris', '/home/chris')), mock.patch.object(m, 'run', run), mock.patch.object(m, 'SERVE_LIST', d + '/list'), mock.patch.object(m, 'SERVE_UNIT', d + '/unit'):
+            self.assertEqual((m.serve_always(), ran), ({'ok': True, 'can': False, 'on': False}, []))
+            with self.assertRaisesRegex(m.Fail, 'a minute after you sign in'):       # Debian: nothing is changed
+                m.serve_always(True)
+            self.assertEqual(ran, [])
+            open(d + '/unit', 'w').close()
+            linger[0] = 1
+            with self.assertRaises(m.Fail):
+                m.serve_always(True)
+            self.assertFalse(os.path.exists(d + '/list'))
+            linger[0] = 0
+            open(d + '/list', 'w').write('mum\n')
+            m.serve_always(True)
+            self.assertEqual(open(d + '/list').read(), 'mum\nchris\n')
+            self.assertEqual(ran[-2:], ['loginctl enable-linger chris', 'systemctl start home-servers'])
+            self.assertTrue(m.serve_always()['on'])
+            m.serve_always(False)
+            self.assertEqual(open(d + '/list').read(), 'mum\n')
+            open(d + '/list', 'w').write('chris\n')
+            m.serve_always(False)
+            self.assertFalse(os.path.exists(d + '/list'))
+            self.assertEqual(ran[-1], 'systemctl stop home-servers')
+
     def test_debian_looks_where_it_did(self):
         self.assertEqual(self.drives(False), {'sda'})
 

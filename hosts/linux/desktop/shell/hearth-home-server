@@ -75,6 +75,7 @@ everything again.
   hearth-home-server link-add (JSON on stdin {path, for, days, password, max}) | link-remove ID
   hearth-home-server dropoff on|off | dropoff-path PATH
   hearth-home-server folder-share games|family  a Games folder for your Hearth devices, or a Family folder for everyone
+  hearth-home-server serve-always on|off|status    your servers in containers without you signed in (Hearth from scratch)
   hearth-home-server gaming | family | cameras-scan | safety | fix ID | fix-undo ID | guard-reset
   ---- AI pictures (ComfyUI) and AI voices (Kokoro-FastAPI): your own user services, off until you turn them on
   hearth-home-server set KEY VALUE              also: picturesOn, picturesPause, voicesOn, voicesPause (on|off)
@@ -4507,6 +4508,8 @@ def main(argv):
             res = fix_undo(a[1])
         elif a == ['guard-reset']:
             res = guard_reset()
+        elif len(a) == 2 and a[0] == 'serve-always' and a[1] in ('on', 'off', 'status'):
+            res = root(a)
         # ---- AI pictures (ComfyUI) and AI voices (Kokoro-FastAPI)
         elif a == ['home-ai']:
             res = home_ai_view()

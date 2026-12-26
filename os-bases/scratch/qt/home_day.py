@@ -143,6 +143,25 @@ def home(d):
     t = smb('chris', 'Films', 'put /tmp/afar.txt after.txt')
     d.check('500 deletes in a moment make the shares read only', 'DENIED' in t.upper(), t + root(d, 'cat /var/lib/hearth/home-server-guard.json; journalctl -q -o cat -t smbd_audit --since "5 min ago" --no-pager | wc -l; journalctl -q -t smbd_audit --no-pager | tail -3; ls /var/mnt/Big/Films | wc -l; grep -c audit /run/log/syslog.log')[0])
     ok(d, 'until the person says otherwise', 'guard-reset')
+    # ---- a guard that can't see says so, in Settings, instead of "Watching" (a picture of both)
+    ok(d, 'the shares as they were', 'apply')
+    look = 'rm -f /var/lib/hearth/home-server-guard-check.json; systemctl start hearth-home-server-services.service; sleep 6; cat /var/lib/hearth/home-server-guard-check.json'
+    t = root(d, look, 60)[0]
+    d.check('the guard tried itself, and it sees', '"ok": true' in t, t)
+    for name, words, before in (('guard-watching', 'Watching', 'true'), ('guard-blind', 'can\'t see changes', "sed -i 's/full_audit //' /etc/samba/hearth-home-server.conf; " + look)):
+        root(d, before, 60)
+        d.opened('hearth-settings-app', '--page', 'hs-safety')
+        time.sleep(14)
+        for _ in range(8):
+            pc.see('pages/safety')
+            if pc.shows('Ransomware guard'):
+                break
+            pc.scroll(pc.w * 0.6, pc.h * 0.6, 4)
+            time.sleep(1)
+        d.shot(name)
+        d.check('Safety says "%s"' % words, pc.shows(words.split()[-1]) and pc.shows('Ransomware guard'), pc.words[:900])
+        d.windows_closed()
+    ok(d, 'and it\'s put right again', 'apply')
     v, said = ask(d, 'safety')
     d.check('the Safety page has its answers', v, said[-500:])
     v, said = ask(d, 'ups-status')
@@ -204,6 +223,40 @@ def apps(d):
     if again(d) and signed_in(d):
         for name, port, path in [('Jellyfin', 8096, '/health')] + came:
             d.check('%s is there again by itself' % name, answers(d, port, path, 260), d.session('systemctl --user list-timers --all; systemctl --user list-units --all | grep -i "app@\\|vault\\|cloud\\|assist"; podman ps -a')[0][-900:])
+        without_anybody(d, came)
+
+
+def without_anybody(d, came):
+    """A home server that comes back with nobody there (serve.rs): its servers run at the login screen, are handed to the desktop that
+    somebody signs in to, and go on after they sign out."""
+    up = '[ -e /run/user/1000/hearth-shell-up ]'
+    ok(d, 'serving without a sign-in is turned on', 'serve-always on', more=lambda v: v.get('on'))
+    if not again(d):
+        return
+    if not d.check('nobody is signed in', not d.pc.until(up, 20)):
+        return
+    for name, port, path in came:
+        d.check('%s answers with nobody signed in' % name, answers(d, port, path, 260), root(d, 'cat /run/log/home-servers.log; ls -la /run/user; tail -20 /home/chris/.local/state/hearth/log/servers.log')[0][-900:])
+    d.say('what runs for them then: ' + ' | '.join(lines(root(d, 'ps -u chris -o args= | cut -c1-60 | sort | uniq -c | sort -rn | head -14')[0])))
+    began = time.time()
+    d.pc.type(d.PASSWORD)
+    d.pc.key('ret')
+    if d.check('signing in works as ever', d.pc.until(up, 90), root(d, 'tail -8 /run/log/greeter.log')[0]):
+        d.say('it took %d s' % (time.time() - began))
+        t = d.session('systemctl --user is-active dbus pipewire; busctl --user list | grep -c secrets')[0]
+        d.check('with everything a desktop has', t.split()[:2] == ['active', 'active'], t)
+        time.sleep(60)
+        for name, port, path in came:
+            d.check('%s is there for the desktop too' % name, answers(d, port, path, 200))
+        d.session('quickshell ipc -p /usr/share/nimbus/desktop/shell call leave logout')
+        time.sleep(2)
+        d.pc.key('ret')
+        if d.check('signing out works', d.pc.until('! ' + up, 60)):
+            time.sleep(60)
+            for name, port, path in came:
+                d.check('%s goes on after signing out' % name, answers(d, port, path, 240), root(d, 'tail -20 /home/chris/.local/state/hearth/log/servers.log')[0][-700:])
+    t, c = root(d, 'PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-home-server-helper serve-always off; sleep 25; pgrep -u chris -c -f "session --servers|conmon"', 90)
+    d.check('and off, nothing of it runs', t.strip().split('\n')[-1] == '0', t)
 
 
 # ================================================================ store-home-ai

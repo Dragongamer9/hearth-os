@@ -21,6 +21,7 @@ pub mod layout;
 pub mod loader;
 pub mod modules;
 pub mod parts;
+pub mod serve;
 pub mod services;
 pub mod slots;
 pub mod state;
