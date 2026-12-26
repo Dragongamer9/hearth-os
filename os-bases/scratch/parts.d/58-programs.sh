@@ -50,6 +50,12 @@ pr_size "other PCs' folders, phones (GVfs)"
 # turned on, beside the password, never in front of it.
 install -m755 "$sys/usr/libexec/fprintd" "$root/usr/libexec/fprintd"; "$pr_strip" "$root/usr/libexec/fprintd"
 pr_bin fprintd-enroll fprintd-list fprintd-delete fprintd-verify
+# (where its own words for the message bus and polkit went has the groundwork's folder in it: looked for, not guessed, as in 65-sensors)
+mkdir -p "$root"/usr/share/dbus-1/{system.d,system-services} "$root/usr/share/polkit-1/actions"
+for f in net.reactivated.Fprint.conf:usr/share/dbus-1/system.d net.reactivated.Fprint.service:usr/share/dbus-1/system-services net.reactivated.fprint.device.policy:usr/share/polkit-1/actions; do
+  at="$(find "$sys" -name "${f%%:*}" -type f -print -quit)"; [ -n "$at" ] || { echo "error: fprintd's ${f%%:*} isn't in the C groundwork: $(find "$sys" -iname '*reactivated*' | head | tr '\n' ' ')"; exit 1; }
+  install -m644 "$at" "$root/${f#*:}/${f%%:*}"; done
+pam="$(find "$sys" -name pam_fprintd.so -type f -print -quit)"; [ -n "$pam" ] && install -Dm755 "$pam" "$root/usr/lib/security/pam_fprintd.so" && "$pr_strip" "$root/usr/lib/security/pam_fprintd.so"
 [ -f "$root/usr/lib/security/pam_fprintd.so" ] && [ -f "$root/usr/share/dbus-1/system-services/net.reactivated.Fprint.service" ] || { echo "error: fprintd's PAM module or its bus file isn't in (30-session copies them)"; exit 1; }
 install -m644 "$pr/data/hearth-fingerprint" "$root/etc/pam.d/hearth-fingerprint"
 install -m644 "$here/../peppermint/system_files/etc/pam.d/hearth-fingerprint-polkit" "$root/etc/pam.d/hearth-fingerprint-polkit"

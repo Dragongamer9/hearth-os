@@ -10,8 +10,7 @@ install -m755 "$sys/usr/bin/quickshell" "$root/bin/quickshell"; "$out/toolchain/
 for d in plugins qml; do cp -a "$sys/usr/lib/qt6/$d/." "$root/usr/lib/qt6/$d/"; done
 for d in security gio; do cp -a "$sys/usr/lib/$d/." "$root/usr/lib/$d/"; done
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/gio-querymodules" "$root/usr/lib/gio/modules"
-cp "$sys"/usr/share/dbus-1/system-services/net.reactivated.* "$root/usr/share/dbus-1/system-services/"; cp "$sys"/usr/share/dbus-1/system.d/net.reactivated.* "$root/usr/share/dbus-1/system.d/"
-cp "$sys"/usr/share/polkit-1/actions/net.reactivated.* "$root/usr/share/polkit-1/actions/"; cp "$sys"/usr/share/glib-2.0/schemas/*.xml "$root/usr/share/glib-2.0/schemas/"
+cp "$sys"/usr/share/glib-2.0/schemas/*.xml "$root/usr/share/glib-2.0/schemas/"
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/glib-compile-schemas" "$root/usr/share/glib-2.0/schemas" 2>&1 | tail -2
 cp "$sys"/usr/lib/udev/rules.d/*{libfprint,fprint,mtp}* "$root/usr/lib/udev/rules.d/" 2>/dev/null || true
 [ -x "$sys/usr/libexec/hearth-disk/e4defrag" ] && install -m755 "$sys/usr/libexec/hearth-disk/e4defrag" "$root/bin/"
