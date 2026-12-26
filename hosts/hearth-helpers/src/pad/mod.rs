@@ -185,7 +185,7 @@ pub fn run(args: &[String]) -> i32 {
             else if taps.contains(b) && !state.contains(b) { pad.button(b, true, now); pad.button(b, false, now); }
         }
         pressed = state;
-        let mut axes = [0.0; 4];
+        let mut axes = [0.0f64; 4];
         for a in pads.all.iter().map(|c| &c.axes).chain(sim.iter().map(|s| &s.axes)) { for (to, v) in axes.iter_mut().zip(a) { *to += v; } }
         pad.axes(axes.map(|v: f64| v.clamp(-1.0, 1.0)));
         pad.tick(now, (now - last).min(0.05));
