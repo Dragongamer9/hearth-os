@@ -752,6 +752,12 @@ def rows():
         time.sleep(5)
         seen = {}
         for how in ('keys', 'controller'):
+            # (Down is in the list on the left first; Enter, or A, goes into the page)
+            if how == 'keys':
+                pc.key('ret')
+            else:
+                pc.run('echo a 90 >&9')
+            time.sleep(0.8)
             for n in range(3):
                 if how == 'keys':
                     pc.key('down')
@@ -792,11 +798,14 @@ def doubles():
         for _ in (1, 2):
             pc.button(True)
             pc.button(False)
-        new = []
+        new, f_seen = [], set()
         while time.time() - t < 14 and not new:
             new = [w for w in windows() if (w['appId'], w['title']) not in had]
-            if not new and pc.shows(*ASKS):
-                new = [{'appId': 'files', 'title': 'a question in Files'}]
+            if not new and time.time() - t > 4 and 'asked' not in f_seen:
+                f_seen.add('asked')
+                shot(f.replace('.', '-') + '-after-4-s')
+                if pc.shows(*ASKS):
+                    new = [{'appId': 'files', 'title': 'a question in Files'}]
         took = time.time() - t
         time.sleep(3)
         shot(f.replace('.', '-'))
