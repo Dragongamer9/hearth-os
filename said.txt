@@ -1,0 +1,74 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[===========================================================|] 39507/39507 100%
+made life.img (slot b: empty)
+[  13 s] ok    it starts
+[  14 s] ok    the first start's page
+[  35 s] ok    the desktop is up
+[  49 s] QEMU has no picture of this card (/hearth-os/hearth-scratch-day-clip-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-clip-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  61 s] picture hearth-scratch-day-clip-01-desktop.png (349 different colours looked at, 3221 dots of red); on it: 2:11PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea —™ Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any ti
+[  62 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  75 s] picture pages/list.png (349 different colours looked at, 3221 dots of red); on it: 2:11PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea —™ Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any ti
+[  93 s] picture pages/list.png (349 different colours looked at, 3221 dots of red); on it: 2:11PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Boe a » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs =, =, ® oe @ 6 « >. 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea —™ Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any ti
+[ 108 s] picture pages/list.png (152 different colours looked at, 433 dots of red); on it: 2:12 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 2:12 PM_= Sat 26 Dec Foeeus wv A @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch ta
+[ 118 s] the list: {"available": true, "items": [{"id": "1798294341698122", "kind": "text", "file": "1798294341698122.txt", "text": "second thing copied", "app": "Welcome & Tips", "time": 1798294341.6976767, "pinned": false, "size": 19, "dims": "", "sel": false, "path": "/home/chris/.local/share/hearth/clipboard/1798294341698122.txt", "link": ""}, {"id": "1798294340549689", "kind": "text", "file": "1798294340549689.txt", "text": "first thing copied", "app": "Welcome & Tips", "time": 1798294340.5488966, "pinned": false, "size": 18, "dims": "", "sel": false, "path": "/home/chris/.local/share/hearth/clipboard/1798294340549689.txt", "link": ""}]}
+[ 142 s] picture hearth-scratch-day-clip-02-typed-by-hand.png (312 different colours looked at, 1328 dots of red); on it: 2:12 PM Sat 26 Dec Boe a » A @ Game Mode © GD «res 3 + Untitled — Text o x —_— Untitled ® x + Oo 8 9 © @Q — Ss 1 abl Ln i, Col 3 Plain text Spaces: 4 UTF-8 LF 100% © =@e@Oe> »| / 2:12 PM = Sat 26 Dec Poa w A ( Sdesk » = @& -untitied—Taxt = ~ ao a » Untitied — Taxt o x — Oo 8 S&S & @ — [eae] + ab Ln 1, Col 3 Plain text Spaces: 4 UTF-& LF 100% aj@egeef /
+[ 142 s] wtype-word: ('ended 0', 0)
+[ 154 s] picture hearth-scratch-day-clip-03-wtype-word.png (312 different colours looked at, 1328 dots of red); on it: 2:12 PM Sat 26 Dec Boe a » A @ Game Mode © GD «res 3 + Untitled — Text o x —_— Untitled ® x + Oo 8 9 © @Q — Ss 1 abheLlo Ln i, Col 8 Plain text Spaces: 4 UTF-8 LF 100% © =@e@Oe> »| / 2:12 PM = Sat 26 Dec Poa w A ( Sdesk » = @& -untitied—Taxt = ~ ao a » Untitied — Taxt o x — Oo 8 S&S & @ — [eae] + abhelLLo Ln 1, Col 8 Plain text Spaces: 4 UTF-& LF 100% aj@egeef /
+[ 154 s] wtype-ctrl-v: ('ended 0', 0)
+[ 165 s] picture hearth-scratch-day-clip-04-wtype-ctrl-v.png (312 different colours looked at, 1328 dots of red); on it: 2:13 PM Sat 26 Dec Boe a » A @ Game Mode © GD «res 3 + Untitled — Text o x —_— Untitled ® x + Oo 8 9 © @Q — Ss 1 abhello| Ln i, Col 8 Plain text Spaces: 4 UTF-8 LF 100% © =@e@Oe> »| / 2:13 PM = Sat 26 Dec Poa w A ( Sdesk » = @& -untitied—Taxt = ~ ao a » Untitied — Taxt o x — Oo 8 S&S & @ — [eae] + abhelLLo Ln 1, Col 8 Plain text Spaces: 4 UTF-& LF 100% aj@egeef /
+[ 166 s] wtype-ctrl-v-slow: ('ended 0', 0)
+[ 176 s] picture hearth-scratch-day-clip-05-wtype-ctrl-v-slow.png (312 different colours looked at, 1328 dots of red); on it: 2:13 PM Sat 26 Dec Boe a » A @ Game Mode © GD «res 3 + Untitled — Text o x —_— Untitled ® x + Oo 8 9 © @Q — Ss 1 abheLlo Ln i, Col 8 Plain text Spaces: 4 UTF-8 LF 100% © =@e@Oe> »| / 2:13 PM = Sat 26 Dec Poa w A ( Sdesk » = @& -untitied—Taxt = ~ ao a » Untitied — Taxt o x — Oo 8 S&S & @ — [eae] + abhelLLo Ln 1, Col 8 Plain text Spaces: 4 UTF-& LF 100% aj@egeef /
+[ 188 s] picture hearth-scratch-day-clip-06-hand-ctrl-v.png (312 different colours looked at, 1328 dots of red); on it: 2:13 PM Sat 26 Dec Boe a » A @ Game Mode © GD «res ee 3 + Untitled — Text o x —_— Untitled ® x + Oo 8 9 © @Q — Ss 1 abhelLosecond thing copied Ln 1, Col 27 Plain text Spaces: 4 UTF-8 LF 100% >. ® » © OB Ol / 2:13 PM = Sat 26 Dec Poa w A ( Sdesk » = @& -untitied—Taxt = ~ ao a » Untitied — Taxt o x — Oo 8 S&S & @ — [eae] + abheLLosecond thing copied Ln 1, Col 27 Plain text Spaces: 4 UTF-& LF 100% aj@egeef /
+[ 188 s] the helper pastes: ('{"ok": true, "id": "1798294340549689", "pasted": true}', 0)
+[ 200 s] picture hearth-scratch-day-clip-07-helper-paste.png (312 different colours looked at, 1328 dots of red); on it: 2:13 PM Sat 26 Dec Boe a » A @ Game Mode © GD «res ee 3 + Untitled — Text o x —_— Untitled ® x + Oo 8 9 © @Q — Ss 1 abhelLosecond thing copied Ln 1, Col 27 Plain text Spaces: 4 UTF-8 LF 100% >. ® » © OB Ol / 2:13 PM = Sat 26 Dec Poa w A ( Sdesk » = @& -untitied—Taxt = ~ ao a » Untitied — Taxt o x — Oo 8 S&S & @ — [eae] + abheLLosecond thing copied Ln 1, Col 27 Plain text Spaces: 4 UTF-& LF 100% aj@egeef /
+[ 200 s] now to paste: first thing copied
+[ 214 s] picture hearth-scratch-day-clip-08-list.png (318 different colours looked at, 1328 dots of red); on it: 2:13 PM Sat 26 Dec Pox » Aa @ Game Mode © GD «res a 3 + Untitled — Text o x Untitled ® x + Oo 8 9 © @Q 1 abhelLosecond thing copiec Clipboard History @® Clear all first thing copied = = = B Welcome & Tips : just now oe @) paste @) pin <> pin, forget or more (B) close - pinned items stay when you ... Ln 1, Col 27 Plain text Spaces: 4 UTF-8 LF 100% a= e@e. 7) / ® . untitied — Text 2:13 PM = Sat 26 Dec Fe & # A @ & Desk ~ SEE *- » Untitied — Taxt oa x — 60 8 S& e@ a — aa - aT 1 abheLLosecond thing copied Clipboard History Clear all first thing copled Welcome & Tips - just now a 1s @ paste pin 4} pin, forget or more (8) close - pinned Items stay when you ... J Ln 1, Col 27 Plain text Spaces: 4 U
+[ 227 s] picture hearth-scratch-day-clip-09-from-the-list.png (312 different colours looked at, 1328 dots of red); on it: 2:14 PM Sat 26 Dec Boe a » A @ Game Mode © GD «res ee 3 + Untitled — Text o x —_— Untitled ® x + Oo 8 9 © @Q — Ss 1 abhelLosecond thing copied Ln 1, Col 27 Plain text Spaces: 4 UTF-8 LF 100% >. ® » © OB Ol / 2:14 PM = Sat 26 Dec Poa w A ( Sdesk » = @& -untitied—Taxt = ~ ao a » Untitied — Taxt o x — Oo 8 S&S & @ — [eae] + abheLLosecond thing copied Ln 1, Col 27 Plain text Spaces: 4 UTF-& LF 100% aj@egeef /
+[ 227 s] now to paste: second thing copied
+  MANTEL 1x WARN scene: QML Image at @MenuSheet.qml[N:N]: Cannot open: file:///home/chris/.face
+  MANTEL 1x WARN qt.qpa.wayland.textinput: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Try to disable surface 0x7feaNea7c0 with focusing surface 0x7feaNdb0be0
+[    2.064859] kvm_amd: PMU virtualization is disabled
+[    2.184060] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.184066] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.184069] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.184072] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.184073] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.184075] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.282758] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.426173] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.427302] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    3.908625] clocksource: Watchdog remote CPU 2 read timed out
+[   15.276593] fbcon: Taking over console
+[   15.287498] Console: switching to colour frame buffer device 240x67
+[   21.235039] input: Hearth controller pointer as /devices/virtual/input/input6
+[   23.333385] input: Hearth controller keyboard as /devices/virtual/input/input7
+2026-12-26 14:10:48 desktop mode
+2026-12-26 14:10:49 desktop mode: Hearth Classic
+2026-12-26 14:10:49 desktop: labwc
+2026-12-26 14:10:49 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 14:10:50 desktop mode: running after 2s
+2026-12-26 14:11:00 firebox: Mantel up after 11s
+steam warm: no Steam here
+295064 chris   quickshell -p /usr/share/nimbus/desktop/shell
+133864 chris   /usr/libexec/webkit2gtk-4.1/WebKitWebProcess 28 22 26
+98708 chris    /usr/bin/hearth-text
+62572 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+48844 chris    /usr/libexec/webkit2gtk-4.1/WebKitNetworkProcess 1 20 22
+37548 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filechooser
+36592 chris    /usr/bin/hearth-time --service
+34808 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33092 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+31524 chris    /usr/bin/hearth-link serve
+30496 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28236 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24132 chris    /usr/libexec/xdg-desktop-portal-gtk
+22544 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20424 chris    /bin/wireplumber
+20392 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+15832 root     /bin/NetworkManager --no-daemon
+14080 chris    /usr/libexec/xdg-desktop-portal
+12256 chris    /bin/pipewire
+12124 chris    /usr/libexec/xdg-desktop-portal-wlr
+day, clip: everything worked
+clip took 239 s
