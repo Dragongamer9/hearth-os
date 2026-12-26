@@ -11,6 +11,9 @@ for c in $(python3 -c 'import json,sys; print(*[c for e in json.load(open(sys.ar
   if [ -e "$root/bin/$c" ] || [ -L "$root/bin/$c" ]; then echo "::error title=The Store::the system has a $c of its own: take it out of apps/extras.json"; exit 1; fi
   ln -s "/run/hearth/extras/bin/$c" "$root/bin/$c"
 done
+# Hearth's root helpers can be run: a few aren't marked so in the repository (Debian's build marks them all), and Home server's was one.
+mkdir -p "$root/usr/libexec/nimbus"
+for f in "$st_repo"/os/system_files/usr/libexec/nimbus/*; do [ -x "$f" ] || [ "$(head -c2 "$f")" != '#!' ] || install -m755 "$f" "$root/usr/libexec/nimbus/"; done
 # What a container may be made from, and where names without a place are looked for: the usual answers, as on Debian (Podman reads them).
 printf '{"default": [{"type": "insecureAcceptAnything"}]}\n' > "$root/etc/containers/policy.json"
 printf 'unqualified-search-registries = ["docker.io"]\n' > "$root/etc/containers/registries.conf"

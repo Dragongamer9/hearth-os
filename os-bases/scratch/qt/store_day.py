@@ -227,6 +227,7 @@ def store_parts(d):
         if not d.check('%s %s is got' % (i, p['version']), c == 0, t[-300:]):
             continue
         got.append(i)
+        pc.point(pc.w * (0.4 + 0.01 * (len(got) % 10)), pc.h * 0.6)     # (somebody's there: the screen goes off after ten minutes without anybody)
         args = ' '.join(live[i]['open'].split()[1:])
         root(d, 'rm -f /tmp/app.log')
         d.opened('sh', '-c', '"exec /usr/libexec/hearth/hearth-part run %s /usr/libexec/hearth/apps/%s %s > /tmp/app.log 2>&1"' % (i, i, args))
@@ -272,7 +273,9 @@ def store_parts(d):
         t, c = d.session('hearth-part install hearth-task-manager %s "%s" %s %s %s' % (op['version'], op['url'], op['sha256'], op['os'], op['path']), 200)
         now = 'cat %s/hearth-task-manager/part.json' % APPS
         d.check('the older one is in', c == 0 and op['version'] in root(d, now)[0], t[-300:])
-        t, c = d.session('hearth-store-app --update-all', 900)
+        pc.point(pc.w * 0.3, pc.h * 0.5)
+        t, c = d.session('hearth-store-app --update-all', 500)
+        pc.point(pc.w * 0.5, pc.h * 0.5)
         said = [json.loads(x) for x in lines(t) if x.startswith('{')]
         for x in said:
             if x.get('state') in ('done', 'error', 'skipped'):
