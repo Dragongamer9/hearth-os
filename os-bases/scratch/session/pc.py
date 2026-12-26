@@ -67,6 +67,8 @@ class Pc:
             if os.path.exists(f):
                 os.remove(f)
         memory = room(boot, memory)
+        if os.path.exists('/dev/kvm') and not os.access('/dev/kvm', os.W_OK):     # (putting a tool in gives it its old rights back: then it's many times slower)
+            subprocess.run(['sudo', 'chmod', '666', '/dev/kvm'])
         accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
         # (PC_SIZE=1920x1080 in the environment: the screen's own size, instead of QEMU's 1280x800)
         size = ',xres=%s,yres=%s' % tuple(os.environ['PC_SIZE'].split('x')) if os.environ.get('PC_SIZE') else ''

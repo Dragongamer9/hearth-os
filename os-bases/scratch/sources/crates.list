@@ -8,3 +8,4 @@ ntpd-rs crate ntpd 1.9.0
 greetd-crates source greetd
 sudo-rs-crates source sudo-rs
 librsvg-crates source librsvg
+lact-crates source lact lact

@@ -291,6 +291,23 @@ def scanners():
     s.kill()
     a.kill()
     code, out = run(['scanimage', '-d', d, '-A'], timeout=40)
+    # One that needs a driver: SANE's own pretend scanner, the way a real one goes (hearth-handy's scanimage hands it on).
+    os.makedirs(T + '/sane', exist_ok=True)
+    put('sane/dll.conf', 'test\n')
+    put('sane/test.conf', 'number_of_devices 1\n')
+    env = {'XDG_RUNTIME_DIR': T + '/sanerun', 'HOME': T, 'SANE_CONFIG_DIR': T + '/sane'}
+    os.makedirs(T + '/sanerun', exist_ok=True)
+    r = helper('hearth-printq', 'scanners', env=env, timeout=90)
+    dev = next((x['device'] for x in r.get('scanners', []) if x['device'].startswith('test')), '')
+    check('a scanner that needs a driver is found', dev == 'test:0', r)
+    r = helper('hearth-scan', 'options', 'test:0', env=env)
+    check('what that one can do', 'Gray' in r.get('modes', []) and len(r.get('resolutions', [])) > 1 and 'Flatbed' in r.get('sources', []), r)
+    r = helper('hearth-scan', 'page', 'test:0', '75', 'Gray', 'Flatbed', env=env, timeout=90)
+    check('and it scans', len(r.get('pages') or []) == 1 and os.path.getsize(r['pages'][0]['path']) > 1000, r)
+    rules = open('/usr/lib/udev/rules.d/60-hearth-scanners.rules').read()
+    check('whoever is at the PC may use one', rules.count('TAG+="uaccess"') > 20 and 'ATTR{idVendor}=="04b8"' in rules)
+    c2, o2 = run(['/usr/libexec/hearth/sane/scanimage', '-L'], timeout=90)
+    check('and the pretend one is never offered', c2 in (0, 1) and "`test" not in o2, o2)
     check('one that is off says so in words', code != 0 and 'curl' not in out and out.strip(), out)
 
 
@@ -462,7 +479,7 @@ def more():
         said += run(['openssl', 'x509', '-req', '-days', '2', '-in', '%s/%s.csr' % (d, who), '-CA', d + '/ca.crt', '-CAkey', d + '/ca.key', '-CAcreateserial', '-extfile', '%s/%s.ext' % (d, who), '-out', '%s/%s.crt' % (d, who)])[1]
     log = open(d + '/server.log', 'w')
     run(ns('mkdir', '-p', '/dev/net'))
-    server = subprocess.Popen(ns('openvpn', '--dev', 'tun9', '--dev-type', 'tun', '--server', '10.88.0.0', '255.255.255.0', '--topology', 'subnet', '--port', '1194', '--dh', 'none', '--ca', d + '/ca.crt',
+    server = subprocess.Popen(ns('openvpn', '--dev', 'tun9', '--dev-type', 'tun', '--server', '10.99.0.0', '255.255.255.0', '--topology', 'subnet', '--port', '1194', '--dh', 'none', '--ca', d + '/ca.crt',
                                  '--cert', d + '/server.crt', '--key', d + '/server.key', '--keepalive', '5', '20'), stdout=log, stderr=log)
     text = open(d + '/ca.crt').read()
     inline = '\n'.join('<%s>\n%s</%s>' % (k, open(d + '/' + f).read(), k) for k, f in (('ca', 'ca.crt'), ('cert', 'chris.crt'), ('key', 'chris.key')))
@@ -476,13 +493,11 @@ def more():
         net += run(['nmcli', '--wait', '30', 'connection', 'up', 'to-far'], timeout=45)[1]
         code, out = run(['nmcli', '--wait', '40', 'connection', 'up', 'uuid', r['uuid']], timeout=60)
         out = net + out
-        there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.88.0.1'])[0] == 0, 15)
-        ways = '' if there else 'to it: %s | routes: %s | with 10.88: %s | firewall: %s | the other side: %s' % (run(['ip', 'route', 'get', '10.88.0.1'])[1], run(['ip', 'route'])[1][:350], ' '.join(l for l in run(['ip', '-o', 'addr'])[1].split('\n') if '10.88' in l or 'tun' in l)[:300],
-                                      run(['sh', '-c', 'nft list ruleset | grep -E "^table|10.88|policy drop|tun" | tr "\\n" ";"'])[1][:400], run(ns('sh', '-c', 'ip -o addr show tun9; ping -c 1 -W 1 10.88.0.2 | tail -2; ip -s link show tun9 | tail -4'))[1][:400])
-        check('and connects: the other side answers through it', code == 0 and there, out[-150:] + open(d + '/server.log').read()[-100:] + ways[:800])
+        there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.99.0.1'])[0] == 0, 15)
+        check('and connects: the other side answers through it', code == 0 and there, ' '.join(run(c)[1] for c in (['ip', 'route', 'get', '10.99.0.1'], ['ip', '-br', 'addr'], ns('ip', '-br', 'addr'), ['sh', '-c', 'nft list ruleset | grep -iE "chain|drop|reject|policy" | head -40'])) + out[-200:] + open(d + '/server.log').read()[-200:])
         check('once connected it is nobody any more', run(['ps', '-o', 'user=', '-C', 'openvpn'])[1].split().count('nm-openvpn') == 1, run(['ps', '-eo', 'user,args'])[1][-600:])
         run(['nmcli', 'connection', 'down', 'uuid', r['uuid']])
-        check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.88.0.') == 0, 10), run(['ip', 'addr'])[1])
+        check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.99.0.') == 0, 10), run(['ip', 'addr'])[1])
         run(['nmcli', 'connection', 'delete', 'uuid', r['uuid']])
         run(['nmcli', 'connection', 'delete', 'to-far'])
     server.terminate()
@@ -513,6 +528,9 @@ def more():
     lic = '/usr/share/licenses/'
     said = open(lic + 'LIST.txt').read() if os.path.exists(lic + 'LIST.txt') else ''
     check('every part has its license to read, in a list', all(re.search(r'^%s +\S+ +%s' % (re.escape(n), l), said, re.M) and os.listdir(lic + n) for n, l in (('ffmpeg', 'GPL-3.0'), ('x264', 'GPL-2.0'), ('linux', 'GPL-2.0'), ('qtbase', 'LGPL-3.0'), ('nvidia', 'LicenseRef'))) and len(os.listdir(lic + 'rust')) > 900, said[:300])
+    code, out = person('gpu-screen-recorder --version')   # (never as root: it says so)
+    code2, out2 = run(['sh', '-c', 'ldd /bin/gpu-screen-recorder /bin/gsr-kms-server | grep "not found"'])
+    check("Recorder's own recorder starts (instant replay)", code == 0 and re.search(r'\d+\.\d+', out) and code2 != 0, out + out2)
     # (what PC Remote Play and Recorder put together; a card's own encoders show up only where such a card is)
     gone = [e for e in ('pipewiresrc', 'videoconvert', 'videoconvertscale', 'x264enc', 'h264parse', 'h265parse', 'opusenc', 'mp4mux', 'appsink') if run(['gst-inspect-1.0', '--exists', e], timeout=60)[0] != 0]
     check('the pieces PC Remote Play and Recorder put together are here', not gone, gone)
@@ -559,6 +577,26 @@ def buttons():
     code, out = person('busctl --system get-property org.freedesktop.ratbag1 /org/freedesktop/ratbag1 org.freedesktop.ratbag1.Manager APIVersion; busctl --system get-property org.freedesktop.ratbag1 /org/freedesktop/ratbag1 org.freedesktop.ratbag1.Manager Devices')
     check("the mice's helper starts when Mouse asks, and says there is none here", 'i 2' in out and 'ao 0' in out, out)
     run(['pkill', 'ratbagd'])
+
+
+def tuning():
+    """Task Manager's Tuning page: LACT's helper is off, starts when it's turned on, and answers on the socket the page asks."""
+    r = helper('hearth-gputune', 'status')
+    check('tuning a graphics card: here, and off until it is used', r.get('installed') is True and r.get('lact') is False and not pid_of('lact'), r)
+    code, out = run(['systemctl', 'enable', '--now', 'lactd.service'])
+    up = until(lambda: os.path.exists('/run/lactd.sock'), 20)
+    said = ''
+    if up:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(10)
+            s.connect('/run/lactd.sock')
+            s.sendall(b'{"command": "list_devices"}\n')
+            said = s.recv(65536).decode()
+    check('turned on, it answers', up and '"status":"ok"' in said.replace(' ', ''), out + said + run(['journalctl', '-u', 'lactd', '-n', '15'])[1][-800:])
+    r = helper('hearth-gputune', 'status')
+    check('and the page says what it found, in words', bool(r) and 'Traceback' not in str(r), r)
+    run(['systemctl', 'disable', '--now', 'lactd.service'])
+    check('and off again it ends', until(lambda: not pid_of('lact'), 15))
 
 
 def bring():
@@ -612,6 +650,10 @@ def bring():
         check("Windows' own drive is as it was", os.path.exists(at + '/Users/sam/Documents/letter.txt') and os.path.exists(at + '/Program Files (x86)/Steam/steamapps/common/Hades/game.bin'))
         run(['umount', at])
     admin('import-unmount')
+    # The same page offers to remove the old system and to give Hearth its room: made for Btrfs, so here both have to say no, before touching anything.
+    before = open('/proc/partitions').read()
+    no = [admin('takeover-plan')[1], admin('space-status')[1], admin('takeover-run', input='{"remove": ["%s"], "windowsBoot": true}\n' % win)[1], run([ADMIN + 'hearth-admin', 'space-grow', '--from', 'free', '--gb', '1'], env={'PKEXEC_UID': '1000'})[1]]
+    check('removing another system and growing Hearth say no in words, and touch nothing', all('Nothing was changed' in x for x in no) and open('/proc/partitions').read() == before, no)
     for d in (win, games):
         run(['losetup', '-d', d])
 
@@ -620,7 +662,7 @@ def main():
     shutil.rmtree(T, ignore_errors=True)
     os.makedirs(T)
     os.chmod(T, 0o755)
-    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons, bring):
+    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons, tuning, bring):
         begun = time.time()
         try:
             part()

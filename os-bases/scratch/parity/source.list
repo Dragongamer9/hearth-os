@@ -1,0 +1,3 @@
+# Built from their own source by a part, not a recipe (parts.d/59-tuning.sh, 59-recorder.sh): name version url sha256
+lact 0.10.1 https://github.com/ilya-zlobintsev/LACT/archive/refs/tags/v0.10.1.tar.gz cbbbd0336fb65ce539ea29d99fe2e38f7c82de08c07d26dfab355735a88d853c
+gpu-screen-recorder 5.13.8 https://dec05eba.com/snapshot/gpu-screen-recorder.git.5.13.8.tar.gz 495854bf1e24df3000fb64323230e0a6535996d195d22b5bf5c0975d8e533fff

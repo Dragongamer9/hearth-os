@@ -151,6 +151,19 @@ class Accounts(AdminBase):
         code, out = self.call(self.a.user_add, 'alex', 'standard', stdin='{"password": "pw-1234"}\n')
         self.assertEqual((code, 'already a folder' in out), (1, True), out)
 
+    def test_on_hearth_from_scratch_going_back_is_said(self):
+        """System Restore went back to the version before and said it couldn't, because the status never said one was asked for."""
+        was = {'running': {'entry': 'b', 'title': 'New', 'made': 1}, 'before': {'entry': 'a', 'title': 'Old', 'made': 1}, 'waiting': None}
+        self.a.scratch_run = lambda *a: [json.dumps(was)]
+        s = self.a.scratch_status()
+        self.assertEqual((s['rollbackQueued'], s['staged'], s['rollback']['version']), (False, None, 'Old'))
+        was['waiting'] = was['before']
+        s = self.a.scratch_status()
+        self.assertEqual((s['rollbackQueued'], s['staged']), (True, None))
+        was['waiting'] = {'entry': 'b-2', 'title': 'Newer', 'made': 1}
+        s = self.a.scratch_status()
+        self.assertEqual((s['rollbackQueued'], s['staged']['version']), (False, 'Newer'))
+
     def test_standard_account_isnt_in_wheel(self):
         code, out = self.call(self.a.user_add, 'alex', 'standard', stdin=json.dumps({'password': 'pw-1234'}) + '\n')
         self.assertEqual(code, 0, out)

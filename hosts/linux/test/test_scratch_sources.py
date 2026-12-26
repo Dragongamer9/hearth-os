@@ -49,6 +49,35 @@ class Sources(unittest.TestCase):
         finally:
             sources.parts = was
 
+    def test_a_bundle_that_lacks_something_is_noticed(self):
+        import io
+        import tarfile
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(d + '/crates')
+
+            def put(f, b):
+                with open(os.path.join(d, f), 'wb') as s:
+                    s.write(b)
+            put('0a-x-1.tar.gz', b'x')
+            put('crates/c-1.crate', b'c')
+            with tarfile.open(d + '/hearth-os-0123abcde.tar.gz', 'w:gz') as t:
+                i = tarfile.TarInfo('hearth-os-0123abcde/build.sh')
+                t.addfile(i, io.BytesIO(b''))
+            put('SOURCES.txt', ('x\t1\thttps://x\t%s\t1\tMIT\tMIT\ncrate:c\t1\thttps://c\t\t\tMIT\t\n' % sources.sha256(d + '/0a-x-1.tar.gz')).encode())
+
+            def sums():
+                with open(d + '/SHA256SUMS', 'w') as s:
+                    s.writelines('%s  %s\n' % (sources.sha256(os.path.join(d, f)), f) for f in sources.inside(d))
+            sums()
+            self.assertEqual(sources.check(d, ['build.sh']), [])
+            self.assertEqual(sources.check(d, ['build.sh', 'recipes/patches/a.sh']), ["Hearth's own source lacks recipes/patches/a.sh"])
+            put('0a-x-1.tar.gz', b'y')
+            self.assertEqual(sources.check(d, []), ["0a-x-1.tar.gz isn't what the list says"])
+            sums()
+            os.remove(d + '/crates/c-1.crate')
+            self.assertEqual(len(sources.check(d, [])), 2)   # the crate, and x, whose file is another now
+
     def test_it_runs_by_itself(self):
         r = subprocess.run([sys.executable, '-B', os.path.join(ROOT, 'os-bases/scratch/sources/sources.py'), 'parts'], capture_output=True, text=True)
         self.assertGreater(len(r.stdout.splitlines()), 300, r.stderr)
