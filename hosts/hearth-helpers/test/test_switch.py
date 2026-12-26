@@ -25,6 +25,15 @@ def exe(pid):
     return os.path.basename(os.readlink('/proc/%d/exe' % pid))
 
 
+def gone(pid):
+    """Ended (in CI's container nobody may collect it: then it stays listed as a zombie)."""
+    try:
+        with open('/proc/%d/stat' % pid) as f:
+            return f.read().rsplit(')', 1)[1].split()[0] == 'Z'
+    except OSError:
+        return True
+
+
 def until(what, seconds=5.0):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -121,11 +130,15 @@ class Switch(unittest.TestCase):
             kid = until(lambda: exe(p.pid) == 'hearth-helpers' and children(p.pid))[0]
             t = time.monotonic()
             os.kill(kid, sig)
+            if sig == signal.SIGSEGV:
+                # Rust's own handler looks at the first (is it a full stack?) and steps aside; a real fault comes again.
+                time.sleep(0.05)
+                os.kill(kid, sig)
             until(lambda: exe(p.pid).startswith('python'))
             took = time.monotonic() - t
             self.assertLess(took, 1.0)
             self.assertIsNone(p.poll())
-            self.assertFalse(os.path.exists('/proc/%d' % kid), 'the old one is gone')
+            self.assertTrue(gone(kid), 'the old one is gone')
             self.assertTrue(os.path.exists(os.path.join(self.notes, 'hearth-posture.failed')))
             print('::notice title=takeover::after %s the Python one was started in %d ms' % (signal.Signals(sig).name, took * 1000))
             p.kill()
@@ -142,14 +155,14 @@ class Switch(unittest.TestCase):
             kid = until(lambda: exe(p.pid) == 'hearth-helpers' and children(p.pid))[0]
             p.send_signal(sig)
             self.assertEqual(p.wait(5), -sig)
-            until(lambda: not os.path.exists('/proc/%d' % kid))
+            until(lambda: gone(kid))
             self.assertFalse(os.path.exists(os.path.join(self.notes, 'hearth-posture.failed')))
 
     def test_the_keeper_killed_takes_it_along(self):
         p = self.start()
         kid = until(lambda: exe(p.pid) == 'hearth-helpers' and children(p.pid))[0]
         p.kill()
-        until(lambda: not os.path.exists('/proc/%d' % kid))
+        until(lambda: gone(kid))
 
 
 if __name__ == '__main__':
