@@ -6,6 +6,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from moved_pages import card, debian_again, key  # noqa: E402
 from pc import Pc, check, fails, say  # noqa: E402
 
 DISK, VARS, PASSWORD, KDF = sys.argv[1:5]
@@ -37,6 +38,13 @@ pc.type(PASSWORD)
 pc.key('ret')
 if not check('the password from Debian signs in, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 180), pc.run('tail -30 /home/sam/.local/share/nimbus/session.log')[0]):
     end()
+check('the card asks: keep this one, or go back; Look around first is marked', card(pc, "s['page'] == 'keep' and s['focus'] == 'Look around first'", 60))
+pc.picture('hearth-scratch-moved-keep')
+key(pc, 'esc')
+check('then how far the home server is (or nothing, when all of it is there)', card(pc, "s['page'] == 'finish' or (s['page'] == '' and not s['busy'])", 30))
+pc.picture('hearth-scratch-moved-finish')
+key(pc, 'esc')
+check('and it goes away', card(pc, "s['page'] == ''", 20))
 check('Vaultwarden is got again by itself', pc.until(STATE + ' | grep -q \'"id":"oss:vaultwarden","state":"ready"\'', 600, 4), pc.run(LOG)[0])
 check('every step is done', pc.until(STATE + ' | grep -q \'"done":true\'', 90, 3), pc.run(LOG)[0])
 if check('and it answers', pc.until('curl -fsS -m 4 -o /dev/null http://127.0.0.1:8222/alive', 200, 3), pc.run('tail -30 /home/sam/.local/state/hearth/log/hearth-vaultwarden.log; ' + LOG)[0]):
@@ -44,10 +52,14 @@ if check('and it answers', pc.until('curl -fsS -m 4 -o /dev/null http://127.0.0.
     check('with the account Debian\'s had, as it was there', re.search(r'"kdfIterations": ?%s\b' % KDF, a[0]), a)
     a = pc.run('curl -fsS -m 8 -H "Content-Type: application/json" -d \'{"email": "nobody@example.test"}\' http://127.0.0.1:8222/identity/accounts/prelogin')
     check('(somebody it doesn\'t know gets another answer)', 'kdfIterations' in a[0] and KDF not in a[0], a)
+l = pc.run(STATE)[0]
+check('the page says it is on, with its data', '"title":"Vaultwarden"' in l and '"value":"On"' in l, l)
 m = pc.run('grep " /home/sam/" /proc/mounts')
 own = [f for f in ('.local/share/hearth/vaultwarden', '.local/share/hearth/containers', '.local/state/nimbus') if re.search(r' /home/sam/%s btrfs \S*subvol=/hearth-server ' % re.escape(f), m[0])]
 check('its data and Podman\'s store are this Hearth\'s own copy', len(own) == 3, (own, m))
 o = pc.run('ss -Hltn 2>/dev/null || cat /proc/net/tcp')
 check('the vault is only open to this PC and your own devices', not re.search(r'(0\.0\.0\.0|\*|\[::\]):8222\b|00000000:201E', o[0]), o)
 pc.picture('hearth-scratch-moved-server')
-end()
+debian_again(pc)
+print('moved server: %s' % ('everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
+sys.exit(1 if fails else 0)
