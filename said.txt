@@ -1,0 +1,66 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[===========================================================|] 39512/39512 100%
+made life.img (slot b: empty)
+[  12 s] ok    it starts
+[  12 s] ok    the first start's page
+[  31 s] ok    the desktop is up
+[  45 s] QEMU has no picture of this card (h-os/hearth-scratch-day-baredit-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-baredit-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  54 s] picture hearth-scratch-day-baredit-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 4:12 PM Sat 26 Dec @ Game Mode @ GD Desk ~ Bl Welcome & Tips Po az » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time f
+[  55 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  65 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 4:12 PM Sat 26 Dec @ Game Mode @ GD Desk ~ Bl Welcome & Tips Po az » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time f
+[  80 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 4:13 PM Sat 26 Dec @ Game Mode @ GD Desk ~ Bl Welcome & Tips Po az » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time f
+[  95 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 4:13 PM Sat 26 Dec @ Game Mode @ GD Desk ~ Bl Welcome & Tips Po az » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time f
+[ 108 s] picture pages/list.png (152 different colours looked at, 433 dots of red); on it: 4:13 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 4:13 PM Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @
+[ 131 s] picture hearth-scratch-day-baredit-02-open.png (280 different colours looked at, 1311 dots of red); on it: 4:14 PM Sat 26 Dec a) GD Desk ~ @ Hearth sett oo °* °F Bar and dock drag items into the bar below, or out of it “Undo em Done | Items and panels Ready-made layouts > *, Describe it Say what you'd like changed ies “move the bar to the top” “the weather in the middle” “hide the dock" LAYOUT Ekeeke One bar Bar on top, dock below Dock only Liquid Glass Down the side like a Mac status lives in the dock for wide screens the bar and your apps together one floating pill of glass THINGS FOR THE BAR ta’ Hearth ® Room Q Search & Windows = Wi-Fi Sound QO Notifications © Clock & Weather 6a YOur apps te Tray = Battery ® Playing # CPU, GPU © Game Mode G! Show desktop ° Space *, Your own... SCREENS APPS IN 
+[ 131 s] ok    the editor opens
+[ 133 s] ok    Enter and the arrows change nothing in the window behind it
+[ 134 s] ok    Esc closes it
+[ 145 s] picture pages/list.png (303 different colours looked at, 1311 dots of red); on it: 4:14 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Qo x x: Hearth Settings Chris Test Personalization >» Blocks Administrator - hearth This PC Desktop layout hearth oo Where the bars, the dock, the app menu and the window buttons go: Plasma-, GNOME-, Windows 11- or macOS-style, or your own Q Find a setting Where the bars, the dock, the app menu and the window System Describe it... Share... Open a layout file... Save a my own... buttons go. Your look's colours Bluetooth & devices stay as they are. Network & internet Bar and dock ol Your desktop Edit dit Personalization The blocks in the room you're in What's in the bar, where it is, how big Apps Today Quick settings Accounts Edit Edit The shee
+[ 161 s] picture hearth-scratch-day-baredit-03-typed-in-it.png (278 different colours looked at, 1311 dots of red); on it: 4:14 PM Sat 26 Dec a) GD Desk ~ @ Hearth sett oo °* °F Bar and dock drag items into the bar below, or out of it * Undo em Done | Items and panels Ready-made layouts > *, Describe it ab| “move the bar to the top” “the weather in the middle” “hide the dock" LAYOUT Ekeeke One bar Bar on top, dock below Dock only Liquid Glass Down the side like a Mac status lives in the dock for wide screens the bar and your apps together one floating pill of glass THINGS FOR THE BAR ta’ Hearth & Room Q Search & Windows 8a = Wi-Fi Sound QO Notifications © Clock & Weather 6a Your apps Tray © Battery ® Playing # CPU, GPU ®@ Game Mode G! Show desktop ° Space * Your own... SCREENS APPS IN THIS ROOM SIZE AND FEEL HID
+[ 163 s] ok    and after typing in "Say what you'd like changed": Esc empties it, leaves it, closes the editor
+[ 174 s] picture hearth-scratch-day-baredit-04-closed.png (303 different colours looked at, 1311 dots of red); on it: 4:14 PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Qo x x: Hearth Settings Chris Test Personalization >» Blocks Administrator - hearth This PC Desktop layout hearth oo Where the bars, the dock, the app menu and the window buttons go: Plasma-, GNOME-, Windows 11- or macOS-style, or your own Q Find a setting Where the bars, the dock, the app menu and the window System Describe it... Share... Open a layout file... Save a my own... buttons go. Your look's colours Bluetooth & devices stay as they are. Network & internet Bar and dock ol Your desktop Edit dit Personalization The blocks in the room you're in What's in the bar, where it is, how big Apps Today Quick settings Accounts Edit Edit The shee
+[    1.906786] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    1.906788] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    1.906790] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    1.906792] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    1.906794] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    1.968521] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.054836] elogind-uaccess (229) used greatest stack depth: 11600 bytes left
+[    2.084648] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.085724] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    2.093301] ufw (125) used greatest stack depth: 11560 bytes left
+[    3.832928] clocksource: Watchdog remote CPU 2 read timed out
+[   13.809084] fbcon: Taking over console
+[   13.819519] Console: switching to colour frame buffer device 240x67
+[   18.728906] input: Hearth controller pointer as /devices/virtual/input/input6
+[   20.812187] input: Hearth controller keyboard as /devices/virtual/input/input7
+2026-12-26 16:12:25 desktop mode
+2026-12-26 16:12:25 desktop mode: Hearth Classic
+2026-12-26 16:12:26 desktop: labwc
+2026-12-26 16:12:26 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 16:12:27 desktop mode: running after 2s
+2026-12-26 16:12:34 firebox: Mantel up after 8s
+steam warm: no Steam here
+275920 chris   quickshell -p /usr/share/nimbus/desktop/shell
+66740 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+37732 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filechooser
+36884 chris    /usr/bin/hearth-time --service
+35384 chris    /usr/libexec/hearth/apps/hearth-settings-app --page desktop-layout
+34912 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+32792 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+32788 chris    /usr/bin/hearth-link serve
+30520 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28124 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24244 chris    /usr/libexec/xdg-desktop-portal-gtk
+22592 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20420 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+20016 chris    /bin/wireplumber
+16184 root     /bin/NetworkManager --no-daemon
+13964 chris    /usr/libexec/xdg-desktop-portal
+12460 chris    /bin/pipewire
+12252 chris    /usr/libexec/xdg-desktop-portal-wlr
+10568 chris    nmcli monitor
+10352 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+day, baredit: everything worked
+baredit took 184 s
