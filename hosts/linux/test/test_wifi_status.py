@@ -1,5 +1,5 @@
 """Settings › Wi-Fi: the network you're on is found even on a mesh, and backed by NetworkManager's active link."""
-import pathlib, unittest
+import json, os, pathlib, re, shutil, subprocess, tempfile, time, unittest
 
 QML = pathlib.Path(__file__).resolve().parents[1] / "desktop/shell/SetWifi.qml"
 
@@ -17,6 +17,44 @@ class WifiStatus(unittest.TestCase):
         self.assertIn("GENERAL.CONNECTION", self.s)
         self.assertIn("page.activeSsid = l[2]", self.s)
         self.assertIn("nets.find(n => n.inUse) || (activeSsid", self.s)
+
+    def test_every_saved_network_can_be_forgotten(self):
+        """Forget was only there for the network you're on: one saved with a wrong password stayed for good (Dec 26, 2026)."""
+        self.assertIn("readonly property var away: saved.filter(", self.s)
+        self.assertIn("model: page.on ? page.away : []", self.s)
+        self.assertEqual(self.s.count('icon: "trash"; text: "Forget"'), 3)      # the one you're on, the ones nearby, the others
+        rust = (QML.parents[3] / "hearth-ui/apps/settings/src/cats/net.rs").read_text()
+        self.assertIn("for s in away {", rust)
+        self.assertIn("if saved && !n.in_use && st.busy != n.ssid {", rust)
+
+    @unittest.skipUnless(shutil.which("node"), "no node")
+    def test_why_joining_failed_is_said_in_plain_words(self):
+        fn = re.search(r"    function joinFailed\(said, typed\) \{.*?\n    \}\n", self.s, re.S).group(0)
+        cases = [["\x1b[32m|\r\x1b[K", True], ["Error: Connection activation failed: Secrets were required, but not provided.", True],
+                 ["Error: No network with SSID 'x' found.", True], ["asking\nError: It was busy.", False], ["", False]]
+        out = json.loads(subprocess.run(["node", "-e", fn + "console.log(JSON.stringify(%s.map(c => joinFailed(c[0], c[1]))))" % json.dumps(cases)],
+                                        capture_output=True, text=True, check=True).stdout)
+        self.assertEqual([o["again"] for o in out], [True, True, False, False, False])
+        self.assertIn("password didn't work", out[1]["why"])
+        self.assertEqual(out[3]["why"], "It was busy.")
+        self.assertTrue(all(o["why"].isprintable() and o["why"] for o in out))
+
+    def test_a_wrong_password_is_noticed_in_seconds(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d, "nmcli")
+            p.write_text("""#!/bin/sh
+if [ "$1" = -t ]; then echo ethernet:connected; cat %(d)s/state; exit; fi
+read pw; echo "wifi:connecting (configuring)" > %(d)s/state
+case "$pw" in right) echo "joined $5 $6" ;; *) echo "wifi:connecting (need authentication)" > %(d)s/state; exec sleep 50 ;; esac
+""" % {"d": d})
+            p.chmod(0o755)
+            go = lambda pw: subprocess.run(["sh", str(QML.parent / "hearth-wifi-join"), 'My "net" $x', "hidden", "yes"], input=pw + "\n",
+                                           capture_output=True, text=True, env=dict(os.environ, PATH=d + ":" + os.environ["PATH"]))
+            r = go("right")
+            self.assertEqual((r.returncode, r.stdout), (0, 'joined My "net" $x hidden\n'))
+            t = time.time()
+            r = go("wrong")
+            self.assertTrue(r.returncode != 0 and "Secrets were required" in r.stdout and time.time() - t < 15, r)
 
 
 if __name__ == "__main__":
