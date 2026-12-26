@@ -1,0 +1,28 @@
+# Hearth from scratch, gaming: what the games part needs from elsewhere, looked at on a build machine (names, sums, options).
+name: Hearth from scratch, gaming tried
+on:
+  push:
+    branches: ['hearth/scratch-steam']
+    paths: ['.github/workflows/scratch-steam-try.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-steam-try, cancel-in-progress: true }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          say() { awk 'BEGIN{ORS="%0A"} {print}' "$2" | cut -c1-60000 | sed "s/^/::notice title=$1::/"; echo; }
+          { for r in flightlessmango/MangoHud:v0.8.2 FeralInteractive/gamemode:1.8.2 glfw/glfw:3.4 SteamDeckHomebrew/decky-loader:v3.3.1; do echo "== $r"; gh api repos/${r%:*}/releases/tags/${r#*:} --jq '.assets[]|.name+" "+(.size|tostring)+" "+(.digest//"-")'; done; } > a.txt 2>&1; say assets a.txt
+          mkdir -p s && cd s
+          u=$(gh api repos/flightlessmango/MangoHud/releases/tags/v0.8.2 --jq '[.assets[]|select(.name|test("Source"))|select(.name|test("DFSG")|not)][0].browser_download_url' 2>/dev/null)
+          curl -fsSLO "$u" || true; curl -fsSL -o gamemode.tar.xz https://github.com/FeralInteractive/gamemode/releases/download/1.8.2/gamemode-1.8.2.tar.xz || true
+          curl -fsSL -o mh-tag.tar.gz https://github.com/flightlessmango/MangoHud/archive/refs/tags/v0.8.2.tar.gz; curl -fsSL -o glfw.tar.gz https://github.com/glfw/glfw/archive/refs/tags/3.4.tar.gz
+          curl -fsSLO https://repo.steampowered.com/steam/archive/stable/steam_1.0.0.87.tar.gz; curl -fsSLO https://raw.githubusercontent.com/SteamDeckHomebrew/decky-loader/v3.3.1/LICENSE; { echo "$u"; sha256sum *; ls -la; } > ../b.txt 2>&1; say files ../b.txt
+          mkdir m g st; tar xf MangoHud*Source* -C m --strip-components=1 || tar xf mh-tag.tar.gz -C m --strip-components=1; tar xf gamemode.tar.xz -C g --strip-components=1; tar xf steam_1.0.0.87.tar.gz -C st
+          { cat m/meson_options.txt; ls m m/subprojects; head -40 m/subprojects/*.wrap; } > ../c.txt 2>&1; say "mangohud options" ../c.txt
+          { grep -nE "dependency\(|find_program|find_library|subproject|MANGOHUD_LIB|ld_libdir|libdir" m/meson.build m/src/meson.build; cat m/bin/mangohud.in; } > ../d.txt 2>&1; say "mangohud needs" ../d.txt
+          { cat g/meson_options.txt; ls g g/subprojects; grep -nE 'dependency\(|sd_bus|find_program' g/meson.build; cat g/data/dbus/*.in g/data/systemd/user/*.in; } > ../e.txt 2>&1; say gamemode ../e.txt
+          { find st -type f | head -60; tar tvf $(find st -name 'bootstraplinux*') | head -40; } > ../f.txt 2>&1; say "steam launcher" ../f.txt
