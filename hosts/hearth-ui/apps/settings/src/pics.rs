@@ -35,6 +35,8 @@ pub const WALL: Cut = Cut { w: 190, h: 96, round: false, fit: false };
 pub const ROW: Cut = Cut { w: 64, h: 40, round: false, fit: false };
 /// The login screen's preview: a screen, 16:9.
 pub const SCREEN: Cut = Cut { w: 462, h: 260, round: false, fit: false };
+/// A whole theme's picture (Personalization › Themes), 16:9.
+pub const THEME: Cut = Cut { w: 330, h: 186, round: false, fit: false };
 /// An app's icon in the App store (48 in a list, 96 on its page: drawn from the same picture).
 pub const ICON: Cut = Cut { w: 96, h: 96, round: false, fit: true };
 /// An app's screenshot in the App store, the whole picture (SetStore.qml: PreserveAspectFit).

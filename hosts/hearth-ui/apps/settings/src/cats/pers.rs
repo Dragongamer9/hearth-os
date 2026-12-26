@@ -9,7 +9,7 @@
 //! plasma-apply-*, kwriteconfig6. Opening a page writes nothing.
 //!
 //! Its own files: pers/kit.rs (what these four categories share), pers/kwin.rs (KWin's pages), pers/looks.rs,
-//! pers/desk.rs, pers/fonts.rs.
+//! pers/desk.rs, pers/fonts.rs, pers/themes.rs (whole themes).
 
 pub mod desk;
 pub mod fonts;
@@ -17,6 +17,7 @@ pub mod kit;
 pub mod kwin;
 pub mod layout;
 pub mod looks;
+pub mod themes;
 
 use crate::shared::Shared;
 use crate::App;
@@ -24,7 +25,7 @@ use hearth_ui::run;
 use iced::{Element, Subscription, Task};
 use serde_json::Value;
 
-pub const PAGES: &[&str] = &["appearance", "glass", "desktop-layout", "bar-dock", "fonts", "wallpaper-more", "my-looks", "look-more", "windows"];
+pub const PAGES: &[&str] = &["appearance", "themes", "glass", "desktop-layout", "bar-dock", "fonts", "wallpaper-more", "my-looks", "look-more", "windows"];
 
 /// What a file picker was opened for.
 #[derive(Debug, Clone, PartialEq)]
@@ -53,6 +54,8 @@ pub struct State {
     pub picking: bool,
     // Desktop layout
     pub lay: layout::Lay,
+    // Themes
+    pub th: themes::Th,
     // Bar and dock
     pub panels: Option<Value>,
     pub panel_err: String,
@@ -124,6 +127,8 @@ pub enum Msg {
     Go(&'static str),
     // Desktop layout
     Lay(layout::LMsg),
+    // Themes
+    Th(themes::TMsg),
     // Bar and dock
     Panels(run::Output),
     Panel(usize),
@@ -218,6 +223,7 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
             desk::read_panels()
         }
         "desktop-layout" => layout::open(&mut st.lay),
+        "themes" => themes::open(&mut st.th),
         "fonts" => Task::perform(kit::run_in(kit::job("hearth-lookset", &["status"]), String::new()), Msg::Fonts),
         "wallpaper-more" => desk::read_walls(),
         "my-looks" => {
@@ -262,6 +268,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::Set(v) => return save(sh, v),
         Msg::Lay(l) => return layout::update(&mut st.lay, l),
+        Msg::Th(m) => return themes::update(&mut st.th, m),
         Msg::Go(id) => sh.go(id),
         Msg::Win(o) => match kit::answer(&o) {
             Ok(v) if v.is_object() => st.win = Some(v),
@@ -298,6 +305,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         "glass" => looks::glass(a),
         "bar-dock" => desk::bar_dock(a),
         "desktop-layout" => layout::page(a),
+        "themes" => themes::page(a),
         "wallpaper-more" => desk::wallpaper_more(a),
         "fonts" => fonts::page(a),
         "windows" => windows(&p, st),
@@ -305,8 +313,8 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     })
 }
 
-pub fn subscription(_st: &State) -> Subscription<Msg> {
-    Subscription::none()
+pub fn subscription(st: &State) -> Subscription<Msg> {
+    themes::subscription(&st.th)
 }
 
 pub fn dialog<'a>(a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {

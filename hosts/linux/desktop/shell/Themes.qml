@@ -37,15 +37,18 @@ Singleton {
         const a = queue[0];
         queue = queue.slice(1);
         work.said = "";
+        work.what = a[0];
         work.command = ScreenLayout.layoutCmd(["theme"].concat(a));
         work.running = true;
     }
     Process {
         id: work
         property string said: ""
+        property string what: ""
         stderr: StdioCollector { onStreamFinished: work.said = text.trim() }
         onExited: code => {
-            root.problem = code === 0 ? "" : (said || "That didn't work. Get Mantel again in the Hearth Store, then try once more.");
+            // (already put back or kept from the Settings app in the same second: nothing went wrong)
+            root.problem = code === 0 || work.what === "back" && work.said.startsWith("No new theme") ? "" : (said || "That didn't work. Get Mantel again in the Hearth Store, then try once more.");
             root.refresh();
             root.next();
         }

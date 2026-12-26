@@ -505,9 +505,9 @@ fn titlecase(s: &str) -> String {
 }
 
 // ---------------------------------------------------------------- a layout drawn small (the gallery's pictures)
-struct Mini {
-    lay: Layout,
-    p: Pal,
+pub(super) struct Mini {
+    pub(super) lay: Layout,
+    pub(super) p: Pal,
 }
 impl canvas::Program<Msg> for Mini {
     type State = ();

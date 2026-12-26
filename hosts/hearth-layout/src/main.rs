@@ -59,7 +59,7 @@ fn main() {
         }
         "apply-json" => match layout::parse(&arg(1)).map_err(|e| e.join(" ")).and_then(|l| apply::apply(&l).map(|_| l)) {
             Ok(l) => {
-                window_buttons();
+                apply::window_buttons();
                 println!("{} is in place.", l.name);
                 0
             }
@@ -260,7 +260,7 @@ fn main() {
         }
         "apply" => match apply::find(&arg(1)).and_then(|l| apply::apply(&l).map(|_| l)) {
             Ok(l) => {
-                window_buttons();
+                apply::window_buttons();
                 println!("{} is in place. Undo: hearth-layout undo", l.name);
                 0
             }
@@ -268,7 +268,7 @@ fn main() {
         },
         "undo" => match apply::undo() {
             Ok(()) => {
-                window_buttons();
+                apply::window_buttons();
                 println!("Put back.");
                 0
             }
@@ -284,7 +284,7 @@ fn main() {
         "theme" => {
             let changed = |r: Result<String, String>| match r {
                 Ok(s) => {
-                    window_buttons();
+                    apply::window_buttons();
                     println!("{s}");
                     0
                 }
@@ -333,16 +333,6 @@ fn main() {
         }
     };
     std::process::exit(code);
-}
-
-/// The window buttons the layout chose, put on now (labwc's folder made again and reloaded, or KWin's). Best effort:
-/// the layout is saved either way, and labwc's folder is made with them at the next sign-in.
-fn window_buttons() {
-    let share = std::env::var("NIMBUS_SHARE").unwrap_or_else(|_| "/usr/share/nimbus".into());
-    let tool = std::path::Path::new(&share).join("desktop/shell/hearth-system");
-    if tool.exists() {
-        let _ = std::process::Command::new("python3").arg(tool).arg("window-buttons").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
-    }
 }
 
 fn fail(e: &str) -> i32 {

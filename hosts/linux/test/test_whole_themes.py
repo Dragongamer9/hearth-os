@@ -58,6 +58,15 @@ class WholeThemes(unittest.TestCase):
             if i != 'hearth':
                 self.assertIn(t['layout']['desktop'].get('gameModeAt', ''), ('', 'start', 'before-status'))
 
+    def test_both_settings_apps_have_the_page(self):
+        ui = D.parents[1] / 'hearth-ui/apps/settings/src'
+        self.assertIn('id: "themes", cat: "pers"', (ui / 'pages_list.rs').read_text())
+        rust, qml = (ui / 'cats/pers/themes.rs').read_text(), (D / 'shell/SetThemes.qml').read_text()
+        for words in ('Find a theme', 'Make your own', 'What switches', 'Switch to this theme', 'Not ready in this theme yet', 'Delete this theme'):
+            self.assertIn(words, rust)
+            self.assertIn(words, qml)
+        self.assertIn('Themes need the newest Mantel', rust, 'the app and Mantel update separately')
+
     def test_the_question_is_never_covered(self):
         self.assertIn('DeskState.bottomInset + 24', (D / 'shell/ThemeQuestion.qml').read_text(), 'over the dock, not on it')
         self.assertIn('up: DeskState.menuShown || DeskState.overlayShown', (D / 'shell/ThemeQuestion.qml').read_text())

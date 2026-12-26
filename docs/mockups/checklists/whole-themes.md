@@ -22,7 +22,7 @@ Release: later
 - [x] What switches: seven parts, each with its switch — hosts/linux/desktop/shell/SetThemes.qml: "What switches"
 - [x] Switch to this theme, and the words under it — hosts/linux/desktop/shell/SetThemes.qml: "Switch to this theme"
 - [ ] More in the Hearth Store: Hyprland, Niri, Cinnamon, COSMIC, elementary, Sway, early 2000s PC, late 2000s glass, each a theme you can get
-- [ ] The same page in the Hearth Settings app
+- [x] The same page in the Hearth Settings app — hosts/hearth-ui/apps/settings/src/cats/pers/themes.rs: "What switches"
 - [ ] Android style among the themes
 
 ## 2. Keep this theme? (themes-2-keep)

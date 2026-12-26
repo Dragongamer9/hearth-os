@@ -269,6 +269,16 @@ pub fn find(what: &str) -> Result<Layout, String> {
     all().0.into_iter().map(|(l, _)| l).find(|l| l.id == what).ok_or_else(|| format!("There's no layout called \"{what}\"."))
 }
 
+/// The window buttons the layout chose, put on now (labwc's folder made again and reloaded, or KWin's). Best effort:
+/// the layout is saved either way, and labwc's folder is made with them at the next sign-in.
+pub fn window_buttons() {
+    let share = std::env::var("NIMBUS_SHARE").unwrap_or_else(|_| "/usr/share/nimbus".into());
+    let tool = std::path::Path::new(&share).join("desktop/shell/hearth-system");
+    if tool.exists() {
+        let _ = std::process::Command::new("python3").arg(tool).arg("window-buttons").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
