@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 337,
+  "serial": 338,
   "apps": [
     {
       "id": "command-center",
@@ -279,14 +279,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.39",
+        "version": "1.18.40",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.39/hearth-settings-app-1.18.39.tar.gz",
-        "sha256": "99313f9daff75dbcd0be5f5820bbe25ec36e0ceacac6365235729f7b4aade5d0",
-        "size": 12992075,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.40/hearth-settings-app-1.18.40.tar.gz",
+        "sha256": "8f1803450c0929aca7ea58e66c2cc0d3656f6952b196a2ef7fec188f92303e1a",
+        "size": 13019769,
         "notes": [
-          "Bluetooth headphones that ask to confirm now pair"
+          "Home server: LTX-2.5, a new AI that makes videos with sound, for Nvidia cards with 12 GB or more. It needs your own free Hugging Face key."
         ]
       },
       "group": "apps"
