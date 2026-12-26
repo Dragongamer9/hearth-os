@@ -592,7 +592,8 @@ PanelWindow {
         // where it put it; any other layout gets it right after the Hearth button (or first, with no Hearth button).
         // (Glass's board 1 was drawn before Rooms and has no room chip; Rooms' "in every layout" wins until the owner
         // says otherwise, so the chip stays in Glass too.)
-        const room = !isl.roomPlaced();
+        // (a whole theme's bar has no chip in your main room, ActivityChip.qml: no empty place for it either)
+        const room = !isl.roomPlaced() && !(Theme.whole && Activities.cur && Activities.cur.id === "default");
         let roomDone = false;
         for (const id of l) {
             out.push(id);

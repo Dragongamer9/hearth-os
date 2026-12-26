@@ -37,7 +37,8 @@ Release: later
 
 ## 4. Windows 11 style (windows11-1-desktop, windows11-2-settings)
 - [ ] Centered taskbar: Start, the Search pill, app icons with their lines, weather at the left end, the tray group, clock on two lines, bell
-- [ ] Start menu: search, Pinned in six columns with All, Recommended with More, you and Power at the foot
+- [x] Start menu: search, Pinned in six columns with All, you and Power at the foot — hosts/linux/desktop/shell/MenuCentred.qml: "readonly property bool win: Theme.taskbarTheme"
+- [ ] Start menu: Recommended with More
 - [ ] Files: tabs, address bar with back, forward, up and refresh, the command bar, the sidebar, details columns, the status bar
 - [ ] Settings: you at the top, Find a setting, the category list with its accent mark, cards
 - [ ] Snap choices over the maximize button

@@ -59,6 +59,7 @@ class WholeThemes(unittest.TestCase):
                 self.assertIn(t['layout']['desktop'].get('gameModeAt', ''), ('', 'start', 'before-status'))
 
     def test_the_question_is_never_covered(self):
+        self.assertIn('DeskState.bottomInset + 24', (D / 'shell/ThemeQuestion.qml').read_text(), 'over the dock, not on it')
         self.assertIn('up: DeskState.menuShown || DeskState.overlayShown', (D / 'shell/ThemeQuestion.qml').read_text())
 
 
