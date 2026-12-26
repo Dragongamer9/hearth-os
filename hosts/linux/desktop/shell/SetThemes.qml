@@ -161,6 +161,7 @@ SetPage {
                     text: page.goingHome ? "Everything goes back to how you left it here. Your open apps stay open." : "Your open apps stay open. Hearth keeps your own setup, so switching back puts everything where it was."
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
                 }
+                Text { visible: text !== ""; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: page.pick ? page.pick.credit || "" : ""; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
             }
         }
     }

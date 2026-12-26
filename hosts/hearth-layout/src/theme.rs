@@ -392,6 +392,18 @@ pub fn remove(id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// What a theme uses or follows that others made, and its license: said on the Themes page while it's picked.
+fn credit(id: &str) -> &'static str {
+    match id {
+        "gnome" => "Pointer and icons: Adwaita by the GNOME Project (LGPL 3 or CC BY-SA 3.0). Font: Inter by Rasmus Andersson (OFL). Sounds: the freedesktop sound theme.",
+        "plasma" => "Pointer and icons: Breeze by KDE (LGPL and GPL). Font: Noto Sans by Google (OFL). Sounds: the freedesktop sound theme.",
+        "windows11" => "Drawn by Hearth. Font: Noto Sans by Google (OFL).",
+        "macos" => "Drawn by Hearth. Font: Inter by Rasmus Andersson (OFL).",
+        "android" => "After ii-p3drovfx by P3DROVFX, github.com/P3DROVFX/ii-p3drovfx (GPL 3.0). Drawn and written by Hearth.",
+        _ => "",
+    }
+}
+
 /// What the Themes page shows.
 pub fn status() -> Value {
     let st = state();
@@ -402,7 +414,7 @@ pub fn status() -> Value {
         .map(|(t, mine)| {
             let has = groups_of(&t);
             let used = m.get("kept").and_then(|k| k.get(&t.id)).is_some();
-            json!({ "id": t.id, "name": t.name, "about": t.about, "mine": mine, "inUse": t.id == cur, "usedBefore": used, "groups": has, "layout": t.layout, "look": t.look })
+            json!({ "id": t.id, "name": t.name, "about": t.about, "credit": credit(&t.id), "mine": mine, "inUse": t.id == cur, "usedBefore": used, "groups": has, "layout": t.layout, "look": t.look })
         })
         .collect();
     let trying = m.get("trying").map(|t| json!({ "to": t["to"], "from": t["from"], "left": left(t) })).unwrap_or(Value::Null);

@@ -23,12 +23,9 @@ type E<'a> = Element<'a, Msg>;
 
 #[derive(Debug, Clone)]
 pub enum OMsg {
-    /// bar.json's items, read (Null: none yet)
-    Bar(Value),
     /// an item of the bar shown or not; the middle ones to the middle or the start
     Item(&'static str, bool),
     Middle(bool),
-    Files(Value),
     ClickOpens(bool),
     /// a slider while it moves, and saved once it's let go
     Slide(&'static str, f32),
@@ -156,8 +153,6 @@ pub fn update(sh: &mut Shared, st: &mut Own, m: OMsg) -> Task<Msg> {
         Task::perform(run::spawn(cmd), |o| Msg::Own(OMsg::Did(o)))
     };
     match m {
-        OMsg::Bar(v) => st.bar = Some(v),
-        OMsg::Files(v) => st.files = Some(v),
         OMsg::Item(id, on) => {
             let b = st.bar.clone().unwrap_or(Value::Null);
             let (z, first) = if on { home_of(&b, id) } else { ("hidden", false) };
@@ -209,7 +204,7 @@ fn line<'a>(p: &Pal, title: &str, sub: &str, control: E<'a>) -> E<'a> {
     if !sub.is_empty() {
         w = w.push(t(sub.to_string(), 13.0, p.muted));
     }
-    let bx = container(row![w.width(Length::Fill), control].spacing(16.0).align_y(iced::Center)).id(r.key).padding(Padding { top: 9.0, right: 16.0, bottom: 9.0, left: 30.0 }).width(Length::Fill).center_y(Length::Fixed(58.0));
+    let bx = container(row![w.width(Length::Fill), control].spacing(16.0).align_y(iced::Center)).id(r.key).padding(Padding { top: 9.0, right: 16.0, bottom: 9.0, left: 18.0 }).width(Length::Fill).center_y(Length::Fixed(58.0)).style(row_style(*p, Color::TRANSPARENT, p.r(6.0), r.lit));
     ring(p, r.lit, 6.0, bx)
 }
 /// Several of them in one card with lines between.
@@ -230,7 +225,7 @@ fn group<'a>(p: &Pal, rows: Vec<E<'a>>) -> E<'a> {
 fn one<'a>(p: &Pal, icon: &'static str, title: &str, sub: &str, control: E<'a>) -> E<'a> {
     let r = nav::item(title, sub, false);
     let w = column![tm(title.to_string(), 14.5, p.text), t(sub.to_string(), 13.0, p.muted)].spacing(1.0).width(Length::Fill);
-    let bx = container(row![desk::icon(icon, p.text, 20.0, 1.8), w, control].spacing(14.0).align_y(iced::Center)).id(r.key).padding(Padding { top: 9.0, right: 16.0, bottom: 9.0, left: 16.0 }).width(Length::Fill).center_y(Length::Fixed(58.0)).style(surface(*p, p.panel, p.r(6.0), Some((Pal::a(p.text, 0.1), 1.0))));
+    let bx = container(row![desk::icon(icon, p.text, 20.0, 1.8), w, control].spacing(14.0).align_y(iced::Center)).id(r.key).padding(Padding { top: 9.0, right: 16.0, bottom: 9.0, left: 16.0 }).width(Length::Fill).center_y(Length::Fixed(58.0)).style(row_style(*p, p.panel, p.r(6.0), r.lit));
     ring(p, r.lit, 6.0, bx)
 }
 fn label<'a>(p: &Pal, s: &str) -> E<'a> {
@@ -504,7 +499,7 @@ pub fn page<'a>(a: &'a App, id: &str) -> Option<E<'a>> {
 pub fn dialog<'a>(a: &'a App, id: &str) -> Option<E<'a>> {
     let (p, sh) = (a.sh.p, &a.sh);
     let s = |k: &str| sh.d_str(k);
-    let of = |title: &str, l: &[(&'static str, &'static str)], cur: &str, m: &dyn Fn(&'static str) -> Msg| pick_dialog(&p, title, l.iter().map(|(v, n)| (n.to_string(), String::new(), *v == cur, m(v))).collect(), Msg::Close);
+    let of = |title: &str, l: &[(&'static str, &'static str)], cur: &str, m: &dyn Fn(&'static str) -> Msg| pick_dialog(&p, title, l.iter().map(|(v, n)| (n.to_string(), String::new(), *v == cur, m(*v))).collect(), Msg::Close);
     Some(match id {
         "own-middle" => {
             let mid = middle(a.pers.own.bar.as_ref().unwrap_or(&Value::Null));

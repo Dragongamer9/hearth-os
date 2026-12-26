@@ -222,6 +222,25 @@ PY
     [ "$(desk)" = " hearth 40" ] || err "themes: $t didn't go back: $(desk)"
   done
   shot "themes-3-back"
+  # KDE with apps open (their line on the panel) and its colors that keep the panel dark; the Mac dock's corners
+  hearth-layout theme try plasma >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; sleep 4; foot -T "Fix list" >/dev/null 2>&1 & sleep 4; shot "themes-25-plasma-open"
+  python3 - <<'PY'
+import json, os
+p = os.path.expanduser("~/.local/share/nimbus/desktop.json"); d = json.load(open(p)); d.update(subTheme="twilight", mode="light")
+t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
+PY
+  sleep 5; shot "themes-26-plasma-twilight"; ipc settings page routines; sleep 5; shot "themes-27-settings-routines"; ipc settings close; pkill -x foot; sleep 1
+  hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; sleep 3
+  [ "$(desk)" = " hearth 40" ] || err "themes: from plasma's colors back to Hearth isn't as it was: $(desk)"
+  # the Store's themes, put where the Store puts them
+  for f in hosts/hearth-layout/themes/store/*.json; do
+    t=$(basename "$f" .json); mkdir -p "$HOME/.local/share/hearth/parts/theme-$t/1"; cp "$f" "$HOME/.local/share/hearth/parts/theme-$t/1/theme.json"; printf '{"id":"theme-%s","version":"1"}' "$t" >"$HOME/.local/share/hearth/parts/theme-$t/part.json"
+    hearth-layout theme try "$t" >/dev/null 2>&1 || err "themes: try $t (the Store's) failed"
+    hearth-layout theme keep >/dev/null 2>&1; foot -T "Fix list" >/dev/null 2>&1 & sleep 6; shot "themes-28-$t"; ipc launcher toggle; sleep 3; shot "themes-29-$t-menu"; ipc launcher toggle; pkill -x foot
+    hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; sleep 2
+    [ "$(desk)" = " hearth 40" ] || err "themes: from $t back to Hearth isn't as it was: $(desk)"
+  done
+  ipc settings page themes; sleep 6; shot "themes-28-page-all"; ipc settings close; sleep 1
   hearth-layout theme try macos windows type >/dev/null 2>&1; sleep 2; hearth-layout theme keep >/dev/null 2>&1; sleep 22
   [ "$(desk | cut -d' ' -f1)" = macos ] || err "themes: a kept theme went away: $(desk)"
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
@@ -239,7 +258,7 @@ PY
   done
   timeout 20 quickshell ipc -p "$SH" call lock state 2>/dev/null | grep -q '"locked":true' || err "themes: the lock screen: $(timeout 20 quickshell ipc -p "$SH" call lock state 2>&1 | tail -1)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|LockBlocks|LockPassword|LayoutBlock|Dock.qml|Rise[A-Z]?[a-zA-Z]*.qml|BlockFace|PersonalSets|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|MenuGrid|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|LockBlocks|LockPassword|LayoutBlock|Dock.qml|Rise[A-Z]?[a-zA-Z]*.qml|BlockFace|PersonalSets|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|MenuGrid|Overview.qml|Launcher.qml|SetRoutines|Routines.qml|HotCorners|TaskStrip|FireboxLink' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image

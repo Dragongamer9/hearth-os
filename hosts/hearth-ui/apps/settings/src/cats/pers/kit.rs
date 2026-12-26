@@ -5,6 +5,7 @@
 //! (a browser sign-in, adding a fingerprint), and the few pieces of page these pages need that widgets.rs hasn't got
 //! (their icons, a drop-down list, chips, banners).
 
+use crate::nav;
 use crate::widgets::*;
 use hearth_ui::run;
 use hearth_ui::ui::{self, glyph, t, t1, tm, ts, G};
@@ -502,7 +503,10 @@ pub fn small<'a, M: 'a>(p: &Pal, s: impl Into<String>) -> E<'a, M> {
 /// A drop-down's button: what's chosen, and ▾. Pressing it opens the list (`pick_dialog`).
 pub fn dropdown<'a, M: Clone + Send + 'static>(p: &Pal, label: impl Into<String>, msg: Option<M>) -> E<'a, M> {
     let on = msg.is_some();
-    let c = container(row![t1(label.into(), sz(13.0), if on { p.text } else { p.muted }), glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
+    let label: String = label.into();
+    // a place for the keys and the controller too: its row (or it by itself) opens the list with A
+    nav::control(nav::Kind::Open, msg.iter().cloned().map(act).collect(), Vec::new(), Vec::new(), String::new(), label.clone());
+    let c = container(row![t1(label, sz(13.0), if on { p.text } else { p.muted }), glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
         .padding(Padding { top: sz(7.0), right: 12.0, bottom: sz(7.0), left: 14.0 })
         .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))));
     match msg {
@@ -516,13 +520,16 @@ pub fn pick_dialog<'a, M: Clone + Send + 'static>(p: &Pal, title: &str, items: V
     let n = items.len();
     let mut c = Column::new().spacing(4.0);
     for (label, sub, on, m) in items {
+        nav::control(nav::Kind::Press, vec![act(m.clone())], Vec::new(), Vec::new(), label.clone(), if on { "Picked".into() } else { String::new() });
+        let place = nav::item(&label, &sub, false);
+        let bg = if on { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT };
         let mut w = Column::new().spacing(2.0).push(if on { ts(label, sz(14.0), p.accent) } else { tm(label, sz(14.0), p.text) });
         if !sub.is_empty() {
             w = w.push(t(sub, sz(12.0), p.muted));
         }
         let mark: E<'a, M> = if on { glyph(G::Check, p.accent, 16.0, 2.4) } else { Space::new().width(Length::Fixed(16.0)).into() };
         c = c.push(
-            mouse_area(container(row![w.width(Length::Fill), mark].spacing(10.0).align_y(iced::Center)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), if on { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(8.0), None)))
+            mouse_area(container(row![w.width(Length::Fill), mark].spacing(10.0).align_y(iced::Center)).id(place.key).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(row_style(p.to_owned(), bg, p.r(8.0), place.lit)))
                 .on_press(m)
                 .interaction(mouse::Interaction::Pointer),
         );

@@ -309,13 +309,46 @@ PanelWindow {
     property string fileQuery: ""
     function findFiles(q) {
         fileQuery = q.trim();
+        if (pcHits.length && pcQuery !== fileQuery) pcHits = [];
         if (fileQuery.length < 2) { fileHits = []; return; }
+        if (style === "spot" && fileQuery.length >= 3) pcTimer.restart(); else pcTimer.stop();
         fileTimer.restart();
     }
     Timer {
         id: fileTimer
         interval: 280
         onTriggered: { filesProc.running = false; filesProc.command = ["python3", root.menuHelper, "files", root.fileQuery]; filesProc.running = true; }
+    }
+    // The Mac style's search looks on your own other PCs too (docs/mockups/whole-themes/mac-2-settings, "On chris-hearth"),
+    // once you've stopped typing; the ones that are on, through Hearth Link (hearth-appmenu pc-files)
+    property var pcHits: []
+    property string pcQuery: ""
+    Timer {
+        id: pcTimer
+        interval: 700
+        onTriggered: { if (pcProc.running) { restart(); return; } root.pcQuery = root.fileQuery; pcProc.command = ["python3", root.menuHelper, "pc-files", root.pcQuery]; pcProc.running = true; }
+    }
+    Process {
+        id: pcProc
+        stdout: StdioCollector { onStreamFinished: { if (root.pcQuery !== root.fileQuery) return; try { const r = JSON.parse(text.trim().split("\n").pop() || "[]"); if (Array.isArray(r)) root.pcHits = r; } catch (e) {} } }
+    }
+    readonly property var pcAnswers: pcHits.map(h => ({ plugin: "pcs", group: "On " + h.pc, title: h.name, sub: h.folder || "", icon: h.dir ? "folder" : "file", action: { type: h.dir ? "pcfolder" : "pcfile", value: h.path, pc: h.pc, pcId: h.pcId } }))
+    // Opening one: that PC sends it here first (a folder: its own Files says where it is)
+    Process {
+        id: pcGet
+        property string pc: ""
+        property string what: ""
+        stdout: StdioCollector { onStreamFinished: { let r = null; try { r = JSON.parse(text.trim().split("\n").pop()); } catch (e) {} if (r && r.path) Quickshell.execDetached(["xdg-open", r.path]); else pcGet.tell("Couldn't get " + pcGet.what, r && r.error ? r.error : pcGet.pc + " didn't answer. Check that it's on, then try again."); } }
+        function tell(a, b) { Quickshell.execDetached(["notify-send", "-a", "Hearth", a, b]); }
+    }
+    function fromPc(x) {
+        const name = x.value.replace(/^.*\//, "");
+        if (x.type === "pcfolder") { pcGet.tell(name + " is on " + x.pc, "It's a folder: " + x.value); return; }
+        if (pcGet.running) { pcGet.tell("Still getting " + pcGet.what, "Try " + name + " again in a moment."); return; }
+        pcGet.pc = x.pc; pcGet.what = name;
+        pcGet.command = ["python3", menuHelper, "pc-get", x.pcId, x.value];
+        pcGet.running = true;
+        pcGet.tell("Getting " + name + " from " + x.pc, "It opens when it's here, in Downloads › Hearth Link.");
     }
     Process {
         id: filesProc
@@ -362,6 +395,7 @@ PanelWindow {
         else if (x.type === "url") Quickshell.execDetached(["xdg-open", x.value]);
         else if (x.type === "command") Quickshell.execDetached(["python3", root.searchHelper, "run", x.terminal ? "--terminal" : "--plain", x.value]);
         else if (x.type === "file") { if (x.dir) openFolder(x.value); else openFile(x.value); return; }
+        else if (x.type === "pcfile" || x.type === "pcfolder") fromPc(x);
         else if (x.type === "window") { if (typeof root.activateWindow === "function") root.activateWindow(x.value); }
         shown = false;
     }
@@ -375,6 +409,7 @@ PanelWindow {
         if (f === "all") out.answers = answersFor(raw);
         // A command (">…") is only a command.
         if (out.answers.length && out.answers[0].plugin === "commands") { out.best = { kind: "answer", item: out.answers[0] }; return out; }
+        out.pcs = style === "spot" && (f === "all" || f === "files") && pcQuery === (raw || "").trim() ? pcAnswers.slice(0, f === "all" ? 4 : 24) : [];
         // Ranked (menu-search.js): exact and starting names first, then words, initials, the program's own name,
         // Windows' names (explorer, cmd, notepad…), one typo, and what you open often a little higher.
         const sa = a => Score.appScore(q, a, root.uses), sg = g => Score.itemScore(q, g.title, g.source || ""), sp = p => Score.itemScore(q, p.name, p.words);
@@ -403,6 +438,7 @@ PanelWindow {
         for (const g of r.games) if (g !== skip) rows.push({ kind: "game", item: g, group: "Games" });
         for (const p of r.pages) if (p !== skip) rows.push({ kind: "page", item: p, group: "Settings" });
         for (const f of r.files) if (f !== skip) rows.push({ kind: "file", item: f, group: "Files" });
+        for (const x of (r.pcs || [])) rows.push({ kind: "answer", item: x, group: x.group });
         for (const x of (r.answers || [])) if (x !== skip && (x.plugin === "recent" || x.plugin === "emoji")) rows.push({ kind: "answer", item: x, group: x.group });
         return rows;
     }

@@ -61,7 +61,7 @@ Release: later
 - [x] Its lock screen — hosts/linux/desktop/shell/LockBlocks.qml: "themeSets: [\"windows11\""
 
 ## 6. GNOME (gnome-1-overview, gnome-2-settings)
-- [ ] Black top bar: the desktops pill, date and time in the middle, the status pill
+- [x] Black top bar: the desktops pill, date and time in the middle, the status pill — hosts/linux/desktop/theme/palettes.json: "\"fill\": \"#000000\""
 - [x] Overview: Type to search, the desktop shrunk with each window and its app's icon, the desktops at the sides, the dash with the app grid button — hosts/linux/desktop/shell/Overview.qml: "readonly property bool gnome: Settings.theme === \"gnome\""
 - [ ] Files and every app with header bars: only a round close button
 - [ ] Settings: the sidebar, Appearance with Default and Dark, accent colors, backgrounds
@@ -84,7 +84,7 @@ Release: later
 
 ## 8. Android style (hearth-workspace 2026-12-25-mantel-rise, Soft1-10)
 - [x] Its own checklist, from the ten Soft boards, before it's built — docs/mockups/checklists/android-style.md: "Android style"
-- [ ] The credit and license of github.com/P3DROVFX/ii-p3drovfx (GPL-3.0) with any of its code
+- [x] The credit and license of github.com/P3DROVFX/ii-p3drovfx (GPL-3.0) with any of its code — hosts/hearth-layout/src/theme.rs: "After ii-p3drovfx by P3DROVFX"
 
 ## 9. Editing it like that desktop (approved Dec 26, 12:05 AM: "Ok")
 Windows 11 style (windows11-3-yours)
@@ -94,7 +94,7 @@ Windows 11 style (windows11-3-yours)
 Mac style (mac-3-yours)
 - [x] Widgets on the desktop with a minus on each while editing, and where one would land — hosts/linux/desktop/shell/MacEdit.qml: "Drop it here"
 - [x] The widget gallery: search, kinds, drag one onto the desktop, Done — hosts/linux/desktop/shell/MacEdit.qml: "Drag a widget onto the desktop"
-- [ ] Edit the control panel in place: Add a control, Done
+- [x] Edit the control panel in place: Add a control, Done — hosts/linux/desktop/shell/QuickThemed.qml: "Add a control"
 - [x] The dock's right-click menu: Keep in the dock, Open when I sign in, Turn off growing, Hide by itself, Where it sits, Dock settings — hosts/linux/desktop/shell/ThemeMenus.qml: "Where it sits"
 GNOME (gnome-3-yours)
 - [x] Tweaks: Fonts, Appearance (cursor, icons, older apps), Sound, Mouse and touchpad, Keyboard, Windows, Window title bars (minimize, maximize, side), Startup apps — hosts/linux/desktop/shell/GnomeTools.qml: "Startup apps"

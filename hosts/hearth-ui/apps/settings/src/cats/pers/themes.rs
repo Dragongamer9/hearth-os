@@ -277,6 +277,9 @@ fn side<'a>(p: &Pal, st: &Th, v: &Value) -> E<'a> {
         sz(12.5),
         p.muted,
     ));
+    if let Some(by) = v["credit"].as_str().filter(|s| !s.is_empty()) {
+        c = c.push(t(by.to_string(), sz(11.5), p.muted));
+    }
     container(c).padding(18.0).width(Length::Fixed(sz(320.0) + 36.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.line, 1.0)))).into()
 }
 

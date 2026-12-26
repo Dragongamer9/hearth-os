@@ -96,6 +96,52 @@ class OwnPages(unittest.TestCase):
             self.assertEqual(said, {True: False, False: True})
 
 
+class OtherPcs(unittest.TestCase):
+    """The Mac style's search over your own other PCs (hearth-appmenu pc-files, pc-get), with a pretend Hearth Link."""
+    def run_it(self, *args, on=0):
+        with tempfile.TemporaryDirectory() as d:
+            link = pathlib.Path(d, 'hearth-link')
+            link.write_text("""#!/usr/bin/env python3
+import json, sys
+a = sys.argv[1:]
+open(%r, 'a').write(json.dumps(a) + '\\n')
+if a[:2] == ['call', 'status']:
+    print(json.dumps({'peers': [
+        {'id': 'one', 'name': 'chris-hearth', 'online': True, 'relation': 'mine', 'kind': 'desktop'},
+        {'id': 'off', 'name': 'laptop', 'online': False, 'relation': 'mine'},
+        {'id': 'dad', 'name': 'dad', 'online': True, 'relation': 'family'},
+        {'id': 'tab', 'name': 'tablet', 'online': True, 'relation': 'mine', 'kind': 'android'}]}))
+elif a[0] == 'id': print('me')
+elif a[0] == 'on' and 'files' in a: print(json.dumps([{'name': 'iron-gate.glb', 'path': '/home/c/Forge/iron-gate.glb', 'folder': 'Forge', 'dir': False}, 'junk']))
+elif %d: print(json.dumps({'error': 'No room left on that PC'})); sys.exit(1)
+else: print(json.dumps({'id': 1, 'saved': 'iron-gate (2).glb'}))
+""" % (d + '/asked', on))
+            link.chmod(0o755)
+            env = {**os.environ, 'HOME': d, 'HEARTH_LINK_BIN': str(link)}
+            r = subprocess.run([sys.executable, '-B', str(SHELL / 'hearth-appmenu'), *args], env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            f = pathlib.Path(d, 'asked')
+            return json.loads(r.stdout), [json.loads(l) for l in f.read_text().splitlines()] if f.exists() else [], d
+
+    def test_only_your_own_pcs_that_are_on_are_asked(self):
+        got, asked, _ = self.run_it('pc-files', 'iron')
+        self.assertEqual([(h['name'], h['pc'], h['pcId']) for h in got], [('iron-gate.glb', 'chris-hearth', 'one')])
+        self.assertEqual([a[1] for a in asked if a[0] == 'on'], ['one'], 'never the family, never one that is off')
+        self.assertEqual(self.run_it('pc-files', 'ir')[:2], ([], []), 'nobody is asked for two letters')
+
+    def test_opening_one_has_that_pc_send_it(self):
+        got, asked, d = self.run_it('pc-get', 'one', '/home/c/Forge/iron-gate.glb')
+        self.assertEqual(got, {'path': d + '/Downloads/Hearth Link/iron-gate (2).glb'})
+        sent = [a for a in asked if a[0] == 'on'][0]
+        self.assertEqual(json.loads(sent[-1]), {'peer': 'me', 'path': '/home/c/Forge/iron-gate.glb', 'wait': True})
+        self.assertEqual(self.run_it('pc-get', 'one', '/x', on=1)[0], {'error': 'No room left on that PC'})
+
+    def test_the_search_shows_them_under_their_pcs_name(self):
+        q = (SHELL / 'Launcher.qml').read_text()
+        self.assertIn('group: "On " + h.pc', q)
+        self.assertIn('style === "spot" && fileQuery.length >= 3', q)
+
+
 class Sets(unittest.TestCase):
     def test_kdes_color_sets_can_be_read(self):
         subs = PAL['_plasma']['subThemes']
