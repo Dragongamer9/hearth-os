@@ -117,7 +117,8 @@ def words():
     for i, o in enumerate(objs):
         at.append(len(body))
         body += '%d 0 obj\n%s\nendobj\n' % (i + 1, o)
-    body += 'xref\n0 6\n0000000000 65535 f \n' + ''.join('%010d 00000 n \n' % a for a in at) + 'trailer << /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % body.index('xref\n0')
+    start = len(body)
+    body += 'xref\n0 6\n0000000000 65535 f \n' + ''.join('%010d 00000 n \n' % a for a in at) + 'trailer << /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % start
     pdf = put('almanac.pdf', body)
     code, out = run(['pdftotext', '-l', '20', '-enc', 'UTF-8', pdf, '-'])
     check('a PDF is found by its words', 'hearthside almanac' in out, out)
@@ -148,7 +149,9 @@ def files():
     put('repo/new', 'x')
     r = helper('hearth-files', 'git-status', g, env=env)
     check("Files' Git marks", r.get('status') == {'same': 'clean', 'changed': 'modified', 'new': 'untracked'}, str(r) + out)
-    code, out = run(['git', 'ls-remote', '--heads', 'https://github.com/octocat/Hello-World', 'master'], timeout=60)
+    ask = lambda: run(['git', 'ls-remote', '--heads', 'https://github.com/octocat/Hello-World', 'master'], timeout=60)
+    until(lambda: ask()[0] == 0, 40)   # (the network may still be coming up)
+    code, out = ask()
     check('git talks https', code == 0 and 'refs/heads/master' in out, out)
 
 
@@ -201,7 +204,7 @@ def sharing():
     for d in (home, home + '/Shared', home + '/Shared/hello.txt'):
         os.chown(d, 1000, 1000)
     me = {'PKEXEC_UID': '1000'}
-    share = {'shares': [{'id': 's1', 'name': 'Shared', 'path': home + '/Shared', 'write': True, 'on': True}]}
+    share = {'shares': [{'id': 'a1b2c3d4e5f6', 'name': 'Shared', 'path': home + '/Shared', 'write': True, 'on': True}]}
     code, out = run(['python3', ADMIN + 'hearth-home-server-helper', 'apply'], input=json.dumps(share), env=me, timeout=120)
     r = last(out)
     check('a folder is shared', r.get('ok') is True and r.get('samba') == 'on', out)
@@ -401,16 +404,13 @@ def hardware():
     check("no screen on a cable here, said", r.get('screens') == [] and (r.get('why') or r.get('_said')), r)
     code, out = run(['cec-ctl', '--playback', '--to', '0', '--standby'])
     check('no HDMI-CEC here, said', code == 1 and 'HDMI-CEC' in out, out)
-    r = helper('hearth-info', 'graphics')
-    s = json.dumps(r)
-    check('Device info says which OpenGL draws', 'Mesa' in s or 'llvmpipe' in s, s)
     code, out = run(['vainfo', '--display', 'drm'], timeout=20)
     check('vainfo starts', 'error while loading' not in out and ('vainfo' in out or 'libva' in out), out)
     code, out = run(['python3', ADMIN + 'hearth-hwset', 'memory-info'])
     check('the memory slots are read', isinstance(last(out).get('slots'), int) and last(out)['slots'] >= 1 and last(out)['used'] >= 1, out + run(['dmidecode', '-t', 'memory'])[1][:300])
     card = next((n for n in sorted(os.listdir('/sys/class/net')) if os.path.exists('/sys/class/net/%s/device' % n)), '')
     code, out = run(['ethtool', card])
-    check('a network card says how it can be woken', 'Supports Wake-on:' in out or 'not supported' in out, card + ' ' + out)
+    check('a network card says how it can be woken', 'Supports Wake-on:' in out or 'not supported' in out.lower(), card + ' ' + out)
     p = subprocess.Popen(['sleep', '60'])
     code, out = run(['gcore', '-o', T + '/sleep.dmp', str(p.pid)])
     f = T + '/sleep.dmp.%d' % p.pid

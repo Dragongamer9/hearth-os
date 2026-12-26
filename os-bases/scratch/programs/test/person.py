@@ -108,12 +108,16 @@ t = pc.run('usbguard block-device ' + (keys.get('guard') or {}).get('id', '0'))
 check('a keyboard can\'t be blocked, not even by root', t[1] != 0 and 'locked out' in t[0], t)
 log = me('python3 %shearth-usbdev allow %s always; echo "ended $?"' % (SHELL, (stick.get('guard') or {}).get('id', '0')), wait=False)
 time.sleep(5)
+pc.picture('hearth-scratch-programs-allow')
 if 'ended' not in pc.run('cat ' + log)[0]:
     pc.type(PASSWORD)
     pc.key('ret')
 check('allowed always, it opens again', pc.until('grep -q "ended 0" ' + log, 20) and pc.until('ls /dev/sd?1', 20), pc.run('cat ' + log)[0])
 time.sleep(4)
 pc.key('esc')
+
+r = said(me('python3 %shearth-info graphics' % SHELL)[0])
+check('Device info says which OpenGL draws', any(k in json.dumps(r) for k in ('Mesa', 'llvmpipe', 'virgl')) and 'mesa-utils' not in json.dumps(r), str(r) + me('eglinfo -B')[0][-600:])
 
 # ---------------------------------------------------------------- a folder shared from Files
 log = me('mkdir -p ~/Documents/Recipes; echo soup > ~/Documents/Recipes/soup.txt; python3 %shearth-files share ~/Documents/Recipes on; echo "ended $?"' % SHELL, wait=False)
@@ -137,18 +141,18 @@ t = me('HEARTH_READER_LOG=%s python3 %shearth-access screen-reader on; sleep 6; 
 check('the screen reader turns on, the way Settings does it', t[1] == 0 and '"screenReader": true' in t[0], t)
 check('it says so', pc.until('grep -q "Screen reader on" ' + READ, 15), pc.run('cat %s; ls -la /run/user/1000' % READ)[0])
 if os.environ.get('QT_READ', '1') == '1':
-    pc.key('meta_l')
-    time.sleep(3)
-    for k in ('n', 'o', 't'):
-        pc.key(k)
-    time.sleep(2)
-    pc.key('down', wait=1.5)
-    pc.key('down', wait=1.5)
+    ipc = 'quickshell ipc -p /usr/share/nimbus/desktop/shell call '
+    me(ipc + 'devicewatch drive /dev/nothing "HOLIDAY PICTURES"')
+    check('a question on the screen is read out', pc.until('grep -q "HOLIDAY PICTURES is plugged in" ' + READ, 10), pc.run('cat ' + READ)[0])
     pc.picture('hearth-scratch-programs-reader')
-    heard = pc.run('cat ' + READ)[0]
-    say('it said: ' + ' | '.join(heard.splitlines())[:900])
-    check('Mantel\'s app menu is read out', len([x for x in heard.splitlines() if x.strip()]) > 2, heard)
+    pc.key('left')
+    check('and the button that is picked', pc.until('grep -q ", button" ' + READ, 8), pc.run('cat ' + READ)[0])
     pc.key('esc')
+    pc.key('meta_l')
+    time.sleep(4)
+    pc.picture('hearth-scratch-programs-menu')
+    pc.key('esc')
+    say('it said: ' + ' | '.join(pc.run('cat ' + READ)[0].splitlines())[:900])
 else:
     say('NOT TRIED: what it hears of Mantel (this system\'s Qt was made without that)')
 busy = pc.run('p=$(pgrep -x orca | head -1); a=$(awk "{print \\$14+\\$15}" /proc/$p/stat); sleep 10; b=$(awk "{print \\$14+\\$15}" /proc/$p/stat); echo $((b - a)); awk "/VmRSS/{print \\$2}" /proc/$p/status')[0].split()

@@ -34,6 +34,7 @@ rm -rf "$root/usr/lib/samba"; cp -a "$sys/usr/lib/samba" "$root/usr/lib/"; mkdir
 for b in samba-dcerpcd rpcd_classic rpcd_epmapper rpcd_winreg; do install -m755 "$sys/usr/libexec/samba/$b" "$root/usr/libexec/samba/$b"; done
 if [ -d "$root/usr/lib/samba/vfs" ]; then for f in "$root"/usr/lib/samba/vfs/*.so; do case "$(basename "$f" .so)" in recycle|full_audit|acl_xattr|streams_xattr|fruit|catia|btrfs|dirsort) ;; *) rm -f "$f" ;; esac; done; fi
 find "$root/usr/lib/samba" "$root/usr/libexec/samba" -type f -exec "$pr_strip" --strip-unneeded {} + 2>/dev/null || true
+[ -f "$root/etc/samba/smb.conf" ] || printf '# Samba, for Hearth'"'"'s shared folders: they are in files of their own, added at the end when one is shared.\n[global]\n   workgroup = WORKGROUP\n' > "$root/etc/samba/smb.conf"
 install -m644 "$pr/data/smbd.service" "$pr/data/hearth-share-name.service" "$root/usr/lib/systemd/system/"
 printf 'd /var/lib/samba 0755 root root -\nd /var/lib/samba/private 0700 root root -\nd /var/cache/samba 0755 root root -\nd /var/log/samba 0750 root root -\nd /run/samba 0755 root root -\n' > "$root/usr/lib/tmpfiles.d/hearth-samba.conf"
 # Letters as older Windows programs and files have them (glibc's converters for Europe's; Samba wants CP850).
@@ -48,6 +49,8 @@ find "$root/usr/lib/gvfs" -name '*.a' -delete; "$pr_strip" --strip-unneeded "$ro
 cp "$sys"/usr/share/dbus-1/services/org.gtk.vfs.* "$root/usr/share/dbus-1/services/"
 [ -f "$root/usr/lib/gio/modules/libgvfsdbus.so" ] || { echo "error: GVfs's part for programs isn't in (50-apps copies the modules)"; exit 1; }
 install -m755 "$sys/usr/bin/wsdd" "$root/usr/libexec/hearth/wsdd.py"; install -m755 "$pr/data/wsdd" "$root/bin/wsdd"
+# Closing a vault, an AppImage or a shared folder (fusermount3) reads what's open here.
+[ -e "$root/etc/mtab" ] || ln -s ../proc/self/mounts "$root/etc/mtab"
 pr_size "other PCs' folders, phones (GVfs)"
 
 # --- fingerprints: fprintd, started by the message bus when asked. Never the only way in (docs/FINGERPRINT.md): off for everybody until
@@ -73,6 +76,9 @@ pr_size "fingerprints"
 pr_bin tesseract pdftotext pdftoppm git gocryptfs eject vainfo wayland-info glxinfo eglinfo parted
 [ "$(readlink -f "$sys/usr/bin/pdftotext")" ] && mkdir -p "$root/usr/share/tessdata"
 [ -d "$sys/usr/share/tessdata/configs" ] && cp -a "$sys/usr/share/tessdata/configs" "$sys/usr/share/tessdata/tessconfigs" "$root/usr/share/tessdata/"
+# (made with CMake it looks for its data in the folder it's started from)
+mkdir -p "$root/usr/libexec/hearth"; if [ -e "$root/bin/tesseract" ]; then mv "$root/bin/tesseract" "$root/usr/libexec/hearth/tesseract"
+  printf '#!/bin/sh\n# Reads the words in a picture, with its data from /usr/share/tessdata.\nexport TESSDATA_PREFIX="${TESSDATA_PREFIX:-/usr/share/tessdata}"\nexec /usr/libexec/hearth/tesseract "$@"\n' > "$root/bin/tesseract"; chmod 755 "$root/bin/tesseract"; fi
 svc_get https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/eng.traineddata 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2 eng.traineddata
 cp "$out/downloads/eng.traineddata" "$root/usr/share/tessdata/"
 pr_size "reading pictures"
@@ -93,7 +99,7 @@ pr_size "the voice"
 # --- hibernating: not offered, and why (programs/README.md)
 install -m644 "$pr/data/sleep.conf" "$root/etc/elogind/sleep.conf"; install -m644 "$pr/data/no-hibernate" "$root/usr/share/nimbus/no-hibernate"
 # What this part's libraries need and what isn't needed any more is said here, not found out by somebody.
-pr_miss=""; for f in "$root"/bin/{smbd,git,tesseract,pdftotext,fprintd-list,vainfo,wayland-info,espeak-ng} "$root"/usr/libexec/{fprintd,gvfsd,gvfsd-smb,gvfsd-mtp}; do
+pr_miss=""; for f in "$root"/usr/libexec/hearth/tesseract "$root"/bin/{smbd,git,pdftotext,fprintd-list,vainfo,wayland-info,espeak-ng} "$root"/usr/libexec/{fprintd,gvfsd,gvfsd-smb,gvfsd-mtp}; do
   [ -e "$f" ] || continue; for l in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do [ -e "$root/usr/lib/$l" ] || [ -e "$root/usr/lib/samba/$l" ] || [ -e "$root/usr/lib/gvfs/$l" ] || pr_miss+=" $l ($(basename "$f"))"; done; done
 [ -z "$pr_miss" ] || { echo "error: libraries that aren't there:$pr_miss"; exit 1; }
 mkdir -p "$root/usr/share/hearth/checks" && cp "$pr"/test/*.py "$root/usr/share/hearth/checks/" 2>/dev/null || true
