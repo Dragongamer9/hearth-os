@@ -1,0 +1,8 @@
+hearth-settings: layout hearth put in place (undo: /tmp/home-qml-hearth/.config/nimbus/layouts/undo.json)
+Hearth is in place. Undo: hearth-layout undo
+rise menu: Mantel's own
+rise: {"open":true,"swell":"","up":744,"colors":{"f1":"#ffd166","p":"#ff8a3d","f3":"#e5483b","op":"#2a1206","pc":"#4a3226","s":"#241712","k":"#0d0806","t":"#ffd166","tc":"#5a3a1c","tx":"#f8efe6","dim":"#d3bfae","f2":"#ff8a3d"},"wall":"builtin:rise-dusk"}
+routines: {"shown":true,"ready":true,"broken":false,"n":5,"on":4,"running":[],"quiet":false,"log":[{"at":1798276020122,"id":"r1","name":"Foot opens","what":"Put back how it was","ok":true},{"at":1798276015101,"id":"r1","name":"Foot opens","what":"Quiet on","ok":true}],"editing":{"id":"","name":"","on":true,"when":{"k":"unplugged"},"then":[{"k":"bright","v":50},{"k":"power","v":"balanced"},{"k":"waitwifi"}],"back":true},"problem":""}
+android menu: Mantel's own
+rise: {"open":true,"swell":"","up":744,"colors":{"p":"#ffb598","op":"#451405","pc":"#8a3c25","s":"#3a1c22","k":"#1c0b10","t":"#cfbcff","tc":"#54428f","tx":"#fff1ec","dim":"#e6c7be","f1":"#ffb598","f2":"#ffb598","f3":"#ffb598"},"wall":"builtin:rise-dusk"}
+routines: {"shown":true,"ready":true,"broken":false,"n":5,"on":4,"running":[],"quiet":false,"log":[{"at":1798276138970,"id":"r1","name":"Foot opens","what":"Put back how it was","ok":true},{"at":1798276133943,"id":"r1","name":"Foot opens","what":"Quiet on","ok":true},{"at":1798276020122,"id":"r1","name":"Foot opens","what":"Put back how it was","ok":true}],"editing":{"id":"","name":"","on":true,"when":{"k":"unplugged"},"then":[{"k":"bright","v":50},{"k":"power","v":"balanced"},{"k":"waitwifi"}],"back":true},"problem":""}
