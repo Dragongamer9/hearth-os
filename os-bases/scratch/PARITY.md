@@ -47,7 +47,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | A handheld's microSD card in Steam by itself | not tried | hearth-drives opens it and tells Steam, once Steam runs; being proven on hearth/scratch-steam-2 |
 | Nvidia's own driver | works | on a pretended card only: `tests.d/63-nvidia.sh` |
 | Recording and sharing the screen with an Nvidia card's encoder | not tried | FFmpeg and GStreamer have it now (`checks.d/58-programs.sh`), and x264 for a PC without one; only a real card can show it |
-| Instant replay (gpu-screen-recorder) | missing | Recorder says so |
+| Instant replay (gpu-screen-recorder) | not tried | the version Debian's edition has is here and starts (`checks.d/58-programs.sh`); recording takes a real card |
 | Playing on another device (PC Remote Play's host) | not tried | the encoders and pieces it needs are here now; the app is on hearth/scratch-store. Sunshine isn't here |
 | Remote desktop (VNC) | missing | its service is on hearth/scratch-store |
 | Send to TV, Hearth Link, sync | not tried | its program and service are here; no two devices were tried together |
@@ -59,7 +59,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Bluetooth: headphones, controllers, files | works | a pretend card: `checks.d/20-services.sh`. No AAC sound (its license) |
 | Sound: speakers, microphone, per app | works | `checks.d/23-services-sound.sh` |
 | Printing | works | printers that need no driver, on the network or a cable: `checks.d/24-services-printing.sh`, `checks.d/58-programs.sh` |
-| Older scanners that need a driver of their own | missing | SANE's drivers aren't here; the page says so |
+| Older scanners that need a driver of their own | works | SANE's 85 drivers, 1,361 kinds of scanner; tried with SANE's own pretend one: `checks.d/58-programs.sh` |
 | Printers that need their maker's driver | missing | Debian's edition has none built in either, but a person can add one there with a `.deb`; here nothing can be added |
 | Scanning | works | `checks.d/58-programs.sh` |
 | Home server, server mode, AI engines | missing | its services and Podman are on hearth/scratch-store |
@@ -69,7 +69,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Hibernating | not needed | would risk the data partition: `programs/README.md` |
 | Brightness, night light, screens and scale | works | `tests.d/32-qt-desktop.sh`; a screen over its cable: only a real one can show |
 | Screen colour profiles (ICC) | not needed | Mantel's window manager never used them on Debian either; the page says colord isn't there |
-| OpenCL | missing | Info center says so; few apps want it |
+| OpenCL | not needed | Debian's edition doesn't have it either; Info center says so. Flatpak apps bring their own |
 | Fingerprints | works | a pretend reader: `checks.d/58-programs.sh` |
 | Saved passwords | works | `checks.d/55-keyring.sh` |
 | The screen reader | differently | Hearth's own, small: `tests.d/58-programs.sh`. Settings, Files and the Store say nothing to it (nor to Orca on Debian) |
@@ -84,7 +84,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Remap | works | a pretend controller's button types a key; off until it's turned on: `checks.d/58-programs.sh` |
 | Mouse | not tried | its helper starts when it's asked (`checks.d/58-programs.sh`); no gaming mouse was there |
 | Lights | missing | OpenRGB can come from Flathub. Lights on a cable inside the PC could work; USB ones need a right that would open keyboards to every program: the owner's decision |
-| Tuning the graphics card (LACT) | missing | the page doesn't show |
+| Tuning the graphics card (LACT) | not tried | its helper is here, off until it's used, and answers the page (`checks.d/58-programs.sh`); no card was there to tune |
 | Firmware updates | missing | on hearth/scratch-firmware |
 | Send logs | works | `tests.d/64-send-logs.sh` |
 | `ssh`, `rsync` in the terminal, `nano`, a phone's files by sshfs | works | `checks.d/58-programs.sh`; `sshd` isn't here, so nobody gets in that way |

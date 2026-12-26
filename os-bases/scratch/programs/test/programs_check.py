@@ -528,7 +528,7 @@ def more():
     lic = '/usr/share/licenses/'
     said = open(lic + 'LIST.txt').read() if os.path.exists(lic + 'LIST.txt') else ''
     check('every part has its license to read, in a list', all(re.search(r'^%s +\S+ +%s' % (re.escape(n), l), said, re.M) and os.listdir(lic + n) for n, l in (('ffmpeg', 'GPL-3.0'), ('x264', 'GPL-2.0'), ('linux', 'GPL-2.0'), ('qtbase', 'LGPL-3.0'), ('nvidia', 'LicenseRef'))) and len(os.listdir(lic + 'rust')) > 900, said[:300])
-    code, out = run(['gpu-screen-recorder', '--version'])
+    code, out = person('gpu-screen-recorder --version')   # (never as root: it says so)
     code2, out2 = run(['sh', '-c', 'ldd /bin/gpu-screen-recorder /bin/gsr-kms-server | grep "not found"'])
     check("Recorder's own recorder starts (instant replay)", code == 0 and re.search(r'\d+\.\d+', out) and code2 != 0, out + out2)
     # (what PC Remote Play and Recorder put together; a card's own encoders show up only where such a card is)
