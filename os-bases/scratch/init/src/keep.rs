@@ -1,10 +1,14 @@
 //! Other systems' drives, kept as they are.
 //!
-//! **From the USB stick** (`hearth/installer` on its EFI partition): every drive the PC has is locked read-only by the kernel
-//! (BLKROSET) before anything else runs, one that shows up late too, and stays so until the PC is turned off: nothing can open it
-//! for writing, root neither. Only a USB drive plugged in once Hearth is on the screen can be written to. The installer unlocks the
-//! one drive the person picked, after they confirmed, while it's installing on it. The PC's start-up list (UEFI variables) is
-//! read-only too, until the installer adds Hearth to it.
+//! **From the USB stick** (hearth-boot says so on the start line, `hearth.stick=1`): every drive but the stick itself is locked read-only
+//! by the kernel (BLKROSET) before anything else runs, and stays so until the PC is turned off. One that shows up later is locked
+//! before it's opened, a USB drive as well: whether it was just plugged in, was slow to start up, or came back after a sleep can't
+//! be told for sure. When a drive can't be locked at the start, Hearth doesn't start (early.rs). The lock stops writing to the drive's
+//! device file (root's too), erasing it, and opening it for writing. It does not stop what goes to a drive another way (starting
+//! swap or device-mapper on it, a maker's own commands): nothing in Hearth does those.
+//! The installer unlocks the one drive the person picked, after they confirmed, while it's installing on it. The PC's start-up
+//! list (UEFI variables) is read-only too, until the installer adds Hearth to it, and the kernel keeps nothing in the PC's memory
+//! when it crashes (disk.sh's start line).
 //!
 //! **Always**: a drive is opened writable only when it was closed properly. Windows asleep (Fast Startup is that too), a journal
 //! that still has to be played back (another Linux that's asleep, or crashed), or another system's own drive: it's opened
@@ -44,15 +48,52 @@ pub fn from_stick() -> bool {
     Path::new(FROM_STICK).exists()
 }
 
-/// Written down once at the start, when the stick's EFI partition is open. When that can't be opened, a Hearth that runs from a
-/// USB drive counts as the stick.
-pub fn at_start(esp: &Path, esp_open: bool) -> bool {
-    let Some(ours) = slots::our_disk() else { return false };
-    if if esp_open { esp.join("hearth/installer").exists() } else { on_usb(&ours) } {
-        let _ = std::fs::write(FROM_STICK, format!("{ours}\n"));
-        return true;
+/// Does Hearth run from the stick? By the start line, the file on the stick's EFI partition, or (when that partition can't be opened)
+/// that it runs from a USB drive.
+pub fn is_stick(cmdline: &str, installer: bool, esp_open: bool, usb: bool) -> bool {
+    cmdline.split_whitespace().any(|w| w == "hearth.stick=1" || w == "hearth.installer=1") || installer || (!esp_open && usb)
+}
+
+/// Once, at the start: writes down that Hearth runs from the stick, and locks the PC's drives. None: it doesn't run from it. An error:
+/// it does, and they can't all be locked, so nothing more may start.
+pub fn at_start(esp: &Path, esp_open: bool) -> Option<Result<Vec<String>, String>> {
+    let ours = slots::our_disk();
+    let cmdline = read("/proc/cmdline");
+    if !is_stick(&cmdline, esp.join("hearth/installer").exists(), esp_open, ours.as_deref().is_some_and(on_usb)) {
+        return None;
     }
-    false
+    let Some(ours) = ours else { return Some(Err("the drive Hearth itself runs from can't be told from the others".into())) };
+    if let Err(e) = std::fs::write(FROM_STICK, format!("{ours}\n")) {
+        return Some(Err(format!("that it runs from the stick can't be written down ({e})")));
+    }
+    let mut said = Vec::new();
+    // (a drive can be busy for a moment as it starts up)
+    for n in 0..4 {
+        said.extend(lock_others());
+        let open = left_open(&ours);
+        if open.is_empty() && !cmdline.contains("hearth.test.lockfails=1") {
+            return Some(Ok(said));
+        }
+        if n == 3 {
+            return Some(Err(format!("a drive can't be locked ({})", open.join(", "))));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    None
+}
+
+/// The drives that should be locked and aren't.
+fn left_open(ours: &str) -> Vec<String> {
+    disks().into_iter().filter(|d| to_lock(d, ours, "") && sys(d, "ro") != "1").collect()
+}
+
+/// The drives there are. (A card reader without a card has no size; one hidden by the kernel is another way to a drive that's listed
+/// too, and has no device file.)
+fn disks() -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir("/sys/block").into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    v.retain(|d| !matches!(sys(d, "size").as_str(), "" | "0") && sys(d, "hidden") != "1");
+    v.sort();
+    v
 }
 
 /// The disk a partition is on (a disk is its own).
@@ -75,10 +116,10 @@ pub fn locked(name: &str) -> bool {
     from_stick() && read(LOCKED).lines().any(|x| x == l)
 }
 
-/// Must this disk be locked? `up`: Hearth is on the screen already, so a USB drive that shows up was plugged in to be used.
-pub fn to_lock(disk: &str, ours: &str, usb: bool, up: bool, installing: &str) -> bool {
+/// Must this disk be locked?
+pub fn to_lock(disk: &str, ours: &str, installing: &str) -> bool {
     let not_a_drive = ["loop", "ram", "zram", "sr", "fd", "nbd"].iter().any(|p| disk.starts_with(p));
-    !(not_a_drive || disk == ours || (!installing.is_empty() && disk == installing) || (usb && up))
+    !(not_a_drive || disk == ours || (!installing.is_empty() && disk == installing))
 }
 
 fn set_ro(disk: &str, on: bool) -> std::io::Result<()> {
@@ -95,19 +136,17 @@ pub fn lock_others() -> Vec<String> {
         return Vec::new();
     }
     let Some(ours) = slots::our_disk() else { return Vec::new() };
-    let (up, installing) = (Path::new("/run/hearth/started-ok").exists(), read(crate::install::BUSY));
+    let installing = read(crate::install::BUSY);
     let (mut list, mut said) = (read(LOCKED), Vec::new());
     let before = list.clone();
-    let mut disks: Vec<String> = std::fs::read_dir("/sys/block").into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-    disks.sort();
-    for d in disks {
-        // (a card reader without a card has no size; one that's read-only by itself isn't ours to unlock later)
-        if !to_lock(&d, &ours, on_usb(&d), up, &installing) || matches!(sys(&d, "size").as_str(), "" | "0") || sys(&d, "ro") == "1" {
+    for d in disks() {
+        // (one that's read-only by itself isn't ours to unlock later)
+        if !to_lock(&d, &ours, &installing) || sys(&d, "ro") == "1" {
             continue;
         }
         match set_ro(&d, true) {
             Ok(()) => {
-                said.push(format!("LOCKED: {d} is this PC's own: nothing is written to it while Hearth runs from the USB stick"));
+                said.push(format!("LOCKED: {d} isn't the stick Hearth runs from: nothing is written to it"));
                 let l = line(&d);
                 if !list.lines().any(|x| x == l) {
                     list.push_str(if list.is_empty() { "" } else { "\n" });
@@ -412,12 +451,11 @@ pub fn open(dev: &str, kind: &str, id: &str, at: &str, options: &str, asked: boo
     if from_stick() && !locked(name) {
         let disk = disk_of(name);
         let ours = slots::our_disk().unwrap_or_default();
-        let up = Path::new("/run/hearth/started-ok").exists();
         // Not locked yet, or it can't be: it isn't opened at all.
-        if to_lock(&disk, &ours, on_usb(&disk), up, "") && sys(&disk, "ro") != "1" {
+        if to_lock(&disk, &ours, "") && sys(&disk, "ro") != "1" {
             lock_others();
             if !locked(name) {
-                return Err("it's this PC's own drive and couldn't be locked: it stays closed while Hearth runs from the USB stick".into());
+                return Err("it couldn't be locked: it stays closed while Hearth runs from the USB stick".into());
             }
         }
     }
@@ -485,14 +523,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn everything_but_the_stick_and_what_is_plugged_in_later_is_locked() {
-        assert!(to_lock("nvme0n1", "sda", false, false, "") && to_lock("nvme0n1", "sda", false, true, ""));
-        assert!(to_lock("mmcblk0", "sda", false, true, "") && to_lock("md127", "sda", false, true, "") && to_lock("dm-0", "sda", false, true, ""));
-        assert!(!to_lock("sda", "sda", true, false, ""), "the stick itself");
-        assert!(to_lock("sdb", "sda", true, false, ""), "a USB drive that was there from the start may be the PC's");
-        assert!(!to_lock("sdb", "sda", true, true, ""), "one plugged in to be used");
-        assert!(!to_lock("nvme0n1", "sda", false, true, "nvme0n1") && to_lock("nvme1n1", "sda", false, true, "nvme0n1"), "only the one being installed on");
-        assert!(!to_lock("loop0", "sda", false, false, "") && !to_lock("zram0", "sda", false, false, ""));
+    fn everything_but_the_stick_is_locked() {
+        assert!(["nvme0n1", "mmcblk0", "md127", "dm-0", "sdb"].iter().all(|d| to_lock(d, "sda", "")));
+        assert!(!to_lock("sda", "sda", ""), "the stick itself");
+        assert!(!to_lock("nvme0n1", "sda", "nvme0n1") && to_lock("nvme1n1", "sda", "nvme0n1"), "only the one being installed on");
+        assert!(!to_lock("loop0", "sda", "") && !to_lock("zram0", "sda", ""));
+        assert!(is_stick("ro hearth.stick=1 quiet", false, true, false) && is_stick("ro", true, true, false) && is_stick("ro", false, false, true));
+        assert!(!is_stick("ro hearth.slot=a", false, true, true), "an installed Hearth on a USB drive is just that");
     }
 
     fn from(b: Vec<u8>) -> impl Fn(u64, usize) -> Option<Vec<u8>> {

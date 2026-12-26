@@ -130,7 +130,7 @@ fn main() {
             };
             let cat = drives::kind_of(dev);
             let name = if f.label.is_empty() { match cat { "sd" => "SD card", "usb" => "USB drive", "optical" => "CD/DVD", _ => "Drive" }.to_string() } else { f.label.clone() };
-            let key = format!("uuid:{}", f.id);
+            let key = drives::letter_key(&f.id, dev, &here);
             let had = letters.letter_of(&key);
             let (letter, _) = letters.assign(&key, &name, "", cat);
             let Some(letter) = letter else {
@@ -138,7 +138,7 @@ fn main() {
                 failed.push(dev.clone());
                 continue;
             };
-            match drives::attach(dev, &f, letter, &media, me.uid, me.gid) {
+            match drives::attach(dev, &f, &key, letter, &media, me.uid, me.gid) {
                 Ok(d) => {
                     let place = d.path.display().to_string();
                     changed |= letters.assign(&key, &name, &place, cat).1 || had.is_none();

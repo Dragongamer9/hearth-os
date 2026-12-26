@@ -39,8 +39,8 @@ def straight(ppm):
 
 
 class Pc:
-    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False):
-        """deaf: and nobody reads what's said there. typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
+    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False):
+        """plain: an ordinary screen that needs no driver of its own. deaf: and nobody reads what's said there. typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
         gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
         self.tag = tag
         self.inside = False
@@ -51,6 +51,8 @@ class Pc:
                 os.remove(f)
         accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
         card = ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci'] if gl else ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci']
+        if plain:
+            card = ['-display', 'none', '-vga', 'std']
         disks = [w for d in drives for w in ('-drive', 'file=%s,format=raw,if=virtio,discard=unmap' % d)]
         self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', str(memory), '-smp', '4'] + card + [
             '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci'] + (['-chardev', 'socket,id=con,path=con.sock,server=on,wait=off,logfile=console-%s.log' % tag, '-serial', 'chardev:con'] if deaf else ['-serial', 'stdio'] if typed else ['-serial', 'file:console-%s.log' % tag]) + [

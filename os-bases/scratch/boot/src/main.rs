@@ -497,7 +497,8 @@ fn main() -> Status {
         if done.contains(&name) || !is_entry(&name) {
             continue;
         }
-        match read_entry(&mut root, &name, more) {
+        // Every start from the stick says so: hearth-init then locks this PC's own drives, or doesn't start (init/src/keep.rs).
+        match read_entry(&mut root, &name, &format!("{more}{}", if installer { " hearth.stick=1" } else { "" })) {
             Ok(e) => {
                 if let Err(x) = start(&e, esp) {
                     println!("[hearth-boot] {x}");

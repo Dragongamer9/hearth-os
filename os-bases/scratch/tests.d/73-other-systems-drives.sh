@@ -2,8 +2,9 @@
 # The PC's own drives are never written to while Hearth is tried from the USB stick, and an installed Hearth never writes to one that
 # another system is asleep on or didn't close. A virtual PC's two drives hold an asleep Windows (hiberfil.sys), its D:, a Linux with an
 # ext4 journal and one with a Btrfs log to play back, a start-up partition, swap with a hibernation image, LVM, RAID and bcache:
-# every byte of both, and the PC's own settings (UEFI variables), are compared before and after starting, signing up, reading
-# everything, opening and closing by hand, Files, two sleeps, and turning off. Then installing on a third drive unlocks only that one.
+# every byte of both, of an outside USB drive, one that shows up late and one with another Hearth on it, and the PC's own settings (UEFI
+# variables), are compared before and after starting, signing up, reading everything, opening and closing by hand, Files, two
+# sleeps, plugging in, turning off, safe graphics, the power cut, a kernel crash, and a drive that can't be locked. Then installing on a third drive unlocks only that one.
 #   73-other-systems-drives.sh OUT
 set -euo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; from="$PWD"
@@ -47,17 +48,26 @@ sudo mdadm --wait /dev/md/pcraid 2>/dev/null || true; sudo mdadm --stop /dev/md/
 
 # ---- the two drives
 W=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7; L=0FC63DAF-8483-4772-8E79-3D69D8477DE4
-drive() { # IMAGE, then FILE:TYPE of each partition (each file goes once it's in)
+# (Two Windows drives can have the same number: one that was copied from another.)
+dd if="$w/windows" of="$w/dee" bs=1 skip=72 seek=72 count=8 conv=notrunc status=none
+drive() { # IMAGE, then FILE:TYPE of each partition
   local img="$1" p s=2048 n; shift; echo "label: gpt" > "$w/table"
   for p in "$@"; do n=$(($(stat -c %s "$w/${p%:*}") / 512)); echo "start=$s, size=$n, type=${p#*:}" >> "$w/table"; s=$((s + n)); done
-  truncate -s $(((s + 4096) * 512)) "$img"; sfdisk -q "$img" < "$w/table"; s=2048
+  truncate -s $(((s + 4096) * 512)) "$img"; [ -z "${BIG:-}" ] || truncate -s 9G "$img"; sfdisk -q "$img" < "$w/table"; s=2048
   for p in "$@"; do dd if="$w/${p%:*}" of="$img" bs=1M seek=$((s / 2048)) conv=notrunc,sparse status=none; s=$((s + $(stat -c %s "$w/${p%:*}") / 512)); done
 }
 truncate -s 16M "$w/msr"
-drive "$w/nvme.img" esp:C12A7328-F81F-11D2-BA4B-00A0C93EC93B msr:E3C9E316-0B5C-4DB8-817D-F92DF00215AE windows:$W btrfs:$L linux:$L swap:0657FD6D-A4AB-43C4-84E5-0933C84B4F4F lvm:E6D6D379-F507-44C2-A23C-238F2A3DF928 raid1:A19D880F-05FC-4D3B-A006-743F0F84911E bcache:$L
-drive "$w/sata.img" dee:$W games:$L shared:$W raid2:A19D880F-05FC-4D3B-A006-743F0F84911E
-sums() { sha256sum "$w/nvme.img" "$w/sata.img"; }
+# (9 GB each: the installer doesn't list smaller ones)
+BIG=1 drive "$w/nvme.img" esp:C12A7328-F81F-11D2-BA4B-00A0C93EC93B msr:E3C9E316-0B5C-4DB8-817D-F92DF00215AE windows:$W btrfs:$L linux:$L swap:0657FD6D-A4AB-43C4-84E5-0933C84B4F4F lvm:E6D6D379-F507-44C2-A23C-238F2A3DF928 raid1:A19D880F-05FC-4D3B-A006-743F0F84911E bcache:$L
+BIG=1 drive "$w/sata.img" dee:$W games:$L shared:$W raid2:A19D880F-05FC-4D3B-A006-743F0F84911E
+sums() { sha256sum "$w"/{nvme,sata,outside,hearth,hot}.img; }
 same() { sums > "$w/after"; diff "$w/before" "$w/after" || wrong "$1: the PC's own drives CHANGED"; echo "$1: every byte of the PC's own drives is what it was"; }
+# An outside USB drive, an NVMe drive that shows up late, and a drive with another Hearth from scratch on it, whose power was cut.
+one() { truncate -s 200M "$w/$1.img"; mkfs.ext4 -q -L "$2" "$w/$1.img"; sudo mount -o loop "$w/$1.img" "$at"; fill "$2"; sudo umount "$at"; }
+one outside OUTSIDE; one hot HOT
+truncate -s 100M "$w/hesp" "$w/hd"; mkfs.vfat -F 32 "$w/hesp" >/dev/null; mmd -i "$w/hesp" ::/hearth ::/EFI; printf 'good=a\n' > "$w/state"; mcopy -i "$w/hesp" "$w/state" ::/hearth/state; : > "$w/grow"; mcopy -i "$w/hesp" "$w/grow" ::/hearth/grow
+mkfs.ext4 -q -L HEARTH-DATA "$w/hd"; sudo mount -o loop "$w/hd" "$at"; fill "another Hearth"; echo x | sudo tee "$at/other-hearth" >/dev/null; sync -f "$at"; echo y | sudo dd of="$at/later" conv=fsync status=none; sudo cp --sparse=always "$w/hd" "$w/hdata"; sudo umount "$at"; sudo chown "$(id -u)" "$w/hdata"
+drive "$w/hearth.img" hesp:C12A7328-F81F-11D2-BA4B-00A0C93EC93B hdata:$L; sfdisk -q --part-label "$w/hearth.img" 1 HEARTH-ESP; sfdisk -q --part-label "$w/hearth.img" 2 HEARTH-DATA
 sums > "$w/before"; cp --sparse=always "$w/nvme.img" "$w/nvme-before.img"
 variables() { # the PC's settings, one a line (MTC is the firmware's own count of its starts)
   virt-fw-vars --input "$1" --output-json "$w/v.json" >/dev/null 2>&1; python3 - "$w/v.json" <<'PY'
@@ -76,6 +86,15 @@ timeout 1500 python3 "$here/session/own_drives.py" stick stick.img nvme.img sata
 same "tried from the USB stick"
 variables vars.fd.before > vars.1; variables vars.fd > vars.2; diff vars.1 vars.2 || wrong "the PC's settings (UEFI variables) CHANGED"
 echo "the PC's $(wc -l < vars.1) settings (UEFI variables) are what they were"
+more() { # MODE WHAT: another start from the stick, and nothing changed by it either
+  timeout 900 python3 "$here/session/own_drives.py" "$1" stick.img nvme.img sata.img vars.fd || fail=1
+  same "$2"; variables vars.fd > vars.3; diff vars.1 vars.3 || wrong "$2: the PC's settings (UEFI variables) CHANGED"
+}
+more safe "tried with safe graphics"
+more crash "the power cut, and a kernel crash"
+mcopy -n -i stick.img@@1M ::/hearth/a/cmdline line.was; echo "$(tr -d '\0\n' < line.was) hearth.test.lockfails=1" > line.new; mcopy -o -i stick.img@@1M line.new ::/hearth/a/cmdline
+more stopped "a drive that can't be locked"
+mcopy -o -i stick.img@@1M line.was ::/hearth/a/cmdline
 
 truncate -s 40G target.img
 timeout 1500 python3 "$here/session/own_drives.py" install stick.img nvme.img sata.img vars.fd target.img || fail=1

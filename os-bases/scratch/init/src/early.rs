@@ -59,11 +59,15 @@ pub fn begin(say: Say) {
         }
     }
     // From the USB stick: this PC's own drives are locked before anything could open one.
-    if keep::at_start(Path::new("/boot/efi"), crate::crash::mounted("/boot/efi")) {
-        say("started from the USB stick: this PC's own drives and its start-up list are left as they are");
-        for l in keep::lock_others() {
-            say(&l);
+    match keep::at_start(Path::new("/boot/efi"), crate::crash::mounted("/boot/efi")) {
+        None => {}
+        Some(Ok(done)) => {
+            say("started from the USB stick: this PC's own drives and its start-up list are left as they are");
+            for l in done {
+                say(&l);
+            }
         }
+        Some(Err(why)) => stop_here(say, &why),
     }
     if let Some(dev) = slots::partition_named("HEARTH-DATA") {
         open_data(&dev, say);
@@ -105,6 +109,25 @@ fn restart_now() -> ! {
     }
     loop {
         std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+}
+
+/// From the USB stick, when this PC's drives can't be kept safe: says so on the screen, and turns the PC off. Nothing was opened yet.
+fn stop_here(say: Say, why: &str) -> ! {
+    say(&format!("STOPPED: {why}"));
+    let _ = Command::new("/bin/pkill").args(["-x", "hearth-splash"]).status();
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let text = format!("\x1b[2J\x1b[H\r\n  Hearth stopped, to keep this PC's drives safe.\r\n\r\n  From the USB stick, Hearth locks every drive in the PC so nothing on them can change.\r\n  This time it couldn't: {why}.\r\n\r\n  Nothing on this PC was opened or changed.\r\n\r\n  The PC turns itself off in two minutes. You can also hold the power button now.\r\n  Take the stick out, and the PC starts as it always did.\r\n");
+    for t in ["/dev/tty0", "/dev/console"] {
+        let _ = std::fs::OpenOptions::new().write(true).open(t).and_then(|mut f| std::io::Write::write_all(&mut f, text.as_bytes()));
+    }
+    std::thread::sleep(std::time::Duration::from_secs(120));
+    unsafe {
+        libc::sync();
+        libc::reboot(libc::RB_POWER_OFF);
+    }
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(3600));
     }
 }
 

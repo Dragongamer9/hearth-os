@@ -297,7 +297,8 @@ Tried on this branch on Nov 29, then put on the roadmap's Later list; it waits o
 ## Real PCs (part 60, `devices/`)
 
 **Other systems' drives** (`init/src/keep.rs`, the only place a drive is opened): from the stick, every drive the PC has is locked
-(BLKROSET), one that shows up late too; only a USB drive plugged in once Hearth is on the screen can be written to. The installer
+(BLKROSET), one that shows up or is plugged in later too: from the stick, only the stick itself can be written to. When one can't be
+locked Hearth says so and turns the PC off. The installer
 unlocks the one drive that was picked, after it was confirmed, while it installs. Installed, a drive is opened writable only when it was
 closed properly: a Windows that's asleep (Fast Startup is that too; its other drives count as well), a dirty NTFS, an ext4 or Btrfs with a
 journal to play back, and another system's own drive open read-only, with the reason in Files (`why` in `/run/hearth/drives.json`), and
@@ -307,8 +308,8 @@ compares every byte of a PC's two drives and its UEFI variables. An XFS drive al
 left can't be told). Known limit: a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.
 
 **Trying it on a PC from a USB stick** (16 GB stick or bigger, everything on the stick is erased). The PC's own drives are locked by
-the kernel before anything else runs (`init/src/keep.rs`): files on them can be opened and copied, and nothing, root neither, can
-write to them; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (run 51671333714 and older) did **not** do
+the kernel before anything else runs (`init/src/keep.rs` says what that stops): files on them can be opened and copied, not changed.
+So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (run 51671333714 and older) did **not** do
 that: they opened every drive for writing. Don't use those on a PC with something on it.
 
 1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.

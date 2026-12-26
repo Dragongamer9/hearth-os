@@ -32,7 +32,7 @@ jobs:
         run: |
           os-bases/scratch/ci-system.sh out
           if [ "${{ matrix.lock }}" = without ]; then
-            sed -i 's/^pub fn at_start(.*{$/&\n    if esp.exists() { return false; }/' os-bases/scratch/init/src/keep.rs; grep -A1 '^pub fn at_start' os-bases/scratch/init/src/keep.rs | grep 'return false'
+            sed -i 's/^pub fn at_start(.*{$/&\n    if esp.exists() { return None; }/' os-bases/scratch/init/src/keep.rs; grep -A1 '^pub fn at_start' os-bases/scratch/init/src/keep.rs | grep 'return None'
           fi
           rustup target add x86_64-unknown-uefi; s=os-bases/scratch; r=out/root; t=target/x86_64-unknown-linux-musl/release
           for m in init services/hearth-sys; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target; done
@@ -55,4 +55,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-${{ matrix.test }}-${{ matrix.lock }}", path: "*.log\nhearth-scratch-*.png\nout/own-drives/*.log\nout/own-drives/*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 2)
+# (tried again by changing this number: 3)
