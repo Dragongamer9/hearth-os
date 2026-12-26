@@ -279,8 +279,16 @@ Item {
                 id: wRow
                 anchors.centerIn: parent
                 spacing: 5
-                Icon { anchors.verticalCenter: parent.verticalCenter; name: blk.weather.day === false ? "moon" : "cloud"; size: blk.side * 0.45 }
-                Text { anchors.verticalCenter: parent.verticalCenter; visible: !blk.vertical; text: blk.weather.temp ? String(blk.weather.temp) : "—"; color: Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold }
+                readonly property bool two: Theme.taskbarTheme && !blk.vertical      // Windows 11 style: the temperature over the sky, at the taskbar's left end
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: blk.weather.day === false ? "moon" : "cloud"; size: blk.side * (wRow.two ? 0.56 : 0.45) }
+                Column {
+                    visible: wRow.two
+                    anchors.verticalCenter: parent.verticalCenter
+                    leftPadding: 4
+                    Text { text: blk.weather.temp ? String(blk.weather.temp) + (String(blk.weather.temp).endsWith("°") && blk.weather.unit ? String(blk.weather.unit).replace("°", "") : "") : "Weather"; color: Theme.text; font.family: Theme.font; font.pixelSize: 12 }
+                    Text { text: blk.weather.temp ? blk.weather.text || "" : "Pick a place"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 11 }
+                }
+                Text { anchors.verticalCenter: parent.verticalCenter; visible: !blk.vertical && !wRow.two; text: blk.weather.temp ? String(blk.weather.temp) : "—"; color: Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold }
             }
         }
     }
