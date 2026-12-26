@@ -6,6 +6,10 @@ rustup target add x86_64-unknown-uefi x86_64-unknown-linux-musl >/dev/null 2>&1
 cargo build -q --release --manifest-path "$s/init/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir target
 cargo build -q --release --manifest-path "$s/boot/Cargo.toml" --target x86_64-unknown-uefi --target-dir target
 sudo cp $t/hearth-init "$r/init"
+# (the installer's screens take a while to build: only for the test that uses them)
+if [ -n "${INSTALLER:-}" ]; then
+  sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev pkg-config >/dev/null; cargo build -q --release --manifest-path "$s/install/app/Cargo.toml" --target-dir target-app; sudo cp target-app/release/hearth-install-app "$r/bin/hearth-install-app"
+fi
 for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$b" ] && { [ -e "$r/bin/$n" ] || [[ " hearth-move hearth-recovery " = *" $n "* ]]; }; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
 for f in "$s"/session/pam.d/*; do sudo install -m644 "$f" "$r/etc/pam.d/$(basename "$f")"; done
 sudo mkdir -p "$r/var" "$r/usr/share/hearth-recovery" "$r/usr/libexec/hearth-recovery"; [ -e "$r/var/home" ] || sudo ln -sfn ../home "$r/var/home"

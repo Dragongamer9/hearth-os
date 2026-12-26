@@ -447,7 +447,7 @@ def stopped():
 
 def menu():
     img, nvme, sata, vars_ = A
-    pc = Pc('menu1', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True)
+    pc = Pc('menu1', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True, plain=True)
     must(pc, 'the stick asks what should start, with nothing held', pc.said('Starting by itself in', 90))
     t = pc.console()
     say(repr(t[-1500:]))
@@ -460,6 +460,11 @@ def menu():
     pc.serial('\x1b[B')
     pc.said('picked:', 20)
     check('once a key was pressed it waits', 'picked:' not in pc.console())
+    pc.serial('\x1b[B')
+    time.sleep(1)
+    pc.picture('hearth-scratch-start-menu')
+    pc.serial('\x1b[A')
+    time.sleep(0.6)
     pc.serial('\x1b[A')
     time.sleep(0.6)
     pc.serial('\x1b[A')
@@ -474,9 +479,6 @@ def menu():
         for _ in range(downs):
             pc.serial('\x1b[B')
             time.sleep(0.6)
-        if downs == 2:
-            time.sleep(1)
-            pc.picture('hearth-scratch-start-menu')
         if downs:
             pc.serial('\r')
         must(pc, '%s: %s' % ('picked' if downs else 'left alone', name), pc.said('picked: ' + name, 40))

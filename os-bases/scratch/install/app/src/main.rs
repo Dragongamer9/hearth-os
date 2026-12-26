@@ -941,7 +941,11 @@ fn to(a: &mut App, at: At) -> Task<Msg> {
         bt::stop();
     }
     match at {
-        At::Welcome => welcome(a),
+        At::Welcome => {
+            // ("Not now" isn't for good: from Welcome on it's asked again)
+            a.skip = false;
+            welcome(a)
+        }
         At::Drive => Task::perform(pc::beside(pc::drives), Msg::Drives),
         _ => Task::none(),
     }
@@ -1368,6 +1372,16 @@ mod tests {
                 a.modal = None;
             }
         }
+        // "Not now", and back: the look is there again
+        a.found_old = Some(vec![look::example(false)]);
+        a.go(At::Look);
+        see(&a);
+        let _ = act(&mut a, "notnow");
+        assert_eq!(a.at, At::Wifi);
+        let _ = to(&mut a, At::Welcome);
+        let _ = act(&mut a, "next");
+        assert_eq!(a.at, At::Look);
+        a.found_old = Some(Vec::new());
         // only the free space: Enter goes on, it doesn't go back
         a.pick = Some((0, true));
         a.go(At::Confirm);
