@@ -86,4 +86,4 @@ go full full "$w/hurt.img" || fail "a full one"; has full FULL-BUT-LET-IN; has f
 steps spoil < <(echo 'echo "{" > /data/system/home.json; sync'); go spoil spoil "$b" || fail "spoiling the note"
 no note "note of where they are is damaged" "$b"
 rm -f "${w:?}"/{he,deb,hurt}.img "${w:?}"/*.steps
-echo "people's folders used on the other Hearth's own partition, with only the drives' letters written there (Debian reads them); with it gone, damaged, asleep, moved, or the note damaged: said at the sign-in, nobody let in, nothing written; full: still let in"
+echo "people's folders used on the other Hearth's own partition, with only the drives' letters (Debian reads them) and empty folders written there; with it gone, damaged, asleep, moved, or the note damaged: said at the sign-in, nobody let in, nothing written; full: still let in"
