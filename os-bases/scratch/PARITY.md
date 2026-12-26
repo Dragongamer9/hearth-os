@@ -43,7 +43,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Steam, Proton, Game Mode and back | works | nobody signs in to Steam in a test, so no game was started from it: `tests.d/40-games.sh`, `tests.d/41-games-mode.sh` |
 | Hearth Sync, Link and Music in Steam (Decky) | missing | on hearth/scratch-steam |
 | MangoHud's overlay | missing | on hearth/scratch-steam |
-| A handheld's microSD card in Steam by itself | not tried | hearth-drives opens it and tells Steam, once Steam runs |
+| A handheld's microSD card in Steam by itself | not tried | hearth-drives opens it and tells Steam, once Steam runs; being proven on hearth/scratch-steam-2 |
 | Nvidia's own driver | works | on a pretended card only: `tests.d/63-nvidia.sh` |
 | Recording and sharing the screen with an Nvidia card's encoder | not tried | FFmpeg and GStreamer have it now (`checks.d/58-programs.sh`), and x264 for a PC without one; only a real card can show it |
 | Instant replay (gpu-screen-recorder) | missing | Recorder says so |
@@ -75,6 +75,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Magnifier, colour filters, bigger text, sticky keys | works | in Firebox and Mantel, the same |
 | Languages and keyboards | works | `checks.d/20-services.sh`; 33 languages' formats here, 47 on Debian |
 | Chinese, Japanese and Korean typing | not needed | fcitx5 from Flathub, only on KWin: it doesn't type on Mantel's window manager on Debian either. Worth making for both |
+| A game kept to the processor cores chosen for it | not tried | `systemctl set-property AllowedCPUs`: being made on hearth/scratch-steam-2 |
 | Making a USB stick for Linux | not tried | the same helper |
 | Making a USB stick for Windows | not tried | Windows' big file is split and put together again (`checks.d/58-programs.sh`); no whole stick was made |
 | DVDs and CDs | differently | films that aren't locked play; "Add DVD decoding" can't add it here |
