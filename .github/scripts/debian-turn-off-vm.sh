@@ -52,7 +52,9 @@ case $n in 3 | 4)
   open hearth-browser
   t=; for x in hearth-terminal foot konsole xterm; do command -v $x >/dev/null && { t=$x; break; }; done; [ -n "$t" ] && open $t
   sleep 40
-  echo "OPEN$n $(open_wins=$(XDG_RUNTIME_DIR=$R setpriv --reuid $u --regid $u --clear-groups quickshell ipc -p /usr/share/nimbus/desktop/shell call winlist state 2>/dev/null); echo "$open_wins" | python3 -c 'import json,sys; t=sys.stdin.read(); print([w["title"] for w in json.loads(t[t.index("{"):])["windows"]])' 2>&1 | tail -1) terminal=$t shells=$(pgrep -u $u -x bash | wc -l) $(cut -d: -f3 /proc/$Q/cgroup)" ;;
+mapfile -d '' -t e < /proc/$Q/environ
+  w=$(cd /; setpriv --reuid $u --regid "$(id -g $u)" --init-groups env -i "${e[@]}" quickshell ipc -p /usr/share/nimbus/desktop/shell call winlist state 2>&1 | tail -c 900 | tr '\n' ' ')
+  echo "OPEN$n browser=$(pgrep -u $u -c firefox) terminal=$t shells=$(pgrep -u $u -x bash | wc -l) windows=$(echo "$w" | grep -o '"title": *"[^"]*"' | cut -d'"' -f4 | tr '\n' ',') $(echo "$w" | grep -q title || echo "($w)")" ;;
 5)
   systemd-run --quiet --unit=hearth-ci-stubborn python3 -c 'import signal,time
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
@@ -95,6 +97,6 @@ for n in 1 2 3 4 5 6; do
   slow=$(python3 -c 'import sys; print(int(float(sys.argv[1]) >= float(sys.argv[2])))' "$took" "$([ $n = 5 ] && echo 80 || echo "$LIMIT_S")")
   if [ $n = 5 ]; then [ "$slow" = 1 ] || fail "start 5: a program that ignores SIGTERM didn't show as slow ($took s), so the other numbers can't be believed"
   else [ "$slow" = 0 ] || fail "start $n, ${what[$n]}: $took s to turn off, more than $LIMIT_S: $r"; fi
-  [ $n = 3 ] && { echo "$said" | grep '^OPEN3 ' | grep -q "Settings" && echo "$said" | grep '^OPEN3 ' | grep -qi "firefox\|browser" || fail "start 3: the programs weren't open: $said"; }
+  case $n in 3 | 4) echo "$said" | grep "^OPEN$n " | grep -v 'browser=0' | grep 'Settings' | grep -qv 'shells=0' || fail "start $n: the programs weren't all open: $said" ;; esac
 done
 exit $FAILED
