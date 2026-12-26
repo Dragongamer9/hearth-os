@@ -565,6 +565,17 @@ pub fn write_preset(device: &str, preset: &str, maps: Vec<Value>, kept: &[Value]
     hearth_ui::settings_file::write_bytes(&p, &bytes, is_array).map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Input Remapper reads nobody's presets before its config.json is there, which only its own window made: without it every start was refused,
+/// and its control said "Done" all the same. Made once, as its window does; one that's there is never touched.
+fn known_to_the_service() -> Result<(), String> {
+    let f = ir_dir().join("config.json");
+    if std::fs::symlink_metadata(&f).is_ok() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(ir_dir()).map_err(|e| e.to_string())?;
+    hearth_ui::settings_file::write_json(&f, &serde_json::json!({"version": "2.1.1", "autoload": {}})).map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Input Remapper's own keystroke time (its config.json, macros.keystroke_sleep_ms; 10 ms when it isn't set).
 pub fn keystroke_ms() -> u32 {
     let v: Value = std::fs::read(ir_dir().join("config.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
@@ -609,7 +620,24 @@ pub fn control(args: &[&str]) -> Result<(), String> {
     if o.ok { Ok(()) } else { Err(o.why()) }
 }
 pub fn start(device: &str, preset: &str) -> Result<(), String> {
-    control(&["--command", "start", "--device", device, "--preset", preset])
+    if std::env::var("HEARTH_REMAP_FIXTURE").is_ok() {
+        return Ok(());
+    }
+    known_to_the_service()?;
+    control(&["--command", "start", "--device", device, "--preset", preset])?;
+    // (its control says "Done" whatever came of it: what it really does is asked)
+    let mut now = String::new();
+    for _ in 0..30 {
+        now = state(device);
+        if now == "RUNNING" {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Err(match now.as_str() {
+        "NO_GRAB" => format!("another program holds {device}: close it and turn the profile on again"),
+        _ => format!("Input Remapper didn't turn {preset} on for {device}: unplug it, plug it in again and try once more"),
+    })
 }
 pub fn stop(device: &str) -> Result<(), String> {
     control(&["--command", "stop", "--device", device])
@@ -717,6 +745,13 @@ mod tests {
         }
         assert_eq!(out_words(&ch[4].out, |_| String::new()), "Ctrl + 1 · 2 · 3 · 4");
         assert_eq!(out_words(&ch[5].out, |_| String::new()), "F12 (screenshot)");
+        // Its service knows the person's folder only by this file, and one that's there stays as it is.
+        known_to_the_service().unwrap();
+        let conf = dir.join("input-remapper-2/config.json");
+        assert!(serde_json::from_slice::<Value>(&std::fs::read(&conf).unwrap()).unwrap()["version"].is_string());
+        std::fs::write(&conf, "{\"macros\": {\"keystroke_sleep_ms\": 20}}").unwrap();
+        known_to_the_service().unwrap();
+        assert_eq!(keystroke_ms(), 20);
         let _ = std::fs::remove_dir_all(dir);
     }
 
