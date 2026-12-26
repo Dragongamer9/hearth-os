@@ -144,7 +144,10 @@ Singleton {
     // (docs/mockups/mantel-glass, board 10). Only where you haven't chosen: your own Bar and dock settings always
     // win, and a look without "bar" is exactly as before.
     // The Liquid Glass layout brings its own bar the same way (palettes.json "_liquid".bar).
-    readonly property var lookBar: liquid ? (liquidDef.bar && typeof liquidDef.bar === "object" ? liquidDef.bar : ({}))
+    // A whole theme (Settings.theme; palettes.json "_<theme>", "whole": true) brings its own bar whatever the colours are:
+    // with "Colors and wallpaper" left out, your look keeps its colours and the bar is still the theme's.
+    readonly property var wholeDef: { const w = Settings.theme ? palettes["_" + Settings.theme] : null; return w && w.whole === true && w.bar && typeof w.bar === "object" ? w.bar : null; }
+    readonly property var lookBar: liquid ? (liquidDef.bar && typeof liquidDef.bar === "object" ? liquidDef.bar : ({})) : wholeDef ? wholeDef
         : lookDef.bar && typeof lookDef.bar === "object" ? lookDef.bar : ({})
     readonly property bool oneBar: Settings.barLayout === "one" || liquid || (Settings.barLayout === "" && lookBar.layout === "one")
     readonly property string barEdge: oneBar ? (["bottom", "top", "left", "right"].indexOf(Settings.barEdge) >= 0 ? Settings.barEdge

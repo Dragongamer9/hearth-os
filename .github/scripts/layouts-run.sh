@@ -88,6 +88,7 @@ run_themes() {
   mkdir -p /tmp/rc-themes && cp /tmp/rc-hearth/rc.xml /tmp/rc-themes/rc.xml
   printf 'quickshell -p %s >%s/shell.log 2>&1 &\n' "$SH" "$XDG_RUNTIME_DIR" >/tmp/rc-themes/autostart
   dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+  python3 "$SH/hearth-browser" asked >/dev/null 2>&1
   # one nobody kept, left from before a crash: Mantel's start puts it back
   hearth-layout theme try windows11 >/dev/null 2>&1 || err "themes: try windows11 failed"
   labwc -C /tmp/rc-themes >"$OUT/labwc-themes.log" 2>&1 &
@@ -102,6 +103,8 @@ run_themes() {
   for t in windows11 macos gnome plasma; do
     hearth-layout theme try "$t" >/dev/null 2>&1 || err "themes: try $t failed"
     sleep 6; shot "themes-2-$t"
+    ipc launcher toggle; sleep 3; shot "themes-4-$t-menu"; ipc launcher toggle; sleep 1
+    [ "$t" = windows11 ] && { hearth-layout theme keep >/dev/null 2>&1; ipc settings page bar-dock; sleep 5; shot "themes-5-$t-window"; ipc settings close; sleep 1; hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; }
     [ "$t" = plasma ] && sleep 20 || hearth-layout theme back >/dev/null 2>&1
     sleep 3
     [ "$(desk)" = " hearth 40" ] || err "themes: $t didn't go back: $(desk)"

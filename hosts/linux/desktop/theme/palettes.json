@@ -4,7 +4,26 @@
     "_comment": "The Liquid Glass layout (Settings.barLayout \"liquid\", Theme.liquid; the owner, Dec 12, 2026: \"the apple look should be a layout\"): the glass boards' Apple-style bar, menus and quick settings (docs/mockups/mantel-glass), on any look. Glass itself, the see-through material, is its own switch (Settings.glassMaterial) on every layout.",
     "label": "Liquid Glass",
     "islandStyle": "bar",
-    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "tiles": true, "mark": "dot", "menu": "hearth", "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 18, "own": {"len": "fit", "corners": 99, "thick": 64}}
+    "bar": {
+      "layout": "one",
+      "edge": "bottom",
+      "dock": "off",
+      "tiles": true,
+      "mark": "dot",
+      "menu": "hearth",
+      "clock": "end",
+      "items": {
+        "hidden": [
+          "desktops"
+        ]
+      },
+      "lift": 18,
+      "own": {
+        "len": "fit",
+        "corners": 99,
+        "thick": 64
+      }
+    }
   },
   "hearth": {
     "label": "Hearth",
@@ -790,7 +809,26 @@
     "windowCorner": 18,
     "wallpaper": "builtin:hearth-dusk",
     "islandStyle": "bar",
-    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "search": true, "tiles": true, "menu": "centred", "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 14, "own": {"len": "fit", "corners": 22, "thick": 60}},
+    "bar": {
+      "layout": "one",
+      "edge": "bottom",
+      "dock": "off",
+      "search": true,
+      "tiles": true,
+      "menu": "centred",
+      "clock": "end",
+      "items": {
+        "hidden": [
+          "desktops"
+        ]
+      },
+      "lift": 14,
+      "own": {
+        "len": "fit",
+        "corners": 22,
+        "thick": 60
+      }
+    },
     "frame": "plain",
     "deskClock": false,
     "desc": "Calm dark surfaces, a floating bar, rounder corners",
@@ -1080,5 +1118,197 @@
         "ink": "#ffffff"
       }
     }
-  ]
+  ],
+  "_windows11": {
+    "label": "Windows 11 style",
+    "font": "Noto Sans",
+    "corner": 9,
+    "windowCorner": 9,
+    "wallpaper": "builtin:cabin-heather",
+    "islandStyle": "bar",
+    "bar": {
+      "search": true,
+      "tiles": true,
+      "own": {
+        "thick": 52
+      }
+    },
+    "frame": "plain",
+    "deskClock": false,
+    "whole": true,
+    "dark": {
+      "bg": "#1a1422",
+      "bg2": "#1f1828",
+      "panel": "#241d2d",
+      "panel2": "#302839",
+      "panel3": "#40374b",
+      "line": "#3a3244",
+      "text": "#f6f1fa",
+      "muted": "#b9afc4",
+      "danger": "#ff6b6b",
+      "ember": "#ff9a57",
+      "flame": "#ffd166",
+      "ink": "#2a1206",
+      "glass": 0.9
+    },
+    "light": {
+      "bg": "#f3eff6",
+      "bg2": "#ebe6f0",
+      "panel": "#fbf9fc",
+      "panel2": "#f1edf5",
+      "panel3": "#e3dcea",
+      "line": "#d8d0e0",
+      "text": "#201a28",
+      "muted": "#635a6e",
+      "danger": "#c92f3a",
+      "ember": "#c2561a",
+      "flame": "#a86f00",
+      "ink": "#ffffff",
+      "glass": 0.92
+    }
+  },
+  "_macos": {
+    "label": "Mac style",
+    "font": "Inter",
+    "corner": 14,
+    "windowCorner": 14,
+    "wallpaper": "builtin:cabin-ember",
+    "islandStyle": "bar",
+    "bar": {
+      "own": {
+        "thick": 32
+      }
+    },
+    "frame": "plain",
+    "deskClock": false,
+    "whole": true,
+    "dark": {
+      "bg": "#1c1715",
+      "bg2": "#231d1a",
+      "panel": "#2a2320",
+      "panel2": "#362d29",
+      "panel3": "#463b36",
+      "line": "#40362f",
+      "text": "#f8f1ed",
+      "muted": "#c0b1a9",
+      "danger": "#ff6b6b",
+      "ember": "#ff8a4a",
+      "flame": "#ffd166",
+      "ink": "#2a1206",
+      "glass": 0.78
+    },
+    "light": {
+      "bg": "#f5efeb",
+      "bg2": "#ece5e0",
+      "panel": "#fbf8f6",
+      "panel2": "#efe9e5",
+      "panel3": "#e1d8d2",
+      "line": "#d9cfc8",
+      "text": "#231d1b",
+      "muted": "#6b625e",
+      "danger": "#c92f3a",
+      "ember": "#c9511a",
+      "flame": "#a86f00",
+      "ink": "#ffffff",
+      "glass": 0.78
+    }
+  },
+  "_gnome": {
+    "label": "GNOME",
+    "font": "Inter",
+    "corner": 15,
+    "windowCorner": 15,
+    "wallpaper": "builtin:cabin-pine",
+    "islandStyle": "bar",
+    "bar": {
+      "own": {
+        "thick": 34,
+        "fill": "#000000"
+      }
+    },
+    "frame": "plain",
+    "deskClock": false,
+    "whole": true,
+    "dark": {
+      "bg": "#1d1d20",
+      "bg2": "#222226",
+      "panel": "#2e2e32",
+      "panel2": "#38383c",
+      "panel3": "#4a4a4f",
+      "line": "#3c3c41",
+      "text": "#ffffff",
+      "muted": "#b8b8bd",
+      "danger": "#ff6b6b",
+      "ember": "#36805e",
+      "flame": "#8fdcb8",
+      "ink": "#ffffff",
+      "glass": 0.97
+    },
+    "light": {
+      "bg": "#fafafb",
+      "bg2": "#ebebed",
+      "panel": "#ffffff",
+      "panel2": "#f3f3f5",
+      "panel3": "#e4e4e8",
+      "line": "#d9d9de",
+      "text": "#222226",
+      "muted": "#66666c",
+      "danger": "#c92f3a",
+      "ember": "#2f7d5b",
+      "flame": "#2f7d5b",
+      "ink": "#ffffff",
+      "glass": 0.98
+    }
+  },
+  "_plasma": {
+    "label": "KDE Plasma",
+    "font": "Noto Sans",
+    "corner": 7,
+    "windowCorner": 7,
+    "wallpaper": "builtin:cabin-lake",
+    "islandStyle": "bar",
+    "bar": {
+      "tiles": true,
+      "lift": 8,
+      "own": {
+        "len": "pct",
+        "lenV": 99,
+        "thick": 50,
+        "corners": 9
+      }
+    },
+    "frame": "plain",
+    "deskClock": false,
+    "whole": true,
+    "dark": {
+      "bg": "#1b1e20",
+      "bg2": "#202427",
+      "panel": "#2a2e32",
+      "panel2": "#33383c",
+      "panel3": "#41474c",
+      "line": "#3f454a",
+      "text": "#fcfcfc",
+      "muted": "#a9b1b8",
+      "danger": "#ff6b6b",
+      "ember": "#3daee9",
+      "flame": "#7cc8f0",
+      "ink": "#08202e",
+      "glass": 0.95
+    },
+    "light": {
+      "bg": "#eff1f3",
+      "bg2": "#e4e7ea",
+      "panel": "#f7f8f9",
+      "panel2": "#ffffff",
+      "panel3": "#dfe3e6",
+      "line": "#cdd2d6",
+      "text": "#232629",
+      "muted": "#5c656d",
+      "danger": "#c92f3a",
+      "ember": "#2a77b8",
+      "flame": "#2a77b8",
+      "ink": "#ffffff",
+      "glass": 0.94
+    }
+  }
 }

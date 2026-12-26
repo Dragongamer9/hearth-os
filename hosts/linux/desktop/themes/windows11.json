@@ -5,8 +5,10 @@
   "about": "Start menu, snap choices",
   "look": {
     "fontFamily": "Noto Sans",
-    "look": "mantel",
+    "look": "_windows11",
     "mode": "dark",
-    "accent": "#ff9a57"
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": ""
   }
 }

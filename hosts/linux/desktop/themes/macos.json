@@ -7,8 +7,10 @@
     "dockGrow": true,
     "dockIconSize": 58,
     "fontFamily": "Inter",
-    "look": "mantel",
+    "look": "_macos",
     "mode": "light",
-    "accent": "#e8682c"
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": ""
   }
 }

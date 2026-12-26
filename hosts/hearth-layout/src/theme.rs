@@ -160,6 +160,8 @@ fn snapshot() -> Value {
     let mut s = apply::snapshot();
     let look: Map<String, Value> = LOOK_KEYS.iter().map(|(k, _, _)| ((*k).to_string(), d.get(*k).cloned().unwrap_or(Value::Null))).collect();
     s["look"] = Value::Object(look);
+    // the bar's own look too (thickness, corners, length: bar.json "bar"), so a theme's bar isn't drawn with yours
+    s["barLook"] = sf::read_json(&paths::bar_json()).get("bar").cloned().unwrap_or(Value::Null);
     s
 }
 
@@ -169,6 +171,14 @@ fn put(s: &Value, groups: &[&str], id: &str) -> std::io::Result<()> {
     let look = s.get("look").and_then(Value::as_object).cloned().unwrap_or_default();
     if groups.contains(&"windows") {
         apply::restore(s)?;
+        sf::update_json(&paths::bar_json(), |m| match s.get("barLook") {
+            Some(v) if v.is_object() => {
+                m.insert("bar".into(), v.clone());
+            }
+            _ => {
+                m.remove("bar");
+            }
+        })?;
     }
     sf::update_json(&paths::desktop_json(), |m| {
         for (k, g, _) in LOOK_KEYS {
@@ -425,6 +435,20 @@ mod tests {
         assert_eq!(plain(), was, "your own desktop, as you left it");
         switch("macos", &[]).unwrap();
         assert_eq!(desk()["dockIconSize"], 60, "and that theme as you left it");
+    }
+
+    #[test]
+    fn your_bars_own_look_waits_for_you() {
+        let (_d, _g) = home(MINE);
+        std::fs::create_dir_all(paths::bar_json().parent().unwrap()).unwrap();
+        std::fs::write(paths::bar_json(), r#"{"bar":{"thick":70,"len":"fit"},"clockZones":["Europe/Paris"]}"#).unwrap();
+        let was = sf::read_json(&paths::bar_json());
+        switch("windows11", &[]).unwrap();
+        let b = sf::read_json(&paths::bar_json());
+        assert!(b.get("bar").is_none(), "the theme's bar isn't drawn with your thickness");
+        assert_eq!(b["clockZones"][0], "Europe/Paris");
+        back().unwrap();
+        assert_eq!(sf::read_json(&paths::bar_json()), was);
     }
 
     #[test]

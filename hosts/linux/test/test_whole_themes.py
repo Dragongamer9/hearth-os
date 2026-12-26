@@ -1,0 +1,54 @@
+"""Whole themes (docs/mockups/checklists/whole-themes.md): every theme's look, layout, wallpaper and picture are there, its
+colours can be read, and its look isn't offered as a look of its own."""
+import json
+import pathlib
+import re
+import unittest
+
+D = pathlib.Path(__file__).resolve().parents[1] / 'desktop'
+PAL = json.loads((D / 'theme/palettes.json').read_text())
+THEMES = {p.stem: json.loads(p.read_text()) for p in sorted((D / 'themes').glob('*.json'))}
+
+
+def lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def contrast(a, b):
+    a, b = sorted((lum(a), lum(b)), reverse=True)
+    return (a + 0.05) / (b + 0.05)
+
+
+class WholeThemes(unittest.TestCase):
+    def test_each_theme_has_its_parts(self):
+        self.assertIn('hearth', THEMES)
+        for i, t in THEMES.items():
+            self.assertEqual(t['id'], i)
+            self.assertTrue((D / 'layouts' / (i + '.json')).is_file(), i)
+            self.assertTrue((D / 'shell/images/themes' / (i + '.jpg')).is_file(), i)
+            if i == 'hearth':
+                self.assertEqual(t['look'], {}, 'Hearth is your own desktop: it sets nothing')
+                continue
+            self.assertEqual(t['look']['look'], '_' + i)
+            look = PAL['_' + i]
+            self.assertIs(look['whole'], True)
+            wall = look['wallpaper'].replace('builtin:', '')
+            self.assertTrue((D / 'shell/images/wallpapers' / (wall + '.jpg')).is_file(), wall)
+
+    def test_its_colours_can_be_read(self):
+        for i in THEMES:
+            for mode in ('dark', 'light') if i != 'hearth' else ():
+                c = PAL['_' + i][mode]
+                self.assertEqual(sorted(c), sorted(PAL['mantel'][mode]), i)
+                for text, on, least in (('text', 'panel', 7), ('text', 'panel3', 4.5), ('muted', 'panel2', 4.5), ('ink', 'ember', 4.45)):
+                    self.assertGreaterEqual(contrast(c[text], c[on]), least, '%s %s: %s on %s' % (i, mode, text, on))
+
+    def test_the_core_carries_every_theme(self):
+        core = (D.parents[1] / 'hearth-layout/src/theme.rs').read_text()
+        self.assertEqual(sorted(re.findall(r'desktop/themes/([\w-]+)\.json', core)), sorted(THEMES))
+
+
+if __name__ == '__main__':
+    unittest.main()

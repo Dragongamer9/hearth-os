@@ -6,8 +6,10 @@
   "look": {
     "fontFamily": "Inter",
     "soundSet": "freedesktop",
-    "look": "mantel",
+    "look": "_gnome",
     "mode": "dark",
-    "accent": "#3f8f6b"
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": ""
   }
 }

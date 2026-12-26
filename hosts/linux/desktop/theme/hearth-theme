@@ -166,7 +166,8 @@ def with_sub(pal, look, sid):
 def choice():
     pal = load(os.path.join(HERE, 'palettes.json'), {})
     d = load(os.path.join(DATA, 'nimbus', 'desktop.json'), {})
-    look = d.get('look') if d.get('look') in pal and not str(d.get('look')).startswith('_') else 'steam'
+    # ("_" names aren't looks, except a whole theme's own: "whole": true)
+    look = d.get('look') if d.get('look') in pal and (not str(d.get('look')).startswith('_') or (isinstance(pal[d['look']], dict) and pal[d['look']].get('whole') is True)) else 'steam'
     mode = sunset_mode(d) or ('light' if d.get('mode') == 'light' else 'dark')
     accent = d.get('accent') if valid(d.get('accent')) else ''
     pal, sub = with_sub(pal, look, d.get('subTheme') if isinstance(d.get('subTheme'), str) else '')

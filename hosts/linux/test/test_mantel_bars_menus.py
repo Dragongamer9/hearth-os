@@ -153,7 +153,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('readonly property string lookMenu: appMenus.indexOf(lookBar.menu) >= 0 ? lookBar.menu : "hearth"', t)
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
-        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'_liquid': 'hearth', 'mantel': 'centred'})   # _liquid: the Liquid Glass layout, whose menu is the overhaul's one sheet (desk-08)
+        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v and not v.get('whole')}, {'_liquid': 'hearth', 'mantel': 'centred'})   # _liquid: the Liquid Glass layout, whose menu is the overhaul's one sheet (desk-08)
         self.assertIn('appMenus.indexOf(Settings.appMenu) >= 0 ? Settings.appMenu : appMenuDefault', t)
         self.assertIn('path: "/etc/nimbus/installed.json"', t)
         self.assertNotRegex(code(t), r'Settings\.\w+\s*=(?!=)')
@@ -180,7 +180,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # where the person hasn't chosen (red flag 9: settings never change by themselves), and only that look.
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
-        with_bar = sorted(k for k, v in looks.items() if isinstance(v, dict) and 'bar' in v)
+        with_bar = sorted(k for k, v in looks.items() if isinstance(v, dict) and 'bar' in v and not v.get('whole'))
         self.assertEqual(with_bar, ['_liquid', 'mantel'])   # the Liquid Glass layout: board 1's floating pill bar
         g = looks['_liquid']['bar']
         self.assertEqual((g['layout'], g['edge'], g['dock'], g['mark']), ('one', 'bottom', 'off', 'dot'))

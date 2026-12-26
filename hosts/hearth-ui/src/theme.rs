@@ -441,7 +441,7 @@ fn load_solid() -> Pal {
     let pal = palettes();
     let d = read_obj(&desktop_json()).unwrap_or_default();
     let mut look = s(&d, "look").to_string();
-    if !pal.get(&look).map(Value::is_object).unwrap_or(false) || look.starts_with('_') || look == "accents" || look == "blackSet" {
+    if !pal.get(&look).map(Value::is_object).unwrap_or(false) || (look.starts_with('_') && pal[&look].get("whole").and_then(Value::as_bool) != Some(true)) || look == "accents" || look == "blackSet" {
         look = DEFAULT_LOOK.get().copied().filter(|l| pal.get(*l).map(Value::is_object).unwrap_or(false)).unwrap_or("steam").into();
     }
     // Sunset: light between sunsetLight and sunsetDark (never written; Settings.mode stays as it is).
