@@ -41,14 +41,7 @@ jobs:
           { export here="$PWD/os-bases/scratch" out="$PWD/out" sys="$PWD/out/sysroot" root="$PWD/whole/root"
             sudo chown "$(id -u)" "$root" "$root"/{bin,etc,etc/pki,usr,usr/lib,usr/libexec,usr/share,usr/share/dbus-1,usr/share/dbus-1/*,usr/share/polkit-1,usr/share/polkit-1/*,var,var/lib,var/cache} 2>/dev/null || true
             sudo -E bash -c 'set -euo pipefail; . "$here/parts.d/75-firmware.sh"'
-            cat > /tmp/try.sh <<'T'
-          . os-bases/scratch/install/vm.sh "$PWD/whole"
-          touch "$out/initramfs.cpio.gz"; test_system
-          SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/fw.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
-          steps fw "$here/checks.d/75-firmware.sh" < <(echo 'for _ in $(seq 60); do [ -S /run/dbus/system_bus_socket ] && break; sleep 0.5; done; sleep 5; exec bash /run/test/75-firmware.sh')
-          "$here/run-disk.sh" "$w/fw.img" "$w/fw" "$w/fw.steps" || fail "firmware updates"
-          said fw | grep -a '75-firmware'
-          T
-            bash /tmp/try.sh; } > fw.log 2>&1 || { tr "\r" "\n" < fw.log | tail -45 | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=in the system::/'; echo; exit 1; }
+            touch whole/initramfs.cpio.gz; bash os-bases/scratch/tests.d/76-firmware.sh whole; } > fw.log 2>&1 || { tr "\r" "\n" < fw.log | tail -45 | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=in the system::/'; echo; exit 1; }
           grep -a '75-firmware' fw.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=in the system::/'; echo
 # 7
+# 8
