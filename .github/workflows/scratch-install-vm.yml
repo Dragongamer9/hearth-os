@@ -12,7 +12,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { test: [82-move-power-cuts, 85-start-partition-cuts] } }
+    strategy: { fail-fast: false, matrix: { test: [76-start-program, 78-home-elsewhere, 79-move-from-debian, 82-move-power-cuts, 83-recovery, 84-publish, 85-start-partition-cuts] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
@@ -36,6 +36,7 @@ jobs:
 # run 7
 # run 8
 # run 9
+# run
 # run
 # run
 # run
