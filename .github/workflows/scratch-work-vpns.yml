@@ -1,0 +1,79 @@
+# Which VPNs from work connect on Hearth OS on Debian (its released test image), set up the way Settings does it, to servers of the test's own.
+# What works there is what Hearth from scratch needs. Free machine.
+name: Hearth from scratch, VPNs from work
+on:
+  push:
+    branches: ['hearth/scratch-parity']
+    paths: ['.github/workflows/scratch-work-vpns.yml']
+permissions: { contents: read, packages: read }
+concurrency: { group: scratch-work-vpns, cancel-in-progress: true }
+jobs:
+  debian:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / | tail -1
+      - name: The machine's own kernel parts
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" > /dev/null 2>&1 || echo "::warning::no modules-extra"
+          for m in ppp_generic ppp_async ppp_mppe ppp_deflate pppol2tp l2tp_ppp l2tp_netlink pptp ip_gre nf_conntrack_pptp esp4 xfrm_user xfrm_interface af_key tun dummy xt_policy; do sudo modprobe $m 2>/dev/null || miss="${miss:-} $m"; done
+          echo "::notice title=Kernel parts not on this machine::${miss:-none}"
+      - name: Hearth OS on Debian, and the servers
+        run: |
+          set -uo pipefail
+          I=ghcr.io/dragongamer9/hearth-peppermint:testing
+          sudo podman pull -q $I > /dev/null || { echo "::error::the image can't be had"; exit 1; }
+          sudo podman network create -d bridge --subnet 10.90.0.0/24 work >/dev/null
+          mkdir -p $PWD/srv; H=$PWD/os-bases/scratch/parity/vpn
+          sudo podman run -d --name server --privileged --network work --ip 10.90.0.2 -v $H:/vpn:ro -v $PWD/srv:/d docker.io/library/debian:trixie bash /vpn/server.sh 10.90.0.2 /d > /dev/null
+          sudo podman run -d --name pc --privileged --systemd=always --network work --ip 10.90.0.3 -v $H:/vpn:ro -v $PWD/srv:/d:ro --entrypoint /usr/lib/systemd/systemd $I --unit=multi-user.target > /dev/null
+          for _ in $(seq 60); do [ -e srv/ready ] && break; sleep 3; done
+          { echo "$(sudo podman logs server 2>&1 | tail -25)"; } | cut -c1-200 > /tmp/s; python3 - <<'P'
+          t = open('/tmp/s').read(); print('::notice title=The servers::' + t[-3500:].replace('%', '%25').replace('\n', '%0A'))
+          P
+          [ -e srv/ready ]
+      - name: What it has
+        run: |
+          pc() { sudo podman exec pc "$@"; }
+          { pc sh -c 'cat /usr/share/nimbus/image-info.json | head -c 300; echo; dpkg-query -W -f "\${Package} \${Version}\n" "network-manager*" strongswan-nm libcharon-extra-plugins openconnect xl2tpd ppp sstp-client openfortivpn pptp-linux 2>/dev/null
+            ls /usr/lib/NetworkManager/VPN; find / -xdev -name "*openconnect-auth-dialog*" 2>/dev/null | sed "s/^/sign-in window: /"
+            k=$(ls /usr/lib/modules | tail -1); echo "kernel $k"; for m in ppp_generic ppp_mppe l2tp_ppp pptp esp4 xfrm_user xfrm_interface tun; do find /usr/lib/modules/$k -name "$m.ko*" | grep -q . && echo "has $m" || { grep -q "/$m.ko" /usr/lib/modules/$k/modules.builtin && echo "has $m (built in)" || echo "no $m"; }; done | tr "\n" ";"; echo
+            systemctl is-active NetworkManager dbus; nmcli device; nmcli -t general; nmcli connection'; } > /tmp/s 2>&1; python3 - <<'P'
+          t = open('/tmp/s').read(); print('::notice title=What Debian\'s has::' + t[-3800:].replace('%', '%25').replace('\n', '%0A'))
+          P
+      - name: Each one
+        run: |
+          pc() { sudo podman exec -i pc "$@"; }
+          pc bash -s <<'S' > /tmp/s 2>&1
+          cp /d/ca.pem /usr/local/share/ca-certificates/work-test.crt; cp /d/ca.pem /etc/ssl/certs/work-test.pem; update-ca-certificates 2>&1 | tail -1
+          nmcli connection add type ethernet ifname eth0 con-name cable ipv4.method manual ipv4.addresses 10.90.0.3/24 ipv4.gateway 10.90.0.1 ipv6.method disabled | tail -1; nmcli device set eth0 managed yes; nmcli connection up cable 2>&1 | tail -1
+          nmcli device | head -4
+          h=$(find /usr /opt -xdev -name hearth-network -type f 2>/dev/null | head -1); echo "helper: $h"
+          python3 /vpn/try.py 10.90.0.2 "$h"
+          S
+          python3 - <<'P'
+          t = open('/tmp/s').read(); e = lambda s: s.replace('%', '%25').replace('\n', '%0A')
+          for i in range(0, min(len(t), 14000), 3500): print('::notice title=Each one (%d)::' % (i // 3500 + 1) + e(t[i:i+3500]))
+          P
+      - name: OpenConnect, signed in to by its own program and handed to NetworkManager
+        run: |
+          sudo podman exec -i pc bash -s <<'S' > /tmp/s 2>&1
+          openconnect --version | head -2
+          printf 'correct horse\n' | openconnect --authenticate --non-inter --protocol=anyconnect --user=sam --passwd-on-stdin https://10.90.0.2 > /tmp/a 2> /tmp/e; tail -3 /tmp/e; sed -E "s/^(COOKIE=.{6}).*/\1.../" /tmp/a
+          eval "$(cat /tmp/a)"
+          nmcli connection add type vpn vpn-type org.freedesktop.NetworkManager.openconnect con-name oc autoconnect no vpn.data "gateway = 10.90.0.2, protocol = anyconnect, cookie-flags = 2, gateway-flags = 2, gwcert-flags = 2" | tail -1
+          printf 'vpn.secrets.cookie:%s\nvpn.secrets.gateway:%s\nvpn.secrets.gwcert:%s\n' "$COOKIE" "${CONNECT_URL:-$HOST}" "$FINGERPRINT" | nmcli --wait 45 connection up oc passwd-file /dev/stdin
+          curl -s -m 5 http://10.66.0.1/; nmcli connection down oc | tail -1; curl -s -m 3 http://10.66.0.1/ || echo "gone again"
+          journalctl -q --no-pager -o cat -u NetworkManager | grep -i 'openconnect\|vpn' | tail -12 | cut -c1-220
+          S
+          python3 - <<'P'
+          t = open('/tmp/s').read(); print('::notice title=OpenConnect by its own program::' + t[-3800:].replace('%', '%25').replace('\n', '%0A'))
+          P
+      - name: What the servers saw
+        if: always()
+        run: |
+          for f in charon xl2tpd ppp-l2tp ppp-pptp ocserv pptpd; do echo "== $f"; sudo tail -c 900 srv/$f.log 2>/dev/null | cut -c1-180; done > /tmp/s 2>&1; python3 - <<'P'
+          t = open('/tmp/s', errors='replace').read(); print('::notice title=What the servers saw::' + t[-3900:].replace('%', '%25').replace('\n', '%0A'))
+          P
+# (try 1)
