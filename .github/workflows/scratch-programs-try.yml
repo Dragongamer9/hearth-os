@@ -8,6 +8,23 @@ on:
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-programs-try, cancel-in-progress: true }
 jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Rust programs, their tests first
+        run: |
+          rustup target add x86_64-unknown-linux-musl; sudo apt-get update -qq; sudo apt-get install -y -qq musl-tools gdb >/dev/null
+          set -o pipefail; f=0; s=os-bases/scratch
+          for m in programs/handy services/hearth-sys services/nss-hearth; do
+            cargo test --manifest-path $s/$m/Cargo.toml --target-dir target -- --test-threads=1 > test.log 2>&1 || { f=1; { grep -E -A14 '^error|panicked|^failures' test.log | cut -c1-300 | head -150; } | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::error title=$m::#"; echo; }
+            { grep -E '^(warning|test result)' -A5 test.log | cut -c1-200 | head -60; } | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::notice title=$m::#"; echo
+          done
+          [ $f = 0 ] || exit 1
+          cargo build --release --manifest-path $s/programs/handy/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target 2>&1 | tail -3
+          b=target/x86_64-unknown-linux-musl/release/hearth-handy; echo "::notice title=hearth-handy::$(du -k $b | cut -f1) KB"
+          mkdir -p t; for n in lsusb usbguard scanimage orca mokutil; do ln -sf $PWD/$b t/$n; done; t/lsusb; t/usbguard list-devices; t/mokutil --sb-state || true; timeout 20 t/scanimage -L
   recipes:
     runs-on: ubuntu-24.04
     timeout-minutes: 200
@@ -54,4 +71,4 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: programs-built, path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
       - run: '[ -z "$LOST" ] || { echo "::error::failed: $LOST"; exit 1; }'
-# try 1
+# try 2
