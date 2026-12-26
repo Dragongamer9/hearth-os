@@ -1089,7 +1089,7 @@ pub fn tripo_make_with(a: &mut App, mut ask: Value) -> Task<Msg> {
 }
 
 /// Send it to: Hearth 3D (a .blend it opens), Godot (.glb into Gravesleep's assets), O3DE (.fbx into Noclip
-/// Protocol's Assets), Hearth CAD (an .stl ready for the Anycubic Chiron), or Save as.
+/// Protocol's Assets), Hearth CAD (an .stl ready to print), or Save as.
 fn send(a: &mut App, target: &'static str, fmt: Option<&'static str>) -> Task<Msg> {
     let Some(it) = a.shown().cloned() else {
         a.said = "Make a model first.".into();
@@ -1194,9 +1194,9 @@ fn send(a: &mut App, target: &'static str, fmt: Option<&'static str>) -> Task<Ms
                     run_export("stl", &out, false, true)?;
                     if hearth_oss::which(&["hearth-cad"], &[]).is_some() {
                         run::detached(&["hearth-cad", &out.to_string_lossy()]);
-                        Ok((format!("Opened in Hearth CAD for the Anycubic Chiron ({}).", out.display()), ex))
+                        Ok((format!("Opened in Hearth CAD ({}).", out.display()), ex))
                     } else {
-                        Ok((format!("Saved for the Anycubic Chiron: {} (Hearth CAD isn't on this device).", out.display()), ex))
+                        Ok((format!("Saved to print: {} (Hearth CAD isn't on this device).", out.display()), ex))
                     }
                 }
                 _ => {
@@ -1626,10 +1626,10 @@ fn send_side(a: &App) -> Element<'_, Msg> {
         k::target(&p, "Hearth 3D", "open and keep working", Msg::Send("hearth3d")),
         k::target(&p, "Godot · Gravesleep", ".glb", Msg::Send("godot")),
         k::target(&p, "Noclip Protocol (O3DE)", ".fbx", Msg::Send("o3de")),
-        k::target(&p, "Hearth CAD · Anycubic Chiron", ".stl", Msg::Send("cad")),
+        k::target(&p, print::cad_label(&a.pr.list), ".stl", Msg::Send("cad")),
     ]
     .spacing(8.0);
-    // your network printers (Settings › Hearth › 3D printers), next to the Chiron, each with its live state
+    // your network printers (Settings › Hearth › 3D printers), next to Hearth CAD's, each with its live state
     for l in print::targets(a) {
         targets = targets.push(l);
     }

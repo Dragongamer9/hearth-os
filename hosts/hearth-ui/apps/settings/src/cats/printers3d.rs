@@ -35,6 +35,8 @@ pub struct State {
     pub busy: Option<String>,
     pub orca: Option<bool>,
     pub live_until: Option<std::time::Instant>,
+    /// the name of a printer of another make, being typed
+    pub other: String,
 }
 
 #[derive(Debug, Clone)]
@@ -58,6 +60,9 @@ pub enum Msg {
     Do(String, &'static str),
     Done(String, Value),
     Saved(Value),
+    Other(String),
+    AddOther,
+    OtherAdded(Value),
     Set(&'static str, String),
     Orca(Value),
     GetOrca,
@@ -154,6 +159,14 @@ pub fn update(_sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::CloseAdd => {
             st.adding = None;
             st.said.clear();
+        }
+        Msg::Other(s) => st.other = s,
+        Msg::AddOther => return Task::perform(call(&["add-other", st.other.as_str()]), Msg::OtherAdded),
+        Msg::OtherAdded(v) => {
+            if v.get("ok").and_then(Value::as_bool) == Some(true) {
+                st.other.clear();
+            }
+            return Task::done(Msg::Saved(v));
         }
         Msg::Rename(id, name) => st.renaming = Some((id, name)),
         Msg::RenameText(s) => {
@@ -314,6 +327,9 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     }
     let default = st.list["default"].as_str().unwrap_or("").to_string();
     c = c.push(head(&p, "Your printers"));
+    if st.list["printers"].as_array().is_none_or(|l| l.is_empty()) {
+        c = c.push(srow(&p, G::Info, "No printers yet", "Add yours below", Column::<Msg>::new().into()));
+    }
     for pr in st.list["printers"].as_array().cloned().unwrap_or_default().iter() {
         c = c.push(printer_card(a, pr, &default));
     }
@@ -325,6 +341,8 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     c = c.push(note(&p, "On the printer's screen: Settings › Network › turn on LAN-only mode. Its address, serial number and check code are on that same page.", false));
     c = c.push(srow(&p, G::Search, "Find printers on this network", if st.finding { "Looking for 3 seconds…" } else { "Flashforge Adventurer 5M and 5M Pro" },
         row![button(&p, "Find", Kind::Primary, (!st.finding).then_some(Msg::Find)), button(&p, "Add by address", Kind::Normal, Some(Msg::Add(None)))].spacing(6.0).into()));
+    c = c.push(srow(&p, G::Grid, "Another make", "Hearth Forge saves an STL for it, to print from Hearth CAD or your own slicer",
+        row![field(&p, "Its name", &st.other, Msg::Other).on_submit(Msg::AddOther).width(Length::Fixed(sz(200.0))), button(&p, "Add", Kind::Normal, (!st.other.trim().is_empty()).then_some(Msg::AddOther))].spacing(6.0).align_y(iced::Center).into()));
     if let Some(f) = &st.found {
         let list = f["found"].as_array().cloned().unwrap_or_default();
         if f["ok"] != true {
@@ -347,7 +365,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     if let Some(f) = &st.adding {
         let form = column![
             srow(&p, G::Globe, "Address", "Settings › Network on the printer: four numbers like 192.168.1.50", field(&p, "192.168.1.50", &f[0], |s| Msg::Field(0, s)).width(Length::Fixed(sz(240.0))).into()),
-            srow(&p, G::Info, "Serial number", "Settings › Network on the printer", field(&p, "SNMOMC…", &f[1], |s| Msg::Field(1, s)).width(Length::Fixed(sz(240.0))).into()),
+            srow(&p, G::Info, "Serial number", "Settings › Network on the printer", field(&p, "SN…", &f[1], |s| Msg::Field(1, s)).width(Length::Fixed(sz(240.0))).into()),
             srow(&p, G::Grid, "Name", "What Hearth calls it (it can be changed)", field(&p, "Flashforge Adventurer 5M", &f[2], |s| Msg::Field(2, s)).width(Length::Fixed(sz(240.0))).into()),
             srow(&p, G::Shield, "Check code", "Settings › Network on the printer. Kept in this PC's password store, never in a file", field(&p, "", &f[3], |s| Msg::Field(3, s)).secure(true).on_submit(Msg::Pair).width(Length::Fixed(sz(240.0))).into()),
             row![button(&p, if st.pairing { "Checking with the printer…" } else { "Pair" }, Kind::Primary, (!st.pairing && !f[0].trim().is_empty() && !f[1].trim().is_empty() && !f[3].trim().is_empty()).then_some(Msg::Pair)), button(&p, "Cancel", Kind::Normal, Some(Msg::CloseAdd))].spacing(6.0),

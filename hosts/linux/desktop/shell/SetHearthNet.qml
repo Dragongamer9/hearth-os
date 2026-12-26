@@ -339,7 +339,7 @@ SetPage {
     SetRow {
         visible: page.answered && page.step === 0 && !page.on
         icon: "info"; title: "Every PC of yours gets a name and an address"
-        sub: "Like " + (page.answered && page.st.host ? page.st.host : "chris-hearth.hearth") + ": the same from any of your devices, and it never changes"
+        sub: "Like " + (page.answered && page.st.host ? page.st.host : "my-pc.hearth") + ": the same from any of your devices, and it never changes"
     }
     SetRow {
         visible: page.answered && page.step === 0 && !page.on

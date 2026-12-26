@@ -1978,7 +1978,7 @@ SYS_NET = '/sys/class/net'
 def hearth_host():
     """This PC's .hearth name for its addresses on the Hearth network (Hearth Link): from Hearth Link while it answers,
     else this PC's own name with .hearth while its network (hearth0) is up here; '' when there's no Hearth network.
-    Read live every time (the owner, Dec 12: Jellyfin at chris-hearth.hearth:8096)."""
+    Read live every time (the owner, Dec 12: Jellyfin at my-pc.hearth:8096)."""
     h = hearth_me()[0]
     if h:
         return h if h.endswith('.hearth') else h.split('.')[0] + '.hearth'
@@ -2439,7 +2439,7 @@ def kokoro_argv(addrs):
 
     v0.9.2's own command is ./entrypoint.sh (github.com/remsky/Kokoro-FastAPI 06902e7,
     docker/cpu/Dockerfile.optimized: CMD ["./entrypoint.sh"], working directory /app). crun joins that to
-    /app/./entrypoint.sh and says it isn't there, so the service exits 127 (chris-hearth log SR3Q). The script
+    /app/./entrypoint.sh and says it isn't there, so the service exits 127 (the owner's log SR3Q). The script
     is /app/entrypoint.sh and the shell is /usr/bin/bash, so both are named in full. DOWNLOAD_MODEL defaults to
     true and would download the model again; the image already has it (docker/scripts/entrypoint.sh)."""
     ref = kokoro_ref()
@@ -2455,7 +2455,7 @@ def kokoro_argv(addrs):
 
 def kokoro_reason(code, err=''):
     """Why a voice start failed, in plain words, from Podman's own last lines (err) and its exit code.
-    127: the runtime couldn't find the program inside the image (chris-hearth, Dec 12 and again Dec 14 with the full
+    127: the runtime couldn't find the program inside the image (Dec 12 and again Dec 14 with the full
     paths: crun said "executable file ... not found" for files the image has, so its copy on this PC is damaged).
     125: Podman itself refused (the image gone, the port taken, the user namespace not set up)."""
     e = (err or '').lower()
