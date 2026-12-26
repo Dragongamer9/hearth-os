@@ -9,13 +9,14 @@ export SYSTEM="$w/system.sqfs"
 rustup target add x86_64-unknown-uefi >/dev/null 2>&1 || true
 new="$w/new.efi"; { cat "$out/boot/BOOTX64.EFI"; printf 'a newer one'; } > "$new"        # (the same program; its bytes and its sum are others)
 for b in ends hangs restarts; do rustc --edition 2021 --target x86_64-unknown-uefi -C panic=abort -O --cfg $b -A warnings -o "$w/$b.efi" "$here/install/test/bad-boot.rs" || fail "making the start program that $b"; done
+cargo build -q --release --features test-panic --manifest-path "$here/boot/Cargo.toml" --target x86_64-unknown-uefi --target-dir "$w/panics" && cp "$w/panics/x86_64-unknown-uefi/release/hearth-boot.efi" "$w/panics.efi" || fail "making the start program that panics"
 same() { # DISK: what the firmware starts is what the installer put there
   local f; for f in EFI/BOOT/BOOTX64.EFI; do rm -f "$w/now.efi"; mcopy -n -i "$1@@1M" "::/$f" "$w/now.efi"; cmp "$w/now.efi" "$out/boot/BOOTX64.EFI" || fail "$f isn't what it was"; done
 }
 
 # ---- a newer one, then one after the other that doesn't work
 DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4'
-steps program "$new" "$w/ends.efi" "$w/hangs.efi" "$w/restarts.efi" < <(cat <<'S'
+steps program "$new" "$w/ends.efi" "$w/hangs.efi" "$w/restarts.efi" "$w/panics.efi" < <(cat <<'S'
 d=/home/hearth/Documents; n="$(cat $d/step 2>/dev/null || echo 0)"; b=/boot/efi/hearth/boot
 me=a; for x in $(cat /proc/cmdline); do case "$x" in hearth.loader=*) me="${x#*=}" ;; esac; done
 echo "STEP $n: started by $me"; hearth-update status
@@ -28,20 +29,21 @@ case "$n" in
   1) is g1; [ "$(hearth-update status --json | jq -r '.startProgram.main + .startProgram.before')" = g1a ] || exit 1; echo NEWER-ONE-KEPT; put ends; next ;;
   2) is g1; put hangs; next ;;
   3) is g1; put restarts; next ;;
-  4) is g1; put new; for f in $b/g*.efi; do [ "$f" = $b/g1.efi ] || printf x | dd of="$f" bs=1 seek=5000 conv=notrunc 2>/dev/null; done; next ;;
-  5) is g1; put new; hearth-update cancel || exit 1; next ;;
-  6) is g1; hearth-update boot back || exit 1; next ;;
-  7) is a; hearth-update boot back; put new; next ;;
-  8) case "$me" in g*) ;; *) is g ;; esac; ls -la $b; [ "$(ls $b/*.efi | wc -l)" -le 2 ] || { echo "NOT RIGHT: old ones pile up"; exit 1; }
+  4) is g1; put panics; next ;;
+  5) is g1; put new; for f in $b/g*.efi; do [ "$f" = $b/g1.efi ] || printf x | dd of="$f" bs=1 seek=5000 conv=notrunc 2>/dev/null; done; next ;;
+  6) is g1; put new; hearth-update cancel || exit 1; next ;;
+  7) is g1; hearth-update boot back || exit 1; next ;;
+  8) is a; hearth-update boot back; put new; next ;;
+  9) case "$me" in g*) ;; *) is g ;; esac; ls -la $b; [ "$(ls $b/*.efi | wc -l)" -le 2 ] || { echo "NOT RIGHT: old ones pile up"; exit 1; }
      # the one that's used, spoiled where it lies: the next start goes on with the one the firmware has
      printf x | dd of="$b/$me.efi" bs=1 seek=5000 conv=notrunc 2>/dev/null; next ;;
-  9) is a; echo ALL-STEPS-DONE ;;
+  10) is a; echo ALL-STEPS-DONE ;;
 esac
 S
 )
 SECONDS_MOST=900 "$here/run-disk.sh" "$w/sp.img" "$w/program" "$w/program.steps" || fail "the steps of a newer start program"
 for t in NOT-A-START-PROGRAM-REFUSED NEWER-ONE-KEPT ALL-STEPS-DONE 'trying the newer start program g1' 'this is the newer start program g1' "the start program g2 ended: going on with the one before it" \
-  "the start program g3 didn't get Hearth to the screen: back to g1" "the start program g4 didn't get Hearth to the screen: back to g1" "the start program g5 isn't whole: going on with the one before it" 'LOADER-FELL-BACK'; do has program "$t"; done
+  "the start program g3 didn't get Hearth to the screen: back to g1" "the start program g4 didn't get Hearth to the screen: back to g1" "stopped by a mistake of its own" "the start program g5 didn't get Hearth to the screen: back to g1" "the start program g6 isn't whole: going on with the one before it" 'LOADER-FELL-BACK'; do has program "$t"; done
 same "$w/sp.img"
 
 # ---- the start menu: turning off from it, again and again, is no reason to go back to an older start program or an older system
@@ -65,6 +67,22 @@ done
 "$here/run-disk.sh" "$w/sp.img" "$w/after-menu" "$w/one.steps" || fail "after turning off from the start menu three times it isn't the same Hearth any more"
 has after-menu STILL-THE-SAME-ONES; hasnt after-menu 'back to'
 echo "turned off from the start menu three times: still the same start program and system"
+
+# ---- a second serial line that's plugged in and nobody reads: the firmware writes there too and can't, and that never keeps the PC from starting
+DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
+steps deaf < <(echo 'echo STARTED-UNHEARD')
+rm -f "$w/deaf.sock"; python3 - "$w/deaf.sock" <<'P' &
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+for _ in range(600):
+    try: s.connect(sys.argv[1]); print('plugged in', flush=True); break
+    except OSError: time.sleep(0.02)
+time.sleep(400)
+P
+nobody=$!
+"$here/run-disk.sh" "$w/sp.img" "$w/deaf" "$w/deaf.steps" -serial mon:stdio -chardev "socket,id=deaf,path=$w/deaf.sock,server=on,wait=off" -serial chardev:deaf || { kill $nobody; fail "a serial line nobody reads kept it from starting"; }
+kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true
+has deaf STARTED-UNHEARD; hasnt deaf PANIC; hasnt deaf 'a mistake of its own'
 
 # ---- the power goes at any moment while it's put in and tried, together with a system update: the virtual PC's every write is
 # kept, and the disk is put together as each cut could have left it, also when the drive lost what it hadn't written yet
@@ -103,4 +121,4 @@ n=0; for d in "$w"/cut-*.img; do
 done
 [ $n -ge 3 ] || fail "only $n of those disks were started"
 rm -f "${w:?}"/*.img "${w:?}"/*.steps "${w:?}/writes.log"
-echo "the start program updates itself: a newer one is kept; four kinds that don't work, and a spoiled one, go back by themselves; the firmware's own is never written to; $(head -1 "$w/powercut.txt"); $n of them really started; turning off from the start menu three times changes nothing"
+echo "the start program updates itself: a newer one is kept; five kinds that don't work, and a spoiled one, go back by themselves; the firmware's own is never written to; $(head -1 "$w/powercut.txt"); $n of them really started; turning off from the start menu three times changes nothing"

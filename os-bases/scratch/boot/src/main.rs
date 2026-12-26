@@ -66,6 +66,19 @@ macro_rules! println {
     ($($t:tt)*) => { print!("{}\n", format_args!($($t)*)) };
 }
 
+/// Something in here that can't be: said if it can be said, and the PC starts again, so what was being tried gives way to the one before
+/// it. (uefi's own says it over the same line that may be what failed, for ever, and turns the PC off.)
+#[panic_handler]
+fn panic(p: &core::panic::PanicInfo) -> ! {
+    use core::sync::atomic::{AtomicBool, Ordering};
+    static AGAIN: AtomicBool = AtomicBool::new(false);
+    if !AGAIN.swap(true, Ordering::Relaxed) {
+        println!("[hearth-boot] stopped by a mistake of its own: {p}. Starting again.");
+        boot::stall(Duration::from_secs(5));
+    }
+    runtime::reset(ResetType::COLD, Status::ABORTED, None)
+}
+
 // ------------------------------------------------------------------ files on the EFI partition
 
 fn wide(p: &str) -> CString16 {
@@ -510,6 +523,8 @@ fn main() -> Status {
             // A newer one that hangs from here on is ended by the firmware too, not only by whoever is waiting for it.
             watchdog(TRY_SECONDS * 2);
             println!("[hearth-boot] this is the newer start program {n}");
+            #[cfg(feature = "test-panic")]
+            panic!("a test");
         }
     }
     let me = me.unwrap_or_else(|| "a".into());
