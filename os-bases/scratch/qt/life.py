@@ -536,12 +536,16 @@ def unheard():
     """Restarted while nobody reads the second serial line: hearth-boot once stopped in a loop of panics there."""
     log = lambda: open('console-day-unheard.log', errors='replace').read()
     n = len(log())
-    pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
-    end = time.time() + 120
+    pc.run('sync; (sleep 2; reboot) &')
+    # As it was when it stopped (ci/scratch-everyday-hands-full): nobody reads for 15 seconds, then words are typed into the line while the
+    # start program may still be at it. Only not reading didn't stop it (run 51950864229, three times out of three).
+    time.sleep(15)
+    say('the shell answers again: %s' % pc.listen())
+    end = time.time() + 60
     while time.time() < end and '[hearth-init]' not in log()[n:]:
         time.sleep(2)
     t = log()[n:]
-    check('it starts again with a serial line nobody reads', '[hearth-init]' in t and 'PANIC' not in t, t[-1500:])
+    check('it starts again with a serial line nobody reads at first', '[hearth-init]' in t and 'PANIC' not in t, t[-1500:])
 
 
 def rows():
