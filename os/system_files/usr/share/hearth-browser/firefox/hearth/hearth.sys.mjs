@@ -544,21 +544,14 @@ function sendToTvMenu(win) {
   });
 }
 
-/** The window's title ends with this browser's name, not "Mozilla Firefox" (Alt+Tab, the taskbar, Task Manager). Firefox
-    keeps the endings on its window's root element, and puts them there again when its language changes. */
+/** The window's title ends with this browser's name, not "Mozilla Firefox" (Alt+Tab, the taskbar, Task Manager). Whichever
+    way Firefox puts a title together (it changed between versions), it sets document.title: only the ending is changed there,
+    so a page about Mozilla Firefox keeps its own words. */
 function ourName(win) {
-  const root = win.document.documentElement;
-  const names = ["data-title-default", "data-title-private", "data-content-title-default", "data-content-title-private"];
-  const put = () => {
-    let changed = false;
-    for (const n of names) {
-      const old = root.getAttribute(n), now = (old || "").replace(/Mozilla Firefox|Firefox/g, "Hearth Browser");
-      if (old && now !== old) { root.setAttribute(n, now); changed = true; }
-    }
-    if (changed) win.gBrowser.updateTitlebar();
-  };
-  put();
-  new win.MutationObserver(put).observe(root, { attributes: true, attributeFilter: names });
+  const doc = win.document, title = Object.getOwnPropertyDescriptor(win.Document.prototype, "title");
+  const ours = t => String(t).replace(/(Mozilla )?Firefox( Private Browsing|( \([^)]*\))?)$/, "Hearth Browser$2");
+  Object.defineProperty(doc, "title", { configurable: true, enumerable: true, get() { return title.get.call(doc); }, set(t) { title.set.call(doc, ours(t)); } });
+  doc.title = title.get.call(doc);
 }
 
 function setUpWindow(win) {
