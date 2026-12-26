@@ -43,7 +43,7 @@ stick_next="python3 /run/test/next-stick.py $s_id $s_first $s_size"; cp "$here/i
 # ---- used by Sam; and what's compared from then on
 cat > "$w/theirs.sh" <<'S'
 # (what Sam has, by its content; the drives' letters are both systems' and may get more: tests.d/78) theirs HOME
-theirs() { ( cd "$1" && find . -type f \( -path './Documents/*' -o -path './.config/*' -o -path './.local/share/nimbus/desktop.json' -o -path './.local/share/nimbus/link/identity.key*' -o -path './.local/share/Steam/*' -o -path './.var/*' \) ! -path '*/pulse/*' ! -path '*/dconf/*' ! -name '*.log' ! -name 'cookie' ! -name 'drive-letters.json*' | LC_ALL=C sort | while read -r f; do echo "$(sha256sum < "$f" | cut -c1-16) $(stat -c '%u:%g:%a' "$f") $f"; done ); }
+theirs() { ( cd "$1" && find . -type f \( -path './Documents/*' -o -path './.config/*' -o -path './.local/share/nimbus/desktop.json' -o -path './.local/share/nimbus/link/identity.key' -o -path './.local/share/Steam/*' -o -path './.var/*' \) ! -path '*/pulse/*' ! -path '*/dconf/*' ! -name '*.log' ! -name 'cookie' ! -name 'drive-letters.json*' | LC_ALL=C sort | while read -r f; do echo "$(sha256sum < "$f" | cut -c1-16) $(stat -c '%u:%g:%a' "$f") $f"; done ); }
 all_there() { # HOME: their files, the saved password, the app
   theirs "$1" > /run/theirs.now; diff "$1/.was" /run/theirs.now > /run/theirs.diff || { echo "NOT RIGHT: something of theirs changed: $(grep '^[<>]' /run/theirs.diff | head -12 | tr '\n' '|')"; return 1; }
   s="$(python3 /run/test/as.py sam 'correct horse' secret-tool lookup app test)"; [ "$s" = 'a saved word' ] || { echo "NOT RIGHT: the saved password is '$s'"; return 1; }
@@ -54,6 +54,8 @@ all_there() { # HOME: their files, the saved password, the app
 # unpair them all.
 link_same() { local i; i="$(python3 /run/test/as.py sam 'correct horse' hearth-link id 2>&1 | tail -1)"
   [ -n "$i" ] && [ "$i" = "$(cat "$1/.was-link")" ] || { echo "NOT RIGHT: Hearth Link's name for this PC is '$i', not '$(cat "$1/.was-link")'"; return 1; }
+  # (a newer Hearth Link keeps a second copy of the key beside it, an older one on Debian doesn't: when it's there it's the same key)
+  [ ! -e "$1/.local/share/nimbus/link/identity.key.bak" ] || cmp "$1/.local/share/nimbus/link/identity.key" "$1/.local/share/nimbus/link/identity.key.bak" || { echo "NOT RIGHT: the key's second copy is another key"; return 1; }
   python3 -c 'import json,sys; sys.exit(not any(x["name"] == "Sams laptop" and x["id"] == sys.argv[2] for x in json.load(open(sys.argv[1]))))' "$1/.local/share/nimbus/link/peers.json" "$PEER" || { echo "NOT RIGHT: the paired device is gone"; return 1; }
   echo "LINK-SAME ${i:0:12}"; }
 PEER=d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a
