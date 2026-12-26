@@ -9,6 +9,12 @@ keeps no file for it.
   hearth-services set UNIT on|off  start it now and at every sign-in, or stop it and keep it off
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-services')
+    except ImportError:
+        pass
 import json
 import re
 import subprocess

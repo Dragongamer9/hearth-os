@@ -10,6 +10,12 @@ NotifyRules.qml reads the file; Notifications.qml and Lock.qml follow it.
   hearth-notify reset NAME             back to the defaults (the app comes out of the file)
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-notify')
+    except ImportError:
+        pass
 import json
 import os
 import re

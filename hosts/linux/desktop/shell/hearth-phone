@@ -11,6 +11,12 @@ one the Hearth Connect window uses, only this user can open it) and never keeps 
 
 One JSON line on stdout, or "error: <what went wrong>" and exit code 1 (SetJob.qml reads both).
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-phone')
+    except ImportError:
+        pass
 import json
 import os
 import shutil

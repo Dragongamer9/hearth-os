@@ -11,6 +11,12 @@ sane-airscan) with a quick test scan to see one works. Programs always run with 
   hearth-printq scan-test DEVICE    a small preview scan: JSON {ok, file} (in $XDG_RUNTIME_DIR)
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-printq')
+    except ImportError:
+        pass
 import getpass
 import json
 import os

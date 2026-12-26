@@ -10,6 +10,12 @@ Saved Games folder and puts them back, on this PC or another after a reinstall.
 Nothing is deleted: a backup adds a new copy (Ludusavi keeps the last few), a restore keeps what it replaces as Ludusavi
 does. The folder is yours; Settings never changes by itself.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-saves')
+    except ImportError:
+        pass
 import json
 import os
 import shutil

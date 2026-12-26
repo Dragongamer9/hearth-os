@@ -9,6 +9,7 @@
 //! hand-over in the Python file, a side-by-side test in test/. Rules every module keeps: test/README.md.
 
 mod common;
+mod desk;
 mod py;
 mod switch;
 
@@ -35,8 +36,14 @@ fn never(_: &[String]) -> bool { false }
 const PROGRAMS: &[Program] = &[
     Program { name: "hearth-files", run: files::main, stays: never },
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
+    Program { name: "hearth-menu", run: desk::menu::main, stays: never },
+    Program { name: "hearth-notify", run: desk::notify::main, stays: never },
+    Program { name: "hearth-phone", run: desk::phone::main, stays: never },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },
+    Program { name: "hearth-printq", run: desk::printq::main, stays: never },
+    Program { name: "hearth-saves", run: desk::saves::main, stays: never },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },
+    Program { name: "hearth-services", run: desk::services::main, stays: never },
     Program { name: "hearth_drive_letters", run: files::letters::main, stays: never },
     Program { name: "hearth_settings_io", run: settings_io::main, stays: never },
 ];

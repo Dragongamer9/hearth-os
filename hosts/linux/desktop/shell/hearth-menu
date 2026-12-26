@@ -12,6 +12,12 @@ New entries (your own command in the menu) are hearth-menu-<name>.desktop there 
   hearth-menu reset ID           your copy taken out (only one Hearth made); the system's entry comes back
 Files written atomically (hearth_settings_io). Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-menu')
+    except ImportError:
+        pass
 import importlib.machinery
 import importlib.util
 import json

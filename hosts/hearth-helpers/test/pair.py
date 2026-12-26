@@ -72,9 +72,9 @@ class Pair(unittest.TestCase):
                  'HEARTH_HELPERS': 'rust' if rust else 'python', 'HEARTH_HELPERS_BIN': BIN}
             e.update({k: v.replace('~', home) for k, v in (env or {}).items()})
             prog = os.path.join(SHELL, self.program)
-            # Some are started as `python3 …/hearth_x.py`, as their callers do.
-            r = subprocess.run((['python3', prog] if prog.endswith('.py') else [prog]) + [a.replace('~', home) for a in args], env=e, cwd=home,
-                               input=stdin, capture_output=True, text=True, timeout=timeout)
+            # Some aren't marked as programs: started as `python3 …/hearth-x`, as their callers do.
+            r = subprocess.run(([prog] if os.access(prog, os.X_OK) else ['python3', prog]) + [a.replace('~', home) for a in args], env=e, cwd=home,
+                               input=stdin or '', capture_output=True, text=True, timeout=timeout)
             left = tree(home)
             took = os.path.exists(os.path.join(run, 'hearth', 'helpers-rust', 'checked')) or os.geteuid() == 0
             for k in list(left):

@@ -175,12 +175,14 @@ pub fn fnmatch(name: &str, pat: &str) -> bool {
 
 pub fn now() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0) }
 /// `time.strftime(fmt)`, in the PC's own time zone.
-pub fn strftime(fmt: &str) -> String {
+pub fn strftime(fmt: &str) -> String { strftime_at(fmt, now() as i64) }
+/// The same for a moment (seconds since 1970).
+pub fn strftime_at(fmt: &str, secs: i64) -> String {
     let Ok(f) = std::ffi::CString::new(fmt) else { return String::new() };
     let mut buf = [0u8; 128];
     // SAFETY: localtime_r fills `tm`, strftime writes at most buf.len() bytes into buf.
     let n = unsafe {
-        let t = libc::time(std::ptr::null_mut());
+        let t = secs as libc::time_t;
         let mut tm: libc::tm = std::mem::zeroed();
         libc::localtime_r(&t, &mut tm);
         libc::strftime(buf.as_mut_ptr().cast(), buf.len(), f.as_ptr(), &tm)
