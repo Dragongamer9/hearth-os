@@ -653,8 +653,10 @@ fn add_extras(apps: &mut Vec<Entry>, signed: Option<&[u8]>) {
         let version = |e: &Entry| e.part.as_ref().map(|p| p.version.clone()).unwrap_or_default();
         let hearth = std::fs::read_to_string("/usr/share/nimbus/version").unwrap_or_default();
         let e = new.iter().find(|n| n.id == e.id && crate::newer(&version(n), &version(&e)) && n.part.as_ref().is_some_and(|p| crate::parts::fits(&p.os, &hearth))).cloned().unwrap_or(e);
-        if !apps.iter().any(|a| a.id == e.id) {
-            apps.push(e);
+        // (Hearth AI is in the usual list too, as the Debian package this Hearth can't install)
+        match apps.iter_mut().find(|a| a.id == e.id) {
+            Some(a) => *a = e,
+            None => apps.push(e),
         }
     }
 }
@@ -666,6 +668,8 @@ pub fn not_here(apps: &mut [Entry], also: &crate::parts::Also) {
         if let Some(why) = also.not_here.get(&e.id).or_else(|| also.not_here.get(&pid)) {
             e.kind = Kind::Coming;
             e.cant = why.clone();
+        } else if let Some((_, why)) = also.not_yet.get(&e.id) {
+            e.cant = why.clone(); // (shown while its newest is that version: App::state)
         }
     }
 }

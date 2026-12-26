@@ -74,7 +74,9 @@ impl Extra {
             && !x.commands().is_empty()
             && x.commands().iter().all(|(n, c)| layers::safe(n) && inside(&c.run))
             && x.files().iter().all(|(n, _)| inside(n))
-            && ["services", "user-services"].iter().all(|k| x.map(k).keys().all(|n| unit_name(n)));
+            && ["services", "user-services"].iter().all(|k| x.map(k).keys().all(|n| unit_name(n)))
+            && x.map("menu").keys().all(|n| layers::safe(n) && n.ends_with(".desktop"))
+            && (x.put["take"].is_null() || x.put["take"].as_str().is_some_and(inside));
         ok.then_some(x)
     }
 
@@ -132,7 +134,7 @@ pub struct Extras {
     /// Hearth's service manager looks for units here too; empty at every start.
     pub units: PathBuf,
     pub user_units: PathBuf,
-    /// Commands the image has no name ready for.
+    /// Commands the image has no name ready for (local/bin), and menu entries (local/share/applications).
     pub local: PathBuf,
     /// Which system this is, down to the update it runs: what has shown it works does so on this one.
     pub ground: String,
@@ -163,7 +165,7 @@ impl Extras {
             root: "/".into(),
             units: "/run/systemd/system".into(),
             user_units: "/run/systemd/user".into(),
-            local: "/usr/local/bin".into(),
+            local: "/usr/local".into(),
             ground: format!("{entry} {}", parts.split_whitespace().collect::<String>()),
             quiet: false,
         }
@@ -283,9 +285,31 @@ impl Extras {
             c.arg("-dc").arg(file).stdout(out);
             tool(c)?;
         } else {
-            let mut c = Command::new("bsdtar");
-            c.args(["-x", "--no-same-owner", "--no-same-permissions", "-f"]).arg(file).arg("-C").arg(&files);
-            tool(c)?;
+            let open = |f: &Path, to: &Path| {
+                let mut c = Command::new("bsdtar");
+                c.args(["-x", "--no-same-owner", "--no-same-permissions", "-f"]).arg(f).arg("-C").arg(to);
+                tool(c)
+            };
+            if kind.ends_with(".deb") {
+                // Only the files in it: what its own scripts would do is in the list, or isn't done.
+                let deb = new.join("deb");
+                std::fs::create_dir_all(&deb).map_err(e2s)?;
+                open(file, &deb)?;
+                let data = std::fs::read_dir(&deb).map_err(e2s)?.flatten().map(|e| e.path()).find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("data.tar")));
+                open(&data.ok_or_else(|| format!("{} isn't packed the way the list says", x.name))?, &files)?;
+                std::fs::remove_dir_all(&deb).map_err(e2s)?;
+            } else {
+                open(file, &files)?;
+            }
+        }
+        if let Some(take) = x.put["take"].as_str() {
+            let (from, tmp) = (files.join(take), new.join("inner"));
+            if !std::fs::symlink_metadata(&from).is_ok_and(|m| m.is_dir()) {
+                return Err(format!("{} isn't packed the way the list says", x.name));
+            }
+            std::fs::rename(from, &tmp).map_err(e2s)?;
+            std::fs::remove_dir_all(&files).map_err(e2s)?;
+            std::fs::rename(&tmp, &files).map_err(e2s)?;
         }
         for _ in 0..x.put["strip"].as_u64().unwrap_or(0) {
             let v: Vec<PathBuf> = std::fs::read_dir(&files).map_err(e2s)?.flatten().map(|e| e.path()).collect();
@@ -377,9 +401,17 @@ impl Extras {
                 etc::replace(&at, &format!("#!/bin/sh\n{set}exec {} \"$@\"\n", real.display()), 0o755).map_err(e2s)?;
             }
             if std::fs::symlink_metadata(self.root.join("usr/bin").join(&name)).is_err() {
-                let _ = std::fs::create_dir_all(&self.local);
-                link(&at, &self.local.join(&name))?;
+                let _ = std::fs::create_dir_all(self.local.join("bin"));
+                link(&at, &self.local.join("bin").join(&name))?;
             }
+        }
+        // Its menu entry: a link to this start's, so one that's left off isn't in the menu.
+        for (n, text) in x.map("menu") {
+            let at = self.run.join("menu").join(&n);
+            let _ = std::fs::create_dir_all(self.run.join("menu"));
+            etc::replace(&at, &self.told(x, &text), 0o644).map_err(e2s)?;
+            let _ = std::fs::create_dir_all(self.local.join("share/applications"));
+            link(&at, &self.local.join("share/applications").join(&n))?;
         }
         for (key, dir) in [("services", &self.units), ("user-services", &self.user_units)] {
             for (n, text) in x.map(key) {
@@ -389,15 +421,24 @@ impl Extras {
         Ok(())
     }
 
+    /// A link of ours goes; anything else of that name is somebody else's.
+    fn unlink(&self, at: &Path, to: &Path) {
+        if std::fs::read_link(at).is_ok_and(|t| t == to) {
+            let _ = std::fs::remove_file(at);
+        }
+    }
+
     /// Nothing of it is there any more (its files stay).
     fn hide(&self, x: &Extra) {
         for (name, _) in x.commands() {
             let at = self.run.join("bin").join(&name);
             let _ = std::fs::remove_file(&at);
-            let l = self.local.join(&name);
-            if std::fs::read_link(&l).is_ok_and(|t| t == at) {
-                let _ = std::fs::remove_file(l);
-            }
+            self.unlink(&self.local.join("bin").join(&name), &at);
+        }
+        for n in x.map("menu").keys() {
+            let at = self.run.join("menu").join(n);
+            let _ = std::fs::remove_file(&at);
+            self.unlink(&self.local.join("share/applications").join(n), &at);
         }
         for (key, dir) in [("services", &self.units), ("user-services", &self.user_units)] {
             for n in x.map(key).keys() {
@@ -536,6 +577,9 @@ impl Extras {
 
     /// At a start, once the screen is up: everything installed is there. What to say about the ones left off.
     pub fn use_all(&self) -> R<Vec<String>> {
+        if !self.quiet {
+            crate::accounts::sub_ids(Path::new("/etc")); // (people from before Podman, or from another Hearth)
+        }
         let mut s = self.state()?;
         let mut said = Vec::new();
         let mut use_ = Vec::new();
@@ -694,7 +738,7 @@ mod tests {
             t.append_link(&mut h, format!("{id}-{version}/link"), more["link"].as_str().unwrap()).unwrap();
         }
         t.into_inner().unwrap().finish().unwrap();
-        let mut put = json!({"strip": 1, "commands": {id: id}, "check": [id, "version"], "services": {format!("{id}d.service"): "[Service]\nExecStart=@here@/x\n"}});
+        let mut put = json!({"strip": 1, "commands": {id: id}, "check": [id, "version"], "services": {format!("{id}d.service"): "[Service]\nExecStart=@here@/x\n"}, "menu": {format!("{id}.desktop"): "[Desktop Entry]\nName=It\n"}});
         for (k, v) in more["put"].as_object().into_iter().flatten() {
             put[k] = v.clone();
         }
@@ -717,7 +761,8 @@ mod tests {
         assert_eq!(says(&p, "thing"), "one");
         assert_eq!(std::fs::metadata(p.e.run.join("at/thing/thing")).unwrap().permissions().mode() & 0o7777, 0o755, "no rights from the file");
         assert!(std::fs::read_to_string(p.e.units.join("thingd.service")).unwrap().contains(&format!("{}/at/thing/x", p.e.run.display())));
-        assert!(p.e.local.join("thing").exists(), "a name the image has no place for");
+        assert!(p.e.local.join("bin/thing").exists(), "a name the image has no place for");
+        assert!(std::fs::read_to_string(p.e.local.join("share/applications/thing.desktop")).unwrap().contains("Name=It"));
         let (x, f) = packed(&p, "thing", "2", "echo two", Value::Null);
         p.e.unpack(&x, &f).unwrap();
         p.e.switch("thing", "2").unwrap();
@@ -727,7 +772,7 @@ mod tests {
         assert_eq!(p.e.back("thing").unwrap(), "2", "and forward again");
         p.e.remove("thing", false).unwrap();
         assert_eq!(says(&p, "thing"), "gone");
-        for gone in [p.e.base.join("thing"), p.e.units.join("thingd.service"), p.e.local.join("thing"), p.e.run.join("at/thing")] {
+        for gone in [p.e.base.join("thing"), p.e.units.join("thingd.service"), p.e.local.join("bin/thing"), p.e.local.join("share/applications/thing.desktop"), p.e.run.join("at/thing")] {
             assert!(std::fs::symlink_metadata(&gone).is_err(), "{}", gone.display());
         }
         assert_eq!(p.e.status().unwrap(), json!({}));

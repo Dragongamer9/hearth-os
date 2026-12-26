@@ -1012,7 +1012,7 @@ pub fn open_label(e: &Entry, st: &State) -> &'static str {
         State::Ready(..) => "Update",
         State::Coming => coming_word(e),
         State::BuiltIn => built_button(e).map(|(l, _)| l).unwrap_or("Open"),
-        _ if whole_pc(e) => "Settings",
+        _ if whole_pc(e) && e.open.is_empty() => "Settings",
         _ => "Open",
     }
 }

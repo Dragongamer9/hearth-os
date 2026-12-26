@@ -556,10 +556,45 @@ def native_version(package):
     return ver.strip() if code == 0 and st[1:2] == 'i' else ''
 
 
+# What people download as a .deb or .rpm most, and where the same app is for a Hearth that takes neither.
+INSTEAD = (
+    (r'google-chrome.*|chromium.*|microsoft-edge.*|brave.*|vivaldi.*|opera.*', 'Hearth Store › Flatpak has it, and Hearth Browser is here already'),
+    (r'steam.*', 'Hearth Store has Steam, from Valve itself'),
+    (r'discord.*|dorion.*|slack.*|zoom.*|teams.*|skype.*|signal.*|telegram.*|spotify.*|code|code[-_].*|vscodium.*|obsidian.*|vlc.*|gimp.*|libreoffice.*|obs-studio.*|lutris.*|heroic.*|minecraft.*|virtualbox.*|anydesk.*|teamviewer.*|rustdesk.*|bitwarden.*|1password.*|parsec.*|blender.*|inkscape.*|audacity.*|kdenlive.*',
+     'Search for it in the Hearth Store: Flatpak and AppImage have it, or an app that does the same'),
+    (r'tailscale.*|syncthing.*|podman.*|ludusavi.*|restic.*|rclone.*|hearth-ai.*', 'It\'s in the Hearth Store, made ready for this Hearth'),
+    (r'nvidia.*|linux-.*|firmware-.*|.*-dkms.*|mesa.*', 'Drivers come with this Hearth and its updates (Settings › Updates)'),
+)
+
+
+def instead(name):
+    """What to use instead of a package this Hearth can't take, in a sentence."""
+    n = re.sub(r'\.(deb|rpm)$', '', os.path.basename(name or '').lower())
+    for pattern, words in INSTEAD:
+        if re.fullmatch(pattern, n):
+            return words + '.'
+    return 'Look for the app in the Hearth Store, which has Flatpak apps and AppImages too, or for an AppImage on its maker\'s page.'
+
+
+def never(path):
+    kind = 'rpm' if path.lower().endswith('.rpm') else 'deb'
+    name = ''
+    if kind == 'deb':
+        try:
+            name = read_control(path).get('Package', '')
+        except (Fail, OSError, ValueError, tarfile.TarError):
+            pass
+    if kind == 'rpm':
+        return 'An .rpm is a package for Fedora and systems like it, and this Hearth isn\'t one. ' + instead(name or path)
+    return 'A .deb is a package for Debian and systems made from it, and this Hearth isn\'t. ' + instead(name or path)
+
+
 def inspect(path):
     p = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(p):
         raise Fail('“%s” isn\'t there' % os.path.basename(p))
+    if from_scratch():
+        raise Fail(never(p))
     info = package_info(read_control(p), os.path.getsize(p))
     if not PKG_NAME.fullmatch(info['package']):
         raise Fail('this .deb file doesn\'t name its package')

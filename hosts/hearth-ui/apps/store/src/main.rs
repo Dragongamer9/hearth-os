@@ -582,6 +582,7 @@ impl App {
                 match (self.inst.get(&e.id), rel) {
                     (Some(i), Some(r)) if app_newer(&r.version, &i.version, &e.old_numbers_up_to) => State::Ready(i.clone(), r),
                     (Some(i), _) => State::UpToDate(i.clone()),
+                    (None, Some(r)) if parts::also().not_yet.get(&e.id).is_some_and(|(v, _)| !newer(&r.version, v)) => State::Coming,
                     (None, Some(r)) => State::Get(r),
                     (None, None) => State::Coming,
                 }
@@ -1232,7 +1233,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if e.kind == Kind::Store {
                 match e.part.as_ref() {
                     // a program for the whole PC has no window of its own: its page in Settings
-                    Some(p) if a.got(&e) && p.system => return update(a, Msg::OpenSettings(e.settings.clone())),
+                    Some(p) if a.got(&e) && p.system && e.open.is_empty() => return update(a, Msg::OpenSettings(e.settings.clone())),
+                    Some(p) if a.got(&e) && p.system => detached(&e.open),
                     Some(p) if a.got(&e) => {
                         if !parts::store_launch(p) {
                             a.say(format!("{} couldn't start. Check and repair can put it right.", e.name), true);

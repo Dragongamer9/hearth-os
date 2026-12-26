@@ -208,7 +208,29 @@ pub fn add(etc: &Path, new: &New) -> Result<Person, String> {
     write_whole(&etc.join("shadow"), &shadow, 0o600).map_err(|e| e.to_string())?;
     write_whole(&etc.join("group"), &(lines.join("\n") + "\n"), 0o644).map_err(|e| e.to_string())?;
     write_whole(&etc.join("passwd"), &passwd, 0o644).map_err(|e| e.to_string())?;
+    sub_ids(etc);
     lookup_in(etc, &new.name).ok_or_else(|| "the account wasn't there after making it".into())
+}
+
+/// A range of numbers of their own for every person (/etc/subuid, /etc/subgid): what's inside a container (Podman) counts as
+/// somebody there without being anybody here. Lines that are there stay as they are.
+pub fn sub_ids(etc: &Path) {
+    for file in ["subuid", "subgid"] {
+        let old = text(etc, file);
+        let has = |n: &str, uid: u32| old.lines().any(|l| l.split(':').next().is_some_and(|x| x == n || x == uid.to_string()));
+        let mut next = old.lines().filter_map(|l| { let mut f = l.split(':').skip(1); Some(f.next()?.parse::<u64>().ok()? + f.next()?.parse::<u64>().ok()?) }).max().unwrap_or(0).max(524_288);
+        let mut new = old.clone();
+        if !new.is_empty() && !new.ends_with('\n') {
+            new.push('\n');
+        }
+        for p in people(etc).iter().filter(|p| !has(&p.name, p.uid)) {
+            new.push_str(&format!("{}:{next}:65536\n", p.name));
+            next += 65536;
+        }
+        if new != old {
+            let _ = write_whole(&etc.join(file), &new, 0o644);
+        }
+    }
 }
 
 /// How signing in goes (/etc/hearth/signin.json, the installer's and the first start's choice).
@@ -307,6 +329,13 @@ mod tests {
         assert_eq!(std::fs::read_to_string(d.join("group")).unwrap(), "wheel:x:10:sam\nseat:x:45:greeter,sam\nvideo:x:44:sam\nsam:x:1000:\n");
         assert!(!std::fs::read_to_string(d.join("shadow")).unwrap().contains("hearth"));
         assert!(!std::fs::read_to_string(d.join("passwd")).unwrap().contains("hearth"));
+        // numbers of their own for containers: everybody different ones, and never changed once they're there
+        assert_eq!(std::fs::read_to_string(d.join("subuid")).unwrap(), "sam:524288:65536\n");
+        add(&d, &New { name: "kim".into(), ..Default::default() }).unwrap();
+        assert_eq!(std::fs::read_to_string(d.join("subgid")).unwrap(), "sam:524288:65536\nkim:589824:65536\n");
+        std::fs::write(d.join("subuid"), "sam:100000:65536").unwrap();
+        sub_ids(&d);
+        assert_eq!(std::fs::read_to_string(d.join("subuid")).unwrap(), "sam:100000:65536\nkim:524288:65536\n");
         std::fs::remove_dir_all(&d).unwrap();
     }
 

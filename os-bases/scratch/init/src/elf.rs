@@ -80,7 +80,7 @@ pub fn read(data: &[u8]) -> Option<Elf> {
     Some(out)
 }
 
-const LIBS: [&str; 2] = ["usr/lib", "lib"];
+const LIBS: [&str; 3] = ["usr/lib", "lib", "lib64"];
 
 fn library(root: &Path, name: &str) -> Option<PathBuf> {
     LIBS.iter().map(|d| root.join(d).join(name)).find(|p| p.exists())
@@ -160,8 +160,9 @@ mod tests {
         // nothing of it is there
         assert!(cant_start(&program, &own, &root).unwrap().contains("libc.so.6"));
         // everything is
-        for n in &e.needs {
-            std::fs::copy(libc.with_file_name(n), root.join("usr/lib").join(n)).unwrap();
+        let all = |n: &str| read(&std::fs::read(libc.with_file_name(n)).unwrap()).unwrap().needs;
+        for n in e.needs.iter().flat_map(|n| std::iter::once(n.clone()).chain(all(n))) {
+            std::fs::copy(libc.with_file_name(&n), root.join("usr/lib").join(&n)).unwrap();
         }
         assert_eq!(cant_start(&program, &own, &root), None);
         // a library that came with it counts

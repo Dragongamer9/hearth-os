@@ -83,6 +83,8 @@ pub struct Service {
     pub remain: bool,
     pub user: String,
     pub group: String,
+    /// More groups it's in (SupplementaryGroups=: an AI engine and the graphics card).
+    pub groups: Vec<String>,
     pub env: Vec<(String, String)>,
     pub env_files: Vec<(String, bool)>,
     pub dir: String,
@@ -121,6 +123,7 @@ impl Service {
             remain: false,
             user: String::new(),
             group: String::new(),
+            groups: vec![],
             env: vec![],
             env_files: vec![],
             dir: String::new(),
@@ -428,6 +431,8 @@ impl Scope {
             units: vec![
                 format!("{conf}/systemd/user").into(),
                 "/etc/systemd/user".into(),
+                // what programs beside the system bring (extras.rs)
+                "/run/systemd/user".into(),
                 format!("{runtime}/systemd/user").into(),
                 format!("{home}/.local/share/systemd/user").into(),
                 "/usr/lib/systemd/user".into(),
@@ -1075,7 +1080,8 @@ impl Manager {
         let gid = if s.group.is_empty() { None } else { accounts::group(&s.group) };
         let nice = s.nice;
         // Everything the child needs is worked out here: after fork only plain system calls are safe.
-        let ids = who.map(|w| (w.uid, gid.unwrap_or(w.gid), w.groups));
+        let more: Vec<u32> = s.groups.iter().filter_map(|g| accounts::group(g)).collect();
+        let ids = who.map(|w| (w.uid, gid.unwrap_or(w.gid), w.groups.into_iter().chain(more).collect::<Vec<_>>()));
         let cgroup = if self.scope.system { crate::cgroup::procs(&s.name) } else { None };
         unsafe {
             cmd.pre_exec(move || {

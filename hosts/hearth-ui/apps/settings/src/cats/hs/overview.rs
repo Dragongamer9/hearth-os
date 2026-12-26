@@ -326,7 +326,7 @@ pub fn setup<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
                 rs.add(r("check", "Signed in ✓").sub(format!("This PC is {} on your tailnet", if s(ts_, "dns").is_empty() { s(ts_, "name") } else { s(ts_, "dns") })).el(p));
             }
             if at(ts_, "installed") == &Value::Bool(false) {
-                rs.add(r("info", "Tailscale isn't on this PC yet").sub("It comes with the Hearth OS update that brings Home server. Skip this step for now.").el(p));
+                rs.add(r("info", "Tailscale isn't on this PC yet").sub(from_store("Tailscale", "It comes with the Hearth OS update that brings Home server. Skip this step for now.")).el(p));
             }
             let login = st.get("login");
             if b(ts_, "installed") && !running {

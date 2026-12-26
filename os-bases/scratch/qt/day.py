@@ -2,12 +2,13 @@
 """An ordinary day on the desktop, one part of it at a time, in a virtual PC (tests.d/34-qt-day.sh): a mouse, a keyboard, and
 pictures to look at (hearth-scratch-day-PART-*.png). use.py goes over Mantel itself; this is what people do with a PC.
 
-  day.py OUT DATA_DISK STICK files|work|looks|people|sleep
+  day.py OUT DATA_DISK STICK files|work|looks|people|sleep|store|store-parts|store-bad
 
 files   copy, undo, trash and back, a zip, a USB stick put in and taken out, an AppImage
 work    a page written, saved and printed, the web, screenshots, the network's cable, an app from the Hearth Store (a Flatpak)
 looks   light and dark, with Hearth's own windows and somebody else's; 100 to 200 percent
-people  a slip at the lock screen and the right password straight after, sleep, a second person"""
+people  a slip at the lock screen and the right password straight after, sleep, a second person
+store, store-parts, store-bad   the Hearth Store's items (store_day.py)"""
 import os
 import random
 import re
@@ -24,8 +25,21 @@ PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(10))
 ME, HOME = 'chris', '/home/chris'
 SHOT = 0
 os.makedirs('pages', exist_ok=True)
-pc = Hand('day-' + PART, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz',
-                          '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+
+
+def start(tag, more=None):
+    """The PC turned on. more: a packed folder laid over its system."""
+    first = OUT + '/initramfs.cpio.gz'
+    if more:
+        with open('first.gz', 'wb') as f:
+            for p in (first, more):
+                f.write(open(p, 'rb').read())
+        first = 'first.gz'
+    return Hand(tag, (['-no-reboot'] if PART.startswith('store') else []) + ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x', '-kernel', OUT + '/bzImage', '-initrd', first,
+                      '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+
+
+pc = start('day-' + PART)
 
 
 def check(what, good, more=''):
@@ -713,6 +727,10 @@ pc.point(pc.w / 2, pc.h / 2)
 answered()
 windows_closed()
 try:
+    if PART.startswith('store'):
+        import store_day
+        store_day.run(sys.modules['__main__'])
+        finish()
     {'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep}[PART]()
 except Exception as e:      # (what was found so far is still said)
     import traceback

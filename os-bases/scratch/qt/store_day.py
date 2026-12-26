@@ -1,0 +1,317 @@
+"""The Hearth Store on an ordinary PC (day.py's parts "store", "store-parts" and "store-bad"): real items from the live list are got,
+opened, updated and removed in the started system, over the real internet, the way a person does it or through the same commands
+the Store runs. What each part covers is in apps/STORE.md.
+
+store        by mouse: a program for the whole PC (Tailscale) with the administrator's password, an app of Hearth's, AppImages, one that
+             can't work here; a .deb and an .rpm opened from Files; then Podman, Syncthing, Ludusavi, restic, rclone and Hearth AI, used
+store-parts  every one of Hearth's apps in the live list: got and opened; Update all; the version before, and removed with its files kept
+store-bad    a program that stops the PC dead whenever it's used: the PC starts, and leaves it off by the third start; taken away,
+             everything else as it was, across restarts and with another system under it"""
+import json
+import os
+import subprocess
+import time
+
+APPS = '/home/chris/.local/share/hearth/parts'
+CATALOG = json.load(open('live-catalog.json')) if os.path.exists('live-catalog.json') else {'apps': []}
+
+
+class Day:
+    """day.py's own things, by their names there."""
+
+    def __init__(self, day):
+        self.__dict__['day'] = day
+
+    def __getattr__(self, n):
+        return getattr(self.day, n)
+
+
+def lines(t):
+    return [x for x in t.replace('\r', '').split('\n') if x.strip()]
+
+
+def root(d, cmd, limit=60):
+    return d.pc.run(cmd, limit)
+
+
+def admin(d, *words, limit=600):
+    """What the Store asks of hearth-admin, after the password."""
+    return d.pc.run('( set -o pipefail; PKEXEC_UID=1000 timeout %d /usr/libexec/nimbus/hearth-admin %s </dev/null 2>&1 | tail -4 )' % (limit, ' '.join(words)), limit + 20)
+
+
+def page(d, app, name):
+    d.opened('hearth-store-app', '--app', app)
+    if not d.check('the Store opens on %s' % app, d.running('hearth-store-app --app %s' % app, 20)):
+        return False
+    time.sleep(9)
+    d.shot(name)
+    return True
+
+
+def main_button(d):
+    """The big button on an app's page: right over "Check for updates" (white on blue can't be read off a picture)."""
+    p = d.pc.find('Check for updates', right=d.pc.w * 0.45)
+    if d.check('its page has its buttons', p is not None, d.pc.words[:400]):
+        d.pc.click(p[0], p[1] - 50)
+    return p is not None
+
+
+def extra_version(d, i):
+    try:
+        return json.loads(root(d, 'hearth-extra status')[0].strip().split('\n')[-1]).get(i, {}).get('version', '')
+    except (ValueError, IndexError):
+        return ''
+
+
+# ================================================================ store
+def store(d):
+    pc = d.pc
+    # ---- Tailscale, by mouse, with the administrator's password
+    d.check('Tailscale isn\'t here before', root(d, 'command -v tailscale || echo none')[0].strip().endswith('none'))
+    if page(d, 'tailscale', 'tailscale') and main_button(d):
+        time.sleep(4)
+        d.shot('tailscale-password')
+        pc.type(d.PASSWORD)
+        pc.key('ret')
+        d.check('Tailscale is put in', pc.until('[ -x /usr/bin/tailscale ]', 240, 3), root(d, 'hearth-extra status; tail -5 /run/log/extras.log')[0])
+        time.sleep(5)
+        d.shot('tailscale-got')
+        t = d.session('tailscale version | head -1')[0]
+        d.check('and answers', extra_version(d, 'tailscale') and extra_version(d, 'tailscale') in t, t)
+        d.windows_closed()
+    # what Settings' switch runs
+    t, c = d.session('pkexec /usr/libexec/nimbus/hearth-home-server-helper tailscale start', 90)
+    d.check('Settings can start it', c == 0 and '"ok": true' in t, t)
+    d.check('and it waits to be signed in to', pc.until('tailscale status 2>&1 | grep -qiE "logged out|needs login|NeedsLogin"', 40, 2), root(d, 'tailscale status; tail -15 /run/log/tailscaled.log')[0])
+    d.opened('hearth-settings-app', '--page', 'hs-tailscale')
+    time.sleep(8)
+    d.shot('tailscale-settings')
+    d.check('Settings sees it', not pc.shows("isn't on this PC"), pc.words[:300])
+    d.windows_closed()
+
+    # ---- one that can't work here says so, and what to use instead
+    if page(d, 'beacon', 'cant'):
+        d.check('it says why, before anything is pressed', pc.shows('Debian package') and pc.shows('Not here'), pc.words[:500])
+        d.windows_closed()
+
+    # ---- an AppImage from the live list
+    e = 'capture-card'
+    if page(d, e, 'appimage') and main_button(d):
+        f = d.HOME + '/.local/share/hearth/store/apps/' + e
+        d.check('an AppImage is got', pc.until('ls %s/*.AppImage' % f, 300, 4), root(d, 'ls -la %s' % f)[0])
+        time.sleep(6)
+        d.shot('appimage-got')
+        d.windows_closed()
+        d.opened('sh', '-c', '"exec %s/*.AppImage"' % f)
+        d.check('and opens', d.running('capture-card', 30), root(d, 'ps -u chris -o args= | tail -8')[0])
+        time.sleep(5)
+        d.shot('appimage-open')
+        d.windows_closed()
+    electron(d)
+
+    # ---- a .deb and an .rpm, opened the way Files does
+    root(d, 'printf "!<arch>\\n" > /home/chris/Downloads/google-chrome-stable.deb; printf "\\355\\253\\356\\333" > /home/chris/Downloads/thing.rpm; chown chris: /home/chris/Downloads/*')
+    for f, words in (('google-chrome-stable.deb', 'Flatpak'), ('thing.rpm', 'Fedora')):
+        d.session('hearth-install-package ~/Downloads/%s' % f)
+        time.sleep(4)
+        d.shot('package-' + f.rsplit('.', 1)[1])
+        d.check('%s says what it is and what to use' % f, pc.shows("can't be installed") and pc.shows(words), pc.words[:500])
+        d.windows_closed()
+
+    others(d)
+
+
+def electron(d):
+    """The AI Command Center: Electron, which asks the system for NSS."""
+    pc = d.pc
+    if not page(d, 'command-center', 'command-center') or not main_button(d):
+        return
+    f = d.HOME + '/.local/share/hearth/store/apps/command-center'
+    if d.check('the AI Command Center is got', pc.until('ls %s/*.AppImage' % f, 400, 5), root(d, 'ls -la %s' % f)[0]):
+        time.sleep(8)
+        d.windows_closed()
+        d.opened('sh', '-c', '"exec %s/*.AppImage > /tmp/cc.log 2>&1"' % f)
+        d.check('and opens', d.running('type=renderer', 60), root(d, 'tail -15 /tmp/cc.log')[0])
+        time.sleep(10)
+        d.shot('command-center-open')
+        root(d, 'pkill -u chris -f command-center')
+
+
+def others(d):
+    pc = d.pc
+    for i in ('podman', 'syncthing', 'ludusavi', 'restic', 'rclone', 'hearth-ai'):
+        t, c = admin(d, 'system-part-install', i)
+        d.check('%s is put in' % i, c == 0 and extra_version(d, i), t)
+    # ---- Podman: as the person, a container that runs, one of Home server's apps answering, and gone again
+    t, c = d.session('podman run --rm quay.io/podman/hello', 240)
+    d.check('a container runs as the person', c == 0 and 'Hello Podman World' in t, t[-900:])
+    d.check('and Podman is nobody\'s root', d.session('podman info -f "{{.Host.Security.Rootless}} {{.Store.GraphDriverName}} {{.Host.NetworkBackend}}"')[0].strip().startswith('true'), t[-300:])
+    t, c = d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server install vaultwarden', 500)
+    d.check('Home server\'s Vaultwarden is got', c == 0, t[-700:])
+    t, c = d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server on vaultwarden', 90)
+    port = root(d, "sed -n \"s/.*'vaultwarden'.*'port': \\([0-9]*\\).*/\\1/p\" /usr/share/nimbus/desktop/shell/hearth-oss-server | head -1")[0].strip() or '8222'
+    up = pc.until('curl -fsS -m 3 -o /dev/null http://127.0.0.1:%s/alive' % port, 90, 3)
+    d.check('and answers on its port (%s)' % port, up, t[-300:] + d.session('systemctl --user status hearth-vaultwarden; tail -12 ~/.local/state/hearth/log/hearth-vaultwarden.log; podman ps -a')[0][-900:])
+    d.session('python3 /usr/share/nimbus/desktop/shell/hearth-oss-server off vaultwarden', 90)
+    # ---- Syncthing, turned on as Settings does
+    d.session('systemctl --user enable --now syncthing.service', 40)
+    d.check('Syncthing runs and answers', pc.until('curl -sS -m 3 http://127.0.0.1:8384/rest/noauth/health | grep -q OK', 60, 2), d.session('systemctl --user status syncthing; tail -8 ~/.local/state/hearth/log/syncthing.log')[0][-700:])
+    # ---- the games' saves page's helper, a backup and back
+    t, c = d.session('python3 /usr/share/nimbus/desktop/shell/hearth-saves status | head -c 300', 240)
+    d.check('Saved games finds Ludusavi', '"ludusavi": true' in t, t)
+    t, c = d.session('export RESTIC_PASSWORD=x; cd ~; mkdir -p Papers; echo mine > Papers/a; restic init -q -r b; restic backup -q -r b Papers; restic restore -q -r b latest --target back; cat back/*/chris/Papers/a back/Papers/a 2>/dev/null', 90)
+    d.check('restic backs up and brings back', 'mine' in t, t[-400:])
+    t, c = d.session('rclone version | head -1; rclone copy ~/Papers ~/copied && cat ~/copied/a')
+    d.check('rclone copies', 'mine' in t, t)
+    # ---- Hearth AI, got from the maker's .deb without dpkg: in the menu, and it opens
+    d.check('Hearth AI is in the app menu', root(d, 'cat /usr/local/share/applications/hearth-ai.desktop | grep -c Exec=')[0].strip() == '1')
+    d.opened('sh', '-c', '"exec hearth-ai > /tmp/ai.log 2>&1"')
+    d.check('and opens', d.running('hearth-ai.*type=renderer', 60), root(d, 'tail -15 /tmp/ai.log')[0])
+    time.sleep(12)
+    d.shot('hearth-ai-open')
+    root(d, 'pkill -u chris -f hearth-ai')
+    # ---- taken away: nothing of it is left, what the person made is
+    for i, gone in (('podman', '/usr/bin/podman'), ('hearth-ai', '/usr/local/share/applications/hearth-ai.desktop')):
+        t, c = admin(d, 'system-part-remove', i)
+        d.check('%s comes off completely' % i, c == 0 and root(d, 'ls -d %s /data/system/extras/%s /run/hearth/extras/at/%s 2>/dev/null | wc -l' % (gone, i, i))[0].strip() == '0', t)
+    d.check('what the person made is still there', d.session('cat ~/Papers/a; ls -d ~/.local/share/containers')[0].count('\n') >= 1)
+    before = root(d, 'cat /data/system/extras/state.json')[0]
+    # ---- a restart: Tailscale (turned on) and Syncthing are there again, by themselves
+    d.check('Tailscale was turned on for good', root(d, 'systemctl enable tailscaled.service; systemctl is-enabled tailscaled.service')[0].strip().endswith('enabled'))
+    again(d)
+    d.check('after a restart it\'s all still there', d.pc.until('[ -x /usr/bin/tailscale ] && [ -x /usr/bin/syncthing ] && systemctl is-active --quiet tailscaled', 60, 2), root(d, 'cat /run/log/extras.log; hearth-extra status; systemctl status tailscaled; ls -la /run/hearth/extras/bin')[0])
+    d.check('and nothing else changed', json.loads(before).keys() == json.loads(root(d, 'cat /data/system/extras/state.json')[0]).keys())
+
+
+def again(d, off=True, extra=None):
+    """The PC is turned off and on again (off: in the ordinary way), with `extra` laid over its start-up system."""
+    if off:
+        d.pc.run('sync; (sleep 1; poweroff) >/dev/null 2>&1 &', 10)
+    for _ in range(90):
+        if d.pc.p.poll() is not None:
+            break
+        time.sleep(1)
+    else:
+        d.check('the PC turns off', False)
+        d.pc.p.kill()
+        d.pc.p.wait()
+    d.day.pc = d.day.start('day-%s-%d' % (d.PART, time.time()), extra)
+    d.day.pc.lost = d.day.finish
+    up = d.day.pc.listen() and d.day.pc.until('[ -e /run/hearth/started-ok ]', 150)
+    d.check('it starts again', up)
+    return up
+
+
+# ================================================================ store-parts
+def store_parts(d):
+    pc = d.pc
+    live = {e['part']['id']: e for e in CATALOG['apps'] if e.get('part') and not e['part'].get('system')}
+    also = json.loads(root(d, 'cat /usr/share/hearth/store/also-for.json')[0])
+    skip = set(also['notHere']) | {'mantel', 'hearth-session', 'hearth-link', 'hearth-layout', 'hearth-game-mode', 'hearth-file-chooser', 'hearth-pad-host', 'hearth-boot-checks'}
+    todo = [i for i in live if i not in skip and live[i]['id'] not in also['notHere'] and live[i].get('open') and i not in also['mustHave']]
+    d.say('%d apps in the live list to get and open' % len(todo))
+    got, opens = [], []
+    for i in todo:
+        p = live[i]['part']
+        t, c = d.session('hearth-part install %s %s "%s" %s %s %s' % (i, p['version'], p['url'], p['sha256'], p['os'], p['path']), 240)
+        if not d.check('%s %s is got' % (i, p['version']), c == 0, t[-300:]):
+            continue
+        got.append(i)
+        args = ' '.join(live[i]['open'].split()[1:])
+        root(d, 'rm -f /tmp/app.log')
+        d.opened('sh', '-c', '"exec /usr/libexec/hearth/hearth-part run %s /usr/libexec/hearth/apps/%s %s > /tmp/app.log 2>&1"' % (i, i, args))
+        time.sleep(7)
+        alive = root(d, 'pgrep -u chris -f "parts/%s/%s/" | wc -l; ls /run/user/1000/hearth-part-%s.failed 2>/dev/null' % (i, p['version'], i))[0].split()
+        if d.check('%s opens (the Store\'s copy itself)' % i, alive and alive[0] != '0' and len(alive) == 1, root(d, 'tail -8 /tmp/app.log')[0]):
+            opens.append(i)
+        d.shot('app-' + i)
+        root(d, 'pkill -u chris -f "parts/%s/"; sleep 1' % i)
+    d.say('PARTS: %d got, %d open, of %d' % (len(got), len(opens), len(todo)))
+    # ---- ones that must not be put in say why, and what's here stays
+    for i in also['mustHave']:
+        p = live.get(i, {}).get('part')
+        if p:
+            t, c = d.session('hearth-part install %s %s "%s" %s %s %s' % (i, p['version'], p['url'], p['sha256'], p['os'], p['path']), 240)
+            d.say('%s %s from the live list: %s' % (i, p['version'], 'fits' if c == 0 else t.strip()[-160:]))
+            if c == 0:
+                d.session('hearth-part remove ' + i)
+            else:
+                d.check('%s is refused in plain words' % i, 'can\'t run on this Hearth' in t and 'Nothing changed' in t, t)
+    # ---- an older version, then Update all, then back
+    old = json.load(open('old-catalog.json')) if os.path.exists('old-catalog.json') else {'apps': []}
+    op = next((e['part'] for e in old['apps'] if e.get('part', {}).get('id') == 'hearth-task-manager'), None)
+    np = live.get('hearth-task-manager', {}).get('part')
+    if d.check('there\'s an older Task Manager to start from', bool(op and np and op['version'] != np['version'])):
+        d.session('hearth-part remove hearth-task-manager')
+        t, c = d.session('hearth-part install hearth-task-manager %s "%s" %s %s %s' % (op['version'], op['url'], op['sha256'], op['os'], op['path']), 200)
+        now = 'cat %s/hearth-task-manager/part.json' % APPS
+        d.check('the older one is in', c == 0 and op['version'] in root(d, now)[0], t[-300:])
+        t, c = d.session('hearth-store-app --update-all', 900)
+        said = [json.loads(x) for x in lines(t) if x.startswith('{')]
+        for x in said:
+            if x.get('state') in ('done', 'error', 'skipped'):
+                d.say('update all: %s %s %s' % (x.get('app'), x['state'], x.get('note', '')))
+        have = json.loads(root(d, now)[0])
+        d.check('Update all brings the newest', have['version'] == np['version'], str(have)[:300])
+        bad = [x for x in said if x.get('state') == 'error' and 'can\'t run on this Hearth' not in x.get('note', '')]
+        d.check('and nothing in it went wrong', bool(said) and not bad, str(bad)[:600])
+        t, c = d.session('hearth-store-app --update-all', 300)
+        d.check('a second time there\'s nothing left to do', c == 0 and '"updated":0' in t.replace(' ', '') and '"failed":0' in t.replace(' ', ''), t[-400:])
+        t, c = d.session('hearth-part previous hearth-task-manager')
+        d.check('back to the version before', c == 0 and op['version'] in root(d, now)[0], t)
+    # ---- removed: the copy goes to the Trash, the person's own files stay
+    d.session('mkdir -p ~/.config/hearth-keep && echo mine > ~/.config/hearth-keep/file; hearth-part remove hearth-task-manager')
+    d.check('removed, and the built-in one is back', root(d, 'ls -d %s/hearth-task-manager 2>/dev/null | wc -l' % APPS)[0].strip() == '0' and d.session('cat ~/.config/hearth-keep/file')[0].strip() == 'mine')
+    d.by_name('task manager')
+    d.check('Task Manager still opens', d.running('hearth-task-manager', 20))
+
+
+# ================================================================ store-bad
+def store_bad(d):
+    pc = d.pc
+    # A harmless one first, which has to come through all of this.
+    t, c = admin(d, 'system-part-install', 'syncthing')
+    d.check('a good one is put in', c == 0 and extra_version(d, 'syncthing'), t)
+    d.say('a minute, until it counts as harmless')
+    d.check('it does', pc.until('grep -q "proven\\": \\"[^\\"]" /data/system/extras/state.json', 100, 3), root(d, 'cat /data/system/extras/state.json /run/log/extras.log')[0])
+    # One whose service stops the PC dead a moment after it starts. Its list is the test's own, over the system's.
+    root(d, '''mkdir -p /tmp/bad/bad-1 && printf '#!/bin/sh\\n[ "$1" = version ] && exit 0\\nsleep 6; echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger\\n' > /tmp/bad/bad-1/bad && chmod 755 /tmp/bad/bad-1/bad && tar -C /tmp/bad -czf /tmp/bad.tar.gz bad-1''')
+    root(d, r'''python3 - <<'P'
+import hashlib, json
+b = open('/tmp/bad.tar.gz', 'rb').read()
+l = json.load(open('/usr/share/hearth/store/extras.json'))
+l['extras'].append({"id": "bad", "name": "Bad", "part": {"id": "bad", "version": "1", "os": "scratch", "path": "bad", "system": True, "url": "https://example.invalid/bad.tar.gz", "sha256": hashlib.sha256(b).hexdigest(), "size": len(b)},
+    "put": {"strip": 1, "commands": {"badly": "bad"}, "check": ["badly", "version"], "start": ["badly.service"], "services": {"badly.service": "[Service]\nExecStart=@here@/bad\nRestart=always\n"}}})
+json.dump(l, open('/tmp/extras.json', 'w'))
+P
+mount --bind /tmp/extras.json /usr/share/hearth/store/extras.json''')
+    pc.run('(hearth-extra install bad --file /tmp/bad.tar.gz </dev/null >/dev/null 2>&1 &)', 10)
+    starts = 0
+    for n in range(1, 4):
+        if not again(d, off=False):
+            return
+        starts = n
+        # used only once the screen is up; then it stops the PC, or is left off
+        time.sleep(3)
+        off = d.pc.until('grep -q "Bad 1 is left off" /run/log/extras.log', 25, 1) if d.pc.p.poll() is None else False
+        d.say('start %d: %s' % (n, 'it was left off' if off else 'it stopped the PC again' if d.pc.p.poll() is not None else 'on'))
+        if off:
+            break
+    d.check('the PC starts every time, and by the third start leaves it off', off and starts <= 3, root(d, 'cat /run/log/extras.log /data/system/extras/state.json')[0] if d.pc.p.poll() is None else '')
+    d.check('it isn\'t used any more', d.pc.until('sleep 12; ! pgrep -f extras/at/bad && [ ! -e /usr/local/bin/badly ]', 40))
+    d.check('the good one is', d.pc.until('[ -x /usr/bin/syncthing ]', 20), root(d, 'hearth-extra status')[0])
+    d.check('the Store is told', '"bad":["1"]' in root(d, 'hearth-extra status | tr -d " "')[0])
+    t, c = root(d, 'hearth-extra remove bad')
+    d.check('and it comes off completely', c == 0 and root(d, 'ls -d /data/system/extras/bad /run/systemd/system/badly.service 2>/dev/null | wc -l')[0].strip() == '0', t)
+    # Another system under it (its parts say other versions): what's installed is still there.
+    os.makedirs('other/usr/share/hearth', exist_ok=True)
+    open('other/usr/share/hearth/parts.json', 'w').write('{"kernel": "another", "mesa": "one"}\n')
+    subprocess.run('cd other && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1 > ../other.gz', shell=True, check=True)
+    if again(d, extra='other.gz'):
+        d.check('it really is another system', 'another' in root(d, 'cat /usr/share/hearth/parts.json')[0])
+        d.check('and what was installed is there', d.pc.until('[ -x /usr/bin/syncthing ] && syncthing --version', 60, 2), root(d, 'cat /run/log/extras.log')[0])
+
+
+def run(day):
+    d = Day(day)
+    {'store': store, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)

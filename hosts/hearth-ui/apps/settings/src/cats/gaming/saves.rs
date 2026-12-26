@@ -87,7 +87,7 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     let s = &st.st;
     let mut v = crate::secs::SecVec::new();
     if !s.is_null() && !gb(s, "ludusavi") {
-        v.push(card(&p, iced::widget::column![hearth_ui::ui::tm("Ludusavi isn't on this Hearth", sz(15.0), p.text), hearth_ui::ui::t("Saves can't be found here without it.", sz(13.0), p.muted)].spacing(4.0)));
+        v.push(card(&p, iced::widget::column![hearth_ui::ui::tm("Ludusavi isn't on this Hearth", sz(15.0), p.text), hearth_ui::ui::t(crate::cats::hs::kit::from_store("Ludusavi", "Saves can't be found here without it."), sz(13.0), p.muted)].spacing(4.0)));
     }
     let games = ga(s, "games");
     let here = games.iter().filter(|g| g.get("here").and_then(Value::as_bool) != Some(false)).count();

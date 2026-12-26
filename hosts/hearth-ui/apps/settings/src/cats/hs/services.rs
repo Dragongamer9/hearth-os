@@ -1086,7 +1086,7 @@ pub fn apps<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let mut rs = Rows::new();
     rs.add(words(p, "Game servers for you and your friends, and your own versions of apps you'd otherwise pay for. Each one is off until you install it and turn it on, runs in Podman as your own service, and never holds up starting this PC or Game Mode. Your worlds and data live in Home › Server apps."));
     if lst.is_object() && (b(lst, "error") || at(lst, "podman") == &Value::Bool(false)) {
-        rs.add(words_c(if b(lst, "error") { s(lst, "error") } else { "Podman isn't on this PC: server apps come with the Hearth OS update that brings it.".into() }, p.danger));
+        rs.add(words_c(if b(lst, "error") { s(lst, "error") } else { from_store("Podman", "Podman isn't on this PC: server apps come with the Hearth OS update that brings it.") }, p.danger));
     }
     if !games.is_empty() {
         rs.add(h(p, "Game servers"));

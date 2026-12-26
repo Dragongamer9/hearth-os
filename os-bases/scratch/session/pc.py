@@ -191,13 +191,18 @@ class Pc:
         mark = '@@%d' % random.randint(10 ** 6, 10 ** 7)
         self.sh.setblocking(True)
         self.sh.settimeout(limit)
-        self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
         buf = b''
         try:
+            self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
             while not re.search(mark.encode() + rb'=\d+\r?\n', buf):      # (the whole number: half of one left the rest for the next answer)
-                buf += self.sh.recv(65536)
+                got = self.sh.recv(65536)
+                if not got:      # (the PC is off)
+                    return buf.decode(errors='replace'), 125
+                buf += got
         except socket.timeout:
             return buf.decode(errors='replace'), 124
+        except OSError:
+            return buf.decode(errors='replace'), 125
         t = buf.decode(errors='replace').replace('\r', '')
         m = re.search(mark + r'=(\d+)\n', t)
         return t[:m.start()].strip(), int(m[1])

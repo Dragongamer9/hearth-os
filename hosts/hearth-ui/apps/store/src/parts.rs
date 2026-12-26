@@ -99,6 +99,8 @@ pub struct Also {
     pub built_in: std::collections::BTreeMap<String, String>,
     /// What can't work there (by the entry's or the part's id), and what to use instead.
     pub not_here: std::collections::BTreeMap<String, String>,
+    /// The same, up to a version (app → version, why).
+    pub not_yet: std::collections::BTreeMap<String, (String, String)>,
 }
 
 pub fn also() -> &'static Also {
@@ -108,7 +110,10 @@ pub fn also() -> &'static Also {
 
 pub fn also_from(v: &serde_json::Value) -> Also {
     let map = |k: &str| v.get(k).and_then(|m| m.as_object()).map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
-    Also { os: v.get("os").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(), built_in: map("builtIn"), not_here: map("notHere") }
+    Also {
+        os: v.get("os").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(), built_in: map("builtIn"), not_here: map("notHere"),
+        not_yet: v.get("notYet").and_then(|m| m.as_object()).into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), (v.get(0)?.as_str()?.to_string(), v.get(1)?.as_str()?.to_string())))).collect(),
+    }
 }
 
 /// The version of the built-in copy of a part: Hearth OS's own, or what the system says it is.
@@ -556,7 +561,8 @@ pub fn store_uninstall(e: &crate::catalog::Entry, keep: bool) -> Result<Vec<Path
     let Some(p) = e.part.as_ref() else { return Ok(Vec::new()) };
     if p.system {
         system_cmd(if keep { "system-part-remove" } else { "system-part-erase" }, &p.id)?;
-        return Ok(Vec::new());
+        let own = if keep { Vec::new() } else { crate::files::data_dirs(e) };
+        return own.iter().map(|d| crate::files::trash(d).map_err(|x| x.to_string())).collect();
     }
     remove(&p.id)?;
     let _ = std::fs::remove_file(crate::paths::desktop_file(&e.id));
