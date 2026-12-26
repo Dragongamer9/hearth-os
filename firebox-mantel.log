@@ -1,0 +1,5 @@
+00:00:00.037 [ERROR] [EGL] command: eglQueryDevicesEXT, error: EGL_BAD_ALLOC (0x3003), message: "EGL_BAD_ALLOC error: In eglQueryDevicesEXT: Failed to allocate device list.
+"
+00:00:00.037 [ERROR] [EGL] command: eglQueryDevicesEXT, error: EGL_BAD_ALLOC (0x3003), message: "EGL_BAD_ALLOC error: In eglQueryDevicesEXT: Failed to allocate device list.
+"
+00:01:50.780 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Unknown-1' failed test

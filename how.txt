@@ -1,0 +1,1 @@
+WORKED: drm:/dev/dri/card0

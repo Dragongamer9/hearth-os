@@ -1,0 +1,8 @@
+{"name": "labwc", "rest_cpu": 0.00, "mem_mb": 163, "ms_per_frame": "6.70", "fps": 60.0}
+{"name": "firebox-blur-off", "rest_cpu": 0.00, "mem_mb": 165, "ms_per_frame": "8.86", "fps": 60.0}
+{"name": "firebox-full", "rest_cpu": 0.00, "mem_mb": 165, "ms_per_frame": "31.27", "fps": 60.0}
+{"name": "firebox-light", "rest_cpu": 0.00, "mem_mb": 167, "ms_per_frame": "26.40", "fps": 60.0}
+{"name": "firebox-light", "rest_cpu": 0.00, "mem_mb": 167, "ms_per_frame": "25.44", "fps": 60.0}
+{"name": "firebox-full", "rest_cpu": 0.00, "mem_mb": 165, "ms_per_frame": "31.04", "fps": 60.0}
+{"name": "firebox-blur-off", "rest_cpu": 0.00, "mem_mb": 166, "ms_per_frame": "8.50", "fps": 60.0}
+{"name": "labwc", "rest_cpu": 0.00, "mem_mb": 159, "ms_per_frame": "6.61", "fps": 60.0}

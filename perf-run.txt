@@ -1,0 +1,12 @@
+labwc: at rest 0.00% CPU, 163 MB; moving 6.70 ms of CPU per frame at 60.0 frames/s
+firebox-blur-off: at rest 0.00% CPU, 165 MB; moving 8.86 ms of CPU per frame at 60.0 frames/s
+firebox-full: at rest 0.00% CPU, 165 MB; moving 31.27 ms of CPU per frame at 60.0 frames/s
+firebox-light: at rest 0.00% CPU, 167 MB; moving 26.40 ms of CPU per frame at 60.0 frames/s
+firebox-light: at rest 0.00% CPU, 167 MB; moving 25.44 ms of CPU per frame at 60.0 frames/s
+firebox-full: at rest 0.00% CPU, 165 MB; moving 31.04 ms of CPU per frame at 60.0 frames/s
+firebox-blur-off: at rest 0.00% CPU, 166 MB; moving 8.50 ms of CPU per frame at 60.0 frames/s
+labwc: at rest 0.00% CPU, 159 MB; moving 6.61 ms of CPU per frame at 60.0 frames/s
+best of two: labwc: at rest 0.00% CPU, 159 MB; moving 6.61 ms of CPU per frame at 60.0 frames/s
+best of two: firebox-blur-off: at rest 0.00% CPU, 165 MB; moving 8.50 ms of CPU per frame at 60.0 frames/s
+best of two: firebox-full: at rest 0.00% CPU, 165 MB; moving 31.04 ms of CPU per frame at 60.0 frames/s
+best of two: firebox-light: at rest 0.00% CPU, 167 MB; moving 25.44 ms of CPU per frame at 60.0 frames/s

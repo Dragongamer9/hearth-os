@@ -1,0 +1,1 @@
+{"browser": "firefox", "picked": false, "asked": true, "chrome": {"installed": false, "version": null, "checkedAt": null, "installedAt": null, "name": "Google Chrome", "desktop": "hearth-chrome.desktop", "note": "Must have for Xodus Nexus"}}
