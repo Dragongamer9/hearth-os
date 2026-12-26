@@ -359,7 +359,20 @@ def store_claude(d):
     # its menu entry, as a person: the sign-in page on the screen (nobody signs in)
     root(d, 'sed -i "s#^exec #echo \\"\\$*\\" >> /tmp/claude-args; exec #" %s/.local/bin/claude-desktop; cat %s/.local/bin/claude-desktop' % (d.HOME, d.HOME))
     pc.point(pc.w * 0.4, pc.h * 0.4)
-    d.by_name('claude', 'claude-in-menu')
+    # (the menu looks through the apps again a moment after one was put in: how long that took is said)
+    for n in range(1, 6):
+        pc.key('meta_l')
+        time.sleep(2)
+        pc.type('claude')
+        time.sleep(3)
+        d.shot('claude-in-menu')
+        if not pc.shows('Get Claude'):
+            break
+        pc.key('esc', 'esc')
+        time.sleep(4)
+    d.check('the menu has Claude instead of Get Claude', not pc.shows('Get Claude'), pc.words[:300])
+    d.say('the menu had it at look %d' % n)
+    pc.key('ret')
     d.check('it starts from the app menu', d.running('claude-desktop.*type=renderer', 90), root(d, 'ps -u chris -o args= | tail -8')[0])
     seen = False
     for _ in range(12):
@@ -398,7 +411,7 @@ def store_claude(d):
     time.sleep(4)
     # ---- the link that browser sign-in comes back with
     d.check('claude:// is its', 'laude' in d.session('xdg-mime query default x-scheme-handler/claude')[0])
-    root(d, 'printf "<title>back</title><body style=margin:0><a href=claude://hearth-test style=\'display:block;font:60px sans-serif;padding:200px\'>Back to Claude</a>" > %s/link.html; chown chris: %s/link.html; : > /tmp/claude-args; chmod 666 /tmp/claude-args' % (d.HOME, d.HOME))
+    root(d, 'printf "<title>back</title><body style=margin:0><a href=claude://hearth-test style=\'display:block;font:60px sans-serif;padding:200px\'>Back to Claude</a>" > %s/link.html; chown chris: %s/link.html; : > /tmp/claude-args; chown chris: /tmp/claude-args' % (d.HOME, d.HOME))
     d.opened('hearth-browser', 'file://%s/link.html' % d.HOME)
     time.sleep(14)
     p = pc.find('Back to Claude')
@@ -412,6 +425,8 @@ def store_claude(d):
             b = b and (b[0] + 348, b[1] + 46)
         if d.check('the browser asks to open Claude, by its name', b and pc.shows('with Claude'), pc.words[:300]):
             pc.click(*b)
+            time.sleep(3)
+            d.shot('claude-link-pressed')
         d.check('its link comes back to Claude', pc.until('grep -q claude://hearth-test /tmp/claude-args', 15, 1), root(d, 'cat /tmp/claude-args')[0] + pc.words[:300])
     # ---- the daily update: an older one is made of it, and the timer's own service brings the newest
     root(d, 'pkill -u chris -f opt/claude-desktop; pkill -u chris firefox; sleep 4')
