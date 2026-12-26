@@ -39,6 +39,23 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pages-cards, path: shots, if-no-files-found: ignore }
+  settings:
+    # Hearth Settings (the Rust one): Updates and Home server on a pretend PC with two Hearths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev libfontconfig-dev pkg-config fonts-inter fonts-noto-core qrencode >/dev/null
+      - uses: actions/cache@v4
+        with: { path: hosts/hearth-ui/target, key: "pages-settings-${{ github.sha }}", restore-keys: "pages-settings-" }
+      - shell: bash
+        run: |
+          cd hosts/hearth-ui; cargo build --release -p hearth-settings-app > /tmp/b.log 2>&1 && exit 0
+          grep -A14 '^error' /tmp/b.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Settings::/'; echo; tail -20 /tmp/b.log; exit 1
+      - run: hosts/linux/test/move-cards/settings.sh hosts/hearth-ui/target/release/hearth-settings-app shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages-settings, path: shots, if-no-files-found: ignore }
   installer:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -63,7 +80,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: pages-installer, path: shots, if-no-files-found: ignore }
   pictures:
-    needs: [recovery, cards, installer]
+    needs: [recovery, cards, settings, installer]
     if: always()
     runs-on: ubuntu-latest
     steps:
