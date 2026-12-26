@@ -36,7 +36,7 @@ people, snapshots, backups, alerts), `store-home-apps` (the servers), `store-hom
 | Immich | three containers in a pod | 2283 | `~/Server apps/Immich` | always (Postgres) | only while neither is updated | not tried |
 | Navidrome, ntfy, UrBackup, Vaultwarden (server apps) | containers | 4533, 2586, 55414, 8222 | `~/Server apps/NAME` | always | only while neither is updated | not tried |
 | Minecraft, Horizon, Valheim, Terraria, Palworld | containers | the game's own | `~/Server apps/NAME`, backups in `World backups` | always | a world a newer game opened doesn't go back | not tried |
-| Lancache and the home's DNS | containers, as root | 80, 443, 53 | `/var/lib/hearth`, the cache's folder | always | a cache: can be made again | not tried |
+| Lancache and the home's DNS | containers, as root | 80, 443, 53 | `/etc/hearth/server-dns.json`, `/var/lib/hearth/server-dns` (the cache in it, unless another folder was picked) | always | the cache can be made again | not tried |
 
 - **Passwords and keys**: `~/.local/state/nimbus/server-apps-secrets.json` and what's in each app's folder. Never printed, never in a log.
 - **Containers' files belong to numbers from `/etc/subuid` and `/etc/subgid`**: the person's lines have to be Debian's exactly.

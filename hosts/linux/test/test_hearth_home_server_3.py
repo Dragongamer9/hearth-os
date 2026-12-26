@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_hearth_home_server import Base, Rec, hh, hs, USER, ROOT, SHELL, LIBEXEC, UNITS  # noqa: E402
@@ -43,7 +44,7 @@ class Stage3(Base):
     def setUp(self):
         super().setUp()
         for k, v in (('APPS_DIR', 'apps'), ('APP_STATE', 'state/apps.json'), ('SERVICES_STATE', 'run/services.json'),
-                     ('SEEN_SYS', 'state/seen.json'), ('GUARD_STATE', 'state/guard.json'), ('JELLYFIN_DATA', 'jellyfin'),
+                     ('SEEN_SYS', 'state/seen.json'), ('GUARD_STATE', 'state/guard.json'), ('GUARD_CHECK', 'state/guard-check.json'), ('JELLYFIN_DATA', 'jellyfin'),
                      ('APP_DROPIN', 'systemd/system/%s.service.d/hearth.conf')):
             self.saved[k] = getattr(hh, k)
             setattr(hh, k, os.path.join(self.etc, v))
@@ -456,6 +457,36 @@ class LightMode(Stage3):
 # ---------------------------------------------------------------------------------------------------- the guard
 
 class Guard(Stage3):
+    CONF = '[global]\n\tserver min protocol = SMB3\n\n[Films]\n\tread only = No\n\tvfs objects = %s\n\n[Papers]\n\tpath = /x\n'
+
+    def look(self, hears, vfs, now, plan=None):
+        said, told = [], []
+
+        def run(cmd, stdin=None, timeout=60):
+            if cmd[0] == 'journalctl':
+                return 0, '\n'.join(said) if hears else ''
+            return (0, self.CONF % vfs) if cmd[0] == 'testparm' else (0, '')
+        os.makedirs(os.path.dirname(hh.OUR_CONF), exist_ok=True)
+        with open(hh.OUR_CONF, 'w') as f:
+            f.write('[global]\n[Films]\n[Papers]\n')
+        with mock.patch.object(hh, 'GUARD_CHECK', os.path.join(self.home, 'look.json')), mock.patch.object(hh, 'guard_mark', said.append), mock.patch.object(hh, 'run', run), \
+                mock.patch.object(hh, 'which', lambda n: '/usr/bin/' + n), mock.patch.object(hh.time, 'sleep', lambda s: None), mock.patch.object(hh, 'notify', lambda u, t, urgent=False: told.append(t)):
+            return hh.guard_look(plan or {'user': 'chris'}, now), told, said
+
+    def test_the_guard_tries_whether_it_can_see(self):
+        """It said "Watching" whether it heard Samba or not (Hearth from scratch, Dec 26, 2026)."""
+        r, told, said = self.look(True, 'full_audit recycle', 1000)
+        self.assertEqual((r['ok'], told, len(said)), (True, [], 1))
+        self.assertEqual(self.look(True, 'full_audit', 2000)[2], [], 'once an hour is enough')
+        r, told, _ = self.look(False, 'full_audit recycle', 5000)
+        self.assertFalse(r['ok'])
+        self.assertIn('log', r['why'])
+        self.assertEqual(len(told), 1)
+        r, told, said = self.look(True, 'recycle', 5700)
+        self.assertEqual((r['ok'], told, len(said)), (False, [], 1), 'told once, looked at again after 10 minutes')
+        self.assertIn('Films', r['why'])
+        self.assertTrue(self.look(True, 'full_audit', 6400)[0]['ok'])
+
     def test_audit_only_on_shares_that_can_change_and_locked_means_read_only(self):
         good, _ = hh.check_shares([self.share('Games', 'Games', write=True), self.share('Work', 'Work files')], USER, self.home, set())
         plain = hh.conf_text(good, USER, False)
@@ -496,15 +527,27 @@ class Guard(Stage3):
 # ---------------------------------------------------------------------------------------------------- the Mantel helper
 
 class Mantel(unittest.TestCase):
+    def test_safety_never_says_watching_when_the_guard_is_blind(self):
+        hs.sio.merge_json(hs.SETTINGS, {'guard': {'on': True, 'limit': 500}})
+        self.assertEqual(hs.safety_view()['guard']['blind'], '')
+        os.makedirs(os.path.dirname(hs.GUARD_CHECK), exist_ok=True)
+        with open(hs.GUARD_CHECK, 'w') as f:
+            json.dump({'at': 1, 'ok': False, 'why': "the system's log doesn't pass on what Samba writes to it"}, f)
+        r = hs.safety_view()
+        self.assertIn('log', r['guard']['blind'])
+        self.assertIn('guard-blind', [x['id'] for x in r['findings']])
+        hs.sio.merge_json(hs.SETTINGS, {'guard': {'on': False, 'limit': 500}})
+        self.assertEqual(hs.safety_view()['guard']['blind'], '', 'off is off')
+
     def setUp(self):
         self.d = tempfile.mkdtemp()
         self.saved = {k: getattr(hs, k) for k in ('SETTINGS', 'APPLIED', 'SEEN', 'SEEN_SYS', 'LINKS_STATE', 'WEB_STATE', 'FIXES', 'CAMERAS',
-                                                   'FILES_SCAN', 'RECYCLED', 'CONFIG_HOME', 'GUARD_STATE', 'SERVICES_STATE', 'APP_STATE',
+                                                   'FILES_SCAN', 'RECYCLED', 'CONFIG_HOME', 'GUARD_STATE', 'GUARD_CHECK', 'SERVICES_STATE', 'APP_STATE',
                                                    'me', 'web_apply', 'apply_now', 'side_effect', 'root', 'unit_active')}
         for k, v in (('SETTINGS', 'c/nimbus/home-server.json'), ('APPLIED', 's/applied.json'), ('SEEN', 's/seen.json'), ('SEEN_SYS', 'sys/seen.json'),
                      ('LINKS_STATE', 's/links.json'), ('WEB_STATE', 's/web.json'), ('FIXES', 's/fixes.json'), ('CAMERAS', 's/cams.json'),
                      ('FILES_SCAN', 'cache/files.json'), ('RECYCLED', 's/recycled.json'), ('CONFIG_HOME', 'c'),
-                     ('GUARD_STATE', 'sys/guard.json'), ('SERVICES_STATE', 'run/services.json'), ('APP_STATE', 'sys/apps.json')):
+                     ('GUARD_STATE', 'sys/guard.json'), ('GUARD_CHECK', 'sys/guard-check.json'), ('SERVICES_STATE', 'run/services.json'), ('APP_STATE', 'sys/apps.json')):
             setattr(hs, k, os.path.join(self.d, v))
         self.home = os.path.join(self.d, 'home')
         for p in ('Media/Films', 'Media/.hidden', 'Games'):

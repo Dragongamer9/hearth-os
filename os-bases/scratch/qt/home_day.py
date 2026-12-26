@@ -46,6 +46,16 @@ def log(d, unit, user=False):
     return (d.session('systemctl --user status %s | head -5; tail -12 ~/.local/state/hearth/log/%s.log' % (unit, unit)) if user else root(d, 'systemctl status %s | head -6; journalctl -u %s -n 14 --no-pager' % (unit, unit)))[0][-1100:]
 
 
+def signed_in(d):
+    """After a restart somebody may have to sign in; their own servers start a minute after that, as on Debian."""
+    up = '[ -e /run/user/1000/hearth-shell-up ]'
+    if not d.pc.until(up, 45):
+        d.say('it waits for somebody to sign in')
+        d.pc.type(d.PASSWORD)
+        d.pc.key('ret')
+    return d.check('and the person is signed in', d.pc.until(up, 90), root(d, 'ls /run/user; tail -4 /run/log/greeter.log')[0])
+
+
 # ================================================================ store-home
 def home(d):
     pc = d.pc
@@ -127,7 +137,7 @@ def home(d):
     root(d, 'for i in $(seq 1 520); do echo $i > /var/mnt/Big/Films/g$i; done; chown chris: /var/mnt/Big/Films/g*')
     ok(d, 'the ransomware guard counts from 500', 'set guardLimit 500')
     time.sleep(2)
-    smb('chris', 'Films', 'prompt OFF; mask g*; mdel g*')
+    smb('chris', 'Films', 'del g*')
     root(d, 'systemctl start hearth-home-server-services.service', 60)
     time.sleep(4)
     t = smb('chris', 'Films', 'put /tmp/afar.txt after.txt')
@@ -185,15 +195,15 @@ def apps(d):
             if a.get('installed') or a.get('error'):
                 break
         if d.check('%s is got' % name, a.get('installed'), json.dumps(a)[:500]):
-            v, said = ask(d, 'set %s on' % name, tool='hearth-server-apps')
+            v, said = ask(d, 'set %s on on' % name, tool='hearth-server-apps')
             if d.check('%s answers' % name, answers(d, port, path, 240), said[-300:] + log(d, 'hearth-app@' + name, True)):
                 came.append((name, port, path))
     v, said = ask(d, 'sync-id', limit=60)
     d.check('folder sync has this PC\'s ID', len(v.get('id') or '') > 50, said[-300:] + log(d, 'syncthing', True))
     d.say('room taken: ' + ' '.join(root(d, 'du -sh /home/chris/.local/share/hearth/containers /var/lib/hearth/apps; free -m | sed -n 2p')[0].split()))
-    if again(d):
+    if again(d) and signed_in(d):
         for name, port, path in [('Jellyfin', 8096, '/health')] + came:
-            d.check('%s is there again by itself' % name, answers(d, port, path, 260))
+            d.check('%s is there again by itself' % name, answers(d, port, path, 260), d.session('systemctl --user list-timers --all; systemctl --user list-units --all | grep -i "app@\\|vault\\|cloud\\|assist"; podman ps -a')[0][-900:])
 
 
 # ================================================================ store-home-ai
@@ -219,7 +229,7 @@ def ai(d):
         k = v.get('voices') or v.get('kokoro') or {}
         if k.get('installed') or k.get('error'):
             break
-    if d.check('and got', k.get('installed'), said[-600:]):
+    if d.check('and got', k.get('installed'), str(k)[:600]):
         ok(d, 'they\'re turned on', 'set voicesOn on')
         d.check('voices answer', answers(d, 8880, '/health', 200), log(d, 'hearth-kokoro', True))
     # ---- ComfyUI: Python's own room for it, with PyTorch for the processor (the graphics card's is several GB more; no card here)
@@ -232,7 +242,7 @@ def ai(d):
         k = v.get('pictures') or v.get('comfyui') or {}
         if k.get('error') or (k.get('installed') and not k.get('installing')):
             break
-    if d.check('and got', k.get('installed') and not k.get('error'), said[-900:]):
+    if d.check('and got', k.get('installed') and not k.get('error'), '%s | %s | %s' % (k.get('error'), k.get('step'), root(d, 'df -h /home | tail -1')[0])):
         d.session('mkdir -p ~/.config; grep -q -- --cpu ~/ComfyUI/hearth-args 2>/dev/null')
         ok(d, 'they\'re turned on', 'set picturesOn on')
         up = answers(d, 8188, '/system_stats', 200)

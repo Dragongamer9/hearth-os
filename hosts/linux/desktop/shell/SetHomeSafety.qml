@@ -102,7 +102,8 @@ SetPage {
     SetSwitch {
         visible: !!page.guard
         icon: "lock"; title: "Ransomware guard"
-        sub: page.guard && page.guard.on ? "Watching: if " + page.guard.limit + " or more files are renamed or deleted on your shares within 5 minutes, they all turn read only and you're told"
+        sub: page.guard && page.guard.on && page.guard.blind ? "On, but it can't see changes right now: " + page.guard.blind
+             : page.guard && page.guard.on ? "Watching: if " + page.guard.limit + " or more files are renamed or deleted on your shares within 5 minutes, they all turn read only and you're told"
              : "If far more files change at once than you'd ever do, your shares turn read only right away and you're told. Off until you turn it on"
         checked: !!page.guard && page.guard.on
         onToggled: v => act.run(["set", "guardOn", v ? "on" : "off"], () => page.refresh(), e => page.say(e, true))

@@ -55,11 +55,12 @@ pub enum Ready {
     Notify,
 }
 
-/// One command of a service; `ignore`: it may fail.
+/// One command of a service; `ignore`: it may fail; `full`: as root, whoever the service runs as (systemd's "+").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Exec {
     pub argv: Vec<String>,
     pub ignore: bool,
+    pub full: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -188,7 +189,7 @@ fn exec(v: &str) -> Exec {
         Some(r) => (true, r),
         None => (false, v),
     };
-    Exec { argv: words(v.trim()), ignore }
+    Exec { argv: words(v.trim()), ignore, full: false }
 }
 
 /// Reads a service file of Hearth's own kind.
@@ -1090,7 +1091,7 @@ impl Manager {
     fn spawn(&self, s: &Service, e: &Exec) -> Result<Child, String> {
         let mut env: BTreeMap<String, String> = self.env.clone();
         env.entry("PATH".into()).or_insert_with(|| "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin".into());
-        let who = if s.user.is_empty() || !self.scope.system { None } else { Some(accounts::lookup(&s.user).ok_or(format!("there's no account called {}", s.user))?) };
+        let who = if s.user.is_empty() || !self.scope.system || e.full { None } else { Some(accounts::lookup(&s.user).ok_or(format!("there's no account called {}", s.user))?) };
         if let Some(w) = &who {
             env.insert("HOME".into(), w.home.clone());
             env.insert("USER".into(), w.name.clone());
@@ -1132,7 +1133,7 @@ impl Manager {
         if !s.dir.is_empty() {
             cmd.current_dir(s.dir.trim_start_matches('-'));
         }
-        let gid = if s.group.is_empty() { None } else { accounts::group(&s.group) };
+        let gid = if s.group.is_empty() || e.full { None } else { accounts::group(&s.group) };
         let nice = s.nice;
         // Everything the child needs is worked out here: after fork only plain system calls are safe.
         let more: Vec<u32> = s.groups.iter().filter_map(|g| accounts::group(g)).collect();
@@ -1890,7 +1891,7 @@ mod tests {
         let mut m = manager(&d);
         let make = |name: &str| {
             let mut s = Service::new(name);
-            s.run = vec![Exec { argv: vec!["/bin/sh".into(), "-c".into(), format!("echo x >> {}/{name}", d.display())], ignore: false }];
+            s.run = vec![Exec { argv: vec!["/bin/sh".into(), "-c".into(), format!("echo x >> {}/{name}", d.display())], ignore: false, full: false }];
             s.autostart = false;
             s
         };
