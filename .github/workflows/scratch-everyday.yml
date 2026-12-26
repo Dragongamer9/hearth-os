@@ -7,7 +7,7 @@ on:
     branches: ['hearth/scratch-everyday']
     paths: ['.github/workflows/scratch-everyday.yml']
 permissions: { contents: write, actions: read }
-env: { RUN: "51926250046" }   # 8: the caught-up system, with this branch's fixes over it
+env: { RUN: "51926250046", OVER_RUN: "51946847613" }   # 9: the caught-up system, with this branch's fixes over it
 jobs:
   over:
     runs-on: ubuntu-24.04
@@ -17,6 +17,8 @@ jobs:
       - name: What changed here since RUN
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          # (OVER_RUN: the fixes as another run of this workflow built them, when only the test changed since)
+          [ -z "$OVER_RUN" ] || { gh run download "$OVER_RUN" -n everyday-over; ls -la over.tar; exit 0; }
           from="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha)"
           bash os-bases/scratch/qt/life-over.sh make "$from" over > over.log 2>&1 || { { grep -aE -A9 '^error|panicked|FAILED|rror:' over.log | tail -60; echo; tail -8 over.log; } | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=over::/'; exit 1; }
           grep -aE 'test result|^(bin|usr)/' over.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=over::/'; mkdir -p over; tar -cf over.tar over
