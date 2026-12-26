@@ -4,7 +4,7 @@ name: Hearth from scratch, installing and updates in virtual PCs
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update', 'hearth/scratch-replace-debian']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update', 'hearth/scratch-replace-debian', 'hearth/scratch-replace-next']
     paths: ['.github/workflows/scratch-install-vm.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: "scratch-install-vm-${{ github.sha }}" }

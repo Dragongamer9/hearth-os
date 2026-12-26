@@ -2,7 +2,7 @@
 # A drive as Hearth OS on Debian's installer makes it (os/live/src/hearth-install), small and without Debian in it: the same partitions,
 # folders and account files, GRUB, and in Debian's place a few lines of shell that open its folders, compare every file with what
 # it was, and run a test's steps. With a person (sam), settings, a Flatpak app, a Steam library with a pretend game, networks, printers and
-# Bluetooth.   debian-disk.sh OUT IMG [SIZE]        needs OUT/bzImage and the hearth-move of this build
+# Bluetooth.   [SERVER=FOLDER] debian-disk.sh OUT IMG [SIZE]        needs OUT/bzImage and the hearth-move of this build
 set -euo pipefail
 out="$1"; img="$2"; size="${3:-64G}"; d="$(mktemp -d)"; loop=""
 end() { mountpoint -q "$d/m" && sudo umount "$d/m"; mountpoint -q "$d/b" && sudo umount "$d/b"; [ -z "$loop" ] || sudo losetup -d "$loop"; sudo rm -rf "$d"; }; trap end EXIT
@@ -48,6 +48,9 @@ chown -R 1000:1000 $h; chmod 700 $h
 S
 hash="$(openssl passwd -6 -salt pretend 'correct horse')"
 sudo bash "$d/fill.sh" "$d/m" "$hash"
+# SERVER=FOLDER: it's a home server too. FOLDER is laid over Debian's system and /var (etc/..., var/lib/...), its passwd and the like added to the ones there.
+if [ -n "${SERVER:-}" ]; then sudo bash -c "set -e; cd '$d/m/root/ostree/deploy/default'; e=deploy/bbbb.0/etc; for f in passwd group shadow; do cat '$SERVER'/add/\$f >> \$e/\$f; done
+  cp -a '$SERVER'/etc/. \$e/; cp -a '$SERVER'/var/. var/; chown -R 0:0 \$e/samba \$e/hearth var/lib; mkdir -p '$d/m/home/sam/Films'; echo 'a film' > '$d/m/home/sam/Films/film'; chown -R 1000:1000 '$d/m/home/sam/Films'"; fi
 # ... and some of it at the drive's end, where room is made: big files with the ones before them taken out again
 sudo bash -c "cd '$d/m/home/sam'; for i in \$(seq 6); do fallocate -l 7G filler-\$i 2>/dev/null || break; done; sync; head -c 200000000 /dev/urandom > Pictures/far-away; chown 1000:1000 Pictures/far-away; sync; rm -f filler-*; sync"
 sudo umount "$d/m"

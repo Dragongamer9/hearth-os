@@ -4,3 +4,4 @@ grub-efi-amd64-bin
 grub-common
 busybox-static
 gdisk
+samba-common-bin

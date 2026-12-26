@@ -20,6 +20,7 @@ use crate::early::mount;
 use crate::gpt::{self, Gpt, Part};
 use crate::home::{self, Elsewhere};
 use crate::install::{self, e2s, Account, R, UNFINISHED};
+use crate::server::Server;
 use crate::update::stage;
 use crate::{btrfs, keep, slots};
 
@@ -30,6 +31,8 @@ pub const FILES: u64 = 8 * GIB;
 /// The room this Hearth is given beside the other, and the least it can do with.
 const ROOM: u64 = 34 * GIB;
 const LEAST: u64 = 18 * GIB;
+/// What the start-up partition and the two systems take of it, at least.
+const SYSTEMS: u64 = 9 * GIB;
 /// What Debian's file system keeps free after that.
 const LEFT: u64 = 10 * GIB;
 
@@ -157,6 +160,9 @@ pub struct Brought {
     /// Files for this Hearth's /etc and /var/lib (from the data partition's top), with their permissions and group.
     files: Vec<(PathBuf, Vec<u8>, u32, &'static str)>,
     home: Option<Elsewhere>,
+    /// A home server's own things, and the partition they're on.
+    server: Server,
+    dev: String,
     wifi: usize,
     bluetooth: usize,
     printers: usize,
@@ -252,6 +258,20 @@ fn bring(dep: &Path, var: &Path, home: Elsewhere) -> R<Brought> {
 }
 
 impl Brought {
+    /// This Hearth's account files: Debian's people, and the ones who only open shared folders.
+    pub fn accounts(&self, own: &std::collections::BTreeMap<&str, String>, days: u64) -> R<Vec<(&'static str, String, u32)>> {
+        let mut files = install::accounts_of(&self.people, own, days);
+        let mut text = ["passwd", "group", "shadow"].map(|n| files.iter().find(|f| f.0 == n).map(|f| f.1.clone()).unwrap_or_default());
+        let [p, g, s] = &mut text;
+        self.server.accounts(p, g, s)?;
+        for (n, t) in ["passwd", "group", "shadow"].into_iter().zip(text) {
+            if let Some(f) = files.iter_mut().find(|f| f.0 == n) {
+                f.1 = t;
+            }
+        }
+        Ok(files)
+    }
+
     /// Writes it on the new data partition. `groups`: this system's own group file.
     pub fn put(&self, data: &Path, groups: &str) -> R<()> {
         use std::os::unix::fs::{chown, PermissionsExt};
@@ -276,6 +296,11 @@ impl Brought {
         }
         write(&upper.join("hearth/signin.json"), self.signin.as_bytes(), 0o644, "root")?;
         write(&data.join(HELD.trim_start_matches("/data/")), (json!(self.held).to_string() + "\n").as_bytes(), 0o644, "root")?;
+        if self.server.bytes() > 0 {
+            stage("server", 90.0, "Bringing the home server's own files");
+            let top = Open::top(&self.dev, false)?;
+            self.server.put(&top.0, data)?;
+        }
         let home = self.home.as_ref().ok_or("where the home folders are isn't known")?;
         write(&data.join("system/home.json"), (home.json().to_string() + "\n").as_bytes(), 0o644, "root")
     }
@@ -321,6 +346,14 @@ pub fn server_words(apps: &[String], can: bool) -> Vec<Value> {
         let why = if ok { "" } else if can { "not tried on this Hearth yet" } else { "nothing on this Hearth runs containers yet (Podman, from the Hearth Store)" };
         json!({"name": a, "starts": ok, "why": why})
     }).collect()
+}
+
+/// How the reason begins that a home server isn't moved yet. Only a test's own virtual PC gets past it (`tried_anyway`).
+const IS_SERVER: &str = "This PC is a home server";
+
+/// A test tries a home server's move, which nobody else can: the kernel's own line has to say it's a test, and the plan has to ask.
+fn tried_anyway(plan: &Value) -> bool {
+    plan["homeServer"] == "try" && std::fs::read_to_string("/proc/cmdline").is_ok_and(|c| c.split_whitespace().any(|w| w == "hearth.test=1"))
 }
 
 /// The packages somebody added to Debian's own system (hearth-unlock's record), by name.
@@ -397,7 +430,7 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>,
         server.push("the home server (shared folders, backups, its apps)".into());
     }
     if !server.is_empty() {
-        stops.push(format!("This PC is a home server: {}. Not all of that is known to work on this Hearth yet, so it could stop while this Hearth is on.", server.join(", ")));
+        stops.push(format!("{IS_SERVER}: {}. Not all of that is known to work on this Hearth yet, so it could stop while this Hearth is on.", server.join(", ")));
     }
     if some(var.join("lib/fprint")) {
         stays.push(if has(sys, &["usr/libexec/fprintd"]) { "fingerprints: put your finger in again here" } else { "fingerprints" }.into());
@@ -499,7 +532,20 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
             let var = at.join(DEPLOY).join("var");
             let elsewhere = Elsewhere { uuid: o.sup.uuid.clone(), folder: "home".into(), flatpak: var.join("lib/flatpak/repo").is_dir().then(|| FLATPAK.to_string()) };
             let got = o.boot.as_deref().ok_or("no kernels".to_string()).and_then(Open::boot).and_then(|boot| running_version(&boot.0, at)).and_then(|dep| {
-                let b = bring(&dep, &var, elsewhere)?;
+                let mut b = bring(&dep, &var, elsewhere)?;
+                b.server = crate::server::read(at, &dep, &var)?;
+                b.dev = o.dev.clone();
+                v["server"] = b.server.names().into_iter().map(|(n, bytes)| json!({"name": n, "bytes": bytes})).collect();
+                // (what this Hearth itself has under those numbers is said before anything is changed)
+                let mut own = ["passwd", "group", "shadow"].map(|f| std::fs::read_to_string(Path::new("/etc").join(f)).unwrap_or_default());
+                let [p, g, s] = &mut own;
+                if let Err(e) = b.server.accounts(p, g, s) {
+                    stops.push(format!("{e}."));
+                }
+                let room = v["take"].as_u64().unwrap_or(0).max(there).saturating_sub(SYSTEMS + FILES / 2);
+                if b.server.bytes() > room {
+                    stops.push(format!("The home server's own files ({} GB, outside your folders) don't fit in the room this Hearth would get.", b.server.bytes().div_ceil(1_000_000_000)));
+                }
                 let (st, sy, apps) = what_stays(at, &var, &b);
                 v["serverApps"] = apps.into();
                 stops.extend(st);
@@ -716,7 +762,8 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
     if seen["state"] == "beside" {
         return once_more(o);
     }
-    if let Some(s) = seen["stops"].as_array().and_then(|s| s.first()) {
+    let tried = tried_anyway(v);
+    if let Some(s) = seen["stops"].as_array().and_then(|s| s.iter().find(|s| !(tried && s.as_str().is_some_and(|s| s.starts_with(IS_SERVER))))) {
         return Err(s.as_str().unwrap_or_default().trim_end_matches('.').to_string());
     }
     let b = brought?;
