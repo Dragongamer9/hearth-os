@@ -19,8 +19,11 @@ jobs:
           grep '^::' l.log || true; grep -v '^::' l.log | split -C 3700 -d - /tmp/p.; for p in $(ls /tmp/p.* | head -8); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::error title=sources::/"; echo; done
           echo "::notice title=The licenses::$(du -sm out/sysroot/usr/share/licenses | cut -f1) MB, $(find out/sysroot/usr/share/licenses -type f | wc -l) files"
           cp out/SOURCES.txt hearth-scratch-sources.txt && gh release upload hearth-scratch-pictures hearth-scratch-sources.txt --clobber
+          curl -fsSL https://gitlab.freedesktop.org/glvnd/libglvnd/-/archive/v1.7.0/libglvnd-v1.7.0.tar.gz -o g.tgz; mkdir g; tar xzf g.tgz -C g --strip-components=1
+          t="$(export LC_ALL=C; cd g; { find . -type f -print0 | sort -z | xargs -0 sha256sum; find . -type l -printf '%p %l\n' | sort; } | sha256sum | cut -c1-64)"
+          echo "::notice title=libglvnd::$(sha256sum g.tgz | cut -c1-64), its files $t, GitHub's copy of that tag has e0ce747cbad1e37e55a00a2818c5288483e1db1a6ef711f65ceee90ee3f04272"
           tar --zstd -cf built.tar.zst -C out sysroot/usr/share/licenses; exit $c
         env: { GH_TOKEN: "${{ github.token }}" }
       - uses: actions/upload-artifact@v4
         with: { name: licenses-built, path: "built.tar.zst", retention-days: 30, compression-level: 0 }
-# (try 2)
+# (try 3)
