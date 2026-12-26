@@ -1,0 +1,81 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[================================/                           ] 21600/39515  54%[===========================================================-] 39515/39515 100%
+made life.img (slot b: empty)
+[  12 s] ok    it starts
+[  13 s] ok    the first start's page
+[  32 s] ok    the desktop is up
+[  46 s] QEMU has no picture of this card (h-os/hearth-scratch-day-wifiraw-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-wifiraw-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  56 s] picture hearth-scratch-day-wifiraw-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 3:35 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  57 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  68 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 3:35 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  84 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 3:35 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the
+[  97 s] picture pages/list.png (157 different colours looked at, 433 dots of red); on it: 3:35 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 3:35 PM Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @
+[ 105 s] ok    (a pretend access point)
+RAW 0.1 s  wifi:disconnected GENERAL.REASON:0 (No reason given) 
+  0.5 s  wifi:connecting (configuring) GENERAL.REASON:0 (No reason given) 
+ended None
+   said at 0.1 b"Push of the WPS button on the router or a password is required to access the wireless network 'Hearth Test'.\nPassword (802-11-wireless-security.psk): ************\n"
+   said at 3.3 b"Passwords or encryption keys are required to access the wireless network 'Hearth Test'.\nPassword (802-11-wireless-security.psk): ************\n"
+   said at 6.6 b"Passwords or encryption keys are required to access the wireless network 'Hearth Test'.\nPassword (802-11-wireless-security.psk): ************\n"
+   said at 16.5 b"Passwords or encryption keys are required to access the wireless network 'Hearth Test'.\n"
+   said at 16.5 b'Password (802-11-wireless-security.psk): ************\n'
+   said at 19.6 b"Passwords or encryption keys are required to access the wireless network 'Hearth Test'.\n"
+   said at 19.6 b'Password (802-11-wireless-security.psk): ************\n'
+   said at 29.2 b"Passwords or encryption keys are required to access the wireless network 'Hearth Test'.\n"
+   said at 29.2 b'Password (802-11-wireless-security.psk): ************\n'
+   said at 32.3 b"Passwords or encryption keys are required to access the wireless network 'Hearth Test'.\n"
+   said at 32.3 b'Password (802-11-wireless-security.psk): ************\n'
+   said at 41.9 b"Passwords or encryption keys are required to access the wireless network 'Hearth Test'.\n"
+   said at 41.9 b'Password (802-11-wireless-security.psk): ************\n'
+Connection 'Hearth Test' (6b442d2c-b1f7-4f76-899a-aafae71a9616) successfully deleted.
+  0.0 s  wifi:disconnected GENERAL.REASON:0 (No reason given) 
+  0.4 s  wifi:connecting (getting IP configuration) GENERAL.REASON:0 (No reason given) 
+ended 0
+   said at 0.0 b"Push of the WPS button on the router or a password is required to access the wireless network 'Hearth Test'.\nPassword (802-11-wireless-security.psk): *************\n"
+   said at 3.2 b"\x1b[2K\rDevice 'wlan0' successfully activated with '6293f22d-393e-4c43-996d-084b1b7afb21'.\n"
+Connection 'Hearth Test' (6293f22d-393e-4c43-996d-084b1b7afb21) successfully deleted.
+[  156.638359] wlan0: deauthenticated from 02:00:00:00:01:00 (Reason: 15=4WAY_HANDSHAKE_TIMEOUT)
+[  156.677600] wlan0: authenticate with 02:00:00:00:01:00 (local address=02:00:00:00:00:00)
+[  156.677605] wlan0: send auth to 02:00:00:00:01:00 (try 1/3)
+[  156.677801] wlan0: authenticated
+[  156.678237] wlan0: associate with 02:00:00:00:01:00 (try 1/3)
+[  156.678344] wlan0: RX AssocResp from 02:00:00:00:01:00 (capab=0x411 status=0 aid=1)
+[  156.678367] wlan0: associated
+[  159.781780] wlan0: deauthenticated from 02:00:00:00:01:00 (Reason: 15=4WAY_HANDSHAKE_TIMEOUT)
+[  172.876676] wlan0: authenticate with 02:00:00:00:01:00 (local address=02:00:00:00:00:00)
+[  172.876681] wlan0: send auth to 02:00:00:00:01:00 (try 1/3)
+[  172.876825] wlan0: authenticated
+[  172.878253] wlan0: associate with 02:00:00:00:01:00 (try 1/3)
+[  172.878374] wlan0: RX AssocResp from 02:00:00:00:01:00 (capab=0x411 status=0 aid=1)
+[  172.878401] wlan0: associated
+[  176.367964] wlan0: deauthenticating from 02:00:00:00:01:00 by local choice (Reason: 3=DEAUTH_LEAVING)
+2026-12-26 15:34:36 desktop mode
+2026-12-26 15:34:36 desktop mode: Hearth Classic
+2026-12-26 15:34:36 desktop: labwc
+2026-12-26 15:34:37 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 15:34:38 desktop mode: running after 2s
+2026-12-26 15:34:46 firebox: Mantel up after 9s
+steam warm: no Steam here
+261488 chris   quickshell -p /usr/share/nimbus/desktop/shell
+59900 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+37232 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filechooser
+36436 chris    /usr/bin/hearth-time --service
+34736 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33024 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+32552 chris    /usr/bin/hearth-link serve
+30696 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28288 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+23776 chris    /usr/libexec/xdg-desktop-portal-gtk
+22628 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20536 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+20004 chris    /bin/wireplumber
+16680 root     /bin/NetworkManager --no-daemon
+13532 chris    /usr/libexec/xdg-desktop-portal
+12160 chris    /usr/libexec/xdg-desktop-portal-wlr
+11812 chris    /bin/pipewire
+10536 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10448 root     /bin/wpa_supplicant -u -s -O /run/wpa_supplicant
+10224 chris    nmcli monitor
+day, wifiraw: everything worked
+wifiraw took 207 s
