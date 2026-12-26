@@ -470,13 +470,19 @@ def more():
     r = helper('hearth-network', 'vpn-import', path)
     check('Settings takes an OpenVPN file', r.get('kind') == 'openvpn' and r.get('uuid') and 'BEGIN' in text, [r, said[-300:]])
     if r.get('uuid'):
+        # (a VPN goes over a network that's up: the way to the other PC, as NetworkManager's own)
+        run(['nmcli', 'device', 'set', 'far0', 'managed', 'yes'])
+        net = run(['nmcli', 'connection', 'add', 'type', 'ethernet', 'ifname', 'far0', 'con-name', 'to-far', 'ipv4.method', 'manual', 'ipv4.addresses', '10.79.0.1/24', 'ipv4.gateway', '10.79.0.2', 'ipv6.method', 'disabled'])[1]
+        net += run(['nmcli', '--wait', '30', 'connection', 'up', 'to-far'], timeout=45)[1]
         code, out = run(['nmcli', '--wait', '40', 'connection', 'up', 'uuid', r['uuid']], timeout=60)
+        out = net + out
         there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.88.0.1'])[0] == 0, 15)
         check('and connects: the other side answers through it', code == 0 and there, out + open(d + '/server.log').read()[-500:] + run(['journalctl', '-u', 'network', '-n', '12'])[1])
         check('once connected it is nobody any more', run(['ps', '-o', 'user=', '-C', 'openvpn'])[1].split().count('nm-openvpn') == 1, run(['ps', '-eo', 'user,args'])[1][-600:])
         run(['nmcli', 'connection', 'down', 'uuid', r['uuid']])
         check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.88.0.') == 0, 10), run(['ip', 'addr'])[1])
         run(['nmcli', 'connection', 'delete', 'uuid', r['uuid']])
+        run(['nmcli', 'connection', 'delete', 'to-far'])
     server.terminate()
     # Windows' install.wim is too big for a stick's FAT: split, as Disks does it, and whole again.
     big = T + '/windows'

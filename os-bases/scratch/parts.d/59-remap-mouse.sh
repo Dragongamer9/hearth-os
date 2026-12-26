@@ -10,7 +10,9 @@ done < "$here/parity/remap.list"
 tar xzf "$rw"/dl/input-remapper-*.tar.gz -C "$rw/src" --strip-components=1
 site="$root/usr/lib/hearth/input-remapper"; rm -rf "$site"; mkdir -p "$site" "$root/usr/share/licenses/input-remapper" "$root/usr/share/dbus-1/system.d" "$root/usr/lib/systemd/system"
 python3 -m pip install -q --no-deps --no-compile --target "$site" "$rw"/dl/*.whl
-cp -a "$rw/src/inputremapper" "$site/"; rm -rf "$site/bin" "$site/inputremapper/gui"; mkdir -p "$site/data"; cp "$rw/src/LICENSE" "$root/usr/share/licenses/input-remapper/"
+cp -a "$rw/src/inputremapper" "$site/"; rm -rf "$site/bin" "$site/inputremapper/gui"
+# (of its window, the service asks for the names of its messages and its translations)
+mkdir "$site/inputremapper/gui"; : > "$site/inputremapper/gui/__init__.py"; cp -a "$rw/src/inputremapper/gui/gettext.py" "$rw/src/inputremapper/gui/messages" "$site/inputremapper/gui/"; mkdir -p "$site/data"; cp "$rw/src/LICENSE" "$root/usr/share/licenses/input-remapper/"
 if find "$site" -name '*.so' | grep -q .; then echo "error: something in Input Remapper isn't plain Python"; exit 1; fi
 # (setuptools is only asked where its pictures are; there's no window here)
 sed -i 's/^import pkg_resources$/pkg_resources = None/' "$site/inputremapper/configs/data.py"; grep -q '^pkg_resources = None' "$site/inputremapper/configs/data.py" || { echo "error: Input Remapper's data.py changed"; exit 1; }
