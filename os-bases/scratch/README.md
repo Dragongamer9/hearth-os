@@ -199,6 +199,9 @@ because it uses the session part's PAM and polkit).
   prints every warning Mantel gave. Pictures: hearth-scratch-use-*.png.
 - **The quick way to try a change to Mantel** (`.github/workflows/scratch-qt-use.yml`, branch hearth/scratch-qt only): lays this branch's Mantel
   over a finished run's system and runs that test, without building anything.
+- **An app that crashes** (`init/src/bin/hearth-crash.rs`, started by the kernel): it's noted for its person in `/var/lib/hearth/crashes/UID.jsonl`,
+  which Reliability history reads through `journalctl`, and said on the screen when it was an app from the menu, at most once in five minutes.
+  What was in its memory is never kept. A crashed app isn't opened again by itself, and Text doesn't bring back what wasn't saved.
 - **A first day** (`qt/life.py`, started by `qt/life.sh` on a PC with its own drive at 1920x1080): signing up, Wi-Fi with a wrong and a right
   password, every app, every kind of file, every page of Settings, settings kept over signing out, a full drive, the browser, the Store, crashes on purpose, and
   hours at rest. Too long for the whole run: `.github/workflows/scratch-everyday.yml` does it by hand, on a system another run built, with
