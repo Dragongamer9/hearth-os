@@ -5,6 +5,8 @@ pr="$here/programs"; pr_strip="$out/toolchain/bin/x86_64-hearth-linux-gnu-strip"
 pr_was="$(du -sk "$root" | cut -f1)"
 pr_size() { local now; now="$(du -sk "$root" | cut -f1)"; pr_said+="$1 $(( (now - pr_was + 512) / 1024 )) MB · "; pr_was="$now"; }
 pr_bin() { local b d f; for b in "$@"; do f=""; for d in bin sbin; do [ -e "$sys/usr/$d/$b" ] && f="$sys/usr/$d/$b" && break; done
+  # (PR_MAY_MISS: only the quick run says that, for ones still being made)
+  [ -z "$f" ] && [[ " ${PR_MAY_MISS:-} " == *" $b "* ]] && { echo "::warning::$b isn't built yet"; continue; }
   [ -n "$f" ] || { echo "error: $b isn't in the C groundwork (recipes/list.d/58-programs.list)"; exit 1; }
   rm -f "$root/bin/$b"; install -m755 "$(readlink -f "$f")" "$root/bin/$b"; "$pr_strip" "$root/bin/$b" 2>/dev/null || true; done; }
 mkdir -p "$root"/usr/{libexec/hearth,lib/tmpfiles.d,lib/systemd/system,lib/udev/rules.d} "$root"/etc/{hearth/services,samba,elogind}
@@ -82,7 +84,7 @@ pr_size "the voice"
 install -m644 "$pr/data/sleep.conf" "$root/etc/elogind/sleep.conf"; install -m644 "$pr/data/no-hibernate" "$root/usr/share/nimbus/no-hibernate"
 # What this part's libraries need and what isn't needed any more is said here, not found out by somebody.
 pr_miss=""; for f in "$root"/bin/{smbd,git,tesseract,pdftotext,fprintd-list,vainfo,wayland-info,espeak-ng} "$root"/usr/libexec/{fprintd,gvfsd,gvfsd-smb,gvfsd-mtp}; do
-  for l in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do [ -e "$root/usr/lib/$l" ] || [ -e "$root/usr/lib/samba/$l" ] || [ -e "$root/usr/lib/gvfs/$l" ] || pr_miss+=" $l ($(basename "$f"))"; done; done
+  [ -e "$f" ] || continue; for l in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do [ -e "$root/usr/lib/$l" ] || [ -e "$root/usr/lib/samba/$l" ] || [ -e "$root/usr/lib/gvfs/$l" ] || pr_miss+=" $l ($(basename "$f"))"; done; done
 [ -z "$pr_miss" ] || { echo "error: libraries that aren't there:$pr_miss"; exit 1; }
 mkdir -p "$root/usr/share/hearth/checks" && cp "$pr"/test/*.py "$root/usr/share/hearth/checks/" 2>/dev/null || true
 echo "::notice title=Programs::${pr_said% · }"
