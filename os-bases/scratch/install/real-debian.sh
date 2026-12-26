@@ -12,11 +12,17 @@ grep -rq 'ssid=Home' /etc/NetworkManager/system-connections || { echo "NOT RIGHT
 for _ in $(seq 60); do [ -S /run/dbus/system_bus_socket ] && break; sleep 0.5; done
 all_there /home/sam || exit 1
 # a newer version of the app is there to get: it waits until somebody has chosen
-app() { python3 /run/test/as.py sam 'correct horse' flatpak run fun.hearthos.Test 2>&1; }
-echo "held: $(flatpak mask --system | tr '\n' ' '); offered: $(flatpak remote-ls --updates --system --columns=application 2>&1 | tr '\n' ' ')"
-flatpak update --system -y --noninteractive 2>&1 | tail -2; case "$(app)" in *THE-APP-RUNS*) echo THE-APP-WAITS ;; *) echo "NOT RIGHT: the app was updated"; exit 1 ;; esac
+# (no internet in here: only the test's own place for apps is asked; each step says when it began, and none may go on for ever)
+at() { echo "[$(cut -d. -f1 /proc/uptime) s] $1"; }
+for r in $(flatpak remotes --system --columns=name); do [ "$r" = test ] || flatpak remote-modify --system --disable "$r"; done
+# (into a file: something it leaves running could hold a pipe open)
+app() { timeout 120 python3 /run/test/as.py sam 'correct horse' flatpak run fun.hearthos.Test > /run/app.txt 2>&1; tail -3 /run/app.txt; }
+update() { timeout 200 flatpak update --system -y --noninteractive > /run/update.txt 2>&1; tail -2 /run/update.txt; }
+at "what's offered"; echo "held: $(flatpak mask --system | tr '\n' ' '); offered: $(timeout 120 flatpak remote-ls --updates --system --columns=application 2>&1 | tr '\n' ' ')"
+at "updating"; update; at "the app"; case "$(app)" in *THE-APP-RUNS*) echo THE-APP-WAITS ;; *) echo "NOT RIGHT: the app was updated, or doesn't run: $(app)"; exit 1 ;; esac
 [ -e /run/test/choose ] || exit 0
-hearth-move keep && hearth-move status | jq -c . && flatpak update --system -y --noninteractive 2>&1 | tail -2; case "$(app)" in *THE-NEWER-APP*) echo THE-APP-UPDATES-ONCE-CHOSEN ;; *) echo "NOT RIGHT: it still waits: $(app)"; exit 1 ;; esac
+hearth-move keep && hearth-move status | jq -c . && update; case "$(app)" in *THE-NEWER-APP*) echo THE-APP-UPDATES-ONCE-CHOSEN ;; *) echo "NOT RIGHT: it still waits: $(app)"; exit 1 ;; esac
+at "going back"
 hearth-move back && hearth-move status | jq -e '.first | not'
 S
 )
