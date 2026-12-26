@@ -742,6 +742,7 @@ def begin(slowly=False):
     shot('desktop')
     pc.take_mouse()
     pc.point(pc.w / 2, pc.h / 2)
+    pc.first_question()
     answered()
     windows_closed()
 

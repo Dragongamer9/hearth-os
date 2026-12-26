@@ -175,6 +175,7 @@ if not check('somebody is signed in, on the desktop', pc.until('[ -e %s ]' % UP,
     pc.picture('hearth-scratch-games-no-desktop')
     finish()
 time.sleep(10)
+pc.first_question()
 # (a minute in, once there's internet, Mantel asks which browser you want, over whatever is open: answered already here)
 check('the browser question is out of the way', pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked'))[1] == 0)
 

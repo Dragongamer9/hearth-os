@@ -140,7 +140,7 @@ PanelWindow {
                         width: gal.tw; height: index < 3 ? gal.tw * 0.47 : gal.tw * 0.63
                         radius: 6
                         gradient: nothing ? null : g
-                        color: nothing ? "transparent" : "transparent"
+                        color: nothing ? "transparent" : tl.from       // (never see-through under its colors: the tiles were empty)
                         border.width: fs.sel === index + 1 ? 3 : (nothing ? 2 : 0)
                         border.color: fs.sel === index + 1 ? "white" : "#ff7a2f"
                         Gradient { id: g; GradientStop { position: 0; color: tl ? tl.from : "black" } GradientStop { position: 1; color: tl ? tl.to : "black" } }

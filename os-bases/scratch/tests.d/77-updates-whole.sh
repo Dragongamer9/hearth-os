@@ -87,6 +87,11 @@ same() { theirs > /run/now; diff /home/.theirs /run/now || wrong "something of t
 su_ok() { [ "$(grep -c '^sam:\$6\$' /etc/shadow)" = 1 ] && [ "$(/usr/local/bin/my-program)" = "it runs" ] && [ "$($h/.local/share/hearth/parts/my-app/app)" = "my app runs" ] || wrong "their sign-in or their programs"; }
 system() { [ "$which" = "$1" ] || wrong "this is the $which system, not the $1 one"; }
 untouched() { [ "$(hearth-update status --json | jq -r '[.running.entry, .main.entry, (.waiting.entry // "nothing")] | join(" ")')" = "$1" ] || { hearth-update status --json; wrong "what starts next changed"; }; }
+# What's free on the drive and what Hearth itself keeps aside there (2 GB, hearth-diskguard, set aside or given back once at every start).
+kept=/var/lib/hearth/space-reserve
+space() { echo "ROOM at step $n, $1: $(df -Pm /data | tail -1 | { read -r _ s u a _; echo "$a of $s MB free"; }), kept aside: $(du -m $kept 2>/dev/null | cut -f1 || true) MB, hearth-diskguard running: $(pgrep -f hearth-diskguard | wc -l)"; }
+guarded() { for _ in $(seq 40); do [ -e $kept ] && ! pgrep -f "hearth-diskguard boot" >/dev/null && return; sleep 1; done; space "after 40 s"; wrong "nothing was kept aside on a drive with plenty of room"; }
+fill() { f="$(df -Pk /data | tail -1 | { read -r _ _ _ a _; echo $a; })"; fallocate -l $(( (f - $1) * 1024 )) /data/filler || dd if=/dev/zero of=/data/filler bs=1M count=$(( (f - $1) / 1024 )) 2>/dev/null; }
 case "$n" in
   0) system older
      if [ ! -f /home/.theirs ]; then
@@ -106,14 +111,17 @@ case "$n" in
      hearth-update install system --list /run/test/dead.json || exit 1; next ;;
   3) system older; same; [ "$(hearth-update status --json | jq -r .failed)" = b ] || wrong "it doesn't say that the update failed"
      # no room for the download; then none on the start-up partition; then a file that isn't there: said, and nothing changed
-     f="$(df -Pk /data | tail -1 | { read -r _ _ _ a _; echo $a; })"; fallocate -l $(( (f - 700000) * 1024 )) /data/filler || dd if=/dev/zero of=/data/filler bs=1M count=$(( (f - 700000) / 1024 )) 2>/dev/null
-     hearth-update install system > /run/said && exit 1; cat /run/said; grep -q "there isn't room for the new system" /run/said || wrong "no room isn't said"; echo NO-ROOM-SAID; untouched "a a nothing"
+     # (after a start: Hearth gives its 2 GB back when it finds the drive full, and that made room in the middle of this once: run 51992279194)
+     guarded; space "at the start"; rm -f $kept; fill 700000; space "filled"
+     hearth-update install system > /run/said && { space "after"; cat /run/said; wrong "it was put in though there was no room"; }; cat /run/said; grep -q "there isn't room for the new system" /run/said || wrong "no room isn't said"; echo NO-ROOM-SAID; untouched "a a nothing"
      hearth-update install test-part > /run/said || { cat /run/said; wrong "something small still fits"; }; hearth-update cancel; rm -f /data/filler; sync
      dd if=/dev/zero of=/boot/efi/filler bs=1M 2>/dev/null; hearth-update install system --list /run/test/dead.json > /run/said && exit 1; tail -2 /run/said; echo NO-ROOM-TO-START-FROM-SAID; untouched "a a nothing"; rm -f /boot/efi/filler; sync
      hearth-update install system --list /run/test/gone.json > /run/said && exit 1; tail -2 /run/said; grep -q "the server doesn't have it" /run/said || wrong "a missing file isn't said"; echo MISSING-FILE-SAID; untouched "a a nothing"
      CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt hearth-update install system > /run/said && exit 1; tail -1 /run/said; echo WRONG-CERTIFICATE-REFUSED; untouched "a a nothing"
      next ;;
-  4) system older; same; hearth-update install system test-part || exit 1; next ;;
+  4) # a drive that's nearly full: it only fits with the 2 GB Hearth keeps aside, and gets them
+     system older; same; guarded; fill 700000; space "filled, a small drive"; hearth-update install system test-part > /run/said || { cat /run/said; space "after"; wrong "the 2 GB kept aside didn't make room"; }
+     grep "make room for" /run/said || wrong "it doesn't say where the room came from"; [ ! -e $kept ] || wrong "they're still there"; echo KEPT-ASIDE-GAVE-WAY; space "after"; rm -f /data/filler; sync; next ;;
   5) system newer; same; [ "$(cat /usr/share/hearth/test-part)" = two ] || wrong "the part isn't on top of the newer system"
      [ "$(hearth-update status --json | jq -r '.running | [.slot, .parts[0].id] | join(" ")')" = "b test-part" ] || wrong "what's running"; hearth-update back || exit 1; next ;;
   6) system older; same; echo ALL-STEPS-DONE ;;
@@ -129,7 +137,7 @@ p=$(pgrep -f "qemu-system-x86_64.*file=$w/own.img") || fail "couldn't find the v
 kill -9 $p; wait $run || true; for q in $p; do for _ in $(seq 400); do [ -e "/proc/$q" ] || break; sleep 0.05; done; done
 cuts=$(wc -l < "$w/web.log")
 SECONDS_MOST=2400 VARS="$w/own.vars" "$here/run-disk.sh" "$w/own.img" "$w/use" "$w/use.steps" || fail "going from an older Hearth to a newer one and back"
-for t in 'ALL-THEIRS-KEPT at step 1 ' 'ALL-THEIRS-KEPT at step 2 ' 'ALL-THEIRS-KEPT at step 3 ' 'ALL-THEIRS-KEPT at step 5 ' 'ALL-THEIRS-KEPT at step 6 ' NO-ROOM-SAID NO-ROOM-TO-START-FROM-SAID MISSING-FILE-SAID WRONG-CERTIFICATE-REFUSED ALL-STEPS-DONE \
+for t in 'ALL-THEIRS-KEPT at step 1 ' 'ALL-THEIRS-KEPT at step 2 ' 'ALL-THEIRS-KEPT at step 3 ' 'ALL-THEIRS-KEPT at step 5 ' 'ALL-THEIRS-KEPT at step 6 ' NO-ROOM-SAID NO-ROOM-TO-START-FROM-SAID MISSING-FILE-SAID WRONG-CERTIFICATE-REFUSED KEPT-ASIDE-GAVE-WAY ALL-STEPS-DONE \
   'the update in slot b started fine' "the update in slot b didn't start: back to slot a" 'UPDATE-FELL-BACK'; do has use "$t"; done
 echo "--- what the server saw"; sort "$w/web.log" | uniq -c | sort -rn | head -40
 # it went on from where the power went, and after each cut, instead of from the beginning
