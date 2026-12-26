@@ -394,6 +394,10 @@ taken out. Nothing is sent: open the stick on another PC and attach the newest f
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
 without logind. Turning off for good while keeping what's open (hibernating) isn't done.
 
+**The screen goes and comes back** (a TV switched off and on, a cable): the desktop and what was open on it are there again
+(`ScreenBack.qml` in Mantel; `tests.d/79-screen-back.sh`, with sleeping, on Firebox and on labwc). Not tried: Game Mode (gamescope has no screen in
+the virtual PCs), and any real graphics card. The virtual 3D card is black after sleeping until the next sign-in; the plain one isn't.
+
 **When it goes wrong**: a kernel crash restarts the PC after 10 seconds (3 in the tests); its last words are kept in the PC's own
 memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).

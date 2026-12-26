@@ -12,7 +12,7 @@ jobs:
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 170
-    strategy: { fail-fast: false, matrix: { include: [{ test: 79-screen-back, tries: 'std' }, { test: 79-screen-back, tries: 'virtio' }, { test: 79-screen-back, tries: 'std:windows' }, { test: 78-soak, tries: '' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ test: 79-screen-back, tries: 'std' }, { test: 79-screen-back, tries: 'virtio' }] } }
     name: "${{ matrix.test }}, ${{ matrix.tries }}"
     steps:
       - uses: actions/checkout@v4

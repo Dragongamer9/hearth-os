@@ -10,6 +10,7 @@ question, the lock screen…), gone for seconds and for minutes, back with anoth
 import os
 import json
 import random
+import re
 import string
 import subprocess
 import sys
@@ -418,6 +419,11 @@ for wm in ('firebox', 'labwc'):
 
     # ---- the cable, by itself
     whole, words = settle('%s-%s-0-whole' % (CARD, wm)), pc.words
+    # The wallpaper moves by itself on a card that draws in 3D (Wallpaper.qml): how much, with nobody touching the screen. Then what's
+    # written on the bar and the dock is compared, and not every dot.
+    time.sleep(20)
+    moves = differ(whole, look('%s-%s-0-later' % (CARD, wm))[1])
+    say('  by itself %.1f %% of the screen changes in 20 s' % (moves * 100))
     for n in (1, 2):
         screen_is('off')
         time.sleep(3)
@@ -427,7 +433,11 @@ for wm in ('firebox', 'labwc'):
         time.sleep(5)
         now = settle('%s-%s-%d-same' % (CARD, wm, n))
         same = differ(whole, now)
-        check('%s: the whole desktop is there again as it was (%d), %.1f %% of it differs' % (wm, n, same * 100), same < 0.03, 'it said: %s · now: %s' % (words[:300], pc.words[:300]))
+        if moves < 0.005:
+            check('%s: the whole desktop is there again as it was (%d), %.1f %% of it differs' % (wm, n, same * 100), same < 0.03, 'it said: %s · now: %s' % (words[:300], pc.words[:300]))
+        else:
+            clock = r'\b\d{1,2}:\d\d ?[AP]M'
+            check('%s: the bar is there again with the desktop\'s name and the time (%d; the wallpaper moves)' % (wm, n), all('Desk' in w and re.search(clock, w) for w in (words, pc.words)), 'it said: %s · now: %s' % (words[:300], pc.words[:300]))
         t = lit('%s-%s-%d-plugged' % (CARD, wm, n))
         check('%s: the picture is back after the screen was unplugged (%d)' % (wm, n), t is not None, state())
         if t is not None:
