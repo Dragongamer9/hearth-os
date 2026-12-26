@@ -183,15 +183,18 @@ def menu():
         if text.strip() != kind:
             wrong.append('xdg-open sees %s as %s' % (name, last(text, 1) or 'nothing'))
     say(not wrong, 'file kinds', '; '.join(wrong) or 'known by name and by what is inside')
-    # One program opening another, by GLib's way (gtk-launch, "Open with", a browser's downloads) and by xdg-open.
-    apps = HOME + '/.local/share/applications'
-    run(['sh', '-c', 'mkdir -p "$1" && printf "[Desktop Entry]\\nType=Application\\nName=Check\\nExec=touch /tmp/kinds/opened-\\n" > "$1/hearth-check.desktop"; chmod 777 /tmp/kinds', '-', apps], 20, person=True)
-    code, text = run(['gio', 'launch', apps + '/hearth-check.desktop'], 20, person=True)
+    # One program opening another with a file, by GLib's way (gtk-launch, "Open with", a browser's downloads): the app gets that very file.
+    apps, got = HOME + '/.local/share/applications', '/tmp/kinds/opened'
+    os.chmod('/tmp/kinds', 0o1777)      # (made by root, above: the person writes here now)
+    run(['sh', '-c', 'mkdir -p "$1" && printf "[Desktop Entry]\\nType=Application\\nName=Check\\nExec=cp %%f ' + got + '\\n" > "$1/hearth-check.desktop"', '-', apps], 20, person=True)
+    code, text = run(['gio', 'launch', apps + '/hearth-check.desktop', '/tmp/kinds/b.txt'], 20, person=True)
+    said = ''
     for _ in range(30):
-        if os.path.exists('/tmp/kinds/opened-'):
+        said = open(got).read() if os.path.exists(got) else ''
+        if said:
             break
         time.sleep(0.1)
-    say(os.path.exists('/tmp/kinds/opened-'), 'opening an app from a program', last(text) or 'gio starts it')
+    say(said == 'hello', 'opening an app from a program, with a file', last(text) or ('the app got the file' if said == 'hello' else 'the app got %r' % said))
     run(['rm', '-f', apps + '/hearth-check.desktop'], 20, person=True)
 
 
