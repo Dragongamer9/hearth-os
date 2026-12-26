@@ -25,7 +25,9 @@ Scope {
     // 0 fine, 1 almost full (90% or under 10 GB), 2 nearly full (under 3 GB)
     // "Warn when C: is over" (Task Manager › Disk, 1.12): 80–95% or off; under 10 GB and under 3 GB always warn
     property int warnPct: 90
-    function levelOf(free, pct) {
+    // Tried from the USB stick there's no drive of the PC's to warn about, and a stick is always small: only when it's really full.
+    function levelOf(free, pct, stick) {
+        if (stick) return free < 5e8 ? 2 : 0;
         if (free < 3e9) return 2;
         if ((warnPct > 0 && pct >= warnPct) || free < 10e9) return 1;
         return 0;
@@ -96,7 +98,7 @@ Scope {
         let d;
         try { d = JSON.parse(text); } catch (e) { return; }
         if (!d || !d.size) return;
-        const lv = levelOf(d.free, d.pct);
+        const lv = levelOf(d.free, d.pct, !!d.stick);
         if (lv === 0) { level = 0; return; }
         const now = Date.now();
         if (lv <= level && now - shownAt < again) return;
@@ -107,6 +109,10 @@ Scope {
     }
 
     function show(lv, d, freed) {
+        if (d.stick) {
+            Quickshell.execDetached(["notify-send", "-a", "Hearth", "-i", "drive-harddisk", "The USB stick is nearly full", gb(d.free) + " free. What you do while trying Hearth is kept on the stick. This PC's own drives aren't touched."]);
+            return;
+        }
         const title = lv === 2 ? "Your main drive is nearly full" : "Your main drive is almost full";
         let msg = Math.round(d.pct) + "% used, " + gb(d.free) + " free.\n\n"
             + "If the drive Hearth OS starts from fills up, your PC might not start properly. "
