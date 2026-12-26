@@ -27,6 +27,6 @@ else
   out="$2"; root="$out/root"; [ -d "$3" ] && sudo cp -a --no-preserve=ownership "$3/." "$root/"
   # (the recipe's own lines, so what's tried is what gets built)
   sudo bash -c "$(sed -n '/KIND-BEGIN/,/KIND-END/p' "$s/recipes/build.d/qt-xdgutils.sh"); grep -q 'kind=.*gio info' '$root/bin/xdg-mime' || kind_from_gio '$root/bin/xdg-mime'"
-  [ -e "$root/usr/libexec/gio-launch-desktop" ] || sudo cp -a "$out/sysroot/usr/libexec/gio-launch-desktop" "$root/usr/libexec/"
+  [ -e "$root/usr/libexec/gio-launch-desktop" ] || { g="$(sudo find "$out/sysroot/usr" -name gio-launch-desktop | head -1)"; echo "GLib's launcher: ${g:-not built}"; strings -a "$root"/usr/lib/libgio-2.0.so.0 | grep gio-launch-desktop; sudo install -m755 "$g" "$root/usr/libexec/gio-launch-desktop"; }
   grep -c 'gio info -a standard::content-type "$1" 2>/dev/null | sed' "$root/bin/xdg-mime"; ls -la "$root/usr/libexec/gio-launch-desktop"
 fi
