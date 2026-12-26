@@ -3,12 +3,9 @@
 # leave; then the ones that read keyboards and controllers, with real (made) devices. Free runners only. Publishes nothing.
 name: Hearth helpers in Rust
 
+# Started by hand only (Hearth from scratch goes first in the queue): gh api -X POST
+# repos/Dragongamer9/hearth-os/actions/workflows/hearth-helpers.yml/dispatches -f ref=<branch>
 on:
-  push:
-    paths:
-      - 'hosts/hearth-helpers/**'
-      - 'hosts/linux/desktop/shell/hearth_rust.*'
-      - '.github/workflows/hearth-helpers.yml'
   workflow_dispatch:
 
 permissions:
