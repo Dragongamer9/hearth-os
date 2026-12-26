@@ -9,6 +9,7 @@ labwc_sources += files(
   'keyboard.c',
   'key-state.c',
   'mouse-buttons.c',
+  'snap-hover.c',
   'touch.c',
   'ime.c',
 )

@@ -9,6 +9,7 @@
 #include "common/mem.h"
 #include "common/scene-helpers.h"
 #include "config/rcxml.h"
+#include "input/snap-hover.h"
 #include "labwc.h"
 #include "node.h"
 #include "scaled-buffer/scaled-font-buffer.h"
@@ -507,6 +508,8 @@ ssd_update_hovered_button(struct wlr_scene_node *node)
 	if (button) {
 		update_button_state(button, LAB_BS_HOVERED, true);
 	}
+	/* Hearth: resting on Maximize shows Mantel's snap layouts */
+	snap_hover_changed(button);
 }
 
 bool

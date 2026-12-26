@@ -27,9 +27,13 @@ key() { printf '<keybind key="%s">%s</keybind>' "$1" "$(run "$2")"; }
   printf '</keyboard><mouse><context name="Root">'
   on Left Press left; on Left Release left-up; on Left DoubleClick double; on Right Press right; on Middle Press middle
   on Middle Release middle-up; on Side Press side; on Extra Press extra
-  printf '</context></mouse></labwc_config>'; } > /tmp/pointer-conf/rc.xml
+  printf '</context></mouse><windowRules><windowRule identifier="snap-test"><action name="MoveTo" x="100" y="100"/><action name="ResizeTo" width="600" height="300"/></windowRule></windowRules></labwc_config>'; } > /tmp/pointer-conf/rc.xml
 : > /tmp/pointer-conf/autostart
-/fb/firebox -C /tmp/pointer-conf > /shots/firebox-pointer.log 2>&1 &
+# Mantel's stand-in, for the snap choices under Maximize: what Firebox tells it
+mkdir -p /tmp/pointer-bin; rm -f "$XDG_RUNTIME_DIR/hearth-snap-hover"
+printf '#!/bin/sh\necho "$3 $4 $5 $9" | sed "s/ *$//" >> %s\n' "$said" > /tmp/pointer-bin/hearth-mantel-ipc
+chmod +x /tmp/pointer-bin/hearth-mantel-ipc
+PATH="/tmp/pointer-bin:$PATH" /fb/firebox -C /tmp/pointer-conf > /shots/firebox-pointer.log 2>&1 &
 for i in $(seq 1 20); do ls "$XDG_RUNTIME_DIR"/wayland-? > /dev/null 2>&1 && break; sleep 1; done
 WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)"); export WAYLAND_DISPLAY
 sleep 2
@@ -82,6 +86,18 @@ mouse click 272; note "left is always left"
 mouse click 273; note "right is always right"
 buttons 'BackButton=Key,F9'
 mouse click 275 click 276 click 274; note "only the back button (its other name)"
+
+# ---- resting on a window's Maximize button (the Windows 11 style's snap choices)
+rm -f "$HOME/.config/kcminputrc"; again
+foot -a snap-test -T "--A 'title'" sh -c 'sleep 60' > /dev/null 2>&1 &
+sleep 3; grim /shots/pointer-snap.png
+mouse to 663 114 sleep 1200 move 0 150 sleep 300; note "Maximize, when Mantel didn't ask"
+: > "$XDG_RUNTIME_DIR/hearth-snap-hover"
+mouse to 663 114 sleep 200 move 0 150 sleep 700; note "Maximize, only passing by"
+mouse to 663 114 sleep 1200; note "Maximize, resting"
+mouse move 0 150 sleep 300; note "Maximize, left"
+mouse to 637 114 sleep 1200 move 0 150 sleep 300; note "Minimize, resting"
+rm -f "$XDG_RUNTIME_DIR/hearth-snap-hover"; pkill -x foot; sleep 1
 
 # ---- what an app gets, and pictures of the ring over it
 rm -f "$HOME/.config/kcminputrc"; again

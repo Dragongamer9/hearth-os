@@ -1,7 +1,7 @@
 // Snap layouts (Hearth 1.10), like Windows 11's: six layouts with their zones; pick a zone and the window you were in
 // snaps there. Opens with Super+Z, a right-click on a window's Maximize button, or "Snap layouts…" in a title bar's
-// right-click menu. (labwc draws the title bars itself and can't tell anyone the pointer is resting on Maximize, so
-// hovering doesn't open it there: right-click does.) On KWin resting the pointer on Maximize opens it right under
+// right-click menu. In the Windows 11 style resting the pointer on Maximize opens it too: Firebox tells us (its
+// input/snap-hover.c) while $XDG_RUNTIME_DIR/hearth-snap-hover is there (stock labwc can't tell). On KWin resting the pointer on Maximize opens it right under
 // the button, like Windows 11 (hearth-windows.js finds the button, hearth-kwin-bridge waits a moment: hoverOpen);
 // that one leaves the keyboard with your window and goes away once the pointer leaves the button and the card.
 // The mouse, the keyboard (arrows, Enter, Esc) or the controller (D-pad, A, B) pick a zone.
@@ -48,7 +48,9 @@ Scope {
     function hoverOpen(wid, output, x, y) {
         if (shown && !hoverMode) return;
         const w = (WinList.toplevels ? WinList.toplevels.values : []).find(t => t.wid === wid) || null;
-        if (!w) return;
+        if (w) hoverAt(w, output, x, y);
+    }
+    function hoverAt(w, output, x, y) {
         win = w;
         const scr = Quickshell.screens.find(q => q.name === output) || screenOf(w);
         atScreen = scr;
@@ -60,22 +62,37 @@ Scope {
         shown = true;
         leaveTimer.stop();
     }
+    // Firebox: the pointer rests on a window's Maximize button (its app, title and screen; x, y the button's bottom middle).
+    function restOpen(app, title, output, x, y, how) {
+        if (shown && !hoverMode) return;
+        const id = String(app).slice(2), name = String(title).slice(2);
+        const all = WinList.toplevels ? WinList.toplevels.values : [];
+        const front = WinList.activeToplevel;
+        const w = how === "front" && front ? front : all.find(t => t.appId === id && t.title === name) || all.find(t => t.appId === id) || null;
+        if (!w) return;
+        hoverAt(w, output, x, y);
+    }
+    // While this file is there Firebox tells us; gone with the theme (and with the sign-out: it's in RAM).
+    readonly property bool wantsRest: Theme.taskbarTheme && !WinList.kwin
+    onWantsRestChanged: restFile.restart()
+    Timer { id: restFile; interval: 200; onTriggered: Quickshell.execDetached(["sh", "-c", (sn.wantsRest ? ": >" : "rm -f") + " \"${XDG_RUNTIME_DIR:?}/hearth-snap-hover\""]) }
     function hoverEnd() { buttonHover = false; if (hoverMode && shown && !cardHover.hovered) leaveTimer.restart(); }
     Timer { id: leaveTimer; interval: 500; onTriggered: if (sn.hoverMode && !sn.buttonHover && !cardHover.hovered) sn.close() }
     function close() { shown = false; hoverMode = false; leaveTimer.stop(); }
     function toggle() { shown ? close() : open(); }
     onShownChanged: SettingsNav.snapShown = shown
-    Component.onCompleted: SettingsNav.snap = sn
+    Component.onCompleted: { SettingsNav.snap = sn; restFile.restart(); }
 
     function pick(i) {
         const f = all[i];
         if (!f) return;
         const q = Snap.LAYOUTS[f.layout].zones[f.zone];
-        const had = win !== null;
+        const had = win !== null, w = win, behind = hoverMode && !WinList.kwin && win !== null && win !== WinList.activeToplevel;
         close();
         if (!had) { SettingsNav.toast("Click a window first, then press Super+Z"); return; }
         // KWin takes no typed keys: WinList asks KWin's hearthwindows script to put the window there (the same zones).
         if (WinList.kwin) { WinList.snap(win, q.id); return; }
+        if (behind) w.activate();   // the keys go to the window in front
         // A moment for the flyout to close and your window to have the keyboard again, then labwc's shortcut.
         typer.command = ["sh", "-c", "sleep 0.3; exec wtype \"$@\"", "sh"].concat(Snap.wtypeArgs(q));
         typer.running = true;
@@ -94,6 +111,8 @@ Scope {
         // From hearth-kwin-bridge (KWin): the pointer rests on / left a window's Maximize button.
         function hoverOpen(wid: string, output: string, x: int, y: int): void { sn.hoverOpen(wid, output, x, y); }
         function hoverEnd(): void { sn.hoverEnd(); }
+        // From Firebox: the pointer rests on a window's Maximize button (app and title start with "t:").
+        function restOpen(app: string, title: string, output: string, x: int, y: int, how: string): void { sn.restOpen(app, title, output, x, y, how); }
     }
 
     PanelWindow {

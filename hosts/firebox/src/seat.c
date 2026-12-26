@@ -27,6 +27,7 @@
 #include "input/keyboard.h"
 #include "input/access-keys.h"
 #include "input/dwell.h"
+#include "input/snap-hover.h"
 #include "input/mouse-buttons.h"
 #include "input/key-state.h"
 #include "labwc.h"
@@ -764,6 +765,7 @@ seat_finish(void)
 		seat->workspace_osd_timer = NULL;
 	}
 	overlay_finish(seat);
+	snap_hover_finish();
 
 	input_handlers_finish(seat);
 	input_method_relay_finish(seat->input_method_relay);

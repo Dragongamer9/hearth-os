@@ -28,6 +28,7 @@
 #include "input/gestures.h"
 #include "input/keyboard.h"
 #include "input/mouse-buttons.h"
+#include "input/snap-hover.h"
 #include "input/tablet.h"
 #include "input/touch.h"
 #include "labwc.h"
@@ -1334,6 +1335,9 @@ handle_button(struct wl_listener *listener, void *data)
 	/* Hearth: dwell click never clicks where a button was, and extra buttons may have another job */
 	bool pressed = event->state == WL_POINTER_BUTTON_STATE_PRESSED;
 	dwell_button(pressed);
+	if (pressed) {
+		snap_hover_cancel();
+	}
 	if (mouse_buttons_handle(event->button, pressed, event->time_msec)) {
 		return;
 	}
