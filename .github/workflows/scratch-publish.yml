@@ -38,17 +38,8 @@ jobs:
       - name: Its files, and what goes into the list
         run: |
           tag="scratch-$WHAT-$VER"; url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"; echo "TAG=$tag" >> "$GITHUB_ENV"
-          IFS='|' read -ra notes <<<"$NOTES"
-          if [ "$WHAT" = system ]; then
-            sudo mksquashfs out/root system.sqfs -all-root -comp xz -noappend -quiet && sudo chown "$(id -u)" system.sqfs
-            u=-; [ -f out/ucode.img ] && u=out/ucode.img
-            python3 os-bases/scratch/publish/publish.py system "$VER" system.sqfs out/bzImage "$u" "$url" send "${notes[@]}"
-          else
-            mkdir -p part/boot && cp out/boot/BOOTX64.EFI part/boot/hearth-boot.efi && mksquashfs part part.sqfs -all-root -noappend -quiet
-            python3 os-bases/scratch/publish/publish.py part hearth-boot "$VER" part.sqfs "$url" send "${notes[@]}"
-          fi
           git fetch -q --depth=1 origin store && git show FETCH_HEAD:catalog.json > catalog.json
-          python3 os-bases/scratch/publish/publish.py add catalog.json send/entry.json && python3 tools/store-check.py catalog.json
+          os-bases/scratch/publish/make.sh "$WHAT" "$VER" out "$url" send catalog.json "$NOTES"
           echo "::notice title=Ready::$tag: $(ls -la send | awk 'NR>3{print $9, $5}' | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4
         with: { name: "for-the-store", path: "send/", compression-level: 0, retention-days: 7 }
