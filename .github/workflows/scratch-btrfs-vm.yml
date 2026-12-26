@@ -11,7 +11,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 200
-    strategy: { fail-fast: false, matrix: { include: [{ test: 86-btrfs-full, sizes: '8' }, { test: 86-btrfs-full, sizes: '64' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ test: 86-btrfs-full, sizes: '8' }, { test: 86-btrfs-full, sizes: '64' }, { test: 86-btrfs-full, sizes: '500' }] } }
     name: "${{ matrix.test }} ${{ matrix.sizes }}"
     steps:
       - uses: actions/checkout@v4
@@ -22,10 +22,10 @@ jobs:
         env: { SIZES: "${{ matrix.sizes }}" }
         run: |
           n=${{ matrix.test }}; r=0; bash os-bases/scratch/tests.d/$n.sh out > n.log 2>&1 || r=1; cat n.log
-          grep -a 'FULL' out/install-test/full-*.txt | sed 's/^[^:]*:FULL //' | cut -c1-230 > look.txt; split -l 26 look.txt look-
+          grep -a 'FULL' out/install-test/full-*.txt | sed 's/^[^:]*:FULL //' | grep -vE 'kernel:|a folder|an empty|opened in|DISK-NEARLY' | cut -c1-230 > look.txt; split -l 26 look.txt look-
           for f in $(ls look-* | tail -8); do cat -v "$f" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo; done
           if [ $r = 0 ]; then echo "::notice title=$n::passed: $(tail -1 n.log)"; else tail -45 n.log | cut -c1-330 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "btrfs-${{ strategy.job-index }}", retention-days: 7, path: "out/install-test/*.txt", if-no-files-found: ignore }
-# (tried again by changing this number: 1)
+# (tried again by changing this number: 2)

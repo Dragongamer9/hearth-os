@@ -14,6 +14,7 @@ AT, PLACE = '/run/full', '/data/system/full'
 FILLS = ('large', 'tiny', 'tiny-then-large', 'large-then-tiny', 'pictures')      # (pictures: snapshots that hold what was written over)
 WAYS = ('at-once', 'restart', 'power-cut')
 PART = 1 << 20
+ONCE = 'once' in sys.argv[3:]        # (all of it in one step: what went wrong)
 
 
 def sh(cmd, ok=True):
@@ -135,6 +136,8 @@ def fill(how):
         leave(1500)
         say('  %d large files' % until_full('large', big(64 << 20, True)))
     elif how == 'tiny':
+        if usage()['size'] > 20 << 30:
+            leave(9000)
         t = time.time()
         n = until_full('tiny', small(1800))
         say('  %d tiny files in %d s' % (n, time.time() - t))
@@ -197,7 +200,29 @@ def grow(how, way, after):
         except OSError as e:
             say('  %s: %s' % (what, e.strerror))
     t = time.time()
-    code, said = sh('btrfs filesystem resize max %s && btrfs filesystem sync %s' % (AT, AT), False)
+    # In two steps, so that its records and people's files each get some of it. On a drive of 50 GB and more Btrfs hands out room a GB at a time, and
+    # records twice: given all 2 GB at once, the first tiny file took them whole for records, and a file of 40 KB had no room (Dec 26, 2026).
+    code, said = (0, '')
+    if ONCE:
+        code, said = sh('btrfs filesystem resize max %s && btrfs filesystem sync %s' % (AT, AT), False)
+    else:
+        code, said = sh('btrfs filesystem resize +512M %s && btrfs filesystem sync %s' % (AT, AT), False)
+        if not code:
+            try:
+                for i in range(200):
+                    small(1000)('%s/.room-%d' % (AT, i))
+                os.sync()
+                say('  the first step: %s' % told(usage()))
+            except OSError as e:
+                wrong('%s, %s: the first step gave no room for records: %s' % (how, way, e))
+            code, said = sh('btrfs filesystem resize max %s && btrfs filesystem sync %s' % (AT, AT), False)
+        if not code:
+            try:
+                big(1 << 20, True)(AT + '/.room-files')
+            except OSError as e:
+                wrong('%s, %s: the second step gave no room for files: %s' % (how, way, e))
+            sh('rm -f %s/.room-*' % AT)
+            os.sync()
     if code:
         wrong('%s, %s: IT DOES NOT GROW: %s' % (how, way, said))
     now = usage()
