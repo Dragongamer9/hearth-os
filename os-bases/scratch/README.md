@@ -301,6 +301,7 @@ stick is erased):
 
 1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
    It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
+   One named **DO-NOT-USE-on-a-PC-no-drive-lock** is from before Hearth kept its hands off the PC's own drives: never put that on a stick.
 2. Put it on the stick with balenaEtcher (Windows, Mac or Linux; free, from balena.io): pick the file, pick the stick, start.
    Nothing needs unpacking first except the zip.
 3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,
