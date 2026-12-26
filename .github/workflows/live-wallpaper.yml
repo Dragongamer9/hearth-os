@@ -1,0 +1,138 @@
+# Live wallpapers (hosts/hearth-live-wallpaper, docs/LIVE-WALLPAPERS.md): the player that shows Wallpaper Engine
+# wallpapers and videos behind Mantel's icons. Built and tried only here; nothing here ships anything.
+#   build   Debian trixie, as Hearth OS is: the pinned source is proved, broken files are read by the thousand, the box
+#           is tried, the player is built, and the internet client nobody uses is proved to be left out
+#   try     Hearth OS's own image: Mantel on stock labwc and on Firebox, each type played, measured and photographed
+# The pictures go to the branch ci/live-wallpaper-shots.
+name: Live wallpapers
+
+on:
+  push:
+    branches: ['hearth/live-wallpapers']
+    paths: ['hosts/hearth-live-wallpaper/**', '.github/workflows/live-wallpaper.yml', '.github/scripts/live-wallpaper-*',
+            'hosts/linux/desktop/shell/LiveWall.qml', 'hosts/linux/desktop/shell/Wallpaper.qml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: live-wallpaper-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  FIREBOX_RUN: '51918277497'   # the firebox.yml run whose Firebox is used (kept 7 days)
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: debian:trixie
+      options: --privileged   # (the box is made for real in the tests)
+    steps:
+      - name: Rust and the libraries
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl gcc g++ libc6-dev pkg-config clang libclang-dev bubblewrap binutils file \
+            libwayland-dev libxkbcommon-dev libasound2-dev libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libpango1.0-dev libcairo2-dev >/dev/null
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null 2>&1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hosts/hearth-live-wallpaper/target
+          key: live-wallpaper-${{ hashFiles('hosts/hearth-live-wallpaper/Cargo.toml') }}-${{ github.sha }}
+          restore-keys: live-wallpaper-${{ hashFiles('hosts/hearth-live-wallpaper/Cargo.toml') }}-
+      - name: Build and test
+        shell: bash
+        run: |
+          set -o pipefail
+          git config --global --add safe.directory '*'
+          cd hosts/hearth-live-wallpaper; mkdir -p /tmp/out
+          if [ ! -f Cargo.lock ]; then cargo generate-lockfile || exit 1; cp Cargo.lock /tmp/out/; echo "::warning title=Cargo.lock::not in the repository yet; made here, on the pictures branch"; fi
+          tools/check-pin.sh || exit 1
+          sed -i "s/^f/0/" FRAME-RUST.pin; if tools/check-pin.sh >/dev/null; then echo "::error title=Pinned source::the check doesn't notice another commit"; exit 1; fi; git checkout -q FRAME-RUST.pin
+          run() {
+            if ! "$@" 2>&1 | tee /tmp/step.log; then
+              grep -E '^error|panicked|FAILED|^thread' -A14 /tmp/step.log | head -500 | awk '/^(error|thread|test .* FAILED)/{if (b) print b; b=$0; next} {b=b "|" $0} END{print b}' | head -40 | while read -r l; do echo "::error title=$1 $2::$(echo "$l" | cut -c1-3500)"; done
+              exit 1
+            fi
+          }
+          run cargo test --locked --release --lib --bins
+          run env HLW_NEEDS_BOX=1 cargo test --locked --release --tests -- --nocapture
+          echo "::notice title=Broken files::$(grep 'damaged files' /tmp/step.log | tr '\n' ' ' | cut -c1-900)"
+          run cargo build --locked --release --bins --example make-wallpapers
+          grep -E '^warning' -A6 /tmp/step.log | head -30 | tr '\n' '|' | sed 's/^/::notice title=Warnings::/' | cut -c1-1500; echo
+          tools/check-pin.sh source || exit 1
+          # The internet client for album covers (frame-audio's artwork.rs, ureq): nothing here calls it, so it isn't in the program.
+          b=target/release/hearth-live-wallpaper
+          for w in 'album art not loaded' 'mpris:artUrl' 'ureq/' 'yt-dlp'; do if grep -aqF "$w" $b; then echo "::error title=Left out::the program still holds \"$w\""; exit 1; fi; done
+          echo "::notice title=The program::$(du -h $b | cut -f1), needs $(objdump -p $b | awk '/NEEDED/{print $2}' | tr '\n' ' '), $(objdump -T $b | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+          cp $b target/release/examples/make-wallpapers /tmp/out/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: live-wallpaper, path: /tmp/out, retention-days: 7, if-no-files-found: ignore }
+
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            hosts/linux
+            .github/scripts
+      - uses: actions/download-artifact@v4
+        with: { name: live-wallpaper, path: lw }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: firebox, path: fb, run-id: "${{ env.FIREBOX_RUN }}", github-token: "${{ github.token }}" }
+      - name: Mantel with each wallpaper, on labwc and on Firebox
+        shell: bash
+        run: |
+          set +e
+          sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -qq ffmpeg "linux-modules-extra-$(uname -r)" >/dev/null 2>&1
+          sudo modprobe vkms; sudo modprobe vgem
+          # The test video, drawn by ffmpeg itself
+          ffmpeg -loglevel error -y -f lavfi -i testsrc2=s=1280x720:r=30:d=6 -f lavfi -i sine=f=330:d=6 -c:v libx264 -pix_fmt yuv420p -c:a aac lw/video.mp4 || exit 1
+          chmod +x lw/* fb/firebox 2>/dev/null; mkdir -p shots
+          cat > run.sh <<'EOF'
+          #!/bin/bash
+          need="libmpv2 libgtk-layer-shell0 libwebkit2gtk-4.1-0 bubblewrap xdg-dbus-proxy mesa-vulkan-drivers libasound2-plugins grim foot wlr-randr labwc"
+          miss=""; for p in $need; do dpkg -s "$p" >/dev/null 2>&1 || miss="$miss $p"; done
+          echo "not in Hearth OS's image:${miss:- nothing}" > /shots/packages.txt
+          [ -z "$miss" ] || { apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $miss; } > /shots/apt.log 2>&1
+          code=0
+          for wm in labwc firebox; do
+            [ $wm = firebox ] && [ ! -x /fb/firebox ] && { echo "FAIL firebox: no build of it to use" > /shots/firebox-results.txt; code=1; continue; }
+            timeout 1500 python3 /scripts/live-wallpaper-try.py $wm /lw/hearth-live-wallpaper /lw/make-wallpapers /lw/video.mp4 /mantel /shots /fb/firebox > /shots/$wm-run.txt 2>&1 || { code=1; [ -f /shots/$wm-results.txt ] || cp /shots/$wm-run.txt /shots/$wm-results.txt; }
+            pkill -9 -x hearth-live-wal; pkill -9 -x quickshell; pkill -9 -x labwc; pkill -9 -x firebox; sleep 1
+          done
+          exit $code
+          EOF
+          sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/lw:/lw:ro" -v "$PWD/fb:/fb:ro" -v "$PWD/shots:/shots" -v "$PWD/.github/scripts:/scripts:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh:ro" \
+            --user root --entrypoint /bin/bash ghcr.io/dragongamer9/hearth-peppermint:testing /run.sh
+          code=$?; sudo chown -R "$(id -u)" shots
+          echo "::notice title=Packages::$(cat shots/packages.txt)"
+          for wm in labwc firebox; do
+            grep -h '^FAIL' shots/$wm-results.txt | head -9 | while read -r l; do echo "::error title=$wm::$(echo "$l" | cut -c1-1500)"; done
+            echo "::notice title=$wm::$(grep -c '^ok' shots/$wm-results.txt) checks passed, $(grep -c '^FAIL' shots/$wm-results.txt) failed. $(grep -h '^note' shots/$wm-results.txt | tr '\n' ' ' | cut -c1-3300)"
+            [ $code = 0 ] || echo "::notice title=$wm, the end of its run::$(tail -c 1800 shots/$wm-run.txt | tr '\n' '|')"
+          done
+          exit $code
+      - name: The pictures
+        if: always()
+        shell: bash
+        run: |
+          ls shots 2>/dev/null || exit 0
+          cp lw/Cargo.lock shots/ 2>/dev/null
+          cd shots && git init -q . && git add -A && git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Live wallpaper pictures (${GITHUB_SHA::9})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci/live-wallpaper-shots

@@ -81,7 +81,7 @@ Item {
     // the day, the light/dark pair, the activity's, then yours), live; never another stored one (the owner, Dec 12: the
     // glass showed a picture that wasn't his wallpaper)
     readonly property string screenName: gp.Window.window && gp.Window.window.screen ? gp.Window.window.screen.name : ""
-    readonly property string wall: WallShow.forScreen(screenName)
+    readonly property string wall: LiveWall.still(screenName) || WallShow.forScreen(screenName)   // (a live wallpaper's still picture)
     readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
     // The wallpaper as a picture: a file, a built-in one, or a moving one's still picture (the moving ones drawn in
     // QML, Scene.qml, are drawn into the backdrop once).

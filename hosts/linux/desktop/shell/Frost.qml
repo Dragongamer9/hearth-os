@@ -30,7 +30,7 @@ Item {
     // the day, the light/dark pair, the activity's, then yours), live; never another stored one (the owner, Dec 12: the
     // glass showed a picture that wasn't his wallpaper)
     readonly property string screenName: fr.Window.window && fr.Window.window.screen ? fr.Window.window.screen.name : ""
-    readonly property string wall: WallShow.forScreen(screenName)
+    readonly property string wall: LiveWall.still(screenName) || WallShow.forScreen(screenName)   // (a live wallpaper's still picture)
     readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
     Item {
         id: body

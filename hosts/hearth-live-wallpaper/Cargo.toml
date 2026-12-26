@@ -1,0 +1,50 @@
+# Hearth Live Wallpaper: plays Wallpaper Engine wallpapers and videos behind Mantel's icons (docs/LIVE-WALLPAPERS.md).
+# A program of its own, on purpose: it's built on frame-rust's libraries, which are GPL-3.0-only, so nothing else of
+# Hearth's links it and it links nothing of theirs into them. Mantel and the app talk to it over JSON only.
+# (settings_file.rs from hearth-core, GPL-3.0-or-later, is included here by path; that way round is allowed.)
+# No version line of its own: the owner picks every version number.
+[package]
+name = "hearth-live-wallpaper"
+edition = "2024"
+description = "Plays live wallpapers behind Hearth's desktop"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace]
+
+[lib]
+name = "hearth_live_wallpaper"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hearth-live-wallpaper"
+path = "src/main.rs"
+
+# frame-rust v3.3.0 (https://github.com/aliumutidiz/frame-rust). The commit is pinned here, in Cargo.lock and in
+# FRAME-RUST.pin; tools/check-pin.sh fails the build when they differ or when the source built isn't that commit.
+[dependencies]
+frame-audio = { git = "https://github.com/aliumutidiz/frame-rust", rev = "f2ddd42d200d60a9e3ce2eda7160db099b7824b3" }
+frame-desktop-host = { git = "https://github.com/aliumutidiz/frame-rust", rev = "f2ddd42d200d60a9e3ce2eda7160db099b7824b3" }
+frame-pkg = { git = "https://github.com/aliumutidiz/frame-rust", rev = "f2ddd42d200d60a9e3ce2eda7160db099b7824b3" }
+frame-render = { git = "https://github.com/aliumutidiz/frame-rust", rev = "f2ddd42d200d60a9e3ce2eda7160db099b7824b3" }
+frame-scene = { git = "https://github.com/aliumutidiz/frame-rust", rev = "f2ddd42d200d60a9e3ce2eda7160db099b7824b3" }
+frame-video = { git = "https://github.com/aliumutidiz/frame-rust", rev = "f2ddd42d200d60a9e3ce2eda7160db099b7824b3" }
+frame-web = { git = "https://github.com/aliumutidiz/frame-rust", rev = "f2ddd42d200d60a9e3ce2eda7160db099b7824b3" }
+serde_json = "1"
+libc = "0.2"
+# The still picture and the main color.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# Which windows cover the wallpaper, and which screens are on.
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# settings_file.rs (hearth-core's, included by path) needs these two.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+sha1_smol = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"

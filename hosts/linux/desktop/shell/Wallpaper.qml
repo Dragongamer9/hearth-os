@@ -39,7 +39,9 @@ PanelWindow {
     // 1.16 (the rest fixes, docs/LABWC-FEDORA.md): and while any window is open on top of it (the wallpaper redrew the
     // whole screen every frame behind every window: the lag on the laptop and the Ally), and after 30 s without input.
     readonly property bool anyOpen: (WinList.toplevels && WinList.toplevels.values ? WinList.toplevels.values : []).some(t => !!t && t.minimized !== true)
-    readonly property bool moving: !Settings.reduceMotion && !covered && !anyOpen && !onBattery && !DeskState.locked && !DeskState.screenOff && !DeskState.idle
+    // A live wallpaper (LiveWall.qml) covers this one on this screen: it holds still underneath.
+    readonly property bool live: LiveWall.on(root.screen ? root.screen.name : "")
+    readonly property bool moving: !live && !Settings.reduceMotion && !covered && !anyOpen && !onBattery && !DeskState.locked && !DeskState.screenOff && !DeskState.idle
     readonly property bool gpu: gpuProbe.gpu
     Item { id: gpuProbe; readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown }
     readonly property bool slateMoving: moving && gpu
@@ -418,8 +420,23 @@ PanelWindow {
     Loader {
         anchors.fill: parent
         // (the Mantel overhaul: a room whose desktop has blocks has its own clock block; the card stays away then)
-        active: root.primary && Theme.deskClock && !(SettingsNav.blocks && SettingsNav.blocks.owns && SettingsNav.blocks.hasBlocks)
+        active: root.primary && !root.live && Theme.deskClock && !(SettingsNav.blocks && SettingsNav.blocks.owns && SettingsNav.blocks.hasBlocks)
         source: "DeskClock.qml"
     }
+    }
+    // With a live wallpaper above this window, the desktop clock gets a window of its own above that (never in the way
+    // of a click: its input goes through to the desktop).
+    LazyLoader {
+        active: root.primary && root.live && Theme.deskClock && !(SettingsNav.blocks && SettingsNav.blocks.owns && SettingsNav.blocks.hasBlocks)
+        PanelWindow {
+            screen: root.screen
+            WlrLayershell.layer: WlrLayer.Bottom
+            WlrLayershell.namespace: "hearth-desk-clock"
+            exclusionMode: ExclusionMode.Ignore
+            anchors { top: true; bottom: true; left: true; right: true }
+            color: "transparent"
+            mask: Region {}
+            Loader { anchors.fill: parent; source: "DeskClock.qml" }
+        }
     }
 }
