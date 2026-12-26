@@ -43,6 +43,8 @@ const BEFORE: &str = "before.json";
 const HOME_BEFORE: &str = "home-before";
 /// This Hearth's own copy of the apps from Flathub that were on Debian (they share their blocks with Debian's).
 const FLATPAK: &str = "hearth-flatpak";
+/// ... and of what a home server's apps keep (home.rs, `SERVER_DATA`).
+const SERVER: &str = "hearth-server";
 const DEPLOY: &str = "root/ostree/deploy/default";
 
 // ------------------------------------------------------------------ finding it
@@ -296,7 +298,7 @@ impl Brought {
         }
         write(&upper.join("hearth/signin.json"), self.signin.as_bytes(), 0o644, "root")?;
         write(&data.join(HELD.trim_start_matches("/data/")), (json!(self.held).to_string() + "\n").as_bytes(), 0o644, "root")?;
-        if self.server.bytes() > 0 {
+        if !self.server.is_empty() {
             stage("server", 90.0, "Bringing the home server's own files");
             let top = Open::top(&self.dev, false)?;
             self.server.put(&top.0, data)?;
@@ -354,6 +356,35 @@ const IS_SERVER: &str = "This PC is a home server";
 /// A test tries a home server's move, which nobody else can: the kernel's own line has to say it's a test, and the plan has to ask.
 fn tried_anyway(plan: &Value) -> bool {
     plan["homeServer"] == "try" && std::fs::read_to_string("/proc/cmdline").is_ok_and(|c| c.split_whitespace().any(|w| w == "hearth.test=1"))
+}
+
+/// What the server apps keep in these homes, as (folders there, folders that are really on another drive, as (which, where)).
+fn server_data(homes: &[PathBuf]) -> (Vec<(PathBuf, &'static str)>, Vec<(String, String)>) {
+    let (mut kept, mut away) = (Vec::new(), Vec::new());
+    for h in homes {
+        for f in home::SERVER_DATA {
+            // (a link anywhere on the way there leads out of the home folder)
+            let mut at = h.clone();
+            let link = f.split('/').find_map(|part| {
+                at.push(part);
+                std::fs::read_link(&at).ok()
+            });
+            match link {
+                Some(to) => away.push((f.to_string(), to.display().to_string())),
+                None if h.join(f).is_dir() => kept.push((h.clone(), f)),
+                None => {}
+            }
+        }
+    }
+    (kept, away)
+}
+
+/// UrBackup's backups can be on a drive somebody picked; its list of them is in its database, and that's a copy here.
+fn backups_elsewhere(home: &Path) -> Option<String> {
+    let j: Value = serde_json::from_slice(&std::fs::read(home.join(".config/nimbus/server-apps.json")).ok()?).ok()?;
+    let a = &j["apps"]["urbackup"];
+    let store = a["opts"]["store"].as_str().filter(|s| a["on"] == true && !s.starts_with("~/Server apps/") && !s.contains("/Server apps/"))?;
+    Some(format!("UrBackup's list of backups made here: the backups themselves go to {store} from both systems, but if you go back, its list there doesn't know the ones from here"))
 }
 
 /// The packages somebody added to Debian's own system (hearth-unlock's record), by name.
@@ -530,7 +561,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 }
             };
             let var = at.join(DEPLOY).join("var");
-            let elsewhere = Elsewhere { uuid: o.sup.uuid.clone(), folder: "home".into(), flatpak: var.join("lib/flatpak/repo").is_dir().then(|| FLATPAK.to_string()) };
+            let elsewhere = Elsewhere { uuid: o.sup.uuid.clone(), folder: "home".into(), flatpak: var.join("lib/flatpak/repo").is_dir().then(|| FLATPAK.to_string()), server: None };
             let got = o.boot.as_deref().ok_or("no kernels".to_string()).and_then(Open::boot).and_then(|boot| running_version(&boot.0, at)).and_then(|dep| {
                 let mut b = bring(&dep, &var, elsewhere)?;
                 b.server = crate::server::read(at, &dep, &var)?;
@@ -547,9 +578,24 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                     stops.push(format!("The home server's own files ({} GB, outside your folders) don't fit in the room this Hearth would get.", b.server.bytes().div_ceil(1_000_000_000)));
                 }
                 let (st, sy, apps) = what_stays(at, &var, &b);
+                let mut sy_more = Vec::new();
                 v["serverApps"] = apps.into();
+                if st.iter().any(|s| s.starts_with(IS_SERVER)) {
+                    if let Some(h) = &mut b.home {
+                        h.server = Some(SERVER.into());
+                    }
+                    let homes: Vec<PathBuf> = b.people.iter().map(|p| at.join("home").join(&p.name)).collect();
+                    let (kept, away) = server_data(&homes);
+                    if let (false, Some(l)) = (kept.is_empty(), v["server"].as_array_mut()) {
+                        l.push(json!({"name": "What the server apps keep, as a copy", "bytes": 0, "why": "What they save here isn't on Hearth OS on Debian if you go back, until you keep this one"}));
+                    }
+                    stops.extend(away.iter().map(|(f, to)| format!("What the server apps keep ({f}) is on another drive ({to}), and two systems can't share a database.")));
+                    sy_more.extend(homes.iter().filter_map(|h| backups_elsewhere(h)));
+                }
                 stops.extend(st);
                 stays.extend(sy);
+                stays.extend(sy_more);
+                stays.extend(b.server.unplaced.iter().map(|d| format!("the place of a drive ({d}): it's written down by the drive's order, not its own number, and that can change")));
                 for p in &b.people {
                     if !at.join("home").join(&p.name).is_dir() {
                         return Err(format!("{}'s folder isn't there", p.name));
@@ -657,8 +703,8 @@ fn really_held(installation: &Path, apps: Vec<String>) -> Vec<String> {
 }
 
 /// What only has to be there: the picture of the home folders, how the drive was, and this Hearth's copy of the apps from Flathub.
-/// The answer: what the person should know that didn't stop it.
-fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<Option<String>> {
+/// The answer: what the person should know that didn't stop it. `server`: the people whose server apps' data gets a copy.
+fn put_aside(o: &Old, top: &Path, flatpak: bool, server: &[String]) -> R<Option<String>> {
     let ours = top.join(OURS);
     std::fs::create_dir_all(&ours).map_err(e2s)?;
     let note = ours.join(BEFORE);
@@ -674,6 +720,31 @@ fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<Option<String>> {
         btrfs::snapshot(&top.join("home"), &was).map_err(|e| format!("a picture of the home folders can't be made ({e})"))?;
     }
     let (apps, mut note) = (top.join(FLATPAK), None);
+    if !server.is_empty() && !top.join(SERVER).exists() {
+        stage("server", 3.0, "A copy of what the server apps keep");
+        let half = top.join(format!("{SERVER}.half"));
+        if half.exists() {
+            btrfs::destroy(&half).map_err(e2s)?;
+        }
+        btrfs::create(&half).map_err(e2s)?;
+        let homes: Vec<PathBuf> = server.iter().map(|n| top.join("home").join(n)).collect();
+        for (h, f) in server_data(&homes).0 {
+            // (the folders above it as they are there: whose, and who may look in)
+            let person = half.join(h.file_name().unwrap_or_default());
+            let (mut from, mut to) = (h.clone(), person);
+            btrfs::folder_like(&from, &to).map_err(e2s)?;
+            let mut parts: Vec<&str> = f.split('/').collect();
+            let last = parts.pop().unwrap_or(f);
+            for part in parts {
+                from.push(part);
+                to.push(part);
+                btrfs::folder_like(&from, &to).map_err(e2s)?;
+            }
+            btrfs::copy_tree(&from.join(last), &to.join(last)).map_err(|e| format!("what the server apps keep can't be copied ({e}). Nothing of yours was changed"))?;
+        }
+        done(&half)?;
+        std::fs::rename(&half, top.join(SERVER)).map_err(e2s)?;
+    }
     if flatpak && !apps.exists() {
         stage("apps", 4.0, "Bringing your apps from Flathub");
         // Under another name until all of it is there: a power cut leaves half of one.
@@ -778,7 +849,7 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
     let note = {
         let _held = install::hold(&disk);
         let top = Open::top(&o.dev, true)?;
-        let note = put_aside(o, &top.0, b.home.as_ref().is_some_and(|h| h.flatpak.is_some()))?;
+        let note = put_aside(o, &top.0, b.home.as_ref().is_some_and(|h| h.flatpak.is_some()), &if b.home.as_ref().is_some_and(|h| h.server.is_some()) { b.people.iter().map(|p| p.name.clone()).collect() } else { Vec::new() })?;
         make_room(o, top)?;
         note
     };
@@ -873,7 +944,11 @@ pub fn put_first(first: bool) -> R<Value> {
             return json!({"first": true});
         }
         let n = changed().ok().and_then(|v| v["changed"].as_array().map(Vec::len));
-        json!({"first": false, "changed": n, "staysHere": ["the browser's own: pages, bookmarks and passwords from here", "apps got from the Hearth Store or Flathub here", "the system's settings made here (networks, printers, accounts)"]})
+        let mut stays = vec!["the browser's own: pages, bookmarks and passwords from here", "apps got from the Hearth Store or Flathub here", "the system's settings made here (networks, printers, accounts)"];
+        if matches!(home::read(Path::new(home::FILE)), Ok(Some(e)) if e.server.is_some()) {
+            stays.push("what the server apps saved here: vaults, photos, worlds and the like");
+        }
+        json!({"first": false, "changed": n, "staysHere": stays})
     };
     if install::boot_order() == want { Ok(said()) } else { Err("the PC didn't keep the new order. Pick what starts first in the PC's own settings (BIOS)".into()) }
 }
@@ -1037,7 +1112,7 @@ fn take_back(o: &Old) -> R<Value> {
     }
     stage("undo", 60.0, "Giving Hearth OS on Debian its room back");
     btrfs::resize(&top.0, None).map_err(|e| format!("Debian's file system can't have its room back yet ({e}): undo once more"))?;
-    for s in [top.0.join(FLATPAK), top.0.join(format!("{FLATPAK}.half")), ours.join(HOME_BEFORE)] {
+    for s in [top.0.join(FLATPAK), top.0.join(format!("{FLATPAK}.half")), top.0.join(SERVER), top.0.join(format!("{SERVER}.half")), ours.join(HOME_BEFORE)] {
         if btrfs::is_subvolume(&s) {
             btrfs::destroy(&s).map_err(|e| format!("{} can't be taken out ({e}): undo once more", s.display()))?;
         }
@@ -1199,6 +1274,27 @@ mod tests {
         std::fs::create_dir_all(sys.join("usr/lib/hearth-decky")).unwrap();
         std::fs::write(sys.join(DECKY), "x").unwrap();
         assert!(has(&sys, &[DECKY]));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn server_apps_data_is_copied_from_the_home_folder_and_never_through_a_link() {
+        let d = std::env::temp_dir().join(format!("hearth-server-data-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let h = d.join("sam");
+        std::fs::create_dir_all(h.join("Server apps/Immich/database")).unwrap();
+        std::fs::create_dir_all(h.join(".local/share/hearth")).unwrap();
+        std::fs::create_dir_all(h.join(".config/nimbus")).unwrap();
+        let homes = [h.clone()];
+        assert_eq!(server_data(&homes), (vec![(h.clone(), "Server apps")], vec![]));
+        std::os::unix::fs::symlink("/var/mnt/Big/cloud", h.join(".local/share/hearth/nextcloud")).unwrap();
+        assert_eq!(server_data(&homes).1, [(".local/share/hearth/nextcloud".to_string(), "/var/mnt/Big/cloud".to_string())]);
+        let set = |store: &str| std::fs::write(h.join(".config/nimbus/server-apps.json"), json!({"apps": {"urbackup": {"on": true, "opts": {"store": store}}}}).to_string()).unwrap();
+        assert_eq!(backups_elsewhere(&h), None);
+        set("~/Server apps/UrBackup/Backups");
+        assert_eq!(backups_elsewhere(&h), None);
+        set("/var/mnt/Big/pcs");
+        assert!(backups_elsewhere(&h).unwrap().contains("/var/mnt/Big/pcs"));
         std::fs::remove_dir_all(d).unwrap();
     }
 

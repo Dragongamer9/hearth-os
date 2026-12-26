@@ -50,7 +50,9 @@ hash="$(openssl passwd -6 -salt pretend 'correct horse')"
 sudo bash "$d/fill.sh" "$d/m" "$hash"
 # SERVER=FOLDER: it's a home server too. FOLDER is laid over Debian's system and /var (etc/..., var/lib/...), its passwd and the like added to the ones there.
 if [ -n "${SERVER:-}" ]; then sudo bash -c "set -e; cd '$d/m/root/ostree/deploy/default'; e=deploy/bbbb.0/etc; for f in passwd group shadow; do cat '$SERVER'/add/\$f >> \$e/\$f; done
-  cp -a '$SERVER'/etc/. \$e/; cp -a '$SERVER'/var/. var/; chown -R 0:0 \$e/samba \$e/hearth var/lib; mkdir -p '$d/m/home/sam/Films'; echo 'a film' > '$d/m/home/sam/Films/film'; chown -R 1000:1000 '$d/m/home/sam/Films'"; fi
+  cp -a '$SERVER'/etc/. \$e/; cp -a '$SERVER'/var/. var/; chown -R 0:0 \$e/samba \$e/hearth var/lib; mkdir -p '$d/m/home/sam/Films'; echo 'a film' > '$d/m/home/sam/Films/film'
+  v='$d/m/home/sam/Server apps/Vaultwarden/data'; mkdir -p \"\$v\" '$d/m/home/sam/.local/share/hearth/nextcloud'; chmod 700 '$d/m/home/sam/.local/share/hearth/nextcloud'; echo 'the vault' > \"\$v/db.sqlite3\"; chmod 600 \"\$v/db.sqlite3\"
+  chown -R 1000:1000 '$d/m/home/sam/Films' '$d/m/home/sam/Server apps' '$d/m/home/sam/.local/share/hearth/nextcloud'; chown 600032:600032 \"\$v/db.sqlite3\""; fi
 # ... and some of it at the drive's end, where room is made: big files with the ones before them taken out again
 sudo bash -c "cd '$d/m/home/sam'; for i in \$(seq 6); do fallocate -l 7G filler-\$i 2>/dev/null || break; done; sync; head -c 200000000 /dev/urandom > Pictures/far-away; chown 1000:1000 Pictures/far-away; sync; rm -f filler-*; sync"
 sudo umount "$d/m"

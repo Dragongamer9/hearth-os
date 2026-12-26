@@ -29,6 +29,12 @@ pub(crate) const OWN: [&str; 2] = [".local/share/hearth/parts", ".local/state/he
 /// the first start on. Hearth Browser's profile: a Firefox won't open one a newer Firefox used.
 const COPIED: [&str; 1] = [".local/share/nimbus/hearth-browser"];
 
+/// What a home server's apps keep in a person's folder: databases, that one system's program at a time may write and an older one may not be able
+/// to read once a newer one had them. So each system has its own from the move on, made while nothing ran (moving.rs), and Debian's are never
+/// written to from here. Podman's own store too: this system's is newer than Debian's.
+pub const SERVER_DATA: [&str; 5] = ["Server apps", ".local/share/hearth/vaultwarden", ".local/share/hearth/nextcloud", ".local/share/hearth/homeassistant", ".local/share/hearth/containers"];
+const SERVER_AT: &str = "/run/hearth-server-data";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Elsewhere {
     pub uuid: String,
@@ -36,20 +42,25 @@ pub struct Elsewhere {
     pub folder: String,
     /// Another folder of it, with this system's own copy of the apps from Flathub that were there (moving.rs).
     pub flatpak: Option<String>,
+    /// Another one, with this system's own copy of what a home server's apps keep (`SERVER_DATA`).
+    pub server: Option<String>,
 }
 
 impl Elsewhere {
     pub fn from_json(v: &Value) -> Option<Elsewhere> {
         let s = |k: &str| v[k].as_str().map(str::to_string).filter(|s| !s.is_empty());
-        let e = Elsewhere { uuid: s("uuid")?.to_lowercase(), folder: s("folder")?, flatpak: s("flatpak") };
+        let e = Elsewhere { uuid: s("uuid")?.to_lowercase(), folder: s("folder")?, flatpak: s("flatpak"), server: s("server") };
         let plain = |t: &str| t.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_@.".contains(&c));
-        (v["fs"] == "btrfs" && plain(&e.uuid) && [Some(&e.folder), e.flatpak.as_ref()].into_iter().flatten().all(|f| plain(f) && !f.contains(".."))).then_some(e)
+        (v["fs"] == "btrfs" && plain(&e.uuid) && [Some(&e.folder), e.flatpak.as_ref(), e.server.as_ref()].into_iter().flatten().all(|f| plain(f) && !f.contains(".."))).then_some(e)
     }
 
     pub fn json(&self) -> Value {
         let mut v = json!({"fs": "btrfs", "uuid": self.uuid, "folder": self.folder});
         if let Some(f) = &self.flatpak {
             v["flatpak"] = f.as_str().into();
+        }
+        if let Some(f) = &self.server {
+            v["server"] = f.as_str().into();
         }
         v
     }
@@ -141,14 +152,18 @@ fn open(e: &Elsewhere, at: &str) -> Result<String, String> {
 /// At a start, before anything uses people's folders. None: they're on Hearth's own partition. True: open; false: they can't be.
 pub fn setup(at: &str, people: &[etc::Person], said: &mut Vec<String>) -> Option<bool> {
     let _ = std::fs::remove_file(MISSING);
+    let mut server = None;
     let r = match read(Path::new(FILE)) {
         Ok(None) => return None,
-        Ok(Some(e)) => open(&e, at).map(|d| said.push(format!("people's folders are on {d}, shared with the Hearth that was here before"))),
+        Ok(Some(e)) => open(&e, at).inspect(|d| server = e.server.as_ref().map(|s| (d.clone(), s.clone()))).map(|d| said.push(format!("people's folders are on {d}, shared with the Hearth that was here before"))),
         Err(e) => Err(e),
     };
     let Err(why) = r else {
         for p in people {
             said.extend(own(Path::new(at), p));
+        }
+        if let Some((dev, folder)) = server {
+            said.extend(server_data(&dev, &folder, Path::new(at), people));
         }
         return Some(true);
     };
@@ -171,6 +186,32 @@ pub fn apps(said: &mut Vec<String>) {
     if let Err(e) = r {
         said.push(format!("the apps from Flathub that came along can't be opened: {e}"));
     }
+}
+
+/// This system's own copy of what the server apps keep, over the other's. Where it can't be opened nothing is there and nothing can be written:
+/// an app that doesn't start is better than two systems in one database.
+fn server_data(dev: &str, folder: &str, homes: &Path, people: &[etc::Person]) -> Vec<String> {
+    let mut said = Vec::new();
+    let opened = std::fs::create_dir_all(SERVER_AT).and_then(|()| early::mount(dev, SERVER_AT, "btrfs", libc::MS_NOATIME | libc::MS_NOSUID | libc::MS_NODEV, &format!("subvol=/{folder},compress=zstd:1")));
+    if let Err(e) = &opened {
+        said.push(format!("SERVER-APPS-OFF: this system's own copy of the server apps' data can't be opened ({e}). The other Hearth's is left alone"));
+    }
+    for p in people.iter().filter(|p| homes.join(&p.name).is_dir()) {
+        let home = homes.join(&p.name);
+        for f in SERVER_DATA {
+            let (kept, at) = (Path::new(SERVER_AT).join(&p.name).join(f), home.join(f));
+            let to = at.to_string_lossy().into_owned();
+            let r = folders(&home, f, p).and_then(|()| match &opened {
+                Ok(()) => folders(Path::new(SERVER_AT), &format!("{}/{f}", p.name), p).and_then(|()| early::mount(&kept.to_string_lossy(), &to, "", libc::MS_BIND, "")),
+                Err(e) => Err(std::io::Error::other(e.to_string())),
+            });
+            if let Err(e) = r {
+                said.push(format!("{}'s {f} is closed: {e}", p.name));
+                let _ = early::mount("hearth-closed", &to, "tmpfs", libc::MS_RDONLY | libc::MS_NOSUID | libc::MS_NODEV, "size=4k,mode=755");
+            }
+        }
+    }
+    said
 }
 
 /// This system's own copies in a person's folder, over the other system's.
@@ -246,7 +287,7 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("home.json");
         assert_eq!(read(&f), Ok(None));
-        let e = Elsewhere { uuid: "0f0e-11".into(), folder: "home".into(), flatpak: Some("hearth-flatpak".into()) };
+        let e = Elsewhere { uuid: "0f0e-11".into(), folder: "home".into(), flatpak: Some("hearth-flatpak".into()), server: Some("hearth-server".into()) };
         std::fs::write(&f, e.json().to_string()).unwrap();
         assert_eq!(read(&f), Ok(Some(e)));
         for t in ["", "{", "{}", "\0\0\0", r#"{"fs":"btrfs","uuid":"a","folder":"../x"}"#, r#"{"fs":"btrfs","uuid":"a","folder":"home,ro"}"#, r#"{"fs":"ext4","uuid":"a","folder":"home"}"#] {

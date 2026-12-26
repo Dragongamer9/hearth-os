@@ -184,6 +184,15 @@ pub fn same_blocks(from: &File, to: &File) -> Result<()> {
     if unsafe { libc::ioctl(to.as_raw_fd(), FICLONE as _, from.as_raw_fd()) } < 0 { Err(Error::last_os_error()) } else { Ok(()) }
 }
 
+/// Makes the folder `to` with the owner, permissions and the rest that `from` has, without what's in it. Fine when it's there.
+pub fn folder_like(from: &Path, to: &Path) -> Result<()> {
+    if !to.is_dir() {
+        std::fs::create_dir(to)?;
+        as_it_was(from, to, &std::fs::symlink_metadata(from)?)?;
+    }
+    Ok(())
+}
+
 /// Copies a folder and all in it, as it is: owners, permissions, times, links, names shared by several (hard links), extra attributes.
 /// Files share their blocks with the ones they came from. What isn't a file, folder or link (sockets) stays behind.
 pub fn copy_tree(from: &Path, to: &Path) -> Result<u64> {

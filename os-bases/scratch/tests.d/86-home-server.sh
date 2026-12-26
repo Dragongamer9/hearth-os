@@ -19,7 +19,13 @@ printf '[global]\n   workgroup = WORKGROUP\n   passdb backend = tdbsam\n   inclu
 printf '[Films]\n   path = /var/home/sam/Films\n   valid users = tv\n   force user = sam\n   read only = no\n' > "$sv/etc/samba/hearth-home-server.conf"; touch "$sv/etc/samba/.hearth-home-server-started"
 echo '{"version": 1}' > "$sv/etc/hearth/home-server.json"; echo 'a pretend one' > "$sv/etc/hearth/backup/password"; chmod 600 "$sv/etc/hearth/backup/password"
 echo '{"pretend": true}' > "$sv/var/lib/tailscale/tailscaled.state"; chmod 700 "$sv/var/lib/tailscale"; echo '{}' > "$sv/var/lib/hearth/home-server-backups.json"
-printf 'UUID=0f0e0f0e-11 /var/mnt/Big btrfs defaults,nofail,noatime 0 0 # hearth-home-server\n' > "$sv/etc/fstab"
+# two more drives of the PC's: one Hearth's home server gave a place by its number, one written down by its order
+for n in big mine; do rm -f "$w/$n.img"; truncate -s 2G "$w/$n.img"; mkfs.btrfs -q -L "$n" "$w/$n.img"; done; id="$(sudo blkid -s UUID -o value "$w/big.img")"
+printf 'UUID=%s /var/mnt/Big btrfs defaults,nofail,noatime,x-systemd.device-timeout=10s 0 0 # hearth-home-server\n/dev/sdb1 /mnt/Order btrfs defaults 0 0\n' "$id" > "$sv/etc/fstab"
+l="$(sudo losetup -f --show "$w/big.img")"; mkdir -p "$w/at"; sudo mount "$l" "$w/at"; echo 'on the big drive' | sudo tee "$w/at/theirs" >/dev/null; sudo mkdir "$w/at/Media"; sudo umount "$w/at"; sudo losetup -d "$l"
+drives() { echo "-drive file=$w/$1.img,format=raw,if=none,id=e1 -device virtio-blk-pci,drive=e1,serial=EXTRA$1 -drive file=$w/$2.img,format=raw,if=none,id=e2 -device virtio-blk-pci,drive=e2,serial=EXTRA$2"; }
+on_big() { local l; l="$(sudo losetup -r -f --show "$w/big.img")"; sudo mount -o ro "$l" "$w/at"; sudo bash -c "cd '$w/at' && find . ! -path . -printf '%p %y %U:%G %m %s\\n' | sort; sha256sum theirs"; sudo umount "$w/at"; sudo losetup -d "$l"; }
+on_big > "$w/big.before"
 sudo chmod 700 "$sv/var/lib/samba/private"; SERVER="$sv" "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"
 table() { sfdisk -d "$1" | grep -v '^device' | sed "s#$1##"; }
 move_steps; table "$pc" > "$w/table.before"
@@ -28,7 +34,7 @@ debian_starts deb0 "$pc" "$v"
 steps refused < <(echo "hearth-move look > /run/look; jq -r '.systems[0].stops[]' /run/look; jq -c '$PLAN' /run/look > /run/plan; hearth-move run < /run/plan || echo REFUSED")
 from_stick refused "$pc" refused "$w/look.vars" || fail "looking"; has refused REFUSED; has refused "This PC is a home server"
 # ---- with it
-steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /run/look; jq -e '[.systems[0].server[].name] == [\"Shared folders\", \"Settings of the home server\", \"Backups\", \"Tailscale\", \"People who only share: tv\", \"The drive at /var/mnt/Big\"]' /run/look && echo NAMED
+steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /run/look; jq -e '[.systems[0].server[].name] == [\"Shared folders\", \"Settings of the home server\", \"Backups\", \"Tailscale\", \"People who only share: tv\", \"The drive at /var/mnt/Big\", \"What the server apps keep, as a copy\"] and (.systems[0].stays | any(contains(\"/dev/sdb1 at /mnt/Order\")))' /run/look && echo NAMED
   jq -c '($PLAN) + {homeServer: \"try\"}' /run/look > /run/plan; hearth-move run < /run/plan && echo MOVED")
 steps new < <(cat <<'S'
 is() { [ "$2" = "$3" ] || { echo "NOT RIGHT: $1 is '$2', not '$3'"; exit 1; }; }
@@ -37,7 +43,13 @@ is "the group of people" "$(grep '^hearth-share:' /etc/group)" hearth-share:x:88
 is "the backups' password" "$(stat -c %a:%u /etc/hearth/backup/password) $(cat /etc/hearth/backup/password)" '600:0 a pretend one'
 is "Tailscale's folder" "$(stat -c %a:%u /var/lib/tailscale) $(jq -r .pretend /var/lib/tailscale/tailscaled.state)" '700:0 true'
 is "the backups' list" "$(cat /var/lib/hearth/home-server-backups.json)" '{}'
-is "the drive's place" "$(grep -c '^UUID=0f0e0f0e-11 /var/mnt/Big .* # hearth-home-server$' /etc/fstab)" 1
+for _ in $(seq 60); do [ -e /var/mnt/Big/theirs ] && break; sleep 0.5; done; is "the big drive, in its place by its number" "$(cat /var/mnt/Big/theirs)" 'on the big drive'
+grep -q ' /mnt/Order ' /proc/mounts && { echo "NOT RIGHT: a place given by a drive's order was used"; exit 1; }
+# the servers' data: this Hearth's own copy, whoever it belongs to, and what's written in it isn't in Debian's
+a="/home/sam/Server apps/Vaultwarden/data"; is "the vault" "$(cat "$a/db.sqlite3") $(stat -c %u:%g:%a "$a/db.sqlite3")" 'the vault 600032:600032:600'
+grep -q 'Server.040apps ' /proc/mounts || { echo "NOT RIGHT: it isn't a copy: $(grep -i server /proc/mounts)"; exit 1; }
+is "who may look in the copy's folder" "$(stat -c %u:%a "/home/sam/Server apps") $(stat -c %u:%a /home/sam/.local/share/hearth/nextcloud)" '1000:755 1000:700'
+echo 'changed in the new one' > "$a/db.sqlite3"; echo new > "$a/more"; sync; is "the vault, changed here" "$(cat "$a/db.sqlite3")" 'changed in the new one'
 is "the passwords' folder" "$(stat -c %a:%u /var/lib/samba/private)" 700:0
 testparm -s 2>/dev/null | grep -q '^\[Films\]' || { echo "NOT RIGHT: the shared folder isn't in Samba's settings"; exit 1; }
 pdbedit -L | grep -q '^tv:890:' || { echo "NOT RIGHT: Samba doesn't know tv: $(pdbedit -L 2>&1 | tail -3)"; exit 1; }
@@ -48,10 +60,13 @@ echo SERVER-THERE
 S
 )
 from_stick move "$pc" try "$v" || fail "the move of a home server"; has move NAMED; has move MOVED
-start_it new "$pc" new "$v" || fail "this Hearth with the home server's things"; has new SERVER-THERE
+# (its drives in another order than before)
+# shellcheck disable=SC2046
+SECONDS_MOST=900 VARS="$v" "$here/run-disk.sh" "$pc" "$w/new" "$w/new.steps" $(drives mine big) || fail "this Hearth with the home server's things"; has new SERVER-THERE
 debian_starts deb1 "$pc" "$v"
+on_big > "$w/big.after"; diff "$w/big.before" "$w/big.after" || fail "something was written to the big drive"
 from_stick undo "$pc" undo "$v" || fail "undoing"; has undo UNDONE
 table "$pc" | diff "$w/table.before" - || fail "the partitions aren't what they were"; table_right "$pc" "after undoing"
 debian_starts deb2 "$pc" "$v"
-rm -f "${w:?}"/{pc,stick}.img "${w:?}"/*.steps; sudo rm -rf "${sv:?}"
-echo "a home server moved beside Debian, in a test only (the move still says no to one): a shared folder opened with the password from before, a wrong one refused; people, settings, backups' password, Tailscale's name and a drive's place there with their rights; Debian's files the same before and after; undone. No server in a container was tried"
+rm -f "${w:?}"/{pc,stick,big,mine}.img "${w:?}"/*.steps; sudo rm -rf "${sv:?}"
+echo "a home server moved beside Debian, in a test only (the move still says no to one): a shared folder opened with the password from before, a wrong one refused; people, settings, backups' password, Tailscale's name and a drive's place (by its number, in another order) there with their rights, nothing written on that drive; what a server app keeps is a copy, changed here and not on Debian; Debian's files the same before and after; undone. No server in a container was tried"
