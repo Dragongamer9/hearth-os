@@ -143,7 +143,11 @@ def electron(d):
         return
     if d.check('the AI Command Center is got', pc.until('ls %s/*.AppImage' % f, 400, 5), root(d, 'ls -la %s' % f)[0]):
         time.sleep(8)
-        d.check('its Open opens it', main_button(d, 'pgrep -u chris -f command-center.*type=renderer || pgrep -u chris -f mount_.*type=renderer'), root(d, 'ps -u chris -o args= | tail -8')[0])
+        # the page that says it's done has Open lit: Enter presses it, as a controller's A does
+        run = 'pgrep -u chris -f mount_.*type=renderer'
+        d.pc.key('ret')
+        d.check('its Open opens it', pc.until(run, 60, 2), root(d, 'ps -u chris -o args= | tail -8')[0])
+        root(d, 'pkill -u chris -f hearth-store-app; sleep 1')      # (the Store's own page names it too)
         seen = False
         for _ in range(8):
             time.sleep(6)
@@ -152,14 +156,15 @@ def electron(d):
             if seen:
                 break
         d.shot('command-center-open')
-        if not seen:      # what it says itself, and whether it shows through Xwayland
-            root(d, 'pkill -u chris -f type=; sleep 3')
-            d.opened('sh', '-c', '"ELECTRON_ENABLE_LOGGING=1 exec %s/*.AppImage --ozone-platform=x11 > /tmp/cc.log 2>&1"' % f)
-            time.sleep(25)
-            d.shot('command-center-x11')
-            d.say('through Xwayland its window shows: %s' % pc.shows('Command Center', 'Claude', 'ChatGPT', 'team'))
-        d.check('with its window', seen, root(d, 'tail -25 /tmp/cc.log')[0] + pc.words[:300])
-        root(d, 'pkill -u chris -f command-center')
+        if not seen:      # what it says itself, and which way of opening it shows its window
+            for n, w in (('wayland', ''), ('x11', '--ozone-platform=x11'), ('no-gpu', '--disable-gpu')):
+                root(d, 'pkill -u chris -f mount_; sleep 4')
+                d.opened('sh', '-c', '"ELECTRON_ENABLE_LOGGING=1 exec %s/*.AppImage %s > /tmp/cc-%s.log 2>&1"' % (f, w, n))
+                time.sleep(30)
+                d.shot('command-center-' + n)
+                d.say('%s: its window shows: %s | %s' % (n, pc.shows('Command Center', 'Claude', 'ChatGPT', 'team'), root(d, 'tail -c 700 /tmp/cc-%s.log' % n)[0].replace('\n', ' ')))
+        d.check('with its window', seen, pc.words[:300])
+        root(d, 'pkill -u chris -f mount_')
 
 
 def others(d):
