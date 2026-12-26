@@ -1,4 +1,5 @@
 failed:
-
+[desktop] the window has the browser's own name: ['New tab — Mozilla Firefox', '', '']
+[game] the window has the browser's own name: ['New tab — Mozilla Firefox', '', '']
 warnings:
 
