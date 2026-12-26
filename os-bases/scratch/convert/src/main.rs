@@ -266,7 +266,7 @@ const ADDED: &str = "usr/lib/hearth-added";
 /// Every library the programs in `own` need: in it, in Hearth, or brought from `pool`. (What's brought, what a part of it would miss); or
 /// why it can't run on what Hearth has. A library nothing in it asks for by name (an add-on for another desktop, often) may miss something:
 /// the program goes on without it.
-fn libraries(own: &Path, pools: &[PathBuf]) -> R<(BTreeSet<String>, BTreeSet<String>)> {
+fn libraries(own: &Path, pools: &[PathBuf], packages: &Path) -> R<(BTreeSet<String>, BTreeSet<String>)> {
     let (mut mine, mut theirs) = (vec![], vec![]);
     walk(own, &mut mine);
     for p in pools {
@@ -282,6 +282,8 @@ fn libraries(own: &Path, pools: &[PathBuf]) -> R<(BTreeSet<String>, BTreeSet<Str
     for l in ["libc.so.6", "libm.so.6", "libstdc++.so.6", "libgcc_s.so.1"] {
         have.extend(std::fs::read(Path::new("/usr/lib").join(l)).ok().and_then(|b| elf::read(&b)).map(|e| e.defines).unwrap_or_default());
     }
+    // Which libraries come in one package: some open another by name while they run (NSS does), which nothing in them says.
+    let together: Vec<Vec<PathBuf>> = std::fs::read_dir(packages).into_iter().flatten().flatten().filter_map(|e| std::fs::read_to_string(e.path()).ok()).map(|t| t.lines().map(|l| pools[0].join(l)).collect()).collect();
     let name = |p: &Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let is_elf = |f: &Path| {
         let mut start = [0; 4];
@@ -327,6 +329,12 @@ fn libraries(own: &Path, pools: &[PathBuf]) -> R<(BTreeSet<String>, BTreeSet<Str
                 std::fs::copy(from, &to).map_err(|e| format!("{n}: {e}"))?;
                 brought.insert(n);
                 todo.push(to);
+                for with in together.iter().filter(|l| l.contains(from)).flatten().filter(|w| w.parent() == from.parent()) {
+                    let to = own.join(ADDED).join(name(with));
+                    if !to.exists() && std::fs::copy(with, &to).is_ok() {
+                        brought.insert(name(with));
+                    }
+                }
             }
         }
     }
@@ -428,13 +436,21 @@ fn make(what: &str, only_own: bool) -> R<Value> {
                     continue;
                 }
                 std::fs::create_dir_all(mark.parent().unwrap()).map_err(e2s)?;
+                let mut its = vec![];
                 if let Ok(q) = std::fs::read(c).map_err(e2s).and_then(|b| Package::read(&b)) {
-                    take_out(&q, &pool.join("files"), Some(&|p: &Path| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".so"))), false).map_err(e2s)?;
+                    let is_lib = |p: &Path| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".so"));
+                    take_out(&q, &pool.join("files"), Some(&is_lib), false).map_err(e2s)?;
+                    let _ = q.each(&mut |e, _| {
+                        if is_lib(&e.path) {
+                            its.push(e.path.display().to_string());
+                        }
+                        Ok(())
+                    });
                 }
-                std::fs::write(mark, "").map_err(e2s)?;
+                std::fs::write(mark, its.join("\n")).map_err(e2s)?;
             }
             take_out(&p, &files, None, true).map_err(e2s)?;
-            let (added, missed) = libraries(&files, &[pool.join("files"), k.base(), k.common_dir()])?;
+            let (added, missed) = libraries(&files, &[pool.join("files"), k.base(), k.common_dir()], &pool.join("read"))?;
             let m = json!({"id": id, "how": "light", "kind": k.id, "main": {"desktops": d, "command": n, "service": s}});
             write_json(&app.join("app.json"), &m)?;
             Ok(json!({"libraries_added": added, "parts_that_miss_something": missed, "size": size_of(&files), "tried": view::try_it(&id)?}))

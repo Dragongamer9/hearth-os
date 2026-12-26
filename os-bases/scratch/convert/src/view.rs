@@ -12,6 +12,9 @@ use crate::{e2s, root, screen, KINDS};
 
 type R<T> = Result<T, String>;
 
+/// Some commands start their window and end (`code`): what they started goes on until it ends too.
+const UNTIL_ALL_END: &str = r#""$0" "$@"; c=$?; while set -- /proc/[0-9]*; [ $# -gt 2 ]; do sleep 1; done; exit $c"#;
+
 /// Whose session it's started in.
 pub struct Who {
     pub uid: u32,
@@ -245,6 +248,7 @@ pub fn start(id: &str, cmd: &[&str]) -> R<()> {
     let mut a = args(&app, &Who { uid, home: get("HOME").unwrap_or("/".into()).into(), run, env })?;
     a.push("--".into());
     if cmd.is_empty() {
+        a.extend(["/bin/sh", "-c", UNTIL_ALL_END].map(String::from));
         a.extend(main_command(&app)?.1)
     } else {
         a.extend(cmd.iter().map(|s| s.to_string()))
@@ -294,7 +298,11 @@ pub fn try_it(id: &str) -> R<Value> {
     let go = |more: &[&str], log: &Path| -> R<std::process::Child> {
         let f = std::fs::File::create(log).map_err(e2s)?;
         let mut c = Command::new("bwrap");
-        c.args(&words).args(&cmd).args(more).stdin(Stdio::null()).stdout(f.try_clone().map_err(e2s)?).stderr(f);
+        c.args(&words);
+        if what == "window" {
+            c.args(["/bin/sh", "-c", UNTIL_ALL_END]);
+        }
+        c.args(&cmd).args(more).stdin(Stdio::null()).stdout(f.try_clone().map_err(e2s)?).stderr(f);
         screen::as_who(&mut c, who).spawn().map_err(|e| format!("bubblewrap: {e}"))
     };
     let log = s.dir.join("said");

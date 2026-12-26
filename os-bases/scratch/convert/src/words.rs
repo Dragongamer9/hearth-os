@@ -134,7 +134,7 @@ pub fn look(p: &Package) -> std::io::Result<Value> {
     let (does, not, unknown) = scripts(p);
     cant.extend(not);
     Ok(json!({"kind": p.kind, "name": p.get("name"), "version": p.get("version"), "about": p.get("about").lines().next().unwrap_or(""), "maker_says": p.get("maker"), "site": p.get("site"),
-        "size": size, "menu": menu, "commands": commands, "services": services, "user_services": own_services, "setuid_taken_off": setuid, "cant_come": cant, "never": never,
+        "size": size, "needs": depends, "menu": menu, "commands": commands, "services": services, "user_services": own_services, "setuid_taken_off": setuid, "cant_come": cant, "never": never,
         "scripts": {"how_many": p.scripts.len(), "hearth_does": does, "cant_tell": unknown.len(), "lines": unknown.iter().take(12).collect::<Vec<_>>()}}))
 }
 
