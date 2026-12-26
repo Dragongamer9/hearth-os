@@ -79,7 +79,33 @@ pub struct HeaderBar {
     border: Option<(MemoryRenderBuffer, [u8; 4])>,
 }
 
-pub const HEADER_BAR_HEIGHT: i32 = 34;
+/// The title bar without the border over it (labwc-theme's button height), and the border round the window: what today's
+/// Firebox measures with Mantel's themerc.
+pub const TITLE_HEIGHT: i32 = 26;
+pub const BORDER_WIDTH: i32 = 1;
+/// The bar as it's drawn: from the frame's top edge down to the app.
+pub const HEADER_BAR_HEIGHT: i32 = TITLE_HEIGHT + BORDER_WIDTH;
+
+/// How far a frame reaches past the app on each side.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Extents {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+/// None for an app that draws its own. Maximized: only the title bar, right at the screen's edge.
+pub fn extents(framed: bool, look: crate::actions::Decorations, maximized: bool) -> Extents {
+    use crate::actions::Decorations as D;
+    let b = BORDER_WIDTH;
+    match (framed, look, maximized) {
+        (false, ..) | (_, D::None, _) | (_, D::Border, true) => Extents::default(),
+        (_, D::Full, true) => Extents { top: TITLE_HEIGHT, ..Extents::default() },
+        (_, D::Border, false) => Extents { left: b, top: b, right: b, bottom: b },
+        (_, D::Full, false) => Extents { left: b, top: TITLE_HEIGHT + b, right: b, bottom: b },
+    }
+}
 /// The invisible resize border around a Hearth frame (logical pixels), and how far along it a corner reaches.
 pub const BORDER: i32 = 6;
 const CORNER: f64 = 18.0;
@@ -115,7 +141,7 @@ pub fn edge_at(
     }
     (!e.is_empty()).then_some(e)
 }
-const BUTTON_WIDTH: i32 = 40;
+const BUTTON_WIDTH: i32 = 26;
 
 impl HeaderBar {
     fn new() -> Self {
@@ -160,7 +186,7 @@ impl HeaderBar {
                 .find(|(_, cx)| (x - cx).abs() < half)
                 .map(|(b, _)| b);
         }
-        let b = BUTTON_WIDTH as f64;
+        let (w, b) = (w - BORDER_WIDTH as f64, BUTTON_WIDTH as f64);
         if x >= w - b {
             Some(Button::Close)
         } else if x >= w - 2.0 * b {
@@ -283,25 +309,14 @@ impl HeaderBar {
                 let c = crate::frames::with(|l| l.colours.clone());
                 let (px, chip) = draw_firehold_bar(&key, label, &c);
                 self.fh = Some(FhHits { game: label.game, chip });
-                let a = c.accent;
-                let rgba = [to_u8(a[2]), to_u8(a[1]), to_u8(a[0]), 255];
-                if label.game && self.border.as_ref().map(|b| b.1) != Some(rgba) {
-                    self.border = Some((
-                        MemoryRenderBuffer::from_slice(&rgba, Fourcc::Argb8888, (1, 1), 1, Transform::Normal, None),
-                        rgba,
-                    ));
-                }
-                if !label.game {
-                    self.border = None;
-                }
                 // The rounded top corners show what's behind.
                 let r = FH_RADIUS * key.scale;
                 (px, Rectangle::new((0, r).into(), (w, (h - r).max(0)).into()))
             }
             None => {
                 self.fh = None;
-                self.border = None;
-                (draw_bar(&key, &t), Rectangle::from_size((w, h).into()))
+                let r = crate::wm::corner_radius() * key.scale;
+                (draw_bar(&key, crate::wm::corner_radius()), Rectangle::new((0, r).into(), (w, (h - r).max(0)).into()))
             }
         };
         self.buffer = Some(MemoryRenderBuffer::from_slice(
@@ -315,13 +330,14 @@ impl HeaderBar {
         self.drawn = Some(key);
     }
 
-    /// Firebox's game border, 2 px all round the window (its title bar included): `full` is the frame's size
-    /// (logical), `location` its top left (physical). Empty unless it's a game in Firebox's look.
+    /// The border beside and under the window (the bar has its own over it): `full` is the frame's size (logical),
+    /// `location` its top left (physical).
     pub fn border_elements<R, C>(
-        &self,
+        &mut self,
         renderer: &mut R,
         location: Point<i32, smithay::utils::Physical>,
         full: (i32, i32),
+        active: bool,
         scale: f64,
         alpha: f32,
     ) -> Vec<C>
@@ -330,28 +346,22 @@ impl HeaderBar {
         R::TextureId: Send + Clone + 'static,
         C: From<MemoryRenderBufferRenderElement<R>>,
     {
-        let Some((buf, _)) = self.border.as_ref() else { return Vec::new() };
-        if !self.fh.as_ref().is_some_and(|h| h.game) {
-            return Vec::new();
+        let c = crate::themerc::frame(active).border;
+        let px = [to_u8(c[2]), to_u8(c[1]), to_u8(c[0]), 255];
+        if self.border.as_ref().map(|b| b.1) != Some(px) {
+            let one = MemoryRenderBuffer::from_slice(&px, Fourcc::Argb8888, (1, 1), 1, Transform::Normal, None);
+            self.border = Some((one, px));
         }
-        let (w, h) = full;
-        let b = 2;
-        let sides = [(-b, -b, w + 2 * b, b), (-b, 0, b, h), (w, 0, b, h), (-b, h, w + 2 * b, b)];
-        sides
+        let Some((buf, _)) = self.border.as_ref() else { return Vec::new() };
+        let ((w, h), b, top) = (full, BORDER_WIDTH, HEADER_BAR_HEIGHT);
+        [(0, top, b, h - top), (w - b, top, b, h - top), (0, h - b, w, b)]
             .into_iter()
             .filter_map(|(x, y, sw, sh)| {
                 let at = location.to_f64() + Point::<f64, smithay::utils::Physical>::from((x as f64 * scale, y as f64 * scale));
-                MemoryRenderBufferRenderElement::from_buffer(
-                    renderer,
-                    at,
-                    buf,
-                    Some(alpha),
-                    None,
-                    Some((sw, sh).into()),
-                    Kind::Unspecified,
-                )
-                .ok()
-                .map(C::from)
+                let size = Some((sw, sh.max(1)).into());
+                MemoryRenderBufferRenderElement::from_buffer(renderer, at, buf, Some(alpha), None, size, Kind::Unspecified)
+                    .ok()
+                    .map(C::from)
             })
             .collect()
     }
@@ -421,10 +431,7 @@ impl<BackendData: Backend + 'static> HearthState<BackendData> {
                 }
             });
         }
-        // A snapped window resized by hand isn't snapped any more (dragging it away keeps this size).
-        if let Some(r) = window.user_data().get::<crate::wm::Restore>() {
-            r.0.borrow_mut().take();
-        }
+        self.let_go(window);
         let grab = super::PointerResizeSurfaceGrab {
             start_data: GrabStartData { focus: None, button, location: pointer.current_location() },
             window: window.clone(),
@@ -437,27 +444,8 @@ impl<BackendData: Backend + 'static> HearthState<BackendData> {
     }
 
     pub fn toggle_maximized(&mut self, w: &WindowElement) {
-        let maximized = match w.0.underlying_surface() {
-            WindowSurface::Wayland(t) => t.current_state().states.contains(
-                smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State::Maximized,
-            ),
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(x) => x.is_maximized(),
-        };
-        if !maximized && self.unsnap(w) {
-            return;
-        }
-        match w.0.underlying_surface() {
-            WindowSurface::Wayland(t) => {
-                if maximized {
-                    self.unmaximize_request(t.clone())
-                } else {
-                    self.maximize_request(t.clone())
-                }
-            }
-            #[cfg(feature = "xwayland")]
-            WindowSurface::X11(_) => self.set_maximized(w, !maximized),
-        }
+        let on = crate::wm::data(w).max != crate::actions::Axes::BOTH;
+        self.set_maximized(w, on);
     }
 }
 
@@ -725,55 +713,52 @@ pub(crate) fn draw_text_line(cv: &mut Canvas, text: &str, size: f32, center_x: f
     total
 }
 
-fn draw_bar(k: &DrawKey, t: &theme::Theme) -> Vec<u8> {
-    let s = k.scale as f32;
-    let (w, h) = (k.width * k.scale, HEADER_BAR_HEIGHT * k.scale);
-    let bg = if k.active { t.title_active } else { t.title_inactive };
-    let mut cv = Canvas::new(w, h, bg);
-    // The focused window: a thin line of Mantel's accent along the top. Every bar: a line under it.
-    if k.active {
-        cv.rect(0, 0, w, (2.0 * s) as i32, t.accent);
-    }
-    cv.rect(0, h - k.scale, w, k.scale, t.line);
+fn draw_bar(k: &DrawKey, radius: i32) -> Vec<u8> {
+    let c = crate::themerc::frame(k.active);
+    let s = k.scale;
+    let sf = s as f32;
+    let (w, h) = (k.width * s, HEADER_BAR_HEIGHT * s);
+    // the border's color, rounded at the top; the bar's own inside it
+    let mut cv = Canvas::clear(w, h);
+    let r = (radius * s) as f32;
+    cv.round_rect(0.0, 0.0, w as f32, h as f32 + r, r, c.border);
+    let b = (BORDER_WIDTH * s) as f32;
+    cv.round_rect(b, b, w as f32 - 2.0 * b, h as f32 + r, (r - b).max(0.0), c.title);
 
-    let bw = BUTTON_WIDTH as f32 * s;
-    let ink = if k.active { t.text } else { t.muted };
-    for (i, b) in [Button::Close, Button::Maximize, Button::Minimize].into_iter().enumerate() {
-        let x0 = w as f32 - bw * (i as f32 + 1.0);
-        let hover = k.hover == Some(b);
-        let mut glyph = ink;
-        if hover || k.pressed == Some(b) {
-            let (pad_x, pad_y) = (5.0 * s, 6.0 * s);
-            let fill = if b == Button::Close { t.danger } else { t.hover };
-            cv.round_rect(x0 + pad_x, pad_y, bw - 2.0 * pad_x, h as f32 - 2.0 * pad_y, 6.0 * s, fill);
-            if b == Button::Close {
-                glyph = [1.0, 1.0, 1.0, 1.0];
-            }
+    let bw = BUTTON_WIDTH * s;
+    for (i, which) in [Button::Close, Button::Maximize, Button::Minimize].into_iter().enumerate() {
+        let x0 = w - BORDER_WIDTH * s - bw * (i as i32 + 1);
+        let y0 = BORDER_WIDTH * s;
+        if k.hover == Some(which) || k.pressed == Some(which) {
+            cv.rect(x0, y0, bw, TITLE_HEIGHT * s, c.hover);
         }
-        let (cx, cy) = (x0 + bw / 2.0, h as f32 / 2.0);
-        let r = 5.0 * s;
-        let th = 1.4 * s;
-        match b {
-            Button::Close => {
-                cv.line(cx - r, cy - r, cx + r, cy + r, th, glyph);
-                cv.line(cx - r, cy + r, cx + r, cy - r, th, glyph);
+        // a sign of 6 x 6 in the middle of the button
+        let (gx, gy) = (x0 + (bw - 6 * s) / 2, y0 + (TITLE_HEIGHT - 6) * s / 2);
+        for (row, bits) in sign(which).iter().enumerate() {
+            for col in 0..6 {
+                if bits & (0b100000 >> col) != 0 {
+                    cv.rect(gx + col * s, gy + row as i32 * s, s, s, c.buttons);
+                }
             }
-            Button::Maximize => {
-                cv.line(cx - r, cy - r, cx + r, cy - r, th, glyph);
-                cv.line(cx + r, cy - r, cx + r, cy + r, th, glyph);
-                cv.line(cx + r, cy + r, cx - r, cy + r, th, glyph);
-                cv.line(cx - r, cy + r, cx - r, cy - r, th, glyph);
-            }
-            Button::Minimize => cv.line(cx - r, cy, cx + r, cy, th, glyph),
-            Button::Fullscreen => {}
         }
     }
-    // The title, in the middle of the space left of the buttons (as labwc's Hearth theme centres it).
-    let room = w as f32 - 3.0 * bw - 28.0 * s;
-    if room > 20.0 * s && !k.title.is_empty() {
-        draw_text(&mut cv, &k.title, 13.5 * s, 14.0 * s, room, Some(room), ink);
+    // The title, in the middle of what the buttons on both sides leave (the app's icon has the first place on the left).
+    let (left, right) = ((BUTTON_WIDTH * s) as f32, (3 * BUTTON_WIDTH * s) as f32);
+    let room = w as f32 - left - right;
+    if room > 20.0 * sf && !k.title.is_empty() {
+        draw_text(&mut cv, &k.title, 13.3 * sf, left, room, Some(room), c.text);
     }
     cv.px
+}
+
+/// The title bar's signs, six rows of six.
+fn sign(b: Button) -> [u8; 6] {
+    match b {
+        Button::Minimize => [0, 0, 0, 0, 0b111111, 0b111111],
+        Button::Maximize => [0b111111, 0b111111, 0b100001, 0b100001, 0b100001, 0b111111],
+        Button::Close => [0b110011, 0b111111, 0b011110, 0b011110, 0b111111, 0b110011],
+        Button::Fullscreen => [0; 6],
+    }
 }
 
 impl WindowElement {

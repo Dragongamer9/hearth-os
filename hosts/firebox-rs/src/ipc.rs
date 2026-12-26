@@ -49,7 +49,7 @@ use smithay::{
 use tracing::{info, warn};
 
 use crate::{
-    keybinds::Edge,
+    actions::Edge,
     shell::WindowElement,
     state::{Backend, HearthState},
     wm::{desktop_of, title_and_app_id, window_id},
@@ -444,11 +444,9 @@ impl<B: Backend + 'static> HearthState<B> {
                 let w = need(&window)?;
                 match v.get("zone").and_then(|z| z.as_str()).unwrap_or("") {
                     "left-half" | "left" => {
-                        self.unsnap(&w);
                         self.snap_window(&w, Edge::Left, None)
                     }
                     "right-half" | "right" => {
-                        self.unsnap(&w);
                         self.snap_window(&w, Edge::Right, None)
                     }
                     "maximize" | "top" | "full" => self.set_maximized(&w, true),

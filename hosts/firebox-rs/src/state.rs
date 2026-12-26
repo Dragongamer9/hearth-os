@@ -19,7 +19,7 @@ use smithay::{
     delegate_output, delegate_pointer_constraints, delegate_pointer_gestures, delegate_presentation,
     delegate_primary_selection, delegate_relative_pointer, delegate_seat, delegate_security_context,
     delegate_shm, delegate_tablet_manager, delegate_text_input_manager, delegate_viewporter,
-    delegate_virtual_keyboard_manager, delegate_xdg_activation, delegate_xdg_decoration, delegate_xdg_shell,
+    delegate_xdg_activation, delegate_xdg_decoration, delegate_xdg_shell,
     desktop::{
         space::SpaceElement,
         utils::{
@@ -193,9 +193,15 @@ pub struct HearthState<BackendData: Backend + 'static> {
     pub autostart: Option<Vec<String>>,
     pub started_at: std::time::Instant,
     pub last_status: (std::time::Instant, String),
-    pub keymap: crate::keybinds::Keymap,
-    /// Super_L pressed with nothing else since (its onRelease bind: Mantel's launcher).
-    pub lone_modifier: Option<Keysym>,
+    /// rc.xml, whole (config.rs).
+    pub config: Arc<crate::config::Config>,
+    /// The real keyboards' keys between press and release; each typing program has its own (virtual_keyboard.rs).
+    pub held: crate::keybinds::Held,
+    pub virtual_keyboards: crate::virtual_keyboard::VirtualKeyboards,
+    /// Another console was asked for (Ctrl+Alt+F1..F12); the screens' backend goes there.
+    pub vt_wanted: Option<i32>,
+    /// The room each screen left for windows the last time it was looked at.
+    pub rooms: Vec<(String, Rectangle<i32, Logical>)>,
     /// The session lock (lock.rs): Mantel's lock screen, and the built-in prompt if it goes away.
     pub lock: crate::lock::LockState,
     /// Screen pictures apps asked for (screencopy.rs), drawn after their screen's next frame.
@@ -396,7 +402,13 @@ impl<BackendData: Backend> KeyboardShortcutsInhibitHandler for HearthState<Backe
 
 delegate_keyboard_shortcuts_inhibit!(@<BackendData: Backend + 'static> HearthState<BackendData>);
 
-delegate_virtual_keyboard_manager!(@<BackendData: Backend + 'static> HearthState<BackendData>);
+// Smithay's, but for the keyboards themselves: virtual_keyboard.rs looks at each key first (Mantel's shortcuts).
+smithay::reexports::wayland_server::delegate_global_dispatch!(@<BackendData: Backend + 'static> HearthState<BackendData>: [
+    smithay::reexports::wayland_protocols_misc::zwp_virtual_keyboard_v1::server::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1: smithay::wayland::virtual_keyboard::VirtualKeyboardManagerGlobalData
+] => VirtualKeyboardManagerState);
+smithay::reexports::wayland_server::delegate_dispatch!(@<BackendData: Backend + 'static> HearthState<BackendData>: [
+    smithay::reexports::wayland_protocols_misc::zwp_virtual_keyboard_v1::server::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1: ()
+] => VirtualKeyboardManagerState);
 
 delegate_pointer_gestures!(@<BackendData: Backend + 'static> HearthState<BackendData>);
 
@@ -719,6 +731,7 @@ impl<BackendData: Backend + 'static> HearthState<BackendData> {
         TextInputManagerState::new::<Self>(&dh);
         InputMethodManagerState::new::<Self, _>(&dh, |_client| true);
         VirtualKeyboardManagerState::new::<Self, _>(&dh, |_client| true);
+        crate::virtual_pointer::init::<BackendData>(&dh);
         // Expose global only if backend supports relative motion events
         if BackendData::HAS_RELATIVE_MOTION {
             RelativePointerManagerState::new::<Self>(&dh);
@@ -741,15 +754,12 @@ impl<BackendData: Backend + 'static> HearthState<BackendData> {
         let pointer = seat.add_pointer();
         // Keyboard layouts come from the session's XKB_DEFAULT_* (labwc's environment file, Settings › Keyboard);
         // the key repeat from rc.xml, like labwc.
-        let rc = crate::session::files("rc.xml").last().cloned();
-        let keymap = rc
-            .as_ref()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .map(|t| crate::keybinds::parse(&t))
-            .unwrap_or_default();
-        info!(rc = ?rc, binds = keymap.binds.len(), skipped = ?keymap.skipped, "Mantel's shortcuts read");
-        let (rate, delay) = keymap.repeat.unwrap_or((25, 600));
-        let keymap_desktops = keymap.desktops.clone();
+        let config = crate::wm::read_config().unwrap_or_default();
+        crate::wm::use_corner_radius(config.corner_radius);
+        let (rate, delay) = (config.repeat_rate, config.repeat_delay);
+        let mut workspaces = crate::wm::Workspaces::new(config.desktops.clone());
+        workspaces.active = config.initial_desktop.min(workspaces.names.len() - 1);
+        let config = Arc::new(config);
         seat.add_keyboard(XkbConfig::default(), delay, rate)
             .expect("Failed to initialize the keyboard");
         let foreign_toplevel_state = crate::foreign_toplevel::ForeignToplevelState::new::<BackendData>(&dh);
@@ -840,15 +850,18 @@ impl<BackendData: Backend + 'static> HearthState<BackendData> {
             autostart,
             started_at: std::time::Instant::now(),
             last_status: (std::time::Instant::now(), String::new()),
-            keymap,
-            lone_modifier: None,
+            config,
+            held: Default::default(),
+            virtual_keyboards: Default::default(),
+            vt_wanted: None,
+            rooms: Vec::new(),
             lock,
             captures,
             output_management_state,
             gamma_state,
             ext_data_control_state,
             game: crate::game::GameState::new(),
-            workspaces: crate::wm::Workspaces::new(keymap_desktops),
+            workspaces: workspaces,
             elsewhere: Vec::new(),
             ipc: crate::ipc::IpcState::default(),
         }

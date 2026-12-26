@@ -549,7 +549,7 @@ impl<B: Backend + 'static> HearthState<B> {
             let again = self.lock.last_relock.is_none_or(|t| t.elapsed() >= Duration::from_secs(5));
             if due && again && self.lock.relock_after.as_secs() < 100_000 {
                 self.lock.last_relock = Some(Instant::now());
-                if let Some(cmd) = self.keymap.lock_command() {
+                if let Some(cmd) = self.config.lock_command() {
                     info!("lock: asking Mantel to lock again");
                     crate::wm::spawn_shell(&cmd);
                 }

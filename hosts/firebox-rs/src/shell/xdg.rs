@@ -52,7 +52,9 @@ impl<BackendData: Backend> XdgShellHandler for HearthState<BackendData> {
 
         compositor::add_post_commit_hook(surface.wl_surface(), |state: &mut Self, _, surface| {
             handle_toplevel_commit(&mut state.space, surface);
-            state.place_when_sized(surface);
+            if let Some(w) = state.window_for_surface(surface) {
+                state.window_opened(&w);
+            }
             state.focus_new_window(surface);
         });
     }
@@ -353,77 +355,33 @@ impl<BackendData: Backend> XdgShellHandler for HearthState<BackendData> {
         }
 
         surface.send_pending_configure();
+        // back to its half of the screen, maximized, or its own place, whichever it was
+        if let Some(w) = self.window_for_surface(surface.wl_surface()) {
+            let w = w.clone();
+            self.handle.insert_idle(move |d| d.arrange_window(&w));
+        }
     }
 
     fn maximize_request(&mut self, surface: ToplevelSurface) {
-        // NOTE: This should use layer-shell when it is implemented to
-        // get the correct maximum size
-        if surface
-            .current_state()
-            .capabilities
-            .contains(xdg_toplevel::WmCapabilities::Maximize)
-        {
-            let window = self.window_for_surface(surface.wl_surface()).unwrap();
-            let outputs_for_window = self.space.outputs_for_element(&window);
-            let output = outputs_for_window
-                .first()
-                // The window hasn't been mapped yet, use the primary output instead
-                .or_else(|| self.space.outputs().next())
-                // Assumes that at least one output exists
-                .expect("No outputs found");
-            let output = output.clone();
-            let geometry = self.work_area(&output);
-            let header = if window.decoration_state().is_ssd { super::ssd::HEADER_BAR_HEIGHT } else { 0 };
-            if let Some(cur) = self.space.element_geometry(&window) {
-                window.user_data().insert_if_missing(crate::wm::Restore::default);
-                let r = window.user_data().get::<crate::wm::Restore>().unwrap();
-                if r.0.borrow().is_none() {
-                    *r.0.borrow_mut() = Some(cur);
-                }
-            }
-
-            surface.with_pending_state(|state| {
-                state.states.set(xdg_toplevel::State::Maximized);
-                state.size = Some((geometry.size.w, (geometry.size.h - header).max(1)).into());
-            });
-            self.space.map_element(window, geometry.loc, true);
+        if let Some(w) = self.window_for_surface(surface.wl_surface()) {
+            self.maximize(&w, crate::actions::Axes::BOTH);
         }
-
-        // The protocol demands us to always reply with a configure,
-        // regardless of we fulfilled the request or not
+        // The protocol wants an answer every time, also when nothing changed.
         if surface.is_initial_configure_sent() {
             surface.send_configure();
-        } else {
-            // Will be sent during initial configure
         }
     }
 
     fn unmaximize_request(&mut self, surface: ToplevelSurface) {
-        if !surface
-            .current_state()
-            .states
-            .contains(xdg_toplevel::State::Maximized)
-        {
-            return;
+        if let Some(w) = self.window_for_surface(surface.wl_surface()) {
+            self.maximize(&w, crate::actions::Axes::NONE);
         }
+    }
 
-        // Back to the size and place from before.
-        let prev = self.window_for_surface(surface.wl_surface()).and_then(|w| {
-            let p = w.user_data().get::<crate::wm::Restore>().and_then(|r| r.0.borrow_mut().take());
-            p.map(|p| (w, p))
-        });
-        let header = prev
-            .as_ref()
-            .map(|(w, _)| if w.decoration_state().is_ssd { super::ssd::HEADER_BAR_HEIGHT } else { 0 })
-            .unwrap_or(0);
-        surface.with_pending_state(|state| {
-            state.states.unset(xdg_toplevel::State::Maximized);
-            state.size = prev.as_ref().map(|(_, p)| (p.size.w, (p.size.h - header).max(1)).into());
-        });
-        if let Some((w, p)) = prev {
-            self.space.map_element(w, p.loc, true);
+    fn minimize_request(&mut self, surface: ToplevelSurface) {
+        if let Some(w) = self.window_for_surface(surface.wl_surface()) {
+            self.minimize_window(&w);
         }
-        surface.send_pending_configure();
     }
 
     fn grab(&mut self, surface: PopupSurface, seat: wl_seat::WlSeat, serial: Serial) {
@@ -476,133 +434,25 @@ impl<BackendData: Backend> XdgShellHandler for HearthState<BackendData> {
 
 impl<BackendData: Backend> HearthState<BackendData> {
     pub fn move_request_xdg(&mut self, surface: &ToplevelSurface, seat: &Seat<Self>, serial: Serial) {
-        if let Some(touch) = seat.get_touch() {
-            if touch.has_grab(serial) {
-                let start_data = touch.grab_start_data().unwrap();
-
-                // If the client disconnects after requesting a move
-                // we can just ignore the request
-                let Some(window) = self.window_for_surface(surface.wl_surface()) else {
-                    return;
-                };
-
-                // If the focus was for a different surface, ignore the request.
-                if start_data.focus.is_none()
-                    || !start_data
-                        .focus
-                        .as_ref()
-                        .unwrap()
-                        .0
-                        .same_client_as(&surface.wl_surface().id())
-                {
-                    return;
-                }
-
-                let mut initial_window_location = self.space.element_location(&window).unwrap();
-
-                // If surface is maximized then unmaximize it
-                let current_state = surface.current_state();
-                if current_state.states.contains(xdg_toplevel::State::Maximized) {
-                    surface.with_pending_state(|state| {
-                        state.states.unset(xdg_toplevel::State::Maximized);
-                        state.size = None;
-                    });
-
-                    surface.send_configure();
-
-                    // NOTE: In real compositor mouse location should be mapped to a new window size
-                    // For example, you could:
-                    // 1) transform mouse pointer position from compositor space to window space (location relative)
-                    // 2) divide the x coordinate by width of the window to get the percentage
-                    //   - 0.0 would be on the far left of the window
-                    //   - 0.5 would be in middle of the window
-                    //   - 1.0 would be on the far right of the window
-                    // 3) multiply the percentage by new window width
-                    // 4) by doing that, drag will look a lot more natural
-                    //
-                    // but for anvil needs setting location to pointer location is fine
-                    initial_window_location = start_data.location.to_i32_round();
-                }
-
-                let grab = TouchMoveSurfaceGrab {
-                    start_data,
-                    window,
-                    initial_window_location,
-                };
-
-                touch.set_grab(self, grab, serial);
-                return;
-            }
-        }
-
-        let pointer = seat.get_pointer().unwrap();
-
-        // Check that this surface has a click grab.
-        if !pointer.has_grab(serial) {
-            return;
-        }
-
-        let start_data = pointer.grab_start_data().unwrap();
-
-        // If the client disconnects after requesting a move
-        // we can just ignore the request
-        let Some(window) = self.window_for_surface(surface.wl_surface()) else {
-            return;
+        // If the client disconnects after requesting a move, there is nothing to move
+        let Some(window) = self.window_for_surface(surface.wl_surface()) else { return };
+        let ours = |focus: Option<&crate::focus::PointerFocusTarget>| {
+            focus.is_some_and(|f| f.same_client_as(&surface.wl_surface().id()))
         };
-
-        // If the focus was for a different surface, ignore the request.
-        if start_data.focus.is_none()
-            || !start_data
-                .focus
-                .as_ref()
-                .unwrap()
-                .0
-                .same_client_as(&surface.wl_surface().id())
-        {
+        let initial_window_location = self.space.element_location(&window).unwrap_or_default();
+        if let Some(touch) = seat.get_touch().filter(|t| t.has_grab(serial)) {
+            let Some(start_data) = touch.grab_start_data() else { return };
+            if ours(start_data.focus.as_ref().map(|f| &f.0)) {
+                touch.set_grab(self, TouchMoveSurfaceGrab { start_data, window, initial_window_location }, serial);
+            }
             return;
         }
-
-        let mut initial_window_location = self.space.element_location(&window).unwrap();
-
-        // If surface is maximized then unmaximize it
-        let current_state = surface.current_state();
-        if current_state.states.contains(xdg_toplevel::State::Maximized) {
-            surface.with_pending_state(|state| {
-                state.states.unset(xdg_toplevel::State::Maximized);
-                state.size = None;
-            });
-
-            surface.send_configure();
-
-            // NOTE: In real compositor mouse location should be mapped to a new window size
-            // For example, you could:
-            // 1) transform mouse pointer position from compositor space to window space (location relative)
-            // 2) divide the x coordinate by width of the window to get the percentage
-            //   - 0.0 would be on the far left of the window
-            //   - 0.5 would be in middle of the window
-            //   - 1.0 would be on the far right of the window
-            // 3) multiply the percentage by new window width
-            // 4) by doing that, drag will look a lot more natural
-            //
-            // but for anvil needs setting location to pointer location is fine
-            let pos = pointer.current_location();
-            initial_window_location = (pos.x as i32, pos.y as i32).into();
-            if let Some(r) = window.user_data().get::<crate::wm::Restore>() {
-                r.0.borrow_mut().take();
-            }
-        } else if self.unsnap(&window) {
-            // Dragged out of a snapped half: its size from before, under the pointer.
-            let pos = pointer.current_location();
-            initial_window_location = (pos.x as i32 - 80, pos.y as i32 - 12).into();
+        let Some(pointer) = seat.get_pointer().filter(|p| p.has_grab(serial)) else { return };
+        let Some(start_data) = pointer.grab_start_data() else { return };
+        if ours(start_data.focus.as_ref().map(|f| &f.0)) {
+            let grab = PointerMoveSurfaceGrab { start_data, window, initial_window_location, begun: false };
+            pointer.set_grab(self, grab, serial, Focus::Clear);
         }
-
-        let grab = PointerMoveSurfaceGrab {
-            start_data,
-            window,
-            initial_window_location,
-        };
-
-        pointer.set_grab(self, grab, serial, Focus::Clear);
     }
 
     fn unconstrain_popup(&self, popup: &PopupSurface) {

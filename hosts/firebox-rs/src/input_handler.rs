@@ -1,11 +1,7 @@
-use std::{convert::TryInto, process::Command, sync::atomic::Ordering};
-
 use crate::{focus::PointerFocusTarget, shell::FullscreenSurface, HearthState};
 
 #[cfg(feature = "udev")]
 use crate::udev::UdevData;
-#[cfg(feature = "udev")]
-use smithay::backend::renderer::DebugFlags;
 
 use smithay::{
     backend::input::{
@@ -14,21 +10,11 @@ use smithay::{
     },
     desktop::{layer_map_for_output, WindowSurfaceType},
     input::{
-        keyboard::{keysyms as xkb, FilterResult, Keysym, ModifiersState},
+        keyboard::FilterResult,
         pointer::{AxisFrame, ButtonEvent, MotionEvent},
     },
-    output::Scale,
-    reexports::{
-        wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1,
-        wayland_server::protocol::wl_pointer,
-    },
-    utils::{Logical, Point, Serial, Transform, SERIAL_COUNTER as SCOUNTER},
-    wayland::{
-        compositor::with_states,
-        input_method::InputMethodSeat,
-        keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitorSeat,
-        shell::wlr_layer::{KeyboardInteractivity, Layer as WlrLayer, LayerSurfaceCachedState},
-    },
+    utils::{Logical, Point, Serial, SERIAL_COUNTER as SCOUNTER},
+    wayland::{input_method::InputMethodSeat, shell::wlr_layer::Layer as WlrLayer},
 };
 
 #[cfg(any(feature = "winit", feature = "x11", feature = "udev"))]
@@ -36,7 +22,8 @@ use smithay::backend::input::AbsolutePositionEvent;
 
 #[cfg(any(feature = "winit", feature = "x11"))]
 use smithay::output::Output;
-use tracing::{debug, error, info};
+#[cfg(feature = "udev")]
+use tracing::{error, info};
 
 use crate::state::Backend;
 #[cfg(feature = "udev")]
@@ -66,218 +53,55 @@ use smithay::{
 };
 
 impl<BackendData: Backend> HearthState<BackendData> {
-    fn process_common_key_action(&mut self, action: KeyAction) {
-        match action {
-            KeyAction::None => (),
-
-            KeyAction::Quit => {
-                info!("Quitting.");
-                self.running.store(false, Ordering::SeqCst);
-            }
-
-            KeyAction::Run(cmd) => {
-                info!(cmd, "Starting program");
-
-                if let Err(e) = Command::new(&cmd)
-                    .envs(
-                        self.socket_name
-                            .clone()
-                            .map(|v| ("WAYLAND_DISPLAY", v))
-                            .into_iter()
-                            .chain(
-                                #[cfg(feature = "xwayland")]
-                                self.xdisplay.map(|v| ("DISPLAY", format!(":{}", v))),
-                                #[cfg(not(feature = "xwayland"))]
-                                None,
-                            ),
-                    )
-                    .spawn()
-                {
-                    error!(cmd, err = %e, "Failed to start program");
-                }
-            }
-
-            KeyAction::TogglePreview => {
-                self.show_window_preview = !self.show_window_preview;
-            }
-
-            KeyAction::ToggleDecorations => {
-                for element in self.space.elements() {
-                    #[allow(irrefutable_let_patterns)]
-                    if let Some(toplevel) = element.0.toplevel() {
-                        let mode_changed = toplevel.with_pending_state(|state| {
-                            if let Some(current_mode) = state.decoration_mode {
-                                let new_mode =
-                                    if current_mode == zxdg_toplevel_decoration_v1::Mode::ClientSide {
-                                        zxdg_toplevel_decoration_v1::Mode::ServerSide
-                                    } else {
-                                        zxdg_toplevel_decoration_v1::Mode::ClientSide
-                                    };
-                                state.decoration_mode = Some(new_mode);
-                                true
-                            } else {
-                                false
-                            }
-                        });
-
-                        if mode_changed && toplevel.is_initial_configure_sent() {
-                            toplevel.send_pending_configure();
-                        }
-                    }
-                }
-            }
-
-            _ => unreachable!(
-                "Common key action handler encountered backend specific action {:?}",
-                action
-            ),
+    /// A real keyboard's key: rc.xml's shortcuts first (keybinds.rs), the rest to whatever has the keyboard.
+    fn on_key<B: InputBackend>(&mut self, evt: B::KeyboardKeyEvent) {
+        let (keycode, state) = (evt.key_code(), evt.state());
+        let (serial, time) = (SCOUNTER.next_serial(), Event::time_msec(&evt));
+        let Some(keyboard) = self.seat.get_keyboard() else { return };
+        let ((mods, raw, typed), mods_changed) = keyboard.input_intercept(self, keycode, state, |_, mods, key| {
+            let typed = key.modified_sym();
+            // The key itself (W-S-1 is Super, Shift and "1"), in the first layout with latin letters.
+            let raw = key.raw_latin_sym_or_raw_current_sym().unwrap_or(typed);
+            (crate::keybinds::Mods::of(mods), raw, typed)
+        });
+        let mut held = std::mem::take(&mut self.held);
+        let forward = self.key_decided(&mut held, keycode.raw(), state == KeyState::Pressed, mods, raw, typed);
+        self.held = held;
+        if forward {
+            keyboard.input_forward(self, keycode, state, serial, time, mods_changed);
         }
     }
 
-    fn keyboard_key_to_action<B: InputBackend>(&mut self, evt: B::KeyboardKeyEvent) -> KeyAction {
-        let keycode = evt.key_code();
-        let state = evt.state();
-        debug!(?keycode, ?state, "key");
-        let serial = SCOUNTER.next_serial();
-        let time = Event::time_msec(&evt);
-        let mut suppressed_keys = self.suppressed_keys.clone();
-        let keyboard = self.seat.get_keyboard().unwrap();
-        let locked = self.lock.locked;
-        if locked {
-            self.lone_modifier = None;
-            self.enforce_lock_focus();
-        }
-
-        for layer in self.layer_shell_state.layer_surfaces().rev().filter(|_| !locked) {
-            let data = with_states(layer.wl_surface(), |states| {
-                *states.cached_state.get::<LayerSurfaceCachedState>().current()
-            });
-            if data.keyboard_interactivity == KeyboardInteractivity::Exclusive
-                && (data.layer == WlrLayer::Top || data.layer == WlrLayer::Overlay)
-            {
-                let surface = self.space.outputs().find_map(|o| {
-                    let map = layer_map_for_output(o);
-                    let cloned = map.layers().find(|l| l.layer_surface() == &layer).cloned();
-                    cloned
-                });
-                if let Some(surface) = surface {
-                    // Mantel's launcher and menus take the keyboard while they're open; its shortcuts (Super
-                    // to close the launcher) still work, as on labwc.
-                    keyboard.set_focus(self, Some(surface.into()), serial);
-                    break;
-                };
-            }
-        }
-
-        let inhibited = self
-            .space
-            .element_under(self.pointer.current_location())
-            .and_then(|(window, _)| {
-                let surface = window.wl_surface()?;
-                self.seat.keyboard_shortcuts_inhibitor_for_surface(&surface)
-            })
-            .map(|inhibitor| inhibitor.is_active())
-            .unwrap_or(false);
-
-        let mut release_actions: Option<Vec<crate::keybinds::Action>> = None;
-        let action = keyboard
-            .input(self, keycode, state, serial, time, |data, modifiers, handle| {
-                let keysym = handle.modified_sym();
-                // Shortcuts match the key itself (W-S-1 is Super+Shift and "1"), in the first latin layout.
-                let raw = handle.raw_latin_sym_or_raw_current_sym().unwrap_or(keysym);
-
-                debug!(
-                    ?state,
-                    mods = ?modifiers,
-                    keysym = ::xkbcommon::xkb::keysym_get_name(keysym),
-                    "keysym"
-                );
-
-                // If the key is pressed and triggered a action
-                // we will not forward the key to the client.
-                // Additionally add the key to the suppressed keys
-                // so that we can decide on a release if the key
-                // should be forwarded to the client or not.
-                // Locked (lock.rs): no shortcuts but switching consoles; the keys are the lock screen's, or the
-                // built-in prompt's when the lock screen went away.
-                if data.lock.locked {
-                    let pressed = matches!(state, KeyState::Pressed);
-                    if pressed {
-                        if let Some(a) = crate::keybinds::builtin(keysym) {
-                            suppressed_keys.push(keysym);
-                            return FilterResult::Intercept(KeyAction::Hearth(vec![a]));
-                        }
-                    } else if suppressed_keys.contains(&keysym) {
-                        suppressed_keys.retain(|k| *k != keysym);
-                        return FilterResult::Intercept(KeyAction::None);
-                    }
-                    if data.lock_prompt_key(keysym, pressed) {
-                        return FilterResult::Intercept(KeyAction::None);
-                    }
-                    return FilterResult::Forward;
-                }
-                if let KeyState::Pressed = state {
-                    data.lone_modifier = matches!(raw, Keysym::Super_L | Keysym::Super_R).then_some(raw);
-                    if !inhibited {
-                        let action = hearth_shortcut(&data.keymap, *modifiers, raw, keysym);
-
-                        if action.is_some() {
-                            suppressed_keys.push(keysym);
-                        }
-
-                        action
-                            .map(FilterResult::Intercept)
-                            .unwrap_or(FilterResult::Forward)
-                    } else {
-                        FilterResult::Forward
-                    }
-                } else {
-                    // Super pressed and let go on its own: its onRelease bind (Mantel's launcher).
-                    if data.lone_modifier == Some(raw) {
-                        data.lone_modifier = None;
-                        if !inhibited {
-                            release_actions = data.keymap.find_lone(raw).map(|b| b.actions.clone());
-                        }
-                    }
-                    let suppressed = suppressed_keys.contains(&keysym);
-                    if suppressed {
-                        suppressed_keys.retain(|k| *k != keysym);
-                        FilterResult::Intercept(KeyAction::None)
-                    } else {
-                        FilterResult::Forward
-                    }
-                }
-            })
-            .unwrap_or(KeyAction::None);
-
-        self.suppressed_keys = suppressed_keys;
-        if let Some(acts) = release_actions {
-            return KeyAction::Hearth(acts);
-        }
-        action
-    }
 
     fn on_pointer_button<B: InputBackend>(&mut self, evt: B::PointerButtonEvent) {
-        let serial = SCOUNTER.next_serial();
-        let button = evt.button_code();
-
-        let state = wl_pointer::ButtonState::from(evt.state());
-
-        if wl_pointer::ButtonState::Pressed == state {
-            self.lone_modifier = None;
-            self.update_keyboard_focus(self.pointer.current_location(), serial);
-        };
+        self.pointer_button(evt.button_code(), evt.state(), evt.time_msec());
         let pointer = self.pointer.clone();
-        pointer.button(
-            self,
-            &ButtonEvent {
-                button,
-                state: state.try_into().unwrap(),
-                serial,
-                time: evt.time_msec(),
-            },
-        );
         pointer.frame(self);
+    }
+
+    /// A mouse button, from a real mouse or a program (virtual_pointer.rs). `button` is its Linux number.
+    pub fn pointer_button(&mut self, button: u32, state: input::ButtonState, time: u32) {
+        let serial = SCOUNTER.next_serial();
+        if state == input::ButtonState::Pressed {
+            self.held.interrupted();
+            self.update_keyboard_focus(self.pointer.current_location(), serial);
+        }
+        let pointer = self.pointer.clone();
+        pointer.button(self, &ButtonEvent { button, state, serial, time });
+    }
+
+    /// The pointer somewhere else, held inside the screens.
+    pub fn pointer_to(&mut self, to: Point<f64, Logical>, time: u32) {
+        let now = self.pointer.current_location();
+        let on = self.space.output_under(to).next().or_else(|| self.space.output_under(now).next()).or_else(|| self.space.outputs().next());
+        let Some(screen) = on.and_then(|o| self.space.output_geometry(o)).map(|g| g.to_f64()) else { return };
+        let location = Point::from((
+            to.x.clamp(screen.loc.x, screen.loc.x + screen.size.w - 1.0),
+            to.y.clamp(screen.loc.y, screen.loc.y + screen.size.h - 1.0),
+        ));
+        let under = self.surface_under(location);
+        let pointer = self.pointer.clone();
+        pointer.motion(self, under, &MotionEvent { location, serial: SCOUNTER.next_serial(), time });
     }
 
     fn update_keyboard_focus(&mut self, location: Point<f64, Logical>, serial: Serial) {
@@ -514,83 +338,10 @@ impl<BackendData: Backend> HearthState<BackendData> {
             self.ipc.note_input(kind);
         }
         match event {
-            InputEvent::Keyboard { event } => match self.keyboard_key_to_action::<B>(event) {
-                KeyAction::Hearth(actions) => {
-                    for a in actions {
-                        self.run_action(&a);
-                    }
-                }
-                KeyAction::ScaleUp => {
-                    let output = self
-                        .space
-                        .outputs()
-                        .find(|o| o.name() == output_name)
-                        .unwrap()
-                        .clone();
-
-                    let current_scale = output.current_scale().fractional_scale();
-                    let new_scale = current_scale + 0.25;
-                    output.change_current_state(None, None, Some(Scale::Fractional(new_scale)), None);
-
-                    crate::shell::fixup_positions(&mut self.space, self.pointer.current_location());
-                    self.backend_data.reset_buffers(&output);
-                }
-
-                KeyAction::ScaleDown => {
-                    let output = self
-                        .space
-                        .outputs()
-                        .find(|o| o.name() == output_name)
-                        .unwrap()
-                        .clone();
-
-                    let current_scale = output.current_scale().fractional_scale();
-                    let new_scale = f64::max(1.0, current_scale - 0.25);
-                    output.change_current_state(None, None, Some(Scale::Fractional(new_scale)), None);
-
-                    crate::shell::fixup_positions(&mut self.space, self.pointer.current_location());
-                    self.backend_data.reset_buffers(&output);
-                }
-
-                KeyAction::RotateOutput => {
-                    let output = self
-                        .space
-                        .outputs()
-                        .find(|o| o.name() == output_name)
-                        .unwrap()
-                        .clone();
-
-                    let current_transform = output.current_transform();
-                    let new_transform = match current_transform {
-                        Transform::Normal => Transform::_90,
-                        Transform::_90 => Transform::_180,
-                        Transform::_180 => Transform::_270,
-                        Transform::_270 => Transform::Flipped,
-                        Transform::Flipped => Transform::Flipped90,
-                        Transform::Flipped90 => Transform::Flipped180,
-                        Transform::Flipped180 => Transform::Flipped270,
-                        Transform::Flipped270 => Transform::Normal,
-                    };
-                    tracing::info!(?current_transform, ?new_transform, output = ?output.name(), "changing output transform");
-                    output.change_current_state(None, Some(new_transform), None, None);
-                    crate::shell::fixup_positions(&mut self.space, self.pointer.current_location());
-                    self.backend_data.reset_buffers(&output);
-                }
-
-                action => match action {
-                    KeyAction::None
-                    | KeyAction::Quit
-                    | KeyAction::Run(_)
-                    | KeyAction::TogglePreview
-                    | KeyAction::ToggleDecorations => self.process_common_key_action(action),
-
-                    _ => tracing::warn!(
-                        ?action,
-                        output_name,
-                        "Key action unsupported on on output backend.",
-                    ),
-                },
-            },
+            InputEvent::Keyboard { event } => {
+                self.on_key::<B>(event);
+                self.vt_wanted = None; // in a window there are no consoles to go to
+            }
 
             InputEvent::PointerMotionAbsolute { event } => {
                 let output = self
@@ -654,170 +405,15 @@ impl HearthState<UdevData> {
             self.ipc.note_input(kind);
         }
         match event {
-            InputEvent::Keyboard { event, .. } => match self.keyboard_key_to_action::<B>(event) {
-                KeyAction::Hearth(actions) => {
-                    for a in actions {
-                        if let crate::keybinds::Action::VtSwitch(vt) = a {
-                            info!(to = vt, "Trying to switch vt");
-                            if let Err(err) = self.backend_data.session.change_vt(vt) {
-                                error!(vt, "Error switching vt: {}", err);
-                            }
-                        } else {
-                            self.run_action(&a);
-                        }
-                    }
-                }
-                #[cfg(feature = "udev")]
-                KeyAction::VtSwitch(vt) => {
-                    info!(to = vt, "Trying to switch vt");
+            InputEvent::Keyboard { event, .. } => {
+                self.on_key::<B>(event);
+                if let Some(vt) = self.vt_wanted.take() {
+                    info!(to = vt, "switching to another console");
                     if let Err(err) = self.backend_data.session.change_vt(vt) {
-                        error!(vt, "Error switching vt: {}", err);
+                        error!(vt, "couldn't switch consoles: {err}");
                     }
                 }
-                KeyAction::Screen(num) => {
-                    let geometry = self
-                        .space
-                        .outputs()
-                        .nth(num)
-                        .map(|o| self.space.output_geometry(o).unwrap());
-
-                    if let Some(geometry) = geometry {
-                        let x = geometry.loc.x as f64 + geometry.size.w as f64 / 2.0;
-                        let y = geometry.size.h as f64 / 2.0;
-                        let location = (x, y).into();
-                        let pointer = self.pointer.clone();
-                        let under = self.surface_under(location);
-                        pointer.motion(
-                            self,
-                            under,
-                            &MotionEvent {
-                                location,
-                                serial: SCOUNTER.next_serial(),
-                                time: self.clock.now().as_millis(),
-                            },
-                        );
-                        pointer.frame(self);
-                    }
-                }
-                KeyAction::ScaleUp => {
-                    let pos = self.pointer.current_location().to_i32_round();
-                    let output = self
-                        .space
-                        .outputs()
-                        .find(|o| self.space.output_geometry(o).unwrap().contains(pos))
-                        .cloned();
-
-                    if let Some(output) = output {
-                        let (output_location, scale) = (
-                            self.space.output_geometry(&output).unwrap().loc,
-                            output.current_scale().fractional_scale(),
-                        );
-                        let new_scale = scale + 0.25;
-                        output.change_current_state(None, None, Some(Scale::Fractional(new_scale)), None);
-
-                        let rescale = scale / new_scale;
-                        let output_location = output_location.to_f64();
-                        let mut pointer_output_location = self.pointer.current_location() - output_location;
-                        pointer_output_location.x *= rescale;
-                        pointer_output_location.y *= rescale;
-                        let pointer_location = output_location + pointer_output_location;
-
-                        crate::shell::fixup_positions(&mut self.space, pointer_location);
-                        let pointer = self.pointer.clone();
-                        let under = self.surface_under(pointer_location);
-                        pointer.motion(
-                            self,
-                            under,
-                            &MotionEvent {
-                                location: pointer_location,
-                                serial: SCOUNTER.next_serial(),
-                                time: self.clock.now().as_millis(),
-                            },
-                        );
-                        pointer.frame(self);
-                        self.backend_data.reset_buffers(&output);
-                    }
-                }
-                KeyAction::ScaleDown => {
-                    let pos = self.pointer.current_location().to_i32_round();
-                    let output = self
-                        .space
-                        .outputs()
-                        .find(|o| self.space.output_geometry(o).unwrap().contains(pos))
-                        .cloned();
-
-                    if let Some(output) = output {
-                        let (output_location, scale) = (
-                            self.space.output_geometry(&output).unwrap().loc,
-                            output.current_scale().fractional_scale(),
-                        );
-                        let new_scale = f64::max(1.0, scale - 0.25);
-                        output.change_current_state(None, None, Some(Scale::Fractional(new_scale)), None);
-
-                        let rescale = scale / new_scale;
-                        let output_location = output_location.to_f64();
-                        let mut pointer_output_location = self.pointer.current_location() - output_location;
-                        pointer_output_location.x *= rescale;
-                        pointer_output_location.y *= rescale;
-                        let pointer_location = output_location + pointer_output_location;
-
-                        crate::shell::fixup_positions(&mut self.space, pointer_location);
-                        let pointer = self.pointer.clone();
-                        let under = self.surface_under(pointer_location);
-                        pointer.motion(
-                            self,
-                            under,
-                            &MotionEvent {
-                                location: pointer_location,
-                                serial: SCOUNTER.next_serial(),
-                                time: self.clock.now().as_millis(),
-                            },
-                        );
-                        pointer.frame(self);
-                        self.backend_data.reset_buffers(&output);
-                    }
-                }
-                KeyAction::RotateOutput => {
-                    let pos = self.pointer.current_location().to_i32_round();
-                    let output = self
-                        .space
-                        .outputs()
-                        .find(|o| self.space.output_geometry(o).unwrap().contains(pos))
-                        .cloned();
-
-                    if let Some(output) = output {
-                        let current_transform = output.current_transform();
-                        let new_transform = match current_transform {
-                            Transform::Normal => Transform::_90,
-                            Transform::_90 => Transform::_180,
-                            Transform::_180 => Transform::_270,
-                            Transform::_270 => Transform::Flipped,
-                            Transform::Flipped => Transform::Flipped90,
-                            Transform::Flipped90 => Transform::Flipped180,
-                            Transform::Flipped180 => Transform::Flipped270,
-                            Transform::Flipped270 => Transform::Normal,
-                        };
-                        output.change_current_state(None, Some(new_transform), None, None);
-                        crate::shell::fixup_positions(&mut self.space, self.pointer.current_location());
-                        self.backend_data.reset_buffers(&output);
-                    }
-                }
-                KeyAction::ToggleTint => {
-                    let mut debug_flags = self.backend_data.debug_flags();
-                    debug_flags.toggle(DebugFlags::TINT);
-                    self.backend_data.set_debug_flags(debug_flags);
-                }
-
-                action => match action {
-                    KeyAction::None
-                    | KeyAction::Quit
-                    | KeyAction::Run(_)
-                    | KeyAction::TogglePreview
-                    | KeyAction::ToggleDecorations => self.process_common_key_action(action),
-
-                    _ => unreachable!(),
-                },
-            },
+            }
             InputEvent::PointerMotion { event, .. } => self.on_pointer_move::<B>(dh, event),
             InputEvent::PointerMotionAbsolute { event, .. } => self.on_pointer_move_absolute::<B>(dh, event),
             InputEvent::PointerButton { event, .. } => self.on_pointer_button::<B>(event),
@@ -1362,84 +958,5 @@ impl HearthState<UdevData> {
         } else {
             (clamped_x, pos_y).into()
         }
-    }
-}
-
-/// Possible results of a keyboard action
-#[allow(dead_code)] // some of these are only read if udev is enabled
-#[derive(Debug)]
-enum KeyAction {
-    /// Quit the compositor
-    Quit,
-    /// Trigger a vt-switch
-    VtSwitch(i32),
-    /// run a command
-    Run(String),
-    /// Switch the current screen
-    Screen(usize),
-    ScaleUp,
-    ScaleDown,
-    TogglePreview,
-    RotateOutput,
-    ToggleTint,
-    ToggleDecorations,
-    /// Hearth's: Mantel's shortcuts from rc.xml (keybinds.rs) and switching consoles
-    Hearth(Vec<crate::keybinds::Action>),
-    /// Do nothing more
-    None,
-}
-
-/// Hearth's shortcuts: switching consoles (always), then Mantel's from rc.xml. Anvil's own (quit, weston-terminal,
-/// scale, rotate...) aren't used: Super+Q closes a window in Hearth, and nothing ends the compositor but the session.
-fn hearth_shortcut(
-    keymap: &crate::keybinds::Keymap,
-    modifiers: ModifiersState,
-    raw: Keysym,
-    modified: Keysym,
-) -> Option<KeyAction> {
-    if let Some(a) = crate::keybinds::builtin(modified) {
-        return Some(KeyAction::Hearth(vec![a]));
-    }
-    if crate::keybinds::leave_key(crate::keybinds::Mods::of(&modifiers), raw)
-        || crate::keybinds::leave_key(crate::keybinds::Mods::of(&modifiers), modified)
-    {
-        return Some(KeyAction::Hearth(vec![crate::keybinds::Action::LeaveForKwin]));
-    }
-    keymap
-        .find(crate::keybinds::Mods::of(&modifiers), raw, false)
-        .map(|b| KeyAction::Hearth(b.actions.clone()))
-}
-
-#[allow(dead_code)]
-fn process_keyboard_shortcut(modifiers: ModifiersState, keysym: Keysym) -> Option<KeyAction> {
-    if modifiers.ctrl && modifiers.alt && keysym == Keysym::BackSpace || modifiers.logo && keysym == Keysym::q
-    {
-        // ctrl+alt+backspace = quit
-        // logo + q = quit
-        Some(KeyAction::Quit)
-    } else if (xkb::KEY_XF86Switch_VT_1..=xkb::KEY_XF86Switch_VT_12).contains(&keysym.raw()) {
-        // VTSwitch
-        Some(KeyAction::VtSwitch(
-            (keysym.raw() - xkb::KEY_XF86Switch_VT_1 + 1) as i32,
-        ))
-    } else if modifiers.logo && keysym == Keysym::Return {
-        // run terminal
-        Some(KeyAction::Run("weston-terminal".into()))
-    } else if modifiers.logo && (xkb::KEY_1..=xkb::KEY_9).contains(&keysym.raw()) {
-        Some(KeyAction::Screen((keysym.raw() - xkb::KEY_1) as usize))
-    } else if modifiers.logo && modifiers.shift && keysym == Keysym::M {
-        Some(KeyAction::ScaleDown)
-    } else if modifiers.logo && modifiers.shift && keysym == Keysym::P {
-        Some(KeyAction::ScaleUp)
-    } else if modifiers.logo && modifiers.shift && keysym == Keysym::W {
-        Some(KeyAction::TogglePreview)
-    } else if modifiers.logo && modifiers.shift && keysym == Keysym::R {
-        Some(KeyAction::RotateOutput)
-    } else if modifiers.logo && modifiers.shift && keysym == Keysym::T {
-        Some(KeyAction::ToggleTint)
-    } else if modifiers.logo && modifiers.shift && keysym == Keysym::D {
-        Some(KeyAction::ToggleDecorations)
-    } else {
-        None
     }
 }

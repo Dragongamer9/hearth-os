@@ -27,13 +27,29 @@ use smithay::{
     wayland::{compositor::SurfaceData as WlSurfaceData, dmabuf::DmabufFeedback, seat::WaylandFocus},
 };
 
-use super::ssd::{edge_at, BORDER, HEADER_BAR_HEIGHT};
+use super::ssd::{edge_at, Extents, BORDER};
 use crate::{focus::PointerFocusTarget, state::Backend, HearthState};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowElement(pub Window);
 
 impl WindowElement {
+    /// How far the frame reaches past the app now.
+    pub fn extents(&self) -> Extents {
+        let framed = self.decoration_state().is_ssd;
+        let (look, max) = {
+            let d = crate::wm::data(self);
+            (d.decorations, d.max == crate::actions::Axes::BOTH)
+        };
+        super::ssd::extents(framed, look, max)
+    }
+
+    /// Whether a point (from the frame's corner) is on the app, not on its frame.
+    fn inside(&self, p: Point<f64, Logical>) -> bool {
+        let (e, size) = (self.extents(), SpaceElement::geometry(&self.0).size);
+        p.x >= e.left as f64 && p.y >= e.top as f64 && p.x < (e.left + size.w) as f64 && p.y < (e.top + size.h) as f64
+    }
+
     pub fn surface_under(
         &self,
         location: Point<f64, Logical>,
@@ -46,15 +62,11 @@ impl WindowElement {
                 return Some((PointerFocusTarget::SSD(SSD(self.clone())), Point::default()));
             }
         }
-        let state = self.decoration_state();
-        if state.is_ssd && location.y < HEADER_BAR_HEIGHT as f64 {
+        let e = self.extents();
+        if e != Extents::default() && !self.inside(location) {
             return Some((PointerFocusTarget::SSD(SSD(self.clone())), Point::default()));
         }
-        let offset = if state.is_ssd {
-            Point::from((0, HEADER_BAR_HEIGHT))
-        } else {
-            Point::default()
-        };
+        let offset = Point::from((e.left, e.top));
 
         let surface_under = self.0.surface_under(location - offset.to_f64(), window_type);
         let (under, loc) = match self.0.underlying_surface() {
@@ -418,16 +430,14 @@ impl<BackendData: Backend> TouchTarget<HearthState<BackendData>> for SSD {
 impl SpaceElement for WindowElement {
     fn geometry(&self) -> Rectangle<i32, Logical> {
         let mut geo = SpaceElement::geometry(&self.0);
-        if self.decoration_state().is_ssd {
-            geo.size.h += HEADER_BAR_HEIGHT;
-        }
+        let e = self.extents();
+        geo.size += (e.left + e.right, e.top + e.bottom).into();
         geo
     }
     fn bbox(&self) -> Rectangle<i32, Logical> {
         let mut bbox = SpaceElement::bbox(&self.0);
-        if self.decoration_state().is_ssd {
-            bbox.size.h += HEADER_BAR_HEIGHT;
-        }
+        let e = self.extents();
+        bbox.size += (e.left + e.right, e.top + e.bottom).into();
         if self.resizable_frame() {
             bbox.loc -= Point::from((BORDER, BORDER));
             bbox.size += (2 * BORDER, 2 * BORDER).into();
@@ -438,15 +448,13 @@ impl SpaceElement for WindowElement {
         if self.resizable_frame() && edge_at(SpaceElement::geometry(self), *point).is_some() {
             return true;
         }
-        if self.decoration_state().is_ssd {
-            point.y < HEADER_BAR_HEIGHT as f64
-                || SpaceElement::is_in_input_region(
-                    &self.0,
-                    &(*point - Point::from((0.0, HEADER_BAR_HEIGHT as f64))),
-                )
-        } else {
-            SpaceElement::is_in_input_region(&self.0, point)
+        let e = self.extents();
+        if e == Extents::default() {
+            return SpaceElement::is_in_input_region(&self.0, point);
         }
+        let size = SpaceElement::geometry(self).size.to_f64();
+        let on_frame = point.x >= 0.0 && point.y >= 0.0 && point.x < size.w && point.y < size.h && !self.inside(*point);
+        on_frame || SpaceElement::is_in_input_region(&self.0, &(*point - Point::from((e.left as f64, e.top as f64))))
     }
     fn z_index(&self) -> u8 {
         SpaceElement::z_index(&self.0)
@@ -500,26 +508,29 @@ where
     ) -> Vec<C> {
         let window_bbox = SpaceElement::bbox(&self.0);
 
-        if self.decoration_state().is_ssd && !window_bbox.is_empty() {
+        let e = self.extents();
+        if e != Extents::default() && !window_bbox.is_empty() {
             let window_geo = SpaceElement::geometry(&self.0);
             let (title, _) = crate::wm::title_and_app_id(self);
 
             let mut state = self.decoration_state();
-            let width = window_geo.size.w;
+            let full = (window_geo.size.w + e.left + e.right, window_geo.size.h + e.top + e.bottom);
             let active = state.active;
             let id = crate::wm::window_id(self);
-            state
-                .header_bar
-                .redraw(width.max(0) as u32, scale.x.ceil().max(1.0) as i32, active, &title, id);
-            let mut vec: Vec<WindowRenderElement<R>> = state.header_bar.render_elements(renderer, location, alpha);
-            // Firebox's game border (frames.rs), under everything else of the window.
-            let full = (width, window_geo.size.h + HEADER_BAR_HEIGHT);
-            let mut border: Vec<WindowRenderElement<R>> =
-                state.header_bar.border_elements(renderer, location, full, scale.x, alpha);
-            vec.append(&mut border);
+            let mut vec: Vec<WindowRenderElement<R>> = Vec::new();
+            if e.top > super::ssd::BORDER_WIDTH {
+                state
+                    .header_bar
+                    .redraw(full.0.max(0) as u32, scale.x.ceil().max(1.0) as i32, active, &title, id);
+                vec = state.header_bar.render_elements(renderer, location, alpha);
+            }
+            if e.left > 0 {
+                vec.append(&mut state.header_bar.border_elements(renderer, location, full, active, scale.x, alpha));
+            }
             drop(state);
 
-            location.y += (scale.y * HEADER_BAR_HEIGHT as f64) as i32;
+            location.x += (scale.x * e.left as f64).round() as i32;
+            location.y += (scale.y * e.top as f64).round() as i32;
 
             let window_elements: Vec<WindowRenderElement<R>> =
                 AsRenderElements::render_elements(&self.0, renderer, location, scale, alpha);

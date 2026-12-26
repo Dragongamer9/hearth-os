@@ -33,18 +33,6 @@ use super::{
     ResizeState, SurfaceData, TouchMoveSurfaceGrab, WindowElement,
 };
 
-#[derive(Debug, Default)]
-struct OldGeometry(RefCell<Option<Rectangle<i32, Logical>>>);
-impl OldGeometry {
-    pub fn save(&self, geo: Rectangle<i32, Logical>) {
-        *self.0.borrow_mut() = Some(geo);
-    }
-
-    pub fn restore(&self) -> Option<Rectangle<i32, Logical>> {
-        self.0.borrow_mut().take()
-    }
-}
-
 impl<BackendData: Backend> XWaylandShellHandler for HearthState<BackendData> {
     fn xwayland_shell_state(&mut self) -> &mut XWaylandShellState {
         &mut self.xwayland_shell_state
@@ -63,12 +51,9 @@ impl<BackendData: Backend> XwmHandler for HearthState<BackendData> {
         let _ = window.set_mapped(true);
         let window = WindowElement(Window::new_x11_window(window));
         place_new_window(&mut self.space, self.pointer.current_location(), &window, true);
-        let bbox = self.space.element_bbox(&window).unwrap();
-        let Some(xsurface) = window.0.x11_surface() else {
-            unreachable!()
-        };
-        let _ = xsurface.configure(Some(bbox));
-        window.set_ssd(!xsurface.is_decorated());
+        let framed = window.0.x11_surface().is_some_and(|x| !x.is_decorated());
+        window.set_ssd(framed);
+        self.window_opened(&window);
         // A new window gets the keyboard.
         let w = window.clone();
         self.handle.insert_idle(move |data| data.activate_window(&w));
@@ -90,6 +75,7 @@ impl<BackendData: Backend> XwmHandler for HearthState<BackendData> {
             self.space.unmap_elem(&elem)
         }
         self.minimized.retain(|m| m.window.0.x11_surface() != Some(&window));
+        self.elsewhere.retain(|m| m.window.0.x11_surface() != Some(&window));
         if !window.is_override_redirect() {
             window.set_mapped(false).unwrap();
         }
@@ -139,27 +125,14 @@ impl<BackendData: Backend> XwmHandler for HearthState<BackendData> {
     }
 
     fn maximize_request(&mut self, _xwm: XwmId, window: X11Surface) {
-        self.maximize_request_x11(&window);
+        if let Some(w) = self.x11_window(&window) {
+            self.maximize(&w, crate::actions::Axes::BOTH);
+        }
     }
 
     fn unmaximize_request(&mut self, _xwm: XwmId, window: X11Surface) {
-        let Some(elem) = self
-            .space
-            .elements()
-            .find(|e| matches!(e.0.x11_surface(), Some(w) if w == &window))
-            .cloned()
-        else {
-            return;
-        };
-
-        window.set_maximized(false).unwrap();
-        if let Some(old_geo) = window
-            .user_data()
-            .get::<OldGeometry>()
-            .and_then(|data| data.restore())
-        {
-            window.configure(old_geo).unwrap();
-            self.space.map_element(elem, old_geo.loc, false);
+        if let Some(w) = self.x11_window(&window) {
+            self.maximize(&w, crate::actions::Axes::NONE);
         }
     }
 
@@ -208,8 +181,9 @@ impl<BackendData: Backend> XwmHandler for HearthState<BackendData> {
             }) {
                 trace!("Unfullscreening: {:?}", elem);
                 output.user_data().get::<FullscreenSurface>().unwrap().clear();
-                window.configure(self.space.element_bbox(elem)).unwrap();
                 self.backend_data.reset_buffers(output);
+                let w = elem.clone();
+                self.handle.insert_idle(move |d| d.arrange_window(&w));
             }
         }
     }
@@ -322,110 +296,21 @@ impl<BackendData: Backend> XwmHandler for HearthState<BackendData> {
 }
 
 impl<BackendData: Backend> HearthState<BackendData> {
-    pub fn maximize_request_x11(&mut self, window: &X11Surface) {
-        let Some(elem) = self
-            .space
-            .elements()
-            .find(|e| matches!(e.0.x11_surface(), Some(w) if w == window))
-            .cloned()
-        else {
-            return;
-        };
-
-        let old_geo = self.space.element_bbox(&elem).unwrap();
-        let outputs_for_window = self.space.outputs_for_element(&elem);
-        let output = outputs_for_window
-            .first()
-            // The window hasn't been mapped yet, use the primary output instead
-            .or_else(|| self.space.outputs().next())
-            // Assumes that at least one output exists
-            .expect("No outputs found");
-        let geometry = self.space.output_geometry(output).unwrap();
-
-        window.set_maximized(true).unwrap();
-        window.configure(geometry).unwrap();
-        window.user_data().insert_if_missing(OldGeometry::default);
-        window.user_data().get::<OldGeometry>().unwrap().save(old_geo);
-        self.space.map_element(elem, geometry.loc, false);
+    fn x11_window(&self, window: &X11Surface) -> Option<WindowElement> {
+        self.every_window().into_iter().find(|e| e.0.x11_surface() == Some(window))
     }
 
     pub fn move_request_x11(&mut self, window: &X11Surface) {
-        if let Some(touch) = self.seat.get_touch() {
-            if let Some(start_data) = touch.grab_start_data() {
-                let element = self
-                    .space
-                    .elements()
-                    .find(|e| matches!(e.0.x11_surface(), Some(w) if w == window));
-
-                if let Some(element) = element {
-                    let mut initial_window_location = self.space.element_location(element).unwrap();
-
-                    // If surface is maximized then unmaximize it
-                    if window.is_maximized() {
-                        window.set_maximized(false).unwrap();
-                        let pos = start_data.location;
-                        initial_window_location = (pos.x as i32, pos.y as i32).into();
-                        if let Some(old_geo) = window
-                            .user_data()
-                            .get::<OldGeometry>()
-                            .and_then(|data| data.restore())
-                        {
-                            window
-                                .configure(Rectangle::new(initial_window_location, old_geo.size))
-                                .unwrap();
-                        }
-                    }
-
-                    let grab = TouchMoveSurfaceGrab {
-                        start_data,
-                        window: element.clone(),
-                        initial_window_location,
-                    };
-
-                    touch.set_grab(self, grab, SERIAL_COUNTER.next_serial());
-                    return;
-                }
-            }
-        }
-
-        // luckily anvil only supports one seat anyway...
-        let Some(start_data) = self.pointer.grab_start_data() else {
+        let Some(w) = self.x11_window(window) else { return };
+        let initial_window_location = self.space.element_location(&w).unwrap_or_default();
+        let serial = SERIAL_COUNTER.next_serial();
+        if let Some((touch, start_data)) = self.seat.get_touch().and_then(|t| t.grab_start_data().map(|d| (t, d))) {
+            touch.set_grab(self, TouchMoveSurfaceGrab { start_data, window: w, initial_window_location }, serial);
             return;
-        };
-
-        let Some(element) = self
-            .space
-            .elements()
-            .find(|e| matches!(e.0.x11_surface(), Some(w) if w == window))
-        else {
-            return;
-        };
-
-        let mut initial_window_location = self.space.element_location(element).unwrap();
-
-        // If surface is maximized then unmaximize it
-        if window.is_maximized() {
-            window.set_maximized(false).unwrap();
-            let pos = self.pointer.current_location();
-            initial_window_location = (pos.x as i32, pos.y as i32).into();
-            if let Some(old_geo) = window
-                .user_data()
-                .get::<OldGeometry>()
-                .and_then(|data| data.restore())
-            {
-                window
-                    .configure(Rectangle::new(initial_window_location, old_geo.size))
-                    .unwrap();
-            }
         }
-
-        let grab = PointerMoveSurfaceGrab {
-            start_data,
-            window: element.clone(),
-            initial_window_location,
-        };
-
         let pointer = self.pointer.clone();
-        pointer.set_grab(self, grab, SERIAL_COUNTER.next_serial(), Focus::Clear);
+        let Some(start_data) = pointer.grab_start_data() else { return };
+        let grab = PointerMoveSurfaceGrab { start_data, window: w, initial_window_location, begun: false };
+        pointer.set_grab(self, grab, serial, Focus::Clear);
     }
 }

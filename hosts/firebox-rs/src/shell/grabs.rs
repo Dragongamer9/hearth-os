@@ -28,6 +28,8 @@ pub struct PointerMoveSurfaceGrab<BackendData: Backend + 'static> {
     pub start_data: PointerGrabStartData<HearthState<BackendData>>,
     pub window: WindowElement,
     pub initial_window_location: Point<i32, Logical>,
+    /// The first movement only begins the drag; the window follows from the next one, as on today's Firebox.
+    pub begun: bool,
 }
 
 impl<BackendData: Backend> PointerGrab<HearthState<BackendData>> for PointerMoveSurfaceGrab<BackendData> {
@@ -41,11 +43,10 @@ impl<BackendData: Backend> PointerGrab<HearthState<BackendData>> for PointerMove
         // While the grab is active, no client has pointer focus
         handle.motion(data, None, event);
 
-        let delta = event.location - self.start_data.location;
-        let new_location = self.initial_window_location.to_f64() + delta;
-
-        data.space
-            .map_element(self.window.clone(), new_location.to_i32_round(), true);
+        if !std::mem::replace(&mut self.begun, true) || !self.window.alive() {
+            return;
+        }
+        data.drag_window(&self.window, self.start_data.location, &mut self.initial_window_location, event.location);
     }
 
     fn relative_motion(
@@ -71,9 +72,7 @@ impl<BackendData: Backend> PointerGrab<HearthState<BackendData>> for PointerMove
             handle.unset_grab(self, data, event.serial, event.time, true);
             // Let go at a screen's edge: half the screen (left, right) or all of it (top).
             if self.window.alive() {
-                if let Some((edge, output)) = data.snap_edge_at(at) {
-                    data.snap_window(&self.window, edge, Some(output));
-                }
+                data.drop_window(&self.window, at);
             }
         }
     }
@@ -275,23 +274,17 @@ impl<BackendData: Backend> TouchGrab<HearthState<BackendData>> for TouchMoveSurf
     fn unset(&mut self, _data: &mut HearthState<BackendData>) {}
 }
 
-/// A window's size while resizing counts Hearth's title bar; the app is told the size without it.
+/// A window's size while resizing counts its frame; the app is told the size without it.
 fn client_size(w: &WindowElement, s: Size<i32, Logical>) -> Size<i32, Logical> {
-    if w.decoration_state().is_ssd {
-        (s.w, (s.h - super::ssd::HEADER_BAR_HEIGHT).max(1)).into()
-    } else {
-        s
-    }
+    let e = w.extents();
+    ((s.w - e.left - e.right).max(1), (s.h - e.top - e.bottom).max(1)).into()
 }
 
-/// Where an X11 window's own part goes (under Hearth's title bar, when it has one).
+/// Where an X11 window's own part goes (inside its frame, when it has one).
 #[cfg(feature = "xwayland")]
 fn x11_rect(w: &WindowElement, loc: Point<i32, Logical>, s: Size<i32, Logical>) -> Rectangle<i32, Logical> {
-    if w.decoration_state().is_ssd {
-        Rectangle::new(loc + Point::from((0, super::ssd::HEADER_BAR_HEIGHT)), client_size(w, s))
-    } else {
-        Rectangle::new(loc, s)
-    }
+    let e = w.extents();
+    Rectangle::new(loc + Point::from((e.left, e.top)), client_size(w, s))
 }
 
 bitflags::bitflags! {
