@@ -260,6 +260,23 @@ class Fit(unittest.TestCase):
         for k in ('power.plugged', 'power.unplugged'):
             self.assertIn('hearth-hwset plug', plug('{"%s": "balanced"}' % k))
 
+    def test_a_changed_charger_rule_reaches_pcs_that_have_the_old_one(self):
+        """The Store offers the sign-in package again only when hearth-machine-fit differs (signin_live.rs), so the rule's
+        fix alone would have stayed in the Store (Dec 26, 2026)."""
+        import hashlib
+        path = ROOT / 'os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules'
+        self.assertIn("PLUG_SHA256 = '%s'" % hashlib.sha256(path.read_bytes()).hexdigest(), FIT.read_text())
+        lib = self.r / 'lib'
+        lib.mkdir()
+        shutil.copy(FIT, lib / 'hearth-machine-fit')
+        shutil.copy(path, lib)
+        self.pc()
+        # A Hearth OS that came with the rule no shell could read: the new one goes over it.
+        self.put('usr/lib/udev/rules.d/70-hearth-power-plug.rules', 'RUN+="/bin/sh -c \'grep -qsE power[.](un)?plugged x && exec systemd-run y\'"\n')
+        env = {**os.environ, 'HEARTH_FIT_ROOT': str(self.r), 'HEARTH_FIT_SYSTEMCTL': str(self.ctl)}
+        subprocess.run([sys.executable, '-I', str(lib / 'hearth-machine-fit'), 'apply'], check=True, capture_output=True, env=env)
+        self.assertEqual((self.r / 'etc/udev/rules.d/70-hearth-power-plug.rules').read_text(), path.read_text())
+
     def test_a_charger_that_crashes_linux_is_kept_out_until_linux_is_fixed(self):
         """CVE-2026-99581 on an HP Chromebook with Linux 7.3.4 (Dec 24, 2026): a hard freeze at every plug."""
         conf = self.r / 'etc/modprobe.d/hearth-chromebook-charger.conf'
