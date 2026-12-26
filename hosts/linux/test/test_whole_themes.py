@@ -84,6 +84,14 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
         for x in extra:
             self.assertIn('case "%s": close()' % x, quick, 'red flag 17: it does something')
 
+    def test_every_icon_it_names_is_there(self):
+        have = (D / 'shell/icon-data.js').read_text()
+        names = re.findall(r'icon: "([\w-]+)"', (D / 'shell/quick-themes.js').read_text())
+        for f in ('QuickThemed.qml', 'SetThemes.qml'):
+            names += re.findall(r'(?:name|icon): "([\w-]+)"', (D / 'shell' / f).read_text())
+        for n in names:
+            self.assertIn('"%s"' % n, have, n)
+
     def test_both_settings_apps_have_the_page(self):
         ui = D.parents[1] / 'hearth-ui/apps/settings/src'
         self.assertIn('id: "themes", cat: "pers"', (ui / 'pages_list.rs').read_text())

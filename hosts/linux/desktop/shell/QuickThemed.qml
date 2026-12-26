@@ -109,7 +109,7 @@ Item {
         Text { visible: th.kde; Layout.preferredWidth: 42; text: th.q.stateOf(sr.cid).why ? "—" : Math.round((sr.cid === "volume" ? (th.q.audio ? th.q.audio.volume * 100 : 0) : th.q.brightness)) + "%"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
         Icon {   // its list: which speakers, the screen's page
             visible: th.win && sr.cid === "volume" || th.gnome && sr.cid === "volume"
-            name: "chevr"; size: 15; color: Theme.text
+            name: "chev"; size: 15; color: Theme.text
             MouseArea { anchors { fill: parent; margins: -8 } cursorShape: Qt.PointingHandCursor; onClicked: th.q.list(sr.cid) }
         }
     }
@@ -182,7 +182,7 @@ Item {
             visible: gp.more
             anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 40
             Rectangle { width: 1; height: parent.height; color: Qt.rgba(0, 0, 0, 0.2) }
-            Icon { anchors.centerIn: parent; name: "chevr"; size: 15; color: gp.ink }
+            Icon { anchors.centerIn: parent; name: "chev"; size: 15; color: gp.ink }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: th.q.list(gp.cid) }
         }
         Ring { cid: gp.cid }

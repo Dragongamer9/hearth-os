@@ -13,7 +13,7 @@ var SETS = {
 // Buttons a theme has that aren't in quick.js's gallery.
 var EXTRA = {
     access: { name: "Accessibility", icon: "access", page: "accessibility" },
-    clipboard: { name: "Clipboard", icon: "copy", page: "" },
+    clipboard: { name: "Clipboard", icon: "clipboard", page: "" },
     printers: { name: "Printers", icon: "printer", page: "printers" }
 };
 function setOf(theme) { return SETS[theme] || SETS.windows11; }
