@@ -565,15 +565,22 @@ pub fn write_preset(device: &str, preset: &str, maps: Vec<Value>, kept: &[Value]
     hearth_ui::settings_file::write_bytes(&p, &bytes, is_array).map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Input Remapper reads nobody's presets before its config.json is there, which only its own window made: without it every start was refused,
-/// and its control said "Done" all the same. Made once, as its window does; one that's there is never touched.
+/// The names of keys (X's: "Return", "Shift_L") and their numbers, where they are on a US keyboard.
+const KEYS: &str = include_str!("../keys.json");
+
+/// What Input Remapper's own window makes the first time it's opened, and its service needs. config.json: without it every start was refused,
+/// and its control said "Done" all the same. xmodmap.json: without it no key had a name, so nothing typed anything. Made once; what's there
+/// is never touched.
 fn known_to_the_service() -> Result<(), String> {
-    let f = ir_dir().join("config.json");
-    if std::fs::symlink_metadata(&f).is_ok() {
-        return Ok(());
-    }
     std::fs::create_dir_all(ir_dir()).map_err(|e| e.to_string())?;
-    hearth_ui::settings_file::write_json(&f, &serde_json::json!({"version": "2.1.1", "autoload": {}})).map(|_| ()).map_err(|e| e.to_string())
+    let keys: Value = serde_json::from_str(KEYS).map_err(|e| e.to_string())?;
+    for (name, v) in [("config.json", json!({"version": "2.1.1", "autoload": {}})), ("xmodmap.json", keys)] {
+        let f = ir_dir().join(name);
+        if std::fs::symlink_metadata(&f).is_err() {
+            hearth_ui::settings_file::write_json(&f, &v).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 /// Input Remapper's own keystroke time (its config.json, macros.keystroke_sleep_ms; 10 ms when it isn't set).
@@ -749,6 +756,10 @@ mod tests {
         known_to_the_service().unwrap();
         let conf = dir.join("input-remapper-2/config.json");
         assert!(serde_json::from_slice::<Value>(&std::fs::read(&conf).unwrap()).unwrap()["version"].is_string());
+        let keys: Value = serde_json::from_slice(&std::fs::read(dir.join("input-remapper-2/xmodmap.json")).unwrap()).unwrap();
+        for k in ["Return", "Shift_L", "Control_L", "F12", "a", "1", "slash", "space", "BackSpace", "Super_L"] {
+            assert!(keys[k].is_u64(), "{k} has a number");
+        }
         std::fs::write(&conf, "{\"macros\": {\"keystroke_sleep_ms\": 20}}").unwrap();
         known_to_the_service().unwrap();
         assert_eq!(keystroke_ms(), 20);

@@ -24,6 +24,7 @@ done
 # Only root may answer to its name (its own file lets any program do that). It isn't started by a device or a sign-in: Hearth Remap does it.
 sed 's#<allow own="inputremapper.Control"/>##; s#<policy context="default">#<policy user="root"><allow own="inputremapper.Control"/></policy>\n  <policy context="default">#' "$rw/src/data/inputremapper.Control.conf" > "$root/usr/share/dbus-1/system.d/inputremapper.Control.conf"
 printf '[Unit]\nDescription=Input Remapper, for Hearth Remap\nAfter=dbus.service\n\n[Service]\nType=dbus\nBusName=inputremapper.Control\nExecStart=/usr/bin/input-remapper-service\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=multi-user.target\n' > "$root/usr/lib/systemd/system/input-remapper.service"
+mkdir -p "$root/usr/share/hearth/checks"; cp "$here/../../hosts/hearth-ui/apps/remap/keys.json" "$root/usr/share/hearth/checks/remap-keys.json"
 pr_size "Input Remapper"
 # --- mice
 pr_bin ratbagd; cp -a "$sys"/usr/lib/libunistring.so.* "$root/usr/lib/"; cp -a "$sys/usr/share/libratbag" "$root/usr/share/"

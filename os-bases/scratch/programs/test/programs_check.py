@@ -531,6 +531,7 @@ def buttons():
     # as Hearth Remap writes it (hosts/hearth-ui/apps/remap/src/ir.rs)
     json.dump([{'input_combination': [{'type': 1, 'code': e.BTN_SOUTH}], 'target_uinput': 'keyboard', 'output_symbol': 'Return', 'mapping_type': 'key_macro'}], open(conf + '/presets/Pretend Pad/Desktop.json', 'w'))
     json.dump({'version': '2.1.1', 'autoload': {}}, open(conf + '/config.json', 'w'))
+    shutil.copy('/usr/share/hearth/checks/remap-keys.json', conf + '/xmodmap.json')
     run(['chown', '-R', '1000:1000', '/home/hearth'])
     if up:
         code, out = person('input-remapper-control --command start --device "Pretend Pad" --preset Desktop')
@@ -555,11 +556,66 @@ def buttons():
     run(['pkill', 'ratbagd'])
 
 
+def bring():
+    """Import: a Windows drive and a second one, as pretend drives; copied from the first, moved from the second."""
+    def drive(name, size, make, kind):
+        img = T + '/' + name + '.img'
+        said = run(['truncate', '-s', size, img])[1] + run(make + [img])[1]
+        dev = run(['losetup', '-f', '--show', img])[1].strip()
+        at = T + '/' + name
+        os.makedirs(at)
+        said += run(['mount', '-t', kind, dev, at])[1]
+        return dev, at, said
+
+    def steam(at, appid, name):
+        os.makedirs(at + '/steamapps/common/' + name)
+        with open(at + '/steamapps/common/' + name + '/game.bin', 'wb') as f:
+            f.write(os.urandom(300000))
+        with open(at + '/steamapps/appmanifest_%s.acf' % appid, 'w') as f:
+            f.write('"AppState"\n{\n\t"appid"\t\t"%s"\n\t"name"\t\t"%s"\n\t"StateFlags"\t\t"4"\n\t"installdir"\t\t"%s"\n\t"SizeOnDisk"\t\t"300000"\n}\n' % (appid, name, name))
+    win, at, said = drive('win', '4G', ['mkfs.ntfs', '-F', '-Q', '-q', '-L', 'Windows'], 'ntfs3')
+    games, at2, more_said = drive('games', '600M', ['mkfs.ext4', '-q', '-L', 'GAMES'], 'ext4')
+    os.makedirs(at + '/Windows/System32')
+    os.makedirs(at + '/Users/sam/Documents')
+    with open(at + '/Users/sam/Documents/letter.txt', 'w') as f:
+        f.write('dear reader')
+    steam(at + '/Program Files (x86)/Steam', '1145360', 'Hades')
+    steam(at2 + '/SteamLibrary', '620', 'Portal 2')
+    original = open(at2 + '/SteamLibrary/steamapps/common/Portal 2/game.bin', 'rb').read()
+    run(['sync'])
+    run(['umount', at])
+    run(['umount', at2])
+    admin = lambda what, **k: run(['hearth-admin' if shutil.which('hearth-admin') else ADMIN + 'hearth-admin', what], env={'PKEXEC_UID': '1000'}, timeout=150, **k)
+    code, out = admin('import-scan')
+    found = {d['dev']: d for d in last(out).get('drives', [])}
+    w, g = found.get(win, {}), found.get(games, {})
+    check("Import finds Windows' games and files, and another drive's games", [x['name'] for x in w.get('steam', [])] == ['Hades'] and any(x['name'] == 'Documents' for x in w.get('files', [])) and [x['name'] for x in g.get('steam', [])] == ['Portal 2'], said + more_said + out[-900:])
+    if w and g:
+        keys = [x['key'] for x in w['steam']] + [x['key'] for x in w['files'] if x['name'] == 'Documents']
+        code, out = admin('import-run', input=json.dumps({'mode': 'copy', 'items': keys, 'root': '/home/hearth/Games'}) + '\n')
+        r = last(out)
+        copy = run(['find', '/home/hearth', '-name', 'letter.txt', '-path', '*Imported from*'])[1].strip()
+        mine = run(['find', '/home/hearth', '/data/games', '-name', 'game.bin', '-user', '1000'])[1]
+        check('copied: they are yours, and Steam gets its game', len(r.get('done', [])) == 2 and not r.get('failed') and copy and open(copy).read() == 'dear reader' and '/Hades/' in mine, out[-900:] + mine)
+        code, out = admin('import-run', input=json.dumps({'mode': 'move', 'items': [x['key'] for x in g['steam']], 'root': '/home/hearth/Games'}) + '\n')
+        r = last(out)
+        mine = run(['find', '/home/hearth', '/data/games', '-path', '*Portal 2/game.bin'])[1].strip().splitlines()
+        run(['mount', '-o', 'ro', games, at2])
+        check('moved: the same file, and gone from the other drive', len(r.get('moved', [])) == 1 and mine and open(mine[0], 'rb').read() == original and not os.path.exists(at2 + '/SteamLibrary/steamapps/common/Portal 2'), out[-900:])
+        run(['umount', at2])
+        run(['mount', '-t', 'ntfs3', '-o', 'ro', win, at])
+        check("Windows' own drive is as it was", os.path.exists(at + '/Users/sam/Documents/letter.txt') and os.path.exists(at + '/Program Files (x86)/Steam/steamapps/common/Hades/game.bin'))
+        run(['umount', at])
+    admin('import-unmount')
+    for d in (win, games):
+        run(['losetup', '-d', d])
+
+
 def main():
     shutil.rmtree(T, ignore_errors=True)
     os.makedirs(T)
     os.chmod(T, 0o755)
-    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons):
+    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons, bring):
         begun = time.time()
         try:
             part()
