@@ -19,7 +19,7 @@ PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(12))
 ME = 'chris'
 SLOW = 1.5      # seconds the desktop may take to answer while something is plugged in or out
 GROWS = 4.0     # MB a round everything together may grow, once it has settled
-WATCHED = ('quickshell', 'firebox', 'hearth-init', 'hearth-sys', 'hearth-devices', 'hearth-drives', 'udevd', 'NetworkManager', 'bluetoothd', 'pipewire', 'wireplumber', 'upowerd', 'elogind')
+WATCHED = ('quickshell', 'firebox', 'init', 'hearth-sys', 'hearth-devices', 'hearth-drives', 'udevd', 'NetworkManager', 'bluetoothd', 'pipewire', 'wireplumber', 'upowerd', 'elogind')
 
 pc = Pc('soak', ['-global', 'ICH9-LPC.disable_s3=0', '-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + VARS,
                  '-device', 'qemu-xhci,id=xhci', '-audiodev', 'none,id=usbsnd'], [DISK], memory=6144)
@@ -83,6 +83,17 @@ def sizes():
     return v
 
 
+def seen(what):
+    """Something is really on the screen; when not, what the window manager and the kernel say about it."""
+    if check('%s: the desktop can be seen' % what, pc.picture('soak-look') > 8):
+        return True
+    out = pc.run(as_me('wlr-randr') + "; for f in /sys/class/drm/card*-*; do echo \"$f $(cat $f/status) $(cat $f/enabled) $(cat $f/dpms)\"; done; mount -t debugfs none /sys/kernel/debug 2>/dev/null; grep -hE 'crtc|enable|active|fb=|connector' /sys/kernel/debug/dri/*/state | head -30; tail -15 /home/%s/.local/share/nimbus/firebox.log" % ME)[0]
+    say('SCREEN ' + ' | '.join(out.split('\n'))[:1800])
+    pc.run(as_me('grim -t ppm /tmp/g.ppm'))
+    say('SCREEN what the window manager itself has: %s' % pc.run('ls -l /tmp/g.ppm; rm -f /tmp/g.ppm')[0])
+    return False
+
+
 def slope(y):
     """How much a round, by the line that fits best."""
     n = len(y)
@@ -135,6 +146,9 @@ for n in range(1, ROUNDS + 1):
         pc.key('ret')
         time.sleep(2)
 
+    if n in (1, 2):
+        seen('round %d, awake again' % n)
+
     # ---- the charger, six times, and the battery nearly empty in between
     def plug():
         for on in ('off', 'on') * 3:
@@ -170,8 +184,13 @@ for n in range(1, ROUNDS + 1):
     pc.run('echo off > %s/status; sleep 2; echo on > %s/status; sleep 1; echo detect > %s/status' % (screen, screen, screen))
     time.sleep(4)
     worst = max(worst, answers('round %d, after the screen went and came' % n, 2))
-    if n % 3 == 0:
-        check('round %d: the desktop can be seen' % n, pc.picture('soak-look') > 8)
+    if n in (1, 2) or n % 3 == 0:
+        if not seen('round %d, the screen unplugged and back' % n):
+            # what a person does then: the mouse, a key; and the screen's cable once more
+            pc.key('shift')
+            pc.monitor('mouse_move 100 100')
+            time.sleep(3)
+            seen('round %d, after a key' % n)
 
     # ---- signing out and in; Game Mode asked for (there's no Steam: the desktop has to come back)
     if n % 4 == 2:
@@ -207,7 +226,8 @@ if check('enough rounds to tell whether it grows', len(late) >= 4, len(kept)):
     say('everything together: %+.1f MB a round' % g)
     check('memory doesn\'t keep growing', g < GROWS, [round(k['all'][0]) for k in late])
     # (signing out ends most of these and starts them anew: only what goes on for all the rounds is held against its own past)
-    for name in ('hearth-init', 'hearth-sys', 'hearth-devices', 'hearth-drives', 'udevd', 'NetworkManager', 'bluetoothd', 'upowerd', 'elogind'):
+    check('hearth-init itself is among what was looked at', all('init' in k for k in late))
+    for name in ('init', 'hearth-sys', 'hearth-devices', 'hearth-drives', 'udevd', 'NetworkManager', 'bluetoothd', 'upowerd', 'elogind'):
         rows = [k[name] for k in late if name in k]
         if len(rows) >= 4:
             m, f = slope([r[0] for r in rows]), slope([r[1] for r in rows])

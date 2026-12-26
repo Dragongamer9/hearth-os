@@ -12,7 +12,7 @@ jobs:
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 170
-    strategy: { fail-fast: false, matrix: { test: [76-logs-on-the-stick] } }
+    strategy: { fail-fast: false, matrix: { test: [78-soak] } }
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
@@ -34,11 +34,13 @@ jobs:
           sudo install -Dm644 tp/test_power.ko "$r/lib/modules/$rel/extra/test_power.ko"; echo 'extra/test_power.ko:' | sudo tee -a "$r/lib/modules/$rel/modules.dep" >/dev/null
           (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; df -h . | tail -1
       - name: In virtual PCs
+        env: { SOAK_ROUNDS: '6' }
         run: |
           n=${{ matrix.test }}
           if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-900)"; else touch failed; cat "$n.log"; grep -E 'WRONG|FAILED|NO DRIVER' "$n.log" | cut -c1-900 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; grep -aE -A14 'Directory for|bytes, beginning' "$n.log" | cat -v | cut -c1-300 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, the log::/"; echo; tail -45 "$n.log" | cat -v | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
+          grep -aE 'SCREEN|can be seen|a round|in MB' "$n.log" | cat -v | cut -c1-1900 | head -14 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=The screen::/"; echo
           grep -E '^\[ *[0-9]+ s\]' "$n.log" | grep -v picture | cut -c1-420 | tail -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo; [ ! -e failed ]
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-later-${{ matrix.test }}", path: "*.log\n*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 4)
+# (tried again by changing this number: 5)
