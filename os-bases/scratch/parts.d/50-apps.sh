@@ -84,6 +84,11 @@ while read -r b dir p k start; do
     [ -e "$s/theme/palettes.json" ] || install -Dm644 "$ap_repo/hosts/linux/desktop/theme/palettes.json" "$s/theme/palettes.json"
     ap_in+=("$b"); continue
   fi
+  if [ "$start" = nimbus ]; then
+    install -Dm755 "$ap_kept/$b" "$root/usr/lib/nimbus/nimbus"
+    printf '#!/bin/sh\n# Hearth'"'"'s own app: the Hearth Store'"'"'s newer copy when one is installed (hearth-part), else the built-in one.\n[ -n "$HOME" ] && [ -e "$HOME/.local/share/hearth/parts/hearth-game-mode/part.json" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run hearth-game-mode /usr/lib/nimbus/nimbus "$@"\nexec /usr/lib/nimbus/nimbus "$@"\n' > "$root/bin/nimbus"
+    chmod 755 "$root/bin/nimbus"; ap_in+=("nimbus"); echo "nimbus $k" >> "$root/usr/share/hearth/checks/apps.txt"; continue
+  fi
   rm -f "$root/bin/$b"
   if [ "$start" = part ]; then
     install -m755 "$ap_kept/$b" "$root/usr/libexec/hearth/apps/$b"

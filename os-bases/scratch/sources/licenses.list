@@ -234,7 +234,7 @@ playerctl LGPL-3.0-or-later
 polkit LGPL-2.0-or-later
 poppler GPL-2.0-only OR GPL-3.0-only
 procps-ng GPL-2.0-or-later AND LGPL-2.0-or-later
-proton-ge BSD-3-Clause AND LGPL-2.1-or-later AND LicenseRef-Proton-parts | **
+proton-ge BSD-3-Clause AND LGPL-2.1-or-later AND LicenseRef-Proton-parts | **,https://raw.githubusercontent.com/wine-mirror/wine/wine-10.0/COPYING.LIB
 pydantic MIT
 pydbus LGPL-2.1-or-later | https://raw.githubusercontent.com/LEW21/pydbus/v0.6.0/LICENSE
 pygments BSD-2-Clause

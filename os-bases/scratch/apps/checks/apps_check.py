@@ -394,7 +394,8 @@ class Desk:
 NO_WINDOW = {'hearth-pad-host': 'follows the controller', 'hearth-g15': 'the keyboard\'s service', 'hearth-layout': 'a command', 'hearth-gamma': 'a command',
              'hearth-link': 'a service', 'hearthfetch': 'a command', 'hearth-win': 'a command', 'hearth-files': 'a command',
              'hearth-file-chooser': 'asked for by the portal (checked there)', 'hearth-family-app': 'opens when someone wants to connect'}
-START = {'hearth-time': [['hearth-clock'], ['hearth-calendar'], ['hearth-notes'], ['hearth-weather']],
+START = {'nimbus': [['nimbus', '--windowed', '--page', 'import']],
+         'hearth-time': [['hearth-clock'], ['hearth-calendar'], ['hearth-notes'], ['hearth-weather']],
          'hearth-tools': [['hearth-tools', '--app', a] for a in ('disk-usage', 'system-info', 'logs', 'network', 'passwords', 'printers', 'welcome', 'benchmark')],
          'hearth-office': [['hearth-write'], ['hearth-sheets'], ['hearth-slides']]}
 
