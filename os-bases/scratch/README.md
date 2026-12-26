@@ -94,7 +94,8 @@ Opening the start menu says nothing about Hearth: Windows started from it, or th
 looks is **never written over**. A newer one goes beside it (`\hearth\boot\g1.efi`, with its size and CRC), and the first one starts it in its place: one try,
 kept once Hearth is on the screen, back to the one before when it's damaged, ends, hangs (the firmware's watchdog restarts the PC after a minute) or
 never gets there. Which one is in `\hearth\loader`, written the way `\hearth\state` is. It needs nothing of the firmware (no BootNext), so it's the same on a
-Chromebook. The price: the first one stays for good, so what it does is little and must stay right. `hearth-update boot FILE | back`, or the Store's part `hearth-boot`.
+Chromebook. A mistake inside hearth-boot counts as a failed start: the PC starts again only while there's something before it to go to, else it's
+turned off, so it never goes round for ever; and it says nothing through a console that refused a line. The price: the first one stays for good, so what it does is little and must stay right. `hearth-update boot FILE | back`, or the Store's part `hearth-boot`.
 
 **Before anything else runs** (`init/src/early.rs`): the data partition is checked and repaired (e2fsck) and opened, this start's
 updates go on top of the slot (overlay) and hearth-init starts again from there; then `/etc` with this PC's changes on top
