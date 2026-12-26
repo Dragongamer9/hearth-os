@@ -75,7 +75,12 @@ time.sleep(25)
 idle = pc.run('ps -eo rss=,comm=,args=')[0]
 extra = [x for x in idle.splitlines() if any(w in x for w in ('smbd', 'gvfsd-smb', 'gvfsd-network', 'wsdd', 'fprintd', 'hearth-handy', 'orca', 'espeak', 'share-name', 'gocryptfs', 'samba'))]
 check('nothing of the programs part runs on a desktop left alone', not extra, extra)
-say('what other parts brought along: ' + '; '.join(' '.join(x.split()[:2]) for x in idle.splitlines() if 'gvfs' in x or 'at-spi' in x))
+# Programs others start for themselves: each only once something asks for it (the accessibility bus with the screen reader, GVfs with
+# another PC's folder or a phone). Who asked is in the bus's own words.
+say('asked of the bus: ' + ' | '.join(x.split('Activating service ')[-1] for x in pc.run('grep -h "Activating service" /home/chris/.local/state/hearth/log/dbus.log')[0].splitlines()))
+waiting = [x for x in idle.splitlines() if any(w in x for w in ('gvfsd', 'at-spi'))]
+if not check("nor GVfs, nor the accessibility bus", not waiting, [' '.join(x.split()[1:4]) for x in waiting]):
+    say('what runs: ' + pc.run('ps -eo pid=,ppid=,args= --sort=pid | tail -70 | cut -c1-110')[0].replace('\n', ' | '))
 
 # What a new desktop asks once (the tour, which browser): put away first, or it would take what's typed below.
 time.sleep(45)
