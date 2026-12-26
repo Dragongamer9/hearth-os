@@ -1,0 +1,1 @@
+{"errors":[{"message":"Cannot query field \"Collection\" on type \"Query\".","locations":[{"line":1,"column":2}],"correlationId":"d6da6b50-011b-11f2-bf33-11cac2c30052","stack":null,"status":500}]}
