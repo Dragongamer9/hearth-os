@@ -161,7 +161,7 @@ PanelWindow {
         x: Math.max(8, Math.min(root.width - width - 8, root.px))
         y: Math.max(8, Math.min(root.height - height - 8, root.above ? root.py - height - 8 : root.py))
         radius: Theme.radius
-        color: Theme.glass
+        color: Theme.whole ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(0.95, Theme.glassAlpha)) : Theme.glass   // (a whole theme: over anything, still readable)
         border.color: Theme.line
         opacity: root.shown ? 1 : 0
         transform: GlassGrow { shown: root.shown; ox: Math.max(0, Math.min(card.width, root.px - card.x)); oy: root.above ? card.height : 0 }

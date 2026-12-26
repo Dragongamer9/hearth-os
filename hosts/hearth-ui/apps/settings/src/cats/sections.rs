@@ -365,6 +365,8 @@ pub struct State {
     pub of: String,
     pub later: bool,
     pub msg: String,
+    /// Personalization in the taskbar theme (pers/win.rs): Start's own rows are open
+    pub start_open: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -378,6 +380,12 @@ pub enum Msg {
     Switch(&'static str, &'static str, bool),
     Done(run::Output),
     Accent(&'static str),
+    /// Settings of desktop.json changed together (pers/win.rs)
+    Set(Value),
+    /// Asked of Mantel (hearth-mantel-ipc call …)
+    Mantel(&'static [&'static str]),
+    StartOpen,
+    Pics,
     Saved(run::Output),
     TextSize(f32),
     TextSizeDone,
@@ -398,13 +406,24 @@ fn load(sec: &str) -> Task<Msg> {
     Task::perform(run::spawn(vec!["python3".into(), helper(), s.clone()]), move |o| Msg::Values(s.clone(), o))
 }
 
-pub fn open(_sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
+/// The pictures Personalization shows in the taskbar theme, read once.
+fn win_pics(sh: &Shared) -> Task<Msg> {
+    match crate::pics::load(crate::cats::pers::win::pictures(sh)) {
+        Some(f) => Task::perform(f, |_| Msg::Pics),
+        None => Task::none(),
+    }
+}
+
+pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
     let sec = page.trim_start_matches("sec-");
     if st.of != sec {
         st.vals.clear();
     }
     st.of = sec.to_string();
     st.msg.clear();
+    if sec == "pers" && crate::cats::pers::win::is_on(sh) {
+        return Task::batch([load(sec), win_pics(sh)]);
+    }
     load(sec)
 }
 
@@ -440,6 +459,19 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             let cmd = sh.desktop_cmd(serde_json::json!({ "accent": c }));
             return Task::perform(run::spawn(cmd), Msg::Saved);
         }
+        Msg::Set(v) => {
+            let wall = v.get("wallpaper").is_some();
+            let cmd = sh.desktop_cmd(v);
+            let save = Task::perform(run::spawn(cmd), Msg::Saved);
+            return if wall { Task::batch([save, win_pics(sh)]) } else { save };
+        }
+        Msg::Mantel(args) => {
+            let mut c = vec!["hearth-mantel-ipc".to_string(), "call".into()];
+            c.extend(args.iter().map(|x| x.to_string()));
+            return Task::perform(run::spawn(c), Msg::Saved);
+        }
+        Msg::StartOpen => st.start_open = !st.start_open,
+        Msg::Pics => {}
         Msg::TextSize(x) => {
             if let Some(Value::Object(a)) = st.vals.get_mut("access") {
                 a.insert("textScale".into(), serde_json::json!(x));
@@ -797,6 +829,10 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     let sec = sec_of(page)?;
     let p = a.sh.p;
     let st = &a.sections;
+    // a whole theme's own front page (docs/mockups/whole-themes/windows11-3-yours.webp)
+    if sec.id == "pers" && crate::cats::pers::win::is_on(&a.sh) {
+        return Some(crate::cats::pers::win::page(a, st.start_open));
+    }
     let v = &st.vals;
     // its parts (secs.rs parts_dyn): what's on top, each card, KDE's more; as it always was when nothing is customised
     let mut c = Column::new().spacing(18.0);

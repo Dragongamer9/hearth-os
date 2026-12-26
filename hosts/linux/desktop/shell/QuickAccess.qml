@@ -36,6 +36,9 @@ PanelWindow {
     signal lockRequested()
     signal powerRequested()
     function toggle() { if (shown && !closingNow) close(); else if (!shown) openIt(); }
+    // open at Edit, in place in a whole theme (the window has no size until it's shown, so which one it is comes a moment later)
+    function editIt() { openIt(); editSoon.restart(); }
+    Timer { id: editSoon; interval: 120; onTriggered: if (root.shown) { if (root.themed) root.arranging = true; else if (!root.editing) root.startEdit(); } }
     function openIt() { closingNow = false; shown = true; }
     property bool closingNow: false
     function close() {

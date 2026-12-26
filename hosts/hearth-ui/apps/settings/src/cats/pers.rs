@@ -18,6 +18,7 @@ pub mod kwin;
 pub mod layout;
 pub mod looks;
 pub mod themes;
+pub mod win;
 
 use crate::shared::Shared;
 use crate::App;

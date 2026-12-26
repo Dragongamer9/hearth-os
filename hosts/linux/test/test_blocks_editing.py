@@ -126,7 +126,7 @@ out.spots = c.places.map(p => { const s = B.spotFor(p.id, 3, 2, 16, 9); return B
             self.assertIn(x, rs)
         self.assertNotIn('DropArea', q)
         self.assertIn('function editSurf(', read('Blocks.qml'))
-        self.assertIn('quick.startEdit()', read('shell.qml'))
+        self.assertIn('quick.editIt()', read('shell.qml'))
         lay = json.loads((SHELL.parent / 'layouts/liquid-glass.json').read_text())
         self.assertEqual(lay['desktop'], {'barLayout': 'liquid'})
 

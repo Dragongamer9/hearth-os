@@ -187,7 +187,7 @@ Item {
         width: mv.cardWidth
         height: col.implicitHeight + mv.pad * 2
         radius: Theme.r(12)
-        color: Theme.glass
+        color: Theme.whole ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(0.95, Theme.glassAlpha)) : Theme.glass   // (a whole theme: over anything, still readable)
         border.color: Theme.line
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }   // clicks inside don't close
 
@@ -379,7 +379,7 @@ Item {
         x: flip ? -width + 4 : card.width - 4
         y: Math.max(mv.minTop, Math.min(mv.flyY - 5, mv.maxBottom - height))
         radius: Theme.r(10)
-        color: Theme.glass
+        color: Theme.whole ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(0.95, Theme.glassAlpha)) : Theme.glass   // (a whole theme: over anything, still readable)
         border.color: Theme.line
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }
         ListBody {
