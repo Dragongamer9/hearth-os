@@ -7,7 +7,7 @@ on:
     branches: ['hearth/scratch-everyday']
     paths: ['.github/workflows/scratch-everyday.yml']
 permissions: { contents: write, actions: read }
-env: { RUN: "51942019392", OVER_FROM: "7170f4e88", OVER_RUN: "" }   # 17: the caught-up system, with this branch's fixes over it
+env: { RUN: "51942019392", OVER_FROM: "7170f4e88", OVER_RUN: "51960509310" }   # 18: the caught-up system, with this branch's fixes over it
 jobs:
   over:
     runs-on: ubuntu-24.04
@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        what: ["wifiwrong wifi", "wifiqml", "firststart"]
+        what: ["plain wifiraw"]
     name: "day: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
