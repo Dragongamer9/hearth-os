@@ -23,11 +23,17 @@ pub struct Screen {
 
 /// A command as that person, in a group of its own.
 pub fn as_who(c: &mut Command, who: u32) -> &mut Command {
+    // The screen's and the sound's devices, as who's signed in at the PC has them.
+    use std::os::unix::fs::MetadataExt;
+    let mut groups: Vec<libc::gid_t> =
+        ["/dev/dri", "/dev/snd", "/dev/input"].iter().filter_map(|d| std::fs::read_dir(d).ok()).flatten().flatten().filter_map(|e| e.metadata().ok()).map(|m| m.gid()).filter(|g| *g != 0).collect();
+    groups.sort();
+    groups.dedup();
     unsafe {
         c.pre_exec(move || {
             libc::setsid();
             if libc::getuid() == 0 {
-                libc::setgroups(0, std::ptr::null());
+                libc::setgroups(groups.len(), groups.as_ptr());
                 if libc::setresgid(who, who, who) != 0 || libc::setresuid(who, who, who) != 0 {
                     return Err(std::io::Error::last_os_error());
                 }
@@ -60,7 +66,7 @@ impl Screen {
         }
         let comp = ["labwc", "firebox", "cage"].iter().find_map(|n| ["/bin", "/usr/bin"].iter().map(|d| format!("{d}/{n}")).find(|p| Path::new(p).exists())).ok_or("there's no compositor to try it on")?;
         let log = std::fs::File::create(dir.join("compositor.log")).map_err(|e| e.to_string())?;
-        let says = "echo \"$WAYLAND_DISPLAY|$DISPLAY\" > \"$XDG_RUNTIME_DIR/ready.new\"; mv \"$XDG_RUNTIME_DIR/ready.new\" \"$XDG_RUNTIME_DIR/ready\"";
+        let says = "sh -c 'echo \"$WAYLAND_DISPLAY|$DISPLAY\" > $XDG_RUNTIME_DIR/ready.new; mv $XDG_RUNTIME_DIR/ready.new $XDG_RUNTIME_DIR/ready'";
         let mut c = Command::new(&comp);
         c.args(["-s", says])
             .env_clear()

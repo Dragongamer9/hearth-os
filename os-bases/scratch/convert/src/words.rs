@@ -55,6 +55,9 @@ pub fn scripts(p: &Package) -> (BTreeSet<&'static str>, BTreeSet<&'static str>, 
             continue; // nothing of it stays: it isn't in the system
         }
         for l in text.replace("\\\n", " ").lines().map(str::trim) {
+            if l.starts_with("dpkg-maintscript-helper") {
+                continue; // about versions from before: there are none here
+            }
             match CALLS.iter().find(|(c, ..)| l.contains(c) && !l.starts_with('#')) {
                 Some((_, w, true)) => {
                     does.insert(*w);

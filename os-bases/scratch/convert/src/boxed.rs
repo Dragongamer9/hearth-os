@@ -170,6 +170,9 @@ impl Box_<'_> {
             std::os::unix::fs::symlink(t, m.join("dev").join(l))?;
         }
         std::fs::create_dir(m.join("dev/shm"))?;
+        std::fs::create_dir(m.join("dev/pts"))?;
+        mount("devpts", &m.join("dev/pts"), "devpts", libc::MS_NOSUID | libc::MS_NOEXEC, "newinstance,ptmxmode=0666,mode=620")?;
+        std::os::unix::fs::symlink("pts/ptmx", m.join("dev/ptmx"))?;
         if self.net {
             let _ = std::fs::remove_file(m.join("etc/resolv.conf"));
             std::fs::write(m.join("etc/resolv.conf"), std::fs::read("/etc/resolv.conf")?)?;

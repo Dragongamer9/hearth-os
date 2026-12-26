@@ -56,7 +56,7 @@ struct Kind {
 const KINDS: [Kind; 3] = [
     Kind { id: "deb", image: ("public.ecr.aws", "docker/library/debian", "trixie"), cache: "/var/cache/apt/archives",
         common: "printf '#!/bin/sh\\nexit 101\\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d; apt-get update && apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgl1 libgles2 libglx-mesa0 mesa-vulkan-drivers fonts-dejavu-core ca-certificates xkb-data libasound2-plugins",
-        get: "apt-get install -y --no-install-recommends --download-only {}", install: "apt-get install -y --no-install-recommends --no-download {}", by_name: "cd /x && apt-get download NAME" },
+        get: "apt-get install -y --no-install-recommends --download-only {}", install: "apt-get install -y --no-install-recommends {}", by_name: "cd /x && apt-get download NAME" },
     Kind { id: "rpm", image: ("quay.io", "fedora/fedora", "43"), cache: "/var/cache/libdnf5",
         common: "echo keepcache=1 >> /etc/dnf/dnf.conf; dnf install -y --setopt=install_weak_deps=False mesa-dri-drivers mesa-libEGL mesa-libGL mesa-libgbm mesa-vulkan-drivers dejavu-sans-fonts xkeyboard-config",
         get: "dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=1 --downloadonly {}", install: "dnf install -y -C --setopt=install_weak_deps=False {}", by_name: "cd /x && dnf download --arch x86_64 --arch noarch NAME" },
@@ -255,8 +255,10 @@ pub fn walk(d: &Path, out: &mut Vec<PathBuf>) {
 
 const ADDED: &str = "usr/lib/hearth-added";
 
-/// Every library the programs in `own` need: in it, in Hearth, or brought from `pool`. What's brought; or why it can't run on what Hearth has.
-fn libraries(own: &Path, pool: &Path) -> R<BTreeSet<String>> {
+/// Every library the programs in `own` need: in it, in Hearth, or brought from `pool`. (What's brought, what a part of it would miss); or
+/// why it can't run on what Hearth has. A library nothing in it asks for by name (an add-on for another desktop, often) may miss something:
+/// the program goes on without it.
+fn libraries(own: &Path, pool: &Path) -> R<(BTreeSet<String>, BTreeSet<String>)> {
     let (mut mine, mut theirs) = (vec![], vec![]);
     walk(own, &mut mine);
     walk(pool, &mut theirs);
@@ -265,32 +267,54 @@ fn libraries(own: &Path, pool: &Path) -> R<BTreeSet<String>> {
         have.extend(std::fs::read(Path::new("/usr/lib").join(l)).ok().and_then(|b| elf::read(&b)).map(|e| e.defines).unwrap_or_default());
     }
     let name = |p: &Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let (mut todo, mut brought, mut seen) = (mine.clone(), BTreeSet::new(), BTreeSet::new());
-    while let Some(f) = todo.pop() {
-        if !seen.insert(f.clone()) {
-            continue;
-        }
+    let is_elf = |f: &Path| {
         let mut start = [0; 4];
-        if std::fs::File::open(&f).and_then(|mut x| x.read_exact(&mut start)).is_err() || &start != b"\x7fELF" {
-            continue;
+        std::fs::File::open(f).and_then(|mut x| x.read_exact(&mut start)).is_ok() && &start == b"\x7fELF"
+    };
+    let (extra, mut todo): (Vec<PathBuf>, Vec<PathBuf>) = mine.iter().filter(|f| is_elf(f)).cloned().partition(|f| name(f).contains(".so"));
+    let (mut brought, mut seen, mut missed) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    for sure in [true, false] {
+        if !sure {
+            todo = extra.clone();
         }
-        let Some(e) = std::fs::read(&f).ok().and_then(|d| elf::read(&d)) else { continue };
-        if let Some(v) = e.versions.iter().find(|v| ["GLIBC_", "GLIBCXX_", "CXXABI_"].iter().any(|p| v.starts_with(p)) && !have.contains(*v)) {
-            return Err(format!("{} wants newer parts than Hearth has ({v})", name(&f)));
-        }
-        for n in e.needs {
-            if mine.iter().any(|p| name(p) == n) || brought.contains(&n) || ["/usr/lib", "/lib", "/lib64"].iter().any(|d| Path::new(d).join(&n).exists()) {
+        while let Some(f) = todo.pop() {
+            if !seen.insert(f.clone()) {
                 continue;
             }
-            let Some(from) = theirs.iter().find(|p| name(p) == n) else { return Err(format!("{} needs {n}, which isn't in it, in Hearth, or in what comes with it", name(&f))) };
-            let to = own.join(ADDED).join(&n);
-            std::fs::create_dir_all(to.parent().unwrap()).map_err(e2s)?;
-            std::fs::copy(from, &to).map_err(|e| format!("{n}: {e}"))?;
-            brought.insert(n);
-            todo.push(to);
+            let Some(e) = std::fs::read(&f).ok().and_then(|d| elf::read(&d)) else { continue };
+            let mut no = |why: String| {
+                if sure {
+                    Err(why)
+                } else {
+                    missed.insert(why);
+                    Ok(())
+                }
+            };
+            if let Some(v) = e.versions.iter().find(|v| ["GLIBC_", "GLIBCXX_", "CXXABI_"].iter().any(|p| v.starts_with(p)) && !have.contains(*v)) {
+                no(format!("{} wants newer parts than Hearth has ({v})", name(&f)))?;
+                continue;
+            }
+            for n in e.needs {
+                if let Some(p) = mine.iter().find(|p| name(p) == n) {
+                    todo.push(p.clone());
+                    continue;
+                }
+                if brought.contains(&n) || ["/usr/lib", "/lib", "/lib64"].iter().any(|d| Path::new(d).join(&n).exists()) {
+                    continue;
+                }
+                let Some(from) = theirs.iter().find(|p| name(p) == n && p.exists()) else {
+                    no(format!("{} needs {n}, which isn't in it, in Hearth, or in what comes with it", name(&f)))?;
+                    continue;
+                };
+                let to = own.join(ADDED).join(&n);
+                std::fs::create_dir_all(to.parent().unwrap()).map_err(e2s)?;
+                std::fs::copy(from, &to).map_err(|e| format!("{n}: {e}"))?;
+                brought.insert(n);
+                todo.push(to);
+            }
         }
     }
-    Ok(brought)
+    Ok((brought, missed))
 }
 
 fn size_of(d: &Path) -> u64 {
@@ -394,10 +418,10 @@ fn make(what: &str, only_own: bool) -> R<Value> {
                 std::fs::write(mark, "").map_err(e2s)?;
             }
             take_out(&p, &files, None, true).map_err(e2s)?;
-            let added = libraries(&files, &pool.join("files"))?;
+            let (added, missed) = libraries(&files, &pool.join("files"))?;
             let m = json!({"id": id, "how": "light", "kind": k.id, "main": {"desktop": d, "command": n, "service": s}});
             write_json(&app.join("app.json"), &m)?;
-            Ok(json!({"libraries_added": added, "size": size_of(&files), "tried": view::try_it(&id)?}))
+            Ok(json!({"libraries_added": added, "parts_that_miss_something": missed, "size": size_of(&files), "tried": view::try_it(&id)?}))
         })();
         match r {
             Ok(v) if v["tried"]["ok"] == true => {
