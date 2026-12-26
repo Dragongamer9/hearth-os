@@ -132,6 +132,23 @@ PY
       local was; was=$(tk state); tk use false; sleep 2; tk state | grep -q '"on":\[\]' || err "extensions: off left some on: $(tk state)"
       tk use true; sleep 2; [ "$(tk state)" = "$was" ] || err "extensions: on again isn't as it was: $(tk state) was $was"; tk close; sleep 1
     fi
+    if [ "$t" = macos ]; then   # the menu bar's menus, over the desktop and over an app, and the dock on a side
+      foot -T "Fix list" >/dev/null 2>&1 & sleep 3
+      note "menus: $(timeout 20 quickshell ipc -p "$SH" call macmenus open edit 2>&1 | tail -1)"; sleep 2; shot "themes-22-$t-menus"; ipc thememenu hide; pkill -x foot; sleep 1
+      note "menus: $(timeout 20 quickshell ipc -p "$SH" call macmenus open go 2>&1 | tail -1)"; ipc thememenu hide; sleep 1
+      python3 - <<'PY'
+import json, os
+p = os.path.expanduser("~/.local/share/nimbus/desktop.json"); d = json.load(open(p)); d["dockSide"] = "left"
+t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
+PY
+      sleep 4; shot "themes-23-$t-dock-left"
+      python3 - <<'PY'
+import json, os
+p = os.path.expanduser("~/.local/share/nimbus/desktop.json"); d = json.load(open(p)); d["dockSide"] = ""
+t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
+PY
+      sleep 3
+    fi
     if [ "$t" = macos ]; then   # the widget gallery, one on its way to the desktop, and one taken back
       mc() { timeout 20 quickshell ipc -p "$SH" call macedit "$@" 2>/dev/null; }
       ipc blocks edit; sleep 4; mc add calendar; sleep 1; mc add weather; sleep 1; mc add battery; sleep 1; mc add printer; sleep 3; shot "themes-15-$t-gallery"

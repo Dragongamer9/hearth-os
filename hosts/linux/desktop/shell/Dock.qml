@@ -25,10 +25,10 @@ PanelWindow {
     property bool keyboardOpen: false
     onPrimaryChanged: claim()
     Component.onCompleted: claim()
-    function claim() { if (!primary) return; DeskState.mainBar = dock; DeskState.dockOwner = dock; DeskState.dockBottom = reserved; }
+    function claim() { if (!primary) return; DeskState.mainBar = dock; DeskState.dockOwner = dock; DeskState.dockBottom = upright ? 0 : reserved; DeskState.dockLeft = side === "left" ? reserved : 0; DeskState.dockRight = side === "right" ? reserved : 0; }
     // Replaced (Settings › Appearance › Bar layout changed) or gone: its space is given back, unless a new dock
     // already took over.
-    Component.onDestruction: { if (DeskState.dockOwner === dock) { DeskState.dockOwner = null; DeskState.dockBottom = 0; } if (DeskState.mainBar === dock) DeskState.mainBar = null; }
+    Component.onDestruction: { if (DeskState.dockOwner === dock) { DeskState.dockOwner = null; DeskState.dockBottom = 0; DeskState.dockLeft = 0; DeskState.dockRight = 0; } if (DeskState.mainBar === dock) DeskState.mainBar = null; }
     onReservedChanged: { claim(); refit(); }
 
     readonly property bool shelf: Theme.islandStyle === "shelf"
@@ -51,7 +51,11 @@ PanelWindow {
     property bool menuFromDock: false
     readonly property int reserved: autoHide || Theme.dockDodge || keyboardOpen ? 0 : bodyH + gap + (attached ? 0 : 2)
 
-    anchors { bottom: true; left: true; right: true }
+    // The Mac theme's "Where it sits": on the left or right it's the same dock turned on its side (stage), its icons upright
+    readonly property string side: mac && (Settings.dockSide === "left" || Settings.dockSide === "right") ? Settings.dockSide : "bottom"
+    readonly property bool upright: side !== "bottom"
+    onSideChanged: { claim(); if (lastReserved >= 0) { remapping = true; remapTimer.restart(); } }
+    anchors { bottom: true; left: side !== "right"; right: side !== "left"; top: upright }
     // The Mac theme: the icons swell under the pointer, the ones beside it a little, out over the dock's top edge
     readonly property bool mac: Settings.theme === "macos" && !shelf
     readonly property bool swells: mac && Settings.dockGrow && !Theme.still && dragFrom < 0
@@ -59,11 +63,13 @@ PanelWindow {
     // SLOT's size with the pointer at X on the dock (measured from the dock at rest, so nothing shakes)
     function swell(slot, x) {
         if (!swells || !hov.hovered || hiddenNow) return 1;
-        const d = (x - body.width / 2) - (slot - (slots - 1) / 2) * (tile + 8);
+        const at = slot - (slots - 1) / 2;
+        const d = (x - body.width / 2) - (side === "right" ? -at : at) * (tile + 8);
         return 1 + 0.42 * Math.exp(-(d * d) / (tile * tile * 1.5));
     }
-    implicitHeight: bodyH + gap + 2 + (mac ? Math.round(tile * 0.42) : 0)
-    implicitWidth: 0
+    readonly property int depth: bodyH + gap + 2 + (mac ? Math.round(tile * 0.42) : 0)
+    implicitHeight: upright ? 0 : depth
+    implicitWidth: upright ? depth : 0
     exclusiveZone: reserved
     // Coming back from Game Mode the shell starts before your settings are read, so the dock used to appear with
     // the look's default (not auto-hide) and reserve the bottom of the screen; labwc kept that space reserved after
@@ -87,8 +93,15 @@ PanelWindow {
     WlrLayershell.namespace: "hearth-dock"
     WlrLayershell.layer: WlrLayer.Top
     // Only the dock itself (or, hidden, the handle at the bottom edge) takes clicks; the rest lets them through.
-    mask: Region { item: dock.hiddenNow ? handle : dock.hintH > 0 ? whole : body }
+    mask: Region { item: dock.upright ? sideBox : dock.hiddenNow ? handle : dock.hintH > 0 ? whole : body }
     Item { id: whole; anchors.fill: parent }
+    Item {   // on a side: where the turned dock (or, hidden, its handle) is in the window, not turned (a mask and the blur need that)
+        id: sideBox
+        readonly property Item of: dock.hiddenNow ? handle : body
+        x: dock.side === "left" ? stage.height - of.y - of.height : of.y
+        y: dock.side === "left" ? of.x : stage.width - of.x - of.width
+        width: of.height; height: of.width
+    }
     Timer { id: holdOpen; interval: 700 }
     Connections { target: DeskState; function onOverlayShownChanged() { if (!DeskState.overlayShown) dock.menuFromDock = false; } }
 
@@ -182,8 +195,8 @@ PanelWindow {
             if (i === dragFrom) continue;
             const it = taskRepeater.itemAt(i);
             if (!it) continue;
-            const c = it.mapToItem(null, it.width / 2, it.height / 2);
-            if (c.x < scenePos) n++;
+            const c = it.mapToItem(stage, it.width / 2, it.height / 2);
+            if (side === "right" ? c.x > scenePos : c.x < scenePos) n++;
         }
         return n;
     }
@@ -201,6 +214,10 @@ PanelWindow {
         if (!menu) return;
         const p = item.mapToItem(null, item.width / 2, 0);
         menuFromDock = true;
+        if (upright) {
+            menu.popup(screen, side === "left" ? DeskState.barLeft + p.x + 8 : (screen ? screen.width : 1920) - dock.width + p.x - menu.cardWidth - 8, (screen ? screen.height : 1080) - dock.height + p.y - 40, { title: title }, list);
+            return;
+        }
         menu.popup(screen, Math.max(8, p.x - menu.cardWidth / 2), (screen ? screen.height : 1080) - dock.height + body.y - 2, { title: title, above: true }, list);
     }
     function moveToDesktop(win, n) {
@@ -261,6 +278,12 @@ PanelWindow {
     }
 
     // ------------------------------------------------------------------ the dock
+    Item {
+    id: stage
+    anchors.centerIn: parent
+    width: dock.upright ? dock.height : dock.width
+    height: dock.upright ? dock.width : dock.height
+    rotation: dock.side === "left" ? 90 : dock.side === "right" ? -90 : 0
     Item {   // auto-hide: the handle at the bottom edge (touch it to bring the dock up)
         id: handle
         width: 220; height: 10
@@ -271,11 +294,11 @@ PanelWindow {
 
     Item {
         id: body
-        readonly property real fullW: Math.min(dock.width - 24, row.implicitWidth + (dock.shelf ? 0 : 20))
-        width: dock.attached ? dock.width : fullW
+        readonly property real fullW: Math.min(stage.width - 24, row.implicitWidth + (dock.shelf ? 0 : 20))
+        width: dock.attached ? stage.width : fullW
         height: dock.bodyH
         anchors.horizontalCenter: parent.horizontalCenter
-        y: dock.hiddenNow ? dock.height + 4 : dock.height - height - dock.gap
+        y: dock.hiddenNow ? stage.height + 4 : stage.height - height - dock.gap
         Behavior on y { enabled: !Settings.reduceMotion; NumberAnimation { duration: Theme.calm; easing.type: Easing.OutCubic } }
         HoverHandler { id: hov; onHoveredChanged: if (!hovered) holdOpen.restart() }
 
@@ -283,7 +306,7 @@ PanelWindow {
         // owner, Dec 12: with the Steam look and Glass on the dock stayed solid while the bar turned glass)
         Frame { id: dockFrame; anchors.fill: parent; visible: !dock.shelf && (!dock.attached || Theme.glassy); firebox: true; rad: Theme.look === "gaming" || dock.attached ? 0 : Theme.r(22) }
         // Liquid Glass on Firebox: the real windows behind the dock show through, blurred by Firebox
-        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = dock; item.glass = body; item.radius = Qt.binding(() => dockFrame.rad); item.on = Qt.binding(() => Theme.seeThrough && dockFrame.visible && !dock.hiddenNow && dock.visible); } }
+        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = dock; item.glass = Qt.binding(() => dock.upright ? sideBox : body); item.radius = Qt.binding(() => dockFrame.rad); item.on = Qt.binding(() => Theme.seeThrough && dockFrame.visible && !dock.hiddenNow && dock.visible); } }
         Rectangle {   // attached to the edge: one flat strip
             anchors.fill: parent
             visible: dock.attached && !Theme.glassy
@@ -298,6 +321,7 @@ PanelWindow {
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: dock.shelf ? 20 : 8
+                layoutDirection: dock.side === "right" ? Qt.RightToLeft : Qt.LeftToRight   // (the first app stays at the top)
 
                 DockButton {   // the app menu: always the Hearth flame
                     id: startMenuBtn
@@ -436,6 +460,7 @@ PanelWindow {
         }
     }
 
+    }
     // Console: the controller's button hints, always shown, along the very bottom (HintStrip.qml's set).
     Rectangle {
         visible: dock.hintH > 0
@@ -530,7 +555,7 @@ PanelWindow {
         property string previewKey: ""
         readonly property bool previews: WinList.previewsReady && previewWins.length > 0 && !dock.shelf
         property bool previewShown: false
-        default property alias content: holder.data
+        default property alias content: inner.data
         signal clicked()
         signal middleClicked()
         signal rightClicked()
@@ -565,7 +590,8 @@ PanelWindow {
             border.width: dock.shelf && btn.active ? 4 : 0
             border.color: Theme.accent
         }
-        Item { id: holder; anchors.fill: parent; scale: btn.magNow; transformOrigin: Item.Bottom; opacity: btn.dragging ? 0.75 : 1 }
+        Item { id: holder; anchors.fill: parent; scale: btn.magNow; transformOrigin: Item.Bottom; opacity: btn.dragging ? 0.75 : 1
+            Item { id: inner; anchors.fill: parent; rotation: -stage.rotation } }
         Column {
             visible: btn.label !== ""
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 16 }
@@ -603,7 +629,7 @@ PanelWindow {
                 if (!btn.dragging && Math.abs(d) > 12) { btn.dragging = true; dragged = true; btn.dragStarted(); }
                 if (btn.dragging) {
                     btn.dragOffset = d;
-                    const p = area.mapToItem(null, mouse.x, mouse.y);
+                    const p = area.mapToItem(stage, mouse.x, mouse.y);
                     btn.dragMoved(p.x);
                 }
             }
@@ -625,9 +651,11 @@ PanelWindow {
         }
         PopupWindow {   // the hover label above the dock (KWin's live previews take its place for a running app)
             visible: area.containsMouse && btn.tip !== "" && !btn.dragging && !dock.shelf && !btn.previews
-            anchor.item: btn
-            anchor.rect.x: Math.round(btn.width / 2 - implicitWidth / 2)
-            anchor.rect.y: -implicitHeight - 14 - (dock.mac ? Math.round(dock.tile * (btn.mag - 1)) : 0)
+            // on a side the label is beside the icon: from the button's place in the window, which isn't turned
+            readonly property point at: { void area.containsMouse; void btn.width; return dock.upright ? btn.mapToItem(null, btn.width / 2, 0) : Qt.point(0, 0); }
+            anchor.item: dock.upright ? whole : btn
+            anchor.rect.x: dock.upright ? Math.round(dock.side === "left" ? at.x + 14 + dock.tile * (btn.mag - 1) : at.x - 14 - implicitWidth - dock.tile * (btn.mag - 1)) : Math.round(btn.width / 2 - implicitWidth / 2)
+            anchor.rect.y: dock.upright ? Math.round(at.y - implicitHeight / 2) : -implicitHeight - 14 - (dock.mac ? Math.round(dock.tile * (btn.mag - 1)) : 0)
             implicitWidth: tipBox.implicitWidth
             implicitHeight: tipBox.implicitHeight
             color: "transparent"

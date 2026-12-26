@@ -14,6 +14,7 @@
 //   taskbar activate <1-9>|showDesktop   brightness up|down   media playPause|next|previous|stop
 //   record open|close|toggle|start|stop|startStop|state (Recorder.qml)
 import QtQuick
+import "mac-menus.js" as MacMenus
 import "activities.js" as A
 import Quickshell
 import Quickshell.Io
@@ -799,6 +800,15 @@ ShellRoot {
         target: "thememenu"
         function popup(kind: string): string { return ThemeMenus.popup(kind); }
         function hide(): void { popMenu.shown = false; }
+    }
+    IpcHandler {   // the Mac theme's menu bar: opens one of its menus (file, edit, view, go, window, help) and says what's in it
+        target: "macmenus"
+        function open(which: string): string {
+            const b = DeskState.appMenus;
+            if (!b || !b.mac || !b.wanted) return "not there";
+            b.openMenu(which, b);
+            return MacMenus.rows(which, b.macState).filter(r => r[3] !== "sep").map(r => r[0]).join(", ");
+        }
     }
     IpcHandler {
         target: "tasks"

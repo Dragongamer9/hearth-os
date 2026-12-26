@@ -126,6 +126,7 @@ Singleton {
     property string barScreens: ""       // "" (a bar on every screen) | "main" (the main screen only)
     property string barTv: ""            // the TV (a room's Picture goes to screen): "" its own bar | "big" bigger, for the couch | "none" no bar
     property int dockIconSize: 0         // the dock's icons, 0 = the look's own size, else 28–64 pixels
+    property string dockSide: ""        // the Mac theme's dock: "" (the bottom) | left | right
     property bool dockGrow: false        // icons grow under the pointer
     property string statusPill: ""       // the status icons in a pill in a full-width bar: "" | "on"
     // a room's own look (desk-05): Font and text, Sounds. Missing = the look's own font, sounds.json's set
@@ -150,7 +151,7 @@ Singleton {
         .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles", "startMenu", "themeQuick", "themeExtras"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
-        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow"])
+        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow", "dockSide"])
         .concat(["subTheme", "wallMatch"])
         .concat(["nightTemp", "nightMode", "nightFrom", "nightTo"])
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
@@ -197,6 +198,7 @@ Singleton {
     onSoundSetChanged: save("soundSet")
     onDockIconSizeChanged: save("dockIconSize")
     onDockGrowChanged: save("dockGrow")
+    onDockSideChanged: save("dockSide")
     onDeskClockChanged: save("deskClock")
     onPanelGlassChanged: save("panelGlass")
     onGlassClearChanged: save("glassClear")

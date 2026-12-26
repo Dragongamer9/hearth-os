@@ -4,6 +4,7 @@
 //   taskview     Task view: the overview (Windows 11-style)
 //   appname      the app in front, by name, bold; click for its app menu (macOS-style)
 //   appmenus     the app in front's own menus (File, Edit, View…; FhGlobalMenu.qml), or Hearth's Window and Help
+//                (the Mac theme: File, Edit, View, Go, Window and Help for every app and the desktop, mac-menus.js)
 //   quickaccess  Quick Access (the panel with Wi-Fi, sound, brightness…)
 //   showdesktop  Show desktop: a thin strip at the end (Plasma- and Windows-style); click again brings them back
 //   weather      the sky and the temperature (hearth-time --weather-summary, every 10 minutes); click for Today
@@ -16,6 +17,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import "mac-menus.js" as MacMenus
 
 Item {
     id: blk
@@ -24,10 +26,13 @@ Item {
     property bool vertical: false
     property string edge: "top"
     property var menu: DeskState.popMenu    // PopMenu (shell.qml)
-    readonly property bool wanted: kind === "appname" || kind === "appmenus" ? !vertical && front !== null : true
+    readonly property bool wanted: kind === "appname" || kind === "appmenus" ? !vertical && (front !== null || mac) : true
     readonly property var front: WinList.activeToplevel
+    readonly property bool mac: Settings.theme === "macos"      // its menu bar has File, Edit, View… for every app (mac-menus.js)
+    readonly property var frontWins: front ? [front].concat(WinList.toplevels.values.filter(t => t !== front && t.appId === front.appId)) : []
+    readonly property var macState: ({ front: front !== null, app: front ? front.appId : "", name: appName, windows: frontWins.map(t => t.title), max: !!front && front.maximized, full: !!front && front.fullscreen })
     readonly property string appName: {
-        if (!front) return "";
+        if (!front) return mac ? "Files" : "";   // (the Mac theme: the desktop is Files')
         const e = AppIcons.entryFor(front.appId);
         const n = e ? String(e.name) : String(front.appId || "");
         return !e || /^(qml|qml6|wine.*|java|python3?|.*\.exe)$/i.test(n) || n === "" ? String(front.title || n).split(" — ")[0].split(" - ")[0] : n;
@@ -72,6 +77,22 @@ Item {
     function act(a) {
         const w = front;
         if (!a) return;
+        if (a.indexOf("type:") === 0) {   // a moment for the menu to close, then into the window it was opened for
+            if (w) w.activate();
+            typer.command = ["sh", "-c", "sleep 0.3; exec wtype \"$@\"", "sh"].concat(MacMenus.keys(a));
+            typer.running = true;
+            return;
+        }
+        if (a.indexOf("go:") === 0) { Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "files", "open", Quickshell.env("HOME") + a.slice(3)]); return; }
+        if (a.indexOf("page:") === 0) { SettingsNav.openPage(a.slice(5)); return; }
+        if (a.indexOf("win:") === 0) { const t = frontWins[+a.slice(4)]; if (t) { t.minimized = false; t.activate(); } return; }
+        if (a === "new") { const e = w ? AppIcons.entryFor(w.appId) : null; if (e) e.execute(); else SettingsNav.toast("This app isn't in the app menu, so Hearth can't open another window of it"); return; }
+        if (a === "closeall") { frontWins.slice().forEach(t => t.close()); return; }
+        if (a === "find") { ipc("launcher", "toggle"); return; }
+        if (a === "widgets") { ipc("blocks", "edit"); return; }
+        if (a === "overview") { overview(); return; }
+        if (a === "desktop") { showDesktop(); return; }
+        if (a === "snap") { if (SettingsNav.snap) SettingsNav.snap.open(); return; }
         if (a.indexOf("id:") === 0) { gm.click(a.slice(3)); return; }
         if (a.indexOf("|") > 0) a = a.split("|")[0];
         if (a === "close") { if (w) w.close(); }
@@ -88,7 +109,12 @@ Item {
     function appRows() { return [["About " + (appName || "this app"), "", "about"], ["Settings for this app", "", "settings"], ["Send logs", "", "logs"], ["", "", "", "sep"], ["Quit", "Ctrl+Q", "close"]]; }
     function windowRows() { return [["Full screen", "F11", "fullscreen"], ["Maximize", "Super+↑", "maximize"], ["Minimize", "Super+↓", "minimize"], ["", "", "", "sep"], ["Take a screenshot", "Alt+Print", "screenshot"], ["", "", "", "sep"], ["Close", "Alt+F4", "close"]]; }
     function helpRows() { return [["Search every command", "Alt+Space", "search"], ["Keyboard shortcuts", "", "shortcuts"]]; }
+    Process { id: typer; onExited: code => { if (code === 127) SettingsNav.toast("This needs wtype, which isn't installed. The app's own shortcut works"); } }
+    Component.onCompleted: if (kind === "appmenus") DeskState.appMenus = blk
+    Component.onDestruction: if (DeskState.appMenus === blk) DeskState.appMenus = null
     function openMenu(which, item) {
+        if (mac && which.indexOf("own:") !== 0 && which !== "app") { popupFrom(item, "", itemsOf(MacMenus.rows(which, macState))); return; }
+        if (mac && which === "app" && !front) { popupFrom(item, "", itemsOf([["About this PC", "", "page:about"], ["Settings…", "", "page:appearance"]])); return; }
         if (which.indexOf("own:") === 0) {
             gm.read(() => {
                 const m = gm.menus.find(x => "own:" + x.id === which);
@@ -99,7 +125,7 @@ Item {
         else if (which === "help") popupFrom(item, "Help", itemsOf(helpRows()));
     }
 
-    FhGlobalMenu { id: gm; active: blk.kind === "appmenus" && blk.wanted }
+    FhGlobalMenu { id: gm; active: blk.kind === "appmenus" && blk.wanted && blk.front !== null }
 
     Loader {
         id: loader
@@ -196,7 +222,8 @@ Item {
         Row {
             spacing: 2
             Repeater {
-                model: gm.menus.length ? gm.menus.map(m => ["own:" + m.id, String(m.label).replace(/_/g, "")]) : [["window", "Window"], ["help", "Help"]]
+                model: blk.mac ? MacMenus.titles(gm.menus.map(m => ["own:" + m.id, String(m.label).replace(/_/g, "")]), blk.front !== null)
+                    : gm.menus.length ? gm.menus.map(m => ["own:" + m.id, String(m.label).replace(/_/g, "")]) : [["window", "Window"], ["help", "Help"]]
                 Item {
                     id: mb
                     required property var modelData

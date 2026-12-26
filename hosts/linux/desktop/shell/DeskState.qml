@@ -52,20 +52,23 @@ Singleton {
     property int barBottom: 0
     property int barLeft: 0
     property int barRight: 0
+    property int dockLeft: 0               // the Mac theme's dock on a side (Settings.dockSide): the same, there
+    property int dockRight: 0
     property int dockBottom: 0             // the floating dock's (or the classic bar's) height plus gap
     property string barEdge: "top"         // where the main bar is: top | bottom | left | right
     property var barOwner: null
     property var dockOwner: null
     readonly property int topInset: barTop
     readonly property int bottomInset: barBottom + dockBottom
-    readonly property int leftInset: barLeft
-    readonly property int rightInset: barRight
+    readonly property int leftInset: barLeft + dockLeft
+    readonly property int rightInset: barRight + dockRight
     property bool classicBar: false        // the classic bottom taskbar is in use (fallback, or an upright screen)
     property bool dockPeek: false          // an auto-hide dock shown on purpose (hover, `ipc call dock show`)
     // A game is in front (hearth-pad's game {on, app, why}, Pad.qml; the owner, Dec 11, 2026): the bar and the dock
     // step aside like auto-hide (no space kept for them, back on a hover), so a game in a window isn't under them.
     property bool gameFront: false
     property string gameApp: ""
+    property var appMenus: null            // the menu bar's menus in the Mac theme (LayoutBlock.qml), for `ipc call macmenus`
     property string gameWhy: ""
     property double padSeen: 0             // when the controller was last used for Hearth's menus (the hint strip)
     property int deskNow: 0                // the desktop you're on, from 1 (0: not known; DeskNow.qml)

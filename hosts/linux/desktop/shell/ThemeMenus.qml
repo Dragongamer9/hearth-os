@@ -47,6 +47,7 @@ Singleton {
         }
         list.push({ label: Settings.dockGrow ? "Turn off growing" : "Turn on growing", icon: "window", run: () => Settings.dockGrow = !Settings.dockGrow });
         list.push({ label: Theme.dockAutoHide ? "Always show it" : "Hide by itself", icon: "chevd", run: () => Settings.dockMode = Theme.dockAutoHide ? "shown" : "autohide" });
+        list.push({ label: "Where it sits", icon: "display", sub: [["left", "On the left"], ["", "At the bottom"], ["right", "On the right"]].map(e => ({ label: e[1], checked: Settings.dockSide === e[0], run: () => Settings.dockSide = e[0] })) });
         list.push({ separator: true });
         list.push({ label: "Dock settings…", icon: "tune", run: () => tm.open("bar-dock") });
         return list;

@@ -231,6 +231,36 @@ console.log(JSON.stringify([barLook({autoHide: "dodge", floats: "on", seeWhen: "
         self.assertEqual(len(acc), 11)
         self.assertEqual(acc, re.findall(r'\("(#\w{6})", "(\w+)"\)', r))
 
+    @unittest.skipUnless(shutil.which('node'), 'node is needed')
+    def test_mac_menu_bar(self):
+        """Every row does something: its action is one the menu bar knows; a terminal never gets Ctrl+C."""
+        js = (D / 'shell/mac-menus.js').read_text().replace('.pragma library', '')
+        r = subprocess.run(['node', '-e', js + """
+const app = { front: true, app: 'org.gimp.GIMP', name: 'GIMP', windows: ['a.png', 'b.png'], max: false, full: false };
+const desk = { front: false, app: '', name: 'Files', windows: [], max: false, full: false };
+const all = [];
+for (const s of [app, desk, Object.assign({}, app, { app: 'foot' })]) for (const t of titles([], s.front)) { const l = rows(t[0], s); if (!l.length) throw t; l.forEach(x => x[3] !== 'sep' && all.push(x[2])); }
+console.log(JSON.stringify({ desk: titles([], false).map(x => x[1]), app: titles([], true).map(x => x[1]), own: titles([['own:1', 'File'], ['own:2', 'Help']], true).map(x => x[1]),
+  term: rows('edit', { front: true, app: 'org.codeberg.dnkl.foot' }).map(x => x[2]), keys: keys('type:ctrl shift z'), acts: [...new Set(all.map(a => a.split(':')[0]))], win: rows('window', app).map(x => x[0]) }));
+"""], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        o = json.loads(r.stdout)
+        self.assertEqual(o['app'], ['File', 'Edit', 'View', 'Go', 'Window', 'Help'])
+        self.assertNotIn('Edit', o['desk'])
+        self.assertEqual(o['own'], ['File', 'Help', 'Window'], 'an app\'s own menus, and Window after them')
+        self.assertEqual(o['term'], ['type:ctrl shift c', 'type:ctrl shift v'])
+        self.assertEqual(o['keys'], ['-M', 'ctrl', '-M', 'shift', '-k', 'z', '-m', 'shift', '-m', 'ctrl'])
+        self.assertIn('b.png', o['win'])
+        block = (D / 'shell/LayoutBlock.qml').read_text()
+        for a in o['acts']:
+            self.assertTrue(f'a === "{a}"' in block or f'a.indexOf("{a}:")' in block, a)
+
+    def test_dock_on_a_side(self):
+        dock = (D / 'shell/Dock.qml').read_text()
+        self.assertIn('item: dock.upright ? sideBox', dock, 'only the dock takes clicks when it is on a side')
+        self.assertIn('DeskState.dockLeft = side === "left" ? reserved : 0', dock, 'panels and icons keep clear of it')
+        self.assertIn('On the left', (D / 'shell/ThemeMenus.qml').read_text())
+
 
 if __name__ == '__main__':
     unittest.main()
