@@ -86,7 +86,7 @@ jobs:
       - name: What the servers saw
         if: always()
         run: |
-          for f in charon xl2tpd ppp-l2tp ppp-pptp ocserv sstpd ppp-sstp; do echo "== $f"; sudo tail -c 900 srv/$f.log 2>/dev/null | cut -c1-180; done > /tmp/s 2>&1; python3 - <<'P'
+          for f in charon xl2tpd ppp-l2tp ppp-pptp ocserv sstpd ppp-sstp; do echo "== $f"; sudo tail -c 1100 srv/$f.log 2>/dev/null | cut -c1-180; done > /tmp/s 2>&1; python3 - <<'P'
           t = open('/tmp/s', errors='replace').read(); print('::notice title=What the servers saw::' + t[-3900:].replace('%', '%25').replace('\n', '%0A'))
           P
-# (try 3)
+# (try 4)
