@@ -1,5 +1,5 @@
 # Hearth from scratch, gaming: only that part, tried with what an earlier run built (BUILT): the system is put together and the games
-# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798289714)
+# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798293244)
 name: Hearth from scratch, gaming tried
 on:
   push:
@@ -27,6 +27,7 @@ jobs:
           t session python3 -m unittest hosts/linux/test/test_hearth_steam_mode.py hosts/linux/test/test_hearth_game_mode_choice.py
           (cd hosts/decky-hearth-sync/tests && python3 -m unittest test_main) || f=1
           t plugins bash -ec 'sudo npm install -g pnpm@9; for p in sync link music; do (cd hosts/decky-hearth-$p && pnpm install --no-frozen-lockfile && pnpm build && ./package.sh /tmp/decky); done; ls /tmp/decky'
+          curl -fsSL https://www.x.org/releases/individual/lib/libXScrnSaver-1.2.4.tar.xz | sha256sum | sed 's/^/::notice title=libXScrnSaver::/'
           exit $f
   build:
     runs-on: ubuntu-24.04
