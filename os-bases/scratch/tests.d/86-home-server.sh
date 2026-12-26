@@ -41,7 +41,7 @@ steps new < <(cat <<'S'
 for _ in $(seq 60); do hearth-move finish --state > /run/fin; jq -e '.steps[] | select(.id == "server" and .state != "getting")' /run/fin >/dev/null && break; sleep 1; done; echo "the switches: $(cut -d. -f1 /proc/uptime) s after the start"
 for _ in $(seq 400); do hearth-move finish --state > /run/fin; jq -e '[.steps[] | select(.state == "getting")] == []' /run/fin >/dev/null && break; sleep 1; done; cat /run/fin; tail -12 /run/log/server-finish.log
 jq -e '(.steps[] | select(.id == "server")).state == "ready" and ([.steps[] | select(.state == "getting")] == []) and ([.steps[] | select(.state == "waits" and (.why | length) < 6)] == []) and (.steps[] | select(.id == "oss:vaultwarden")).state == "waits" and (.done | not)' /run/fin >/dev/null || { echo "NOT RIGHT: what finishes by itself"; exit 1; }
-[ -e /data/system/server-finish.json ] && jq -c . /data/system/server-finish.json; for _ in $(seq 40); do pidof smbd >/dev/null && break; sleep 0.5; done; pidof smbd >/dev/null && echo SHARING-BY-ITSELF
+[ -e /data/system/server-finish.json ] && jq -c . /data/system/server-finish.json; for _ in $(seq 40); do pgrep -x smbd >/dev/null && break; sleep 0.5; done; pgrep -x smbd >/dev/null && echo SHARING-BY-ITSELF
 is() { [ "$2" = "$3" ] || { echo "NOT RIGHT: $1 is '$2', not '$3'"; exit 1; }; }
 is "tv" "$(grep '^tv:' /etc/passwd)" 'tv:x:890:889:Hearth home server person (sharing only):/nonexistent:/usr/sbin/nologin'
 is "the group of people" "$(grep '^hearth-share:' /etc/group)" hearth-share:x:888:tv
