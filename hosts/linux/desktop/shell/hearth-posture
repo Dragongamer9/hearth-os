@@ -10,6 +10,12 @@ virtual devices (hearth-pad's and hearth-input's "Hearth controller ..." pointer
 moves) and controllers themselves are left out, so the controller never counts as the mouse. Exit codes: 2
 python3-evdev missing (the shell doesn't restart it then; the Couch still sees the mouse over itself).
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-posture')
+    except ImportError:
+        pass
 import json
 import os
 import select

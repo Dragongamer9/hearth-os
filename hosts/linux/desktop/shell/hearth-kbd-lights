@@ -15,6 +15,12 @@ Which way:
 Safe by design: with the switch off (or desktop.json unreadable) `apply` writes nothing at all and says so; anything
 that fails prints "error: ..." and exits 1 (Mantel only logs it: nothing else depends on it).
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-kbd-lights')
+    except ImportError:
+        pass
 import glob
 import json
 import os

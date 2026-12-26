@@ -8,6 +8,8 @@
 #   hearth-screen-power off | on
 #   hearth-screen-power check      exit 0 when this desktop can turn its screens off
 here=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+# The Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+[ -r "$here/hearth_rust.sh" ] && . "$here/hearth_rust.sh" && hearth_rust "$here" hearth-screen-power "$@"
 exempt() { [ "$1" = off ] && python3 "$here/hearth_main_screen.py" idle-exempt 2>/dev/null; }
 kwin=0
 if [ "${HEARTH_WM:-}" = kwin ]; then kwin=1

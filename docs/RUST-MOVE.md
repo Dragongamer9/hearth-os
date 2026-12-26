@@ -1,0 +1,33 @@
+# Hearth's own programs, from Python to Rust
+
+The owner, Dec 26, 2026: "Do it make it all rust except the ones that don't need to be done". One program,
+`hosts/hearth-helpers` (one file, `hearth-helpers`), acts as each helper by the name it's started with. The Python ones
+stay until the owner says they can go; nobody who calls them changes anything.
+
+## Which one runs
+
+`desktop/shell/hearth_rust.py` (and `hearth_rust.sh` for shell scripts), the first thing each moved helper does:
+
+1. `hearth-helpers` is beside it, runs here (asked once per copy) and knows this helper: it becomes the helper.
+2. Not there, damaged, for another processor, or it failed as this helper since you signed in: the Python one goes on.
+3. The Rust one crashes: a helper that does one thing is answered by the Python one in the same go, with nothing printed
+   twice. One that stays (the controller) is watched by a small keeper: however it dies, the kernel closes its devices,
+   which lets go of every key, button and held controller, and the Python one starts at once. Stuck for 5 seconds counts as dead.
+
+`HEARTH_HELPERS=python` in the environment goes without Rust.
+
+## The programs
+
+Lines: the Python one's. Numbers: Python → Rust as Hearth starts it (through the switch, which still starts Python for a
+moment), then Rust alone (what's left when the Python goes); CI's machine.
+
+| Program | Lines | Who uses it | Status | Numbers |
+|---|---|---|---|---|
+| hearth-posture | 115 | Firehold.qml (Couch, a hidden preview) | Rust, tested side by side | |
+| hearth-kbd-lights | 148 | KbdLights.qml | Rust, tested side by side | |
+| hearth-screen-power | 48 (shell) | IdlePower.qml, Server mode, hearth-core | Rust, tested side by side | |
+
+## Not moved, and why
+
+| Program | Why |
+|---|---|

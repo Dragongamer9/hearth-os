@@ -1,0 +1,6 @@
+#!/bin/sh
+# What to measure: one line a program (add yours).
+cd "$(dirname "$0")" || exit 1
+python3 measure.py hearth-kbd-lights status
+python3 measure.py hearth-screen-power check
+python3 measure.py --stays hearth-posture watch

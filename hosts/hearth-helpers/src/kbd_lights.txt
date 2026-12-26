@@ -1,0 +1,15 @@
+hearth-kbd-lights: the keyboard's RGB lights follow Hearth's accent colour (Settings › Look › Appearance,
+"Keyboard lights follow the accent"; KDE Plasma 6.1's feature, written for Hearth). Off unless you turn it on.
+
+  hearth-kbd-lights status          one JSON line: which way would colour the keyboard here (only reads)
+  hearth-kbd-lights apply '#rrggbb' colour the keyboard (only when the switch is on in desktop.json)
+
+Which way:
+  * OpenRGB, when it's installed (`openrgb` on PATH): every device it lists as a Keyboard is set to that colour
+    (static), and nothing else (your mouse, fans and the rest stay as they are).
+  * Otherwise the kernel's multicolour LED class: /sys/class/leds/*::kbd_backlight* with a multi_intensity file (many
+    laptops; 70-hearth-backlight.rules lets the video group write it). Only the colour changes: how bright the
+    keyboard is (its brightness file, the keyboard light keys) is left alone, so a light that's off stays off.
+
+Safe by design: with the switch off (or desktop.json unreadable) `apply` writes nothing at all and says so; anything
+that fails prints "error: ..." and exits 1 (Mantel only logs it: nothing else depends on it).

@@ -1,0 +1,10 @@
+hearth-posture: tells Firehold's Couch (Firehold.qml, a hidden preview) when a real mouse, touchpad or keyboard is
+used, so Automatic posture can switch to Desk (the controller's presses come from hearth-pad: Pad.qml).
+
+  hearth-posture watch      one JSON line per use, at most one a second per kind: {"t": "mouse"} or {"t": "keys"}
+  hearth-posture devices    the devices it would watch (one JSON line), for checks
+
+Read only: no device is grabbed (EVIOCGRAB), nothing is written, every event still goes where it went. Hearth's own
+virtual devices (hearth-pad's and hearth-input's "Hearth controller ..." pointer and keyboard, which the controller
+moves) and controllers themselves are left out, so the controller never counts as the mouse. Exit codes: 2
+python3-evdev missing (the shell doesn't restart it then; the Couch still sees the mouse over itself).

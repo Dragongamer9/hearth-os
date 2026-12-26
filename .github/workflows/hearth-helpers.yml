@@ -1,0 +1,107 @@
+# Hearth's own helper programs in Rust (hosts/hearth-helpers, docs/RUST-MOVE.md): built on Debian trixie as Hearth OS is, then
+# the Python helper and the Rust one side by side on the same input: what they print, their exit codes, the files they
+# leave; then the ones that read keyboards and controllers, with real (made) devices. Free runners only. Publishes nothing.
+name: Hearth helpers in Rust
+
+on:
+  push:
+    paths:
+      - 'hosts/hearth-helpers/**'
+      - 'hosts/linux/desktop/shell/hearth_rust.*'
+      - '.github/workflows/hearth-helpers.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hearth-helpers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  HEARTH_HELPERS_BIN: /tmp/hh/hearth-helpers
+  HEARTH_HELPERS_CRASH_BIN: /tmp/hh/hearth-helpers-crash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: debian:trixie
+    steps:
+      - name: Rust, and what the helpers use
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl gcc libc6-dev python3 python3-evdev >/dev/null
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null 2>&1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            hosts/hearth-helpers/target
+          key: helpers-trixie-${{ hashFiles('hosts/hearth-helpers/Cargo.toml', 'hosts/hearth-core/Cargo.toml') }}-${{ github.sha }}
+          restore-keys: helpers-trixie-${{ hashFiles('hosts/hearth-helpers/Cargo.toml', 'hosts/hearth-core/Cargo.toml') }}-
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/hh
+          b() { hosts/hearth-helpers/build.sh "$@" 2>&1 | tee /tmp/build.log || {
+            awk '/^error/{if (b) print b; b=$0; n=0; next} b && n++<14 {b=b "%0A" $0} END{print b}' /tmp/build.log | head -45 | while read -r l; do echo "::error title=cargo build::$(echo "$l" | cut -c1-3800)"; done; exit 1; }; }
+          b /tmp/hh/hearth-helpers
+          b /tmp/hh/hearth-helpers-crash --crash
+          w=$(grep -cE '^warning: (unused|function|constant|field|method)' /tmp/build.log || true)
+          echo "::notice title=built::$(du -k /tmp/hh/hearth-helpers | cut -f1) KB, $(rustc --version), $w warnings: $(grep -A1 '^warning' /tmp/build.log | grep -vE '^--' | tr '\n' ' ' | cut -c1-1500)"
+          ! ldd /tmp/hh/hearth-helpers 2>/dev/null | grep '=>' || { echo "::error title=built::it needs the system's libraries"; exit 1; }
+      - name: Its own tests
+        shell: bash
+        run: |
+          set -o pipefail
+          cd hosts/hearth-helpers
+          RUSTFLAGS="-C target-feature=+crt-static" cargo test --target "$(rustc -vV | sed -n 's/^host: //p')" --features test-crash 2>&1 | tee /tmp/test.log || { grep -E "panicked|FAILED|^error" -A6 /tmp/test.log | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=cargo test::/'; echo; exit 1; }
+          echo "::notice title=cargo test::$(grep -E '^test result' /tmp/test.log | tr '\n' ' ')"
+      - name: Side by side with the Python ones
+        # As an ordinary person: that's who runs nearly all of them.
+        shell: bash
+        run: |
+          useradd -m tester; chmod -R a+rX /tmp/hh . ; chmod a+rx "$(dirname "$PWD")"; git config --global --add safe.directory "$PWD"
+          mkdir -p /run/user && install -d -o tester -m 700 /run/user/tester
+          runuser -u tester -- env PATH=/usr/bin:/bin HOME=/home/tester HEARTH_HELPERS_BIN="$HEARTH_HELPERS_BIN" HEARTH_HELPERS_CRASH_BIN="$HEARTH_HELPERS_CRASH_BIN" PYTHONDONTWRITEBYTECODE=1 \
+            python3 -m unittest discover -s hosts/hearth-helpers/test -p 'test_*.py' -v > /tmp/pair.log 2>&1; rc=$?
+          cat /tmp/pair.log; grep '^::notice' /tmp/pair.log
+          if [ $rc != 0 ]; then awk '/^(ERROR|FAIL):/{if (b) print b; b=$0; n=0; next} b && n++<45 {b=b "%0A" $0} END{print b}' /tmp/pair.log | head -40 | while IFS= read -r l; do printf '::error title=side by side::%s\n' "$(printf %s "$l" | cut -c1-3800)"; done; exit 1; fi
+          echo "::notice title=side by side::$(tail -3 /tmp/pair.log | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-helpers
+          path: /tmp/hh
+          retention-days: 7
+
+  # A real kernel's /dev/uinput: keyboards, mice and controllers are made, and both programs read them.
+  devices:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-helpers
+          path: /tmp/hh
+      - name: uinput
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq python3-evdev >/dev/null
+          sudo modprobe uinput; ls -l /dev/uinput; chmod 755 /tmp/hh/*
+      - name: With made devices
+        shell: bash
+        run: |
+          sudo env HEARTH_HELPERS_BIN="$HEARTH_HELPERS_BIN" HEARTH_HELPERS_CRASH_BIN="$HEARTH_HELPERS_CRASH_BIN" PYTHONDONTWRITEBYTECODE=1 \
+            /usr/bin/python3 -m unittest discover -s hosts/hearth-helpers/test -p 'devices_*.py' -v > /tmp/dev.log 2>&1; rc=$?
+          cat /tmp/dev.log; grep '^::notice' /tmp/dev.log
+          if [ $rc != 0 ]; then awk '/^(ERROR|FAIL):/{if (b) print b; b=$0; n=0; next} b && n++<45 {b=b "%0A" $0} END{print b}' /tmp/dev.log | head -40 | while IFS= read -r l; do printf '::error title=devices::%s\n' "$(printf %s "$l" | cut -c1-3800)"; done; exit 1; fi
+          echo "::notice title=devices::$(tail -3 /tmp/dev.log | tr '\n' ' ')"
+      - name: Memory, start time, processor at rest
+        run: sudo env HEARTH_HELPERS_BIN="$HEARTH_HELPERS_BIN" hosts/hearth-helpers/test/measure.sh

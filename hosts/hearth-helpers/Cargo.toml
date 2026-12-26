@@ -1,0 +1,28 @@
+[package]
+name = "hearth-helpers"
+version = "0.0.0"
+edition = "2021"
+description = "Hearth's own helper programs in one: acts as the one it's started as (docs/RUST-MOVE.md)"
+license = "GPL-3.0-or-later"
+publish = false
+
+[features]
+# CI only: HEARTH_HELPERS_CRASH=panic|stuck breaks a program where it starts (test/test_switch.py).
+test-crash = []
+
+[dependencies]
+# preserve_order: Python's dicts keep the order they were filled in, and so do the files both write.
+# float_roundtrip: a number read from a file is written back exactly as it was.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+libc = "0.2"
+regex = "1"
+hearth-core = { path = "../hearth-core" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
