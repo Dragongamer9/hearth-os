@@ -3,7 +3,7 @@
 name: Hearth from scratch, programs used
 on:
   push:
-    branches: ['hearth/scratch-programs']
+    branches: ['hearth/scratch-programs', 'hearth/scratch-parity']
     paths: ['.github/workflows/scratch-programs-system.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-programs-system, cancel-in-progress: true }
@@ -49,4 +49,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 9   (Settings' own tests: 51934223260)
+# try 10   (Settings' own tests: 51934223260)
