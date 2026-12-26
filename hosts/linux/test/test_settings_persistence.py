@@ -72,6 +72,27 @@ class SafeWrites(unittest.TestCase):
         self.assertIn("couldn't be read", log)
         self.assertFalse(io.notice('broken:%s:x' % self.f, 'a') and io.notice('broken:%s:x' % self.f, 'a'))
 
+    def test_a_file_that_cant_be_read_is_never_taken_for_an_empty_one(self):
+        os.makedirs(self.f)                    # reading it fails, and not because it isn't there
+        open(os.path.join(self.f, 'inside'), 'w').close()
+        for write in (lambda: io.write_json(self.f, {}), lambda: io.write_text(self.f, 'x'), lambda: io.merge_json(self.f, {'a': 1}),
+                      lambda: io.update_text(self.f, lambda t: 'A=1\n')):
+            with self.assertRaises(OSError) as e:
+                write()
+            self.assertEqual(str(e.exception), '%s can\'t be read right now (it or its drive may be damaged), so nothing was changed' % os.path.basename(self.f))
+        self.assertTrue(os.path.exists(os.path.join(self.f, 'inside')) and not os.path.exists(self.f + '.bak'))
+        if os.geteuid() != 0:                  # root may read everything
+            p = os.path.join(self.tmp.name, 'yours.json')
+            with open(p, 'w') as f:
+                f.write('{"mine": 1}')
+            os.chmod(p, 0)
+            with self.assertRaisesRegex(OSError, 'another account'):
+                io.write_json(p, {})
+            os.chmod(p, 0o600)
+            self.assertEqual(json.load(open(p)), {'mine': 1})
+        r = subprocess.run([sys.executable, '-B', io.__file__, 'merge', self.f, '{"a": 1}'], capture_output=True, text=True)
+        self.assertEqual((r.returncode, 'Traceback' in r.stderr), (1, False), r.stderr)
+
     def test_two_processes_changing_different_keys_both_keep_theirs(self):
         io.write_json(self.f, {'look': 'steam'})
         ctx = multiprocessing.get_context('fork')

@@ -33,6 +33,8 @@ All of them follow the same rules and file names, so different programs can shar
    A copy held in memory (Hearth's `Store`) starts from the file again when someone else changed it.
 5. **Defaults per key**: defaults fill in keys that are missing; a value that's there is never replaced.
 6. **One source of truth per setting**, and a self-healing switch tells the person and can be undone.
+- A file that's there but can't be read at all (a drive problem, another account's file) is never taken for "no settings
+  yet": saving fails in plain words, nothing is written over it, and the person is told once. (Dec 26, 2026)
 
 ## Where settings are kept
 
