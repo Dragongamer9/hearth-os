@@ -22,22 +22,23 @@ pr_size "ssh, rsync, sshfs, nano"
 install -Dm644 "$here/../../os/system_files/etc/profile.d/hearth-local-bin.sh" "$root/etc/profile.d/hearth-local-bin.sh"
 grep -qs hearth-local-bin "$root/etc/bash.bashrc" || printf '%s\n' '[ -r /etc/profile.d/hearth-local-bin.sh ] && . /etc/profile.d/hearth-local-bin.sh' >> "$root/etc/bash.bashrc"
 # gsettings, and Flatpak when it's only asked something, start GVfs by what GLib loads for them (GIO_USE_VFS doesn't stop it), and it stays: at
-# sign-in, with nobody using it. They're given only what keeps settings. Installing, updating and starting apps have all of it.
-pr_gio="$root/usr/lib/hearth/gio-settings"; mkdir -p "$pr_gio"; ln -sfn ../../gio/modules/libdconfsettings.so "$pr_gio/libdconfsettings.so"
-[ -e "$pr_gio/libdconfsettings.so" ] || { echo "error: what keeps settings (dconf) isn't in the system"; exit 1; }
+# sign-in, with nobody using it. They get none of GLib's extras: settings are kept by GLib itself, in a file (~/.config/glib-2.0/settings/keyfile).
+# Installing, updating and starting apps have all of it.
+if ls "$root"/usr/lib/gio/modules/*dconf* >/dev/null 2>&1; then echo "error: dconf keeps the settings now: gsettings and flatpak below have to load it, or they'd keep other ones"; exit 1; fi
+mkdir -p "$root/usr/share/empty"
 for b in gsettings flatpak; do
   if head -c4 "$root/bin/$b" | grep -q ELF; then mkdir -p "$root/usr/libexec/hearth"; f="$(realpath "$root/bin/$b")"; rm -f "$root/usr/libexec/hearth/$b"; mv "$f" "$root/usr/libexec/hearth/$b"; rm -f "$root/bin/$b"; fi
 done
 cat > "$root/bin/gsettings" <<'W'
 #!/bin/sh
-GIO_MODULE_DIR=/usr/lib/hearth/gio-settings exec /usr/libexec/hearth/gsettings "$@"
+GIO_MODULE_DIR=/usr/share/empty exec /usr/libexec/hearth/gsettings "$@"
 W
 cat > "$root/bin/flatpak" <<'W'
 #!/bin/sh
 for a in "$@"; do
   case "$a" in
     -*) ;;
-    info|ps|list|override|remotes|config|permissions|permission-show) GIO_MODULE_DIR=/usr/lib/hearth/gio-settings exec /usr/libexec/hearth/flatpak "$@" ;;
+    info|ps|list|override|remotes|config|permissions|permission-show) GIO_MODULE_DIR=/usr/share/empty exec /usr/libexec/hearth/flatpak "$@" ;;
     *) break ;;
   esac
 done

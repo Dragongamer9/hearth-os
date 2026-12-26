@@ -30,7 +30,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | The app menu's search for files | works | the file index wasn't started here: `checks.d/59-hearth-services.sh` |
 | Settings | works | the same app; pages below: `tests.d/32-qt-desktop.sh` |
 | Files, USB sticks, drive letters, 7-Zip, thumbnails, vaults | works | `tests.d/34-qt-day.sh`, `checks.d/58-programs.sh` |
-| Photos from an iPhone (HEIC) | not tried | FFmpeg decodes them and hearth-handy's `heif-dec` puts the pieces together, the right way up; its run isn't green yet |
+| Photos from an iPhone (HEIC) | works | an iPhone's own picture and two others, each beside what libheif makes of it: `tests.d/59-phone-pictures.sh`. For the owner: below |
 | Windows PCs' shared folders, and yours for them | works | `checks.d/58-programs.sh` |
 | Snapshots of your files (Btrfs) | missing | the data partition is ext4; restore points and backups are there |
 | Bringing games and files over from other drives; giving another system's room to Hearth | missing | Debian's helpers grow Btrfs; the installer uses free room only |
@@ -43,14 +43,15 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | MangoHud's overlay | missing | on hearth/scratch-steam |
 | A handheld's microSD card in Steam by itself | not tried | hearth-drives opens it and tells Steam, once Steam runs |
 | Nvidia's own driver | works | on a pretended card only: `tests.d/63-nvidia.sh` |
-| Recording and sharing the screen with an Nvidia card's encoder | missing | FFmpeg and GStreamer here are built without it, and GStreamer without x264: slow recordings, and no sharing or remote play from such a PC |
+| Recording and sharing the screen with an Nvidia card's encoder | not tried | FFmpeg and GStreamer have it now (`checks.d/58-programs.sh`), and x264 for a PC without one; only a real card can show it |
 | Instant replay (gpu-screen-recorder) | missing | Recorder says so |
-| Playing on another device (PC Remote Play's host) | missing | needs those encoders. Sunshine isn't here either |
+| Playing on another device (PC Remote Play's host) | not tried | the encoders and pieces it needs are here now; the app is on hearth/scratch-store. Sunshine isn't here |
 | Remote desktop (VNC) | missing | its service is on hearth/scratch-store |
 | Send to TV, Hearth Link, sync | not tried | its program and service are here; no two devices were tried together |
 | Phone link | works | its service is here now and waits until it's turned on: `checks.d/59-hearth-services.sh`; no phone was tried |
 | Wi-Fi, wired, hotspot, WireGuard, Wi-Fi with a name and password | works | with pretend cards: `checks.d/22-services-wifi.sh`, `checks.d/20-services.sh` |
-| OpenVPN and work VPNs | missing | Settings says so; WireGuard is there |
+| OpenVPN | works | Settings takes the file and it connects, to a server of the test's own: `checks.d/58-programs.sh` |
+| Other work VPNs (L2TP, PPTP, Cisco, SSTP, Fortinet, IPsec) | missing | Settings says so |
 | Tailscale | missing | an app to Get on hearth/scratch-store |
 | Bluetooth: headphones, controllers, files | works | a pretend card: `checks.d/20-services.sh`. No AAC sound (its license) |
 | Sound: speakers, microphone, per app | works | `checks.d/23-services-sound.sh` |
@@ -72,14 +73,16 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Languages and keyboards | works | `checks.d/20-services.sh`; 33 languages' formats here, 47 on Debian |
 | Chinese, Japanese and Korean typing | not needed | fcitx5 from Flathub, only on KWin: it doesn't type on Mantel's window manager on Debian either. Worth making for both |
 | Making a USB stick for Linux | not tried | the same helper |
-| Making a USB stick for Windows | missing | wimlib isn't here (Windows' big file has to be split) |
+| Making a USB stick for Windows | not tried | Windows' big file is split and put together again (`checks.d/58-programs.sh`); no whole stick was made |
 | DVDs and CDs | differently | films that aren't locked play; "Add DVD decoding" can't add it here |
 | The Logitech G15 | not tried | its service starts when one is plugged in (it wasn't here before); the G-keys need a helper of their own first |
-| Remap, Mouse and Lights (Store apps) | missing | Input Remapper, libratbag and OpenRGB aren't here; OpenRGB can come from Flathub |
+| Remap | works | a pretend controller's button types a key; off until it's turned on: `checks.d/58-programs.sh` |
+| Mouse | not tried | its helper starts when it's asked (`checks.d/58-programs.sh`); no gaming mouse was there |
+| Lights | missing | OpenRGB can come from Flathub. Lights on a cable inside the PC could work; USB ones need a right that would open keyboards to every program: the owner's decision |
 | Tuning the graphics card (LACT) | missing | the page doesn't show |
 | Firmware updates | missing | on hearth/scratch-firmware |
 | Send logs | works | `tests.d/64-send-logs.sh` |
-| `ssh`, `rsync` in the terminal | missing | also the phone's files by sshfs |
+| `ssh`, `rsync` in the terminal, `nano`, a phone's files by sshfs | works | `checks.d/58-programs.sh`; `sshd` isn't here, so nobody gets in that way |
 | Two people's games side by side | missing | needs its service to open a second screen |
 | Several players' own screens (multi-seat) | not needed | archived on Debian |
 | Hearth's own Game Mode, KWin, Plasma, GNOME, COSMIC | not needed | archived (`docs/ARCHIVED.md`) |
@@ -101,6 +104,14 @@ three marks say it's the stick, and any one is enough. `hearth-memory` also refu
 
 Left on there: the game cores and a program's limits (only once you choose them), Screen power saving, Phone link (only once it's on), the notice for a disc,
 and the player count. None of them writes to a drive. The Home server's and the AI engines' services (hearth/scratch-store) aren't in this list.
+
+## For the owner to decide
+
+- **iPhone pictures (HEIC) and HEVC video**: read by FFmpeg's own decoder (LGPL), so its license lets Hearth ship it. HEVC itself is covered by
+  patents in some countries, whoever's decoder it is. Debian ships the same; the owner's to weigh for a system of his own.
+- **x264** (GPL) records on a PC whose card can't: H.264 has the same question, and Debian ships it too.
+- **Lights on a USB cable**: OpenRGB needs the right to talk to any such device, a keyboard among them, for every program the person runs. Hearth
+  from scratch gives nobody that (`devices/udev`, rule 72). A helper of Hearth's own that only sets lights would be the way.
 
 ## The owner's PCs
 
@@ -141,12 +152,11 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - missing · on hearth/scratch-steam · mangohud mangoapp gamemode libgamemode0
 - missing · an app to Get on hearth/scratch-store · tailscale podman syncthing restic rclone slirp4netns passt libnss3
 - missing · on hearth/scratch-firmware · fwupd
-- missing · iPhone photos · libheif-examples libheif-plugin-libde265
-- missing · Windows USB sticks · wimtools
-- missing · encoders for recording and sharing · gstreamer1.0-plugins-ugly gstreamer1.0-plugins-bad
-- missing · VPNs from work · network-manager-openvpn network-manager-strongswan network-manager-l2tp network-manager-pptp network-manager-openconnect network-manager-sstp network-manager-fortisslvpn
-- missing · in the terminal, and the phone's files · openssh-client rsync sshfs
-- missing · Remap, Mouse, Lights · input-remapper ratbagd openrgb
+- works · `tests.d/59-phone-pictures.sh` · libheif-examples libheif-plugin-libde265
+- works · `checks.d/58-programs.sh` · wimtools network-manager-openvpn openssh-client rsync sshfs nano input-remapper gstreamer1.0-plugins-ugly
+- not tried · an Nvidia card's encoder and a gaming mouse: only real ones can show · gstreamer1.0-plugins-bad ratbagd
+- missing · the other VPNs from work · network-manager-strongswan network-manager-l2tp network-manager-pptp network-manager-openconnect network-manager-sstp network-manager-fortisslvpn
+- missing · Lights · openrgb
 - missing · playing on another device with Moonlight · sunshine
 - missing · a UPS (Home server's alerts say so) · nut-client nut-server
 - missing · Benchmark leaves these tests out · fio vkmark glmark2 glmark2-x11 glmark2-wayland
@@ -154,7 +164,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - missing · Maps can't ask where you are · geoclue-2.0
 - missing · sounds other apps ask for by name · sound-theme-freedesktop
 - missing · a second person's game with saves of its own (co-op) · fuse-overlayfs
-- missing · `file`, `lsof` and `nano` in the terminal · file lsof nano
+- missing · `file` and `lsof` in the terminal · file lsof
 - not needed · `.deb` and Debian boxes (the owner: everything but the packages) · distrobox acpi-call-dkms linux-headers-amd64
 - not needed · containers' own copying, done by Podman · skopeo
 - not needed · programs with a KDE or Qt look of their own · qt5ct qt6ct breeze kde-cli-tools plasma-integration kglobalacceld milou kwin-addons kwin-style-aurorae aurorae kwin-wayland libkscreen-bin kscreen libkf6config-bin qml6-module-org-kde-kirigami xdg-desktop-portal-kde qml6-module-qt5compat-graphicaleffects qml6-module-qtquick-virtualkeyboard qt6-xdgdesktopportal-platformtheme qt5-xdgdesktopportal-platformtheme
@@ -181,8 +191,9 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - differently · hearth-init keeps the last five starts' logs · /usr/lib/systemd/journald.conf.d/10-hearth-persistent-journal.conf
 - differently · hearth-splash draws the start-up picture; the six to choose from aren't here, and Settings' Use this is greyed out and says why · /usr/share/plymouth/themes/*
 - differently · hearth-drives opens the card and tells Steam; not tried with one · /usr/lib/udev/rules.d/70-hearth-game-card.rules
-- missing · programs in your own `~/.local/bin` aren't found by name · /etc/profile.d/hearth-local-bin.sh /etc/fish/conf.d/hearth-local-bin.fish
-- missing · a new person starts without Debian's first settings for Mantel · /etc/skel/.local/share/nimbus/desktop.json
+- works · `checks.d/58-programs.sh` · /etc/profile.d/hearth-local-bin.sh
+- not needed · fish isn't here · /etc/fish/conf.d/hearth-local-bin.fish
+- works · `tests.d/58-programs.sh` · /etc/skel/.local/share/nimbus/desktop.json
 - not needed · hibernating · /usr/lib/systemd/system-sleep/hearth-restart-keep
 - not needed · several players' own screens: archived · /etc/pam.d/hearth-seat /usr/lib/systemd/system/hearth-seat@.path
 - not needed · Debian packages over the system · /usr/bin/hearth-unlock /usr/share/hearth/unlock/*
@@ -227,7 +238,7 @@ Mantel's pages; Settings in Rust has the same ones. `tests.d/32-qt-desktop.sh` o
 - missing · there's nothing to update from until something is published · SetUpdates
 - missing · the six start-up pictures (Use this is greyed out and says why); Game Mode's animations can be chosen · SetBoot
 - missing · Hearth's own sign-in is the only one here, so the choice between two does nothing · SetLoginScreen
-- missing · WireGuard works, the others say they aren't here · SetVpn
+- differently · WireGuard and OpenVPN work, the others say they aren't here · SetVpn
 - missing · on hearth/scratch-firmware · SetFirmware SetFirmwareHistory
 - missing · its service or program is on hearth/scratch-store · SetHomeServer SetHomeSetup SetHomeServices SetHomeApps SetHomeAI SetHomeAIDevices SetHomeAlerts SetHomeBackups SetHomeDrives SetHomeFamily SetHomeFiles SetHomeGaming SetHomePeople SetHomePhone SetHomeSafety SetHomeTailscale SetServerMode SetAIEngine SetAIModels SetAIDescribe SetRemote SetRemoteDesktop SetSaveSync SetSavedGames
 - missing · needs a Store app that isn't tried here · SetHearthHelper SetHearthMemory SetCoolerScreen SetPrinters3D
@@ -240,7 +251,9 @@ What the Store's helper found, item by item: `apps/STORE.md` on hearth/scratch-s
 - works · `tests.d/50-apps.sh` · accessibility ai-engines benchmark browser calculator calendar camera capture clock colour-filter connect contacts controller controller-lab desktop-layouts disk-usage disks documents emoji family file-chooser files fonts g15 gamestore hearth-link hearth-notes ideas keys logs looks mantel maps mods nearby network-tools paint photos player printers recorder reliability resmon saves server settings share-screen sheets slides sounds store system-info system-restore task-manager terminal text-editor time-notes usb-maker weather welcome windows-app write
 - missing · can be got on hearth/scratch-store · ai-share-helper home-server-helper storage-helper command-center hearth-ai capture-card game-fixer proton-manager retro retro-to-steam studio beat-maker bottles hearth-3d shield listen helper imagine passwords cloud home forge pc-remote-play trivet cleanup cooler-screen
 - missing · on hearth/scratch-steam · decky-hearth-sync decky-hearth-link decky-hearth-music overlay
-- missing · a program under it isn't here · lights remap mouse memory
+- works · `checks.d/58-programs.sh` · remap
+- not tried · no gaming mouse was there · mouse
+- missing · a program under it isn't here · lights memory
 - missing · Hearth's own Chromium isn't built here · theater
 - missing · only a `.deb` from its own project · beacon
 - missing · built on a newer system; Debian can't start it either · console-remote-play
@@ -255,7 +268,7 @@ What the Store's helper found, item by item: `apps/STORE.md` on hearth/scratch-s
 under them is here: the tables above. The 783 weren't each tried here. By release, what's known not to work:
 
 - not tried · the same programs; not gone through one by one · 0.0.18 0.0.19 0.0.20 0.0.21 0.0.22 0.0.23 0.0.24 0.0.25 0.0.26 0.0.27 0.0.28 0.0.29 0.0.30 0.0.31 0.1.0 0.1.1 0.1.2 0.1.3 0.1.4 0.1.5 0.1.6 0.1.7 0.1.8 0.1.9 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7 0.2.8 0.2.9 0.2.10 0.3.0 0.3.1 0.4.0 0.5.0 0.5.1 0.6.0 0.6.1 0.6.2 0.6.3 0.6.4 0.6.5 0.6.51 0.6.52 0.6.53 0.6.54 0.6.55 0.6.56 0.6.57 0.6.58 0.6.59 0.6.60 0.6.61 0.6.62 0.6.63 1.0 1.1 1.4 1.5 1.6 1.7 1.8 1.9 1.12 1.13 1.17 1.18
-- missing · Home server and its AI (hearth/scratch-store), OpenVPN, Recovery's page · 1.10 1.14
+- missing · Home server and its AI (hearth/scratch-store), Recovery's page · 1.10 1.14
 - missing · choosing the start-up picture; games kept over a restart (hibernating) · 1.11
-- missing · recording and sharing from an Nvidia card; DVD decoding; Fedora's own things aren't needed · 1.15 1.16
-- missing · remote play's host, the microSD card in Steam, Theater · Planned_next
+- missing · DVD decoding; an Nvidia card's encoder isn't tried; Fedora's own things aren't needed · 1.15 1.16
+- missing · Theater; remote play's host and the microSD card in Steam aren't tried · Planned_next
