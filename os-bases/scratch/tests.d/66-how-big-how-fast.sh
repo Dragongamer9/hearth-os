@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # How long a start takes, step by step, three times over, and how big Hearth is, measured the same way in every run: from an NVMe drive, as an
 # installed Hearth starts. (Memory and the processor at rest: 33-session-at-rest.sh.) The numbers are in the run's notes; past
-# the limits it fails.   77-how-big-how-fast.sh OUT
+# the limits it fails.   66-how-big-how-fast.sh OUT
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"
 MOST_MS="${MOST_MS:-25000}"     # from the kernel's start to the first page, in a virtual PC that draws on its processor

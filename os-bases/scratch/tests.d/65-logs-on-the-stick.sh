@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A start from the USB stick that never gets to the screen, and the power button held: its logs are on the stick's own small partition, as
-# a text file any PC can open, with nothing personal in it.   76-logs-on-the-stick.sh OUT
+# a text file any PC can open, with nothing personal in it.   65-logs-on-the-stick.sh OUT
 . "$(dirname "$0")/../install/vm.sh"
 test_system
 SYSTEM="$w/system.sqfs" HEARTH_REAL=1 DATA_MIB=1024 "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'console=ttyS0 hearth.test.noscreen=1' >/dev/null

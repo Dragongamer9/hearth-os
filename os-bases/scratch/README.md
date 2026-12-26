@@ -389,7 +389,7 @@ that hearth-boot hands the kernel first. ALSA's use case files (which speaker is
 
 **Logs of a start that never got to the screen**: the USB stick has a small partition any PC can read (`HEARTH-LOGS`). Each start from the
 stick writes "Hearth log N.txt" there every ten seconds until Hearth is on the screen (`hearth-send-logs --stick`), personal details
-taken out. Nothing is sent: open the stick on another PC and attach the newest file (`tests.d/76-logs-on-the-stick.sh`).
+taken out. Nothing is sent: open the stick on another PC and attach the newest file (`tests.d/65-logs-on-the-stick.sh`).
 
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
 without logind. Turning off for good while keeping what's open (hibernating) isn't done.

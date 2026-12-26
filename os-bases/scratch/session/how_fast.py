@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Starts a Hearth drive three times and says what took how long (tests.d/77-how-big-how-fast.sh).   how_fast.py HERE MOST_MS"""
+"""Starts a Hearth drive three times and says what took how long (tests.d/66-how-big-how-fast.sh).   how_fast.py HERE MOST_MS"""
 import re
 import subprocess
 import sys
