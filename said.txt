@@ -1,0 +1,89 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[==================================\                         ] 22800/39507  57%[===========================================================|] 39507/39507 100%
+made life.img (slot b: empty)
+[  14 s] ok    it starts
+[  14 s] ok    the first start's page
+[  34 s] ok    the desktop is up
+[  48 s] QEMU has no picture of this card (earth-os/hearth-scratch-day-speed-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-speed-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  61 s] picture hearth-scratch-day-speed-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 2:12 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po x » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[  62 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  74 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 2:12 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po x » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[  92 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 2:12 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po x » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs as e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from 
+[ 107 s] picture pages/list.png (155 different colours looked at, 433 dots of red); on it: 2:12 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 2:12 PM_= Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @
+[ 115 s] SPEED packed with zstd; memory: Mem:            8939         938        7588         142         797        8000
+[ 119 s] SPEED the drive: 1000 MB in 2.6 s
+[ 161 s] SPEED Files                4460 ms
+[ 192 s] SPEED Settings             15935 ms
+[ 229 s] SPEED browser              20461 ms
+[ 261 s] SPEED browser, read first  16226 ms
+[ 279 s] SPEED Files                2671 ms
+[ 312 s] SPEED Settings             16423 ms
+[ 349 s] SPEED browser              21630 ms
+[ 380 s] SPEED browser, read first  15279 ms
+[ 399 s] SPEED Files                3865 ms
+[ 431 s] SPEED Settings             15139 ms
+[ 468 s] SPEED browser              21506 ms
+[ 500 s] SPEED browser, read first  16264 ms
+[ 525 s] ok    it restarts
+[ 525 s] ok    to the login screen
+[ 525 s] SPEED boot loader to login screen  8.7 s
+[ 542 s] ok    and signs in
+[ 542 s] SPEED password to desktop          11.9 s
+[ 570 s] ok    it restarts
+[ 570 s] ok    to the login screen
+[ 570 s] SPEED boot loader to login screen  8.6 s
+[ 586 s] ok    and signs in
+[ 586 s] SPEED password to desktop          11.5 s
+[    2.086105] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.086110] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.086113] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.086116] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.086118] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.086120] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.206151] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.208238] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    2.262352] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.310893] ufw (124) used greatest stack depth: 11136 bytes left
+[    3.878044] clocksource: Watchdog remote CPU 2 read timed out
+[   13.344176] fbcon: Taking over console
+[   13.352770] Console: switching to colour frame buffer device 240x67
+[   18.822805] input: Hearth controller pointer as /devices/virtual/input/input6
+[   20.920612] input: Hearth controller keyboard as /devices/virtual/input/input7
+2026-12-26 14:11:43 desktop mode: running after 2s
+2026-12-26 14:11:52 firebox: Mantel up after 10s
+steam warm: no Steam here
+2026-12-26 14:20:09 desktop mode
+2026-12-26 14:20:10 desktop mode: Hearth Classic
+2026-12-26 14:20:10 desktop: labwc
+2026-12-26 14:20:10 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 14:20:11 desktop mode: running after 2s
+2026-12-26 14:20:19 firebox: Mantel up after 9s
+2026-12-26 14:20:53 desktop mode
+2026-12-26 14:20:54 desktop mode: Hearth Classic
+2026-12-26 14:20:54 desktop: labwc
+2026-12-26 14:20:54 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 14:20:55 desktop mode: running after 2s
+2026-12-26 14:21:04 firebox: Mantel up after 9s
+255468 chris   quickshell -p /usr/share/nimbus/desktop/shell
+57328 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+37552 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filechooser
+36124 chris    /usr/bin/hearth-time --service
+34684 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33204 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+30508 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28152 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+28144 chris    /usr/bin/hearth-link serve
+24116 chris    /usr/libexec/xdg-desktop-portal-gtk
+22624 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20348 chris    /bin/wireplumber
+20328 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+16144 root     /bin/NetworkManager --no-daemon
+13720 chris    /usr/libexec/xdg-desktop-portal
+12496 chris    /bin/pipewire
+12120 chris    /usr/libexec/xdg-desktop-portal-wlr
+10344 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10324 chris    nmcli monitor
+ 8432 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+day, speed: everything worked
+speed took 604 s
