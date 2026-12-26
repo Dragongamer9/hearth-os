@@ -28,7 +28,7 @@ jobs:
   recipes:
     runs-on: ubuntu-24.04
     timeout-minutes: 330
-    strategy: { fail-fast: false, matrix: { what: [programs, qt] } }
+    strategy: { fail-fast: false, matrix: { what: [programs] } }
     name: "recipes: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
@@ -49,11 +49,6 @@ jobs:
           echo "$GITHUB_WORKSPACE/out/rust-tools/bin" >> "$GITHUB_PATH"; echo "$GITHUB_WORKSPACE/out/mesa-clc/bin" >> "$GITHUB_PATH"; echo "LIBCLANG_PATH=/usr/lib/llvm-18/lib" >> "$GITHUB_ENV"
           sudo apt-get install -y -qq libllvm18 libclang-cpp18 libclc-18 libllvmspirvlib18 >/dev/null 2>&1 || true
           touch /tmp/before; df -h / | tail -1
-      # Qt takes an hour and more: apart, so the rest doesn't wait for it.
-      - name: Only this machine's half
-        run: |
-          l=os-bases/scratch/recipes/list.d
-          if [ "${{ matrix.what }}" = qt ]; then rm $l/58-programs.list; else sed -i 's/ -DFEATURE_accessibility=ON -DFEATURE_accessibility_atspi_bridge=ON$//; s/ -DHEARTH_ATSPI=1$//' $l/10-qt.list $l/90-qt-shell.list; fi
       - name: The recipes, going on past one that fails
         run: |
           note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
@@ -79,4 +74,4 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: "${{ matrix.what }}-built", path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }
       - run: '[ -z "$LOST" ] || { echo "::error::failed: $LOST"; exit 1; }'
-# try 4
+# try 5
