@@ -1,18 +1,18 @@
-# Hearth from scratch: installing, updating and falling back in virtual PCs (tests.d/70-*, 71-*), quickly: the system comes
+# Hearth from scratch: installing, updating and falling back in virtual PCs (tests.d/70 to 75), quickly: the system comes
 # from a run that built it (os-bases/scratch/install/SYSTEM-FROM), with this branch's own start-up programs put in.
 name: Hearth from scratch, installing and updates in virtual PCs
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install']
-    paths: ['os-bases/scratch/init/**', 'os-bases/scratch/state/**', 'os-bases/scratch/boot/**', 'os-bases/scratch/disk.sh', 'os-bases/scratch/run-disk.sh', 'os-bases/scratch/install/vm.sh', 'os-bases/scratch/install/SYSTEM-FROM', 'os-bases/scratch/tests.d/70-install.sh', 'os-bases/scratch/tests.d/71-updates.sh', '.github/workflows/scratch-install-vm.yml']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
+    paths: ['.github/workflows/scratch-install-vm.yml']
 permissions: { contents: read, actions: read }
-concurrency: { group: scratch-install-vm, cancel-in-progress: true }
+concurrency: { group: "scratch-install-vm-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   vm:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy: { fail-fast: false, matrix: { test: [70-install, 71-updates] } }
+    timeout-minutes: 150
+    strategy: { fail-fast: false, matrix: { test: [70-install, 71-updates, 73-start-program, 74-updates-whole, 75-install-drives] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it

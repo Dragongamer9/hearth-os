@@ -57,10 +57,23 @@ fn not_a_drive(name: &str) -> bool {
     ["loop", "ram", "zram", "sr", "dm-", "md", "fd", "mtdblock"].iter().any(|p| name.starts_with(p)) || name.contains("boot") || name.contains("rpmb")
 }
 
-/// What makes a drive the same drive: what it's called, its serial number and its size.
+/// What makes a drive the same drive: what it's called, its serial number and its size. One without a serial number (many USB
+/// sticks and card readers), or with the same one as another drive that's plugged in, also by where it's plugged in and what
+/// its first sectors hold: two that look the same are never mixed up.
 fn id_of(disk: &str) -> String {
-    let serial = ["device/serial", "serial", "device/wwid", "wwid"].iter().map(|f| sys(disk, f)).find(|s| !s.is_empty()).unwrap_or_default();
-    format!("{}|{}|{}", model(disk), serial, sys(disk, "size"))
+    let base = |d: &str| {
+        let serial = ["device/serial", "serial", "device/wwid", "wwid"].iter().map(|f| sys(d, f)).find(|s| !s.is_empty()).unwrap_or_default();
+        (format!("{}|{}|{}", model(d), serial, sys(d, "size")), serial.is_empty())
+    };
+    let (id, nameless) = base(disk);
+    let twin = || std::fs::read_dir("/sys/block").into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).any(|d| d != disk && !not_a_drive(&d) && base(&d).0 == id);
+    if !nameless && !twin() {
+        return id;
+    }
+    let mut start = vec![0u8; 64 << 10];
+    let n = File::open(format!("/dev/{disk}")).and_then(|f| f.read_at(&mut start, 0)).unwrap_or(0);
+    let place = std::fs::canonicalize(format!("/sys/block/{disk}")).map(|p| p.display().to_string()).unwrap_or_default();
+    format!("{id}|{place}|{:08x}", hearth_bootstate::crc32(&start[..n]))
 }
 
 fn transport(disk: &str) -> &'static str {
@@ -84,6 +97,20 @@ fn partitions(disk: &str) -> Vec<String> {
         .collect();
     v.sort();
     v.into_iter().map(|p| p.1).collect()
+}
+
+/// What Hearth's new partitions are called until everything on them is there. An install that was stopped halfway (the power went)
+/// leaves these: there has never been anything of anybody's on them, so the next one may take their place.
+const UNFINISHED: &str = "HEARTH-UNFINISHED-";
+const LABELS: [&str; 4] = ["HEARTH-ESP", "HEARTH-SYSTEM-A", "HEARTH-SYSTEM-B", "HEARTH-DATA"];
+
+/// Takes what an unfinished install left out of a table (not yet on the disk). Which partitions they were.
+fn without_unfinished(g: &mut Gpt) -> Vec<Part> {
+    let left: Vec<Part> = g.parts().into_iter().filter(|p| p.name.starts_with(UNFINISHED)).collect();
+    for p in &left {
+        g.remove(p.number);
+    }
+    left
 }
 
 const WINDOWS_DATA: &str = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7";
@@ -122,10 +149,14 @@ pub fn disks() -> Value {
         }
         if let Some(p) = parts.iter().find(|p| p["partlabel"] == "HEARTH-DATA") {
             systems.push(json!({"kind": "linux", "name": "Hearth OS", "part": p["dev"]}));
-        } else if let Some(p) = parts.iter().filter(|p| p["fs"] == "ext4" || p["fs"] == "btrfs").max_by_key(|p| p["size"].as_u64()) {
+        } else if let Some(p) = parts.iter().filter(|p| (p["fs"] == "ext4" || p["fs"] == "btrfs") && !p["partlabel"].as_str().unwrap_or("").starts_with(UNFINISHED)).max_by_key(|p| p["size"].as_u64()) {
             systems.push(json!({"kind": "linux", "name": "Linux", "part": p["dev"]}));
         }
-        let free = table.as_ref().and_then(|t| t.free().first().map(|r| r.1 * t.sector)).unwrap_or(0);
+        let free = table.clone().and_then(|mut t| {
+            without_unfinished(&mut t);
+            t.free().first().map(|r| r.1 * t.sector)
+        });
+        let free = free.unwrap_or(0);
         let model = model(&d);
         out.push(json!({"dev": dev, "id": id_of(&d), "size": size, "model": if model.is_empty() { "Drive".to_string() } else { model }, "tran": transport(&d),
             "removable": sys(&d, "removable") == "1", "live": ours.as_deref() == Some(d.as_str()), "parts": parts, "windows": systems.iter().any(|s| s["kind"] == "windows"),
@@ -251,6 +282,8 @@ struct Source {
     size: u64,
     kernel: PathBuf,
     ucode: Option<PathBuf>,
+    /// The system's number, when it has one (hearth-update's system_version).
+    version: Option<String>,
     loader: PathBuf,
 }
 
@@ -272,7 +305,8 @@ fn source() -> R<Source> {
         }
     }
     let ucode = Some(esp.join(format!("hearth/{slot}/ucode.img"))).filter(|u| u.exists());
-    Ok(Source { system, dev, size, kernel, ucode, loader })
+    let version = crate::update::system_version(&esp.join("hearth"), slot);
+    Ok(Source { system, dev, size, kernel, ucode, version, loader })
 }
 
 /// Closes everything open on a drive (hearth-drives opens what it finds). An error when something stays in use.
@@ -318,6 +352,7 @@ fn make_partitions(p: &Plan, system: u64) -> R<(Places, u64)> {
     } else {
         Gpt::read(&f).map_err(|e| format!("the drive's partitions can't be read ({e}). Nothing was changed"))?
     };
+    let left = without_unfinished(&mut g);
     let (start, n) = *g.free().first().ok_or("there's no free space on that drive. Nothing was changed")?;
     let (esp, slot, data) = divide(n * sector, system).map_err(|e| format!("{e}. Nothing was changed"))?;
     let ids = [gpt::new_guid(), gpt::new_guid(), gpt::new_guid(), gpt::new_guid()].map(|g| g.map_err(e2s));
@@ -325,9 +360,9 @@ fn make_partitions(p: &Plan, system: u64) -> R<(Places, u64)> {
     let ids = [i0?, i1?, i2?, i3?];
     let mut at = start;
     let mut parts = Vec::new();
-    for (i, (label, size, kind)) in [("HEARTH-ESP", esp, gpt::ESP), ("HEARTH-SYSTEM-A", slot, gpt::LINUX), ("HEARTH-SYSTEM-B", slot, gpt::LINUX), ("HEARTH-DATA", data, gpt::LINUX)].into_iter().enumerate() {
+    for (i, (label, size, kind)) in [("ESP", esp, gpt::ESP), ("A", slot, gpt::LINUX), ("B", slot, gpt::LINUX), ("DATA", data, gpt::LINUX)].into_iter().enumerate() {
         let sectors = size / sector;
-        parts.push(g.add(at, sectors, kind, ids[i], label).map_err(e2s)?);
+        parts.push(g.add(at, sectors, kind, ids[i], &format!("{UNFINISHED}{label}")).map_err(e2s)?);
         at += sectors;
     }
     if p.whole {
@@ -355,6 +390,9 @@ fn make_partitions(p: &Plan, system: u64) -> R<(Places, u64)> {
             }
         }
     } else {
+        for q in &left {
+            let _ = gpt::tell_kernel(&f, gpt::Tell::Remove, sector, q);
+        }
         for q in &parts {
             if let Err(e) = gpt::tell_kernel(&f, gpt::Tell::Add, sector, q) {
                 drop(f);
@@ -383,6 +421,16 @@ fn take_out(p: &Plan, numbers: &[u32]) {
         g.remove(q.number);
     }
     let _ = g.write(&f, false);
+}
+
+/// Everything is there: the partitions get their own names, which is what Hearth finds them by.
+fn finished(p: &Plan, at: &Places) -> R<()> {
+    let f = File::options().read(true).write(true).open(&p.disk).map_err(e2s)?;
+    let mut g = Gpt::read(&f).map_err(e2s)?;
+    for (q, label) in [&at.esp, &at.a, &at.b, &at.data].into_iter().zip(LABELS) {
+        g.rename(q.number, label);
+    }
+    g.write(&f, false).map_err(|e| format!("the drive's partitions can't be written: {e}"))
 }
 
 fn open_at(dev: &str, name: &str, kind: &str, data: &str) -> R<PathBuf> {
@@ -656,6 +704,9 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
         if let Some(u) = &src.ucode {
             copy_checked(u, &dir.join("ucode.img"))?;
         }
+        if let Some(v) = &src.version {
+            crate::update::write_file(&dir.join("version"), format!("{v}\n").as_bytes())?;
+        }
         let screen = if p.kargs.is_empty() { "console=tty0 quiet loglevel=3 vt.global_cursor_default=0".to_string() } else { p.kargs.join(" ") };
         let line = format!("{screen} root=PARTUUID={} rootfstype=squashfs ro rootwait init=/init panic=10\n", gpt::guid_text(&id).to_lowercase());
         std::fs::write(dir.join("cmdline"), line).map_err(e2s)?;
@@ -666,6 +717,13 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
     let data = open_at(&dev(&at.data), "data", "ext4", "")?;
     set_up(p, src, &data)?;
     stage("finish", 95.0, "Finishing up");
+    // Everything's on the drive itself before it's called finished.
+    close_all();
+    unsafe { libc::sync() };
+    for q in [&at.esp, &at.a, &at.b, &at.data] {
+        flush(&dev(q));
+    }
+    finished(p, at)?;
     // The PC still starts from the drive without its own entry (EFI/BOOT/BOOTX64.EFI is where firmware looks by itself).
     let entry = if p.firmware { boot_entry(at, sector, "\\EFI\\Hearth\\hearth-boot.efi").map_err(|e| println!("log: the PC's start-up list wasn't changed: {e}")).is_ok() } else { false };
     unsafe { libc::sync() };

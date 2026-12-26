@@ -21,6 +21,16 @@ test_system() {
     -p "usr/share/hearth/store/catalog-key.pub f 644 0 0 cat $w/key.pub" -wildcards -e usr/share/hearth/store/catalog-key.pub 'usr/share/hearth/layers/*'
 }
 
+# The same without the big files nothing in the install's own steps uses, for what's slow in QEMU: $w/little.sqfs.
+little_system() {
+  [ -s "$w/little.sqfs" ] && [ "$w/little.sqfs" -nt "$out/initramfs.cpio.gz" ] && return
+  rm -f "${w:?}/little.sqfs"
+  find "$out/root" -xdev -type f -size +2M ! -path '*/bin/*' ! -name 'libc.so*' ! -name 'libcrypto*' ! -name 'libpython*' ! -name 'libstdc*' -printf '%P\n' > "$w/big"
+  find "$out/root/bin/" "$out/root/usr/bin/" -maxdepth 1 -type f -size +25M ! -name 'python*' -printf '%p\n' 2>/dev/null | sed "s#^$out/root/##" >> "$w/big"
+  mksquashfs "$out/root" "$w/little.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -ef "$w/big"
+  echo "a system of $(du -m "$w/little.sqfs" | cut -f1) MB for what's slow here"
+}
+
 pack() { # NAME: $w/NAME.d as a small disk, $w/NAME.steps
   rm -f "${w:?}/$1.steps"; truncate -s $((64 + $(du -sm "$w/$1.d" | cut -f1) * 5 / 4))M "$w/$1.steps"; mkfs.ext4 -q -d "$w/$1.d" "$w/$1.steps"
 }

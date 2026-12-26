@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs: { how: { description: 'keys, pad, touch or mouse alone, as a JSON list', default: '["keys", "pad", "touch", "mouse"]' } }
   push:
-    branches: ['hearth/scratch-install']
-    paths: ['os-bases/scratch/install/app/src/**', 'os-bases/scratch/install/test/**', 'os-bases/scratch/session/drive_install.py', 'os-bases/scratch/tests.d/72-install-screens.sh', '.github/workflows/scratch-install-use.yml']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
+    paths: ['.github/workflows/scratch-install-use.yml']
 permissions: { contents: write, actions: read }
-concurrency: { group: scratch-install-use, cancel-in-progress: true }
+concurrency: { group: "scratch-install-use-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   use:
     runs-on: ubuntu-24.04
@@ -27,6 +27,7 @@ jobs:
           sudo apt-get install -y -qq libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config >/dev/null
           cargo build -q --release --manifest-path $s/install/app/Cargo.toml; sudo cp $s/install/app/target/release/hearth-install-app $r/bin/
           sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -e "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
+          sudo install -m755 $s/session/hearth-greeter-start $r/usr/libexec/hearth/hearth-greeter-start
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI; touch out/initramfs.cpio.gz; df -h . | tail -1
       - name: Used
         run: |

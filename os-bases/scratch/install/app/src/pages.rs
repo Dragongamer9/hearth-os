@@ -32,6 +32,13 @@ fn style(bg: impl Into<Background> + Copy + 'static, r: f32, line: Option<(Color
 }
 
 /// The small capitals over a heading (.eyebrow), their letters spread out as the page's are.
+/// How much closer a title's letters are (the page's h1, and its biggest one).
+const H1: f32 = -0.015;
+const XL: f32 = -0.025;
+fn title_<'a>(s: impl Into<String>, size: f32, c: Color, line: f32, space: f32, middle: bool) -> E<'a> {
+    crate::tight::title(s, size, hearth_ui::ui::weight(Weight::ExtraBold), c, line, space, middle)
+}
+
 fn eyebrow<'a>(s: &str, c: Color) -> E<'a> {
     Row::with_children(s.chars().map(|x| if x == ' ' { gap(5.0, 1.0).into() } else { txt(x, 13.0, Weight::Bold, c).into() })).spacing(2.3).into()
 }
@@ -102,7 +109,7 @@ fn btn<'a>(a: &App, name: &str, label: &str, pic: Option<Icon>, how: B, lg: bool
     let corner = round + space;
     let el = container(el).padding(space + if on { width } else { 0.0 }).style(move |_: &Theme| container::Style { border: Border { color: ring, width, radius: corner.into() }, ..Default::default() });
     let el: E = if on { el.into() } else { container(el).padding(3.0).into() };
-    stops::stop(el, name, Kind::Press)
+    stops::grows(el, name, Kind::Press, on, 1.04)
 }
 
 fn acts<'a>(v: Vec<E<'a>>) -> E<'a> {
@@ -169,7 +176,7 @@ fn head<'a>(a: &App, title: &str, lead: String) -> E<'a> {
     let v = &a.v;
     let big = if v.big { 52.0 } else { 46.0 };
     let size = if a.size.width < 860.0 { 34.0 } else { big };
-    column![txt(title, size, Weight::ExtraBold, v.text).line_height(1.05), txt(lead, if v.big { 20.0 } else { 18.0 }, Weight::Normal, v.muted).line_height(1.45)].spacing(10.0).max_width(780.0 + BAR).padding([0.0, BAR]).into()
+    column![title_(title, size, v.text, 1.05, H1, false), txt(lead, if v.big { 20.0 } else { 18.0 }, Weight::Normal, v.muted).line_height(1.45)].spacing(10.0).max_width(780.0 + BAR).padding([0.0, BAR]).into()
 }
 
 /// A middle screen (.screen): 1000 wide (1140 for the drives), under the bar at the top, over the hints.
@@ -227,7 +234,8 @@ fn pads<'a>(a: &'a App) -> E<'a> {
             PadState::Failed => {
                 let name = format!("pad-retry-{i}");
                 let t = tile(a, draw::PAD, v.text, n, column![txt("Couldn't connect", 14.0, Weight::Normal, v.danger), txt("Try again", 14.0, Weight::Bold, v.warm)].into());
-                stops::stop(ringed_close(v, a.now() == name, v.r, t), name, Kind::Press)
+                let on = a.now() == name;
+                stops::grows(ringed_close(v, on, v.r, t), name, Kind::Press, on, 1.04)
             }
         });
     }
@@ -266,7 +274,7 @@ fn welcome<'a>(a: &'a App) -> E<'a> {
         btn(a, "next", "Let's go →", None, B::Main, true, false), btn(a, "lang", "English (US)", Some(draw::GLOBE), B::Plain, false, false), rot, btn(a, "off", "", Some(draw::POWER), B::Ghost, false, false),
     ]).spacing(6.0).align_y(Center);
     let top = column![
-        eyebrow("HEARTH OS INSTALLER", v.accent), gap(1.0, 14.0), txt("Your PC,\nready to play.", h1, Weight::ExtraBold, v.text).line_height(1.0), gap(1.0, 16.0),
+        eyebrow("HEARTH OS INSTALLER", v.accent), gap(1.0, 14.0), title_("Your PC,\nready to play.", h1, v.text, 1.0, XL, false), gap(1.0, 16.0),
         txt("Steam Game Mode on the couch, Mantel on the desk. A few minutes, and everything is on this USB stick.", if v.big { 20.0 } else { 18.0 }, Weight::Normal, v.muted).line_height(1.45).width(Length::Fixed(520.0)),
         gap(1.0, if short { 18.0 } else { 30.0 }), stops::inside("page", || pads(a)),
     ];
@@ -331,7 +339,7 @@ fn picker<'a>(a: &'a App) -> E<'a> {
             let (seen, on) = (a.now() == name, a.look == l.id);
             let edge = if seen { Some((v.accent, 3.0)) } else if on { Some((v.accent_line, 2.0)) } else { None };
             let c = container(column![draw::preview(&lv), gap(1.0, 7.0), txt(l.label.clone(), 13.0, Weight::Semibold, v.text), gap(1.0, 2.0), txt(two_lines(&l.desc), 11.0, Weight::Medium, v.muted).line_height(1.3)]).padding(8.0).width(Fill).height(126.0).style(style(v.panel2, 12.0, edge, Shadow::default()));
-            r = r.push(container(stops::stop(c, name, Kind::Press)).width(Fill));
+            r = r.push(container(stops::grows(c, name, Kind::Press, seen, 1.04)).width(Fill));
         }
         grid = grid.push(r);
     }
@@ -434,7 +442,7 @@ fn drive_card<'a>(a: &App, d: &Value, i: usize, many: usize) -> E<'a> {
     let w = if many == 1 { 440.0 } else { ((a.size.width.min(1140.0) - 80.0 - 52.0) / 3.0).max(290.0) };
     let line_ = if a.pick.is_some_and(|p| p.0 == i) || a.cur == i { v.accent_line } else { v.line };
     let el = panel(v, if seen { over(v.soft, over(v.panel, v.bg)) } else { v.panel }, line_, container(c).padding(26.0).width(w).height(258.0), seen);
-    if small { el } else { stops::stop(el, name, Kind::Press) }
+    if small { el } else { stops::grows(el, name, Kind::Press, seen, 1.03) }
 }
 
 fn drive<'a>(a: &'a App) -> E<'a> {
@@ -481,7 +489,7 @@ fn confirm<'a>(a: &'a App) -> E<'a> {
     let has = what_is_on(&d);
     let mid = |s: String, z: f32, c: Color| txt(s, z, Weight::Normal, c).line_height(1.45).align_x(Center);
     let size = if v.big { 52.0 } else { 46.0 };
-    let h1 = |s: String| txt(s, size, Weight::ExtraBold, v.text).line_height(1.05).align_x(Center);
+    let h1 = |s: String| title_(s, size, v.text, 1.05, H1, true);
     let lead = if v.big { 20.0 } else { 18.0 };
     let last = mid("Nothing happens yet: you'll see everything once more before it starts.".into(), 16.0, v.muted);
     let c = if free {
@@ -524,7 +532,7 @@ fn hold<'a>(a: &App) -> E<'a> {
     let el = container(el).style(style(v.danger, r, None, Shadow::default())).clip(true);
     let c = if on { v.accent } else { alpha(v.danger, 0.3) };
     let el = container(el).padding(if on { 6.0 } else { 3.0 }).style(move |_: &Theme| container::Style { border: Border { color: c, width: 3.0, radius: (r + 5.0).into() }, ..Default::default() });
-    stops::stop(el, "erase", Kind::Hold)
+    stops::grows(el, "erase", Kind::Hold, on, 1.04)
 }
 
 // ------------------------------------------------------------------ you, the time
@@ -682,7 +690,7 @@ fn install<'a>(a: &'a App) -> E<'a> {
     let pct = a.pct.clamp(0.0, 100.0);
     let big = if a.size.width <= 860.0 { 96.0 } else { 124.0 };
     let left = column![
-        eyebrow("INSTALLING", v.accent), gap(1.0, 10.0), row![txt(format!("{pct:.0}"), big, Weight::Black, v.text).line_height(1.0), container(txt("%", big / 2.0, Weight::Black, v.warm).line_height(1.0)).padding(pad(0.0, 0.0, big * 0.08, 0.0))].align_y(iced::Bottom), gap(1.0, 8.0),
+        eyebrow("INSTALLING", v.accent), gap(1.0, 10.0), row![crate::tight::title(format!("{pct:.0}"), big, hearth_ui::ui::weight(Weight::Black), v.text, 1.0, -0.04, false), container(txt("%", big / 2.0, Weight::Black, v.warm).line_height(1.0)).padding(pad(0.0, 0.0, big * 0.08, 0.0))].align_y(iced::Bottom), gap(1.0, 8.0),
         txt(&a.text, 18.0, Weight::Normal, v.muted), gap(1.0, 30.0), list,
     ];
     let bar = row![container(space()).height(4.0).width(Length::FillPortion((pct * 10.0) as u16 + 1)).style(style(draw::across(v.accent, v.btn_hi), 0.0, None, Shadow::default())), container(space()).height(4.0).width(Length::FillPortion(((100.0 - pct) * 10.0) as u16 + 1)).style(style(v.panel2, 0.0, None, Shadow::default()))];
@@ -693,7 +701,7 @@ fn done<'a>(a: &'a App) -> E<'a> {
     let v = &a.v;
     let tip = container(line(a, "", Some(draw::USB), "Take out the USB stick".into(), "Then choose Restart now".into(), space().into())).width(520.0);
     let left = column![
-        eyebrow("INSTALLED", v.ok), gap(1.0, 14.0), txt("Hearth OS\nis ready.", if a.size.width <= 860.0 { 48.0 } else if v.big { 70.0 } else { 62.0 }, Weight::ExtraBold, v.text).line_height(1.0), gap(1.0, 16.0),
+        eyebrow("INSTALLED", v.ok), gap(1.0, 14.0), title_("Hearth OS\nis ready.", if a.size.width <= 860.0 { 48.0 } else if v.big { 70.0 } else { 62.0 }, v.text, 1.0, XL, false), gap(1.0, 16.0),
         txt("Take out the USB stick, then restart. Sign in to Steam in Hearth OS and your games are waiting.", if v.big { 20.0 } else { 18.0 }, Weight::Normal, v.muted).line_height(1.45).width(Length::Fixed(520.0)), gap(1.0, 28.0), tip, gap(1.0, 22.0),
         row![btn(a, "restart", "Restart now", None, B::Main, true, false), btn(a, "off", "Turn off", None, B::Plain, false, false)].spacing(8.0).align_y(Center),
     ];
@@ -703,7 +711,7 @@ fn done<'a>(a: &'a App) -> E<'a> {
 fn failed<'a>(a: &'a App) -> E<'a> {
     let v = &a.v;
     let c = column![
-        sign(draw::WARN, v.danger), gap(1.0, 22.0), txt("The install stopped", if v.big { 52.0 } else { 46.0 }, Weight::ExtraBold, v.text).line_height(1.05), gap(1.0, 10.0),
+        sign(draw::WARN, v.danger), gap(1.0, 22.0), title_("The install stopped", if v.big { 52.0 } else { 46.0 }, v.text, 1.05, H1, false), gap(1.0, 10.0),
         txt(&a.error, 18.0, Weight::Normal, v.muted).line_height(1.45).align_x(Center), gap(1.0, 24.0), row![btn(a, "off", "Turn off", None, B::Ghost, false, false), btn(a, "again", "Back to the drives", None, B::Main, false, false)].spacing(8.0),
     ];
     container(c.align_x(Center).max_width(780)).center(Fill).padding(pad(40.0, 40.0, 66.0, 40.0)).into()

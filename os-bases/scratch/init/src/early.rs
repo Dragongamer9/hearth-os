@@ -358,6 +358,9 @@ pub fn confirm_when_up(entry: String, now: bool, say: impl Fn(&str) + Send + 'st
             }
         }
         gpu::came_up();
+        for l in crate::loader::confirm(dir, &std::fs::read_to_string("/proc/cmdline").unwrap_or_default()) {
+            say(&l);
+        }
         let Some(mut state) = slots::read(dir) else {
             say("the slot state on the EFI partition can't be read; leaving it alone");
             return;

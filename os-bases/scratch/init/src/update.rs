@@ -7,6 +7,15 @@
 //!             "url": "https://...", "sha256": "...", "size": 123, "notes": ["..."], "needs": {"glibc": "2.39"}}]
 //! ```
 //!
+//! and, for a whole new system (rare: everything else is smaller), a "systems" block, with its files in pieces because a
+//! release's files can't be over 2 GB:
+//!
+//! ```json
+//! "systems": [{"name": "Hearth OS", "version": "...", "os": "scratch", "notes": ["..."], "files": {
+//!     "system.sqfs": {"size": 123, "sha256": "...", "pieces": [{"url": "https://...", "size": 100, "sha256": "..."}]},
+//!     "linux.efi": {...}, "ucode.img": {...}}}]
+//! ```
+//!
 //! Getting one: the list's signature is checked here with the key in this Hearth, never by whoever asked; the file is
 //! downloaded next to its place, checked (size, SHA-256, that it is a squashfs), and moved in; a new set is written
 //! with it; and as the very last step the start-up state asks for that set to be tried once. Cut off at any moment
@@ -16,11 +25,12 @@ use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::{json, Value};
 
+use crate::fetch;
 use crate::layers::{self, Layer, Set};
+use crate::loader;
 use crate::slots::{self, State};
 
 pub const ESP: &str = "/boot/efi/hearth";
@@ -91,13 +101,83 @@ pub fn fits(made_for: &Value, here: &str) -> bool {
     }
 }
 
-/// The system parts in a signed list that are for this Hearth OS.
-pub fn offers(text: &[u8], sig: &str, key: &[u8; 32], os: &str) -> R<Vec<Offer>> {
+/// A piece of a file, or a whole one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Piece {
+    pub url: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Whole {
+    pub name: &'static str,
+    pub size: u64,
+    pub sha256: String,
+    pub pieces: Vec<Piece>,
+}
+
+/// A whole new system the Store offers.
+#[derive(Clone, Debug, PartialEq)]
+pub struct System {
+    pub name: String,
+    pub version: String,
+    pub notes: Vec<String>,
+    /// SYSTEM_FILES' (the last one may be missing).
+    pub files: Vec<Whole>,
+}
+
+pub const SYSTEM_FILES: [&str; 3] = ["system.sqfs", "linux.efi", "ucode.img"];
+/// What a whole system is called among the parts ("hearth-update install system").
+pub const SYSTEM_ID: &str = "system";
+/// The part that is the start program itself (loader.rs).
+pub const LOADER_ID: &str = "hearth-boot";
+
+impl System {
+    pub fn from_json(v: &Value) -> Option<System> {
+        let sum = |v: &Value| Some((v["size"].as_u64().filter(|n| *n > 0)?, v["sha256"].as_str().map(str::to_lowercase).filter(|s| s.len() == 64)?));
+        let mut files = Vec::new();
+        for name in SYSTEM_FILES {
+            let f = &v["files"][name];
+            if f.is_null() && name == "ucode.img" {
+                continue;
+            }
+            let (size, sha256) = sum(f)?;
+            let pieces: Vec<Piece> = f["pieces"].as_array()?.iter().map(|p| sum(p).and_then(|(size, sha256)| Some(Piece { url: p["url"].as_str()?.into(), size, sha256 }))).collect::<Option<_>>()?;
+            // the pieces are the file, no more and no less
+            (pieces.iter().try_fold(0u64, |n, p| n.checked_add(p.size)) == Some(size)).then_some(())?;
+            files.push(Whole { name, size, sha256, pieces });
+        }
+        let version = v["version"].as_str().filter(|x| layers::safe(x))?.to_string();
+        Some(System { name: v["name"].as_str().unwrap_or("Hearth OS").into(), version, notes: strings(&v["notes"]), files })
+    }
+
+    pub fn size(&self) -> u64 {
+        self.files.iter().map(|f| f.size).sum()
+    }
+}
+
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array().into_iter().flatten().filter_map(|n| n.as_str().map(str::to_string)).collect()
+}
+
+/// The signed list, once its signature is right.
+pub fn read_list(text: &[u8], sig: &str, key: &[u8; 32]) -> R<Value> {
     if !signed(key, text, sig) {
         return Err("the list of updates isn't signed by Hearth, so nothing in it is used".into());
     }
-    let v: Value = serde_json::from_slice(text).map_err(|e| format!("the list of updates can't be read: {e}"))?;
-    Ok(v["layers"]
+    serde_json::from_slice(text).map_err(|e| format!("the list of updates can't be read: {e}"))
+}
+
+/// The newest whole system in the list that's for this Hearth OS.
+pub fn newest_system(list: &Value, os: &str) -> Option<System> {
+    let all = list["systems"].as_array().into_iter().flatten().filter(|s| fits(&s["os"], os)).filter_map(System::from_json);
+    all.reduce(|a, b| if layers::newer(&b.version, &a.version) { b } else { a })
+}
+
+/// The system parts in the list that are for this Hearth OS.
+pub fn offers(v: &Value, os: &str) -> Vec<Offer> {
+    v["layers"]
         .as_array()
         .into_iter()
         .flatten()
@@ -108,11 +188,11 @@ pub fn offers(text: &[u8], sig: &str, key: &[u8; 32], os: &str) -> R<Vec<Offer>>
             Some(Offer {
                 layer,
                 url: l["url"].as_str().unwrap_or("").to_string(),
-                notes: l["notes"].as_array().into_iter().flatten().filter_map(|n| n.as_str().map(str::to_string)).collect(),
+                notes: strings(&l["notes"]),
                 needs: l["needs"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default(),
             })
         })
-        .collect())
+        .collect()
 }
 
 /// Everything that has to come along: what each one needs that isn't here in a new enough version yet.
@@ -139,6 +219,12 @@ pub fn with_needs(want: &[String], offers: &[Offer], have: &BTreeMap<String, Str
     }
     out.reverse();
     Ok(out)
+}
+
+/// Which whole system is in a slot: its version is kept beside its kernel (`\hearth\a\version`), not in the system itself, so the
+/// owner can give it its number after it's built and tried.
+pub fn system_version(esp: &Path, slot: &str) -> Option<String> {
+    std::fs::read_to_string(esp.join(slot).join("version")).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
 }
 
 // ------------------------------------------------------------------ this Hearth
@@ -268,7 +354,8 @@ impl Here {
         let Some(sets) = sets else { return };
         for e in std::fs::read_dir(self.system.join("layers")).into_iter().flatten().flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            if !sets.iter().any(|s| s.layers.iter().any(|l| l.file == n)) {
+            // (a download that was cut off stays, to go on with: hearth-update takes it away when it's for something else)
+            if !n.starts_with(".get-") && !sets.iter().any(|s| s.layers.iter().any(|l| l.file == n)) {
                 let _ = std::fs::remove_file(e.path());
             }
         }
@@ -280,11 +367,22 @@ impl Here {
         for l in &set.layers {
             v.insert(l.id.clone(), l.version.clone());
         }
+        if let Some(x) = system_version(&self.esp, &set.slot) {
+            v.insert(SYSTEM_ID.into(), x);
+        }
+        // the start program's own (one waiting for its try counts: it isn't offered again)
+        let l = loader::read(&self.esp);
+        let used = l.trying.as_deref().unwrap_or(&l.good);
+        match loader::version(&self.esp, used) {
+            Some(x) => v.insert(LOADER_ID.into(), x),
+            None if used != "a" => v.remove(LOADER_ID),
+            None => None,
+        };
         v
     }
 }
 
-fn write_file(to: &Path, data: &[u8]) -> R<()> {
+pub fn write_file(to: &Path, data: &[u8]) -> R<()> {
     let mut f = std::fs::File::create(to).map_err(|e| format!("can't write {}: {e}", to.display()))?;
     f.write_all(data).and_then(|_| f.sync_all()).map_err(|e| format!("can't write {}: {e}", to.display()))
 }
@@ -331,7 +429,7 @@ pub enum From {
 }
 
 /// Downloads (or copies) an offer's file into the layers folder, checked. Already there and right: nothing to do.
-pub fn get(system: &Path, o: &Offer, from: &From) -> R<()> {
+pub fn get(system: &Path, o: &Offer, from: &From, at: impl FnMut(u64)) -> R<()> {
     let dir = system.join("layers");
     std::fs::create_dir_all(&dir).map_err(e2s)?;
     if layers::check(system, &o.layer, true).is_ok() {
@@ -339,11 +437,8 @@ pub fn get(system: &Path, o: &Offer, from: &From) -> R<()> {
     }
     let to = dir.join(&o.layer.file);
     let tmp = dir.join(format!(".get-{}", o.layer.file));
-    if let Some(free) = crate::layout::free_bytes(&dir.to_string_lossy()) {
-        if free < o.layer.size + (64 << 20) {
-            return Err(format!("there isn't room for {} ({} MB needed, {} MB free)", o.layer.name, (o.layer.size >> 20) + 64, free >> 20));
-        }
-    }
+    let there = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
+    room(&dir, o.layer.size.saturating_sub(there), &o.layer.name)?;
     match from {
         From::Folder(d) => {
             let name = o.url.rsplit('/').next().unwrap_or("");
@@ -352,20 +447,7 @@ pub fn get(system: &Path, o: &Offer, from: &From) -> R<()> {
             }
             std::fs::copy(d.join(name), &tmp).map_err(|e| format!("can't read {name}: {e}"))?;
         }
-        From::Web => {
-            if !o.url.starts_with("https://") {
-                return Err("only https downloads".into());
-            }
-            let s = Command::new("curl")
-                .args(["-fsSL", "--proto", "=https", "--retry", "3", "--connect-timeout", "20", "-C", "-", "--max-filesize", &(o.layer.size + 1).to_string(), "-o"])
-                .arg(&tmp)
-                .arg(&o.url)
-                .status()
-                .map_err(|e| format!("couldn't start the download: {e}"))?;
-            if !s.success() {
-                return Err(format!("{} couldn't be downloaded: check the internet connection and try again", o.layer.name));
-            }
-        }
+        From::Web => fetch::get(&o.url, &tmp, o.layer.size, at).map_err(|e| format!("{} couldn't be downloaded: {e}", o.layer.name))?,
     }
     let f = std::fs::File::open(&tmp).map_err(e2s)?;
     f.sync_all().map_err(e2s)?;
@@ -376,6 +458,60 @@ pub fn get(system: &Path, o: &Offer, from: &From) -> R<()> {
     std::fs::rename(&tmp, &to).map_err(e2s)?;
     std::fs::File::open(&dir).and_then(|d| d.sync_all()).map_err(e2s)?;
     layers::check(system, &o.layer, false).map(|_| ())
+}
+
+/// Whether `need` more bytes fit, with some left over for everything else that's running.
+fn room(dir: &Path, need: u64, name: &str) -> R<()> {
+    const SPARE: u64 = 64 << 20;
+    match crate::layout::free_bytes(&dir.to_string_lossy()) {
+        Some(free) if free < need + SPARE => Err(format!("there isn't room for {name}: {} MB are needed and {} MB are free. Make room and try again; nothing was changed", (need + SPARE) >> 20, free >> 20)),
+        _ => Ok(()),
+    }
+}
+
+/// A file in pieces, into `dir` under its own name, checked. Each piece is checked before it goes on, so what's there is always
+/// some whole pieces from the beginning; `at` hears how many bytes of it are there.
+pub fn get_whole(dir: &Path, w: &Whole, from: &From, at: &mut dyn FnMut(u64)) -> R<()> {
+    let to = dir.join(w.name);
+    let mut f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&to).map_err(e2s)?;
+    let len = f.metadata().map_err(e2s)?.len();
+    let (mut done, mut i) = (0, 0);
+    while i < w.pieces.len() && done + w.pieces[i].size <= len {
+        done += w.pieces[i].size;
+        i += 1;
+    }
+    f.set_len(done).map_err(e2s)?;
+    let biggest = w.pieces[i..].iter().map(|p| p.size).max().unwrap_or(0);
+    room(dir, w.size - done + biggest, "the new system")?;
+    for p in &w.pieces[i..] {
+        // (its own name, so what's left of another piece is never gone on with)
+        let tmp = dir.join(format!("{}.{}.piece", w.name, &p.sha256[..12]));
+        at(done);
+        match from {
+            From::Folder(d) => {
+                let name = p.url.rsplit('/').next().unwrap_or("");
+                if !layers::safe(name) {
+                    return Err("a file of the new system has no usable name".into());
+                }
+                std::fs::copy(d.join(name), &tmp).map_err(|e| format!("can't read {name}: {e}"))?;
+            }
+            From::Web => fetch::get(&p.url, &tmp, p.size, |n| at(done + n)).map_err(|e| format!("the new system couldn't be downloaded: {e}"))?,
+        }
+        if std::fs::metadata(&tmp).map_err(e2s)?.len() != p.size || layers::sha256_of(&tmp).map_err(e2s)? != p.sha256 {
+            let _ = std::fs::remove_file(&tmp);
+            return Err("the download of the new system doesn't match the Store's list, so nothing changed".into());
+        }
+        f.seek(SeekFrom::Start(done)).map_err(e2s)?;
+        std::io::copy(&mut std::fs::File::open(&tmp).map_err(e2s)?, &mut f).and_then(|_| f.sync_all()).map_err(|e| format!("can't write the new system: {e}"))?;
+        let _ = std::fs::remove_file(&tmp);
+        done += p.size;
+    }
+    at(done);
+    if layers::sha256_of(&to).map_err(e2s)? != w.sha256 {
+        let _ = std::fs::remove_file(&to);
+        return Err("the download of the new system doesn't match the Store's list, so nothing changed".into());
+    }
+    Ok(())
 }
 
 /// Puts new versions into a list of layers: in the place of the one they replace, else on top.
@@ -459,11 +595,63 @@ mod tests {
             {"id": "../../etc", "version": "2", "os": "scratch", "url": "https://x/m.sqfs", "sha256": "b".repeat(64), "size": 5},
             {"id": "mantel", "version": "1.18.36", "os": "1.18", "url": "https://x/m.sqfs", "sha256": "b".repeat(64), "size": 5}]}).to_string();
         let sig = layers::hex(&sk.sign(text.as_bytes()).to_bytes());
-        let o = offers(text.as_bytes(), &sig, &key, "scratch").unwrap();
+        let o = offers(&read_list(text.as_bytes(), &sig, &key).unwrap(), "scratch");
         assert_eq!(o.len(), 1, "a bad name, and one for another Hearth OS, are left out");
-        assert!(offers(text.replace("m.sqfs", "n.sqfs").as_bytes(), &sig, &key, "scratch").is_err());
-        assert!(offers(text.as_bytes(), "", &key, "scratch").is_err());
+        assert!(read_list(text.replace("m.sqfs", "n.sqfs").as_bytes(), &sig, &key).is_err());
+        assert!(read_list(text.as_bytes(), "", &key).is_err());
         assert_eq!(read_key(&format!("# the key\n{}\n", layers::hex(&key))), Some(key));
+    }
+
+    #[test]
+    fn a_whole_system_is_the_newest_one_whose_pieces_fit() {
+        let f = |n: u64| json!({"size": n, "sha256": "a".repeat(64), "pieces": [{"url": "https://x/1", "size": n - 1, "sha256": "b".repeat(64)}, {"url": "https://x/2", "size": 1, "sha256": "c".repeat(64)}]});
+        let one = |v: &str, os: &str| json!({"version": v, "os": os, "files": {"system.sqfs": f(50), "linux.efi": f(5)}});
+        let mut l = json!({"systems": [one("1.9", "scratch"), one("1.10", "scratch"), one("2", "1.18")]});
+        let s = newest_system(&l, "scratch").unwrap();
+        assert_eq!((s.version.as_str(), s.size(), s.files.len()), ("1.10", 55, 2));
+        l["systems"][1]["files"]["system.sqfs"]["size"] = 51.into();
+        assert_eq!(newest_system(&l, "scratch").unwrap().version, "1.9", "pieces that aren't the file");
+        l["systems"][0]["version"] = "../1".into();
+        assert_eq!(newest_system(&l, "scratch"), None);
+        assert_eq!(newest_system(&json!({"layers": []}), "scratch"), None, "the list as it is today");
+    }
+
+    #[test]
+    fn a_download_in_pieces_goes_on_after_a_power_cut() {
+        let d = std::env::temp_dir().join(format!("hearth-pieces-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let store = d.join("store");
+        std::fs::create_dir_all(&store).unwrap();
+        let body: Vec<u8> = (0..10_000u32).map(|n| (n % 251) as u8).collect();
+        let sum = |b: &[u8]| {
+            std::fs::write(d.join("t"), b).unwrap();
+            layers::sha256_of(&d.join("t")).unwrap()
+        };
+        let mut pieces = Vec::new();
+        for (i, c) in body.chunks(4000).enumerate() {
+            std::fs::write(store.join(format!("p{i}")), c).unwrap();
+            pieces.push(Piece { url: format!("https://x/p{i}"), size: c.len() as u64, sha256: sum(c) });
+        }
+        let w = Whole { name: "system.sqfs", size: 10_000, sha256: sum(&body), pieces };
+        let to = d.join("got");
+        std::fs::create_dir_all(&to).unwrap();
+        // the first piece and a bit of the second were there when the power went; the bit is taken off and got again
+        std::fs::write(to.join("system.sqfs"), &body[..4100]).unwrap();
+        get_whole(&to, &w, &From::Folder(store.clone()), &mut |_| {}).unwrap();
+        assert_eq!(std::fs::read(to.join("system.sqfs")).unwrap(), body);
+        // there already: nothing is read again
+        std::fs::remove_file(store.join("p0")).unwrap();
+        get_whole(&to, &w, &From::Folder(store.clone()), &mut |_| {}).unwrap();
+        // a spoiled beginning is found at the end, and nothing of it stays
+        let mut bad = body[..4000].to_vec();
+        bad[7] ^= 1;
+        std::fs::write(to.join("system.sqfs"), &bad).unwrap();
+        std::fs::remove_file(store.join("p2")).unwrap();
+        assert!(get_whole(&to, &w, &From::Folder(store.clone()), &mut |_| {}).is_err());
+        std::fs::write(store.join("p2"), &body[8000..]).unwrap();
+        assert!(get_whole(&to, &w, &From::Folder(store.clone()), &mut |_| {}).unwrap_err().contains("doesn't match"));
+        assert!(!to.join("system.sqfs").exists());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

@@ -10,6 +10,7 @@
 #   HEARTH_REAL=1   the USB stick for a real PC: starts the installer (or Hearth from the stick, in its start menu), and
 #                   its data partition fills the stick at its first start.
 #   SYSTEM=FILE     a system image made already, instead of making one from OUT_DIR/root.
+#   SYSTEM_VERSION=N  this system's number, for the Store to compare with (the owner's; none: not written).
 #   DATA_MIB=N      the data partition's size (256).
 #
 # A real PC's disk is made by hearth-install (init/src/install.rs), with the same partitions but bigger: EFI 1 GiB (four
@@ -62,6 +63,7 @@ mcopy -i "$esp" "$out/boot/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 kernel() { # SLOT: its kernel, and the processor's microcode when there is one
   mcopy -i "$esp" "$out/bzImage" "::/hearth/$1/linux.efi"
   if [ -f "$out/ucode.img" ]; then mcopy -i "$esp" "$out/ucode.img" "::/hearth/$1/ucode.img"; fi
+  if [ -n "${SYSTEM_VERSION:-}" ]; then echo "$SYSTEM_VERSION" > "$work/version"; mcopy -i "$esp" "$work/version" "::/hearth/$1/version"; fi
 }
 kernel a
 echo "$(cmd "$A_UUID") $more_a" > "$work/cmdline-a"

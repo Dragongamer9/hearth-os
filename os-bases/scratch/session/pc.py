@@ -39,8 +39,9 @@ def straight(ppm):
 
 
 class Pc:
-    def __init__(self, tag, boot, drives, gl=True, memory=9216):
-        """gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
+    def __init__(self, tag, boot, drives, gl=True, memory=9216, sound='none,id=snd'):
+        """gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from. sound: where
+        what it plays goes ("wav,id=snd,path=FILE": into a file)."""
         self.tag = tag
         self.inside = False
         self.red = 0
@@ -54,7 +55,7 @@ class Pc:
         self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', str(memory), '-smp', '4'] + card + [
             '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci', '-serial', 'file:console-%s.log' % tag,
             '-chardev', 'socket,id=sh,path=sh.sock,server=on,wait=off', '-serial', 'chardev:sh', '-monitor', 'unix:mon.sock,server,nowait',
-            '-nic', 'user,model=virtio-net-pci', '-audiodev', 'none,id=snd', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'))
+            '-nic', 'user,model=virtio-net-pci', '-audiodev', sound, '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'))
         self.mon = self.connect('mon.sock')
         self.sh = self.connect('sh.sock')
 
