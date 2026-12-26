@@ -17,7 +17,7 @@ Item {
     readonly property bool kde: theme === "plasma"
     readonly property var set: T.setOf(theme)
     readonly property var tiles: T.tiles(theme, q ? q.ownIds : null)
-    readonly property bool top: DeskState.barEdge !== "bottom" || DeskState.classicBar
+    readonly property bool atTop: DeskState.barEdge !== "bottom" || DeskState.classicBar
     readonly property int pad: mac ? 13 : kde ? 13 : gnome ? 20 : 22
     // what Firebox blurs behind it
     readonly property var glassShapes: [{ item: sheet, radius: sheet.rad }].concat(win && media.has ? [{ item: mediaSheet, radius: mediaSheet.rad }] : [])
@@ -223,7 +223,7 @@ Item {
         id: mediaSheet
         visible: th.win && media.has
         width: sheet.width; height: 88
-        x: sheet.x; y: th.top ? sheet.y + sheet.height + 12 : sheet.y - height - 12
+        x: sheet.x; y: th.atTop ? sheet.y + sheet.height + 12 : sheet.y - height - 12
     }
     QuickMedia {
         id: media
@@ -240,7 +240,7 @@ Item {
         width: Math.min(th.width - 24, th.kde ? 420 : th.gnome ? 424 : th.mac ? 348 : 358)
         height: Math.min(th.height - DeskState.topInset - DeskState.bottomInset - 24, col.implicitHeight + th.pad * 2)
         x: DeskState.barEdge === "left" ? DeskState.leftInset + 12 : th.width - width - 12 - DeskState.rightInset
-        y: th.top ? DeskState.topInset + 10 : th.height - DeskState.bottomInset - height - 12
+        y: th.atTop ? DeskState.topInset + 10 : th.height - DeskState.bottomInset - height - 12
         clip: true
         Flickable {
             anchors { fill: parent; margins: th.pad }

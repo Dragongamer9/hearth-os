@@ -11,7 +11,7 @@ The icons, logos and wallpapers of the Windows 11 and Mac styles are Hearth's ow
 KDE and Android styles may use the real open-source themes, icons and code, with their credit and license. Everything ships as
 Mantel and app updates in the Hearth Store.
 
-Mockups: whole-themes/themes-1-pick.webp, whole-themes/themes-2-keep.webp, whole-themes/windows11-1-desktop.webp, whole-themes/windows11-2-settings.webp, whole-themes/mac-1-desktop.webp, whole-themes/mac-2-settings.webp, whole-themes/gnome-1-overview.webp, whole-themes/gnome-2-settings.webp, whole-themes/kde-1-desktop.webp, whole-themes/kde-2-settings.webp
+Mockups: whole-themes/themes-1-pick.webp, whole-themes/themes-2-keep.webp, whole-themes/windows11-1-desktop.webp, whole-themes/windows11-2-settings.webp, whole-themes/mac-1-desktop.webp, whole-themes/mac-2-settings.webp, whole-themes/gnome-1-overview.webp, whole-themes/gnome-2-settings.webp, whole-themes/kde-1-desktop.webp, whole-themes/kde-2-settings.webp, whole-themes/windows11-3-yours.webp, whole-themes/mac-3-yours.webp, whole-themes/gnome-3-yours.webp, whole-themes/kde-3-yours.webp, whole-themes/android-1-yours.webp
 Release: later
 
 ## 1. Themes (themes-1-pick)
@@ -86,11 +86,30 @@ Release: later
 - [ ] Its own checklist, from the ten Soft boards, before it's built
 - [ ] The credit and license of github.com/P3DROVFX/ii-p3drovfx (GPL-3.0) with any of its code
 
-## 9. Editing it like that desktop (mockups first; the owner, 10:23 PM)
-- [ ] Windows 11 style: its Personalization pages, Taskbar settings from a right-click on the taskbar, pin and unpin, resize and drag in Start
-- [ ] Mac style: Desktop and dock, drag icons in and out of the dock, edit the control panel, desktop widgets
-- [ ] GNOME: Appearance, Tweaks and Extensions, the dash's pins, app folders in the grid
-- [ ] KDE Plasma: Edit Mode, Add Widgets, the panel's own editor (edge, size, floating, hiding), Global theme, colors, window decorations, icons and pointers each on their own page
-- [ ] Android style: its own settings, as in ii-p3drovfx
+## 9. Editing it like that desktop (approved Dec 26, 12:05 AM: "Ok")
+Windows 11 style (windows11-3-yours)
+- [ ] Personalization: the screen with its preview, Pick a set to use (six), Background, Colors with dark or light and the accent squares, Lock screen, Start, Taskbar, Fonts and pointer
+- [ ] Start: drag pins to move them, onto each other to make a folder, Show more pins, folders by the power button
+- [ ] Right-click the taskbar: Task Manager, Move the taskbar, Icon size, Taskbar settings
+Mac style (mac-3-yours)
+- [ ] Widgets on the desktop with a minus on each while editing, and where one would land
+- [ ] The widget gallery: search, kinds, drag one onto the desktop, Done
+- [ ] Edit the control panel in place: Add a control, Done
+- [ ] The dock's right-click menu: Keep in the dock, Open when I sign in, Turn off growing, Hide by itself, Where it sits, Dock settings
+GNOME (gnome-3-yours)
+- [ ] Tweaks: Fonts, Appearance (cursor, icons, older apps), Sound, Mouse and touchpad, Keyboard, Windows, Window title bars (minimize, maximize, side), Startup apps
+- [ ] Extensions: Use extensions, each with its switch and settings, Get more in the Hearth Store
+- [ ] App folders in the grid, with a name you can change
+- [ ] Right-click the desktop: Change the background, Display settings, Settings
+KDE Plasma (kde-3-yours)
+- [ ] Edit Mode's bar: Add widgets, Add panel, Manage desktops, Wallpaper, Global theme, Done
+- [ ] Widgets: search, how many of each are in use, drag one onto the desktop
+- [ ] Each widget's handle: size, settings, take out
+- [ ] Panel settings: where it sits, how long, hiding, height, floating, see-through
+Android style (android-1-yours)
+- [ ] Colors: light or dark, from your wallpaper, how it mixes them, see-through, color your apps too
+- [ ] Bar: where, corners, what's in it, hide by itself
+- [ ] The other pages in its list: Quick, Background, Dashboard, Lock screen, Pop-ups, Services, Shapes and motion, and Open the look file
+Every theme
 - [ ] Hearth: Blocks and Describe it, as now
 - [ ] What you change in one theme stays in that theme
