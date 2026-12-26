@@ -16,6 +16,8 @@ Hearth's in ~/.config/fontconfig/conf.d) and programs started later (~/.config/e
                            handed on with the rest of your choices (Rooms; hearth-room-pc). Your file isn't written:
                            apply puts your own back
   hearth-lookset room-clear  walking out of that room: Hearth's own pointer and icons again where you chose none, then yours
+  hearth-lookset theme     another whole theme was picked (desktop.json "iconSet"): its pointer and icons where you
+                           chose none, else Hearth's own again. Your file isn't written
   hearth-lookset apply     hand the saved choices on again (theme/apply.sh runs it at each sign-in; writes nothing
                            of yours, and nothing at all when you chose nothing)
 Output: one JSON line; failures print "error: ..." and exit 1.
@@ -161,9 +163,66 @@ def saved():
     return load_saved()[0]
 
 
+# ---- a whole theme's own pointer and icons (Settings › Personalization › Themes, "Icons, pointer and fonts";
+# desktop.json "iconSet"): used only where you chose none yourself, and nothing of it is written to your file. GNOME's
+# and KDE's are the real open-source ones, as Debian packages them; the other two pointers are Hearth's own drawings
+# (tools/make-pointers.py), put in ~/.local/share/icons the first time they're needed.
+THEME_SETS = {'windows11': {'cursor': 'Hearth-Light'}, 'macos': {'cursor': 'Hearth-Dark'},
+              'gnome': {'cursor': 'Adwaita', 'icons': 'Adwaita'}, 'plasma': {'cursor': 'breeze_cursors', 'icons': 'breeze'}}
+POINTERS = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'pointers')
+
+
+def own_pointer(name):
+    """Hearth's pointer set NAME in ~/.local/share/icons, made the same as the one that ships with Mantel."""
+    src, dest = os.path.join(POINTERS, name), os.path.join(DATA, 'icons', name)
+    if not os.path.isfile(os.path.join(src, 'cursors', 'default')):
+        return
+    try:
+        os.makedirs(os.path.join(dest, 'cursors'), exist_ok=True)
+        for f in ['index.theme'] + ['cursors/' + n for n in sorted(os.listdir(os.path.join(src, 'cursors')))]:
+            with open(os.path.join(src, f), 'rb') as h:
+                new = h.read()
+            old = None
+            if os.path.isfile(os.path.join(dest, f)):
+                with open(os.path.join(dest, f), 'rb') as h:
+                    old = h.read()
+            if new != old:
+                tmp = os.path.join(dest, f + '.new')
+                with open(tmp, 'wb') as h:
+                    h.write(new)
+                os.replace(tmp, os.path.join(dest, f))
+        with open(os.path.join(POINTERS, 'names.json')) as h:
+            names = json.load(h)
+        for to, others in names.items():
+            for n in others:
+                link = os.path.join(dest, 'cursors', n)
+                if not os.path.lexists(link):
+                    os.symlink(to, link)
+    except (OSError, ValueError):
+        pass        # no room for it: the pointer stays as it is
+
+
+def theme_set():
+    """The theme's {cursor, icons} that are on this PC, or {}."""
+    try:
+        d = hsio.load_json(os.path.join(DATA, 'nimbus', 'desktop.json'), {}) if hsio else plain_load_json(os.path.join(DATA, 'nimbus', 'desktop.json'))
+    except (OSError, ValueError):
+        return {}
+    d = d if isinstance(d, dict) else {}
+    out = dict(THEME_SETS.get(d.get('iconSet') if isinstance(d.get('iconSet'), str) else '', {}))
+    if out.get('icons') == 'breeze' and d.get('mode') != 'light':
+        out['icons'] = 'breeze-dark'
+    if str(out.get('cursor', '')).startswith('Hearth-'):
+        own_pointer(out['cursor'])
+    here = {'cursor': lambda n: any(os.path.isdir(os.path.join(b, n, 'cursors')) for b in ICON_DIRS),
+            'icons': lambda n: any(os.path.isfile(os.path.join(b, n, 'index.theme')) for b in ICON_DIRS)}
+    return {k: v for k, v in out.items() if here[k](v)}
+
+
 def effective(s=None):
     s = saved() if s is None else s
     out = dict(DEFAULTS)
+    out.update(theme_set())
     out.update(s)
     return out
 
@@ -376,6 +435,7 @@ def apply(s=None):
     ok = True
     if s is None:
         s, ok = load_saved()
+    s = dict(theme_set(), **s)
     e = effective(s)
     changed = []
     if shutil.which('gsettings'):
@@ -447,9 +507,10 @@ def set_(req):
         write(SAVED, json.dumps(cur, indent=2) + '\n')
     s = saved()
     # A default you went back to: the apps get Hearth's own value again, once.
-    back = {k: DEFAULTS[k] for k, v in changes.items() if v is None}
+    own = dict(DEFAULTS, **theme_set())
+    back = {k: own[k] for k, v in changes.items() if v is None}
     apply(dict(back, **s))
-    if 'icons' in back and shutil.which('gsettings'):
+    if 'icons' in back and 'icons' not in theme_set() and shutil.which('gsettings'):
         run(['gsettings', 'reset', 'org.gnome.desktop.interface', 'icon-theme'], timeout=10)
     if 'gtk' in back and shutil.which('gsettings'):
         run(['gsettings', 'reset', 'org.gnome.desktop.interface', 'gtk-theme'], timeout=10)
@@ -470,9 +531,10 @@ def room_clear():
     """Walking out of a room with its own pointer or icons: Hearth's defaults handed on again for what you never chose,
     then your own choices (the room's leftovers are gone; nothing saved)."""
     s, ok = load_saved()
-    back = {k: DEFAULTS[k] for k in ('cursor', 'cursorSize', 'icons') if k not in s}
+    own = dict(DEFAULTS, **theme_set())
+    back = {k: own[k] for k in ('cursor', 'cursorSize', 'icons') if k not in s}
     changed = apply(dict(back, **s)) + apply(s) if ok else apply(s)
-    if 'icons' not in s and shutil.which('gsettings'):
+    if 'icons' not in s and 'icons' not in theme_set() and shutil.which('gsettings'):
         run(['gsettings', 'reset', 'org.gnome.desktop.interface', 'icon-theme'], timeout=10)
     return sorted(set(changed))
 
@@ -500,6 +562,8 @@ def main(argv):
         elif cmd == 'room':
             r = {'changed': apply_room(stdin_json())}
         elif cmd == 'room-clear':
+            r = {'changed': room_clear()}
+        elif cmd == 'theme':        # another theme: its pointer and icons, or Hearth's own again where it has none
             r = {'changed': room_clear()}
         elif cmd == 'apply':
             r = {'changed': apply()}

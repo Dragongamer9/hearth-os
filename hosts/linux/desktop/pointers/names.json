@@ -1,0 +1,101 @@
+{
+ "default": [
+  "left_ptr",
+  "arrow",
+  "top_left_arrow",
+  "context-menu",
+  "help",
+  "question_arrow",
+  "left_ptr_help",
+  "whats_this",
+  "copy",
+  "alias",
+  "dnd-copy",
+  "dnd-link",
+  "link",
+  "zoom-in",
+  "zoom-out"
+ ],
+ "text": [
+  "xterm",
+  "ibeam",
+  "vertical-text"
+ ],
+ "pointer": [
+  "hand1",
+  "hand2",
+  "pointing_hand",
+  "hand",
+  "grab",
+  "openhand",
+  "grabbing",
+  "closedhand",
+  "dnd-none"
+ ],
+ "crosshair": [
+  "cross",
+  "tcross",
+  "cell",
+  "plus",
+  "cross_reverse",
+  "diamond_cross"
+ ],
+ "move": [
+  "fleur",
+  "all-scroll",
+  "size_all",
+  "dnd-move"
+ ],
+ "ew-resize": [
+  "e-resize",
+  "w-resize",
+  "col-resize",
+  "sb_h_double_arrow",
+  "h_double_arrow",
+  "size_hor",
+  "split_h",
+  "left_side",
+  "right_side"
+ ],
+ "ns-resize": [
+  "n-resize",
+  "s-resize",
+  "row-resize",
+  "sb_v_double_arrow",
+  "v_double_arrow",
+  "size_ver",
+  "split_v",
+  "top_side",
+  "bottom_side"
+ ],
+ "nwse-resize": [
+  "nw-resize",
+  "se-resize",
+  "size_fdiag",
+  "top_left_corner",
+  "bottom_right_corner",
+  "bd_double_arrow"
+ ],
+ "nesw-resize": [
+  "ne-resize",
+  "sw-resize",
+  "size_bdiag",
+  "top_right_corner",
+  "bottom_left_corner",
+  "fd_double_arrow"
+ ],
+ "not-allowed": [
+  "no-drop",
+  "forbidden",
+  "crossed_circle",
+  "circle",
+  "dnd-no-drop"
+ ],
+ "wait": [
+  "watch"
+ ],
+ "progress": [
+  "left_ptr_watch",
+  "half-busy"
+ ]
+}

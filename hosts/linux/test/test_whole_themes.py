@@ -318,6 +318,37 @@ console.log(JSON.stringify({ pics: out, names: Object.keys(APPS), none: [svg('fi
         self.assertIn('const surf = on(surf0);', t)
         self.assertIn('plasma: [["clock"', (D / 'shell/blocks.js').read_text())
 
+    def test_each_theme_has_its_own_pointer(self):
+        """The theme's pointer only where you chose none; your own file is never written; back in Hearth it's Hearth's."""
+        import importlib.machinery
+        import importlib.util
+        import os
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as h:
+            with mock.patch.dict(os.environ, {'HOME': h, 'XDG_CONFIG_HOME': h + '/c', 'XDG_DATA_HOME': h + '/d', 'XDG_DATA_DIRS': h + '/none'}):
+                ld = importlib.machinery.SourceFileLoader('lookset_themes', str(D / 'shell/hearth-lookset'))
+                m = importlib.util.module_from_spec(importlib.util.spec_from_loader('lookset_themes', ld))
+                ld.exec_module(m)
+                desk = pathlib.Path(h, 'd/nimbus/desktop.json')
+                desk.parent.mkdir(parents=True)
+                self.assertEqual(m.theme_set(), {})
+                for t, want in (('windows11', 'Hearth-Light'), ('macos', 'Hearth-Dark')):
+                    desk.write_text(json.dumps({'iconSet': t}))
+                    self.assertEqual(m.theme_set(), {'cursor': want})
+                    self.assertEqual(m.effective({})['cursor'], want)
+                    self.assertEqual(m.effective({'cursor': 'mine'})['cursor'], 'mine')
+                    c = pathlib.Path(h, 'd/icons', want, 'cursors')
+                    self.assertEqual((c / 'default').read_bytes()[:4], b'Xcur')
+                    self.assertEqual(os.readlink(c / 'left_ptr'), 'default')
+                    self.assertEqual(os.readlink(c / 'xterm'), 'text')
+                desk.write_text(json.dumps({'iconSet': 'gnome'}))
+                self.assertEqual(m.theme_set(), {}, "a set that isn't on this PC isn't used")
+                desk.write_text('{}')
+                self.assertEqual(m.effective({})['cursor'], 'breeze_cursors')
+                self.assertFalse(pathlib.Path(m.SAVED).exists())
+        self.assertIn('for d in theme sounds pointers', (D.parents[2] / '.github/workflows/quick-update.yml').read_text())
+
 
 if __name__ == '__main__':
     unittest.main()

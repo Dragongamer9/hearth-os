@@ -199,7 +199,9 @@ Singleton {
     onBarTvChanged: save("barTv")
     onFontFamilyChanged: save("fontFamily")
     onSoundSetChanged: save("soundSet")
-    onIconSetChanged: save("iconSet")
+    onIconSetChanged: { save("iconSet"); if (loaded) pointerOn.restart(); }
+    // another theme's pointer and icons, for every app, then the desktop's own pointer (hearth-lookset, hearth-system)
+    Timer { id: pointerOn; interval: 900; onTriggered: { const d = decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "")); Quickshell.execDetached(["sh", "-c", 'python3 "$1/hearth-lookset" theme >/dev/null 2>&1; exec python3 "$1/hearth-system" window-buttons', "sh", d]); } }
     onLockSetChanged: save("lockSet")
     onKeySetChanged: { save("keySet"); if (loaded) keysOn.restart(); }
     // another theme's shortcuts: Desktop Mode's keys made again and read (only when they change)

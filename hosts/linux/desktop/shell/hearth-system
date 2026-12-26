@@ -693,9 +693,9 @@ def labwc_config(src=None, dest=None):
     if access:
         env = env.rstrip('\n') + '\n' + access.env_lines()
     # ---- end Accessibility
-    cur = room.get('cursor') or {}
+    cur = room.get('cursor') or theme_pointer()
     if cur.get('theme') or cur.get('size'):
-        env = env.rstrip('\n') + '\n\n# The room you\'re in (hearth-room-pc)\n' + \
+        env = env.rstrip('\n') + '\n\n# The room you\'re in (hearth-room-pc), or the theme\'s pointer\n' + \
             ('XCURSOR_THEME=%s\n' % cur['theme'] if cur.get('theme') else '') + ('XCURSOR_SIZE=%d\n' % cur['size'] if cur.get('size') else '')
     write_atomic(os.path.join(dest, 'environment'), env)
     delay, rate = keyboard_saved()
@@ -782,6 +782,19 @@ THEME_KEYS = {
                ('C-F1', '<action name="GoToDesktop" to="1" />'), ('C-F2', '<action name="GoToDesktop" to="2" />'),
                ('C-F3', '<action name="GoToDesktop" to="3" />'), ('C-F4', '<action name="GoToDesktop" to="4" />')],
 }
+
+
+def theme_pointer():
+    """The whole theme's own pointer (hearth-lookset theme_set), when you chose none: {theme} or {}."""
+    try:
+        path = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'hearth-lookset')
+        ld = importlib.machinery.SourceFileLoader('hearth_lookset', path)
+        mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('hearth_lookset', ld))
+        ld.exec_module(mod)
+        c = mod.theme_set().get('cursor')
+        return {'theme': c} if c and 'cursor' not in mod.saved() else {}
+    except Exception:       # never a desktop that can't start over a pointer
+        return {}
 
 
 def theme_keys_saved():
