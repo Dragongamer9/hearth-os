@@ -2487,6 +2487,8 @@ def unmounted_drives(flat=None):
     out = []
     for d in flat:
         fs = d.get('fstype') or ''
+        if (d.get('partlabel') or '').startswith('HEARTH-'):      # Hearth's own: a USB stick it runs from has one for logs
+            continue
         if d.get('rm') and fs and fs not in ('swap', 'crypto_LUKS', 'LVM2_member') and not d.get('mountpoint') \
                 and d.get('type') in ('part', 'disk') and not (d.get('path') or '').startswith('/dev/sr'):
             path = d.get('path') or '/dev/' + d.get('name', '')
@@ -4013,7 +4015,7 @@ def udev_says(majmin):
     except OSError:
         return out
     label = re.sub(r'(\\x[0-9a-f]{2})+', lambda m: bytes.fromhex(m.group(0).replace('\\x', '')).decode('utf-8', 'replace'), p.get('ID_FS_LABEL_ENC') or p.get('ID_FS_LABEL') or '')
-    for k, v in (('label', label.strip()), ('uuid', p.get('ID_FS_UUID')), ('fstype', p.get('ID_FS_TYPE'))):
+    for k, v in (('partlabel', p.get('ID_PART_ENTRY_NAME')), ('label', label.strip()), ('uuid', p.get('ID_FS_UUID')), ('fstype', p.get('ID_FS_TYPE'))):
         if v:
             out[k] = v
     return out
@@ -4024,7 +4026,7 @@ def lsblk_flat():
     if not shutil.which('lsblk'):
         return []
     try:
-        r = subprocess.run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,LABEL,UUID,MOUNTPOINT,RM,HOTPLUG,TRAN,FSTYPE,SIZE,TYPE,MAJ:MIN'],
+        r = subprocess.run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,LABEL,UUID,MOUNTPOINT,RM,HOTPLUG,TRAN,FSTYPE,SIZE,TYPE,MAJ:MIN,PARTLABEL'],
                            capture_output=True, text=True, timeout=4)
         tree = json.loads(r.stdout or '{}').get('blockdevices', [])
     except (OSError, ValueError, subprocess.TimeoutExpired):

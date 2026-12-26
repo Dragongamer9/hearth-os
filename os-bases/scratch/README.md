@@ -515,7 +515,8 @@ memory (pstore) and put with that start's logs. The PC's watchdog restarts it wh
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 
 **Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`), not from the USB stick.
-**Known gap**: on a Legion Go and Go S it sets the power limits through a driver from outside Linux, `acpi_call`, which the Debian edition has
-and this doesn't: there the power slider can't do anything yet (its log says the driver couldn't be loaded).
+On a Legion Go it sets the power modes and limits through Linux's own drivers (`devices/handheld-lenovo-linux.patch`): the Debian edition uses
+`acpi_call`, a driver from outside Linux, which isn't here. The fan curve, full fan speed, the power light and the 80 % charge limit aren't
+offered that way, so its page doesn't show them. **Not tried on a real one yet.**
 
 **The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.

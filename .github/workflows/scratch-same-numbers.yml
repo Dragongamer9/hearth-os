@@ -1,0 +1,35 @@
+# The released Debian edition and Hearth from scratch, measured the same way in the same virtual PC. Reads only; publishes nothing. Free machines.
+name: Hearth from scratch, the same numbers on Debian
+on:
+  push:
+    branches: ['hearth/realpc-try']
+    paths: ['.github/workflows/scratch-same-numbers.yml']
+permissions: { contents: read, actions: read, packages: read }
+concurrency: { group: scratch-same-numbers, cancel-in-progress: true }
+env: { SYSTEM_RUN: '51992279194' }
+jobs:
+  numbers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy: { fail-fast: false, matrix: { kind: [debian, scratch] } }
+    name: "${{ matrix.kind }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measured
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / /mnt | tail -2
+          if [ ${{ matrix.kind }} = debian ]; then
+            echo "$GH_TOKEN" | sudo skopeo login ghcr.io -u "${{ github.actor }}" --password-stdin; from=ghcr.io/dragongamer9/hearth-peppermint:testing
+          else os-bases/scratch/ci-system.sh out; from=out; fi
+          r=0; bash .github/scripts/scratch-same-numbers.sh ${{ matrix.kind }} "$from" > n.log 2>&1 || r=1
+          cat n.log
+          note() { cat -v | cut -c1-"$1" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=$2::/"; echo; }
+          grep -aE '^NUMBERS|^DOWNLOAD|^PRETTY|^VERSION|start [0-9]:|Settings,|the browser,|processes:' n.log | note 1500 "The numbers"
+          grep -aE '^ *[0-9]+ +[0-9]+ +[0-9]+ +[0-9.]+ +[0-9]+ |^all programs|^meminfo|^USED|^NOT-AV|kept free' n.log | cut -c1-105 | head -34 | note 200 "Programs"
+          [ $r = 0 ] || { grep -aE 'WRONG|NOT measured|Traceback|Error' n.log | cut -c1-900 | tail -12 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=What went wrong::/"; echo; tail -25 n.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=The end::/"; echo; }
+          exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "same-numbers-${{ matrix.kind }}", path: "n.log\n*.png", if-no-files-found: ignore, retention-days: 7 }
+# (tried again by changing this number: 1)
