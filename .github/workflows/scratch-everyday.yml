@@ -7,7 +7,7 @@ on:
     branches: ['hearth/scratch-everyday']
     paths: ['.github/workflows/scratch-everyday.yml']
 permissions: { contents: write, actions: read }
-env: { RUN: "51926250046" }   # 6: the caught-up system, with this branch's fixes over it
+env: { RUN: "51926250046" }   # 7: the caught-up system, with this branch's fixes over it
 jobs:
   over:
     runs-on: ubuntu-24.04
@@ -18,7 +18,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           from="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha)"
-          bash os-bases/scratch/qt/life-over.sh make "$from" over > over.log 2>&1 || { grep -aE -A9 '^error|panicked|FAILED|rror:' over.log | tail -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=over::/'; exit 1; }
+          bash os-bases/scratch/qt/life-over.sh make "$from" over > over.log 2>&1 || { { grep -aE -A9 '^error|panicked|FAILED|rror:' over.log | tail -60; echo; tail -8 over.log; } | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=over::/'; exit 1; }
           grep -aE 'test result|^(bin|usr)/' over.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=over::/'; mkdir -p over; tar -cf over.tar over
       - uses: actions/upload-artifact@v4
         with: { name: everyday-over, path: over.tar, retention-days: 3 }
