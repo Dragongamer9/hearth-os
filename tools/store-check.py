@@ -9,7 +9,50 @@ it from that isn't whole (a GitHub repo without its asset, a pinned version with
 neither is shown as Coming), or a .deb app whose `asset` isn't still the AppImage's name (older Stores). Two apps with the same id also fail.
 """
 import json
+import re
 import sys
+
+
+def whole_file(f):
+    """Whether this says a file's address, size and SHA-256."""
+    return (isinstance(f, dict) and isinstance(f.get("url"), str) and f["url"].startswith("https://") and isinstance(f.get("size"), int) and f["size"] > 0
+            and isinstance(f.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", f["sha256"]) is not None)
+
+
+def system_updates(lst):
+    """What's wrong with the updates for Hearth from scratch: its parts ("layers") and whole systems ("systems"), made by
+    os-bases/scratch/publish/publish.py. init/src/update.rs reads them: one that a PC would refuse or couldn't get fails here."""
+    out, seen = [], set()
+    name = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
+    for kind in ("layers", "systems"):
+        v = lst.get(kind, [])
+        if not isinstance(v, list):
+            out.append(f"{kind} isn't a list")
+            continue
+        for e in v:
+            e = e if isinstance(e, dict) else {}
+            who = f"the system part {e.get('id')}" if kind == "layers" else f"the whole system {e.get('version')}"
+            if not all(isinstance(e.get(k), str) and name.fullmatch(e[k]) for k in (("id", "version", "os") if kind == "layers" else ("version", "os"))):
+                out.append(f"{who} needs a version, and which Hearth OS it's for")
+            key = (kind, e.get("id"), e.get("os"))
+            if key in seen:
+                out.append(f"{who} is in the list twice")
+            seen.add(key)
+            if kind == "layers":
+                if not whole_file(e):
+                    out.append(f"{who} needs an https link, its size and its SHA-256")
+                for n, need in (e.get("needs") or {}).items():
+                    if not any(isinstance(x, dict) and x.get("id") == n and x.get("os") == e.get("os") for x in v):
+                        out.append(f"{who} needs {n} {need}, which isn't in the list")
+                continue
+            files = e.get("files") if isinstance(e.get("files"), dict) else {}
+            if not {"system.sqfs", "linux.efi"} <= set(files) <= {"system.sqfs", "linux.efi", "ucode.img"}:
+                out.append(f"{who} needs its system.sqfs and linux.efi (and may have a ucode.img)")
+            for n, f in files.items():
+                pieces = f.get("pieces") if isinstance(f, dict) else None
+                if not isinstance(pieces, list) or not pieces or not all(whole_file(p) for p in pieces) or not whole_file({**f, "url": "https://"}) or sum(p["size"] for p in pieces) != f["size"]:
+                    out.append(f"{who}: {n}'s pieces aren't the whole file")
+    return out
 
 
 def problems(lst, built=None):
@@ -61,7 +104,7 @@ def problems(lst, built=None):
                 out.append(f"{who}'s pinned version needs a version, a url and a sha256")
         elif "github" in a and not (isinstance(a["github"], str) and a["github"].count("/") == 1 and a.get("asset")):
             out.append(f"{who}'s GitHub repo needs to be owner/name, with the asset to download")
-    return out
+    return out + system_updates(lst)
 
 
 def main(argv):

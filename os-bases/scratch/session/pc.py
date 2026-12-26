@@ -41,9 +41,10 @@ def straight(ppm):
 
 
 class Pc:
-    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False):
+    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False, sound='none,id=snd'):
         """plain: an ordinary screen that needs no driver of its own. deaf: and nobody reads what's said there. typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
-        gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
+        gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from. sound: where
+        what it plays goes ("wav,id=snd,path=FILE": into a file)."""
         self.tag = tag
         self.inside = False
         self.red = 0
@@ -59,7 +60,7 @@ class Pc:
         self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', str(memory), '-smp', '4'] + card + [
             '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci'] + (['-chardev', 'socket,id=con,path=con.sock,server=on,wait=off,logfile=console-%s.log' % tag, '-serial', 'chardev:con'] if deaf else ['-serial', 'stdio'] if typed else ['-serial', 'file:console-%s.log' % tag]) + [
             '-chardev', 'socket,id=sh,path=sh.sock,server=on,wait=off', '-serial', 'chardev:sh', '-monitor', 'unix:mon.sock,server,nowait',
-            '-nic', 'user,model=virtio-net-pci', '-audiodev', 'none,id=snd', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'), stdin=subprocess.PIPE if typed else None, stdout=open('console-%s.log' % tag, 'w') if typed and not deaf else None)
+            '-nic', 'user,model=virtio-net-pci', '-audiodev', sound, '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'), stdin=subprocess.PIPE if typed else None, stdout=open('console-%s.log' % tag, 'w') if typed and not deaf else None)
         self.mon = self.connect('mon.sock')
         self.sh = self.connect('sh.sock')
         # (Each letter takes a place in the socket: after a few hundred that nobody reads the serial line stands still.)

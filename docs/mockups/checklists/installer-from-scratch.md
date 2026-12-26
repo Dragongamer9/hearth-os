@@ -24,8 +24,9 @@ What is different on purpose, and why:
 - [x] The page's own keyboard on the screen: capitals, symbols, delete, space, Done — os-bases/scratch/install/app/src/pages.rs: "fn keyboard<"
 - [x] Moving goes to the nearest control that way — os-bases/scratch/install/app/src/stops.rs: "pub fn next("
 - [x] Follows Reduce motion — os-bases/scratch/install/app/src/main.rs: "hearth_ui::motion::reduced()"
-- [ ] The page's two small sounds (moving, choosing): the stick has no sound running
-- [ ] The control with the focus grows by 3 to 4 %, and the big titles' letters sit a little closer together
+- [x] The page's two small sounds (moving, choosing), as quiet as the page has them; heard coming out of a virtual PC's sound card in "The installer used" — os-bases/scratch/install/app/src/sound.rs: "pub fn play("
+- [x] The control with the focus grows by 3 to 4 % — os-bases/scratch/install/app/src/stops.rs: "pub fn grows<"
+- [x] The big titles' letters sit a little closer together — os-bases/scratch/install/app/src/tight.rs: "pub fn title<"
 
 ## Welcome
 - [x] Title, words and Let's go — os-bases/scratch/install/app/src/pages.rs: "ready to play."

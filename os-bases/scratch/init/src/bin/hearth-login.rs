@@ -187,7 +187,7 @@ fn installer_app(env: &str) -> Option<Child> {
     let _ = std::fs::create_dir_all(own);
     let _ = std::fs::set_permissions(own, std::os::unix::fs::PermissionsExt::from_mode(0o700));
     let mut c = Command::new("/bin/hearth-install-app");
-    c.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin").env("HOME", own).env("LANG", "en_US.UTF-8").env("XDG_RUNTIME_DIR", own).env("WAYLAND_DISPLAY", runtime.join(display)).env("XDG_SESSION_TYPE", "wayland").stdin(Stdio::null());
+    c.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin").env("HOME", own).env("LANG", "en_US.UTF-8").env("XDG_RUNTIME_DIR", own).env("WAYLAND_DISPLAY", runtime.join(display)).env("XDG_SESSION_TYPE", "wayland").env("HEARTH_SOUND", &runtime).stdin(Stdio::null());
     for (k, v) in env.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('=')) {
         c.env(k, v);
     }
