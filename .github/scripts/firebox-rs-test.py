@@ -35,6 +35,8 @@ BASE = '/tmp/sbs'
 CONF = BASE + '/conf'
 SAID = BASE + '/said'       # what the shortcuts' commands were asked to do
 BLUE, GREEN, RED = 2, 1, 0
+# in every test window, a few lines down: 20 blocks of other colors, so a window as big as the screen isn't one flat color
+MARKS = "printf '\\n\\n\\n'; for l in 1 2 3; do printf '   '; i=20; while [ $i -lt 40 ]; do printf '\\033[48;5;%dm  \\033[0m' $((i * 5)); i=$((i+1)); done; printf '\\n'; done; "
 COLORS = {'blue': ('2060ff', BLUE), 'green': ('20c040', GREEN), 'red': ('e03020', RED)}
 base_env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE='1', GBM_ALWAYS_SOFTWARE='1', WLR_RENDERER_ALLOW_SOFTWARE='1',
                 WLR_LIBINPUT_NO_DEVICES='1', LIBSEAT_BACKEND='noop', LC_ALL='C.UTF-8', QSG_RHI_BACKEND='opengl',
@@ -192,8 +194,9 @@ class Picture:
         return [x1, y1, x2 - x1 + 1, y2 - y1 + 1] if x2 >= 0 else None
 
     def blank(self):
-        """Fewer than 16 colors on a grid over the whole picture: nothing was drawn"""
-        return len({self.at(x, y) for y in range(4, self.h, 24) for x in range(4, self.w, 24)}) < 16
+        """Fewer than 12 colors on a grid over the whole picture: nothing was drawn. The wallpaper has hundreds, and a
+        window that covers all of it has its own row of 20 (MARKS)."""
+        return len({self.at(x, y) for y in range(2, self.h, 6) for x in range(2, self.w, 6)}) < 12
 
     def save_png(self, path):
         line = self.w * 3
@@ -237,12 +240,10 @@ class Side:
 
     def start(self, conf=None, size=(W, H)):
         conf = conf or CONF
-        ways = [None]
-        if self.name == 'today':
-            # headless first, as the Rust one is; its wlroots still needs a card to get memory for pictures from. The
-            # card's own screen only when that doesn't come up, and the results say so.
-            cards = ['/dev/dri/' + n for n in sorted(os.listdir('/dev/dri')) if n.startswith('card')] if os.path.isdir('/dev/dri') else []
-            ways = [self.how] if self.how is not None else ['headless:' + c for c in cards] + ['headless:'] + ['drm:' + c for c in cards]
+        # Both on the pretend graphics card's own screen (vkms). Today's can't run headless on GitHub's machines (its card
+        # hands out no memory: "CREATE_DUMB failed: Permission denied"); the Rust one can, and then the results say so.
+        cards = ['/dev/dri/' + n for n in sorted(os.listdir('/dev/dri')) if n.startswith('card')] if os.path.isdir('/dev/dri') else []
+        ways = [self.how] if self.how is not None else ['drm:' + c for c in cards] + ['headless:']
         for how in ways:
             if self._start(how, conf, size):
                 self.how = how
@@ -263,7 +264,10 @@ class Side:
             else:
                 e.update(WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='1', **({'WLR_RENDER_DRM_DEVICE': card} if card else {}))
         else:
-            cmd = ['/fb/firebox-rs', '--headless', '--size', '%dx%d' % size, '-C', conf]
+            kind, card = how.split(':', 1)
+            cmd = ['/fb/firebox-rs', *(['--tty-udev'] if kind == 'drm' else ['--headless', '--size', '%dx%d' % size]), '-C', conf]
+            if kind == 'drm':
+                e['FIREBOX_RS_DRM_DEVICE'] = card
         self.log = open('%s/%s.log' % (OUT, self.name), 'a')
         self.log.write('---- %s\n' % ' '.join(cmd))
         self.log.flush()
@@ -284,7 +288,7 @@ class Side:
         else:
             return False
         self.screen = out.split()[0]
-        if self.name == 'today':
+        if how.startswith('drm'):
             for flag in ('--mode', '--custom-mode'):
                 self.run('wlr-randr', '--output', self.screen, flag, '%dx%d' % size)
                 time.sleep(0.5)
@@ -357,7 +361,7 @@ class Side:
         self.windows.append(subprocess.Popen(
             ['foot', '-c', '/dev/null', '-o', 'colors.background=' + COLORS[color][0], '-o', 'colors.foreground=' + COLORS[color][0],
              '-o', 'cursor.color=%s %s' % (COLORS[color][0], COLORS[color][0]), '-o', 'pad=0x0', '-T', title or color, '-a', app or 'test-' + color,
-             '-w', size, *more, 'sh', '-c', script], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+             '-w', size, *more, 'sh', '-c', MARKS + script], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         time.sleep(1.2)
 
     def close_all(self):
@@ -680,6 +684,11 @@ def compare_state(name, t, r):
     say(ok, name + ' (place)', str({c: b for c, b in tb.items() if b} if isinstance(tb, dict) else tb) if ok else 'today %s, Rust %s' % (tb, rb))
 
 
+# offered only on a real or pretend graphics card (or with real input devices), so headless can't have them
+NEEDS_A_CARD = ('wl_drm', 'zwp_linux_dmabuf_v1', 'wp_drm_lease_device_v1', 'zwp_relative_pointer_manager_v1', 'zwp_pointer_gestures_v1',
+                'zwlr_export_dmabuf_manager_v1')
+
+
 def compare(today, rust):
     for name, t in today.states.items():
         r = rust.states.get(name)
@@ -747,9 +756,7 @@ def main():
         if not me.start():
             run_ok(False, name + " didn't come up with a real picture on its screen")
             continue
-        run_ok(True, '%s is up on %s' % (name, me.how or 'headless'))
-        if me.how and me.how.startswith('drm'):
-            note('run', "NOT the same kind of screen: today's is on a pretend card's screen, the Rust one is headless")
+        run_ok(True, '%s is up on %s' % (name, me.how))
         for part in PARTS:
             label = part.__name__[5:]
             if ONLY and label not in ONLY:
@@ -765,6 +772,11 @@ def main():
             me.close_all()
         code = me.stop()
         run_ok(code == 0, '%s ended, code %s' % (name, code))
+    if (sides[0].how or '')[:3] != (sides[1].how or '')[:3]:
+        note('run', "NOT the same kind of screen: today's on %s, the Rust one on %s; what needs a graphics card is left out" % (sides[0].how, sides[1].how))
+        for g in NEEDS_A_CARD:
+            if sides[0].states.get('offers', {}).pop(g, None) is not None:
+                skip('offers ' + g, 'only there with a graphics card')
     compare(*sides)
     with open(OUT + '/states.json', 'w') as f:
         json.dump({s.name: s.states for s in sides}, f, indent=1)
