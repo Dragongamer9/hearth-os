@@ -305,6 +305,11 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
                     st.asking = Some(who);
                     return Task::batch([read(), Task::perform(run::after(60), |_| Msg::PwBox)]);
                 }
+                if again {
+                    // one that doesn't show its name: its boxes come back, with the name still in them
+                    st.hidden_open = true;
+                    st.hidden_name = who;
+                }
             }
             st.scanning = true;
             return read();
@@ -376,11 +381,9 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.busy = name.clone();
             st.say.clear();
             st.hidden_open = false;
-            let mut cmd = vec!["nmcli".to_string()];
-            if !pw.is_empty() {
-                cmd.push("--ask".into());
-            }
-            cmd.extend(["device", "wifi", "connect"].iter().map(|s| s.to_string()));
+            st.typed = !pw.is_empty();
+            st.was_saved = st.wifi.uuid(&name).is_some();
+            let mut cmd: Vec<String> = if pw.is_empty() { kit::a(&["nmcli", "device", "wifi", "connect"]) } else { kit::a(&["sh", "-c", JOIN, "join"]) };
             cmd.push(name.clone());
             cmd.extend(["hidden".to_string(), "yes".to_string()]);
             return nm(cmd, if pw.is_empty() { String::new() } else { format!("{pw}\n") }, format!("Connected to {name}"));
@@ -404,6 +407,18 @@ fn props(st: &State) -> Task<Msg> {
     Task::perform(exec(vec!["nmcli".into(), "-t".into(), "-f".into(), "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,GENERAL.HWADDR".into(), "device".into(), "show".into(), dev], String::new(), 10), Msg::Props)
 }
 
+/// Joining with the password on stdin. When it's wrong, NetworkManager asks for another one and waits, and nmcli with it: the
+/// page said "Connecting…" for a whole minute. Asked for four seconds on end, it was wrong. (English, as the page reads the reason.)
+const JOIN: &str = r#"export LC_ALL=C.UTF-8; exec 3<&0
+nmcli --ask device wifi connect "$@" <&3 & p=$!
+exec 3<&-; n=0
+while kill -0 $p 2>/dev/null; do
+  sleep 1
+  case "$(nmcli -t -f TYPE,STATE device 2>/dev/null </dev/null | grep '^wifi:')" in *'need authentication'*) n=$((n + 1)) ;; *) n=0 ;; esac
+  if [ $n -ge 4 ]; then kill $p 2>/dev/null; wait $p 2>/dev/null; echo 'Error: Secrets were required, but not provided.'; exit 4; fi
+done
+wait $p"#;
+
 fn connect(st: &mut State, ssid: &str, pw: String) -> Task<Msg> {
     st.busy = ssid.to_string();
     st.asking = None;
@@ -414,7 +429,7 @@ fn connect(st: &mut State, ssid: &str, pw: String) -> Task<Msg> {
     // The password goes to nmcli on its input (it asks for it with --ask): on its command line every account on the
     // device could see it.
     if !pw.is_empty() {
-        return nm(vec!["nmcli".into(), "--ask".into(), "device".into(), "wifi".into(), "connect".into(), ssid.to_string()], format!("{pw}\n"), ok);
+        return nm(vec!["sh".into(), "-c".into(), JOIN.into(), "join".into(), ssid.to_string()], format!("{pw}\n"), ok);
     }
     if let Some(u) = st.wifi.uuid(ssid) {
         return nm(kit::a(&["nmcli", "connection", "up", "uuid", u]), String::new(), ok);
@@ -637,6 +652,30 @@ mod tests {
         assert!(join_failed("", true).1 && !join_failed("", false).0.is_empty());
         // its spinner, as it comes
         assert_eq!(run::plain("\u{1b}[32m\r|\r\u{1b}[KError: no\u{8}\n\n"), "|\nError: no");
+    }
+
+    /// JOIN with a pretend nmcli: the right password joins, a wrong one is noticed in seconds, another reason comes through.
+    #[cfg(unix)]
+    #[test]
+    fn a_wrong_password_is_noticed_soon() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("hearth-join-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let at = d.display();
+        std::fs::write(d.join("nmcli"), format!("#!/bin/sh\nif [ \"$1\" = -t ]; then echo ethernet:connected; cat {at}/state; exit; fi\nread pw; echo \"wifi:connecting (configuring)\" > {at}/state\ncase \"$pw\" in right) echo \"joined $5\" ;; far) echo \"Error: No network with SSID 'x' found.\" >&2; exit 10 ;; *) echo \"wifi:connecting (need authentication)\" > {at}/state; exec sleep 50 ;; esac\n")).unwrap();
+        std::fs::set_permissions(d.join("nmcli"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let try_it = |pw: &str| {
+            let t = std::time::Instant::now();
+            let o = kit::exec_blocking(&["env".to_string(), format!("PATH={at}:/usr/bin:/bin"), "sh".into(), "-c".into(), JOIN.into(), "join".into(), "My \"net\" $x".into()], &format!("{pw}\n"), 40);
+            (o.ok, format!("{}{}", o.out, o.err), t.elapsed().as_secs())
+        };
+        let (ok, said, _) = try_it("right");
+        assert!(ok && said.contains("joined My \"net\" $x"), "{said}");
+        let (ok, said, took) = try_it("wrong");
+        assert!(!ok && join_failed(&said, true).0.contains("password didn't work") && took < 15, "{said} {took}");
+        let (ok, said, _) = try_it("far");
+        assert!(!ok && !join_failed(&said, true).1, "{said}");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
