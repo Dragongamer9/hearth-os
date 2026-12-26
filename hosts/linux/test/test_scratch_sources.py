@@ -25,6 +25,30 @@ class Sources(unittest.TestCase):
         self.assertTrue(any(b.startswith('openssl:') for b in bad))
         self.assertFalse(any(b.startswith(('zlib-32:', 'zlib:', 'font-Inter:')) for b in bad))
 
+    def test_the_same_source_packed_another_way_is_taken_and_nothing_else(self):
+        import bz2
+        import gzip
+        import hashlib
+        import tempfile
+        tar, sha = b'the source' * 500, 'f' * 64
+        was = sources.rows
+        sources.rows = lambda *p: [[sha, hashlib.sha256(tar).hexdigest(), 'x-1']] if p == ('sources/inside.list',) else was(*p)
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                def same(data, want=sha):
+                    f = os.path.join(d, 'x-1.tar.gz')
+                    open(f, 'wb').write(data)
+                    return sources.same_source(f, want)
+                self.assertTrue(same(gzip.compress(tar, 1)) and same(bz2.compress(tar)))
+                self.assertFalse(same(gzip.compress(tar + b'!')), 'something else in it')
+                self.assertFalse(same(bz2.compress(tar)[:-9]), 'cut off')
+                self.assertFalse(same(b'<html>busy</html>') or same(tar) or same(b''))
+                self.assertFalse(same(gzip.compress(tar), 'e' * 64), 'a part that is not on the list')
+        finally:
+            sources.rows = was
+        for w in sources.rows('sources/inside.list'):
+            self.assertTrue(len(w) == 3 and len(w[0]) == len(w[1]) == 64, w)
+
     def test_the_words_of_a_license_are_found_in_an_archive(self):
         import io
         import tarfile
