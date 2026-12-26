@@ -387,6 +387,10 @@ the keyboard light, Bluetooth, Wi-Fi and mobile data turned off.
 project. These only exist prebuilt, from their makers. The processors' own fixes are `ucode.img`, an uncompressed start-up image
 that hearth-boot hands the kernel first. ALSA's use case files (which speaker is wired where) are in `/usr/share/alsa/ucm2`.
 
+**Logs of a start that never got to the screen**: the USB stick has a small partition any PC can read (`HEARTH-LOGS`). Each start from the
+stick writes "Hearth log N.txt" there every ten seconds until Hearth is on the screen (`hearth-send-logs --stick`), personal details
+taken out. Nothing is sent: open the stick on another PC and attach the newest file (`tests.d/76-logs-on-the-stick.sh`).
+
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
 without logind. Turning off for good while keeping what's open (hibernating) isn't done.
 
@@ -395,5 +399,7 @@ memory (pstore) and put with that start's logs. The PC's watchdog restarts it wh
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 
 **Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`).
+**Known gap**: on a Legion Go and Go S it sets the power limits through a driver from outside Linux, `acpi_call`, which the Debian edition has
+and this doesn't: there the power slider can't do anything yet (its log says the driver couldn't be loaded).
 
 **The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.

@@ -1,0 +1,5 @@
+# From the USB stick: this start's logs onto the stick's own small partition, which any PC can read, also when nothing ever gets to the
+# screen (devices/sendlogs, --stick). Ends once Hearth is on the screen.
+if = /run/hearth/stick-logs
+run = /bin/hearth-send-logs --stick
+restart = never

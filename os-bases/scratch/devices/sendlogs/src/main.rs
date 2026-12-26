@@ -3,6 +3,7 @@
 //!
 //!   hearth-send-logs WHAT HAPPENED      sends them, and prints the code to share
 //!   hearth-send-logs --save             only makes the file, in your home folder, to read or keep
+//!   hearth-send-logs --stick            from the USB stick, as a service: writes this start's logs onto the stick, for another PC
 //!   hearth-send-logs --ask              in the session: after a start whose kernel crashed, asks once whether to send them
 
 use std::path::{Path, PathBuf};
@@ -61,10 +62,100 @@ fn ask() -> i32 {
     1
 }
 
+// ------------------------------------------------------------------ onto the stick
+
+const STICK: &str = "/run/hearth/stick-logs";
+/// How many starts' files stay on the stick.
+const FILES: usize = 8;
+
+const ABOUT: &str = "Hearth's logs from a start from the USB stick. Nothing was sent anywhere: this file is only here.\r\n\
+To send it, open this stick on any PC and attach this file where you talk to Hearth's developer. Names of networks and\r\n\
+hardware addresses, e-mail addresses and passwords are taken out.\r\n\r\n";
+
+/// "Hearth log 12.txt": 12.
+fn number(name: &str) -> Option<u32> {
+    name.strip_prefix("Hearth log ")?.strip_suffix(".txt")?.parse().ok()
+}
+
+/// This start's file, after the newest there; the oldest ones go.
+fn next_file(names: &[String]) -> (String, Vec<String>) {
+    let mut have: Vec<u32> = names.iter().filter_map(|n| number(n)).collect();
+    have.sort_unstable();
+    let next = have.last().map_or(1, |n| n + 1);
+    let go = (have.len() + 1).saturating_sub(FILES);
+    (format!("Hearth log {next}.txt"), have[..go].iter().map(|n| format!("Hearth log {n}.txt")).collect())
+}
+
+/// Everything as plain text any PC shows right.
+fn stick_text(up: bool, pc: &str, sections: &[(&str, String)], early: &str) -> String {
+    let mut t = format!("{ABOUT}This PC: {pc}\n{}\n\n", if up { "This start got to the screen." } else { "This start had not got to the screen when this was written." });
+    for (title, body) in sections {
+        t.push_str(&format!("===== {title}\n{}\n\n", body.trim_end()));
+    }
+    if sections.is_empty() {
+        t.push_str(&format!("===== The first moments\n{early}\n"));
+    }
+    logs::redact(&t, "", "").replace("\r\n", "\n").replace('\n', "\r\n")
+}
+
+/// Written anew every few seconds until Hearth is on the screen: whatever stops the PC, the last one is there. Whole each time: the
+/// new one is written beside it first.
+fn stick() -> i32 {
+    let dir = Path::new(STICK);
+    let names: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let (file, old) = next_file(&names);
+    for n in old {
+        let _ = std::fs::remove_file(dir.join(n));
+    }
+    let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default().trim().to_string();
+    let pc = format!("{} {}", read("/sys/class/dmi/id/sys_vendor"), read("/sys/class/dmi/id/product_name"));
+    let begun = std::time::Instant::now();
+    loop {
+        let up = Path::new("/run/hearth/started-ok").exists();
+        let sections = hearth_core::lastlogs::sections(Path::new("/run/hearth"), Path::new("/data/system/log"));
+        let text = stick_text(up, &pc, &sections, &read("/run/log/hearth-init.log"));
+        let new = dir.join("new.tmp");
+        let done = std::fs::File::create(&new).and_then(|mut f| std::io::Write::write_all(&mut f, text.as_bytes()).and_then(|()| f.sync_all())).and_then(|()| std::fs::rename(&new, dir.join(&file))).and_then(|()| std::fs::File::open(dir)?.sync_all());
+        if let Err(e) = done {
+            println!("the logs couldn't be put on the stick: {e}");
+            return 1;
+        }
+        // (a start that hasn't got to the screen in a quarter of an hour won't)
+        if up || begun.elapsed().as_secs() > 900 {
+            println!("this start's logs are on the stick: {file}");
+            return 0;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(10));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_few_starts_stay_on_the_stick() {
+        let names = |v: &[u32]| v.iter().map(|n| format!("Hearth log {n}.txt")).chain(["other.txt".to_string()]).collect::<Vec<_>>();
+        assert_eq!(next_file(&[]), ("Hearth log 1.txt".to_string(), vec![]));
+        assert_eq!(next_file(&names(&[2, 10])).0, "Hearth log 11.txt");
+        let (file, gone) = next_file(&names(&[3, 4, 5, 6, 7, 8, 9, 10]));
+        assert_eq!((file.as_str(), gone), ("Hearth log 11.txt", vec!["Hearth log 3.txt".to_string()]));
+    }
+
+    #[test]
+    fn it_says_what_it_is_and_nothing_personal() {
+        let t = stick_text(false, "CyberPowerPC GamingPC", &[("This start's logs", "psk=hunter22 for me@example.com\nkernel: fine".into())], "");
+        assert!(t.contains("Nothing was sent") && t.contains("had not got to the screen") && t.contains("kernel: fine\r\n"), "{t}");
+        assert!(!t.contains("hunter22") && !t.contains("me@example.com") && !t.contains("\r\r"), "{t}");
+        assert!(stick_text(true, "x", &[], "Hearth is up").contains("Hearth is up"));
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     std::process::exit(match args.first().map(String::as_str) {
         Some("--ask") => ask(),
+        Some("--stick") => stick(),
         Some("--save") => match logs::save(&version()) {
             Ok((file, _)) => {
                 println!("{}", file.display());

@@ -34,7 +34,9 @@ fi
 NOWHERE=6e9a2b51-0d1c-4c1a-9a7e-4a1d5e0000ff
 ESP_START=$MIB; ESP_SIZE=$((512 * MIB)); SLOT_SIZE=$((slot_gib * 1024 * MIB))
 A_START=$((ESP_START + ESP_SIZE)); B_START=$((A_START + SLOT_SIZE))
-D_START=$((B_START + SLOT_SIZE)); D_SIZE=$((${DATA_MIB:-256} * MIB))
+# A stick has a small partition any PC can read (Windows, Mac, Linux), where each start puts its logs (devices/sendlogs, --stick).
+LOGS_START=$((B_START + SLOT_SIZE)); LOGS_SIZE=0; if [ -n "$real" ]; then LOGS_SIZE=$((64 * MIB)); fi
+D_START=$((LOGS_START + LOGS_SIZE)); D_SIZE=$((${DATA_MIB:-256} * MIB))
 TOTAL=$((D_START + D_SIZE + MIB))
 
 # The system (from the start-up image's root), read-only. Kept between calls: packing it takes minutes.
@@ -88,17 +90,22 @@ truncate -s $((D_SIZE * 512)) "$work/data.img"
 # Made small and ready to become big (a stick's first start).
 mkfs.ext4 -q -b 4096 -i 16384 -m 1 -O 64bit -E resize=1073741824 -L HEARTH-DATA "$work/data.img"
 
+logs_row=""; if [ -n "$real" ]; then logs_row="start=$LOGS_START, size=$LOGS_SIZE, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name=\"HEARTH-LOGS\""$'\n'; fi
 rm -f "${disk:?}"; truncate -s $((TOTAL * 512)) "$disk"
 sfdisk -q "$disk" <<PARTS
 label: gpt
 start=$ESP_START, size=$ESP_SIZE, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="HEARTH-ESP"
 start=$A_START, size=$SLOT_SIZE, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=$A_UUID, name="HEARTH-SYSTEM-A"
 start=$B_START, size=$SLOT_SIZE, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=$B_UUID, name="HEARTH-SYSTEM-B"
-start=$D_START, size=$D_SIZE, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"
+${logs_row}start=$D_START, size=$D_SIZE, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"
 PARTS
 put() { dd if="$1" of="$disk" bs=1M seek=$(($2 / MIB)) conv=notrunc,sparse status=none; }
 put "$esp" $ESP_START
 put "$system" $A_START
 if [ "$b" = good ]; then put "$system" $B_START; fi
+if [ -n "$real" ]; then
+  truncate -s $((LOGS_SIZE * 512)) "$work/logs.img"; mformat -i "$work/logs.img" -F -v HEARTHLOGS ::
+  put "$work/logs.img" $LOGS_START
+fi
 put "$work/data.img" $D_START
 echo "made $disk (slot b: $b)"

@@ -1,0 +1,44 @@
+# Hearth from scratch on real PCs: logs from a start that never got to the screen, how fast and how big, and the soak, tried on a finished
+# run's system with this branch's own programs in it. The whole build is scratch-base.yml. Free machines.
+name: Hearth from scratch, real PCs, the long tests
+on:
+  push:
+    branches: ['hearth/realpc-try']
+    paths: ['.github/workflows/scratch-real-pcs-later.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-real-pcs-later, cancel-in-progress: true }
+env: { SYSTEM_RUN: '51939444185' }
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy: { fail-fast: false, matrix: { test: [61-parts-covered, 76-logs-on-the-stick, 77-how-big-how-fast, 78-soak] } }
+    name: "${{ matrix.test }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: That run's system, with this branch's own programs in it
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          os-bases/scratch/ci-system.sh out
+          rustup target add x86_64-unknown-uefi; s=os-bases/scratch; r=out/root; t=target/x86_64-unknown-linux-musl/release
+          cargo test -q --manifest-path $s/devices/sendlogs/Cargo.toml --target-dir target > t.log 2>&1 || { tail -60 t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=hearth-send-logs::/'; echo; exit 1; }
+          for m in init services/hearth-sys devices/sendlogs; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target; done
+          cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
+          sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
+          sudo install -m644 $s/devices/stick-logs.service $r/etc/hearth/services/
+          sudo install -m755 $s/session/hearth-stage $s/session/hearth-stage-screens $s/session/hearth-greeter-start $r/usr/libexec/hearth/
+          cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI
+          # The pretend charger, which this kernel was built without (kernel.config has it from now on): Linux's own, for this very kernel.
+          rel="$(cat out/kernel-devel/include/config/kernel.release)"; mkdir tp; curl -fsSL -o tp/test_power.c "https://raw.githubusercontent.com/gregkh/linux/v$(cat out/kernel-version)/drivers/power/supply/test_power.c"
+          echo 'obj-m := test_power.o' > tp/Makefile; make -C out/kernel-devel M="$PWD/tp" CC=gcc LD=ld modules > tp.log 2>&1 || { tail -20 tp.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The pretend charger::/'; echo; exit 1; }
+          sudo install -Dm644 tp/test_power.ko "$r/lib/modules/$rel/extra/test_power.ko"; echo 'extra/test_power.ko:' | sudo tee -a "$r/lib/modules/$rel/modules.dep" >/dev/null
+          (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; df -h . | tail -1
+      - name: In virtual PCs
+        run: |
+          n=${{ matrix.test }}
+          if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-900)"; else touch failed; cat "$n.log"; grep -E 'WRONG|FAILED|NO DRIVER' "$n.log" | cut -c1-900 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; tail -45 "$n.log" | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
+          grep -E '^\[ *[0-9]+ s\]' "$n.log" | grep -v picture | cut -c1-420 | tail -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo; [ ! -e failed ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "real-pcs-later-${{ matrix.test }}", path: "*.log\n*.png", if-no-files-found: ignore, retention-days: 7 }
+# (tried again by changing this number: 1)

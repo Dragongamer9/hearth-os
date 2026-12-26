@@ -346,6 +346,13 @@ fn main() {
         say("a test start: no login screen");
         return;
     }
+    if has("hearth.test.noscreen=1") {
+        // (tests.d/76: a start where nothing ever gets to the screen; its logs have to be on the stick all the same)
+        say("a test: nothing comes to the screen");
+        loop {
+            std::thread::sleep(Duration::from_secs(3600));
+        }
+    }
     let greetd = ["/usr/bin/greetd", "/bin/greetd"].into_iter().find(|p| Path::new(p).exists());
     let Some(greetd) = greetd else {
         say("greetd isn't in this system: nobody can sign in");
@@ -440,6 +447,7 @@ fn main() {
                                 looked = true;
                                 say(&format!("{what} is on the screen after {} s", begun.elapsed().as_secs()));
                                 write(OK, &format!("{what}\n"));
+                                hearth_init::files::mark(&format!("{what} is on the screen"));
                             }
                             Look::Empty => {
                                 let since = *empty_since.get_or_insert_with(Instant::now);

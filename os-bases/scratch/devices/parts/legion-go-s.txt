@@ -5,3 +5,6 @@ usb:v1A86pE310d0000dcFFdscFFdpFFicFFisc5Dip01in01 | its gamepad (xpad) | log
 usb:v1A86pE310d0000dc00dsc00dp00ic03isc00ip00in02 | its touchpad and settings (usbhid) | log
 acpi:VPC2004: | Lenovo's keys (ideapad_laptop) | log
 acpi:USBC000:PNP0CA0: | USB-C (ucsi_acpi) | log
+acpi:NVTK0603:PNP0C50: | touchscreen, Novatek on I2C (i2c_hid_acpi) | log (Dec 24, 2026)
+hid:b0018g0004v00000603p0000F200 | the same touchscreen (hid_multitouch) | log (Dec 24, 2026)
+wmi:DC2A8805-3A8C-41BA-A6F7-092E0089CD3B | Lenovo's power limits (lenovo_wmi_other) | model
