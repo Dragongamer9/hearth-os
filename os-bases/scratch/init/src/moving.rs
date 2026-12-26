@@ -335,8 +335,46 @@ fn added_packages(record: std::io::Result<Vec<u8>>) -> Option<String> {
     (!names.is_empty()).then(|| format!("packages added to Debian's own system: {}", names.join(", ")))
 }
 
+/// Whether a program is in this system (`sys`: `/`; the stick's is the one that's put on the drive). Read from it, never from a list made by hand.
+fn has(sys: &Path, places: &[&str]) -> bool {
+    places.iter().any(|p| sys.join(p).exists())
+}
+
+/// The Hearth Store's apps in somebody's folder (`.local/share/hearth/parts`), as (how many are in this Hearth too, the names of those to get
+/// again). Each system has its own copies of them (home.rs, `OWN`). A copy that's a folder is a piece of Hearth itself, not an app.
+fn store_apps(home: &Path, sys: &Path) -> (usize, Vec<String>) {
+    let (mut here, mut again) = (0, Vec::new());
+    for e in std::fs::read_dir(home.join(home::OWN[0])).into_iter().flatten().flatten() {
+        let (id, at) = (e.file_name().to_string_lossy().into_owned(), e.path());
+        let Some(j) = std::fs::read(at.join("part.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { continue };
+        let (Some(version), Some(path)) = (j["version"].as_str(), j["path"].as_str().map(|p| p.trim_matches('/'))) else { continue };
+        let copy = at.join(version);
+        if path.is_empty() || !copy.join(path).is_file() {
+            continue;
+        }
+        let program = path.rsplit('/').next().unwrap_or(path);
+        if has(sys, &["bin", "usr/bin", "usr/libexec/hearth/apps"].map(|d| format!("{d}/{program}")).each_ref().map(String::as_str)) {
+            here += 1;
+            continue;
+        }
+        let menu = files_in(&copy.join("share/applications")).into_iter().find(|f| f.extension().is_some_and(|x| x == "desktop"));
+        let name = menu.and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| t.lines().find_map(|l| l.strip_prefix("Name=").map(|n| n.trim().to_string())));
+        again.push(name.filter(|n| !n.is_empty()).unwrap_or(id));
+    }
+    again.sort();
+    (here, again)
+}
+
+/// Decky's plugins in a person's folder (`homebrew/plugins`; both systems use the same).
+fn plugins(home: &Path) -> usize {
+    std::fs::read_dir(home.join("homebrew/plugins")).map_or(0, |d| d.flatten().filter(|e| e.path().is_dir()).count())
+}
+
+const DECKY: &str = "usr/lib/hearth-decky/PluginLoader";
+
 /// Things on it that this Hearth has nothing for yet, as (what's in the way, what only doesn't come along, the server apps).
 fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>, Vec<Value>) {
+    let sys = Path::new("/");
     let (mut stops, mut stays) = (Vec::new(), Vec::new());
     let some = |p: PathBuf| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
     let (mut server, mut apps) = (Vec::new(), Vec::new());
@@ -344,7 +382,7 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>,
         let h = top.join("home").join(&p.name);
         let own = server_apps(&h);
         if own.is_empty() && some(h.join(".local/share/containers/storage/overlay-images")) {
-            stays.push(format!("{}'s containers (their files stay, nothing here runs them)", p.name));
+            stays.push(format!("{}'s containers: they and their files stay with Hearth OS on Debian", p.name));
         }
         apps.extend(own);
     }
@@ -362,13 +400,19 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>,
         stops.push(format!("This PC is a home server: {}. Not all of that is known to work on this Hearth yet, so it could stop while this Hearth is on.", server.join(", ")));
     }
     if some(var.join("lib/fprint")) {
-        stays.push("fingerprints".into());
+        stays.push(if has(sys, &["usr/libexec/fprintd"]) { "fingerprints: put your finger in again here" } else { "fingerprints" }.into());
     }
-    if b.people.iter().any(|p| top.join("home").join(&p.name).join("homebrew/plugins").is_dir()) {
+    let homes = || b.people.iter().map(|p| top.join("home").join(&p.name));
+    if !has(sys, &[DECKY]) && homes().any(|h| h.join("homebrew/plugins").is_dir()) {
         stays.push("Decky and its plugins".into());
     }
     stays.extend(added_packages(std::fs::read(var.join("lib/hearth/unlock/record.json"))));
-    stays.push("apps from the Hearth Store that aren't built in: get them again (their settings are there)".into());
+    let mut again: Vec<String> = homes().flat_map(|h| store_apps(&h, sys).1).collect();
+    again.sort();
+    again.dedup();
+    if !again.is_empty() {
+        stays.push(format!("{} from the Hearth Store: get {} again (the settings are there): {}", if again.len() == 1 { "1 app".into() } else { format!("{} apps", again.len()) }, if again.len() == 1 { "it" } else { "them" }, again.join(", ")));
+    }
     (stops, stays, server_words(&apps, !apps.is_empty() && podman()))
 }
 
@@ -470,7 +514,10 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
             match &got {
                 Ok(b) => {
                     v["people"] = b.people.iter().map(|p| json!({"name": p.name, "full": p.full, "admin": p.admin})).collect();
-                    v["comes"] = json!({"name": b.host, "timezone": b.timezone, "networks": b.wifi, "bluetooth": b.bluetooth, "printers": b.printers, "flathub": b.home.as_ref().is_some_and(|h| h.flatpak.is_some()), "files": true});
+                    let homes = || b.people.iter().map(|p| at.join("home").join(&p.name));
+                    let decky = if has(Path::new("/"), &[DECKY]) { homes().map(|h| plugins(&h)).sum() } else { 0 };
+                    let apps: usize = homes().map(|h| store_apps(&h, Path::new("/")).0).sum();
+                    v["comes"] = json!({"deckyPlugins": decky, "storeApps": apps, "name": b.host, "timezone": b.timezone, "networks": b.wifi, "bluetooth": b.bluetooth, "printers": b.printers, "flathub": b.home.as_ref().is_some_and(|h| h.flatpak.is_some()), "files": true});
                 }
                 Err(e) => stops.push(format!("{}{}.", e[..1].to_uppercase(), &e[1..])),
             }
@@ -1071,6 +1118,40 @@ mod tests {
         assert!(really_held(&d, apps()).is_empty());
         std::fs::write(d.join("repo/config"), "[core]\nmode=bare-user-only\nxa.masked=app/org.example.App/*;\n[remote \"x\"]\nurl=org.example.Ap\n").unwrap();
         assert_eq!(really_held(&d, apps()), ["org.example.App"]);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn what_is_here_is_read_from_the_system() {
+        let d = std::env::temp_dir().join(format!("hearth-here-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (home, sys) = (d.join("sam"), d.join("sys"));
+        let part = |id: &str, path: &str, menu: &str| {
+            let at = home.join(home::OWN[0]).join(id);
+            std::fs::create_dir_all(at.join("9/share/applications")).unwrap();
+            std::fs::write(at.join("part.json"), json!({"version": "9", "path": path}).to_string()).unwrap();
+            if !path.is_empty() {
+                std::fs::write(at.join("9").join(path), "x").unwrap();
+            }
+            if !menu.is_empty() {
+                std::fs::write(at.join("9/share/applications/a.desktop"), format!("[Desktop Entry]\nName={menu}\n")).unwrap();
+            }
+        };
+        part("hearth-text", "hearth-text", "Hearth Text");
+        part("hearth-cad", "hearth-cad", "Hearth CAD");
+        part("hearth-odd", "hearth-odd", "");
+        part("mantel", "", "");
+        std::fs::create_dir_all(sys.join("usr/bin")).unwrap();
+        std::fs::write(sys.join("usr/bin/hearth-text"), "x").unwrap();
+        assert_eq!(store_apps(&home, &sys), (1, vec!["Hearth CAD".to_string(), "hearth-odd".to_string()]));
+        assert_eq!(store_apps(&d.join("nobody"), &sys), (0, vec![]));
+        assert_eq!(plugins(&home), 0);
+        std::fs::create_dir_all(home.join("homebrew/plugins/one")).unwrap();
+        assert_eq!(plugins(&home), 1);
+        assert!(!has(&sys, &[DECKY]));
+        std::fs::create_dir_all(sys.join("usr/lib/hearth-decky")).unwrap();
+        std::fs::write(sys.join(DECKY), "x").unwrap();
+        assert!(has(&sys, &[DECKY]));
         std::fs::remove_dir_all(d).unwrap();
     }
 
