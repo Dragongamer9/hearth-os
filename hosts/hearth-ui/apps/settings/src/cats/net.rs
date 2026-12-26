@@ -392,6 +392,9 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.hidden_open = false;
             st.typed = !pw.is_empty();
             st.was_saved = st.wifi.uuid(&name).is_some();
+            if st.typed && st.was_saved {
+                return connect(st, &name, pw);      // (saved already: its password is changed)
+            }
             let mut cmd: Vec<String> = if pw.is_empty() { kit::a(&["nmcli", "device", "wifi", "connect"]) } else { kit::a(&["sh", "-c", JOIN, "join"]) };
             cmd.push(name.clone());
             cmd.extend(["hidden".to_string(), "yes".to_string()]);
@@ -429,7 +432,12 @@ fn connect(st: &mut State, ssid: &str, pw: String) -> Task<Msg> {
     // The password goes to nmcli on its input (it asks for it with --ask): on its command line every account on the
     // device could see it.
     if !pw.is_empty() {
-        return nm(vec!["sh".into(), "-c".into(), JOIN.into(), "join".into(), ssid.to_string()], format!("{pw}\n"), ok);
+        let mut cmd = kit::a(&["sh", "-c", JOIN, "join"]);
+        match st.wifi.uuid(ssid) {
+            Some(u) => cmd.extend(["--saved".to_string(), u.to_string()]),
+            None => cmd.push(ssid.to_string()),
+        }
+        return nm(cmd, format!("{pw}\n"), ok);
     }
     if let Some(u) = st.wifi.uuid(ssid) {
         return nm(kit::a(&["nmcli", "connection", "up", "uuid", u]), String::new(), ok);

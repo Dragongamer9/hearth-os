@@ -143,7 +143,7 @@ SetPage {
         const name = ssid.trim();
         if (!name) return;
         busy = name; message = ""; hiddenOpen = false;
-        if (pw) run(["sh", Quickshell.shellDir + "/hearth-wifi-join", name, "hidden", "yes"], "Connected to " + name, pw, name);
+        if (pw) run(["sh", Quickshell.shellDir + "/hearth-wifi-join"].concat(savedIds[name] ? ["--saved", savedIds[name]] : [name, "hidden", "yes"]), "Connected to " + name, pw, name);
         else run(["nmcli", "device", "wifi", "connect", name, "hidden", "yes"], "Connected to " + name);
     }
 
@@ -156,16 +156,17 @@ SetPage {
         // network with one failed.
         stdinEnabled: action.psk !== ""
         onStarted: { if (action.psk !== "") { action.write(action.psk + "\n"); action.psk = ""; } }
-        property string typedFor: ""      // the network a password was typed for, and whether it was saved before
+        property string joining: ""       // the network being joined, whether a password was typed, and whether it was saved before
+        property bool typed: false
         property bool wasSaved: false
         stdout: StdioCollector { id: actOut }
         stderr: StdioCollector { id: actErr }
         onExited: code => {
-            const who = action.typedFor;
-            action.psk = ""; action.typedFor = ""; page.busy = "";
+            const who = action.joining;
+            action.psk = ""; action.joining = ""; page.busy = "";
             if (code === 0) page.message = action.okText;
             else {
-                const f = page.joinFailed(actOut.text + "\n" + actErr.text, who !== "");
+                const f = page.joinFailed(actOut.text + "\n" + actErr.text, action.typed);
                 page.message = f.why;
                 // Asked again right away; and one that never joined isn't kept as saved with its wrong password.
                 if (f.again && who) {
@@ -194,13 +195,13 @@ SetPage {
         command: ["sh", "-c", 'nmcli -t -f UUID,TYPE,ACTIVE connection show | while IFS=: read -r u t a; do case "$t:$a" in *wireless*:no) [ "$(nmcli -g 802-11-wireless.ssid connection show uuid "$u" 2>/dev/null)" = "$1" ] && nmcli connection delete uuid "$u" ;; esac; done', "drop", ssid]
         onExited: page.refresh()
     }
-    function run(cmd, okText, psk, who) { if (action.running) return; action.typedFor = who || ""; action.wasSaved = saved.includes(who || ""); action.okText = okText; action.psk = psk || ""; action.command = cmd; action.running = true; }
+    function run(cmd, okText, psk, who) { if (action.running) return; action.joining = who || ""; action.typed = !!psk; action.wasSaved = saved.includes(who || ""); action.okText = okText; action.psk = psk || ""; action.command = cmd; action.running = true; }
     function connect(n, pw) {
         busy = n.ssid; asking = ""; message = "";
         // The password goes to nmcli on its input (it asks for it with --ask): on its command line every account on
         // the device could see it (ps, /proc).
-        if (pw) run(["sh", Quickshell.shellDir + "/hearth-wifi-join", n.ssid], "Connected to " + n.ssid, pw, n.ssid);
-        else if (savedIds[n.ssid]) run(["nmcli", "connection", "up", "uuid", savedIds[n.ssid]], "Connected to " + n.ssid);
+        if (pw) run(["sh", Quickshell.shellDir + "/hearth-wifi-join"].concat(savedIds[n.ssid] ? ["--saved", savedIds[n.ssid]] : [n.ssid]), "Connected to " + n.ssid, pw, n.ssid);
+        else if (savedIds[n.ssid]) run(["nmcli", "connection", "up", "uuid", savedIds[n.ssid]], "Connected to " + n.ssid, "", n.ssid);
         else run(["nmcli", "device", "wifi", "connect", n.ssid], "Connected to " + n.ssid);
     }
     function bars(s) { return s > 75 ? "▂▄▆█" : s > 50 ? "▂▄▆" : s > 25 ? "▂▄" : "▂"; }
