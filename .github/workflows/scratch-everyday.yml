@@ -7,7 +7,7 @@ on:
     branches: ['hearth/scratch-everyday']
     paths: ['.github/workflows/scratch-everyday.yml']
 permissions: { contents: write, actions: read }
-env: { RUN: "51926250046", OVER_RUN: "51950864229" }   # 12: the caught-up system, with this branch's fixes over it
+env: { RUN: "51942019392", OVER_RUN: "51950864229" }   # 13: the caught-up system, with this branch's fixes over it
 jobs:
   over:
     runs-on: ubuntu-24.04
@@ -32,19 +32,22 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        what: ["unheard unheard unheard", "unheard unheard unheard new-boot"]
+        what: ["plain wifi", "plain wifiwrong"]
     name: "day: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
       - name: The system RUN built
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", WHAT: "${{ matrix.what }}" }
         run: |
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+          # plain: the system as it was built, without this branch's fixes
+          [ "${WHAT#plain }" = "$WHAT" ] || exit 0
           gh run download "$GITHUB_RUN_ID" -n everyday-over && tar -xf over.tar
           bash -x os-bases/scratch/qt/life-over.sh put out over > put.log 2>&1 || { tail -25 put.log | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=put::/'; exit 1; }
       - name: Used
         env: { WHAT: "${{ matrix.what }}", LIFE_SECONDS: "17000" }
         run: |
+          WHAT="${WHAT#plain }"
           # new-boot: hearth-boot as hearth/scratch-boot-update has it, tried in the case that made it stop
           [ "${WHAT% new-boot}" = "$WHAT" ] || { WHAT="${WHAT% new-boot}"; git fetch -q --depth=1 origin a2b388ab20a71e9c4496306547c9a03c06c07358; mkdir newer; git archive FETCH_HEAD os-bases/scratch | tar -x -C newer
             rustup target add x86_64-unknown-uefi; cargo build -q --release --manifest-path newer/os-bases/scratch/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir newer/target; export BOOT_EFI="$PWD/newer/target/x86_64-unknown-uefi/release/hearth-boot.efi"; ls -la "$BOOT_EFI"; }
