@@ -33,9 +33,17 @@ def log(msg):
     print('hearth-diskguard: ' + msg, file=sys.stderr, flush=True)
 
 
-def drive(path='/var'):
+def where(root='/'):
+    """Where the drive people fill up is. Hearth from scratch: /var itself is in the read-only system (which is always full: the
+    desktop warned about it at every sign-in), and /var/lib is on the data partition with everybody's files."""
+    if os.path.exists(os.path.join(root, 'usr/bin/hearth-update')) and not os.path.exists(os.path.join(root, 'usr/bin/bootc')):
+        return '/var/lib'
+    return '/var'
+
+
+def drive(path=None):
     """(size, free, used percent) of the file system holding `path` (free = what a normal user can still use)."""
-    st = os.statvfs(path)
+    st = os.statvfs(path or where())
     size = st.f_blocks * st.f_frsize
     free = st.f_bavail * st.f_frsize
     pct = round(100.0 * (size - free) / size, 1) if size else 0.0

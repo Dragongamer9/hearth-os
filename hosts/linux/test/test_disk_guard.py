@@ -45,6 +45,17 @@ class Reserve(unittest.TestCase):
             self.assertTrue(dg.release(p))
             self.assertFalse(dg.release(p))
 
+    def test_measures_where_the_reserve_and_your_files_are(self):
+        # (/var isn't on the drive on Hearth from scratch: a full drive was never said there)
+        asked = []
+        real, dg.where, dg.os.statvfs, was = dg.os.statvfs, (lambda: '/var/lib'), (lambda p: asked.append(p) or real('/')), dg.where
+        try:
+            dg.drive()
+        finally:
+            dg.os.statvfs, dg.where = real, was
+        self.assertEqual(asked, ['/var/lib'], 'the drive where() says (test_scratch_store.py: which one that is, on each system)')
+        self.assertTrue(dg.RESERVE.startswith('/var/lib/'))
+
     def test_status_json(self):
         s = dg.status()
         for k in ('size', 'free', 'pct', 'reserve', 'freeGb'):
