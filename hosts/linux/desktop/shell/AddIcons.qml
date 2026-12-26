@@ -50,7 +50,7 @@ PanelWindow {
     }
     function move(d) { if (tiles.length) { sel = Math.max(0, Math.min(tiles.length - 1, sel + d)); grid.positionViewAtIndex(sel, GridView.Contain); } }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-dialog"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

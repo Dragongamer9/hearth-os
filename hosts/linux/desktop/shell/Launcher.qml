@@ -79,7 +79,7 @@ PanelWindow {
     // it closes instead of going away at once. Hiding it while its pictures and icons were still loading crashed
     // Quickshell on Fedora's Qt about two seconds after the menu closed (a redraw queued for a part of the closed
     // window: QQuickItemPrivate::addToDirtyList). Nothing is drawn or clickable in that time.
-    visible: shown || linger.running
+    visible: ScreenBack.here && (shown || linger.running)
     Timer { id: linger; interval: 20000 }
     mask: Region { item: root.shown ? hitAll : null }
     Item { id: hitAll; anchors.fill: parent }

@@ -14,7 +14,7 @@ PanelWindow {
     signal addRequested(string type, bool toBar)
     signal closeRequested()
     signal arrangeRequested()
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-widget-gallery"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

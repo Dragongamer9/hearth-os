@@ -51,7 +51,7 @@ PanelWindow {
     property string appId: ""
     property string appName: ""
     property string appCatalog: ""
-    visible: shown
+    visible: ScreenBack.here && shown
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
