@@ -207,7 +207,8 @@ FocusScope {
     // Processes › Apps & groups (sections, apps that unfold) or All processes (every process, one row each) — mockup tm-1
     property string procView: tm.pref("procView", "groups") === "all" ? "all" : "groups"
     function statusText(g) { return g.suspended ? (g.frozen ? "Paused to save memory ⏸" : g.kind === "game" ? "Quick Resume ⏸" : "Suspended ⏸") : g.eco ? "Efficiency mode" : ""; }
-    function groupTag(g) { return g.tag || (g.kind === "system" ? "Hearth" : ""); }
+    // ("Hearth" for its own parts, as the section over them says it too: the longer words left no room for the names)
+    function groupTag(g) { return g.tag && g.tag !== "Part of Hearth" ? g.tag : g.kind === "system" ? "Hearth" : g.tag || ""; }
     function buildProcs() {
         const q = query.trim().toLowerCase();
         const s = sortPref("procs", "", false);
@@ -1175,8 +1176,8 @@ FocusScope {
             onTabChose: id => { v.procView = id; tm.setPref("procView", id); v.buildProcs(); }
             buttons: [
                 { id: "run", label: "Run new task", icon: "plus", primary: true },
-                { id: "eco", label: "Efficiency mode", icon: "leaf", enabled: pp.canEnd, checked: pp.isEco },
-                { id: "where", label: "Open file location", icon: "folder", enabled: pp.selGroup !== null && !!pp.selGroup.exe },
+                { id: "eco", label: "Efficiency mode", icon: "leaf", brief: true, enabled: pp.canEnd, checked: pp.isEco },
+                { id: "where", label: "Open file location", icon: "folder", brief: true, enabled: pp.selGroup !== null && !!pp.selGroup.exe },
                 { id: "end", label: "End task", icon: "close", enabled: pp.canEnd },
                 { id: "view", label: "View", icon: "chevd" }
             ]
@@ -1228,11 +1229,11 @@ FocusScope {
                     { key: "status", title: "Status", width: 120 },
                     { key: "cpu", title: "CPU", width: 80, right: true, hasTotal: true },
                     { key: "mem", title: "Memory", width: 96, right: true, hasTotal: true },
-                    { key: "swap", title: "Compressed", width: 104, right: true },
+                    { key: "swap", title: "Compressed", width: 104, right: true, gives: 5 },
                     { key: "disk", title: "Disk", width: 86, right: true, hasTotal: true },
-                    { key: "net", title: "Network", width: 86, right: true, hasTotal: true },
+                    { key: "net", title: "Network", width: 86, right: true, hasTotal: true, gives: 3 },
                     { key: "gpu", title: "GPU", width: 76, right: true, hasTotal: true },
-                    { key: "power", title: "Power", width: 84, right: true }
+                    { key: "power", title: "Power", width: 84, right: true, gives: 4 }
                 ]
                 showIcons: true
                 totals: {
@@ -2224,19 +2225,32 @@ FocusScope {
             const p = it ? it.mapToItem(null, 0, it.height + 4) : Qt.point(-1, -1);
             button(b.id, p.x, p.y);
         }
+        // Every button stays inside the window (End task was cut off and View wasn't there at all): when they don't fit, the `brief` ones
+        // show only their picture, then every one but the main one.
+        property real fullBar: 0
+        property real briefBar: 0
+        function measureBar() {
+            let full = 0, brief = 0;
+            for (let i = 0; i < barRep.count; i++) { const it = barRep.itemAt(i); if (!it) continue; full += it.fullW + 4; brief += (it.modelData.brief ? it.iconW : it.fullW) + 4; }
+            fullBar = full; briefBar = brief;
+        }
+        readonly property real barRoom: headBox.width - 34 - titleT.implicitWidth - (tabs.length > 0 ? tabsRow.implicitWidth + 18 : 0) - (subtitle !== "" ? subT.implicitWidth + 18 : 0) - 36
+        readonly property int tight: headBox.width <= 0 || fullBar <= barRoom ? 0 : briefBar <= barRoom ? 1 : 2
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
             // (in an Item of its own, the same size, so it can be a block)
             Item {
                 id: headBox
+                z: 1
                 Layout.fillWidth: true
                 Layout.preferredHeight: 56
             RowLayout {
                 anchors { fill: parent; leftMargin: 20; rightMargin: 14 }
                 spacing: 18
-                Text { text: pfr.title; color: Theme.text; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold }
+                Text { id: titleT; text: pfr.title; color: Theme.text; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold }
                 Row {
+                    id: tabsRow
                     visible: pfr.tabs.length > 0
                     spacing: 6
                     Repeater {
@@ -2252,7 +2266,7 @@ FocusScope {
                         }
                     }
                 }
-                Text { visible: pfr.subtitle !== ""; text: pfr.subtitle; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                Text { id: subT; visible: pfr.subtitle !== ""; text: pfr.subtitle; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
                 Item { Layout.fillWidth: true }
                 FocusScope {
                     id: bar
@@ -2284,7 +2298,14 @@ FocusScope {
                                 required property int index
                                 readonly property bool on: modelData.enabled !== false
                                 readonly property bool ring: bar.activeFocus && pfr.barIndex === index
-                                width: cbRow.implicitWidth + 24
+                                readonly property bool lone: !!modelData.icon && modelData.icon !== "chevd" && !modelData.primary && pfr.tight >= (modelData.brief ? 1 : 2)
+                                readonly property real fullW: cbText.implicitWidth + (modelData.icon ? 23 : 0) + 24
+                                readonly property real iconW: 39
+                                onFullWChanged: Qt.callLater(pfr.measureBar)
+                                Component.onCompleted: Qt.callLater(pfr.measureBar)
+                                Accessible.role: Accessible.Button
+                                Accessible.name: modelData.label
+                                width: lone ? iconW : fullW
                                 height: 34
                                 radius: Theme.r(6)
                                 color: modelData.primary ? (cbMouse.containsMouse && on ? Theme.panel3 : Theme.panel2) : cbMouse.containsMouse && on ? Theme.panel2 : modelData.checked ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : "transparent"
@@ -2296,16 +2317,24 @@ FocusScope {
                                     anchors.centerIn: parent
                                     spacing: 8
                                     Icon { visible: !!cb.modelData.icon && cb.modelData.icon !== "chevd"; anchors.verticalCenter: parent.verticalCenter; name: cb.modelData.icon || "dot"; size: 15; color: cb.modelData.checked ? Theme.accent : Theme.text }
-                                    Text { anchors.verticalCenter: parent.verticalCenter; text: cb.modelData.label; color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+                                    Text { id: cbText; visible: !cb.lone; anchors.verticalCenter: parent.verticalCenter; text: cb.modelData.label; color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
                                     Icon { visible: cb.modelData.icon === "chevd"; anchors.verticalCenter: parent.verticalCenter; name: "chevd"; size: 13; color: Theme.text }
+                                }
+                                // what a button without its words does, while you point at it or are on it
+                                Rectangle {
+                                    visible: cb.lone && (cbMouse.containsMouse || cb.ring)
+                                    anchors { top: parent.bottom; topMargin: 4; horizontalCenter: parent.horizontalCenter }
+                                    width: tipT.implicitWidth + 16; height: 24; radius: Theme.r(6); z: 50
+                                    color: Theme.panel3; border.color: Theme.line
+                                    Text { id: tipT; anchors.centerIn: parent; text: cb.modelData.label; color: Theme.text; font.family: Theme.font; font.pixelSize: 12 }
                                 }
                                 MouseArea {
                                     id: cbMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    enabled: cb.on
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: { pfr.barIndex = cb.index; pfr.pressAt(cb.index); }
+                                    enabled: cb.on || cb.lone
+                                    cursorShape: cb.on ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: if (cb.on) { pfr.barIndex = cb.index; pfr.pressAt(cb.index); }
                                 }
                             }
                         }
@@ -2357,10 +2386,21 @@ FocusScope {
         signal deleteKey(int index)
         property var liveWidths: ({})
         readonly property bool hasTotals: columns.some(c => !!c.hasTotal)
+        // Names stay readable: in a window too narrow for every column, those that `gives` step aside, the highest first, and come back
+        // when it's wider. (As words, so the columns are built again only when one really comes or goes.)
+        readonly property string aside: {
+            const set = c => { const w = widths[c.key]; return typeof w === "number" && w >= 40 ? w : c.width; };
+            const give = columns.filter(c => c.gives).sort((a, b) => b.gives - a.gives), out = [];
+            let l = columns.filter(c => !c.flex);
+            if (list.width <= 0) return "";
+            while (give.length && list.width - l.reduce((n, c) => n + set(c), 0) < 200) { const g = give.shift(); out.push(g.key); l = l.filter(c => c !== g); }
+            return out.join(",");
+        }
+        readonly property var shown: aside === "" ? columns : columns.filter(c => aside.split(",").indexOf(c.key) < 0)
         function widthOf(c) {
             if (c.flex) {
                 let used = 0;
-                for (const o of columns) if (!o.flex) used += widthOf(o);
+                for (const o of shown) if (!o.flex) used += widthOf(o);
                 return Math.max(140, list.width - used);
             }
             const w = liveWidths[c.key] !== undefined ? liveWidths[c.key] : widths[c.key];
@@ -2405,7 +2445,7 @@ FocusScope {
             Row {
                 anchors.fill: parent
                 Repeater {
-                    model: dt.columns
+                    model: dt.shown
                     delegate: Item {
                         id: hc
                         required property var modelData
@@ -2524,7 +2564,7 @@ FocusScope {
                     visible: !row.section
                     anchors.fill: parent
                     Repeater {
-                        model: row.section ? [] : dt.columns
+                        model: row.section ? [] : dt.shown
                         delegate: Item {
                             id: cellItem
                             required property var modelData
@@ -2571,7 +2611,8 @@ FocusScope {
                                 }
                                 Text {
                                     Layout.fillWidth: (row.model.tag || "") === ""
-                                    Layout.maximumWidth: cellItem.width - 110
+                                    // (all there is: the arrow, the picture and the tag take what they need first)
+                                    Layout.maximumWidth: cellItem.width - 14 - (dt.showIcons ? 48 : 0) - (row.model.depth || 0) * 26 - ((row.model.tag || "") !== "" ? tagText.implicitWidth + 20 : 0)
                                     text: (row.model.name || "") + (row.model.expandable ? " (" + row.model.count + ")" : "")
                                     color: Theme.text; font.family: Theme.font; font.pixelSize: 13
                                     elide: Text.ElideRight
@@ -2581,8 +2622,8 @@ FocusScope {
                                     Layout.preferredHeight: 18
                                     Layout.preferredWidth: tagText.implicitWidth + 12
                                     radius: Theme.r(4)
-                                    color: row.model.tag === "Part of Hearth" ? Qt.rgba(Theme.ember.r, Theme.ember.g, Theme.ember.b, 0.18) : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.2)
-                                    Text { id: tagText; anchors.centerIn: parent; text: row.model.tag || ""; color: row.model.tag === "Part of Hearth" ? Theme.ember : Theme.accent; font.family: Theme.font; font.pixelSize: 10 }
+                                    color: /Hearth$/.test(row.model.tag || "") ? Qt.rgba(Theme.ember.r, Theme.ember.g, Theme.ember.b, 0.18) : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.2)
+                                    Text { id: tagText; anchors.centerIn: parent; text: row.model.tag || ""; color: /Hearth$/.test(row.model.tag || "") ? Theme.ember : Theme.accent; font.family: Theme.font; font.pixelSize: 10 }
                                 }
                                 Item { Layout.fillWidth: (row.model.tag || "") !== "" }
                             }
