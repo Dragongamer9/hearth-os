@@ -2125,6 +2125,7 @@ systemctl enable hearth-login-select.service hearth-greetd.service
 systemctl --global enable hearth-login-notice.service
 systemctl enable hearth-boot-first.service
 systemctl enable hearth-groups.service        # accounts in video (screen brightness)
+systemctl enable hearth-machine-fit.service   # a Chromebook's speakers, mic and touchscreen, after the start
 systemctl enable hearth-home-repair.service   # home folders' Flatpak/cache folders yours, container id ranges
 # Flatpak's system installation set up (and repaired), Flathub in it, Bazaar (the Flathub store) for everyone. Debian
 # 13 has no Bazaar package, so it's Flathub's, installed at the first boot that's online (existing installs too).

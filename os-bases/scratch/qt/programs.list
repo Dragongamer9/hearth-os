@@ -175,6 +175,7 @@ gpg2 missing the same as gpg
 aplay missing PipeWire's pw-play is used
 arecord missing PipeWire's pw-record is used
 timedatectl services
+timeout have
 localectl services
 resolvectl services
 journalctl session

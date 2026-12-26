@@ -74,7 +74,7 @@ jobs:
           d=$(df --output=avail -B1 /mnt 2>/dev/null | tail -1); r=$(df --output=avail -B1 / | tail -1)
           if [ "${d:-0}" -gt "$r" ]; then img=/mnt/disk.img; sudo touch $img; sudo chown "$(id -u)" $img; else img=$PWD/disk.img; fi
           df -h / /mnt || true
-          truncate -s 70G "$img"   # sparse: only what is written takes room
+          truncate -s 31268536320 "$img"   # a real 32 GB drive (red flag 23: a 63 GB one was refused); sparse
           echo "LOOP=$(sudo losetup -fP --show "$img")" >> "$GITHUB_ENV"
           echo "IMG=$img" >> "$GITHUB_ENV"
       - name: Install Hearth OS onto it
@@ -111,6 +111,8 @@ jobs:
           ok=1
           check() { if eval "$2"; then echo "ok: $1"; else echo "::error::missing: $1"; ok=0; fi; }
           dep=$(sudo sh -c 'ls -d /mnt/h/ostree/deploy/default/deploy/*.0 | head -1')
+          free=$(df --output=avail -B1000000000 /mnt/h | tail -1 | tr -d ' '); echo "::notice title=On a 32 GB drive::$(df -h /mnt/h | tail -1) ($free GB free)"
+          check "at least 6 GB free on a 32 GB drive" "[ $free -ge 6 ]"
           check "Hearth OS deployed" "[ -n '$dep' ]"
           check "boot entry" "sudo sh -c 'ls /mnt/h/boot/loader/entries/*.conf' >/dev/null"
           # The edition's own vendor folder: EFI/fedora (Anatase), EFI/ubuntu or EFI/debian, EFI/cachyos or EFI/arch.

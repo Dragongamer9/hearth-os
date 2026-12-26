@@ -217,7 +217,12 @@ class TheLockStaysSafe(unittest.TestCase):
         self.assertIn('visible: !surface.blocksOn\n                    Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 24', self.lock)
 
     def test_unlocking_is_still_pam_in_lock_qml(self):
-        self.assertEqual(self.lock.count('PamContext {'), 2)                 # the password and the fingerprint
+        # the password, the fingerprint, and the one that only opens the saved passwords afterwards: that one never unlocks
+        self.assertEqual(self.lock.count('PamContext {'), 3)
+        keyring = self.lock[self.lock.index('id: keyringPam'):]
+        keyring = keyring[:keyring.index('\n    }\n')]
+        self.assertIn('onCompleted', keyring)
+        self.assertNotIn('locked', keyring)
         self.assertIn('if (result === PamResult.Success) { root.locked = false; root.typed = ""; }', self.lock)
         self.assertIn('item.unlock.connect(() => root.tryUnlock());', self.lock)
         for t in (self.blocks, self.pw):

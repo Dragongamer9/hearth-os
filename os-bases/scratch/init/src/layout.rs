@@ -73,7 +73,11 @@ pub fn person_folders(person: &Path) -> Vec<String> {
     // Only for somebody new: once this folder is there, nothing here writes in it.
     let hearths = person.join(".config/nimbus");
     if !hearths.exists() && std::fs::create_dir_all(&hearths).is_ok() {
-        let _ = std::fs::write(hearths.join("session.conf"), "NIMBUS_START_MODE=desktop\n");
+        // (whole or not at all: written beside it, then given its name)
+        let new = hearths.join(".first");
+        if std::fs::write(&new, "NIMBUS_START_MODE=desktop\n").is_ok() {
+            let _ = std::fs::rename(&new, hearths.join("session.conf"));
+        }
     }
     // AppData is hidden, as on Windows (shown with hidden files on).
     if !person.join(".hidden").exists() {

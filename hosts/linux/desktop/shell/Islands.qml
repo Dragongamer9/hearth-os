@@ -1126,7 +1126,7 @@ PanelWindow {
                 { label: Settings.netSpeed ? "Hide the network speed" : "Show the network speed", icon: "speed", run: () => NetSpeed.toggle() },
                 { label: "Quick settings", icon: "menu", run: () => isl.quickRequested() }
             ])
-            Icon { anchors.centerIn: parent; size: 19 * isl.k; name: isl.netKind === "wifi" ? "wifi" : isl.netKind === "ethernet" ? "wired" : "offline" }
+            Icon { anchors.centerIn: parent; size: 19 * isl.k; name: isl.netKind === "wifi" ? "wifi" : isl.netKind ? "wired" : "offline" }
         }
         }
     }

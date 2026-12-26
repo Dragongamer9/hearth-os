@@ -514,6 +514,7 @@ fn systemd_run(args: &[String]) -> ! {
     let mut name = String::new();
     let (mut desc, mut dir, mut who, mut restart) = (None::<String>, String::new(), String::new(), String::new());
     let (mut wait, mut scope, mut quiet, mut oneshot, mut nice) = (false, false, false, false, 0i64);
+    let mut after = None::<Duration>;
     let mut env = serde_json::Map::new();
     let mut i = 0;
     let mut prop = |p: &str, env: &mut serde_json::Map<String, Value>| {
@@ -580,9 +581,15 @@ fn systemd_run(args: &[String]) -> ! {
                 let v = value();
                 prop(&format!("Description={v}"), &mut env);
             }
-            "--slice" | "--gid" | "--service-type" | "--on-active" | "--on-calendar" | "--machine" => {
+            "--slice" | "--gid" | "--service-type" | "--machine" | "--timer-property" => {
                 value();
             }
+            "--on-active" => {
+                let v = value();
+                after = Some(hearth_init::units::span(&v).unwrap_or_else(|| fail(&format!("Failed to parse timer value: {v}"), 1)));
+            }
+            // (never at once instead: that would be the wrong moment)
+            "--on-calendar" | "--on-boot" | "--on-startup" | "--on-unit-active" | "--on-unit-inactive" => fail(&format!("Hearth's systemd-run doesn't have {k}: put a .timer file in place"), 1),
             "--same-dir" | "-d" => {
                 let d = std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default();
                 prop(&format!("WorkingDirectory={d}"), &mut env);
@@ -614,7 +621,7 @@ fn systemd_run(args: &[String]) -> ! {
             argv[0] = p.display().to_string();
         }
     }
-    let r = ask(&socket(user), &json!({"do": "run", "name": name, "argv": argv, "env": env, "description": desc, "dir": dir, "user": who, "restart": restart, "oneshot": oneshot, "nice": nice}));
+    let r = ask(&socket(user), &json!({"do": "run", "name": name, "argv": argv, "env": env, "description": desc, "dir": dir, "user": who, "restart": restart, "oneshot": oneshot, "nice": nice, "after_ms": after.map(|d| d.as_millis() as u64)}));
     match r {
         Err(e) => fail(&e, 1),
         Ok(v) => {
@@ -622,11 +629,11 @@ fn systemd_run(args: &[String]) -> ! {
                 fail(e, 1);
             }
             if !quiet {
-                eprintln!("Running as unit: {}.service", name.trim_end_matches(".service"));
+                eprintln!("Running as unit: {}.{}", name.trim_end_matches(".service"), if after.is_some() { "timer" } else { "service" });
             }
         }
     }
-    if wait {
+    if wait && after.is_none() {
         loop {
             std::thread::sleep(Duration::from_millis(200));
             let Ok(r) = ask(&socket(user), &json!({"do": "info", "units": [name]})) else { exit(1) };

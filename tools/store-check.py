@@ -6,7 +6,7 @@
 Fails (exit 1, with ::error lines for GitHub) when the list isn't valid JSON, has no whole-number serial, has a
 serial lower than the built-in list's (devices would ignore it), or an app without an id, a name and somewhere to get
 it from that isn't whole (a GitHub repo without its asset, a pinned version without its SHA-256; an app with
-neither is shown as Coming). Two apps with the same id also fail.
+neither is shown as Coming), or a .deb app whose `asset` isn't still the AppImage's name (older Stores). Two apps with the same id also fail.
 """
 import json
 import re
@@ -87,6 +87,17 @@ def problems(lst, built=None):
                 out.append(f"{who}'s quick update needs an id, version, os, path, url and sha256")
             elif not (part["url"].startswith("https://") and re.fullmatch(r"[0-9a-f]{64}", part["sha256"]) and ".." not in part["path"].split("/")):
                 out.append(f"{who}'s quick update needs an https link, a 64-character SHA-256 and a path inside it")
+        deb = a.get("deb")
+        if deb is not None:
+            import re
+            ok = isinstance(deb, dict) and all(isinstance(deb.get(k), str) for k in ("package", "asset", "exe"))
+            if not (ok and re.fullmatch(r"[a-z0-9][a-z0-9+.-]{1,99}", deb["package"]) and deb["asset"].endswith(".deb") and "/" not in deb["asset"]
+                    and re.fullmatch(r"/(opt|usr)/.*[^/]", deb["exe"]) and ".." not in deb["exe"].split("/")):
+                out.append(f"{who}'s .deb needs its package, its name in the release (ending in .deb) and the program it installs (in /opt or /usr)")
+            if str(a.get("asset", "")).endswith(".deb") or not str(a.get("asset", "")).endswith(".AppImage"):
+                out.append(f"{who}'s asset has to go on naming the AppImage beside its .deb: a Store from before would put the .deb in place of the app")
+        elif str(a.get("asset", "")).endswith(".deb"):
+            out.append(f"{who}'s .deb goes in \"deb\", never in asset: a Store would run it as an AppImage")
         pin = a.get("pin")
         if pin is not None:
             if not (isinstance(pin, dict) and all(isinstance(pin.get(k), str) and pin.get(k) for k in ("version", "url", "sha256"))):

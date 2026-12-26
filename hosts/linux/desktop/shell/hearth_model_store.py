@@ -705,9 +705,10 @@ def local_files(hash_new=False):
         if x['key'] not in seen:
             seen.add(x['key'])
             out.append(x)
-    # ComfyUI's Wan 2.2 video files (Settings › Home server › AI pictures › Video)
+    # ComfyUI's Wan 2.2 and LTX-2.5 video files (Settings › Home server › AI pictures › Video)
     comfy = os.environ.get('HEARTH_COMFY_DIR') or os.path.join(HOME, 'ComfyUI')
-    for folder, repo_of in (('unet', _wan_unet_repo), ('text_encoders', _wan_shared), ('vae', _wan_shared)):
+    for folder, repo_of in (('unet', _wan_unet_repo), ('text_encoders', _wan_shared), ('vae', _wan_shared),
+                            ('diffusion_models', _ltx), ('text_encoders', _ltx), ('vae', _ltx), ('latent_upscale_models', _ltx)):
         try:
             names = sorted(os.listdir(os.path.join(comfy, 'models', folder)))
         except OSError:
@@ -839,6 +840,14 @@ def _wan_unet_repo(name):
 def _wan_shared(name):
     return {'umt5_xxl_fp8_e4m3fn_scaled.safetensors': 'hf/Comfy-Org/Wan_2.1_ComfyUI_repackaged/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors',
             'wan_2.1_vae.safetensors': 'hf/Comfy-Org/Wan_2.1_ComfyUI_repackaged/main/split_files/vae/wan_2.1_vae.safetensors'}.get(name, '')
+
+
+def _ltx(name):
+    folder = {'ltx-2.5-22b-distilled-transformer-nvfp4.safetensors': 'diffusion_models',
+              'gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors': 'text_encoders',
+              'ltx-2.5-video-vae-bf16.safetensors': 'vae', 'ltx-2.5-audio-vae-bf16.safetensors': 'vae',
+              'ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors': 'latent_upscale_models'}.get(name)
+    return 'hf/Lightricks/LTX-2.5/main/%s/%s' % (folder, name) if folder else ''
 
 
 def colibri_builds():

@@ -66,6 +66,34 @@ pub fn room_text_size(acts: &serde_json::Value) -> Option<f32> {
     acts.get(format!("act:{cur}"))?.get("look")?.get("text")?.get("textScale")?.as_f64().map(|f| f as f32).filter(|k| k.is_finite())
 }
 
+/// How wide `s` is drawn at this size (Text size and the block's own look included), so a bar can be laid out from what its
+/// texts really take, never from a guess.
+pub fn text_width(s: &str, size: f32, font: Font) -> f32 {
+    use iced::advanced::text::{self as core, Paragraph as _};
+    type P = <Renderer as core::Renderer>::Paragraph;
+    P::with_text(core::Text {
+        content: s,
+        bounds: Size::INFINITE,
+        size: scaled(size).into(),
+        line_height: core::LineHeight::default(),
+        font,
+        align_x: core::Alignment::Default,
+        align_y: iced::alignment::Vertical::Top,
+        shaping: core::Shaping::default(),
+        wrapping: core::Wrapping::None,
+    })
+    .min_width()
+    .ceil()
+        + 1.0
+}
+
+/// A part made for the width it really gets, as tall as what's in it (a bar that changes with the window). `view` runs when
+/// it's laid out, with the look of the block it's in.
+pub fn by_width<'a, M: 'a>(view: impl Fn(f32) -> Element<'a, M> + 'a) -> Element<'a, M> {
+    let (face, scale, w) = (FACE.with(|x| x.get()), SCALE.with(|x| x.get()), WEIGHT.with(|x| x.get()));
+    iced::widget::responsive(move |s: Size| with_style(face, scale, w, || view(s.width))).height(Length::Shrink).into()
+}
+
 pub fn weight(w: font::Weight) -> Font {
     let w = WEIGHT.with(|x| x.get()).unwrap_or(w);
     match FACE.with(|x| x.get()) {

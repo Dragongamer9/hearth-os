@@ -2,6 +2,7 @@
 logs G2W9-WQTH-FK and F2RL-BJY4-SV): Auto turns Panel Self Refresh off at runtime on Alder Lake-N / Twin Lake built-in
 screens only, On and Off are yours, nothing is saved unless you choose, a damaged file is never saved over, the
 person is told once, and nothing touches the start options or the boot menu."""
+import errno
 import importlib.machinery
 import importlib.util
 import json
@@ -155,6 +156,22 @@ class Psr(unittest.TestCase):
         self.assertFalse(st['applied'])
         self.assertIn('i915.enable_psr=0', st['problem'])
         self.assertIn("Couldn't change it here", m.status()['line'])
+
+    def test_a_screen_without_it_is_not_a_failure(self):
+        """An HP Chromebook (Gemini Lake), Dec 24, 2026: i915 has the switch but answers "no such device" when no screen has
+        PSR; Settings said "couldn't read the graphics driver's switch"."""
+        m = self.tool(device=0x3185)
+        real = open
+
+        def driver(p, *a, **k):
+            if str(p).endswith('i915_edp_psr_debug'):
+                raise OSError(errno.ENODEV, 'No such device')
+            return real(p, *a, **k)
+        with mock.patch('builtins.open', driver):
+            st = m.apply(wait=0)
+        self.assertEqual((st['noPsr'], st['applied'], st['problem']), (True, True, ''))
+        self.assertFalse(m.status()['supported'])
+        self.assertIn("doesn't use it", m.status()['line'])
 
     def test_told_once_and_only_when_auto_turned_it_off(self):
         m = self.tool()

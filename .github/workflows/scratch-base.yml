@@ -322,12 +322,16 @@ jobs:
       - name: A USB image for a real PC
         run: |
           s=os-bases/scratch
-          HEARTH_REAL=1 $s/disk.sh out hearth-scratch-usb.img 'good=a' good
-          xz -T0 -1 hearth-scratch-usb.img
-          echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (13 GB written out): in this run's files as hearth-scratch-usb"
+          # Without the lock on the PC's own drives (the real-PC part, whose test is 73) it's only for the tests here: its name says so.
+          n=hearth-scratch-usb; [ -f $s/tests.d/73-other-systems-drives.sh ] || n=DO-NOT-USE-on-a-PC-no-drive-lock
+          echo "NAME=$n" >> "$GITHUB_ENV"
+          HEARTH_REAL=1 $s/disk.sh out $n.img 'good=a' good
+          xz -T0 -1 $n.img
+          echo "::notice title=USB image::$n.img.xz, $(du -h $n.img.xz | cut -f1) (13 GB written out): in this run's files as $n"
       - uses: actions/upload-artifact@v4
         with:
-          name: hearth-scratch-usb
-          path: hearth-scratch-usb.img.xz
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.img.xz
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0

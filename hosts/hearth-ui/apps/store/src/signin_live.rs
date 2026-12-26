@@ -181,6 +181,60 @@ pub fn next_in(root: &Path) -> Next {
     }
 }
 
+/// The Store's Session is on this PC and nothing will use it until "Set up sign-in…" is pressed once: not this sign-in, not
+/// the next. (An HP Chromebook, Dec 24, 2026: Session 1.18.14 was got, never used, and nothing said so.)
+pub fn waits(package_here: bool, set_up: bool, now: &Now, next: &Next, hands_over: bool) -> bool {
+    package_here && !set_up && !hands_over && !matches!(now, Now::Store(_)) && !matches!(next, Next::Helper)
+}
+
+/// A newer Hearth OS's own session starts the Store's by itself (nimbus-session's session_part), so nothing to set up.
+pub fn hands_over() -> bool {
+    std::fs::read("/usr/bin/nimbus-session").is_ok_and(|t| hands_over_in(&String::from_utf8_lossy(&t)))
+}
+fn hands_over_in(text: &str) -> bool {
+    text.lines().any(|l| l.starts_with("session_part \"$@\""))
+}
+
+/// What a Chromebook's speakers and touchscreen need, as the Session's own hearth-machine-fit sees this PC now.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Fit {
+    pub sound_needed: bool,
+    pub sound_on: bool,
+    pub sound_now: bool,
+    pub touch_needed: bool,
+    pub touch_on: bool,
+    /// Plugging the charger in or out crashes this Linux on this Chromebook, and nothing keeps that out yet.
+    pub charger_needed: bool,
+    pub charger_on: bool,
+}
+
+pub fn fit_from(text: &str) -> Fit {
+    let v: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
+    let b = |a: &str, k: &str| v[a][k] == true;
+    Fit { sound_needed: b("sound", "needed"), sound_on: b("sound", "on"), sound_now: b("sound", "now"), touch_needed: b("touch", "needed"), touch_on: b("touch", "on"), charger_needed: b("charger", "needed"), charger_on: b("charger", "on") }
+}
+
+pub fn fit(part_dir: Option<PathBuf>) -> Fit {
+    let Some(f) = part_dir.map(|d| d.join("hearth-machine-fit")).filter(|f| f.is_file()) else { return Fit::default() };
+    let mut c = std::process::Command::new("python3");
+    c.arg("-I").arg(f).arg("status").stdin(std::process::Stdio::null());
+    c.output().map(|o| fit_from(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
+}
+
+/// The line about them, if there's something to say. `button`: what puts them in on this PC now, if anything does.
+pub fn fit_line(f: Fit, button: Option<&str>) -> Option<String> {
+    if f.sound_on && !f.sound_now {
+        return Some("This Chromebook's speakers are set up: they work once you restart this PC.".into());
+    }
+    let b = button?;
+    match (f.sound_needed && !f.sound_on, f.touch_needed && !f.touch_on) {
+        (true, true) => Some(format!("{b} also sets up this Chromebook's speakers (from the next restart) and asks its touchscreen to answer again.")),
+        (true, false) => Some(format!("{b} also sets up this Chromebook's speakers, from the next restart.")),
+        (false, true) => Some(format!("{b} also asks this Chromebook's touchscreen to answer again.")),
+        _ => None,
+    }
+}
+
 /// The installed sign-in package is older than the one in the Session update (Update sign-in… puts the new one in).
 pub fn outdated(part_dir: Option<&Path>) -> bool {
     outdated_in(part_dir, Path::new(STARTER), Path::new(FIT))
@@ -229,6 +283,32 @@ mod tests {
         assert_eq!(kind_of(&s(&["sh", "/home/c/.local/share/hearth/parts/hearth-session/1.18.9/nimbus-session", "--x"])), Some(Now::Store("1.18.9".into())));
         assert_eq!(kind_of(&s(&["/bin/sh", "/usr/bin/nimbus-session"])), Some(Now::BuiltIn));
         assert_eq!(kind_of(&s(&["/bin/sh", "/usr/bin/other"])), None);
+    }
+
+    /// The HP Chromebook of Dec 24, 2026: Session got from the Store, sign-in never set up.
+    #[test]
+    fn a_session_nothing_uses_waits_for_set_up() {
+        let old = Next::Other("nimbus.desktop (/usr/bin/nimbus-session)".into());
+        assert!(waits(true, false, &Now::BuiltIn, &old, false));
+        assert!(waits(true, false, &Now::BuiltIn, &Next::Unknown, false), "signing in by hand too");
+        assert!(!waits(false, false, &Now::BuiltIn, &old, false), "not got: nothing to set up");
+        assert!(!waits(true, true, &Now::BuiltIn, &Next::Helper, false), "set up: used from the next sign-in");
+        assert!(!waits(true, false, &Now::Store("1.18.14".into()), &old, false), "it's what runs");
+        assert!(!waits(true, false, &Now::BuiltIn, &old, true), "this Hearth OS starts the Store's by itself");
+        assert!(hands_over_in("x\nsession_part \"$@\"   # the Store's copy\n"));
+        assert!(!hands_over_in("#!/bin/sh\n# session_part \"$@\"\n"));
+    }
+
+    #[test]
+    fn a_chromebooks_speakers_are_said_before_and_after() {
+        let before = fit_from(r#"{"sound": {"needed": true, "on": false, "now": false}, "touch": {"needed": true, "on": false}}"#);
+        let l = fit_line(before, Some("Set up sign-in…")).unwrap();
+        assert!(l.contains("speakers") && l.contains("restart") && l.contains("touchscreen"), "{l}");
+        assert_eq!(fit_line(before, None), None);
+        let after = Fit { sound_on: true, ..before };
+        assert!(fit_line(after, None).unwrap().contains("restart this PC"));
+        assert_eq!(fit_line(Fit { sound_now: true, touch_on: true, ..after }, Some("x")), None);
+        assert_eq!(fit_line(fit_from("not json"), Some("x")), None);
     }
 
     #[test]

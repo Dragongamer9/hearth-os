@@ -578,9 +578,12 @@ jobs:
           else:
               e = {"id": ("test-" if test else "part-") + app, "name": names.get(app, app) + (" (test)" if test else ""), "kind": "builtin", "part": part,
                    "group": groups.get(app, "services" if app in system_parts else "apps")}
-              if app not in ("mantel", "mantel-rust", "hearth-link", "hearth-layout", "hearth-game-mode", "hearth-gamma", "hearth-steam", "hearth-boot-checks") + system_parts:
+              if app not in ("mantel", "mantel-rust", "hearth-link", "hearth-session", "hearth-layout", "hearth-game-mode", "hearth-gamma", "hearth-steam", "hearth-boot-checks") + system_parts:
                   e["open"] = app
               (d["tests"] if test else d["apps"]).append(e)
+          # Session is what signing in starts, never an app: older Stores' "Open" ran it as a desktop inside the desktop.
+          if app == "hearth-session":
+              e.pop("open", None)
           # A built-in app's first Store update: its page no longer says its own updates are on the way.
           HOW = " For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way."
           if not test and HOW in e.get("about", ""):

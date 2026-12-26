@@ -34,6 +34,8 @@ pub struct Installed {
     /// The file as the Store left it (size, modified): when these change, the app has updated itself.
     pub fsize: u64,
     pub mtime: i64,
+    /// Installed as a .deb (deb.rs; dpkg says so, not store.json).
+    pub deb: bool,
 }
 
 pub fn now() -> i64 {
@@ -83,12 +85,16 @@ pub fn read_installed(id: &str) -> Option<Installed> {
     if version.is_empty() {
         return None;
     }
-    Some(Installed { version, file: s("file"), sha256: s("sha256"), size: n("size") as u64, url: s("url"), page: s("page"), when: n("when"), fsize: n("fsize") as u64, mtime: n("mtime") })
+    Some(Installed { version, file: s("file"), sha256: s("sha256"), size: n("size") as u64, url: s("url"), page: s("page"), when: n("when"), fsize: n("fsize") as u64, mtime: n("mtime"), deb: false })
 }
 
 /// It's installed when its file is really on this PC (red flag 18), not only the Store's record of it. Err(true):
 /// the record is here but the file isn't (it needs repair); Err(false): it was never installed.
 pub fn installed_here(e: &Entry) -> Result<Installed, bool> {
+    // (without one yet, it may still be here as the AppImage it was before)
+    if let Some(h) = e.deb.as_ref().and_then(crate::deb::here) {
+        return if h.program { Ok(crate::deb::installed(e, &h)) } else { Err(true) };
+    }
     match read_installed(&e.id) {
         Some(i) if !e.file.is_empty() && app_file(e).is_file() => Ok(i),
         Some(_) => Err(true),
@@ -169,7 +175,7 @@ pub fn drop_previous(e: &Entry) {
 /// Records what's installed now (the file as it is, so a later change is noticed).
 pub fn record(e: &Entry, version: &str, sha256: &str, size: u64, url: &str, page: &str) -> std::io::Result<Installed> {
     let (fsize, mtime) = stat(&app_file(e)).unwrap_or((size, 0));
-    let i = Installed { version: version.into(), file: e.file.clone(), sha256: sha256.to_lowercase(), size, url: url.into(), page: page.into(), when: now(), fsize, mtime };
+    let i = Installed { version: version.into(), file: e.file.clone(), sha256: sha256.to_lowercase(), size, url: url.into(), page: page.into(), when: now(), fsize, mtime, deb: false };
     write_installed(&e.id, &i)?;
     Ok(i)
 }
@@ -281,6 +287,9 @@ impl Check {
 
 /// Checks the installed app (reads it whole for its SHA-256: run it off the window's thread).
 pub fn check(e: &Entry, expected_sha: &str) -> Check {
+    if let Some(d) = e.deb.as_ref().filter(|d| crate::deb::here(d).is_some()) {
+        return crate::deb::check(d);
+    }
     let f = app_file(e);
     let mut c = Check { fuse: fuse_ok(), ..Default::default() };
     match std::fs::metadata(&f) {
@@ -313,6 +322,9 @@ pub fn check(e: &Entry, expected_sha: &str) -> Check {
 
 /// The fixes that need no download: allowed to run again, the menu entry and icon written again.
 pub fn fix_local(e: &Entry) -> std::io::Result<()> {
+    if e.deb.as_ref().and_then(crate::deb::here).is_some() {
+        return Ok(()); // the package has its own menu entry and icon
+    }
     let f = app_file(e);
     if f.exists() {
         std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755))?;
@@ -392,7 +404,11 @@ pub fn trash(p: &Path) -> std::io::Result<PathBuf> {
 
 /// Uninstalls: the app's folder (its AppImage, the one kept from before, store.json), its menu entry and icon. With
 /// `keep`, its settings and data stay where they are; without, they go to the Trash. Returns what went to the Trash.
+/// A .deb comes off the system first, with the admin password: refused, nothing else goes.
 pub fn uninstall(e: &Entry, keep: bool) -> std::io::Result<Vec<PathBuf>> {
+    if let Some(d) = &e.deb {
+        crate::deb::remove(d).map_err(std::io::Error::other)?;
+    }
     let dir = paths::app_dir(&e.id);
     if dir.starts_with(paths::apps()) && dir != paths::apps() && dir.exists() {
         std::fs::remove_dir_all(&dir)?;
@@ -422,6 +438,9 @@ pub fn running(e: &Entry) -> Vec<i32> {
             out.push(pid);
         }
     }
+    if let Some(d) = &e.deb {
+        out.extend(crate::deb::running(d));
+    }
     out
 }
 
@@ -444,6 +463,9 @@ pub fn close(e: &Entry, secs: u64) -> bool {
 
 /// Starts the installed app (from its menu entry's command), not waiting for it.
 pub fn start(e: &Entry) -> bool {
+    if let Some(d) = e.deb.as_ref().filter(|d| crate::deb::here(d).map(|h| h.program).unwrap_or(false)) {
+        return crate::deb::start(d);
+    }
     let f = app_file(e);
     let mut c = std::process::Command::new(&f);
     if !fuse_ok() {
@@ -515,7 +537,7 @@ pub fn move_apps(apps: &[Entry], to: &Path) -> Result<String, String> {
     if to == from || to.starts_with(&from) {
         return Err("That's where your apps already are.".into());
     }
-    let installed: Vec<&Entry> = apps.iter().filter(|e| e.kind == Kind::Install && read_installed(&e.id).is_some()).collect();
+    let installed: Vec<&Entry> = apps.iter().filter(|e| e.kind == Kind::Install && read_installed(&e.id).is_some() && app_file(e).is_file()).collect();
     if let Some(e) = installed.iter().find(|e| !running(e).is_empty()) {
         return Err(format!("Close {} first: an app can't move while it's open. Nothing was moved.", e.name));
     }

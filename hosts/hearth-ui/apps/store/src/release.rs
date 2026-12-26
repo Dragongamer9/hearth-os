@@ -67,7 +67,7 @@ pub fn from_github(e: &Entry, v: &Value) -> Option<Rel> {
         return None;
     }
     let assets = v.get("assets").and_then(Value::as_array).cloned().unwrap_or_default();
-    let app = assets.iter().find(|a| s(a, "name").ends_with(&e.asset))?;
+    let app = assets.iter().find(|a| s(a, "name").ends_with(e.deb.as_ref().map(|d| &d.asset).unwrap_or(&e.asset)))?;
     let sums = assets.iter().find(|a| s(a, "name") == e.sums);
     let url = s(app, "browser_download_url");
     if !url.starts_with("https://") && !url.starts_with("file://") {
@@ -99,7 +99,7 @@ pub fn sum_for(sums: &str, name: &str) -> Option<String> {
 
 /// The list's pin (the owner's okay) as a release.
 pub fn from_pin(e: &Entry) -> Option<Rel> {
-    let p = e.pin.as_ref()?;
+    let p = e.pin.as_ref().filter(|p| e.deb.is_none() || p.url.ends_with(".deb"))?;
     Some(Rel { version: p.version.clone(), asset: p.url.rsplit('/').next().unwrap_or("").to_string(), url: p.url.clone(), size: p.size, sha256: p.sha256.clone(), ..Default::default() })
 }
 
@@ -174,9 +174,28 @@ pub fn write_seen(s: &Seen) -> std::io::Result<()> {
     crate::files::write_atomic(&seen_path(), serde_json::to_string_pretty(&v).unwrap_or_default().as_bytes())
 }
 
+/// A .deb's release has its own name in releases.json: a Store from before (Hearth OS's built-in one, after going back)
+/// would take it for an AppImage's.
+fn seen_key(e: &Entry) -> String {
+    if e.deb.is_some() { format!("deb:{}", e.id) } else { e.id.clone() }
+}
+
 impl Seen {
     pub fn rel(&self, id: &str) -> Option<Rel> {
         self.apps.get(id).and_then(from_json)
+    }
+    /// This app's newest release, as this Store installs it (none for a .deb where Hearth OS installs none).
+    pub fn rel_of(&self, e: &Entry) -> Option<Rel> {
+        if e.deb.is_some() && !crate::deb::supported() {
+            return None;
+        }
+        self.rel(&seen_key(e))
+    }
+    pub fn put(&mut self, e: &Entry, r: &Rel) {
+        self.apps.insert(seen_key(e), to_json(r));
+    }
+    pub fn forget(&mut self, e: &Entry) {
+        self.apps.remove(&seen_key(e));
     }
 }
 

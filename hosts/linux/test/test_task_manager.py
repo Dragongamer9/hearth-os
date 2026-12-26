@@ -14,6 +14,7 @@ import pathlib
 import re
 import tempfile
 import unittest
+from unittest import mock
 
 TMP = tempfile.mkdtemp()
 os.environ['XDG_STATE_HOME'] = os.path.join(TMP, 'state')
@@ -175,9 +176,15 @@ class Sampling(unittest.TestCase):
         self.w = World()
 
     def test_two_samples(self):
+        # A pretend clock: with the real one, a slow machine's own time between the two samples counted too, and the rates came
+        # out 7 % low (Dec 24, 2026).
+        clock = [1000.0]
+        p = mock.patch.object(ht.time, 'monotonic', lambda: clock[0])
+        p.start()
+        self.addCleanup(p.stop)
         s = ht.Sampler(self.w.proc, self.w.sys)
         s.sample(['procs', 'details'])
-        s.t -= 1.0                      # one second later
+        clock[0] += 1.0                 # one second later
         self.w.step(1)
         d = s.sample(['procs', 'details'])
         self.assertEqual(d['cpu']['name'], 'Intel(R) Core(TM) i3-N305')

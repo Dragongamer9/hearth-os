@@ -53,7 +53,7 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
 - **Services** (`init/src/services.rs`): order (`after`, `needs`), readiness (`ready = path`, `bus`, `notify`), oneshots, `user =`, a control
   group each, and a log each in `/run/log` (put aside over 2 MB). hearth-init runs the PC's (`/etc/hearth/services`), `hearth-session` yours
   (`/etc/hearth/user-services`: the message bus, sound). Both read systemd's unit files and timers too (`units.rs`, `timers.rs`; not sockets,
-  paths or its sandboxing), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
+  paths or its sandboxing; `systemd-run --on-active` waits as it should, `--on-calendar` is refused), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
   own off (`/etc/hearth/services-off`). One that fails is said and holds nothing up.
 - **Signing in**: Linux-PAM (`session/pam.d`), greetd, Hearth's login screen on stock labwc (`hearth-stage`), as its own account
   (`greeter`). `hearth-login` runs it: with the card's own driver, else drawn on the processor, else a text sign-in; `/run/hearth/started-ok` is made
@@ -245,7 +245,9 @@ written for it. The window that asks for a password is GNOME's too (gcr).
 - **Speakers**: `modules.rs` asks for the sound processor's driver (SOF) on a Chromebook's own firmware, whoever its maker is; its firmware,
   wiring and profiles (Dialog and Realtek headphones) are in `firmware.list` and checked by name in `firmware.sh`.
 - **Touchscreen**: `touch.rs`: several are listed on one power pin, so they're tried one at a time, at start and after a sleep.
-- **For Hearth OS on Debian**: the same as files, `devices/for-debian/`. What the board is made of: `devices/parts/hp-blooguard.txt`.
+- **The charger**: Linux 6.19 to 7.3.4 stopped dead when it went in or out on some of these (CVE-2026-99581). Hearth from scratch's
+  kernel (7.3.11) has the fix, so the driver stays in; Hearth OS on Debian keeps it off (`hearth-machine-fit`).
+- **For Hearth OS on Debian**: `hearth-machine-fit` does the sound and the touchscreen there since Dec 24, 2026; `devices/for-debian/` was the first try. What the board is made of: `devices/parts/hp-blooguard.txt`.
 - **Not tried on the real one yet**: all of it.
 
 ## Games (the games part)
@@ -263,7 +265,7 @@ written for it. The window that asks for a password is GNOME's too (gcr).
   Steam or gamescope can't run.
 - **gamescope goes on when nothing has the keyboard** (`recipes/patches/gamescope-no-surface.patch`): it stopped with an assert when the
   keyboard or the pointer went to a window without a surface. `games/tests/xnosurface.c` makes that happen in the test. gamescope 3.16.22,
-  which Debian has, has the same code, and the patch fits it too; it isn't used there.
+  which Debian has, has the same code: Hearth OS there has the same patch in the Session part's gamescope (`hosts/gamescope-hearth`).
 - **The first sign-in to Steam is in Desktop Mode**: `/usr/share/nimbus/steam-sign-in-first` tells nimbus-session so. With nobody signed in,
   Game Mode isn't started; Mantel's card says to sign in first and opens Steam. Hearth OS on Debian doesn't have that file, and signs in on
   Steam's own big screen as before.
@@ -363,6 +365,7 @@ that: they opened every drive for writing. Don't use those on a PC with somethin
 
 1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
    It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
+   One named **DO-NOT-USE-on-a-PC-no-drive-lock** is from before Hearth kept its hands off the PC's own drives: never put that on a stick.
 2. Put it on the stick with balenaEtcher (Windows, Mac or Linux; free, from balena.io): pick the file, pick the stick, start.
    Nothing needs unpacking first except the zip.
 3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,

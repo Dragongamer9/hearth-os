@@ -197,7 +197,11 @@ fn act(m: &mut Manager, ask: &Value, allowed: bool) -> (Value, Option<Power>) {
                 s.kind = Kind::Oneshot;
             }
             s.env = ask["env"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect();
-            if let Err(e) = m.run_now(s) {
+            let r = match ask["after_ms"].as_u64() {
+                Some(ms) => m.run_later(s, Duration::from_millis(ms)),
+                None => m.run_now(s),
+            };
+            if let Err(e) = r {
                 errors.push(e);
             }
             lines.push(format!("Running as unit: {name}.service"));
@@ -274,7 +278,7 @@ impl Waiter {
 /// How long the manager can sleep: briefly while something is starting or stopping, else until something happens (a
 /// timer's time is looked at every few seconds).
 pub fn nap(m: &Manager) -> Duration {
-    if m.busy() { Duration::from_millis(60) } else { Duration::from_secs(5) }
+    if m.busy() { Duration::from_millis(60) } else { m.soonest().map_or(Duration::from_secs(5), |d| d.clamp(Duration::from_millis(20), Duration::from_secs(5))) }
 }
 
 #[cfg(test)]

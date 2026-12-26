@@ -72,6 +72,36 @@ zdrop(struct lab_data_buffer **buffer)
 	}
 }
 
+/*
+ * Firebox: the frame's pictures stay readable once the scene has them on the graphics card, for the windows'
+ * animations (motion.c), which show the same picture in a second scene node.
+ */
+static void
+hold_frame_buffers(struct theme *theme, bool hold)
+{
+	enum ssd_active_state active;
+	FOR_EACH_ACTIVE_STATE(active) {
+		struct lab_data_buffer *buffers[] = {
+			theme->window[active].titlebar_fill,
+			theme->window[active].corner_top_left_normal,
+			theme->window[active].corner_top_right_normal,
+			theme->window[active].shadow_corner_top,
+			theme->window[active].shadow_corner_bottom,
+			theme->window[active].shadow_edge,
+		};
+		for (size_t i = 0; i < ARRAY_SIZE(buffers); i++) {
+			if (!buffers[i]) {
+				continue;
+			}
+			if (hold) {
+				wlr_buffer_lock(&buffers[i]->base);
+			} else {
+				wlr_buffer_unlock(&buffers[i]->base);
+			}
+		}
+	}
+}
+
 /* Draw rounded-rectangular hover overlay on the button buffer */
 static void
 draw_hover_overlay_on_button(cairo_t *cairo, int w, int h)
@@ -1846,6 +1876,7 @@ theme_init(struct theme *theme, const char *theme_name)
 	create_corners(theme);
 	load_buttons(theme);
 	create_shadows(theme);
+	hold_frame_buffers(theme, true);
 }
 
 static void destroy_img(struct lab_img **img)
@@ -1857,6 +1888,7 @@ static void destroy_img(struct lab_img **img)
 void
 theme_finish(struct theme *theme)
 {
+	hold_frame_buffers(theme, false);
 	for (enum lab_node_type type = LAB_NODE_BUTTON_FIRST;
 			type <= LAB_NODE_BUTTON_LAST; type++) {
 		for (uint8_t state_set = LAB_BS_DEFAULT;

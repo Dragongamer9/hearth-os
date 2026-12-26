@@ -871,6 +871,22 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                 for &(label, line, val, set) in SEEING {
                     let o = on(v, val);
                     l.push(vrow(&p, label, line, switch(&p, o, Some(Msg::Switch(val, set, !o))), None, false));
+                    // Firebox's window animations (a11y.rs has the choice): what they are right now
+                    if val == "reduce_motion" {
+                        let now = if std::env::var("FIREBOX_MOTION").map_or(true, |x| x != "1") {
+                            "Needs the newest Firebox"
+                        } else if o {
+                            "Off"
+                        } else {
+                            match a.sh.d_str("windowAnimations").as_str() {
+                                "off" => "Off",
+                                "fast" => "Fast",
+                                "slow" => "Slow",
+                                _ => "Normal",
+                            }
+                        };
+                        l.push(vrow(&p, "Window animations", "How windows open, close, minimize and snap", value_chev(&p, now), Some(Msg::Go("accessibility")), false));
+                    }
                 }
                 l.push(vrow(&p, "Colour filters", "Deuteranopia, protanopia, greyscale", value_chev(&p, &or(s(v, "filter"), "none")), Some(Msg::Go("accessibility")), true));
             }
