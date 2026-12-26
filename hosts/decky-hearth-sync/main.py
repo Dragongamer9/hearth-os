@@ -6,6 +6,7 @@ Runs as you (no root flag) inside Decky Loader and only talks to Hearth's own co
                                      JSON (hosts/hearth-core desktop_games.rs). Steam's own games are left out here.
   nimbus --play-now ID               what each game's Steam shortcut runs (through WRAPPER): plays it the way Hearth's
                                      Play button does and waits until it has closed, so Steam tracks the play time.
+  (Hearth from scratch, which has no `nimbus`: hearth-library answers the same two, os-bases/scratch/games/library)
   nimbus --windowed --play ID        the same for a cloud game (Hearth's stream window).
 
 The frontend (src/) does the Steam side: shortcuts, artwork, collections. This file hands it the games, the pictures
@@ -500,7 +501,8 @@ def list_games(run=subprocess.run, force=False, now=None, finder=None):
     c = CACHE
     if not force and c['result'] and c['result']['ok'] and c['stamp'] == stamp and now - c['at'] < RESCAN_EVERY:
         return c['result']
-    app = (finder or find_program)('nimbus')
+    find = finder or find_program
+    app = find('nimbus') or find('hearth-library')
     if not app:
         return {'ok': False, 'error': "Hearth isn't installed here", 'games': [], 'signature': ''}
     try:

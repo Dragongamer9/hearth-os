@@ -71,6 +71,9 @@ if [ -f "$repo/os/system_files/usr/share/hearth/proton-rules.json" ]; then cp "$
 # --- the first sign-in to Steam is in Desktop Mode (nimbus-session reads this: steam_nobody_signed_in)
 mkdir -p "$root/usr/share/nimbus"; echo "Nobody signed in to Steam yet: Desktop Mode first, where Steam's sign-in window opens (nimbus-session)" > "$root/usr/share/nimbus/steam-sign-in-first"
 
+# --- where Steam comes from: the Hearth Store's Steam page, Mantel's card and nimbus-session go by this file (Debian hasn't got it)
+mkdir -p "$root/usr/share/hearth"; printf 'version = %s\nsize = %s\n' "$(conf steam.version)" "$(conf steam.size)" > "$root/usr/share/hearth/steam-from-valve"
+
 # --- hearth-steam (Rust), a static program like the start-up tools
 cargo test -q --manifest-path "$here/games/tools/Cargo.toml" --target-dir "$out/target"
 cargo build --release --manifest-path "$here/games/tools/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"

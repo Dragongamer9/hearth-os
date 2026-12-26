@@ -29,5 +29,15 @@ o="$(me /usr/bin/gamescope --version 2>&1)" && echo "gamescope: $(echo "$o" | ta
 o="$(me /bin/hearth-steam check 2>&1)" && echo "$o" || no "hearth-steam check: $o"
 # what nimbus-session and nimbus-mode call to go into Game Mode and out of it
 for p in setsid timeout pgrep pkill ps sed tail tr wc cut readlink dirname find nm-online python3; do command -v $p >/dev/null 2>&1 || no "Game Mode needs $p, which isn't here"; done
+# Steam's place in the Hearth Store, the overlay and GameMode (64 and 32-bit), Decky Loader with Hearth's plugins
+grep -q '^version = [0-9]' /usr/share/hearth/steam-from-valve || no "the Hearth Store isn't told where Steam comes from"
+for f in /bin/mangoapp /bin/gamemoded /usr/lib/mangohud/libMangoHud.so /usr/lib/mangohud/libMangoHud_opengl.so /usr/lib/mangohud/libMangoHud_shim.so /usr/lib32/mangohud/libMangoHud.so /usr/lib32/mangohud/libMangoHud_opengl.so /usr/lib32/libgamemode.so.0 /usr/lib/libgamemode.so.0; do
+  [ -e $f ] || { no "$f isn't here"; continue; }; o="$(ldd $f 2>&1)"; case "$o" in *"not found"*) no "$f: $(echo "$o" | grep 'not found')" ;; esac
+done
+n="$(ls /usr/share/vulkan/implicit_layer.d/MangoHud*.json | wc -l)"; [ "$n" = 2 ] || no "MangoHud is listed for Vulkan $n times, not for 64 and 32-bit"
+[ "$(head -c 4 /usr/lib/hearth-decky/PluginLoader | od -An -tx1 | tr -d ' \n')" = 7f454c46 ] && [ "$(sha256sum < /usr/lib/hearth-decky/PluginLoader | cut -d' ' -f1)" = "$(cat /usr/share/hearth/checks.d/games/decky.sha256)" ] || no "Decky Loader isn't as it was released"
+for p in sync link music; do [ -s /usr/share/hearth/decky-hearth-$p/dist/index.js ] || no "Hearth's $p plugin isn't here"; done
+systemctl is-active -q hearth-decky@hearth.service && no "Decky Loader runs without Game Mode"
+o="$(me /bin/hearth-library --list-games 2>&1 | tail -1)"; case "$o" in "["*) echo "Hearth's list of games: $o" | cut -c1-200 ;; *) no "hearth-library: $o" ;; esac
 [ -e /home/hearth/.local/share/Steam ] && no "Steam is here without anyone getting it"
 exit $bad

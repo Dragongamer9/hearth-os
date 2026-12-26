@@ -10,6 +10,7 @@
 //! * [`flathub`]: Flatpak apps: Flathub's list and the flatpak command (install, updates, permissions);
 //! * [`appimagehub`]: AppImages: AppImageHub's list, the newest AppImage on GitHub, ~/Applications;
 //! * [`opens`]: Flatpak and AppImage files and Flathub / AppImageHub links opening in the Store;
+//! * [`steam`]: Steam from Valve, on a Hearth that doesn't come with it (Hearth from scratch);
 //! * [`prefs`]: the Store's own settings (settings_file.rs: atomic, .bak, merged, never written by opening it).
 
 pub mod appimagehub;
@@ -23,6 +24,7 @@ pub mod parts;
 pub mod paths;
 pub mod prefs;
 pub mod release;
+pub mod steam;
 pub mod system;
 
 /// This PC's Hearth OS version ("1.17") and edition ("Fedora edition"); the Store's pictures read the fixture's.

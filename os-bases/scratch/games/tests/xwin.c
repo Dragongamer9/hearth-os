@@ -1,11 +1,20 @@
-/* A window for the build machine's picture of gamescope: Hearth's orange, a blue square in the middle, a line of text. */
+/* A window for the build machine's picture of gamescope: Hearth's orange with a band of its shades, a blue square in the middle, a
+   line of text. "xwin steam": it says it's Steam's big screen, the way Steam's own does (gamescope -e shows that one). */
 #include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #include <string.h>
-int main(void) {
+int main(int n, char **a) {
   Display *d = XOpenDisplay(NULL); if (!d) return 1;
   int s = DefaultScreen(d), w = DisplayWidth(d, s), h = DisplayHeight(d, s);
   Window x = XCreateSimpleWindow(d, RootWindow(d, s), 0, 0, w, h, 0, 0, 0xff6600);
+  if (n > 1 && !strcmp(a[1], "steam")) {
+    unsigned long one = 1, app = 769;
+    XChangeProperty(d, x, XInternAtom(d, "STEAM_BIGPICTURE", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&one, 1);
+    XChangeProperty(d, x, XInternAtom(d, "STEAM_GAME", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&app, 1);
+  }
   XStoreName(d, x, "Hearth in gamescope"); XSelectInput(d, x, ExposureMask); XMapWindow(d, x);
   GC g = XCreateGC(d, x, 0, NULL); XEvent e; const char *t = "HEARTH IN GAMESCOPE";
-  for (;;) { XNextEvent(d, &e); XSetForeground(d, g, 0x0066ff); XFillRectangle(d, x, g, w / 2 - 100, h / 2 - 100, 200, 200); XSetForeground(d, g, 0xffffff); XDrawString(d, x, g, w / 2 - 60, h / 2, t, strlen(t)); XFlush(d); }
+  for (;;) { XNextEvent(d, &e);
+    for (int i = 0; i < 32; i++) { XSetForeground(d, g, (0xffUL - i * 6) << 16 | (0x66UL + i * 2) << 8 | i * 4UL); XFillRectangle(d, x, g, i * w / 32, h - h / 5, w / 32 + 1, h / 5); }
+    XSetForeground(d, g, 0x0066ff); XFillRectangle(d, x, g, w / 2 - 100, h / 2 - 100, 200, 200); XSetForeground(d, g, 0xffffff); XDrawString(d, x, g, w / 2 - 60, h / 2, t, strlen(t)); XFlush(d); }
 }

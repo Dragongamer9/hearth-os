@@ -31,7 +31,7 @@ fn lit(a: &App, id: &str) -> bool {
 
 /// How it's kept on this PC: an AppImage, or a Hearth app's files (a Store app: its Store copy, not part of Hearth OS).
 pub fn installs_as(e: &Entry) -> &'static str {
-    if e.kind == Kind::Store { "Hearth app files in your home folder" } else { "AppImage in your home folder" }
+    if e.kind == Kind::Steam { "Valve's own files in your home folder" } else if e.kind == Kind::Store { "Hearth app files in your home folder" } else { "AppImage in your home folder" }
 }
 fn kind_word(e: &Entry) -> &'static str {
     if e.kind == Kind::Store { "Hearth app" } else { "AppImage" }
@@ -1380,7 +1380,7 @@ fn menu(a: &App) -> E<'_, Msg> {
     let items: [(&str, &str, Msg, bool); 4] = [
         ("✓", "Check and repair files", Msg::Go(Page::Repair(id.clone())), false),
         ("▤", "Show its files", Msg::ShowFiles(id.clone()), false),
-        ("↗", "Release page on GitHub", Msg::ReleasePage(id.clone()), false),
+        ("↗", if id == hearth_store::steam::ID { "Steam's website" } else { "Release page on GitHub" }, Msg::ReleasePage(id.clone()), false),
         ("trash", "Uninstall…", Msg::AskUninstall(id.clone()), true),
     ];
     let mut c = Column::new().spacing(2.0);
@@ -1763,15 +1763,20 @@ fn uninstall_dialog(a: &App) -> E<'_, Msg> {
     let i = a.inst.get(&e.id).cloned().unwrap_or_default();
     let size = d.size.map(|n| mb(n, false)).filter(|s| !s.is_empty()).unwrap_or_else(|| if d.size.is_some() { "nothing yet".into() } else { "counting…".into() });
     let note = if e.keep_note.is_empty() { format!("Its settings and data stay in your home folder ({size}) and are there again if you install it later") } else { e.keep_note.replace("{size}", &size) };
-    let keep_row = container(row![column![t("Keep my settings and data", f(19.0), tn.text), t(note, f(15.0), tn.muted)].spacing(z(4.0)).width(Length::Fill), switch(&p, d.keep, false, Some(Msg::DlgKeep))].spacing(z(18.0)).align_y(iced::Center))
+    // Steam's games and saves always stay (hearth-steam remove): said, with nothing to switch.
+    let steam = e.kind == Kind::Steam;
+    let note = if steam { format!("Always kept, in {} ({size}): get Steam again and they're there", hearth_store::paths::tilde(&hearth_store::steam::folder())) } else { note };
+    let keep_word = if steam { "Your games, saves and Steam settings stay" } else { "Keep my settings and data" };
+    let keep_end: E<'_, Msg> = if steam { Space::new().into() } else { switch(&p, d.keep, false, Some(Msg::DlgKeep)) };
+    let keep_row = container(row![column![t(keep_word, f(19.0), tn.text), t(note, f(15.0), tn.muted)].spacing(z(4.0)).width(Length::Fill), keep_end].spacing(z(18.0)).align_y(iced::Center))
         .padding(look::pad(z(18.0), z(22.0), z(18.0), z(22.0)))
         .width(Length::Fill)
         .style(ui::surface(p, Pal::mix(tn.card, tn.text, 0.02), 9.0, None));
-    let keep_row = ring(d.focus == 0, 9.0, click(keep_row, Some(Msg::DlgKeep)));
+    let keep_row: E<'_, Msg> = if steam { keep_row.into() } else { ring(d.focus == 0, 9.0, click(keep_row, Some(Msg::DlgKeep))) };
     let facts = column![
-        kv(&p, "The app", if e.kind == Kind::Store { format!("{} {} · {}", e.name, a.parts.get(&e.id).map(|h| h.version.clone()).unwrap_or_default(), installs_as(e)) } else { format!("{} {} · AppImage in your home folder · {}", e.name, i.version, mb(i.size, false)) }, None, false),
+        kv(&p, "The app", if steam { format!("Steam · {}", installs_as(e)) } else if e.kind == Kind::Store { format!("{} {} · {}", e.name, a.parts.get(&e.id).map(|h| h.version.clone()).unwrap_or_default(), installs_as(e)) } else { format!("{} {} · AppImage in your home folder · {}", e.name, i.version, mb(i.size, false)) }, None, false),
         kv(&p, "Its menu entry and icon", "Yes", None, false),
-        kv(&p, "Settings and data", if d.keep { "Kept (turn the switch off to move them to the Trash)" } else { "Moved to the Trash (not deleted)" }, None, false),
+        kv(&p, "Settings and data", if steam { "Kept" } else if d.keep { "Kept (turn the switch off to move them to the Trash)" } else { "Moved to the Trash (not deleted)" }, None, false),
     ];
     let body = column![
         row![app_icon(e, z(64.0)), tb(format!("Uninstall {}?", e.name), f(30.0), tn.text)].spacing(z(20.0)).align_y(iced::Center),

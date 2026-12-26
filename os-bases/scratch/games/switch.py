@@ -4,10 +4,17 @@ every time Game Mode can't run, and when it does run, Steam's own "Switch to Des
 
   switch.py OUT DATA_DISK GAMES_DISK
 
-Steam itself isn't in here (nobody signs in to it): a small program stands in for it, called `steam` where hearth-steam puts
+First Steam's page in the Hearth Store: Valve's launcher is got through it (offline first, then online) and taken off again.
+Last, a PC that starts straight into Game Mode, and the starts where it can't.
+
+Steam itself isn't run in here (nobody signs in to it): a small program stands in for it, called `steam` where hearth-steam puts
 Steam's own command (~/.local/bin). The virtual PC's card has no Vulkan, so the run that works uses a software one from the games
 disk and gamescope without a screen; everything else (nimbus-session, nimbus-mode, gamescope, Xwayland) is the real thing."""
+import base64
+import hashlib
 import os
+import re
+import subprocess
 import sys
 import time
 
@@ -25,13 +32,21 @@ STAND_IN = r'''#!/bin/sh
 # runs. It doesn't end by itself, as Steam doesn't when it hangs: Hearth has to get everybody back to the desktop.
 echo "stand-in $*" >> $HOME/steam-calls
 case "$*" in *-gamepadui*) ;; *) exit 0 ;; esac
-/usr/share/hearth/checks.d/games/xwin &
+/usr/share/hearth/checks.d/games/xwin steam &
+echo "overlay: $(pgrep -x mangoapp >/dev/null && echo running || echo no), its settings: $MANGOHUD_CONFIGFILE" >> $HOME/steam-calls
+# what Steam writes when the performance overlay is turned on in Quick Access
+[ -n "$MANGOHUD_CONFIGFILE" ] && printf 'fps\ncpu_stats\nram\nposition=top-left\nfont_size=48\n' > "$MANGOHUD_CONFIGFILE"
 sleep 6; /usr/share/hearth/checks.d/games/xnames >> $HOME/steam-calls
 { echo "sound: $(timeout 10 pactl info | grep '^Server Name'), $(timeout 10 pactl list short sinks | wc -l) outputs"
   echo "files: $(ulimit -n)"; echo "displays: $(ls /tmp/.X11-unix | tr '\n' ' ')"
   [ -w /dev/uinput ] && echo "Steam's own controller: yes" || echo "Steam's own controller: no"
   for e in /dev/input/event*; do n="$(cat /sys/class/input/${e##*/}/device/name)"; [ -r $e ] && echo "can read: $n" || echo "can't read: $n"; done; } >> $HOME/steam-calls 2>&1
-sleep 20; steamos-session-select desktop; sleep 1000
+pgrep -x mangoapp > /dev/null && echo "overlay: still running" >> $HOME/steam-calls
+gamescopectl screenshot $HOME/game-mode.png >> $HOME/steam-calls 2>&1
+echo "decky: $(systemctl is-active hearth-decky@$USER.service)" >> $HOME/steam-calls
+sleep $(cat $HOME/steam-stays 2>/dev/null || echo 20)
+echo "decky, later: $(systemctl is-active hearth-decky@$USER.service), loaded: $(cd $HOME/homebrew/data && ls -d */hearth-loaded.json 2>/dev/null | tr '\n' ' ')" >> $HOME/steam-calls
+steamos-session-select desktop; sleep 1000
 '''
 
 pc = Pc('games', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK, GAMES])
@@ -49,6 +64,38 @@ def finish():
         pc.p.kill()
     print('switch: %s' % ('everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
     sys.exit(1 if fails else 0)
+
+
+def fetch(path, name):
+    """A picture made inside, brought out as NAME.png (the line drops a letter now and then: its sum tells), and what's written on it."""
+    raw = b''
+    for _ in range(4):
+        t = pc.run('echo "sum:$(sha256sum < %s | cut -c1-64)"; base64 -w 100 %s' % (path, path), 150)[0].split('\n')
+        try:
+            raw = base64.b64decode(''.join(x for x in t if re.fullmatch(r'[A-Za-z0-9+/=]+', x)))
+        except ValueError:
+            raw = b''
+        if ['sum:' + hashlib.sha256(raw).hexdigest()] == [x for x in t if x.startswith('sum:')] and raw[:4] == b'\x89PNG':
+            break
+        raw = b''
+    if not check('a picture came out of the PC (%s)' % name, bool(raw)):
+        return ''
+    open(name + '.png', 'wb').write(raw)
+    words = subprocess.run('pngtopnm %s.png | pnmscale 2 | tesseract stdin stdout --psm 11 2>/dev/null' % name, shell=True, capture_output=True, text=True).stdout
+    say('picture %s.png; on it: %s' % (name, ' '.join(words.split())[:400]))
+    return ' '.join(words.split())
+
+
+def restart():
+    """The PC, started again; its shell answers."""
+    was = pc.run('cat /proc/sys/kernel/random/boot_id')[0]
+    pc.run('sync; (sleep 1; loginctl reboot) >/dev/null 2>&1 &')
+    end = time.time() + 150
+    while time.time() < end:
+        time.sleep(5)
+        if pc.listen() and pc.run('cat /proc/sys/kernel/random/boot_id', 10)[0] not in ('', was):
+            return True
+    return check('the PC started again', False)
 
 
 def started():
@@ -92,8 +139,44 @@ time.sleep(10)
 
 why, log = switch('without Steam', 90)
 say('why: ' + why)
-check('without Steam: Mantel is told why', "isn't installed" in why, why)
+check('without Steam: Mantel is told why, and where to get it', "isn't on this PC yet" in why and 'Hearth Store' in why, why)
 check('without Steam: gamescope was never started', 'gamescope' not in pc.run('ps -eo comm=')[0])
+
+# Steam's page in the Hearth Store, by keyboard: the card opens it, Get without the internet, Get with it, and off again.
+STEAM = '/home/%s/.local/share/Steam' % ME
+pc.picture('hearth-scratch-games-get-steam', close=True)
+check('without Steam: the card says to get it', pc.shows('Get Steam first', 'Get Steam'), pc.words)
+pc.run('nmcli networking off')
+pc.key('ret')
+check('the card opens the Hearth Store', pc.until('pgrep -u %s -f "hearth-store-app.*--app steam"' % ME, 30), pc.run('ps -u %s -o args= | tail -20' % ME)[0])
+time.sleep(12)
+pc.picture('hearth-scratch-store-steam')
+check('Steam\'s page: from Valve, not here yet', pc.shows('Valve') and pc.shows('Get') and pc.run('[ -e %s/steam.sh ]' % STEAM)[1] != 0, pc.words)
+pc.key('ret')
+time.sleep(25)
+pc.picture('hearth-scratch-store-steam-offline')
+check('Get without the internet says so', pc.shows('online'), pc.words)
+check('and the button tries again', pc.shows('Try again'), pc.words)
+check('nothing is left half done', pc.run('[ -e %s/steam.sh ] || [ -e /home/%s/.local/bin/steam ]' % (STEAM, ME))[1] != 0)
+pc.run('nmcli networking on; nm-online -q -t 40')
+check('the internet is back', pc.until('getent hosts repo.steampowered.com', 60))
+pc.key('ret')
+check('Try again gets Steam from Valve', pc.until('[ -x %s/steam.sh ] && [ -L /home/%s/.local/bin/steam ]' % (STEAM, ME), 180, 0.5), pc.run('ls -la /home/%s/.cache/hearth/steam %s' % (ME, STEAM))[0])
+time.sleep(5)
+pc.picture('hearth-scratch-store-steam-got')
+check('its page says it\'s here', pc.shows('Open') and pc.shows('Steam is here'), pc.words)
+check('Steam is in the app menu', pc.run('grep -c "^Exec=/bin/hearth-steam run" /home/%s/.local/share/applications/steam.desktop' % ME)[0] == '1')
+said = pc.run(as_me('hearth-steam status'))[0]
+check('hearth-steam says so too', '"installed": true' in said and '"running": false' in said and '"missing": []' in said, said)
+pc.run('pkill -f hearth-store-app; mkdir -p %s/steamapps/common/game; echo mine > %s/steamapps/common/game/save; chown -R %s:%s %s' % (STEAM, STEAM, ME, ME, STEAM))
+pc.run(as_me('WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep -x "wayland-[0-9]" | head -1) setsid hearth-store-app --show uninstall:steam > /tmp/store.log 2>&1 &'))
+time.sleep(12)
+pc.picture('hearth-scratch-store-steam-uninstall')
+check('uninstalling says the games stay', pc.shows('Uninstall Steam') and pc.shows('stay', 'Always kept'), pc.words)
+pc.key('right', 'ret')
+check('uninstalled through the Store', pc.until('[ ! -e %s/steam.sh ] && [ ! -e /home/%s/.local/bin/steam ]' % (STEAM, ME), 60), pc.run('cat /tmp/store.log; ls -la ' + STEAM)[0])
+check('the games and saves stayed', pc.run('cat %s/steamapps/common/game/save' % STEAM)[0] == 'mine')
+pc.run('pkill -f hearth-store-app')
 
 pc.run("mkdir -p /home/%s/.local/bin && cat > /home/%s/.local/bin/steam <<'S'\n%sS\nchmod 755 /home/%s/.local/bin/steam; chown -R %s:%s /home/%s/.local/bin" % (ME, ME, STAND_IN, ME, ME, ME, ME))
 # Steam is here, nobody has signed in to it: Desktop Mode says so, opens Steam, and asking again and again never pauses Game Mode.
@@ -129,10 +212,13 @@ time.sleep(100000)
 S
 python3 /tmp/pad.py > /tmp/pad.log 2>&1 &""")
 check('a controller is plugged in', pc.until("grep -qx 'Hearth test pad' /sys/class/input/event*/device/name", 20), pc.run('cat /tmp/pad.log')[0])
-# Twice: into Game Mode, out with Steam's "Switch to Desktop", and the same again.
+# Twice: into Game Mode, out with Steam's "Switch to Desktop", and the same again with a Decky Loader that doesn't start.
 for what in ('Game Mode and back', 'Game Mode and back, once more'):
-    pc.run('rm -f /home/%s/steam-calls' % ME)
-    why, log = switch(what, 180)
+    first = what == 'Game Mode and back'
+    pc.run('rm -f /home/%s/steam-calls /home/%s/game-mode.png; echo %d > /home/%s/steam-stays' % (ME, ME, 60 if first else 20, ME))
+    if not first:
+        pc.run("mv /usr/lib/hearth-decky/PluginLoader /tmp/PluginLoader; printf '#!/bin/sh\\nexit 1\\n' > /usr/lib/hearth-decky/PluginLoader; chmod 755 /usr/lib/hearth-decky/PluginLoader")
+    why, log = switch(what, 240)
     calls = pc.run('cat /home/%s/steam-calls' % ME)[0]
     say(calls)
     check(what + ': Steam ran in gamescope, asked for its big screen', '-gamepadui' in calls and 'shown Hearth in gamescope' in calls, calls)
@@ -142,6 +228,52 @@ for what in ('Game Mode and back', 'Game Mode and back, once more'):
     check(what + ': a second display for games, and enough open files', 'X1' in calls and 'files: 524288' in calls, calls)
     check(what + ': "Switch to Desktop" is what ended it', 'desktop asked for' in log, log[-900:])
     check(what + ': nothing counts as failed', why == '', why)
+    check(what + ': the performance overlay runs beside Steam', 'overlay: running, its settings: /run/user/1000/hearth-steam-mangohud.conf' in calls and 'overlay: still running' in calls, calls)
+    words = fetch('/home/%s/game-mode.png' % ME, 'hearth-scratch-game-mode' + ('' if first else '-2'))
+    check(what + ': and its numbers are on the screen', 'FPS' in words and 'CPU' in words, words)
+    if first:
+        check(what + ': Decky Loader runs', 'decky: active' in calls and 'decky, later: active' in calls, pc.run('tail -40 /run/log/hearth-decky@%s.log' % ME)[0])
+        check(what + ': Hearth Sync, Hearth Link and Hearth Music are loaded in it', all('Hearth %s/hearth-loaded.json' % n in calls for n in ('Sync', 'Link', 'Music')), pc.run('ls -R /home/%s/homebrew | head -60; tail -60 /run/log/hearth-decky@%s.log' % (ME, ME))[0][-1500:])
+        check(what + ': Steam\'s own flag for Decky is set, in the person\'s name', pc.run('stat -c %%U /home/%s/.steam/steam/.cef-enable-remote-debugging' % ME)[0] == ME)
+    else:
+        check(what + ': a Decky Loader that doesn\'t start changes nothing for Steam', 'decky, later: active' not in calls, calls)
+        pc.run('mv /tmp/PluginLoader /usr/lib/hearth-decky/PluginLoader')
+    check(what + ': Decky Loader isn\'t left running on the desktop', pc.until('! systemctl is-active -q hearth-decky@%s.service && ! pgrep -x PluginLoader' % ME, 30), pc.run('ps -eo pid,args | grep -i plugin')[0])
+check('nobody else\'s Decky, and nothing else of the PC\'s, may be started by a person', 'administrator' in pc.run(as_me('systemctl start hearth-decky@root.service'))[0] and 'administrator' in pc.run(as_me('systemctl stop login'))[0])
+games = pc.run(as_me('hearth-library --list-games'))
+check('Hearth\'s list of games for Hearth Sync answers', games[1] == 0 and games[0].splitlines()[-1].startswith('['), games[0][-400:])
 check('nothing of Game Mode is left running', pc.run('pgrep -x gamescope; pgrep -x gamescope-wl')[1] != 0)
 pc.picture('hearth-scratch-games-back')
+
+# ---- a PC that starts straight into Game Mode: Settings' own choice ("Start in"), signed in by itself.
+io = '/usr/share/nimbus/desktop/shell/hearth_settings_io.py'
+pc.run(as_me('python3 %s conf-set %s NIMBUS_START_MODE game' % (io, conf)))
+check('Start in Game Mode is kept', 'NIMBUS_START_MODE=game' in pc.run('cat ' + conf)[0].replace('"', '').replace("'", ''), pc.run('cat ' + conf)[0])
+say(pc.run('PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-admin autologin on; hearth-people signin')[0])
+# (the test's software card, where the session finds it before anything else is opened)
+pc.run('cp -a /run/games/t/lvp64 /home/%s/lvp64 && sed -i "s#/run/games/t#/home/%s#" /home/%s/lvp64/lvp.json %s && chown -R %s:%s /home/%s/lvp64' % (ME, ME, ME, conf, ME, ME, ME), 200)
+pc.run('rm -f /home/%s/steam-calls; echo 260 > /home/%s/steam-stays' % (ME, ME))
+if restart():
+    check('started into Game Mode: Steam runs in gamescope', pc.until('grep -q gamepadui /home/%s/steam-calls' % ME, 150), pc.run('tail -30 %s; tail -20 /run/log/login.log' % LOG)[0])
+    check('started into Game Mode: and no desktop', pc.run('[ -e %s ] || pgrep -x quickshell' % UP)[1] != 0)
+    check('started into Game Mode: it counts as a good start', pc.until('grep -q "Game Mode" /run/hearth/started-ok', 90), pc.run('cat /run/hearth/started-ok; tail -20 /run/log/login.log')[0])
+    # The sign-in program gives up on a start with nothing on the screen after 150 seconds: Game Mode isn't nothing.
+    pid = pc.run('pgrep -o -x gamescope || pgrep -o -x gamescope-wl')[0]
+    time.sleep(170)
+    check('started into Game Mode: it\'s left alone', pid != '' and pc.run('[ -d /proc/%s ]' % (pid or '0'))[1] == 0 and 'another way' not in pc.run('cat /run/log/login.log')[0], pc.run('tail -20 /run/log/login.log')[0])
+    check('started into Game Mode: "Switch to Desktop" opens the desktop', pc.until('[ -e %s ]' % UP, 150), pc.run('tail -30 ' + LOG)[0])
+    check('the choice is still there', 'NIMBUS_START_MODE=game' in pc.run('cat ' + conf)[0].replace('"', '').replace("'", ''))
+# gamescope can't draw on this start: the desktop.
+pc.run("cp -a %s /tmp/conf2; sed -i '/VK_DRIVER_FILES/d; /GAMESCOPE_ARGS/d' %s; rm -f /home/%s/.local/state/nimbus/steam-default-*" % (conf, conf, ME))
+if restart():
+    check('started into Game Mode, and gamescope can\'t: the desktop comes', pc.until('[ -e %s ]' % UP, 200), pc.run('tail -40 ' + LOG)[0])
+    check('and says why', bool(pc.run('cat ' + WHY)[0].strip()), pc.run('tail -30 ' + LOG)[0])
+# Nobody is signed in to Steam any more: the desktop, at once.
+pc.run('rm -f %s/config/loginusers.vdf /home/%s/.local/state/nimbus/steam-default-*' % (STEAM, ME))
+if restart():
+    check('started into Game Mode with nobody signed in to Steam: the desktop comes', pc.until('[ -e %s ]' % UP, 150), pc.run('tail -40 ' + LOG)[0])
+    why = pc.run('cat ' + WHY)[0]
+    check('and says to sign in', 'Nobody is signed in to Steam' in why, why)
+    check('gamescope was never started', 'gamescope' not in pc.run('ps -eo comm=')[0])
+    check('the choice is still there after it all', 'NIMBUS_START_MODE=game' in pc.run('cat ' + conf)[0].replace('"', '').replace("'", ''))
 finish()

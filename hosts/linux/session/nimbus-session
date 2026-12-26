@@ -1641,8 +1641,13 @@ steam_nobody_signed_in() {
   done
   return 0
 }
+# Where Steam isn't part of the system but got from Valve through the Hearth Store (Hearth from scratch says so with this
+# file), "not installed" says where to get it. Hearth OS on Debian doesn't have the file: its words stay as they were.
+STEAM_FROM_STORE="${HEARTH_STEAM_FROM_STORE:-/usr/share/hearth/steam-from-valve}"
 steam_cant_reason() {
-  if ! can_steam_mode; then echo "Steam or gamescope isn't installed"
+  if [ -z "$HEARTH_SEAT" ] && [ -e "$STEAM_FROM_STORE" ] && have gamescope && ! can_steam_mode; then
+    echo "Steam isn't on this PC yet. Get it in the Hearth Store, open it and sign in once, then switch to Game Mode"
+  elif ! can_steam_mode; then echo "Steam or gamescope isn't installed"
   elif [ -f "${HEARTH_SAFE_FLAG:-/run/hearth/safe-graphics}" ]; then echo "safe graphics are on this time"
   elif steam_not_set_up; then echo "Steam isn't set up on this device yet. Open Steam here in Desktop Mode once, answer its questions and sign in, then switch to Game Mode"
   elif steam_nobody_signed_in; then echo "Nobody is signed in to Steam on this PC yet. Open Steam here in Desktop Mode and sign in once, then switch to Game Mode"

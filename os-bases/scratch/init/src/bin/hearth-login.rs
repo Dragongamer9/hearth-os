@@ -5,7 +5,8 @@
 //! It never leaves the PC without a way in. The login screen says when it's really on the screen; if it doesn't within
 //! a minute, or the screen stays empty, or greetd keeps ending, the next way is tried: the card's own driver, then drawing on the processor, then
 //! a text sign-in. /run/hearth/started-ok is made only for a login screen or a desktop that's really there: it's what
-//! makes an update being tried the one that's kept (hearth-init), so a text prompt never counts.
+//! makes an update being tried the one that's kept (hearth-init), so a text prompt never counts. A PC that starts straight
+//! into Steam's Game Mode counts the same way: gamescope's own picture is looked at (game_screen).
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -107,8 +108,28 @@ fn shown() -> Option<(String, PathBuf)> {
                 return Some((what.into(), e.path()));
             }
         }
+        // Steam's Game Mode, which has no desktop to say so: nimbus-session is in it, and gamescope runs.
+        if e.path().join("hearth-steam-mode.pid").exists() && game_screen(&e.path()).is_some() {
+            return Some((GAME_MODE.into(), e.path()));
+        }
     }
     None
+}
+
+const GAME_MODE: &str = "Game Mode";
+
+/// gamescope's own socket (gamescope-0) in somebody's runtime folder.
+fn game_screen(runtime: &Path) -> Option<String> {
+    let mut v: Vec<String> = std::fs::read_dir(runtime)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| std::os::unix::fs::FileTypeExt::is_socket(&t)))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.strip_prefix("gamescope-").is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_digit())))
+        .collect();
+    v.sort();
+    v.pop()
 }
 
 /// What a look at the screen itself says.
@@ -138,6 +159,118 @@ fn look(runtime: &Path) -> Look {
         }
     }
     found
+}
+
+/// The same for Game Mode: gamescope doesn't hand its picture to other programs, it writes one itself when asked.
+fn look_at_game(runtime: &Path) -> Look {
+    let Some(socket) = game_screen(runtime) else { return Look::Unknown };
+    let file = runtime.join("hearth-look.png");
+    let _ = std::fs::remove_file(&file);
+    let asked = Command::new("/bin/timeout").args(["10", "/usr/bin/gamescopectl", "screenshot"]).arg(&file).env("XDG_RUNTIME_DIR", runtime).env("GAMESCOPE_WAYLAND_DISPLAY", socket).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    if !asked.is_ok_and(|s| s.success()) {
+        return Look::Unknown;
+    }
+    // It's written a moment later, by gamescope.
+    let begun = Instant::now();
+    let mut found = Look::Unknown;
+    while begun.elapsed() < Duration::from_secs(5) && found == Look::Unknown {
+        std::thread::sleep(Duration::from_millis(200));
+        found = read_theirs(&file).map(|b| look_at_png(&b)).unwrap_or(Look::Unknown);
+    }
+    let _ = std::fs::remove_file(&file);
+    found
+}
+
+/// A file in somebody's own folder, read by root: only a plain file (never a link or a pipe), and not a huge one.
+fn read_theirs(p: &Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let f = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(p).ok()?;
+    let m = f.metadata().ok()?;
+    if !m.is_file() || m.len() > 64 << 20 {
+        return None;
+    }
+    let mut b = Vec::new();
+    f.take(64 << 20).read_to_end(&mut b).ok()?;
+    Some(b)
+}
+
+/// A PNG as gamescope writes it (8 bits a colour, RGB or RGBA, not interlaced): its colours counted as in look_at. One that
+/// isn't whole yet, or isn't like that, can't be judged.
+fn look_at_png(png: &[u8]) -> Look {
+    use std::io::Read;
+    if !png.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Look::Unknown;
+    }
+    let (mut i, mut head, mut packed, mut whole) = (8, None, Vec::new(), false);
+    while i + 12 <= png.len() {
+        let n = u32::from_be_bytes([png[i], png[i + 1], png[i + 2], png[i + 3]]) as usize;
+        let Some(data) = png.get(i + 8..i + 8 + n) else { return Look::Unknown };
+        match &png[i + 4..i + 8] {
+            b"IHDR" if n == 13 => {
+                let at = |k: usize| u32::from_be_bytes([data[k], data[k + 1], data[k + 2], data[k + 3]]) as usize;
+                let dots = match (data[8], data[9], data[12]) {
+                    (8, 2, 0) => 3,
+                    (8, 6, 0) => 4,
+                    _ => return Look::Unknown,
+                };
+                head = Some((at(0), at(4), dots));
+            }
+            b"IDAT" => packed.extend_from_slice(data),
+            b"IEND" => {
+                whole = true;
+                break;
+            }
+            _ => {}
+        }
+        i += 12 + n;
+    }
+    let Some((w, h, dots)) = head.filter(|(w, h, _)| whole && (1..=16384).contains(w) && (1..=16384).contains(h)) else { return Look::Unknown };
+    let row = w * dots;
+    let mut rows = flate2::read::ZlibDecoder::new(&packed[..]);
+    let (mut before, mut line, mut seen) = (vec![0u8; row], vec![0u8; row + 1], Vec::<[u8; 3]>::new());
+    let mut k = 0;
+    for _ in 0..h {
+        if rows.read_exact(&mut line).is_err() {
+            return Look::Unknown;
+        }
+        let (filter, now) = line.split_at_mut(1);
+        for x in 0..row {
+            let left = if x >= dots { now[x - dots] } else { 0 };
+            let up = before[x];
+            let corner = if x >= dots { before[x - dots] } else { 0 };
+            let guess = match filter[0] {
+                0 => 0,
+                1 => left,
+                2 => up,
+                3 => ((left as u16 + up as u16) / 2) as u8,
+                4 => {
+                    let p = left as i32 + up as i32 - corner as i32;
+                    let (a, b, c) = ((p - left as i32).abs(), (p - up as i32).abs(), (p - corner as i32).abs());
+                    if a <= b && a <= c {
+                        left
+                    } else if b <= c {
+                        up
+                    } else {
+                        corner
+                    }
+                }
+                _ => return Look::Unknown,
+            };
+            now[x] = now[x].wrapping_add(guess);
+        }
+        for d in now.chunks_exact(dots) {
+            k += 1;
+            if k % 101 == 0 && !seen.iter().any(|s| s[..] == d[..3]) {
+                seen.push([d[0], d[1], d[2]]);
+                if seen.len() >= 8 {
+                    return Look::Drawn;
+                }
+            }
+        }
+        before.copy_from_slice(now);
+    }
+    Look::Empty
 }
 
 /// A picture (PPM) with fewer than eight colours is a black, or empty, screen: the login screen's background alone has more.
@@ -435,7 +568,13 @@ fn main() {
                     }
                     if !looked {
                         behind.clear(); // what's looked at is what's there, not the picture behind it
-                        match look(&runtime) {
+                        let game = what == GAME_MODE;
+                        let seen = if game { look_at_game(&runtime) } else { look(&runtime) };
+                        if game && seen != Look::Drawn {
+                            // (each look has gamescope write a picture: not four a second while Steam loads)
+                            std::thread::sleep(Duration::from_secs(2));
+                        }
+                        match seen {
                             Look::Drawn => {
                                 looked = true;
                                 say(&format!("{what} is on the screen after {} s", begun.elapsed().as_secs()));
@@ -554,6 +693,69 @@ mod tests {
         assert_eq!(look_at(&pic(&|i| (i / 64) as u8)), Look::Drawn);
         assert_eq!(look_at(b""), Look::Unknown);
         assert_eq!(look_at(b"not a picture at all"), Look::Unknown);
+    }
+
+    /// A PNG of `w` x `h` with a filter kind on every row, made the way the format says.
+    fn png(w: usize, h: usize, dots: usize, filter: u8, f: &dyn Fn(usize, usize) -> u8) -> Vec<u8> {
+        use std::io::Write;
+        let raw: Vec<Vec<u8>> = (0..h).map(|y| (0..w).flat_map(|x| vec![f(x, y); dots]).collect()).collect();
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        for y in 0..h {
+            z.write_all(&[filter]).unwrap();
+            for x in 0..w * dots {
+                let left = if x >= dots { raw[y][x - dots] } else { 0 };
+                let up = if y > 0 { raw[y - 1][x] } else { 0 };
+                let corner = if x >= dots && y > 0 { raw[y - 1][x - dots] } else { 0 };
+                let paeth = {
+                    let p = left as i32 + up as i32 - corner as i32;
+                    [left, up, corner].into_iter().min_by_key(|v| (p - *v as i32).abs()).unwrap()
+                };
+                let guess = [0, left, up, ((left as u16 + up as u16) / 2) as u8, paeth][filter as usize];
+                z.write_all(&[raw[y][x].wrapping_sub(guess)]).unwrap();
+            }
+        }
+        let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut part = |kind: &[u8], data: &[u8]| {
+            out.extend((data.len() as u32).to_be_bytes());
+            out.extend(kind);
+            out.extend(data);
+            out.extend([0u8; 4]);
+        };
+        part(b"IHDR", &[&(w as u32).to_be_bytes()[..], &(h as u32).to_be_bytes()[..], &[8, if dots == 4 { 6 } else { 2 }, 0, 0, 0]].concat());
+        part(b"IDAT", &z.finish().unwrap());
+        part(b"IEND", &[]);
+        out
+    }
+
+    #[test]
+    fn game_modes_picture_is_looked_at() {
+        for filter in 0..5 {
+            for dots in [3, 4] {
+                assert_eq!(look_at_png(&png(64, 64, dots, filter, &|_, _| 7)), Look::Empty, "one colour, filter {filter}");
+                assert_eq!(look_at_png(&png(64, 64, dots, filter, &|x, _| if x > 30 { 200 } else { 0 })), Look::Empty, "two, filter {filter}");
+                assert_eq!(look_at_png(&png(64, 64, dots, filter, &|x, y| (x * 3 + y) as u8)), Look::Drawn, "many, filter {filter}");
+            }
+        }
+        let p = png(64, 64, 4, 1, &|x, y| (x * 3 + y) as u8);
+        assert_eq!(look_at_png(&p[..p.len() / 2]), Look::Unknown, "half written");
+        assert_eq!(look_at_png(b""), Look::Unknown);
+    }
+
+    #[test]
+    fn only_gamescopes_own_socket_is_game_mode() {
+        let d = std::env::temp_dir().join(format!("hearth-login-game-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("gamescope-0"), "a file").unwrap();
+        std::fs::write(d.join("gamescope-0.lock"), "").unwrap();
+        let _w = std::os::unix::net::UnixListener::bind(d.join("wayland-0")).unwrap();
+        assert_eq!(game_screen(&d), None);
+        let _g = std::os::unix::net::UnixListener::bind(d.join("gamescope-1")).unwrap();
+        assert_eq!(game_screen(&d).as_deref(), Some("gamescope-1"));
+        let link = d.join("link.png");
+        std::os::unix::fs::symlink("/etc/passwd", &link).unwrap();
+        assert!(read_theirs(&link).is_none(), "a link isn't followed");
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

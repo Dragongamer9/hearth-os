@@ -27,6 +27,8 @@ pub enum Kind {
     Store,
     /// Not out yet.
     Coming,
+    /// Steam, on a Hearth that doesn't come with it: got from Valve by `hearth-steam` (steam.rs). Never in a list from outside.
+    Steam,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -671,6 +673,10 @@ pub fn load() -> Catalog {
     // Each built-in one: is it really on this PC (the owner, Dec 10: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT
     // SHOW ITS INSTALLED")?
     look_here(&mut cat.apps);
+    // Steam, where it isn't part of the system (Hearth from scratch).
+    if let Some(e) = crate::steam::entry().filter(|e| !cat.apps.iter().any(|a| a.id == e.id)) {
+        cat.apps.push(e);
+    }
     // Test versions: only with "Get test versions" on, or while one is installed (so it can be removed).
     let test = crate::prefs::load().test;
     cat.apps.retain(|e| !e.test || test || e.part.as_ref().map(|p| crate::parts::have(&p.id).is_some()).unwrap_or(false));
