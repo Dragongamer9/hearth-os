@@ -3,11 +3,12 @@
 asleep, a Linux that's asleep (journals to play back), start-up, swap, LVM, RAID and bcache partitions, and ones that were closed properly.
 
   own_drives.py stick STICK NVME SATA VARS       tried from the USB stick: signed up, Files, sleep, off. Not a byte may change.
-  own_drives.py crash|safe|stopped STICK NVME SATA VARS       the power cut and the kernel crashing; safe graphics; a drive that can't be locked.
+  own_drives.py cut|crash|safe|stopped STICK NVME SATA VARS       the power cut and the kernel crashing; safe graphics; a drive that can't be locked.
   own_drives.py control STICK NVME SATA VARS     the same PC with no Hearth on the stick: what firmware writes by itself.
   own_drives.py menu STICK NVME SATA VARS        only the stick's start menu (any system will do on it): asked, picked from, left alone.
   own_drives.py install STICK NVME SATA VARS TARGET    installed from the stick on another drive: only that one can be written to.
   own_drives.py installed OUT DATA NVME SATA     Hearth on a drive of its own: what may be written to, and what stays read-only."""
+import hashlib
 import json
 import os
 import re
@@ -101,6 +102,15 @@ def nothing_started(pc):
     check('its start-up partition isn\'t open', 'WINESP' not in t and 'nvme0n1p1 ' not in t, t)
 
 
+def settle():
+    """Once to the menu and off: the firmware has written down what it found in this PC, before the variables are compared."""
+    img, nvme, sata, vars_ = A
+    pc = Pc('first', stick(img, vars_) + own(nvme, sata), [], gl=GL, memory=6144, typed=True)
+    pick(pc, -1, 'Turn off')
+    pc.p.wait(60)
+    finish(pc)
+
+
 def control():
     """The same change of hardware (an ordinary screen in place of the other) with nothing of Hearth's: the stick holds the firmware
     makers' own shell, which only turns the PC off. What the firmware writes down by itself is what this leaves."""
@@ -112,53 +122,101 @@ def control():
 
 
 def every_write(pc, ours):
-    """Root writes to every drive and every partition there is, by the kernel's own list: what each one is, and the kernel's answer."""
-    t = pc.run('''for s in /sys/class/block/*; do n=${s##*/}; case $n in loop*|ram*|zram*|%s*) continue;; esac
-      [ -b /dev/$n ] || { echo "$n: /dev/$n is not a block device: $(ls -l /dev/$n 2>&1)"; continue; }
-      echo "$n $(cat $s/dev) node $(stat -c %%t:%%T /dev/$n) ro $(cat $s/ro): $(dd if=/dev/zero of=/dev/$n bs=4096 count=1 conv=fsync,nocreat 2>&1 | tr '\\n' ' ')"; done''' % ours, 120)[0]
+    """Root writes to every drive and every partition there is, by the kernel's own list: what each one is, and the kernel's answer. (A drive
+    that was opened for writing has its partitions read anew by udev a moment later, and their names are gone until it's done: waited for
+    before each write. Never made by the write itself: nocreat.)"""
+    t = pc.run("""udevadm settle -t 10; for n in $(ls /sys/class/block); do case $n in loop*|ram*|zram*|%s*) continue;; esac
+      for w in 1 2 3 4 5; do udevadm settle -t 10; [ -b /dev/$n ] && [ -e /sys/class/block/$n/dev ] && break; sleep 0.5; done
+      echo "$n $(cat /sys/class/block/$n/dev 2>&1) node $(stat -c %%t:%%T /dev/$n 2>&1) ro $(cat /sys/class/block/$n/ro 2>&1): $(dd if=/dev/zero of=/dev/$n bs=4096 count=1 conv=fsync,nocreat 2>&1 | tr '\\n' ' ')"; done; udevadm settle -t 10""" % ours, 240)[0]
     lines = [l for l in t.split('\n') if l.strip()]
     for l in lines:
         say('  ' + l[:260])
-    names = {l.split()[0].rstrip(':') for l in lines}
+    names = {l.split()[0] for l in lines}
     check('every drive and partition was tried (%d)' % len(lines), len(lines) == 19 and {'nvme0n1', 'nvme0n1p9'} <= names, sorted(names))     # (10 of the NVMe drive's, 5 and 3 of the SATA ones', and the USB one)
     check('the kernel refused to write to each of them ("Operation not permitted")', all('Operation not permitted' in l for l in lines), [l[:200] for l in lines if 'Operation not permitted' not in l])
 
 
+HUNT = r"""
+import errno, os, stat, subprocess, sys, time
+# The same write in two ways, again and again while the drive's partitions are read anew. The careful way never makes a file, and looks at
+# what it opened before it writes: a name that's gone says "no such file". The old way is dd's own: it makes the file when it isn't there.
+disk, part = '/dev/' + sys.argv[1], '/dev/' + sys.argv[1] + '2'
+number = tuple(int(x) for x in open('/sys/class/block/%s/dev' % part[5:]).read().split(':'))
+c = {'refused': 0, 'missing': 0, 'other error': 0, 'WROTE TO THE PARTITION': 0, 'not the partition': 0}
+o = {'refused': 0, 'missing': 0, 'other error': 0, 'WROTE TO THE PARTITION': 0, 'an ordinary file': 0}
+shown = []
+
+def calm():
+    subprocess.run(['udevadm', 'settle', '-t', '10'])
+
+def write(flags, into, name):
+    try:
+        fd = os.open(part, flags, 0o644)
+    except FileNotFoundError:
+        into['missing'] += 1
+        return
+    except OSError as e:
+        into['other error'] += 1
+        shown.append('%s: opening: %s' % (name, e))
+        return
+    s = os.fstat(fd)
+    block = stat.S_ISBLK(s.st_mode)
+    try:
+        os.write(fd, bytes(4096))
+        os.fsync(fd)
+        if block and (os.major(s.st_rdev), os.minor(s.st_rdev)) == number:
+            into['WROTE TO THE PARTITION'] += 1
+        elif 'an ordinary file' in into and stat.S_ISREG(s.st_mode):
+            into['an ordinary file'] += 1
+        else:
+            into['not the partition' if 'not the partition' in into else 'other error'] += 1
+        shown.append('%s worked: %s was %s, %d bytes, in %s' % (name, part, 'the block device %d:%d' % (os.major(s.st_rdev), os.minor(s.st_rdev)) if block else 'an ordinary file', os.fstat(fd).st_size, [l.split()[2] for l in open('/proc/mounts') if l.split()[1] == '/dev'][0]))
+    except OSError as e:
+        into['refused' if e.errno == errno.EPERM and block else 'other error'] += 1
+        if e.errno != errno.EPERM:
+            shown.append('%s: writing: %s' % (name, e))
+    finally:
+        os.close(fd)
+    if not block:
+        os.unlink(part)
+
+begun, n = time.time(), 0
+while n < 1500 and time.time() - begun < 200 and o['an ordinary file'] < 3:
+    n += 1
+    for flags, into, name in ((os.O_WRONLY, c, 'the careful write'), (os.O_WRONLY | os.O_CREAT, o, 'the old write')):
+        # opened for writing and closed again: udev has the kernel read its partitions anew, a moment later
+        os.close(os.open(disk, os.O_WRONLY))
+        time.sleep((n % 40) / 1000)
+        write(flags, into, name)
+    if o['an ordinary file'] and shown and 'ordinary' in shown[-1]:
+        calm()
+        subprocess.run(['blockdev', '--rereadpt', disk], capture_output=True)
+        calm()
+for l in shown[:8]:
+    print(l)
+print('HUNT', n, 'rounds on', part, '%d:%d' % number)
+print('CAREFUL', c)
+print('OLD', o)
+"""
+
+
 def hunt(pc, drive):
-    """An earlier run (51939444226) said a write to "a partition", /dev/sda2, had worked, and yet no drive had changed. What's looked for
-    here is why: when a drive was opened for writing udev reads its partitions anew, their names are gone for a moment, and a program that
-    makes the file it writes to (dd does, unless told not to) then makes an ordinary file in memory with that name. The same write
-    over and over, with each one that "works" looked at: what is that name now, and what does the kernel say the partition is?"""
-    pc.run("""cat > /tmp/hunt.sh <<'E'
-d=$1; n=0; ok=0; real=0; refused=0; gone=0; first=
-while [ $n -lt 1500 ] && [ $ok -lt 3 ]; do n=$((n + 1))
-  dd if=/dev/zero of=/dev/$d bs=4096 count=1 conv=fsync,nocreat 2>/dev/null
-  t=$(dd if=/dev/zero of=/dev/${d}2 bs=4096 count=1 conv=fsync 2>&1); c=$?
-  if [ $c = 0 ]; then
-    ok=$((ok + 1)); what=$(stat -c '%n is a %F, device %t:%T, %s bytes, on %m' /dev/${d}2 2>&1)
-    [ -b /dev/${d}2 ] && real=$((real + 1))
-    echo "write $n worked: $what; the kernel's own: $(cat /sys/class/block/${d}2/dev 2>&1)"
-    [ -f /dev/${d}2 ] && rm -f /dev/${d}2
-    udevadm settle -t 10; blockdev --rereadpt /dev/$d; udevadm settle -t 10
-  else case "$t" in *"not permitted"*) refused=$((refused + 1));; *) gone=$((gone + 1)); first="${first:-$t}";; esac; fi
-done
-echo "HUNT $n writes: $refused refused by the kernel, $ok worked, $real of those to a real partition, $gone other: $first"
-E""")
-    t = pc.run('sh /tmp/hunt.sh %s' % drive, 280)[0]
+    """An earlier run (51939444226) said a write to /dev/sda2 had worked, and yet no drive had changed. HUNT looks for why."""
+    for _ in range(5):          # (the line drops a letter now and then: the sum tells)
+        pc.run("cat > /run/hunt.py <<'E'\n%s\nE" % HUNT)
+        if pc.run('sha256sum < /run/hunt.py')[0].split()[0] == hashlib.sha256((HUNT + '\n').encode()).hexdigest():
+            break
+    t = pc.run('udevadm settle -t 10; python3 /run/hunt.py %s' % drive, 280)[0]
     for l in t.split('\n'):
-        say('EXPLAIN ' + l[:500])
-    m = re.search(r'HUNT (\d+) writes: (\d+) refused by the kernel, (\d+) worked, (\d+) of those to a real partition', t)
-    check('not one of the writes reached a real partition', m and int(m[2]) > 0 and m[4] == '0', t[-400:])
-    say('EXPLAIN the write that "worked": ' + ('an ordinary file in memory, made because the name was gone for a moment' if m and m[3] != '0' else 'it did not happen again here'))
+        say('EXPLAIN ' + l[:400])
+    n = lambda who, what: int((re.search(r"%s .*'%s': (\d+)" % (who, what), t) or [0, -1])[1])
+    check('not one write reached the partition, the careful way or the old one', n('CAREFUL', 'WROTE TO THE PARTITION') == 0 and n('OLD', 'WROTE TO THE PARTITION') == 0 and n('CAREFUL', 'not the partition') == 0, t[-600:])
+    check('the careful way the kernel refused them, or the name was gone', n('CAREFUL', 'refused') > 0 and n('CAREFUL', 'other error') == 0, t[-600:])
+    say('EXPLAIN the write that "worked" in 51939444226 is ' + ('EXPLAINED: the name was gone for a moment, and dd made an ordinary file in memory' if n('OLD', 'an ordinary file') > 0 else 'NOT EXPLAINED: it did not happen again'))
 
 
 def try_stick():
     img, nvme, sata, vars_ = A
-    # Once to the menu and off: the firmware has written down what it found in this PC, before the variables are compared.
-    pc = Pc('first', stick(img, vars_) + own(nvme, sata), [], gl=GL, memory=6144, typed=True)
-    pick(pc, -1, 'Turn off')
-    pc.p.wait(60)
-    subprocess.run(['cp', vars_, vars_ + '.before'], check=True)
 
     pc = Pc('try', stick(img, vars_) + own(nvme, sata), [], gl=GL, memory=6144, typed=True)
     pick(pc, 1, 'Try Hearth OS from this USB stick')
@@ -265,20 +323,21 @@ def try_stick():
     finish(pc)
 
 
-def crash():
-    """The ways out that aren't turning it off: the power cut on the first page (what's done with a black screen), and the kernel crashing.
-    The PC keeps nothing of it, in its own settings neither."""
+def out(how):
+    """The ways out that aren't turning it off: the power cut while its drives are read (what's done with a black screen), and the kernel
+    crashing. The PC keeps nothing of it, in its own settings neither."""
     img, nvme, sata, vars_ = A
-    for n in ('cut', 'crash'):
-        pc = Pc(n, stick(img, vars_) + own(nvme, sata), [], gl=False, memory=4096, typed=True)
-        pick(pc, 1, 'Try Hearth OS from this USB stick')
-        must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
-        must(pc, 'the first page is there', pc.until('[ -e /run/hearth/started-ok ]', 200))
-        if n == 'cut':
-            pc.sh.sendall(b'(while :; do cat /run/media/*/*/hello.txt; done) >/dev/null 2>&1 &\n')
-            time.sleep(2)
-            pc.p.kill()
-            pc.p.wait()
+    pc = Pc(how, stick(img, vars_) + own(nvme, sata), [], gl=False, memory=4096, typed=True)
+    pick(pc, 1, 'Try Hearth OS from this USB stick')
+    must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
+    must(pc, 'the first page is there', pc.until('[ -e /run/hearth/started-ok ]', 200))
+    must(pc, 'its drives are open', pc.until('[ $(grep -c device /run/hearth/drives.json) = 7 ]', 60), pc.run('cat /run/hearth/drives.json')[0])
+    if how == 'cut':
+        pc.sh.sendall(b'(while :; do cat /run/media/*/*/hello.txt /run/media/*/*/Photos/*; done) >/dev/null 2>&1 &\n')
+        time.sleep(3)
+        pc.p.kill()
+        pc.p.wait()
+        finish(pc)
     pc.sh.sendall(b'sync; echo c > /proc/sysrq-trigger\n')
     try:
         pc.p.wait(90)
@@ -299,9 +358,13 @@ def safe():
     must(pc, 'the first page comes with safe graphics', pc.until('[ -e /run/hearth/started-ok ]', 200), pc.run('tail -30 /run/log/login.log; tail -20 /run/log/greeter.log')[0])
     check('without any driver of the graphics card\'s', pc.run('ls -d /sys/class/drm/card[0-9]/device/driver | xargs -n1 readlink')[0].endswith('simple-framebuffer') and 'processor' in pc.run('cat /run/hearth/graphics.env')[0], pc.run('ls -l /sys/class/drm; cat /run/hearth/graphics.env')[0])
     check('and can be seen', pc.picture('hearth-scratch-own-safe') > 8)
-    # (the account was made when the stick was tried before)
     time.sleep(4)
+    pc.type('Sam Test')
+    pc.key('ret', 'ret')
     pc.type(PASSWORD)
+    pc.key('ret')
+    pc.type(PASSWORD)
+    time.sleep(1)
     pc.key('ret')
     check('the desktop too', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 240), pc.run('tail -20 /run/log/login.log')[0])
     time.sleep(10)
@@ -443,4 +506,4 @@ def installed():
     finish(pc)
 
 
-{'control': control, 'crash': crash, 'safe': safe, 'stopped': stopped, 'menu': menu, 'deaf': lambda: finish(deaf()), 'stick': try_stick, 'install': install, 'installed': installed}[HOW]()
+{'control': control, 'settle': settle, 'cut': lambda: out('cut'), 'crash': lambda: out('crash'), 'safe': safe, 'stopped': stopped, 'menu': menu, 'deaf': lambda: finish(deaf()), 'stick': try_stick, 'install': install, 'installed': installed}[HOW]()
