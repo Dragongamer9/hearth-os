@@ -43,7 +43,7 @@ stick_next="python3 /run/test/next-stick.py $s_id $s_first $s_size"; cp "$here/i
 # ---- used by Sam; and what's compared from then on
 cat > "$w/theirs.sh" <<'S'
 # (what Sam has, by its content; the drives' letters are both systems' and may get more: tests.d/78) theirs HOME
-theirs() { ( cd "$1" && find . -type f \( -path './Documents/*' -o -path './.config/*' -o -path './.local/share/nimbus/desktop.json' -o -path './.local/share/Steam/*' -o -path './.var/*' \) ! -path '*/pulse/*' ! -path '*/dconf/*' ! -name '*.log' ! -name 'cookie' ! -name 'drive-letters.json*' | sort | while read -r f; do echo "$(sha256sum < "$f" | cut -c1-16) $(stat -c '%u:%g:%a' "$f") $f"; done ); }
+theirs() { ( cd "$1" && find . -type f \( -path './Documents/*' -o -path './.config/*' -o -path './.local/share/nimbus/desktop.json' -o -path './.local/share/Steam/*' -o -path './.var/*' \) ! -path '*/pulse/*' ! -path '*/dconf/*' ! -name '*.log' ! -name 'cookie' ! -name 'drive-letters.json*' | LC_ALL=C sort | while read -r f; do echo "$(sha256sum < "$f" | cut -c1-16) $(stat -c '%u:%g:%a' "$f") $f"; done ); }
 all_there() { # HOME: their files, the saved password, the app
   theirs "$1" > /run/theirs.now; diff "$1/.was" /run/theirs.now > /run/theirs.diff || { echo "NOT RIGHT: something of theirs changed: $(grep '^[<>]' /run/theirs.diff | head -12 | tr '\n' '|')"; return 1; }
   s="$(python3 /run/test/as.py sam 'correct horse' secret-tool lookup app test)"; [ "$s" = 'a saved word' ] || { echo "NOT RIGHT: the saved password is '$s'"; return 1; }

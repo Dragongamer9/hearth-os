@@ -13,7 +13,7 @@ sudo mkdir -p "$m/root/ostree/deploy/default/var/swap" "$m/root/ostree/repo"
 sudo bash -c "h='$m/home/hearth'; mkdir -p \$h/{Documents,.config/nimbus,.local/share/hearth/parts/mantel/9}; echo 'Dear Mom' > \$h/Documents/letter; echo '{\"look\": \"glass\"}' > \$h/.config/nimbus/a.json
   echo debians > \$h/.local/share/hearth/parts/mantel/part.json; chown -R 1000:1000 \$h; chmod 700 \$h"
 sudo umount "$m"; uuid="$(sudo blkid -s UUID -o value "$b")"
-theirs() { sudo mount -o loop,ro "$1" "$m"; sudo bash -c "cd '$m' && find . -printf '%p %y %U:%G %m %s %T@ %l\n' | sort; find . -type f -exec sha256sum {} +  | sort"; sudo umount "$m"; }
+theirs() { sudo mount -o loop,ro "$1" "$m"; sudo bash -c "cd '$m' && find . -printf '%p %y %U:%G %m %s %T@ %l\n' | LC_ALL=C sort; find . -type f -exec sha256sum {} +  | LC_ALL=C sort"; sudo umount "$m"; }
 theirs "$b" > "$w/theirs.before"
 # ---- used where they are
 cp "$here/install/test/signin.py" "$w/signin.py"

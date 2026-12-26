@@ -25,12 +25,20 @@ v="$(grep ^LastVersion $b/compatibility.ini)"; python3 /run/test/as.py sam 'corr
 t="$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute('select value from moz_cookies where name=?', ('seen',)).fetchall())" $b/cookies.sqlite)"
 [ $c = 0 ] && [ -s /tmp/shot2.png ] && [[ "$t" = *'on-debian'* ]] && echo "AFTER browser ok ($v before it was opened, $(grep ^LastVersion $b/compatibility.ini) after)" || { echo "AFTER browser BROKEN ($c, $v, $t) $(tail -2 /tmp/ff)"; bad=1; }
 [ "$(cat $h/Documents/new.txt)" = 'written on the new one' ] && [ "$(cat $h/Documents/letter)" = 'Dear Mom' ] && echo "AFTER documents ok" || bad=1
+# the services' add-ons it wrote: the same Debian's own desktop would write?
+u="$(python3 /run/test/as.py sam 'correct horse' python3 -c '
+import json, os, subprocess
+p = json.loads(subprocess.run(["python3", "/usr/share/nimbus/desktop/shell/hearth-store-units", "show"], capture_output=True, text=True).stdout)
+f = {k: os.path.expanduser("~/.config/systemd/user/%s.service.d/hearth-store.conf" % k) for k in p}
+print("others:", [k for k in p if os.path.exists(f[k]) and open(f[k]).read() != p[k]], "same:", sum(os.path.exists(f[k]) and open(f[k]).read() == p[k] for k in p))' 2>&1 | tail -1)"
+case "$u" in "others: [] same: "[1-9]*) echo "AFTER units ok the same as Debian's own ($u)" ;; *) echo "AFTER units look $u" ;; esac
 echo "AFTER autostart $(ls $h/.config/autostart 2>/dev/null | tr '\n' ' ')"
 [ $bad = 0 ]
 S
 steps after "$here/install/as.py" "$w/theirs.sh" "$here/install/test/still-opens.py" "$w/changed" < "$w/after.sh"
 start_it as-after "$pc" after "$v" || true; said as-after | grep -ao 'AFTER.*' > "$w/after-list"; cat "$w/after-list"
-echo "::notice title=People's files after the new Hearth was used::$(cut -c1-170 "$w/after-list" | head -150 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}')"
+# (what matters first: a run's notes hold only so much)
+{ grep -aE 'LOST|BROKEN|AFTER-ALL|AFTER (keyring|flatpak|browser|documents|autostart|units)|; now|not on Debian' "$w/after-list"; echo "only new, and read: $(grep -a ' ok ' "$w/after-list" | wc -l)"; grep -a ' look ' "$w/after-list" | grep -av '/aurorae/' ; } | cut -c1-420 | head -70 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=People's files after the new Hearth was used::/"; echo
 has as-after DEBIAN-STARTED; has as-after DEBIAN-STEPS-DONE
 rm -f "$pc" "$w/stick.img" "${w:?}"/*.steps
 echo "signed in to and used, then Debian again: $(grep -c ' ok' "$w/after-list") things looked at are fine there, none lost or broken; $(grep -c ' look ' "$w/after-list") more only listed"

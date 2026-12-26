@@ -35,6 +35,6 @@ mkdir -p "$w/at"; l="$(sudo losetup -fP --show "$pc")"; sudo mount -o ro,subvoli
 cp --sparse=always "$pc" "$w/before.img"
 from_stick move "$pc" run "$v.moved" "$w/writes" || fail "the move (the list of writes: $(du -m "$w/writes" | cut -f1) MB; $(said move | grep -a "I/O error" | head -2 | tr "\n" " "))"; has move MOVED; echo "$(du -m "$w/writes" | cut -f1) MB of writes"
 rm -f "$pc"
-python3 "$here/install/movecut.py" "$w/before.img" "$w/writes" 24 "$w" bash "$0" "$out" look || fail "a power cut"
+python3 "$here/install/movecut.py" "$w/before.img" "$w/writes" 24 "$w" bash "$0" "$out" look || { echo "FAILED: a power cut (which, and why, is above)"; exit 1; }
 rm -f "${w:?}"/{before,kept,stick}.img "${w:?}/writes" "${w:?}/tiny.sqfs" "${w:?}"/*.steps
 echo "the power gone at 24 moments of the move: Debian's drive readable and every file the same each time; a third of them started for real, then the move finished or undone"

@@ -71,7 +71,7 @@ def main():
     chosen = pick(before, log, count)
     kept, cut = os.path.join(folder, 'kept.img'), os.path.join(folder, 'cut.img')
     subprocess.run(['cp', '--sparse=always', before, kept], check=True)
-    waiting, bad, n = [], 0, 0
+    waiting, wrong, bad, n = [], [], 0, 0
     f = open(kept, 'r+b')
 
     def put(to, w):
@@ -100,14 +100,22 @@ def main():
                     put(c, w)
             what = 'write %d, to %s, %d of %d on their way arrived' % (i, chosen[i], len(arrived), len(waiting))
             print('== %d: %s' % (n, what), flush=True)
-            if subprocess.run(sys.argv[5:] + [cut, str(n), what]).returncode:
+            r = subprocess.run(sys.argv[5:] + [cut, str(n), what], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            said = r.stdout.decode('utf-8', 'replace').replace('\r', '\n')
+            print(said, flush=True)
+            if r.returncode:
                 bad += 1
-                print('WRONG after %s' % what, flush=True)
+                # (said again at the end, where it's read: what failed, and the lines before its end)
+                lines = [x[:260] for x in said.split('\n') if x.strip() and '"stage"' not in x]
+                k = next((i for i, x in enumerate(lines) if x.startswith('FAILED')), len(lines))
+                wrong.append('WRONG %d, after %s\n%s' % (n, what, '\n'.join(lines[max(0, k - 8):k + 1] + ['...'] + lines[k + 1:][-10:])))
+                print(wrong[-1], flush=True)
             os.remove(cut)
         if flush:
             for w in waiting:
                 put(f, w)
             waiting = []
+    print('\n'.join(wrong[:3]))
     print('the power gone at %d moments of the move: %d of them wrong' % (n, bad))
     sys.exit(1 if bad or n < count // 2 else 0)
 
