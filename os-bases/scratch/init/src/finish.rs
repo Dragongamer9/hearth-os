@@ -218,7 +218,28 @@ fn apply(user: &str, was: &Value) -> R<()> {
     std::io::Write::write_all(&mut c.stdin.take().ok_or("it takes nothing")?, ask.as_bytes()).map_err(e2s)?;
     let o = c.wait_with_output().map_err(e2s)?;
     let said: Value = String::from_utf8_lossy(&o.stdout).lines().rev().find_map(|l| serde_json::from_str(l).ok()).unwrap_or_default();
-    if said["ok"] == true { Ok(()) } else { Err(said["error"].as_str().unwrap_or("it didn't say why").to_string()) }
+    if said["ok"] != true {
+        return Err(said["error"].as_str().unwrap_or("it didn't say why").to_string());
+    }
+    left_out(&said)
+}
+
+/// The helper leaves out a shared folder that isn't there and turns the rest on: that isn't all of it yet.
+fn left_out(said: &Value) -> R<()> {
+    let v: Vec<String> = said["missing"].as_array().into_iter().flatten().map(|m| m.as_str().or(m["name"].as_str()).unwrap_or("one").to_string()).collect();
+    if v.is_empty() { Ok(()) } else { Err(format!("not there now, maybe on a drive that isn't plugged in: {}", v.join(", "))) }
+}
+
+/// Waits a moment for the drives with a place of their own (hearth-drives kept opens them beside everything else).
+fn drives() {
+    let kept = crate::drives::kept(&std::fs::read_to_string("/etc/fstab").unwrap_or_default());
+    for _ in 0..45 {
+        let open = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+        if kept.iter().all(|k| open.lines().any(|l| l.split(' ').nth(1).is_some_and(|m| m.replace("\\040", " ") == k.target))) {
+            return;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
 }
 
 fn ran(c: &mut Command) -> R<()> {
@@ -311,8 +332,14 @@ pub fn run() -> R<()> {
             set(&mut note, "rules", &r)?;
         }
         // The switches first, with what's there: shared folders don't wait for a download.
+        // (when the person changed them after a try, Settings made them true, and that's not to be narrowed again)
+        let now = settings(&user);
+        if note["applied"] != true && note["settings"].as_str().is_some_and(|s| s != now) {
+            note["applied"] = true.into();
+            set(&mut note, "server", &Ok(()))?;
+        }
         if note["applied"] != true {
-            let now = settings(&user);
+            drives();
             let r = apply(&user, &note["was"]);
             note["applied"] = r.is_ok().into();
             note["settings"] = now.into();
@@ -422,6 +449,13 @@ mod tests {
         assert_eq!(open_on_debian(&d).unwrap()["firewall"], true);
         assert!(apply("sam", &open_on_debian(&d).unwrap()).unwrap_err().contains("firewall"));
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_folder_that_was_left_out_is_not_done() {
+        assert!(left_out(&json!({"ok": true, "missing": []})).is_ok() && left_out(&json!({"ok": true})).is_ok());
+        assert!(left_out(&json!({"ok": true, "missing": ["Big"]})).unwrap_err().contains("Big"));
+        assert!(left_out(&json!({"ok": true, "missing": [{"name": "Films", "path": "/x"}]})).unwrap_err().contains("Films"));
     }
 
     #[test]
