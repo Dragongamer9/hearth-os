@@ -145,19 +145,22 @@ r = said(me('python3 %shearth-info graphics' % SHELL)[0])
 check('Device info says which OpenGL draws', any(k in json.dumps(r) for k in ('Mesa', 'llvmpipe', 'virgl')) and 'mesa-utils' not in json.dumps(r), str(r) + me('eglinfo -B')[0][-600:])
 
 # Hearth's own app: Settings asks it (Storage), and Import is a page in it.
-r = said(me('nimbus --settings-call diskspace.status "{}"', 60)[0])
-check("Settings' Storage gets its answer", r.get('ok') is True and r.get('value'), r)
-me('exec nimbus --windowed --page import', wait=False)
-ok = False
-for _ in range(6):
-    time.sleep(6)
-    pc.picture('hearth-scratch-programs-import')
-    ok = pc.shows('look for games', 'bring your games')
-    if ok:
-        break
-check('Import opens', ok, pc.words[:900] + pc.run('tail -15 /home/chris/.local/state/hearth/log/q-%d.log' % n)[0][-900:])
-pc.run('pkill -f "nimbus --windowed"; pkill -x nimbus')
-time.sleep(2)
+if pc.run('[ -x /usr/lib/nimbus/nimbus ]')[1] == 0:
+    r = said(me('nimbus --settings-call diskspace.status "{}"', 60)[0])
+    check("Settings' Storage gets its answer", r.get('ok') is True and r.get('value'), r)
+    me('exec nimbus --windowed --page import', wait=False)
+    ok = False
+    for _ in range(6):
+        time.sleep(6)
+        pc.picture('hearth-scratch-programs-import')
+        ok = pc.shows('look for games', 'bring your games')
+        if ok:
+            break
+    check('Import opens', ok, pc.words[:900] + pc.run('tail -15 /home/chris/.local/state/hearth/log/q-%d.log' % n)[0][-900:])
+    pc.run('pkill -f "nimbus --windowed"; pkill -x nimbus')
+    time.sleep(2)
+else:
+    say("NOT TRIED: Hearth's own app (this system was put together before it was built: apps/apps.list)")
 
 t = me('git ls-remote --heads https://github.com/octocat/Hello-World master')
 check('git talks https', t[1] == 0 and 'refs/heads/master' in t[0], t)
